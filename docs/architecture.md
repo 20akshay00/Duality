@@ -22,19 +22,27 @@ generic graphics API.
 ```
 crossfire/
   engine/
-    core/        Fixed, Vec2, Transform2D, asserts, bump allocators, pools shared everywhere
-    scene/       Node, Node2D, Sprite2D, SceneTree, registry, scene loader  shared everywhere
-    render/      DS renderer: nodes -> DisplayState                         per console
+    app.h/.cpp     the frame loop (app::run)                                  shared everywhere
+    core/          assert.h, input (platform-neutral queries), tests.cpp     shared everywhere
+      math/        Fixed, Vec2, Transform2D
+      memory/      BumpAllocator (later: pools)
+    scene/         Node, Node2D, Sprite2D, SceneTree (later: registry, loader) shared everywhere
+    render/        DS renderer: nodes -> DisplayState                         per console
     platform/
-      nds/       OAM/VRAM/palette, input, VBlank                            per platform
-      pc/        (phase 2) SDL window imitating the nds layer
-  game/          game node classes, texture generators, scenes
-  tools/         scene converter (editor JSON -> binary)
-  editor/        (phase 3) ImGui editor
+      platform.h   the interface the engine calls
+      nds/         DS implementation: input, VBlank, crash screen, ...        per platform
+      pc/          (phase 2) SDL window imitating the nds layer
+  game/            game node classes, texture generators, scenes
+  tools/           scene converter (editor JSON -> binary)
+  editor/          (phase 3) ImGui editor
 ```
 
 Dependencies point downward only: game -> scene -> core; render -> platform.
-Game code never includes `platform/`.
+Game code never includes `platform/`. Folders get subfolders by topic as they grow
+(as `core/` now has `math/` and `memory/`).
+
+Known exception, to fix with the PC host: `core/math/fixed.h` and `vec2.h` still call DS
+hardware directly (divider, square root, sine table) instead of going through `platform/`.
 
 ## Core types
 
@@ -68,6 +76,12 @@ class Sprite2D : public Node2D { TextureRef texture; Screens screens = Screens::
   (5 pointers) regardless of child count; adding and removing children never allocates and is O(1).
 - **Order within a frame:** `process()` over the whole tree in pre-order; then global transforms;
   then deferred frees.
+- **Changing the tree during `process()`:** the tree first snapshots every node (pre-order) into
+  frame memory, then processes the snapshot. Nodes added during the frame start next frame;
+  nodes removed during the frame are skipped. So `addChild` / `removeChild` are safe anywhere.
+- **Ownership:** a node never owns its children's memory. Destroying a node unlinks it and its
+  children. `queueFree()` arrives together with pools and scene memory, when nodes can actually
+  be freed; until then nodes are members of their parents (step 1b).
 - **Pivots:** hardware sprites rotate about their centre; for any other pivot, place the sprite
   under an intermediate `Node2D`.
 - **Rule:** nodes describe *what* to draw. Hardware concepts (OAM slots, priority bits,

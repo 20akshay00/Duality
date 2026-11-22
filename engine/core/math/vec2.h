@@ -5,7 +5,7 @@
 #pragma once
 
 #include "engine/core/assert.h"
-#include "engine/core/fixed.h"
+#include "engine/core/math/fixed.h"
 
 #include <cstdint>
 #include <type_traits>

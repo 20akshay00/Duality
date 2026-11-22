@@ -1,22 +1,22 @@
-// Input: buttons and stylus, sampled once per frame by the engine loop.
+// Input: buttons and stylus, sampled once per frame.
 //
 // All queries refer to the current frame, so every node that asks during one
-// update() sees the same answer. Games never call poll(); app::run does.
+// frame sees the same answer. The platform layer reports the raw state
+// (RawInput); input::update() derives pressed/released and drag start from it.
+// Games only use the query functions.
 
 #pragma once
-
-#include <nds.h>
 
 #include <cstdint>
 
 namespace input {
 
+// Bit layout matches the DS keypad register, so the DS layer copies it as-is.
 enum class Button : uint32_t
 {
-    A = KEY_A, B = KEY_B, X = KEY_X, Y = KEY_Y,
-    L = KEY_L, R = KEY_R,
-    Start = KEY_START, Select = KEY_SELECT,
-    Up = KEY_UP, Down = KEY_DOWN, Left = KEY_LEFT, Right = KEY_RIGHT,
+    A = 1u << 0, B = 1u << 1, Select = 1u << 2, Start = 1u << 3,
+    Right = 1u << 4, Left = 1u << 5, Up = 1u << 6, Down = 1u << 7,
+    R = 1u << 8, L = 1u << 9, X = 1u << 10, Y = 1u << 11,
 };
 
 bool held(Button b);     // is down this frame
@@ -39,6 +39,16 @@ struct Touch
 
 const Touch &touch();
 
-void poll(); // engine-internal: sample hardware state for this frame
+// --- Engine-internal -----------------------------------------------------------
+
+// What the platform reports each frame: the current state only, no edges.
+struct RawInput
+{
+    uint32_t buttons = 0; // Button bits currently held
+    bool touching = false;
+    int touchX = 0, touchY = 0;
+};
+
+void update(const RawInput &raw); // called once per frame by the app loop
 
 } // namespace input

@@ -1,4 +1,4 @@
-#include "engine/core/bump_allocator.h"
+#include "engine/core/memory/bump_allocator.h"
 
 #include "engine/core/assert.h"
 

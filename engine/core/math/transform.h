@@ -7,7 +7,7 @@
 #pragma once
 
 #include "engine/core/assert.h"
-#include "engine/core/vec2.h"
+#include "engine/core/math/vec2.h"
 
 struct Transform2D
 {

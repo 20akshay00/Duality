@@ -133,26 +133,26 @@ const ENTRIES = [
     julia: "Like constant folding (`f() = 2.0 * 3.0` compiles to `6.0`), but explicit and guaranteed to be possible.",
     code: `constexpr fx12 half = 1_fx / 2;      // computed by the compiler
 fx12 speed = half * input;            // same operators, at run time`,
-    where: ["engine/core/fixed.h", "engine/core/vec2.h"] },
+    where: ["engine/core/math/fixed.h", "engine/core/math/vec2.h"] },
   { name: "consteval", since: "C++20", cat: "Compile time",
     summary: "The function MUST be evaluated at compile time. Calling it with a run-time value is a build error. Used so a double can only become an fx12 during the build, so no floating point code can reach the DS.",
     code: `consteval Fixed(double value) : raw_(...) {}
 fx12 a = 1.5;          // OK: converted by the compiler
 fx12 b = someDouble;   // build error`,
-    where: ["engine/core/fixed.h"] },
+    where: ["engine/core/math/fixed.h"] },
   { name: "if constexpr", since: "C++17", cat: "Compile time",
     summary: "An if whose condition is evaluated at compile time; the branch not taken isn't compiled at all (so it may contain code that would be invalid for this case).",
     code: `if constexpr (OtherFrac > Frac)
     raw_ = other.raw() >> (OtherFrac - Frac);
 else
     raw_ = other.raw() << (Frac - OtherFrac);`,
-    where: ["engine/core/fixed.h"] },
+    where: ["engine/core/math/fixed.h"] },
   { name: "std::is_constant_evaluated()", since: "C++20", cat: "Compile time",
     summary: "Returns true while the compiler is evaluating the code (constexpr evaluation), false in the running program. Lets one function use plain C++ at compile time and DS hardware at run time. In the compiled program it's a constant, so the unused branch disappears. Lives in <type_traits>.",
     code: `uint32_t root = std::is_constant_evaluated()
     ? detail::isqrt64(sq)   // in the compiler
     : sqrt64(sq);           // on the DS: hardware square root`,
-    where: ["engine/core/fixed.h", "engine/core/vec2.h"] },
+    where: ["engine/core/math/fixed.h", "engine/core/math/vec2.h"] },
   { name: "static_assert", since: "C++11", cat: "Compile time",
     summary: "Checks a condition during compilation; if it is false the build fails. Our compile-time unit tests are static_asserts.",
     code: `static_assert(1.5_fx * 1.5_fx == 2.25_fx);`,
@@ -161,7 +161,7 @@ else
     summary: "Define a suffix for number literals. `1.5_fx` calls `operator\"\"_fx(1.5)`.",
     code: `consteval fx12 operator""_fx(long double v) { return fx12(double(v)); }
 fx12 speed = 1.5_fx;`,
-    where: ["engine/core/fixed.h"] },
+    where: ["engine/core/math/fixed.h"] },
 
   // --- Templates ------------------------------------------------------------
   { name: "Non-type template parameters", since: "C++98", cat: "Templates",
@@ -170,23 +170,23 @@ fx12 speed = 1.5_fx;`,
     code: `template <int Frac> class Fixed { ... };
 using fx12 = Fixed<12>;
 StaticBumpAllocator<16 * 1024> demoMemory{"demo"};`,
-    where: ["engine/core/fixed.h", "engine/core/bump_allocator.h"] },
+    where: ["engine/core/math/fixed.h", "engine/core/memory/bump_allocator.h"] },
   { name: "using (alias declaration)", since: "C++11", cat: "Templates",
     summary: "Gives a type a second name. The modern replacement for typedef; also works for templates.",
     code: `using fx12 = Fixed<12>;
 using input::Button;          // (different use: bring one name into scope)`,
-    where: ["engine/core/fixed.h", "source/main.cpp"] },
+    where: ["engine/core/math/fixed.h", "source/main.cpp"] },
   { name: "Variadic templates", since: "C++11", cat: "Templates",
     summary: "A template that accepts any number of type parameters (a \"parameter pack\", written `class... Args`) and any number of arguments (`args...`).",
     julia: "Like <b>f(args...)</b> with splatting, but resolved at compile time.",
     code: `template <class T, class... Args>
 T *make(Args &&...args);
 sceneMemory.make<Bow>(1.5_fx, 3);   // Args = {fx12, int}`,
-    where: ["engine/core/bump_allocator.h"] },
+    where: ["engine/core/memory/bump_allocator.h"] },
   { name: "Forwarding references and std::forward", since: "C++11", cat: "Templates",
     summary: "In a template, `Args&&` accepts any kind of argument; `std::forward<Args>(args)...` passes each one on exactly as it was given (copy or move). Together called \"perfect forwarding\": make<T>(...) hands its arguments to T's constructor untouched.",
     code: `return new (memory) T(std::forward<Args>(args)...);`,
-    where: ["engine/core/bump_allocator.h"] },
+    where: ["engine/core/memory/bump_allocator.h"] },
 
   // --- Classes --------------------------------------------------------------
   { name: "= default / = delete", since: "C++11", cat: "Classes",
@@ -194,7 +194,7 @@ sceneMemory.make<Bow>(1.5_fx, 3);   // Args = {fx12, int}`,
     code: `constexpr Fixed() = default;            // zero-initialised by member defaults
 BumpAllocator(const BumpAllocator &) = delete;   // can't be copied
 virtual ~Game() = default;`,
-    where: ["engine/core/fixed.h", "engine/core/bump_allocator.h", "engine/app.h"] },
+    where: ["engine/core/math/fixed.h", "engine/core/memory/bump_allocator.h", "engine/app.h"] },
   { name: "override", since: "C++11", cat: "Classes",
     summary: "Marks a function as overriding a virtual in the base class. If it doesn't actually override anything (typo, wrong signature) the build fails, instead of silently creating a new function.",
     code: `void update() override;`,
@@ -203,50 +203,71 @@ virtual ~Game() = default;`,
     summary: "The constructor can't be used for implicit conversions; you must write the type out. Used where a conversion can lose information.",
     code: `explicit constexpr Fixed(Fixed<OtherFrac> other);
 fx8 m = fx8(someFx12);   // must be written explicitly`,
-    where: ["engine/core/fixed.h"] },
+    where: ["engine/core/math/fixed.h"] },
   { name: "Default member initializers", since: "C++11", cat: "Classes",
     summary: "Give a data member a default value where it is declared. Every constructor that doesn't set it uses this value.",
     code: `struct Transform2D {
     fx12 a = 1, b = 0, c = 0, d = 1;
     Vec2 origin;
 };`,
-    where: ["engine/core/transform.h", "engine/core/fixed.h"] },
+    where: ["engine/core/math/transform.h", "engine/core/math/fixed.h"] },
   { name: "Brace initialization", since: "C++11", cat: "Classes",
     summary: "Initialize with `{...}`. For simple structs (aggregates) the values fill the members in order. Also works in return statements and arguments.",
     code: `Vec2 p{1, 2};
 return {x * c - y * s, x * s + y * c};
 Transform2D::make({10, 20}, 0, 1, {1, 1});`,
-    where: ["engine/core/vec2.h", "engine/core/transform.h"] },
+    where: ["engine/core/math/vec2.h", "engine/core/math/transform.h"] },
   { name: "Friend operators defined in the class", since: "C++98", cat: "Classes",
     summary: "An idiom, not a new feature: writing binary operators as `friend` functions inside the class makes them symmetric (both `x * 2` and `2 * x` work) and keeps them next to the type.",
     code: `friend constexpr Fixed operator*(Fixed a, int k) { return a *= k; }
 friend constexpr Fixed operator*(int k, Fixed a) { return a *= k; }`,
-    where: ["engine/core/fixed.h", "engine/core/vec2.h"] },
+    where: ["engine/core/math/fixed.h", "engine/core/math/vec2.h"] },
   { name: "operator<=> (spaceship)", since: "C++20", cat: "Classes",
     summary: "Three-way comparison. Defaulting it generates ==, !=, <, <=, >, >= by comparing members in order. That's why std::clamp works on Fixed.",
     code: `constexpr auto operator<=>(const Fixed &) const = default;`,
-    where: ["engine/core/fixed.h"] },
+    where: ["engine/core/math/fixed.h"] },
   { name: "Defaulted operator==", since: "C++20", cat: "Classes",
     summary: "Member-by-member equality generated by the compiler (also gives !=).",
     code: `constexpr bool operator==(const Vec2 &) const = default;`,
-    where: ["engine/core/vec2.h", "engine/core/transform.h"] },
-  { name: "Virtual functions and pure virtual", since: "C++98", cat: "Classes",
-    summary: "Refresher. `virtual` lets a subclass replace a function; `= 0` means subclasses must provide it (the class is abstract). Give a base class with virtuals a virtual destructor.",
-    code: `class Game {
+    where: ["engine/core/math/vec2.h", "engine/core/math/transform.h"] },
+  { name: "Virtual functions", since: "C++98", cat: "Classes",
+    summary: "Refresher. `virtual` lets a subclass replace a function, chosen at run time by the object's real type (`= 0` would force subclasses to provide it). A base class with virtuals needs a virtual destructor, so deleting through a base pointer runs the subclass's destructor too.",
+    code: `class Node {
 public:
-    virtual ~Game() = default;
-    virtual void init() {}
-    virtual void update() = 0;
+    virtual ~Node();
+    virtual void ready() {}
+    virtual void process() {}
+};
+class Demo : public Node2D { void process() override; };`,
+    where: ["engine/scene/node.h", "source/main.cpp"] },
+  { name: "Forward declaration", since: "C++98", cat: "Classes",
+    summary: "Refresher. `class SceneTree;` announces that the type exists without defining it. Enough to use pointers or references to it, and it avoids headers including each other in a circle.",
+    code: `class SceneTree;               // in node.h
+SceneTree *tree_ = nullptr;     // fine: only a pointer`,
+    where: ["engine/scene/node.h"] },
+  { name: "friend class", since: "C++98", cat: "Classes",
+    summary: "Refresher. Grants another class access to this class's private and protected members. Used so SceneTree can drive nodes' internals (enterTree, links, propagateTransform) without making them public to game code.",
+    code: `class Node {
+private:
+    friend class SceneTree;
+    void enterTree(SceneTree &tree);
 };`,
-    where: ["engine/app.h"] },
+    where: ["engine/scene/node.h"] },
+  { name: "Nested classes", since: "C++98", cat: "Classes",
+    summary: "A class declared inside another, named Outer::Inner. Since C++11 a nested class can access the enclosing class's private members, which is how Node::ChildIterator follows the private sibling links.",
+    code: `class Node {
+public:
+    class ChildIterator { ... node_ = node_->nextSibling_; ... };
+};`,
+    where: ["engine/scene/node.h"] },
 
   // --- Types and syntax -----------------------------------------------------
   { name: "enum class", since: "C++11", cat: "Types and syntax",
     summary: "An enum whose names stay inside it (Button::A, not A) and which doesn't convert to int implicitly. Use an explicit cast when you need the number.",
-    code: `enum class Button : uint32_t { A = KEY_A, B = KEY_B };
+    code: `enum class Button : uint32_t { A = 1u << 0, B = 1u << 1 };
 input::held(Button::A);
 uint32_t bits = uint32_t(Button::A);`,
-    where: ["engine/input.h"] },
+    where: ["engine/core/input.h"] },
   { name: "auto", since: "C++11", cat: "Types and syntax",
     summary: "Let the compiler deduce a variable's type from its initializer.",
     code: `auto m = rotateScale(angle, scale);   // m is Affine`,
@@ -256,47 +277,51 @@ uint32_t bits = uint32_t(Button::A);`,
     code: `uint16_t *gfxTop = nullptr;`,
     where: ["source/main.cpp"] },
   { name: "Range-based for", since: "C++11", cat: "Types and syntax",
-    summary: "Loop over every element of a container or range. Will be used for node children.",
+    summary: "Loop over every element of a container or range. Works with anything that has begin() and end() returning iterators that support *, ++ and != (that's all Node::ChildRange provides). Also works on a braced list of values (std::initializer_list).",
+    julia: "Like <b>for c in children(node)</b>, where children returns an iterator.",
     code: `for (Node &child : node.children())
-    child.process();`,
-    where: [] },
+    child.enterTree(tree);
+
+for (const Sprite2D *s : {&sun, &moon, &cursor})   // braced list
+    drawSprite(*s, ...);`,
+    where: ["engine/scene/node.h", "engine/scene/node.cpp", "source/main.cpp"] },
   { name: "Namespaces: anonymous and detail", since: "C++98", cat: "Types and syntax",
     summary: "An anonymous namespace makes names private to one .cpp file. `detail` is only a naming convention meaning \"implementation helper, not part of the API\"; nothing enforces it.",
     julia: "Like a module's non-exported names.",
     code: `namespace {            // only visible in this file
 uint32_t held_ = 0;
 }`,
-    where: ["engine/input.cpp", "engine/core/vec2.h"] },
+    where: ["engine/core/input.cpp", "engine/core/math/vec2.h"] },
   { name: "static_cast / reinterpret_cast", since: "C++98", cat: "Types and syntax",
     summary: "Refresher. static_cast: a checked, ordinary conversion. reinterpret_cast: treat the bits as another type (here: a pointer as an integer address). `int32_t(x)` is a functional-style cast, equivalent to a C cast.",
     code: `uintptr_t base = reinterpret_cast<uintptr_t>(memory_);
 uint8_t *p = static_cast<uint8_t *>(memory);`,
-    where: ["engine/core/bump_allocator.cpp", "engine/core/bump_allocator.h"] },
+    where: ["engine/core/memory/bump_allocator.cpp", "engine/core/memory/bump_allocator.h"] },
   { name: "#pragma once", since: "GCC", cat: "Types and syntax",
     summary: "Include guard: the header is processed at most once per .cpp file. Not in the standard, but supported by every major compiler.",
     code: `#pragma once`,
-    where: ["engine/core/fixed.h"] },
+    where: ["engine/core/math/fixed.h"] },
 
   // --- Memory and low level ------------------------------------------------
   { name: "Placement new", since: "C++98", cat: "Memory",
     summary: "Construct an object in memory you already have, instead of allocating new memory. How the bump allocator constructs objects.",
     code: `void *memory = alloc(sizeof(T), alignof(T));
 T *obj = new (memory) T(...);`,
-    where: ["engine/core/bump_allocator.h"] },
+    where: ["engine/core/memory/bump_allocator.h"] },
   { name: "alignas / alignof", since: "C++11", cat: "Memory",
     summary: "alignof(T): the address multiple a T needs. alignas(N): force a variable or member to that alignment. The ARM9 reads garbage from misaligned addresses.",
     code: `alignas(std::max_align_t) uint8_t storage_[N];
 alloc(sizeof(T), alignof(T));`,
-    where: ["engine/core/bump_allocator.h"] },
+    where: ["engine/core/memory/bump_allocator.h"] },
   { name: "uintptr_t", since: "C++11", cat: "Memory",
     summary: "An unsigned integer type large enough to hold a pointer; used for address arithmetic such as rounding up to an alignment.",
     code: `uintptr_t start = (base + used_ + align - 1) & ~uintptr_t(align - 1);`,
-    where: ["engine/core/bump_allocator.cpp"] },
+    where: ["engine/core/memory/bump_allocator.cpp"] },
   { name: "Fixed-width integers", since: "C++11", cat: "Memory",
     summary: "int32_t, uint16_t, int64_t, ...: integers with an exact number of bits, from <cstdint>. Used wherever the hardware or the fixed-point maths depends on the width.",
     code: `int32_t raw_;
 int64_t product = int64_t(a) * b;   // widen before multiplying`,
-    where: ["engine/core/fixed.h"] },
+    where: ["engine/core/math/fixed.h"] },
 
   // --- Attributes -----------------------------------------------------------
   { name: "[[noreturn]]", since: "C++11", cat: "Attributes",

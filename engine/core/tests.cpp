@@ -5,9 +5,9 @@
 // Only code that can run at compile time (constexpr, no hardware calls) can be
 // tested this way. Run-time tests come with the PC host.
 
-#include "engine/core/fixed.h"
-#include "engine/core/transform.h"
-#include "engine/core/vec2.h"
+#include "engine/core/math/fixed.h"
+#include "engine/core/math/transform.h"
+#include "engine/core/math/vec2.h"
 
 // --- Fixed -------------------------------------------------------------------
 

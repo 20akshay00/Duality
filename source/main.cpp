@@ -1,11 +1,19 @@
-// Hello hardware: one procedurally drawn sprite, shown on both screens,
-// rotated and scaled by a hand-built affine matrix. No engine yet - every
-// hardware step is spelled out so the engine can later hide it on purpose.
+// Step 1b demo: the scene is now a node tree.
 //
-// Controls:
-//   Left / Right  rotate          Up / Down  scale
-//   B             toggle "double size" (watch the corners stop clipping)
-//   A             reset           Touch      move the bottom-screen sprite
+//   Demo (root, Node2D)
+//    |- sun    (Sprite2D, top screen)      D-pad rotates/scales it
+//    |   '- moon (Sprite2D)                orbits because its parent rotates,
+//    |                                     shrinks/grows with its parent's scale
+//    '- cursor (Sprite2D, bottom screen)   follows the stylus
+//
+// Positions are in WORLD space: the top screen is y in [0, 192), then a 64 px
+// gap, then the bottom screen at y in [256, 448).
+//
+// Drawing is still done by hand (drawSprite below); the real renderer replaces
+// it in step 1c.
+//
+// Controls: Left/Right rotate the sun, Up/Down scale it, A reset,
+//           touch moves the cursor, X fills a 16 KB bump allocator (5th press panics).
 
 #include <nds.h>
 #include <stdio.h>
@@ -15,13 +23,20 @@
 #include <cstdlib>   // std::abs
 
 #include "engine/app.h"
-#include "engine/core/bump_allocator.h"
-#include "engine/core/fixed.h"
-#include "engine/core/transform.h"
-#include "engine/input.h"
+#include "engine/core/input.h"
+#include "engine/core/memory/bump_allocator.h"
+#include "engine/scene/sprite2d.h"
+
+using input::Button;
+
+// World layout (becomes platform configuration in step 1c).
+constexpr int SCREEN_W = 256;
+constexpr int SCREEN_H = 192;
+constexpr int GAP = 64;
+constexpr int BOTTOM_Y = SCREEN_H + GAP; // world y where the bottom screen starts
 
 // ---------------------------------------------------------------------------
-// 1. Procedural graphics
+// Procedural graphics
 // ---------------------------------------------------------------------------
 // Sprites are stored as 8x8 tiles. In 256-colour mode each pixel is one byte:
 // an index into the sprite palette (index 0 = transparent). A 32x32 sprite is
@@ -30,11 +45,9 @@
 constexpr int SPR_W = 32;
 constexpr int SPR_H = 32;
 
-// Palette indices we draw with. Colours are assigned in setupPalette().
 enum Colour : uint8_t { CLEAR = 0, TIP = 1, SHAFT = 2, FRAME = 3 };
 
-// The "shader" for our sprite: given a pixel, which colour is it?
-// An upward-pointing arrow inside a 1px frame (the frame makes clipping visible).
+// An upward-pointing arrow inside a 1px frame.
 static uint8_t arrowPixel(int x, int y)
 {
     if (x == 0 || y == 0 || x == SPR_W - 1 || y == SPR_H - 1)
@@ -72,166 +85,154 @@ static void uploadArrow(uint16_t *vram)
 
 static void setupPalette(uint16_t *palette)
 {
-    palette[TIP]   = RGB15(31, 26, 4);  // RGB15: 5 bits per channel, 0..31
+    palette[TIP]   = RGB15(31, 26, 4); // RGB15: 5 bits per channel, 0..31
     palette[SHAFT] = RGB15(28, 12, 4);
     palette[FRAME] = RGB15(10, 12, 18);
 }
 
 // ---------------------------------------------------------------------------
-// 2. The affine matrix
+// Temporary hand-written renderer (replaced by engine/render in step 1c)
 // ---------------------------------------------------------------------------
-// For every screen pixel (x, y) relative to the sprite centre, the hardware
-// reads the source pixel at
-//     u = pa*x + pb*y
-//     v = pc*x + pd*y
-// So the matrix maps SCREEN -> TEXTURE: it is the *inverse* of how we want the
-// sprite to look. The hardware wants the entries as fx8 (256 means 1.0).
 
-struct Affine { fx8 pa, pb, pc, pd; };
-
-// angle: libnds units, 32768 = full turn.
-static Affine rotateScale(int angle, fx12 scale)
+struct ScreenDraw
 {
-    fx12 s = sinFx(angle);
-    fx12 c = cosFx(angle);
-    fx12 inv = 1 / scale; // one hardware divide, reused four times
+    OamState *oam;
+    uint16_t *gfx;
+    int worldTop; // world y of the screen's top edge
+    int next = 0; // next free OAM entry (and matrix slot: one each, max 32)
+};
 
-    // Inverse of "rotate by angle, then scale": rotate by -angle, divide by scale.
-    // All maths happens in fx12; fx8(...) converts to the hardware format at the end.
-    return {
-        fx8(c * inv), fx8(-s * inv),
-        fx8(s * inv), fx8(c * inv),
-    };
+static void drawSprite(const Sprite2D &sprite, Screens screen, ScreenDraw &draw)
+{
+    if (!sprite.visible || !includes(sprite.screens, screen) || draw.next >= 32)
+        return;
+
+    const Transform2D &global = sprite.globalTransform();
+    int x = global.origin.x.roundToInt();
+    int y = global.origin.y.roundToInt() - draw.worldTop;
+
+    // With double size the box is 64x64, centred on the sprite.
+    constexpr int HALF_BOX = SPR_W;
+    if (x < -HALF_BOX || x >= SCREEN_W + HALF_BOX || y < -HALF_BOX || y >= SCREEN_H + HALF_BOX)
+        return; // not on this screen
+
+    // The hardware maps screen -> texture, so it needs the inverse of the
+    // sprite's 2x2 matrix (texture -> screen), as fx8.
+    Transform2D basis = global;
+    basis.origin = {};
+    Transform2D inv = basis.inverse();
+
+    // Careful with libnds' argument order: (hdx, hdy, vdx, vdy) means
+    // "change in texture x/y per horizontal screen pixel", then per vertical
+    // pixel, i.e. the matrix COLUMNS: (a, c), then (b, d).
+    int slot = draw.next++;
+    oamAffineTransformation(draw.oam, slot,
+                            fx8(inv.a).raw(), fx8(inv.c).raw(), fx8(inv.b).raw(), fx8(inv.d).raw());
+    oamSet(draw.oam, slot, x - HALF_BOX, y - HALF_BOX, 0, 0,
+           SpriteSize_32x32, SpriteColorFormat_256Color, draw.gfx,
+           slot, true /* double size */, false, false, false, false);
 }
 
 // ---------------------------------------------------------------------------
-// 3. The game
+// The scene
 // ---------------------------------------------------------------------------
-// The engine's app::run owns the loop: each frame it samples input, calls
-// update(), waits for VBlank and presents. We only describe what happens.
 
-using input::Button;
-
-class HelloHardware : public Game
+class Demo : public Node2D
 {
-    int angle = 0;  // 32768 = 360 degrees
-    fx12 scale = 1;
-    bool doubleSize = false;
-    int bottomX = 128, bottomY = 96;
-    int orbitAngle = 0;
+    Sprite2D sun, moon, cursor;
     uint16_t *gfxTop = nullptr;
     uint16_t *gfxBottom = nullptr;
-
-    // Bump allocator demo: X allocates 4 KB; the fifth press overflows and panics.
     StaticBumpAllocator<16 * 1024> demoMemory{"demo"};
 
 public:
-    void init() override; // `override`: compile error if it doesn't match a virtual in Game
-    void update() override;
+    Demo()
+    {
+        addChild(sun);
+        sun.addChild(moon);
+        addChild(cursor);
+
+        sun.position = {SCREEN_W / 2, SCREEN_H / 2};
+        moon.position = {56, 0};        // relative to the sun
+        moon.scale = {0.5_fx, 0.5_fx};
+        cursor.screens = Screens::Bottom;
+        cursor.position = {SCREEN_W / 2, BOTTOM_Y + SCREEN_H / 2};
+    }
+
+    void ready() override;
+    void process() override;
 };
 
-void HelloHardware::init()
+void Demo::ready()
 {
-    // Bottom screen: a text console on the sub engine's background layer.
-    // (It claims VRAM bank C for itself.)
-    consoleDemoInit();
-
-    // Top screen: the main engine in plain 2D mode.
+    // Hardware setup (moves into the platform layer in step 1c).
+    consoleDemoInit();                // bottom screen text console (VRAM bank C)
     videoSetMode(MODE_0_2D);
-
-    // Give each engine its own VRAM bank for sprite graphics.
-    // Engines cannot read each other's banks - this is the cross-screen rule.
-    vramSetBankA(VRAM_A_MAIN_SPRITE); // 128 KB for top-screen sprites
-    vramSetBankD(VRAM_D_SUB_SPRITE);  // 128 KB for bottom-screen sprites
-
-    // Reset both OAM tables (all 128 sprites hidden) and enable sprites.
+    vramSetBankA(VRAM_A_MAIN_SPRITE); // top-screen sprite graphics
+    vramSetBankD(VRAM_D_SUB_SPRITE);  // bottom-screen sprite graphics
     oamInit(&oamMain, SpriteMapping_1D_32, false);
-    oamInit(&oamSub,  SpriteMapping_1D_32, false);
-
-    // Backdrop colour = background palette entry 0, shown where nothing is drawn.
-    BG_PALETTE[0]     = RGB15(3, 4, 8);
+    oamInit(&oamSub, SpriteMapping_1D_32, false);
+    BG_PALETTE[0] = RGB15(3, 4, 8);
     BG_PALETTE_SUB[0] = RGB15(3, 4, 8);
 
-    // Same graphics, uploaded twice: once into each engine's VRAM and palette.
-    gfxTop    = oamAllocateGfx(&oamMain, SpriteSize_32x32, SpriteColorFormat_256Color);
-    gfxBottom = oamAllocateGfx(&oamSub,  SpriteSize_32x32, SpriteColorFormat_256Color);
+    gfxTop = oamAllocateGfx(&oamMain, SpriteSize_32x32, SpriteColorFormat_256Color);
+    gfxBottom = oamAllocateGfx(&oamSub, SpriteSize_32x32, SpriteColorFormat_256Color);
     uploadArrow(gfxTop);
     uploadArrow(gfxBottom);
     setupPalette(SPRITE_PALETTE);
     setupPalette(SPRITE_PALETTE_SUB);
 }
 
-void HelloHardware::update()
+void Demo::process()
 {
-    // --- Game logic ------------------------------------------------------
-    if (input::held(Button::Left))  angle += 256; // ~2.8 degrees per frame
-    if (input::held(Button::Right)) angle -= 256;
-    if (input::held(Button::Up))    scale += 1_fx / 64;
-    if (input::held(Button::Down))  scale -= 1_fx / 64;
-    if (input::pressed(Button::B))  doubleSize = !doubleSize;
-    if (input::pressed(Button::A))  { angle = 0; scale = 1; }
+    // --- Game logic ---------------------------------------------------------
+    if (input::held(Button::Left))  sun.rotation -= 256; // ~2.8 degrees per frame
+    if (input::held(Button::Right)) sun.rotation += 256;
+    if (input::held(Button::Up))    sun.scale += Vec2{1, 1} / 64;
+    if (input::held(Button::Down))  sun.scale -= Vec2{1, 1} / 64;
+    if (input::pressed(Button::A))  { sun.rotation = 0; sun.scale = {1, 1}; }
 
-    angle &= 0x7FFF;                          // wrap to one full turn
-    scale = std::clamp(scale, 0.25_fx, 4_fx); // works because Fixed has <=>
+    sun.rotation &= 0x7FFF;
+    sun.scale.x = std::clamp(sun.scale.x, 0.25_fx, 2_fx);
+    sun.scale.y = sun.scale.x;
 
-    // Bottom sprite follows the stylus and stays where it was released.
+    sun.rotation = (sun.rotation + 32) & 0x7FFF; // slow constant spin: the moon orbits
+    moon.rotation = (moon.rotation - 512) & 0x7FFF; // and spins on its own
+
     const input::Touch &touch = input::touch();
     if (touch.held)
-    {
-        bottomX = touch.x;
-        bottomY = touch.y;
-    }
-
-    // Top sprite orbits the screen centre: a point 40 px along the x axis of
-    // a rotating "parent" transform placed at the centre. This is exactly how
-    // a child node's position will come from its parent in the node tree.
-    orbitAngle = (orbitAngle + 64) & 0x7FFF;
-    Transform2D parent = Transform2D::fromTRS({128, 96}, orbitAngle, {1, 1});
-    Vec2 topPos = parent * Vec2{40, 0};
+        cursor.position = {touch.x, BOTTOM_Y + touch.y}; // screen -> world
 
     if (input::pressed(Button::X))
         demoMemory.alloc(4 * 1024);
 
-    // --- Write the RAM copies of OAM (copied to hardware at VBlank) ------
-    // Each engine has its own 32 matrices; we put the same one in slot 0
-    // of both, and point each engine's sprite 0 at it.
-    Affine m = rotateScale(angle, scale);
-    oamAffineTransformation(&oamMain, 0, m.pa.raw(), m.pb.raw(), m.pc.raw(), m.pd.raw());
-    oamAffineTransformation(&oamSub,  0, m.pa.raw(), m.pb.raw(), m.pc.raw(), m.pd.raw());
+    // --- Draw (transforms are from the end of last frame) --------------------
+    oamClear(&oamMain, 0, 128);
+    oamClear(&oamSub, 0, 128);
+    ScreenDraw top{&oamMain, gfxTop, 0};
+    ScreenDraw bottom{&oamSub, gfxBottom, BOTTOM_Y};
+    for (const Sprite2D *s : {&sun, &moon, &cursor})
+    {
+        drawSprite(*s, Screens::Top, top);
+        drawSprite(*s, Screens::Bottom, bottom);
+    }
 
-    // oamSet's (x, y) is the top-left of the sprite's bounding box.
-    // With double size the box is 64x64 so the corners have room to
-    // rotate into; the visible sprite stays centred in it.
-    int half = doubleSize ? SPR_W : SPR_W / 2;
-
-    oamSet(&oamMain, 0, topPos.x.roundToInt() - half, topPos.y.roundToInt() - half, 0, 0,
-           SpriteSize_32x32, SpriteColorFormat_256Color, gfxTop,
-           0, doubleSize, false, false, false, false);
-    oamSet(&oamSub, 0, bottomX - half, bottomY - half, 0, 0,
-           SpriteSize_32x32, SpriteColorFormat_256Color, gfxBottom,
-           0, doubleSize, false, false, false, false);
-
-    // --- Debug text ------------------------------------------------------
-    // \x1b[row;colH moves the cursor (ANSI escape), so we overwrite in place.
-    printf("\x1b[1;1HHELLO HARDWARE");
-    printf("\x1b[3;1Hangle %5d  (%3d deg)  ", angle, angle * 360 / 32768);
-    // scale is positive, so its fractional bits are just the low 12 bits.
-    int scaleHundredths = (scale.raw() & (fx12::ONE - 1)) * 100 / fx12::ONE;
-    printf("\x1b[4;1Hscale %5ld  (%d.%02dx)   ", scale.raw(), scale.toInt(), scaleHundredths);
-    printf("\x1b[5;1Hdouble size: %s ", doubleSize ? "on " : "off");
-    printf("\x1b[7;1Hmatrix (raw fx8, 256=1.0)");
-    printf("\x1b[8;1H  [ %5ld  %5ld ]", m.pa.raw(), m.pb.raw());
-    printf("\x1b[9;1H  [ %5ld  %5ld ]", m.pc.raw(), m.pd.raw());
-    printf("\x1b[11;1Hframe %6lu   cpu %3d%%  ", app::frameCount(), app::cpuPercent());
-    printf("\x1b[12;1Hmemory %5u / %5u B  ", unsigned(demoMemory.used()), unsigned(demoMemory.capacity()));
-    printf("\x1b[14;1H<> rotate  ^v scale");
-    printf("\x1b[15;1HB double size  A reset");
-    printf("\x1b[16;1Htouch: move this sprite");
-    printf("\x1b[17;1HX: allocate 4 KB (5th panics)");
+    // --- Debug text ------------------------------------------------------------
+    int degrees = sun.rotation * 360 / 32768;
+    int scaleHundredths = sun.scale.x.raw() * 100 / fx12::ONE;
+    printf("\x1b[1;1HNODE TREE (step 1b)");
+    printf("\x1b[3;1Hsun   angle %3d deg  scale %3d%%  ", degrees, scaleHundredths);
+    printf("\x1b[4;1Hmoon  global (%4d, %4d)    ",
+           moon.globalPosition().x.roundToInt(), moon.globalPosition().y.roundToInt());
+    printf("\x1b[6;1Hnodes %u  frame mem %u B  ", unsigned(app::tree().nodeCount()),
+           unsigned(app::tree().frameMemory().used()));
+    printf("\x1b[7;1Hframe %6lu   cpu %3d%%  ", app::frameCount(), app::cpuPercent());
+    printf("\x1b[8;1Hdemo mem %5u / %5u B  ", unsigned(demoMemory.used()), unsigned(demoMemory.capacity()));
+    printf("\x1b[19;1H<> rotate  ^v scale  A reset");
+    printf("\x1b[20;1Htouch: cursor  X: alloc 4 KB");
 }
 
 int main()
 {
-    static HelloHardware game; // static: lives in .bss, not on the small stack
-    app::run(game);
+    static Demo demo; // static: lives in static memory, not on the small stack
+    app::run(demo);
 }
