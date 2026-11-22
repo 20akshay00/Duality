@@ -1,0 +1,70 @@
+// 2D affine transform: p -> M p + origin, with M = [a b; c d].
+//
+// A node's local transform maps its own coordinates into its parent's.
+// Composition: global(child) = global(parent) * local(child).
+// Convention: x right, y down; positive rotation is clockwise on screen (as in Godot).
+
+#pragma once
+
+#include "engine/core/assert.h"
+#include "engine/core/vec2.h"
+
+struct Transform2D
+{
+    fx12 a = 1, b = 0;
+    fx12 c = 0, d = 1;
+    Vec2 origin;
+
+    // M = R(angle) * S(scale): scale first, then rotate, then translate.
+    // This version takes cos/sin directly so it can run at compile time.
+    static constexpr Transform2D make(Vec2 position, fx12 cosA, fx12 sinA, Vec2 scale)
+    {
+        return {cosA * scale.x, -sinA * scale.y,
+                sinA * scale.x,  cosA * scale.y,
+                position};
+    }
+
+    // angle in binary radians (32768 = full turn).
+    static Transform2D fromTRS(Vec2 position, int angle, Vec2 scale)
+    {
+        return make(position, cosFx(angle), sinFx(angle), scale);
+    }
+
+    // Transform a point (rotation, scale and translation).
+    constexpr Vec2 operator*(Vec2 p) const
+    {
+        return {a * p.x + b * p.y + origin.x,
+                c * p.x + d * p.y + origin.y};
+    }
+
+    // Transform a direction (rotation and scale only, no translation).
+    constexpr Vec2 applyBasis(Vec2 v) const
+    {
+        return {a * v.x + b * v.y,
+                c * v.x + d * v.y};
+    }
+
+    // (P * L)(p) = P(L(p)): M = M_P M_L, origin = P(origin_L).
+    constexpr Transform2D operator*(const Transform2D &L) const
+    {
+        return {a * L.a + b * L.c, a * L.b + b * L.d,
+                c * L.a + d * L.c, c * L.b + d * L.d,
+                (*this) * L.origin};
+    }
+
+    constexpr fx12 determinant() const { return a * d - b * c; }
+
+    // M^-1 = [d -b; -c a] / det;  origin' = -M^-1 origin.
+    constexpr Transform2D inverse() const
+    {
+        fx12 det = determinant();
+        CF_ASSERT(det != 0, "Transform2D::inverse of a singular matrix");
+        Transform2D inv{d / det, -b / det,
+                        -c / det, a / det,
+                        {}};
+        inv.origin = -inv.applyBasis(origin);
+        return inv;
+    }
+
+    constexpr bool operator==(const Transform2D &) const = default;
+};

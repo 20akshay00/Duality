@@ -15,7 +15,9 @@
 #include <cstdlib>   // std::abs
 
 #include "engine/app.h"
-#include "engine/fixed.h"
+#include "engine/core/bump_allocator.h"
+#include "engine/core/fixed.h"
+#include "engine/core/transform.h"
 #include "engine/input.h"
 
 // ---------------------------------------------------------------------------
@@ -116,8 +118,12 @@ class HelloHardware : public Game
     fx12 scale = 1;
     bool doubleSize = false;
     int bottomX = 128, bottomY = 96;
+    int orbitAngle = 0;
     uint16_t *gfxTop = nullptr;
     uint16_t *gfxBottom = nullptr;
+
+    // Bump allocator demo: X allocates 4 KB; the fifth press overflows and panics.
+    StaticBumpAllocator<16 * 1024> demoMemory{"demo"};
 
 public:
     void init() override; // `override`: compile error if it doesn't match a virtual in Game
@@ -176,6 +182,16 @@ void HelloHardware::update()
         bottomY = touch.y;
     }
 
+    // Top sprite orbits the screen centre: a point 40 px along the x axis of
+    // a rotating "parent" transform placed at the centre. This is exactly how
+    // a child node's position will come from its parent in the node tree.
+    orbitAngle = (orbitAngle + 64) & 0x7FFF;
+    Transform2D parent = Transform2D::fromTRS({128, 96}, orbitAngle, {1, 1});
+    Vec2 topPos = parent * Vec2{40, 0};
+
+    if (input::pressed(Button::X))
+        demoMemory.alloc(4 * 1024);
+
     // --- Write the RAM copies of OAM (copied to hardware at VBlank) ------
     // Each engine has its own 32 matrices; we put the same one in slot 0
     // of both, and point each engine's sprite 0 at it.
@@ -188,7 +204,7 @@ void HelloHardware::update()
     // rotate into; the visible sprite stays centred in it.
     int half = doubleSize ? SPR_W : SPR_W / 2;
 
-    oamSet(&oamMain, 0, 128 - half, 96 - half, 0, 0,
+    oamSet(&oamMain, 0, topPos.x.roundToInt() - half, topPos.y.roundToInt() - half, 0, 0,
            SpriteSize_32x32, SpriteColorFormat_256Color, gfxTop,
            0, doubleSize, false, false, false, false);
     oamSet(&oamSub, 0, bottomX - half, bottomY - half, 0, 0,
@@ -207,9 +223,11 @@ void HelloHardware::update()
     printf("\x1b[8;1H  [ %5ld  %5ld ]", m.pa.raw(), m.pb.raw());
     printf("\x1b[9;1H  [ %5ld  %5ld ]", m.pc.raw(), m.pd.raw());
     printf("\x1b[11;1Hframe %6lu   cpu %3d%%  ", app::frameCount(), app::cpuPercent());
-    printf("\x1b[13;1H<> rotate  ^v scale");
-    printf("\x1b[14;1HB double size  A reset");
-    printf("\x1b[15;1Htouch: move this sprite");
+    printf("\x1b[12;1Hmemory %5u / %5u B  ", unsigned(demoMemory.used()), unsigned(demoMemory.capacity()));
+    printf("\x1b[14;1H<> rotate  ^v scale");
+    printf("\x1b[15;1HB double size  A reset");
+    printf("\x1b[16;1Htouch: move this sprite");
+    printf("\x1b[17;1HX: allocate 4 KB (5th panics)");
 }
 
 int main()

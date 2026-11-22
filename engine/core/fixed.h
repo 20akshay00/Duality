@@ -143,16 +143,3 @@ consteval fx12 operator""_fx(unsigned long long v) { return fx12(int(v)); }
 
 inline fx12 sinFx(int angle) { return fx12::fromRaw(sinLerp(angle)); }
 inline fx12 cosFx(int angle) { return fx12::fromRaw(cosLerp(angle)); }
-
-// --- Compile-time checks -----------------------------------------------------
-// These run inside the compiler on every build. If one is false, the build fails.
-
-static_assert(fx12(1).raw() == 4096);
-static_assert(1.5_fx + 1 == 2.5_fx);
-static_assert(1.5_fx * 2 == 3_fx);
-static_assert(1.5_fx * 1.5_fx == 2.25_fx);
-static_assert(3_fx / 2_fx == 1.5_fx);
-static_assert(-1.5_fx < 0);
-static_assert((-1.5_fx).toInt() == -2);      // floors, like Julia's floor()
-static_assert((-1.5_fx).roundToInt() == -1); // rounds half up
-static_assert(fx8(1.5_fx).raw() == 384);     // 1.5 * 256

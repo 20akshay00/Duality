@@ -1,0 +1,47 @@
+// Compile-time unit tests for engine/core.
+//
+// This file contains no run-time code. It is compiled on every build, and the
+// compiler evaluates each static_assert; if one is false, the build fails.
+// Only code that can run at compile time (constexpr, no hardware calls) can be
+// tested this way. Run-time tests come with the PC host.
+
+#include "engine/core/fixed.h"
+#include "engine/core/transform.h"
+#include "engine/core/vec2.h"
+
+// --- Fixed -------------------------------------------------------------------
+
+static_assert(fx12(1).raw() == 4096);
+static_assert(1.5_fx + 1 == 2.5_fx);
+static_assert(1.5_fx * 2 == 3_fx);
+static_assert(1.5_fx * 1.5_fx == 2.25_fx);
+static_assert(3_fx / 2_fx == 1.5_fx);
+static_assert(-1.5_fx < 0);
+static_assert((-1.5_fx).toInt() == -2);      // floors, like Julia's floor()
+static_assert((-1.5_fx).roundToInt() == -1); // rounds half up
+static_assert(fx8(1.5_fx).raw() == 384);     // 1.5 * 256
+
+// --- Vec2 --------------------------------------------------------------------
+
+static_assert(Vec2{1, 2} + Vec2{3, 4} == Vec2{4, 6});
+static_assert(Vec2{1, 2} * 1.5_fx == Vec2{1.5_fx, 3});
+static_assert(Vec2{3, 4}.dot(Vec2{2, 1}) == 10);
+static_assert(Vec2{3, 4}.length() == 5);
+static_assert(Vec2{0, 5}.normalized() == Vec2{0, 1});
+static_assert(Vec2{}.normalized() == Vec2{});
+
+// --- Transform2D -------------------------------------------------------------
+
+namespace {
+// 90 degrees clockwise (cos = 0, sin = 1), placed at (10, 20).
+constexpr Transform2D quarterTurn = Transform2D::make({10, 20}, 0, 1, {1, 1});
+// Uniform scale 2 at (3, 4).
+constexpr Transform2D doubleScale = Transform2D::make({3, 4}, 1, 0, {2, 2});
+} // namespace
+
+static_assert(Transform2D{} * Vec2{5, 7} == Vec2{5, 7});          // identity
+static_assert(quarterTurn * Vec2{1, 0} == Vec2{10, 21});          // +x turns to +y (down)
+static_assert((quarterTurn * doubleScale) * Vec2{} ==             // composition =
+              quarterTurn * (doubleScale * Vec2{}));              //   apply inner, then outer
+static_assert(doubleScale.inverse() * (doubleScale * Vec2{5, -7}) == Vec2{5, -7});
+static_assert(doubleScale.determinant() == 4);

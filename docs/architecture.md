@@ -22,7 +22,7 @@ generic graphics API.
 ```
 crossfire/
   engine/
-    core/        Fixed, Vec2, Transform2D, asserts, arenas, pools           shared everywhere
+    core/        Fixed, Vec2, Transform2D, asserts, bump allocators, pools shared everywhere
     scene/       Node, Node2D, Sprite2D, SceneTree, registry, scene loader  shared everywhere
     render/      DS renderer: nodes -> DisplayState                         per console
     platform/
@@ -100,7 +100,14 @@ the converter (validation). One source of truth; no C++ parsing.
   values become fixed point). The DS never parses JSON.
 - DS: binaries are embedded in the ROM, later moved into NitroFS. PC host: reads the JSON directly,
   which enables hot reload.
-- Instantiation: reset the scene arena; construct nodes from the registry; set properties;
+- On the DS, scenes are fixed at build time but still instantiated at run time, by the same
+  loader the PC uses. Reasons: one code path for both platforms; only the current scene's nodes
+  occupy RAM (scenes compiled into C++ would keep every scene's nodes in static memory at once);
+  and level files can be swapped without relinking.
+- What *is* baked in: the converter knows every node's type, so it can compute each scene's exact
+  memory requirement (using the DS's `sizeof` values, exported from the registry) and fail the
+  build if a scene exceeds its budget, instead of the DS failing at load time.
+- Instantiation: reset the scene memory; construct nodes from the registry; set properties;
   link the tree; call `ready()`.
 - `SceneTree::changeScene(name)` takes effect at the end of the frame.
 - Start in a chosen scene: `START_SCENE` compile flag (`run level3`), and a touch-screen scene
@@ -109,10 +116,10 @@ the converter (validation). One source of truth; no C++ parsing.
 
 ## Memory
 
-- **Scene arena:** all nodes of the current scene come from one fixed block; it is freed as a whole
+- **Scene memory** (a `BumpAllocator`): all nodes of the current scene come from one fixed block; it is freed as a whole
   on scene change. No fragmentation, nothing to leak.
 - **Pools:** `Pool<T, N>` for objects spawned at runtime (`spawn()`, `queueFree()`).
-- **Frame arena:** scratch memory, reset every frame.
+- **Frame memory** (a `BumpAllocator`): scratch memory, reset every frame.
 - **Exhaustion** stops with a clear message (budget, usage, scene name), never silent corruption.
 - **References:** plain pointers for now. Generation-checked handles once pools make dangling
   pointers a real problem.
@@ -183,7 +190,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 ## Debug tools
 
 - A budget overlay you can toggle: CPU %, sprites n/128 and matrices n/32 per screen, VRAM used,
-  scene arena used, drop counters.
+  scene memory used, drop counters.
 - Assertions in development builds; a crash screen with message, file and line.
 - `START_SCENE` and the scene picker.
 
@@ -211,7 +218,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 
 | Step | Delivers | Done when |
 |---|---|---|
-| 1a | `Vec2`, `Transform2D`, asserts, arenas | Compile-time tests pass; arena exhaustion shows the crash screen |
+| 1a | `Vec2`, `Transform2D`, asserts, `BumpAllocator` | Compile-time tests pass; running out of memory shows the crash screen |
 | 1b | `Node` / `Node2D` / `Sprite2D`, `SceneTree`; scenes written in C++ | Demo as a node tree: a parent sprite with a child orbiting it, on both screens |
 | 1c | `platform/nds`, renderer, `DisplayState`, texture registry | No hand-written OAM in the demo; matrix sharing and auto double size visible on the overlay |
 | 1d | Registry, properties, binary scenes, converter, `START_SCENE` | Demo scene loaded from JSON |
@@ -224,7 +231,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 
 | ID | Decision | Notes |
 |---|---|---|
-| D1 | Nodes in a scene arena, pools for runtime spawns, plain pointers for now | Handles when needed |
+| D1 | Nodes in scene memory (bump allocator), pools for runtime spawns, plain pointers for now | Handles when needed |
 | D2 | 8bpp, one shared 256-colour palette per screen | 4bpp later behind `TextureRef` |
 | D3 | Global transforms computed once after `process()` | Inside `process()` they are one frame old |
 | - | Fixed step locked to VBlank, no `dt` | Accumulator catch-up possible later |
@@ -232,6 +239,6 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | - | Screen gap G = 64 px | Configurable |
 | - | Engine owns the loop | `Game` is temporary until `SceneTree` |
 | - | Godot naming: `Node`, `Node2D`, `Sprite2D`, `SceneTree`, `ready`, `process`, `queueFree` | |
-| - | Scenes are runtime data (registry + arena), not generated C++ | Enables hot reload and loading levels from files |
+| - | Scenes are runtime data (registry + scene memory), not generated C++ | Enables hot reload and loading levels from files |
 | - | Platform-neutral core; DS-shaped platform interface; the platform is chosen at link time | |
 | - | Editor is bespoke (Dear ImGui + SDL3), not Godot | It links the real engine code |
