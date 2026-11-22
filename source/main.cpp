@@ -14,7 +14,9 @@
 #include <cstdint>
 #include <cstdlib>   // std::abs
 
+#include "engine/app.h"
 #include "engine/fixed.h"
+#include "engine/input.h"
 
 // ---------------------------------------------------------------------------
 // 1. Procedural graphics
@@ -101,10 +103,28 @@ static Affine rotateScale(int angle, fx12 scale)
 }
 
 // ---------------------------------------------------------------------------
-// 3. Main
+// 3. The game
 // ---------------------------------------------------------------------------
+// The engine's app::run owns the loop: each frame it samples input, calls
+// update(), waits for VBlank and presents. We only describe what happens.
 
-int main()
+using input::Button;
+
+class HelloHardware : public Game
+{
+    int angle = 0;  // 32768 = 360 degrees
+    fx12 scale = 1;
+    bool doubleSize = false;
+    int bottomX = 128, bottomY = 96;
+    uint16_t *gfxTop = nullptr;
+    uint16_t *gfxBottom = nullptr;
+
+public:
+    void init() override; // `override`: compile error if it doesn't match a virtual in Game
+    void update() override;
+};
+
+void HelloHardware::init()
 {
     // Bottom screen: a text console on the sub engine's background layer.
     // (It claims VRAM bank C for itself.)
@@ -127,82 +147,73 @@ int main()
     BG_PALETTE_SUB[0] = RGB15(3, 4, 8);
 
     // Same graphics, uploaded twice: once into each engine's VRAM and palette.
-    uint16_t *gfxTop    = oamAllocateGfx(&oamMain, SpriteSize_32x32, SpriteColorFormat_256Color);
-    uint16_t *gfxBottom = oamAllocateGfx(&oamSub,  SpriteSize_32x32, SpriteColorFormat_256Color);
+    gfxTop    = oamAllocateGfx(&oamMain, SpriteSize_32x32, SpriteColorFormat_256Color);
+    gfxBottom = oamAllocateGfx(&oamSub,  SpriteSize_32x32, SpriteColorFormat_256Color);
     uploadArrow(gfxTop);
     uploadArrow(gfxBottom);
     setupPalette(SPRITE_PALETTE);
     setupPalette(SPRITE_PALETTE_SUB);
+}
 
-    int angle = 0;           // 32768 = 360 degrees
-    fx12 scale = 1;
-    bool doubleSize = false;
-    int touchX = 128, touchY = 96;
+void HelloHardware::update()
+{
+    // --- Game logic ------------------------------------------------------
+    if (input::held(Button::Left))  angle += 256; // ~2.8 degrees per frame
+    if (input::held(Button::Right)) angle -= 256;
+    if (input::held(Button::Up))    scale += 1_fx / 64;
+    if (input::held(Button::Down))  scale -= 1_fx / 64;
+    if (input::pressed(Button::B))  doubleSize = !doubleSize;
+    if (input::pressed(Button::A))  { angle = 0; scale = 1; }
 
-    while (true)
+    angle &= 0x7FFF;                          // wrap to one full turn
+    scale = std::clamp(scale, 0.25_fx, 4_fx); // works because Fixed has <=>
+
+    // Bottom sprite follows the stylus and stays where it was released.
+    const input::Touch &touch = input::touch();
+    if (touch.held)
     {
-        // --- Input -------------------------------------------------------
-        scanKeys();
-        uint32_t held = keysHeld();
-        uint32_t down = keysDown();
-
-        if (held & KEY_LEFT)  angle += 256;  // ~2.8 degrees per frame
-        if (held & KEY_RIGHT) angle -= 256;
-        if (held & KEY_UP)    scale += 1_fx / 64;
-        if (held & KEY_DOWN)  scale -= 1_fx / 64;
-        if (down & KEY_B)     doubleSize = !doubleSize;
-        if (down & KEY_A)     { angle = 0; scale = 1; }
-
-        angle &= 0x7FFF;                           // wrap to one full turn
-        scale = std::clamp(scale, 0.25_fx, 4_fx);  // works because Fixed has <=>
-
-        if (held & KEY_TOUCH)
-        {
-            touchPosition touch;
-            touchRead(&touch);
-            touchX = touch.px;
-            touchY = touch.py;
-        }
-
-        // --- Update the RAM copies of OAM -------------------------------
-        // Each engine has its own 32 matrices; we put the same one in slot 0
-        // of both, and point each engine's sprite 0 at it.
-        Affine m = rotateScale(angle, scale);
-        oamAffineTransformation(&oamMain, 0, m.pa.raw(), m.pb.raw(), m.pc.raw(), m.pd.raw());
-        oamAffineTransformation(&oamSub,  0, m.pa.raw(), m.pb.raw(), m.pc.raw(), m.pd.raw());
-
-        // oamSet's (x, y) is the top-left of the sprite's bounding box.
-        // With double size the box is 64x64 so the corners have room to
-        // rotate into; the visible sprite stays centred in it.
-        int half = doubleSize ? SPR_W : SPR_W / 2;
-
-        oamSet(&oamMain, 0, 128 - half, 96 - half, 0, 0,
-               SpriteSize_32x32, SpriteColorFormat_256Color, gfxTop,
-               0, doubleSize, false, false, false, false);
-        oamSet(&oamSub, 0, touchX - half, touchY - half, 0, 0,
-               SpriteSize_32x32, SpriteColorFormat_256Color, gfxBottom,
-               0, doubleSize, false, false, false, false);
-
-        // --- Debug text --------------------------------------------------
-        // \x1b[row;colH moves the cursor (ANSI escape), so we overwrite in place.
-        printf("\x1b[1;1HHELLO HARDWARE");
-        printf("\x1b[3;1Hangle %5d  (%3d deg)  ", angle, angle * 360 / 32768);
-        // scale is positive, so its fractional bits are just the low 12 bits.
-        int scaleHundredths = (scale.raw() & (fx12::ONE - 1)) * 100 / fx12::ONE;
-        printf("\x1b[4;1Hscale %5ld  (%d.%02dx)   ", scale.raw(), scale.toInt(), scaleHundredths);
-        printf("\x1b[5;1Hdouble size: %s ", doubleSize ? "on " : "off");
-        printf("\x1b[7;1Hmatrix (raw fx8, 256=1.0)");
-        printf("\x1b[8;1H  [ %5ld  %5ld ]", m.pa.raw(), m.pb.raw());
-        printf("\x1b[9;1H  [ %5ld  %5ld ]", m.pc.raw(), m.pd.raw());
-        printf("\x1b[12;1H<> rotate  ^v scale");
-        printf("\x1b[13;1HB double size  A reset");
-        printf("\x1b[14;1Htouch: move this sprite");
-
-        // --- Present -----------------------------------------------------
-        // Wait for VBlank (the gap between frames), then copy our RAM OAM
-        // tables into the real hardware OAM. Exactly once per frame.
-        swiWaitForVBlank();
-        oamUpdate(&oamMain);
-        oamUpdate(&oamSub);
+        bottomX = touch.x;
+        bottomY = touch.y;
     }
+
+    // --- Write the RAM copies of OAM (copied to hardware at VBlank) ------
+    // Each engine has its own 32 matrices; we put the same one in slot 0
+    // of both, and point each engine's sprite 0 at it.
+    Affine m = rotateScale(angle, scale);
+    oamAffineTransformation(&oamMain, 0, m.pa.raw(), m.pb.raw(), m.pc.raw(), m.pd.raw());
+    oamAffineTransformation(&oamSub,  0, m.pa.raw(), m.pb.raw(), m.pc.raw(), m.pd.raw());
+
+    // oamSet's (x, y) is the top-left of the sprite's bounding box.
+    // With double size the box is 64x64 so the corners have room to
+    // rotate into; the visible sprite stays centred in it.
+    int half = doubleSize ? SPR_W : SPR_W / 2;
+
+    oamSet(&oamMain, 0, 128 - half, 96 - half, 0, 0,
+           SpriteSize_32x32, SpriteColorFormat_256Color, gfxTop,
+           0, doubleSize, false, false, false, false);
+    oamSet(&oamSub, 0, bottomX - half, bottomY - half, 0, 0,
+           SpriteSize_32x32, SpriteColorFormat_256Color, gfxBottom,
+           0, doubleSize, false, false, false, false);
+
+    // --- Debug text ------------------------------------------------------
+    // \x1b[row;colH moves the cursor (ANSI escape), so we overwrite in place.
+    printf("\x1b[1;1HHELLO HARDWARE");
+    printf("\x1b[3;1Hangle %5d  (%3d deg)  ", angle, angle * 360 / 32768);
+    // scale is positive, so its fractional bits are just the low 12 bits.
+    int scaleHundredths = (scale.raw() & (fx12::ONE - 1)) * 100 / fx12::ONE;
+    printf("\x1b[4;1Hscale %5ld  (%d.%02dx)   ", scale.raw(), scale.toInt(), scaleHundredths);
+    printf("\x1b[5;1Hdouble size: %s ", doubleSize ? "on " : "off");
+    printf("\x1b[7;1Hmatrix (raw fx8, 256=1.0)");
+    printf("\x1b[8;1H  [ %5ld  %5ld ]", m.pa.raw(), m.pb.raw());
+    printf("\x1b[9;1H  [ %5ld  %5ld ]", m.pc.raw(), m.pd.raw());
+    printf("\x1b[11;1Hframe %6lu   cpu %3d%%  ", app::frameCount(), app::cpuPercent());
+    printf("\x1b[13;1H<> rotate  ^v scale");
+    printf("\x1b[14;1HB double size  A reset");
+    printf("\x1b[15;1Htouch: move this sprite");
+}
+
+int main()
+{
+    static HelloHardware game; // static: lives in .bss, not on the small stack
+    app::run(game);
 }
