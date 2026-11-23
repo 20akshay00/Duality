@@ -1,6 +1,7 @@
 #include "duality/scene/registry.h"
 
 #include "duality/core/assert.h"
+#include "duality/render/texture.h"
 
 #include <cstring>
 
@@ -15,6 +16,7 @@ const char *propTypeName(PropType type)
     case PropType::Angle:   return "angle";
     case PropType::Enum:    return "enum";
     case PropType::Texture: return "Texture";
+    case PropType::NodePath: return "NodePath";
     }
     return "?";
 }
@@ -108,6 +110,12 @@ void verify()
                                   type.name, (unsigned long)t->properties[i].id,
                                   t->properties[i].name, t->name, u->properties[j].name, u->name);
     }
+
+    // Scene files name textures too.
+    for (const Texture *a = Texture::first(); a; a = a->next())
+        for (const Texture *b = a->next(); b; b = b->next())
+            DL_ASSERT(a->id() != b->id(), "registry: textures '%s' and '%s' have the same ID %08lx",
+                      a->name(), b->name(), (unsigned long)a->id());
 }
 
 } // namespace registry

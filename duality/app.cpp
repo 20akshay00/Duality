@@ -1,8 +1,10 @@
 #include "duality/app.h"
 
+#include "duality/core/assert.h"
 #include "duality/core/input.h"
 #include "duality/platform/platform.h"
 #include "duality/scene/registry.h"
+#include "duality/scene/scene_data.h"
 
 namespace app {
 
@@ -12,6 +14,33 @@ Renderer renderer_;
 DisplayState display_;
 uint32_t frames_ = 0;
 int cpuPercent_ = 0;
+
+void start()
+{
+    platform::init();   // hardware first: textures upload as sprites enter the tree
+    registry::verify(); // duplicate type/property/texture IDs stop here, with names
+}
+
+[[noreturn]] void loop()
+{
+    while (true)
+    {
+        input::RawInput raw;
+        platform::pollInput(raw);
+        input::update(raw);
+
+        tree_.process();
+        tree_.propagate();
+        if (Node *root = tree_.root()) // the root changes when the scene does
+            renderer_.build(*root, platform::screenLayout(), display_);
+
+        cpuPercent_ = platform::frameTimePercent();
+        platform::present(display_);
+        tree_.applySceneChange(); // end of the frame: no node code is running
+        frames_++;
+    }
+}
+
 } // namespace
 
 SceneTree &tree() { return tree_; }
@@ -21,24 +50,18 @@ int cpuPercent() { return cpuPercent_; }
 
 void run(Node &root)
 {
-    platform::init();    // hardware first: textures upload as sprites enter the tree
-    registry::verify();  // duplicate type/property IDs stop here, with names
+    start();
     tree_.setRoot(root); // root and its subtree enter the tree: ready() runs here
+    loop();
+}
 
-    while (true)
-    {
-        input::RawInput raw;
-        platform::pollInput(raw);
-        input::update(raw);
-
-        tree_.process();
-        tree_.propagate();
-        renderer_.build(root, platform::screenLayout(), display_);
-
-        cpuPercent_ = platform::frameTimePercent();
-        platform::present(display_);
-        frames_++;
-    }
+void run(const char *sceneName)
+{
+    start();
+    const SceneData *scene = scenes::find(sceneName);
+    DL_ASSERT(scene, "app::run: there is no scene '%s'", sceneName);
+    tree_.loadScene(*scene);
+    loop();
 }
 
 } // namespace app

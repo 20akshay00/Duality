@@ -1,0 +1,286 @@
+#include "duality/scene/scene_loader.h"
+
+#include "duality/core/assert.h"
+#include "duality/render/texture.h"
+#include "duality/scene/scene_format.h"
+
+#include <cstring>
+
+// --- The list of scenes --------------------------------------------------------------
+
+namespace scenes {
+
+namespace {
+constinit const Registrar *head = nullptr;
+}
+
+Registrar::Registrar(const SceneData &s) : scene(&s), next(head) { head = this; }
+
+const Registrar *first() { return head; }
+
+const SceneData *find(const char *name)
+{
+    for (const Registrar *r = head; r; r = r->next)
+        if (std::strcmp(r->scene->name, name) == 0)
+            return r->scene;
+    return nullptr;
+}
+
+} // namespace scenes
+
+// --- Loading -------------------------------------------------------------------------
+
+namespace {
+
+// Reads little-endian integers one byte at a time (see scene_format.h: fields
+// can sit at any address, and the ARM9 misreads unaligned 32-bit loads).
+// Every read is bounds-checked against the scene's size.
+class Reader
+{
+public:
+    explicit Reader(const SceneData &scene) : scene_(scene) {}
+
+    uint8_t u8()
+    {
+        need(1);
+        return scene_.bytes[pos_++];
+    }
+    uint16_t u16()
+    {
+        uint16_t lo = u8();
+        return uint16_t(lo | (u8() << 8));
+    }
+    uint32_t u32()
+    {
+        uint32_t lo = u16();
+        return lo | (uint32_t(u16()) << 16);
+    }
+    int32_t i32() { return int32_t(u32()); }
+    void skip(uint32_t n)
+    {
+        need(n);
+        pos_ += n;
+    }
+    uint32_t pos() const { return pos_; }
+    void seek(uint32_t pos) { pos_ = pos; }
+
+private:
+    void need(uint32_t n)
+    {
+        DL_ASSERT(pos_ + n <= scene_.size, "scene '%s': data ends early at byte %lu (truncated?)",
+                  scene_.name, (unsigned long)pos_);
+    }
+
+    const SceneData &scene_;
+    uint32_t pos_ = 0;
+};
+
+struct Header
+{
+    int count;
+    const char *strings;
+    uint32_t stringBytes;
+    uint32_t recordsStart;
+};
+
+Header readHeader(Reader &r, const SceneData &scene)
+{
+    char magic[4];
+    for (char &c : magic)
+        c = char(r.u8());
+    DL_ASSERT(std::memcmp(magic, scene_format::MAGIC, 4) == 0, "scene '%s': not a duality scene", scene.name);
+    uint16_t version = r.u16();
+    DL_ASSERT(version == scene_format::VERSION, "scene '%s': format version %u, expected %u (rebuild it)",
+              scene.name, unsigned(version), unsigned(scene_format::VERSION));
+
+    Header h;
+    h.count = r.u16();
+    h.stringBytes = r.u32();
+    DL_ASSERT(h.count > 0, "scene '%s': has no nodes", scene.name);
+    h.strings = reinterpret_cast<const char *>(scene.bytes + r.pos());
+    r.skip(h.stringBytes);
+    DL_ASSERT(h.stringBytes > 0 && h.strings[h.stringBytes - 1] == '\0',
+              "scene '%s': string table isn't terminated", scene.name);
+    h.recordsStart = r.pos();
+    return h;
+}
+
+struct Record
+{
+    const TypeInfo *type;
+    int parent;
+    const char *name;
+    int propCount;
+};
+
+// Reads one record's fixed part, checking everything that can be checked.
+Record readRecord(Reader &r, const SceneData &scene, const Header &h, int index)
+{
+    uint32_t typeId = r.u32();
+    int parent = int16_t(r.u16());
+    uint16_t nameOffset = r.u16();
+    DL_ASSERT(nameOffset < h.stringBytes, "scene '%s': node #%d: bad name offset", scene.name, index);
+
+    Record rec{registry::find(typeId), parent, h.strings + nameOffset, r.u8()};
+    DL_ASSERT(rec.type, "scene '%s': node '%s': unknown type ID %08lx (a type that isn't registered "
+              "in this build?)", scene.name, rec.name, (unsigned long)typeId);
+    DL_ASSERT(rec.type->construct, "scene '%s': node '%s': type %s can't be constructed by the loader",
+              scene.name, rec.name, rec.type->name);
+    if (index == 0)
+        DL_ASSERT(parent == -1, "scene '%s': the first node ('%s') must be the root", scene.name, rec.name);
+    else
+        DL_ASSERT(parent >= 0 && parent < index, "scene '%s': node '%s': parent #%d must come before it",
+                  scene.name, rec.name, parent);
+    return rec;
+}
+
+// Reads one property header and checks it against the registry; leaves the
+// reader at the start of the value.
+const Property &readPropertyHeader(Reader &r, const SceneData &scene, const Record &rec)
+{
+    uint32_t id = r.u32();
+    int size = r.u8();
+    const Property *p = rec.type->findProperty(id);
+    DL_ASSERT(p, "scene '%s': node '%s': %s has no property with ID %08lx", scene.name, rec.name,
+              rec.type->name, (unsigned long)id);
+    DL_ASSERT(size == scene_format::valueSize(p->type), "scene '%s': node '%s': property '%s' is %d bytes, "
+              "expected %d for %s", scene.name, rec.name, p->name, size, scene_format::valueSize(p->type),
+              propTypeName(p->type));
+    return *p;
+}
+
+// Pass 1: check a value without using it.
+void checkValue(Reader &r, const SceneData &scene, const Header &h, const Record &rec, const Property &p)
+{
+    switch (p.type)
+    {
+    case PropType::Enum:
+    {
+        int32_t v = r.i32();
+        DL_ASSERT(p.enumInfo->find(v), "scene '%s': node '%s': %d is not a %s", scene.name, rec.name,
+                  int(v), p.enumInfo->name);
+        break;
+    }
+    case PropType::Texture:
+    {
+        uint32_t id = r.u32();
+        DL_ASSERT(Texture::find(id), "scene '%s': node '%s': unknown texture ID %08lx", scene.name,
+                  rec.name, (unsigned long)id);
+        break;
+    }
+    case PropType::NodePath:
+        DL_ASSERT(r.u16() < h.stringBytes, "scene '%s': node '%s': bad path offset", scene.name, rec.name);
+        break;
+    default:
+        r.skip(uint32_t(scene_format::valueSize(p.type)));
+        break;
+    }
+}
+
+// Pass 2: decode a value into the property's C++ type and set it.
+void setValue(Reader &r, const Header &h, Node &node, const Property &p)
+{
+    switch (p.type)
+    {
+    case PropType::Int:
+    case PropType::Angle:
+    case PropType::Enum:
+    {
+        int32_t v = r.i32();
+        p.set(node, &v);
+        break;
+    }
+    case PropType::Bool:
+    {
+        bool v = r.u8() != 0;
+        p.set(node, &v);
+        break;
+    }
+    case PropType::Fx12:
+    {
+        fx12 v = fx12::fromRaw(r.i32());
+        p.set(node, &v);
+        break;
+    }
+    case PropType::Vec2:
+    {
+        Vec2 v;
+        v.x = fx12::fromRaw(r.i32());
+        v.y = fx12::fromRaw(r.i32());
+        p.set(node, &v);
+        break;
+    }
+    case PropType::Texture:
+    {
+        Texture *v = Texture::find(r.u32());
+        p.set(node, &v);
+        break;
+    }
+    case PropType::NodePath:
+    {
+        const char *v = h.strings + r.u16();
+        p.set(node, &v);
+        break;
+    }
+    }
+}
+
+} // namespace
+
+LoadedScene loadScene(const SceneData &scene, BumpAllocator &memory)
+{
+    Reader r(scene);
+    Header h = readHeader(r, scene);
+
+    // --- 1. Check everything and add up the memory --------------------------------
+    // Worst case per node: its size plus alignment padding. Plus the pointer list.
+    size_t need = sizeof(Node *) * size_t(h.count) + alignof(Node *);
+    for (int i = 0; i < h.count; i++)
+    {
+        Record rec = readRecord(r, scene, h, i);
+        need += rec.type->size + rec.type->align - 1;
+        for (int k = 0; k < rec.propCount; k++)
+            checkValue(r, scene, h, rec, readPropertyHeader(r, scene, rec));
+    }
+    DL_ASSERT(r.pos() == scene.size, "scene '%s': %lu unexpected bytes after the last node", scene.name,
+              (unsigned long)(scene.size - r.pos()));
+    size_t available = memory.capacity() - memory.used();
+    DL_ASSERT(need <= available, "scene '%s': needs %lu bytes of %s memory, only %lu of %lu free",
+              scene.name, (unsigned long)need, memory.name(), (unsigned long)available,
+              (unsigned long)memory.capacity());
+
+    // --- 2. Build ----------------------------------------------------------------------
+    LoadedScene loaded;
+    loaded.scene = &scene;
+    loaded.nodes = memory.allocArray<Node *>(size_t(h.count));
+    r.seek(h.recordsStart);
+    for (int i = 0; i < h.count; i++)
+    {
+        Record rec = readRecord(r, scene, h, i);
+        Node *node = rec.type->construct(memory.alloc(rec.type->size, rec.type->align));
+        loaded.nodes[i] = node;
+        loaded.count = i + 1;
+        node->setName(rec.name);
+        for (int k = 0; k < rec.propCount; k++)
+            setValue(r, h, *node, readPropertyHeader(r, scene, rec));
+        if (rec.parent >= 0)
+            loaded.nodes[rec.parent]->addChild(*node);
+    }
+    loaded.root = loaded.nodes[0];
+
+    // --- 3. Resolve NodeRefs (own and inherited NodePath properties) -----------------
+    for (int i = 0; i < loaded.count; i++)
+        for (const TypeInfo *t = &loaded.nodes[i]->type(); t; t = t->base)
+            for (int k = 0; k < t->propertyCount; k++)
+                if (t->properties[k].resolve)
+                    t->properties[k].resolve(*loaded.nodes[i]);
+
+    return loaded;
+}
+
+void destroyScene(const LoadedScene &loaded)
+{
+    // Reverse order: children (later in the file) before their parents.
+    for (int i = loaded.count - 1; i >= 0; i--)
+        loaded.nodes[i]->~Node(); // virtual: runs the most derived destructor
+}

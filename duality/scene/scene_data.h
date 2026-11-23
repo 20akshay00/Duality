@@ -1,0 +1,40 @@
+// SceneData: one scene in binary form (scene_format.h), and the list of all
+// scenes in the program.
+//
+// The converter (step 1d-3) turns each scenes/*.scene.json into a byte array
+// in a generated .cpp, registered with DL_SCENE:
+//
+//     static const uint8_t level1_bytes[] = { 0x44, 0x4c, 0x53, 0x43, ... };
+//     DL_SCENE(level1, level1_bytes);
+//
+// The bytes must outlive every node loaded from them: node names and NodeRef
+// paths point into them rather than being copied. Static arrays (the ROM) do.
+
+#pragma once
+
+#include <cstdint>
+
+struct SceneData
+{
+    const char *name;
+    const uint8_t *bytes;
+    uint32_t size;
+};
+
+namespace scenes {
+
+struct Registrar
+{
+    const SceneData *scene;
+    const Registrar *next;
+    explicit Registrar(const SceneData &scene);
+};
+
+const Registrar *first(); // walk with ->next
+const SceneData *find(const char *name); // nullptr if there's no such scene
+
+} // namespace scenes
+
+#define DL_SCENE(name, bytes)                                                       \
+    static const ::SceneData dlScene_##name{#name, bytes, uint32_t(sizeof(bytes))}; \
+    static ::scenes::Registrar dlSceneRegistrar_##name{dlScene_##name}

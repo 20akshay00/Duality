@@ -42,14 +42,22 @@ class Texture
 {
 public:
     // Pixels drawn by a generator function when the texture is first uploaded.
-    static constexpr Texture procedural(const char *name, int width, int height,
-                                        TextureGenerator generate)
+    static Texture procedural(const char *name, int width, int height, TextureGenerator generate)
     {
         return Texture(name, width, height, generate);
     }
 
     Texture(const Texture &) = delete; // reference counts must not be duplicated
     Texture &operator=(const Texture &) = delete;
+    ~Texture(); // leaves the list of textures
+
+    // Every texture in the program, by name: scene files name textures, and
+    // the loader looks them up here. (registry::verify() checks for duplicates.)
+    static Texture *find(uint32_t id); // core::hashName(name); nullptr if unknown
+    static Texture *find(const char *name);
+    static Texture *first();           // walk with next(); the order is unspecified
+    Texture *next() const { return next_; }
+    uint32_t id() const { return id_; }
 
     const char *name() const { return name_; }
     int width() const { return width_; }
@@ -70,10 +78,12 @@ public:
 
 private:
     // Private: callers say which pixel source they mean via a named constructor.
-    constexpr Texture(const char *name, int width, int height, TextureGenerator generate)
-        : name_(name), width_(width), height_(height), generate_(generate) {}
+    // Joins the list of textures (texture.cpp).
+    Texture(const char *name, int width, int height, TextureGenerator generate);
 
     const char *name_;
+    uint32_t id_;
+    Texture *next_ = nullptr;
     int width_, height_;
     TextureGenerator generate_;
     uint16_t users_[SCREEN_COUNT] = {0, 0};

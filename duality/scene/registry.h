@@ -58,7 +58,20 @@ enum class PropType : uint8_t
     Vec2,
     Angle,   // an int in binary radians (32768 = one turn); scene files write degrees
     Enum,
-    Texture, // a Texture*, written by texture name in scene files
+    Texture,  // a Texture*, written by texture name in scene files
+    NodePath, // a NodeRef<T> member: a path, resolved to a node before ready()
+};
+
+// The part of NodeRef<T> (node_ref.h) the registry needs: the path it stores.
+class NodeRefBase
+{
+public:
+    const char *path() const { return path_; }
+    void setPath(const char *path) { path_ = path; node_ = nullptr; } // not copied, like names
+
+protected:
+    const char *path_ = nullptr;
+    Node *node_ = nullptr;
 };
 
 const char *propTypeName(PropType type);
@@ -82,7 +95,7 @@ struct EnumInfo
 
 // One property. Values cross this interface as a fixed C++ type per PropType:
 //     Int, Angle, Enum: int32_t    Bool: bool    Fx12: fx12    Vec2: Vec2
-//     Texture: Texture*
+//     Texture: Texture*            NodePath: const char* (the path)
 // `set` receives a pointer to such a value; `get` writes one to `out`.
 struct Property
 {
@@ -92,6 +105,7 @@ struct Property
     const EnumInfo *enumInfo = nullptr; // for PropType::Enum
     void (*set)(Node &node, const void *value) = nullptr;
     void (*get)(const Node &node, void *out) = nullptr;
+    void (*resolve)(Node &node) = nullptr; // NodePath: look the path up (panics if missing)
 };
 
 // ---------------------------------------------------------------------------
@@ -153,7 +167,9 @@ inline constexpr bool alwaysFalse = false; // for static_assert inside if conste
 template <class V>
 constexpr PropType propTypeOf()
 {
-    if constexpr (std::is_same_v<V, bool>)
+    if constexpr (std::is_base_of_v<NodeRefBase, V>)
+        return PropType::NodePath;
+    else if constexpr (std::is_same_v<V, bool>)
         return PropType::Bool;
     else if constexpr (std::is_enum_v<V>)
         return PropType::Enum;
@@ -173,7 +189,9 @@ constexpr PropType propTypeOf()
 template <class V>
 void store(V &target, const void *value)
 {
-    if constexpr (std::is_same_v<V, bool>)
+    if constexpr (std::is_base_of_v<NodeRefBase, V>)
+        target.setPath(*static_cast<const char *const *>(value));
+    else if constexpr (std::is_same_v<V, bool>)
         target = *static_cast<const bool *>(value);
     else if constexpr (std::is_enum_v<V> || std::is_integral_v<V>)
         target = V(*static_cast<const int32_t *>(value));
@@ -184,7 +202,9 @@ void store(V &target, const void *value)
 template <class V>
 void load(const V &source, void *out)
 {
-    if constexpr (std::is_same_v<V, bool>)
+    if constexpr (std::is_base_of_v<NodeRefBase, V>)
+        *static_cast<const char **>(out) = source.path();
+    else if constexpr (std::is_same_v<V, bool>)
         *static_cast<bool *>(out) = source;
     else if constexpr (std::is_enum_v<V> || std::is_integral_v<V>)
         *static_cast<int32_t *>(out) = int32_t(source);
@@ -229,6 +249,11 @@ constexpr Property makeProperty(const char *name, PropType type)
     return p;
 }
 
+// NodeRef<T>::resolve needs Node's full definition; it's only instantiated in
+// .cpp files with DL_TYPE, which include node_ref.h.
+template <class T, auto Member>
+void resolveField(Node &node) { (static_cast<T &>(node).*Member).resolve(node); }
+
 template <class T, auto Member>
 constexpr Property field(const char *name)
 {
@@ -236,6 +261,8 @@ constexpr Property field(const char *name)
     Property p = makeProperty<V>(name, propTypeOf<V>());
     p.set = &setField<T, Member>;
     p.get = &getField<T, Member>;
+    if constexpr (std::is_base_of_v<NodeRefBase, V>)
+        p.resolve = &resolveField<T, Member>;
     return p;
 }
 

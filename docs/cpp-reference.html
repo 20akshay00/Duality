@@ -356,6 +356,11 @@ bow.*p = 3;                       // same as bow.arrows = 3
 void (Sprite2D::*set)(Texture*) = &Sprite2D::setTexture;
 (sprite.*set)(&arrow);`,
     where: ["duality/scene/registry.h"] },
+  { name: "explicit operator bool", since: "C++11", cat: "Classes",
+    summary: "Lets an object be tested in a condition (if (ref), !ref, ref && ...) like a pointer, but 'explicit' stops it from silently converting to bool elsewhere (int n = ref; would otherwise compile). NodeRef uses it: 'is this reference set?'. operator-> and operator* make it usable like a pointer too.",
+    code: `explicit operator bool() const { return node_ != nullptr; }
+if (turret.barrel) turret.barrel->rotation = 0;`,
+    where: ["duality/scene/node_ref.h"] },
   { name: "auto template parameters (template <auto V>)", since: "C++17", cat: "Templates",
     summary: "A template parameter that is a compile-time value of any type, deduced from the argument. The registry passes member pointers this way, so the compiler generates one tiny, fully specialised set/get function per property (no run-time lookup).",
     code: `template <class T, auto Member>

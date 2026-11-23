@@ -5,10 +5,58 @@
 void SceneTree::setRoot(Node &root)
 {
     DL_ASSERT(root.parent() == nullptr, "SceneTree::setRoot: the root can't have a parent");
-    if (root_)
-        root_->exitTree();
+    unload();
     root_ = &root;
     root_->enterTree(*this); // recursive: children enter (and become ready) first
+}
+
+// --- Scenes from data ----------------------------------------------------------------
+
+SceneTree::~SceneTree()
+{
+    // A code-built root may already be gone (destroyed by its owner), so it is
+    // left alone; a loaded scene is ours to destroy.
+    if (loaded_.scene)
+        unload();
+}
+
+void SceneTree::unload()
+{
+    if (root_)
+        root_->exitTree(); // onExitTree, children first: sprites release their textures
+    root_ = nullptr;
+    if (loaded_.scene)
+    {
+        destroyScene(loaded_);
+        loaded_ = LoadedScene{};
+        sceneMemory_.reset(); // every node is gone: the whole block is free again
+    }
+}
+
+void SceneTree::loadScene(const SceneData &scene)
+{
+    unload();
+    loaded_ = ::loadScene(scene, sceneMemory_); // panics (with names) on bad data or no memory
+    root_ = loaded_.root;
+    root_->enterTree(*this);
+}
+
+void SceneTree::changeScene(const char *name)
+{
+    const SceneData *scene = scenes::find(name);
+    DL_ASSERT(scene, "changeScene: there is no scene '%s'", name);
+    pending_ = scene;
+}
+
+void SceneTree::changeScene(const SceneData &scene) { pending_ = &scene; }
+
+void SceneTree::applySceneChange()
+{
+    if (!pending_)
+        return;
+    const SceneData *scene = pending_;
+    pending_ = nullptr;
+    loadScene(*scene);
 }
 
 // --- Process pass ----------------------------------------------------------------

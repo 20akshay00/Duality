@@ -1,0 +1,34 @@
+// The scene loader: turns SceneData (binary) into live nodes in scene memory.
+//
+//   1. Check: read every record, look up every type and property in the
+//      registry, check value sizes, enum values and textures, and add up the
+//      memory needed. Anything wrong stops here with the scene and node named,
+//      BEFORE anything is constructed. So does not enough scene memory.
+//   2. Build: construct each node in scene memory (placement new via the
+//      registry), name it, set its properties, add it to its parent.
+//   3. Resolve every NodeRef (the whole tree exists now).
+//
+// The result is a detached tree: the caller (SceneTree) makes the root the
+// tree's root, which is when onEnterTree() and ready() run.
+//
+// Walkthrough: docs/scenes.html, section 4.
+
+#pragma once
+
+#include "duality/core/memory/bump_allocator.h"
+#include "duality/scene/node.h"
+#include "duality/scene/scene_data.h"
+
+struct LoadedScene
+{
+    const SceneData *scene = nullptr;
+    Node *root = nullptr;
+    Node **nodes = nullptr; // in construction order (inside scene memory)
+    int count = 0;
+};
+
+LoadedScene loadScene(const SceneData &scene, BumpAllocator &memory);
+
+// Runs every node's destructor, last constructed first. The nodes must already
+// be out of the scene tree. Doesn't reset the memory; the caller does.
+void destroyScene(const LoadedScene &loaded);

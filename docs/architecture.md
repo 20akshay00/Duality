@@ -28,7 +28,8 @@ duality/                   (repository)
       math/                Fixed, Vec2, Transform2D, trig (own sine table),
                            intrinsics.h (hardware divider/sqrt on DS, plain C++ elsewhere)
       memory/              BumpAllocator (later: pools)
-    scene/                 Node, Node2D, Sprite2D, SceneTree, registry (later: loader)
+    scene/                 Node, Node2D, Sprite2D, SceneTree, registry, NodeRef, scene format + loader
+    tools/                 PC-only engine code, never in the ROM: SceneWriter (later: JSON converter)
     render/                Renderer (nodes -> DisplayState), Texture                per console
     platform/
       platform.h           the interface the engine calls
@@ -165,7 +166,7 @@ class Sprite2D : public Node2D { int z = 0; setTexture(Texture*); setScreens(Scr
 
 ## Type registry and properties
 
-> **Step 1d design (agreed 2026-11-23; 1d-1 done, 1d-2 and 1d-3 to do):** [scenes.html](scenes.html) walks through
+> **Step 1d design (agreed 2026-11-23; 1d-1 and 1d-2 done, 1d-3 to do):** [scenes.html](scenes.html) walks through
 > the registry, the scene file and binary formats, the loader and scene memory, `getNode<T>`, the
 > build, and scene changes. Decisions:
 >
@@ -218,30 +219,44 @@ the converter (validation). One source of truth; no C++ parsing.
 
 ## Scenes
 
-- Editor format: JSON, `game/scenes/*.scene.json`. A list of nodes with type, parent and property
-  values.
-- The converter compiles each scene to a compact binary (type and property names become IDs,
-  values become fixed point). The DS never parses JSON.
-- DS: binaries are embedded in the ROM, later moved into NitroFS. PC host: reads the JSON directly,
-  which enables hot reload.
+**Done in 1d-2** (`scene/scene_format.h`, `scene_data.h`, `scene_loader.*`, `node_ref.h`,
+`SceneTree`, `tools/scene_writer.*`); the JSON converter is 1d-3.
+
+- Editor format: JSON, `scenes/*.scene.json`, flat node list (see the design summary above).
+  The converter compiles each scene to the binary format in `scene_format.h` (names become
+  IDs, values become fixed point). The DS never parses JSON.
+- DS: binaries are byte arrays in the ROM, registered with `DL_SCENE(name, bytes)`;
+  `scenes::find(name)`. Later NitroFS. Node names and NodeRef paths point into these bytes, so
+  they must outlive the scene (static arrays do).
 - On the DS, scenes are fixed at build time but still instantiated at run time, by the same
-  loader the PC uses. Reasons: one code path for both platforms; only the current scene's nodes
-  occupy RAM (scenes compiled into C++ would keep every scene's nodes in static memory at once);
-  and level files can be swapped without relinking.
-- What *is* baked in: the converter knows every node's type, so it can compute each scene's exact
-  memory requirement (using the DS's `sizeof` values, exported from the registry) and fail the
-  build if a scene exceeds its budget, instead of the DS failing at load time.
-- Instantiation: reset the scene memory; construct nodes from the registry; set properties;
-  link the tree; call `ready()`.
-- `SceneTree::changeScene(name)` takes effect at the end of the frame.
-- Start in a chosen scene: `START_SCENE` compile flag (`run level3`), and a touch-screen scene
-  picker in development builds.
+  loader the PC uses: one code path for both platforms; only the current scene's nodes occupy
+  RAM; level files can be swapped without relinking.
+- **Loading** (`loadScene`): pass 1 reads every record and checks type, property, value size,
+  enum value, texture and parent order against the registry, and adds up the memory needed
+  (size + alignment per node, plus a pointer list); any problem, or too little scene memory,
+  stops with the scene and node named *before anything is constructed*. Pass 2 constructs each
+  node in scene memory via the registry, names it, sets properties (through setters), links it.
+  Then every `NodeRef` is resolved. The caller makes the root the tree's root: `onEnterTree`
+  (texture uploads), then `ready()`.
+- **`NodeRef<T>`** (Godot's exported node references): a member set from the scene as a path
+  relative to its owner, resolved before `ready()`; a wrong path stops loading with
+  `getNode`'s message. Unset refs stay empty; using one panics.
+- **Unloading:** the root leaves the tree (textures released), destructors run in reverse
+  construction order, scene memory is reset. `setRoot` / `loadScene` unload first; a
+  `SceneTree` destroys a loaded scene when it is destroyed.
+- `SceneTree::changeScene(name)` only records the request; the app loop calls
+  `applySceneChange()` at the end of the frame, when no node code runs.
+- `app::run(Node&)` (code-built root) and `app::run("scene")` (from data). `START_SCENE`
+  and the engine-owned `main()` arrive with the converter (1d-3); a touch-screen scene picker in
+  development builds later.
+- Budget check at load time (not build time), because `sizeof` differs between DS and PC.
 - Later: scenes nested inside other scenes (instancing).
 
 ## Memory
 
-- **Scene memory** (a `BumpAllocator`): all nodes of the current scene come from one fixed block; it is freed as a whole
-  on scene change. No fragmentation, nothing to leak.
+- **Scene memory** (a `BumpAllocator` in `SceneTree`, `DL_SCENE_MEMORY` bytes, default 64 KB):
+  all nodes of the current scene come from one fixed block; it is freed as a whole on scene
+  change. No fragmentation, nothing to leak. Done in 1d-2.
 - **Pools:** `Pool<T, N>` for objects spawned at runtime (`spawn()`, `queueFree()`).
 - **Frame memory** (a `BumpAllocator`): scratch memory, reset every frame.
 - **Exhaustion** stops with a clear message (budget, usage, scene name), never silent corruption.
@@ -331,7 +346,7 @@ Screen sizes and positions come from `platform::screenLayout()` (`ScreenLayout`)
 ## Frame pipeline
 
 ```
-pollInput -> tree.process() -> global transforms -> apply queueFree / changeScene
+pollInput -> tree.process() -> global transforms -> apply queueFree / changeScene (end of frame)
 -> renderer -> DisplayState -> present (VBlank, copy) -> next frame
 ```
 

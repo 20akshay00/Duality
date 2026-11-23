@@ -52,7 +52,8 @@ MAP      := $(BUILDDIR)/$(NAME).map
 ROM      := $(NAME).nds
 
 GAME_SRCS   := $(shell find -L $(SOURCEDIRS) -name "*.cpp")
-ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp")
+# duality/tools/ is PC-only code (scene writer, converter): never part of the ROM.
+ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/duality/tools/*")
 
 # Game sources build into build/game/..., engine sources into build/engine/...,
 # so engine paths outside the project folder never leak out of build/.

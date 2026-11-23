@@ -16,7 +16,8 @@
 
 namespace app {
 
-[[noreturn]] void run(Node &root); // never returns
+[[noreturn]] void run(Node &root);            // a root built in code; never returns
+[[noreturn]] void run(const char *sceneName); // a scene from data (scene_data.h); never returns
 
 SceneTree &tree();
 const RenderStats &renderStats(); // as of the last frame

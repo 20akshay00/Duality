@@ -3,11 +3,48 @@
 #include "duality/core/assert.h"
 #include "duality/platform/platform.h"
 
+#include "duality/core/hash.h"
+
 namespace {
 // Scratch space for generating one texture (largest sprite: 64x64 at 8bpp).
 uint8_t rowBuffer[64 * 64];
 uint8_t tileBuffer[64 * 64];
+
+// The list of all textures. constinit: valid before any texture's constructor runs.
+constinit Texture *textureList = nullptr;
 } // namespace
+
+// --- The list of textures ----------------------------------------------------------
+
+Texture::Texture(const char *name, int width, int height, TextureGenerator generate)
+    : name_(name), id_(core::hashName(name)), width_(width), height_(height), generate_(generate)
+{
+    next_ = textureList;
+    textureList = this;
+}
+
+Texture::~Texture()
+{
+    // Unlink (textures are few, and almost always globals that live forever).
+    for (Texture **link = &textureList; *link; link = &(*link)->next_)
+        if (*link == this)
+        {
+            *link = next_;
+            break;
+        }
+}
+
+Texture *Texture::first() { return textureList; }
+
+Texture *Texture::find(uint32_t id)
+{
+    for (Texture *t = textureList; t; t = t->next_)
+        if (t->id_ == id)
+            return t;
+    return nullptr;
+}
+
+Texture *Texture::find(const char *name) { return find(core::hashName(name)); }
 
 bool Texture::isLegalSize(int width, int height)
 {

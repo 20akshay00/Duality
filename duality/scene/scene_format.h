@@ -1,0 +1,57 @@
+// The binary scene format: what the converter writes and the loader reads.
+// Walkthrough with a live example: docs/scenes.html, section 3.
+//
+//   header (12 bytes)
+//     char[4] magic        "DLSC"
+//     u16     version      VERSION
+//     u16     nodeCount
+//     u32     stringBytes
+//   strings (stringBytes)  node names and NodeRef paths, each NUL-terminated
+//   nodeCount node records, every parent before its children:
+//     u32  typeId          core::hashName(type name)
+//     i16  parent          index of the parent record; -1 for the root (record 0 only)
+//     u16  name            offset into the strings
+//     u8   propCount
+//     propCount x { u32 propId; u8 size; value[size] }
+//
+// All integers are little-endian. Fields are packed (no padding), so they are
+// read byte by byte: on the ARM9 a 32-bit load from an address that isn't a
+// multiple of 4 doesn't fault, it silently returns rotated bytes.
+//
+// Values, by property type:
+//   Int, Angle, Enum   4 bytes  int32
+//   Bool               1 byte   0 or 1
+//   Fx12               4 bytes  raw fx12 (value x 4096)
+//   Vec2               8 bytes  raw fx12 x, then y
+//   Texture            4 bytes  core::hashName(texture name)
+//   NodePath           2 bytes  offset of the path in the strings
+
+#pragma once
+
+#include "duality/scene/registry.h"
+
+#include <cstdint>
+
+namespace scene_format {
+
+constexpr char MAGIC[4] = {'D', 'L', 'S', 'C'};
+constexpr uint16_t VERSION = 1;
+constexpr int HEADER_SIZE = 12;
+
+constexpr int valueSize(PropType type)
+{
+    switch (type)
+    {
+    case PropType::Bool:     return 1;
+    case PropType::NodePath: return 2;
+    case PropType::Vec2:     return 8;
+    case PropType::Int:
+    case PropType::Angle:
+    case PropType::Enum:
+    case PropType::Fx12:
+    case PropType::Texture:  return 4;
+    }
+    return 0;
+}
+
+} // namespace scene_format
