@@ -14,6 +14,7 @@ the same change when a decision changes. It holds the layout, the decisions tabl
 |---|---|
 | Build an example / game | `build` in its folder (e.g. `examples\node_tree\build.cmd`); `build clean` |
 | Build and run in melonDS | `run` in its folder; `run level3` starts in another scene; `run desmume` for DeSmuME |
+| PC host (SDL window) | `build pc` / `run pc` (`run pc level3`); exe in `build/pc/` |
 | Run-time unit tests (PC) | `tools\test.cmd` (incremental, via `tools/test.mk`) |
 
 The DS toolchain is BlocksDS via MSYS2 + Wonderful at `C:\msys64`; `tools/build.cmd` sets the

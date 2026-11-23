@@ -1,14 +1,20 @@
 # Incremental build of the PC test program (run through tools/test.sh).
 #
-# Every engine source EXCEPT duality/platform/nds/, plus tests/, compiled with
-# an ordinary PC compiler; one object per source, rebuilt only when it or a
-# header it includes changes (-MMD). The exclusion doubles as a tripwire: engine
-# code outside platform/ that includes DS-only headers breaks this build.
+# Every engine source EXCEPT the platform folders (platform/nds, platform/pc),
+# plus tests/, compiled with an ordinary PC compiler; one object per source,
+# rebuilt only when it or a header it includes changes (-MMD). The exclusion
+# doubles as a tripwire: engine code outside platform/ that includes DS-only
+# headers breaks this build.
+#
+# One exception: the PC host's SoftSpriteEngine (platform/pc/soft_sprite_engine.cpp)
+# is SDL-free on purpose, so its drawing can be tested pixel by pixel.
 
 HOST_CXX ?= g++
 OUT      := build/tests
 
-SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*') \
+SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
+                                            -not -path 'duality/platform/pc/*') \
+        duality/platform/pc/soft_sprite_engine.cpp \
         $(shell find tests -name '*.cpp')
 OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
 

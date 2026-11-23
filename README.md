@@ -44,4 +44,6 @@ own license file):
 | Project | Used for | License |
 |---|---|---|
 | [BlocksDS](https://github.com/blocksds/sdk) and its libnds | DS toolchain, hardware library | zlib / MIT-style (see each component) |
+| [SDL3](https://libsdl.org) | The PC host's window, input and timer; from the system's packages (MSYS2 `mingw-w64-ucrt-x86_64-sdl3`, `libsdl3-dev`, `brew install sdl3`), not in this repository | zlib |
+| [font8x8](https://github.com/dhepper/font8x8) by Daniel Hepper (after IBM's VGA font, via Marcel Sondaar) | The PC host's copy of the DS text console; `third_party/font8x8/` | Public domain |
 | [nlohmann/json](https://github.com/nlohmann/json) by Niels Lohmann | Reading scene files in the converter (later also the editor); PC tools only, never in the ROM. v3.11.3, `third_party/nlohmann/` | MIT |

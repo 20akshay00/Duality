@@ -356,6 +356,30 @@ bow.*p = 3;                       // same as bow.arrows = 3
 void (Sprite2D::*set)(Texture*) = &Sprite2D::setTexture;
 (sprite.*set)(&arrow);`,
     where: ["duality/scene/registry.h"] },
+  { name: "Digit separators 1'000'000", since: "C++14", cat: "Types and syntax",
+    summary: "An apostrophe inside a number literal is ignored by the compiler; it only groups digits for the reader.",
+    julia: "Like 1_000_000.",
+    code: `constexpr uint64_t FRAME_NS = 16'715'280;   // 1 / 59.8261 Hz in nanoseconds`,
+    where: ["duality/platform/pc/platform.cpp"] },
+  { name: "std::unique_ptr and std::make_unique", since: "C++11/14", cat: "Memory",
+    summary: "Owns one heap object and deletes it when the unique_ptr itself goes away (no manual delete). It can't be copied, only moved, so there is always exactly one owner. Used only in PC code: the DS engine avoids the heap during gameplay. Here each scene loaded from a file owns its Registrar; the files sit in a std::deque, whose elements never move when more are added (the registry keeps pointers to them).",
+    julia: "Julia's GC frees objects for you; unique_ptr frees deterministically at end of scope.",
+    code: `std::unique_ptr<scenes::Registrar> registrar;
+s.registrar = std::make_unique<scenes::Registrar>(s.data);   // freed with s`,
+    where: ["duality/platform/pc/main.cpp"] },
+  { name: "std::filesystem", since: "C++17", cat: "Types and syntax",
+    summary: "Portable paths and directory listing (Windows, Linux, macOS alike). The PC host lists scenes/*.scene.json with it.",
+    julia: "Like readdir / isdir / joinpath.",
+    code: `for (const fs::directory_entry &entry : fs::directory_iterator(dir))
+    std::string file = entry.path().filename().string();`,
+    where: ["duality/platform/pc/main.cpp"] },
+  { name: "#pragma GCC diagnostic push / ignored / pop", since: "GCC", cat: "Macros",
+    summary: "Turns one compiler warning (or error) off for a stretch of code only, then restores the previous settings. Used to include a vendored C header unmodified: C allows 0xFF in a char table, C++ calls it 'narrowing'. Clang understands the same pragmas.",
+    code: `#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wnarrowing"
+#include "third_party/font8x8/font8x8_basic.h"
+#pragma GCC diagnostic pop`,
+    where: ["duality/platform/pc/soft_sprite_engine.cpp"] },
   { name: "Raw string literals R\"(...)\"", since: "C++11", cat: "Types and syntax",
     summary: "A string in which backslashes and quotes are ordinary characters, ending at )\". Handy for embedding JSON in tests without escaping every quote.",
     julia: "Like raw\"...\" strings.",

@@ -59,8 +59,10 @@ MAP      := $(BUILDDIR)/$(NAME).map
 ROM      := $(NAME).nds
 
 GAME_SRCS   := $(shell find -L $(SOURCEDIRS) -name "*.cpp")
-# duality/tools/ is PC-only code (scene writer, converter): never part of the ROM.
-ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/duality/tools/*")
+# Each platform/X/ folder is compiled only for platform X; duality/tools/ is PC-only code
+# (scene writer, converter): neither is part of the ROM.
+ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/duality/tools/*" \
+                                                       -not -path "*/platform/pc/*")
 
 # Game sources build into build/game/..., engine sources into build/engine/...,
 # so engine paths outside the project folder never leak out of build/.
@@ -83,7 +85,8 @@ endif
 
 # The converter: the engine minus platform/nds, the game's sources, tools/dlscene.
 HOSTDIR          := $(BUILDDIR)/host
-HOST_ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/platform/nds/*") \
+HOST_ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/platform/nds/*" \
+                                                            -not -path "*/platform/pc/*") \
                     $(wildcard $(DUALITY)/tools/dlscene/*.cpp)
 HOST_OBJS        := $(patsubst %.cpp,$(HOSTDIR)/game/%.cpp.o,$(GAME_SRCS)) \
                     $(patsubst $(DUALITY)/%.cpp,$(HOSTDIR)/engine/%.cpp.o,$(HOST_ENGINE_SRCS))
@@ -188,10 +191,62 @@ $(SCENES_OBJ): $(SCENES_CPP)
 .PHONY: FORCE
 FORCE:
 
+# --- PC host (phase 2): `build pc`, then build/pc/NAME(.exe) --------------------------
+#
+# The same game and engine for the PC: everything except platform/nds, plus
+# platform/pc (SDL3) and the converter (the PC reads scene files directly).
+# SDL3 comes from the system's packages via pkg-config (MSYS2 UCRT64 on Windows).
+
+PCDIR          := $(BUILDDIR)/pc
+EXE_SUFFIX     := $(if $(filter Windows_NT,$(OS)),.exe,)
+PC_EXE         := $(PCDIR)/$(NAME)$(EXE_SUFFIX)
+PC_ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/platform/nds/*")
+PC_START_CPP   := $(PCDIR)/start_scene.cpp
+PC_OBJS        := $(patsubst %.cpp,$(PCDIR)/game/%.cpp.o,$(GAME_SRCS)) \
+                  $(patsubst $(DUALITY)/%.cpp,$(PCDIR)/engine/%.cpp.o,$(PC_ENGINE_SRCS)) \
+                  $(PC_START_CPP).o
+
+ifeq ($(MAKECMDGOALS),pc)
+    SDL_CFLAGS := $(shell pkg-config --cflags sdl3)
+    # -mwindows would hide the console, where panics and scene errors are printed.
+    SDL_LIBS   := $(filter-out -mwindows,$(shell pkg-config --libs sdl3))
+    ifeq ($(strip $(SDL_LIBS)),)
+        $(error duality.mk: SDL3 not found by pkg-config. Windows: pacman -S mingw-w64-ucrt-x86_64-sdl3; Linux: libsdl3-dev; macOS: brew install sdl3)
+    endif
+endif
+
+PC_CXXFLAGS := -std=c++20 -O1 -g -Wall -I$(DUALITY) -I. $(SDL_CFLAGS) $(DEFINES) -DDL_GAME_NAME='"$(NAME)"'
+
+.PHONY: pc
+pc: $(PC_EXE)
+
+$(PC_EXE): $(PC_OBJS)
+	@echo "  PCLD    $@"
+	$(V)$(HOST_CXX) -o $@ $(PC_OBJS) $(SDL_LIBS) -static-libgcc -static-libstdc++
+
+$(PCDIR)/game/%.cpp.o: %.cpp
+	@echo "  PCCXX   $<"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+
+$(PCDIR)/engine/%.cpp.o: $(DUALITY)/%.cpp
+	@echo "  PCCXX   [duality] $*.cpp"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+
+# START_SCENE as a symbol, like the DS's generated scenes.cpp; rewritten only when it changes.
+$(PC_START_CPP): FORCE
+	@mkdir -p $(@D)
+	@printf 'extern const char *const dlStartScene = "%s";\n' "$(START_SCENE)" > $@.tmp
+	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
+
+$(PC_START_CPP).o: $(PC_START_CPP)
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
+
 clean:
 	@echo "  CLEAN"
 	$(V)rm -rf $(BUILDDIR) $(ROM)
 
 # Header dependencies recorded by the compiler (-MMD): changing a header
 # rebuilds every file that includes it.
--include $(DEPS)
+-include $(DEPS) $(PC_OBJS:.o=.d)

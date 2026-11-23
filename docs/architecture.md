@@ -29,19 +29,20 @@ duality/                   (repository)
                            intrinsics.h (hardware divider/sqrt on DS, plain C++ elsewhere)
       memory/              BumpAllocator (later: pools)
     scene/                 Node, Node2D, Sprite2D, SceneTree, registry, NodeRef, scene format + loader
-    tools/                 PC-only engine code, never in the ROM: SceneWriter, scene converter
+    tools/                 PC-only build tooling, never in the ROM: SceneWriter, scene converter
     render/                Renderer (nodes -> DisplayState), Texture                per console
     platform/
       platform.h           the interface the engine calls
       nds/                 DS implementation: main(), input, VBlank, crash screen   per platform
-      pc/                  (phase 2) SDL window imitating the nds layer
+      pc/                  PC host: SDL3 window, keyboard/mouse, 59.83 Hz timer, main()   per platform
+                           SoftSpriteEngine: SDL-free copy of the DS display (tested)
   examples/
     node_tree/             a scene file + a Demo node type: transforms, visibility, matrix sharing
   tests/                   run-time unit tests, compiled and run on the PC (tools/test.cmd)
   duality.mk               the whole build; games include it
   tools/                   build.cmd / run.cmd (native Windows BlocksDS), test.cmd / test.mk,
                            default icon; dlscene/ (the converter program, built per game)
-  third_party/             vendored libraries with their licences (nlohmann/json, PC tools only)
+  third_party/             vendored code with licences: nlohmann/json, font8x8 (PC tools only)
   docs/                    this file, cpp-reference.html, walkthroughs (ds-video.html, scenes.html)
   editor/                  (phase 3) ImGui editor
 ```
@@ -407,7 +408,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 1b+ | Run-time tests on the PC, hardware-free `core/` (own trig table, `intrinsics.h`), `CLAUDE.md` | `tools\test.cmd` passes; the PC build fails if `core/` or `scene/` includes libnds |
 | 1c | `platform/nds`, renderer, `DisplayState`, textures | No hand-written OAM in the demo; matrix sharing and auto double size visible on the overlay. Done: 10 sprites share 2 matrices, engine ~5% of a frame |
 | 1d | Registry, properties, binary scenes, converter, `START_SCENE` | Demo scene loaded from JSON. Done: the node_tree demo is a scene file; 66 PC tests |
-| 2 | PC host | Same demo in an SDL window; editing the JSON reloads it live |
+| 2 | PC host | Same demo in an SDL window; editing the JSON reloads it live. 2a done: `build pc` / `run pc` show the demo pixel-for-pixel like melonDS |
 | 3 | Editor | Visual node placement and editing; both Play buttons work |
 | 4 | Collision, `Area2D`, a small test game | Playable on DS |
 | later | Code hot reload, `Camera2D`, tilemaps, text, sound, 4bpp, scene instancing, handles | As needed |
