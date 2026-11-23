@@ -17,8 +17,10 @@ the same change when a decision changes. It holds the layout, the decisions tabl
 | Run-time unit tests (PC) | `tools\test.cmd` (incremental, via `tools/test.mk`) |
 
 The DS toolchain is BlocksDS via MSYS2 + Wonderful at `C:\msys64`; `tools/build.cmd` sets the
-environment. PC tests use GCC 14 at `C:\MinGW64` (a plain `g++` on PATH may be an old GCC 9 that
-can't compile C++20). Emulators live next to the repo: `..\melonDS.exe`, `..\DeSmuME.exe`.
+environment. All PC-side code (tests, the scene converter, later the PC host) uses MSYS2's UCRT64
+GCC 16, with gdb, pkg-config and SDL3 from `pacman` (`mingw-w64-ucrt-x86_64-{gcc,gdb,pkgconf,sdl3}`);
+the `.cmd` wrappers set up that environment. Don't call a bare `g++` from another shell: an old
+GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and packages. Emulators live next to the repo: `..\melonDS.exe`, `..\DeSmuME.exe`.
 
 ## Rules
 

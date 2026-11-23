@@ -69,7 +69,8 @@ ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(BUILDDIR)/engine/%.cpp.o,$(ENGINE_S
 
 # --- Scenes and the converter (built and run on the PC) -----------------------------
 
-HOST_CXX    ?= /c/MinGW64/bin/g++
+# The PC compiler: g++ from the environment (on Windows: MSYS2 UCRT64, set up by build.cmd).
+HOST_CXX    ?= g++
 SCENEDIR    ?= scenes
 START_SCENE ?=
 SCENES      := $(sort $(wildcard $(SCENEDIR)/*.scene.json))

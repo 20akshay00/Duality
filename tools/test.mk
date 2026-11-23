@@ -5,7 +5,7 @@
 # header it includes changes (-MMD). The exclusion doubles as a tripwire: engine
 # code outside platform/ that includes DS-only headers breaks this build.
 
-HOST_CXX ?= C:/MinGW64/bin/g++.exe
+HOST_CXX ?= g++
 OUT      := build/tests
 
 SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*') \

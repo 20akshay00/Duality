@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The PC Host</title>
+<style>
+:root {
+  --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1f24; --muted: #5d6270; --line: #d9d7cf;
+  --accent: #2f5bd3; --warn: #b3261e; --ok: #1f7a3f; --code-bg: #f0efe9; --free: #ecebe6;
+  --core: #6b7280; --scene: #2f7d6d; --render: #2f5bd3; --platform: #a4501c; --pc: #8a3fa0; --game: #8a6d12;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+    --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932; --free: #262a33;
+    --core: #9aa0ad; --scene: #5cc2ad; --render: #7da2ff; --platform: #f0a06a; --pc: #d49bea; --game: #e0c15a;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+  --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932; --free: #262a33;
+  --core: #9aa0ad; --scene: #5cc2ad; --render: #7da2ff; --platform: #f0a06a; --pc: #d49bea; --game: #e0c15a;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 80px; }
+h1 { font-size: 26px; margin: 8px 0 4px; }
+h2 { font-size: 19px; margin: 40px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3 { font-size: 15px; margin: 16px 0 6px; }
+p { margin: 6px 0 10px; max-width: 80ch; }
+.lead { color: var(--muted); max-width: 82ch; }
+code, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; }
+code { background: var(--code-bg); padding: 1px 4px; border-radius: 3px; }
+pre { background: var(--code-bg); border-radius: 6px; padding: 10px 12px; overflow-x: auto; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.45; margin: 6px 0 10px; }
+pre .c { color: var(--muted); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 820px) { .grid2 { grid-template-columns: 1fr; } }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; margin: 10px 0 0; }
+nav.toc a { color: var(--accent); text-decoration: none; }
+.small { font-size: 13px; color: var(--muted); }
+.banner { border: 1px solid var(--game); border-left-width: 5px; border-radius: 6px; padding: 8px 12px; margin: 12px 0; font-size: 14px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+.rec { color: var(--ok); font-weight: 600; }
+.dec td:first-child { font-weight: 600; white-space: nowrap; }
+
+/* stack diagram */
+.stack { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.layer { border-radius: 6px; padding: 8px 10px; font-size: 13px; color: #fff; }
+.layer b { display: block; font-size: 14px; }
+.span2 { grid-column: 1 / 3; }
+.l-game { background: var(--game); } .l-scene { background: var(--scene); } .l-render { background: var(--render); }
+.l-nds { background: var(--platform); } .l-pc { background: var(--pc); } .l-hw { background: #555b66; }
+
+/* rasterizer */
+.rast { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; }
+@media (max-width: 860px) { .rast { grid-template-columns: 1fr; } }
+canvas { image-rendering: pixelated; display: block; max-width: 100%; border-radius: 4px; }
+.controls { display: grid; grid-template-columns: 110px 1fr 70px; gap: 6px 10px; align-items: center; font-size: 13px; margin-bottom: 10px; }
+.controls input[type=range] { width: 100%; }
+#readout { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: var(--code-bg); border-radius: 5px; padding: 8px; min-height: 150px; white-space: pre-wrap; }
+.matrix { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background: var(--code-bg); border-radius: 5px; padding: 8px; margin-bottom: 8px; white-space: pre; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; margin: 6px 0; }
+.sw { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; border: 1px solid var(--line); }
+
+/* window mock */
+.window { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; max-width: 420px; background: var(--panel); }
+.titlebar { font-size: 12px; padding: 5px 10px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.scr { background: #0f1424; color: #cfd6ff; font-size: 12px; display: flex; align-items: center; justify-content: center; aspect-ratio: 256 / 192; margin: 8px; border-radius: 3px; }
+.gap { margin: 0 8px; height: 18px; background: repeating-linear-gradient(45deg, var(--free), var(--free) 6px, transparent 6px, transparent 12px); border-radius: 3px; font-size: 11px; color: var(--muted); display: flex; align-items: center; justify-content: center; }
+kbd { font-family: ui-monospace, Consolas, monospace; font-size: 12px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--panel); }
+
+/* flow */
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; }
+.step { background: var(--panel); border: 1px solid var(--line); border-top: 4px solid var(--core); border-radius: 6px; padding: 7px 9px; font-size: 12.5px; width: 180px; }
+.step .who { font-family: ui-monospace, Consolas, monospace; font-size: 12px; font-weight: 600; display: block; margin-bottom: 2px; }
+.step.pc { border-top-color: var(--pc); } .step.scene { border-top-color: var(--scene); } .step.game { border-top-color: var(--game); }
+.arrow { display: flex; align-items: center; padding: 0 4px; color: var(--muted); font-size: 18px; }
+@media (max-width: 820px) { .step { width: 100%; } .arrow { width: 100%; justify-content: center; } }
+ul.tight li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Phase 2: the PC host</h1>
+<p class="lead">The same game and engine, built as a Windows program that opens a window instead of running on
+a DS. Purpose: a fast edit-and-see loop (scene files reload while the game runs), a real debugger, and
+crash checking, without the build-flash-emulator round trip. melonDS stays the reference for how the game
+really behaves on the hardware.</p>
+<div class="banner"><b>Status: design agreed (2026-11-23), implementation in progress.</b> Decisions at the end.
+Principle: <b>cross-platform wherever possible</b>: standard C++ plus SDL3, built with make and found through
+pkg-config, so the same build works on Windows (MSYS2), Linux and macOS.</div>
+<nav class="toc">
+  <a href="#stack">1. One game, two platforms</a><a href="#raster">2. Drawing like the DS (interactive)</a>
+  <a href="#window">3. Window, input, text</a><a href="#reload">4. Hot reload</a>
+  <a href="#build">5. Building it</a><a href="#notdone">6. What it does not imitate</a><a href="#decisions">7. Decisions</a>
+</nav>
+
+<!-- ======================================================================= -->
+<h2 id="stack">1. One game, two platforms</h2>
+<p>Everything above the platform layer is already platform-neutral (the PC tests prove it every run). The PC
+host is a second implementation of the same <code>platform.h</code> interface, chosen at link time like the
+DS one. The game code, scene files, registry, loader and renderer are the same source files, compiled by a
+different compiler.</p>
+<div class="panel">
+  <div class="stack">
+    <div class="layer l-game span2"><b>game</b>node types, textures, scenes/*.scene.json</div>
+    <div class="layer l-scene span2"><b>scene/</b>nodes, registry, loader, SceneTree</div>
+    <div class="layer l-render span2"><b>render/</b>Renderer: nodes &rarr; DisplayState (sprites, matrices); textures</div>
+    <div class="layer l-nds"><b>platform/nds</b>DisplayState &rarr; OAM; tiles &rarr; VRAM bank by DMA; keypad, touch screen; VBlank</div>
+    <div class="layer l-pc"><b>platform/pc (new)</b>DisplayState &rarr; a software copy of the sprite hardware &rarr; SDL window; keyboard, mouse; a 59.83 Hz timer</div>
+    <div class="layer l-hw">DS (or melonDS)</div>
+    <div class="layer l-hw">Windows + SDL3</div>
+  </div>
+</div>
+<p class="small">This is what the <code>DisplayState</code> design was for: the renderer's output is plain data
+describing the sprite hardware's contents, so a second platform only has to turn that data into pixels.</p>
+
+<!-- ======================================================================= -->
+<h2 id="raster">2. Drawing like the DS: how the hardware draws a rotated sprite</h2>
+<p>The PC host has no sprite hardware, so it draws each frame in software, following the same rule the DS's
+sprite engine uses (documented in GBATEK). That rule explains several things we met earlier: why the matrix
+is the <i>inverse</i> transform, why corners get cut off without double size, and why the hardware matrix is
+fx8. The hardware works <b>backwards</b>: it doesn't move texture pixels onto the screen; for every screen
+pixel inside the sprite's box it asks "which texture pixel lands here?":</p>
+<pre>dx, dy = screen pixel - centre of the box             <span class="c">(integers)</span>
+tx = ((pa*dx + pb*dy) &gt;&gt; 8) + width/2                  <span class="c">(pa..pd: fx8, the matrix in OAM)</span>
+ty = ((pc*dx + pd*dy) &gt;&gt; 8) + height/2
+if 0 &lt;= tx &lt; width and 0 &lt;= ty &lt; height:
+    index = texture byte at (tx, ty)                    <span class="c">(in 8x8 tile order, see ds-video.html)</span>
+    if index != 0: pixel = palette[index]               <span class="c">(0 = transparent)</span></pre>
+<p>Sprites are drawn in OAM order, and a pixel already covered by an earlier sprite (lower OAM index, which
+the renderer gives to higher <code>z</code>) stays. Rotate and scale the sprite below and hover the screen.</p>
+<div class="panel rast">
+  <div>
+    <canvas id="screen" width="512" height="384" style="width:512px;max-width:100%"></canvas>
+    <div class="legend">
+      <span><span class="sw" style="background:#ffd84d"></span>sprite box (what the hardware scans)</span>
+      <span><span class="sw" style="background:#8fd3ff"></span>texture rectangle, as placed on screen</span>
+      <span><span class="sw" style="background:#ff6b6b"></span>hovered pixel</span>
+    </div>
+  </div>
+  <div>
+    <div class="controls">
+      <label for="rot">rotation</label><input id="rot" type="range" min="0" max="32767" step="128" value="4096"><span id="rotv"></span>
+      <label for="scl">scale</label><input id="scl" type="range" min="32" max="512" step="8" value="256"><span id="sclv"></span>
+      <label for="dbl">double size</label><span><input id="dbl" type="checkbox" checked> box 2&times; the texture size</span><span></span>
+    </div>
+    <div class="matrix" id="mat"></div>
+    <div id="readout">Hover a pixel inside the yellow box.</div>
+    <p class="small">Untick <b>double size</b> while rotated: the scanned box is then only 32&times;32, so the
+    rotated texture's corners fall outside it and are never asked for: they're cut off. With double size the
+    box is 64&times;64 and holds the whole rotated sprite (up to scale 1; beyond that even double size clips).
+    The renderer turns double size on automatically for rotated or scaled sprites.</p>
+  </div>
+</div>
+<p class="small">It uses exactly the integer formula above, so rounding at the edges matches the DS. Measured
+(a first, unoptimised version of the loop, both screens): 20 rotated 32&times;32 sprites take 0.4 ms per frame
+(2.5% of a 16.7 ms frame); 128 of them 2.6 ms (16%); 128 rotated 64&times;64 sprites 9.4 ms (57%). The last case
+can't be drawn by the DS either: its sprite engine has a fixed time budget per scanline, and rotated sprites
+cost about two cycles per pixel of box width, so the hardware drops sprites long before. (The host could later
+warn about exceeding that budget, something melonDS shows but doesn't explain.)</p>
+
+<!-- ======================================================================= -->
+<h2 id="window">3. Window, input and debug text</h2>
+<div class="grid2">
+  <div>
+    <div class="window">
+      <div class="titlebar">node_tree (duality PC host) &middot; scale 3&times;</div>
+      <div class="scr">top screen 256&times;192</div>
+      <div class="gap">gap (world y 192&ndash;255, not drawn)</div>
+      <div class="scr">bottom screen + debug text (mouse = stylus)</div>
+    </div>
+  </div>
+  <div>
+    <table>
+      <tr><th>DS</th><th>PC</th></tr>
+      <tr><td>D-pad</td><td><kbd>&larr;</kbd> <kbd>&uarr;</kbd> <kbd>&rarr;</kbd> <kbd>&darr;</kbd></td></tr>
+      <tr><td>A / B / X / Y</td><td><kbd>X</kbd> <kbd>Z</kbd> <kbd>S</kbd> <kbd>A</kbd> (the usual emulator layout)</td></tr>
+      <tr><td>L / R</td><td><kbd>Q</kbd> <kbd>W</kbd></td></tr>
+      <tr><td>Start / Select</td><td><kbd>Enter</kbd> <kbd>Shift</kbd></td></tr>
+      <tr><td>Touch screen</td><td>left mouse button on the bottom screen</td></tr>
+      <tr><td>(PC only)</td><td><kbd>F5</kbd> reload the scene, <kbd>1</kbd>&ndash;<kbd>4</kbd> window scale, <kbd>Esc</kbd> quit</td></tr>
+    </table>
+    <ul class="small tight">
+      <li><b>Timing:</b> one frame per 1/59.83 s from a high-resolution timer, like VBlank. No <code>dt</code>, as on the DS.</li>
+      <li><b>Debug text:</b> <code>debug::printAt</code> writes into a 32&times;24 character grid drawn over the bottom screen
+        with an 8&times;8 font, like the DS console. The font is font8x8 (public domain), vendored.</li>
+      <li><b>Crash screen:</b> <code>DL_ASSERT</code>/<code>DL_PANIC</code> print the message to the console, show it in a
+        message box, then stop in the debugger if one is attached.</li>
+      <li><b>CPU meter:</b> shows PC time, which says nothing about the DS; it's labelled as such. Performance is measured in melonDS.</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ======================================================================= -->
+<h2 id="reload">4. Hot reload of scenes</h2>
+<p>On the PC there is no converter step: the host links the converter code and reads
+<code>scenes/*.scene.json</code> itself at start-up. It checks the files' modification times a few times a
+second; when one changes:</p>
+<div class="flow">
+  <div class="step game"><span class="who">you save level1.scene.json</span>by hand, or later from the editor</div>
+  <div class="arrow">&rarr;</div>
+  <div class="step pc"><span class="who">platform/pc notices</span>modification time changed; re-runs <code>convertScene</code> in memory</div>
+  <div class="arrow">&rarr;</div>
+  <div class="step pc"><span class="who">errors?</span>printed, and shown over the game; the running scene is kept, nothing breaks</div>
+  <div class="arrow">&rarr;</div>
+  <div class="step scene"><span class="who">ok: changeScene(new data)</span>at the end of the frame: unload, load the new version, ready()</div>
+</div>
+<p class="small">The scene restarts from its initial state (node positions, game state in the scene). That's the
+"restart the preview, don't recompile everything" behaviour we agreed on. The old scene's bytes are kept
+until it has been unloaded, because its node names point into them. <b>Code</b> changes still need a rebuild
+(incremental: only changed files) and a restart of the host; reloading game code as a DLL is a later step.</p>
+
+<!-- ======================================================================= -->
+<h2 id="build">5. Building it</h2>
+<pre><span class="c">examples\node_tree&gt;</span> build pc        <span class="c">&rarr; build/pc/node_tree.exe (+ SDL3.dll next to it)</span>
+<span class="c">examples\node_tree&gt;</span> run pc          <span class="c">&rarr; build, then start it (in START_SCENE)</span>
+<span class="c">examples\node_tree&gt;</span> run pc level3   <span class="c">&rarr; start in another scene</span></pre>
+<ul class="tight">
+  <li>Same <code>duality.mk</code>, a second target. Compiled with the PC compiler (MSYS2's GCC 16 on Windows, the system compiler elsewhere) from the engine minus
+    <code>platform/nds</code>, plus <code>platform/pc</code>, the game's sources, and the converter. Objects in
+    <code>build/pc/</code>, incremental like the DS build.</li>
+  <li><b>SDL3</b> (window, keyboard, mouse, timer; zlib licence) comes from the system's package manager and is
+    found with <code>pkg-config sdl3</code>: MSYS2's <code>mingw-w64-ucrt-x86_64-sdl3</code> on Windows (installed: 3.4.20),
+    <code>libsdl3-dev</code> on Linux, <code>brew install sdl3</code> on macOS. Nothing of SDL is in the repository.
+    Credited in the README.</li>
+  <li><b>Debugging:</b> gdb from the same MinGW install, and a VS Code launch configuration so F5 in the editor starts
+    the host under the debugger with breakpoints in game and engine code.</li>
+  <li><b>Folder rule:</b> <code>platform/X/</code> is only compiled for platform X. The DS build, the tests and the
+    converter all skip <code>platform/pc/</code>.</li>
+</ul>
+
+<!-- ======================================================================= -->
+<h2 id="notdone">6. What the PC host does not imitate</h2>
+<p>The host imitates the <i>results</i> of the sprite hardware we use, not the machine. Things only melonDS (or
+real hardware) shows:</p>
+<ul class="tight">
+  <li><b>Speed.</b> The PC runs the same code thousands of times faster; frame budgets are measured on the DS.</li>
+  <li><b>The cache and DMA rule</b> and <b>8-bit VRAM writes</b>: the PC has neither problem.</li>
+  <li><b>Unaligned 32-bit loads</b> silently misread on the ARM9, work on the PC.</li>
+  <li><b>Memory sizes:</b> pointers are 8 bytes on the PC, so nodes are bigger (<code>Sprite2D</code> 144 B vs 100 B) and
+    scene memory fills sooner. The PC host can't prove a scene fits on the DS; the DS build's load check does.</li>
+  <li><b>VRAM:</b> the host keeps the same 128 KB per screen and the same allocator granularity, so "sprite VRAM full"
+    happens at the same point.</li>
+</ul>
+<p class="small">Because all game maths is integer fixed point with our own sine table, the game <i>logic</i> is
+bit-identical on both: the same inputs give the same frames. That makes input recording and replay possible later.</p>
+
+<!-- ======================================================================= -->
+<h2 id="decisions">7. Decisions</h2>
+<p class="small">Agreed 2026-11-23, with these changes to the first proposal: cross-platform wherever possible;
+SDL3 from system packages rather than a download script; the PC compiler moved to MSYS2's GCC 16 (one MSYS2
+install now provides the DS toolchain, the PC compiler, gdb, pkg-config and SDL3); a second compiler (Clang)
+is fine when needed.</p>
+<table class="dec">
+  <tr><th>Question</th><th>Decision</th><th>Alternative considered</th></tr>
+  <tr><td>Window / input library</td><td class="rec">SDL3</td><td>Raw Win32: no dependency, but much more code and Windows-only. SDL3 is also what the editor (Dear ImGui) will sit on.</td></tr>
+  <tr><td>Getting SDL3</td><td class="rec">System package manager + pkg-config (MSYS2 pacman, apt, brew); nothing in the repository</td><td>SDL source as a git submodule built with CMake (exact version everywhere, needs CMake); vcpkg/Conan; committing prebuilt binaries (Windows-only, bloats the history).</td></tr>
+  <tr><td>PC compiler</td><td class="rec">MSYS2 UCRT64 GCC 16 on Windows; the system compiler elsewhere</td><td>The standalone GCC 14 in <code>C:\MinGW64</code>: a second toolchain to keep in sync, no package manager.</td></tr>
+  <tr><td>Scenes on the PC</td><td class="rec">Read the JSON directly with the linked-in converter; hot reload</td><td>Use dlscene's generated <code>scenes.cpp</code> like the DS: no reload without rebuilding.</td></tr>
+  <tr><td>Build interface</td><td class="rec"><code>build pc</code> / <code>run pc</code> in the same Makefile</td><td>A separate CMake project for the PC: a second build system to maintain.</td></tr>
+  <tr><td>Drawing</td><td class="rec">Software imitation of the sprite engine (section 2) into one texture per screen</td><td>Draw sprites as GPU quads: faster, but rounding, clipping and double-size behaviour would differ from the DS.</td></tr>
+  <tr><td>Debug text font</td><td class="rec">font8x8 (public domain), vendored</td><td>Draw text with SDL3's built-in debug font (also 8&times;8): no extra file, slightly different glyphs.</td></tr>
+  <tr><td>Crash checking</td><td class="rec">UBSan in trap mode now; AddressSanitizer via MSYS2's Clang (with compiler-rt) when we want it</td><td>MinGW GCC has no AddressSanitizer on Windows (checked: no <code>libasan</code>).</td></tr>
+</table>
+<p class="small">Steps: <b>2a</b> platform/pc with window, software sprite drawing, input, timing, debug text;
+the node_tree demo runs in a window. <b>2b</b> scenes from JSON with hot reload and the error overlay.
+<b>2c</b> debugger setup (VS Code launch configuration) and UBSan.</p>
+
+</main>
+<script>
+"use strict";
+// ---------------------------------------------------------------- texture (the demo's arrow)
+const W = 32, H = 32, tex = new Uint8Array(W * H);
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  let v = 0;
+  if (x === 0 || y === 0 || x === W - 1 || y === H - 1) v = 3;
+  else if (y >= 3 && y < 20 && Math.abs(2 * x - 31) <= y - 3) v = 1;
+  else if (y >= 20 && y < 29 && x >= 13 && x <= 18) v = 2;
+  tex[y * W + x] = v;
+}
+const c15 = (r, g, b) => [Math.round(r * 255 / 31), Math.round(g * 255 / 31), Math.round(b * 255 / 31)];
+const PAL = [null, c15(31, 26, 4), c15(28, 12, 4), c15(10, 12, 18)];
+const BACKDROP = c15(3, 4, 8);
+const NAMES = ["0 (transparent)", "1 TIP", "2 SHAFT", "3 FRAME"];
+
+// ---------------------------------------------------------------- the rasterizer
+const SW = 256, SH = 192, ZOOM = 2;
+const cv = document.getElementById("screen"), cx = cv.getContext("2d");
+const img = cx.createImageData(SW, SH);
+const rot = document.getElementById("rot"), scl = document.getElementById("scl"), dbl = document.getElementById("dbl");
+const readout = document.getElementById("readout"), matEl = document.getElementById("mat");
+const CX = 128, CY = 96; // the sprite's centre on screen
+let state = null, hover = null;
+
+function compute() {
+  const a = +rot.value, s = +scl.value / 256;            // binary angle; scale
+  const th = a / 32768 * 2 * Math.PI, c = Math.cos(th), sn = Math.sin(th);
+  // The hardware matrix is the INVERSE of the sprite's transform (screen -> texture), in fx8.
+  const pa = Math.round(256 * c / s), pb = Math.round(256 * sn / s);
+  const pc = -pb, pd = pa;
+  const d = dbl.checked, bw = d ? 2 * W : W, bh = d ? 2 * H : H;
+  state = { a, s, pa, pb, pc, pd, bw, bh, x0: CX - bw / 2, y0: CY - bh / 2 };
+  document.getElementById("rotv").textContent = (a * 360 / 32768).toFixed(1) + "°";
+  document.getElementById("sclv").textContent = s.toFixed(2) + "×";
+  matEl.textContent =
+    `hardware matrix (fx8, 256 = 1.0), screen -> texture:\n` +
+    `  | pa pb |   | ${String(pa).padStart(5)} ${String(pb).padStart(5)} |\n` +
+    `  | pc pd | = | ${String(pc).padStart(5)} ${String(pd).padStart(5)} |    = (1/scale) x rotation(-angle)\n` +
+    `box: ${bw}x${bh} at (${state.x0}, ${state.y0})${d ? "  (double size)" : ""}`;
+}
+
+function sample(dx, dy) {
+  const S = state;
+  const tx = ((S.pa * dx + S.pb * dy) >> 8) + W / 2;
+  const ty = ((S.pc * dx + S.pd * dy) >> 8) + H / 2;
+  const inside = tx >= 0 && tx < W && ty >= 0 && ty < H;
+  return { tx, ty, inside, index: inside ? tex[ty * W + tx] : 0 };
+}
+
+function draw() {
+  const S = state, d = img.data;
+  for (let i = 0; i < SW * SH; i++) { d[4 * i] = BACKDROP[0]; d[4 * i + 1] = BACKDROP[1]; d[4 * i + 2] = BACKDROP[2]; d[4 * i + 3] = 255; }
+  for (let y = S.y0; y < S.y0 + S.bh; y++) for (let x = S.x0; x < S.x0 + S.bw; x++) {
+    if (x < 0 || y < 0 || x >= SW || y >= SH) continue;
+    const r = sample(x - CX, y - CY);
+    if (r.index) { const p = 4 * (y * SW + x), col = PAL[r.index]; d[p] = col[0]; d[p + 1] = col[1]; d[p + 2] = col[2]; }
+  }
+  // scale up 2x with nearest neighbour
+  const tmp = document.createElement("canvas"); tmp.width = SW; tmp.height = SH; tmp.getContext("2d").putImageData(img, 0, 0);
+  cx.imageSmoothingEnabled = false; cx.drawImage(tmp, 0, 0, SW * ZOOM, SH * ZOOM);
+  // overlays: the scanned box, and where the texture rectangle sits (forward transform of its corners)
+  cx.strokeStyle = "#ffd84d"; cx.lineWidth = 2; cx.setLineDash([]);
+  cx.strokeRect(S.x0 * ZOOM, S.y0 * ZOOM, S.bw * ZOOM, S.bh * ZOOM);
+  const th = S.a / 32768 * 2 * Math.PI, c = Math.cos(th), sn = Math.sin(th);
+  const corner = (u, v) => [CX + S.s * (c * u - sn * v), CY + S.s * (sn * u + c * v)];
+  const pts = [corner(-16, -16), corner(16, -16), corner(16, 16), corner(-16, 16)];
+  cx.strokeStyle = "#8fd3ff"; cx.setLineDash([5, 4]); cx.beginPath();
+  pts.forEach(([x, y], i) => i ? cx.lineTo(x * ZOOM, y * ZOOM) : cx.moveTo(x * ZOOM, y * ZOOM)); cx.closePath(); cx.stroke();
+  cx.setLineDash([]);
+  if (hover) { cx.strokeStyle = "#ff6b6b"; cx.lineWidth = 2; cx.strokeRect(hover.x * ZOOM, hover.y * ZOOM, ZOOM, ZOOM); }
+}
+
+function describe() {
+  if (!hover) return;
+  const S = state, { x, y } = hover;
+  if (x < S.x0 || y < S.y0 || x >= S.x0 + S.bw || y >= S.y0 + S.bh) {
+    readout.textContent = `screen (${x}, ${y}) is outside the sprite's box:\nthe hardware never looks at it for this sprite.`;
+    return;
+  }
+  const dx = x - CX, dy = y - CY, r = sample(dx, dy);
+  const px = S.pa * dx + S.pb * dy, py = S.pc * dx + S.pd * dy;
+  const tile = r.inside ? Math.floor(r.ty / 8) * (W / 8) + Math.floor(r.tx / 8) : null;
+  readout.textContent =
+    `screen (${x}, ${y})   dx = ${dx}, dy = ${dy}   (from the box centre)\n` +
+    `tx = ((${S.pa}*${dx} + ${S.pb}*${dy}) >> 8) + 16 = (${px} >> 8) + 16 = ${r.tx}\n` +
+    `ty = ((${S.pc}*${dx} + ${S.pd}*${dy}) >> 8) + 16 = (${py} >> 8) + 16 = ${r.ty}\n` +
+    (r.inside
+      ? `inside the texture: tile ${tile}, byte ${tile * 64 + (r.ty % 8) * 8 + (r.tx % 8)}\n` +
+        `palette index ${NAMES[r.index]} -> ${r.index ? "drawn" : "transparent: the backdrop shows"}`
+      : `outside the 32x32 texture: nothing drawn here`);
+}
+
+cv.addEventListener("mousemove", e => {
+  const b = cv.getBoundingClientRect();
+  hover = { x: Math.floor((e.clientX - b.left) / b.width * SW), y: Math.floor((e.clientY - b.top) / b.height * SH) };
+  draw(); describe();
+});
+cv.addEventListener("mouseleave", () => { hover = null; draw(); });
+[rot, scl, dbl].forEach(el => el.addEventListener("input", () => { compute(); draw(); describe(); }));
+compute(); draw();
+</script>
+</body>
+</html>

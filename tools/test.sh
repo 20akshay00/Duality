@@ -5,12 +5,13 @@
 # files recompile, in parallel), then runs it.
 #
 # Usage: tools/test.cmd (Windows) or bash tools/test.sh
-#   HOST_CXX overrides the compiler (default: GCC 14 in C:\MinGW64; it must support C++20).
+#   HOST_CXX overrides the compiler (default: g++ from the environment; C++20 needed).
+#   On Windows, tools/test.cmd runs this in MSYS2's UCRT64 environment (GCC 16).
 set -e
 
 cd "$(dirname "$0")/.."
 
-HOST_CXX="${HOST_CXX:-C:/MinGW64/bin/g++.exe}"
+HOST_CXX="${HOST_CXX:-g++}"
 # MSYS2's make (an old MinGW make may come first on PATH).
 MAKE="make"
 [ -x /c/msys64/usr/bin/make.exe ] && MAKE=/c/msys64/usr/bin/make.exe

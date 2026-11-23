@@ -87,7 +87,8 @@ Two layers:
 1. **Compile-time tests**: `static_assert`s in `duality/core/tests.cpp`, evaluated by the compiler
    on every build (DS and PC). Only for code that can run at compile time.
 2. **Run-time tests on the PC**: `tests/*.cpp`, built with an ordinary PC compiler
-   (GCC 14 in `C:\MinGW64`; override with `HOST_CXX`) and run natively by `tools\test.cmd`.
+   (`g++` from the environment: on Windows MSYS2's UCRT64 GCC 16, set up by `tools\test.cmd`;
+   override with `HOST_CXX`), built incrementally by `tools/test.mk`, and run natively.
    Self-registering `TEST(name)` functions, `CHECK(cond)`, and `CHECK_PANICS(statement)`; in the
    PC build `DL_ASSERT` throws instead of halting, so expected panics are testable.
 
@@ -373,6 +374,11 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - `START_SCENE` and the scene picker.
 
 ## Phase 2 and 3: PC host and editor
+
+> **Phase 2 design (agreed 2026-11-23; cross-platform: SDL3 via pkg-config, MSYS2 GCC 16 on Windows):** [pc-host.html](pc-host.html): platform/pc with SDL3,
+> software imitation of the sprite engine (interactive), input mapping, scene hot reload, build
+> targets, what the host does not imitate, and decisions. Note: our MinGW GCC has no
+> AddressSanitizer (no libasan); UBSan in trap mode works.
 
 - **PC host:** `platform/pc` in an SDL3 window. It draws the `DisplayState` by imitating the
   sprite hardware in software and enforces the same limits. Provides AddressSanitizer/UBSan,

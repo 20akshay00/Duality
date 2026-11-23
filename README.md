@@ -18,7 +18,7 @@ run              build and open in melonDS (run desmume: DeSmuME)
 ```
 
 Try it with `examples/node_tree`. Unit tests run on the PC with `tools\test.cmd` (needs a C++20
-PC compiler; defaults to GCC 14 in `C:\MinGW64`, override with `HOST_CXX`).
+PC compiler: on Windows MSYS2's `mingw-w64-ucrt-x86_64-gcc`; override with `HOST_CXX`).
 
 ## Using it in a game
 
