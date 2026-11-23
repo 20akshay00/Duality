@@ -14,7 +14,7 @@ the same change when a decision changes. It holds the layout, the decisions tabl
 |---|---|
 | Build an example / game | `build` in its folder (e.g. `examples\node_tree\build.cmd`); `build clean` |
 | Build and run in melonDS | `run` in its folder; `run level3` starts in another scene; `run desmume` for DeSmuME |
-| PC host (SDL window) | `build pc` / `run pc` (`run pc level3`); exe in `build/pc/`. Saving a scene file reloads it; F5 restarts the scene |
+| PC host (SDL window) | `build pc` / `run pc` (`run pc level3`); exe in `build/pc/`. Saving a scene file reloads it; F5 restarts the scene; F2 shows collision shapes |
 | Debug the PC host | Open the `duality` folder in VS Code, F5 (`.vscode/launch.json`): builds `build pc DEBUG=1` (-O0) and runs gdb; stops at breakpoints, `core::panic`, crashes and UBSan traps |
 | Measure code | `platform::ticks()` before and after, `platform::ticksToMicros(difference)`; show with `debug::printAt` |
 | Run-time unit tests (PC) | `tools\test.cmd` (incremental, via `tools/test.mk`) |
@@ -37,6 +37,8 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
 - **The PC host and the tests compile with UBSan (trap mode)**: undefined behaviour (signed overflow,
   shifts >= width, out-of-range array index) stops the program. Use unsigned types or masks when
   wrapping is intended.
+- **Engine classes use `engineEnterTree` / `engineExitTree`**, not `onEnterTree` / `onExitTree`
+  (those are the game's, and game code needn't call the base class).
 - New engine logic gets tests in `tests/` (run-time) or `duality/core/tests.cpp` (compile-time).
 - Every C++ feature used in the code has an entry in [docs/cpp-reference.html](docs/cpp-reference.html)
   (the `ENTRIES` list); add one when introducing a new feature.

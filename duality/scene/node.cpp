@@ -148,6 +148,7 @@ void Node::removeFromParent()
 void Node::enterTree(SceneTree &tree)
 {
     tree_ = &tree;
+    engineEnterTree();
     onEnterTree(); // before the children
 
     for (Node &child : children())
@@ -190,5 +191,6 @@ void Node::exitTree()
     for (Node &child : children())
         child.exitTree();
     onExitTree(); // after the children, while still inside the tree
+    engineExitTree();
     tree_ = nullptr;
 }

@@ -53,8 +53,8 @@ public:
     void setScreens(Screens screens);
 
 protected:
-    void onEnterTree() override { acquireTexture(); }
-    void onExitTree() override { releaseTexture(); }
+    void engineEnterTree() override { acquireTexture(); }
+    void engineExitTree() override { releaseTexture(); }
 
 private:
     void acquireTexture();

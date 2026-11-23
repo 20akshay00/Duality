@@ -2,6 +2,7 @@
 //
 //   process()     calls process() on every node, parents first
 //   propagate()   computes every Node2D's global transform and visibility, parents first
+//   collisions().update()  the overlap pass: areaEntered / areaExited (collision.h)
 //   applyFrees()  removes the nodes queueFree()'d this frame; frees ScenePool slots
 //
 // The app loop calls them once per frame, in this order (duality/app.cpp).
@@ -15,6 +16,7 @@
 #pragma once
 
 #include "duality/core/memory/bump_allocator.h"
+#include "duality/scene/collision.h"
 #include "duality/scene/node.h"
 #include "duality/scene/scene_loader.h"
 
@@ -67,6 +69,11 @@ public:
     void propagate();
     void applyFrees(); // end of the frame: see Node::queueFree
 
+    // The overlap pass (collision.h); the app loop runs collisions().update()
+    // after propagate().
+    CollisionWorld &collisions() { return collisions_; }
+    const CollisionWorld &collisions() const { return collisions_; }
+
     size_t nodeCount() const { return nodeCount_; } // as of the last process()
     const BumpAllocator &frameMemory() const { return frameMemory_; }
     const BumpAllocator &sceneMemory() const { return sceneMemory_; }
@@ -84,6 +91,7 @@ private:
     Node *freeQueue_[DL_FREE_QUEUE];
     int freeCount_ = 0;
     ScenePoolBase *pools_ = nullptr; // every initialised ScenePool (a linked list through the pools)
+    CollisionWorld collisions_;
 
     Node *root_ = nullptr;
     size_t nodeCount_ = 0;

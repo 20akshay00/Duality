@@ -88,9 +88,10 @@ canvas { display: block; max-width: 100%; border-radius: 4px; touch-action: none
 the top screen, fall through the gap onto the bottom screen and speed up; a paddle on the bottom screen (stylus or
 D-pad) catches them. A catch scores, a miss costs a life, three misses end the game. It needs objects created and
 destroyed while the game runs, nodes reacting to each other, overlap tests, and random numbers.</p>
-<div class="banner"><b>Status: 4a and 4b built</b> (design agreed 2026-11-24): <code>examples/catcher</code> drops fruit on the DS and
-the PC, spawned from <code>fruit.scene.json</code> into a pool; a fruit that falls off emits <code>missed</code>, which the game
-connected to when spawning it, and then frees itself (its connection goes with it). 4c&ndash;4d next. Steps: <b>4a</b> <code>Random</code>, <code>queueFree</code>,
+<div class="banner"><b>Status: 4a&ndash;4c built</b> (design agreed 2026-11-24): <code>examples/catcher</code> drops fruit on the DS and
+the PC, spawned from <code>fruit.scene.json</code> into a pool. Fruit and paddle are <code>Area2D</code>s; a fruit's own
+<code>areaEntered</code> is connected to its <code>onTouch</code> in the scene file, which emits <code>caught</code> to the game. F2 in the PC
+host shows the shapes. 4d (lives, game over, speed-up) next. Steps: <b>4a</b> <code>Random</code>, <code>queueFree</code>,
 <code>ScenePool</code>, the <code>Scene</code> property type; <b>4b</b> signals, with connections in scene files; <b>4c</b> <code>Area2D</code> and
 the overlap pass; <b>4d</b> <code>examples/catcher</code>. Decisions at the end.</div>
 <nav class="toc">
@@ -266,7 +267,7 @@ the signal and method exist and that their argument types match; the loader conn
 class CollisionObject2D : public Node2D {
     DL_NODE(CollisionObject2D, Node2D)
 public:
-    Shape shape = Shape::Circle;  <span class="c">// Circle or Rect</span>
+    CollisionShape shape = CollisionShape::Circle;  <span class="c">// Circle or Rect</span>
     fx12 radius = 8;              <span class="c">// circle</span>
     Vec2 halfSize{8, 8};          <span class="c">// rectangle, axis-aligned</span>
     int layer = 1;                <span class="c">// which layers this object is ON (bits)</span>

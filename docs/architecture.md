@@ -446,6 +446,22 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     pass 1 checks names and signatures, the loader connects after resolving NodeRefs. The
     converter reports unknown signals/methods with suggestions and mismatched arguments as
     `signal fired(int) and method onTouched(Emitter&) must take the same arguments`.
+- **Built in 4c** (`scene/collision.*`):
+  - `CollisionObject2D` (enum `CollisionShape` Circle/Rect, `radius`, `halfSize`, `layer`,
+    `mask`) and `Area2D` (`areaEntered` / `areaExited`, `Signal<Area2D &>`). Scale = the product
+    of the node's and its Node2D ancestors' scales (absolute); rotation ignored.
+  - `CollisionWorld` lives in `SceneTree` (`collisions()`); the app loop runs `update()` after
+    `propagate()`, before `applyFrees()`. Objects register in `engineEnterTree` and are kept
+    in a list in registration order, so pairs come out sorted and events are ordered the same
+    on DS and PC. Pairs: fixed arrays of `DL_OVERLAPS` (128). Ended pairs are emitted, then
+    new ones; each is re-checked first, since handlers may remove nodes. An object leaving
+    the tree tells its detectors at once; one destroyed while registered is removed silently.
+  - Engine hooks: `Node::engineEnterTree` / `engineExitTree` run just before `onEnterTree` /
+    just after `onExitTree`. Engine classes (Sprite2D, CollisionObject2D) use them, so a game
+    subclass overriding `onEnterTree` without calling the base breaks nothing.
+  - PC host: F2 draws shapes (green; yellow while in a pair). Quitting unloads the scene before
+    `SDL_Quit`: left to `exit()`, the global scene tree was destroyed after the host's sprite
+    engine (a function-local static), and the sprites' texture releases reached a dead object.
 - Score and lives use debug text for now.
 
 ## Rules that keep a 3DS port possible
@@ -468,7 +484,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 2 | PC host | Same demo in an SDL window; editing the JSON reloads it live. 2a done: `build pc` / `run pc` show the demo like melonDS. 2b done: saving a scene file reloads it; errors shown over the game; F5 restarts the scene. 2c done: VS Code F5 debugs the PC host with gdb (`build pc DEBUG=1`); UBSan (trap mode) in every PC build and the tests |
 | 4a | `Random` (PCG32), `queueFree`, `ScenePool` (scene files instanced into slots in scene memory), `Scene` property type | Tests; instances spawned and freed on DS and PC. Done: `examples/catcher` spawns falling fruit; 65 µs per 2-node spawn on the DS (melonDS), 216 B per slot; 86 PC tests |
 | 4b | Signals: `Signal<Args...>`, connection pool, lifetime, `DL_SIGNAL` / `DL_METHOD`, `"connections"` in scene files | Tests, including disconnection when either end is destroyed. Done: Catcher counts `missed` fruit through a signal; 97 PC tests |
-| 4c | `CollisionObject2D` + `Area2D` (circle / axis-aligned rect, layer / mask), overlap pass emitting `areaEntered` / `areaExited`, outlines on the PC | Tests on overlap maths and enter/exit order |
+| 4c | `CollisionObject2D` + `Area2D` (circle / axis-aligned rect, layer / mask), overlap pass emitting `areaEntered` / `areaExited`, outlines on the PC | Tests on overlap maths and enter/exit order. Done: Catcher's fruit and paddle are areas, catches counted on DS and PC, F2 shows shapes; 106 PC tests |
 | 4d | `examples/catcher`, the first game | Playable in melonDS and the PC host |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
 | later | Code hot reload, `Camera2D`, tilemaps, text, sound, 4bpp, scene instancing, handles | As needed |

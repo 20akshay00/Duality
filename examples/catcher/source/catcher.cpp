@@ -4,16 +4,19 @@
 // the bottom screen, and frees itself when it has fallen off the bottom.
 // Step 4a: spawning and freeing. Step 4b: a fruit that falls off the bottom
 // emits `missed`; the game connects to it when spawning and counts misses.
-// Collision, the paddle, score and lives follow in 4c/4d.
+// Step 4c: fruit and paddle are Area2Ds; a fruit touching the paddle emits
+// `caught` (its areaEntered -> onTouch connection is in fruit.scene.json).
+// Lives, game over and speed-up follow in 4d.
 //
-//   scenes/catcher.scene.json   the level: game (Catcher) with a "fruits" container
-//   scenes/fruit.scene.json     one fruit: Fruit root + Sprite2D; instanced by a ScenePool
+//   scenes/catcher.scene.json   the level: game (Catcher), a "fruits" container, the paddle
+//   scenes/fruit.scene.json     one fruit: Fruit (an Area2D) + Sprite2D; instanced by a ScenePool
 //
 // World space: top screen y in [0, 192), gap, bottom screen y in [256, 448).
-// Controls (for now): A spawns as many fruit as there are free slots, at once,
-// and shows how long each spawn took.
+// Controls: the stylus or Left/Right move the paddle. A spawns as many fruit as
+// there are free slots, at once, and shows how long each spawn took.
 
 #include <cstdint>
+#include <iterator> // std::size
 
 #include "duality/app.h"
 #include "duality/core/color.h"
@@ -23,6 +26,7 @@
 #include "duality/platform/platform.h"
 #include "duality/render/renderer.h"
 #include "duality/render/texture.h"
+#include "duality/scene/collision.h"
 #include "duality/scene/node_ref.h"
 #include "duality/scene/scene_pool.h"
 #include "duality/scene/signal.h"
@@ -36,13 +40,15 @@ constexpr int WORLD_BOTTOM = 448; // bottom edge of the bottom screen
 // Palette and textures
 // ---------------------------------------------------------------------------
 
-enum Colour : uint8_t { CLEAR = 0, RED = 1, SHINE = 2, LEAF = 3, STEM = 4 };
+enum Colour : uint8_t { CLEAR = 0, RED = 1, SHINE = 2, LEAF = 3, STEM = 4, WOOD = 5, WOOD_DARK = 6 };
 
 const uint16_t PALETTE[] = {
     rgb15(27, 5, 6),   // RED
     rgb15(31, 22, 22), // SHINE
     rgb15(8, 24, 8),   // LEAF
     rgb15(14, 9, 4),   // STEM
+    rgb15(26, 19, 10), // WOOD
+    rgb15(17, 11, 5),  // WOOD_DARK
 };
 
 // An apple: a disc with a highlight, a stem and a leaf (16x16).
@@ -62,19 +68,39 @@ void drawFruit(Canvas &c)
     c.set(10, 1, LEAF);
 }
 
+// A wooden bar with darker ends (32x8).
+void drawPaddle(Canvas &c)
+{
+    for (int y = 1; y < 7; y++)
+        for (int x = 0; x < 32; x++)
+            c.set(x, y, (x < 2 || x > 29 || y == 6) ? WOOD_DARK : WOOD);
+}
+
 Texture fruitTexture = Texture::procedural("fruit", 16, 16, drawFruit);
+Texture paddleTexture = Texture::procedural("paddle", 32, 8, drawPaddle);
 
 // ---------------------------------------------------------------------------
 // Fruit: falls, and frees itself below the bottom screen
 // ---------------------------------------------------------------------------
 
-class Fruit : public Node2D
+class Fruit : public Area2D
 {
-    DL_NODE(Fruit, Node2D)
+    DL_NODE(Fruit, Area2D)
 
 public:
     fx12 speed = 1.5_fx; // pixels per frame
     Signal<Fruit &> missed; // fell off the bottom
+    Signal<Fruit &> caught; // touched the paddle
+
+    // Connected to this fruit's own areaEntered in fruit.scene.json. The mask
+    // (1, the paddle's layer) means only the paddle is reported.
+    void onTouch(Area2D &)
+    {
+        if (isQueuedForFree())
+            return; // already caught or missed this frame
+        caught.emit(*this);
+        queueFree();
+    }
 
     void process() override
     {
@@ -88,7 +114,34 @@ public:
     }
 };
 
-DL_TYPE(Fruit, DL_FIELD(speed), DL_SIGNAL(missed));
+DL_TYPE(Fruit, DL_FIELD(speed), DL_SIGNAL(missed), DL_SIGNAL(caught), DL_METHOD(onTouch));
+
+// ---------------------------------------------------------------------------
+// Paddle: follows the stylus, or Left/Right
+// ---------------------------------------------------------------------------
+
+class Paddle : public Area2D
+{
+    DL_NODE(Paddle, Area2D)
+
+public:
+    fx12 speed = 3; // pixels per frame with the D-pad
+
+    void process() override
+    {
+        const input::Touch &touch = input::touch();
+        if (touch.held)
+            position.x = touch.x;
+        if (input::held(Button::Left))
+            position.x -= speed;
+        if (input::held(Button::Right))
+            position.x += speed;
+        fx12 half = halfSize.x;
+        position.x = position.x < half ? half : position.x > 256 - half ? 256 - half : position.x;
+    }
+};
+
+DL_TYPE(Paddle, DL_FIELD(speed));
 
 // ---------------------------------------------------------------------------
 // Catcher: the game (the scene's root)
@@ -108,10 +161,12 @@ public:
     void process() override;
 
     void onMissed(Fruit &fruit);
+    void onCaught(Fruit &fruit);
 
 private:
     Fruit *spawn();
     int missed_ = 0;
+    int score_ = 0;
 
     ScenePool<Fruit> pool_;
     Random rng_;
@@ -124,22 +179,24 @@ DL_TYPE(Catcher,
         DL_FIELD(maxFruits),
         DL_FIELD(spawnEvery),
         DL_FIELD(fruits),
-        DL_METHOD(onMissed));
+        DL_METHOD(onMissed),
+        DL_METHOD(onCaught));
 
 void Catcher::ready()
 {
-    render::setPalette(1, PALETTE, 4);
+    render::setPalette(1, PALETTE, int(std::size(PALETTE))); // entries 1.. (0 is transparent)
     render::setBackdrop(rgb15(4, 8, 14));
     pool_.init(*this, *fruitScene, maxFruits);
 
-    debug::printAt(1, 1, "CATCHER (step 4b: signals)");
+    debug::printAt(1, 1, "CATCHER (step 4c: collision)");
     debug::printAt(3, 1, "fruit       /");
     debug::printAt(4, 1, "slot          B");
     debug::printAt(5, 1, "scene mem     B");
     debug::printAt(6, 1, "cpu           %%");
-    debug::printAt(7, 1, "missed");
+    debug::printAt(7, 1, "missed        caught");
     debug::printAt(12, 1, "connections");
     debug::printAt(9, 1, "burst: spawn");
+    debug::printAt(20, 1, "stylus or <>: move the paddle");
     debug::printAt(21, 1, "A: spawn into every free slot");
 }
 
@@ -149,6 +206,7 @@ Fruit *Catcher::spawn()
     f->position = {rng_.range(16, 240), -16};
     f->speed = rng_.fx(0.75_fx, 2.5_fx);
     f->missed.connect<&Catcher::onMissed>(this); // from an instance to the level: made in code
+    f->caught.connect<&Catcher::onCaught>(this);
     return f;
 }
 
@@ -192,4 +250,10 @@ void Catcher::onMissed(Fruit &)
 {
     missed_++;
     debug::printAt(7, 10, "%4d", missed_);
+}
+
+void Catcher::onCaught(Fruit &)
+{
+    score_++;
+    debug::printAt(7, 22, "%4d", score_);
 }

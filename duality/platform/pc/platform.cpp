@@ -7,11 +7,15 @@
 //   timing    one frame per 1/59.83 s from a high-resolution clock (the DS's VBlank rate)
 //   scenes    scene files are watched and reloaded (scene_files.h); F5 restarts the
 //             running scene; problems are drawn over the top screen
+//   shapes    F2 shows collision shapes (green; yellow while overlapping)
 //
 // Only platform/pc includes SDL; the DS build, the tests and the converter skip
 // this folder.
 
 #include "duality/platform/platform.h"
+
+#include "duality/app.h"
+#include "duality/scene/collision.h"
 
 #include "duality/core/assert.h"
 #include "duality/core/debug.h"
@@ -50,6 +54,7 @@ struct Host
                                        std::vector<uint32_t>(SCREEN_W * SCREEN_H)};
     uint64_t nextFrame = 0;  // when the next frame is due (ns)
     uint64_t frameStart = 0; // when this frame's work began (ns)
+    bool showShapes = false; // F2
 };
 
 Host &host()
@@ -62,6 +67,11 @@ const ScreenLayout LAYOUT{};
 
 [[noreturn]] void quit()
 {
+    // Unload the scene first, while the platform is alive: sprites release their
+    // textures into the sprite engine. Left to std::exit, the scene tree (a global
+    // created before main) would be destroyed after the host (a function-local
+    // static created later), and the releases would reach a destroyed engine.
+    app::tree().unload();
     SDL_Quit();
     std::exit(0);
 }
@@ -92,6 +102,58 @@ void drawOverlay(uint32_t *top)
     std::string notice = scene_files::notice();
     if (!notice.empty())
         SoftSpriteEngine::drawText(top, 0, 0, (" " + notice + " ").c_str(), WHITE, GREEN);
+}
+
+// F2: collision shapes over the game, in screen pixels (PC only, like the overlay).
+void drawShapes(uint32_t *screens[2])
+{
+    constexpr uint32_t CLEAR_COLOUR = 0xFF40E070u, OVERLAP_COLOUR = 0xFFFFE040u;
+    const CollisionWorld &world = app::tree().collisions();
+    for (const CollisionObject2D *o = world.first(); o; o = o->nextInWorld())
+    {
+        const CollisionObject2D::WorldShape &w = o->worldShape();
+        uint32_t colour = world.isOverlapping(*o) ? OVERLAP_COLOUR : CLEAR_COLOUR;
+        int cx = w.centre.x.raw() >> 12, cy = w.centre.y.raw() >> 12;
+        for (int s = 0; s < 2; s++)
+        {
+            int top = LAYOUT.worldTop[s];
+            auto plot = [&](int x, int y) {
+                y -= top;
+                if (x >= 0 && x < SCREEN_W && y >= 0 && y < SCREEN_H)
+                    screens[s][y * SCREEN_W + x] = colour;
+            };
+            if (o->shape == CollisionShape::Circle)
+            {
+                // Midpoint circle: one octant computed, mirrored eight ways.
+                int r = w.radius.raw() >> 12, x = r, y = 0, err = 1 - r;
+                while (x >= y)
+                {
+                    for (int sx : {-1, 1})
+                        for (int sy : {-1, 1})
+                        {
+                            plot(cx + sx * x, cy + sy * y);
+                            plot(cx + sx * y, cy + sy * x);
+                        }
+                    y++;
+                    err += err < 0 ? 2 * y + 1 : 2 * (y - --x) + 1;
+                }
+            }
+            else
+            {
+                int hw = w.half.x.raw() >> 12, hh = w.half.y.raw() >> 12;
+                for (int x = cx - hw; x < cx + hw; x++)
+                {
+                    plot(x, cy - hh);
+                    plot(x, cy + hh - 1);
+                }
+                for (int y = cy - hh; y < cy + hh; y++)
+                {
+                    plot(cx - hw, y);
+                    plot(cx + hw - 1, y);
+                }
+            }
+        }
+    }
 }
 
 // Keyboard layout of common DS emulators.
@@ -151,6 +213,8 @@ void pollInput(input::RawInput &raw)
                 setScale(1 + int(event.key.scancode - SDL_SCANCODE_1));
             if (event.key.scancode == SDL_SCANCODE_F5)
                 scene_files::reloadCurrent(); // restart the running scene (re-reading its file)
+            if (event.key.scancode == SDL_SCANCODE_F2)
+                h.showShapes = !h.showShapes;
         }
     }
     scene_files::poll(); // saved scene files reload (at the end of this frame)
@@ -202,6 +266,11 @@ void present(const DisplayState &state)
 {
     Host &h = host();
     h.engine.render(state, h.pixels[0].data(), h.pixels[1].data());
+    if (h.showShapes)
+    {
+        uint32_t *screens[2] = {h.pixels[0].data(), h.pixels[1].data()};
+        drawShapes(screens);
+    }
     drawOverlay(h.pixels[0].data());
     for (int i = 0; i < 2; i++)
         SDL_UpdateTexture(h.screens[i], nullptr, h.pixels[i].data(), SCREEN_W * int(sizeof(uint32_t)));
