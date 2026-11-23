@@ -1,0 +1,35 @@
+// DS crash screen: red top screen, message on the bottom screen, halt.
+
+#include "duality/core/assert.h"
+
+#include <nds.h>
+
+#include <cstdarg>
+#include <cstdio>
+
+namespace core {
+
+void panic(const char *file, int line, const char *fmt, ...)
+{
+    char message[256];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(message, sizeof message, fmt, args);
+    va_end(args);
+
+    // Force the display into a known state, whatever the game had set up.
+    oamDisable(&oamMain);
+    oamDisable(&oamSub);
+    videoSetMode(MODE_0_2D);            // top: no layers enabled -> backdrop colour only
+    BG_PALETTE[0] = RGB15(16, 0, 0);
+    consoleDemoInit();                  // bottom: plain text console
+    BG_PALETTE_SUB[0] = RGB15(8, 0, 0);
+
+    printf("\x1b[2J");                  // clear the console
+    printf("PANIC\n\n%s\n\nat %s:%d\n", message, file, line);
+
+    while (true)
+        swiWaitForVBlank();
+}
+
+} // namespace core

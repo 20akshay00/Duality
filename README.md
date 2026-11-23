@@ -1,0 +1,34 @@
+# duality
+
+A small 2D engine for the Nintendo DS, shaped like Godot: a node tree, scenes, `ready()` / `process()`,
+with the DS hardware (two screens, OAM, VRAM banks, fixed-point maths) handled by the engine.
+
+Work in progress, built step by step. Design and decisions: [docs/architecture.md](docs/architecture.md).
+Every C++ feature used, explained: [docs/cpp-reference.html](docs/cpp-reference.html).
+
+## Building (Windows, native)
+
+Requires MSYS2 at `C:\msys64` with the Wonderful toolchain and BlocksDS
+(`wf-pacman -S blocksds-toolchain`). Then, inside a project folder:
+
+```
+build            build the ROM
+build clean      remove build output
+run              build and open in melonDS (run desmume: DeSmuME)
+```
+
+Try it with `examples/node_tree`.
+
+## Using it in a game
+
+Put the game next to this repository and give it a Makefile like:
+
+```make
+NAME       := mygame
+GAME_TITLE := My Game
+DUALITY    := ../duality
+include $(DUALITY)/duality.mk
+```
+
+Game code goes in `source/`. Copy `build.cmd` / `run.cmd` from an example and adjust the path to
+`tools/`.

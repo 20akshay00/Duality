@@ -1,6 +1,7 @@
-# Crossfire architecture
+# Duality architecture
 
-A small, DS-specific 2D engine with Godot's shape: a node tree, scenes, `ready()` / `process()`.
+Duality is a small, DS-specific 2D engine with Godot's shape: a node tree, scenes, `ready()` / `process()`.
+(It started inside the `crossfire` game repository and was split out; the history is shared.)
 This document records the decisions so far. Details are expected to change as each piece gets built;
 update this file when they do.
 
@@ -20,26 +21,51 @@ generic graphics API.
 ## Layers
 
 ```
-crossfire/
-  engine/
-    app.h/.cpp     the frame loop (app::run)                                  shared everywhere
-    core/          assert.h, input (platform-neutral queries), tests.cpp     shared everywhere
-      math/        Fixed, Vec2, Transform2D
-      memory/      BumpAllocator (later: pools)
-    scene/         Node, Node2D, Sprite2D, SceneTree (later: registry, loader) shared everywhere
-    render/        DS renderer: nodes -> DisplayState                         per console
+duality/                   (repository)
+  duality/                 the engine code; includes are written "duality/..."
+    app.h/.cpp             the frame loop (app::run)                                shared everywhere
+    core/                  assert.h, input (platform-neutral queries), tests.cpp   shared everywhere
+      math/                Fixed, Vec2, Transform2D
+      memory/              BumpAllocator (later: pools)
+    scene/                 Node, Node2D, Sprite2D, SceneTree (later: registry, loader)
+    render/                DS renderer: nodes -> DisplayState                       per console
     platform/
-      platform.h   the interface the engine calls
-      nds/         DS implementation: input, VBlank, crash screen, ...        per platform
-      pc/          (phase 2) SDL window imitating the nds layer
-  game/            game node classes, texture generators, scenes
-  tools/           scene converter (editor JSON -> binary)
-  editor/          (phase 3) ImGui editor
+      platform.h           the interface the engine calls
+      nds/                 DS implementation: input, VBlank, crash screen, ...      per platform
+      pc/                  (phase 2) SDL window imitating the nds layer
+  examples/
+    node_tree/             step 1b demo: node tree, inherited transforms and visibility
+  duality.mk               the whole build; games include it
+  tools/                   build.cmd / run.cmd (native Windows BlocksDS), default icon;
+                           later: scene converter
+  docs/                    this file, cpp-reference.html
+  editor/                  (phase 3) ImGui editor
 ```
 
 Dependencies point downward only: game -> scene -> core; render -> platform.
 Game code never includes `platform/`. Folders get subfolders by topic as they grow
-(as `core/` now has `math/` and `memory/`).
+(as `core/` now has `math/` and `memory/`). Engine macros use the `DL_` prefix.
+
+## Using duality from a game
+
+Games live in their own repositories next to this one (e.g. `dsbrew/crossfire` beside
+`dsbrew/duality`). A game's Makefile is a handful of lines:
+
+```make
+NAME       := mygame
+GAME_TITLE := My Game
+DUALITY    := ../duality
+include $(DUALITY)/duality.mk
+```
+
+`duality.mk` compiles the game's `source/` and the engine's sources together into one ROM, with
+objects under `build/game/` and `build/engine/`. The engine is deliberately not a prebuilt static
+library: the linker drops unreferenced object files from static libraries, which would silently
+remove self-registering code such as node types in the registry. Each project has small
+`build.cmd` / `run.cmd` files that call `duality/tools/`.
+
+A git submodule (pinning an engine version per game) is possible later, once versioning matters
+more than editing engine and game together.
 
 Known exception, to fix with the PC host: `core/math/fixed.h` and `vec2.h` still call DS
 hardware directly (divider, square root, sine table) instead of going through `platform/`.
@@ -48,7 +74,7 @@ hardware directly (divider, square root, sine table) instead of going through `p
 
 - `Fixed<F>`: value x stored as the int32 round(x * 2^F). Aliases `fx12` (20.12, general use)
   and `fx8` (24.8, affine matrix entries). All gameplay maths is integer maths, so it is
-  deterministic and bit-identical across platforms. Done: `engine/fixed.h`.
+  deterministic and bit-identical across platforms. Done: `duality/core/math/fixed.h`.
 - `Vec2`: two `fx12` with the usual operators; lengths via the hardware square root unit.
 - Angles: `int` binary radians, 32768 = one full turn (wrapping is free). `sinFx` / `cosFx`.
 - `Transform2D`: 2x2 `fx12` matrix plus translation; composition, construction from
@@ -98,8 +124,8 @@ C++ has no runtime reflection, but scenes are runtime data: the loader receives 
 registers a table entry:
 
 ```cpp
-CF_NODE(Bow, Node2D)
-CF_PROPERTY(Bow, draw_strength)
+DL_NODE(Bow, Node2D)
+DL_PROPERTY(Bow, draw_strength)
 // -> { name "Bow", base "Node2D", size, constructor-in-place,
 //      properties: { "draw_strength", Fx12, offsetof(Bow, draw_strength) } }
 ```
@@ -143,7 +169,7 @@ the converter (validation). One source of truth; no C++ parsing.
 ## Resources
 
 - Textures are procedural generator functions registered by name:
-  `CF_TEXTURE("arrow", 32, 32, generateArrow)`. A generator fills 8bpp palette indices.
+  `DL_TEXTURE("arrow", 32, 32, generateArrow)`. A generator fills 8bpp palette indices.
   The same function runs on DS and in the editor.
 - When a scene loads, each texture it uses is uploaded to VRAM, but only on the screens its
   sprites' `screens` flags allow. Textures are reference-counted and freed on scene change.
