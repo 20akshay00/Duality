@@ -26,7 +26,7 @@ void run(Node &root)
         input::update(raw);
 
         tree_.process();
-        tree_.updateTransforms();
+        tree_.propagate();
 
         cpuPercent_ = platform::frameTimePercent();
         platform::waitForVBlank();

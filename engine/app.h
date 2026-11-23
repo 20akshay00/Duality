@@ -1,7 +1,7 @@
 // The frame loop. The engine owns it; the game supplies a root node.
 //
 // Each frame:
-//   input  ->  tree.process()  ->  tree.updateTransforms()  ->  wait for VBlank, present
+//   input  ->  tree.process()  ->  tree.propagate()  ->  wait for VBlank, present
 //
 // Timing model: one update per display frame, locked to VBlank (59.83 Hz).
 // There is no dt: speeds are per frame. If a frame overruns, the game slows

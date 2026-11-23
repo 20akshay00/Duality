@@ -13,7 +13,8 @@
 // it in step 1c.
 //
 // Controls: Left/Right rotate the sun, Up/Down scale it, A reset,
-//           touch moves the cursor, X fills a 16 KB bump allocator (5th press panics).
+//           touch moves the cursor, X fills a 16 KB bump allocator (5th press panics),
+//           Y hides/shows the sun (and with it the moon).
 
 #include <nds.h>
 #include <stdio.h>
@@ -104,7 +105,7 @@ struct ScreenDraw
 
 static void drawSprite(const Sprite2D &sprite, Screens screen, ScreenDraw &draw)
 {
-    if (!sprite.visible || !includes(sprite.screens, screen) || draw.next >= 32)
+    if (!sprite.isVisibleInTree() || !includes(sprite.screens, screen) || draw.next >= 32)
         return;
 
     const Transform2D &global = sprite.globalTransform();
@@ -202,6 +203,9 @@ void Demo::process()
     if (touch.held)
         cursor.position = {touch.x, BOTTOM_Y + touch.y}; // screen -> world
 
+    if (input::pressed(Button::Y))
+        sun.visible = !sun.visible; // hides the moon too: visibility is inherited
+
     if (input::pressed(Button::X))
         demoMemory.alloc(4 * 1024);
 
@@ -229,6 +233,7 @@ void Demo::process()
     printf("\x1b[8;1Hdemo mem %5u / %5u B  ", unsigned(demoMemory.used()), unsigned(demoMemory.capacity()));
     printf("\x1b[19;1H<> rotate  ^v scale  A reset");
     printf("\x1b[20;1Htouch: cursor  X: alloc 4 KB");
+    printf("\x1b[21;1HY: hide/show the sun");
 }
 
 int main()

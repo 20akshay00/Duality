@@ -65,10 +65,10 @@ class Node {
     void queueFree();         // deferred to the end of the frame
     /* children(): range for `for (Node& c : node.children())` */
 };
-class Node2D : public Node { Vec2 position; int rotation; Vec2 scale{1, 1};
-                             const Transform2D& globalTransform() const; };
-class Sprite2D : public Node2D { TextureRef texture; Screens screens = Screens::Top;
-                                 int z = 0; bool visible = true; };
+class Node2D : public Node { Vec2 position; int rotation; Vec2 scale{1, 1}; bool visible = true;
+                             const Transform2D& globalTransform() const;
+                             bool isVisibleInTree() const; };
+class Sprite2D : public Node2D { TextureRef texture; Screens screens = Screens::Top; int z = 0; };
 ```
 
 - **Tree storage:** first-child / next-sibling links stored inside each node ("intrusive").
@@ -82,6 +82,8 @@ class Sprite2D : public Node2D { TextureRef texture; Screens screens = Screens::
 - **Ownership:** a node never owns its children's memory. Destroying a node unlinks it and its
   children. `queueFree()` arrives together with pools and scene memory, when nodes can actually
   be freed; until then nodes are members of their parents (step 1b).
+- **Visibility** lives on `Node2D` and is inherited (hiding a node hides its subtree). It only affects
+  drawing; hidden nodes still run `process()`, as in Godot.
 - **Pivots:** hardware sprites rotate about their centre; for any other pivot, place the sprite
   under an intermediate `Node2D`.
 - **Rule:** nodes describe *what* to draw. Hardware concepts (OAM slots, priority bits,

@@ -8,50 +8,66 @@ void SceneTree::setRoot(Node &root)
     if (root_)
         root_->exitTree();
     root_ = &root;
-    root_->enterTree(*this);
+    root_->enterTree(*this); // recursive: children enter (and become ready) first
 }
+
+// --- Process pass ----------------------------------------------------------------
 
 void SceneTree::process()
 {
     if (!root_)
         return;
 
-    // Nodes may add, remove or move nodes from inside process(). Following the
-    // links while that happens could skip nodes or visit them twice, so first
-    // take a snapshot of every node, in order, into frame memory; then process
-    // the snapshot. Nodes added this frame start processing next frame; nodes
-    // removed this frame are skipped.
-    //
-    // The snapshot is built one pointer at a time. Consecutive allocations of
-    // the same size from a bump allocator are adjacent in memory, so together
-    // they form one array.
+    // A node's process() may add, remove or move nodes. Walking the links while
+    // they change could skip nodes or visit one twice. So: first copy a list of
+    // every node (parents before children) into frame memory, then call
+    // process() on that list.
     frameMemory_.reset();
-    Node **list = static_cast<Node **>(frameMemory_.alloc(0, alignof(Node *))); // array start
-    nodeCount_ = 0;
-    collect(*root_);
+    nodeCount_ = countNodes(*root_);
+    Node **list = frameMemory_.allocArray<Node *>(nodeCount_);
+    size_t next = 0;
+    listNodes(*root_, list, next);
 
     for (size_t i = 0; i < nodeCount_; i++)
+    {
+        // Removed from the tree earlier this frame? Skip it.
+        // (Nodes added this frame aren't in the list; they start next frame.)
         if (list[i]->tree_ == this)
             list[i]->process();
+    }
 }
 
-void SceneTree::collect(Node &node)
+size_t SceneTree::countNodes(const Node &node)
 {
-    *frameMemory_.make<Node *>(&node) = &node;
-    nodeCount_++;
+    size_t count = 1;
     for (Node &child : node.children())
-        collect(child);
+        count += countNodes(child);
+    return count;
 }
 
-void SceneTree::updateTransforms()
+// Pre-order: the node itself, then each child's subtree in order.
+void SceneTree::listNodes(Node &node, Node **list, size_t &next)
 {
-    if (root_)
-        propagate(*root_, Transform2D{});
-}
-
-void SceneTree::propagate(Node &node, const Transform2D &parentGlobal)
-{
-    const Transform2D &global = node.propagateTransform(parentGlobal);
+    list[next++] = &node;
     for (Node &child : node.children())
-        propagate(child, global);
+        listNodes(child, list, next);
+}
+
+// --- Propagation pass ------------------------------------------------------------
+
+void SceneTree::propagate()
+{
+    if (!root_)
+        return;
+    static const Transform2D identity; // the root's parent is "the world": no transform
+    propagateFrom(*root_, {&identity, true});
+}
+
+// Each node turns what its parent passes down into what it passes to its own
+// children (Node2D: global = parent * local; visible = parent && own).
+void SceneTree::propagateFrom(Node &node, InheritedState fromParent)
+{
+    InheritedState mine = node.propagate(fromParent);
+    for (Node &child : node.children())
+        propagateFrom(child, mine);
 }

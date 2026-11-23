@@ -47,6 +47,14 @@ public:
         return new (memory) T(std::forward<Args>(args)...); // placement new: construct at `memory`
     }
 
+    // Memory for `count` T's in a row (an array). Not constructed: only for
+    // simple types such as pointers and numbers that need no constructor.
+    template <class T>
+    T *allocArray(size_t count)
+    {
+        return static_cast<T *>(alloc(sizeof(T) * count, alignof(T)));
+    }
+
     void reset() { used_ = 0; }
 
     const char *name() const { return name_; }

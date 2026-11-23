@@ -1,7 +1,7 @@
 // SceneTree: holds the root node and runs the per-frame passes over the tree.
 //
-//   process()           calls process() on every node, parents first
-//   updateTransforms()  computes every Node2D's global transform, parents first
+//   process()    calls process() on every node, parents first
+//   propagate()  computes every Node2D's global transform and visibility, parents first
 //
 // The app loop calls both once per frame (engine/app.cpp).
 
@@ -21,14 +21,15 @@ public:
     Node *root() const { return root_; }
 
     void process();
-    void updateTransforms();
+    void propagate();
 
     size_t nodeCount() const { return nodeCount_; } // as of the last process()
     const BumpAllocator &frameMemory() const { return frameMemory_; }
 
 private:
-    void collect(Node &node); // append node and its subtree to this frame's list
-    static void propagate(Node &node, const Transform2D &parentGlobal);
+    static size_t countNodes(const Node &node);
+    static void listNodes(Node &node, Node **list, size_t &next);
+    static void propagateFrom(Node &node, InheritedState fromParent);
 
     Node *root_ = nullptr;
     size_t nodeCount_ = 0;

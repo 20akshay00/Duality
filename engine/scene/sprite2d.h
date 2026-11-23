@@ -28,6 +28,6 @@ class Sprite2D : public Node2D
 {
 public:
     Screens screens = Screens::Top;
-    int z = 0;          // draw order: higher is drawn on top
-    bool visible = true;
+    int z = 0; // draw order: higher is drawn on top
+    // (visible is inherited from Node2D)
 };

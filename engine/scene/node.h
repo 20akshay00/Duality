@@ -23,6 +23,15 @@
 
 class SceneTree; // forward declaration: we only need the name here, not the definition
 
+// What a node passes down to its children in the per-frame propagation pass:
+// the global transform at this point in the tree, and whether things here are
+// visible (hiding a node hides its whole subtree, as in Godot).
+struct InheritedState
+{
+    const Transform2D *transform;
+    bool visible;
+};
+
 class Node
 {
 public:
@@ -71,17 +80,14 @@ public:
     ChildRange children() const { return {firstChild_}; }
 
 protected:
-    // Transform propagation, run by the scene tree after process(), parents
-    // first. Receives the parent's global transform and returns the one to
-    // hand to this node's children. A plain Node has no transform of its own,
-    // so it passes the parent's through unchanged; Node2D overrides this.
-    virtual const Transform2D &propagateTransform(const Transform2D &parentGlobal)
-    {
-        return parentGlobal;
-    }
+    // Propagation pass, run by the scene tree after process(), parents first.
+    // Receives what the parent passes down and returns what to pass to this
+    // node's children. A plain Node has no transform or visibility of its own,
+    // so it passes its parent's state through unchanged; Node2D overrides this.
+    virtual InheritedState propagate(InheritedState fromParent) { return fromParent; }
 
 private:
-    friend class SceneTree; // the tree may call enterTree/exitTree/propagateTransform
+    friend class SceneTree; // the tree may call enterTree/exitTree/propagate
 
     void enterTree(SceneTree &tree);
     void exitTree();
