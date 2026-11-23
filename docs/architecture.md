@@ -25,7 +25,8 @@ duality/                   (repository)
   duality/                 the engine code; includes are written "duality/..."
     app.h/.cpp             the frame loop (app::run)                                shared everywhere
     core/                  assert.h, input (platform-neutral queries), tests.cpp   shared everywhere
-      math/                Fixed, Vec2, Transform2D
+      math/                Fixed, Vec2, Transform2D, trig (own sine table),
+                           intrinsics.h (hardware divider/sqrt on DS, plain C++ elsewhere)
       memory/              BumpAllocator (later: pools)
     scene/                 Node, Node2D, Sprite2D, SceneTree (later: registry, loader)
     render/                DS renderer: nodes -> DisplayState                       per console
@@ -35,9 +36,10 @@ duality/                   (repository)
       pc/                  (phase 2) SDL window imitating the nds layer
   examples/
     node_tree/             step 1b demo: node tree, inherited transforms and visibility
+  tests/                   run-time unit tests, compiled and run on the PC (tools/test.cmd)
   duality.mk               the whole build; games include it
-  tools/                   build.cmd / run.cmd (native Windows BlocksDS), default icon;
-                           later: scene converter
+  tools/                   build.cmd / run.cmd (native Windows BlocksDS), test.cmd,
+                           default icon; later: scene converter
   docs/                    this file, cpp-reference.html
   editor/                  (phase 3) ImGui editor
 ```
@@ -67,8 +69,43 @@ remove self-registering code such as node types in the registry. Each project ha
 A git submodule (pinning an engine version per game) is possible later, once versioning matters
 more than editing engine and game together.
 
-Known exception, to fix with the PC host: `core/math/fixed.h` and `vec2.h` still call DS
-hardware directly (divider, square root, sine table) instead of going through `platform/`.
+## Testing
+
+Two layers:
+
+1. **Compile-time tests**: `static_assert`s in `duality/core/tests.cpp`, evaluated by the compiler
+   on every build (DS and PC). Only for code that can run at compile time.
+2. **Run-time tests on the PC**: `tests/*.cpp`, built with an ordinary PC compiler
+   (GCC 14 in `C:\MinGW64`; override with `HOST_CXX`) and run natively by `tools\test.cmd`.
+   Self-registering `TEST(name)` functions, `CHECK(cond)`, and `CHECK_PANICS(statement)`; in the
+   PC build `DL_ASSERT` throws instead of halting, so expected panics are testable.
+
+**The tripwire:** the PC test build compiles every engine source except `duality/platform/nds/`.
+So engine code outside `platform/` must never include `<nds.h>` (or any libnds header); if it
+does, the test build fails. `core/math/intrinsics.h` is the one exception inside `core/`: it picks
+the DS hardware divider and square root unit with `#if defined(__NDS__)`, and plain C++ otherwise.
+
+Because all gameplay maths is integer maths, and sine/cosine come from our own compile-time table
+(not libnds' `sinLerp`), the PC and the DS compute bit-identical results. PC tests are therefore
+exact predictions of DS behaviour, except for what only hardware has: timing, VRAM, and the rules
+below.
+
+Visual results are checked in melonDS (and occasionally on real hardware).
+
+## Hardware rules
+
+Bugs in this class pass every emulator run, because melonDS does not emulate the behaviour:
+
+- **DMA and the ARM9 data cache.** DMA reads RAM directly and does not see the CPU's data cache.
+  Before a DMA copy from memory the CPU has written (procedurally generated tiles, palettes,
+  anything built at run time), call `DC_FlushRange(src, length)`. melonDS does not emulate the
+  cache, so the bug only shows on real hardware (as garbage graphics). The engine keeps all VRAM
+  uploads in one function that always flushes. Const data the CPU never wrote is safe.
+- **No 8-bit writes to VRAM.** VRAM ignores (or duplicates) single-byte writes; build pixel data in
+  RAM, then copy it with 16/32-bit writes or (flushed) DMA.
+
+Lessons from [blimp-chicken-ds](https://github.com/My-name-is-TJ/blimp-chicken-ds), whose DMA
+bug shipped to a DSi before it was caught.
 
 ## Core types
 
@@ -76,7 +113,9 @@ hardware directly (divider, square root, sine table) instead of going through `p
   and `fx8` (24.8, affine matrix entries). All gameplay maths is integer maths, so it is
   deterministic and bit-identical across platforms. Done: `duality/core/math/fixed.h`.
 - `Vec2`: two `fx12` with the usual operators; lengths via the hardware square root unit.
-- Angles: `int` binary radians, 32768 = one full turn (wrapping is free). `sinFx` / `cosFx`.
+- Angles: `int` binary radians, 32768 = one full turn (wrapping is free). `sinFx` / `cosFx`
+  from our own 257-entry quarter-wave table built at compile time (linear interpolation; within
+  one fx12 step of exact everywhere, tested), so they also work in `static_assert`.
 - `Transform2D`: 2x2 `fx12` matrix plus translation; composition, construction from
   position/rotation/scale, applying to points. A flip is a negative scale.
 
@@ -262,6 +301,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 |---|---|---|
 | 1a | `Vec2`, `Transform2D`, asserts, `BumpAllocator` | Compile-time tests pass; running out of memory shows the crash screen |
 | 1b | `Node` / `Node2D` / `Sprite2D`, `SceneTree`; scenes written in C++ | Demo as a node tree: a parent sprite with a child orbiting it, on both screens |
+| 1b+ | Run-time tests on the PC, hardware-free `core/` (own trig table, `intrinsics.h`), `CLAUDE.md` | `tools\test.cmd` passes; the PC build fails if `core/` or `scene/` includes libnds |
 | 1c | `platform/nds`, renderer, `DisplayState`, texture registry | No hand-written OAM in the demo; matrix sharing and auto double size visible on the overlay |
 | 1d | Registry, properties, binary scenes, converter, `START_SCENE` | Demo scene loaded from JSON |
 | 2 | PC host | Same demo in an SDL window; editing the JSON reloads it live |

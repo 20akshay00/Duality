@@ -16,7 +16,7 @@ struct Transform2D
     Vec2 origin;
 
     // M = R(angle) * S(scale): scale first, then rotate, then translate.
-    // This version takes cos/sin directly so it can run at compile time.
+    // (make() takes cos/sin directly; fromTRS() computes them from an angle.)
     static constexpr Transform2D make(Vec2 position, fx12 cosA, fx12 sinA, Vec2 scale)
     {
         return {cosA * scale.x, -sinA * scale.y,
@@ -25,7 +25,7 @@ struct Transform2D
     }
 
     // angle in binary radians (32768 = full turn).
-    static Transform2D fromTRS(Vec2 position, int angle, Vec2 scale)
+    static constexpr Transform2D fromTRS(Vec2 position, int angle, Vec2 scale)
     {
         return make(position, cosFx(angle), sinFx(angle), scale);
     }

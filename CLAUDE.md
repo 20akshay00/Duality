@@ -1,0 +1,36 @@
+# duality
+
+A small, Godot-shaped 2D engine for the Nintendo DS (node tree, scenes, `ready()` / `process()`),
+built step by step as a learning project. The owner wants to understand the hardware and take part
+in architecture decisions: present real decisions with a recommendation, explain new concepts where
+they first appear in code, and build in small, runnable steps.
+
+**Read [docs/architecture.md](docs/architecture.md) before changing the design**, and update it in
+the same change when a decision changes. It holds the layout, the decisions table and the roadmap.
+
+## Commands (Windows, from the repo or a project folder)
+
+| What | Command |
+|---|---|
+| Build an example / game | `build` in its folder (e.g. `examples\node_tree\build.cmd`); `build clean` |
+| Build and run in melonDS | `run` in its folder; `run desmume` for DeSmuME |
+| Run-time unit tests (PC) | `tools\test.cmd` |
+
+The DS toolchain is BlocksDS via MSYS2 + Wonderful at `C:\msys64`; `tools/build.cmd` sets the
+environment. PC tests use GCC 14 at `C:\MinGW64` (a plain `g++` on PATH may be an old GCC 9 that
+can't compile C++20). Emulators live next to the repo: `..\melonDS.exe`, `..\DeSmuME.exe`.
+
+## Rules
+
+- **No libnds outside `duality/platform/nds/`.** `core/` and `scene/` must compile on the PC; the
+  test build enforces this. `core/math/intrinsics.h` is the single `#if defined(__NDS__)` switch.
+- **DMA from CPU-written memory needs `DC_FlushRange` first** (melonDS doesn't emulate the cache,
+  so this bug only appears on hardware). Never write VRAM 8 bits at a time.
+- **No heap allocation during gameplay**; bump allocators and pools, with clear panics when full.
+- **All gameplay maths in fixed point** (`fx12`), never `float`: it's fast on the DS and makes PC
+  tests bit-exact predictions of DS behaviour.
+- New engine logic gets tests in `tests/` (run-time) or `duality/core/tests.cpp` (compile-time).
+- Every C++ feature used in the code has an entry in [docs/cpp-reference.html](docs/cpp-reference.html)
+  (the `ENTRIES` list); add one when introducing a new feature.
+- Engine macros use the `DL_` prefix; includes are written `"duality/..."`.
+- Never claim a visual result without checking it in melonDS (a window screenshot works).

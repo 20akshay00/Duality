@@ -149,10 +149,18 @@ else
     where: ["duality/core/math/fixed.h"] },
   { name: "std::is_constant_evaluated()", since: "C++20", cat: "Compile time",
     summary: "Returns true while the compiler is evaluating the code (constexpr evaluation), false in the running program. Lets one function use plain C++ at compile time and DS hardware at run time. In the compiled program it's a constant, so the unused branch disappears. Lives in <type_traits>.",
-    code: `uint32_t root = std::is_constant_evaluated()
-    ? detail::isqrt64(sq)   // in the compiler
-    : sqrt64(sq);           // on the DS: hardware square root`,
-    where: ["duality/core/math/fixed.h", "duality/core/math/vec2.h"] },
+    code: `constexpr uint32_t sqrt64(uint64_t n) {
+#if defined(__NDS__)
+    if (!std::is_constant_evaluated())
+        return ::sqrt64(n);     // on the DS, at run time: hardware unit
+#endif
+    return isqrt64(n);          // in the compiler, or on the PC
+}`,
+    where: ["duality/core/math/intrinsics.h"] },
+  { name: "inline variables", since: "C++17", cat: "Compile time",
+    summary: "A variable defined in a header with `inline` exists once in the whole program, even though every .cpp that includes the header sees the definition. Combined with constexpr: a table computed by the compiler and stored once in ROM.",
+    code: `inline constexpr SinTable SIN_TABLE = makeSinTable();   // built at compile time`,
+    where: ["duality/core/math/trig.h"] },
   { name: "static_assert", since: "C++11", cat: "Compile time",
     summary: "Checks a condition during compilation; if it is false the build fails. Our compile-time unit tests are static_asserts.",
     code: `static_assert(1.5_fx * 1.5_fx == 2.25_fx);`,
@@ -301,6 +309,23 @@ uint8_t *p = static_cast<uint8_t *>(memory);`,
     summary: "Include guard: the header is processed at most once per .cpp file. Not in the standard, but supported by every major compiler.",
     code: `#pragma once`,
     where: ["duality/core/math/fixed.h"] },
+  { name: "Lambdas and std::function", since: "C++11", cat: "Types and syntax",
+    summary: "A lambda is an unnamed function written inline. `[&]` lets it use (\"capture\") the surrounding local variables by reference. std::function<void()> is a variable that can hold any callable, including a lambda. Used in the tests to give a node a custom action; engine code avoids std::function because it can allocate on the heap.",
+    julia: "Like an anonymous function <b>() -> root.removeChild(b)</b>, closing over local variables.",
+    code: `a.action = [&] { root.removeChild(b); };   // runs later, inside a.process()`,
+    where: ["tests/test_scene_tree.cpp"] },
+  { name: "try / catch / throw", since: "C++98", cat: "Types and syntax",
+    summary: "Exceptions. `throw` jumps out of the current function to the nearest matching `catch`. The DS build turns exceptions off (-fno-exceptions: smaller and faster), so the engine never uses them; only the PC test build does, to turn a panic into something a test can observe.",
+    code: `try { memory.alloc(32, 1); }
+catch (const test::Panic &) { panicked = true; }`,
+    where: ["tests/check.h", "tests/host_platform.cpp"] },
+  { name: "Function-local static", since: "C++98", cat: "Types and syntax",
+    summary: "Refresher. A `static` variable inside a function is created the first time the function runs and then lives for the whole program. Useful when other static objects need it during startup, since it exists as soon as anyone asks for it.",
+    code: `std::vector<TestCase> &registry() {
+    static std::vector<TestCase> tests;   // created on first call
+    return tests;
+}`,
+    where: ["tests/main.cpp"] },
 
   // --- Memory and low level ------------------------------------------------
   { name: "Placement new", since: "C++98", cat: "Memory",
@@ -353,6 +378,19 @@ int64_t product = int64_t(a) * b;   // widen before multiplying`,
     summary: "Replaced by the current file name and line number where the macro is expanded. That's how the crash screen knows where an assert failed.",
     code: `::core::panic(__FILE__, __LINE__, "message");`,
     where: ["duality/core/assert.h"] },
+  { name: "# and ## in macros", since: "C++98", cat: "Macros",
+    summary: "In a macro, `#x` turns the argument into a string literal (\"stringification\"), and `a##b` glues two tokens into one name. TEST(name) uses both: the test's name as text for the report, and unique function and variable names per test.",
+    code: `#define TEST(name) \\
+    static void test_##name(); \\
+    static test::Registrar registrar_##name(#name, test_##name); \\
+    static void test_##name()`,
+    where: ["tests/check.h"] },
+  { name: "#if defined(...)", since: "C++98", cat: "Macros",
+    summary: "Compile a section only if a macro is defined. The DS compiler defines __NDS__, so code inside `#if defined(__NDS__)` exists only in the DS build. In duality this appears in exactly one header outside platform/.",
+    code: `#if defined(__NDS__)
+#include <nds/arm9/math.h>
+#endif`,
+    where: ["duality/core/math/intrinsics.h"] },
 ];
 
 const SINCE_CLASS = s => s === "GCC" ? "ext" : (s === "C++98" ? "old" : "new");

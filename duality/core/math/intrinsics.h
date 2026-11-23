@@ -1,0 +1,74 @@
+// The maths operations the DS does in dedicated hardware, with a portable
+// version for every other platform (the PC test build, later the PC host).
+//
+// This is the only file in core/ that knows which platform it's compiled for.
+// The DS build defines __NDS__ (via the BlocksDS compiler specs).
+//
+// Each function also has a constexpr path (plain C++), used when the compiler
+// evaluates it at compile time, e.g. inside static_assert.
+
+#pragma once
+
+#include <cstdint>
+#include <type_traits>
+
+#if defined(__NDS__)
+#include <nds/arm9/math.h> // hardware divider and square root unit
+#endif
+
+namespace hw {
+
+// floor(sqrt(n)) by the bitwise method.
+constexpr uint32_t isqrt64(uint64_t n)
+{
+    uint64_t root = 0;
+    uint64_t bit = uint64_t(1) << 62;
+    while (bit > n)
+        bit >>= 2;
+    while (bit != 0)
+    {
+        if (n >= root + bit)
+        {
+            n -= root + bit;
+            root = (root >> 1) + bit;
+        }
+        else
+        {
+            root >>= 1;
+        }
+        bit >>= 2;
+    }
+    return uint32_t(root);
+}
+
+// 64-bit / 32-bit signed division, truncating toward zero.
+constexpr int32_t div64(int64_t num, int32_t den)
+{
+#if defined(__NDS__)
+    if (!std::is_constant_evaluated())
+        return ::div64(num, den); // DS hardware divider
+#endif
+    return int32_t(num / den);
+}
+
+// 32-bit / 32-bit signed division, truncating toward zero.
+constexpr int32_t div32(int32_t num, int32_t den)
+{
+#if defined(__NDS__)
+    if (!std::is_constant_evaluated())
+        return ::div32(num, den);
+#endif
+    return num / den;
+}
+
+// floor(sqrt(n)) for a 64-bit n.
+constexpr uint32_t sqrt64(uint64_t n)
+{
+#if defined(__NDS__)
+    if (!std::is_constant_evaluated())
+        return ::sqrt64(n); // DS hardware square root unit
+#endif
+    return isqrt64(n);
+}
+
+} // namespace hw

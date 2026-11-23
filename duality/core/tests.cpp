@@ -7,7 +7,19 @@
 
 #include "duality/core/math/fixed.h"
 #include "duality/core/math/transform.h"
+#include "duality/core/math/trig.h"
 #include "duality/core/math/vec2.h"
+
+// --- Trig --------------------------------------------------------------------
+
+static_assert(sinFx(0) == 0 && cosFx(0) == 1);
+static_assert(sinFx(8192) == 1 && cosFx(8192) == 0);    // 90 degrees
+static_assert(sinFx(16384) == 0 && cosFx(16384) == -1); // 180 degrees
+static_assert(sinFx(24576) == -1);                      // 270 degrees
+static_assert(sinFx(32768 + 8192) == 1);                // angles wrap
+static_assert(sinFx(-8192) == -1);                      // negative angles
+static_assert(sinFx(4096) == 0.70710678_fx || sinFx(4096) == fx12::fromRaw(2896)); // 45 deg, within 1 step
+static_assert(Vec2{10, 0}.rotated(8192) == Vec2{0, 10}); // +x turns to +y (clockwise on screen)
 
 // --- Fixed -------------------------------------------------------------------
 

@@ -24,7 +24,7 @@ public:
     Vec2 scale{1, 1};  // negative = flipped
     bool visible = true;
 
-    Transform2D localTransform() const { return Transform2D::fromTRS(position, rotation, scale); }
+    constexpr Transform2D localTransform() const { return Transform2D::fromTRS(position, rotation, scale); }
 
     const Transform2D &globalTransform() const { return globalTransform_; }
     Vec2 globalPosition() const { return globalTransform_.origin; }

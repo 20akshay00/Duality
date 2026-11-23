@@ -17,11 +17,10 @@
 
 #pragma once
 
-#include <nds.h> // div32 / div64 (hardware divider), sinLerp / cosLerp
+#include "duality/core/math/intrinsics.h" // hw::div64 / hw::div32
 
 #include <compare>
 #include <cstdint>
-#include <type_traits>
 
 template <int Frac>
 class Fixed
@@ -90,28 +89,17 @@ public:
     }
 
     // (a * 2^F) / (b * 2^F) = a / b with no 2^F left, so pre-shift the top.
-    // The ARM9 has no divide instruction: at run time we use the DS hardware
-    // divider. At compile time (constant evaluation) plain `/` is fine.
+    // The ARM9 has no divide instruction: on the DS, hw::div64 uses the
+    // hardware divider (see intrinsics.h).
     constexpr Fixed &operator/=(Fixed o)
     {
-        int64_t num = int64_t(raw_) << Frac;
-        if (std::is_constant_evaluated())
-            raw_ = int32_t(num / o.raw_);
-        else
-            raw_ = div64(num, o.raw_);
+        raw_ = hw::div64(int64_t(raw_) << Frac, o.raw_);
         return *this;
     }
 
     // Multiplying or dividing by a plain int needs no shift at all.
     constexpr Fixed &operator*=(int k) { raw_ *= k; return *this; }
-    constexpr Fixed &operator/=(int k)
-    {
-        if (std::is_constant_evaluated())
-            raw_ /= k;
-        else
-            raw_ = div32(raw_, k);
-        return *this;
-    }
+    constexpr Fixed &operator/=(int k) { raw_ = hw::div32(raw_, k); return *this; }
 
     friend constexpr Fixed operator+(Fixed a, Fixed b) { return a += b; }
     friend constexpr Fixed operator-(Fixed a, Fixed b) { return a -= b; }
@@ -137,9 +125,4 @@ using fx8 = Fixed<8>;
 consteval fx12 operator""_fx(long double v) { return fx12(double(v)); }
 consteval fx12 operator""_fx(unsigned long long v) { return fx12(int(v)); }
 
-// --- Trig --------------------------------------------------------------------
-// Angles are libnds units: 32768 = one full turn (so 8192 = 90 degrees).
-// sinLerp/cosLerp return 4.12 fixed point, which is exactly fx12's raw format.
-
-inline fx12 sinFx(int angle) { return fx12::fromRaw(sinLerp(angle)); }
-inline fx12 cosFx(int angle) { return fx12::fromRaw(cosLerp(angle)); }
+// (sinFx / cosFx live in trig.h)

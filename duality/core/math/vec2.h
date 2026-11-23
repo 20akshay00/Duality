@@ -6,37 +6,10 @@
 
 #include "duality/core/assert.h"
 #include "duality/core/math/fixed.h"
+#include "duality/core/math/intrinsics.h"
+#include "duality/core/math/trig.h"
 
 #include <cstdint>
-#include <type_traits>
-
-namespace detail {
-
-// floor(sqrt(n)) by the bitwise method; used only for compile-time evaluation.
-// At run time the DS hardware square-root unit does this instead.
-constexpr uint32_t isqrt64(uint64_t n)
-{
-    uint64_t root = 0;
-    uint64_t bit = uint64_t(1) << 62;
-    while (bit > n)
-        bit >>= 2;
-    while (bit != 0)
-    {
-        if (n >= root + bit)
-        {
-            n -= root + bit;
-            root = (root >> 1) + bit;
-        }
-        else
-        {
-            root >>= 1;
-        }
-        bit >>= 2;
-    }
-    return uint32_t(root);
-}
-
-} // namespace detail
 
 struct Vec2
 {
@@ -77,7 +50,7 @@ struct Vec2
     constexpr fx12 length() const
     {
         uint64_t sq = uint64_t(rawSumOfSquares());
-        uint32_t root = std::is_constant_evaluated() ? detail::isqrt64(sq) : sqrt64(sq);
+        uint32_t root = hw::sqrt64(sq); // DS: hardware square root unit
         return fx12::fromRaw(int32_t(root));
     }
 
@@ -89,7 +62,7 @@ struct Vec2
     }
 
     // Rotation by `angle` binary radians (32768 = full turn); clockwise on screen.
-    Vec2 rotated(int angle) const
+    constexpr Vec2 rotated(int angle) const
     {
         fx12 c = cosFx(angle), s = sinFx(angle);
         return {x * c - y * s, x * s + y * c};
