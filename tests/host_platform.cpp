@@ -69,6 +69,8 @@ void freeTiles(Screen screen, TileHandle)
 void setSpritePalette(Screen, int, const uint16_t *, int) {}
 void setBackdrop(Screen, uint16_t) {}
 int frameTimePercent() { return 0; }
+uint32_t ticks() { return 0; }
+uint32_t ticksToMicros(uint32_t t) { return t; }
 void present(const DisplayState &) {}
 
 } // namespace platform

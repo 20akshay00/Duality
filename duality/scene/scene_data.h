@@ -32,6 +32,7 @@ struct Registrar
 
 const Registrar *first(); // walk with ->next
 const SceneData *find(const char *name); // nullptr if there's no such scene
+const SceneData *find(uint32_t id);      // by core::hashName(name), as scene files store it
 
 } // namespace scenes
 

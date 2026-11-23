@@ -1,9 +1,10 @@
 // SceneTree: holds the root node and runs the per-frame passes over the tree.
 //
-//   process()    calls process() on every node, parents first
-//   propagate()  computes every Node2D's global transform and visibility, parents first
+//   process()     calls process() on every node, parents first
+//   propagate()   computes every Node2D's global transform and visibility, parents first
+//   applyFrees()  removes the nodes queueFree()'d this frame; frees ScenePool slots
 //
-// The app loop calls both once per frame (duality/app.cpp).
+// The app loop calls them once per frame, in this order (duality/app.cpp).
 //
 // The root is either a node built in code (setRoot) or a scene loaded from
 // data (loadScene / changeScene), whose nodes live in the tree's scene memory.
@@ -24,6 +25,13 @@
 #ifndef DL_SCENE_MEMORY
 #define DL_SCENE_MEMORY (64 * 1024)
 #endif
+
+// How many queueFree() calls one frame can hold.
+#ifndef DL_FREE_QUEUE
+#define DL_FREE_QUEUE 128
+#endif
+
+class ScenePoolBase;
 
 class SceneTree
 {
@@ -57,15 +65,25 @@ public:
 
     void process();
     void propagate();
+    void applyFrees(); // end of the frame: see Node::queueFree
 
     size_t nodeCount() const { return nodeCount_; } // as of the last process()
     const BumpAllocator &frameMemory() const { return frameMemory_; }
     const BumpAllocator &sceneMemory() const { return sceneMemory_; }
 
 private:
+    friend class Node;          // queueFree
+    friend class ScenePoolBase; // takes slot memory from scene memory; registers itself
+
     static size_t countNodes(const Node &node);
     static void listNodes(Node &node, Node **list, size_t &next);
-    static void propagateFrom(Node &node, InheritedState fromParent);
+    void queueFree(Node &node);
+    void releaseInstances(Node &node); // destroys the pool instances in a removed subtree
+    ScenePoolBase *poolOf(const Node &instanceRoot) const;
+
+    Node *freeQueue_[DL_FREE_QUEUE];
+    int freeCount_ = 0;
+    ScenePoolBase *pools_ = nullptr; // every initialised ScenePool (a linked list through the pools)
 
     Node *root_ = nullptr;
     size_t nodeCount_ = 0;

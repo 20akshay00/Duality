@@ -16,6 +16,7 @@ the same change when a decision changes. It holds the layout, the decisions tabl
 | Build and run in melonDS | `run` in its folder; `run level3` starts in another scene; `run desmume` for DeSmuME |
 | PC host (SDL window) | `build pc` / `run pc` (`run pc level3`); exe in `build/pc/`. Saving a scene file reloads it; F5 restarts the scene |
 | Debug the PC host | Open the `duality` folder in VS Code, F5 (`.vscode/launch.json`): builds `build pc DEBUG=1` (-O0) and runs gdb; stops at breakpoints, `core::panic`, crashes and UBSan traps |
+| Measure code | `platform::ticks()` before and after, `platform::ticksToMicros(difference)`; show with `debug::printAt` |
 | Run-time unit tests (PC) | `tools\test.cmd` (incremental, via `tools/test.mk`) |
 
 The DS toolchain is BlocksDS via MSYS2 + Wonderful at `C:\msys64`; `tools/build.cmd` sets the

@@ -1,0 +1,9 @@
+{
+  // One fruit, instanced by the game's ScenePool. "Both": it falls from the
+  // top screen through the gap onto the bottom one.
+  "nodes": [
+    { "name": "fruit", "type": "Fruit", "props": { "speed": 1.5 } },
+    { "name": "sprite", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "fruit", "screens": "Both" } }
+  ]
+}

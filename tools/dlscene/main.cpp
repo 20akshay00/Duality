@@ -99,6 +99,11 @@ int main(int argc, char **argv)
     std::vector<std::string> names;
     int errors = 0;
 
+    // Every scene's name, so Scene properties ("fruitScene": "fruit") can be checked.
+    std::vector<std::string> allNames;
+    for (const std::string &input : inputs)
+        allNames.push_back(sceneName(input));
+
     for (const std::string &input : inputs)
     {
         std::string name = sceneName(input);
@@ -116,7 +121,7 @@ int main(int argc, char **argv)
             errors++;
             continue;
         }
-        ConvertResult r = convertScene(text);
+        ConvertResult r = convertScene(text, allNames);
         for (const std::string &e : r.errors)
             std::fprintf(stderr, "%s: error: %s\n", input.c_str(), e.c_str());
         errors += int(r.errors.size());

@@ -1,6 +1,7 @@
 #include "duality/scene/scene_loader.h"
 
 #include "duality/core/assert.h"
+#include "duality/core/hash.h"
 #include "duality/render/texture.h"
 #include "duality/scene/scene_format.h"
 
@@ -22,6 +23,14 @@ const SceneData *find(const char *name)
 {
     for (const Registrar *r = head; r; r = r->next)
         if (std::strcmp(r->scene->name, name) == 0)
+            return r->scene;
+    return nullptr;
+}
+
+const SceneData *find(uint32_t id)
+{
+    for (const Registrar *r = head; r; r = r->next)
+        if (core::hashName(r->scene->name) == id)
             return r->scene;
     return nullptr;
 }
@@ -171,6 +180,13 @@ void checkValue(Reader &r, const SceneData &scene, const Header &h, const Record
     case PropType::NodePath:
         DL_ASSERT(r.u16() < h.stringBytes, "scene '%s': node '%s': bad path offset", scene.name, rec.name);
         break;
+    case PropType::Scene:
+    {
+        uint32_t id = r.u32();
+        DL_ASSERT(scenes::find(id), "scene '%s': node '%s': property '%s' names a scene that isn't in this "
+                  "build (ID %08lx)", scene.name, rec.name, p.name, (unsigned long)id);
+        break;
+    }
     default:
         r.skip(uint32_t(scene_format::valueSize(p.type)));
         break;
@@ -222,34 +238,52 @@ void setValue(Reader &r, const Header &h, Node &node, const Property &p)
         p.set(node, &v);
         break;
     }
+    case PropType::Scene:
+    {
+        const SceneData *v = scenes::find(r.u32());
+        p.set(node, &v);
+        break;
+    }
     }
 }
 
 } // namespace
 
-LoadedScene loadScene(const SceneData &scene, BumpAllocator &memory)
+SceneInfo checkScene(const SceneData &scene)
 {
     Reader r(scene);
     Header h = readHeader(r, scene);
 
-    // --- 1. Check everything and add up the memory --------------------------------
     // Worst case per node: its size plus alignment padding. Plus the pointer list.
-    size_t need = sizeof(Node *) * size_t(h.count) + alignof(Node *);
+    SceneInfo info;
+    info.nodeCount = h.count;
+    info.memory = sizeof(Node *) * size_t(h.count) + alignof(Node *);
     for (int i = 0; i < h.count; i++)
     {
         Record rec = readRecord(r, scene, h, i);
-        need += rec.type->size + rec.type->align - 1;
+        if (i == 0)
+            info.rootType = rec.type;
+        info.memory += rec.type->size + rec.type->align - 1;
         for (int k = 0; k < rec.propCount; k++)
             checkValue(r, scene, h, rec, readPropertyHeader(r, scene, rec));
     }
     DL_ASSERT(r.pos() == scene.size, "scene '%s': %lu unexpected bytes after the last node", scene.name,
               (unsigned long)(scene.size - r.pos()));
+    return info;
+}
+
+LoadedScene loadScene(const SceneData &scene, BumpAllocator &memory, const SceneInfo *checked)
+{
+    // --- 1. Check everything and add up the memory --------------------------------
+    size_t need = checked ? checked->memory : checkScene(scene).memory;
     size_t available = memory.capacity() - memory.used();
     DL_ASSERT(need <= available, "scene '%s': needs %lu bytes of %s memory, only %lu of %lu free",
               scene.name, (unsigned long)need, memory.name(), (unsigned long)available,
               (unsigned long)memory.capacity());
 
     // --- 2. Build ----------------------------------------------------------------------
+    Reader r(scene);
+    Header h = readHeader(r, scene);
     LoadedScene loaded;
     loaded.scene = &scene;
     loaded.nodes = memory.allocArray<Node *>(size_t(h.count));

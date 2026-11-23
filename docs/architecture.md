@@ -420,6 +420,17 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   An overlap pass after `propagate()` tests all pairs and emits `areaEntered` / `areaExited`
   for pairs that started or ended; 64-bit products for squared distances.
 - **Random:** PCG32, Lemire's unbiased range; identical sequences on DS and PC.
+- **Built in 4a** (`core/random.h`, `scene/scene_pool.*`, `Node::queueFree`, `SceneTree::applyFrees`):
+  - The loader's pass 1 is `checkScene()` (memory needed, root type). A pool runs it once in
+    `init()`; spawns skip it (measured on the DS: 89 -> 65 µs per spawn of fruit.scene).
+  - `applyFrees()` runs after `propagate()`: phase 1 detaches each queued node unless an
+    ancestor is queued too; phase 2 destroys pool instances in the detached subtrees, innermost
+    first, so nothing is touched after it is destroyed.
+  - Nodes get their global transform when they enter the tree (`addChild` into the tree,
+    `setRoot`, `loadScene`), so `ready()` sees the right position.
+  - PC hot reload: saving any scene file restarts the running scene (it may instance it).
+  - `platform::ticks()` / `ticksToMicros()`: a high-resolution clock for measuring code
+    (DS: timers 2+3 cascaded at 33.5 MHz; PC: SDL nanoseconds).
 - Score and lives use debug text for now.
 
 ## Rules that keep a 3DS port possible
@@ -440,7 +451,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 1c | `platform/nds`, renderer, `DisplayState`, textures | No hand-written OAM in the demo; matrix sharing and auto double size visible on the overlay. Done: 10 sprites share 2 matrices, engine ~5% of a frame |
 | 1d | Registry, properties, binary scenes, converter, `START_SCENE` | Demo scene loaded from JSON. Done: the node_tree demo is a scene file; 66 PC tests |
 | 2 | PC host | Same demo in an SDL window; editing the JSON reloads it live. 2a done: `build pc` / `run pc` show the demo like melonDS. 2b done: saving a scene file reloads it; errors shown over the game; F5 restarts the scene. 2c done: VS Code F5 debugs the PC host with gdb (`build pc DEBUG=1`); UBSan (trap mode) in every PC build and the tests |
-| 4a | `Random` (PCG32), `queueFree`, `ScenePool` (scene files instanced into slots in scene memory), `Scene` property type | Tests; instances spawned and freed on DS and PC |
+| 4a | `Random` (PCG32), `queueFree`, `ScenePool` (scene files instanced into slots in scene memory), `Scene` property type | Tests; instances spawned and freed on DS and PC. Done: `examples/catcher` spawns falling fruit; 65 µs per 2-node spawn on the DS (melonDS), 216 B per slot; 86 PC tests |
 | 4b | Signals: `Signal<Args...>`, connection pool, lifetime, `DL_SIGNAL` / `DL_METHOD`, `"connections"` in scene files | Tests, including disconnection when either end is destroyed |
 | 4c | `CollisionObject2D` + `Area2D` (circle / axis-aligned rect, layer / mask), overlap pass emitting `areaEntered` / `areaExited`, outlines on the PC | Tests on overlap maths and enter/exit order |
 | 4d | `examples/catcher`, the first game | Playable in melonDS and the PC host |

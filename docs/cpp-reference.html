@@ -500,6 +500,24 @@ int64_t product = int64_t(a) * b;   // widen before multiplying`,
 #endif`,
     where: ["duality/core/math/intrinsics.h"] },
 
+  { name: "Typed template over an untyped base", since: "C++98", cat: "Templates",
+    summary: "An idiom: the real work lives in an ordinary class that handles `Node*`, and a thin class template adds the types on top (here only casts, checked once). The code is compiled once, not once per T as a full template would be, which matters for ROM size; users still get `Fruit*` back without casting.",
+    code: `class ScenePoolBase { protected: Node *spawnNode(Node &parent); ... };
+template <class T>
+class ScenePool : public ScenePoolBase {
+public:
+    T *spawn(Node &parent) { return static_cast<T *>(spawnNode(parent)); }
+};`,
+    where: ["duality/scene/scene_pool.h"] },
+  { name: "Immediately invoked lambda", since: "C++11", cat: "Types and syntax",
+    summary: "A lambda called on the spot, `[] { ... }()`: a block of statements that produces one value, usable where only an expression fits, such as the initializer of a static variable (which then runs the block exactly once).",
+    code: `static TestScene scene("pool_shot", [] {
+    SceneWriter w;
+    w.addNode("Shot", "shot");
+    return w;               // the lambda's result initialises scene
+}());`,
+    where: ["tests/test_scene_pool.cpp"] },
+
   // --- Debugging ------------------------------------------------------------
   { name: "Undefined behaviour (UB)", since: "C++98", cat: "Debugging",
     summary: "Some operations have no defined meaning in C++: signed integer overflow, shifting by the type's width or more, reading past an array, a misaligned pointer, dividing by zero. The compiler may assume they never happen and optimise on that assumption, so the result is not 'some wrong number' but anything, possibly differing between -O0 and -O2 or between the DS and the PC. Unsigned overflow is defined (it wraps), which is why angle arithmetic masks with `& 0x7FFF` rather than relying on overflow.",

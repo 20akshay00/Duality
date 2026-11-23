@@ -75,6 +75,11 @@ void SceneWriter::setTexture(int node, const char *p, const char *textureName)
     add(node, p, le32(int32_t(core::hashName(textureName))));
 }
 
+void SceneWriter::setScene(int node, const char *p, const char *sceneName)
+{
+    add(node, p, le32(int32_t(core::hashName(sceneName))));
+}
+
 void SceneWriter::setNodePath(int node, const char *p, const char *path)
 {
     std::vector<uint8_t> out;

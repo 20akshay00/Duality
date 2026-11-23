@@ -1,12 +1,14 @@
 #include "duality/scene/scene_tree.h"
 
 #include "duality/core/assert.h"
+#include "duality/scene/scene_pool.h"
 
 void SceneTree::setRoot(Node &root)
 {
     DL_ASSERT(root.parent() == nullptr, "SceneTree::setRoot: the root can't have a parent");
     unload();
     root_ = &root;
+    root_->propagateTree(root_->receivedFromParent()); // global transforms before ready()
     root_->enterTree(*this); // recursive: children enter (and become ready) first
 }
 
@@ -25,10 +27,12 @@ void SceneTree::unload()
     if (root_)
         root_->exitTree(); // onExitTree, children first: sprites release their textures
     root_ = nullptr;
+    freeCount_ = 0; // queued nodes are about to be destroyed anyway
     if (loaded_.scene)
     {
-        destroyScene(loaded_);
+        destroyScene(loaded_); // pool owners' destructors destroy their instances
         loaded_ = LoadedScene{};
+        DL_ASSERT(!pools_, "SceneTree::unload: a ScenePool outlived its scene");
         sceneMemory_.reset(); // every node is gone: the whole block is free again
     }
 }
@@ -38,6 +42,7 @@ void SceneTree::loadScene(const SceneData &scene)
     unload();
     loaded_ = ::loadScene(scene, sceneMemory_); // panics (with names) on bad data or no memory
     root_ = loaded_.root;
+    root_->propagateTree(root_->receivedFromParent());
     root_->enterTree(*this);
 }
 
@@ -103,19 +108,66 @@ void SceneTree::listNodes(Node &node, Node **list, size_t &next)
 
 // --- Propagation pass ------------------------------------------------------------
 
-void SceneTree::propagate()
-{
-    if (!root_)
-        return;
-    static const Transform2D identity; // the root's parent is "the world": no transform
-    propagateFrom(*root_, {&identity, true});
-}
-
 // Each node turns what its parent passes down into what it passes to its own
 // children (Node2D: global = parent * local; visible = parent && own).
-void SceneTree::propagateFrom(Node &node, InheritedState fromParent)
+void SceneTree::propagate()
 {
-    InheritedState mine = node.propagate(fromParent);
-    for (Node &child : node.children())
-        propagateFrom(child, mine);
+    if (root_)
+        root_->propagateTree(root_->receivedFromParent()); // the root's parent is "the world"
+}
+
+// --- Freeing ---------------------------------------------------------------------
+
+void SceneTree::queueFree(Node &node)
+{
+    DL_ASSERT(&node != root_, "queueFree: '%s' is the root of the tree (use changeScene)", node.name());
+    DL_ASSERT(freeCount_ < DL_FREE_QUEUE, "queueFree: more than %d nodes queued in one frame "
+              "(raise DL_FREE_QUEUE)", DL_FREE_QUEUE);
+    freeQueue_[freeCount_++] = &node;
+}
+
+// Two phases, so nothing is touched after it has been destroyed:
+//   1. Every queued node leaves the tree (onExitTree), unless an ancestor of it
+//      is queued too: then it goes with that ancestor and is dropped from the list.
+//   2. Each remaining subtree's pool instances are destroyed, innermost first.
+// A queued node of the scene itself stays detached in scene memory.
+void SceneTree::applyFrees()
+{
+    int kept = 0;
+    for (int i = 0; i < freeCount_; i++)
+    {
+        Node *node = freeQueue_[i];
+        bool ancestorQueued = false;
+        for (Node *a = node->parent_; a && !ancestorQueued; a = a->parent_)
+            ancestorQueued = a->queuedFree_;
+        if (ancestorQueued)
+            continue;
+        node->removeFromParent();
+        freeQueue_[kept++] = node;
+    }
+    for (int i = 0; i < kept; i++)
+        releaseInstances(*freeQueue_[i]);
+    freeCount_ = 0;
+}
+
+void SceneTree::releaseInstances(Node &node)
+{
+    // Children first (instances spawned inside an instance go before it). Each
+    // child's successor is read before the child can be destroyed and unlinked.
+    for (Node *child = node.firstChild_; child;)
+    {
+        Node *next = child->nextSibling_;
+        releaseInstances(*child);
+        child = next;
+    }
+    if (ScenePoolBase *pool = poolOf(node))
+        pool->release(node);
+}
+
+ScenePoolBase *SceneTree::poolOf(const Node &instanceRoot) const
+{
+    for (ScenePoolBase *p = pools_; p; p = p->next_)
+        if (p->isInstanceRoot(instanceRoot))
+            return p;
+    return nullptr;
 }

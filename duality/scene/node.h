@@ -19,6 +19,10 @@
 //   process()      every frame, parents before children.
 //   onExitTree()   every time the node leaves the tree, children before parents.
 //
+// queueFree() removes the node (and its subtree) from the tree at the end of
+// the frame, when no node code is running; a ScenePool instance is then
+// destroyed and its slot reused. Until then the node stays valid.
+//
 // C++ caveat: a base class destructor can't call a subclass's override (by
 // then the subclass part is already destroyed). So when a node is destroyed
 // while still in the tree, ~Node unlinks it but onExitTree() runs only as
@@ -95,6 +99,13 @@ public:
     void removeChild(Node &child); // unlinks; doesn't destroy anything
     void removeFromParent();       // no-op without a parent
 
+    // Remove this node and its subtree at the end of the frame (SceneTree::applyFrees).
+    // Must be inside the tree; calling it again before then does nothing. A pool
+    // instance's root is destroyed and its slot freed; a node of the scene itself
+    // stays in scene memory (detached) until the scene changes.
+    void queueFree();
+    bool isQueuedForFree() const { return queuedFree_; }
+
     Node *parent() const { return parent_; }
     bool isInsideTree() const { return tree_ != nullptr; }
     SceneTree *tree() const { return tree_; }
@@ -128,11 +139,17 @@ protected:
     // so it passes its parent's state through unchanged; Node2D overrides this.
     virtual InheritedState propagate(InheritedState fromParent) { return fromParent; }
 
+    // What this node passes to its children, as of the last propagation: lets a
+    // node added in the middle of a frame get its global transform at once.
+    virtual InheritedState passedToChildren() const;
+
 private:
     friend class SceneTree; // the tree may call enterTree/exitTree/propagate
 
     void enterTree(SceneTree &tree);
     void exitTree();
+    void propagateTree(InheritedState fromParent); // propagate() over this subtree, parents first
+    InheritedState receivedFromParent() const;     // the parent's passedToChildren(), or the world
     Node *getNodeChecked(const char *path, const TypeInfo &type) const;
 
     const char *name_ = nullptr;
@@ -144,4 +161,5 @@ private:
 
     SceneTree *tree_ = nullptr; // set while the node is inside a scene tree
     bool readyDone_ = false;
+    bool queuedFree_ = false;
 };

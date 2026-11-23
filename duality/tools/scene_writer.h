@@ -38,6 +38,7 @@ public:
     void setEnum(int node, const char *property, int32_t value);
     void setTexture(int node, const char *property, const char *textureName);
     void setNodePath(int node, const char *property, const char *path);
+    void setScene(int node, const char *property, const char *sceneName);
 
     // Any bytes under any property ID: for testing what the loader rejects.
     void setRaw(int node, uint32_t propertyId, std::vector<uint8_t> value);

@@ -17,7 +17,7 @@
 //
 // Values: int -> integer; bool -> true/false; fx12 -> number; Vec2 -> [x, y];
 // angle -> degrees; enum -> value name; Texture -> texture name; NodeRef ->
-// path relative to the node ("../gun/barrel").
+// path relative to the node ("../gun/barrel"); Scene -> scene name ("fruit").
 
 #pragma once
 
@@ -32,7 +32,9 @@ struct ConvertResult
     bool ok() const { return errors.empty(); }
 };
 
-ConvertResult convertScene(const std::string &json);
+// `sceneNames`: every scene of the game, to check Scene properties against
+// (empty: any name is accepted; the loader still checks).
+ConvertResult convertScene(const std::string &json, const std::vector<std::string> &sceneNames = {});
 
 // Everything the editor needs to know about this program's registry, as JSON:
 // types (base, properties with type and default value), enums, textures.

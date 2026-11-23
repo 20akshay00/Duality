@@ -188,6 +188,10 @@ void setSpritePalette(Screen screen, int first, const uint16_t *colors, int coun
 
 void setBackdrop(Screen screen, uint16_t color) { host().engine.setBackdrop(screen, color); }
 
+uint32_t ticks() { return uint32_t(SDL_GetTicksNS()); } // nanoseconds, low 32 bits
+
+uint32_t ticksToMicros(uint32_t t) { return t / 1000u; }
+
 int frameTimePercent()
 {
     // PC time, not DS time: says nothing about performance on the DS.

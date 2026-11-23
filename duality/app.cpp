@@ -31,6 +31,7 @@ void start()
 
         tree_.process();
         tree_.propagate();
+        tree_.applyFrees(); // queueFree'd nodes leave; pool slots are freed
         if (Node *root = tree_.root()) // the root changes when the scene does
             renderer_.build(*root, platform::screenLayout(), display_);
 

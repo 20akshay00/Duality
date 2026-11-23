@@ -17,6 +17,7 @@ const char *propTypeName(PropType type)
     case PropType::Enum:    return "enum";
     case PropType::Texture: return "Texture";
     case PropType::NodePath: return "NodePath";
+    case PropType::Scene:   return "Scene";
     }
     return "?";
 }

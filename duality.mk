@@ -259,8 +259,10 @@ $(PC_START_CPP).o: $(PC_START_CPP)
 # (rewritten only when they differ) that every object depends on, so switching e.g.
 # UBSan on rebuilds everything that was compiled without it.
 PC_FLAGS_FILE := $(PCDIR)/flags.txt
+# (make expands a recipe's functions before running any of its commands, so the
+# folder is created by $(shell), in order, rather than by a mkdir command.)
 $(PC_FLAGS_FILE): FORCE
-	@mkdir -p $(@D)
+	$(shell mkdir -p $(@D))
 	$(file >$@.tmp,$(HOST_CXX) $(PC_CXXFLAGS) $(SDL_LIBS))
 	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
 $(PC_OBJS): $(PC_FLAGS_FILE)

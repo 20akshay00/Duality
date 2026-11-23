@@ -79,6 +79,7 @@ void init()
     oamInit(&oamMain, SpriteMapping_1D_128, false);
     oamInit(&oamSub, SpriteMapping_1D_128, false);
     lcdMainOnTop();
+    cpuStartTiming(2); // timers 2 and 3, cascaded into a 32-bit counter (platform::ticks)
 }
 
 const ScreenLayout &screenLayout() { return LAYOUT; }
@@ -126,6 +127,10 @@ void setBackdrop(Screen screen, uint16_t color)
 {
     (screen == Screen::Top ? BG_PALETTE : BG_PALETTE_SUB)[0] = color;
 }
+
+uint32_t ticks() { return cpuGetTiming(); } // timers 2+3 cascaded, at the bus clock (init)
+
+uint32_t ticksToMicros(uint32_t t) { return uint32_t(uint64_t(t) * 1000000u / BUS_CLOCK); }
 
 int frameTimePercent()
 {

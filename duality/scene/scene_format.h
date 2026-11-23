@@ -49,7 +49,8 @@ constexpr int valueSize(PropType type)
     case PropType::Angle:
     case PropType::Enum:
     case PropType::Fx12:
-    case PropType::Texture:  return 4;
+    case PropType::Texture:
+    case PropType::Scene:    return 4;
     }
     return 0;
 }

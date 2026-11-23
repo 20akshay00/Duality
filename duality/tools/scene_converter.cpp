@@ -1,6 +1,7 @@
 #include "duality/tools/scene_converter.h"
 
 #include "duality/render/texture.h"
+#include "duality/scene/scene_data.h"
 #include "duality/scene/node.h"
 #include "duality/scene/registry.h"
 #include "duality/tools/scene_writer.h"
@@ -125,6 +126,8 @@ struct PathRef
 class Converter
 {
 public:
+    explicit Converter(const std::vector<std::string> &sceneNames) : sceneNames_(sceneNames) {}
+
     ConvertResult run(const std::string &text)
     {
         json doc;
@@ -343,6 +346,16 @@ private:
             writer_.setNodePath(node, p.name, v.get<std::string>().c_str());
             pathRefs_.push_back({path, v.get<std::string>(), at});
             return;
+        case PropType::Scene:
+        {
+            bool known = v.is_string() && (sceneNames_.empty() || std::find(sceneNames_.begin(), sceneNames_.end(),
+                                                                            v.get<std::string>()) != sceneNames_.end());
+            if (!known)
+                return error(at, "unknown scene " + v.dump() + " (scenes are scenes/NAME.scene.json)" +
+                                     (v.is_string() ? suggest(v.get<std::string>(), sceneNames_) : ""));
+            writer_.setScene(node, p.name, v.get<std::string>().c_str());
+            return;
+        }
         }
     }
 
@@ -379,6 +392,7 @@ private:
         }
     }
 
+    const std::vector<std::string> &sceneNames_; // every scene in the game (empty: not checked)
     ConvertResult result_;
     SceneWriter writer_;
     std::map<std::string, int> paths_; // absolute path -> writer index (-1: broken node)
@@ -440,13 +454,22 @@ json defaultValue(const Property &p, const Node &node)
         p.get(node, &v);
         return v ? json(v) : json(nullptr);
     }
+    case PropType::Scene:
+    {
+        const SceneData *v;
+        p.get(node, &v);
+        return v ? json(v->name) : json(nullptr);
+    }
     }
     return nullptr;
 }
 
 } // namespace
 
-ConvertResult convertScene(const std::string &text) { return Converter().run(text); }
+ConvertResult convertScene(const std::string &text, const std::vector<std::string> &sceneNames)
+{
+    return Converter(sceneNames).run(text);
+}
 
 std::string registryJson()
 {

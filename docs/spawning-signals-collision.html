@@ -88,7 +88,8 @@ canvas { display: block; max-width: 100%; border-radius: 4px; touch-action: none
 the top screen, fall through the gap onto the bottom screen and speed up; a paddle on the bottom screen (stylus or
 D-pad) catches them. A catch scores, a miss costs a life, three misses end the game. It needs objects created and
 destroyed while the game runs, nodes reacting to each other, overlap tests, and random numbers.</p>
-<div class="banner"><b>Status: design (agreed 2026-11-24), not built yet.</b> Steps: <b>4a</b> <code>Random</code>, <code>queueFree</code>,
+<div class="banner"><b>Status: 4a built</b> (design agreed 2026-11-24): <code>examples/catcher</code> drops fruit on the DS and
+the PC, spawned from <code>fruit.scene.json</code> into a pool and freed at the bottom. 4b&ndash;4d next. Steps: <b>4a</b> <code>Random</code>, <code>queueFree</code>,
 <code>ScenePool</code>, the <code>Scene</code> property type; <b>4b</b> signals, with connections in scene files; <b>4c</b> <code>Area2D</code> and
 the overlap pass; <b>4d</b> <code>examples/catcher</code>. Decisions at the end.</div>
 <nav class="toc">
@@ -136,7 +137,7 @@ public:
     ScenePool&lt;Fruit&gt; pool;                  <span class="c">// the root of the scene must be a Fruit</span>
 
     void ready() override {
-        pool.init(*fruitScene, maxFruits);   <span class="c">// slots from scene memory</span>
+        pool.init(*this, *fruitScene, maxFruits); <span class="c">// slots from scene memory</span>
     }
     void process() override {
         if (timeToSpawn()) {
@@ -154,8 +155,9 @@ if (position.y &gt; BOTTOM) queueFree();      <span class="c">// slot is free at
     So a slot fits exactly one instance, on the DS and on the PC alike, though the numbers differ (<code>sizeof</code> differs).</li>
   <li><b><code>init</code></b> takes <code>capacity &times; slot size</code> from scene memory, in the owner's <code>ready()</code>. It's part of the
     scene's budget (the overlay shows it) and released with the scene, like the nodes themselves.</li>
-  <li><b><code>spawn(parent)</code></b> takes a free slot, runs the loader into it (validation included: a few microseconds for
-    2&ndash;3 nodes; to be measured on the DS), adds the instance to <code>parent</code>. <code>ScenePool&lt;Fruit&gt;</code> checks once, in
+  <li><b><code>spawn(parent)</code></b> takes a free slot, runs the loader into it and adds the instance to <code>parent</code>.
+    The scene is checked once, in <code>init</code>; spawns skip the check pass. Measured on the DS (melonDS): 65&nbsp;&micro;s for
+    the 2-node fruit scene (89&nbsp;&micro;s with the check), about 0.4% of a frame. <code>ScenePool&lt;Fruit&gt;</code> checks once, in
     <code>init</code>, that the scene's root type is a <code>Fruit</code>, so <code>spawn</code> returns <code>Fruit*</code>.</li>
   <li><b><code>queueFree()</code></b> on any node records it (once; a flag on the node). At the end of the frame it leaves the tree
     (<code>onExitTree</code>: textures released, overlaps ended, section 4). If it is the root of a pool instance, the instance's

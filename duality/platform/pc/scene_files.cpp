@@ -70,7 +70,10 @@ bool convert(SceneFile &f)
     std::ifstream in(f.path, std::ios::binary);
     std::stringstream text;
     text << in.rdbuf();
-    ConvertResult r = convertScene(text.str());
+    std::vector<std::string> sceneNames; // Scene properties may name any of them
+    for (const SceneFile &other : files)
+        sceneNames.push_back(other.name);
+    ConvertResult r = convertScene(text.str(), sceneNames);
 
     f.errors.clear();
     for (const std::string &e : r.errors)
@@ -98,13 +101,21 @@ void announce(const std::string &text)
     std::fflush(stdout);
 }
 
-// After a successful conversion: restart the scene if it's the one running.
+// After a successful conversion: restart the running scene. If the file was
+// another scene, the running one may instance it (ScenePool), and its live
+// instances were built from the old version.
 void applied(SceneFile &f)
 {
-    if (app::tree().currentScene() == &f.data)
+    const SceneData *current = app::tree().currentScene();
+    if (current == &f.data)
     {
         app::tree().changeScene(f.data); // at the end of this frame
         announce("reloaded " + f.name);
+    }
+    else if (current)
+    {
+        app::tree().changeScene(*current);
+        announce("updated " + f.name + ", restarted " + current->name);
     }
     else
         announce("updated " + f.name);
@@ -132,13 +143,15 @@ int loadAll(const std::string &dir)
         return 1;
     }
     int errors = 0;
+    // All names first: a scene's Scene properties may name any other scene.
     for (const fs::directory_entry &entry : fs::directory_iterator(dir))
         if (isSceneFile(entry.path()))
-        {
-            SceneFile &f = add(entry.path());
-            convert(f);
-            errors += int(f.errors.size());
-        }
+            add(entry.path());
+    for (SceneFile &f : files)
+    {
+        convert(f);
+        errors += int(f.errors.size());
+    }
     return errors;
 }
 

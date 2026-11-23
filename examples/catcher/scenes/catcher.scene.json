@@ -1,0 +1,9 @@
+{
+  // Catcher, step 4a: the game node spawns fruit (scenes/fruit.scene.json)
+  // into the "fruits" container.
+  "nodes": [
+    { "name": "game", "type": "Catcher",
+      "props": { "fruitScene": "fruit", "maxFruits": 12, "spawnEvery": 40, "fruits": "fruits" } },
+    { "name": "fruits", "type": "Node2D", "parent": "." }
+  ]
+}

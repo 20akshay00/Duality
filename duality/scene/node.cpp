@@ -1,6 +1,7 @@
 #include "duality/scene/node.h"
 
 #include "duality/core/assert.h"
+#include "duality/scene/scene_tree.h"
 
 #include <cstring>
 
@@ -107,7 +108,10 @@ void Node::addChild(Node &child)
     lastChild_ = &child;
 
     if (tree_)
+    {
+        child.propagateTree(passedToChildren()); // global transforms before onEnterTree / ready
         child.enterTree(*tree_);
+    }
 }
 
 void Node::removeChild(Node &child)
@@ -153,6 +157,30 @@ void Node::enterTree(SceneTree &tree)
         readyDone_ = true;
         ready();
     }
+}
+
+void Node::queueFree()
+{
+    DL_ASSERT(tree_, "queueFree: node '%s' isn't in the scene tree", name());
+    if (queuedFree_)
+        return;
+    queuedFree_ = true;
+    tree_->queueFree(*this);
+}
+
+InheritedState Node::passedToChildren() const { return receivedFromParent(); } // nothing of its own
+
+InheritedState Node::receivedFromParent() const
+{
+    static const Transform2D identity; // above the root: the world, no transform
+    return parent_ ? parent_->passedToChildren() : InheritedState{&identity, true};
+}
+
+void Node::propagateTree(InheritedState fromParent)
+{
+    InheritedState mine = propagate(fromParent);
+    for (Node &child : children())
+        child.propagateTree(mine);
 }
 
 void Node::exitTree()

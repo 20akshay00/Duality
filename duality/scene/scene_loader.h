@@ -27,7 +27,19 @@ struct LoadedScene
     int count = 0;
 };
 
-LoadedScene loadScene(const SceneData &scene, BumpAllocator &memory);
+// Pass 1 alone: checks the scene (panicking on any problem, as loadScene does)
+// and reports what loading it takes. A ScenePool sizes its slots with this.
+struct SceneInfo
+{
+    size_t memory = 0;                // bytes loadScene needs at most, from any start address
+    const TypeInfo *rootType = nullptr;
+    int nodeCount = 0;
+};
+SceneInfo checkScene(const SceneData &scene);
+
+// `checked`: this scene's checkScene() result from earlier, to skip pass 1
+// (ScenePool checks once in init; scene data never changes while in use).
+LoadedScene loadScene(const SceneData &scene, BumpAllocator &memory, const SceneInfo *checked = nullptr);
 
 // Runs every node's destructor, last constructed first. The nodes must already
 // be out of the scene tree. Doesn't reset the memory; the caller does.

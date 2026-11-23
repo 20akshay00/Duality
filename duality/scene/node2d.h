@@ -10,7 +10,8 @@
 // drawing; hidden nodes still run process().
 //
 // Inside process(), globalTransform() and isVisibleInTree() are the values from
-// the end of the previous frame (decision D3 in docs/architecture.md).
+// the end of the previous frame (decision D3 in docs/architecture.md). A node
+// added to the tree gets them at once, before onEnterTree() and ready().
 
 #pragma once
 
@@ -39,6 +40,7 @@ protected:
         visibleInTree_ = fromParent.visible && visible;
         return {&globalTransform_, visibleInTree_};
     }
+    InheritedState passedToChildren() const override { return {&globalTransform_, visibleInTree_}; }
 
 private:
     Transform2D globalTransform_;

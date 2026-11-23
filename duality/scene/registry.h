@@ -25,7 +25,7 @@
 //
 // A property's type is deduced from the member (or the getter's return type):
 //     int -> Int, bool -> Bool, fx12 -> Fx12, Vec2 -> Vec2, Texture* -> Texture,
-//     an enum with DL_ENUM -> Enum.  DL_ANGLE(member) marks an int as an angle.
+//     const SceneData* -> Scene, an enum with DL_ENUM -> Enum.  DL_ANGLE(member) marks an int as an angle.
 // Setters run their side effects (Sprite2D::setTexture acquires VRAM), so a
 // property set by the loader behaves exactly like one set by code.
 //
@@ -45,6 +45,7 @@
 
 class Node;
 class Texture;
+struct SceneData;
 
 // ---------------------------------------------------------------------------
 // Properties
@@ -60,6 +61,7 @@ enum class PropType : uint8_t
     Enum,
     Texture,  // a Texture*, written by texture name in scene files
     NodePath, // a NodeRef<T> member: a path, resolved to a node before ready()
+    Scene,    // a const SceneData*, written by scene name in scene files (to instance it)
 };
 
 // The part of NodeRef<T> (node_ref.h) the registry needs: the path it stores.
@@ -96,6 +98,7 @@ struct EnumInfo
 // One property. Values cross this interface as a fixed C++ type per PropType:
 //     Int, Angle, Enum: int32_t    Bool: bool    Fx12: fx12    Vec2: Vec2
 //     Texture: Texture*            NodePath: const char* (the path)
+//     Scene: const SceneData*
 // `set` receives a pointer to such a value; `get` writes one to `out`.
 struct Property
 {
@@ -181,6 +184,8 @@ constexpr PropType propTypeOf()
         return PropType::Vec2;
     else if constexpr (std::is_same_v<V, Texture *>)
         return PropType::Texture;
+    else if constexpr (std::is_same_v<V, const SceneData *>)
+        return PropType::Scene;
     else
         static_assert(alwaysFalse<V>, "this member type can't be a property (yet)");
 }
