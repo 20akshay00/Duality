@@ -13,6 +13,12 @@
 //     u16  name            offset into the strings
 //     u8   propCount
 //     propCount x { u32 propId; u8 size; value[size] }
+//   u16 connectionCount (version 2)
+//   connectionCount x {
+//     u16  from            index of the node record with the signal
+//     u32  signalId        core::hashName(signal name)
+//     u16  to              index of the node record with the method
+//     u32  methodId        core::hashName(method name) }
 //
 // All integers are little-endian. Fields are packed (no padding), so they are
 // read byte by byte: on the ARM9 a 32-bit load from an address that isn't a
@@ -35,7 +41,7 @@
 namespace scene_format {
 
 constexpr char MAGIC[4] = {'D', 'L', 'S', 'C'};
-constexpr uint16_t VERSION = 1;
+constexpr uint16_t VERSION = 2; // 2: connections
 constexpr int HEADER_SIZE = 12;
 
 constexpr int valueSize(PropType type)

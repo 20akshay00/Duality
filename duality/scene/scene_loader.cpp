@@ -249,6 +249,55 @@ void setValue(Reader &r, const Header &h, Node &node, const Property &p)
 
 } // namespace
 
+namespace {
+
+// The type of node record `index` (pass 1 keeps no table, so it walks the
+// records again; scenes are small, and pools check only once).
+const TypeInfo *typeAt(const SceneData &scene, const Header &h, int index)
+{
+    Reader r(scene);
+    r.seek(h.recordsStart);
+    for (int i = 0;; i++)
+    {
+        Record rec = readRecord(r, scene, h, i);
+        if (i == index)
+            return rec.type;
+        for (int k = 0; k < rec.propCount; k++)
+            r.skip(uint32_t(scene_format::valueSize(readPropertyHeader(r, scene, rec).type)));
+    }
+}
+
+struct ConnectionRecord
+{
+    int from, to;
+    const SignalInfo *signal;
+    const MethodInfo *method;
+};
+
+ConnectionRecord readConnection(Reader &r, const SceneData &scene, const Header &h)
+{
+    ConnectionRecord c;
+    c.from = r.u16();
+    uint32_t signalId = r.u32();
+    c.to = r.u16();
+    uint32_t methodId = r.u32();
+    DL_ASSERT(c.from < h.count && c.to < h.count, "scene '%s': a connection names node #%d, but there are %d",
+              scene.name, c.from < h.count ? c.to : c.from, h.count);
+    const TypeInfo *fromType = typeAt(scene, h, c.from), *toType = typeAt(scene, h, c.to);
+    c.signal = fromType->findSignal(signalId);
+    c.method = toType->findMethod(methodId);
+    DL_ASSERT(c.signal, "scene '%s': connection from node #%d: %s has no signal with ID %08lx", scene.name,
+              c.from, fromType->name, (unsigned long)signalId);
+    DL_ASSERT(c.method, "scene '%s': connection to node #%d: %s has no method with ID %08lx", scene.name,
+              c.to, toType->name, (unsigned long)methodId);
+    DL_ASSERT(c.signal->signature == c.method->signature,
+              "scene '%s': signal %s.%s and method %s.%s take different arguments", scene.name,
+              fromType->name, c.signal->name, toType->name, c.method->name);
+    return c;
+}
+
+} // namespace
+
 SceneInfo checkScene(const SceneData &scene)
 {
     Reader r(scene);
@@ -267,6 +316,9 @@ SceneInfo checkScene(const SceneData &scene)
         for (int k = 0; k < rec.propCount; k++)
             checkValue(r, scene, h, rec, readPropertyHeader(r, scene, rec));
     }
+    info.connectionCount = r.u16();
+    for (int i = 0; i < info.connectionCount; i++)
+        readConnection(r, scene, h);
     DL_ASSERT(r.pos() == scene.size, "scene '%s': %lu unexpected bytes after the last node", scene.name,
               (unsigned long)(scene.size - r.pos()));
     return info;
@@ -308,6 +360,21 @@ LoadedScene loadScene(const SceneData &scene, BumpAllocator &memory, const Scene
             for (int k = 0; k < t->propertyCount; k++)
                 if (t->properties[k].resolve)
                     t->properties[k].resolve(*loaded.nodes[i]);
+
+    // --- ... and connect signals (checked in pass 1; the lookups are repeated here,
+    // by the node objects' types, which avoids walking the records again) -----------
+    int connections = r.u16();
+    for (int i = 0; i < connections; i++)
+    {
+        int from = r.u16();
+        uint32_t signalId = r.u32();
+        int to = r.u16();
+        uint32_t methodId = r.u32();
+        Node &source = *loaded.nodes[from], &target = *loaded.nodes[to];
+        const SignalInfo *signal = source.type().findSignal(signalId);
+        const MethodInfo *method = target.type().findMethod(methodId);
+        method->connect(signal->get(source), target);
+    }
 
     return loaded;
 }

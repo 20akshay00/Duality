@@ -35,6 +35,8 @@
 #include "duality/scene/registry.h"
 
 class SceneTree; // forward declaration: we only need the name here, not the definition
+struct Connection;
+class SignalBase;
 
 // What a node passes down to its children in the per-frame propagation pass:
 // the global transform at this point in the tree, and whether things here are
@@ -144,7 +146,8 @@ protected:
     virtual InheritedState passedToChildren() const;
 
 private:
-    friend class SceneTree; // the tree may call enterTree/exitTree/propagate
+    friend class SceneTree;  // the tree may call enterTree/exitTree/propagate
+    friend class SignalBase; // keeps incoming_ (signal.h)
 
     void enterTree(SceneTree &tree);
     void exitTree();
@@ -162,4 +165,5 @@ private:
     SceneTree *tree_ = nullptr; // set while the node is inside a scene tree
     bool readyDone_ = false;
     bool queuedFree_ = false;
+    Connection *incoming_ = nullptr; // signal connections whose handler is on this node
 };

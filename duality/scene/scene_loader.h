@@ -6,7 +6,8 @@
 //      BEFORE anything is constructed. So does not enough scene memory.
 //   2. Build: construct each node in scene memory (placement new via the
 //      registry), name it, set its properties, add it to its parent.
-//   3. Resolve every NodeRef (the whole tree exists now).
+//   3. Resolve every NodeRef (the whole tree exists now), then make the
+//      scene's signal connections (also checked in step 1).
 //
 // The result is a detached tree: the caller (SceneTree) makes the root the
 // tree's root, which is when onEnterTree() and ready() run.
@@ -34,6 +35,7 @@ struct SceneInfo
     size_t memory = 0;                // bytes loadScene needs at most, from any start address
     const TypeInfo *rootType = nullptr;
     int nodeCount = 0;
+    int connectionCount = 0;
 };
 SceneInfo checkScene(const SceneData &scene);
 

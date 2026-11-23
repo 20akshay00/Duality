@@ -133,7 +133,8 @@ and turned into live nodes by a loader at run time. The missing piece that makes
 <code>examples/node_tree/scenes/node_tree.scene.json</code> plus a <code>Demo</code> node type. The JavaScript
 converter on this page mirrors <code>duality/tools/scene_converter.cpp</code> (same format and checks; its
 messages are worded slightly differently). The decisions are listed at the end. The simulations use the real DS sizes measured from
-the current code (<code>Node</code> 36 B, <code>Node2D</code> 88 B, <code>Sprite2D</code> 100 B).</div>
+the current code (<code>Node</code> 40 B, <code>Node2D</code> 92 B, <code>Sprite2D</code> 104 B on the DS, after step 4b added
+each node's list of incoming signal connections).</div>
 <nav class="toc">
   <a href="#problem">1. The problem</a><a href="#registry">2. The registry (interactive)</a>
   <a href="#convert">3. JSON &rarr; binary (interactive)</a><a href="#load">4. Loading into scene memory</a>

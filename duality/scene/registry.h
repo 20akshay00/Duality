@@ -23,6 +23,15 @@
 //         DL_FIELD(arrows),                // a member variable
 //         DL_ACCESSOR(draw, draw, setDraw)) // through a getter and a setter
 //
+// Signals and handler methods are listed the same way, so scene files can
+// connect them (signal.h):
+//
+//     DL_TYPE(Fruit, DL_FIELD(speed), DL_SIGNAL(caught), DL_METHOD(onTouch))
+//
+// DL_SIGNAL(member) names a Signal<...> member; DL_METHOD(name) a member function
+// returning void. The macros may appear in any order; DL_TYPE sorts them into
+// the type's property, signal and method tables at compile time.
+//
 // A property's type is deduced from the member (or the getter's return type):
 //     int -> Int, bool -> Bool, fx12 -> Fx12, Vec2 -> Vec2, Texture* -> Texture,
 //     const SceneData* -> Scene, an enum with DL_ENUM -> Enum.  DL_ANGLE(member) marks an int as an angle.
@@ -38,7 +47,10 @@
 
 #include "duality/core/hash.h"
 #include "duality/core/math/vec2.h"
+#include "duality/scene/signal.h"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <new> // placement new
 #include <type_traits>
@@ -111,6 +123,26 @@ struct Property
     void (*resolve)(Node &node) = nullptr; // NodePath: look the path up (panics if missing)
 };
 
+// A signal a scene file may connect: how to find it on a node, and its argument types.
+struct SignalInfo
+{
+    const char *name = nullptr;
+    uint32_t id = 0;
+    const SignatureInfo *signature = nullptr; // compare by address
+    SignalBase &(*get)(Node &node) = nullptr;
+};
+
+// A method a scene file may connect a signal to.
+struct MethodInfo
+{
+    const char *name = nullptr;
+    uint32_t id = 0;
+    const SignatureInfo *signature = nullptr;
+    // Connects `signal` to this method on `target`. Only valid when the signal's
+    // signature is this method's (the loader and converter check first).
+    void (*connect)(SignalBase &signal, Node &target) = nullptr;
+};
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -125,6 +157,10 @@ struct TypeInfo
     Node *(*construct)(void *memory); // placement-new a default-constructed node
     const Property *properties;       // this class's own properties
     int propertyCount;
+    const SignalInfo *signals;        // this class's own signals
+    int signalCount;
+    const MethodInfo *methods;        // this class's own connectable methods
+    int methodCount;
 
     // Is this type `other` or derived from it? Walks the base chain.
     bool inherits(const TypeInfo &other) const;
@@ -132,6 +168,9 @@ struct TypeInfo
     // Own and inherited properties; nullptr if there's none of that name.
     const Property *findProperty(uint32_t id) const;
     const Property *findProperty(const char *name) const;
+    // Own and inherited signals and methods, likewise.
+    const SignalInfo *findSignal(uint32_t id) const;
+    const MethodInfo *findMethod(uint32_t id) const;
 };
 
 namespace registry {
@@ -290,11 +329,107 @@ constexpr Property accessor(const char *name)
     return p;
 }
 
+// --- Signals and methods ---
+
+template <class T, auto Member>
+SignalBase &getSignal(Node &node) { return static_cast<T &>(node).*Member; }
+
+template <class T, auto Member>
+constexpr SignalInfo signal(const char *name)
+{
+    using S = FieldType<T, Member>;
+    static_assert(std::is_base_of_v<SignalBase, S>, "DL_SIGNAL needs a Signal<...> member");
+    return SignalInfo{name, core::hashName(name), S::SIGNATURE, &getSignal<T, Member>};
+}
+
+// The argument types of a method pointer `void (C::*)(Args...)`.
+template <class M>
+struct MethodTraits
+{
+    static_assert(alwaysFalse<M>, "DL_METHOD needs a non-overloaded member function returning void");
+};
+template <class C, class... Args>
+struct MethodTraits<void (C::*)(Args...)>
+{
+    using SignalType = Signal<Args...>;
+};
+
+template <class T, auto Method>
+void connectMethod(SignalBase &signal, Node &target)
+{
+    using S = typename MethodTraits<decltype(Method)>::SignalType;
+    static_cast<S &>(signal).template connect<Method>(static_cast<T *>(&target));
+}
+
+template <class T, auto Method>
+constexpr MethodInfo method(const char *name)
+{
+    using S = typename MethodTraits<decltype(Method)>::SignalType;
+    return MethodInfo{name, core::hashName(name), S::SIGNATURE, &connectMethod<T, Method>};
+}
+
+// --- DL_TYPE's list: properties, signals and methods in any order ---
+//
+// Each DL_FIELD / DL_SIGNAL / DL_METHOD converts to a Member; DL_TYPE counts
+// each kind and copies them into three arrays, all at compile time.
+
+struct Member
+{
+    enum class Kind : uint8_t { End, Property, Signal, Method };
+    Kind kind = Kind::End;
+    Property property;
+    SignalInfo signal;
+    MethodInfo method;
+
+    constexpr Member() = default;
+    constexpr Member(const Property &p) : kind(Kind::Property), property(p) {}
+    constexpr Member(const SignalInfo &s) : kind(Kind::Signal), signal(s) {}
+    constexpr Member(const MethodInfo &m) : kind(Kind::Method), method(m) {}
+};
+
+template <size_t N>
+constexpr int countOf(const Member (&members)[N], Member::Kind kind)
+{
+    int n = 0;
+    for (const Member &m : members)
+        n += m.kind == kind;
+    return n;
+}
+
+// The members of one kind, plus a default (empty) entry at the end, which also
+// keeps the array from having size zero.
+template <class Out, int Count, size_t N>
+constexpr std::array<Out, Count + 1> pick(const Member (&members)[N])
+{
+    std::array<Out, Count + 1> out{};
+    int next = 0;
+    for (const Member &m : members)
+    {
+        if constexpr (std::is_same_v<Out, Property>)
+        {
+            if (m.kind == Member::Kind::Property)
+                out[next++] = m.property;
+        }
+        else if constexpr (std::is_same_v<Out, SignalInfo>)
+        {
+            if (m.kind == Member::Kind::Signal)
+                out[next++] = m.signal;
+        }
+        else
+        {
+            if (m.kind == Member::Kind::Method)
+                out[next++] = m.method;
+        }
+    }
+    return out;
+}
+
 template <class T>
 Node *constructAt(void *memory) { return new (memory) T; }
 
 template <class T>
-constexpr TypeInfo makeType(const char *name, const Property *properties, int count)
+constexpr TypeInfo makeType(const char *name, const Property *properties, int count, const SignalInfo *signals,
+                            int signalCount, const MethodInfo *methods, int methodCount)
 {
     const TypeInfo *base = nullptr;
     if constexpr (!std::is_same_v<T, Node>)
@@ -303,7 +438,7 @@ constexpr TypeInfo makeType(const char *name, const Property *properties, int co
     if constexpr (std::is_default_constructible_v<T> && !std::is_abstract_v<T>)
         construct = &constructAt<T>;
     return TypeInfo{name, core::hashName(name), base, uint32_t(sizeof(T)), uint32_t(alignof(T)),
-                    construct, properties, count};
+                    construct, properties, count, signals, signalCount, methods, methodCount};
 }
 
 } // namespace registry::detail
@@ -323,23 +458,32 @@ private:                                                               \
     friend struct DlTypeDef_##Class; /* DL_TYPE may name private members */
 
 // In the class's .cpp. The list may be empty: DL_TYPE(Node2D).
-// The trailing Property{} ends the list (and keeps the array non-empty).
-#define DL_TYPE(Class, ...)                                                               \
-    struct DlTypeDef_##Class                                                              \
-    {                                                                                     \
-        using Self = Class;                                                               \
-        static constexpr ::Property properties[] = {__VA_ARGS__ __VA_OPT__(, )::Property{}}; \
-        static constexpr int count = int(sizeof(properties) / sizeof(properties[0])) - 1; \
-    };                                                                                    \
-    const ::TypeInfo Class::TYPE =                                                        \
-        ::registry::detail::makeType<Class>(#Class, DlTypeDef_##Class::properties,        \
-                                            DlTypeDef_##Class::count);                    \
+// The trailing Member{} keeps the array non-empty.
+#define DL_TYPE(Class, ...)                                                                          \
+    struct DlTypeDef_##Class                                                                         \
+    {                                                                                                \
+        using Self = Class;                                                                          \
+        using Member = ::registry::detail::Member;                                                   \
+        static constexpr Member members[] = {__VA_ARGS__ __VA_OPT__(, ) Member{}};                   \
+        static constexpr int propertyCount = ::registry::detail::countOf(members, Member::Kind::Property); \
+        static constexpr int signalCount = ::registry::detail::countOf(members, Member::Kind::Signal);     \
+        static constexpr int methodCount = ::registry::detail::countOf(members, Member::Kind::Method);     \
+        static constexpr auto properties = ::registry::detail::pick<::Property, propertyCount>(members);   \
+        static constexpr auto signals = ::registry::detail::pick<::SignalInfo, signalCount>(members);      \
+        static constexpr auto methods = ::registry::detail::pick<::MethodInfo, methodCount>(members);      \
+    };                                                                                               \
+    const ::TypeInfo Class::TYPE = ::registry::detail::makeType<Class>(                              \
+        #Class, DlTypeDef_##Class::properties.data(), DlTypeDef_##Class::propertyCount,              \
+        DlTypeDef_##Class::signals.data(), DlTypeDef_##Class::signalCount,                           \
+        DlTypeDef_##Class::methods.data(), DlTypeDef_##Class::methodCount);                          \
     static ::registry::Registrar dlRegistrar_##Class{Class::TYPE}
 
 #define DL_FIELD(member) ::registry::detail::field<Self, &Self::member>(#member)
 #define DL_ANGLE(member) ::registry::detail::angleField<Self, &Self::member>(#member)
 #define DL_ACCESSOR(name, getter, setter) \
     ::registry::detail::accessor<Self, &Self::getter, &Self::setter>(#name)
+#define DL_SIGNAL(member) ::registry::detail::signal<Self, &Self::member>(#member)
+#define DL_METHOD(name) ::registry::detail::method<Self, &Self::name>(#name)
 
 // Named enum values, after the enum's definition (in a header):
 //     DL_ENUM(Screens, DL_ENUM_VALUE(Screens, Top), DL_ENUM_VALUE(Screens, Bottom))

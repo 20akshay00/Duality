@@ -2,8 +2,9 @@
 //
 // Fruit spawns at a random x above the top screen, falls through the gap onto
 // the bottom screen, and frees itself when it has fallen off the bottom.
-// Step 4a: spawning and freeing only. Collision, the paddle, score and lives
-// follow in 4c/4d.
+// Step 4a: spawning and freeing. Step 4b: a fruit that falls off the bottom
+// emits `missed`; the game connects to it when spawning and counts misses.
+// Collision, the paddle, score and lives follow in 4c/4d.
 //
 //   scenes/catcher.scene.json   the level: game (Catcher) with a "fruits" container
 //   scenes/fruit.scene.json     one fruit: Fruit root + Sprite2D; instanced by a ScenePool
@@ -24,6 +25,7 @@
 #include "duality/render/texture.h"
 #include "duality/scene/node_ref.h"
 #include "duality/scene/scene_pool.h"
+#include "duality/scene/signal.h"
 #include "duality/scene/sprite2d.h"
 
 using input::Button;
@@ -72,16 +74,21 @@ class Fruit : public Node2D
 
 public:
     fx12 speed = 1.5_fx; // pixels per frame
+    Signal<Fruit &> missed; // fell off the bottom
 
     void process() override
     {
         position.y += speed;
         if (position.y > WORLD_BOTTOM + 16)
-            queueFree(); // the pool's slot is free at the end of this frame
+        {
+            missed.emit(*this);
+            queueFree(); // the pool's slot is free at the end of this frame; destroying
+                         // the fruit then removes its connections
+        }
     }
 };
 
-DL_TYPE(Fruit, DL_FIELD(speed));
+DL_TYPE(Fruit, DL_FIELD(speed), DL_SIGNAL(missed));
 
 // ---------------------------------------------------------------------------
 // Catcher: the game (the scene's root)
@@ -100,8 +107,11 @@ public:
     void ready() override;
     void process() override;
 
+    void onMissed(Fruit &fruit);
+
 private:
     Fruit *spawn();
+    int missed_ = 0;
 
     ScenePool<Fruit> pool_;
     Random rng_;
@@ -113,7 +123,8 @@ DL_TYPE(Catcher,
         DL_FIELD(fruitScene),
         DL_FIELD(maxFruits),
         DL_FIELD(spawnEvery),
-        DL_FIELD(fruits));
+        DL_FIELD(fruits),
+        DL_METHOD(onMissed));
 
 void Catcher::ready()
 {
@@ -121,12 +132,14 @@ void Catcher::ready()
     render::setBackdrop(rgb15(4, 8, 14));
     pool_.init(*this, *fruitScene, maxFruits);
 
-    debug::printAt(1, 1, "CATCHER (step 4a: spawning)");
+    debug::printAt(1, 1, "CATCHER (step 4b: signals)");
     debug::printAt(3, 1, "fruit       /");
     debug::printAt(4, 1, "slot          B");
     debug::printAt(5, 1, "scene mem     B");
     debug::printAt(6, 1, "cpu           %%");
-    debug::printAt(8, 1, "burst: spawn");
+    debug::printAt(7, 1, "missed");
+    debug::printAt(12, 1, "connections");
+    debug::printAt(9, 1, "burst: spawn");
     debug::printAt(21, 1, "A: spawn into every free slot");
 }
 
@@ -135,6 +148,7 @@ Fruit *Catcher::spawn()
     Fruit *f = pool_.spawn(*fruits);
     f->position = {rng_.range(16, 240), -16};
     f->speed = rng_.fx(0.75_fx, 2.5_fx);
+    f->missed.connect<&Catcher::onMissed>(this); // from an instance to the level: made in code
     return f;
 }
 
@@ -161,9 +175,9 @@ void Catcher::process()
         for (int i = 0; i < count; i++)
             spawn();
         uint32_t us = platform::ticksToMicros(platform::ticks() - t0);
-        debug::printAt(8, 14, "%2d in %4lu us", count, (unsigned long)us);
+        debug::printAt(9, 14, "%2d in %4lu us", count, (unsigned long)us);
         if (count > 0)
-            debug::printAt(9, 14, "= %3lu us each", (unsigned long)(us / unsigned(count)));
+            debug::printAt(10, 14, "= %3lu us each", (unsigned long)(us / unsigned(count)));
     }
 
     debug::printAt(3, 10, "%2d", pool_.active());
@@ -171,4 +185,11 @@ void Catcher::process()
     debug::printAt(4, 10, "%4u", unsigned(pool_.slotBytes()));
     debug::printAt(5, 10, "%5u", unsigned(app::tree().sceneMemory().used()));
     debug::printAt(6, 10, "%3d", app::cpuPercent());
+    debug::printAt(12, 13, "%3d", signals::connectionsUsed());
+}
+
+void Catcher::onMissed(Fruit &)
+{
+    missed_++;
+    debug::printAt(7, 10, "%4d", missed_);
 }

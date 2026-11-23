@@ -2,6 +2,7 @@
 
 #include "duality/core/assert.h"
 #include "duality/scene/scene_tree.h"
+#include "duality/scene/signal.h"
 
 #include <cstring>
 
@@ -85,6 +86,7 @@ Node *Node::getNodeChecked(const char *path, const TypeInfo &type) const
 
 Node::~Node()
 {
+    SignalBase::disconnectIncoming(*this); // no signal may call this node any more
     // Children are owned elsewhere: unlink them rather than destroy them.
     while (firstChild_)
         removeChild(*firstChild_);

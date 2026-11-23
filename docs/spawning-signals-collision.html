@@ -88,8 +88,9 @@ canvas { display: block; max-width: 100%; border-radius: 4px; touch-action: none
 the top screen, fall through the gap onto the bottom screen and speed up; a paddle on the bottom screen (stylus or
 D-pad) catches them. A catch scores, a miss costs a life, three misses end the game. It needs objects created and
 destroyed while the game runs, nodes reacting to each other, overlap tests, and random numbers.</p>
-<div class="banner"><b>Status: 4a built</b> (design agreed 2026-11-24): <code>examples/catcher</code> drops fruit on the DS and
-the PC, spawned from <code>fruit.scene.json</code> into a pool and freed at the bottom. 4b&ndash;4d next. Steps: <b>4a</b> <code>Random</code>, <code>queueFree</code>,
+<div class="banner"><b>Status: 4a and 4b built</b> (design agreed 2026-11-24): <code>examples/catcher</code> drops fruit on the DS and
+the PC, spawned from <code>fruit.scene.json</code> into a pool; a fruit that falls off emits <code>missed</code>, which the game
+connected to when spawning it, and then frees itself (its connection goes with it). 4c&ndash;4d next. Steps: <b>4a</b> <code>Random</code>, <code>queueFree</code>,
 <code>ScenePool</code>, the <code>Scene</code> property type; <b>4b</b> signals, with connections in scene files; <b>4c</b> <code>Area2D</code> and
 the overlap pass; <b>4d</b> <code>examples/catcher</code>. Decisions at the end.</div>
 <nav class="toc">
@@ -217,7 +218,7 @@ DL_TYPE(Fruit,  ..., DL_SIGNAL(caught), DL_METHOD(onTouch))</pre>
   <li><b>A connection record</b> holds the target node and a small function, generated per handler by a template
     (<code>template&lt;auto Method&gt;</code>, as the registry does for properties), that calls <code>target-&gt;onTouch(args)</code>.
     No <code>std::function</code>, no heap. Emitting walks the signal's records: one indirect call each.</li>
-  <li><b>Records come from one fixed pool</b> (default 256, about 7 KB on the DS); a full pool panics with its size.</li>
+  <li><b>Records come from one fixed pool</b> (default 256 records of 32 B: 8 KB on the DS); a full pool panics with its size.</li>
   <li><b>Lifetime</b> is the important part: a record is linked into two lists, the signal's (outgoing) and the target node's
     (incoming; one pointer per node). Destroying a <b>node</b> removes everything aimed at it; destroying a <b>signal</b> (with its
     node) removes everything it holds. So emitting can never call a destroyed node.</li>

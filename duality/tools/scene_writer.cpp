@@ -75,6 +75,11 @@ void SceneWriter::setTexture(int node, const char *p, const char *textureName)
     add(node, p, le32(int32_t(core::hashName(textureName))));
 }
 
+void SceneWriter::connect(int from, const char *signal, int to, const char *method)
+{
+    connections_.push_back({from, core::hashName(signal), to, core::hashName(method)});
+}
+
 void SceneWriter::setScene(int node, const char *p, const char *sceneName)
 {
     add(node, p, le32(int32_t(core::hashName(sceneName))));
@@ -109,6 +114,14 @@ std::vector<uint8_t> SceneWriter::bytes() const
             put8(out, uint32_t(p.value.size()));
             out.insert(out.end(), p.value.begin(), p.value.end());
         }
+    }
+    put16(out, uint32_t(connections_.size()));
+    for (const ConnectionRecord &c : connections_)
+    {
+        put16(out, uint32_t(c.from));
+        put32(out, c.signal);
+        put16(out, uint32_t(c.to));
+        put32(out, c.method);
     }
     return out;
 }

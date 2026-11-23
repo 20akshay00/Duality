@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstring>
 #include <map>
+#include <tuple>
 #include <cctype>
 #include <cstdint>
 
@@ -88,6 +89,36 @@ std::vector<std::string> propertyNames(const TypeInfo &type)
     return names;
 }
 
+std::vector<std::string> signalNames(const TypeInfo &type)
+{
+    std::vector<std::string> names;
+    for (const TypeInfo *t = &type; t; t = t->base)
+        for (int i = 0; i < t->signalCount; i++)
+            names.push_back(t->signals[i].name);
+    return names;
+}
+
+std::vector<std::string> methodNames(const TypeInfo &type)
+{
+    std::vector<std::string> names;
+    for (const TypeInfo *t = &type; t; t = t->base)
+        for (int i = 0; i < t->methodCount; i++)
+            names.push_back(t->methods[i].name);
+    return names;
+}
+
+// "(Fruit&)" from the compiler's spelling of signatureName<Args...>:
+// GCC "... [with Args = {Fruit&}]", Clang "... [Args = <Fruit &>]".
+std::string argumentsText(const SignatureInfo &signature)
+{
+    std::string f = signature.name();
+    size_t start = f.find("Args = ");
+    size_t end = f.rfind(']');
+    if (start == std::string::npos || end == std::string::npos || end < start + 9)
+        return "(?)";
+    return "(" + f.substr(start + 8, end - start - 9) + ")";
+}
+
 std::vector<std::string> textureNames()
 {
     std::vector<std::string> names;
@@ -150,10 +181,27 @@ public:
             return finish();
         }
 
+        static const std::vector<std::string> KEYS{"nodes", "connections"};
+        for (auto it = doc.begin(); it != doc.end(); ++it)
+            if (std::find(KEYS.begin(), KEYS.end(), it.key()) == KEYS.end())
+                error("(file)", "unknown key '" + it.key() + "'" + suggest(it.key(), KEYS));
+
         int index = 0;
         for (const json &node : doc["nodes"])
             addNode(node, index++);
         checkPaths();
+
+        if (doc.contains("connections"))
+        {
+            if (!doc["connections"].is_array())
+                error("(file)", "\"connections\" must be a list");
+            else
+            {
+                index = 0;
+                for (const json &c : doc["connections"])
+                    addConnection(c, index++);
+            }
+        }
         return finish();
     }
 
@@ -259,6 +307,7 @@ private:
 
         int node = writer_.addNode(type->name, name.c_str(), parent);
         paths_[path] = node;
+        types_[path] = type;
 
         if (!n.contains("props"))
             return;
@@ -359,6 +408,79 @@ private:
         }
     }
 
+    // { "from": path, "signal": name, "to": path, "method": name }; paths are
+    // relative to the root ("." is the root itself).
+    void addConnection(const json &c, int index)
+    {
+        std::string label = "connections[" + std::to_string(index) + "]";
+        static const std::vector<std::string> KEYS{"from", "signal", "to", "method"};
+        if (!c.is_object())
+            return error(label, "a connection is { \"from\", \"signal\", \"to\", \"method\" }");
+        for (auto it = c.begin(); it != c.end(); ++it)
+            if (std::find(KEYS.begin(), KEYS.end(), it.key()) == KEYS.end())
+                error(label, "unknown key '" + it.key() + "'" + suggest(it.key(), KEYS));
+        for (const std::string &key : KEYS)
+            if (!c.contains(key) || !c[key].is_string() || c[key].get<std::string>().empty())
+                return error(label, "needs \"" + key + "\"");
+
+        // The two nodes.
+        int nodes[2];
+        const TypeInfo *types[2];
+        const char *ends[2] = {"from", "to"};
+        for (int e = 0; e < 2; e++)
+        {
+            std::string path = c[ends[e]];
+            if (path == ".")
+                path = "";
+            auto found = paths_.find(path);
+            if (found == paths_.end())
+            {
+                std::vector<std::string> known{"."};
+                for (auto &[p, i] : paths_)
+                    if (!p.empty())
+                        known.push_back(p);
+                return error(label, std::string("\"") + ends[e] + "\": no node '" + c[ends[e]].get<std::string>() +
+                                        "' (paths start at the root, \".\")" + suggest(c[ends[e]], known));
+            }
+            if (found->second < 0)
+                return; // the node was already reported as broken
+            nodes[e] = found->second;
+            types[e] = types_[path];
+        }
+
+        std::string where = label + " " + c["from"].get<std::string>() + "." + c["signal"].get<std::string>() +
+                            " -> " + c["to"].get<std::string>() + "." + c["method"].get<std::string>();
+        std::string signalName = c["signal"], methodName = c["method"];
+        const SignalInfo *signal = types[0]->findSignal(core::hashName(signalName.c_str()));
+        const MethodInfo *method = types[1]->findMethod(core::hashName(methodName.c_str()));
+        bool ok = true;
+        if (!signal || signalName != signal->name)
+        {
+            std::vector<std::string> names = signalNames(*types[0]);
+            error(where, std::string(types[0]->name) + " has no signal '" + signalName + "'" +
+                             (names.empty() ? " (it has no signals)" : suggest(signalName, names)));
+            ok = false;
+        }
+        if (!method || methodName != method->name)
+        {
+            std::vector<std::string> names = methodNames(*types[1]);
+            error(where, std::string(types[1]->name) + " has no method '" + methodName + "'" +
+                             (names.empty() ? " (it has no DL_METHODs)" : suggest(methodName, names)));
+            ok = false;
+        }
+        if (!ok)
+            return;
+        if (signal->signature != method->signature)
+            return error(where, std::string("signal ") + signal->name + argumentsText(*signal->signature) +
+                                    " and method " + method->name + argumentsText(*method->signature) +
+                                    " must take the same arguments");
+        for (const auto &done : connections_)
+            if (done == std::tuple{nodes[0], signal, nodes[1], method})
+                return error(where, "connected twice");
+        connections_.push_back({nodes[0], signal, nodes[1], method});
+        writer_.connect(nodes[0], signal->name, nodes[1], method->name);
+    }
+
     // NodeRef paths can point anywhere in the scene (also later in the file),
     // so they are checked once every node is known.
     void checkPaths()
@@ -396,6 +518,8 @@ private:
     ConvertResult result_;
     SceneWriter writer_;
     std::map<std::string, int> paths_; // absolute path -> writer index (-1: broken node)
+    std::map<std::string, const TypeInfo *> types_; // absolute path -> type (valid nodes)
+    std::vector<std::tuple<int, const SignalInfo *, int, const MethodInfo *>> connections_;
     std::vector<PathRef> pathRefs_;
 };
 
@@ -508,6 +632,12 @@ std::string registryJson()
                 prop["default"] = defaultValue(p, *instance);
             type["properties"].push_back(prop);
         }
+        type["signals"] = json::array();
+        for (int i = 0; i < t->signalCount; i++)
+            type["signals"].push_back({{"name", t->signals[i].name}, {"args", argumentsText(*t->signals[i].signature)}});
+        type["methods"] = json::array();
+        for (int i = 0; i < t->methodCount; i++)
+            type["methods"].push_back({{"name", t->methods[i].name}, {"args", argumentsText(*t->methods[i].signature)}});
         out["types"].push_back(type);
         if (instance)
             instance->~Node();

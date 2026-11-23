@@ -60,6 +60,24 @@ const Property *TypeInfo::findProperty(const char *propertyName) const
     return findProperty(core::hashName(propertyName));
 }
 
+const SignalInfo *TypeInfo::findSignal(uint32_t signalId) const
+{
+    for (const TypeInfo *t = this; t; t = t->base)
+        for (int i = 0; i < t->signalCount; i++)
+            if (t->signals[i].id == signalId)
+                return &t->signals[i];
+    return nullptr;
+}
+
+const MethodInfo *TypeInfo::findMethod(uint32_t methodId) const
+{
+    for (const TypeInfo *t = this; t; t = t->base)
+        for (int i = 0; i < t->methodCount; i++)
+            if (t->methods[i].id == methodId)
+                return &t->methods[i];
+    return nullptr;
+}
+
 namespace registry {
 
 namespace {
@@ -110,6 +128,18 @@ void verify()
                                   "registry: %s has two properties with ID %08lx ('%s' in %s, '%s' in %s)",
                                   type.name, (unsigned long)t->properties[i].id,
                                   t->properties[i].name, t->name, u->properties[j].name, u->name);
+
+        // Likewise signals and methods (a signal and a method may share a name).
+        for (const TypeInfo *t = &type; t; t = t->base)
+            for (int i = 0; i < t->signalCount; i++)
+                DL_ASSERT(type.findSignal(t->signals[i].id) == &t->signals[i],
+                          "registry: %s has two signals with ID %08lx ('%s' in %s)", type.name,
+                          (unsigned long)t->signals[i].id, t->signals[i].name, t->name);
+        for (const TypeInfo *t = &type; t; t = t->base)
+            for (int i = 0; i < t->methodCount; i++)
+                DL_ASSERT(type.findMethod(t->methods[i].id) == &t->methods[i],
+                          "registry: %s has two methods with ID %08lx ('%s' in %s)", type.name,
+                          (unsigned long)t->methods[i].id, t->methods[i].name, t->name);
     }
 
     // Scene files name textures too.

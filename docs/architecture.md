@@ -431,6 +431,21 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - PC hot reload: saving any scene file restarts the running scene (it may instance it).
   - `platform::ticks()` / `ticksToMicros()`: a high-resolution clock for measuring code
     (DS: timers 2+3 cascaded at 33.5 MHz; PC: SDL nanoseconds).
+- **Built in 4b** (`scene/signal.*`, registry, format version 2):
+  - `SignalBase` holds the list; `Signal<Args...>` adds typed `connect<&T::method>(node)`,
+    `connect<&function>()`, `disconnect`, `isConnected`, `emit`. A record stores the handler as
+    a function pointer cast to `void (*)()` and cast back by the typed `emit` (a round trip is
+    defined behaviour). Records: 32 B on the DS, `DL_CONNECTIONS` = 256 by default.
+  - Every node has `incoming_` (+4 B on the DS: `Node` is now 40 B); `~Node` and `~SignalBase`
+    remove records. Disconnecting during an emit marks the record; the outermost emit sweeps.
+  - `DL_TYPE` takes `DL_FIELD`, `DL_SIGNAL`, `DL_METHOD` in any order (each converts to a
+    `registry::detail::Member`; constexpr `countOf` / `pick` build the three tables).
+    `TypeInfo::findSignal` / `findMethod`. Argument lists are identified by the address of
+    `signatureOf<Args...>` (an inline variable template: one object per list in the program).
+  - Scene format version 2 appends `u16 count` + `{u16 from, u32 signal, u16 to, u32 method}`;
+    pass 1 checks names and signatures, the loader connects after resolving NodeRefs. The
+    converter reports unknown signals/methods with suggestions and mismatched arguments as
+    `signal fired(int) and method onTouched(Emitter&) must take the same arguments`.
 - Score and lives use debug text for now.
 
 ## Rules that keep a 3DS port possible
@@ -452,7 +467,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 1d | Registry, properties, binary scenes, converter, `START_SCENE` | Demo scene loaded from JSON. Done: the node_tree demo is a scene file; 66 PC tests |
 | 2 | PC host | Same demo in an SDL window; editing the JSON reloads it live. 2a done: `build pc` / `run pc` show the demo like melonDS. 2b done: saving a scene file reloads it; errors shown over the game; F5 restarts the scene. 2c done: VS Code F5 debugs the PC host with gdb (`build pc DEBUG=1`); UBSan (trap mode) in every PC build and the tests |
 | 4a | `Random` (PCG32), `queueFree`, `ScenePool` (scene files instanced into slots in scene memory), `Scene` property type | Tests; instances spawned and freed on DS and PC. Done: `examples/catcher` spawns falling fruit; 65 µs per 2-node spawn on the DS (melonDS), 216 B per slot; 86 PC tests |
-| 4b | Signals: `Signal<Args...>`, connection pool, lifetime, `DL_SIGNAL` / `DL_METHOD`, `"connections"` in scene files | Tests, including disconnection when either end is destroyed |
+| 4b | Signals: `Signal<Args...>`, connection pool, lifetime, `DL_SIGNAL` / `DL_METHOD`, `"connections"` in scene files | Tests, including disconnection when either end is destroyed. Done: Catcher counts `missed` fruit through a signal; 97 PC tests |
 | 4c | `CollisionObject2D` + `Area2D` (circle / axis-aligned rect, layer / mask), overlap pass emitting `areaEntered` / `areaExited`, outlines on the PC | Tests on overlap maths and enter/exit order |
 | 4d | `examples/catcher`, the first game | Playable in melonDS and the PC host |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |

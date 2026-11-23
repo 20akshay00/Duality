@@ -40,6 +40,9 @@ public:
     void setNodePath(int node, const char *property, const char *path);
     void setScene(int node, const char *property, const char *sceneName);
 
+    // A connection: node `from`'s signal to node `to`'s method (by index).
+    void connect(int from, const char *signal, int to, const char *method);
+
     // Any bytes under any property ID: for testing what the loader rejects.
     void setRaw(int node, uint32_t propertyId, std::vector<uint8_t> value);
 
@@ -58,6 +61,15 @@ private:
         uint32_t nameOffset;
         std::vector<Prop> props;
     };
+
+    struct ConnectionRecord
+    {
+        int from;
+        uint32_t signal;
+        int to;
+        uint32_t method;
+    };
+    std::vector<ConnectionRecord> connections_;
 
     uint32_t addString(const char *text);
     void add(int node, const char *property, std::vector<uint8_t> value);

@@ -509,6 +509,35 @@ public:
     T *spawn(Node &parent) { return static_cast<T *>(spawnNode(parent)); }
 };`,
     where: ["duality/scene/scene_pool.h"] },
+  { name: "Partial template specialization", since: "C++98", cat: "Templates",
+    summary: "A class template can have a special version for a family of arguments, matched by pattern. Used to take a member function pointer type apart: the version for `void (C::*)(Args...)` exposes C and Args. Any other type falls to the primary template, whose static_assert gives a readable error.",
+    code: `template <class M> struct MethodTraits;                     // primary: no match
+template <class C, class... Args>
+struct MethodTraits<void (C::*)(Args...)> { using SignalType = Signal<Args...>; };`,
+    where: ["duality/scene/registry.h"] },
+  { name: "The .template disambiguator", since: "C++98", cat: "Templates",
+    summary: "Inside a template, when calling a member template of an object whose type depends on a template parameter, the compiler can't know that `connect` is a template, and would read `<` as less-than. Writing `.template connect<M>(...)` tells it.",
+    code: `using S = typename MethodTraits<decltype(Method)>::SignalType;   // depends on Method
+static_cast<S &>(signal).template connect<Method>(target);`,
+    where: ["duality/scene/registry.h"] },
+  { name: "Tables computed at compile time", since: "C++20", cat: "Compile time",
+    summary: "constexpr functions may loop, branch and fill a std::array, so a table can be computed by the compiler from other constants. DL_TYPE takes properties, signals and methods in one mixed list, counts each kind, and sorts them into three arrays, with no run-time cost and nothing to keep in sync by hand.",
+    code: `static constexpr Member members[] = {DL_FIELD(speed), DL_SIGNAL(caught)};
+static constexpr int signalCount = countOf(members, Member::Kind::Signal);
+static constexpr auto signals = pick<SignalInfo, signalCount>(members);  // std::array`,
+    where: ["duality/scene/registry.h"] },
+  { name: "Function pointers and type erasure", since: "C++98", cat: "Types and syntax",
+    summary: "A function pointer can be reinterpret_cast to another function pointer type and back; the round trip gives the original, which can then be called (calling it through the wrong type is undefined). A signal's records store every handler as `void (*)()`; Signal<Args...>::emit casts back to `void (*)(Node *, Args...)`, the type it was created with. This is how one non-template list holds handlers of any signature, without std::function or the heap.",
+    code: `using Call = void (*)(Node *, Args...);
+c->call = reinterpret_cast<void (*)()>(&callMember<Method, T>);   // store
+reinterpret_cast<Call>(c->call)(c->target, args...);              // call`,
+    where: ["duality/scene/signal.h"] },
+  { name: "__PRETTY_FUNCTION__", since: "GCC", cat: "Macros",
+    summary: "GCC and Clang provide, inside every function, a string with its full signature, including the template arguments. A template that returns it gives a readable spelling of any type list, used in converter messages such as `signal fired(int) and method onTouched(Emitter&) must take the same arguments`.",
+    code: `template <class... Args>
+const char *signatureName() { return __PRETTY_FUNCTION__; }
+// "const char* ...signatureName() [with Args = {Emitter&}]"`,
+    where: ["duality/scene/signal.h", "duality/tools/scene_converter.cpp"] },
   { name: "Immediately invoked lambda", since: "C++11", cat: "Types and syntax",
     summary: "A lambda called on the spot, `[] { ... }()`: a block of statements that produces one value, usable where only an expression fits, such as the initializer of a static variable (which then runs the block exactly once).",
     code: `static TestScene scene("pool_shot", [] {
