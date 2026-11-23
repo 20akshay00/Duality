@@ -33,3 +33,15 @@ include $(DUALITY)/duality.mk
 
 Game code goes in `source/`. Copy `build.cmd` / `run.cmd` from an example and adjust the path to
 `tools/`.
+
+## License and credits
+
+duality is released under the [MIT License](LICENSE).
+
+It builds on these projects (third-party code is kept in `third_party/<name>/` together with its
+own license file):
+
+| Project | Used for | License |
+|---|---|---|
+| [BlocksDS](https://github.com/blocksds/sdk) and its libnds | DS toolchain, hardware library | zlib / MIT-style (see each component) |
+| [nlohmann/json](https://github.com/nlohmann/json) by Niels Lohmann | Reading and writing scene files in PC tools (converter, later the editor); never in the DS build. Added in step 1d-3 | MIT |

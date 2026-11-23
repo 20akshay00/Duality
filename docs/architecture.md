@@ -165,6 +165,30 @@ class Sprite2D : public Node2D { int z = 0; setTexture(Texture*); setScreens(Scr
 
 ## Type registry and properties
 
+> **Step 1d design (agreed 2026-11-23, not yet implemented):** [scenes.html](scenes.html) walks through
+> the registry, the scene file and binary formats, the loader and scene memory, `getNode<T>`, the
+> build, and scene changes. Decisions:
+>
+> - **Converter:** a PC program compiled from the engine's platform-neutral code plus the game's
+>   sources (so it shares the game's registry), run by `build` before the DS compile. It validates
+>   `scenes/*.scene.json` and writes the binaries into a generated `.cpp` that goes into the ROM.
+>   It also writes `registry.json` for the editor.
+> - **JSON** only in PC tools, via nlohmann/json (vendored in `third_party/`, credited in README).
+>   Scene files have Godot's .tscn shape in JSON syntax: `{ "nodes": [ { "name", "type", "parent",
+>   "props" }, ... ] }`, a flat list; the first node is the root, `"."` is the root, other parents
+>   are paths from the root and appear earlier; non-default properties only. (Not .tscn syntax:
+>   it writes value types because Godot has a dynamic `Variant`; our registry is a complete schema.)
+> - **IDs** are constexpr 32-bit FNV-1a hashes of type, property and texture names.
+> - **Binary format:** header, name strings, node records in pre-order with parent indices; read
+>   byte by byte (the ARM9 silently misreads unaligned 32-bit loads).
+> - **Finding nodes:** names + `getNode<T>("a/b")` with `as<T>()` type checks via the registry
+>   (replacing `asSprite2D`); Godot-style `NodeRef<T>` properties, filled in before `ready()`, as sugar.
+> - **Scene memory** 64 KB by default, per game overridable; the size check runs at load time
+>   (DS and PC sizes differ: `Sprite2D` is 96 B vs 136 B).
+> - **The engine owns `main()`**; a game sets `START_SCENE` in its Makefile, `run <scene>` overrides it.
+> - Work order: 1d-1 registry, properties, `as<T>`, names; 1d-2 binary format, loader, scene memory,
+>   `changeScene`, `NodeRef`; 1d-3 converter, build integration, `START_SCENE`, demo from JSON.
+
 C++ has no runtime reflection, but scenes are runtime data: the loader receives the string
 `"Bow"` and must construct a `Bow`, then set its field `"draw_strength"`. So each node class
 registers a table entry:

@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scenes From Data</title>
+<style>
+:root {
+  --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1f24; --muted: #5d6270; --line: #d9d7cf;
+  --accent: #2f5bd3; --warn: #b3261e; --ok: #1f7a3f; --code-bg: #f0efe9; --free: #ecebe6;
+  --core: #6b7280; --scene: #2f7d6d; --render: #2f5bd3; --platform: #a4501c; --hw: #7a3fa0; --game: #8a6d12;
+  --r-hdr: #d7e3ff; --r-str: #fde7c4; --r-rec: #d4efe3; --r-key: #ecdcf7; --r-val: #f8d7da;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+    --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932; --free: #262a33;
+    --core: #9aa0ad; --scene: #5cc2ad; --render: #7da2ff; --platform: #f0a06a; --hw: #c79bea; --game: #e0c15a;
+    --r-hdr: #24345c; --r-str: #4f3d1c; --r-rec: #1f4636; --r-key: #3e2a52; --r-val: #57262b;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+  --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932; --free: #262a33;
+  --core: #9aa0ad; --scene: #5cc2ad; --render: #7da2ff; --platform: #f0a06a; --hw: #c79bea; --game: #e0c15a;
+  --r-hdr: #24345c; --r-str: #4f3d1c; --r-rec: #1f4636; --r-key: #3e2a52; --r-val: #57262b;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 80px; }
+h1 { font-size: 26px; margin: 8px 0 4px; }
+h2 { font-size: 19px; margin: 40px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3 { font-size: 15px; margin: 16px 0 6px; }
+p { margin: 6px 0 10px; max-width: 80ch; }
+.lead { color: var(--muted); max-width: 82ch; }
+code, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; }
+code { background: var(--code-bg); padding: 1px 4px; border-radius: 3px; }
+pre { background: var(--code-bg); border-radius: 6px; padding: 10px 12px; overflow-x: auto;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12.5px; line-height: 1.45; margin: 6px 0 10px; }
+pre .c { color: var(--muted); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 820px) { .grid2 { grid-template-columns: 1fr; } }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; margin: 10px 0 0; }
+nav.toc a { color: var(--accent); text-decoration: none; }
+.small { font-size: 13px; color: var(--muted); }
+.banner { border: 1px solid var(--game); border-left-width: 5px; border-radius: 6px; padding: 8px 12px; margin: 12px 0; font-size: 14px; background: var(--panel); }
+.chip { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 10px;
+  color: #fff; vertical-align: 1px; white-space: nowrap; }
+.c-core { background: var(--core); } .c-scene { background: var(--scene); } .c-render { background: var(--render); }
+.c-platform { background: var(--platform); } .c-hw { background: var(--hw); } .c-game { background: var(--game); }
+button, select { font: inherit; font-size: 13px; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 5px; padding: 3px 9px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+
+/* consumers */
+.consumers { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; }
+@media (max-width: 820px) { .consumers { grid-template-columns: 1fr; } }
+.box { border: 1px solid var(--line); border-top: 4px solid var(--scene); border-radius: 6px; padding: 8px 10px; font-size: 13px; background: var(--panel); }
+.box b { display: block; font-size: 14px; }
+.hub { border: 2px solid var(--scene); border-radius: 8px; padding: 10px 14px; text-align: center; font-size: 13px; }
+.hub b { font-size: 15px; display: block; }
+
+/* registry */
+.reg { display: grid; grid-template-columns: 220px 1fr; gap: 14px; }
+@media (max-width: 820px) { .reg { grid-template-columns: 1fr; } }
+.typelist div { padding: 4px 8px; border-radius: 5px; cursor: pointer; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.typelist div:hover { background: var(--free); }
+.typelist div.sel { background: var(--accent); color: #fff; }
+.typelist .ind1 { padding-left: 22px; } .typelist .ind2 { padding-left: 36px; } .typelist .ind3 { padding-left: 50px; }
+.kv { display: grid; grid-template-columns: 120px 1fr; gap: 2px 10px; font-size: 13px; margin-bottom: 8px; }
+.kv div:nth-child(odd) { color: var(--muted); }
+.inh { color: var(--muted); }
+.chain { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-family: ui-monospace, Consolas, monospace; font-size: 13px; margin-top: 6px; }
+.chain span { padding: 2px 8px; border-radius: 4px; border: 1px solid var(--line); }
+.chain .hit { background: var(--ok); color: #fff; border-color: var(--ok); }
+.chain .miss { opacity: .55; }
+
+/* converter */
+textarea { width: 100%; height: 470px; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12.5px;
+  background: var(--code-bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 8px; resize: vertical; }
+.errs div { color: var(--warn); font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; margin: 3px 0; }
+.okmsg { color: var(--ok); font-size: 13px; font-weight: 600; }
+.hex { font-family: ui-monospace, Consolas, monospace; font-size: 12px; line-height: 1.7; max-height: 340px; overflow-y: auto; }
+.hex .row { white-space: nowrap; }
+.hex .off { color: var(--muted); display: inline-block; width: 44px; }
+.hex span.b { padding: 1px 2px; margin-right: 1px; border-radius: 2px; cursor: default; }
+.hex span.b.hl { outline: 2px solid var(--accent); }
+.r-hdr { background: var(--r-hdr); } .r-str { background: var(--r-str); } .r-rec { background: var(--r-rec); }
+.r-key { background: var(--r-key); } .r-val { background: var(--r-val); }
+#byteInfo { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: var(--code-bg); border-radius: 5px; padding: 8px; min-height: 58px; white-space: pre-wrap; margin-top: 8px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; margin: 6px 0; }
+.sw { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; border: 1px solid var(--line); }
+
+/* loader */
+.membar { display: flex; height: 34px; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; background: var(--free); }
+.membar div { height: 100%; border-right: 1px solid rgba(0,0,0,.25); }
+.tree { font-family: ui-monospace, Consolas, monospace; font-size: 13px; line-height: 1.6; }
+.tree .t { font-size: 11px; color: var(--muted); }
+#loadLog { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: var(--code-bg); border-radius: 5px; padding: 8px; height: 300px; overflow-y: auto; white-space: pre-wrap; }
+#loadLog .h { font-weight: 700; margin-top: 6px; }
+#loadLog .er { color: var(--warn); font-weight: 600; }
+
+/* flow */
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; }
+.step { background: var(--panel); border: 1px solid var(--line); border-top: 4px solid var(--core); border-radius: 6px; padding: 7px 9px; font-size: 12.5px; width: 178px; }
+.step .who { font-family: ui-monospace, Consolas, monospace; font-size: 12px; font-weight: 600; display: block; margin-bottom: 2px; }
+.step.scene { border-top-color: var(--scene); } .step.game { border-top-color: var(--game); } .step.platform { border-top-color: var(--platform); }
+.step.hw { border-top-color: var(--hw); } .step.tool { border-top-color: var(--render); }
+.arrow { display: flex; align-items: center; padding: 0 4px; color: var(--muted); font-size: 18px; }
+@media (max-width: 820px) { .step { width: 100%; } .arrow { width: 100%; justify-content: center; } }
+.lane { margin: 10px 0 16px; } .lane-title { font-weight: 600; margin-bottom: 6px; }
+
+/* timeline */
+ol.steps { padding-left: 20px; } ol.steps li { margin: 4px 0; }
+.dec td:first-child { font-weight: 600; white-space: nowrap; }
+.rec { color: var(--ok); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Scenes from data: registry, scene files, loader</h1>
+<p class="lead">Step 1d replaces scenes written in C++ (the <code>Demo</code> class with member sprites) by
+scene <i>files</i>: written as JSON (later by the editor), converted to a compact binary at build time,
+and turned into live nodes by a loader at run time. The missing piece that makes this possible is a
+<b>type registry</b>: a table that lets the engine construct a node from its name and set its fields by name.</p>
+<div class="banner"><b>Status: design agreed, not yet implemented.</b> The decisions are listed at the
+end. The simulations use the real DS sizes measured from
+the current code (<code>Node</code> 32 B, <code>Node2D</code> 84 B, <code>Sprite2D</code> 96 B).</div>
+<nav class="toc">
+  <a href="#problem">1. The problem</a><a href="#registry">2. The registry (interactive)</a>
+  <a href="#convert">3. JSON &rarr; binary (interactive)</a><a href="#load">4. Loading into scene memory</a>
+  <a href="#code">5. Game code and scene nodes</a><a href="#build">6. The build</a>
+  <a href="#change">7. Changing scenes</a><a href="#decisions">8. Decisions</a>
+</nav>
+
+<!-- ======================================================================= -->
+<h2 id="problem">1. The problem: names at run time, types at compile time</h2>
+<p>A scene file says <code>"type": "Sprite2D"</code> and <code>"position": [128, 96]</code>. In C++ both are
+compile-time concepts: there is no built-in way to go from the string <code>"Sprite2D"</code> to a constructor,
+or from <code>"position"</code> to the address of a member. (Julia, Python and C# have reflection; C++ does not,
+and the DS build disables even RTTI.) So each node class declares, once, a small table the compiler fills in:
+its name, its base class, its size, how to construct it, and its editable properties. That table is the registry.
+Three programs read it, so the knowledge lives in exactly one place:</p>
+<div class="consumers">
+  <div>
+    <div class="box"><b>Converter</b> (PC, build time)<br>validates scene files: does this type exist, does it have this property, is the value the right type? Encodes values.</div>
+  </div>
+  <div class="hub"><b>Registry</b>types, sizes,<br>constructors, properties,<br>enums, textures</div>
+  <div>
+    <div class="box"><b>Loader</b> (DS and PC, run time)<br>constructs nodes by type ID, sets properties by ID.</div>
+    <div class="box" style="margin-top:8px"><b>Editor</b> (phase 3)<br>"add node" menu, inspector widgets per property type, defaults.</div>
+  </div>
+</div>
+
+<!-- ======================================================================= -->
+<h2 id="registry">2. The registry</h2>
+<p>Declaring a node type is two lines: one macro inside the class (it adds a static <code>TYPE</code> and a
+virtual <code>type()</code>), and one in the .cpp listing the properties. Click a type to see what its entry
+contains. The game's own classes register exactly like the engine's.</p>
+<div class="grid2">
+<pre><span class="c">// sprite2d.h</span>
+class Sprite2D : public Node2D
+{
+    DL_NODE(Sprite2D, Node2D)  <span class="c">// name, base; adds TYPE and type()</span>
+public:
+    int z = 0;
+    void setTexture(Texture *);   Texture *texture() const;
+    void setScreens(Screens);     Screens screens() const;
+    ...
+};</pre>
+<pre><span class="c">// sprite2d.cpp</span>
+DL_TYPE(Sprite2D,
+    DL_FIELD(z),                             <span class="c">// plain member</span>
+    DL_ACCESSOR(texture, texture, setTexture),
+    DL_ACCESSOR(screens, screens, setScreens))
+<span class="c">// a property's type (int, fx12, Vec2, enum, Texture*, ...)
+// is deduced from the member or getter; no strings to keep
+// in sync by hand. Setters run their side effects (setTexture
+// acquires VRAM), so loading uses the same path as code.</span></pre>
+</div>
+<div class="panel reg">
+  <div><div class="small" style="margin-bottom:4px">Registered types (inheritance)</div><div class="typelist" id="typeList"></div></div>
+  <div id="typeCard"></div>
+</div>
+<h3>Type checks without RTTI: <code>as&lt;T&gt;()</code></h3>
+<p>Every <code>TypeInfo</code> points to its base's, so "is this node a <code>Node2D</code>?" is a walk up a
+short chain of pointers comparing addresses. This replaces the hand-written <code>asSprite2D()</code> hook from 1c and works for
+every registered type, including the game's. Pick a node and a target:</p>
+<div class="panel">
+  node is a <select id="asFrom"></select> &nbsp; <code>node.as&lt;<select id="asTo"></select>&gt;()</code>
+  <div class="chain" id="asChain"></div>
+</div>
+
+<!-- ======================================================================= -->
+<h2 id="convert">3. From JSON to binary</h2>
+<p>The scene file below is the node_tree demo. It is <b>editable</b>: the box on the right runs (a JavaScript
+copy of) the proposed converter on every change. Try a typo such as <code>"scal"</code>, a texture that
+doesn't exist, <code>"screens": "Left"</code>, or deleting a comma. Valid input produces the binary the DS
+would load: hover a byte to see what it encodes.</p>
+<div class="grid2">
+  <div>
+    <div class="small">ring.scene.json (the demo, ring reduced to 4 blocks)</div>
+    <textarea id="json" spellcheck="false" wrap="off"></textarea>
+    <p class="small">Format (Godot's .tscn shape, in JSON syntax): a flat list of nodes
+    <code>{ "name", "type", "parent", "props" }</code>. The first node is the root and has no parent;
+    <code>"."</code> means the root; other parents are paths from the root (<code>"sun/ring"</code>) and must appear
+    earlier in the list. Moving a node is a one-line change to <code>"parent"</code>, so diffs stay small. Only non-default
+    properties are written. Numbers are written as decimals (<code>0.5</code>) and become fx12; angles are in degrees
+    and become binary angles (32768 = one turn); textures and enum values are written by name.</p>
+  </div>
+  <div>
+    <div id="convStatus"></div>
+    <div class="legend">
+      <span><span class="sw r-hdr"></span>header</span><span><span class="sw r-str"></span>name strings</span>
+      <span><span class="sw r-rec"></span>node record</span><span><span class="sw r-key"></span>property ID</span>
+      <span><span class="sw r-val"></span>property value</span>
+    </div>
+    <div class="panel hex" id="hex"></div>
+    <div id="byteInfo">Hover a byte.</div>
+  </div>
+</div>
+<h3>The binary format</h3>
+<div class="grid2">
+<pre><span class="c">header (12 bytes)</span>
+  char[4] magic      "DLSC"
+  u16     version    1
+  u16     nodeCount
+  u32     stringBytes
+<span class="c">strings: node names, each NUL-terminated</span>
+<span class="c">nodes, in file order (every parent before its children):</span>
+  u32  typeId       FNV-1a hash of the type name
+  i16  parent       index of the parent node, -1 for the root
+  u16  name         offset into the strings
+  u8   propCount
+  then propCount x { u32 propId; u8 size; value[size] }</pre>
+<div>
+<p class="small"><b>IDs are 32-bit hashes of names</b>, computed at compile time (<code>constexpr</code>), not
+indices. Indices depend on the order types were registered, which depends on link order and differs between the
+DS build and the PC converter. A hash depends only on the name. Two names hashing alike is caught when the
+registry starts (and by the converter) with a clear error.</p>
+<p class="small"><b>Parents before children, linked by index</b>, means the loader can build the tree in one forward
+pass: a node's parent always exists already. The converter has already turned the file's parent paths into indices.</p>
+<p class="small"><b>Read byte by byte (<code>memcpy</code>), never through a cast pointer.</b> The fields are
+packed, so a <code>u32</code> can start at an odd address. On the ARM9 an unaligned 32-bit load doesn't fault: it
+silently returns <i>rotated</i> bytes. The PC does unaligned loads correctly, so a test would pass and the DS
+would load garbage: another melonDS-proof class of bug, avoided by one small reader type.</p>
+</div>
+</div>
+
+<!-- ======================================================================= -->
+<h2 id="load">4. Loading into scene memory</h2>
+<p>All nodes of the current scene live in one block, the <b>scene memory</b> (a <code>BumpAllocator</code>,
+proposed 64 KB). The loader first computes the exact size it needs from the registry's <code>sizeof</code>
+values, and stops with a clear message <i>before constructing anything</i> if the scene doesn't fit. Sizes differ
+between DS and PC (pointers are 4 vs 8 bytes), which is why this check runs where the scene is loaded rather than
+in the converter.</p>
+<div class="panel">
+  <div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:8px">
+    <label><input type="radio" name="plat" value="ds" checked> DS sizes</label>
+    <label><input type="radio" name="plat" value="pc"> PC sizes</label>
+    <label>scene memory <select id="budget"><option value="2048">2 KB (to see it fail)</option><option value="16384">16 KB</option><option value="65536" selected>64 KB</option></select></label>
+    <span class="small" id="memTxt"></span>
+  </div>
+  <div class="membar" id="membar"></div>
+  <div class="legend" id="memLegend"></div>
+  <div class="grid2" style="margin-top:10px">
+    <div><div class="small">Resulting tree</div><div class="tree" id="tree"></div></div>
+    <div><div class="small">What <code>SceneTree::load</code> does</div><div id="loadLog"></div></div>
+  </div>
+</div>
+<p class="small">The node records point at their names inside the scene data (no copy): on the DS that data is
+part of the ROM image, so it outlives the scene. Besides the nodes, scene memory holds one pointer per node,
+the construction order, so that unloading can run destructors in reverse.</p>
+
+<!-- ======================================================================= -->
+<h2 id="code">5. How game code reaches the nodes of a scene</h2>
+<p>In 1c the demo's children were member variables, so code could name them directly. Nodes created by the
+loader have no C++ variable; code finds them <b>by name</b>, like Godot's <code>$Sun</code> or
+<code>get_node("Sun")</code>, typically once in <code>ready()</code> (which runs after all children are ready).
+The "script" of Godot is a registered C++ class used as a node type in the scene file.</p>
+<div class="grid2">
+<pre><span class="c">// demo.h: game code</span>
+class Demo : public Node2D
+{
+    DL_NODE(Demo, Node2D)
+public:
+    int spinSpeed = 32;    <span class="c">// a property: settable from the scene</span>
+
+    void ready() override
+    {
+        sun_  = getNode&lt;Sprite2D&gt;("sun");
+        moon_ = getNode&lt;Sprite2D&gt;("sun/moon");
+        ring_ = getNode&lt;Node2D&gt;("sun/ring");
+    }
+    void process() override { sun_-&gt;rotation += spinSpeed; ... }
+
+private:
+    Sprite2D *sun_ = nullptr, *moon_ = nullptr;
+    Node2D *ring_ = nullptr;
+};
+<span class="c">// demo.cpp</span>
+DL_TYPE(Demo, DL_FIELD(spinSpeed))</pre>
+<div>
+<p><code>getNode&lt;T&gt;(path)</code> walks children by name (<code>"sun/moon"</code> = child <code>moon</code> of
+child <code>sun</code>) and checks the type with <code>as&lt;T&gt;()</code>. A missing node or wrong type stops with
+a message naming the scene, the node and the path, e.g.<br>
+<code>scene 'ring': Demo 'demo': getNode&lt;Sprite2D&gt;("sun/mon"): 'sun' has no child 'mon'</code>.</p>
+<p>Both styles mix freely: a registered class can still hold child nodes as <b>members</b> (they are part of the
+object, so they sit inside its block of scene memory) and add them in its constructor. Use the scene file for
+what a designer edits, members for what the code structurally needs.</p>
+<p><b>Names cost nothing at run time</b> after <code>ready()</code>: the lookups happen once and the pointers are kept.
+<code>Node</code> gains one field, <code>const char *name_</code> (4 bytes).</p>
+<p><b>The engine owns <code>main()</code>.</b> A game becomes node classes, textures and scene files; the Makefile
+names the first scene. This also means the converter (which links the game's code to know its types) doesn't
+collide with a game's <code>main</code>.</p>
+</div>
+</div>
+
+<!-- ======================================================================= -->
+<h2 id="build">6. The build: what the converter is and where it runs</h2>
+<p><b>The converter is a program that runs on your PC during <code>build</code>.</b> Its input is a scene file
+(<code>scenes/ring.scene.json</code>); its output is the binary from section 3. It is to scene files what the
+compiler is to <code>.cpp</code> files: it checks them (unknown type, misspelt property, wrong value type) and
+translates them into a form the DS reads cheaply. The DS never sees JSON: parsing text needs code, memory and
+time the DS shouldn't spend, and an error found by the converter stops the build on your PC instead of
+crashing the game later.</p>
+<p><b>To check a scene, the converter needs the registry,</b> including the game's own types (that
+<code>Demo</code> exists and has an <code>int spinSpeed</code>). The registry is C++ code (the <code>DL_NODE</code> /
+<code>DL_TYPE</code> lines), so rather than describing the types a second time in some other format, the converter
+is <b>compiled from the same C++ files as the game</b>, with the PC compiler (the one the unit tests already use),
+plus a small <code>main()</code> that reads JSON and writes binary. It therefore always agrees with the game about
+what types and properties exist. This works because game code never touches the hardware, so it compiles for the
+PC too.</p>
+<p>So <code>build</code> runs two compilers, one after the other:</p>
+<div class="lane">
+  <div class="lane-title">DS build (<code>make</code>, step 1d)</div>
+  <div class="flow">
+    <div class="step game"><span class="who">game sources + engine</span>(without <code>platform/nds</code>)</div>
+    <div class="arrow">&rarr;</div>
+    <div class="step tool"><span class="who">PC g++ &rarr; dlscene.exe</span>the converter, with the game's registry inside</div>
+    <div class="arrow">&rarr;</div>
+    <div class="step tool"><span class="who">scenes/*.scene.json</span>&rarr; validated, encoded &rarr; <code>build/scenes.cpp</code>: byte arrays + a name table</div>
+    <div class="arrow">&rarr;</div>
+    <div class="step platform"><span class="who">ARM g++</span>compiles game + engine + scenes.cpp into the ROM</div>
+    <div class="arrow">&rarr;</div>
+    <div class="step hw"><span class="who">DS</span><code>app::run()</code> loads <code>START_SCENE</code></div>
+  </div>
+</div>
+<div class="lane">
+  <div class="lane-title">PC host (phase 2): hot reload</div>
+  <div class="flow">
+    <div class="step game"><span class="who">edit scene.json</span>(by hand, or the editor saves it)</div>
+    <div class="arrow">&rarr;</div>
+    <div class="step tool"><span class="who">same converter code, in-process</span>JSON &rarr; binary in memory</div>
+    <div class="arrow">&rarr;</div>
+    <div class="step scene"><span class="who">same loader as the DS</span>unload, load, ready</div>
+  </div>
+</div>
+<p class="small">There is only one loader and it only reads the binary format, on both platforms; JSON parsing
+exists only in PC tools. <code>START_SCENE</code>: the game's Makefile sets a default; <code>run level3</code> overrides
+it for one build. The converter also writes <code>registry.json</code> (types, properties, enums, textures, default
+values) for the editor.</p>
+
+<!-- ======================================================================= -->
+<h2 id="change">7. Changing scenes</h2>
+<p><code>tree.changeScene("level2")</code> can be called from anywhere, including from inside <code>process()</code>
+of a node that is about to be destroyed. So it only records the request; the change happens at the end of the
+frame, after the renderer, when no node code is running:</p>
+<div class="panel">
+<ol class="steps">
+  <li><b>Exit:</b> the old root leaves the tree; <code>onExitTree()</code> runs children first. Sprites release their textures here, so VRAM is freed.</li>
+  <li><b>Destroy:</b> destructors run in reverse construction order (from the pointer list in scene memory).</li>
+  <li><b>Reset:</b> the scene memory's bump pointer goes back to 0. Nothing to free one by one, nothing can leak.</li>
+  <li><b>Load:</b> size check, then for each node record: placement-new the type via the registry, set its properties through the registry, <code>addChild</code> to its parent.</li>
+  <li><b>Enter:</b> the new root becomes the tree's root: <code>onEnterTree()</code> (textures upload), then <code>ready()</code> children first.</li>
+  <li>The next frame runs the new scene.</li>
+</ol>
+<p class="small">Pointers that game code kept into the old scene are dangling after step 2, exactly as in Godot
+after <code>queue_free</code>. Data that must survive a scene change (score, settings) lives outside the scene tree
+(an ordinary global or an autoload-style node, later).</p>
+</div>
+
+<!-- ======================================================================= -->
+<h2 id="decisions">8. Decisions</h2>
+<p class="small"><b>Settled (review of 2026-11-23):</b> all recommendations below were accepted. Additions: JSON
+parsing uses nlohmann/json (MIT, credited in the README; well-known libraries are preferred over our own
+versions); Godot-style <b>node-reference properties</b> are wanted as sugar on top of <code>getNode</code>:</p>
+<pre><span class="c">// a member the loader fills in before ready(), from a path in the scene file</span>
+NodeRef&lt;Sprite2D&gt; sun;                       DL_TYPE(Demo, DL_FIELD(sun))
+<span class="c">// scene file:  "props": { "sun": "sun" }  (a path relative to this node)</span></pre>
+<table class="dec">
+  <tr><th>Question</th><th>Decision</th><th>Alternative considered</th></tr>
+  <tr><td>Converter</td><td class="rec">C++ PC program built from engine + game code</td><td>Python script reading a registry dump. Still needs the PC build of the game to produce the dump, plus a second language.</td></tr>
+  <tr><td>JSON parsing (PC only)</td><td class="rec">nlohmann/json, one vendored header in <code>third_party/</code></td><td>Our own ~300-line parser. Educational, but the editor will also need to write JSON.</td></tr>
+  <tr><td>Type and property IDs</td><td class="rec">32-bit FNV-1a hashes of names</td><td>Indices into a sorted table: smaller, but fragile across builds.</td></tr>
+  <tr><td>Finding nodes from code</td><td class="rec">Names + <code>getNode&lt;T&gt;(path)</code> in <code>ready()</code></td><td>Node-reference properties set by the scene file (Godot 4's exported node references): possible later on top.</td></tr>
+  <tr><td>Scene file shape</td><td class="rec">Flat list of nodes with parent paths (Godot's .tscn shape) in JSON syntax: small diffs, easy merges, ready for instancing</td><td>Nested JSON (children inside parents): easier to read by hand, but moving a subtree re-indents it. Godot's own .tscn syntax: would need our own parser, and our registry already supplies the types .tscn writes out.</td></tr>
+  <tr><td>Budget check</td><td class="rec">At load time, before constructing anything</td><td>At build time (needs DS sizes on the PC). Can be added later via a size table emitted by the DS build.</td></tr>
+  <tr><td>Where scenes live</td><td class="rec">Compiled into the ROM as byte arrays (generated .cpp)</td><td>NitroFS files: needed once scenes are large or many; the loader doesn't change.</td></tr>
+  <tr><td><code>main()</code></td><td class="rec">Engine-owned; game sets <code>START_SCENE</code></td><td>Game keeps <code>main()</code> and calls <code>app::run("scene")</code>; then the converter needs the game's main excluded by hand.</td></tr>
+  <tr><td>Scene memory size</td><td class="rec">64 KB, overridable per game</td><td>About 680 sprites' worth on the DS (96 B each); main RAM is 4 MB.</td></tr>
+</table>
+<p class="small">Proposed order of work: <b>1d-1</b> registry, properties, <code>as&lt;T&gt;</code>, names (PC tests only);
+<b>1d-2</b> binary format, loader, scene memory, <code>changeScene</code> (tests with scenes built in the test);
+<b>1d-3</b> converter, build integration, <code>START_SCENE</code>, the demo loaded from JSON in melonDS.</p>
+
+</main>
+<script>
+"use strict";
+// ======================================================================== registry model
+function fnv1a(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
+const hex8 = n => "0x" + (n >>> 0).toString(16).padStart(8, "0");
+const ENUMS = { Screens: { Top: 1, Bottom: 2, Both: 3 } };
+const TEXTURES = ["arrow", "block"];
+const TYPES = {
+  Node:     { base: null,     ds: 32,  pc: 64,  layer: "scene", props: [] },
+  Node2D:   { base: "Node",   ds: 84,  pc: 112, layer: "scene", props: [
+              { name: "position", type: "Vec2", def: "(0, 0)", how: "field" },
+              { name: "rotation", type: "Angle", def: "0", how: "field" },
+              { name: "scale", type: "Vec2", def: "(1, 1)", how: "field" },
+              { name: "visible", type: "Bool", def: "true", how: "field" } ] },
+  Sprite2D: { base: "Node2D", ds: 96,  pc: 136, layer: "scene", props: [
+              { name: "texture", type: "Texture", def: "none", how: "texture() / setTexture()" },
+              { name: "screens", type: "Enum Screens", def: "Top", how: "screens() / setScreens()" },
+              { name: "z", type: "Int", def: "0", how: "field" } ] },
+  Demo:     { base: "Node2D", ds: 100, pc: 144, layer: "game", est: true, props: [
+              { name: "spinSpeed", type: "Int", def: "32", how: "field" } ] },
+};
+const chainOf = t => { const c = []; for (let x = t; x; x = TYPES[x].base) c.push(x); return c; };
+function allProps(t) { const out = []; chainOf(t).forEach(x => TYPES[x].props.forEach(p => out.push({ ...p, owner: x }))); return out; }
+
+(function registryUI() {
+  const list = document.getElementById("typeList"), card = document.getElementById("typeCard");
+  const order = ["Node", "Node2D", "Sprite2D", "Demo"];
+  function show(t) {
+    list.querySelectorAll("div").forEach(d => d.classList.toggle("sel", d.dataset.t === t));
+    const T = TYPES[t];
+    const rows = allProps(t).map(p => `<tr class="${p.owner === t ? "" : "inh"}"><td class="mono">${p.name}</td><td>${p.type}</td>` +
+      `<td class="mono">${hex8(fnv1a(p.name))}</td><td>${p.def}</td><td>${p.how}</td><td>${p.owner === t ? "own" : "from " + p.owner}</td></tr>`).join("");
+    card.innerHTML =
+      `<div class="kv"><div>name</div><div class="mono">"${t}" <span class="chip ${T.layer === "game" ? "c-game" : "c-scene"}">${T.layer === "game" ? "game code" : "engine"}</span></div>` +
+      `<div>type ID</div><div class="mono">${hex8(fnv1a(t))} &nbsp;<span class="small">= FNV-1a("${t}"), computed at compile time</span></div>` +
+      `<div>base</div><div class="mono">${T.base ? "&amp;" + T.base + "::TYPE" : "nullptr"}</div>` +
+      `<div>size</div><div>${T.ds} B on DS, ${T.pc} B on PC${T.est ? " <span class='small'>(estimate)</span>" : ""}</div>` +
+      `<div>construct</div><div class="mono">[](void *p) -&gt; Node* { return new (p) ${t}; }</div></div>` +
+      (rows ? `<table><tr><th>property</th><th>type</th><th>ID</th><th>default</th><th>access</th><th></th></tr>${rows}</table>` :
+        `<p class="small">No properties of its own. Every node also has a <code>name</code>, stored in the node record rather than as a property.</p>`);
+  }
+  order.forEach(t => {
+    const d = document.createElement("div"); d.dataset.t = t; d.textContent = t;
+    d.className = "ind" + (chainOf(t).length - 1); d.onclick = () => show(t); list.appendChild(d);
+  });
+  show("Sprite2D");
+
+  const from = document.getElementById("asFrom"), to = document.getElementById("asTo"), out = document.getElementById("asChain");
+  order.forEach(t => { from.add(new Option(t, t)); to.add(new Option(t, t)); });
+  from.value = "Sprite2D"; to.value = "Node2D";
+  function walk() {
+    const c = chainOf(from.value), hit = c.indexOf(to.value);
+    out.innerHTML = c.map((x, i) => `<span class="${i === hit ? "hit" : (hit >= 0 && i > hit ? "miss" : "")}">${x}::TYPE</span>`).join(" &rarr; ") +
+      ` &rarr; <span class="${hit < 0 ? "hit" : "miss"}" style="${hit < 0 ? "background:var(--warn);border-color:var(--warn)" : ""}">nullptr</span>` +
+      `<span style="border:none">${hit >= 0 ? `found after ${hit + 1} comparison${hit ? "s" : ""}: returns the node as ${to.value}*` : `not found: returns nullptr (a ${from.value} is not a ${to.value})`}</span>`;
+  }
+  from.onchange = to.onchange = walk; walk();
+})();
+
+// ======================================================================== converter
+const DEFAULT_JSON = `{
+  "nodes": [
+    { "name": "demo",   "type": "Demo",     "props": { "spinSpeed": 32 } },
+    { "name": "sun",    "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "arrow", "position": [128, 96] } },
+    { "name": "moon",   "type": "Sprite2D", "parent": "sun",
+      "props": { "texture": "arrow", "position": [56, 0], "scale": [0.5, 0.5], "z": 1 } },
+    { "name": "ring",   "type": "Node2D",   "parent": "sun" },
+    { "name": "b0",     "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [30, 0] } },
+    { "name": "b1",     "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [0, 30] } },
+    { "name": "b2",     "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [-30, 0] } },
+    { "name": "b3",     "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [0, -30] } },
+    { "name": "cursor", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "arrow", "screens": "Bottom", "position": [128, 352], "rotation": 45 } }
+  ]
+}`;
+
+function lev(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+function suggest(word, options) {
+  let best = null, bd = 99;
+  options.forEach(o => { const v = lev(word.toLowerCase(), o.toLowerCase()); if (v < bd) { bd = v; best = o; } });
+  return bd <= 3 ? ` (did you mean '${best}'?)` : ` (known: ${options.join(", ")})`;
+}
+
+class Writer {
+  constructor() { this.bytes = []; this.ann = []; }
+  push(v, region, info) { this.bytes.push(v & 0xff); this.ann.push({ region, info }); }
+  u8(v, r, i) { this.push(v, r, i); }
+  u16(v, r, i) { this.push(v, r, i); this.push(v >> 8, r, i); }
+  u32(v, r, i) { for (let k = 0; k < 4; k++) this.push(v >>> (8 * k), r, i); }
+  i32(v, r, i) { this.u32(v >>> 0, r, i); }
+}
+
+function encodeValue(propName, type, val, path) {
+  // returns {bytes: [[value, info]], err}
+  const fx = x => Math.round(x * 4096);
+  const isNum = x => typeof x === "number" && isFinite(x);
+  if (type === "Int") {
+    if (!Number.isInteger(val)) return { err: `${path}.${propName}: expected an integer, got ${JSON.stringify(val)}` };
+    return { ints: [val], info: `int ${val}` };
+  }
+  if (type === "Bool") {
+    if (typeof val !== "boolean") return { err: `${path}.${propName}: expected true or false` };
+    return { u8: val ? 1 : 0, info: `bool ${val}` };
+  }
+  if (type === "Vec2") {
+    if (!Array.isArray(val) || val.length !== 2 || !val.every(isNum)) return { err: `${path}.${propName}: expected [x, y], got ${JSON.stringify(val)}` };
+    return { ints: [fx(val[0]), fx(val[1])], info: `Vec2 (${val[0]}, ${val[1]}) as fx12 raw (${fx(val[0])}, ${fx(val[1])}) = value x 4096` };
+  }
+  if (type === "Angle") {
+    if (!isNum(val)) return { err: `${path}.${propName}: expected degrees (a number)` };
+    const a = Math.round(val * 32768 / 360) & 0x7fff;
+    return { ints: [a], info: `angle ${val} deg = ${a} binary units (32768 = one turn)` };
+  }
+  if (type === "Texture") {
+    if (typeof val !== "string" || !TEXTURES.includes(val)) return { err: `${path}.${propName}: unknown texture ${JSON.stringify(val)}${typeof val === "string" ? suggest(val, TEXTURES) : ""}` };
+    return { ints: [fnv1a(val) | 0], info: `texture "${val}" by ID ${hex8(fnv1a(val))}; the loader finds the Texture in the texture registry` };
+  }
+  if (type.startsWith("Enum")) {
+    const en = ENUMS[type.split(" ")[1]], names = Object.keys(en);
+    if (typeof val !== "string" || !(val in en)) return { err: `${path}.${propName}: ${JSON.stringify(val)} is not a ${type.split(" ")[1]}${typeof val === "string" ? suggest(val, names) : ""}` };
+    return { ints: [en[val]], info: `${type.split(" ")[1]}::${val} = ${en[val]}` };
+  }
+  return { err: `unsupported type ${type}` };
+}
+
+function convert(text) {
+  let doc;
+  try { doc = JSON.parse(text); } catch (e) { return { errors: ["JSON syntax: " + e.message] }; }
+  if (typeof doc !== "object" || doc === null || !Array.isArray(doc.nodes) || !doc.nodes.length)
+    return { errors: ['the file must be { "nodes": [ ... ] } with at least one node (the root)'] };
+  const errors = [], flat = [], byPath = new Map(), allPaths = [];
+  const KEYS = ["name", "type", "parent", "props"];
+  doc.nodes.forEach((n, i) => {
+    const where = `nodes[${i}]`;
+    if (typeof n !== "object" || n === null || Array.isArray(n)) { errors.push(`${where}: a node must be an object`); return; }
+    for (const k of Object.keys(n)) if (!KEYS.includes(k)) errors.push(`${where}: unknown key '${k}'${suggest(k, KEYS)}`);
+    if (typeof n.name !== "string" || !n.name || n.name === "." || n.name.includes("/")) { errors.push(`${where}: needs a "name" (not "." and without '/')`); return; }
+    // Resolve the parent: the first node is the root; "." means the root; otherwise a path from the root.
+    let parent = -1, path;
+    if (i === 0) {
+      if (n.parent !== undefined) errors.push(`${n.name}: the first node is the root and has no "parent"`);
+      path = ".";
+    } else {
+      if (typeof n.parent !== "string") { errors.push(`${where} '${n.name}': needs a "parent" ("." for the root, or a path like "sun/ring")`); return; }
+      if (n.parent === ".") parent = 0;
+      else if (byPath.has(n.parent)) {
+        parent = byPath.get(n.parent);
+        if (parent < 0) { byPath.set(n.parent + "/" + n.name, -1); return; } // parent already reported: don't cascade
+      }
+      else {
+        const later = doc.nodes.slice(i + 1).some(m => m && m.name === n.parent.split("/").pop());
+        errors.push(`${n.name}: parent '${n.parent}' ` + (later ? "must come earlier in the list than its children" :
+          `doesn't exist${allPaths.length ? suggest(n.parent, allPaths) : ""}`));
+        return;
+      }
+      path = n.parent === "." ? n.name : n.parent + "/" + n.name;
+      if (byPath.has(path)) { errors.push(`${path}: two nodes have this path (sibling names must differ)`); return; }
+    }
+    if (!(n.type in TYPES)) {
+      errors.push(`${path}: unknown type ${JSON.stringify(n.type)}${typeof n.type === "string" ? suggest(n.type, Object.keys(TYPES)) : ""}`);
+      byPath.set(path, -1); // known path, broken node: its children are skipped silently
+      return;
+    }
+    const shown = i === 0 ? n.name : path;
+    const props = allProps(n.type), rec = { type: n.type, name: n.name, parent, props: [], path: shown };
+    byPath.set(path, flat.length); if (i > 0) allPaths.push(path); flat.push(rec);
+    if (n.props !== undefined) {
+      if (typeof n.props !== "object" || Array.isArray(n.props) || n.props === null) errors.push(`${shown}: "props" must be an object`);
+      else for (const [k, v] of Object.entries(n.props)) {
+        const p = props.find(p => p.name === k);
+        if (!p) { errors.push(`${shown}: ${n.type} has no property '${k}'${props.length ? suggest(k, props.map(p => p.name)) : " (it has no properties)"}`); continue; }
+        const e = encodeValue(k, p.type, v, shown);
+        if (e.err) errors.push(e.err); else rec.props.push({ name: k, ...e });
+      }
+    }
+  });
+  if (errors.length) return { errors };
+
+  // strings
+  const w = new Writer(), offs = []; let strBytes = 0;
+  flat.forEach(r => { offs.push(strBytes); strBytes += r.name.length + 1; });
+  const H = "header";
+  "DLSC".split("").forEach(ch => w.u8(ch.charCodeAt(0), "hdr", `${H}: magic "DLSC" (identifies a duality scene)`));
+  w.u16(1, "hdr", `${H}: version 1`);
+  w.u16(flat.length, "hdr", `${H}: nodeCount = ${flat.length}`);
+  w.u32(strBytes, "hdr", `${H}: stringBytes = ${strBytes}`);
+  flat.forEach((r, i) => {
+    for (const ch of r.name) w.u8(ch.charCodeAt(0), "str", `string at offset ${offs[i]}: "${r.name}" (name of node ${i})`);
+    w.u8(0, "str", `string terminator (NUL) of "${r.name}"`);
+  });
+  flat.forEach((r, i) => {
+    const who = `node ${i} '${r.path}'`;
+    w.u32(fnv1a(r.type), "rec", `${who}: typeId ${hex8(fnv1a(r.type))} = "${r.type}"`);
+    w.u16(r.parent & 0xffff, "rec", `${who}: parent = ${r.parent}${r.parent < 0 ? " (root)" : ` ('${flat[r.parent].name}')`}`);
+    w.u16(offs[i], "rec", `${who}: name at string offset ${offs[i]} ("${r.name}")`);
+    w.u8(r.props.length, "rec", `${who}: ${r.props.length} propert${r.props.length === 1 ? "y" : "ies"} follow`);
+    r.props.forEach(p => {
+      w.u32(fnv1a(p.name), "key", `${who}: property ID ${hex8(fnv1a(p.name))} = "${p.name}"`);
+      const size = p.ints ? 4 * p.ints.length : 1;
+      w.u8(size, "key", `${who}: value size ${size} bytes`);
+      if (p.ints) p.ints.forEach(v => w.i32(v, "val", `${who}: ${p.name} = ${p.info}`));
+      else w.u8(p.u8, "val", `${who}: ${p.name} = ${p.info}`);
+    });
+  });
+  return { flat, w, strBytes };
+}
+
+const jsonEl = document.getElementById("json"), hexEl = document.getElementById("hex"),
+  statusEl = document.getElementById("convStatus"), infoEl = document.getElementById("byteInfo");
+let current = null;
+function runConvert() {
+  const res = convert(jsonEl.value);
+  if (res.errors) {
+    statusEl.innerHTML = `<div class="errs">${res.errors.map(e => `<div>error: ${e.replace(/</g, "&lt;")}</div>`).join("")}</div>`;
+    hexEl.innerHTML = "<span class='small'>No binary: the build would stop here, naming the file and the problem.</span>";
+    current = null; renderLoad(); return;
+  }
+  current = res;
+  const jsonBytes = new Blob([jsonEl.value]).size;
+  statusEl.innerHTML = `<div class="okmsg">ok: ${res.flat.length} nodes, ${res.w.bytes.length} bytes of binary (the JSON is ${jsonBytes} bytes)</div>`;
+  let html = "";
+  for (let i = 0; i < res.w.bytes.length; i += 16) {
+    html += `<div class="row"><span class="off">${i.toString(16).padStart(4, "0")}</span>`;
+    for (let j = i; j < Math.min(i + 16, res.w.bytes.length); j++)
+      html += `<span class="b r-${res.w.ann[j].region}" data-i="${j}">${res.w.bytes[j].toString(16).padStart(2, "0")}</span>`;
+    html += "</div>";
+  }
+  hexEl.innerHTML = html;
+  renderLoad();
+}
+hexEl.addEventListener("mouseover", e => {
+  const t = e.target; if (!t.dataset || t.dataset.i === undefined || !current) return;
+  const i = +t.dataset.i, a = current.w.ann[i];
+  hexEl.querySelectorAll(".hl").forEach(x => x.classList.remove("hl"));
+  hexEl.querySelectorAll("span.b").forEach(x => { if (current.w.ann[+x.dataset.i].info === a.info) x.classList.add("hl"); });
+  infoEl.textContent = `byte ${i} (0x${i.toString(16)}) = 0x${current.w.bytes[i].toString(16).padStart(2, "0")}\n${a.info}` +
+    (a.region === "val" || a.region === "key" || a.region === "rec" ? "\n(multi-byte values are little-endian: lowest byte first)" : "");
+});
+
+// ======================================================================== loader
+const COLORS = { Demo: "#c9a227", Node2D: "#5cc2ad", Sprite2D: "#4f7be0", Node: "#9aa0ad", ptrs: "#a4501c" };
+function renderLoad() {
+  const bar = document.getElementById("membar"), tree = document.getElementById("tree"), log = document.getElementById("loadLog"),
+    memTxt = document.getElementById("memTxt"), legend = document.getElementById("memLegend");
+  if (!current) { bar.innerHTML = ""; tree.innerHTML = "<span class='small'>(fix the scene file first)</span>"; log.innerHTML = ""; memTxt.textContent = ""; legend.innerHTML = ""; return; }
+  const pc = document.querySelector("input[name=plat]:checked").value === "pc";
+  const budget = +document.getElementById("budget").value, ptr = pc ? 8 : 4, al = pc ? 8 : 4;
+  const flat = current.flat, scene = "ring";
+  const align = x => Math.ceil(x / al) * al;
+  let off = 0; const blocks = [];
+  flat.forEach(r => { const sz = pc ? TYPES[r.type].pc : TYPES[r.type].ds; blocks.push({ r, off, sz }); off = align(off + sz); });
+  const ptrBytes = flat.length * ptr, need = off + ptrBytes;
+  memTxt.textContent = `needs ${need} B of ${budget} (${(need / budget * 100).toFixed(1)}%)`;
+  const scale = Math.max(budget, need);
+  bar.innerHTML = blocks.map(b => `<div title="${b.r.path}: ${b.r.type}, ${b.sz} B at offset ${b.off}" style="width:${b.sz / scale * 100}%;background:${COLORS[b.r.type]}"></div>`).join("") +
+    `<div title="construction order: ${flat.length} pointers x ${ptr} B" style="width:${ptrBytes / scale * 100}%;background:${COLORS.ptrs}"></div>` +
+    (need > budget ? `<div style="flex:1;background:var(--warn);opacity:.25"></div>` : "");
+  const used = [...new Set(flat.map(r => r.type))];
+  legend.innerHTML = used.map(t => `<span><span class="sw" style="background:${COLORS[t]}"></span>${t} ${pc ? TYPES[t].pc : TYPES[t].ds} B</span>`).join("") +
+    `<span><span class="sw" style="background:${COLORS.ptrs}"></span>construction-order pointers</span><span class="small">The bar is the whole scene memory; most of it is free. Hover a block.</span>`;
+
+  // tree
+  // Tree order (pre-order) can differ from file order: children follow their parent
+  // in the tree, in the order they appear in the file.
+  const depth = []; flat.forEach((r, i) => depth[i] = r.parent < 0 ? 0 : depth[r.parent] + 1);
+  const pre = []; (function walk(i) { pre.push(i); flat.forEach((r, j) => { if (r.parent === i) walk(j); }); })(0);
+  tree.innerHTML = pre.map(i => `<div style="padding-left:${depth[i] * 18}px">${flat[i].name} <span class="t">${flat[i].type}</span></div>`).join("");
+
+  // log
+  const L = [];
+  L.push(["h", `SceneTree::load("${scene}")  [${pc ? "PC" : "DS"}]`]);
+  L.push(["", `1. read header: "DLSC" v1, ${flat.length} nodes, ${current.strBytes} B of names`]);
+  L.push(["", `2. size check: sum of sizeof(type) via registry = ${off} B + ${flat.length} x ${ptr} B order list = ${need} B; budget ${budget} B`]);
+  if (need > budget) {
+    L.push(["er", `   PANIC: scene '${scene}' needs ${need} B of scene memory, only ${budget} B available (nothing was constructed)`]);
+  } else {
+    L.push(["", `3. construct + set properties + link, in file order:`]);
+    blocks.forEach(b => {
+      const r = b.r;
+      L.push(["", `   new (scene + ${b.off}) ${r.type}   "${r.name}"`]);
+      r.props.forEach(p => {
+        const prop = allProps(r.type).find(q => q.name === p.name);
+        L.push(["", `      set ${p.name}` + (prop.how === "field" ? ` (writes the field)` : ` via ${prop.how.split(" / ")[1]}`)]);
+      });
+      if (r.parent >= 0) L.push(["", `      ${flat[r.parent].name}.addChild(${r.name})`]);
+    });
+    L.push(["", `4. setRoot(${flat[0].name}): onEnterTree, parents first:`]);
+    L.push(["", "   " + pre.map(i => flat[i].name).join(", ")]);
+    const tex = flat.filter(r => r.type === "Sprite2D");
+    if (tex.length) L.push(["", `   (${tex.length} sprites acquire their textures here: VRAM uploads)`]);
+    const post = []; (function po(i) { flat.forEach((r, j) => { if (r.parent === i) po(j); }); post.push(flat[i].name); })(0);
+    L.push(["", `5. ready(), children first:`]);
+    L.push(["", "   " + post.join(", ")]);
+    L.push(["", `   ${flat[0].name}.ready() can now call getNode<...>() on any of them`]);
+  }
+  log.innerHTML = L.map(([c, t]) => `<div class="${c}">${t.replace(/</g, "&lt;")}</div>`).join("");
+}
+document.querySelectorAll("input[name=plat]").forEach(r => r.onchange = renderLoad);
+document.getElementById("budget").onchange = renderLoad;
+jsonEl.value = DEFAULT_JSON;
+jsonEl.addEventListener("input", runConvert);
+runConvert();
+</script>
+</body>
+</html>
