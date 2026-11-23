@@ -1,0 +1,30 @@
+{
+  // The node_tree demo. The root is the game's Demo node (source/demo.cpp);
+  // its NodeRefs point at the nodes it animates.
+  "nodes": [
+    { "name": "demo", "type": "Demo",
+      "props": { "sun": "sun", "moon": "sun/moon", "ring": "sun/ring", "cursor": "cursor" } },
+
+    { "name": "sun", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "arrow", "position": [128, 96] } },
+
+    { "name": "moon", "type": "Sprite2D", "parent": "sun",
+      "props": { "texture": "arrow", "position": [56, 0], "scale": [0.5, 0.5], "z": 1 } },
+
+    // Eight blocks on a circle of radius 30 around the sun. They have no
+    // rotation of their own, so they share the sun's hardware matrix.
+    { "name": "ring", "type": "Node2D", "parent": "sun" },
+    { "name": "b0", "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [30, 0] } },
+    { "name": "b1", "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [21.213, 21.213] } },
+    { "name": "b2", "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [0, 30] } },
+    { "name": "b3", "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [-21.213, 21.213] } },
+    { "name": "b4", "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [-30, 0] } },
+    { "name": "b5", "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [-21.213, -21.213] } },
+    { "name": "b6", "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [0, -30] } },
+    { "name": "b7", "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [21.213, -21.213] } },
+
+    // The bottom screen starts at world y = 256.
+    { "name": "cursor", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "arrow", "screens": "Bottom", "position": [128, 352] } }
+  ]
+}

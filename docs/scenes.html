@@ -129,8 +129,10 @@ ol.steps { padding-left: 20px; } ol.steps li { margin: 4px 0; }
 scene <i>files</i>: written as JSON (later by the editor), converted to a compact binary at build time,
 and turned into live nodes by a loader at run time. The missing piece that makes this possible is a
 <b>type registry</b>: a table that lets the engine construct a node from its name and set its fields by name.</p>
-<div class="banner"><b>Status: design agreed, not yet implemented.</b> The decisions are listed at the
-end. The simulations use the real DS sizes measured from
+<div class="banner"><b>Status: implemented (steps 1d-1 to 1d-3).</b> The node_tree example is now
+<code>examples/node_tree/scenes/node_tree.scene.json</code> plus a <code>Demo</code> node type. The JavaScript
+converter on this page mirrors <code>duality/tools/scene_converter.cpp</code> (same format and checks; its
+messages are worded slightly differently). The decisions are listed at the end. The simulations use the real DS sizes measured from
 the current code (<code>Node</code> 36 B, <code>Node2D</code> 88 B, <code>Sprite2D</code> 100 B).</div>
 <nav class="toc">
   <a href="#problem">1. The problem</a><a href="#registry">2. The registry (interactive)</a>

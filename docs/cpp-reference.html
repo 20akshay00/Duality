@@ -183,7 +183,7 @@ StaticBumpAllocator<16 * 1024> demoMemory{"demo"};`,
     summary: "Gives a type a second name. The modern replacement for typedef; also works for templates.",
     code: `using fx12 = Fixed<12>;
 using input::Button;          // (different use: bring one name into scope)`,
-    where: ["duality/core/math/fixed.h", "examples/node_tree/source/main.cpp"] },
+    where: ["duality/core/math/fixed.h", "examples/node_tree/source/demo.cpp"] },
   { name: "Variadic templates", since: "C++11", cat: "Templates",
     summary: "A template that accepts any number of type parameters (a \"parameter pack\", written `class... Args`) and any number of arguments (`args...`).",
     julia: "Like <b>f(args...)</b> with splatting, but resolved at compile time.",
@@ -206,7 +206,7 @@ virtual ~Game() = default;`,
   { name: "override", since: "C++11", cat: "Classes",
     summary: "Marks a function as overriding a virtual in the base class. If it doesn't actually override anything (typo, wrong signature) the build fails, instead of silently creating a new function.",
     code: `void update() override;`,
-    where: ["examples/node_tree/source/main.cpp"] },
+    where: ["examples/node_tree/source/demo.cpp"] },
   { name: "explicit", since: "C++98", cat: "Classes",
     summary: "The constructor can't be used for implicit conversions; you must write the type out. Used where a conversion can lose information.",
     code: `explicit constexpr Fixed(Fixed<OtherFrac> other);
@@ -246,7 +246,7 @@ friend constexpr Fixed operator*(int k, Fixed a) { return a *= k; }`,
     return Texture(name, w, h, g);   // built directly in the caller's variable
 }
 Texture arrow = Texture::procedural("arrow", 32, 32, drawArrow);   // Texture is non-copyable`,
-    where: ["duality/render/texture.h", "examples/node_tree/source/main.cpp"] },
+    where: ["duality/render/texture.h", "examples/node_tree/source/demo.cpp"] },
   { name: "Virtual calls in constructors and destructors", since: "C++98", cat: "Classes",
     summary: "A gotcha: while a base class's constructor or destructor runs, the object counts as the base type, so virtual calls go to the base version, not the subclass's override (that part doesn't exist yet, or is already destroyed). So ~Node can't run Sprite2D::onExitTree(); Sprite2D releases its texture in its own destructor instead.",
     code: `~Sprite2D() override { releaseTexture(); }   // runs before ~Node unlinks the node`,
@@ -260,7 +260,7 @@ public:
     virtual void process() {}
 };
 class Demo : public Node2D { void process() override; };`,
-    where: ["duality/scene/node.h", "examples/node_tree/source/main.cpp"] },
+    where: ["duality/scene/node.h", "examples/node_tree/source/demo.cpp"] },
   { name: "Forward declaration", since: "C++98", cat: "Classes",
     summary: "Refresher. `class SceneTree;` announces that the type exists without defining it. Enough to use pointers or references to it, and it avoids headers including each other in a circle.",
     code: `class SceneTree;               // in node.h
@@ -296,7 +296,7 @@ uint32_t bits = uint32_t(Button::A);`,
   { name: "nullptr", since: "C++11", cat: "Types and syntax",
     summary: "A null pointer with its own type, replacing 0 and NULL (which are integers and can pick the wrong overload).",
     code: `uint16_t *gfxTop = nullptr;`,
-    where: ["examples/node_tree/source/main.cpp"] },
+    where: ["examples/node_tree/source/demo.cpp"] },
   { name: "Range-based for", since: "C++11", cat: "Types and syntax",
     summary: "Loop over every element of a container or range. Works with anything that has begin() and end() returning iterators that support *, ++ and != (that's all Node::ChildRange provides). Also works on a braced list of values (std::initializer_list).",
     julia: "Like <b>for c in children(node)</b>, where children returns an iterator.",
@@ -305,7 +305,7 @@ uint32_t bits = uint32_t(Button::A);`,
 
 for (const Sprite2D *s : {&sun, &moon, &cursor})   // braced list
     drawSprite(*s, ...);`,
-    where: ["duality/scene/node.h", "duality/scene/node.cpp", "examples/node_tree/source/main.cpp"] },
+    where: ["duality/scene/node.h", "duality/scene/node.cpp", "examples/node_tree/source/demo.cpp"] },
   { name: "Namespaces: anonymous and detail", since: "C++98", cat: "Types and syntax",
     summary: "An anonymous namespace makes names private to one .cpp file. `detail` is only a naming convention meaning \"implementation helper, not part of the API\"; nothing enforces it.",
     julia: "Like a module's non-exported names.",
@@ -333,7 +333,7 @@ a.action = [&] { root.removeChild(b); };              // (tests) runs later, ins
     code: `std::sort(items_, items_ + count_,
           [](const Item &a, const Item &b) { return a.sortKey > b.sortKey; }); // descending
 sun.scale.x = std::clamp(sun.scale.x, 0.25_fx, 2_fx);`,
-    where: ["duality/render/renderer.cpp", "examples/node_tree/source/main.cpp"] },
+    where: ["duality/render/renderer.cpp", "examples/node_tree/source/demo.cpp"] },
   { name: "try / catch / throw", since: "C++98", cat: "Types and syntax",
     summary: "Exceptions. `throw` jumps out of the current function to the nearest matching `catch`. The DS build turns exceptions off (-fno-exceptions: smaller and faster), so the engine never uses them; only the PC test build does, to turn a panic into something a test can observe.",
     code: `try { memory.alloc(32, 1); }
@@ -356,6 +356,24 @@ bow.*p = 3;                       // same as bow.arrows = 3
 void (Sprite2D::*set)(Texture*) = &Sprite2D::setTexture;
 (sprite.*set)(&arrow);`,
     where: ["duality/scene/registry.h"] },
+  { name: "Raw string literals R\"(...)\"", since: "C++11", cat: "Types and syntax",
+    summary: "A string in which backslashes and quotes are ordinary characters, ending at )\". Handy for embedding JSON in tests without escaping every quote.",
+    julia: "Like raw\"...\" strings.",
+    code: `const char *DEMO = R"({ "nodes": [ { "name": "r", "type": "Node" } ] })";`,
+    where: ["tests/test_converter.cpp"] },
+  { name: "Structured bindings (auto [a, b])", since: "C++17", cat: "Types and syntax",
+    summary: "Unpacks a pair, tuple or simple struct into named variables. Iterating a std::map gives key/value pairs, so the loop can name both.",
+    julia: "Like destructuring: for (path, index) in pairs(dict).",
+    code: `for (auto &[path, index] : paths_)   // each map entry: key, value
+    if (!path.empty()) known.push_back(path);`,
+    where: ["duality/tools/scene_converter.cpp"] },
+  { name: "extern const (linkage of constants)", since: "C++98", cat: "Types and syntax",
+    summary: "A const global is private to its .cpp file by default. 'extern' makes it visible to other files: the generated scenes.cpp defines the start scene's name, and the engine's main() (another file) declares and reads it. The linker connects the two.",
+    code: `// build/scenes.cpp (generated)
+extern const char *const dlStartScene = "node_tree";
+// duality/platform/nds/main.cpp
+extern const char *const dlStartScene;   // declared here, defined elsewhere`,
+    where: ["duality/platform/nds/main.cpp", "tools/dlscene/main.cpp"] },
   { name: "explicit operator bool", since: "C++11", cat: "Classes",
     summary: "Lets an object be tested in a condition (if (ref), !ref, ref && ...) like a pointer, but 'explicit' stops it from silently converting to bool elsewhere (int n = ref; would otherwise compile). NodeRef uses it: 'is this reference set?'. operator-> and operator* make it usable like a pointer too.",
     code: `explicit operator bool() const { return node_ != nullptr; }

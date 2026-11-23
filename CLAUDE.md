@@ -13,8 +13,8 @@ the same change when a decision changes. It holds the layout, the decisions tabl
 | What | Command |
 |---|---|
 | Build an example / game | `build` in its folder (e.g. `examples\node_tree\build.cmd`); `build clean` |
-| Build and run in melonDS | `run` in its folder; `run desmume` for DeSmuME |
-| Run-time unit tests (PC) | `tools\test.cmd` |
+| Build and run in melonDS | `run` in its folder; `run level3` starts in another scene; `run desmume` for DeSmuME |
+| Run-time unit tests (PC) | `tools\test.cmd` (incremental, via `tools/test.mk`) |
 
 The DS toolchain is BlocksDS via MSYS2 + Wonderful at `C:\msys64`; `tools/build.cmd` sets the
 environment. PC tests use GCC 14 at `C:\MinGW64` (a plain `g++` on PATH may be an old GCC 9 that
@@ -38,3 +38,9 @@ can't compile C++20). Emulators live next to the repo: `..\melonDS.exe`, `..\DeS
   interactive HTML page, like [docs/ds-video.html](docs/ds-video.html)): what the hardware does,
   how the engine abstracts it, which layer owns what, and a small simulation where it helps.
   Link it from the relevant section of architecture.md and keep it in sync when the design changes.
+- **Games are node types + textures + `scenes/*.scene.json`; no `main()`** (the engine's runs
+  `START_SCENE`). The build compiles a per-game converter (`build/host/dlscene.exe`) with the PC
+  compiler, so game code must compile for the PC too. `duality/tools/` and `tools/dlscene/` are
+  PC-only and never part of a ROM.
+- Third-party code goes in `third_party/<name>/` with its licence and a README (version, source,
+  hash), and is credited in the README's "License and credits".

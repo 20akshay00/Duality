@@ -44,4 +44,4 @@ own license file):
 | Project | Used for | License |
 |---|---|---|
 | [BlocksDS](https://github.com/blocksds/sdk) and its libnds | DS toolchain, hardware library | zlib / MIT-style (see each component) |
-| [nlohmann/json](https://github.com/nlohmann/json) by Niels Lohmann | Reading and writing scene files in PC tools (converter, later the editor); never in the DS build. Added in step 1d-3 | MIT |
+| [nlohmann/json](https://github.com/nlohmann/json) by Niels Lohmann | Reading scene files in the converter (later also the editor); PC tools only, never in the ROM. v3.11.3, `third_party/nlohmann/` | MIT |

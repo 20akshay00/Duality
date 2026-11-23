@@ -23,25 +23,26 @@ generic graphics API.
 ```
 duality/                   (repository)
   duality/                 the engine code; includes are written "duality/..."
-    app.h/.cpp             the frame loop (app::run)                                shared everywhere
+    app.h/.cpp             the frame loop (app::run(scene) / app::run(root))        shared everywhere
     core/                  assert.h, input (platform-neutral queries), tests.cpp   shared everywhere
       math/                Fixed, Vec2, Transform2D, trig (own sine table),
                            intrinsics.h (hardware divider/sqrt on DS, plain C++ elsewhere)
       memory/              BumpAllocator (later: pools)
     scene/                 Node, Node2D, Sprite2D, SceneTree, registry, NodeRef, scene format + loader
-    tools/                 PC-only engine code, never in the ROM: SceneWriter (later: JSON converter)
+    tools/                 PC-only engine code, never in the ROM: SceneWriter, scene converter
     render/                Renderer (nodes -> DisplayState), Texture                per console
     platform/
       platform.h           the interface the engine calls
-      nds/                 DS implementation: input, VBlank, crash screen, ...      per platform
+      nds/                 DS implementation: main(), input, VBlank, crash screen   per platform
       pc/                  (phase 2) SDL window imitating the nds layer
   examples/
-    node_tree/             node tree, inherited transforms/visibility, renderer, matrix sharing
+    node_tree/             a scene file + a Demo node type: transforms, visibility, matrix sharing
   tests/                   run-time unit tests, compiled and run on the PC (tools/test.cmd)
   duality.mk               the whole build; games include it
-  tools/                   build.cmd / run.cmd (native Windows BlocksDS), test.cmd,
-                           default icon; later: scene converter
-  docs/                    this file, cpp-reference.html
+  tools/                   build.cmd / run.cmd (native Windows BlocksDS), test.cmd / test.mk,
+                           default icon; dlscene/ (the converter program, built per game)
+  third_party/             vendored libraries with their licences (nlohmann/json, PC tools only)
+  docs/                    this file, cpp-reference.html, walkthroughs (ds-video.html, scenes.html)
   editor/                  (phase 3) ImGui editor
 ```
 
@@ -55,14 +56,23 @@ Games live in their own repositories next to this one (e.g. `dsbrew/crossfire` b
 `dsbrew/duality`). A game's Makefile is a handful of lines:
 
 ```make
-NAME       := mygame
-GAME_TITLE := My Game
-DUALITY    := ../duality
+NAME        := mygame
+GAME_TITLE  := My Game
+START_SCENE := level1        # optional when there is only one scene
+DUALITY     := ../duality
 include $(DUALITY)/duality.mk
 ```
 
+A game is `source/` (node types, textures) and `scenes/*.scene.json`; it has no `main()` (the
+engine's, in `platform/nds/main.cpp`, runs `START_SCENE`). `build START_SCENE=level3` starts
+elsewhere for one build; so does `run level3` (`run desmume level3` for DeSmuME).
+
 `duality.mk` compiles the game's `source/` and the engine's sources together into one ROM, with
-objects under `build/game/` and `build/engine/`. The engine is deliberately not a prebuilt static
+objects under `build/game/` and `build/engine/`. Before that it builds `build/host/dlscene.exe`
+(the converter: the engine minus `platform/nds`, the game's sources and `tools/dlscene`, with the
+PC compiler) and runs it on every build: it checks and converts every scene into
+`build/scenes.cpp` (rewritten only when it changes, so an unchanged build takes about a second)
+and writes `build/registry.json` for the editor. The engine is deliberately not a prebuilt static
 library: the linker drops unreferenced object files from static libraries, which would silently
 remove self-registering code such as node types in the registry. Each project has small
 `build.cmd` / `run.cmd` files that call `duality/tools/`.
@@ -166,7 +176,7 @@ class Sprite2D : public Node2D { int z = 0; setTexture(Texture*); setScreens(Scr
 
 ## Type registry and properties
 
-> **Step 1d design (agreed 2026-11-23; 1d-1 and 1d-2 done, 1d-3 to do):** [scenes.html](scenes.html) walks through
+> **Step 1d design (agreed 2026-11-23; 1d-1, 1d-2 and 1d-3 done):** [scenes.html](scenes.html) walks through
 > the registry, the scene file and binary formats, the loader and scene memory, `getNode<T>`, the
 > build, and scene changes. Decisions:
 >
@@ -219,8 +229,8 @@ the converter (validation). One source of truth; no C++ parsing.
 
 ## Scenes
 
-**Done in 1d-2** (`scene/scene_format.h`, `scene_data.h`, `scene_loader.*`, `node_ref.h`,
-`SceneTree`, `tools/scene_writer.*`); the JSON converter is 1d-3.
+**Done in 1d-2 and 1d-3** (`scene/scene_format.h`, `scene_data.h`, `scene_loader.*`,
+`node_ref.h`, `SceneTree`, `tools/scene_writer.*`, `tools/scene_converter.*`, `tools/dlscene/`).
 
 - Editor format: JSON, `scenes/*.scene.json`, flat node list (see the design summary above).
   The converter compiles each scene to the binary format in `scene_format.h` (names become
@@ -246,9 +256,11 @@ the converter (validation). One source of truth; no C++ parsing.
   `SceneTree` destroys a loaded scene when it is destroyed.
 - `SceneTree::changeScene(name)` only records the request; the app loop calls
   `applySceneChange()` at the end of the frame, when no node code runs.
-- `app::run(Node&)` (code-built root) and `app::run("scene")` (from data). `START_SCENE`
-  and the engine-owned `main()` arrive with the converter (1d-3); a touch-screen scene picker in
-  development builds later.
+- `app::run("scene")` (from data; what the engine's `main()` calls with `START_SCENE`) and
+  `app::run(Node&)` (a root built in code). A touch-screen scene picker in development builds later.
+- **Converter** (1d-3, `tools/scene_converter.*`, `tools/dlscene/`): reports every problem in a
+  file as `file: node.property: message` with spelling suggestions, checks NodeRef paths, and
+  fails the build. `START_SCENE` must name an existing scene.
 - Budget check at load time (not build time), because `sizeof` differs between DS and PC.
 - Later: scenes nested inside other scenes (instancing).
 
@@ -388,7 +400,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 1b | `Node` / `Node2D` / `Sprite2D`, `SceneTree`; scenes written in C++ | Demo as a node tree: a parent sprite with a child orbiting it, on both screens |
 | 1b+ | Run-time tests on the PC, hardware-free `core/` (own trig table, `intrinsics.h`), `CLAUDE.md` | `tools\test.cmd` passes; the PC build fails if `core/` or `scene/` includes libnds |
 | 1c | `platform/nds`, renderer, `DisplayState`, textures | No hand-written OAM in the demo; matrix sharing and auto double size visible on the overlay. Done: 10 sprites share 2 matrices, engine ~5% of a frame |
-| 1d | Registry, properties, binary scenes, converter, `START_SCENE` | Demo scene loaded from JSON |
+| 1d | Registry, properties, binary scenes, converter, `START_SCENE` | Demo scene loaded from JSON. Done: the node_tree demo is a scene file; 66 PC tests |
 | 2 | PC host | Same demo in an SDL window; editing the JSON reloads it live |
 | 3 | Editor | Visual node placement and editing; both Play buttons work |
 | 4 | Collision, `Area2D`, a small test game | Playable on DS |

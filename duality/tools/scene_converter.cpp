@@ -1,0 +1,511 @@
+#include "duality/tools/scene_converter.h"
+
+#include "duality/render/texture.h"
+#include "duality/scene/node.h"
+#include "duality/scene/registry.h"
+#include "duality/tools/scene_writer.h"
+
+#include "third_party/nlohmann/json.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstring>
+#include <map>
+#include <cctype>
+#include <cstdint>
+
+// ordered_json keeps keys in the order they were written (the default json
+// sorts them), so files written back out by tools stay readable.
+using json = nlohmann::ordered_json;
+
+namespace {
+
+// --- Spelling suggestions --------------------------------------------------------------
+
+int editDistance(const std::string &a, const std::string &b)
+{
+    std::vector<int> row(b.size() + 1);
+    for (size_t j = 0; j <= b.size(); j++)
+        row[j] = int(j);
+    for (size_t i = 1; i <= a.size(); i++)
+    {
+        int diagonal = row[0];
+        row[0] = int(i);
+        for (size_t j = 1; j <= b.size(); j++)
+        {
+            int above = row[j];
+            bool same = std::tolower(a[i - 1]) == std::tolower(b[j - 1]);
+            row[j] = std::min({row[j] + 1, row[j - 1] + 1, diagonal + (same ? 0 : 1)});
+            diagonal = above;
+        }
+    }
+    return row[b.size()];
+}
+
+std::string suggest(const std::string &word, const std::vector<std::string> &options)
+{
+    const std::string *best = nullptr;
+    int bestDistance = 1 << 30;
+    for (const std::string &o : options)
+    {
+        int d = editDistance(word, o);
+        if (d < bestDistance)
+        {
+            bestDistance = d;
+            best = &o;
+        }
+    }
+    if (best && bestDistance <= 3 && bestDistance < int(word.size()))
+        return " (did you mean '" + *best + "'?)";
+    if (!options.empty() && options.size() <= 12)
+    {
+        std::string list;
+        for (const std::string &o : options)
+            list += (list.empty() ? "" : ", ") + o;
+        return " (known: " + list + ")";
+    }
+    return "";
+}
+
+std::vector<std::string> typeNames()
+{
+    std::vector<std::string> names;
+    for (const registry::Registrar *r = registry::first(); r; r = r->next)
+        if (r->type->construct)
+            names.push_back(r->type->name);
+    std::sort(names.begin(), names.end());
+    return names;
+}
+
+std::vector<std::string> propertyNames(const TypeInfo &type)
+{
+    std::vector<std::string> names;
+    for (const TypeInfo *t = &type; t; t = t->base)
+        for (int i = 0; i < t->propertyCount; i++)
+            names.push_back(t->properties[i].name);
+    return names;
+}
+
+std::vector<std::string> textureNames()
+{
+    std::vector<std::string> names;
+    for (const Texture *t = Texture::first(); t; t = t->next())
+        names.push_back(t->name());
+    std::sort(names.begin(), names.end());
+    return names;
+}
+
+std::vector<std::string> split(const std::string &path)
+{
+    std::vector<std::string> parts;
+    size_t start = 0;
+    while (start <= path.size())
+    {
+        size_t end = path.find('/', start);
+        if (end == std::string::npos)
+            end = path.size();
+        parts.push_back(path.substr(start, end - start));
+        start = end + 1;
+    }
+    return parts;
+}
+
+// --- The conversion ----------------------------------------------------------------------
+
+constexpr double FX12_LIMIT = 524288.0; // 2^19: fx12 is 20.12, so |value| < 2^19
+
+struct PathRef
+{
+    std::string owner; // absolute path of the node holding the NodeRef ("" = root)
+    std::string path;  // as written, relative to the owner
+    std::string where; // for messages
+};
+
+class Converter
+{
+public:
+    ConvertResult run(const std::string &text)
+    {
+        json doc;
+        try
+        {
+            doc = json::parse(text, nullptr, true, /*ignore_comments=*/true);
+        }
+        catch (const json::parse_error &e)
+        {
+            // e.what() is "[json.exception.parse_error.101] parse error at line 3, column 5: ..."
+            std::string what = e.what();
+            size_t at = what.find("] ");
+            error("(file)", "JSON " + (at == std::string::npos ? what : what.substr(at + 2)));
+            return finish();
+        }
+
+        if (!doc.is_object() || !doc.contains("nodes") || !doc["nodes"].is_array() || doc["nodes"].empty())
+        {
+            error("(file)", "expected { \"nodes\": [ ... ] } with at least one node (the root)");
+            return finish();
+        }
+
+        int index = 0;
+        for (const json &node : doc["nodes"])
+            addNode(node, index++);
+        checkPaths();
+        return finish();
+    }
+
+private:
+    void error(const std::string &where, const std::string &message) { result_.errors.push_back(where + ": " + message); }
+
+    ConvertResult finish()
+    {
+        if (result_.ok())
+            result_.bytes = writer_.bytes();
+        return std::move(result_);
+    }
+
+    void addNode(const json &n, int index)
+    {
+        std::string label = "nodes[" + std::to_string(index) + "]";
+        if (!n.is_object())
+        {
+            error(label, "a node must be an object { \"name\", \"type\", \"parent\", \"props\" }");
+            return;
+        }
+        static const std::vector<std::string> KEYS{"name", "type", "parent", "props"};
+        for (auto it = n.begin(); it != n.end(); ++it)
+            if (std::find(KEYS.begin(), KEYS.end(), it.key()) == KEYS.end())
+                error(label, "unknown key '" + it.key() + "'" + suggest(it.key(), KEYS));
+
+        if (!n.contains("name") || !n["name"].is_string() || n["name"].get<std::string>().empty())
+        {
+            error(label, "needs a \"name\"");
+            return;
+        }
+        std::string name = n["name"];
+        if (name == "." || name == ".." || name.find('/') != std::string::npos)
+        {
+            error(label, "'" + name + "' can't be a name ('.', '..' and '/' are path syntax)");
+            return;
+        }
+
+        // Where does it go?
+        int parent = -1;
+        std::string path; // absolute, from the root; "" is the root itself
+        if (index == 0)
+        {
+            if (n.contains("parent"))
+                error(name, "the first node is the root and has no \"parent\"");
+        }
+        else
+        {
+            if (!n.contains("parent") || !n["parent"].is_string())
+            {
+                error(name, "needs a \"parent\": \".\" for the root, or a path like \"sun/ring\"");
+                return;
+            }
+            std::string parentPath = n["parent"];
+            if (parentPath == ".")
+                parentPath = "";
+            auto found = paths_.find(parentPath);
+            if (found == paths_.end())
+            {
+                std::vector<std::string> known;
+                for (auto &[p, i] : paths_)
+                    if (!p.empty())
+                        known.push_back(p);
+                error(name, "parent '" + n["parent"].get<std::string>() + "' doesn't exist (or comes later "
+                            "in the list; parents must come first)" + suggest(n["parent"], known));
+                return;
+            }
+            if (found->second < 0)
+                return; // the parent was already reported as broken: don't cascade
+            parent = found->second;
+            path = parentPath.empty() ? name : parentPath + "/" + name;
+            if (paths_.count(path))
+            {
+                error(path, "two nodes have this path (sibling names must differ)");
+                return;
+            }
+        }
+        std::string where = index == 0 ? name : path;
+
+        // What is it?
+        const TypeInfo *type = nullptr;
+        if (n.contains("type") && n["type"].is_string())
+        {
+            std::string typeName = n["type"];
+            type = registry::find(typeName.c_str());
+            if (type && std::strcmp(type->name, typeName.c_str()) != 0)
+                type = nullptr; // a hash collision with another name: treat as unknown
+            if (!type)
+                error(where, "unknown type '" + typeName + "'" + suggest(typeName, typeNames()));
+            else if (!type->construct)
+            {
+                error(where, "type '" + typeName + "' can't be constructed from a scene");
+                type = nullptr;
+            }
+        }
+        else
+            error(where, "needs a \"type\"");
+        if (!type)
+        {
+            paths_[path] = -1; // known but broken: its children are skipped silently
+            return;
+        }
+
+        int node = writer_.addNode(type->name, name.c_str(), parent);
+        paths_[path] = node;
+
+        if (!n.contains("props"))
+            return;
+        if (!n["props"].is_object())
+        {
+            error(where, "\"props\" must be an object");
+            return;
+        }
+        for (auto it = n["props"].begin(); it != n["props"].end(); ++it)
+        {
+            const std::string &key = it.key();
+            const Property *p = type->findProperty(key.c_str());
+            if (!p || key != p->name)
+                error(where, std::string(type->name) + " has no property '" + key + "'" +
+                                 suggest(key, propertyNames(*type)));
+            else
+                setProperty(node, path, where, *p, it.value());
+        }
+    }
+
+    void setProperty(int node, const std::string &path, const std::string &where, const Property &p, const json &v)
+    {
+        std::string at = where + "." + p.name;
+        auto bad = [&](const std::string &expected) { error(at, "expected " + expected + ", got " + v.dump()); };
+        auto fits = [](double d) { return std::fabs(d) < FX12_LIMIT; };
+
+        switch (p.type)
+        {
+        case PropType::Int:
+            if (!v.is_number_integer() || v.get<int64_t>() < INT32_MIN || v.get<int64_t>() > INT32_MAX)
+                return bad("a whole number");
+            writer_.setInt(node, p.name, int32_t(v.get<int64_t>()));
+            return;
+        case PropType::Bool:
+            if (!v.is_boolean())
+                return bad("true or false");
+            writer_.setBool(node, p.name, v.get<bool>());
+            return;
+        case PropType::Fx12:
+            if (!v.is_number() || !fits(v.get<double>()))
+                return bad("a number below 524288 in size");
+            writer_.setFx12(node, p.name, fx12::fromRaw(int32_t(std::llround(v.get<double>() * 4096))));
+            return;
+        case PropType::Vec2:
+            if (!v.is_array() || v.size() != 2 || !v[0].is_number() || !v[1].is_number() ||
+                !fits(v[0].get<double>()) || !fits(v[1].get<double>()))
+                return bad("[x, y]");
+            {
+                Vec2 value;
+                value.x = fx12::fromRaw(int32_t(std::llround(v[0].get<double>() * 4096)));
+                value.y = fx12::fromRaw(int32_t(std::llround(v[1].get<double>() * 4096)));
+                writer_.setVec2(node, p.name, value);
+            }
+            return;
+        case PropType::Angle:
+            if (!v.is_number())
+                return bad("an angle in degrees");
+            // Degrees -> binary radians, wrapped to one turn (32768 = 360 degrees).
+            writer_.setAngle(node, p.name, int32_t(std::llround(v.get<double>() * 32768.0 / 360.0)) & 0x7FFF);
+            return;
+        case PropType::Enum:
+        {
+            std::vector<std::string> names;
+            for (int i = 0; i < p.enumInfo->count; i++)
+                names.push_back(p.enumInfo->values[i].name);
+            const EnumValue *e = v.is_string() ? p.enumInfo->find(v.get<std::string>().c_str()) : nullptr;
+            if (!e)
+                return error(at, v.dump() + " is not a " + p.enumInfo->name +
+                                     (v.is_string() ? suggest(v.get<std::string>(), names) : ""));
+            writer_.setEnum(node, p.name, e->value);
+            return;
+        }
+        case PropType::Texture:
+        {
+            const Texture *t = v.is_string() ? Texture::find(v.get<std::string>().c_str()) : nullptr;
+            if (!t || v.get<std::string>() != t->name())
+                return error(at, "unknown texture " + v.dump() +
+                                     (v.is_string() ? suggest(v.get<std::string>(), textureNames()) : ""));
+            writer_.setTexture(node, p.name, t->name());
+            return;
+        }
+        case PropType::NodePath:
+            if (!v.is_string() || v.get<std::string>().empty())
+                return bad("a path to a node, like \"gun/barrel\" or \"../sun\"");
+            writer_.setNodePath(node, p.name, v.get<std::string>().c_str());
+            pathRefs_.push_back({path, v.get<std::string>(), at});
+            return;
+        }
+    }
+
+    // NodeRef paths can point anywhere in the scene (also later in the file),
+    // so they are checked once every node is known.
+    void checkPaths()
+    {
+        for (const PathRef &ref : pathRefs_)
+        {
+            std::vector<std::string> parts = ref.owner.empty() ? std::vector<std::string>{} : split(ref.owner);
+            bool ok = true;
+            for (const std::string &segment : split(ref.path))
+            {
+                if (segment.empty() || segment == ".")
+                    continue;
+                if (segment == "..")
+                {
+                    if (parts.empty())
+                    {
+                        ok = false;
+                        break;
+                    }
+                    parts.pop_back();
+                }
+                else
+                    parts.push_back(segment);
+            }
+            std::string target;
+            for (const std::string &part : parts)
+                target += (target.empty() ? "" : "/") + part;
+            if (!ok || !paths_.count(target))
+                error(ref.where, "path '" + ref.path + "' doesn't lead to a node" +
+                                     (ok ? " (it would be '" + target + "' from the root)" : " (goes above the root)"));
+        }
+    }
+
+    ConvertResult result_;
+    SceneWriter writer_;
+    std::map<std::string, int> paths_; // absolute path -> writer index (-1: broken node)
+    std::vector<PathRef> pathRefs_;
+};
+
+// --- Registry export ----------------------------------------------------------------------
+
+json defaultValue(const Property &p, const Node &node)
+{
+    switch (p.type)
+    {
+    case PropType::Int:
+    {
+        int32_t v;
+        p.get(node, &v);
+        return v;
+    }
+    case PropType::Bool:
+    {
+        bool v;
+        p.get(node, &v);
+        return v;
+    }
+    case PropType::Fx12:
+    {
+        fx12 v;
+        p.get(node, &v);
+        return v.raw() / 4096.0;
+    }
+    case PropType::Vec2:
+    {
+        Vec2 v;
+        p.get(node, &v);
+        return json::array({v.x.raw() / 4096.0, v.y.raw() / 4096.0});
+    }
+    case PropType::Angle:
+    {
+        int32_t v;
+        p.get(node, &v);
+        return v * 360.0 / 32768.0;
+    }
+    case PropType::Enum:
+    {
+        int32_t v;
+        p.get(node, &v);
+        const EnumValue *e = p.enumInfo->find(v);
+        return e ? json(e->name) : json(v);
+    }
+    case PropType::Texture:
+    {
+        Texture *v;
+        p.get(node, &v);
+        return v ? json(v->name()) : json(nullptr);
+    }
+    case PropType::NodePath:
+    {
+        const char *v;
+        p.get(node, &v);
+        return v ? json(v) : json(nullptr);
+    }
+    }
+    return nullptr;
+}
+
+} // namespace
+
+ConvertResult convertScene(const std::string &text) { return Converter().run(text); }
+
+std::string registryJson()
+{
+    std::vector<const TypeInfo *> types;
+    for (const registry::Registrar *r = registry::first(); r; r = r->next)
+        types.push_back(r->type);
+    std::sort(types.begin(), types.end(),
+              [](const TypeInfo *a, const TypeInfo *b) { return std::strcmp(a->name, b->name) < 0; });
+
+    json out;
+    out["types"] = json::array();
+    std::map<std::string, const EnumInfo *> enums;
+    for (const TypeInfo *t : types)
+    {
+        // A default-constructed instance supplies each property's default value.
+        std::vector<std::max_align_t> memory((t->size + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t));
+        Node *instance = t->construct ? t->construct(memory.data()) : nullptr;
+
+        json type;
+        type["name"] = t->name;
+        type["base"] = t->base ? json(t->base->name) : json(nullptr);
+        type["constructible"] = t->construct != nullptr;
+        type["properties"] = json::array();
+        for (int i = 0; i < t->propertyCount; i++)
+        {
+            const Property &p = t->properties[i];
+            json prop;
+            prop["name"] = p.name;
+            prop["type"] = propTypeName(p.type);
+            if (p.enumInfo)
+            {
+                prop["enum"] = p.enumInfo->name;
+                enums[p.enumInfo->name] = p.enumInfo;
+            }
+            if (instance)
+                prop["default"] = defaultValue(p, *instance);
+            type["properties"].push_back(prop);
+        }
+        out["types"].push_back(type);
+        if (instance)
+            instance->~Node();
+    }
+
+    out["enums"] = json::array();
+    for (auto &[name, info] : enums)
+    {
+        json e;
+        e["name"] = name;
+        e["values"] = json::array();
+        for (int i = 0; i < info->count; i++)
+            e["values"].push_back({{"name", info->values[i].name}, {"value", info->values[i].value}});
+        out["enums"].push_back(e);
+    }
+
+    out["textures"] = json::array();
+    for (const std::string &name : textureNames())
+    {
+        const Texture *t = Texture::find(name.c_str());
+        out["textures"].push_back({{"name", name}, {"width", t->width()}, {"height", t->height()}});
+    }
+    return out.dump(2) + "\n";
+}

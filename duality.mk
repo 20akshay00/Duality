@@ -8,8 +8,15 @@
 #   GAME_AUTHOR   := someone          # optional
 #   GAME_ICON     := icon.bmp         # optional, 32x32 BMP; defaults to duality's icon
 #   SOURCEDIRS    := source           # game code, searched recursively (default: source)
+#   START_SCENE   := level1           # the scene the game starts in (optional with one scene)
 #   DUALITY       := ../duality       # path to this repository
 #   include $(DUALITY)/duality.mk
+#
+# Scenes: every scenes/NAME.scene.json is checked and converted by dlscene, a
+# small PC program built from the engine and the game's own code (so it knows
+# the game's node types), into build/scenes.cpp, which is compiled into the ROM.
+# `build START_SCENE=level3` overrides the start scene for one build.
+# The engine provides main(); games don't write one.
 #
 # Engine sources are compiled as part of every game's build (not as a prebuilt
 # library): a static library would let the linker drop self-registering code
@@ -59,8 +66,34 @@ ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/du
 # so engine paths outside the project folder never leak out of build/.
 GAME_OBJS   := $(patsubst %.cpp,$(BUILDDIR)/game/%.cpp.o,$(GAME_SRCS))
 ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(BUILDDIR)/engine/%.cpp.o,$(ENGINE_SRCS))
-OBJS        := $(GAME_OBJS) $(ENGINE_OBJS)
-DEPS        := $(OBJS:.o=.d)
+
+# --- Scenes and the converter (built and run on the PC) -----------------------------
+
+HOST_CXX    ?= /c/MinGW64/bin/g++
+SCENEDIR    ?= scenes
+START_SCENE ?=
+SCENES      := $(sort $(wildcard $(SCENEDIR)/*.scene.json))
+
+ifneq ($(MAKECMDGOALS),clean)
+ifeq ($(strip $(SCENES)),)
+    $(error duality.mk: no scene files in $(SCENEDIR)/ (a game starts in a scene: add $(SCENEDIR)/main.scene.json))
+endif
+endif
+
+# The converter: the engine minus platform/nds, the game's sources, tools/dlscene.
+HOSTDIR          := $(BUILDDIR)/host
+HOST_ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/platform/nds/*") \
+                    $(wildcard $(DUALITY)/tools/dlscene/*.cpp)
+HOST_OBJS        := $(patsubst %.cpp,$(HOSTDIR)/game/%.cpp.o,$(GAME_SRCS)) \
+                    $(patsubst $(DUALITY)/%.cpp,$(HOSTDIR)/engine/%.cpp.o,$(HOST_ENGINE_SRCS))
+HOST_CXXFLAGS    := -std=c++20 -O1 -I$(DUALITY) -I. $(DEFINES)
+DLSCENE          := $(HOSTDIR)/dlscene.exe
+
+SCENES_CPP := $(BUILDDIR)/scenes.cpp
+SCENES_OBJ := $(BUILDDIR)/scenes.cpp.o
+
+OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ)
+DEPS := $(OBJS:.o=.d) $(HOST_OBJS:.o=.d)
 
 # --- Flags --------------------------------------------------------------------------
 
@@ -121,6 +154,38 @@ $(BUILDDIR)/engine/%.cpp.o: $(DUALITY)/%.cpp
 	@echo "  CXX     [duality] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+
+# --- Scenes ---------------------------------------------------------------------------
+
+$(HOSTDIR)/game/%.cpp.o: %.cpp
+	@echo "  HOSTCXX $<"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) -MMD -MP -c -o $@ $<
+
+$(HOSTDIR)/engine/%.cpp.o: $(DUALITY)/%.cpp
+	@echo "  HOSTCXX [duality] $*.cpp"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) -MMD -MP -c -o $@ $<
+
+# -static: the converter runs without the PC compiler's DLLs on PATH.
+$(DLSCENE): $(HOST_OBJS)
+	@echo "  HOSTLD  $@"
+	$(V)$(HOST_CXX) -static -o $@ $(HOST_OBJS)
+
+# Runs on every build (it takes a moment): it rewrites scenes.cpp only when the
+# result changes, so edited scenes or a different START_SCENE recompile it and
+# nothing else does.
+$(SCENES_CPP): $(DLSCENE) FORCE
+	@echo "  DLSCENE $(SCENES)"
+	$(V)$(DLSCENE) --out $@ --registry $(BUILDDIR)/registry.json \
+	    $(if $(strip $(START_SCENE)),--start $(START_SCENE)) $(SCENES)
+
+$(SCENES_OBJ): $(SCENES_CPP)
+	@echo "  CXX     $<"
+	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+
+.PHONY: FORCE
+FORCE:
 
 clean:
 	@echo "  CLEAN"
