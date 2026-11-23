@@ -1,11 +1,14 @@
 // The platform layer for the PC test build: just enough for the engine to
-// link and for asserts to be testable.
+// link, plus counters that tests can inspect.
 //
 // core::panic throws test::Panic instead of halting, so CHECK_PANICS can
 // observe it. Exceptions are disabled in the DS build, but this file is only
 // ever compiled for the PC tests.
 
+#include "tests/host_platform.h"
+
 #include "duality/core/assert.h"
+#include "duality/core/debug.h"
 #include "duality/platform/platform.h"
 #include "tests/check.h"
 
@@ -26,10 +29,50 @@ void panic(const char *file, int line, const char *fmt, ...)
 
 } // namespace core
 
+namespace host_platform {
+
+namespace {
+Counters counters_;
+int32_t nextTile_ = 0;
+} // namespace
+
+Counters &counters() { return counters_; }
+void reset() { counters_ = {}; }
+
+} // namespace host_platform
+
 namespace platform {
 
+namespace {
+const ScreenLayout LAYOUT{};
+} // namespace
+
+void init() {}
+const ScreenLayout &screenLayout() { return LAYOUT; }
 void pollInput(input::RawInput &raw) { raw = {}; }
+
+TileHandle uploadTiles(Screen screen, const uint8_t *, int, int)
+{
+    auto &c = host_platform::counters();
+    c.uploads[int(screen)]++;
+    c.liveTiles[int(screen)]++;
+    return TileHandle{host_platform::nextTile_++};
+}
+
+void freeTiles(Screen screen, TileHandle)
+{
+    auto &c = host_platform::counters();
+    c.frees[int(screen)]++;
+    c.liveTiles[int(screen)]--;
+}
+
+void setSpritePalette(Screen, int, const uint16_t *, int) {}
+void setBackdrop(Screen, uint16_t) {}
 int frameTimePercent() { return 0; }
-void waitForVBlank() {}
+void present(const DisplayState &) {}
 
 } // namespace platform
+
+namespace debug {
+void printAt(int, int, const char *, ...) {}
+} // namespace debug

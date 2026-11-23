@@ -29,13 +29,13 @@ duality/                   (repository)
                            intrinsics.h (hardware divider/sqrt on DS, plain C++ elsewhere)
       memory/              BumpAllocator (later: pools)
     scene/                 Node, Node2D, Sprite2D, SceneTree (later: registry, loader)
-    render/                DS renderer: nodes -> DisplayState                       per console
+    render/                Renderer (nodes -> DisplayState), Texture                per console
     platform/
       platform.h           the interface the engine calls
       nds/                 DS implementation: input, VBlank, crash screen, ...      per platform
       pc/                  (phase 2) SDL window imitating the nds layer
   examples/
-    node_tree/             step 1b demo: node tree, inherited transforms and visibility
+    node_tree/             node tree, inherited transforms/visibility, renderer, matrix sharing
   tests/                   run-time unit tests, compiled and run on the PC (tools/test.cmd)
   duality.mk               the whole build; games include it
   tools/                   build.cmd / run.cmd (native Windows BlocksDS), test.cmd,
@@ -44,7 +44,7 @@ duality/                   (repository)
   editor/                  (phase 3) ImGui editor
 ```
 
-Dependencies point downward only: game -> scene -> core; render -> platform.
+Dependencies point downward only: game -> scene -> render -> platform; everything may use core.
 Game code never includes `platform/`. Folders get subfolders by topic as they grow
 (as `core/` now has `math/` and `memory/`). Engine macros use the `DL_` prefix.
 
@@ -124,16 +124,18 @@ bug shipped to a DSi before it was caught.
 ```cpp
 class Node {
     Node *parent, *firstChild, *lastChild, *prevSibling, *nextSibling;
-    virtual void ready();     // after the node and its children have entered the tree
-    virtual void process();   // every frame, parents before children
+    virtual void onEnterTree(); // every time it enters the tree; parents before children
+    virtual void ready();       // once, after the node and its children have entered the tree
+    virtual void process();     // every frame, parents before children
+    virtual void onExitTree();  // every time it leaves the tree; children before parents
     void addChild(Node&);  void removeChild(Node&);  void removeFromParent();
-    void queueFree();         // deferred to the end of the frame
+    void queueFree();           // (later) deferred to the end of the frame
     /* children(): range for `for (Node& c : node.children())` */
 };
 class Node2D : public Node { Vec2 position; int rotation; Vec2 scale{1, 1}; bool visible = true;
                              const Transform2D& globalTransform() const;
                              bool isVisibleInTree() const; };
-class Sprite2D : public Node2D { TextureRef texture; Screens screens = Screens::Top; int z = 0; };
+class Sprite2D : public Node2D { int z = 0; setTexture(Texture*); setScreens(Screens); };
 ```
 
 - **Tree storage:** first-child / next-sibling links stored inside each node ("intrusive").
@@ -153,6 +155,11 @@ class Sprite2D : public Node2D { TextureRef texture; Screens screens = Screens::
   under an intermediate `Node2D`.
 - **Rule:** nodes describe *what* to draw. Hardware concepts (OAM slots, priority bits,
   double size, palette slots) never appear on nodes.
+- **Type checks without RTTI** (the DS build disables it): `Node::asSprite2D()` returns the node
+  if it is a `Sprite2D`, else `nullptr`. Add more such hooks only as needed.
+- **Destructors and overrides:** a base-class destructor can't call a subclass's override, so a
+  subclass with cleanup to do on leaving the tree (e.g. `Sprite2D` releasing its texture) also
+  does it in its own destructor.
 - **Later:** `CollisionShape2D` (rectangles and circles, fixed point), `Area2D`, `Camera2D`,
   text, tilemaps.
 
@@ -169,7 +176,7 @@ DL_PROPERTY(Bow, draw_strength)
 //      properties: { "draw_strength", Fx12, offsetof(Bow, draw_strength) } }
 ```
 
-Property types: `int`, `bool`, `fx12`, `Vec2`, enums, `TextureRef`.
+Property types: `int`, `bool`, `fx12`, `Vec2`, enums, textures.
 Used by the scene loader (construct and set fields), the editor (node list and inspector) and
 the converter (validation). One source of truth; no C++ parsing.
 
@@ -207,46 +214,66 @@ the converter (validation). One source of truth; no C++ parsing.
 
 ## Resources
 
-- Textures are procedural generator functions registered by name:
-  `DL_TEXTURE("arrow", 32, 32, generateArrow)`. A generator fills 8bpp palette indices.
-  The same function runs on DS and in the editor.
-- When a scene loads, each texture it uses is uploaded to VRAM, but only on the screens its
-  sprites' `screens` flags allow. Textures are reference-counted and freed on scene change.
+- A `Texture` is a name, a legal sprite size and a generator function (`render/texture.h`):
+  `Texture arrow{"arrow", 32, 32, drawArrow};`. The generator draws 8bpp palette indices into a
+  `Canvas`, row by row; the engine converts to the hardware's 8x8 tile order and uploads. The
+  same generator will run in the editor. (Lookup by name arrives with the registry in step 1d.)
+- **Upload follows the tree, per screen, reference-counted:** a `Sprite2D` acquires its texture on
+  each of its `screens` when it enters the tree (`onEnterTree`) and releases it when it leaves.
+  The first user on a screen generates and uploads; the last one frees the VRAM. Scene loading
+  is therefore where uploads happen, with no separate preload list. `setTexture` / `setScreens`
+  move the references while in the tree.
 - Colour: one shared 256-colour palette per screen, defined by the game; index 0 is transparent.
-- Later: 4bpp with 16 palettes of 16 colours, behind the same `TextureRef`.
+  `render::setPalette` writes the same palette to both screens; colours are `rgb15(r, g, b)`.
+- Later: 4bpp with 16 palettes of 16 colours, behind the same `Texture` interface.
 
 ## DS renderer
 
-Every frame, for each screen:
-1. Collect visible `Sprite2D`s whose `screens` include this screen and whose bounding box overlaps
-   the screen (in world coordinates).
-2. Sort by `z`; OAM order is draw order.
-3. Matrices: identity rotation and scale needs none. Otherwise compute the `fx8` matrix and reuse
-   an identical one already allocated this frame, else allocate (at most 32).
-   Double size is enabled automatically for any sprite with a matrix.
-4. Convert world to screen coordinates, including the hardware's wrap-around at the top and left
-   edges.
-5. Write the `DisplayState`; hide unused entries.
-6. Overflow (more than 128 sprites or 32 matrices): drop the excess, or show it unrotated, and
-   count it for the debug overlay.
+`render/renderer.cpp`, run every frame after the propagation pass. It contains no hardware calls
+(it only fills a `DisplayState`), so all of the following is unit-tested on the PC.
+
+1. Collect visible `Sprite2D`s that have a texture (`MAX_COLLECTED` = 512). For each, compute
+   the hardware matrix once: none if the global 2x2 matrix is exactly identity; otherwise the
+   inverse (screen -> texture) in fx8. A sprite scaled to zero, or so small that the inverse
+   overflows fx8's 16 bits (scale below ~1/128), is skipped instead of panicking.
+2. Sort: higher `z` first (lower OAM index is drawn on top); equal `z`: later in the tree on top.
+3. Per screen: skip sprites not allowed there or whose box doesn't overlap it (world -> screen
+   via `ScreenLayout::worldTop`). Rotated/scaled sprites get double size, and share any identical
+   matrix already allocated on that screen (e.g. children that only inherit a parent's rotation).
+4. Hardware wrap: a box's rows past 255 wrap to the top of the screen. A doubled box that would
+   cross row 255 (only 64-tall textures near the bottom edge) is drawn without double size:
+   clipped corners instead of a ghost image at the top.
+5. Limits: beyond 128 sprites per screen the rest are dropped; beyond 32 distinct matrices the
+   rest are drawn unrotated. Both are counted in `RenderStats` (shown by the demo's overlay).
+
+Measured in the node_tree example (13 nodes, 11 sprites): the whole engine (process, propagation,
+renderer) costs about 5% of a frame. Debug text is the expensive part (about 2% of a frame per
+printed line), so overlays print their labels once and update only the numbers.
 
 ## Platform interface
 
+`platform/display_state.h` (plain data) and `platform/platform.h`:
+
 ```cpp
-struct DisplayState {                 // what the display hardware should contain this frame
-    OamEntry oam[2][128];
-    AffineMatrix matrices[2][32];
-};
+struct DisplayState {                  // what the display hardware should contain this frame
+    ScreenState screens[2];            // per screen: OamEntry sprites[128] + count,
+};                                     //             AffineMatrix matrices[32] + count
 namespace platform {
     void init();
-    void pollInput(InputState&);
-    TileHandle uploadTiles(Screen, const uint8_t *pixels, Size);
+    const ScreenLayout &screenLayout(); // screen sizes and positions in world space
+    void pollInput(input::RawInput&);
+    TileHandle uploadTiles(Screen, const uint8_t *tiledPixels, int width, int height);
     void freeTiles(Screen, TileHandle);
-    void setPalette(Screen, int first, const uint16_t *colors, int count);
-    void present(const DisplayState&);   // wait for VBlank, copy to hardware
-    const ScreenLayout &screens();       // screen sizes and positions in world space
+    void setSpritePalette(Screen, int first, const uint16_t *colors, int count);
+    void setBackdrop(Screen, uint16_t color);
+    int frameTimePercent();
+    void present(const DisplayState&);  // write RAM copies, wait for VBlank, copy to hardware
 }
 ```
+
+`AffineMatrix` stores (pa, pb, pc, pd) in GBATEK's naming; the DS layer passes them to libnds as
+(pa, pc, pb, pd), because libnds takes the matrix by columns. All VRAM uploads go through one
+function that flushes the data cache before DMA (see Hardware rules).
 
 The implementation is chosen at link time; there are no virtual calls. `DisplayState` replaces
 libnds' own RAM copy of OAM, so there is no extra copying.
@@ -255,7 +282,7 @@ libnds' own RAM copy of OAM, so there is no extra copying.
 
 One coordinate system for both screens. Top screen y in [0, 192); gap [192, 192 + G) with
 G = 64 by default; bottom screen [192 + G, 384 + G). x in [0, 256) on both.
-Screen sizes come from `platform::screens()` and are never hard-coded.
+Screen sizes and positions come from `platform::screenLayout()` (`ScreenLayout`) and are never hard-coded.
 `touchWorld()` converts stylus coordinates. Later: a `Camera2D` per screen.
 
 ## Frame pipeline
@@ -302,7 +329,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 1a | `Vec2`, `Transform2D`, asserts, `BumpAllocator` | Compile-time tests pass; running out of memory shows the crash screen |
 | 1b | `Node` / `Node2D` / `Sprite2D`, `SceneTree`; scenes written in C++ | Demo as a node tree: a parent sprite with a child orbiting it, on both screens |
 | 1b+ | Run-time tests on the PC, hardware-free `core/` (own trig table, `intrinsics.h`), `CLAUDE.md` | `tools\test.cmd` passes; the PC build fails if `core/` or `scene/` includes libnds |
-| 1c | `platform/nds`, renderer, `DisplayState`, texture registry | No hand-written OAM in the demo; matrix sharing and auto double size visible on the overlay |
+| 1c | `platform/nds`, renderer, `DisplayState`, textures | No hand-written OAM in the demo; matrix sharing and auto double size visible on the overlay. Done: 10 sprites share 2 matrices, engine ~5% of a frame |
 | 1d | Registry, properties, binary scenes, converter, `START_SCENE` | Demo scene loaded from JSON |
 | 2 | PC host | Same demo in an SDL window; editing the JSON reloads it live |
 | 3 | Editor | Visual node placement and editing; both Play buttons work |
@@ -314,7 +341,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | ID | Decision | Notes |
 |---|---|---|
 | D1 | Nodes in scene memory (bump allocator), pools for runtime spawns, plain pointers for now | Handles when needed |
-| D2 | 8bpp, one shared 256-colour palette per screen | 4bpp later behind `TextureRef` |
+| D2 | 8bpp, one shared 256-colour palette per screen | 4bpp later behind `Texture` |
 | D3 | Global transforms computed once after `process()` | Inside `process()` they are one frame old |
 | - | Fixed step locked to VBlank, no `dt` | Accumulator catch-up possible later |
 | - | Global input snapshot per frame | |

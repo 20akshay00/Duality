@@ -1,7 +1,7 @@
 // The frame loop. The engine owns it; the game supplies a root node.
 //
 // Each frame:
-//   input  ->  tree.process()  ->  tree.propagate()  ->  wait for VBlank, present
+//   input -> tree.process() -> tree.propagate() -> renderer -> present (wait for VBlank, copy)
 //
 // Timing model: one update per display frame, locked to VBlank (59.83 Hz).
 // There is no dt: speeds are per frame. If a frame overruns, the game slows
@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include "duality/render/renderer.h"
 #include "duality/scene/scene_tree.h"
 
 #include <cstdint>
@@ -18,6 +19,7 @@ namespace app {
 [[noreturn]] void run(Node &root); // never returns
 
 SceneTree &tree();
+const RenderStats &renderStats(); // as of the last frame
 
 uint32_t frameCount(); // frames since run() started
 int cpuPercent();      // share of the last frame spent before presenting

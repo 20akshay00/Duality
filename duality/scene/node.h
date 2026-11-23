@@ -13,15 +13,24 @@
 // node just unlinks it and its children from the tree.
 //
 // Lifecycle (as in Godot):
-//   ready()    once, the first time the node enters the tree; children are
-//              ready before their parent, so a parent can rely on them.
-//   process()  every frame, parents before children.
+//   onEnterTree()  every time the node enters the tree, parents before children.
+//   ready()        once, the first time the node enters the tree; children are
+//                  ready before their parent, so a parent can rely on them.
+//   process()      every frame, parents before children.
+//   onExitTree()   every time the node leaves the tree, children before parents.
+//
+// C++ caveat: a base class destructor can't call a subclass's override (by
+// then the subclass part is already destroyed). So when a node is destroyed
+// while still in the tree, ~Node unlinks it but onExitTree() runs only as
+// Node's empty version; a subclass that must clean up (like Sprite2D) does so
+// in its own destructor.
 
 #pragma once
 
 #include "duality/core/math/transform.h"
 
-class SceneTree; // forward declaration: we only need the name here, not the definition
+class SceneTree; // forward declarations: we only need the names here, not the definitions
+class Sprite2D;
 
 // What a node passes down to its children in the per-frame propagation pass:
 // the global transform at this point in the tree, and whether things here are
@@ -44,8 +53,14 @@ public:
 
     // --- Lifecycle: override these --------------------------------------------
 
-    virtual void ready() {}
-    virtual void process() {}
+    virtual void onEnterTree() {} // every time it enters the tree; parents before children
+    virtual void ready() {}       // once, the first time; children before parents
+    virtual void process() {}     // every frame; parents before children
+    virtual void onExitTree() {}  // every time it leaves the tree; children before parents
+
+    // Type check without RTTI (which the DS build disables): Sprite2D returns
+    // itself, everything else nullptr. Lets the renderer find sprites cheaply.
+    virtual const Sprite2D *asSprite2D() const { return nullptr; }
 
     // --- Tree structure ---------------------------------------------------------
 

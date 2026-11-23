@@ -7,16 +7,20 @@ namespace app {
 
 namespace {
 SceneTree tree_;
+Renderer renderer_;
+DisplayState display_;
 uint32_t frames_ = 0;
 int cpuPercent_ = 0;
 } // namespace
 
 SceneTree &tree() { return tree_; }
+const RenderStats &renderStats() { return renderer_.stats(); }
 uint32_t frameCount() { return frames_; }
 int cpuPercent() { return cpuPercent_; }
 
 void run(Node &root)
 {
+    platform::init();    // hardware first: textures upload as sprites enter the tree
     tree_.setRoot(root); // root and its subtree enter the tree: ready() runs here
 
     while (true)
@@ -27,9 +31,10 @@ void run(Node &root)
 
         tree_.process();
         tree_.propagate();
+        renderer_.build(root, platform::screenLayout(), display_);
 
         cpuPercent_ = platform::frameTimePercent();
-        platform::waitForVBlank();
+        platform::present(display_);
         frames_++;
     }
 }

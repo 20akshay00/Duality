@@ -1,17 +1,22 @@
 // Sprite2D: a Node2D that is drawn.
 //
-// It describes WHAT to draw; the renderer (step 1c) decides HOW (OAM slots,
-// shared matrices, double size). The texture reference arrives with the
-// texture registry in step 1c.
+// It describes WHAT to draw (a texture, on which screens, in what order); the
+// renderer decides HOW (OAM slots, shared matrices, double size). Its position
+// is the texture's centre.
+//
+// The texture is uploaded to VRAM on the allowed screens while the sprite is
+// in the tree (see Texture's reference counting), so the texture and screens
+// are set through functions that keep those counts right.
 
 #pragma once
 
+#include "duality/render/texture.h"
 #include "duality/scene/node2d.h"
 
 #include <cstdint>
 
-// Which screens a sprite may appear on. Set once; it also decides which
-// screens' VRAM its graphics are uploaded to.
+// Which screens a sprite may appear on. It also decides which screens' VRAM
+// its texture is uploaded to.
 enum class Screens : uint8_t
 {
     Top = 1,
@@ -19,15 +24,38 @@ enum class Screens : uint8_t
     Both = 3,
 };
 
-constexpr bool includes(Screens set, Screens screen)
+constexpr bool includes(Screens set, Screen screen)
 {
-    return (uint8_t(set) & uint8_t(screen)) != 0;
+    return (uint8_t(set) & (1u << int(screen))) != 0;
 }
 
 class Sprite2D : public Node2D
 {
 public:
-    Screens screens = Screens::Top;
-    int z = 0; // draw order: higher is drawn on top
-    // (visible is inherited from Node2D)
+    int z = 0; // draw order: higher is drawn on top; ties: later in the tree on top
+
+    Sprite2D() = default;
+    explicit Sprite2D(Texture *texture, Screens screens = Screens::Top)
+        : texture_(texture), screens_(screens) {}
+    ~Sprite2D() override { releaseTexture(); }
+
+    Texture *texture() const { return texture_; }
+    void setTexture(Texture *texture);
+
+    Screens screens() const { return screens_; }
+    void setScreens(Screens screens);
+
+    const Sprite2D *asSprite2D() const override { return this; }
+
+protected:
+    void onEnterTree() override { acquireTexture(); }
+    void onExitTree() override { releaseTexture(); }
+
+private:
+    void acquireTexture();
+    void releaseTexture();
+
+    Texture *texture_ = nullptr;
+    Screens screens_ = Screens::Top;
+    bool acquired_ = false; // holding references on texture_ for screens_
 };

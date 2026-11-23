@@ -1,0 +1,61 @@
+#include "duality/render/texture.h"
+
+#include "duality/core/assert.h"
+#include "duality/platform/platform.h"
+
+namespace {
+// Scratch space for generating one texture (largest sprite: 64x64 at 8bpp).
+uint8_t rowBuffer[64 * 64];
+uint8_t tileBuffer[64 * 64];
+} // namespace
+
+bool Texture::isLegalSize(int width, int height)
+{
+    switch ((width << 8) | height)
+    {
+    case (8 << 8) | 8:   case (16 << 8) | 16: case (32 << 8) | 32: case (64 << 8) | 64:
+    case (16 << 8) | 8:  case (32 << 8) | 8:  case (32 << 8) | 16: case (64 << 8) | 32:
+    case (8 << 8) | 16:  case (8 << 8) | 32:  case (16 << 8) | 32: case (32 << 8) | 64:
+        return true;
+    }
+    return false;
+}
+
+void Texture::toTiles(const uint8_t *rows, uint8_t *tiles, int width, int height)
+{
+    int tilesPerRow = width / 8;
+    for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+        {
+            int tile = (y / 8) * tilesPerRow + (x / 8);
+            tiles[tile * 64 + (y % 8) * 8 + (x % 8)] = rows[y * width + x];
+        }
+}
+
+void Texture::acquire(Screen screen)
+{
+    int s = int(screen);
+    if (users_[s]++ > 0)
+        return; // already uploaded on this screen
+
+    DL_ASSERT(isLegalSize(width_, height_), "texture '%s': %dx%d is not a hardware sprite size",
+              name_, width_, height_);
+
+    Canvas canvas{width_, height_, rowBuffer};
+    for (int i = 0; i < width_ * height_; i++)
+        rowBuffer[i] = 0; // start transparent
+    generate_(canvas);
+
+    toTiles(rowBuffer, tileBuffer, width_, height_);
+    tiles_[s] = platform::uploadTiles(screen, tileBuffer, width_, height_);
+}
+
+void Texture::release(Screen screen)
+{
+    int s = int(screen);
+    DL_ASSERT(users_[s] > 0, "texture '%s': released more often than acquired", name_);
+    if (--users_[s] > 0)
+        return;
+    platform::freeTiles(screen, tiles_[s]);
+    tiles_[s] = TileHandle{};
+}
