@@ -214,10 +214,15 @@ the converter (validation). One source of truth; no C++ parsing.
 
 ## Resources
 
-- A `Texture` is a name, a legal sprite size and a generator function (`render/texture.h`):
-  `Texture arrow{"arrow", 32, 32, drawArrow};`. The generator draws 8bpp palette indices into a
-  `Canvas`, row by row; the engine converts to the hardware's 8x8 tile order and uploads. The
-  same generator will run in the editor. (Lookup by name arrives with the registry in step 1d.)
+- A `Texture` is a name, a legal sprite size and a **pixel source** (`render/texture.h`). It is
+  the one resource type sprites and the renderer see; the source only decides how pixels are
+  produced on first upload. Each source has a named constructor (the plain constructor is
+  private):
+  - `Texture::procedural("arrow", 32, 32, drawArrow)`: the generator draws 8bpp palette indices
+    into a `Canvas`, row by row; the engine converts to the hardware's 8x8 tile order and
+    uploads. The same generator will run in the editor.
+  - Planned: `Texture::fromData(...)` for imported art (see TODO under Roadmap).
+  (Lookup by name arrives with the registry in step 1d.)
 - **Upload follows the tree, per screen, reference-counted:** a `Sprite2D` acquires its texture on
   each of its `screens` when it enters the tree (`onEnterTree`) and releases it when it leaves.
   The first user on a screen generates and uploads; the last one frees the VRAM. Scene loading
@@ -275,8 +280,10 @@ namespace platform {
 (pa, pc, pb, pd), because libnds takes the matrix by columns. All VRAM uploads go through one
 function that flushes the data cache before DMA (see Hardware rules).
 
-The implementation is chosen at link time; there are no virtual calls. `DisplayState` replaces
-libnds' own RAM copy of OAM, so there is no extra copying.
+The implementation is chosen at link time; there are no virtual calls. `present` converts the
+`DisplayState` into libnds' RAM copy of OAM (`oamSet`), and `oamUpdate` copies that 1 KB into the
+real OAM during VBlank. (Writing OAM directly from `DisplayState` would save one small copy per
+frame; not worth it yet.) See [ds-video.html](ds-video.html) for a visual walkthrough.
 
 ## World space
 
@@ -335,6 +342,30 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 3 | Editor | Visual node placement and editing; both Play buttons work |
 | 4 | Collision, `Area2D`, a small test game | Playable on DS |
 | later | Code hot reload, `Camera2D`, tilemaps, text, sound, 4bpp, scene instancing, handles | As needed |
+
+### TODO: not yet designed
+
+Features we know we want but haven't designed or placed on the roadmap yet. Each needs a design
+discussion before it's built.
+
+- **Imported textures (Aseprite).** A build-time converter turns indexed-colour art into
+  pre-tiled 8bpp pixels plus a palette; at runtime `Texture::fromData(...)` uploads by plain DMA
+  (no generator, no `toTiles`). Likely built with the scene converter (1d tooling). Open
+  questions: **palettes** (one global palette all art is drawn against, vs. the hardware's
+  extended palettes, 16 x 256 colours selectable per sprite, at the cost of a VRAM bank), and
+  **animation frames** (a sprite-sheet node like Godot's `AnimatedSprite2D`).
+- **Signals / event bus.** Decoupled communication between nodes (Godot's signals: a node emits,
+  connected nodes react). Open questions: per-node signals vs. one global bus, how connections
+  are stored without heap allocation, what happens when a connected node leaves the tree, and
+  how connections are written in scene files.
+- **Audio management.** Music and sound effects. The ARM7 drives the sound hardware, so this
+  means an ARM7 audio core (e.g. Maxmod) and a command interface from the ARM9. Open questions:
+  the library, formats and conversion, channel budget (16 hardware channels), and nodes such as
+  `AudioPlayer`.
+- **Tweens.** Animating a property over N frames with an easing curve (Godot's `Tween`). Fits
+  the fixed step (durations in frames, fixed-point easing). Open questions: how a tween refers
+  to a property (likely through the registry's property reflection, 1d), storage (a pool), and
+  what happens when its target node is freed.
 
 ## Decisions
 

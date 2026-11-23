@@ -1,13 +1,19 @@
-// Texture: a procedurally generated sprite image.
+// Texture: a sprite image, uploaded to VRAM while sprites use it.
 //
-// A texture is declared once (typically as a global) with a size and a
-// generator function. Its pixels are generated and uploaded to a screen's
-// sprite VRAM when the first sprite using it on that screen enters the scene
-// tree, and freed when the last one leaves: reference counting per screen.
+// A texture is declared once (typically as a global) with a name, a size and
+// a pixel source. Its pixels are produced and uploaded to a screen's sprite
+// VRAM when the first sprite using it on that screen enters the scene tree,
+// and freed when the last one leaves: reference counting per screen.
+//
+// Textures are made by named constructors, one per pixel source:
 //
 //     void drawArrow(Canvas &c) { ... c.set(x, y, colourIndex) ... }
-//     Texture arrow{"arrow", 32, 32, drawArrow};
+//     Texture arrow = Texture::procedural("arrow", 32, 32, drawArrow);
 //     sprite.setTexture(&arrow);
+//
+// Today the only source is procedural (a generator function). Imported art
+// (e.g. Aseprite, converted at build time to pre-tiled pixels) will be a
+// second named constructor, Texture::fromData(...); see the roadmap.
 //
 // Pixels are 8bpp palette indices (index 0 = transparent) into the shared
 // sprite palette (render::setPalette). Sizes must be legal hardware sprite
@@ -35,8 +41,12 @@ using TextureGenerator = void (*)(Canvas &canvas);
 class Texture
 {
 public:
-    constexpr Texture(const char *name, int width, int height, TextureGenerator generate)
-        : name_(name), width_(width), height_(height), generate_(generate) {}
+    // Pixels drawn by a generator function when the texture is first uploaded.
+    static constexpr Texture procedural(const char *name, int width, int height,
+                                        TextureGenerator generate)
+    {
+        return Texture(name, width, height, generate);
+    }
 
     Texture(const Texture &) = delete; // reference counts must not be duplicated
     Texture &operator=(const Texture &) = delete;
@@ -59,6 +69,10 @@ public:
     static void toTiles(const uint8_t *rows, uint8_t *tiles, int width, int height);
 
 private:
+    // Private: callers say which pixel source they mean via a named constructor.
+    constexpr Texture(const char *name, int width, int height, TextureGenerator generate)
+        : name_(name), width_(width), height_(height), generate_(generate) {}
+
     const char *name_;
     int width_, height_;
     TextureGenerator generate_;

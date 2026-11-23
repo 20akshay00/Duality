@@ -13,8 +13,8 @@
 namespace {
 
 void noPixels(Canvas &) {}
-Texture tex32{"t32", 32, 32, noPixels};
-Texture tex64{"t64", 64, 64, noPixels};
+Texture tex32 = Texture::procedural("t32", 32, 32, noPixels);
+Texture tex64 = Texture::procedural("t64", 64, 64, noPixels);
 
 // A tree with a root, rendered with the default layout (bottom screen at world y 256).
 struct Scene
@@ -111,7 +111,7 @@ TEST(destroying_a_sprite_in_the_tree_releases_its_texture)
 
 TEST(illegal_texture_size_panics_on_upload)
 {
-    Texture odd{"odd", 24, 24, noPixels};
+    Texture odd = Texture::procedural("odd", 24, 24, noPixels);
     CHECK_PANICS(odd.acquire(Screen::Top));
 }
 

@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DS Sprite Memory</title>
+<style>
+:root {
+  --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1f24; --muted: #5d6270; --line: #d9d7cf;
+  --accent: #2f5bd3; --warn: #b3261e; --ok: #1f7a3f;
+  --core: #6b7280; --scene: #2f7d6d; --render: #2f5bd3; --platform: #a4501c; --hw: #7a3fa0;
+  --free: #ecebe6; --code-bg: #f0efe9;
+  --backdrop: #0f1424;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+    --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a;
+    --core: #9aa0ad; --scene: #5cc2ad; --render: #7da2ff; --platform: #f0a06a; --hw: #c79bea;
+    --free: #262a33; --code-bg: #252932;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+  --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a;
+  --core: #9aa0ad; --scene: #5cc2ad; --render: #7da2ff; --platform: #f0a06a; --hw: #c79bea;
+  --free: #262a33; --code-bg: #252932;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1060px; margin: 0 auto; padding: 24px 16px 80px; }
+h1 { font-size: 26px; margin: 8px 0 4px; }
+h2 { font-size: 19px; margin: 40px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 6px 0 10px; max-width: 78ch; }
+.lead { color: var(--muted); max-width: 80ch; }
+code, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; }
+code { background: var(--code-bg); padding: 1px 4px; border-radius: 3px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; margin: 10px 0 0; }
+nav.toc a { color: var(--accent); text-decoration: none; }
+.small { font-size: 13px; color: var(--muted); }
+.chip { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 10px;
+  color: #fff; vertical-align: 1px; white-space: nowrap; }
+.c-core { background: var(--core); } .c-scene { background: var(--scene); } .c-render { background: var(--render); }
+.c-platform { background: var(--platform); } .c-hw { background: var(--hw); }
+button, select { font: inherit; font-size: 13px; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 5px; padding: 3px 8px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { color: var(--muted); font-weight: 600; }
+
+/* --- Section 1: engines --- */
+.engines { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 760px) { .engines { grid-template-columns: 1fr; } }
+.engine h3 { margin-top: 0; }
+.mem { border: 1px solid var(--line); border-left: 4px solid var(--hw); border-radius: 5px;
+  padding: 6px 9px; margin: 6px 0; font-size: 13px; }
+.mem b { font-size: 14px; }
+.screenbox { height: 54px; border-radius: 5px; background: var(--backdrop); color: #cfd6ff;
+  display: flex; align-items: center; justify-content: center; font-size: 13px; margin-bottom: 8px; }
+
+/* --- Section 2: banks --- */
+.banks { display: flex; gap: 3px; margin: 10px 0 6px; }
+.bank { border-radius: 4px; padding: 6px 4px; font-size: 12px; text-align: center; cursor: pointer;
+  border: 2px solid transparent; min-width: 0; overflow: hidden; }
+.bank b { display: block; font-size: 15px; }
+.bank.sel { border-color: var(--ink); }
+.bank.unused { background: var(--free); color: var(--muted); }
+.bank.used-top { background: #3d6be0; color: #fff; }
+.bank.used-bot { background: #c0632a; color: #fff; }
+.bank.used-con { background: #7b8494; color: #fff; }
+#bankInfo { min-height: 92px; }
+
+/* --- Section 3: simulator --- */
+.sim { display: grid; grid-template-columns: 340px 1fr; gap: 14px; }
+@media (max-width: 860px) { .sim { grid-template-columns: 1fr; } }
+.vram { display: grid; grid-template-columns: repeat(64, 1fr); gap: 1px; background: var(--line);
+  border: 1px solid var(--line); }
+.vram div { aspect-ratio: 1; background: var(--free); }
+.bar { height: 8px; background: var(--free); border-radius: 4px; overflow: hidden; margin: 3px 0 8px; }
+.bar > div { height: 100%; background: var(--accent); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; margin: 6px 0; }
+.sw { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+#log { height: 230px; overflow-y: auto; font-family: ui-monospace, Consolas, monospace; font-size: 12px;
+  background: var(--code-bg); border-radius: 5px; padding: 8px; white-space: pre-wrap; }
+#log .ev { color: var(--ink); font-weight: 600; margin-top: 6px; }
+#log .up { color: var(--ok); } #log .fr { color: var(--platform); } #log .er { color: var(--warn); font-weight: 600; }
+#log .nop { color: var(--muted); }
+.try { font-size: 13px; margin: 8px 0 0; padding-left: 18px; color: var(--muted); }
+
+/* --- Section 4: tiles --- */
+.tiles { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: start; }
+@media (max-width: 760px) { .tiles { grid-template-columns: 1fr; } }
+canvas { image-rendering: pixelated; display: block; max-width: 100%; }
+#readout { font-family: ui-monospace, Consolas, monospace; font-size: 13px; min-height: 64px;
+  background: var(--code-bg); padding: 8px; border-radius: 5px; margin-top: 8px; white-space: pre-wrap; }
+.pal { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.pal button { width: 66px; height: 44px; padding: 2px; font-size: 11px; color: #fff;
+  text-shadow: 0 0 3px #000; display: flex; align-items: flex-end; justify-content: center; }
+
+/* --- Section 5: pipeline --- */
+.lane { margin: 12px 0 18px; }
+.lane-title { font-weight: 600; margin-bottom: 6px; }
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; }
+.step { background: var(--panel); border: 1px solid var(--line); border-top: 4px solid var(--core);
+  border-radius: 6px; padding: 7px 9px; font-size: 12.5px; width: 170px; }
+.step .who { font-family: ui-monospace, Consolas, monospace; font-size: 12px; font-weight: 600; display: block; margin-bottom: 2px; }
+.step.scene { border-top-color: var(--scene); } .step.render { border-top-color: var(--render); }
+.step.platform { border-top-color: var(--platform); } .step.hw { border-top-color: var(--hw); }
+.arrow { display: flex; align-items: center; padding: 0 4px; color: var(--muted); font-size: 18px; }
+@media (max-width: 760px) { .step { width: 100%; } .arrow { width: 100%; justify-content: center; padding: 0; } }
+.boundary { border-left: 3px dashed var(--platform); padding-left: 10px; margin: 12px 0; font-size: 13px; color: var(--muted); }
+
+/* --- Section 6: OAM --- */
+.bits { display: grid; grid-template-columns: repeat(16, 1fr); gap: 1px; margin: 4px 0 2px; }
+.bits div { font-size: 11px; text-align: center; padding: 5px 1px; border-radius: 3px; color: #fff;
+  overflow: hidden; white-space: nowrap; }
+.bitnums { display: grid; grid-template-columns: repeat(16, 1fr); font-size: 10px; color: var(--muted); text-align: center; }
+.attr { margin-bottom: 12px; }
+.attr .name { font-family: ui-monospace, Consolas, monospace; font-size: 12px; font-weight: 600; }
+.oamgrid { display: grid; grid-template-columns: 70px repeat(4, 1fr); gap: 2px; font-size: 11.5px; }
+.oamgrid div { padding: 4px; border-radius: 3px; background: var(--free); text-align: center; }
+.oamgrid .h { background: transparent; color: var(--muted); font-weight: 600; }
+.oamgrid .m { background: #7a3fa0; color: #fff; }
+
+/* --- Section 7: frame --- */
+.timeline { position: relative; height: 46px; display: flex; border-radius: 5px; overflow: hidden; margin: 8px 0 4px; }
+.timeline div { display: flex; align-items: center; justify-content: center; font-size: 11.5px; color: #fff; overflow: hidden; white-space: nowrap; }
+#scan { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--warn); left: 0; }
+.tl-key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>DS sprite memory, and how duality manages it</h1>
+<p class="lead">Each DS screen is drawn by its own 2D engine. To draw sprites, an engine reads three
+small hardware memories every frame: <b>OAM</b> (which sprites, where, which image), <b>sprite VRAM</b>
+(the images, as 8&times;8 tiles of palette indices) and <b>palette RAM</b> (the colours). Everything
+below is about who writes those memories, when, and why the game code never has to.</p>
+<nav class="toc">
+  <a href="#engines">1. Two engines</a><a href="#banks">2. VRAM banks</a><a href="#sim">3. Texture uploads (interactive)</a>
+  <a href="#tiles">4. Tile order and palettes</a><a href="#pipeline">5. The code path</a>
+  <a href="#oam">6. Inside OAM</a><a href="#frame">7. One frame in time</a>
+</nav>
+<p class="small" style="margin-top:10px">Layer colours used throughout:
+  <span class="chip c-scene">scene/</span> <span class="chip c-render">render/</span>
+  <span class="chip c-platform">platform/nds</span> <span class="chip c-hw">hardware</span>.
+  Only <span class="chip c-platform">platform/nds</span> touches libnds or hardware addresses.</p>
+
+<!-- ======================================================================= -->
+<h2 id="engines">1. Two screens, two engines, separate memories</h2>
+<p>The <i>main</i> engine draws the top screen (we call <code>lcdMainOnTop()</code>) and the <i>sub</i>
+engine the bottom. They are two copies of the same circuit, and each can only read <b>its own</b>
+OAM, sprite VRAM and palette. That single fact is why a texture shown on both screens must be uploaded
+twice, and why <code>Texture</code> keeps its reference counts per screen.</p>
+<div class="engines">
+  <div class="panel engine">
+    <h3>Main engine &rarr; top screen</h3>
+    <div class="screenbox">top screen, 256 &times; 192</div>
+    <div class="mem"><b>OAM</b> &nbsp;<span class="mono">0x07000000</span>, 1 KB<br>128 sprite entries &times; 8 bytes; 32 affine matrices hidden inside them (section 6).</div>
+    <div class="mem"><b>Sprite VRAM</b> &nbsp;<span class="mono">0x06400000</span><br>Whatever VRAM bank is mapped there. We map <b>bank A</b>: 128 KB of sprite images.</div>
+    <div class="mem"><b>Sprite palette</b> &nbsp;<span class="mono">0x05000200</span>, 512 bytes<br>256 colours &times; 16 bits (5 bits per channel). Index 0 = transparent.</div>
+    <div class="mem"><b>BG palette[0]</b> &nbsp;<span class="mono">0x05000000</span><br>The backdrop colour behind everything (<code>setBackdrop</code>).</div>
+  </div>
+  <div class="panel engine">
+    <h3>Sub engine &rarr; bottom screen</h3>
+    <div class="screenbox">bottom screen (touch), 256 &times; 192</div>
+    <div class="mem"><b>OAM</b> &nbsp;<span class="mono">0x07000400</span>, 1 KB<br>Its own 128 sprites and 32 matrices.</div>
+    <div class="mem"><b>Sprite VRAM</b> &nbsp;<span class="mono">0x06600000</span><br>We map <b>bank D</b>: 128 KB.</div>
+    <div class="mem"><b>Sprite palette</b> &nbsp;<span class="mono">0x05000600</span>, 512 bytes<br>Separate colours; <code>render::setPalette</code> writes the same ones to both.</div>
+    <div class="mem"><b>Background VRAM</b> &nbsp;<span class="mono">0x06200000</span><br><b>Bank C</b>, used by the debug text console (a background layer).</div>
+  </div>
+</div>
+<p class="small">The CPU sees all of these as ordinary addresses, so "uploading" is just copying bytes to an
+address. Main RAM (4 MB at <span class="mono">0x02000000</span>) is where everything else lives: the
+node tree, <code>DisplayState</code>, the scratch buffers.</p>
+
+<!-- ======================================================================= -->
+<h2 id="banks">2. VRAM is nine banks you assign to jobs</h2>
+<p>The DS has 656 KB of VRAM split into nine banks, A&ndash;I. A bank does nothing until the program
+<i>maps</i> it to a job (main sprites, sub background, 3D textures, &hellip;) by writing a control register;
+libnds wraps this as <code>vramSetBankA(VRAM_A_MAIN_SPRITE)</code> etc. Each bank only supports some jobs.
+<code>platform::init()</code> makes three assignments. Click a bank.</p>
+<div class="panel">
+  <div class="banks" id="bankStrip"></div>
+  <div class="legend">
+    <span><span class="sw" style="background:#3d6be0"></span>top-screen sprites (ours)</span>
+    <span><span class="sw" style="background:#c0632a"></span>bottom-screen sprites (ours)</span>
+    <span><span class="sw" style="background:#7b8494"></span>debug console</span>
+    <span><span class="sw" style="background:var(--free);border:1px solid var(--line)"></span>unassigned (free for later: backgrounds, 3D, extended palettes)</span>
+  </div>
+  <div id="bankInfo" class="small"></div>
+</div>
+<p class="small">Width is proportional to size. Choosing these assignments is a real design decision: when we
+add tile-map backgrounds, extended palettes or a bigger sprite budget, this map is what gets re-planned.
+The choice lives in one function, <code>platform::init()</code> in <code>duality/platform/nds/platform.cpp</code>.</p>
+
+<!-- ======================================================================= -->
+<h2 id="sim">3. Texture uploads: what happens as sprites enter and leave the tree</h2>
+<p>Below, each grid is one 128 KB sprite bank, drawn as 1024 cells of 128 bytes (the allocation unit:
+we use <i>1D mapping with 128-byte granularity</i>, because OAM's 10-bit tile field &times; 128 bytes reaches all 128 KB).
+A 32&times;32 texture at 8 bits per pixel is 1024 bytes = 8 cells. Toggle nodes in and out of the tree and
+watch <code>Texture::acquire</code> / <code>release</code> work. The allocator here is first-fit, like libnds'
+<code>oamAllocateGfx</code>.</p>
+<div class="sim">
+  <div class="panel">
+    <h3 style="margin-top:0">Scene tree (sprites)</h3>
+    <table id="nodes"><thead><tr><th>in tree</th><th>node</th><th>texture</th><th>screens</th></tr></thead><tbody></tbody></table>
+    <h3>Textures</h3>
+    <table id="texs"><thead><tr><th>texture</th><th>size</th><th>users top</th><th>users bot</th><th>handle top / bot</th></tr></thead><tbody></tbody></table>
+    <ul class="try">
+      <li>Toggle <b>bullets &times;100</b>: 100 sprites, but only 128 bytes of VRAM. VRAM is paid per <i>texture</i>; OAM is paid per <i>sprite</i>.</li>
+      <li>Set the <b>boss</b> to Both: two uploads, one per bank.</li>
+      <li>Add <b>hero</b>, then <b>boss</b>, remove <b>hero</b>, add <b>bullets</b>: the bullet reuses the hole hero left (fragmentation).</li>
+    </ul>
+  </div>
+  <div>
+    <div class="grid2">
+      <div class="panel">
+        <div><b>Bank A</b> <span class="small">top-screen sprite VRAM</span></div>
+        <div class="vram" id="vramTop"></div>
+        <div class="small" id="vramTopTxt"></div><div class="bar"><div id="vramTopBar"></div></div>
+        <div class="small" id="oamTopTxt"></div><div class="bar"><div id="oamTopBar"></div></div>
+      </div>
+      <div class="panel">
+        <div><b>Bank D</b> <span class="small">bottom-screen sprite VRAM</span></div>
+        <div class="vram" id="vramBot"></div>
+        <div class="small" id="vramBotTxt"></div><div class="bar"><div id="vramBotBar"></div></div>
+        <div class="small" id="oamBotTxt"></div><div class="bar"><div id="oamBotBar"></div></div>
+      </div>
+    </div>
+    <div class="legend" id="texLegend"></div>
+    <div class="panel" style="margin-top:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <b>What the engine did</b><button id="clearLog">clear</button></div>
+      <div id="log"></div>
+    </div>
+  </div>
+</div>
+<p class="small">The real code: <code>Sprite2D::onEnterTree</code> &rarr; <code>Texture::acquire(screen)</code> for each screen in
+<code>screens()</code> (<code>duality/scene/sprite2d.cpp</code>, <code>duality/render/texture.cpp</code>). Only the first user on a
+screen generates and uploads; only the last one frees. If a bank is full the engine stops with a clear
+"sprite VRAM full" panic instead of corrupting memory.</p>
+
+<!-- ======================================================================= -->
+<h2 id="tiles">4. What the bytes in VRAM are: tile order and palette indices</h2>
+<p>A sprite image in VRAM is <b>not</b> stored row by row. The hardware cuts it into 8&times;8 tiles and
+stores tile 0's 64 pixels, then tile 1's, and so on, left to right, top to bottom. Each pixel is one byte:
+an <i>index</i> into the palette, not a colour. The generator (<code>drawArrow</code>) draws row by row because that's
+natural; <code>Texture::toTiles</code> reorders before upload. Hover either side.</p>
+<div class="panel">
+  <div class="tiles">
+    <div>
+      <div class="small">The arrow texture as the generator draws it (32&times;32, tile grid shown)</div>
+      <canvas id="img" width="256" height="256" style="width:256px;height:256px"></canvas>
+    </div>
+    <div>
+      <div class="small">The same 1024 bytes in VRAM, one row per tile (64 bytes each)
+        &nbsp;<label><input type="checkbox" id="rowMajor"> show row-major order instead</label></div>
+      <canvas id="strip" width="512" height="256" style="width:100%;max-width:512px"></canvas>
+      <div id="readout">Hover a pixel or a byte.</div>
+    </div>
+  </div>
+  <h3>Palette RAM: indices become colours</h3>
+  <p class="small">VRAM holds only indices 0&ndash;4 here. Click a colour to change palette entry <i>i</i>:
+  every pixel with that index changes, and no VRAM is touched. That's a 2-byte write
+  (<code>render::setPalette</code>), which is why palette tricks (flashes, fades, team colours) are cheap on the DS.</p>
+  <div class="pal" id="pal"></div>
+</div>
+
+<!-- ======================================================================= -->
+<h2 id="pipeline">5. The code path, layer by layer</h2>
+<p>Two separate paths write hardware memory. The upload path runs rarely (when sprites enter or leave the
+tree); the OAM path runs every frame. Everything left of the dashed line has no libnds in it and runs in
+the PC unit tests.</p>
+
+<div class="lane">
+  <div class="lane-title">A. Upload path: once per texture per screen (sprite VRAM)</div>
+  <div class="flow">
+    <div class="step scene"><span class="who">Sprite2D::onEnterTree</span>node enters the tree, calls <code>acquire</code> per screen</div>
+    <div class="arrow">&rarr;</div>
+    <div class="step render"><span class="who">Texture::acquire</span><code>users[s]++</code>; if it was 0: run generator into <code>rowBuffer</code> (main RAM)</div>
+    <div class="arrow">&rarr;</div>
+    <div class="step render"><span class="who">Texture::toTiles</span>reorder rows &rarr; 8&times;8 tiles into <code>tileBuffer</code></div>
+    <div class="arrow">&rarr;</div>
+    <div class="step platform"><span class="who">platform::uploadTiles</span><code>oamAllocateGfx</code> finds space; <code>DC_FlushRange</code> + <code>dmaCopy</code></div>
+    <div class="arrow">&rarr;</div>
+    <div class="step hw"><span class="who">bank A / D</span>pixels in VRAM; offset returned as a <code>TileHandle</code>, stored in <code>tiles_[s]</code></div>
+  </div>
+  <div class="boundary"><b>Cache rule.</b> The ARM9 CPU writes <code>tileBuffer</code> through its data cache, so the newest bytes
+  may still be in the cache, not in RAM. DMA reads RAM directly. <code>DC_FlushRange</code> writes the cache back first.
+  melonDS doesn't emulate the cache, so forgetting this only breaks on real hardware; hence one function,
+  <code>copyToVram</code>, that always does both.</div>
+</div>
+
+<div class="lane">
+  <div class="lane-title">B. OAM path: every frame</div>
+  <div class="flow">
+    <div class="step scene"><span class="who">SceneTree</span><code>process()</code> (game logic), then <code>propagate()</code>: global transforms, visibility</div>
+    <div class="arrow">&rarr;</div>
+    <div class="step render"><span class="who">Renderer::build</span>collect visible sprites, sort by z, pick screen, invert matrices, share them</div>
+    <div class="arrow">&rarr;</div>
+    <div class="step render"><span class="who">DisplayState</span>plain data in main RAM: per screen, sprites[128] + matrices[32]</div>
+    <div class="arrow">&rarr;</div>
+    <div class="step platform"><span class="who">platform::present</span><code>oamSet</code> into libnds' RAM copy; wait for VBlank; <code>oamUpdate</code></div>
+    <div class="arrow">&rarr;</div>
+    <div class="step hw"><span class="who">OAM</span>1 KB per engine, copied while the screen isn't being drawn</div>
+  </div>
+  <div class="boundary">The link between the paths is the <code>TileHandle</code>: the renderer copies
+  <code>texture-&gt;tiles(screen)</code> into each <code>OamEntry</code>, which becomes OAM's tile-index field. OAM says
+  "draw the image at offset N"; the upload path is what put an image there.</div>
+</div>
+
+<div class="lane">
+  <div class="lane-title">C. Palette path: when the game sets colours</div>
+  <div class="flow">
+    <div class="step"><span class="who">game: ready()</span><code>render::setPalette(1, PALETTE, 4)</code></div>
+    <div class="arrow">&rarr;</div>
+    <div class="step render"><span class="who">render::setPalette</span>same colours for both screens</div>
+    <div class="arrow">&rarr;</div>
+    <div class="step platform"><span class="who">platform::setSpritePalette</span>16-bit CPU writes (no DMA, so no cache issue)</div>
+    <div class="arrow">&rarr;</div>
+    <div class="step hw"><span class="who">palette RAM</span>main and sub sprite palettes</div>
+  </div>
+</div>
+
+<h3>What each layer knows</h3>
+<table>
+  <tr><th>Layer</th><th>Knows about</th><th>Does not know about</th></tr>
+  <tr><td><span class="chip" style="background:var(--muted)">game</span></td><td>Textures by name and generator, sprites, screens, z, palette colours</td><td>VRAM, OAM, banks, tiles, DMA, matrices</td></tr>
+  <tr><td><span class="chip c-scene">scene/</span></td><td>When a sprite enters/leaves the tree, so when to acquire/release</td><td>Where or how pixels are stored</td></tr>
+  <tr><td><span class="chip c-render">render/</span></td><td>Reference counts, tile order, sprite limits (128/32), double size, matrix maths</td><td>Addresses, libnds, the cache</td></tr>
+  <tr><td><span class="chip c-platform">platform/nds</span></td><td>Bank mapping, the allocator, DMA + cache flush, OAM bit layout, VBlank</td><td>Nodes, scenes, why a sprite exists</td></tr>
+</table>
+
+<!-- ======================================================================= -->
+<h2 id="oam">6. Inside OAM: what <code>present()</code> writes</h2>
+<p>Each of the 128 entries is four 16-bit words. The first three describe a sprite. The fourth word of
+every entry is not part of the sprite: four consecutive entries' fourth words together form one affine
+matrix (pa, pb, pc, pd). That's why there are exactly 128 / 4 = 32 matrices. Our <code>OamEntry</code>
+fields are on the right.</p>
+<div class="grid2">
+  <div class="panel" id="oamBits"></div>
+  <div class="panel">
+    <table>
+      <tr><th><code>OamEntry</code> field</th><th>becomes</th></tr>
+      <tr><td><code>y</code></td><td>attr0 bits 0&ndash;7 (8 bits: wraps at 256)</td></tr>
+      <tr><td><code>x</code></td><td>attr1 bits 0&ndash;8 (9 bits: wraps at 512)</td></tr>
+      <tr><td><code>matrix</code> (&minus;1 = none)</td><td>attr0 bit 8 (affine on) + attr1 bits 9&ndash;13 (which of 32)</td></tr>
+      <tr><td><code>doubleSize</code></td><td>attr0 bit 9</td></tr>
+      <tr><td><code>width</code>, <code>height</code></td><td>shape (attr0 14&ndash;15) + size (attr1 14&ndash;15)</td></tr>
+      <tr><td><code>tiles</code> (TileHandle)</td><td>attr2 bits 0&ndash;9: offset in 128-byte units</td></tr>
+      <tr><td>(always 256-colour)</td><td>attr0 bit 13</td></tr>
+    </table>
+    <h3>Where the 32 matrices live</h3>
+    <div class="oamgrid" id="oamGrid"></div>
+    <p class="small">libnds' <code>oamAffineTransformation</code> takes the matrix by columns, (pa, pc, pb, pd), which caused the
+    mirrored rotation bug we hit; <code>present()</code> is the one place that knows this.</p>
+  </div>
+</div>
+
+<!-- ======================================================================= -->
+<h2 id="frame">7. One frame in time</h2>
+<p>The display draws 263 scanlines per frame at 59.83 Hz: 192 visible lines, then 71 lines of VBlank in
+which nothing is drawn. The engines read OAM while drawing, so OAM is only changed during VBlank. Our
+whole loop fits inside VBlank with time to spare (the demo measures about 10% of a frame).</p>
+<div class="panel">
+  <div class="timeline" id="tl">
+    <div style="flex:192;background:#3b4a6b">lines 0&ndash;191: screen being drawn; CPU waits in <code style="background:none;color:#fff">swiWaitForVBlank</code></div>
+    <div style="flex:2;background:#7a3fa0" title="oamUpdate: copy 1 KB to each OAM"></div>
+    <div style="flex:26;background:#2f7d6d">game frame</div>
+    <div style="flex:43;background:#6b5a8e">VBlank, idle</div>
+    <div id="scan"></div>
+  </div>
+  <div class="tl-key">
+    <span><span class="sw" style="background:#7a3fa0"></span>line 192: <code>oamUpdate</code> (OAM copy)</span>
+    <span><span class="sw" style="background:#2f7d6d"></span>input, process, propagate, renderer.build, oamSet (~26 lines &asymp; 10%)</span>
+    <span><span class="sw" style="background:#6b5a8e"></span>rest of VBlank</span>
+    <span class="small">Red line: current scanline, slowed down 30&times;.</span>
+  </div>
+  <p class="small" style="margin-top:8px">Texture uploads (path A) happen inside "game frame", when a scene builds its tree.
+  They write VRAM outside VBlank, which is fine as long as nothing on screen is using the bytes being
+  written: a texture is uploaded <i>before</i> any sprite refers to it, and freed only <i>after</i> the last one is gone.
+  If the game frame grows past VBlank, frames are repeated (the game slows down) rather than torn.</p>
+</div>
+
+</main>
+<script>
+"use strict";
+// --------------------------------------------------------------------- banks
+const BANKS = [
+  { id: "A", kb: 128, cls: "used-top", use: "Main engine sprites (top screen)", call: "vramSetBankA(VRAM_A_MAIN_SPRITE)",
+    can: "main BG, main sprites, 3D textures, or CPU-only (LCDC)" },
+  { id: "B", kb: 128, cls: "unused", use: "Unassigned", can: "main BG, main sprites, 3D textures, LCDC. A second 128 KB for top-screen sprites if we ever need it." },
+  { id: "C", kb: 128, cls: "used-con", use: "Sub engine background: the debug text console", call: "consoleDemoInit()",
+    can: "main BG, sub BG, 3D textures, ARM7 memory, LCDC" },
+  { id: "D", kb: 128, cls: "used-bot", use: "Sub engine sprites (bottom screen)", call: "vramSetBankD(VRAM_D_SUB_SPRITE)",
+    can: "main BG, sub sprites, 3D textures, ARM7 memory, LCDC. The only 128 KB bank the sub engine can use for sprites." },
+  { id: "E", kb: 64, cls: "unused", use: "Unassigned", can: "main BG, main sprites, 3D texture palettes, main BG extended palettes" },
+  { id: "F", kb: 16, cls: "unused", use: "Unassigned", can: "main BG/sprites, texture palettes, main extended palettes" },
+  { id: "G", kb: 16, cls: "unused", use: "Unassigned", can: "main BG/sprites, texture palettes, main extended palettes" },
+  { id: "H", kb: 32, cls: "unused", use: "Unassigned", can: "sub BG, sub BG extended palettes" },
+  { id: "I", kb: 16, cls: "unused", use: "Unassigned", can: "sub BG, sub sprites, sub sprite extended palettes (16 palettes of 256 colours)" },
+];
+(function () {
+  const el = document.getElementById("bankStrip"), info = document.getElementById("bankInfo");
+  function show(b, div) {
+    el.querySelectorAll(".bank").forEach(d => d.classList.remove("sel"));
+    div.classList.add("sel");
+    info.innerHTML = `<b style="color:var(--ink)">Bank ${b.id}</b>, ${b.kb} KB. <b style="color:var(--ink)">Now:</b> ${b.use}` +
+      (b.call ? ` &mdash; set by <code>${b.call}</code> in <code>platform::init()</code>.` : ".") +
+      `<br><b style="color:var(--ink)">Can be mapped as:</b> ${b.can}.`;
+  }
+  BANKS.forEach((b, i) => {
+    const d = document.createElement("div");
+    d.className = "bank " + b.cls; d.style.flex = b.kb;
+    d.innerHTML = `<b>${b.id}</b>${b.kb} KB`;
+    d.onclick = () => show(b, d);
+    el.appendChild(d);
+    if (i === 0) show(b, d);
+  });
+})();
+
+// ----------------------------------------------------------------- simulator
+const CELL = 128, CELLS = 1024;
+const TEX = {
+  arrow:  { w: 32, h: 32, color: "#e0b21a" },
+  block:  { w: 8,  h: 8,  color: "#36b5e5" },
+  bullet: { w: 8,  h: 8,  color: "#d84a8a" },
+  hero:   { w: 32, h: 64, color: "#3fae5a" },
+  boss:   { w: 64, h: 64, color: "#8a5cf0" },
+};
+for (const k in TEX) TEX[k].users = [0, 0], TEX[k].handle = [-1, -1];
+const SCREENS = ["Top", "Bottom"];
+const NODES = [
+  { name: "sun", tex: "arrow", n: 1, scr: "Top", on: true },
+  { name: "moon", tex: "arrow", n: 1, scr: "Top", on: true },
+  { name: "ring ×8", tex: "block", n: 8, scr: "Top", on: true },
+  { name: "cursor", tex: "arrow", n: 1, scr: "Bottom", on: true },
+  { name: "bullets ×100", tex: "bullet", n: 100, scr: "Top", on: false },
+  { name: "hero", tex: "hero", n: 1, scr: "Top", on: false },
+  { name: "boss", tex: "boss", n: 1, scr: "Top", on: false },
+];
+const bank = [new Array(CELLS).fill(null), new Array(CELLS).fill(null)];
+const logEl = document.getElementById("log");
+function log(cls, text) { const d = document.createElement("div"); d.className = cls; d.textContent = text; logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight; }
+const includes = (scr, s) => scr === "Both" || scr === SCREENS[s];
+const bytesOf = t => TEX[t].w * TEX[t].h;
+const cellsOf = t => Math.ceil(bytesOf(t) / CELL);
+
+function allocate(s, t) {
+  const need = cellsOf(t), b = bank[s];
+  for (let i = 0; i + need <= CELLS; i++) {
+    let ok = true;
+    for (let j = 0; j < need; j++) if (b[i + j]) { ok = false; i += j; break; }
+    if (ok) { for (let j = 0; j < need; j++) b[i + j] = t; return i; }
+  }
+  return -1;
+}
+function acquire(t, s, k) {
+  const T = TEX[t], old = T.users[s];
+  T.users[s] += k;
+  const where = `users[${SCREENS[s]}] ${old}→${T.users[s]}`;
+  if (old > 0) { log("nop", `  ${t}.acquire(${SCREENS[s]}) ${where}: already in VRAM, nothing to do`); return; }
+  const off = allocate(s, t);
+  if (off < 0) { log("er", `  ${t}.acquire(${SCREENS[s]}): PANIC "sprite VRAM full (${SCREENS[s].toLowerCase()} screen): can't fit ${T.w}x${T.h}"`); T.users[s] = old; return false; }
+  T.handle[s] = off;
+  const pad = cellsOf(t) * CELL - bytesOf(t);
+  log("up", `  ${t}.acquire(${SCREENS[s]}) ${where}: generate ${T.w}x${T.h} → toTiles → uploadTiles: ` +
+    `${bytesOf(t)} B at offset ${off} (×128 B)` + (pad ? `, ${pad} B unused padding (128-byte cells)` : ""));
+  return true;
+}
+function release(t, s, k) {
+  const T = TEX[t], old = T.users[s];
+  T.users[s] -= k;
+  const where = `users[${SCREENS[s]}] ${old}→${T.users[s]}`;
+  if (T.users[s] > 0) { log("nop", `  ${t}.release(${SCREENS[s]}) ${where}: still used, keep it`); return; }
+  for (let i = 0; i < CELLS; i++) if (bank[s][i] === t) bank[s][i] = null;
+  log("fr", `  ${t}.release(${SCREENS[s]}) ${where}: last user gone → freeTiles(offset ${T.handle[s]})`);
+  T.handle[s] = -1;
+}
+function enter(node) {
+  log("ev", `${node.name} enters the tree → Sprite2D::onEnterTree`);
+  const done = [];
+  for (let s = 0; s < 2; s++) if (includes(node.scr, s)) {
+    if (acquire(node.tex, s, node.n) === false) { done.forEach(d => release(node.tex, d, node.n)); return false; }
+    done.push(s);
+  }
+  return true;
+}
+function exit(node) {
+  log("ev", `${node.name} leaves the tree → Sprite2D::onExitTree`);
+  for (let s = 0; s < 2; s++) if (includes(node.scr, s)) release(node.tex, s, node.n);
+}
+
+const cellEls = [[], []];
+function buildGrid(id, s) {
+  const g = document.getElementById(id);
+  for (let i = 0; i < CELLS; i++) { const d = document.createElement("div"); g.appendChild(d); cellEls[s].push(d); }
+}
+buildGrid("vramTop", 0); buildGrid("vramBot", 1);
+
+function render() {
+  for (let s = 0; s < 2; s++) {
+    let used = 0;
+    for (let i = 0; i < CELLS; i++) {
+      const t = bank[s][i];
+      cellEls[s][i].style.background = t ? TEX[t].color : "";
+      cellEls[s][i].title = t ? `${t} (offset ${TEX[t].handle[s]})` : `free (offset ${i})`;
+      if (t) used++;
+    }
+    const sp = NODES.reduce((a, n) => a + (n.on && includes(n.scr, s) ? n.n : 0), 0);
+    const k = s ? "Bot" : "Top";
+    document.getElementById(`vram${k}Txt`).textContent = `VRAM: ${(used * CELL / 1024).toFixed(1)} of 128 KB (${used}/1024 cells)`;
+    document.getElementById(`vram${k}Bar`).style.width = (used / CELLS * 100) + "%";
+    document.getElementById(`oam${k}Txt`).textContent = `OAM: ${sp} of 128 sprites` + (sp > 128 ? ` (renderer drops ${sp - 128})` : "");
+    const ob = document.getElementById(`oam${k}Bar`);
+    ob.style.width = Math.min(100, sp / 128 * 100) + "%";
+    ob.style.background = sp > 128 ? "var(--warn)" : "var(--accent)";
+  }
+  const tb = document.querySelector("#texs tbody"); tb.innerHTML = "";
+  for (const t in TEX) {
+    const T = TEX[t], h = s => T.handle[s] < 0 ? "–" : T.handle[s];
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><span class="sw" style="background:${T.color}"></span>${t}</td><td>${T.w}×${T.h}</td>` +
+      `<td>${T.users[0]}</td><td>${T.users[1]}</td><td class="mono">${h(0)} / ${h(1)}</td>`;
+    tb.appendChild(tr);
+  }
+}
+function buildNodes() {
+  const tb = document.querySelector("#nodes tbody");
+  NODES.forEach(node => {
+    const tr = document.createElement("tr");
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = node.on;
+    const sel = document.createElement("select");
+    ["Top", "Bottom", "Both"].forEach(v => { const o = document.createElement("option"); o.value = o.textContent = v; sel.appendChild(o); });
+    sel.value = node.scr;
+    cb.onchange = () => {
+      if (cb.checked) { if (enter(node)) node.on = true; else cb.checked = false; }
+      else { exit(node); node.on = false; }
+      render();
+    };
+    sel.onchange = () => {
+      const prev = node.scr;
+      if (!node.on) { node.scr = sel.value; return; }
+      log("ev", `${node.name}.setScreens(${sel.value}) while in the tree → release old screens, acquire new`);
+      for (let s = 0; s < 2; s++) if (includes(prev, s)) release(node.tex, s, node.n);
+      node.scr = sel.value;
+      for (let s = 0; s < 2; s++) if (includes(node.scr, s)) acquire(node.tex, s, node.n);
+      render();
+    };
+    const td = i => { const c = document.createElement("td"); tr.appendChild(c); return c; };
+    td().appendChild(cb);
+    td().textContent = node.name;
+    td().innerHTML = `<span class="sw" style="background:${TEX[node.tex].color}"></span>${node.tex}`;
+    td().appendChild(sel);
+    tb.appendChild(tr);
+  });
+  const lg = document.getElementById("texLegend");
+  for (const t in TEX) lg.innerHTML += `<span><span class="sw" style="background:${TEX[t].color}"></span>${t} ${TEX[t].w}×${TEX[t].h} = ${bytesOf(t)} B = ${cellsOf(t)} cell${cellsOf(t) > 1 ? "s" : ""}</span>`;
+}
+buildNodes();
+log("nop", "Scene built (the node_tree demo):");
+NODES.filter(n => n.on).forEach(enter);
+render();
+document.getElementById("clearLog").onclick = () => { logEl.innerHTML = ""; };
+
+// --------------------------------------------------------------------- tiles
+const rgb15 = (r, g, b) => `rgb(${Math.round(r * 255 / 31)},${Math.round(g * 255 / 31)},${Math.round(b * 255 / 31)})`;
+const palette = [null, rgb15(31, 26, 4), rgb15(28, 12, 4), rgb15(10, 12, 18), rgb15(12, 26, 31)];
+const palNames = ["0 clear", "1 TIP", "2 SHAFT", "3 FRAME", "4 RING"];
+const ALT = ["#ff4d4d", "#4dff88", "#4da6ff", "#ffffff", "#ff9ff3", "#ffd24d"];
+const W = 32, H = 32, px = new Uint8Array(W * H);
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  let v = 0;
+  if (x === 0 || y === 0 || x === W - 1 || y === H - 1) v = 3;
+  else if (y >= 3 && y < 20 && Math.abs(2 * x - 31) <= y - 3) v = 1;
+  else if (y >= 20 && y < 29 && x >= 13 && x <= 18) v = 2;
+  px[y * W + x] = v;
+}
+const tileIndex = (x, y) => Math.floor(y / 8) * (W / 8) + Math.floor(x / 8);
+const byteOf = (x, y) => tileIndex(x, y) * 64 + (y % 8) * 8 + (x % 8);
+const pixelOfByte = b => { const t = b >> 6, r = b & 63; return { x: (t % 4) * 8 + (r % 8), y: (t >> 2) * 8 + (r >> 3) }; };
+const img = document.getElementById("img"), ic = img.getContext("2d");
+const strip = document.getElementById("strip"), sc = strip.getContext("2d");
+const readout = document.getElementById("readout"), rowMajorBox = document.getElementById("rowMajor");
+const BW = 8, BH = 16; // byte cell size in strip canvas (64 x 16 cells)
+let hl = null;
+function colorOf(v) { return v === 0 ? "#0f1424" : palette[v]; }
+function draw() {
+  ic.clearRect(0, 0, 256, 256);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { ic.fillStyle = colorOf(px[y * W + x]); ic.fillRect(x * 8, y * 8, 8, 8); }
+  ic.strokeStyle = "rgba(255,255,255,0.35)"; ic.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) { ic.beginPath(); ic.moveTo(i * 64 + 0.5, 0); ic.lineTo(i * 64 + 0.5, 256); ic.stroke(); ic.beginPath(); ic.moveTo(0, i * 64 + 0.5); ic.lineTo(256, i * 64 + 0.5); ic.stroke(); }
+  ic.fillStyle = "rgba(255,255,255,0.7)"; ic.font = "11px system-ui";
+  for (let t = 0; t < 16; t++) ic.fillText("tile " + t, (t % 4) * 64 + 4, (t >> 2) * 64 + 13);
+  const rm = rowMajorBox.checked;
+  for (let b = 0; b < 1024; b++) {
+    let v;
+    if (rm) v = px[b]; else { const p = pixelOfByte(b); v = px[p.y * W + p.x]; }
+    sc.fillStyle = colorOf(v); sc.fillRect((b % 64) * BW, (b >> 6) * BH, BW, BH);
+  }
+  sc.strokeStyle = "rgba(255,255,255,0.25)";
+  for (let r = 1; r < 16; r++) { sc.beginPath(); sc.moveTo(0, r * BH + 0.5); sc.lineTo(512, r * BH + 0.5); sc.stroke(); }
+  if (hl) {
+    ic.strokeStyle = "#ff3b3b"; ic.lineWidth = 2; ic.strokeRect(hl.x * 8 + 1, hl.y * 8 + 1, 6, 6);
+    ic.strokeStyle = "#ffffff"; ic.lineWidth = 1; const t = tileIndex(hl.x, hl.y);
+    ic.strokeRect((t % 4) * 64 + 1.5, (t >> 2) * 64 + 1.5, 61, 61);
+    const b = rm ? hl.y * W + hl.x : byteOf(hl.x, hl.y);
+    sc.strokeStyle = "#ff3b3b"; sc.lineWidth = 2; sc.strokeRect((b % 64) * BW + 1, (b >> 6) * BH + 1, BW - 2, BH - 2);
+  }
+}
+function describe(x, y) {
+  const v = px[y * W + x], t = tileIndex(x, y), b = byteOf(x, y);
+  readout.textContent =
+    `pixel (${x}, ${y})  holds palette index ${v} (${palNames[v]})\n` +
+    `tile  = (y/8)*4 + x/8           = ${Math.floor(y / 8)}*4 + ${Math.floor(x / 8)} = ${t}\n` +
+    `byte  = tile*64 + (y%8)*8 + x%8 = ${t}*64 + ${y % 8}*8 + ${x % 8} = ${b}   (VRAM order)\n` +
+    `row-major position y*32 + x would be ${y * W + x}`;
+}
+img.addEventListener("mousemove", e => {
+  const r = img.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) / r.width * 32), y = Math.floor((e.clientY - r.top) / r.height * 32);
+  if (x < 0 || y < 0 || x >= 32 || y >= 32) return;
+  hl = { x, y }; describe(x, y); draw();
+});
+strip.addEventListener("mousemove", e => {
+  const r = strip.getBoundingClientRect();
+  const c = Math.floor((e.clientX - r.left) / r.width * 64), row = Math.floor((e.clientY - r.top) / r.height * 16);
+  if (c < 0 || row < 0 || c >= 64 || row >= 16) return;
+  const b = row * 64 + c;
+  const p = rowMajorBox.checked ? { x: b % 32, y: b >> 5 } : pixelOfByte(b);
+  hl = p; describe(p.x, p.y); draw();
+});
+rowMajorBox.onchange = draw;
+const palEl = document.getElementById("pal");
+const altIdx = [0, 0, 0, 0, 0];
+function buildPal() {
+  palEl.innerHTML = "";
+  palette.forEach((c, i) => {
+    const bt = document.createElement("button");
+    bt.style.background = i === 0 ? "repeating-conic-gradient(#888 0 25%, #ccc 0 50%) 0 0/10px 10px" : c;
+    bt.textContent = palNames[i];
+    if (i === 0) { bt.disabled = true; bt.title = "index 0 is always transparent"; bt.style.cursor = "default"; }
+    else bt.onclick = () => { palette[i] = ALT[altIdx[i]++ % ALT.length]; buildPal(); draw(); };
+    palEl.appendChild(bt);
+  });
+}
+buildPal(); draw();
+
+// ---------------------------------------------------------------------- OAM
+(function () {
+  const C = { y: "#3d6be0", x: "#3d6be0", aff: "#7a3fa0", ds: "#7a3fa0", mat: "#7a3fa0", shape: "#2f7d6d", size: "#2f7d6d",
+    tile: "#c0632a", other: "#8a8f99", col: "#a08a2a" };
+  const ATTRS = [
+    { name: "attr0", f: [["shape", 14, 15, "shape"], ["256c", 13, 13, "col"], ["mosaic", 12, 12, "other"], ["mode", 10, 11, "other"], ["dbl", 9, 9, "ds"], ["aff", 8, 8, "aff"], ["y", 0, 7, "y"]] },
+    { name: "attr1", f: [["size", 14, 15, "size"], ["matrix (0–31)", 9, 13, "mat"], ["x", 0, 8, "x"]] },
+    { name: "attr2", f: [["pal", 12, 15, "other"], ["prio", 10, 11, "other"], ["tile index", 0, 9, "tile"]] },
+    { name: "attr3", f: [["one matrix value (pa, pb, pc or pd), see right", 0, 15, "mat"]] },
+  ];
+  const root = document.getElementById("oamBits");
+  root.innerHTML = '<div class="small" style="margin-bottom:8px">One OAM entry (8 bytes). Bit 15 on the left.</div>';
+  ATTRS.forEach(a => {
+    const box = document.createElement("div"); box.className = "attr";
+    box.innerHTML = `<div class="name">${a.name}</div>`;
+    const bits = document.createElement("div"); bits.className = "bits";
+    a.f.forEach(([label, lo, hi, k]) => {
+      const d = document.createElement("div");
+      d.style.gridColumn = `${16 - hi} / ${17 - lo}`; d.style.background = C[k]; d.textContent = label; d.title = `${label}: bits ${lo}–${hi}`;
+      bits.appendChild(d);
+    });
+    box.appendChild(bits);
+    const nums = document.createElement("div"); nums.className = "bitnums";
+    for (let i = 15; i >= 0; i--) nums.innerHTML += `<span>${i}</span>`;
+    box.appendChild(nums);
+    root.appendChild(box);
+  });
+  const g = document.getElementById("oamGrid");
+  g.innerHTML = '<div class="h">entry</div><div class="h">attr0</div><div class="h">attr1</div><div class="h">attr2</div><div class="h">attr3</div>';
+  const names = ["pa", "pb", "pc", "pd"];
+  for (let e = 0; e < 9; e++) {
+    if (e === 8) { g.innerHTML += '<div class="h">…</div><div></div><div></div><div></div><div class="m">… up to matrix 31 (entries 124–127)</div>'; break; }
+    g.innerHTML += `<div class="h">${e}</div><div>sprite ${e}</div><div>sprite ${e}</div><div>sprite ${e}</div><div class="m">matrix ${e >> 2}.${names[e % 4]}</div>`;
+  }
+})();
+
+// --------------------------------------------------------------------- frame
+(function () {
+  const scan = document.getElementById("scan"), LINES = 263, SLOW = 30, FRAME_MS = 1000 / 59.83 * SLOW;
+  const t0 = performance.now();
+  function tick(now) {
+    const line = ((now - t0) / FRAME_MS * LINES) % LINES;
+    scan.style.left = (line / LINES * 100) + "%";
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

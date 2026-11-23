@@ -72,8 +72,8 @@ void drawBlock(Canvas &c)
             c.set(x, y, (y == 1 && (x == 3 || x == 4)) ? CLEAR : RING);
 }
 
-Texture arrowTexture{"arrow", 32, 32, drawArrow};
-Texture blockTexture{"block", 8, 8, drawBlock};
+Texture arrowTexture = Texture::procedural("arrow", 32, 32, drawArrow);
+Texture blockTexture = Texture::procedural("block", 8, 8, drawBlock);
 
 // ---------------------------------------------------------------------------
 // The scene

@@ -34,3 +34,7 @@ can't compile C++20). Emulators live next to the repo: `..\melonDS.exe`, `..\DeS
   (the `ENTRIES` list); add one when introducing a new feature.
 - Engine macros use the `DL_` prefix; includes are written `"duality/..."`.
 - Never claim a visual result without checking it in melonDS (a window screenshot works).
+- **Complex hardware or architecture gets a visual walkthrough** in `docs/` (a self-contained,
+  interactive HTML page, like [docs/ds-video.html](docs/ds-video.html)): what the hardware does,
+  how the engine abstracts it, which layer owns what, and a small simulation where it helps.
+  Link it from the relevant section of architecture.md and keep it in sync when the design changes.
