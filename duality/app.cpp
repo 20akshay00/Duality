@@ -2,6 +2,7 @@
 
 #include "duality/core/input.h"
 #include "duality/platform/platform.h"
+#include "duality/scene/registry.h"
 
 namespace app {
 
@@ -21,6 +22,7 @@ int cpuPercent() { return cpuPercent_; }
 void run(Node &root)
 {
     platform::init();    // hardware first: textures upload as sprites enter the tree
+    registry::verify();  // duplicate type/property IDs stop here, with names
     tree_.setRoot(root); // root and its subtree enter the tree: ready() runs here
 
     while (true)

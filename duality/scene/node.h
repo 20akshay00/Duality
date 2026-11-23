@@ -28,9 +28,9 @@
 #pragma once
 
 #include "duality/core/math/transform.h"
+#include "duality/scene/registry.h"
 
-class SceneTree; // forward declarations: we only need the names here, not the definitions
-class Sprite2D;
+class SceneTree; // forward declaration: we only need the name here, not the definition
 
 // What a node passes down to its children in the per-frame propagation pass:
 // the global transform at this point in the tree, and whether things here are
@@ -43,6 +43,8 @@ struct InheritedState
 
 class Node
 {
+    friend struct DlTypeDef_Node; // Node's registry entry (node.cpp); subclasses use DL_NODE
+
 public:
     Node() = default;
     virtual ~Node();
@@ -58,9 +60,34 @@ public:
     virtual void process() {}     // every frame; parents before children
     virtual void onExitTree() {}  // every time it leaves the tree; children before parents
 
-    // Type check without RTTI (which the DS build disables): Sprite2D returns
-    // itself, everything else nullptr. Lets the renderer find sprites cheaply.
-    virtual const Sprite2D *asSprite2D() const { return nullptr; }
+    // --- Type (see registry.h) ----------------------------------------------------
+
+    static const TypeInfo TYPE;
+    virtual const TypeInfo &type() const { return TYPE; } // the most derived registered type
+
+    // Type checks without RTTI (which the DS build disables): walks the chain of
+    // registered base types. as<T>() returns nullptr if this isn't a T.
+    template <class T> bool is() const { return type().inherits(T::TYPE); }
+    template <class T> T *as() { return is<T>() ? static_cast<T *>(this) : nullptr; }
+    template <class T> const T *as() const { return is<T>() ? static_cast<const T *>(this) : nullptr; }
+
+    // --- Name and lookup -----------------------------------------------------------
+
+    // The name is not copied: it must outlive the node (a string literal, or the
+    // scene data the node was loaded from).
+    const char *name() const { return name_ ? name_ : ""; }
+    void setName(const char *name) { name_ = name; }
+
+    // Paths are relative to this node: "sun", "sun/moon"; ".." is the parent.
+    Node *findChild(const char *name, int length = -1) const; // nullptr if missing
+    Node *findNode(const char *path) const;                    // nullptr if missing
+
+    // Like findNode, but a missing node or one of the wrong type is a bug:
+    // it stops with a message naming this node, the path and what went wrong.
+    template <class T> T *getNode(const char *path) const
+    {
+        return static_cast<T *>(getNodeChecked(path, T::TYPE));
+    }
 
     // --- Tree structure ---------------------------------------------------------
 
@@ -106,7 +133,9 @@ private:
 
     void enterTree(SceneTree &tree);
     void exitTree();
+    Node *getNodeChecked(const char *path, const TypeInfo &type) const;
 
+    const char *name_ = nullptr;
     Node *parent_ = nullptr;
     Node *firstChild_ = nullptr;
     Node *lastChild_ = nullptr;

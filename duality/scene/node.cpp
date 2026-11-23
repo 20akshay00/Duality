@@ -2,6 +2,86 @@
 
 #include "duality/core/assert.h"
 
+#include <cstring>
+
+DL_TYPE(Node); // no properties; every node's name is stored with it, not as a property
+
+// --- Name and lookup -------------------------------------------------------------
+
+Node *Node::findChild(const char *name, int length) const
+{
+    if (length < 0)
+        length = int(std::strlen(name));
+    for (Node &child : children())
+    {
+        const char *n = child.name();
+        if (int(std::strlen(n)) == length && std::memcmp(n, name, size_t(length)) == 0)
+            return &child;
+    }
+    return nullptr;
+}
+
+namespace {
+
+// One step of a path: "." stays, ".." goes up, anything else is a child's name.
+// Returns the next node (nullptr if missing) and advances `path` past the segment.
+Node *step(Node *node, const char *&path, int &length)
+{
+    const char *end = path;
+    while (*end && *end != '/')
+        end++;
+    length = int(end - path);
+
+    Node *next = node;
+    if (length == 2 && path[0] == '.' && path[1] == '.')
+        next = node->parent();
+    else if (length > 0 && !(length == 1 && path[0] == '.'))
+        next = node->findChild(path, length);
+    return next;
+}
+
+} // namespace
+
+Node *Node::findNode(const char *path) const
+{
+    // The tree's nodes aren't owned by this one, so a const node can hand out
+    // non-const pointers to others (as children() does).
+    Node *node = const_cast<Node *>(this);
+    while (*path && node)
+    {
+        int length;
+        node = step(node, path, length);
+        path += length;
+        if (*path == '/')
+            path++;
+    }
+    return node;
+}
+
+Node *Node::getNodeChecked(const char *path, const TypeInfo &type) const
+{
+    Node *node = const_cast<Node *>(this);
+    const char *rest = path;
+    while (*rest)
+    {
+        int length;
+        Node *next = step(node, rest, length);
+        if (!next)
+            DL_PANIC("node '%s': getNode(\"%s\"): '%s' has no %s '%.*s'", name(), path,
+                     node->name(), length == 2 && rest[0] == '.' ? "parent" : "child", length, rest);
+        node = next;
+        rest += length;
+        if (*rest == '/')
+            rest++;
+    }
+    if (!node->type().inherits(type))
+        DL_PANIC("node '%s': getNode<%s>(\"%s\"): '%s' is a %s, not a %s", name(), type.name, path,
+                 node->name(), node->type().name, type.name);
+    return node;
+}
+
+// --- Tree structure ----------------------------------------------------------------
+
 Node::~Node()
 {
     // Children are owned elsewhere: unlink them rather than destroy them.

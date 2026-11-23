@@ -348,6 +348,47 @@ catch (const test::Panic &) { panicked = true; }`,
     where: ["tests/main.cpp"] },
 
   // --- Memory and low level ------------------------------------------------
+  { name: "Pointers to members (&Class::member, obj.*p)", since: "C++98", cat: "Classes",
+    summary: "&Bow::arrows is not an address in memory but an offset-like handle to 'the arrows member of any Bow'. Apply it to an object with obj.*p (or ptr->*p). Pointers to member functions work the same way: (obj.*setter)(value). The registry stores one per property so it can read and write fields by name.",
+    julia: "Like getfield(obj, :arrows) with the field symbol fixed at compile time.",
+    code: `int Bow::*p = &Bow::arrows;     // which member
+bow.*p = 3;                       // same as bow.arrows = 3
+void (Sprite2D::*set)(Texture*) = &Sprite2D::setTexture;
+(sprite.*set)(&arrow);`,
+    where: ["duality/scene/registry.h"] },
+  { name: "auto template parameters (template <auto V>)", since: "C++17", cat: "Templates",
+    summary: "A template parameter that is a compile-time value of any type, deduced from the argument. The registry passes member pointers this way, so the compiler generates one tiny, fully specialised set/get function per property (no run-time lookup).",
+    code: `template <class T, auto Member>
+void setField(Node &n, const void *v) { store(static_cast<T&>(n).*Member, v); }
+&setField<Bow, &Bow::arrows>     // a plain function pointer`,
+    where: ["duality/scene/registry.h"] },
+  { name: "Type traits (<type_traits>)", since: "C++11", cat: "Templates",
+    summary: "Compile-time questions and transformations on types: std::is_same_v<A, B>, std::is_enum_v<T>, std::is_integral_v<T>, std::is_default_constructible_v<T>, std::remove_cvref_t<T> (strip const and &). Combined with if constexpr, they choose code per type: here, which PropType a member maps to.",
+    julia: "Like dispatching on types, or isa / T <: Integer checks that the compiler folds away.",
+    code: `if constexpr (std::is_enum_v<V>)      return PropType::Enum;
+else if constexpr (std::is_same_v<V, fx12>) return PropType::Fx12;
+else static_assert(alwaysFalse<V>, "unsupported");`,
+    where: ["duality/scene/registry.h"] },
+  { name: "decltype and std::declval", since: "C++11", cat: "Templates",
+    summary: "decltype(expr) is the type an expression would have, without evaluating it. std::declval<T>() pretends to produce a T inside such unevaluated expressions (it may not be called for real). Together: 'the type of member Member of a T', or 'the return type of this getter'.",
+    code: `using V = std::remove_cvref_t<decltype(std::declval<T&>().*Member)>;
+using R = decltype((std::declval<const T&>().*Getter)());`,
+    where: ["duality/scene/registry.h"] },
+  { name: "constinit", since: "C++20", cat: "Compile time",
+    summary: "Requires a global to be initialised at compile time (else a compile error). Solves the 'static initialisation order' problem: objects in different .cpp files are constructed before main() in an unspecified order, so a list head that registrars append to must already be valid before any of them runs.",
+    code: `constinit const Registrar *head = nullptr;   // valid before any constructor runs`,
+    where: ["duality/scene/registry.cpp"] },
+  { name: "__VA_OPT__", since: "C++20", cat: "Macros",
+    summary: "Inside a variadic macro, __VA_OPT__(x) expands to x only if the macro was given extra arguments. Used to put a comma before the end marker only when the property list isn't empty, so DL_TYPE(Node) and DL_TYPE(Bow, DL_FIELD(arrows)) both work.",
+    code: `{__VA_ARGS__ __VA_OPT__(,) Property{}}
+// DL_TYPE(Node)            -> { Property{} }
+// DL_TYPE(Bow, F1, F2)     -> { F1, F2, Property{} }`,
+    where: ["duality/scene/registry.h"] },
+  { name: "Argument-dependent lookup (ADL)", since: "C++98", cat: "Templates",
+    summary: "An unqualified function call f(x) also searches the namespace where x's type was declared. The registry calls dlEnumInfo(V{}) for an enum V without knowing where it lives; DL_ENUM defines that function next to the enum, and ADL finds it. (The same rule finds operator<< for your types.)",
+    code: `DL_ENUM(Screens, ...)      // defines dlEnumInfo(Screens) next to Screens
+p.enumInfo = dlEnumInfo(V{});  // in a template: found via V's namespace`,
+    where: ["duality/scene/registry.h", "duality/scene/sprite2d.h"] },
   { name: "Placement new", since: "C++98", cat: "Memory",
     summary: "Construct an object in memory you already have, instead of allocating new memory. How the bump allocator constructs objects.",
     code: `void *memory = alloc(sizeof(T), alignof(T));

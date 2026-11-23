@@ -18,6 +18,8 @@
 
 class Node2D : public Node
 {
+    DL_NODE(Node2D, Node)
+
 public:
     Vec2 position;
     int rotation = 0;  // binary radians: 32768 = full turn, clockwise on screen

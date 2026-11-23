@@ -24,6 +24,11 @@ enum class Screens : uint8_t
     Both = 3,
 };
 
+DL_ENUM(Screens,
+        DL_ENUM_VALUE(Screens, Top),
+        DL_ENUM_VALUE(Screens, Bottom),
+        DL_ENUM_VALUE(Screens, Both))
+
 constexpr bool includes(Screens set, Screen screen)
 {
     return (uint8_t(set) & (1u << int(screen))) != 0;
@@ -31,6 +36,8 @@ constexpr bool includes(Screens set, Screen screen)
 
 class Sprite2D : public Node2D
 {
+    DL_NODE(Sprite2D, Node2D)
+
 public:
     int z = 0; // draw order: higher is drawn on top; ties: later in the tree on top
 
@@ -44,8 +51,6 @@ public:
 
     Screens screens() const { return screens_; }
     void setScreens(Screens screens);
-
-    const Sprite2D *asSprite2D() const override { return this; }
 
 protected:
     void onEnterTree() override { acquireTexture(); }

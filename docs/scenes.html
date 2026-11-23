@@ -131,7 +131,7 @@ and turned into live nodes by a loader at run time. The missing piece that makes
 <b>type registry</b>: a table that lets the engine construct a node from its name and set its fields by name.</p>
 <div class="banner"><b>Status: design agreed, not yet implemented.</b> The decisions are listed at the
 end. The simulations use the real DS sizes measured from
-the current code (<code>Node</code> 32 B, <code>Node2D</code> 84 B, <code>Sprite2D</code> 96 B).</div>
+the current code (<code>Node</code> 36 B, <code>Node2D</code> 88 B, <code>Sprite2D</code> 100 B).</div>
 <nav class="toc">
   <a href="#problem">1. The problem</a><a href="#registry">2. The registry (interactive)</a>
   <a href="#convert">3. JSON &rarr; binary (interactive)</a><a href="#load">4. Loading into scene memory</a>
@@ -404,7 +404,7 @@ NodeRef&lt;Sprite2D&gt; sun;                       DL_TYPE(Demo, DL_FIELD(sun))
   <tr><td>Budget check</td><td class="rec">At load time, before constructing anything</td><td>At build time (needs DS sizes on the PC). Can be added later via a size table emitted by the DS build.</td></tr>
   <tr><td>Where scenes live</td><td class="rec">Compiled into the ROM as byte arrays (generated .cpp)</td><td>NitroFS files: needed once scenes are large or many; the loader doesn't change.</td></tr>
   <tr><td><code>main()</code></td><td class="rec">Engine-owned; game sets <code>START_SCENE</code></td><td>Game keeps <code>main()</code> and calls <code>app::run("scene")</code>; then the converter needs the game's main excluded by hand.</td></tr>
-  <tr><td>Scene memory size</td><td class="rec">64 KB, overridable per game</td><td>About 680 sprites' worth on the DS (96 B each); main RAM is 4 MB.</td></tr>
+  <tr><td>Scene memory size</td><td class="rec">64 KB, overridable per game</td><td>About 650 sprites' worth on the DS (100 B each); main RAM is 4 MB.</td></tr>
 </table>
 <p class="small">Proposed order of work: <b>1d-1</b> registry, properties, <code>as&lt;T&gt;</code>, names (PC tests only);
 <b>1d-2</b> binary format, loader, scene memory, <code>changeScene</code> (tests with scenes built in the test);
@@ -419,17 +419,17 @@ const hex8 = n => "0x" + (n >>> 0).toString(16).padStart(8, "0");
 const ENUMS = { Screens: { Top: 1, Bottom: 2, Both: 3 } };
 const TEXTURES = ["arrow", "block"];
 const TYPES = {
-  Node:     { base: null,     ds: 32,  pc: 64,  layer: "scene", props: [] },
-  Node2D:   { base: "Node",   ds: 84,  pc: 112, layer: "scene", props: [
+  Node:     { base: null,     ds: 36,  pc: 72,  layer: "scene", props: [] },
+  Node2D:   { base: "Node",   ds: 88,  pc: 120, layer: "scene", props: [
               { name: "position", type: "Vec2", def: "(0, 0)", how: "field" },
               { name: "rotation", type: "Angle", def: "0", how: "field" },
               { name: "scale", type: "Vec2", def: "(1, 1)", how: "field" },
               { name: "visible", type: "Bool", def: "true", how: "field" } ] },
-  Sprite2D: { base: "Node2D", ds: 96,  pc: 136, layer: "scene", props: [
+  Sprite2D: { base: "Node2D", ds: 100, pc: 144, layer: "scene", props: [
               { name: "texture", type: "Texture", def: "none", how: "texture() / setTexture()" },
               { name: "screens", type: "Enum Screens", def: "Top", how: "screens() / setScreens()" },
               { name: "z", type: "Int", def: "0", how: "field" } ] },
-  Demo:     { base: "Node2D", ds: 100, pc: 144, layer: "game", est: true, props: [
+  Demo:     { base: "Node2D", ds: 104, pc: 152, layer: "game", est: true, props: [
               { name: "spinSpeed", type: "Int", def: "32", how: "field" } ] },
 };
 const chainOf = t => { const c = []; for (let x = t; x; x = TYPES[x].base) c.push(x); return c; };

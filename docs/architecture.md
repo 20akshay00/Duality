@@ -28,7 +28,7 @@ duality/                   (repository)
       math/                Fixed, Vec2, Transform2D, trig (own sine table),
                            intrinsics.h (hardware divider/sqrt on DS, plain C++ elsewhere)
       memory/              BumpAllocator (later: pools)
-    scene/                 Node, Node2D, Sprite2D, SceneTree (later: registry, loader)
+    scene/                 Node, Node2D, Sprite2D, SceneTree, registry (later: loader)
     render/                Renderer (nodes -> DisplayState), Texture                per console
     platform/
       platform.h           the interface the engine calls
@@ -155,8 +155,8 @@ class Sprite2D : public Node2D { int z = 0; setTexture(Texture*); setScreens(Scr
   under an intermediate `Node2D`.
 - **Rule:** nodes describe *what* to draw. Hardware concepts (OAM slots, priority bits,
   double size, palette slots) never appear on nodes.
-- **Type checks without RTTI** (the DS build disables it): `Node::asSprite2D()` returns the node
-  if it is a `Sprite2D`, else `nullptr`. Add more such hooks only as needed.
+- **Type checks without RTTI** (the DS build disables it): `node.as<Sprite2D>()` returns the node
+  if it is a `Sprite2D` (or derived), else `nullptr`, via the type registry (see below).
 - **Destructors and overrides:** a base-class destructor can't call a subclass's override, so a
   subclass with cleanup to do on leaving the tree (e.g. `Sprite2D` releasing its texture) also
   does it in its own destructor.
@@ -165,7 +165,7 @@ class Sprite2D : public Node2D { int z = 0; setTexture(Texture*); setScreens(Scr
 
 ## Type registry and properties
 
-> **Step 1d design (agreed 2026-11-23, not yet implemented):** [scenes.html](scenes.html) walks through
+> **Step 1d design (agreed 2026-11-23; 1d-1 done, 1d-2 and 1d-3 to do):** [scenes.html](scenes.html) walks through
 > the registry, the scene file and binary formats, the loader and scene memory, `getNode<T>`, the
 > build, and scene changes. Decisions:
 >
@@ -184,23 +184,35 @@ class Sprite2D : public Node2D { int z = 0; setTexture(Texture*); setScreens(Scr
 > - **Finding nodes:** names + `getNode<T>("a/b")` with `as<T>()` type checks via the registry
 >   (replacing `asSprite2D`); Godot-style `NodeRef<T>` properties, filled in before `ready()`, as sugar.
 > - **Scene memory** 64 KB by default, per game overridable; the size check runs at load time
->   (DS and PC sizes differ: `Sprite2D` is 96 B vs 136 B).
+>   (DS and PC sizes differ: `Sprite2D` is 100 B vs 144 B).
 > - **The engine owns `main()`**; a game sets `START_SCENE` in its Makefile, `run <scene>` overrides it.
 > - Work order: 1d-1 registry, properties, `as<T>`, names; 1d-2 binary format, loader, scene memory,
 >   `changeScene`, `NodeRef`; 1d-3 converter, build integration, `START_SCENE`, demo from JSON.
 
-C++ has no runtime reflection, but scenes are runtime data: the loader receives the string
-`"Bow"` and must construct a `Bow`, then set its field `"draw_strength"`. So each node class
-registers a table entry:
+**Done in 1d-1** (`scene/registry.h`, `core/hash.h`). C++ has no runtime reflection, but scenes
+are runtime data: the loader receives `"Bow"` and must construct a `Bow`, then set its `"arrows"`.
+So each node class registers a `TypeInfo` (name, ID, base, `sizeof`, placement constructor,
+properties):
 
 ```cpp
-DL_NODE(Bow, Node2D)
-DL_PROPERTY(Bow, draw_strength)
-// -> { name "Bow", base "Node2D", size, constructor-in-place,
-//      properties: { "draw_strength", Fx12, offsetof(Bow, draw_strength) } }
+class Bow : public Node2D { DL_NODE(Bow, Node2D)  public: int arrows = 10; ... };   // bow.h
+DL_TYPE(Bow, DL_FIELD(arrows), DL_ACCESSOR(draw, draw, setDraw));                   // bow.cpp
 ```
 
-Property types: `int`, `bool`, `fx12`, `Vec2`, enums, textures.
+- **Properties** are typed get/set function pairs generated from member pointers; the type is
+  deduced (`int` Int, `bool` Bool, `fx12`, `Vec2`, `Texture*`, enums declared with `DL_ENUM`);
+  `DL_ANGLE` marks an int as an angle. `DL_ACCESSOR` goes through a setter, so side effects
+  (texture reference counting) are the same for loaded and coded values. `DL_NODE` befriends the
+  entry, so private members can be properties.
+- **Registration** is self-registering static objects (like `TEST`), linked into a list whose head
+  is `constinit`. `registry::verify()` (run by `app::run` and the tests) stops on duplicate type IDs
+  or duplicate property IDs visible on one type.
+- **Type checks:** `node.is<T>()`, `node.as<T>()` walk the registered base chain; this replaced
+  `asSprite2D()`. An unregistered subclass reports its nearest registered ancestor.
+- **Names:** `Node` has a `name_` pointer (not copied: string literals or scene data).
+  `findNode("sun/moon")` (with `.` and `..`) returns nullptr if missing; `getNode<T>(path)` stops
+  with a message naming the node, the path, and the missing child or the actual type.
+
 Used by the scene loader (construct and set fields), the editor (node list and inspector) and
 the converter (validation). One source of truth; no C++ parsing.
 

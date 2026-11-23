@@ -2,6 +2,12 @@
 
 #include <initializer_list>
 
+// Texture and screens go through their setters, which keep the VRAM reference counts right.
+DL_TYPE(Sprite2D,
+        DL_ACCESSOR(texture, texture, setTexture),
+        DL_ACCESSOR(screens, screens, setScreens),
+        DL_FIELD(z));
+
 void Sprite2D::setTexture(Texture *texture)
 {
     if (texture == texture_)

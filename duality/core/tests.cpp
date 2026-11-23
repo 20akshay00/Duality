@@ -5,6 +5,7 @@
 // Only code that can run at compile time (constexpr, no hardware calls) can be
 // tested this way. Run-time tests come with the PC host.
 
+#include "duality/core/hash.h"
 #include "duality/core/math/fixed.h"
 #include "duality/core/math/transform.h"
 #include "duality/core/math/trig.h"
@@ -57,3 +58,9 @@ static_assert((quarterTurn * doubleScale) * Vec2{} ==             // composition
               quarterTurn * (doubleScale * Vec2{}));              //   apply inner, then outer
 static_assert(doubleScale.inverse() * (doubleScale * Vec2{5, -7}) == Vec2{5, -7});
 static_assert(doubleScale.determinant() == 4);
+
+// --- Name hashing (FNV-1a, reference values) ---------------------------------------
+static_assert(core::hashName("") == 0x811c9dc5u);  // empty string: the offset basis
+static_assert(core::hashName("a") == 0xe40c292cu); // published FNV-1a test vector
+static_assert(core::hashName("sun/ring", 3) == core::hashName("sun")); // prefix form
+static_assert(core::hashName("Node2D") != core::hashName("Node2d"));   // case-sensitive

@@ -56,7 +56,7 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
 void Renderer::collect(const Node &node)
 {
     int order = treeOrder_++;
-    if (const Sprite2D *sprite = node.asSprite2D())
+    if (const Sprite2D *sprite = node.as<Sprite2D>())
     {
         if (sprite->isVisibleInTree() && sprite->texture() && count_ < MAX_COLLECTED)
         {
