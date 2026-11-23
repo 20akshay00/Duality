@@ -394,6 +394,34 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   **Play here** (PC host) and **Play in melonDS** (build and launch).
 - The emulator remains the reference, especially for CPU timing.
 
+## Phase 4: spawning, signals, collision (first game)
+
+> **Design (agreed 2026-11-24):** [spawning-signals-collision.html](spawning-signals-collision.html),
+> with interactive pool, signal and overlap simulations. The game is **Catcher** (`examples/catcher`).
+
+- **Spawning:** reusable objects are scene files, instanced by `ScenePool<T>` with the normal
+  loader into fixed slots taken from scene memory in the owner's `ready()` (slot size = the
+  loader's computed need). `spawn(parent)` returns `T*`; a full pool panics. A scene file names
+  the scene to instance through the `Scene` property type.
+- **`queueFree()`:** recorded once per node, applied at the end of the frame (after the overlap
+  pass): the node leaves the tree; a pool instance's root is destroyed and its slot freed; a
+  level node's memory is reclaimed at the next scene change.
+- **Signals:** typed members `Signal<Args...>`, connected to member functions
+  (`connect<&T::method>(target)`) or free functions. Connection records come from a fixed pool
+  and sit in two intrusive lists (the signal's and the target node's), so destroying either end
+  disconnects; no node is destroyed during an emit. Global signals serve as the event bus. Scene
+  files list `"connections"` (from, signal, to, method), checked by the converter and connected
+  by the loader before `ready()`. Registry: `DL_SIGNAL`, `DL_METHOD`.
+- **Collision classes, as in Godot:** `CollisionObject2D : Node2D` holds the shape (inline:
+  circle or axis-aligned rectangle; global position and scale apply, rotation ignored), `layer` /
+  `mask` bits and registration with the overlap pass. `Area2D : CollisionObject2D` adds the
+  detection signals; A is told about B when `A.mask & B.layer`. Physics bodies come later as
+  `PhysicsBody2D` siblings of `Area2D` (see TODO).
+  An overlap pass after `propagate()` tests all pairs and emits `areaEntered` / `areaExited`
+  for pairs that started or ended; 64-bit products for squared distances.
+- **Random:** PCG32, Lemire's unbiased range; identical sequences on DS and PC.
+- Score and lives use debug text for now.
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.
@@ -412,8 +440,11 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 1c | `platform/nds`, renderer, `DisplayState`, textures | No hand-written OAM in the demo; matrix sharing and auto double size visible on the overlay. Done: 10 sprites share 2 matrices, engine ~5% of a frame |
 | 1d | Registry, properties, binary scenes, converter, `START_SCENE` | Demo scene loaded from JSON. Done: the node_tree demo is a scene file; 66 PC tests |
 | 2 | PC host | Same demo in an SDL window; editing the JSON reloads it live. 2a done: `build pc` / `run pc` show the demo like melonDS. 2b done: saving a scene file reloads it; errors shown over the game; F5 restarts the scene. 2c done: VS Code F5 debugs the PC host with gdb (`build pc DEBUG=1`); UBSan (trap mode) in every PC build and the tests |
-| 3 | Editor | Visual node placement and editing; both Play buttons work |
-| 4 | Collision, `Area2D`, a small test game | Playable on DS |
+| 4a | `Random` (PCG32), `queueFree`, `ScenePool` (scene files instanced into slots in scene memory), `Scene` property type | Tests; instances spawned and freed on DS and PC |
+| 4b | Signals: `Signal<Args...>`, connection pool, lifetime, `DL_SIGNAL` / `DL_METHOD`, `"connections"` in scene files | Tests, including disconnection when either end is destroyed |
+| 4c | `CollisionObject2D` + `Area2D` (circle / axis-aligned rect, layer / mask), overlap pass emitting `areaEntered` / `areaExited`, outlines on the PC | Tests on overlap maths and enter/exit order |
+| 4d | `examples/catcher`, the first game | Playable in melonDS and the PC host |
+| 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
 | later | Code hot reload, `Camera2D`, tilemaps, text, sound, 4bpp, scene instancing, handles | As needed |
 
 ### TODO: not yet designed
@@ -427,10 +458,15 @@ discussion before it's built.
   questions: **palettes** (one global palette all art is drawn against, vs. the hardware's
   extended palettes, 16 x 256 colours selectable per sprite, at the cost of a VRAM bank), and
   **animation frames** (a sprite-sheet node like Godot's `AnimatedSprite2D`).
-- **Signals / event bus.** Decoupled communication between nodes (Godot's signals: a node emits,
-  connected nodes react). Open questions: per-node signals vs. one global bus, how connections
-  are stored without heap allocation, what happens when a connected node leaves the tree, and
-  how connections are written in scene files.
+- ~~Signals / event bus~~: designed 2026-11-24, see "Phase 4" above (step 4b).
+- **Rotated collision shapes.** Detection only, not a physics engine: rotated rectangles are
+  overlap-tested with the separating axis theorem (4 axes, a few dozen fixed-point multiplies).
+  A physics engine is the separate matter of response (pushing apart, velocities, mass:
+  Godot's `CharacterBody2D` / `RigidBody2D`).
+- **Physics bodies.** `PhysicsBody2D` -> `StaticBody2D`, `CharacterBody2D` (`moveAndCollide` /
+  `moveAndSlide`: stop at or slide along static bodies), plus `Area2D::bodyEntered`. Needed by
+  the first game with walls or platforms; `RigidBody2D` (simulation) probably never.
+- **Text: a `Label` node** (font as sprites or a background layer), replacing debug text in games.
 - **Audio management.** Music and sound effects. The ARM7 drives the sound hardware, so this
   means an ARM7 audio core (e.g. Maxmod) and a command interface from the ARM9. Open questions:
   the library, formats and conversion, channel budget (16 hardware channels), and nodes such as

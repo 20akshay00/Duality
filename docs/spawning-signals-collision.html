@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spawning, Signals, Collision</title>
+<style>
+:root {
+  --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1f24; --muted: #5d6270; --line: #d9d7cf;
+  --accent: #2f5bd3; --warn: #b3261e; --ok: #1f7a3f; --code-bg: #f0efe9; --free: #ecebe6;
+  --scene: #2f7d6d; --pool: #8a6d12; --pend: #b3261e; --sig: #8a3fa0; --core: #6b7280;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+    --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932; --free: #262a33;
+    --scene: #5cc2ad; --pool: #e0c15a; --pend: #ff7b72; --sig: #d49bea; --core: #9aa0ad;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+  --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932; --free: #262a33;
+  --scene: #5cc2ad; --pool: #e0c15a; --pend: #ff7b72; --sig: #d49bea; --core: #9aa0ad;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 80px; }
+h1 { font-size: 26px; margin: 8px 0 4px; }
+h2 { font-size: 19px; margin: 40px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3 { font-size: 15px; margin: 16px 0 6px; }
+p { margin: 6px 0 10px; max-width: 80ch; }
+.lead { color: var(--muted); max-width: 82ch; }
+code, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; }
+code { background: var(--code-bg); padding: 1px 4px; border-radius: 3px; }
+pre { background: var(--code-bg); border-radius: 6px; padding: 10px 12px; overflow-x: auto; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.45; margin: 6px 0 10px; }
+pre .c { color: var(--muted); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 820px) { .grid2 { grid-template-columns: 1fr; } }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; margin: 10px 0 0; }
+nav.toc a { color: var(--accent); text-decoration: none; }
+.small { font-size: 13px; color: var(--muted); }
+.banner { border: 1px solid var(--pool); border-left-width: 5px; border-radius: 6px; padding: 8px 12px; margin: 12px 0; font-size: 14px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+.rec { color: var(--ok); font-weight: 600; }
+.dec td:first-child { font-weight: 600; white-space: nowrap; }
+ul.tight li { margin: 3px 0; }
+button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.log { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: var(--code-bg); border-radius: 5px; padding: 8px; height: 190px; overflow-y: auto; white-space: pre-wrap; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; margin: 6px 0; }
+.sw { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; border: 1px solid var(--line); }
+
+/* memory bar */
+.mem { display: flex; height: 54px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; font-size: 11px; }
+.mem > div { display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--line); color: #fff; text-align: center; line-height: 1.2; padding: 0 2px; }
+.mem .scene { background: var(--scene); }
+.mem .slot { background: var(--free); color: var(--muted); }
+.mem .slot.used { background: var(--pool); color: #fff; }
+.mem .slot.pending { background: repeating-linear-gradient(45deg, var(--pool), var(--pool) 6px, var(--pend) 6px, var(--pend) 12px); color: #fff; }
+.mem .rest { background: transparent; color: var(--muted); flex: 1; }
+
+/* frame flow */
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; }
+.step { background: var(--panel); border: 1px solid var(--line); border-top: 4px solid var(--core); border-radius: 6px; padding: 7px 9px; font-size: 12.5px; width: 150px; }
+.step b { display: block; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.step.new { border-top-color: var(--pool); }
+.arrow { display: flex; align-items: center; padding: 0 3px; color: var(--muted); font-size: 18px; }
+@media (max-width: 820px) { .step { width: 100%; } .arrow { width: 100%; justify-content: center; } }
+
+svg text { font-family: system-ui, sans-serif; }
+canvas { display: block; max-width: 100%; border-radius: 4px; touch-action: none; }
+.conn { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.conn td { padding: 3px 5px; }
+.conn tr.dead td { color: var(--muted); text-decoration: line-through; }
+.conn tr.flash td { background: color-mix(in srgb, var(--sig) 22%, transparent); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Phase 4: spawning, signals and collision</h1>
+<p class="lead">What the engine needs for its first game, <b>Catcher</b>: objects spawn at a random x at the top of
+the top screen, fall through the gap onto the bottom screen and speed up; a paddle on the bottom screen (stylus or
+D-pad) catches them. A catch scores, a miss costs a life, three misses end the game. It needs objects created and
+destroyed while the game runs, nodes reacting to each other, overlap tests, and random numbers.</p>
+<div class="banner"><b>Status: design (agreed 2026-11-24), not built yet.</b> Steps: <b>4a</b> <code>Random</code>, <code>queueFree</code>,
+<code>ScenePool</code>, the <code>Scene</code> property type; <b>4b</b> signals, with connections in scene files; <b>4c</b> <code>Area2D</code> and
+the overlap pass; <b>4d</b> <code>examples/catcher</code>. Decisions at the end.</div>
+<nav class="toc">
+  <a href="#frame">1. A frame, with the new passes</a><a href="#spawn">2. Spawning: scenes into pools</a>
+  <a href="#signals">3. Signals</a><a href="#areas">4. Area2D and overlaps</a><a href="#random">5. Random numbers</a>
+  <a href="#catcher">6. Catcher as scene files</a><a href="#decisions">7. Decisions and TODO</a>
+</nav>
+
+<!-- ======================================================================= -->
+<h2 id="frame">1. A frame, with the new passes</h2>
+<p>Everything that changes the tree's structure is deferred to points in the frame where no node code is running,
+the same rule <code>changeScene</code> already follows. New passes are marked in yellow.</p>
+<div class="flow">
+  <div class="step"><b>pollInput</b>buttons and touch snapshot</div><div class="arrow">&rarr;</div>
+  <div class="step"><b>process()</b>every node, parents first; may <code>spawn</code>, <code>queueFree</code>, <code>emit</code></div><div class="arrow">&rarr;</div>
+  <div class="step"><b>propagate()</b>global transforms</div><div class="arrow">&rarr;</div>
+  <div class="step new"><b>overlaps</b>test area pairs; emit <code>areaEntered</code> / <code>areaExited</code></div><div class="arrow">&rarr;</div>
+  <div class="step new"><b>apply queueFree</b>remove queued nodes; free pool slots</div><div class="arrow">&rarr;</div>
+  <div class="step"><b>render + present</b>DisplayState, wait for VBlank</div><div class="arrow">&rarr;</div>
+  <div class="step"><b>applySceneChange</b>if requested</div>
+</div>
+<ul class="tight">
+  <li><b>Spawned nodes</b> enter the tree immediately (<code>onEnterTree</code>, <code>ready()</code>) and get their global transform at once,
+    so a fruit spawned from an <code>areaEntered</code> handler is drawn in the right place this frame. Their first
+    <code>process()</code> is next frame (the process pass works on a snapshot of the tree).</li>
+  <li><b>Freed nodes</b> are still valid until the end of the frame: a handler may <code>queueFree</code> a fruit and other handlers
+    of the same event still see it. That's also what makes signals safe (section 3): no node disappears while a signal is being emitted.</li>
+  <li><b>Overlaps use this frame's positions</b>, after <code>propagate()</code>; handlers that move nodes are seen by next frame's test.</li>
+</ul>
+
+<!-- ======================================================================= -->
+<h2 id="spawn">2. Spawning: scenes instanced into pools</h2>
+<p>A fruit is its own scene file, <code>fruit.scene.json</code> (an <code>Area2D</code> root and a <code>Sprite2D</code> child), the way Godot
+treats any reusable object as a scene. A <code>ScenePool</code> builds instances of it with the <b>same loader</b> that loads a level,
+into fixed-size slots carved out of the current scene's memory. No heap, and a full pool stops with a clear message.</p>
+<div class="grid2">
+<div>
+<pre><span class="c">// The game's root node (source/catcher.cpp)</span>
+class Catcher : public Node2D {
+    DL_NODE(Catcher, Node2D)
+public:
+    const SceneData *fruitScene = nullptr;  <span class="c">// property type Scene: "fruitScene": "fruit"</span>
+    int maxFruits = 12;
+    NodeRef&lt;Node2D&gt; fruits;                <span class="c">// where instances go</span>
+    ScenePool&lt;Fruit&gt; pool;                  <span class="c">// the root of the scene must be a Fruit</span>
+
+    void ready() override {
+        pool.init(*fruitScene, maxFruits);   <span class="c">// slots from scene memory</span>
+    }
+    void process() override {
+        if (timeToSpawn()) {
+            Fruit *f = pool.spawn(*fruits);  <span class="c">// loaded, added, ready()</span>
+            f-&gt;position = {rng.range(16, 240), -16};
+        }
+    }
+};
+<span class="c">// in Fruit::process(): fell off the bottom</span>
+if (position.y &gt; BOTTOM) queueFree();      <span class="c">// slot is free at the end of the frame</span></pre>
+</div>
+<div>
+<ul class="tight">
+  <li><b>Slot size</b> = what the loader's check pass computes for that scene (node sizes, alignment, the node list).
+    So a slot fits exactly one instance, on the DS and on the PC alike, though the numbers differ (<code>sizeof</code> differs).</li>
+  <li><b><code>init</code></b> takes <code>capacity &times; slot size</code> from scene memory, in the owner's <code>ready()</code>. It's part of the
+    scene's budget (the overlay shows it) and released with the scene, like the nodes themselves.</li>
+  <li><b><code>spawn(parent)</code></b> takes a free slot, runs the loader into it (validation included: a few microseconds for
+    2&ndash;3 nodes; to be measured on the DS), adds the instance to <code>parent</code>. <code>ScenePool&lt;Fruit&gt;</code> checks once, in
+    <code>init</code>, that the scene's root type is a <code>Fruit</code>, so <code>spawn</code> returns <code>Fruit*</code>.</li>
+  <li><b><code>queueFree()</code></b> on any node records it (once; a flag on the node). At the end of the frame it leaves the tree
+    (<code>onExitTree</code>: textures released, overlaps ended, section 4). If it is the root of a pool instance, the instance's
+    destructors run (connections are removed, section 3) and the slot is free again.</li>
+  <li><b><code>queueFree()</code> on a node from the level itself</b> (scene memory) removes it from the tree; its memory is reclaimed at
+    the next scene change, as for every scene node.</li>
+  <li><b>When the owner is destroyed</b> (scene change), <code>~ScenePool</code> destroys any live instances first.</li>
+  <li><b>Hot reload (PC):</b> editing <code>fruit.scene.json</code> restarts the current scene, so new instances use the new file.</li>
+</ul>
+</div>
+</div>
+
+<h3>Try it: scene memory with a pool of 6 slots</h3>
+<div class="panel">
+  <div class="mem" id="mem"></div>
+  <div class="legend"><span><span class="sw" style="background:var(--scene)"></span>the level's nodes</span>
+    <span><span class="sw" style="background:var(--pool)"></span>slot in use</span>
+    <span><span class="sw" style="background:repeating-linear-gradient(45deg,var(--pool),var(--pool) 3px,var(--pend) 3px,var(--pend) 6px)"></span>queueFree'd, freed at end of frame</span>
+    <span><span class="sw" style="background:var(--free)"></span>free slot</span></div>
+  <div class="btns">
+    <button id="bSpawn">pool.spawn(fruits)</button>
+    <button id="bFree">fruit.queueFree() (oldest)</button>
+    <button id="bFrame">end of frame</button>
+    <button id="bReset">changeScene (reset)</button>
+  </div>
+  <div class="log" id="poolLog"></div>
+</div>
+
+<!-- ======================================================================= -->
+<h2 id="signals">3. Signals</h2>
+<p>A signal is a member of a node that other nodes connect handler functions to; <code>emit(args)</code> calls them all.
+The emitter doesn't know who listens. Argument types are part of the signal's type, so a handler with the wrong
+parameters is a compile error.</p>
+<div class="grid2">
+<div>
+<pre>class Area2D : public Node2D {
+public:
+    Signal&lt;Area2D &amp;&gt; areaEntered, areaExited;
+};
+
+class Catcher : public Node2D {
+public:
+    Signal&lt;int&gt; scoreChanged;               <span class="c">// a "bus" signal: others listen</span>
+    void onFruitCaught(Fruit &amp;f) { score++; scoreChanged.emit(score); }
+};
+
+<span class="c">// Connecting in code: a member function, checked at compile time</span>
+area-&gt;areaEntered.connect&lt;&amp;Fruit::onTouch&gt;(this);
+fruit-&gt;caught.connect&lt;&amp;Catcher::onFruitCaught&gt;(this);
+
+<span class="c">// Registry entries, so scene files (and the editor) can connect them</span>
+DL_TYPE(Area2D, ..., DL_SIGNAL(areaEntered), DL_SIGNAL(areaExited))
+DL_TYPE(Fruit,  ..., DL_SIGNAL(caught), DL_METHOD(onTouch))</pre>
+</div>
+<div>
+<ul class="tight">
+  <li><b>A connection record</b> holds the target node and a small function, generated per handler by a template
+    (<code>template&lt;auto Method&gt;</code>, as the registry does for properties), that calls <code>target-&gt;onTouch(args)</code>.
+    No <code>std::function</code>, no heap. Emitting walks the signal's records: one indirect call each.</li>
+  <li><b>Records come from one fixed pool</b> (default 256, about 7 KB on the DS); a full pool panics with its size.</li>
+  <li><b>Lifetime</b> is the important part: a record is linked into two lists, the signal's (outgoing) and the target node's
+    (incoming; one pointer per node). Destroying a <b>node</b> removes everything aimed at it; destroying a <b>signal</b> (with its
+    node) removes everything it holds. So emitting can never call a destroyed node.</li>
+  <li><b>During an emit</b>, no node is destroyed (<code>queueFree</code> is deferred). A handler that disconnects marks the record;
+    the list is cleaned after the emit.</li>
+  <li><b>A global signal</b> (a namespace-level <code>Signal&lt;...&gt;</code>, or one on the game's root node) is the event bus: one mechanism for both.</li>
+  <li><b>Free functions</b> can be connected too (no target node, so nothing to track).</li>
+</ul>
+</div>
+</div>
+<p><b>In scene files</b>, connections are a list after the nodes, like Godot's <code>[connection]</code> lines. The converter checks that
+the signal and method exist and that their argument types match; the loader connects them before <code>ready()</code>, when
+<code>NodeRef</code>s are resolved. Paths are relative to the scene's root.</p>
+<pre>"connections": [
+  { "from": ".", "signal": "areaEntered", "to": ".", "method": "onTouch" }
+]</pre>
+
+<h3>Try it: connections and what freeing a node does to them</h3>
+<div class="grid2">
+<div class="panel">
+  <svg id="sigSvg" viewBox="0 0 460 260" width="100%" role="img" aria-label="Nodes and their signal connections"></svg>
+  <div class="btns">
+    <button id="sEmitA">fruitA.areaEntered.emit(paddle)</button>
+    <button id="sEmitCaught">fruitA.caught.emit(fruitA)</button>
+    <button id="sEmitScore">catcher.scoreChanged.emit(5)</button>
+  </div>
+  <div class="btns">
+    <button id="sFreeA">free fruitA</button>
+    <button id="sFreeHud">free hud</button>
+    <button id="sReset">reset</button>
+  </div>
+</div>
+<div class="panel">
+  <table class="conn" id="connTable"></table>
+  <p class="small" id="poolUse"></p>
+  <div class="log" id="sigLog" style="height:120px"></div>
+</div>
+</div>
+
+<!-- ======================================================================= -->
+<h2 id="areas">4. Area2D and overlaps</h2>
+<div class="grid2">
+<div>
+<pre><span class="c">// What every collidable has (Godot's CollisionObject2D)</span>
+class CollisionObject2D : public Node2D {
+    DL_NODE(CollisionObject2D, Node2D)
+public:
+    Shape shape = Shape::Circle;  <span class="c">// Circle or Rect</span>
+    fx12 radius = 8;              <span class="c">// circle</span>
+    Vec2 halfSize{8, 8};          <span class="c">// rectangle, axis-aligned</span>
+    int layer = 1;                <span class="c">// which layers this object is ON (bits)</span>
+    int mask  = 0;                <span class="c">// which layers it DETECTS / collides with (bits)</span>
+    bool overlaps(const CollisionObject2D &amp;other) const;
+};
+
+<span class="c">// Detects only: reports what enters and leaves it</span>
+class Area2D : public CollisionObject2D {
+    DL_NODE(Area2D, CollisionObject2D)
+public:
+    Signal&lt;Area2D &amp;&gt; areaEntered, areaExited;
+    <span class="c">// later, with bodies: Signal&lt;PhysicsBody2D &amp;&gt; bodyEntered, bodyExited;</span>
+};</pre>
+<pre class="small"><span class="c">Hierarchy, as in Godot (only the first two are built in phase 4):</span>
+Node2D
+ &#9492; CollisionObject2D       shape, layer, mask; registered with the overlap pass
+    &#9500; Area2D               detection: areaEntered / areaExited signals
+    &#9492; PhysicsBody2D        <span class="c">(later) takes part in collisions</span>
+       &#9500; StaticBody2D      <span class="c">(later) walls, floors: never moves by itself</span>
+       &#9492; CharacterBody2D   <span class="c">(later) moveAndCollide / moveAndSlide: stops at or slides along bodies</span></pre>
+</div>
+<div>
+<ul class="tight">
+  <li><b>Split like Godot's:</b> <code>CollisionObject2D</code> holds what every collidable shares (shape, layer, mask, registration with the
+    overlap pass); <code>Area2D</code> adds detection signals. Physics bodies, which <i>respond</i> to collisions, slot in later as
+    siblings of <code>Area2D</code> without moving anything. Catcher needs none: the paddle just clamps its x.</li>
+  <li><b>The shape is on the object itself</b> (Godot uses separate <code>CollisionShape2D</code> children): one node per object instead of two.
+    Several shapes per object can come later.</li>
+  <li><b>Global position and scale</b> apply; <b>rotation is ignored</b>: shapes stay axis-aligned rectangles and circles (TODO below).</li>
+  <li><b>Who is told:</b> A gets <code>areaEntered(B)</code> when <code>A.mask &amp; B.layer</code> is non-zero, as in Godot. Each side decides
+    for itself, so a fruit can detect the paddle without the paddle detecting fruit.</li>
+  <li><b>The pass</b> tests every pair of areas in the tree (registered on entering the tree, no allocation). 20 areas = 190 pairs:
+    cheap; a sort-and-sweep along x later if the profile says so. It keeps last frame's overlapping pairs (a fixed array) and emits
+    the difference: new pairs <code>entered</code>, vanished pairs <code>exited</code>.</li>
+  <li><b>Leaving the tree</b> (queueFree, scene change) ends that area's overlaps: partners get <code>areaExited</code>.</li>
+  <li><b>Fixed point with 64-bit products.</b> Circle test: <code>dx&sup2; + dy&sup2; &lt; (r&#8321; + r&#8322;)&sup2;</code>. In 20.12, a distance of
+    300 px squared needs 17 integer bits plus 24 fraction bits: more than 32. The products are taken in 64 bits (one
+    <code>smull</code> instruction on the ARM9). UBSan would catch the 32-bit version.</li>
+</ul>
+</div>
+</div>
+
+<h3>Try it: drag the shapes</h3>
+<div class="grid2">
+<div class="panel">
+  <canvas id="areaCanvas" width="512" height="384" aria-label="Draggable collision shapes"></canvas>
+  <p class="small">Paddle: rectangle, layer 1, mask 0 (detects nothing). Fruits: circles, layer 2, mask 1 (detect the paddle).
+    Bomb: circle, layer 4, mask 1. Fruits don't detect each other (mask 1 doesn't include layer 2).</p>
+</div>
+<div class="panel">
+  <table class="conn" id="pairTable"></table>
+  <div class="log" id="areaLog" style="height:220px"></div>
+</div>
+</div>
+
+<!-- ======================================================================= -->
+<h2 id="random">5. Random numbers</h2>
+<div class="grid2">
+<pre>Random rng{seed};
+int x   = rng.range(16, 240);           <span class="c">// [16, 240), no modulo bias</span>
+fx12 v  = rng.fx(1.0_fx, 2.5_fx);
+uint32_t raw = rng.next();</pre>
+<ul class="tight">
+  <li><b>PCG32</b> (Melissa O'Neill, 2014): 64-bit state, 32-bit output, good statistical quality, about 10 lines. Integer-only, so
+    the DS and the PC produce the same sequence, and tests can check exact values.</li>
+  <li><code>range</code> uses Lemire's multiply-and-reject method (no bias from <code>%</code>).</li>
+  <li>Seeded from the frame counter when the player first presses a button, so each game differs; a fixed seed for tests and replays.</li>
+</ul>
+</div>
+
+<!-- ======================================================================= -->
+<h2 id="catcher">6. Catcher as scene files</h2>
+<div class="grid2">
+<pre><span class="c">// scenes/fruit.scene.json</span>
+{ "nodes": [
+    { "name": "fruit", "type": "Fruit",
+      "props": { "shape": "Circle", "radius": 7, "layer": 2, "mask": 1 } },
+    { "name": "sprite", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "fruit", "screens": "Both" } }
+  ],
+  "connections": [
+    { "from": ".", "signal": "areaEntered", "to": ".", "method": "onTouch" }
+  ] }</pre>
+<pre><span class="c">// scenes/catcher.scene.json (START_SCENE)</span>
+{ "nodes": [
+    { "name": "game", "type": "Catcher",
+      "props": { "fruitScene": "fruit", "maxFruits": 12, "fruits": "fruits" } },
+    { "name": "fruits", "type": "Node2D", "parent": "." },
+    { "name": "paddle", "type": "Paddle", "parent": ".",
+      "props": { "shape": "Rect", "halfSize": [24, 4], "layer": 1,
+                 "position": [128, 420] } },
+    { "name": "sprite", "type": "Sprite2D", "parent": "paddle",
+      "props": { "texture": "paddle", "screens": "Bottom" } }
+  ] }</pre>
+</div>
+<p>A fruit's <code>onTouch(Area2D&amp; other)</code> emits its own <code>caught</code> signal and <code>queueFree()</code>s itself; the
+<code>Catcher</code> connects to <code>caught</code> on each fruit it spawns (in code: the connection crosses from an instance to the level).
+Score and lives use the debug text on the bottom screen for now; a proper <code>Label</code> node is a later design.</p>
+
+<!-- ======================================================================= -->
+<h2 id="decisions">7. Decisions and TODO</h2>
+<table class="dec">
+  <tr><th>Topic</th><th>Decision</th><th>Alternative considered</th></tr>
+  <tr><td>Spawning</td><td class="rec">Scene files instanced into <code>ScenePool</code> slots in scene memory, by the normal loader</td><td>A typed C++ <code>Pool&lt;T, N&gt;</code> with objects built in code: simpler, but invisible to the editor.</td></tr>
+  <tr><td>Freeing</td><td class="rec"><code>queueFree()</code>, applied at the end of the frame</td><td>Immediate free: unsafe while other code or a signal emit still holds the node.</td></tr>
+  <tr><td>Signals</td><td class="rec">Typed member signals <code>Signal&lt;Args...&gt;</code>; global signals serve as the event bus</td><td>Godot's string-named dynamic signals (no compile-time types, a lookup per emit); a separate typed event bus (implicit connections); virtual callbacks (only the node itself can react); polling.</td></tr>
+  <tr><td>Connection lifetime</td><td class="rec">Records in two intrusive lists; destroying either end disconnects</td><td>Generation-checked handles, checked at emit time: needs handles everywhere first.</td></tr>
+  <tr><td>Connections in files</td><td class="rec">Yes, in 4b (<code>"connections"</code>, checked by the converter)</td><td>Only in code until the editor exists.</td></tr>
+  <tr><td>Collision classes</td><td class="rec"><code>CollisionObject2D</code> (shape, layer, mask) &rarr; <code>Area2D</code> (signals); bodies later under <code>PhysicsBody2D</code>, as in Godot</td><td>Everything on <code>Area2D</code>: the first body type would force a refactor.</td></tr>
+  <tr><td>Shapes</td><td class="rec">On <code>CollisionObject2D</code> itself; circle or axis-aligned rectangle</td><td>A <code>CollisionShape2D</code> child node per shape (Godot): one more node per object.</td></tr>
+  <tr><td>Random</td><td class="rec">PCG32, integer-only, Lemire's range</td><td>xorshift32 (faster, weaker); <code>rand()</code> (differs between DS and PC).</td></tr>
+</table>
+<h3>Added to the TODO list</h3>
+<ul class="tight">
+  <li><b>Rotated shapes.</b> Detection only, not a physics engine: rotated rectangles overlap-tested with the separating axis
+    theorem (project both boxes onto 4 axes, compare intervals; a few dozen fixed-point multiplies). A physics engine is
+    the separate matter of <i>response</i> (pushing bodies apart, velocities, mass, friction: Godot's <code>CharacterBody2D</code>,
+    <code>RigidBody2D</code>).</li>
+  <li><b>Physics bodies</b>: <code>PhysicsBody2D</code> &rarr; <code>StaticBody2D</code> and <code>CharacterBody2D</code> with <code>moveAndCollide</code> /
+    <code>moveAndSlide</code> (move, stop at or slide along static bodies), plus <code>Area2D::bodyEntered</code>. Needed by the first game with
+    walls or platforms; <code>RigidBody2D</code> (simulation) probably never.</li>
+  <li><b>Text</b>: a <code>Label</code> node (font as sprites or a background layer), replacing debug text in games.</li>
+</ul>
+
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+// ---------------------------------------------------------------- pool simulator
+(() => {
+  const SLOTS = 6, LEVEL_BYTES = 1364, SLOT_BYTES = 232, TOTAL = 4096; // DS-ish sizes; the bar shows the first 4 KB
+  let slots, queue, nextId, frame;
+  const log = $("poolLog");
+  const say = s => { log.textContent += s + "\n"; log.scrollTop = log.scrollHeight; };
+  function reset() {
+    slots = Array(SLOTS).fill(null); queue = []; nextId = 1; frame = 1;
+    log.textContent = ""; say("frame 1: scene 'catcher' loaded (" + LEVEL_BYTES + " B); ready(): pool.init(fruit, 6) takes 6 x " + SLOT_BYTES + " B");
+    draw();
+  }
+  function draw() {
+    const m = $("mem"); m.innerHTML = "";
+    const pct = b => (100 * b / TOTAL) + "%";
+    const lv = document.createElement("div"); lv.className = "scene"; lv.style.width = pct(LEVEL_BYTES); lv.textContent = "level nodes"; m.append(lv);
+    slots.forEach((s, i) => {
+      const d = document.createElement("div");
+      d.className = "slot" + (s ? (s.pending ? " pending" : " used") : "");
+      d.style.width = pct(SLOT_BYTES);
+      d.textContent = s ? "fruit" + s.id : "slot " + i;
+      m.append(d);
+    });
+    const rest = document.createElement("div"); rest.className = "rest"; rest.textContent = "free scene memory"; m.append(rest);
+    const live = slots.filter(s => s && !s.pending);
+    $("bFree").disabled = live.length === 0;
+  }
+  $("bSpawn").onclick = () => {
+    const i = slots.indexOf(null);
+    if (i < 0) { say("frame " + frame + ": PANIC: ScenePool 'fruit' full (6 of 6 in use); raise maxFruits"); return; }
+    slots[i] = { id: nextId++, pending: false, born: frame };
+    say("frame " + frame + ": spawn -> slot " + i + ": load fruit.scene (2 nodes), add to 'fruits', onEnterTree, ready()");
+    draw();
+  };
+  $("bFree").onclick = () => {
+    const live = slots.map((s, i) => [s, i]).filter(([s]) => s && !s.pending).sort((a, b) => a[0].id - b[0].id);
+    const [s, i] = live[0];
+    s.pending = true; queue.push(i);
+    say("frame " + frame + ": fruit" + s.id + ".queueFree(): recorded; still valid until the end of the frame");
+    draw();
+  };
+  $("bFrame").onclick = () => {
+    for (const i of queue) {
+      say("frame " + frame + " end: fruit" + slots[i].id + " leaves the tree (textures released, overlaps end), destructors run (connections removed), slot " + i + " free");
+      slots[i] = null;
+    }
+    if (!queue.length) say("frame " + frame + " end: nothing queued");
+    queue = []; frame++; draw();
+  };
+  $("bReset").onclick = reset;
+  reset();
+})();
+
+// ---------------------------------------------------------------- signals simulator
+(() => {
+  const NODES = {
+    paddle:  { x: 70,  y: 200, label: "paddle (Area2D)" },
+    fruitA:  { x: 70,  y: 60,  label: "fruitA (Fruit)" },
+    fruitB:  { x: 230, y: 60,  label: "fruitB (Fruit)" },
+    catcher: { x: 380, y: 130, label: "catcher" },
+    hud:     { x: 300, y: 225, label: "hud" },
+  };
+  const INITIAL = [
+    { sig: "fruitA.areaEntered", from: "fruitA", to: "fruitA", method: "Fruit::onTouch", src: "scene file" },
+    { sig: "fruitB.areaEntered", from: "fruitB", to: "fruitB", method: "Fruit::onTouch", src: "scene file" },
+    { sig: "fruitA.caught",      from: "fruitA", to: "catcher", method: "Catcher::onFruitCaught", src: "code, after spawn" },
+    { sig: "fruitB.caught",      from: "fruitB", to: "catcher", method: "Catcher::onFruitCaught", src: "code, after spawn" },
+    { sig: "catcher.scoreChanged", from: "catcher", to: "hud", method: "Hud::showScore", src: "code" },
+  ];
+  const POOL = 256;
+  let conns, alive, flash;
+  const log = $("sigLog");
+  const say = s => { log.textContent += s + "\n"; log.scrollTop = log.scrollHeight; };
+  function reset() { conns = INITIAL.map((c, i) => ({ ...c, id: i, dead: false })); alive = Object.fromEntries(Object.keys(NODES).map(k => [k, true])); flash = new Set(); log.textContent = ""; draw(); }
+  function draw() {
+    const svg = $("sigSvg"), ink = css("--ink"), line = css("--line"), sig = css("--sig"), muted = css("--muted"), panel = css("--panel");
+    let s = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${sig}"/></marker></defs>`;
+    for (const c of conns) {
+      if (c.dead) continue;
+      const a = NODES[c.from], b = NODES[c.to], hot = flash.has(c.id);
+      if (c.from === c.to) {
+        s += `<path d="M${a.x - 20},${a.y - 16} C${a.x - 50},${a.y - 60} ${a.x + 50},${a.y - 60} ${a.x + 20},${a.y - 16}" fill="none" stroke="${sig}" stroke-width="${hot ? 4 : 1.8}" marker-end="url(#ah)"/>`;
+      } else {
+        const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+        s += `<line x1="${a.x + ux * 40}" y1="${a.y + uy * 18}" x2="${b.x - ux * 42}" y2="${b.y - uy * 18}" stroke="${sig}" stroke-width="${hot ? 4 : 1.8}" marker-end="url(#ah)"/>`;
+      }
+    }
+    for (const [k, n] of Object.entries(NODES)) {
+      const on = alive[k];
+      s += `<rect x="${n.x - 58}" y="${n.y - 16}" width="116" height="32" rx="6" fill="${panel}" stroke="${on ? ink : line}" stroke-dasharray="${on ? "" : "4 3"}"/>`;
+      s += `<text x="${n.x}" y="${n.y + 4}" font-size="11.5" text-anchor="middle" fill="${on ? ink : muted}">${on ? n.label : "(destroyed)"}</text>`;
+    }
+    svg.innerHTML = s;
+    let t = "<tr><th>#</th><th>signal</th><th>&rarr; target::method</th><th>made by</th></tr>";
+    for (const c of conns) t += `<tr class="${c.dead ? "dead" : ""}${flash.has(c.id) ? " flash" : ""}"><td>${c.id}</td><td>${c.sig}</td><td>${c.method.replace("::", " :: ")}</td><td>${c.src}</td></tr>`;
+    $("connTable").innerHTML = t;
+    const used = conns.filter(c => !c.dead).length;
+    $("poolUse").textContent = `connection pool: ${used} of ${POOL} records in use. Each record is in two lists: its signal's (outgoing) and its target node's (incoming).`;
+    $("sEmitA").disabled = !alive.fruitA; $("sEmitCaught").disabled = !alive.fruitA; $("sFreeA").disabled = !alive.fruitA; $("sFreeHud").disabled = !alive.hud;
+  }
+  function emit(sigName, argText) {
+    const list = conns.filter(c => !c.dead && c.sig === sigName);
+    flash = new Set(list.map(c => c.id));
+    say(`${sigName}.emit(${argText}): ${list.length} connection(s)`);
+    for (const c of list) say(`  -> ${c.to}.${c.method.split("::")[1]}(${argText})`);
+    draw(); setTimeout(() => { flash = new Set(); draw(); }, 700);
+  }
+  function destroy(node) {
+    alive[node] = false;
+    const out = conns.filter(c => !c.dead && c.from === node), inc = conns.filter(c => !c.dead && c.to === node && c.from !== node);
+    say(`~${node}: its signals' destructors remove ${out.length} outgoing record(s); Node::~Node removes ${inc.length} incoming`);
+    for (const c of [...out, ...inc]) c.dead = true;
+    draw();
+  }
+  $("sEmitA").onclick = () => emit("fruitA.areaEntered", "paddle");
+  $("sEmitCaught").onclick = () => emit("fruitA.caught", "fruitA");
+  $("sEmitScore").onclick = () => emit("catcher.scoreChanged", "5");
+  $("sFreeA").onclick = () => destroy("fruitA");
+  $("sFreeHud").onclick = () => destroy("hud");
+  $("sReset").onclick = reset;
+  reset();
+})();
+
+// ---------------------------------------------------------------- overlap simulator
+(() => {
+  const cv = $("areaCanvas"), g = cv.getContext("2d"), W = 256, H = 192, S = cv.width / W;
+  const areas = [
+    { name: "paddle", kind: "rect", x: 128, y: 160, hw: 28, hh: 5, layer: 1, mask: 0 },
+    { name: "fruit1", kind: "circle", x: 90, y: 60, r: 9, layer: 2, mask: 1 },
+    { name: "fruit2", kind: "circle", x: 130, y: 95, r: 9, layer: 2, mask: 1 },
+    { name: "bomb",   kind: "circle", x: 190, y: 70, r: 11, layer: 4, mask: 1 },
+  ];
+  let prev = new Set(), frame = 0, drag = null;
+  const log = $("areaLog");
+  const say = s => { log.textContent += s + "\n"; log.scrollTop = log.scrollHeight; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  function overlaps(a, b) {
+    if (a.kind === "circle" && b.kind === "circle") { const dx = a.x - b.x, dy = a.y - b.y, r = a.r + b.r; return dx * dx + dy * dy < r * r; }
+    if (a.kind === "rect" && b.kind === "rect") return Math.abs(a.x - b.x) < a.hw + b.hw && Math.abs(a.y - b.y) < a.hh + b.hh;
+    const [c, r] = a.kind === "circle" ? [a, b] : [b, a];
+    const px = clamp(c.x, r.x - r.hw, r.x + r.hw), py = clamp(c.y, r.y - r.hh, r.y + r.hh);
+    const dx = c.x - px, dy = c.y - py; return dx * dx + dy * dy < c.r * c.r;
+  }
+  // One frame of the overlap pass: directed pairs "A detects B" (A.mask & B.layer).
+  function step() {
+    frame++;
+    const now = new Set();
+    for (const a of areas) for (const b of areas)
+      if (a !== b && (a.mask & b.layer) && overlaps(a, b)) now.add(a.name + ">" + b.name);
+    for (const k of now) if (!prev.has(k)) { const [a, b] = k.split(">"); say(`frame ${frame}: ${a}.areaEntered.emit(${b})`); }
+    for (const k of prev) if (!now.has(k)) { const [a, b] = k.split(">"); say(`frame ${frame}: ${a}.areaExited.emit(${b})`); }
+    prev = now;
+    let t = "<tr><th>area</th><th>layer</th><th>mask</th><th>overlapping (detected)</th></tr>";
+    for (const a of areas) {
+      const det = [...now].filter(k => k.startsWith(a.name + ">")).map(k => k.split(">")[1]);
+      t += `<tr><td>${a.name}</td><td>${a.layer}</td><td>${a.mask}</td><td>${det.join(", ") || "&ndash;"}</td></tr>`;
+    }
+    $("pairTable").innerHTML = t;
+  }
+  function draw() {
+    const ink = css("--ink"), muted = css("--muted"), ok = css("--ok"), warn = css("--warn"), pool = css("--pool"), bg = css("--code-bg");
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = bg; g.fillRect(0, 0, cv.width, cv.height);
+    g.setTransform(S, 0, 0, S, 0, 0);
+    const hot = new Set([...prev].flatMap(k => k.split(">")));
+    for (const a of areas) {
+      g.lineWidth = 1.2; g.strokeStyle = hot.has(a.name) ? ok : muted;
+      g.fillStyle = a.name === "bomb" ? warn + "55" : a.kind === "rect" ? pool + "55" : ok + "33";
+      g.beginPath();
+      if (a.kind === "circle") g.arc(a.x, a.y, a.r, 0, 2 * Math.PI); else g.rect(a.x - a.hw, a.y - a.hh, 2 * a.hw, 2 * a.hh);
+      g.fill(); g.stroke();
+      g.fillStyle = ink; g.font = "7px system-ui"; g.textAlign = "center"; g.fillText(a.name, a.x, a.y - (a.r || a.hh) - 3);
+    }
+  }
+  function pick(px, py) {
+    for (let i = areas.length - 1; i >= 0; i--) {
+      const a = areas[i];
+      if (a.kind === "circle" ? Math.hypot(px - a.x, py - a.y) <= a.r + 3 : Math.abs(px - a.x) <= a.hw + 3 && Math.abs(py - a.y) <= a.hh + 3) return a;
+    }
+    return null;
+  }
+  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+  cv.addEventListener("pointerdown", e => { const [x, y] = pos(e); const a = pick(x, y); if (a) { drag = { a, dx: a.x - x, dy: a.y - y }; cv.setPointerCapture(e.pointerId); } });
+  cv.addEventListener("pointermove", e => { if (!drag) return; const [x, y] = pos(e); drag.a.x = clamp(x + drag.dx, 0, W); drag.a.y = clamp(y + drag.dy, 0, H); });
+  cv.addEventListener("pointerup", () => { drag = null; });
+  // The pass runs every animation frame while the page is open, like the game loop.
+  function loop() { step(); draw(); requestAnimationFrame(loop); }
+  say("(drag a fruit or the bomb onto the paddle)");
+  loop();
+})();
+</script>
+</body>
+</html>
