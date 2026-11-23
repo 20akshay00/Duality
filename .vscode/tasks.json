@@ -1,0 +1,49 @@
+// Build tasks (Terminal > Run Build Task, Ctrl+Shift+B). The launch configurations in
+// launch.json run "node_tree: build pc (debug)" before starting the debugger.
+// Build errors appear in the Problems panel ($gcc matcher; paths are relative to the
+// project folder, which is where make runs).
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "node_tree: build pc (debug)",
+            "detail": "PC host, -O0 + UBSan, into build/pc-debug/",
+            "type": "shell",
+            "command": "make",
+            "windows": { "command": "${workspaceFolder}/examples/node_tree/build.cmd" },
+            "args": ["pc", "DEBUG=1"],
+            "options": { "cwd": "${workspaceFolder}/examples/node_tree" },
+            "group": "build",
+            "problemMatcher": {
+                "base": "$gcc",
+                "fileLocation": ["relative", "${workspaceFolder}/examples/node_tree"]
+            }
+        },
+        {
+            "label": "node_tree: build ds",
+            "detail": "The ROM, node_tree.nds",
+            "type": "shell",
+            "command": "make",
+            "windows": { "command": "${workspaceFolder}/examples/node_tree/build.cmd" },
+            "options": { "cwd": "${workspaceFolder}/examples/node_tree" },
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": {
+                "base": "$gcc",
+                "fileLocation": ["relative", "${workspaceFolder}/examples/node_tree"]
+            }
+        },
+        {
+            "label": "tests",
+            "detail": "Build and run the PC unit tests (tools/test.sh)",
+            "type": "shell",
+            "command": "bash tools/test.sh",
+            "windows": { "command": "${workspaceFolder}/tools/test.cmd" },
+            "options": { "cwd": "${workspaceFolder}" },
+            "group": "test",
+            "problemMatcher": {
+                "base": "$gcc",
+                "fileLocation": ["relative", "${workspaceFolder}"]
+            }
+        }
+    ]
+}

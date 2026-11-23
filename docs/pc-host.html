@@ -91,10 +91,11 @@ ul.tight li { margin: 3px 0; }
 a DS. Purpose: a fast edit-and-see loop (scene files reload while the game runs), a real debugger, and
 crash checking, without the build-flash-emulator round trip. melonDS stays the reference for how the game
 really behaves on the hardware.</p>
-<div class="banner"><b>Status: steps 2a and 2b done.</b> <code>build pc</code> / <code>run pc</code> run the demo in a window, drawn by
+<div class="banner"><b>Status: phase 2 done (2a, 2b, 2c).</b> <code>build pc</code> / <code>run pc</code> run the demo in a window, drawn by
 <code>duality/platform/pc/soft_sprite_engine.cpp</code> (8 pixel tests). Saving a scene file reloads it within
 about half a second (<code>platform/pc/scene_files.cpp</code>); errors appear over the top screen; F5 restarts the
-running scene. 2c (debugger setup, UBSan) next. Decisions at the end.
+running scene. F5 <i>in VS Code</i> builds a debug version and starts it under gdb; UBSan checks are compiled into
+every PC build. Decisions at the end.
 Principle: <b>cross-platform wherever possible</b>: standard C++ plus SDL3, built with make and found through
 pkg-config, so the same build works on Windows (MSYS2), Linux and macOS.</div>
 <nav class="toc">
@@ -221,7 +222,8 @@ until it has been unloaded, because its node names point into them. <b>Code</b> 
 
 <!-- ======================================================================= -->
 <h2 id="build">5. Building it</h2>
-<pre><span class="c">examples\node_tree&gt;</span> build pc        <span class="c">&rarr; build/pc/node_tree.exe (+ SDL3.dll next to it)</span>
+<pre><span class="c">examples\node_tree&gt;</span> build pc        <span class="c">&rarr; build/pc/node_tree.exe       (-O1, UBSan)</span>
+<span class="c">examples\node_tree&gt;</span> build pc DEBUG=1 <span class="c">&rarr; build/pc-debug/node_tree.exe (-O0, UBSan; what VS Code's F5 builds)</span>
 <span class="c">examples\node_tree&gt;</span> run pc          <span class="c">&rarr; build, then start it (in START_SCENE)</span>
 <span class="c">examples\node_tree&gt;</span> run pc level3   <span class="c">&rarr; start in another scene</span></pre>
 <ul class="tight">
@@ -232,8 +234,19 @@ until it has been unloaded, because its node names point into them. <b>Code</b> 
     found with <code>pkg-config sdl3</code>: MSYS2's <code>mingw-w64-ucrt-x86_64-sdl3</code> on Windows (installed: 3.4.20),
     <code>libsdl3-dev</code> on Linux, <code>brew install sdl3</code> on macOS. Nothing of SDL is in the repository.
     Credited in the README.</li>
-  <li><b>Debugging:</b> gdb from the same MinGW install, and a VS Code launch configuration so F5 in the editor starts
-    the host under the debugger with breakpoints in game and engine code.</li>
+  <li><b>Debugging:</b> open the <code>duality</code> folder in VS Code and press F5 (<code>.vscode/launch.json</code>,
+    C/C++ extension). It runs <code>build pc DEBUG=1</code>, then starts the game under gdb (MSYS2's on Windows).
+    It stops at breakpoints in game and engine code, at every <code>DL_ASSERT</code>/<code>DL_PANIC</code> (a breakpoint on
+    <code>core::panic</code>, before the message box), and on the faulty line of a crash or failed UBSan check.
+    <code>-O0</code> because optimised code is reordered and keeps variables in registers, so stepping jumps around and
+    values show as &ldquo;optimized out&rdquo;.</li>
+  <li><b>UBSan</b> (<code>-fsanitize=undefined -fsanitize-undefined-trap-on-error</code>) is on in every PC build and in the tests:
+    signed overflow, too-wide shifts, misaligned pointers, out-of-range indices of fixed-size arrays and similar undefined
+    behaviour stop the program instead of silently computing something. Trap mode needs no runtime library; without a
+    debugger, a crash handler (<code>platform/pc/panic.cpp</code>) shows &ldquo;undefined behaviour (a UBSan check failed)&rdquo;.
+    Checked with a deliberate overflow: gdb stops on its line; without gdb, the message box appears.</li>
+  <li><b>Flags are tracked:</b> make rebuilds when files change, not when flags do, so the flags are written to
+    <code>build/pc*/flags.txt</code> (only when they differ) and every object depends on it.</li>
   <li><b>Folder rule:</b> <code>platform/X/</code> is only compiled for platform X. The DS build, the tests and the
     converter all skip <code>platform/pc/</code>.</li>
 </ul>
@@ -273,7 +286,7 @@ is fine when needed.</p>
 </table>
 <p class="small">Steps: <b>2a</b> platform/pc with window, software sprite drawing, input, timing, debug text;
 the node_tree demo runs in a window. <b>2b</b> scenes from JSON with hot reload and the error overlay.
-<b>2c</b> debugger setup (VS Code launch configuration) and UBSan.</p>
+<b>2c</b> debugger setup (VS Code launch configuration, <code>build pc DEBUG=1</code>) and UBSan. All done.</p>
 
 </main>
 <script>

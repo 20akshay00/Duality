@@ -1,0 +1,40 @@
+// Debugging the PC host with gdb (F5). Needs the C/C++ extension (ms-vscode.cpptools).
+// Open the duality folder itself in VS Code (File > Open Folder) so this file is found.
+//
+// F5 builds with `build pc DEBUG=1` (-O0, UBSan on; see duality.mk), then starts the game
+// under gdb. It stops at:
+//   - your breakpoints (click left of a line number), in game or engine code;
+//   - any DL_ASSERT / DL_PANIC, before the message box (a breakpoint on core::panic,
+//     set below);
+//   - crashes and failed UBSan checks, on the faulty line (gdb reports SIGSEGV / SIGILL).
+// Then: Variables and Watch panels, Call Stack, F10 step over, F11 step into, F5 continue.
+// Panic and crash messages also go to the Debug Console.
+//
+// Windows: gdb and the DLLs come from MSYS2 (C:\msys64\ucrt64\bin). Linux: system gdb.
+// macOS: lldb (Apple's toolchain has no gdb).
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "node_tree (PC host, gdb)",
+            "type": "cppdbg",
+            "request": "launch",
+            "preLaunchTask": "node_tree: build pc (debug)",
+            "program": "${workspaceFolder}/examples/node_tree/build/pc-debug/node_tree",
+            "args": [],
+            "cwd": "${workspaceFolder}/examples/node_tree",
+            "externalConsole": false,
+            "MIMode": "gdb",
+            "setupCommands": [
+                { "description": "Show std::string, std::vector etc. readably", "text": "-enable-pretty-printing", "ignoreFailures": true },
+                { "description": "Stop in core::panic (asserts, panics) before the message box", "text": "-break-insert -f core::panic", "ignoreFailures": true }
+            ],
+            "windows": {
+                "program": "${workspaceFolder}/examples/node_tree/build/pc-debug/node_tree.exe",
+                "miDebuggerPath": "C:/msys64/ucrt64/bin/gdb.exe",
+                "environment": [{ "name": "PATH", "value": "C:\\msys64\\ucrt64\\bin;${env:PATH}" }]
+            },
+            "osx": { "MIMode": "lldb" }
+        }
+    ]
+}

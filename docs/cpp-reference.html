@@ -499,6 +499,27 @@ int64_t product = int64_t(a) * b;   // widen before multiplying`,
 #include <nds/arm9/math.h>
 #endif`,
     where: ["duality/core/math/intrinsics.h"] },
+
+  // --- Debugging ------------------------------------------------------------
+  { name: "Undefined behaviour (UB)", since: "C++98", cat: "Debugging",
+    summary: "Some operations have no defined meaning in C++: signed integer overflow, shifting by the type's width or more, reading past an array, a misaligned pointer, dividing by zero. The compiler may assume they never happen and optimise on that assumption, so the result is not 'some wrong number' but anything, possibly differing between -O0 and -O2 or between the DS and the PC. Unsigned overflow is defined (it wraps), which is why angle arithmetic masks with `& 0x7FFF` rather than relying on overflow.",
+    julia: "Julia defines all of these (Int overflow wraps, bounds are checked unless @inbounds). In C++, the equivalent of @inbounds is the default everywhere.",
+    code: `int a = INT_MAX;
+a + 1;                 // UB: signed overflow (not guaranteed to wrap)
+unsigned u = UINT_MAX;
+u + 1;                 // defined: 0
+1 << 32;               // UB: shift by >= the width of int`,
+    where: ["examples/node_tree/source/demo.cpp", "duality/tools/scene_converter.cpp"] },
+  { name: "-fsanitize=undefined (UBSan)", since: "GCC", cat: "Debugging",
+    summary: "Makes the compiler insert a run-time check before each operation that could be undefined behaviour. In trap mode (`-fsanitize-undefined-trap-on-error`) a failed check executes an illegal instruction: the program stops on the faulty line under a debugger (signal SIGILL), and needs no extra library. On in the PC host and the tests, never in the ROM (it costs speed and size).",
+    code: `# duality.mk / tools/test.mk
+-fsanitize=undefined -fsanitize-undefined-trap-on-error`,
+    where: ["duality.mk", "tools/test.mk"] },
+  { name: "std::signal (<csignal>)", since: "C++98", cat: "Debugging",
+    summary: "Registers a function that runs when the program receives a signal: SIGSEGV (bad memory access), SIGILL (illegal instruction, e.g. a UBSan trap), SIGFPE (arithmetic error). A handler may only do very little safely, since the program is in an unknown state; ours reports the crash and exits with std::_Exit, which ends the process immediately without running destructors or atexit handlers. Under a debugger, the debugger sees the signal first and stops on the faulty line.",
+    code: `void onCrash(int sig) { /* report */ std::_Exit(3); }
+std::signal(SIGILL, onCrash);`,
+    where: ["duality/platform/pc/panic.cpp"] },
 ];
 
 const SINCE_CLASS = s => s === "GCC" ? "ext" : (s === "C++98" ? "old" : "new");

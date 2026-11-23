@@ -10,6 +10,10 @@
 # is SDL-free on purpose, so its drawing can be tested pixel by pixel.
 
 HOST_CXX ?= g++
+
+# Undefined-behaviour checks (UBSan) compiled in, trap mode: a failed check executes an
+# illegal instruction at the faulty line (no runtime library needed; gdb shows where).
+UBSAN    := -fsanitize=undefined -fsanitize-undefined-trap-on-error
 OUT      := build/tests
 
 SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
@@ -18,7 +22,7 @@ SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
         $(shell find tests -name '*.cpp')
 OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
 
-CXXFLAGS := -std=c++20 -O1 -g -Wall -Wextra -I.
+CXXFLAGS := -std=c++20 -O1 -g -Wall -Wextra -I. $(UBSAN)
 
 # -static: the test program carries its own C++ runtime, so it runs without
 # the compiler's DLLs on PATH.

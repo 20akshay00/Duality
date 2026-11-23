@@ -196,8 +196,19 @@ FORCE:
 # The same game and engine for the PC: everything except platform/nds, plus
 # platform/pc (SDL3) and the converter (the PC reads scene files directly).
 # SDL3 comes from the system's packages via pkg-config (MSYS2 UCRT64 on Windows).
+#
+#   build pc            -O1, debug info, UBSan            -> build/pc/
+#   build pc DEBUG=1    -O0 (stepping follows the source)  -> build/pc-debug/  (VS Code's F5)
+#
+# UBSan (undefined-behaviour checks) is always on in the PC host, in trap mode: a failed
+# check (signed overflow, shift too wide, misaligned pointer, index out of bounds, ...)
+# stops the program at the faulty line under a debugger; without one, the crash handler
+# (platform/pc/panic.cpp) reports it. No runtime library is needed.
 
-PCDIR          := $(BUILDDIR)/pc
+DEBUG          ?= 0
+PCDIR          := $(BUILDDIR)/pc$(if $(filter 1,$(DEBUG)),-debug)
+PC_OPT         := $(if $(filter 1,$(DEBUG)),-O0 -g3,-O1 -g)
+PC_UBSAN       := -fsanitize=undefined -fsanitize-undefined-trap-on-error
 EXE_SUFFIX     := $(if $(filter Windows_NT,$(OS)),.exe,)
 PC_EXE         := $(PCDIR)/$(NAME)$(EXE_SUFFIX)
 PC_ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/platform/nds/*")
@@ -215,7 +226,8 @@ ifeq ($(MAKECMDGOALS),pc)
     endif
 endif
 
-PC_CXXFLAGS := -std=c++20 -O1 -g -Wall -I$(DUALITY) -I. $(SDL_CFLAGS) $(DEFINES) -DDL_GAME_NAME='"$(NAME)"'
+PC_CXXFLAGS := -std=c++20 $(PC_OPT) $(PC_UBSAN) -Wall -I$(DUALITY) -I. $(SDL_CFLAGS) $(DEFINES) \
+               -DDL_GAME_NAME='"$(NAME)"'
 
 .PHONY: pc
 pc: $(PC_EXE)
@@ -242,6 +254,16 @@ $(PC_START_CPP): FORCE
 
 $(PC_START_CPP).o: $(PC_START_CPP)
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
+
+# make rebuilds when files change, not when flags do. The flags are written to a file
+# (rewritten only when they differ) that every object depends on, so switching e.g.
+# UBSan on rebuilds everything that was compiled without it.
+PC_FLAGS_FILE := $(PCDIR)/flags.txt
+$(PC_FLAGS_FILE): FORCE
+	@mkdir -p $(@D)
+	$(file >$@.tmp,$(HOST_CXX) $(PC_CXXFLAGS) $(SDL_LIBS))
+	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
+$(PC_OBJS): $(PC_FLAGS_FILE)
 
 clean:
 	@echo "  CLEAN"

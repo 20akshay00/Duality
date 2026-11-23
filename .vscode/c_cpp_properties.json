@@ -1,0 +1,30 @@
+// IntelliSense (completion, go to definition, error squiggles) for the C/C++ extension.
+// "PC" matches the PC host and tests (MSYS2 GCC 16); "DS" matches the ROM build (BlocksDS'
+// ARM GCC, libnds, __NDS__ defined). Pick one with "C/C++: Select a Configuration...";
+// "DS" is the one to use while editing platform/nds.
+{
+    "version": 4,
+    "configurations": [
+        {
+            "name": "PC",
+            "compilerPath": "C:/msys64/ucrt64/bin/g++.exe",
+            "cppStandard": "c++20",
+            "intelliSenseMode": "windows-gcc-x64",
+            "includePath": ["${workspaceFolder}", "${workspaceFolder}/examples/node_tree"],
+            "defines": ["DL_GAME_NAME=\"node_tree\""]
+        },
+        {
+            "name": "DS",
+            "compilerPath": "C:/msys64/opt/wonderful/toolchain/gcc-arm-none-eabi/bin/arm-none-eabi-g++.exe",
+            "compilerArgs": ["-mthumb", "-mcpu=arm946e-s+nofp"],
+            "cppStandard": "gnu++20",
+            "intelliSenseMode": "gcc-arm",
+            "includePath": [
+                "${workspaceFolder}",
+                "${workspaceFolder}/examples/node_tree",
+                "C:/msys64/opt/wonderful/thirdparty/blocksds/core/libs/libnds/include"
+            ],
+            "defines": ["__NDS__", "ARM9"]
+        }
+    ]
+}

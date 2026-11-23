@@ -379,7 +379,10 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 > **Phase 2 design (agreed 2026-11-23; cross-platform: SDL3 via pkg-config, MSYS2 GCC 16 on Windows):** [pc-host.html](pc-host.html): platform/pc with SDL3,
 > software imitation of the sprite engine (interactive), input mapping, scene hot reload, build
 > targets, what the host does not imitate, and decisions. Note: our MinGW GCC has no
-> AddressSanitizer (no libasan); UBSan in trap mode works.
+> AddressSanitizer (no libasan); UBSan in trap mode works and is on in every PC build and the tests.
+> Debugging: `.vscode/` (launch, tasks, IntelliSense configurations "PC" and "DS"); F5 builds
+> `build/pc-debug/` (-O0) and runs it under gdb, stopping in `core::panic` and on crashes/UBSan traps.
+> PC object files depend on `build/pc*/flags.txt`, so changing flags rebuilds.
 
 - **PC host:** `platform/pc` in an SDL3 window. It draws the `DisplayState` by imitating the
   sprite hardware in software and enforces the same limits. Provides AddressSanitizer/UBSan,
@@ -408,7 +411,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 1b+ | Run-time tests on the PC, hardware-free `core/` (own trig table, `intrinsics.h`), `CLAUDE.md` | `tools\test.cmd` passes; the PC build fails if `core/` or `scene/` includes libnds |
 | 1c | `platform/nds`, renderer, `DisplayState`, textures | No hand-written OAM in the demo; matrix sharing and auto double size visible on the overlay. Done: 10 sprites share 2 matrices, engine ~5% of a frame |
 | 1d | Registry, properties, binary scenes, converter, `START_SCENE` | Demo scene loaded from JSON. Done: the node_tree demo is a scene file; 66 PC tests |
-| 2 | PC host | Same demo in an SDL window; editing the JSON reloads it live. 2a done: `build pc` / `run pc` show the demo like melonDS. 2b done: saving a scene file reloads it; errors shown over the game; F5 restarts the scene |
+| 2 | PC host | Same demo in an SDL window; editing the JSON reloads it live. 2a done: `build pc` / `run pc` show the demo like melonDS. 2b done: saving a scene file reloads it; errors shown over the game; F5 restarts the scene. 2c done: VS Code F5 debugs the PC host with gdb (`build pc DEBUG=1`); UBSan (trap mode) in every PC build and the tests |
 | 3 | Editor | Visual node placement and editing; both Play buttons work |
 | 4 | Collision, `Area2D`, a small test game | Playable on DS |
 | later | Code hot reload, `Camera2D`, tilemaps, text, sound, 4bpp, scene instancing, handles | As needed |
