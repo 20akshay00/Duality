@@ -91,8 +91,10 @@ ul.tight li { margin: 3px 0; }
 a DS. Purpose: a fast edit-and-see loop (scene files reload while the game runs), a real debugger, and
 crash checking, without the build-flash-emulator round trip. melonDS stays the reference for how the game
 really behaves on the hardware.</p>
-<div class="banner"><b>Status: step 2a done</b> (<code>build pc</code> / <code>run pc</code>: the demo runs in a window, drawn by
-<code>duality/platform/pc/soft_sprite_engine.cpp</code>, checked by 8 pixel tests); 2b (hot reload) and 2c next. Decisions at the end.
+<div class="banner"><b>Status: steps 2a and 2b done.</b> <code>build pc</code> / <code>run pc</code> run the demo in a window, drawn by
+<code>duality/platform/pc/soft_sprite_engine.cpp</code> (8 pixel tests). Saving a scene file reloads it within
+about half a second (<code>platform/pc/scene_files.cpp</code>); errors appear over the top screen; F5 restarts the
+running scene. 2c (debugger setup, UBSan) next. Decisions at the end.
 Principle: <b>cross-platform wherever possible</b>: standard C++ plus SDL3, built with make and found through
 pkg-config, so the same build works on Windows (MSYS2), Linux and macOS.</div>
 <nav class="toc">

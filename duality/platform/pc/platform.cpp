@@ -5,6 +5,8 @@
 //             256x192 images exactly as the DS sprite hardware would; SDL shows them
 //   input     keyboard -> buttons, left mouse button on the bottom screen -> stylus
 //   timing    one frame per 1/59.83 s from a high-resolution clock (the DS's VBlank rate)
+//   scenes    scene files are watched and reloaded (scene_files.h); F5 restarts the
+//             running scene; problems are drawn over the top screen
 //
 // Only platform/pc includes SDL; the DS build, the tests and the converter skip
 // this folder.
@@ -13,6 +15,7 @@
 
 #include "duality/core/assert.h"
 #include "duality/core/debug.h"
+#include "duality/platform/pc/scene_files.h"
 #include "duality/platform/pc/soft_sprite_engine.h"
 
 #include <SDL3/SDL.h>
@@ -20,6 +23,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 #include <vector>
 
 #ifndef DL_GAME_NAME
@@ -63,6 +67,32 @@ const ScreenLayout LAYOUT{};
 }
 
 void setScale(int scale) { SDL_SetWindowSize(host().window, SCREEN_W * scale, VIEW_H * scale); }
+
+// PC-only messages over the top screen: scene-file errors (until fixed) and a
+// short "reloaded ..." notice.
+void drawOverlay(uint32_t *top)
+{
+    constexpr uint32_t WHITE = 0xFFFFFFFFu, RED = 0xFF8C1C1Cu, GREEN = 0xFF1C6E2Eu;
+    constexpr int COLS = SoftSpriteEngine::TEXT_COLS, ROWS = SoftSpriteEngine::TEXT_ROWS;
+
+    std::vector<std::string> errors = scene_files::errors();
+    if (!errors.empty())
+    {
+        int row = 0;
+        SoftSpriteEngine::drawText(top, row++, 0, "SCENE FILE ERRORS - fix & save   ", WHITE, RED);
+        for (const std::string &e : errors)
+            for (size_t i = 0; i < e.size() && row < ROWS; i += COLS) // wrap long messages
+            {
+                std::string line = e.substr(i, COLS);
+                line.resize(COLS, ' ');
+                SoftSpriteEngine::drawText(top, row++, 0, line.c_str(), WHITE, RED);
+            }
+        return;
+    }
+    std::string notice = scene_files::notice();
+    if (!notice.empty())
+        SoftSpriteEngine::drawText(top, 0, 0, (" " + notice + " ").c_str(), WHITE, GREEN);
+}
 
 // Keyboard layout of common DS emulators.
 struct KeyMap
@@ -119,8 +149,11 @@ void pollInput(input::RawInput &raw)
                 quit();
             if (event.key.scancode >= SDL_SCANCODE_1 && event.key.scancode <= SDL_SCANCODE_4)
                 setScale(1 + int(event.key.scancode - SDL_SCANCODE_1));
+            if (event.key.scancode == SDL_SCANCODE_F5)
+                scene_files::reloadCurrent(); // restart the running scene (re-reading its file)
         }
     }
+    scene_files::poll(); // saved scene files reload (at the end of this frame)
 
     const bool *keys = SDL_GetKeyboardState(nullptr);
     raw.buttons = 0;
@@ -165,6 +198,7 @@ void present(const DisplayState &state)
 {
     Host &h = host();
     h.engine.render(state, h.pixels[0].data(), h.pixels[1].data());
+    drawOverlay(h.pixels[0].data());
     for (int i = 0; i < 2; i++)
         SDL_UpdateTexture(h.screens[i], nullptr, h.pixels[i].data(), SCREEN_W * int(sizeof(uint32_t)));
 

@@ -50,6 +50,11 @@ public:
     // DS colour (5 bits per channel) -> 0xFFRRGGBB.
     static uint32_t toArgb(uint16_t color);
 
+    // PC-only overlays (not DS behaviour): draws `text` into an image on the
+    // 8x8 character grid, each character cell filled with `background` first.
+    static void drawText(uint32_t *image, int row, int col, const char *text, uint32_t color,
+                         uint32_t background);
+
 private:
     struct ScreenMemory
     {

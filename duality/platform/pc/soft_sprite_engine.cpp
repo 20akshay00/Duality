@@ -186,3 +186,19 @@ void SoftSpriteEngine::drawSprite(const OamEntry &e, const AffineMatrix *m, cons
         }
     }
 }
+
+// --- PC-only overlay text ------------------------------------------------------------------
+
+void SoftSpriteEngine::drawText(uint32_t *image, int row, int col, const char *text, uint32_t color,
+                                uint32_t background)
+{
+    for (; *text && col < TEXT_COLS; text++, col++)
+    {
+        if (row < 0 || row >= TEXT_ROWS || col < 0)
+            continue;
+        const char *glyph = font8x8_basic[uint8_t(*text) & 127];
+        for (int gy = 0; gy < 8; gy++)
+            for (int gx = 0; gx < 8; gx++)
+                image[(row * 8 + gy) * WIDTH + col * 8 + gx] = (glyph[gy] & (1 << gx)) ? color : background;
+    }
+}

@@ -1,0 +1,220 @@
+#include "duality/platform/pc/scene_files.h"
+
+#include "duality/app.h"
+#include "duality/scene/scene_data.h"
+#include "duality/tools/scene_converter.h"
+
+#include <cstdio>
+#include <deque>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <sstream>
+#include <system_error>
+
+namespace fs = std::filesystem;
+
+namespace scene_files {
+
+namespace {
+
+constexpr int CHECK_EVERY = 15;  // frames between checks (~4 per second)
+constexpr int NOTICE_FRAMES = 90; // how long "reloaded ..." stays up (~1.5 s)
+const std::string SUFFIX = ".scene.json";
+
+struct Stamp
+{
+    fs::file_time_type time{};
+    uintmax_t size = 0;
+    bool operator==(const Stamp &) const = default;
+};
+
+struct SceneFile
+{
+    fs::path path;
+    std::string name;
+    Stamp stamp;          // as of the last conversion
+    Stamp seen;           // as of the last check
+    bool pending = false; // changed; waiting for it to stop changing
+    std::vector<uint8_t> bytes;
+    SceneData data{};
+    std::unique_ptr<scenes::Registrar> registrar; // once it has converted successfully
+    std::vector<std::string> errors;
+};
+
+std::string folder;
+std::deque<SceneFile> files;               // deque: elements never move (the registry points at them)
+std::vector<std::vector<uint8_t>> retired; // earlier versions' bytes; see scene_files.h
+int frame = 0;
+std::string noticeText;
+int noticeUntil = 0;
+
+Stamp stampOf(const fs::path &path)
+{
+    std::error_code ec; // a file being replaced can briefly be missing: no exception, just no stamp
+    Stamp s;
+    s.time = fs::last_write_time(path, ec);
+    s.size = fs::file_size(path, ec);
+    return s;
+}
+
+bool isSceneFile(const fs::path &p)
+{
+    std::string f = p.filename().string();
+    return f.size() > SUFFIX.size() && f.compare(f.size() - SUFFIX.size(), SUFFIX.size(), SUFFIX) == 0;
+}
+
+// Convert a file; on success, swap in the new bytes. Returns whether it succeeded.
+bool convert(SceneFile &f)
+{
+    std::ifstream in(f.path, std::ios::binary);
+    std::stringstream text;
+    text << in.rdbuf();
+    ConvertResult r = convertScene(text.str());
+
+    f.errors.clear();
+    for (const std::string &e : r.errors)
+    {
+        f.errors.push_back(f.path.filename().string() + ": " + e);
+        std::fprintf(stderr, "%s: error: %s\n", f.path.string().c_str(), e.c_str());
+    }
+    if (!r.ok())
+        return false;
+
+    if (!f.bytes.empty())
+        retired.push_back(std::move(f.bytes)); // a running scene may still point into these
+    f.bytes = std::move(r.bytes);
+    f.data = SceneData{f.name.c_str(), f.bytes.data(), uint32_t(f.bytes.size())};
+    if (!f.registrar)
+        f.registrar = std::make_unique<scenes::Registrar>(f.data);
+    return true;
+}
+
+void announce(const std::string &text)
+{
+    noticeText = text;
+    noticeUntil = frame + NOTICE_FRAMES;
+    std::printf("%s\n", text.c_str());
+    std::fflush(stdout);
+}
+
+// After a successful conversion: restart the scene if it's the one running.
+void applied(SceneFile &f)
+{
+    if (app::tree().currentScene() == &f.data)
+    {
+        app::tree().changeScene(f.data); // at the end of this frame
+        announce("reloaded " + f.name);
+    }
+    else
+        announce("updated " + f.name);
+}
+
+SceneFile &add(const fs::path &path)
+{
+    SceneFile &f = files.emplace_back();
+    f.path = path;
+    std::string file = path.filename().string();
+    f.name = file.substr(0, file.size() - SUFFIX.size());
+    f.stamp = f.seen = stampOf(path);
+    return f;
+}
+
+} // namespace
+
+int loadAll(const std::string &dir)
+{
+    folder = dir;
+    if (!fs::is_directory(dir))
+    {
+        std::fprintf(stderr, "%s: error: no such folder (run from the game's folder, or pass --scenes DIR)\n",
+                     dir.c_str());
+        return 1;
+    }
+    int errors = 0;
+    for (const fs::directory_entry &entry : fs::directory_iterator(dir))
+        if (isSceneFile(entry.path()))
+        {
+            SceneFile &f = add(entry.path());
+            convert(f);
+            errors += int(f.errors.size());
+        }
+    return errors;
+}
+
+std::vector<std::string> names()
+{
+    std::vector<std::string> out;
+    for (const SceneFile &f : files)
+        if (f.registrar)
+            out.push_back(f.name);
+    return out;
+}
+
+bool hasErrors(const std::string &name)
+{
+    for (const SceneFile &f : files)
+        if (f.name == name)
+            return !f.errors.empty();
+    return false;
+}
+
+void poll()
+{
+    if (++frame % CHECK_EVERY != 0)
+        return;
+
+    std::error_code ec;
+    for (const fs::directory_entry &entry : fs::directory_iterator(folder, ec))
+    {
+        if (!isSceneFile(entry.path()))
+            continue;
+        SceneFile *f = nullptr;
+        for (SceneFile &existing : files)
+            if (existing.path == entry.path())
+                f = &existing;
+        if (!f)
+        {
+            f = &add(entry.path());
+            f->stamp = Stamp{}; // new: treat as changed
+        }
+
+        Stamp now = stampOf(f->path);
+        if (now == f->stamp && !f->pending)
+            continue;
+        if (!f->pending || now != f->seen)
+        {
+            f->pending = true; // changed (again): wait until it holds still for one check
+            f->seen = now;
+            continue;
+        }
+        f->pending = false;
+        f->stamp = now;
+        if (convert(*f))
+            applied(*f);
+    }
+}
+
+void reloadCurrent()
+{
+    for (SceneFile &f : files)
+        if (app::tree().currentScene() == &f.data)
+        {
+            f.stamp = stampOf(f.path);
+            if (convert(f))
+                applied(f);
+            return;
+        }
+}
+
+std::vector<std::string> errors()
+{
+    std::vector<std::string> out;
+    for (const SceneFile &f : files)
+        out.insert(out.end(), f.errors.begin(), f.errors.end());
+    return out;
+}
+
+std::string notice() { return frame < noticeUntil ? noticeText : std::string(); }
+
+} // namespace scene_files

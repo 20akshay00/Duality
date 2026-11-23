@@ -408,7 +408,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 1b+ | Run-time tests on the PC, hardware-free `core/` (own trig table, `intrinsics.h`), `CLAUDE.md` | `tools\test.cmd` passes; the PC build fails if `core/` or `scene/` includes libnds |
 | 1c | `platform/nds`, renderer, `DisplayState`, textures | No hand-written OAM in the demo; matrix sharing and auto double size visible on the overlay. Done: 10 sprites share 2 matrices, engine ~5% of a frame |
 | 1d | Registry, properties, binary scenes, converter, `START_SCENE` | Demo scene loaded from JSON. Done: the node_tree demo is a scene file; 66 PC tests |
-| 2 | PC host | Same demo in an SDL window; editing the JSON reloads it live. 2a done: `build pc` / `run pc` show the demo pixel-for-pixel like melonDS |
+| 2 | PC host | Same demo in an SDL window; editing the JSON reloads it live. 2a done: `build pc` / `run pc` show the demo like melonDS. 2b done: saving a scene file reloads it; errors shown over the game; F5 restarts the scene |
 | 3 | Editor | Visual node placement and editing; both Play buttons work |
 | 4 | Collision, `Area2D`, a small test game | Playable on DS |
 | later | Code hot reload, `Camera2D`, tilemaps, text, sound, 4bpp, scene instancing, handles | As needed |
@@ -436,6 +436,14 @@ discussion before it's built.
   the fixed step (durations in frames, fixed-point easing). Open questions: how a tween refers
   to a property (likely through the registry's property reflection, 1d), storage (a pool), and
   what happens when its target node is freed.
+- **Scene file watching: polling vs. OS notifications** (decided 2026-11-23: keep polling for now).
+  The PC host checks scene files' time and size every 15 frames (`platform/pc/scene_files.cpp`);
+  measured 0.38 ms per check of one file on Windows, about 0.15% of a core, growing with the
+  number of files. Event-driven alternatives: per-OS APIs (`ReadDirectoryChangesW`, `inotify`,
+  `FSEvents`) or a small library (dmon, efsw); they still need the same "wait until it settles"
+  step, because editors save via a temporary file and a rename. Revisit if the cost becomes
+  visible (many scene files), and once the editor exists it can tell the running game directly
+  when it saves, leaving file watching only for hand edits.
 
 ## Decisions
 

@@ -1,0 +1,42 @@
+// The PC host's scene files: read at start-up, watched while the game runs.
+// Design: docs/pc-host.html, section 4.
+//
+// Every DIR/NAME.scene.json is converted with the same code as dlscene and
+// registered as scene NAME (like DL_SCENE does on the DS). While the game
+// runs, poll() checks the files a few times a second:
+//
+//   file changed, converts fine   its scene's data is replaced; if it's the
+//                                 scene running now, it restarts at the end of
+//                                 the frame (SceneTree::changeScene)
+//   file changed, has errors      the errors are printed and shown over the game
+//                                 (errors()); the running scene keeps running
+//   new file                      registered as a new scene
+//
+// A change is acted on only once the file has stopped changing for one check,
+// so a save that is still being written isn't read half-way.
+//
+// Old versions' bytes are kept until the program ends: nodes of a running
+// scene point into them (names, NodeRef paths). They're a few hundred bytes each.
+
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace scene_files {
+
+// Read and convert every scene file in `dir`. Prints problems; returns how many.
+int loadAll(const std::string &dir);
+
+std::vector<std::string> names(); // scenes that converted at least once
+bool hasErrors(const std::string &name);
+
+void poll();          // once per frame (platform/pc does this); checks every ~1/4 s
+void reloadCurrent(); // F5: convert the running scene's file again and restart it
+
+// For the overlay: every current problem, as "file: node: message".
+std::vector<std::string> errors();
+// A short message after a reload ("reloaded level1"), or "" once it has been shown for a while.
+std::string notice();
+
+} // namespace scene_files
