@@ -44,6 +44,11 @@ void setBgPalette(Screen, int, int, const uint16_t *, int) {}
 int uploadImageTiles(Screen, const uint8_t *, int) { return 1; }
 void freeImageTiles(Screen, int) {}
 void setBgExtPalette(Screen, int, int, const uint16_t *, int) {}
+void initAudio(const uint8_t *, uint32_t) {}
+void playEffect(int, int, int) {}
+void startMusic(int, bool) {}
+void stopMusic() {}
+void setMusicVolume(int) {}
 int frameTimePercent() { return 0; }
 uint32_t ticks() { return 0; }
 uint32_t ticksToMicros(uint32_t t) { return t; }

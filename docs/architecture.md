@@ -758,6 +758,31 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - **Steps:** 7a Maxmod on DS and PC, WAV and modules, `audio::play`, `playMusic` / `stopMusic`
   with fades; 7b OGG/MP3, mono, resampling; 7c `AudioStreamPlayer`, a `Sound` property type,
   jingles with ducking.
+- **Built in 7a:**
+  - `duality/audio/audio.*`: `SoundEntry` / `SoundBankData` (registered by the generated
+    `sound.cpp`), `audio::play`, `playMusic` / `stopMusic` with fades (fade out, then in),
+    `music()`, `update()` once per frame (app loop), `init()` after `platform::init()`.
+  - Platform: `initAudio`, `playEffect`, `startMusic`, `stopMusic`, `setMusicVolume`.
+    DS (`platform/nds/audio.cpp`): `arm7_maxmod.elf`, `libmm9`, `mmInitDefaultMem`, each sound
+    loaded on first use, effects released (interruptible). PC (`platform/pc/audio.cpp`): headless
+    Maxmod (`third_party/maxmod`, compiled as C) mixing 8-bit stereo at 32,768 Hz into an SDL3
+    audio stream, under the stream's lock. 30 mixing channels, not 32: headless Maxmod v1.25
+    builds its channel mask as `(1U << n) - 1`, undefined for n = 32 (0 on x86: silence).
+    `DUALITY_AUDIO_DUMP=file` writes the mix to a raw file, for checking.
+  - Converter (`duality/tools/sound_converter.*`, dr_wav and stb_vorbis vendored): finds
+    `SOUNDDIR` (default `sounds`), decodes WAV/OGG, mono, resamples to ≤ 22,050 Hz, writes 16-bit
+    WAVs under generated names (`s0001.wav`, `m0000.xm`); dlscene `--sound-out` runs mmutil
+    (path via `cygpath` on Windows) and reads the IDs from its header, because effect IDs are
+    sample numbers shared with modules' instruments and differ between the DS bank (`-d`) and
+    the PC bank. Effects over 10 s get a warning. MP3 left for 7b.
+  - Catcher: music fading in at the start, catch and miss sounds, at game over the music fades
+    under a jingle; a restart fades the music back in. CC0 sounds (Kenney, sauer2) in
+    `examples/catcher/sounds/`, credited. Soundbank: 138 KB (DS), 72 KB (PC; GBA format keeps
+    8-bit samples).
+  - Checked: the PC host's dump of 15 s shows the fade-in, the music, the two miss sounds, the
+    fade-out under the jingle and silence after, at the right times. The DS ROM runs the game
+    through a game over with the Maxmod ARM7 program (melonDS); its audio not yet heard.
+  - 171 PC tests.
 - **Later:** `AudioStreamPlayer2D` (panning from screen x); recorded music streamed from
   NitroFS; per-file settings (rate, 8-bit, IMA-ADPCM); song events as a signal; rebuilding
   sounds while the PC host runs.
@@ -790,8 +815,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 6a | Art converter (Aseprite + PNG, recursive `ARTDIR`, path names), 4bpp/8bpp, extended palettes, palette slots, PC host support | Tests on conversion (flattening, alpha, palettes, padding, tiles) and slot counting; an example with the owner's sprites, 4bpp and 8bpp, on DS and PC. Done: `examples/gallery`; 144 PC tests |
 | 6b | Frames and animations (tags or layers), `Sprite2D.frame`, `AnimatedSprite2D` | The robot's Idle / Walk / Jump play on DS and PC; tests on duration conversion and the per-file rules. Done: gallery robot; 151 PC tests |
 | 6c | Screen-sized images on BG2/BG3 | A 256×192 background from an `.aseprite` file behind the sprites. Done: `Background2D`, any size (distinct tiles ≤ 1023), clipped and scrolled; gallery on DS and PC; 163 PC tests |
-| 7a | Maxmod on DS (ARM7 core, `libmm9`) and headless on PC (SDL3); `sounds/` with WAV and modules through `mmutil`; the bank in the ROM; `audio::play`, `playMusic` / `stopMusic` with fades | Catcher plays music and a catch sound in melonDS and the PC host |
-| 7b | OGG and MP3 decoding, mono, resampling; checks and messages | Kenney's OGG effects play; tests on decoding and resampling |
+| 7a | Maxmod on DS (ARM7 core, `libmm9`) and headless on PC (SDL3); `sounds/` with WAV and modules through `mmutil`; the bank in the ROM; `audio::play`, `playMusic` / `stopMusic` with fades | Catcher plays music and a catch sound in melonDS and the PC host. Done: Catcher's music, catch, miss and game-over jingle; OGG decoding and resampling came forward from 7b (all test sounds are OGG); 171 PC tests |
+| 7b | MP3 decoding; per-file checks and messages (OGG, mono and resampling done in 7a) | An MP3 effect plays; tests |
 | 7c | `AudioStreamPlayer` (properties incl. `fade`, `jingle`; `finished`; stops on leaving the tree); `Sound` property type; jingles with ducking | Catcher's music and game-over jingle are nodes in its scene files |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
 | later | Code hot reload (game code as a shared library in the PC host), `Camera2D`, tilemaps, 4bpp, scene instancing, handles | As needed |

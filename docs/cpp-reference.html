@@ -466,6 +466,25 @@ extern const char *const dlStartScene = "node_tree";
 // duality/platform/nds/main.cpp
 extern const char *const dlStartScene;   // declared here, defined elsewhere`,
     where: ["duality/platform/nds/main.cpp", "tools/dlscene/main.cpp"] },
+  { name: "Using C libraries (extern \"C\")", since: "C++98", cat: "Types and syntax",
+    summary: "C++ encodes a function's parameter types into its symbol name (name mangling, so overloads can coexist); C doesn't. A C library's functions, compiled by a C compiler, have plain names, so C++ code must declare them extern \"C\" or the linker looks for mangled names that don't exist. C headers meant for both languages wrap their declarations in #ifdef __cplusplus / extern \"C\" { ... }. The PC host compiles Maxmod's headless player as C (gcc) and calls it from C++ through its headers, which do exactly this.",
+    code: `// maxmod_common.h (a C header usable from C++)
+#ifdef __cplusplus
+extern "C" {
+#endif
+void mmStart(mm_word module_ID, mm_pmode mode);
+#ifdef __cplusplus
+}
+#endif`,
+    where: ["duality/platform/pc/audio.cpp", "third_party/maxmod/include/maxmod_common.h"] },
+  { name: "std::system and _WIN32", since: "C++98", cat: "Types and syntax",
+    summary: "std::system(\"command\") runs a command through the operating system's shell (cmd.exe on Windows, /bin/sh elsewhere) and returns its exit status. dlscene runs mmutil this way. _WIN32 is defined by every Windows compiler, so #ifdef _WIN32 selects Windows-only code: cmd.exe needs a command line that starts with a quoted path quoted once more.",
+    code: `std::string command = "\"" + mmutil + "\" -o \"" + bank + "\" ...";
+#ifdef _WIN32
+command = "\"" + command + "\"";   // cmd.exe strips the outer pair
+#endif
+if (std::system(command.c_str()) != 0) { /* report mmutil's log */ }`,
+    where: ["tools/dlscene/main.cpp"] },
   { name: "explicit operator bool", since: "C++11", cat: "Classes",
     summary: "Lets an object be tested in a condition (if (ref), !ref, ref && ...) like a pointer, but 'explicit' stops it from silently converting to bool elsewhere (int n = ref; would otherwise compile). NodeRef uses it: 'is this reference set?'. operator-> and operator* make it usable like a pointer too.",
     code: `explicit operator bool() const { return node_ != nullptr; }

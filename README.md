@@ -17,7 +17,7 @@ build clean      remove build output
 run              build and open in melonDS (run desmume: DeSmuME)
 ```
 
-Try it with `examples/node_tree` (a node tree from a scene file), `examples/catcher` (a small game: spawning, signals, collision, text) or `examples/gallery` (imported art: Aseprite files, 4bpp and 8bpp, animations, scrolling background images). Unit tests run on the PC with `tools\test.cmd` (needs a C++20
+Try it with `examples/node_tree` (a node tree from a scene file), `examples/catcher` (a small game: spawning, signals, collision, text, sound) or `examples/gallery` (imported art: Aseprite files, 4bpp and 8bpp, animations, scrolling background images). Unit tests run on the PC with `tools\test.cmd` (needs a C++20
 PC compiler: on Windows MSYS2's `mingw-w64-ucrt-x86_64-gcc`; override with `HOST_CXX`).
 
 ## Using it in a game
@@ -50,3 +50,11 @@ own license file):
 | [cute_aseprite](https://github.com/RandyGaul/cute_headers) by Randy Gaul | Reading Aseprite files in the art converter; PC tools only, never in the ROM. v1.04, `third_party/cute_aseprite/` | zlib or public domain |
 | [LodePNG](https://github.com/lvandeve/lodepng) by Lode Vandevenne | Reading PNG images in the art converter; PC tools only. 20261102, `third_party/lodepng/` | zlib |
 | [nlohmann/json](https://github.com/nlohmann/json) by Niels Lohmann | Reading scene files in the converter (later also the editor); PC tools only, never in the ROM. v3.11.3, `third_party/nlohmann/` | MIT |
+| [Maxmod](https://github.com/blocksds/maxmod) by Mukunda Johnson, Antonio Niño Díaz and contributors | Sound and music: on the DS BlocksDS' `libmm9` and ARM7 program; in the PC host its headless player, compiled from `third_party/maxmod/` (v1.25.0) | ISC |
+| [stb_vorbis](https://github.com/nothings/stb) by Sean Barrett | Decoding OGG effects in the sound converter; PC tools only. v1.25, `third_party/stb_vorbis/` | MIT or public domain |
+| [dr_wav](https://github.com/mackron/dr_libs) by David Reid | Reading and writing WAV files in the sound converter; PC tools only. v0.14.7, `third_party/dr_wav/` | Public domain or MIT-0 |
+
+Sounds in the examples and tests (CC0, credited although not required): effects and jingles by
+[Kenney](https://kenney.nl) ("Digital Audio", "Music Jingles", "Interface Sounds"); "Dark 8bit song"
+by sauer2 ([OpenGameArt](https://opengameart.org/content/dark-8bit-song)). The walkthrough
+`docs/sound.html` embeds five of Kenney's sounds. See `examples/catcher/sounds/README.md`.

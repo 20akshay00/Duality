@@ -10,6 +10,7 @@
 #   SOURCEDIRS    := source           # game code, searched recursively (default: source)
 #   START_SCENE   := level1           # the scene the game starts in (optional with one scene)
 #   ARTDIR        := art              # imported art, searched recursively (default: art)
+#   SOUNDDIR      := sounds           # effects and music, searched recursively (default: sounds)
 #   DUALITY       := ../duality       # path to this repository
 #   include $(DUALITY)/duality.mk
 #
@@ -20,6 +21,9 @@
 # Art: every .aseprite / .ase / .png under ARTDIR (any depth) becomes a texture
 # named by its path there ("characters/robot"), converted by dlscene into
 # build/art.cpp (docs/art.html).
+# Sounds: every .wav / .ogg (effects) and .xm / .it / .s3m / .mod (music) under
+# SOUNDDIR becomes a sound named by its path there ("fruit/catch"), packed by
+# dlscene and mmutil into a soundbank in build/sound.cpp (docs/sound.html).
 # The engine provides main(); games don't write one.
 #
 # Engine sources are compiled as part of every game's build (not as a prebuilt
@@ -39,6 +43,13 @@ PREFIX  := $(ARM_NONE_EABI_PATH)arm-none-eabi-
 CC      := $(PREFIX)gcc
 CXX     := $(PREFIX)g++
 NDSTOOL := $(BLOCKSDS)/tools/ndstool/ndstool
+# Maxmod's utility, run by dlscene (a native program: on Windows it needs a Windows path).
+MMUTIL  := $(BLOCKSDS)/tools/mmutil/mmutil$(if $(filter Windows_NT,$(OS)),.exe,)
+ifeq ($(OS),Windows_NT)
+    MMUTIL_NATIVE := $(shell cygpath -m "$(MMUTIL)")
+else
+    MMUTIL_NATIVE := $(MMUTIL)
+endif
 
 # --- Defaults for the game's settings -------------------------------------------
 
@@ -84,6 +95,7 @@ SCENES      := $(sort $(wildcard $(SCENEDIR)/*.scene.json))
 FONTDIR     ?= fonts
 FONTS       := $(sort $(wildcard $(DUALITY)/fonts/*.font.json)) $(sort $(wildcard $(FONTDIR)/*.font.json))
 ARTDIR      ?= art
+SOUNDDIR    ?= sounds
 
 ifneq ($(MAKECMDGOALS),clean)
 ifeq ($(strip $(SCENES)),)
@@ -107,17 +119,20 @@ FONTS_CPP  := $(BUILDDIR)/fonts.cpp
 FONTS_OBJ  := $(BUILDDIR)/fonts.cpp.o
 ART_CPP    := $(BUILDDIR)/art.cpp
 ART_OBJ    := $(BUILDDIR)/art.cpp.o
+SOUND_CPP  := $(BUILDDIR)/sound.cpp
+SOUND_OBJ  := $(BUILDDIR)/sound.cpp.o
 
-OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ)
+OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ)
 DEPS := $(OBJS:.o=.d) $(HOST_OBJS:.o=.d)
 
 # --- Flags --------------------------------------------------------------------------
 
 ARCH     := -mthumb -mcpu=arm946e-s+nofp
 SPECS    := $(BLOCKSDS)/sys/crts/ds_arm9.specs
-ARM7ELF  := $(BLOCKSDS)/sys/arm7/main_core/arm7_minimal.elf
-LIBDIRS  := $(BLOCKSDS)/libs/libnds
-LIBS     := -lnds9 -lstdc++ -lc
+# The ARM7 program with Maxmod (sound); libmm9 is Maxmod's ARM9 half.
+ARM7ELF  := $(BLOCKSDS)/sys/arm7/main_core/arm7_maxmod.elf
+LIBDIRS  := $(BLOCKSDS)/libs/maxmod $(BLOCKSDS)/libs/libnds
+LIBS     := -lmm9 -lnds9 -lstdc++ -lc
 
 # Includes: "duality/..." from the engine, game headers relative to the game folder.
 INCLUDEFLAGS := -I$(DUALITY) -I. $(foreach path,$(LIBDIRS),-I$(path)/include)
@@ -221,6 +236,17 @@ $(ART_OBJ): $(ART_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 
+# Sounds: every file under SOUNDDIR, prepared in build/sounds-ds/ and packed by mmutil
+# (DS format) into one generated .cpp, rewritten only when it changes.
+$(SOUND_CPP): $(DLSCENE) FORCE
+	@echo "  DLSOUND $(SOUNDDIR)/"
+	$(V)$(DLSCENE) --sound-out $@ --sound-root "$(SOUNDDIR)" --sound-work $(BUILDDIR)/sounds-ds \
+	    --mmutil "$(MMUTIL_NATIVE)" --sound-target ds
+
+$(SOUND_OBJ): $(SOUND_CPP)
+	@echo "  CXX     $<"
+	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+
 .PHONY: FORCE
 FORCE:
 
@@ -248,9 +274,14 @@ PC_ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*
 PC_START_CPP   := $(PCDIR)/start_scene.cpp
 PC_FONTS_CPP   := $(PCDIR)/fonts.cpp
 PC_ART_CPP     := $(PCDIR)/art.cpp
+PC_SOUND_CPP   := $(PCDIR)/sound.cpp
+# Maxmod's headless player (C), the PC host's sound (third_party/maxmod/README.md).
+HOST_CC        ?= gcc
+MAXMOD_SRCS    := $(wildcard $(DUALITY)/third_party/maxmod/source/*/*.c)
 PC_OBJS        := $(patsubst %.cpp,$(PCDIR)/game/%.cpp.o,$(GAME_SRCS)) \
                   $(patsubst $(DUALITY)/%.cpp,$(PCDIR)/engine/%.cpp.o,$(PC_ENGINE_SRCS)) \
-                  $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o
+                  $(patsubst $(DUALITY)/%.c,$(PCDIR)/engine/%.c.o,$(MAXMOD_SRCS)) \
+                  $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o
 
 ifeq ($(MAKECMDGOALS),pc)
     SDL_CFLAGS := $(shell pkg-config --cflags sdl3)
@@ -262,7 +293,10 @@ ifeq ($(MAKECMDGOALS),pc)
 endif
 
 PC_CXXFLAGS := -std=c++20 $(PC_OPT) $(PC_UBSAN) -Wall -I$(DUALITY) -I. $(SDL_CFLAGS) $(DEFINES) \
-               -DDL_GAME_NAME='"$(NAME)"'
+               -I$(DUALITY)/third_party/maxmod/include -DDL_GAME_NAME='"$(NAME)"'
+# Maxmod as its own build compiles it (C, wrapping arithmetic; no UBSan in vendored code).
+MAXMOD_CFLAGS := -std=gnu2x $(PC_OPT) -fwrapv -D__HEADLESS__ -I$(DUALITY)/third_party/maxmod/include \
+                 -I$(DUALITY)/third_party/maxmod/source
 
 .PHONY: pc
 pc: $(PC_EXE)
@@ -280,6 +314,11 @@ $(PCDIR)/engine/%.cpp.o: $(DUALITY)/%.cpp
 	@echo "  PCCXX   [duality] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+
+$(PCDIR)/engine/%.c.o: $(DUALITY)/%.c
+	@echo "  PCCC    [duality] $*.c"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CC) $(MAXMOD_CFLAGS) -MMD -MP -c -o $@ $<
 
 # START_SCENE as a symbol, like the DS's generated scenes.cpp; rewritten only when it changes.
 $(PC_START_CPP): FORCE
@@ -307,6 +346,17 @@ $(PC_ART_CPP): $(DLSCENE) FORCE
 	$(V)$(DLSCENE) --art-out $@ --art-root "$(ARTDIR)"
 
 $(PC_ART_CPP).o: $(PC_ART_CPP)
+	@echo "  PCCXX   $<"
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
+
+# The sounds, packed in the PC format (mmutil without -d: what headless Maxmod reads).
+$(PC_SOUND_CPP): $(DLSCENE) FORCE
+	@echo "  DLSOUND $(SOUNDDIR)/"
+	@mkdir -p $(@D)
+	$(V)$(DLSCENE) --sound-out $@ --sound-root "$(SOUNDDIR)" --sound-work $(PCDIR)/sounds \
+	    --mmutil "$(MMUTIL_NATIVE)" --sound-target pc
+
+$(PC_SOUND_CPP).o: $(PC_SOUND_CPP)
 	@echo "  PCCXX   $<"
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
 

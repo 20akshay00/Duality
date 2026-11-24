@@ -58,6 +58,10 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   Art larger than 64x64 is a background texture, shown by a `Background2D` on an image layer
   (BG2/BG3). Procedural textures (`Texture::procedural`) are for generated shapes and tests.
   docs/art.html.
+- **Sounds are files under `sounds/`** (effects `.wav` / `.ogg`, music `.xm` / `.it` / `.s3m` /
+  `.mod`, any subfolder), named by their path without the extension (`"fruit/catch"`), played
+  with `audio::play` / `audio::playMusic`. Maxmod on both platforms (headless in the PC host);
+  `DUALITY_AUDIO_DUMP=file` makes the PC host write what it plays. docs/sound.html.
 - **Text in games is `Label` nodes** (BG1, fonts from `fonts/NAME.font.json`); `debug::printAt` is
   for development overlays only.
 - Third-party code goes in `third_party/<name>/` with its licence and a README (version, source,

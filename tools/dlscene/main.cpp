@@ -3,6 +3,8 @@
 //   dlscene --out build/scenes.cpp [--registry build/registry.json] [--start NAME] scenes/*.scene.json
 //           [--fonts-out build/fonts.cpp fonts/*.font.json] [--art-root art]
 //   dlscene --art-out build/art.cpp --art-root art
+//   dlscene --sound-out build/sound.cpp --sound-root sounds --sound-work build/sounds
+//           --mmutil PATH --sound-target ds|pc
 //
 // It is compiled per game, on the PC, from the engine's platform-neutral code
 // plus the game's own sources, so it knows the game's node types, properties
@@ -25,6 +27,12 @@
 // that run. With --out, --art-root only gives the names, so scenes may name
 // those textures.
 //
+// Sounds (duality/tools/sound_converter.h): with --sound-out, every effect and
+// module under --sound-root is prepared in --sound-work and packed by mmutil
+// (Maxmod's utility, from BlocksDS) into a soundbank for the DS (--sound-target ds)
+// or for the PC host's headless Maxmod (pc); the bank and a name -> ID table go
+// into a fourth generated .cpp. Nothing else is done in that run.
+//
 // The outputs are only rewritten when their contents change, so an unchanged
 // scene doesn't trigger a rebuild of the ROM.
 
@@ -33,9 +41,12 @@
 #include "duality/tools/art_converter.h"
 #include "duality/tools/font_converter.h"
 #include "duality/tools/scene_converter.h"
+#include "duality/tools/sound_converter.h"
 
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -92,7 +103,9 @@ int usage()
 {
     std::fprintf(stderr, "usage: dlscene [--out FILE.cpp] [--registry FILE.json] [--start NAME] [--fonts-out FILE.cpp]\n"
                          "               [--art-root DIR] SCENE.scene.json... FONT.font.json...\n"
-                         "       dlscene --art-out FILE.cpp --art-root DIR\n");
+                         "       dlscene --art-out FILE.cpp --art-root DIR\n"
+                         "       dlscene --sound-out FILE.cpp --sound-root DIR --sound-work DIR --mmutil PATH\n"
+                         "               --sound-target ds|pc\n");
     return 2;
 }
 
@@ -132,11 +145,146 @@ int convertArt(const std::string &root, const std::string &artOut)
     return 0;
 }
 
+// Runs a command, its output into `log`; on Windows through cmd.exe, which needs
+// the whole line quoted once more when it starts with a quoted program path.
+int runCommand(std::string command, const std::string &log)
+{
+    command += " > \"" + log + "\" 2>&1";
+#ifdef _WIN32
+    command = "\"" + command + "\"";
+#endif
+    return std::system(command.c_str());
+}
+
+std::string upper(std::string s)
+{
+    for (char &c : s)
+        c = char(std::toupper(static_cast<unsigned char>(c)));
+    return s;
+}
+
+// The sound run: every sound under `root` into one generated .cpp (docs/sound.html).
+int convertSounds(const std::string &root, const std::string &work, const std::string &mmutil,
+                  const std::string &target, const std::string &soundOut)
+{
+    namespace fs = std::filesystem;
+    if (target != "ds" && target != "pc")
+    {
+        std::fprintf(stderr, "dlscene: error: --sound-target must be ds or pc\n");
+        return 2;
+    }
+    const std::vector<SoundFile> files = findSoundFiles(root);
+    if (files.empty())
+    {
+        writeIfChanged(soundOut, soundToCpp({}, {}, {}));
+        return 0;
+    }
+
+    // Each file under a generated name in the work folder (emptied first).
+    std::error_code ec;
+    fs::remove_all(work, ec);
+    fs::create_directories(work, ec);
+    int errorCount = 0;
+    std::vector<std::string> inputs, macros(files.size()); // mmutil's inputs; each file's ID in its header
+    for (size_t i = 0; i < files.size(); i++)
+    {
+        const SoundFile &f = files[i];
+        for (size_t j = 0; j < i; j++)
+            if (files[j].name == f.name)
+            {
+                std::fprintf(stderr, "%s: error: another file is also named '%s' (only the extension differs)\n",
+                             f.path.c_str(), f.name.c_str());
+                errorCount++;
+            }
+        char id[16];
+        std::snprintf(id, sizeof id, "%c%04u", f.kind == SoundKind::Music ? 'm' : 's', unsigned(i));
+        std::string to;
+        if (f.kind == SoundKind::Music) // a module: as it is
+        {
+            to = work + "/" + id + fs::path(f.path).extension().string();
+            fs::copy_file(f.path, to, fs::copy_options::overwrite_existing, ec);
+            if (ec)
+            {
+                std::fprintf(stderr, "%s: error: can't copy it to %s\n", f.path.c_str(), to.c_str());
+                errorCount++;
+                continue;
+            }
+            macros[i] = "MOD_" + upper(id);
+        }
+        else // an effect: decoded, mono, resampled, 16-bit
+        {
+            Pcm pcm;
+            std::vector<std::string> errors;
+            if (!readEffect(f.path, pcm, errors))
+            {
+                for (const std::string &e : errors)
+                    std::fprintf(stderr, "%s\n", e.c_str());
+                errorCount += int(errors.size());
+                continue;
+            }
+            const Pcm stored = resample(pcm, MAX_SOUND_RATE);
+            if (stored.seconds() > 10)
+                std::fprintf(stderr, "%s: warning: %.1f s of audio, %d KB in the ROM; music should be a tracker "
+                                     "module\n",
+                             f.path.c_str(), stored.seconds(), int(stored.samples.size() * 2 / 1024));
+            to = work + "/" + id + ".wav";
+            if (!writeWav16(to, stored))
+            {
+                std::fprintf(stderr, "%s: error: can't write %s\n", f.path.c_str(), to.c_str());
+                errorCount++;
+                continue;
+            }
+            macros[i] = "SFX_" + upper(id);
+        }
+        inputs.push_back(to);
+    }
+    if (errorCount)
+    {
+        std::fprintf(stderr, "dlscene: %d error%s in the sounds\n", errorCount, errorCount == 1 ? "" : "s");
+        return 1;
+    }
+
+    // mmutil: the bank, and a header with the IDs it chose.
+    const std::string bankPath = work + "/soundbank.bin", headerPath = work + "/soundbank.h";
+    std::string command = "\"" + mmutil + "\" -y" + (target == "ds" ? " -d" : "") + " -o \"" + bankPath +
+                          "\" -h \"" + headerPath + "\"";
+    for (const std::string &in : inputs)
+        command += " \"" + in + "\"";
+    const std::string log = work + "/mmutil.log";
+    std::string bankBytes, header, logText;
+    if (runCommand(command, log) != 0 || !readFile(bankPath, bankBytes) || !readFile(headerPath, header))
+    {
+        readFile(log, logText);
+        std::fprintf(stderr, "%s\ndlscene: error: mmutil failed (%s)\n", logText.c_str(), mmutil.c_str());
+        return 1;
+    }
+    const std::map<std::string, int> ids = parseSoundHeader(header);
+
+    std::vector<SoundEntry> entries;
+    std::vector<std::string> names;
+    for (size_t i = 0; i < files.size(); i++)
+    {
+        auto it = ids.find(macros[i]);
+        if (it == ids.end())
+        {
+            std::fprintf(stderr, "%s: error: mmutil gave it no ID (%s isn't in its header)\n", files[i].path.c_str(),
+                         macros[i].c_str());
+            return 1;
+        }
+        entries.push_back({nullptr, files[i].kind, uint16_t(it->second)});
+        names.push_back(files[i].name);
+    }
+    const std::vector<uint8_t> bank(bankBytes.begin(), bankBytes.end());
+    writeIfChanged(soundOut, soundToCpp(bank, entries, names));
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char **argv)
 {
     std::string out, registryOut, start, fontsOut, artOut, artRoot;
+    std::string soundOut, soundRoot, soundWork, mmutil, soundTarget;
     std::vector<std::string> inputs, fontInputs;
     for (int i = 1; i < argc; i++)
     {
@@ -150,12 +298,26 @@ int main(int argc, char **argv)
              : arg == "--fonts-out" ? fontsOut
              : arg == "--art-out"  ? artOut
                                    : artRoot) = argv[++i];
+        else if ((arg == "--sound-out" || arg == "--sound-root" || arg == "--sound-work" || arg == "--mmutil" ||
+                  arg == "--sound-target") &&
+                 i + 1 < argc)
+            (arg == "--sound-out"    ? soundOut
+             : arg == "--sound-root" ? soundRoot
+             : arg == "--sound-work" ? soundWork
+             : arg == "--mmutil"     ? mmutil
+                                     : soundTarget) = argv[++i];
         else if (arg.rfind("--", 0) == 0)
             return usage();
         else if (endsWith(arg, ".font.json"))
             fontInputs.push_back(arg);
         else
             inputs.push_back(arg);
+    }
+    if (!soundOut.empty())
+    {
+        if (soundRoot.empty() || soundWork.empty() || mmutil.empty())
+            return usage();
+        return convertSounds(soundRoot, soundWork, mmutil, soundTarget, soundOut);
     }
     if (out.empty() && fontsOut.empty() && artOut.empty())
         return usage();

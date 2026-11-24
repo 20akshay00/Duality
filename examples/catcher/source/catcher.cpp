@@ -12,6 +12,8 @@
 //   Area2D       fruit (layer 2, detects layer 1) and paddle (layer 1)
 //   Random       spawn positions and speeds
 //   Label        score, best, lives and the game-over lines (phase 5, docs/text.html)
+//   audio        music, catch and miss sounds, a game-over jingle (phase 7, docs/sound.html;
+//                the files are in sounds/, CC0)
 //
 //   scenes/catcher.scene.json   the level: game (Catcher), a "fruits" container, the paddle
 //   scenes/fruit.scene.json     one fruit: Fruit (an Area2D) + Sprite2D
@@ -26,6 +28,7 @@
 #include <iterator> // std::size
 
 #include "duality/app.h"
+#include "duality/audio/audio.h"
 #include "duality/core/color.h"
 #include "duality/core/debug.h"
 #include "duality/core/input.h"
@@ -236,6 +239,7 @@ void Catcher::ready()
     for (int row = 2; row < 8; row++) // a restart: clear the last game's statistics
         clearRow(row);
     showHud();
+    audio::playMusic("music/dark", 30); // fades in; on a restart after game over, back in
 }
 
 Fruit *Catcher::spawn()
@@ -296,7 +300,11 @@ void Catcher::onMissed(Fruit &)
         over_ = true;
         result->format(score_ == best_ && score_ > 0 ? "You caught %d: a new best!" : "You caught %d", score_);
         gameOver->visible = true;
+        audio::stopMusic(20); // the music fades away under the jingle
+        audio::play("jingles/game_over");
     }
+    else
+        audio::play("fruit/miss");
     showHud();
 }
 
@@ -307,6 +315,7 @@ void Catcher::onCaught(Fruit &)
     score_++;
     if (score_ > best_)
         best_ = score_;
+    audio::play("fruit/catch");
     showHud();
 }
 

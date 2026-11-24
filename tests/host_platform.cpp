@@ -87,6 +87,19 @@ int uploadImageTiles(Screen screen, const uint8_t *, int count)
 
 void freeImageTiles(Screen screen, int) { host_platform::counters().imageFrees[int(screen)]++; }
 void setBgExtPalette(Screen, int, int, const uint16_t *, int) {}
+
+void initAudio(const uint8_t *, uint32_t) { host_platform::counters().audio.push_back("init"); }
+void playEffect(int id, int volume, int rate)
+{
+    host_platform::counters().audio.push_back("effect " + std::to_string(id) + " " + std::to_string(volume) + " " +
+                                              std::to_string(rate));
+}
+void startMusic(int id, bool loop)
+{
+    host_platform::counters().audio.push_back("music " + std::to_string(id) + (loop ? " loop" : " once"));
+}
+void stopMusic() { host_platform::counters().audio.push_back("stop"); }
+void setMusicVolume(int volume) { host_platform::counters().audio.push_back("volume " + std::to_string(volume)); }
 int frameTimePercent() { return 0; }
 uint32_t ticks() { return 0; }
 uint32_t ticksToMicros(uint32_t t) { return t; }

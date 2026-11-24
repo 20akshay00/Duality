@@ -1,5 +1,6 @@
 #include "duality/app.h"
 
+#include "duality/audio/audio.h"
 #include "duality/core/assert.h"
 #include "duality/core/input.h"
 #include "duality/platform/platform.h"
@@ -19,6 +20,7 @@ int cpuPercent_ = 0;
 void start()
 {
     platform::init();   // hardware first: textures upload as sprites enter the tree
+    audio::init();      // the soundbank to Maxmod (if the game has sounds)
     debug_text::init(); // the debug font's tiles
     registry::verify(); // duplicate type/property/texture IDs stop here, with names
 }
@@ -35,6 +37,7 @@ void start()
         tree_.propagate();
         tree_.collisions().update(); // areaEntered / areaExited
         tree_.applyFrees();          // queueFree'd nodes leave; pool slots are freed
+        audio::update();             // music fades
         if (Node *root = tree_.root()) // the root changes when the scene does
             renderer_.build(*root, platform::screenLayout(), display_);
 

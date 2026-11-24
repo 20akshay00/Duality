@@ -58,6 +58,17 @@ void freeImageTiles(Screen screen, int first);
 // both image layers. Takes effect at the next present() (copied during VBlank).
 void setBgExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count);
 
+// Sound (Maxmod; docs/sound.html). `bank` is mmutil's soundbank for this platform
+// and must stay valid. IDs are the bank's: effects are sample IDs, music module IDs.
+void initAudio(const uint8_t *bank, uint32_t size);
+// An effect, fire and forget: volume 0-255 (255 = as recorded), rate in 1/1024
+// (1024 = as recorded). Marked interruptible: when all channels are busy, Maxmod
+// may cut it short for a newer sound.
+void playEffect(int id, int volume, int rate);
+void startMusic(int id, bool loop); // replaces the song playing
+void stopMusic();
+void setMusicVolume(int volume); // 0-1024
+
 // How much of the current frame has elapsed, in percent. Meaningful below 100.
 int frameTimePercent();
 

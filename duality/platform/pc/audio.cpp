@@ -1,0 +1,127 @@
+// Sound in the PC host: Maxmod's headless build (third_party/maxmod, compiled as C),
+// the same player as on the DS with a software mixer, fed into an SDL3 audio
+// stream (docs/sound.html, section 9). It plays the PC version of the soundbank
+// (mmutil without -d), whose IDs the generated sound.cpp gives.
+//
+// SDL asks for audio on its own thread (the callback below) with the stream's
+// lock held; game-thread calls into Maxmod take the same lock, so the two never
+// run at once. Without an audio device the host runs silently.
+//
+// For checking what it plays: with the environment variable DUALITY_AUDIO_DUMP set
+// to a file name, everything mixed is also written there (raw: signed 8-bit stereo,
+// 32,768 Hz).
+
+#include "duality/platform/platform.h"
+
+#include "duality/core/assert.h"
+
+#include <SDL3/SDL.h>
+#include <maxmod_headless.h>
+
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+
+namespace {
+
+constexpr int RATE = 32768;   // mixing rate
+// Maxmod's mixing channels, for the song and effects together. Not 32: headless
+// Maxmod v1.25 computes its channel mask as (1U << channels) - 1, which for 32 shifts
+// a 32-bit value by 32 (undefined; 0 on x86: no channel is ever free, total silence).
+// 30 is also the DS's limit in its extended mixing mode.
+constexpr int CHANNELS = 30;
+
+SDL_AudioStream *stream = nullptr;
+std::vector<int8_t> mixBuffer;
+std::FILE *dump = nullptr; // DUALITY_AUDIO_DUMP
+
+// SDL wants `additional` more bytes: Maxmod mixes them (8-bit stereo: 2 bytes a frame).
+void SDLCALL fill(void *, SDL_AudioStream *s, int additional, int)
+{
+    if (additional <= 0)
+        return;
+    const int frames = additional / 2;
+    mixBuffer.resize(size_t(frames) * 2);
+    mmMix(mixBuffer.data(), mm_word(frames));
+    SDL_PutAudioStreamData(s, mixBuffer.data(), frames * 2);
+    if (dump)
+    {
+        std::fwrite(mixBuffer.data(), 1, mixBuffer.size(), dump);
+        std::fflush(dump);
+    }
+}
+
+// Maxmod calls from the game's thread, while the mixer isn't running.
+struct Lock
+{
+    Lock() { SDL_LockAudioStream(stream); }
+    ~Lock() { SDL_UnlockAudioStream(stream); }
+};
+
+} // namespace
+
+namespace platform {
+
+void initAudio(const uint8_t *bank, uint32_t)
+{
+    if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
+    {
+        std::fprintf(stderr, "duality: no audio (%s); running silently\n", SDL_GetError());
+        return;
+    }
+    const SDL_AudioSpec spec{SDL_AUDIO_S8, 2, RATE};
+    stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, fill, nullptr);
+    if (!stream)
+    {
+        std::fprintf(stderr, "duality: no audio device (%s); running silently\n", SDL_GetError());
+        return;
+    }
+    const bool ok = mmInitDefaultMem(reinterpret_cast<mm_addr>(const_cast<uint8_t *>(bank)), CHANNELS, RATE,
+                                     MM_OUTFMT_STEREO_S8);
+    DL_ASSERT(ok, "Maxmod couldn't read the soundbank");
+    if (const char *path = std::getenv("DUALITY_AUDIO_DUMP"))
+        dump = std::fopen(path, "wb");
+    SDL_ResumeAudioStreamDevice(stream);
+}
+
+void playEffect(int id, int volume, int rate)
+{
+    if (!stream)
+        return;
+    Lock lock;
+    mm_sound_effect sound{};
+    sound.id = mm_hword(id);
+    sound.rate = mm_hword(rate);
+    sound.handle = 0;
+    sound.volume = mm_byte(volume);
+    sound.panning = 128;
+    const mm_sfxhand handle = mmEffectEx(&sound);
+    if (handle)
+        mmEffectRelease(handle);
+}
+
+void startMusic(int id, bool loop)
+{
+    if (!stream)
+        return;
+    Lock lock;
+    mmStart(mm_word(id), loop ? MM_PLAY_LOOP : MM_PLAY_ONCE);
+}
+
+void stopMusic()
+{
+    if (!stream)
+        return;
+    Lock lock;
+    mmStop();
+}
+
+void setMusicVolume(int volume)
+{
+    if (!stream)
+        return;
+    Lock lock;
+    mmSetModuleVolume(mm_word(volume));
+}
+
+} // namespace platform
