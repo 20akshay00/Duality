@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text and Labels</title>
+<style>
+:root {
+  --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1f24; --muted: #5d6270; --line: #d9d7cf;
+  --accent: #2f5bd3; --warn: #b3261e; --ok: #1f7a3f; --code-bg: #f0efe9; --free: #ecebe6;
+  --bgl: #2f7d6d; --spr: #8a6d12; --dbg: #8a3fa0; --core: #6b7280;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+    --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932; --free: #262a33;
+    --bgl: #5cc2ad; --spr: #e0c15a; --dbg: #d49bea; --core: #9aa0ad;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+  --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932; --free: #262a33;
+  --bgl: #5cc2ad; --spr: #e0c15a; --dbg: #d49bea; --core: #9aa0ad;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 80px; }
+h1 { font-size: 26px; margin: 8px 0 4px; }
+h2 { font-size: 19px; margin: 40px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3 { font-size: 15px; margin: 16px 0 6px; }
+p { margin: 6px 0 10px; max-width: 80ch; }
+.lead { color: var(--muted); max-width: 82ch; }
+code, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; }
+code { background: var(--code-bg); padding: 1px 4px; border-radius: 3px; }
+pre { background: var(--code-bg); border-radius: 6px; padding: 10px 12px; overflow-x: auto; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.45; margin: 6px 0 10px; }
+pre .c { color: var(--muted); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 820px) { .grid2 { grid-template-columns: 1fr; } }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; margin: 10px 0 0; }
+nav.toc a { color: var(--accent); text-decoration: none; }
+.small { font-size: 13px; color: var(--muted); }
+.banner { border: 1px solid var(--bgl); border-left-width: 5px; border-radius: 6px; padding: 8px 12px; margin: 12px 0; font-size: 14px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+.rec { color: var(--ok); font-weight: 600; }
+.dec td:first-child { font-weight: 600; white-space: nowrap; }
+ul.tight li { margin: 3px 0; }
+button, select, input { font: inherit; font-size: 13px; padding: 3px 8px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); }
+input[type=text] { width: 100%; font-family: ui-monospace, Consolas, monospace; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0; align-items: center; }
+
+.stack { display: flex; flex-direction: column; gap: 4px; max-width: 560px; }
+.layer { border: 1px solid var(--line); border-left: 6px solid var(--core); border-radius: 5px; padding: 5px 10px; background: var(--panel); font-size: 13px; display: flex; justify-content: space-between; gap: 10px; }
+.layer.dbg { border-left-color: var(--dbg); } .layer.txt { border-left-color: var(--bgl); }
+.layer.spr { border-left-color: var(--spr); } .layer.free { opacity: .6; }
+.layer .p { color: var(--muted); font-family: ui-monospace, Consolas, monospace; font-size: 12px; white-space: nowrap; }
+
+.bits { display: grid; grid-template-columns: repeat(16, 1fr); border: 1px solid var(--line); border-radius: 5px; overflow: hidden; font-family: ui-monospace, Consolas, monospace; font-size: 12px; max-width: 640px; }
+.bits div { text-align: center; padding: 4px 0; border-right: 1px solid var(--line); }
+.bits .h { background: var(--code-bg); color: var(--muted); font-size: 10px; }
+.bits .pal { background: color-mix(in srgb, var(--dbg) 25%, transparent); }
+.bits .flip { background: color-mix(in srgb, var(--spr) 25%, transparent); }
+.bits .tile { background: color-mix(in srgb, var(--bgl) 25%, transparent); }
+
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; }
+.step { background: var(--panel); border: 1px solid var(--line); border-top: 4px solid var(--core); border-radius: 6px; padding: 7px 9px; font-size: 12.5px; width: 150px; }
+.step b { display: block; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.step.new { border-top-color: var(--bgl); }
+.arrow { display: flex; align-items: center; padding: 0 3px; color: var(--muted); font-size: 18px; }
+@media (max-width: 820px) { .step { width: 100%; } .arrow { width: 100%; justify-content: center; } }
+
+canvas { display: block; max-width: 100%; border-radius: 4px; touch-action: none; image-rendering: pixelated; }
+.cmp td { vertical-align: middle; }
+.cmp td:first-child { width: 230px; }
+.lbls td { padding: 3px 4px; vertical-align: middle; }
+.lbls input[type=text] { min-width: 110px; }
+.lbls tr.sel td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.entry { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: var(--code-bg); border-radius: 5px; padding: 8px; min-height: 64px; white-space: pre-wrap; }
+.sw { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; border: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Text: background layers and the <code>Label</code> node</h1>
+<p class="lead">Games need text: a score, lives, "GAME OVER", menus, dialogue. Until now duality only had
+<code>debug::printAt</code>, which writes to libnds's debug console. This page covers why text on the DS often looks cheap,
+how the hardware can draw text, the way the engine takes, and the <code>Label</code> node that games use.</p>
+<div class="banner"><b>Status: design agreed 2026-11-24 (revised the same day for variable-width text), not built yet.</b>
+Steps: <b>5a</b> background layers in <code>DisplayState</code> and the PC host, debug text on the engine's own layer with
+<code>font8x8</code> (the libnds console goes); <b>5b</b> fonts converted from BDF files, <code>Label</code> drawing into its own tiles,
+the <code>String</code> and <code>Color</code> property types; <b>5c</b> Catcher's text as Labels. Decisions at the end.</div>
+<nav class="toc">
+  <a href="#looks">1. Why DS text often looks cheap</a><a href="#layers">2. Sprites and background layers</a>
+  <a href="#tiled">3. How a tiled layer works</a><a href="#ways">4. Ways to draw text</a>
+  <a href="#label">5. The Label node</a><a href="#fonts">6. Fonts</a><a href="#sim">7. Simulation</a>
+  <a href="#frame">8. Where it runs in a frame</a><a href="#code">9. What changes in the code</a><a href="#decisions">10. Decisions and later</a>
+</nav>
+
+<!-- ======================================================================= -->
+<h2 id="looks">1. Why DS text often looks cheap</h2>
+<p>Not mainly the resolution: commercial DS games have the same 256&times;192 screens and readable, good-looking text.
+The usual causes, in order of effect:</p>
+<ul class="tight">
+  <li><b>The font.</b> <code>font8x8</code> is the IBM VGA font, drawn for a 640&times;480 monitor: every glyph fills its 8&times;8 cell with
+    heavy strokes, and lowercase gets about 5 pixels including descenders. It reads as a debug console.</li>
+  <li><b>Fixed width.</b> An <code>i</code> takes the space of a <code>W</code>, so words have uneven gaps. Almost every commercial DS game uses a
+    variable-width font.</li>
+  <li><b>One colour, hard edges.</b> Good DS text uses 2&ndash;4 shades of its 16-colour palette: an outline or drop shadow keeps
+    it readable over sprites and busy backgrounds; mid-tones at the stroke edges act as hand-made smoothing.</li>
+  <li><b>The 8-pixel grid.</b> Lines can only start every 8 pixels, with no line spacing; 10&ndash;12 pixels is a good HUD height.</li>
+</ul>
+<p>The same line over a busy background with sprites, at 3&times; (DS pixels, nothing smoothed). The Ark Pixel rows are real glyphs
+from the BDF files duality would use (section 6).</p>
+<div class="btns">
+  <label>text <input type="text" id="cmpText" value="Score 12   Best 30   Lives 3" style="width:280px"></label>
+  <label>colour <select id="cmpInk"><option value="#ffffff">white</option><option value="#ffe070">yellow</option><option value="#ff7070">red</option></select></label>
+</div>
+<table class="cmp" id="cmp"></table>
+
+<!-- ======================================================================= -->
+<h2 id="layers">2. Sprites and background layers</h2>
+<p>Each screen's 2D engine composes a picture from two kinds of source. <b>Sprites</b> (up to 128) are small images
+positioned anywhere: everything duality has drawn so far. <b>Background layers</b> (up to 4, BG0&ndash;BG3) each cover the
+whole screen. In mode 0, which duality uses, all four are <i>tiled</i> layers (section 3).</p>
+<p>Every layer and every sprite has a <b>priority</b> from 0 (front) to 3 (back). Per pixel, the lower number is in front; at
+equal priority, sprites are in front of backgrounds, and among backgrounds the lower layer number is in front. Where nothing
+is drawn, the backdrop colour shows (entry 0 of the background palette, set by <code>render::setBackdrop</code>).</p>
+<div class="grid2">
+<div>
+<h3>duality's layer plan (each screen)</h3>
+<div class="stack">
+  <div class="layer dbg"><span><b>BG0</b>: debug text (<code>debug::printAt</code>), bottom screen</span><span class="p">priority 0</span></div>
+  <div class="layer txt"><span><b>BG1</b>: Labels</span><span class="p">priority 0</span></div>
+  <div class="layer spr"><span><b>Sprites</b>: Sprite2D, as now</span><span class="p">priority 1</span></div>
+  <div class="layer free"><span><b>BG2, BG3</b>: unused (later: tilemaps behind the sprites)</span><span class="p">priority 2&ndash;3</span></div>
+  <div class="layer free"><span><b>Backdrop</b>: one colour</span><span class="p"></span></div>
+</div>
+</div>
+<div>
+<h3>Why these priorities</h3>
+<ul class="tight">
+  <li>Text is mostly a heads-up display, so it is <b>in front of sprites</b>: sprites get priority 1, text layers 0. A per-label
+    "behind sprites" option can come later.</li>
+  <li>Debug text is in front of labels (BG0 before BG1), so an overlay is never hidden by the game.</li>
+  <li>BG2 and BG3 stay free for tilemaps (level backgrounds) at priority 2 or 3; this step builds the background-layer machinery
+    they will reuse.</li>
+</ul>
+</div>
+</div>
+
+<!-- ======================================================================= -->
+<h2 id="tiled">3. How a tiled layer works</h2>
+<p>A tiled layer is two tables in background VRAM:</p>
+<ul class="tight">
+  <li><b>Tiles</b>: 8&times;8 pixel images. At 4 bits per pixel a tile is 32 bytes; each pixel is an index 0&ndash;15 into a
+    16-colour palette, 0 being transparent. (Sprites use 8 bits per pixel; for text 4 is plenty, and lets each tile pick its palette.)
+    A layer can address 1024 tiles.</li>
+  <li><b>The map</b>: 32&times;32 entries of 16 bits, one per 8&times;8 cell; the screen shows 32&times;24 of them. 2 KB per layer.
+    Each entry says which tile goes in that cell, with which palette:</li>
+</ul>
+<div class="bits">
+  <div class="h">15</div><div class="h">14</div><div class="h">13</div><div class="h">12</div><div class="h">11</div><div class="h">10</div><div class="h">9</div><div class="h">8</div>
+  <div class="h">7</div><div class="h">6</div><div class="h">5</div><div class="h">4</div><div class="h">3</div><div class="h">2</div><div class="h">1</div><div class="h">0</div>
+  <div class="pal" style="grid-column: span 4">palette (0&ndash;15)</div>
+  <div class="flip">v flip</div><div class="flip">h flip</div>
+  <div class="tile" style="grid-column: span 10">tile number (0&ndash;1023)</div>
+</div>
+<p>The background palette memory holds 16 palettes of 16 colours, separate from the sprite palette. A tile's pixels choose an
+entry; the map entry chooses the palette. So <b>a label's colours cost only a palette number</b>.</p>
+<table>
+  <tr><th>Background VRAM</th><th>Top screen</th><th>Bottom screen</th></tr>
+  <tr><td>Bank</td><td>B (128 KB, unused until now)</td><td>C (128 KB, used by the libnds console until now)</td></tr>
+  <tr><td>BG0, debug text</td><td>&ndash;</td><td><code>font8x8</code> as 96 fixed tiles (3 KB), map 2 KB</td></tr>
+  <tr><td>BG1, labels</td><td>label tiles (up to 1023 &times; 32 B = 32 KB), map 2 KB</td><td>the same</td></tr>
+  <tr><td>Palettes</td><td>0&ndash;14 for label colours</td><td>0&ndash;14 for label colours; 15 for debug text</td></tr>
+</table>
+<p class="small">Palette 0 can hold label colours too: its entry 0 is the backdrop, but a tile pixel of 0 always means transparent,
+so entries 1&ndash;15 of palette 0 are free.</p>
+
+<!-- ======================================================================= -->
+<h2 id="ways">4. Ways to draw text</h2>
+<table>
+  <tr><th></th><th>How</th><th>Strengths</th><th>Costs and limits</th></tr>
+  <tr><td>A. A sprite per character</td><td>each character an 8&times;8 sprite</td><td>any pixel position</td>
+    <td>shares the 128 sprites per screen with the game; one 32-character line is a quarter of them. Rejected.</td></tr>
+  <tr><td>B. Text drawn into a sprite texture</td><td>the string is drawn into a sprite image, shown like any sprite</td>
+    <td>pixel position, rotation and scale</td>
+    <td>sprite VRAM and several sprites per line (64 px is the widest sprite). Later, for text that lives in the world.</td></tr>
+  <tr><td>C1. Fixed glyph tiles</td><td>the font's glyphs loaded once as tiles; one map entry per character</td>
+    <td>cheapest: no drawing at all</td>
+    <td>fixed-width 8&times;8 font on the 8-pixel grid: the look of section 1's first row. Used for <b>debug text</b>.</td></tr>
+  <tr><td class="rec">C2. Text drawn into tiles</td><td>each label owns a strip of tiles; the CPU draws its glyphs into them; the map points at the strip</td>
+    <td>variable-width fonts of any height, outline and shadow shades, pixel-exact position; no sprite cost</td>
+    <td>tile memory per label (a 256&times;16 line is 2 KB; 32 KB per screen in total); a redraw when the text or its
+    position within a cell changes. Used for <b>Labels</b>. This is how most commercial DS games draw text.</td></tr>
+</table>
+
+<!-- ======================================================================= -->
+<h2 id="label">5. The <code>Label</code> node</h2>
+<div class="grid2">
+<div>
+<pre><span class="c">// scenes/catcher.scene.json</span>
+{ "name": "score", "type": "Label",
+  "position": [6, 4],
+  "text": "Score 0",
+  "color": "#ffe070" },
+{ "name": "gameOver", "type": "Label",
+  "position": [128, 330], "align": "Center",
+  "font": "ark12-outline",
+  "text": "", "color": "#ff6060" }</pre>
+<pre><span class="c">// source/catcher.cpp</span>
+NodeRef&lt;Label&gt; scoreLabel;                <span class="c">// "scoreLabel": "score"</span>
+...
+scoreLabel-&gt;setText("Score %d", score_);  <span class="c">// printf-style</span>
+gameOver-&gt;setText("GAME OVER");</pre>
+</div>
+<div>
+<ul class="tight">
+  <li><b><code>Label : Node2D</code></b>. Position in world pixels like every node; the screen is the one its global y falls on
+    (as for sprites; in the gap it isn't shown). <b>Pixel-exact</b>: the strip starts at the cell containing the text's left edge,
+    and the glyphs are drawn at the offset within that cell. Rotation and scale are ignored.</li>
+  <li><b><code>align</code></b>: <code>Left</code>, <code>Center</code>, <code>Right</code>: where the position is along the text's width. The position's
+    y is the top of the line.</li>
+  <li><b><code>text</code></b>: one line, at most 47 characters (48 bytes in the node) and 256 pixels wide.
+    <code>setText(fmt, ...)</code> formats into it, cutting at 47; a setText with unchanged text does nothing. Characters the font lacks
+    are drawn as <code>?</code>. Clipped at the screen edges, never wrapped.</li>
+  <li><b><code>font</code></b>: a font resource by name (section 6); the engine's default if not given.</li>
+  <li><b><code>color</code></b> (ink) and <b><code>outlineColor</code></b> (the outline or shadow, if the font has one; default near-black),
+    rgb15, written <code>"#rrggbb"</code> in scene files. Each distinct pair takes one of the 16 background palettes on its screen,
+    reference-counted like textures. 15 pairs per screen; one more stops with a clear message.</li>
+  <li><b>Tiles</b>: a label's strip is allocated from the screen's 1023 label tiles when it draws, sized to the text, grown if the
+    text gets wider, freed when it leaves the tree. Full: a clear message.</li>
+  <li><b>Overlap</b>: labels later in the tree win, <i>per cell</i>: where two strips share a cell, the later strip's tile is shown
+    there, including its transparent pixels. Keep labels apart by at least a cell.</li>
+  <li>New property types: <b><code>String</code></b> (a <code>const char*</code> into the scene data) and <b><code>Color</code></b> (rgb15).</li>
+  <li>Size on the DS: Node2D (92 B) + text (48 B) + colours, font, alignment, strip and palette bookkeeping: about 160 B.</li>
+</ul>
+</div>
+</div>
+
+<!-- ======================================================================= -->
+<h2 id="fonts">6. Fonts</h2>
+<ul class="tight">
+  <li><b>Source format: BDF</b> (Glyph Bitmap Distribution Format), the standard plain-text format for bitmap fonts: per glyph an
+    advance width, a bounding box and rows of hex bits. Many well-made pixel fonts are published in it, and it is easy to parse.</li>
+  <li><b>Converted at build time</b>, like scenes: the converter reads the BDF, keeps the characters a game uses (printable ASCII
+    for now), and <b>bakes the style into the glyph images</b>: plain, drop shadow, or 1-pixel outline. Each glyph becomes a small
+    2-bit image (0 transparent, 1 ink, 2 outline/shadow) plus its advance. Runtime drawing is then a plain copy, no per-pixel effects.</li>
+  <li><b>Drawing rule</b>: glyphs are copied left to right; a pixel is written if the target is empty or the source is ink. So
+    the outline of one letter never covers the ink of its neighbour.</li>
+  <li><b>Resources by name</b>, like textures and scenes: a <code>font</code> property names one. A font is a file and a style, e.g.
+    <code>ark12-outline</code>. Where these are declared (a small JSON next to the scenes, or in code like textures) is settled in 5b.</li>
+  <li><b>Default font: Ark Pixel</b> by TakWolf, proportional, SIL Open Font License 1.1, released 2026-11-10 with BDF files.
+    The 12&nbsp;px design has caps 9 pixels high and lines 12 pixels tall (14 with an outline); the 10&nbsp;px design has 7-pixel caps.
+    The BDF files go unmodified into <code>third_party/ark-pixel-font/</code> with the licence; the converter only reads them.
+    (The OFL allows bundling the font with software; a <i>modified</i> font may not keep the name, which is why we don't trim the files.)</li>
+  <li><b>Debug text</b> keeps <code>font8x8</code> as fixed tiles: there, cost matters more than looks.</li>
+</ul>
+
+<!-- ======================================================================= -->
+<h2 id="sim">7. Simulation: labels drawn into tiles</h2>
+<p>One screen (256&times;192, 32&times;24 cells) with three labels. <b>Drag</b> a label: it moves by pixels; the boxes show the cells
+of its strip. Edit text, alignment, font and colour in the table. <b>Hover</b> a cell to see its map entry. The yellow box is a
+sprite behind the text layer. Watch the tile count as text gets longer, and try overlapping two labels.</p>
+<div class="grid2">
+<div class="panel">
+  <canvas id="scr" width="512" height="384"></canvas>
+  <div class="btns">
+    <label><input type="checkbox" id="grid" checked> cell grid</label>
+    <label><input type="checkbox" id="strips" checked> strips</label>
+    <label><input type="checkbox" id="sprite" checked> sprite (priority 1)</label>
+    <button id="addLabel">add a label</button>
+  </div>
+</div>
+<div>
+  <table class="lbls" id="lbls"></table>
+  <h3>Map entry under the pointer</h3>
+  <div class="entry" id="entry">(hover a cell)</div>
+  <h3>Palettes and tiles on this screen</h3>
+  <table id="pals"></table>
+</div>
+</div>
+
+<!-- ======================================================================= -->
+<h2 id="frame">8. Where it runs in a frame</h2>
+<div class="flow">
+  <div class="step"><b>process()</b>a node may call <code>setText</code>; the label only notes "changed"</div><div class="arrow">&rarr;</div>
+  <div class="step"><b>propagate()</b>global transforms</div><div class="arrow">&rarr;</div>
+  <div class="step"><b>overlaps, applyFrees</b>as in phase 4</div><div class="arrow">&rarr;</div>
+  <div class="step new"><b>render</b>sprites as now; <b>changed labels draw into their strips</b> (RAM); <b>each screen's map rebuilt</b></div><div class="arrow">&rarr;</div>
+  <div class="step new"><b>present()</b>VBlank; OAM; <b>changed strips and maps copied to VRAM</b></div>
+</div>
+<ul class="tight">
+  <li><b>Strips are redrawn only when needed</b>: new text, a new font or colour, or a move that changes the offset within a cell
+    (moving by whole cells only changes the map). A redraw clears the strip and copies the glyphs: for a 10-character score,
+    an estimated few tens of microseconds. Measured in 5c.</li>
+  <li><b>The map is rebuilt every frame</b> (768 entries) from the visible labels, like the sprite renderer: a moved, hidden or
+    freed label needs no special handling, and it is all plain data, tested on the PC. It is copied to VRAM only when it changed.</li>
+  <li>Strips are drawn into RAM and copied during VBlank, so the screen never shows a half-drawn label.</li>
+  <li><b>Debug text</b> keeps its interface: <code>printAt</code> writes BG0 map entries (fixed <code>font8x8</code> tiles, palette 15) into a
+    RAM copy, sent when changed. The libnds console (<code>consoleDemoInit</code>) is removed: DS and PC draw text from the same data.</li>
+  <li><b>PC host</b>: the software sprite engine gains background layers (tiles, maps, 16 palettes) composed with sprites by priority,
+    by the hardware's rules. Its separate 32&times;24 character grid goes away.</li>
+</ul>
+
+<!-- ======================================================================= -->
+<h2 id="code">9. What changes in the code</h2>
+<table>
+  <tr><th>Where</th><th>What</th><th>Step</th></tr>
+  <tr><td><code>platform/display_state.h</code>, <code>platform.h</code></td><td>per screen: BG maps and background palettes; uploading BG tiles</td><td>5a</td></tr>
+  <tr><td><code>render/debug_font.*</code></td><td><code>font8x8</code> (characters 32&ndash;126) expanded to 4-bit tiles</td><td>5a</td></tr>
+  <tr><td><code>platform/nds/platform.cpp</code></td><td>banks B and C as background VRAM; BG0/BG1; sprites at priority 1; console removed</td><td>5a</td></tr>
+  <tr><td><code>platform/pc/soft_sprite_engine.*</code></td><td>background layers and priorities, the same pixels as the DS</td><td>5a</td></tr>
+  <tr><td><code>render/font.*</code>, the converter</td><td>BDF reading, styles baked in, font resources by name</td><td>5b</td></tr>
+  <tr><td><code>scene/label.*</code>, <code>render/text.*</code></td><td><code>Label</code>; drawing into strips; the tile allocator; palette reference counts; map building</td><td>5b</td></tr>
+  <tr><td><code>scene/registry.h</code>, loader, writer, converter</td><td><code>String</code> and <code>Color</code> property types; <code>Font</code> by name</td><td>5b</td></tr>
+  <tr><td><code>third_party/ark-pixel-font/</code></td><td>the BDF files, OFL, README</td><td>5b</td></tr>
+  <tr><td><code>examples/catcher</code></td><td>score, best, lives and game over as Labels; statistics stay debug text</td><td>5c</td></tr>
+  <tr><td><code>tests/</code></td><td>BDF parsing, baked styles, the drawing rule, alignment, strips and the map, palette and tile counting, PC pixels of a label over a sprite</td><td>5a&ndash;5b</td></tr>
+</table>
+
+<!-- ======================================================================= -->
+<h2 id="decisions">10. Decisions and later</h2>
+<table class="dec">
+  <tr><th>Question</th><th>Decision</th><th>Why</th></tr>
+  <tr><td>Layer</td><td>background layers: BG1 labels, BG0 debug text, both in front of sprites</td><td>no sprite cost; HUD first; builds the machinery tilemaps need</td></tr>
+  <tr><td>Label drawing</td><td>text drawn by the CPU into a strip of tiles per label (C2)</td><td>variable width, outlines, pixel positions: the fixes for "cheap-looking" text</td></tr>
+  <tr><td>Debug text</td><td><code>font8x8</code> as fixed tiles (C1) on BG0; libnds console removed</td><td>cheap; one text path on DS and PC</td></tr>
+  <tr><td>Fonts</td><td>BDF files converted at build time, style baked in; Ark Pixel (OFL) by default</td><td>a standard format, many good fonts; no per-pixel work at run time</td></tr>
+  <tr><td>Where a label is</td><td><code>Label : Node2D</code>, pixel-exact world position</td><td>consistent with every other node</td></tr>
+  <tr><td>Text storage</td><td>one line, 47 characters, inside the node</td><td>no allocation; several lines are several labels</td></tr>
+  <tr><td>Colour</td><td>a palette per (ink, outline) pair, reference-counted, 15 per screen</td><td>the map entry's palette field makes colour free</td></tr>
+  <tr><td>Building</td><td>strips redrawn when changed; map rebuilt each frame; VRAM copies only when changed</td><td>cheap, stateless where possible, testable</td></tr>
+</table>
+<h3>Later (in architecture.md's TODO list)</h3>
+<ul class="tight">
+  <li><b>Text in a sprite texture</b> (B): a node for world text that rotates or scales (a "+1" floating up).</li>
+  <li><b>Multi-line text</b> with word wrapping (dialogue boxes), and text that types itself out.</li>
+  <li><b>Fonts from art files</b> (with imported art), smoothing shades, characters beyond ASCII.</li>
+  <li><b>Camera</b>: when <code>Camera2D</code> arrives, the text layer is the natural "does not scroll" layer, like Godot's <code>CanvasLayer</code>.</li>
+  <li>A "behind sprites" option per label.</li>
+</ul>
+<p class="small">Ark Pixel font &copy; 2021 TakWolf, SIL Open Font License 1.1 (<a href="https://github.com/TakWolf/ark-pixel-font">github.com/TakWolf/ark-pixel-font</a>).
+<code>font8x8</code> by Daniel Hepper, public domain.</p>
+
+</main>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const FONT8_HEX = "0000000000000000183c3c1818001800363600000000000036367f367f3636000c3e031e301f0c00006333180c6663001c361c6e3b336e000606030000000000180c0606060c1800060c1818180c060000663cff3c660000000c0c3f0c0c000000000000000c0c060000003f0000000000000000000c0c006030180c060301003e63737b6f673e000c0e0c0c0c0c3f001e33301c06333f001e33301c30331e00383c36337f3078003f031f3030331e001c06031f33331e003f3330180c0c0c001e33331e33331e001e33333e30180e00000c0c00000c0c00000c0c00000c0c06180c0603060c180000003f00003f0000060c1830180c06001e3330180c000c003e637b7b7b031e000c1e33333f3333003f66663e66663f003c66030303663c001f36666666361f007f46161e16467f007f46161e16060f003c66030373667c003333333f333333001e0c0c0c0c0c1e007830303033331e006766361e366667000f06060646667f0063777f7f6b63630063676f7b736363001c36636363361c003f66663e06060f001e3333333b1e38003f66663e366667001e33070e38331e003f2d0c0c0c0c1e003333333333333f0033333333331e0c006363636b7f7763006363361c1c3663003333331e0c0c1e007f6331184c667f001e06060606061e0003060c18306040001e18181818181e00081c36630000000000000000000000ff0c0c18000000000000001e303e336e000706063e66663b0000001e3303331e003830303e33336e0000001e333f031e001c36060f06060f0000006e33333e301f0706366e666667000c000e0c0c0c1e00300030303033331e070666361e3667000e0c0c0c0c0c1e000000337f7f6b630000001f333333330000001e3333331e0000003b66663e060f00006e33333e307800003b6e66060f0000003e031e301f00080c3e0c0c2c18000000333333336e0000003333331e0c000000636b7f7f3600000063361c36630000003333333e301f00003f190c263f00380c0c070c0c38001818180018181800070c0c380c0c07006e3b000000000000";
+const ARK = {"10":{"ascent":11,"descent":3,"glyphs":{"32":[5,0,0,0,0,""],"33":[4,1,7,1,0,"80808080800080"],"34":[6,3,2,1,5,"A0A0"],"35":[6,5,7,0,0,"50F8505050F850"],"36":[6,5,9,0,-1,"2070A8A07028A87020"],"37":[8,7,7,0,0,"44A84810242A44"],"38":[7,6,7,0,0,"20505064948874"],"39":[4,1,2,1,5,"8080"],"40":[6,3,9,1,-1,"204040808080404020"],"41":[6,3,9,1,-1,"804040202020404080"],"42":[6,5,5,0,0,"20A870A820"],"43":[6,5,5,0,0,"2020F82020"],"44":[4,2,3,0,-2,"404080"],"45":[6,5,1,0,2,"F8"],"46":[4,1,1,1,0,"80"],"47":[5,4,9,0,-1,"101020204040408080"],"48":[5,4,7,0,0,"6090B0D0909060"],"49":[5,3,7,1,0,"40C040404040E0"],"50":[5,4,7,0,0,"609010204080F0"],"51":[5,4,7,0,0,"60901020109060"],"52":[5,4,7,0,0,"3050509090F010"],"53":[5,4,7,0,0,"F08080E01010E0"],"54":[5,4,7,0,0,"609080E0909060"],"55":[5,4,7,0,0,"F0101020204040"],"56":[5,4,7,0,0,"60909060909060"],"57":[5,4,7,0,0,"60909070109060"],"58":[4,1,5,1,0,"8000000080"],"59":[4,2,7,0,-2,"40000000404080"],"60":[4,3,5,0,0,"2040804020"],"61":[6,5,3,0,1,"F800F8"],"62":[4,3,5,0,0,"8040204080"],"63":[6,5,7,0,0,"70880810200020"],"64":[6,5,8,0,-1,"708898A8A8B88070"],"65":[6,5,7,0,0,"20205050708888"],"66":[6,5,7,0,0,"F08888F08888F0"],"67":[6,5,7,0,0,"70888080808870"],"68":[6,5,7,0,0,"F08888888888F0"],"69":[6,5,7,0,0,"F88080F08080F8"],"70":[6,5,7,0,0,"F88080F0808080"],"71":[6,5,7,0,0,"70888080988878"],"72":[6,5,7,0,0,"888888F8888888"],"73":[4,3,7,0,0,"E04040404040E0"],"74":[5,4,7,0,0,"10101010909060"],"75":[6,5,7,0,0,"8890A0C0A09088"],"76":[5,4,7,0,0,"808080808080F0"],"77":[8,7,7,0,0,"82C6C6AAAA9292"],"78":[6,5,7,0,0,"88C8C8A8989888"],"79":[6,5,7,0,0,"70888888888870"],"80":[6,5,7,0,0,"F08888F0808080"],"81":[6,5,7,0,0,"70888888A89068"],"82":[6,5,7,0,0,"F08888F0908888"],"83":[6,5,7,0,0,"70888070088870"],"84":[6,5,7,0,0,"F8202020202020"],"85":[6,5,7,0,0,"88888888888870"],"86":[6,5,7,0,0,"88885050502020"],"87":[8,7,7,0,0,"929292AAAA4444"],"88":[6,5,7,0,0,"88885020508888"],"89":[6,5,7,0,0,"88885050202020"],"90":[6,5,7,0,0,"F80810204080F8"],"91":[6,3,9,1,-1,"E080808080808080E0"],"92":[5,4,9,0,-1,"808040402020201010"],"93":[6,3,9,1,-1,"E020202020202020E0"],"94":[4,3,2,0,5,"40A0"],"95":[5,4,1,0,-2,"F0"],"96":[5,2,2,1,5,"8040"],"97":[5,4,5,0,0,"6010709070"],"98":[5,4,7,0,0,"8080E0909090E0"],"99":[5,4,5,0,0,"6090809060"],"100":[5,4,7,0,0,"10107090909070"],"101":[5,4,5,0,0,"6090F08060"],"102":[5,4,7,0,0,"3040F040404040"],"103":[5,4,7,0,-2,"70909090701060"],"104":[5,4,7,0,0,"8080E090909090"],"105":[4,3,7,0,0,"4000C0404040E0"],"106":[4,3,9,0,-2,"2000E02020202020C0"],"107":[5,4,7,0,0,"808090A0C0A090"],"108":[4,3,7,0,0,"C0404040404060"],"109":[6,5,5,0,0,"D0A8A8A8A8"],"110":[5,4,5,0,0,"E090909090"],"111":[5,4,5,0,0,"6090909060"],"112":[5,4,7,0,-2,"E0909090E08080"],"113":[5,4,7,0,-2,"70909090701010"],"114":[4,3,5,0,0,"A0C0808080"],"115":[5,4,5,0,0,"70806010E0"],"116":[5,4,7,0,0,"4040F040404030"],"117":[5,4,5,0,0,"9090909070"],"118":[6,5,5,0,0,"8888505020"],"119":[6,5,5,0,0,"A8A8A85050"],"120":[6,5,5,0,0,"8850205088"],"121":[6,5,7,0,-2,"888850502020C0"],"122":[5,4,5,0,0,"F0204080F0"],"123":[7,4,9,1,-1,"304040408040404030"],"124":[4,1,9,1,-1,"808080808080808080"],"125":[7,4,9,1,-1,"C020202010202020C0"],"126":[6,5,3,0,2,"40A810"]}},"12":{"ascent":13,"descent":3,"glyphs":{"32":[6,0,0,0,0,""],"33":[4,1,9,1,0,"808080808080800080"],"34":[6,3,3,1,6,"A0A0A0"],"35":[7,6,9,0,0,"4848FC484848FC4848"],"36":[6,5,11,0,-1,"2070A8A0A0702828A87020"],"37":[8,7,9,0,0,"44A448081020244A44"],"38":[7,6,9,0,0,"304848306494888874"],"39":[4,1,3,1,6,"808080"],"40":[6,3,11,1,-1,"2040408080808080404020"],"41":[6,3,11,1,-1,"8040402020202020404080"],"42":[6,5,5,0,1,"20A870A820"],"43":[6,5,5,0,1,"2020F82020"],"44":[4,2,3,0,-2,"404080"],"45":[6,5,1,0,3,"F8"],"46":[4,1,1,1,0,"80"],"47":[6,5,11,0,-1,"0808101020202040408080"],"48":[6,5,9,0,0,"70888898A8C8888870"],"49":[6,3,9,1,0,"40C0404040404040E0"],"50":[6,5,9,0,0,"7088080810204080F8"],"51":[6,5,9,0,0,"708808083008088870"],"52":[6,5,9,0,0,"103030505090F81010"],"53":[6,5,9,0,0,"F8808080F008088870"],"54":[6,5,9,0,0,"70888080F088888870"],"55":[6,5,9,0,0,"F80808101020202020"],"56":[6,5,9,0,0,"708888887088888870"],"57":[6,5,9,0,0,"708888887808088870"],"58":[4,1,6,1,0,"800000000080"],"59":[4,2,8,0,-2,"4000000000404080"],"60":[5,4,7,0,0,"10204080402010"],"61":[6,5,3,0,2,"F800F8"],"62":[5,4,7,0,0,"80402010204080"],"63":[6,5,9,0,0,"708808081020200020"],"64":[8,7,10,0,-1,"38449AAAAAAAAAB6403C"],"65":[8,7,9,0,0,"10102828447C448282"],"66":[7,6,9,0,0,"F8848484F8848484F8"],"67":[7,6,9,0,0,"384480808080804438"],"68":[7,6,9,0,0,"F088848484848488F0"],"69":[7,6,9,0,0,"FC808080F8808080FC"],"70":[7,6,9,0,0,"FC808080F880808080"],"71":[7,6,9,0,0,"38448080808C84443C"],"72":[7,6,9,0,0,"84848484FC84848484"],"73":[4,3,9,0,0,"E040404040404040E0"],"74":[6,5,9,0,0,"080808080808888870"],"75":[7,6,9,0,0,"848890A0C0A0908884"],"76":[6,5,9,0,0,"8080808080808080F8"],"77":[8,7,9,0,0,"8282C6C6AAAA929292"],"78":[7,6,9,0,0,"84C4A4A494948C8C84"],"79":[8,7,9,0,0,"384482828282824438"],"80":[7,6,9,0,0,"F8848484F880808080"],"81":[8,7,9,0,0,"3844828282828A443A"],"82":[7,6,9,0,0,"F8848484F890888884"],"83":[7,6,9,0,0,"788480403008048478"],"84":[8,7,9,0,0,"FE1010101010101010"],"85":[7,6,9,0,0,"848484848484848478"],"86":[8,7,9,0,0,"828244444428281010"],"87":[10,9,9,0,0,"888088808880550055005500220022002200"],"88":[8,7,9,0,0,"824444281028444482"],"89":[8,7,9,0,0,"824444282810101010"],"90":[7,6,9,0,0,"FC04081020204080FC"],"91":[6,3,11,1,-1,"E0808080808080808080E0"],"92":[6,5,11,0,-1,"8080404020202010100808"],"93":[6,3,11,1,-1,"E0202020202020202020E0"],"94":[6,5,3,0,6,"205088"],"95":[6,5,1,0,-2,"F8"],"96":[5,2,2,1,7,"8040"],"97":[6,5,6,0,0,"700878888878"],"98":[6,5,9,0,0,"808080F088888888F0"],"99":[6,5,6,0,0,"708880808870"],"100":[6,5,9,0,0,"080808788888888878"],"101":[6,5,6,0,0,"7088F8808870"],"102":[5,4,9,0,0,"304040F04040404040"],"103":[6,5,8,0,-2,"7888888888780870"],"104":[6,5,9,0,0,"808080B0C888888888"],"105":[4,3,9,0,0,"400000C040404040E0"],"106":[4,3,11,0,-2,"200000E0202020202020C0"],"107":[6,5,9,0,0,"80808088B0C0A09088"],"108":[4,3,9,0,0,"C04040404040404060"],"109":[8,7,6,0,0,"EC9292929292"],"110":[6,5,6,0,0,"B0C888888888"],"111":[6,5,6,0,0,"708888888870"],"112":[6,5,8,0,-2,"F088888888F08080"],"113":[6,5,8,0,-2,"7888888888780808"],"114":[5,4,6,0,0,"B0C080808080"],"115":[6,5,6,0,0,"708860108870"],"116":[5,4,9,0,0,"404040F04040404030"],"117":[6,5,6,0,0,"888888889868"],"118":[6,5,6,0,0,"888850502020"],"119":[8,7,6,0,0,"9292AAAA4444"],"120":[6,5,6,0,0,"885020205088"],"121":[6,5,8,0,-2,"88888850502020C0"],"122":[6,5,6,0,0,"F810204080F8"],"123":[7,4,11,1,-1,"3040404040804040404030"],"124":[4,1,11,1,-1,"8080808080808080808080"],"125":[7,4,11,1,-1,"C0202020201020202020C0"],"126":[6,5,3,0,3,"40A810"]}}};
+
+// ---------------------------------------------------------------- fonts
+// A font: lineTop (pixels above the baseline used by ASCII), lineBottom, and glyph(c) -> {dw, w, h, xo, yo, bit(x, y)}
+// with BDF conventions: (xo, yo) is the bitmap's bottom-left relative to the pen on the baseline, y up.
+function fixedFont() {
+  const g = c => { const i = (c < 32 || c > 126 ? 63 : c) - 32;
+    return { dw: 8, w: 8, h: 8, xo: 0, yo: -1, bit: (x, y) => (parseInt(FONT8_HEX.substr((i * 8 + y) * 2, 2), 16) >> x) & 1 }; };
+  return { name: "font8x8", top: 7, bottom: 1, glyph: g };
+}
+function bdfFont(size) {
+  const f = ARK[size], cache = {};
+  const g = c => { const e = f.glyphs[c] || f.glyphs[63];
+    if (cache[c]) return cache[c];
+    const [dw, w, h, xo, yo, hex] = e, bpr = Math.ceil(w / 8) * 2;
+    return cache[c] = { dw, w, h, xo, yo, bit: (x, y) => (parseInt(hex.substr(y * bpr, bpr), 16) >> (bpr * 4 - 1 - x)) & 1 }; };
+  let top = 0, bottom = 0;
+  for (const k in f.glyphs) { const e = f.glyphs[k]; if (e[2]) { top = Math.max(top, e[4] + e[2]); bottom = Math.max(bottom, -e[4]); } }
+  return { name: `Ark Pixel ${size}px`, top, bottom, glyph: g };
+}
+const FONTS = { ark12: bdfFont(12), ark10: bdfFont(10), font8x8: fixedFont() };
+
+// Draw a line of text into a 2-bit image (0 empty, 1 ink, 2 outline/shadow): what the converter's baked
+// glyphs plus the run-time copy produce. pad = 1 for shadow/outline.
+function renderText(font, text, style) {
+  const pad = style === "plain" ? 0 : 1, h = font.top + font.bottom + 2 * pad;
+  let w = 0; for (const ch of text) w += font.glyph(ch.charCodeAt(0)).dw;
+  w = Math.max(1, w + 2 * pad);
+  const px = new Uint8Array(w * h);
+  let pen = pad;
+  for (const ch of text) {
+    const g = font.glyph(ch.charCodeAt(0));
+    const ox = pen + g.xo, oy = pad + font.top - (g.yo + g.h); // bitmap's top-left in the image
+    const put = (x, y, v) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = y * w + x; if (px[i] === 0 || v === 1) px[i] = v; };
+    // the baked glyph: edge first, then ink (ink wins, also over neighbours' edges)
+    if (style !== "plain") for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (g.bit(x, y)) {
+      if (style === "shadow") put(ox + x + 1, oy + y + 1, 2);
+      else for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) put(ox + x + dx, oy + y + dy, 2);
+    }
+    for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (g.bit(x, y)) put(ox + x, oy + y, 1);
+    pen += g.dw;
+  }
+  return { w, h, px };
+}
+
+// ---------------------------------------------------------------- a busy background with sprites
+function drawFruit(g, x0, y0, s) {
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const dx = 2 * x - 15, dy = 2 * y - 19;
+    if (dx * dx + dy * dy <= 144) { g.fillStyle = (x === 5 && (y === 6 || y === 7)) || (x === 6 && y === 6) ? "#ffb4b4" : "#d8282e"; g.fillRect((x0 + x) * s, (y0 + y) * s, s, s); }
+  }
+  g.fillStyle = "#704820"; g.fillRect((x0 + 8) * s, (y0 + 2) * s, s, 2 * s);
+  g.fillStyle = "#40c040"; g.fillRect((x0 + 9) * s, (y0 + 2) * s, 3 * s, s); g.fillRect((x0 + 10) * s, (y0 + 1) * s, s, s);
+}
+function busyBackground(g, w, h, s, seed) {
+  for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) {
+    let hsh = (x * 374761393 + y * 668265263 + seed * 2246822519) >>> 0; hsh = Math.imul(hsh ^ (hsh >>> 13), 1274126177) >>> 0;
+    const v = (hsh >>> 8) & 7; // the same pseudo-random blocks for every row
+    g.fillStyle = ["#20406a", "#2a5080", "#3a6aa0", "#5a8ac0", "#86b0d8", "#2c6a3a", "#4a9a4a", "#c8d8e8"][v];
+    g.fillRect(x * s, y * s, 4 * s, 4 * s);
+  }
+}
+function blit(g, img, x0, y0, s, ink, edge) {
+  for (let y = 0; y < img.h; y++) for (let x = 0; x < img.w; x++) {
+    const v = img.px[y * img.w + x]; if (!v) continue;
+    g.fillStyle = v === 1 ? ink : edge; g.fillRect((x0 + x) * s, (y0 + y) * s, s, s);
+  }
+}
+
+// ---------------------------------------------------------------- section 1: comparison
+const VARIANTS = [
+  ["font8x8, plain (debug text; option C1)", "font8x8", "plain"],
+  ["Ark Pixel 10 px, plain", "ark10", "plain"],
+  ["Ark Pixel 10 px, outline", "ark10", "outline"],
+  ["Ark Pixel 12 px, plain", "ark12", "plain"],
+  ["Ark Pixel 12 px, drop shadow", "ark12", "shadow"],
+  ["Ark Pixel 12 px, outline", "ark12", "outline"],
+];
+function comparison() {
+  const text = $("cmpText").value.slice(0, 47), ink = $("cmpInk").value, S = 3;
+  let html = "";
+  VARIANTS.forEach((v, i) => html += `<tr><td>${v[0]}</td><td><canvas id="cmp${i}" width="${256 * S}" height="${20 * S}"></canvas></td></tr>`);
+  $("cmp").innerHTML = html;
+  VARIANTS.forEach((v, i) => {
+    const g = $("cmp" + i).getContext("2d");
+    busyBackground(g, 256, 20, S, 1);
+    drawFruit(g, 40, 2, S); drawFruit(g, 150, 3, S);
+    const img = renderText(FONTS[v[1]], text, v[2]);
+    blit(g, img, 4, Math.floor((20 - img.h) / 2), S, ink, "#101018");
+  });
+}
+$("cmpText").oninput = $("cmpInk").onchange = comparison;
+comparison();
+
+// ---------------------------------------------------------------- section 7: labels into tiles
+const COLS = 32, ROWS = 24, S = 2;
+const COLOURS = { "#ffe070": "yellow", "#ffffff": "white", "#ff6060": "red", "#70d0ff": "blue", "#80ff80": "green" };
+const EDGE = "#101018";
+const labels = [
+  { text: "Score 12   Best 30", x: 6, y: 4, align: "Left", font: "ark12", style: "outline", color: "#ffe070" },
+  { text: "GAME OVER", x: 128, y: 84, align: "Center", font: "ark12", style: "outline", color: "#ff6060" },
+  { text: "Lives 3", x: 250, y: 4, align: "Right", font: "ark10", style: "outline", color: "#ffffff" },
+];
+let selected = -1, drag = null, hover = null;
+const sprite = { x: 92, y: 74, w: 72, h: 32 };
+const floorDiv = (a, b) => Math.floor(a / b);
+
+// Per label: its image, where the image's left edge goes (alignment), and its strip of cells.
+function layout(l) {
+  const img = renderText(FONTS[l.font], l.text, l.style);
+  const pad = l.style === "plain" ? 0 : 1, textW = img.w - 2 * pad;
+  const left = (l.align === "Left" ? l.x : l.align === "Right" ? l.x - textW : l.x - Math.floor(textW / 2)) - pad;
+  const top = l.y - pad;
+  const c0 = floorDiv(left, 8), r0 = floorDiv(top, 8), ox = left - c0 * 8, oy = top - r0 * 8;
+  return { img, c0, r0, ox, oy, cols: Math.ceil((ox + img.w) / 8), rows: Math.ceil((oy + img.h) / 8) };
+}
+function palettes() {
+  const slots = [];
+  for (const l of labels) { const key = l.color + (l.style === "plain" ? "" : "/" + EDGE);
+    const s = slots.find(p => p.key === key); if (s) s.users++; else slots.push({ key, ink: l.color, edge: l.style === "plain" ? null : EDGE, users: 1 }); }
+  return slots;
+}
+function build() {
+  const slots = palettes(), lays = labels.map(layout);
+  const map = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  let nextTile = 1; // tile 0: empty
+  lays.forEach((L, i) => {
+    L.tileBase = nextTile; nextTile += L.cols * L.rows; // a strip, sized to the text
+    const l = labels[i], key = l.color + (l.style === "plain" ? "" : "/" + EDGE);
+    L.pal = slots.findIndex(p => p.key === key);
+    for (let r = 0; r < L.rows; r++) for (let c = 0; c < L.cols; c++) {
+      const row = L.r0 + r, col = L.c0 + c;
+      if (row < 0 || row >= ROWS || col < 0 || col >= COLS) continue; // clipped, never wrapped
+      map[row][col] = { label: i, r, c, tile: L.tileBase + r * L.cols + c, pal: L.pal }; // later labels win, per cell
+    }
+  });
+  return { map, lays, slots, tiles: nextTile - 1 };
+}
+
+const cv = $("scr"), g = cv.getContext("2d");
+function draw() {
+  const { map, lays, slots, tiles } = build();
+  g.fillStyle = "#14243a"; g.fillRect(0, 0, cv.width, cv.height);
+  if ($("sprite").checked) { g.fillStyle = "#c9a227"; g.fillRect(sprite.x * S, sprite.y * S, sprite.w * S, sprite.h * S);
+    g.fillStyle = "#8a6d12"; g.fillRect((sprite.x + 4) * S, (sprite.y + 4) * S, (sprite.w - 8) * S, (sprite.h - 8) * S);
+    drawFruit(g, 24, 140, S); drawFruit(g, 200, 120, S); }
+  // the text layer, cell by cell, from the map: each cell shows a tile of the strip it points at
+  for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) {
+    const e = map[row][col]; if (!e) continue;
+    const L = lays[e.label], sl = slots[e.pal];
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      const ix = e.c * 8 + x - L.ox, iy = e.r * 8 + y - L.oy;
+      if (ix < 0 || iy < 0 || ix >= L.img.w || iy >= L.img.h) continue;
+      const v = L.img.px[iy * L.img.w + ix]; if (!v) continue;
+      g.fillStyle = v === 1 ? sl.ink : sl.edge; g.fillRect((col * 8 + x) * S, (row * 8 + y) * S, S, S);
+    }
+  }
+  if ($("grid").checked) {
+    g.strokeStyle = "rgba(255,255,255,0.08)"; g.lineWidth = 1; g.beginPath();
+    for (let c = 1; c < COLS; c++) { g.moveTo(c * 16 + .5, 0); g.lineTo(c * 16 + .5, cv.height); }
+    for (let r = 1; r < ROWS; r++) { g.moveTo(0, r * 16 + .5); g.lineTo(cv.width, r * 16 + .5); }
+    g.stroke();
+  }
+  lays.forEach((L, i) => {
+    if ($("strips").checked || i === selected) {
+      g.strokeStyle = i === selected ? "#7da2ff" : "rgba(255,255,255,0.35)"; g.lineWidth = i === selected ? 2 : 1;
+      g.strokeRect(L.c0 * 16 + .5, L.r0 * 16 + .5, L.cols * 16, L.rows * 16);
+    }
+    g.fillStyle = "#ff7b72"; g.beginPath(); g.arc(labels[i].x * S, labels[i].y * S, 3, 0, 7); g.fill();
+  });
+  if (hover) { g.strokeStyle = "#5fd08a"; g.lineWidth = 2; g.strokeRect(hover.c * 16 + 1, hover.r * 16 + 1, 14, 14); }
+  showEntry(map); showPalettes(slots, tiles);
+}
+function showEntry(map) {
+  if (!hover) { $("entry").textContent = "(hover a cell)"; return; }
+  const e = map[hover.r][hover.c] || { tile: 0, pal: 0, label: -1 };
+  const v = (e.pal << 12) | e.tile, bits = v.toString(2).padStart(16, "0");
+  $("entry").textContent =
+    `cell (column ${hover.c}, row ${hover.r}) = map[${hover.r * 32 + hover.c}]\n` +
+    `0x${v.toString(16).padStart(4, "0")} = ${bits.slice(0, 4)} ${bits.slice(4, 6)} ${bits.slice(6)}\n` +
+    `palette ${e.pal}, no flip, tile ${e.tile}` + (e.label >= 0 ? `: label ${e.label}'s strip, row ${e.r}, column ${e.c}` : " (empty)");
+}
+function showPalettes(slots, tiles) {
+  let t = "<tr><th>palette</th><th>entry 1 (ink)</th><th>entry 2 (outline)</th><th>labels</th></tr>";
+  slots.forEach((p, i) => t += `<tr><td>${i}</td><td><span class="sw" style="background:${p.ink}"></span>${p.ink}</td>` +
+    `<td>${p.edge ? `<span class="sw" style="background:${p.edge}"></span>${p.edge}` : "&ndash;"}</td><td>${p.users}</td></tr>`);
+  t += `<tr><td class="small" colspan="4">palettes: ${15 - slots.length} of 15 free (15: debug text). ` +
+    `label tiles: ${tiles} of 1023 used (${tiles * 32} B)</td></tr>`;
+  $("pals").innerHTML = t;
+}
+function table() {
+  const opt = (list, cur) => list.map(([v, n]) => `<option value="${v}"${v === cur ? " selected" : ""}>${n}</option>`).join("");
+  let t = "<tr><th>#</th><th>text</th><th>align</th><th>font</th><th>style</th><th>colour</th></tr>";
+  labels.forEach((l, i) => {
+    t += `<tr class="${i === selected ? "sel" : ""}"><td>${i}</td>` +
+      `<td><input type="text" maxlength="60" data-i="${i}" data-k="text" value="${l.text.replace(/"/g, "&quot;")}"></td>` +
+      `<td><select data-i="${i}" data-k="align">${opt([["Left", "Left"], ["Center", "Center"], ["Right", "Right"]], l.align)}</select></td>` +
+      `<td><select data-i="${i}" data-k="font">${opt([["ark12", "Ark 12"], ["ark10", "Ark 10"], ["font8x8", "8x8"]], l.font)}</select></td>` +
+      `<td><select data-i="${i}" data-k="style">${opt([["plain", "plain"], ["shadow", "shadow"], ["outline", "outline"]], l.style)}</select></td>` +
+      `<td><select data-i="${i}" data-k="color">${opt(Object.entries(COLOURS), l.color)}</select></td></tr>`;
+  });
+  $("lbls").innerHTML = t;
+  $("lbls").querySelectorAll("[data-k]").forEach(el => el.oninput = el.onchange = () => {
+    const l = labels[+el.dataset.i];
+    l[el.dataset.k] = el.dataset.k === "text" ? el.value.slice(0, 47) : el.value; // setText cuts at 47
+    draw();
+  });
+}
+const at = ev => { const r = cv.getBoundingClientRect(); return { x: (ev.clientX - r.left) * 256 / r.width, y: (ev.clientY - r.top) * 192 / r.height }; };
+cv.onpointerdown = ev => {
+  const p = at(ev), lays = labels.map(layout);
+  selected = -1;
+  for (let i = labels.length - 1; i >= 0 && selected < 0; i--) { const L = lays[i];
+    if (p.x >= L.c0 * 8 && p.x < (L.c0 + L.cols) * 8 && p.y >= L.r0 * 8 && p.y < (L.r0 + L.rows) * 8) selected = i; }
+  if (selected >= 0) { drag = { dx: labels[selected].x - p.x, dy: labels[selected].y - p.y }; cv.setPointerCapture(ev.pointerId); }
+  table(); draw();
+};
+cv.onpointermove = ev => {
+  const p = at(ev);
+  hover = { c: Math.min(31, Math.max(0, Math.floor(p.x / 8))), r: Math.min(23, Math.max(0, Math.floor(p.y / 8))) };
+  if (drag && selected >= 0) { const l = labels[selected];
+    l.x = Math.round(Math.min(255, Math.max(0, p.x + drag.dx))); l.y = Math.round(Math.min(191, Math.max(0, p.y + drag.dy))); }
+  draw();
+};
+cv.onpointerup = () => { drag = null; };
+cv.onpointerleave = () => { hover = null; draw(); };
+$("grid").onchange = $("strips").onchange = $("sprite").onchange = draw;
+$("addLabel").onclick = () => {
+  if (labels.length >= 8) return;
+  labels.push({ text: "Catch the falling fruit!", x: 16, y: 120 + 14 * (labels.length - 3), align: "Left", font: "ark12", style: "shadow", color: "#70d0ff" });
+  selected = labels.length - 1; table(); draw();
+};
+table(); draw();
+})();
+</script>
+</body>
+</html>

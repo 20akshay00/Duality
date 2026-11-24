@@ -462,7 +462,45 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - PC host: F2 draws shapes (green; yellow while in a pair). Quitting unloads the scene before
     `SDL_Quit`: left to `exit()`, the global scene tree was destroyed after the host's sprite
     engine (a function-local static), and the sprites' texture releases reached a dead object.
-- Score and lives use debug text for now.
+- Score and lives use debug text for now (replaced by Labels in step 5c).
+
+## Phase 5: text (the first of the gaps before the editor)
+
+> **Design (agreed 2026-11-24, revised the same day for variable-width text):** [text.html](text.html),
+> with a font comparison and a simulation of labels drawn into tiles. Decided 2026-11-24: fill the
+> gaps (text, imported art, sound, title scene and tweens, save data) before the editor, each
+> with its own design.
+
+- **Why DS text often looks cheap** (and what we do about it): a console font (`font8x8`, heavy
+  8x8 glyphs), fixed width, one colour with hard edges, an 8-pixel grid. Labels use a
+  variable-width pixel font with a baked outline or shadow, at pixel positions.
+- **Layers:** BG0 = debug text (bottom screen), BG1 = labels, both priority 0; sprites move to
+  priority 1, so text is in front of them; BG2/BG3 stay free for tilemaps. Background VRAM:
+  bank B (top), bank C (bottom). 4bpp tiles, 16 background palettes per screen.
+- **Debug text:** `font8x8` (characters 32-126) as 96 fixed tiles on BG0, one map entry per
+  character, palette 15; `debug::printAt` keeps its interface and writes into a RAM copy of the
+  map. The libnds console is removed, so DS and PC draw text from the same data.
+- **Labels: text drawn into tiles.** Each label owns a strip of tiles, allocated from its
+  screen's 1023 BG1 tiles, sized to the text (grown when needed, freed on leaving the tree). When
+  its text, font, colours or position within a cell change, the CPU redraws its glyphs into the
+  strip (RAM, copied in VBlank); the map entries point at the strip. Later labels win per cell.
+- **`Label : Node2D`:** pixel-exact world position (the strip starts at the cell holding the
+  text's left edge; glyphs drawn at the offset); the screen is the one its global y falls on;
+  rotation and scale ignored. `align` Left / Center / Right about the position; y is the line's
+  top. `text`: one line, at most 47 characters (48 bytes in the node), 256 px; `setText(fmt,
+  ...)` formats, and does nothing if the text is unchanged; clipped at the screen edges.
+  `font` by name; `color` (ink) and `outlineColor`, rgb15. Each (ink, outline) pair takes one
+  of palettes 0-14 on its screen, reference-counted; a 16th pair panics.
+- **Fonts:** BDF files converted at build time (printable ASCII for now) with the style baked
+  in (plain, drop shadow, 1-pixel outline): per glyph a 2-bit image (ink 1, edge 2) and an
+  advance. Drawing rule: write a pixel if the target is empty or the source is ink. Default
+  font **Ark Pixel** (TakWolf, OFL 1.1, 2026-11-10 release; 12 px: caps 9 px, line 12 px, 14 with
+  outline; 10 px also available), BDF files vendored unmodified in `third_party/`.
+- **New property types:** `String` (a `const char*` into the scene data), `Color` (`uint16_t`
+  rgb15, written `"#rrggbb"`), and fonts by name.
+- **Building:** changed labels redraw their strips during render; the 32x24 map of each screen is
+  rebuilt every frame (stateless, tested on the PC); `present()` copies changed strips and maps
+  in VBlank. The PC's software sprite engine gains background layers composed by priority.
 
 ## Rules that keep a 3DS port possible
 
@@ -486,8 +524,11 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 4b | Signals: `Signal<Args...>`, connection pool, lifetime, `DL_SIGNAL` / `DL_METHOD`, `"connections"` in scene files | Tests, including disconnection when either end is destroyed. Done: Catcher counts `missed` fruit through a signal; 97 PC tests |
 | 4c | `CollisionObject2D` + `Area2D` (circle / axis-aligned rect, layer / mask), overlap pass emitting `areaEntered` / `areaExited`, outlines on the PC | Tests on overlap maths and enter/exit order. Done: Catcher's fruit and paddle are areas, catches counted on DS and PC, F2 shows shapes; 106 PC tests |
 | 4d | `examples/catcher`, the first game | Playable in melonDS and the PC host. Done: 3 lives, game over, Start/tap restarts (scene change), best score kept across restarts, difficulty rises every 5 catches, Select shows engine statistics |
+| 5a | Background layers in `DisplayState` and the PC host; font tiles; debug text on the engine's own BG0 (libnds console removed) | Debug text looks the same on DS and PC; PC pixel tests of the layer |
+| 5b | Fonts from BDF (styles baked in), `Label` drawing into tile strips, `String` / `Color` property types, palette and tile accounting | Tests on BDF parsing, baked styles, alignment, strips and the map, palette and tile counts |
+| 5c | Catcher's score, lives and game over as Labels | Outlined variable-width HUD on DS and PC; strip redraw and map build measured |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
-| later | Code hot reload, `Camera2D`, tilemaps, text, sound, 4bpp, scene instancing, handles | As needed |
+| later | Code hot reload, `Camera2D`, tilemaps, sound, 4bpp, scene instancing, handles | As needed |
 
 ### TODO: not yet designed
 
@@ -508,7 +549,9 @@ discussion before it's built.
 - **Physics bodies.** `PhysicsBody2D` -> `StaticBody2D`, `CharacterBody2D` (`moveAndCollide` /
   `moveAndSlide`: stop at or slide along static bodies), plus `Area2D::bodyEntered`. Needed by
   the first game with walls or platforms; `RigidBody2D` (simulation) probably never.
-- **Text: a `Label` node** (font as sprites or a background layer), replacing debug text in games.
+- ~~Text: a `Label` node~~: designed 2026-11-24, see "Phase 5" above. Still open: text in a
+  sprite texture (world text), fonts from art files, multi-line text with wrapping, and how the
+  text layer behaves once `Camera2D` exists (like Godot's `CanvasLayer`: it does not scroll).
 - **Audio management.** Music and sound effects. The ARM7 drives the sound hardware, so this
   means an ARM7 audio core (e.g. Maxmod) and a command interface from the ARM9. Open questions:
   the library, formats and conversion, channel budget (16 hardware channels), and nodes such as
