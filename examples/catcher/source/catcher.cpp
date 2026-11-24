@@ -1,21 +1,28 @@
 // Catcher: duality's first game (phase 4; design in docs/spawning-signals-collision.html).
 //
-// Fruit spawns at a random x above the top screen, falls through the gap onto
-// the bottom screen, and frees itself when it has fallen off the bottom.
-// Step 4a: spawning and freeing. Step 4b: a fruit that falls off the bottom
-// emits `missed`; the game connects to it when spawning and counts misses.
-// Step 4c: fruit and paddle are Area2Ds; a fruit touching the paddle emits
-// `caught` (its areaEntered -> onTouch connection is in fruit.scene.json).
-// Lives, game over and speed-up follow in 4d.
+// Fruit spawns at a random x above the top screen and falls through the gap onto
+// the bottom screen; the paddle catches it. A catch scores; a miss costs a life;
+// with no lives left the game is over, and Start (or a tap) plays again. Every
+// 5 catches, fruit comes more often and falls faster.
+//
+// What it uses from the engine (phase 4):
+//   ScenePool    fruit instances of scenes/fruit.scene.json, freed with queueFree()
+//   Signals      a fruit's `caught` and `missed`, connected by the game when it
+//                spawns one; the fruit's own areaEntered -> onTouch is in the scene file
+//   Area2D       fruit (layer 2, detects layer 1) and paddle (layer 1)
+//   Random       spawn positions and speeds
 //
 //   scenes/catcher.scene.json   the level: game (Catcher), a "fruits" container, the paddle
-//   scenes/fruit.scene.json     one fruit: Fruit (an Area2D) + Sprite2D; instanced by a ScenePool
+//   scenes/fruit.scene.json     one fruit: Fruit (an Area2D) + Sprite2D
 //
 // World space: top screen y in [0, 192), gap, bottom screen y in [256, 448).
-// Controls: the stylus or Left/Right move the paddle. A spawns as many fruit as
-// there are free slots, at once, and shows how long each spawn took.
+// Controls: stylus or Left/Right move the paddle; Start / tap restarts after a
+// game over; Select shows engine statistics. The score line is debug text for
+// now (a Label node is on the TODO list).
 
+#include <cstdarg>
 #include <cstdint>
+#include <cstdio>
 #include <iterator> // std::size
 
 #include "duality/app.h"
@@ -23,7 +30,6 @@
 #include "duality/core/debug.h"
 #include "duality/core/input.h"
 #include "duality/core/random.h"
-#include "duality/platform/platform.h"
 #include "duality/render/renderer.h"
 #include "duality/render/texture.h"
 #include "duality/scene/collision.h"
@@ -154,7 +160,8 @@ class Catcher : public Node2D
 public:
     const SceneData *fruitScene = nullptr; // "fruitScene": "fruit"
     int maxFruits = 12;
-    int spawnEvery = 40; // frames between spawns
+    int spawnEvery = 40; // frames between spawns at the start
+    int lives = 3;
     NodeRef<Node2D> fruits; // where fruit instances go
 
     void ready() override;
@@ -165,22 +172,50 @@ public:
 
 private:
     Fruit *spawn();
-    int missed_ = 0;
-    int score_ = 0;
+    int level() const { return score_ / 5; } // difficulty: +1 every 5 catches
+    void showHud();
+    void showStats();
 
     ScenePool<Fruit> pool_;
     Random rng_;
     bool seeded_ = false;
+    bool over_ = false;
+    bool stats_ = false;
     int timer_ = 0;
+    int score_ = 0;
+    static inline int best_ = 0; // outside the scene: survives restarts
 };
 
 DL_TYPE(Catcher,
         DL_FIELD(fruitScene),
         DL_FIELD(maxFruits),
         DL_FIELD(spawnEvery),
+        DL_FIELD(lives),
         DL_FIELD(fruits),
         DL_METHOD(onMissed),
         DL_METHOD(onCaught));
+
+namespace {
+
+// One whole text row (32 columns), padded with spaces so it overwrites what was
+// there: the debug text layer keeps its contents across frames and scenes.
+void line(int row, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+void line(int row, const char *fmt, ...)
+{
+    char text[33];
+    va_list args;
+    va_start(args, fmt);
+    int n = std::vsnprintf(text, sizeof text, fmt, args);
+    va_end(args);
+    for (int i = n < 0 ? 0 : n; i < 32; i++)
+        text[i] = ' ';
+    text[32] = '\0';
+    debug::printAt(row, 0, "%s", text);
+}
+
+void clearRow(int row) { line(row, "%s", ""); }
+
+} // namespace
 
 void Catcher::ready()
 {
@@ -188,23 +223,19 @@ void Catcher::ready()
     render::setBackdrop(rgb15(4, 8, 14));
     pool_.init(*this, *fruitScene, maxFruits);
 
-    debug::printAt(1, 1, "CATCHER (step 4c: collision)");
-    debug::printAt(3, 1, "fruit       /");
-    debug::printAt(4, 1, "slot          B");
-    debug::printAt(5, 1, "scene mem     B");
-    debug::printAt(6, 1, "cpu           %%");
-    debug::printAt(7, 1, "missed        caught");
-    debug::printAt(12, 1, "connections");
-    debug::printAt(9, 1, "burst: spawn");
-    debug::printAt(20, 1, "stylus or <>: move the paddle");
-    debug::printAt(21, 1, "A: spawn into every free slot");
+    for (int row = 0; row < 24; row++) // a restart: clear what the last game printed
+        clearRow(row);
+    line(23, " stylus/<> move   SELECT stats");
+    showHud();
 }
 
 Fruit *Catcher::spawn()
 {
+    // Faster with each level, up to a limit the paddle can still follow.
+    fx12 lo = 0.75_fx + fx12(level()) / 8, hi = 2.5_fx + fx12(level()) / 5;
     Fruit *f = pool_.spawn(*fruits);
     f->position = {rng_.range(16, 240), -16};
-    f->speed = rng_.fx(0.75_fx, 2.5_fx);
+    f->speed = rng_.fx(lo < 2 ? lo : 2_fx, hi < 4 ? hi : 4_fx);
     f->missed.connect<&Catcher::onMissed>(this); // from an instance to the level: made in code
     f->caught.connect<&Catcher::onCaught>(this);
     return f;
@@ -212,48 +243,71 @@ Fruit *Catcher::spawn()
 
 void Catcher::process()
 {
-    // Each game differs: seed from the frame count at the first button press.
-    if (!seeded_ && (input::pressed(Button::A) || input::touch().pressed))
+    // Each game differs: seed from the frame count at the first input.
+    if (!seeded_ && (input::touch().pressed || input::pressed(Button::Left) || input::pressed(Button::Right)))
     {
         rng_.reseed(app::frameCount());
         seeded_ = true;
     }
 
-    if (++timer_ >= spawnEvery && pool_.active() < pool_.capacity())
+    if (input::pressed(Button::Select))
+    {
+        stats_ = !stats_;
+        for (int row = 2; row < 8; row++)
+            clearRow(row);
+    }
+    if (stats_)
+        showStats();
+
+    if (over_)
+    {
+        if (input::pressed(Button::Start) || input::touch().pressed)
+            app::tree().changeScene(*app::tree().currentScene()); // a fresh game, at the frame's end
+        return;
+    }
+
+    int every = spawnEvery - 3 * level();
+    if (++timer_ >= (every < 12 ? 12 : every) && pool_.active() < pool_.capacity())
     {
         timer_ = 0;
         spawn();
     }
-
-    // Burst: fill every free slot at once and time it.
-    if (input::pressed(Button::A))
-    {
-        int count = pool_.capacity() - pool_.active();
-        uint32_t t0 = platform::ticks();
-        for (int i = 0; i < count; i++)
-            spawn();
-        uint32_t us = platform::ticksToMicros(platform::ticks() - t0);
-        debug::printAt(9, 14, "%2d in %4lu us", count, (unsigned long)us);
-        if (count > 0)
-            debug::printAt(10, 14, "= %3lu us each", (unsigned long)(us / unsigned(count)));
-    }
-
-    debug::printAt(3, 10, "%2d", pool_.active());
-    debug::printAt(3, 14, "%2d", pool_.capacity());
-    debug::printAt(4, 10, "%4u", unsigned(pool_.slotBytes()));
-    debug::printAt(5, 10, "%5u", unsigned(app::tree().sceneMemory().used()));
-    debug::printAt(6, 10, "%3d", app::cpuPercent());
-    debug::printAt(12, 13, "%3d", signals::connectionsUsed());
 }
 
 void Catcher::onMissed(Fruit &)
 {
-    missed_++;
-    debug::printAt(7, 10, "%4d", missed_);
+    if (over_)
+        return; // fruit still falling after the end costs nothing
+    lives--;
+    if (lives <= 0)
+    {
+        over_ = true;
+        line(10, "           GAME OVER");
+        line(12, "          score %d%s", score_, score_ == best_ && score_ > 0 ? "  (best!)" : "");
+        line(14, "    START or tap: play again");
+    }
+    showHud();
 }
 
 void Catcher::onCaught(Fruit &)
 {
+    if (over_)
+        return;
     score_++;
-    debug::printAt(7, 22, "%4d", score_);
+    if (score_ > best_)
+        best_ = score_;
+    showHud();
+}
+
+void Catcher::showHud()
+{
+    line(0, " SCORE %3d   BEST %3d   LIVES %d", score_, best_, lives < 0 ? 0 : lives);
+}
+
+void Catcher::showStats()
+{
+    line(2, " fruit %2d/%2d  slot %u B", pool_.active(), pool_.capacity(), unsigned(pool_.slotBytes()));
+    line(3, " scene memory %u B", unsigned(app::tree().sceneMemory().used()));
+    line(4, " connections %d  overlaps %d", signals::connectionsUsed(), app::tree().collisions().overlapCount());
+    line(5, " cpu %d%%  level %d", app::cpuPercent(), level());
 }

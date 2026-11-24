@@ -538,6 +538,18 @@ reinterpret_cast<Call>(c->call)(c->target, args...);              // call`,
 const char *signatureName() { return __PRETTY_FUNCTION__; }
 // "const char* ...signatureName() [with Args = {Emitter&}]"`,
     where: ["duality/scene/signal.h", "duality/tools/scene_converter.cpp"] },
+  { name: "C variadic functions (... and va_list)", since: "C++98", cat: "Types and syntax",
+    summary: "The printf style of taking any number of arguments: `...` in the parameter list, then <cstdarg>'s va_list / va_start / va_end to pass them on to vsnprintf. Unlike variadic templates there is no type checking by the language; `__attribute__((format(printf, ...)))` restores it for printf-like functions. Used for panics, debug text and Catcher's padded text rows.",
+    code: `void line(int row, const char *fmt, ...)
+{
+    char text[33];
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(text, sizeof text, fmt, args);
+    va_end(args);
+    ...
+}`,
+    where: ["examples/catcher/source/catcher.cpp", "duality/platform/pc/panic.cpp"] },
   { name: "Order of static destruction", since: "C++98", cat: "Memory",
     summary: "At exit, static objects are destroyed in the reverse order of their construction. A global is constructed before main(); a function-local static on first use, later. So the function-local one is destroyed FIRST, and a global that still uses it in its destructor reaches a dead object. The PC host hit exactly this: the scene tree (global) unloaded its sprites after the SDL host (function-local) was gone. Fix: tear down explicitly, in the right order, before exit().",
     code: `SceneTree tree_;                       // global: built before main, destroyed last
