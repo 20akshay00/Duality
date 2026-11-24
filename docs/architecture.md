@@ -811,6 +811,65 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   NitroFS; per-file settings (rate, 8-bit, IMA-ADPCM); song events as a signal; rebuilding
   sounds while the PC host runs.
 
+## Phase 8: screen effects, transitions, tweens, buttons
+
+> **Design (proposed 2026-11-25):** [transitions.html](transitions.html): the DS's screen effects
+> (master brightness, colour effects, windows, mosaic) with a simulation of their registers, a
+> scene change frame by frame, an iris across both screens, the API, ownership, tweens, buttons.
+> A title screen is an ordinary scene; it needs these three pieces.
+
+- **Hardware, not drawing.** Each 2D engine has master brightness (to black or white, 17
+  levels, the last stage), one colour effect (alpha blend, or brighten/darken chosen layers by
+  BLDY), two windows (per-region layer and effect masks) and mosaic. All are registers written
+  in VBlank, so they cost the ARM9 almost nothing. Fades go only to black or white: other
+  colours would mean rewriting up to 40 KB of palettes per screen per frame.
+- **`ScreenEffects` in `DisplayState`**, per screen: brightness (-16..16), colour effect (mode,
+  targets, level), mosaic size, an optional cover (two windows from a 192-line table plus a
+  version). The platform writes the registers; the PC soft engine applies the same stages with
+  the DS's formulas.
+- **Scene effects:** `screen::setBrightness`, `screen::dim` (darkens images, sprites and the
+  backdrop, not Labels, by default), `screen::setMosaic`; they reset on a scene change.
+- **Transitions:** `changeScene(name, Transition)`, run by `SceneTree`. "Out": the old scene runs
+  without input, the music fades (unless `keepMusic`), the effect closes; once the screen is
+  covered, the scene is swapped (uploads unseen, however long they take); "in": the new scene
+  runs with input, the effect opens. A second request during "out" is ignored; during "in" it
+  turns around. Kinds: fade (black/white, master brightness), mosaic (then fade), iris (one
+  circle in world space across both screens), wipe.
+- **Iris and wipe:** windows 0 and 1 mark the covered runs left and right of the circle on each
+  line (exact despite the DS's 255-pixel window limit; X1 = X2 = 0 hides a window); inside,
+  no layers and the backdrop darkened to black by BLDY 16. The edges change every line by one
+  HBlank DMA per screen (WIN0H and WIN1H as one word) from the table, re-armed each VBlank.
+- **One colour-effect unit per engine:** an iris or wipe takes it over and lifts a dim while it
+  runs; fades leave it alone. (The backdrop as the cover would blacken every example's sky.)
+- **Tweens (Godot's API, decided 2026-11-25):** an owner, separate from the targets:
+  `createTween()` on a node (stops when the node leaves the tree) or `tree().createTween()`;
+  steps `tweenProperty(target, "position", value, frames)`, `tweenInterval`, `tweenCallback`,
+  `tweenMethod`; `parallel()`, `setLoops`, `setTrans(Trans::Bounce)` / `setEase(Ease::Out)`,
+  signal `finished`. Properties by name through the registry (setters run), fixed point. A step
+  is listed on its target node like a signal connection: a freed target drops the step, the rest
+  carries on. Pools in the tree (`DL_TWEENS`, `DL_TWEEN_STEPS`). Runs after `process()`, before
+  `propagate()`.
+- **`Control : Node2D`** (the UI base): `size`, `focusMode`, `autofocus`; signals
+  `focusEntered`, `focusExited`, `touched`. One focus in the tree; `ui_up/down/left/right`
+  move to the nearest control in that direction; a tap focuses the topmost control under the
+  stylus. Separate from `Area2D` (a topmost-wins point test, not overlap pairs); screen space
+  once a camera exists. A child named `focus` shows only while focused. No anchors, containers
+  or themes.
+- **`Button : Control`:** `disabled`, `focusSound`, `pressSound`, signal `pressed`
+  (`ui_accept`, or lifting the stylus inside the tapped box).
+- **Input actions:** built-in `ui_accept` (A, Start), `ui_cancel` (B), `ui_up/down/left/right`;
+  a game's own from an optional `input.json` (`{"jump": ["A", "Up"]}`), compiled in by dlscene;
+  `input::pressed("jump")` (names hashed at compile time), `input::bind` to remap in RAM. Touch
+  stays a position.
+- **Autoloads: none for now.** Global data is C++ globals (static storage); music already
+  carries across scenes. Later, when a game needs persistent nodes: `AUTOLOAD_SCENES` in a second
+  subtree beside the current scene, with their own memory (Godot's `/root`).
+- **First user:** Catcher gets a title scene (logo tween, Play/Credits buttons, iris into the
+  game), a credits scene (the CC0 sound credits), a dimmed game over and a fade on restart.
+- **Steps:** 8a effects + `screen::`; 8b transitions (fade, mosaic); 8c iris and wipe (HBlank
+  DMA; settle the GBATEK gaps in melonDS); 8d tweens; 8e input actions, `Control` and `Button`,
+  Catcher's title and credits.
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.
@@ -842,6 +901,11 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 7a | Maxmod on DS (ARM7 core, `libmm9`) and headless on PC (SDL3); `sounds/` with WAV and modules through `mmutil`; the bank in the ROM; `audio::play`, `playMusic` / `stopMusic` with fades | Catcher plays music and a catch sound in melonDS and the PC host. Done: Catcher's music, catch, miss and game-over jingle; OGG decoding and resampling came forward from 7b (all test sounds are OGG); 171 PC tests |
 | 7b | MP3 decoding; per-file checks and messages (OGG, mono and resampling done in 7a) | An MP3 effect plays; tests |
 | 7c | `AudioStreamPlayer` (properties incl. `fade`, `jingle`; `finished`; stops on leaving the tree); `Sound` property type; jingles with ducking | Catcher's music and game-over jingle are nodes in its scene files. Done: 177 PC tests |
+| 8a | `ScreenEffects` in `DisplayState` (brightness, colour effect, mosaic); DS registers; PC soft engine; `screen::` API | Pixel tests per stage; Catcher dims its playfield at game over |
+| 8b | `changeScene(name, Transition)`: fade (black/white) and mosaic; input muted during "out", music faded; repeated requests | Tests on phases and timing; Catcher's restart fades on DS and PC |
+| 8c | Iris and wipe: cover tables, HBlank DMA, the window rules in the PC host | An iris sequence in melonDS matches the PC host |
+| 8d | Tweens (Godot's API): owners and targets, pools, property / interval / callback / method steps, `Trans` and `Ease`, `parallel`, `setLoops`, `finished` | Tests on curve values, step order, a freed target, a freed owner |
+| 8e | Input actions (`ui_*`, `input.json`); `Control` (focus, touch) and `Button`; Catcher's title and credits scenes | Title -> game with an iris on Play, on DS and PC |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
 | later | Code hot reload (game code as a shared library in the PC host), `Camera2D`, tilemaps, 4bpp, scene instancing, handles | As needed |
 
@@ -863,7 +927,8 @@ discussion before it's built.
   sprite texture (world text), fonts from art files, multi-line text with wrapping, and how the
   text layer behaves once `Camera2D` exists (like Godot's `CanvasLayer`: it does not scroll).
 - ~~Audio management~~: designed 2026-11-24, see "Phase 7" above.
-- **Tweens.** Animating a property over N frames with an easing curve (Godot's `Tween`). Fits
+- ~~Tweens~~: designed 2026-11-25, see "Phase 8" above (step 8d). Original note:
+  Animating a property over N frames with an easing curve (Godot's `Tween`). Fits
   the fixed step (durations in frames, fixed-point easing). Open questions: how a tween refers
   to a property (likely through the registry's property reflection, 1d), storage (a pool), and
   what happens when its target node is freed.
