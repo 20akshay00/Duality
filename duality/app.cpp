@@ -5,6 +5,7 @@
 #include "duality/core/input.h"
 #include "duality/platform/platform.h"
 #include "duality/render/debug_text.h"
+#include "duality/render/screen_effects.h"
 #include "duality/scene/registry.h"
 #include "duality/scene/scene_data.h"
 
@@ -43,7 +44,11 @@ void start()
 
         cpuPercent_ = platform::frameTimePercent();
         platform::present(display_);
-        tree_.applySceneChange(); // end of the frame: no node code is running
+        // End of the frame: no node code is running. The old scene's screen effects
+        // go with it; the new scene's ready() may set its own, so reset first.
+        if (tree_.hasPendingSceneChange())
+            screen::reset();
+        tree_.applySceneChange();
         frames_++;
     }
 }

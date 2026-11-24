@@ -16,6 +16,10 @@
 // y at 256, and affine sprites are drawn backwards, from screen pixel to
 // texture pixel, with the fx8 matrix (walkthrough: docs/pc-host.html, section 2).
 // Background layers and sprites are composed by priority (display_state.h).
+// Screen effects (ScreenEffects, step 8a) as on the DS: mosaic when the layers
+// read their pixels (screen-aligned blocks, BG1-3 and sprites), then the colour
+// effect on the pixels whose top layer is a target, then master brightness on
+// 6-bit intensities (docs/transitions.html, section 2).
 //
 // Keep this file free of SDL: platform.cpp puts the images in a window, and the
 // PC tests compile this one file of platform/pc to check pixels (tools/test.mk).
@@ -83,11 +87,20 @@ private:
         ScreenMemory() { imageBlocks.allocate(1); }
     };
 
+    // While composing: each pixel's colour (out) and which layer put it there
+    // (source, an fx_target bit), for the colour effect.
+    struct Target
+    {
+        uint32_t *out;
+        uint8_t *source;
+        int mosaic; // block size, 1: none
+    };
     void renderScreen(const ScreenState &state, const ScreenMemory &memory, uint32_t *out) const;
-    void drawBg(const BgMap &map, const ScreenMemory &memory, int layer, uint32_t *out) const;
-    void drawImage(const ImageLayerState &layer, const ScreenMemory &memory, uint32_t *out) const;
-    void drawSprite(const OamEntry &e, const AffineMatrix *m, const ScreenMemory &memory, uint32_t *out,
+    void drawBg(const BgMap &map, const ScreenMemory &memory, int layer, const Target &t) const;
+    void drawImage(const ImageLayerState &layer, const ScreenMemory &memory, int index, const Target &t) const;
+    void drawSprite(const OamEntry &e, const AffineMatrix *m, const ScreenMemory &memory, const Target &t,
                     bool *covered) const;
+    static void applyEffects(const ScreenEffects &e, const uint8_t *source, uint32_t *out);
 
     ScreenMemory screens_[SCREEN_COUNT];
 };

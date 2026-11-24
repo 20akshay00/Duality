@@ -59,6 +59,7 @@ public:
     void changeScene(const char *name);
     void changeScene(const SceneData &scene);
     void applySceneChange(); // called by the app loop at the end of each frame
+    bool hasPendingSceneChange() const { return pending_ != nullptr; }
 
     // Remove the root from the tree; destroy it if it was a loaded scene.
     void unload();

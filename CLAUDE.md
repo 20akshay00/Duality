@@ -63,6 +63,9 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   with `audio::play` / `audio::playMusic`, or by an `AudioStreamPlayer` node (`stream`: a sound
   name) for sounds a game controls. Maxmod on both platforms (headless in the PC host);
   `DUALITY_AUDIO_DUMP=file` makes the PC host write what it plays. docs/sound.html.
+- **Screen effects are `screen::` calls** (`render/screen_effects.h`: brightness, dim, mosaic),
+  reset on every scene change; the DS applies them in hardware, the PC soft engine with the same
+  formulas. docs/transitions.html.
 - **Text in games is `Label` nodes** (BG1, fonts from `fonts/NAME.font.json`); `debug::printAt` is
   for development overlays only.
 - Third-party code goes in `third_party/<name>/` with its licence and a README (version, source,

@@ -16,7 +16,8 @@
 //      Background2D images on BG2 / BG3: per screen and layer, the last one in
 //      the tree that overlaps the screen, as the window of cells on screen plus
 //      a fine scroll (display_state.h, ImageMap).
-//   5. Over a hardware limit: sprites beyond 128 per screen are dropped, and
+//   5. Screen effects: the scene's (screen_effects.h), as they are.
+//   6. Over a hardware limit: sprites beyond 128 per screen are dropped, and
 //      beyond 32 distinct matrices sprites are drawn unrotated. Both are
 //      counted in stats() instead of failing.
 //

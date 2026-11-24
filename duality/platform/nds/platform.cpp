@@ -173,6 +173,32 @@ void copyToVram(const void *source, void *vram, uint32_t bytes)
     dmaCopy(source, vram, bytes);
 }
 
+// Screen effects (display_state.h, ScreenEffects) into one engine's registers.
+// Called during VBlank. Mosaic is enabled once on BG1-3 and every sprite (init,
+// present); the block size alone turns it on and off (size 1: no effect).
+void writeEffects(Screen screen, const ScreenEffects &e)
+{
+    const int b = e.brightness;
+    const uint16_t bright = uint16_t(b > 0 ? (1 << 14) | b : b < 0 ? (2 << 14) | -b : 0); // mode 1 up, 2 down
+    const uint16_t bldcnt = e.effect == ColorEffect::None ? 0 : uint16_t((int(e.effect) << 6) | (e.targets & 0x3F));
+    const unsigned m = (e.mosaic > 0 ? e.mosaic : 1) - 1u; // the register holds size - 1
+    const uint16_t mosaic = uint16_t(m | (m << 4) | (m << 8) | (m << 12));
+    if (screen == Screen::Top)
+    {
+        REG_MASTER_BRIGHT = bright;
+        REG_BLDCNT = bldcnt;
+        REG_BLDY = e.level;
+        REG_MOSAIC = mosaic;
+    }
+    else
+    {
+        REG_MASTER_BRIGHT_SUB = bright;
+        REG_BLDCNT_SUB = bldcnt;
+        REG_BLDY_SUB = e.level;
+        REG_MOSAIC_SUB = mosaic;
+    }
+}
+
 // VRAM ignores 8-bit writes, and memset may use them: clear 16 bits at a time.
 void clearVram(void *vram, int bytes)
 {
@@ -207,6 +233,8 @@ void init()
         for (int s = 0; s < SCREEN_COUNT; s++)
         {
             bgSetPriority(bgIds[s][layer], BG_PRIORITY[layer]);
+            if (layer == int(BgLayer::Labels))
+                bgMosaicEnable(bgIds[s][layer]); // the debug text (BG0) never pixelates
             // VRAM isn't cleared at power-on: start with an empty map (all 32x32 entries)
             // and a blank tile 0, the tile every empty cell shows.
             clearVram(bgGetMapPtr(bgIds[s][layer]), 32 * 32 * 2);
@@ -226,6 +254,7 @@ void init()
         for (int s = 0; s < SCREEN_COUNT; s++)
         {
             bgSetPriority(imageIds[s][layer], IMAGE_PRIORITY[layer]);
+            bgMosaicEnable(imageIds[s][layer]);
             clearVram(bgGetMapPtr(imageIds[s][layer]), 64 * 32 * 2);
         }
     }
@@ -371,7 +400,7 @@ void present(const DisplayState &state)
             oamSet(oam, i, e.x & 0x1FF, e.y & 0xFF, SPRITE_PRIORITY, e.palette, spriteSize(e.width, e.height),
                    e.format == SpriteFormat::Bpp4 ? SpriteColorFormat_16Color : SpriteColorFormat_256Color,
                    spriteGfxFor(screen) + e.tiles.value * SPRITE_BLOCK_BYTES, e.matrix, e.doubleSize, false,
-                   false, false, false);
+                   false, false, true); // mosaic on: the MOSAIC register's size decides (writeEffects)
         }
 
         // Hide the rest. (Careful: oamClear's count 0 means "all", not "none".)
@@ -414,6 +443,8 @@ void present(const DisplayState &state)
     copyExtPalettes();
     copyBgExtPalettes();
     bgUpdate();
+    for (Screen screen : {Screen::Top, Screen::Bottom})
+        writeEffects(screen, state[screen].effects);
     for (int s = 0; s < SCREEN_COUNT; s++)
         for (int layer = 0; layer < IMAGE_LAYERS; layer++)
             if (imageChanged[s][layer])

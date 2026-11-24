@@ -17,7 +17,14 @@ void panic(const char *file, int line, const char *fmt, ...)
     vsnprintf(message, sizeof message, fmt, args);
     va_end(args);
 
-    // Force the display into a known state, whatever the game had set up.
+    // Force the display into a known state, whatever the game had set up: a crash
+    // during a fade to black must still be readable.
+    REG_MASTER_BRIGHT = 0;
+    REG_MASTER_BRIGHT_SUB = 0;
+    REG_BLDCNT = 0;
+    REG_BLDCNT_SUB = 0;
+    REG_MOSAIC = 0;
+    REG_MOSAIC_SUB = 0;
     oamDisable(&oamMain);
     oamDisable(&oamSub);
     videoSetMode(MODE_0_2D);            // top: no layers enabled -> backdrop colour only

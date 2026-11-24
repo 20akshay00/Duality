@@ -15,6 +15,9 @@
 //   Sound        AudioStreamPlayer nodes for the music and the game-over jingle (in the
 //                scene file); audio::play for catch and miss (phase 7, docs/sound.html;
 //                the files are in sounds/, CC0)
+//   Screen fx    at game over, both screens dim over a third of a second while the
+//                text stays bright (phase 8, docs/transitions.html); a restart
+//                resets them, like every scene change
 //
 //   scenes/catcher.scene.json   the level: game (Catcher), a "fruits" container, the paddle
 //   scenes/fruit.scene.json     one fruit: Fruit (an Area2D) + Sprite2D
@@ -26,6 +29,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <initializer_list>
 #include <iterator> // std::size
 
 #include "duality/app.h"
@@ -35,6 +39,7 @@
 #include "duality/core/input.h"
 #include "duality/core/random.h"
 #include "duality/render/renderer.h"
+#include "duality/render/screen_effects.h"
 #include "duality/render/texture.h"
 #include "duality/scene/audio_stream_player.h"
 #include "duality/scene/collision.h"
@@ -192,9 +197,11 @@ private:
     bool over_ = false;
     bool stats_ = false;
     int timer_ = 0;
+    int dimFrames_ = 0; // since the game ended, up to DIM_FRAMES
     int score_ = 0;
     int textPeak_ = 0; // most microseconds spent on labels in one frame (statistics)
     static inline int best_ = 0; // outside the scene: survives restarts
+    static constexpr int DIM_LEVEL = 10, DIM_FRAMES = 20;
 };
 
 DL_TYPE(Catcher,
@@ -281,6 +288,12 @@ void Catcher::process()
 
     if (over_)
     {
+        if (dimFrames_ < DIM_FRAMES) // the playfield darkens; labels aren't dimmed (Layers::Game)
+        {
+            dimFrames_++;
+            for (Screen s : {Screen::Top, Screen::Bottom})
+                screen::dim(s, DIM_LEVEL * dimFrames_ / DIM_FRAMES);
+        }
         if (input::pressed(Button::Start) || input::touch().pressed)
             app::tree().changeScene(*app::tree().currentScene()); // a fresh game, at the frame's end
         return;

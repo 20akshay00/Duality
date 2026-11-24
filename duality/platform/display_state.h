@@ -159,6 +159,42 @@ struct ImageLayerState
     uint8_t scrollX = 0, scrollY = 0; // screen pixel (0, 0) shows window pixel (scrollX, scrollY)
 };
 
+// Screen effects (step 8a, docs/transitions.html section 2): the last stages of
+// the 2D engine, set once per frame.
+//
+//   brightness  master brightness, the whole picture: -16 black .. 0 .. 16 white
+//               (MASTER_BRIGHT, on 6-bit intensities).
+//   effect      the colour effect, on the layers in `targets` only: brighten
+//               I + (31 - I) * level / 16, or darken I - I * level / 16 (BLDCNT,
+//               BLDY). One per screen. Alpha blending: later.
+//   mosaic      block size 1..16 on BG1-3 and sprites (MOSAIC); 1 = off. The
+//               debug text (BG0) never takes part.
+enum class ColorEffect : uint8_t
+{
+    None = 0,
+    Brighten = 2, // BLDCNT's mode values
+    Darken = 3,
+};
+
+// What a colour effect applies to: BLDCNT's first-target bits.
+namespace fx_target {
+constexpr uint8_t BG0 = 1 << 0, BG1 = 1 << 1, BG2 = 1 << 2, BG3 = 1 << 3, OBJ = 1 << 4, BACKDROP = 1 << 5;
+}
+
+constexpr int MAX_BRIGHTNESS = 16;
+constexpr int MAX_EFFECT_LEVEL = 16;
+constexpr int MAX_MOSAIC = 16;
+
+struct ScreenEffects
+{
+    int8_t brightness = 0;
+    ColorEffect effect = ColorEffect::None;
+    uint8_t targets = 0; // fx_target bits
+    uint8_t level = 0;   // 0..16
+    uint8_t mosaic = 1;  // 1..16
+    bool operator==(const ScreenEffects &) const = default;
+};
+
 struct ScreenState
 {
     OamEntry sprites[MAX_SPRITES];
@@ -168,6 +204,7 @@ struct ScreenState
     BgMap bg[BG_LAYERS];
     ImageLayerState images[IMAGE_LAYERS];
     BgTileUpload labelTiles; // label strips redrawn this frame
+    ScreenEffects effects;
     BgMap &operator[](BgLayer layer) { return bg[int(layer)]; }
     const BgMap &operator[](BgLayer layer) const { return bg[int(layer)]; }
     // The window an image layer shows (a blank one if it has none).

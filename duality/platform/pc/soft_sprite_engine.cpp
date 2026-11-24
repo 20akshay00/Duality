@@ -2,6 +2,7 @@
 
 #include "duality/core/assert.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace {
@@ -121,8 +122,13 @@ void SoftSpriteEngine::renderScreen(const ScreenState &state, const ScreenMemory
 {
     // 1. Backdrop.
     const uint32_t backdrop = toArgb(memory.bgPalette[0]);
+    static uint8_t source[WIDTH * HEIGHT];
     for (int i = 0; i < WIDTH * HEIGHT; i++)
+    {
         out[i] = backdrop;
+        source[i] = fx_target::BACKDROP;
+    }
+    const int mosaic = std::clamp(int(state.effects.mosaic), 1, MAX_MOSAIC);
 
     // 2. Back to front, by priority (3 is the back). Within a priority: layers
     //    first, the higher-numbered behind; then sprites, which are in front of
@@ -131,10 +137,10 @@ void SoftSpriteEngine::renderScreen(const ScreenState &state, const ScreenMemory
     {
         for (int layer = IMAGE_LAYERS - 1; layer >= 0; layer--) // BG3, BG2
             if (IMAGE_PRIORITY[layer] == priority)
-                drawImage(state.images[layer], memory, out);
-        for (int layer = BG_LAYERS - 1; layer >= 0; layer--) // BG1, BG0
+                drawImage(state.images[layer], memory, layer, {out, source, mosaic});
+        for (int layer = BG_LAYERS - 1; layer >= 0; layer--) // BG1, BG0 (the debug text: no mosaic)
             if (BG_PRIORITY[layer] == priority)
-                drawBg(state.bg[layer], memory, layer, out);
+                drawBg(state.bg[layer], memory, layer, {out, source, layer == int(BgLayer::Debug) ? 1 : mosaic});
         if (SPRITE_PRIORITY == priority)
         {
             // Front to back: sprite 0 is on top, so each pixel keeps the first
@@ -145,58 +151,97 @@ void SoftSpriteEngine::renderScreen(const ScreenState &state, const ScreenMemory
                 const OamEntry &e = state.sprites[i];
                 const AffineMatrix *m =
                     e.matrix >= 0 && e.matrix < state.matrixCount ? &state.matrices[e.matrix] : nullptr;
-                drawSprite(e, m, memory, out, covered);
+                drawSprite(e, m, memory, {out, source, mosaic}, covered);
             }
+        }
+    }
+
+    // 3. Colour effect and master brightness.
+    applyEffects(state.effects, source, out);
+}
+
+void SoftSpriteEngine::applyEffects(const ScreenEffects &e, const uint8_t *source, uint32_t *out)
+{
+    const bool colorEffect = e.effect != ColorEffect::None && e.targets != 0 && e.level > 0;
+    if (!colorEffect && e.brightness == 0)
+        return;
+    const int level = std::min(int(e.level), MAX_EFFECT_LEVEL);
+    const int bright = std::clamp(int(e.brightness), -MAX_BRIGHTNESS, MAX_BRIGHTNESS);
+    for (int i = 0; i < WIDTH * HEIGHT; i++)
+    {
+        // Back to 5-bit channels (toArgb repeats the top bits, so >> 3 is exact).
+        int c[3] = {int(out[i] >> 19) & 31, int(out[i] >> 11) & 31, int(out[i] >> 3) & 31};
+        if (colorEffect && (e.targets & source[i]))
+            for (int &v : c) // BLDY: I + (31 - I) * EVY / 16, or I - I * EVY / 16
+                v = e.effect == ColorEffect::Brighten ? v + (((31 - v) * level) >> 4) : v - ((v * level) >> 4);
+        if (bright == 0)
+        {
+            out[i] = toArgb(uint16_t(c[0] | (c[1] << 5) | (c[2] << 10))); // rgb15: red in the low bits
+            continue;
+        }
+        // MASTER_BRIGHT works on 6-bit intensities: up I + (63 - I) * f / 16, down I - I * f / 16.
+        uint32_t argb = 0xFF000000u;
+        for (int k = 0; k < 3; k++) // c[0] red, c[1] green, c[2] blue
+        {
+            int v = c[k] << 1;
+            v = bright > 0 ? v + (((63 - v) * bright) >> 4) : v - ((v * -bright) >> 4);
+            argb |= uint32_t((v << 2) | (v >> 4)) << (16 - 8 * k);
+        }
+        out[i] = argb;
+    }
+}
+
+void SoftSpriteEngine::drawBg(const BgMap &map, const ScreenMemory &memory, int layer, const Target &t) const
+{
+    const uint8_t *tiles = memory.bgTiles[layer].data();
+    const uint8_t bit = uint8_t(1u << layer); // fx_target::BG0 / BG1
+    for (int y = 0; y < HEIGHT; y++)
+    {
+        const int sy = y - y % t.mosaic; // the block's first line supplies the whole block
+        for (int x = 0; x < WIDTH; x++)
+        {
+            const int sx = x - x % t.mosaic;
+            const uint16_t entry = map.cells[sy / 8][sx / 8];
+            const uint8_t *tile = tiles + (entry & 0x3FF) * BG_TILE_BYTES;
+            const int tx = entry & (1 << 10) ? 7 - sx % 8 : sx % 8, ty = entry & (1 << 11) ? 7 - sy % 8 : sy % 8;
+            const uint8_t pair = tile[ty * 4 + tx / 2]; // two pixels per byte, the left one low
+            const int index = tx & 1 ? pair >> 4 : pair & 15;
+            if (index == 0) // 0: transparent
+                continue;
+            t.out[y * WIDTH + x] = toArgb(memory.bgPalette[(entry >> 12) * 16 + index]);
+            t.source[y * WIDTH + x] = bit;
         }
     }
 }
 
-void SoftSpriteEngine::drawBg(const BgMap &map, const ScreenMemory &memory, int layer, uint32_t *out) const
-{
-    const uint8_t *tiles = memory.bgTiles[layer].data();
-    for (int row = 0; row < BG_ROWS; row++)
-        for (int col = 0; col < BG_COLS; col++)
-        {
-            const uint16_t entry = map.cells[row][col];
-            const uint8_t *tile = tiles + (entry & 0x3FF) * BG_TILE_BYTES;
-            const bool flipX = entry & (1 << 10), flipY = entry & (1 << 11);
-            const uint16_t *palette = memory.bgPalette + (entry >> 12) * 16;
-            for (int y = 0; y < 8; y++)
-                for (int x = 0; x < 8; x++)
-                {
-                    const int tx = flipX ? 7 - x : x, ty = flipY ? 7 - y : y;
-                    const uint8_t pair = tile[ty * 4 + tx / 2]; // two pixels per byte, the left one low
-                    const int index = tx & 1 ? pair >> 4 : pair & 15;
-                    if (index != 0) // 0: transparent
-                        out[(row * 8 + y) * WIDTH + col * 8 + x] = toArgb(palette[index]);
-                }
-        }
-}
-
 // An image layer: screen pixel (x, y) shows pixel (x + scrollX, y + scrollY) of the
 // window of cells; 8bpp tiles from the pool, colours from an extended palette.
-void SoftSpriteEngine::drawImage(const ImageLayerState &layer, const ScreenMemory &memory, uint32_t *out) const
+void SoftSpriteEngine::drawImage(const ImageLayerState &layer, const ScreenMemory &memory, int index,
+                                 const Target &t) const
 {
     if (!layer.map)
         return;
     const ImageMap &map = *layer.map;
+    const uint8_t bit = uint8_t(fx_target::BG2 << index);
     for (int y = 0; y < HEIGHT; y++)
         for (int x = 0; x < WIDTH; x++)
         {
-            const int mx = x + layer.scrollX, my = y + layer.scrollY;
+            const int mx = x - x % t.mosaic + layer.scrollX, my = y - y % t.mosaic + layer.scrollY;
             const uint16_t entry = map.cells[my / 8][mx / 8];
             const int tile = entry & 0x3FF;
             if (tile == 0)
                 continue; // blank
             const int tx = entry & (1 << 10) ? 7 - mx % 8 : mx % 8, ty = entry & (1 << 11) ? 7 - my % 8 : my % 8;
-            const int index = memory.imageTiles[size_t(tile) * IMAGE_TILE_BYTES + size_t(ty * 8 + tx)];
-            if (index != 0) // 0: transparent
-                out[y * WIDTH + x] = toArgb(memory.bgExtPalette[entry >> 12][index]);
+            const int pixel = memory.imageTiles[size_t(tile) * IMAGE_TILE_BYTES + size_t(ty * 8 + tx)];
+            if (pixel == 0) // 0: transparent
+                continue;
+            t.out[y * WIDTH + x] = toArgb(memory.bgExtPalette[entry >> 12][pixel]);
+            t.source[y * WIDTH + x] = bit;
         }
 }
 
 void SoftSpriteEngine::drawSprite(const OamEntry &e, const AffineMatrix *m, const ScreenMemory &memory,
-                                  uint32_t *out, bool *covered) const
+                                  const Target &t, bool *covered) const
 {
     if (!e.tiles.valid())
         return;
@@ -221,11 +266,17 @@ void SoftSpriteEngine::drawSprite(const OamEntry &e, const AffineMatrix *m, cons
             if (sx >= WIDTH || covered[sy * WIDTH + sx])
                 continue;
 
-            int tx = c, ty = r;
+            // Mosaic: the pixel at the start of the screen block supplies the whole
+            // block; a block starting before the sprite's box shows nothing of it.
+            // (Screen-aligned like the layers; to be compared with melonDS.)
+            const int bc = c - sx % t.mosaic, br = r - sy % t.mosaic;
+            if (bc < 0 || br < 0)
+                continue;
+            int tx = bc, ty = br;
             if (m)
             {
                 // Backwards: which texture pixel lands here? (pc-host.html, section 2)
-                const int dx = c - boxW / 2, dy = r - boxH / 2;
+                const int dx = bc - boxW / 2, dy = br - boxH / 2;
                 tx = ((m->pa * dx + m->pb * dy) >> 8) + w / 2;
                 ty = ((m->pc * dx + m->pd * dy) >> 8) + h / 2;
                 if (tx < 0 || tx >= w || ty < 0 || ty >= h)
@@ -242,7 +293,8 @@ void SoftSpriteEngine::drawSprite(const OamEntry &e, const AffineMatrix *m, cons
                 index = tiles[tile * 64 + inTile];
             if (index == 0)
                 continue; // transparent
-            out[sy * WIDTH + sx] = toArgb(palette[index]);
+            t.out[sy * WIDTH + sx] = toArgb(palette[index]);
+            t.source[sy * WIDTH + sx] = fx_target::OBJ;
             covered[sy * WIDTH + sx] = true;
         }
     }

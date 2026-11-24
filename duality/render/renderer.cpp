@@ -4,6 +4,7 @@
 #include "duality/platform/platform.h"
 #include "duality/render/debug_text.h"
 #include "duality/render/label_text.h"
+#include "duality/render/screen_effects.h"
 #include "duality/scene/background2d.h"
 #include "duality/scene/label.h"
 #include "duality/scene/sprite2d.h"
@@ -63,6 +64,7 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
         buildImages(screen, layout, out[screen]);
         stats_.imageMicros += int(platform::ticksToMicros(platform::ticks() - imageStart));
         out[screen][BgLayer::Labels] = BgMap{};
+        out[screen].effects = screen::effects(screen);
     }
     const uint32_t textStart = platform::ticks();
     for (int i = 0; i < labelCount_; i++) // tree order: later labels overwrite earlier ones' cells

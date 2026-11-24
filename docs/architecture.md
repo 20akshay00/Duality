@@ -866,6 +866,20 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   subtree beside the current scene, with their own memory (Godot's `/root`).
 - **First user:** Catcher gets a title scene (logo tween, Play/Credits buttons, iris into the
   game), a credits scene (the CC0 sound credits), a dimmed game over and a fade on restart.
+- **Built in 8a:**
+  - `ScreenEffects` in `DisplayState` (`platform/display_state.h`): brightness, colour effect
+    (`ColorEffect`, `fx_target` bits = BLDCNT's first targets, level), mosaic.
+  - `screen::` (`render/screen_effects.*`): `setBrightness`, `dim` / `brighten` (default
+    `Layers::Game`: images, sprites, backdrop; not Labels), `setMosaic`. Reset by the app loop
+    before a scene change is applied; the renderer copies them into each frame.
+  - DS: `writeEffects` in VBlank (MASTER_BRIGHT, BLDCNT, BLDY, MOSAIC, main and sub). Mosaic is
+    enabled once on BG1-3 and on every sprite; the block size alone switches it. The panic
+    screen clears all three, so a crash during a fade stays readable.
+  - PC soft engine: each pixel records which layer drew it; layers and sprites read through
+    screen-aligned mosaic blocks (sprite alignment to compare with melonDS in 8c); then the
+    colour effect on target pixels (5-bit) and master brightness (6-bit), with the DS formulas.
+  - Catcher dims both screens to level 10 over 20 frames at game over; the text stays bright.
+    Same on DS (melonDS) and PC. 183 PC tests.
 - **Steps:** 8a effects + `screen::`; 8b transitions (fade, mosaic); 8c iris and wipe (HBlank
   DMA; settle the GBATEK gaps in melonDS); 8d tweens; 8e input actions, `Control` and `Button`,
   Catcher's title and credits.
@@ -901,7 +915,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 7a | Maxmod on DS (ARM7 core, `libmm9`) and headless on PC (SDL3); `sounds/` with WAV and modules through `mmutil`; the bank in the ROM; `audio::play`, `playMusic` / `stopMusic` with fades | Catcher plays music and a catch sound in melonDS and the PC host. Done: Catcher's music, catch, miss and game-over jingle; OGG decoding and resampling came forward from 7b (all test sounds are OGG); 171 PC tests |
 | 7b | MP3 decoding; per-file checks and messages (OGG, mono and resampling done in 7a) | An MP3 effect plays; tests |
 | 7c | `AudioStreamPlayer` (properties incl. `fade`, `jingle`; `finished`; stops on leaving the tree); `Sound` property type; jingles with ducking | Catcher's music and game-over jingle are nodes in its scene files. Done: 177 PC tests |
-| 8a | `ScreenEffects` in `DisplayState` (brightness, colour effect, mosaic); DS registers; PC soft engine; `screen::` API | Pixel tests per stage; Catcher dims its playfield at game over |
+| 8a | `ScreenEffects` in `DisplayState` (brightness, colour effect, mosaic); DS registers; PC soft engine; `screen::` API | Pixel tests per stage; Catcher dims its playfield at game over. Done: 183 PC tests |
 | 8b | `changeScene(name, Transition)`: fade (black/white) and mosaic; input muted during "out", music faded; repeated requests | Tests on phases and timing; Catcher's restart fades on DS and PC |
 | 8c | Iris and wipe: cover tables, HBlank DMA, the window rules in the PC host | An iris sequence in melonDS matches the PC host |
 | 8d | Tweens (Godot's API): owners and targets, pools, property / interval / callback / method steps, `Trans` and `Ease`, `parallel`, `setLoops`, `finished` | Tests on curve values, step order, a freed target, a freed owner |
