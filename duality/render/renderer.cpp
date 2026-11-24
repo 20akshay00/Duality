@@ -172,6 +172,8 @@ void Renderer::buildScreen(Screen screen, const ScreenLayout &layout, ScreenStat
         e.height = uint8_t(h);
         e.matrix = int8_t(matrix);
         e.doubleSize = doubleSize;
+        e.format = sprite.texture()->format();
+        e.palette = uint8_t(sprite.texture()->paletteSlot(screen));
         e.tiles = tiles;
     }
 
@@ -181,10 +183,12 @@ void Renderer::buildScreen(Screen screen, const ScreenLayout &layout, ScreenStat
 
 namespace render {
 
+// The shared palette is extended palette 0 (render/sprite_palettes.h): with
+// extended palettes on, 8bpp sprites take their colours from there.
 void setPalette(int first, const uint16_t *colors, int count)
 {
-    platform::setSpritePalette(Screen::Top, first, colors, count);
-    platform::setSpritePalette(Screen::Bottom, first, colors, count);
+    platform::setSpriteExtPalette(Screen::Top, 0, first, colors, count);
+    platform::setSpriteExtPalette(Screen::Bottom, 0, first, colors, count);
 }
 
 void setBackdrop(uint16_t color)

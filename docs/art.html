@@ -95,8 +95,9 @@ canvas { display: block; max-width: 100%; border-radius: 4px; image-rendering: p
 <p class="lead">How pictures drawn in Aseprite (or saved as PNG) become DS sprites. The build converts them into the
 hardware's format: colours, palettes, tiles and frames. At run time the engine only copies the results into VRAM.
 The sprites on this page are the owner's own art (MIT), read from the original <code>.aseprite</code> files.</p>
-<div class="banner"><b>Status: design proposed 2026-11-24.</b> To be built as steps 6a (converter, palettes, 4/8bpp),
-6b (animation) and 6c (screen-sized images on background layers).</div>
+<div class="banner"><b>Status: design agreed 2026-11-24; 6a built</b> (converter, palette slots, 4bpp and 8bpp with
+extended palettes, on the DS and the PC: <code>examples/gallery</code>). Next: 6b (animation), 6c (screen-sized images on
+background layers).</div>
 <nav class="toc">
   <a href="#today">1. Today and what art needs</a>
   <a href="#colours">2. Sprite colours on the DS</a>

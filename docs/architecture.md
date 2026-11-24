@@ -288,16 +288,20 @@ the converter (validation). One source of truth; no C++ parsing.
   - `Texture::procedural("arrow", 32, 32, drawArrow)`: the generator draws 8bpp palette indices
     into a `Canvas`, row by row; the engine converts to the hardware's 8x8 tile order and
     uploads. The same generator will run in the editor.
-  - Planned: `Texture::fromData(...)` for imported art (see TODO under Roadmap).
+  - `Texture::fromData(name, data)`: imported art (Phase 6). The art converter writes the
+    pixels (4bpp or 8bpp, already in tile order, all frames), the palette and the size into a
+    generated `art.cpp`; uploading is a plain copy.
   (Lookup by name arrives with the registry in step 1d.)
 - **Upload follows the tree, per screen, reference-counted:** a `Sprite2D` acquires its texture on
   each of its `screens` when it enters the tree (`onEnterTree`) and releases it when it leaves.
   The first user on a screen generates and uploads; the last one frees the VRAM. Scene loading
   is therefore where uploads happen, with no separate preload list. `setTexture` / `setScreens`
   move the references while in the tree.
-- Colour: one shared 256-colour palette per screen, defined by the game; index 0 is transparent.
-  `render::setPalette` writes the same palette to both screens; colours are `rgb15(r, g, b)`.
-- Later: 4bpp with 16 palettes of 16 colours, behind the same `Texture` interface.
+- Colour (Phase 6): an imported texture has a palette of its own and takes a palette slot per
+  screen while shown (`render/sprite_palettes.h`, reference-counted, equal palettes shared):
+  4bpp textures one of the 16 palettes of 16 in palette RAM, 8bpp textures one of the extended
+  palettes 1-15. Procedural textures use the shared palette, extended palette 0, which the game
+  fills with `render::setPalette`; colours are `rgb15(r, g, b)`. Index 0 is transparent.
 
 ## DS renderer
 
@@ -334,9 +338,10 @@ namespace platform {
     void init();
     const ScreenLayout &screenLayout(); // screen sizes and positions in world space
     void pollInput(input::RawInput&);
-    TileHandle uploadTiles(Screen, const uint8_t *tiledPixels, int width, int height);
+    TileHandle uploadTiles(Screen, const uint8_t *tiles, int width, int height, SpriteFormat, int frames);
     void freeTiles(Screen, TileHandle);
-    void setSpritePalette(Screen, int first, const uint16_t *colors, int count);
+    void setSpritePalette(Screen, int first, const uint16_t *colors, int count);   // palette RAM (4bpp)
+    void setSpriteExtPalette(Screen, int palette, int first, const uint16_t *colors, int count); // 8bpp
     void setBackdrop(Screen, uint16_t color);
     void uploadBgTiles(Screen, BgLayer, int first, const uint8_t *tiles4bpp, int count);
     void setBgPalette(Screen, int palette, int first, const uint16_t *colors, int count);
@@ -559,7 +564,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 
 ## Phase 6: imported art
 
-> **Design (proposed 2026-11-24):** [art.html](art.html), with a simulation of the conversion,
+> **Design (agreed 2026-11-24):** [art.html](art.html), with a simulation of the conversion,
 > palette slots and animations, using the owner's own sprites (MIT). Based on a survey of 86
 > `.aseprite` files from earlier jams:
 > - almost all are RGBA;
@@ -600,6 +605,45 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   `"characters/robot"`. dlscene checks texture names in scene files.
 - **Storage:** compiled into the ROM (the whole ARM9 program is loaded into RAM). NitroFS
   later, for large games.
+- **Built in 6a:**
+  - `third_party/cute_aseprite` and `third_party/lodepng`, compiled once in
+    `duality/tools/art_libraries.cpp`. cute_aseprite's assertions throw, and the converter
+    reports them as an error for that file.
+  - `duality/tools/art_converter.*`:
+    - reading, with our own flattening (visible layers, no reference layers, linked cels,
+      layer and cel opacity) and the per-file animation rules;
+    - baking (alpha, rgb15, sorted palette, 4/8bpp, padding, tiles, frame ticks);
+    - `findArtFiles` / `artName`;
+    - `artToCpp`.
+  - dlscene `--art-out FILE --art-root DIR` (an art-only run, finding files itself, so names
+    may contain spaces). With `--out`, `--art-root` gives the names that scene files may use.
+    Duplicate names and clashes with code-made textures are errors.
+  - `duality.mk`: `ARTDIR` (default `art`), `build/art.cpp` for the DS and the PC host.
+  - Sprite VRAM is allocated by the engine (`core/memory/block_allocator.h`, first fit, 128 B
+    blocks) on both platforms, replacing libnds' `oamAllocateGfx`, so a texture's frames sit in
+    one run. Frame i starts at block `first + i * spriteBlocks(...)`.
+  - `DisplayState`:
+    - `SpriteFormat` (Bpp8, Bpp4);
+    - `OamEntry::format` and `palette`;
+    - `spriteBytes` / `spriteBlocks`.
+  - Platform:
+    - `uploadTiles(..., format, frames)`;
+    - `setSpriteExtPalette`;
+    - DS: banks F and I as extended sprite palettes, `oamInit(..., true)`, palette changes kept
+      in RAM and copied in VBlank with the bank mapped to LCDC for the copy;
+    - PC: the soft engine draws 4bpp and extended palettes.
+  - `Texture::fromData`, `TextureData`, `format()`, `frameCount()`, `tiles(screen, frame)`,
+    `paletteSlot(screen)`.
+  - `render::setPalette` now writes extended palette 0.
+  - `examples/gallery`: ten of the owner's Aseprite files in subfolders of `art/` (PNG
+    reading is covered by the tests). Eight 4bpp textures take 7 slots on the top screen (the enemy and the base share
+    one). Two 8bpp textures use extended palettes; a procedural checkerboard uses palette 0.
+    One 4bpp sprite rotates. Identical on DS and PC.
+  - 144 PC tests.
+  - Found: `DS/crosshair.png` has an opaque magenta background: the old colour-key convention
+    of DS libraries (NightFoxLib). Decided 2026-11-24: the converter takes files as they are (no
+    colour key). Its `.aseprite` is drawn on an opaque magenta layer too, so the gallery uses
+    RadarDefender's crosshair, which has real transparency.
 - **Later:**
   - screen-sized images on BG2/BG3 (6c), then tilemaps;
   - images larger than 64×64 as several sprites;
@@ -632,7 +676,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 5a | Background layers in `DisplayState` and the PC host; font tiles; debug text on the engine's own BG0 (libnds console removed) | Debug text looks the same on DS and PC; PC pixel tests of the layer. Done: both examples on DS and PC, text in front of sprites; 110 PC tests |
 | 5b | Fonts from BDF (styles baked in), `Label` drawing into tile strips, `String` / `Color` property types, palette and tile accounting | Tests on BDF parsing, baked styles, alignment, strips and the map, palette and tile counts. Done: node_tree shows three labels on DS and PC; 122 PC tests |
 | 5c | Catcher's score, lives and game over as Labels | Outlined variable-width HUD on DS and PC; strip redraw and map build measured. Done: 99 µs/frame for 7 labels, ~150 µs per redraw |
-| 6a | Art converter (Aseprite + PNG, recursive `ARTDIR`, path names), 4bpp/8bpp, extended palettes, palette slots, PC host support | Tests on conversion (flattening, alpha, palettes, padding, tiles) and slot counting; an example with the owner's sprites, 4bpp and 8bpp, on DS and PC |
+| 6a | Art converter (Aseprite + PNG, recursive `ARTDIR`, path names), 4bpp/8bpp, extended palettes, palette slots, PC host support | Tests on conversion (flattening, alpha, palettes, padding, tiles) and slot counting; an example with the owner's sprites, 4bpp and 8bpp, on DS and PC. Done: `examples/gallery`; 144 PC tests |
 | 6b | Frames and animations (tags or layers), `Sprite2D.frame`, `AnimatedSprite2D` | The robot's Idle / Walk / Jump play on DS and PC; tests on duration conversion and the per-file rules |
 | 6c | Screen-sized images on BG2/BG3 | A 256×192 background from an `.aseprite` file behind the sprites |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
@@ -716,7 +760,7 @@ discussion before it's built.
 | ID | Decision | Notes |
 |---|---|---|
 | D1 | Nodes in scene memory (bump allocator), pools for runtime spawns, plain pointers for now | Handles when needed |
-| D2 | 8bpp, one shared 256-colour palette per screen | Phase 6 (proposed): a palette per texture, 4bpp if ≤ 15 colours, else 8bpp with extended palettes; the shared palette becomes extended palette 0 |
+| D2 | A palette per texture (Phase 6): 4bpp if ≤ 15 colours, else 8bpp with an extended palette | Slots per screen, reference-counted; the shared palette of procedural textures is extended palette 0. (Until 6a: one shared 256-colour palette) |
 | D3 | Global transforms computed once after `process()` | Inside `process()` they are one frame old |
 | - | Fixed step locked to VBlank, no `dt` | Accumulator catch-up possible later |
 | - | Global input snapshot per frame | |

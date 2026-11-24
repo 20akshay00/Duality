@@ -50,7 +50,7 @@ void init() {}
 const ScreenLayout &screenLayout() { return LAYOUT; }
 void pollInput(input::RawInput &raw) { raw = {}; }
 
-TileHandle uploadTiles(Screen screen, const uint8_t *, int, int)
+TileHandle uploadTiles(Screen screen, const uint8_t *, int, int, SpriteFormat, int)
 {
     auto &c = host_platform::counters();
     c.uploads[int(screen)]++;
@@ -66,6 +66,7 @@ void freeTiles(Screen screen, TileHandle)
 }
 
 void setSpritePalette(Screen, int, const uint16_t *, int) {}
+void setSpriteExtPalette(Screen, int, int, const uint16_t *, int) {}
 void setBackdrop(Screen, uint16_t) {}
 void uploadBgTiles(Screen, BgLayer, int, const uint8_t *, int) {}
 void setBgPalette(Screen, int, int, const uint16_t *, int) {}

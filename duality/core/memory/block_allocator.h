@@ -1,0 +1,63 @@
+// BlockAllocator: runs of fixed-size blocks, first fit.
+//
+// Used for sprite VRAM on both platforms (display_state.h: 1024 blocks of 128 B
+// per screen), so "VRAM full" happens at the same point on the PC as on the DS.
+// It only keeps the books: which blocks are taken, and how long each run is.
+//
+//     BlockAllocator<1024> vram;
+//     int first = vram.allocate(4);  // 4 blocks in a row, or -1 if there's no such run
+//     vram.free(first);              // the whole run again
+
+#pragma once
+
+#include <cstdint>
+
+template <int Blocks>
+class BlockAllocator
+{
+public:
+    // The lowest run of `count` free blocks: its first block, or -1.
+    int allocate(int count)
+    {
+        if (count <= 0 || count > Blocks)
+            return -1;
+        for (int start = 0; start + count <= Blocks; start++)
+        {
+            int run = 0;
+            while (run < count && !used_[start + run])
+                run++;
+            if (run == count)
+            {
+                for (int i = 0; i < count; i++)
+                    used_[start + i] = 1;
+                runLength_[start] = uint16_t(count);
+                return start;
+            }
+            start += run; // skip past the used block that ended the run
+        }
+        return -1;
+    }
+
+    // Frees the run that allocate() returned `first` for. False if there's none.
+    bool free(int first)
+    {
+        if (first < 0 || first >= Blocks || runLength_[first] == 0)
+            return false;
+        for (int i = 0; i < runLength_[first]; i++)
+            used_[first + i] = 0;
+        runLength_[first] = 0;
+        return true;
+    }
+
+    int used() const
+    {
+        int n = 0;
+        for (uint8_t u : used_)
+            n += u;
+        return n;
+    }
+
+private:
+    uint8_t used_[Blocks] = {};
+    uint16_t runLength_[Blocks] = {}; // at a run's first block: its length
+};

@@ -1,0 +1,493 @@
+#include "duality/tools/art_converter.h"
+
+#include "third_party/cute_aseprite/cute_aseprite.h"
+#include "third_party/lodepng/lodepng.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <stdexcept>
+
+namespace fs = std::filesystem;
+
+namespace {
+
+// --- Flattening Aseprite layers ----------------------------------------------------------
+
+// One pixel of a cel, as RGBA, whatever the file's colour mode.
+Rgba celPixel(const ase_t &ase, const ase_cel_t &cel, int index)
+{
+    const uint8_t *p = static_cast<const uint8_t *>(cel.pixels);
+    switch (ase.mode)
+    {
+    case ASE_MODE_RGBA:
+        return {p[index * 4], p[index * 4 + 1], p[index * 4 + 2], p[index * 4 + 3]};
+    case ASE_MODE_GRAYSCALE:
+        return {p[index * 2], p[index * 2], p[index * 2], p[index * 2 + 1]};
+    case ASE_MODE_INDEXED:
+    default: {
+        const int i = p[index];
+        if (i == ase.transparent_palette_entry_index || i >= ase.palette.entry_count)
+            return {};
+        const ase_color_t c = ase.palette.entries[i].color;
+        return {c.r, c.g, c.b, c.a};
+    }
+    }
+}
+
+// Normal blending: src over dst, with src's alpha scaled by `opacity` (0-255).
+Rgba blend(Rgba src, Rgba dst, int opacity)
+{
+    const int sa = src.a * opacity / 255;
+    if (sa == 0)
+        return dst;
+    if (sa == 255 || dst.a == 0)
+        return {src.r, src.g, src.b, uint8_t(sa)};
+    const int da = dst.a * (255 - sa) / 255; // what shows through
+    const int a = sa + da;
+    auto mix = [&](int s, int d) { return uint8_t((s * sa + d * da + a / 2) / a); };
+    return {mix(src.r, dst.r), mix(src.g, dst.g), mix(src.b, dst.b), uint8_t(a)};
+}
+
+const ase_layer_t *topLevel(const ase_layer_t *layer)
+{
+    while (layer->parent)
+        layer = layer->parent;
+    return layer;
+}
+
+bool isReference(const ase_layer_t *layer)
+{
+    for (; layer; layer = layer->parent)
+        if (layer->flags & ASE_LAYER_FLAGS_REFERENCE)
+            return true;
+    return false;
+}
+
+// Visible, counting every parent up to (not including) `stop`.
+bool visibleBelow(const ase_layer_t *layer, const ase_layer_t *stop)
+{
+    for (; layer && layer != stop; layer = layer->parent)
+        if (!(layer->flags & ASE_LAYER_FLAGS_VISIBLE))
+            return false;
+    return true;
+}
+
+// The cel a (possibly linked) cel shows: linked cels point at the same layer's cel in another frame.
+const ase_cel_t *resolve(const ase_t &ase, const ase_cel_t *cel)
+{
+    for (int guard = 0; cel && cel->is_linked && guard < ase.frame_count; guard++)
+    {
+        const ase_frame_t &f = ase.frames[cel->linked_frame_index];
+        const ase_cel_t *next = nullptr;
+        for (int k = 0; k < f.cel_count; k++)
+            if (f.cels[k].layer == cel->layer)
+                next = &f.cels[k];
+        cel = next;
+    }
+    return cel && !cel->is_linked ? cel : nullptr;
+}
+
+// Frame `f` flattened, with only the layers `include` accepts, in layer order (bottom first).
+template <class Include>
+std::vector<Rgba> flatten(const ase_t &ase, int f, Include include)
+{
+    std::vector<Rgba> out(size_t(ase.w * ase.h));
+    const ase_frame_t &frame = ase.frames[f];
+    std::vector<const ase_cel_t *> cels;
+    for (int c = 0; c < frame.cel_count; c++)
+        if (!isReference(frame.cels[c].layer) && include(frame.cels[c].layer))
+            cels.push_back(&frame.cels[c]);
+    std::stable_sort(cels.begin(), cels.end(), [](const ase_cel_t *a, const ase_cel_t *b) { return a->layer < b->layer; });
+
+    for (const ase_cel_t *original : cels)
+    {
+        const ase_cel_t *cel = resolve(ase, original);
+        if (!cel || !cel->pixels)
+            continue; // a tilemap cel, or a broken link: nothing to draw
+        const int opacity = int(original->opacity * original->layer->opacity * 255.0f + 0.5f);
+        for (int y = 0; y < cel->h; y++)
+            for (int x = 0; x < cel->w; x++)
+            {
+                const int X = original->x + x, Y = original->y + y;
+                if (X < 0 || Y < 0 || X >= ase.w || Y >= ase.h)
+                    continue;
+                Rgba &dst = out[size_t(Y * ase.w + X)];
+                dst = blend(celPixel(ase, *cel, y * cel->w + x), dst, opacity);
+            }
+    }
+    return out;
+}
+
+bool hasCels(const ase_t &ase, int f, const ase_layer_t *top)
+{
+    const ase_frame_t &frame = ase.frames[f];
+    for (int c = 0; c < frame.cel_count; c++)
+        if (topLevel(frame.cels[c].layer) == top && !isReference(frame.cels[c].layer))
+            return true;
+    return false;
+}
+
+// The animations and frames of a parsed file (art_converter.h, "Reading").
+void readFrames(const ase_t &ase, ArtImage &out)
+{
+    out.width = ase.w;
+    out.height = ase.h;
+    auto visible = [](const ase_layer_t *layer) { return visibleBelow(layer, nullptr); };
+
+    // Top-level layers that have cels somewhere (reference layers don't count).
+    std::vector<const ase_layer_t *> tops;
+    for (int l = 0; l < ase.layer_count; l++)
+    {
+        const ase_layer_t *layer = &ase.layers[l];
+        if (layer->parent || isReference(layer))
+            continue;
+        for (int f = 0; f < ase.frame_count; f++)
+            if (hasCels(ase, f, layer))
+            {
+                tops.push_back(layer);
+                break;
+            }
+    }
+
+    if (ase.tag_count == 0 && ase.frame_count > 1 && tops.size() > 1)
+    {
+        // One animation per top-level layer: its frames, from its first cel to its last.
+        for (const ase_layer_t *top : tops)
+        {
+            int first = -1, last = -1;
+            for (int f = 0; f < ase.frame_count; f++)
+                if (hasCels(ase, f, top))
+                {
+                    first = first < 0 ? f : first;
+                    last = f;
+                }
+            ArtAnimation anim;
+            anim.name = top->name ? top->name : "";
+            anim.first = int(out.frames.size());
+            anim.count = last - first + 1;
+            for (int f = first; f <= last; f++)
+            {
+                out.frames.push_back(flatten(ase, f, [&](const ase_layer_t *layer) {
+                    return topLevel(layer) == top && visibleBelow(layer, top);
+                }));
+                out.durationsMs.push_back(ase.frames[f].duration_milliseconds);
+            }
+            out.animations.push_back(anim);
+        }
+        return;
+    }
+
+    for (int f = 0; f < ase.frame_count; f++)
+    {
+        out.frames.push_back(flatten(ase, f, visible));
+        out.durationsMs.push_back(ase.frames[f].duration_milliseconds);
+    }
+    if (ase.tag_count > 0)
+        for (int t = 0; t < ase.tag_count; t++)
+        {
+            const ase_tag_t &tag = ase.tags[t];
+            ArtAnimation anim;
+            anim.name = tag.name ? tag.name : "";
+            anim.first = tag.from_frame;
+            anim.count = tag.to_frame - tag.from_frame + 1;
+            anim.direction = tag.loop_animation_direction == ASE_ANIMATION_DIRECTION_BACKWORDS ? AnimDirection::Reverse
+                             : tag.loop_animation_direction == ASE_ANIMATION_DIRECTION_PINGPONG ? AnimDirection::PingPong
+                                                                                               : AnimDirection::Forward;
+            out.animations.push_back(anim);
+        }
+    else if (ase.frame_count > 1)
+        out.animations.push_back({"default", 0, ase.frame_count, AnimDirection::Forward});
+}
+
+// --- Baking ------------------------------------------------------------------------------
+
+struct Size
+{
+    int w, h;
+};
+
+// Legal hardware sprite sizes (texture.h).
+constexpr Size SPRITE_SIZES[] = {{8, 8},  {16, 16}, {32, 32}, {64, 64}, {16, 8},  {32, 8},
+                                 {32, 16}, {64, 32}, {8, 16},  {8, 32},  {16, 32}, {32, 64}};
+
+std::string hex(int value, int digits)
+{
+    char buf[16];
+    std::snprintf(buf, sizeof buf, "0x%0*X", digits, value);
+    return buf;
+}
+
+} // namespace
+
+// --- Reading ---------------------------------------------------------------------------------
+
+bool readAsepriteMemory(const void *data, int size, const std::string &path, ArtImage &out,
+                        std::vector<std::string> &errors)
+{
+    ase_t *ase = nullptr;
+    try
+    {
+        // cute_aseprite's assertions and warnings throw (art_libraries.cpp).
+        ase = cute_aseprite_load_from_memory(data, size, nullptr);
+        if (!ase)
+        {
+            errors.push_back(path + ": error: not a readable Aseprite file");
+            return false;
+        }
+        for (int l = 0; l < ase->layer_count; l++)
+            if (ase->layers[l].type != ASE_LAYER_TYPE_NORMAL && ase->layers[l].type != ASE_LAYER_TYPE_GROUP)
+            {
+                errors.push_back(path + ": error: layer '" + std::string(ase->layers[l].name ? ase->layers[l].name : "") +
+                                 "' is a tilemap layer; tilemaps aren't supported yet");
+                cute_aseprite_free(ase);
+                return false;
+            }
+        out = ArtImage{};
+        readFrames(*ase, out);
+        cute_aseprite_free(ase);
+        return true;
+    }
+    catch (const std::exception &e)
+    {
+        // The reader stopped half way (memory isn't freed: this is a build tool, and it's about to stop).
+        errors.push_back(path + ": error: the Aseprite reader can't read this file (" + e.what() +
+                         "); files using Aseprite 1.3 tilesets aren't supported");
+        return false;
+    }
+}
+
+bool readAseprite(const std::string &path, ArtImage &out, std::vector<std::string> &errors)
+{
+    std::ifstream in(path, std::ios::binary);
+    if (!in)
+    {
+        errors.push_back(path + ": error: can't open the file");
+        return false;
+    }
+    std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    return readAsepriteMemory(bytes.data(), int(bytes.size()), path, out, errors);
+}
+
+bool readPng(const std::string &path, ArtImage &out, std::vector<std::string> &errors)
+{
+    std::vector<unsigned char> pixels;
+    unsigned w = 0, h = 0;
+    const unsigned error = lodepng::decode(pixels, w, h, path); // any PNG -> RGBA, 8 bits per channel
+    if (error)
+    {
+        errors.push_back(path + ": error: can't read the PNG (" + lodepng_error_text(error) + ")");
+        return false;
+    }
+    out = ArtImage{};
+    out.width = int(w);
+    out.height = int(h);
+    std::vector<Rgba> frame(size_t(w) * h);
+    for (size_t i = 0; i < frame.size(); i++)
+        frame[i] = {pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2], pixels[i * 4 + 3]};
+    out.frames.push_back(std::move(frame));
+    out.durationsMs.push_back(100);
+    return true;
+}
+
+// --- Baking ------------------------------------------------------------------------------------
+
+uint16_t toRgb15(Rgba c)
+{
+    auto five = [](int v) { return (v * 31 + 127) / 255; };
+    return uint16_t(five(c.r) | (five(c.g) << 5) | (five(c.b) << 10));
+}
+
+bool bakeArt(const ArtImage &image, const std::string &name, const std::string &path, BakedArt &out,
+             std::vector<std::string> &errors, std::vector<std::string> &warnings)
+{
+    out = BakedArt{};
+    out.name = name;
+    out.artWidth = image.width;
+    out.artHeight = image.height;
+    out.frameCount = int(image.frames.size());
+    out.animations = image.animations;
+    if (image.frames.empty())
+    {
+        errors.push_back(path + ": error: the image has no frames");
+        return false;
+    }
+
+    // 1-2. Alpha to on/off, colours to rgb15, the palette.
+    std::vector<int> colourOf; // per pixel of all frames: rgb15, or -1 for transparent
+    colourOf.reserve(image.frames.size() * image.frames[0].size());
+    std::vector<uint16_t> palette;
+    for (const std::vector<Rgba> &frame : image.frames)
+        for (Rgba c : frame)
+        {
+            if (c.a != 0 && c.a != 255)
+                out.partialAlphaPixels++;
+            if (c.a < 128)
+            {
+                colourOf.push_back(-1);
+                continue;
+            }
+            const uint16_t rgb = toRgb15(c);
+            colourOf.push_back(rgb);
+            palette.push_back(rgb);
+        }
+    std::sort(palette.begin(), palette.end());
+    palette.erase(std::unique(palette.begin(), palette.end()), palette.end());
+    out.palette = palette;
+    if (out.partialAlphaPixels > 0)
+        warnings.push_back(path + ": warning: " + std::to_string(out.partialAlphaPixels) +
+                           " semi-transparent pixels: sprites have no per-pixel transparency, so they became "
+                           "transparent (alpha < 50%) or opaque");
+
+    // 3. The format.
+    if (palette.size() > 255)
+    {
+        errors.push_back(path + ": error: " + std::to_string(palette.size()) +
+                         " colours (after rounding to the DS's 15-bit colours); a sprite can have at most 255");
+        return false;
+    }
+    out.format = palette.size() <= 15 ? SpriteFormat::Bpp4 : SpriteFormat::Bpp8;
+
+    // 4. The hardware size: the smallest legal size that holds the image.
+    const Size *best = nullptr;
+    for (const Size &s : SPRITE_SIZES)
+        if (s.w >= image.width && s.h >= image.height && (!best || s.w * s.h < best->w * best->h))
+            best = &s;
+    if (!best)
+    {
+        errors.push_back(path + ": error: " + std::to_string(image.width) + "x" + std::to_string(image.height) +
+                         " is larger than a sprite can be (64x64, or 32x64 / 64x32)");
+        return false;
+    }
+    out.width = best->w;
+    out.height = best->h;
+    out.offsetX = (out.width - image.width) / 2;
+    out.offsetY = (out.height - image.height) / 2;
+
+    // 5. Tiles, frame by frame.
+    std::map<uint16_t, int> index; // rgb15 -> palette index (1..)
+    for (size_t i = 0; i < palette.size(); i++)
+        index[palette[i]] = int(i) + 1;
+    const int frameBytes = out.bytesPerFrame();
+    const int tilesPerRow = out.width / 8;
+    out.tiles.assign(size_t(frameBytes) * image.frames.size(), 0);
+    const size_t pixelsPerFrame = size_t(image.width) * size_t(image.height);
+    for (size_t f = 0; f < image.frames.size(); f++)
+    {
+        uint8_t *dst = out.tiles.data() + f * size_t(frameBytes);
+        for (int y = 0; y < image.height; y++)
+            for (int x = 0; x < image.width; x++)
+            {
+                const int c = colourOf[f * pixelsPerFrame + size_t(y * image.width + x)];
+                if (c < 0)
+                    continue;
+                const int v = index[uint16_t(c)];
+                const int sx = x + out.offsetX, sy = y + out.offsetY;
+                const int tile = (sy / 8) * tilesPerRow + sx / 8;
+                const int inTile = (sy % 8) * 8 + sx % 8;
+                if (out.format == SpriteFormat::Bpp8)
+                    dst[tile * 64 + inTile] = uint8_t(v);
+                else
+                    dst[tile * 32 + inTile / 2] |= uint8_t(inTile % 2 ? v << 4 : v); // left pixel: low nibble
+            }
+    }
+
+    // 6. Durations in frames.
+    for (int ms : image.durationsMs)
+        out.frameTicks.push_back(std::max(1, (ms * 60 + 500) / 1000));
+    return true;
+}
+
+// --- Files ------------------------------------------------------------------------------------
+
+namespace {
+
+std::string lower(std::string s)
+{
+    for (char &c : s)
+        c = char(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+bool isArtFile(const fs::path &p)
+{
+    const std::string ext = lower(p.extension().string());
+    return ext == ".aseprite" || ext == ".ase" || ext == ".png";
+}
+
+} // namespace
+
+std::vector<std::string> findArtFiles(const std::string &root)
+{
+    std::vector<std::string> files;
+    std::error_code ec;
+    if (!fs::is_directory(root, ec))
+        return files;
+    for (const fs::directory_entry &e : fs::recursive_directory_iterator(root, ec))
+        if (e.is_regular_file() && isArtFile(e.path()))
+            files.push_back(e.path().generic_string());
+    std::sort(files.begin(), files.end());
+    return files;
+}
+
+std::string artName(const std::string &root, const std::string &path)
+{
+    fs::path rel = fs::path(path).lexically_relative(fs::path(root));
+    if (rel.empty() || rel.string().rfind("..", 0) == 0)
+        rel = fs::path(path).filename(); // not under root: just the file name
+    rel.replace_extension();
+    return rel.generic_string();
+}
+
+bool convertArtFile(const std::string &root, const std::string &path, BakedArt &out, std::vector<std::string> &errors,
+                    std::vector<std::string> &warnings)
+{
+    ArtImage image;
+    const std::string ext = lower(fs::path(path).extension().string());
+    const bool ok = ext == ".png" ? readPng(path, image, errors) : readAseprite(path, image, errors);
+    return ok && bakeArt(image, artName(root, path), path, out, errors, warnings);
+}
+
+// --- art.cpp -----------------------------------------------------------------------------------
+
+std::string artToCpp(const std::vector<BakedArt> &art)
+{
+    std::ostringstream o;
+    o << "// Generated by dlscene from the game's art (docs/art.html). Do not edit.\n\n"
+         "#include \"duality/render/texture.h\"\n\n#include <cstdint>\n";
+    for (size_t i = 0; i < art.size(); i++)
+    {
+        const BakedArt &a = art[i];
+        const std::string id = std::to_string(i);
+        o << "\n// \"" << a.name << "\": " << a.artWidth << "x" << a.artHeight;
+        if (a.width != a.artWidth || a.height != a.artHeight)
+            o << " in " << a.width << "x" << a.height;
+        o << ", " << (a.format == SpriteFormat::Bpp4 ? "4bpp" : "8bpp") << ", " << a.palette.size() << " colours, "
+          << a.frameCount << (a.frameCount == 1 ? " frame" : " frames") << "\n";
+
+        o << "alignas(4) static const uint16_t dlArtPalette" << id << "[] = {";
+        for (size_t k = 0; k < a.palette.size(); k++)
+            o << (k % 12 == 0 ? "\n    " : " ") << hex(a.palette[k], 4) << ",";
+        if (a.palette.empty())
+            o << "0";
+        o << "\n};\n";
+
+        o << "alignas(4) static const uint8_t dlArtTiles" << id << "[] = {";
+        for (size_t k = 0; k < a.tiles.size(); k++)
+            o << (k % 16 == 0 ? "\n    " : " ") << hex(a.tiles[k], 2) << ",";
+        o << "\n};\n";
+
+        o << "static const TextureData dlArtData" << id << " = {SpriteFormat::"
+          << (a.format == SpriteFormat::Bpp4 ? "Bpp4" : "Bpp8") << ", " << a.width << ", " << a.height << ", "
+          << a.palette.size() << ", " << a.frameCount << ", dlArtPalette" << id << ", dlArtTiles" << id << "};\n";
+        std::string quoted; // the name as a C string literal
+        for (char c : a.name)
+            quoted += c == '"' || c == '\\' ? std::string("\\") + c : std::string(1, c);
+        o << "static Texture dlArt" << id << " = Texture::fromData(\"" << quoted << "\", dlArtData" << id << ");\n";
+    }
+    return o.str();
+}

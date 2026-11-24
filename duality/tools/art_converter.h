@@ -1,0 +1,110 @@
+// The art converter: Aseprite and PNG images -> textures compiled into the game. PC only.
+// Design: docs/art.html. Run by dlscene during the build.
+//
+// A game's art lives under one folder (ARTDIR, default art/), searched recursively.
+// A texture's name is its path there without the extension:
+//
+//     art/characters/robot.aseprite   ->   "characters/robot"
+//
+// Reading (readAseprite / readPng) gives RGBA frames and the animations they form:
+//   - tags: one animation per tag; a frame is the visible layers, flattened;
+//   - no tags, several frames, several top-level layers (or groups): one animation
+//     per top-level layer, named after it, from its first to its last cel; a frame
+//     is that layer alone (visible or not);
+//   - no tags, several frames, one layer: one animation, "default", over all frames;
+//   - one frame: a still (no animations).
+// Flattening uses normal blending and the layers' and cels' opacity, and never
+// includes reference layers.
+//
+// Baking (bakeArt) makes the hardware's form:
+//   1. alpha < 128 becomes transparent, the rest opaque (a warning if any pixel was partial);
+//   2. colours become rgb15 (5 bits per channel, rounded), collected over all frames
+//      into a sorted palette (so equal colour sets give equal palettes);
+//   3. <= 15 colours: 4bpp; <= 255: 8bpp; more: an error;
+//   4. the image is centred in the smallest hardware sprite size that holds it
+//      (larger than 64x64: an error, for now);
+//   5. each frame is stored as 8x8 tiles in hardware order (4bpp: two pixels per
+//      byte, the left one in the low nibble);
+//   6. frame durations become frames at 60 per second (rounded, at least 1).
+
+#pragma once
+
+#include "duality/platform/display_state.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+struct Rgba
+{
+    uint8_t r = 0, g = 0, b = 0, a = 0;
+    bool operator==(const Rgba &) const = default;
+};
+
+enum class AnimDirection : uint8_t
+{
+    Forward,
+    Reverse,
+    PingPong,
+};
+
+struct ArtAnimation
+{
+    std::string name;
+    int first = 0, count = 0; // frames of the image
+    AnimDirection direction = AnimDirection::Forward;
+};
+
+// An image as read from a file: frames of RGBA pixels and the animations they form.
+struct ArtImage
+{
+    int width = 0, height = 0;
+    std::vector<std::vector<Rgba>> frames; // width * height pixels each, row by row
+    std::vector<int> durationsMs;          // one per frame
+    std::vector<ArtAnimation> animations;  // empty for a still
+};
+
+// Read an image. Problems go to `errors` as "path: error: ...".
+bool readAseprite(const std::string &path, ArtImage &out, std::vector<std::string> &errors);
+bool readAsepriteMemory(const void *data, int size, const std::string &path, ArtImage &out,
+                        std::vector<std::string> &errors);
+bool readPng(const std::string &path, ArtImage &out, std::vector<std::string> &errors);
+
+// An image in the hardware's form, ready to be written into art.cpp.
+struct BakedArt
+{
+    std::string name;
+    int width = 0, height = 0;          // the hardware sprite size
+    int artWidth = 0, artHeight = 0;    // the image's own size ...
+    int offsetX = 0, offsetY = 0;       // ... and where it sits in the sprite
+    SpriteFormat format = SpriteFormat::Bpp8;
+    std::vector<uint16_t> palette;      // palette entries 1.. (0 is transparent): rgb15, sorted
+    int frameCount = 0;
+    std::vector<uint8_t> tiles;         // frameCount images, one after another, in tile order
+    std::vector<int> frameTicks;        // per frame, in frames at 60 per second
+    std::vector<ArtAnimation> animations;
+    int partialAlphaPixels = 0;         // pixels that were neither transparent nor opaque
+
+    int bytesPerFrame() const { return width * height * (format == SpriteFormat::Bpp4 ? 1 : 2) / 2; }
+};
+
+// Bake an image. `path` is only used in messages.
+bool bakeArt(const ArtImage &image, const std::string &name, const std::string &path, BakedArt &out,
+             std::vector<std::string> &errors, std::vector<std::string> &warnings);
+
+// rgb15 from 8-bit channels, rounded: 255 -> 31, 0 -> 0.
+uint16_t toRgb15(Rgba c);
+
+// Every .aseprite, .ase and .png file under `root`, recursively, sorted by path
+// ('/' separators). Empty if the folder doesn't exist.
+std::vector<std::string> findArtFiles(const std::string &root);
+
+// The texture name of a file under `root`: its relative path without the extension.
+std::string artName(const std::string &root, const std::string &path);
+
+// Read (by extension) and bake one file.
+bool convertArtFile(const std::string &root, const std::string &path, BakedArt &out,
+                    std::vector<std::string> &errors, std::vector<std::string> &warnings);
+
+// C++ source defining the textures (the generated art.cpp).
+std::string artToCpp(const std::vector<BakedArt> &art);

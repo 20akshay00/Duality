@@ -2,6 +2,7 @@
 
 #include "duality/core/assert.h"
 #include "duality/platform/platform.h"
+#include "duality/render/sprite_palettes.h"
 
 #include "duality/core/hash.h"
 
@@ -16,8 +17,8 @@ constinit Texture *textureList = nullptr;
 
 // --- The list of textures ----------------------------------------------------------
 
-Texture::Texture(const char *name, int width, int height, TextureGenerator generate)
-    : name_(name), id_(core::hashName(name)), width_(width), height_(height), generate_(generate)
+Texture::Texture(const char *name, int width, int height, TextureGenerator generate, const TextureData *data)
+    : name_(name), id_(core::hashName(name)), width_(width), height_(height), generate_(generate), data_(data)
 {
     next_ = textureList;
     textureList = this;
@@ -78,13 +79,22 @@ void Texture::acquire(Screen screen)
     DL_ASSERT(isLegalSize(width_, height_), "texture '%s': %dx%d is not a hardware sprite size",
               name_, width_, height_);
 
+    if (data_) // imported: ready-made tiles, and a palette slot
+    {
+        tiles_[s] = platform::uploadTiles(screen, data_->tiles, width_, height_, data_->format, data_->frameCount);
+        paletteSlot_[s] =
+            uint8_t(sprite_palettes::acquire(screen, data_->format, data_->palette, data_->colourCount));
+        return;
+    }
+
     Canvas canvas{width_, height_, rowBuffer};
     for (int i = 0; i < width_ * height_; i++)
         rowBuffer[i] = 0; // start transparent
     generate_(canvas);
 
     toTiles(rowBuffer, tileBuffer, width_, height_);
-    tiles_[s] = platform::uploadTiles(screen, tileBuffer, width_, height_);
+    tiles_[s] = platform::uploadTiles(screen, tileBuffer, width_, height_, SpriteFormat::Bpp8, 1);
+    paletteSlot_[s] = sprite_palettes::SHARED_SLOT;
 }
 
 void Texture::release(Screen screen)
@@ -95,4 +105,6 @@ void Texture::release(Screen screen)
         return;
     platform::freeTiles(screen, tiles_[s]);
     tiles_[s] = TileHandle{};
+    if (data_)
+        sprite_palettes::release(screen, data_->format, paletteSlot_[s]);
 }

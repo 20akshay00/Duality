@@ -22,14 +22,21 @@ const ScreenLayout &screenLayout();
 
 void pollInput(input::RawInput &raw);
 
-// Sprite graphics. `pixels` is 8bpp (one palette index per byte) already in
-// the hardware's tiled order (8x8 tiles, row-major, one tile after another);
-// width and height must be a legal sprite size. Panics if VRAM is full.
-TileHandle uploadTiles(Screen screen, const uint8_t *pixels, int width, int height);
+// Sprite graphics: `frames` images of width x height (a legal sprite size), one
+// after another, each in the hardware's tiled order (8x8 tiles, row-major, one
+// tile after another) and in `format` (display_state.h). Copied into one run of
+// sprite VRAM blocks, each frame starting on a block of its own (TileHandle).
+// Panics if VRAM is full.
+TileHandle uploadTiles(Screen screen, const uint8_t *tiles, int width, int height, SpriteFormat format,
+                       int frames);
 void freeTiles(Screen screen, TileHandle tiles);
 
-// Sprite palette entries (256-colour palette per screen; entry 0 is transparent).
+// The normal sprite palette memory: 256 entries, used by 4bpp sprites as 16
+// palettes of 16 (palette p, colour i is entry p * 16 + i; i = 0 is transparent).
 void setSpritePalette(Screen screen, int first, const uint16_t *colors, int count);
+// Extended palette `palette` (0-15) of a screen: 256 entries, used by 8bpp sprites.
+// Takes effect at the next present() (the DS copies them during VBlank).
+void setSpriteExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count);
 // The colour shown where nothing is drawn (entry 0 of background palette 0).
 void setBackdrop(Screen screen, uint16_t color);
 

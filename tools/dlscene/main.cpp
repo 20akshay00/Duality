@@ -1,7 +1,8 @@
 // dlscene: the scene converter program, run by the build (duality.mk).
 //
 //   dlscene --out build/scenes.cpp [--registry build/registry.json] [--start NAME] scenes/*.scene.json
-//           [--fonts-out build/fonts.cpp fonts/*.font.json]
+//           [--fonts-out build/fonts.cpp fonts/*.font.json] [--art-root art]
+//   dlscene --art-out build/art.cpp --art-root art
 //
 // It is compiled per game, on the PC, from the engine's platform-neutral code
 // plus the game's own sources, so it knows the game's node types, properties
@@ -18,10 +19,18 @@
 // checked against them. The PC host, which reads scene files itself, runs
 // dlscene with fonts only (--fonts-out without --out).
 //
+// Art (duality/tools/art_converter.h): with --art-out, every .aseprite / .ase /
+// .png under --art-root is converted into a third generated .cpp, one Texture
+// each, named by its path there ("characters/robot"); nothing else is done in
+// that run. With --out, --art-root only gives the names, so scenes may name
+// those textures.
+//
 // The outputs are only rewritten when their contents change, so an unchanged
 // scene doesn't trigger a rebuild of the ROM.
 
+#include "duality/render/texture.h"
 #include "duality/scene/registry.h"
+#include "duality/tools/art_converter.h"
 #include "duality/tools/font_converter.h"
 #include "duality/tools/scene_converter.h"
 
@@ -82,21 +91,65 @@ bool isIdentifier(const std::string &s)
 int usage()
 {
     std::fprintf(stderr, "usage: dlscene [--out FILE.cpp] [--registry FILE.json] [--start NAME] [--fonts-out FILE.cpp]\n"
-                         "               SCENE.scene.json... FONT.font.json...\n");
+                         "               [--art-root DIR] SCENE.scene.json... FONT.font.json...\n"
+                         "       dlscene --art-out FILE.cpp --art-root DIR\n");
     return 2;
+}
+
+// The art run: every image under `root` into one generated .cpp.
+int convertArt(const std::string &root, const std::string &artOut)
+{
+    std::vector<BakedArt> art;
+    int errorCount = 0;
+    for (const std::string &file : findArtFiles(root))
+    {
+        BakedArt baked;
+        std::vector<std::string> errors, warnings;
+        if (convertArtFile(root, file, baked, errors, warnings))
+        {
+            for (const BakedArt &other : art)
+                if (other.name == baked.name)
+                    errors.push_back(file + ": error: another file is also named '" + baked.name +
+                                     "' (only the extension differs)");
+            const Texture *t = Texture::find(baked.name.c_str());
+            if (t && baked.name == t->name())
+                errors.push_back(file + ": error: the game's code already makes a texture named '" + baked.name + "'");
+            if (errors.empty())
+                art.push_back(std::move(baked));
+        }
+        for (const std::string &w : warnings)
+            std::fprintf(stderr, "%s\n", w.c_str());
+        for (const std::string &e : errors)
+            std::fprintf(stderr, "%s\n", e.c_str());
+        errorCount += int(errors.size());
+    }
+    if (errorCount)
+    {
+        std::fprintf(stderr, "dlscene: %d error%s in the art\n", errorCount, errorCount == 1 ? "" : "s");
+        return 1;
+    }
+    writeIfChanged(artOut, artToCpp(art));
+    return 0;
 }
 
 } // namespace
 
 int main(int argc, char **argv)
 {
-    std::string out, registryOut, start, fontsOut;
+    std::string out, registryOut, start, fontsOut, artOut, artRoot;
     std::vector<std::string> inputs, fontInputs;
     for (int i = 1; i < argc; i++)
     {
         std::string arg = argv[i];
-        if ((arg == "--out" || arg == "--registry" || arg == "--start" || arg == "--fonts-out") && i + 1 < argc)
-            (arg == "--out" ? out : arg == "--registry" ? registryOut : arg == "--start" ? start : fontsOut) = argv[++i];
+        if ((arg == "--out" || arg == "--registry" || arg == "--start" || arg == "--fonts-out" ||
+             arg == "--art-out" || arg == "--art-root") &&
+            i + 1 < argc)
+            (arg == "--out"        ? out
+             : arg == "--registry" ? registryOut
+             : arg == "--start"    ? start
+             : arg == "--fonts-out" ? fontsOut
+             : arg == "--art-out"  ? artOut
+                                   : artRoot) = argv[++i];
         else if (arg.rfind("--", 0) == 0)
             return usage();
         else if (endsWith(arg, ".font.json"))
@@ -104,10 +157,19 @@ int main(int argc, char **argv)
         else
             inputs.push_back(arg);
     }
-    if (out.empty() && fontsOut.empty())
+    if (out.empty() && fontsOut.empty() && artOut.empty())
         return usage();
 
     registry::verify(); // the same check the game runs at start-up
+
+    if (!artOut.empty())
+        return convertArt(artRoot, artOut);
+
+    // The game's imported textures, by name: scenes may name them.
+    std::vector<std::string> artNames;
+    if (!artRoot.empty())
+        for (const std::string &file : findArtFiles(artRoot))
+            artNames.push_back(artName(artRoot, file));
 
     // Fonts first: scenes name them.
     int fontErrors = 0;
@@ -174,7 +236,7 @@ int main(int argc, char **argv)
             errors++;
             continue;
         }
-        ConvertResult r = convertScene(text, allNames, fontNames);
+        ConvertResult r = convertScene(text, allNames, fontNames, artNames);
         for (const std::string &e : r.errors)
             std::fprintf(stderr, "%s: error: %s\n", input.c_str(), e.c_str());
         errors += int(r.errors.size());

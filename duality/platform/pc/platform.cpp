@@ -237,9 +237,10 @@ void pollInput(input::RawInput &raw)
     }
 }
 
-TileHandle uploadTiles(Screen screen, const uint8_t *pixels, int width, int height)
+TileHandle uploadTiles(Screen screen, const uint8_t *tiles, int width, int height, SpriteFormat format,
+                       int frames)
 {
-    return host().engine.upload(screen, pixels, width, height);
+    return host().engine.upload(screen, tiles, width, height, format, frames);
 }
 
 void freeTiles(Screen screen, TileHandle tiles) { host().engine.free(screen, tiles); }
@@ -247,6 +248,11 @@ void freeTiles(Screen screen, TileHandle tiles) { host().engine.free(screen, til
 void setSpritePalette(Screen screen, int first, const uint16_t *colors, int count)
 {
     host().engine.setPalette(screen, first, colors, count);
+}
+
+void setSpriteExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+{
+    host().engine.setExtPalette(screen, palette, first, colors, count);
 }
 
 void setBackdrop(Screen screen, uint16_t color) { host().engine.setBackdrop(screen, color); }

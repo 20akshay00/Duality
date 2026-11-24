@@ -43,8 +43,11 @@ struct ConvertResult
 // (empty: any name is accepted; the loader still checks).
 // `fontNames`: every font of the game, to check Font properties against
 // (empty: the fonts compiled into this program, Font::first()).
+// `artNames`: the game's imported textures (art/), which this program may not
+// contain; Texture properties may name these or any texture compiled in.
 ConvertResult convertScene(const std::string &json, const std::vector<std::string> &sceneNames = {},
-                           const std::vector<std::string> &fontNames = {});
+                           const std::vector<std::string> &fontNames = {},
+                           const std::vector<std::string> &artNames = {});
 
 // "#rrggbb" -> rgb15, each channel rounded to 5 bits. False if malformed.
 bool parseColor(const std::string &text, uint16_t &rgb15);

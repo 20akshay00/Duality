@@ -7,18 +7,17 @@
 //
 // Textures are made by named constructors, one per pixel source:
 //
-//     void drawArrow(Canvas &c) { ... c.set(x, y, colourIndex) ... }
-//     Texture arrow = Texture::procedural("arrow", 32, 32, drawArrow);
-//     sprite.setTexture(&arrow);
+//   procedural   a generator function draws 8bpp palette indices (0 = transparent)
+//                into the shared sprite palette (render::setPalette):
+//                    void drawArrow(Canvas &c) { ... c.set(x, y, colourIndex) ... }
+//                    Texture arrow = Texture::procedural("arrow", 32, 32, drawArrow);
+//   fromData     imported art (docs/art.html): the art converter turns the game's
+//                art/ files into pixels, a palette of their own and frames, in a
+//                generated art.cpp. Each texture is 4bpp or 8bpp, and takes a
+//                palette slot (render/sprite_palettes.h) on each screen it's shown on.
 //
-// Today the only source is procedural (a generator function). Imported art
-// (e.g. Aseprite, converted at build time to pre-tiled pixels) will be a
-// second named constructor, Texture::fromData(...); see the roadmap.
-//
-// Pixels are 8bpp palette indices (index 0 = transparent) into the shared
-// sprite palette (render::setPalette). Sizes must be legal hardware sprite
-// sizes: 8x8, 16x16, 32x32, 64x64, 16x8, 32x8, 32x16, 64x32, 8x16, 8x32,
-// 16x32, 32x64.
+// Sizes must be legal hardware sprite sizes: 8x8, 16x16, 32x32, 64x64, 16x8,
+// 32x8, 32x16, 64x32, 8x16, 8x32, 16x32, 32x64.
 
 #pragma once
 
@@ -38,13 +37,30 @@ struct Canvas
 
 using TextureGenerator = void (*)(Canvas &canvas);
 
+// Pixels and palette made at build time (the art converter writes these into art.cpp).
+struct TextureData
+{
+    SpriteFormat format;
+    uint8_t width, height; // the hardware sprite size
+    uint8_t colourCount;   // palette entries 1..colourCount
+    uint16_t frameCount;
+    const uint16_t *palette; // colourCount rgb15 colours, entry 1 first
+    const uint8_t *tiles;    // frameCount images, one after another, in tile order
+};
+
 class Texture
 {
 public:
     // Pixels drawn by a generator function when the texture is first uploaded.
     static Texture procedural(const char *name, int width, int height, TextureGenerator generate)
     {
-        return Texture(name, width, height, generate);
+        return Texture(name, width, height, generate, nullptr);
+    }
+
+    // Imported art (art.cpp). `data` must outlive the texture (it's a constant).
+    static Texture fromData(const char *name, const TextureData &data)
+    {
+        return Texture(name, data.width, data.height, nullptr, &data);
     }
 
     Texture(const Texture &) = delete; // reference counts must not be duplicated
@@ -62,13 +78,24 @@ public:
     const char *name() const { return name_; }
     int width() const { return width_; }
     int height() const { return height_; }
+    SpriteFormat format() const { return data_ ? data_->format : SpriteFormat::Bpp8; }
+    int frameCount() const { return data_ ? data_->frameCount : 1; }
+    const TextureData *data() const { return data_; } // nullptr: procedural
 
     // Reference counting per screen (called by Sprite2D as it enters/leaves the tree).
     void acquire(Screen screen); // first user on a screen: generate + upload
     void release(Screen screen); // last user gone: free the VRAM
 
     int users(Screen screen) const { return users_[int(screen)]; }
-    TileHandle tiles(Screen screen) const { return tiles_[int(screen)]; }
+    // Where frame `frame` is in this screen's sprite VRAM (invalid if not uploaded there).
+    TileHandle tiles(Screen screen, int frame = 0) const
+    {
+        const TileHandle t = tiles_[int(screen)];
+        return t.valid() ? TileHandle{t.value + frame * spriteBlocks(width_, height_, format())} : t;
+    }
+    // The palette slot it uses on that screen (render/sprite_palettes.h): for a
+    // procedural texture always 0, the shared palette.
+    int paletteSlot(Screen screen) const { return paletteSlot_[int(screen)]; }
 
     static bool isLegalSize(int width, int height);
 
@@ -79,13 +106,15 @@ public:
 private:
     // Private: callers say which pixel source they mean via a named constructor.
     // Joins the list of textures (texture.cpp).
-    Texture(const char *name, int width, int height, TextureGenerator generate);
+    Texture(const char *name, int width, int height, TextureGenerator generate, const TextureData *data);
 
     const char *name_;
     uint32_t id_;
     Texture *next_ = nullptr;
     int width_, height_;
     TextureGenerator generate_;
+    const TextureData *data_;
     uint16_t users_[SCREEN_COUNT] = {0, 0};
+    uint8_t paletteSlot_[SCREEN_COUNT] = {0, 0};
     TileHandle tiles_[SCREEN_COUNT];
 };

@@ -52,6 +52,9 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   `START_SCENE`). The build compiles a per-game converter (`build/host/dlscene.exe`) with the PC
   compiler, so game code must compile for the PC too. `duality/tools/` and `tools/dlscene/` are
   PC-only and never part of a ROM.
+- **Art is files under `art/`** (`.aseprite`, `.ase`, `.png`, any subfolder), converted at build
+  time; a texture's name is its path there without the extension (`"characters/robot"`).
+  Procedural textures (`Texture::procedural`) are for generated shapes and tests. docs/art.html.
 - **Text in games is `Label` nodes** (BG1, fonts from `fonts/NAME.font.json`); `debug::printAt` is
   for development overlays only.
 - Third-party code goes in `third_party/<name>/` with its licence and a README (version, source,

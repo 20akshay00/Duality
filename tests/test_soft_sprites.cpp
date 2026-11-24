@@ -18,14 +18,14 @@ struct Frame
     uint32_t atBottom(int x, int y) const { return bottom[size_t(y * W + x)]; }
 };
 
-// A sprite-ready engine: palette 1 = red, 2 = green, 3 = blue; grey backdrop.
+// A sprite-ready engine: extended palette 0 has 1 = red, 2 = green, 3 = blue; grey backdrop.
 SoftSpriteEngine makeEngine()
 {
     SoftSpriteEngine e;
     const uint16_t colors[] = {RED, GREEN, BLUE};
     for (Screen s : {Screen::Top, Screen::Bottom})
     {
-        e.setPalette(s, 1, colors, 3);
+        e.setExtPalette(s, 0, 1, colors, 3); // 8bpp sprites with palette 0
         e.setBackdrop(s, GREY);
     }
     return e;
@@ -75,7 +75,7 @@ TEST(soft_plain_sprite_lands_where_oam_says)
     SoftSpriteEngine e = makeEngine();
     auto t = texture(16, 16, 1, 3, 5, 2); // red, with one green pixel at (3, 5)
     DisplayState d;
-    d[Screen::Top].sprites[0] = sprite(100, 50, 16, 16, e.upload(Screen::Top, t.data(), 16, 16));
+    d[Screen::Top].sprites[0] = sprite(100, 50, 16, 16, e.upload(Screen::Top, t.data(), 16, 16, SpriteFormat::Bpp8));
     d[Screen::Top].spriteCount = 1;
     Frame f = draw(e, d);
 
@@ -91,7 +91,7 @@ TEST(soft_index_zero_is_transparent)
     SoftSpriteEngine e = makeEngine();
     auto t = texture(8, 8, 1, 2, 2, 0);
     DisplayState d;
-    d[Screen::Top].sprites[0] = sprite(0, 0, 8, 8, e.upload(Screen::Top, t.data(), 8, 8));
+    d[Screen::Top].sprites[0] = sprite(0, 0, 8, 8, e.upload(Screen::Top, t.data(), 8, 8, SpriteFormat::Bpp8));
     d[Screen::Top].spriteCount = 1;
     Frame f = draw(e, d);
     CHECK(f.at(2, 2) == grey);
@@ -103,8 +103,8 @@ TEST(soft_lower_oam_index_is_on_top)
     SoftSpriteEngine e = makeEngine();
     auto r = texture(8, 8, 1), g = texture(8, 8, 2);
     DisplayState d;
-    d[Screen::Top].sprites[0] = sprite(10, 10, 8, 8, e.upload(Screen::Top, g.data(), 8, 8));
-    d[Screen::Top].sprites[1] = sprite(14, 10, 8, 8, e.upload(Screen::Top, r.data(), 8, 8));
+    d[Screen::Top].sprites[0] = sprite(10, 10, 8, 8, e.upload(Screen::Top, g.data(), 8, 8, SpriteFormat::Bpp8));
+    d[Screen::Top].sprites[1] = sprite(14, 10, 8, 8, e.upload(Screen::Top, r.data(), 8, 8, SpriteFormat::Bpp8));
     d[Screen::Top].spriteCount = 2;
     Frame f = draw(e, d);
     CHECK(f.at(15, 12) == green); // overlap: sprite 0 wins
@@ -115,7 +115,7 @@ TEST(soft_coordinates_wrap_like_oam)
 {
     SoftSpriteEngine e = makeEngine();
     auto t = texture(16, 16, 1);
-    TileHandle tiles = e.upload(Screen::Top, t.data(), 16, 16);
+    TileHandle tiles = e.upload(Screen::Top, t.data(), 16, 16, SpriteFormat::Bpp8);
     DisplayState d;
     d[Screen::Top].sprites[0] = sprite(-4, 20, 16, 16, tiles);  // x -4 = 508 in 9 bits: wraps to the left edge
     d[Screen::Top].sprites[1] = sprite(60, 250, 16, 16, tiles); // rows 256.. wrap to the top: the "ghost"
@@ -133,7 +133,7 @@ TEST(soft_affine_sprite_is_drawn_backwards_through_the_matrix)
     // 90 degrees clockwise on screen: the renderer's matrix is (pa, pb, pc, pd) = (0, 256, -256, 0).
     d[Screen::Top].matrices[0] = AffineMatrix{0, 256, -256, 0};
     d[Screen::Top].matrixCount = 1;
-    OamEntry s = sprite(100, 50, 16, 16, e.upload(Screen::Top, t.data(), 16, 16));
+    OamEntry s = sprite(100, 50, 16, 16, e.upload(Screen::Top, t.data(), 16, 16, SpriteFormat::Bpp8));
     s.matrix = 0;
     s.doubleSize = true; // box 32x32 at (100, 50): centre (116, 66)
     d[Screen::Top].sprites[0] = s;
@@ -155,18 +155,18 @@ TEST(soft_vram_fills_like_the_ds)
     auto t = texture(32, 32, 1); // 1024 bytes = 8 blocks; 128 KB holds exactly 128
     TileHandle first{}, last{};
     for (int i = 0; i < 128; i++)
-        last = e.upload(Screen::Top, t.data(), 32, 32), first = i == 0 ? last : first;
+        last = e.upload(Screen::Top, t.data(), 32, 32, SpriteFormat::Bpp8), first = i == 0 ? last : first;
     CHECK(e.vramBytesUsed(Screen::Top) == 128 * 1024);
-    CHECK_PANICS(e.upload(Screen::Top, t.data(), 32, 32));
+    CHECK_PANICS(e.upload(Screen::Top, t.data(), 32, 32, SpriteFormat::Bpp8));
     CHECK(e.vramBytesUsed(Screen::Bottom) == 0); // each screen has its own
 
     e.free(Screen::Top, first);
-    TileHandle again = e.upload(Screen::Top, t.data(), 32, 32);
+    TileHandle again = e.upload(Screen::Top, t.data(), 32, 32, SpriteFormat::Bpp8);
     CHECK(again.value == first.value); // first fit reuses the freed hole
 
     auto small = texture(8, 8, 1); // 64 bytes still take a whole 128-byte block
     e.free(Screen::Top, last);
-    e.upload(Screen::Top, small.data(), 8, 8);
+    e.upload(Screen::Top, small.data(), 8, 8, SpriteFormat::Bpp8);
     CHECK(e.vramBytesUsed(Screen::Top) == 127 * 1024 + 128);
 }
 
@@ -188,7 +188,7 @@ TEST(soft_bg_layers_are_in_front_of_sprites)
 
     auto t = texture(8, 8, 1);
     DisplayState d;
-    d[Screen::Top].sprites[0] = sprite(0, 0, 8, 8, e.upload(Screen::Top, t.data(), 8, 8));
+    d[Screen::Top].sprites[0] = sprite(0, 0, 8, 8, e.upload(Screen::Top, t.data(), 8, 8, SpriteFormat::Bpp8));
     d[Screen::Top].spriteCount = 1;
     d[Screen::Top][BgLayer::Labels].cells[0][0] = bgEntry(1, 3);
     d[Screen::Top][BgLayer::Labels].cells[0][1] = bgEntry(0, 3); // tile 0: never uploaded, blank

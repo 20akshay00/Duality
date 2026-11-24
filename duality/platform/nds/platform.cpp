@@ -3,6 +3,7 @@
 #include "duality/platform/platform.h"
 
 #include "duality/core/assert.h"
+#include "duality/core/memory/block_allocator.h"
 
 #include <initializer_list>
 #include <nds.h>
@@ -46,6 +47,47 @@ int bgIds[SCREEN_COUNT][BG_LAYERS]; // libnds background ids (bgInit / bgInitSub
 
 // What each map in VRAM holds now, so present() copies only maps that changed.
 BgMap shownMaps[SCREEN_COUNT][BG_LAYERS];
+
+// Sprite VRAM (bank A on the top screen, D on the bottom), in 128-byte blocks.
+// The engine allocates it itself (not libnds' oamAllocateGfx) so that all frames
+// of a texture sit in one run.
+BlockAllocator<SPRITE_BLOCKS> spriteVram[SCREEN_COUNT];
+uint8_t *spriteGfxFor(Screen screen)
+{
+    return reinterpret_cast<uint8_t *>(screen == Screen::Top ? SPRITE_GFX : SPRITE_GFX_SUB);
+}
+
+// Extended sprite palettes (16 x 256 colours per screen: bank F on the top screen,
+// I on the bottom). While a bank is mapped as palette memory the CPU can't reach
+// it, so changes are kept here and copied during VBlank (present), with the bank
+// mapped to the CPU for a moment.
+uint16_t extPalettes[SCREEN_COUNT][16][256];
+uint16_t extDirty[SCREEN_COUNT] = {0xFFFF, 0xFFFF}; // one bit per palette; all at start (VRAM isn't cleared)
+
+// During VBlank: changed extended palettes into banks F / I, each mapped to the
+// CPU (LCD mode) for the copy and back to palette memory after.
+void copyExtPalettes()
+{
+    for (int s = 0; s < SCREEN_COUNT; s++)
+    {
+        if (!extDirty[s])
+            continue;
+        if (s == 0)
+            vramSetBankF(VRAM_F_LCD);
+        else
+            vramSetBankI(VRAM_I_LCD);
+        volatile uint16_t *bank = s == 0 ? VRAM_F : VRAM_I;
+        for (int p = 0; p < 16; p++)
+            if (extDirty[s] & (1u << p))
+                for (int i = 0; i < 256; i++) // 16-bit CPU writes: VRAM ignores 8-bit ones; no cache issue
+                    bank[p * 256 + i] = extPalettes[s][p][i];
+        if (s == 0)
+            vramSetBankF(VRAM_F_SPRITE_EXT_PALETTE);
+        else
+            vramSetBankI(VRAM_I_SUB_SPRITE_EXT_PALETTE);
+        extDirty[s] = 0;
+    }
+}
 
 SpriteSize spriteSize(int width, int height)
 {
@@ -98,6 +140,8 @@ void init()
     vramSetBankB(VRAM_B_MAIN_BG_0x06000000);
     vramSetBankC(VRAM_C_SUB_BG);      // ... and for the bottom screen
     vramSetBankD(VRAM_D_SUB_SPRITE);  // 128 KB of sprite graphics for the bottom screen
+    vramSetBankF(VRAM_F_SPRITE_EXT_PALETTE);     // extended sprite palettes, top screen
+    vramSetBankI(VRAM_I_SUB_SPRITE_EXT_PALETTE); // ... and bottom screen
 
     // Two tiled 4bpp layers per screen (BG0 debug text, BG1 labels), maps 256x256 pixels.
     for (int layer = 0; layer < BG_LAYERS; layer++)
@@ -115,8 +159,9 @@ void init()
     }
 
     // 1D mapping with 128-byte granularity: sprites can use all 128 KB of each bank.
-    oamInit(&oamMain, SpriteMapping_1D_128, false);
-    oamInit(&oamSub, SpriteMapping_1D_128, false);
+    // Extended palettes on: 8bpp sprites pick one of 16 palettes of 256 colours.
+    oamInit(&oamMain, SpriteMapping_1D_128, true);
+    oamInit(&oamSub, SpriteMapping_1D_128, true);
     lcdMainOnTop();
     cpuStartTiming(2); // timers 2 and 3, cascaded into a 32-bit counter (platform::ticks)
 }
@@ -139,20 +184,24 @@ void pollInput(input::RawInput &raw)
     }
 }
 
-TileHandle uploadTiles(Screen screen, const uint8_t *pixels, int width, int height)
+TileHandle uploadTiles(Screen screen, const uint8_t *tiles, int width, int height, SpriteFormat format,
+                       int frames)
 {
-    OamState *oam = oamFor(screen);
-    uint16_t *vram = oamAllocateGfx(oam, spriteSize(width, height), SpriteColorFormat_256Color);
-    DL_ASSERT(vram != nullptr, "sprite VRAM full (%s screen): can't fit %dx%d",
-              screen == Screen::Top ? "top" : "bottom", width, height);
-    copyToVram(pixels, vram, uint32_t(width * height)); // 8bpp: one byte per pixel
-    return TileHandle{int32_t(oamGfxPtrToOffset(oam, vram))};
+    const int blocks = spriteBlocks(width, height, format), bytes = spriteBytes(width, height, format);
+    const int first = spriteVram[int(screen)].allocate(blocks * frames);
+    DL_ASSERT(first >= 0, "sprite VRAM full (%s screen): can't fit %d frame%s of %dx%d (%d of %d KB in use)",
+              screen == Screen::Top ? "top" : "bottom", frames, frames == 1 ? "" : "s", width, height,
+              spriteVram[int(screen)].used() * SPRITE_BLOCK_BYTES / 1024, SPRITE_VRAM_BYTES / 1024);
+    uint8_t *vram = spriteGfxFor(screen);
+    for (int f = 0; f < frames; f++)
+        copyToVram(tiles + f * bytes, vram + (first + f * blocks) * SPRITE_BLOCK_BYTES, uint32_t(bytes));
+    return TileHandle{first};
 }
 
 void freeTiles(Screen screen, TileHandle tiles)
 {
-    OamState *oam = oamFor(screen);
-    oamFreeGfx(oam, oamGetGfxPtr(oam, tiles.value));
+    const bool freed = spriteVram[int(screen)].free(tiles.value);
+    DL_ASSERT(freed, "freeTiles: not an allocated block");
 }
 
 void setSpritePalette(Screen screen, int first, const uint16_t *colors, int count)
@@ -160,6 +209,13 @@ void setSpritePalette(Screen screen, int first, const uint16_t *colors, int coun
     uint16_t *palette = spritePaletteFor(screen);
     for (int i = 0; i < count; i++) // 16-bit CPU writes: no DMA, no cache issue
         palette[first + i] = colors[i];
+}
+
+void setSpriteExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+{
+    for (int i = 0; i < count && first + i < 256; i++)
+        extPalettes[int(screen)][palette][first + i] = colors[i];
+    extDirty[int(screen)] |= uint16_t(1u << palette);
 }
 
 void setBackdrop(Screen screen, uint16_t color) { bgPaletteFor(screen)[0] = color; }
@@ -210,9 +266,10 @@ void present(const DisplayState &state)
             const OamEntry &e = s.sprites[i];
             // OAM stores x in 9 bits and y in 8 bits; negative values wrap,
             // which is how the hardware shows sprites partly off the top/left.
-            oamSet(oam, i, e.x & 0x1FF, e.y & 0xFF, SPRITE_PRIORITY, 0, spriteSize(e.width, e.height),
-                   SpriteColorFormat_256Color, oamGetGfxPtr(oam, e.tiles.value),
-                   e.matrix, e.doubleSize, false, false, false, false);
+            oamSet(oam, i, e.x & 0x1FF, e.y & 0xFF, SPRITE_PRIORITY, e.palette, spriteSize(e.width, e.height),
+                   e.format == SpriteFormat::Bpp4 ? SpriteColorFormat_16Color : SpriteColorFormat_256Color,
+                   spriteGfxFor(screen) + e.tiles.value * SPRITE_BLOCK_BYTES, e.matrix, e.doubleSize, false,
+                   false, false, false);
         }
 
         // Hide the rest. (Careful: oamClear's count 0 means "all", not "none".)
@@ -235,6 +292,7 @@ void present(const DisplayState &state)
     swiWaitForVBlank();
     oamUpdate(&oamMain);
     oamUpdate(&oamSub);
+    copyExtPalettes();
     for (int s = 0; s < SCREEN_COUNT; s++)
     {
         // Label strips drawn this frame first, then the maps that point at them.

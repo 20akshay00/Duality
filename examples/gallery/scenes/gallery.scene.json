@@ -1,0 +1,68 @@
+{
+  // Imported art (docs/art.html). Textures are named by their path under art/.
+  // Top screen: 4bpp textures (15 colours or fewer), each with a 16-colour palette.
+  // Bottom screen (world y 256..447): 8bpp textures with extended palettes, and a
+  // procedural texture in the shared palette (extended palette 0).
+  "nodes": [
+    { "name": "gallery", "type": "Gallery",
+      "props": { "spinner": "robot", "topSlots": "topSlots", "bottomSlots": "bottomSlots" } },
+
+    { "name": "title", "type": "Label", "parent": ".",
+      "props": { "text": "4bpp: 16 colours", "position": [6, 4], "color": "#ffe070" } },
+
+    { "name": "robot", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "characters/robot", "position": [36, 52] } },
+    { "name": "robotAnim", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "characters/robot_anim", "position": [86, 52] } },
+    { "name": "bot", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "characters/bot", "position": [136, 52] } },
+    { "name": "crosshair", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "ui/crosshair", "position": [184, 52] } },
+    { "name": "enemy", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "radar/enemy", "position": [228, 52] } },
+
+    { "name": "l1", "type": "Label", "parent": ".",
+      "props": { "text": "robot", "font": "ark10", "align": "Center", "position": [36, 74] } },
+    { "name": "l2", "type": "Label", "parent": ".",
+      "props": { "text": "robot_anim", "font": "ark10", "align": "Center", "position": [86, 74] } },
+    { "name": "l3", "type": "Label", "parent": ".",
+      "props": { "text": "bot (14)", "font": "ark10", "align": "Center", "position": [136, 74] } },
+    { "name": "l4", "type": "Label", "parent": ".",
+      "props": { "text": "cross", "font": "ark10", "align": "Center", "position": [184, 74] } },
+    { "name": "l5", "type": "Label", "parent": ".",
+      "props": { "text": "enemy", "font": "ark10", "align": "Center", "position": [228, 74] } },
+
+    { "name": "disciple", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "characters/disciple", "position": [36, 122] } },
+    { "name": "master", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "characters/master", "position": [76, 122] } },
+    { "name": "base", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "radar/base", "position": [176, 120] } },
+    { "name": "l6", "type": "Label", "parent": ".",
+      "props": { "text": "16x16", "font": "ark10", "align": "Center", "position": [56, 136] } },
+    { "name": "l7", "type": "Label", "parent": ".",
+      "props": { "text": "42x43 in 64x64", "font": "ark10", "align": "Center", "position": [176, 156] } },
+
+    { "name": "topSlots", "type": "Label", "parent": ".",
+      "props": { "text": "", "font": "ark10", "position": [6, 176], "color": "#a0c8ff" } },
+
+    { "name": "title2", "type": "Label", "parent": ".",
+      "props": { "text": "8bpp: extended palettes", "position": [6, 260], "color": "#ffe070" } },
+    { "name": "escape", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "scenes/escape", "screens": "Bottom", "position": [68, 334] } },
+    { "name": "terminal", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "scenes/terminal", "screens": "Bottom", "position": [188, 334] } },
+    { "name": "l8", "type": "Label", "parent": ".",
+      "props": { "text": "escape (31)", "font": "ark10", "align": "Center", "position": [68, 370] } },
+    { "name": "l9", "type": "Label", "parent": ".",
+      "props": { "text": "terminal (46)", "font": "ark10", "align": "Center", "position": [188, 370] } },
+
+    { "name": "checker", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "checker", "screens": "Bottom", "position": [128, 400] } },
+    { "name": "l10", "type": "Label", "parent": ".",
+      "props": { "text": "procedural (palette 0)", "font": "ark10", "align": "Center", "position": [128, 412] } },
+
+    { "name": "bottomSlots", "type": "Label", "parent": ".",
+      "props": { "text": "", "font": "ark10", "position": [6, 432], "color": "#a0c8ff" } }
+  ]
+}

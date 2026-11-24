@@ -168,8 +168,10 @@ struct PathRef
 class Converter
 {
 public:
-    Converter(const std::vector<std::string> &sceneNames, const std::vector<std::string> &fontNames)
-        : sceneNames_(sceneNames), fontNames_(fontNames.empty() ? compiledFontNames() : fontNames)
+    Converter(const std::vector<std::string> &sceneNames, const std::vector<std::string> &fontNames,
+              const std::vector<std::string> &artNames)
+        : sceneNames_(sceneNames), fontNames_(fontNames.empty() ? compiledFontNames() : fontNames),
+          artNames_(artNames)
     {
     }
 
@@ -396,11 +398,19 @@ private:
         }
         case PropType::Texture:
         {
-            const Texture *t = v.is_string() ? Texture::find(v.get<std::string>().c_str()) : nullptr;
-            if (!t || v.get<std::string>() != t->name())
-                return error(at, "unknown texture " + v.dump() +
-                                     (v.is_string() ? suggest(v.get<std::string>(), textureNames()) : ""));
-            writer_.setTexture(node, p.name, t->name());
+            // A texture compiled into this program (procedural, in the game's code), or
+            // one of the game's imported textures (art/, compiled into the game itself).
+            const std::string name = v.is_string() ? v.get<std::string>() : "";
+            const Texture *t = v.is_string() ? Texture::find(name.c_str()) : nullptr;
+            const bool known = (t && name == t->name()) ||
+                               std::find(artNames_.begin(), artNames_.end(), name) != artNames_.end();
+            if (!known)
+            {
+                std::vector<std::string> all = textureNames();
+                all.insert(all.end(), artNames_.begin(), artNames_.end());
+                return error(at, "unknown texture " + v.dump() + (v.is_string() ? suggest(name, all) : ""));
+            }
+            writer_.setTexture(node, p.name, name.c_str());
             return;
         }
         case PropType::NodePath:
@@ -553,6 +563,7 @@ private:
 
     const std::vector<std::string> &sceneNames_; // every scene in the game (empty: not checked)
     std::vector<std::string> fontNames_;         // every font in the game
+    const std::vector<std::string> &artNames_;   // the game's imported textures
     ConvertResult result_;
     SceneWriter writer_;
     std::map<std::string, int> paths_; // absolute path -> writer index (-1: broken node)
@@ -647,9 +658,9 @@ json defaultValue(const Property &p, const Node &node)
 } // namespace
 
 ConvertResult convertScene(const std::string &text, const std::vector<std::string> &sceneNames,
-                           const std::vector<std::string> &fontNames)
+                           const std::vector<std::string> &fontNames, const std::vector<std::string> &artNames)
 {
-    return Converter(sceneNames, fontNames).run(text);
+    return Converter(sceneNames, fontNames, artNames).run(text);
 }
 
 bool parseColor(const std::string &text, uint16_t &rgb15)

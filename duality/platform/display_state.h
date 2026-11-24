@@ -22,8 +22,37 @@ constexpr int SCREEN_COUNT = 2;
 constexpr int MAX_SPRITES = 128; // OAM entries per screen
 constexpr int MAX_MATRICES = 32; // affine matrices per screen
 
-// Where a texture's tiles live in one screen's sprite VRAM. Opaque: only the
-// platform layer interprets the value.
+// How a sprite's pixels are stored (docs/art.html, section 2):
+//   Bpp8: one byte per pixel, a palette index 0-255; the colours come from one of
+//         the screen's 16 extended palettes of 256 colours.
+//   Bpp4: two pixels per byte (the left one in the low nibble), indices 0-15; the
+//         colours come from one of the 16 palettes of 16 in the normal sprite palette.
+// Index 0 is transparent in both.
+enum class SpriteFormat : uint8_t
+{
+    Bpp8 = 0,
+    Bpp4 = 1,
+};
+
+// Sprite VRAM: 128 KB per screen, allocated in blocks of 128 bytes (1D mapping
+// with 128-byte granularity: an OAM tile number counts these blocks).
+constexpr int SPRITE_VRAM_BYTES = 128 * 1024;
+constexpr int SPRITE_BLOCK_BYTES = 128;
+constexpr int SPRITE_BLOCKS = SPRITE_VRAM_BYTES / SPRITE_BLOCK_BYTES;
+
+// Bytes of one width x height image, and the blocks it occupies (each frame of
+// a texture starts on a block of its own).
+constexpr int spriteBytes(int width, int height, SpriteFormat format)
+{
+    return format == SpriteFormat::Bpp4 ? width * height / 2 : width * height;
+}
+constexpr int spriteBlocks(int width, int height, SpriteFormat format)
+{
+    return (spriteBytes(width, height, format) + SPRITE_BLOCK_BYTES - 1) / SPRITE_BLOCK_BYTES;
+}
+
+// Where a texture's tiles live in one screen's sprite VRAM: the first block.
+// Frame i of a texture starts at value + i * spriteBlocks(...).
 struct TileHandle
 {
     int32_t value = -1;
@@ -37,7 +66,9 @@ struct OamEntry
     uint8_t width = 0, height = 0;  // texture size in pixels (a legal hardware sprite size)
     int8_t matrix = -1;             // affine matrix index, or -1 for none
     bool doubleSize = false;        // box is 2x the texture size (only with a matrix)
-    TileHandle tiles;
+    SpriteFormat format = SpriteFormat::Bpp8;
+    uint8_t palette = 0;            // 0-15: which palette of the format's 16 (see SpriteFormat)
+    TileHandle tiles;               // the frame shown: its first block
 };
 
 // Screen -> texture mapping, fx8 raw (256 = 1.0): for a screen pixel at offset

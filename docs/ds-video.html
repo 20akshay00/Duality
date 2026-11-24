@@ -74,6 +74,7 @@ th { color: var(--muted); font-weight: 600; }
 .bank.used-top { background: #3d6be0; color: #fff; }
 .bank.used-bot { background: #c0632a; color: #fff; }
 .bank.used-con { background: #7b8494; color: #fff; }
+.bank.used-pal { background: #8a6d12; color: #fff; }
 #bankInfo { min-height: 92px; }
 
 /* --- Section 3: simulator --- */
@@ -165,7 +166,8 @@ twice, and why <code>Texture</code> keeps its reference counts per screen.</p>
     <div class="screenbox">top screen, 256 &times; 192</div>
     <div class="mem"><b>OAM</b> &nbsp;<span class="mono">0x07000000</span>, 1 KB<br>128 sprite entries &times; 8 bytes; 32 affine matrices hidden inside them (section 6).</div>
     <div class="mem"><b>Sprite VRAM</b> &nbsp;<span class="mono">0x06400000</span><br>Whatever VRAM bank is mapped there. We map <b>bank A</b>: 128 KB of sprite images.</div>
-    <div class="mem"><b>Sprite palette</b> &nbsp;<span class="mono">0x05000200</span>, 512 bytes<br>256 colours &times; 16 bits (5 bits per channel). Index 0 = transparent.</div>
+    <div class="mem"><b>Sprite palette</b> &nbsp;<span class="mono">0x05000200</span>, 512 bytes<br>256 colours &times; 16 bits (5 bits per channel), used by 4bpp sprites as 16 palettes of 16. Index 0 = transparent.</div>
+    <div class="mem"><b>Extended sprite palettes</b> &nbsp;<b>bank F</b><br>16 palettes of 256 colours for 8bpp sprites (<a href="art.html">art.html</a>). Palette 0 is the shared one of procedural textures.</div>
     <div class="mem"><b>BG palette[0]</b> &nbsp;<span class="mono">0x05000000</span><br>The backdrop colour behind everything (<code>setBackdrop</code>).</div>
     <div class="mem"><b>Background VRAM</b> &nbsp;<span class="mono">0x06000000</span><br><b>Bank B</b>: tiles and maps of the text layers (<a href="text.html">text.html</a>).</div>
   </div>
@@ -174,7 +176,8 @@ twice, and why <code>Texture</code> keeps its reference counts per screen.</p>
     <div class="screenbox">bottom screen (touch), 256 &times; 192</div>
     <div class="mem"><b>OAM</b> &nbsp;<span class="mono">0x07000400</span>, 1 KB<br>Its own 128 sprites and 32 matrices.</div>
     <div class="mem"><b>Sprite VRAM</b> &nbsp;<span class="mono">0x06600000</span><br>We map <b>bank D</b>: 128 KB.</div>
-    <div class="mem"><b>Sprite palette</b> &nbsp;<span class="mono">0x05000600</span>, 512 bytes<br>Separate colours; <code>render::setPalette</code> writes the same ones to both.</div>
+    <div class="mem"><b>Sprite palette</b> &nbsp;<span class="mono">0x05000600</span>, 512 bytes<br>Separate colours: palette slots are taken per screen.</div>
+    <div class="mem"><b>Extended sprite palettes</b> &nbsp;<b>bank I</b><br>As bank F, for the bottom screen; <code>render::setPalette</code> writes palette 0 of both.</div>
     <div class="mem"><b>Background VRAM</b> &nbsp;<span class="mono">0x06200000</span><br><b>Bank C</b>: tiles and maps of the text layers, including debug text (<a href="text.html">text.html</a>).</div>
   </div>
 </div>
@@ -187,13 +190,14 @@ node tree, <code>DisplayState</code>, the scratch buffers.</p>
 <p>The DS has 656 KB of VRAM split into nine banks, A&ndash;I. A bank does nothing until the program
 <i>maps</i> it to a job (main sprites, sub background, 3D textures, &hellip;) by writing a control register;
 libnds wraps this as <code>vramSetBankA(VRAM_A_MAIN_SPRITE)</code> etc. Each bank only supports some jobs.
-<code>platform::init()</code> makes four assignments. Click a bank.</p>
+<code>platform::init()</code> makes six assignments. Click a bank.</p>
 <div class="panel">
   <div class="banks" id="bankStrip"></div>
   <div class="legend">
     <span><span class="sw" style="background:#3d6be0"></span>top-screen sprites (ours)</span>
     <span><span class="sw" style="background:#c0632a"></span>bottom-screen sprites (ours)</span>
     <span><span class="sw" style="background:#7b8494"></span>backgrounds: text layers (ours)</span>
+    <span><span class="sw" style="background:#8a6d12"></span>extended sprite palettes (ours)</span>
     <span><span class="sw" style="background:var(--free);border:1px solid var(--line)"></span>unassigned (free for later: backgrounds, 3D, extended palettes)</span>
   </div>
   <div id="bankInfo" class="small"></div>
@@ -207,8 +211,9 @@ The choice lives in one function, <code>platform::init()</code> in <code>duality
 <p>Below, each grid is one 128 KB sprite bank, drawn as 1024 cells of 128 bytes (the allocation unit:
 we use <i>1D mapping with 128-byte granularity</i>, because OAM's 10-bit tile field &times; 128 bytes reaches all 128 KB).
 A 32&times;32 texture at 8 bits per pixel is 1024 bytes = 8 cells. Toggle nodes in and out of the tree and
-watch <code>Texture::acquire</code> / <code>release</code> work. The allocator here is first-fit, like libnds'
-<code>oamAllocateGfx</code>.</p>
+watch <code>Texture::acquire</code> / <code>release</code> work. The allocator is first fit: the engine's own
+<code>BlockAllocator</code>, the same on the DS and the PC (it replaced libnds' <code>oamAllocateGfx</code> so that all
+frames of an animated texture sit in one run). A 4bpp texture takes half the cells (<a href="art.html">art.html</a>).</p>
 <div class="sim">
   <div class="panel">
     <h3 style="margin-top:0">Scene tree (sprites)</h3>
@@ -290,7 +295,7 @@ the PC unit tests.</p>
     <div class="arrow">&rarr;</div>
     <div class="step render"><span class="who">Texture::toTiles</span>reorder rows &rarr; 8&times;8 tiles into <code>tileBuffer</code></div>
     <div class="arrow">&rarr;</div>
-    <div class="step platform"><span class="who">platform::uploadTiles</span><code>oamAllocateGfx</code> finds space; <code>DC_FlushRange</code> + <code>dmaCopy</code></div>
+    <div class="step platform"><span class="who">platform::uploadTiles</span><code>BlockAllocator</code> finds a run of blocks; <code>DC_FlushRange</code> + <code>dmaCopy</code>, one frame per block start</div>
     <div class="arrow">&rarr;</div>
     <div class="step hw"><span class="who">bank A / D</span>pixels in VRAM; offset returned as a <code>TileHandle</code>, stored in <code>tiles_[s]</code></div>
   </div>
@@ -323,11 +328,11 @@ the PC unit tests.</p>
   <div class="flow">
     <div class="step"><span class="who">game: ready()</span><code>render::setPalette(1, PALETTE, 4)</code></div>
     <div class="arrow">&rarr;</div>
-    <div class="step render"><span class="who">render::setPalette</span>same colours for both screens</div>
+    <div class="step render"><span class="who">render::setPalette</span>the shared palette (procedural textures): extended palette 0, both screens</div>
     <div class="arrow">&rarr;</div>
-    <div class="step platform"><span class="who">platform::setSpritePalette</span>16-bit CPU writes (no DMA, so no cache issue)</div>
+    <div class="step platform"><span class="who">platform::setSpriteExtPalette</span>into a RAM copy; marked changed</div>
     <div class="arrow">&rarr;</div>
-    <div class="step hw"><span class="who">palette RAM</span>main and sub sprite palettes</div>
+    <div class="step hw"><span class="who">present(), in VBlank</span>bank F / I mapped to the CPU, 16-bit writes, mapped back</div>
   </div>
 </div>
 
@@ -357,7 +362,8 @@ fields are on the right.</p>
       <tr><td><code>doubleSize</code></td><td>attr0 bit 9</td></tr>
       <tr><td><code>width</code>, <code>height</code></td><td>shape (attr0 14&ndash;15) + size (attr1 14&ndash;15)</td></tr>
       <tr><td><code>tiles</code> (TileHandle)</td><td>attr2 bits 0&ndash;9: offset in 128-byte units</td></tr>
-      <tr><td>(always 256-colour)</td><td>attr0 bit 13</td></tr>
+      <tr><td><code>format</code></td><td>attr0 bit 13: 0 = 16 colours (4bpp), 1 = 256 colours (8bpp)</td></tr>
+      <tr><td><code>palette</code></td><td>attr2 bits 12&ndash;15: which of 16 palettes (4bpp: in palette RAM; 8bpp: an extended palette)</td></tr>
     </table>
     <h3>Where the 32 matrices live</h3>
     <div class="oamgrid" id="oamGrid"></div>
@@ -405,10 +411,12 @@ const BANKS = [
   { id: "D", kb: 128, cls: "used-bot", use: "Sub engine sprites (bottom screen)", call: "vramSetBankD(VRAM_D_SUB_SPRITE)",
     can: "main BG, sub sprites, 3D textures, ARM7 memory, LCDC. The only 128 KB bank the sub engine can use for sprites." },
   { id: "E", kb: 64, cls: "unused", use: "Unassigned", can: "main BG, main sprites, 3D texture palettes, main BG extended palettes" },
-  { id: "F", kb: 16, cls: "unused", use: "Unassigned", can: "main BG/sprites, texture palettes, main extended palettes" },
+  { id: "F", kb: 16, cls: "used-pal", use: "Main engine extended sprite palettes: 16 x 256 colours for 8bpp sprites (8 KB used)", call: "vramSetBankF(VRAM_F_SPRITE_EXT_PALETTE)",
+    can: "main BG/sprites, texture palettes, main extended palettes. The CPU can't write it while it's mapped as palettes: present() maps it to LCDC during VBlank, copies the changed palettes, and maps it back." },
   { id: "G", kb: 16, cls: "unused", use: "Unassigned", can: "main BG/sprites, texture palettes, main extended palettes" },
   { id: "H", kb: 32, cls: "unused", use: "Unassigned", can: "sub BG, sub BG extended palettes" },
-  { id: "I", kb: 16, cls: "unused", use: "Unassigned", can: "sub BG, sub sprites, sub sprite extended palettes (16 palettes of 256 colours)" },
+  { id: "I", kb: 16, cls: "used-pal", use: "Sub engine extended sprite palettes (8 KB used)", call: "vramSetBankI(VRAM_I_SUB_SPRITE_EXT_PALETTE)",
+    can: "sub BG, sub sprites, sub sprite extended palettes (16 palettes of 256 colours). Written like bank F." },
 ];
 (function () {
   const el = document.getElementById("bankStrip"), info = document.getElementById("bankInfo");

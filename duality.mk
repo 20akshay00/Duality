@@ -9,6 +9,7 @@
 #   GAME_ICON     := icon.bmp         # optional, 32x32 BMP; defaults to duality's icon
 #   SOURCEDIRS    := source           # game code, searched recursively (default: source)
 #   START_SCENE   := level1           # the scene the game starts in (optional with one scene)
+#   ARTDIR        := art              # imported art, searched recursively (default: art)
 #   DUALITY       := ../duality       # path to this repository
 #   include $(DUALITY)/duality.mk
 #
@@ -16,6 +17,9 @@
 # small PC program built from the engine and the game's own code (so it knows
 # the game's node types), into build/scenes.cpp, which is compiled into the ROM.
 # `build START_SCENE=level3` overrides the start scene for one build.
+# Art: every .aseprite / .ase / .png under ARTDIR (any depth) becomes a texture
+# named by its path there ("characters/robot"), converted by dlscene into
+# build/art.cpp (docs/art.html).
 # The engine provides main(); games don't write one.
 #
 # Engine sources are compiled as part of every game's build (not as a prebuilt
@@ -79,6 +83,7 @@ SCENES      := $(sort $(wildcard $(SCENEDIR)/*.scene.json))
 # Fonts: the engine's (fonts/ in duality) and the game's own (FONTDIR), docs/text.html.
 FONTDIR     ?= fonts
 FONTS       := $(sort $(wildcard $(DUALITY)/fonts/*.font.json)) $(sort $(wildcard $(FONTDIR)/*.font.json))
+ARTDIR      ?= art
 
 ifneq ($(MAKECMDGOALS),clean)
 ifeq ($(strip $(SCENES)),)
@@ -100,8 +105,10 @@ SCENES_CPP := $(BUILDDIR)/scenes.cpp
 SCENES_OBJ := $(BUILDDIR)/scenes.cpp.o
 FONTS_CPP  := $(BUILDDIR)/fonts.cpp
 FONTS_OBJ  := $(BUILDDIR)/fonts.cpp.o
+ART_CPP    := $(BUILDDIR)/art.cpp
+ART_OBJ    := $(BUILDDIR)/art.cpp.o
 
-OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ)
+OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ)
 DEPS := $(OBJS:.o=.d) $(HOST_OBJS:.o=.d)
 
 # --- Flags --------------------------------------------------------------------------
@@ -184,10 +191,11 @@ $(DLSCENE): $(HOST_OBJS)
 # Runs on every build (it takes a moment): it rewrites scenes.cpp only when the
 # result changes, so edited scenes or a different START_SCENE recompile it and
 # nothing else does.
-# (The fonts are passed too: Font properties are checked against their names.)
+# (The fonts and the art folder are passed too: Font and Texture properties are
+# checked against their names.)
 $(SCENES_CPP): $(DLSCENE) FORCE
 	@echo "  DLSCENE $(SCENES)"
-	$(V)$(DLSCENE) --out $@ --registry $(BUILDDIR)/registry.json \
+	$(V)$(DLSCENE) --out $@ --registry $(BUILDDIR)/registry.json --art-root "$(ARTDIR)" \
 	    $(if $(strip $(START_SCENE)),--start $(START_SCENE)) $(SCENES) $(FONTS)
 
 $(SCENES_OBJ): $(SCENES_CPP)
@@ -200,6 +208,16 @@ $(FONTS_CPP): $(DLSCENE) FORCE
 	$(V)$(DLSCENE) --fonts-out $@ $(FONTS)
 
 $(FONTS_OBJ): $(FONTS_CPP)
+	@echo "  CXX     $<"
+	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+
+# Art: every image under ARTDIR baked into one generated .cpp, rewritten only when it
+# changes. dlscene finds the files itself (folders may be nested, names may have spaces).
+$(ART_CPP): $(DLSCENE) FORCE
+	@echo "  DLART   $(ARTDIR)/"
+	$(V)$(DLSCENE) --art-out $@ --art-root "$(ARTDIR)"
+
+$(ART_OBJ): $(ART_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 
@@ -229,9 +247,10 @@ PC_EXE         := $(PCDIR)/$(NAME)$(EXE_SUFFIX)
 PC_ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/platform/nds/*")
 PC_START_CPP   := $(PCDIR)/start_scene.cpp
 PC_FONTS_CPP   := $(PCDIR)/fonts.cpp
+PC_ART_CPP     := $(PCDIR)/art.cpp
 PC_OBJS        := $(patsubst %.cpp,$(PCDIR)/game/%.cpp.o,$(GAME_SRCS)) \
                   $(patsubst $(DUALITY)/%.cpp,$(PCDIR)/engine/%.cpp.o,$(PC_ENGINE_SRCS)) \
-                  $(PC_START_CPP).o $(PC_FONTS_CPP).o
+                  $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o
 
 ifeq ($(MAKECMDGOALS),pc)
     SDL_CFLAGS := $(shell pkg-config --cflags sdl3)
@@ -278,6 +297,16 @@ $(PC_FONTS_CPP): $(DLSCENE) FORCE
 	$(V)$(DLSCENE) --fonts-out $@ $(FONTS)
 
 $(PC_FONTS_CPP).o: $(PC_FONTS_CPP)
+	@echo "  PCCXX   $<"
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
+
+# The art, as for the DS (compiled in; art changes need a rebuild, unlike scenes).
+$(PC_ART_CPP): $(DLSCENE) FORCE
+	@echo "  DLART   $(ARTDIR)/"
+	@mkdir -p $(@D)
+	$(V)$(DLSCENE) --art-out $@ --art-root "$(ARTDIR)"
+
+$(PC_ART_CPP).o: $(PC_ART_CPP)
 	@echo "  PCCXX   $<"
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
 

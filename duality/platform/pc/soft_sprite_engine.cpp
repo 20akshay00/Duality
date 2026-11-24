@@ -25,55 +25,43 @@ uint32_t SoftSpriteEngine::toArgb(uint16_t color)
 
 // --- VRAM -----------------------------------------------------------------------------
 
-TileHandle SoftSpriteEngine::upload(Screen screen, const uint8_t *tiledPixels, int width, int height)
+TileHandle SoftSpriteEngine::upload(Screen screen, const uint8_t *tiles, int width, int height,
+                                    SpriteFormat format, int frames)
 {
     ScreenMemory &m = screens_[int(screen)];
-    const int bytes = width * height; // 8 bits per pixel
-    const int need = (bytes + BLOCK_BYTES - 1) / BLOCK_BYTES;
-    const int blocks = int(m.used.size());
-
-    // First fit: the lowest run of free blocks that is long enough.
-    for (int start = 0; start + need <= blocks; start++)
-    {
-        int run = 0;
-        while (run < need && !m.used[size_t(start + run)])
-            run++;
-        if (run < need)
-        {
-            start += run; // skip past the used block that ended the run
-            continue;
-        }
-        for (int i = 0; i < need; i++)
-            m.used[size_t(start + i)] = 1;
-        m.runLength[size_t(start)] = uint16_t(need);
-        std::memcpy(m.vram.data() + size_t(start) * BLOCK_BYTES, tiledPixels, size_t(bytes));
-        return TileHandle{start};
-    }
-    DL_PANIC("sprite VRAM full (%s screen): can't fit %dx%d", screen == Screen::Top ? "top" : "bottom",
-             width, height);
+    const int blocks = spriteBlocks(width, height, format), bytes = spriteBytes(width, height, format);
+    const int first = m.blocks.allocate(blocks * frames);
+    if (first < 0)
+        DL_PANIC("sprite VRAM full (%s screen): can't fit %d frame%s of %dx%d (%d of %d KB in use)",
+                 screen == Screen::Top ? "top" : "bottom", frames, frames == 1 ? "" : "s", width, height,
+                 m.blocks.used() * SPRITE_BLOCK_BYTES / 1024, SPRITE_VRAM_BYTES / 1024);
+    for (int f = 0; f < frames; f++) // each frame starts on a block of its own
+        std::memcpy(m.vram.data() + size_t(first + f * blocks) * SPRITE_BLOCK_BYTES, tiles + size_t(f) * size_t(bytes),
+                    size_t(bytes));
+    return TileHandle{first};
 }
 
 void SoftSpriteEngine::free(Screen screen, TileHandle tiles)
 {
-    ScreenMemory &m = screens_[int(screen)];
-    DL_ASSERT(tiles.valid() && m.runLength[size_t(tiles.value)] > 0, "freeTiles: not an allocated block");
-    for (int i = 0; i < m.runLength[size_t(tiles.value)]; i++)
-        m.used[size_t(tiles.value + i)] = 0;
-    m.runLength[size_t(tiles.value)] = 0;
+    const bool freed = screens_[int(screen)].blocks.free(tiles.value);
+    DL_ASSERT(freed, "freeTiles: not an allocated block");
 }
 
 int SoftSpriteEngine::vramBytesUsed(Screen screen) const
 {
-    int used = 0;
-    for (uint8_t u : screens_[int(screen)].used)
-        used += u;
-    return used * BLOCK_BYTES;
+    return screens_[int(screen)].blocks.used() * SPRITE_BLOCK_BYTES;
 }
 
 void SoftSpriteEngine::setPalette(Screen screen, int first, const uint16_t *colors, int count)
 {
     for (int i = 0; i < count && first + i < 256; i++)
         screens_[int(screen)].palette[first + i] = colors[i];
+}
+
+void SoftSpriteEngine::setExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+{
+    for (int i = 0; i < count && first + i < 256; i++)
+        screens_[int(screen)].extPalette[palette][first + i] = colors[i];
 }
 
 void SoftSpriteEngine::setBackdrop(Screen screen, uint16_t color) { screens_[int(screen)].bgPalette[0] = color; }
@@ -164,8 +152,11 @@ void SoftSpriteEngine::drawSprite(const OamEntry &e, const AffineMatrix *m, cons
     const int boxW = m && e.doubleSize ? 2 * w : w; // the area the hardware scans
     const int boxH = m && e.doubleSize ? 2 * h : h;
     const int x0 = e.x & 0x1FF, y0 = e.y & 0xFF;    // OAM keeps 9 bits of x and 8 of y
-    const uint8_t *tiles = memory.vram.data() + size_t(e.tiles.value) * BLOCK_BYTES;
+    const uint8_t *tiles = memory.vram.data() + size_t(e.tiles.value) * SPRITE_BLOCK_BYTES;
     const int tilesPerRow = w / 8;
+    const bool four = e.format == SpriteFormat::Bpp4;
+    // 4bpp: palette e.palette of the normal palette memory; 8bpp: extended palette e.palette.
+    const uint16_t *palette = four ? memory.palette + (e.palette & 15) * 16 : memory.extPalette[e.palette & 15];
 
     for (int r = 0; r < boxH; r++)
     {
@@ -188,10 +179,18 @@ void SoftSpriteEngine::drawSprite(const OamEntry &e, const AffineMatrix *m, cons
                 if (tx < 0 || tx >= w || ty < 0 || ty >= h)
                     continue;
             }
-            const uint8_t index = tiles[((ty / 8) * tilesPerRow + tx / 8) * 64 + (ty % 8) * 8 + tx % 8];
+            const int tile = (ty / 8) * tilesPerRow + tx / 8, inTile = (ty % 8) * 8 + tx % 8;
+            int index;
+            if (four) // two pixels per byte, the left one in the low nibble
+            {
+                const uint8_t pair = tiles[tile * 32 + inTile / 2];
+                index = inTile % 2 ? pair >> 4 : pair & 15;
+            }
+            else
+                index = tiles[tile * 64 + inTile];
             if (index == 0)
                 continue; // transparent
-            out[sy * WIDTH + sx] = toArgb(memory.palette[index]);
+            out[sy * WIDTH + sx] = toArgb(palette[index]);
             covered[sy * WIDTH + sx] = true;
         }
     }

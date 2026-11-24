@@ -1,0 +1,57 @@
+// Gallery: imported art (phase 6, docs/art.html).
+//
+// The textures come from art/ (Aseprite files, in subfolders), converted
+// at build time; scenes/gallery.scene.json places them. Small sprites with few
+// colours become 4bpp (top screen); detailed ones 8bpp with an extended palette
+// (bottom screen). One procedural texture (drawn below) shows that the shared
+// palette (extended palette 0) still works next to them.
+//
+// The robot spins: 4bpp sprites go through the affine hardware like 8bpp ones.
+// The labels at the bottom count the palette slots in use on each screen.
+
+#include "duality/core/color.h"
+#include "duality/render/renderer.h"
+#include "duality/render/sprite_palettes.h"
+#include "duality/render/texture.h"
+#include "duality/scene/label.h"
+#include "duality/scene/node_ref.h"
+#include "duality/scene/sprite2d.h"
+
+// A procedural texture: a 16x16 checkerboard in the shared palette's colours 1 and 2.
+void drawChecker(Canvas &c)
+{
+    for (int y = 0; y < 16; y++)
+        for (int x = 0; x < 16; x++)
+            c.set(x, y, ((x / 4) + (y / 4)) % 2 ? 1 : 2);
+}
+
+Texture checker = Texture::procedural("checker", 16, 16, drawChecker);
+
+class Gallery : public Node2D
+{
+    DL_NODE(Gallery, Node2D)
+
+public:
+    NodeRef<Node2D> spinner;      // turns slowly
+    NodeRef<Label> topSlots, bottomSlots;
+
+    void ready() override
+    {
+        const uint16_t shared[] = {rgb15(31, 24, 6), rgb15(8, 12, 22)};
+        render::setPalette(1, shared, 2); // the shared palette: extended palette 0
+        render::setBackdrop(rgb15(6, 7, 10));
+    }
+
+    void process() override
+    {
+        spinner->rotation += 96;
+        // Palette slots in use (4bpp of 16, 8bpp of 15), per screen.
+        topSlots->format("palettes: 4bpp %d/16, 8bpp %d/15", sprite_palettes::used(Screen::Top, SpriteFormat::Bpp4),
+                         sprite_palettes::used(Screen::Top, SpriteFormat::Bpp8));
+        bottomSlots->format("palettes: 4bpp %d/16, 8bpp %d/15",
+                            sprite_palettes::used(Screen::Bottom, SpriteFormat::Bpp4),
+                            sprite_palettes::used(Screen::Bottom, SpriteFormat::Bpp8));
+    }
+};
+
+DL_TYPE(Gallery, DL_FIELD(spinner), DL_FIELD(topSlots), DL_FIELD(bottomSlots));

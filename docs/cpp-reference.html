@@ -349,11 +349,22 @@ a.action = [&] { root.removeChild(b); };              // (tests) runs later, ins
           [](const Item &a, const Item &b) { return a.sortKey > b.sortKey; }); // descending
 sun.scale.x = std::clamp(sun.scale.x, 0.25_fx, 2_fx);`,
     where: ["duality/render/renderer.cpp", "examples/node_tree/source/demo.cpp"] },
+  { name: "std::stable_sort and erase-unique", since: "C++98", cat: "Types and syntax",
+    summary: "std::stable_sort sorts like std::sort but keeps the original order of elements that compare equal (cels of one layer stay in file order). To remove duplicates from a vector: sort it, then std::unique moves the unique elements to the front and returns where the leftovers start, and erase cuts them off. The art converter builds each texture's sorted palette this way.",
+    julia: "Like sort!(v; alg=MergeSort) (stable) and unique!(sort!(v)).",
+    code: `std::sort(palette.begin(), palette.end());
+palette.erase(std::unique(palette.begin(), palette.end()), palette.end()); // sorted, no duplicates
+std::stable_sort(cels.begin(), cels.end(), [](auto *a, auto *b) { return a->layer < b->layer; });`,
+    where: ["duality/tools/art_converter.cpp"] },
   { name: "try / catch / throw", since: "C++98", cat: "Types and syntax",
-    summary: "Exceptions. `throw` jumps out of the current function to the nearest matching `catch`. The DS build turns exceptions off (-fno-exceptions: smaller and faster), so the engine never uses them; only the PC test build does, to turn a panic into something a test can observe.",
+    summary: "Exceptions. `throw` jumps out of the current function to the nearest matching `catch`. The DS build turns exceptions off (-fno-exceptions: smaller and faster), so the engine never uses them. PC-only code does: the test build turns a panic into something a test can observe, and the art converter turns a failed check inside the Aseprite reader into an error message for that one file instead of a crash.",
     code: `try { memory.alloc(32, 1); }
-catch (const test::Panic &) { panicked = true; }`,
-    where: ["tests/check.h", "tests/host_platform.cpp"] },
+catch (const test::Panic &) { panicked = true; }
+
+#define CUTE_ASEPRITE_ASSERT(x) do { if (!(x)) throw std::runtime_error("failed check: " #x); } while (0)
+try { ase = cute_aseprite_load_from_memory(data, size, nullptr); }
+catch (const std::exception &e) { errors.push_back(path + ": error: " + e.what()); }`,
+    where: ["tests/check.h", "tests/host_platform.cpp", "duality/tools/art_libraries.cpp", "duality/tools/art_converter.cpp"] },
   { name: "Function-local static", since: "C++98", cat: "Types and syntax",
     summary: "Refresher. A `static` variable inside a function is created the first time the function runs and then lives for the whole program. Useful when other static objects need it during startup, since it exists as soon as anyone asks for it.",
     code: `std::vector<TestCase> &registry() {
@@ -383,11 +394,34 @@ void (Sprite2D::*set)(Texture*) = &Sprite2D::setTexture;
 s.registrar = std::make_unique<scenes::Registrar>(s.data);   // freed with s`,
     where: ["duality/platform/pc/main.cpp"] },
   { name: "std::filesystem", since: "C++17", cat: "Types and syntax",
-    summary: "Portable paths and directory listing (Windows, Linux, macOS alike). The PC host lists scenes/*.scene.json with it.",
-    julia: "Like readdir / isdir / joinpath.",
+    summary: "Portable paths and directory listing (Windows, Linux, macOS alike). The PC host lists scenes/*.scene.json with it; the art converter walks art/ with recursive_directory_iterator (every subfolder) and names textures with lexically_relative (the path from one folder to another, without touching the disk) and generic_string ('/' separators even on Windows).",
+    julia: "Like readdir / walkdir / relpath / joinpath.",
     code: `for (const fs::directory_entry &entry : fs::directory_iterator(dir))
-    std::string file = entry.path().filename().string();`,
-    where: ["duality/platform/pc/main.cpp"] },
+    std::string file = entry.path().filename().string();
+
+for (const fs::directory_entry &e : fs::recursive_directory_iterator(root))   // art/ and all subfolders
+    ...
+fs::path rel = fs::path(path).lexically_relative(root);  // "art/characters/robot.aseprite" -> "characters/robot.aseprite"
+rel.replace_extension();                                 // -> "characters/robot"
+std::string name = rel.generic_string();`,
+    where: ["duality/platform/pc/main.cpp", "duality/tools/art_converter.cpp"] },
+  { name: "Single-header libraries (#define ..._IMPLEMENTATION)", since: "C / C++", cat: "Macros",
+    summary: "A common way to ship a small C/C++ library as one header: included normally it only declares; in exactly one .cpp you #define NAME_IMPLEMENTATION before including it, and that file also compiles the function bodies. Before the include you can #define the library's configuration macros (its assert, allocator, warning hook) to plug it into your program. cute_aseprite works this way; LodePNG is a .h/.cpp pair, and its .cpp is #included into the same file, so both third-party libraries compile in one place with their warnings silenced.",
+    code: `// duality/tools/art_libraries.cpp
+#define CUTE_ASEPRITE_ASSERT(x) do { if (!(x)) throw std::runtime_error("failed check: " #x); } while (0)
+#define CUTE_ASEPRITE_IMPLEMENTATION
+#include "third_party/cute_aseprite/cute_aseprite.h"   // declarations + bodies
+#include "third_party/lodepng/lodepng.cpp"            // a .cpp included like a header
+
+// everywhere else: declarations only
+#include "third_party/cute_aseprite/cute_aseprite.h"`,
+    where: ["duality/tools/art_libraries.cpp", "duality/tools/art_converter.cpp"] },
+  { name: "Reading a whole file (std::istreambuf_iterator)", since: "C++98", cat: "Types and syntax",
+    summary: "An iterator that reads characters from a stream's buffer; a string built from a pair of them holds the whole file, bytes unchanged (open the file with std::ios::binary so Windows doesn't translate line ends). The extra parentheses around the first argument stop C++ from reading the line as a function declaration (the 'most vexing parse').",
+    julia: "Like read(path) (bytes) or read(path, String).",
+    code: `std::ifstream in(path, std::ios::binary);
+std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());`,
+    where: ["duality/tools/art_converter.cpp"] },
   { name: "#pragma GCC diagnostic push / ignored / pop", since: "GCC", cat: "Macros",
     summary: "Turns one compiler warning (or error) off for a stretch of code only, then restores the previous settings. Used to include a vendored C header unmodified: C allows 0xFF in a char table, C++ calls it 'narrowing'. Clang understands the same pragmas.",
     code: `#pragma GCC diagnostic push

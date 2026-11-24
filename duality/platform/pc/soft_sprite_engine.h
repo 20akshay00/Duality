@@ -2,9 +2,11 @@
 // uses, so the PC host can draw exactly what the DS would. PC only.
 //
 // Per screen it keeps what the DS keeps in hardware:
-//   - sprite VRAM: 128 KB, allocated in 128-byte blocks (as with 1D/128 mapping),
-//     so "sprite VRAM full" happens at the same point as on the DS;
-//   - the 256-colour sprite palette;
+//   - sprite VRAM: 128 KB, allocated in 128-byte blocks (as with 1D/128 mapping)
+//     by the same BlockAllocator as the DS, so "sprite VRAM full" happens at the
+//     same point;
+//   - the normal sprite palette (256 entries; 16 palettes of 16 for 4bpp sprites)
+//     and the 16 extended palettes of 256 colours (8bpp sprites);
 //   - background tiles for each layer (4bpp) and the 16 x 16 background palette,
 //     whose entry 0 is the backdrop colour.
 // render() turns a DisplayState into two 256x192 images, following the 2D
@@ -18,6 +20,7 @@
 
 #pragma once
 
+#include "duality/core/memory/block_allocator.h"
 #include "duality/platform/display_state.h"
 
 #include <cstdint>
@@ -27,14 +30,14 @@ class SoftSpriteEngine
 {
 public:
     static constexpr int WIDTH = 256, HEIGHT = 192;
-    static constexpr int VRAM_BYTES = 128 * 1024;
-    static constexpr int BLOCK_BYTES = 128; // allocation unit; TileHandle = block index
     static constexpr int TEXT_COLS = 32, TEXT_ROWS = 24; // drawText's grid
 
     // --- VRAM and palettes (the platform:: functions forward here) ----------------
-    TileHandle upload(Screen screen, const uint8_t *tiledPixels, int width, int height);
+    TileHandle upload(Screen screen, const uint8_t *tiles, int width, int height, SpriteFormat format,
+                      int frames = 1);
     void free(Screen screen, TileHandle tiles);
-    void setPalette(Screen screen, int first, const uint16_t *colors, int count);
+    void setPalette(Screen screen, int first, const uint16_t *colors, int count); // normal palette memory
+    void setExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count);
     void setBackdrop(Screen screen, uint16_t color);
     int vramBytesUsed(Screen screen) const;
 
@@ -57,10 +60,10 @@ public:
 private:
     struct ScreenMemory
     {
-        std::vector<uint8_t> vram = std::vector<uint8_t>(VRAM_BYTES);
-        std::vector<uint16_t> runLength = std::vector<uint16_t>(VRAM_BYTES / BLOCK_BYTES); // blocks owned by an
-        std::vector<uint8_t> used = std::vector<uint8_t>(VRAM_BYTES / BLOCK_BYTES);       // upload starting here
-        uint16_t palette[256] = {};   // sprites
+        std::vector<uint8_t> vram = std::vector<uint8_t>(SPRITE_VRAM_BYTES);
+        BlockAllocator<SPRITE_BLOCKS> blocks;
+        uint16_t palette[256] = {};         // sprites: normal palette memory (4bpp)
+        uint16_t extPalette[16][256] = {};  // sprites: extended palettes (8bpp)
         uint16_t bgPalette[256] = {}; // backgrounds: 16 palettes of 16; [0] is the backdrop
         std::vector<uint8_t> bgTiles[BG_LAYERS] = {std::vector<uint8_t>(BG_TILES * BG_TILE_BYTES),
                                                    std::vector<uint8_t>(BG_TILES * BG_TILE_BYTES)};
