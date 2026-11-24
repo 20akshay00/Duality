@@ -76,6 +76,9 @@ HOST_CXX    ?= g++
 SCENEDIR    ?= scenes
 START_SCENE ?=
 SCENES      := $(sort $(wildcard $(SCENEDIR)/*.scene.json))
+# Fonts: the engine's (fonts/ in duality) and the game's own (FONTDIR), docs/text.html.
+FONTDIR     ?= fonts
+FONTS       := $(sort $(wildcard $(DUALITY)/fonts/*.font.json)) $(sort $(wildcard $(FONTDIR)/*.font.json))
 
 ifneq ($(MAKECMDGOALS),clean)
 ifeq ($(strip $(SCENES)),)
@@ -95,8 +98,10 @@ DLSCENE          := $(HOSTDIR)/dlscene.exe
 
 SCENES_CPP := $(BUILDDIR)/scenes.cpp
 SCENES_OBJ := $(BUILDDIR)/scenes.cpp.o
+FONTS_CPP  := $(BUILDDIR)/fonts.cpp
+FONTS_OBJ  := $(BUILDDIR)/fonts.cpp.o
 
-OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ)
+OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ)
 DEPS := $(OBJS:.o=.d) $(HOST_OBJS:.o=.d)
 
 # --- Flags --------------------------------------------------------------------------
@@ -179,12 +184,22 @@ $(DLSCENE): $(HOST_OBJS)
 # Runs on every build (it takes a moment): it rewrites scenes.cpp only when the
 # result changes, so edited scenes or a different START_SCENE recompile it and
 # nothing else does.
+# (The fonts are passed too: Font properties are checked against their names.)
 $(SCENES_CPP): $(DLSCENE) FORCE
 	@echo "  DLSCENE $(SCENES)"
 	$(V)$(DLSCENE) --out $@ --registry $(BUILDDIR)/registry.json \
-	    $(if $(strip $(START_SCENE)),--start $(START_SCENE)) $(SCENES)
+	    $(if $(strip $(START_SCENE)),--start $(START_SCENE)) $(SCENES) $(FONTS)
 
 $(SCENES_OBJ): $(SCENES_CPP)
+	@echo "  CXX     $<"
+	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+
+# Fonts: BDF files baked into one generated .cpp, rewritten only when it changes.
+$(FONTS_CPP): $(DLSCENE) FORCE
+	@echo "  DLFONT  $(notdir $(FONTS))"
+	$(V)$(DLSCENE) --fonts-out $@ $(FONTS)
+
+$(FONTS_OBJ): $(FONTS_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 
@@ -213,9 +228,10 @@ EXE_SUFFIX     := $(if $(filter Windows_NT,$(OS)),.exe,)
 PC_EXE         := $(PCDIR)/$(NAME)$(EXE_SUFFIX)
 PC_ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/platform/nds/*")
 PC_START_CPP   := $(PCDIR)/start_scene.cpp
+PC_FONTS_CPP   := $(PCDIR)/fonts.cpp
 PC_OBJS        := $(patsubst %.cpp,$(PCDIR)/game/%.cpp.o,$(GAME_SRCS)) \
                   $(patsubst $(DUALITY)/%.cpp,$(PCDIR)/engine/%.cpp.o,$(PC_ENGINE_SRCS)) \
-                  $(PC_START_CPP).o
+                  $(PC_START_CPP).o $(PC_FONTS_CPP).o
 
 ifeq ($(MAKECMDGOALS),pc)
     SDL_CFLAGS := $(shell pkg-config --cflags sdl3)
@@ -253,6 +269,16 @@ $(PC_START_CPP): FORCE
 	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
 
 $(PC_START_CPP).o: $(PC_START_CPP)
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
+
+# The fonts, as for the DS (the PC host reads scene files itself, but fonts are compiled in).
+$(PC_FONTS_CPP): $(DLSCENE) FORCE
+	@echo "  DLFONT  $(notdir $(FONTS))"
+	@mkdir -p $(@D)
+	$(V)$(DLSCENE) --fonts-out $@ $(FONTS)
+
+$(PC_FONTS_CPP).o: $(PC_FONTS_CPP)
+	@echo "  PCCXX   $<"
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
 
 # make rebuilds when files change, not when flags do. The flags are written to a file

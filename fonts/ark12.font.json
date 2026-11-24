@@ -1,0 +1,3 @@
+// The default Label font (Font::DEFAULT_NAME): Ark Pixel 12 px, with a 1-pixel outline.
+// Caps 9 px high; a line is 14 px with the outline.
+{ "source": "../third_party/ark-pixel-font/ark-pixel-12px-proportional-latin.bdf", "style": "outline" }

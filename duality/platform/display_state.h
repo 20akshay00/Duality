@@ -82,6 +82,14 @@ struct BgMap
     uint16_t cells[BG_ROWS][BG_COLS] = {}; // 0: tile 0, which duality keeps blank
 };
 
+// Tiles to copy into VRAM this frame, during VBlank: `count` tiles from
+// `source` (4bpp, 32 bytes each) to tile numbers first.. of the labels layer.
+struct BgTileUpload
+{
+    const uint8_t *source = nullptr;
+    uint16_t first = 0, count = 0;
+};
+
 struct ScreenState
 {
     OamEntry sprites[MAX_SPRITES];
@@ -89,6 +97,7 @@ struct ScreenState
     AffineMatrix matrices[MAX_MATRICES];
     uint8_t matrixCount = 0;
     BgMap bg[BG_LAYERS];
+    BgTileUpload labelTiles; // label strips redrawn this frame
     BgMap &operator[](BgLayer layer) { return bg[int(layer)]; }
     const BgMap &operator[](BgLayer layer) const { return bg[int(layer)]; }
 };

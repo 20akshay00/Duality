@@ -12,7 +12,7 @@
 //      for them so rotated corners aren't clipped; convert world to screen
 //      coordinates.
 //   4. Background maps: the debug text (debug_text.h) on the bottom screen's
-//      BG0; labels (BG1) come in step 5b.
+//      BG0; Labels on BG1, each drawn into its own tiles (label_text.h).
 //   5. Over a hardware limit: sprites beyond 128 per screen are dropped, and
 //      beyond 32 distinct matrices sprites are drawn unrotated. Both are
 //      counted in stats() instead of failing.
@@ -25,6 +25,7 @@
 
 #include <cstdint>
 
+class Label;
 class Node;
 class Sprite2D;
 
@@ -41,6 +42,7 @@ class Renderer
 {
 public:
     static constexpr int MAX_COLLECTED = 512; // sprites considered per frame
+    static constexpr int MAX_LABELS = 128;    // labels in the tree
 
     void build(const Node &root, const ScreenLayout &layout, DisplayState &out);
     const RenderStats &stats() const { return stats_; }
@@ -59,6 +61,8 @@ private:
 
     Item items_[MAX_COLLECTED];
     int count_ = 0;
+    const Label *labels_[MAX_LABELS];
+    int labelCount_ = 0;
     int treeOrder_ = 0;
     RenderStats stats_;
 };

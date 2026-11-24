@@ -22,7 +22,9 @@
 //
 // Values: int -> integer; bool -> true/false; fx12 -> number; Vec2 -> [x, y];
 // angle -> degrees; enum -> value name; Texture -> texture name; NodeRef ->
-// path relative to the node ("../gun/barrel"); Scene -> scene name ("fruit").
+// path relative to the node ("../gun/barrel"); Scene -> scene name ("fruit");
+// String -> text; Color -> "#rrggbb" (rounded to 5 bits per channel); Font ->
+// font name ("ark12").
 
 #pragma once
 
@@ -39,7 +41,15 @@ struct ConvertResult
 
 // `sceneNames`: every scene of the game, to check Scene properties against
 // (empty: any name is accepted; the loader still checks).
-ConvertResult convertScene(const std::string &json, const std::vector<std::string> &sceneNames = {});
+// `fontNames`: every font of the game, to check Font properties against
+// (empty: the fonts compiled into this program, Font::first()).
+ConvertResult convertScene(const std::string &json, const std::vector<std::string> &sceneNames = {},
+                           const std::vector<std::string> &fontNames = {});
+
+// "#rrggbb" -> rgb15, each channel rounded to 5 bits. False if malformed.
+bool parseColor(const std::string &text, uint16_t &rgb15);
+// rgb15 -> "#rrggbb", each 5-bit channel spread over 8 bits (31 -> ff).
+std::string colorText(uint16_t rgb15);
 
 // Everything the editor needs to know about this program's registry, as JSON:
 // types (base, properties with type and default value), enums, textures.

@@ -28,9 +28,9 @@ duality/                   (repository)
       math/                Fixed, Vec2, Transform2D, trig (own sine table),
                            intrinsics.h (hardware divider/sqrt on DS, plain C++ elsewhere)
       memory/              BumpAllocator (later: pools)
-    scene/                 Node, Node2D, Sprite2D, SceneTree, registry, NodeRef, scene format + loader
-    tools/                 PC-only build tooling, never in the ROM: SceneWriter, scene converter
-    render/                Renderer (nodes -> DisplayState), Texture                per console
+    scene/                 Node, Node2D, Sprite2D, Label, SceneTree, registry, NodeRef, scene format + loader
+    tools/                 PC-only build tooling, never in the ROM: SceneWriter, scene and font converters
+    render/                Renderer (nodes -> DisplayState), Texture, Font, debug and label text   per console
     platform/
       platform.h           the interface the engine calls
       nds/                 DS implementation: main(), input, VBlank, crash screen   per platform
@@ -42,7 +42,9 @@ duality/                   (repository)
   duality.mk               the whole build; games include it
   tools/                   build.cmd / run.cmd (native Windows BlocksDS), test.cmd / test.mk,
                            default icon; dlscene/ (the converter program, built per game)
-  third_party/             vendored code with licences: nlohmann/json (PC tools only), font8x8 (debug text)
+  fonts/                   the engine's fonts (NAME.font.json: a BDF file and a style), in every game
+  third_party/             vendored code with licences: nlohmann/json (PC tools only), font8x8 (debug text),
+                           Ark Pixel (BDF, read by the font converter)
   docs/                    this file, cpp-reference.html, walkthroughs (ds-video.html, scenes.html)
   editor/                  (phase 3) ImGui editor
 ```
@@ -519,6 +521,28 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     remains for the PC-only overlays).
   - Seen in melonDS and the PC host: debug text in front of sprites, the same on both; node_tree
     still about 4% CPU. 110 PC tests.
+- **Built in 5b:**
+  - Property types `String` (`const char*`, in the scene's string table), `Color` (a struct
+    holding rgb15, so the registry can tell it from an int; `"#rrggbb"`) and `Font` (`const
+    Font*`, by name), through the registry, format, loader, writer, converter and registry export.
+  - Fonts: `fonts/NAME.font.json` (`{"source": "x.bdf", "style": "outline"}`), the engine's in
+    `fonts/` and the game's in its own `fonts/` (`FONTDIR`). dlscene bakes them into a generated
+    `fonts.cpp` (one global `Font` each, glyph images at 2 bits per pixel), for the ROM and for
+    the PC host; scene files are checked against the font names. The engine ships `ark12`
+    (outline, the default), `ark12_shadow` and `ark10` (outline), about 2 KB of glyphs each.
+    The BDF parser stops once it has all of ASCII: 0.03 s instead of 0.8 s for Ark Pixel's
+    26,000-glyph files.
+  - `Label`: `text` / `setText`, `format(fmt, ...)` (printf-style; a separate name, so a '%' in
+    plain text is never read as a format), `align`, `font`, `color`, `outlineColor`.
+    `render/label_text.*` does the rest from the renderer: screen from global y, layout from
+    the glyphs' pixel extent, palette slot per (ink, outline) pair, a first-fit strip of tiles
+    (grown when needed), drawing into a RAM copy of the tiles, and the map entries. Drawn tiles
+    go to `DisplayState::labelTiles` (one span per screen) and are copied in VBlank before the maps.
+  - DS: bank B must be mapped with `VRAM_B_MAIN_BG_0x06000000`. Plain `VRAM_B_MAIN_BG` means
+    the second slot (0x06020000), so 5a's top-screen layers had no memory behind them; it
+    didn't show until labels drew on the top screen (debug text is on the bottom).
+  - node_tree has three labels (title, a shadowed caption over the ring, a right-aligned
+    10 px line). 122 PC tests.
 
 ## Rules that keep a 3DS port possible
 
@@ -543,7 +567,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 4c | `CollisionObject2D` + `Area2D` (circle / axis-aligned rect, layer / mask), overlap pass emitting `areaEntered` / `areaExited`, outlines on the PC | Tests on overlap maths and enter/exit order. Done: Catcher's fruit and paddle are areas, catches counted on DS and PC, F2 shows shapes; 106 PC tests |
 | 4d | `examples/catcher`, the first game | Playable in melonDS and the PC host. Done: 3 lives, game over, Start/tap restarts (scene change), best score kept across restarts, difficulty rises every 5 catches, Select shows engine statistics |
 | 5a | Background layers in `DisplayState` and the PC host; font tiles; debug text on the engine's own BG0 (libnds console removed) | Debug text looks the same on DS and PC; PC pixel tests of the layer. Done: both examples on DS and PC, text in front of sprites; 110 PC tests |
-| 5b | Fonts from BDF (styles baked in), `Label` drawing into tile strips, `String` / `Color` property types, palette and tile accounting | Tests on BDF parsing, baked styles, alignment, strips and the map, palette and tile counts |
+| 5b | Fonts from BDF (styles baked in), `Label` drawing into tile strips, `String` / `Color` property types, palette and tile accounting | Tests on BDF parsing, baked styles, alignment, strips and the map, palette and tile counts. Done: node_tree shows three labels on DS and PC; 122 PC tests |
 | 5c | Catcher's score, lives and game over as Labels | Outlined variable-width HUD on DS and PC; strip redraw and map build measured |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
 | later | Code hot reload, `Camera2D`, tilemaps, sound, 4bpp, scene instancing, handles | As needed |

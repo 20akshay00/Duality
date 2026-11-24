@@ -1,7 +1,10 @@
 #include "duality/render/renderer.h"
 
+#include "duality/core/assert.h"
 #include "duality/platform/platform.h"
 #include "duality/render/debug_text.h"
+#include "duality/render/label_text.h"
+#include "duality/scene/label.h"
 #include "duality/scene/sprite2d.h"
 
 #include <initializer_list>
@@ -43,6 +46,7 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
 {
     stats_ = {};
     count_ = 0;
+    labelCount_ = 0;
     treeOrder_ = 0;
     collect(root);
     stats_.collected = count_;
@@ -53,8 +57,11 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
     for (Screen screen : {Screen::Top, Screen::Bottom})
     {
         buildScreen(screen, layout, out[screen]);
-        out[screen][BgLayer::Labels] = BgMap{}; // Labels: step 5b
+        out[screen][BgLayer::Labels] = BgMap{};
     }
+    for (int i = 0; i < labelCount_; i++) // tree order: later labels overwrite earlier ones' cells
+        label_text::update(*labels_[i], layout, out);
+    label_text::takeUploads(out);
 
     // Debug text is on the bottom screen.
     out[Screen::Top][BgLayer::Debug] = BgMap{};
@@ -64,6 +71,11 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
 void Renderer::collect(const Node &node)
 {
     int order = treeOrder_++;
+    if (const Label *label = node.as<Label>())
+    {
+        DL_ASSERT(labelCount_ < MAX_LABELS, "more than %d labels in the tree", MAX_LABELS);
+        labels_[labelCount_++] = label;
+    }
     if (const Sprite2D *sprite = node.as<Sprite2D>())
     {
         if (sprite->isVisibleInTree() && sprite->texture() && count_ < MAX_COLLECTED)

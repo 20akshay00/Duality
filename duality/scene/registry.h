@@ -34,7 +34,8 @@
 //
 // A property's type is deduced from the member (or the getter's return type):
 //     int -> Int, bool -> Bool, fx12 -> Fx12, Vec2 -> Vec2, Texture* -> Texture,
-//     const SceneData* -> Scene, an enum with DL_ENUM -> Enum.  DL_ANGLE(member) marks an int as an angle.
+//     const SceneData* -> Scene, an enum with DL_ENUM -> Enum, const char* -> String,
+//     Color -> Color, const Font* -> Font.  DL_ANGLE(member) marks an int as an angle.
 // Setters run their side effects (Sprite2D::setTexture acquires VRAM), so a
 // property set by the loader behaves exactly like one set by code.
 //
@@ -45,6 +46,7 @@
 
 #pragma once
 
+#include "duality/core/color.h"
 #include "duality/core/hash.h"
 #include "duality/core/math/vec2.h"
 #include "duality/scene/signal.h"
@@ -57,6 +59,7 @@
 
 class Node;
 class Texture;
+class Font;
 struct SceneData;
 
 // ---------------------------------------------------------------------------
@@ -74,6 +77,9 @@ enum class PropType : uint8_t
     Texture,  // a Texture*, written by texture name in scene files
     NodePath, // a NodeRef<T> member: a path, resolved to a node before ready()
     Scene,    // a const SceneData*, written by scene name in scene files (to instance it)
+    String,   // a const char*: text, kept in the scene's string table
+    Color,    // a Color (rgb15), written "#rrggbb" in scene files
+    Font,     // a const Font*, written by font name in scene files
 };
 
 // The part of NodeRef<T> (node_ref.h) the registry needs: the path it stores.
@@ -110,7 +116,8 @@ struct EnumInfo
 // One property. Values cross this interface as a fixed C++ type per PropType:
 //     Int, Angle, Enum: int32_t    Bool: bool    Fx12: fx12    Vec2: Vec2
 //     Texture: Texture*            NodePath: const char* (the path)
-//     Scene: const SceneData*
+//     Scene: const SceneData*      String: const char*     Color: Color
+//     Font: const Font*
 // `set` receives a pointer to such a value; `get` writes one to `out`.
 struct Property
 {
@@ -225,6 +232,12 @@ constexpr PropType propTypeOf()
         return PropType::Texture;
     else if constexpr (std::is_same_v<V, const SceneData *>)
         return PropType::Scene;
+    else if constexpr (std::is_same_v<V, const char *>)
+        return PropType::String;
+    else if constexpr (std::is_same_v<V, Color>)
+        return PropType::Color;
+    else if constexpr (std::is_same_v<V, const Font *>)
+        return PropType::Font;
     else
         static_assert(alwaysFalse<V>, "this member type can't be a property (yet)");
 }

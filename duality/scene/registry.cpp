@@ -18,6 +18,9 @@ const char *propTypeName(PropType type)
     case PropType::Texture: return "Texture";
     case PropType::NodePath: return "NodePath";
     case PropType::Scene:   return "Scene";
+    case PropType::String:  return "String";
+    case PropType::Color:   return "Color";
+    case PropType::Font:    return "Font";
     }
     return "?";
 }

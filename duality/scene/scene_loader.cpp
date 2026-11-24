@@ -2,6 +2,7 @@
 
 #include "duality/core/assert.h"
 #include "duality/core/hash.h"
+#include "duality/render/font.h"
 #include "duality/render/texture.h"
 #include "duality/scene/scene_format.h"
 
@@ -178,8 +179,16 @@ void checkValue(Reader &r, const SceneData &scene, const Header &h, const Record
         break;
     }
     case PropType::NodePath:
-        DL_ASSERT(r.u16() < h.stringBytes, "scene '%s': node '%s': bad path offset", scene.name, rec.name);
+    case PropType::String:
+        DL_ASSERT(r.u16() < h.stringBytes, "scene '%s': node '%s': bad string offset", scene.name, rec.name);
         break;
+    case PropType::Font:
+    {
+        uint32_t id = r.u32();
+        DL_ASSERT(Font::find(id), "scene '%s': node '%s': unknown font ID %08lx", scene.name, rec.name,
+                  (unsigned long)id);
+        break;
+    }
     case PropType::Scene:
     {
         uint32_t id = r.u32();
@@ -233,8 +242,21 @@ void setValue(Reader &r, const Header &h, Node &node, const Property &p)
         break;
     }
     case PropType::NodePath:
+    case PropType::String:
     {
         const char *v = h.strings + r.u16();
+        p.set(node, &v);
+        break;
+    }
+    case PropType::Color:
+    {
+        Color v(r.u16());
+        p.set(node, &v);
+        break;
+    }
+    case PropType::Font:
+    {
+        const Font *v = Font::find(r.u32());
         p.set(node, &v);
         break;
     }

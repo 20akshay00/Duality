@@ -274,6 +274,12 @@ int frameTimePercent()
 void present(const DisplayState &state)
 {
     Host &h = host();
+    for (Screen s : {Screen::Top, Screen::Bottom})
+    {
+        const BgTileUpload &u = state[s].labelTiles; // label strips drawn this frame
+        if (u.count > 0)
+            h.engine.uploadBgTiles(s, BgLayer::Labels, u.first, u.source, u.count);
+    }
     h.engine.render(state, h.pixels[0].data(), h.pixels[1].data());
     if (h.showShapes)
     {

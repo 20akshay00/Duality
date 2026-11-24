@@ -90,7 +90,8 @@ canvas { display: block; max-width: 100%; border-radius: 4px; touch-action: none
 <p class="lead">Games need text: a score, lives, "GAME OVER", menus, dialogue. Until now duality only had
 <code>debug::printAt</code>, which writes to libnds's debug console. This page covers why text on the DS often looks cheap,
 how the hardware can draw text, the way the engine takes, and the <code>Label</code> node that games use.</p>
-<div class="banner"><b>Status: design agreed 2026-11-24 (revised the same day for variable-width text); 5a built.</b>
+<div class="banner"><b>Status: design agreed 2026-11-24 (revised the same day for variable-width text); 5a and 5b built</b>
+(node_tree shows three labels on the DS and the PC).
 Steps: <b>5a</b> background layers in <code>DisplayState</code> and the PC host, debug text on the engine's own layer with
 <code>font8x8</code> (the libnds console goes); <b>5b</b> fonts converted from BDF files, <code>Label</code> drawing into its own tiles,
 the <code>String</code> and <code>Color</code> property types; <b>5c</b> Catcher's text as Labels. Decisions at the end.</div>
@@ -211,13 +212,13 @@ so entries 1&ndash;15 of palette 0 are free.</p>
   "color": "#ffe070" },
 { "name": "gameOver", "type": "Label",
   "position": [128, 330], "align": "Center",
-  "font": "ark12-outline",
+  "font": "ark12_shadow",
   "text": "", "color": "#ff6060" }</pre>
 <pre><span class="c">// source/catcher.cpp</span>
 NodeRef&lt;Label&gt; scoreLabel;                <span class="c">// "scoreLabel": "score"</span>
 ...
-scoreLabel-&gt;setText("Score %d", score_);  <span class="c">// printf-style</span>
-gameOver-&gt;setText("GAME OVER");</pre>
+scoreLabel-&gt;format("Score %d", score_);   <span class="c">// printf-style</span>
+gameOver-&gt;setText("GAME OVER");           <span class="c">// as is: '%' is just a character</span></pre>
 </div>
 <div>
 <ul class="tight">
@@ -227,7 +228,8 @@ gameOver-&gt;setText("GAME OVER");</pre>
   <li><b><code>align</code></b>: <code>Left</code>, <code>Center</code>, <code>Right</code>: where the position is along the text's width. The position's
     y is the top of the line.</li>
   <li><b><code>text</code></b>: one line, at most 47 characters (48 bytes in the node) and 256 pixels wide.
-    <code>setText(fmt, ...)</code> formats into it, cutting at 47; a setText with unchanged text does nothing. Characters the font lacks
+    <code>setText(text)</code> copies it, <code>format(fmt, ...)</code> formats it printf-style (a separate name, so plain text
+    with a '%' is never read as a format); both cut at 47, and unchanged text causes no redraw. Characters the font lacks
     are drawn as <code>?</code>. Clipped at the screen edges, never wrapped.</li>
   <li><b><code>font</code></b>: a font resource by name (section 6); the engine's default if not given.</li>
   <li><b><code>color</code></b> (ink) and <b><code>outlineColor</code></b> (the outline or shadow, if the font has one; default near-black),
@@ -253,8 +255,10 @@ gameOver-&gt;setText("GAME OVER");</pre>
     2-bit image (0 transparent, 1 ink, 2 outline/shadow) plus its advance. Runtime drawing is then a plain copy, no per-pixel effects.</li>
   <li><b>Drawing rule</b>: glyphs are copied left to right; a pixel is written if the target is empty or the source is ink. So
     the outline of one letter never covers the ink of its neighbour.</li>
-  <li><b>Resources by name</b>, like textures and scenes: a <code>font</code> property names one. A font is a file and a style, e.g.
-    <code>ark12-outline</code>. Where these are declared (a small JSON next to the scenes, or in code like textures) is settled in 5b.</li>
+  <li><b>Resources by name</b>, like textures and scenes: a <code>font</code> property names one. A font is a BDF file and a style,
+    declared by <code>fonts/NAME.font.json</code>: <code>{ "source": "x.bdf", "style": "outline" }</code>. The engine's own are in
+    every game: <code>ark12</code> (outline; the default), <code>ark12_shadow</code>, <code>ark10</code> (outline); a game adds its own
+    in its <code>fonts/</code> folder.</li>
   <li><b>Default font: Ark Pixel</b> by TakWolf, proportional, SIL Open Font License 1.1, released 2026-11-10 with BDF files.
     The 12&nbsp;px design has caps 9 pixels high and lines 12 pixels tall (14 with an outline); the 10&nbsp;px design has 7-pixel caps.
     The BDF files go unmodified into <code>third_party/ark-pixel-font/</code> with the licence; the converter only reads them.
@@ -289,7 +293,7 @@ sprite behind the text layer. Watch the tile count as text gets longer, and try 
 <!-- ======================================================================= -->
 <h2 id="frame">8. Where it runs in a frame</h2>
 <div class="flow">
-  <div class="step"><b>process()</b>a node may call <code>setText</code>; the label only notes "changed"</div><div class="arrow">&rarr;</div>
+  <div class="step"><b>process()</b>a node may call <code>setText</code> / <code>format</code>; the label only notes "changed"</div><div class="arrow">&rarr;</div>
   <div class="step"><b>propagate()</b>global transforms</div><div class="arrow">&rarr;</div>
   <div class="step"><b>overlaps, applyFrees</b>as in phase 4</div><div class="arrow">&rarr;</div>
   <div class="step new"><b>render</b>sprites as now; <b>changed labels draw into their strips</b> (RAM); <b>each screen's map rebuilt</b></div><div class="arrow">&rarr;</div>

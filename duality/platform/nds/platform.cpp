@@ -92,7 +92,10 @@ void init()
     videoSetMode(MODE_0_2D);
     videoSetModeSub(MODE_0_2D);
     vramSetBankA(VRAM_A_MAIN_SPRITE); // 128 KB of sprite graphics for the top screen
-    vramSetBankB(VRAM_B_MAIN_BG);     // 128 KB of background graphics for the top screen
+    // 128 KB of background graphics for the top screen. Explicitly at 0x06000000, where
+    // the layers' map and tile bases count from: plain VRAM_B_MAIN_BG means the second
+    // slot, 0x06020000 (bank A usually takes the first), leaving the layers unbacked.
+    vramSetBankB(VRAM_B_MAIN_BG_0x06000000);
     vramSetBankC(VRAM_C_SUB_BG);      // ... and for the bottom screen
     vramSetBankD(VRAM_D_SUB_SPRITE);  // 128 KB of sprite graphics for the bottom screen
 
@@ -233,9 +236,15 @@ void present(const DisplayState &state)
     oamUpdate(&oamMain);
     oamUpdate(&oamSub);
     for (int s = 0; s < SCREEN_COUNT; s++)
+    {
+        // Label strips drawn this frame first, then the maps that point at them.
+        const BgTileUpload &u = state.screens[s].labelTiles;
+        if (u.count > 0)
+            uploadBgTiles(Screen(s), BgLayer::Labels, u.first, u.source, u.count);
         for (int layer = 0; layer < BG_LAYERS; layer++)
             if (changed[s][layer]) // the visible 24 rows: the first 24 * 32 entries of the map
                 copyToVram(&shownMaps[s][layer], bgGetMapPtr(bgIds[s][layer]), sizeof(BgMap));
+    }
 }
 
 } // namespace platform

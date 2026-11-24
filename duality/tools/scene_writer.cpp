@@ -85,6 +85,25 @@ void SceneWriter::setScene(int node, const char *p, const char *sceneName)
     add(node, p, le32(int32_t(core::hashName(sceneName))));
 }
 
+void SceneWriter::setString(int node, const char *p, const char *text)
+{
+    std::vector<uint8_t> out;
+    put16(out, addString(text));
+    add(node, p, out);
+}
+
+void SceneWriter::setColor(int node, const char *p, uint16_t rgb15)
+{
+    std::vector<uint8_t> out;
+    put16(out, rgb15);
+    add(node, p, out);
+}
+
+void SceneWriter::setFont(int node, const char *p, const char *fontName)
+{
+    add(node, p, le32(int32_t(core::hashName(fontName))));
+}
+
 void SceneWriter::setNodePath(int node, const char *p, const char *path)
 {
     std::vector<uint8_t> out;

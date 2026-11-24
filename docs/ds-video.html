@@ -398,7 +398,7 @@ whole loop fits inside VBlank with time to spare (the demo measures about 10% of
 const BANKS = [
   { id: "A", kb: 128, cls: "used-top", use: "Main engine sprites (top screen)", call: "vramSetBankA(VRAM_A_MAIN_SPRITE)",
     can: "main BG, main sprites, 3D textures, or CPU-only (LCDC)" },
-  { id: "B", kb: 128, cls: "used-con", use: "Main engine background: the text layers (BG0, BG1)", call: "vramSetBankB(VRAM_B_MAIN_BG)",
+  { id: "B", kb: 128, cls: "used-con", use: "Main engine background: the text layers (BG0, BG1)", call: "vramSetBankB(VRAM_B_MAIN_BG_0x06000000)",
     can: "main BG, main sprites, 3D textures, LCDC" },
   { id: "C", kb: 128, cls: "used-con", use: "Sub engine background: the text layers (BG0 debug text, BG1)", call: "vramSetBankC(VRAM_C_SUB_BG)",
     can: "main BG, sub BG, 3D textures, ARM7 memory, LCDC" },

@@ -1,5 +1,6 @@
 #include "duality/tools/scene_converter.h"
 
+#include "duality/render/font.h"
 #include "duality/render/texture.h"
 #include "duality/scene/scene_data.h"
 #include "duality/scene/node.h"
@@ -11,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdio>
 #include <cstring>
 #include <map>
 #include <tuple>
@@ -128,6 +130,15 @@ std::vector<std::string> textureNames()
     return names;
 }
 
+std::vector<std::string> compiledFontNames()
+{
+    std::vector<std::string> names;
+    for (const Font *f = Font::first(); f; f = f->next())
+        names.push_back(f->name());
+    std::sort(names.begin(), names.end());
+    return names;
+}
+
 std::vector<std::string> split(const std::string &path)
 {
     std::vector<std::string> parts;
@@ -157,7 +168,10 @@ struct PathRef
 class Converter
 {
 public:
-    explicit Converter(const std::vector<std::string> &sceneNames) : sceneNames_(sceneNames) {}
+    Converter(const std::vector<std::string> &sceneNames, const std::vector<std::string> &fontNames)
+        : sceneNames_(sceneNames), fontNames_(fontNames.empty() ? compiledFontNames() : fontNames)
+    {
+    }
 
     ConvertResult run(const std::string &text)
     {
@@ -405,6 +419,29 @@ private:
             writer_.setScene(node, p.name, v.get<std::string>().c_str());
             return;
         }
+        case PropType::String:
+            if (!v.is_string() || v.get<std::string>().find('\0') != std::string::npos)
+                return bad("text in quotes");
+            writer_.setString(node, p.name, v.get<std::string>().c_str());
+            return;
+        case PropType::Color:
+        {
+            uint16_t rgb;
+            if (!v.is_string() || !parseColor(v.get<std::string>(), rgb))
+                return bad("a colour like \"#ffcc00\"");
+            writer_.setColor(node, p.name, rgb);
+            return;
+        }
+        case PropType::Font:
+        {
+            bool known = v.is_string() &&
+                         std::find(fontNames_.begin(), fontNames_.end(), v.get<std::string>()) != fontNames_.end();
+            if (!known)
+                return error(at, "unknown font " + v.dump() + " (fonts are fonts/NAME.font.json)" +
+                                     (v.is_string() ? suggest(v.get<std::string>(), fontNames_) : ""));
+            writer_.setFont(node, p.name, v.get<std::string>().c_str());
+            return;
+        }
         }
     }
 
@@ -515,6 +552,7 @@ private:
     }
 
     const std::vector<std::string> &sceneNames_; // every scene in the game (empty: not checked)
+    std::vector<std::string> fontNames_;         // every font in the game
     ConvertResult result_;
     SceneWriter writer_;
     std::map<std::string, int> paths_; // absolute path -> writer index (-1: broken node)
@@ -584,15 +622,65 @@ json defaultValue(const Property &p, const Node &node)
         p.get(node, &v);
         return v ? json(v->name) : json(nullptr);
     }
+    case PropType::String:
+    {
+        const char *v;
+        p.get(node, &v);
+        return v ? json(v) : json(nullptr);
+    }
+    case PropType::Color:
+    {
+        Color v;
+        p.get(node, &v);
+        return colorText(v.value);
+    }
+    case PropType::Font:
+    {
+        const Font *v;
+        p.get(node, &v);
+        return v ? json(v->name()) : json(nullptr);
+    }
     }
     return nullptr;
 }
 
 } // namespace
 
-ConvertResult convertScene(const std::string &text, const std::vector<std::string> &sceneNames)
+ConvertResult convertScene(const std::string &text, const std::vector<std::string> &sceneNames,
+                           const std::vector<std::string> &fontNames)
 {
-    return Converter(sceneNames).run(text);
+    return Converter(sceneNames, fontNames).run(text);
+}
+
+bool parseColor(const std::string &text, uint16_t &rgb15)
+{
+    if (text.size() != 7 || text[0] != '#')
+        return false;
+    int channels[3];
+    for (int i = 0; i < 3; i++)
+    {
+        int value = 0;
+        for (int k = 0; k < 2; k++)
+        {
+            char c = char(std::tolower(uint8_t(text[size_t(1 + 2 * i + k)])));
+            int digit = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+            if (digit < 0)
+                return false;
+            value = value * 16 + digit;
+        }
+        channels[i] = (value * 31 + 127) / 255; // 0..255 -> 0..31, rounded
+    }
+    rgb15 = uint16_t(channels[0] | (channels[1] << 5) | (channels[2] << 10));
+    return true;
+}
+
+std::string colorText(uint16_t rgb15)
+{
+    char text[8];
+    auto expand = [](int c) { return (c << 3) | (c >> 2); };
+    std::snprintf(text, sizeof text, "#%02x%02x%02x", expand(rgb15 & 31), expand((rgb15 >> 5) & 31),
+                  expand((rgb15 >> 10) & 31));
+    return text;
 }
 
 std::string registryJson()
@@ -654,6 +742,9 @@ std::string registryJson()
         out["enums"].push_back(e);
     }
 
+    out["fonts"] = json::array();
+    for (const std::string &name : compiledFontNames())
+        out["fonts"].push_back({{"name", name}, {"lineHeight", Font::find(name.c_str())->lineHeight()}});
     out["textures"] = json::array();
     for (const std::string &name : textureNames())
     {

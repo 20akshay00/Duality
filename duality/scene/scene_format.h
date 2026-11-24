@@ -6,7 +6,7 @@
 //     u16     version      VERSION
 //     u16     nodeCount
 //     u32     stringBytes
-//   strings (stringBytes)  node names and NodeRef paths, each NUL-terminated
+//   strings (stringBytes)  node names, NodeRef paths and String values, each NUL-terminated
 //   nodeCount node records, every parent before its children:
 //     u32  typeId          core::hashName(type name)
 //     i16  parent          index of the parent record; -1 for the root (record 0 only)
@@ -31,6 +31,10 @@
 //   Vec2               8 bytes  raw fx12 x, then y
 //   Texture            4 bytes  core::hashName(texture name)
 //   NodePath           2 bytes  offset of the path in the strings
+//   Scene              4 bytes  core::hashName(scene name)
+//   String             2 bytes  offset of the text in the strings
+//   Color              2 bytes  rgb15
+//   Font               4 bytes  core::hashName(font name)
 
 #pragma once
 
@@ -49,14 +53,17 @@ constexpr int valueSize(PropType type)
     switch (type)
     {
     case PropType::Bool:     return 1;
-    case PropType::NodePath: return 2;
+    case PropType::NodePath:
+    case PropType::String:
+    case PropType::Color:    return 2;
     case PropType::Vec2:     return 8;
     case PropType::Int:
     case PropType::Angle:
     case PropType::Enum:
     case PropType::Fx12:
     case PropType::Texture:
-    case PropType::Scene:    return 4;
+    case PropType::Scene:
+    case PropType::Font:     return 4;
     }
     return 0;
 }
