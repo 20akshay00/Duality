@@ -716,6 +716,52 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - streaming only the current frame to VRAM;
   - Aseprite tilesets.
 
+## Phase 7: sound and music
+
+> **Design (proposed 2026-11-24):** [sound.html](sound.html): the DS's sound hardware, Maxmod,
+> modules versus recordings, the build, a listening test of the conversion (CC0 sounds by
+> Kenney), channels at run time, the API and the PC host. Test material: Kenney's CC0 packs
+> (Interface Sounds, Impact Sounds, Digital Audio, Music Jingles; all OGG) and sauer2's CC0 XM
+> songs from OpenGameArt.
+
+- **Library: Maxmod on both platforms.** DS: BlocksDS' `arm7_maxmod.elf` replaces
+  `arm7_minimal.elf`, and the ARM9 links `libmm9` (~2.5 KB). Maxmod plays modules and effects on
+  the ARM7 (16 hardware channels), so the ARM9 frame budget is untouched. PC host: Maxmod's
+  **headless** build (its own software mixer, from the source, vendored in
+  `third_party/maxmod`, ISC) fed into an SDL3 audio stream, with the same soundbank, so IDs,
+  module playback and loops are the same on both.
+  Considered: libnds `soundPlaySample` (no music), libxm7 (XM only), our own mixer.
+- **Music is tracker modules** (`.xm`, `.it`, `.s3m`, `.mod`): sauer2's songs are 7-9 KB; a
+  2-minute recording would be 5.3 MB. Recorded music (streaming from NitroFS) later.
+- **Effects:** WAV, OGG, MP3, decoded at build time by dlscene (dr_wav, stb_vorbis, dr_mp3:
+  single-header, public domain), made mono and resampled down to at most 22,050 Hz, 16-bit,
+  written as WAVs into `build/`; `mmutil` packs them with the modules into `soundbank.bin`.
+- **Names and folders:** `sounds/`, recursive; a sound's name is its path without the extension
+  (`"music/dark"`, `"fruit/catch"`). dlscene checks sound names in scene files.
+- **Storage:** the soundbank is compiled into the ROM (a generated `sound.cpp` with the bank and
+  a name -> ID table). NitroFS later.
+- **API:** `AudioStreamPlayer` (Godot's node): `stream` (a sound name; a module plays as music),
+  `volume`, `pitch` (fx12, 1 = as recorded), `autoplay`, `loop`, `playing`, `play()`, `stop()`,
+  `fade`, `jingle`, signal `finished`; stops its sound on leaving the tree; reused (`play()` again
+  restarts it), not one node per effect. `audio::play(name, volume, pitch)` for one-off effects
+  (most effects). Effects are marked interruptible (`mmEffectRelease`).
+- **Music changes:** one music player (Maxmod's), so a change is fade out then fade in over N
+  frames (`audio::playMusic(name, frames)`, `audio::stopMusic(frames)`; the node's `fade`), by
+  ramping `mmSetModuleVolume`. True cross-fades between full songs aren't possible with Maxmod
+  (its second, jingle, player takes ≤ 4-channel modules); they come with streamed recordings.
+- **Stings:** module jingles play on Maxmod's jingle player over the music, which is lowered
+  meanwhile (ducking). Recorded jingles are ordinary effects.
+- **Platform interface:** `platform::` functions for effects and music (start, stop, volume,
+  rate), implemented with `libmm9` on the DS, headless Maxmod on the PC, and a recording fake in
+  the tests.
+- **First user:** Catcher (catch, miss, game-over jingle, music).
+- **Steps:** 7a Maxmod on DS and PC, WAV and modules, `audio::play`, `playMusic` / `stopMusic`
+  with fades; 7b OGG/MP3, mono, resampling; 7c `AudioStreamPlayer`, a `Sound` property type,
+  jingles with ducking.
+- **Later:** `AudioStreamPlayer2D` (panning from screen x); recorded music streamed from
+  NitroFS; per-file settings (rate, 8-bit, IMA-ADPCM); song events as a signal; rebuilding
+  sounds while the PC host runs.
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.
@@ -744,8 +790,11 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 6a | Art converter (Aseprite + PNG, recursive `ARTDIR`, path names), 4bpp/8bpp, extended palettes, palette slots, PC host support | Tests on conversion (flattening, alpha, palettes, padding, tiles) and slot counting; an example with the owner's sprites, 4bpp and 8bpp, on DS and PC. Done: `examples/gallery`; 144 PC tests |
 | 6b | Frames and animations (tags or layers), `Sprite2D.frame`, `AnimatedSprite2D` | The robot's Idle / Walk / Jump play on DS and PC; tests on duration conversion and the per-file rules. Done: gallery robot; 151 PC tests |
 | 6c | Screen-sized images on BG2/BG3 | A 256×192 background from an `.aseprite` file behind the sprites. Done: `Background2D`, any size (distinct tiles ≤ 1023), clipped and scrolled; gallery on DS and PC; 163 PC tests |
+| 7a | Maxmod on DS (ARM7 core, `libmm9`) and headless on PC (SDL3); `sounds/` with WAV and modules through `mmutil`; the bank in the ROM; `audio::play`, `playMusic` / `stopMusic` with fades | Catcher plays music and a catch sound in melonDS and the PC host |
+| 7b | OGG and MP3 decoding, mono, resampling; checks and messages | Kenney's OGG effects play; tests on decoding and resampling |
+| 7c | `AudioStreamPlayer` (properties incl. `fade`, `jingle`; `finished`; stops on leaving the tree); `Sound` property type; jingles with ducking | Catcher's music and game-over jingle are nodes in its scene files |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
-| later | Code hot reload (game code as a shared library in the PC host), `Camera2D`, tilemaps, sound, 4bpp, scene instancing, handles | As needed |
+| later | Code hot reload (game code as a shared library in the PC host), `Camera2D`, tilemaps, 4bpp, scene instancing, handles | As needed |
 
 ### TODO: not yet designed
 
@@ -764,10 +813,7 @@ discussion before it's built.
 - ~~Text: a `Label` node~~: designed 2026-11-24, see "Phase 5" above. Still open: text in a
   sprite texture (world text), fonts from art files, multi-line text with wrapping, and how the
   text layer behaves once `Camera2D` exists (like Godot's `CanvasLayer`: it does not scroll).
-- **Audio management.** Music and sound effects. The ARM7 drives the sound hardware, so this
-  means an ARM7 audio core (e.g. Maxmod) and a command interface from the ARM9. Open questions:
-  the library, formats and conversion, channel budget (16 hardware channels), and nodes such as
-  `AudioPlayer`.
+- ~~Audio management~~: designed 2026-11-24, see "Phase 7" above.
 - **Tweens.** Animating a property over N frames with an easing curve (Godot's `Tween`). Fits
   the fixed step (durations in frames, fixed-point easing). Open questions: how a tween refers
   to a property (likely through the registry's property reflection, 1d), storage (a pool), and
