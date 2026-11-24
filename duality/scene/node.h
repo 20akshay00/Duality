@@ -145,12 +145,14 @@ protected:
     // node added in the middle of a frame get its global transform at once.
     virtual InheritedState passedToChildren() const;
 
-    // For engine classes (Sprite2D: textures, CollisionObject2D: the overlap pass):
-    // engineEnterTree runs just before onEnterTree, engineExitTree just after
-    // onExitTree. Game classes override onEnterTree/onExitTree and need not call
-    // the base class, without breaking what the engine class does.
+    // For engine classes (Sprite2D: textures, CollisionObject2D: the overlap pass,
+    // AnimatedSprite2D: frames): engineEnterTree runs just before onEnterTree,
+    // engineExitTree just after onExitTree, engineProcess just before process.
+    // Game classes override onEnterTree/onExitTree/process and need not call the
+    // base class, without breaking what the engine class does.
     virtual void engineEnterTree() {}
     virtual void engineExitTree() {}
+    virtual void engineProcess() {}
 
 private:
     friend class SceneTree;  // the tree may call enterTree/exitTree/propagate

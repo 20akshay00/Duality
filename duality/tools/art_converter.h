@@ -30,6 +30,7 @@
 #pragma once
 
 #include "duality/platform/display_state.h"
+#include "duality/render/texture.h"
 
 #include <cstdint>
 #include <string>
@@ -41,18 +42,11 @@ struct Rgba
     bool operator==(const Rgba &) const = default;
 };
 
-enum class AnimDirection : uint8_t
-{
-    Forward,
-    Reverse,
-    PingPong,
-};
-
 struct ArtAnimation
 {
     std::string name;
     int first = 0, count = 0; // frames of the image
-    AnimDirection direction = AnimDirection::Forward;
+    AnimationDirection direction = AnimationDirection::Forward;
 };
 
 // An image as read from a file: frames of RGBA pixels and the animations they form.

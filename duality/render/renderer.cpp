@@ -112,7 +112,8 @@ void Renderer::buildScreen(Screen screen, const ScreenLayout &layout, ScreenStat
         const Sprite2D &sprite = *item.sprite;
         if (!includes(sprite.screens(), screen))
             continue;
-        TileHandle tiles = sprite.texture()->tiles(screen);
+        const int frame = sprite.frame >= 0 && sprite.frame < sprite.texture()->frameCount() ? sprite.frame : 0;
+        TileHandle tiles = sprite.texture()->tiles(screen, frame);
         if (!tiles.valid())
             continue; // not uploaded on this screen (shouldn't happen while in the tree)
 

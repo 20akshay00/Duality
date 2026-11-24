@@ -95,8 +95,8 @@ canvas { display: block; max-width: 100%; border-radius: 4px; image-rendering: p
 <p class="lead">How pictures drawn in Aseprite (or saved as PNG) become DS sprites. The build converts them into the
 hardware's format: colours, palettes, tiles and frames. At run time the engine only copies the results into VRAM.
 The sprites on this page are the owner's own art (MIT), read from the original <code>.aseprite</code> files.</p>
-<div class="banner"><b>Status: design agreed 2026-11-24; 6a built</b> (converter, palette slots, 4bpp and 8bpp with
-extended palettes, on the DS and the PC: <code>examples/gallery</code>). Next: 6b (animation), 6c (screen-sized images on
+<div class="banner"><b>Status: design agreed 2026-11-24; 6a and 6b built</b> (converter, palette slots, 4bpp and 8bpp
+with extended palettes, animations, on the DS and the PC: <code>examples/gallery</code>). Next: 6c (screen-sized images on
 background layers).</div>
 <nav class="toc">
   <a href="#today">1. Today and what art needs</a>
@@ -212,7 +212,9 @@ animation per layer</b>, each starting at frame 0, is the owner's habit. The con
 over a body layer): give it one tag over all its frames. Durations are converted to frames at 60 per second (rounded,
 at least one), which suits the engine's fixed step.</p>
 <p>All frames of a texture are in VRAM together while it's used, so changing frames only changes the tile number in the
-sprite's OAM entry: no copying. Sprites that use the same texture share its frames, each at its own frame.</p>
+sprite's OAM entry: no copying. Sprites that use the same texture share its frames, each at its own frame.
+The frame advances in <code>engineProcess</code>, which the tree calls just before a node's <code>process()</code>, so a
+game's subclass of <code>AnimatedSprite2D</code> can override <code>process()</code> without calling the base class.</p>
 <div class="panel">
   <div class="views">
     <figure><canvas id="animc"></canvas><figcaption id="animcap"></figcaption></figure>

@@ -6,6 +6,8 @@
 
 #include "duality/core/hash.h"
 
+#include <cstring>
+
 namespace {
 // Scratch space for generating one texture (largest sprite: 64x64 at 8bpp).
 uint8_t rowBuffer[64 * 64];
@@ -46,6 +48,14 @@ Texture *Texture::find(uint32_t id)
 }
 
 Texture *Texture::find(const char *name) { return find(core::hashName(name)); }
+
+const TextureAnimation *Texture::findAnimation(const char *name) const
+{
+    for (int i = 0; i < animationCount(); i++)
+        if (std::strcmp(data_->animations[i].name, name) == 0)
+            return &data_->animations[i];
+    return nullptr;
+}
 
 bool Texture::isLegalSize(int width, int height)
 {

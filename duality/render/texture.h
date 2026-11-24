@@ -37,6 +37,22 @@ struct Canvas
 
 using TextureGenerator = void (*)(Canvas &canvas);
 
+// The order an animation plays its frames in (Aseprite's tag directions).
+enum class AnimationDirection : uint8_t
+{
+    Forward,
+    Reverse,
+    PingPong, // forward, then back, without repeating the end frames
+};
+
+// A named run of a texture's frames (docs/art.html, section 6).
+struct TextureAnimation
+{
+    const char *name;
+    uint16_t first, count;
+    AnimationDirection direction;
+};
+
 // Pixels and palette made at build time (the art converter writes these into art.cpp).
 struct TextureData
 {
@@ -44,8 +60,11 @@ struct TextureData
     uint8_t width, height; // the hardware sprite size
     uint8_t colourCount;   // palette entries 1..colourCount
     uint16_t frameCount;
-    const uint16_t *palette; // colourCount rgb15 colours, entry 1 first
-    const uint8_t *tiles;    // frameCount images, one after another, in tile order
+    const uint16_t *palette;    // colourCount rgb15 colours, entry 1 first
+    const uint8_t *tiles;       // frameCount images, one after another, in tile order
+    const uint16_t *frameTicks; // how long each frame is shown, in frames (60 per second)
+    uint16_t animationCount;
+    const TextureAnimation *animations;
 };
 
 class Texture
@@ -80,6 +99,10 @@ public:
     int height() const { return height_; }
     SpriteFormat format() const { return data_ ? data_->format : SpriteFormat::Bpp8; }
     int frameCount() const { return data_ ? data_->frameCount : 1; }
+    int frameTicks(int frame) const { return data_ ? data_->frameTicks[frame] : 1; }
+    int animationCount() const { return data_ ? data_->animationCount : 0; }
+    const TextureAnimation &animation(int i) const { return data_->animations[i]; }
+    const TextureAnimation *findAnimation(const char *name) const; // nullptr if it has none of that name
     const TextureData *data() const { return data_; } // nullptr: procedural
 
     // Reference counting per screen (called by Sprite2D as it enters/leaves the tree).

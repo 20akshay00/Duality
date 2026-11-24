@@ -5,15 +5,18 @@
   // procedural texture in the shared palette (extended palette 0).
   "nodes": [
     { "name": "gallery", "type": "Gallery",
-      "props": { "spinner": "robot", "topSlots": "topSlots", "bottomSlots": "bottomSlots" } },
+      "props": { "spinner": "robot", "walker": "robotAnim", "animLabel": "l2",
+                 "topSlots": "topSlots", "bottomSlots": "bottomSlots" } },
 
     { "name": "title", "type": "Label", "parent": ".",
       "props": { "text": "4bpp: 16 colours", "position": [6, 4], "color": "#ffe070" } },
+    { "name": "hint", "type": "Label", "parent": ".",
+      "props": { "text": "A: next animation", "font": "ark10", "align": "Right", "position": [250, 6] } },
 
     { "name": "robot", "type": "Sprite2D", "parent": ".",
       "props": { "texture": "characters/robot", "position": [36, 52] } },
-    { "name": "robotAnim", "type": "Sprite2D", "parent": ".",
-      "props": { "texture": "characters/robot_anim", "position": [86, 52] } },
+    { "name": "robotAnim", "type": "AnimatedSprite2D", "parent": ".",
+      "props": { "texture": "characters/robot_anim", "animation": "Walk", "position": [86, 52] } },
     { "name": "bot", "type": "Sprite2D", "parent": ".",
       "props": { "texture": "characters/bot", "position": [136, 52] } },
     { "name": "crosshair", "type": "Sprite2D", "parent": ".",
@@ -24,7 +27,7 @@
     { "name": "l1", "type": "Label", "parent": ".",
       "props": { "text": "robot", "font": "ark10", "align": "Center", "position": [36, 74] } },
     { "name": "l2", "type": "Label", "parent": ".",
-      "props": { "text": "robot_anim", "font": "ark10", "align": "Center", "position": [86, 74] } },
+      "props": { "text": "Walk", "font": "ark10", "align": "Center", "position": [86, 74] } },
     { "name": "l3", "type": "Label", "parent": ".",
       "props": { "text": "bot (14)", "font": "ark10", "align": "Center", "position": [136, 74] } },
     { "name": "l4", "type": "Label", "parent": ".",

@@ -150,7 +150,8 @@ class Node {
 class Node2D : public Node { Vec2 position; int rotation; Vec2 scale{1, 1}; bool visible = true;
                              const Transform2D& globalTransform() const;
                              bool isVisibleInTree() const; };
-class Sprite2D : public Node2D { int z = 0; setTexture(Texture*); setScreens(Screens); };
+class Sprite2D : public Node2D { int z = 0; int frame = 0; setTexture(Texture*); setScreens(Screens); };
+class AnimatedSprite2D : public Sprite2D { animation; bool playing, loop; fx12 speed; finished; play(); stop(); };
 ```
 
 - **Tree storage:** first-child / next-sibling links stored inside each node ("intrusive").
@@ -466,8 +467,9 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     new ones; each is re-checked first, since handlers may remove nodes. An object leaving
     the tree tells its detectors at once; one destroyed while registered is removed silently.
   - Engine hooks: `Node::engineEnterTree` / `engineExitTree` run just before `onEnterTree` /
-    just after `onExitTree`. Engine classes (Sprite2D, CollisionObject2D) use them, so a game
-    subclass overriding `onEnterTree` without calling the base breaks nothing.
+    just after `onExitTree`; `engineProcess` (6b) just before `process`. Engine classes
+    (Sprite2D, CollisionObject2D, AnimatedSprite2D) use them, so a game subclass overriding
+    `onEnterTree` or `process` without calling the base breaks nothing.
   - PC host: F2 draws shapes (green; yellow while in a pair). Quitting unloads the scene before
     `SDL_Quit`: left to `exit()`, the global scene tree was destroyed after the host's sprite
     engine (a function-local static), and the sprites' texture releases reached a dead object.
@@ -644,6 +646,22 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     of DS libraries (NightFoxLib). Decided 2026-11-24: the converter takes files as they are (no
     colour key). Its `.aseprite` is drawn on an opaque magenta layer too, so the gallery uses
     RadarDefender's crosshair, which has real transparency.
+- **Built in 6b:**
+  - `TextureData` carries each frame's duration in frames (`frameTicks`) and the animations
+    (`TextureAnimation`: name, first frame, count, `AnimationDirection`). The converter writes
+    them.
+  - `Sprite2D.frame` (a property; out of range shows frame 0); the renderer picks the frame's
+    tiles: block `first + frame * spriteBlocks(...)`.
+  - `Node::engineProcess`, called by the tree just before `process()`.
+  - `AnimatedSprite2D` (`scene/animated_sprite2d.*`):
+    - properties `animation` (a name; "" is the texture's first animation, or all frames),
+      `playing`, `loop` and `speed` (fx12), and the signal `finished`;
+    - `play(name)`, `stop()`;
+    - forward, reverse and ping-pong (the end frames not repeated);
+    - an unknown name stops with a message listing the texture's animations.
+  - The gallery's `robot_anim` plays Walk; A switches between its layers Idle, Walk and Jump.
+    Seen on the DS (melonDS, two poses a second apart) and the PC host (Jump).
+  - 151 PC tests.
 - **Later:**
   - screen-sized images on BG2/BG3 (6c), then tilemaps;
   - images larger than 64×64 as several sprites;
@@ -677,7 +695,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 5b | Fonts from BDF (styles baked in), `Label` drawing into tile strips, `String` / `Color` property types, palette and tile accounting | Tests on BDF parsing, baked styles, alignment, strips and the map, palette and tile counts. Done: node_tree shows three labels on DS and PC; 122 PC tests |
 | 5c | Catcher's score, lives and game over as Labels | Outlined variable-width HUD on DS and PC; strip redraw and map build measured. Done: 99 µs/frame for 7 labels, ~150 µs per redraw |
 | 6a | Art converter (Aseprite + PNG, recursive `ARTDIR`, path names), 4bpp/8bpp, extended palettes, palette slots, PC host support | Tests on conversion (flattening, alpha, palettes, padding, tiles) and slot counting; an example with the owner's sprites, 4bpp and 8bpp, on DS and PC. Done: `examples/gallery`; 144 PC tests |
-| 6b | Frames and animations (tags or layers), `Sprite2D.frame`, `AnimatedSprite2D` | The robot's Idle / Walk / Jump play on DS and PC; tests on duration conversion and the per-file rules |
+| 6b | Frames and animations (tags or layers), `Sprite2D.frame`, `AnimatedSprite2D` | The robot's Idle / Walk / Jump play on DS and PC; tests on duration conversion and the per-file rules. Done: gallery robot; 151 PC tests |
 | 6c | Screen-sized images on BG2/BG3 | A 256×192 background from an `.aseprite` file behind the sprites |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
 | later | Code hot reload (game code as a shared library in the PC host), `Camera2D`, tilemaps, sound, 4bpp, scene instancing, handles | As needed |

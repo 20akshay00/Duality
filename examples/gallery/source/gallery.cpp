@@ -7,12 +7,16 @@
 // palette (extended palette 0) still works next to them.
 //
 // The robot spins: 4bpp sprites go through the affine hardware like 8bpp ones.
+// robot_anim is an AnimatedSprite2D: its file's layers (Idle, Walk, Jump) are its
+// animations; A switches to the next one.
 // The labels at the bottom count the palette slots in use on each screen.
 
 #include "duality/core/color.h"
+#include "duality/core/input.h"
 #include "duality/render/renderer.h"
 #include "duality/render/sprite_palettes.h"
 #include "duality/render/texture.h"
+#include "duality/scene/animated_sprite2d.h"
 #include "duality/scene/label.h"
 #include "duality/scene/node_ref.h"
 #include "duality/scene/sprite2d.h"
@@ -32,7 +36,9 @@ class Gallery : public Node2D
     DL_NODE(Gallery, Node2D)
 
 public:
-    NodeRef<Node2D> spinner;      // turns slowly
+    NodeRef<Node2D> spinner;            // turns slowly
+    NodeRef<AnimatedSprite2D> walker;   // A: its next animation
+    NodeRef<Label> animLabel;           // ... whose name this shows
     NodeRef<Label> topSlots, bottomSlots;
 
     void ready() override
@@ -45,6 +51,14 @@ public:
     void process() override
     {
         spinner->rotation += 96;
+
+        if (input::pressed(input::Button::A))
+        {
+            const Texture &t = *walker->texture();
+            next_ = (next_ + 1) % t.animationCount();
+            walker->play(t.animation(next_).name);
+            animLabel->setText(t.animation(next_).name);
+        }
         // Palette slots in use (4bpp of 16, 8bpp of 15), per screen.
         topSlots->format("palettes: 4bpp %d/16, 8bpp %d/15", sprite_palettes::used(Screen::Top, SpriteFormat::Bpp4),
                          sprite_palettes::used(Screen::Top, SpriteFormat::Bpp8));
@@ -52,6 +66,10 @@ public:
                             sprite_palettes::used(Screen::Bottom, SpriteFormat::Bpp4),
                             sprite_palettes::used(Screen::Bottom, SpriteFormat::Bpp8));
     }
+
+private:
+    int next_ = 1; // the scene starts on Walk, the texture's animation 1
 };
 
-DL_TYPE(Gallery, DL_FIELD(spinner), DL_FIELD(topSlots), DL_FIELD(bottomSlots));
+DL_TYPE(Gallery, DL_FIELD(spinner), DL_FIELD(walker), DL_FIELD(animLabel), DL_FIELD(topSlots),
+        DL_FIELD(bottomSlots));

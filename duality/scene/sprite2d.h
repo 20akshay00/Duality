@@ -39,7 +39,8 @@ class Sprite2D : public Node2D
     DL_NODE(Sprite2D, Node2D)
 
 public:
-    int z = 0; // draw order: higher is drawn on top; ties: later in the tree on top
+    int z = 0;     // draw order: higher is drawn on top; ties: later in the tree on top
+    int frame = 0; // which of the texture's frames is shown (out of range: frame 0)
 
     Sprite2D() = default;
     explicit Sprite2D(Texture *texture, Screens screens = Screens::Top)

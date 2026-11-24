@@ -195,13 +195,13 @@ void readFrames(const ase_t &ase, ArtImage &out)
             anim.name = tag.name ? tag.name : "";
             anim.first = tag.from_frame;
             anim.count = tag.to_frame - tag.from_frame + 1;
-            anim.direction = tag.loop_animation_direction == ASE_ANIMATION_DIRECTION_BACKWORDS ? AnimDirection::Reverse
-                             : tag.loop_animation_direction == ASE_ANIMATION_DIRECTION_PINGPONG ? AnimDirection::PingPong
-                                                                                               : AnimDirection::Forward;
+            anim.direction = tag.loop_animation_direction == ASE_ANIMATION_DIRECTION_BACKWORDS ? AnimationDirection::Reverse
+                             : tag.loop_animation_direction == ASE_ANIMATION_DIRECTION_PINGPONG ? AnimationDirection::PingPong
+                                                                                               : AnimationDirection::Forward;
             out.animations.push_back(anim);
         }
     else if (ase.frame_count > 1)
-        out.animations.push_back({"default", 0, ase.frame_count, AnimDirection::Forward});
+        out.animations.push_back({"default", 0, ase.frame_count, AnimationDirection::Forward});
 }
 
 // --- Baking ------------------------------------------------------------------------------
@@ -214,6 +214,15 @@ struct Size
 // Legal hardware sprite sizes (texture.h).
 constexpr Size SPRITE_SIZES[] = {{8, 8},  {16, 16}, {32, 32}, {64, 64}, {16, 8},  {32, 8},
                                  {32, 16}, {64, 32}, {8, 16},  {8, 32},  {16, 32}, {32, 64}};
+
+// Text as the inside of a C string literal: quotes and backslashes escaped.
+std::string cString(const std::string &text)
+{
+    std::string out;
+    for (char c : text)
+        out += c == '"' || c == '\\' ? std::string("\\") + c : std::string(1, c);
+    return out;
+}
 
 std::string hex(int value, int digits)
 {
@@ -396,9 +405,15 @@ bool bakeArt(const ArtImage &image, const std::string &name, const std::string &
             }
     }
 
-    // 6. Durations in frames.
+    // 6. Durations in frames (at most 65535, about 18 minutes).
     for (int ms : image.durationsMs)
-        out.frameTicks.push_back(std::max(1, (ms * 60 + 500) / 1000));
+        out.frameTicks.push_back(std::clamp((ms * 60 + 500) / 1000, 1, 65535));
+    for (const ArtAnimation &anim : image.animations)
+        if (anim.count <= 0 || anim.first < 0 || anim.first + anim.count > out.frameCount)
+        {
+            errors.push_back(path + ": error: animation '" + anim.name + "' has frames outside the file");
+            return false;
+        }
     return true;
 }
 
@@ -481,12 +496,30 @@ std::string artToCpp(const std::vector<BakedArt> &art)
             o << (k % 16 == 0 ? "\n    " : " ") << hex(a.tiles[k], 2) << ",";
         o << "\n};\n";
 
+        o << "static const uint16_t dlArtTicks" << id << "[] = {";
+        for (size_t k = 0; k < a.frameTicks.size(); k++)
+            o << (k % 16 == 0 ? "\n    " : " ") << a.frameTicks[k] << ",";
+        o << "\n};\n";
+
+        if (!a.animations.empty())
+        {
+            o << "static const TextureAnimation dlArtAnims" << id << "[] = {\n";
+            for (const ArtAnimation &anim : a.animations)
+                o << "    {\"" << cString(anim.name) << "\", " << anim.first << ", " << anim.count
+                  << ", AnimationDirection::"
+                  << (anim.direction == AnimationDirection::Reverse    ? "Reverse"
+                      : anim.direction == AnimationDirection::PingPong ? "PingPong"
+                                                                       : "Forward")
+                  << "},\n";
+            o << "};\n";
+        }
+
         o << "static const TextureData dlArtData" << id << " = {SpriteFormat::"
           << (a.format == SpriteFormat::Bpp4 ? "Bpp4" : "Bpp8") << ", " << a.width << ", " << a.height << ", "
-          << a.palette.size() << ", " << a.frameCount << ", dlArtPalette" << id << ", dlArtTiles" << id << "};\n";
-        std::string quoted; // the name as a C string literal
-        for (char c : a.name)
-            quoted += c == '"' || c == '\\' ? std::string("\\") + c : std::string(1, c);
+          << a.palette.size() << ", " << a.frameCount << ", dlArtPalette" << id << ", dlArtTiles" << id
+          << ", dlArtTicks" << id << ", " << a.animations.size() << ", "
+          << (a.animations.empty() ? std::string("nullptr") : "dlArtAnims" + id) << "};\n";
+        const std::string quoted = cString(a.name);
         o << "static Texture dlArt" << id << " = Texture::fromData(\"" << quoted << "\", dlArtData" << id << ");\n";
     }
     return o.str();

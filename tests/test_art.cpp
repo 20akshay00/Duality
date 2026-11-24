@@ -272,6 +272,7 @@ TEST(art_cpp_defines_one_texture_per_image)
     const std::string cpp = artToCpp({a});
     CHECK(cpp.find("Texture::fromData(\"folder/red \\\"one\\\"\"") != std::string::npos);
     CHECK(cpp.find("SpriteFormat::Bpp4, 8, 8, 1, 1,") != std::string::npos);
+    CHECK(cpp.find("0, nullptr};") != std::string::npos); // a still: no animations
 }
 
 // --- VRAM blocks ---------------------------------------------------------------------------------
@@ -345,7 +346,8 @@ TEST(texture_from_data_takes_tiles_and_a_palette_slot)
 {
     static const uint16_t palette[] = {31, 31 << 5};
     static const uint8_t tiles[2 * 32] = {};
-    static const TextureData data{SpriteFormat::Bpp4, 8, 8, 2, 2, palette, tiles};
+    static const uint16_t ticks[] = {1, 1};
+    static const TextureData data{SpriteFormat::Bpp4, 8, 8, 2, 2, palette, tiles, ticks, 0, nullptr};
     Texture t = Texture::fromData("test/two_frames", data);
     CHECK(t.format() == SpriteFormat::Bpp4 && t.frameCount() == 2);
     host_platform::reset();

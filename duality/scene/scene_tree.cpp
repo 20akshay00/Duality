@@ -85,6 +85,9 @@ void SceneTree::process()
     {
         // Removed from the tree earlier this frame? Skip it.
         // (Nodes added this frame aren't in the list; they start next frame.)
+        if (list[i]->tree_ != this)
+            continue;
+        list[i]->engineProcess(); // the engine class's part first (AnimatedSprite2D: next frame)
         if (list[i]->tree_ == this)
             list[i]->process();
     }
