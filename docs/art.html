@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Imported Art</title>
+<style>
+:root {
+  --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1f24; --muted: #5d6270; --line: #d9d7cf;
+  --accent: #2f5bd3; --warn: #b3261e; --ok: #1f7a3f; --code-bg: #f0efe9; --free: #ecebe6;
+  --four: #2f7d6d; --eight: #8a6d12; --shared: #8a3fa0; --core: #6b7280;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+    --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932; --free: #262a33;
+    --four: #5cc2ad; --eight: #e0c15a; --shared: #d49bea; --core: #9aa0ad;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+  --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932; --free: #262a33;
+  --four: #5cc2ad; --eight: #e0c15a; --shared: #d49bea; --core: #9aa0ad;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 80px; }
+h1 { font-size: 26px; margin: 8px 0 4px; }
+h2 { font-size: 19px; margin: 40px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3 { font-size: 15px; margin: 16px 0 6px; }
+p { margin: 6px 0 10px; max-width: 80ch; }
+.lead { color: var(--muted); max-width: 82ch; }
+code, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; }
+code { background: var(--code-bg); padding: 1px 4px; border-radius: 3px; }
+pre { background: var(--code-bg); border-radius: 6px; padding: 10px 12px; overflow-x: auto; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.45; margin: 6px 0 10px; }
+pre .c { color: var(--muted); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 820px) { .grid2 { grid-template-columns: 1fr; } }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; margin: 10px 0 0; }
+nav.toc a { color: var(--accent); text-decoration: none; }
+.small { font-size: 13px; color: var(--muted); }
+.banner { border: 1px solid var(--four); border-left-width: 5px; border-radius: 6px; padding: 8px 12px; margin: 12px 0; font-size: 14px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+.rec { color: var(--ok); font-weight: 600; }
+.warn { color: var(--warn); }
+.dec td:first-child { font-weight: 600; white-space: nowrap; }
+ul.tight li { margin: 3px 0; }
+button, select { font: inherit; font-size: 13px; padding: 3px 8px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); }
+.btns { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0; align-items: center; }
+label.chk { font-size: 13px; display: inline-flex; gap: 5px; align-items: center; }
+
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; }
+.step { background: var(--panel); border: 1px solid var(--line); border-top: 4px solid var(--core); border-radius: 6px; padding: 7px 9px; font-size: 12.5px; width: 150px; }
+.step b { display: block; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.step.build { border-top-color: var(--eight); }
+.step.run { border-top-color: var(--four); }
+.arrow { display: flex; align-items: center; padding: 0 3px; color: var(--muted); font-size: 18px; }
+@media (max-width: 820px) { .step { width: 100%; } .arrow { width: 100%; justify-content: center; } }
+
+.mem { display: flex; flex-direction: column; gap: 4px; max-width: 640px; }
+.memrow { border: 1px solid var(--line); border-left: 6px solid var(--core); border-radius: 5px; padding: 5px 10px; background: var(--panel); font-size: 13px; display: flex; justify-content: space-between; gap: 10px; }
+.memrow.four { border-left-color: var(--four); } .memrow.eight { border-left-color: var(--eight); }
+.memrow.shared { border-left-color: var(--shared); }
+.memrow .p { color: var(--muted); font-family: ui-monospace, Consolas, monospace; font-size: 12px; white-space: nowrap; }
+
+canvas { display: block; max-width: 100%; border-radius: 4px; image-rendering: pixelated; }
+.views { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.views figure { margin: 0; }
+.views figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 2px; max-width: 520px; margin: 6px 0; }
+.sw { width: 16px; height: 16px; border-radius: 2px; border: 1px solid var(--line); }
+.sw.t { background: repeating-conic-gradient(#bbb 0 25%, #eee 0 50%) 0 0 / 8px 8px; }
+.facts td:first-child { color: var(--muted); width: 210px; }
+
+.slots { display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; margin: 4px 0 10px; }
+.slot { border: 1px solid var(--line); border-radius: 4px; min-height: 46px; padding: 2px; font-size: 10px; line-height: 1.2; text-align: center; background: var(--free); color: var(--muted); overflow: hidden; }
+.slot.used { background: var(--panel); color: var(--ink); }
+.slot.four.used { border-color: var(--four); box-shadow: inset 0 3px 0 var(--four); }
+.slot.eight.used { border-color: var(--eight); box-shadow: inset 0 3px 0 var(--eight); }
+.slot.res { border-color: var(--shared); box-shadow: inset 0 3px 0 var(--shared); background: var(--panel); color: var(--ink); }
+.slot .n { font-family: ui-monospace, Consolas, monospace; color: var(--muted); }
+@media (max-width: 820px) { .slots { grid-template-columns: repeat(8, 1fr); } }
+.sprites td { vertical-align: middle; }
+.tree { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; white-space: pre; background: var(--code-bg); border-radius: 6px; padding: 10px 12px; overflow-x: auto; }
+</style>
+</head>
+<body>
+<main>
+<h1>Imported art</h1>
+<p class="lead">How pictures drawn in Aseprite (or saved as PNG) become DS sprites. The build converts them into the
+hardware's format: colours, palettes, tiles and frames. At run time the engine only copies the results into VRAM.
+The sprites on this page are the owner's own art (MIT), read from the original <code>.aseprite</code> files.</p>
+<div class="banner"><b>Status: design proposed 2026-11-24.</b> To be built as steps 6a (converter, palettes, 4/8bpp),
+6b (animation) and 6c (screen-sized images on background layers).</div>
+<nav class="toc">
+  <a href="#today">1. Today and what art needs</a>
+  <a href="#colours">2. Sprite colours on the DS</a>
+  <a href="#pipeline">3. The converter</a>
+  <a href="#sim">4. Simulation: one sprite converted</a>
+  <a href="#slots">5. Palette slots at run time</a>
+  <a href="#anim">6. Animation</a>
+  <a href="#names">7. Folders and names</a>
+  <a href="#code">8. What changes in the code</a>
+  <a href="#decisions">9. Decisions and later</a>
+</nav>
+
+<h2 id="today">1. Today, and what real art needs</h2>
+<p>Today a texture is <b>procedural</b>: a C++ function draws palette indices into a <code>Canvas</code>
+(<code>Texture::procedural("fruit", 16, 16, drawFruit)</code>). Every sprite shares one 256-colour palette that the game
+fills by hand (<code>render::setPalette</code>). That works for an apple and a paddle; it doesn't work for art made in a
+paint program, which has its own colours, sizes, layers and frames.</p>
+<p>A survey of 86 <code>.aseprite</code> files from earlier game jams shows what the converter must handle:</p>
+<table>
+<tr><th>Finding</th><th>Examples</th><th>Consequence</th></tr>
+<tr><td>Almost all are <b>RGBA</b>, not indexed (5 of 86 are indexed)</td><td>nearly everything</td><td>Palettes are built from the colours actually used, not from Aseprite's palette</td></tr>
+<tr><td>Small sprites use <b>few colours</b></td><td>Robot 5, disciple 5, enemy 2, Bot1 13</td><td>4bpp fits (15 colours): half the VRAM</td></tr>
+<tr><td>Detailed art uses <b>more</b></td><td>terminal 41, escape 31, trapped 53</td><td>8bpp with a palette of its own</td></tr>
+<tr><td>Sizes are often <b>not sprite sizes</b></td><td>10&times;10, 12&times;12, 42&times;43, 98&times;98</td><td>Pad to the next hardware size, art centred</td></tr>
+<tr><td>Much is <b>larger than 64&times;64</b></td><td>128&times;128 portraits, a 256&times;192 background, 960&times;200 banners</td><td>Not one sprite: screen-sized images go on a background layer (6c); multi-sprite images later</td></tr>
+<tr><td><b>Many layers</b>, some hidden or <b>reference</b> layers</td><td>21 layers; <code>Dragon/ref</code> has a traced photo (1,147 colours)</td><td>Flatten the visible layers only, never reference layers</td></tr>
+<tr><td><b>Semi-transparent</b> pixels</td><td><code>DS/bow</code>, <code>idgbjam/Sprite-0001</code></td><td>Sprites have no per-pixel alpha: below 50% becomes transparent, above opaque, with a warning</td></tr>
+<tr><td><b>Animations as layers</b>: no tags; each top-level layer is one animation, starting at frame 0</td><td><code>robot_anim</code>: Idle 2, Walk 10, Jump 19 frames; <code>Void</code>: Idle, Move, Jump (all visible)</td><td>Flattening would stack the animations: layers must be able to be animations (section 6)</td></tr>
+<tr><td>One uses Aseprite 1.3 <b>tilesets</b></td><td><code>SecretSanta2023/tileset</code></td><td>The reader library stops on it: the converter must report a clear error, not crash</td></tr>
+</table>
+
+<h2 id="colours">2. Sprite colours on the DS</h2>
+<p>A sprite's pixels are palette indices; colours are 15-bit (5 bits each of red, green and blue: 32,768 colours). The
+hardware offers three ways to colour sprites, and two of them can be used together:</p>
+<table>
+<tr><th>Mode</th><th>Bytes per pixel</th><th>Palettes</th><th>Where the palettes live</th></tr>
+<tr><td><b>4bpp</b> (16 colours)</td><td>&frac12;</td><td>16 palettes &times; 15 colours + transparent; each sprite picks one</td><td>The normal sprite palette memory (512 B per screen)</td></tr>
+<tr><td><b>8bpp, shared</b> (used today)</td><td>1</td><td>One 256-colour palette for every sprite</td><td>The same 512 B</td></tr>
+<tr><td><b>8bpp, extended palettes</b></td><td>1</td><td>16 palettes &times; 255 colours + transparent; each sprite picks one</td><td>A small VRAM bank: F for the top screen, I for the bottom (8 KB used of each)</td></tr>
+</table>
+<p>With extended palettes switched on, 8bpp sprites take their colours from the extended palettes and 4bpp sprites from
+the normal palette memory, so both kinds can be on screen at once, each with 16 palettes. Both banks F and I are unused
+today. The shared palette of procedural textures becomes extended palette 0, so existing code keeps working.</p>
+<div class="mem">
+  <div class="memrow four"><span>Normal sprite palette memory: 16 palettes of 16 colours</span><span class="p">4bpp sprites, slots 0&ndash;15</span></div>
+  <div class="memrow shared"><span>Extended palette 0 (bank F / I)</span><span class="p">procedural textures (render::setPalette)</span></div>
+  <div class="memrow eight"><span>Extended palettes 1&ndash;15 (bank F / I)</span><span class="p">imported 8bpp textures</span></div>
+</div>
+<p class="small">One detail: the CPU can't write extended palettes while their bank is mapped as palette memory. The DS
+platform maps the bank to the CPU for a moment during VBlank, copies, and maps it back.</p>
+
+<h2 id="pipeline">3. The converter</h2>
+<p>Everything expensive happens at build time, in the scene converter <code>dlscene</code>, which already bakes fonts.
+It writes one generated <code>art.cpp</code> that is compiled into the ROM.</p>
+<div class="flow">
+  <div class="step build"><b>read</b><code>.aseprite</code> (cute_aseprite) or <code>.png</code> (LodePNG)</div><div class="arrow">&rarr;</div>
+  <div class="step build"><b>flatten</b>visible layers, normal blending; skip reference layers</div><div class="arrow">&rarr;</div>
+  <div class="step build"><b>alpha</b>&lt; 50% transparent, else opaque (warn if any were partial)</div><div class="arrow">&rarr;</div>
+  <div class="step build"><b>colour</b>to 15-bit; collect the colours of all frames</div><div class="arrow">&rarr;</div>
+  <div class="step build"><b>format</b>&le; 15 colours: 4bpp; &le; 255: 8bpp; more: error</div><div class="arrow">&rarr;</div>
+  <div class="step build"><b>pad</b>to the next sprite size, art centred</div><div class="arrow">&rarr;</div>
+  <div class="step build"><b>tile</b>8&times;8 tiles in hardware order, per frame</div><div class="arrow">&rarr;</div>
+  <div class="step build"><b>art.cpp</b><code>Texture::fromData(...)</code> constants</div>
+</div>
+<p>The palette is sorted, so two textures that use the same colours have identical palettes and can share a slot at run
+time. At run time a texture works as today: the first sprite that uses it on a screen copies its tiles into that screen's
+sprite VRAM and takes a palette slot; the last one to leave frees both.</p>
+
+<h2 id="sim">4. Simulation: one sprite converted</h2>
+<div class="panel">
+  <div class="btns">
+    <label>Sprite <select id="pick"></select></label>
+    <label class="chk"><input type="checkbox" id="grid" checked> 8&times;8 tiles</label>
+    <label class="chk"><input type="checkbox" id="pad" checked> show padding</label>
+  </div>
+  <div class="views">
+    <figure><canvas id="orig"></canvas><figcaption>the file (flattened)</figcaption></figure>
+    <figure><canvas id="ds"></canvas><figcaption>as the DS stores it</figcaption></figure>
+    <div style="flex:1;min-width:260px">
+      <table class="facts" id="facts"></table>
+      <div class="small">Palette (entry 0 is transparent):</div>
+      <div class="swatches" id="pal"></div>
+    </div>
+  </div>
+</div>
+
+<h2 id="slots">5. Palette slots at run time</h2>
+<p>Palette slots work like the label palettes in <a href="text.html">text.html</a>: reference-counted per screen. When a
+texture is first shown on a screen it takes a slot (or shares one with an identical palette); when its last sprite
+leaves, the slot is free again. Each screen has 16 slots of each kind. Add sprites to the top screen:</p>
+<div class="panel">
+  <table class="sprites" id="spriteTable"></table>
+  <h3>4bpp palettes (normal palette memory)</h3>
+  <div class="slots" id="slots4"></div>
+  <h3>Extended palettes (8bpp)</h3>
+  <div class="slots" id="slots8"></div>
+  <p class="small" id="vram"></p>
+</div>
+
+<h2 id="anim">6. Animation (step 6b)</h2>
+<p>Aseprite stores a duration per frame, and art can say which frames form an animation in two ways: <b>tags</b>
+(named frame ranges with a direction: forward, reverse, ping-pong) are Aseprite's standard way; keeping <b>one
+animation per layer</b>, each starting at frame 0, is the owner's habit. The converter decides per file:</p>
+<table>
+<tr><th>The file has</th><th>Animations</th><th>Pixels of a frame</th></tr>
+<tr><td>Tags</td><td>One per tag, named after it</td><td>The visible layers, flattened</td></tr>
+<tr><td>No tags, several frames, several top-level layers (or groups)</td><td>One per top-level layer, named after it; its frames run from its first to its last cel</td><td>That layer only (a group: its layers flattened); visibility doesn't matter</td></tr>
+<tr><td>No tags, several frames, one layer</td><td>One, over all frames</td><td>The layer</td></tr>
+<tr><td>One frame</td><td>None: a still</td><td>The visible layers, flattened</td></tr>
+</table>
+<p>The one case this guesses wrong is an untagged animation whose layers are meant to be stacked (an outline layer
+over a body layer): give it one tag over all its frames. Durations are converted to frames at 60 per second (rounded,
+at least one), which suits the engine's fixed step.</p>
+<p>All frames of a texture are in VRAM together while it's used, so changing frames only changes the tile number in the
+sprite's OAM entry: no copying. Sprites that use the same texture share its frames, each at its own frame.</p>
+<div class="panel">
+  <div class="views">
+    <figure><canvas id="animc"></canvas><figcaption id="animcap"></figcaption></figure>
+    <div style="flex:1;min-width:260px">
+      <div class="btns"><label>Animation <select id="animPick"></select></label> <button id="play">Pause</button> <label>speed <select id="speed"><option value="0.5">0.5&times;</option><option value="1" selected>1&times;</option><option value="2">2&times;</option></select></label></div>
+      <table class="facts" id="animFacts"></table>
+    </div>
+  </div>
+</div>
+<pre><span class="c">// The node (Godot's AnimatedSprite2D): a Sprite2D that plays a texture's animations.</span>
+{ "name": "robot", "type": "AnimatedSprite2D",
+  "props": { "texture": "characters/robot_anim", "animation": "Walk", "playing": true } }
+
+robot->play("Jump");                    <span class="c">// switch animation</span>
+robot->finished.connect&lt;...&gt;(...);     <span class="c">// a non-looping animation reached its end</span>
+sprite->setFrame(3);                    <span class="c">// any Sprite2D can show a frame by number</span></pre>
+
+<h2 id="names">7. Folders and names</h2>
+<p>Art lives under one folder per game, <code>art/</code> by default (<code>ARTDIR</code> in the Makefile, like
+<code>SCENEDIR</code>), searched <b>recursively</b>, so it can be organised freely. A texture's name is its path inside
+that folder without the extension, so names are unique and say where the file is:</p>
+<div class="tree">mygame/
+  art/
+    characters/
+      robot.aseprite          &rarr; "characters/robot"
+      robot_anim.aseprite     &rarr; "characters/robot_anim"
+    enemies/
+      enemy.aseprite          &rarr; "enemies/enemy"
+    crosshair.png             &rarr; "crosshair"
+  scenes/
+    level1.scene.json         { "texture": "characters/robot" }</div>
+<p>Scene files name textures this way, and the converter checks every name, as it does for fonts. Procedural textures
+keep the names given in code.</p>
+
+<h2 id="code">8. What changes in the code</h2>
+<table>
+<tr><th>Where</th><th>Change</th></tr>
+<tr><td><code>third_party/</code></td><td>cute_aseprite (zlib or public domain) and LodePNG (zlib), with licences and READMEs</td></tr>
+<tr><td><code>duality/tools/art_converter.*</code></td><td>The pipeline of section 3; tested on small generated images</td></tr>
+<tr><td><code>tools/dlscene</code>, <code>duality.mk</code></td><td><code>--art-out art.cpp</code>; <code>ARTDIR</code>, found recursively; texture names checked in scenes</td></tr>
+<tr><td><code>render/texture.*</code></td><td><code>Texture::fromData</code>: 4/8bpp, palette, frames; palette slot per screen</td></tr>
+<tr><td><code>platform/*</code></td><td>4bpp sprites; extended palettes on (banks F and I); palette slot uploads in VBlank</td></tr>
+<tr><td><code>platform/pc</code></td><td>The software sprite engine learns 4bpp and both palette kinds, with pixel tests</td></tr>
+<tr><td><code>scene/</code> (6b)</td><td><code>Sprite2D.frame</code>, <code>AnimatedSprite2D</code></td></tr>
+<tr><td><code>examples/</code></td><td>An example with the owner's sprites: 4bpp and 8bpp side by side, an animated robot</td></tr>
+</table>
+
+<h2 id="decisions">9. Decisions and later</h2>
+<table class="dec">
+<tr><th>Decision</th><th>Choice</th><th>Why</th></tr>
+<tr><td>Formats</td><td class="rec">Aseprite (+ PNG)</td><td>Aseprite has frames, durations and tags; PNG lets any tool contribute</td></tr>
+<tr><td>Palettes</td><td class="rec">One per texture; 4bpp if &le; 15 colours, else 8bpp with an extended palette</td><td>Matches the art (most sprites are small); no global colour limit; 16 + 16 slots per screen</td></tr>
+<tr><td>Frames in VRAM</td><td class="rec">All frames of a texture while it's used</td><td>Changing frames is free; VRAM is ample for sprites this size (a 32&times;32 4bpp frame is 512 B of 128 KB)</td></tr>
+<tr><td>Sizes</td><td class="rec">Pad to the next sprite size; &gt; 64&times;64 is an error for now</td><td>Keeps one texture = one hardware sprite</td></tr>
+<tr><td>Storage</td><td class="rec">Compiled into the ROM (<code>art.cpp</code>)</td><td>Simple; fine for hundreds of KB. NitroFS (files loaded on demand) when games grow</td></tr>
+<tr><td>Names</td><td class="rec">Path under <code>art/</code>, recursive</td><td>Free organisation, unique names</td></tr>
+</table>
+<h3>Later</h3>
+<ul class="tight">
+<li><b>6c: screen-sized images</b> on BG2/BG3 (e.g. a 256&times;192 background), and tilemaps after that.</li>
+<li>Images larger than 64&times;64 as several hardware sprites moving together.</li>
+<li>Palette swaps (an enemy in other colours): needs palette order kept from indexed files.</li>
+<li>Streaming only the current frame to VRAM, if large animated characters run short of VRAM.</li>
+<li>Aseprite tilesets (the file the reader stops on).</li>
+</ul>
+</main>
+
+<script>
+// Generated from the owner's Aseprite files (MIT) for the simulation.
+const ART = [
+  { name: "enemy", w: 10, h: 10, ms: [100],
+    pal: [[153,229,80,255],[55,148,110,255]],
+    frames: ["AAAAAAEBAAAAAAAAAgIBAQECAAAAAgICAQEBAgIAAAICAQICAgECAAEBAgECAgIBAQIBAQECAgICAQEBAAECAgICAQECAAACAgECAgECAgAAAAIBAQEBAQAAAAAAAAEBAAAAAA=="] },
+  { name: "disciple", w: 16, h: 16, ms: [100],
+    pal: [[23,14,25,255],[161,159,124,255],[192,209,204,255],[47,33,59,255],[119,116,79,255]],
+    frames: ["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAEBAQEAAAAAAAAAAAAAAAABAgICAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAACAgIAAAAAAAAAAAAAAAABAQMEAAAAAAAAAAAAAAABAQEDBAAAAAAAAAAAAAAAAQUBAwMAAAAABAQEBAQEBAICBAEDAgAAAAAAAAAAAAACAgEBAQIAAAAAAAAAAAAAAAMDAwMDAAAAAAAAAAAAAAMDAwMDAwMAAAAAAAAAAAADAwMDAwMDAAAAAAAAAAAAAwMDAAMDAwAAAAAAAAAAAAEBAAABAQAAAA=="] },
+  { name: "robot", w: 32, h: 32, ms: [100],
+    pal: [[94,53,177,255],[74,20,140,255],[79,195,247,255],[129,212,250,255],[126,87,194,255]],
+    frames: ["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgEBAQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAgICBQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUFBQUFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAABAQUFAAICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAACAgIAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQUCBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAgIBAQICAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQACAgAAAgIAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAECAAABAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUAAAEFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAEBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="] },
+  { name: "bot", w: 32, h: 32, ms: [100],
+    pal: [[63,63,116,255],[155,173,183,255],[180,201,212,255],[89,86,82,255],[105,106,106,255],[126,140,148,255],[115,122,126,255],[129,139,144,255],[140,156,165,255],[168,188,198,255],[94,101,131,255],[133,142,146,255],[152,170,179,255],[107,112,114,255],[34,32,52,255]],
+    frames: ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQIBAQEBAQEBAQEBAQEBAQEDAQEBAQEBAQEBAQEBAQEBAgMBAQEBAQEBAQEBAQEBAwMBAQEBAQEBAQEBAQEBAQECAwEBAQEBAQEBAQEBAQEDAwEBAQEBAQEBAQEBAQEBAQIDAQEBAQEBAQEBAQEBAQMDAQEBAQEBAQEBAQEBAQEBAgMBAQQEBQEBAQQFBQECAwMBAQEBAQEBAQEBAQEBAQECAwMBBQUFBAQEBAUFAQIDAQEBAQEBAQEBAQEBAQEBAQIDAwEFBQUFBQUFBQUFAgMBAQEBAQEBAQEBAQEBAQEBAQIDBAUFBQYGAgIFBQUCAwEBAQEBAQEBAQEBAQEBAQECAgMHBwUGBgICAgIFAgIDAwEBAQEBAQEBAQEBAQEBAgIDAwMHBwYCAgMDAgcCAwICAQEBAQEBAQEBAQEBAQECBAIDAwUFBgICAgMCBQMDBQIBAQEBAQEBAQEBAQEBBAQFAgICBQUGAgICAgIFAgUFBwEBAQEBAQEBAQEBAQEEBAgCAQIEBQYGBgICAgUDAgQIBQUFBQEBAQEBAQEBAQQICAMBBAQFBQYGBgYFBQMCBAkKAwcHCwEBAQEBAQEEDAkFAQEBBAUFBwUGBwcFAQMEDA0DBQEBBQEBAQEBAQQNAwUBAQEEBQcHBQYFBwUBAQEEBgUHBwEFAQEBAQEBDgMDBwcBAQQFBwUFBQUHBQEBAQEOBQEHAQEBAQEBAQEEDgUHBQcBAQ4HBQUEBAcHBQEBAQ4OAQEFAQEBAQEBAQQOAQcBBwEBDgUFBAEEBQcFBQEBAQ4EAQEBAQEBAQEBAQQBBQEFAQICAwUEAQECAgMFAQEBAQQBAQEBAQ8PDw8PBQ8PDw8GAgMDAw8PBAICAwYPDw8PDw8PDw8PDw8PDw8PDw8PBAYCAwMPDwQFBQICAw8PDw8PDw8PDw8PDw8PDw8PDw8GBgMDAw8PBAYCAgIDAw8PDw8PDw8PDw8PDw8PDw8PDwYCAgIDAw8EBgIDAwMDDw8PDw8PDw8PDw8PDw8PDw8PBgYGBgYCDw8GBgYGBgYPDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw=="] },
+  { name: "base", w: 42, h: 43, ms: [100],
+    pal: [[73,125,32,255],[106,190,48,255]],
+    frames: ["AAAAAAAAAAAAAAAAAAAAAAEBAQEBAQEBAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAQEBAQEBAQEBAQEBAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQEBAQEBAQEBAQEBAQEBAQEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEAAAAAAAAAAAAAAAAAAAAAAAAAAQEBAQEBAQECAgICAgICAgEBAQEBAQEBAAAAAAAAAAAAAAAAAAAAAAEBAQEBAQECAgICAgICAgICAgICAgEBAQEBAQEAAAAAAAAAAAAAAAAAAQEBAQEBAgICAgICAgICAgICAgICAgICAQEBAQEBAAAAAAAAAAAAAAABAQEBAQECAgICAgICAgICAgICAgICAgICAgEBAQEBAQAAAAAAAAAAAAABAQEBAQICAgICAgICAgICAgICAgICAgICAgIBAQEBAQAAAAAAAAAAAAEBAQEBAgICAgICAgICAgICAgICAgICAgICAgICAQEBAQEAAAAAAAAAAQEBAQECAgICAgICAgICAgICAgICAgICAgICAgICAgEBAQEBAAAAAAAAAQEBAQICAgICAgICAgICAgICAgICAgICAgICAgICAgIBAQEBAAAAAAABAQEBAQICAgICAgICAgICAgICAgICAgICAgICAgICAgIBAQEBAQAAAAABAQEBAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAQEBAQAAAAEBAQEBAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAQEBAQEAAAEBAQECAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgEBAQEAAAEBAQECAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgEBAQEAAQEBAQECAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgEBAQEBAQEBAQICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBAQEBAQEBAQICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBAQEBAQEBAQICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBAQEBAQEBAQICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBAQEBAQEBAQICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBAQEBAQEBAQICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBAQEBAQEBAQICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBAQEBAQEBAQECAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgEBAQEBAAEBAQECAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgEBAQEAAAEBAQECAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgEBAQEAAAEBAQEBAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAQEBAQEAAAABAQEBAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAQEBAQAAAAABAQEBAQICAgICAgICAgICAgICAgICAgICAgICAgICAgIBAQEBAQAAAAAAAQEBAQICAgICAgICAgICAgICAgICAgICAgICAgICAgIBAQEBAAAAAAAAAQEBAQECAgICAgICAgICAgICAgICAgICAgICAgICAgEBAQEBAAAAAAAAAAEBAQEBAgICAgICAgICAgICAgICAgICAgICAgICAQEBAQEAAAAAAAAAAAABAQEBAQICAgICAgICAgICAgICAgICAgICAgIBAQEBAQAAAAAAAAAAAAABAQEBAQECAgICAgICAgICAgICAgICAgICAgEBAQEBAQAAAAAAAAAAAAAAAQEBAQEBAgICAgICAgICAgICAgICAgICAQEBAQEBAAAAAAAAAAAAAAAAAAEBAQEBAQECAgICAgICAgICAgICAgEBAQEBAQEAAAAAAAAAAAAAAAAAAAAAAQEBAQEBAQECAgICAgICAgEBAQEBAQEBAAAAAAAAAAAAAAAAAAAAAAAAAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQEBAQEBAQEBAQEBAQEBAQEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAQEBAQEBAQEBAQEBAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAQEBAQEBAQEAAAAAAAAAAAAAAAAAAAAA"] },
+  { name: "escape", w: 64, h: 64, ms: [100],
+    pal: [[50,50,92,255],[63,63,116,255],[28,28,69,255],[22,22,54,255],[51,51,92,255],[59,59,108,255],[55,55,99,255],[40,40,74,255],[21,21,50,255],[47,47,86,255],[49,49,87,255],[52,52,94,255],[43,43,79,255],[33,33,82,255],[138,111,48,255],[156,125,54,255],[171,138,60,255],[50,50,93,255],[52,52,95,255],[156,126,56,255],[66,63,57,255],[96,91,62,255],[92,87,52,255],[222,175,129,255],[150,145,33,255],[186,179,43,255],[69,66,66,255],[99,95,71,255],[238,195,154,255],[235,226,54,255],[0,0,0,255],[39,39,94,255],[222,182,144,255],[103,99,80,255],[73,70,75,255],[255,248,153,255],[41,41,93,255]],
+    frames: ["AQEBAQECAwMDAgIBAgICBAQBAQQEBAQEBAQEBAQEBAQEBAUGBgYHAgIHBwIGBgYHBwcFBwUGBgUGBgICAgICBgEBAQIDAwMDAwMCAQEBAQEBAQQEBAICAgIBAQEBAQEBAQQEBAUFBgIHBwcCBgYGBwcHBgUHBwYGBgYCAgICBgUBAQICAwMDAwMCAQEBAQEBAQEEBAICAQEBAQICAgICAgEBBAQFCAYHBwcHBwIGBgIHBwYGBwUHBQUFBgICAgYGAQECAwMDAwMDAgEBAwMDBAEEBAECAQEBAgQEBAQEBAQCAgIECQgGBQcHBwcHBgYGBwcFBgYHBQUFBQUHAgYGBgEBAgMDAwMDAgIBAwMDAwQEBAEBAgEBBAQEBAQEBAQEBAICAgIIBgUFBwcHBwcFBgIHBQYCAgYCBQUFBwYGBgYBAQIDAwMDAwIBAQMDAwMDBAEBAQIBBAQEBAQEBAQEBAEBAQICAgYFBQoLDAwHBwYGBQUFBgYCBgcFBwUFBQcCAQECAwMDAwMCAQEDAwMDAwMBBAECAgQEBAQEBAQEBAQEBAEBAgICBQUCAgILDAcGBgUFBQUGAgYGBQUFBwcHBwMCAgMDAwMDAQEBAwMDAwMCAQMBAQIEBAQEBAQEBAQEBAQEAQECAgICAgIFAgsFBgYFBQUFBQYGBgUFBwcHBwcDAgIDAwMDAwEBAwMDAwMDAgEDAQEEBAQEBAQEBAQEBAQEBAQBAQECAgICAgICBQUFBQUGBgYGBgYFBwcHAgIGAwMDAwMDAwEBAQMDAwMDAwIBAwMBAQMDBAQEBAQEBAQEBAQEDQIBAQIHAgIBAQsFBQYGBgYGBgYGBwcHAgIGBg4DAwMDAgMBAQEDAwMDAwMCAQMDAQEDAwMDAwQEBAQEBAQEBAQEDQEBAgICAQEMBQUGBQYGBgYGAgcHBgYGBgYOAwMDAwMCAQEDAwMDAwMDAQMDAwIBAwMDAwMDAwMEBAQEBAQEBAkIAQEBAQEBBwcFBgYGBQUFBQUFBQYGBgIHDgMDAwMDAgEBAwMDAwMDAwIDAwMDAQEDAwMDAwMDAwMEBAQEBAQJCAEBAQEBAQcHBQYGBQULCwsFBwcCAgICBw4OAwMDAwIBAQMDAwMDAwMDAwMDAwIBAwMDDw8PDwMDAwQEBAQEBAYGBgsLDAwHAQECBQUMDAECAgUHAgICAgcODg4DAwIBAQMDAwMDAwMDAwMDAwMDAQMDDxAQEQ8DAwMDBAQEBAQJBgYGBwcSEhMTDAcHAgEBAgICBQYCAgcHDg4OAwMCAQEDAwMDAwMDAwMDAwMDAwMDDw8REREPAwMDAw8PDw8PBAkGBgcHAgICAhMHAgEBBwEHAgoFBgYFBQ4ODg4DAgEBAwMDAwMDAwMDAwMDAwMDDw8RERERDw8DDw8PERERFA8EBgUGBwIHDAICEwcBAgICBwICCwYGBQUODg4ODgICAQEDAwMDAwMDAwMDAwMDDw8PEREREQ8PDw8REREREREPBAkGBgUBAQICAhMHAQICAQECAgwHBQUFDg4ODg4OAQIBAwMDAwMDAwMDAwMDAw8PEQ8QEQ8PERERERAPDxEPDwQJCQYCAQECBwITBwECAgICAgIMBwcHBw4ODg4ODg4CAgICAQMDAwMDAwMDAw8PEREPEA8PDxEREREQEA8RDwQEBAQJAgEBAgICDAcBAgICAgEMDAcHBwcODg4ODg4ODgICAgEBAgIDAwMDAwMPERERDw8PDxEREA8RERAPDxUEBAQEBAIBAQIHBwcHAQIHAQwMDAcHBwICDg4ODg4ODg4OAgICAQEBAQMDAwMPDxEREREPDxERERAPDxEQDw8WFwQEBAIEAQEHBwcHBwECBwcMBwcHBwICAg4ODg4ODg4ODg4OAgIBAQEBAwMDDxARDxARDxEREREQEA8RDw8WFhYEBAQCBAEBBwcHAgIBAgcHBwcHBwICAgIODg4ODg4ODg4ODg4BAQMBAQEDAw8QEQ8QDw8RERERERAPEQ8PFhgWAwQEAgICAQQEBAICAQIHAgcHBwICAgIHDg4ODg4ODg4ODg4OAgEODgICAwMPEBEPEA8PERAPEREQDw8PFhgYFhYEBAQCAgEEBAQEBAECBwcCAgcHAgICBxkODg4ODg4ODg4ODgIBDg4OAgMDDxAREQ8PDxEQEA8REA8VFhgYFRUVAwQEAgIBBAQEBAQBAQQEBAcCBwcCAgIZDg4ODg4ODg4ODgICAQ4ODg4OAw8PEBERDw8RERAPEQ8PFhgYFRgWFQMEBAICAQQEBAQEAgIEBAQEBAQHBwICGhkODg4ODg4ODg4OAgIODg4ODg4DDxAQEQ8REREQEA8PDxgYFRUYFhYDBAQEAgEEBAQEBAQBBAQEBAQEBAQEBBoZDg4OGRkODg4ODg4ODg4ODg4OFQ8PEBAPEQ8RDxAPFRgYGBUVGBYWAwMEBAIBBAQEBAQEAQEEBAQEBAQEBAQaGQ4ODhkZDg4ODg4ODg4ODg4OGxsPDxAQDxEPEQ8PGBgYGBUWGBgWAwMDBAQCAQQEBAQEBAIBBAQEBAQEBAQEGhkODg4ZDg4ODg4ODg4ODg4OHBsbHA8PDw8PDw8PGBgYGBgYGBgWFgMDAwMCAgEEBAQEBAQCAQEEBAQEBAQEBBoZGQ4OGg4ODg4ODg4ODg4ODhwbGxwPGA8PDxgYGBgYGBgVFhYWFhYDAwMCAgEBAQQEBAQEBAIBBAQEBAQEBAQaGhkOGhoODg4ODg4ODg4ODhwcGxsYGBgdHR0dHR0YGBgVFRYWFgMDAwMCAgEBAQEEBAQEBAQCAQEEBAQEBAQEHhoZDhoZDg4ODg4ODg4ODg4cHBsYGB0dHR0dHR0dGBgVFRYWFgMDAwMCAQEBAwEBBAQEBAQEAgQBBAQEBAQEBB4aGQ4aGQ4ODg4ODg4ODg4OHBwdHR0dHx0dHR0dHRYVFRUWAwMDAwMBAQEBAwMBBAQEBAQEBAQCAQEEBAQEBAQeGhoaGg4ODhkODg4ODg4OHBwcHR8dHR0dHR0dHRYWFRUWFgMDAwMDAwMDAwMDAQIEBAQEBAQEAgIBBAQEBAQEHhoaGhkODhkaDg4ODg4ODhwcHBsdHR0dHRwWHR0WFhUVFgMDAwMDAwMDAwMDAwECBAQEBAQEBAICAQEEBAQEBB4eGhkZIBoaGg4ODg4ODhwcHBwbGxwhHRwcHB0dFhYVFhYDAwMDAwMDAwMDAwEBAwQEBAQEBAQEAgIBBAQEBAQeHhkZGSAaICAODg4ODhwcHBwbGxshHRwcHB0dFhYVFRYDAwMDAwMDAwMDAwMBAgMDBAQEBAQEBAICAQQEBAQEHh4ZGRoaGiAgICAODhwcHBwbGxshHR0cHB0dHBYVFRYWAwMDAwMDAwMDAwMCAQIDAwMEBAQEBAQCAgEEBAQEBB4eGRkZGhogICAiIiIcGxsbGxshIR0bGxsdHRsbGxYWAwMDAwMDAwMDAwMCAQICAwMDAwQEBAQEAgIBBAQEBAQeHhkZGhoZIiIiIiIjIyMbGxsbIR0bGxsdHRsbGxwcAwMDAwMDAwMDAwMDAQECAwMDAwMDAwQEBAICAQQEBAQEGR4ZGRoZGRkZIiIiIyMjIyMcHBwcHBwcHBwcHBwcDg4OAwMDAwMDAwMDAQEDAwMDAwMDAwMDBAQCAQEEBAQEBBkZGhkaGSQkGRkZIyMjIyMiIhwcHBwcHBwcHBwcDg4ODg4OAwMDAwMDAwMDAwMDAwMDAwMDAwMCAgEBBAQEBAQeHhoZGSQkJCQkJBkjIyMiIiIiHBwbGxsbHA4ODg4ODg4ODg4DAwMDAwMDAwMDAwMDAwMDAwMCAgIBAwMEBAQEHh4aGhkZJCQkJCQkGSMjIiIiIhsbGxsbGw4OAgEODg4ODg4ODgMDAwMDAwMDAwMDAwMDAwMCAQIBAQMDAwQEBB4eHhoZGSQkJCQkJCQiIyIiIiMjGxsOJSUODgIBDg4ODg4ODg4OAwMDAwMDAwMDAwMDAwMCAgEBAQMDAwMDBAQeHh4aGhkZJCQkJCQkJCIiIiMjIiIODg4ODg4CAQEODg4ODg4ODg4DAwMDAwMDAwMDAwMDAgIBAwMDAwMDAwMCHh4eHhoaGSQkJCQkJCQkIiMjIyIiDg4ODg4ODg4BAQ4ODg4ODg4OAwMDAwMDAwMDAwMDAgIBAQMDAwMDAwMDAh4eHhkZGhkZJCQkJCQkJCQZIyIiICAODg4ODg4CAQEBDg4ODg4ODg4DAwMDAwMDAwMCAgIBAQMDAwMDAwMDAgEZGRkaGhoZGRkZJCQkJCQkJCMiIiAgDg4ODg4ODg4BAQEBAQEODg4OAwMDAwMDAwICAgEBAQEDAwMDAwMDAwIBGRoaHh4aGhoaGSQkJCQkJCQkIiIgICAODg4ODg4OAgEBAQEBAQECAgMDAwMDAwEBAQEBAQEDAwMDAwMDAwICARoaHh4eHhoaGhoZJCQkJCQkJBkiICAgIA4ODg4BAQEBAQ4CAgEBAQEBAQEBAQEBAgIBAQEDAwMDAwMDAwICAQEeHh4eHh4ZGhkaGRkkJCQkJCQZGSAgICAOAgICAgICAg4ODgEBDgICAgECAgICAgMDAwMDAwMDAwMDAwMCAgEBHh4eHh4ZGhoaGhoaGRkkJCQkGhkgICAgDg4ODg4ODg4ODg4ODg4ODg4OAwMDAwMDAwMDAwMDAwMDAwMDAgEBAx4eHh4eGRoaHh4ZGhkZGRkkJBoZICAgICAODg4ODg4ODg4ODg4ODg4ODgMDAwMDAwMDAwMDAwMDAwMDAwIBAQMeHh4eGRkaHh4eGRoaGRkZGRkaGRkgICAgDg4ODg4ZGRkODg4ODg4ODg4OAwMDAwMDAwMDAwMDAwMCAgIBAQMDHh4eGRkaGh4eHhkaHh4ZGRkZGRkZGRkgIA4ODhkZGQ4ODg4ODg4ODg4ODgMDAwMDAwMDAwMDAwMDAwICAQEDAx4ZGRkZGh4eHh4ZGh4eHhoaGRkaGhoZGSAOGRkZGQ4ODg4ODg4ODg4ODg4OAwMDAwMDAwMDAwMDAwMCAQEDAwMZGRkZGhoaHh4eGRoeHh4eGhkeHhoaGRkZGRkZDg4ODg4ODg4ODg4ODg4ODg4DAwMDAwMDAwMDAwMCAgEBAQMDHh4eHhoaHh4eGRoaHh4eHhoZHh4eGhoZGRkZGRoaDg4ODg4ODg4ODg4ODg4OAwMDAwMDAwMDAwMCAgEBAgEDAx4eHh4aGh4eHhoaHh4eHhoaHh4eHh4aGhoZGhoaGhoODg4ODg4ODg4ODg4ODg4DAwMDAwMDAwMCAgEBAwIBAQMeHh4eGh4eHh4eHh4eHhoaGR4eHh4eHhoaHh4ZGhoaGRkODiUODg4ODg4ODg4ODg4OAwMDAwICAgEBAwMDAgEDHh4eGhkeHh4eHh4eHh4ZHhkeHh4eHh4ZGR4eHh4aGhoZGQ4OJQ4ODg4ODg4ODg4ODgMDAwICAgIDAwMDAwMBAw=="] },
+  { name: "terminal", w: 64, h: 64, ms: [100],
+    pal: [[66,98,172,255],[71,102,166,255],[69,100,164,255],[69,99,163,255],[194,214,239,255],[197,217,241,255],[202,220,243,255],[197,215,238,255],[196,216,240,255],[71,102,167,255],[72,102,166,255],[68,98,160,255],[83,112,172,255],[196,214,238,255],[193,211,235,255],[194,214,238,255],[71,101,164,255],[72,102,164,255],[71,100,166,255],[228,243,236,255],[134,170,209,255],[133,171,209,255],[140,177,214,255],[138,175,211,255],[133,170,208,255],[82,111,171,255],[70,100,162,255],[70,101,165,255],[134,169,209,255],[135,170,208,255],[134,168,206,255],[135,169,207,255],[134,171,208,255],[136,170,208,255],[195,215,239,255],[70,101,166,255],[75,105,168,255],[19,27,73,255],[19,28,74,255],[134,169,207,255],[200,218,242,255],[83,111,172,255],[77,107,169,255],[20,26,70,255],[19,28,72,255],[19,27,74,255],[133,168,206,255],[201,219,243,255],[70,100,164,255],[33,49,126,255],[32,50,126,255],[21,25,72,255],[131,165,202,255],[202,220,244,255],[34,47,123,255],[29,50,130,255],[33,51,127,255],[37,47,126,255],[35,51,128,255],[33,51,121,255],[142,174,212,255],[105,255,6,255],[99,248,10,255],[31,49,124,255],[100,255,15,255],[33,49,124,255],[78,170,72,255],[100,254,15,255],[138,171,209,255],[105,255,7,255],[99,248,12,255],[46,63,135,255],[100,253,14,255],[101,254,13,255],[31,50,129,255],[44,61,134,255],[40,57,129,255],[32,50,125,255],[34,51,129,255],[32,49,127,255],[32,50,127,255],[70,102,167,255],[47,63,134,255],[32,49,125,255],[32,51,127,255],[69,102,169,255],[110,253,14,255],[107,255,28,255],[100,255,14,255],[73,104,169,255],[46,60,131,255],[97,251,3,255],[98,250,16,255],[99,252,15,255],[99,252,16,255],[37,48,126,255],[225,240,233,255],[34,52,126,255],[33,50,122,255],[45,62,133,255],[71,103,166,255],[222,237,230,255],[41,57,132,255],[31,49,123,255],[198,216,240,255],[230,243,236,255],[32,48,123,255],[44,61,133,255],[30,48,122,255],[31,50,123,255],[68,102,166,255],[229,244,237,255],[42,60,133,255],[31,48,120,255],[227,242,235,255],[76,107,169,255],[193,213,237,255],[43,61,133,255],[33,51,125,255],[80,110,170,255],[45,62,134,255],[72,101,167,255],[31,49,125,255],[69,100,166,255],[34,50,125,255],[35,53,126,255],[41,58,130,255],[66,91,161,255],[69,103,167,255],[71,101,165,255],[41,59,132,255],[71,101,163,255],[200,218,240,255],[191,210,237,255],[191,211,237,255],[189,205,228,255],[195,210,236,255],[196,214,239,255],[193,212,236,255],[69,101,167,255],[86,117,175,255],[144,176,213,255],[143,175,212,255],[140,170,205,255],[143,173,209,255],[136,170,209,255],[74,105,167,255],[75,106,170,255],[74,98,168,255],[72,103,170,255],[196,215,239,255],[194,214,237,255],[194,213,237,255],[195,213,237,255],[198,216,238,255],[200,219,240,255],[71,101,170,255],[135,171,211,255],[133,168,205,255],[196,219,237,255],[198,217,239,255],[135,170,210,255],[199,220,239,255],[199,218,240,255],[201,219,240,255],[130,164,200,255],[197,216,239,255],[130,166,206,255],[133,168,207,255],[198,218,240,255],[140,173,210,255],[137,171,207,255],[133,169,206,255],[134,170,207,255],[133,167,204,255],[128,166,205,255],[132,169,207,255],[132,164,202,255],[194,216,239,255],[135,176,208,255],[198,219,238,255],[196,216,234,255],[137,171,209,255],[192,210,234,255],[199,219,243,255],[195,217,241,255],[70,100,167,255],[138,169,207,255],[197,220,243,255],[199,218,238,255],[133,171,208,255],[194,212,236,255],[82,110,176,255],[197,218,239,255],[197,215,239,255],[194,215,239,255],[132,169,206,255],[199,217,241,255],[75,105,170,255],[198,216,241,255],[198,218,239,255],[198,217,240,255],[80,109,169,255],[79,109,171,255],[72,101,170,255]],
+    frames: ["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"] },
+];
+const LAYER_ANIM = { name: "robot_anim", w: 32, h: 32,
+  pal: [[94,53,177,255],[74,20,140,255],[79,195,247,255],[129,212,250,255],[126,87,194,255],[78,45,150,255],[105,73,163,255]],
+  anims: [
+    { name: "Idle", ms: [100, 100], frames: ["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgEBAQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAgICBQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUFBQUFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAABAQUFAAICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAACAgIAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQUCBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAgIBAQICAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQACAgAAAgIAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAECAAABAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUAAAEFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAEBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAgICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgEDBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgICAQEBAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUCAgIFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBBQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAEBBQUFBQICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAEBBQUAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAAICAgAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQIFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAAEFBQUAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQACAgEBAgIAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAAACAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQIAAAECAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAEBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="] },
+    { name: "Walk", ms: [100, 100, 100, 100, 100, 100, 100, 100, 100, 100], frames: ["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgEBAQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAgICBQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUFBQUFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAABAQUFAAICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAACAgIAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQUCBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAgIBAQICAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQACAgAAAgIAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAECAAABAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUAAAEFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAEBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgEBAQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAgICBQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUFBQUFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAABAQUFAAICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAACAgIAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQUCBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAgIBAQICAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQACAQIAAgIAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBQABAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAAEFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBQUAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQUBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgEBAQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAgICBQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUFBQUFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAABAQUFAAICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAACAgIAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQUCBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAgIBAQICAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQACAQIAAgIAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBQYCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFBgcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBQUGBwcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQUHBwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgYHBwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgEBAQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAgICBQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUFBQUFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAABAQUFAAICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAACAgIAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQUCBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAAIBAQIAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQAAAgECAgIAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAQUCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUFBwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGBgcHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgEBAQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAgICBQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUFBQUFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAABAQUFAAICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAACAgIAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQUCBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAAICAQIAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQAAAgIBAgAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACBwEFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYBAQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgEFBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAQEFBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYGBwcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgEBAQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAgICBQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUFBQUFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAABAQUFAAICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAACAgIAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQUCBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAAICAQIAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQAAAgIBAgAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAQEBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYHAAEFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGBgcBAQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYHBwEFBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgYHAQEFBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgEBAQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAgICBQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUFBQUFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAABAQUFAAICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAACAgIAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQUCBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAAICAQIAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQAAAgIBAgIAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGBwECAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgYHAQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGBwEBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYGAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgEBAQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAgICBQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUFBQUFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAABAQUFAAICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAACAgIAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQUCBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAAICAQICAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQAAAgIBAgIAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGBwECAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBQUHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgEBAQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAgICBQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUFBQUFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAABAQUFAAICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAACAgIAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQUCBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAAIBAQICAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQACAgIBAgIAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBQECAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEFBwcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUHBwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEFBQYHBwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgEBAQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAgICBQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUFBQUFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAABAQUFAAICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAACAgIAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQUCBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAgIBAQICAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQACAgIBAgIAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEFAAEHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUABgcHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQAGBwcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAYGBwcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="] },
+    { name: "Jump", ms: [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100], frames: ["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgEBAQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAgICBQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUFBQUFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAABAQUFAAICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAACAgIAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQUCBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAgIBAQICAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQACAgAAAgIAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAECAAABAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUAAAEFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAEBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAgICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgEDBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgICAQEBAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUCAgIFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBBQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAEBBQUFBQICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAEBBQUAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAAICAgAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQIFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAAEFBQUAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQACAgEBAgIAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAAACAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQIAAAECAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAEBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgIBAwQCAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAgEBAQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgEFAgICBQICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAQEFBQUFAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQEFBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAAAAgICAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAAEFAgUAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQAAAQUFBQAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQECAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgIAAAICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAEBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAECAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgIDBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgICAQMEAgICAAAAAAAAAAAAAAAAAAAAAAAAAAABAgICAQUCAgIFAgICBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgABAQUFBQUAAgEFAAAAAAAAAAAAAAAAAAAAAAAAAQUCAAABAQUFAAACBQUAAAAAAAAAAAAAAAAAAAAAAAABBQUAAAACAgIAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAQUCBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAEBAAABBQUFAAABAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgIBAQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAEBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAECAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgIDBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgICAQMEAgICAAAAAAAAAAAAAAAAAAAAAAAAAAABAgICAQUCAgIFAgICBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgABAQUFBQUAAgEFAAAAAAAAAAAAAAAAAAAAAAAAAQUCAAABAQUFAAACBQUAAAAAAAAAAAAAAAAAAAAAAAABBQUAAAACAgIAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAQUCBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAEBAAABBQUFAAABAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgIBAQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAEBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgIBAwQCAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAgEBAQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgEFAgICBQICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAQEFBQUFAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQEFBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAAAAgICAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAAEFAgUAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQAAAQUFBQAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQECAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgIAAAICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAEBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgIBAwQCAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAgEBAQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgEFAgICBQICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAQEFBQUFAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQEFBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAAAAgICAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAAEFAgUAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQAAAQUFBQAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQECAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgIAAAICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAEBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgEBAQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgEFAgICBQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgICAQUFBQUFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAECAgABAQUFBQUCAgIFAAAAAAAAAAAAAAAAAAAAAAAAAQUCAAABAQUFAAACAQUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAACAgIAAAIFBQAAAAAAAAAAAAAAAAAAAAAAAAEFBQAAAQUCBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAQEFAAABBQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAQEAAgIBAQICAAEBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgAAAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAECAAABAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEFBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFBQABAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAABAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAECAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgIDBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAQMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAQECAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQICAgUBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgEFBQUFBQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgICAQEFBQUFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAECAgAAAQEFBQACAgIFAAAAAAAAAAAAAAAAAAAAAAAAAQUCAAAAAgICAAACAQUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAEFAgUAAAIFBQAAAAAAAAAAAAAAAAAAAAAAAAEFBQAAAQUFBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAQEFAAICAQECAgABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAQEAAgIAAAICAAEBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAgAAAQIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEFAAABBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEFBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFBQABAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgEBAQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAgICBQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUFBQUFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAABAQUFAAICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAACAgIAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQUCBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAgIBAQICAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQACAgAAAgIAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAECAAABAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUAAAEFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAEBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAgICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgEDBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgICAQEBAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUCAgIFAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgIBBQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgEBBQUFBQICAAAAAAAAAAAAAAAAAAAAAAAAAAABAgIAAAEBBQUAAgICBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAAICAgAAAgEFAAAAAAAAAAAAAAAAAAAAAAAAAQUCAAABBQIFAAACBQUAAAAAAAAAAAAAAAAAAAAAAAABBQUAAAEFBQUAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAEBBQACAgEBAgIAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAEBAAICAAACAgABAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQIAAAECAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBQAAAQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBQUAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQUAAQEFBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAECAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgIDBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAQMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAQECAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQICAgUBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgEFBQUFBQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgICAQEFBQUFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAECAgAAAQEFBQACAgIFAAAAAAAAAAAAAAAAAAAAAAAAAQUCAAAAAgICAAACAQUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAEFAgUAAAIFBQAAAAAAAAAAAAAAAAAAAAAAAAEFBQAAAQUFBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAQEFAAICAQECAgABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAQEAAgIAAAICAAEBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAgAAAQIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEFAAABBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEFBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFBQABAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAgICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgEDBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgICAQEBAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUCAgIFAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgIBBQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgEBBQUFBQICAAAAAAAAAAAAAAAAAAAAAAAAAAABAgIAAAEBBQUAAgICBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAAICAgAAAgEFAAAAAAAAAAAAAAAAAAAAAAAAAQUCAAABBQIFAAACBQUAAAAAAAAAAAAAAAAAAAAAAAABBQUAAAEFBQUAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAEBBQACAgEBAgIAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAEBAAICAAACAgABAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQIAAAECAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBQAAAQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBQUAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQUAAQEFBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgEBAQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAgICBQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUFBQUFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAABAQUFAAICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAACAgIAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQUCBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAgIBAQICAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQACAgAAAgIAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAECAAABAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUAAAEFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAEBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAgICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgEDBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgICAQEBAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUCAgIFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBBQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAEBBQUFBQICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAEBBQUAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAAICAgAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQIFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAAEFBQUAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQACAgEBAgIAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAAACAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQIAAAECAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAEBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgIBAwQCAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAgEBAQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgEFAgICBQICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAQEFBQUFAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQEFBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAAAAgICAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAAEFAgUAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQAAAQUFBQAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQECAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgIAAAICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAEBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAgICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgEDBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgICAQEBAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUCAgIFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBBQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAEBBQUFBQICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAEBBQUAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAAICAgAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQIFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAAEFBQUAAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQACAgEBAgIAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAAACAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQIAAAECAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAEBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgEBAQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAgICBQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUFBQUFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAABAQUFAAICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAACAgIAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQUCBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAgIBAQICAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQACAgAAAgIAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAECAAABAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUAAAEFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAEBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgEBAQICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEFAgICBQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAQUFBQUFAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIBAQUFBQUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAABAQUFAAICAgUAAAAAAAAAAAAAAAAAAAAAAAABBQIAAAACAgIAAAIBBQAAAAAAAAAAAAAAAAAAAAAAAAEFAgAAAQUCBQAAAgUFAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAABAQUAAgIBAQICAAEFBQAAAAAAAAAAAAAAAAAAAAAAAAABAQACAgAAAgIAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAECAAABAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUAAAEFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBBQAAAQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQUFAAABBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQUFAAEBBQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="] },
+  ] };
+
+// --- Helpers ----------------------------------------------------------------------------------
+
+const SIZES = [[8,8],[16,16],[32,32],[64,64],[16,8],[32,8],[32,16],[64,32],[8,16],[8,32],[16,32],[32,64]];
+const to5 = v => Math.floor((v * 31 + 127) / 255);
+const from5 = c => (c << 3) | (c >> 2);
+const rgb = c => `rgb(${from5(c & 31)},${from5((c >> 5) & 31)},${from5(c >> 10)})`;
+
+function decode(b64, n) {
+  const s = atob(b64), out = new Uint8Array(n);
+  for (let i = 0; i < n; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+
+// What the converter does with one sprite (section 3).
+function convert(a) {
+  const n = a.w * a.h;
+  const frames = a.frames.map(f => decode(f, n));
+  let partial = 0;
+  const used = new Set();
+  const opaque = a.pal.map(([r, g, b, al]) => {
+    if (al > 0 && al < 255) partial++;
+    return al >= 128 ? to5(r) | (to5(g) << 5) | (to5(b) << 10) : -1;
+  });
+  frames.forEach(f => f.forEach(i => { if (i && opaque[i - 1] >= 0) used.add(opaque[i - 1]); }));
+  const colours = [...used].sort((x, y) => x - y);
+  const bpp = colours.length <= 15 ? 4 : colours.length <= 255 ? 8 : 0;
+  let size = null;
+  for (const [w, h] of SIZES)
+    if (w >= a.w && h >= a.h && (!size || w * h < size[0] * size[1])) size = [w, h];
+  const ox = size ? Math.floor((size[0] - a.w) / 2) : 0, oy = size ? Math.floor((size[1] - a.h) / 2) : 0;
+  const index = new Map(colours.map((c, i) => [c, i + 1]));
+  const out = size && frames.map(f => {
+    const p = new Uint8Array(size[0] * size[1]);
+    for (let y = 0; y < a.h; y++)
+      for (let x = 0; x < a.w; x++) {
+        const i = f[y * a.w + x];
+        const c = i ? opaque[i - 1] : -1;
+        p[(y + oy) * size[0] + x + ox] = c >= 0 ? index.get(c) : 0;
+      }
+    return p;
+  });
+  return { a, frames, colours, bpp, size, ox, oy, out, partial, key: colours.join(","),
+           bytes: size ? size[0] * size[1] * bpp / 8 * frames.length : 0 };
+}
+
+// robot_anim: its layers are its animations; the texture holds all their frames together.
+ART.push({ name: LAYER_ANIM.name, w: LAYER_ANIM.w, h: LAYER_ANIM.h, pal: LAYER_ANIM.pal,
+           ms: LAYER_ANIM.anims.flatMap(a => a.ms), frames: LAYER_ANIM.anims.flatMap(a => a.frames) });
+const CONV = ART.map(convert);
+const byName = Object.fromEntries(CONV.map(c => [c.a.name, c]));
+
+function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+function checker(ctx, w, h, s) {
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      ctx.fillStyle = (x + y) % 2 ? "#c9c9c9" : "#eeeeee";
+      ctx.fillRect(x * s, y * s, s, s);
+    }
+}
+
+// --- Section 4: one sprite ------------------------------------------------------------------------
+
+const pick = document.getElementById("pick");
+CONV.filter(c => c.a.name !== "robot_anim").forEach(c => pick.add(new Option(`${c.a.name} (${c.a.w}×${c.a.h})`, c.a.name)));
+
+function drawSim() {
+  const c = byName[pick.value], a = c.a;
+  const showPad = document.getElementById("pad").checked, grid = document.getElementById("grid").checked;
+  const S = Math.max(3, Math.floor(256 / Math.max(c.size ? c.size[0] : a.w, c.size ? c.size[1] : a.h)));
+
+  const o = document.getElementById("orig");
+  o.width = a.w * S; o.height = a.h * S;
+  const octx = o.getContext("2d");
+  checker(octx, a.w * 2, a.h * 2, S / 2);
+  c.frames[0].forEach((i, p) => {
+    if (!i) return;
+    const [r, g, b, al] = a.pal[i - 1];
+    octx.fillStyle = `rgba(${r},${g},${b},${al / 255})`;
+    octx.fillRect((p % a.w) * S, Math.floor(p / a.w) * S, S, S);
+  });
+
+  const d = document.getElementById("ds");
+  const [W, H] = c.size || [a.w, a.h];
+  const ox = showPad ? c.ox : 0, oy = showPad ? c.oy : 0, w = showPad ? W : a.w, h = showPad ? H : a.h;
+  d.width = w * S; d.height = h * S;
+  const dctx = d.getContext("2d");
+  checker(dctx, w * 2, h * 2, S / 2);
+  if (c.out) {
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const v = c.out[0][(y + (showPad ? 0 : c.oy)) * W + x + (showPad ? 0 : c.ox)];
+        if (v) { dctx.fillStyle = rgb(c.colours[v - 1]); dctx.fillRect(x * S, y * S, S, S); }
+      }
+    if (showPad) {
+      dctx.strokeStyle = css("--accent"); dctx.setLineDash([4, 3]); dctx.lineWidth = 1;
+      dctx.strokeRect(ox * S + 0.5, oy * S + 0.5, a.w * S - 1, a.h * S - 1); dctx.setLineDash([]);
+    }
+    if (grid && showPad) {
+      dctx.strokeStyle = "rgba(127,127,127,.55)";
+      for (let x = 8; x < w; x += 8) { dctx.beginPath(); dctx.moveTo(x * S + .5, 0); dctx.lineTo(x * S + .5, h * S); dctx.stroke(); }
+      for (let y = 8; y < h; y += 8) { dctx.beginPath(); dctx.moveTo(0, y * S + .5); dctx.lineTo(w * S, y * S + .5); dctx.stroke(); }
+    }
+  }
+
+  const exact = a.pal.length;
+  const rows = [
+    ["Size in the file", `${a.w}×${a.h}, ${a.frames.length} frame${a.frames.length > 1 ? "s" : ""}`],
+    ["Colours in the file", `${exact} (exact RGBA)`],
+    ["Colours on the DS", `${c.colours.length} (15-bit)`],
+    ["Format", c.bpp === 4 ? `<b style="color:var(--four)">4bpp</b>: one of 16 palettes of 16` : c.bpp === 8 ? `<b style="color:var(--eight)">8bpp</b>: one extended palette of 256` : `<span class="warn">too many colours</span>`],
+    ["Hardware size", c.size ? `${W}×${H}${W !== a.w || H !== a.h ? ` (padded: ${W - a.w} × ${H - a.h} px)` : ""}` : `<span class="warn">larger than 64×64: not one sprite</span>`],
+    ["Tiles", c.size ? `${W / 8 * H / 8} of 8×8 (${c.bpp === 4 ? 32 : 64} B each)` : "-"],
+    ["VRAM", c.size ? `${c.bytes} B` : "-"],
+  ];
+  if (c.partial) rows.push(["Note", `<span class="warn">${c.partial} semi-transparent colours: rounded to opaque or transparent</span>`]);
+  document.getElementById("facts").innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
+  const n = c.bpp === 4 ? 16 : Math.max(16, c.colours.length + 1);
+  let sw = `<div class="sw t" title="0: transparent"></div>`;
+  for (let i = 1; i < n; i++)
+    sw += i <= c.colours.length ? `<div class="sw" style="background:${rgb(c.colours[i - 1])}" title="${i}"></div>` : `<div class="sw" style="opacity:.25" title="${i}: unused"></div>`;
+  document.getElementById("pal").innerHTML = sw;
+}
+["pick", "grid", "pad"].forEach(id => document.getElementById(id).addEventListener("change", drawSim));
+
+// --- Section 5: palette slots ---------------------------------------------------------------------
+
+const counts = Object.fromEntries(CONV.map(c => [c.a.name, 0]));
+
+// Which of these textures have identical palettes (and so share a slot).
+const groups = {};
+CONV.filter(c => c.size).forEach(c => (groups[c.key] ||= []).push(c.a.name));
+const shared = Object.values(groups).filter(g => g.length > 1);
+const sharingNote = shared.length
+  ? `<br>${shared.map(g => g.join(" and ")).join("; ")} use exactly the same colours, so they share one slot.`
+  : `<br>None of these textures have identical palettes, so each takes its own slot.`;
+
+function slotsState() {
+  const s4 = [], s8 = [{ res: true }];
+  let bytes = 0, error = "";
+  for (const c of CONV) {
+    if (!counts[c.a.name] || !c.size) continue;
+    bytes += c.bytes;
+    const list = c.bpp === 4 ? s4 : s8;
+    let slot = list.find(s => !s.res && s.key === c.key);
+    if (!slot) {
+      if (list.length >= 16) { error = `No free ${c.bpp}bpp palette slot for ${c.a.name}: the engine stops with a message.`; continue; }
+      slot = { key: c.key, colours: c.colours, users: [] };
+      list.push(slot);
+    }
+    slot.users.push(`${c.a.name}×${counts[c.a.name]}`);
+  }
+  return { s4, s8, bytes, error };
+}
+
+function slotHtml(list, kind) {
+  let h = "";
+  for (let i = 0; i < 16; i++) {
+    const s = list[i];
+    if (s && s.res) h += `<div class="slot res"><span class="n">${i}</span><br>shared<br>(procedural)</div>`;
+    else if (s) {
+      const strip = s.colours.slice(0, 6).map(c => `<span style="display:inline-block;width:5px;height:6px;background:${rgb(c)}"></span>`).join("");
+      h += `<div class="slot ${kind} used"><span class="n">${i}</span><br>${strip}<br>${s.users.join("<br>")}</div>`;
+    } else h += `<div class="slot ${kind}"><span class="n">${i}</span><br>free</div>`;
+  }
+  return h;
+}
+
+function drawSlots() {
+  let t = "<tr><th>Texture</th><th>Format</th><th>Sprites on screen</th><th></th></tr>";
+  for (const c of CONV) {
+    if (!c.size) continue;
+    t += `<tr><td>${c.a.name}</td><td>${c.bpp}bpp, ${c.colours.length} colours</td><td>${counts[c.a.name]}</td>` +
+         `<td><button data-n="${c.a.name}" data-d="1">+</button> <button data-n="${c.a.name}" data-d="-1">&minus;</button></td></tr>`;
+  }
+  document.getElementById("spriteTable").innerHTML = t;
+  const st = slotsState();
+  document.getElementById("slots4").innerHTML = slotHtml(st.s4, "four");
+  document.getElementById("slots8").innerHTML = slotHtml(st.s8, "eight");
+  document.getElementById("vram").innerHTML = `Sprite VRAM in use on this screen: ${st.bytes} B of 131,072 ` +
+    `(textures are uploaded once per screen, however many sprites use them).` +
+    (st.error ? `<br><span class="warn">${st.error}</span>` : "") +
+    sharingNote;
+}
+document.getElementById("spriteTable").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  counts[b.dataset.n] = Math.max(0, counts[b.dataset.n] + Number(b.dataset.d));
+  drawSlots();
+});
+
+// --- Section 6: animation -------------------------------------------------------------------------
+
+const anim = byName.robot_anim;
+const frameTicks = anim.a.ms.map(ms => Math.max(1, Math.round(ms * 60 / 1000)));
+const ranges = [];
+LAYER_ANIM.anims.reduce((first, a) => { ranges.push({ name: a.name, first, count: a.frames.length }); return first + a.frames.length; }, 0);
+const animPick = document.getElementById("animPick");
+ranges.forEach((r, i) => animPick.add(new Option(`${r.name} (${r.count} frames)`, i)));
+animPick.value = 1;
+let current = ranges[1], animFrame = current.first, ticks = 0, playing = true, last = 0, acc = 0;
+animPick.addEventListener("change", () => { current = ranges[animPick.value]; animFrame = current.first; ticks = 0; drawAnim(); });
+const AS = 8;
+const ac = document.getElementById("animc");
+ac.width = anim.size[0] * AS; ac.height = anim.size[1] * AS;
+
+function drawAnim() {
+  const ctx = ac.getContext("2d");
+  checker(ctx, anim.size[0] * 2, anim.size[1] * 2, AS / 2);
+  anim.out[animFrame].forEach((v, p) => {
+    if (!v) return;
+    ctx.fillStyle = rgb(anim.colours[v - 1]);
+    ctx.fillRect((p % anim.size[0]) * AS, Math.floor(p / anim.size[0]) * AS, AS, AS);
+  });
+  document.getElementById("animcap").textContent =
+    `robot_anim "${current.name}": frame ${animFrame - current.first + 1} of ${current.count} ` +
+    `(${animFrame + 1} of ${anim.frames.length} in VRAM), ${frameTicks[animFrame]} DS frames`;
+}
+
+function tick(t) {
+  const speed = Number(document.getElementById("speed").value);
+  if (last && playing) {
+    acc += (t - last) / (1000 / 60) * speed;
+    while (acc >= 1) {
+      acc -= 1;
+      if (++ticks >= frameTicks[animFrame]) { ticks = 0; animFrame = current.first + (animFrame - current.first + 1) % current.count; drawAnim(); }
+    }
+  }
+  last = t;
+  requestAnimationFrame(tick);
+}
+document.getElementById("play").addEventListener("click", e => { playing = !playing; e.target.textContent = playing ? "Pause" : "Play"; });
+
+const distinct = [...new Set(anim.a.ms)];
+document.getElementById("animFacts").innerHTML = [
+  ["Animations", ranges.map(r => `${r.name} ${r.count}`).join(", ") + ` (layers; no tags)`],
+  ["Frames in the texture", `${anim.frames.length}, all in VRAM together`],
+  ["Durations in the file", distinct.map(ms => `${ms} ms`).join(", ")],
+  ["As DS frames (60/s)", [...new Set(frameTicks)].join(", ")],
+  ["Format", `${anim.bpp}bpp, ${anim.colours.length} colours, ${anim.size[0]}×${anim.size[1]}`],
+  ["VRAM for all frames", `${anim.bytes} B (${anim.bytes / anim.frames.length} B per frame)`],
+].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
+
+drawSim();
+drawSlots();
+drawAnim();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

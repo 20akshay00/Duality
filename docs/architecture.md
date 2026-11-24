@@ -557,6 +557,56 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     when it changes, not every frame. Result: 99 µs per frame for 7 labels with no redraws
     (0.6% of a frame), 1.1 ms for all 7 strips at once, about 150 µs per redrawn label.
 
+## Phase 6: imported art
+
+> **Design (proposed 2026-11-24):** [art.html](art.html), with a simulation of the conversion,
+> palette slots and animations, using the owner's own sprites (MIT). Based on a survey of 86
+> `.aseprite` files from earlier jams:
+> - almost all are RGBA;
+> - sizes are often not sprite sizes;
+> - many have more than 15 colours;
+> - many have many layers;
+> - the animated ones keep one animation per layer, with no tags.
+
+- **Formats:** Aseprite (`.aseprite` / `.ase`, read with cute_aseprite) and PNG (indexed or
+  RGBA, read with LodePNG), both vendored in `third_party/`. A PNG is a single frame.
+- **Conversion, at build time, by dlscene into a generated `art.cpp`:**
+  1. Flatten the visible layers (normal blending); reference layers are never included.
+  2. Alpha below 50% becomes transparent and above becomes opaque, with a warning if any pixel
+     was partial.
+  3. Convert colours to 15-bit and collect them over all frames into a sorted palette.
+  4. Choose the format: ≤ 15 colours gives 4bpp; ≤ 255 gives 8bpp; more is an error.
+  5. Pad to the smallest hardware sprite size, with the art centred (> 64×64 is an error for now).
+  6. Store 8×8 tiles in hardware order, per frame.
+
+  Files cute_aseprite can't read (Aseprite 1.3 tilesets) give a clear error, not a crash.
+- **Palettes: one per texture**, reference-counted slots per screen, as for label colours. 4bpp
+  textures use the 16 palettes of the normal sprite palette memory. 8bpp textures use
+  **extended palettes** (16 × 256, banks F for the top screen and I for the bottom), switched on
+  for both screens. Extended palette 0 is the shared palette of procedural textures
+  (`render::setPalette`, unchanged for games). Identical palettes share a slot.
+- **Animations, decided per file:**
+  - tags give one animation per tag (visible layers flattened);
+  - no tags, several frames and several top-level layers (or groups) give one animation per
+    layer, frames from its first to its last cel, regardless of visibility;
+  - no tags and one layer give one animation over all frames;
+  - a single frame is a still.
+
+  Durations are converted to frames at 60/s (rounded, at least 1). All frames of a texture are
+  in VRAM while it is used, so a frame change only changes the OAM tile number.
+  `Sprite2D.frame`; `AnimatedSprite2D` (`animation`, `playing`, `speed`, `finished`) in 6b.
+- **Names and folders:** art is found recursively under `ARTDIR` (default `art/`). A texture's
+  name is its path there without the extension: `art/characters/robot.aseprite` is
+  `"characters/robot"`. dlscene checks texture names in scene files.
+- **Storage:** compiled into the ROM (the whole ARM9 program is loaded into RAM). NitroFS
+  later, for large games.
+- **Later:**
+  - screen-sized images on BG2/BG3 (6c), then tilemaps;
+  - images larger than 64×64 as several sprites;
+  - palette swaps (keeping the palette order of indexed files);
+  - streaming only the current frame to VRAM;
+  - Aseprite tilesets.
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.
@@ -582,20 +632,18 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 5a | Background layers in `DisplayState` and the PC host; font tiles; debug text on the engine's own BG0 (libnds console removed) | Debug text looks the same on DS and PC; PC pixel tests of the layer. Done: both examples on DS and PC, text in front of sprites; 110 PC tests |
 | 5b | Fonts from BDF (styles baked in), `Label` drawing into tile strips, `String` / `Color` property types, palette and tile accounting | Tests on BDF parsing, baked styles, alignment, strips and the map, palette and tile counts. Done: node_tree shows three labels on DS and PC; 122 PC tests |
 | 5c | Catcher's score, lives and game over as Labels | Outlined variable-width HUD on DS and PC; strip redraw and map build measured. Done: 99 µs/frame for 7 labels, ~150 µs per redraw |
+| 6a | Art converter (Aseprite + PNG, recursive `ARTDIR`, path names), 4bpp/8bpp, extended palettes, palette slots, PC host support | Tests on conversion (flattening, alpha, palettes, padding, tiles) and slot counting; an example with the owner's sprites, 4bpp and 8bpp, on DS and PC |
+| 6b | Frames and animations (tags or layers), `Sprite2D.frame`, `AnimatedSprite2D` | The robot's Idle / Walk / Jump play on DS and PC; tests on duration conversion and the per-file rules |
+| 6c | Screen-sized images on BG2/BG3 | A 256×192 background from an `.aseprite` file behind the sprites |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
-| later | Code hot reload, `Camera2D`, tilemaps, sound, 4bpp, scene instancing, handles | As needed |
+| later | Code hot reload (game code as a shared library in the PC host), `Camera2D`, tilemaps, sound, 4bpp, scene instancing, handles | As needed |
 
 ### TODO: not yet designed
 
 Features we know we want but haven't designed or placed on the roadmap yet. Each needs a design
 discussion before it's built.
 
-- **Imported textures (Aseprite).** A build-time converter turns indexed-colour art into
-  pre-tiled 8bpp pixels plus a palette; at runtime `Texture::fromData(...)` uploads by plain DMA
-  (no generator, no `toTiles`). Likely built with the scene converter (1d tooling). Open
-  questions: **palettes** (one global palette all art is drawn against, vs. the hardware's
-  extended palettes, 16 x 256 colours selectable per sprite, at the cost of a VRAM bank), and
-  **animation frames** (a sprite-sheet node like Godot's `AnimatedSprite2D`).
+- ~~Imported textures (Aseprite)~~: designed 2026-11-24, see "Phase 6" above.
 - ~~Signals / event bus~~: designed 2026-11-24, see "Phase 4" above (step 4b).
 - **Rotated collision shapes.** Detection only, not a physics engine: rotated rectangles are
   overlap-tested with the separating axis theorem (4 axes, a few dozen fixed-point multiplies).
@@ -615,6 +663,45 @@ discussion before it's built.
   the fixed step (durations in frames, fixed-point easing). Open questions: how a tween refers
   to a property (likely through the registry's property reflection, 1d), storage (a pool), and
   what happens when its target node is freed.
+- **Scripting (measured 2026-11-24: Lua too slow for per-node logic).** A spike on the
+  `spike/lua` branch (`spikes/lua/README.md`) ran Lua 5.5.1 in a DS build with one generic
+  binding over the type registry, with no engine changes. Measured in melonDS for 64 nodes:
+  - Godot-style Lua (`self.position = vec2(x, y)`): 8.5 ms per frame, peaks of 13.7 ms.
+  - Lua with an allocation-free API: 3.9 ms.
+  - Calling an empty script once per node: 0.7 ms (11 µs per call).
+  - The same logic in C++: 44 µs.
+  - ROM size: +190 KB.
+
+  So Lua costs about 100 times more per node than C++. It is affordable for a few high-level
+  scripts, not for game objects in bulk; it also conflicts with "no heap during gameplay" and
+  fixed-point maths.
+
+  **Nim works (spike 2026-11-24, branch `spike/nim`, `spikes/nim/README.md`).** All of Catcher
+  is written in Nim, uses the same scene files, and runs in melonDS and the PC host.
+  - Nim compiles to C++, so it runs at C++ speed. The ROM is 209 KB against 204 KB.
+  - Bindings import the engine's types as they are: `Fx` is `fx12`, so results are bit for bit
+    the same.
+  - A `nodeType` macro emits each node's C++ class (`DL_NODE`, fields, `DL_TYPE`, forwarders to
+    the Nim procs), so the registry and scene files see Nim types like C++ ones.
+  - The engine needed no changes.
+
+  Decided 2026-11-24: Nim stays on its branch for now; imported art comes first. Mainstream
+  alternatives were considered:
+  - Rust can't extend C++ classes and is not higher level.
+  - Embedded Swift's ARM9 support is unproven.
+  - Zig has no C++ interop.
+
+  Nim fits because it compiles to C++.
+
+  Open before adopting it:
+  - stepping through `.nim` source in gdb;
+  - Nim panics going to the crash screen;
+  - games with several Nim modules;
+  - checking types in the bindings, so mistakes don't surface as C++ errors in generated code;
+  - keeping the bindings in step with the engine API.
+
+  Separately, C++ code hot reload on the PC host would shorten iteration without changing the
+  DS side.
 - **Scene file watching: polling vs. OS notifications** (decided 2026-11-23: keep polling for now).
   The PC host checks scene files' time and size every 15 frames (`platform/pc/scene_files.cpp`);
   measured 0.38 ms per check of one file on Windows, about 0.15% of a core, growing with the
@@ -629,7 +716,7 @@ discussion before it's built.
 | ID | Decision | Notes |
 |---|---|---|
 | D1 | Nodes in scene memory (bump allocator), pools for runtime spawns, plain pointers for now | Handles when needed |
-| D2 | 8bpp, one shared 256-colour palette per screen | 4bpp later behind `Texture` |
+| D2 | 8bpp, one shared 256-colour palette per screen | Phase 6 (proposed): a palette per texture, 4bpp if ≤ 15 colours, else 8bpp with extended palettes; the shared palette becomes extended palette 0 |
 | D3 | Global transforms computed once after `process()` | Inside `process()` they are one frame old |
 | - | Fixed step locked to VBlank, no `dt` | Accumulator catch-up possible later |
 | - | Global input snapshot per frame | |
