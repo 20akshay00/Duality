@@ -90,8 +90,8 @@ canvas { display: block; max-width: 100%; border-radius: 4px; touch-action: none
 <p class="lead">Games need text: a score, lives, "GAME OVER", menus, dialogue. Until now duality only had
 <code>debug::printAt</code>, which writes to libnds's debug console. This page covers why text on the DS often looks cheap,
 how the hardware can draw text, the way the engine takes, and the <code>Label</code> node that games use.</p>
-<div class="banner"><b>Status: design agreed 2026-11-24 (revised the same day for variable-width text); 5a and 5b built</b>
-(node_tree shows three labels on the DS and the PC).
+<div class="banner"><b>Status: built (5a&ndash;5c), design agreed 2026-11-24 and revised the same day for variable-width text.</b>
+node_tree shows three labels; Catcher's score, best, lives, hint and game-over lines are Labels, on the DS and the PC.
 Steps: <b>5a</b> background layers in <code>DisplayState</code> and the PC host, debug text on the engine's own layer with
 <code>font8x8</code> (the libnds console goes); <b>5b</b> fonts converted from BDF files, <code>Label</code> drawing into its own tiles,
 the <code>String</code> and <code>Color</code> property types; <b>5c</b> Catcher's text as Labels. Decisions at the end.</div>
@@ -252,9 +252,12 @@ gameOver-&gt;setText("GAME OVER");           <span class="c">// as is: '%' is ju
     advance width, a bounding box and rows of hex bits. Many well-made pixel fonts are published in it, and it is easy to parse.</li>
   <li><b>Converted at build time</b>, like scenes: the converter reads the BDF, keeps the characters a game uses (printable ASCII
     for now), and <b>bakes the style into the glyph images</b>: plain, drop shadow, or 1-pixel outline. Each glyph becomes a small
-    2-bit image (0 transparent, 1 ink, 2 outline/shadow) plus its advance. Runtime drawing is then a plain copy, no per-pixel effects.</li>
-  <li><b>Drawing rule</b>: glyphs are copied left to right; a pixel is written if the target is empty or the source is ink. So
-    the outline of one letter never covers the ink of its neighbour.</li>
+    2-bit image (0 transparent, 3 ink, 2 outline/shadow) plus its advance. Runtime drawing is then a copy, no per-pixel effects.</li>
+  <li><b>Drawing rule</b>: the outline of one letter must never cover the ink of its neighbour. The values are chosen so that
+    plain OR does it: 2 | 3 = 3, so ink wins wherever an outline and ink meet, and there is no per-pixel test. A glyph row is
+    expanded 8 pixels at a time into one 32-bit word (8 pixels at 4 bits is exactly one row of a tile, via a 256-entry table),
+    shifted to its position and ORed into at most two tile rows. The values are also the palette entries: 3 holds the
+    label's ink, 2 its outline colour.</li>
   <li><b>Resources by name</b>, like textures and scenes: a <code>font</code> property names one. A font is a BDF file and a style,
     declared by <code>fonts/NAME.font.json</code>: <code>{ "source": "x.bdf", "style": "outline" }</code>. The engine's own are in
     every game: <code>ark12</code> (outline; the default), <code>ark12_shadow</code>, <code>ark10</code> (outline); a game adds its own
@@ -301,8 +304,10 @@ sprite behind the text layer. Watch the tile count as text gets longer, and try 
 </div>
 <ul class="tight">
   <li><b>Strips are redrawn only when needed</b>: new text, a new font or colour, or a move that changes the offset within a cell
-    (moving by whole cells only changes the map). A redraw clears the strip and copies the glyphs: for a 10-character score,
-    an estimated few tens of microseconds. Measured in 5c.</li>
+    (moving by whole cells only changes the map). A redraw clears the strip and copies the glyphs. Measured in Catcher on the
+    DS (melonDS): a frame with no redraws costs 99 &micro;s for 7 labels (0.6% of a frame: layout from the cached text width,
+    two maps cleared and filled); drawing all 7 strips at once 1.1 ms, about 150 &micro;s per label. (The first version drew
+    pixel by pixel with an "is the target empty?" test: 4.5 ms for 4 labels.)</li>
   <li><b>The map is rebuilt every frame</b> (768 entries) from the visible labels, like the sprite renderer: a moved, hidden or
     freed label needs no special handling, and it is all plain data, tested on the PC. It is copied to VRAM only when it changed.</li>
   <li>Strips are drawn into RAM and copied during VBlank, so the screen never shows a half-drawn label.</li>
@@ -379,7 +384,7 @@ function bdfFont(size) {
 }
 const FONTS = { ark12: bdfFont(12), ark10: bdfFont(10), font8x8: fixedFont() };
 
-// Draw a line of text into a 2-bit image (0 empty, 1 ink, 2 outline/shadow): what the converter's baked
+// Draw a line of text into a 2-bit image (0 empty, 1 ink, 2 outline/shadow; the engine uses 3 for ink): what the converter's baked
 // glyphs plus the run-time copy produce. pad = 1 for shadow/outline.
 function renderText(font, text, style) {
   const pad = style === "plain" ? 0 : 1, h = font.top + font.bottom + 2 * pad;
@@ -540,7 +545,7 @@ function showEntry(map) {
     `palette ${e.pal}, no flip, tile ${e.tile}` + (e.label >= 0 ? `: label ${e.label}'s strip, row ${e.r}, column ${e.c}` : " (empty)");
 }
 function showPalettes(slots, tiles) {
-  let t = "<tr><th>palette</th><th>entry 1 (ink)</th><th>entry 2 (outline)</th><th>labels</th></tr>";
+  let t = "<tr><th>palette</th><th>entry 3 (ink)</th><th>entry 2 (outline)</th><th>labels</th></tr>";
   slots.forEach((p, i) => t += `<tr><td>${i}</td><td><span class="sw" style="background:${p.ink}"></span>${p.ink}</td>` +
     `<td>${p.edge ? `<span class="sw" style="background:${p.edge}"></span>${p.edge}` : "&ndash;"}</td><td>${p.users}</td></tr>`);
   t += `<tr><td class="small" colspan="4">palettes: ${15 - slots.length} of 15 free (15: debug text). ` +

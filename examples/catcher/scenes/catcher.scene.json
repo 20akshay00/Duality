@@ -1,14 +1,39 @@
 {
   // Catcher: the game node spawns fruit (scenes/fruit.scene.json) into the
   // "fruits" container; the paddle (layer 1) catches them on the bottom screen,
-  // which starts at world y = 256.
+  // which starts at world y = 256. The text is Labels (docs/text.html), in front
+  // of the sprites; the game-over lines stay hidden until the game ends.
   "nodes": [
     { "name": "game", "type": "Catcher",
-      "props": { "fruitScene": "fruit", "maxFruits": 12, "spawnEvery": 40, "fruits": "fruits" } },
+      "props": { "fruitScene": "fruit", "maxFruits": 12, "spawnEvery": 40, "fruits": "fruits",
+                 "scoreLabel": "score", "bestLabel": "best", "livesLabel": "lives",
+                 "gameOver": "gameOver", "result": "gameOver/result" } },
     { "name": "fruits", "type": "Node2D", "parent": "." },
     { "name": "paddle", "type": "Paddle", "parent": ".",
       "props": { "shape": "Rect", "halfSize": [16, 3], "layer": 1, "position": [128, 424] } },
     { "name": "sprite", "type": "Sprite2D", "parent": "paddle",
-      "props": { "texture": "paddle", "screens": "Bottom" } }
+      "props": { "texture": "paddle", "screens": "Bottom" } },
+
+    // Heads-up display: the top screen's top corners, and the bottom screen's top.
+    { "name": "score", "type": "Label", "parent": ".",
+      "props": { "text": "Score 0", "position": [6, 4], "color": "#ffe070" } },
+    { "name": "best", "type": "Label", "parent": ".",
+      "props": { "text": "Best 0", "position": [250, 4], "align": "Right", "color": "#a0c8ff" } },
+    { "name": "lives", "type": "Label", "parent": ".",
+      "props": { "text": "Lives 3", "position": [6, 260], "color": "#ff9090" } },
+    { "name": "hint", "type": "Label", "parent": ".",
+      "props": { "text": "Stylus or Left/Right to move     Select: stats", "position": [128, 434],
+                 "align": "Center", "font": "ark10", "color": "#b0b8c8" } },
+
+    // Game over: a hidden Node2D, so showing it shows its three lines.
+    { "name": "gameOver", "type": "Node2D", "parent": ".",
+      "props": { "position": [128, 316], "visible": false } },
+    { "name": "title", "type": "Label", "parent": "gameOver",
+      "props": { "text": "GAME OVER", "align": "Center", "color": "#ff6060" } },
+    { "name": "result", "type": "Label", "parent": "gameOver",
+      "props": { "text": "", "position": [0, 20], "align": "Center" } },
+    { "name": "again", "type": "Label", "parent": "gameOver",
+      "props": { "text": "Start or tap: play again", "position": [0, 44], "align": "Center",
+                 "font": "ark10", "color": "#ffe070" } }
   ]
 }

@@ -8,9 +8,11 @@
 //     "font": "ark12"                            // a Label's property
 //     const Font *f = Font::find("ark12");
 //
-// A glyph image has 2 bits per pixel: 0 transparent, 1 ink, 2 edge (the
-// outline or shadow). Rows are padded to whole bytes; the leftmost pixel is in
-// the lowest two bits, as in the hardware's 4bpp tiles. The engine's own fonts
+// A glyph image has 2 bits per pixel: 0 transparent, 3 ink, 2 edge (the
+// outline or shadow). The values are also the palette entries a label's
+// colours go in, and are chosen so that OR-ing glyphs together keeps ink over
+// a neighbour's edge (2 | 3 = 3). Rows are padded to whole bytes; the leftmost
+// pixel is in the lowest two bits, as in the hardware's 4bpp tiles. The engine's own fonts
 // (fonts/*.font.json) are in every game; DEFAULT_NAME is what a Label uses
 // when its scene doesn't name one.
 
@@ -31,7 +33,7 @@ class Font
 {
 public:
     static constexpr const char *DEFAULT_NAME = "ark12";
-    static constexpr int INK = 1, EDGE = 2; // glyph pixel values
+    static constexpr int EDGE = 2, INK = 3; // glyph pixel values (and palette entries)
 
     // Used by the generated fonts.cpp. Joins the list of fonts.
     Font(const char *name, int lineHeight, int firstChar, int glyphCount, const FontGlyph *glyphs,
@@ -51,12 +53,10 @@ public:
 
     // The glyph for a character; '?' for characters the font doesn't have.
     const FontGlyph &glyph(int c) const;
+    // Row y of a glyph's image: (width + 3) / 4 bytes.
+    const uint8_t *imageRow(const FontGlyph &g, int y) const { return pixels_ + g.offset + y * ((g.width + 3) / 4); }
     // A glyph pixel: 0, INK or EDGE.
-    int pixel(const FontGlyph &g, int x, int y) const
-    {
-        const uint8_t row = pixels_[g.offset + y * ((g.width + 3) / 4) + x / 4];
-        return (row >> (2 * (x % 4))) & 3;
-    }
+    int pixel(const FontGlyph &g, int x, int y) const { return (imageRow(g, y)[x / 4] >> (2 * (x % 4))) & 3; }
 
 private:
     const char *name_;

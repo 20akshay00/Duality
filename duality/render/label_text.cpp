@@ -5,6 +5,7 @@
 #include "duality/render/font.h"
 #include "duality/scene/label.h"
 
+#include <array>
 #include <cstring>
 
 namespace {
@@ -19,11 +20,26 @@ struct ScreenText
 {
     PaletteSlot palettes[label_text::PALETTES];
     uint8_t used[BG_TILES] = {1}; // tile 0: always blank, never handed out
-    uint8_t tiles[BG_TILES * BG_TILE_BYTES] = {}; // RAM copy of the layer's tiles
-    int dirtyFirst = BG_TILES, dirtyEnd = 0;      // tiles drawn since the last upload
+    // RAM copy of the layer's tiles, as 32-bit words: one word is one 8-pixel row
+    // of a tile (4 bits per pixel, the leftmost pixel in the lowest bits).
+    uint32_t tiles[BG_TILES * BG_TILE_BYTES / 4] = {};
+    int dirtyFirst = BG_TILES, dirtyEnd = 0; // tiles drawn since the last upload
 };
 
 ScreenText screens[SCREEN_COUNT];
+
+constexpr int WORDS_PER_TILE = BG_TILE_BYTES / 4; // 8: one per row
+
+// A byte of glyph image (4 pixels at 2 bits) -> the same 4 pixels at 4 bits.
+constexpr std::array<uint16_t, 256> makeExpand()
+{
+    std::array<uint16_t, 256> t{};
+    for (int b = 0; b < 256; b++)
+        for (int k = 0; k < 4; k++)
+            t[size_t(b)] = uint16_t(t[size_t(b)] | (((b >> (2 * k)) & 3) << (4 * k)));
+    return t;
+}
+constexpr std::array<uint16_t, 256> EXPAND = makeExpand();
 
 int floorDiv8(int v) { return v >= 0 ? v / 8 : -((7 - v) / 8); }
 
@@ -46,8 +62,8 @@ int acquirePalette(int s, Color ink, Color edge)
     }
     DL_ASSERT(free >= 0, "labels: more than %d colour pairs on the %s screen", label_text::PALETTES, screenName(s));
     st.palettes[free] = {ink, edge, 1};
-    const uint16_t colors[2] = {ink.value, edge.value}; // entries 1 (Font::INK) and 2 (Font::EDGE)
-    platform::setBgPalette(Screen(s), free, 1, colors, 2);
+    const uint16_t colors[2] = {edge.value, ink.value}; // entries 2 (Font::EDGE) and 3 (Font::INK)
+    platform::setBgPalette(Screen(s), free, Font::EDGE, colors, 2);
     return free;
 }
 
@@ -79,34 +95,40 @@ int allocTiles(int s, int count)
 
 void freeTiles(int s, int first, int count) { std::memset(screens[s].used + first, 0, size_t(count)); }
 
-// The strip's pixels: 4bpp tiles, `cols` per row, two pixels per byte (left one low).
+// The text into the strip: `cols` x `rows` tiles. Glyph rows are expanded 8
+// pixels at a time into a 32-bit word, shifted to their position and ORed into
+// at most two tile rows. OR is enough for "ink wins over a neighbour's outline"
+// because the values are chosen for it: EDGE | INK = 2 | 3 = 3 = INK.
 void drawText(const Label &label, const Font &font, int s, int penX, const Label::Drawn &d)
 {
+    static_assert((Font::EDGE | Font::INK) == Font::INK, "drawing relies on OR keeping ink");
     ScreenText &st = screens[s];
-    uint8_t *strip = st.tiles + d.firstTile * BG_TILE_BYTES;
-    const int stripW = d.cols * 8, stripH = d.rows * 8;
+    uint32_t *strip = st.tiles + d.firstTile * WORDS_PER_TILE;
     std::memset(strip, 0, size_t(d.cols * d.rows * BG_TILE_BYTES));
 
     int pen = penX;
     for (const char *p = label.text(); *p; p++)
     {
         const FontGlyph &g = font.glyph(uint8_t(*p));
+        const int left = pen + g.x;   // >= 0: the layout starts the pen right of the leftmost pixel
+        const int bytesPerRow = (g.width + 3) / 4;
         for (int y = 0; y < g.height; y++)
         {
-            const int py = d.offsetY + g.y + y;
-            if (py < 0 || py >= stripH)
-                continue;
-            for (int x = 0; x < g.width; x++)
+            const int py = d.offsetY + g.y + y; // within the strip by construction (layout)
+            uint32_t *row = strip + (py / 8) * d.cols * WORDS_PER_TILE + py % 8;
+            const uint8_t *src = font.imageRow(g, y);
+            for (int b = 0; b < bytesPerRow; b += 2) // 8 pixels at a time
             {
-                const int v = font.pixel(g, x, y);
-                const int px = pen + g.x + x;
-                if (v == 0 || px < 0 || px >= stripW)
+                uint32_t w = EXPAND[src[b]];
+                if (b + 1 < bytesPerRow)
+                    w |= uint32_t(EXPAND[src[b + 1]]) << 16;
+                if (w == 0)
                     continue;
-                uint8_t &pair = strip[((py / 8) * d.cols + px / 8) * BG_TILE_BYTES + (py % 8) * 4 + (px % 8) / 2];
-                const int shift = (px & 1) * 4;
-                const int old = (pair >> shift) & 15;
-                if (old == 0 || v == Font::INK) // ink wins over a neighbour's outline
-                    pair = uint8_t((pair & ~(15 << shift)) | (v << shift));
+                const int x = left + b * 4, col = x / 8, shift = (x % 8) * 4;
+                if (col < d.cols)
+                    row[col * WORDS_PER_TILE] |= w << shift;
+                if (shift != 0 && col + 1 < d.cols)
+                    row[(col + 1) * WORDS_PER_TILE] |= w >> (32 - shift);
             }
         }
         pen += g.advance;
@@ -118,15 +140,37 @@ void drawText(const Label &label, const Font &font, int s, int penX, const Label
         st.dirtyEnd = end;
 }
 
+// The text's pixel extent with the pen starting at 0: outline pixels may reach
+// left of the pen, so the extent starts at minX (<= 0 for most fonts).
+void measure(const Label &label, const Font &font, Label::Drawn &d)
+{
+    int minX = 0, maxX = 0, pen = 0;
+    bool any = false;
+    for (const char *p = label.text(); *p; p++)
+    {
+        const FontGlyph &g = font.glyph(uint8_t(*p));
+        if (g.width > 0)
+        {
+            const int left = pen + g.x, right = pen + g.x + g.width;
+            minX = any && minX < left ? minX : left;
+            maxX = any && maxX > right ? maxX : right;
+            any = true;
+        }
+        pen += g.advance;
+    }
+    d.minX = int16_t(minX);
+    d.width = int16_t(any ? maxX - minX : 0);
+}
+
 } // namespace
 
 namespace label_text {
 
-void update(const Label &label, const ScreenLayout &layout, DisplayState &out)
+bool update(const Label &label, const ScreenLayout &layout, DisplayState &out)
 {
     Label::Drawn &d = label.drawn;
     if (!label.isVisibleInTree())
-        return; // keeps its strip, ready to reappear
+        return false; // keeps its strip, ready to reappear
 
     const Font *font = label.font() ? label.font() : Font::find(Font::DEFAULT_NAME);
     DL_ASSERT(font, "label '%s': no font, and the default font '%s' isn't in this build", label.name(),
@@ -140,28 +184,13 @@ void update(const Label &label, const ScreenLayout &layout, DisplayState &out)
         if (y >= layout.worldTop[i] && y < layout.worldTop[i] + layout.height)
             s = i;
     if (s < 0)
-        return; // in the gap or off the screens
+        return false; // in the gap or off the screens
 
-    // The text's pixel extent with the pen starting at 0 (outline pixels may reach left of it).
-    int minX = 0, maxX = 0, pen = 0;
-    bool any = false;
-    for (const char *p = label.text(); *p; p++)
-    {
-        const FontGlyph &g = font->glyph(uint8_t(*p));
-        if (g.width > 0)
-        {
-            const int left = pen + g.x, right = pen + g.x + g.width;
-            minX = any && minX < left ? minX : left;
-            maxX = any && maxX > right ? maxX : right;
-            any = true;
-        }
-        pen += g.advance;
-    }
-    if (!any)
-        return; // empty or all spaces: nothing to show
-    int width = maxX - minX;
-    if (width > layout.width)
-        width = layout.width; // at most a screen wide: the rest isn't drawn
+    if (d.changed) // new text or font: measure again (otherwise the last measurement holds)
+        measure(label, *font, d);
+    if (d.width == 0)
+        return false; // empty or all spaces: nothing to show
+    const int width = d.width < layout.width ? d.width : layout.width; // at most a screen: the rest isn't drawn
 
     const int boxLeft = label.align == Align::Left ? x : label.align == Align::Right ? x - width : x - width / 2;
     const int boxTop = y - layout.worldTop[s];
@@ -170,11 +199,17 @@ void update(const Label &label, const ScreenLayout &layout, DisplayState &out)
     const int cols = (offsetX + width + 7) / 8, rows = (offsetY + font->lineHeight() + 7) / 8;
 
     // Redraw if anything about the strip's pixels changed.
-    if (d.changed || d.screen != s || d.offsetX != offsetX || d.offsetY != offsetY || d.cols != cols ||
-        d.rows != rows)
+    const bool redraw = d.changed || d.screen != s || d.offsetX != offsetX || d.offsetY != offsetY ||
+                        d.cols != cols || d.rows != rows;
+    if (redraw)
     {
-        if (d.screen != s)
+        if (d.screen != s && d.screen >= 0)
+        {
+            const int16_t minX = d.minX, w = d.width;
             release(label);
+            d.minX = minX; // keep the measurement: the text didn't change
+            d.width = w;
+        }
         releasePalette(s, d.palette);
         d.palette = int8_t(acquirePalette(s, label.color(), label.outlineColor()));
         if (d.capacity < cols * rows)
@@ -190,18 +225,24 @@ void update(const Label &label, const ScreenLayout &layout, DisplayState &out)
         d.offsetX = int8_t(offsetX);
         d.offsetY = int8_t(offsetY);
         d.changed = false;
-        drawText(label, *font, s, offsetX - minX, d);
+        drawText(label, *font, s, offsetX - d.minX, d);
     }
 
     // The strip's cells into the map, clipped at the screen's edges.
     BgMap &map = out[Screen(s)][BgLayer::Labels];
     for (int r = 0; r < rows; r++)
+    {
+        const int row = row0 + r;
+        if (row < 0 || row >= BG_ROWS)
+            continue;
         for (int c = 0; c < cols; c++)
         {
-            const int row = row0 + r, col = col0 + c;
-            if (row >= 0 && row < BG_ROWS && col >= 0 && col < BG_COLS)
+            const int col = col0 + c;
+            if (col >= 0 && col < BG_COLS)
                 map.cells[row][col] = bgEntry(d.firstTile + r * cols + c, d.palette);
         }
+    }
+    return redraw;
 }
 
 void takeUploads(DisplayState &out)
@@ -212,7 +253,8 @@ void takeUploads(DisplayState &out)
         BgTileUpload &u = out.screens[s].labelTiles;
         u = {};
         if (st.dirtyEnd > st.dirtyFirst)
-            u = {st.tiles + st.dirtyFirst * BG_TILE_BYTES, uint16_t(st.dirtyFirst), uint16_t(st.dirtyEnd - st.dirtyFirst)};
+            u = {reinterpret_cast<const uint8_t *>(st.tiles + st.dirtyFirst * WORDS_PER_TILE),
+                 uint16_t(st.dirtyFirst), uint16_t(st.dirtyEnd - st.dirtyFirst)};
         st.dirtyFirst = BG_TILES;
         st.dirtyEnd = 0;
     }
@@ -227,7 +269,7 @@ void release(const Label &label)
         if (d.capacity > 0)
             freeTiles(d.screen, d.firstTile, d.capacity);
     }
-    d = Label::Drawn{}; // changed = true: drawn afresh next time
+    d = Label::Drawn{}; // changed = true: measured and drawn afresh next time
 }
 
 int tilesUsed(Screen screen)

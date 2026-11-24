@@ -59,9 +59,12 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
         buildScreen(screen, layout, out[screen]);
         out[screen][BgLayer::Labels] = BgMap{};
     }
+    const uint32_t textStart = platform::ticks();
     for (int i = 0; i < labelCount_; i++) // tree order: later labels overwrite earlier ones' cells
-        label_text::update(*labels_[i], layout, out);
+        stats_.labelsRedrawn += label_text::update(*labels_[i], layout, out);
     label_text::takeUploads(out);
+    stats_.labels = labelCount_;
+    stats_.textMicros = int(platform::ticksToMicros(platform::ticks() - textStart));
 
     // Debug text is on the bottom screen.
     out[Screen::Top][BgLayer::Debug] = BgMap{};

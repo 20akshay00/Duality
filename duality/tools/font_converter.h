@@ -14,7 +14,7 @@
 // the top bit). Only printable ASCII (32..126) is kept for now.
 //
 // Baking: the line's height covers the tallest and deepest of those glyphs;
-// each glyph becomes a 2-bit image (Font::INK, Font::EDGE) with the outline
+// each glyph becomes a 2-bit image (Font::INK = 3, Font::EDGE = 2) with the outline
 // (8 neighbours of every ink pixel) or the shadow (ink moved 1 right and 1
 // down) drawn under the ink, so drawing at run time is a plain copy.
 

@@ -11,14 +11,14 @@
 //                spawns one; the fruit's own areaEntered -> onTouch is in the scene file
 //   Area2D       fruit (layer 2, detects layer 1) and paddle (layer 1)
 //   Random       spawn positions and speeds
+//   Label        score, best, lives and the game-over lines (phase 5, docs/text.html)
 //
 //   scenes/catcher.scene.json   the level: game (Catcher), a "fruits" container, the paddle
 //   scenes/fruit.scene.json     one fruit: Fruit (an Area2D) + Sprite2D
 //
 // World space: top screen y in [0, 192), gap, bottom screen y in [256, 448).
 // Controls: stylus or Left/Right move the paddle; Start / tap restarts after a
-// game over; Select shows engine statistics. The score line is debug text for
-// now (a Label node is on the TODO list).
+// game over; Select shows engine statistics (debug text, over the game).
 
 #include <cstdarg>
 #include <cstdint>
@@ -33,6 +33,7 @@
 #include "duality/render/renderer.h"
 #include "duality/render/texture.h"
 #include "duality/scene/collision.h"
+#include "duality/scene/label.h"
 #include "duality/scene/node_ref.h"
 #include "duality/scene/scene_pool.h"
 #include "duality/scene/signal.h"
@@ -163,6 +164,9 @@ public:
     int spawnEvery = 40; // frames between spawns at the start
     int lives = 3;
     NodeRef<Node2D> fruits; // where fruit instances go
+    NodeRef<Label> scoreLabel, bestLabel, livesLabel;
+    NodeRef<Node2D> gameOver; // hidden until the game ends; holds the game-over lines
+    NodeRef<Label> result;    // "You caught 7", in gameOver
 
     void ready() override;
     void process() override;
@@ -183,6 +187,7 @@ private:
     bool stats_ = false;
     int timer_ = 0;
     int score_ = 0;
+    int textPeak_ = 0; // most microseconds spent on labels in one frame (statistics)
     static inline int best_ = 0; // outside the scene: survives restarts
 };
 
@@ -192,13 +197,18 @@ DL_TYPE(Catcher,
         DL_FIELD(spawnEvery),
         DL_FIELD(lives),
         DL_FIELD(fruits),
+        DL_FIELD(scoreLabel),
+        DL_FIELD(bestLabel),
+        DL_FIELD(livesLabel),
+        DL_FIELD(gameOver),
+        DL_FIELD(result),
         DL_METHOD(onMissed),
         DL_METHOD(onCaught));
 
 namespace {
 
-// One whole text row (32 columns), padded with spaces so it overwrites what was
-// there: the debug text layer keeps its contents across frames and scenes.
+// One whole debug text row (32 columns), padded with spaces so it overwrites what
+// was there: the debug text layer keeps its contents across frames and scenes.
 void line(int row, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 void line(int row, const char *fmt, ...)
 {
@@ -223,9 +233,8 @@ void Catcher::ready()
     render::setBackdrop(rgb15(4, 8, 14));
     pool_.init(*this, *fruitScene, maxFruits);
 
-    for (int row = 0; row < 24; row++) // a restart: clear what the last game printed
+    for (int row = 2; row < 8; row++) // a restart: clear the last game's statistics
         clearRow(row);
-    line(23, " stylus/<> move   SELECT stats");
     showHud();
 }
 
@@ -255,9 +264,12 @@ void Catcher::process()
         stats_ = !stats_;
         for (int row = 2; row < 8; row++)
             clearRow(row);
+        textPeak_ = 0;
     }
     if (stats_)
         showStats();
+    else
+        textPeak_ = 0;
 
     if (over_)
     {
@@ -282,9 +294,8 @@ void Catcher::onMissed(Fruit &)
     if (lives <= 0)
     {
         over_ = true;
-        line(10, "           GAME OVER");
-        line(12, "          score %d%s", score_, score_ == best_ && score_ > 0 ? "  (best!)" : "");
-        line(14, "    START or tap: play again");
+        result->format(score_ == best_ && score_ > 0 ? "You caught %d: a new best!" : "You caught %d", score_);
+        gameOver->visible = true;
     }
     showHud();
 }
@@ -299,9 +310,12 @@ void Catcher::onCaught(Fruit &)
     showHud();
 }
 
+// Labels redraw only when their text changes, so this can run on every event.
 void Catcher::showHud()
 {
-    line(0, " SCORE %3d   BEST %3d   LIVES %d", score_, best_, lives < 0 ? 0 : lives);
+    scoreLabel->format("Score %d", score_);
+    bestLabel->format("Best %d", best_);
+    livesLabel->format("Lives %d", lives < 0 ? 0 : lives);
 }
 
 void Catcher::showStats()
@@ -310,4 +324,9 @@ void Catcher::showStats()
     line(3, " scene memory %u B", unsigned(app::tree().sceneMemory().used()));
     line(4, " connections %d  overlaps %d", signals::connectionsUsed(), app::tree().collisions().overlapCount());
     line(5, " cpu %d%%  level %d", app::cpuPercent(), level());
+    const RenderStats &r = app::renderStats();
+    if (r.textMicros > textPeak_)
+        textPeak_ = r.textMicros;
+    line(6, " labels %d  redrawn %d", r.labels, r.labelsRedrawn);
+    line(7, " text %3d us  peak %3d us", r.textMicros, textPeak_);
 }

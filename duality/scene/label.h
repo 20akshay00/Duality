@@ -78,6 +78,7 @@ public:
         uint16_t firstTile = 0, capacity = 0; // the strip's tiles
         uint8_t cols = 0, rows = 0;
         int8_t offsetX = 0, offsetY = 0;      // the text's position within its first cell
+        int16_t minX = 0, width = 0;          // the text's measured pixel extent (pen at 0)
         bool changed = true;                  // text, font or colours changed since drawn
     };
     mutable Drawn drawn;

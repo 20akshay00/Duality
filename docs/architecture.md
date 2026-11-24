@@ -468,7 +468,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     engine (a function-local static), and the sprites' texture releases reached a dead object.
 - Score and lives use debug text for now (replaced by Labels in step 5c).
 
-## Phase 5: text (the first of the gaps before the editor)
+## Phase 5: text (the first of the gaps before the editor; done)
 
 > **Design (agreed 2026-11-24, revised the same day for variable-width text):** [text.html](text.html),
 > with a font comparison and a simulation of labels drawn into tiles. Decided 2026-11-24: fill the
@@ -496,8 +496,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   `font` by name; `color` (ink) and `outlineColor`, rgb15. Each (ink, outline) pair takes one
   of palettes 0-14 on its screen, reference-counted; a 16th pair panics.
 - **Fonts:** BDF files converted at build time (printable ASCII for now) with the style baked
-  in (plain, drop shadow, 1-pixel outline): per glyph a 2-bit image (ink 1, edge 2) and an
-  advance. Drawing rule: write a pixel if the target is empty or the source is ink. Default
+  in (plain, drop shadow, 1-pixel outline): per glyph a 2-bit image (ink 3, edge 2) and an
+  advance. Drawing rule: OR, which keeps ink over a neighbour's edge since 2 | 3 = 3. Default
   font **Ark Pixel** (TakWolf, OFL 1.1, 2026-11-10 release; 12 px: caps 9 px, line 12 px, 14 with
   outline; 10 px also available), BDF files vendored unmodified in `third_party/`.
 - **New property types:** `String` (a `const char*` into the scene data), `Color` (`uint16_t`
@@ -543,6 +543,19 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     didn't show until labels drew on the top screen (debug text is on the bottom).
   - node_tree has three labels (title, a shadowed caption over the ring, a right-aligned
     10 px line). 122 PC tests.
+- **Built in 5c:**
+  - Catcher's text is Labels: score and best in the top screen's corners, lives at the top of
+    the bottom screen, a 10 px hint under the paddle, and a hidden `gameOver` Node2D holding
+    three lines (title, result, "play again") that the game shows by making it visible. Only
+    the Select statistics remain debug text.
+  - `RenderStats` counts `labels`, `labelsRedrawn` and `textMicros` (time spent on labels in
+    the frame); Catcher's statistics show them with the peak.
+  - Measured on the DS (melonDS): the first version drew pixel by pixel, testing each target
+    pixel for "empty?": 4.5 ms for the 4 strips of the game-over frame. Now glyph pixel values
+    are ink 3, edge 2, so OR alone keeps ink over edges; rows are expanded 8 pixels at a time
+    into one 32-bit tile row (a 256-entry table) and ORed in; the text's width is measured
+    when it changes, not every frame. Result: 99 µs per frame for 7 labels with no redraws
+    (0.6% of a frame), 1.1 ms for all 7 strips at once, about 150 µs per redrawn label.
 
 ## Rules that keep a 3DS port possible
 
@@ -568,7 +581,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 4d | `examples/catcher`, the first game | Playable in melonDS and the PC host. Done: 3 lives, game over, Start/tap restarts (scene change), best score kept across restarts, difficulty rises every 5 catches, Select shows engine statistics |
 | 5a | Background layers in `DisplayState` and the PC host; font tiles; debug text on the engine's own BG0 (libnds console removed) | Debug text looks the same on DS and PC; PC pixel tests of the layer. Done: both examples on DS and PC, text in front of sprites; 110 PC tests |
 | 5b | Fonts from BDF (styles baked in), `Label` drawing into tile strips, `String` / `Color` property types, palette and tile accounting | Tests on BDF parsing, baked styles, alignment, strips and the map, palette and tile counts. Done: node_tree shows three labels on DS and PC; 122 PC tests |
-| 5c | Catcher's score, lives and game over as Labels | Outlined variable-width HUD on DS and PC; strip redraw and map build measured |
+| 5c | Catcher's score, lives and game over as Labels | Outlined variable-width HUD on DS and PC; strip redraw and map build measured. Done: 99 µs/frame for 7 labels, ~150 µs per redraw |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
 | later | Code hot reload, `Camera2D`, tilemaps, sound, 4bpp, scene instancing, handles | As needed |
 

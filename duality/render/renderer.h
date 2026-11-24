@@ -36,6 +36,9 @@ struct RenderStats
     int dropped[SCREEN_COUNT] = {};   // visible sprites that didn't fit in 128 entries
     int unrotated[SCREEN_COUNT] = {}; // drawn without their rotation/scale: 32 matrices taken
     int collected = 0;                // drawable sprites found in the tree
+    int labels = 0;                   // labels in the tree
+    int labelsRedrawn = 0;            // labels whose strips were redrawn this frame
+    int textMicros = 0;               // time spent on labels this frame (layout, drawing, maps)
 };
 
 class Renderer
