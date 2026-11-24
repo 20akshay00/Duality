@@ -267,6 +267,18 @@ void setBgPalette(Screen screen, int palette, int first, const uint16_t *colors,
     host().engine.setBgPalette(screen, palette, first, colors, count);
 }
 
+int uploadImageTiles(Screen screen, const uint8_t *tiles, int count)
+{
+    return host().engine.uploadImageTiles(screen, tiles, count);
+}
+
+void freeImageTiles(Screen screen, int first) { host().engine.freeImageTiles(screen, first); }
+
+void setBgExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+{
+    host().engine.setBgExtPalette(screen, palette, first, colors, count);
+}
+
 uint32_t ticks() { return uint32_t(SDL_GetTicksNS()); } // nanoseconds, low 32 bits
 
 uint32_t ticksToMicros(uint32_t t) { return t / 1000u; }

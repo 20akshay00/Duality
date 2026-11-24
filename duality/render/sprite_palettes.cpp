@@ -15,6 +15,7 @@ struct Slot
 };
 
 Slot slots[SCREEN_COUNT][2][sprite_palettes::SLOTS]; // [screen][format][slot]
+Slot bgSlots[SCREEN_COUNT][sprite_palettes::SLOTS];  // background images' extended palettes
 
 const char *screenName(Screen s) { return s == Screen::Top ? "top" : "bottom"; }
 
@@ -61,6 +62,43 @@ void release(Screen screen, SpriteFormat format, int slot)
     Slot &s = slots[int(screen)][int(format)][slot];
     DL_ASSERT(s.users > 0, "sprite palette %d released more often than acquired", slot);
     s.users--;
+}
+
+int acquireBackground(Screen screen, const uint16_t *colors, int count)
+{
+    DL_ASSERT(count >= 0 && count <= 255, "background palette: %d colours (at most 255)", count);
+    Slot *list = bgSlots[int(screen)];
+    int free = -1;
+    for (int i = 0; i < SLOTS; i++)
+    {
+        if (list[i].users > 0 && sameColours(list[i], colors, count))
+        {
+            list[i].users++;
+            return i;
+        }
+        if (list[i].users == 0 && free < 0)
+            free = i;
+    }
+    DL_ASSERT(free >= 0, "no free background palette on the %s screen: %d images with different colours are in use",
+              screenName(screen), SLOTS);
+    list[free] = {colors, count, 1};
+    platform::setBgExtPalette(screen, free, 1, colors, count);
+    return free;
+}
+
+void releaseBackground(Screen screen, int slot)
+{
+    Slot &s = bgSlots[int(screen)][slot];
+    DL_ASSERT(s.users > 0, "background palette %d released more often than acquired", slot);
+    s.users--;
+}
+
+int usedBackground(Screen screen)
+{
+    int n = 0;
+    for (const Slot &s : bgSlots[int(screen)])
+        n += s.users > 0;
+    return n;
 }
 
 int used(Screen screen, SpriteFormat format)

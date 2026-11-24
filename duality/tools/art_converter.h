@@ -21,11 +21,18 @@
 //   2. colours become rgb15 (5 bits per channel, rounded), collected over all frames
 //      into a sorted palette (so equal colour sets give equal palettes);
 //   3. <= 15 colours: 4bpp; <= 255: 8bpp; more: an error;
-//   4. the image is centred in the smallest hardware sprite size that holds it
-//      (larger than 64x64: an error, for now);
+//   4. the image is centred in the smallest hardware sprite size that holds it;
 //   5. each frame is stored as 8x8 tiles in hardware order (4bpp: two pixels per
 //      byte, the left one in the low nibble);
 //   6. frame durations become frames at 60 per second (rounded, at least 1).
+//
+// An image larger than 64x64 (in either direction) becomes a background texture
+// instead (Background2D, step 6c), after steps 1-2:
+//   3. always 8bpp (<= 255 colours); only the first frame (a warning if there are more);
+//   4. cut into 8x8 cells (the right and bottom edges padded with transparency);
+//      each distinct cell is stored once, also when it repeats flipped (in x, y
+//      or both); a map gives each cell's tile (1-based; 0 for a fully transparent
+//      cell) and flips. More than 1023 distinct tiles: an error.
 
 #pragma once
 
@@ -68,7 +75,8 @@ bool readPng(const std::string &path, ArtImage &out, std::vector<std::string> &e
 struct BakedArt
 {
     std::string name;
-    int width = 0, height = 0;          // the hardware sprite size
+    bool background = false;            // larger than a sprite: a background texture
+    int width = 0, height = 0;          // the hardware sprite size (background: = the image's)
     int artWidth = 0, artHeight = 0;    // the image's own size ...
     int offsetX = 0, offsetY = 0;       // ... and where it sits in the sprite
     SpriteFormat format = SpriteFormat::Bpp8;
@@ -78,6 +86,12 @@ struct BakedArt
     std::vector<int> frameTicks;        // per frame, in frames at 60 per second
     std::vector<ArtAnimation> animations;
     int partialAlphaPixels = 0;         // pixels that were neither transparent nor opaque
+    // Backgrounds: `tiles` holds tileCount distinct 8bpp tiles; `map` one entry per
+    // cell, row by row (texture.h, TextureData::map).
+    int tileCount = 0;
+    std::vector<uint16_t> map;
+    int cellsWide() const { return (width + 7) / 8; }
+    int cellsHigh() const { return (height + 7) / 8; }
 
     int bytesPerFrame() const { return width * height * (format == SpriteFormat::Bpp4 ? 1 : 2) / 2; }
 };

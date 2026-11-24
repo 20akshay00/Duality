@@ -144,10 +144,9 @@ TEST(art_is_padded_to_the_next_sprite_size_and_centred)
     CHECK(bake(image(10, 30, RED), tall)); // 16x32, not 32x32
     CHECK(tall.width == 16 && tall.height == 32);
 
-    BakedArt big;
-    std::vector<std::string> errors;
-    CHECK(!bake(image(65, 10, RED), big, &errors));
-    CHECK(errors.size() == 1 && errors[0].find("larger than a sprite") != std::string::npos);
+    BakedArt big; // larger than 64x64 in one direction: a background texture (tests/test_background.cpp)
+    CHECK(bake(image(65, 10, RED), big));
+    CHECK(big.background && big.width == 65 && big.height == 10);
 }
 
 TEST(art_tiles_are_in_hardware_order)

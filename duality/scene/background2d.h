@@ -1,0 +1,58 @@
+// Background2D: a large image on one of the screens' image layers (BG2, BG3),
+// behind all sprites (docs/art.html, section 8).
+//
+//     { "name": "sky", "type": "Background2D",
+//       "props": { "texture": "scenes/sky", "layer": "Back", "screens": "Both" } }
+//
+// Its texture is art larger than 64x64 (a background texture, texture.h): any
+// size, as long as its distinct 8x8 tiles fit in the screen's tile pool (1023
+// tiles, shared by both layers). Its position is the image's TOP-LEFT corner in
+// world coordinates (Sprite2D's is the centre), so (0, 0) fills the top screen
+// from its corner; moving the node scrolls the image, clipped at the screen edges.
+//
+//   layer    Front (BG2) or Back (BG3, behind Front).
+//   screens  which screens may show it, and whose VRAM holds its tiles.
+//
+// What a layer can't do, unlike a sprite:
+//   - rotation and scale are ignored (the position is all that counts);
+//   - a layer shows one image per screen: if two on the same layer overlap a
+//     screen, the later one in the tree is shown (RenderStats::hiddenBackgrounds).
+
+#pragma once
+
+#include "duality/render/texture.h"
+#include "duality/scene/node2d.h"
+#include "duality/scene/sprite2d.h" // Screens
+
+DL_ENUM(ImageLayer,
+        DL_ENUM_VALUE(ImageLayer, Front),
+        DL_ENUM_VALUE(ImageLayer, Back))
+
+class Background2D : public Node2D
+{
+    DL_NODE(Background2D, Node2D)
+
+public:
+    ImageLayer layer = ImageLayer::Front;
+
+    Background2D() = default;
+    ~Background2D() override { releaseTexture(); }
+
+    Texture *texture() const { return texture_; }
+    void setTexture(Texture *texture); // must be a background texture (panics otherwise)
+
+    Screens screens() const { return screens_; }
+    void setScreens(Screens screens);
+
+protected:
+    void engineEnterTree() override { acquireTexture(); }
+    void engineExitTree() override { releaseTexture(); }
+
+private:
+    void acquireTexture();
+    void releaseTexture();
+
+    Texture *texture_ = nullptr;
+    Screens screens_ = Screens::Top;
+    bool acquired_ = false; // holding references on texture_ for screens_
+};

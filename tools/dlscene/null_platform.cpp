@@ -41,6 +41,9 @@ void setSpriteExtPalette(Screen, int, int, const uint16_t *, int) {}
 void setBackdrop(Screen, uint16_t) {}
 void uploadBgTiles(Screen, BgLayer, int, const uint8_t *, int) {}
 void setBgPalette(Screen, int, int, const uint16_t *, int) {}
+int uploadImageTiles(Screen, const uint8_t *, int) { return 1; }
+void freeImageTiles(Screen, int) {}
+void setBgExtPalette(Screen, int, int, const uint16_t *, int) {}
 int frameTimePercent() { return 0; }
 uint32_t ticks() { return 0; }
 uint32_t ticksToMicros(uint32_t t) { return t; }

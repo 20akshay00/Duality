@@ -356,6 +356,25 @@ sun.scale.x = std::clamp(sun.scale.x, 0.25_fx, 2_fx);`,
 palette.erase(std::unique(palette.begin(), palette.end()), palette.end()); // sorted, no duplicates
 std::stable_sort(cels.begin(), cels.end(), [](auto *a, auto *b) { return a->layer < b->layer; });`,
     where: ["duality/tools/art_converter.cpp"] },
+  { name: "std::array as a std::map key", since: "C++11", cat: "Types and syntax",
+    summary: "std::array<T, N> is a fixed-size array that behaves like a value: it can be copied, returned and compared. Its operator< compares element by element (lexicographically, like strings), which is all std::map needs of a key. So a map can be keyed by a whole 8x8 tile's 64 bytes: the art converter finds whether it has seen a tile (or a flipped copy) before with one lookup.",
+    julia: "Like a Dict keyed by an NTuple{64,UInt8} (or a static vector); tuples compare lexicographically too.",
+    code: `using Cell = std::array<uint8_t, 64>;
+std::map<Cell, int> seen;               // tile -> its number
+auto it = seen.find(flipped(cell, true, false));
+if (it == seen.end())
+    seen[cell] = int(seen.size()) + 1;  // a new distinct tile`,
+    where: ["duality/tools/art_converter.cpp"] },
+  { name: "References to arrays (const T (&a)[R][C])", since: "C++98", cat: "Types and syntax",
+    summary: "A built-in array decays to a pointer when passed to a function, losing its size. A reference to an array keeps the type, size included: the parentheses make it 'a reference to an array of R x C', not 'an array of references'. A test helper takes an image layer's 25 x 33 cells this way and can loop over them with range-based for.",
+    code: `bool blank(const uint16_t (&cells)[IMAGE_ROWS][IMAGE_COLS])
+{
+    for (const auto &row : cells)   // the size is part of the type: range-for works
+        for (uint16_t c : row)
+            if (c) return false;
+    return true;
+}`,
+    where: ["tests/test_background.cpp"] },
   { name: "try / catch / throw", since: "C++98", cat: "Types and syntax",
     summary: "Exceptions. `throw` jumps out of the current function to the nearest matching `catch`. The DS build turns exceptions off (-fno-exceptions: smaller and faster), so the engine never uses them. PC-only code does: the test build turns a panic into something a test can observe, and the art converter turns a failed check inside the Aseprite reader into an error message for that one file instead of a crash.",
     code: `try { memory.alloc(32, 1); }

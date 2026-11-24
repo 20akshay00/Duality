@@ -169,7 +169,7 @@ twice, and why <code>Texture</code> keeps its reference counts per screen.</p>
     <div class="mem"><b>Sprite palette</b> &nbsp;<span class="mono">0x05000200</span>, 512 bytes<br>256 colours &times; 16 bits (5 bits per channel), used by 4bpp sprites as 16 palettes of 16. Index 0 = transparent.</div>
     <div class="mem"><b>Extended sprite palettes</b> &nbsp;<b>bank F</b><br>16 palettes of 256 colours for 8bpp sprites (<a href="art.html">art.html</a>). Palette 0 is the shared one of procedural textures.</div>
     <div class="mem"><b>BG palette[0]</b> &nbsp;<span class="mono">0x05000000</span><br>The backdrop colour behind everything (<code>setBackdrop</code>).</div>
-    <div class="mem"><b>Background VRAM</b> &nbsp;<span class="mono">0x06000000</span><br><b>Bank B</b>: tiles and maps of the text layers (<a href="text.html">text.html</a>).</div>
+    <div class="mem"><b>Background VRAM</b> &nbsp;<span class="mono">0x06000000</span><br><b>Bank B</b>: tiles and maps of the text layers (<a href="text.html">text.html</a>) and the image layers (<a href="art.html#backgrounds">art.html</a>).</div>
   </div>
   <div class="panel engine">
     <h3>Sub engine &rarr; bottom screen</h3>
@@ -178,7 +178,7 @@ twice, and why <code>Texture</code> keeps its reference counts per screen.</p>
     <div class="mem"><b>Sprite VRAM</b> &nbsp;<span class="mono">0x06600000</span><br>We map <b>bank D</b>: 128 KB.</div>
     <div class="mem"><b>Sprite palette</b> &nbsp;<span class="mono">0x05000600</span>, 512 bytes<br>Separate colours: palette slots are taken per screen.</div>
     <div class="mem"><b>Extended sprite palettes</b> &nbsp;<b>bank I</b><br>As bank F, for the bottom screen; <code>render::setPalette</code> writes palette 0 of both.</div>
-    <div class="mem"><b>Background VRAM</b> &nbsp;<span class="mono">0x06200000</span><br><b>Bank C</b>: tiles and maps of the text layers, including debug text (<a href="text.html">text.html</a>).</div>
+    <div class="mem"><b>Background VRAM</b> &nbsp;<span class="mono">0x06200000</span><br><b>Bank C</b>: tiles and maps of the text layers, including debug text (<a href="text.html">text.html</a>), and the image layers.</div>
   </div>
 </div>
 <p class="small">The CPU sees all of these as ordinary addresses, so "uploading" is just copying bytes to an
@@ -404,17 +404,17 @@ whole loop fits inside VBlank with time to spare (the demo measures about 10% of
 const BANKS = [
   { id: "A", kb: 128, cls: "used-top", use: "Main engine sprites (top screen)", call: "vramSetBankA(VRAM_A_MAIN_SPRITE)",
     can: "main BG, main sprites, 3D textures, or CPU-only (LCDC)" },
-  { id: "B", kb: 128, cls: "used-con", use: "Main engine background: the text layers (BG0, BG1)", call: "vramSetBankB(VRAM_B_MAIN_BG_0x06000000)",
+  { id: "B", kb: 128, cls: "used-con", use: "Main engine background: the text layers (BG0, BG1) in the first 64 KB; the image layers' maps (BG2, BG3) and their shared pool of 1024 8bpp tiles in the last 64 KB (art.html section 8)", call: "vramSetBankB(VRAM_B_MAIN_BG_0x06000000)",
     can: "main BG, main sprites, 3D textures, LCDC" },
-  { id: "C", kb: 128, cls: "used-con", use: "Sub engine background: the text layers (BG0 debug text, BG1)", call: "vramSetBankC(VRAM_C_SUB_BG)",
+  { id: "C", kb: 128, cls: "used-con", use: "Sub engine background: the text layers (BG0 debug text, BG1); the image layers BG2 / BG3 and their tile pool, laid out as in bank B", call: "vramSetBankC(VRAM_C_SUB_BG)",
     can: "main BG, sub BG, 3D textures, ARM7 memory, LCDC" },
   { id: "D", kb: 128, cls: "used-bot", use: "Sub engine sprites (bottom screen)", call: "vramSetBankD(VRAM_D_SUB_SPRITE)",
     can: "main BG, sub sprites, 3D textures, ARM7 memory, LCDC. The only 128 KB bank the sub engine can use for sprites." },
   { id: "E", kb: 64, cls: "unused", use: "Unassigned", can: "main BG, main sprites, 3D texture palettes, main BG extended palettes" },
   { id: "F", kb: 16, cls: "used-pal", use: "Main engine extended sprite palettes: 16 x 256 colours for 8bpp sprites (8 KB used)", call: "vramSetBankF(VRAM_F_SPRITE_EXT_PALETTE)",
     can: "main BG/sprites, texture palettes, main extended palettes. The CPU can't write it while it's mapped as palettes: present() maps it to LCDC during VBlank, copies the changed palettes, and maps it back." },
-  { id: "G", kb: 16, cls: "unused", use: "Unassigned", can: "main BG/sprites, texture palettes, main extended palettes" },
-  { id: "H", kb: 32, cls: "unused", use: "Unassigned", can: "sub BG, sub BG extended palettes" },
+  { id: "G", kb: 16, cls: "used-pal", use: "Main engine extended background palettes, slots 2 and 3 (BG2, BG3): 16 x 256 colours each, written like bank F", call: "vramSetBankG(VRAM_G_BG_EXT_PALETTE_SLOT23)", can: "main BG/sprites, texture palettes, main extended palettes" },
+  { id: "H", kb: 32, cls: "used-pal", use: "Sub engine extended background palettes, slots 0-3 (2 and 3 used: BG2, BG3)", call: "vramSetBankH(VRAM_H_SUB_BG_EXT_PALETTE)", can: "sub BG, sub BG extended palettes" },
   { id: "I", kb: 16, cls: "used-pal", use: "Sub engine extended sprite palettes (8 KB used)", call: "vramSetBankI(VRAM_I_SUB_SPRITE_EXT_PALETTE)",
     can: "sub BG, sub sprites, sub sprite extended palettes (16 palettes of 256 colours). Written like bank F." },
 ];

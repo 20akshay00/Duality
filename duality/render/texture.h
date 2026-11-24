@@ -1,4 +1,5 @@
-// Texture: a sprite image, uploaded to VRAM while sprites use it.
+// Texture: an image, uploaded to VRAM while nodes use it: a sprite image
+// (Sprite2D), or a background image (Background2D, on an image layer).
 //
 // A texture is declared once (typically as a global) with a name, a size and
 // a pixel source. Its pixels are produced and uploaded to a screen's sprite
@@ -16,8 +17,12 @@
 //                generated art.cpp. Each texture is 4bpp or 8bpp, and takes a
 //                palette slot (render/sprite_palettes.h) on each screen it's shown on.
 //
-// Sizes must be legal hardware sprite sizes: 8x8, 16x16, 32x32, 64x64, 16x8,
-// 32x8, 32x16, 64x32, 8x16, 8x32, 16x32, 32x64.
+// Sprite textures have legal hardware sprite sizes: 8x8, 16x16, 32x32, 64x64,
+// 16x8, 32x8, 32x16, 64x32, 8x16, 8x32, 16x32, 32x64. Art larger than 64x64 becomes
+// a background texture (step 6c): any size, 8bpp, its distinct 8x8 tiles once
+// each plus a map saying which tile (and which flip) goes in each cell. Those
+// tiles go into the screen's image tile pool, the palette into an extended
+// background palette.
 
 #pragma once
 
@@ -53,11 +58,17 @@ struct TextureAnimation
     AnimationDirection direction;
 };
 
+enum class TextureKind : uint8_t
+{
+    Sprite,
+    Background, // for Background2D (image layers)
+};
+
 // Pixels and palette made at build time (the art converter writes these into art.cpp).
 struct TextureData
 {
     SpriteFormat format;
-    uint8_t width, height; // the hardware sprite size
+    uint16_t width, height; // sprite: the hardware sprite size; background: the image's size
     uint8_t colourCount;   // palette entries 1..colourCount
     uint16_t frameCount;
     const uint16_t *palette;    // colourCount rgb15 colours, entry 1 first
@@ -65,6 +76,12 @@ struct TextureData
     const uint16_t *frameTicks; // how long each frame is shown, in frames (60 per second)
     uint16_t animationCount;
     const TextureAnimation *animations;
+    // Backgrounds only: `tiles` holds tileCount distinct 8bpp tiles, and `map` one
+    // entry per 8x8 cell (ceil(width / 8) per row, row by row):
+    //     bits 0-9 tile number, 1-based (0: an empty cell), bit 10 flip x, bit 11 flip y.
+    TextureKind kind = TextureKind::Sprite;
+    uint16_t tileCount = 0;
+    const uint16_t *map = nullptr;
 };
 
 class Texture
@@ -104,20 +121,24 @@ public:
     const TextureAnimation &animation(int i) const { return data_->animations[i]; }
     const TextureAnimation *findAnimation(const char *name) const; // nullptr if it has none of that name
     const TextureData *data() const { return data_; } // nullptr: procedural
+    bool isBackground() const { return data_ && data_->kind == TextureKind::Background; }
 
-    // Reference counting per screen (called by Sprite2D as it enters/leaves the tree).
+    // Reference counting per screen (called by Sprite2D and Background2D as they
+    // enter/leave the tree).
     void acquire(Screen screen); // first user on a screen: generate + upload
     void release(Screen screen); // last user gone: free the VRAM
 
     int users(Screen screen) const { return users_[int(screen)]; }
     // Where frame `frame` is in this screen's sprite VRAM (invalid if not uploaded there).
+    // For a background: its first tile in the screen's image tile pool.
     TileHandle tiles(Screen screen, int frame = 0) const
     {
         const TileHandle t = tiles_[int(screen)];
         return t.valid() ? TileHandle{t.value + frame * spriteBlocks(width_, height_, format())} : t;
     }
     // The palette slot it uses on that screen (render/sprite_palettes.h): for a
-    // procedural texture always 0, the shared palette.
+    // procedural texture always 0, the shared palette. For a background: its
+    // extended background palette.
     int paletteSlot(Screen screen) const { return paletteSlot_[int(screen)]; }
 
     static bool isLegalSize(int width, int height);

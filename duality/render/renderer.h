@@ -12,7 +12,10 @@
 //      for them so rotated corners aren't clipped; convert world to screen
 //      coordinates.
 //   4. Background maps: the debug text (debug_text.h) on the bottom screen's
-//      BG0; Labels on BG1, each drawn into its own tiles (label_text.h).
+//      BG0; Labels on BG1, each drawn into its own tiles (label_text.h);
+//      Background2D images on BG2 / BG3: per screen and layer, the last one in
+//      the tree that overlaps the screen, as the window of cells on screen plus
+//      a fine scroll (display_state.h, ImageMap).
 //   5. Over a hardware limit: sprites beyond 128 per screen are dropped, and
 //      beyond 32 distinct matrices sprites are drawn unrotated. Both are
 //      counted in stats() instead of failing.
@@ -25,9 +28,11 @@
 
 #include <cstdint>
 
+class Background2D;
 class Label;
 class Node;
 class Sprite2D;
+class Texture;
 
 struct RenderStats
 {
@@ -39,6 +44,8 @@ struct RenderStats
     int labels = 0;                   // labels in the tree
     int labelsRedrawn = 0;            // labels whose strips were redrawn this frame
     int textMicros = 0;               // time spent on labels this frame (layout, drawing, maps)
+    int hiddenBackgrounds[SCREEN_COUNT] = {}; // overlapping the screen, but another took their layer
+    int imageMicros = 0;              // time spent on image-layer windows this frame
 };
 
 class Renderer
@@ -46,6 +53,7 @@ class Renderer
 public:
     static constexpr int MAX_COLLECTED = 512; // sprites considered per frame
     static constexpr int MAX_LABELS = 128;    // labels in the tree
+    static constexpr int MAX_BACKGROUNDS = 32; // Background2D nodes in the tree
 
     void build(const Node &root, const ScreenLayout &layout, DisplayState &out);
     const RenderStats &stats() const { return stats_; }
@@ -61,11 +69,26 @@ private:
 
     void collect(const Node &node);
     void buildScreen(Screen screen, const ScreenLayout &layout, ScreenState &out);
+    void buildImages(Screen screen, const ScreenLayout &layout, ScreenState &out);
+    static void fillImage(const Texture &t, Screen screen, int col0, int row0, ImageMap &map);
+
+    // What an image layer's window was built from, to skip rebuilding it.
+    struct ImageKey
+    {
+        const Texture *texture = nullptr;
+        int col0 = 0, row0 = 0, tiles = -1, palette = -1; // col0, row0: the window's first cell
+        bool operator==(const ImageKey &) const = default;
+    };
+    ImageKey imageKeys_[SCREEN_COUNT][IMAGE_LAYERS];
+    ImageMap imageMaps_[SCREEN_COUNT][IMAGE_LAYERS];         // the windows, as last built
+    uint32_t imageVersions_[SCREEN_COUNT][IMAGE_LAYERS] = {}; // +1 per rebuild
 
     Item items_[MAX_COLLECTED];
     int count_ = 0;
     const Label *labels_[MAX_LABELS];
     int labelCount_ = 0;
+    const Background2D *backgrounds_[MAX_BACKGROUNDS];
+    int backgroundCount_ = 0;
     int treeOrder_ = 0;
     RenderStats stats_;
 };

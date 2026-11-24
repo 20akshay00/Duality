@@ -40,13 +40,67 @@ uint16_t *bgPaletteFor(Screen screen) { return screen == Screen::Top ? BG_PALETT
 //   0 KB    BG0's map (2 KB),  2 KB  BG1's map (2 KB)    map bases 0 and 1 (2 KB units)
 //   16 KB   BG0's tiles (debug font, 3 KB)                tile base 1 (16 KB units)
 //   32 KB   BG1's tiles (labels, up to 1024 x 32 B)       tile base 2
+//   4 KB    BG2's map, 8 KB BG3's map (4 KB each: 64x32)  map bases 2 and 4
+//   64 KB   image tiles, shared by BG2 and BG3            tile base 4
+//           (1024 x 64 B, to the end of the bank)
 constexpr int MAP_BASE[BG_LAYERS] = {0, 1};
 constexpr int TILE_BASE[BG_LAYERS] = {1, 2};
+constexpr int IMAGE_MAP_BASE[IMAGE_LAYERS] = {2, 4};
+constexpr int IMAGE_TILE_BASE = 4;
 
 int bgIds[SCREEN_COUNT][BG_LAYERS]; // libnds background ids (bgInit / bgInitSub)
+int imageIds[SCREEN_COUNT][IMAGE_LAYERS];
 
 // What each map in VRAM holds now, so present() copies only maps that changed.
 BgMap shownMaps[SCREEN_COUNT][BG_LAYERS];
+uint32_t shownImageVersions[SCREEN_COUNT][IMAGE_LAYERS]; // 0: the blank maps of init()
+
+// An image layer's map is 64x32 cells: two 32x32 blocks side by side (the
+// hardware's layout for 512x256). The window's 33 columns are columns 0-31 of
+// the left block and column 0 of the right one; this is it in that layout.
+uint16_t imageBlocks[SCREEN_COUNT][IMAGE_LAYERS][2][IMAGE_ROWS][32];
+
+// The image tile pool of each screen, in tiles. Tile 0 stays blank.
+BlockAllocator<IMAGE_TILES> imageVram[SCREEN_COUNT];
+
+// Extended background palettes, kept like the sprite ones: in RAM, copied during
+// VBlank. Each image palette goes into the slots of both BG2 and BG3 (slots 2
+// and 3), so an image may be on either layer. Bank G holds the top screen's slots
+// 2-3; bank H the bottom screen's slots 0-3.
+uint16_t bgExtPalettes[SCREEN_COUNT][16][256];
+uint16_t bgExtDirty[SCREEN_COUNT] = {0xFFFF, 0xFFFF};
+
+void copyBgExtPalettes()
+{
+    for (int s = 0; s < SCREEN_COUNT; s++)
+    {
+        if (!bgExtDirty[s])
+            continue;
+        volatile uint16_t *slot2;
+        if (s == 0)
+        {
+            vramSetBankG(VRAM_G_LCD);
+            slot2 = VRAM_G; // bank G holds slots 2 and 3
+        }
+        else
+        {
+            vramSetBankH(VRAM_H_LCD);
+            slot2 = VRAM_H + 2 * 4096; // bank H holds slots 0-3, 8 KB (4096 entries) each
+        }
+        for (int p = 0; p < 16; p++)
+            if (bgExtDirty[s] & (1u << p))
+                for (int i = 0; i < 256; i++)
+                {
+                    slot2[p * 256 + i] = bgExtPalettes[s][p][i];        // BG2
+                    slot2[4096 + p * 256 + i] = bgExtPalettes[s][p][i]; // BG3
+                }
+        if (s == 0)
+            vramSetBankG(VRAM_G_BG_EXT_PALETTE_SLOT23);
+        else
+            vramSetBankH(VRAM_H_SUB_BG_EXT_PALETTE);
+        bgExtDirty[s] = 0;
+    }
+}
 
 // Sprite VRAM (bank A on the top screen, D on the bottom), in 128-byte blocks.
 // The engine allocates it itself (not libnds' oamAllocateGfx) so that all frames
@@ -142,6 +196,8 @@ void init()
     vramSetBankD(VRAM_D_SUB_SPRITE);  // 128 KB of sprite graphics for the bottom screen
     vramSetBankF(VRAM_F_SPRITE_EXT_PALETTE);     // extended sprite palettes, top screen
     vramSetBankI(VRAM_I_SUB_SPRITE_EXT_PALETTE); // ... and bottom screen
+    vramSetBankG(VRAM_G_BG_EXT_PALETTE_SLOT23);  // extended background palettes of BG2/BG3, top
+    vramSetBankH(VRAM_H_SUB_BG_EXT_PALETTE);     // ... and bottom (slots 0-3; 2 and 3 used)
 
     // Two tiled 4bpp layers per screen (BG0 debug text, BG1 labels), maps 256x256 pixels.
     for (int layer = 0; layer < BG_LAYERS; layer++)
@@ -157,6 +213,29 @@ void init()
             clearVram(bgGetGfxPtr(bgIds[s][layer]), BG_TILE_BYTES);
         }
     }
+
+    // Two 8bpp image layers per screen (BG2 front, BG3 back), maps 512x256 pixels
+    // (64x32 cells, the room the scrolled window needs), one shared tile pool.
+    // Extended palettes on: 8bpp layers take colours from their slot's 16 palettes.
+    for (int layer = 0; layer < IMAGE_LAYERS; layer++)
+    {
+        imageIds[0][layer] =
+            bgInit(2 + layer, BgType_Text8bpp, BgSize_T_512x256, IMAGE_MAP_BASE[layer], IMAGE_TILE_BASE);
+        imageIds[1][layer] =
+            bgInitSub(2 + layer, BgType_Text8bpp, BgSize_T_512x256, IMAGE_MAP_BASE[layer], IMAGE_TILE_BASE);
+        for (int s = 0; s < SCREEN_COUNT; s++)
+        {
+            bgSetPriority(imageIds[s][layer], IMAGE_PRIORITY[layer]);
+            clearVram(bgGetMapPtr(imageIds[s][layer]), 64 * 32 * 2);
+        }
+    }
+    for (int s = 0; s < SCREEN_COUNT; s++)
+    {
+        imageVram[s].allocate(1); // tile 0: the blank tile of empty cells
+        clearVram(bgGetGfxPtr(imageIds[s][0]), IMAGE_TILE_BYTES);
+    }
+    bgExtPaletteEnable();
+    bgExtPaletteEnableSub();
 
     // 1D mapping with 128-byte granularity: sprites can use all 128 KB of each bank.
     // Extended palettes on: 8bpp sprites pick one of 16 palettes of 256 colours.
@@ -235,6 +314,29 @@ void setBgPalette(Screen screen, int palette, int first, const uint16_t *colors,
         entries[first + i] = colors[i];
 }
 
+int uploadImageTiles(Screen screen, const uint8_t *tiles, int count)
+{
+    const int first = imageVram[int(screen)].allocate(count);
+    DL_ASSERT(first >= 0, "image tiles full (%s screen): can't fit %d tiles (%d of %d in use)",
+              screen == Screen::Top ? "top" : "bottom", count, imageVram[int(screen)].used(), IMAGE_TILES);
+    uint8_t *vram = reinterpret_cast<uint8_t *>(bgGetGfxPtr(imageIds[int(screen)][0]));
+    copyToVram(tiles, vram + first * IMAGE_TILE_BYTES, uint32_t(count * IMAGE_TILE_BYTES));
+    return first;
+}
+
+void freeImageTiles(Screen screen, int first)
+{
+    const bool freed = first > 0 && imageVram[int(screen)].free(first);
+    DL_ASSERT(freed, "freeImageTiles: not an allocated run");
+}
+
+void setBgExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+{
+    for (int i = 0; i < count && first + i < 256; i++)
+        bgExtPalettes[int(screen)][palette & 15][first + i] = colors[i];
+    bgExtDirty[int(screen)] |= uint16_t(1u << (palette & 15));
+}
+
 uint32_t ticks() { return cpuGetTiming(); } // timers 2+3 cascaded, at the bus clock (init)
 
 uint32_t ticksToMicros(uint32_t t) { return uint32_t(uint64_t(t) * 1000000u / BUS_CLOCK); }
@@ -287,12 +389,40 @@ void present(const DisplayState &state)
             if (changed[s][layer])
                 shownMaps[s][layer] = map;
         }
+    bool imageChanged[SCREEN_COUNT][IMAGE_LAYERS];
+    for (int s = 0; s < SCREEN_COUNT; s++)
+        for (int layer = 0; layer < IMAGE_LAYERS; layer++)
+        {
+            const ImageLayerState &image = state.screens[s].images[layer];
+            bgSetScroll(imageIds[s][layer], image.scrollX, image.scrollY); // written by bgUpdate, in VBlank
+            imageChanged[s][layer] = image.version != shownImageVersions[s][layer];
+            if (!imageChanged[s][layer])
+                continue;
+            shownImageVersions[s][layer] = image.version;
+            const ImageMap &map = state.screens[s][ImageLayer(layer)];
+            for (int r = 0; r < IMAGE_ROWS; r++) // into the hardware's two-block layout
+            {
+                std::memcpy(imageBlocks[s][layer][0][r], map.cells[r], 32 * sizeof(uint16_t));
+                imageBlocks[s][layer][1][r][0] = map.cells[r][32];
+            }
+        }
 
     // 3. Wait for VBlank, then copy to the hardware while nothing is being drawn.
     swiWaitForVBlank();
     oamUpdate(&oamMain);
     oamUpdate(&oamSub);
     copyExtPalettes();
+    copyBgExtPalettes();
+    bgUpdate();
+    for (int s = 0; s < SCREEN_COUNT; s++)
+        for (int layer = 0; layer < IMAGE_LAYERS; layer++)
+            if (imageChanged[s][layer])
+            {
+                // The window's rows of each 32x32 block (block 1 starts 32 * 32 entries in).
+                uint16_t *map = bgGetMapPtr(imageIds[s][layer]);
+                copyToVram(imageBlocks[s][layer][0], map, sizeof imageBlocks[s][layer][0]);
+                copyToVram(imageBlocks[s][layer][1], map + 32 * 32, sizeof imageBlocks[s][layer][1]);
+            }
     for (int s = 0; s < SCREEN_COUNT; s++)
     {
         // Label strips drawn this frame first, then the maps that point at them.

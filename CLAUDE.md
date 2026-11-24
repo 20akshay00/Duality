@@ -55,7 +55,9 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   PC-only and never part of a ROM.
 - **Art is files under `art/`** (`.aseprite`, `.ase`, `.png`, any subfolder), converted at build
   time; a texture's name is its path there without the extension (`"characters/robot"`).
-  Procedural textures (`Texture::procedural`) are for generated shapes and tests. docs/art.html.
+  Art larger than 64x64 is a background texture, shown by a `Background2D` on an image layer
+  (BG2/BG3). Procedural textures (`Texture::procedural`) are for generated shapes and tests.
+  docs/art.html.
 - **Text in games is `Label` nodes** (BG1, fonts from `fonts/NAME.font.json`); `debug::printAt` is
   for development overlays only.
 - Third-party code goes in `third_party/<name>/` with its licence and a README (version, source,

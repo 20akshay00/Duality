@@ -152,6 +152,7 @@ class Node2D : public Node { Vec2 position; int rotation; Vec2 scale{1, 1}; bool
                              bool isVisibleInTree() const; };
 class Sprite2D : public Node2D { int z = 0; int frame = 0; setTexture(Texture*); setScreens(Screens); };
 class AnimatedSprite2D : public Sprite2D { animation; bool playing, loop; fx12 speed; finished; play(); stop(); };
+class Background2D : public Node2D { ImageLayer layer; setTexture(Texture*); setScreens(Screens); }; // position = top-left
 ```
 
 - **Tree storage:** first-child / next-sibling links stored inside each node ("intrusive").
@@ -291,7 +292,10 @@ the converter (validation). One source of truth; no C++ parsing.
     uploads. The same generator will run in the editor.
   - `Texture::fromData(name, data)`: imported art (Phase 6). The art converter writes the
     pixels (4bpp or 8bpp, already in tile order, all frames), the palette and the size into a
-    generated `art.cpp`; uploading is a plain copy.
+    generated `art.cpp`; uploading is a plain copy. Art larger than 64×64 is a **background
+    texture** (`TextureKind::Background`, 6c): distinct 8bpp tiles and a map, for `Background2D`;
+    its tiles go into the screen's image tile pool and its palette into an extended background
+    palette (`sprite_palettes::acquireBackground`).
   (Lookup by name arrives with the registry in step 1d.)
 - **Upload follows the tree, per screen, reference-counted:** a `Sprite2D` acquires its texture on
   each of its `screens` when it enters the tree (`onEnterTree`) and releases it when it leaves.
@@ -322,6 +326,12 @@ the converter (validation). One source of truth; no C++ parsing.
    clipped corners instead of a ghost image at the top.
 5. Limits: beyond 128 sprites per screen the rest are dropped; beyond 32 distinct matrices the
    rest are drawn unrotated. Both are counted in `RenderStats` (shown by the demo's overlay).
+6. Image layers (6c): per screen and layer, the last `Background2D` in the tree that overlaps the
+   screen; the cells on screen (33×25) are written into a window the renderer keeps
+   (`ImageMap`), plus a fine scroll of 0-7 pixels. The `DisplayState` points at the window
+   with a version (`ImageLayerState`); the window is rebuilt, and its version raised, only when
+   the image crosses into another cell or changes, so the platform copies it into VRAM only
+   then. Measured (melonDS): ~200 µs per rebuild of a window, 14 µs per frame otherwise.
 
 Measured in the node_tree example (13 nodes, 11 sprites): the whole engine (process, propagation,
 renderer) costs about 5% of a frame. Debug text is the expensive part (about 2% of a frame per
@@ -334,7 +344,8 @@ printed line), so overlays print their labels once and update only the numbers.
 ```cpp
 struct DisplayState {                  // what the display hardware should contain this frame
     ScreenState screens[2];            // per screen: OamEntry sprites[128] + count,
-};                                     //   AffineMatrix matrices[32] + count, BgMap bg[2] (32x24 entries)
+};                                     //   AffineMatrix matrices[32] + count, BgMap bg[2] (32x24 entries),
+                                       //   ImageLayerState images[2] (window pointer, version, scroll)
 namespace platform {
     void init();
     const ScreenLayout &screenLayout(); // screen sizes and positions in world space
@@ -346,6 +357,9 @@ namespace platform {
     void setBackdrop(Screen, uint16_t color);
     void uploadBgTiles(Screen, BgLayer, int first, const uint8_t *tiles4bpp, int count);
     void setBgPalette(Screen, int palette, int first, const uint16_t *colors, int count);
+    int uploadImageTiles(Screen, const uint8_t *tiles8bpp, int count); // image tile pool (6c)
+    void freeImageTiles(Screen, int first);
+    void setBgExtPalette(Screen, int palette, int first, const uint16_t *colors, int count);
     int frameTimePercent();
     void present(const DisplayState&);  // write RAM copies, wait for VBlank, copy to hardware
 }
@@ -486,7 +500,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   8x8 glyphs), fixed width, one colour with hard edges, an 8-pixel grid. Labels use a
   variable-width pixel font with a baked outline or shadow, at pixel positions.
 - **Layers:** BG0 = debug text (bottom screen), BG1 = labels, both priority 0; sprites move to
-  priority 1, so text is in front of them; BG2/BG3 stay free for tilemaps. Background VRAM:
+  priority 1, so text is in front of them; BG2/BG3 are the image layers (6c), behind the sprites. Background VRAM:
   bank B (top), bank C (bottom). 4bpp tiles, 16 background palettes per screen.
 - **Debug text:** `font8x8` (characters 32-126) as 95 fixed tiles on BG0 (tile = character - 32,
   so a space is the blank tile 0), one map entry per character, palette 15; `debug::printAt` keeps its interface and writes into a RAM copy of the
@@ -583,8 +597,12 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
      was partial.
   3. Convert colours to 15-bit and collect them over all frames into a sorted palette.
   4. Choose the format: ≤ 15 colours gives 4bpp; ≤ 255 gives 8bpp; more is an error.
-  5. Pad to the smallest hardware sprite size, with the art centred (> 64×64 is an error for now).
+  5. Pad to the smallest hardware sprite size, with the art centred.
   6. Store 8×8 tiles in hardware order, per frame.
+
+  Larger than 64×64 (either way): a background texture instead (6c): 8bpp, first frame only;
+  8×8 cells, each distinct one stored once (also when it repeats flipped), and a map of tile
+  numbers (1-based; 0 is an empty cell) and flips. More than 1023 distinct tiles is an error.
 
   Files cute_aseprite can't read (Aseprite 1.3 tilesets) give a clear error, not a crash.
 - **Palettes: one per texture**, reference-counted slots per screen, as for label colours. 4bpp
@@ -662,8 +680,37 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - The gallery's `robot_anim` plays Walk; A switches between its layers Idle, Walk and Jump.
     Seen on the DS (melonDS, two poses a second apart) and the PC host (Jump).
   - 151 PC tests.
+- **Built in 6c** (design: [art.html](art.html) section 8, with a simulation of the window):
+  - Image layers BG2 (`Front`) and BG3 (`Back`): 8bpp tiled, priorities 2 and 3, behind all
+    sprites. Per screen one pool of 1024 tiles (64 KB at 64 KB in banks B / C, tile 0 blank),
+    shared by both layers; maps 64×32 at 4 KB and 8 KB. Extended background palettes in bank G
+    (top, slots 2-3) and H (bottom); each image palette is written to both slots, so an image
+    may be on either layer. Palette changes are copied in VBlank, like the sprites'.
+  - `Background2D` (`scene/background2d.*`): `texture`, `layer`, `screens`; position = top-left
+    corner; rotation and scale ignored. One image per layer and screen (one fine scroll per
+    layer); a second overlapping one hides the first (`RenderStats::hiddenBackgrounds`).
+    A sprite texture on a `Background2D`, or a background texture on a `Sprite2D`, panics.
+  - Converter: background textures (`BakedArt::background`, `map`, `tileCount`); `TextureData`
+    gains `kind`, `tileCount`, `map` (sizes now `uint16_t`).
+  - Renderer: the window (see "DS renderer", item 6). Platform: `uploadImageTiles`,
+    `freeImageTiles`, `setBgExtPalette`; DS copies a window only when its version changes; the
+    PC host draws image layers.
+  - Considered: bitmap layers (16-bit, 96 KB per screen-sized image, no reuse of tiles, no path
+    to tilemaps); the whole image in the hardware map (wraps at its edges, at most 512×512).
+  - Gallery: the owner's 256×192 frame (15 distinct tiles) behind the top screen; a 1200×700
+    "game over" screen (299 distinct tiles of 13,200 cells) on the bottom one, scrolled with the
+    D-pad. Clipping checked at (100, 44) on DS and PC.
+  - 163 PC tests.
 - **Later:**
-  - screen-sized images on BG2/BG3 (6c), then tilemaps;
+  - incremental window rebuild: treat the 64×32 hardware map as a ring (the hardware's own
+    wrap-around scrolling) and, when the image crosses a cell, write only the new column (25
+    cells) or row (33 cells) instead of all 825; about 25× cheaper per crossing (today ~200 µs
+    per crossing, ~25 µs per frame on average at 1 px/frame). Clipping at the image's edges
+    then needs its own handling (blank cells written as the edge comes into view). Do it if a
+    game scrolls a lot, and together with tilemaps, which need the same streaming;
+  - tilemaps on the image layers;
+  - parallax (a scroll factor), images in front of sprites, images needing more than 1023 tiles
+    (loading tiles while scrolling);
   - images larger than 64×64 as several sprites;
   - palette swaps (keeping the palette order of indexed files);
   - streaming only the current frame to VRAM;
@@ -696,7 +743,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 5c | Catcher's score, lives and game over as Labels | Outlined variable-width HUD on DS and PC; strip redraw and map build measured. Done: 99 µs/frame for 7 labels, ~150 µs per redraw |
 | 6a | Art converter (Aseprite + PNG, recursive `ARTDIR`, path names), 4bpp/8bpp, extended palettes, palette slots, PC host support | Tests on conversion (flattening, alpha, palettes, padding, tiles) and slot counting; an example with the owner's sprites, 4bpp and 8bpp, on DS and PC. Done: `examples/gallery`; 144 PC tests |
 | 6b | Frames and animations (tags or layers), `Sprite2D.frame`, `AnimatedSprite2D` | The robot's Idle / Walk / Jump play on DS and PC; tests on duration conversion and the per-file rules. Done: gallery robot; 151 PC tests |
-| 6c | Screen-sized images on BG2/BG3 | A 256×192 background from an `.aseprite` file behind the sprites |
+| 6c | Screen-sized images on BG2/BG3 | A 256×192 background from an `.aseprite` file behind the sprites. Done: `Background2D`, any size (distinct tiles ≤ 1023), clipped and scrolled; gallery on DS and PC; 163 PC tests |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
 | later | Code hot reload (game code as a shared library in the PC host), `Camera2D`, tilemaps, sound, 4bpp, scene instancing, handles | As needed |
 
@@ -780,6 +827,7 @@ discussion before it's built.
 | D1 | Nodes in scene memory (bump allocator), pools for runtime spawns, plain pointers for now | Handles when needed |
 | D2 | A palette per texture (Phase 6): 4bpp if ≤ 15 colours, else 8bpp with an extended palette | Slots per screen, reference-counted; the shared palette of procedural textures is extended palette 0. (Until 6a: one shared 256-colour palette) |
 | D3 | Global transforms computed once after `process()` | Inside `process()` they are one frame old |
+| D4 | Large images on tiled 8bpp layers BG2/BG3, distinct tiles stored once, the window on screen written by the renderer (6c) | Any size up to 1023 distinct tiles; clipped and scrolled; rebuilt only per 8 pixels of movement. One image per layer and screen |
 | - | Fixed step locked to VBlank, no `dt` | Accumulator catch-up possible later |
 | - | Global input snapshot per frame | |
 | - | Screen gap G = 64 px | Configurable |

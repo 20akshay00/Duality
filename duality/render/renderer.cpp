@@ -4,6 +4,7 @@
 #include "duality/platform/platform.h"
 #include "duality/render/debug_text.h"
 #include "duality/render/label_text.h"
+#include "duality/scene/background2d.h"
 #include "duality/scene/label.h"
 #include "duality/scene/sprite2d.h"
 
@@ -47,6 +48,7 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
     stats_ = {};
     count_ = 0;
     labelCount_ = 0;
+    backgroundCount_ = 0;
     treeOrder_ = 0;
     collect(root);
     stats_.collected = count_;
@@ -57,6 +59,9 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
     for (Screen screen : {Screen::Top, Screen::Bottom})
     {
         buildScreen(screen, layout, out[screen]);
+        const uint32_t imageStart = platform::ticks();
+        buildImages(screen, layout, out[screen]);
+        stats_.imageMicros += int(platform::ticksToMicros(platform::ticks() - imageStart));
         out[screen][BgLayer::Labels] = BgMap{};
     }
     const uint32_t textStart = platform::ticks();
@@ -78,6 +83,12 @@ void Renderer::collect(const Node &node)
     {
         DL_ASSERT(labelCount_ < MAX_LABELS, "more than %d labels in the tree", MAX_LABELS);
         labels_[labelCount_++] = label;
+    }
+    if (const Background2D *background = node.as<Background2D>())
+    {
+        DL_ASSERT(backgroundCount_ < MAX_BACKGROUNDS, "more than %d Background2D nodes in the tree", MAX_BACKGROUNDS);
+        if (background->isVisibleInTree() && background->texture())
+            backgrounds_[backgroundCount_++] = background;
     }
     if (const Sprite2D *sprite = node.as<Sprite2D>())
     {
@@ -180,6 +191,85 @@ void Renderer::buildScreen(Screen screen, const ScreenLayout &layout, ScreenStat
 
     stats_.sprites[s] = out.spriteCount;
     stats_.matrices[s] = out.matrixCount;
+}
+
+// Each image layer shows the window of its image that is on screen. With the
+// image's top-left corner at screen pixel (ix, iy), screen pixel 0 shows image
+// pixel ox = -ix: the window starts at image cell column ox >> 3 (rounding down,
+// also for negative ox) and is scrolled by ox & 7 pixels; likewise for rows.
+// Cells outside the image stay blank, so the image is clipped at its edges.
+// The windows live here (imageMaps_); the DisplayState points at them. A layer
+// whose image, first cell, tiles and palette are as last frame keeps its window
+// and version: a still image costs neither a rebuild nor a copy into VRAM, and a
+// scrolling one is rebuilt only when it crosses into another cell (each 8 pixels).
+void Renderer::buildImages(Screen screen, const ScreenLayout &layout, ScreenState &out)
+{
+    const int s = int(screen);
+    for (int layer = 0; layer < IMAGE_LAYERS; layer++)
+    {
+        ImageMap &map = imageMaps_[s][layer];
+        out.images[layer].map = &map;
+
+        // The last one in the tree on this layer that overlaps the screen.
+        const Background2D *shown = nullptr;
+        int ix = 0, iy = 0;
+        for (int i = 0; i < backgroundCount_; i++)
+        {
+            const Background2D &b = *backgrounds_[i];
+            if (int(b.layer) != layer || !includes(b.screens(), screen) || !b.texture()->tiles(screen).valid())
+                continue;
+            const Vec2 corner = b.globalTransform().origin;
+            const int x = corner.x.roundToInt(), y = corner.y.roundToInt() - layout.worldTop[s];
+            if (x >= layout.width || y >= layout.height || x + b.texture()->width() <= 0 ||
+                y + b.texture()->height() <= 0)
+                continue;
+            if (shown)
+                stats_.hiddenBackgrounds[s]++;
+            shown = &b;
+            ix = x;
+            iy = y;
+        }
+
+        const Texture *t = shown ? shown->texture() : nullptr;
+        const int ox = t ? -ix : 0, oy = t ? -iy : 0;
+        const int col0 = ox >> 3, row0 = oy >> 3;
+        const ImageKey key{t, col0, row0, t ? t->tiles(screen).value : -1, t ? t->paletteSlot(screen) : -1};
+        if (key != imageKeys_[s][layer])
+        {
+            imageKeys_[s][layer] = key;
+            imageVersions_[s][layer]++;
+            map = ImageMap{};
+            if (t)
+                fillImage(*t, screen, col0, row0, map);
+        }
+        out.images[layer].version = imageVersions_[s][layer];
+        out.images[layer].scrollX = uint8_t(ox & 7);
+        out.images[layer].scrollY = uint8_t(oy & 7);
+    }
+}
+
+void Renderer::fillImage(const Texture &t, Screen screen, int col0, int row0, ImageMap &map)
+{
+    const uint16_t *cells = t.data()->map;
+    const int cellsWide = (t.width() + 7) / 8, cellsHigh = (t.height() + 7) / 8;
+    // A map entry plus `add` is the hardware entry: the tile number moves to the
+    // texture's run in the pool (map tile numbers are 1-based; the sum stays below
+    // 1024), the flip bits stay, and the palette goes into bits 12-15.
+    const uint16_t add = uint16_t((t.tiles(screen).value - 1) | (t.paletteSlot(screen) << 12));
+    for (int r = 0; r < IMAGE_ROWS; r++)
+    {
+        const int row = row0 + r;
+        if (row < 0 || row >= cellsHigh)
+            continue;
+        const int c0 = std::max(0, -col0), c1 = std::min(IMAGE_COLS, cellsWide - col0);
+        const uint16_t *src = cells + row * cellsWide; // the image's row; column col0 + c
+        uint16_t *dst = map.cells[r];
+        for (int c = c0; c < c1; c++)
+        {
+            const uint16_t e = src[col0 + c];
+            dst[c] = e ? uint16_t(e + add) : 0; // 0: a blank cell (entries are never just flips)
+        }
+    }
 }
 
 namespace render {

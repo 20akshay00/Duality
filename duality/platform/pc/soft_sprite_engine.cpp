@@ -82,6 +82,33 @@ void SoftSpriteEngine::setBgPalette(Screen screen, int palette, int first, const
         screens_[int(screen)].bgPalette[palette * 16 + first + i] = colors[i];
 }
 
+// --- Image layers ----------------------------------------------------------------------------
+
+int SoftSpriteEngine::uploadImageTiles(Screen screen, const uint8_t *tiles, int count)
+{
+    ScreenMemory &m = screens_[int(screen)];
+    const int first = m.imageBlocks.allocate(count);
+    if (first < 0)
+        DL_PANIC("image tiles full (%s screen): can't fit %d tiles (%d of %d in use)",
+                 screen == Screen::Top ? "top" : "bottom", count, m.imageBlocks.used(), IMAGE_TILES);
+    std::memcpy(m.imageTiles.data() + size_t(first) * IMAGE_TILE_BYTES, tiles, size_t(count) * IMAGE_TILE_BYTES);
+    return first;
+}
+
+void SoftSpriteEngine::freeImageTiles(Screen screen, int first)
+{
+    const bool freed = first > 0 && screens_[int(screen)].imageBlocks.free(first);
+    DL_ASSERT(freed, "freeImageTiles: not an allocated run");
+}
+
+void SoftSpriteEngine::setBgExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+{
+    for (int i = 0; i < count && first + i < 256; i++)
+        screens_[int(screen)].bgExtPalette[palette & 15][first + i] = colors[i];
+}
+
+int SoftSpriteEngine::imageTilesUsed(Screen screen) const { return screens_[int(screen)].imageBlocks.used(); }
+
 // --- Drawing -------------------------------------------------------------------------------
 
 void SoftSpriteEngine::render(const DisplayState &state, uint32_t *top, uint32_t *bottom) const
@@ -102,7 +129,10 @@ void SoftSpriteEngine::renderScreen(const ScreenState &state, const ScreenMemory
     //    layers of the same priority.
     for (int priority = 3; priority >= 0; priority--)
     {
-        for (int layer = BG_LAYERS - 1; layer >= 0; layer--)
+        for (int layer = IMAGE_LAYERS - 1; layer >= 0; layer--) // BG3, BG2
+            if (IMAGE_PRIORITY[layer] == priority)
+                drawImage(state.images[layer], memory, out);
+        for (int layer = BG_LAYERS - 1; layer >= 0; layer--) // BG1, BG0
             if (BG_PRIORITY[layer] == priority)
                 drawBg(state.bg[layer], memory, layer, out);
         if (SPRITE_PRIORITY == priority)
@@ -140,6 +170,28 @@ void SoftSpriteEngine::drawBg(const BgMap &map, const ScreenMemory &memory, int 
                     if (index != 0) // 0: transparent
                         out[(row * 8 + y) * WIDTH + col * 8 + x] = toArgb(palette[index]);
                 }
+        }
+}
+
+// An image layer: screen pixel (x, y) shows pixel (x + scrollX, y + scrollY) of the
+// window of cells; 8bpp tiles from the pool, colours from an extended palette.
+void SoftSpriteEngine::drawImage(const ImageLayerState &layer, const ScreenMemory &memory, uint32_t *out) const
+{
+    if (!layer.map)
+        return;
+    const ImageMap &map = *layer.map;
+    for (int y = 0; y < HEIGHT; y++)
+        for (int x = 0; x < WIDTH; x++)
+        {
+            const int mx = x + layer.scrollX, my = y + layer.scrollY;
+            const uint16_t entry = map.cells[my / 8][mx / 8];
+            const int tile = entry & 0x3FF;
+            if (tile == 0)
+                continue; // blank
+            const int tx = entry & (1 << 10) ? 7 - mx % 8 : mx % 8, ty = entry & (1 << 11) ? 7 - my % 8 : my % 8;
+            const int index = memory.imageTiles[size_t(tile) * IMAGE_TILE_BYTES + size_t(ty * 8 + tx)];
+            if (index != 0) // 0: transparent
+                out[y * WIDTH + x] = toArgb(memory.bgExtPalette[entry >> 12][index]);
         }
 }
 

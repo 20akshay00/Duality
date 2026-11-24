@@ -1,5 +1,7 @@
 #include "duality/scene/sprite2d.h"
 
+#include "duality/core/assert.h"
+
 #include <initializer_list>
 
 // Texture and screens go through their setters, which keep the VRAM reference counts right.
@@ -33,6 +35,8 @@ void Sprite2D::acquireTexture()
 {
     if (acquired_ || !texture_)
         return;
+    DL_ASSERT(!texture_->isBackground(), "'%s': texture '%s' is %dx%d, larger than a sprite; show it with a Background2D",
+              name(), texture_->name(), texture_->width(), texture_->height());
     for (Screen screen : {Screen::Top, Screen::Bottom})
         if (includes(screens_, screen))
             texture_->acquire(screen);

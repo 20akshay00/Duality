@@ -95,9 +95,8 @@ canvas { display: block; max-width: 100%; border-radius: 4px; image-rendering: p
 <p class="lead">How pictures drawn in Aseprite (or saved as PNG) become DS sprites. The build converts them into the
 hardware's format: colours, palettes, tiles and frames. At run time the engine only copies the results into VRAM.
 The sprites on this page are the owner's own art (MIT), read from the original <code>.aseprite</code> files.</p>
-<div class="banner"><b>Status: design agreed 2026-11-24; 6a and 6b built</b> (converter, palette slots, 4bpp and 8bpp
-with extended palettes, animations, on the DS and the PC: <code>examples/gallery</code>). Next: 6c (screen-sized images on
-background layers).</div>
+<div class="banner"><b>Status: design agreed 2026-11-24; 6a, 6b and 6c built</b> (converter, palette slots, 4bpp and 8bpp
+with extended palettes, animations, background images, on the DS and the PC: <code>examples/gallery</code>). Phase 6 done.</div>
 <nav class="toc">
   <a href="#today">1. Today and what art needs</a>
   <a href="#colours">2. Sprite colours on the DS</a>
@@ -106,8 +105,9 @@ background layers).</div>
   <a href="#slots">5. Palette slots at run time</a>
   <a href="#anim">6. Animation</a>
   <a href="#names">7. Folders and names</a>
-  <a href="#code">8. What changes in the code</a>
-  <a href="#decisions">9. Decisions and later</a>
+  <a href="#backgrounds">8. Background images</a>
+  <a href="#code">9. What changes in the code</a>
+  <a href="#decisions">10. Decisions and later</a>
 </nav>
 
 <h2 id="today">1. Today, and what real art needs</h2>
@@ -122,7 +122,7 @@ paint program, which has its own colours, sizes, layers and frames.</p>
 <tr><td>Small sprites use <b>few colours</b></td><td>Robot 5, disciple 5, enemy 2, Bot1 13</td><td>4bpp fits (15 colours): half the VRAM</td></tr>
 <tr><td>Detailed art uses <b>more</b></td><td>terminal 41, escape 31, trapped 53</td><td>8bpp with a palette of its own</td></tr>
 <tr><td>Sizes are often <b>not sprite sizes</b></td><td>10&times;10, 12&times;12, 42&times;43, 98&times;98</td><td>Pad to the next hardware size, art centred</td></tr>
-<tr><td>Much is <b>larger than 64&times;64</b></td><td>128&times;128 portraits, a 256&times;192 background, 960&times;200 banners</td><td>Not one sprite: screen-sized images go on a background layer (6c); multi-sprite images later</td></tr>
+<tr><td>Much is <b>larger than 64&times;64</b></td><td>128&times;128 portraits, a 256&times;192 background, 960&times;200 banners</td><td>Not one sprite: they go on a background layer (6c, section 8); multi-sprite images later</td></tr>
 <tr><td><b>Many layers</b>, some hidden or <b>reference</b> layers</td><td>21 layers; <code>Dragon/ref</code> has a traced photo (1,147 colours)</td><td>Flatten the visible layers only, never reference layers</td></tr>
 <tr><td><b>Semi-transparent</b> pixels</td><td><code>DS/bow</code>, <code>idgbjam/Sprite-0001</code></td><td>Sprites have no per-pixel alpha: below 50% becomes transparent, above opaque, with a warning</td></tr>
 <tr><td><b>Animations as layers</b>: no tags; each top-level layer is one animation, starting at frame 0</td><td><code>robot_anim</code>: Idle 2, Walk 10, Jump 19 frames; <code>Void</code>: Idle, Move, Jump (all visible)</td><td>Flattening would stack the animations: layers must be able to be animations (section 6)</td></tr>
@@ -249,7 +249,52 @@ that folder without the extension, so names are unique and say where the file is
 <p>Scene files name textures this way, and the converter checks every name, as it does for fonts. Procedural textures
 keep the names given in code.</p>
 
-<h2 id="code">8. What changes in the code</h2>
+<h2 id="backgrounds">8. Background images (step 6c)</h2>
+<p>Art larger than 64&times;64 can't be one sprite. It becomes a <b>background texture</b>, shown by a
+<code>Background2D</code> node on one of the two <b>image layers</b>: BG2 (<code>Front</code>) and BG3 (<code>Back</code>),
+both behind every sprite. These are tiled layers: the screen is a grid of 8&times;8 cells, each naming a tile and
+whether to flip it. Tiled layers can't rotate or scale, and only the node's position counts.</p>
+<table>
+<tr><th>Part</th><th>What</th></tr>
+<tr><td>Tiles</td><td>8bpp (64 B each), one pool of 1024 per screen shared by BG2 and BG3: the 64 KB at the end of the
+screen's background bank (B on the top screen, C on the bottom). Tile 0 stays blank.</td></tr>
+<tr><td>Colours</td><td>Each image has its own palette of up to 255 colours, in one of the 16 <b>extended background
+palettes</b> (bank G on the top screen, H on the bottom; slots reference-counted like the sprites'). A map entry's bits
+12&ndash;15 pick it.</td></tr>
+<tr><td>Map</td><td>64&times;32 cells per layer (4 KB), of which the engine uses 33&times;25: the window on screen.</td></tr>
+</table>
+<h3>The converter: each distinct tile once</h3>
+<p>The image is cut into 8&times;8 cells (the right and bottom edges padded with transparency). A cell that repeats an
+earlier one, also when mirrored horizontally, vertically or both, reuses its tile with the map entry's flip bits; a fully
+transparent cell is entry 0. Large pixel art repeats a lot: the owner's 1200&times;700 &ldquo;game over&rdquo; screen is
+13,200 cells but only 299 distinct tiles, while a detailed 128&times;128 picture keeps most of its 256. The limit is the
+pool, 1023 tiles; the converter reports how many an image needs. One frame only (more: a warning).</p>
+<h3>The window: only what is on screen</h3>
+<p>The hardware map would wrap an image around at its edges, and couldn't hold more than 512&times;512 pixels. So the
+renderer writes only the cells on screen: with the image's corner at screen pixel (x, y), screen pixel 0 shows image
+pixel <code>ox = &minus;x</code>; the window starts at cell <code>ox &gt;&gt; 3</code> and the layer is scrolled by
+<code>ox &amp; 7</code> pixels (likewise for y). Cells outside the image are blank, so it is clipped at the screen's edges,
+and an image of any size can scroll. The window is rebuilt only when the image crosses into another cell; between,
+only the two scroll registers change, and a still image costs nothing. Measured on the DS (melonDS): about 200 &micro;s
+per rebuild of one window, 14 &micro;s per frame otherwise.</p>
+<div class="panel">
+  <div class="btns">
+    <label>x <input type="range" id="bgx" min="-460" max="250" value="-150"></label>
+    <label>y <input type="range" id="bgy" min="-260" max="186" value="30"></label>
+    <label class="chk"><input type="checkbox" id="bggrid" checked> window cells</label>
+  </div>
+  <div class="views">
+    <figure><canvas id="bgscreen"></canvas><figcaption>the screen (256&times;192): blank cells hatched, the window's 33&times;25 cells outlined</figcaption></figure>
+    <div style="flex:1;min-width:260px"><table class="facts" id="bgfacts"></table></div>
+  </div>
+</div>
+<pre><span class="c">// A layer shows one image per screen; a second one overlapping the same screen and layer hides the first.</span>
+{ "name": "sky", "type": "Background2D",
+  "props": { "texture": "backgrounds/game_over", "layer": "Back", "screens": "Bottom", "position": [-470, 256] } }</pre>
+<p class="small">One image per layer and screen because a layer has one fine scroll: two images on a layer would have to
+share their position modulo 8. The position is the image's top-left corner (a sprite's is its centre).</p>
+
+<h2 id="code">9. What changes in the code</h2>
 <table>
 <tr><th>Where</th><th>Change</th></tr>
 <tr><td><code>third_party/</code></td><td>cute_aseprite (zlib or public domain) and LodePNG (zlib), with licences and READMEs</td></tr>
@@ -259,22 +304,30 @@ keep the names given in code.</p>
 <tr><td><code>platform/*</code></td><td>4bpp sprites; extended palettes on (banks F and I); palette slot uploads in VBlank</td></tr>
 <tr><td><code>platform/pc</code></td><td>The software sprite engine learns 4bpp and both palette kinds, with pixel tests</td></tr>
 <tr><td><code>scene/</code> (6b)</td><td><code>Sprite2D.frame</code>, <code>AnimatedSprite2D</code></td></tr>
+<tr><td>6c</td><td><code>Background2D</code>; background textures (converter: distinct tiles, map); the renderer's
+window (<code>ImageMap</code>, <code>ImageLayerState</code>); BG2/BG3, the tile pool and banks G/H on the DS; image layers
+in the PC host</td></tr>
 <tr><td><code>examples/</code></td><td>An example with the owner's sprites: 4bpp and 8bpp side by side, an animated robot</td></tr>
 </table>
 
-<h2 id="decisions">9. Decisions and later</h2>
+<h2 id="decisions">10. Decisions and later</h2>
 <table class="dec">
 <tr><th>Decision</th><th>Choice</th><th>Why</th></tr>
 <tr><td>Formats</td><td class="rec">Aseprite (+ PNG)</td><td>Aseprite has frames, durations and tags; PNG lets any tool contribute</td></tr>
 <tr><td>Palettes</td><td class="rec">One per texture; 4bpp if &le; 15 colours, else 8bpp with an extended palette</td><td>Matches the art (most sprites are small); no global colour limit; 16 + 16 slots per screen</td></tr>
 <tr><td>Frames in VRAM</td><td class="rec">All frames of a texture while it's used</td><td>Changing frames is free; VRAM is ample for sprites this size (a 32&times;32 4bpp frame is 512 B of 128 KB)</td></tr>
-<tr><td>Sizes</td><td class="rec">Pad to the next sprite size; &gt; 64&times;64 is an error for now</td><td>Keeps one texture = one hardware sprite</td></tr>
+<tr><td>Sizes</td><td class="rec">Pad to the next sprite size; &gt; 64&times;64 becomes a background texture</td><td>Keeps one texture = one hardware sprite; larger art goes on a layer</td></tr>
+<tr><td>Backgrounds</td><td class="rec">Tiled 8bpp layers, distinct tiles once (with flips), the window written by the renderer</td><td>Bitmap layers need 96 KB per screen-sized image and repeat nothing; the window clips, scrolls any size, and leads to tilemaps</td></tr>
 <tr><td>Storage</td><td class="rec">Compiled into the ROM (<code>art.cpp</code>)</td><td>Simple; fine for hundreds of KB. NitroFS (files loaded on demand) when games grow</td></tr>
 <tr><td>Names</td><td class="rec">Path under <code>art/</code>, recursive</td><td>Free organisation, unique names</td></tr>
 </table>
 <h3>Later</h3>
 <ul class="tight">
-<li><b>6c: screen-sized images</b> on BG2/BG3 (e.g. a 256&times;192 background), and tilemaps after that.</li>
+<li>Incremental window rebuild: use the hardware map as a ring and write only the column or row that comes into view
+when the image crosses a cell (25 or 33 cells instead of 825; today a crossing costs about 200 &micro;s).</li>
+<li>Tilemaps (Aseprite tilemap layers or a tile editor) on the same layers.</li>
+<li>Parallax (a scroll factor per background), images in front of sprites, and images needing more than 1023 tiles
+(loading tiles while scrolling).</li>
 <li>Images larger than 64&times;64 as several hardware sprites moving together.</li>
 <li>Palette swaps (an enemy in other colours): needs palette order kept from indexed files.</li>
 <li>Streaming only the current frame to VRAM, if large animated characters run short of VRAM.</li>
@@ -586,9 +639,82 @@ document.getElementById("animFacts").innerHTML = [
   ["VRAM for all frames", `${anim.bytes} B (${anim.bytes / anim.frames.length} B per frame)`],
 ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
 
+// --- Section 8: the window of a background image ----------------------------------------------
+
+// A made-up 480x288 image: sky, a brick wall (many repeats) and a sun (few repeats).
+const BW = 480, BH = 288;
+const bgPix = new Uint8Array(BW * BH);
+const BG_COLOURS = ["#2b3a67", "#3f5a8f", "#b5563c", "#8a3a28", "#f2c14e", "#e09a2c"];
+for (let y = 0; y < BH; y++)
+  for (let x = 0; x < BW; x++) {
+    let c = y < 150 ? (y < 80 ? 1 : 2) : ((y % 16 === 0 || (x + (Math.floor(y / 16) % 2) * 16) % 32 === 0) ? 4 : 3);
+    const dx = x - 360, dy = y - 70;
+    if (dx * dx + dy * dy < 900) c = dx * dx + dy * dy < 500 ? 5 : 6;
+    bgPix[y * BW + x] = c;
+  }
+const CW = BW / 8, CH = BH / 8;
+// Distinct tiles, counting flipped repeats once (as the converter does).
+const tileKeys = new Map();
+const cellTile = new Int32Array(CW * CH);
+for (let cy = 0; cy < CH; cy++)
+  for (let cx = 0; cx < CW; cx++) {
+    const t = (fx, fy) => { let s = ""; for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++)
+      s += bgPix[(cy * 8 + (fy ? 7 - j : j)) * BW + cx * 8 + (fx ? 7 - i : i)]; return s; };
+    let id = -1;
+    for (const [fx, fy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (tileKeys.has(t(fx, fy))) { id = tileKeys.get(t(fx, fy)); break; }
+    if (id < 0) { id = tileKeys.size + 1; tileKeys.set(t(0, 0), id); }
+    cellTile[cy * CW + cx] = id;
+  }
+
+const BS = 2;
+const bgc = document.getElementById("bgscreen");
+bgc.width = 256 * BS; bgc.height = 192 * BS;
+let lastCell = null, rebuilds = 0;
+function drawBg() {
+  const x = Number(document.getElementById("bgx").value), y = Number(document.getElementById("bgy").value);
+  const ox = -x, oy = -y, col0 = ox >> 3, row0 = oy >> 3, sx = ox & 7, sy = oy & 7;
+  const key = col0 + "," + row0;
+  if (key !== lastCell) { rebuilds++; lastCell = key; }
+  const ctx = bgc.getContext("2d");
+  ctx.fillStyle = getComputedStyle(document.body).getPropertyValue("--code-bg"); ctx.fillRect(0, 0, bgc.width, bgc.height);
+  let filled = 0;
+  for (let r = 0; r < 25; r++)
+    for (let c = 0; c < 33; c++) {
+      const ic = col0 + c, ir = row0 + r;
+      const px = c * 8 - sx, py = r * 8 - sy; // the cell's place on screen
+      const inside = ic >= 0 && ic < CW && ir >= 0 && ir < CH;
+      if (inside) {
+        filled++;
+        for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
+          const X = px + i, Y = py + j;
+          if (X < 0 || Y < 0 || X >= 256 || Y >= 192) continue;
+          ctx.fillStyle = BG_COLOURS[bgPix[(ir * 8 + j) * BW + ic * 8 + i] - 1];
+          ctx.fillRect(X * BS, Y * BS, BS, BS);
+        }
+      } else {
+        ctx.strokeStyle = "rgba(128,128,128,0.35)";
+        ctx.beginPath(); ctx.moveTo(px * BS, (py + 8) * BS); ctx.lineTo((px + 8) * BS, py * BS); ctx.stroke();
+      }
+      if (document.getElementById("bggrid").checked) {
+        ctx.strokeStyle = "rgba(255,255,255,0.18)";
+        ctx.strokeRect(px * BS + 0.5, py * BS + 0.5, 8 * BS - 1, 8 * BS - 1);
+      }
+    }
+  document.getElementById("bgfacts").innerHTML = [
+    ["Image", `${BW}×${BH}: ${CW * CH} cells, ${tileKeys.size} distinct tiles (with flips)`],
+    ["Corner on screen", `(${x}, ${y})`],
+    ["Window's first cell", `column ${col0}, row ${row0}`],
+    ["Fine scroll", `${sx}, ${sy} pixels`],
+    ["Cells with image", `${filled} of 33 × 25`],
+    ["Window rebuilt", `${rebuilds} times (only when the first cell changes)`],
+  ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
+}
+for (const id of ["bgx", "bgy", "bggrid"]) document.getElementById(id).addEventListener("input", drawBg);
+
 drawSim();
 drawSlots();
 drawAnim();
+drawBg();
 requestAnimationFrame(tick);
 </script>
 </body>

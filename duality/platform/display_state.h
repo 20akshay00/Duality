@@ -6,7 +6,8 @@
 // the PC.
 //
 // It is shaped like the DS 2D hardware on purpose: per screen, up to 128
-// sprite entries (OAM), 32 affine matrices and the maps of two background layers.
+// sprite entries (OAM), 32 affine matrices, the maps of two tiled background
+// layers (text) and two image layers.
 
 #pragma once
 
@@ -121,6 +122,43 @@ struct BgTileUpload
     uint16_t first = 0, count = 0;
 };
 
+// Image layers (step 6c, docs/art.html section 8): BG2 and BG3 show Background2D
+// images, behind all sprites. Their tiles are 8x8 at 8 bits per pixel (64 bytes),
+// from one pool per screen that both layers share: 1024 tiles, of which tile 0
+// stays blank (an empty cell). Colours come from the 16 extended background
+// palettes of 256 (map entry bits 12-15 pick one).
+enum class ImageLayer : uint8_t
+{
+    Front = 0, // BG2
+    Back = 1,  // BG3, behind BG2
+};
+
+constexpr int IMAGE_LAYERS = 2;
+constexpr int IMAGE_TILES = 1024;     // the pool, per screen (a map entry has 10 bits of tile number)
+constexpr int IMAGE_TILE_BYTES = 64;  // 8x8 pixels at 8 bits
+constexpr int IMAGE_PRIORITY[IMAGE_LAYERS] = {2, 3}; // behind the sprites (SPRITE_PRIORITY)
+
+// What an image layer shows: a window of cells, scrolled by 0-7 pixels; 33 x 25
+// cells, because a scrolled screen shows parts of one more column and row. The
+// renderer writes only these, so an image is clipped at the screen's edges and
+// may be of any size (only its distinct tiles must fit).
+constexpr int IMAGE_COLS = BG_COLS + 1, IMAGE_ROWS = BG_ROWS + 1;
+struct ImageMap
+{
+    uint16_t cells[IMAGE_ROWS][IMAGE_COLS] = {}; // bgEntry(); 0: blank
+};
+
+// An image layer this frame. The window is kept by the renderer, not copied into
+// every frame's state; its version changes whenever its cells do (when the image
+// moves to another cell, not on every pixel), so the platform copies it into VRAM
+// only then. The fine scroll is set every frame. No map: the layer is blank.
+struct ImageLayerState
+{
+    const ImageMap *map = nullptr;
+    uint32_t version = 0;
+    uint8_t scrollX = 0, scrollY = 0; // screen pixel (0, 0) shows window pixel (scrollX, scrollY)
+};
+
 struct ScreenState
 {
     OamEntry sprites[MAX_SPRITES];
@@ -128,9 +166,17 @@ struct ScreenState
     AffineMatrix matrices[MAX_MATRICES];
     uint8_t matrixCount = 0;
     BgMap bg[BG_LAYERS];
+    ImageLayerState images[IMAGE_LAYERS];
     BgTileUpload labelTiles; // label strips redrawn this frame
     BgMap &operator[](BgLayer layer) { return bg[int(layer)]; }
     const BgMap &operator[](BgLayer layer) const { return bg[int(layer)]; }
+    // The window an image layer shows (a blank one if it has none).
+    const ImageMap &operator[](ImageLayer layer) const
+    {
+        static const ImageMap blank;
+        const ImageMap *m = images[int(layer)].map;
+        return m ? *m : blank;
+    }
 };
 
 struct DisplayState

@@ -14,3 +14,5 @@ the repository's MIT licence. Used to test the art converter (docs/art.html):
 | `scenes/escape.aseprite` | 64×64 | 31 | 8bpp, extended palette |
 | `scenes/terminal.aseprite` | 64×64 | 46 | 8bpp, extended palette |
 | `ui/crosshair.aseprite` | 26×25 | 2 | 4bpp, padded to 32×32 |
+| `backgrounds/frame.aseprite` | 256×192 | 2 | background (step 6c): 15 distinct tiles |
+| `backgrounds/game_over.aseprite` | 1200×700 | 4 | background, scrolled: 299 distinct tiles of 13 200 cells |

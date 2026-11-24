@@ -4,6 +4,7 @@
 #include "third_party/lodepng/lodepng.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdio>
 #include <filesystem>
@@ -224,6 +225,100 @@ std::string cString(const std::string &text)
     return out;
 }
 
+// Background textures (bakeArt, steps 3-4 for images larger than a sprite).
+constexpr int MAX_IMAGE_TILES = IMAGE_TILES - 1; // tile 0 of the pool stays blank
+
+using Cell = std::array<uint8_t, 64>; // an 8x8 cell's palette indices, row by row
+
+Cell flipped(const Cell &c, bool x, bool y)
+{
+    Cell out;
+    for (int j = 0; j < 8; j++)
+        for (int i = 0; i < 8; i++)
+            out[size_t(j * 8 + i)] = c[size_t((y ? 7 - j : j) * 8 + (x ? 7 - i : i))];
+    return out;
+}
+
+bool bakeBackground(const ArtImage &image, const std::vector<int> &colourOf, const std::string &path, BakedArt &out,
+                    std::vector<std::string> &errors, std::vector<std::string> &warnings)
+{
+    out.background = true;
+    out.format = SpriteFormat::Bpp8;
+    out.width = image.width;
+    out.height = image.height;
+    if (out.palette.size() > 255)
+    {
+        errors.push_back(path + ": error: " + std::to_string(out.palette.size()) +
+                         " colours (after rounding to the DS's 15-bit colours); a background can have at most 255");
+        return false;
+    }
+    if (image.frames.size() > 1)
+        warnings.push_back(path + ": warning: " + std::to_string(image.frames.size()) +
+                           " frames; a background (larger than 64x64) shows only the first");
+    out.frameCount = 1;
+    out.frameTicks = {1};
+    out.animations.clear();
+
+    std::map<uint16_t, uint8_t> index; // rgb15 -> palette index (1..)
+    for (size_t i = 0; i < out.palette.size(); i++)
+        index[out.palette[i]] = uint8_t(i + 1);
+
+    // Each cell: blank, a tile seen before (maybe flipped), or a new tile.
+    std::map<Cell, int> seen; // tile -> its number (1-based)
+    out.map.assign(size_t(out.cellsWide()) * size_t(out.cellsHigh()), 0);
+    for (int cy = 0; cy < out.cellsHigh(); cy++)
+        for (int cx = 0; cx < out.cellsWide(); cx++)
+        {
+            Cell cell{};
+            bool blank = true;
+            for (int j = 0; j < 8; j++)
+                for (int i = 0; i < 8; i++)
+                {
+                    const int x = cx * 8 + i, y = cy * 8 + j;
+                    if (x >= image.width || y >= image.height)
+                        continue; // padding: transparent
+                    const int c = colourOf[size_t(y * image.width + x)]; // the first frame
+                    if (c < 0)
+                        continue;
+                    cell[size_t(j * 8 + i)] = index[uint16_t(c)];
+                    blank = false;
+                }
+            if (blank)
+                continue; // entry 0: the pool's blank tile
+
+            uint16_t entry = 0;
+            for (int f = 0; f < 4 && !entry; f++) // as it is, flipped in x, in y, in both
+            {
+                const bool fx = f & 1, fy = f & 2;
+                auto it = seen.find(flipped(cell, fx, fy));
+                if (it != seen.end()) // this cell is that tile, shown flipped the same way
+                    entry = uint16_t(it->second | (fx ? 1 << 10 : 0) | (fy ? 1 << 11 : 0));
+            }
+            if (!entry)
+            {
+                const int number = int(seen.size()) + 1;
+                seen[cell] = number;
+                out.tiles.insert(out.tiles.end(), cell.begin(), cell.end());
+                entry = uint16_t(number);
+            }
+            out.map[size_t(cy * out.cellsWide() + cx)] = entry;
+        }
+    out.tileCount = int(seen.size());
+    if (out.tileCount == 0)
+    {
+        errors.push_back(path + ": error: the image is fully transparent");
+        return false;
+    }
+    if (out.tileCount > MAX_IMAGE_TILES)
+    {
+        errors.push_back(path + ": error: " + std::to_string(out.tileCount) + " distinct 8x8 tiles; a background " +
+                         "can have at most " + std::to_string(MAX_IMAGE_TILES) +
+                         " (the screen's tile pool), counting flipped repeats once");
+        return false;
+    }
+    return true;
+}
+
 std::string hex(int value, int digits)
 {
     char buf[16];
@@ -352,6 +447,9 @@ bool bakeArt(const ArtImage &image, const std::string &name, const std::string &
                            " semi-transparent pixels: sprites have no per-pixel transparency, so they became "
                            "transparent (alpha < 50%) or opaque");
 
+    if (image.width > 64 || image.height > 64)
+        return bakeBackground(image, colourOf, path, out, errors, warnings);
+
     // 3. The format.
     if (palette.size() > 255)
     {
@@ -369,7 +467,7 @@ bool bakeArt(const ArtImage &image, const std::string &name, const std::string &
     if (!best)
     {
         errors.push_back(path + ": error: " + std::to_string(image.width) + "x" + std::to_string(image.height) +
-                         " is larger than a sprite can be (64x64, or 32x64 / 64x32)");
+                         " has no hardware sprite size (64x64 at most; 64 wide or high only as 64x32 / 32x64)");
         return false;
     }
     out.width = best->w;
@@ -479,10 +577,16 @@ std::string artToCpp(const std::vector<BakedArt> &art)
         const BakedArt &a = art[i];
         const std::string id = std::to_string(i);
         o << "\n// \"" << a.name << "\": " << a.artWidth << "x" << a.artHeight;
-        if (a.width != a.artWidth || a.height != a.artHeight)
-            o << " in " << a.width << "x" << a.height;
-        o << ", " << (a.format == SpriteFormat::Bpp4 ? "4bpp" : "8bpp") << ", " << a.palette.size() << " colours, "
-          << a.frameCount << (a.frameCount == 1 ? " frame" : " frames") << "\n";
+        if (a.background)
+            o << " background, " << a.palette.size() << " colours, " << a.tileCount << " distinct tiles of "
+              << a.cellsWide() * a.cellsHigh() << "\n";
+        else
+        {
+            if (a.width != a.artWidth || a.height != a.artHeight)
+                o << " in " << a.width << "x" << a.height;
+            o << ", " << (a.format == SpriteFormat::Bpp4 ? "4bpp" : "8bpp") << ", " << a.palette.size()
+              << " colours, " << a.frameCount << (a.frameCount == 1 ? " frame" : " frames") << "\n";
+        }
 
         o << "alignas(4) static const uint16_t dlArtPalette" << id << "[] = {";
         for (size_t k = 0; k < a.palette.size(); k++)
@@ -514,11 +618,22 @@ std::string artToCpp(const std::vector<BakedArt> &art)
             o << "};\n";
         }
 
+        if (a.background)
+        {
+            o << "static const uint16_t dlArtMap" << id << "[] = {";
+            for (size_t k = 0; k < a.map.size(); k++)
+                o << (k % 12 == 0 ? "\n    " : " ") << hex(a.map[k], 4) << ",";
+            o << "\n};\n";
+        }
+
         o << "static const TextureData dlArtData" << id << " = {SpriteFormat::"
           << (a.format == SpriteFormat::Bpp4 ? "Bpp4" : "Bpp8") << ", " << a.width << ", " << a.height << ", "
           << a.palette.size() << ", " << a.frameCount << ", dlArtPalette" << id << ", dlArtTiles" << id
           << ", dlArtTicks" << id << ", " << a.animations.size() << ", "
-          << (a.animations.empty() ? std::string("nullptr") : "dlArtAnims" + id) << "};\n";
+          << (a.animations.empty() ? std::string("nullptr") : "dlArtAnims" + id);
+        if (a.background)
+            o << ", TextureKind::Background, " << a.tileCount << ", dlArtMap" << id;
+        o << "};\n";
         const std::string quoted = cString(a.name);
         o << "static Texture dlArt" << id << " = Texture::fromData(\"" << quoted << "\", dlArtData" << id << ");\n";
     }

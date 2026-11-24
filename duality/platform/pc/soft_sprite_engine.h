@@ -8,7 +8,9 @@
 //   - the normal sprite palette (256 entries; 16 palettes of 16 for 4bpp sprites)
 //     and the 16 extended palettes of 256 colours (8bpp sprites);
 //   - background tiles for each layer (4bpp) and the 16 x 16 background palette,
-//     whose entry 0 is the backdrop colour.
+//     whose entry 0 is the backdrop colour;
+//   - the image layers' tile pool (8bpp, allocated like the DS's) and the 16
+//     extended background palettes.
 // render() turns a DisplayState into two 256x192 images, following the 2D
 // engine's rules (GBATEK): OAM order decides who is on top, x wraps at 512 and
 // y at 256, and affine sprites are drawn backwards, from screen pixel to
@@ -45,6 +47,12 @@ public:
     void uploadBgTiles(Screen screen, BgLayer layer, int first, const uint8_t *tiles, int count);
     void setBgPalette(Screen screen, int palette, int first, const uint16_t *colors, int count);
 
+    // --- Image layers (BG2, BG3) -------------------------------------------------------
+    int uploadImageTiles(Screen screen, const uint8_t *tiles, int count);
+    void freeImageTiles(Screen screen, int first);
+    void setBgExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count);
+    int imageTilesUsed(Screen screen) const; // including the blank tile 0
+
     // --- Drawing -------------------------------------------------------------------
     // One image per screen, WIDTH * HEIGHT pixels, 0xAARRGGBB.
     void render(const DisplayState &state, uint32_t *top, uint32_t *bottom) const;
@@ -67,10 +75,17 @@ private:
         uint16_t bgPalette[256] = {}; // backgrounds: 16 palettes of 16; [0] is the backdrop
         std::vector<uint8_t> bgTiles[BG_LAYERS] = {std::vector<uint8_t>(BG_TILES * BG_TILE_BYTES),
                                                    std::vector<uint8_t>(BG_TILES * BG_TILE_BYTES)};
+        // Image layers: the shared 8bpp tile pool (tile 0 blank, taken from the
+        // start) and the extended background palettes.
+        std::vector<uint8_t> imageTiles = std::vector<uint8_t>(IMAGE_TILES * IMAGE_TILE_BYTES);
+        BlockAllocator<IMAGE_TILES> imageBlocks;
+        uint16_t bgExtPalette[16][256] = {};
+        ScreenMemory() { imageBlocks.allocate(1); }
     };
 
     void renderScreen(const ScreenState &state, const ScreenMemory &memory, uint32_t *out) const;
     void drawBg(const BgMap &map, const ScreenMemory &memory, int layer, uint32_t *out) const;
+    void drawImage(const ImageLayerState &layer, const ScreenMemory &memory, uint32_t *out) const;
     void drawSprite(const OamEntry &e, const AffineMatrix *m, const ScreenMemory &memory, uint32_t *out,
                     bool *covered) const;
 

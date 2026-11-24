@@ -9,6 +9,9 @@
 // Slots are reference-counted, like the label palettes: the first texture with a
 // given palette takes a free slot and uploads the colours; textures with exactly
 // the same colours share it; the slot is free again when the last one is released.
+//
+// Background images (Background2D, step 6c) work the same way with the 16 extended
+// background palettes of a screen (slots 0-15; *Background below).
 
 #pragma once
 
@@ -28,5 +31,9 @@ int acquire(Screen screen, SpriteFormat format, const uint16_t *colors, int coun
 void release(Screen screen, SpriteFormat format, int slot);
 
 int used(Screen screen, SpriteFormat format); // slots in use (8bpp: not counting the shared one)
+
+int acquireBackground(Screen screen, const uint16_t *colors, int count); // up to 255 colours
+void releaseBackground(Screen screen, int slot);
+int usedBackground(Screen screen);
 
 } // namespace sprite_palettes

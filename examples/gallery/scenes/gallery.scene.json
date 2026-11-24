@@ -3,15 +3,25 @@
   // Top screen: 4bpp textures (15 colours or fewer), each with a 16-colour palette.
   // Bottom screen (world y 256..447): 8bpp textures with extended palettes, and a
   // procedural texture in the shared palette (extended palette 0).
+  // Behind them, on the image layers (step 6c): a 256x192 frame on the top screen,
+  // and a 1200x700 image on the bottom one that the D-pad scrolls.
   "nodes": [
     { "name": "gallery", "type": "Gallery",
       "props": { "spinner": "robot", "walker": "robotAnim", "animLabel": "l2",
-                 "topSlots": "topSlots", "bottomSlots": "bottomSlots" } },
+                 "topSlots": "topSlots", "bottomSlots": "bottomSlots", "scroller": "gameOver" } },
+
+    { "name": "frame", "type": "Background2D", "parent": ".",
+      "props": { "texture": "backgrounds/frame", "layer": "Back" } },
+    { "name": "gameOver", "type": "Background2D", "parent": ".",
+      "props": { "texture": "backgrounds/game_over", "layer": "Back", "screens": "Bottom",
+                 "position": [-470, 256] } },
 
     { "name": "title", "type": "Label", "parent": ".",
       "props": { "text": "4bpp: 16 colours", "position": [6, 4], "color": "#ffe070" } },
     { "name": "hint", "type": "Label", "parent": ".",
       "props": { "text": "A: next animation", "font": "ark10", "align": "Right", "position": [250, 6] } },
+    { "name": "hint2", "type": "Label", "parent": ".",
+      "props": { "text": "D-pad: scroll", "font": "ark10", "align": "Right", "position": [250, 262] } },
 
     { "name": "robot", "type": "Sprite2D", "parent": ".",
       "props": { "texture": "characters/robot", "position": [36, 52] } },

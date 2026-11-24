@@ -86,6 +86,13 @@ void Texture::acquire(Screen screen)
     if (users_[s]++ > 0)
         return; // already uploaded on this screen
 
+    if (isBackground()) // distinct tiles into the image tile pool, the palette into an extended one
+    {
+        tiles_[s] = TileHandle{platform::uploadImageTiles(screen, data_->tiles, data_->tileCount)};
+        paletteSlot_[s] = uint8_t(sprite_palettes::acquireBackground(screen, data_->palette, data_->colourCount));
+        return;
+    }
+
     DL_ASSERT(isLegalSize(width_, height_), "texture '%s': %dx%d is not a hardware sprite size",
               name_, width_, height_);
 
@@ -113,6 +120,13 @@ void Texture::release(Screen screen)
     DL_ASSERT(users_[s] > 0, "texture '%s': released more often than acquired", name_);
     if (--users_[s] > 0)
         return;
+    if (isBackground())
+    {
+        platform::freeImageTiles(screen, tiles_[s].value);
+        sprite_palettes::releaseBackground(screen, paletteSlot_[s]);
+        tiles_[s] = TileHandle{};
+        return;
+    }
     platform::freeTiles(screen, tiles_[s]);
     tiles_[s] = TileHandle{};
     if (data_)

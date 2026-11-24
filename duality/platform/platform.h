@@ -49,6 +49,15 @@ void uploadBgTiles(Screen screen, BgLayer layer, int first, const uint8_t *tiles
 // transparent in tiles; entry 0 of palette 0 is the backdrop).
 void setBgPalette(Screen screen, int palette, int first, const uint16_t *colors, int count);
 
+// Image layers (display_state.h): `count` 8bpp tiles (64 bytes each, row by row)
+// into one run of the screen's tile pool, copied at once. Returns the first tile
+// number (>= 1: tile 0 stays blank). Panics if the pool has no such run.
+int uploadImageTiles(Screen screen, const uint8_t *tiles, int count);
+void freeImageTiles(Screen screen, int first);
+// Extended background palette `palette` (0-15) of a screen: 256 entries, used by
+// both image layers. Takes effect at the next present() (copied during VBlank).
+void setBgExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count);
+
 // How much of the current frame has elapsed, in percent. Meaningful below 100.
 int frameTimePercent();
 

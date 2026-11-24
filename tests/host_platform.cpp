@@ -33,10 +33,15 @@ namespace host_platform {
 namespace {
 Counters counters_;
 int32_t nextTile_ = 0;
+int nextImageTile_ = 1; // tile 0 stays blank
 } // namespace
 
 Counters &counters() { return counters_; }
-void reset() { counters_ = {}; }
+void reset()
+{
+    counters_ = {};
+    nextImageTile_ = 1;
+}
 
 } // namespace host_platform
 
@@ -70,6 +75,18 @@ void setSpriteExtPalette(Screen, int, int, const uint16_t *, int) {}
 void setBackdrop(Screen, uint16_t) {}
 void uploadBgTiles(Screen, BgLayer, int, const uint8_t *, int) {}
 void setBgPalette(Screen, int, int, const uint16_t *, int) {}
+
+int uploadImageTiles(Screen screen, const uint8_t *, int count)
+{
+    auto &c = host_platform::counters();
+    c.imageTiles[int(screen)] += count;
+    const int first = host_platform::nextImageTile_; // one run after another (never reused)
+    host_platform::nextImageTile_ += count;
+    return first;
+}
+
+void freeImageTiles(Screen screen, int) { host_platform::counters().imageFrees[int(screen)]++; }
+void setBgExtPalette(Screen, int, int, const uint16_t *, int) {}
 int frameTimePercent() { return 0; }
 uint32_t ticks() { return 0; }
 uint32_t ticksToMicros(uint32_t t) { return t; }
