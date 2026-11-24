@@ -1,6 +1,7 @@
 #include "duality/render/renderer.h"
 
 #include "duality/platform/platform.h"
+#include "duality/render/debug_text.h"
 #include "duality/scene/sprite2d.h"
 
 #include <initializer_list>
@@ -50,7 +51,14 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
     std::sort(items_, items_ + count_, [](const Item &a, const Item &b) { return a.sortKey > b.sortKey; });
 
     for (Screen screen : {Screen::Top, Screen::Bottom})
+    {
         buildScreen(screen, layout, out[screen]);
+        out[screen][BgLayer::Labels] = BgMap{}; // Labels: step 5b
+    }
+
+    // Debug text is on the bottom screen.
+    out[Screen::Top][BgLayer::Debug] = BgMap{};
+    out[Screen::Bottom][BgLayer::Debug] = debug_text::map();
 }
 
 void Renderer::collect(const Node &node)

@@ -4,12 +4,14 @@
 // Per screen it keeps what the DS keeps in hardware:
 //   - sprite VRAM: 128 KB, allocated in 128-byte blocks (as with 1D/128 mapping),
 //     so "sprite VRAM full" happens at the same point as on the DS;
-//   - the 256-colour sprite palette and the backdrop colour;
-//   - a 32x24 text grid standing in for the debug console's background layer.
-// render() turns a DisplayState into two 256x192 images, following the sprite
+//   - the 256-colour sprite palette;
+//   - background tiles for each layer (4bpp) and the 16 x 16 background palette,
+//     whose entry 0 is the backdrop colour.
+// render() turns a DisplayState into two 256x192 images, following the 2D
 // engine's rules (GBATEK): OAM order decides who is on top, x wraps at 512 and
 // y at 256, and affine sprites are drawn backwards, from screen pixel to
 // texture pixel, with the fx8 matrix (walkthrough: docs/pc-host.html, section 2).
+// Background layers and sprites are composed by priority (display_state.h).
 //
 // Keep this file free of SDL: platform.cpp puts the images in a window, and the
 // PC tests compile this one file of platform/pc to check pixels (tools/test.mk).
@@ -27,9 +29,7 @@ public:
     static constexpr int WIDTH = 256, HEIGHT = 192;
     static constexpr int VRAM_BYTES = 128 * 1024;
     static constexpr int BLOCK_BYTES = 128; // allocation unit; TileHandle = block index
-    static constexpr int TEXT_COLS = 32, TEXT_ROWS = 24;
-
-    SoftSpriteEngine();
+    static constexpr int TEXT_COLS = 32, TEXT_ROWS = 24; // drawText's grid
 
     // --- VRAM and palettes (the platform:: functions forward here) ----------------
     TileHandle upload(Screen screen, const uint8_t *tiledPixels, int width, int height);
@@ -38,10 +38,9 @@ public:
     void setBackdrop(Screen screen, uint16_t color);
     int vramBytesUsed(Screen screen) const;
 
-    // --- Text layer (bottom screen, behind sprites, like the DS console) -----------
-    // Writes text at (row, col); wraps at the right edge like the console.
-    void print(int row, int col, const char *text);
-    void clearText();
+    // --- Background layers -----------------------------------------------------------
+    void uploadBgTiles(Screen screen, BgLayer layer, int first, const uint8_t *tiles, int count);
+    void setBgPalette(Screen screen, int palette, int first, const uint16_t *colors, int count);
 
     // --- Drawing -------------------------------------------------------------------
     // One image per screen, WIDTH * HEIGHT pixels, 0xAARRGGBB.
@@ -61,14 +60,16 @@ private:
         std::vector<uint8_t> vram = std::vector<uint8_t>(VRAM_BYTES);
         std::vector<uint16_t> runLength = std::vector<uint16_t>(VRAM_BYTES / BLOCK_BYTES); // blocks owned by an
         std::vector<uint8_t> used = std::vector<uint8_t>(VRAM_BYTES / BLOCK_BYTES);       // upload starting here
-        uint16_t palette[256] = {};
-        uint16_t backdrop = 0;
+        uint16_t palette[256] = {};   // sprites
+        uint16_t bgPalette[256] = {}; // backgrounds: 16 palettes of 16; [0] is the backdrop
+        std::vector<uint8_t> bgTiles[BG_LAYERS] = {std::vector<uint8_t>(BG_TILES * BG_TILE_BYTES),
+                                                   std::vector<uint8_t>(BG_TILES * BG_TILE_BYTES)};
     };
 
-    void renderScreen(const ScreenState &state, const ScreenMemory &memory, bool withText, uint32_t *out) const;
+    void renderScreen(const ScreenState &state, const ScreenMemory &memory, uint32_t *out) const;
+    void drawBg(const BgMap &map, const ScreenMemory &memory, int layer, uint32_t *out) const;
     void drawSprite(const OamEntry &e, const AffineMatrix *m, const ScreenMemory &memory, uint32_t *out,
                     bool *covered) const;
 
     ScreenMemory screens_[SCREEN_COUNT];
-    char text_[TEXT_ROWS][TEXT_COLS];
 };

@@ -170,21 +170,57 @@ TEST(soft_vram_fills_like_the_ds)
     CHECK(e.vramBytesUsed(Screen::Top) == 127 * 1024 + 128);
 }
 
-TEST(soft_text_is_behind_sprites)
+// A 4bpp background tile whose top row starts with pixels 1, 2 (the rest transparent).
+std::vector<uint8_t> bgTile()
+{
+    std::vector<uint8_t> t(BG_TILE_BYTES, 0);
+    t[0] = 1 | (2 << 4); // two pixels per byte, the left one in the low nibble
+    return t;
+}
+
+TEST(soft_bg_layers_are_in_front_of_sprites)
 {
     SoftSpriteEngine e = makeEngine();
-    e.print(0, 0, "H"); // 'H' in font8x8 has its left column set in the top row
-    Frame plain = draw(e, DisplayState{});
-    CHECK(plain.atBottom(0, 0) == 0xFFFFFFFFu);
-    CHECK(plain.at(0, 0) == grey); // text only on the bottom screen
+    auto tile = bgTile();
+    const uint16_t inks[] = {GREEN, BLUE};
+    e.uploadBgTiles(Screen::Top, BgLayer::Labels, 1, tile.data(), 1);
+    e.setBgPalette(Screen::Top, 3, 1, inks, 2);
 
     auto t = texture(8, 8, 1);
     DisplayState d;
-    d[Screen::Bottom].sprites[0] = sprite(0, 0, 8, 8, e.upload(Screen::Bottom, t.data(), 8, 8));
-    d[Screen::Bottom].spriteCount = 1;
-    CHECK(draw(e, d).atBottom(0, 0) == red);
+    d[Screen::Top].sprites[0] = sprite(0, 0, 8, 8, e.upload(Screen::Top, t.data(), 8, 8));
+    d[Screen::Top].spriteCount = 1;
+    d[Screen::Top][BgLayer::Labels].cells[0][0] = bgEntry(1, 3);
+    d[Screen::Top][BgLayer::Labels].cells[0][1] = bgEntry(0, 3); // tile 0: never uploaded, blank
 
-    e.print(0, 30, "abc"); // wraps: 'c' goes to row 1, column 0
-    e.clearText();
-    CHECK(draw(e, DisplayState{}).atBottom(0, 0) == grey);
+    Frame f = draw(e, d);
+    CHECK(f.at(0, 0) == green); // the layer's pixel 1, from palette 3, over the red sprite
+    CHECK(f.at(1, 0) == blue);
+    CHECK(f.at(2, 0) == red);   // transparent: the sprite shows through
+    CHECK(f.at(8, 0) == grey);  // the blank tile: backdrop
+    CHECK(f.atBottom(0, 0) == grey);
+
+    d[Screen::Top][BgLayer::Labels].cells[0][0] = bgEntry(1, 3, true); // flipped horizontally
+    f = draw(e, d);
+    CHECK(f.at(7, 0) == green && f.at(6, 0) == blue && f.at(0, 0) == red);
+}
+
+TEST(soft_bg0_is_in_front_of_bg1)
+{
+    SoftSpriteEngine e = makeEngine();
+    auto tile = bgTile();
+    const uint16_t white = 0x7FFF;
+    e.uploadBgTiles(Screen::Bottom, BgLayer::Labels, 1, tile.data(), 1);
+    e.uploadBgTiles(Screen::Bottom, BgLayer::Debug, 5, tile.data(), 1);
+    e.setBgPalette(Screen::Bottom, 2, 1, &RED, 1);
+    e.setBgPalette(Screen::Bottom, 15, 1, &white, 1);
+
+    DisplayState d;
+    d[Screen::Bottom][BgLayer::Labels].cells[3][4] = bgEntry(1, 2);
+    CHECK(draw(e, d).atBottom(32, 24) == red);
+    d[Screen::Bottom][BgLayer::Debug].cells[3][4] = bgEntry(5, 15); // each layer has its own tiles
+    CHECK(draw(e, d).atBottom(32, 24) == 0xFFFFFFFFu);
+
+    e.setBackdrop(Screen::Bottom, BLUE); // = entry 0 of background palette 0
+    CHECK(draw(e, DisplayState{}).atBottom(0, 0) == blue);
 }

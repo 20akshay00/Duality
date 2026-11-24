@@ -13,11 +13,7 @@ namespace {
 #pragma GCC diagnostic ignored "-Wnarrowing"
 #include "third_party/font8x8/font8x8_basic.h"
 #pragma GCC diagnostic pop
-
-constexpr uint32_t TEXT_COLOR = 0xFFFFFFFFu; // the DS console's default: white
 } // namespace
-
-SoftSpriteEngine::SoftSpriteEngine() { clearText(); }
 
 uint32_t SoftSpriteEngine::toArgb(uint16_t color)
 {
@@ -80,69 +76,83 @@ void SoftSpriteEngine::setPalette(Screen screen, int first, const uint16_t *colo
         screens_[int(screen)].palette[first + i] = colors[i];
 }
 
-void SoftSpriteEngine::setBackdrop(Screen screen, uint16_t color) { screens_[int(screen)].backdrop = color; }
+void SoftSpriteEngine::setBackdrop(Screen screen, uint16_t color) { screens_[int(screen)].bgPalette[0] = color; }
 
-// --- Text --------------------------------------------------------------------------------
+// --- Background layers -------------------------------------------------------------------
 
-void SoftSpriteEngine::clearText() { std::memset(text_, ' ', sizeof text_); }
-
-void SoftSpriteEngine::print(int row, int col, const char *text)
+void SoftSpriteEngine::uploadBgTiles(Screen screen, BgLayer layer, int first, const uint8_t *tiles, int count)
 {
-    for (; *text && row < TEXT_ROWS; text++)
-    {
-        if (*text == '\n')
-        {
-            row++;
-            col = 0;
-            continue;
-        }
-        if (row >= 0 && col >= 0)
-            text_[row][col] = *text;
-        if (++col == TEXT_COLS) // the console wraps at the right edge
-        {
-            col = 0;
-            row++;
-        }
-    }
+    DL_ASSERT(first >= 0 && first + count <= BG_TILES, "uploadBgTiles: tiles %d..%d out of range", first,
+              first + count - 1);
+    std::memcpy(screens_[int(screen)].bgTiles[int(layer)].data() + size_t(first) * BG_TILE_BYTES, tiles,
+                size_t(count) * BG_TILE_BYTES);
+}
+
+void SoftSpriteEngine::setBgPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+{
+    for (int i = 0; i < count && first + i < 16; i++)
+        screens_[int(screen)].bgPalette[palette * 16 + first + i] = colors[i];
 }
 
 // --- Drawing -------------------------------------------------------------------------------
 
 void SoftSpriteEngine::render(const DisplayState &state, uint32_t *top, uint32_t *bottom) const
 {
-    renderScreen(state[Screen::Top], screens_[0], false, top);
-    renderScreen(state[Screen::Bottom], screens_[1], true, bottom); // the console is on the bottom screen
+    renderScreen(state[Screen::Top], screens_[0], top);
+    renderScreen(state[Screen::Bottom], screens_[1], bottom);
 }
 
-void SoftSpriteEngine::renderScreen(const ScreenState &state, const ScreenMemory &memory, bool withText,
-                                    uint32_t *out) const
+void SoftSpriteEngine::renderScreen(const ScreenState &state, const ScreenMemory &memory, uint32_t *out) const
 {
     // 1. Backdrop.
-    const uint32_t backdrop = toArgb(memory.backdrop);
+    const uint32_t backdrop = toArgb(memory.bgPalette[0]);
     for (int i = 0; i < WIDTH * HEIGHT; i++)
         out[i] = backdrop;
 
-    // 2. The text layer: a background, so behind every sprite.
-    if (withText)
-        for (int row = 0; row < TEXT_ROWS; row++)
-            for (int col = 0; col < TEXT_COLS; col++)
-            {
-                const char *glyph = font8x8_basic[uint8_t(text_[row][col]) & 127];
-                for (int gy = 0; gy < 8; gy++)
-                    for (int gx = 0; gx < 8; gx++)
-                        if (glyph[gy] & (1 << gx)) // bit 0 is the leftmost pixel
-                            out[(row * 8 + gy) * WIDTH + col * 8 + gx] = TEXT_COLOR;
-            }
-
-    // 3. Sprites, front to back: sprite 0 is on top, so each pixel keeps the
-    //    first sprite that covers it.
-    bool covered[WIDTH * HEIGHT] = {};
-    for (int i = 0; i < state.spriteCount; i++)
+    // 2. Back to front, by priority (3 is the back). Within a priority: layers
+    //    first, the higher-numbered behind; then sprites, which are in front of
+    //    layers of the same priority.
+    for (int priority = 3; priority >= 0; priority--)
     {
-        const OamEntry &e = state.sprites[i];
-        const AffineMatrix *m = e.matrix >= 0 && e.matrix < state.matrixCount ? &state.matrices[e.matrix] : nullptr;
-        drawSprite(e, m, memory, out, covered);
+        for (int layer = BG_LAYERS - 1; layer >= 0; layer--)
+            if (BG_PRIORITY[layer] == priority)
+                drawBg(state.bg[layer], memory, layer, out);
+        if (SPRITE_PRIORITY == priority)
+        {
+            // Front to back: sprite 0 is on top, so each pixel keeps the first
+            // sprite that covers it.
+            bool covered[WIDTH * HEIGHT] = {};
+            for (int i = 0; i < state.spriteCount; i++)
+            {
+                const OamEntry &e = state.sprites[i];
+                const AffineMatrix *m =
+                    e.matrix >= 0 && e.matrix < state.matrixCount ? &state.matrices[e.matrix] : nullptr;
+                drawSprite(e, m, memory, out, covered);
+            }
+        }
     }
+}
+
+void SoftSpriteEngine::drawBg(const BgMap &map, const ScreenMemory &memory, int layer, uint32_t *out) const
+{
+    const uint8_t *tiles = memory.bgTiles[layer].data();
+    for (int row = 0; row < BG_ROWS; row++)
+        for (int col = 0; col < BG_COLS; col++)
+        {
+            const uint16_t entry = map.cells[row][col];
+            const uint8_t *tile = tiles + (entry & 0x3FF) * BG_TILE_BYTES;
+            const bool flipX = entry & (1 << 10), flipY = entry & (1 << 11);
+            const uint16_t *palette = memory.bgPalette + (entry >> 12) * 16;
+            for (int y = 0; y < 8; y++)
+                for (int x = 0; x < 8; x++)
+                {
+                    const int tx = flipX ? 7 - x : x, ty = flipY ? 7 - y : y;
+                    const uint8_t pair = tile[ty * 4 + tx / 2]; // two pixels per byte, the left one low
+                    const int index = tx & 1 ? pair >> 4 : pair & 15;
+                    if (index != 0) // 0: transparent
+                        out[(row * 8 + y) * WIDTH + col * 8 + x] = toArgb(palette[index]);
+                }
+        }
 }
 
 void SoftSpriteEngine::drawSprite(const OamEntry &e, const AffineMatrix *m, const ScreenMemory &memory,

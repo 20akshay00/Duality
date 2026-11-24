@@ -18,7 +18,6 @@
 #include "duality/scene/collision.h"
 
 #include "duality/core/assert.h"
-#include "duality/core/debug.h"
 #include "duality/platform/pc/scene_files.h"
 #include "duality/platform/pc/soft_sprite_engine.h"
 
@@ -252,6 +251,16 @@ void setSpritePalette(Screen screen, int first, const uint16_t *colors, int coun
 
 void setBackdrop(Screen screen, uint16_t color) { host().engine.setBackdrop(screen, color); }
 
+void uploadBgTiles(Screen screen, BgLayer layer, int first, const uint8_t *tiles, int count)
+{
+    host().engine.uploadBgTiles(screen, layer, first, tiles, count);
+}
+
+void setBgPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+{
+    host().engine.setBgPalette(screen, palette, first, colors, count);
+}
+
 uint32_t ticks() { return uint32_t(SDL_GetTicksNS()); } // nanoseconds, low 32 bits
 
 uint32_t ticksToMicros(uint32_t t) { return t / 1000u; }
@@ -295,17 +304,3 @@ void present(const DisplayState &state)
 }
 
 } // namespace platform
-
-namespace debug {
-
-void printAt(int row, int col, const char *fmt, ...)
-{
-    char text[256];
-    va_list args;
-    va_start(args, fmt);
-    std::vsnprintf(text, sizeof text, fmt, args);
-    va_end(args);
-    host().engine.print(row, col, text);
-}
-
-} // namespace debug

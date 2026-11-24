@@ -5,8 +5,8 @@
 // data with no hardware access, so the renderer's decisions can be tested on
 // the PC.
 //
-// It is shaped like the DS sprite hardware on purpose: per screen, up to 128
-// sprite entries (OAM) and 32 affine matrices.
+// It is shaped like the DS 2D hardware on purpose: per screen, up to 128
+// sprite entries (OAM), 32 affine matrices and the maps of two background layers.
 
 #pragma once
 
@@ -50,12 +50,47 @@ struct AffineMatrix
     bool operator==(const AffineMatrix &) const = default;
 };
 
+// Background layers (docs/text.html). Each screen has tiled layers: 8x8 tiles
+// at 4 bits per pixel (32 bytes each, pixel value 0 = transparent), and a map
+// with one 16-bit entry per 8x8 cell of the screen:
+//     bits 0-9 tile number, bit 10 horizontal flip, bit 11 vertical flip,
+//     bits 12-15 which of the 16 background palettes (16 colours each).
+// duality uses two layers, both in front of the sprites.
+enum class BgLayer : uint8_t
+{
+    Debug = 0,  // BG0: debug text (font8x8, bottom screen)
+    Labels = 1, // BG1: Label nodes (step 5b)
+};
+
+constexpr int BG_LAYERS = 2;
+constexpr int BG_COLS = 32, BG_ROWS = 24; // the visible cells of a layer's map
+constexpr int BG_TILES = 1024;            // tiles a layer can address
+constexpr int BG_TILE_BYTES = 32;         // 8x8 pixels at 4 bits
+
+// Priority: 0 is in front. At equal priority sprites are in front of
+// backgrounds, and a lower layer number is in front of a higher one.
+constexpr int BG_PRIORITY[BG_LAYERS] = {0, 0};
+constexpr int SPRITE_PRIORITY = 1;
+
+constexpr uint16_t bgEntry(int tile, int palette, bool flipX = false, bool flipY = false)
+{
+    return uint16_t(tile | (flipX ? 1 << 10 : 0) | (flipY ? 1 << 11 : 0) | (palette << 12));
+}
+
+struct BgMap
+{
+    uint16_t cells[BG_ROWS][BG_COLS] = {}; // 0: tile 0, which duality keeps blank
+};
+
 struct ScreenState
 {
     OamEntry sprites[MAX_SPRITES];
     uint8_t spriteCount = 0;
     AffineMatrix matrices[MAX_MATRICES];
     uint8_t matrixCount = 0;
+    BgMap bg[BG_LAYERS];
+    BgMap &operator[](BgLayer layer) { return bg[int(layer)]; }
+    const BgMap &operator[](BgLayer layer) const { return bg[int(layer)]; }
 };
 
 struct DisplayState

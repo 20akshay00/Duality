@@ -14,8 +14,8 @@
 
 namespace platform {
 
-// Set up both screens for 2D sprites, plus a debug text layer on the bottom
-// screen. Called once by app::run before the scene enters the tree.
+// Set up both screens for 2D sprites and the background layers of
+// display_state.h. Called once by app::run before the scene enters the tree.
 void init();
 
 const ScreenLayout &screenLayout();
@@ -30,8 +30,17 @@ void freeTiles(Screen screen, TileHandle tiles);
 
 // Sprite palette entries (256-colour palette per screen; entry 0 is transparent).
 void setSpritePalette(Screen screen, int first, const uint16_t *colors, int count);
-// The colour shown where nothing is drawn.
+// The colour shown where nothing is drawn (entry 0 of background palette 0).
 void setBackdrop(Screen screen, uint16_t color);
+
+// Background tiles: `count` tiles of 32 bytes (8x8, 4 bits per pixel, two
+// pixels per byte, the left one in the low nibble), written to tile numbers
+// first.. of a layer. Copied at once, so call it outside of drawing (init, or
+// later from present()).
+void uploadBgTiles(Screen screen, BgLayer layer, int first, const uint8_t *tiles, int count);
+// Background palette entries: palette 0-15, entries first.. (entry 0 is
+// transparent in tiles; entry 0 of palette 0 is the backdrop).
+void setBgPalette(Screen screen, int palette, int first, const uint16_t *colors, int count);
 
 // How much of the current frame has elapsed, in percent. Meaningful below 100.
 int frameTimePercent();
@@ -44,7 +53,8 @@ uint32_t ticks();
 uint32_t ticksToMicros(uint32_t ticks);
 
 // Write `state` into the hardware's RAM copies, wait for the start of the
-// next VBlank, then copy them into the hardware.
+// next VBlank, then copy them into the hardware. Background maps are copied
+// only when they differ from the ones last shown.
 void present(const DisplayState &state);
 
 } // namespace platform

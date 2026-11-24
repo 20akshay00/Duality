@@ -42,7 +42,7 @@ duality/                   (repository)
   duality.mk               the whole build; games include it
   tools/                   build.cmd / run.cmd (native Windows BlocksDS), test.cmd / test.mk,
                            default icon; dlscene/ (the converter program, built per game)
-  third_party/             vendored code with licences: nlohmann/json, font8x8 (PC tools only)
+  third_party/             vendored code with licences: nlohmann/json (PC tools only), font8x8 (debug text)
   docs/                    this file, cpp-reference.html, walkthroughs (ds-video.html, scenes.html)
   editor/                  (phase 3) ImGui editor
 ```
@@ -327,7 +327,7 @@ printed line), so overlays print their labels once and update only the numbers.
 ```cpp
 struct DisplayState {                  // what the display hardware should contain this frame
     ScreenState screens[2];            // per screen: OamEntry sprites[128] + count,
-};                                     //             AffineMatrix matrices[32] + count
+};                                     //   AffineMatrix matrices[32] + count, BgMap bg[2] (32x24 entries)
 namespace platform {
     void init();
     const ScreenLayout &screenLayout(); // screen sizes and positions in world space
@@ -336,6 +336,8 @@ namespace platform {
     void freeTiles(Screen, TileHandle);
     void setSpritePalette(Screen, int first, const uint16_t *colors, int count);
     void setBackdrop(Screen, uint16_t color);
+    void uploadBgTiles(Screen, BgLayer, int first, const uint8_t *tiles4bpp, int count);
+    void setBgPalette(Screen, int palette, int first, const uint16_t *colors, int count);
     int frameTimePercent();
     void present(const DisplayState&);  // write RAM copies, wait for VBlank, copy to hardware
 }
@@ -477,8 +479,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - **Layers:** BG0 = debug text (bottom screen), BG1 = labels, both priority 0; sprites move to
   priority 1, so text is in front of them; BG2/BG3 stay free for tilemaps. Background VRAM:
   bank B (top), bank C (bottom). 4bpp tiles, 16 background palettes per screen.
-- **Debug text:** `font8x8` (characters 32-126) as 96 fixed tiles on BG0, one map entry per
-  character, palette 15; `debug::printAt` keeps its interface and writes into a RAM copy of the
+- **Debug text:** `font8x8` (characters 32-126) as 95 fixed tiles on BG0 (tile = character - 32,
+  so a space is the blank tile 0), one map entry per character, palette 15; `debug::printAt` keeps its interface and writes into a RAM copy of the
   map. The libnds console is removed, so DS and PC draw text from the same data.
 - **Labels: text drawn into tiles.** Each label owns a strip of tiles, allocated from its
   screen's 1023 BG1 tiles, sized to the text (grown when needed, freed on leaving the tree). When
@@ -501,6 +503,22 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - **Building:** changed labels redraw their strips during render; the 32x24 map of each screen is
   rebuilt every frame (stateless, tested on the PC); `present()` copies changed strips and maps
   in VBlank. The PC's software sprite engine gains background layers composed by priority.
+- **Built in 5a:**
+  - `DisplayState`: per screen `BgMap bg[2]` (32x24 entries; `bgEntry(tile, palette, flipX,
+    flipY)`), with `BG_PRIORITY` and `SPRITE_PRIORITY` shared by both platforms.
+  - `render/debug_text.*`: the font as 4bpp tiles (`buildFontTiles`), uploaded by
+    `debug_text::init()` (called by `app::run` after `platform::init`), and `debug::printAt`
+    writing map entries (wraps at the right edge, `\n` starts a row, unprintable characters
+    become `?`). The renderer copies that map into the bottom screen's BG0 each frame.
+  - DS: banks B/C as background VRAM (maps at 0 and 2 KB, BG0 tiles at 16 KB, BG1 tiles at
+    32 KB), cleared at start-up with 16-bit writes; `present()` compares each map with what VRAM
+    holds and copies only changed ones after VBlank; sprites at priority 1. libnds' console is
+    gone (nothing in duality uses `printf` to the screen any more).
+  - PC: `SoftSpriteEngine` keeps background tiles and the 16x16 background palette (entry 0 =
+    backdrop) and composes layers and sprites by priority; its console grid is gone (`drawText`
+    remains for the PC-only overlays).
+  - Seen in melonDS and the PC host: debug text in front of sprites, the same on both; node_tree
+    still about 4% CPU. 110 PC tests.
 
 ## Rules that keep a 3DS port possible
 
@@ -524,7 +542,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 4b | Signals: `Signal<Args...>`, connection pool, lifetime, `DL_SIGNAL` / `DL_METHOD`, `"connections"` in scene files | Tests, including disconnection when either end is destroyed. Done: Catcher counts `missed` fruit through a signal; 97 PC tests |
 | 4c | `CollisionObject2D` + `Area2D` (circle / axis-aligned rect, layer / mask), overlap pass emitting `areaEntered` / `areaExited`, outlines on the PC | Tests on overlap maths and enter/exit order. Done: Catcher's fruit and paddle are areas, catches counted on DS and PC, F2 shows shapes; 106 PC tests |
 | 4d | `examples/catcher`, the first game | Playable in melonDS and the PC host. Done: 3 lives, game over, Start/tap restarts (scene change), best score kept across restarts, difficulty rises every 5 catches, Select shows engine statistics |
-| 5a | Background layers in `DisplayState` and the PC host; font tiles; debug text on the engine's own BG0 (libnds console removed) | Debug text looks the same on DS and PC; PC pixel tests of the layer |
+| 5a | Background layers in `DisplayState` and the PC host; font tiles; debug text on the engine's own BG0 (libnds console removed) | Debug text looks the same on DS and PC; PC pixel tests of the layer. Done: both examples on DS and PC, text in front of sprites; 110 PC tests |
 | 5b | Fonts from BDF (styles baked in), `Label` drawing into tile strips, `String` / `Color` property types, palette and tile accounting | Tests on BDF parsing, baked styles, alignment, strips and the map, palette and tile counts |
 | 5c | Catcher's score, lives and game over as Labels | Outlined variable-width HUD on DS and PC; strip redraw and map build measured |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |

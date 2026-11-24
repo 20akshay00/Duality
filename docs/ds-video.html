@@ -167,6 +167,7 @@ twice, and why <code>Texture</code> keeps its reference counts per screen.</p>
     <div class="mem"><b>Sprite VRAM</b> &nbsp;<span class="mono">0x06400000</span><br>Whatever VRAM bank is mapped there. We map <b>bank A</b>: 128 KB of sprite images.</div>
     <div class="mem"><b>Sprite palette</b> &nbsp;<span class="mono">0x05000200</span>, 512 bytes<br>256 colours &times; 16 bits (5 bits per channel). Index 0 = transparent.</div>
     <div class="mem"><b>BG palette[0]</b> &nbsp;<span class="mono">0x05000000</span><br>The backdrop colour behind everything (<code>setBackdrop</code>).</div>
+    <div class="mem"><b>Background VRAM</b> &nbsp;<span class="mono">0x06000000</span><br><b>Bank B</b>: tiles and maps of the text layers (<a href="text.html">text.html</a>).</div>
   </div>
   <div class="panel engine">
     <h3>Sub engine &rarr; bottom screen</h3>
@@ -174,7 +175,7 @@ twice, and why <code>Texture</code> keeps its reference counts per screen.</p>
     <div class="mem"><b>OAM</b> &nbsp;<span class="mono">0x07000400</span>, 1 KB<br>Its own 128 sprites and 32 matrices.</div>
     <div class="mem"><b>Sprite VRAM</b> &nbsp;<span class="mono">0x06600000</span><br>We map <b>bank D</b>: 128 KB.</div>
     <div class="mem"><b>Sprite palette</b> &nbsp;<span class="mono">0x05000600</span>, 512 bytes<br>Separate colours; <code>render::setPalette</code> writes the same ones to both.</div>
-    <div class="mem"><b>Background VRAM</b> &nbsp;<span class="mono">0x06200000</span><br><b>Bank C</b>, used by the debug text console (a background layer).</div>
+    <div class="mem"><b>Background VRAM</b> &nbsp;<span class="mono">0x06200000</span><br><b>Bank C</b>: tiles and maps of the text layers, including debug text (<a href="text.html">text.html</a>).</div>
   </div>
 </div>
 <p class="small">The CPU sees all of these as ordinary addresses, so "uploading" is just copying bytes to an
@@ -186,13 +187,13 @@ node tree, <code>DisplayState</code>, the scratch buffers.</p>
 <p>The DS has 656 KB of VRAM split into nine banks, A&ndash;I. A bank does nothing until the program
 <i>maps</i> it to a job (main sprites, sub background, 3D textures, &hellip;) by writing a control register;
 libnds wraps this as <code>vramSetBankA(VRAM_A_MAIN_SPRITE)</code> etc. Each bank only supports some jobs.
-<code>platform::init()</code> makes three assignments. Click a bank.</p>
+<code>platform::init()</code> makes four assignments. Click a bank.</p>
 <div class="panel">
   <div class="banks" id="bankStrip"></div>
   <div class="legend">
     <span><span class="sw" style="background:#3d6be0"></span>top-screen sprites (ours)</span>
     <span><span class="sw" style="background:#c0632a"></span>bottom-screen sprites (ours)</span>
-    <span><span class="sw" style="background:#7b8494"></span>debug console</span>
+    <span><span class="sw" style="background:#7b8494"></span>backgrounds: text layers (ours)</span>
     <span><span class="sw" style="background:var(--free);border:1px solid var(--line)"></span>unassigned (free for later: backgrounds, 3D, extended palettes)</span>
   </div>
   <div id="bankInfo" class="small"></div>
@@ -397,8 +398,9 @@ whole loop fits inside VBlank with time to spare (the demo measures about 10% of
 const BANKS = [
   { id: "A", kb: 128, cls: "used-top", use: "Main engine sprites (top screen)", call: "vramSetBankA(VRAM_A_MAIN_SPRITE)",
     can: "main BG, main sprites, 3D textures, or CPU-only (LCDC)" },
-  { id: "B", kb: 128, cls: "unused", use: "Unassigned", can: "main BG, main sprites, 3D textures, LCDC. A second 128 KB for top-screen sprites if we ever need it." },
-  { id: "C", kb: 128, cls: "used-con", use: "Sub engine background: the debug text console", call: "consoleDemoInit()",
+  { id: "B", kb: 128, cls: "used-con", use: "Main engine background: the text layers (BG0, BG1)", call: "vramSetBankB(VRAM_B_MAIN_BG)",
+    can: "main BG, main sprites, 3D textures, LCDC" },
+  { id: "C", kb: 128, cls: "used-con", use: "Sub engine background: the text layers (BG0 debug text, BG1)", call: "vramSetBankC(VRAM_C_SUB_BG)",
     can: "main BG, sub BG, 3D textures, ARM7 memory, LCDC" },
   { id: "D", kb: 128, cls: "used-bot", use: "Sub engine sprites (bottom screen)", call: "vramSetBankD(VRAM_D_SUB_SPRITE)",
     can: "main BG, sub sprites, 3D textures, ARM7 memory, LCDC. The only 128 KB bank the sub engine can use for sprites." },

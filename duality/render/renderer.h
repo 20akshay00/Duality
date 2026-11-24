@@ -11,7 +11,9 @@
 //      sprite on that screen whose matrix is identical; turn on double size
 //      for them so rotated corners aren't clipped; convert world to screen
 //      coordinates.
-//   4. Over a hardware limit: sprites beyond 128 per screen are dropped, and
+//   4. Background maps: the debug text (debug_text.h) on the bottom screen's
+//      BG0; labels (BG1) come in step 5b.
+//   5. Over a hardware limit: sprites beyond 128 per screen are dropped, and
 //      beyond 32 distinct matrices sprites are drawn unrotated. Both are
 //      counted in stats() instead of failing.
 //

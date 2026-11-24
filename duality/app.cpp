@@ -3,6 +3,7 @@
 #include "duality/core/assert.h"
 #include "duality/core/input.h"
 #include "duality/platform/platform.h"
+#include "duality/render/debug_text.h"
 #include "duality/scene/registry.h"
 #include "duality/scene/scene_data.h"
 
@@ -18,6 +19,7 @@ int cpuPercent_ = 0;
 void start()
 {
     platform::init();   // hardware first: textures upload as sprites enter the tree
+    debug_text::init(); // the debug font's tiles
     registry::verify(); // duplicate type/property/texture IDs stop here, with names
 }
 

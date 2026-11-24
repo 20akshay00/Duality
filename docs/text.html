@@ -90,7 +90,7 @@ canvas { display: block; max-width: 100%; border-radius: 4px; touch-action: none
 <p class="lead">Games need text: a score, lives, "GAME OVER", menus, dialogue. Until now duality only had
 <code>debug::printAt</code>, which writes to libnds's debug console. This page covers why text on the DS often looks cheap,
 how the hardware can draw text, the way the engine takes, and the <code>Label</code> node that games use.</p>
-<div class="banner"><b>Status: design agreed 2026-11-24 (revised the same day for variable-width text), not built yet.</b>
+<div class="banner"><b>Status: design agreed 2026-11-24 (revised the same day for variable-width text); 5a built.</b>
 Steps: <b>5a</b> background layers in <code>DisplayState</code> and the PC host, debug text on the engine's own layer with
 <code>font8x8</code> (the libnds console goes); <b>5b</b> fonts converted from BDF files, <code>Label</code> drawing into its own tiles,
 the <code>String</code> and <code>Color</code> property types; <b>5c</b> Catcher's text as Labels. Decisions at the end.</div>
@@ -175,7 +175,7 @@ entry; the map entry chooses the palette. So <b>a label's colours cost only a pa
 <table>
   <tr><th>Background VRAM</th><th>Top screen</th><th>Bottom screen</th></tr>
   <tr><td>Bank</td><td>B (128 KB, unused until now)</td><td>C (128 KB, used by the libnds console until now)</td></tr>
-  <tr><td>BG0, debug text</td><td>&ndash;</td><td><code>font8x8</code> as 96 fixed tiles (3 KB), map 2 KB</td></tr>
+  <tr><td>BG0, debug text</td><td>&ndash;</td><td><code>font8x8</code> as 95 fixed tiles (3 KB; tile = character &minus; 32, a space is the blank tile 0), map 2 KB</td></tr>
   <tr><td>BG1, labels</td><td>label tiles (up to 1023 &times; 32 B = 32 KB), map 2 KB</td><td>the same</td></tr>
   <tr><td>Palettes</td><td>0&ndash;14 for label colours</td><td>0&ndash;14 for label colours; 15 for debug text</td></tr>
 </table>
@@ -313,7 +313,7 @@ sprite behind the text layer. Watch the tile count as text gets longer, and try 
 <table>
   <tr><th>Where</th><th>What</th><th>Step</th></tr>
   <tr><td><code>platform/display_state.h</code>, <code>platform.h</code></td><td>per screen: BG maps and background palettes; uploading BG tiles</td><td>5a</td></tr>
-  <tr><td><code>render/debug_font.*</code></td><td><code>font8x8</code> (characters 32&ndash;126) expanded to 4-bit tiles</td><td>5a</td></tr>
+  <tr><td><code>render/debug_text.*</code></td><td><code>font8x8</code> (characters 32&ndash;126) expanded to 4-bit tiles; <code>debug::printAt</code> writing map entries</td><td>5a</td></tr>
   <tr><td><code>platform/nds/platform.cpp</code></td><td>banks B and C as background VRAM; BG0/BG1; sprites at priority 1; console removed</td><td>5a</td></tr>
   <tr><td><code>platform/pc/soft_sprite_engine.*</code></td><td>background layers and priorities, the same pixels as the DS</td><td>5a</td></tr>
   <tr><td><code>render/font.*</code>, the converter</td><td>BDF reading, styles baked in, font resources by name</td><td>5b</td></tr>

@@ -157,6 +157,12 @@ else
     return isqrt64(n);          // in the compiler, or on the PC
 }`,
     where: ["duality/core/math/intrinsics.h"] },
+  { name: "volatile", since: "C++98", cat: "Memory",
+    summary: "Every read and write through a volatile pointer must really happen, in program order, with the access size written. Without it, the optimiser may merge, drop or widen memory accesses, or turn a clearing loop into a memset call, which may write single bytes, and DS VRAM ignores 8-bit writes. Used for hardware memory written by the CPU.",
+    code: `volatile uint16_t *p = static_cast<volatile uint16_t *>(vram);
+for (int i = 0; i < bytes / 2; i++)
+    p[i] = 0;              // exactly bytes/2 16-bit stores`,
+    where: ["duality/platform/nds/platform.cpp"] },
   { name: "inline variables", since: "C++17", cat: "Compile time",
     summary: "A variable defined in a header with `inline` exists once in the whole program, even though every .cpp that includes the header sees the definition. Combined with constexpr: a table computed by the compiler and stored once in ROM.",
     code: `inline constexpr SinTable SIN_TABLE = makeSinTable();   // built at compile time`,

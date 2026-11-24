@@ -192,8 +192,8 @@ warn about exceeding that budget, something melonDS shows but doesn't explain.)<
     </table>
     <ul class="small tight">
       <li><b>Timing:</b> one frame per 1/59.83 s from a high-resolution timer, like VBlank. No <code>dt</code>, as on the DS.</li>
-      <li><b>Debug text:</b> <code>debug::printAt</code> writes into a 32&times;24 character grid drawn over the bottom screen
-        with an 8&times;8 font, like the DS console. The font is font8x8 (public domain), vendored.</li>
+      <li><b>Debug text:</b> <code>debug::printAt</code> writes background map entries (font8x8 tiles), the same data the DS
+        shows; the software engine draws background layers by the hardware's priority rules (<a href="text.html">text.html</a>).</li>
       <li><b>Crash screen:</b> <code>DL_ASSERT</code>/<code>DL_PANIC</code> print the message to the console, show it in a
         message box, then stop in the debugger if one is attached.</li>
       <li><b>CPU meter:</b> shows PC time, which says nothing about the DS; it's labelled as such. Performance is measured in melonDS.</li>

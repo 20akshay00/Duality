@@ -3,13 +3,11 @@
 #include "duality/platform/platform.h"
 
 #include "duality/core/assert.h"
-#include "duality/core/debug.h"
 
 #include <initializer_list>
 #include <nds.h>
 
-#include <cstdarg>
-#include <cstdio>
+#include <cstring>
 
 using input::Button;
 
@@ -35,6 +33,19 @@ const ScreenLayout LAYOUT{}; // 256x192 screens, 64 px gap (see display_state.h)
 
 OamState *oamFor(Screen screen) { return screen == Screen::Top ? &oamMain : &oamSub; }
 uint16_t *spritePaletteFor(Screen screen) { return screen == Screen::Top ? SPRITE_PALETTE : SPRITE_PALETTE_SUB; }
+uint16_t *bgPaletteFor(Screen screen) { return screen == Screen::Top ? BG_PALETTE : BG_PALETTE_SUB; }
+
+// Background VRAM, per screen (bank B on the top screen, C on the bottom):
+//   0 KB    BG0's map (2 KB),  2 KB  BG1's map (2 KB)    map bases 0 and 1 (2 KB units)
+//   16 KB   BG0's tiles (debug font, 3 KB)                tile base 1 (16 KB units)
+//   32 KB   BG1's tiles (labels, up to 1024 x 32 B)       tile base 2
+constexpr int MAP_BASE[BG_LAYERS] = {0, 1};
+constexpr int TILE_BASE[BG_LAYERS] = {1, 2};
+
+int bgIds[SCREEN_COUNT][BG_LAYERS]; // libnds background ids (bgInit / bgInitSub)
+
+// What each map in VRAM holds now, so present() copies only maps that changed.
+BgMap shownMaps[SCREEN_COUNT][BG_LAYERS];
 
 SpriteSize spriteSize(int width, int height)
 {
@@ -66,14 +77,39 @@ void copyToVram(const void *source, void *vram, uint32_t bytes)
     dmaCopy(source, vram, bytes);
 }
 
+// VRAM ignores 8-bit writes, and memset may use them: clear 16 bits at a time.
+void clearVram(void *vram, int bytes)
+{
+    volatile uint16_t *p = static_cast<volatile uint16_t *>(vram);
+    for (int i = 0; i < bytes / 2; i++)
+        p[i] = 0;
+}
+
 } // namespace
 
 void init()
 {
     videoSetMode(MODE_0_2D);
+    videoSetModeSub(MODE_0_2D);
     vramSetBankA(VRAM_A_MAIN_SPRITE); // 128 KB of sprite graphics for the top screen
-    vramSetBankD(VRAM_D_SUB_SPRITE);  // 128 KB for the bottom screen
-    consoleDemoInit();                // bottom screen: debug text layer (VRAM bank C)
+    vramSetBankB(VRAM_B_MAIN_BG);     // 128 KB of background graphics for the top screen
+    vramSetBankC(VRAM_C_SUB_BG);      // ... and for the bottom screen
+    vramSetBankD(VRAM_D_SUB_SPRITE);  // 128 KB of sprite graphics for the bottom screen
+
+    // Two tiled 4bpp layers per screen (BG0 debug text, BG1 labels), maps 256x256 pixels.
+    for (int layer = 0; layer < BG_LAYERS; layer++)
+    {
+        bgIds[0][layer] = bgInit(layer, BgType_Text4bpp, BgSize_T_256x256, MAP_BASE[layer], TILE_BASE[layer]);
+        bgIds[1][layer] = bgInitSub(layer, BgType_Text4bpp, BgSize_T_256x256, MAP_BASE[layer], TILE_BASE[layer]);
+        for (int s = 0; s < SCREEN_COUNT; s++)
+        {
+            bgSetPriority(bgIds[s][layer], BG_PRIORITY[layer]);
+            // VRAM isn't cleared at power-on: start with an empty map (all 32x32 entries)
+            // and a blank tile 0, the tile every empty cell shows.
+            clearVram(bgGetMapPtr(bgIds[s][layer]), 32 * 32 * 2);
+            clearVram(bgGetGfxPtr(bgIds[s][layer]), BG_TILE_BYTES);
+        }
+    }
 
     // 1D mapping with 128-byte granularity: sprites can use all 128 KB of each bank.
     oamInit(&oamMain, SpriteMapping_1D_128, false);
@@ -123,9 +159,21 @@ void setSpritePalette(Screen screen, int first, const uint16_t *colors, int coun
         palette[first + i] = colors[i];
 }
 
-void setBackdrop(Screen screen, uint16_t color)
+void setBackdrop(Screen screen, uint16_t color) { bgPaletteFor(screen)[0] = color; }
+
+void uploadBgTiles(Screen screen, BgLayer layer, int first, const uint8_t *tiles, int count)
 {
-    (screen == Screen::Top ? BG_PALETTE : BG_PALETTE_SUB)[0] = color;
+    DL_ASSERT(first >= 0 && first + count <= BG_TILES, "uploadBgTiles: tiles %d..%d out of range", first,
+              first + count - 1);
+    uint8_t *vram = reinterpret_cast<uint8_t *>(bgGetGfxPtr(bgIds[int(screen)][int(layer)]));
+    copyToVram(tiles, vram + first * BG_TILE_BYTES, uint32_t(count * BG_TILE_BYTES));
+}
+
+void setBgPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+{
+    uint16_t *entries = bgPaletteFor(screen) + palette * 16;
+    for (int i = 0; i < count && first + i < 16; i++)
+        entries[first + i] = colors[i];
 }
 
 uint32_t ticks() { return cpuGetTiming(); } // timers 2+3 cascaded, at the bus clock (init)
@@ -159,7 +207,7 @@ void present(const DisplayState &state)
             const OamEntry &e = s.sprites[i];
             // OAM stores x in 9 bits and y in 8 bits; negative values wrap,
             // which is how the hardware shows sprites partly off the top/left.
-            oamSet(oam, i, e.x & 0x1FF, e.y & 0xFF, 0, 0, spriteSize(e.width, e.height),
+            oamSet(oam, i, e.x & 0x1FF, e.y & 0xFF, SPRITE_PRIORITY, 0, spriteSize(e.width, e.height),
                    SpriteColorFormat_256Color, oamGetGfxPtr(oam, e.tiles.value),
                    e.matrix, e.doubleSize, false, false, false, false);
         }
@@ -169,24 +217,25 @@ void present(const DisplayState &state)
             oamClear(oam, s.spriteCount, MAX_SPRITES - s.spriteCount);
     }
 
-    // 2. Wait for VBlank, then copy to the hardware while nothing is being drawn.
+    // 2. Which background maps changed? Keep the new ones as the copy source.
+    bool changed[SCREEN_COUNT][BG_LAYERS];
+    for (int s = 0; s < SCREEN_COUNT; s++)
+        for (int layer = 0; layer < BG_LAYERS; layer++)
+        {
+            const BgMap &map = state.screens[s].bg[layer];
+            changed[s][layer] = std::memcmp(&map, &shownMaps[s][layer], sizeof(BgMap)) != 0;
+            if (changed[s][layer])
+                shownMaps[s][layer] = map;
+        }
+
+    // 3. Wait for VBlank, then copy to the hardware while nothing is being drawn.
     swiWaitForVBlank();
     oamUpdate(&oamMain);
     oamUpdate(&oamSub);
+    for (int s = 0; s < SCREEN_COUNT; s++)
+        for (int layer = 0; layer < BG_LAYERS; layer++)
+            if (changed[s][layer]) // the visible 24 rows: the first 24 * 32 entries of the map
+                copyToVram(&shownMaps[s][layer], bgGetMapPtr(bgIds[s][layer]), sizeof(BgMap));
 }
 
 } // namespace platform
-
-namespace debug {
-
-void printAt(int row, int col, const char *fmt, ...)
-{
-    // The console understands ANSI cursor movement: ESC [ row ; col H
-    std::printf("\x1b[%d;%dH", row, col);
-    va_list args;
-    va_start(args, fmt);
-    std::vprintf(fmt, args);
-    va_end(args);
-}
-
-} // namespace debug
