@@ -210,7 +210,7 @@ $(DLSCENE): $(HOST_OBJS)
 # checked against their names.)
 $(SCENES_CPP): $(DLSCENE) FORCE
 	@echo "  DLSCENE $(SCENES)"
-	$(V)$(DLSCENE) --out $@ --registry $(BUILDDIR)/registry.json --art-root "$(ARTDIR)" \
+	$(V)$(DLSCENE) --out $@ --registry $(BUILDDIR)/registry.json --art-root "$(ARTDIR)" --sound-root "$(SOUNDDIR)" \
 	    $(if $(strip $(START_SCENE)),--start $(START_SCENE)) $(SCENES) $(FONTS)
 
 $(SCENES_OBJ): $(SCENES_CPP)

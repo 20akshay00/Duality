@@ -61,13 +61,20 @@ void setBgExtPalette(Screen screen, int palette, int first, const uint16_t *colo
 // Sound (Maxmod; docs/sound.html). `bank` is mmutil's soundbank for this platform
 // and must stay valid. IDs are the bank's: effects are sample IDs, music module IDs.
 void initAudio(const uint8_t *bank, uint32_t size);
-// An effect, fire and forget: volume 0-255 (255 = as recorded), rate in 1/1024
-// (1024 = as recorded). Marked interruptible: when all channels are busy, Maxmod
-// may cut it short for a newer sound.
-void playEffect(int id, int volume, int rate);
+// An effect: volume 0-255 (255 = as recorded), rate in 1/1024 (1024 = as
+// recorded). `interruptible`: when all channels are busy, Maxmod may cut it short
+// for a newer sound. Returns a handle (0 if it couldn't start). (Whether it still
+// plays can't be asked on the DS; the engine counts its length instead.)
+int playEffect(int id, int volume, int rate, bool interruptible);
+void stopEffect(int handle);
 void startMusic(int id, bool loop); // replaces the song playing
 void stopMusic();
 void setMusicVolume(int volume); // 0-1024
+bool musicPlaying();
+// Jingles: Maxmod's second module player (modules of at most 4 channels).
+void startJingle(int id);
+void stopJingle();
+bool jinglePlaying();
 
 // How much of the current frame has elapsed, in percent. Meaningful below 100.
 int frameTimePercent();

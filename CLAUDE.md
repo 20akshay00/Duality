@@ -60,7 +60,8 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   docs/art.html.
 - **Sounds are files under `sounds/`** (effects `.wav` / `.ogg`, music `.xm` / `.it` / `.s3m` /
   `.mod`, any subfolder), named by their path without the extension (`"fruit/catch"`), played
-  with `audio::play` / `audio::playMusic`. Maxmod on both platforms (headless in the PC host);
+  with `audio::play` / `audio::playMusic`, or by an `AudioStreamPlayer` node (`stream`: a sound
+  name) for sounds a game controls. Maxmod on both platforms (headless in the PC host);
   `DUALITY_AUDIO_DUMP=file` makes the PC host write what it plays. docs/sound.html.
 - **Text in games is `Label` nodes** (BG1, fonts from `fonts/NAME.font.json`); `debug::printAt` is
   for development overlays only.

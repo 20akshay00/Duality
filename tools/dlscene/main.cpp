@@ -186,6 +186,7 @@ int convertSounds(const std::string &root, const std::string &work, const std::s
     fs::create_directories(work, ec);
     int errorCount = 0;
     std::vector<std::string> inputs, macros(files.size()); // mmutil's inputs; each file's ID in its header
+    std::vector<uint16_t> lengths(files.size(), 0);         // effects: frames at 60 per second
     for (size_t i = 0; i < files.size(); i++)
     {
         const SoundFile &f = files[i];
@@ -235,6 +236,7 @@ int convertSounds(const std::string &root, const std::string &work, const std::s
                 continue;
             }
             macros[i] = "SFX_" + upper(id);
+            lengths[i] = effectLengthFrames(stored);
         }
         inputs.push_back(to);
     }
@@ -271,7 +273,7 @@ int convertSounds(const std::string &root, const std::string &work, const std::s
                          macros[i].c_str());
             return 1;
         }
-        entries.push_back({nullptr, files[i].kind, uint16_t(it->second)});
+        entries.push_back({nullptr, files[i].kind, uint16_t(it->second), lengths[i]});
         names.push_back(files[i].name);
     }
     const std::vector<uint8_t> bank(bankBytes.begin(), bankBytes.end());
@@ -327,11 +329,14 @@ int main(int argc, char **argv)
     if (!artOut.empty())
         return convertArt(artRoot, artOut);
 
-    // The game's imported textures, by name: scenes may name them.
-    std::vector<std::string> artNames;
+    // The game's imported textures and sounds, by name: scenes may name them.
+    std::vector<std::string> artNames, soundNames;
     if (!artRoot.empty())
         for (const std::string &file : findArtFiles(artRoot))
             artNames.push_back(artName(artRoot, file));
+    if (!soundRoot.empty())
+        for (const SoundFile &f : findSoundFiles(soundRoot))
+            soundNames.push_back(f.name);
 
     // Fonts first: scenes name them.
     int fontErrors = 0;
@@ -398,7 +403,7 @@ int main(int argc, char **argv)
             errors++;
             continue;
         }
-        ConvertResult r = convertScene(text, allNames, fontNames, artNames);
+        ConvertResult r = convertScene(text, allNames, fontNames, artNames, soundNames);
         for (const std::string &e : r.errors)
             std::fprintf(stderr, "%s: error: %s\n", input.c_str(), e.c_str());
         errors += int(r.errors.size());

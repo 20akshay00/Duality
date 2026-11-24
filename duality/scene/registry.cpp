@@ -21,6 +21,7 @@ const char *propTypeName(PropType type)
     case PropType::String:  return "String";
     case PropType::Color:   return "Color";
     case PropType::Font:    return "Font";
+    case PropType::Sound:   return "Sound";
     }
     return "?";
 }

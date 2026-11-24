@@ -24,7 +24,7 @@
 // angle -> degrees; enum -> value name; Texture -> texture name; NodeRef ->
 // path relative to the node ("../gun/barrel"); Scene -> scene name ("fruit");
 // String -> text; Color -> "#rrggbb" (rounded to 5 bits per channel); Font ->
-// font name ("ark12").
+// font name ("ark12"); Sound -> sound name ("music/dark").
 
 #pragma once
 
@@ -45,9 +45,12 @@ struct ConvertResult
 // (empty: the fonts compiled into this program, Font::first()).
 // `artNames`: the game's imported textures (art/), which this program may not
 // contain; Texture properties may name these or any texture compiled in.
+// `soundNames`: the game's sounds (sounds/), checked by Sound properties (empty: the
+// sounds compiled into this program, audio::bank()).
 ConvertResult convertScene(const std::string &json, const std::vector<std::string> &sceneNames = {},
                            const std::vector<std::string> &fontNames = {},
-                           const std::vector<std::string> &artNames = {});
+                           const std::vector<std::string> &artNames = {},
+                           const std::vector<std::string> &soundNames = {});
 
 // "#rrggbb" -> rgb15, each channel rounded to 5 bits. False if malformed.
 bool parseColor(const std::string &text, uint16_t &rgb15);

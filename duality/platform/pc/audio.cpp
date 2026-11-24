@@ -84,10 +84,10 @@ void initAudio(const uint8_t *bank, uint32_t)
     SDL_ResumeAudioStreamDevice(stream);
 }
 
-void playEffect(int id, int volume, int rate)
+int playEffect(int id, int volume, int rate, bool interruptible)
 {
     if (!stream)
-        return;
+        return 0;
     Lock lock;
     mm_sound_effect sound{};
     sound.id = mm_hword(id);
@@ -96,8 +96,17 @@ void playEffect(int id, int volume, int rate)
     sound.volume = mm_byte(volume);
     sound.panning = 128;
     const mm_sfxhand handle = mmEffectEx(&sound);
-    if (handle)
+    if (handle && interruptible)
         mmEffectRelease(handle);
+    return handle;
+}
+
+void stopEffect(int handle)
+{
+    if (!stream)
+        return;
+    Lock lock;
+    mmEffectCancel(mm_sfxhand(handle));
 }
 
 void startMusic(int id, bool loop)
@@ -122,6 +131,38 @@ void setMusicVolume(int volume)
         return;
     Lock lock;
     mmSetModuleVolume(mm_word(volume));
+}
+
+bool musicPlaying()
+{
+    if (!stream)
+        return false;
+    Lock lock;
+    return mmActive();
+}
+
+void startJingle(int id)
+{
+    if (!stream)
+        return;
+    Lock lock;
+    mmJingleStart(mm_word(id), MM_PLAY_ONCE);
+}
+
+void stopJingle()
+{
+    if (!stream)
+        return;
+    Lock lock;
+    mmJingleStop();
+}
+
+bool jinglePlaying()
+{
+    if (!stream)
+        return false;
+    Lock lock;
+    return mmJingleActive();
 }
 
 } // namespace platform

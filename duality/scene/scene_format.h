@@ -63,7 +63,8 @@ constexpr int valueSize(PropType type)
     case PropType::Fx12:
     case PropType::Texture:
     case PropType::Scene:
-    case PropType::Font:     return 4;
+    case PropType::Font:
+    case PropType::Sound:    return 4; // core::hashName of the name
     }
     return 0;
 }

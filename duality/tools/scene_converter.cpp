@@ -1,5 +1,6 @@
 #include "duality/tools/scene_converter.h"
 
+#include "duality/audio/audio.h"
 #include "duality/render/font.h"
 #include "duality/render/texture.h"
 #include "duality/scene/scene_data.h"
@@ -139,6 +140,16 @@ std::vector<std::string> compiledFontNames()
     return names;
 }
 
+std::vector<std::string> compiledSoundNames()
+{
+    std::vector<std::string> names;
+    if (const SoundBankData *bank = audio::bank())
+        for (int i = 0; i < bank->count; i++)
+            names.push_back(bank->entries[i].name);
+    std::sort(names.begin(), names.end());
+    return names;
+}
+
 std::vector<std::string> split(const std::string &path)
 {
     std::vector<std::string> parts;
@@ -169,9 +180,9 @@ class Converter
 {
 public:
     Converter(const std::vector<std::string> &sceneNames, const std::vector<std::string> &fontNames,
-              const std::vector<std::string> &artNames)
+              const std::vector<std::string> &artNames, const std::vector<std::string> &soundNames)
         : sceneNames_(sceneNames), fontNames_(fontNames.empty() ? compiledFontNames() : fontNames),
-          artNames_(artNames)
+          artNames_(artNames), soundNames_(soundNames.empty() ? compiledSoundNames() : soundNames)
     {
     }
 
@@ -452,6 +463,17 @@ private:
             writer_.setFont(node, p.name, v.get<std::string>().c_str());
             return;
         }
+        case PropType::Sound:
+        {
+            bool known = v.is_string() &&
+                         std::find(soundNames_.begin(), soundNames_.end(), v.get<std::string>()) != soundNames_.end();
+            if (!known)
+                return error(at, "unknown sound " + v.dump() + " (sounds are files under sounds/, named by their path "
+                                 "without the extension)" +
+                                     (v.is_string() ? suggest(v.get<std::string>(), soundNames_) : ""));
+            writer_.setSound(node, p.name, v.get<std::string>().c_str());
+            return;
+        }
         }
     }
 
@@ -564,6 +586,7 @@ private:
     const std::vector<std::string> &sceneNames_; // every scene in the game (empty: not checked)
     std::vector<std::string> fontNames_;         // every font in the game
     const std::vector<std::string> &artNames_;   // the game's imported textures
+    std::vector<std::string> soundNames_;        // the game's sounds
     ConvertResult result_;
     SceneWriter writer_;
     std::map<std::string, int> paths_; // absolute path -> writer index (-1: broken node)
@@ -651,6 +674,12 @@ json defaultValue(const Property &p, const Node &node)
         p.get(node, &v);
         return v ? json(v->name()) : json(nullptr);
     }
+    case PropType::Sound:
+    {
+        const SoundEntry *v;
+        p.get(node, &v);
+        return v ? json(v->name) : json(nullptr);
+    }
     }
     return nullptr;
 }
@@ -658,9 +687,10 @@ json defaultValue(const Property &p, const Node &node)
 } // namespace
 
 ConvertResult convertScene(const std::string &text, const std::vector<std::string> &sceneNames,
-                           const std::vector<std::string> &fontNames, const std::vector<std::string> &artNames)
+                           const std::vector<std::string> &fontNames, const std::vector<std::string> &artNames,
+                           const std::vector<std::string> &soundNames)
 {
-    return Converter(sceneNames, fontNames, artNames).run(text);
+    return Converter(sceneNames, fontNames, artNames, soundNames).run(text);
 }
 
 bool parseColor(const std::string &text, uint16_t &rgb15)
@@ -756,6 +786,10 @@ std::string registryJson()
     out["fonts"] = json::array();
     for (const std::string &name : compiledFontNames())
         out["fonts"].push_back({{"name", name}, {"lineHeight", Font::find(name.c_str())->lineHeight()}});
+    out["sounds"] = json::array();
+    for (const std::string &name : compiledSoundNames())
+        out["sounds"].push_back({{"name", name},
+                                 {"kind", audio::find(name.c_str())->kind == SoundKind::Music ? "music" : "effect"}});
     out["textures"] = json::array();
     for (const std::string &name : textureNames())
     {

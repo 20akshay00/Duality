@@ -42,6 +42,7 @@ public:
     void setString(int node, const char *property, const char *text);
     void setColor(int node, const char *property, uint16_t rgb15);
     void setFont(int node, const char *property, const char *fontName);
+    void setSound(int node, const char *property, const char *soundName);
 
     // A connection: node `from`'s signal to node `to`'s method (by index).
     void connect(int from, const char *signal, int to, const char *method);

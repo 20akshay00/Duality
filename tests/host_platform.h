@@ -16,6 +16,8 @@ struct Counters
     int imageFrees[2] = {0, 0}; // image-layer runs freed
     // Audio calls, in order: "init", "effect 5 255 1024", "music 1 loop", "stop", "volume 512".
     std::vector<std::string> audio;
+    // What the fake reports as playing (tests set these).
+    bool musicPlaying = true, jinglePlaying = true;
 };
 
 Counters &counters();

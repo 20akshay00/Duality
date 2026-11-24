@@ -56,6 +56,9 @@ Pcm resample(const Pcm &in, int maxRate);
 
 bool writeWav16(const std::string &path, const Pcm &pcm);
 
+// How long an effect plays, in frames at 60 per second (rounded up, at most 65535).
+uint16_t effectLengthFrames(const Pcm &pcm);
+
 // mmutil's header: "#define SFX_S0003 5" / "#define MOD_M0000 0" -> {"SFX_S0003": 5, ...}.
 std::map<std::string, int> parseSoundHeader(const std::string &text);
 

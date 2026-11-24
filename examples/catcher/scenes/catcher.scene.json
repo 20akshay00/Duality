@@ -7,7 +7,15 @@
     { "name": "game", "type": "Catcher",
       "props": { "fruitScene": "fruit", "maxFruits": 12, "spawnEvery": 40, "fruits": "fruits",
                  "scoreLabel": "score", "bestLabel": "best", "livesLabel": "lives",
-                 "gameOver": "gameOver", "result": "gameOver/result" } },
+                 "gameOver": "gameOver", "result": "gameOver/result",
+                 "music": "music", "gameOverJingle": "gameOverJingle" } },
+
+    // Sound (docs/sound.html): the music fades in with the scene; on a restart the old
+    // scene's player fades it out and the new one's takes it back, so it carries on.
+    { "name": "music", "type": "AudioStreamPlayer", "parent": ".",
+      "props": { "stream": "music/dark", "autoplay": true, "fade": 30 } },
+    { "name": "gameOverJingle", "type": "AudioStreamPlayer", "parent": ".",
+      "props": { "stream": "jingles/game_over" } },
     { "name": "fruits", "type": "Node2D", "parent": "." },
     { "name": "paddle", "type": "Paddle", "parent": ".",
       "props": { "shape": "Rect", "halfSize": [16, 3], "layer": 1, "position": [128, 424] } },

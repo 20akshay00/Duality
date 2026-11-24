@@ -35,7 +35,7 @@
 // A property's type is deduced from the member (or the getter's return type):
 //     int -> Int, bool -> Bool, fx12 -> Fx12, Vec2 -> Vec2, Texture* -> Texture,
 //     const SceneData* -> Scene, an enum with DL_ENUM -> Enum, const char* -> String,
-//     Color -> Color, const Font* -> Font.  DL_ANGLE(member) marks an int as an angle.
+//     Color -> Color, const Font* -> Font, const SoundEntry* -> Sound.  DL_ANGLE(member) marks an int as an angle.
 // Setters run their side effects (Sprite2D::setTexture acquires VRAM), so a
 // property set by the loader behaves exactly like one set by code.
 //
@@ -61,6 +61,7 @@ class Node;
 class Texture;
 class Font;
 struct SceneData;
+struct SoundEntry;
 
 // ---------------------------------------------------------------------------
 // Properties
@@ -80,6 +81,7 @@ enum class PropType : uint8_t
     String,   // a const char*: text, kept in the scene's string table
     Color,    // a Color (rgb15), written "#rrggbb" in scene files
     Font,     // a const Font*, written by font name in scene files
+    Sound,    // a const SoundEntry* (duality/audio/audio.h), written by sound name in scene files
 };
 
 // The part of NodeRef<T> (node_ref.h) the registry needs: the path it stores.
@@ -117,7 +119,7 @@ struct EnumInfo
 //     Int, Angle, Enum: int32_t    Bool: bool    Fx12: fx12    Vec2: Vec2
 //     Texture: Texture*            NodePath: const char* (the path)
 //     Scene: const SceneData*      String: const char*     Color: Color
-//     Font: const Font*
+//     Font: const Font*            Sound: const SoundEntry*
 // `set` receives a pointer to such a value; `get` writes one to `out`.
 struct Property
 {
@@ -238,6 +240,8 @@ constexpr PropType propTypeOf()
         return PropType::Color;
     else if constexpr (std::is_same_v<V, const Font *>)
         return PropType::Font;
+    else if constexpr (std::is_same_v<V, const SoundEntry *>)
+        return PropType::Sound;
     else
         static_assert(alwaysFalse<V>, "this member type can't be a property (yet)");
 }

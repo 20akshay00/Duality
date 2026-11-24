@@ -89,11 +89,17 @@ void freeImageTiles(Screen screen, int) { host_platform::counters().imageFrees[i
 void setBgExtPalette(Screen, int, int, const uint16_t *, int) {}
 
 void initAudio(const uint8_t *, uint32_t) { host_platform::counters().audio.push_back("init"); }
-void playEffect(int id, int volume, int rate)
+int playEffect(int id, int volume, int rate, bool interruptible)
 {
     host_platform::counters().audio.push_back("effect " + std::to_string(id) + " " + std::to_string(volume) + " " +
-                                              std::to_string(rate));
+                                              std::to_string(rate) + (interruptible ? "" : " kept"));
+    return 100 + id; // a handle
 }
+void stopEffect(int handle) { host_platform::counters().audio.push_back("stop effect " + std::to_string(handle)); }
+bool musicPlaying() { return host_platform::counters().musicPlaying; }
+void startJingle(int id) { host_platform::counters().audio.push_back("jingle " + std::to_string(id)); }
+void stopJingle() { host_platform::counters().audio.push_back("stop jingle"); }
+bool jinglePlaying() { return host_platform::counters().jinglePlaying; }
 void startMusic(int id, bool loop)
 {
     host_platform::counters().audio.push_back("music " + std::to_string(id) + (loop ? " loop" : " once"));

@@ -45,7 +45,12 @@ int uploadImageTiles(Screen, const uint8_t *, int) { return 1; }
 void freeImageTiles(Screen, int) {}
 void setBgExtPalette(Screen, int, int, const uint16_t *, int) {}
 void initAudio(const uint8_t *, uint32_t) {}
-void playEffect(int, int, int) {}
+int playEffect(int, int, int, bool) { return 0; }
+void stopEffect(int) {}
+bool musicPlaying() { return false; }
+void startJingle(int) {}
+void stopJingle() {}
+bool jinglePlaying() { return false; }
 void startMusic(int, bool) {}
 void stopMusic() {}
 void setMusicVolume(int) {}

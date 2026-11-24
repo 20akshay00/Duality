@@ -1,5 +1,6 @@
 #include "duality/scene/scene_loader.h"
 
+#include "duality/audio/audio.h"
 #include "duality/core/assert.h"
 #include "duality/core/hash.h"
 #include "duality/render/font.h"
@@ -189,6 +190,13 @@ void checkValue(Reader &r, const SceneData &scene, const Header &h, const Record
                   (unsigned long)id);
         break;
     }
+    case PropType::Sound:
+    {
+        uint32_t id = r.u32();
+        DL_ASSERT(audio::find(id), "scene '%s': node '%s': unknown sound ID %08lx (sounds are files under sounds/)",
+                  scene.name, rec.name, (unsigned long)id);
+        break;
+    }
     case PropType::Scene:
     {
         uint32_t id = r.u32();
@@ -257,6 +265,12 @@ void setValue(Reader &r, const Header &h, Node &node, const Property &p)
     case PropType::Font:
     {
         const Font *v = Font::find(r.u32());
+        p.set(node, &v);
+        break;
+    }
+    case PropType::Sound:
+    {
+        const SoundEntry *v = audio::find(r.u32());
         p.set(node, &v);
         break;
     }

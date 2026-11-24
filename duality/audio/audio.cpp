@@ -1,6 +1,7 @@
 #include "duality/audio/audio.h"
 
 #include "duality/core/assert.h"
+#include "duality/core/hash.h"
 #include "duality/platform/platform.h"
 
 #include <algorithm>
@@ -9,15 +10,21 @@
 namespace {
 
 constexpr int FULL_VOLUME = 1024; // Maxmod's music volume
+constexpr int DUCKED = 256;       // the music's level while a jingle plays (a quarter)
+constexpr int DUCK_FRAMES = 8;    // how fast the music goes down and back up for a jingle
+// On the DS the ARM7 reports what plays a little later than it's asked to start
+// something: "has it ended?" answers "no" for this many frames after a start.
+constexpr int GRACE_FRAMES = 4;
 
 constinit const SoundBankData *bank_ = nullptr;
 bool ready_ = false; // the platform has the bank
+uint32_t frame_ = 0; // update() calls
 
 // Music: what plays, and the fade in progress.
 //   Idle     nothing plays
-//   FadeIn   `current` plays, its volume rising to full over `frames`
-//   Full     `current` plays at full volume
-//   FadeOut  `current` plays, its volume falling to 0 over `frames` from `from`;
+//   FadeIn   `current` plays, its level rising to full over `frames`
+//   Full     `current` plays at full level
+//   FadeOut  `current` plays, its level falling to 0 over `frames` from `from`;
 //            then `next` starts (fading in over `nextFrames`), or nothing
 enum class Phase : uint8_t
 {
@@ -31,50 +38,90 @@ struct Music
 {
     Phase phase = Phase::Idle;
     const SoundEntry *current = nullptr;
+    bool loop = true;
     const SoundEntry *next = nullptr;
     bool nextLoop = true;
     int nextFrames = 0;
+    fx12 nextVolume = 1;
     int frames = 0, step = 0; // the fade's length and progress
-    int from = FULL_VOLUME;   // the volume a fade out starts from
-    int volume = 0;           // as last given to the platform
+    int from = FULL_VOLUME;   // the level a fade out starts from
+    int level = 0;            // the fade's level, 0-1024
+    fx12 volume = 1;          // the caller's volume for this song
+    uint32_t startedAt = 0;   // frame_ when it started
+    const SoundEntry *ended = nullptr; // played to its end, not yet reported
 };
 Music music_;
 
-void setVolume(int volume)
+struct Jingle
 {
-    if (volume != music_.volume)
-        platform::setMusicVolume(volume);
-    music_.volume = volume;
+    const SoundEntry *current = nullptr;
+    uint32_t startedAt = 0;
+    const SoundEntry *ended = nullptr;
+    int duck = FULL_VOLUME; // the music's ducking factor, 256-1024
+};
+Jingle jingle_;
+
+int sent_ = -1; // the music volume last given to the platform
+
+
+// What the platform's music volume should be: fade level x caller's volume x ducking.
+void applyVolume()
+{
+    int v = music_.level * jingle_.duck / FULL_VOLUME;
+    v = int((int64_t(v) * music_.volume.raw()) >> 12);
+    v = std::clamp(v, 0, FULL_VOLUME);
+    if (v != sent_)
+        platform::setMusicVolume(v);
+    sent_ = v;
 }
 
-const SoundEntry &lookup(const char *name, SoundKind kind)
+const SoundEntry &lookup(const char *name)
 {
     DL_ASSERT(bank_, "audio: there are no sounds (sound files go in the game's sounds/ folder): '%s'", name);
     const SoundEntry *e = audio::find(name);
     DL_ASSERT(e, "audio: no sound named '%s' (names are paths under sounds/ without the extension)", name);
-    DL_ASSERT(e->kind == kind, "audio: '%s' is %s; use %s", name,
-              e->kind == SoundKind::Music ? "music (a module)" : "an effect",
-              e->kind == SoundKind::Music ? "audio::playMusic" : "audio::play");
     return *e;
 }
 
-void start(const SoundEntry &song, bool loop, int fadeFrames)
+void requireKind(const SoundEntry &e, SoundKind kind, const char *use)
+{
+    DL_ASSERT(e.kind == kind, "audio: '%s' is %s; %s", e.name,
+              e.kind == SoundKind::Music ? "music (a module)" : "an effect (a recording)", use);
+}
+
+void start(const SoundEntry &song, bool loop, int fadeFrames, fx12 volume)
 {
     music_.current = &song;
+    music_.loop = loop;
     music_.next = nullptr;
-    music_.volume = -1; // force the first setVolume through
-    setVolume(fadeFrames > 0 ? 0 : FULL_VOLUME);
+    music_.volume = volume;
+    music_.level = fadeFrames > 0 ? 0 : FULL_VOLUME;
+    sent_ = -1; // a new song: send its volume
+    applyVolume();
     platform::startMusic(song.id, loop);
     music_.phase = fadeFrames > 0 ? Phase::FadeIn : Phase::Full;
     music_.frames = fadeFrames;
     music_.step = 0;
+    music_.startedAt = frame_;
 }
 
 void stopNow()
 {
     if (music_.current)
         platform::stopMusic();
+    const SoundEntry *ended = music_.ended;
     music_ = Music{};
+    music_.ended = ended;
+}
+
+void beginFadeOut(int frames)
+{
+    if (music_.phase == Phase::FadeOut)
+        return;
+    music_.phase = Phase::FadeOut;
+    music_.frames = frames;
+    music_.step = 0;
+    music_.from = music_.level;
 }
 
 } // namespace
@@ -95,51 +142,99 @@ const SoundEntry *find(const char *name)
     return nullptr;
 }
 
+const SoundEntry *find(uint32_t id)
+{
+    if (!bank_)
+        return nullptr;
+    for (int i = 0; i < bank_->count; i++)
+        if (core::hashName(bank_->entries[i].name) == id)
+            return &bank_->entries[i];
+    return nullptr;
+}
+
 void init()
 {
     music_ = Music{};
+    jingle_ = Jingle{};
+    sent_ = -1;
+    frame_ = 0;
     ready_ = bank_ && bank_->size > 0;
     if (ready_)
         platform::initAudio(bank_->bytes, bank_->size);
 }
 
+// volume: 1 -> 255; pitch: 1 -> 1024 (Maxmod's 6.10 fixed point).
+// (int(...): int32_t is `long` on the DS, and std::clamp wants one type.)
+static int effectVolume(fx12 volume) { return std::clamp(int((volume.raw() * 255 + (1 << 11)) >> 12), 0, 255); }
+static int effectRate(fx12 pitch) { return std::clamp(int(pitch.raw() >> 2), 1, 65535); }
+
 void play(const char *name, fx12 volume, fx12 pitch)
 {
-    const SoundEntry &e = lookup(name, SoundKind::Effect);
-    if (!ready_)
-        return;
-    // volume: 1 -> 255; pitch: 1 -> 1024 (Maxmod's 6.10 fixed point).
-    // (int(...): int32_t is `long` on the DS, and std::clamp wants one type.)
-    const int v = std::clamp(int((volume.raw() * 255 + (1 << 11)) >> 12), 0, 255);
-    const int rate = std::clamp(int(pitch.raw() >> 2), 1, 65535);
-    platform::playEffect(e.id, v, rate);
+    const SoundEntry &e = lookup(name);
+    requireKind(e, SoundKind::Effect, "use audio::playMusic");
+    if (ready_)
+        platform::playEffect(e.id, effectVolume(volume), effectRate(pitch), true);
 }
 
-void playMusic(const char *name, int fadeFrames, bool loop)
+int startEffect(const SoundEntry &e, fx12 volume, fx12 pitch)
 {
-    const SoundEntry &song = lookup(name, SoundKind::Music);
+    requireKind(e, SoundKind::Effect, "music plays with audio::playMusic");
+    if (!ready_)
+        return 0;
+    return platform::playEffect(e.id, effectVolume(volume), effectRate(pitch), false);
+}
+
+int effectFrames(const SoundEntry &e, fx12 pitch)
+{
+    const int rate = effectRate(pitch); // 1024 = as recorded
+    return int((int64_t(e.frames) * 1024 + rate - 1) / rate);
+}
+
+uint32_t frame() { return frame_; }
+
+void stopEffect(int handle)
+{
+    if (handle && ready_)
+        platform::stopEffect(handle);
+}
+
+void playMusic(const char *name, int fadeFrames, bool loop, fx12 volume)
+{
+    playMusic(lookup(name), fadeFrames, loop, volume);
+}
+
+void playMusic(const SoundEntry &song, int fadeFrames, bool loop, fx12 volume)
+{
+    requireKind(song, SoundKind::Music, "use audio::play");
     if (!ready_)
         return;
     fadeFrames = std::max(fadeFrames, 0);
-    if (music_.current == &song && music_.phase != Phase::FadeOut)
-        return; // already playing (or fading in)
+    if (music_.current == &song)
+    {
+        music_.volume = volume;
+        if (music_.phase == Phase::FadeOut) // asked for again while leaving: turn the fade around
+        {
+            const int frames = fadeFrames > 0 ? fadeFrames : 1;
+            music_.phase = Phase::FadeIn;
+            music_.frames = frames;
+            music_.step = music_.level * frames / FULL_VOLUME;
+            music_.next = nullptr;
+        }
+        applyVolume();
+        return;
+    }
     if (!music_.current || fadeFrames == 0)
     {
         stopNow();
-        start(song, loop, fadeFrames);
+        start(song, loop, fadeFrames, volume);
         return;
     }
-    // Fade the current song out (from where its volume is now), then start this one.
-    if (music_.phase != Phase::FadeOut)
-    {
-        music_.phase = Phase::FadeOut;
-        music_.frames = fadeFrames;
-        music_.step = 0;
-        music_.from = music_.volume;
-    }
+    // Fade the current song out (from where its level is now), then start this one.
+    beginFadeOut(fadeFrames);
     music_.next = &song;
     music_.nextLoop = loop;
     music_.nextFrames = fadeFrames;
+    music_.nextVolume = volume;
 }
 
 void stopMusic(int fadeFrames)
@@ -151,50 +246,105 @@ void stopMusic(int fadeFrames)
         stopNow();
         return;
     }
-    if (music_.phase != Phase::FadeOut)
-    {
-        music_.phase = Phase::FadeOut;
-        music_.frames = fadeFrames;
-        music_.step = 0;
-        music_.from = music_.volume;
-    }
+    beginFadeOut(fadeFrames);
     music_.next = nullptr;
 }
 
-const char *music()
+const SoundEntry *music()
 {
     if (music_.phase == Phase::FadeOut)
-        return music_.next ? music_.next->name : "";
-    return music_.current ? music_.current->name : "";
+        return music_.next;
+    return music_.current;
+}
+
+const SoundEntry *musicEnded()
+{
+    const SoundEntry *e = music_.ended;
+    music_.ended = nullptr;
+    return e;
+}
+
+void playJingle(const SoundEntry &jingle)
+{
+    requireKind(jingle, SoundKind::Music, "a jingle is a module (at most 4 channels)");
+    if (!ready_)
+        return;
+    platform::startJingle(jingle.id);
+    jingle_.current = &jingle;
+    jingle_.startedAt = frame_;
+}
+
+void stopJingle()
+{
+    if (!jingle_.current)
+        return;
+    platform::stopJingle();
+    jingle_.current = nullptr;
+}
+
+const SoundEntry *jingle() { return jingle_.current; }
+
+const SoundEntry *jingleEnded()
+{
+    const SoundEntry *e = jingle_.ended;
+    jingle_.ended = nullptr;
+    return e;
 }
 
 void update()
 {
+    frame_++;
+
+    // A song that doesn't loop ends by itself.
+    if (music_.current && !music_.loop && music_.phase != Phase::FadeOut && frame_ - music_.startedAt >= GRACE_FRAMES &&
+        !platform::musicPlaying())
+    {
+        music_.ended = music_.current;
+        stopNow();
+    }
+
     switch (music_.phase)
     {
     case Phase::FadeIn:
         music_.step++;
-        setVolume(FULL_VOLUME * music_.step / music_.frames);
+        music_.level = FULL_VOLUME * music_.step / music_.frames;
         if (music_.step >= music_.frames)
             music_.phase = Phase::Full;
         break;
     case Phase::FadeOut:
         music_.step++;
-        setVolume(music_.from * (music_.frames - music_.step) / music_.frames);
+        music_.level = music_.from * (music_.frames - music_.step) / music_.frames;
         if (music_.step >= music_.frames)
         {
             const SoundEntry *next = music_.next;
             const bool loop = music_.nextLoop;
             const int frames = music_.nextFrames;
+            const fx12 volume = music_.nextVolume;
             stopNow();
             if (next)
-                start(*next, loop, frames);
+                start(*next, loop, frames, volume);
         }
         break;
     case Phase::Idle:
     case Phase::Full:
         break;
     }
+
+    // A jingle: the music ducks while it plays and comes back after.
+    if (jingle_.current && frame_ - jingle_.startedAt >= GRACE_FRAMES && !platform::jinglePlaying())
+    {
+        jingle_.ended = jingle_.current;
+        jingle_.current = nullptr;
+    }
+    const int target = jingle_.current ? DUCKED : FULL_VOLUME;
+    const int stepSize = (FULL_VOLUME - DUCKED) / DUCK_FRAMES;
+    if (jingle_.duck > target)
+        jingle_.duck = std::max(target, jingle_.duck - stepSize);
+    else if (jingle_.duck < target)
+        jingle_.duck = std::min(target, jingle_.duck + stepSize);
+
+    if (music_.current)
+        applyVolume();
 }
 
 } // namespace audio

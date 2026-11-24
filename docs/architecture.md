@@ -783,6 +783,30 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     fade-out under the jingle and silence after, at the right times. The DS ROM runs the game
     through a game over with the Maxmod ARM7 program (melonDS); its audio not yet heard.
   - 171 PC tests.
+- **Built in 7c:**
+  - `AudioStreamPlayer` (`scene/audio_stream_player.*`): `stream` (a `Sound` property),
+    `volume`, `pitch`, `autoplay`, `loop`, `jingle`, `fade`, signal `finished`, methods `play`
+    and `stop`. An effect restarts on `play()` (one at a time), is not cut short, and ends after
+    its length; music goes through `audio::playMusic` (stopping only if still its song); a
+    jingle through `audio::playJingle`. Leaving the tree stops it (music fading over `fade`).
+  - `PropType::Sound` (a `const SoundEntry*`, written by name, stored as its name's hash): in
+    the registry, scene format, writer, loader and converter (checked against `--sound-root`
+    in dlscene, against the compiled bank in the PC host); `registryJson` lists sounds.
+  - Effect lengths: the DS's ARM9 can't ask Maxmod whether an effect still plays
+    (`mmEffectActive` exists only off the DS), so the converter records each effect's length in
+    frames (`SoundEntry::frames`) and the node counts `audio::frame()`; `effectFrames` scales by
+    pitch. Deterministic on both platforms.
+  - `audio`: `playMusic` takes a volume; asking for the song that is fading out turns the fade
+    around (music carries across a scene change); a song that doesn't loop reports its end
+    (`musicEnded`); `playJingle` / `stopJingle` / `jingleEnded` with ducking (the music to a
+    quarter over 8 frames, back after). End checks wait 4 frames after a start: the ARM7 reports
+    status a little late.
+  - Platform: `playEffect` returns a handle (with `interruptible`), `stopEffect`,
+    `musicPlaying`, `startJingle`, `stopJingle`, `jinglePlaying`.
+  - Catcher: the music and the game-over jingle are `AudioStreamPlayer` nodes in its scene file.
+    PC dump as in 7a; DS runs to game over. The jingle player itself was checked in headless
+    Maxmod with a generated 4-channel MOD over the song (it plays, and reports its end).
+  - 177 PC tests.
 - **Later:** `AudioStreamPlayer2D` (panning from screen x); recorded music streamed from
   NitroFS; per-file settings (rate, 8-bit, IMA-ADPCM); song events as a signal; rebuilding
   sounds while the PC host runs.
@@ -817,7 +841,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 6c | Screen-sized images on BG2/BG3 | A 256×192 background from an `.aseprite` file behind the sprites. Done: `Background2D`, any size (distinct tiles ≤ 1023), clipped and scrolled; gallery on DS and PC; 163 PC tests |
 | 7a | Maxmod on DS (ARM7 core, `libmm9`) and headless on PC (SDL3); `sounds/` with WAV and modules through `mmutil`; the bank in the ROM; `audio::play`, `playMusic` / `stopMusic` with fades | Catcher plays music and a catch sound in melonDS and the PC host. Done: Catcher's music, catch, miss and game-over jingle; OGG decoding and resampling came forward from 7b (all test sounds are OGG); 171 PC tests |
 | 7b | MP3 decoding; per-file checks and messages (OGG, mono and resampling done in 7a) | An MP3 effect plays; tests |
-| 7c | `AudioStreamPlayer` (properties incl. `fade`, `jingle`; `finished`; stops on leaving the tree); `Sound` property type; jingles with ducking | Catcher's music and game-over jingle are nodes in its scene files |
+| 7c | `AudioStreamPlayer` (properties incl. `fade`, `jingle`; `finished`; stops on leaving the tree); `Sound` property type; jingles with ducking | Catcher's music and game-over jingle are nodes in its scene files. Done: 177 PC tests |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
 | later | Code hot reload (game code as a shared library in the PC host), `Camera2D`, tilemaps, 4bpp, scene instancing, handles | As needed |
 

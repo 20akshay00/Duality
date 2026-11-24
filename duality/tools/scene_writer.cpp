@@ -104,6 +104,11 @@ void SceneWriter::setFont(int node, const char *p, const char *fontName)
     add(node, p, le32(int32_t(core::hashName(fontName))));
 }
 
+void SceneWriter::setSound(int node, const char *p, const char *soundName)
+{
+    add(node, p, le32(int32_t(core::hashName(soundName))));
+}
+
 void SceneWriter::setNodePath(int node, const char *p, const char *path)
 {
     std::vector<uint8_t> out;

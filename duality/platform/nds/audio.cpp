@@ -25,7 +25,7 @@ void initAudio(const uint8_t *bank, uint32_t)
     mmInitDefaultMem(reinterpret_cast<mm_addr>(const_cast<uint8_t *>(bank)));
 }
 
-void playEffect(int id, int volume, int rate)
+int playEffect(int id, int volume, int rate, bool interruptible)
 {
     DL_ASSERT(id >= 0 && id < MAX_IDS, "playEffect: sample ID %d out of range", id);
     if (!effectLoaded[id])
@@ -40,9 +40,12 @@ void playEffect(int id, int volume, int rate)
     sound.volume = mm_byte(volume);
     sound.panning = 128; // centre
     const mm_sfxhand handle = mmEffectEx(&sound);
-    if (handle)
+    if (handle && interruptible)
         mmEffectRelease(handle); // may be cut short when all channels are busy
+    return handle;
 }
+
+void stopEffect(int handle) { mmEffectCancel(mm_sfxhand(handle)); }
 
 void startMusic(int id, bool loop)
 {
@@ -58,5 +61,22 @@ void startMusic(int id, bool loop)
 void stopMusic() { mmStop(); }
 
 void setMusicVolume(int volume) { mmSetModuleVolume(mm_word(volume)); }
+
+bool musicPlaying() { return mmActive(); }
+
+void startJingle(int id)
+{
+    DL_ASSERT(id >= 0 && id < MAX_IDS, "startJingle: module ID %d out of range", id);
+    if (!musicLoaded[id])
+    {
+        mmLoad(mm_word(id));
+        musicLoaded[id] = true;
+    }
+    mmJingleStart(mm_word(id), MM_PLAY_ONCE);
+}
+
+void stopJingle() { mmJingleStop(); }
+
+bool jinglePlaying() { return mmJingleActive(); }
 
 } // namespace platform

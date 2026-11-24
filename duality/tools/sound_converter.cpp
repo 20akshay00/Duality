@@ -162,6 +162,14 @@ bool writeWav16(const std::string &path, const Pcm &pcm)
     return written == s.size();
 }
 
+uint16_t effectLengthFrames(const Pcm &pcm)
+{
+    if (pcm.rate <= 0)
+        return 0;
+    const uint64_t frames = (uint64_t(pcm.samples.size()) * 60 + uint64_t(pcm.rate) - 1) / uint64_t(pcm.rate);
+    return uint16_t(std::min<uint64_t>(frames, 65535));
+}
+
 std::map<std::string, int> parseSoundHeader(const std::string &text)
 {
     std::map<std::string, int> ids;
@@ -200,7 +208,8 @@ std::string soundToCpp(const std::vector<uint8_t> &bank, const std::vector<Sound
     o << "\n};\n\nstatic const SoundEntry dlSoundEntries[] = {\n";
     for (size_t i = 0; i < entries.size(); i++)
         o << "    {\"" << cString(names[i]) << "\", SoundKind::"
-          << (entries[i].kind == SoundKind::Music ? "Music" : "Effect") << ", " << entries[i].id << "},\n";
+          << (entries[i].kind == SoundKind::Music ? "Music" : "Effect") << ", " << entries[i].id << ", "
+          << entries[i].frames << "},\n";
     o << "};\n\nstatic const SoundBankData dlSoundBankData{dlSoundBank, " << bank.size()
       << "u, dlSoundEntries, " << entries.size() << "};\n"
       << "static const audio::BankRegistration dlSoundRegistration(dlSoundBankData);\n";

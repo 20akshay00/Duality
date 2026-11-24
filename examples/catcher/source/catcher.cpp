@@ -12,7 +12,8 @@
 //   Area2D       fruit (layer 2, detects layer 1) and paddle (layer 1)
 //   Random       spawn positions and speeds
 //   Label        score, best, lives and the game-over lines (phase 5, docs/text.html)
-//   audio        music, catch and miss sounds, a game-over jingle (phase 7, docs/sound.html;
+//   Sound        AudioStreamPlayer nodes for the music and the game-over jingle (in the
+//                scene file); audio::play for catch and miss (phase 7, docs/sound.html;
 //                the files are in sounds/, CC0)
 //
 //   scenes/catcher.scene.json   the level: game (Catcher), a "fruits" container, the paddle
@@ -35,6 +36,7 @@
 #include "duality/core/random.h"
 #include "duality/render/renderer.h"
 #include "duality/render/texture.h"
+#include "duality/scene/audio_stream_player.h"
 #include "duality/scene/collision.h"
 #include "duality/scene/label.h"
 #include "duality/scene/node_ref.h"
@@ -170,6 +172,7 @@ public:
     NodeRef<Label> scoreLabel, bestLabel, livesLabel;
     NodeRef<Node2D> gameOver; // hidden until the game ends; holds the game-over lines
     NodeRef<Label> result;    // "You caught 7", in gameOver
+    NodeRef<AudioStreamPlayer> music, gameOverJingle;
 
     void ready() override;
     void process() override;
@@ -205,6 +208,8 @@ DL_TYPE(Catcher,
         DL_FIELD(livesLabel),
         DL_FIELD(gameOver),
         DL_FIELD(result),
+        DL_FIELD(music),
+        DL_FIELD(gameOverJingle),
         DL_METHOD(onMissed),
         DL_METHOD(onCaught));
 
@@ -239,7 +244,6 @@ void Catcher::ready()
     for (int row = 2; row < 8; row++) // a restart: clear the last game's statistics
         clearRow(row);
     showHud();
-    audio::playMusic("music/dark", 30); // fades in; on a restart after game over, back in
 }
 
 Fruit *Catcher::spawn()
@@ -300,8 +304,8 @@ void Catcher::onMissed(Fruit &)
         over_ = true;
         result->format(score_ == best_ && score_ > 0 ? "You caught %d: a new best!" : "You caught %d", score_);
         gameOver->visible = true;
-        audio::stopMusic(20); // the music fades away under the jingle
-        audio::play("jingles/game_over");
+        music->stop(); // fades away (its `fade`) under the jingle
+        gameOverJingle->play();
     }
     else
         audio::play("fruit/miss");

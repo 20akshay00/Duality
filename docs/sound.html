@@ -83,7 +83,7 @@ canvas { display: block; max-width: 100%; border-radius: 4px; }
 <h1>Sound and music</h1>
 <p class="lead">How duality plays sound effects and music on the DS and in the PC host: the DS's sound hardware, the
 Maxmod library on both platforms, what the build does to audio files, and the API a game uses. Phase 7.</p>
-<div class="banner"><b>Status: design agreed 2026-11-24; 7a built</b> (Maxmod on the DS and, headless, in the PC host; WAV, OGG and modules; <code>audio::play</code>, music with fades; Catcher has sound). Next: 7b (MP3), 7c (<code>AudioStreamPlayer</code>). The sounds on this page are CC0: effects
+<div class="banner"><b>Status: design agreed 2026-11-24; 7a and 7c built</b> (Maxmod on the DS and, headless, in the PC host; WAV, OGG and modules; <code>audio::play</code>, music with fades, jingles with ducking, <code>AudioStreamPlayer</code> in scene files; Catcher has sound). Left: 7b (MP3). The sounds on this page are CC0: effects
 and jingles by Kenney (kenney.nl), music by sauer2 (OpenGameArt).</div>
 <nav class="toc">
   <a href="#needs">1. What a game needs</a>
@@ -227,7 +227,7 @@ audio::play("fruit/catch", 0.5_fx, 1.2_fx);   <span class="c">// volume, pitch</
 <tr><td><code>stream</code></td><td>A sound's name; a module plays as music (looping unless <code>loop</code> is false), anything else as an effect</td></tr>
 <tr><td><code>volume</code>, <code>pitch</code></td><td><code>fx12</code>; 1 is as recorded. (Godot uses decibels; a plain factor is simpler to reason about.)</td></tr>
 <tr><td><code>autoplay</code></td><td>Starts when the node enters the tree</td></tr>
-<tr><td><code>playing</code>, <code>play()</code>, <code>stop()</code>, <code>finished</code></td><td>As in Godot. A node stops its sound when it leaves the tree, so changing scene stops its music.</td></tr>
+<tr><td><code>playing</code>, <code>play()</code>, <code>stop()</code>, <code>finished</code></td><td>As in Godot. A node stops its sound when it leaves the tree, so changing scene stops its music (unless the new scene's player asks for the same song: then it carries on). An effect's end is counted from its length, which the build records: the DS's ARM9 can't ask Maxmod whether an effect still plays.</td></tr>
 <tr><td><code>fade</code></td><td>Frames over which music fades in when it starts and out when it stops (0: at once)</td></tr>
 <tr><td><code>jingle</code></td><td>A module played on the jingle player over the music, which is lowered meanwhile</td></tr>
 </table>
