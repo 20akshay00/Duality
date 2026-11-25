@@ -915,6 +915,26 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     write in HBlank applies to the next line, as on the GBA (in melonDS; not yet on hardware).
     Empty lines use X1 = X2 = 0 only (GBATEK: no window); X1 = X2 != 0 is never written.
   - 196 PC tests.
+- **Built in 8d:**
+  - `Tween` (`scene/tween.*`), Godot's API: `Node::createTween()` (stops when the node leaves
+    the tree), `SceneTree::createTween()` (owned by no node); `tweenProperty`,
+    `tweenInterval`, `tweenCallback<&T::m>`, `tweenMethod<&T::m>`; `parallel()`,
+    `setParallel()`, `setLoops()`, `setTrans` / `setEase` (on the step just added, or the
+    default before any), `kill()`; signals `finished`, `stepFinished`.
+  - Values: int (and angles), fx12, Vec2, Color (per channel), bool (at the end); through the
+    registry by name; a wrong name or type panics with the names. Interpolation rounds to the
+    nearest step (an int 0 -> 10 over 5 frames is 2, 4, 6, 8, 10).
+  - Curves `easeValue(Trans, Ease, t)` in fx12: linear, sine (the engine's table), quad, cubic,
+    back, bounce, elastic (2^x by shift and a quadratic); exactly 0 and 1 at the ends.
+  - Timing: a step that takes time ends the frame; a following one that takes none
+    (callbacks) runs in the same frame, as in Godot. A property step starts from the value the
+    property has then. `tweens::update()` runs after `process()`, before `propagate()`.
+  - Lifetime: pools of `DL_TWEENS` (32) and `DL_TWEEN_STEPS` (128); `Node::tweenRefs_` counts
+    owned tweens and steps aimed at the node, so `exitTree` (owner: stop) and `~Node` (target:
+    drop its steps) only search the pools when it's non-zero.
+  - Catcher: the game-over dim is a `tweenMethod`, in parallel with the lines dropping in with a
+    bounce. DS and PC screenshots.
+  - 204 PC tests.
 - **Steps:** 8a effects + `screen::`; 8b transitions (fade, mosaic); 8c iris and wipe (HBlank
   DMA; settle the GBATEK gaps in melonDS); 8d tweens; 8e input actions, `Control` and `Button`,
   Catcher's title and credits.
@@ -953,7 +973,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 8a | `ScreenEffects` in `DisplayState` (brightness, colour effect, mosaic); DS registers; PC soft engine; `screen::` API | Pixel tests per stage; Catcher dims its playfield at game over. Done: 183 PC tests |
 | 8b | `changeScene(name, Transition)`: fade (black/white) and mosaic; input muted during "out", music faded; repeated requests | Tests on phases and timing; Catcher's restart fades on DS and PC. Done: 191 PC tests |
 | 8c | Iris and wipe: cover tables, HBlank DMA, the window rules in the PC host | An iris sequence in melonDS matches the PC host. Done: centre within a line; 196 PC tests |
-| 8d | Tweens (Godot's API): owners and targets, pools, property / interval / callback / method steps, `Trans` and `Ease`, `parallel`, `setLoops`, `finished` | Tests on curve values, step order, a freed target, a freed owner |
+| 8d | Tweens (Godot's API): owners and targets, pools, property / interval / callback / method steps, `Trans` and `Ease`, `parallel`, `setLoops`, `finished` | Tests on curve values, step order, a freed target, a freed owner. Done: 204 PC tests |
 | 8e | Input actions (`ui_*`, `input.json`); `Control` (focus, touch) and `Button`; Catcher's title and credits scenes | Title -> game with an iris on Play, on DS and PC |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
 | later | Code hot reload (game code as a shared library in the PC host), `Camera2D`, tilemaps, 4bpp, scene instancing, handles | As needed |

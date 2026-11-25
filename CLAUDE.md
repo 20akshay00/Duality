@@ -66,6 +66,8 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
 - **Screen effects are `screen::` calls** (`render/screen_effects.h`: brightness, dim, mosaic),
   reset on every scene change; the DS applies them in hardware, the PC soft engine with the same
   formulas. docs/transitions.html.
+- **Animate with tweens** (`scene/tween.h`, Godot's API: `createTween().tweenProperty(node,
+  "position", value, frames)`), not hand-written counters in `process()`.
 - **Text in games is `Label` nodes** (BG1, fonts from `fonts/NAME.font.json`); `debug::printAt` is
   for development overlays only.
 - Third-party code goes in `third_party/<name>/` with its licence and a README (version, source,

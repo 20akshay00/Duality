@@ -35,6 +35,7 @@
 #endif
 
 class ScenePoolBase;
+class Tween;
 
 class SceneTree
 {
@@ -70,6 +71,10 @@ public:
     void updateTransition();
     void applyTransition(DisplayState &display, const ScreenLayout &layout) { transition_.apply(display, layout); }
     bool transitioning() const { return transition_.active(); }
+
+    // A tween owned by no node (tween.h): it runs until it finishes or is killed,
+    // across scene changes (steps aimed at destroyed nodes are dropped).
+    Tween &createTween();
     const TransitionPlayer &transition() const { return transition_; }
 
     // Remove the root from the tree; destroy it if it was a loaded scene.

@@ -18,6 +18,8 @@
 //   Screen fx    at game over, both screens dim over a third of a second while the
 //                text stays bright (phase 8, docs/transitions.html); a restart
 //                resets them, like every scene change
+//   Tweens       the dim (a method tween) and the game-over lines dropping in with a
+//                bounce (a property tween), in parallel
 //   Transitions  the restart fades to black and back (Start) or pixelates (a tap);
 //                the music fades with it and, the new game asking for the same
 //                song, turns around
@@ -51,6 +53,7 @@
 #include "duality/scene/scene_pool.h"
 #include "duality/scene/signal.h"
 #include "duality/scene/sprite2d.h"
+#include "duality/scene/tween.h"
 
 using input::Button;
 
@@ -192,6 +195,7 @@ private:
     Fruit *spawn();
     int level() const { return score_ / 5; } // difficulty: +1 every 5 catches
     void showHud();
+    void setDim(int level); // both screens (a tween calls it)
     void showStats();
 
     ScenePool<Fruit> pool_;
@@ -200,7 +204,6 @@ private:
     bool over_ = false;
     bool stats_ = false;
     int timer_ = 0;
-    int dimFrames_ = 0; // since the game ended, up to DIM_FRAMES
     int score_ = 0;
     int textPeak_ = 0; // most microseconds spent on labels in one frame (statistics)
     static inline int best_ = 0; // outside the scene: survives restarts
@@ -291,12 +294,6 @@ void Catcher::process()
 
     if (over_)
     {
-        if (dimFrames_ < DIM_FRAMES) // the playfield darkens; labels aren't dimmed (Layers::Game)
-        {
-            dimFrames_++;
-            for (Screen s : {Screen::Top, Screen::Bottom})
-                screen::dim(s, DIM_LEVEL * dimFrames_ / DIM_FRAMES);
-        }
         const SceneData &again = *app::tree().currentScene(); // a fresh game, once the screen is covered
         if (input::pressed(Button::Start))
             app::tree().changeScene(again, Transition::fade(20));
@@ -323,12 +320,25 @@ void Catcher::onMissed(Fruit &)
         over_ = true;
         result->format(score_ == best_ && score_ > 0 ? "You caught %d: a new best!" : "You caught %d", score_);
         gameOver->visible = true;
+        // The playfield darkens (labels aren't dimmed: Layers::Game) while the lines
+        // drop in from higher up and bounce into place.
+        const Vec2 place = gameOver->position;
+        gameOver->position.y -= 48;
+        Tween &t = createTween().setParallel();
+        t.tweenMethod<&Catcher::setDim>(this, 0, DIM_LEVEL, DIM_FRAMES);
+        t.tweenProperty(*gameOver, "position", place, 45).setTrans(Trans::Bounce).setEase(Ease::Out);
         music->stop(); // fades away (its `fade`) under the jingle
         gameOverJingle->play();
     }
     else
         audio::play("fruit/miss");
     showHud();
+}
+
+void Catcher::setDim(int level)
+{
+    for (Screen s : {Screen::Top, Screen::Bottom})
+        screen::dim(s, level);
 }
 
 void Catcher::onCaught(Fruit &)

@@ -354,6 +354,15 @@ dmaSetParams(channel, &table[1], const_cast<uint32_t *>(edges), control); // tak
     code: `auto boxW = [&] { return doubleSize ? 2 * w : w; };   // re-reads doubleSize each call
 a.action = [&] { root.removeChild(b); };              // (tests) runs later, inside process()`,
     where: ["duality/render/renderer.cpp", "tests/test_scene_tree.cpp"] },
+  { name: "Captureless lambda as a function pointer", since: "C++11", cat: "Types and syntax",
+    summary: "A lambda that captures nothing (`[]`) converts to a plain function pointer, so it can be stored without std::function and without the heap. Inside a template it may still use the template's parameters (they are compile-time constants, not captures): one small function is generated per method a tween calls, and the pool stores just its address.",
+    julia: "Like passing a named function, not a closure: nothing is carried along with it.",
+    code: `template <auto Method, class T>
+Tween &tweenCallback(T *target)
+{
+    return addCallback(*target, [](Node &n) { (static_cast<T &>(n).*Method)(); }); // -> void (*)(Node &)
+}`,
+    where: ["duality/scene/tween.h"] },
   { name: "std::sort, std::clamp (<algorithm>)", since: "C++98", cat: "Types and syntax",
     summary: "Standard algorithms. std::sort sorts a range in place (no heap allocation) using a comparison you pass, often a lambda. std::clamp(v, lo, hi) limits a value to a range (C++17); it works on fx12 because Fixed has <=>.",
     code: `std::sort(items_, items_ + count_,

@@ -8,6 +8,7 @@
 #include "duality/render/screen_effects.h"
 #include "duality/scene/registry.h"
 #include "duality/scene/scene_data.h"
+#include "duality/scene/tween.h"
 
 namespace app {
 
@@ -35,6 +36,7 @@ void start()
         input::update(raw);
 
         tree_.process();
+        tweens::update();            // after process(), before propagate(): this frame shows them
         tree_.updateTransition();    // a scene transition's next frame (transition.h)
         tree_.propagate();
         tree_.collisions().update(); // areaEntered / areaExited

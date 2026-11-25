@@ -35,6 +35,7 @@
 #include "duality/scene/registry.h"
 
 class SceneTree; // forward declaration: we only need the name here, not the definition
+class Tween;
 struct Connection;
 class SignalBase;
 
@@ -134,6 +135,12 @@ public:
 
     ChildRange children() const { return {firstChild_}; }
 
+    // --- Tweens (tween.h) -----------------------------------------------------------
+
+    // A tween owned by this node: it stops when this node leaves the tree. Its steps
+    // may animate any node.
+    Tween &createTween();
+
 protected:
     // Propagation pass, run by the scene tree after process(), parents first.
     // Receives what the parent passes down and returns what to pass to this
@@ -157,12 +164,15 @@ protected:
 private:
     friend class SceneTree;  // the tree may call enterTree/exitTree/propagate
     friend class SignalBase; // keeps incoming_ (signal.h)
+    friend struct TweenPool; // keeps tweenRefs_ (tween.cpp)
 
     void enterTree(SceneTree &tree);
     void exitTree();
     void propagateTree(InheritedState fromParent); // propagate() over this subtree, parents first
     InheritedState receivedFromParent() const;     // the parent's passedToChildren(), or the world
     Node *getNodeChecked(const char *path, const TypeInfo &type) const;
+    void tweensOnExit();    // tween.cpp: stop the tweens this node owns
+    void tweensOnDestroy(); // ... and drop the steps aimed at it
 
     const char *name_ = nullptr;
     Node *parent_ = nullptr;
@@ -174,5 +184,6 @@ private:
     SceneTree *tree_ = nullptr; // set while the node is inside a scene tree
     bool readyDone_ = false;
     bool queuedFree_ = false;
+    uint16_t tweenRefs_ = 0; // tweens this node owns + tween steps aimed at it (0: nothing to tell)
     Connection *incoming_ = nullptr; // signal connections whose handler is on this node
 };

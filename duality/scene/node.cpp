@@ -87,6 +87,8 @@ Node *Node::getNodeChecked(const char *path, const TypeInfo &type) const
 Node::~Node()
 {
     SignalBase::disconnectIncoming(*this); // no signal may call this node any more
+    if (tweenRefs_)
+        tweensOnDestroy(); // nor any tween step
     // Children are owned elsewhere: unlink them rather than destroy them.
     while (firstChild_)
         removeChild(*firstChild_);
@@ -192,5 +194,7 @@ void Node::exitTree()
         child.exitTree();
     onExitTree(); // after the children, while still inside the tree
     engineExitTree();
+    if (tweenRefs_)
+        tweensOnExit(); // the tweens it owns stop
     tree_ = nullptr;
 }
