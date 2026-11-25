@@ -36,7 +36,9 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
 - **No libnds outside `duality/platform/nds/`.** `core/` and `nodes/` must compile on the PC; the
   test build enforces this. `core/math/intrinsics.h` is the single `#if defined(__NDS__)` switch.
 - **DMA from CPU-written memory needs `DC_FlushRange` first** (melonDS doesn't emulate the cache,
-  so this bug only appears on hardware). Never write VRAM 8 bits at a time.
+  so this bug only appears on hardware). DMA can't read DTCM, where the stack is: build data for
+  VRAM in static or main-RAM buffers (`copyToVram` falls back to a CPU copy). Never write VRAM 8
+  bits at a time.
 - **No heap allocation during gameplay**; bump allocators and pools, with clear panics when full.
 - **All gameplay maths in fixed point** (`fx12`), never `float`: it's fast on the DS and makes PC
   tests bit-exact predictions of DS behaviour.
@@ -75,6 +77,8 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
 - **Menus are `Control` / `Button` nodes** (`nodes/gui/`): a Label child for the text, a child named
   `focus` shown while focused; connect `pressed` in the scene file. Game input goes through actions
   (`input::pressed("jump")`, the game's `input.json`; built-in `ui_*`), not raw buttons.
+- **Text entry is the `Keyboard` node** (`nodes/gui/keyboard.h`, docs/keyboard.html): one generated
+  image on the bottom screen, not libnds's keyboard.
 - **Save data is a `DL_SAVE` struct** (`save/save.h`, docs/save-data.html): a global, loaded once at
   start-up, stored at quiet moments (it blocks); results, never panics, when there's no SD card.
 - **Animate with tweens** (`nodes/tree/tween.h`, Godot's API: `createTween().tweenProperty(node,

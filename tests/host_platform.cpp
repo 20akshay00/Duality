@@ -89,6 +89,13 @@ int uploadImageTiles(Screen screen, const uint8_t *, int count)
 }
 
 void freeImageTiles(Screen screen, int) { host_platform::counters().imageFrees[int(screen)]++; }
+void writeImageTiles(Screen screen, int at, const uint8_t *tiles, int count)
+{
+    auto &c = host_platform::counters();
+    c.imageWrites[int(screen)] += count;
+    for (int i = 0; i < count * 64; i++) // kept for tests that look at the pixels
+        c.imageTileBytes[size_t(at) * 64 + size_t(i)] = tiles[i];
+}
 void setBgExtPalette(Screen, int, int, const uint16_t *, int) {}
 
 void initAudio(const uint8_t *, uint32_t) { host_platform::counters().audio.push_back("init"); }

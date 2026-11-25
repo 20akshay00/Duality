@@ -8,6 +8,7 @@
 #include "duality/nodes/2d/background2d.h"
 #include "duality/nodes/2d/label.h"
 #include "duality/nodes/2d/sprite2d.h"
+#include "duality/nodes/gui/keyboard.h"
 
 #include <initializer_list>
 #include <algorithm>
@@ -49,6 +50,7 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
     count_ = 0;
     labelCount_ = 0;
     backgroundCount_ = 0;
+    keyboardCount_ = 0;
     treeOrder_ = 0;
     collect(root);
     stats_.collected = count_;
@@ -90,6 +92,12 @@ void Renderer::collect(const Node &node)
         DL_ASSERT(backgroundCount_ < MAX_BACKGROUNDS, "more than %d Background2D nodes in the tree", MAX_BACKGROUNDS);
         if (background->isVisibleInTree() && background->texture())
             backgrounds_[backgroundCount_++] = background;
+    }
+    if (const Keyboard *keyboard = node.as<Keyboard>())
+    {
+        DL_ASSERT(keyboardCount_ < MAX_KEYBOARDS, "more than %d Keyboard nodes in the tree", MAX_KEYBOARDS);
+        if (keyboard->isVisibleInTree() && keyboard->drawn())
+            keyboards_[keyboardCount_++] = keyboard;
     }
     if (const Sprite2D *sprite = node.as<Sprite2D>())
     {
@@ -231,17 +239,41 @@ void Renderer::buildImages(Screen screen, const ScreenLayout &layout, ScreenStat
             iy = y;
         }
 
-        const Texture *t = shown ? shown->texture() : nullptr;
-        const int ox = t ? -ix : 0, oy = t ? -iy : 0;
+        // A Keyboard on this layer (bottom screen only) wins over the backgrounds.
+        const Keyboard *keyboard = nullptr;
+        if (screen == Screen::Bottom)
+            for (int i = 0; i < keyboardCount_; i++)
+            {
+                const Keyboard &k = *keyboards_[i];
+                if (int(k.layer) != layer)
+                    continue;
+                const Vec2 corner = k.globalPosition() - k.size / 2;
+                keyboard = &k;
+                ix = corner.x.roundToInt();
+                iy = corner.y.roundToInt() - layout.worldTop[s];
+            }
+
+        const Texture *t = shown && !keyboard ? shown->texture() : nullptr;
+        const int ox = t || keyboard ? -ix : 0, oy = t || keyboard ? -iy : 0;
         const int col0 = ox >> 3, row0 = oy >> 3;
-        const ImageKey key{t, col0, row0, t ? t->tiles(screen).value : -1, t ? t->paletteSlot(screen) : -1};
+        ImageKey key{t, 0, col0, row0, t ? t->tiles(screen).value : -1, t ? t->paletteSlot(screen) : -1};
+        if (keyboard)
+            key = ImageKey{keyboard, keyboard->version(), col0, row0, -1, -1};
         if (key != imageKeys_[s][layer])
         {
             imageKeys_[s][layer] = key;
             imageVersions_[s][layer]++;
             map = ImageMap{};
-            if (t)
-                fillImage(*t, screen, col0, row0, map);
+            if (keyboard) // its cells are hardware entries already
+                fillCells(keyboard->cells(), keyboard->cellCols(), keyboard->cellRows(), 0, col0, row0, map);
+            else if (t)
+            {
+                // A map entry plus `add` is the hardware entry: the tile number moves to the
+                // texture's run in the pool (map tile numbers are 1-based; the sum stays below
+                // 1024), the flip bits stay, and the palette goes into bits 12-15.
+                const uint16_t add = uint16_t((t->tiles(screen).value - 1) | (t->paletteSlot(screen) << 12));
+                fillCells(t->data()->map, (t->width() + 7) / 8, (t->height() + 7) / 8, add, col0, row0, map);
+            }
         }
         out.images[layer].version = imageVersions_[s][layer];
         out.images[layer].scrollX = uint8_t(ox & 7);
@@ -249,14 +281,9 @@ void Renderer::buildImages(Screen screen, const ScreenLayout &layout, ScreenStat
     }
 }
 
-void Renderer::fillImage(const Texture &t, Screen screen, int col0, int row0, ImageMap &map)
+void Renderer::fillCells(const uint16_t *cells, int cellsWide, int cellsHigh, uint16_t add, int col0, int row0,
+                         ImageMap &map)
 {
-    const uint16_t *cells = t.data()->map;
-    const int cellsWide = (t.width() + 7) / 8, cellsHigh = (t.height() + 7) / 8;
-    // A map entry plus `add` is the hardware entry: the tile number moves to the
-    // texture's run in the pool (map tile numbers are 1-based; the sum stays below
-    // 1024), the flip bits stay, and the palette goes into bits 12-15.
-    const uint16_t add = uint16_t((t.tiles(screen).value - 1) | (t.paletteSlot(screen) << 12));
     for (int r = 0; r < IMAGE_ROWS; r++)
     {
         const int row = row0 + r;

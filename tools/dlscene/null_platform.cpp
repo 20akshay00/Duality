@@ -43,6 +43,7 @@ void uploadBgTiles(Screen, BgLayer, int, const uint8_t *, int) {}
 void setBgPalette(Screen, int, int, const uint16_t *, int) {}
 int uploadImageTiles(Screen, const uint8_t *, int) { return 1; }
 void freeImageTiles(Screen, int) {}
+void writeImageTiles(Screen, int, const uint8_t *, int) {}
 void setBgExtPalette(Screen, int, int, const uint16_t *, int) {}
 void initAudio(const uint8_t *, uint32_t) {}
 int playEffect(int, int, int, bool) { return 0; }

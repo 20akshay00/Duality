@@ -1,7 +1,7 @@
 {
   // The title screen (step 8e): the logo drops in on the top screen and an apple
   // bobs over it (tweens, in Title::ready); two Buttons on the bottom screen.
-  // A button's text is a Label child; its "focus" child (two apples) shows only
+  // Name opens the keyboard (scenes/name.scene.json). A button's text is a Label child; its "focus" child (two apples) shows only
   // while it has the focus. The d-pad moves the focus, A or Start presses; a tap
   // presses too. Play closes an iris on the Play button into the game.
   "nodes": [
@@ -41,12 +41,23 @@
     { "name": "right", "type": "Sprite2D", "parent": "credits/focus",
       "props": { "texture": "fruit", "screens": "Bottom", "position": [40, 0] } },
 
+    { "name": "name", "type": "Button", "parent": ".",
+      "props": { "position": [128, 392], "size": [96, 20], "pressSound": "fruit/catch" } },
+    { "name": "text", "type": "Label", "parent": "name",
+      "props": { "text": "Name", "position": [0, -7], "align": "Center" } },
+    { "name": "focus", "type": "Node2D", "parent": "name" },
+    { "name": "left", "type": "Sprite2D", "parent": "name/focus",
+      "props": { "texture": "fruit", "screens": "Bottom", "position": [-40, 0] } },
+    { "name": "right", "type": "Sprite2D", "parent": "name/focus",
+      "props": { "texture": "fruit", "screens": "Bottom", "position": [40, 0] } },
+
     { "name": "hint", "type": "Label", "parent": ".",
-      "props": { "text": "D-pad and A, or tap", "position": [128, 426], "align": "Center",
+      "props": { "text": "D-pad and A, or tap", "position": [128, 430], "align": "Center",
                  "font": "ark10", "color": "#b0b8c8" } }
   ],
   "connections": [
     { "from": "play", "signal": "pressed", "to": ".", "method": "onPlay" },
-    { "from": "credits", "signal": "pressed", "to": ".", "method": "onCredits" }
+    { "from": "credits", "signal": "pressed", "to": ".", "method": "onCredits" },
+    { "from": "name", "signal": "pressed", "to": ".", "method": "onName" }
   ]
 }

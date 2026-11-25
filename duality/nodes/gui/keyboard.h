@@ -1,0 +1,109 @@
+// Keyboard: text entry on the touch screen (docs/keyboard.html). A Control drawn
+// as one image on an image layer of the bottom screen: the engine generates the
+// picture when it enters the tree (render/keyboard_art.h), from its colours and font.
+//
+//     { "name": "keyboard", "type": "Keyboard", "parent": ".",
+//       "props": { "position": [128, 400], "label": "name", "maxLength": 12, "autofocus": true } }
+//     "connections": [ { "from": "keyboard", "signal": "submitted", "to": ".", "method": "onName" } ]
+//
+//   position     the image's centre, like every Control (the default image is 256 x 96)
+//   layer        Front (BG2) or Back (BG3); on that layer it wins over a Background2D
+//   font         the keys' font (default ark10); keyColor, textColor, backColor
+//   text         what has been typed; maxLength at most MAX_LENGTH
+//   label        an optional Label showing the text and a cursor ("_")
+//   clickSound   an effect per key
+//   signals      textChanged, submitted (OK or Start), cancelled (B with no text)
+//
+// Input: a tap types the key under the stylus when it lifts on the same key; the
+// d-pad moves between keys (leaving the keyboard past its edge, to the nearest other
+// control); A types the highlighted key; B deletes (cancels when empty); Start
+// submits; L is Shift. Shift gives one capital, twice caps lock, thrice lower case.
+// The highlighted (or pressed) key is drawn with a second, brighter palette: its
+// cells change palette, not tiles.
+
+#pragma once
+
+#include "duality/core/color.h"
+#include "duality/nodes/2d/background2d.h" // ImageLayer's names
+#include "duality/nodes/gui/control.h"
+#include "duality/nodes/object/node_ref.h"
+#include "duality/nodes/object/signal.h"
+#include "duality/render/keyboard_art.h"
+
+#include <cstdint>
+
+class Font;
+class Label;
+struct SoundEntry;
+
+class Keyboard : public Control
+{
+    DL_NODE(Keyboard, Control)
+
+public:
+    static constexpr int MAX_LENGTH = 46; // a Label shows 47 characters: the text and the cursor
+
+    ImageLayer layer = ImageLayer::Front;
+    const Font *font = nullptr; // nullptr: ark10
+    Color keyColor = Color::rgb(7, 11, 17);
+    Color textColor = Color::rgb(31, 31, 31);
+    Color backColor = Color::rgb(3, 4, 7);
+    int maxLength = 16;
+    NodeRef<Label> label;
+    const SoundEntry *clickSound = nullptr;
+    Signal<> textChanged, submitted, cancelled;
+
+    Keyboard();
+
+    const char *text() const { return text_; }
+    void setText(const char *text); // cut to maxLength; emits nothing
+
+    keyboard_art::Page page() const { return keyboard_art::Page(page_); }
+    int highlightedKey() const { return focusKey_; }
+    // Do what a key does, as a tap would (typing, Shift, Del, OK ...).
+    void pressKey(int key);
+
+    // For the renderer: the image's cells as hardware map entries (tile and palette),
+    // cellCols() x cellRows(), and a number that changes whenever they do.
+    const uint16_t *cells() const { return cells_[0]; }
+    int cellCols() const { return layout_->cols; }
+    int cellRows() const { return layout_->rows; }
+    uint32_t version() const { return version_; }
+    bool drawn() const { return firstTile_ > 0; }
+    const keyboard_art::Layout &layout() const { return *layout_; }
+
+    // The key under a world point, or -1.
+    int keyAt(Vec2 world) const;
+
+protected:
+    void engineEnterTree() override;
+    void engineExitTree() override;
+    void engineProcess() override;
+    void engineFocusChanged(bool focused, bool byNavigation) override;
+    void engineTouchPressed(Vec2 at) override;
+    void engineTouchReleased(Vec2 at, bool inside) override;
+    void engineAccept() override;
+    bool engineNavigate(Vec2 direction) override;
+
+private:
+    static constexpr int MAX_COLS = 32, MAX_ROWS = 24;
+
+    void type(char c);
+    void backspace();
+    void changed(); // the text changed: label, signal
+    void rebuild(); // the cells, for the page and highlight
+    void showText();
+
+    const keyboard_art::Layout *layout_;
+    keyboard_art::Plan plan_;
+    char text_[MAX_LENGTH + 1] = "";
+    uint8_t page_ = 0;
+    bool capsLock_ = false;
+    int focusKey_ = 0;
+    int pressedKey_ = -1;
+    int firstTile_ = 0;          // the run in the bottom screen's image tile pool; 0: not drawn
+    int slots_[2] = {-1, -1};    // extended palettes: normal, highlight
+    uint16_t palettes_[2][keyboard_art::COLOURS];
+    uint16_t cells_[MAX_ROWS][MAX_COLS] = {};
+    uint32_t version_ = 0;
+};

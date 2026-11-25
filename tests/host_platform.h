@@ -16,6 +16,8 @@ struct Counters
     int liveTiles[2] = {0, 0}; // uploads - frees
     int imageTiles[2] = {0, 0}; // image-layer tiles uploaded
     int imageFrees[2] = {0, 0}; // image-layer runs freed
+    int imageWrites[2] = {0, 0}; // tiles written into reserved runs (writeImageTiles)
+    std::map<size_t, uint8_t> imageTileBytes; // what writeImageTiles wrote: byte (tile * 64 + i)
     // Audio calls, in order: "init", "effect 5 255 1024", "music 1 loop", "stop", "volume 512".
     std::vector<std::string> audio;
     // What the fake reports as playing (tests set these).

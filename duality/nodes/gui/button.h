@@ -38,6 +38,6 @@ public:
 
 protected:
     void engineFocusChanged(bool focused, bool byNavigation) override;
-    void engineTouchReleased(bool inside) override;
+    void engineTouchReleased(Vec2 at, bool inside) override;
     void engineAccept() override { press(); }
 };

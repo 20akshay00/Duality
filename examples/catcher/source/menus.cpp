@@ -3,6 +3,7 @@
 //
 //   scenes/title.scene.json     the logo (dropped in by a tween), Play and Credits
 //   scenes/credits.scene.json   who made the sounds and the font; Back
+//   scenes/name.scene.json      the on-screen keyboard for the name kept with the best score
 //
 // Play closes an iris on the Play button into the game; Credits and Back wipe
 // across. B (ui_cancel) also leaves the credits.
@@ -13,6 +14,7 @@
 #include "duality/nodes/2d/node2d.h"
 #include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/gui/button.h"
+#include "duality/nodes/gui/keyboard.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/tween.h"
 
@@ -44,7 +46,7 @@ public:
             loaded = true;
         }
         if (progress.games > 0)
-            record->format("Best %d   Games %d", progress.best, progress.games);
+            record->format("Best %d by %s   Games %d", progress.best, progress.name, progress.games);
         else
             record->setText(save::available() ? "" : "(no SD card: scores aren't saved)");
 
@@ -60,10 +62,47 @@ public:
 
     void onPlay() { app::tree().changeScene("catcher", Transition::iris(40, play->globalPosition())); }
     void onCredits() { app::tree().changeScene("credits", Transition::wipe(24, Side::Right)); }
+    void onName() { app::tree().changeScene("name", Transition::fade(15)); }
 };
 
 DL_TYPE(Title, DL_FIELD(logo), DL_FIELD(apple), DL_FIELD(play), DL_FIELD(record), DL_METHOD(onPlay),
-        DL_METHOD(onCredits));
+        DL_METHOD(onCredits), DL_METHOD(onName));
+
+// The name kept with the best score, typed on the on-screen keyboard (docs/keyboard.html).
+class NameEntry : public Node2D
+{
+    DL_NODE(NameEntry, Node2D)
+
+public:
+    NodeRef<Keyboard> keyboard;
+
+    void ready() override
+    {
+        setCatcherLook();
+        keyboard->setText(progress.name);
+    }
+
+    void onSubmitted()
+    {
+        if (keyboard->text()[0])
+        {
+            // At most 12 characters (the keyboard's maxLength), always terminated.
+            const char *typed = keyboard->text();
+            size_t n = 0;
+            for (; typed[n] && n < sizeof progress.name - 1; n++)
+                progress.name[n] = typed[n];
+            progress.name[n] = '\0';
+            save::store(progress);
+        }
+        leave();
+    }
+    void onCancelled() { leave(); }
+
+private:
+    void leave() { app::tree().changeScene("title", Transition::fade(15)); }
+};
+
+DL_TYPE(NameEntry, DL_FIELD(keyboard), DL_METHOD(onSubmitted), DL_METHOD(onCancelled));
 
 class Credits : public Node2D
 {

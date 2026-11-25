@@ -1058,6 +1058,36 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     close their files, so nothing is lost. libnds master (Nov 2026) runs FIFO messages on a
     thread; remove the workaround when a BlocksDS release has it.
 
+## Phase 10: on-screen keyboard
+
+> Designed 2026-11-25 (the user asked why not libnds's: ours costs the same, one background image,
+> and fits the engine's layers, the PC host and the GUI); walkthrough with a working keyboard and the
+> requirements for custom art: [docs/keyboard.html](keyboard.html).
+
+- **One image** on an image layer of the bottom screen; keys on the 8x8 grid, so border pieces are
+  shared tiles; pages are maps; the highlighted key's cells use a second, brighter extended
+  palette. A tap is a cell lookup.
+- **Default generated at run time** (`render/keyboard_art.*`): a layout table (43 keys, 3 pages),
+  a font, three colours. `plan` counts the tiles from glyph boxes (labels repeated across pages
+  share tiles: 240 for the default); `draw` makes them a key at a time into the image tile pool
+  (`platform::uploadImageTiles(screen, nullptr, n)` reserves, `writeImageTiles` fills).
+- **`Keyboard : Control`** (`nodes/gui/keyboard.*`): text, `maxLength`, an optional Label, colours,
+  `clickSound`; `textChanged`, `submitted`, `cancelled`. Taps (on release, same key), d-pad
+  between keys (the GUI's rule; past the edge the focus leaves), A types, B deletes / cancels,
+  Start submits, L is Shift (one capital, caps lock, off). New `Control` hooks for it:
+  `engineTouchPressed(at)`, `engineTouchReleased(at, inside)`, `engineNavigate(direction)`.
+- **Renderer:** a Keyboard on an image layer (bottom screen) wins over Background2Ds there; its
+  cells are hardware entries already (`fillCells`).
+- **Built in 10a:** all of the above; Catcher's title has a Name button opening
+  `name.scene.json` (the name is saved with the best score: "Best 5 by PLAYER"). Checked on DS
+  (melonDS) and PC with scripted input. Generation measured in melonDS: 44 ms at first, 9 ms
+  after drawing each key once into a buffer, counting text cells from glyph boxes, hashing
+  labels, and keeping the tile buffer in main RAM. Found on the way: the DS's `copyToVram` used
+  DMA from the stack, which is in DTCM, where DMA can't read (tiles came out blank; the PC was
+  fine): it now copies such sources with the CPU. 236 PC tests.
+- **Steps:** 10a done; 10b custom art (Aseprite: tags for pages, slices for keys; converter checks),
+  typing with the PC's keyboard.
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.
@@ -1096,6 +1126,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 8e | Input actions (`ui_*`, `input.json`); `Control` (focus, touch) and `Button`; Catcher's title and credits scenes | Title -> game with an iris on Play, on DS and PC. Done: 218 PC tests |
 | 9a | Save data: `DL_SAVE` struct, record format with CRC-32, version rules, tmp/rename/backup sequence, PC backend | Tests on round trips, changed structs, a power cut after every step, corrupt files; a PC save loads. Done: 227 PC tests |
 | 9b | DS/DSi backend (`fatInitDefault`, `/data/NAME/`), no-storage path; Catcher's best score on its title | Best score survives a restart on PC, melonDS and a DSi; runs without an SD card. Done in melonDS (DLDI) and PC; DSi hardware to check |
+| 10a | On-screen keyboard: generated default, `Keyboard` node, Catcher's name entry | Typing by tap and d-pad on DS and PC. Done: 236 PC tests |
+| 10b | Custom keyboard art (Aseprite tags and slices), PC keyboard typing | A custom keyboard from a test `.aseprite`; tests on the rules |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
 | later | Code hot reload (game code as a shared library in the PC host), `Camera2D`, tilemaps, 4bpp, scene instancing, handles | As needed |
 
@@ -1112,7 +1144,7 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
 | Input | Lid (`KEY_LID`; libnds sleeps a few frames after closing) | No | Next: paused / resumed notifications; no sleep during a store (TODO below) |
 | Input | Microphone (`soundMicRecord`; 12-bit DS, 16-bit DSi) | No | Later: a loudness level (TODO below) |
 | Input | DSi power button (`setPowerButtonCB`, ARM7 only; default: soft reset) | No | Later: a last chance to store a save; needs ARM7 code |
-| Input | Software keyboard (`keyboardDemoInit`, BG3 of the sub screen) | No | **Next: our own `Keyboard` node** built from `Control` / `Button` / `Label` (looks like the game, works in the PC host, keeps BG3 free); `LineEdit`-style text entry for a save's player name. libnds's keyboard would take BG3 and its own font |
+| Input | Software keyboard (`keyboardDemoInit`, BG3 of the sub screen) | 10a: `Keyboard` | **Built (10a; 10b: custom art): our own `Keyboard` node**, [docs/keyboard.html](keyboard.html): one background image (keys on the tile grid; pages as maps; highlight as a palette swap), a default generated at run time, custom art as Aseprite with a slice per key. Same cost as libnds's, PC host too, a `Control` |
 | System | Clock (`time()`, `localtime`; RTC on the ARM7) | No | Next (cheap): `os::` date and time (daily events, "last played") |
 | System | Firmware settings (`readUserSettings`: name, birthday, language, favourite colour) | No | Next (cheap): default player name; language for later localisation |
 | System | Battery level (`getBatteryLevel`; DSi 15 levels), backlight (`systemSetBacklightLevel`) | No | Later: a battery icon if a game wants one |
@@ -1160,6 +1192,10 @@ discussion before it's built.
   the fixed step (durations in frames, fixed-point easing). Open questions: how a tween refers
   to a property (likely through the registry's property reflection, 1d), storage (a pool), and
   what happens when its target node is freed.
+- **Configuration warnings (noted 2026-11-25).** Godot's `_get_configuration_warnings()`: a node
+  type lists what's wrong with its setup, shown in the editor (and, until there is one, printed
+  by dlscene when it converts a scene). First case: a `Keyboard` with no `label`, so the player
+  can't see what they type. Others: a `Button` with no Label child, an `Area2D` with no shape.
 - **The other inputs (noted 2026-11-25).** Buttons and the stylus are done (`core/input/`). Still
   to expose, through the same per-frame `input::` queries and the platform layer:
   - **Microphone**: a level (loudness) for blowing / shouting games, maybe raw samples later.

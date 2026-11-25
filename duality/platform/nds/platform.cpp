@@ -167,8 +167,19 @@ SpriteSize spriteSize(int width, int height)
 // directly and doesn't see the ARM9 data cache, so the source must be flushed
 // first or real hardware copies stale bytes. (melonDS doesn't emulate the
 // cache, so skipping this would look fine in the emulator.)
+// DMA can't read the TCMs either, and the stack is in DTCM: data built in a local
+// buffer (the Keyboard's tiles) is copied by the CPU instead, 16 bits at a time
+// (VRAM ignores 8-bit writes; the source may be unaligned).
 void copyToVram(const void *source, void *vram, uint32_t bytes)
 {
+    if (!memBufferIsInMainRam(source, bytes))
+    {
+        const uint8_t *s = static_cast<const uint8_t *>(source);
+        volatile uint16_t *d = static_cast<volatile uint16_t *>(vram);
+        for (uint32_t i = 0; i + 1 < bytes; i += 2)
+            d[i / 2] = uint16_t(s[i] | s[i + 1] << 8);
+        return;
+    }
     DC_FlushRange(source, bytes);
     dmaCopy(source, vram, bytes);
 }
@@ -406,9 +417,15 @@ int uploadImageTiles(Screen screen, const uint8_t *tiles, int count)
     const int first = imageVram[int(screen)].allocate(count);
     DL_ASSERT(first >= 0, "image tiles full (%s screen): can't fit %d tiles (%d of %d in use)",
               screen == Screen::Top ? "top" : "bottom", count, imageVram[int(screen)].used(), IMAGE_TILES);
-    uint8_t *vram = reinterpret_cast<uint8_t *>(bgGetGfxPtr(imageIds[int(screen)][0]));
-    copyToVram(tiles, vram + first * IMAGE_TILE_BYTES, uint32_t(count * IMAGE_TILE_BYTES));
+    if (tiles)
+        writeImageTiles(screen, first, tiles, count);
     return first;
+}
+
+void writeImageTiles(Screen screen, int at, const uint8_t *tiles, int count)
+{
+    uint8_t *vram = reinterpret_cast<uint8_t *>(bgGetGfxPtr(imageIds[int(screen)][0]));
+    copyToVram(tiles, vram + at * IMAGE_TILE_BYTES, uint32_t(count * IMAGE_TILE_BYTES));
 }
 
 void freeImageTiles(Screen screen, int first)

@@ -74,8 +74,12 @@ protected:
 
     // For GUI node types (Button), called by the GUI pass:
     virtual void engineFocusChanged(bool /*focused*/, bool /*byNavigation*/) {} // byNavigation: the d-pad moved it
-    virtual void engineTouchReleased(bool /*inside*/) {} // the stylus lifted after a tap on this control
-    virtual void engineAccept() {}                   // ui_accept while focused
+    virtual void engineTouchPressed(Vec2 /*at*/) {}                // the stylus came down on it (world point)
+    virtual void engineTouchReleased(Vec2 /*at*/, bool /*inside*/) {} // and lifted (inside: still in its box)
+    virtual void engineAccept() {}                                  // ui_accept while focused
+    // A d-pad direction while focused; true if the control used it (a Keyboard moves
+    // between its keys), false to let the GUI move the focus to the next control.
+    virtual bool engineNavigate(Vec2 /*direction*/) { return false; }
 
 private:
     friend class GuiInput;

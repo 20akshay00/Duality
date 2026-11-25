@@ -70,6 +70,7 @@ public:
     constexpr int32_t raw() const { return raw_; }
     constexpr int toInt() const { return raw_ >> Frac; }                    // floors: -1.5 -> -2
     constexpr int roundToInt() const { return (raw_ + ONE / 2) >> Frac; }
+    constexpr int floorToInt() const { return raw_ >> Frac; } // towards minus infinity (C++20: >> of a negative is arithmetic)
 
     // --- Arithmetic ------------------------------------------------------
     // Each operator is written once as op= and reused by the plain op.

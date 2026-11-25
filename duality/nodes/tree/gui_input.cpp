@@ -118,6 +118,7 @@ void GuiInput::update(Node *root, const ScreenLayout &layout)
         {
             if (c->focusMode != FocusMode::None)
                 setFocus(c);
+            c->engineTouchPressed(at);
             c->touched.emit();
         }
     }
@@ -125,7 +126,7 @@ void GuiInput::update(Node *root, const ScreenLayout &layout)
     {
         Control *c = touched_;
         touched_ = nullptr;
-        c->engineTouchReleased(c->isVisibleInTree() && c->hasPoint(at));
+        c->engineTouchReleased(at, c->isVisibleInTree() && c->hasPoint(at));
     }
 
     if (!focus_)
@@ -149,6 +150,8 @@ void GuiInput::update(Node *root, const ScreenLayout &layout)
     for (const auto &m : MOVES)
         if (input::pressed(m.action))
         {
+            if (focus_->engineNavigate(m.direction))
+                break;
             if (Control *next = neighbour(*root, *focus_, m.direction))
                 setFocus(next, true);
             break;

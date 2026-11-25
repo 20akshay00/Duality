@@ -92,8 +92,15 @@ int SoftSpriteEngine::uploadImageTiles(Screen screen, const uint8_t *tiles, int 
     if (first < 0)
         DL_PANIC("image tiles full (%s screen): can't fit %d tiles (%d of %d in use)",
                  screen == Screen::Top ? "top" : "bottom", count, m.imageBlocks.used(), IMAGE_TILES);
-    std::memcpy(m.imageTiles.data() + size_t(first) * IMAGE_TILE_BYTES, tiles, size_t(count) * IMAGE_TILE_BYTES);
+    if (tiles)
+        writeImageTiles(screen, first, tiles, count);
     return first;
+}
+
+void SoftSpriteEngine::writeImageTiles(Screen screen, int at, const uint8_t *tiles, int count)
+{
+    ScreenMemory &m = screens_[int(screen)];
+    std::memcpy(m.imageTiles.data() + size_t(at) * IMAGE_TILE_BYTES, tiles, size_t(count) * IMAGE_TILE_BYTES);
 }
 
 void SoftSpriteEngine::freeImageTiles(Screen screen, int first)

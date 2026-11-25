@@ -30,6 +30,7 @@
 #include <cstdint>
 
 class Background2D;
+class Keyboard;
 class Label;
 class Node;
 class Sprite2D;
@@ -55,6 +56,7 @@ public:
     static constexpr int MAX_COLLECTED = 512; // sprites considered per frame
     static constexpr int MAX_LABELS = 128;    // labels in the tree
     static constexpr int MAX_BACKGROUNDS = 32; // Background2D nodes in the tree
+    static constexpr int MAX_KEYBOARDS = 4;    // Keyboard nodes in the tree
 
     void build(const Node &root, const ScreenLayout &layout, DisplayState &out);
     const RenderStats &stats() const { return stats_; }
@@ -71,12 +73,16 @@ private:
     void collect(const Node &node);
     void buildScreen(Screen screen, const ScreenLayout &layout, ScreenState &out);
     void buildImages(Screen screen, const ScreenLayout &layout, ScreenState &out);
-    static void fillImage(const Texture &t, Screen screen, int col0, int row0, ImageMap &map);
+    // Copy the window of an image's cells (cellsWide x cellsHigh, row by row) that starts
+    // at cell (col0, row0), each non-zero entry plus `add`.
+    static void fillCells(const uint16_t *cells, int cellsWide, int cellsHigh, uint16_t add, int col0, int row0,
+                          ImageMap &map);
 
     // What an image layer's window was built from, to skip rebuilding it.
     struct ImageKey
     {
-        const Texture *texture = nullptr;
+        const void *source = nullptr; // the Texture or the Keyboard
+        uint32_t version = 0;         // a Keyboard's cells change without moving
         int col0 = 0, row0 = 0, tiles = -1, palette = -1; // col0, row0: the window's first cell
         bool operator==(const ImageKey &) const = default;
     };
@@ -90,6 +96,8 @@ private:
     int labelCount_ = 0;
     const Background2D *backgrounds_[MAX_BACKGROUNDS];
     int backgroundCount_ = 0;
+    const Keyboard *keyboards_[MAX_KEYBOARDS];
+    int keyboardCount_ = 0;
     int treeOrder_ = 0;
     RenderStats stats_;
 };

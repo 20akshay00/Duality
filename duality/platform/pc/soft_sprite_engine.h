@@ -53,7 +53,8 @@ public:
     void setBgPalette(Screen screen, int palette, int first, const uint16_t *colors, int count);
 
     // --- Image layers (BG2, BG3) -------------------------------------------------------
-    int uploadImageTiles(Screen screen, const uint8_t *tiles, int count);
+    int uploadImageTiles(Screen screen, const uint8_t *tiles, int count); // tiles nullptr: reserve only
+    void writeImageTiles(Screen screen, int at, const uint8_t *tiles, int count);
     void freeImageTiles(Screen screen, int first);
     void setBgExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count);
     int imageTilesUsed(Screen screen) const; // including the blank tile 0

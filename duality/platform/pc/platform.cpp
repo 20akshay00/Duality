@@ -273,6 +273,10 @@ int uploadImageTiles(Screen screen, const uint8_t *tiles, int count)
 }
 
 void freeImageTiles(Screen screen, int first) { host().engine.freeImageTiles(screen, first); }
+void writeImageTiles(Screen screen, int at, const uint8_t *tiles, int count)
+{
+    host().engine.writeImageTiles(screen, at, tiles, count);
+}
 
 void setBgExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
 {

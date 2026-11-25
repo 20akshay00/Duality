@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>On-screen Keyboard</title>
+<style>
+:root {
+  --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1f24; --muted: #5d6270; --line: #d9d7cf;
+  --accent: #2f5bd3; --warn: #b3261e; --ok: #1f7a3f; --code-bg: #f0efe9;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+    --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+  --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 80px; }
+h1 { font-size: 26px; margin: 8px 0 4px; }
+h2 { font-size: 19px; margin: 40px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3 { font-size: 15px; margin: 16px 0 6px; }
+p { margin: 6px 0 10px; max-width: 80ch; }
+.lead { color: var(--muted); max-width: 82ch; }
+code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; background: var(--code-bg); padding: 1px 4px; border-radius: 3px; }
+pre { background: var(--code-bg); border-radius: 6px; padding: 10px 12px; overflow-x: auto; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.45; margin: 6px 0 10px; }
+pre .c { color: var(--muted); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 8px 0; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; margin: 10px 0 0; }
+nav.toc a { color: var(--accent); text-decoration: none; }
+.small { font-size: 13px; color: var(--muted); }
+.banner { border: 1px solid var(--accent); border-left-width: 5px; border-radius: 6px; padding: 8px 12px; margin: 12px 0; font-size: 14px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+.rec { color: var(--ok); font-weight: 600; }
+.dec td:first-child { font-weight: 600; white-space: nowrap; }
+ul.tight li { margin: 3px 0; }
+button { font: inherit; font-size: 13px; padding: 3px 8px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.on { border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.btns { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0; align-items: center; }
+.ds { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+canvas { image-rendering: pixelated; max-width: 100%; height: auto; border-radius: 4px; touch-action: manipulation; }
+.typed { font-family: ui-monospace, Consolas, monospace; font-size: 16px; padding: 6px 10px; background: #1f3a66; color: #fff; border-radius: 4px; min-width: 260px; }
+.stats { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<main>
+<h1>On-screen keyboard</h1>
+<p class="lead">Text entry on the touch screen (a player's name, a save slot's label): the <code>Keyboard</code> node, how
+it is drawn cheaply, the default look the engine generates, and what a game's own keyboard art must provide.</p>
+<div class="banner"><b>Status: design agreed 2026-11-25; 10a built</b> (the generated default and the
+<code>Keyboard</code> node, on DS and PC; Catcher's name entry). Next: 10b, custom keyboard art (section 5) and
+typing on the PC's keyboard.</div>
+<nav class="toc">
+  <a href="#why">1. Why not libnds's keyboard</a>
+  <a href="#draw">2. How it is drawn</a>
+  <a href="#try">3. Try it</a>
+  <a href="#api">4. The node</a>
+  <a href="#art">5. Your own keyboard art</a>
+  <a href="#decisions">6. Decisions and steps</a>
+</nav>
+
+<h2 id="why">1. Why not libnds's keyboard</h2>
+<p>libnds has one (<code>keyboardDemoInit</code>, <code>keyboardUpdate</code>): a tiled background layer and a touch
+lookup, cheap and ready. It doesn't fit duality because:</p>
+<ul class="tight">
+<li>it takes a background layer, its own tile and map slots and 4-colour graphics, while the engine already owns
+the layers and VRAM (BG0 debug text, BG1 Labels, BG2 / BG3 images); <code>keyboardDemoInit</code> reconfigures the
+video hardware outright;</li>
+<li>it exists only on the DS: the PC host would need a second keyboard anyway;</li>
+<li>it reads the stylus itself, outside the GUI's focus, d-pad navigation and transition mute;</li>
+<li>its look is fixed unless graphics are prepared in its own format.</li>
+</ul>
+<p>Duality's keyboard costs the same as libnds's (one background image, a lookup per tap), runs the same code in the
+PC host, and is a <code>Control</code> like the menus' buttons.</p>
+
+<h2 id="draw">2. How it is drawn</h2>
+<p><b>One image on an image layer</b> (BG2 or BG3 of the bottom screen), never a sprite or Label per key:</p>
+<ul class="tight">
+<li><b>Keys on the tile grid.</b> Each key is a whole number of 8&times;8 tiles (the default: 3&times;2 tiles,
+24&times;16 pixels). A key's border and background tiles are then identical across keys and stored once; only the
+tiles under each key's character differ. The default keyboard's three pages need about 300 distinct tiles of the
+screen's 1023, 19 KB of VRAM (estimated below).</li>
+<li><b>Pages</b> (lower case, upper case, symbols) are three maps over the same tile pool: shift swaps the map (768
+bytes), not the tiles.</li>
+<li><b>The highlight is a palette swap.</b> On an 8bpp layer every map cell names one of 16 extended palettes. The
+keyboard's tiles use palette <i>p</i>; the cells of the focused or pressed key use palette <i>p</i>+1, a brightened
+copy. Moving the focus rewrites a handful of map entries; no tiles, no sprites, any key shape.</li>
+<li><b>A tap is arithmetic</b>: the touch point's cell, then the key that owns the cell (a 32&times;12 table of key
+numbers).</li>
+</ul>
+<p><b>The default look is generated at run time</b> when the keyboard enters the tree: the engine's layout table
+(section 3), a font (<code>ark10</code>), and three colours (keys, characters, background). The tiles are drawn one
+at a time straight into the tile pool, deduplicated as they go, so no 24 KB canvas is needed and the ROM holds no
+picture. Measured in melonDS: 9 ms for the default (1.6 ms to plan, 7.6 ms to draw 240 tiles), once, when
+the scene with the keyboard starts (during its transition, when the screen is covered). A game that wants another look
+supplies art instead (section 5).</p>
+
+<h2 id="try">3. Try it</h2>
+<p>The default keyboard as the engine would generate it (drawn here with the browser's font; on the DS, Ark Pixel).
+Tap keys, or click the keyboard and use the arrow keys, Enter (A) and Backspace (B).</p>
+<div class="panel ds">
+  <div class="typed" id="typed">_</div>
+  <canvas id="kb" width="256" height="96" tabindex="0" aria-label="On-screen keyboard"></canvas>
+  <div class="btns">
+    <button id="grid">Show the tile grid</button>
+    <button id="pal">Show the highlight's palette cells</button>
+    <span class="small" id="pageName"></span>
+  </div>
+  <div class="stats" id="stats"></div>
+</div>
+<table>
+<tr><th>Page</th><th>Rows (key widths in units of 3 tiles; most keys are 1)</th></tr>
+<tr><td>lower</td><td><code>1 2 3 4 5 6 7 8 9 0</code> / <code>q w e r t y u i o p</code> / <code>a s d f g h j k l -</code> /
+<code>[Shift 2] z x c v b n m .</code> / <code>[?123 2] [Space 5] [Del 2] [OK 1]</code></td></tr>
+<tr><td>upper</td><td>the same with capitals (one letter, then back to lower case; Shift twice: caps lock)</td></tr>
+<tr><td>symbols</td><td><code>1 2 3 4 5 6 7 8 9 0</code> / <code>! @ # $ % ^ &amp; * ( )</code> / <code>_ = + [ ] ; : ' " /</code> /
+<code>[abc 2] &lt; &gt; { } \ | ~ ,</code> / <code>[abc 2] [Space 5] [Del 2] [OK 1]</code></td></tr>
+</table>
+
+<h2 id="api">4. The node</h2>
+<pre>{ "name": "keyboard", "type": "Keyboard", "parent": ".",
+  "props": { "position": [128, 400], "label": "name", "maxLength": 12, "text": "PLAYER", "autofocus": true } }
+{ "name": "name", "type": "Label", "parent": ".", "props": { "position": [128, 320], "align": "Center" } }
+
+"connections": [ { "from": "keyboard", "signal": "submitted", "to": ".", "method": "onName" } ]</pre>
+<table>
+<tr><th>Member</th><th>What</th></tr>
+<tr><td><code>Keyboard : Control</code></td><td>Its box is the image; position is the image's centre, as for every
+<code>Control</code>; on the bottom screen.</td></tr>
+<tr><td><code>texture</code></td><td>Custom keyboard art (section 5); unset: the generated default.</td></tr>
+<tr><td><code>layer</code></td><td><code>Front</code> (BG2) or <code>Back</code> (BG3), as <code>Background2D</code>;
+on its layer it wins over a <code>Background2D</code>.</td></tr>
+<tr><td><code>font</code></td><td>The keys' font (default <code>ark10</code>).</td></tr>
+<tr><td><code>keyColor</code>, <code>textColor</code>, <code>backColor</code></td><td>The generated default's colours.</td></tr>
+<tr><td><code>text</code>, <code>maxLength</code></td><td>What has been typed (at most <code>maxLength</code>, &le; 46
+characters: a Label shows 47, the text and the cursor).</td></tr>
+<tr><td><code>label</code></td><td>An optional Label that shows <code>text</code> with a cursor (<code>_</code>).</td></tr>
+<tr><td><code>clickSound</code></td><td>An effect per key press.</td></tr>
+<tr><td>signals</td><td><code>textChanged</code>, <code>submitted</code> (OK or Start), <code>cancelled</code> (B on
+empty text).</td></tr>
+</table>
+<p>Input: a tap types the key under the stylus when it lifts inside the same key (as a Button); the d-pad moves the
+highlighted key (the GUI's nearest-key rule, within the keyboard; past its edge the focus moves on to the nearest
+other control); A types it; B deletes; Start submits; L is Shift. During a transition's "out" it hears nothing.
+(10b: in the PC host the computer's keyboard types too.)</p>
+
+<h2 id="art">5. Your own keyboard art</h2>
+<p>Any look, any layout, drawn in Aseprite. The requirements:</p>
+<ol class="tight">
+<li><b>An Aseprite file</b> under <code>art/</code>, at most 256&times;192 pixels, 255 colours or fewer (the image
+is 8bpp). PNG can't be used: it can't name keys.</li>
+<li><b>One frame per page</b>, tagged <code>lower</code> (required), <code>upper</code> and <code>symbols</code>
+(optional). Without <code>upper</code>, Shift isn't offered; without <code>symbols</code>, the symbols key isn't.</li>
+<li><b>One slice per key</b> (Aseprite's slice tool), its name saying what the key does on each page, separated by
+spaces: <code>q Q 1</code> types q, Q or 1 on the lower, upper and symbols page; a single character means the same on
+every page. Special keys by name: <code>shift</code>, <code>symbols</code> (to the symbols page and back),
+<code>space</code>, <code>backspace</code>, <code>enter</code>. A key absent on a page: <code>-</code> in that place.</li>
+<li><b>Slices on the 8&times;8 grid</b>: x, y, width and height multiples of 8, not overlapping. The highlight
+recolours whole cells, and the tap lookup is per cell. The converter rejects other slices with the key's name and
+the nearest legal rectangle.</li>
+<li><b>Mind the tile budget</b>: all pages together share the bottom screen's 1023 image tiles with any other
+background shown there. The converter prints the count. Drawing keys alike (same border, same background) keeps it
+low: only the parts that differ cost tiles.</li>
+<li><b>Nothing to draw for the highlight</b>: the engine makes it from your palette, each colour 3/8 of the way
+to white, in the next extended palette (section 2). Keep a key's colours away from pure white if the highlight
+should show on them.</li>
+</ol>
+<pre><span class="c">// art/ui/keyboard.aseprite: frames tagged lower / upper / symbols; slices "q Q 1", "shift", "space", ...</span>
+{ "name": "keyboard", "type": "Keyboard", "props": { "texture": "ui/keyboard", "position": [0, 352] } }</pre>
+<p>The art converter reads the slices into the texture (a key table beside the tiles and maps), so the keyboard needs
+no second file, and every rule above is checked at build time with a message naming the file and the key.</p>
+
+<h2 id="decisions">6. Decisions and steps</h2>
+<table class="dec">
+<tr><th>Question</th><th>Recommendation</th><th>Why, and the alternative</th></tr>
+<tr><td>Whose keyboard</td><td class="rec">Our own (decided)</td><td>Section 1.</td></tr>
+<tr><td>Drawing</td><td class="rec">One image; pages as maps; highlight as palette cells</td><td>Same cost as libnds's;
+any key shape. Sprites per key would hit the 128-sprite limit and VRAM.</td></tr>
+<tr><td>Default look</td><td class="rec">Generated at run time, colours as properties</td><td>No ROM cost, no art to
+draw, colours per game. Alternative: generated at build time into art.cpp (a fixed look, ~15 KB of ROM).</td></tr>
+<tr><td>Custom art</td><td class="rec">Aseprite: tags for pages, slices for keys</td><td>Everything in the file the
+artist edits. Alternative: a JSON layout beside a PNG (two files to keep in step).</td></tr>
+<tr><td>Highlight in custom art</td><td class="rec">The engine brightens the palette</td><td>Works for any art with no
+extra drawing. A hand-drawn highlight (per-key frames) could come later.</td></tr>
+<tr><td>Text</td><td class="rec">The keyboard holds it and shows it in a Label</td><td>One node for the common case.
+A separate <code>LineEdit</code> (several fields, one keyboard) later if a game needs it.</td></tr>
+</table>
+<h3>Steps</h3>
+<table>
+<tr><th>Step</th><th>Delivers</th><th>Done when</th></tr>
+<tr><td>10a</td><td>Image layers with a per-node map (pages, palette cells) and tiles produced at run time; the
+generated default; <code>Keyboard</code> (taps, d-pad, A / B / Start / L, text, Label, signals)</td><td>Tests on the
+layout, the lookup, typing and focus; Catcher asks for a name for its best score, on DS and PC</td></tr>
+<tr><td>10b</td><td>Custom art: slices and tags in the art converter, its checks; the PC keyboard types</td><td>A
+custom keyboard from a test <code>.aseprite</code>; tests on every rule of section 5</td></tr>
+</table>
+</main>
+
+<script>
+(() => {
+  // The default layout: rows of [label per page, width in units]; a unit is 3x2 tiles (24x16 px).
+  const U = 24, H = 16, X0 = 8, Y0 = 8;
+  const K = (lower, upper, sym, w = 1) => ({ p: [lower, upper, sym], w });
+  const S = (name, w, lbl) => ({ special: name, w, lbl });
+  const rows = [
+    '1234567890'.split('').map(c => K(c, c, c)),
+    [...'qwertyuiop'].map((c, i) => K(c, c.toUpperCase(), '!@#$%^&*()'[i])),
+    [...'asdfghjkl-'].map((c, i) => K(c, c === '-' ? '-' : c.toUpperCase(), '_=+[];:\'"/'[i])),
+    [S('shift', 2, ['Shift', 'Shift', 'abc'])].concat([...'zxcvbnm.'].map((c, i) => K(c, c === '.' ? '.' : c.toUpperCase(), '<>{}\\|~,'[i]))),
+    [S('symbols', 2, ['?123', '?123', 'abc']), S('space', 5, ['Space', 'Space', 'Space']), S('backspace', 2, ['Del', 'Del', 'Del']), S('enter', 1, ['OK', 'OK', 'OK'])],
+  ];
+  const keys = [];
+  rows.forEach((row, r) => { let u = 0; for (const k of row) { keys.push({ ...k, x: X0 + u * U, y: Y0 + r * H, wpx: k.w * U, hpx: H }); u += k.w; } });
+
+  const cv = document.getElementById('kb'), ctx = cv.getContext('2d');
+  const SCALE = 3; cv.width = 256 * SCALE; cv.height = 96 * SCALE; cv.style.width = Math.min(768, 256 * SCALE) + 'px';
+  let page = 0, focus = 11, text = 'PLAYER', showGrid = false, showPal = false, pressed = -1;
+  const PAL = { back: '#18243a', key: '#3a5a8c', keyHi: '#6f93cc', edge: '#0d1626', edgeHi: '#2a3f66', ink: '#ffffff', inkHi: '#ffffff' };
+
+  function label(k) {
+    if (k.special) return k.lbl[page];
+    return k.p[page];
+  }
+  function draw() {
+    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    ctx.fillStyle = PAL.back; ctx.fillRect(0, 0, 256, 96);
+    keys.forEach((k, i) => {
+      const hi = i === focus || i === pressed;
+      ctx.fillStyle = hi ? PAL.edgeHi : PAL.edge; ctx.fillRect(k.x, k.y, k.wpx, k.hpx);
+      ctx.fillStyle = hi ? PAL.keyHi : PAL.key; ctx.fillRect(k.x + 1, k.y + 1, k.wpx - 2, k.hpx - 3);
+      ctx.fillStyle = PAL.ink; ctx.font = '9px ui-monospace, Consolas, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(label(k), k.x + k.wpx / 2, k.y + k.hpx / 2);
+      if (showPal && hi) { ctx.strokeStyle = '#ffcc00'; ctx.lineWidth = 0.6; ctx.strokeRect(k.x + 0.3, k.y + 0.3, k.wpx - 0.6, k.hpx - 0.6); }
+    });
+    if (showGrid) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1 / SCALE;
+      for (let x = 0; x <= 256; x += 8) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 96); ctx.stroke(); }
+      for (let y = 0; y <= 96; y += 8) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke(); }
+    }
+    document.getElementById('typed').textContent = text + '_';
+    document.getElementById('pageName').textContent = 'Page: ' + ['lower', 'upper', 'symbols'][page] + '; highlighted key: ' + label(keys[focus]);
+    stats();
+  }
+  // Distinct tiles if each key is tile-aligned: a key of w units has 3w x 2 tiles; border and background tiles
+  // repeat across keys; the tiles under the label differ per character (about 2 per key, 2-4 for named keys).
+  function stats() {
+    const perPage = keys.reduce((n, k) => n + (k.special ? Math.ceil(k.lbl[0].length / 2) + 1 : 2), 0);
+    const shared = 3 * 2 * 3 + 2; // left / middle / right edge tiles, top and bottom, plus the background
+    const pages = 3, total = shared + perPage * pages;
+    const map = 32 * 12 * 2;
+    document.getElementById('stats').textContent =
+      `${keys.length} keys. Distinct tiles, about: ${shared} shared + ${perPage} per page x ${pages} pages = ${total} of 1023 `
+      + `(${(total * 64 / 1024).toFixed(1)} KB of VRAM). Map per page: ${map} bytes. A palette-swap highlight: ${keys[focus].w * 3 * 2} map entries rewritten.`;
+  }
+  function type(i) {
+    const k = keys[i];
+    if (k.special === 'shift') page = page === 0 ? 1 : page === 1 ? 0 : 0;
+    else if (k.special === 'symbols') page = page === 2 ? 0 : 2;
+    else if (k.special === 'space') text = (text + ' ').slice(0, 12);
+    else if (k.special === 'backspace') text = text.slice(0, -1);
+    else if (k.special === 'enter') { document.getElementById('typed').animate([{ background: '#2e7d32' }, { background: '#1f3a66' }], 500); }
+    else { text = (text + k.p[page]).slice(0, 12); if (page === 1) page = 0; }
+    draw();
+  }
+  function keyAt(x, y) { return keys.findIndex(k => x >= k.x && x < k.x + k.wpx && y >= k.y && y < k.y + k.hpx); }
+  function toLocal(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * 256 / r.width, (e.clientY - r.top) * 96 / r.height]; }
+  cv.addEventListener('pointerdown', e => { const i = keyAt(...toLocal(e)); if (i >= 0) { pressed = i; focus = i; draw(); } });
+  cv.addEventListener('pointerup', e => { const i = keyAt(...toLocal(e)); const was = pressed; pressed = -1; if (i >= 0 && i === was) type(i); else draw(); });
+  // The d-pad: nearest key centre in the direction, scored ahead + 2 * |sideways| (as the GUI pass).
+  function move(dx, dy) {
+    const f = keys[focus], fx = f.x + f.wpx / 2, fy = f.y + f.hpx / 2;
+    let best = -1, score = Infinity;
+    keys.forEach((k, i) => {
+      if (i === focus) return;
+      const ddx = k.x + k.wpx / 2 - fx, ddy = k.y + k.hpx / 2 - fy;
+      const ahead = dx ? ddx * dx : ddy * dy, side = dx ? ddy : ddx;
+      if (ahead <= 0) return;
+      const s = ahead + 2 * Math.abs(side);
+      if (s < score) { score = s; best = i; }
+    });
+    if (best >= 0) { focus = best; draw(); }
+  }
+  cv.addEventListener('keydown', e => {
+    const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (m) { move(...m); e.preventDefault(); }
+    else if (e.key === 'Enter') { type(focus); e.preventDefault(); }
+    else if (e.key === 'Backspace') { text = text.slice(0, -1); draw(); e.preventDefault(); }
+  });
+  document.getElementById('grid').addEventListener('click', e => { showGrid = !showGrid; e.target.classList.toggle('on', showGrid); draw(); });
+  document.getElementById('pal').addEventListener('click', e => { showPal = !showPal; e.target.classList.toggle('on', showPal); draw(); });
+  draw();
+})();
+</script>
+</body>
+</html>
