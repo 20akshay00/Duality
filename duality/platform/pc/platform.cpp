@@ -113,7 +113,7 @@ void drawOverlay(uint32_t *top)
 void drawShapes(uint32_t *screens[2])
 {
     constexpr uint32_t CLEAR_COLOUR = 0xFF40E070u, OVERLAP_COLOUR = 0xFFFFE040u;
-    const CollisionWorld &world = app::tree().collisions();
+    const PhysicsServer &world = app::tree().physics();
     for (const CollisionObject2D *o = world.first(); o; o = o->nextInWorld())
     {
         const CollisionObject2D::WorldShape &w = o->worldShape();

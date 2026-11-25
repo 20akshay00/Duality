@@ -44,7 +44,7 @@ void start()
         tweens::update();            // after process(), before propagate(): this frame shows them
         tree_.updateTransition();    // a scene transition's next frame (transition.h)
         tree_.propagate();
-        tree_.collisions().update(); // areaEntered / areaExited
+        tree_.physics().update(); // areaEntered / areaExited
         tree_.applyFrees();          // queueFree'd nodes leave; pool slots are freed
         audio::update();             // music fades
         if (Node *root = tree_.root()) // the root changes when the scene does

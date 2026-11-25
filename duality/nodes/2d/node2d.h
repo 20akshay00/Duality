@@ -32,6 +32,9 @@ public:
     const Transform2D &globalTransform() const { return globalTransform_; }
     Vec2 globalPosition() const { return globalTransform_.origin; }
     bool isVisibleInTree() const { return visibleInTree_; }
+    // The nearest Node2D ancestor's global transform (identity without one): with
+    // localTransform(), where this node is now, even if it moved during this frame.
+    const Transform2D &parentTransform() const;
 
 protected:
     InheritedState propagate(InheritedState fromParent) override

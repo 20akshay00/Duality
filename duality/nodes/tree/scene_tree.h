@@ -3,7 +3,7 @@
 //   gui().update()  the GUI pass: focus, taps, ui_accept (gui_input.h), before process()
 //   process()     calls process() on every node, parents first
 //   propagate()   computes every Node2D's global transform and visibility, parents first
-//   collisions().update()  the overlap pass: areaEntered / areaExited (collision.h)
+//   physics().update()  the overlap pass: areaEntered / areaExited (collision.h)
 //   applyFrees()  removes the nodes queueFree()'d this frame; frees ScenePool slots
 //
 // The app loop calls them once per frame, in this order (duality/app.cpp).
@@ -17,7 +17,7 @@
 #pragma once
 
 #include "duality/core/memory/bump_allocator.h"
-#include "duality/nodes/tree/collision_world.h"
+#include "duality/nodes/tree/physics_server.h"
 #include "duality/nodes/tree/gui_input.h"
 #include "duality/nodes/object/node.h"
 #include "duality/nodes/io/scene_loader.h"
@@ -92,14 +92,14 @@ public:
     void propagate();
     void applyFrees(); // end of the frame: see Node::queueFree
 
-    // The overlap pass (collision.h); the app loop runs collisions().update()
+    // The overlap pass (collision.h); the app loop runs physics().update()
     // after propagate().
-    CollisionWorld &collisions() { return collisions_; }
+    PhysicsServer &physics() { return physics_; }
 
     // The GUI pass (gui_input.h); the app loop runs gui().update() before process().
     GuiInput &gui() { return gui_; }
     const GuiInput &gui() const { return gui_; }
-    const CollisionWorld &collisions() const { return collisions_; }
+    const PhysicsServer &physics() const { return physics_; }
 
     size_t nodeCount() const { return nodeCount_; } // as of the last process()
     const BumpAllocator &frameMemory() const { return frameMemory_; }
@@ -118,7 +118,7 @@ private:
     Node *freeQueue_[DL_FREE_QUEUE];
     int freeCount_ = 0;
     ScenePoolBase *pools_ = nullptr; // every initialised ScenePool (a linked list through the pools)
-    CollisionWorld collisions_;
+    PhysicsServer physics_;
     GuiInput gui_;
 
     Node *root_ = nullptr;

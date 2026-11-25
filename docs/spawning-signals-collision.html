@@ -294,7 +294,8 @@ Node2D
 <ul class="tight">
   <li><b>Split like Godot's:</b> <code>CollisionObject2D</code> holds what every collidable shares (shape, layer, mask, registration with the
     overlap pass); <code>Area2D</code> adds detection signals. Physics bodies, which <i>respond</i> to collisions, slot in later as
-    siblings of <code>Area2D</code> without moving anything. Catcher needs none: the paddle just clamps its x.</li>
+    siblings of <code>Area2D</code> without moving anything (they did, in phase 12: <a href="physics.html">physics.html</a>).
+    Catcher needs none: the paddle just clamps its x.</li>
   <li><b>The shape is on the object itself</b> (Godot uses separate <code>CollisionShape2D</code> children): one node per object instead of two.
     Several shapes per object can come later.</li>
   <li><b>Global position and scale</b> apply; <b>rotation is ignored</b>: shapes stay axis-aligned rectangles and circles (TODO below).</li>
@@ -389,7 +390,8 @@ Score and lives use the debug text on the bottom screen for now; a proper <code>
     <code>RigidBody2D</code>).</li>
   <li><b>Physics bodies</b>: <code>PhysicsBody2D</code> &rarr; <code>StaticBody2D</code> and <code>CharacterBody2D</code> with <code>moveAndCollide</code> /
     <code>moveAndSlide</code> (move, stop at or slide along static bodies), plus <code>Area2D::bodyEntered</code>. Needed by the first game with
-    walls or platforms; <code>RigidBody2D</code> (simulation) probably never.</li>
+    walls or platforms; <code>RigidBody2D</code> (simulation) probably never. <b>Built in phase 12</b>:
+    <a href="physics.html">physics.html</a>; the overlap pass's <code>CollisionWorld</code> is now the <code>PhysicsServer</code>.</li>
   <li><b>Text</b>: a <code>Label</code> node (font as sprites or a background layer), replacing debug text in games.</li>
 </ul>
 

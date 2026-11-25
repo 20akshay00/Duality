@@ -48,7 +48,7 @@ namespace {
 void frame(SceneTree &tree)
 {
     tree.propagate();
-    tree.collisions().update();
+    tree.physics().update();
 }
 
 Probe &probe(Probe &p, const char *name, Vec2 at, int layer, int mask)
@@ -147,7 +147,7 @@ TEST(collision_shapes_follow_scale_but_not_rotation)
     scaled.addChild(a);
     root.addChild(b);
     tree.setRoot(root);
-    tree.collisions().update();
+    tree.physics().update();
     CHECK(a.worldShape().radius == 8);
     CHECK(a.overlaps(b));
     scaled.rotation = 8192; // 90 degrees: ignored
@@ -177,8 +177,8 @@ TEST(overlap_pass_reports_enter_and_exit_once)
     CHECK(events == "a+b "); // b's mask is 0: b isn't told
     frame(tree);
     CHECK(events == "a+b "); // still overlapping: nothing new
-    CHECK(tree.collisions().overlapCount() == 1);
-    CHECK(tree.collisions().isOverlapping(b));
+    CHECK(tree.physics().overlapCount() == 1);
+    CHECK(tree.physics().isOverlapping(b));
     b.position = {100, 0};
     frame(tree);
     CHECK(events == "a+b a-b ");
@@ -220,7 +220,7 @@ TEST(leaving_the_tree_ends_overlaps_at_once)
 
     b.removeFromParent(); // a is told now; b (leaving) isn't
     CHECK(events == "a-b ");
-    CHECK(tree.collisions().overlapCount() == 0);
+    CHECK(tree.physics().overlapCount() == 0);
     frame(tree);
     CHECK(events == "a-b ");
 
@@ -247,7 +247,7 @@ TEST(a_handler_removing_an_area_mid_pass_is_safe)
     frame(tree);
     // a+b fires; b leaves (a is told at once); b+a is skipped: b is gone.
     CHECK(events == "a+b a-b ");
-    CHECK(tree.collisions().overlapCount() == 0);
+    CHECK(tree.physics().overlapCount() == 0);
     tree.unload();
 }
 

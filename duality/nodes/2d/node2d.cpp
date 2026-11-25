@@ -5,3 +5,12 @@ DL_TYPE(Node2D,
         DL_ANGLE(rotation),
         DL_FIELD(scale),
         DL_FIELD(visible));
+
+const Transform2D &Node2D::parentTransform() const
+{
+    static const Transform2D IDENTITY{};
+    for (const Node *n = parent(); n; n = n->parent())
+        if (const Node2D *n2 = n->as<Node2D>())
+            return n2->globalTransform_;
+    return IDENTITY;
+}

@@ -2,7 +2,7 @@
 
 #include "duality/core/assert.h"
 #include "duality/core/math/scalar.h"
-#include "duality/nodes/tree/collision_world.h"
+#include "duality/nodes/tree/physics_server.h"
 #include "duality/nodes/tree/scene_tree.h"
 
 #include <algorithm>
@@ -15,7 +15,7 @@ DL_TYPE(CollisionObject2D,
         DL_FIELD(layer),
         DL_FIELD(mask));
 
-DL_TYPE(Area2D, DL_SIGNAL(areaEntered), DL_SIGNAL(areaExited));
+DL_TYPE(Area2D, DL_SIGNAL(areaEntered), DL_SIGNAL(areaExited), DL_SIGNAL(bodyEntered), DL_SIGNAL(bodyExited));
 
 // --- Shapes -----------------------------------------------------------------------------
 
@@ -29,7 +29,7 @@ CollisionObject2D::WorldShape CollisionObject2D::computeWorldShape() const
     s = {abs(s.x), abs(s.y)};
 
     WorldShape w;
-    w.centre = globalPosition();
+    w.centre = parentTransform() * position; // (= globalPosition() after propagate())
     w.radius = radius * std::max(s.x, s.y);
     w.half = {halfSize.x * s.x, halfSize.y * s.y};
     return w;
@@ -73,7 +73,7 @@ CollisionObject2D::~CollisionObject2D()
 void CollisionObject2D::engineEnterTree()
 {
     Node2D::engineEnterTree();
-    tree()->collisions().add(*this);
+    tree()->physics().add(*this);
 }
 
 void CollisionObject2D::engineExitTree()

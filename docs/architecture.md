@@ -38,7 +38,7 @@ duality/                   (repository)
     nodes/                 everything built on Node: one layer (its parts refer to each other)
       object/              what a node is: Node, the registry (DL_TYPE ...), Signal, NodeRef
       tree/                running the tree: SceneTree, ScenePool, the Renderer (draw pass:
-                           nodes -> DisplayState), CollisionWorld (overlap pass), GuiInput (focus and
+                           nodes -> DisplayState), PhysicsServer (overlap pass, queries), GuiInput (focus and
                            taps), Tween, transitions
       io/                  scene files: SceneData, the binary format, the loader
       2d/                  node types: Node2D, Sprite2D, AnimatedSprite2D, Background2D, Label,
@@ -500,7 +500,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - `CollisionObject2D` (enum `CollisionShape` Circle/Rect, `radius`, `halfSize`, `layer`,
     `mask`) and `Area2D` (`areaEntered` / `areaExited`, `Signal<Area2D &>`). Scale = the product
     of the node's and its Node2D ancestors' scales (absolute); rotation ignored.
-  - `CollisionWorld` lives in `SceneTree` (`collisions()`); the app loop runs `update()` after
+  - `CollisionWorld` (renamed `PhysicsServer` in phase 12) lives in `SceneTree` (`collisions()`, now
+    `physics()`); the app loop runs `update()` after
     `propagate()`, before `applyFrees()`. Objects register in `engineEnterTree` and are kept
     in a list in registration order, so pairs come out sorted and events are ordered the same
     on DS and PC. Pairs: fixed arrays of `DL_OVERLAPS` (128). Ended pairs are emitted, then
@@ -1130,6 +1131,68 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   firmware name ("melonDS") is read. **Not yet checked: sleep on a real DSi** (close the
   lid mid-game; the game should resume where it was).
 
+## Phase 12: physics bodies
+
+> Designed and built 2026-11-25. The user asked whether this needs a physics engine (own or
+> vendored) and a Godot-like server with RIDs. Decided: no engine. Write our own kinematic
+> bodies on top of the existing collision code, with no `RigidBody2D`, in fixed point. Rename
+> `CollisionWorld` to `PhysicsServer` (the user's choice of name), with no RID layer. The test
+> game is a brick-breaker. Walkthrough with an interactive sweep: [docs/physics.html](physics.html).
+
+- **Why no vendored engine.** Box2D and Chipmunk use floats; the DS has no FPU, and our PC tests
+  only predict the DS bit for bit in fixed point. Their core, a constraint solver (stacking,
+  joints), is what we wouldn't use. Platformers, top-down games and brick-breakers need only
+  static and kinematic bodies.
+- **One primitive** (`core/math/sweep.*`): `sweepPoint(from, motion, RoundedBox, hit)`, a point
+  moving against an axis-aligned box grown by a radius. Moving shape A against shape B is A's
+  centre against B grown by A (the Minkowski sum), and for circles and axis-aligned rectangles
+  that is always a rounded box. The method:
+  - slabs for the outer box, with times as exact 64-bit fractions;
+  - then either a flat face, or a corner square where it solves a quadratic against the quarter
+    circle, at 1/64 px in 64-bit, using the hardware square root;
+  - starting inside or on the surface, it blocks only a motion that goes further in, which is
+    what lets bodies slide and leave surfaces.
+
+  Limits (asserted): a motion under 512 px, a radius under 256 px.
+- **`PhysicsServer`** (`nodes/tree/physics_server.*`, `SceneTree::physics()`): the old overlap
+  pass, plus queries:
+  - `raycast(RayQuery)`: bodies, and areas if asked; a mask; an object to exclude;
+    `hitFromInside`;
+  - `castShape(shape, kind, motion, mask, exclude)`.
+
+  Each query visits every object, with a bounding-box reject first. Queries see objects where
+  the last pass left them, except bodies moved since by `moveAndCollide`, whose server shape is
+  updated at once. `step()` counts passes.
+- **Bodies** (`nodes/2d/physics_body2d.*`):
+  - `PhysicsBody2D` has mask 1 by default, as in Godot, and
+    `moveAndCollide(motion, testOnly) -> KinematicCollision2D` (collider, position, normal,
+    travel, remainder).
+  - `StaticBody2D`.
+  - `CharacterBody2D` has `velocity` (pixels per frame), `upDirection`, `floorMaxAngle` (45°)
+    and `moveAndSlide()`, which makes at most 4 moves and slides velocity and remainder along
+    each surface. It reports `isOnFloor` / `isOnWall` / `isOnCeiling`, `floorNormal` and its
+    slide collisions.
+  - `Vec2::bounce(n)` / `slide(n)`, as in Godot.
+
+  Only bodies block a body; areas report bodies (`Area2D::bodyEntered` / `bodyExited`).
+  Moving bodies count as fixed while another one moves; there is no pushing. A body's
+  position is changed at once by a move, and its `globalTransform()` follows at propagate
+  (decision D3). The current position is `parentTransform() * position`, with
+  `Node2D::parentTransform()` added for this.
+- **`RayCast2D`** (`nodes/2d/ray_cast2d.*`): `targetPosition` in its own space, `mask`,
+  `enabled`, `collideWithBodies` / `collideWithAreas`, `hitFromInside` and `excludeParent`.
+  Its answer is computed when first asked in a frame and kept for the rest of it;
+  `forceRaycastUpdate()` recomputes it now.
+- **Bricks** (`examples/bricks`): walls and 70 bricks as static bodies; the paddle a
+  character body moved with `moveAndCollide`; the ball a character body bouncing, with the
+  angle off the paddle depending on where it lands. A `RayCast2D` shows the aim as dots. The
+  field spans both screens.
+- **Checked:** 257 PC tests (15 new: hand-worked sweeps, sliding, a ball bouncing in a box for
+  600 frames without escaping, raycasts, area body signals). Bricks played in the PC host:
+  launch, brick hit, lost ball. In melonDS the aim ray ends on the brick, at 60 fps.
+- **Later:** rotated rectangles (separating axes: a second primitive); tile-map collision as a
+  grid lookup when `TileMap` exists; pushing.
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.
@@ -1170,6 +1233,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 9b | DS/DSi backend (`fatInitDefault`, `/data/NAME/`), no-storage path; Catcher's best score on its title | Best score survives a restart on PC, melonDS and a DSi; runs without an SD card. Done in melonDS (DLDI) and PC; DSi hardware to check |
 | 10a | On-screen keyboard: generated default, `Keyboard` node, Catcher's name entry | Typing by tap and d-pad on DS and PC. Done: 236 PC tests |
 | 11 | The console: `os::` clock and settings, lid (onPaused / onResumed, the engine sleeps), `debug::log` | Done: 242 PC tests; F3 lid in the PC host; log and firmware name in melonDS. Sleep on a DSi still to try |
+| 12 | Physics bodies: sweep primitive, `PhysicsServer` queries, `StaticBody2D` / `CharacterBody2D` / `RayCast2D`, Bricks | Done: 257 PC tests; Bricks on PC and in melonDS |
 | 10b | Custom keyboard art (Aseprite tags and slices), PC keyboard typing | A custom keyboard from a test `.aseprite`; tests on the rules |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
 | later | Code hot reload (game code as a shared library in the PC host), `Camera2D`, tilemaps, 4bpp, scene instancing, handles | As needed |
@@ -1219,13 +1283,11 @@ discussion before it's built.
 
 - ~~Imported textures (Aseprite)~~: designed 2026-11-24, see "Phase 6" above.
 - ~~Signals / event bus~~: designed 2026-11-24, see "Phase 4" above (step 4b).
-- **Rotated collision shapes.** Detection only, not a physics engine: rotated rectangles are
+- **Rotated collision shapes.** (Still open after phase 12.) Rotated rectangles are
   overlap-tested with the separating axis theorem (4 axes, a few dozen fixed-point multiplies).
   A physics engine is the separate matter of response (pushing apart, velocities, mass:
   Godot's `CharacterBody2D` / `RigidBody2D`).
-- **Physics bodies.** `PhysicsBody2D` -> `StaticBody2D`, `CharacterBody2D` (`moveAndCollide` /
-  `moveAndSlide`: stop at or slide along static bodies), plus `Area2D::bodyEntered`. Needed by
-  the first game with walls or platforms; `RigidBody2D` (simulation) probably never.
+- ~~Physics bodies~~: built in phase 12 (see above); `RigidBody2D` not planned.
 - ~~Text: a `Label` node~~: designed 2026-11-24, see "Phase 5" above. Still open: text in a
   sprite texture (world text), fonts from art files, multi-line text with wrapping, and how the
   text layer behaves once `Camera2D` exists (like Godot's `CanvasLayer`: it does not scroll).

@@ -1,0 +1,9 @@
+// Bricks' input actions (core/input/input.h).
+{
+  "move_left": ["Left"],
+  "move_right": ["Right"],
+  "aim_left": ["L", "Y"],
+  "aim_right": ["R", "X"],
+  "launch": ["A", "Up"],
+  "restart": ["Start"]
+}

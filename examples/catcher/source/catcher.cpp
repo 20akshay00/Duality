@@ -383,7 +383,7 @@ void Catcher::showStats()
 {
     line(2, " fruit %2d/%2d  slot %u B", pool_.active(), pool_.capacity(), unsigned(pool_.slotBytes()));
     line(3, " scene memory %u B", unsigned(app::tree().sceneMemory().used()));
-    line(4, " connections %d  overlaps %d", signals::connectionsUsed(), app::tree().collisions().overlapCount());
+    line(4, " connections %d  overlaps %d", signals::connectionsUsed(), app::tree().physics().overlapCount());
     line(5, " cpu %d%%  level %d", app::cpuPercent(), level());
     const RenderStats &r = app::renderStats();
     if (r.textMicros > textPeak_)

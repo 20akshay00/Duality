@@ -61,6 +61,11 @@ struct Vec2
         return len == 0 ? Vec2{} : *this / len;
     }
 
+    // Off a surface with unit normal n (Godot's names): bounce reflects the part
+    // into the surface, slide removes it.
+    constexpr Vec2 bounce(Vec2 n) const { return *this - n * (dot(n) * 2); }
+    constexpr Vec2 slide(Vec2 n) const { return *this - n * dot(n); }
+
     // Rotation by `angle` binary radians (32768 = full turn); clockwise on screen.
     constexpr Vec2 rotated(int angle) const
     {
