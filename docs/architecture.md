@@ -993,6 +993,39 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   DMA; settle the GBATEK gaps in melonDS); 8d tweens; 8e input actions, `Control` and `Button`,
   Catcher's title and credits.
 
+## Phase 9: save data
+
+> Proposed 2026-11-25; walkthrough with an encoder, version rules and a power-cut simulation:
+> [docs/save-data.html](save-data.html). Direction agreed (a registered struct; the DSi's own SD card
+> first); the decisions below are recommendations still to confirm.
+
+- **Files on the SD card** through BlocksDS's FAT (`fatInitDefault()`): on a DSi (the target; the
+  ROM header is "DS or DSi") the console's slot, `sd:/`; on a DS a flashcart's card through DLDI,
+  `fat:/`; the engine uses `fatGetDefaultDrive()`. No cartridge EEPROM, no NitroFS (read-only).
+  PC host: `SDL_GetPrefPath("duality", NAME)`, or `DUALITY_SAVE_DIR`.
+- **Location:** `<drive>/data/<NAME>/<slot>.sav` (survives moving or updating the ROM).
+- **A save is a plain struct**, `DL_SAVE(Progress, DL_FIELD(best), ...)`, a global; fields of
+  int, bool, fx12, Vec2, Color, enums, `char[N]`, fixed integer arrays. `save::load(progress,
+  slot)` / `save::store(...)` return a `save::Result`; `save::available()`. At most
+  `DL_SAVE_BYTES` (4 KB), a static buffer.
+- **Format:** header ("DLSV", version, record count, struct type id, payload size, CRC-32), then
+  records `{u32 fieldId; u8 type; u16 size; value}` with the scene format's value encoding.
+  Loading matches by id: unknown records skipped, missing fields keep defaults, a changed type
+  skipped, arrays and strings copy what fits. No migration code.
+- **Never half-written:** write `save.tmp`, rename `save.sav` -> `save.bak`, `save.tmp` ->
+  `save.sav`, remove the backup; loading takes the first of `.sav`, `.bak`, `.tmp` with a good
+  checksum. (To verify: FatFs's rename refuses an existing target.)
+- **No storage** (melonDS without an SD card, a removed card): the game runs, data stays in RAM,
+  `available()` is false, one debug line. Never a panic.
+- **Storing blocks**; games store at quiet moments (game over, menus, a transition's covered
+  frame). Mounting (~20 KB cache) at start-up, only for games that declare a save type.
+- **Layer:** a new top-level `save/`, beside `render/` and `audio/` (uses platform and core, knows
+  no nodes); the platform gains file calls relative to the game's save folder. CRC-32 in
+  `core/hash.h`.
+- **Steps:** 9a the format, `DL_SAVE`, CRC-32, the write and recovery sequence, the PC backend,
+  with tests; 9b the DS backend, the no-storage path, Catcher's best score and games played on its
+  title screen (PC, melonDS, a DSi), a store's duration measured.
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.
@@ -1029,6 +1062,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 8c | Iris and wipe: cover tables, HBlank DMA, the window rules in the PC host | An iris sequence in melonDS matches the PC host. Done: centre within a line; 196 PC tests |
 | 8d | Tweens (Godot's API): owners and targets, pools, property / interval / callback / method steps, `Trans` and `Ease`, `parallel`, `setLoops`, `finished` | Tests on curve values, step order, a freed target, a freed owner. Done: 204 PC tests |
 | 8e | Input actions (`ui_*`, `input.json`); `Control` (focus, touch) and `Button`; Catcher's title and credits scenes | Title -> game with an iris on Play, on DS and PC. Done: 218 PC tests |
+| 9a | Save data: `DL_SAVE` struct, record format with CRC-32, version rules, tmp/rename/backup sequence, PC backend | Tests on round trips, changed structs, a power cut after every step, corrupt files; a PC save loads |
+| 9b | DS/DSi backend (`fatInitDefault`, `/data/NAME/`), no-storage path; Catcher's best score on its title | Best score survives a restart on PC, melonDS and a DSi; runs without an SD card |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
 | later | Code hot reload (game code as a shared library in the PC host), `Camera2D`, tilemaps, 4bpp, scene instancing, handles | As needed |
 
@@ -1055,6 +1090,15 @@ discussion before it's built.
   the fixed step (durations in frames, fixed-point easing). Open questions: how a tween refers
   to a property (likely through the registry's property reflection, 1d), storage (a pool), and
   what happens when its target node is freed.
+- **The other inputs (noted 2026-11-25).** Buttons and the stylus are done (`core/input/`). Still
+  to expose, through the same per-frame `input::` queries and the platform layer:
+  - **Microphone**: a level (loudness) for blowing / shouting games, maybe raw samples later.
+    Shares the ARM7 with Maxmod; the PC host would read the default capture device (SDL3).
+  - **Lid**: closed / opened as events (Godot's application paused / resumed notifications),
+    and whether closing sleeps the console (libnds sleeps by default; a game may refuse while
+    saving, or pause its music itself).
+  - Not inputs, but readable the same way: the real-time clock (date and time), the battery
+    level. DSi only: the two cameras (a separate, larger design).
 - **Scripting (measured 2026-11-24: Lua too slow for per-node logic).** A spike on the
   `spike/lua` branch (`spikes/lua/README.md`) ran Lua 5.5.1 in a DS build with one generic
   binding over the type registry, with no engine changes. Measured in melonDS for 64 nodes:

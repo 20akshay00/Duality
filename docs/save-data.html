@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Save Data</title>
+<style>
+:root {
+  --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1f24; --muted: #5d6270; --line: #d9d7cf;
+  --accent: #2f5bd3; --warn: #b3261e; --ok: #1f7a3f; --code-bg: #f0efe9; --free: #ecebe6;
+  --hdr: #8a3fa0; --rec: #2f7d6d; --val: #8a6d12;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+    --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932; --free: #262a33;
+    --hdr: #d49bea; --rec: #5cc2ad; --val: #e0c15a;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+  --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932; --free: #262a33;
+  --hdr: #d49bea; --rec: #5cc2ad; --val: #e0c15a;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 80px; }
+h1 { font-size: 26px; margin: 8px 0 4px; }
+h2 { font-size: 19px; margin: 40px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3 { font-size: 15px; margin: 16px 0 6px; }
+p { margin: 6px 0 10px; max-width: 80ch; }
+.lead { color: var(--muted); max-width: 82ch; }
+code, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; }
+code { background: var(--code-bg); padding: 1px 4px; border-radius: 3px; }
+pre { background: var(--code-bg); border-radius: 6px; padding: 10px 12px; overflow-x: auto; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.45; margin: 6px 0 10px; }
+pre .c { color: var(--muted); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 8px 0; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; margin: 10px 0 0; }
+nav.toc a { color: var(--accent); text-decoration: none; }
+.small { font-size: 13px; color: var(--muted); }
+.banner { border: 1px solid var(--rec); border-left-width: 5px; border-radius: 6px; padding: 8px 12px; margin: 12px 0; font-size: 14px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+.rec { color: var(--ok); font-weight: 600; }
+.dec td:first-child { font-weight: 600; white-space: nowrap; }
+ul.tight li { margin: 3px 0; }
+button, select, input[type=number], input[type=text] { font: inherit; font-size: 13px; padding: 3px 8px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+input[type=number] { width: 90px; }
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.on { border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.btns { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0; align-items: center; }
+
+.where { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.where .panel { margin: 0; border-top: 4px solid var(--rec); font-size: 13px; }
+.where h4 { margin: 0 0 4px; font-size: 14px; }
+@media (max-width: 820px) { .where { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 480px) { .where { grid-template-columns: 1fr; } }
+
+.hex { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.9; word-break: break-all; }
+.hex span { padding: 1px 2px; border-radius: 3px; margin-right: 2px; }
+.hex .h { background: color-mix(in srgb, var(--hdr) 22%, transparent); }
+.hex .i { background: color-mix(in srgb, var(--rec) 22%, transparent); }
+.hex .v { background: color-mix(in srgb, var(--val) 26%, transparent); }
+.legend span { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin: 0 4px 0 10px; }
+
+.files { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0; }
+.file { border: 1px dashed var(--line); border-radius: 6px; padding: 8px; min-height: 72px; font-size: 13px; color: var(--muted); }
+.file.has { border-style: solid; color: var(--ink); background: var(--panel); }
+.file.good { border-color: var(--ok); box-shadow: inset 0 3px 0 var(--ok); }
+.file.bad { border-color: var(--warn); box-shadow: inset 0 3px 0 var(--warn); }
+.file b { font-family: ui-monospace, Consolas, monospace; display: block; }
+.steps { list-style: none; padding: 0; margin: 6px 0; font-size: 13px; }
+.steps li { padding: 3px 6px; border-left: 3px solid var(--line); margin: 2px 0; }
+.steps li.done { border-left-color: var(--ok); }
+.steps li.next { border-left-color: var(--accent); font-weight: 600; }
+.steps li.cut { border-left-color: var(--warn); color: var(--warn); }
+.outcome { font-size: 14px; padding: 6px 10px; border-radius: 6px; background: var(--code-bg); }
+
+.fields { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.fields .panel { margin: 0; font-size: 13px; }
+.fields .panel h4 { margin: 0 0 6px; font-size: 14px; }
+.f { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; padding: 2px 4px; border-radius: 3px; margin: 2px 0; }
+.f.kept { background: color-mix(in srgb, var(--ok) 18%, transparent); }
+.f.def { background: color-mix(in srgb, var(--val) 22%, transparent); }
+.f.skip { color: var(--muted); text-decoration: line-through; }
+@media (max-width: 820px) { .fields { grid-template-columns: 1fr; } .files { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Save data</h1>
+<p class="lead">How a duality game keeps its data when the console is switched off: where the file lives on the DSi, the
+DS, in melonDS and on the PC; what is in it; how it survives a power cut and a new version of the game; and the API a
+game uses. Phase 9.</p>
+<div class="banner"><b>Status: proposal, 2026-11-25.</b> The direction is agreed (a registered save struct, written as
+tagged records; the DSi's own SD card first). The decisions in section 8 are recommendations to confirm.
+Facts about BlocksDS are from its <code>fat.h</code> (version 1.25) and from <code>ndstool -i</code> on Catcher's ROM;
+the points marked <i>to verify</i> will be checked on DSi hardware or in melonDS.</div>
+<nav class="toc">
+  <a href="#needs">1. What a game needs</a>
+  <a href="#where">2. Where the file lives</a>
+  <a href="#api">3. The game's API</a>
+  <a href="#format">4. The file format</a>
+  <a href="#versions">5. A new version of the game</a>
+  <a href="#power">6. Pulling the plug</a>
+  <a href="#when">7. When to save, and when it can't</a>
+  <a href="#decisions">8. Decisions, layers and steps</a>
+</nav>
+
+<h2 id="needs">1. What a game needs</h2>
+<ul class="tight">
+<li><b>A few numbers and strings</b> that outlast the console being switched off: a best score, unlocked levels,
+settings, remapped controls, a player's name. Tens of bytes to a few kilobytes, not megabytes.</li>
+<li><b>Typed access</b> in C++: <code>progress.best</code>, not <code>getInt("best")</code> sprinkled through the
+code.</li>
+<li><b>Old saves still load after an update</b> that adds or removes a field. Nobody writes migration code for a
+homebrew game.</li>
+<li><b>A save that never ends up half-written</b>, whatever the moment the battery runs out or the SD card is pulled.</li>
+<li><b>A game that still runs without storage</b> (an emulator with no SD card set up), saying so rather than
+crashing.</li>
+<li><b>The same code on the PC host</b>, with the file somewhere sensible.</li>
+</ul>
+<p>Godot answers this with <code>FileAccess</code>, <code>ConfigFile</code> and custom <code>Resource</code> classes saved
+with <code>ResourceSaver</code>. The useful part of a Resource here is "a class whose exported properties are written
+by name"; duality already has that machinery for scene files, so a save struct borrows it instead of a general resource
+system.</p>
+
+<h2 id="where">2. Where the file lives</h2>
+<p>A homebrew program writes ordinary files. BlocksDS provides a FAT file system (FatFs) behind the C library:
+after <code>fatInitDefault()</code>, <code>fopen</code>, <code>fwrite</code>, <code>rename</code> and
+<code>remove</code> work on paths such as <code>sd:/data/catcher/save.sav</code>. Cartridge save chips
+(<code>cardWriteEeprom</code>) only matter for a pressed retail cartridge, and the ROM's own file system (NitroFS) is
+read-only, so neither is used.</p>
+<div class="where">
+  <div class="panel"><h4>DSi (the target)</h4>Runs in DSi mode: Catcher's ROM header says unit code 2, "DS or DSi"
+  (<code>ndstool -i</code>). <code>fatInitDefault()</code> mounts the console's own SD slot as <code>sd:/</code>, the
+  default drive. No flashcart, no DLDI.</div>
+  <div class="panel"><h4>DS (for free)</h4>The same ROM from a flashcart: <code>fatInitDefault()</code> uses the
+  card's DLDI driver and mounts its SD card as <code>fat:/</code>. The engine asks BlocksDS for the default drive
+  (<code>fatGetDefaultDrive()</code>), so game code never names either.</div>
+  <div class="panel"><h4>melonDS</h4>DS mode: an emulated SD card through DLDI, enabled in the emulator's settings; without
+  it <code>fatInitDefault()</code> fails and the game runs without saving (section 7). DSi mode needs DSi BIOS,
+  firmware and NAND dumps from a console. <i>To verify: the exact settings.</i></div>
+  <div class="panel"><h4>PC host</h4>The user's application-data folder, from SDL3's
+  <code>SDL_GetPrefPath("duality", game)</code>: on Windows
+  <code>%APPDATA%\duality\catcher\</code>. <code>DUALITY_SAVE_DIR</code> overrides it (tests, a clean start).</div>
+</div>
+<p>On the card, each game gets a folder: <code>&lt;drive&gt;/data/&lt;NAME&gt;/</code> (the Makefile's
+<code>NAME</code>), one file per slot: <code>save.sav</code>, or <code>slot2.sav</code> for a second slot. A folder
+outside the ROM's own location means moving or renaming the ROM, or installing a new version, keeps the save; it
+also stays clear of the <code>saves/</code> folder that TWiLight Menu++ and nds-bootstrap use for retail games. The
+alternative, beside the ROM, is in section 8.</p>
+<p>Mounting costs time and about 20 KB of RAM (BlocksDS's default cache of five 4 KB pages), so the engine mounts only
+for a game that declares a save type, once, at start-up, when a delay goes unnoticed.</p>
+
+<h2 id="api">3. The game's API</h2>
+<p>A save is a plain C++ struct with default values, registered by a macro like a node type. Only the listed fields go
+into the file. The struct is a global (static storage), so it outlives every scene, which is also how it reaches the
+title screen and the game alike.</p>
+<pre><span class="c">// source/progress.h</span>
+struct Progress
+{
+    int best = 0;
+    int games = 0;
+    bool musicOn = true;
+    char name[12] = "PLAYER";          <span class="c">// a fixed-size string</span>
+    uint8_t stars[30] = {};            <span class="c">// a fixed-size array of numbers</span>
+};
+extern Progress progress;
+
+<span class="c">// source/progress.cpp</span>
+Progress progress;
+DL_SAVE(Progress, DL_FIELD(best), DL_FIELD(games), DL_FIELD(musicOn), DL_FIELD(name), DL_FIELD(stars));
+
+<span class="c">// anywhere</span>
+save::load(progress);                  <span class="c">// at the title: whatever the file holds; missing fields keep their defaults</span>
+progress.best = score;
+save::store(progress);                 <span class="c">// at a quiet moment (section 7)</span>
+save::load(progress, "slot2");         <span class="c">// slots by name</span>
+if (!save::available()) ...            <span class="c">// no storage: show "progress won't be saved"</span></pre>
+<table>
+<tr><th>Call</th><th>Returns</th><th>Notes</th></tr>
+<tr><td><code>save::load(T&amp;, slot = "save")</code></td><td><code>save::Result</code></td><td><code>Loaded</code>,
+<code>Missing</code> (first run), <code>Recovered</code> (from the backup, section 6), <code>Corrupt</code> or
+<code>Unavailable</code>. In every case but <code>Loaded</code> / <code>Recovered</code> the struct is left as it was
+(its defaults). Never panics: a bad card is the player's problem, not a bug.</td></tr>
+<tr><td><code>save::store(const T&amp;, slot = "save")</code></td><td><code>save::Result</code></td><td><code>Stored</code>,
+<code>WriteFailed</code> (card full, removed, write-protected) or <code>Unavailable</code>. Blocks until the file is on
+the card.</td></tr>
+<tr><td><code>save::available()</code></td><td><code>bool</code></td><td>Storage mounted and writable.</td></tr>
+<tr><td><code>save::erase(slot)</code></td><td><code>save::Result</code></td><td>A "delete save" menu entry.</td></tr>
+</table>
+<p>Field types: <code>int</code>, <code>bool</code>, <code>fx12</code>, <code>Vec2</code>, <code>Color</code>, enums
+with <code>DL_ENUM</code>, <code>char[N]</code> strings, and fixed arrays of 8-, 16- and 32-bit integers. No pointers,
+no nodes: a save holds values. Remapped controls are one <code>uint32_t</code> per action (its button bits,
+<code>input::buttons("jump")</code>), bound again after loading with <code>input::bind</code>. At most
+<code>DL_SAVE_BYTES</code> (default 4 KB) per file, encoded into a static buffer: no heap.</p>
+<p><code>DL_SAVE</code> borrows the registry's type deduction (an <code>int</code> member is an Int property) and the
+scene format's value encoding, but keeps its own small field table: the registry's setters take a <code>Node&amp;</code>,
+and a save struct isn't a node.</p>
+
+<h2 id="format">4. The file format</h2>
+<p>A header, then one record per field. Each record names its field by the hash of its name (as scene files do), so
+the file doesn't depend on the order of the fields or the layout of the struct, which also differs between the DS
+and the PC.</p>
+<pre>header (20 bytes)
+  char[4] magic        "DLSV"
+  u16     version      the format's version (1)
+  u16     recordCount
+  u32     typeId       core::hashName("Progress"): another struct in this slot is refused
+  u32     payloadBytes
+  u32     crc32        of the records: a damaged file is detected, not loaded
+records
+  u32     fieldId      core::hashName("best")
+  u8      type         Int, Bool, Fx12, Vec2, Color, Enum, String, Array8 / 16 / 32
+  u16     size         bytes that follow (arrays: element count x element size)
+  value[size]          little-endian, as in scene files</pre>
+<p>Try it: the bytes of a two-field <code>Progress</code> as the engine would write them (hashes are FNV-1a as in
+<code>core/hash.h</code>; the checksum is CRC-32).</p>
+<div class="panel">
+  <div class="btns">
+    <label>best <input type="number" id="fBest" value="12" min="-2147483648" max="2147483647"></label>
+    <label><input type="checkbox" id="fMusic" checked> musicOn</label>
+    <label>name <input type="text" id="fName" value="PLAYER" maxlength="11" size="12"></label>
+  </div>
+  <div class="hex" id="hex"></div>
+  <div class="small legend"><span style="background:color-mix(in srgb, var(--hdr) 40%, transparent)"></span>header
+    <span style="background:color-mix(in srgb, var(--rec) 40%, transparent)"></span>field id, type, size
+    <span style="background:color-mix(in srgb, var(--val) 45%, transparent)"></span>value</div>
+  <p class="small" id="hexNote"></p>
+</div>
+
+<h2 id="versions">5. A new version of the game</h2>
+<p>Loading matches records to fields by id. A record with no matching field is skipped; a field with no record keeps
+its default; a record whose type changed is skipped (with a line in the debug text). Arrays and strings copy what fits:
+a longer array in the file is cut, a shorter one leaves the rest at the defaults. So any edit to the struct loads old
+saves, and an old version of the game even loads newer saves.</p>
+<div class="btns" id="verBtns">
+  <button data-v="add">v2 adds a field</button>
+  <button data-v="remove">v2 removes a field</button>
+  <button data-v="retype">v2 changes a type</button>
+  <button data-v="grow">v2 grows an array</button>
+</div>
+<div class="fields">
+  <div class="panel"><h4>File written by v1</h4><div id="vFile"></div></div>
+  <div class="panel"><h4>Struct in v2</h4><div id="vStruct"></div></div>
+  <div class="panel"><h4>After <code>save::load</code> in v2</h4><div id="vResult"></div></div>
+</div>
+<p class="small"><span class="f kept">from the file</span> <span class="f def">default</span>
+<span class="f skip">skipped</span> &nbsp; Renaming a field counts as removing one and adding another: its value starts
+over. (A rename could list the old name too, <code>DL_FIELD_WAS(best, "highScore")</code>, if a game ever needs it.)</p>
+
+<h2 id="power">6. Pulling the plug</h2>
+<p>Overwriting the save in place has a window in which the file is half old, half new. Instead the engine never
+touches the good file until a complete new one exists, and FAT's rename is the step that switches them. FatFs's
+rename refuses to replace an existing file (<i>to verify in BlocksDS's C library</i>), so the old file is first moved
+aside as a backup:</p>
+<ol class="tight">
+<li>write <code>save.tmp</code> completely, close it (the data is on the card);</li>
+<li>rename <code>save.sav</code> to <code>save.bak</code>;</li>
+<li>rename <code>save.tmp</code> to <code>save.sav</code>;</li>
+<li>remove <code>save.bak</code>.</li>
+</ol>
+<p>Loading takes the first of <code>save.sav</code>, <code>save.bak</code>, <code>save.tmp</code> whose checksum is
+right. Cut the power at any moment and see what the next start loads:</p>
+<div class="panel">
+  <div class="btns">
+    <button id="pStep">Next step</button>
+    <button id="pCut">Cut the power here</button>
+    <button id="pReset">Start over</button>
+    <span class="small">The card holds save v1; the game is storing v2.</span>
+  </div>
+  <div class="files">
+    <div class="file" id="file-sav"></div>
+    <div class="file" id="file-bak"></div>
+    <div class="file" id="file-tmp"></div>
+  </div>
+  <ul class="steps" id="pSteps"></ul>
+  <div class="outcome" id="pOut"></div>
+</div>
+<p>At every instant either the old or the new save is complete on the card. A cut while <code>save.tmp</code> is being
+written leaves a short file whose checksum fails; it is ignored. What the scheme can't help is a card that lies about
+having written (some cheap SD cards cache writes); the checksum then at least turns silent damage into "Corrupt" and
+the defaults.</p>
+
+<h2 id="when">7. When to save, and when it can't</h2>
+<ul class="tight">
+<li><b>Storing blocks.</b> A few hundred bytes through FAT is a handful of sector writes: on an SD card typically
+milliseconds to tens of milliseconds, more on a slow card or flashcart; the frame it happens in is late. So a game
+saves at quiet moments: a game over, a menu, a level's end, or the covered frame of a scene transition (the screen
+is black, the swap is unseen anyway). Never every frame. <i>To measure: Catcher's save on a DSi and in melonDS, and
+whether Maxmod's music stutters meanwhile (the DSi's SD driver and Maxmod share the ARM7).</i></li>
+<li><b>Load once</b>, at the start (the title screen's <code>ready()</code>), into the global struct; afterwards the game
+reads the struct, not the card.</li>
+<li><b>No storage</b> (no SD card set up in melonDS, a removed card): <code>available()</code> is false, loads return
+<code>Unavailable</code> and leave the defaults, stores return <code>Unavailable</code>. The data lives on in RAM for the
+session. The engine prints one line in the debug text at start-up; the game decides whether to tell the player.</li>
+<li><b>Closing the lid</b> puts the console to sleep (libnds's default). Sleeping in the middle of a store is harmless
+with the scheme of section 6, but the lid design (TODO in <code>architecture.md</code>) should hold off sleep while a store
+runs.</li>
+</ul>
+
+<h2 id="decisions">8. Decisions, layers and steps</h2>
+<table class="dec">
+<tr><th>Question</th><th>Recommendation</th><th>Why, and the alternative</th></tr>
+<tr><td>Storage</td><td class="rec">Files on the SD card (BlocksDS's FAT)</td><td>The DSi's own slot, or a flashcart's card
+on a DS, with one call. Cartridge EEPROM only for a retail cartridge: never.</td></tr>
+<tr><td>Location</td><td class="rec"><code>&lt;drive&gt;/data/&lt;NAME&gt;/&lt;slot&gt;.sav</code></td><td>Survives moving,
+renaming or updating the ROM; easy to find and back up. Alternative: beside the ROM (<code>catcher.sav</code>, from
+<code>argv[0]</code>), which some loaders don't pass.</td></tr>
+<tr><td>What is saved</td><td class="rec">A registered struct (<code>DL_SAVE</code>)</td><td>Typed, versionable, no
+migration code (agreed 2026-11-25). Raw struct bytes break on any change; a key-value store is untyped.</td></tr>
+<tr><td>Integrity</td><td class="rec">tmp, rename, backup; CRC-32</td><td>Some file is always complete; damage is
+detected. CRC-32 in <code>core/hash.h</code> (same result on DS and PC; the BIOS's CRC-16 exists only on the DS).</td></tr>
+<tr><td>No storage</td><td class="rec">Run on, in RAM; <code>available()</code></td><td>Emulators and broken cards are
+normal; a panic would be wrong.</td></tr>
+<tr><td>Mounting</td><td class="rec">At start-up, only for games with a save type</td><td>The delay and the 20 KB cache
+cost nothing to games that don't save.</td></tr>
+<tr><td>When to write</td><td class="rec">The game calls <code>store</code>; it blocks</td><td>Simple and predictable.
+An asynchronous store (spread over frames) only if measurements show long stalls.</td></tr>
+<tr><td>Size</td><td class="rec"><code>DL_SAVE_BYTES</code>, 4 KB per file</td><td>A static buffer, no heap; far more than
+scores and settings need.</td></tr>
+</table>
+<h3>Where it goes</h3>
+<p>A new top-level folder, <code>save/</code>, a layer beside <code>render/</code> and <code>audio/</code>: it uses
+<code>platform/</code> (mounting, file reads and writes, the save folder) and <code>core/</code> (hashes, CRC-32), and
+knows no nodes. The platform interface gains a few calls: <code>platform::storageAvailable()</code>,
+<code>readFile</code>, <code>writeFile</code>, <code>renameFile</code>, <code>removeFile</code>, all relative to the
+game's save folder. The record encoding and the field tables are platform-neutral and tested on the PC; the DS and
+PC backends are a few dozen lines each.</p>
+<h3>Steps</h3>
+<table>
+<tr><th>Step</th><th>Delivers</th><th>Done when</th></tr>
+<tr><td>9a</td><td><code>DL_SAVE</code> and its field tables; the format (encode, decode, the version rules of section
+5); CRC-32; the write and recovery sequence of section 6 over the platform calls; the PC backend
+(<code>SDL_GetPrefPath</code>, <code>DUALITY_SAVE_DIR</code>)</td><td>Tests: round trips per type; added, removed,
+retyped and resized fields; a cut after every step of section 6; corrupt and foreign files. A save written by the PC
+host loads.</td></tr>
+<tr><td>9b</td><td>The DS backend (<code>fatInitDefault</code>, the default drive, <code>/data/NAME/</code>); the
+"no storage" path; Catcher keeps its best score and games played, shown on the title screen</td><td>Catcher's best score
+survives a restart on the PC and in melonDS (SD set up), and on a DSi; without an SD card it runs and says so; a
+store's duration measured.</td></tr>
+</table>
+<h3>Later</h3>
+<ul class="tight">
+<li>Saving remapped controls as part of an options menu (the fields exist; the menu is a game's).</li>
+<li>Field renames (<code>DL_FIELD_WAS</code>), if a game needs one.</li>
+<li>An asynchronous store, if 9b's measurements call for it.</li>
+<li>Screenshots or larger blobs (replays, user levels): plain files through the same platform calls, without
+<code>DL_SAVE</code>.</li>
+</ul>
+</main>
+
+<script>
+(() => {
+  // --- Section 4: the encoder ------------------------------------------------------
+  const fnv = s => { let h = 0x811c9dc5; for (const ch of new TextEncoder().encode(s)) { h ^= ch; h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = bytes => { let c = 0xffffffff; for (const b of bytes) c = CRC[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const u = (v, n) => { const out = []; for (let i = 0; i < n; i++) out.push(Number((BigInt.asUintN(32, BigInt(v)) >> BigInt(8 * i)) & 255n)); return out; };
+  const TYPE = { Int: 0, Bool: 1, String: 6 };
+  const hexEl = document.getElementById('hex'), note = document.getElementById('hexNote');
+  const hx = b => b.toString(16).padStart(2, '0');
+
+  function encode() {
+    let best = parseInt(document.getElementById('fBest').value, 10);
+    if (!Number.isFinite(best)) best = 0;
+    best = Math.max(-2147483648, Math.min(2147483647, best));
+    const music = document.getElementById('fMusic').checked;
+    const name = document.getElementById('fName').value.replace(/[^\x20-\x7e]/g, '?').slice(0, 11);
+    const nameBytes = new Array(12).fill(0); for (let i = 0; i < name.length; i++) nameBytes[i] = name.charCodeAt(i);
+    const records = [
+      ['best', TYPE.Int, u(best, 4)],
+      ['musicOn', TYPE.Bool, [music ? 1 : 0]],
+      ['name', TYPE.String, nameBytes],
+    ];
+    const parts = []; const payload = [];
+    for (const [field, type, value] of records) {
+      const idt = [...u(fnv(field), 4), type, ...u(value.length, 2)];
+      parts.push(['i', idt, field]); parts.push(['v', value, field]);
+      payload.push(...idt, ...value);
+    }
+    const header = [...'DLSV'].map(c => c.charCodeAt(0)).concat(u(1, 2), u(records.length, 2), u(fnv('Progress'), 4), u(payload.length, 4), u(crc32(payload), 4));
+    hexEl.innerHTML = '';
+    const add = (cls, bytes, title) => { const s = document.createElement('span'); s.className = cls; s.title = title; s.textContent = bytes.map(hx).join(' '); hexEl.appendChild(s); };
+    add('h', header, 'header: DLSV, version 1, ' + records.length + ' records, typeId, payload bytes, CRC-32');
+    for (const [cls, bytes, field] of parts) add(cls, bytes, field);
+    note.textContent = `${header.length + payload.length} bytes. id("best") = 0x${fnv('best').toString(16).padStart(8, '0')}, `
+      + `id("Progress") = 0x${fnv('Progress').toString(16).padStart(8, '0')}, CRC-32 = 0x${crc32(payload).toString(16).padStart(8, '0')}. `
+      + 'Change any value and the checksum changes completely: one flipped bit on the card is caught.';
+  }
+  for (const id of ['fBest', 'fMusic', 'fName']) document.getElementById(id).addEventListener('input', encode);
+  encode();
+
+  // --- Section 5: versions -----------------------------------------------------------
+  const V1 = [['best', 'int', '12'], ['musicOn', 'bool', 'false'], ['stars', 'uint8_t[4]', '{3, 2, 3, 1}']];
+  const CASES = {
+    add:    { struct: [['best', 'int', '0'], ['musicOn', 'bool', 'true'], ['stars', 'uint8_t[4]', '{}'], ['games', 'int', '0']], note: 'games is new: it starts at its default.' },
+    remove: { struct: [['best', 'int', '0'], ['stars', 'uint8_t[4]', '{}']], note: 'musicOn is no longer saved: its record is skipped.' },
+    retype: { struct: [['best', 'fx12', '0'], ['musicOn', 'bool', 'true'], ['stars', 'uint8_t[4]', '{}']], note: 'best became fx12: the Int record is skipped, best is 0 (a debug line says so).' },
+    grow:   { struct: [['best', 'int', '0'], ['musicOn', 'bool', 'true'], ['stars', 'uint8_t[6]', '{}']], note: 'stars grew to 6: the 4 saved values are copied, the last 2 stay 0.' },
+  };
+  const vFile = document.getElementById('vFile'), vStruct = document.getElementById('vStruct'), vResult = document.getElementById('vResult');
+  const row = (cls, text) => { const d = document.createElement('div'); d.className = 'f ' + cls; d.textContent = text; return d; };
+  function showVersion(key) {
+    const c = CASES[key];
+    vFile.innerHTML = ''; vStruct.innerHTML = ''; vResult.innerHTML = '';
+    for (const [n, t, v] of V1) {
+      const used = c.struct.find(f => f[0] === n);
+      const sameKind = used && (used[1] === t || (t.startsWith('uint8_t[') && used[1].startsWith('uint8_t[')));
+      vFile.appendChild(row(sameKind ? 'kept' : 'skip', `${n}: ${t} = ${v}`));
+    }
+    for (const [n, t, v] of c.struct) vStruct.appendChild(row('', `${t} ${n} = ${v};`));
+    for (const [n, t, v] of c.struct) {
+      const saved = V1.find(f => f[0] === n);
+      let cls = 'def', val = v;
+      if (saved && saved[1] === t) { cls = 'kept'; val = saved[2]; }
+      else if (saved && saved[1].startsWith('uint8_t[') && t.startsWith('uint8_t[')) { cls = 'kept'; val = '{3, 2, 3, 1, 0, 0}'; }
+      vResult.appendChild(row(cls, `${n} = ${val}`));
+    }
+    const p = document.createElement('p'); p.className = 'small'; p.textContent = c.note; vResult.appendChild(p);
+    for (const b of document.querySelectorAll('#verBtns button')) b.classList.toggle('on', b.dataset.v === key);
+  }
+  for (const b of document.querySelectorAll('#verBtns button')) b.addEventListener('click', () => showVersion(b.dataset.v));
+  showVersion('add');
+
+  // --- Section 6: power cuts ---------------------------------------------------------
+  const STEPS = [
+    'write save.tmp (in progress)',
+    'save.tmp complete and closed',
+    'rename save.sav -> save.bak',
+    'rename save.tmp -> save.sav',
+    'remove save.bak',
+  ];
+  let step, cut, files;
+  function reset() {
+    step = 0; cut = false;
+    files = { sav: { data: 'v1', ok: true }, bak: null, tmp: null };
+    render();
+  }
+  function apply(i) {
+    if (i === 0) files.tmp = { data: 'v2 (partial)', ok: false };
+    if (i === 1) files.tmp = { data: 'v2', ok: true };
+    if (i === 2) { files.bak = files.sav; files.sav = null; }
+    if (i === 3) { files.sav = files.tmp; files.tmp = null; }
+    if (i === 4) files.bak = null;
+  }
+  function loadResult() {
+    for (const [name, label] of [['sav', 'save.sav'], ['bak', 'save.bak (Recovered)'], ['tmp', 'save.tmp (Recovered)']]) {
+      const f = files[name];
+      if (f && f.ok) return `Next start loads <b>${f.data}</b> from ${label}.`;
+    }
+    return 'Next start finds no good file: <b>defaults</b>.';
+  }
+  function render() {
+    for (const name of ['sav', 'bak', 'tmp']) {
+      const el = document.getElementById('file-' + name), f = files[name];
+      el.className = 'file' + (f ? ' has ' + (f.ok ? 'good' : 'bad') : '');
+      el.innerHTML = `<b>save.${name}</b>` + (f ? `${f.data}<br><span class="small">${f.ok ? 'checksum right' : 'checksum wrong'}</span>` : '<span class="small">(none)</span>');
+    }
+    const ul = document.getElementById('pSteps'); ul.innerHTML = '';
+    STEPS.forEach((s, i) => {
+      const li = document.createElement('li'); li.textContent = (i + 1) + '. ' + s;
+      li.className = i < step ? 'done' : (i === step ? (cut ? 'cut' : 'next') : '');
+      if (i === step && cut) li.textContent += '  (power cut before this)';
+      ul.appendChild(li);
+    });
+    const out = document.getElementById('pOut');
+    if (cut) out.innerHTML = 'Power cut. ' + loadResult();
+    else if (step >= STEPS.length) out.innerHTML = 'Stored. ' + loadResult();
+    else out.innerHTML = 'If the power went now: ' + loadResult();
+    document.getElementById('pStep').disabled = cut || step >= STEPS.length;
+    document.getElementById('pCut').disabled = cut || step >= STEPS.length;
+  }
+  document.getElementById('pStep').addEventListener('click', () => { apply(step); step++; render(); });
+  document.getElementById('pCut').addEventListener('click', () => { cut = true; render(); });
+  document.getElementById('pReset').addEventListener('click', reset);
+  reset();
+})();
+</script>
+</body>
+</html>
