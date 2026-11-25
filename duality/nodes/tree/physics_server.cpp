@@ -178,6 +178,18 @@ RoundedBox grow(const WorldShape &target, CollisionShape targetKind, const World
 }
 
 // Half the extent of a shape's bounding box.
+// Sweep against one object: a rounded box, or a world boundary.
+bool sweepAgainst(Vector2 from, Vector2 motion, const WorldShape &target, CollisionShape targetKind,
+                  const WorldShape *mover, CollisionShape moverKind, SweepHit &hit, SweepStart start)
+{
+    if (targetKind == CollisionShape::WorldBoundary)
+    {
+        const fx12 reach = mover ? CollisionObject2D::extentAlong(*mover, moverKind, target.normal) : fx12(0);
+        return sweepHalfPlane(from, motion, reach, {target.centre, target.normal}, hit, start);
+    }
+    return sweepPoint(from, motion, grow(target, targetKind, mover, moverKind), hit, start);
+}
+
 Vector2 extent(const WorldShape &w, CollisionShape kind)
 {
     return kind == CollisionShape::Rect ? w.half : Vector2{w.radius, w.radius};
@@ -187,6 +199,8 @@ Vector2 extent(const WorldShape &w, CollisionShape kind)
 // bounding box at all? (A cheap test before the exact one.)
 bool mayReach(Vector2 from, Vector2 motion, Vector2 e, const WorldShape &target, CollisionShape kind)
 {
+    if (kind == CollisionShape::WorldBoundary)
+        return true; // infinite: no box to reject by
     const Vector2 t = extent(target, kind);
     const fx12 x0 = std::min(from.x, from.x + motion.x) - e.x, x1 = std::max(from.x, from.x + motion.x) + e.x;
     const fx12 y0 = std::min(from.y, from.y + motion.y) - e.y, y1 = std::max(from.y, from.y + motion.y) + e.y;
@@ -211,7 +225,7 @@ PhysicsHit PhysicsServer::raycast(const RayQuery &q) const
         if (!mayReach(q.from, motion, {}, o->world_, o->shape))
             continue;
         SweepHit hit;
-        if (!sweepPoint(q.from, motion, grow(o->world_, o->shape, nullptr, o->shape), hit, start))
+        if (!sweepAgainst(q.from, motion, o->world_, o->shape, nullptr, o->shape, hit, start))
             continue;
         if (!best || hit.t < best.t)
             best = {o, hit.t, q.from + motion * hit.t, hit.normal};
@@ -222,6 +236,7 @@ PhysicsHit PhysicsServer::raycast(const RayQuery &q) const
 PhysicsHit PhysicsServer::castShape(const WorldShape &shape, CollisionShape kind, Vector2 motion, int mask,
                                     const CollisionObject2D *exclude) const
 {
+    DL_ASSERT(kind != CollisionShape::WorldBoundary, "castShape: a world boundary can't move");
     PhysicsHit best;
     const Vector2 e = extent(shape, kind);
     for (CollisionObject2D *o = first_; o; o = o->next_)
@@ -231,7 +246,7 @@ PhysicsHit PhysicsServer::castShape(const WorldShape &shape, CollisionShape kind
         if (!mayReach(shape.centre, motion, e, o->world_, o->shape))
             continue;
         SweepHit hit;
-        if (!sweepPoint(shape.centre, motion, grow(o->world_, o->shape, &shape, kind), hit, SweepStart::Block))
+        if (!sweepAgainst(shape.centre, motion, o->world_, o->shape, &shape, kind, hit, SweepStart::Block))
             continue;
         if (!best || hit.t < best.t)
             best = {o, hit.t, shape.centre + motion * hit.t, hit.normal};

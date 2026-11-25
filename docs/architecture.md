@@ -1190,8 +1190,13 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - **Checked:** 257 PC tests (15 new: hand-worked sweeps, sliding, a ball bouncing in a box for
   600 frames without escaping, raycasts, area body signals). Bricks played in the PC host:
   launch, brick hit, lost ball. In melonDS the aim ray ends on the brick, at 60 fps.
+- **World boundaries** (asked for after 12 was built): `CollisionShape::WorldBoundary`, Godot's
+  `WorldBoundaryShape2D`. It is the infinite line through the node, with its normal being the
+  node's up turned by its global rotation (the one shape rotation affects). A half-plane test
+  is `gap = n·(c − p) − extent`, swept by `sweepHalfPlane`. Two boundaries never collide, and a
+  boundary can't be moved. Slopes under 45° are floors. 261 tests.
 - **Later:** rotated rectangles (separating axes: a second primitive); tile-map collision as a
-  grid lookup when `TileMap` exists; pushing.
+  grid lookup when `TileMap` exists; pushing; stopping on slopes.
 
 ## Rules that keep a 3DS port possible
 

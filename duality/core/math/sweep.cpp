@@ -144,3 +144,34 @@ bool sweepPoint(Vector2 from, Vector2 motion, const RoundedBox &box, SweepHit &h
     hit.normal = normal;
     return true;
 }
+
+// --- Half-planes ------------------------------------------------------------------------
+
+fx12 halfPlaneGap(Vector2 centre, fx12 extent, const HalfPlane &plane)
+{
+    const int64_t s = (int64_t(plane.normal.x.raw()) * (int64_t(centre.x.raw()) - plane.point.x.raw()) +
+                       int64_t(plane.normal.y.raw()) * (int64_t(centre.y.raw()) - plane.point.y.raw())) >> 12;
+    return fx12::fromRaw(int32_t(s - extent.raw()));
+}
+
+bool sweepHalfPlane(Vector2 from, Vector2 motion, fx12 extent, const HalfPlane &plane, SweepHit &hit, SweepStart start)
+{
+    // The gap along the normal, and how fast the motion closes it: contact when
+    // gap + t * closing = 0.
+    const int64_t gap = halfPlaneGap(from, extent, plane).raw();
+    const int64_t closing =
+        (int64_t(plane.normal.x.raw()) * motion.x.raw() + int64_t(plane.normal.y.raw()) * motion.y.raw()) >> 12;
+    if (gap <= 0) // touching or across: as for boxes, blocked only going further in
+    {
+        if (start == SweepStart::Ignore || closing >= 0)
+            return false;
+        hit.t = 0;
+        hit.normal = plane.normal;
+        return true;
+    }
+    if (closing >= 0 || gap > -closing) // moving away, or not reaching it within the motion
+        return false;
+    hit.t = fx12::fromRaw(int32_t(gap * ONE / -closing));
+    hit.normal = plane.normal;
+    return true;
+}

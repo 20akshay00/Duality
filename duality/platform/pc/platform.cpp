@@ -143,6 +143,15 @@ void drawShapes(uint32_t *screens[2])
                     err += err < 0 ? 2 * y + 1 : 2 * (y - --x) + 1;
                 }
             }
+            else if (o->shape == CollisionShape::WorldBoundary)
+            {
+                // The line across the screens, and a short tick along its normal.
+                const fx12 nx = w.normal.x, ny = w.normal.y;
+                for (int k = -600; k <= 600; k++)
+                    plot(cx + (fx12(k) * -ny).roundToInt(), cy + (fx12(k) * nx).roundToInt());
+                for (int k = 1; k <= 8; k++)
+                    plot(cx + (fx12(k) * nx).roundToInt(), cy + (fx12(k) * ny).roundToInt());
+            }
             else
             {
                 int hw = w.half.x.raw() >> 12, hh = w.half.y.raw() >> 12;

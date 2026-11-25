@@ -149,6 +149,19 @@ quadratic runs at 1/64 px in 64-bit integers: for motions under 512 px and radii
 2<sup>62</sup>. The square root is the DS's hardware unit (<code>hw::sqrt64</code>), the same function on the
 PC, so both give the same answer.</p>
 
+<h3 id="boundary">4b. World boundaries</h3>
+<p><code>shape: "WorldBoundary"</code> (Godot's <code>WorldBoundaryShape2D</code>): the infinite line through the node,
+with everything beyond it solid. Its normal is the node's "up", <code>(0, −1)</code>, turned by its global rotation: a
+floor unturned, a left wall turned 90°, a slope anything between. Against a half-plane every shape is one number,
+its gap to the line along the normal:</p>
+<pre>gap = n·(c − p) − e        e = r (circle), |nₓ|·hₓ + |n_y|·h_y (rectangle), 0 (ray)
+contact at t = gap / −(n·d), if the motion closes the gap (n·d &lt; 0) within this step</pre>
+<p>Starting on or across the line follows the same rule as boxes: blocked only going further in. Two boundaries never
+collide; a body whose shape is a boundary can't move (it is static by nature); there is no bounding box to reject it
+by, so every query tests it. With <code>moveAndSlide</code>, a slope gentler than <code>floorMaxAngle</code> (45°) is a floor,
+a steeper one a wall. (Bodies slide slowly down gentle slopes under gravity: Godot's "stop on slope" isn't built.)
+F2 in the PC host draws it as a line with a tick along its normal.</p>
+
 <h2 id="moves">5. moveAndCollide, moveAndSlide, bounce</h2>
 <pre>KinematicCollision2D c = body.moveAndCollide(motion);   // move until touching a body on `mask`
 // c.collider, c.normal, c.position (the contact), c.travel (done), c.remainder (not done); false if none
@@ -204,13 +217,15 @@ for (int bounces = 0; bounces &lt; 3 &amp;&amp; motion != Vector2{}; bounces++)
 
 <h2 id="limits">8. Limits and costs</h2>
 <ul>
-<li>Shapes: circles and axis-aligned rectangles; rotation is ignored (as in the overlap pass). Rotated rectangles
-  would need a second primitive (separating axes); they wait for a game that needs them.</li>
+<li>Shapes: circles and axis-aligned rectangles, whose rotation is ignored (as in the overlap pass), and world
+  boundaries (section 4b), which rotation turns. Rotated rectangles would need another primitive (separating axes);
+  they wait for a game that needs them.</li>
 <li>One motion under 512 px, radii under 256 px (asserted); corner contacts exact to about 1/64 px.</li>
 <li>No pushing: a moving body stops at another, it doesn't shove it. No RigidBody2D.</li>
 <li>Collisions with tile maps will be a separate, faster path (a grid lookup) when <code>TileMap</code> exists.</li>
 </ul>
-<p class="small">Code: <code>core/math/sweep.*</code>, <code>nodes/tree/physics_server.*</code>,
+<p class="small">Tests for boundaries: <code>tests/nodes/2d/test_world_boundary.cpp</code>.
+Code: <code>core/math/sweep.*</code>, <code>nodes/tree/physics_server.*</code>,
 <code>nodes/2d/physics_body2d.*</code>, <code>nodes/2d/ray_cast2d.*</code>; tests in <code>tests/core/test_sweep.cpp</code>
 and <code>tests/nodes/2d/test_physics.cpp</code>. Architecture: <a href="architecture.md">architecture.md</a>, "Phase 12".</p>
 </main>

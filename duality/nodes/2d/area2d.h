@@ -12,7 +12,11 @@
 //            '- CharacterBody2D    moved by code: moveAndCollide / moveAndSlide
 //
 // Shapes: a circle (radius) or an axis-aligned rectangle (halfSize), centred on
-// the node. The node's global position and the product of its own and its
+// the node; or a world boundary (Godot's WorldBoundaryShape2D): the infinite line
+// through the node, with everything beyond it solid. Its normal is the node's "up"
+// (0, -1) turned by its global rotation: a floor as it is, a left wall turned 90
+// degrees, a slope in between. Two boundaries never collide, and a body whose shape
+// is one can't be moved (it is static by nature). The node's global position and the product of its own and its
 // Node2D ancestors' scales apply; rotation is ignored (TODO: rotated shapes).
 //
 // Who is told: A gets areaEntered(B) when A.mask & B.layer is non-zero, as in
@@ -29,11 +33,13 @@ enum class CollisionShape : uint8_t
 {
     Circle,
     Rect,
+    WorldBoundary, // an infinite line through the node, solid beyond it (see below)
 };
 
 DL_ENUM(CollisionShape,
         DL_ENUM_VALUE(CollisionShape, Circle),
-        DL_ENUM_VALUE(CollisionShape, Rect))
+        DL_ENUM_VALUE(CollisionShape, Rect),
+        DL_ENUM_VALUE(CollisionShape, WorldBoundary))
 
 class PhysicsServer;
 class PhysicsBody2D;
@@ -62,6 +68,7 @@ public:
         Vector2 centre;
         fx12 radius;
         Vector2 half;
+        Vector2 normal; // a world boundary's
     };
     const WorldShape &worldShape() const { return world_; }
     const CollisionObject2D *nextInWorld() const { return next_; }
@@ -77,6 +84,12 @@ private:
     friend class PhysicsBody2D;
     WorldShape computeWorldShape() const; // where it is now (parentTransform() * position)
     static bool test(const WorldShape &a, CollisionShape shapeA, const WorldShape &b, CollisionShape shapeB);
+
+public:
+    // How far a shape reaches along the unit vector n from its centre.
+    static fx12 extentAlong(const WorldShape &w, CollisionShape kind, Vector2 n);
+
+private:
 
     PhysicsServer *registeredIn_ = nullptr;
     CollisionObject2D *prev_ = nullptr, *next_ = nullptr; // the world's list, in registration order

@@ -13,6 +13,7 @@ DL_TYPE(CharacterBody2D,
 KinematicCollision2D PhysicsBody2D::moveAndCollide(Vector2 motion, bool testOnly)
 {
     DL_ASSERT(registeredIn_, "'%s': moveAndCollide outside the tree", name());
+    DL_ASSERT(shape != CollisionShape::WorldBoundary, "'%s': a world boundary can't move", name());
     const WorldShape me = computeWorldShape();
     const PhysicsHit hit = registeredIn_->castShape(me, shape, motion, mask, this);
     const Vector2 travel = hit ? motion * hit.t : motion;

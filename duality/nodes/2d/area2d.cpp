@@ -2,6 +2,7 @@
 
 #include "duality/core/assert.h"
 #include "duality/core/math/scalar.h"
+#include "duality/core/math/sweep.h"
 #include "duality/nodes/tree/physics_server.h"
 #include "duality/nodes/tree/scene_tree.h"
 
@@ -32,14 +33,36 @@ CollisionObject2D::WorldShape CollisionObject2D::computeWorldShape() const
     w.centre = parentTransform() * position; // (= globalPosition() after propagate())
     w.radius = radius * std::max(s.x, s.y);
     w.half = {halfSize.x * s.x, halfSize.y * s.y};
+    if (shape == CollisionShape::WorldBoundary) // the one shape rotation turns
+        w.normal = (parentTransform() * localTransform()).applyBasis({0, -1}).normalized();
     return w;
 }
 
 // Touching edges don't count as overlapping (strict comparisons). Squares and sums
 // of squares in 64 bits: a distance of 300 px is 300 * 4096 in fx12, and its square
 // (24 fraction bits) needs about 41 bits.
+fx12 CollisionObject2D::extentAlong(const WorldShape &w, CollisionShape kind, Vector2 n)
+{
+    if (kind == CollisionShape::Circle)
+        return w.radius;
+    if (kind == CollisionShape::Rect)
+        return abs(n.x) * w.half.x + abs(n.y) * w.half.y;
+    return 0;
+}
+
 bool CollisionObject2D::test(const WorldShape &a, CollisionShape shapeA, const WorldShape &b, CollisionShape shapeB)
 {
+    // A world boundary: is the other shape across the line?
+    if (shapeA == CollisionShape::WorldBoundary || shapeB == CollisionShape::WorldBoundary)
+    {
+        if (shapeA == shapeB)
+            return false; // two boundaries never collide (as in Godot)
+        const WorldShape &line = shapeA == CollisionShape::WorldBoundary ? a : b;
+        const WorldShape &other = shapeA == CollisionShape::WorldBoundary ? b : a;
+        const CollisionShape kind = shapeA == CollisionShape::WorldBoundary ? shapeB : shapeA;
+        return halfPlaneGap(other.centre, extentAlong(other, kind, line.normal), {line.centre, line.normal}) < 0;
+    }
+
     int64_t dx = int64_t(a.centre.x.raw()) - b.centre.x.raw();
     int64_t dy = int64_t(a.centre.y.raw()) - b.centre.y.raw();
 

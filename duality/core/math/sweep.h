@@ -40,5 +40,22 @@ enum class SweepStart : uint8_t
     Ignore, // starting inside: no hit (rays, as Godot's hit_from_inside = false)
 };
 
+// A world boundary (Godot's WorldBoundaryShape2D): the line through `point`
+// across `normal` (a unit vector); everything on the far side is solid.
+struct HalfPlane
+{
+    Vector2 point;
+    Vector2 normal;
+};
+
+// How far a shape reaching `extent` towards the line (its radius; for a rectangle
+// |n.x| * half.x + |n.y| * half.y; 0 for a point) is from touching it: negative
+// once it crosses.
+fx12 halfPlaneGap(Vector2 centre, fx12 extent, const HalfPlane &plane);
+
+// Does `from + t * motion` come within `extent` of the line? As sweepPoint.
+bool sweepHalfPlane(Vector2 from, Vector2 motion, fx12 extent, const HalfPlane &plane, SweepHit &hit,
+                    SweepStart start = SweepStart::Block);
+
 // Does `from + t * motion`, 0 <= t <= 1, touch the box? Fills `hit` if so.
 bool sweepPoint(Vector2 from, Vector2 motion, const RoundedBox &box, SweepHit &hit, SweepStart start = SweepStart::Block);
