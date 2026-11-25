@@ -8,6 +8,7 @@
 #include "duality/render/tile_map.h"
 #include "duality/nodes/io/scene_format.h"
 
+#include <bit>
 #include <cstring>
 
 // --- The list of scenes --------------------------------------------------------------
@@ -44,30 +45,20 @@ const SceneData *find(uint32_t id)
 
 namespace {
 
-// Reads little-endian integers one byte at a time (see scene_format.h: fields
-// can sit at any address, and the ARM9 misreads unaligned 32-bit loads).
-// Every read is bounds-checked against the scene's size.
+// Reads little-endian integers (the DS and the PC are little-endian) with memcpy:
+// fields can sit at any address (scene_format.h), and the ARM9 misreads unaligned
+// 32-bit loads through a pointer. Every read is bounds-checked against the scene's size.
+static_assert(std::endian::native == std::endian::little, "scene files are little-endian");
+
 class Reader
 {
 public:
     explicit Reader(const SceneData &scene) : scene_(scene) {}
 
-    uint8_t u8()
-    {
-        need(1);
-        return scene_.bytes[pos_++];
-    }
-    uint16_t u16()
-    {
-        uint16_t lo = u8();
-        return uint16_t(lo | (u8() << 8));
-    }
-    uint32_t u32()
-    {
-        uint32_t lo = u16();
-        return lo | (uint32_t(u16()) << 16);
-    }
-    int32_t i32() { return int32_t(u32()); }
+    uint8_t u8() { return read<uint8_t>(); }
+    uint16_t u16() { return read<uint16_t>(); }
+    uint32_t u32() { return read<uint32_t>(); }
+    int32_t i32() { return read<int32_t>(); }
     void skip(uint32_t n)
     {
         need(n);
@@ -77,6 +68,15 @@ public:
     void seek(uint32_t pos) { pos_ = pos; }
 
 private:
+    template <class V>
+    V read()
+    {
+        need(sizeof(V));
+        V v;
+        std::memcpy(&v, scene_.bytes + pos_, sizeof v);
+        pos_ += sizeof v;
+        return v;
+    }
     void need(uint32_t n)
     {
         DL_ASSERT(pos_ + n <= scene_.size, "scene '%s': data ends early at byte %lu (truncated?)",

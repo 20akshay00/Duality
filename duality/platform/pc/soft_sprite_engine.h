@@ -19,7 +19,7 @@
 // Screen effects (ScreenEffects, step 8a) as on the DS: mosaic when the layers
 // read their pixels (screen-aligned blocks, BG1-3 and sprites), then the colour
 // effect on the pixels whose top layer is a target, then master brightness on
-// 6-bit intensities (docs/transitions.html, section 2). A cover (iris, wipe):
+// 6-bit intensities (docs/transitions.html, section 2). A window mask (iris, wipe):
 // per line two runs where only the backdrop shows and the colour effect applies.
 //
 // Keep this file free of SDL: platform.cpp puts the images in a window, and the
@@ -91,7 +91,7 @@ private:
 
     // While composing: each pixel's colour (out) and which layer put it there
     // (source, an fx_target bit), for the colour effect.
-    static constexpr uint8_t INSIDE_COVER = 0x80; // with the source bit: inside a cover's windows
+    static constexpr uint8_t INSIDE_MASK = 0x80; // with the source bit: inside a mask's windows
     struct Target
     {
         uint32_t *out;

@@ -226,7 +226,7 @@ ARM7.</p>
 <h2 id="iris">5. An iris across two screens</h2>
 <p>A window is a rectangle, but its left and right edges can be rewritten at the end of every line. A table with one
 entry per line then gives any shape that's a run of pixels on each line: here, a circle.</p>
-<p><b>Cover, not hole.</b> The windows mark the <em>covered</em> part of each line. Inside them no layers show and the
+<p><b>Mask, not hole.</b> The windows mark the <em>hidden</em> part of each line. Inside them no layers show and the
 colour effect darkens the backdrop to black (BLDCNT: darken, backdrop; BLDY 16). Outside them (<code>WINOUT</code>) the
 scene shows unchanged. Each line is covered on the left of the circle and on its right: window 0 takes the left run and
 window 1 the right. This also works around two DS limits:</p>
@@ -275,18 +275,18 @@ would call <code>screen::dim(Screen::Top, 10)</code>, which leaves "GAME OVER" b
 <div class="tbl-wrap">
 <table>
 <tr><th>Piece</th><th>Owns</th></tr>
-<tr><td><code>DisplayState</code> (<code>platform/display_state.h</code>)</td><td>A new <code>ScreenEffects</code> per screen: brightness (&minus;16..16), the colour effect (mode, targets, level), mosaic size, and an optional cover (two windows: a pointer to a 192-line table plus a version, like the image layers' window).</td></tr>
+<tr><td><code>DisplayState</code> (<code>platform/display_state.h</code>)</td><td>A new <code>ScreenEffects</code> per screen: brightness (&minus;16..16), the colour effect (mode, targets, level), mosaic size, and an optional window mask (<code>WindowMask</code>, two windows: a pointer to a 192-line table plus a version, like the image layers' window).</td></tr>
 <tr><td><code>screen::</code> (<code>render/screen_effects.*</code>)</td><td>The scene's settings: brightness, dim, mosaic. Reset by <code>SceneTree</code> on a scene change.</td></tr>
 <tr><td><code>SceneTree</code></td><td>The transition: its phase, frame count and pending scene. It mutes input during "out", fades the music, and calls <code>loadScene</code> once the screen is covered. It reports its effect as a <code>ScreenEffects</code> overlay.</td></tr>
 <tr><td><code>Renderer</code></td><td>Combines the two each frame: the transition's values win for the stages it uses. Fades use master brightness only, so a dim stays on during a fade. An iris or wipe needs the colour-effect unit, so it lifts the dim while it runs. Sets the mosaic bit on every sprite and image layer while mosaic is on.</td></tr>
-<tr><td><code>platform::present</code></td><td>DS: writes the registers in VBlank and arms the HBlank DMA for a cover. PC host: the soft engine applies the same stages per pixel.</td></tr>
+<tr><td><code>platform::present</code></td><td>DS: writes the registers in VBlank and arms the HBlank DMA for a window mask. PC host: the soft engine applies the same stages per pixel.</td></tr>
 </table>
 </div>
 <p><b>The shared colour-effect unit.</b> Each engine has one colour-effect mode. A dim (darken on the game's layers, by the
-game's level) and an iris cover (darken on the backdrop, by 16) can't both use it, because they need different levels.
+game's level) and an iris mask (darken on the backdrop, by 16) can't both use it, because they need different levels.
 duality therefore gives the transition precedence and lifts the dim during an iris or wipe. A dimmed game over that
 restarts with an iris would brighten at the start of the iris. A fade doesn't touch the unit, so Catcher's restart uses
-a fade. Using the backdrop colour for the cover instead would avoid the conflict, but all three examples show their
+a fade. Using the backdrop colour for the mask instead would avoid the conflict, but all three examples show their
 backdrop colour as their sky, which would turn black inside the circle.</p>
 
 <h2 id="tweens">8. Tweens</h2>
@@ -399,7 +399,7 @@ the renderer.</p>
 <tr><th>Decision</th><th>Choice</th><th>Why</th></tr>
 <tr><td>Where transitions live</td><td class="rec">An argument to <code>changeScene</code>, run by <code>SceneTree</code></td><td>The effects are per-screen registers, not drawn objects, and the swap must happen while the screen is covered. Only the tree knows both. Considered: a node (Godot's autoload with a <code>ColorRect</code>), game code calling <code>screen::</code> itself</td></tr>
 <tr><td>Fades</td><td class="rec">Master brightness, to black or white</td><td>Free, covers everything, leaves the colour-effect unit to the game. Other colours would mean rewriting up to 40 KB of palettes per screen per frame</td></tr>
-<tr><td>Iris and wipe</td><td class="rec">Two windows as the cover, edges per line by HBlank DMA from a table</td><td>Exact at any radius despite the 255-pixel window limit; no CPU per line. Considered: HBlank interrupt (192 per screen per frame), one window as the hole (leaves a 1-pixel column)</td></tr>
+<tr><td>Iris and wipe</td><td class="rec">Two windows as the mask, edges per line by HBlank DMA from a table</td><td>Exact at any radius despite the 255-pixel window limit; no CPU per line. Considered: HBlank interrupt (192 per screen per frame), one window as the hole (leaves a 1-pixel column)</td></tr>
 <tr><td>Iris geometry</td><td class="rec">One circle in world space</td><td>Both screens close on the same point, as if they were one display. Considered: a circle per screen</td></tr>
 <tr><td>The old scene during "out"</td><td class="rec">Runs, without input</td><td>Looks alive; no double presses. Considered: paused (frozen picture), fully live</td></tr>
 <tr><td>Music</td><td class="rec">Fades with "out" unless <code>keepMusic</code></td><td>Most changes change song; the same song turns around (7c)</td></tr>
@@ -415,7 +415,7 @@ the renderer.</p>
 <tr><th>Step</th><th>Delivers</th><th>Done when</th></tr>
 <tr><td>8a</td><td><code>ScreenEffects</code> in <code>DisplayState</code>: brightness, colour effect, mosaic; DS registers; the PC soft engine; <code>screen::</code> API</td><td>Pixel tests for each stage; Catcher dims its playfield at game over (melonDS screenshot)</td></tr>
 <tr><td>8b</td><td>Transitions: <code>changeScene(name, Transition)</code> with fade (black/white) and mosaic; input muted, music faded; a second request during "out" or "in"</td><td>Tests on phases and timing; Catcher's restart fades on DS and PC</td></tr>
-<tr><td>8c</td><td>Iris and wipe: cover tables, HBlank DMA on the DS, the window rules in the PC host</td><td>An iris frame sequence in melonDS matches the PC host; the GBATEK gaps above settled</td></tr>
+<tr><td>8c</td><td>Iris and wipe: window masks, HBlank DMA on the DS, the window rules in the PC host</td><td>An iris frame sequence in melonDS matches the PC host; the GBATEK gaps above settled</td></tr>
 <tr><td>8d</td><td>Tweens: owners and targets, pools, <code>tweenProperty</code> / <code>Interval</code> / <code>Callback</code> / <code>Method</code>, <code>Trans</code> and <code>Ease</code>, <code>parallel</code>, <code>setLoops</code>, <code>finished</code></td><td>Tests on curve values, step order, a freed target (the rest carries on), a freed owner (the tween stops)</td></tr>
 <tr><td>8e</td><td>Input actions (<code>ui_*</code>, <code>input.json</code>); <code>Control</code> (focus, touch) and <code>Button</code>; Catcher's title and credits scenes</td><td>Title &rarr; game with an iris on Play; credits list the CC0 sounds; DS and PC</td></tr>
 </table>

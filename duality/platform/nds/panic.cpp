@@ -25,7 +25,7 @@ void panic(const char *file, int line, const char *fmt, ...)
     REG_BLDCNT_SUB = 0;
     REG_MOSAIC = 0;
     REG_MOSAIC_SUB = 0;
-    dmaStopSafe(0); // a cover's HBlank DMAs (platform.cpp, writeCover); videoSetMode below turns the windows off
+    dmaStopSafe(0); // a window mask's HBlank DMAs (platform.cpp, writeMask); videoSetMode below turns the windows off
     dmaStopSafe(1);
     oamDisable(&oamMain);
     oamDisable(&oamSub);

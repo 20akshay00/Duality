@@ -56,7 +56,7 @@ TEST(transition_fade_closes_then_opens)
     TransitionPlayer p;
     CHECK(effectsOf(p) == ScreenEffects{}); // nothing running: no effect
     CHECK(p.start(Transition::fade(4)));
-    CHECK(p.phase() == Phase::Out && p.covered() == 0);
+    CHECK(p.phase() == Phase::Out && p.closed() == 0);
 
     int levels[4];
     bool due[4];
@@ -67,7 +67,7 @@ TEST(transition_fade_closes_then_opens)
     }
     CHECK(levels[0] == -4 && levels[1] == -8 && levels[2] == -12 && levels[3] == -16);
     CHECK(!due[0] && !due[1] && !due[2] && due[3]); // the swap is due on the covered frame
-    CHECK(p.step() && p.covered() == 256);           // until it happens, it stays covered
+    CHECK(p.step() && p.closed() == 256);           // until it happens, it stays covered
 
     p.beginIn();
     CHECK(p.phase() == Phase::In && effectsOf(p).brightness == -16);
@@ -129,11 +129,11 @@ TEST(transition_requests_during_out_are_refused_and_in_turns_around)
     }
     p.beginIn(); // opening over 4 frames
     p.step();    // covered 192
-    CHECK(p.covered() == 192);
+    CHECK(p.closed() == 192);
     CHECK(p.start(Transition::fade(8))); // during "in": close again from here
-    CHECK(p.phase() == Phase::Out && p.covered() == 192);
+    CHECK(p.phase() == Phase::Out && p.closed() == 192);
     p.step();
-    CHECK(p.covered() == 224);
+    CHECK(p.closed() == 224);
 }
 
 TEST(transition_options_and_limits)
@@ -190,7 +190,7 @@ TEST(scene_tree_swaps_scenes_while_covered)
     tree.changeScene("transition_c", Transition::fade(3));
     frame(tree); // covered: swapped at the end of this frame
     CHECK(tree.currentScene() == &sceneB.data); // B, not C: the second request was ignored
-    CHECK(tree.transition().phase() == Phase::In && tree.transition().covered() == 256);
+    CHECK(tree.transition().phase() == Phase::In && tree.transition().closed() == 256);
     CHECK(!input::muted());
     frame(tree);
     frame(tree);

@@ -587,6 +587,23 @@ alloc(sizeof(T), alignof(T));`,
     code: `int32_t raw_;
 int64_t product = int64_t(a) * b;   // widen before multiplying`,
     where: ["duality/core/math/fixed.h"] },
+  { name: "std::memcpy for bytes", since: "C++98", cat: "Memory",
+    summary: "Copies a value's bytes into a byte buffer, or bytes into a value. It is the defined way to read an int32_t from a file buffer at any alignment: casting the pointer (*(int32_t*)p) breaks the aliasing rules and, on the DS's ARM9, misaligned loads return rotated garbage. Compilers turn a fixed-size memcpy into one or two load/store instructions.",
+    julia: "Like reinterpret(Int32, bytes[1:4]), or unsafe_load on a pointer, but without the alignment requirement.",
+    code: `template <class V> void put(uint8_t *out, V v) { std::memcpy(out, &v, sizeof v); }
+template <class V> V get(const uint8_t *in) { V v; std::memcpy(&v, in, sizeof v); return v; }
+const uint32_t id = get<uint32_t>(in + at);   // at need not be a multiple of 4`,
+    where: ["duality/save/save.h", "duality/save/save.cpp", "duality/nodes/io/scene_loader.cpp"] },
+  { name: "std::endian", since: "C++20", cat: "Memory",
+    summary: "From <bit>: std::endian::native equals std::endian::little or big, the byte order of the machine being compiled for. A static_assert on it turns 'this file format assumes little-endian' from a comment into a build error on any machine where it isn't true. The DS (ARM) and the PC (x86) are both little-endian.",
+    code: `static_assert(std::endian::native == std::endian::little,
+              "save: the file format assumes a little-endian machine");`,
+    where: ["duality/save/save.h"] },
+  { name: "Integer conversions wrap", since: "C++20", cat: "Memory",
+    summary: "Since C++20 signed integers are defined as two's complement, and converting an integer to a narrower or differently-signed type keeps the low bits (it wraps). static_cast<int32_t>(0xFFFFFFFFu) is -1, static_cast<int8_t>(int32_t(-1)) is -1, and an enum with a fixed underlying type converts the same way. Arithmetic that overflows a signed type is still undefined; only conversions are defined.",
+    code: `put(out, static_cast<int32_t>(v));          // any integer or enum of up to 32 bits
+v = static_cast<V>(get<int32_t>(in));       // back: the same value`,
+    where: ["duality/save/save.h"] },
 
   // --- Attributes -----------------------------------------------------------
   { name: "[[noreturn]]", since: "C++11", cat: "Attributes",

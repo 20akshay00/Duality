@@ -27,7 +27,7 @@
 
 #include "duality/core/math/vector2.h"
 #include "duality/platform/display_state.h"
-#include "duality/render/cover.h"
+#include "duality/render/window_mask.h"
 
 #include <cstdint>
 
@@ -105,15 +105,15 @@ public:
     bool active() const { return phase_ != Phase::None; }
     const Transition &transition() const { return t_; }
 
-    // How far the screen is covered: 0 (open) .. 256 (covered).
-    int covered() const;
+    // How far the transition has closed: 0 (open) .. 256 (the screen hidden).
+    int closed() const;
 
     // The transition's effect on one screen's effects (the scene's): brightness
     // towards the fade's colour (the further of the two wins), mosaic at least the
-    // transition's. (Fade and mosaic; an iris's or wipe's cover needs the overload below.)
+    // transition's. (Fade and mosaic; an iris's or wipe's mask needs the overload below.)
     void apply(ScreenEffects &e) const;
 
-    // Over both screens, including an iris's or wipe's cover: its tables are
+    // Over both screens, including an iris's or wipe's mask: its tables are
     // computed here, into one of two buffers in turn (the DS reads the last frame's
     // while this one is written).
     void apply(DisplayState &display, const ScreenLayout &layout);
@@ -122,6 +122,6 @@ private:
     Transition t_;
     Phase phase_ = Phase::None;
     int frame_ = 0;
-    CoverTable tables_[2][SCREEN_COUNT];
+    WindowMask tables_[2][SCREEN_COUNT];
     int buffer_ = 0;
 };

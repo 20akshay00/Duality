@@ -33,7 +33,10 @@
 #include "duality/core/math/vector2.h"
 #include "duality/core/preprocessor.h"
 
+#include <algorithm>
+#include <bit>
 #include <cstdint>
+#include <cstring>
 #include <iterator>
 #include <type_traits>
 
@@ -117,19 +120,24 @@ Result store(const T &object, const char *slot = "save")
 int encode(const SaveType &type, const void *object, uint8_t *out);
 Result decode(const SaveType &type, void *object, const uint8_t *in, int size);
 
+// The file is little-endian, as the DS (ARM) and the PC (x86) are: values are
+// copied as they are in memory.
+static_assert(std::endian::native == std::endian::little, "save: the file format assumes a little-endian machine");
+
 namespace detail {
 
-constexpr void put(uint8_t *out, uint32_t v, int bytes)
+// A value's bytes into the file, and back (any alignment).
+template <class V>
+void put(uint8_t *out, V v)
 {
-    for (int i = 0; i < bytes; i++)
-        out[i] = uint8_t(v >> (8 * i));
+    std::memcpy(out, &v, sizeof v);
 }
 
-constexpr uint32_t get(const uint8_t *in, int bytes)
+template <class V>
+V get(const uint8_t *in)
 {
-    uint32_t v = 0;
-    for (int i = 0; i < bytes; i++)
-        v |= uint32_t(in[i]) << (8 * i);
+    V v;
+    std::memcpy(&v, in, sizeof v);
     return v;
 }
 
@@ -187,53 +195,26 @@ constexpr uint16_t sizeOf()
     }
 }
 
-// An integer from its stored bits (two's complement), converted to the member's type.
-template <class V>
-V fromBits(uint32_t bits)
-{
-    if constexpr (std::is_enum_v<V>)
-        return V(fromBits<std::underlying_type_t<V>>(bits));
-    else if constexpr (std::is_same_v<V, bool>)
-        return bits != 0;
-    else if constexpr (std::is_signed_v<V>)
-        return V(int32_t(bits)); // values that don't fit wrap, as conversions do since C++20
-    else
-        return V(bits);
-}
-
-template <class V>
-uint32_t toBits(V v)
-{
-    if constexpr (std::is_enum_v<V>)
-        return toBits(std::underlying_type_t<V>(v));
-    else if constexpr (std::is_signed_v<V>)
-        return uint32_t(int32_t(v));
-    else
-        return uint32_t(v);
-}
-
+// Integers and enums are stored as int32_t. Since C++20 integer conversions wrap
+// (two's complement), so static_cast both ways keeps every value of up to 32 bits.
 template <class V>
 void writeValue(const V &v, uint8_t *out)
 {
     if constexpr (std::is_same_v<V, bool>)
         out[0] = v ? 1 : 0;
     else if constexpr (isInt<V>)
-        put(out, toBits(v), 4);
+        put(out, static_cast<int32_t>(v));
     else if constexpr (std::is_same_v<V, fx12>)
-        put(out, uint32_t(v.raw()), 4);
+        put(out, v.raw());
     else if constexpr (std::is_same_v<V, Vector2>)
     {
-        put(out, uint32_t(v.x.raw()), 4);
-        put(out + 4, uint32_t(v.y.raw()), 4);
+        put(out, v.x.raw());
+        put(out + 4, v.y.raw());
     }
     else if constexpr (std::is_same_v<V, Color>)
-        put(out, v.value, 2);
-    else // an array
-    {
-        using E = std::remove_extent_t<V>;
-        for (unsigned i = 0; i < std::extent_v<V>; i++)
-            put(out + i * sizeof(E), toBits(v[i]), int(sizeof(E)));
-    }
+        put(out, v.value);
+    else // a string or an array of integers: its bytes
+        std::memcpy(out, v, sizeof v);
 }
 
 template <class V>
@@ -242,35 +223,30 @@ void readValue(V &v, const uint8_t *in, int size)
     if constexpr (std::is_same_v<V, bool>)
         v = in[0] != 0;
     else if constexpr (isInt<V>)
-        v = fromBits<V>(get(in, 4));
+        v = static_cast<V>(get<int32_t>(in));
     else if constexpr (std::is_same_v<V, fx12>)
-        v = fx12::fromRaw(int32_t(get(in, 4)));
+        v = fx12::fromRaw(get<int32_t>(in));
     else if constexpr (std::is_same_v<V, Vector2>)
-        v = {fx12::fromRaw(int32_t(get(in, 4))), fx12::fromRaw(int32_t(get(in + 4, 4)))};
+        v = {fx12::fromRaw(get<int32_t>(in)), fx12::fromRaw(get<int32_t>(in + 4))};
     else if constexpr (std::is_same_v<V, Color>)
-        v = Color(uint16_t(get(in, 2)));
+        v = Color(get<uint16_t>(in));
     else if constexpr (std::is_same_v<std::remove_extent_t<V>, char>)
     {
-        // As much as fits, always NUL-terminated; the rest cleared.
-        const int n = std::extent_v<V>;
-        int i = 0;
-        for (; i < n - 1 && i < size && in[i] != 0; i++)
-            v[i] = char(in[i]);
-        for (; i < n; i++)
-            v[i] = '\0';
+        // As much as fits, up to the stored NUL; always NUL-terminated, the rest cleared.
+        const size_t n = std::extent_v<V>;
+        const size_t length = strnlen(reinterpret_cast<const char *>(in), std::min(n - 1, size_t(size)));
+        std::memcpy(v, in, length);
+        std::memset(v + length, 0, n - length);
     }
     else // an array: the elements stored, up to its length; the rest keep their values
     {
         using E = std::remove_extent_t<V>;
-        constexpr int es = int(sizeof(E));
-        for (int i = 0; i < int(std::extent_v<V>) && (i + 1) * es <= size; i++)
-        {
-            uint32_t bits = get(in + i * es, es);
-            if constexpr (std::is_signed_v<E> && es < 4) // sign-extend
-                if (bits & (1u << (8 * es - 1)))
-                    bits |= ~0u << (8 * es);
-            v[i] = fromBits<E>(bits);
-        }
+        const size_t count = std::min(std::extent_v<V>, size_t(size) / sizeof(E));
+        if constexpr (std::is_same_v<E, bool>) // a byte other than 0 or 1 isn't a valid bool
+            for (size_t i = 0; i < count; i++)
+                v[i] = in[i] != 0;
+        else
+            std::memcpy(v, in, count * sizeof(E));
     }
 }
 

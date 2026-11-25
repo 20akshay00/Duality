@@ -189,29 +189,29 @@ constexpr int MAX_BRIGHTNESS = 16;
 constexpr int MAX_EFFECT_LEVEL = 16;
 constexpr int MAX_MOSAIC = 16;
 
-// A cover (step 8c: iris and wipe, docs/transitions.html section 5): per line,
-// the two runs of pixels that windows 0 and 1 cover, as the registers hold them:
+// A window mask (step 8c: iris and wipe, docs/transitions.html section 5): per line,
+// the two spans of pixels that windows 0 and 1 hide, as the registers hold them:
 // WIN0H in the low 16 bits, WIN1H in the high 16 (adjacent registers, so the DMA
 // copies one word per line). Each is (X1 << 8) | X2 for the pixels X1 <= x < X2,
 // where X2 = 0 means 256 and 0 means no window on that line; a window is at most
 // 255 pixels wide. One entry more than the lines: the HBlank after the last line
 // also copies one.
-struct CoverTable
+struct WindowMask
 {
     uint32_t lines[192 + 1];
 };
 
-constexpr uint16_t coverRun(int x1, int x2) // pixels x1 <= x < x2 (0 <= x1 < x2 <= 256, at most 255 wide)
+constexpr uint16_t maskSpan(int x1, int x2) // pixels x1 <= x < x2 (0 <= x1 < x2 <= 256, at most 255 wide)
 {
     return x1 >= x2 ? 0 : uint16_t((x1 << 8) | (x2 & 0xFF));
 }
 
-// Inside a coverRun? (X2 = 0 means 256; an empty run covers nothing.)
-constexpr bool inCoverRun(uint16_t run, int x)
+// Inside a maskSpan? (X2 = 0 means 256; an empty span masks nothing.)
+constexpr bool inMaskSpan(uint16_t span, int x)
 {
-    if (run == 0)
+    if (span == 0)
         return false;
-    const int x1 = run >> 8, x2 = (run & 0xFF) ? (run & 0xFF) : 256;
+    const int x1 = span >> 8, x2 = (span & 0xFF) ? (span & 0xFF) : 256;
     return x >= x1 && x < x2;
 }
 
@@ -222,10 +222,10 @@ struct ScreenEffects
     uint8_t targets = 0; // fx_target bits
     uint8_t level = 0;   // 0..16
     uint8_t mosaic = 1;  // 1..16
-    // With a cover: inside its runs no layer shows and the colour effect applies
+    // With a mask: inside its spans no layer shows and the colour effect applies
     // (the transition sets it: the backdrop to black or white); outside, every layer
     // shows and no colour effect does.
-    const CoverTable *cover = nullptr;
+    const WindowMask *mask = nullptr;
     bool operator==(const ScreenEffects &) const = default;
 };
 

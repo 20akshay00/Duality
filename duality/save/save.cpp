@@ -4,6 +4,7 @@
 #include "duality/platform/platform.h"
 
 #include <cstdio>
+#include <cstring>
 #include <initializer_list>
 
 // The file (docs/save-data.html, section 4), little-endian:
@@ -82,38 +83,38 @@ int encode(const SaveType &type, const void *object, uint8_t *out)
     for (int i = 0; i < type.count; i++)
     {
         const Field &f = type.fields[i];
-        detail::put(out + at, f.id, 4);
+        detail::put(out + at, f.id);
         out[at + 4] = uint8_t(f.type);
-        detail::put(out + at + 5, f.size, 2);
+        detail::put(out + at + 5, f.size);
         f.write(object, out + at + RECORD_HEADER_BYTES);
         at += RECORD_HEADER_BYTES + f.size;
     }
-    for (int i = 0; i < 4; i++)
-        out[i] = MAGIC[i];
-    detail::put(out + 4, FORMAT_VERSION, 2);
-    detail::put(out + 6, uint32_t(type.count), 2);
-    detail::put(out + 8, type.id, 4);
-    detail::put(out + 12, uint32_t(at - HEADER_BYTES), 4);
-    detail::put(out + 16, checksum(out, at), 4);
+    std::memcpy(out, MAGIC, 4);
+    detail::put(out + 4, FORMAT_VERSION);
+    detail::put(out + 6, uint16_t(type.count));
+    detail::put(out + 8, type.id);
+    detail::put(out + 12, uint32_t(at - HEADER_BYTES));
+    detail::put(out + 16, checksum(out, at));
     return at;
 }
 
 Result decode(const SaveType &type, void *object, const uint8_t *in, int size)
 {
     // The header, the checksum, and every record's bounds, before anything is changed.
-    if (size < HEADER_BYTES || in[0] != MAGIC[0] || in[1] != MAGIC[1] || in[2] != MAGIC[2] || in[3] != MAGIC[3])
+    using detail::get;
+    if (size < HEADER_BYTES || std::memcmp(in, MAGIC, 4) != 0)
         return Result::Corrupt;
-    if (detail::get(in + 4, 2) != FORMAT_VERSION || detail::get(in + 8, 4) != type.id)
+    if (get<uint16_t>(in + 4) != FORMAT_VERSION || get<uint32_t>(in + 8) != type.id)
         return Result::Corrupt; // a newer format, or another struct's file
-    if (detail::get(in + 12, 4) != uint32_t(size - HEADER_BYTES) || detail::get(in + 16, 4) != checksum(in, size))
+    if (get<uint32_t>(in + 12) != uint32_t(size - HEADER_BYTES) || get<uint32_t>(in + 16) != checksum(in, size))
         return Result::Corrupt;
-    const int count = int(detail::get(in + 6, 2));
+    const int count = get<uint16_t>(in + 6);
     int at = HEADER_BYTES;
     for (int r = 0; r < count; r++)
     {
         if (at + RECORD_HEADER_BYTES > size)
             return Result::Corrupt;
-        at += RECORD_HEADER_BYTES + int(detail::get(in + at + 5, 2));
+        at += RECORD_HEADER_BYTES + get<uint16_t>(in + at + 5);
         if (at > size)
             return Result::Corrupt;
     }
@@ -124,9 +125,9 @@ Result decode(const SaveType &type, void *object, const uint8_t *in, int size)
     at = HEADER_BYTES;
     for (int r = 0; r < count; r++)
     {
-        const uint32_t id = detail::get(in + at, 4);
+        const uint32_t id = get<uint32_t>(in + at);
         const Type recordType = Type(in[at + 4]);
-        const int valueBytes = int(detail::get(in + at + 5, 2));
+        const int valueBytes = get<uint16_t>(in + at + 5);
         const Field *f = findField(type, id);
         if (f && f->type == recordType)
         {

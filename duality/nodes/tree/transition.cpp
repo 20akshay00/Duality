@@ -5,7 +5,7 @@
 #include <algorithm>
 
 namespace {
-constexpr int COVERED = 256;
+constexpr int CLOSED = 256;
 constexpr int MAX_FRAMES = 0xFFFF;
 } // namespace
 
@@ -47,10 +47,10 @@ bool TransitionPlayer::start(const Transition &t)
     DL_ASSERT(t.kind != Transition::Kind::Cut && t.outFrames > 0, "TransitionPlayer::start: a cut has no \"out\"");
     if (phase_ == Phase::Out)
         return false;
-    const int now = covered(); // 0 unless turning around during "in"
+    const int now = closed(); // 0 unless turning around during "in"
     t_ = t;
     phase_ = Phase::Out;
-    frame_ = (now * t.outFrames + COVERED - 1) / COVERED; // the first frame at least as covered as now
+    frame_ = (now * t.outFrames + CLOSED - 1) / CLOSED; // the first frame at least as covered as now
     return true;
 }
 
@@ -81,16 +81,16 @@ void TransitionPlayer::beginIn(const Transition &t)
     phase_ = t.kind != Transition::Kind::Cut && t.inFrames > 0 ? Phase::In : Phase::None;
 }
 
-int TransitionPlayer::covered() const
+int TransitionPlayer::closed() const
 {
     switch (phase_)
     {
     case Phase::None:
         return 0;
     case Phase::Out:
-        return frame_ * COVERED / t_.outFrames;
+        return frame_ * CLOSED / t_.outFrames;
     case Phase::In:
-        return COVERED - frame_ * COVERED / t_.inFrames;
+        return CLOSED - frame_ * CLOSED / t_.inFrames;
     }
     return 0;
 }
@@ -99,16 +99,16 @@ void TransitionPlayer::apply(ScreenEffects &e) const
 {
     if (!active())
         return;
-    const int c = covered();
+    const int c = closed();
     int level = 0; // towards black or white, 0..16
     if (t_.kind == Transition::Kind::Fade)
-        level = c * MAX_BRIGHTNESS / COVERED;
+        level = c * MAX_BRIGHTNESS / CLOSED;
     else if (t_.kind == Transition::Kind::Mosaic)
     {
         // Blocks reach 16 pixels at three quarters; the fade covers the second half.
-        const int size = 1 + std::min(MAX_MOSAIC - 1, c * 20 / COVERED);
+        const int size = 1 + std::min(MAX_MOSAIC - 1, c * 20 / CLOSED);
         e.mosaic = uint8_t(std::max(int(e.mosaic), size));
-        level = std::max(0, (c - COVERED / 2) * MAX_BRIGHTNESS / (COVERED / 2));
+        level = std::max(0, (c - CLOSED / 2) * MAX_BRIGHTNESS / (CLOSED / 2));
     }
     if (t_.to == Fade::Black)
         e.brightness = int8_t(std::min(int(e.brightness), -level));
@@ -125,13 +125,13 @@ void TransitionPlayer::apply(DisplayState &display, const ScreenLayout &layout)
     buffer_ ^= 1;
     for (int s = 0; s < SCREEN_COUNT; s++)
     {
-        CoverTable &table = tables_[buffer_][s];
+        WindowMask &table = tables_[buffer_][s];
         if (t_.kind == Transition::Kind::Iris)
-            cover::iris(t_.centreX, t_.centreY, covered(), Screen(s), layout, table);
+            window_mask::iris(t_.centreX, t_.centreY, closed(), Screen(s), layout, table);
         else
-            cover::wipe(t_.from, covered(), Screen(s), layout, table);
+            window_mask::wipe(t_.from, closed(), Screen(s), layout, table);
         ScreenEffects &e = display.screens[s].effects;
-        e.cover = &table;
+        e.mask = &table;
         e.effect = t_.to == Fade::Black ? ColorEffect::Darken : ColorEffect::Brighten; // the backdrop, inside
         e.targets = fx_target::BACKDROP;
         e.level = MAX_EFFECT_LEVEL;

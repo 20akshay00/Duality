@@ -188,34 +188,34 @@ void copyToVram(const void *source, void *vram, uint32_t bytes)
 static_assert(fx_target::BG0 == BLEND_SRC_BG0 && fx_target::BG3 == BLEND_SRC_BG3);
 static_assert(fx_target::OBJ == BLEND_SRC_SPRITE && fx_target::BACKDROP == BLEND_SRC_BACKDROP);
 
-// A cover's DMA channels, one per engine (libnds' dmaCopy uses channel 3).
-constexpr uint8_t COVER_DMA[SCREEN_COUNT] = {0, 1};
+// A window mask's DMA channels, one per engine (libnds' dmaCopy uses channel 3).
+constexpr uint8_t MASK_DMA[SCREEN_COUNT] = {0, 1};
 
-// WIN0H, with WIN1H after it: one 32-bit write sets both (a CoverTable line).
+// WIN0H, with WIN1H after it: one 32-bit write sets both (a WindowMask line).
 volatile uint32_t *windowEdges(Screen screen)
 {
     return reinterpret_cast<volatile uint32_t *>(screen == Screen::Top ? &REG_WIN0H : &REG_WIN0H_SUB);
 }
 
-// A cover (iris, wipe): windows 0 and 1 hold its runs, changed every line. Line 0's
+// A window mask (iris, wipe): windows 0 and 1 hold its spans, changed every line. Line 0's
 // edges are written now (VBlank); an HBlank DMA writes each next line's at the end
 // of the line before, from the table, one word at a time into the same registers.
 // It is stopped and armed again every frame, so its source starts at line 1 again.
 // Not stated by GBATEK for the DS: that a write in HBlank takes effect on the next
 // line (as on the GBA); docs/transitions.html, section 5.
-void writeCover(Screen screen, const CoverTable *cover)
+void writeMask(Screen screen, const WindowMask *mask)
 {
     const bool top = screen == Screen::Top;
     const WINDOW both = WINDOW(WINDOW_0 | WINDOW_1);
-    dmaStopSafe(COVER_DMA[int(screen)]);
-    if (!cover)
+    dmaStopSafe(MASK_DMA[int(screen)]);
+    if (!mask)
     {
         top ? windowDisable(both) : windowDisableSub(both);
         return;
     }
-    DC_FlushRange(cover->lines, sizeof cover->lines); // written by the CPU: DMA reads RAM, not the cache
-    *windowEdges(screen) = cover->lines[0];
-    dmaSetParams(COVER_DMA[int(screen)], &cover->lines[1], const_cast<uint32_t *>(windowEdges(screen)),
+    DC_FlushRange(mask->lines, sizeof mask->lines); // written by the CPU: DMA reads RAM, not the cache
+    *windowEdges(screen) = mask->lines[0];
+    dmaSetParams(MASK_DMA[int(screen)], &mask->lines[1], const_cast<uint32_t *>(windowEdges(screen)),
                  DMA_ENABLE | DMA_REPEAT | DMA_START_HBL | DMA_32_BIT | DMA_SRC_INC | DMA_DST_RESET | 1);
     top ? windowEnable(both) : windowEnableSub(both);
 }
@@ -246,7 +246,7 @@ void writeEffects(Screen screen, const ScreenEffects &e)
         bgSetMosaicSub(m, m);
         oamSetMosaicSub(m, m);
     }
-    writeCover(screen, e.cover);
+    writeMask(screen, e.mask);
 }
 
 // VRAM ignores 8-bit writes, and memset may use them: clear 16 bits at a time.
@@ -316,7 +316,7 @@ void init()
     bgExtPaletteEnable();
     bgExtPaletteEnableSub();
 
-    // Windows 0 and 1 are a cover's runs (writeCover), enabled only while there is
+    // Windows 0 and 1 are a mask's spans (writeMask), enabled only while there is
     // one: inside them no layer shows and the colour effect applies (the backdrop
     // darkened or brightened); outside them every layer shows, without the effect.
     // Both span all lines; their edges change per line.
@@ -337,7 +337,7 @@ void init()
     // Extended palettes on: 8bpp sprites pick one of 16 palettes of 256 colours.
     oamInit(&oamMain, SpriteMapping_1D_128, true);
     oamInit(&oamSub, SpriteMapping_1D_128, true);
-    oamWindowEnable(&oamMain, WINDOW_OUT); // sprites outside a cover (see the windows above)
+    oamWindowEnable(&oamMain, WINDOW_OUT); // sprites outside a mask (see the windows above)
     oamWindowEnable(&oamSub, WINDOW_OUT);
     lcdMainOnTop();
     cpuStartTiming(2); // timers 2 and 3, cascaded into a 32-bit counter (platform::ticks)
