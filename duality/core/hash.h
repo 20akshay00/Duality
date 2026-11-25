@@ -43,4 +43,37 @@ constexpr uint32_t hashName(const char *name, int length)
     return hash;
 }
 
+// CRC-32 (the one in zip files and PNG: polynomial 0xEDB88320, reflected), to
+// detect damaged save files. Unlike a hash for names, a CRC is guaranteed to
+// catch any single burst of errors up to 32 bits long. Chain calls by passing
+// the previous result: crc32(b, nb, crc32(a, na)) == crc32 of a followed by b.
+// The 1 KB table is computed at compile time.
+namespace detail {
+struct Crc32Table
+{
+    uint32_t entries[256];
+};
+constexpr Crc32Table makeCrc32Table()
+{
+    Crc32Table t{};
+    for (uint32_t n = 0; n < 256; n++)
+    {
+        uint32_t c = n;
+        for (int k = 0; k < 8; k++)
+            c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+        t.entries[n] = c;
+    }
+    return t;
+}
+inline constexpr Crc32Table CRC32_TABLE = makeCrc32Table();
+} // namespace detail
+
+constexpr uint32_t crc32(const uint8_t *data, uint32_t size, uint32_t previous = 0)
+{
+    uint32_t c = ~previous;
+    for (uint32_t i = 0; i < size; i++)
+        c = detail::CRC32_TABLE.entries[(c ^ data[i]) & 0xFF] ^ (c >> 8);
+    return ~c;
+}
+
 } // namespace core

@@ -94,8 +94,9 @@ button.on { border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent
 <p class="lead">How a duality game keeps its data when the console is switched off: where the file lives on the DSi, the
 DS, in melonDS and on the PC; what is in it; how it survives a power cut and a new version of the game; and the API a
 game uses. Phase 9.</p>
-<div class="banner"><b>Status: proposal, 2026-11-25.</b> The direction is agreed (a registered save struct, written as
-tagged records; the DSi's own SD card first). The decisions in section 8 are recommendations to confirm.
+<div class="banner"><b>Status: design agreed 2026-11-25; 9a built</b> (<code>DL_SAVE</code>, the format, the
+store and recovery sequence, the PC backend; Catcher keeps its best score and games played in the PC host). Next: 9b,
+the DS / DSi backend.
 Facts about BlocksDS are from its <code>fat.h</code> (version 1.25) and from <code>ndstool -i</code> on Catcher's ROM;
 the points marked <i>to verify</i> will be checked on DSi hardware or in melonDS.</div>
 <nav class="toc">
@@ -152,14 +153,17 @@ read-only, so neither is used.</p>
 outside the ROM's own location means moving or renaming the ROM, or installing a new version, keeps the save; it
 also stays clear of the <code>saves/</code> folder that TWiLight Menu++ and nds-bootstrap use for retail games. The
 alternative, beside the ROM, is in section 8.</p>
-<p>Mounting costs time and about 20 KB of RAM (BlocksDS's default cache of five 4 KB pages), so the engine mounts only
-for a game that declares a save type, once, at start-up, when a delay goes unnoticed.</p>
+<p>Mounting costs time and about 20 KB of RAM (BlocksDS's default cache of five 4 KB pages), so the engine mounts
+on the first save call, which a game makes at start-up (its title screen loads the save); games that never save never
+mount.</p>
 
 <h2 id="api">3. The game's API</h2>
 <p>A save is a plain C++ struct with default values, registered by a macro like a node type. Only the listed fields go
 into the file. The struct is a global (static storage), so it outlives every scene, which is also how it reaches the
 title screen and the game alike.</p>
 <pre><span class="c">// source/progress.h</span>
+#include "duality/save/save.h"
+
 struct Progress
 {
     int best = 0;
@@ -168,11 +172,11 @@ struct Progress
     char name[12] = "PLAYER";          <span class="c">// a fixed-size string</span>
     uint8_t stars[30] = {};            <span class="c">// a fixed-size array of numbers</span>
 };
+DL_SAVE(Progress, best, games, musicOn, name, stars)   <span class="c">// in the header, after the struct</span>
 extern Progress progress;
 
-<span class="c">// source/progress.cpp</span>
+<span class="c">// one .cpp</span>
 Progress progress;
-DL_SAVE(Progress, DL_FIELD(best), DL_FIELD(games), DL_FIELD(musicOn), DL_FIELD(name), DL_FIELD(stars));
 
 <span class="c">// anywhere</span>
 save::load(progress);                  <span class="c">// at the title: whatever the file holds; missing fields keep their defaults</span>
@@ -197,9 +201,13 @@ with <code>DL_ENUM</code>, <code>char[N]</code> strings, and fixed arrays of 8-,
 no nodes: a save holds values. Remapped controls are one <code>uint32_t</code> per action (its button bits,
 <code>input::buttons("jump")</code>), bound again after loading with <code>input::bind</code>. At most
 <code>DL_SAVE_BYTES</code> (default 4 KB) per file, encoded into a static buffer: no heap.</p>
-<p><code>DL_SAVE</code> borrows the registry's type deduction (an <code>int</code> member is an Int property) and the
-scene format's value encoding, but keeps its own small field table: the registry's setters take a <code>Node&amp;</code>,
-and a save struct isn't a node.</p>
+<p><code>DL_SAVE</code> keeps its own small field table rather than the node registry's (whose setters take a
+<code>Node&amp;</code>, and which lives in <code>nodes/</code>, a layer above <code>save/</code>). It defines an inline
+function, <code>dlSaveType(const Progress *)</code>, which <code>save::load</code> finds by argument-dependent lookup; so
+it goes in the header, where every file that saves sees it. A member list rather than <code>DL_FIELD(...)</code>:
+<code>DL_SAVE</code> applies a macro to each name (<code>DL_FOR_EACH</code>, <code>core/preprocessor.h</code>). The
+compiler checks the types, that no member is listed twice, and that the whole fits in <code>DL_SAVE_BYTES</code>.
+<code>DL_SAVE_AS(Progress, "OldName", ...)</code> keeps the saves of a renamed struct.</p>
 
 <h2 id="format">4. The file format</h2>
 <p>A header, then one record per field. Each record names its field by the hash of its name (as scene files do), so
@@ -211,7 +219,7 @@ and the PC.</p>
   u16     recordCount
   u32     typeId       core::hashName("Progress"): another struct in this slot is refused
   u32     payloadBytes
-  u32     crc32        of the records: a damaged file is detected, not loaded
+  u32     crc32        of the 16 bytes before it and the records: a damaged file is detected, not loaded
 records
   u32     fieldId      core::hashName("best")
   u8      type         Int, Bool, Fx12, Vec2, Color, Enum, String, Array8 / 16 / 32
@@ -263,8 +271,9 @@ aside as a backup:</p>
 <li>rename <code>save.tmp</code> to <code>save.sav</code>;</li>
 <li>remove <code>save.bak</code>.</li>
 </ol>
-<p>Loading takes the first of <code>save.sav</code>, <code>save.bak</code>, <code>save.tmp</code> whose checksum is
-right. Cut the power at any moment and see what the next start loads:</p>
+<p>Loading takes the first of <code>save.sav</code>, <code>save.tmp</code>, <code>save.bak</code> whose checksum is
+right: a complete <code>save.tmp</code> is newer than the backup (the power went between the renames). Cut the power
+at any moment and see what the next start loads:</p>
 <div class="panel">
   <div class="btns">
     <button id="pStep">Next step</button>
@@ -296,7 +305,8 @@ whether Maxmod's music stutters meanwhile (the DSi's SD driver and Maxmod share 
 reads the struct, not the card.</li>
 <li><b>No storage</b> (no SD card set up in melonDS, a removed card): <code>available()</code> is false, loads return
 <code>Unavailable</code> and leave the defaults, stores return <code>Unavailable</code>. The data lives on in RAM for the
-session. The engine prints one line in the debug text at start-up; the game decides whether to tell the player.</li>
+session. The game decides whether to tell the player (Catcher's title says "no SD card: scores aren't saved"); the PC
+host prints the save folder, or why there is none, to its console.</li>
 <li><b>Closing the lid</b> puts the console to sleep (libnds's default). Sleeping in the middle of a store is harmless
 with the scheme of section 6, but the lid design (TODO in <code>architecture.md</code>) should hold off sleep while a store
 runs.</li>
@@ -316,8 +326,8 @@ migration code (agreed 2026-11-25). Raw struct bytes break on any change; a key-
 detected. CRC-32 in <code>core/hash.h</code> (same result on DS and PC; the BIOS's CRC-16 exists only on the DS).</td></tr>
 <tr><td>No storage</td><td class="rec">Run on, in RAM; <code>available()</code></td><td>Emulators and broken cards are
 normal; a panic would be wrong.</td></tr>
-<tr><td>Mounting</td><td class="rec">At start-up, only for games with a save type</td><td>The delay and the 20 KB cache
-cost nothing to games that don't save.</td></tr>
+<tr><td>Mounting</td><td class="rec">On the first save call</td><td>The delay and the 20 KB cache
+cost nothing to games that don't save; games load at start-up anyway.</td></tr>
 <tr><td>When to write</td><td class="rec">The game calls <code>store</code>; it blocks</td><td>Simple and predictable.
 An asynchronous store (spread over frames) only if measurements show long stalls.</td></tr>
 <tr><td>Size</td><td class="rec"><code>DL_SAVE_BYTES</code>, 4 KB per file</td><td>A static buffer, no heap; far more than
@@ -448,7 +458,7 @@ store's duration measured.</td></tr>
     if (i === 4) files.bak = null;
   }
   function loadResult() {
-    for (const [name, label] of [['sav', 'save.sav'], ['bak', 'save.bak (Recovered)'], ['tmp', 'save.tmp (Recovered)']]) {
+    for (const [name, label] of [['sav', 'save.sav'], ['tmp', 'save.tmp (Recovered)'], ['bak', 'save.bak (Recovered)']]) {
       const f = files[name];
       if (f && f.ok) return `Next start loads <b>${f.data}</b> from ${label}.`;
     }

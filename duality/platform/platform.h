@@ -86,6 +86,19 @@ int frameTimePercent();
 uint32_t ticks();
 uint32_t ticksToMicros(uint32_t ticks);
 
+// Storage for save data (docs/save-data.html): files in the game's own save
+// folder (DSi / DS: <drive>/data/NAME/; PC: SDL's preference folder, or
+// DUALITY_SAVE_DIR), named plainly ("save.sav"). The first call mounts the
+// storage; without any (no SD card), it returns false and the file calls fail.
+bool storageAvailable();
+// Reads at most `capacity` bytes; returns how many, or -1 if there's no such file
+// (or it can't be read). capacity 0 just asks whether it exists.
+int readFile(const char *name, uint8_t *out, int capacity);
+// Creates or replaces the file; true once all of it is written and the file closed.
+bool writeFile(const char *name, const uint8_t *data, int size);
+bool renameFile(const char *from, const char *to); // `to` must not exist (FAT's rule)
+bool removeFile(const char *name);                 // true if it's gone, or never was
+
 // Write `state` into the hardware's RAM copies, wait for the start of the
 // next VBlank, then copy them into the hardware. Background maps are copied
 // only when they differ from the ones last shown.

@@ -9,6 +9,7 @@
 
 #include "duality/app.h"
 #include "duality/core/input/input.h"
+#include "duality/nodes/2d/label.h"
 #include "duality/nodes/2d/node2d.h"
 #include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/gui/button.h"
@@ -16,6 +17,9 @@
 #include "duality/nodes/tree/tween.h"
 
 #include "source/look.h"
+#include "source/progress.h"
+
+#include <cstdio>
 
 class Title : public Node2D
 {
@@ -25,10 +29,24 @@ public:
     NodeRef<Node2D> logo;   // dropped in from above the screen
     NodeRef<Node2D> apple;  // bobs over the name, forever
     NodeRef<Button> play;   // the iris closes on it
+    NodeRef<Label> record;  // best score and games played (save data)
 
     void ready() override
     {
         setCatcherLook();
+
+        // The save, once per session (later visits to the title keep what's in RAM).
+        static bool loaded = false;
+        if (!loaded)
+        {
+            const save::Result r = save::load(progress);
+            std::printf("catcher: save %s\n", save::resultName(r));
+            loaded = true;
+        }
+        if (progress.games > 0)
+            record->format("Best %d   Games %d", progress.best, progress.games);
+        else
+            record->setText(save::available() ? "" : "(no SD card: scores aren't saved)");
 
         const Vec2 place = logo->position;
         logo->position.y = -40;
@@ -44,7 +62,8 @@ public:
     void onCredits() { app::tree().changeScene("credits", Transition::wipe(24, Side::Right)); }
 };
 
-DL_TYPE(Title, DL_FIELD(logo), DL_FIELD(apple), DL_FIELD(play), DL_METHOD(onPlay), DL_METHOD(onCredits));
+DL_TYPE(Title, DL_FIELD(logo), DL_FIELD(apple), DL_FIELD(play), DL_FIELD(record), DL_METHOD(onPlay),
+        DL_METHOD(onCredits));
 
 class Credits : public Node2D
 {

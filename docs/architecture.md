@@ -45,6 +45,8 @@ duality/                   (repository)
                            CollisionObject2D / Area2D
       audio/               AudioStreamPlayer
       gui/                 node types: Control, Button
+    save/                  save data: DL_SAVE structs, the file format, store and recovery (over platform
+                           file calls); knows no nodes
     tools/                 PC-only build tooling, never in the ROM: SceneWriter, scene, art, font, sound and
                            input-map converters
     platform/
@@ -67,7 +69,7 @@ duality/                   (repository)
 ```
 
 **How files are placed (decided 2026-11-25).** Top-level folders are layers, and a layer uses
-only the layers below it: core -> platform -> render / audio -> nodes -> the game (tools/ beside,
+only the layers below it: core -> platform -> render / audio / save -> nodes -> the game (tools/ beside,
 PC only). `core/` uses nothing else in the engine; `render/` and `audio/` know no nodes (the
 Renderer in nodes/tree/ reads the tree and hands render/ plain data: a Label passes a
 `label_text::TextBox`). Within a layer, subfolders are roles, by the question a file answers:
@@ -995,16 +997,15 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 
 ## Phase 9: save data
 
-> Proposed 2026-11-25; walkthrough with an encoder, version rules and a power-cut simulation:
-> [docs/save-data.html](save-data.html). Direction agreed (a registered struct; the DSi's own SD card
-> first); the decisions below are recommendations still to confirm.
+> Designed 2026-11-25 (the user targets the DSi with its own SD slot); walkthrough with an encoder,
+> version rules and a power-cut simulation: [docs/save-data.html](save-data.html).
 
 - **Files on the SD card** through BlocksDS's FAT (`fatInitDefault()`): on a DSi (the target; the
   ROM header is "DS or DSi") the console's slot, `sd:/`; on a DS a flashcart's card through DLDI,
   `fat:/`; the engine uses `fatGetDefaultDrive()`. No cartridge EEPROM, no NitroFS (read-only).
   PC host: `SDL_GetPrefPath("duality", NAME)`, or `DUALITY_SAVE_DIR`.
 - **Location:** `<drive>/data/<NAME>/<slot>.sav` (survives moving or updating the ROM).
-- **A save is a plain struct**, `DL_SAVE(Progress, DL_FIELD(best), ...)`, a global; fields of
+- **A save is a plain struct**, `DL_SAVE(Progress, best, ...)` in its header, a global; fields of
   int, bool, fx12, Vec2, Color, enums, `char[N]`, fixed integer arrays. `save::load(progress,
   slot)` / `save::store(...)` return a `save::Result`; `save::available()`. At most
   `DL_SAVE_BYTES` (4 KB), a static buffer.
@@ -1013,18 +1014,34 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   Loading matches by id: unknown records skipped, missing fields keep defaults, a changed type
   skipped, arrays and strings copy what fits. No migration code.
 - **Never half-written:** write `save.tmp`, rename `save.sav` -> `save.bak`, `save.tmp` ->
-  `save.sav`, remove the backup; loading takes the first of `.sav`, `.bak`, `.tmp` with a good
-  checksum. (To verify: FatFs's rename refuses an existing target.)
+  `save.sav`, remove the backup; loading takes the first of `.sav`, `.tmp`, `.bak` with a good
+  checksum (a complete `.tmp` is newer than the backup). Renames never replace (FAT's rule; the
+  PC's `std::rename` on Windows too): the stale backup is removed first.
 - **No storage** (melonDS without an SD card, a removed card): the game runs, data stays in RAM,
-  `available()` is false, one debug line. Never a panic.
+  `available()` is false; the game decides what to tell the player. Never a panic.
 - **Storing blocks**; games store at quiet moments (game over, menus, a transition's covered
-  frame). Mounting (~20 KB cache) at start-up, only for games that declare a save type.
+  frame). Mounting (~20 KB cache) on the first save call.
 - **Layer:** a new top-level `save/`, beside `render/` and `audio/` (uses platform and core, knows
   no nodes); the platform gains file calls relative to the game's save folder. CRC-32 in
   `core/hash.h`.
 - **Steps:** 9a the format, `DL_SAVE`, CRC-32, the write and recovery sequence, the PC backend,
   with tests; 9b the DS backend, the no-storage path, Catcher's best score and games played on its
   title screen (PC, melonDS, a DSi), a store's duration measured.
+- **Built in 9a:**
+  - `save/save.h|.cpp`: `DL_SAVE(Struct, members...)` (an inline `dlSaveType(const Struct *)`
+    found by ADL; `DL_FOR_EACH` in `core/preprocessor.h` applies a macro per member) and
+    `DL_SAVE_AS` for a renamed struct; compile-time checks of types, duplicates and size.
+    Integers and enums up to 32 bits, bool, fx12, Vec2, Color, `char[N]`, integer arrays.
+    `save::load` / `store` / `erase` / `available`, `save::Result`; `encode` / `decode` (decode
+    validates everything before changing the struct).
+  - CRC-32 (`core::crc32`, table computed at compile time) over the header and the records.
+  - Platform calls `storageAvailable`, `readFile`, `writeFile`, `renameFile`, `removeFile`: PC
+    backend `platform/pc/storage.cpp` (SDL's preference folder, `DUALITY_SAVE_DIR`); DS stub
+    (unavailable) until 9b; the tests' in-memory card can cut the power after any change.
+  - Catcher: `Progress {best, games}` (`source/progress.h`), loaded once by the title (shown there),
+    stored at each game over. In the PC host a game over wrote a 42-byte `save.sav`, and the next
+    start showed "Best 1   Games 1".
+  - 227 PC tests.
 
 ## Rules that keep a 3DS port possible
 
@@ -1062,10 +1079,48 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 8c | Iris and wipe: cover tables, HBlank DMA, the window rules in the PC host | An iris sequence in melonDS matches the PC host. Done: centre within a line; 196 PC tests |
 | 8d | Tweens (Godot's API): owners and targets, pools, property / interval / callback / method steps, `Trans` and `Ease`, `parallel`, `setLoops`, `finished` | Tests on curve values, step order, a freed target, a freed owner. Done: 204 PC tests |
 | 8e | Input actions (`ui_*`, `input.json`); `Control` (focus, touch) and `Button`; Catcher's title and credits scenes | Title -> game with an iris on Play, on DS and PC. Done: 218 PC tests |
-| 9a | Save data: `DL_SAVE` struct, record format with CRC-32, version rules, tmp/rename/backup sequence, PC backend | Tests on round trips, changed structs, a power cut after every step, corrupt files; a PC save loads |
+| 9a | Save data: `DL_SAVE` struct, record format with CRC-32, version rules, tmp/rename/backup sequence, PC backend | Tests on round trips, changed structs, a power cut after every step, corrupt files; a PC save loads. Done: 227 PC tests |
 | 9b | DS/DSi backend (`fatInitDefault`, `/data/NAME/`), no-storage path; Catcher's best score on its title | Best score survives a restart on PC, melonDS and a DSi; runs without an SD card |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
 | later | Code hot reload (game code as a shared library in the PC host), `Camera2D`, tilemaps, 4bpp, scene instancing, handles | As needed |
+
+### Feature catalogue: what the DS and DSi offer (2026-11-25)
+
+Taken from the BlocksDS tutorials (basic, intermediate, advanced:
+https://blocksds.skylyrac.net/tutorial/), to see what duality exposes and what it could. Target:
+the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left out. Each "next" or
+"later" row still needs its own design discussion.
+
+| Area | Feature (BlocksDS API) | In duality | Recommendation |
+|---|---|---|---|
+| Input | Buttons, touch (`scanKeys`, `touchRead`) | Done: `input::`, actions, `Control` | — |
+| Input | Lid (`KEY_LID`; libnds sleeps a few frames after closing) | No | Next: paused / resumed notifications; no sleep during a store (TODO below) |
+| Input | Microphone (`soundMicRecord`; 12-bit DS, 16-bit DSi) | No | Later: a loudness level (TODO below) |
+| Input | DSi power button (`setPowerButtonCB`, ARM7 only; default: soft reset) | No | Later: a last chance to store a save; needs ARM7 code |
+| Input | Software keyboard (`keyboardDemoInit`, BG3 of the sub screen) | No | **Next: our own `Keyboard` node** built from `Control` / `Button` / `Label` (looks like the game, works in the PC host, keeps BG3 free); `LineEdit`-style text entry for a save's player name. libnds's keyboard would take BG3 and its own font |
+| System | Clock (`time()`, `localtime`; RTC on the ARM7) | No | Next (cheap): `os::` date and time (daily events, "last played") |
+| System | Firmware settings (`readUserSettings`: name, birthday, language, favourite colour) | No | Next (cheap): default player name; language for later localisation |
+| System | Battery level (`getBatteryLevel`; DSi 15 levels), backlight (`systemSetBacklightLevel`) | No | Later: a battery icon if a game wants one |
+| System | DSi's 16 MB RAM (`isDSiMode`, `TWL_BSS`) | No | Later: larger scene memory and pools in DSi mode |
+| Video 2D | Sprites (4/8bpp, affine, double size, extended palettes) | Done | — |
+| Video 2D | Tiled and image backgrounds, extended palettes | Done (BG1 text, BG2/3 images) | — |
+| Video 2D | Affine backgrounds: rotate / scale a layer (`bgRotate`, `bgSetScale`) | No | Later: rotation and scale on `Background2D` (mode-7-like effects) |
+| Video 2D | Large maps: scrolling past 512x512 by streaming the map | No | Later, with `Camera2D` and a `TileMap` node |
+| Video 2D | Brightness, colour effects, windows, mosaic, HBlank DMA | Done (phase 8) | — |
+| Video 2D | Alpha blending of sprites and layers (`BLDALPHA`, `SpriteMode_Blended`) | No | Later: translucent sprites and layers (shares the colour-effect unit) |
+| Video 2D | Object window (sprite-shaped window: spotlights, masks) | No | Later |
+| Video 3D | The 3D engine (main screen; 2048 triangles / frame; lights, fog, toon, outlines) | No | Later, its own phase: e.g. a 3D layer behind 2D, or GL2D for more than 128 sprites |
+| Video 3D | Video capture, render to texture, motion blur, dual-screen 3D at 30 fps | No | With the 3D phase, if ever |
+| Sound | Maxmod: modules, effects, jingles | Done (phase 7) | — |
+| Sound | PSG square and noise channels (`soundPlayPSG`) | No | Later: chip-style effects; or a build-time effect generator (sfxr-like) writing samples, which keeps Maxmod as the one owner of the channels |
+| Sound | Streamed audio (Maxmod streams) | No | Later: long recordings, voice |
+| Storage | SD card files (`fatInitDefault`, `sd:/`, `fat:/`) | 9a PC; 9b DS | Phase 9 |
+| Storage | NitroFS: files inside the ROM, loaded on demand (`nitroFSInit`, `nitro:/`) | No | **Next when a game outgrows RAM**: today all art and sound is compiled into the ARM9 binary (~3.7 MB on DS, 2.75 MB in DSi mode); NitroFS would load per scene |
+| Network | Local wireless, DS to DS, up to 16 players (DSWiFi) | No | Later, its own phase (a big design: lockstep or host-authoritative) |
+| Network | Internet Wi-Fi (DSi: WPA2), TLS (Mbed TLS, libcurl) | No | Not planned (leaderboards at most) |
+| Camera | DSi cameras (`cameraInit`, 640x480, YUV) | No | Later, DSi only (TODO below) |
+| Speed | ITCM / DTCM placement, ARM instead of Thumb for hot code (`ITCM_FUNC`, `ARM_CODE`), `cpuStartTiming` | No | Engine-internal when profiling asks: the renderer's and label drawing's loops |
+| Debug | `fprintf(stderr)` to melonDS / no$gba (`consoleDebugInit`) | No | Next (cheap): `debug::log` on the DS, shown in melonDS's log; the PC host already prints |
 
 ### TODO: not yet designed
 

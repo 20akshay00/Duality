@@ -549,6 +549,14 @@ constexpr uint32_t bitsOf(std::initializer_list<Button> buttons)
     return b;
 }`,
     where: ["duality/core/input/input.h"] },
+  { name: "Recursive macros (DL_FOR_EACH)", since: "C++20", cat: "Macros",
+    summary: "A macro can't call itself: inside its own expansion its name is left as it is. DL_FOR_EACH applies a macro to each argument anyway by deferring the call: a step expands to `AGAIN PARENS (macro, rest)`, where AGAIN isn't followed by `(` during this pass, so it isn't expanded yet. Every rescan of the text expands one more step; DL_EXPAND forces 256 rescans by nesting. __VA_OPT__ ends the chain when no arguments are left.",
+    code: `#define DL_FOR_EACH(m, ...) __VA_OPT__(DL_EXPAND(DL_FOR_EACH_STEP(m, __VA_ARGS__)))
+#define DL_FOR_EACH_STEP(m, first, ...) m(first) __VA_OPT__(DL_FOR_EACH_AGAIN DL_PARENS(m, __VA_ARGS__))
+#define DL_FOR_EACH_AGAIN() DL_FOR_EACH_STEP
+
+DL_SAVE(Progress, best, games)   // -> field<Self, &Self::best>("best"), field<Self, &Self::games>("games"),`,
+    where: ["duality/core/preprocessor.h", "duality/save/save.h"] },
   { name: "__VA_OPT__", since: "C++20", cat: "Macros",
     summary: "Inside a variadic macro, __VA_OPT__(x) expands to x only if the macro was given extra arguments. Used to put a comma before the end marker only when the property list isn't empty, so DL_TYPE(Node) and DL_TYPE(Bow, DL_FIELD(arrows)) both work.",
     code: `{__VA_ARGS__ __VA_OPT__(,) Property{}}

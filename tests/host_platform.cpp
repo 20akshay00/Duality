@@ -36,7 +36,10 @@ int32_t nextTile_ = 0;
 int nextImageTile_ = 1; // tile 0 stays blank
 } // namespace
 
+Storage storage_;
+
 Counters &counters() { return counters_; }
+Storage &storage() { return storage_; }
 void reset()
 {
     counters_ = {};
@@ -110,5 +113,76 @@ int frameTimePercent() { return 0; }
 uint32_t ticks() { return 0; }
 uint32_t ticksToMicros(uint32_t t) { return t; }
 void present(const DisplayState &) {}
+
+// Save storage: host_platform::storage().
+namespace {
+// May a change go ahead? False once the power is off; the change that finds the
+// count at 0 turns it off.
+bool change()
+{
+    host_platform::Storage &s = host_platform::storage();
+    if (s.powerOff || !s.available)
+        return false;
+    if (s.opsLeft == 0)
+    {
+        s.powerOff = true;
+        return false;
+    }
+    if (s.opsLeft > 0)
+        s.opsLeft--;
+    return true;
+}
+} // namespace
+
+bool storageAvailable() { return host_platform::storage().available; }
+
+int readFile(const char *name, uint8_t *out, int capacity)
+{
+    host_platform::Storage &s = host_platform::storage();
+    auto it = s.files.find(name);
+    if (!s.available || it == s.files.end())
+        return -1;
+    int n = int(it->second.size()) < capacity ? int(it->second.size()) : capacity;
+    for (int i = 0; i < n; i++)
+        out[i] = it->second[size_t(i)];
+    return n;
+}
+
+bool writeFile(const char *name, const uint8_t *data, int size)
+{
+    host_platform::Storage &s = host_platform::storage();
+    const bool wasOn = !s.powerOff && s.available;
+    if (!change())
+    {
+        if (wasOn && s.powerOff) // cut in the middle of this write
+            s.files[name] = std::vector<uint8_t>(data, data + size / 2);
+        return false;
+    }
+    s.files[name] = std::vector<uint8_t>(data, data + size);
+    return true;
+}
+
+bool renameFile(const char *from, const char *to)
+{
+    host_platform::Storage &s = host_platform::storage();
+    if (!s.files.count(from) || s.files.count(to) || !change())
+        return false;
+    s.files[to] = std::move(s.files[from]);
+    s.files.erase(from);
+    return true;
+}
+
+bool removeFile(const char *name)
+{
+    host_platform::Storage &s = host_platform::storage();
+    if (!s.available)
+        return false;
+    if (!s.files.count(name))
+        return true;
+    if (!change())
+        return false;
+    s.files.erase(name);
+    return true;
+}
 
 } // namespace platform

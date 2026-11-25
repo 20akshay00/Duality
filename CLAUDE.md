@@ -28,8 +28,8 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
 ## Rules
 
 - **Top-level folders are layers, subfolders are roles** (docs/architecture.md, "Layers"):
-  core -> platform -> render / audio -> nodes -> game. `core/` (`math/`, `memory/`, `input/`) uses
-  nothing else; `render/` and `audio/` know no nodes; `nodes/` is everything built on Node:
+  core -> platform -> render / audio / save -> nodes -> game. `core/` (`math/`, `memory/`, `input/`)
+  uses nothing else; `render/`, `audio/` and `save/` know no nodes; `nodes/` is everything built on Node:
   `object/` (Node, registry, signals), `tree/` (SceneTree and its passes, tweens, transitions),
   `io/` (scene files), node types in `2d/`, `audio/`, `gui/`. Tests mirror the folders.
   General-purpose maths goes in `core/math/`, never in the file that first needs it.
@@ -75,6 +75,8 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
 - **Menus are `Control` / `Button` nodes** (`nodes/gui/`): a Label child for the text, a child named
   `focus` shown while focused; connect `pressed` in the scene file. Game input goes through actions
   (`input::pressed("jump")`, the game's `input.json`; built-in `ui_*`), not raw buttons.
+- **Save data is a `DL_SAVE` struct** (`save/save.h`, docs/save-data.html): a global, loaded once at
+  start-up, stored at quiet moments (it blocks); results, never panics, when there's no SD card.
 - **Animate with tweens** (`nodes/tree/tween.h`, Godot's API: `createTween().tweenProperty(node,
   "position", value, frames)`), not hand-written counters in `process()`.
 - **Text in games is `Label` nodes** (BG1, fonts from `fonts/NAME.font.json`); `debug::printAt` is

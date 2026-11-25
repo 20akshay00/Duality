@@ -24,6 +24,8 @@
 //   Transitions  the restart fades to black and back (Start) or pixelates (a tap);
 //                the music fades with it and, the new game asking for the same
 //                song, turns around. The title irises in; B fades back to it.
+//   Save data    the best score and the number of games (source/progress.h) are
+//                loaded by the title screen and stored at each game over (phase 9)
 //   Actions      input.json names what the buttons do (move_left, restart, ...);
 //                the menus use the built-in ui_* actions (step 8e)
 //
@@ -62,6 +64,7 @@
 #include "duality/nodes/tree/tween.h"
 
 #include "source/look.h"
+#include "source/progress.h"
 
 constexpr int WORLD_BOTTOM = 448; // bottom edge of the bottom screen
 
@@ -107,6 +110,8 @@ void drawPaddle(Canvas &c)
 
 Texture fruitTexture = Texture::procedural("fruit", 16, 16, drawFruit);
 Texture paddleTexture = Texture::procedural("paddle", 32, 8, drawPaddle);
+
+Progress progress;
 
 void setCatcherLook()
 {
@@ -218,7 +223,6 @@ private:
     int timer_ = 0;
     int score_ = 0;
     int textPeak_ = 0; // most microseconds spent on labels in one frame (statistics)
-    static inline int best_ = 0; // outside the scene: survives restarts
     static constexpr int DIM_LEVEL = 10, DIM_FRAMES = 20;
 };
 
@@ -331,7 +335,9 @@ void Catcher::onMissed(Fruit &)
     if (lives <= 0)
     {
         over_ = true;
-        result->format(score_ == best_ && score_ > 0 ? "You caught %d: a new best!" : "You caught %d", score_);
+        progress.games++;
+        save::store(progress); // the screen is about to dim: a short stall goes unseen
+        result->format(score_ == progress.best && score_ > 0 ? "You caught %d: a new best!" : "You caught %d", score_);
         gameOver->visible = true;
         // The playfield darkens (labels aren't dimmed: Layers::Game) while the lines
         // drop in from higher up and bounce into place.
@@ -359,8 +365,8 @@ void Catcher::onCaught(Fruit &)
     if (over_)
         return;
     score_++;
-    if (score_ > best_)
-        best_ = score_;
+    if (score_ > progress.best)
+        progress.best = score_;
     audio::play("fruit/catch");
     showHud();
 }
@@ -369,7 +375,7 @@ void Catcher::onCaught(Fruit &)
 void Catcher::showHud()
 {
     scoreLabel->format("Score %d", score_);
-    bestLabel->format("Best %d", best_);
+    bestLabel->format("Best %d", progress.best);
     livesLabel->format("Lives %d", lives < 0 ? 0 : lives);
 }
 

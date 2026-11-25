@@ -6,7 +6,7 @@
   // presses too. Play closes an iris on the Play button into the game.
   "nodes": [
     { "name": "title", "type": "Title",
-      "props": { "logo": "logo", "apple": "logo/apple", "play": "play" } },
+      "props": { "logo": "logo", "apple": "logo/apple", "play": "play", "record": "record" } },
 
     { "name": "logo", "type": "Node2D", "parent": ".", "props": { "position": [128, 72] } },
     { "name": "apple", "type": "Sprite2D", "parent": "logo",
@@ -16,6 +16,10 @@
     { "name": "subtitle", "type": "Label", "parent": "logo",
       "props": { "text": "a duality example", "position": [0, 24], "align": "Center",
                  "font": "ark10", "color": "#a0c8ff" } },
+
+    // Best score and games played, from the save (Title::ready).
+    { "name": "record", "type": "Label", "parent": ".",
+      "props": { "text": "", "position": [128, 160], "align": "Center", "font": "ark10", "color": "#b0b8c8" } },
 
     { "name": "play", "type": "Button", "parent": ".",
       "props": { "position": [128, 328], "size": [96, 20], "autofocus": true, "pressSound": "fruit/catch" } },

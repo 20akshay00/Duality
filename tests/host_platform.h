@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -22,5 +24,19 @@ struct Counters
 
 Counters &counters();
 void reset();
+
+// The fake save storage: files in memory, and a power switch. `opsLeft` counts the
+// changes (write, rename, remove) still allowed; at 0 the power goes: that change
+// fails (a write leaves half its bytes, as a cut mid-write would), and so does
+// every later one until powerOn().
+struct Storage
+{
+    bool available = true;
+    std::map<std::string, std::vector<uint8_t>> files;
+    int opsLeft = -1; // -1: no limit
+    bool powerOff = false;
+    void powerOn() { powerOff = false; opsLeft = -1; }
+};
+Storage &storage();
 
 } // namespace host_platform
