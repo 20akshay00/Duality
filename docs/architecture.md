@@ -96,13 +96,18 @@ A game is `source/` (node types, textures) and `scenes/*.scene.json`; it has no 
 engine's, in `platform/nds/main.cpp`, runs `START_SCENE`). `build START_SCENE=level3` starts
 elsewhere for one build; so does `run level3` (`run desmume level3` for DeSmuME).
 
-`duality.mk` compiles the game's `source/` and the engine's sources together into one ROM, with
-objects under `build/game/` and `build/engine/`. Before that it builds `build/host/dlscene.exe`
+`duality.mk` compiles the game's `source/` into `build/game/` and links it with the engine's
+objects, which are shared between games: compiled once per platform and set of compiler flags into
+`duality/build/engine/` (`ds-*`, `host-*`, `pc-*`, the suffix a hash of the flags, so a game with
+its own `DEFINES` gets its own copy; `build clean-engine` removes them). Per-game values the engine
+needs are generated files, not flags (`build/game_name.cpp`: `platform::gameName`). `build.cmd`
+runs `make -j` on every core. (Until 2026-11-26 every example compiled the whole engine itself,
+three times: a header change cost fifteen engine builds across five examples.) Before that it builds `build/host/dlscene.exe`
 (the converter: the engine minus `platform/nds`, the game's sources and `tools/dlscene`, with the
 PC compiler) and runs it on every build: it checks and converts every scene into
 `build/scenes.cpp` (rewritten only when it changes, so an unchanged build takes about a second)
-and writes `build/registry.json` for the editor. The engine is deliberately not a prebuilt static
-library: the linker drops unreferenced object files from static libraries, which would silently
+and writes `build/registry.json` for the editor. The shared engine is deliberately not a static
+library (`.a`) but object files: the linker drops unreferenced object files from static libraries, which would silently
 remove self-registering code such as node types in the registry. Each project has small
 `build.cmd` / `run.cmd` files that call `duality/tools/`.
 
@@ -223,7 +228,7 @@ class Background2D : public Node2D { ImageLayer layer; setTexture(Texture*); set
 >   it writes value types because Godot has a dynamic `Variant`; our registry is a complete schema.)
 > - **IDs** are constexpr 32-bit FNV-1a hashes of type, property and texture names.
 > - **Binary format:** header, name strings, node records in pre-order with parent indices; read
->   byte by byte (the ARM9 silently misreads unaligned 32-bit loads).
+>   with memcpy (fields sit at any address; the ARM9 silently misreads unaligned 32-bit loads).
 > - **Finding nodes:** names + `getNode<T>("a/b")` with `as<T>()` type checks via the registry
 >   (replacing `asSprite2D`); Godot-style `NodeRef<T>` properties, filled in before `ready()`, as sugar.
 > - **Scene memory** 64 KB by default, per game overridable; the size check runs at load time
@@ -909,9 +914,9 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     Same on DS (melonDS) and PC. 183 PC tests.
 - **Built in 8b:**
   - `Transition` and `TransitionPlayer` (`nodes/tree/transition.*`): `Transition::fade(frames, Fade)`,
-    `mosaic(frames, Fade)`, `.in(frames)`, `.keepMusic()`; the player's `covered()` (0..256)
-    gives the effect: a fade's brightness `covered * 16 / 256`; a mosaic's blocks
-    `1 + min(15, covered * 20 / 256)` with the fade over the second half. Over the scene's own
+    `mosaic(frames, Fade)`, `.in(frames)`, `.keepMusic()`; the player's `closed()` (0..256)
+    gives the effect: a fade's brightness `closed * 16 / 256`; a mosaic's blocks
+    `1 + min(15, closed * 20 / 256)` with the fade over the second half. Over the scene's own
     effects: the brightness further towards the fade's colour wins, the coarser mosaic wins.
   - `SceneTree::changeScene(scene, transition)`: a cut wins at once; otherwise `start` (refused
     during another "out"), input muted, music faded over "out". `updateTransition` (app loop,
@@ -923,12 +928,12 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     temporary slow mosaic: PC and melonDS show the same sequence (blocks, fade, swap, open).
   - 191 PC tests.
 - **Built in 8c:**
-  - `CoverTable` (`display_state.h`): per line one word, WIN0H | WIN1H << 16, the registers'
-    own format (`coverRun`, `inCoverRun`), plus one entry for the HBlank after the last line;
-    `ScreenEffects::cover` points at one.
+  - `WindowMask` (`display_state.h`): per line one word, WIN0H | WIN1H << 16, the registers'
+    own format (`maskSpan`, `inMaskSpan`), plus one entry for the HBlank after the last line;
+    `ScreenEffects::mask` points at one (named `CoverTable` / `cover::` until 2026-11-26).
   - `Transition::iris(frames, centre, Fade)` (a world point; default between the screens) and
     `wipe(frames, Side, Fade)` (Left, Right, or Top / Bottom across both screens in world
-    space). `cover::iris` / `cover::wipe` (render/cover.h since the reorganisation) compute a screen's table (radius from the farthest
+    space). `window_mask::iris` / `window_mask::wipe` (render/window_mask.h) compute a screen's table (radius from the farthest
     corner of either screen to 0, `hw::sqrt64`); `apply(DisplayState, ScreenLayout)` fills two
     buffers in turn and takes the colour effect (backdrop, level 16).
   - DS: libnds functions now where they exist (`setBrightness`, `bgSetMosaic` / `oamSetMosaic`,
@@ -1284,7 +1289,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     doesn't reload maps yet. `--out` with `--map-root` lets START_SCENE and properties
     name maps and their layers.
   - `examples/platformer`: `maps/level1.tmj` (64x24 tiles of 16 px, with a script-drawn tile
-    set) under a walker with a camera. Checked on DS (melonDS) and PC. 281 PC tests.
+    set) under a walker with a camera. Checked on DS (melonDS) and PC. 278 PC tests.
 
 ## Rules that keep a 3DS port possible
 

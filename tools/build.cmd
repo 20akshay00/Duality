@@ -11,4 +11,4 @@ set BLOCKSDS=/opt/wonderful/thirdparty/blocksds/core
 set BLOCKSDSEXT=/opt/wonderful/thirdparty/blocksds/external
 set WONDERFUL_TOOLCHAIN=/opt/wonderful
 
-C:\msys64\usr\bin\bash.exe -lc "export PATH=/opt/wonderful/bin:$PATH; make %*"
+C:\msys64\usr\bin\bash.exe -lc "export PATH=/opt/wonderful/bin:$PATH; make -j%NUMBER_OF_PROCESSORS% -Otarget %*"

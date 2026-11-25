@@ -31,7 +31,7 @@ bool storageAvailable()
             if (dir_.back() != '/' && dir_.back() != '\\')
                 dir_ += '/';
         }
-        else if (char *pref = SDL_GetPrefPath("duality", DL_GAME_NAME)) // created if missing
+        else if (char *pref = SDL_GetPrefPath("duality", gameName)) // created if missing
         {
             dir_ = pref;
             SDL_free(pref);

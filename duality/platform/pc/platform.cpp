@@ -31,10 +31,6 @@
 #include <string>
 #include <vector>
 
-#ifndef DL_GAME_NAME
-#define DL_GAME_NAME "duality"
-#endif
-
 using input::Button;
 
 namespace pc_audio {
@@ -199,7 +195,8 @@ void init()
 {
     Host &h = host();
     DL_ASSERT(SDL_Init(SDL_INIT_VIDEO), "SDL_Init failed: %s", SDL_GetError());
-    DL_ASSERT(SDL_CreateWindowAndRenderer(DL_GAME_NAME " (duality PC host)", SCREEN_W * DEFAULT_SCALE,
+    const std::string title = std::string(gameName) + " (duality PC host)";
+    DL_ASSERT(SDL_CreateWindowAndRenderer(title.c_str(), SCREEN_W * DEFAULT_SCALE,
                                           VIEW_H * DEFAULT_SCALE, SDL_WINDOW_RESIZABLE, &h.window, &h.renderer),
               "can't open a window: %s", SDL_GetError());
 

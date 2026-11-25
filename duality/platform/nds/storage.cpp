@@ -3,7 +3,7 @@
 // BlocksDS's FAT file system (FatFs) behind the C library: fatInitDefault()
 // mounts the DSi's own SD slot ("sd:/") in DSi mode, or a flashcart's card
 // through its DLDI driver ("fat:/") on a DS; fatGetDefaultDrive() says which.
-// Saves go to <drive>/data/NAME/ (NAME: the Makefile's, as DL_GAME_NAME).
+// Saves go to <drive>/data/NAME/ (NAME: the Makefile's, platform::gameName).
 // Mounting happens on the first call (a game's first save::load), once; it costs
 // about 20 KB of RAM for the cache. Without a card it fails, and so does every
 // file call afterwards: the game runs without saving.
@@ -50,7 +50,7 @@ bool storageAvailable()
             const char *drive = fatGetDefaultDrive(); // "sd:/" (DSi) or "fat:/" (DS)
             char data[24];
             std::snprintf(data, sizeof data, "%sdata", drive);
-            int n = std::snprintf(dir_, sizeof dir_, "%sdata/%s/", drive, DL_GAME_NAME);
+            int n = std::snprintf(dir_, sizeof dir_, "%sdata/%s/", drive, gameName);
             if (n > 0 && n < int(sizeof dir_) && makeDir(data))
             {
                 dir_[n - 1] = '\0'; // mkdir without the final '/'

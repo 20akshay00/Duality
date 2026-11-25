@@ -91,6 +91,11 @@ int frameTimePercent();
 uint32_t ticks();
 uint32_t ticksToMicros(uint32_t ticks);
 
+// The game's name (the Makefile's NAME), from a file the build generates for each
+// game (build/game_name.cpp): engine objects are shared between games, so it can't
+// be a compiler flag. Save folders and the PC host's window title use it.
+extern const char *const gameName;
+
 // Storage for save data (docs/save-data.html): files in the game's own save
 // folder (DSi / DS: <drive>/data/NAME/; PC: SDL's preference folder, or
 // DUALITY_SAVE_DIR), named plainly ("save.sav"). The first call mounts the

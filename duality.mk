@@ -29,9 +29,14 @@
 # buttons; dlscene turns it into build/input.cpp (core/input/input.h).
 # The engine provides main(); games don't write one.
 #
-# Engine sources are compiled as part of every game's build (not as a prebuilt
-# library): a static library would let the linker drop self-registering code
-# that nothing references directly, which the type registry relies on.
+# Engine objects are shared between games: compiled once per platform and set of
+# flags into $(DUALITY)/build/engine/ (ds-*, host-*, pc-*; the suffix is a hash of
+# the compiler flags, so a game with its own DEFINES gets its own copy), and linked
+# as object files, never as a static library: from an archive the linker would drop
+# self-registering code that nothing references directly, which the type registry
+# relies on. Per-game values the engine needs (the game's name) are generated
+# files in the game's build/, not compiler flags. `build clean-engine` removes the
+# shared objects (of every game).
 #
 # Adapted from the BlocksDS ARM9 template (CC0, Antonio Nino Diaz), reduced to
 # what duality uses: C++20, no asset conversion, optional NitroFS.
@@ -82,10 +87,13 @@ GAME_SRCS   := $(shell find -L $(SOURCEDIRS) -name "*.cpp")
 ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/duality/tools/*" \
                                                        -not -path "*/platform/pc/*")
 
-# Game sources build into build/game/..., engine sources into build/engine/...,
-# so engine paths outside the project folder never leak out of build/.
+# Game sources build into build/game/...; engine sources into the shared folder
+# (ENGINE_OBJS, below the flags: its name depends on them).
 GAME_OBJS   := $(patsubst %.cpp,$(BUILDDIR)/game/%.cpp.o,$(GAME_SRCS))
-ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(BUILDDIR)/engine/%.cpp.o,$(ENGINE_SRCS))
+ENGINE_ROOT := $(DUALITY)/build/engine
+
+# The shared folder for a set of flags: $(call engineDir,ds,FLAGS) -> .../ds-1a2b3c4d
+engineDir = $(ENGINE_ROOT)/$(1)-$(shell printf '%s' '$(subst ','\'',$(2))' | md5sum | cut -c1-8)
 
 # --- Scenes and the converter (built and run on the PC) -----------------------------
 
@@ -113,9 +121,10 @@ HOSTDIR          := $(BUILDDIR)/host
 HOST_ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/platform/nds/*" \
                                                             -not -path "*/platform/pc/*") \
                     $(wildcard $(DUALITY)/tools/dlscene/*.cpp)
-HOST_OBJS        := $(patsubst %.cpp,$(HOSTDIR)/game/%.cpp.o,$(GAME_SRCS)) \
-                    $(patsubst $(DUALITY)/%.cpp,$(HOSTDIR)/engine/%.cpp.o,$(HOST_ENGINE_SRCS))
 HOST_CXXFLAGS    := -std=c++20 -O1 -I$(DUALITY) -I. $(DEFINES)
+HOST_ENGINE_DIR  := $(call engineDir,host,$(HOST_CXX) $(HOST_CXXFLAGS))
+HOST_OBJS        := $(patsubst %.cpp,$(HOSTDIR)/game/%.cpp.o,$(GAME_SRCS)) \
+                    $(patsubst $(DUALITY)/%.cpp,$(HOST_ENGINE_DIR)/%.cpp.o,$(HOST_ENGINE_SRCS))
 DLSCENE          := $(HOSTDIR)/dlscene.exe
 
 SCENES_CPP := $(BUILDDIR)/scenes.cpp
@@ -130,9 +139,8 @@ INPUT_CPP  := $(BUILDDIR)/input.cpp
 INPUT_OBJ  := $(BUILDDIR)/input.cpp.o
 MAPS_CPP   := $(BUILDDIR)/maps.cpp
 MAPS_OBJ   := $(BUILDDIR)/maps.cpp.o
-
-OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(MAPS_OBJ)
-DEPS := $(OBJS:.o=.d) $(HOST_OBJS:.o=.d)
+NAME_CPP   := $(BUILDDIR)/game_name.cpp
+NAME_OBJ   := $(BUILDDIR)/game_name.cpp.o
 
 # --- Flags --------------------------------------------------------------------------
 
@@ -147,9 +155,16 @@ LIBS     := -lmm9 -lnds9 -lstdc++ -lc
 INCLUDEFLAGS := -I$(DUALITY) -I. $(foreach path,$(LIBDIRS),-I$(path)/include)
 WARNFLAGS    := -Wall -Wno-unused-but-set-variable -Wunused-result
 
-CXXFLAGS += -std=gnu++20 $(WARNFLAGS) $(INCLUDEFLAGS) $(DEFINES) -DDL_GAME_NAME='"$(NAME)"' $(ARCH) -O2 \
+CXXFLAGS += -std=gnu++20 $(WARNFLAGS) $(INCLUDEFLAGS) $(DEFINES) $(ARCH) -O2 \
             -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti \
             -specs=$(SPECS)
+
+DS_ENGINE_DIR := $(call engineDir,ds,$(CXX) $(CXXFLAGS))
+ENGINE_OBJS   := $(patsubst $(DUALITY)/%.cpp,$(DS_ENGINE_DIR)/%.cpp.o,$(ENGINE_SRCS))
+
+OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(MAPS_OBJ) \
+        $(NAME_OBJ)
+DEPS := $(OBJS:.o=.d) $(HOST_OBJS:.o=.d)
 
 LDFLAGS := $(ARCH) $(foreach path,$(LIBDIRS),-L$(path)/lib) -Wl,-Map,$(MAP) $(DEFINES) \
            -Wl,--start-group $(LIBS) -Wl,--end-group -specs=$(SPECS)
@@ -162,7 +177,7 @@ endif
 
 # --- Targets ------------------------------------------------------------------------
 
-.PHONY: all clean
+.PHONY: all clean clean-engine
 
 all: $(ROM)
 
@@ -190,7 +205,7 @@ $(BUILDDIR)/game/%.cpp.o: %.cpp
 	@mkdir -p $(@D)
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 
-$(BUILDDIR)/engine/%.cpp.o: $(DUALITY)/%.cpp
+$(DS_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	@echo "  CXX     [duality] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
@@ -202,7 +217,7 @@ $(HOSTDIR)/game/%.cpp.o: %.cpp
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) -MMD -MP -c -o $@ $<
 
-$(HOSTDIR)/engine/%.cpp.o: $(DUALITY)/%.cpp
+$(HOST_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	@echo "  HOSTCXX [duality] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) -MMD -MP -c -o $@ $<
@@ -266,6 +281,15 @@ $(MAPS_OBJ): $(MAPS_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 
+# The game's name (platform::gameName), rewritten only when it changes.
+$(NAME_CPP): FORCE
+	@mkdir -p $(@D)
+	@printf 'namespace platform { extern const char *const gameName = "%s"; }\n' "$(NAME)" > $@.tmp
+	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
+
+$(NAME_OBJ): $(NAME_CPP)
+	$(V)$(CXX) $(CXXFLAGS) -c -o $@ $<
+
 # Input actions: the game's input.json (if any) as registrations in one generated .cpp.
 $(INPUT_CPP): $(DLSCENE) FORCE
 	$(V)$(DLSCENE) --input-out $@ --input "$(INPUTFILE)"
@@ -304,14 +328,10 @@ PC_ART_CPP     := $(PCDIR)/art.cpp
 PC_SOUND_CPP   := $(PCDIR)/sound.cpp
 PC_INPUT_CPP   := $(PCDIR)/input.cpp
 PC_MAPS_CPP    := $(PCDIR)/maps.cpp
+PC_NAME_CPP    := $(PCDIR)/game_name.cpp
 # Maxmod's headless player (C), the PC host's sound (third_party/maxmod/README.md).
 HOST_CC        ?= gcc
 MAXMOD_SRCS    := $(wildcard $(DUALITY)/third_party/maxmod/source/*/*.c)
-PC_OBJS        := $(patsubst %.cpp,$(PCDIR)/game/%.cpp.o,$(GAME_SRCS)) \
-                  $(patsubst $(DUALITY)/%.cpp,$(PCDIR)/engine/%.cpp.o,$(PC_ENGINE_SRCS)) \
-                  $(patsubst $(DUALITY)/%.c,$(PCDIR)/engine/%.c.o,$(MAXMOD_SRCS)) \
-                  $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o $(PC_INPUT_CPP).o \
-                  $(PC_MAPS_CPP).o
 
 ifeq ($(MAKECMDGOALS),pc)
     SDL_CFLAGS := $(shell pkg-config --cflags sdl3)
@@ -323,10 +343,21 @@ ifeq ($(MAKECMDGOALS),pc)
 endif
 
 PC_CXXFLAGS := -std=c++20 $(PC_OPT) $(PC_UBSAN) -Wall -I$(DUALITY) -I. $(SDL_CFLAGS) $(DEFINES) \
-               -I$(DUALITY)/third_party/maxmod/include -DDL_GAME_NAME='"$(NAME)"'
+               -I$(DUALITY)/third_party/maxmod/include
 # Maxmod as its own build compiles it (C, wrapping arithmetic; no UBSan in vendored code).
 MAXMOD_CFLAGS := -std=gnu2x $(PC_OPT) -fwrapv -D__HEADLESS__ -I$(DUALITY)/third_party/maxmod/include \
                  -I$(DUALITY)/third_party/maxmod/source
+
+# The shared engine objects' folder (only `build pc` computes it: it needs SDL's flags).
+ifeq ($(MAKECMDGOALS),pc)
+    PC_ENGINE_DIR := $(call engineDir,pc,$(HOST_CXX) $(PC_CXXFLAGS) $(HOST_CC) $(MAXMOD_CFLAGS))
+endif
+PC_GAME_OBJS   := $(patsubst %.cpp,$(PCDIR)/game/%.cpp.o,$(GAME_SRCS)) \
+                  $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o $(PC_INPUT_CPP).o \
+                  $(PC_MAPS_CPP).o $(PC_NAME_CPP).o
+PC_ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(PC_ENGINE_SRCS)) \
+                  $(patsubst $(DUALITY)/%.c,$(PC_ENGINE_DIR)/%.c.o,$(MAXMOD_SRCS))
+PC_OBJS        := $(PC_GAME_OBJS) $(PC_ENGINE_OBJS)
 
 .PHONY: pc
 pc: $(PC_EXE)
@@ -340,12 +371,12 @@ $(PCDIR)/game/%.cpp.o: %.cpp
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
 
-$(PCDIR)/engine/%.cpp.o: $(DUALITY)/%.cpp
+$(PC_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	@echo "  PCCXX   [duality] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
 
-$(PCDIR)/engine/%.c.o: $(DUALITY)/%.c
+$(PC_ENGINE_DIR)/%.c.o: $(DUALITY)/%.c
 	@echo "  PCCC    [duality] $*.c"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CC) $(MAXMOD_CFLAGS) -MMD -MP -c -o $@ $<
@@ -357,6 +388,15 @@ $(PC_START_CPP): FORCE
 	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
 
 $(PC_START_CPP).o: $(PC_START_CPP)
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
+
+# The game's name, as for the DS.
+$(PC_NAME_CPP): FORCE
+	@mkdir -p $(@D)
+	@printf 'namespace platform { extern const char *const gameName = "%s"; }\n' "$(NAME)" > $@.tmp
+	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
+
+$(PC_NAME_CPP).o: $(PC_NAME_CPP)
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
 
 # The fonts, as for the DS (the PC host reads scene files itself, but fonts are compiled in).
@@ -410,8 +450,9 @@ $(PC_INPUT_CPP).o: $(PC_INPUT_CPP)
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
 
 # make rebuilds when files change, not when flags do. The flags are written to a file
-# (rewritten only when they differ) that every object depends on, so switching e.g.
-# UBSan on rebuilds everything that was compiled without it.
+# (rewritten only when they differ) that the game's objects depend on, so switching
+# e.g. UBSan on rebuilds everything that was compiled without it. (The shared engine
+# objects need no such file: other flags are another folder.)
 PC_FLAGS_FILE := $(PCDIR)/flags.txt
 # (make expands a recipe's functions before running any of its commands, so the
 # folder is created by $(shell), in order, rather than by a mkdir command.)
@@ -419,11 +460,16 @@ $(PC_FLAGS_FILE): FORCE
 	$(shell mkdir -p $(@D))
 	$(file >$@.tmp,$(HOST_CXX) $(PC_CXXFLAGS) $(SDL_LIBS))
 	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
-$(PC_OBJS): $(PC_FLAGS_FILE)
+$(PC_GAME_OBJS): $(PC_FLAGS_FILE)
 
 clean:
 	@echo "  CLEAN"
 	$(V)rm -rf $(BUILDDIR) $(ROM)
+
+# The shared engine objects, for every game (they rebuild on the next build).
+clean-engine:
+	@echo "  CLEAN   $(ENGINE_ROOT)/"
+	$(V)rm -rf $(ENGINE_ROOT)
 
 # Header dependencies recorded by the compiler (-MMD): changing a header
 # rebuilds every file that includes it.
