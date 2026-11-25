@@ -94,9 +94,10 @@ button.on { border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent
 <p class="lead">How a duality game keeps its data when the console is switched off: where the file lives on the DSi, the
 DS, in melonDS and on the PC; what is in it; how it survives a power cut and a new version of the game; and the API a
 game uses. Phase 9.</p>
-<div class="banner"><b>Status: design agreed 2026-11-25; 9a built</b> (<code>DL_SAVE</code>, the format, the
-store and recovery sequence, the PC backend; Catcher keeps its best score and games played in the PC host). Next: 9b,
-the DS / DSi backend.
+<div class="banner"><b>Status: design agreed 2026-11-25; phase 9 built</b> (<code>DL_SAVE</code>, the format, the
+store and recovery sequence; PC and DS / DSi backends; Catcher keeps its best score and games played). Checked in the
+PC host and in melonDS (DS mode, DLDI SD image): a store takes 2.5 ms there. Still to check on a DSi: the
+<code>sd:/</code> path, a real card's timing, and the music during a store.
 Facts about BlocksDS are from its <code>fat.h</code> (version 1.25) and from <code>ndstool -i</code> on Catcher's ROM;
 the points marked <i>to verify</i> will be checked on DSi hardware or in melonDS.</div>
 <nav class="toc">
@@ -141,9 +142,11 @@ read-only, so neither is used.</p>
   <div class="panel"><h4>DS (for free)</h4>The same ROM from a flashcart: <code>fatInitDefault()</code> uses the
   card's DLDI driver and mounts its SD card as <code>fat:/</code>. The engine asks BlocksDS for the default drive
   (<code>fatGetDefaultDrive()</code>), so game code never names either.</div>
-  <div class="panel"><h4>melonDS</h4>DS mode: an emulated SD card through DLDI, enabled in the emulator's settings; without
-  it <code>fatInitDefault()</code> fails and the game runs without saving (section 7). DSi mode needs DSi BIOS,
-  firmware and NAND dumps from a console. <i>To verify: the exact settings.</i></div>
+  <div class="panel"><h4>melonDS</h4>DS mode: an emulated SD card through DLDI (Config &rarr; Emu settings &rarr;
+  DLDI: enable, an image file; in <code>melonDS.toml</code>, <code>[DLDI] Enable = true</code>, <code>ImagePath</code>);
+  melonDS patches the ROM's DLDI driver itself. Off by default: then <code>fatInitDefault()</code> fails and the game
+  runs without saving (section 7). DSi mode needs DSi BIOS, firmware and NAND dumps from a console. Folder sync copies
+  the image back to a folder only when melonDS exits normally.</div>
   <div class="panel"><h4>PC host</h4>The user's application-data folder, from SDL3's
   <code>SDL_GetPrefPath("duality", game)</code>: on Windows
   <code>%APPDATA%\duality\catcher\</code>. <code>DUALITY_SAVE_DIR</code> overrides it (tests, a clean start).</div>
@@ -299,14 +302,19 @@ the defaults.</p>
 <li><b>Storing blocks.</b> A few hundred bytes through FAT is a handful of sector writes: on an SD card typically
 milliseconds to tens of milliseconds, more on a slow card or flashcart; the frame it happens in is late. So a game
 saves at quiet moments: a game over, a menu, a level's end, or the covered frame of a scene transition (the screen
-is black, the swap is unseen anyway). Never every frame. <i>To measure: Catcher's save on a DSi and in melonDS, and
-whether Maxmod's music stutters meanwhile (the DSi's SD driver and Maxmod share the ARM7).</i></li>
+is black, the swap is unseen anyway). Never every frame. Measured: Catcher's 42-byte store (write, rename, rename,
+remove) takes 2.5 ms in melonDS with a DLDI image, a sixth of a frame. <i>To measure on a DSi: a real card's time,
+and whether Maxmod's music stutters meanwhile (the DSi's SD driver and Maxmod share the ARM7).</i></li>
 <li><b>Load once</b>, at the start (the title screen's <code>ready()</code>), into the global struct; afterwards the game
 reads the struct, not the card.</li>
 <li><b>No storage</b> (no SD card set up in melonDS, a removed card): <code>available()</code> is false, loads return
 <code>Unavailable</code> and leave the defaults, stores return <code>Unavailable</code>. The data lives on in RAM for the
 session. The game decides whether to tell the player (Catcher's title says "no SD card: scores aren't saved"); the PC
 host prints the save folder, or why there is none, to its console.</li>
+<li><b>The DSi's power button</b> resets the console through libnds, which (in BlocksDS 1.25) calls
+<code>exit()</code> inside an interrupt; the engine then skips all clean-up (an <code>atexit</code> handler that calls
+<code>_exit</code>), since clean-up in an interrupt crashed on a DSi. A save is safe as long as no store is running;
+saving on the power button itself would need code on the ARM7 (catalogue, "later").</li>
 <li><b>Closing the lid</b> puts the console to sleep (libnds's default). Sleeping in the middle of a store is harmless
 with the scheme of section 6, but the lid design (TODO in <code>architecture.md</code>) should hold off sleep while a store
 runs.</li>

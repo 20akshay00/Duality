@@ -13,7 +13,7 @@ the same change when a decision changes. It holds the layout, the decisions tabl
 | What | Command |
 |---|---|
 | Build an example / game | `build` in its folder (e.g. `examples\node_tree\build.cmd`); `build clean` |
-| Build and run in melonDS | `run` in its folder; `run level3` starts in another scene; `run desmume` for DeSmuME |
+| Build and run in melonDS | `run` in its folder; `run level3` starts in another scene; `run desmume` for DeSmuME. Saves need melonDS's DLDI SD image enabled (docs/save-data.html) |
 | PC host (SDL window) | `build pc` / `run pc` (`run pc level3`); exe in `build/pc/`. Saving a scene file reloads it; F5 restarts the scene; F2 shows collision shapes |
 | Debug the PC host | Open the `duality` folder in VS Code, F5 (`.vscode/launch.json`): builds `build pc DEBUG=1` (-O0) and runs gdb; stops at breakpoints, `core::panic`, crashes and UBSan traps |
 | Measure code | `platform::ticks()` before and after, `platform::ticksToMicros(difference)`; show with `debug::printAt` |

@@ -1042,6 +1042,21 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     stored at each game over. In the PC host a game over wrote a 42-byte `save.sav`, and the next
     start showed "Best 1   Games 1".
   - 227 PC tests.
+- **Built in 9b:**
+  - `platform/nds/storage.cpp`: `fatInitDefault()` on the first call, `fatGetDefaultDrive()`
+    ("sd:/" on a DSi, "fat:/" through DLDI on a DS), folders `data/` and `data/NAME/` created
+    (`DL_GAME_NAME` now passed to the DS build too); C file calls for the rest.
+  - In melonDS (DS mode, DLDI image): the first start loads `Missing`; a game over stores in
+    2.5 ms; the next start loads `Loaded`. Without DLDI (melonDS's default) the load is
+    `Unavailable` and Catcher's title says "(no SD card: scores aren't saved)".
+  - Still to check on the DSi: `sd:/`, a real card's timing, music during a store.
+  - DSi power button (found by the user on hardware): "Using TLS from IRQ" crash. libnds 1.25
+    calls `exit(0)` inside the FIFO interrupt when the ARM7 asks for a reset; with the DSi's SD
+    mounted, exit's clean-up waits on the ARM7 and touches thread-local data, which libnds
+    forbids in interrupts (not reproducible in melonDS's DS mode: DLDI runs on the ARM9).
+    Workaround: after mounting, `atexit(_exit)` (newest handler first) ends at once; stores
+    close their files, so nothing is lost. libnds master (Nov 2026) runs FIFO messages on a
+    thread; remove the workaround when a BlocksDS release has it.
 
 ## Rules that keep a 3DS port possible
 
@@ -1080,7 +1095,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 8d | Tweens (Godot's API): owners and targets, pools, property / interval / callback / method steps, `Trans` and `Ease`, `parallel`, `setLoops`, `finished` | Tests on curve values, step order, a freed target, a freed owner. Done: 204 PC tests |
 | 8e | Input actions (`ui_*`, `input.json`); `Control` (focus, touch) and `Button`; Catcher's title and credits scenes | Title -> game with an iris on Play, on DS and PC. Done: 218 PC tests |
 | 9a | Save data: `DL_SAVE` struct, record format with CRC-32, version rules, tmp/rename/backup sequence, PC backend | Tests on round trips, changed structs, a power cut after every step, corrupt files; a PC save loads. Done: 227 PC tests |
-| 9b | DS/DSi backend (`fatInitDefault`, `/data/NAME/`), no-storage path; Catcher's best score on its title | Best score survives a restart on PC, melonDS and a DSi; runs without an SD card |
+| 9b | DS/DSi backend (`fatInitDefault`, `/data/NAME/`), no-storage path; Catcher's best score on its title | Best score survives a restart on PC, melonDS and a DSi; runs without an SD card. Done in melonDS (DLDI) and PC; DSi hardware to check |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
 | later | Code hot reload (game code as a shared library in the PC host), `Camera2D`, tilemaps, 4bpp, scene instancing, handles | As needed |
 

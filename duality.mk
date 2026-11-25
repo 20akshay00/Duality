@@ -144,7 +144,7 @@ LIBS     := -lmm9 -lnds9 -lstdc++ -lc
 INCLUDEFLAGS := -I$(DUALITY) -I. $(foreach path,$(LIBDIRS),-I$(path)/include)
 WARNFLAGS    := -Wall -Wno-unused-but-set-variable -Wunused-result
 
-CXXFLAGS += -std=gnu++20 $(WARNFLAGS) $(INCLUDEFLAGS) $(DEFINES) $(ARCH) -O2 \
+CXXFLAGS += -std=gnu++20 $(WARNFLAGS) $(INCLUDEFLAGS) $(DEFINES) -DDL_GAME_NAME='"$(NAME)"' $(ARCH) -O2 \
             -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti \
             -specs=$(SPECS)
 
