@@ -1,0 +1,9 @@
+// Catcher's input actions (core/input/input.h): names for what the buttons do.
+// The built-in ui_* actions (menus) stay as they are.
+{
+  "move_left": ["Left", "Y"],
+  "move_right": ["Right", "A"],
+  "restart": ["Start"],
+  "to_title": ["B"],
+  "stats": ["Select"]
+}

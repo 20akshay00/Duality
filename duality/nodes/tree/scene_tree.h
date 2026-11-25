@@ -1,5 +1,6 @@
 // SceneTree: holds the root node and runs the per-frame passes over the tree.
 //
+//   gui().update()  the GUI pass: focus, taps, ui_accept (gui_input.h), before process()
 //   process()     calls process() on every node, parents first
 //   propagate()   computes every Node2D's global transform and visibility, parents first
 //   collisions().update()  the overlap pass: areaEntered / areaExited (collision.h)
@@ -17,6 +18,7 @@
 
 #include "duality/core/memory/bump_allocator.h"
 #include "duality/nodes/tree/collision_world.h"
+#include "duality/nodes/tree/gui_input.h"
 #include "duality/nodes/object/node.h"
 #include "duality/nodes/io/scene_loader.h"
 #include "duality/nodes/tree/transition.h"
@@ -89,6 +91,10 @@ public:
     // The overlap pass (collision.h); the app loop runs collisions().update()
     // after propagate().
     CollisionWorld &collisions() { return collisions_; }
+
+    // The GUI pass (gui_input.h); the app loop runs gui().update() before process().
+    GuiInput &gui() { return gui_; }
+    const GuiInput &gui() const { return gui_; }
     const CollisionWorld &collisions() const { return collisions_; }
 
     size_t nodeCount() const { return nodeCount_; } // as of the last process()
@@ -109,6 +115,7 @@ private:
     int freeCount_ = 0;
     ScenePoolBase *pools_ = nullptr; // every initialised ScenePool (a linked list through the pools)
     CollisionWorld collisions_;
+    GuiInput gui_;
 
     Node *root_ = nullptr;
     size_t nodeCount_ = 0;

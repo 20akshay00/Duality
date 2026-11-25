@@ -1,0 +1,44 @@
+{
+  // Credits (step 8e): who made the sounds and the font (sounds/README.md,
+  // third_party/ark-pixel-font). Back (focused at once), B or a tap on Back
+  // returns to the title. Lines are 16 px apart: two Labels must not share a row
+  // of 8x8 cells (docs/text.html).
+  "nodes": [
+    { "name": "credits", "type": "Credits", "props": { "back": "back" } },
+
+    { "name": "heading", "type": "Label", "parent": ".",
+      "props": { "text": "CREDITS", "position": [128, 8], "align": "Center", "color": "#ffe070" } },
+    { "name": "lines", "type": "Node2D", "parent": ".", "props": { "position": [128, 40] } },
+    { "name": "music", "type": "Label", "parent": "lines",
+      "props": { "text": "Music: \"Dark 8bit song\" by sauer2", "align": "Center", "font": "ark10" } },
+    { "name": "musicSource", "type": "Label", "parent": "lines",
+      "props": { "text": "OpenGameArt, CC0", "position": [0, 16], "align": "Center", "font": "ark10",
+                 "color": "#a0c8ff" } },
+    { "name": "sounds", "type": "Label", "parent": "lines",
+      "props": { "text": "Sounds: Kenney", "position": [0, 40], "align": "Center", "font": "ark10" } },
+    { "name": "soundsSource", "type": "Label", "parent": "lines",
+      "props": { "text": "Digital Audio, Music Jingles; CC0", "position": [0, 56], "align": "Center",
+                 "font": "ark10", "color": "#a0c8ff" } },
+    { "name": "font", "type": "Label", "parent": "lines",
+      "props": { "text": "Font: Ark Pixel by TakWolf", "position": [0, 80], "align": "Center", "font": "ark10" } },
+    { "name": "fontSource", "type": "Label", "parent": "lines",
+      "props": { "text": "SIL Open Font License 1.1", "position": [0, 96], "align": "Center", "font": "ark10",
+                 "color": "#a0c8ff" } },
+    { "name": "engine", "type": "Label", "parent": "lines",
+      "props": { "text": "Made with duality", "position": [0, 128], "align": "Center", "font": "ark10",
+                 "color": "#b0b8c8" } },
+
+    { "name": "back", "type": "Button", "parent": ".",
+      "props": { "position": [128, 392], "size": [96, 20], "autofocus": true, "pressSound": "fruit/catch" } },
+    { "name": "text", "type": "Label", "parent": "back",
+      "props": { "text": "Back", "position": [0, -7], "align": "Center" } },
+    { "name": "focus", "type": "Node2D", "parent": "back" },
+    { "name": "left", "type": "Sprite2D", "parent": "back/focus",
+      "props": { "texture": "fruit", "screens": "Bottom", "position": [-40, 0] } },
+    { "name": "right", "type": "Sprite2D", "parent": "back/focus",
+      "props": { "texture": "fruit", "screens": "Bottom", "position": [40, 0] } }
+  ],
+  "connections": [
+    { "from": "back", "signal": "pressed", "to": ".", "method": "onBack" }
+  ]
+}

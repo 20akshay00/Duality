@@ -35,6 +35,7 @@ void start()
         platform::pollInput(raw);
         input::update(raw);
 
+        tree_.gui().update(tree_.root(), platform::screenLayout()); // focus, taps, ui_accept: Button::pressed
         tree_.process();
         tweens::update();            // after process(), before propagate(): this frame shows them
         tree_.updateTransition();    // a scene transition's next frame (transition.h)

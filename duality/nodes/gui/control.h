@@ -1,0 +1,83 @@
+// Control: the base of the GUI nodes (Godot's Control, much reduced). It draws
+// nothing itself: its children (Labels, Sprite2Ds) are its look. What it adds is
+// a box that takes focus and touches. Walkthrough: docs/transitions.html, section 9.
+//
+//     { "name": "play", "type": "Button", "parent": "menu",
+//       "props": { "position": [128, 320], "size": [96, 18], "autofocus": true } },
+//     { "name": "focus", "type": "Sprite2D", "parent": "play", ... }   // shown while focused
+//
+//   size        the box, centred on the node's global position (like an Area2D's rect),
+//               in world pixels (Node2D scale and rotation are ignored).
+//   focusMode   None: never focused; Touch: by a tap only; All: by a tap and by the
+//               d-pad. Button's default is All, Control's None.
+//   autofocus   take the focus on entering the tree (if nothing else has it).
+//
+// One control in the tree has the focus (or none). The GUI pass (nodes/tree/gui_input.h)
+// runs at the start of each frame, before process():
+//   - a tap: the topmost control under the stylus (the last one in tree order, as
+//     it is drawn last) gets `touched`, and the focus if its focusMode allows;
+//     lifting the stylus tells that control whether the stylus was still inside
+//     (a Button is pressed then);
+//   - ui_up / ui_down / ui_left / ui_right move the focus to the nearest control
+//     with focusMode All in that direction (by box centres; see gui_input.h);
+//   - ui_accept is passed to the focused control (a Button is pressed).
+// A child named "focus" is shown only while its control has the focus.
+// Hidden controls (not visible in the tree) take no touches or focus, and lose
+// the focus when hidden. Leaving the tree drops the focus without focusExited.
+// Input is muted during a transition's "out", so the GUI is too.
+
+#pragma once
+
+#include "duality/core/math/vec2.h"
+#include "duality/nodes/2d/node2d.h"
+#include "duality/nodes/object/signal.h"
+
+#include <cstdint>
+
+enum class FocusMode : uint8_t
+{
+    None,
+    Touch,
+    All,
+};
+
+DL_ENUM(FocusMode,
+        DL_ENUM_VALUE(FocusMode, None),
+        DL_ENUM_VALUE(FocusMode, Touch),
+        DL_ENUM_VALUE(FocusMode, All))
+
+class Control : public Node2D
+{
+    DL_NODE(Control, Node2D)
+
+public:
+    Vec2 size;
+    FocusMode focusMode = FocusMode::None;
+    bool autofocus = false;
+
+    Signal<> focusEntered, focusExited;
+    Signal<> touched; // the stylus came down on this control (the topmost one there)
+
+    // Take the focus (taking it from whoever had it); the GUI pass calls this for
+    // taps and the d-pad. Ignored outside the tree or with focusMode None.
+    void grabFocus();
+    void releaseFocus(); // if this control has it
+    bool hasFocus() const;
+
+    // The box in world space, as of the last propagate().
+    bool hasPoint(Vec2 world) const;
+    Vec2 centre() const { return globalPosition(); }
+
+protected:
+    void engineEnterTree() override;
+    void engineExitTree() override;
+
+    // For GUI node types (Button), called by the GUI pass:
+    virtual void engineFocusChanged(bool /*focused*/, bool /*byNavigation*/) {} // byNavigation: the d-pad moved it
+    virtual void engineTouchReleased(bool /*inside*/) {} // the stylus lifted after a tap on this control
+    virtual void engineAccept() {}                   // ui_accept while focused
+
+private:
+    friend class GuiInput;
+    void setFocused(bool focused, bool byNavigation); // shows the "focus" child, emits the signal
+};

@@ -3,6 +3,8 @@
 #include "duality/core/input/input.h"
 #include "tests/check.h"
 
+#include <cstdio>
+
 using input::Button;
 
 namespace {
@@ -49,4 +51,71 @@ TEST(touch_tracks_drag_from_where_it_started)
     input::update({});
     CHECK(input::touch().released && !input::touch().held);
     CHECK(input::touch().x == 130); // last position is kept after release
+}
+
+// --- Actions (step 8e) ----------------------------------------------------------
+
+TEST(builtin_actions_follow_their_buttons)
+{
+    input::resetActions();
+    input::update({});
+    input::update(buttons(uint32_t(Button::Start)));
+    CHECK(input::pressed("ui_accept") && input::held("ui_accept"));
+    CHECK(!input::pressed("ui_cancel"));
+    input::update(buttons(uint32_t(Button::Start) | uint32_t(Button::A))); // a second button: no new press
+    CHECK(!input::pressed("ui_accept") && input::held("ui_accept"));
+    input::update(buttons(uint32_t(Button::A))); // one still down: not released
+    CHECK(!input::released("ui_accept") && input::held("ui_accept"));
+    input::update({});
+    CHECK(input::released("ui_accept") && !input::held("ui_accept"));
+    input::update(buttons(uint32_t(Button::Down)));
+    CHECK(input::pressed("ui_down") && !input::pressed("ui_up"));
+}
+
+TEST(bind_adds_and_remaps_actions)
+{
+    input::resetActions();
+    CHECK(!input::hasAction("jump"));
+    CHECK_PANICS(input::pressed("jump"));
+    input::bind("jump", {Button::A, Button::Up});
+    CHECK(input::buttons("jump") == (uint32_t(Button::A) | uint32_t(Button::Up)));
+    input::update({});
+    input::update(buttons(uint32_t(Button::Up)));
+    CHECK(input::pressed("jump"));
+
+    input::bind("ui_accept", {Button::X}); // a built-in one, rebound
+    input::update({});
+    input::update(buttons(uint32_t(Button::A)));
+    CHECK(!input::pressed("ui_accept"));
+    input::update(buttons(uint32_t(Button::X)));
+    CHECK(input::pressed("ui_accept"));
+
+    const char *runtimeName = "jump";
+    CHECK(input::held(input::Action::named(runtimeName)) == false); // A released, X isn't jump
+    input::resetActions();
+    CHECK(!input::hasAction("jump") && input::buttons("ui_accept") == (uint32_t(Button::A) | uint32_t(Button::Start)));
+}
+
+TEST(muted_input_hides_actions)
+{
+    input::resetActions();
+    input::update({});
+    input::setMuted(true);
+    input::update(buttons(uint32_t(Button::A)));
+    CHECK(!input::pressed("ui_accept") && !input::held("ui_accept"));
+    input::setMuted(false);
+    input::update(buttons(uint32_t(Button::A))); // held through the mute: not pressed again
+    CHECK(input::held("ui_accept") && !input::pressed("ui_accept"));
+    input::update({});
+}
+
+TEST(full_action_table_panics)
+{
+    input::resetActions();
+    static char names[40][8];
+    CHECK_PANICS(for (int i = 0; i < 40; i++) {
+        std::snprintf(names[i], sizeof names[i], "a%d", i);
+        input::bind(input::Action::named(names[i]), 1u);
+    });
+    input::resetActions();
 }

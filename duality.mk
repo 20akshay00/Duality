@@ -11,6 +11,7 @@
 #   START_SCENE   := level1           # the scene the game starts in (optional with one scene)
 #   ARTDIR        := art              # imported art, searched recursively (default: art)
 #   SOUNDDIR      := sounds           # effects and music, searched recursively (default: sounds)
+#   INPUTFILE     := input.json       # input actions, optional (default: input.json)
 #   DUALITY       := ../duality       # path to this repository
 #   include $(DUALITY)/duality.mk
 #
@@ -24,6 +25,8 @@
 # Sounds: every .wav / .ogg (effects) and .xm / .it / .s3m / .mod (music) under
 # SOUNDDIR becomes a sound named by its path there ("fruit/catch"), packed by
 # dlscene and mmutil into a soundbank in build/sound.cpp (docs/sound.html).
+# Input actions: INPUTFILE, if it exists, names the game's actions and their
+# buttons; dlscene turns it into build/input.cpp (core/input/input.h).
 # The engine provides main(); games don't write one.
 #
 # Engine sources are compiled as part of every game's build (not as a prebuilt
@@ -96,6 +99,7 @@ FONTDIR     ?= fonts
 FONTS       := $(sort $(wildcard $(DUALITY)/fonts/*.font.json)) $(sort $(wildcard $(FONTDIR)/*.font.json))
 ARTDIR      ?= art
 SOUNDDIR    ?= sounds
+INPUTFILE   ?= input.json
 
 ifneq ($(MAKECMDGOALS),clean)
 ifeq ($(strip $(SCENES)),)
@@ -121,8 +125,10 @@ ART_CPP    := $(BUILDDIR)/art.cpp
 ART_OBJ    := $(BUILDDIR)/art.cpp.o
 SOUND_CPP  := $(BUILDDIR)/sound.cpp
 SOUND_OBJ  := $(BUILDDIR)/sound.cpp.o
+INPUT_CPP  := $(BUILDDIR)/input.cpp
+INPUT_OBJ  := $(BUILDDIR)/input.cpp.o
 
-OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ)
+OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ)
 DEPS := $(OBJS:.o=.d) $(HOST_OBJS:.o=.d)
 
 # --- Flags --------------------------------------------------------------------------
@@ -247,6 +253,14 @@ $(SOUND_OBJ): $(SOUND_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 
+# Input actions: the game's input.json (if any) as registrations in one generated .cpp.
+$(INPUT_CPP): $(DLSCENE) FORCE
+	$(V)$(DLSCENE) --input-out $@ --input "$(INPUTFILE)"
+
+$(INPUT_OBJ): $(INPUT_CPP)
+	@echo "  CXX     $<"
+	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+
 .PHONY: FORCE
 FORCE:
 
@@ -275,13 +289,14 @@ PC_START_CPP   := $(PCDIR)/start_scene.cpp
 PC_FONTS_CPP   := $(PCDIR)/fonts.cpp
 PC_ART_CPP     := $(PCDIR)/art.cpp
 PC_SOUND_CPP   := $(PCDIR)/sound.cpp
+PC_INPUT_CPP   := $(PCDIR)/input.cpp
 # Maxmod's headless player (C), the PC host's sound (third_party/maxmod/README.md).
 HOST_CC        ?= gcc
 MAXMOD_SRCS    := $(wildcard $(DUALITY)/third_party/maxmod/source/*/*.c)
 PC_OBJS        := $(patsubst %.cpp,$(PCDIR)/game/%.cpp.o,$(GAME_SRCS)) \
                   $(patsubst $(DUALITY)/%.cpp,$(PCDIR)/engine/%.cpp.o,$(PC_ENGINE_SRCS)) \
                   $(patsubst $(DUALITY)/%.c,$(PCDIR)/engine/%.c.o,$(MAXMOD_SRCS)) \
-                  $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o
+                  $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o $(PC_INPUT_CPP).o
 
 ifeq ($(MAKECMDGOALS),pc)
     SDL_CFLAGS := $(shell pkg-config --cflags sdl3)
@@ -357,6 +372,15 @@ $(PC_SOUND_CPP): $(DLSCENE) FORCE
 	    --mmutil "$(MMUTIL_NATIVE)" --sound-target pc
 
 $(PC_SOUND_CPP).o: $(PC_SOUND_CPP)
+	@echo "  PCCXX   $<"
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
+
+# The input actions, as for the DS.
+$(PC_INPUT_CPP): $(DLSCENE) FORCE
+	@mkdir -p $(@D)
+	$(V)$(DLSCENE) --input-out $@ --input "$(INPUTFILE)"
+
+$(PC_INPUT_CPP).o: $(PC_INPUT_CPP)
 	@echo "  PCCXX   $<"
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
 

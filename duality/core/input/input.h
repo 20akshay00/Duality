@@ -4,10 +4,29 @@
 // frame sees the same answer. The platform layer reports the raw state
 // (RawInput); input::update() derives pressed/released and drag start from it.
 // Games only use the query functions.
+//
+// Actions (Godot's input map): a name for a set of buttons, asked about like a
+// button. Held while any of its buttons is down; pressed on the frame the first
+// goes down, released on the frame the last goes up.
+//
+//     if (input::pressed("jump")) ...      // the name is hashed at compile time
+//
+// Built in: ui_accept (A, Start), ui_cancel (B), ui_up / ui_down / ui_left /
+// ui_right (the d-pad); the GUI uses them (nodes/gui/control.h). A game adds or
+// rebinds actions in an optional input.json beside its Makefile, compiled in by
+// dlscene (duality.mk):
+//
+//     { "jump": ["A", "Up"], "ui_accept": ["A"] }
+//
+// and input::bind remaps one at run time (in RAM). Asking for an action nobody
+// defined panics with its name. Touch isn't an action: it stays a position.
 
 #pragma once
 
+#include "duality/core/hash.h"
+
 #include <cstdint>
+#include <initializer_list>
 
 namespace input {
 
@@ -22,6 +41,32 @@ enum class Button : uint32_t
 bool held(Button b);     // is down this frame
 bool pressed(Button b);  // went down this frame (true for exactly one frame)
 bool released(Button b); // went up this frame (true for exactly one frame)
+
+// An action's name and its hash. The constructor is `consteval`: an Action is made
+// from a string literal at compile time, so input::pressed("jump") searches a small
+// table by number. A name only known at run time: Action::named(text).
+struct Action
+{
+    const char *name;
+    uint32_t id;
+
+    consteval Action(const char *n) : name(n), id(core::hashName(n)) {}
+    static constexpr Action named(const char *n) { return Action(n, core::hashName(n)); }
+
+private:
+    constexpr Action(const char *n, uint32_t i) : name(n), id(i) {}
+};
+
+bool held(Action a);
+bool pressed(Action a);
+bool released(Action a);
+
+// Set an action's buttons (replacing them), adding the action if it's new. At most
+// DL_INPUT_ACTIONS actions (default 32, built-in ones included); more panics.
+void bind(Action a, std::initializer_list<Button> buttons);
+void bind(Action a, uint32_t buttonBits); // Button bits OR'd together
+uint32_t buttons(Action a);               // its Button bits; panics if there's no such action
+bool hasAction(Action a);
 
 // Stylus. Coordinates are bottom-screen pixels: x in [0, 256), y in [0, 192).
 struct Touch
@@ -50,6 +95,15 @@ struct RawInput
 };
 
 void update(const RawInput &raw); // called once per frame by the app loop
+
+// The generated input.cpp (dlscene, from the game's input.json) binds the game's
+// actions with globals of this type, before main() runs.
+struct ActionRegistration
+{
+    ActionRegistration(Action a, uint32_t buttonBits) { bind(a, buttonBits); }
+};
+
+void resetActions(); // back to the built-in actions alone (tests)
 
 // While muted, every query answers "nothing": no button held, pressed or released,
 // no touch (the position stays). The state is still tracked, so a key held through

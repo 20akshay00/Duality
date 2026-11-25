@@ -138,8 +138,15 @@ fx12 speed = half * input;            // same operators, at run time`,
     summary: "The function MUST be evaluated at compile time. Calling it with a run-time value is a build error. Used so a double can only become an fx12 during the build, so no floating point code can reach the DS.",
     code: `consteval Fixed(double value) : raw_(...) {}
 fx12 a = 1.5;          // OK: converted by the compiler
-fx12 b = someDouble;   // build error`,
-    where: ["duality/core/math/fixed.h"] },
+fx12 b = someDouble;   // build error
+
+// A consteval constructor as a conversion: a string literal becomes an Action
+// (name + hash) while compiling, so the call below compares numbers at run time.
+struct Action { consteval Action(const char *n) : name(n), id(core::hashName(n)) {} ... };
+bool pressed(Action a);
+input::pressed("jump");                       // Action{"jump", 0x...} built by the compiler
+input::pressed(Action::named(runtimeText));   // a run-time name: an ordinary constexpr function`,
+    where: ["duality/core/math/fixed.h", "duality/core/input/input.h"] },
   { name: "if constexpr", since: "C++17", cat: "Compile time",
     summary: "An if whose condition is evaluated at compile time; the branch not taken isn't compiled at all (so it may contain code that would be invalid for this case).",
     code: `if constexpr (OtherFrac > Frac)
@@ -529,7 +536,19 @@ using R = decltype((std::declval<const T&>().*Getter)());`,
   { name: "constinit", since: "C++20", cat: "Compile time",
     summary: "Requires a global to be initialised at compile time (else a compile error). Solves the 'static initialisation order' problem: objects in different .cpp files are constructed before main() in an unspecified order, so a list head that registrars append to must already be valid before any of them runs.",
     code: `constinit const Registrar *head = nullptr;   // valid before any constructor runs`,
-    where: ["duality/nodes/object/registry.cpp"] },
+    where: ["duality/nodes/object/registry.cpp", "duality/core/input/input.cpp (the action table, filled from a constexpr function)"] },
+  { name: "std::initializer_list parameters", since: "C++11", cat: "Classes",
+    summary: "A function taking std::initializer_list<T> accepts a braced list of any length, {a, b, c}, as one argument: a read-only view of a temporary array, iterable with range-for (and usable in constexpr functions). The list's elements must all convert to T.",
+    code: `void bind(Action a, std::initializer_list<Button> buttons);
+input::bind("jump", {Button::A, Button::Up});
+
+constexpr uint32_t bitsOf(std::initializer_list<Button> buttons)
+{
+    uint32_t b = 0;
+    for (Button x : buttons) b |= uint32_t(x);
+    return b;
+}`,
+    where: ["duality/core/input/input.h"] },
   { name: "__VA_OPT__", since: "C++20", cat: "Macros",
     summary: "Inside a variadic macro, __VA_OPT__(x) expands to x only if the macro was given extra arguments. Used to put a comma before the end marker only when the property list isn't empty, so DL_TYPE(Node) and DL_TYPE(Bow, DL_FIELD(arrows)) both work.",
     code: `{__VA_ARGS__ __VA_OPT__(,) Property{}}

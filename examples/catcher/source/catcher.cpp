@@ -2,8 +2,9 @@
 //
 // Fruit spawns at a random x above the top screen and falls through the gap onto
 // the bottom screen; the paddle catches it. A catch scores; a miss costs a life;
-// with no lives left the game is over, and Start (or a tap) plays again. Every
-// 5 catches, fruit comes more often and falls faster.
+// with no lives left the game is over, and Start (or a tap) plays again, B goes
+// back to the title (source/menus.cpp). Every 5 catches, fruit comes more often
+// and falls faster.
 //
 // What it uses from the engine (phase 4):
 //   ScenePool    fruit instances of scenes/fruit.scene.json, freed with queueFree()
@@ -22,14 +23,19 @@
 //                bounce (a property tween), in parallel
 //   Transitions  the restart fades to black and back (Start) or pixelates (a tap);
 //                the music fades with it and, the new game asking for the same
-//                song, turns around
+//                song, turns around. The title irises in; B fades back to it.
+//   Actions      input.json names what the buttons do (move_left, restart, ...);
+//                the menus use the built-in ui_* actions (step 8e)
 //
+//   scenes/title.scene.json     the title screen (Title, menus.cpp): the start scene
+//   scenes/credits.scene.json   the credits (Credits, menus.cpp)
 //   scenes/catcher.scene.json   the level: game (Catcher), a "fruits" container, the paddle
 //   scenes/fruit.scene.json     one fruit: Fruit (an Area2D) + Sprite2D
 //
 // World space: top screen y in [0, 192), gap, bottom screen y in [256, 448).
-// Controls: stylus or Left/Right move the paddle; Start / tap restarts after a
-// game over; Select shows engine statistics (debug text, over the game).
+// Controls: stylus or Left/Right (Y/A) move the paddle; after a game over, Start
+// or a tap plays again and B goes to the title; Select shows engine statistics
+// (debug text, over the game).
 
 #include <cstdarg>
 #include <cstdint>
@@ -55,7 +61,7 @@
 #include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/tree/tween.h"
 
-using input::Button;
+#include "source/look.h"
 
 constexpr int WORLD_BOTTOM = 448; // bottom edge of the bottom screen
 
@@ -101,6 +107,12 @@ void drawPaddle(Canvas &c)
 
 Texture fruitTexture = Texture::procedural("fruit", 16, 16, drawFruit);
 Texture paddleTexture = Texture::procedural("paddle", 32, 8, drawPaddle);
+
+void setCatcherLook()
+{
+    render::setPalette(1, PALETTE, int(std::size(PALETTE))); // entries 1.. (0 is transparent)
+    render::setBackdrop(rgb15(4, 8, 14));
+}
 
 // ---------------------------------------------------------------------------
 // Fruit: falls, and frees itself below the bottom screen
@@ -155,9 +167,9 @@ public:
         const input::Touch &touch = input::touch();
         if (touch.held)
             position.x = touch.x;
-        if (input::held(Button::Left))
+        if (input::held("move_left"))
             position.x -= speed;
-        if (input::held(Button::Right))
+        if (input::held("move_right"))
             position.x += speed;
         fx12 half = halfSize.x;
         position.x = position.x < half ? half : position.x > 256 - half ? 256 - half : position.x;
@@ -250,8 +262,7 @@ void clearRow(int row) { line(row, "%s", ""); }
 
 void Catcher::ready()
 {
-    render::setPalette(1, PALETTE, int(std::size(PALETTE))); // entries 1.. (0 is transparent)
-    render::setBackdrop(rgb15(4, 8, 14));
+    setCatcherLook();
     pool_.init(*this, *fruitScene, maxFruits);
 
     for (int row = 2; row < 8; row++) // a restart: clear the last game's statistics
@@ -274,13 +285,13 @@ Fruit *Catcher::spawn()
 void Catcher::process()
 {
     // Each game differs: seed from the frame count at the first input.
-    if (!seeded_ && (input::touch().pressed || input::pressed(Button::Left) || input::pressed(Button::Right)))
+    if (!seeded_ && (input::touch().pressed || input::pressed("move_left") || input::pressed("move_right")))
     {
         rng_.reseed(app::frameCount());
         seeded_ = true;
     }
 
-    if (input::pressed(Button::Select))
+    if (input::pressed("stats"))
     {
         stats_ = !stats_;
         for (int row = 2; row < 8; row++)
@@ -295,10 +306,12 @@ void Catcher::process()
     if (over_)
     {
         const SceneData &again = *app::tree().currentScene(); // a fresh game, once the screen is covered
-        if (input::pressed(Button::Start))
+        if (input::pressed("restart"))
             app::tree().changeScene(again, Transition::fade(20));
         else if (input::touch().pressed)
             app::tree().changeScene(again, Transition::mosaic(30).in(20));
+        else if (input::pressed("to_title"))
+            app::tree().changeScene("title", Transition::fade(30));
         return;
     }
 

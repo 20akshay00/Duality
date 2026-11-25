@@ -1,18 +1,126 @@
 #include "duality/core/input/input.h"
 
+#include "duality/core/assert.h"
+
+// How many actions there can be, built-in ones included.
+#ifndef DL_INPUT_ACTIONS
+#define DL_INPUT_ACTIONS 32
+#endif
+
 namespace input {
 
 // Anonymous namespace: these are visible only inside this file.
 namespace {
 uint32_t held_ = 0, pressed_ = 0, released_ = 0;
+uint32_t heldBefore_ = 0; // last frame's held_: an action's edges compare its buttons in both
 Touch touch_;
 Touch mutedTouch_; // what touch() returns while muted: touch_ without its flags
 bool muted_ = false;
+
+struct ActionEntry
+{
+    uint32_t id;
+    const char *name;
+    uint32_t buttons;
+};
+
+constexpr uint32_t bitsOf(std::initializer_list<Button> buttons)
+{
+    uint32_t b = 0;
+    for (Button x : buttons)
+        b |= uint32_t(x);
+    return b;
+}
+
+constexpr ActionEntry entry(const char *name, std::initializer_list<Button> buttons)
+{
+    return {core::hashName(name), name, bitsOf(buttons)};
+}
+
+constexpr ActionEntry BUILTIN[] = {
+    entry("ui_accept", {Button::A, Button::Start}),
+    entry("ui_cancel", {Button::B}),
+    entry("ui_up", {Button::Up}),
+    entry("ui_down", {Button::Down}),
+    entry("ui_left", {Button::Left}),
+    entry("ui_right", {Button::Right}),
+};
+constexpr int BUILTIN_COUNT = int(sizeof BUILTIN / sizeof BUILTIN[0]);
+static_assert(BUILTIN_COUNT <= DL_INPUT_ACTIONS);
+
+// The table starts as the built-in actions. Its initialiser is a constant, so it
+// is filled before any constructor runs: the generated input.cpp's registrations
+// (constructors of globals, run in no particular order across files) find it ready.
+struct ActionTable
+{
+    ActionEntry entries[DL_INPUT_ACTIONS];
+    int count;
+};
+
+constexpr ActionTable builtinTable()
+{
+    ActionTable t{};
+    for (int i = 0; i < BUILTIN_COUNT; i++)
+        t.entries[i] = BUILTIN[i];
+    t.count = BUILTIN_COUNT;
+    return t;
+}
+
+constinit ActionTable actions_ = builtinTable();
+
+ActionEntry *findAction(uint32_t id)
+{
+    for (int i = 0; i < actions_.count; i++)
+        if (actions_.entries[i].id == id)
+            return &actions_.entries[i];
+    return nullptr;
+}
+
+uint32_t actionBits(Action a)
+{
+    const ActionEntry *e = findAction(a.id);
+    DL_ASSERT(e, "input: there is no action '%s' (built in: ui_accept, ui_cancel, ui_up/down/left/right; "
+                 "a game's own: input.json or input::bind)", a.name);
+    return e->buttons;
+}
 } // namespace
 
 bool held(Button b)     { return !muted_ && (held_ & uint32_t(b)); }
 bool pressed(Button b)  { return !muted_ && (pressed_ & uint32_t(b)); }
 bool released(Button b) { return !muted_ && (released_ & uint32_t(b)); }
+
+bool held(Action a) { return !muted_ && (held_ & actionBits(a)); }
+
+bool pressed(Action a)
+{
+    uint32_t b = actionBits(a);
+    return !muted_ && (held_ & b) && !(heldBefore_ & b);
+}
+
+bool released(Action a)
+{
+    uint32_t b = actionBits(a);
+    return !muted_ && !(held_ & b) && (heldBefore_ & b);
+}
+
+void bind(Action a, std::initializer_list<Button> buttons) { bind(a, bitsOf(buttons)); }
+
+void bind(Action a, uint32_t buttonBits)
+{
+    if (ActionEntry *e = findAction(a.id))
+    {
+        e->buttons = buttonBits;
+        return;
+    }
+    DL_ASSERT(actions_.count < DL_INPUT_ACTIONS, "input: more than DL_INPUT_ACTIONS (%d) actions, at '%s'",
+              DL_INPUT_ACTIONS, a.name);
+    actions_.entries[actions_.count++] = {a.id, a.name, buttonBits};
+}
+
+uint32_t buttons(Action a) { return actionBits(a); }
+bool hasAction(Action a) { return findAction(a.id) != nullptr; }
+
+void resetActions() { actions_ = builtinTable(); }
 
 const Touch &touch()
 {
@@ -31,6 +139,7 @@ void update(const RawInput &raw)
     // Edges by comparing with last frame: pressed = now and not before, etc.
     pressed_ = raw.buttons & ~held_;
     released_ = held_ & ~raw.buttons;
+    heldBefore_ = held_;
     held_ = raw.buttons;
 
     bool wasTouching = touch_.held;

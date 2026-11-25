@@ -5,6 +5,7 @@
 //   dlscene --art-out build/art.cpp --art-root art
 //   dlscene --sound-out build/sound.cpp --sound-root sounds --sound-work build/sounds
 //           --mmutil PATH --sound-target ds|pc
+//   dlscene --input-out build/input.cpp [--input input.json]
 //
 // It is compiled per game, on the PC, from the engine's platform-neutral code
 // plus the game's own sources, so it knows the game's node types, properties
@@ -33,6 +34,10 @@
 // or for the PC host's headless Maxmod (pc); the bank and a name -> ID table go
 // into a fourth generated .cpp. Nothing else is done in that run.
 //
+// Input map (duality/tools/input_converter.h): with --input-out, the game's
+// input.json (if --input names one that exists) becomes a generated .cpp that
+// binds its actions at start-up. Nothing else is done in that run.
+//
 // The outputs are only rewritten when their contents change, so an unchanged
 // scene doesn't trigger a rebuild of the ROM.
 
@@ -40,6 +45,7 @@
 #include "duality/nodes/object/registry.h"
 #include "duality/tools/art_converter.h"
 #include "duality/tools/font_converter.h"
+#include "duality/tools/input_converter.h"
 #include "duality/tools/scene_converter.h"
 #include "duality/tools/sound_converter.h"
 
@@ -105,7 +111,8 @@ int usage()
                          "               [--art-root DIR] SCENE.scene.json... FONT.font.json...\n"
                          "       dlscene --art-out FILE.cpp --art-root DIR\n"
                          "       dlscene --sound-out FILE.cpp --sound-root DIR --sound-work DIR --mmutil PATH\n"
-                         "               --sound-target ds|pc\n");
+                         "               --sound-target ds|pc\n"
+                         "       dlscene --input-out FILE.cpp [--input input.json]\n");
     return 2;
 }
 
@@ -281,12 +288,38 @@ int convertSounds(const std::string &root, const std::string &work, const std::s
     return 0;
 }
 
+// The input run: the game's input.json (optional) into a generated .cpp.
+int convertInput(const std::string &file, const std::string &out)
+{
+    std::string text, cpp;
+    if (file.empty() || !std::filesystem::exists(file))
+    {
+        writeIfChanged(out, emptyInputMap());
+        return 0;
+    }
+    if (!readFile(file, text))
+    {
+        std::fprintf(stderr, "%s: error: can't read it\n", file.c_str());
+        return 1;
+    }
+    std::vector<std::string> errors;
+    if (!convertInputMap(file, text, cpp, errors))
+    {
+        for (const std::string &e : errors)
+            std::fprintf(stderr, "%s\n", e.c_str());
+        return 1;
+    }
+    writeIfChanged(out, cpp);
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char **argv)
 {
     std::string out, registryOut, start, fontsOut, artOut, artRoot;
     std::string soundOut, soundRoot, soundWork, mmutil, soundTarget;
+    std::string inputOut, inputFile;
     std::vector<std::string> inputs, fontInputs;
     for (int i = 1; i < argc; i++)
     {
@@ -308,6 +341,8 @@ int main(int argc, char **argv)
              : arg == "--sound-work" ? soundWork
              : arg == "--mmutil"     ? mmutil
                                      : soundTarget) = argv[++i];
+        else if ((arg == "--input-out" || arg == "--input") && i + 1 < argc)
+            (arg == "--input-out" ? inputOut : inputFile) = argv[++i];
         else if (arg.rfind("--", 0) == 0)
             return usage();
         else if (endsWith(arg, ".font.json"))
@@ -315,6 +350,8 @@ int main(int argc, char **argv)
         else
             inputs.push_back(arg);
     }
+    if (!inputOut.empty())
+        return convertInput(inputFile, inputOut);
     if (!soundOut.empty())
     {
         if (soundRoot.empty() || soundWork.empty() || mmutil.empty())

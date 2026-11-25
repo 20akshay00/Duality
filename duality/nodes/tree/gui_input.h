@@ -1,0 +1,48 @@
+// GuiInput: the GUI pass over the tree's Controls (nodes/gui/control.h), run by
+// the app loop once per frame after input::update() and before process(), so a
+// Button's `pressed` reaches the game in the same frame as the input.
+// Walkthrough: docs/transitions.html, section 9.
+//
+// It keeps no list of controls: a tap or a d-pad press (a few per second at most)
+// walks the tree in order, which also gives "topmost" for free (the last control
+// in tree order is drawn last).
+//
+// Focus by the d-pad, from the focused control's box centre F to each candidate's
+// C (focusMode All, visible, not F itself): along the pressed direction the
+// distance `ahead` must be positive; the candidate with the least
+// ahead + 2 * |sideways| wins, the first in tree order on a tie. A straight
+// line beats a diagonal, and a near diagonal beats a far straight line.
+
+#pragma once
+
+#include "duality/core/math/vec2.h"
+
+class Control;
+class Node;
+struct ScreenLayout;
+
+class GuiInput
+{
+public:
+    void update(Node *root, const ScreenLayout &layout);
+
+    Control *focus() const { return focus_; }
+
+    // Move the focus (nullptr: no focus), with focusExited / focusEntered.
+    void setFocus(Control *control, bool byNavigation = false);
+
+    // The nearest control in a direction (unit steps: {0, -1} is up), as the d-pad
+    // finds it; nullptr if there is none.
+    static Control *neighbour(Node &root, const Control &from, Vec2 direction);
+    // The topmost visible control containing a world point; nullptr if none.
+    static Control *controlAt(Node &root, Vec2 world);
+
+private:
+    friend class Control;
+    void autofocus(Control &control); // focused at the next update, if nothing has the focus then
+    void remove(Control &control);    // leaving the tree: forgotten, without signals
+
+    Control *focus_ = nullptr;
+    Control *touched_ = nullptr;   // the control the current touch began on
+    Control *autofocus_ = nullptr; // the first autofocus control to enter the tree since the last update
+};

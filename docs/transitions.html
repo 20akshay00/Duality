@@ -84,7 +84,7 @@ label { font-size: 13px; }
 <h1>Screen effects and transitions</h1>
 <p class="lead">How duality fades, dims, pixelates and irises its two screens, and how a scene change uses these effects to
 hide its loading. It also covers the two other pieces a title screen needs: tweens and buttons. Phase 8.</p>
-<div class="banner"><b>Status: design agreed 2026-11-25; 8a to 8d built</b> (brightness, dim and mosaic on DS and PC; <code>screen::</code>; fade, mosaic, iris and wipe transitions in <code>changeScene</code>; tweens; Catcher dims at game over with a tween, drops its game-over lines in with a bounce, and fades or pixelates on restart). Next: 8e (input actions, <code>Control</code>, <code>Button</code>, Catcher's title). Hardware facts are from GBATEK; the parts GBATEK
+<div class="banner"><b>Status: design agreed 2026-11-25; phase 8 built</b> (brightness, dim and mosaic on DS and PC; <code>screen::</code>; fade, mosaic, iris and wipe transitions in <code>changeScene</code>; tweens; input actions, <code>Control</code> and <code>Button</code>; Catcher starts on a title screen that irises into the game on Play, has a credits screen, dims at game over with a tween, drops its game-over lines in with a bounce, and fades or pixelates on restart). Hardware facts are from GBATEK; the parts GBATEK
 doesn't state for the DS (window edge cases, HBlank DMA for per-line writes) are marked, and will be checked in melonDS in
 step 8c.</div>
 <nav class="toc">
@@ -362,6 +362,12 @@ distance along the direction plus twice the distance across it (Godot's automati
 <li><b>Pressing</b> (in <code>Button</code>): <code>ui_accept</code> presses the focused button; lifting the stylus inside
 the box that was tapped presses it, and sliding out first cancels, as on phones.</li>
 <li>No focus or presses during a transition's "out": a menu can't start two scene changes.</li>
+<li><b>As built (8e):</b> the pass is <code>GuiInput</code> (<code>nodes/tree/gui_input.*</code>), run by the app loop
+after <code>input::update</code> and before <code>process()</code>, so <code>pressed</code> arrives in the frame of the
+input. It keeps no list of controls: a tap or a d-pad press walks the tree, whose order is also the drawing order.
+Autofocus applies at the first pass after entering the tree; a hidden control loses the focus; one leaving the tree
+drops it without <code>focusExited</code>. <code>Button::press()</code> presses from code (Catcher's credits map B to
+Back this way).</li>
 </ul>
 <h3>Input actions</h3>
 <p>Godot's input map: names for what keys do. Game code asks for <code>"jump"</code>, not for A, so keys can be remapped

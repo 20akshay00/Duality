@@ -30,7 +30,7 @@ duality/                   (repository)
                            scalar (floorDiv, squared, pow2Fx), geometry (circles),
                            intrinsics.h (hardware divider/sqrt on DS, plain C++ elsewhere)
       memory/              BumpAllocator, BlockAllocator
-      input/               buttons and stylus, platform-neutral queries (8e: input actions)
+      input/               buttons and stylus, platform-neutral queries; input actions (ui_*, input.json)
     platform/              (below)
     render/                knows no nodes: Texture, Font, sprite palettes, label text (a TextBox ->
                            tiles), debug text, screen effects, covers (iris / wipe tables)   per console
@@ -38,13 +38,15 @@ duality/                   (repository)
     nodes/                 everything built on Node: one layer (its parts refer to each other)
       object/              what a node is: Node, the registry (DL_TYPE ...), Signal, NodeRef
       tree/                running the tree: SceneTree, ScenePool, the Renderer (draw pass:
-                           nodes -> DisplayState), CollisionWorld (overlap pass), Tween, transitions
+                           nodes -> DisplayState), CollisionWorld (overlap pass), GuiInput (focus and
+                           taps), Tween, transitions
       io/                  scene files: SceneData, the binary format, the loader
       2d/                  node types: Node2D, Sprite2D, AnimatedSprite2D, Background2D, Label,
                            CollisionObject2D / Area2D
       audio/               AudioStreamPlayer
-      gui/                 (8e) Control, Button
-    tools/                 PC-only build tooling, never in the ROM: SceneWriter, scene, art, font and sound converters
+      gui/                 node types: Control, Button
+    tools/                 PC-only build tooling, never in the ROM: SceneWriter, scene, art, font, sound and
+                           input-map converters
     platform/
       platform.h           the interface the engine calls
       nds/                 DS implementation: main(), input, VBlank, crash screen   per platform
@@ -957,6 +959,36 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - Catcher: the game-over dim is a `tweenMethod`, in parallel with the lines dropping in with a
     bounce. DS and PC screenshots.
   - 204 PC tests.
+- **Built in 8e:**
+  - Input actions (`core/input/input.h`): `input::pressed("jump")` / `held` / `released`; the
+    argument is an `Action` with a `consteval` constructor, so the name is hashed while compiling
+    (`Action::named(text)` for run-time names). Held while any of its buttons is down, pressed
+    when the first goes down. Built in: `ui_accept` (A, Start), `ui_cancel` (B), `ui_up/down/
+    left/right`. A table of `DL_INPUT_ACTIONS` (32), `constinit`, so the game's registrations
+    (constructors of globals) find the built-ins there; `input::bind` adds or remaps; an unknown
+    name panics with the name.
+  - `input.json` (optional, beside the Makefile; `INPUTFILE`): dlscene's `--input-out` writes
+    `build/input.cpp` (DS) and `build/pc/input.cpp`, one `input::ActionRegistration` per action;
+    every mistake reported with the file and action (`duality/tools/input_converter.*`).
+  - `Control : Node2D` (`nodes/gui/control.*`): `size` (centred on the position, like an Area2D's
+    rect), `focusMode` (None, Touch, All), `autofocus`; `focusEntered`, `focusExited`,
+    `touched`; `grabFocus`, `releaseFocus`, `hasFocus`. A child named `focus` is shown only while
+    focused. `Button : Control` (`nodes/gui/button.*`): `disabled`, `focusSound`, `pressSound`,
+    `pressed`, `press()`.
+  - The GUI pass, `GuiInput` (`nodes/tree/gui_input.*`, `tree.gui()`): the app loop runs it after
+    `input::update`, before `process()`, so `pressed` arrives in the frame of the input. It keeps
+    no list: a tap or a d-pad press walks the tree (pre-order = draw order, so the last hit is
+    the topmost). D-pad: the least `ahead + 2 * |sideways|` between box centres with `ahead > 0`.
+    Lifting the stylus presses the tapped button only if still inside. Autofocus applies at the
+    next pass (signals connected by then); hidden controls lose the focus; leaving the tree drops
+    it silently; muted input (a transition's "out") reaches no control.
+  - Catcher starts in a title scene (`title.scene.json`, `Title` in `source/menus.cpp`): the logo
+    drops in with a bounce, an apple bobs (a looping tween), Play / Credits buttons flanked by
+    apples while focused; Play irises into the game on the button, Credits wipes to the credits
+    (`credits.scene.json`: music, sounds, font), Back or B wipes back. In the game, B at game over
+    fades to the title; its controls are actions from `input.json`. Checked with a scripted input
+    sequence on DS (melonDS) and PC.
+  - 218 PC tests.
 - **Steps:** 8a effects + `screen::`; 8b transitions (fade, mosaic); 8c iris and wipe (HBlank
   DMA; settle the GBATEK gaps in melonDS); 8d tweens; 8e input actions, `Control` and `Button`,
   Catcher's title and credits.
@@ -996,7 +1028,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 8b | `changeScene(name, Transition)`: fade (black/white) and mosaic; input muted during "out", music faded; repeated requests | Tests on phases and timing; Catcher's restart fades on DS and PC. Done: 191 PC tests |
 | 8c | Iris and wipe: cover tables, HBlank DMA, the window rules in the PC host | An iris sequence in melonDS matches the PC host. Done: centre within a line; 196 PC tests |
 | 8d | Tweens (Godot's API): owners and targets, pools, property / interval / callback / method steps, `Trans` and `Ease`, `parallel`, `setLoops`, `finished` | Tests on curve values, step order, a freed target, a freed owner. Done: 204 PC tests |
-| 8e | Input actions (`ui_*`, `input.json`); `Control` (focus, touch) and `Button`; Catcher's title and credits scenes | Title -> game with an iris on Play, on DS and PC |
+| 8e | Input actions (`ui_*`, `input.json`); `Control` (focus, touch) and `Button`; Catcher's title and credits scenes | Title -> game with an iris on Play, on DS and PC. Done: 218 PC tests |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
 | later | Code hot reload (game code as a shared library in the PC host), `Camera2D`, tilemaps, 4bpp, scene instancing, handles | As needed |
 

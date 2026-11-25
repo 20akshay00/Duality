@@ -19,15 +19,6 @@ DL_TYPE(Area2D, DL_SIGNAL(areaEntered), DL_SIGNAL(areaExited));
 
 // --- Shapes -----------------------------------------------------------------------------
 
-namespace {
-
-
-// Squares and sums of squares in 64 bits: a distance of 300 px is 300 * 4096 in
-// fx12, and its square (24 fraction bits) needs about 41 bits.
-
-
-} // namespace
-
 CollisionObject2D::WorldShape CollisionObject2D::computeWorldShape() const
 {
     // Scale: this node's and its Node2D ancestors' (rotation is ignored).
@@ -44,7 +35,9 @@ CollisionObject2D::WorldShape CollisionObject2D::computeWorldShape() const
     return w;
 }
 
-// Touching edges don't count as overlapping (strict comparisons).
+// Touching edges don't count as overlapping (strict comparisons). Squares and sums
+// of squares in 64 bits: a distance of 300 px is 300 * 4096 in fx12, and its square
+// (24 fraction bits) needs about 41 bits.
 bool CollisionObject2D::test(const WorldShape &a, CollisionShape shapeA, const WorldShape &b, CollisionShape shapeB)
 {
     int64_t dx = int64_t(a.centre.x.raw()) - b.centre.x.raw();

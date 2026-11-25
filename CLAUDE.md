@@ -72,6 +72,9 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
 - **Screen effects are `screen::` calls** (`render/screen_effects.h`: brightness, dim, mosaic),
   reset on every scene change; the DS applies them in hardware, the PC soft engine with the same
   formulas. docs/transitions.html.
+- **Menus are `Control` / `Button` nodes** (`nodes/gui/`): a Label child for the text, a child named
+  `focus` shown while focused; connect `pressed` in the scene file. Game input goes through actions
+  (`input::pressed("jump")`, the game's `input.json`; built-in `ui_*`), not raw buttons.
 - **Animate with tweens** (`nodes/tree/tween.h`, Godot's API: `createTween().tweenProperty(node,
   "position", value, frames)`), not hand-written counters in `process()`.
 - **Text in games is `Label` nodes** (BG1, fonts from `fonts/NAME.font.json`); `debug::printAt` is

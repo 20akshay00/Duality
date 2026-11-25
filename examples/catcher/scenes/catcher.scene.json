@@ -41,7 +41,7 @@
     { "name": "result", "type": "Label", "parent": "gameOver",
       "props": { "text": "", "position": [0, 20], "align": "Center" } },
     { "name": "again", "type": "Label", "parent": "gameOver",
-      "props": { "text": "Start or tap: play again", "position": [0, 44], "align": "Center",
+      "props": { "text": "Start or tap: again    B: title", "position": [0, 44], "align": "Center",
                  "font": "ark10", "color": "#ffe070" } }
   ]
 }
