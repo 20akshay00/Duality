@@ -67,6 +67,9 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   Art larger than 64x64 is a background texture, shown by a `Background2D` on an image layer
   (BG2/BG3). Procedural textures (`Texture::procedural`) are for generated shapes and tests.
   docs/art.html.
+- **Maps are Tiled files under `maps/`** (`.tmj`, tile sets `.tsj` + PNG/Aseprite; JSON, CSV
+  layers, fixed size): each map becomes a scene of its name with a `TileMapLayer` per layer
+  (at most two: Back, Front), data named "MAP/LAYER". docs/tilemaps.html.
 - **Sounds are files under `sounds/`** (effects `.wav` / `.ogg`, music `.xm` / `.it` / `.s3m` /
   `.mod`, any subfolder), named by their path without the extension (`"fruit/catch"`), played
   with `audio::play` / `audio::playMusic`, or by an `AudioStreamPlayer` node (`stream`: a sound

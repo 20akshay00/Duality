@@ -98,6 +98,7 @@ SCENES      := $(sort $(wildcard $(SCENEDIR)/*.scene.json))
 FONTDIR     ?= fonts
 FONTS       := $(sort $(wildcard $(DUALITY)/fonts/*.font.json)) $(sort $(wildcard $(FONTDIR)/*.font.json))
 ARTDIR      ?= art
+MAPDIR      ?= maps
 SOUNDDIR    ?= sounds
 INPUTFILE   ?= input.json
 
@@ -127,8 +128,10 @@ SOUND_CPP  := $(BUILDDIR)/sound.cpp
 SOUND_OBJ  := $(BUILDDIR)/sound.cpp.o
 INPUT_CPP  := $(BUILDDIR)/input.cpp
 INPUT_OBJ  := $(BUILDDIR)/input.cpp.o
+MAPS_CPP   := $(BUILDDIR)/maps.cpp
+MAPS_OBJ   := $(BUILDDIR)/maps.cpp.o
 
-OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ)
+OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(MAPS_OBJ)
 DEPS := $(OBJS:.o=.d) $(HOST_OBJS:.o=.d)
 
 # --- Flags --------------------------------------------------------------------------
@@ -217,6 +220,7 @@ $(DLSCENE): $(HOST_OBJS)
 $(SCENES_CPP): $(DLSCENE) FORCE
 	@echo "  DLSCENE $(SCENES)"
 	$(V)$(DLSCENE) --out $@ --registry $(BUILDDIR)/registry.json --art-root "$(ARTDIR)" --sound-root "$(SOUNDDIR)" \
+	    --map-root "$(MAPDIR)" \
 	    $(if $(strip $(START_SCENE)),--start $(START_SCENE)) $(SCENES) $(FONTS)
 
 $(SCENES_OBJ): $(SCENES_CPP)
@@ -250,6 +254,15 @@ $(SOUND_CPP): $(DLSCENE) FORCE
 	    --mmutil "$(MMUTIL_NATIVE)" --sound-target ds
 
 $(SOUND_OBJ): $(SOUND_CPP)
+	@echo "  CXX     $<"
+	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+
+# Maps: every Tiled map under MAPDIR (scenes, tile sets, layer data) in one generated .cpp.
+$(MAPS_CPP): $(DLSCENE) FORCE
+	@echo "  DLMAP   $(MAPDIR)/"
+	$(V)$(DLSCENE) --maps-out $@ --map-root "$(MAPDIR)"
+
+$(MAPS_OBJ): $(MAPS_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 
@@ -290,13 +303,15 @@ PC_FONTS_CPP   := $(PCDIR)/fonts.cpp
 PC_ART_CPP     := $(PCDIR)/art.cpp
 PC_SOUND_CPP   := $(PCDIR)/sound.cpp
 PC_INPUT_CPP   := $(PCDIR)/input.cpp
+PC_MAPS_CPP    := $(PCDIR)/maps.cpp
 # Maxmod's headless player (C), the PC host's sound (third_party/maxmod/README.md).
 HOST_CC        ?= gcc
 MAXMOD_SRCS    := $(wildcard $(DUALITY)/third_party/maxmod/source/*/*.c)
 PC_OBJS        := $(patsubst %.cpp,$(PCDIR)/game/%.cpp.o,$(GAME_SRCS)) \
                   $(patsubst $(DUALITY)/%.cpp,$(PCDIR)/engine/%.cpp.o,$(PC_ENGINE_SRCS)) \
                   $(patsubst $(DUALITY)/%.c,$(PCDIR)/engine/%.c.o,$(MAXMOD_SRCS)) \
-                  $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o $(PC_INPUT_CPP).o
+                  $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o $(PC_INPUT_CPP).o \
+                  $(PC_MAPS_CPP).o
 
 ifeq ($(MAKECMDGOALS),pc)
     SDL_CFLAGS := $(shell pkg-config --cflags sdl3)
@@ -372,6 +387,16 @@ $(PC_SOUND_CPP): $(DLSCENE) FORCE
 	    --mmutil "$(MMUTIL_NATIVE)" --sound-target pc
 
 $(PC_SOUND_CPP).o: $(PC_SOUND_CPP)
+	@echo "  PCCXX   $<"
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
+
+# The maps, as for the DS: compiled in (the PC host doesn't reload them yet).
+$(PC_MAPS_CPP): $(DLSCENE) FORCE
+	@echo "  DLMAP   $(MAPDIR)/"
+	@mkdir -p $(@D)
+	$(V)$(DLSCENE) --maps-out $@ --map-root "$(MAPDIR)"
+
+$(PC_MAPS_CPP).o: $(PC_MAPS_CPP)
 	@echo "  PCCXX   $<"
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
 

@@ -1,0 +1,20 @@
+{
+  // 13c check: the layers of maps/level1.tmj (made in Tiled) shown by TileMapLayers,
+  // and a walker carrying a camera over both screens. D-pad: move (no physics yet).
+  "nodes": [
+    { "name": "world", "type": "World" },
+    { "name": "ground", "type": "TileMapLayer", "parent": ".",
+      "props": { "map": "level1/ground", "layer": "Back", "screens": "Both" } },
+    { "name": "deco", "type": "TileMapLayer", "parent": ".",
+      "props": { "map": "level1/deco", "layer": "Front", "screens": "Both" } },
+    { "name": "walker", "type": "Walker", "parent": ".", "props": { "position": [80, 280] } },
+    { "name": "sprite", "type": "Sprite2D", "parent": "walker",
+      "props": { "texture": "player", "screens": "Both" } },
+    { "name": "camera", "type": "Camera2D", "parent": "walker",
+      "props": { "screens": "Both", "positionSmoothingEnabled": true, "positionSmoothingSpeed": 0.2,
+                 "limitLeft": 0, "limitTop": -64, "limitRight": 1024, "limitBottom": 384 } },
+    { "name": "hud", "type": "CanvasLayer", "parent": "." },
+    { "name": "hint", "type": "Label", "parent": "hud",
+      "props": { "text": "D-pad: move", "font": "ark10", "position": [6, 4], "color": "#ffffff" } }
+  ]
+}

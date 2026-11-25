@@ -1,0 +1,79 @@
+// The map converter: Tiled maps -> scenes, tile sets and map data compiled into the
+// game. PC only. Design: docs/tilemaps.html, section 4. Run by dlscene.
+//
+// A game's maps live under one folder (MAPDIR, default maps/), searched
+// recursively, saved from Tiled as JSON (.tmj). A map's name is its path there
+// without the extension, and it becomes a scene of that name:
+//
+//     maps/level1.tmj   ->   scene "level1": a Node2D, and a TileMapLayer per tile
+//                            layer, named after the layer; its data "level1/LAYER"
+//
+// Tile sets are embedded in the map or external (.tsj, JSON), each with one image
+// (PNG or Aseprite) of square tiles of 8, 16 or 32 pixels, no margin or spacing.
+// The image becomes a background texture (8x8 hardware tiles, deduplicated with
+// flips; texture.h), named after the tile set: an external one by its path under
+// the maps folder without the extension ("tiles/forest"), an embedded one as
+// "MAP/TILESETNAME". An external tile set used by several maps is converted once.
+//
+// Layers: tile layers, bottom to top: the first is the Back image layer (BG3), the
+// second the Front one (BG2); more than two is an error (docs/tilemaps.html,
+// section 1). Each layer uses tiles of one tile set. Flipped tiles keep their
+// flips; rotated ones (Tiled's diagonal flip) are an error: the hardware can't
+// rotate a tile. Layer properties (Tiled's custom properties): "zIndex" (int),
+// "screens" ("Top", "Bottom" or "Both", the default). Fixed-size maps only (not
+// Tiled's "infinite" ones), with layer data as CSV (Tiled's default for JSON).
+
+#pragma once
+
+#include "duality/tools/art_converter.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+struct MapTileSet
+{
+    std::string name;  // the TileSet's name; its image texture is "NAME/image"
+    std::string source; // where it was read from (for messages and to share it)
+    BakedArt image;
+    int tileSize = 0, columns = 0, tileCount = 0;
+};
+
+struct MapLayer
+{
+    std::string name; // "MAP/LAYER": the TileMapData's name
+    std::string node; // the TileMapLayer node's name
+    int tileSet = -1; // index into the tile sets
+    int width = 0, height = 0;
+    std::vector<uint16_t> cells; // tile_cell values (render/tile_map.h)
+    bool front = false;          // the Front image layer (else Back)
+    int zIndex = 0;
+    std::string screens = "Both";
+};
+
+struct ConvertedMap
+{
+    std::string name; // the scene's name
+    std::string path;
+    std::vector<MapLayer> layers;
+    std::string sceneJson; // the scene, as a scene file would say it (scene_converter.h)
+};
+
+// Every .tmj file under `root`, recursively, sorted (with '/' separators).
+std::vector<std::string> findMapFiles(const std::string &root);
+// A map's name: its path under `root` without the extension.
+std::string mapName(const std::string &root, const std::string &path);
+
+// Read one map. Its tile sets are added to `tileSets` (an external one only once).
+// Problems go to `errors` as "path: error: ...".
+bool convertMapFile(const std::string &root, const std::string &path, ConvertedMap &out,
+                    std::vector<MapTileSet> &tileSets, std::vector<std::string> &errors,
+                    std::vector<std::string> &warnings);
+
+// The layer data names ("level1/ground") of maps, without converting the tile sets
+// (for checking scenes that name them).
+std::vector<std::string> mapLayerNames(const std::string &root, std::vector<std::string> &errors);
+
+// C++ source defining the tile set images, the TileSets and the TileMapData (the
+// generated maps.cpp).
+std::string mapsToCpp(const std::vector<MapTileSet> &tileSets, const std::vector<ConvertedMap> &maps);

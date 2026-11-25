@@ -60,6 +60,7 @@
 class Node;
 class Texture;
 class Font;
+class TileMapData;
 struct SceneData;
 struct SoundEntry;
 
@@ -82,6 +83,7 @@ enum class PropType : uint8_t
     Color,    // a Color (rgb15), written "#rrggbb" in scene files
     Font,     // a const Font*, written by font name in scene files
     Sound,    // a const SoundEntry* (duality/audio/audio.h), written by sound name in scene files
+    TileMap,  // a const TileMapData* (render/tile_map.h), written by name ("level1/ground")
 };
 
 // The part of NodeRef<T> (node_ref.h) the registry needs: the path it stores.
@@ -119,7 +121,7 @@ struct EnumInfo
 //     Int, Angle, Enum: int32_t    Bool: bool    Fx12: fx12    Vector2: Vector2
 //     Texture: Texture*            NodePath: const char* (the path)
 //     Scene: const SceneData*      String: const char*     Color: Color
-//     Font: const Font*            Sound: const SoundEntry*
+//     Font: const Font*            Sound: const SoundEntry*      TileMap: const TileMapData*
 // `set` receives a pointer to such a value; `get` writes one to `out`.
 struct Property
 {
@@ -242,6 +244,8 @@ constexpr PropType propTypeOf()
         return PropType::Font;
     else if constexpr (std::is_same_v<V, const SoundEntry *>)
         return PropType::Sound;
+    else if constexpr (std::is_same_v<V, const TileMapData *>)
+        return PropType::TileMap;
     else
         static_assert(alwaysFalse<V>, "this member type can't be a property (yet)");
 }

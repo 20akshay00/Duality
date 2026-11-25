@@ -21,9 +21,9 @@
 //      coordinates.
 //   4. Background maps: the debug text (debug_text.h) on the bottom screen's
 //      BG0; Labels on BG1, each drawn into its own tiles (label_text.h);
-//      Background2D images on BG2 / BG3: per screen and layer, the last one in
-//      the tree that overlaps the screen, as the window of cells on screen plus
-//      a fine scroll (display_state.h, ImageMap).
+//      Background2D images and TileMapLayers on BG2 / BG3: per screen and
+//      layer, the last one in the tree that overlaps the screen, as the window
+//      of cells on screen plus a fine scroll (display_state.h, ImageMap).
 //   5. Screen effects: the scene's (screen_effects.h), as they are.
 //   6. Over a hardware limit: sprites beyond 128 per screen are dropped, and
 //      beyond 32 distinct matrices sprites are drawn unrotated. Both are
@@ -44,6 +44,8 @@ class Label;
 class Node;
 class Sprite2D;
 class Texture;
+class TileMapData;
+class TileMapLayer;
 
 struct RenderStats
 {
@@ -66,6 +68,7 @@ public:
     static constexpr int MAX_LABELS = 128;    // labels in the tree
     static constexpr int MAX_BACKGROUNDS = 32; // Background2D nodes in the tree
     static constexpr int MAX_KEYBOARDS = 4;    // Keyboard nodes in the tree
+    static constexpr int MAX_TILE_LAYERS = 16; // TileMapLayer nodes in the tree
 
     void build(const Node &root, const ScreenLayout &layout, DisplayState &out);
     const RenderStats &stats() const { return stats_; }
@@ -90,6 +93,9 @@ private:
     // at cell (col0, row0), each non-zero entry plus `add`.
     static void fillCells(const uint16_t *cells, int cellsWide, int cellsHigh, uint16_t add, int col0, int row0,
                           ImageMap &map);
+    // The same for a tile map: each 8x8 cell from its tile's block in the tile set's
+    // image, flipped with the tile.
+    static void fillTiles(const TileMapData &data, uint16_t add, int col0, int row0, ImageMap &map);
 
     // What an image layer's window was built from, to skip rebuilding it.
     struct ImageKey
@@ -109,8 +115,13 @@ private:
     int labelCount_ = 0;
     const Background2D *backgrounds_[MAX_BACKGROUNDS];
     int backgroundZ_[MAX_BACKGROUNDS];
+    int backgroundOrder_[MAX_BACKGROUNDS];
     Vector2 backgroundFactor_[MAX_BACKGROUNDS];
     int backgroundCount_ = 0;
+    const TileMapLayer *tileLayers_[MAX_TILE_LAYERS];
+    int tileLayerZ_[MAX_TILE_LAYERS], tileLayerOrder_[MAX_TILE_LAYERS];
+    Vector2 tileLayerFactor_[MAX_TILE_LAYERS];
+    int tileLayerCount_ = 0;
     const Keyboard *keyboards_[MAX_KEYBOARDS];
     int keyboardZ_[MAX_KEYBOARDS];
     Vector2 keyboardFactor_[MAX_KEYBOARDS];

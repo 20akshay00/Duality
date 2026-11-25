@@ -407,7 +407,7 @@ uint16_t toRgb15(Rgba c)
 }
 
 bool bakeArt(const ArtImage &image, const std::string &name, const std::string &path, BakedArt &out,
-             std::vector<std::string> &errors, std::vector<std::string> &warnings)
+             std::vector<std::string> &errors, std::vector<std::string> &warnings, bool asBackground)
 {
     out = BakedArt{};
     out.name = name;
@@ -447,7 +447,7 @@ bool bakeArt(const ArtImage &image, const std::string &name, const std::string &
                            " semi-transparent pixels: sprites have no per-pixel transparency, so they became "
                            "transparent (alpha < 50%) or opaque");
 
-    if (image.width > 64 || image.height > 64)
+    if (asBackground || image.width > 64 || image.height > 64)
         return bakeBackground(image, colourOf, path, out, errors, warnings);
 
     // 3. The format.

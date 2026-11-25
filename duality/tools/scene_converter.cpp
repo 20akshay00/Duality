@@ -3,6 +3,7 @@
 #include "duality/audio/audio.h"
 #include "duality/render/font.h"
 #include "duality/render/texture.h"
+#include "duality/render/tile_map.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/object/node.h"
 #include "duality/nodes/object/registry.h"
@@ -180,9 +181,11 @@ class Converter
 {
 public:
     Converter(const std::vector<std::string> &sceneNames, const std::vector<std::string> &fontNames,
-              const std::vector<std::string> &artNames, const std::vector<std::string> &soundNames)
+              const std::vector<std::string> &artNames, const std::vector<std::string> &soundNames,
+              const std::vector<std::string> &mapNames)
         : sceneNames_(sceneNames), fontNames_(fontNames.empty() ? compiledFontNames() : fontNames),
-          artNames_(artNames), soundNames_(soundNames.empty() ? compiledSoundNames() : soundNames)
+          artNames_(artNames), soundNames_(soundNames.empty() ? compiledSoundNames() : soundNames),
+          mapNames_(mapNames)
     {
     }
 
@@ -474,6 +477,17 @@ private:
             writer_.setSound(node, p.name, v.get<std::string>().c_str());
             return;
         }
+        case PropType::TileMap:
+        {
+            const std::string name = v.is_string() ? v.get<std::string>() : "";
+            const bool known = (v.is_string() && TileMapData::find(name.c_str())) ||
+                               std::find(mapNames_.begin(), mapNames_.end(), name) != mapNames_.end();
+            if (!known)
+                return error(at, "unknown tile map " + v.dump() + " (map layers are named \"MAP/LAYER\", from maps/)" +
+                                     (v.is_string() ? suggest(name, mapNames_) : ""));
+            writer_.setTileMap(node, p.name, name.c_str());
+            return;
+        }
         }
     }
 
@@ -587,6 +601,7 @@ private:
     std::vector<std::string> fontNames_;         // every font in the game
     const std::vector<std::string> &artNames_;   // the game's imported textures
     std::vector<std::string> soundNames_;        // the game's sounds
+    const std::vector<std::string> &mapNames_;   // the game's tile map layers
     ConvertResult result_;
     SceneWriter writer_;
     std::map<std::string, int> paths_; // absolute path -> writer index (-1: broken node)
@@ -680,6 +695,12 @@ json defaultValue(const Property &p, const Node &node)
         p.get(node, &v);
         return v ? json(v->name) : json(nullptr);
     }
+    case PropType::TileMap:
+    {
+        const TileMapData *v;
+        p.get(node, &v);
+        return v ? json(v->name()) : json(nullptr);
+    }
     }
     return nullptr;
 }
@@ -688,9 +709,9 @@ json defaultValue(const Property &p, const Node &node)
 
 ConvertResult convertScene(const std::string &text, const std::vector<std::string> &sceneNames,
                            const std::vector<std::string> &fontNames, const std::vector<std::string> &artNames,
-                           const std::vector<std::string> &soundNames)
+                           const std::vector<std::string> &soundNames, const std::vector<std::string> &mapNames)
 {
-    return Converter(sceneNames, fontNames, artNames, soundNames).run(text);
+    return Converter(sceneNames, fontNames, artNames, soundNames, mapNames).run(text);
 }
 
 bool parseColor(const std::string &text, uint16_t &rgb15)

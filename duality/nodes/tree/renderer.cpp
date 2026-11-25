@@ -10,6 +10,8 @@
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/nodes/2d/label.h"
 #include "duality/nodes/2d/sprite2d.h"
+#include "duality/nodes/2d/tile_map_layer.h"
+#include "duality/render/tile_map.h"
 #include "duality/nodes/gui/keyboard.h"
 
 #include <initializer_list>
@@ -52,6 +54,7 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
     count_ = 0;
     labelCount_ = 0;
     backgroundCount_ = 0;
+    tileLayerCount_ = 0;
     keyboardCount_ = 0;
     treeOrder_ = 0;
     ySortUsed_ = 0;
@@ -124,8 +127,20 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
         if (background->isVisibleInTree() && background->texture())
         {
             backgroundZ_[backgroundCount_] = z;
+            backgroundOrder_[backgroundCount_] = order;
             backgroundFactor_[backgroundCount_] = factor;
             backgrounds_[backgroundCount_++] = background;
+        }
+    }
+    if (const TileMapLayer *tiles = node.as<TileMapLayer>())
+    {
+        DL_ASSERT(tileLayerCount_ < MAX_TILE_LAYERS, "more than %d TileMapLayer nodes in the tree", MAX_TILE_LAYERS);
+        if (tiles->isVisibleInTree() && tiles->map())
+        {
+            tileLayers_[tileLayerCount_] = tiles;
+            tileLayerZ_[tileLayerCount_] = z;
+            tileLayerOrder_[tileLayerCount_] = order;
+            tileLayerFactor_[tileLayerCount_++] = factor;
         }
     }
     if (const Keyboard *keyboard = node.as<Keyboard>())
@@ -288,7 +303,7 @@ void Renderer::buildImages(Screen screen, const ScreenLayout &layout, ScreenStat
 
         // The last one in the tree on this layer that overlaps the screen.
         const Background2D *shown = nullptr;
-        int ix = 0, iy = 0, shownZ = 0;
+        int ix = 0, iy = 0, shownZ = 0, shownOrder = -1;
         for (int i = 0; i < backgroundCount_; i++)
         {
             const Background2D &b = *backgrounds_[i];
@@ -305,6 +320,33 @@ void Renderer::buildImages(Screen screen, const ScreenLayout &layout, ScreenStat
                 stats_.hiddenBackgrounds[s]++;
             shown = &b;
             shownZ = backgroundZ_[i];
+            shownOrder = backgroundOrder_[i];
+            ix = x;
+            iy = y;
+        }
+
+        // A TileMapLayer later in the tree takes the layer from them.
+        const TileMapLayer *tiles = nullptr;
+        for (int i = 0; i < tileLayerCount_; i++)
+        {
+            const TileMapLayer &t = *tileLayers_[i];
+            const TileSet &set = t.map()->tileSet();
+            if (int(t.layer) != layer || !includes(t.screens(), screen) || !set.image().tiles(screen).valid() ||
+                tileLayerOrder_[i] < shownOrder)
+                continue;
+            const Vector2 corner = t.globalTransform().origin;
+            int shiftX, shiftY;
+            shiftFor(s, tileLayerFactor_[i], layout, shiftX, shiftY);
+            const int x = corner.x.roundToInt() - shiftX, y = corner.y.roundToInt() - shiftY;
+            const int w = t.map()->width() * set.tileSize(), h = t.map()->height() * set.tileSize();
+            if (x >= layout.width || y >= layout.height || x + w <= 0 || y + h <= 0)
+                continue;
+            if (shown || tiles)
+                stats_.hiddenBackgrounds[s]++;
+            tiles = &t;
+            shown = nullptr;
+            shownZ = tileLayerZ_[i];
+            shownOrder = tileLayerOrder_[i];
             ix = x;
             iy = y;
         }
@@ -326,12 +368,16 @@ void Renderer::buildImages(Screen screen, const ScreenLayout &layout, ScreenStat
                 iy = corner.y.roundToInt() - shiftY;
             }
 
-        const Texture *t = shown && !keyboard ? shown->texture() : nullptr;
+        if (keyboard)
+            tiles = nullptr;
+        const Texture *t = keyboard ? nullptr : shown ? shown->texture() : tiles ? &tiles->map()->tileSet().image() : nullptr;
         layerUsed_[s][layer] = t || keyboard;
         layerZ_[s][layer] = shownZ;
         const int ox = t || keyboard ? -ix : 0, oy = t || keyboard ? -iy : 0;
         const int col0 = ox >> 3, row0 = oy >> 3;
         ImageKey key{t, 0, col0, row0, t ? t->tiles(screen).value : -1, t ? t->paletteSlot(screen) : -1};
+        if (tiles) // the map, not just its image, decides the cells
+            key.source = tiles->map();
         if (keyboard)
             key = ImageKey{keyboard, keyboard->version(), col0, row0, -1, -1};
         if (key != imageKeys_[s][layer])
@@ -341,6 +387,9 @@ void Renderer::buildImages(Screen screen, const ScreenLayout &layout, ScreenStat
             map = ImageMap{};
             if (keyboard) // its cells are hardware entries already
                 fillCells(keyboard->cells(), keyboard->cellCols(), keyboard->cellRows(), 0, col0, row0, map);
+            else if (tiles)
+                fillTiles(*tiles->map(), uint16_t((t->tiles(screen).value - 1) | (t->paletteSlot(screen) << 12)), col0,
+                          row0, map);
             else if (t)
             {
                 // A map entry plus `add` is the hardware entry: the tile number moves to the
@@ -371,6 +420,36 @@ void Renderer::fillCells(const uint16_t *cells, int cellsWide, int cellsHigh, ui
         {
             const uint16_t e = src[col0 + c];
             dst[c] = e ? uint16_t(e + add) : 0; // 0: a blank cell (entries are never just flips)
+        }
+    }
+}
+
+void Renderer::fillTiles(const TileMapData &data, uint16_t add, int col0, int row0, ImageMap &map)
+{
+    const TileSet &set = data.tileSet();
+    const int k = set.cellsPerTile();
+    const int cellsWide = data.width() * k, cellsHigh = data.height() * k;
+    constexpr uint16_t FX = 1u << 10, FY = 1u << 11; // the map entry's flips (texture.h)
+    for (int r = 0; r < IMAGE_ROWS; r++)
+    {
+        const int cy = row0 + r;
+        if (cy < 0 || cy >= cellsHigh)
+            continue;
+        const int ty = cy / k, sy = cy % k;
+        for (int c = 0; c < IMAGE_COLS; c++)
+        {
+            const int cx = col0 + c;
+            if (cx < 0 || cx >= cellsWide)
+                continue;
+            const uint16_t cell = data.cell(cx / k, ty);
+            if (!cell)
+                continue;
+            // A flipped tile: its cells in mirrored order, each one flipped too.
+            const bool fx = cell & tile_cell::FLIP_X, fy = cell & tile_cell::FLIP_Y;
+            const int sx = cx % k;
+            const uint16_t e = set.cell(tile_cell::tile(cell), fx ? k - 1 - sx : sx, fy ? k - 1 - sy : sy);
+            if (e)
+                map.cells[r][c] = uint16_t((e ^ (fx ? FX : 0) ^ (fy ? FY : 0)) + add);
         }
     }
 }

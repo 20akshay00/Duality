@@ -96,9 +96,10 @@ struct BakedArt
     int bytesPerFrame() const { return width * height * (format == SpriteFormat::Bpp4 ? 1 : 2) / 2; }
 };
 
-// Bake an image. `path` is only used in messages.
+// Bake an image. `path` is only used in messages. `asBackground`: a background
+// texture whatever its size (tile sets, map_converter.h).
 bool bakeArt(const ArtImage &image, const std::string &name, const std::string &path, BakedArt &out,
-             std::vector<std::string> &errors, std::vector<std::string> &warnings);
+             std::vector<std::string> &errors, std::vector<std::string> &warnings, bool asBackground = false);
 
 // rgb15 from 8-bit channels, rounded: 255 -> 31, 0 -> 0.
 uint16_t toRgb15(Rgba c);

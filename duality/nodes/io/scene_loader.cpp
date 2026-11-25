@@ -5,6 +5,7 @@
 #include "duality/core/hash.h"
 #include "duality/render/font.h"
 #include "duality/render/texture.h"
+#include "duality/render/tile_map.h"
 #include "duality/nodes/io/scene_format.h"
 
 #include <cstring>
@@ -197,6 +198,13 @@ void checkValue(Reader &r, const SceneData &scene, const Header &h, const Record
                   scene.name, rec.name, (unsigned long)id);
         break;
     }
+    case PropType::TileMap:
+    {
+        uint32_t id = r.u32();
+        DL_ASSERT(TileMapData::find(id), "scene '%s': node '%s': unknown tile map ID %08lx (maps are under maps/)",
+                  scene.name, rec.name, (unsigned long)id);
+        break;
+    }
     case PropType::Scene:
     {
         uint32_t id = r.u32();
@@ -271,6 +279,12 @@ void setValue(Reader &r, const Header &h, Node &node, const Property &p)
     case PropType::Sound:
     {
         const SoundEntry *v = audio::find(r.u32());
+        p.set(node, &v);
+        break;
+    }
+    case PropType::TileMap:
+    {
+        const TileMapData *v = TileMapData::find(r.u32());
         p.set(node, &v);
         break;
     }

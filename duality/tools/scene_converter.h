@@ -47,10 +47,13 @@ struct ConvertResult
 // contain; Texture properties may name these or any texture compiled in.
 // `soundNames`: the game's sounds (sounds/), checked by Sound properties (empty: the
 // sounds compiled into this program, audio::bank()).
+// `mapNames`: the game's tile map layers (maps/: "level1/ground"); TileMap properties
+// may name these or any TileMapData compiled into this program.
 ConvertResult convertScene(const std::string &json, const std::vector<std::string> &sceneNames = {},
                            const std::vector<std::string> &fontNames = {},
                            const std::vector<std::string> &artNames = {},
-                           const std::vector<std::string> &soundNames = {});
+                           const std::vector<std::string> &soundNames = {},
+                           const std::vector<std::string> &mapNames = {});
 
 // "#rrggbb" -> rgb15, each channel rounded to 5 bits. False if malformed.
 bool parseColor(const std::string &text, uint16_t &rgb15);

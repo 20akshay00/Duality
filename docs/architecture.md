@@ -1264,6 +1264,27 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     between Both and Top. It has parallax enemies, a fixed crosshair, and pillars on the front
     layer at z 5 that the walker (z 1) passes behind. Checked on DS (melonDS) and PC.
   - 270 PC tests.
+- **Built 13c, parts 1-2:**
+  - `render/tile_map.*`: `TileSet` (a background texture of square tiles, 8/16/32 px; a tile
+    is a block of its cells) and `TileMapData` (cells as `tile_cell`: tile + 1, flip x/y bits
+    14/15), both found by name. A new property type `TileMap` names one in scenes.
+  - `TileMapLayer` (`nodes/2d/tile_map_layer.*`): an image layer like Background2D (the
+    later in the tree wins the layer); its window is filled cell by cell, with flipped tiles
+    reversing their cells' order and flipping each. Queries: `localToMap`, `mapToLocal`,
+    `worldToMap`, `cellTile` / flips.
+  - `tools/map_converter.*`: `maps/*.tmj` (directly in the folder: a map is a scene, named
+    like an identifier) with embedded or external `.tsj` tile sets (PNG or Aseprite image;
+    `bakeArt(..., asBackground)`).
+    - Tile layers, bottom to top, become Back then Front; Tiled layer properties `zIndex`
+      and `screens` are read.
+    - The converter refuses rotated tiles, infinite maps, more than two tile layers, several
+      tile sets in one layer, non-CSV data, and tiles that aren't square 8/16/32 px.
+  - dlscene `--maps-out` writes `build/maps.cpp`: the tile set images, TileSets,
+    TileMapData, and each map's scene (DL_SCENE). Both DS and PC compile it in; the PC
+    doesn't reload maps yet. `--out` with `--map-root` lets START_SCENE and properties
+    name maps and their layers.
+  - `examples/platformer`: `maps/level1.tmj` (64x24 tiles of 16 px, with a script-drawn tile
+    set) under a walker with a camera. Checked on DS (melonDS) and PC. 281 PC tests.
 
 ## Rules that keep a 3DS port possible
 
@@ -1308,7 +1329,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 12 | Physics bodies: sweep primitive, `PhysicsServer` queries, `StaticBody2D` / `CharacterBody2D` / `RayCast2D`, Bricks | Done: 257 PC tests; Bricks on PC and in melonDS |
 | 13a | `zIndex` (relative), `ySortEnabled` / `ySortOrigin`, z to hardware priority | A sprite between two layers on DS and PC; sort tests. Done |
 | 13b | `Camera2D` (Both / Top / Bottom, follow, limits, smoothing, margins, offset), `CanvasLayer`, `Parallax2D` | A scrolling test scene on both screens. Done: gallery `camera` scene; 270 PC tests |
-| 13c | Tiled converter (maps to scenes), `TileMapLayer` drawing, flips, animated tiles, objects, tile queries | A Tiled map larger than the screen, scrolled, on DS and PC |
+| 13c | Tiled converter (maps to scenes), `TileMapLayer` drawing, flips, animated tiles, objects, tile queries | A Tiled map larger than the screen, scrolled, on DS and PC. Parts 1-2 done (layers, converter, platformer scrolls `level1`); part 3: animated tiles, objects, tile properties |
 | 13d | Convex polygon sweeps (slopes, rotated rectangles), tile collision by grid walk, one-way, stop on slope | Hand-worked tests; walking slopes and one-way platforms |
 | 13e | A platformer (Tiled levels, CC0 tiles) | Played on DS and PC |
 | 10b | Custom keyboard art (Aseprite tags and slices), PC keyboard typing | A custom keyboard from a test `.aseprite`; tests on the rules |

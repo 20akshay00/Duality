@@ -1,0 +1,69 @@
+// TileMapLayer: a grid of tiles on one of the screens' image layers (BG2 / BG3),
+// as Godot's TileMapLayer (docs/tilemaps.html, section 4).
+//
+//     { "name": "ground", "type": "TileMapLayer",
+//       "props": { "map": "level1/ground", "layer": "Back", "screens": "Top" } }
+//
+// `map` is a TileMapData (render/tile_map.h): the cells, and the tile set they come
+// from. Maps made in Tiled become scenes with one TileMapLayer per layer (13c).
+// The position is the map's top-left corner in world pixels, as Background2D's;
+// rotation and scale are ignored. A layer of the screen shows one image: this
+// map, a Background2D or the Keyboard (the last one in the tree that overlaps
+// the screen; the Keyboard wins). A map may be any size: the screen shows a
+// window of it, scrolled by the camera.
+//
+// Its tile set's image is in the image tile pool of each screen in `screens` while
+// the layer is in the tree (shared with every other user of that image).
+
+#pragma once
+
+#include "duality/nodes/2d/background2d.h" // ImageLayer, Screens
+#include "duality/render/tile_map.h"
+
+// A cell's coordinates in a map (Godot's Vector2i for map coordinates).
+struct MapCell
+{
+    int x = 0, y = 0;
+    bool operator==(const MapCell &) const = default;
+};
+
+class TileMapLayer : public Node2D
+{
+    DL_NODE(TileMapLayer, Node2D)
+
+public:
+    ImageLayer layer = ImageLayer::Back;
+
+    TileMapLayer() = default;
+    ~TileMapLayer() override { releaseImage(); }
+
+    const TileMapData *map() const { return map_; }
+    void setMap(const TileMapData *map);
+    Screens screens() const { return screens_; }
+    void setScreens(Screens screens);
+
+    // Map coordinates (Godot's local_to_map / map_to_local): the cell containing a
+    // point in this node's space (its top-left corner is (0, 0)), and a cell's middle.
+    MapCell localToMap(Vector2 local) const;
+    Vector2 mapToLocal(MapCell cell) const;
+    // The same from world positions (where the layer is now).
+    MapCell worldToMap(Vector2 world) const;
+
+    // A cell's tile (-1: empty, or outside the map), and its flips.
+    int cellTile(MapCell cell) const;
+    bool cellFlipX(MapCell cell) const;
+    bool cellFlipY(MapCell cell) const;
+
+private:
+    void acquireImage();
+    void releaseImage();
+
+protected:
+    void engineEnterTree() override { acquireImage(); }
+    void engineExitTree() override { releaseImage(); }
+
+private:
+    const TileMapData *map_ = nullptr;
+    Screens screens_ = Screens::Top;
+    bool acquired_ = false;
+};

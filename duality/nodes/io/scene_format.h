@@ -64,7 +64,8 @@ constexpr int valueSize(PropType type)
     case PropType::Texture:
     case PropType::Scene:
     case PropType::Font:
-    case PropType::Sound:    return 4; // core::hashName of the name
+    case PropType::Sound:
+    case PropType::TileMap:  return 4; // core::hashName of the name
     }
     return 0;
 }
