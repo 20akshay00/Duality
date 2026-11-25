@@ -28,7 +28,7 @@
 //   Int, Angle, Enum   4 bytes  int32
 //   Bool               1 byte   0 or 1
 //   Fx12               4 bytes  raw fx12 (value x 4096)
-//   Vec2               8 bytes  raw fx12 x, then y
+//   Vector2               8 bytes  raw fx12 x, then y
 //   Texture            4 bytes  core::hashName(texture name)
 //   NodePath           2 bytes  offset of the path in the strings
 //   Scene              4 bytes  core::hashName(scene name)
@@ -56,7 +56,7 @@ constexpr int valueSize(PropType type)
     case PropType::NodePath:
     case PropType::String:
     case PropType::Color:    return 2;
-    case PropType::Vec2:     return 8;
+    case PropType::Vector2:     return 8;
     case PropType::Int:
     case PropType::Angle:
     case PropType::Enum:

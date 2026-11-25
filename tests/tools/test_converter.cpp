@@ -66,7 +66,7 @@ TEST(converter_round_trip_json_to_loaded_tree)
     CHECK(cannon->muzzle.get() == tip);
     CHECK(cannon->getNode<Node2D>("barrel")->rotation == 8192); // 90 degrees = a quarter of 32768
     CHECK(tip->texture() == &convArrow);
-    CHECK(tip->position == (Vec2{12.5_fx, -3}));
+    CHECK(tip->position == (Vector2{12.5_fx, -3}));
     CHECK(tip->screens() == Screens::Both);
     CHECK(tip->z == 2);
     CHECK(!tip->visible);

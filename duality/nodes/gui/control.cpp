@@ -26,9 +26,9 @@ void Control::releaseFocus()
 bool Control::hasFocus() const { return isInsideTree() && tree()->gui().focus() == this; }
 
 // Half-open, like pixels: x in [left, left + width), left = centre - width / 2.
-bool Control::hasPoint(Vec2 world) const
+bool Control::hasPoint(Vector2 world) const
 {
-    Vec2 p = globalPosition() - size / 2;
+    Vector2 p = globalPosition() - size / 2;
     return world.x >= p.x && world.y >= p.y && world.x < p.x + size.x && world.y < p.y + size.y;
 }
 

@@ -378,12 +378,12 @@ private:
                 return bad("a number below 524288 in size");
             writer_.setFx12(node, p.name, fx12::fromRaw(int32_t(std::llround(v.get<double>() * 4096))));
             return;
-        case PropType::Vec2:
+        case PropType::Vector2:
             if (!v.is_array() || v.size() != 2 || !v[0].is_number() || !v[1].is_number() ||
                 !fits(v[0].get<double>()) || !fits(v[1].get<double>()))
                 return bad("[x, y]");
             {
-                Vec2 value;
+                Vector2 value;
                 value.x = fx12::fromRaw(int32_t(std::llround(v[0].get<double>() * 4096)));
                 value.y = fx12::fromRaw(int32_t(std::llround(v[1].get<double>() * 4096)));
                 writer_.setVec2(node, p.name, value);
@@ -619,9 +619,9 @@ json defaultValue(const Property &p, const Node &node)
         p.get(node, &v);
         return v.raw() / 4096.0;
     }
-    case PropType::Vec2:
+    case PropType::Vector2:
     {
-        Vec2 v;
+        Vector2 v;
         p.get(node, &v);
         return json::array({v.x.raw() / 4096.0, v.y.raw() / 4096.0});
     }

@@ -15,7 +15,7 @@
 
 #pragma once
 
-#include "duality/core/math/vec2.h"
+#include "duality/core/math/vector2.h"
 
 class Control;
 class Node;
@@ -33,9 +33,9 @@ public:
 
     // The nearest control in a direction (unit steps: {0, -1} is up), as the d-pad
     // finds it; nullptr if there is none.
-    static Control *neighbour(Node &root, const Control &from, Vec2 direction);
+    static Control *neighbour(Node &root, const Control &from, Vector2 direction);
     // The topmost visible control containing a world point; nullptr if none.
-    static Control *controlAt(Node &root, Vec2 world);
+    static Control *controlAt(Node &root, Vector2 world);
 
 private:
     friend class Control;

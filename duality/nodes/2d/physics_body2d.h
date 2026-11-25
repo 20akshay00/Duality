@@ -29,10 +29,10 @@
 struct KinematicCollision2D
 {
     CollisionObject2D *collider = nullptr; // valid until the end of the frame
-    Vec2 position;  // the contact point (approximately, for two rectangles: on the edge)
-    Vec2 normal;    // the collider's outward unit normal there: points back at the mover
-    Vec2 travel;    // the part of the motion done
-    Vec2 remainder; // the part not done
+    Vector2 position;  // the contact point (approximately, for two rectangles: on the edge)
+    Vector2 normal;    // the collider's outward unit normal there: points back at the mover
+    Vector2 travel;    // the part of the motion done
+    Vector2 remainder; // the part not done
     explicit operator bool() const { return collider != nullptr; }
 };
 
@@ -45,7 +45,7 @@ public:
 
     // Move by `motion` (world pixels, under 512 px) until touching a body on `mask`.
     // testOnly: report, but don't move.
-    KinematicCollision2D moveAndCollide(Vec2 motion, bool testOnly = false);
+    KinematicCollision2D moveAndCollide(Vector2 motion, bool testOnly = false);
 };
 
 class StaticBody2D : public PhysicsBody2D
@@ -60,8 +60,8 @@ class CharacterBody2D : public PhysicsBody2D
 public:
     static constexpr int MAX_SLIDES = 4;
 
-    Vec2 velocity;            // pixels per frame
-    Vec2 upDirection{0, -1};  // what "floor" means: a surface whose normal points this way
+    Vector2 velocity;            // pixels per frame
+    Vector2 upDirection{0, -1};  // what "floor" means: a surface whose normal points this way
     int floorMaxAngle = 4096; // binary radians (32768 = full turn): 45 degrees; steeper is a wall
 
     // Move by velocity; on contact, slide: the rest of the motion and the velocity
@@ -72,7 +72,7 @@ public:
     bool isOnFloor() const { return onFloor_; }
     bool isOnWall() const { return onWall_; }
     bool isOnCeiling() const { return onCeiling_; }
-    Vec2 floorNormal() const { return floorNormal_; }
+    Vector2 floorNormal() const { return floorNormal_; }
 
     // The contacts of the last moveAndSlide().
     int slideCollisionCount() const { return slideCount_; }
@@ -80,7 +80,7 @@ public:
 
 private:
     bool onFloor_ = false, onWall_ = false, onCeiling_ = false;
-    Vec2 floorNormal_;
+    Vector2 floorNormal_;
     KinematicCollision2D slides_[MAX_SLIDES];
     int slideCount_ = 0;
 };

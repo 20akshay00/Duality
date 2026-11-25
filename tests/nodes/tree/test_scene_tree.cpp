@@ -114,11 +114,11 @@ TEST(global_transform_composes_parent_and_local)
     SceneTree tree;
     tree.setRoot(root);
     tree.propagate();
-    CHECK(child.globalPosition() == (Vec2{10, 5}));
+    CHECK(child.globalPosition() == (Vector2{10, 5}));
 
     parent.scale = {2, 2}; // scale applies to the child's offset too
     tree.propagate();
-    CHECK(child.globalPosition() == (Vec2{10, 10}));
+    CHECK(child.globalPosition() == (Vector2{10, 10}));
 }
 
 TEST(visibility_is_inherited_but_process_still_runs)

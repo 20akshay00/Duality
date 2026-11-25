@@ -269,7 +269,7 @@ class CollisionObject2D : public Node2D {
 public:
     CollisionShape shape = CollisionShape::Circle;  <span class="c">// Circle or Rect</span>
     fx12 radius = 8;              <span class="c">// circle</span>
-    Vec2 halfSize{8, 8};          <span class="c">// rectangle, axis-aligned</span>
+    Vector2 halfSize{8, 8};          <span class="c">// rectangle, axis-aligned</span>
     int layer = 1;                <span class="c">// which layers this object is ON (bits)</span>
     int mask  = 0;                <span class="c">// which layers it DETECTS / collides with (bits)</span>
     bool overlaps(const CollisionObject2D &amp;other) const;

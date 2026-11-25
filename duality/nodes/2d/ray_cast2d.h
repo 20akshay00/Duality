@@ -17,7 +17,7 @@ class RayCast2D : public Node2D
     DL_NODE(RayCast2D, Node2D)
 
 public:
-    Vec2 targetPosition{0, 50};
+    Vector2 targetPosition{0, 50};
     int mask = 1;
     bool enabled = true;
     bool collideWithBodies = true, collideWithAreas = false;
@@ -26,8 +26,8 @@ public:
 
     bool isColliding();
     CollisionObject2D *collider();
-    Vec2 collisionPoint();  // world pixels
-    Vec2 collisionNormal();
+    Vector2 collisionPoint();  // world pixels
+    Vector2 collisionNormal();
     void forceRaycastUpdate();
 
 private:

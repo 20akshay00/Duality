@@ -68,7 +68,7 @@ public:
         }
         // Scroll: move the image the other way, keeping the screen inside it.
         const Texture &image = *scroller->texture();
-        Vec2 &p = scroller->position;
+        Vector2 &p = scroller->position;
         p.x += 3 * (int(input::held(input::Button::Left)) - int(input::held(input::Button::Right)));
         p.y += 3 * (int(input::held(input::Button::Up)) - int(input::held(input::Button::Down)));
         p.x = std::clamp(p.x, fx12(256 - image.width()), fx12(0));

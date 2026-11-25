@@ -235,9 +235,9 @@ void setValue(Reader &r, const Header &h, Node &node, const Property &p)
         p.set(node, &v);
         break;
     }
-    case PropType::Vec2:
+    case PropType::Vector2:
     {
-        Vec2 v;
+        Vector2 v;
         v.x = fx12::fromRaw(r.i32());
         v.y = fx12::fromRaw(r.i32());
         p.set(node, &v);

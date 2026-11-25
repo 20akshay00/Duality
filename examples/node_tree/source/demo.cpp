@@ -130,8 +130,8 @@ void Demo::process()
 {
     if (input::held(Button::Left))  sun->rotation -= 256; // ~2.8 degrees per frame
     if (input::held(Button::Right)) sun->rotation += 256;
-    if (input::held(Button::Up))    sun->scale += Vec2{1, 1} / 64;
-    if (input::held(Button::Down))  sun->scale -= Vec2{1, 1} / 64;
+    if (input::held(Button::Up))    sun->scale += Vector2{1, 1} / 64;
+    if (input::held(Button::Down))  sun->scale -= Vector2{1, 1} / 64;
     if (input::pressed(Button::A))  { sun->rotation = 0; sun->scale = {1, 1}; }
     if (input::pressed(Button::Y))  sun->visible = !sun->visible;
     if (input::pressed(Button::B))  ring->visible = !ring->visible;

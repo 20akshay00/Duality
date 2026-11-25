@@ -21,7 +21,7 @@ class Shot : public Node2D
 
 public:
     int damage = 1;
-    Vec2 globalAtReady;
+    Vector2 globalAtReady;
 
     static inline int constructed = 0, destroyed = 0, readied = 0;
     Shot() { constructed++; }
@@ -71,7 +71,7 @@ const SceneData &shotScene()
     static TestScene scene("pool_shot", [] {
         SceneWriter w;
         int shot = w.addNode("Shot", "shot");
-        w.setVec2(shot, "position", Vec2{5, 0});
+        w.setVec2(shot, "position", Vector2{5, 0});
         w.setInt(shot, "damage", 4);
         w.addNode("Node2D", "trail", shot);
         return w;
@@ -88,7 +88,7 @@ const SceneData &levelScene()
         SceneWriter w;
         int spawner = w.addNode("Spawner", "spawner");
         w.setScene(spawner, "shotScene", "pool_shot");
-        w.setVec2(spawner, "position", Vec2{100, 50});
+        w.setVec2(spawner, "position", Vector2{100, 50});
         w.addNode("Node2D", "shots", spawner);
         return w;
     }());
@@ -161,14 +161,14 @@ TEST(spawned_nodes_have_their_global_transform_in_ready)
     Spawner &spawner = load(tree);
     tree.propagate();
     Shot *s = spawner.pool.spawn(*spawner.getNode<Node2D>("shots"));
-    CHECK(s->globalAtReady == (Vec2{105, 50})); // spawner (100, 50) + its own (5, 0)
+    CHECK(s->globalAtReady == (Vector2{105, 50})); // spawner (100, 50) + its own (5, 0)
 
     // The same for scenes: the root's children see their place in ready().
     Node2D parent;
-    parent.position = Vec2{10, 10};
+    parent.position = Vector2{10, 10};
     tree.unload();
     tree.setRoot(parent);
-    CHECK(parent.globalPosition() == (Vec2{10, 10}));
+    CHECK(parent.globalPosition() == (Vector2{10, 10}));
     tree.unload();
 }
 

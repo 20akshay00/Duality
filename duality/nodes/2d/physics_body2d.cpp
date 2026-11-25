@@ -10,14 +10,14 @@ DL_TYPE(CharacterBody2D,
         DL_FIELD(upDirection),
         DL_ANGLE(floorMaxAngle));
 
-KinematicCollision2D PhysicsBody2D::moveAndCollide(Vec2 motion, bool testOnly)
+KinematicCollision2D PhysicsBody2D::moveAndCollide(Vector2 motion, bool testOnly)
 {
     DL_ASSERT(registeredIn_, "'%s': moveAndCollide outside the tree", name());
     const WorldShape me = computeWorldShape();
     const PhysicsHit hit = registeredIn_->castShape(me, shape, motion, mask, this);
-    const Vec2 travel = hit ? motion * hit.t : motion;
+    const Vector2 travel = hit ? motion * hit.t : motion;
 
-    if (!testOnly && travel != Vec2{})
+    if (!testOnly && travel != Vector2{})
     {
         // The motion is in world pixels; position is in the parent's space.
         const Transform2D &parent = parentTransform();
@@ -33,9 +33,9 @@ KinematicCollision2D PhysicsBody2D::moveAndCollide(Vec2 motion, bool testOnly)
     c.travel = travel;
     c.remainder = motion - travel;
     // The contact: from the centre at contact, back along the normal to the edge.
-    const Vec2 centre = me.centre + travel;
+    const Vector2 centre = me.centre + travel;
     c.position = shape == CollisionShape::Circle ? centre - hit.normal * me.radius
-                                                 : centre - Vec2{hit.normal.x * me.half.x, hit.normal.y * me.half.y};
+                                                 : centre - Vector2{hit.normal.x * me.half.x, hit.normal.y * me.half.y};
     return c;
 }
 
@@ -45,20 +45,20 @@ bool CharacterBody2D::moveAndSlide()
     floorNormal_ = {};
     slideCount_ = 0;
     const fx12 floorCos = cosFx(floorMaxAngle);
-    Vec2 motion = velocity;
-    while (slideCount_ < MAX_SLIDES && motion != Vec2{})
+    Vector2 motion = velocity;
+    while (slideCount_ < MAX_SLIDES && motion != Vector2{})
     {
         const KinematicCollision2D c = moveAndCollide(motion);
         if (!c)
             break;
         slides_[slideCount_++] = c;
         const fx12 up = c.normal.dot(upDirection);
-        if (upDirection != Vec2{} && up >= floorCos)
+        if (upDirection != Vector2{} && up >= floorCos)
         {
             onFloor_ = true;
             floorNormal_ = c.normal;
         }
-        else if (upDirection != Vec2{} && -up >= floorCos)
+        else if (upDirection != Vector2{} && -up >= floorCos)
             onCeiling_ = true;
         else
             onWall_ = true;

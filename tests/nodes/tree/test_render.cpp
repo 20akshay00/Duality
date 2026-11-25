@@ -35,7 +35,7 @@ struct Scene
     const ScreenState &bottom() const { return display[Screen::Bottom]; }
 };
 
-Sprite2D *addSprite(Node &parent, Sprite2D &sprite, Texture &texture, Vec2 position,
+Sprite2D *addSprite(Node &parent, Sprite2D &sprite, Texture &texture, Vector2 position,
                     Screens screens = Screens::Top)
 {
     sprite.setTexture(&texture);

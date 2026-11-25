@@ -47,7 +47,7 @@ public:
 
     CollisionShape shape = CollisionShape::Circle;
     fx12 radius = 8;     // circle
-    Vec2 halfSize{8, 8}; // rectangle: half its width and height
+    Vector2 halfSize{8, 8}; // rectangle: half its width and height
     int layer = 1;       // the layers this object is on (bits)
     int mask = 0;        // the layers it detects (bits)
 
@@ -59,9 +59,9 @@ public:
     // move (moveAndCollide), whichever came later.
     struct WorldShape
     {
-        Vec2 centre;
+        Vector2 centre;
         fx12 radius;
-        Vec2 half;
+        Vector2 half;
     };
     const WorldShape &worldShape() const { return world_; }
     const CollisionObject2D *nextInWorld() const { return next_; }

@@ -34,14 +34,14 @@ struct PhysicsHit
 {
     CollisionObject2D *collider = nullptr;
     fx12 t;      // the fraction of the ray or motion before contact (0..1)
-    Vec2 point;  // ray: where it touched; castShape: the moving shape's centre then
-    Vec2 normal; // the surface's outward unit normal there
+    Vector2 point;  // ray: where it touched; castShape: the moving shape's centre then
+    Vector2 normal; // the surface's outward unit normal there
     explicit operator bool() const { return collider != nullptr; }
 };
 
 struct RayQuery
 {
-    Vec2 from, to;
+    Vector2 from, to;
     int mask = 1;                                 // layers it hits
     bool bodies = true, areas = false;            // what kinds it hits
     bool hitFromInside = false;                   // starting inside: hit at t = 0 (unless heading out)
@@ -56,7 +56,7 @@ public:
     // `shape` moving by `motion` (world pixels, under 512 px a step), against the
     // bodies on `mask`: the first contact. Touching or overlapping a body only stops
     // a motion that goes further into it, so a body can slide along or leave one.
-    PhysicsHit castShape(const CollisionObject2D::WorldShape &shape, CollisionShape kind, Vec2 motion, int mask,
+    PhysicsHit castShape(const CollisionObject2D::WorldShape &shape, CollisionShape kind, Vector2 motion, int mask,
                          const CollisionObject2D *exclude) const;
 
     void add(CollisionObject2D &object);

@@ -20,7 +20,7 @@
 // Connections: paths from the root ("." is the root); the signal (DL_SIGNAL)
 // and the method (DL_METHOD) must take exactly the same argument types.
 //
-// Values: int -> integer; bool -> true/false; fx12 -> number; Vec2 -> [x, y];
+// Values: int -> integer; bool -> true/false; fx12 -> number; Vector2 -> [x, y];
 // angle -> degrees; enum -> value name; Texture -> texture name; NodeRef ->
 // path relative to the node ("../gun/barrel"); Scene -> scene name ("fruit");
 // String -> text; Color -> "#rrggbb" (rounded to 5 bits per channel); Font ->

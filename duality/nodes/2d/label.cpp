@@ -20,7 +20,7 @@ void Label::engineExitTree() { label_text::release(strip); }
 
 label_text::TextBox Label::textBox() const
 {
-    const Vec2 &origin = globalTransform().origin;
+    const Vector2 &origin = globalTransform().origin;
     label_text::TextBox box;
     box.text = text_;
     box.font = font_;

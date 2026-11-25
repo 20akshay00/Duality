@@ -7,17 +7,17 @@
 #pragma once
 
 #include "duality/core/assert.h"
-#include "duality/core/math/vec2.h"
+#include "duality/core/math/vector2.h"
 
 struct Transform2D
 {
     fx12 a = 1, b = 0;
     fx12 c = 0, d = 1;
-    Vec2 origin;
+    Vector2 origin;
 
     // M = R(angle) * S(scale): scale first, then rotate, then translate.
     // (make() takes cos/sin directly; fromTRS() computes them from an angle.)
-    static constexpr Transform2D make(Vec2 position, fx12 cosA, fx12 sinA, Vec2 scale)
+    static constexpr Transform2D make(Vector2 position, fx12 cosA, fx12 sinA, Vector2 scale)
     {
         return {cosA * scale.x, -sinA * scale.y,
                 sinA * scale.x,  cosA * scale.y,
@@ -25,20 +25,20 @@ struct Transform2D
     }
 
     // angle in binary radians (32768 = full turn).
-    static constexpr Transform2D fromTRS(Vec2 position, int angle, Vec2 scale)
+    static constexpr Transform2D fromTRS(Vector2 position, int angle, Vector2 scale)
     {
         return make(position, cosFx(angle), sinFx(angle), scale);
     }
 
     // Transform a point (rotation, scale and translation).
-    constexpr Vec2 operator*(Vec2 p) const
+    constexpr Vector2 operator*(Vector2 p) const
     {
         return {a * p.x + b * p.y + origin.x,
                 c * p.x + d * p.y + origin.y};
     }
 
     // Transform a direction (rotation and scale only, no translation).
-    constexpr Vec2 applyBasis(Vec2 v) const
+    constexpr Vector2 applyBasis(Vector2 v) const
     {
         return {a * v.x + b * v.y,
                 c * v.x + d * v.y};

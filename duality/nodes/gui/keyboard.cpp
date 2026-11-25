@@ -48,9 +48,9 @@ void Keyboard::showText()
         label->format("%s_", text_);
 }
 
-int Keyboard::keyAt(Vec2 world) const
+int Keyboard::keyAt(Vector2 world) const
 {
-    const Vec2 corner = globalPosition() - size / 2;
+    const Vector2 corner = globalPosition() - size / 2;
     const int x = (world.x - corner.x).floorToInt(), y = (world.y - corner.y).floorToInt();
     if (x < 0 || y < 0 || x >= layout_->cols * 8 || y >= layout_->rows * 8)
         return -1;
@@ -191,7 +191,7 @@ void Keyboard::pressKey(int key)
 
 void Keyboard::engineFocusChanged(bool, bool) { rebuild(); }
 
-void Keyboard::engineTouchPressed(Vec2 at)
+void Keyboard::engineTouchPressed(Vector2 at)
 {
     pressedKey_ = keyAt(at);
     if (pressedKey_ >= 0)
@@ -199,7 +199,7 @@ void Keyboard::engineTouchPressed(Vec2 at)
     rebuild();
 }
 
-void Keyboard::engineTouchReleased(Vec2 at, bool)
+void Keyboard::engineTouchReleased(Vector2 at, bool)
 {
     const int key = keyAt(at), was = pressedKey_;
     pressedKey_ = -1;
@@ -218,7 +218,7 @@ void Keyboard::engineAccept()
 }
 
 // The nearest key in the direction, by the GUI's rule (gui_input.h) on key centres.
-bool Keyboard::engineNavigate(Vec2 direction)
+bool Keyboard::engineNavigate(Vector2 direction)
 {
     const Key &from = layout_->keys[focusKey_];
     const int fx = from.col * 2 + from.cols, fy = from.row * 2 + from.rows; // centres, in half cells

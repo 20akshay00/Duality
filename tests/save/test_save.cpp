@@ -23,7 +23,7 @@ struct Everything
     bool flag = true;
     Mode mode = Mode::Normal;
     fx12 speed = 1.5_fx;
-    Vec2 place{-2, 3.25_fx};
+    Vector2 place{-2, 3.25_fx};
     Color tint = Color::rgb(31, 0, 7);
     char name[8] = "PLAYER";
     uint8_t stars[4] = {1, 2, 3, 0};
@@ -104,7 +104,7 @@ TEST(every_field_type_round_trips)
     std::memset(b.name, 'x', sizeof b.name);
     CHECK(save::decode(dlSaveType(&b), &b, bytes.data(), int(bytes.size())) == save::Result::Loaded);
     CHECK(b.i == 123456 && b.bits == 0xDEADBEEFu && b.small == -300 && !b.flag && b.mode == Mode::Hard);
-    CHECK(b.speed == -0.25_fx && b.place == Vec2(7.5_fx, -1) && b.tint == Color::rgb(1, 2, 3));
+    CHECK(b.speed == -0.25_fx && b.place == Vector2(7.5_fx, -1) && b.tint == Color::rgb(1, 2, 3));
     CHECK(std::strcmp(b.name, "AKIRA") == 0 && b.name[7] == '\0');
     CHECK(b.stars[0] == 1 && b.stars[3] == 255);
     CHECK(b.deltas[0] == -32768 && b.deltas[1] == 300 && b.deltas[2] == -32768);

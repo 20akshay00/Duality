@@ -178,16 +178,16 @@ RoundedBox grow(const WorldShape &target, CollisionShape targetKind, const World
 }
 
 // Half the extent of a shape's bounding box.
-Vec2 extent(const WorldShape &w, CollisionShape kind)
+Vector2 extent(const WorldShape &w, CollisionShape kind)
 {
-    return kind == CollisionShape::Rect ? w.half : Vec2{w.radius, w.radius};
+    return kind == CollisionShape::Rect ? w.half : Vector2{w.radius, w.radius};
 }
 
 // Can a box moving from `from` by `motion` with half extent `e` reach the target's
 // bounding box at all? (A cheap test before the exact one.)
-bool mayReach(Vec2 from, Vec2 motion, Vec2 e, const WorldShape &target, CollisionShape kind)
+bool mayReach(Vector2 from, Vector2 motion, Vector2 e, const WorldShape &target, CollisionShape kind)
 {
-    const Vec2 t = extent(target, kind);
+    const Vector2 t = extent(target, kind);
     const fx12 x0 = std::min(from.x, from.x + motion.x) - e.x, x1 = std::max(from.x, from.x + motion.x) + e.x;
     const fx12 y0 = std::min(from.y, from.y + motion.y) - e.y, y1 = std::max(from.y, from.y + motion.y) + e.y;
     return x1 >= target.centre.x - t.x && x0 <= target.centre.x + t.x && y1 >= target.centre.y - t.y &&
@@ -199,7 +199,7 @@ bool mayReach(Vec2 from, Vec2 motion, Vec2 e, const WorldShape &target, Collisio
 PhysicsHit PhysicsServer::raycast(const RayQuery &q) const
 {
     PhysicsHit best;
-    const Vec2 motion = q.to - q.from;
+    const Vector2 motion = q.to - q.from;
     const SweepStart start = q.hitFromInside ? SweepStart::Block : SweepStart::Ignore;
     for (CollisionObject2D *o = first_; o; o = o->next_)
     {
@@ -219,11 +219,11 @@ PhysicsHit PhysicsServer::raycast(const RayQuery &q) const
     return best;
 }
 
-PhysicsHit PhysicsServer::castShape(const WorldShape &shape, CollisionShape kind, Vec2 motion, int mask,
+PhysicsHit PhysicsServer::castShape(const WorldShape &shape, CollisionShape kind, Vector2 motion, int mask,
                                     const CollisionObject2D *exclude) const
 {
     PhysicsHit best;
-    const Vec2 e = extent(shape, kind);
+    const Vector2 e = extent(shape, kind);
     for (CollisionObject2D *o = first_; o; o = o->next_)
     {
         if (o == exclude || !(mask & o->layer) || !o->is<PhysicsBody2D>())

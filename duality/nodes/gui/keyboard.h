@@ -73,17 +73,17 @@ public:
     const keyboard_art::Layout &layout() const { return *layout_; }
 
     // The key under a world point, or -1.
-    int keyAt(Vec2 world) const;
+    int keyAt(Vector2 world) const;
 
 protected:
     void engineEnterTree() override;
     void engineExitTree() override;
     void engineProcess() override;
     void engineFocusChanged(bool focused, bool byNavigation) override;
-    void engineTouchPressed(Vec2 at) override;
-    void engineTouchReleased(Vec2 at, bool inside) override;
+    void engineTouchPressed(Vector2 at) override;
+    void engineTouchReleased(Vector2 at, bool inside) override;
     void engineAccept() override;
-    bool engineNavigate(Vec2 direction) override;
+    bool engineNavigate(Vector2 direction) override;
 
 private:
     static constexpr int MAX_COLS = 32, MAX_ROWS = 24;

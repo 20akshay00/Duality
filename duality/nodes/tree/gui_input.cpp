@@ -26,7 +26,7 @@ int64_t absRaw(fx12 v) { return v.raw() < 0 ? -int64_t(v.raw()) : int64_t(v.raw(
 
 } // namespace
 
-Control *GuiInput::controlAt(Node &root, Vec2 world)
+Control *GuiInput::controlAt(Node &root, Vector2 world)
 {
     Control *hit = nullptr;
     forEachControl(root, [&](Control &c) {
@@ -36,15 +36,15 @@ Control *GuiInput::controlAt(Node &root, Vec2 world)
     return hit;
 }
 
-Control *GuiInput::neighbour(Node &root, const Control &from, Vec2 direction)
+Control *GuiInput::neighbour(Node &root, const Control &from, Vector2 direction)
 {
-    const Vec2 f = from.centre();
+    const Vector2 f = from.centre();
     Control *best = nullptr;
     int64_t bestScore = 0;
     forEachControl(root, [&](Control &c) {
         if (&c == &from || !navigable(c))
             return;
-        const Vec2 d = c.centre() - f;
+        const Vector2 d = c.centre() - f;
         // Along the direction and across it (the direction is a unit step on one axis).
         const fx12 ahead = direction.x != 0 ? d.x * direction.x : d.y * direction.y;
         const fx12 sideways = direction.x != 0 ? d.y : d.x;
@@ -110,7 +110,7 @@ void GuiInput::update(Node *root, const ScreenLayout &layout)
 
     // The stylus is on the bottom screen.
     const input::Touch &touch = input::touch();
-    const Vec2 at{touch.x, layout.worldTop[int(Screen::Bottom)] + touch.y};
+    const Vector2 at{touch.x, layout.worldTop[int(Screen::Bottom)] + touch.y};
     if (touch.pressed)
     {
         touched_ = controlAt(*root, at);
@@ -140,7 +140,7 @@ void GuiInput::update(Node *root, const ScreenLayout &layout)
     static constexpr struct
     {
         input::Action action;
-        Vec2 direction;
+        Vector2 direction;
     } MOVES[] = {
         {"ui_up", {0, -1}},
         {"ui_down", {0, 1}},

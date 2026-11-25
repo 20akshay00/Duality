@@ -26,7 +26,7 @@ duality/                   (repository)
     app.h/.cpp             the frame loop (app::run(scene) / app::run(root))        shared everywhere
     core/                  depends on nothing else in the engine; shared everywhere:
                            assert, debug (interface), hash, color, random; tests.cpp (compile-time tests)
-      math/                Fixed, Vec2, Transform2D, trig (own sine table), easing curves,
+      math/                Fixed, Vector2, Transform2D, trig (own sine table), easing curves,
                            scalar (floorDiv, squared, pow2Fx), geometry (circles),
                            intrinsics.h (hardware divider/sqrt on DS, plain C++ elsewhere)
       memory/              BumpAllocator, BlockAllocator
@@ -153,7 +153,7 @@ bug shipped to a DSi before it was caught.
 - `Fixed<F>`: value x stored as the int32 round(x * 2^F). Aliases `fx12` (20.12, general use)
   and `fx8` (24.8, affine matrix entries). All gameplay maths is integer maths, so it is
   deterministic and bit-identical across platforms. Done: `duality/core/math/fixed.h`.
-- `Vec2`: two `fx12` with the usual operators; lengths via the hardware square root unit.
+- `Vector2`: two `fx12` with the usual operators; lengths via the hardware square root unit.
 - Angles: `int` binary radians, 32768 = one full turn (wrapping is free). `sinFx` / `cosFx`
   from our own 257-entry quarter-wave table built at compile time (linear interpolation; within
   one fx12 step of exact everywhere, tested), so they also work in `static_assert`.
@@ -173,7 +173,7 @@ class Node {
     void queueFree();           // (later) deferred to the end of the frame
     /* children(): range for `for (Node& c : node.children())` */
 };
-class Node2D : public Node { Vec2 position; int rotation; Vec2 scale{1, 1}; bool visible = true;
+class Node2D : public Node { Vector2 position; int rotation; Vector2 scale{1, 1}; bool visible = true;
                              const Transform2D& globalTransform() const;
                              bool isVisibleInTree() const; };
 class Sprite2D : public Node2D { int z = 0; int frame = 0; setTexture(Texture*); setScreens(Screens); };
@@ -243,7 +243,7 @@ DL_TYPE(Bow, DL_FIELD(arrows), DL_ACCESSOR(draw, draw, setDraw));               
 ```
 
 - **Properties** are typed get/set function pairs generated from member pointers; the type is
-  deduced (`int` Int, `bool` Bool, `fx12`, `Vec2`, `Texture*`, enums declared with `DL_ENUM`);
+  deduced (`int` Int, `bool` Bool, `fx12`, `Vector2`, `Texture*`, enums declared with `DL_ENUM`);
   `DL_ANGLE` marks an int as an angle. `DL_ACCESSOR` goes through a setter, so side effects
   (texture reference counting) are the same for loaded and coded values. `DL_NODE` befriends the
   entry, so private members can be properties.
@@ -948,7 +948,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     `tweenInterval`, `tweenCallback<&T::m>`, `tweenMethod<&T::m>`; `parallel()`,
     `setParallel()`, `setLoops()`, `setTrans` / `setEase` (on the step just added, or the
     default before any), `kill()`; signals `finished`, `stepFinished`.
-  - Values: int (and angles), fx12, Vec2, Color (per channel), bool (at the end); through the
+  - Values: int (and angles), fx12, Vector2, Color (per channel), bool (at the end); through the
     registry by name; a wrong name or type panics with the names. Interpolation rounds to the
     nearest step (an int 0 -> 10 over 5 frames is 2, 4, 6, 8, 10).
   - Curves `easeValue(Trans, Ease, t)` in fx12: linear, sine (the engine's table), quad, cubic,
@@ -1007,7 +1007,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   PC host: `SDL_GetPrefPath("duality", NAME)`, or `DUALITY_SAVE_DIR`.
 - **Location:** `<drive>/data/<NAME>/<slot>.sav` (survives moving or updating the ROM).
 - **A save is a plain struct**, `DL_SAVE(Progress, best, ...)` in its header, a global; fields of
-  int, bool, fx12, Vec2, Color, enums, `char[N]`, fixed integer arrays. `save::load(progress,
+  int, bool, fx12, Vector2, Color, enums, `char[N]`, fixed integer arrays. `save::load(progress,
   slot)` / `save::store(...)` return a `save::Result`; `save::available()`. At most
   `DL_SAVE_BYTES` (4 KB), a static buffer.
 - **Format:** header ("DLSV", version, record count, struct type id, payload size, CRC-32), then
@@ -1032,7 +1032,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - `save/save.h|.cpp`: `DL_SAVE(Struct, members...)` (an inline `dlSaveType(const Struct *)`
     found by ADL; `DL_FOR_EACH` in `core/preprocessor.h` applies a macro per member) and
     `DL_SAVE_AS` for a renamed struct; compile-time checks of types, duplicates and size.
-    Integers and enums up to 32 bits, bool, fx12, Vec2, Color, `char[N]`, integer arrays.
+    Integers and enums up to 32 bits, bool, fx12, Vector2, Color, `char[N]`, integer arrays.
     `save::load` / `store` / `erase` / `available`, `save::Result`; `encode` / `decode` (decode
     validates everything before changing the struct).
   - CRC-32 (`core::crc32`, table computed at compile time) over the header and the records.
@@ -1172,7 +1172,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     and `moveAndSlide()`, which makes at most 4 moves and slides velocity and remainder along
     each surface. It reports `isOnFloor` / `isOnWall` / `isOnCeiling`, `floorNormal` and its
     slide collisions.
-  - `Vec2::bounce(n)` / `slide(n)`, as in Godot.
+  - `Vector2::bounce(n)` / `slide(n)`, as in Godot.
 
   Only bodies block a body; areas report bodies (`Area2D::bodyEntered` / `bodyExited`).
   Moving bodies count as fixed while another one moves; there is no pushing. A body's
@@ -1205,7 +1205,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 
 | Step | Delivers | Done when |
 |---|---|---|
-| 1a | `Vec2`, `Transform2D`, asserts, `BumpAllocator` | Compile-time tests pass; running out of memory shows the crash screen |
+| 1a | `Vector2`, `Transform2D`, asserts, `BumpAllocator` | Compile-time tests pass; running out of memory shows the crash screen |
 | 1b | `Node` / `Node2D` / `Sprite2D`, `SceneTree`; scenes written in C++ | Demo as a node tree: a parent sprite with a child orbiting it, on both screens |
 | 1b+ | Run-time tests on the PC, hardware-free `core/` (own trig table, `intrinsics.h`), `CLAUDE.md` | `tools\test.cmd` passes; the PC build fails if `core/` or `scene/` includes libnds |
 | 1c | `platform/nds`, renderer, `DisplayState`, textures | No hand-written OAM in the demo; matrix sharing and auto double size visible on the overlay. Done: 10 sprites share 2 matrices, engine ~5% of a frame |

@@ -62,9 +62,9 @@ TEST(tween_property_moves_over_its_frames)
 {
     tweens::killAll();
     Node2D logo;
-    logo.position = Vec2{0, 10};
+    logo.position = Vector2{0, 10};
     Tween &t = logo.createTween();
-    t.tweenProperty(logo, "position", Vec2{100, 10}, 4); // linear (Godot's default)
+    t.tweenProperty(logo, "position", Vector2{100, 10}, 4); // linear (Godot's default)
     std::vector<fx12> xs;
     for (int i = 0; i < 4; i++)
     {
@@ -89,21 +89,21 @@ TEST(tween_steps_run_in_order_from_where_the_property_is)
     listener.count = &finished;
 
     Tween &t = c.createTween();
-    t.tweenProperty(a, "position", Vec2{10, 0}, 2);
+    t.tweenProperty(a, "position", Vector2{10, 0}, 2);
     t.tweenCallback<&Counter::hit>(&c); // takes no time: in the frame the first step ends
     t.tweenInterval(2);
-    t.tweenProperty(a, "position", Vec2{10, 40}, 2); // starts at (10, 0)
+    t.tweenProperty(a, "position", Vector2{10, 40}, 2); // starts at (10, 0)
     t.finished.connect<&Listener::done>(&listener);
 
     frames(2);
-    CHECK(a.position == (Vec2{10, 0}) && c.calls == 1);
+    CHECK(a.position == (Vector2{10, 0}) && c.calls == 1);
     frames(2); // the interval
-    CHECK(a.position == (Vec2{10, 0}));
+    CHECK(a.position == (Vector2{10, 0}));
     frames(1);
-    CHECK(a.position == (Vec2{10, 20}));
+    CHECK(a.position == (Vector2{10, 20}));
     CHECK(finished == 0);
     frames(1);
-    CHECK(a.position == (Vec2{10, 40}) && finished == 1 && !t.isRunning());
+    CHECK(a.position == (Vector2{10, 40}) && finished == 1 && !t.isRunning());
 }
 
 TEST(tween_parallel_steps_run_together)
@@ -111,21 +111,21 @@ TEST(tween_parallel_steps_run_together)
     tweens::killAll();
     Node2D a, b;
     Tween &t = a.createTween();
-    t.tweenProperty(a, "position", Vec2{8, 0}, 2);
-    t.parallel().tweenProperty(b, "position", Vec2{0, 4}, 4); // the group lasts 4 frames
-    t.tweenProperty(a, "position", Vec2{0, 0}, 1);
+    t.tweenProperty(a, "position", Vector2{8, 0}, 2);
+    t.parallel().tweenProperty(b, "position", Vector2{0, 4}, 4); // the group lasts 4 frames
+    t.tweenProperty(a, "position", Vector2{0, 0}, 1);
     frames(2);
-    CHECK(a.position == (Vec2{8, 0}) && b.position == (Vec2{0, 2}));
+    CHECK(a.position == (Vector2{8, 0}) && b.position == (Vector2{0, 2}));
     frames(2);
-    CHECK(a.position == (Vec2{8, 0}) && b.position == (Vec2{0, 4})); // a waits for b
+    CHECK(a.position == (Vector2{8, 0}) && b.position == (Vector2{0, 4})); // a waits for b
     frames(1);
-    CHECK(a.position == (Vec2{0, 0}));
+    CHECK(a.position == (Vector2{0, 0}));
 
     Tween &all = a.createTween().setParallel();
-    all.tweenProperty(a, "position", Vec2{2, 0}, 2);
-    all.tweenProperty(b, "position", Vec2{0, 0}, 2);
+    all.tweenProperty(a, "position", Vector2{2, 0}, 2);
+    all.tweenProperty(b, "position", Vector2{0, 0}, 2);
     frames(1);
-    CHECK(a.position == (Vec2{1, 0}) && b.position == (Vec2{0, 2}));
+    CHECK(a.position == (Vector2{1, 0}) && b.position == (Vector2{0, 2}));
     tweens::killAll();
 }
 
@@ -185,12 +185,12 @@ TEST(tween_freed_target_drops_its_steps_and_owner_leaving_stops_it)
     {
         Node2D gone;
         t = &owner.createTween().setParallel();
-        t->tweenProperty(gone, "position", Vec2{4, 0}, 4);
-        t->tweenProperty(keep, "position", Vec2{4, 0}, 4);
+        t->tweenProperty(gone, "position", Vector2{4, 0}, 4);
+        t->tweenProperty(keep, "position", Vector2{4, 0}, 4);
         frames(1);
     } // `gone` destroyed mid-tween: no step may write to it
     frames(3);
-    CHECK(keep.position == (Vec2{4, 0}) && !t->isRunning());
+    CHECK(keep.position == (Vector2{4, 0}) && !t->isRunning());
     CHECK(tweens::stepsUsed() == 0);
 
     // The owner leaves the tree: its tween stops, without `finished`.
@@ -200,9 +200,9 @@ TEST(tween_freed_target_drops_its_steps_and_owner_leaving_stops_it)
     root.addChild(child);
     tree.setRoot(root);
     Tween &u = child.createTween();
-    u.tweenProperty(keep, "position", Vec2{0, 0}, 10);
+    u.tweenProperty(keep, "position", Vector2{0, 0}, 10);
     frames(1);
-    const Vec2 at = keep.position;
+    const Vector2 at = keep.position;
     CHECK(at.x < 4_fx && at.x > 3_fx);
     root.removeChild(child);
     CHECK(!u.isRunning() && tweens::running() == 0);
@@ -216,8 +216,8 @@ TEST(tween_mistakes_are_named)
     tweens::killAll();
     Node2D n;
     Tween &t = n.createTween();
-    CHECK_PANICS(t.tweenProperty(n, "positon", Vec2{1, 1}, 4)); // misspelt
-    CHECK_PANICS(t.tweenProperty(n, "position", 1_fx, 4));      // a Vec2 property
+    CHECK_PANICS(t.tweenProperty(n, "positon", Vector2{1, 1}, 4)); // misspelt
+    CHECK_PANICS(t.tweenProperty(n, "position", 1_fx, 4));      // a Vector2 property
     CHECK_PANICS(t.tweenInterval(-1));
     t.kill();
     Tween &empty = n.createTween();

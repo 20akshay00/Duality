@@ -8,7 +8,7 @@ namespace {
 
 // |a - b| <= tolerance, in fx12 raw units (1/4096 px).
 bool near(fx12 a, fx12 b, int tolerance) { return (a - b).raw() <= tolerance && (b - a).raw() <= tolerance; }
-bool near(Vec2 a, Vec2 b, int tolerance) { return near(a.x, b.x, tolerance) && near(a.y, b.y, tolerance); }
+bool near(Vector2 a, Vector2 b, int tolerance) { return near(a.x, b.x, tolerance) && near(a.y, b.y, tolerance); }
 
 constexpr int T = 3;       // t: a few 1/4096 of the motion
 constexpr int N = 4096 / 100; // normals: within 0.01
@@ -22,10 +22,10 @@ TEST(sweep_hits_a_rectangle_face)
     SweepHit hit;
     CHECK(sweepPoint({0, 0}, {200, 0}, box, hit));
     CHECK(near(hit.t, fx12::fromRaw(1843), T)); // 0.45 * 4096 = 1843.2
-    CHECK(hit.normal == (Vec2{-1, 0}));
+    CHECK(hit.normal == (Vector2{-1, 0}));
 
     CHECK(sweepPoint({100, -50}, {0, 100}, box, hit)); // from above: the top face, y = -10
-    CHECK(near(hit.t, fx12::fromRaw(4096 * 40 / 100), T) && hit.normal == (Vec2{0, -1}));
+    CHECK(near(hit.t, fx12::fromRaw(4096 * 40 / 100), T) && hit.normal == (Vector2{0, -1}));
 
     CHECK(!sweepPoint({0, 0}, {80, 0}, box, hit));   // stops short
     CHECK(!sweepPoint({0, 11}, {200, 0}, box, hit)); // passes above
@@ -40,7 +40,7 @@ TEST(sweep_hits_a_circle_off_centre)
     SweepHit hit;
     CHECK(sweepPoint({0, 6}, {200, 0}, circle, hit));
     CHECK(near(hit.t, fx12::fromRaw(1884), T)); // 0.46 * 4096 = 1884.2
-    CHECK(near(hit.normal, Vec2{fx12::fromRaw(-3277), fx12::fromRaw(2458)}, N));
+    CHECK(near(hit.normal, Vector2{fx12::fromRaw(-3277), fx12::fromRaw(2458)}, N));
     CHECK(!sweepPoint({0, 10}, {200, 0}, circle, hit) || hit.t > fx12::fromRaw(2000)); // grazing at most
     CHECK(!sweepPoint({0, 11}, {200, 0}, circle, hit));
 }
@@ -55,7 +55,7 @@ TEST(sweep_rounded_corner_hits_and_misses)
     // its centre: x = 90 - sqrt(25 - 16) = 87, t = 0.435.
     CHECK(sweepPoint({0, 14}, {200, 0}, box, hit));
     CHECK(near(hit.t, fx12::fromRaw(1782), T)); // 0.435 * 4096 = 1781.8
-    CHECK(near(hit.normal, Vec2{fx12::fromRaw(-2458), fx12::fromRaw(3277)}, N)); // (-3, 4) / 5
+    CHECK(near(hit.normal, Vector2{fx12::fromRaw(-2458), fx12::fromRaw(3277)}, N)); // (-3, 4) / 5
 
     // Diagonally through the bottom-right corner square, past the quarter circle:
     // enters the outer box at (115, 14), 5 right and 4 below the corner's centre,
@@ -70,7 +70,7 @@ TEST(sweep_from_inside_blocks_only_further_in)
     const RoundedBox box{{100, 0}, {10, 10}, 0};
     SweepHit hit;
     CHECK(sweepPoint({91, 0}, {5, 0}, box, hit)); // 1 px inside the left face, going in
-    CHECK(hit.t == 0 && hit.normal == (Vec2{-1, 0}));
+    CHECK(hit.t == 0 && hit.normal == (Vector2{-1, 0}));
     CHECK(!sweepPoint({91, 0}, {-5, 0}, box, hit));                    // going out: free
     CHECK(!sweepPoint({91, 0}, {5, 0}, box, hit, SweepStart::Ignore)); // a ray ignores it
 }
@@ -83,7 +83,7 @@ TEST(sweep_slides_along_a_surface)
     SweepHit hit;
     CHECK(!sweepPoint({0, 90}, {10, 0}, floor, hit));
     CHECK(sweepPoint({0, 90}, {10, 5}, floor, hit));
-    CHECK(hit.t == 0 && hit.normal == (Vec2{0, -1}));
+    CHECK(hit.t == 0 && hit.normal == (Vector2{0, -1}));
     CHECK(!sweepPoint({0, 90}, {10, -5}, floor, hit)); // lifting off
 }
 

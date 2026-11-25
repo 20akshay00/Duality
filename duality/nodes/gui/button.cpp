@@ -23,7 +23,7 @@ void Button::engineFocusChanged(bool focused, bool byNavigation)
         audio::startEffect(*focusSound);
 }
 
-void Button::engineTouchReleased(Vec2, bool inside)
+void Button::engineTouchReleased(Vector2, bool inside)
 {
     if (inside)
         press();

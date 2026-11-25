@@ -64,16 +64,16 @@ SceneWriter demoScene()
     int demo = w.addNode("Node2D", "demo");
     int sun = w.addNode("Sprite2D", "sun", demo);
     w.setTexture(sun, "texture", "load_arrow");
-    w.setVec2(sun, "position", Vec2{128, 96});
+    w.setVec2(sun, "position", Vector2{128, 96});
     int moon = w.addNode("Sprite2D", "moon", sun);
     w.setTexture(moon, "texture", "load_arrow");
-    w.setVec2(moon, "position", Vec2{56, 0});
-    w.setVec2(moon, "scale", Vec2{0.5_fx, 0.5_fx});
+    w.setVec2(moon, "position", Vector2{56, 0});
+    w.setVec2(moon, "scale", Vector2{0.5_fx, 0.5_fx});
     w.setInt(moon, "z", 1);
     int ring = w.addNode("Node2D", "ring", sun);
     int b0 = w.addNode("Sprite2D", "b0", ring);
     w.setTexture(b0, "texture", "load_block");
-    w.setVec2(b0, "position", Vec2{30, 0});
+    w.setVec2(b0, "position", Vector2{30, 0});
     int cursor = w.addNode("Sprite2D", "cursor", demo);
     w.setTexture(cursor, "texture", "load_arrow");
     w.setEnum(cursor, "screens", int32_t(Screens::Bottom));
@@ -127,14 +127,14 @@ TEST(scene_loads_nodes_properties_and_hierarchy)
     Sprite2D *sun = root->getNode<Sprite2D>("sun");
     Sprite2D *moon = root->getNode<Sprite2D>("sun/moon");
     Sprite2D *cursor = root->getNode<Sprite2D>("cursor");
-    CHECK(sun->position == (Vec2{128, 96}));
-    CHECK(moon->scale == (Vec2{0.5_fx, 0.5_fx}));
+    CHECK(sun->position == (Vector2{128, 96}));
+    CHECK(moon->scale == (Vector2{0.5_fx, 0.5_fx}));
     CHECK(moon->z == 1);
     CHECK(root->findNode("sun/ring/b0") != nullptr);
     CHECK(cursor->screens() == Screens::Bottom);
     CHECK(cursor->rotation == 4096);
     CHECK(!cursor->visible);
-    CHECK(sun->scale == (Vec2{1, 1})); // not in the file: the constructor's default
+    CHECK(sun->scale == (Vector2{1, 1})); // not in the file: the constructor's default
 
     // Names point into the scene's bytes (not copied).
     const char *bytesBegin = reinterpret_cast<const char *>(scene.bytes.data());

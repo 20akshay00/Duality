@@ -9,7 +9,7 @@
 //     save::store(progress);                       // at a quiet moment: it blocks
 //
 // Only the listed members are saved. Their types: integers and enums of up to
-// 32 bits, bool, fx12, Vec2, Color, char[N] (a string), and fixed arrays of 8-,
+// 32 bits, bool, fx12, Vector2, Color, char[N] (a string), and fixed arrays of 8-,
 // 16- and 32-bit integers. Each is written as a record named by the hash of its
 // member's name, so a later version of the game may add, remove, reorder or resize
 // fields and still load older saves (and the other way round):
@@ -30,7 +30,7 @@
 #include "duality/core/color.h"
 #include "duality/core/hash.h"
 #include "duality/core/math/fixed.h"
-#include "duality/core/math/vec2.h"
+#include "duality/core/math/vector2.h"
 #include "duality/core/preprocessor.h"
 
 #include <cstdint>
@@ -63,7 +63,7 @@ enum class Type : uint8_t
     Int,   // 4 bytes: any integer or enum of up to 32 bits
     Bool,  // 1
     Fx12,  // 4: raw
-    Vec2,  // 8: raw x, raw y
+    Vector2,  // 8: raw x, raw y
     Color, // 2: rgb15
     String,  // N: a char[N], NUL-terminated
     Array8,  // N x 1
@@ -148,8 +148,8 @@ constexpr Type typeOf()
     }
     else if constexpr (std::is_same_v<V, fx12>)
         return Type::Fx12;
-    else if constexpr (std::is_same_v<V, Vec2>)
-        return Type::Vec2;
+    else if constexpr (std::is_same_v<V, Vector2>)
+        return Type::Vector2;
     else if constexpr (std::is_same_v<V, Color>)
         return Type::Color;
     else if constexpr (std::is_array_v<V> && std::extent_v<V> > 0)
@@ -178,7 +178,7 @@ constexpr uint16_t sizeOf()
     {
     case Type::Bool: return 1;
     case Type::Color: return 2;
-    case Type::Vec2: return 8;
+    case Type::Vector2: return 8;
     case Type::String:
     case Type::Array8:
     case Type::Array16:
@@ -221,7 +221,7 @@ void writeValue(const V &v, uint8_t *out)
         put(out, toBits(v), 4);
     else if constexpr (std::is_same_v<V, fx12>)
         put(out, uint32_t(v.raw()), 4);
-    else if constexpr (std::is_same_v<V, Vec2>)
+    else if constexpr (std::is_same_v<V, Vector2>)
     {
         put(out, uint32_t(v.x.raw()), 4);
         put(out + 4, uint32_t(v.y.raw()), 4);
@@ -245,7 +245,7 @@ void readValue(V &v, const uint8_t *in, int size)
         v = fromBits<V>(get(in, 4));
     else if constexpr (std::is_same_v<V, fx12>)
         v = fx12::fromRaw(int32_t(get(in, 4)));
-    else if constexpr (std::is_same_v<V, Vec2>)
+    else if constexpr (std::is_same_v<V, Vector2>)
         v = {fx12::fromRaw(int32_t(get(in, 4))), fx12::fromRaw(int32_t(get(in + 4, 4)))};
     else if constexpr (std::is_same_v<V, Color>)
         v = Color(uint16_t(get(in, 2)));

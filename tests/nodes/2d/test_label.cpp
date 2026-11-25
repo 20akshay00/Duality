@@ -95,7 +95,7 @@ struct Scene
     const BgTileUpload &uploads(Screen s) const { return display[s].labelTiles; }
 };
 
-void addLabel(Node &parent, Label &label, const char *text, Vec2 position)
+void addLabel(Node &parent, Label &label, const char *text, Vector2 position)
 {
     label.setFont(&testFont);
     label.setText(text);
@@ -197,7 +197,7 @@ TEST(label_draws_into_a_strip_and_the_map)
 {
     Scene s;
     Label label;
-    addLabel(s.root, label, "A", Vec2{16, 8});
+    addLabel(s.root, label, "A", Vector2{16, 8});
     s.frame();
 
     // "A" with its outline: 6 px wide starting at x = 16 -> cell (row 1, column 2), one tile.
@@ -238,7 +238,7 @@ TEST(label_alignment_screens_and_visibility)
 {
     Scene s;
     Label label;
-    addLabel(s.root, label, "A", Vec2{128, 256 + 16}); // the bottom screen, row 2
+    addLabel(s.root, label, "A", Vector2{128, 256 + 16}); // the bottom screen, row 2
     label.align = Align::Right;                         // right edge at x = 128: starts at 122, cell 15
     s.frame();
     CHECK(s.cell(Screen::Bottom, 2, 15) != 0 && s.cell(Screen::Bottom, 2, 16) == 0);
@@ -277,9 +277,9 @@ TEST(label_palettes_are_shared_per_colour_pair)
 {
     Scene s;
     Label a, b, c;
-    addLabel(s.root, a, "A", Vec2{0, 0});
-    addLabel(s.root, b, "A", Vec2{0, 32});
-    addLabel(s.root, c, "A", Vec2{0, 64});
+    addLabel(s.root, a, "A", Vector2{0, 0});
+    addLabel(s.root, b, "A", Vector2{0, 32});
+    addLabel(s.root, c, "A", Vector2{0, 64});
     c.setColor(Color::rgb(31, 0, 0));
     s.frame();
     CHECK(paletteOf(s.cell(Screen::Top, 0, 0)) == paletteOf(s.cell(Screen::Top, 4, 0)));
@@ -297,7 +297,7 @@ TEST(label_more_than_15_colours_panics)
     Label labels[16];
     for (int i = 0; i < 16; i++)
     {
-        addLabel(s.root, labels[i], "A", Vec2{0, fx12(i * 10)});
+        addLabel(s.root, labels[i], "A", Vector2{0, fx12(i * 10)});
         labels[i].setColor(Color::rgb(i, 0, 0));
     }
     CHECK_PANICS(s.frame());
@@ -310,8 +310,8 @@ TEST(label_later_in_the_tree_wins_the_cell)
 {
     Scene s;
     Label first, second;
-    addLabel(s.root, first, "AA", Vec2{0, 0});
-    addLabel(s.root, second, "A", Vec2{8, 0});
+    addLabel(s.root, first, "AA", Vector2{0, 0});
+    addLabel(s.root, second, "A", Vector2{8, 0});
     s.frame();
     // first's strip covers cells 0-1; second's covers cell 1 (and 2 for its outline's offset).
     CHECK(tileOf(s.cell(Screen::Top, 0, 1)) == second.strip.firstTile);

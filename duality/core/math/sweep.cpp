@@ -21,7 +21,7 @@ struct Time
     int32_t fx() const { return hw::div64(num * ONE, int32_t(den)); } // as an fx12 raw (only for 0..1)
 };
 
-Vec2 unit(int64_t x, int64_t y) { return Vec2{fx12::fromRaw(int32_t(x)), fx12::fromRaw(int32_t(y))}.normalized(); }
+Vector2 unit(int64_t x, int64_t y) { return Vector2{fx12::fromRaw(int32_t(x)), fx12::fromRaw(int32_t(y))}.normalized(); }
 
 // The ray `m + s * d` (m relative to a circle's centre, fine units) against the
 // circle of radius r, from outside: the first s in [0, limit] (fx12) at which it
@@ -48,7 +48,7 @@ bool sweepCircle(int64_t mx, int64_t my, int64_t dx, int64_t dy, int64_t r, int3
 
 } // namespace
 
-bool sweepPoint(Vec2 from, Vec2 motion, const RoundedBox &box, SweepHit &hit, SweepStart start)
+bool sweepPoint(Vector2 from, Vector2 motion, const RoundedBox &box, SweepHit &hit, SweepStart start)
 {
     const int64_t qx = int64_t(from.x.raw()) - box.centre.x.raw(), qy = int64_t(from.y.raw()) - box.centre.y.raw();
     const int64_t dx = motion.x.raw(), dy = motion.y.raw();
@@ -93,7 +93,7 @@ bool sweepPoint(Vec2 from, Vec2 motion, const RoundedBox &box, SweepHit &hit, Sw
         if (r == 0 || absv(ex) <= hx || absv(ey) <= hy)
         {
             hit.t = fx12::fromRaw(t);
-            hit.normal = enterX ? Vec2{fx12(int(-sgn(dx))), 0} : Vec2{0, fx12(int(-sgn(dy)))};
+            hit.normal = enterX ? Vector2{fx12(int(-sgn(dx))), 0} : Vector2{0, fx12(int(-sgn(dy)))};
             return true;
         }
         const int64_t kx = sgn(ex) * hx, ky = sgn(ey) * hy; // the corner's circle
@@ -109,13 +109,13 @@ bool sweepPoint(Vec2 from, Vec2 motion, const RoundedBox &box, SweepHit &hit, Sw
     // 2b. Starting inside the outer box: inside the shape, or in a corner square
     //     outside its quarter circle.
     const int64_t ax = absv(qx), ay = absv(qy);
-    Vec2 normal;
+    Vector2 normal;
     if (ax <= hx || ay <= hy)
     {
         // Inside: push out across the nearer face.
         const bool alongX = ax > hx || (ay <= hy && Hx - ax < Hy - ay);
         const int64_t sx = qx ? sgn(qx) : -sgn(dx), sy = qy ? sgn(qy) : -sgn(dy);
-        normal = alongX ? Vec2{fx12(int(sx ? sx : 1)), 0} : Vec2{0, fx12(int(sy ? sy : 1))};
+        normal = alongX ? Vector2{fx12(int(sx ? sx : 1)), 0} : Vector2{0, fx12(int(sy ? sy : 1))};
     }
     else
     {
@@ -131,7 +131,7 @@ bool sweepPoint(Vec2 from, Vec2 motion, const RoundedBox &box, SweepHit &hit, Sw
             return true;
         }
         normal = unit(vx, vy);
-        if (normal == Vec2{})
+        if (normal == Vector2{})
             normal = unit(sgn(qx), sgn(qy));
     }
     if (start == SweepStart::Ignore)

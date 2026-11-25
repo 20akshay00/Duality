@@ -199,7 +199,7 @@ the card.</td></tr>
 <tr><td><code>save::available()</code></td><td><code>bool</code></td><td>Storage mounted and writable.</td></tr>
 <tr><td><code>save::erase(slot)</code></td><td><code>save::Result</code></td><td>A "delete save" menu entry.</td></tr>
 </table>
-<p>Field types: <code>int</code>, <code>bool</code>, <code>fx12</code>, <code>Vec2</code>, <code>Color</code>, enums
+<p>Field types: <code>int</code>, <code>bool</code>, <code>fx12</code>, <code>Vector2</code>, <code>Color</code>, enums
 with <code>DL_ENUM</code>, <code>char[N]</code> strings, and fixed arrays of 8-, 16- and 32-bit integers. No pointers,
 no nodes: a save holds values. Remapped controls are one <code>uint32_t</code> per action (its button bits,
 <code>input::buttons("jump")</code>), bound again after loading with <code>input::bind</code>. At most
@@ -225,7 +225,7 @@ and the PC.</p>
   u32     crc32        of the 16 bytes before it and the records: a damaged file is detected, not loaded
 records
   u32     fieldId      core::hashName("best")
-  u8      type         Int, Bool, Fx12, Vec2, Color, Enum, String, Array8 / 16 / 32
+  u8      type         Int, Bool, Fx12, Vector2, Color, Enum, String, Array8 / 16 / 32
   u16     size         bytes that follow (arrays: element count x element size)
   value[size]          little-endian, as in scene files</pre>
 <p>Try it: the bytes of a two-field <code>Progress</code> as the engine would write them (hashes are FNV-1a as in

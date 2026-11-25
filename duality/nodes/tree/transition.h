@@ -25,7 +25,7 @@
 
 #pragma once
 
-#include "duality/core/math/vec2.h"
+#include "duality/core/math/vector2.h"
 #include "duality/platform/display_state.h"
 #include "duality/render/cover.h"
 
@@ -58,7 +58,7 @@ struct Transition
     static Transition cut() { return {}; }
     static Transition fade(int frames, Fade to = Fade::Black) { return make(Kind::Fade, frames, to); }
     static Transition mosaic(int frames, Fade to = Fade::Black) { return make(Kind::Mosaic, frames, to); }
-    static Transition iris(int frames, Vec2 centre, Fade to = Fade::Black);
+    static Transition iris(int frames, Vector2 centre, Fade to = Fade::Black);
     static Transition iris(int frames, Fade to = Fade::Black) { return make(Kind::Iris, frames, to); }
     static Transition wipe(int frames, Side from = Side::Left, Fade to = Fade::Black);
 

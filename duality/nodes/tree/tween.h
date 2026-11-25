@@ -3,8 +3,8 @@
 //
 //     // in Title::ready(): the logo drops in, the menu slides up with it, then a callback
 //     Tween &t = createTween();                                   // owned by this node
-//     t.tweenProperty(*logo, "position", Vec2{128, 60}, 40).setTrans(Trans::Bounce).setEase(Ease::Out);
-//     t.parallel().tweenProperty(*menu, "position", Vec2{0, 0}, 30).setTrans(Trans::Cubic);
+//     t.tweenProperty(*logo, "position", Vector2{128, 60}, 40).setTrans(Trans::Bounce).setEase(Ease::Out);
+//     t.parallel().tweenProperty(*menu, "position", Vector2{0, 0}, 30).setTrans(Trans::Cubic);
 //     t.tweenCallback<&Title::menuShown>(this);
 //
 //     Tween &blink = createTween().setLoops();                    // 0 = forever
@@ -22,7 +22,7 @@
 // Steps run one after another; parallel() makes the next step run with the one
 // before, setParallel() all later ones. A property step starts from the value the
 // property has when the step starts. Properties go through the type registry by
-// name, so setters run; types: int (and angles), fx12, Vec2, Color, bool (set at
+// name, so setters run; types: int (and angles), fx12, Vector2, Color, bool (set at
 // the end of the step). A wrong name or type panics with the names.
 //
 // setTrans / setEase change the step just added (Godot's PropertyTweener), or,
@@ -38,7 +38,7 @@
 
 #include "duality/core/color.h"
 #include "duality/core/math/easing.h"
-#include "duality/core/math/vec2.h"
+#include "duality/core/math/vector2.h"
 #include "duality/nodes/object/node.h"
 #include "duality/nodes/object/signal.h"
 
@@ -55,7 +55,7 @@
 
 struct TweenStep; // a step, in the step pool (tween.cpp)
 
-// A value a step moves: up to two 32-bit parts (fx12 raw, Vec2 x/y, int, rgb15, bool).
+// A value a step moves: up to two 32-bit parts (fx12 raw, Vector2 x/y, int, rgb15, bool).
 struct TweenValue
 {
     int32_t a = 0, b = 0;
@@ -107,7 +107,7 @@ public:
     {
         Int,
         Fx12,
-        Vec2,
+        Vector2,
         Color,
         Bool,
     };
@@ -124,19 +124,19 @@ private:
             return ValueKind::Int;
         else if constexpr (std::is_same_v<V, fx12>)
             return ValueKind::Fx12;
-        else if constexpr (std::is_same_v<V, Vec2>)
-            return ValueKind::Vec2;
+        else if constexpr (std::is_same_v<V, Vector2>)
+            return ValueKind::Vector2;
         else if constexpr (std::is_same_v<V, Color>)
             return ValueKind::Color;
         else
-            static_assert(sizeof(V) == 0, "tweens move int, fx12, Vec2, Color or bool");
+            static_assert(sizeof(V) == 0, "tweens move int, fx12, Vector2, Color or bool");
     }
     template <class V>
     static TweenValue pack(V v)
     {
         if constexpr (std::is_same_v<V, fx12>)
             return {v.raw(), 0};
-        else if constexpr (std::is_same_v<V, Vec2>)
+        else if constexpr (std::is_same_v<V, Vector2>)
             return {v.x.raw(), v.y.raw()};
         else if constexpr (std::is_same_v<V, Color>)
             return {v.value, 0};
@@ -148,8 +148,8 @@ private:
     {
         if constexpr (std::is_same_v<V, fx12>)
             return fx12::fromRaw(v.a);
-        else if constexpr (std::is_same_v<V, Vec2>)
-            return Vec2{fx12::fromRaw(v.a), fx12::fromRaw(v.b)};
+        else if constexpr (std::is_same_v<V, Vector2>)
+            return Vector2{fx12::fromRaw(v.a), fx12::fromRaw(v.b)};
         else if constexpr (std::is_same_v<V, Color>)
             return Color(uint16_t(v.a));
         else if constexpr (std::is_same_v<V, bool>)

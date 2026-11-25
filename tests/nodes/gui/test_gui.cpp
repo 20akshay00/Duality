@@ -36,13 +36,13 @@ struct Menu
     Listener listener;
     ScreenLayout layout;
 
-    explicit Menu(std::initializer_list<Vec2> places)
+    explicit Menu(std::initializer_list<Vector2> places)
     {
         input::resetActions();
         input::setMuted(false);
         input::update({});
         int i = 0;
-        for (Vec2 p : places)
+        for (Vector2 p : places)
         {
             Button &b = buttons[i];
             b.position = p;

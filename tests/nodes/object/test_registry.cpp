@@ -130,7 +130,7 @@ TEST(properties_include_inherited_ones)
 
 TEST(property_types_are_deduced)
 {
-    CHECK(Node2D::TYPE.findProperty("position")->type == PropType::Vec2);
+    CHECK(Node2D::TYPE.findProperty("position")->type == PropType::Vector2);
     CHECK(Node2D::TYPE.findProperty("rotation")->type == PropType::Angle); // DL_ANGLE
     CHECK(Node2D::TYPE.findProperty("visible")->type == PropType::Bool);
     CHECK(Sprite2D::TYPE.findProperty("z")->type == PropType::Int);
@@ -149,21 +149,21 @@ TEST(properties_set_and_get_fields)
 {
     Bow bow;
     setValue<int32_t>(bow, "arrows", 3);
-    setValue<Vec2>(bow, "position", Vec2{5, 7});
+    setValue<Vector2>(bow, "position", Vector2{5, 7});
     setValue<int32_t>(bow, "rotation", 8192);
     setValue<bool>(bow, "visible", false);
     setValue<int32_t>(bow, "element", int32_t(Element::Ice));
     setValue<bool>(bow, "loaded_", false);
 
     CHECK(bow.arrows == 3);
-    CHECK(bow.position == (Vec2{5, 7}));
+    CHECK(bow.position == (Vector2{5, 7}));
     CHECK(bow.rotation == 8192);
     CHECK(!bow.visible);
     CHECK(bow.element == Element::Ice);
     CHECK(!getValue<bool>(bow, "loaded_"));
     CHECK(getValue<int32_t>(bow, "arrows") == 3);
     CHECK(getValue<int32_t>(bow, "element") == 4);
-    CHECK(getValue<Vec2>(bow, "position") == (Vec2{5, 7}));
+    CHECK(getValue<Vector2>(bow, "position") == (Vector2{5, 7}));
 }
 
 TEST(accessor_properties_go_through_the_setter)

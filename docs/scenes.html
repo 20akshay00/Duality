@@ -182,7 +182,7 @@ DL_TYPE(Sprite2D,
     DL_FIELD(z),                             <span class="c">// plain member</span>
     DL_ACCESSOR(texture, texture, setTexture),
     DL_ACCESSOR(screens, screens, setScreens))
-<span class="c">// a property's type (int, fx12, Vec2, enum, Texture*, ...)
+<span class="c">// a property's type (int, fx12, Vector2, enum, Texture*, ...)
 // is deduced from the member or getter; no strings to keep
 // in sync by hand. Setters run their side effects (setTexture
 // acquires VRAM), so loading uses the same path as code.</span></pre>
@@ -424,9 +424,9 @@ const TEXTURES = ["arrow", "block"];
 const TYPES = {
   Node:     { base: null,     ds: 36,  pc: 72,  layer: "scene", props: [] },
   Node2D:   { base: "Node",   ds: 88,  pc: 120, layer: "scene", props: [
-              { name: "position", type: "Vec2", def: "(0, 0)", how: "field" },
+              { name: "position", type: "Vector2", def: "(0, 0)", how: "field" },
               { name: "rotation", type: "Angle", def: "0", how: "field" },
-              { name: "scale", type: "Vec2", def: "(1, 1)", how: "field" },
+              { name: "scale", type: "Vector2", def: "(1, 1)", how: "field" },
               { name: "visible", type: "Bool", def: "true", how: "field" } ] },
   Sprite2D: { base: "Node2D", ds: 100, pc: 144, layer: "scene", props: [
               { name: "texture", type: "Texture", def: "none", how: "texture() / setTexture()" },
@@ -525,9 +525,9 @@ function encodeValue(propName, type, val, path) {
     if (typeof val !== "boolean") return { err: `${path}.${propName}: expected true or false` };
     return { u8: val ? 1 : 0, info: `bool ${val}` };
   }
-  if (type === "Vec2") {
+  if (type === "Vector2") {
     if (!Array.isArray(val) || val.length !== 2 || !val.every(isNum)) return { err: `${path}.${propName}: expected [x, y], got ${JSON.stringify(val)}` };
-    return { ints: [fx(val[0]), fx(val[1])], info: `Vec2 (${val[0]}, ${val[1]}) as fx12 raw (${fx(val[0])}, ${fx(val[1])}) = value x 4096` };
+    return { ints: [fx(val[0]), fx(val[1])], info: `Vector2 (${val[0]}, ${val[1]}) as fx12 raw (${fx(val[0])}, ${fx(val[1])}) = value x 4096` };
   }
   if (type === "Angle") {
     if (!isNum(val)) return { err: `${path}.${propName}: expected degrees (a number)` };

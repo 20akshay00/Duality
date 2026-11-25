@@ -51,7 +51,7 @@ void frame(SceneTree &tree)
     tree.physics().update();
 }
 
-Probe &probe(Probe &p, const char *name, Vec2 at, int layer, int mask)
+Probe &probe(Probe &p, const char *name, Vector2 at, int layer, int mask)
 {
     p.setName(name);
     p.position = at;

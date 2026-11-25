@@ -10,7 +10,7 @@
 #include "duality/core/math/scalar.h"
 #include "duality/core/math/transform.h"
 #include "duality/core/math/trig.h"
-#include "duality/core/math/vec2.h"
+#include "duality/core/math/vector2.h"
 
 // --- Scalar helpers -----------------------------------------------------------
 
@@ -27,7 +27,7 @@ static_assert(sinFx(24576) == -1);                      // 270 degrees
 static_assert(sinFx(32768 + 8192) == 1);                // angles wrap
 static_assert(sinFx(-8192) == -1);                      // negative angles
 static_assert(sinFx(4096) == 0.70710678_fx || sinFx(4096) == fx12::fromRaw(2896)); // 45 deg, within 1 step
-static_assert(Vec2{10, 0}.rotated(8192) == Vec2{0, 10}); // +x turns to +y (clockwise on screen)
+static_assert(Vector2{10, 0}.rotated(8192) == Vector2{0, 10}); // +x turns to +y (clockwise on screen)
 
 // --- Fixed -------------------------------------------------------------------
 
@@ -41,14 +41,14 @@ static_assert((-1.5_fx).toInt() == -2);      // floors, like Julia's floor()
 static_assert((-1.5_fx).roundToInt() == -1); // rounds half up
 static_assert(fx8(1.5_fx).raw() == 384);     // 1.5 * 256
 
-// --- Vec2 --------------------------------------------------------------------
+// --- Vector2 --------------------------------------------------------------------
 
-static_assert(Vec2{1, 2} + Vec2{3, 4} == Vec2{4, 6});
-static_assert(Vec2{1, 2} * 1.5_fx == Vec2{1.5_fx, 3});
-static_assert(Vec2{3, 4}.dot(Vec2{2, 1}) == 10);
-static_assert(Vec2{3, 4}.length() == 5);
-static_assert(Vec2{0, 5}.normalized() == Vec2{0, 1});
-static_assert(Vec2{}.normalized() == Vec2{});
+static_assert(Vector2{1, 2} + Vector2{3, 4} == Vector2{4, 6});
+static_assert(Vector2{1, 2} * 1.5_fx == Vector2{1.5_fx, 3});
+static_assert(Vector2{3, 4}.dot(Vector2{2, 1}) == 10);
+static_assert(Vector2{3, 4}.length() == 5);
+static_assert(Vector2{0, 5}.normalized() == Vector2{0, 1});
+static_assert(Vector2{}.normalized() == Vector2{});
 
 // --- Transform2D -------------------------------------------------------------
 
@@ -59,11 +59,11 @@ constexpr Transform2D quarterTurn = Transform2D::make({10, 20}, 0, 1, {1, 1});
 constexpr Transform2D doubleScale = Transform2D::make({3, 4}, 1, 0, {2, 2});
 } // namespace
 
-static_assert(Transform2D{} * Vec2{5, 7} == Vec2{5, 7});          // identity
-static_assert(quarterTurn * Vec2{1, 0} == Vec2{10, 21});          // +x turns to +y (down)
-static_assert((quarterTurn * doubleScale) * Vec2{} ==             // composition =
-              quarterTurn * (doubleScale * Vec2{}));              //   apply inner, then outer
-static_assert(doubleScale.inverse() * (doubleScale * Vec2{5, -7}) == Vec2{5, -7});
+static_assert(Transform2D{} * Vector2{5, 7} == Vector2{5, 7});          // identity
+static_assert(quarterTurn * Vector2{1, 0} == Vector2{10, 21});          // +x turns to +y (down)
+static_assert((quarterTurn * doubleScale) * Vector2{} ==             // composition =
+              quarterTurn * (doubleScale * Vector2{}));              //   apply inner, then outer
+static_assert(doubleScale.inverse() * (doubleScale * Vector2{5, -7}) == Vector2{5, -7});
 static_assert(doubleScale.determinant() == 4);
 
 // --- Name hashing (FNV-1a, reference values) ---------------------------------------

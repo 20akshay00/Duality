@@ -191,8 +191,8 @@ tens of bodies a DS scene has; a grid would come with tile maps.</p>
 bricks are <code>StaticBody2D</code>s, the paddle a <code>CharacterBody2D</code> moved with moveAndCollide (the walls stop
 it), the ball a <code>CharacterBody2D</code> that bounces, with the angle off the paddle set by where it lands. Before a
 launch a <code>RayCast2D</code> on the ball shows, as dots, where it would go.</p>
-<pre>Vec2 motion = velocity;
-for (int bounces = 0; bounces &lt; 3 &amp;&amp; motion != Vec2{}; bounces++)
+<pre>Vector2 motion = velocity;
+for (int bounces = 0; bounces &lt; 3 &amp;&amp; motion != Vector2{}; bounces++)
 {
     const KinematicCollision2D c = moveAndCollide(motion);
     if (!c) break;

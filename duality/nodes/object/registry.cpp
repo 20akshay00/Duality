@@ -12,7 +12,7 @@ const char *propTypeName(PropType type)
     case PropType::Int:     return "int";
     case PropType::Bool:    return "bool";
     case PropType::Fx12:    return "fx12";
-    case PropType::Vec2:    return "Vec2";
+    case PropType::Vector2:    return "Vector2";
     case PropType::Angle:   return "angle";
     case PropType::Enum:    return "enum";
     case PropType::Texture: return "Texture";

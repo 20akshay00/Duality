@@ -131,7 +131,7 @@ struct TweenPool
         case Tween::ValueKind::Fx12:
             v.a = lerp(s.from.a, s.to.a);
             break;
-        case Tween::ValueKind::Vec2:
+        case Tween::ValueKind::Vector2:
             v.a = lerp(s.from.a, s.to.a);
             v.b = lerp(s.from.b, s.to.b);
             break;
@@ -154,7 +154,7 @@ struct TweenPool
         case PropType::Int:
         case PropType::Angle: { const int32_t x = v.a; p.set(node, &x); break; }
         case PropType::Fx12: { const fx12 x = fx12::fromRaw(v.a); p.set(node, &x); break; }
-        case PropType::Vec2: { const Vec2 x{fx12::fromRaw(v.a), fx12::fromRaw(v.b)}; p.set(node, &x); break; }
+        case PropType::Vector2: { const Vector2 x{fx12::fromRaw(v.a), fx12::fromRaw(v.b)}; p.set(node, &x); break; }
         case PropType::Color: { const Color x(uint16_t(v.a)); p.set(node, &x); break; }
         case PropType::Bool: { const bool x = v.a != 0; p.set(node, &x); break; }
         default: break;
@@ -167,7 +167,7 @@ struct TweenPool
         case PropType::Int:
         case PropType::Angle: { int32_t x = 0; p.get(node, &x); return {x, 0}; }
         case PropType::Fx12: { fx12 x; p.get(node, &x); return {x.raw(), 0}; }
-        case PropType::Vec2: { Vec2 x; p.get(node, &x); return {x.x.raw(), x.y.raw()}; }
+        case PropType::Vector2: { Vector2 x; p.get(node, &x); return {x.x.raw(), x.y.raw()}; }
         case PropType::Color: { Color x; p.get(node, &x); return {x.value, 0}; }
         case PropType::Bool: { bool x = false; p.get(node, &x); return {x, 0}; }
         default: return {};
@@ -305,7 +305,7 @@ Tween &Tween::addProperty(Node &target, const char *property, ValueKind kind, Tw
     {
     case ValueKind::Int: fits = p->type == PropType::Int || p->type == PropType::Angle; break;
     case ValueKind::Fx12: fits = p->type == PropType::Fx12; break;
-    case ValueKind::Vec2: fits = p->type == PropType::Vec2; break;
+    case ValueKind::Vector2: fits = p->type == PropType::Vector2; break;
     case ValueKind::Color: fits = p->type == PropType::Color; break;
     case ValueKind::Bool: fits = p->type == PropType::Bool; break;
     }

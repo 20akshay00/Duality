@@ -11,17 +11,17 @@
 namespace {
 
 bool near(fx12 a, fx12 b, int tolerance) { return (a - b).raw() <= tolerance && (b - a).raw() <= tolerance; }
-bool near(Vec2 a, Vec2 b, int tolerance) { return near(a.x, b.x, tolerance) && near(a.y, b.y, tolerance); }
+bool near(Vector2 a, Vector2 b, int tolerance) { return near(a.x, b.x, tolerance) && near(a.y, b.y, tolerance); }
 constexpr int PX = 4096 / 20; // positions: within 1/20 px
 
-void box(CollisionObject2D &o, Vec2 at, Vec2 half)
+void box(CollisionObject2D &o, Vector2 at, Vector2 half)
 {
     o.shape = CollisionShape::Rect;
     o.position = at;
     o.halfSize = half;
 }
 
-void ball(CollisionObject2D &o, Vec2 at, fx12 radius)
+void ball(CollisionObject2D &o, Vector2 at, fx12 radius)
 {
     o.shape = CollisionShape::Circle;
     o.position = at;
@@ -44,14 +44,14 @@ TEST(move_and_collide_stops_at_a_wall)
 
     KinematicCollision2D c = b.moveAndCollide({100, 0});
     CHECK(c && c.collider == &wall);
-    CHECK(c.normal == (Vec2{-1, 0}));
+    CHECK(c.normal == (Vector2{-1, 0}));
     CHECK(near(b.position, {36, 0}, PX)); // the ball's edge at 40
     CHECK(near(c.travel + c.remainder, {100, 0}, 1));
     CHECK(near(c.position, {40, 0}, PX));
 
     // Bouncing: the velocity's part into the wall reverses.
-    CHECK((Vec2{3, 2}.bounce(c.normal)) == (Vec2{-3, 2}));
-    CHECK((Vec2{3, 2}.slide(c.normal)) == (Vec2{0, 2}));
+    CHECK((Vector2{3, 2}.bounce(c.normal)) == (Vector2{-3, 2}));
+    CHECK((Vector2{3, 2}.slide(c.normal)) == (Vector2{0, 2}));
 
     // Touching it now: moving away or along is free.
     CHECK(!b.moveAndCollide({-5, 0}, true));
@@ -73,10 +73,10 @@ TEST(test_only_moves_nothing_and_layers_filter)
     tree.setRoot(root);
 
     CHECK(!b.moveAndCollide({100, 0}, true));
-    CHECK(b.position == (Vec2{0, 0}));
+    CHECK(b.position == (Vector2{0, 0}));
     b.mask = 2;
     CHECK(b.moveAndCollide({100, 0}, true));
-    CHECK(b.position == (Vec2{0, 0}));
+    CHECK(b.position == (Vector2{0, 0}));
 }
 
 TEST(areas_dont_block_bodies)
@@ -91,7 +91,7 @@ TEST(areas_dont_block_bodies)
     SceneTree tree;
     tree.setRoot(root);
     CHECK(!b.moveAndCollide({100, 0}));
-    CHECK(b.position == (Vec2{100, 0}));
+    CHECK(b.position == (Vector2{100, 0}));
 }
 
 TEST(move_and_slide_lands_and_runs_along_a_floor)
@@ -109,9 +109,9 @@ TEST(move_and_slide_lands_and_runs_along_a_floor)
     b.velocity = {2, 8}; // falling and running
     CHECK(b.moveAndSlide());
     CHECK(b.isOnFloor() && !b.isOnWall() && !b.isOnCeiling());
-    CHECK(b.floorNormal() == (Vec2{0, -1}));
+    CHECK(b.floorNormal() == (Vector2{0, -1}));
     CHECK(near(b.position, {2, 6}, PX)); // the fall stops; the run carries on
-    CHECK(b.velocity == (Vec2{2, 0}));
+    CHECK(b.velocity == (Vector2{2, 0}));
     CHECK(b.slideCollisionCount() == 1 && b.slideCollision(0).collider == &floor);
 
     b.velocity.y += 1; // gravity, next frame: still on the floor, still running
@@ -166,11 +166,11 @@ TEST(a_ball_bounces_inside_a_box)
     SceneTree tree;
     tree.setRoot(root);
 
-    Vec2 v{fx12::fromRaw(5 * 4096 + 1234), fx12::fromRaw(3 * 4096 + 777)};
+    Vector2 v{fx12::fromRaw(5 * 4096 + 1234), fx12::fromRaw(3 * 4096 + 777)};
     int bounces = 0;
     for (int frame = 0; frame < 600; frame++)
     {
-        Vec2 motion = v;
+        Vector2 motion = v;
         for (int i = 0; i < 2; i++) // the rest of the motion after a bounce
             if (KinematicCollision2D c = b.moveAndCollide(motion))
             {
@@ -203,7 +203,7 @@ TEST(raycast_finds_the_nearest_and_respects_kinds)
 
     PhysicsHit hit = server.raycast({{0, 0}, {200, 0}});
     CHECK(hit && hit.collider == &near1);
-    CHECK(near(hit.point, {40, 0}, PX) && hit.normal == (Vec2{-1, 0}));
+    CHECK(near(hit.point, {40, 0}, PX) && hit.normal == (Vector2{-1, 0}));
 
     RayQuery withAreas{{0, 0}, {200, 0}};
     withAreas.areas = true;
@@ -232,7 +232,7 @@ TEST(raycast2d_follows_its_node)
 
     CHECK(ray.isColliding() && ray.collider() == &wall);
     CHECK(near(ray.collisionPoint(), {10, 70}, PX));
-    CHECK(ray.collisionNormal() == (Vec2{0, -1}));
+    CHECK(ray.collisionNormal() == (Vector2{0, -1}));
 
     ray.rotation = -8192; // a quarter turn anticlockwise: now pointing right, at nothing
     CHECK(ray.isColliding());  // kept for this frame...

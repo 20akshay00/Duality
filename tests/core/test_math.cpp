@@ -65,7 +65,7 @@ TEST(vector_length_matches_sqrt)
     int worst = 0;
     for (int i = 0; i < 10000; i++)
     {
-        Vec2 v{fx12::fromRaw(rng.range(-4000000, 4000000)), fx12::fromRaw(rng.range(-4000000, 4000000))};
+        Vector2 v{fx12::fromRaw(rng.range(-4000000, 4000000)), fx12::fromRaw(rng.range(-4000000, 4000000))};
         double x = v.x.raw() / 4096.0, y = v.y.raw() / 4096.0;
         worst = std::max(worst, rawError(v.length(), std::sqrt(x * x + y * y)));
     }
@@ -74,7 +74,7 @@ TEST(vector_length_matches_sqrt)
 
 TEST(length_squared_overflow_panics)
 {
-    Vec2 big{800, 0}; // 800^2 = 640000 > fx12 max (~524288)
+    Vector2 big{800, 0}; // 800^2 = 640000 > fx12 max (~524288)
     CHECK_PANICS(big.lengthSquared());
     CHECK(big.length() == 800); // length() works in 64 bits, so it's fine
 }
@@ -92,8 +92,8 @@ TEST(inverse_undoes_transform)
         int angle = rng.range(0, 32767);
         fx12 scale = fx12::fromRaw(rng.range(2048, 8192)); // 0.5x .. 2x
         Transform2D t = Transform2D::fromTRS({rng.range(-200, 200), rng.range(-200, 200)}, angle, {scale, scale});
-        Vec2 p{rng.range(-100, 100), rng.range(-100, 100)};
-        Vec2 back = t.inverse() * (t * p);
+        Vector2 p{rng.range(-100, 100), rng.range(-100, 100)};
+        Vector2 back = t.inverse() * (t * p);
         worst = std::max({worst, std::abs((back.x - p.x).raw()), std::abs((back.y - p.y).raw())});
     }
     CHECK(worst <= 4096 / 8);

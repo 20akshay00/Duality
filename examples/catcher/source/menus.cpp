@@ -57,13 +57,13 @@ public:
         else
             record->setText(save::available() ? "" : "(no SD card: scores aren't saved)");
 
-        const Vec2 place = logo->position;
+        const Vector2 place = logo->position;
         logo->position.y = -40;
         createTween().tweenProperty(*logo, "position", place, 50).setTrans(Trans::Bounce).setEase(Ease::Out);
 
-        const Vec2 top = apple->position;
+        const Vector2 top = apple->position;
         Tween &bob = createTween().setLoops().setTrans(Trans::Sine).setEase(Ease::InOut);
-        bob.tweenProperty(*apple, "position", top + Vec2{0, -4}, 40);
+        bob.tweenProperty(*apple, "position", top + Vector2{0, -4}, 40);
         bob.tweenProperty(*apple, "position", top, 40);
     }
 

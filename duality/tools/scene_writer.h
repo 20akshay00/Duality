@@ -12,12 +12,12 @@
 //     int root = w.addNode("Node2D", "demo");
 //     int sun  = w.addNode("Sprite2D", "sun", root);
 //     w.setTexture(sun, "texture", "arrow");
-//     w.setVec2(sun, "position", Vec2{128, 96});
+//     w.setVec2(sun, "position", Vector2{128, 96});
 //     std::vector<uint8_t> bytes = w.bytes();
 
 #pragma once
 
-#include "duality/core/math/vec2.h"
+#include "duality/core/math/vector2.h"
 
 #include <cstdint>
 #include <string>
@@ -33,7 +33,7 @@ public:
     void setInt(int node, const char *property, int32_t value);
     void setBool(int node, const char *property, bool value);
     void setFx12(int node, const char *property, fx12 value);
-    void setVec2(int node, const char *property, Vec2 value);
+    void setVec2(int node, const char *property, Vector2 value);
     void setAngle(int node, const char *property, int32_t binaryAngle); // 32768 = one turn
     void setEnum(int node, const char *property, int32_t value);
     void setTexture(int node, const char *property, const char *textureName);

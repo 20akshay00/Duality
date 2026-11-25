@@ -138,7 +138,7 @@ void Renderer::buildScreen(Screen screen, const ScreenLayout &layout, ScreenStat
             continue; // not uploaded on this screen (shouldn't happen while in the tree)
 
         int w = sprite.texture()->width(), h = sprite.texture()->height();
-        Vec2 centre = sprite.globalTransform().origin;
+        Vector2 centre = sprite.globalTransform().origin;
         int cx = centre.x.roundToInt();
         int cy = centre.y.roundToInt() - worldTop; // world -> screen
 
@@ -227,7 +227,7 @@ void Renderer::buildImages(Screen screen, const ScreenLayout &layout, ScreenStat
             const Background2D &b = *backgrounds_[i];
             if (int(b.layer) != layer || !includes(b.screens(), screen) || !b.texture()->tiles(screen).valid())
                 continue;
-            const Vec2 corner = b.globalTransform().origin;
+            const Vector2 corner = b.globalTransform().origin;
             const int x = corner.x.roundToInt(), y = corner.y.roundToInt() - layout.worldTop[s];
             if (x >= layout.width || y >= layout.height || x + b.texture()->width() <= 0 ||
                 y + b.texture()->height() <= 0)
@@ -247,7 +247,7 @@ void Renderer::buildImages(Screen screen, const ScreenLayout &layout, ScreenStat
                 const Keyboard &k = *keyboards_[i];
                 if (int(k.layer) != layer)
                     continue;
-                const Vec2 corner = k.globalPosition() - k.size / 2;
+                const Vector2 corner = k.globalPosition() - k.size / 2;
                 keyboard = &k;
                 ix = corner.x.roundToInt();
                 iy = corner.y.roundToInt() - layout.worldTop[s];

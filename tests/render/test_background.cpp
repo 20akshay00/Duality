@@ -64,7 +64,7 @@ struct Scene
         host_platform::reset();
         tree.setRoot(root);
     }
-    Background2D &add(Background2D &b, Texture &t, Vec2 position, ImageLayer layer = ImageLayer::Front,
+    Background2D &add(Background2D &b, Texture &t, Vector2 position, ImageLayer layer = ImageLayer::Front,
                       Screens screens = Screens::Top)
     {
         b.setTexture(&t);

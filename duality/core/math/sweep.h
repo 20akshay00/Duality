@@ -19,19 +19,19 @@
 
 #pragma once
 
-#include "duality/core/math/vec2.h"
+#include "duality/core/math/vector2.h"
 
 struct RoundedBox
 {
-    Vec2 centre;
-    Vec2 half;   // >= 0
+    Vector2 centre;
+    Vector2 half;   // >= 0
     fx12 radius; // >= 0
 };
 
 struct SweepHit
 {
     fx12 t;      // 0..1: the fraction of the motion before contact
-    Vec2 normal; // the box's outward unit normal where it was touched
+    Vector2 normal; // the box's outward unit normal where it was touched
 };
 
 enum class SweepStart : uint8_t
@@ -41,4 +41,4 @@ enum class SweepStart : uint8_t
 };
 
 // Does `from + t * motion`, 0 <= t <= 1, touch the box? Fills `hit` if so.
-bool sweepPoint(Vec2 from, Vec2 motion, const RoundedBox &box, SweepHit &hit, SweepStart start = SweepStart::Block);
+bool sweepPoint(Vector2 from, Vector2 motion, const RoundedBox &box, SweepHit &hit, SweepStart start = SweepStart::Block);

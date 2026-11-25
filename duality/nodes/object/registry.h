@@ -33,7 +33,7 @@
 // the type's property, signal and method tables at compile time.
 //
 // A property's type is deduced from the member (or the getter's return type):
-//     int -> Int, bool -> Bool, fx12 -> Fx12, Vec2 -> Vec2, Texture* -> Texture,
+//     int -> Int, bool -> Bool, fx12 -> Fx12, Vector2 -> Vector2, Texture* -> Texture,
 //     const SceneData* -> Scene, an enum with DL_ENUM -> Enum, const char* -> String,
 //     Color -> Color, const Font* -> Font, const SoundEntry* -> Sound.  DL_ANGLE(member) marks an int as an angle.
 // Setters run their side effects (Sprite2D::setTexture acquires VRAM), so a
@@ -48,7 +48,7 @@
 
 #include "duality/core/color.h"
 #include "duality/core/hash.h"
-#include "duality/core/math/vec2.h"
+#include "duality/core/math/vector2.h"
 #include "duality/nodes/object/signal.h"
 
 #include <array>
@@ -72,7 +72,7 @@ enum class PropType : uint8_t
     Int,
     Bool,
     Fx12,
-    Vec2,
+    Vector2,
     Angle,   // an int in binary radians (32768 = one turn); scene files write degrees
     Enum,
     Texture,  // a Texture*, written by texture name in scene files
@@ -116,7 +116,7 @@ struct EnumInfo
 };
 
 // One property. Values cross this interface as a fixed C++ type per PropType:
-//     Int, Angle, Enum: int32_t    Bool: bool    Fx12: fx12    Vec2: Vec2
+//     Int, Angle, Enum: int32_t    Bool: bool    Fx12: fx12    Vector2: Vector2
 //     Texture: Texture*            NodePath: const char* (the path)
 //     Scene: const SceneData*      String: const char*     Color: Color
 //     Font: const Font*            Sound: const SoundEntry*
@@ -228,8 +228,8 @@ constexpr PropType propTypeOf()
         return PropType::Int;
     else if constexpr (std::is_same_v<V, fx12>)
         return PropType::Fx12;
-    else if constexpr (std::is_same_v<V, Vec2>)
-        return PropType::Vec2;
+    else if constexpr (std::is_same_v<V, Vector2>)
+        return PropType::Vector2;
     else if constexpr (std::is_same_v<V, Texture *>)
         return PropType::Texture;
     else if constexpr (std::is_same_v<V, const SceneData *>)

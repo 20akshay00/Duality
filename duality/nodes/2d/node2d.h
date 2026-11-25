@@ -22,15 +22,15 @@ class Node2D : public Node
     DL_NODE(Node2D, Node)
 
 public:
-    Vec2 position;
+    Vector2 position;
     int rotation = 0;  // binary radians: 32768 = full turn, clockwise on screen
-    Vec2 scale{1, 1};  // negative = flipped
+    Vector2 scale{1, 1};  // negative = flipped
     bool visible = true;
 
     constexpr Transform2D localTransform() const { return Transform2D::fromTRS(position, rotation, scale); }
 
     const Transform2D &globalTransform() const { return globalTransform_; }
-    Vec2 globalPosition() const { return globalTransform_.origin; }
+    Vector2 globalPosition() const { return globalTransform_.origin; }
     bool isVisibleInTree() const { return visibleInTree_; }
     // The nearest Node2D ancestor's global transform (identity without one): with
     // localTransform(), where this node is now, even if it moved during this frame.

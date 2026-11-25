@@ -341,7 +341,7 @@ void Catcher::onMissed(Fruit &)
         gameOver->visible = true;
         // The playfield darkens (labels aren't dimmed: Layers::Game) while the lines
         // drop in from higher up and bounce into place.
-        const Vec2 place = gameOver->position;
+        const Vector2 place = gameOver->position;
         gameOver->position.y -= 48;
         Tween &t = createTween().setParallel();
         t.tweenMethod<&Catcher::setDim>(this, 0, DIM_LEVEL, DIM_FRAMES);

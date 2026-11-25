@@ -22,7 +22,7 @@ DL_TYPE(Area2D, DL_SIGNAL(areaEntered), DL_SIGNAL(areaExited), DL_SIGNAL(bodyEnt
 CollisionObject2D::WorldShape CollisionObject2D::computeWorldShape() const
 {
     // Scale: this node's and its Node2D ancestors' (rotation is ignored).
-    Vec2 s = scale;
+    Vector2 s = scale;
     for (const Node *n = parent(); n; n = n->parent())
         if (const Node2D *n2 = n->as<Node2D>())
             s = {s.x * n2->scale.x, s.y * n2->scale.y};

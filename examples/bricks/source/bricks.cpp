@@ -156,8 +156,8 @@ public:
             return aimAndWait();
 
         // The motion of one frame; after a bounce, the rest of it in the new direction.
-        Vec2 motion = velocity;
-        for (int bounces = 0; bounces < 3 && motion != Vec2{}; bounces++)
+        Vector2 motion = velocity;
+        for (int bounces = 0; bounces < 3 && motion != Vector2{}; bounces++)
         {
             const KinematicCollision2D c = moveAndCollide(motion);
             if (!c)
@@ -178,10 +178,10 @@ private:
     bool waiting_ = true;
     int angle_ = 1024; // binary radians (32768 = full turn) from straight up; clockwise
 
-    static Vec2 direction(int angle) { return Vec2{0, -1}.rotated(angle); }
+    static Vector2 direction(int angle) { return Vector2{0, -1}.rotated(angle); }
 
     // Off the paddle: straight up at its middle, up to 60 degrees at its ends.
-    Vec2 offPaddle() const
+    Vector2 offPaddle() const
     {
         fx12 offset = (position.x - paddle->position.x) / paddle->halfSize.x; // -1..1
         offset = offset < -1 ? fx12(-1) : offset > 1 ? fx12(1) : offset;
@@ -197,12 +197,12 @@ private:
         if (input::held("aim_right"))
             angle_ += 128;
         angle_ = angle_ < -6372 ? -6372 : angle_ > 6372 ? 6372 : angle_; // 6372 = 70 degrees
-        const Vec2 dir = direction(angle_);
+        const Vector2 dir = direction(angle_);
 
         // The ray: from the ball to 450 px ahead; the dots run to what it hits.
         aim->targetPosition = dir * 450;
         aim->forceRaycastUpdate();
-        const Vec2 end = aim->isColliding() ? aim->collisionPoint() - position : dir * 450;
+        const Vector2 end = aim->isColliding() ? aim->collisionPoint() - position : dir * 450;
         int i = 0, count = 0;
         for ([[maybe_unused]] Node &n : dots->children())
             count++;

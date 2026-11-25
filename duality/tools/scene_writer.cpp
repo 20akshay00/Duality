@@ -63,7 +63,7 @@ void SceneWriter::setFx12(int node, const char *p, fx12 v) { add(node, p, le32(v
 void SceneWriter::setAngle(int node, const char *p, int32_t a) { add(node, p, le32(a)); }
 void SceneWriter::setEnum(int node, const char *p, int32_t v) { add(node, p, le32(v)); }
 
-void SceneWriter::setVec2(int node, const char *p, Vec2 v)
+void SceneWriter::setVec2(int node, const char *p, Vector2 v)
 {
     std::vector<uint8_t> out = le32(v.x.raw());
     put32(out, uint32_t(v.y.raw()));

@@ -28,7 +28,7 @@
 
 #pragma once
 
-#include "duality/core/math/vec2.h"
+#include "duality/core/math/vector2.h"
 #include "duality/nodes/2d/node2d.h"
 #include "duality/nodes/object/signal.h"
 
@@ -51,7 +51,7 @@ class Control : public Node2D
     DL_NODE(Control, Node2D)
 
 public:
-    Vec2 size;
+    Vector2 size;
     FocusMode focusMode = FocusMode::None;
     bool autofocus = false;
 
@@ -65,8 +65,8 @@ public:
     bool hasFocus() const;
 
     // The box in world space, as of the last propagate().
-    bool hasPoint(Vec2 world) const;
-    Vec2 centre() const { return globalPosition(); }
+    bool hasPoint(Vector2 world) const;
+    Vector2 centre() const { return globalPosition(); }
 
 protected:
     void engineEnterTree() override;
@@ -74,12 +74,12 @@ protected:
 
     // For GUI node types (Button), called by the GUI pass:
     virtual void engineFocusChanged(bool /*focused*/, bool /*byNavigation*/) {} // byNavigation: the d-pad moved it
-    virtual void engineTouchPressed(Vec2 /*at*/) {}                // the stylus came down on it (world point)
-    virtual void engineTouchReleased(Vec2 /*at*/, bool /*inside*/) {} // and lifted (inside: still in its box)
+    virtual void engineTouchPressed(Vector2 /*at*/) {}                // the stylus came down on it (world point)
+    virtual void engineTouchReleased(Vector2 /*at*/, bool /*inside*/) {} // and lifted (inside: still in its box)
     virtual void engineAccept() {}                                  // ui_accept while focused
     // A d-pad direction while focused; true if the control used it (a Keyboard moves
     // between its keys), false to let the GUI move the focus to the next control.
-    virtual bool engineNavigate(Vec2 /*direction*/) { return false; }
+    virtual bool engineNavigate(Vector2 /*direction*/) { return false; }
 
 private:
     friend class GuiInput;

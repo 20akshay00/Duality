@@ -19,7 +19,7 @@ Transition Transition::make(Kind kind, int frames, Fade to)
     return t;
 }
 
-Transition Transition::iris(int frames, Vec2 centre, Fade to)
+Transition Transition::iris(int frames, Vector2 centre, Fade to)
 {
     Transition t = make(Kind::Iris, frames, to);
     t.centreX = int16_t(centre.x.toInt());

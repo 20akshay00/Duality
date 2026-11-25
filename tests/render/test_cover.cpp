@@ -47,7 +47,7 @@ TEST(cover_runs_use_the_window_register_format)
 
 TEST(cover_iris_closes_on_its_centre_across_both_screens)
 {
-    const Transition t = Transition::iris(10, Vec2{128, 96}); // the top screen's centre
+    const Transition t = Transition::iris(10, Vector2{128, 96}); // the top screen's centre
     // Open: nothing covered anywhere.
     for (Screen s : {Screen::Top, Screen::Bottom})
         for (uint32_t line : table(t, 0, s).lines)
