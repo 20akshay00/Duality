@@ -1,0 +1,81 @@
+// The console itself: the date and time, its owner's settings, and sleeping when
+// the lid closes (Godot's Time and OS singletons, the parts a DS has).
+//
+//     os::DateTime t = os::now();               // t.hour, t.weekday, ...
+//     if (!*progress.name) copy(os::userName()) // the owner's name, from the console's settings
+//
+// DS / DSi: the real-time clock and the firmware's user settings. PC host: the
+// computer's clock, the account's name and the locale. The settings are read once,
+// at start-up (app::run), so these calls are plain lookups.
+//
+// The lid: on the frame it closes, every node's onPaused() runs (node.h); after that
+// frame the console sleeps until the lid opens, and then every node's onResumed()
+// runs. Sleep only starts between frames, so it never cuts a save in half. A game
+// that keeps running with the lid shut (music) calls os::setSleepOnLid(false); it
+// still gets onPaused() / onResumed(). PC host: F3 is the lid.
+
+#pragma once
+
+#include "duality/core/color.h"
+
+#include <cstdint>
+
+namespace os {
+
+struct DateTime
+{
+    int year = 2000;
+    int month = 1; // 1-12
+    int day = 1;   // 1-31
+    int hour = 0, minute = 0, second = 0;
+    int weekday = 6; // 0 = Sunday .. 6 = Saturday (1 January 2000 was a Saturday)
+};
+
+// The console's clock (the DS keeps no time zone: it is whatever its owner set).
+DateTime now();
+
+enum class Language : uint8_t
+{
+    Japanese, English, French, German, Italian, Spanish, Chinese, Korean,
+};
+
+struct Birthday
+{
+    int month = 0, day = 0; // 0 when unknown
+    bool known() const { return month != 0; }
+};
+
+// The owner's name (at most 10 characters). Accented Latin letters lose their
+// accents (the fonts are ASCII); "" when unset or when the name has other characters
+// (a Japanese name, say): fall back to a name of the game's own.
+const char *userName();
+Language language();
+Color favouriteColor(); // one of the 16 theme colours of the DS's settings
+Birthday birthday();
+
+// Sleep when the lid closes (the default), or keep running.
+void setSleepOnLid(bool sleep);
+bool sleepOnLid();
+
+// --- Engine-internal -----------------------------------------------------------
+
+constexpr int NAME_MAX = 10;
+
+// What the platform reads from the console's settings.
+struct Settings
+{
+    char name[NAME_MAX + 1] = ""; // already ASCII (see asciiFromUtf16 / asciiFromUtf8)
+    Language language = Language::English;
+    uint8_t theme = 11; // 0-15; 11 is blue
+    Birthday birthday;
+};
+
+void init(); // app::run, after platform::init: reads the settings
+
+// Name conversion for the platforms: ASCII, Latin-1 letters without their accents;
+// false (and "") if any other character appears. At most `capacity - 1` characters.
+bool asciiFromUtf16(const uint16_t *text, int length, char *out, int capacity);
+bool asciiFromUtf8(const char *text, char *out, int capacity);
+Color themeColor(int theme); // the DS settings' 16 colours
+
+} // namespace os

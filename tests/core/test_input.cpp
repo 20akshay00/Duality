@@ -119,3 +119,20 @@ TEST(full_action_table_panics)
     });
     input::resetActions();
 }
+
+TEST(lid_edges_last_one_frame_and_ignore_muting)
+{
+    input::update({});
+    input::RawInput closed;
+    closed.lidClosed = true;
+    input::setMuted(true); // a transition's "out" doesn't hide the lid
+    input::update(closed);
+    CHECK(input::lidClosed() && input::lidJustClosed() && !input::lidJustOpened());
+    input::update(closed);
+    CHECK(input::lidClosed() && !input::lidJustClosed());
+    input::update({});
+    CHECK(!input::lidClosed() && input::lidJustOpened());
+    input::update({});
+    CHECK(!input::lidJustOpened());
+    input::setMuted(false);
+}

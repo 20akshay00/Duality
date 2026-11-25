@@ -1088,6 +1088,48 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - **Steps:** 10a done; 10b custom art (Aseprite: tags for pages, slices for keys; converter checks),
   typing with the PC's keyboard.
 
+## Phase 11: the console (clock, settings, lid, log)
+
+> Designed and built 2026-11-25: the cheap "next" rows of the feature catalogue.
+
+- **`os::`** (`platform/os.h`; portable part `platform/os.cpp`, then one `os.cpp` per
+  platform): `now()` (date, time, weekday: the DS's real-time clock, which keeps no time
+  zone; PC: SDL's local time), `userName()`, `language()`, `favouriteColor()` (the 16
+  theme colours of the DS settings), `birthday()`. The settings are read once by
+  `os::init()` in `app::run`, after `platform::init`. On the DS, the ARM7 copies the
+  firmware's settings a frame or two after start, so `readSettings` waits (at most 10
+  frames) for the version byte. Names are UTF-16 on the DS and UTF-8 on the PC. Both are
+  turned into ASCII, because the fonts are ASCII: Latin-1 letters lose their accents,
+  and any other character makes the name `""`, so the game falls back to its own. The
+  PC host reads `DUALITY_USER_NAME`, then `USERNAME` / `USER`, with `SDL_getenv`.
+  Windows' `getenv` gives the ANSI code page, not UTF-8.
+- **The lid: the engine owns sleep.** libnds's ARM7 sleeps on its own a few frames after
+  the lid closes, whatever the ARM9 is doing; that could be in the middle of a save, and
+  the game is never told. So `platform::init` calls `disableSleep()`. The app loop then
+  handles the lid:
+  - on the frame the lid closes, `SceneTree::notifyLid` calls `onPaused()` on every
+    node, parents first, before the GUI pass;
+  - that frame runs to the end;
+  - unless `os::setSleepOnLid(false)`, `platform::sleepUntilLidOpens()` runs between
+    frames: on the DS, `systemSleep()` and then a wait for the lid to read open;
+  - on the next frame, `onResumed()` runs.
+
+  A save happens inside a frame and sleep only between frames, so a save is never cut.
+  The ARM9's `systemSleep()` goes straight to the ARM7's sleep handler, which doesn't
+  check `disableSleep` (checked in the libnds 1.25 disassembly). The input layer knows
+  the lid too: `input::lidClosed()`, `lidJustClosed()` and `lidJustOpened()`, which a
+  transition's mute doesn't hide. PC host: F3 is the lid; both screens go black, the
+  sound pauses, and nothing runs until F3 again.
+- **`debug::log(fmt, ...)`** (`core/debug.h`): one line to stderr. On the DS,
+  `consoleDebugInit(DebugDevice_NOCASH)` sends stderr to the no$gba debug port. melonDS
+  prints it in its log, which `run` shows in the terminal it was started from.
+- **Catcher:** the record's default name is the console owner's (when there's no save
+  and the name converts). The save result is logged with `debug::log`.
+- **Checked:** 242 PC tests. In the PC host: F3 closes and opens the lid; `DUALITY_USER_NAME`
+  "Hélène" comes out as "Helene". In melonDS: `debug::log` appears in its log, and the
+  firmware name ("melonDS") is read. **Not yet checked: sleep on a real DSi** (close the
+  lid mid-game; the game should resume where it was).
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.
@@ -1127,6 +1169,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 9a | Save data: `DL_SAVE` struct, record format with CRC-32, version rules, tmp/rename/backup sequence, PC backend | Tests on round trips, changed structs, a power cut after every step, corrupt files; a PC save loads. Done: 227 PC tests |
 | 9b | DS/DSi backend (`fatInitDefault`, `/data/NAME/`), no-storage path; Catcher's best score on its title | Best score survives a restart on PC, melonDS and a DSi; runs without an SD card. Done in melonDS (DLDI) and PC; DSi hardware to check |
 | 10a | On-screen keyboard: generated default, `Keyboard` node, Catcher's name entry | Typing by tap and d-pad on DS and PC. Done: 236 PC tests |
+| 11 | The console: `os::` clock and settings, lid (onPaused / onResumed, the engine sleeps), `debug::log` | Done: 242 PC tests; F3 lid in the PC host; log and firmware name in melonDS. Sleep on a DSi still to try |
 | 10b | Custom keyboard art (Aseprite tags and slices), PC keyboard typing | A custom keyboard from a test `.aseprite`; tests on the rules |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
 | later | Code hot reload (game code as a shared library in the PC host), `Camera2D`, tilemaps, 4bpp, scene instancing, handles | As needed |
@@ -1141,12 +1184,12 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
 | Area | Feature (BlocksDS API) | In duality | Recommendation |
 |---|---|---|---|
 | Input | Buttons, touch (`scanKeys`, `touchRead`) | Done: `input::`, actions, `Control` | — |
-| Input | Lid (`KEY_LID`; libnds sleeps a few frames after closing) | No | Next: paused / resumed notifications; no sleep during a store (TODO below) |
+| Input | Lid (`KEY_LID`; libnds sleeps a few frames after closing) | 11: `onPaused` / `onResumed`, `input::lidClosed` | Built: the engine sleeps between frames (`os::setSleepOnLid`) |
 | Input | Microphone (`soundMicRecord`; 12-bit DS, 16-bit DSi) | No | Later: a loudness level (TODO below) |
 | Input | DSi power button (`setPowerButtonCB`, ARM7 only; default: soft reset) | No | Later: a last chance to store a save; needs ARM7 code |
 | Input | Software keyboard (`keyboardDemoInit`, BG3 of the sub screen) | 10a: `Keyboard` | **Built (10a; 10b: custom art): our own `Keyboard` node**, [docs/keyboard.html](keyboard.html): one background image (keys on the tile grid; pages as maps; highlight as a palette swap), a default generated at run time, custom art as Aseprite with a slice per key. Same cost as libnds's, PC host too, a `Control` |
-| System | Clock (`time()`, `localtime`; RTC on the ARM7) | No | Next (cheap): `os::` date and time (daily events, "last played") |
-| System | Firmware settings (`readUserSettings`: name, birthday, language, favourite colour) | No | Next (cheap): default player name; language for later localisation |
+| System | Clock (`time()`, `localtime`; RTC on the ARM7) | 11: `os::now()` | Built |
+| System | Firmware settings (`readUserSettings`: name, birthday, language, favourite colour) | 11: `os::userName()` etc. | Built (Catcher's default name) |
 | System | Battery level (`getBatteryLevel`; DSi 15 levels), backlight (`systemSetBacklightLevel`) | No | Later: a battery icon if a game wants one |
 | System | DSi's 16 MB RAM (`isDSiMode`, `TWL_BSS`) | No | Later: larger scene memory and pools in DSi mode |
 | Video 2D | Sprites (4/8bpp, affine, double size, extended palettes) | Done | — |
@@ -1167,7 +1210,7 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
 | Network | Internet Wi-Fi (DSi: WPA2), TLS (Mbed TLS, libcurl) | No | Not planned (leaderboards at most) |
 | Camera | DSi cameras (`cameraInit`, 640x480, YUV) | No | Later, DSi only (TODO below) |
 | Speed | ITCM / DTCM placement, ARM instead of Thumb for hot code (`ITCM_FUNC`, `ARM_CODE`), `cpuStartTiming` | No | Engine-internal when profiling asks: the renderer's and label drawing's loops |
-| Debug | `fprintf(stderr)` to melonDS / no$gba (`consoleDebugInit`) | No | Next (cheap): `debug::log` on the DS, shown in melonDS's log; the PC host already prints |
+| Debug | `fprintf(stderr)` to melonDS / no$gba (`consoleDebugInit`) | 11: `debug::log` | Built |
 
 ### TODO: not yet designed
 
@@ -1200,10 +1243,8 @@ discussion before it's built.
   to expose, through the same per-frame `input::` queries and the platform layer:
   - **Microphone**: a level (loudness) for blowing / shouting games, maybe raw samples later.
     Shares the ARM7 with Maxmod; the PC host would read the default capture device (SDL3).
-  - **Lid**: closed / opened as events (Godot's application paused / resumed notifications),
-    and whether closing sleeps the console (libnds sleeps by default; a game may refuse while
-    saving, or pause its music itself).
-  - Not inputs, but readable the same way: the real-time clock (date and time), the battery
+  - ~~Lid~~: built in phase 11 (see above).
+  - Not inputs, but readable the same way: ~~the real-time clock~~ (phase 11), the battery
     level. DSi only: the two cameras (a separate, larger design).
 - **Scripting (measured 2026-11-24: Lua too slow for per-node logic).** A spike on the
   `spike/lua` branch (`spikes/lua/README.md`) ran Lua 5.5.1 in a DS build with one generic

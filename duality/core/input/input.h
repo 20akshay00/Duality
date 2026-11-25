@@ -84,6 +84,12 @@ struct Touch
 
 const Touch &touch();
 
+// The lid (not muted by transitions: it isn't a game input). The engine itself
+// reacts to it: onPaused() / onResumed() on every node, and sleep (platform/os.h).
+bool lidClosed();
+bool lidJustClosed(); // closed this frame
+bool lidJustOpened(); // opened this frame
+
 // --- Engine-internal -----------------------------------------------------------
 
 // What the platform reports each frame: the current state only, no edges.
@@ -92,6 +98,7 @@ struct RawInput
     uint32_t buttons = 0; // Button bits currently held
     bool touching = false;
     int touchX = 0, touchY = 0;
+    bool lidClosed = false;
 };
 
 void update(const RawInput &raw); // called once per frame by the app loop

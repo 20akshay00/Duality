@@ -60,6 +60,21 @@ struct Lock
 
 } // namespace
 
+namespace pc_audio {
+
+// The simulated lid's sleep (platform.cpp): the DS's sound stops while it sleeps.
+void setPaused(bool paused)
+{
+    if (!stream)
+        return;
+    if (paused)
+        SDL_PauseAudioStreamDevice(stream);
+    else
+        SDL_ResumeAudioStreamDevice(stream);
+}
+
+} // namespace pc_audio
+
 namespace platform {
 
 void initAudio(const uint8_t *bank, uint32_t)

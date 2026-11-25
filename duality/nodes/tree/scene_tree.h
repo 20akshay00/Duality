@@ -66,6 +66,10 @@ public:
     void changeScene(const char *name, const Transition &transition = {});
     void changeScene(const SceneData &scene, const Transition &transition = {});
     void applySceneChange(); // called by the app loop at the end of each frame
+
+    // onPaused() (lid closed) or onResumed() on every node, parents first; the app
+    // loop calls it before the GUI pass on the frame the lid changes.
+    void notifyLid(bool closed);
     bool hasPendingSceneChange() const { return pending_ != nullptr; }
 
     // The running transition: the app loop steps it once per frame after process()

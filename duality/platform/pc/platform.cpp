@@ -8,6 +8,7 @@
 //   scenes    scene files are watched and reloaded (scene_files.h); F5 restarts the
 //             running scene; problems are drawn over the top screen
 //   shapes    F2 shows collision shapes (green; yellow while overlapping)
+//   lid       F3 closes and opens a simulated lid (os.h: onPaused, sleep, onResumed)
 //
 // Only platform/pc includes SDL; the DS build, the tests and the converter skip
 // this folder.
@@ -35,6 +36,10 @@
 
 using input::Button;
 
+namespace pc_audio {
+void setPaused(bool paused); // audio.cpp
+}
+
 namespace {
 
 constexpr int SCREEN_W = SoftSpriteEngine::WIDTH, SCREEN_H = SoftSpriteEngine::HEIGHT;
@@ -54,6 +59,7 @@ struct Host
     uint64_t nextFrame = 0;  // when the next frame is due (ns)
     uint64_t frameStart = 0; // when this frame's work began (ns)
     bool showShapes = false; // F2
+    bool lidClosed = false;  // F3
 };
 
 Host &host()
@@ -214,6 +220,8 @@ void pollInput(input::RawInput &raw)
                 scene_files::reloadCurrent(); // restart the running scene (re-reading its file)
             if (event.key.scancode == SDL_SCANCODE_F2)
                 h.showShapes = !h.showShapes;
+            if (event.key.scancode == SDL_SCANCODE_F3)
+                h.lidClosed = !h.lidClosed;
         }
     }
     scene_files::poll(); // saved scene files reload (at the end of this frame)
@@ -229,7 +237,8 @@ void pollInput(input::RawInput &raw)
     SDL_MouseButtonFlags mouse = SDL_GetMouseState(&wx, &wy);
     SDL_RenderCoordinatesFromWindow(h.renderer, wx, wy, &x, &y); // window -> DS pixels
     y -= SCREEN_H + GAP;
-    raw.touching = (mouse & SDL_BUTTON_LMASK) && x >= 0 && x < SCREEN_W && y >= 0 && y < SCREEN_H;
+    raw.lidClosed = h.lidClosed;
+    raw.touching = !h.lidClosed && (mouse & SDL_BUTTON_LMASK) && x >= 0 && x < SCREEN_W && y >= 0 && y < SCREEN_H;
     if (raw.touching)
     {
         raw.touchX = int(x);
@@ -291,6 +300,29 @@ int frameTimePercent()
 {
     // PC time, not DS time: says nothing about performance on the DS.
     return int((SDL_GetTicksNS() - host().frameStart) * 100 / FRAME_NS);
+}
+
+void sleepUntilLidOpens()
+{
+    // Like the DS asleep: both screens dark, no sound, nothing runs, until F3.
+    Host &h = host();
+    pc_audio::setPaused(true);
+    while (h.lidClosed)
+    {
+        SDL_SetRenderDrawColor(h.renderer, 0, 0, 0, 255);
+        SDL_RenderClear(h.renderer);
+        SDL_RenderPresent(h.renderer);
+        SDL_Event event;
+        if (!SDL_WaitEvent(&event))
+            continue;
+        if (event.type == SDL_EVENT_QUIT ||
+            (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_ESCAPE))
+            quit();
+        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && event.key.scancode == SDL_SCANCODE_F3)
+            h.lidClosed = false;
+    }
+    pc_audio::setPaused(false);
+    h.nextFrame = h.frameStart = SDL_GetTicksNS(); // count frames from now, not from before
 }
 
 void present(const DisplayState &state)

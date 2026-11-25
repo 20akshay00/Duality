@@ -16,6 +16,7 @@ uint32_t heldBefore_ = 0; // last frame's held_: an action's edges compare its b
 Touch touch_;
 Touch mutedTouch_; // what touch() returns while muted: touch_ without its flags
 bool muted_ = false;
+bool lid_ = false, lidBefore_ = false;
 
 struct ActionEntry
 {
@@ -131,6 +132,10 @@ const Touch &touch()
     return mutedTouch_;
 }
 
+bool lidClosed() { return lid_; }
+bool lidJustClosed() { return lid_ && !lidBefore_; }
+bool lidJustOpened() { return !lid_ && lidBefore_; }
+
 void setMuted(bool muted) { muted_ = muted; }
 bool muted() { return muted_; }
 
@@ -141,6 +146,8 @@ void update(const RawInput &raw)
     released_ = held_ & ~raw.buttons;
     heldBefore_ = held_;
     held_ = raw.buttons;
+    lidBefore_ = lid_;
+    lid_ = raw.lidClosed;
 
     bool wasTouching = touch_.held;
     touch_.held = raw.touching;

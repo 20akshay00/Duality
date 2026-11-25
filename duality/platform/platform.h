@@ -9,6 +9,7 @@
 
 #include "duality/core/input/input.h"
 #include "duality/platform/display_state.h"
+#include "duality/platform/os.h"
 
 #include <cstdint>
 
@@ -102,6 +103,15 @@ int readFile(const char *name, uint8_t *out, int capacity);
 bool writeFile(const char *name, const uint8_t *data, int size);
 bool renameFile(const char *from, const char *to); // `to` must not exist (FAT's rule)
 bool removeFile(const char *name);                 // true if it's gone, or never was
+
+// The console (os.h). readSettings fills what it knows (DS: the firmware's user
+// settings, waiting the frame or two the ARM7 takes to read them; PC: the account's
+// name and the locale) and leaves the rest. localTime is the clock now.
+void readSettings(os::Settings &out);
+os::DateTime localTime();
+// Sleep until the lid opens (DS: the console's sleep mode; PC host: until F3 opens
+// the simulated lid, with the sound paused). Called between frames.
+void sleepUntilLidOpens();
 
 // Write `state` into the hardware's RAM copies, wait for the start of the
 // next VBlank, then copy them into the hardware. Background maps are copied

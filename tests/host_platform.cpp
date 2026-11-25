@@ -40,6 +40,11 @@ Storage storage_;
 
 Counters &counters() { return counters_; }
 Storage &storage() { return storage_; }
+Console &console()
+{
+    static Console c;
+    return c;
+}
 void reset()
 {
     counters_ = {};
@@ -120,6 +125,10 @@ int frameTimePercent() { return 0; }
 uint32_t ticks() { return 0; }
 uint32_t ticksToMicros(uint32_t t) { return t; }
 void present(const DisplayState &) {}
+
+void readSettings(os::Settings &out) { out = host_platform::console().settings; }
+os::DateTime localTime() { return host_platform::console().time; }
+void sleepUntilLidOpens() { host_platform::console().sleeps++; }
 
 // Save storage: host_platform::storage().
 namespace {

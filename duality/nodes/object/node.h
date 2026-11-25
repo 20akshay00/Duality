@@ -66,6 +66,12 @@ public:
     virtual void ready() {}       // once, the first time; children before parents
     virtual void process() {}     // every frame; parents before children
     virtual void onExitTree() {}  // every time it leaves the tree; children before parents
+    // The lid (platform/os.h): onPaused() on the frame it closes, before process();
+    // the console then sleeps until it opens, and onResumed() runs on the frame after.
+    // Every node in the tree, parents first (Godot's application paused / resumed
+    // notifications).
+    virtual void onPaused() {}
+    virtual void onResumed() {}
 
     // --- Type (see registry.h) ----------------------------------------------------
 

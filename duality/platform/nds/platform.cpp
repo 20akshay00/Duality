@@ -341,6 +341,8 @@ void init()
     oamWindowEnable(&oamSub, WINDOW_OUT);
     lcdMainOnTop();
     cpuStartTiming(2); // timers 2 and 3, cascaded into a 32-bit counter (platform::ticks)
+    disableSleep();    // the engine sleeps when the lid closes, between frames (os.cpp)
+    consoleDebugInit(DebugDevice_NOCASH); // stderr (debug::log) to the emulator's log
 }
 
 const ScreenLayout &screenLayout() { return LAYOUT; }
@@ -352,6 +354,7 @@ void pollInput(input::RawInput &raw)
 
     raw.buttons = keys & BUTTON_BITS;
     raw.touching = keys & KEY_TOUCH;
+    raw.lidClosed = keys & KEY_LID;
     if (raw.touching)
     {
         touchPosition t;

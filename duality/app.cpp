@@ -3,6 +3,7 @@
 #include "duality/audio/audio.h"
 #include "duality/core/assert.h"
 #include "duality/core/input/input.h"
+#include "duality/platform/os.h"
 #include "duality/platform/platform.h"
 #include "duality/render/debug_text.h"
 #include "duality/render/screen_effects.h"
@@ -22,6 +23,7 @@ int cpuPercent_ = 0;
 void start()
 {
     platform::init();   // hardware first: textures upload as sprites enter the tree
+    os::init();         // the console's settings (the owner's name, language)
     audio::init();      // the soundbank to Maxmod (if the game has sounds)
     debug_text::init(); // the debug font's tiles
     registry::verify(); // duplicate type/property/texture IDs stop here, with names
@@ -34,6 +36,8 @@ void start()
         input::RawInput raw;
         platform::pollInput(raw);
         input::update(raw);
+        if (input::lidJustClosed() || input::lidJustOpened())
+            tree_.notifyLid(input::lidClosed()); // onPaused / onResumed
 
         tree_.gui().update(tree_.root(), platform::screenLayout()); // focus, taps, ui_accept: Button::pressed
         tree_.process();
@@ -55,6 +59,10 @@ void start()
             screen::reset();
         tree_.applySceneChange();
         frames_++;
+        // The lid closed this frame: every node has had onPaused() and a frame to
+        // act on it. Sleep now, between frames, so no save is cut in half.
+        if (input::lidJustClosed() && os::sleepOnLid())
+            platform::sleepUntilLidOpens();
     }
 }
 

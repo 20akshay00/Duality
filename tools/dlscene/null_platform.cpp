@@ -59,6 +59,9 @@ int frameTimePercent() { return 0; }
 uint32_t ticks() { return 0; }
 uint32_t ticksToMicros(uint32_t t) { return t; }
 void present(const DisplayState &) {}
+void readSettings(os::Settings &) {}
+os::DateTime localTime() { return {}; }
+void sleepUntilLidOpens() {}
 bool storageAvailable() { return false; }
 int readFile(const char *, uint8_t *, int) { return -1; }
 bool writeFile(const char *, const uint8_t *, int) { return false; }

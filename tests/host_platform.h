@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "duality/platform/os.h"
+
 #include <cstdint>
 #include <map>
 #include <string>
@@ -40,5 +42,15 @@ struct Storage
     void powerOn() { powerOff = false; opsLeft = -1; }
 };
 Storage &storage();
+
+// The fake console: the settings readSettings reports, the clock, and how often
+// the engine asked to sleep.
+struct Console
+{
+    os::Settings settings;
+    os::DateTime time;
+    int sleeps = 0;
+};
+Console &console();
 
 } // namespace host_platform

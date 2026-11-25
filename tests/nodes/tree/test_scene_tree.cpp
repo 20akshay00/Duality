@@ -152,3 +152,31 @@ TEST(root_with_a_parent_panics)
     SceneTree tree;
     CHECK_PANICS(tree.setRoot(child));
 }
+
+namespace {
+struct Sleeper : Node
+{
+    std::string name;
+    Log *log;
+    Sleeper(std::string n, Log &l) : name(std::move(n)), log(&l) {}
+    void onPaused() override { log->push_back(name + " paused"); }
+    void onResumed() override { log->push_back(name + " resumed"); }
+};
+} // namespace
+
+TEST(lid_notifies_every_node_parents_first)
+{
+    Log log;
+    Sleeper root("r", log), a("a", log), a1("a1", log), b("b", log);
+    root.addChild(a);
+    a.addChild(a1);
+    root.addChild(b);
+
+    SceneTree tree;
+    tree.setRoot(root);
+    tree.notifyLid(true);
+    CHECK((log == Log{"r paused", "a paused", "a1 paused", "b paused"}));
+    log.clear();
+    tree.notifyLid(false);
+    CHECK((log == Log{"r resumed", "a resumed", "a1 resumed", "b resumed"}));
+}

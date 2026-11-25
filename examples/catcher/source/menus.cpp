@@ -9,6 +9,7 @@
 // across. B (ui_cancel) also leaves the credits.
 
 #include "duality/app.h"
+#include "duality/core/debug.h"
 #include "duality/core/input/input.h"
 #include "duality/nodes/2d/label.h"
 #include "duality/nodes/2d/node2d.h"
@@ -17,6 +18,7 @@
 #include "duality/nodes/gui/keyboard.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/tween.h"
+#include "duality/platform/os.h"
 
 #include "source/look.h"
 #include "source/progress.h"
@@ -42,8 +44,13 @@ public:
         if (!loaded)
         {
             const save::Result r = save::load(progress);
-            std::printf("catcher: save %s\n", save::resultName(r));
+            debug::log("catcher: save %s, owner \"%s\"", save::resultName(r), os::userName());
             loaded = true;
+            // No save yet: the record goes to the console's owner (os.h; "" for a
+            // name the fonts can't show, and then "PLAYER" stays). The format is
+            // a precision, not "%s": the compiler then knows the copy can't overflow.
+            if (r != save::Result::Loaded && r != save::Result::Recovered && *os::userName())
+                std::snprintf(progress.name, sizeof progress.name, "%.12s", os::userName());
         }
         if (progress.games > 0)
             record->format("Best %d by %s   Games %d", progress.best, progress.name, progress.games);

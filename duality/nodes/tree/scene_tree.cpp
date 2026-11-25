@@ -126,6 +126,26 @@ void SceneTree::process()
     }
 }
 
+void SceneTree::notifyLid(bool closed)
+{
+    if (!root_)
+        return;
+    // As process(): a list first, since a handler may add or remove nodes.
+    frameMemory_.reset();
+    nodeCount_ = countNodes(*root_);
+    Node **list = frameMemory_.allocArray<Node *>(nodeCount_);
+    size_t next = 0;
+    listNodes(*root_, list, next);
+    for (size_t i = 0; i < nodeCount_; i++)
+        if (list[i]->tree_ == this)
+        {
+            if (closed)
+                list[i]->onPaused();
+            else
+                list[i]->onResumed();
+        }
+}
+
 size_t SceneTree::countNodes(const Node &node)
 {
     size_t count = 1;

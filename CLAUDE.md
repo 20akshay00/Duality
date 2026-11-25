@@ -14,8 +14,9 @@ the same change when a decision changes. It holds the layout, the decisions tabl
 |---|---|
 | Build an example / game | `build` in its folder (e.g. `examples\node_tree\build.cmd`); `build clean` |
 | Build and run in melonDS | `run` in its folder; `run level3` starts in another scene; `run desmume` for DeSmuME. Saves need melonDS's DLDI SD image enabled (docs/save-data.html) |
-| PC host (SDL window) | `build pc` / `run pc` (`run pc level3`); exe in `build/pc/`. Saving a scene file reloads it; F5 restarts the scene; F2 shows collision shapes |
+| PC host (SDL window) | `build pc` / `run pc` (`run pc level3`); exe in `build/pc/`. Saving a scene file reloads it; F5 restarts the scene; F2 shows collision shapes; F3 closes / opens the lid |
 | Debug the PC host | Open the `duality` folder in VS Code, F5 (`.vscode/launch.json`): builds `build pc DEBUG=1` (-O0) and runs gdb; stops at breakpoints, `core::panic`, crashes and UBSan traps |
+| Log a line | `debug::log("x %d", x)`: the PC host's terminal; on the DS, melonDS's log (in the terminal `run` was started from) |
 | Measure code | `platform::ticks()` before and after, `platform::ticksToMicros(difference)`; show with `debug::printAt` |
 | Run-time unit tests (PC) | `tools\test.cmd` (incremental, via `tools/test.mk`) |
 
@@ -79,6 +80,9 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   (`input::pressed("jump")`, the game's `input.json`; built-in `ui_*`), not raw buttons.
 - **Text entry is the `Keyboard` node** (`nodes/gui/keyboard.h`, docs/keyboard.html): one generated
   image on the bottom screen, not libnds's keyboard.
+- **The console is `os::`** (`platform/os.h`): clock, the owner's name / language / colour,
+  `setSleepOnLid`. The lid is the engine's: nodes get `onPaused()` / `onResumed()`, and the
+  engine sleeps between frames (never call libnds's sleep functions).
 - **Save data is a `DL_SAVE` struct** (`save/save.h`, docs/save-data.html): a global, loaded once at
   start-up, stored at quiet moments (it blocks); results, never panics, when there's no SD card.
 - **Animate with tweens** (`nodes/tree/tween.h`, Godot's API: `createTween().tweenProperty(node,
