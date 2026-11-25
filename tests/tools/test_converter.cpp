@@ -39,7 +39,7 @@ const char *DEMO = R"({
     { "name": "cannon", "type": "Cannon", "props": { "power": 2.5, "muzzle": "barrel/tip" } },
     { "name": "barrel", "type": "Node2D", "parent": ".", "props": { "rotation": 90 } },
     { "name": "tip", "type": "Sprite2D", "parent": "barrel",
-      "props": { "texture": "conv_arrow", "position": [12.5, -3], "screens": "Both", "z": 2,
+      "props": { "texture": "conv_arrow", "position": [12.5, -3], "screens": "Both", "zIndex": 2,
                  "visible": false } }
   ]
 })";
@@ -68,7 +68,7 @@ TEST(converter_round_trip_json_to_loaded_tree)
     CHECK(tip->texture() == &convArrow);
     CHECK(tip->position == (Vector2{12.5_fx, -3}));
     CHECK(tip->screens() == Screens::Both);
-    CHECK(tip->z == 2);
+    CHECK(tip->zIndex == 2);
     CHECK(!tip->visible);
 }
 
@@ -78,7 +78,7 @@ TEST(converter_reports_mistakes_with_suggestions)
         { "name": "root", "type": "Node2D" },
         { "name": "a", "type": "Sprite2d", "parent": "." },
         { "name": "b", "type": "Sprite2D", "parent": ".",
-          "props": { "scal": [1, 1], "texture": "conv_arow", "screens": "Botom", "z": 1.5 } },
+          "props": { "scal": [1, 1], "texture": "conv_arow", "screens": "Botom", "zIndex": 1.5 } },
         { "name": "c", "type": "Node2D", "parent": "nope" },
         { "name": "b", "type": "Node2D", "parent": "." },
         { "name": "d", "type": "Cannon", "parent": ".", "props": { "muzzle": "../b/x", "power": "lots" } },
@@ -90,7 +90,7 @@ TEST(converter_reports_mistakes_with_suggestions)
     CHECK(hasError(r, "b: Sprite2D has no property 'scal' (did you mean 'scale'?)"));
     CHECK(hasError(r, "b.texture: unknown texture \"conv_arow\" (did you mean 'conv_arrow'?)"));
     CHECK(hasError(r, "b.screens: \"Botom\" is not a Screens (did you mean 'Bottom'?)"));
-    CHECK(hasError(r, "b.z: expected a whole number, got 1.5"));
+    CHECK(hasError(r, "b.zIndex: expected a whole number, got 1.5"));
     CHECK(hasError(r, "c: parent 'nope' doesn't exist"));
     CHECK(hasError(r, "b: two nodes have this path"));
     CHECK(hasError(r, "d.power: expected a number"));

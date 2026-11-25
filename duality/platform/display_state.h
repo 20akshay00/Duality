@@ -70,6 +70,7 @@ struct OamEntry
     SpriteFormat format = SpriteFormat::Bpp8;
     uint8_t palette = 0;            // 0-15: which palette of the format's 16 (see SpriteFormat)
     TileHandle tiles;               // the frame shown: its first block
+    uint8_t priority = 1;           // 1: in front of both image layers; 2: between them; 3: behind both
 };
 
 // Screen -> texture mapping, fx8 raw (256 = 1.0): for a screen pixel at offset
@@ -100,9 +101,12 @@ constexpr int BG_TILES = 1024;            // tiles a layer can address
 constexpr int BG_TILE_BYTES = 32;         // 8x8 pixels at 4 bits
 
 // Priority: 0 is in front. At equal priority sprites are in front of
-// backgrounds, and a lower layer number is in front of a higher one.
+// backgrounds, and a lower layer number is in front of a higher one. Text is in
+// front of everything; each sprite has its own (OamEntry::priority: 1, 2 or 3,
+// from its z against the image layers'). Between sprites the hardware goes by
+// OAM index, whatever their priorities, so the renderer keeps sprites in front
+// (lower priority numbers) at lower indices.
 constexpr int BG_PRIORITY[BG_LAYERS] = {0, 0};
-constexpr int SPRITE_PRIORITY = 1;
 
 constexpr uint16_t bgEntry(int tile, int palette, bool flipX = false, bool flipY = false)
 {
@@ -136,7 +140,7 @@ enum class ImageLayer : uint8_t
 constexpr int IMAGE_LAYERS = 2;
 constexpr int IMAGE_TILES = 1024;     // the pool, per screen (a map entry has 10 bits of tile number)
 constexpr int IMAGE_TILE_BYTES = 64;  // 8x8 pixels at 8 bits
-constexpr int IMAGE_PRIORITY[IMAGE_LAYERS] = {2, 3}; // behind the sprites (SPRITE_PRIORITY)
+constexpr int IMAGE_PRIORITY[IMAGE_LAYERS] = {1, 2}; // sprites go in front, between or behind (OamEntry::priority)
 
 // What an image layer shows: a window of cells, scrolled by 0-7 pixels; 33 x 25
 // cells, because a scrolled screen shows parts of one more column and row. The

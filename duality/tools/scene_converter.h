@@ -13,7 +13,7 @@
 //         { "name": "sun",  "type": "Sprite2D", "parent": ".",       // "." = the root
 //           "props": { "texture": "arrow", "position": [128, 96] } },
 //         { "name": "moon", "type": "Sprite2D", "parent": "sun",     // a path from the root
-//           "props": { "scale": [0.5, 0.5], "z": 1 } } ],
+//           "props": { "scale": [0.5, 0.5], "zIndex": 1 } } ],
 //       "connections": [                                             // optional
 //         { "from": "sun", "signal": "clicked", "to": ".", "method": "onSunClicked" } ] }
 //

@@ -27,7 +27,7 @@
       "props": { "shape": "Circle", "radius": 3, "layer": 2, "mask": 1, "paddle": "../paddle",
                  "aim": "aim", "dots": "dots" } },
     { "name": "sprite", "type": "Sprite2D", "parent": "ball",
-      "props": { "texture": "ball", "screens": "Both", "z": 1 } },
+      "props": { "texture": "ball", "screens": "Both", "zIndex": 1 } },
     // The aim before a launch: a ray to the first thing in the way, shown as dots.
     { "name": "aim", "type": "RayCast2D", "parent": "ball", "props": { "mask": 1 } },
     { "name": "dots", "type": "Node2D", "parent": "ball" },

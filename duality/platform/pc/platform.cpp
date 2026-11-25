@@ -17,6 +17,7 @@
 
 #include "duality/app.h"
 #include "duality/nodes/2d/area2d.h"
+#include "duality/nodes/2d/camera2d.h"
 
 #include "duality/core/assert.h"
 #include "duality/platform/pc/scene_files.h"
@@ -121,8 +122,12 @@ void drawShapes(uint32_t *screens[2])
         int cx = w.centre.x.raw() >> 12, cy = w.centre.y.raw() >> 12;
         for (int s = 0; s < 2; s++)
         {
-            int top = LAYOUT.worldTop[s];
+            // The screen's view: its camera's, or the fixed layout's.
+            const Camera2D *camera = app::tree().cameraFor(Screen(s));
+            const Vector2 origin = camera ? camera->viewOrigin(Screen(s), LAYOUT) : Vector2{0, LAYOUT.worldTop[s]};
+            const int left = origin.x.roundToInt(), top = origin.y.roundToInt();
             auto plot = [&](int x, int y) {
+                x -= left;
                 y -= top;
                 if (x >= 0 && x < SCREEN_W && y >= 0 && y < SCREEN_H)
                     screens[s][y * SCREEN_W + x] = colour;

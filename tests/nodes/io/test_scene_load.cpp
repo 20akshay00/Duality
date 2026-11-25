@@ -69,7 +69,7 @@ SceneWriter demoScene()
     w.setTexture(moon, "texture", "load_arrow");
     w.setVec2(moon, "position", Vector2{56, 0});
     w.setVec2(moon, "scale", Vector2{0.5_fx, 0.5_fx});
-    w.setInt(moon, "z", 1);
+    w.setInt(moon, "zIndex", 1);
     int ring = w.addNode("Node2D", "ring", sun);
     int b0 = w.addNode("Sprite2D", "b0", ring);
     w.setTexture(b0, "texture", "load_block");
@@ -129,7 +129,7 @@ TEST(scene_loads_nodes_properties_and_hierarchy)
     Sprite2D *cursor = root->getNode<Sprite2D>("cursor");
     CHECK(sun->position == (Vector2{128, 96}));
     CHECK(moon->scale == (Vector2{0.5_fx, 0.5_fx}));
-    CHECK(moon->z == 1);
+    CHECK(moon->zIndex == 1);
     CHECK(root->findNode("sun/ring/b0") != nullptr);
     CHECK(cursor->screens() == Screens::Bottom);
     CHECK(cursor->rotation == 4096);
@@ -266,8 +266,8 @@ TEST(bad_scenes_are_rejected_with_names)
     {
         SceneWriter w;
         int r = w.addNode("Sprite2D", "s");
-        w.setRaw(r, core::hashName("z"), {1, 2}); // int needs 4 bytes
-        CHECK(contains(panicMessage(tree, TestScene("size", w).data), "'z' is 2 bytes, expected 4"));
+        w.setRaw(r, core::hashName("zIndex"), {1, 2}); // int needs 4 bytes
+        CHECK(contains(panicMessage(tree, TestScene("size", w).data), "'zIndex' is 2 bytes, expected 4"));
     }
     {
         SceneWriter w;

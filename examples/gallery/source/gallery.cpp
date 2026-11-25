@@ -88,3 +88,44 @@ private:
 
 DL_TYPE(Gallery, DL_FIELD(spinner), DL_FIELD(walker), DL_FIELD(animLabel), DL_FIELD(topSlots),
         DL_FIELD(bottomSlots), DL_FIELD(scroller));
+
+// ---------------------------------------------------------------------------
+// The camera scene (scenes/camera.scene.json, phase 13b): a walker the D-pad
+// moves over the 1200x700 image, with a Camera2D following it across both
+// screens. Start switches the camera between both screens and the top one.
+// ---------------------------------------------------------------------------
+
+#include "duality/nodes/2d/camera2d.h"
+
+class Roamer : public Node2D
+{
+    DL_NODE(Roamer, Node2D)
+
+public:
+    NodeRef<Camera2D> camera;
+    NodeRef<Label> modeLabel;
+    fx12 speed = 3;
+
+    void process() override
+    {
+        if (input::held(input::Button::Left))
+            position.x -= speed;
+        if (input::held(input::Button::Right))
+            position.x += speed;
+        if (input::held(input::Button::Up))
+            position.y -= speed;
+        if (input::held(input::Button::Down))
+            position.y += speed;
+        position.x = std::clamp(position.x, fx12(0), fx12(1200));
+        position.y = std::clamp(position.y, fx12(0), fx12(700));
+        if (input::pressed(input::Button::Start))
+        {
+            camera->screens = camera->screens == Screens::Both ? Screens::Top : Screens::Both;
+            camera->resetSmoothing();
+        }
+        modeLabel->format("camera: %s   (%d, %d)", camera->screens == Screens::Both ? "Both" : "Top",
+                          position.x.roundToInt(), position.y.roundToInt());
+    }
+};
+
+DL_TYPE(Roamer, DL_FIELD(camera), DL_FIELD(modeLabel), DL_FIELD(speed));

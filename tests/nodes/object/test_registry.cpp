@@ -120,11 +120,11 @@ TEST(as_walks_the_base_chain)
 TEST(properties_include_inherited_ones)
 {
     const TypeInfo &t = Sprite2D::TYPE;
-    CHECK(t.findProperty("z") != nullptr);
+    CHECK(t.findProperty("zIndex") != nullptr);   // from Node2D
     CHECK(t.findProperty("texture") != nullptr);
     CHECK(t.findProperty("position") != nullptr); // from Node2D
     CHECK(t.findProperty("arrows") == nullptr);   // Bow's, not Sprite2D's
-    CHECK(Node2D::TYPE.findProperty("z") == nullptr);
+    CHECK(Node2D::TYPE.findProperty("texture") == nullptr);
     CHECK(t.findProperty(core::hashName("scale")) == t.findProperty("scale"));
 }
 
@@ -133,7 +133,7 @@ TEST(property_types_are_deduced)
     CHECK(Node2D::TYPE.findProperty("position")->type == PropType::Vector2);
     CHECK(Node2D::TYPE.findProperty("rotation")->type == PropType::Angle); // DL_ANGLE
     CHECK(Node2D::TYPE.findProperty("visible")->type == PropType::Bool);
-    CHECK(Sprite2D::TYPE.findProperty("z")->type == PropType::Int);
+    CHECK(Sprite2D::TYPE.findProperty("zIndex")->type == PropType::Int);
     CHECK(Sprite2D::TYPE.findProperty("texture")->type == PropType::Texture);
     CHECK(Bow::TYPE.findProperty("draw")->type == PropType::Fx12);
 

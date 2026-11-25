@@ -138,8 +138,10 @@ void SoftSpriteEngine::renderScreen(const ScreenState &state, const ScreenMemory
     const int mosaic = std::clamp(int(state.effects.mosaic), 1, MAX_MOSAIC);
 
     // 2. Back to front, by priority (3 is the back). Within a priority: layers
-    //    first, the higher-numbered behind; then sprites, which are in front of
-    //    layers of the same priority.
+    //    first, the higher-numbered behind; then that priority's sprites, which
+    //    are in front of layers of the same priority. (The hardware picks each
+    //    pixel's sprite by OAM index first; the renderer keeps front priorities
+    //    at lower indices, so drawing level by level gives the same picture.)
     for (int priority = 3; priority >= 0; priority--)
     {
         for (int layer = IMAGE_LAYERS - 1; layer >= 0; layer--) // BG3, BG2
@@ -148,7 +150,6 @@ void SoftSpriteEngine::renderScreen(const ScreenState &state, const ScreenMemory
         for (int layer = BG_LAYERS - 1; layer >= 0; layer--) // BG1, BG0 (the debug text: no mosaic)
             if (BG_PRIORITY[layer] == priority)
                 drawBg(state.bg[layer], memory, layer, {out, source, layer == int(BgLayer::Debug) ? 1 : mosaic});
-        if (SPRITE_PRIORITY == priority)
         {
             // Front to back: sprite 0 is on top, so each pixel keeps the first
             // sprite that covers it.
@@ -156,6 +157,8 @@ void SoftSpriteEngine::renderScreen(const ScreenState &state, const ScreenMemory
             for (int i = 0; i < state.spriteCount; i++)
             {
                 const OamEntry &e = state.sprites[i];
+                if (e.priority != priority)
+                    continue;
                 const AffineMatrix *m =
                     e.matrix >= 0 && e.matrix < state.matrixCount ? &state.matrices[e.matrix] : nullptr;
                 drawSprite(e, m, memory, {out, source, mosaic}, covered);

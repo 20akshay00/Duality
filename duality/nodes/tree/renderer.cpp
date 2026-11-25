@@ -6,6 +6,8 @@
 #include "duality/render/label_text.h"
 #include "duality/render/screen_effects.h"
 #include "duality/nodes/2d/background2d.h"
+#include "duality/nodes/2d/camera2d.h"
+#include "duality/nodes/tree/scene_tree.h"
 #include "duality/nodes/2d/label.h"
 #include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/gui/keyboard.h"
@@ -52,7 +54,14 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
     backgroundCount_ = 0;
     keyboardCount_ = 0;
     treeOrder_ = 0;
-    collect(root);
+    ySortUsed_ = 0;
+    for (Screen screen : {Screen::Top, Screen::Bottom})
+    {
+        const int s = int(screen);
+        const Camera2D *camera = root.tree() ? root.tree()->cameraFor(screen) : nullptr;
+        scroll_[s] = camera ? camera->viewOrigin(screen, layout) - Vector2{0, layout.worldTop[s]} : Vector2{};
+    }
+    collect(root, 0, {1, 1});
     stats_.collected = count_;
 
     // Descending key: higher z first; within a z, later in the tree first.
@@ -60,10 +69,10 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
 
     for (Screen screen : {Screen::Top, Screen::Bottom})
     {
-        buildScreen(screen, layout, out[screen]);
         const uint32_t imageStart = platform::ticks();
-        buildImages(screen, layout, out[screen]);
+        buildImages(screen, layout, out[screen]); // first: the layers' z place the sprites
         stats_.imageMicros += int(platform::ticksToMicros(platform::ticks() - imageStart));
+        buildScreen(screen, layout, out[screen]);
         out[screen][BgLayer::Labels] = BgMap{};
         out[screen].effects = screen::effects(screen);
     }
@@ -79,9 +88,31 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
     out[Screen::Bottom][BgLayer::Debug] = debug_text::map();
 }
 
-void Renderer::collect(const Node &node)
+namespace {
+// A node's y for y-sort: its position's (+ ySortOrigin); nodes that aren't Node2Ds: 0.
+int ySortY(const Node &n)
+{
+    const Node2D *n2 = n.as<Node2D>();
+    return n2 ? n2->globalPosition().y.roundToInt() + n2->ySortOrigin : 0;
+}
+} // namespace
+
+void Renderer::shiftFor(int s, Vector2 factor, const ScreenLayout &layout, int &x, int &y) const
+{
+    x = (scroll_[s].x * factor.x).roundToInt();
+    y = layout.worldTop[s] + (scroll_[s].y * factor.y).roundToInt();
+}
+
+void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
 {
     int order = treeOrder_++;
+    int z = parentZ;
+    if (node.is<CanvasLayer>())
+        factor = {};
+    else if (const Parallax2D *p = node.as<Parallax2D>())
+        factor = {factor.x * p->scrollScale.x, factor.y * p->scrollScale.y};
+    if (const Node2D *n2 = node.as<Node2D>())
+        z = std::clamp(n2->zAsRelative ? parentZ + n2->zIndex : n2->zIndex, -32768, 32767);
     if (const Label *label = node.as<Label>())
     {
         DL_ASSERT(labelCount_ < MAX_LABELS, "more than %d labels in the tree", MAX_LABELS);
@@ -91,32 +122,60 @@ void Renderer::collect(const Node &node)
     {
         DL_ASSERT(backgroundCount_ < MAX_BACKGROUNDS, "more than %d Background2D nodes in the tree", MAX_BACKGROUNDS);
         if (background->isVisibleInTree() && background->texture())
+        {
+            backgroundZ_[backgroundCount_] = z;
+            backgroundFactor_[backgroundCount_] = factor;
             backgrounds_[backgroundCount_++] = background;
+        }
     }
     if (const Keyboard *keyboard = node.as<Keyboard>())
     {
         DL_ASSERT(keyboardCount_ < MAX_KEYBOARDS, "more than %d Keyboard nodes in the tree", MAX_KEYBOARDS);
         if (keyboard->isVisibleInTree() && keyboard->drawn())
+        {
+            keyboardZ_[keyboardCount_] = z;
+            keyboardFactor_[keyboardCount_] = factor;
             keyboards_[keyboardCount_++] = keyboard;
+        }
     }
     if (const Sprite2D *sprite = node.as<Sprite2D>())
     {
         if (sprite->isVisibleInTree() && sprite->texture() && count_ < MAX_COLLECTED)
         {
-            Item item{sprite, 0, false, {}};
+            Item item{sprite, 0, z, factor, false, {}};
             const Transform2D &global = sprite->globalTransform();
             item.affine = !global.isTranslation();
             bool drawable = !item.affine || hardwareMatrix(global, item.matrix);
             if (drawable)
             {
-                int z = std::clamp(sprite->z, -32768, 32767);
-                item.sortKey = (z << 16) | (order & 0xFFFF);
+                item.sortKey = int32_t(uint32_t(z) << 16 | uint32_t(order & 0xFFFF));
                 items_[count_++] = item;
             }
         }
     }
+
+    const Node2D *n2 = node.as<Node2D>();
+    if (!n2 || !n2->ySortEnabled)
+    {
+        for (const Node &child : node.children())
+            collect(child, z, factor);
+        return;
+    }
+    // y-sort: the children in order of their y (a stable sort: equal y keeps tree
+    // order), each followed by its subtree. The list is a slice of ySorted_, given
+    // back when done (nested y-sorts take the slices after it).
+    const int first = ySortUsed_;
     for (const Node &child : node.children())
-        collect(child);
+    {
+        DL_ASSERT(ySortUsed_ < MAX_YSORT, "more than %d children under y-sorted nodes", MAX_YSORT);
+        ySorted_[ySortUsed_++] = &child;
+    }
+    std::stable_sort(ySorted_ + first, ySorted_ + ySortUsed_,
+                     [](const Node *a, const Node *b) { return ySortY(*a) < ySortY(*b); });
+    const int end = ySortUsed_;
+    for (int i = first; i < end; i++)
+        collect(*ySorted_[i], z, factor);
+    ySortUsed_ = first;
 }
 
 void Renderer::buildScreen(Screen screen, const ScreenLayout &layout, ScreenState &out)
@@ -124,7 +183,6 @@ void Renderer::buildScreen(Screen screen, const ScreenLayout &layout, ScreenStat
     int s = int(screen);
     out.spriteCount = 0;
     out.matrixCount = 0;
-    int worldTop = layout.worldTop[s];
 
     for (int i = 0; i < count_; i++)
     {
@@ -139,8 +197,10 @@ void Renderer::buildScreen(Screen screen, const ScreenLayout &layout, ScreenStat
 
         int w = sprite.texture()->width(), h = sprite.texture()->height();
         Vector2 centre = sprite.globalTransform().origin;
-        int cx = centre.x.roundToInt();
-        int cy = centre.y.roundToInt() - worldTop; // world -> screen
+        int shiftX, shiftY;
+        shiftFor(s, item.factor, layout, shiftX, shiftY);
+        int cx = centre.x.roundToInt() - shiftX; // world -> screen
+        int cy = centre.y.roundToInt() - shiftY;
 
         // Box placement: the texture's centre sits at the sprite's position.
         bool affine = item.affine;
@@ -186,6 +246,12 @@ void Renderer::buildScreen(Screen screen, const ScreenLayout &layout, ScreenStat
             }
         }
 
+        // In front of a layer at the same z or below; behind one above it. (Behind
+        // the back layer is behind the front one too: BG2 is always in front of BG3.)
+        const bool belowFront = layerUsed_[s][int(ImageLayer::Front)] && item.z < layerZ_[s][int(ImageLayer::Front)];
+        const bool belowBack = layerUsed_[s][int(ImageLayer::Back)] && item.z < layerZ_[s][int(ImageLayer::Back)];
+        const uint8_t priority = belowBack ? 3 : belowFront ? 2 : 1;
+
         OamEntry &e = out.sprites[out.spriteCount++];
         e.x = int16_t(cx - boxW() / 2);
         e.y = int16_t(cy - boxH() / 2);
@@ -196,6 +262,7 @@ void Renderer::buildScreen(Screen screen, const ScreenLayout &layout, ScreenStat
         e.format = sprite.texture()->format();
         e.palette = uint8_t(sprite.texture()->paletteSlot(screen));
         e.tiles = tiles;
+        e.priority = priority;
     }
 
     stats_.sprites[s] = out.spriteCount;
@@ -221,20 +288,23 @@ void Renderer::buildImages(Screen screen, const ScreenLayout &layout, ScreenStat
 
         // The last one in the tree on this layer that overlaps the screen.
         const Background2D *shown = nullptr;
-        int ix = 0, iy = 0;
+        int ix = 0, iy = 0, shownZ = 0;
         for (int i = 0; i < backgroundCount_; i++)
         {
             const Background2D &b = *backgrounds_[i];
             if (int(b.layer) != layer || !includes(b.screens(), screen) || !b.texture()->tiles(screen).valid())
                 continue;
             const Vector2 corner = b.globalTransform().origin;
-            const int x = corner.x.roundToInt(), y = corner.y.roundToInt() - layout.worldTop[s];
+            int shiftX, shiftY;
+            shiftFor(s, backgroundFactor_[i], layout, shiftX, shiftY);
+            const int x = corner.x.roundToInt() - shiftX, y = corner.y.roundToInt() - shiftY;
             if (x >= layout.width || y >= layout.height || x + b.texture()->width() <= 0 ||
                 y + b.texture()->height() <= 0)
                 continue;
             if (shown)
                 stats_.hiddenBackgrounds[s]++;
             shown = &b;
+            shownZ = backgroundZ_[i];
             ix = x;
             iy = y;
         }
@@ -249,11 +319,16 @@ void Renderer::buildImages(Screen screen, const ScreenLayout &layout, ScreenStat
                     continue;
                 const Vector2 corner = k.globalPosition() - k.size / 2;
                 keyboard = &k;
-                ix = corner.x.roundToInt();
-                iy = corner.y.roundToInt() - layout.worldTop[s];
+                shownZ = keyboardZ_[i];
+                int shiftX, shiftY;
+                shiftFor(s, keyboardFactor_[i], layout, shiftX, shiftY);
+                ix = corner.x.roundToInt() - shiftX;
+                iy = corner.y.roundToInt() - shiftY;
             }
 
         const Texture *t = shown && !keyboard ? shown->texture() : nullptr;
+        layerUsed_[s][layer] = t || keyboard;
+        layerZ_[s][layer] = shownZ;
         const int ox = t || keyboard ? -ix : 0, oy = t || keyboard ? -iy : 0;
         const int col0 = ox >> 3, row0 = oy >> 3;
         ImageKey key{t, 0, col0, row0, t ? t->tiles(screen).value : -1, t ? t->paletteSlot(screen) : -1};

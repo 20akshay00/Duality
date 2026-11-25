@@ -9,6 +9,13 @@
 // it and all its Node2D ancestors are visible. Like Godot, it only affects
 // drawing; hidden nodes still run process().
 //
+// Draw order (docs/tilemaps.html, section 2): zIndex, added to the parent's when
+// zAsRelative (Godot's z_index / z_as_relative). Higher is in front. A sprite's z
+// against the two world layers' (BG2 / BG3) picks its hardware priority: in front
+// of both, between them, or behind both. Equal z: later in the tree in front, or,
+// under a node with ySortEnabled, lower on screen in front (its y + ySortOrigin,
+// the "feet"; the children's subtrees move with them).
+//
 // Inside process(), globalTransform() and isVisibleInTree() are the values from
 // the end of the previous frame (decision D3 in docs/architecture.md). A node
 // added to the tree gets them at once, before onEnterTree() and ready().
@@ -26,6 +33,10 @@ public:
     int rotation = 0;  // binary radians: 32768 = full turn, clockwise on screen
     Vector2 scale{1, 1};  // negative = flipped
     bool visible = true;
+    int zIndex = 0;            // -32768..32767 once added up
+    bool zAsRelative = true;   // add the parent's z
+    bool ySortEnabled = false; // draw the children by their y
+    int ySortOrigin = 0;       // pixels below the position that count as its y for y-sort
 
     constexpr Transform2D localTransform() const { return Transform2D::fromTRS(position, rotation, scale); }
 

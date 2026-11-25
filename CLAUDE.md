@@ -91,6 +91,10 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   start-up, stored at quiet moments (it blocks); results, never panics, when there's no SD card.
 - **Animate with tweens** (`nodes/tree/tween.h`, Godot's API: `createTween().tweenProperty(node,
   "position", value, frames)`), not hand-written counters in `process()`.
+- **Draw order is `zIndex`** on any `Node2D` (relative to the parent), plus `ySortEnabled` for
+  top-down scenes; z against the two image layers' z puts a sprite in front of, between or
+  behind them. **Scrolling is a `Camera2D`** (screens Both / Top / Bottom); HUDs and GUI go in a
+  `CanvasLayer`; Labels never scroll. docs/tilemaps.html.
 - **Text in games is `Label` nodes** (BG1, fonts from `fonts/NAME.font.json`); `debug::printAt` is
   for development overlays only.
 - Third-party code goes in `third_party/<name>/` with its licence and a README (version, source,

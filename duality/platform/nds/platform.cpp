@@ -475,7 +475,7 @@ void present(const DisplayState &state)
             const OamEntry &e = s.sprites[i];
             // OAM stores x in 9 bits and y in 8 bits; negative values wrap,
             // which is how the hardware shows sprites partly off the top/left.
-            oamSet(oam, i, e.x & 0x1FF, e.y & 0xFF, SPRITE_PRIORITY, e.palette, spriteSize(e.width, e.height),
+            oamSet(oam, i, e.x & 0x1FF, e.y & 0xFF, e.priority, e.palette, spriteSize(e.width, e.height),
                    e.format == SpriteFormat::Bpp4 ? SpriteColorFormat_16Color : SpriteColorFormat_256Color,
                    spriteGfxFor(screen) + e.tiles.value * SPRITE_BLOCK_BYTES, e.matrix, e.doubleSize, false,
                    false, false, true); // mosaic on: the MOSAIC register's size decides (writeEffects)

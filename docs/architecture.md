@@ -1237,6 +1237,33 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - **Steps:** 13a z / y-sort; 13b cameras, CanvasLayer, parallax; 13c the Tiled converter and
   TileMapLayer drawing; 13d polygon sweeps, tile collision, one-way, stop on slope; 13e a
   platformer with CC0 tiles.
+- **Built 13a (2026-11-26):**
+  - `Node2D` has `zIndex`, `zAsRelative`, `ySortEnabled` and `ySortOrigin`, replacing
+    `Sprite2D.z` (scene files say `zIndex`).
+  - The renderer adds z up through the tree, and walks a y-sorted node's children in y
+    order (a stable sort, in a slice of a fixed buffer, nestable).
+  - `OamEntry::priority`: image layers are now at priorities 1 and 2. A sprite gets 1, 2 or 3
+    from its z against the z of what each layer shows; ties put the sprite in front; behind
+    the back layer is behind both.
+  - Sprite-to-sprite order on the hardware goes by OAM index whatever the priority. The sort
+    puts front priorities first (priority is monotonic in z), so the PC's software renderer
+    draws each priority's sprites at that level and gets the same picture.
+- **Built 13b:**
+  - `Camera2D` (`nodes/2d/camera2d.*`) registers with the `SceneTree`.
+    `SceneTree::updateCameras(layout)` runs after propagate, so the view follows this
+    frame's positions. The order is drag margins, smoothing (a fraction per frame), offset,
+    limits (64-bit, so ±100000 defaults work), then whole pixels.
+  - With Both, the target is at the top screen's middle. The first screenshot showed the
+    window's middle is the gap, which hides the target.
+  - `cameraFor(screen)`: the last registered enabled camera that covers the screen.
+  - The renderer gives each sprite and layer a scroll factor: 1, or 0 under a
+    `CanvasLayer`, or a `Parallax2D`'s `scrollScale` (multiplied when nested). It shifts
+    them by the camera's scroll times that factor.
+  - Labels never scroll. F2 shapes follow the camera.
+  - The gallery's `camera` scene: the D-pad walks over the 1200x700 image; Start switches
+    between Both and Top. It has parallax enemies, a fixed crosshair, and pillars on the front
+    layer at z 5 that the walker (z 1) passes behind. Checked on DS (melonDS) and PC.
+  - 270 PC tests.
 
 ## Rules that keep a 3DS port possible
 
@@ -1279,8 +1306,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 10a | On-screen keyboard: generated default, `Keyboard` node, Catcher's name entry | Typing by tap and d-pad on DS and PC. Done: 236 PC tests |
 | 11 | The console: `os::` clock and settings, lid (onPaused / onResumed, the engine sleeps), `debug::log` | Done: 242 PC tests; F3 lid in the PC host; log and firmware name in melonDS. Sleep on a DSi still to try |
 | 12 | Physics bodies: sweep primitive, `PhysicsServer` queries, `StaticBody2D` / `CharacterBody2D` / `RayCast2D`, Bricks | Done: 257 PC tests; Bricks on PC and in melonDS |
-| 13a | `zIndex` (relative), `ySortEnabled` / `ySortOrigin`, z to hardware priority | A sprite between two layers on DS and PC; sort tests |
-| 13b | `Camera2D` (Both / Top / Bottom, follow, limits, smoothing, margins, offset), `CanvasLayer`, `Parallax2D` | A scrolling test scene on both screens |
+| 13a | `zIndex` (relative), `ySortEnabled` / `ySortOrigin`, z to hardware priority | A sprite between two layers on DS and PC; sort tests. Done |
+| 13b | `Camera2D` (Both / Top / Bottom, follow, limits, smoothing, margins, offset), `CanvasLayer`, `Parallax2D` | A scrolling test scene on both screens. Done: gallery `camera` scene; 270 PC tests |
 | 13c | Tiled converter (maps to scenes), `TileMapLayer` drawing, flips, animated tiles, objects, tile queries | A Tiled map larger than the screen, scrolled, on DS and PC |
 | 13d | Convex polygon sweeps (slopes, rotated rectangles), tile collision by grid walk, one-way, stop on slope | Hand-worked tests; walking slopes and one-way platforms |
 | 13e | A platformer (Tiled levels, CC0 tiles) | Played on DS and PC |

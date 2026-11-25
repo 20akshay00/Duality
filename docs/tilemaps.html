@@ -57,8 +57,8 @@ input[type=range] { width: 160px; vertical-align: middle; }
 <p class="lead">Phase 13, the last engine features before the editor: draw order (z-index, y-sort), cameras over
 one or both screens, tile map layers made in Tiled, collision with tiles (slopes, one-way platforms), and a
 platformer to test them.</p>
-<div class="banner"><b>Status: design, 2026-11-25.</b> Agreed with the user: Tiled as the map editor; two tile layers per
-screen with sprites between them; cameras over one screen or both. Nothing built yet.</div>
+<div class="banner"><b>Status: designed 2026-11-25; 13a and 13b built 2026-11-26</b> (z-index, y-sort, priorities;
+Camera2D, CanvasLayer, Parallax2D; the gallery's <code>camera</code> scene, on DS and PC). Next: 13c, tile map layers.</div>
 <nav class="toc">
   <a href="#hw">1. The hardware's layers</a>
   <a href="#z">2. Z-index and y-sort</a>
@@ -112,7 +112,9 @@ level's edges), with optional smoothing, drag margins (the target moves a little
 <code>offset</code> (for shake). No zoom: the DS can't scale everything. Its <code>screens</code> setting:</p>
 <table>
 <tr><th>screens</th><th>Shows</th><th>For</th></tr>
-<tr><td><code>Both</code></td><td>the two screens as one tall window, 256 x 448 with the 64-pixel gap between them</td><td>a game played across both screens (Catcher, a climber)</td></tr>
+<tr><td><code>Both</code></td><td>the two screens as one tall window, 256 x 448 with the 64-pixel gap between them. The
+camera's position is the middle of the <em>top</em> screen (the window's middle is the gap, where the target would be
+invisible); <code>offset</code> (0, 256) follows on the bottom screen instead</td><td>a game played across both screens (Catcher, a climber)</td></tr>
 <tr><td><code>Top</code> or <code>Bottom</code></td><td>that screen only; the other has its own camera or none</td><td>the level on top, a map or HUD below</td></tr>
 <tr><td>(no camera)</td><td>the fixed layout of today: world y 0-192 on top, 256-448 below</td><td>menus; every game so far</td></tr>
 </table>
@@ -130,8 +132,9 @@ level's edges), with optional smoothing, drag margins (the target moves a little
 </div>
 <p><b>CanvasLayer</b>: its children are in screen space: they don't move with a camera (Godot's CanvasLayer, for a HUD).
 In screen space the layout is today's fixed one, so existing games behave as if all their nodes were in one.
-<b>Text must be in a CanvasLayer on a screen with a camera</b>: all of a screen's Labels share one text layer, which
-scrolls as a whole; scrolled and fixed text can't mix on it. (Text in the world, as sprites, stays on the TODO list.)</p>
+GUI controls belong in one on a screen with a camera (touch is in screen pixels). <b>Labels never scroll</b>, wherever
+they are: all of a screen's text shares one layer, and scrolled and fixed text can't mix on it. (Text in the world, as
+sprites, stays on the TODO list.)</p>
 <p><b>Parallax2D</b>: its children scroll at <code>scrollScale</code> times the camera's speed (0.5: half as fast, far away;
 0: not at all). Free on the DS, which scrolls each layer on its own.</p>
 

@@ -9,7 +9,7 @@
       "props": { "texture": "arrow", "position": [128, 96] } },
 
     { "name": "moon", "type": "Sprite2D", "parent": "sun",
-      "props": { "texture": "arrow", "position": [56, 0], "scale": [0.5, 0.5], "z": 1 } },
+      "props": { "texture": "arrow", "position": [56, 0], "scale": [0.5, 0.5], "zIndex": 1 } },
 
     // Eight blocks on a circle of radius 30 around the sun. They have no
     // rotation of their own, so they share the sun's hardware matrix.

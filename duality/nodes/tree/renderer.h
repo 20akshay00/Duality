@@ -3,9 +3,17 @@
 // It decides HOW sprites reach the hardware; sprites only say what to draw.
 // Per frame, after the propagation pass (so global transforms are current):
 //
-//   1. Collect every visible Sprite2D that has a texture.
+//   0. Each screen's scroll: its camera's view (camera2d.h) against the fixed
+//      layout. A sprite or layer moves by it times its factor: 1, 0 under a
+//      CanvasLayer, a Parallax2D's scrollScale. Labels don't scroll.
+//   1. Collect every visible Sprite2D that has a texture, with its z (zIndex,
+//      added up through its ancestors). A node with ySortEnabled has its
+//      children walked in order of their y (+ ySortOrigin): lower on screen is
+//      later, so in front.
 //   2. Sort: higher z first (OAM order is draw order: lower index on top);
-//      equal z: later in the tree on top, as in Godot.
+//      equal z: later in the walk on top, as in Godot. Each sprite's hardware
+//      priority comes from its z against the z of what each image layer shows
+//      (1: in front of both, 2: between, 3: behind both; z ties: in front).
 //   3. For each screen: skip sprites not allowed on it or not overlapping it;
 //      give rotated/scaled sprites an affine matrix, shared with any other
 //      sprite on that screen whose matrix is identical; turn on double size
@@ -25,6 +33,7 @@
 
 #pragma once
 
+#include "duality/core/math/vector2.h"
 #include "duality/platform/display_state.h"
 
 #include <cstdint>
@@ -65,12 +74,16 @@ private:
     struct Item
     {
         const Sprite2D *sprite;
-        int32_t sortKey;     // z, then tree order
+        int32_t sortKey;     // z, then walk order
+        int z;
+        Vector2 factor;      // how much a camera's scroll moves it: 1, 0 (CanvasLayer), a Parallax2D's scale
         bool affine;         // needs a matrix (rotated, scaled or flipped)
         AffineMatrix matrix; // screen -> texture, if affine
     };
 
-    void collect(const Node &node);
+    void collect(const Node &node, int parentZ, Vector2 factor);
+    // World -> screen for a screen and a scroll factor: subtract this (whole pixels).
+    void shiftFor(int screen, Vector2 factor, const ScreenLayout &layout, int &x, int &y) const;
     void buildScreen(Screen screen, const ScreenLayout &layout, ScreenState &out);
     void buildImages(Screen screen, const ScreenLayout &layout, ScreenState &out);
     // Copy the window of an image's cells (cellsWide x cellsHigh, row by row) that starts
@@ -95,8 +108,20 @@ private:
     const Label *labels_[MAX_LABELS];
     int labelCount_ = 0;
     const Background2D *backgrounds_[MAX_BACKGROUNDS];
+    int backgroundZ_[MAX_BACKGROUNDS];
+    Vector2 backgroundFactor_[MAX_BACKGROUNDS];
     int backgroundCount_ = 0;
     const Keyboard *keyboards_[MAX_KEYBOARDS];
+    int keyboardZ_[MAX_KEYBOARDS];
+    Vector2 keyboardFactor_[MAX_KEYBOARDS];
+    Vector2 scroll_[SCREEN_COUNT]; // each screen's camera view minus the fixed layout's (0 without one)
+    // Per screen: the z of what each image layer shows, and whether it shows anything.
+    int layerZ_[SCREEN_COUNT][IMAGE_LAYERS];
+    bool layerUsed_[SCREEN_COUNT][IMAGE_LAYERS];
+    // Children of y-sorted nodes, being walked (a stack of slices).
+    static constexpr int MAX_YSORT = 512;
+    const Node *ySorted_[MAX_YSORT];
+    int ySortUsed_ = 0;
     int keyboardCount_ = 0;
     int treeOrder_ = 0;
     RenderStats stats_;

@@ -8,7 +8,6 @@
 DL_TYPE(Sprite2D,
         DL_ACCESSOR(texture, texture, setTexture),
         DL_ACCESSOR(screens, screens, setScreens),
-        DL_FIELD(z),
         DL_FIELD(frame));
 
 void Sprite2D::setTexture(Texture *texture)

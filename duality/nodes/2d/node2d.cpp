@@ -4,7 +4,11 @@ DL_TYPE(Node2D,
         DL_FIELD(position),
         DL_ANGLE(rotation),
         DL_FIELD(scale),
-        DL_FIELD(visible));
+        DL_FIELD(visible),
+        DL_FIELD(zIndex),
+        DL_FIELD(zAsRelative),
+        DL_FIELD(ySortEnabled),
+        DL_FIELD(ySortOrigin));
 
 const Transform2D &Node2D::parentTransform() const
 {

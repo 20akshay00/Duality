@@ -353,3 +353,84 @@ TEST(soft_image_layers_scroll_flip_and_sit_behind_sprites)
     e.render(d, top.data(), bottom.data());
     CHECK(top[0] == SoftSpriteEngine::toArgb(31 << 10));
 }
+
+// --- Draw order against the layers (13a) ---------------------------------------------------------
+
+TEST(sprite_priority_comes_from_z_against_the_layers)
+{
+    // Back layer z 0, front layer z 10: a sprite at z 5 goes between them (priority 2),
+    // at 10 or more in front of both (1), below 0 behind both (3).
+    Scene scene;
+    Background2D back, front;
+    scene.add(back, bgTexture, {0, 0}, ImageLayer::Back);
+    scene.add(front, bgTexture, {0, 0}, ImageLayer::Front).zIndex = 10;
+    Sprite2D s(&spriteTexture);
+    scene.root.addChild(s);
+    s.position = {50, 50};
+    const int expected[][2] = {{5, 2}, {10, 1}, {20, 1}, {0, 2}, {-1, 3}};
+    for (const auto &e : expected)
+    {
+        s.zIndex = e[0];
+        scene.frame();
+        CHECK(scene.display[Screen::Top].spriteCount == 1);
+        CHECK(scene.display[Screen::Top].sprites[0].priority == e[1]);
+    }
+    // Without layers, every sprite is in front: priority 1.
+    scene.root.removeChild(back);
+    scene.root.removeChild(front);
+    s.zIndex = -5;
+    scene.frame();
+    CHECK(scene.display[Screen::Top].sprites[0].priority == 1);
+}
+
+TEST(z_adds_up_through_parents_unless_absolute)
+{
+    Scene scene;
+    Background2D front;
+    scene.add(front, bgTexture, {0, 0}).zIndex = 10;
+    Node2D group;
+    group.zIndex = 8;
+    scene.root.addChild(group);
+    Sprite2D s(&spriteTexture);
+    s.position = {50, 50};
+    s.zIndex = 3; // 8 + 3 = 11: in front of the layer
+    group.addChild(s);
+    scene.frame();
+    CHECK(scene.display[Screen::Top].sprites[0].priority == 1);
+    s.zAsRelative = false; // just 3: behind it
+    scene.frame();
+    CHECK(scene.display[Screen::Top].sprites[0].priority == 2);
+}
+
+TEST(y_sort_draws_lower_children_in_front)
+{
+    // Three sprites at equal z under a y-sorted node: OAM order (index 0 on top)
+    // follows y, lowest on screen first, whatever the tree order.
+    Scene scene;
+    Node2D world;
+    world.ySortEnabled = true;
+    scene.root.addChild(world);
+    Sprite2D a(&spriteTexture), b(&spriteTexture), c(&spriteTexture);
+    a.position = {10, 80};
+    b.position = {20, 40};
+    c.position = {30, 60};
+    for (Sprite2D *s : {&a, &b, &c})
+        world.addChild(*s);
+    scene.frame();
+    const ScreenState &top = scene.display[Screen::Top];
+    CHECK(top.spriteCount == 3);
+    const int w = spriteTexture.width() / 2;
+    CHECK(top.sprites[0].x == 10 - w); // a, lowest
+    CHECK(top.sprites[1].x == 30 - w); // c
+    CHECK(top.sprites[2].x == 20 - w); // b, highest
+
+    // ySortOrigin moves where a node's "feet" are: b's now below a's.
+    b.ySortOrigin = 50; // 40 + 50 = 90
+    scene.frame();
+    CHECK(top.sprites[0].x == 20 - w);
+
+    // z still comes first.
+    c.zIndex = 1;
+    scene.frame();
+    CHECK(top.sprites[0].x == 30 - w);
+}

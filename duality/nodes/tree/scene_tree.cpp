@@ -1,5 +1,7 @@
 #include "duality/nodes/tree/scene_tree.h"
 
+#include "duality/nodes/2d/camera2d.h"
+
 #include "duality/audio/audio.h"
 #include "duality/core/assert.h"
 #include "duality/core/input/input.h"
@@ -225,5 +227,40 @@ ScenePoolBase *SceneTree::poolOf(const Node &instanceRoot) const
     for (ScenePoolBase *p = pools_; p; p = p->next_)
         if (p->isInstanceRoot(instanceRoot))
             return p;
+    return nullptr;
+}
+
+// --- Cameras ------------------------------------------------------------------------------
+
+void SceneTree::addCamera(Camera2D &camera)
+{
+    DL_ASSERT(cameraCount_ < MAX_CAMERAS, "more than %d Camera2Ds in the tree", MAX_CAMERAS);
+    cameras_[cameraCount_++] = &camera;
+}
+
+void SceneTree::removeCamera(Camera2D &camera)
+{
+    for (int i = 0; i < cameraCount_; i++)
+        if (cameras_[i] == &camera)
+        {
+            for (int j = i; j + 1 < cameraCount_; j++)
+                cameras_[j] = cameras_[j + 1];
+            cameraCount_--;
+            return;
+        }
+}
+
+void SceneTree::updateCameras(const ScreenLayout &layout)
+{
+    for (int i = 0; i < cameraCount_; i++)
+        if (cameras_[i]->enabled)
+            cameras_[i]->updateView(layout);
+}
+
+const Camera2D *SceneTree::cameraFor(Screen screen) const
+{
+    for (int i = cameraCount_ - 1; i >= 0; i--)
+        if (cameras_[i]->covers(screen))
+            return cameras_[i];
     return nullptr;
 }

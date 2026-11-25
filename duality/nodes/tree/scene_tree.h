@@ -3,6 +3,7 @@
 //   gui().update()  the GUI pass: focus, taps, ui_accept (gui_input.h), before process()
 //   process()     calls process() on every node, parents first
 //   propagate()   computes every Node2D's global transform and visibility, parents first
+//   updateCameras()  each Camera2D's view, from where its target is now (camera2d.h)
 //   physics().update()  the overlap pass: areaEntered / areaExited (collision.h)
 //   applyFrees()  removes the nodes queueFree()'d this frame; frees ScenePool slots
 //
@@ -36,6 +37,7 @@
 #define DL_FREE_QUEUE 128
 #endif
 
+class Camera2D;
 class ScenePoolBase;
 class Tween;
 
@@ -101,6 +103,14 @@ public:
     const GuiInput &gui() const { return gui_; }
     const PhysicsServer &physics() const { return physics_; }
 
+    // Cameras (camera2d.h): registered while in the tree; the app loop runs
+    // updateCameras() after propagate(). The camera covering a screen: the last
+    // registered enabled one that covers it, or none.
+    void updateCameras(const ScreenLayout &layout);
+    const Camera2D *cameraFor(Screen screen) const;
+    void addCamera(Camera2D &camera);
+    void removeCamera(Camera2D &camera);
+
     size_t nodeCount() const { return nodeCount_; } // as of the last process()
     const BumpAllocator &frameMemory() const { return frameMemory_; }
     const BumpAllocator &sceneMemory() const { return sceneMemory_; }
@@ -120,6 +130,9 @@ private:
     ScenePoolBase *pools_ = nullptr; // every initialised ScenePool (a linked list through the pools)
     PhysicsServer physics_;
     GuiInput gui_;
+    static constexpr int MAX_CAMERAS = 8;
+    Camera2D *cameras_[MAX_CAMERAS] = {};
+    int cameraCount_ = 0;
 
     Node *root_ = nullptr;
     size_t nodeCount_ = 0;

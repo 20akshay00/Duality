@@ -185,7 +185,7 @@ TEST(higher_z_draws_first_and_later_siblings_win_ties)
     Scene scene;
     Sprite2D a, b, c;
     addSprite(scene.root, a, tex32, {10, 10});
-    addSprite(scene.root, b, tex32, {20, 10})->z = 5;
+    addSprite(scene.root, b, tex32, {20, 10})->zIndex = 5;
     addSprite(scene.root, c, tex32, {30, 10}); // same z as a, later in the tree
     scene.start();
     scene.frame();
