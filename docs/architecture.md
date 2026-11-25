@@ -1198,6 +1198,46 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - **Later:** rotated rectangles (separating axes: a second primitive); tile-map collision as a
   grid lookup when `TileMap` exists; pushing; stopping on slopes.
 
+## Phase 13: tile maps, cameras, draw order (design)
+
+> Designed 2026-11-25, the last engine phase before the editor (phase 3). Agreed with the
+> user: Tiled as the map editor (closest to Godot's TileSet: per-tile collision, properties,
+> animation; LDtk was the alternative); two tile layers per screen, with sprites between
+> them; cameras over one screen or both. Walkthrough: [docs/tilemaps.html](tilemaps.html).
+
+- **Hardware layers after this phase:**
+  - BG0 debug text and BG1 Labels, both at priority 0;
+  - BG2 the front world layer (priority 1) and BG3 the back world layer (priority 2), each a
+    TileMapLayer, a Background2D or the Keyboard;
+  - sprites at priority 1, 2 or 3, from their z.
+
+  A sprite can be in front of both world layers, between them or behind both, which is the
+  classic way to walk behind a treetop.
+- **Draw order:** `Sprite2D.z` becomes `zIndex` on every `Node2D`, relative to the parent by
+  default; tile layers have a z too. `ySortEnabled` draws a node's children by y, using
+  `ySortOrigin` as each child's feet. Y-sort works between sprites; single tiles can't be
+  interleaved with sprites, so such things are sprites placed from the map's objects.
+- **`Camera2D`:** `screens` is Both (one tall window with the gap), Top or Bottom; a screen
+  without a camera keeps today's fixed layout. It follows its parent, with `limit`s,
+  smoothing, drag margins and an `offset` for shake. There is no zoom.
+- **`CanvasLayer`:** its children are in screen space; on a screen with a camera, Labels must
+  be in one, because the text layer scrolls as a whole. **`Parallax2D`** scrolls its children
+  at `scrollScale` times the camera's speed.
+- **Tiled maps become scenes:** `maps/*.tmj` (tile sets as `.tsj` or embedded) are converted
+  at build time to a Node2D root with a `TileMapLayer` per tile layer and a scene instance per
+  object (the object's class names the scene). Tile sets become 8x8 8bpp hardware tiles,
+  deduplicated, sharing the image pool. Flips are free; animated tiles rewrite one tile's
+  VRAM per animation frame. Custom properties can be queried (`tileAt`, `tileData`,
+  `localToMap`). Large maps scroll through the existing 33x25-cell window. Autotiling (terrain
+  painting) stays in the editor: Tiled now, ours later.
+- **Tile collision:** a `TileMapLayer` is one physics object, queried by walking the grid
+  cells along a motion. The sweep primitive generalises to a **convex polygon grown by a
+  radius**, which covers slopes (45° and 22.5°), half tiles and rotated rectangles. `oneWay`
+  works on any collision object. `CharacterBody2D.floorStopOnSlope` is added.
+- **Steps:** 13a z / y-sort; 13b cameras, CanvasLayer, parallax; 13c the Tiled converter and
+  TileMapLayer drawing; 13d polygon sweeps, tile collision, one-way, stop on slope; 13e a
+  platformer with CC0 tiles.
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.
@@ -1239,6 +1279,11 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 10a | On-screen keyboard: generated default, `Keyboard` node, Catcher's name entry | Typing by tap and d-pad on DS and PC. Done: 236 PC tests |
 | 11 | The console: `os::` clock and settings, lid (onPaused / onResumed, the engine sleeps), `debug::log` | Done: 242 PC tests; F3 lid in the PC host; log and firmware name in melonDS. Sleep on a DSi still to try |
 | 12 | Physics bodies: sweep primitive, `PhysicsServer` queries, `StaticBody2D` / `CharacterBody2D` / `RayCast2D`, Bricks | Done: 257 PC tests; Bricks on PC and in melonDS |
+| 13a | `zIndex` (relative), `ySortEnabled` / `ySortOrigin`, z to hardware priority | A sprite between two layers on DS and PC; sort tests |
+| 13b | `Camera2D` (Both / Top / Bottom, follow, limits, smoothing, margins, offset), `CanvasLayer`, `Parallax2D` | A scrolling test scene on both screens |
+| 13c | Tiled converter (maps to scenes), `TileMapLayer` drawing, flips, animated tiles, objects, tile queries | A Tiled map larger than the screen, scrolled, on DS and PC |
+| 13d | Convex polygon sweeps (slopes, rotated rectangles), tile collision by grid walk, one-way, stop on slope | Hand-worked tests; walking slopes and one-way platforms |
+| 13e | A platformer (Tiled levels, CC0 tiles) | Played on DS and PC |
 | 10b | Custom keyboard art (Aseprite tags and slices), PC keyboard typing | A custom keyboard from a test `.aseprite`; tests on the rules |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
 | later | Code hot reload (game code as a shared library in the PC host), `Camera2D`, tilemaps, 4bpp, scene instancing, handles | As needed |

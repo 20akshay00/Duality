@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tile Maps and Cameras</title>
+<style>
+:root {
+  --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1f24; --muted: #5d6270; --line: #d9d7cf;
+  --accent: #2f5bd3; --warn: #b3261e; --ok: #1f7a3f; --code-bg: #f0efe9;
+  --back: #6b8f4e; --front: #2f6b3a; --sprite: #c0392b; --text: #8a6d12; --sky: #a9c8e8;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+    --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932;
+    --back: #7fa860; --front: #3f8a4c; --sprite: #ff7b72; --text: #e0c15a; --sky: #2b3f57;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+  --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932;
+  --back: #7fa860; --front: #3f8a4c; --sprite: #ff7b72; --text: #e0c15a; --sky: #2b3f57;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 80px; }
+h1 { font-size: 26px; margin: 8px 0 4px; }
+h2 { font-size: 19px; margin: 40px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3 { font-size: 15px; margin: 16px 0 6px; }
+p { margin: 6px 0 10px; max-width: 80ch; }
+.lead { color: var(--muted); max-width: 82ch; }
+code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; background: var(--code-bg); padding: 1px 4px; border-radius: 3px; }
+pre { background: var(--code-bg); border-radius: 6px; padding: 10px 12px; overflow-x: auto; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.45; margin: 6px 0 10px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+.grid2 { display: grid; grid-template-columns: 3fr 2fr; gap: 14px; }
+@media (max-width: 820px) { .grid2 { grid-template-columns: 1fr; } }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; margin: 10px 0 0; }
+nav.toc a { color: var(--accent); text-decoration: none; }
+.small { font-size: 13px; color: var(--muted); }
+.banner { border: 1px solid var(--text); border-left-width: 5px; border-radius: 6px; padding: 8px 12px; margin: 12px 0; font-size: 14px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; align-items: center; font-size: 13px; }
+button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+canvas { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); touch-action: none; }
+.readout { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; white-space: pre-wrap; }
+input[type=range] { width: 160px; vertical-align: middle; }
+.rec { color: var(--ok); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+<h1>Tile maps and cameras</h1>
+<p class="lead">Phase 13, the last engine features before the editor: draw order (z-index, y-sort), cameras over
+one or both screens, tile map layers made in Tiled, collision with tiles (slopes, one-way platforms), and a
+platformer to test them.</p>
+<div class="banner"><b>Status: design, 2026-11-25.</b> Agreed with the user: Tiled as the map editor; two tile layers per
+screen with sprites between them; cameras over one screen or both. Nothing built yet.</div>
+<nav class="toc">
+  <a href="#hw">1. The hardware's layers</a>
+  <a href="#z">2. Z-index and y-sort</a>
+  <a href="#camera">3. Cameras, CanvasLayer, parallax</a>
+  <a href="#tiles">4. Tile map layers from Tiled</a>
+  <a href="#collision">5. Collision with tiles</a>
+  <a href="#steps">6. Steps</a>
+</nav>
+
+<h2 id="hw">1. The hardware's layers</h2>
+<p>Each screen has four background layers and 128 sprites. Every background layer and every sprite has a
+<b>priority</b>, 0 (front) to 3 (back); at equal priority a sprite is in front of a background, and a lower-numbered
+layer in front of a higher one. duality's use of the layers, after this phase:</p>
+<table>
+<tr><th>Layer</th><th>Use</th><th>Priority</th></tr>
+<tr><td>BG0</td><td>debug text</td><td>0</td></tr>
+<tr><td>BG1</td><td><code>Label</code> text (in a CanvasLayer: section 3)</td><td>0</td></tr>
+<tr><td>BG2</td><td>the front world layer: a <code>TileMapLayer</code>, a <code>Background2D</code> or the <code>Keyboard</code></td><td>1</td></tr>
+<tr><td>BG3</td><td>the back world layer: the same choices</td><td>2</td></tr>
+<tr><td>sprites</td><td>each one 1, 2 or 3, from its z (section 2)</td><td>1 / 2 / 3</td></tr>
+</table>
+<p>So a screen shows at most two tile layers, and a sprite can be in front of both, between them, or behind both
+(in front of only the backdrop colour). The classic way to walk behind a tree: the ground and the trunk on the back
+layer, the treetop on the front layer, the character between them. The two layers share one pool of 1024 tiles per
+screen (8x8 pixels, 256 colours from extended palettes), as Background2D does now.</p>
+
+<h2 id="z">2. Z-index and y-sort</h2>
+<p><b>z-index</b> moves from <code>Sprite2D.z</code> to every <code>Node2D</code> as <code>zIndex</code>, relative to its parent's
+by default (Godot's <code>z_index</code> and <code>z_as_relative</code>). A tile layer has one too. The renderer turns z into
+the hardware's terms: a sprite's priority comes from where its z falls among the two world layers' z; within a
+priority, sprites are ordered by z (then by tree order), as now.</p>
+<p><b>y-sort</b>: a <code>Node2D</code> with <code>ySortEnabled</code> draws its children by their y (lower on screen in front),
+taking each child's <code>ySortOrigin</code> (its "feet", an offset from its position). Godot's y-sort. Cost: one more number
+in the sort key the renderer already builds. What it can't do: put single tiles between sprites, because a tile layer
+is drawn whole at one priority. Things that must be both in front of and behind a character (a tree in a top-down
+game) are sprites, placed from the map's object layer (section 4), or use the two-layer trick.</p>
+
+<div class="grid2">
+<div class="panel">
+  <div class="btns">Character z: <input type="range" id="cz" min="-5" max="15" value="5"> <span id="czv"></span>
+    &nbsp; <button id="feet">walk in front of the trunk</button></div>
+  <canvas id="zc" width="560" height="300"></canvas>
+  <p class="small">Back layer z 0 (sky, ground, trunk); front layer z 10 (the treetop). Drag the character.</p>
+</div>
+<div class="panel"><div class="readout" id="zout"></div></div>
+</div>
+
+<h2 id="camera">3. Cameras, CanvasLayer, parallax</h2>
+<p><b>Camera2D</b> picks what a screen shows: follows a target (its parent, as in Godot), within <code>limit</code>s (the
+level's edges), with optional smoothing, drag margins (the target moves a little before the camera follows) and an
+<code>offset</code> (for shake). No zoom: the DS can't scale everything. Its <code>screens</code> setting:</p>
+<table>
+<tr><th>screens</th><th>Shows</th><th>For</th></tr>
+<tr><td><code>Both</code></td><td>the two screens as one tall window, 256 x 448 with the 64-pixel gap between them</td><td>a game played across both screens (Catcher, a climber)</td></tr>
+<tr><td><code>Top</code> or <code>Bottom</code></td><td>that screen only; the other has its own camera or none</td><td>the level on top, a map or HUD below</td></tr>
+<tr><td>(no camera)</td><td>the fixed layout of today: world y 0-192 on top, 256-448 below</td><td>menus; every game so far</td></tr>
+</table>
+<div class="grid2">
+<div class="panel">
+  <div class="btns">
+    <button data-cm="both" class="on">one camera: Both</button>
+    <button data-cm="split">Top camera + Bottom camera</button>
+    <button data-cm="top">Top camera, bottom fixed</button>
+  </div>
+  <canvas id="cc" width="640" height="380"></canvas>
+  <p class="small">Left: the level, and the area each screen shows. Right: the two screens. Drag the player in the level.</p>
+</div>
+<div class="panel"><div class="readout" id="cout"></div></div>
+</div>
+<p><b>CanvasLayer</b>: its children are in screen space: they don't move with a camera (Godot's CanvasLayer, for a HUD).
+In screen space the layout is today's fixed one, so existing games behave as if all their nodes were in one.
+<b>Text must be in a CanvasLayer on a screen with a camera</b>: all of a screen's Labels share one text layer, which
+scrolls as a whole; scrolled and fixed text can't mix on it. (Text in the world, as sprites, stays on the TODO list.)</p>
+<p><b>Parallax2D</b>: its children scroll at <code>scrollScale</code> times the camera's speed (0.5: half as fast, far away;
+0: not at all). Free on the DS, which scrolls each layer on its own.</p>
+
+<h2 id="tiles">4. Tile map layers from Tiled</h2>
+<p>Maps are made in <a href="https://www.mapeditor.org/">Tiled</a> and saved as JSON (<code>.tmj</code>, with tile sets as
+<code>.tsj</code> or embedded) under <code>maps/</code>; a map's name is its path, as for art and sounds. The build converts each
+map into a <b>scene</b>: a root <code>Node2D</code>, a <code>TileMapLayer</code> per tile layer, and a scene instance per object.
+So <code>changeScene("level1")</code> starts a level made in Tiled, and a <code>.scene.json</code> can instance one. (Godot imports
+Tiled maps the same way, as scenes.)</p>
+<table>
+<tr><th>Tiled</th><th>duality</th></tr>
+<tr><td>Tile set (an image of tiles; per tile: collision shapes, properties, animation)</td><td>Converted like art: 8x8 hardware tiles, 256 colours, deduplicated (a 16x16 Tiled tile is 2 x 2 of them); per-tile data kept in a table</td></tr>
+<tr><td>Tile layer</td><td><code>TileMapLayer</code> node: the map's cells (tile, flip x / y); <code>zIndex</code>; <code>collisionEnabled</code></td></tr>
+<tr><td>Flipped tiles</td><td>Free: two bits of the hardware's map entry</td></tr>
+<tr><td>Animated tiles (water)</td><td>The tile's pixels in VRAM are rewritten for each frame of the animation: every copy on the map changes at once, at the cost of one tile's copy</td></tr>
+<tr><td>Custom properties ("spikes": true)</td><td>Kept per tile; queried with <code>tileAt(worldPosition)</code> and <code>tileData(cell)</code>; <code>localToMap</code> / <code>mapToLocal</code></td></tr>
+<tr><td>Object layer (a rectangle or point with a class and properties)</td><td>Its class names a scene ("coin", "enemy"); an instance is placed there, its properties set on the root as a scene file's <code>props</code> would</td></tr>
+<tr><td>Terrain sets (painting with automatic edges)</td><td>An editing feature: Tiled does it, and the map stores the result. Our editor adds terrain painting later</td></tr>
+<tr><td>Maps of any size</td><td>A layer shows a window of 33 x 25 cells, rewritten as the camera moves: the way Background2D already shows images larger than the screen</td></tr>
+</table>
+<p>Limits the converter checks: tile sizes 8, 16 or 32; at most 1023 distinct 8x8 tiles per screen's two layers
+together (the pool, shared with Background2D); 256 colours per tile set (one extended palette).</p>
+
+<h2 id="collision">5. Collision with tiles</h2>
+<p>A <code>TileMapLayer</code> with collision is one object in the PhysicsServer, but not tested shape by shape: a moving body
+looks up only the cells under its path (a grid walk, as a raycast on a grid), and sweeps against the shapes of those.
+Hundreds of solid tiles cost a few cells' tests.</p>
+<p><b>Shapes per tile:</b> full, half tiles, 45 and 22.5 degree slopes, from the tile set's collision shapes in Tiled. A slope
+is a triangle, which the rounded box can't express. So the primitive grows: <b>a convex polygon grown by a radius</b>
+(edges as slabs; corners as circles), which a rounded box is a special case of. The same step gives <b>rotated
+rectangles</b> (a rotated rectangle is a convex polygon), so they come off the TODO list.</p>
+<p><b>One-way</b> (a platform you jump through from below and land on): any collision object, tiles included, with
+<code>oneWay</code> on blocks only a motion that arrives against its surface from outside (Godot's
+<code>one_way_collision</code>). Bodies starting inside it pass through.</p>
+<p><b>Stopping on slopes</b>: <code>CharacterBody2D.floorStopOnSlope</code> (Godot's default, on): standing still on a slope, gravity
+doesn't slide the body down it.</p>
+
+<h2 id="steps">6. Steps</h2>
+<table>
+<tr><th>Step</th><th>Contents</th><th>Check</th></tr>
+<tr><td>13a</td><td><code>zIndex</code> (relative), <code>ySortEnabled</code> / <code>ySortOrigin</code>, z to hardware priority; image layers at priorities 1 and 2</td><td>Tests on the sort; a sprite between two Background2Ds on DS and PC</td></tr>
+<tr><td>13b</td><td><code>Camera2D</code> (screens, follow, limits, smoothing, drag margins, offset), <code>CanvasLayer</code>, <code>Parallax2D</code></td><td>Tests on the camera maths; a scrolling test scene on both screens</td></tr>
+<tr><td>13c</td><td>Tiled converter (maps to scenes, tile sets to tiles), <code>TileMapLayer</code> drawing, flips, animated tiles, object layers, tile queries</td><td>A Tiled map on DS and PC, larger than the screen, scrolled by a camera</td></tr>
+<tr><td>13d</td><td>Convex polygons in the sweep (slopes, rotated rectangles), tile collision by grid walk, one-way, stop on slope</td><td>Hand-worked tests; a body walking up and down slopes and through one-way platforms</td></tr>
+<tr><td>13e</td><td>A platformer: a few levels made in Tiled, CC0 tiles (Kenney's 16x16 packs, or the user's art)</td><td>Played on DS and PC</td></tr>
+</table>
+<p class="small">Open for later (not phase 13): navigation on tile grids (Godot's <code>AStarGrid2D</code>), text in the world
+(sprite text), our own editor's terrain painting.</p>
+</main>
+
+<script>
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+// --- z and priorities -------------------------------------------------------------------
+const zc = document.getElementById("zc"), zx = zc.getContext("2d"), zout = document.getElementById("zout");
+const cz = document.getElementById("cz"), czv = document.getElementById("czv");
+let ch = { x: 300, y: 210 };
+const BACK_Z = 0, FRONT_Z = 10;
+function priorityOf(z) { return z >= FRONT_Z ? 1 : z >= BACK_Z ? 2 : 3; }
+function drawZ() {
+  const z = +cz.value; czv.textContent = z;
+  const p = priorityOf(z);
+  const W = zc.width, H = zc.height;
+  zx.fillStyle = css("--sky"); zx.fillRect(0, 0, W, H);           // backdrop
+  const layers = [
+    { pri: 2, draw: () => { zx.fillStyle = css("--back"); zx.fillRect(0, 240, W, 60); zx.fillStyle = "#7a5230"; zx.fillRect(250, 120, 40, 125); } },
+    { pri: 1, draw: () => { zx.fillStyle = css("--front"); zx.beginPath(); zx.arc(270, 110, 75, 0, 7); zx.fill(); } },
+  ];
+  const sprite = { pri: p, sprite: true, draw: () => { zx.fillStyle = css("--sprite"); zx.fillRect(ch.x - 14, ch.y - 40, 28, 40); zx.fillStyle = "#fff"; zx.fillRect(ch.x - 8, ch.y - 34, 5, 5); zx.fillRect(ch.x + 3, ch.y - 34, 5, 5); } };
+  // Hardware order: higher priority number first (behind); at equal priority the sprite is drawn after (in front).
+  const all = [...layers, sprite].sort((a, b) => b.pri - a.pri || (a.sprite ? 1 : 0) - (b.sprite ? 1 : 0));
+  all.forEach(e => e.draw());
+  zx.fillStyle = css("--text"); zx.font = "bold 16px ui-monospace, monospace"; zx.fillText("Score 120   (BG1 text, priority 0)", 12, 24);
+  zout.textContent =
+    `back layer  (BG3)  z ${BACK_Z}   -> priority 2\nfront layer (BG2)  z ${FRONT_Z}  -> priority 1\ncharacter          z ${z}   -> priority ${p}\n\n` +
+    (p === 1 ? "in front of both layers" : p === 2 ? "between: in front of the trunk,\nbehind the treetop" : "behind both layers:\nonly the backdrop is behind it");
+}
+cz.oninput = drawZ;
+document.getElementById("feet").onclick = () => { cz.value = 5; ch = { x: 300, y: 270 }; drawZ(); };
+let zdrag = false;
+const zpos = ev => { const b = zc.getBoundingClientRect(); return { x: (ev.clientX - b.left) * zc.width / b.width, y: (ev.clientY - b.top) * zc.height / b.height }; };
+zc.addEventListener("pointerdown", ev => { zdrag = true; zc.setPointerCapture(ev.pointerId); ch = zpos(ev); drawZ(); });
+zc.addEventListener("pointermove", ev => { if (zdrag) { ch = zpos(ev); drawZ(); } });
+zc.addEventListener("pointerup", () => zdrag = false);
+
+// --- cameras ------------------------------------------------------------------------------
+const cc = document.getElementById("cc"), cx = cc.getContext("2d"), cout = document.getElementById("cout");
+let mode = "both";
+const LEVEL = { w: 1024, h: 768 }, SW = 256, SH = 192, GAP = 64;
+let player = { x: 300, y: 500 };
+const S = 0.3; // level drawing scale
+function levelTile(x, y) { return (Math.floor(x / 32) * 7 + Math.floor(y / 32) * 13) % 5 === 0 || y > LEVEL.h - 64; }
+function clampCam(x, y, w, h) { return { x: Math.max(0, Math.min(LEVEL.w - w, x)), y: Math.max(0, Math.min(LEVEL.h - h, y)) }; }
+function views() {
+  if (mode === "both") {
+    const c = clampCam(player.x - SW / 2, player.y - (2 * SH + GAP) / 2, SW, 2 * SH + GAP);
+    return [{ name: "top", x: c.x, y: c.y }, { name: "bottom", x: c.x, y: c.y + SH + GAP }];
+  }
+  if (mode === "split") {
+    const t = clampCam(player.x - SW / 2, player.y - SH / 2, SW, SH);
+    return [{ name: "top", x: t.x, y: t.y }, { name: "bottom", x: 0, y: 0, map: true }];
+  }
+  const t = clampCam(player.x - SW / 2, player.y - SH / 2, SW, SH);
+  return [{ name: "top", x: t.x, y: t.y }, { name: "bottom", fixed: true }];
+}
+function drawLevel(ox, oy, s, x0, y0, w, h) {
+  cx.save(); cx.beginPath(); cx.rect(ox, oy, w * s, h * s); cx.clip();
+  cx.fillStyle = css("--sky"); cx.fillRect(ox, oy, w * s, h * s);
+  cx.fillStyle = css("--back");
+  for (let y = Math.floor(y0 / 32) * 32; y < y0 + h; y += 32)
+    for (let x = Math.floor(x0 / 32) * 32; x < x0 + w; x += 32)
+      if (levelTile(x, y)) cx.fillRect(ox + (x - x0) * s, oy + (y - y0) * s, 32 * s - 1, 32 * s - 1);
+  cx.fillStyle = css("--sprite"); cx.fillRect(ox + (player.x - x0 - 6) * s, oy + (player.y - y0 - 16) * s, 12 * s, 16 * s);
+  cx.restore();
+}
+function drawCam() {
+  cx.clearRect(0, 0, cc.width, cc.height);
+  drawLevel(0, 0, S, 0, 0, LEVEL.w, LEVEL.h);
+  const v = views(), cols = [css("--accent"), css("--warn")];
+  v.forEach((s, i) => { if (s.fixed || s.map) return; cx.strokeStyle = cols[i]; cx.lineWidth = 2; cx.strokeRect(s.x * S, s.y * S, SW * S, SH * S); });
+  if (mode === "both") { cx.setLineDash([4, 4]); cx.strokeStyle = css("--muted"); cx.strokeRect(v[0].x * S, v[0].y * S, SW * S, (2 * SH + GAP) * S); cx.setLineDash([]); }
+  // the two screens
+  const sx = 340, s2 = 1.1;
+  v.forEach((s, i) => {
+    const oy = 10 + i * (SH * s2 * 0.75 + 14), sc = s2 * 0.75;
+    if (s.fixed) { cx.fillStyle = css("--panel"); cx.fillRect(sx, oy, SW * sc, SH * sc); cx.fillStyle = css("--text"); cx.font = "13px ui-monospace, monospace"; cx.fillText("fixed: HUD, menu", sx + 50, oy + 70); }
+    else if (s.map) { cx.fillStyle = css("--panel"); cx.fillRect(sx, oy, SW * sc, SH * sc); drawLevel(sx, oy, SW * sc / LEVEL.w, 0, 0, LEVEL.w, LEVEL.h * 0.75); cx.fillStyle = css("--text"); cx.font = "12px ui-monospace, monospace"; cx.fillText("bottom camera: the whole map", sx + 6, oy + 14); }
+    else drawLevel(sx, oy, sc, s.x, s.y, SW, SH);
+    cx.strokeStyle = cols[i]; cx.lineWidth = 2; cx.strokeRect(sx, oy, SW * sc, SH * sc);
+  });
+  cout.textContent = mode === "both"
+    ? "Camera2D  screens: Both\n\nThe screens are one tall window:\nthe bottom one shows what lies\n256 px below the top one's top\n(192 + the 64 px gap)."
+    : mode === "split"
+    ? "Camera2D  screens: Top   (follows the player)\nCamera2D  screens: Bottom (here: a fixed\n           view of the whole level, as a map)\n\nEach screen scrolls on its own."
+    : "Camera2D  screens: Top\n(no camera on the bottom)\n\nThe bottom screen keeps today's fixed\nlayout: touch buttons, a HUD, a menu.";
+}
+let cdrag = false;
+const cpos = ev => { const b = cc.getBoundingClientRect(); return { x: (ev.clientX - b.left) * cc.width / b.width / S, y: (ev.clientY - b.top) * cc.height / b.height / S }; };
+cc.addEventListener("pointerdown", ev => { const p = cpos(ev); if (p.x < LEVEL.w && p.y < LEVEL.h) { cdrag = true; cc.setPointerCapture(ev.pointerId); player = p; drawCam(); } });
+cc.addEventListener("pointermove", ev => { if (!cdrag) return; const p = cpos(ev); player = { x: Math.max(0, Math.min(LEVEL.w, p.x)), y: Math.max(0, Math.min(LEVEL.h, p.y)) }; drawCam(); });
+cc.addEventListener("pointerup", () => cdrag = false);
+document.querySelectorAll("button[data-cm]").forEach(b => b.onclick = () => { mode = b.dataset.cm; document.querySelectorAll("button[data-cm]").forEach(x => x.classList.toggle("on", x === b)); drawCam(); });
+
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { drawZ(); drawCam(); });
+drawZ(); drawCam();
+</script>
+</body>
+</html>
