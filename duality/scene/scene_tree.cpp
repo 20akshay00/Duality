@@ -1,6 +1,8 @@
 #include "duality/scene/scene_tree.h"
 
+#include "duality/audio/audio.h"
 #include "duality/core/assert.h"
+#include "duality/core/input.h"
 #include "duality/scene/scene_pool.h"
 
 void SceneTree::setRoot(Node &root)
@@ -46,14 +48,42 @@ void SceneTree::loadScene(const SceneData &scene)
     root_->enterTree(*this);
 }
 
-void SceneTree::changeScene(const char *name)
+void SceneTree::changeScene(const char *name, const Transition &transition)
 {
     const SceneData *scene = scenes::find(name);
     DL_ASSERT(scene, "changeScene: there is no scene '%s'", name);
-    pending_ = scene;
+    changeScene(*scene, transition);
 }
 
-void SceneTree::changeScene(const SceneData &scene) { pending_ = &scene; }
+void SceneTree::changeScene(const SceneData &scene, const Transition &transition)
+{
+    if (transition.kind == Transition::Kind::Cut || transition.outFrames == 0)
+    {
+        // A cut wins over a running transition. (With inFrames, it opens after the load.)
+        transition_.cancel();
+        target_ = nullptr;
+        input::setMuted(false);
+        pending_ = &scene;
+        pendingTransition_ = transition;
+        return;
+    }
+    if (pending_ || !transition_.start(transition))
+        return; // during another "out" (or a cut this frame): the first request wins
+    target_ = &scene;
+    input::setMuted(true); // from now: no node reacts twice
+    if (!transition.keepsMusic)
+        audio::stopMusic(transition.outFrames); // the new scene may ask for the same song: it turns around
+}
+
+void SceneTree::updateTransition()
+{
+    if (transition_.step() && target_) // covered: swap at the end of this frame
+    {
+        pending_ = target_;
+        pendingTransition_ = transition_.transition();
+        target_ = nullptr;
+    }
+}
 
 void SceneTree::applySceneChange()
 {
@@ -62,6 +92,9 @@ void SceneTree::applySceneChange()
     const SceneData *scene = pending_;
     pending_ = nullptr;
     loadScene(*scene);
+    transition_.beginIn(pendingTransition_); // open (or nothing, after a cut)
+    pendingTransition_ = {};
+    input::setMuted(false);
 }
 
 // --- Process pass ----------------------------------------------------------------

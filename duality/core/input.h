@@ -51,4 +51,10 @@ struct RawInput
 
 void update(const RawInput &raw); // called once per frame by the app loop
 
+// While muted, every query answers "nothing": no button held, pressed or released,
+// no touch (the position stays). The state is still tracked, so a key held through
+// the mute isn't "pressed" again when it ends. A scene transition's "out" mutes.
+void setMuted(bool muted);
+bool muted();
+
 } // namespace input

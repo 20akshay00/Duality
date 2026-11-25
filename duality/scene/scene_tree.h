@@ -19,6 +19,7 @@
 #include "duality/scene/collision.h"
 #include "duality/scene/node.h"
 #include "duality/scene/scene_loader.h"
+#include "duality/scene/transition.h"
 
 #include <cstddef>
 
@@ -53,13 +54,23 @@ public:
     // built in scene memory, enter the tree, and become ready.
     void loadScene(const SceneData &scene);
 
-    // Ask for a scene change at the end of the frame (safe to call from any
-    // node's process(), including one that's about to be destroyed). Panics
-    // if there's no scene of that name.
-    void changeScene(const char *name);
-    void changeScene(const SceneData &scene);
+    // Ask for a scene change (safe to call from any node's process(), including
+    // one that's about to be destroyed). Panics if there's no scene of that name.
+    // Without a transition (a cut) the scene changes at the end of this frame;
+    // with one, at the end of the frame its "out" covers the screen (transition.h).
+    // A request during another transition's "out" is ignored (the first wins); a
+    // cut always wins.
+    void changeScene(const char *name, const Transition &transition = {});
+    void changeScene(const SceneData &scene, const Transition &transition = {});
     void applySceneChange(); // called by the app loop at the end of each frame
     bool hasPendingSceneChange() const { return pending_ != nullptr; }
+
+    // The running transition: the app loop steps it once per frame after process()
+    // and lays its effect over each screen's (renderer output).
+    void updateTransition();
+    void applyTransition(ScreenEffects &effects) const { transition_.apply(effects); }
+    bool transitioning() const { return transition_.active(); }
+    const TransitionPlayer &transition() const { return transition_; }
 
     // Remove the root from the tree; destroy it if it was a loaded scene.
     void unload();
@@ -98,7 +109,10 @@ private:
     size_t nodeCount_ = 0;
 
     LoadedScene loaded_;                    // the current scene, if loaded from data
-    const SceneData *pending_ = nullptr;   // requested by changeScene()
+    const SceneData *pending_ = nullptr;   // to load at the end of this frame
+    const SceneData *target_ = nullptr;    // to load once the transition's "out" covers the screen
+    Transition pendingTransition_;         // pending_'s: its "in" runs after the load
+    TransitionPlayer transition_;
 
     // Scratch memory, reset at the start of every frame.
     StaticBumpAllocator<16 * 1024> frameMemory_{"frame"};

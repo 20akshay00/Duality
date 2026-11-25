@@ -880,6 +880,21 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     colour effect on target pixels (5-bit) and master brightness (6-bit), with the DS formulas.
   - Catcher dims both screens to level 10 over 20 frames at game over; the text stays bright.
     Same on DS (melonDS) and PC. 183 PC tests.
+- **Built in 8b:**
+  - `Transition` and `TransitionPlayer` (`scene/transition.*`): `Transition::fade(frames, Fade)`,
+    `mosaic(frames, Fade)`, `.in(frames)`, `.keepMusic()`; the player's `covered()` (0..256)
+    gives the effect: a fade's brightness `covered * 16 / 256`; a mosaic's blocks
+    `1 + min(15, covered * 20 / 256)` with the fade over the second half. Over the scene's own
+    effects: the brightness further towards the fade's colour wins, the coarser mosaic wins.
+  - `SceneTree::changeScene(scene, transition)`: a cut wins at once; otherwise `start` (refused
+    during another "out"), input muted, music faded over "out". `updateTransition` (app loop,
+    after `process()`) sets the pending scene on the covered frame; `applySceneChange` loads it,
+    opens ("in"), unmutes. The app loop lays `applyTransition` over each screen's effects.
+  - `input::setMuted`: queries answer "nothing" while the state is still tracked (a key held
+    through the mute isn't pressed again).
+  - Catcher's restart: Start fades (20 frames), a tap pixelates (30 out, 20 in). Checked with a
+    temporary slow mosaic: PC and melonDS show the same sequence (blocks, fade, swap, open).
+  - 191 PC tests.
 - **Steps:** 8a effects + `screen::`; 8b transitions (fade, mosaic); 8c iris and wipe (HBlank
   DMA; settle the GBATEK gaps in melonDS); 8d tweens; 8e input actions, `Control` and `Button`,
   Catcher's title and credits.
@@ -916,7 +931,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 7b | MP3 decoding; per-file checks and messages (OGG, mono and resampling done in 7a) | An MP3 effect plays; tests |
 | 7c | `AudioStreamPlayer` (properties incl. `fade`, `jingle`; `finished`; stops on leaving the tree); `Sound` property type; jingles with ducking | Catcher's music and game-over jingle are nodes in its scene files. Done: 177 PC tests |
 | 8a | `ScreenEffects` in `DisplayState` (brightness, colour effect, mosaic); DS registers; PC soft engine; `screen::` API | Pixel tests per stage; Catcher dims its playfield at game over. Done: 183 PC tests |
-| 8b | `changeScene(name, Transition)`: fade (black/white) and mosaic; input muted during "out", music faded; repeated requests | Tests on phases and timing; Catcher's restart fades on DS and PC |
+| 8b | `changeScene(name, Transition)`: fade (black/white) and mosaic; input muted during "out", music faded; repeated requests | Tests on phases and timing; Catcher's restart fades on DS and PC. Done: 191 PC tests |
 | 8c | Iris and wipe: cover tables, HBlank DMA, the window rules in the PC host | An iris sequence in melonDS matches the PC host |
 | 8d | Tweens (Godot's API): owners and targets, pools, property / interval / callback / method steps, `Trans` and `Ease`, `parallel`, `setLoops`, `finished` | Tests on curve values, step order, a freed target, a freed owner |
 | 8e | Input actions (`ui_*`, `input.json`); `Control` (focus, touch) and `Button`; Catcher's title and credits scenes | Title -> game with an iris on Play, on DS and PC |

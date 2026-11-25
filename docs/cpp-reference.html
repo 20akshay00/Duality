@@ -231,6 +231,12 @@ fx8 m = fx8(someFx12);   // must be written explicitly`,
 return {x * c - y * s, x * s + y * c};
 Transform2D::make({10, 20}, 0, 1, {1, 1});`,
     where: ["duality/core/math/vec2.h", "duality/core/math/transform.h"] },
+  { name: "Default arguments", since: "C++98", cat: "Classes",
+    summary: "A parameter with `= value` may be left out by the caller. Written once, in the declaration (the header), not again in the definition. `= {}` means a value-initialized object: here a default `Transition`, which is a cut. Default arguments must come last.",
+    code: `void changeScene(const char *name, const Transition &transition = {}); // scene_tree.h
+tree.changeScene("catcher");                       // transition = Transition{}: a cut
+tree.changeScene("catcher", Transition::fade(20));`,
+    where: ["duality/scene/scene_tree.h", "duality/render/screen_effects.h"] },
   { name: "Friend operators defined in the class", since: "C++98", cat: "Classes",
     summary: "An idiom, not a new feature: writing binary operators as `friend` functions inside the class makes them symmetric (both `x * 2` and `2 * x` work) and keeps them next to the type.",
     code: `friend constexpr Fixed operator*(Fixed a, int k) { return a *= k; }

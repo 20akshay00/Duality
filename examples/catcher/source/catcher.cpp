@@ -18,6 +18,9 @@
 //   Screen fx    at game over, both screens dim over a third of a second while the
 //                text stays bright (phase 8, docs/transitions.html); a restart
 //                resets them, like every scene change
+//   Transitions  the restart fades to black and back (Start) or pixelates (a tap);
+//                the music fades with it and, the new game asking for the same
+//                song, turns around
 //
 //   scenes/catcher.scene.json   the level: game (Catcher), a "fruits" container, the paddle
 //   scenes/fruit.scene.json     one fruit: Fruit (an Area2D) + Sprite2D
@@ -294,8 +297,11 @@ void Catcher::process()
             for (Screen s : {Screen::Top, Screen::Bottom})
                 screen::dim(s, DIM_LEVEL * dimFrames_ / DIM_FRAMES);
         }
-        if (input::pressed(Button::Start) || input::touch().pressed)
-            app::tree().changeScene(*app::tree().currentScene()); // a fresh game, at the frame's end
+        const SceneData &again = *app::tree().currentScene(); // a fresh game, once the screen is covered
+        if (input::pressed(Button::Start))
+            app::tree().changeScene(again, Transition::fade(20));
+        else if (input::touch().pressed)
+            app::tree().changeScene(again, Transition::mosaic(30).in(20));
         return;
     }
 

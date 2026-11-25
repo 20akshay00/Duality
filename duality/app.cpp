@@ -35,12 +35,15 @@ void start()
         input::update(raw);
 
         tree_.process();
+        tree_.updateTransition();    // a scene transition's next frame (transition.h)
         tree_.propagate();
         tree_.collisions().update(); // areaEntered / areaExited
         tree_.applyFrees();          // queueFree'd nodes leave; pool slots are freed
         audio::update();             // music fades
         if (Node *root = tree_.root()) // the root changes when the scene does
             renderer_.build(*root, platform::screenLayout(), display_);
+        for (ScreenState &s : display_.screens)
+            tree_.applyTransition(s.effects); // over the scene's own effects
 
         cpuPercent_ = platform::frameTimePercent();
         platform::present(display_);

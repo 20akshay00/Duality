@@ -84,7 +84,7 @@ label { font-size: 13px; }
 <h1>Screen effects and transitions</h1>
 <p class="lead">How duality fades, dims, pixelates and irises its two screens, and how a scene change uses these effects to
 hide its loading. It also covers the two other pieces a title screen needs: tweens and buttons. Phase 8.</p>
-<div class="banner"><b>Status: design agreed 2026-11-25; 8a built</b> (brightness, dim and mosaic on DS and PC; <code>screen::</code>; Catcher dims at game over). Next: 8b (transitions). Hardware facts are from GBATEK; the parts GBATEK
+<div class="banner"><b>Status: design agreed 2026-11-25; 8a and 8b built</b> (brightness, dim and mosaic on DS and PC; <code>screen::</code>; fade and mosaic transitions in <code>changeScene</code>; Catcher dims at game over and fades or pixelates on restart). Next: 8c (iris and wipe). Hardware facts are from GBATEK; the parts GBATEK
 doesn't state for the DS (window edge cases, HBlank DMA for per-line writes) are marked, and will be checked in melonDS in
 step 8c.</div>
 <nav class="toc">
