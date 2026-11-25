@@ -68,7 +68,7 @@ public:
     // The running transition: the app loop steps it once per frame after process()
     // and lays its effect over each screen's (renderer output).
     void updateTransition();
-    void applyTransition(ScreenEffects &effects) const { transition_.apply(effects); }
+    void applyTransition(DisplayState &display, const ScreenLayout &layout) { transition_.apply(display, layout); }
     bool transitioning() const { return transition_.active(); }
     const TransitionPlayer &transition() const { return transition_; }
 

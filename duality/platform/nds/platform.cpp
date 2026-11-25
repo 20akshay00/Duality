@@ -173,30 +173,69 @@ void copyToVram(const void *source, void *vram, uint32_t bytes)
     dmaCopy(source, vram, bytes);
 }
 
-// Screen effects (display_state.h, ScreenEffects) into one engine's registers.
-// Called during VBlank. Mosaic is enabled once on BG1-3 and every sprite (init,
-// present); the block size alone turns it on and off (size 1: no effect).
+// fx_target bits are BLDCNT's first-target bits, which libnds names BLEND_SRC_*.
+static_assert(fx_target::BG0 == BLEND_SRC_BG0 && fx_target::BG3 == BLEND_SRC_BG3);
+static_assert(fx_target::OBJ == BLEND_SRC_SPRITE && fx_target::BACKDROP == BLEND_SRC_BACKDROP);
+
+// A cover's DMA channels, one per engine (libnds' dmaCopy uses channel 3).
+constexpr uint8_t COVER_DMA[SCREEN_COUNT] = {0, 1};
+
+// WIN0H, with WIN1H after it: one 32-bit write sets both (a CoverTable line).
+volatile uint32_t *windowEdges(Screen screen)
+{
+    return reinterpret_cast<volatile uint32_t *>(screen == Screen::Top ? &REG_WIN0H : &REG_WIN0H_SUB);
+}
+
+// A cover (iris, wipe): windows 0 and 1 hold its runs, changed every line. Line 0's
+// edges are written now (VBlank); an HBlank DMA writes each next line's at the end
+// of the line before, from the table, one word at a time into the same registers.
+// It is stopped and armed again every frame, so its source starts at line 1 again.
+// Not stated by GBATEK for the DS: that a write in HBlank takes effect on the next
+// line (as on the GBA); docs/transitions.html, section 5.
+void writeCover(Screen screen, const CoverTable *cover)
+{
+    const bool top = screen == Screen::Top;
+    const WINDOW both = WINDOW(WINDOW_0 | WINDOW_1);
+    dmaStopSafe(COVER_DMA[int(screen)]);
+    if (!cover)
+    {
+        top ? windowDisable(both) : windowDisableSub(both);
+        return;
+    }
+    DC_FlushRange(cover->lines, sizeof cover->lines); // written by the CPU: DMA reads RAM, not the cache
+    *windowEdges(screen) = cover->lines[0];
+    dmaSetParams(COVER_DMA[int(screen)], &cover->lines[1], const_cast<uint32_t *>(windowEdges(screen)),
+                 DMA_ENABLE | DMA_REPEAT | DMA_START_HBL | DMA_32_BIT | DMA_SRC_INC | DMA_DST_RESET | 1);
+    top ? windowEnable(both) : windowEnableSub(both);
+}
+
+// Screen effects (display_state.h, ScreenEffects) into one engine's registers, with
+// libnds' functions where it has them. Called during VBlank. Mosaic is enabled once
+// on BG1-3 and every sprite (init, present); the block size alone switches it.
 void writeEffects(Screen screen, const ScreenEffects &e)
 {
-    const int b = e.brightness;
-    const uint16_t bright = uint16_t(b > 0 ? (1 << 14) | b : b < 0 ? (2 << 14) | -b : 0); // mode 1 up, 2 down
-    const uint16_t bldcnt = e.effect == ColorEffect::None ? 0 : uint16_t((int(e.effect) << 6) | (e.targets & 0x3F));
-    const unsigned m = (e.mosaic > 0 ? e.mosaic : 1) - 1u; // the register holds size - 1
-    const uint16_t mosaic = uint16_t(m | (m << 4) | (m << 8) | (m << 12));
-    if (screen == Screen::Top)
+    const bool top = screen == Screen::Top;
+    setBrightness(top ? 1 : 2, e.brightness); // 1: the main engine (the top screen), 2: the sub engine
+
+    const int mode = e.effect == ColorEffect::Brighten ? BLEND_FADE_WHITE
+                     : e.effect == ColorEffect::Darken ? BLEND_FADE_BLACK
+                                                       : BLEND_NONE;
+    const uint16_t bldcnt = uint16_t(mode == BLEND_NONE ? 0 : mode | (e.targets & 0x3F));
+    (top ? REG_BLDCNT : REG_BLDCNT_SUB) = bldcnt; // (no libnds function for these two)
+    (top ? REG_BLDY : REG_BLDY_SUB) = BLDY_EVY(e.level);
+
+    const unsigned m = (e.mosaic > 0 ? e.mosaic : 1) - 1u; // libnds takes size - 1, 0..15
+    if (top)
     {
-        REG_MASTER_BRIGHT = bright;
-        REG_BLDCNT = bldcnt;
-        REG_BLDY = e.level;
-        REG_MOSAIC = mosaic;
+        bgSetMosaic(m, m);
+        oamSetMosaic(m, m);
     }
     else
     {
-        REG_MASTER_BRIGHT_SUB = bright;
-        REG_BLDCNT_SUB = bldcnt;
-        REG_BLDY_SUB = e.level;
-        REG_MOSAIC_SUB = mosaic;
+        bgSetMosaicSub(m, m);
+        oamSetMosaicSub(m, m);
     }
+    writeCover(screen, e.cover);
 }
 
 // VRAM ignores 8-bit writes, and memset may use them: clear 16 bits at a time.
@@ -266,10 +305,29 @@ void init()
     bgExtPaletteEnable();
     bgExtPaletteEnableSub();
 
+    // Windows 0 and 1 are a cover's runs (writeCover), enabled only while there is
+    // one: inside them no layer shows and the colour effect applies (the backdrop
+    // darkened or brightened); outside them every layer shows, without the effect.
+    // Both span all lines; their edges change per line.
+    // (One register per statement: chained assignment to volatile is deprecated in C++20.)
+    for (vu16 *winin : {&REG_WININ, &REG_WININ_SUB})
+        *winin = BIT(5) | BIT(13); // the effect bits of windows 0 and 1 (no libnds function)
+    for (vu16 *winv : {&REG_WIN0V, &REG_WIN1V, &REG_WIN0V_SUB, &REG_WIN1V_SUB})
+        *winv = 192; // Y1 = 0, Y2 = 192
+    for (int s = 0; s < SCREEN_COUNT; s++)
+    {
+        for (int layer = 0; layer < BG_LAYERS; layer++)
+            bgWindowEnable(bgIds[s][layer], WINDOW_OUT);
+        for (int layer = 0; layer < IMAGE_LAYERS; layer++)
+            bgWindowEnable(imageIds[s][layer], WINDOW_OUT);
+    }
+
     // 1D mapping with 128-byte granularity: sprites can use all 128 KB of each bank.
     // Extended palettes on: 8bpp sprites pick one of 16 palettes of 256 colours.
     oamInit(&oamMain, SpriteMapping_1D_128, true);
     oamInit(&oamSub, SpriteMapping_1D_128, true);
+    oamWindowEnable(&oamMain, WINDOW_OUT); // sprites outside a cover (see the windows above)
+    oamWindowEnable(&oamSub, WINDOW_OUT);
     lcdMainOnTop();
     cpuStartTiming(2); // timers 2 and 3, cascaded into a 32-bit counter (platform::ticks)
 }

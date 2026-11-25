@@ -42,8 +42,7 @@ void start()
         audio::update();             // music fades
         if (Node *root = tree_.root()) // the root changes when the scene does
             renderer_.build(*root, platform::screenLayout(), display_);
-        for (ScreenState &s : display_.screens)
-            tree_.applyTransition(s.effects); // over the scene's own effects
+        tree_.applyTransition(display_, platform::screenLayout()); // over the scene's own effects
 
         cpuPercent_ = platform::frameTimePercent();
         platform::present(display_);

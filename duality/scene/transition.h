@@ -4,6 +4,8 @@
 //     tree().changeScene("credits", Transition::fade(20, Fade::White));
 //     tree().changeScene("catcher", Transition::mosaic(30));          // pixelate, then fade
 //     tree().changeScene("catcher", Transition::fade(20).in(10).keepMusic());
+//     tree().changeScene("catcher", Transition::iris(24, play->globalPosition()));
+//     tree().changeScene("catcher", Transition::wipe(20, Side::Left));
 //
 // A transition closes the screen over `outFrames`, the scene is swapped while the
 // screen is covered (its uploads are never seen), and it opens over `inFrames`:
@@ -14,13 +16,16 @@
 //         the new scene at the end of that frame.
 //   in    the new scene runs with input; the effect opens.
 //
-// The effects use master brightness (fade) and mosaic, so they leave the colour
-// effect (a scene's dim) alone. Iris and wipe: step 8c.
+// Fade and mosaic use master brightness and mosaic, so they leave the colour
+// effect (a scene's dim) alone. Iris and wipe cover the screen with windows 0 and
+// 1, darkening (or brightening) the backdrop inside them; they take over the
+// colour effect, so a scene's dim is lifted while they run (step 8c).
 //
 // TransitionPlayer is the state machine; SceneTree owns one and drives it.
 
 #pragma once
 
+#include "duality/core/math/vec2.h"
 #include "duality/platform/display_state.h"
 
 #include <cstdint>
@@ -31,6 +36,15 @@ enum class Fade : uint8_t
     White,
 };
 
+// Where a wipe's cover comes in from.
+enum class Side : uint8_t
+{
+    Left,
+    Right,
+    Top,    // of the top screen: across both screens, in world space
+    Bottom, // of the bottom screen
+};
+
 struct Transition
 {
     enum class Kind : uint8_t
@@ -38,16 +52,23 @@ struct Transition
         Cut,    // no effect: the scene changes at the end of the frame
         Fade,   // master brightness to black or white
         Mosaic, // blocks growing to 16 pixels, then a fade over the second half
+        Iris,   // a circle closing on a world point, across both screens
+        Wipe,   // a straight edge sweeping in from one side
     };
 
     Kind kind = Kind::Cut;
     Fade to = Fade::Black;
     uint16_t outFrames = 0, inFrames = 0;
     bool keepsMusic = false;
+    int16_t centreX = 128, centreY = 224; // iris: world pixels (default: between the screens)
+    Side from = Side::Left;               // wipe
 
     static Transition cut() { return {}; }
     static Transition fade(int frames, Fade to = Fade::Black) { return make(Kind::Fade, frames, to); }
     static Transition mosaic(int frames, Fade to = Fade::Black) { return make(Kind::Mosaic, frames, to); }
+    static Transition iris(int frames, Vec2 centre, Fade to = Fade::Black);
+    static Transition iris(int frames, Fade to = Fade::Black) { return make(Kind::Iris, frames, to); }
+    static Transition wipe(int frames, Side from = Side::Left, Fade to = Fade::Black);
 
     // Options, chained: a different "in" length; music not faded out.
     Transition in(int frames) const;
@@ -97,11 +118,22 @@ public:
 
     // The transition's effect on one screen's effects (the scene's): brightness
     // towards the fade's colour (the further of the two wins), mosaic at least the
-    // transition's.
+    // transition's. (Fade and mosaic; an iris's or wipe's cover needs the overload below.)
     void apply(ScreenEffects &e) const;
+
+    // Over both screens, including an iris's or wipe's cover: its tables are
+    // computed here, into one of two buffers in turn (the DS reads the last frame's
+    // while this one is written).
+    void apply(DisplayState &display, const ScreenLayout &layout);
+
+    // The table of one screen for a cover `covered` (0..256) of transition t.
+    static void coverTable(const Transition &t, int covered, Screen screen, const ScreenLayout &layout,
+                           CoverTable &out);
 
 private:
     Transition t_;
     Phase phase_ = Phase::None;
     int frame_ = 0;
+    CoverTable tables_[2][SCREEN_COUNT];
+    int buffer_ = 0;
 };

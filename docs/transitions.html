@@ -84,7 +84,7 @@ label { font-size: 13px; }
 <h1>Screen effects and transitions</h1>
 <p class="lead">How duality fades, dims, pixelates and irises its two screens, and how a scene change uses these effects to
 hide its loading. It also covers the two other pieces a title screen needs: tweens and buttons. Phase 8.</p>
-<div class="banner"><b>Status: design agreed 2026-11-25; 8a and 8b built</b> (brightness, dim and mosaic on DS and PC; <code>screen::</code>; fade and mosaic transitions in <code>changeScene</code>; Catcher dims at game over and fades or pixelates on restart). Next: 8c (iris and wipe). Hardware facts are from GBATEK; the parts GBATEK
+<div class="banner"><b>Status: design agreed 2026-11-25; 8a, 8b and 8c built</b> (brightness, dim and mosaic on DS and PC; <code>screen::</code>; fade, mosaic, iris and wipe transitions in <code>changeScene</code>; Catcher dims at game over and fades or pixelates on restart). Next: 8d (tweens). Hardware facts are from GBATEK; the parts GBATEK
 doesn't state for the DS (window edge cases, HBlank DMA for per-line writes) are marked, and will be checked in melonDS in
 step 8c.</div>
 <nav class="toc">
@@ -243,9 +243,11 @@ and WIN1H are adjacent), from the table into the registers. Its destination is r
 writes line 0's values itself and re-arms the DMA at line 1's entry. The cost is two DMA channels for the duration
 of the iris and 2 &times; 768 bytes of tables, plus the <code>DC_FlushRange</code> that CPU-written tables need before DMA.
 The alternative, an HBlank interrupt writing the registers, would take 192 interrupts per screen per frame.</p>
-<p class="small">Not stated by GBATEK for the DS, so to be checked in melonDS in 8c: that a window with X1 = X2 &ne; 0 is
-empty, and the exact line on which an HBlank DMA write takes effect. (On the GBA a write in HBlank applies to the next
-line.) The wipe uses the same tables with a straight edge.</p>
+<p class="small">Settled in 8c: an HBlank DMA write applies to the next line, as on the GBA. An iris on (128, 96)
+measures its centre at line 96.1&ndash;96.2 in melonDS screenshots (scaled 3.78&times;) against 96.5 in the PC host, which
+is within a line; a late write would show as 97.5. That is melonDS; real hardware is still to be seen. A window with
+X1 = X2 &ne; 0 is avoided rather than tested: empty lines are always written as X1 = X2 = 0. The wipe uses the same tables
+with a straight edge, and can also sweep down or up across both screens.</p>
 
 <h2 id="api">6. The game's API</h2>
 <h3>Scene changes</h3>

@@ -339,6 +339,11 @@ uint32_t held_ = 0;
     code: `uintptr_t base = reinterpret_cast<uintptr_t>(memory_);
 uint8_t *p = static_cast<uint8_t *>(memory);`,
     where: ["duality/core/memory/bump_allocator.cpp", "duality/core/memory/bump_allocator.h"] },
+  { name: "const_cast", since: "C++98", cat: "Basics",
+    summary: "Removes `const` or `volatile` from a pointer's type, and does nothing else. Needed when a C function takes a plain pointer to something we hold as `volatile` (a hardware register): the DMA writes to it, so the register's `volatile` doesn't matter to the call. Writing through a `const_cast` pointer to a truly const object is undefined behaviour.",
+    code: `volatile uint32_t *edges = windowEdges(screen);           // WIN0H + WIN1H
+dmaSetParams(channel, &table[1], const_cast<uint32_t *>(edges), control); // takes void *`,
+    where: ["duality/platform/nds/platform.cpp"] },
   { name: "#pragma once", since: "GCC", cat: "Types and syntax",
     summary: "Include guard: the header is processed at most once per .cpp file. Not in the standard, but supported by every major compiler.",
     code: `#pragma once`,

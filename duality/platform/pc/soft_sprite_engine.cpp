@@ -156,7 +156,21 @@ void SoftSpriteEngine::renderScreen(const ScreenState &state, const ScreenMemory
         }
     }
 
-    // 3. Colour effect and master brightness.
+    // 3. A cover (iris, wipe): inside its runs no layer shows, only the backdrop, and
+    //    only there does the colour effect apply (windows 0 and 1, WININ / WINOUT).
+    if (const CoverTable *cover = state.effects.cover)
+        for (int y = 0; y < HEIGHT; y++)
+        {
+            const uint32_t line = cover->lines[y];
+            for (int x = 0; x < WIDTH; x++)
+                if (inCoverRun(uint16_t(line), x) || inCoverRun(uint16_t(line >> 16), x))
+                {
+                    out[y * WIDTH + x] = backdrop;
+                    source[y * WIDTH + x] = fx_target::BACKDROP | INSIDE_COVER;
+                }
+        }
+
+    // 4. Colour effect and master brightness.
     applyEffects(state.effects, source, out);
 }
 
@@ -171,7 +185,8 @@ void SoftSpriteEngine::applyEffects(const ScreenEffects &e, const uint8_t *sourc
     {
         // Back to 5-bit channels (toArgb repeats the top bits, so >> 3 is exact).
         int c[3] = {int(out[i] >> 19) & 31, int(out[i] >> 11) & 31, int(out[i] >> 3) & 31};
-        if (colorEffect && (e.targets & source[i]))
+        const bool effectHere = !e.cover || (source[i] & INSIDE_COVER); // with a cover: inside it only
+        if (colorEffect && effectHere && (e.targets & source[i]))
             for (int &v : c) // BLDY: I + (31 - I) * EVY / 16, or I - I * EVY / 16
                 v = e.effect == ColorEffect::Brighten ? v + (((31 - v) * level) >> 4) : v - ((v * level) >> 4);
         if (bright == 0)

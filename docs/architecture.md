@@ -895,6 +895,26 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - Catcher's restart: Start fades (20 frames), a tap pixelates (30 out, 20 in). Checked with a
     temporary slow mosaic: PC and melonDS show the same sequence (blocks, fade, swap, open).
   - 191 PC tests.
+- **Built in 8c:**
+  - `CoverTable` (`display_state.h`): per line one word, WIN0H | WIN1H << 16, the registers'
+    own format (`coverRun`, `inCoverRun`), plus one entry for the HBlank after the last line;
+    `ScreenEffects::cover` points at one.
+  - `Transition::iris(frames, centre, Fade)` (a world point; default between the screens) and
+    `wipe(frames, Side, Fade)` (Left, Right, or Top / Bottom across both screens in world
+    space). `TransitionPlayer::coverTable` computes a screen's table (radius from the farthest
+    corner of either screen to 0, `hw::sqrt64`); `apply(DisplayState, ScreenLayout)` fills two
+    buffers in turn and takes the colour effect (backdrop, level 16).
+  - DS: libnds functions now where they exist (`setBrightness`, `bgSetMosaic` / `oamSetMosaic`,
+    `BLEND_*`, `windowEnable`, `bgWindowEnable` / `oamWindowEnable(WINDOW_OUT)`, `dmaSetParams`,
+    `dmaStopSafe`); registers directly only for BLDCNT / BLDY, the window effect bits and the
+    window edges. A cover: line 0 written in VBlank, then an HBlank DMA (channels 0 and 1, one
+    word into WIN0H + WIN1H, destination reset) re-armed every frame, after `DC_FlushRange`.
+  - PC soft engine: inside a cover's runs only the backdrop, and only there the colour effect.
+  - Checked with a temporary iris on (128, 96): the circle's centre measures line 96.1-96.2 in
+    melonDS screenshots (scaled 3.78x) against 96.5 in the PC host, column 128.5 on both, so a
+    write in HBlank applies to the next line, as on the GBA (in melonDS; not yet on hardware).
+    Empty lines use X1 = X2 = 0 only (GBATEK: no window); X1 = X2 != 0 is never written.
+  - 196 PC tests.
 - **Steps:** 8a effects + `screen::`; 8b transitions (fade, mosaic); 8c iris and wipe (HBlank
   DMA; settle the GBATEK gaps in melonDS); 8d tweens; 8e input actions, `Control` and `Button`,
   Catcher's title and credits.
@@ -932,7 +952,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 7c | `AudioStreamPlayer` (properties incl. `fade`, `jingle`; `finished`; stops on leaving the tree); `Sound` property type; jingles with ducking | Catcher's music and game-over jingle are nodes in its scene files. Done: 177 PC tests |
 | 8a | `ScreenEffects` in `DisplayState` (brightness, colour effect, mosaic); DS registers; PC soft engine; `screen::` API | Pixel tests per stage; Catcher dims its playfield at game over. Done: 183 PC tests |
 | 8b | `changeScene(name, Transition)`: fade (black/white) and mosaic; input muted during "out", music faded; repeated requests | Tests on phases and timing; Catcher's restart fades on DS and PC. Done: 191 PC tests |
-| 8c | Iris and wipe: cover tables, HBlank DMA, the window rules in the PC host | An iris sequence in melonDS matches the PC host |
+| 8c | Iris and wipe: cover tables, HBlank DMA, the window rules in the PC host | An iris sequence in melonDS matches the PC host. Done: centre within a line; 196 PC tests |
 | 8d | Tweens (Godot's API): owners and targets, pools, property / interval / callback / method steps, `Trans` and `Ease`, `parallel`, `setLoops`, `finished` | Tests on curve values, step order, a freed target, a freed owner |
 | 8e | Input actions (`ui_*`, `input.json`); `Control` (focus, touch) and `Button`; Catcher's title and credits scenes | Title -> game with an iris on Play, on DS and PC |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
