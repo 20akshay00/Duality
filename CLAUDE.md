@@ -27,7 +27,13 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
 
 ## Rules
 
-- **No libnds outside `duality/platform/nds/`.** `core/` and `scene/` must compile on the PC; the
+- **Top-level folders are layers, subfolders are roles** (docs/architecture.md, "Layers"):
+  core -> platform -> render / audio -> nodes -> game. `core/` (`math/`, `memory/`, `input/`) uses
+  nothing else; `render/` and `audio/` know no nodes; `nodes/` is everything built on Node:
+  `object/` (Node, registry, signals), `tree/` (SceneTree and its passes, tweens, transitions),
+  `io/` (scene files), node types in `2d/`, `audio/`, `gui/`. Tests mirror the folders.
+  General-purpose maths goes in `core/math/`, never in the file that first needs it.
+- **No libnds outside `duality/platform/nds/`.** `core/` and `nodes/` must compile on the PC; the
   test build enforces this. `core/math/intrinsics.h` is the single `#if defined(__NDS__)` switch.
 - **DMA from CPU-written memory needs `DC_FlushRange` first** (melonDS doesn't emulate the cache,
   so this bug only appears on hardware). Never write VRAM 8 bits at a time.
@@ -66,7 +72,7 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
 - **Screen effects are `screen::` calls** (`render/screen_effects.h`: brightness, dim, mosaic),
   reset on every scene change; the DS applies them in hardware, the PC soft engine with the same
   formulas. docs/transitions.html.
-- **Animate with tweens** (`scene/tween.h`, Godot's API: `createTween().tweenProperty(node,
+- **Animate with tweens** (`nodes/tree/tween.h`, Godot's API: `createTween().tweenProperty(node,
   "position", value, frames)`), not hand-written counters in `process()`.
 - **Text in games is `Label` nodes** (BG1, fonts from `fonts/NAME.font.json`); `debug::printAt` is
   for development overlays only.

@@ -15,15 +15,15 @@
 // the part on screen is in the layer's map; its 299 distinct tiles are in VRAM).
 
 #include "duality/core/color.h"
-#include "duality/core/input.h"
-#include "duality/render/renderer.h"
+#include "duality/core/input/input.h"
+#include "duality/nodes/tree/renderer.h"
 #include "duality/render/sprite_palettes.h"
 #include "duality/render/texture.h"
-#include "duality/scene/animated_sprite2d.h"
-#include "duality/scene/background2d.h"
-#include "duality/scene/label.h"
-#include "duality/scene/node_ref.h"
-#include "duality/scene/sprite2d.h"
+#include "duality/nodes/2d/animated_sprite2d.h"
+#include "duality/nodes/2d/background2d.h"
+#include "duality/nodes/2d/label.h"
+#include "duality/nodes/object/node_ref.h"
+#include "duality/nodes/2d/sprite2d.h"
 
 #include <algorithm>
 

@@ -1,9 +1,9 @@
 #include "duality/render/label_text.h"
 
+#include "duality/core/math/scalar.h"
 #include "duality/core/assert.h"
 #include "duality/platform/platform.h"
 #include "duality/render/font.h"
-#include "duality/scene/label.h"
 
 #include <array>
 #include <cstring>
@@ -41,7 +41,6 @@ constexpr std::array<uint16_t, 256> makeExpand()
 }
 constexpr std::array<uint16_t, 256> EXPAND = makeExpand();
 
-int floorDiv8(int v) { return v >= 0 ? v / 8 : -((7 - v) / 8); }
 
 const char *screenName(int s) { return s == 0 ? "top" : "bottom"; }
 
@@ -99,7 +98,7 @@ void freeTiles(int s, int first, int count) { std::memset(screens[s].used + firs
 // pixels at a time into a 32-bit word, shifted to their position and ORed into
 // at most two tile rows. OR is enough for "ink wins over a neighbour's outline"
 // because the values are chosen for it: EDGE | INK = 2 | 3 = 3 = INK.
-void drawText(const Label &label, const Font &font, int s, int penX, const Label::Drawn &d)
+void drawText(const char *text, const Font &font, int s, int penX, const label_text::Strip &d)
 {
     static_assert((Font::EDGE | Font::INK) == Font::INK, "drawing relies on OR keeping ink");
     ScreenText &st = screens[s];
@@ -107,7 +106,7 @@ void drawText(const Label &label, const Font &font, int s, int penX, const Label
     std::memset(strip, 0, size_t(d.cols * d.rows * BG_TILE_BYTES));
 
     int pen = penX;
-    for (const char *p = label.text(); *p; p++)
+    for (const char *p = text; *p; p++)
     {
         const FontGlyph &g = font.glyph(uint8_t(*p));
         const int left = pen + g.x;   // >= 0: the layout starts the pen right of the leftmost pixel
@@ -142,11 +141,11 @@ void drawText(const Label &label, const Font &font, int s, int penX, const Label
 
 // The text's pixel extent with the pen starting at 0: outline pixels may reach
 // left of the pen, so the extent starts at minX (<= 0 for most fonts).
-void measure(const Label &label, const Font &font, Label::Drawn &d)
+void measure(const char *text, const Font &font, label_text::Strip &d)
 {
     int minX = 0, maxX = 0, pen = 0;
     bool any = false;
-    for (const char *p = label.text(); *p; p++)
+    for (const char *p = text; *p; p++)
     {
         const FontGlyph &g = font.glyph(uint8_t(*p));
         if (g.width > 0)
@@ -166,19 +165,17 @@ void measure(const Label &label, const Font &font, Label::Drawn &d)
 
 namespace label_text {
 
-bool update(const Label &label, const ScreenLayout &layout, DisplayState &out)
+bool update(const TextBox &box, Strip &d, const ScreenLayout &layout, DisplayState &out)
 {
-    Label::Drawn &d = label.drawn;
-    if (!label.isVisibleInTree())
+    if (!box.visible)
         return false; // keeps its strip, ready to reappear
 
-    const Font *font = label.font() ? label.font() : Font::find(Font::DEFAULT_NAME);
-    DL_ASSERT(font, "label '%s': no font, and the default font '%s' isn't in this build", label.name(),
+    const Font *font = box.font ? box.font : Font::find(Font::DEFAULT_NAME);
+    DL_ASSERT(font, "label '%s': no font, and the default font '%s' isn't in this build", box.name,
               Font::DEFAULT_NAME);
 
-    // Which screen: the one the label's global y falls on.
-    const Vec2 &origin = label.globalTransform().origin;
-    const int x = origin.x.raw() >> 12, y = origin.y.raw() >> 12;
+    // Which screen: the one the text's y falls on.
+    const int x = box.x, y = box.y;
     int s = -1;
     for (int i = 0; i < SCREEN_COUNT; i++)
         if (y >= layout.worldTop[i] && y < layout.worldTop[i] + layout.height)
@@ -187,14 +184,14 @@ bool update(const Label &label, const ScreenLayout &layout, DisplayState &out)
         return false; // in the gap or off the screens
 
     if (d.changed) // new text or font: measure again (otherwise the last measurement holds)
-        measure(label, *font, d);
+        measure(box.text, *font, d);
     if (d.width == 0)
         return false; // empty or all spaces: nothing to show
     const int width = d.width < layout.width ? d.width : layout.width; // at most a screen: the rest isn't drawn
 
-    const int boxLeft = label.align == Align::Left ? x : label.align == Align::Right ? x - width : x - width / 2;
+    const int boxLeft = box.align == Align::Left ? x : box.align == Align::Right ? x - width : x - width / 2;
     const int boxTop = y - layout.worldTop[s];
-    const int col0 = floorDiv8(boxLeft), row0 = floorDiv8(boxTop);
+    const int col0 = floorDiv(boxLeft, 8), row0 = floorDiv(boxTop, 8);
     const int offsetX = boxLeft - col0 * 8, offsetY = boxTop - row0 * 8;
     const int cols = (offsetX + width + 7) / 8, rows = (offsetY + font->lineHeight() + 7) / 8;
 
@@ -206,12 +203,12 @@ bool update(const Label &label, const ScreenLayout &layout, DisplayState &out)
         if (d.screen != s && d.screen >= 0)
         {
             const int16_t minX = d.minX, w = d.width;
-            release(label);
+            release(d);
             d.minX = minX; // keep the measurement: the text didn't change
             d.width = w;
         }
         releasePalette(s, d.palette);
-        d.palette = int8_t(acquirePalette(s, label.color(), label.outlineColor()));
+        d.palette = int8_t(acquirePalette(s, box.ink, box.edge));
         if (d.capacity < cols * rows)
         {
             if (d.capacity > 0)
@@ -225,7 +222,7 @@ bool update(const Label &label, const ScreenLayout &layout, DisplayState &out)
         d.offsetX = int8_t(offsetX);
         d.offsetY = int8_t(offsetY);
         d.changed = false;
-        drawText(label, *font, s, offsetX - d.minX, d);
+        drawText(box.text, *font, s, offsetX - d.minX, d);
     }
 
     // The strip's cells into the map, clipped at the screen's edges.
@@ -260,16 +257,15 @@ void takeUploads(DisplayState &out)
     }
 }
 
-void release(const Label &label)
+void release(Strip &d)
 {
-    Label::Drawn &d = label.drawn;
     if (d.screen >= 0)
     {
         releasePalette(d.screen, d.palette);
         if (d.capacity > 0)
             freeTiles(d.screen, d.firstTile, d.capacity);
     }
-    d = Label::Drawn{}; // changed = true: measured and drawn afresh next time
+    d = Strip{}; // changed = true: measured and drawn afresh next time
 }
 
 int tilesUsed(Screen screen)

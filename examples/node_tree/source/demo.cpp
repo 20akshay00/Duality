@@ -27,11 +27,11 @@
 #include "duality/app.h"
 #include "duality/core/color.h"
 #include "duality/core/debug.h"
-#include "duality/core/input.h"
-#include "duality/render/renderer.h"
+#include "duality/core/input/input.h"
+#include "duality/nodes/tree/renderer.h"
 #include "duality/render/texture.h"
-#include "duality/scene/node_ref.h"
-#include "duality/scene/sprite2d.h"
+#include "duality/nodes/object/node_ref.h"
+#include "duality/nodes/2d/sprite2d.h"
 
 using input::Button;
 

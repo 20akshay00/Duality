@@ -2,7 +2,7 @@
 
 #include "duality/core/assert.h"
 #include "duality/core/hash.h"
-#include "duality/scene/scene_format.h"
+#include "duality/nodes/io/scene_format.h"
 
 namespace {
 

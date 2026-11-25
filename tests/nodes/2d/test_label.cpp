@@ -1,0 +1,387 @@
+// Tests for text (docs/text.html): BDF parsing and style baking
+// (duality/tools/font_converter), Font, Label drawing into tile strips
+// (render/label_text), and the String / Color / Font property types.
+
+#include "duality/render/font.h"
+#include "duality/render/label_text.h"
+#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/2d/label.h"
+#include "duality/nodes/io/scene_data.h"
+#include "duality/nodes/tree/scene_tree.h"
+#include "duality/tools/font_converter.h"
+#include "duality/tools/scene_converter.h"
+#include "tests/check.h"
+
+#include <cstring>
+#include <string>
+
+namespace {
+
+// A tiny BDF font: space, '?', 'A' and 'g' (with a descender).
+const char *const TEST_BDF = R"(STARTFONT 2.1
+FONT -test-Tiny
+SIZE 8 75 75
+FONTBOUNDINGBOX 4 6 0 -1
+CHARS 4
+STARTCHAR space
+ENCODING 32
+DWIDTH 3 0
+BBX 0 0 0 0
+BITMAP
+ENDCHAR
+STARTCHAR question
+ENCODING 63
+DWIDTH 4 0
+BBX 3 3 0 1
+BITMAP
+E0
+20
+40
+ENDCHAR
+STARTCHAR A
+ENCODING 65
+DWIDTH 5 0
+BBX 4 5 0 0
+BITMAP
+60
+90
+F0
+90
+90
+ENDCHAR
+STARTCHAR g
+ENCODING 103
+DWIDTH 4 0
+BBX 3 4 0 -1
+BITMAP
+E0
+A0
+E0
+20
+ENDCHAR
+ENDFONT
+)";
+
+BakedFont bake(FontStyle style, const char *name)
+{
+    BdfFont bdf;
+    std::vector<std::string> errors;
+    parseBdf(TEST_BDF, bdf, errors);
+    BakedFont out;
+    bakeFont(bdf, style, name, out, errors);
+    return out;
+}
+
+// Fonts made the way the generated fonts.cpp makes them, from baked data.
+const BakedFont outlineData = bake(FontStyle::Outline, "test_outline");
+Font testFont("test_outline", outlineData.lineHeight, 32, 95, outlineData.glyphs.data(), outlineData.pixels.data());
+
+// A tree with a root, rendered with the default layout (bottom screen at world y 256).
+struct Scene
+{
+    Node2D root;
+    SceneTree tree;
+    Renderer renderer;
+    DisplayState display;
+    ScreenLayout layout;
+
+    Scene() { tree.setRoot(root); }
+    void frame()
+    {
+        tree.propagate();
+        renderer.build(root, layout, display);
+    }
+    uint16_t cell(Screen s, int row, int col) const { return display[s][BgLayer::Labels].cells[row][col]; }
+    const BgTileUpload &uploads(Screen s) const { return display[s].labelTiles; }
+};
+
+void addLabel(Node &parent, Label &label, const char *text, Vec2 position)
+{
+    label.setFont(&testFont);
+    label.setText(text);
+    label.position = position;
+    parent.addChild(label);
+}
+
+// A pixel of a strip that was uploaded this frame: (x, y) from the strip's top-left.
+int stripPixel(const BgTileUpload &u, int stripFirstTile, int cols, int x, int y)
+{
+    const uint8_t *tiles = u.source + (stripFirstTile - u.first) * BG_TILE_BYTES;
+    uint8_t pair = tiles[((y / 8) * cols + x / 8) * BG_TILE_BYTES + (y % 8) * 4 + (x % 8) / 2];
+    return x & 1 ? pair >> 4 : pair & 15;
+}
+
+int tileOf(uint16_t entry) { return entry & 0x3FF; }
+int paletteOf(uint16_t entry) { return entry >> 12; }
+
+} // namespace
+
+// --- BDF and baking -------------------------------------------------------------------
+
+TEST(bdf_parses_glyphs)
+{
+    BdfFont bdf;
+    std::vector<std::string> errors;
+    CHECK(parseBdf(TEST_BDF, bdf, errors) && errors.empty());
+    const BdfGlyph &a = bdf.glyphs['A' - 32];
+    CHECK(bdf.present['A' - 32] && !bdf.present['B' - 32]);
+    CHECK(a.advance == 5 && a.width == 4 && a.height == 5 && a.yOffset == 0);
+    CHECK(!a.rows[0][0] && a.rows[0][1] && a.rows[0][2] && !a.rows[0][3]); // 0x60 = .XX.
+    CHECK(bdf.glyphs['g' - 32].yOffset == -1);
+
+    BdfFont bad;
+    CHECK(!parseBdf("hello", bad, errors) && !errors.empty());
+}
+
+TEST(baked_plain_glyphs_keep_the_bitmap)
+{
+    BakedFont f = bake(FontStyle::Plain, "plain");
+    // Line: tallest top 5 ('A'), deepest bottom 1 ('g').
+    CHECK(f.lineHeight == 6);
+    Font font("test_plain", f.lineHeight, 32, 95, f.glyphs.data(), f.pixels.data());
+    const FontGlyph &a = font.glyph('A');
+    CHECK(a.x == 0 && a.y == 0 && a.width == 4 && a.height == 5 && a.advance == 5);
+    CHECK(font.pixel(a, 1, 0) == Font::INK && font.pixel(a, 0, 0) == 0 && font.pixel(a, 0, 1) == Font::INK);
+    const FontGlyph &g = font.glyph('g');
+    CHECK(g.y == 2); // its top is 3 above the baseline, which is 5 below the line's top
+    // Missing characters are drawn as '?': baked as a copy of it, or (outside 32..126) '?' itself.
+    const FontGlyph &q = font.glyph('?'), &b = font.glyph('B');
+    CHECK(b.width == q.width && b.height == q.height && b.advance == q.advance);
+    for (int y = 0; y < q.height; y++)
+        for (int x = 0; x < q.width; x++)
+            CHECK(font.pixel(b, x, y) == font.pixel(q, x, y));
+    CHECK(&font.glyph(200) == &q);
+}
+
+TEST(baked_outline_and_shadow)
+{
+    Font &font = testFont; // outline
+    CHECK(outlineData.lineHeight == 8);
+    const FontGlyph &a = font.glyph('A');
+    CHECK(a.x == -1 && a.y == 0 && a.width == 6 && a.height == 7);
+    CHECK(font.pixel(a, 2, 1) == Font::INK);  // the bitmap's (1, 0)
+    CHECK(font.pixel(a, 1, 1) == Font::EDGE); // next to it
+    CHECK(font.pixel(a, 1, 0) == Font::EDGE); // diagonal
+    CHECK(font.pixel(a, 0, 0) == 0);          // not next to any ink
+
+    BakedFont s = bake(FontStyle::Shadow, "shadow");
+    Font shadow("test_shadow", s.lineHeight, 32, 95, s.glyphs.data(), s.pixels.data());
+    const FontGlyph &sa = shadow.glyph('A');
+    CHECK(shadow.pixel(sa, 2, 1) == Font::INK);
+    CHECK(shadow.pixel(sa, 3, 2) == Font::EDGE); // the ink at (2, 1), moved 1 right and 1 down
+    CHECK(shadow.pixel(sa, 1, 1) == 0);
+}
+
+TEST(font_converter_errors_and_cpp)
+{
+    BdfFont bdf;
+    std::vector<std::string> errors;
+    parseBdf(TEST_BDF, bdf, errors);
+    bdf.present['?' - 32] = false;
+    BakedFont out;
+    CHECK(!bakeFont(bdf, FontStyle::Plain, "x", out, errors) && !errors.empty());
+
+    errors.clear();
+    CHECK(!convertFontFile("no/such/thing.font.json", out, errors) && !errors.empty());
+
+    std::string cpp = fontToCpp(outlineData);
+    CHECK(cpp.find("Font font_test_outline(\"test_outline\", 8, 32, 95, font_test_outline_glyphs") !=
+          std::string::npos);
+
+    CHECK(Font::find("test_outline") == &testFont && !Font::find("nope"));
+}
+
+// --- Labels -----------------------------------------------------------------------------
+
+TEST(label_draws_into_a_strip_and_the_map)
+{
+    Scene s;
+    Label label;
+    addLabel(s.root, label, "A", Vec2{16, 8});
+    s.frame();
+
+    // "A" with its outline: 6 px wide starting at x = 16 -> cell (row 1, column 2), one tile.
+    uint16_t e = s.cell(Screen::Top, 1, 2);
+    CHECK(tileOf(e) == 1 && paletteOf(e) == 0);
+    CHECK(s.cell(Screen::Top, 1, 3) == 0 && s.cell(Screen::Bottom, 1, 2) == 0);
+    const BgTileUpload &u = s.uploads(Screen::Top);
+    CHECK(u.count == 1 && u.first == 1);
+    CHECK(stripPixel(u, 1, 1, 2, 1) == Font::INK && stripPixel(u, 1, 1, 1, 1) == Font::EDGE);
+    CHECK(label_text::tilesUsed(Screen::Top) == 1 && label_text::palettesUsed(Screen::Top) == 1);
+
+    // Nothing changed: nothing redrawn, the map is the same.
+    s.frame();
+    CHECK(s.uploads(Screen::Top).count == 0 && s.cell(Screen::Top, 1, 2) == e);
+
+    // A whole cell to the right: only the map changes.
+    label.position.x = 24;
+    s.frame();
+    CHECK(s.uploads(Screen::Top).count == 0 && s.cell(Screen::Top, 1, 3) == e && s.cell(Screen::Top, 1, 2) == 0);
+
+    // One pixel: the text moves within its cells, so the strip is redrawn.
+    label.position.x = 25;
+    s.frame();
+    CHECK(s.uploads(Screen::Top).count == 1 && stripPixel(s.uploads(Screen::Top), 1, 1, 3, 1) == Font::INK);
+
+    // Longer text: a wider strip ("A A": 5 + 3 + 6 = 14 px, from offset 1: 2 tiles).
+    label.setText("A A");
+    s.frame();
+    CHECK(label_text::tilesUsed(Screen::Top) == 2);
+    CHECK(tileOf(s.cell(Screen::Top, 1, 3)) + 1 == tileOf(s.cell(Screen::Top, 1, 4)));
+
+    // Leaving the tree frees the tiles and the palette.
+    label.removeFromParent();
+    CHECK(label_text::tilesUsed(Screen::Top) == 0 && label_text::palettesUsed(Screen::Top) == 0);
+}
+
+TEST(label_alignment_screens_and_visibility)
+{
+    Scene s;
+    Label label;
+    addLabel(s.root, label, "A", Vec2{128, 256 + 16}); // the bottom screen, row 2
+    label.align = Align::Right;                         // right edge at x = 128: starts at 122, cell 15
+    s.frame();
+    CHECK(s.cell(Screen::Bottom, 2, 15) != 0 && s.cell(Screen::Bottom, 2, 16) == 0);
+    CHECK(label_text::tilesUsed(Screen::Bottom) >= 1 && label_text::tilesUsed(Screen::Top) == 0);
+
+    label.align = Align::Center; // 128 - 3 = 125: still cell 15, offset 5 -> two cells wide
+    s.frame();
+    CHECK(s.cell(Screen::Bottom, 2, 15) != 0 && s.cell(Screen::Bottom, 2, 16) != 0);
+
+    label.position.y = 200; // in the gap between the screens: not shown anywhere
+    s.frame();
+    CHECK(s.cell(Screen::Bottom, 2, 15) == 0);
+
+    label.position.y = 16; // to the top screen: the bottom screen's resources are freed
+    s.frame();
+    CHECK(s.cell(Screen::Top, 2, 15) != 0);
+    CHECK(label_text::tilesUsed(Screen::Bottom) == 0 && label_text::tilesUsed(Screen::Top) >= 1);
+
+    label.visible = false; // hidden: off the map, but keeps its strip
+    s.frame();
+    CHECK(s.cell(Screen::Top, 2, 15) == 0 && label_text::tilesUsed(Screen::Top) >= 1);
+
+    label.setText(""); // empty: nothing to draw
+    label.visible = true;
+    s.frame();
+    CHECK(s.cell(Screen::Top, 2, 15) == 0);
+
+    label.position.x = -3; // partly off the left edge: clipped, not wrapped
+    label.align = Align::Left;
+    label.setText("AA");
+    s.frame();
+    CHECK(s.cell(Screen::Top, 2, 0) != 0 && s.cell(Screen::Top, 2, 31) == 0);
+}
+
+TEST(label_palettes_are_shared_per_colour_pair)
+{
+    Scene s;
+    Label a, b, c;
+    addLabel(s.root, a, "A", Vec2{0, 0});
+    addLabel(s.root, b, "A", Vec2{0, 32});
+    addLabel(s.root, c, "A", Vec2{0, 64});
+    c.setColor(Color::rgb(31, 0, 0));
+    s.frame();
+    CHECK(paletteOf(s.cell(Screen::Top, 0, 0)) == paletteOf(s.cell(Screen::Top, 4, 0)));
+    CHECK(paletteOf(s.cell(Screen::Top, 8, 0)) != paletteOf(s.cell(Screen::Top, 0, 0)));
+    CHECK(label_text::palettesUsed(Screen::Top) == 2);
+
+    c.setColor(a.color()); // the red palette is released
+    s.frame();
+    CHECK(label_text::palettesUsed(Screen::Top) == 1);
+}
+
+TEST(label_more_than_15_colours_panics)
+{
+    Scene s;
+    Label labels[16];
+    for (int i = 0; i < 16; i++)
+    {
+        addLabel(s.root, labels[i], "A", Vec2{0, fx12(i * 10)});
+        labels[i].setColor(Color::rgb(i, 0, 0));
+    }
+    CHECK_PANICS(s.frame());
+    for (Label &l : labels)
+        l.removeFromParent();
+    CHECK(label_text::palettesUsed(Screen::Top) == 0);
+}
+
+TEST(label_later_in_the_tree_wins_the_cell)
+{
+    Scene s;
+    Label first, second;
+    addLabel(s.root, first, "AA", Vec2{0, 0});
+    addLabel(s.root, second, "A", Vec2{8, 0});
+    s.frame();
+    // first's strip covers cells 0-1; second's covers cell 1 (and 2 for its outline's offset).
+    CHECK(tileOf(s.cell(Screen::Top, 0, 1)) == second.strip.firstTile);
+    CHECK(tileOf(s.cell(Screen::Top, 0, 0)) == first.strip.firstTile);
+}
+
+TEST(label_text_is_cut_and_unchanged_text_is_not_redrawn)
+{
+    Label label;
+    std::string longText(80, 'A');
+    label.setText(longText.c_str());
+    CHECK(std::strlen(label.text()) == Label::MAX_LENGTH);
+    label.format("%d%%", 50);
+    CHECK(std::strcmp(label.text(), "50%") == 0);
+
+    label.strip.changed = false;
+    label.setText("50%");
+    CHECK(!label.strip.changed);
+    label.format("%d%%", 51);
+    CHECK(label.strip.changed);
+}
+
+// --- Properties: String, Color, Font ---------------------------------------------------
+
+TEST(color_text_round_trip)
+{
+    uint16_t c = 0;
+    CHECK(parseColor("#ffffff", c) && c == 0x7FFF);
+    CHECK(parseColor("#FF0000", c) && c == 31);
+    CHECK(parseColor("#808080", c) && c == rgb15(16, 16, 16)); // 128 -> 16 (rounded)
+    CHECK(!parseColor("#fff", c) && !parseColor("red", c) && !parseColor("#ggffff", c));
+    CHECK(colorText(0x7FFF) == "#ffffff" && colorText(rgb15(31, 0, 0)) == "#ff0000");
+}
+
+TEST(converter_label_properties)
+{
+    const char *json = R"({ "nodes": [
+        { "name": "root", "type": "Node2D" },
+        { "name": "score", "type": "Label", "parent": ".", "props": {
+            "text": "Score 0", "color": "#ffe070", "outlineColor": "#000000",
+            "font": "test_outline", "align": "Center", "position": [128, 4] } } ] })";
+    ConvertResult r = convertScene(json);
+    for (const std::string &e : r.errors)
+        test::fail(__FILE__, __LINE__, "unexpected: " + e);
+    CHECK(r.ok());
+
+    SceneData data{"labels", r.bytes.data(), uint32_t(r.bytes.size())};
+    SceneTree tree;
+    tree.loadScene(data);
+    Label *score = tree.root()->getNode<Label>("score");
+    CHECK(score && std::strcmp(score->text(), "Score 0") == 0);
+    uint16_t yellow = 0;
+    parseColor("#ffe070", yellow);
+    CHECK(score->color() == Color(yellow) && score->outlineColor() == Color(0));
+    CHECK(score->font() == &testFont && score->align == Align::Center);
+    tree.unload();
+
+    // Mistakes: unknown font (with a suggestion), bad colour, text that isn't text.
+    ConvertResult bad = convertScene(R"({ "nodes": [ { "name": "l", "type": "Label", "props": {
+        "font": "test_outlin", "color": "yellow", "text": 5 } } ] })");
+    std::string all;
+    for (const std::string &e : bad.errors)
+        all += e + "\n";
+    CHECK(all.find("unknown font \"test_outlin\"") != std::string::npos);
+    CHECK(all.find("test_outline") != std::string::npos);
+    CHECK(all.find("a colour like") != std::string::npos);
+    CHECK(all.find("text in quotes") != std::string::npos);
+
+    // A list of font names given (as dlscene does) replaces the compiled-in fonts.
+    ConvertResult listed = convertScene(R"({ "nodes": [ { "name": "l", "type": "Label",
+        "props": { "font": "ark12" } } ] })", {}, {"ark12"});
+    CHECK(listed.ok());
+}

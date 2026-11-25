@@ -73,3 +73,6 @@ constexpr fx12 sinFx(int angle)
 }
 
 constexpr fx12 cosFx(int angle) { return sinFx(angle + detail::QUARTER_TURN); }
+
+// sin of an angle given in turns (fx12; 1 = a full turn), wrapping.
+constexpr fx12 sinTurns(fx12 turns) { return sinFx(int(int64_t(turns.raw()) * 32768 / 4096) & 0x7FFF); }

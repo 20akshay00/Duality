@@ -3,9 +3,9 @@
 #include "duality/audio/audio.h"
 #include "duality/render/font.h"
 #include "duality/render/texture.h"
-#include "duality/scene/scene_data.h"
-#include "duality/scene/node.h"
-#include "duality/scene/registry.h"
+#include "duality/nodes/io/scene_data.h"
+#include "duality/nodes/object/node.h"
+#include "duality/nodes/object/registry.h"
 #include "duality/tools/scene_writer.h"
 
 #include "third_party/nlohmann/json.hpp"

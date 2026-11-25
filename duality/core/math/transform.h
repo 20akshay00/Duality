@@ -54,6 +54,9 @@ struct Transform2D
 
     constexpr fx12 determinant() const { return a * d - b * c; }
 
+    // Only a translation: no rotation, scale or flip.
+    constexpr bool isTranslation() const { return a == 1 && b == 0 && c == 0 && d == 1; }
+
     // M^-1 = [d -b; -c a] / det;  origin' = -M^-1 origin.
     constexpr Transform2D inverse() const
     {

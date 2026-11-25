@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "duality/core/input.h"
+#include "duality/core/input/input.h"
 #include "duality/platform/display_state.h"
 
 #include <cstdint>

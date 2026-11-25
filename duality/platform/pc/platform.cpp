@@ -15,7 +15,7 @@
 #include "duality/platform/platform.h"
 
 #include "duality/app.h"
-#include "duality/scene/collision.h"
+#include "duality/nodes/2d/area2d.h"
 
 #include "duality/core/assert.h"
 #include "duality/platform/pc/scene_files.h"

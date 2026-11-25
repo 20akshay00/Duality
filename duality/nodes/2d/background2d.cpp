@@ -1,0 +1,54 @@
+#include "duality/nodes/2d/background2d.h"
+
+#include "duality/core/assert.h"
+
+#include <initializer_list>
+
+DL_TYPE(Background2D,
+        DL_ACCESSOR(texture, texture, setTexture),
+        DL_ACCESSOR(screens, screens, setScreens),
+        DL_FIELD(layer));
+
+void Background2D::setTexture(Texture *texture)
+{
+    if (texture == texture_)
+        return;
+    DL_ASSERT(!texture || texture->isBackground(),
+              "'%s': texture '%s' is a sprite image (64x64 or smaller); a Background2D needs one larger than "
+              "64x64",
+              name(), texture->name());
+    releaseTexture();
+    texture_ = texture;
+    if (isInsideTree())
+        acquireTexture();
+}
+
+void Background2D::setScreens(Screens screens)
+{
+    if (screens == screens_)
+        return;
+    releaseTexture();
+    screens_ = screens;
+    if (isInsideTree())
+        acquireTexture();
+}
+
+void Background2D::acquireTexture()
+{
+    if (acquired_ || !texture_)
+        return;
+    for (Screen screen : {Screen::Top, Screen::Bottom})
+        if (includes(screens_, screen))
+            texture_->acquire(screen);
+    acquired_ = true;
+}
+
+void Background2D::releaseTexture()
+{
+    if (!acquired_)
+        return;
+    for (Screen screen : {Screen::Top, Screen::Bottom})
+        if (includes(screens_, screen))
+            texture_->release(screen);
+    acquired_ = false;
+}

@@ -23,7 +23,7 @@
 // ("ducking"). Fades are counted in frames and advanced by update(), which the
 // engine calls once per frame.
 //
-// The AudioStreamPlayer node (scene/audio_stream_player.h) uses the same
+// The AudioStreamPlayer node (nodes/audio/audio_stream_player.h) uses the same
 // functions for sounds a game controls.
 //
 // Unknown names, and a sound of the wrong kind (an effect given to playMusic, or

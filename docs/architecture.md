@@ -24,13 +24,27 @@ generic graphics API.
 duality/                   (repository)
   duality/                 the engine code; includes are written "duality/..."
     app.h/.cpp             the frame loop (app::run(scene) / app::run(root))        shared everywhere
-    core/                  assert.h, input (platform-neutral queries), tests.cpp   shared everywhere
-      math/                Fixed, Vec2, Transform2D, trig (own sine table),
+    core/                  depends on nothing else in the engine; shared everywhere:
+                           assert, debug (interface), hash, color, random; tests.cpp (compile-time tests)
+      math/                Fixed, Vec2, Transform2D, trig (own sine table), easing curves,
+                           scalar (floorDiv, squared, pow2Fx), geometry (circles),
                            intrinsics.h (hardware divider/sqrt on DS, plain C++ elsewhere)
-      memory/              BumpAllocator (later: pools)
-    scene/                 Node, Node2D, Sprite2D, Label, SceneTree, registry, NodeRef, scene format + loader
-    tools/                 PC-only build tooling, never in the ROM: SceneWriter, scene and font converters
-    render/                Renderer (nodes -> DisplayState), Texture, Font, debug and label text   per console
+      memory/              BumpAllocator, BlockAllocator
+      input/               buttons and stylus, platform-neutral queries (8e: input actions)
+    platform/              (below)
+    render/                knows no nodes: Texture, Font, sprite palettes, label text (a TextBox ->
+                           tiles), debug text, screen effects, covers (iris / wipe tables)   per console
+    audio/                 audio:: (effects, music, jingles) over the platform's Maxmod
+    nodes/                 everything built on Node: one layer (its parts refer to each other)
+      object/              what a node is: Node, the registry (DL_TYPE ...), Signal, NodeRef
+      tree/                running the tree: SceneTree, ScenePool, the Renderer (draw pass:
+                           nodes -> DisplayState), CollisionWorld (overlap pass), Tween, transitions
+      io/                  scene files: SceneData, the binary format, the loader
+      2d/                  node types: Node2D, Sprite2D, AnimatedSprite2D, Background2D, Label,
+                           CollisionObject2D / Area2D
+      audio/               AudioStreamPlayer
+      gui/                 (8e) Control, Button
+    tools/                 PC-only build tooling, never in the ROM: SceneWriter, scene, art, font and sound converters
     platform/
       platform.h           the interface the engine calls
       nds/                 DS implementation: main(), input, VBlank, crash screen   per platform
@@ -38,7 +52,8 @@ duality/                   (repository)
                            SoftSpriteEngine: SDL-free copy of the DS display (tested)
   examples/
     node_tree/             a scene file + a Demo node type: transforms, visibility, matrix sharing
-  tests/                   run-time unit tests, compiled and run on the PC (tools/test.cmd)
+  tests/                   run-time unit tests, compiled and run on the PC (tools/test.cmd), in
+                           folders like the engine's (core/, nodes/, render/, platform/, audio/, tools/)
   duality.mk               the whole build; games include it
   tools/                   build.cmd / run.cmd (native Windows BlocksDS), test.cmd / test.mk,
                            default icon; dlscene/ (the converter program, built per game)
@@ -49,9 +64,16 @@ duality/                   (repository)
   editor/                  (phase 3) ImGui editor
 ```
 
-Dependencies point downward only: game -> scene -> render -> platform; everything may use core.
-Game code never includes `platform/`. Folders get subfolders by topic as they grow
-(as `core/` now has `math/` and `memory/`). Engine macros use the `DL_` prefix.
+**How files are placed (decided 2026-11-25).** Top-level folders are layers, and a layer uses
+only the layers below it: core -> platform -> render / audio -> nodes -> the game (tools/ beside,
+PC only). `core/` uses nothing else in the engine; `render/` and `audio/` know no nodes (the
+Renderer in nodes/tree/ reads the tree and hands render/ plain data: a Label passes a
+`label_text::TextBox`). Within a layer, subfolders are roles, by the question a file answers:
+in `nodes/`, what a node is (object/), running the tree (tree/), scene files (io/), and the node
+types by domain (2d/, audio/, gui/). "Scene" means a scene file, as in Godot. General-purpose
+maths goes in `core/math/`, never in the file that first needs it. Game code never includes
+`platform/`; the PC host (`platform/pc/`) is the program itself and may read the tree (scene
+files, F2 shapes). Engine macros use the `DL_` prefix.
 
 ## Using duality from a game
 
@@ -206,7 +228,7 @@ class Background2D : public Node2D { ImageLayer layer; setTexture(Texture*); set
 > - Work order: 1d-1 registry, properties, `as<T>`, names; 1d-2 binary format, loader, scene memory,
 >   `changeScene`, `NodeRef`; 1d-3 converter, build integration, `START_SCENE`, demo from JSON.
 
-**Done in 1d-1** (`scene/registry.h`, `core/hash.h`). C++ has no runtime reflection, but scenes
+**Done in 1d-1** (`nodes/object/registry.h`, `core/hash.h`). C++ has no runtime reflection, but scenes
 are runtime data: the loader receives `"Bow"` and must construct a `Bow`, then set its `"arrows"`.
 So each node class registers a `TypeInfo` (name, ID, base, `sizeof`, placement constructor,
 properties):
@@ -235,7 +257,7 @@ the converter (validation). One source of truth; no C++ parsing.
 
 ## Scenes
 
-**Done in 1d-2 and 1d-3** (`scene/scene_format.h`, `scene_data.h`, `scene_loader.*`,
+**Done in 1d-2 and 1d-3** (`nodes/io/scene_format.h`, `scene_data.h`, `scene_loader.*`,
 `node_ref.h`, `SceneTree`, `tools/scene_writer.*`, `tools/scene_converter.*`, `tools/dlscene/`).
 
 - Editor format: JSON, `scenes/*.scene.json`, flat node list (see the design summary above).
@@ -310,7 +332,7 @@ the converter (validation). One source of truth; no C++ parsing.
 
 ## DS renderer
 
-`render/renderer.cpp`, run every frame after the propagation pass. It contains no hardware calls
+`nodes/tree/renderer.cpp`, run every frame after the propagation pass. It contains no hardware calls
 (it only fills a `DisplayState`), so all of the following is unit-tested on the PC.
 
 1. Collect visible `Sprite2D`s that have a texture (`MAX_COLLECTED` = 512). For each, compute
@@ -444,7 +466,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   An overlap pass after `propagate()` tests all pairs and emits `areaEntered` / `areaExited`
   for pairs that started or ended; 64-bit products for squared distances.
 - **Random:** PCG32, Lemire's unbiased range; identical sequences on DS and PC.
-- **Built in 4a** (`core/random.h`, `scene/scene_pool.*`, `Node::queueFree`, `SceneTree::applyFrees`):
+- **Built in 4a** (`core/random.h`, `nodes/tree/scene_pool.*`, `Node::queueFree`, `SceneTree::applyFrees`):
   - The loader's pass 1 is `checkScene()` (memory needed, root type). A pool runs it once in
     `init()`; spawns skip it (measured on the DS: 89 -> 65 µs per spawn of fruit.scene).
   - `applyFrees()` runs after `propagate()`: phase 1 detaches each queued node unless an
@@ -455,7 +477,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - PC hot reload: saving any scene file restarts the running scene (it may instance it).
   - `platform::ticks()` / `ticksToMicros()`: a high-resolution clock for measuring code
     (DS: timers 2+3 cascaded at 33.5 MHz; PC: SDL nanoseconds).
-- **Built in 4b** (`scene/signal.*`, registry, format version 2):
+- **Built in 4b** (`nodes/object/signal.*`, registry, format version 2):
   - `SignalBase` holds the list; `Signal<Args...>` adds typed `connect<&T::method>(node)`,
     `connect<&function>()`, `disconnect`, `isConnected`, `emit`. A record stores the handler as
     a function pointer cast to `void (*)()` and cast back by the typed `emit` (a round trip is
@@ -470,7 +492,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     pass 1 checks names and signatures, the loader connects after resolving NodeRefs. The
     converter reports unknown signals/methods with suggestions and mismatched arguments as
     `signal fired(int) and method onTouched(Emitter&) must take the same arguments`.
-- **Built in 4c** (`scene/collision.*`):
+- **Built in 4c** (`nodes/2d/area2d.*`):
   - `CollisionObject2D` (enum `CollisionShape` Circle/Rect, `radius`, `halfSize`, `layer`,
     `mask`) and `Area2D` (`areaEntered` / `areaExited`, `Signal<Area2D &>`). Scale = the product
     of the node's and its Node2D ancestors' scales (absolute); rotation ignored.
@@ -671,7 +693,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - `Sprite2D.frame` (a property; out of range shows frame 0); the renderer picks the frame's
     tiles: block `first + frame * spriteBlocks(...)`.
   - `Node::engineProcess`, called by the tree just before `process()`.
-  - `AnimatedSprite2D` (`scene/animated_sprite2d.*`):
+  - `AnimatedSprite2D` (`nodes/2d/animated_sprite2d.*`):
     - properties `animation` (a name; "" is the texture's first animation, or all frames),
       `playing`, `loop` and `speed` (fx12), and the signal `finished`;
     - `play(name)`, `stop()`;
@@ -686,7 +708,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     shared by both layers; maps 64×32 at 4 KB and 8 KB. Extended background palettes in bank G
     (top, slots 2-3) and H (bottom); each image palette is written to both slots, so an image
     may be on either layer. Palette changes are copied in VBlank, like the sprites'.
-  - `Background2D` (`scene/background2d.*`): `texture`, `layer`, `screens`; position = top-left
+  - `Background2D` (`nodes/2d/background2d.*`): `texture`, `layer`, `screens`; position = top-left
     corner; rotation and scale ignored. One image per layer and screen (one fine scroll per
     layer); a second overlapping one hides the first (`RenderStats::hiddenBackgrounds`).
     A sprite texture on a `Background2D`, or a background texture on a `Sprite2D`, panics.
@@ -784,7 +806,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     through a game over with the Maxmod ARM7 program (melonDS); its audio not yet heard.
   - 171 PC tests.
 - **Built in 7c:**
-  - `AudioStreamPlayer` (`scene/audio_stream_player.*`): `stream` (a `Sound` property),
+  - `AudioStreamPlayer` (`nodes/audio/audio_stream_player.*`): `stream` (a `Sound` property),
     `volume`, `pitch`, `autoplay`, `loop`, `jingle`, `fade`, signal `finished`, methods `play`
     and `stop`. An effect restarts on `play()` (one at a time), is not cut short, and ends after
     its length; music goes through `audio::playMusic` (stopping only if still its song); a
@@ -881,7 +903,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - Catcher dims both screens to level 10 over 20 frames at game over; the text stays bright.
     Same on DS (melonDS) and PC. 183 PC tests.
 - **Built in 8b:**
-  - `Transition` and `TransitionPlayer` (`scene/transition.*`): `Transition::fade(frames, Fade)`,
+  - `Transition` and `TransitionPlayer` (`nodes/tree/transition.*`): `Transition::fade(frames, Fade)`,
     `mosaic(frames, Fade)`, `.in(frames)`, `.keepMusic()`; the player's `covered()` (0..256)
     gives the effect: a fade's brightness `covered * 16 / 256`; a mosaic's blocks
     `1 + min(15, covered * 20 / 256)` with the fade over the second half. Over the scene's own
@@ -901,7 +923,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     `ScreenEffects::cover` points at one.
   - `Transition::iris(frames, centre, Fade)` (a world point; default between the screens) and
     `wipe(frames, Side, Fade)` (Left, Right, or Top / Bottom across both screens in world
-    space). `TransitionPlayer::coverTable` computes a screen's table (radius from the farthest
+    space). `cover::iris` / `cover::wipe` (render/cover.h since the reorganisation) compute a screen's table (radius from the farthest
     corner of either screen to 0, `hw::sqrt64`); `apply(DisplayState, ScreenLayout)` fills two
     buffers in turn and takes the colour effect (backdrop, level 16).
   - DS: libnds functions now where they exist (`setBrightness`, `bgSetMosaic` / `oamSetMosaic`,
@@ -916,7 +938,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     Empty lines use X1 = X2 = 0 only (GBATEK: no window); X1 = X2 != 0 is never written.
   - 196 PC tests.
 - **Built in 8d:**
-  - `Tween` (`scene/tween.*`), Godot's API: `Node::createTween()` (stops when the node leaves
+  - `Tween` (`nodes/tree/tween.*`), Godot's API: `Node::createTween()` (stops when the node leaves
     the tree), `SceneTree::createTween()` (owned by no node); `tweenProperty`,
     `tweenInterval`, `tweenCallback<&T::m>`, `tweenMethod<&T::m>`; `parallel()`,
     `setParallel()`, `setLoops()`, `setTrans` / `setEase` (on the step just added, or the
@@ -943,7 +965,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 
 1. Nodes describe what to draw; the renderer decides how.
 2. Screen layout is configuration, not constants.
-3. Everything below `scene/` can be replaced. A 3DS port adds `render/ctr` (sprites as
+3. Everything below `nodes/` can be replaced. A 3DS port adds `render/ctr` (sprites as
    GPU-drawn rectangles via citro2d) and `platform/ctr`; core, scenes, editor and game code
    are reused.
 

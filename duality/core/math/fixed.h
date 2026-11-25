@@ -108,6 +108,7 @@ public:
     friend constexpr Fixed operator*(Fixed a, int k) { return a *= k; }
     friend constexpr Fixed operator*(int k, Fixed a) { return a *= k; }
     friend constexpr Fixed operator/(Fixed a, int k) { return a /= k; }
+    friend constexpr Fixed abs(Fixed v) { return v.raw_ < 0 ? -v : v; } // (std::min / max work as they are)
 
     // --- Comparison ------------------------------------------------------
     // The "spaceship" operator: one defaulted line gives ==, !=, <, <=, >, >=

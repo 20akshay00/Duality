@@ -1,0 +1,72 @@
+// The binary scene format: what the converter writes and the loader reads.
+// Walkthrough with a live example: docs/scenes.html, section 3.
+//
+//   header (12 bytes)
+//     char[4] magic        "DLSC"
+//     u16     version      VERSION
+//     u16     nodeCount
+//     u32     stringBytes
+//   strings (stringBytes)  node names, NodeRef paths and String values, each NUL-terminated
+//   nodeCount node records, every parent before its children:
+//     u32  typeId          core::hashName(type name)
+//     i16  parent          index of the parent record; -1 for the root (record 0 only)
+//     u16  name            offset into the strings
+//     u8   propCount
+//     propCount x { u32 propId; u8 size; value[size] }
+//   u16 connectionCount (version 2)
+//   connectionCount x {
+//     u16  from            index of the node record with the signal
+//     u32  signalId        core::hashName(signal name)
+//     u16  to              index of the node record with the method
+//     u32  methodId        core::hashName(method name) }
+//
+// All integers are little-endian. Fields are packed (no padding), so they are
+// read byte by byte: on the ARM9 a 32-bit load from an address that isn't a
+// multiple of 4 doesn't fault, it silently returns rotated bytes.
+//
+// Values, by property type:
+//   Int, Angle, Enum   4 bytes  int32
+//   Bool               1 byte   0 or 1
+//   Fx12               4 bytes  raw fx12 (value x 4096)
+//   Vec2               8 bytes  raw fx12 x, then y
+//   Texture            4 bytes  core::hashName(texture name)
+//   NodePath           2 bytes  offset of the path in the strings
+//   Scene              4 bytes  core::hashName(scene name)
+//   String             2 bytes  offset of the text in the strings
+//   Color              2 bytes  rgb15
+//   Font               4 bytes  core::hashName(font name)
+
+#pragma once
+
+#include "duality/nodes/object/registry.h"
+
+#include <cstdint>
+
+namespace scene_format {
+
+constexpr char MAGIC[4] = {'D', 'L', 'S', 'C'};
+constexpr uint16_t VERSION = 2; // 2: connections
+constexpr int HEADER_SIZE = 12;
+
+constexpr int valueSize(PropType type)
+{
+    switch (type)
+    {
+    case PropType::Bool:     return 1;
+    case PropType::NodePath:
+    case PropType::String:
+    case PropType::Color:    return 2;
+    case PropType::Vec2:     return 8;
+    case PropType::Int:
+    case PropType::Angle:
+    case PropType::Enum:
+    case PropType::Fx12:
+    case PropType::Texture:
+    case PropType::Scene:
+    case PropType::Font:
+    case PropType::Sound:    return 4; // core::hashName of the name
+    }
+    return 0;
+}
+
+} // namespace scene_format

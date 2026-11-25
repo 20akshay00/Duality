@@ -7,9 +7,16 @@
 
 #include "duality/core/hash.h"
 #include "duality/core/math/fixed.h"
+#include "duality/core/math/scalar.h"
 #include "duality/core/math/transform.h"
 #include "duality/core/math/trig.h"
 #include "duality/core/math/vec2.h"
+
+// --- Scalar helpers -----------------------------------------------------------
+
+static_assert(floorDiv(15, 8) == 1 && floorDiv(-1, 8) == -1 && floorDiv(-8, 8) == -1 && floorDiv(-9, 8) == -2);
+static_assert(squared(-7) == 49);
+static_assert(pow2Fx(0_fx) == 1_fx && pow2Fx(-1_fx) == 0.5_fx && pow2Fx(-10_fx) == fx12::fromRaw(4));
 
 // --- Trig --------------------------------------------------------------------
 

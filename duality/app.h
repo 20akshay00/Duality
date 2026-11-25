@@ -9,8 +9,8 @@
 
 #pragma once
 
-#include "duality/render/renderer.h"
-#include "duality/scene/scene_tree.h"
+#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/tree/scene_tree.h"
 
 #include <cstdint>
 

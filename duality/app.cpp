@@ -2,13 +2,13 @@
 
 #include "duality/audio/audio.h"
 #include "duality/core/assert.h"
-#include "duality/core/input.h"
+#include "duality/core/input/input.h"
 #include "duality/platform/platform.h"
 #include "duality/render/debug_text.h"
 #include "duality/render/screen_effects.h"
-#include "duality/scene/registry.h"
-#include "duality/scene/scene_data.h"
-#include "duality/scene/tween.h"
+#include "duality/nodes/object/registry.h"
+#include "duality/nodes/io/scene_data.h"
+#include "duality/nodes/tree/tween.h"
 
 namespace app {
 

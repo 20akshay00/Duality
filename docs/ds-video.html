@@ -150,7 +150,7 @@ below is about who writes those memories, when, and why the game code never has 
   <a href="#oam">6. Inside OAM</a><a href="#frame">7. One frame in time</a>
 </nav>
 <p class="small" style="margin-top:10px">Layer colours used throughout:
-  <span class="chip c-scene">scene/</span> <span class="chip c-render">render/</span>
+  <span class="chip c-scene">nodes/</span> <span class="chip c-render">render/</span>
   <span class="chip c-platform">platform/nds</span> <span class="chip c-hw">hardware</span>.
   Only <span class="chip c-platform">platform/nds</span> touches libnds or hardware addresses.</p>
 
@@ -250,7 +250,7 @@ frames of an animated texture sit in one run). A 4bpp texture takes half the cel
   </div>
 </div>
 <p class="small">The real code: <code>Sprite2D::onEnterTree</code> &rarr; <code>Texture::acquire(screen)</code> for each screen in
-<code>screens()</code> (<code>duality/scene/sprite2d.cpp</code>, <code>duality/render/texture.cpp</code>). Only the first user on a
+<code>screens()</code> (<code>duality/nodes/2d/sprite2d.cpp</code>, <code>duality/render/texture.cpp</code>). Only the first user on a
 screen generates and uploads; only the last one frees. If a bank is full the engine stops with a clear
 "sprite VRAM full" panic instead of corrupting memory.</p>
 
@@ -340,7 +340,7 @@ the PC unit tests.</p>
 <table>
   <tr><th>Layer</th><th>Knows about</th><th>Does not know about</th></tr>
   <tr><td><span class="chip" style="background:var(--muted)">game</span></td><td>Textures by name and generator, sprites, screens, z, palette colours</td><td>VRAM, OAM, banks, tiles, DMA, matrices</td></tr>
-  <tr><td><span class="chip c-scene">scene/</span></td><td>When a sprite enters/leaves the tree, so when to acquire/release</td><td>Where or how pixels are stored</td></tr>
+  <tr><td><span class="chip c-scene">nodes/</span></td><td>When a sprite enters/leaves the tree, so when to acquire/release</td><td>Where or how pixels are stored</td></tr>
   <tr><td><span class="chip c-render">render/</span></td><td>Reference counts, tile order, sprite limits (128/32), double size, matrix maths</td><td>Addresses, libnds, the cache</td></tr>
   <tr><td><span class="chip c-platform">platform/nds</span></td><td>Bank mapping, the allocator, DMA + cache flush, OAM bit layout, VBlank</td><td>Nodes, scenes, why a sprite exists</td></tr>
 </table>
