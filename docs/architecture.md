@@ -443,6 +443,11 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   sprite hardware in software and enforces the same limits. Provides AddressSanitizer/UBSan,
   a debugger, unit tests, and data hot reload (edit a scene, the running game reloads it).
   Later: game code as a DLL, reloaded after an incremental build, with a scene restart.
+- **Editor plan (agreed in outline 2026-11-26):** [editor-plan.md](editor-plan.md): identity,
+  focus rules, the full feature list (v1 / later), engine work first (Marker2D, polygons in
+  scene files, inspector hints, docs extraction, project file, canonical JSON), the program's
+  architecture and toolkit (SDL3 + Dear ImGui + SDL_Renderer, SDL processes and pipes), sub-phases
+  3a-3i. Visual identity: [editor-identity.html](editor-identity.html).
 - **Editor:** Dear ImGui (docking branch) on SDL3, linked with the engine and the PC host.
   Canvas with both screens and the gap (drawn by the real renderer), scene tree panel,
   registry-driven inspector, move/rotate/scale handles, collision shape editing, undo/redo,

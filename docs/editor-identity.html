@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duality Editor Identity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Silkscreen&display=swap" rel="stylesheet">
+<style>
+/* Tokens: the editor's theme, as proposed. Dark is the editor's default. */
+:root {
+  --bg: #f3f1f6; --panel: #ffffff; --raised: #ebe8f0; --sunk: #e4e1ea; --line: #d6d2de;
+  --ink: #1d1b22; --muted: #6a6575; --faint: #9a95a6;
+  --top: #d42f7c;      /* the top screen; also focus and selection */
+  --top-soft: #d42f7c22;
+  --bottom: #0b8a9e;   /* the bottom screen; also links, hover, info */
+  --bottom-soft: #0b8a9e22;
+  --ok: #2f8f4e; --warn: #b07800; --err: #d23a2f;
+  --hinge: #c9c4d3;
+  --world: #e9f3f5; --tile: #b9d3c4; --tile-edge: #8fb39f;
+  --f-2d: #0b8a9e; --f-body: #4f8a1d; --f-gui: #b07800; --f-audio: #7b4fc9; --f-node: #6a6575;
+  --shadow: 0 8px 24px #1d1b2222;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131217; --panel: #1b1a20; --raised: #24222b; --sunk: #0f0e12; --line: #2f2c37;
+    --ink: #ebe8f1; --muted: #a29dae; --faint: #6f6a7b;
+    --top: #ff74b0; --top-soft: #ff74b024; --bottom: #57d4e5; --bottom-soft: #57d4e524;
+    --ok: #79d68c; --warn: #f2c55c; --err: #ff6159;
+    --hinge: #0a090d; --world: #191d22; --tile: #2c4a3d; --tile-edge: #3f6b57;
+    --f-2d: #57d4e5; --f-body: #a7e06a; --f-gui: #f2c55c; --f-audio: #b99cff; --f-node: #a29dae;
+    --shadow: 0 8px 24px #00000066;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131217; --panel: #1b1a20; --raised: #24222b; --sunk: #0f0e12; --line: #2f2c37;
+  --ink: #ebe8f1; --muted: #a29dae; --faint: #6f6a7b;
+  --top: #ff74b0; --top-soft: #ff74b024; --bottom: #57d4e5; --bottom-soft: #57d4e524;
+  --ok: #79d68c; --warn: #f2c55c; --err: #ff6159;
+  --hinge: #0a090d; --world: #191d22; --tile: #2c4a3d; --tile-edge: #3f6b57;
+  --f-2d: #57d4e5; --f-body: #a7e06a; --f-gui: #f2c55c; --f-audio: #b99cff; --f-node: #a29dae;
+  --shadow: 0 8px 24px #00000066;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.55 "IBM Plex Sans", system-ui, sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 96px; }
+h1 { font-size: 28px; margin: 8px 0 4px; font-weight: 600; }
+h2 { font-size: 19px; margin: 48px 0 10px; padding-top: 10px; border-top: 1px solid var(--line); font-weight: 600; }
+h3 { font-size: 15px; margin: 18px 0 6px; font-weight: 600; }
+p { max-width: 78ch; }
+code, kbd, .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 0.9em; }
+kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; background: var(--raised); }
+.pixel { font-family: "Silkscreen", monospace; letter-spacing: 0.5px; }
+.lead { color: var(--muted); max-width: 78ch; }
+.status { border-left: 3px solid var(--top); background: var(--panel); padding: 10px 14px; margin: 16px 0; border-radius: 0 4px 4px 0; }
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+button.theme { font: inherit; font-size: 13px; background: var(--raised); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px; }
+.small { font-size: 13px; color: var(--muted); }
+
+/* logo */
+.logo-row { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; }
+.wordmark { font-family: "Silkscreen", monospace; font-size: 40px; letter-spacing: 2px; line-height: 1; }
+.wordmark .t { color: var(--top); } .wordmark .b { color: var(--bottom); }
+
+/* swatches */
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.sw { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--panel); }
+.sw .chip { height: 54px; }
+.sw .lbl { padding: 6px 8px; font-size: 12px; }
+.sw .lbl b { display: block; font-size: 13px; }
+
+/* icons */
+.icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; }
+.icon-cell { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px; display: flex; gap: 10px; align-items: center; font-size: 12px; }
+.icon-cell svg { flex: none; }
+svg.px { image-rendering: pixelated; shape-rendering: crispEdges; }
+
+/* components */
+.comp { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.btn { font: 500 13px "IBM Plex Sans", sans-serif; border-radius: 4px; padding: 5px 12px; border: 1px solid var(--line); background: var(--raised); color: var(--ink); cursor: pointer; }
+.btn.primary { background: var(--top); color: #fff; border-color: transparent; }
+.btn.play { display: inline-flex; align-items: center; gap: 6px; }
+.btn.play .dot { width: 0; height: 0; border-left: 8px solid currentColor; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+.field { font: 13px "IBM Plex Mono", monospace; background: var(--sunk); color: var(--ink); border: 1px solid var(--line); border-radius: 3px; padding: 4px 8px; width: 90px; }
+.field:focus { outline: none; border-color: var(--top); box-shadow: 0 0 0 2px var(--top-soft); }
+.meter { width: 220px; font: 11px "IBM Plex Mono", monospace; }
+.meter .bar { height: 6px; background: var(--sunk); border-radius: 3px; overflow: hidden; position: relative; margin-top: 3px; }
+.meter .fill { height: 100%; border-radius: 3px; }
+.meter .hw { position: absolute; top: -2px; width: 2px; height: 10px; background: var(--ink); opacity: .6; }
+.tooltip { background: var(--raised); border: 1px solid var(--line); border-radius: 5px; padding: 8px 10px; max-width: 320px; font-size: 12.5px; box-shadow: var(--shadow); }
+.tooltip .tt-head { display: flex; justify-content: space-between; gap: 8px; font-family: "IBM Plex Mono", monospace; }
+.tooltip .tt-type { color: var(--bottom); }
+.tooltip .tt-foot { margin-top: 6px; color: var(--muted); font-size: 11.5px; }
+.badge { display: inline-block; font: 10px "Silkscreen", monospace; padding: 1px 5px; border-radius: 3px; vertical-align: middle; }
+.badge.top { background: var(--top-soft); color: var(--top); }
+.badge.bottom { background: var(--bottom-soft); color: var(--bottom); }
+.badge.both { background: linear-gradient(90deg, var(--top-soft) 50%, var(--bottom-soft) 50%); color: var(--ink); }
+
+/* the window mock-up */
+.win { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg); box-shadow: var(--shadow); font-size: 12.5px; margin-top: 12px; }
+.menubar { display: flex; align-items: center; gap: 14px; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.menubar .m { color: var(--muted); }
+.menubar .spacer { flex: 1; }
+.menubar .mark { display: flex; align-items: center; gap: 6px; font-family: "Silkscreen", monospace; font-size: 12px; }
+.dock { display: grid; grid-template-columns: 200px 1fr 240px; grid-template-rows: 1fr 170px; min-height: 560px; }
+.panel { background: var(--panel); border: 1px solid var(--line); margin: 3px; border-radius: 5px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.panel.focused { border-color: var(--top); box-shadow: 0 0 0 1px var(--top); }
+.panel .ph { display: flex; gap: 2px; padding: 0 6px; background: var(--raised); border-bottom: 1px solid var(--line); flex: none; }
+.panel .tab { padding: 5px 8px; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; }
+.panel .tab.on { color: var(--ink); border-bottom-color: var(--faint); }
+.panel.focused .tab.on { border-bottom-color: var(--top); }
+.panel .pb { padding: 6px; overflow: auto; flex: 1; }
+.p-tree { grid-column: 1; grid-row: 1; }
+.p-canvas { grid-column: 2; grid-row: 1; }
+.p-insp { grid-column: 3; grid-row: 1 / span 2; }
+.p-files { grid-column: 1; grid-row: 2; }
+.p-out { grid-column: 2; grid-row: 2; }
+.search { width: 100%; background: var(--sunk); border: 1px solid var(--line); color: var(--muted); border-radius: 3px; padding: 3px 6px; margin-bottom: 6px; font: inherit; }
+.row { display: flex; align-items: center; gap: 5px; padding: 2px 4px; border-radius: 3px; white-space: nowrap; cursor: default; }
+.row:hover { background: var(--bottom-soft); }
+.row.sel { background: var(--top-soft); }
+.row .game { color: var(--bottom); font-family: "IBM Plex Mono", monospace; font-size: 11px; }
+.row .warn { color: var(--warn); }
+.row.child-of-inst { color: var(--faint); }
+.canvas { position: relative; flex: 1; background: var(--world); background-image:
+  linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 32px 32px; overflow: hidden; min-height: 320px; }
+.canvas .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: var(--tile); border-top: 2px solid var(--tile-edge); }
+.canvas .hill { position: absolute; bottom: 64px; left: 58%; width: 0; height: 0; border-left: 48px solid transparent; border-bottom: 48px solid var(--tile); }
+.canvas .hill2 { position: absolute; bottom: 64px; left: calc(58% + 48px); width: 96px; height: 48px; background: var(--tile); }
+.frame { position: absolute; border: 2px solid; border-radius: 2px; }
+.frame .fl { position: absolute; top: -18px; left: -2px; font: 10px "Silkscreen", monospace; padding: 1px 5px; border-radius: 3px 3px 0 0; }
+.frame.top { border-color: var(--top); left: 22%; top: 18px; width: 256px; height: 192px; transform: scale(.62); transform-origin: top left; }
+.frame.top .fl { background: var(--top); color: #fff; }
+.frame.bottom { border-color: var(--bottom); border-style: dashed; left: calc(22% + 172px); top: 18px; width: 256px; height: 192px; transform: scale(.62); transform-origin: top left; }
+.frame.bottom .fl { background: var(--bottom); color: #0b1a1c; }
+.walker { position: absolute; left: 34%; bottom: 64px; }
+.gizmo-ring { position: absolute; left: calc(34% - 6px); bottom: 58px; width: 28px; height: 28px; border: 1.5px solid var(--top); border-radius: 50%; }
+.gizmo-x { position: absolute; left: calc(34% + 8px); bottom: 72px; width: 34px; height: 2px; background: var(--err); }
+.gizmo-y { position: absolute; left: calc(34% + 7px); bottom: 72px; width: 2px; height: 34px; background: var(--ok); }
+.coin { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--warn); }
+.marker { position: absolute; color: var(--faint); font: 14px "IBM Plex Mono", monospace; }
+.viewtoggle { position: absolute; top: 8px; right: 8px; display: flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: var(--panel); }
+.viewtoggle span { padding: 2px 8px; font-size: 11px; color: var(--muted); }
+.viewtoggle span.on { background: var(--raised); color: var(--ink); }
+.zoom { position: absolute; top: 10px; left: 10px; font: 11px "IBM Plex Mono", monospace; color: var(--muted); }
+.insp-h { display: flex; align-items: center; gap: 6px; padding: 4px; font-weight: 600; }
+.insp-h small { font-weight: 400; color: var(--muted); }
+.sect { margin: 6px 0 2px; padding: 3px 4px; font: 10px "Silkscreen", monospace; color: var(--muted); border-top: 1px solid var(--line); letter-spacing: .5px; }
+.sect.game { color: var(--bottom); }
+.prop { display: grid; grid-template-columns: 1fr 1.1fr; gap: 6px; align-items: center; padding: 2px 4px; border-radius: 3px; }
+.prop:hover { background: var(--bottom-soft); }
+.prop .k { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prop .k.changed { color: var(--ink); font-weight: 600; }
+.prop .v { font: 11.5px "IBM Plex Mono", monospace; background: var(--sunk); border: 1px solid var(--line); border-radius: 3px; padding: 1px 5px; white-space: nowrap; overflow: hidden; }
+.prop .v.check { width: 14px; height: 14px; padding: 0; background: var(--top); border-color: transparent; }
+.out-line { font: 11.5px "IBM Plex Mono", monospace; white-space: nowrap; }
+.out-line .t { color: var(--faint); }
+.out-line.err { color: var(--err); } .out-line.warn { color: var(--warn); }
+.out-line a { color: var(--bottom); text-decoration: underline; text-underline-offset: 2px; }
+.statusbar { display: flex; gap: 16px; align-items: center; padding: 4px 10px; background: var(--panel); border-top: 1px solid var(--line); font: 11px "IBM Plex Mono", monospace; color: var(--muted); flex-wrap: wrap; }
+.statusbar .focusinfo b { color: var(--top); font-weight: 500; }
+.statusbar .spacer { flex: 1; }
+.scroll-x { overflow-x: auto; }
+.scroll-x > .win { min-width: 880px; }
+
+/* specimen */
+.spec { display: grid; grid-template-columns: 140px 1fr; gap: 8px 16px; align-items: baseline; }
+.spec .n { color: var(--muted); font-size: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; }
+</style>
+</head>
+<body>
+<main>
+<div class="topbar">
+  <div>
+    <h1>The editor's visual identity</h1>
+    <div class="lead">A proposal for the Duality editor: concept, logo, palette, type, icons, components and the window.
+    Companion to <a href="editor-plan.md" style="color:var(--bottom)">editor-plan.md</a>, section 7.6.</div>
+  </div>
+  <button class="theme" id="themeBtn" type="button">Switch to light</button>
+</div>
+<div class="status"><b>Status:</b> agreed 2026-11-26 (logo D, open to revision). The fonts on this page are stand-ins where noted.</div>
+
+<h2>1. Concept: two screens, one hinge</h2>
+<p>Duality is named for the DS's two screens, and the identity is built from that pair. There are <b>two accents with a
+meaning</b>:</p>
+<ul>
+  <li><b style="color:var(--top)">pink is the top screen</b>, and also focus and selection;</li>
+  <li><b style="color:var(--bottom)">cyan is the bottom screen</b>, and also hover, links and information.</li>
+</ul>
+<p>A node's screen badge, a camera's frame on the canvas and the budget meters per screen all use them, so the colours
+always mean something.</p>
+<p>The <b>hinge</b>, a dark band, separates the two screens wherever both are shown.</p>
+<p>The tone is that of a handheld: small, friendly and exact. Pixel-art icons on a 16 px grid, a pixel font for small
+labels, plain words.</p>
+<p>It is not a professional suite's grey and blue, and it isn't a copy of Godot's theme.</p>
+<p class="small">The identity avoids Nintendo's marks: no DS logo, outline or trade dress, and nothing shaped like the
+Switch logo. Pink with cyan is a common pairing (synthwave and vaporwave art, many app brands). It is closest to
+Nintendo in the Switch's neon red and blue Joy-Con, so the logo must not also echo Nintendo's shapes.</p>
+
+<h2>2. Logo</h2>
+<p class="status" style="border-left-color:var(--bottom)"><b>Chosen (2026-11-26): D, Staggered</b>, for now; to be revisited later. The palette, type, icons and window below were agreed as drawn.</p>
+<p><b>Round 3: two screens, drawn differently.</b> The first draft, two panels with one outlined, one filled and a dot
+in each, has the structure of the Nintendo Switch logo. The letter marks of round 2 lost the screens. These four keep
+two screens, and avoid what the Switch logo does: side-by-side halves, hollow against solid, and dots. Each is shown
+large and at 16 px (at 2x).</p>
+<div class="grid2" id="logos">
+  <div class="card">
+    <h3 style="margin-top:0">D. Staggered</h3>
+    <div class="logo-row" style="gap:18px">
+      <svg width="88" height="96" viewBox="0 0 64 70" aria-label="two screens stacked, the lower one shifted right">
+        <rect x="2" y="2" width="44" height="31" rx="3" fill="var(--top)"/>
+        <rect x="18" y="37" width="44" height="31" rx="3" fill="var(--bottom)"/>
+      </svg>
+      <svg class="px" width="32" height="32" viewBox="0 0 16 16" id="iconD" aria-label="16 px icon"></svg>
+    </div>
+    <div class="wordmark" style="font-size:26px;margin-top:10px"><span class="t">dual</span><span class="b">ity</span></div>
+    <p class="small">Both screens solid, stacked, the bottom one shifted right: one above the other, slightly apart, like
+    a stair. The plainest of the four, the easiest at 16 px.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">E. Opened</h3>
+    <div class="logo-row" style="gap:18px">
+      <svg width="88" height="96" viewBox="0 0 64 70" aria-label="the top screen leaning back in perspective above a flat bottom screen">
+        <polygon points="13,4 51,4 58,35 6,35" fill="var(--top)"/>
+        <rect x="6" y="40" width="52" height="27" rx="2" fill="var(--bottom)"/>
+      </svg>
+      <svg class="px" width="32" height="32" viewBox="0 0 16 16" id="iconE" aria-label="16 px icon"></svg>
+    </div>
+    <div class="wordmark" style="font-size:26px;margin-top:10px"><span class="t">dual</span><span class="b">ity</span></div>
+    <p class="small">The top screen leans back in perspective, the bottom one lies flat toward you: two screens, open,
+    seen from where you hold them. It has depth that the flat icons don't.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">F. One stroke, two screens</h3>
+    <div class="logo-row" style="gap:18px">
+      <svg width="88" height="96" viewBox="0 0 64 70" aria-label="two outlined screens with one diagonal stroke running through both">
+        <defs>
+          <clipPath id="fTop"><rect x="6" y="6" width="52" height="23"/></clipPath>
+          <clipPath id="fBot"><rect x="6" y="41" width="52" height="23"/></clipPath>
+        </defs>
+        <rect x="4" y="4" width="56" height="27" rx="2" fill="none" stroke="var(--ink)" stroke-width="3"/>
+        <rect x="4" y="39" width="56" height="27" rx="2" fill="none" stroke="var(--ink)" stroke-width="3"/>
+        <line x1="6" y1="2" x2="58" y2="68" stroke="var(--top)" stroke-width="10" clip-path="url(#fTop)"/>
+        <line x1="6" y1="2" x2="58" y2="68" stroke="var(--bottom)" stroke-width="10" clip-path="url(#fBot)"/>
+      </svg>
+      <svg class="px" width="32" height="32" viewBox="0 0 16 16" id="iconF" aria-label="16 px icon"></svg>
+    </div>
+    <div class="wordmark" style="font-size:26px;margin-top:10px"><span class="t">dual</span><span class="b">ity</span></div>
+    <p class="small">Two plain frames, one diagonal stroke through both: pink in the top screen, cyan in the bottom,
+    broken by the hinge. One picture across two screens, which is what a DS game draws.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">G. Display and touch</h3>
+    <div class="logo-row" style="gap:18px">
+      <svg width="88" height="96" viewBox="0 0 64 70" aria-label="top screen with horizontal lines, bottom screen with a grid">
+        <rect x="4" y="4" width="56" height="28" fill="var(--top)"/>
+        <rect x="10" y="11" width="34" height="3" fill="var(--panel)"/>
+        <rect x="10" y="17" width="44" height="3" fill="var(--panel)"/>
+        <rect x="10" y="23" width="24" height="3" fill="var(--panel)"/>
+        <rect x="4" y="38" width="56" height="28" fill="var(--bottom)"/>
+        <rect x="22" y="38" width="3" height="28" fill="var(--panel)"/>
+        <rect x="40" y="38" width="3" height="28" fill="var(--panel)"/>
+        <rect x="4" y="50" width="56" height="3" fill="var(--panel)"/>
+      </svg>
+      <svg class="px" width="32" height="32" viewBox="0 0 16 16" id="iconG" aria-label="16 px icon"></svg>
+    </div>
+    <div class="wordmark" style="font-size:26px;margin-top:10px"><span class="t">dual</span><span class="b">ity</span></div>
+    <p class="small">The two screens by what they do: the top one shows (lines of a picture or text), the bottom one is
+    touched (a grid of tiles and buttons). Square corners, like pixels. It says the most, and is the busiest.</p>
+  </div>
+</div>
+
+<h2>3. Palette</h2>
+<p>Warm graphite neutrals (a little violet, not blue-grey), the two screen accents, and three status colours. Every
+colour has a light-theme value; the switch at the top shows both. Dark is the default.</p>
+<div class="swatches" id="swatches"></div>
+<h3>Node families</h3>
+<p class="small">Icons are coloured by family, so a tree reads at a glance. Five families: 2D nodes, physics bodies and
+areas, GUI, audio, plain nodes. A <code class="mono" style="color:var(--bottom)">#</code> marks a game type.</p>
+<div class="swatches" id="families"></div>
+
+<h2>4. Type</h2>
+<div class="card spec">
+  <div class="n">UI text<br>IBM Plex Sans 13 px</div>
+  <div style="font-size:13px">Inspector labels, menus, dialogs, tooltips. Readable small; a little character without being loud.</div>
+  <div class="n">Values and code<br>IBM Plex Mono 12 px</div>
+  <div class="mono" style="font-size:12px">position (120, 88)  runSpeed 2.000  layer 0b0001</div>
+  <div class="n">Small labels<br>Ark Pixel 12 px<br><span style="color:var(--faint)">(stand-in here: Silkscreen)</span></div>
+  <div class="pixel" style="font-size:11px">TOP  BOTTOM  SPRITES 37/128  VRAM A 64K  COLLISION</div>
+  <div class="n">Headings<br>Plex Sans 600</div>
+  <div style="font-weight:600; font-size:15px">CharacterBody2D</div>
+</div>
+<p class="small">Ark Pixel is already vendored for the games' fonts, so the editor and the games share their pixel
+lettering. It is drawn only at whole-pixel scales (1x, 2x), never blurred. Plex Sans and Plex Mono are under the OFL, one
+family, and would be vendored with their licence. All three are rasterised by Dear ImGui.</p>
+
+<h2>5. Icons</h2>
+<p>Every icon is drawn by hand on a 16x16 grid, in two colours: the family colour and a secondary tone. They are drawn
+at whole multiples only, like the games' sprites. Shown here at 2x.</p>
+<div class="icons" id="icons"></div>
+
+<h2>6. Components</h2>
+<div class="grid2">
+  <div class="card">
+    <h3 style="margin-top:0">Buttons and fields</h3>
+    <div class="comp">
+      <button class="btn primary" type="button">Save</button>
+      <button class="btn" type="button">Cancel</button>
+      <button class="btn play" type="button" style="color:var(--top)"><span class="dot"></span>PC</button>
+      <button class="btn play" type="button" style="color:var(--bottom)"><span class="dot"></span>DS</button>
+      <input class="field" value="2.000" aria-label="number field">
+    </div>
+    <p class="small">The primary action is filled pink. Click the field to see focus: a pink ring, the same as a focused panel.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Screen badges</h3>
+    <div class="comp"><span class="badge top">TOP</span><span class="badge bottom">BOTTOM</span><span class="badge both">BOTH</span></div>
+    <p class="small">Shown on cameras, Labels and anything with a <code>screens</code> property, in the tree and the inspector.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Budget meters</h3>
+    <div id="meters"></div>
+    <p class="small">The bar is the current use; the tick is the high-water mark. Green, then amber past 75 %, red
+    past 90 %. In the status bar and the resource monitor.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Tooltip</h3>
+    <div class="tooltip">
+      <div class="tt-head"><b>floorSnapLength</b><span class="tt-type">fx12</span></div>
+      <div>How far below the body to look for floor when it was on the floor last frame, in pixels. Keeps a body on a slope going down.</div>
+      <div class="tt-foot">Default 1 · CharacterBody2D · <kbd>F1</kbd> full docs</div>
+    </div>
+  </div>
+</div>
+
+<h2>7. The window</h2>
+<p><b>Click a panel to focus it.</b> The status bar shows which keys it takes. Hovering highlights in cyan and never
+moves focus. The canvas is the world view, with the two cameras' screens as frames.</p>
+<div class="scroll-x">
+<div class="win" id="win">
+  <div class="menubar">
+    <span class="mark"><svg class="px" width="16" height="16" viewBox="0 0 16 16" id="iconMenu"></svg>platformer</span>
+    <span class="m">File</span><span class="m">Edit</span><span class="m">Scene</span><span class="m">Project</span><span class="m">Debug</span><span class="m">Help</span>
+    <span class="spacer"></span>
+    <button class="btn play" type="button" style="color:var(--top)"><span class="dot"></span>PC</button>
+    <button class="btn play" type="button" style="color:var(--bottom)"><span class="dot"></span>DS</button>
+  </div>
+  <div class="dock">
+    <div class="panel p-tree focused" data-panel="Scene tree" data-keys="F2 rename · Del delete · Ctrl+D duplicate · Ctrl+A add child">
+      <div class="ph"><span class="tab on">Scene</span><span class="tab">Import</span></div>
+      <div class="pb">
+        <input class="search" placeholder="Filter nodes" aria-label="filter nodes">
+        <div id="tree"></div>
+      </div>
+    </div>
+    <div class="panel p-canvas" data-panel="Canvas" data-keys="W move · E rotate · R scale · Tab screens view · arrows nudge">
+      <div class="ph"><span class="tab on">world.scene</span><span class="tab">walker.scene</span><span class="tab">coin.scene</span></div>
+      <div class="canvas">
+        <div class="viewtoggle"><span class="on">World</span><span>Screens</span></div>
+        <div class="frame top"><span class="fl">TOP</span></div>
+        <div class="frame bottom"><span class="fl">BOTTOM</span></div>
+        <div class="hill"></div><div class="hill2"></div>
+        <div class="ground"></div>
+        <div class="coin" style="left:46%; bottom:110px"></div>
+        <div class="coin" style="left:50%; bottom:110px"></div>
+        <div class="coin" style="left:72%; bottom:150px"></div>
+        <div class="marker" style="left:88%; bottom:66px">+ goal</div>
+        <svg class="px walker" width="16" height="16" viewBox="0 0 16 16" id="walkerIcon"></svg>
+        <div class="gizmo-ring"></div><div class="gizmo-x"></div><div class="gizmo-y"></div>
+        <div class="zoom">200 %  ·  x 88  y 160  ·  tile 5, 10</div>
+      </div>
+    </div>
+    <div class="panel p-insp" data-panel="Inspector" data-keys="Enter commit · Esc revert · Ctrl+Z undo · F1 docs">
+      <div class="ph"><span class="tab on">Inspector</span><span class="tab">Signals</span><span class="tab">Docs</span></div>
+      <div class="pb" id="inspector"></div>
+    </div>
+    <div class="panel p-files" data-panel="Assets" data-keys="Enter open · F2 rename · drag to canvas">
+      <div class="ph"><span class="tab on">Assets</span></div>
+      <div class="pb" id="files"></div>
+    </div>
+    <div class="panel p-out" data-panel="Output" data-keys="Ctrl+F find · click a link to open it">
+      <div class="ph"><span class="tab on">Output</span><span class="tab">Problems 1</span><span class="tab">Debugger</span></div>
+      <div class="pb">
+        <div class="out-line"><span class="t">12:04:31</span>  make pc: game objects up to date</div>
+        <div class="out-line"><span class="t">12:04:32</span>  registry.json updated: Walker +1 property (coyoteFrames)</div>
+        <div class="out-line warn"><span class="t">12:04:32</span>  coin.scene: Coin: Area2D with no shape  <a>coin.scene.json:4</a></div>
+        <div class="out-line"><span class="t">12:04:40</span>  Play PC: platformer (world)</div>
+        <div class="out-line err"><span class="t">12:05:02</span>  panic: scene memory full (world: 32768 / 32768 bytes)  <a>scene_tree.cpp:211</a></div>
+      </div>
+    </div>
+  </div>
+  <div class="statusbar">
+    <span class="focusinfo">Focus: <b id="focusName">Scene tree</b></span>
+    <span id="focusKeys">F2 rename · Del delete · Ctrl+D duplicate · Ctrl+A add child</span>
+    <span class="spacer"></span>
+    <span class="pixel" style="font-size:10px;color:var(--top)">TOP 37/128</span>
+    <span class="pixel" style="font-size:10px;color:var(--bottom)">BOTTOM 6/128</span>
+    <span class="pixel" style="font-size:10px">VRAM 71%</span>
+  </div>
+</div>
+</div>
+
+<h2>8. Rules for the look</h2>
+<table>
+  <tr><th>Rule</th><th>Detail</th></tr>
+  <tr><td>Spacing on a 4 px grid</td><td>Rows 20 px, padding 4 and 8, gaps 4. Compact, as the panels hold a lot.</td></tr>
+  <tr><td>Corners</td><td>3 px on fields and buttons, 5 px on panels. Shadows only on things that float: menus, tooltips, dialogs.</td></tr>
+  <tr><td>Pink means "you"</td><td>Focus, the selection, the primary action. Never decoration.</td></tr>
+  <tr><td>Cyan means "there"</td><td>Hover, links, information, game types. Never selection.</td></tr>
+  <tr><td>Status colours mean status</td><td>Green, amber and red only for ok, warning and error (and the budget meters).</td></tr>
+  <tr><td>Pixels stay pixels</td><td>Icons, the pixel font and game art are drawn at whole multiples, with no smoothing. Zoom on the canvas goes in powers of two by default.</td></tr>
+  <tr><td>Words</td><td>Short and plain. An empty panel says what to do: "Nothing selected. Click a node, or press <kbd>Ctrl+A</kbd> to add one."</td></tr>
+  <tr><td>Motion</td><td>Almost none: 80 ms fades on tooltips and docking previews. Nothing bounces.</td></tr>
+</table>
+</main>
+
+<script>
+(function () {
+  // Theme switch (remembered per viewer; the page works without storage).
+  var root = document.documentElement, btn = document.getElementById('themeBtn');
+  function apply(t) { root.setAttribute('data-theme', t); btn.textContent = t === 'dark' ? 'Switch to light' : 'Switch to dark'; }
+  var saved = null; try { saved = localStorage.getItem('duality-identity-theme'); } catch (e) {}
+  apply(saved || 'dark');
+  btn.addEventListener('click', function () {
+    var t = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; apply(t);
+    try { localStorage.setItem('duality-identity-theme', t); } catch (e) {}
+  });
+
+  // Logo candidates drawn as pixels: 'a' pink, 'b' cyan, 'h' the hinge line.
+  function pixels(id, rows) {
+    var s = '';
+    rows.forEach(function (r, y) {
+      for (var x = 0; x < r.length; x++) {
+        var c = r[x], col = c === 'a' ? 'var(--top)' : c === 'b' ? 'var(--bottom)' : c === 'h' ? 'var(--faint)' : c === 'i' ? 'var(--ink)' : null;
+        if (col) s += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + col + '"/>';
+      }
+    });
+    document.getElementById(id).innerHTML = s;
+  }
+  pixels('iconD', ['', '.aaaaaaaaa', '.aaaaaaaaa', '.aaaaaaaaa', '.aaaaaaaaa', '.aaaaaaaaa', '.aaaaaaaaa', '', '', '.....bbbbbbbbbb', '.....bbbbbbbbbb', '.....bbbbbbbbbb', '.....bbbbbbbbbb', '.....bbbbbbbbbb', '.....bbbbbbbbbb']);
+  pixels('iconE', ['', '...aaaaaaaaaa', '...aaaaaaaaaa', '..aaaaaaaaaaaa', '..aaaaaaaaaaaa', '.aaaaaaaaaaaaaa', '.aaaaaaaaaaaaaa', '', '',
+    '.bbbbbbbbbbbbbb', '.bbbbbbbbbbbbbb', '.bbbbbbbbbbbbbb', '.bbbbbbbbbbbbbb', '.bbbbbbbbbbbbbb']);
+  pixels('iconF', ['iiiiiiiiiiiiiiii', 'iaa............i', 'i.aaa..........i', 'i...aaa........i', 'i.....aa.......i', 'iiiiiiiiiiiiiiii', '', '',
+    'iiiiiiiiiiiiiiii', 'i.......bb.....i', 'i........bbb...i', 'i..........bbb.i', 'i............bbi', 'iiiiiiiiiiiiiiii']);
+  pixels('iconG', ['', 'aaaaaaaaaaaaaaaa', 'a..........aaaaa', 'aaaaaaaaaaaaaaaa', 'a.............aa', 'aaaaaaaaaaaaaaaa', 'a.......aaaaaaaa',
+    'aaaaaaaaaaaaaaaa', '', 'bbbbb.bbbbb.bbbb', 'bbbbb.bbbbb.bbbb', 'bbbbb.bbbbb.bbbb', '................', 'bbbbb.bbbbb.bbbb', 'bbbbb.bbbbb.bbbb', 'bbbbb.bbbbb.bbbb']);
+  pixels('iconMenu', ['', '.aaaaaaaaa', '.aaaaaaaaa', '.aaaaaaaaa', '.aaaaaaaaa', '.aaaaaaaaa', '.aaaaaaaaa', '', '', '.....bbbbbbbbbb', '.....bbbbbbbbbb', '.....bbbbbbbbbb', '.....bbbbbbbbbb', '.....bbbbbbbbbb', '.....bbbbbbbbbb']);
+
+  // Swatches.
+  var sw = [
+    ['--bg', 'Background', 'the window'], ['--panel', 'Panel', 'panel bodies'], ['--raised', 'Raised', 'headers, buttons'],
+    ['--sunk', 'Sunk', 'fields, wells'], ['--line', 'Line', 'borders'], ['--ink', 'Ink', 'text'], ['--muted', 'Muted', 'labels'],
+    ['--top', 'Top (pink)', 'top screen, focus, selection'], ['--bottom', 'Bottom (cyan)', 'bottom screen, hover, links'],
+    ['--ok', 'Ok', 'fits, built'], ['--warn', 'Warning', 'near a limit'], ['--err', 'Error', 'over, failed'], ['--hinge', 'Hinge', 'between screens']
+  ];
+  var fam = [['--f-2d', '2D nodes', 'Node2D, Sprite2D, Camera2D'], ['--f-body', 'Physics', 'bodies, areas, raycasts'],
+    ['--f-gui', 'GUI', 'Control, Button, Label, Keyboard'], ['--f-audio', 'Audio', 'AudioStreamPlayer'], ['--f-node', 'Plain', 'Node, scene roots']];
+  function fill(id, list) {
+    var el = document.getElementById(id);
+    list.forEach(function (s) {
+      var d = document.createElement('div'); d.className = 'sw';
+      var val = getComputedStyle(root).getPropertyValue(s[0]).trim();
+      d.innerHTML = '<div class="chip" style="background:var(' + s[0] + ')"></div><div class="lbl"><b>' + s[1] +
+        '</b><span class="mono" data-var="' + s[0] + '">' + val + '</span><br>' + s[2] + '</div>';
+      el.appendChild(d);
+    });
+  }
+  fill('swatches', sw); fill('families', fam);
+  function refreshValues() {
+    document.querySelectorAll('[data-var]').forEach(function (e) { e.textContent = getComputedStyle(root).getPropertyValue(e.dataset.var).trim(); });
+  }
+  btn.addEventListener('click', refreshValues);
+
+  // Pixel icons: 16 rows of 16; 'a' = family colour, 'b' = secondary (ink at 55 %).
+  var ICONS = {
+    Node: ['', '', '.....aaaaaa', '....a......a', '...a........a', '..a..........a', '..a..........a', '..a....bb....a',
+      '..a....bb....a', '..a..........a', '..a..........a', '...a........a', '....a......a', '.....aaaaaa'],
+    Node2D: ['', '.......aa', '......a..a', '.....a....a', '....a......a', '...a........a', '..a....bb....a', '..a....bb....a',
+      '...a........a', '....a......a', '.....a....a', '......a..a', '.......aa'],
+    Marker2D: ['', '.......a', '.......a', '.......a', '.......a', '', '', '.aaaa..b..aaaa', '', '', '.......a', '.......a', '.......a', '.......a'],
+    Sprite2D: ['', '.aaaaaaaaaaaaaa', '.a............a', '.a.........bb.a', '.a.........bb.a', '.a............a', '.a....a.......a',
+      '.a...aaa......a', '.a..aaaaa..a..a', '.a.aaaaaaaaaa.a', '.a.aaaaaaaaaaaa', '.aaaaaaaaaaaaaa'],
+    AnimatedSprite2D: ['', '.aaaaaaaaaaaaaa', '.a.a.a.a.a.a.aa', '.aaaaaaaaaaaaaa', '.a............a', '.a....bb......a', '.a....bbbb....a',
+      '.a....bbbbbb..a', '.a....bbbb....a', '.a....bb......a', '.a............a', '.aaaaaaaaaaaaaa', '.a.a.a.a.a.a.aa', '.aaaaaaaaaaaaaa'],
+    Camera2D: ['', '', '', '..aaaaaaaaa', '..a.......a..a', '..a..bbb..a.aa', '..a.b...b.aaaa', '..a.b...b.aaaa', '..a..bbb..a.aa',
+      '..a.......a..a', '..aaaaaaaaa'],
+    CharacterBody2D: ['......aaaa', '......aaaa', '......aaaa', '.......aa', '....aaaaaaaa', '...a..aaaa..a', '...a..aaaa..a',
+      '......aaaa', '......aaaa', '.....aa..aa', '.....a....a', '.....a....a', '....aa....aa', '', 'bbbbbbbbbbbbbbbb'],
+    StaticBody2D: ['', '.aaaaaaaaaaaaaa', '.a.....a......a', '.a.....a......a', '.aaaaaaaaaaaaaa', '.a...a......a.a', '.a...a......a.a',
+      '.aaaaaaaaaaaaaa', '.a.....a......a', '.a.....a......a', '.aaaaaaaaaaaaaa'],
+    Area2D: ['', '.aa.aa.aa.aa.aa', '.a............a', '', '.a....bbbb....a', '.a...b....b...a', '.....b....b', '.a...b....b...a',
+      '.a....bbbb....a', '', '.a............a', '.aa.aa.aa.aa.aa'],
+    RayCast2D: ['', '', '..b', '...b', '....b', '.....b', '......b', '.......b', '........b', '.........a.a', '..........aa', '.........aaa'],
+    TileMapLayer: ['', '.aaaaaaaaaaaaaa', '.a...a....a...a', '.a...a....a...a', '.aaaaaaaaaaaaaa', '.a...a.bb.a...a', '.a...a.bb.a...a',
+      '.a...a....a...a', '.aaaaaaaaaaaaaa', '.a...a....a...a', '.a...a....a...a', '.aaaaaaaaaaaaaa'],
+    Label: ['', '', '......aaaa', '.....aa..aa', '....aa....aa', '....aa....aa', '....aaaaaaaa', '....aa....aa', '....aa....aa',
+      '....aa....aa', '', '..bbbbbbbbbbbb'],
+    Button: ['', '', '', '', '...aaaaaaaaaa', '..a..........a', '.a...bbbbbb...a', '.a............a', '..a..........a',
+      '...aaaaaaaaaa', '....aaaaaaaa'],
+    AudioStreamPlayer: ['', '..........a', '..........aa', '..........a.a', '..........a..a', '..........a..a', '..........a',
+      '..........a', '..........a', '.......aaaa', '......aaaaa', '......aaaa', '', '.bb.bb.bb'],
+    Instance: ['', '.aaaaaaaa', '.a......a', '.a......a', '.a......a', '.a....bbbbbbbb', '.a....b......b', '.aaaaab......b',
+      '......b......b', '......b......b', '......bbbbbbbb'],
+    CanvasLayer: ['', '', '...aaaaaaaaaaa', '...a.........a', '...a.........a', '.bbbbbbbbbbb.a', '.b.........b.a', '.b.........baa',
+      '.b.........b', '.b.........b', '.bbbbbbbbbbb']
+  };
+  var FAMILY = { Node: '--f-node', Node2D: '--f-2d', Marker2D: '--f-2d', Sprite2D: '--f-2d', AnimatedSprite2D: '--f-2d',
+    Camera2D: '--f-2d', CharacterBody2D: '--f-body', StaticBody2D: '--f-body', Area2D: '--f-body', RayCast2D: '--f-body',
+    TileMapLayer: '--f-2d', Label: '--f-gui', Button: '--f-gui', AudioStreamPlayer: '--f-audio', Instance: '--f-node', CanvasLayer: '--f-gui' };
+  function iconSvg(name, scale) {
+    var rows = ICONS[name], s = '';
+    for (var y = 0; y < 16; y++) {
+      var r = (rows[y] || '');
+      for (var x = 0; x < 16 && x < r.length; x++) {
+        var c = r[x];
+        if (c === 'a') s += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="var(' + FAMILY[name] + ')"/>';
+        else if (c === 'b') s += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="var(--ink)" fill-opacity=".55"/>';
+      }
+    }
+    var px = 16 * scale;
+    return '<svg class="px" width="' + px + '" height="' + px + '" viewBox="0 0 16 16" aria-hidden="true">' + s + '</svg>';
+  }
+  var iconsEl = document.getElementById('icons');
+  Object.keys(ICONS).forEach(function (n) {
+    var d = document.createElement('div'); d.className = 'icon-cell'; d.innerHTML = iconSvg(n, 2) + '<span>' + n + '</span>';
+    iconsEl.appendChild(d);
+  });
+  document.getElementById('walkerIcon').outerHTML = iconSvg('CharacterBody2D', 1).replace('<svg ', '<svg style="position:absolute;left:34%;bottom:64px" ');
+
+  // Meters.
+  var meters = [['Sprites, top', 37, 128, 52], ['Matrices, top', 30, 32, 31], ['VRAM bank A', 112, 128, 120], ['Scene memory', 9, 32, 14]];
+  var mEl = document.getElementById('meters');
+  meters.forEach(function (m) {
+    var f = m[1] / m[2], col = f > 0.9 ? 'var(--err)' : f > 0.75 ? 'var(--warn)' : 'var(--ok)';
+    var d = document.createElement('div'); d.className = 'meter'; d.style.marginBottom = '8px';
+    d.innerHTML = m[0] + '  <b>' + m[1] + '/' + m[2] + '</b>  <span style="color:var(--faint)">max ' + m[3] + '</span>' +
+      '<div class="bar"><div class="fill" style="width:' + (f * 100) + '%;background:' + col + '"></div><div class="hw" style="left:' + (m[3] / m[2] * 100) + '%"></div></div>';
+    mEl.appendChild(d);
+  });
+
+  // Tree, inspector, assets in the mock-up.
+  var tree = [
+    [0, 'Node2D', 'World', 'game', ''], [1, 'Instance', 'level', '', 'level1'], [2, 'TileMapLayer', 'ground', 'inst', ''],
+    [2, 'Node2D', 'objects', 'inst', ''], [1, 'CharacterBody2D', 'Walker', 'game sel', 'walker'], [2, 'AnimatedSprite2D', 'sprite', 'inst', ''],
+    [2, 'Camera2D', 'camera', 'inst', 'TOP'], [1, 'Area2D', 'Coin', 'game warn', 'coin'], [1, 'CanvasLayer', 'HUD', '', ''],
+    [2, 'Label', 'hint', '', 'BOTTOM'], [1, 'Marker2D', 'spawn', '', '']
+  ];
+  var tEl = document.getElementById('tree');
+  tree.forEach(function (t) {
+    var d = document.createElement('div');
+    d.className = 'row' + (t[3].indexOf('sel') >= 0 ? ' sel' : '') + (t[3].indexOf('inst') >= 0 ? ' child-of-inst' : '');
+    d.style.paddingLeft = (4 + t[0] * 12) + 'px';
+    var extra = '';
+    if (t[3].indexOf('game') >= 0) extra += ' <span class="game">#</span>';
+    if (t[3].indexOf('warn') >= 0) extra += ' <span class="warn" title="Area2D with no shape">&#9650;</span>';
+    if (t[4] === 'TOP') extra += ' <span class="badge top">TOP</span>';
+    else if (t[4] === 'BOTTOM') extra += ' <span class="badge bottom">BOTTOM</span>';
+    else if (t[4]) extra += ' <span style="color:var(--faint)">&rarr; ' + t[4] + '</span>';
+    d.innerHTML = iconSvg(t[1], 1) + '<span>' + t[2] + '</span>' + extra;
+    tEl.appendChild(d);
+  });
+  var insp = '<div class="insp-h">' + iconSvg('CharacterBody2D', 1) + 'Walker <small>CharacterBody2D</small></div>' +
+    '<div class="sect">NODE2D</div>' +
+    '<div class="prop"><span class="k changed">position</span><span class="v">88, 160</span></div>' +
+    '<div class="prop"><span class="k">rotation</span><span class="v">0&deg;</span></div>' +
+    '<div class="prop"><span class="k">scale</span><span class="v">1, 1</span></div>' +
+    '<div class="prop"><span class="k">zIndex</span><span class="v">0</span></div>' +
+    '<div class="sect">COLLISION</div>' +
+    '<div class="prop"><span class="k">shape</span><span class="v">Circle &#9662;</span></div>' +
+    '<div class="prop"><span class="k changed">radius</span><span class="v">7</span></div>' +
+    '<div class="prop"><span class="k">layer</span><span class="v">&#9632;&#9633;&#9633;&#9633; player</span></div>' +
+    '<div class="prop"><span class="k">mask</span><span class="v">&#9633;&#9632;&#9632;&#9633; world, coins</span></div>' +
+    '<div class="sect">FLOOR</div>' +
+    '<div class="prop"><span class="k">floorStopOnSlope</span><span class="v check"></span></div>' +
+    '<div class="prop"><span class="k changed">floorSnapLength</span><span class="v">4</span></div>' +
+    '<div class="sect game"># WALKER</div>' +
+    '<div class="prop"><span class="k">runSpeed</span><span class="v">2.000</span></div>' +
+    '<div class="prop"><span class="k">gravity</span><span class="v">0.250</span></div>' +
+    '<div class="prop"><span class="k">jumpSpeed</span><span class="v">5.000</span></div>' +
+    '<div class="prop"><span class="k changed">coyoteFrames</span><span class="v">6</span></div>';
+  document.getElementById('inspector').innerHTML = insp;
+  var files = [['&#9662; art', 0], ['characters/', 1], ['tiles.aseprite', 1, '12 KB VRAM'], ['&#9662; maps', 0], ['level1.tmj', 1], ['&#9662; scenes', 0],
+    ['world.scene.json', 1], ['walker.scene.json', 1], ['coin.scene.json', 1], ['&#9656; sounds', 0], ['&#9656; source', 0]];
+  var fEl = document.getElementById('files');
+  files.forEach(function (f) {
+    var d = document.createElement('div'); d.className = 'row'; d.style.paddingLeft = (4 + f[1] * 12) + 'px';
+    d.innerHTML = '<span>' + f[0] + '</span>' + (f[2] ? ' <span style="color:var(--faint);font-size:11px">' + f[2] + '</span>' : '');
+    fEl.appendChild(d);
+  });
+
+  // Focus: a click focuses the panel under it; hover never does.
+  var panels = document.querySelectorAll('#win .panel');
+  panels.forEach(function (p) {
+    p.addEventListener('mousedown', function () {
+      panels.forEach(function (q) { q.classList.remove('focused'); });
+      p.classList.add('focused');
+      document.getElementById('focusName').textContent = p.dataset.panel;
+      document.getElementById('focusKeys').textContent = p.dataset.keys;
+    });
+  });
+})();
+</script>
+</body>
+</html>
