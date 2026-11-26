@@ -486,6 +486,11 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     - Changing an engine doc tag (`/// @range` ...) reaches a game's `docs.json` only when that
       game is rebuilt.
     - NodePath lists sort by name as text, so `coin_10` comes before `coin_2`.
+    - The canvas draws every sprite in its texture's own colours, or as a placeholder. A game that
+      sets sprite palettes in code (the platformer's `World::ready`) can look right in the editor
+      but black in a scene without that code.
+    - A scene opens at 100% zoom, framed on the screens rather than on what's in it. A 16-pixel
+      sprite is small there, and while selected, its outline covers it.
   - *Not built yet (editor-plan.md lists them as v1):*
     - change a node's type;
     - copy and paste nodes;
@@ -497,6 +502,10 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     - gizmos and collision shape editing (3e).
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.
+- **Step 3d done-check (2026-11-26):** with real input only, on the platformer: a new scene
+  (Ctrl+N, root Node2D), a Sprite2D (texture from the list, position typed), a Label (text, font
+  from the list, position), an instanced coin moved to 64, 64; saved. The file was the expected
+  canonical JSON, and the PC host ran it (`--scene NAME`).
 - **Step 3d, part 3: instances in the tree (done 2026-11-26):**
   - Under an instance, its scene's nodes are listed greyed, folded at first, through nested
     instances (a map's coins and their sprites): `instance_insides.h`. Each row's path is the

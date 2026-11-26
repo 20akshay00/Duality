@@ -556,7 +556,7 @@ pink = top screen / focus / selection, cyan = bottom screen / hover / links.
 | 3a'' | Reference docs: the `///` convention, written for every engine type | dlscene reports no undocumented registered member in the engine. **Done 2026-11-26** (the engine's completeness is a test; dlscene warns about the game's) |
 | 3b | Window, docking, project open, scene open and save (lossless), undo, command palette, focus model | Open the platformer, change nothing, save: no diff. **Done 2026-11-26** (architecture.md, phase 3) |
 | 3c | Canvas: world view and screens view, select, move, rotate, scale, snapping | Rearrange the platformer's coins and see them in the game. **Done 2026-11-26** (architecture.md, phase 3: edits inside instances are overrides; textures drawn by game code show as placeholders; box select and rulers moved to 3d) |
-| 3d | Scene tree, add node dialog, inspector (engine 4.3), instances and overrides | Build a scene from scratch without touching JSON |
+| 3d | Scene tree, add node dialog, inspector (engine 4.3), instances and overrides | Build a scene from scratch without touching JSON. **Done 2026-11-26** (architecture.md, phase 3: checked with real input on the platformer, a new scene with a sprite, a label and an instanced coin, saved and run in the PC host; known limitations listed there) |
 | 3e | Collision shape editing, gizmos | Draw a polygon platform; the walker stands on it |
 | 3f | Signals panel, attach script, external code editor, registry rebuild on save | Add a field to Walker in code; edit it in the inspector without a restart |
 | 3g | Assets panel, input map editor, project settings | Import a new sprite and place it |
