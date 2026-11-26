@@ -3,6 +3,7 @@
 
 #include "editor/document/rename_node_command.h"
 #include "editor/document/scene_document.h"
+#include "editor/document/set_node_type_command.h"
 #include "editor/document/set_property_command.h"
 #include "tests/check.h"
 
@@ -89,6 +90,17 @@ TEST(scene_document_renames_a_node_with_its_descendants_and_connections)
     CHECK(doc.undo() && doc.text() == before);
     doc.execute(std::make_unique<RenameNodeCommand>(0, "world")); // the root: in no path
     CHECK(doc.nodeName(0) == "world" && doc.nodePath(1) == "hero");
+}
+
+TEST(scene_document_sets_a_node_type_in_place_and_undoes_it)
+{
+    SceneDocument doc = loaded();
+    const std::string before = doc.text();
+    doc.execute(std::make_unique<SetNodeTypeCommand>(1, "Hero")); // a script attached
+    CHECK(doc.nodeType(1) == "Hero" && doc.history().nextUndo()->label() == "Set type to Hero");
+    // "type" keeps its place: only that word of the line changes.
+    CHECK(doc.text().find(R"({ "name": "hero", "type": "Hero", "parent": ".", "props")") != std::string::npos);
+    CHECK(doc.undo() && doc.text() == before);
 }
 
 TEST(scene_document_saves_only_changes_and_keeps_the_history)

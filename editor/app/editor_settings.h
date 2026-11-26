@@ -1,5 +1,5 @@
 // EditorSettings: what the editor remembers per user (not per game): recent
-// projects. Kept in the OS's folder for an application's settings
+// projects, the code editor's command. Kept in the OS's folder for an application's settings
 // (SDL_GetPrefPath: %APPDATA%\duality\editor on Windows, ~/.local/share/... on
 // Linux, ~/Library/Application Support/... on macOS), with the panel layout
 // (ImGui's layout.ini) beside it.
@@ -24,7 +24,12 @@ public:
     void addRecentProject(const std::string &folder); // to the front; at most MAX_RECENT
     void removeRecentProject(const std::string &folder);
 
+    // The line that opens a file at a line (code_editor.h); "" for the default.
+    const std::string &codeEditorCommand() const { return codeEditor_; }
+    void setCodeEditorCommand(const std::string &command) { codeEditor_ = command; }
+
 private:
     std::string folder_;
     std::vector<std::string> recent_;
+    std::string codeEditor_;
 };

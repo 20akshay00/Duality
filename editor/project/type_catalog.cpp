@@ -88,6 +88,8 @@ bool TypeCatalog::load(const std::string &registryJson, const std::string &docsJ
         {
             c.summary = str(*d, "summary");
             c.details = str(*d, "details");
+            c.file = str(*d, "file");
+            c.line = d->value("line", 0);
         }
         members(t, "properties", "type", d, c.properties);
         members(t, "signals", "args", d, c.signals);
@@ -113,6 +115,15 @@ bool TypeCatalog::load(const std::string &registryJson, const std::string &docsJ
         }
     std::sort(types_.begin(), types_.end(), [](const CatalogType &a, const CatalogType &b) { return a.name < b.name; });
     return true;
+}
+
+void TypeCatalog::add(CatalogType type)
+{
+    types_.erase(std::remove_if(types_.begin(), types_.end(), [&](const CatalogType &t) { return t.name == type.name; }),
+                 types_.end());
+    const auto at = std::lower_bound(types_.begin(), types_.end(), type.name,
+                                     [](const CatalogType &t, const std::string &n) { return t.name < n; });
+    types_.insert(at, std::move(type));
 }
 
 const CatalogType *TypeCatalog::find(const std::string &name) const

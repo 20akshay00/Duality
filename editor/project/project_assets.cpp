@@ -139,3 +139,17 @@ std::vector<std::string> ProjectAssets::mapSceneNames() const
             out.push_back(s.first);
     return out;
 }
+
+void ProjectAssets::addPendingType(const std::string &name, const std::string &base, const std::string &file, int line)
+{
+    gameTypes_.add({name, base, {}, {}, {}});
+    CatalogType t;
+    t.name = name;
+    t.base = base;
+    t.constructible = true;
+    t.game = true;
+    t.summary = "Being compiled: its own properties appear when the game's types are updated.";
+    t.file = file;
+    t.line = line;
+    catalog_.add(std::move(t));
+}

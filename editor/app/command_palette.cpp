@@ -33,6 +33,13 @@ bool matches(const AppCommand &c, const std::string &filter)
 void CommandPalette::draw(const AppCommandList &commands)
 {
     const char *POPUP = "Command palette";
+    if (chosen_)
+    {
+        const AppCommand *c = chosen_;
+        chosen_ = nullptr;
+        if (c->isEnabled())
+            c->run();
+    }
     if (opening_)
     {
         filter_.clear();
@@ -95,7 +102,7 @@ void CommandPalette::draw(const AppCommandList &commands)
     {
         ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
-        chosen->run();
+        chosen_ = chosen;
         return;
     }
     ImGui::EndPopup();

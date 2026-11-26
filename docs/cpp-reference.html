@@ -353,6 +353,13 @@ dmaSetParams(channel, &table[1], const_cast<uint32_t *>(edges), control); // tak
     summary: "Include guard: the header is processed at most once per .cpp file. Not in the standard, but supported by every major compiler.",
     code: `#pragma once`,
     where: ["duality/core/math/fixed.h"] },
+  { name: "Lambda init-capture ([x = std::move(v)])", since: "C++14", cat: "Types and syntax",
+    summary: "A capture with its own initialiser: [files = std::move(files)] makes a member of the lambda called files, moved from the local variable. Used when a lambda outlives the function that made it (on a thread) and should own what it uses, without copying it. The editor's code-editor launcher hands its list of files to its thread this way.",
+    julia: "Like a let block around a closure: let files = files; () -> open(files) end.",
+    code: `worker_ = std::thread([this, command, files = std::move(files)] {
+    for (const Location &at : files) { /* run the command */ }
+});`,
+    where: ["editor/app/code_editor.cpp"] },
   { name: "Lambdas and std::function", since: "C++11", cat: "Types and syntax",
     summary: "A lambda is an unnamed function written inline. `[&]` lets it use (\"capture\") the surrounding local variables by reference; `[]` captures nothing. Engine uses: small local helpers that read the current state of nearby variables, and comparison functions for std::sort. std::function<void()> is a variable that can hold any callable; it can allocate on the heap, so only the tests use it.",
     julia: "Like an anonymous function <b>() -> root.removeChild(b)</b>, closing over local variables.",

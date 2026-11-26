@@ -89,6 +89,8 @@ TEST(doc_extractor_reads_docs_of_registered_members)
     CHECK(member(t, "rang")->kind == "signal" && member(t, "rang")->text == "Emitted when the wait is over.");
     CHECK(member(t, "restart")->kind == "method" && !member(t, "restart")->text.empty());
     CHECK(member(t, "undocumented")->text.empty());
+    // Where the class is declared (the header, not the DL_TYPE's file), for "Open script".
+    CHECK(std::filesystem::path(t.declaredIn).filename() == "dl_doc_test.h" && t.declaredLine == 6);
 
     const EnumDoc &e = docs.enums[0];
     CHECK(e.text == "How loud." && e.values.size() == 2);
@@ -97,6 +99,7 @@ TEST(doc_extractor_reads_docs_of_registered_members)
     CHECK(undocumented(docs) == std::vector<std::string>{"Waiter.undocumented"});
     const std::string json = docsJson(docs);
     CHECK(json.find("\"summary\": \"A thing that waits.\"") != std::string::npos);
+    CHECK(json.find("\"line\": 6") != std::string::npos);
 }
 
 TEST(every_registered_engine_member_has_a_doc)

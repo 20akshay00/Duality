@@ -54,6 +54,8 @@ struct TypeDoc
     std::string registeredIn; // the file with its DL_TYPE
     std::string text;         // the class's doc
     std::vector<MemberDoc> members; // in registration order
+    std::string declaredIn;   // the file with its class declaration ("" if not found)
+    int declaredLine = 0;     // that declaration's line, from 1 (the editor's "Open script")
 };
 
 struct EnumDoc
@@ -86,6 +88,7 @@ std::string docDetails(const std::string &text);
 // registered in a file whose path starts with `pathPrefix` ("" for all).
 std::vector<std::string> undocumented(const DocSet &docs, const std::string &pathPrefix = "");
 
-// docs.json: { "types": [ { "name", "summary", "details", "members": [ { "name", "kind",
-// "summary", "details" } ] } ], "enums": [ { "name", "summary", "details", "values": [...] } ] }
+// docs.json: { "types": [ { "name", "summary", "details", "file", "line", "members": [ { "name",
+// "kind", "summary", "details" } ] } ], "enums": [ { "name", "summary", "details", "values": [...] } ] }
+// ("file" and "line": where the class is declared, as the path was given; left out if unknown.)
 std::string docsJson(const DocSet &docs);

@@ -1,8 +1,7 @@
 #include "editor/project/registry_refresh.h"
 
 #include "editor/document/utf8_path.h"
-
-#include <SDL3/SDL.h>
+#include "editor/project/run_process.h"
 
 #include <filesystem>
 #include <system_error>
@@ -77,43 +76,13 @@ void RegistryRefresh::start()
         for (char &ch : script)
             if (ch == '/')
                 ch = '\\';
-        const char *args[] = {"cmd.exe", "/c", script.c_str(), "registry", nullptr};
+        const std::vector<std::string> args = {"cmd.exe", "/c", script, "registry"};
 #else
-        const char *args[] = {"make", "registry", nullptr};
+        const std::vector<std::string> args = {"make", "registry"};
 #endif
-        std::string output;
-        int code = -1;
-        SDL_PropertiesID props = SDL_CreateProperties();
-        SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, (void *)args);
-        SDL_SetStringProperty(props, SDL_PROP_PROCESS_CREATE_WORKING_DIRECTORY_STRING, folder.c_str());
-        SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
-        SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN, true);
-        SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, false);
-        if (SDL_Process *process = SDL_CreateProcessWithProperties(props))
-        {
-            // Read what it writes until the process itself has ended. (Not until the pipe
-            // closes, as SDL_ReadProcess does: a process the build's shell started can keep
-            // its end of the pipe open after the build is over.)
-            SDL_IOStream *out = SDL_GetProcessOutput(process);
-            char buffer[4096];
-            bool ended = false;
-            while (true)
-            {
-                const size_t n = out ? SDL_ReadIO(out, buffer, sizeof buffer) : 0;
-                output.append(buffer, n);
-                if (n > 0)
-                    continue;
-                if (ended)
-                    break; // ended, and nothing more to read
-                ended = SDL_WaitProcess(process, false, &code);
-                if (!ended)
-                    SDL_Delay(20);
-            }
-            SDL_DestroyProcess(process);
-        }
-        else
-            output = std::string("couldn't run ") + command() + ": " + SDL_GetError();
-        SDL_DestroyProperties(props);
+        ProcessResult run = runProcess(args, "", folder);
+        std::string output = run.started ? std::move(run.output) : "couldn't run " + command() + ": " + run.output;
+        const int code = run.exitCode;
         {
             std::lock_guard<std::mutex> lock(resultMutex_);
             output_ = std::move(output);

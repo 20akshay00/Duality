@@ -18,4 +18,7 @@ private:
     bool opening_ = false;
     std::string filter_;
     int highlighted_ = 0;
+    // The command chosen, run at the start of the next frame: a dialog it opens would
+    // otherwise see the same Enter press and take its first choice at once.
+    const AppCommand *chosen_ = nullptr;
 };

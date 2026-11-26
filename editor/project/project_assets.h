@@ -37,6 +37,9 @@ public:
     void loadTypes(const std::string &projectFolder, const std::string &engineFolder,
                    std::vector<std::string> &messages);
     void clear();
+    // A game class just written (attach script), known by name and base until the next
+    // loadTypes: the preview shows it as its base, the inspector the base's properties.
+    void addPendingType(const std::string &name, const std::string &base, const std::string &file, int line);
 
     const GameTypeTable &gameTypes() const { return gameTypes_; }
     // Every type, engine and game, with docs (the add-node dialog, the inspector).

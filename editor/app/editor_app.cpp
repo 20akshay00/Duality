@@ -4,6 +4,10 @@
 #include "editor/document/add_node_command.h"
 #include "editor/document/delete_node_command.h"
 #include "editor/document/duplicate_node_command.h"
+#include "editor/document/node_values.h"
+#include "editor/document/set_node_type_command.h"
+#include "editor/app/text_input.h"
+#include "editor/project/script_template.h"
 #include "editor/panels/panel_focus.h"
 #include "duality/render/texture.h"
 
@@ -162,6 +166,25 @@ void EditorApp::registerCommands()
                        doc->execute(std::make_unique<DeleteNodeCommand>(doc->selected));
                    },
                    ownSelection});
+    commands_.add({"node.attachScript", "Attach script...", ImGuiKey_None, false,
+                   [this] {
+                       SceneDocument *doc = editableSelection();
+                       const std::string type = doc->node(doc->selected).value("type", std::string());
+                       attachDialog_.open({scriptClassName(doc->nodeName(doc->selected)), type, "source"});
+                   },
+                   [this] {
+                       // A node of this file with a type of its own (an instance's is its scene's).
+                       SceneDocument *doc = editableSelection();
+                       return project_.isOpen() && doc && doc->node(doc->selected).contains("type");
+                   }});
+    commands_.add({"node.openScript", "Open script", ImGuiKey_None, false,
+                   [this] { openScript(*selectedScript()); }, [this] { return selectedScript() != nullptr; }});
+    commands_.add({"edit.codeEditor", "Code editor command...", ImGuiKey_None, false,
+                   [this] {
+                       codeEditorDraft_ = codeEditorCommand();
+                       codeEditorDialogOpening_ = true;
+                   },
+                   {}});
     commands_.add({"view.commandPalette", "Command palette", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_P, true,
                    [this] { palette_.open(); }, {}});
     commands_.add({"view.resetLayout", "Reset panel layout", ImGuiKey_None, false, [this] { resetLayout_ = true; }, {}});
@@ -403,11 +426,137 @@ void EditorApp::drawNodeDialogs()
             doc->execute(std::make_unique<AddNodeCommand>(
                 std::max(doc->selected, 0), OrderedJson{{"name", choice->type}, {"type", choice->type}}));
     }
+    if (std::optional<AttachScriptChoice> choice =
+            attachDialog_.draw([this](const AttachScriptChoice &c) { return attachProblem(c); }))
+        attachScript(*choice);
     const std::string open = doc ? doc->sceneName() : "";
     if (std::optional<std::string> scene = instanceDialog_.draw(project_.sceneNames(), assets_.mapSceneNames(), open))
         if (doc && doc->nodeCount() > 0)
             doc->execute(std::make_unique<AddNodeCommand>(std::max(doc->selected, 0),
                                                           OrderedJson{{"name", *scene}, {"instance", *scene}}));
+}
+
+// --- Scripts and the code editor ------------------------------------------------------------------
+
+const CatalogType *EditorApp::selectedScript()
+{
+    const SceneDocument *doc = scenes_.active();
+    if (!doc || doc->selected < 0 || doc->selected >= doc->nodeCount())
+        return nullptr;
+    const SceneTextSource sources = [this](const std::string &name) { return sceneText(name); };
+    const NodeValues values = resolveNodeValues(doc->file(), doc->selected, doc->selectedInner, sources);
+    const CatalogType *type = assets_.catalog().find(values.type);
+    return type && type->game && !type->file.empty() ? type : nullptr;
+}
+
+std::string EditorApp::projectPath(const std::string &path) const
+{
+    std::filesystem::path p = utf8Path(path);
+    if (p.is_relative())
+        p = utf8Path(project_.folder()) / p;
+    return utf8Text(p.lexically_normal());
+}
+
+std::string EditorApp::codeEditorCommand() const
+{
+    return settings_.codeEditorCommand().empty() ? CodeEditor::DEFAULT_COMMAND : settings_.codeEditorCommand();
+}
+
+void EditorApp::openScript(const CatalogType &type)
+{
+    codeEditor_.open(codeEditorCommand(), {{projectPath(type.file), std::max(type.line, 1)}});
+}
+
+std::string EditorApp::attachProblem(const AttachScriptChoice &choice) const
+{
+    const TypeCatalog &catalog = assets_.catalog();
+    if (std::string p = scriptClassProblem(choice.className, catalog); !p.empty())
+        return p;
+    const CatalogType *base = catalog.find(choice.base);
+    if (!base)
+        return "there is no type called '" + choice.base + "'";
+    if (!base->constructible)
+        return choice.base + " is abstract: derive from one of its kinds";
+    if (std::string p = scriptFolderProblem(choice.folder); !p.empty())
+        return "folder: " + p;
+    std::string problem;
+    if (scriptBaseInclude(*base, choice.folder, problem).empty())
+        return problem;
+    const ScriptFiles files = scriptFiles(choice.className, choice.base, "", choice.folder);
+    std::error_code ec;
+    for (const std::string &f : {files.headerPath, files.sourcePath})
+        if (std::filesystem::exists(utf8Path(projectPath(f)), ec))
+            return f + " already exists";
+    return "";
+}
+
+// Writes the class, gives the selected node its type, and opens the files. The source
+// watcher (registry_refresh.h) sees the new files and builds the game's types; until
+// then the type is known by its name and base only.
+void EditorApp::attachScript(const AttachScriptChoice &choice)
+{
+    SceneDocument *doc = editableSelection();
+    const CatalogType *base = assets_.catalog().find(choice.base);
+    if (!doc || !base || !attachProblem(choice).empty())
+        return;
+    std::string problem;
+    const std::string include = scriptBaseInclude(*base, choice.folder, problem);
+    const ScriptFiles files = scriptFiles(choice.className, choice.base, include, choice.folder);
+    std::error_code ec;
+    std::filesystem::create_directories(utf8Path(projectPath(choice.folder)), ec);
+    const std::pair<std::string, std::string> writes[] = {{files.headerPath, files.header},
+                                                          {files.sourcePath, files.source}};
+    for (const auto &[path, text] : writes)
+    {
+        std::ofstream out(utf8Path(projectPath(path)), std::ios::binary);
+        out << text;
+        if (!out)
+        {
+            log_.error(projectPath(path) + ": can't write it");
+            return;
+        }
+    }
+    log_.info("Created " + files.headerPath + " and " + files.sourcePath);
+    assets_.addPendingType(choice.className, choice.base, files.headerPath, files.classLine);
+    doc->execute(std::make_unique<SetNodeTypeCommand>(doc->selected, choice.className));
+    codeEditor_.open(codeEditorCommand(), {{projectPath(files.headerPath), files.classLine},
+                                           {projectPath(files.sourcePath), files.readyLine}});
+}
+
+void EditorApp::drawCodeEditorDialog()
+{
+    const char *POPUP = "Code editor command";
+    if (codeEditorDialogOpening_)
+    {
+        ImGui::OpenPopup(POPUP);
+        codeEditorDialogOpening_ = false;
+    }
+    const ImGuiViewport *vp = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos({vp->WorkPos.x + vp->WorkSize.x * 0.5f, vp->WorkPos.y + vp->WorkSize.y * 0.15f},
+                            ImGuiCond_Always, {0.5f, 0.0f});
+    ImGui::SetNextWindowSize({std::min(560.0f, vp->WorkSize.x * 0.8f), 0});
+    if (!ImGui::BeginPopupModal(POPUP, nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    const ImVec4 muted = ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED);
+    ImGui::TextWrapped("The command that opens a source file at a line: {file} and {line} are filled in.");
+    if (ImGui::IsWindowAppearing())
+        ImGui::SetKeyboardFocusHere();
+    ImGui::SetNextItemWidth(-1);
+    textInput("##command", codeEditorDraft_, ImGuiInputTextFlags_AutoSelectAll, CodeEditor::DEFAULT_COMMAND);
+    ImGui::TextColored(muted, "VS Code: %s", CodeEditor::DEFAULT_COMMAND);
+    ImGui::TextColored(muted, "Sublime Text: subl {file}:{line}    Notepad++: notepad++ -n{line} {file}");
+    bool done = false;
+    if (ImGui::Button("Save") || ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter))
+    {
+        // Empty, or the default: the default (so a later change of default reaches it).
+        settings_.setCodeEditorCommand(codeEditorDraft_ == CodeEditor::DEFAULT_COMMAND ? "" : codeEditorDraft_);
+        settings_.save();
+        done = true;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape) || done)
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
 }
 
 void EditorApp::chooseProjectFolder()
@@ -490,6 +639,8 @@ void EditorApp::frame()
     commands_.handleShortcuts();
     if (project_.isOpen())
         pollRegistry();
+    for (const std::string &e : codeEditor_.poll())
+        log_.error(e);
 
     const ImGuiID dockspace = ImGui::GetID("editor dockspace");
     if (resetLayout_)
@@ -505,6 +656,11 @@ void EditorApp::frame()
     const SceneTextSource sources = [this](const std::string &name) { return sceneText(name); };
     std::string open = treePanel_.draw(active, log_, commands_, sources, project_.sceneNames());
     inspector_.draw(active, assets_.catalog(), inspectorChoices_, sources, fonts_.sansBold);
+    if (inspector_.openScript)
+    {
+        inspector_.openScript = false;
+        commands_.run("node.openScript");
+    }
     const std::string listed = sceneList_.draw(project_, active ? active->sceneName() : "");
     if (!listed.empty())
         open = listed;
@@ -517,6 +673,7 @@ void EditorApp::frame()
 
     palette_.draw(commands_);
     drawNodeDialogs();
+    drawCodeEditorDialog();
     drawUnsavedDialog();
     updateWindowTitle();
 
@@ -584,6 +741,8 @@ void EditorApp::drawMenus()
             commands_.run("edit.undo");
         if (ImGui::MenuItem(redoLabel.c_str(), "Ctrl+Shift+Z", false, redo != nullptr))
             commands_.run("edit.redo");
+        ImGui::Separator();
+        commands_.menuItem("edit.codeEditor");
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Scene"))
@@ -593,6 +752,9 @@ void EditorApp::drawMenus()
         ImGui::Separator();
         commands_.menuItem("node.duplicate");
         commands_.menuItem("node.delete");
+        ImGui::Separator();
+        commands_.menuItem("node.attachScript");
+        commands_.menuItem("node.openScript");
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("View"))

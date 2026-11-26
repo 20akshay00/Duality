@@ -36,6 +36,10 @@ struct CatalogType
     bool game = false;          // declared by the game (not the engine)
     std::string summary, details;
     std::vector<CatalogMember> properties, signals, methods; // its own, not inherited
+    // Where the class is declared (docs.json): a path as the build gave it (a game's is
+    // relative to its folder: "source/walker.h"), and the line. "" if not known.
+    std::string file;
+    int line = 0;
 };
 
 struct CatalogEnum
@@ -52,6 +56,10 @@ public:
     // registry.json and docs.json texts ("" for none). False, with a message, if the
     // registry isn't one; docs that aren't readable are skipped quietly.
     bool load(const std::string &registryJson, const std::string &docsJson, std::string &error);
+
+    // A type not in the registry yet: a class just written, until the registry build has
+    // compiled it (attach script). Replaces one of the same name.
+    void add(CatalogType type);
 
     const CatalogType *find(const std::string &name) const;
     const CatalogEnum *findEnum(const std::string &name) const;

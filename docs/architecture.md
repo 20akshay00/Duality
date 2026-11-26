@@ -501,8 +501,18 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       that it is selected. Shape handles snap in the world (grid, then whole pixels in the
       node's space), which for a turned node isn't its own grid.
     - The selection outline is pink, as are the placeholder sprites, so it is hard to see on them.
+    - Attach script works on a node with a type of its own: not on an instance, nor on a node
+      inside one. The base is typed, not picked from a list.
+    - A class name is checked against C++ keywords and registered types only. A clash with
+      another engine name (`Texture`, `Canvas`) passes, and the compile error shows in Output.
+    - A class whose files were deleted while the editor was closed stays in the registry, and its
+      name counts as taken, until the next build.
+    - VS Code's `-r` opens the file in the most recently used VS Code window, which may be
+      another project's.
+    - Open script is offered for game types only, not the engine's.
   - *Not built yet (editor-plan.md lists them as v1):*
-    - change a node's type;
+    - change a node's type by hand (Attach script changes it to the new class);
+    - placing the editor and VS Code side by side;
     - copy and paste nodes;
     - multi-select and box select;
     - rulers and click-cycling on the canvas;
@@ -514,6 +524,35 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       icon.
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.
+- **Step 3f, part 2: scripts and the code editor (done 2026-11-27):** sections 5.4 and 5.10 of
+  the plan.
+  - **Where a class is:** the doc extractor records each class's declaration (file and line) and
+    docs.json carries them (`"file"`, `"line"`); the type catalog reads them. A game's path is
+    relative to its folder (`source/platformer.cpp`), the engine's as the build gave it.
+  - **Open script** (Scene menu, the tree's menu, a button beside a game type in the inspector):
+    the selection's game type, at its class, in the code editor.
+  - **Attach script** (same menus): a dialog asks for the class (default: the node's name in
+    PascalCase), the base (default: the node's type) and the folder (default `source`, which
+    must be it or inside it), and says why it can't when it can't (a taken or invalid name, an
+    abstract base, a base declared in a `.cpp`, files that exist). It writes `NAME.h` and
+    `NAME.cpp` (snake_case: `HudHint` -> `hud_hint`) from a template with `ready()`,
+    `process()` and `DL_TYPE` (`editor/project/script_template`, tested), sets the node's type
+    (`SetNodeTypeCommand`, one undo step) and opens both files. The source watcher (part 1) sees
+    the new files and builds the registry; meanwhile the type is known by name and base
+    (`ProjectAssets::addPendingType`), so the canvas and inspector show the node as its base.
+  - **The code editor** (`editor/app/code_editor`): a command with `{file}` and `{line}`, VS
+    Code's by default (`code -r -g {file}:{line}`), set in Edit > Code editor command and kept
+    in the user's settings. On Windows it runs through `cmd.exe /d /s /c "..."` (`code` is a
+    batch file; the exact line is passed with SDL's CMDLINE property), with the file quoted. It
+    runs on a thread; a failing command (not on PATH) is reported in Output.
+  - `runProcess` (`editor/project/run_process`) now runs both this and the registry build.
+  - Fixed on the way: a command chosen in the palette runs on the next frame, so a dialog it
+    opens no longer takes the same Enter as its own (the add-node dialog added its first type).
+  - Done-check, in the editor on the platformer's world scene: Open script on `world` opened
+    `source/platformer.cpp` at line 131 (`class World`); Attach script on the Label `hint`
+    refused `Walker` ("there is a type called Walker in the game"), then wrote
+    `source/hud_hint.h` and `.cpp`, opened them at the class and at `ready()`, showed `hint` as
+    `HudHint #`, and the registry build compiled it ("Game types updated").
 - **Step 3f, part 1: game types without a restart (done 2026-11-26):** section 5.11 of the plan.
   - `build registry` (duality.mk) rebuilds only the converter (the changed game files and a
     link; the engine's objects are shared) and runs it in a new registry-only mode

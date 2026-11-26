@@ -204,6 +204,9 @@ void SceneTreePanel::drawNode(SceneDocument &doc, int index, OutputLog &log, App
                 startRename(doc, index);
             commands.menuItem("node.duplicate");
             commands.menuItem("node.delete");
+            ImGui::Separator();
+            commands.menuItem("node.attachScript");
+            commands.menuItem("node.openScript");
             if (!instance.empty())
             {
                 ImGui::Separator();

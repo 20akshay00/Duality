@@ -159,6 +159,7 @@ struct HeaderDocs
 {
     std::map<std::string, std::string> classes;                       // class or enum -> doc
     std::map<std::string, std::map<std::string, std::string>> members; // class or enum -> identifier -> doc
+    std::map<std::string, std::pair<std::string, int>> declared;       // class -> file, line (the first seen)
 };
 
 std::string joinDoc(const std::vector<std::string> &lines)
@@ -188,7 +189,7 @@ std::string joinDoc(const std::vector<std::string> &lines)
     return out + tags;
 }
 
-void readHeaderDocs(const std::string &text, HeaderDocs &out)
+void readHeaderDocs(const std::string &text, const std::string &path, HeaderDocs &out)
 {
     struct Scope
     {
@@ -204,8 +205,10 @@ void readHeaderDocs(const std::string &text, HeaderDocs &out)
 
     std::istringstream in(text);
     std::string raw;
+    int lineNumber = 0;
     while (std::getline(in, raw))
     {
+        lineNumber++;
         const std::string line = trim(raw);
         if (line.rfind("///", 0) == 0 && line.rfind("////", 0) != 0 && line.rfind("///<", 0) != 0)
         {
@@ -251,6 +254,7 @@ void readHeaderDocs(const std::string &text, HeaderDocs &out)
             {
                 if (!doc.empty())
                     out.classes[name] = doc;
+                out.declared.emplace(name, std::make_pair(path, lineNumber)); // keeps the first
                 pendingScope = name;
                 pendingIsEnum = first == "enum";
             }
@@ -414,7 +418,7 @@ DocSet extractDocs(const std::vector<std::string> &files, std::vector<std::strin
             errors.push_back(path + ": can't read it");
             continue;
         }
-        readHeaderDocs(text, headers); // a game may declare its classes in a .cpp
+        readHeaderDocs(text, path, headers); // a game may declare its classes in a .cpp
         const std::string code = stripLineComments(text);
         for (const std::string &call : macroCalls(code, "DL_TYPE"))
         {
@@ -459,9 +463,14 @@ DocSet extractDocs(const std::vector<std::string> &files, std::vector<std::strin
     DocSet out;
     for (Registration &r : registrations)
     {
-        TypeDoc t{r.type, r.file, "", {}};
+        TypeDoc t{r.type, r.file, "", {}, "", 0};
         if (auto c = headers.classes.find(r.type); c != headers.classes.end())
             t.text = c->second;
+        if (auto d = headers.declared.find(r.type); d != headers.declared.end())
+        {
+            t.declaredIn = d->second.first;
+            t.declaredLine = d->second.second;
+        }
         for (MemberDoc &m : r.members)
         {
             m.text = lookup(headers, r.type, m.identifier);
@@ -551,6 +560,11 @@ std::string docsJson(const DocSet &docs)
     for (const TypeDoc &t : docs.types)
     {
         Json type{{"name", t.name}, {"summary", docSummary(t.text)}, {"details", docDetails(t.text)}};
+        if (!t.declaredIn.empty())
+        {
+            type["file"] = t.declaredIn;
+            type["line"] = t.declaredLine;
+        }
         type["members"] = Json::array();
         for (const MemberDoc &m : t.members)
         {

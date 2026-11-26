@@ -154,6 +154,14 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
         typeLine += doc->selectedInner.empty() ? "   instance of " + values.instanceOf
                                                : "   inside " + doc->nodeName(doc->selected);
     ImGui::TextColored(colour(monitor_style::BOTTOM), "%s", typeLine.c_str());
+    if (type && type->game && !type->file.empty())
+    {
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Open script"))
+            openScript = true;
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s, line %d, in the code editor", type->file.c_str(), type->line);
+    }
     if (!path.empty())
         ImGui::TextColored(colour(monitor_style::MUTED), "path: %s", path.c_str());
     if (!doc->selectedInner.empty())

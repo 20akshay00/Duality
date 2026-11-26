@@ -9,6 +9,7 @@
 #pragma once
 
 #include "editor/app/app_command_list.h"
+#include "editor/app/code_editor.h"
 #include "editor/app/command_palette.h"
 #include "editor/app/editor_settings.h"
 #include "editor/app/output_log.h"
@@ -17,6 +18,7 @@
 #include "editor/canvas/preview_scene.h"
 #include "editor/document/open_scenes.h"
 #include "editor/panels/add_node_dialog.h"
+#include "editor/panels/attach_script_dialog.h"
 #include "editor/panels/inspector_panel.h"
 #include "editor/panels/instance_scene_dialog.h"
 #include "editor/panels/output_panel.h"
@@ -62,6 +64,14 @@ private:
     // Node commands on the active scene's selection (the tree panel's menu, shortcuts).
     SceneDocument *editableSelection(); // the active scene, if its selection is one of its own nodes
     void drawNodeDialogs();
+    // Scripts (section 5.4) and the code editor (5.10).
+    const CatalogType *selectedScript(); // the selection's game type, if its file is known
+    void openScript(const CatalogType &type);
+    std::string attachProblem(const AttachScriptChoice &choice) const;
+    void attachScript(const AttachScriptChoice &choice);
+    std::string projectPath(const std::string &path) const; // a path from the project folder, made whole
+    std::string codeEditorCommand() const;
+    void drawCodeEditorDialog();
     std::string newSceneProblem(const std::string &name) const;
     void createScene(const std::string &name, const std::string &rootType);
     void saveScene(SceneDocument &doc);
@@ -89,6 +99,10 @@ private:
     CommandPalette palette_;
     AddNodeDialog addDialog_;
     InstanceSceneDialog instanceDialog_;
+    AttachScriptDialog attachDialog_;
+    CodeEditor codeEditor_;
+    bool codeEditorDialogOpening_ = false;
+    std::string codeEditorDraft_;
     SceneTreePanel treePanel_;
     InspectorPanel inspector_;
     RegistryRefresh registry_;

@@ -26,6 +26,8 @@ void EditorSettings::load()
         for (const nlohmann::json &p : doc["recentProjects"])
             if (p.is_string() && int(recent_.size()) < MAX_RECENT)
                 recent_.push_back(p);
+    if (doc.is_object() && doc.contains("codeEditor") && doc["codeEditor"].is_string())
+        codeEditor_ = doc["codeEditor"];
 }
 
 void EditorSettings::save() const
@@ -34,6 +36,8 @@ void EditorSettings::save() const
         return;
     nlohmann::json doc;
     doc["recentProjects"] = recent_;
+    if (!codeEditor_.empty())
+        doc["codeEditor"] = codeEditor_;
     std::ofstream(utf8Path(folder_ + "settings.json"), std::ios::binary) << doc.dump(2) << "\n";
 }
 
