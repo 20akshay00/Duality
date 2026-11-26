@@ -324,7 +324,7 @@ sprite behind the text layer. Watch the tile count as text gets longer, and try 
   <tr><td><code>platform/display_state.h</code>, <code>platform.h</code></td><td>per screen: BG maps and background palettes; uploading BG tiles</td><td>5a</td></tr>
   <tr><td><code>render/debug_text.*</code></td><td><code>font8x8</code> (characters 32&ndash;126) expanded to 4-bit tiles; <code>debug::printAt</code> writing map entries</td><td>5a</td></tr>
   <tr><td><code>platform/nds/platform.cpp</code></td><td>banks B and C as background VRAM; BG0/BG1; sprites at priority 1; console removed</td><td>5a</td></tr>
-  <tr><td><code>platform/pc/soft_sprite_engine.*</code></td><td>background layers and priorities, the same pixels as the DS</td><td>5a</td></tr>
+  <tr><td><code>platform/pc/display_emulator.*</code></td><td>background layers and priorities, the same pixels as the DS</td><td>5a</td></tr>
   <tr><td><code>render/font.*</code>, the converter</td><td>BDF reading, styles baked in, font resources by name</td><td>5b</td></tr>
   <tr><td><code>nodes/2d/label.*</code>, <code>render/text.*</code></td><td><code>Label</code>; drawing into strips; the tile allocator; palette reference counts; map building</td><td>5b</td></tr>
   <tr><td><code>nodes/object/registry.h</code>, loader, writer, converter</td><td><code>String</code> and <code>Color</code> property types; <code>Font</code> by name</td><td>5b</td></tr>

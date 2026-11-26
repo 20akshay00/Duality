@@ -34,7 +34,7 @@ TEST(half_plane_sweeps)
     CHECK(!sweepHalfPlane({0, 0}, {0, -50}, 4, floor, hit)); // moves away
     CHECK(!sweepHalfPlane({0, 96}, {30, 0}, 4, floor, hit)); // resting on it, moving along: free
     CHECK(sweepHalfPlane({0, 96}, {30, 1}, 4, floor, hit) && hit.t == 0);
-    CHECK(!sweepHalfPlane({0, 98}, {0, 5}, 4, floor, hit, SweepStart::Ignore));
+    CHECK(!sweepHalfPlane({0, 98}, {0, 5}, 4, floor, hit, StartInside::Ignore));
 }
 
 TEST(boundary_follows_rotation_and_stops_shapes)

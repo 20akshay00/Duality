@@ -1,14 +1,35 @@
 // Tests for the map converter (13c): Tiled's JSON maps and tile sets
-// (tests/data/maps, written by a script as Tiled writes them) into tile sets,
-// layer data and a scene; and the errors for what the DS can't show.
+// (tests/data/maps, written by a script as Tiled writes them) into tile sets
+// (animations, custom data), layer data and a scene (tile layers, objects); and the
+// errors for what the DS can't show.
 
+#include "duality/nodes/2d/node2d.h"
+#include "duality/nodes/io/scene_data.h"
+#include "duality/nodes/object/node_ref.h"
+#include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/tile_map.h"
 #include "duality/tools/map_converter.h"
 #include "duality/tools/scene_converter.h"
 #include "tests/check.h"
 
+#include "third_party/nlohmann/json.hpp"
+
+#include <algorithm>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
+
+// The root of the test's "coin" scene: properties the map's objects set.
+class MapCoin : public Node2D
+{
+    DL_NODE(MapCoin, Node2D)
+
+public:
+    int value = 1;
+    Color tint;
+    NodeRef<Node2D> target;
+};
+DL_TYPE(MapCoin, DL_FIELD(value), DL_FIELD(tint), DL_FIELD(target));
 
 namespace {
 
@@ -59,8 +80,20 @@ TEST(map_converts_tiles_layers_and_flips)
     CHECK(convertMapFile(ROOT, ROOT + "/level.tmj", m, sets, errors, warnings));
     CHECK(errors.empty());
     CHECK(sets.size() == 1 && sets[0].name == "tiles" && sets[0].tileSize == 16 && sets[0].columns == 4 &&
-          sets[0].tileCount == 8);
-    CHECK(sets[0].image.background && sets[0].image.width == 64 && sets[0].image.height == 32);
+          sets[0].tileCount == 12);
+    CHECK(sets[0].image.background && sets[0].image.width == 64 && sets[0].image.height == 48);
+
+    // The tile set's animation (water: tiles 6 and 8, 400 ms = 24 frames each) and
+    // custom data layers, in the order they first appear.
+    const MapTileSet &set = sets[0];
+    CHECK(set.animations.size() == 1 && set.animations[0].tile == 6 && set.animations[0].frames.size() == 2);
+    CHECK(set.animations[0].frames[1].tile == 8 && set.animations[0].frames[1].duration == 24);
+    CHECK(set.customData.size() == 3 && set.customData[0].name == "kind" && set.customData[1].name == "solid" &&
+          set.customData[2].name == "oneWay");
+    CHECK(set.customData[0].type == CustomDataType::String && set.customData[0].strings[2] == "stone" &&
+          set.customData[0].strings[5].empty());
+    CHECK(set.customData[1].type == CustomDataType::Bool && set.customData[1].values[0] == 1 &&
+          set.customData[1].values[3] == 0);
     CHECK(sets[0].image.name == "tiles/image");
 
     CHECK(m.name == "level" && m.layers.size() == 2);
@@ -75,17 +108,63 @@ TEST(map_converts_tiles_layers_and_flips)
     CHECK(ground.cells[0] == 0);
     CHECK(deco.cells[2 * 6 + 2] == make(4));
 
-    // The scene: a Node2D and two TileMapLayers naming the layers.
-    ConvertResult r = convertScene(m.sceneJson, {}, {}, {}, {}, {"level/ground", "level/deco"});
-    CHECK(r.ok());
+    // The scene: a Node2D, two TileMapLayers naming the layers, the object layer.
     CHECK(m.sceneJson.find("\"layer\": \"Front\"") != std::string::npos);
+    const std::string coinScene = R"({ "nodes": [ { "name": "coin", "type": "MapCoin" } ] })";
+    // (Loaded without its TileMapLayers: the layers' data isn't compiled into the tests.)
+    nlohmann::json withoutTiles = nlohmann::json::parse(m.sceneJson);
+    auto &list = withoutTiles["nodes"];
+    list.erase(std::remove_if(list.begin(), list.end(),
+                              [](const nlohmann::json &n) { return n.value("type", "") == "TileMapLayer"; }),
+               list.end());
+    CHECK(convertScene(m.sceneJson, {"coin"}, {}, {}, {}, {"level/ground", "level/deco"},
+                       [&](const std::string &) { return std::optional<std::string>(
+                           R"({ "nodes": [ { "name": "coin", "type": "MapCoin" } ] })"); }).ok());
+    ConvertResult r = convertScene(withoutTiles.dump(), {"coin"}, {}, {}, {}, {"level/ground", "level/deco"},
+                                   [&](const std::string &name) -> std::optional<std::string> {
+                                       return name == "coin" ? std::optional<std::string>(coinScene) : std::nullopt;
+                                   });
+    for (const std::string &e : r.errors)
+        test::fail(__FILE__, __LINE__, "unexpected: " + e);
+    CHECK(r.ok());
+    SceneData data{"level", r.bytes.data(), uint32_t(r.bytes.size())};
+    SceneTree tree;
+    tree.loadScene(data);
+    Node *level = tree.root();
+    Node2D *things = level->getNode<Node2D>("things");
+    CHECK(things && things->zIndex == 3); // the layer's zIndex property
+    // A point without a class: a Node2D marker at the point.
+    Node2D *spawn = level->getNode<Node2D>("things/spawn");
+    CHECK(spawn && spawn->type().name == std::string("Node2D") && spawn->position == (Vector2{8, 40}));
+    // A class naming a node type: that node, at its box's middle.
+    Node2D *box = level->getNode<Node2D>("things/box");
+    CHECK(box && box->position == (Vector2{32, 24}));
+    // A class naming a scene: an instance. A tile object's (x, y) is its bottom-left
+    // corner; its properties: int, colour (#aarrggbb), object (a path to its node).
+    MapCoin *coin = level->getNode<MapCoin>("things/coin_3");
+    CHECK(coin && coin->position == (Vector2{72, 40}) && coin->value == 5);
+    CHECK(coin->tint == Color(rgb15(2, 4, 6)) && coin->target.get() == spawn);
+    MapCoin *plain = level->getNode<MapCoin>("things/coin_4");
+    CHECK(plain && plain->value == 1 && plain->position == (Vector2{80, 8}));
 
     // Another map with the same external tile set shares it.
     ConvertedMap again;
     CHECK(convertMapFile(ROOT, ROOT + "/level.tmj", again, sets, errors, warnings) && sets.size() == 1);
 
     const std::string cpp = mapsToCpp(sets, {m});
-    CHECK(cpp.find("static TileSet dlTileSet0(\"tiles\", dlArt0, 16, 4, 8);") != std::string::npos);
+    CHECK(cpp.find("static TileSet dlTileSet0(\"tiles\", dlArt0, 16, 4, 12, dlTileAnimations0, 1, dlTileData0, 3);") !=
+          std::string::npos);
+    CHECK(cpp.find("{6, 2, 48, dlTileFrames0_0}") != std::string::npos);
+    CHECK(cpp.find("{\"kind\", core::hashName(\"kind\"), CustomDataType::String, nullptr, dlTileStrings0_0}") !=
+          std::string::npos);
+
+    // Without the images: the same scene, the tile sets unbaked.
+    std::vector<MapTileSet> bare;
+    ConvertedMap quick;
+    CHECK(convertMapFile(ROOT, ROOT + "/level.tmj", quick, bare, errors, warnings, /*withImages=*/false));
+    CHECK(quick.sceneJson == m.sceneJson && bare.size() == 1 && bare[0].image.width == 0);
+    const auto scenes = mapScenes(ROOT);
+    CHECK(scenes.size() == 1 && scenes[0].first == "level" && scenes[0].second == m.sceneJson);
     CHECK(cpp.find("static TileMapData dlMap1(\"level/deco\", dlTileSet0, 6, 4, dlMapCells1);") != std::string::npos);
 }
 

@@ -12,6 +12,12 @@
 //                                 (errors()); the running scene keeps running
 //   new file                      registered as a new scene
 //
+// Maps (MAPDIR/NAME.tmj) are scenes too: their scenes (layers, objects) are
+// converted here as well, so moving objects in Tiled reloads like a scene file.
+// Their tiles and tile sets are compiled in (maps.cpp): those need a rebuild.
+// A change to any scene converts every scene again, since any of them may
+// contain the changed one as an instance.
+//
 // A change is acted on only once the file has stopped changing for one check,
 // so a save that is still being written isn't read half-way.
 //
@@ -25,8 +31,9 @@
 
 namespace scene_files {
 
-// Read and convert every scene file in `dir`. Prints problems; returns how many.
-int loadAll(const std::string &dir);
+// Read and convert every scene file in `dir`, and every map in `mapDir`. Prints
+// problems; returns how many.
+int loadAll(const std::string &dir, const std::string &mapDir = "maps");
 
 std::vector<std::string> names(); // scenes that converted at least once
 bool hasErrors(const std::string &name);

@@ -137,7 +137,7 @@ std::vector<uint8_t> SceneWriter::bytes() const
         put16(out, uint32_t(n.parent) & 0xFFFF); // -1 becomes 0xFFFF; the loader reads it back as int16
         put16(out, n.nameOffset);
         put8(out, uint32_t(n.props.size()));
-        for (const Prop &p : n.props)
+        for (const PropertyValue &p : n.props)
         {
             put32(out, p.id);
             put8(out, uint32_t(p.value.size()));

@@ -76,6 +76,12 @@ int TileMapLayer::cellTile(MapCell cell) const
     return map_ ? tile_cell::tile(map_->cell(cell.x, cell.y)) : -1;
 }
 
+TileData TileMapLayer::cellTileData(MapCell cell) const
+{
+    const int tile = cellTile(cell);
+    return tile >= 0 ? TileData(&map_->tileSet(), tile) : TileData();
+}
+
 bool TileMapLayer::cellFlipX(MapCell cell) const
 {
     return map_ && (map_->cell(cell.x, cell.y) & tile_cell::FLIP_X);

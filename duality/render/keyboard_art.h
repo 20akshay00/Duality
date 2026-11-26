@@ -94,7 +94,7 @@ constexpr int COLOURS = 5;
 void palette(Color back, Color face, Color ink, bool highlight, uint16_t out[COLOURS]);
 
 // Which tile each key's text cells use, and how many tiles there are in all.
-struct Plan
+struct LabelTilePlan
 {
     int tileCount = 0;
     uint16_t firstTextTile[PAGES][MAX_KEYS] = {}; // 1-based; 0: no text cells
@@ -106,14 +106,14 @@ constexpr int BACK_TILE = 1;
 constexpr int FIRST_FRAME_TILE = 2; // + rowKind * 3 + columnKind
 constexpr int FIRST_TEXT_TILE = 11;
 
-void plan(const Layout &layout, const Font &font, Plan &out);
+void plan(const Layout &layout, const Font &font, LabelTilePlan &out);
 
 // The tile (1-based, in the keyboard's run) that cell (col, row) of the image shows on a page.
-int tileAt(const Layout &layout, const Plan &plan, int page, int col, int row);
+int tileAt(const Layout &layout, const LabelTilePlan &plan, int page, int col, int row);
 
 // Produce every tile: sink(context, first tile (1-based), tiles, count), 64 bytes per
 // tile (8bpp, row by row), a few tiles per call.
 using TileSink = void (*)(void *context, int firstTile, const uint8_t *tiles, int count);
-void draw(const Layout &layout, const Font &font, const Plan &plan, TileSink sink, void *context);
+void draw(const Layout &layout, const Font &font, const LabelTilePlan &plan, TileSink sink, void *context);
 
 } // namespace keyboard_art

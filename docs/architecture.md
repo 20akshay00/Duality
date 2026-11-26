@@ -53,7 +53,7 @@ duality/                   (repository)
       platform.h           the interface the engine calls
       nds/                 DS implementation: main(), input, VBlank, crash screen   per platform
       pc/                  PC host: SDL3 window, keyboard/mouse, 59.83 Hz timer, main()   per platform
-                           SoftSpriteEngine: SDL-free copy of the DS display (tested)
+                           DisplayEmulator: SDL-free copy of the DS display (tested)
   examples/
     node_tree/             a scene file + a Demo node type: transforms, visibility, matrix sharing
   tests/                   run-time unit tests, compiled and run on the PC (tools/test.cmd), in
@@ -569,7 +569,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     32 KB), cleared at start-up with 16-bit writes; `present()` compares each map with what VRAM
     holds and copies only changed ones after VBlank; sprites at priority 1. libnds' console is
     gone (nothing in duality uses `printf` to the screen any more).
-  - PC: `SoftSpriteEngine` keeps background tiles and the 16x16 background palette (entry 0 =
+  - PC: `DisplayEmulator` keeps background tiles and the 16x16 background palette (entry 0 =
     backdrop) and composes layers and sprites by priority; its console grid is gone (`drawText`
     remains for the PC-only overlays).
   - Seen in melonDS and the PC host: debug text in front of sprites, the same on both; node_tree
@@ -683,7 +683,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     - `setSpriteExtPalette`;
     - DS: banks F and I as extended sprite palettes, `oamInit(..., true)`, palette changes kept
       in RAM and copied in VBlank with the bank mapped to LCDC for the copy;
-    - PC: the soft engine draws 4bpp and extended palettes.
+    - PC: the display emulator draws 4bpp and extended palettes.
   - `Texture::fromData`, `TextureData`, `format()`, `frameCount()`, `tiles(screen, frame)`,
     `paletteSlot(screen)`.
   - `render::setPalette` now writes extended palette 0.
@@ -857,7 +857,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   colours would mean rewriting up to 40 KB of palettes per screen per frame.
 - **`ScreenEffects` in `DisplayState`**, per screen: brightness (-16..16), colour effect (mode,
   targets, level), mosaic size, an optional cover (two windows from a 192-line table plus a
-  version). The platform writes the registers; the PC soft engine applies the same stages with
+  version). The platform writes the registers; the PC host's display emulator applies the same stages with
   the DS's formulas.
 - **Scene effects:** `screen::setBrightness`, `screen::dim` (darkens images, sprites and the
   backdrop, not Labels, by default), `screen::setMosaic`; they reset on a scene change.
@@ -907,7 +907,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - DS: `writeEffects` in VBlank (MASTER_BRIGHT, BLDCNT, BLDY, MOSAIC, main and sub). Mosaic is
     enabled once on BG1-3 and on every sprite; the block size alone switches it. The panic
     screen clears all three, so a crash during a fade stays readable.
-  - PC soft engine: each pixel records which layer drew it; layers and sprites read through
+  - PC display emulator: each pixel records which layer drew it; layers and sprites read through
     screen-aligned mosaic blocks (sprite alignment to compare with melonDS in 8c); then the
     colour effect on target pixels (5-bit) and master brightness (6-bit), with the DS formulas.
   - Catcher dims both screens to level 10 over 20 frames at game over; the text stays bright.
@@ -941,7 +941,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     `dmaStopSafe`); registers directly only for BLDCNT / BLDY, the window effect bits and the
     window edges. A cover: line 0 written in VBlank, then an HBlank DMA (channels 0 and 1, one
     word into WIN0H + WIN1H, destination reset) re-armed every frame, after `DC_FlushRange`.
-  - PC soft engine: inside a cover's runs only the backdrop, and only there the colour effect.
+  - PC display emulator: inside a cover's runs only the backdrop, and only there the colour effect.
   - Checked with a temporary iris on (128, 96): the circle's centre measures line 96.1-96.2 in
     melonDS screenshots (scaled 3.78x) against 96.5 in the PC host, column 128.5 on both, so a
     write in HBlank applies to the next line, as on the GBA (in melonDS; not yet on hardware).
@@ -1290,6 +1290,35 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     name maps and their layers.
   - `examples/platformer`: `maps/level1.tmj` (64x24 tiles of 16 px, with a script-drawn tile
     set) under a walker with a camera. Checked on DS (melonDS) and PC. 278 PC tests.
+- **Built 13c, part 3:**
+  - **Scene instances** (docs/scenes.html, section 8): a node with `"instance": "coin"` (and
+    `props` for its root, `overrides` by path for its other nodes) is replaced by that scene's
+    nodes in the converter; the binary format and the loader don't change. The first node may
+    be an instance (an inherited scene); cycles are errors. `convertScene` takes a
+    `SceneSource` (name -> JSON); dlscene and the PC host supply the scene files and the maps.
+    Decided: copy, not reference (the loader's one checked pass and known memory stay; ROM
+    pays a few dozen bytes per instanced node).
+  - **Map scenes move to the scene run**: `maps.cpp` holds the tile sets and tile data only;
+    `scenes.cpp` holds every scene, maps' included (`mapScenes()`: a map's scene without
+    baking its images). The PC host converts maps' scenes from the `.tmj` files like scene
+    files (objects reload live; tiles need a rebuild), and converts every scene again after
+    any change (a scene may contain the changed one).
+  - **Object layers**: a `Node2D` per layer (its `zIndex` property kept), a node per object:
+    a class naming a scene is an instance, one naming a node type that node, none a `Node2D`
+    marker; at the point or the box's middle (tile objects included); properties as `props`
+    (colour `#aarrggbb` -> `#rrggbb`, object -> a NodeRef path). Rotation is ignored (a warning).
+  - **Tile animations**: `TileSet` keeps Tiled's animations (`TileAnimation`, frames rounded
+    to 1/60 s). The renderer counts frames; `fillTiles` draws `shownTile(tile, frame)`, and a
+    layer's key includes `lastAnimationChange(frame)` (when any animation last changed), so the
+    window is rebuilt only then. The first design (rewriting a tile's VRAM) was dropped:
+    deduplicated 8x8 tiles are shared between tiles.
+  - **Tile custom data**: a `TileCustomDataLayer` per Tiled tile property (int, bool,
+    float as fx12, string), a value per tile. `TileMapLayer::cellTileData(cell)` gives a
+    `TileData` (Godot's): `customInt` / `customBool` / `customFx12` / `customString`; an
+    unknown layer or a wrong type panics.
+  - Platformer: `world` instances `level1`, whose object layer places the `walker` scene
+    (with the camera) and `coin` scenes (a `value` per coin from Tiled); the water animates;
+    the HUD shows the `kind` of the tile under the walker. Checked on DS and PC. 283 PC tests.
 
 ## Rules that keep a 3DS port possible
 
@@ -1322,7 +1351,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 7a | Maxmod on DS (ARM7 core, `libmm9`) and headless on PC (SDL3); `sounds/` with WAV and modules through `mmutil`; the bank in the ROM; `audio::play`, `playMusic` / `stopMusic` with fades | Catcher plays music and a catch sound in melonDS and the PC host. Done: Catcher's music, catch, miss and game-over jingle; OGG decoding and resampling came forward from 7b (all test sounds are OGG); 171 PC tests |
 | 7b | MP3 decoding; per-file checks and messages (OGG, mono and resampling done in 7a) | An MP3 effect plays; tests |
 | 7c | `AudioStreamPlayer` (properties incl. `fade`, `jingle`; `finished`; stops on leaving the tree); `Sound` property type; jingles with ducking | Catcher's music and game-over jingle are nodes in its scene files. Done: 177 PC tests |
-| 8a | `ScreenEffects` in `DisplayState` (brightness, colour effect, mosaic); DS registers; PC soft engine; `screen::` API | Pixel tests per stage; Catcher dims its playfield at game over. Done: 183 PC tests |
+| 8a | `ScreenEffects` in `DisplayState` (brightness, colour effect, mosaic); DS registers; PC display emulator; `screen::` API | Pixel tests per stage; Catcher dims its playfield at game over. Done: 183 PC tests |
 | 8b | `changeScene(name, Transition)`: fade (black/white) and mosaic; input muted during "out", music faded; repeated requests | Tests on phases and timing; Catcher's restart fades on DS and PC. Done: 191 PC tests |
 | 8c | Iris and wipe: cover tables, HBlank DMA, the window rules in the PC host | An iris sequence in melonDS matches the PC host. Done: centre within a line; 196 PC tests |
 | 8d | Tweens (Godot's API): owners and targets, pools, property / interval / callback / method steps, `Trans` and `Ease`, `parallel`, `setLoops`, `finished` | Tests on curve values, step order, a freed target, a freed owner. Done: 204 PC tests |
@@ -1334,7 +1363,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 12 | Physics bodies: sweep primitive, `PhysicsServer` queries, `StaticBody2D` / `CharacterBody2D` / `RayCast2D`, Bricks | Done: 257 PC tests; Bricks on PC and in melonDS |
 | 13a | `zIndex` (relative), `ySortEnabled` / `ySortOrigin`, z to hardware priority | A sprite between two layers on DS and PC; sort tests. Done |
 | 13b | `Camera2D` (Both / Top / Bottom, follow, limits, smoothing, margins, offset), `CanvasLayer`, `Parallax2D` | A scrolling test scene on both screens. Done: gallery `camera` scene; 270 PC tests |
-| 13c | Tiled converter (maps to scenes), `TileMapLayer` drawing, flips, animated tiles, objects, tile queries | A Tiled map larger than the screen, scrolled, on DS and PC. Parts 1-2 done (layers, converter, platformer scrolls `level1`); part 3: animated tiles, objects, tile properties |
+| 13c | Tiled converter (maps to scenes), `TileMapLayer` drawing, flips, animated tiles, objects, tile queries; scene instances | A Tiled map larger than the screen, scrolled, on DS and PC. Done: layers, converter, scene instancing, objects, tile animations and custom data |
 | 13d | Convex polygon sweeps (slopes, rotated rectangles), tile collision by grid walk, one-way, stop on slope | Hand-worked tests; walking slopes and one-way platforms |
 | 13e | A platformer (Tiled levels, CC0 tiles) | Played on DS and PC |
 | 10b | Custom keyboard art (Aseprite tags and slices), PC keyboard typing | A custom keyboard from a test `.aseprite`; tests on the rules |

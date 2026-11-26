@@ -54,7 +54,7 @@ public:
     std::vector<uint8_t> bytes() const;
 
 private:
-    struct Prop
+    struct PropertyValue
     {
         uint32_t id;
         std::vector<uint8_t> value;
@@ -64,7 +64,7 @@ private:
         uint32_t type;
         int parent;
         uint32_t nameOffset;
-        std::vector<Prop> props;
+        std::vector<PropertyValue> props;
     };
 
     struct ConnectionRecord

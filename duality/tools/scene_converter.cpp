@@ -182,10 +182,10 @@ class Converter
 public:
     Converter(const std::vector<std::string> &sceneNames, const std::vector<std::string> &fontNames,
               const std::vector<std::string> &artNames, const std::vector<std::string> &soundNames,
-              const std::vector<std::string> &mapNames)
+              const std::vector<std::string> &mapNames, const SceneSource &sources)
         : sceneNames_(sceneNames), fontNames_(fontNames.empty() ? compiledFontNames() : fontNames),
           artNames_(artNames), soundNames_(soundNames.empty() ? compiledSoundNames() : soundNames),
-          mapNames_(mapNames)
+          mapNames_(mapNames), sources_(sources)
     {
     }
 
@@ -216,6 +216,11 @@ public:
             if (std::find(KEYS.begin(), KEYS.end(), it.key()) == KEYS.end())
                 error("(file)", "unknown key '" + it.key() + "'" + suggest(it.key(), KEYS));
 
+        std::vector<std::string> expanding; // the scenes being expanded, outermost first
+        expandInstances(doc, expanding, "");
+        if (!result_.ok())
+            return finish(); // the instances' nodes are missing: the rest would only cascade
+
         int index = 0;
         for (const json &node : doc["nodes"])
             addNode(node, index++);
@@ -237,6 +242,187 @@ public:
 
 private:
     void error(const std::string &where, const std::string &message) { result_.errors.push_back(where + ": " + message); }
+
+    // --- Instances: replaced by the instanced scenes' nodes, before anything else ---------
+
+    // A node's path in its own scene, from its "name" and "parent" ("" for the root).
+    static std::string pathOf(const json &n, bool root)
+    {
+        if (root)
+            return "";
+        const std::string parent = n.contains("parent") && n["parent"].is_string() ? n["parent"].get<std::string>() : ".";
+        const std::string name = n.contains("name") && n["name"].is_string() ? n["name"].get<std::string>() : "";
+        return parent == "." ? name : parent + "/" + name;
+    }
+
+    // A path from an instanced scene's root, as a path from the outer scene's root,
+    // the instance being at `instancePath` ("" = the instance is the outer root).
+    static std::string pathInInstance(const std::string &instancePath, const std::string &path)
+    {
+        if (path == "." || path.empty())
+            return instancePath.empty() ? "." : instancePath;
+        return instancePath.empty() ? path : instancePath + "/" + path;
+    }
+
+    // Replace every instance node in doc["nodes"] by the instanced scene's nodes
+    // (themselves expanded first). `expanding`: the scenes being expanded, to catch a
+    // scene inside itself. `scene`: this document's scene name, for messages ("" = the
+    // file being converted). Errors go to the result; a broken instance is left out
+    // (nodes under it then report a missing parent).
+    void expandInstances(json &doc, std::vector<std::string> &expanding, const std::string &scene)
+    {
+        if (!doc.contains("nodes") || !doc["nodes"].is_array())
+            return;
+        bool any = false;
+        for (const json &n : doc["nodes"])
+            any = any || (n.is_object() && (n.contains("instance") || n.contains("overrides")));
+        if (!any)
+            return;
+
+        json nodes = json::array(), connections = json::array();
+        const std::string prefix = scene.empty() ? "" : "(in " + scene + ") ";
+        for (size_t i = 0; i < doc["nodes"].size(); i++)
+        {
+            const json &n = doc["nodes"][i];
+            const std::string at = n.is_object() ? pathOf(n, i == 0) : "";
+            const std::string where =
+                prefix + (n.is_object() && n.contains("name") && n["name"].is_string()
+                              ? (at.empty() ? n["name"].get<std::string>() : at)
+                              : "nodes[" + std::to_string(i) + "]");
+            if (!n.is_object() || !n.contains("instance"))
+            {
+                if (n.is_object() && n.contains("overrides"))
+                    error(where, "\"overrides\" belongs to instances (nodes with \"instance\")");
+                nodes.push_back(n);
+                continue;
+            }
+            if (!n["instance"].is_string() || n["instance"].get<std::string>().empty())
+            {
+                error(where, "\"instance\" names a scene, like \"coin\"");
+                continue;
+            }
+            const std::string name = n["instance"];
+            if (n.contains("type"))
+                error(where, "an instance has no \"type\": its type is its scene's root's");
+            if (!n.contains("name") || !n["name"].is_string() || n["name"].get<std::string>().empty())
+            {
+                error(where, "needs a \"name\"");
+                continue;
+            }
+            if (std::find(expanding.begin(), expanding.end(), name) != expanding.end())
+            {
+                std::string chain;
+                for (const std::string &s : expanding)
+                    chain += s + " -> ";
+                error(where, "scene '" + name + "' would contain itself (" + chain + name + ")");
+                continue;
+            }
+            std::optional<std::string> text = sources_ ? sources_(name) : std::nullopt;
+            if (!text)
+            {
+                error(where, sources_ ? "unknown scene '" + name + "' (scenes are scenes/NAME.scene.json, and maps)" +
+                                            suggest(name, sceneNames_)
+                                      : std::string("instances aren't available here"));
+                continue;
+            }
+            json inner;
+            try
+            {
+                inner = json::parse(*text, nullptr, true, /*ignore_comments=*/true);
+            }
+            catch (const json::parse_error &)
+            {
+                error(where, "scene '" + name + "' isn't valid JSON (see its own errors)");
+                continue;
+            }
+            if (!inner.is_object() || !inner.contains("nodes") || !inner["nodes"].is_array() ||
+                inner["nodes"].empty() || !inner["nodes"][0].is_object())
+            {
+                error(where, "scene '" + name + "' has no nodes (see its own errors)");
+                continue;
+            }
+            expanding.push_back(name);
+            const size_t errorsBefore = result_.errors.size();
+            expandInstances(inner, expanding, name);
+            expanding.pop_back();
+            if (result_.errors.size() > errorsBefore)
+                continue;
+
+            // The instance's root: this node's name and place, the scene's type and
+            // properties, this node's properties over them.
+            json root = inner["nodes"][0];
+            root["name"] = n["name"];
+            if (n.contains("parent"))
+                root["parent"] = n["parent"];
+            else
+                root.erase("parent");
+            if (n.contains("props"))
+            {
+                if (!n["props"].is_object())
+                    error(where, "\"props\" must be an object");
+                else
+                    for (auto it = n["props"].begin(); it != n["props"].end(); ++it)
+                        root["props"][it.key()] = it.value();
+            }
+
+            // The scene's other nodes, under it; "overrides" set properties on them.
+            json rest = json::array();
+            std::map<std::string, size_t> byPath; // path in the scene -> index in rest
+            for (size_t k = 1; k < inner["nodes"].size(); k++)
+            {
+                json m = inner["nodes"][k];
+                if (!m.is_object())
+                    continue;
+                byPath[pathOf(m, false)] = rest.size();
+                m["parent"] = pathInInstance(at, m.contains("parent") && m["parent"].is_string()
+                                            ? m["parent"].get<std::string>()
+                                            : std::string("."));
+                rest.push_back(std::move(m));
+            }
+            if (n.contains("overrides"))
+            {
+                if (!n["overrides"].is_object())
+                    error(where, "\"overrides\" is { \"path in the scene\": { properties } }");
+                else
+                    for (auto it = n["overrides"].begin(); it != n["overrides"].end(); ++it)
+                    {
+                        auto found = byPath.find(it.key());
+                        if (found == byPath.end())
+                        {
+                            std::vector<std::string> known;
+                            for (const auto &entry : byPath)
+                                known.push_back(entry.first);
+                            error(where, "overrides: scene '" + name + "' has no node '" + it.key() + "'" +
+                                             suggest(it.key(), known));
+                        }
+                        else if (!it.value().is_object())
+                            error(where, "overrides: '" + it.key() + "' must be { properties }");
+                        else
+                            for (auto p = it.value().begin(); p != it.value().end(); ++p)
+                                rest[found->second]["props"][p.key()] = p.value();
+                    }
+            }
+            nodes.push_back(std::move(root));
+            for (json &m : rest)
+                nodes.push_back(std::move(m));
+            if (inner.contains("connections") && inner["connections"].is_array())
+                for (json c : inner["connections"])
+                {
+                    if (!c.is_object())
+                        continue;
+                    for (const char *end : {"from", "to"})
+                        if (c.contains(end) && c[end].is_string())
+                            c[end] = pathInInstance(at, c[end].get<std::string>());
+                    connections.push_back(std::move(c));
+                }
+        }
+        doc["nodes"] = std::move(nodes);
+        if (doc.contains("connections") && doc["connections"].is_array())
+            for (const json &c : doc["connections"])
+                connections.push_back(c);
+        if (!connections.empty())
+            doc["connections"] = std::move(connections);
+    }
 
     ConvertResult finish()
     {
@@ -602,6 +788,7 @@ private:
     const std::vector<std::string> &artNames_;   // the game's imported textures
     std::vector<std::string> soundNames_;        // the game's sounds
     const std::vector<std::string> &mapNames_;   // the game's tile map layers
+    const SceneSource &sources_;                 // other scenes, for instances
     ConvertResult result_;
     SceneWriter writer_;
     std::map<std::string, int> paths_; // absolute path -> writer index (-1: broken node)
@@ -709,9 +896,10 @@ json defaultValue(const Property &p, const Node &node)
 
 ConvertResult convertScene(const std::string &text, const std::vector<std::string> &sceneNames,
                            const std::vector<std::string> &fontNames, const std::vector<std::string> &artNames,
-                           const std::vector<std::string> &soundNames, const std::vector<std::string> &mapNames)
+                           const std::vector<std::string> &soundNames, const std::vector<std::string> &mapNames,
+                           const SceneSource &sources)
 {
-    return Converter(sceneNames, fontNames, artNames, soundNames, mapNames).run(text);
+    return Converter(sceneNames, fontNames, artNames, soundNames, mapNames, sources).run(text);
 }
 
 bool parseColor(const std::string &text, uint16_t &rgb15)

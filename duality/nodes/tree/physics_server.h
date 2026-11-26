@@ -73,21 +73,21 @@ public:
     bool isOverlapping(const CollisionObject2D &object) const; // in any current pair, either side
 
 private:
-    struct Pair
+    struct OverlapPair
     {
-        CollisionObject2D *a; // the detector
-        CollisionObject2D *b; // what it detects
+        CollisionObject2D *detector; // the area that reports the overlap
+        CollisionObject2D *detected; // what it overlaps
     };
-    static bool before(const Pair &x, const Pair &y); // order by registration
-    int find(const Pair &p) const;                    // index in pairs_, or -1
-    void insert(const Pair &p);
+    static bool before(const OverlapPair &x, const OverlapPair &y); // order by registration
+    int find(const OverlapPair &p) const;                    // index in pairs_, or -1
+    void insert(const OverlapPair &p);
     void erase(int index);
-    static void emit(const Pair &p, bool entered);
+    static void emit(const OverlapPair &p, bool entered);
 
     CollisionObject2D *first_ = nullptr, *last_ = nullptr;
     uint32_t nextSerial_ = 0;
-    Pair pairs_[DL_OVERLAPS]; // current overlaps, sorted by (a, b) registration order
+    OverlapPair pairs_[DL_OVERLAPS]; // current overlaps, sorted by (a, b) registration order
     int count_ = 0;
     uint32_t step_ = 0;
-    Pair scratch_[DL_OVERLAPS], began_[DL_OVERLAPS], ended_[DL_OVERLAPS]; // used inside update()
+    OverlapPair scratch_[DL_OVERLAPS], began_[DL_OVERLAPS], ended_[DL_OVERLAPS]; // used inside update()
 };

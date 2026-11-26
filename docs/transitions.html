@@ -279,7 +279,7 @@ would call <code>screen::dim(Screen::Top, 10)</code>, which leaves "GAME OVER" b
 <tr><td><code>screen::</code> (<code>render/screen_effects.*</code>)</td><td>The scene's settings: brightness, dim, mosaic. Reset by <code>SceneTree</code> on a scene change.</td></tr>
 <tr><td><code>SceneTree</code></td><td>The transition: its phase, frame count and pending scene. It mutes input during "out", fades the music, and calls <code>loadScene</code> once the screen is covered. It reports its effect as a <code>ScreenEffects</code> overlay.</td></tr>
 <tr><td><code>Renderer</code></td><td>Combines the two each frame: the transition's values win for the stages it uses. Fades use master brightness only, so a dim stays on during a fade. An iris or wipe needs the colour-effect unit, so it lifts the dim while it runs. Sets the mosaic bit on every sprite and image layer while mosaic is on.</td></tr>
-<tr><td><code>platform::present</code></td><td>DS: writes the registers in VBlank and arms the HBlank DMA for a window mask. PC host: the soft engine applies the same stages per pixel.</td></tr>
+<tr><td><code>platform::present</code></td><td>DS: writes the registers in VBlank and arms the HBlank DMA for a window mask. PC host: the display emulator applies the same stages per pixel.</td></tr>
 </table>
 </div>
 <p><b>The shared colour-effect unit.</b> Each engine has one colour-effect mode. A dim (darken on the game's layers, by the
@@ -388,7 +388,7 @@ action map lives in one place.</li>
 </ul>
 
 <h2 id="pc">10. The PC host</h2>
-<p>The soft engine (<code>platform/pc/soft_sprite_engine.cpp</code>) already composes the layers per pixel. It gets the
+<p>The display emulator (<code>platform/pc/display_emulator.cpp</code>) already composes the layers per pixel. It gets the
 same four stages, with the DS's formulas on 5- and 6-bit intensities, so the PC shows what the DS shows to the colour step.
 Per-line window edges come straight from the table (there's no DMA to emulate). Pixel tests check each stage, and the
 renderer's combination of scene effects and transition is tested on <code>DisplayState</code> alone, like the rest of
@@ -413,7 +413,7 @@ the renderer.</p>
 <h3>Steps</h3>
 <table>
 <tr><th>Step</th><th>Delivers</th><th>Done when</th></tr>
-<tr><td>8a</td><td><code>ScreenEffects</code> in <code>DisplayState</code>: brightness, colour effect, mosaic; DS registers; the PC soft engine; <code>screen::</code> API</td><td>Pixel tests for each stage; Catcher dims its playfield at game over (melonDS screenshot)</td></tr>
+<tr><td>8a</td><td><code>ScreenEffects</code> in <code>DisplayState</code>: brightness, colour effect, mosaic; DS registers; the PC host's display emulator; <code>screen::</code> API</td><td>Pixel tests for each stage; Catcher dims its playfield at game over (melonDS screenshot)</td></tr>
 <tr><td>8b</td><td>Transitions: <code>changeScene(name, Transition)</code> with fade (black/white) and mosaic; input muted, music faded; a second request during "out" or "in"</td><td>Tests on phases and timing; Catcher's restart fades on DS and PC</td></tr>
 <tr><td>8c</td><td>Iris and wipe: window masks, HBlank DMA on the DS, the window rules in the PC host</td><td>An iris frame sequence in melonDS matches the PC host; the GBATEK gaps above settled</td></tr>
 <tr><td>8d</td><td>Tweens: owners and targets, pools, <code>tweenProperty</code> / <code>Interval</code> / <code>Callback</code> / <code>Method</code>, <code>Trans</code> and <code>Ease</code>, <code>parallel</code>, <code>setLoops</code>, <code>finished</code></td><td>Tests on curve values, step order, a freed target (the rest carries on), a freed owner (the tween stops)</td></tr>

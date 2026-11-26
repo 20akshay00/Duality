@@ -6,7 +6,7 @@
 # doubles as a tripwire: engine code outside platform/ that includes DS-only
 # headers breaks this build.
 #
-# One exception: the PC host's SoftSpriteEngine (platform/pc/soft_sprite_engine.cpp)
+# One exception: the PC host's DisplayEmulator (platform/pc/display_emulator.cpp)
 # is SDL-free on purpose, so its drawing can be tested pixel by pixel.
 
 HOST_CXX ?= g++
@@ -18,7 +18,7 @@ OUT      := build/tests
 
 SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
                                             -not -path 'duality/platform/pc/*') \
-        duality/platform/pc/soft_sprite_engine.cpp \
+        duality/platform/pc/display_emulator.cpp \
         $(shell find tests -name '*.cpp')
 OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
 

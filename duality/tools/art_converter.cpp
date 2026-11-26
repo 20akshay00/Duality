@@ -207,13 +207,13 @@ void readFrames(const ase_t &ase, ArtImage &out)
 
 // --- Baking ------------------------------------------------------------------------------
 
-struct Size
+struct ImageSize
 {
     int w, h;
 };
 
 // Legal hardware sprite sizes (texture.h).
-constexpr Size SPRITE_SIZES[] = {{8, 8},  {16, 16}, {32, 32}, {64, 64}, {16, 8},  {32, 8},
+constexpr ImageSize SPRITE_SIZES[] = {{8, 8},  {16, 16}, {32, 32}, {64, 64}, {16, 8},  {32, 8},
                                  {32, 16}, {64, 32}, {8, 16},  {8, 32},  {16, 32}, {32, 64}};
 
 // Text as the inside of a C string literal: quotes and backslashes escaped.
@@ -228,11 +228,11 @@ std::string cString(const std::string &text)
 // Background textures (bakeArt, steps 3-4 for images larger than a sprite).
 constexpr int MAX_IMAGE_TILES = IMAGE_TILES - 1; // tile 0 of the pool stays blank
 
-using Cell = std::array<uint8_t, 64>; // an 8x8 cell's palette indices, row by row
+using CellPixels = std::array<uint8_t, 64>; // an 8x8 cell's palette indices, row by row
 
-Cell flipped(const Cell &c, bool x, bool y)
+CellPixels flipped(const CellPixels &c, bool x, bool y)
 {
-    Cell out;
+    CellPixels out;
     for (int j = 0; j < 8; j++)
         for (int i = 0; i < 8; i++)
             out[size_t(j * 8 + i)] = c[size_t((y ? 7 - j : j) * 8 + (x ? 7 - i : i))];
@@ -264,12 +264,12 @@ bool bakeBackground(const ArtImage &image, const std::vector<int> &colourOf, con
         index[out.palette[i]] = uint8_t(i + 1);
 
     // Each cell: blank, a tile seen before (maybe flipped), or a new tile.
-    std::map<Cell, int> seen; // tile -> its number (1-based)
+    std::map<CellPixels, int> seen; // tile -> its number (1-based)
     out.map.assign(size_t(out.cellsWide()) * size_t(out.cellsHigh()), 0);
     for (int cy = 0; cy < out.cellsHigh(); cy++)
         for (int cx = 0; cx < out.cellsWide(); cx++)
         {
-            Cell cell{};
+            CellPixels cell{};
             bool blank = true;
             for (int j = 0; j < 8; j++)
                 for (int i = 0; i < 8; i++)
@@ -460,8 +460,8 @@ bool bakeArt(const ArtImage &image, const std::string &name, const std::string &
     out.format = palette.size() <= 15 ? SpriteFormat::Bpp4 : SpriteFormat::Bpp8;
 
     // 4. The hardware size: the smallest legal size that holds the image.
-    const Size *best = nullptr;
-    for (const Size &s : SPRITE_SIZES)
+    const ImageSize *best = nullptr;
+    for (const ImageSize &s : SPRITE_SIZES)
         if (s.w >= image.width && s.h >= image.height && (!best || s.w * s.h < best->w * best->h))
             best = &s;
     if (!best)

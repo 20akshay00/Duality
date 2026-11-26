@@ -1,0 +1,6 @@
+{
+  // A coin, placed by the map (objects of class "coin"; "value" set there per coin).
+  "nodes": [
+    { "name": "coin", "type": "Coin", "props": { "texture": "coin", "screens": "Both" } }
+  ]
+}

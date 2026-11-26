@@ -22,21 +22,50 @@
 // rotate a tile. Layer properties (Tiled's custom properties): "zIndex" (int),
 // "screens" ("Top", "Bottom" or "Both", the default). Fixed-size maps only (not
 // Tiled's "infinite" ones), with layer data as CSV (Tiled's default for JSON).
+//
+// Tile sets: tile animations (frame durations rounded to 1/60 s) and tile
+// properties (custom data layers, one per property name: int, bool, float, string;
+// render/tile_map.h) are kept.
+//
+// Object layers (13c part 3) become a Node2D each, named after the layer, with a node
+// per object: an object whose class (Tiled's "Class", "type" in the file) names a
+// scene is an instance of it, one naming a node type is a node of that type, one
+// without a class a Node2D (a marker for the game to find by name). Its position:
+// a point's, else the middle of its box (tile objects included). Its custom
+// properties become the node's properties (int, float, bool, string, file, colour;
+// an object property becomes a NodeRef path to that object's node).
 
 #pragma once
 
+#include "duality/render/tile_map.h"
 #include "duality/tools/art_converter.h"
 
 #include <cstdint>
 #include <string>
 #include <vector>
 
+struct MapTileAnimation
+{
+    int tile = 0;
+    std::vector<TileAnimationFrame> frames; // durations in ticks of 1/60 s
+};
+
+struct MapCustomDataLayer // a custom data layer: one value per tile
+{
+    std::string name;
+    CustomDataType type = CustomDataType::Int;
+    std::vector<int32_t> values;      // tileCount entries (Int, Bool, Fx12 raw)
+    std::vector<std::string> strings; // tileCount entries (String)
+};
+
 struct MapTileSet
 {
     std::string name;  // the TileSet's name; its image texture is "NAME/image"
     std::string source; // where it was read from (for messages and to share it)
-    BakedArt image;
+    BakedArt image;     // empty when read without images
     int tileSize = 0, columns = 0, tileCount = 0;
+    std::vector<MapTileAnimation> animations;
+    std::vector<MapCustomDataLayer> customData;
 };
 
 struct MapLayer
@@ -65,10 +94,16 @@ std::vector<std::string> findMapFiles(const std::string &root);
 std::string mapName(const std::string &root, const std::string &path);
 
 // Read one map. Its tile sets are added to `tileSets` (an external one only once).
-// Problems go to `errors` as "path: error: ...".
+// Problems go to `errors` as "path: error: ...". `withImages` false skips reading
+// and baking the tile sets' images (enough for the map's scene).
 bool convertMapFile(const std::string &root, const std::string &path, ConvertedMap &out,
                     std::vector<MapTileSet> &tileSets, std::vector<std::string> &errors,
-                    std::vector<std::string> &warnings);
+                    std::vector<std::string> &warnings, bool withImages = true);
+
+// The scene of every map under `root` by name (its JSON), without the images; for
+// scenes that instance maps, and the scene run. Problems are left out (the map run
+// reports them): a map that doesn't convert is missing.
+std::vector<std::pair<std::string, std::string>> mapScenes(const std::string &root);
 
 // The layer data names ("level1/ground") of maps, without converting the tile sets
 // (for checking scenes that name them).

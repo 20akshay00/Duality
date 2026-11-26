@@ -95,7 +95,7 @@ private:
     void showText();
 
     const keyboard_art::Layout *layout_;
-    keyboard_art::Plan plan_;
+    keyboard_art::LabelTilePlan plan_;
     char text_[MAX_LENGTH + 1] = "";
     uint8_t page_ = 0;
     bool capsLock_ = false;

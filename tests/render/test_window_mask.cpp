@@ -1,8 +1,8 @@
 // Window masks: iris and wipe (step 8c, docs/transitions.html section 5): the window
-// runs per line, the tables a transition computes, and the PC soft engine drawing
+// runs per line, the tables a transition computes, and the PC host's display emulator drawing
 // a mask like windows 0 and 1 with WININ / WINOUT.
 
-#include "duality/platform/pc/soft_sprite_engine.h"
+#include "duality/platform/pc/display_emulator.h"
 #include "duality/nodes/tree/transition.h"
 #include "tests/check.h"
 
@@ -123,8 +123,8 @@ TEST(mask_player_sets_the_cover_and_takes_the_colour_effect)
 
 TEST(soft_mask_shows_only_the_backdrop_inside)
 {
-    constexpr int W = SoftSpriteEngine::WIDTH, H = SoftSpriteEngine::HEIGHT;
-    SoftSpriteEngine e;
+    constexpr int W = DisplayEmulator::WIDTH, H = DisplayEmulator::HEIGHT;
+    DisplayEmulator e;
     const uint16_t red = 31, grey = 8 | (8 << 5) | (8 << 10);
     e.setBackdrop(Screen::Top, grey);
     e.setExtPalette(Screen::Top, 0, 1, &red, 1);
@@ -147,8 +147,8 @@ TEST(soft_mask_shows_only_the_backdrop_inside)
     std::vector<uint32_t> top(W * H), bottom(W * H);
     e.render(d, top.data(), bottom.data());
     CHECK(top[10] == 0xFF000000u);                                  // covered: the backdrop, darkened to black
-    CHECK(top[40] == SoftSpriteEngine::toArgb(red));                // the opening: the sprite, no effect
-    CHECK(top[100 * W + 40] == SoftSpriteEngine::toArgb(grey));     // the opening, below the sprite: backdrop, no effect
+    CHECK(top[40] == DisplayEmulator::toArgb(red));                // the opening: the sprite, no effect
+    CHECK(top[100 * W + 40] == DisplayEmulator::toArgb(grey));     // the opening, below the sprite: backdrop, no effect
     CHECK(top[100 * W + 200] == 0xFF000000u);
-    CHECK(bottom[0] == SoftSpriteEngine::toArgb(0));                // the other screen: no mask
+    CHECK(bottom[0] == DisplayEmulator::toArgb(0));                // the other screen: no mask
 }

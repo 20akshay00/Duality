@@ -21,8 +21,10 @@
 //     u32  methodId        core::hashName(method name) }
 //
 // All integers are little-endian. Fields are packed (no padding), so they are
-// read byte by byte: on the ARM9 a 32-bit load from an address that isn't a
-// multiple of 4 doesn't fault, it silently returns rotated bytes.
+// read with memcpy: on the ARM9 a 32-bit load through a pointer from an address
+// that isn't a multiple of 4 doesn't fault, it silently returns rotated bytes.
+// Instances (docs/scenes.html, section 8) don't appear here: the converter has
+// copied their nodes in.
 //
 // Values, by property type:
 //   Int, Angle, Enum   4 bytes  int32

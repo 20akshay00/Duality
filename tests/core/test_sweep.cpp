@@ -72,7 +72,7 @@ TEST(sweep_from_inside_blocks_only_further_in)
     CHECK(sweepPoint({91, 0}, {5, 0}, box, hit)); // 1 px inside the left face, going in
     CHECK(hit.t == 0 && hit.normal == (Vector2{-1, 0}));
     CHECK(!sweepPoint({91, 0}, {-5, 0}, box, hit));                    // going out: free
-    CHECK(!sweepPoint({91, 0}, {5, 0}, box, hit, SweepStart::Ignore)); // a ray ignores it
+    CHECK(!sweepPoint({91, 0}, {5, 0}, box, hit, StartInside::Ignore)); // a ray ignores it
 }
 
 TEST(sweep_slides_along_a_surface)

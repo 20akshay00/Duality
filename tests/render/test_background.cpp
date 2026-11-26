@@ -2,7 +2,7 @@
 // background baking (distinct tiles, flips, the map), Background2D and its
 // texture's VRAM, the renderer's window of cells, and the PC host's image layers.
 
-#include "duality/platform/pc/soft_sprite_engine.h"
+#include "duality/platform/pc/display_emulator.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/render/sprite_palettes.h"
 #include "duality/render/texture.h"
@@ -312,7 +312,7 @@ TEST(render_background_one_per_layer_and_screen)
 
 TEST(soft_image_layers_scroll_flip_and_sit_behind_sprites)
 {
-    SoftSpriteEngine e;
+    DisplayEmulator e;
     const uint16_t colours[] = {31, 31 << 5, 31 << 10}; // red, green, blue
     e.setBgExtPalette(Screen::Top, 3, 1, colours, 3);
     std::vector<uint8_t> tiles(2 * 64, 0);
@@ -330,9 +330,9 @@ TEST(soft_image_layers_scroll_flip_and_sit_behind_sprites)
     front.cells[1][0] = bgEntry(first, 3, false, true); // A flipped in y: red at (0, 15)
     back.cells[0][0] = bgEntry(first + 1, 3); // B: green at (7, 0)
     back.cells[0][2] = bgEntry(first + 1, 3);
-    std::vector<uint32_t> top(SoftSpriteEngine::WIDTH * SoftSpriteEngine::HEIGHT), bottom(top.size());
+    std::vector<uint32_t> top(DisplayEmulator::WIDTH * DisplayEmulator::HEIGHT), bottom(top.size());
     e.render(d, top.data(), bottom.data());
-    const uint32_t red = SoftSpriteEngine::toArgb(31), green = SoftSpriteEngine::toArgb(31 << 5);
+    const uint32_t red = DisplayEmulator::toArgb(31), green = DisplayEmulator::toArgb(31 << 5);
     CHECK(top[0] == red && top[15] == red && top[15 * 256] == red);
     CHECK(top[7] == green);       // the back layer shows through the front's transparent pixels
     CHECK(top[23] == green);
@@ -351,7 +351,7 @@ TEST(soft_image_layers_scroll_flip_and_sit_behind_sprites)
     s.tiles = e.upload(Screen::Top, spriteTile.data(), 8, 8, SpriteFormat::Bpp8);
     d[Screen::Top].spriteCount = 1;
     e.render(d, top.data(), bottom.data());
-    CHECK(top[0] == SoftSpriteEngine::toArgb(31 << 10));
+    CHECK(top[0] == DisplayEmulator::toArgb(31 << 10));
 }
 
 // --- Draw order against the layers (13a) ---------------------------------------------------------

@@ -8,11 +8,19 @@
 //                whether it is flipped. Read-only (in ROM); made by the map
 //                converter from Tiled maps (13c), or in code (tests).
 //
+// A tile set may also have (from Tiled's tile set editor):
+//   animations   a tile shows other tiles in turn, each for some frames. Every
+//                cell with that tile animates; the renderer swaps the tile a
+//                cell shows (TileSet::shownTile), the graphics stay as they are.
+//   custom data  named values per tile ("damage", "solid", "kind"), read through
+//                TileData (Godot's TileData.get_custom_data).
+//
 // Both are found by name, like textures: scene files name a map's layers
 // ("level1/ground"), the loader looks them up.
 
 #pragma once
 
+#include "duality/core/math/fixed.h"
 #include "duality/render/texture.h"
 
 #include <cstdint>
@@ -28,12 +36,49 @@ constexpr uint16_t make(int tile, bool flipX = false, bool flipY = false)
 constexpr int tile(uint16_t cell) { return int(cell & TILE_MASK) - 1; } // -1: empty
 } // namespace tile_cell
 
+// One frame of a tile's animation: the tile shown, and for how long (in 1/60 s ticks).
+struct TileAnimationFrame
+{
+    uint16_t tile;
+    uint16_t duration;
+};
+
+// A tile's animation: its frames in turn; `period` (their durations' sum) ticks per loop.
+struct TileAnimation
+{
+    uint16_t tile;
+    uint16_t frameCount;
+    uint32_t period;
+    const TileAnimationFrame *frames;
+};
+
+// A custom data layer (Godot's term): one property's values for every tile of a set;
+// tiles without one have 0 / false / "".
+enum class CustomDataType : uint8_t
+{
+    Int,
+    Bool,
+    Fx12,   // raw, in `values`
+    String, // in `strings`
+};
+struct TileCustomDataLayer
+{
+    const char *name;
+    uint32_t id; // core::hashName(name)
+    CustomDataType type;
+    const int32_t *values;       // tileCount entries (Int, Bool, Fx12)
+    const char *const *strings;  // tileCount entries (String)
+};
+
 class TileSet
 {
 public:
     // `image` is a background texture `columns` tiles wide; tiles are numbered
-    // row by row from its top-left corner.
-    TileSet(const char *name, Texture &image, int tileSize, int columns, int tileCount);
+    // row by row from its top-left corner. Animations and custom data are optional
+    // (and must outlive the tile set).
+    TileSet(const char *name, Texture &image, int tileSize, int columns, int tileCount,
+            const TileAnimation *animations = nullptr, int animationCount = 0,
+            const TileCustomDataLayer *customData = nullptr, int customDataCount = 0);
     TileSet(const TileSet &) = delete;
     TileSet &operator=(const TileSet &) = delete;
     ~TileSet();
@@ -52,12 +97,61 @@ public:
     // (cx, cy) of `tile`, 0 <= cx, cy < cellsPerTile().
     uint16_t cell(int tile, int cx, int cy) const;
 
+    // Animations, against a clock that counts ticks (1/60 s; the renderer's): the tile a
+    // cell with `tile` shows at `clock`, and the tick at which any animated tile last
+    // changed (the renderer rebuilds a layer when this does; 0 without animations).
+    bool animated() const { return animationCount_ > 0; }
+    int animationCount() const { return animationCount_; }
+    const TileAnimation &animation(int i) const { return animations_[i]; }
+    int shownTile(int tile, uint32_t clock) const;
+    uint32_t lastAnimationChange(uint32_t clock) const;
+
+    // Custom data layers: by name (nullptr if there is none).
+    const TileCustomDataLayer *customData(uint32_t id) const;
+    int customDataCount() const { return customCount_; }
+    const TileCustomDataLayer &customDataAt(int i) const { return custom_[i]; }
+
 private:
     const char *name_;
     uint32_t id_;
     Texture *image_;
     int tileSize_, columns_, tileCount_;
+    const TileAnimation *animations_;
+    int animationCount_;
+    const TileCustomDataLayer *custom_;
+    int customCount_;
     TileSet *next_ = nullptr;
+};
+
+// One tile of a tile set, to read its custom data (Godot's TileData):
+//
+//     TileData d = ground->cellTileData(ground->worldToMap(position));
+//     if (d.customBool("hurts")) health -= d.customInt("damage");
+//
+// Asking for a layer the tile set doesn't have, or with the wrong type, panics
+// (naming the tile set and the layer): a misspelt name would otherwise read 0.
+// An empty cell gives an invalid TileData, whose values are 0 / false / "".
+class TileData
+{
+public:
+    TileData() = default;
+    TileData(const TileSet *tileSet, int tile) : tileSet_(tileSet), tile_(tile) {}
+
+    bool valid() const { return tileSet_ && tile_ >= 0; }
+    const TileSet *tileSet() const { return tileSet_; }
+    int tile() const { return tile_; }
+
+    bool hasCustomData(const char *name) const;
+    int customInt(const char *name) const;
+    bool customBool(const char *name) const;
+    fx12 customFx12(const char *name) const;
+    const char *customString(const char *name) const;
+
+private:
+    int32_t value(const char *name, CustomDataType type) const;
+
+    const TileSet *tileSet_ = nullptr;
+    int tile_ = -1;
 };
 
 class TileMapData

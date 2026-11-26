@@ -27,14 +27,14 @@ void PhysicsServer::remove(CollisionObject2D &o, bool notify)
     // A handler may remove other objects meanwhile, so search again after each.
     for (int i = 0; i < count_;)
     {
-        Pair p = pairs_[i];
-        if (p.a != &o && p.b != &o)
+        OverlapPair p = pairs_[i];
+        if (p.detector != &o && p.detected != &o)
         {
             i++;
             continue;
         }
         erase(i);
-        if (notify && p.b == &o && p.a->registeredIn_)
+        if (notify && p.detected == &o && p.detector->registeredIn_)
             emit(p, false);
         i = 0;
     }
@@ -44,20 +44,20 @@ void PhysicsServer::remove(CollisionObject2D &o, bool notify)
     o.registeredIn_ = nullptr;
 }
 
-bool PhysicsServer::before(const Pair &x, const Pair &y)
+bool PhysicsServer::before(const OverlapPair &x, const OverlapPair &y)
 {
-    return x.a->serial_ != y.a->serial_ ? x.a->serial_ < y.a->serial_ : x.b->serial_ < y.b->serial_;
+    return x.detector->serial_ != y.detector->serial_ ? x.detector->serial_ < y.detector->serial_ : x.detected->serial_ < y.detected->serial_;
 }
 
-int PhysicsServer::find(const Pair &p) const
+int PhysicsServer::find(const OverlapPair &p) const
 {
     for (int i = 0; i < count_; i++)
-        if (pairs_[i].a == p.a && pairs_[i].b == p.b)
+        if (pairs_[i].detector == p.detector && pairs_[i].detected == p.detected)
             return i;
     return -1;
 }
 
-void PhysicsServer::insert(const Pair &p)
+void PhysicsServer::insert(const OverlapPair &p)
 {
     DL_ASSERT(count_ < DL_OVERLAPS, "collision: more than %d overlapping pairs (raise DL_OVERLAPS)", DL_OVERLAPS);
     int i = count_;
@@ -77,22 +77,22 @@ void PhysicsServer::erase(int index)
     count_--;
 }
 
-void PhysicsServer::emit(const Pair &p, bool entered)
+void PhysicsServer::emit(const OverlapPair &p, bool entered)
 {
     // Only areas are told: about areas, and about bodies.
-    Area2D *a = p.a->as<Area2D>();
+    Area2D *a = p.detector->as<Area2D>();
     if (!a)
         return;
-    if (Area2D *b = p.b->as<Area2D>())
+    if (Area2D *b = p.detected->as<Area2D>())
         (entered ? a->areaEntered : a->areaExited).emit(*b);
-    else if (PhysicsBody2D *body = p.b->as<PhysicsBody2D>())
+    else if (PhysicsBody2D *body = p.detected->as<PhysicsBody2D>())
         (entered ? a->bodyEntered : a->bodyExited).emit(*body);
 }
 
 bool PhysicsServer::isOverlapping(const CollisionObject2D &o) const
 {
     for (int i = 0; i < count_; i++)
-        if (pairs_[i].a == &o || pairs_[i].b == &o)
+        if (pairs_[i].detector == &o || pairs_[i].detected == &o)
             return true;
     return false;
 }
@@ -145,8 +145,8 @@ void PhysicsServer::update()
     }
     for (int k = 0; k < began; k++)
     {
-        const Pair &p = began_[k];
-        if (p.a->registeredIn_ != this || p.b->registeredIn_ != this || find(p) >= 0)
+        const OverlapPair &p = began_[k];
+        if (p.detector->registeredIn_ != this || p.detected->registeredIn_ != this || find(p) >= 0)
             continue; // one of them left the tree during this pass
         insert(p);
         emit(p, true);
@@ -180,7 +180,7 @@ RoundedBox grow(const WorldShape &target, CollisionShape targetKind, const World
 // Half the extent of a shape's bounding box.
 // Sweep against one object: a rounded box, or a world boundary.
 bool sweepAgainst(Vector2 from, Vector2 motion, const WorldShape &target, CollisionShape targetKind,
-                  const WorldShape *mover, CollisionShape moverKind, SweepHit &hit, SweepStart start)
+                  const WorldShape *mover, CollisionShape moverKind, SweepHit &hit, StartInside start)
 {
     if (targetKind == CollisionShape::WorldBoundary)
     {
@@ -214,7 +214,7 @@ PhysicsHit PhysicsServer::raycast(const RayQuery &q) const
 {
     PhysicsHit best;
     const Vector2 motion = q.to - q.from;
-    const SweepStart start = q.hitFromInside ? SweepStart::Block : SweepStart::Ignore;
+    const StartInside start = q.hitFromInside ? StartInside::Block : StartInside::Ignore;
     for (CollisionObject2D *o = first_; o; o = o->next_)
     {
         if (o == q.exclude || !(q.mask & o->layer))
@@ -246,7 +246,7 @@ PhysicsHit PhysicsServer::castShape(const WorldShape &shape, CollisionShape kind
         if (!mayReach(shape.centre, motion, e, o->world_, o->shape))
             continue;
         SweepHit hit;
-        if (!sweepAgainst(shape.centre, motion, o->world_, o->shape, &shape, kind, hit, SweepStart::Block))
+        if (!sweepAgainst(shape.centre, motion, o->world_, o->shape, &shape, kind, hit, StartInside::Block))
             continue;
         if (!best || hit.t < best.t)
             best = {o, hit.t, shape.centre + motion * hit.t, hit.normal};

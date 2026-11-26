@@ -139,7 +139,7 @@ TEST(default_layout_fits_the_screen_on_the_tile_grid)
 
 TEST(plan_shares_border_tiles_and_repeated_labels)
 {
-    Plan p;
+    LabelTilePlan p;
     plan(defaultLayout(), ark10, p);
     // Every key has text cells; the digits are the same on all pages, so pages 1 and 2
     // reuse page 0's tiles for them.
@@ -167,7 +167,7 @@ TEST(plan_shares_border_tiles_and_repeated_labels)
 
 TEST(draw_writes_each_planned_tile_once)
 {
-    Plan p;
+    LabelTilePlan p;
     plan(defaultLayout(), ark10, p);
     std::vector<int> written(size_t(p.tileCount) + 1, 0);
     std::vector<uint8_t> pixels(size_t(p.tileCount + 1) * 64, 0);

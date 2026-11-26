@@ -26,7 +26,7 @@ uint32_t frame_ = 0; // update() calls
 //   Full     `current` plays at full level
 //   FadeOut  `current` plays, its level falling to 0 over `frames` from `from`;
 //            then `next` starts (fading in over `nextFrames`), or nothing
-enum class Phase : uint8_t
+enum class MusicFadePhase : uint8_t
 {
     Idle,
     FadeIn,
@@ -34,9 +34,9 @@ enum class Phase : uint8_t
     FadeOut,
 };
 
-struct Music
+struct MusicState
 {
-    Phase phase = Phase::Idle;
+    MusicFadePhase phase = MusicFadePhase::Idle;
     const SoundEntry *current = nullptr;
     bool loop = true;
     const SoundEntry *next = nullptr;
@@ -50,16 +50,16 @@ struct Music
     uint32_t startedAt = 0;   // frame_ when it started
     const SoundEntry *ended = nullptr; // played to its end, not yet reported
 };
-Music music_;
+MusicState music_;
 
-struct Jingle
+struct JingleState
 {
     const SoundEntry *current = nullptr;
     uint32_t startedAt = 0;
     const SoundEntry *ended = nullptr;
     int duck = FULL_VOLUME; // the music's ducking factor, 256-1024
 };
-Jingle jingle_;
+JingleState jingle_;
 
 int sent_ = -1; // the music volume last given to the platform
 
@@ -99,7 +99,7 @@ void start(const SoundEntry &song, bool loop, int fadeFrames, fx12 volume)
     sent_ = -1; // a new song: send its volume
     applyVolume();
     platform::startMusic(song.id, loop);
-    music_.phase = fadeFrames > 0 ? Phase::FadeIn : Phase::Full;
+    music_.phase = fadeFrames > 0 ? MusicFadePhase::FadeIn : MusicFadePhase::Full;
     music_.frames = fadeFrames;
     music_.step = 0;
     music_.startedAt = frame_;
@@ -110,15 +110,15 @@ void stopNow()
     if (music_.current)
         platform::stopMusic();
     const SoundEntry *ended = music_.ended;
-    music_ = Music{};
+    music_ = MusicState{};
     music_.ended = ended;
 }
 
 void beginFadeOut(int frames)
 {
-    if (music_.phase == Phase::FadeOut)
+    if (music_.phase == MusicFadePhase::FadeOut)
         return;
-    music_.phase = Phase::FadeOut;
+    music_.phase = MusicFadePhase::FadeOut;
     music_.frames = frames;
     music_.step = 0;
     music_.from = music_.level;
@@ -154,8 +154,8 @@ const SoundEntry *find(uint32_t id)
 
 void init()
 {
-    music_ = Music{};
-    jingle_ = Jingle{};
+    music_ = MusicState{};
+    jingle_ = JingleState{};
     sent_ = -1;
     frame_ = 0;
     ready_ = bank_ && bank_->size > 0;
@@ -212,10 +212,10 @@ void playMusic(const SoundEntry &song, int fadeFrames, bool loop, fx12 volume)
     if (music_.current == &song)
     {
         music_.volume = volume;
-        if (music_.phase == Phase::FadeOut) // asked for again while leaving: turn the fade around
+        if (music_.phase == MusicFadePhase::FadeOut) // asked for again while leaving: turn the fade around
         {
             const int frames = fadeFrames > 0 ? fadeFrames : 1;
-            music_.phase = Phase::FadeIn;
+            music_.phase = MusicFadePhase::FadeIn;
             music_.frames = frames;
             music_.step = music_.level * frames / FULL_VOLUME;
             music_.next = nullptr;
@@ -252,7 +252,7 @@ void stopMusic(int fadeFrames)
 
 const SoundEntry *music()
 {
-    if (music_.phase == Phase::FadeOut)
+    if (music_.phase == MusicFadePhase::FadeOut)
         return music_.next;
     return music_.current;
 }
@@ -296,7 +296,7 @@ void update()
     frame_++;
 
     // A song that doesn't loop ends by itself.
-    if (music_.current && !music_.loop && music_.phase != Phase::FadeOut && frame_ - music_.startedAt >= GRACE_FRAMES &&
+    if (music_.current && !music_.loop && music_.phase != MusicFadePhase::FadeOut && frame_ - music_.startedAt >= GRACE_FRAMES &&
         !platform::musicPlaying())
     {
         music_.ended = music_.current;
@@ -305,13 +305,13 @@ void update()
 
     switch (music_.phase)
     {
-    case Phase::FadeIn:
+    case MusicFadePhase::FadeIn:
         music_.step++;
         music_.level = FULL_VOLUME * music_.step / music_.frames;
         if (music_.step >= music_.frames)
-            music_.phase = Phase::Full;
+            music_.phase = MusicFadePhase::Full;
         break;
-    case Phase::FadeOut:
+    case MusicFadePhase::FadeOut:
         music_.step++;
         music_.level = music_.from * (music_.frames - music_.step) / music_.frames;
         if (music_.step >= music_.frames)
@@ -325,8 +325,8 @@ void update()
                 start(*next, loop, frames, volume);
         }
         break;
-    case Phase::Idle:
-    case Phase::Full:
+    case MusicFadePhase::Idle:
+    case MusicFadePhase::Full:
         break;
     }
 

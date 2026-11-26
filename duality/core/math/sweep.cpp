@@ -14,10 +14,10 @@ int64_t sgn(int64_t v) { return (v > 0) - (v < 0); }
 int64_t absv(int64_t v) { return v < 0 ? -v : v; }
 
 // A time as a fraction num / den (den > 0), so slab times compare exactly.
-struct Time
+struct ExactTime
 {
     int64_t num, den;
-    bool before(const Time &o) const { return num * o.den < o.num * den; }
+    bool before(const ExactTime &o) const { return num * o.den < o.num * den; }
     int32_t fx() const { return hw::div64(num * ONE, int32_t(den)); } // as an fx12 raw (only for 0..1)
 };
 
@@ -48,7 +48,7 @@ bool sweepCircle(int64_t mx, int64_t my, int64_t dx, int64_t dy, int64_t r, int3
 
 } // namespace
 
-bool sweepPoint(Vector2 from, Vector2 motion, const RoundedBox &box, SweepHit &hit, SweepStart start)
+bool sweepPoint(Vector2 from, Vector2 motion, const RoundedBox &box, SweepHit &hit, StartInside start)
 {
     const int64_t qx = int64_t(from.x.raw()) - box.centre.x.raw(), qy = int64_t(from.y.raw()) - box.centre.y.raw();
     const int64_t dx = motion.x.raw(), dy = motion.y.raw();
@@ -58,7 +58,7 @@ bool sweepPoint(Vector2 from, Vector2 motion, const RoundedBox &box, SweepHit &h
     DL_ASSERT(r <= 256 * ONE, "sweep: a radius over 256 px");
 
     // 1. The outer box, by slabs: the times the point is within |x| <= Hx and |y| <= Hy.
-    Time enter{-1, 1}, exit{2, 1}; // "always" for a motionless axis inside its slab
+    ExactTime enter{-1, 1}, exit{2, 1}; // "always" for a motionless axis inside its slab
     bool enterX = false;
     for (int axis = 0; axis < 2; axis++)
     {
@@ -70,7 +70,7 @@ bool sweepPoint(Vector2 from, Vector2 motion, const RoundedBox &box, SweepHit &h
             continue;
         }
         // Enters at the face facing the motion, leaves at the far one.
-        Time in{(d > 0 ? -H - q : H - q), d}, out{(d > 0 ? H - q : -H - q), d};
+        ExactTime in{(d > 0 ? -H - q : H - q), d}, out{(d > 0 ? H - q : -H - q), d};
         if (d < 0)
             in = {-in.num, -d}, out = {-out.num, -d};
         if (enter.before(in))
@@ -134,7 +134,7 @@ bool sweepPoint(Vector2 from, Vector2 motion, const RoundedBox &box, SweepHit &h
         if (normal == Vector2{})
             normal = unit(sgn(qx), sgn(qy));
     }
-    if (start == SweepStart::Ignore)
+    if (start == StartInside::Ignore)
         return false;
     // Touching or overlapping: blocked only when moving further in. (Moving along
     // the surface or away is free: that is what lets a body slide and leave.)
@@ -154,7 +154,7 @@ fx12 halfPlaneGap(Vector2 centre, fx12 extent, const HalfPlane &plane)
     return fx12::fromRaw(int32_t(s - extent.raw()));
 }
 
-bool sweepHalfPlane(Vector2 from, Vector2 motion, fx12 extent, const HalfPlane &plane, SweepHit &hit, SweepStart start)
+bool sweepHalfPlane(Vector2 from, Vector2 motion, fx12 extent, const HalfPlane &plane, SweepHit &hit, StartInside start)
 {
     // The gap along the normal, and how fast the motion closes it: contact when
     // gap + t * closing = 0.
@@ -163,7 +163,7 @@ bool sweepHalfPlane(Vector2 from, Vector2 motion, fx12 extent, const HalfPlane &
         (int64_t(plane.normal.x.raw()) * motion.x.raw() + int64_t(plane.normal.y.raw()) * motion.y.raw()) >> 12;
     if (gap <= 0) // touching or across: as for boxes, blocked only going further in
     {
-        if (start == SweepStart::Ignore || closing >= 0)
+        if (start == StartInside::Ignore || closing >= 0)
             return false;
         hit.t = 0;
         hit.normal = plane.normal;

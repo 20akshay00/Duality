@@ -1,14 +1,14 @@
-// Tests for SoftSpriteEngine (platform/pc): the PC host's copy of the DS
+// Tests for DisplayEmulator (platform/pc): the PC host's copy of the DS
 // sprite engine. Each test pins down one hardware rule.
 
-#include "duality/platform/pc/soft_sprite_engine.h"
+#include "duality/platform/pc/display_emulator.h"
 #include "tests/check.h"
 
 #include <vector>
 
 namespace {
 
-constexpr int W = SoftSpriteEngine::WIDTH, H = SoftSpriteEngine::HEIGHT;
+constexpr int W = DisplayEmulator::WIDTH, H = DisplayEmulator::HEIGHT;
 constexpr uint16_t RED = 31, GREEN = 31 << 5, BLUE = 31 << 10, GREY = 0x2108;
 
 struct Frame
@@ -19,9 +19,9 @@ struct Frame
 };
 
 // A sprite-ready engine: extended palette 0 has 1 = red, 2 = green, 3 = blue; grey backdrop.
-SoftSpriteEngine makeEngine()
+DisplayEmulator makeEngine()
 {
-    SoftSpriteEngine e;
+    DisplayEmulator e;
     const uint16_t colors[] = {RED, GREEN, BLUE};
     for (Screen s : {Screen::Top, Screen::Bottom})
     {
@@ -40,7 +40,7 @@ std::vector<uint8_t> texture(int w, int h, uint8_t index, int px = -1, int py = 
     return t;
 }
 
-Frame draw(const SoftSpriteEngine &e, const DisplayState &d)
+Frame draw(const DisplayEmulator &e, const DisplayState &d)
 {
     Frame f;
     e.render(d, f.top.data(), f.bottom.data());
@@ -58,21 +58,21 @@ OamEntry sprite(int x, int y, int w, int h, TileHandle tiles)
     return s;
 }
 
-const uint32_t red = SoftSpriteEngine::toArgb(RED), green = SoftSpriteEngine::toArgb(GREEN),
-               blue = SoftSpriteEngine::toArgb(BLUE), grey = SoftSpriteEngine::toArgb(GREY);
+const uint32_t red = DisplayEmulator::toArgb(RED), green = DisplayEmulator::toArgb(GREEN),
+               blue = DisplayEmulator::toArgb(BLUE), grey = DisplayEmulator::toArgb(GREY);
 
 } // namespace
 
 TEST(soft_colours_expand_5_bits_to_8)
 {
-    CHECK(SoftSpriteEngine::toArgb(0x7FFF) == 0xFFFFFFFFu);
-    CHECK(SoftSpriteEngine::toArgb(0) == 0xFF000000u);
-    CHECK(SoftSpriteEngine::toArgb(RED) == 0xFFFF0000u);
+    CHECK(DisplayEmulator::toArgb(0x7FFF) == 0xFFFFFFFFu);
+    CHECK(DisplayEmulator::toArgb(0) == 0xFF000000u);
+    CHECK(DisplayEmulator::toArgb(RED) == 0xFFFF0000u);
 }
 
 TEST(soft_plain_sprite_lands_where_oam_says)
 {
-    SoftSpriteEngine e = makeEngine();
+    DisplayEmulator e = makeEngine();
     auto t = texture(16, 16, 1, 3, 5, 2); // red, with one green pixel at (3, 5)
     DisplayState d;
     d[Screen::Top].sprites[0] = sprite(100, 50, 16, 16, e.upload(Screen::Top, t.data(), 16, 16, SpriteFormat::Bpp8));
@@ -88,7 +88,7 @@ TEST(soft_plain_sprite_lands_where_oam_says)
 
 TEST(soft_index_zero_is_transparent)
 {
-    SoftSpriteEngine e = makeEngine();
+    DisplayEmulator e = makeEngine();
     auto t = texture(8, 8, 1, 2, 2, 0);
     DisplayState d;
     d[Screen::Top].sprites[0] = sprite(0, 0, 8, 8, e.upload(Screen::Top, t.data(), 8, 8, SpriteFormat::Bpp8));
@@ -100,7 +100,7 @@ TEST(soft_index_zero_is_transparent)
 
 TEST(soft_lower_oam_index_is_on_top)
 {
-    SoftSpriteEngine e = makeEngine();
+    DisplayEmulator e = makeEngine();
     auto r = texture(8, 8, 1), g = texture(8, 8, 2);
     DisplayState d;
     d[Screen::Top].sprites[0] = sprite(10, 10, 8, 8, e.upload(Screen::Top, g.data(), 8, 8, SpriteFormat::Bpp8));
@@ -113,7 +113,7 @@ TEST(soft_lower_oam_index_is_on_top)
 
 TEST(soft_coordinates_wrap_like_oam)
 {
-    SoftSpriteEngine e = makeEngine();
+    DisplayEmulator e = makeEngine();
     auto t = texture(16, 16, 1);
     TileHandle tiles = e.upload(Screen::Top, t.data(), 16, 16, SpriteFormat::Bpp8);
     DisplayState d;
@@ -127,7 +127,7 @@ TEST(soft_coordinates_wrap_like_oam)
 
 TEST(soft_affine_sprite_is_drawn_backwards_through_the_matrix)
 {
-    SoftSpriteEngine e = makeEngine();
+    DisplayEmulator e = makeEngine();
     auto t = texture(16, 16, 1, 15, 0, 3); // blue pixel at the top-right corner of the texture
     DisplayState d;
     // 90 degrees clockwise on screen: the renderer's matrix is (pa, pb, pc, pd) = (0, 256, -256, 0).
@@ -151,7 +151,7 @@ TEST(soft_affine_sprite_is_drawn_backwards_through_the_matrix)
 
 TEST(soft_vram_fills_like_the_ds)
 {
-    SoftSpriteEngine e = makeEngine();
+    DisplayEmulator e = makeEngine();
     auto t = texture(32, 32, 1); // 1024 bytes = 8 blocks; 128 KB holds exactly 128
     TileHandle first{}, last{};
     for (int i = 0; i < 128; i++)
@@ -180,7 +180,7 @@ std::vector<uint8_t> bgTile()
 
 TEST(soft_bg_layers_are_in_front_of_sprites)
 {
-    SoftSpriteEngine e = makeEngine();
+    DisplayEmulator e = makeEngine();
     auto tile = bgTile();
     const uint16_t inks[] = {GREEN, BLUE};
     e.uploadBgTiles(Screen::Top, BgLayer::Labels, 1, tile.data(), 1);
@@ -207,7 +207,7 @@ TEST(soft_bg_layers_are_in_front_of_sprites)
 
 TEST(soft_bg0_is_in_front_of_bg1)
 {
-    SoftSpriteEngine e = makeEngine();
+    DisplayEmulator e = makeEngine();
     auto tile = bgTile();
     const uint16_t white = 0x7FFF;
     e.uploadBgTiles(Screen::Bottom, BgLayer::Labels, 1, tile.data(), 1);

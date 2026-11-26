@@ -3,7 +3,7 @@
 // 4bpp sprites and extended palettes.
 
 #include "duality/core/memory/block_allocator.h"
-#include "duality/platform/pc/soft_sprite_engine.h"
+#include "duality/platform/pc/display_emulator.h"
 #include "duality/render/sprite_palettes.h"
 #include "duality/render/texture.h"
 #include "duality/tools/art_converter.h"
@@ -363,7 +363,7 @@ TEST(texture_from_data_takes_tiles_and_a_palette_slot)
 
 TEST(soft_4bpp_sprites_use_their_palette_of_16)
 {
-    SoftSpriteEngine e;
+    DisplayEmulator e;
     const uint16_t red[] = {31}, blue[] = {31 << 10};
     e.setPalette(Screen::Top, 3 * 16 + 1, red, 1); // palette 3, colour 1: red
     e.setPalette(Screen::Top, 5 * 16 + 1, blue, 1); // palette 5, colour 1: blue
@@ -381,17 +381,17 @@ TEST(soft_4bpp_sprites_use_their_palette_of_16)
         s.tiles = e.upload(Screen::Top, tile.data(), 8, 8, SpriteFormat::Bpp4);
     }
     d[Screen::Top].spriteCount = 2;
-    std::vector<uint32_t> top(SoftSpriteEngine::WIDTH * SoftSpriteEngine::HEIGHT), bottom(top.size());
+    std::vector<uint32_t> top(DisplayEmulator::WIDTH * DisplayEmulator::HEIGHT), bottom(top.size());
     e.render(d, top.data(), bottom.data());
-    CHECK(top[0] == SoftSpriteEngine::toArgb(31));
-    CHECK(top[1] == SoftSpriteEngine::toArgb(0)); // transparent: the (black) backdrop
-    CHECK(top[3] == SoftSpriteEngine::toArgb(31));
-    CHECK(top[16] == SoftSpriteEngine::toArgb(31 << 10));
+    CHECK(top[0] == DisplayEmulator::toArgb(31));
+    CHECK(top[1] == DisplayEmulator::toArgb(0)); // transparent: the (black) backdrop
+    CHECK(top[3] == DisplayEmulator::toArgb(31));
+    CHECK(top[16] == DisplayEmulator::toArgb(31 << 10));
 }
 
 TEST(soft_8bpp_sprites_use_their_extended_palette)
 {
-    SoftSpriteEngine e;
+    DisplayEmulator e;
     const uint16_t green[] = {31 << 5};
     e.setExtPalette(Screen::Top, 7, 9, green, 1); // extended palette 7, colour 9
     std::vector<uint8_t> tile(64, 9);
@@ -401,14 +401,14 @@ TEST(soft_8bpp_sprites_use_their_extended_palette)
     s.palette = 7;
     s.tiles = e.upload(Screen::Top, tile.data(), 8, 8, SpriteFormat::Bpp8);
     d[Screen::Top].spriteCount = 1;
-    std::vector<uint32_t> top(SoftSpriteEngine::WIDTH * SoftSpriteEngine::HEIGHT), bottom(top.size());
+    std::vector<uint32_t> top(DisplayEmulator::WIDTH * DisplayEmulator::HEIGHT), bottom(top.size());
     e.render(d, top.data(), bottom.data());
-    CHECK(top[0] == SoftSpriteEngine::toArgb(31 << 5));
+    CHECK(top[0] == DisplayEmulator::toArgb(31 << 5));
 }
 
 TEST(soft_frames_start_on_their_own_blocks)
 {
-    SoftSpriteEngine e;
+    DisplayEmulator e;
     const uint16_t colours[] = {31, 31 << 10};
     e.setPalette(Screen::Top, 1, colours, 2);
     std::vector<uint8_t> frames(2 * 32, 0); // two 8x8 4bpp frames of 32 bytes
@@ -422,7 +422,7 @@ TEST(soft_frames_start_on_their_own_blocks)
     s.format = SpriteFormat::Bpp4;
     s.tiles = TileHandle{t.value + 1}; // frame 1
     d[Screen::Top].spriteCount = 1;
-    std::vector<uint32_t> top(SoftSpriteEngine::WIDTH * SoftSpriteEngine::HEIGHT), bottom(top.size());
+    std::vector<uint32_t> top(DisplayEmulator::WIDTH * DisplayEmulator::HEIGHT), bottom(top.size());
     e.render(d, top.data(), bottom.data());
-    CHECK(top[0] == SoftSpriteEngine::toArgb(31 << 10));
+    CHECK(top[0] == DisplayEmulator::toArgb(31 << 10));
 }

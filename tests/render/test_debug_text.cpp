@@ -2,7 +2,7 @@
 // debug::printAt writing map entries.
 
 #include "duality/core/debug.h"
-#include "duality/platform/pc/soft_sprite_engine.h"
+#include "duality/platform/pc/display_emulator.h"
 #include "duality/render/debug_text.h"
 #include "tests/check.h"
 
@@ -54,7 +54,7 @@ TEST(debug_text_drawn_by_the_soft_engine)
 {
     std::vector<uint8_t> tiles(debug_text::CHAR_COUNT * BG_TILE_BYTES);
     debug_text::buildFontTiles(tiles.data());
-    SoftSpriteEngine e;
+    DisplayEmulator e;
     e.uploadBgTiles(Screen::Bottom, BgLayer::Debug, 0, tiles.data(), debug_text::CHAR_COUNT);
     e.setBgPalette(Screen::Bottom, debug_text::DEBUG_PALETTE, 1, &debug_text::INK, 1);
 

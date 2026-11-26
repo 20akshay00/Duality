@@ -1,6 +1,6 @@
 // Label text: drawing a line of text into background layer BG1 (docs/text.html,
 // sections 5, 7 and 8). It knows no nodes: the renderer passes each Label's text,
-// font, colours and position as a TextBox, and the Label keeps the Strip (how it
+// font, colours and position as a TextBox, and the Label keeps the TileStrip (how it
 // is drawn now) for it.
 //
 // Per screen it keeps:
@@ -50,7 +50,7 @@ struct TextBox
 // How a text is drawn now: its strip of tiles and palette. Its owner (a Label)
 // keeps it; update() redraws the strip when the text, font, colours, screen or
 // position within a cell change.
-struct Strip
+struct TileStrip
 {
     int8_t screen = -1;   // -1: nothing allocated
     int8_t palette = -1;
@@ -64,13 +64,13 @@ struct Strip
 // Called by the renderer for each label, in tree order, after the screen's maps
 // were cleared. Later labels overwrite earlier ones' cells. Returns true if the
 // strip was redrawn.
-bool update(const TextBox &box, Strip &strip, const ScreenLayout &layout, DisplayState &out);
+bool update(const TextBox &box, TileStrip &strip, const ScreenLayout &layout, DisplayState &out);
 
 // Called by the renderer at the end of a frame: tiles drawn since the last call.
 void takeUploads(DisplayState &out);
 
 // Frees the strip's tiles and palette (its label left the tree, or is being destroyed).
-void release(Strip &strip);
+void release(TileStrip &strip);
 
 int tilesUsed(Screen screen);
 int palettesUsed(Screen screen);

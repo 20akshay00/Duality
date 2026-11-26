@@ -16,7 +16,7 @@ struct PaletteSlot
     int users = 0;
 };
 
-struct ScreenText
+struct ScreenLabelTiles
 {
     PaletteSlot palettes[label_text::PALETTES];
     uint8_t used[BG_TILES] = {1}; // tile 0: always blank, never handed out
@@ -26,7 +26,7 @@ struct ScreenText
     int dirtyFirst = BG_TILES, dirtyEnd = 0; // tiles drawn since the last upload
 };
 
-ScreenText screens[SCREEN_COUNT];
+ScreenLabelTiles screens[SCREEN_COUNT];
 
 constexpr int WORDS_PER_TILE = BG_TILE_BYTES / 4; // 8: one per row
 
@@ -46,7 +46,7 @@ const char *screenName(int s) { return s == 0 ? "top" : "bottom"; }
 
 int acquirePalette(int s, Color ink, Color edge)
 {
-    ScreenText &st = screens[s];
+    ScreenLabelTiles &st = screens[s];
     int free = -1;
     for (int i = 0; i < label_text::PALETTES; i++)
     {
@@ -75,7 +75,7 @@ void releasePalette(int s, int slot)
 // First fit: the lowest run of `count` free tiles.
 int allocTiles(int s, int count)
 {
-    ScreenText &st = screens[s];
+    ScreenLabelTiles &st = screens[s];
     for (int start = 1; start + count <= BG_TILES; start++)
     {
         int run = 0;
@@ -98,10 +98,10 @@ void freeTiles(int s, int first, int count) { std::memset(screens[s].used + firs
 // pixels at a time into a 32-bit word, shifted to their position and ORed into
 // at most two tile rows. OR is enough for "ink wins over a neighbour's outline"
 // because the values are chosen for it: EDGE | INK = 2 | 3 = 3 = INK.
-void drawText(const char *text, const Font &font, int s, int penX, const label_text::Strip &d)
+void drawText(const char *text, const Font &font, int s, int penX, const label_text::TileStrip &d)
 {
     static_assert((Font::EDGE | Font::INK) == Font::INK, "drawing relies on OR keeping ink");
-    ScreenText &st = screens[s];
+    ScreenLabelTiles &st = screens[s];
     uint32_t *strip = st.tiles + d.firstTile * WORDS_PER_TILE;
     std::memset(strip, 0, size_t(d.cols * d.rows * BG_TILE_BYTES));
 
@@ -141,7 +141,7 @@ void drawText(const char *text, const Font &font, int s, int penX, const label_t
 
 // The text's pixel extent with the pen starting at 0: outline pixels may reach
 // left of the pen, so the extent starts at minX (<= 0 for most fonts).
-void measure(const char *text, const Font &font, label_text::Strip &d)
+void measure(const char *text, const Font &font, label_text::TileStrip &d)
 {
     int minX = 0, maxX = 0, pen = 0;
     bool any = false;
@@ -165,7 +165,7 @@ void measure(const char *text, const Font &font, label_text::Strip &d)
 
 namespace label_text {
 
-bool update(const TextBox &box, Strip &d, const ScreenLayout &layout, DisplayState &out)
+bool update(const TextBox &box, TileStrip &d, const ScreenLayout &layout, DisplayState &out)
 {
     if (!box.visible)
         return false; // keeps its strip, ready to reappear
@@ -246,7 +246,7 @@ void takeUploads(DisplayState &out)
 {
     for (int s = 0; s < SCREEN_COUNT; s++)
     {
-        ScreenText &st = screens[s];
+        ScreenLabelTiles &st = screens[s];
         BgTileUpload &u = out.screens[s].labelTiles;
         u = {};
         if (st.dirtyEnd > st.dirtyFirst)
@@ -257,7 +257,7 @@ void takeUploads(DisplayState &out)
     }
 }
 
-void release(Strip &d)
+void release(TileStrip &d)
 {
     if (d.screen >= 0)
     {
@@ -265,7 +265,7 @@ void release(Strip &d)
         if (d.capacity > 0)
             freeTiles(d.screen, d.firstTile, d.capacity);
     }
-    d = Strip{}; // changed = true: measured and drawn afresh next time
+    d = TileStrip{}; // changed = true: measured and drawn afresh next time
 }
 
 int tilesUsed(Screen screen)

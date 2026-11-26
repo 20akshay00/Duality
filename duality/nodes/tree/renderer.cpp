@@ -50,6 +50,7 @@ bool hardwareMatrix(const Transform2D &global, AffineMatrix &out)
 
 void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState &out)
 {
+    animationClock_++;
     stats_ = {};
     count_ = 0;
     labelCount_ = 0;
@@ -68,7 +69,7 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
     stats_.collected = count_;
 
     // Descending key: higher z first; within a z, later in the tree first.
-    std::sort(items_, items_ + count_, [](const Item &a, const Item &b) { return a.sortKey > b.sortKey; });
+    std::sort(items_, items_ + count_, [](const CollectedSprite &a, const CollectedSprite &b) { return a.sortKey > b.sortKey; });
 
     for (Screen screen : {Screen::Top, Screen::Bottom})
     {
@@ -157,7 +158,7 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
     {
         if (sprite->isVisibleInTree() && sprite->texture() && count_ < MAX_COLLECTED)
         {
-            Item item{sprite, 0, z, factor, false, {}};
+            CollectedSprite item{sprite, 0, z, factor, false, {}};
             const Transform2D &global = sprite->globalTransform();
             item.affine = !global.isTranslation();
             bool drawable = !item.affine || hardwareMatrix(global, item.matrix);
@@ -201,7 +202,7 @@ void Renderer::buildScreen(Screen screen, const ScreenLayout &layout, ScreenStat
 
     for (int i = 0; i < count_; i++)
     {
-        const Item &item = items_[i];
+        const CollectedSprite &item = items_[i];
         const Sprite2D &sprite = *item.sprite;
         if (!includes(sprite.screens(), screen))
             continue;
@@ -375,11 +376,14 @@ void Renderer::buildImages(Screen screen, const ScreenLayout &layout, ScreenStat
         layerZ_[s][layer] = shownZ;
         const int ox = t || keyboard ? -ix : 0, oy = t || keyboard ? -iy : 0;
         const int col0 = ox >> 3, row0 = oy >> 3;
-        ImageKey key{t, 0, col0, row0, t ? t->tiles(screen).value : -1, t ? t->paletteSlot(screen) : -1};
-        if (tiles) // the map, not just its image, decides the cells
+        ImageWindowSource key{t, 0, col0, row0, t ? t->tiles(screen).value : -1, t ? t->paletteSlot(screen) : -1};
+        if (tiles) // the map, not just its image, decides the cells; animations change them
+        {
             key.source = tiles->map();
+            key.version = tiles->map()->tileSet().lastAnimationChange(animationClock_);
+        }
         if (keyboard)
-            key = ImageKey{keyboard, keyboard->version(), col0, row0, -1, -1};
+            key = ImageWindowSource{keyboard, keyboard->version(), col0, row0, -1, -1};
         if (key != imageKeys_[s][layer])
         {
             imageKeys_[s][layer] = key;
@@ -389,7 +393,7 @@ void Renderer::buildImages(Screen screen, const ScreenLayout &layout, ScreenStat
                 fillCells(keyboard->cells(), keyboard->cellCols(), keyboard->cellRows(), 0, col0, row0, map);
             else if (tiles)
                 fillTiles(*tiles->map(), uint16_t((t->tiles(screen).value - 1) | (t->paletteSlot(screen) << 12)), col0,
-                          row0, map);
+                          row0, animationClock_, map);
             else if (t)
             {
                 // A map entry plus `add` is the hardware entry: the tile number moves to the
@@ -424,7 +428,7 @@ void Renderer::fillCells(const uint16_t *cells, int cellsWide, int cellsHigh, ui
     }
 }
 
-void Renderer::fillTiles(const TileMapData &data, uint16_t add, int col0, int row0, ImageMap &map)
+void Renderer::fillTiles(const TileMapData &data, uint16_t add, int col0, int row0, uint32_t clock, ImageMap &map)
 {
     const TileSet &set = data.tileSet();
     const int k = set.cellsPerTile();
@@ -447,7 +451,8 @@ void Renderer::fillTiles(const TileMapData &data, uint16_t add, int col0, int ro
             // A flipped tile: its cells in mirrored order, each one flipped too.
             const bool fx = cell & tile_cell::FLIP_X, fy = cell & tile_cell::FLIP_Y;
             const int sx = cx % k;
-            const uint16_t e = set.cell(tile_cell::tile(cell), fx ? k - 1 - sx : sx, fy ? k - 1 - sy : sy);
+            const int tile = set.animated() ? set.shownTile(tile_cell::tile(cell), clock) : tile_cell::tile(cell);
+            const uint16_t e = set.cell(tile, fx ? k - 1 - sx : sx, fy ? k - 1 - sy : sy);
             if (e)
                 map.cells[r][c] = uint16_t((e ^ (fx ? FX : 0) ^ (fy ? FY : 0)) + add);
         }

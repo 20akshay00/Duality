@@ -69,7 +69,7 @@ public:
     // How this label is currently drawn, kept by render/label_text.cpp. `mutable`:
     // the renderer works on a const tree, and this is a cache of its own output,
     // not part of the label's value.
-    mutable label_text::Strip strip;
+    mutable label_text::TileStrip strip;
 
 protected:
     void engineExitTree() override;

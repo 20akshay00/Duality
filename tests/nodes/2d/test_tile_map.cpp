@@ -11,6 +11,8 @@
 #include "tests/check.h"
 #include "tests/host_platform.h"
 
+#include <string>
+
 namespace {
 
 constexpr uint16_t FX = 1 << 10, FY = 1 << 11; // map entry flips
@@ -152,4 +154,71 @@ TEST(tile_map_layer_in_scene_files)
     ConvertResult bad = convertScene(R"({ "nodes": [ { "name": "g", "type": "TileMapLayer",
         "props": { "map": "test/mpa" } } ] })", {}, {}, {}, {}, {"level1/ground"});
     CHECK(!bad.ok());
+}
+
+// --- Animations and custom data (13c, part 3) ------------------------------------------
+
+namespace {
+
+// Tile 0 shows tile 0 for 2 frames, then tile 1 for 3 (a period of 5).
+const TileAnimationFrame BLINK[] = {{0, 2}, {1, 3}};
+const TileAnimation ANIMATIONS[] = {{0, 2, 5, BLINK}};
+// Custom data: "damage" (int) and "kind" (string) for the two tiles.
+const int32_t DAMAGE[] = {0, 3};
+const char *const KIND[] = {"grass", "spikes"};
+const int32_t SOLID[] = {1, 0};
+const TileCustomDataLayer CUSTOM[] = {{"damage", core::hashName("damage"), CustomDataType::Int, DAMAGE, nullptr},
+                                 {"kind", core::hashName("kind"), CustomDataType::String, nullptr, KIND},
+                                 {"solid", core::hashName("solid"), CustomDataType::Bool, SOLID, nullptr}};
+TileSet animatedSet("test/animated", tsImage, 16, 2, 2, ANIMATIONS, 1, CUSTOM, 3);
+const uint16_t ONE_CELL[] = {make(0), make(1)};
+TileMapData animatedMap("test/animated_map", animatedSet, 2, 1, ONE_CELL);
+
+} // namespace
+
+TEST(tile_animation_swaps_the_tile_a_cell_shows)
+{
+    CHECK(animatedSet.shownTile(0, 0) == 0 && animatedSet.shownTile(0, 1) == 0);
+    CHECK(animatedSet.shownTile(0, 2) == 1 && animatedSet.shownTile(0, 4) == 1 && animatedSet.shownTile(0, 5) == 0);
+    CHECK(animatedSet.shownTile(1, 3) == 1); // not animated
+    // The step: when the animations last changed.
+    CHECK(animatedSet.lastAnimationChange(1) == 0 && animatedSet.lastAnimationChange(3) == 2 && animatedSet.lastAnimationChange(6) == 5);
+    CHECK(tileSet.lastAnimationChange(123) == 0);
+
+    Scene scene;
+    TileMapLayer layer;
+    layer.setMap(&animatedMap);
+    scene.root.addChild(layer);
+    const int first = tsImage.tiles(Screen::Top).value, p = tsImage.paletteSlot(Screen::Top);
+    auto entry = [&](int n) { return bgEntry(first + n - 1, p, false, false); };
+
+    // The renderer's clock counts builds: frame 1 shows tile 0, frames 2-4 tile 1.
+    const ImageMap &a = scene.frame();
+    CHECK(a.cells[0][0] == entry(1) && a.cells[0][1] == entry(2));
+    const uint32_t v1 = scene.display[Screen::Top].images[int(ImageLayer::Back)].version;
+    const ImageMap &b = scene.frame();
+    CHECK(b.cells[0][0] == entry(5) && b.cells[0][1] == 0); // tile 0 now shows tile 1 (its top-right is blank)
+    const uint32_t v2 = scene.display[Screen::Top].images[int(ImageLayer::Back)].version;
+    scene.frame();
+    CHECK(scene.display[Screen::Top].images[int(ImageLayer::Back)].version == v2); // no change: no rebuild
+    CHECK(v2 != v1);
+}
+
+TEST(tile_data_reads_custom_data)
+{
+    Scene scene;
+    TileMapLayer layer;
+    layer.setMap(&animatedMap);
+    scene.root.addChild(layer);
+    TileData grass = layer.cellTileData({0, 0}), spikes = layer.cellTileData({1, 0});
+    CHECK(grass.valid() && grass.tile() == 0 && spikes.tile() == 1);
+    CHECK(grass.customInt("damage") == 0 && spikes.customInt("damage") == 3);
+    CHECK(std::string(spikes.customString("kind")) == "spikes" && grass.customBool("solid") && !spikes.customBool("solid"));
+    CHECK(spikes.hasCustomData("kind") && !spikes.hasCustomData("colour"));
+    // Outside the map: invalid, and every value 0.
+    TileData none = layer.cellTileData({5, 5});
+    CHECK(!none.valid() && none.customInt("damage") == 0 && std::string(none.customString("kind")).empty());
+    // A missing layer, or the wrong type, panics.
+    CHECK_PANICS(spikes.customInt("damge"));
+    CHECK_PANICS(spikes.customInt("kind"));
 }

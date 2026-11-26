@@ -53,6 +53,9 @@ public:
     int cellTile(MapCell cell) const;
     bool cellFlipX(MapCell cell) const;
     bool cellFlipY(MapCell cell) const;
+    // A cell's tile, to read its custom data (Godot's get_cell_tile_data); invalid
+    // for an empty cell.
+    TileData cellTileData(MapCell cell) const;
 
 private:
     void acquireImage();

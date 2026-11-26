@@ -88,10 +88,93 @@
      "value": "Top"
     }
    ]
+  },
+  {
+   "draworder": "topdown",
+   "name": "things",
+   "objects": [
+    {
+     "height": 0,
+     "name": "spawn",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "id": 1,
+     "point": true,
+     "x": 8,
+     "y": 40
+    },
+    {
+     "height": 16,
+     "name": "box",
+     "rotation": 0,
+     "type": "Node2D",
+     "visible": true,
+     "width": 32,
+     "id": 2,
+     "x": 16,
+     "y": 16
+    },
+    {
+     "height": 16,
+     "name": "",
+     "rotation": 0,
+     "type": "coin",
+     "visible": true,
+     "width": 16,
+     "id": 3,
+     "x": 64,
+     "y": 48,
+     "gid": 5,
+     "properties": [
+      {
+       "name": "value",
+       "type": "int",
+       "value": 5
+      },
+      {
+       "name": "tint",
+       "type": "color",
+       "value": "#ff102030"
+      },
+      {
+       "name": "target",
+       "type": "object",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "height": 0,
+     "name": "",
+     "rotation": 0,
+     "type": "coin",
+     "visible": true,
+     "width": 0,
+     "id": 4,
+     "x": 80,
+     "y": 8,
+     "point": true
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "properties": [
+    {
+     "name": "zIndex",
+     "type": "int",
+     "value": 3
+    }
+   ],
+   "id": 3
   }
  ],
- "nextlayerid": 3,
- "nextobjectid": 1,
+ "nextlayerid": 4,
+ "nextobjectid": 5,
  "orientation": "orthogonal",
  "renderorder": "right-down",
  "tiledversion": "1.10.2",

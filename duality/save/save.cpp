@@ -126,14 +126,14 @@ Result decode(const SaveType &type, void *object, const uint8_t *in, int size)
     for (int r = 0; r < count; r++)
     {
         const uint32_t id = get<uint32_t>(in + at);
-        const Type recordType = Type(in[at + 4]);
+        const ValueType recordType = ValueType(in[at + 4]);
         const int valueBytes = get<uint16_t>(in + at + 5);
         const Field *f = findField(type, id);
         if (f && f->type == recordType)
         {
             // Fixed-size types must have their size; arrays and strings take any.
-            const bool sized = recordType == Type::String || recordType == Type::Array8 ||
-                               recordType == Type::Array16 || recordType == Type::Array32;
+            const bool sized = recordType == ValueType::String || recordType == ValueType::Array8 ||
+                               recordType == ValueType::Array16 || recordType == ValueType::Array32;
             if (sized || valueBytes == f->size)
                 f->read(object, in + at + RECORD_HEADER_BYTES, valueBytes);
         }

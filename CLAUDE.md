@@ -69,14 +69,18 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   docs/art.html.
 - **Maps are Tiled files under `maps/`** (`.tmj`, tile sets `.tsj` + PNG/Aseprite; JSON, CSV
   layers, fixed size): each map becomes a scene of its name with a `TileMapLayer` per layer
-  (at most two: Back, Front), data named "MAP/LAYER". docs/tilemaps.html.
+  (at most two: Back, Front), data named "MAP/LAYER", and its object layers' objects as
+  nodes (a class naming a scene places an instance). Tile animations and tile properties
+  (`cellTileData(cell).customString("kind")`) come from the tile set. docs/tilemaps.html.
+- **A scene places another with `"instance": "name"`** (+ `props`, `overrides`), resolved by
+  the converter (docs/scenes.html, section 8); scenes and maps may instance each other.
 - **Sounds are files under `sounds/`** (effects `.wav` / `.ogg`, music `.xm` / `.it` / `.s3m` /
   `.mod`, any subfolder), named by their path without the extension (`"fruit/catch"`), played
   with `audio::play` / `audio::playMusic`, or by an `AudioStreamPlayer` node (`stream`: a sound
   name) for sounds a game controls. Maxmod on both platforms (headless in the PC host);
   `DUALITY_AUDIO_DUMP=file` makes the PC host write what it plays. docs/sound.html.
 - **Screen effects are `screen::` calls** (`render/screen_effects.h`: brightness, dim, mosaic),
-  reset on every scene change; the DS applies them in hardware, the PC soft engine with the same
+  reset on every scene change; the DS applies them in hardware, the PC host's display emulator with the same
   formulas. docs/transitions.html.
 - **Menus are `Control` / `Button` nodes** (`nodes/gui/`): a Label child for the text, a child named
   `focus` shown while focused; connect `pressed` in the scene file. Game input goes through actions

@@ -74,7 +74,7 @@ public:
     const RenderStats &stats() const { return stats_; }
 
 private:
-    struct Item
+    struct CollectedSprite
     {
         const Sprite2D *sprite;
         int32_t sortKey;     // z, then walk order
@@ -95,21 +95,22 @@ private:
                           ImageMap &map);
     // The same for a tile map: each 8x8 cell from its tile's block in the tile set's
     // image, flipped with the tile.
-    static void fillTiles(const TileMapData &data, uint16_t add, int col0, int row0, ImageMap &map);
+    // `clock`: the tick that animated tiles are shown at (TileSet::shownTile).
+    static void fillTiles(const TileMapData &data, uint16_t add, int col0, int row0, uint32_t clock, ImageMap &map);
 
     // What an image layer's window was built from, to skip rebuilding it.
-    struct ImageKey
+    struct ImageWindowSource
     {
         const void *source = nullptr; // the Texture or the Keyboard
-        uint32_t version = 0;         // a Keyboard's cells change without moving
+        uint32_t version = 0;         // a Keyboard's cells change without moving; so do animated tiles
         int col0 = 0, row0 = 0, tiles = -1, palette = -1; // col0, row0: the window's first cell
-        bool operator==(const ImageKey &) const = default;
+        bool operator==(const ImageWindowSource &) const = default;
     };
-    ImageKey imageKeys_[SCREEN_COUNT][IMAGE_LAYERS];
+    ImageWindowSource imageKeys_[SCREEN_COUNT][IMAGE_LAYERS];
     ImageMap imageMaps_[SCREEN_COUNT][IMAGE_LAYERS];         // the windows, as last built
     uint32_t imageVersions_[SCREEN_COUNT][IMAGE_LAYERS] = {}; // +1 per rebuild
 
-    Item items_[MAX_COLLECTED];
+    CollectedSprite items_[MAX_COLLECTED];
     int count_ = 0;
     const Label *labels_[MAX_LABELS];
     int labelCount_ = 0;
@@ -125,6 +126,7 @@ private:
     const Keyboard *keyboards_[MAX_KEYBOARDS];
     int keyboardZ_[MAX_KEYBOARDS];
     Vector2 keyboardFactor_[MAX_KEYBOARDS];
+    uint32_t animationClock_ = 0; // builds so far (one per 1/60 s): animated tiles' clock
     Vector2 scroll_[SCREEN_COUNT]; // each screen's camera view minus the fixed layout's (0 without one)
     // Per screen: the z of what each image layer shows, and whether it shows anything.
     int layerZ_[SCREEN_COUNT][IMAGE_LAYERS];

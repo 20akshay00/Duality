@@ -87,7 +87,7 @@ private:
     uint32_t pos_ = 0;
 };
 
-struct Header
+struct SceneHeader
 {
     int count;
     const char *strings;
@@ -95,7 +95,7 @@ struct Header
     uint32_t recordsStart;
 };
 
-Header readHeader(Reader &r, const SceneData &scene)
+SceneHeader readHeader(Reader &r, const SceneData &scene)
 {
     char magic[4];
     for (char &c : magic)
@@ -105,7 +105,7 @@ Header readHeader(Reader &r, const SceneData &scene)
     DL_ASSERT(version == scene_format::VERSION, "scene '%s': format version %u, expected %u (rebuild it)",
               scene.name, unsigned(version), unsigned(scene_format::VERSION));
 
-    Header h;
+    SceneHeader h;
     h.count = r.u16();
     h.stringBytes = r.u32();
     DL_ASSERT(h.count > 0, "scene '%s': has no nodes", scene.name);
@@ -117,7 +117,7 @@ Header readHeader(Reader &r, const SceneData &scene)
     return h;
 }
 
-struct Record
+struct NodeRecord
 {
     const TypeInfo *type;
     int parent;
@@ -126,14 +126,14 @@ struct Record
 };
 
 // Reads one record's fixed part, checking everything that can be checked.
-Record readRecord(Reader &r, const SceneData &scene, const Header &h, int index)
+NodeRecord readRecord(Reader &r, const SceneData &scene, const SceneHeader &h, int index)
 {
     uint32_t typeId = r.u32();
     int parent = int16_t(r.u16());
     uint16_t nameOffset = r.u16();
     DL_ASSERT(nameOffset < h.stringBytes, "scene '%s': node #%d: bad name offset", scene.name, index);
 
-    Record rec{registry::find(typeId), parent, h.strings + nameOffset, r.u8()};
+    NodeRecord rec{registry::find(typeId), parent, h.strings + nameOffset, r.u8()};
     DL_ASSERT(rec.type, "scene '%s': node '%s': unknown type ID %08lx (a type that isn't registered "
               "in this build?)", scene.name, rec.name, (unsigned long)typeId);
     DL_ASSERT(rec.type->construct, "scene '%s': node '%s': type %s can't be constructed by the loader",
@@ -148,7 +148,7 @@ Record readRecord(Reader &r, const SceneData &scene, const Header &h, int index)
 
 // Reads one property header and checks it against the registry; leaves the
 // reader at the start of the value.
-const Property &readPropertyHeader(Reader &r, const SceneData &scene, const Record &rec)
+const Property &readPropertyHeader(Reader &r, const SceneData &scene, const NodeRecord &rec)
 {
     uint32_t id = r.u32();
     int size = r.u8();
@@ -162,7 +162,7 @@ const Property &readPropertyHeader(Reader &r, const SceneData &scene, const Reco
 }
 
 // Pass 1: check a value without using it.
-void checkValue(Reader &r, const SceneData &scene, const Header &h, const Record &rec, const Property &p)
+void checkValue(Reader &r, const SceneData &scene, const SceneHeader &h, const NodeRecord &rec, const Property &p)
 {
     switch (p.type)
     {
@@ -219,7 +219,7 @@ void checkValue(Reader &r, const SceneData &scene, const Header &h, const Record
 }
 
 // Pass 2: decode a value into the property's C++ type and set it.
-void setValue(Reader &r, const Header &h, Node &node, const Property &p)
+void setValue(Reader &r, const SceneHeader &h, Node &node, const Property &p)
 {
     switch (p.type)
     {
@@ -303,13 +303,13 @@ namespace {
 
 // The type of node record `index` (pass 1 keeps no table, so it walks the
 // records again; scenes are small, and pools check only once).
-const TypeInfo *typeAt(const SceneData &scene, const Header &h, int index)
+const TypeInfo *typeAt(const SceneData &scene, const SceneHeader &h, int index)
 {
     Reader r(scene);
     r.seek(h.recordsStart);
     for (int i = 0;; i++)
     {
-        Record rec = readRecord(r, scene, h, i);
+        NodeRecord rec = readRecord(r, scene, h, i);
         if (i == index)
             return rec.type;
         for (int k = 0; k < rec.propCount; k++)
@@ -324,7 +324,7 @@ struct ConnectionRecord
     const MethodInfo *method;
 };
 
-ConnectionRecord readConnection(Reader &r, const SceneData &scene, const Header &h)
+ConnectionRecord readConnection(Reader &r, const SceneData &scene, const SceneHeader &h)
 {
     ConnectionRecord c;
     c.from = r.u16();
@@ -351,7 +351,7 @@ ConnectionRecord readConnection(Reader &r, const SceneData &scene, const Header 
 SceneInfo checkScene(const SceneData &scene)
 {
     Reader r(scene);
-    Header h = readHeader(r, scene);
+    SceneHeader h = readHeader(r, scene);
 
     // Worst case per node: its size plus alignment padding. Plus the pointer list.
     SceneInfo info;
@@ -359,7 +359,7 @@ SceneInfo checkScene(const SceneData &scene)
     info.memory = sizeof(Node *) * size_t(h.count) + alignof(Node *);
     for (int i = 0; i < h.count; i++)
     {
-        Record rec = readRecord(r, scene, h, i);
+        NodeRecord rec = readRecord(r, scene, h, i);
         if (i == 0)
             info.rootType = rec.type;
         info.memory += rec.type->size + rec.type->align - 1;
@@ -385,14 +385,14 @@ LoadedScene loadScene(const SceneData &scene, BumpAllocator &memory, const Scene
 
     // --- 2. Build ----------------------------------------------------------------------
     Reader r(scene);
-    Header h = readHeader(r, scene);
+    SceneHeader h = readHeader(r, scene);
     LoadedScene loaded;
     loaded.scene = &scene;
     loaded.nodes = memory.allocArray<Node *>(size_t(h.count));
     r.seek(h.recordsStart);
     for (int i = 0; i < h.count; i++)
     {
-        Record rec = readRecord(r, scene, h, i);
+        NodeRecord rec = readRecord(r, scene, h, i);
         Node *node = rec.type->construct(memory.alloc(rec.type->size, rec.type->align));
         loaded.nodes[i] = node;
         loaded.count = i + 1;

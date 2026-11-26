@@ -34,7 +34,7 @@ struct SweepHit
     Vector2 normal; // the box's outward unit normal where it was touched
 };
 
-enum class SweepStart : uint8_t
+enum class StartInside : uint8_t
 {
     Block,  // starting inside (or on the surface): a hit at t = 0 if moving further in (bodies)
     Ignore, // starting inside: no hit (rays, as Godot's hit_from_inside = false)
@@ -55,7 +55,7 @@ fx12 halfPlaneGap(Vector2 centre, fx12 extent, const HalfPlane &plane);
 
 // Does `from + t * motion` come within `extent` of the line? As sweepPoint.
 bool sweepHalfPlane(Vector2 from, Vector2 motion, fx12 extent, const HalfPlane &plane, SweepHit &hit,
-                    SweepStart start = SweepStart::Block);
+                    StartInside start = StartInside::Block);
 
 // Does `from + t * motion`, 0 <= t <= 1, touch the box? Fills `hit` if so.
-bool sweepPoint(Vector2 from, Vector2 motion, const RoundedBox &box, SweepHit &hit, SweepStart start = SweepStart::Block);
+bool sweepPoint(Vector2 from, Vector2 motion, const RoundedBox &box, SweepHit &hit, StartInside start = StartInside::Block);

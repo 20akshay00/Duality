@@ -61,7 +61,7 @@ enum class Result : uint8_t
 const char *resultName(Result result);
 
 // What a record holds.
-enum class Type : uint8_t
+enum class ValueType : uint8_t
 {
     Int,   // 4 bytes: any integer or enum of up to 32 bits
     Bool,  // 1
@@ -79,7 +79,7 @@ struct Field
 {
     const char *name;
     uint32_t id; // core::hashName(name)
-    Type type;
+    ValueType type;
     uint16_t size;                                      // bytes it writes
     void (*write)(const void *object, uint8_t *out);    // `size` bytes
     void (*read)(void *object, const uint8_t *in, int size); // a record of `type`, of any size
@@ -145,37 +145,37 @@ template <class V>
 inline constexpr bool isInt = (std::is_integral_v<V> && !std::is_same_v<V, bool>) || std::is_enum_v<V>;
 
 template <class V>
-constexpr Type typeOf()
+constexpr ValueType typeOf()
 {
     if constexpr (std::is_same_v<V, bool>)
-        return Type::Bool;
+        return ValueType::Bool;
     else if constexpr (isInt<V>)
     {
         static_assert(sizeof(V) <= 4, "DL_SAVE: integers of up to 32 bits");
-        return Type::Int;
+        return ValueType::Int;
     }
     else if constexpr (std::is_same_v<V, fx12>)
-        return Type::Fx12;
+        return ValueType::Fx12;
     else if constexpr (std::is_same_v<V, Vector2>)
-        return Type::Vector2;
+        return ValueType::Vector2;
     else if constexpr (std::is_same_v<V, Color>)
-        return Type::Color;
+        return ValueType::Color;
     else if constexpr (std::is_array_v<V> && std::extent_v<V> > 0)
     {
         using E = std::remove_extent_t<V>;
         if constexpr (std::is_same_v<E, char>)
-            return Type::String;
+            return ValueType::String;
         else
         {
             static_assert(std::is_integral_v<E> && !std::is_array_v<E> && sizeof(E) <= 4,
                           "DL_SAVE: arrays of 8-, 16- or 32-bit integers (or char[N] for text)");
-            return sizeof(E) == 1 ? Type::Array8 : sizeof(E) == 2 ? Type::Array16 : Type::Array32;
+            return sizeof(E) == 1 ? ValueType::Array8 : sizeof(E) == 2 ? ValueType::Array16 : ValueType::Array32;
         }
     }
     else
     {
         static_assert(sizeof(V) == 0, "DL_SAVE: a member of a type that can't be saved (no pointers or nodes)");
-        return Type::Int;
+        return ValueType::Int;
     }
 }
 
@@ -184,13 +184,13 @@ constexpr uint16_t sizeOf()
 {
     switch (typeOf<V>())
     {
-    case Type::Bool: return 1;
-    case Type::Color: return 2;
-    case Type::Vector2: return 8;
-    case Type::String:
-    case Type::Array8:
-    case Type::Array16:
-    case Type::Array32: return uint16_t(sizeof(V));
+    case ValueType::Bool: return 1;
+    case ValueType::Color: return 2;
+    case ValueType::Vector2: return 8;
+    case ValueType::String:
+    case ValueType::Array8:
+    case ValueType::Array16:
+    case ValueType::Array32: return uint16_t(sizeof(V));
     default: return 4;
     }
 }

@@ -20,6 +20,20 @@
 // Connections: paths from the root ("." is the root); the signal (DL_SIGNAL)
 // and the method (DL_METHOD) must take exactly the same argument types.
 //
+// Instances (Godot's instanced scenes; docs/scenes.html, section 8): a node with
+// "instance" instead of "type" is another scene, placed here:
+//
+//     { "name": "coin1", "instance": "coin", "parent": ".",
+//       "props": { "position": [40, 80] },              // on the instance's root
+//       "overrides": { "sprite": { "frame": 2 } } }     // on its other nodes, by path
+//
+// The converter copies the scene's nodes in (the binary format has no instances;
+// the loader sees ordinary nodes): its root takes this node's name and parent,
+// its other nodes follow under it ("coin1/sprite"), its connections come along.
+// Later nodes, NodeRefs and connections may name nodes inside an instance by path.
+// The first node may be an instance too: the scene then extends that one (Godot's
+// inherited scenes). A scene can't contain itself, directly or not.
+//
 // Values: int -> integer; bool -> true/false; fx12 -> number; Vector2 -> [x, y];
 // angle -> degrees; enum -> value name; Texture -> texture name; NodeRef ->
 // path relative to the node ("../gun/barrel"); Scene -> scene name ("fruit");
@@ -29,8 +43,13 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <string>
 #include <vector>
+
+// Another scene's source (its JSON) by name, for instances; nullopt if there is none.
+using SceneSource = std::function<std::optional<std::string>(const std::string &name)>;
 
 struct ConvertResult
 {
@@ -49,11 +68,12 @@ struct ConvertResult
 // sounds compiled into this program, audio::bank()).
 // `mapNames`: the game's tile map layers (maps/: "level1/ground"); TileMap properties
 // may name these or any TileMapData compiled into this program.
+// `sources`: the scenes instances may name (none: an instance is an error).
 ConvertResult convertScene(const std::string &json, const std::vector<std::string> &sceneNames = {},
                            const std::vector<std::string> &fontNames = {},
                            const std::vector<std::string> &artNames = {},
                            const std::vector<std::string> &soundNames = {},
-                           const std::vector<std::string> &mapNames = {});
+                           const std::vector<std::string> &mapNames = {}, const SceneSource &sources = {});
 
 // "#rrggbb" -> rgb15, each channel rounded to 5 bits. False if malformed.
 bool parseColor(const std::string &text, uint16_t &rgb15);

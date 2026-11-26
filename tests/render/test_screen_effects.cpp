@@ -1,7 +1,7 @@
 // Screen effects (step 8a, docs/transitions.html): the screen:: API, the renderer
-// passing it on, and the PC soft engine applying it with the DS's formulas.
+// passing it on, and the PC host's display emulator applying it with the DS's formulas.
 
-#include "duality/platform/pc/soft_sprite_engine.h"
+#include "duality/platform/pc/display_emulator.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/render/screen_effects.h"
 #include "duality/nodes/2d/node2d.h"
@@ -13,10 +13,10 @@
 
 namespace {
 
-constexpr int W = SoftSpriteEngine::WIDTH, H = SoftSpriteEngine::HEIGHT;
+constexpr int W = DisplayEmulator::WIDTH, H = DisplayEmulator::HEIGHT;
 constexpr uint16_t RED = 31, GREEN = 31 << 5, BLUE = 31 << 10, GREY = 8 | (8 << 5) | (8 << 10);
-const uint32_t red = SoftSpriteEngine::toArgb(RED), green = SoftSpriteEngine::toArgb(GREEN),
-               blue = SoftSpriteEngine::toArgb(BLUE), grey = SoftSpriteEngine::toArgb(GREY);
+const uint32_t red = DisplayEmulator::toArgb(RED), green = DisplayEmulator::toArgb(GREEN),
+               blue = DisplayEmulator::toArgb(BLUE), grey = DisplayEmulator::toArgb(GREY);
 
 struct Frame
 {
@@ -25,7 +25,7 @@ struct Frame
     uint32_t atBottom(int x, int y) const { return bottom[size_t(y * W + x)]; }
 };
 
-Frame draw(const SoftSpriteEngine &e, const DisplayState &d)
+Frame draw(const DisplayEmulator &e, const DisplayState &d)
 {
     Frame f;
     e.render(d, f.top.data(), f.bottom.data());
@@ -36,7 +36,7 @@ Frame draw(const SoftSpriteEngine &e, const DisplayState &d)
 // col 2) on the top screen whose first two pixels are green, blue (x 16, 17).
 struct Setup
 {
-    SoftSpriteEngine e;
+    DisplayEmulator e;
     DisplayState d;
     explicit Setup(int spriteX = 0)
     {
@@ -61,7 +61,7 @@ struct Setup
 };
 
 uint32_t grey8(int v) { return 0xFF000000u | uint32_t(v) << 16 | uint32_t(v) << 8 | uint32_t(v); }
-uint32_t rgb5(int r, int g, int b) { return SoftSpriteEngine::toArgb(uint16_t(r | (g << 5) | (b << 10))); }
+uint32_t rgb5(int r, int g, int b) { return DisplayEmulator::toArgb(uint16_t(r | (g << 5) | (b << 10))); }
 
 } // namespace
 

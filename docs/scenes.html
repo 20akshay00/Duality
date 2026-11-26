@@ -139,7 +139,8 @@ each node's list of incoming signal connections).</div>
   <a href="#problem">1. The problem</a><a href="#registry">2. The registry (interactive)</a>
   <a href="#convert">3. JSON &rarr; binary (interactive)</a><a href="#load">4. Loading into scene memory</a>
   <a href="#code">5. Game code and scene nodes</a><a href="#build">6. The build</a>
-  <a href="#change">7. Changing scenes</a><a href="#decisions">8. Decisions</a>
+  <a href="#change">7. Changing scenes</a><a href="#instances">8. Instances</a>
+  <a href="#decisions">9. Decisions</a>
 </nav>
 
 <!-- ======================================================================= -->
@@ -390,7 +391,31 @@ after <code>queue_free</code>. Data that must survive a scene change (score, set
 </div>
 
 <!-- ======================================================================= -->
-<h2 id="decisions">8. Decisions</h2>
+<h2 id="instances">8. Instances: a scene inside another</h2>
+<p>A node may be another scene, as in Godot. In the scene file it has <code>"instance"</code> instead of
+<code>"type"</code>:</p>
+<pre>{ "name": "coin1", "instance": "coin", "parent": ".",
+  "props": { "position": [40, 80] },                <span class="c">// on the instance's root</span>
+  "overrides": { "sprite": { "frame": 2 } } }       <span class="c">// on its other nodes, by path</span></pre>
+<p><b>Resolved by the converter.</b> The binary format has no instances: the converter copies the instanced
+scene's nodes in, and the loader sees ordinary nodes. The instance's root takes this node's name and place,
+keeps its scene's type and properties, and this node's <code>props</code> go over them; its other nodes follow under
+it (<code>coin1/sprite</code>); its connections come along with their paths moved. Later nodes, NodeRefs and
+connections may name nodes inside an instance by path, and nodes may be added under them. The first node may
+be an instance too: the scene then extends that one (Godot's inherited scenes). A scene can't contain itself,
+directly or through others: the converter names the chain.</p>
+<p><b>Why copy, not reference.</b> The DS loader stays as it is (one pass, every node checked before anything is
+built, memory known in advance), and an instance costs no time when loading. The price is ROM: each instance
+repeats its scene's records (a few dozen bytes per node). Changing <code>coin.scene.json</code> changes every scene
+that contains a coin, because every build converts every scene; the PC host converts every scene again when
+any file changes, for the same reason.</p>
+<p><b>Maps</b> are scenes too (<a href="tilemaps.html#tiles">tilemaps.html, section 4</a>): a scene file can
+instance a map (<code>{ "name": "level", "instance": "level1" }</code>), and a map's objects are instances of scene
+files. So the scene run of <code>dlscene</code> compiles the maps' scenes along with the scene files; the map run
+compiles only their tile sets and tile data.</p>
+
+<!-- ======================================================================= -->
+<h2 id="decisions">9. Decisions</h2>
 <p class="small"><b>Settled (review of 2026-11-23):</b> all recommendations below were accepted. Additions: JSON
 parsing uses nlohmann/json (MIT, credited in the README; well-known libraries are preferred over our own
 versions); Godot-style <b>node-reference properties</b> are wanted as sugar on top of <code>getNode</code>:</p>

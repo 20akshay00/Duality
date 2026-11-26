@@ -4,8 +4,12 @@
 
 #include "third_party/nlohmann/json.hpp"
 
+#include "duality/nodes/object/registry.h"
+
 #include <algorithm>
 #include <cctype>
+#include <cmath>
+#include <map>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -61,7 +65,7 @@ const json *property(const json &j, const char *name)
 // Returns its index in `tileSets`, or -1.
 int loadTileSet(const std::string &root, const std::string &mapPath, const std::string &map, const json &j,
                 std::vector<MapTileSet> &tileSets, std::vector<std::string> &errors,
-                std::vector<std::string> &warnings)
+                std::vector<std::string> &warnings, bool withImages)
 {
     const size_t errorsBefore = errors.size();
     json ts = j;
@@ -107,6 +111,92 @@ int loadTileSet(const std::string &root, const std::string &mapPath, const std::
     if (errors.size() > errorsBefore)
         return -1;
 
+    // Animations and custom data (Tiled: "tiles": [{ "id", "animation", "properties" }]).
+    if (ts.contains("tiles") && ts["tiles"].is_array())
+    {
+        for (const json &t : ts["tiles"])
+        {
+            const int id = getInt(t, "id", -1);
+            if (id < 0 || id >= out.tileCount)
+                continue;
+            if (t.contains("animation") && t["animation"].is_array() && !t["animation"].empty())
+            {
+                MapTileAnimation a;
+                a.tile = id;
+                for (const json &f : t["animation"])
+                {
+                    const int tile = getInt(f, "tileid", -1), ms = getInt(f, "duration", 100);
+                    if (tile < 0 || tile >= out.tileCount)
+                    {
+                        errors.push_back(where + ": error: tile set '" + name + "': tile " + std::to_string(id) +
+                                         "'s animation shows tile " + std::to_string(tile) + ", which isn't in it");
+                        continue;
+                    }
+                    a.frames.push_back({uint16_t(tile), uint16_t(std::clamp((ms * 60 + 500) / 1000, 1, 65535))});
+                }
+                out.animations.push_back(std::move(a));
+            }
+            if (t.contains("properties") && t["properties"].is_array())
+                for (const json &p : t["properties"])
+                {
+                    const std::string pname = p.value("name", ""), ptype = p.value("type", "string");
+                    CustomDataType type;
+                    if (ptype == "int")
+                        type = CustomDataType::Int;
+                    else if (ptype == "bool")
+                        type = CustomDataType::Bool;
+                    else if (ptype == "float")
+                        type = CustomDataType::Fx12;
+                    else if (ptype == "string" || ptype == "file" || ptype == "color")
+                        type = CustomDataType::String;
+                    else
+                    {
+                        errors.push_back(where + ": error: tile set '" + name + "': tile property '" + pname +
+                                         "' is a " + ptype + "; tiles may have int, bool, float and string ones");
+                        continue;
+                    }
+                    MapCustomDataLayer *layer = nullptr;
+                    for (MapCustomDataLayer &d : out.customData)
+                        if (d.name == pname)
+                            layer = &d;
+                    if (!layer)
+                    {
+                        MapCustomDataLayer d;
+                        d.name = pname;
+                        d.type = type;
+                        d.values.assign(size_t(out.tileCount), 0);
+                        d.strings.assign(size_t(out.tileCount), "");
+                        out.customData.push_back(std::move(d));
+                        layer = &out.customData.back();
+                    }
+                    if (layer->type != type)
+                    {
+                        errors.push_back(where + ": error: tile set '" + name + "': tile property '" + pname +
+                                         "' has different types on different tiles");
+                        continue;
+                    }
+                    const json &v = p.contains("value") ? p["value"] : json();
+                    if (type == CustomDataType::String)
+                        layer->strings[size_t(id)] = v.is_string() ? v.get<std::string>() : "";
+                    else if (type == CustomDataType::Fx12)
+                        layer->values[size_t(id)] = v.is_number() ? int32_t(std::llround(v.get<double>() * 4096)) : 0;
+                    else if (type == CustomDataType::Bool)
+                        layer->values[size_t(id)] = v.is_boolean() && v.get<bool>() ? 1 : 0;
+                    else
+                        layer->values[size_t(id)] = v.is_number_integer() ? v.get<int32_t>() : 0;
+                }
+        }
+        std::sort(out.animations.begin(), out.animations.end(),
+                  [](const MapTileAnimation &a, const MapTileAnimation &b) { return a.tile < b.tile; });
+    }
+    if (errors.size() > errorsBefore)
+        return -1;
+    if (!withImages)
+    {
+        tileSets.push_back(std::move(out));
+        return int(tileSets.size() - 1);
+    }
+
     const std::string imagePath = slashes((fs::path(folder) / ts["image"].get<std::string>()).lexically_normal().string());
     ArtImage image;
     const std::string ext = fs::path(imagePath).extension().string();
@@ -151,7 +241,7 @@ std::string mapName(const std::string &root, const std::string &path)
 
 bool convertMapFile(const std::string &root, const std::string &path, ConvertedMap &out,
                     std::vector<MapTileSet> &tileSets, std::vector<std::string> &errors,
-                    std::vector<std::string> &warnings)
+                    std::vector<std::string> &warnings, bool withImages)
 {
     const size_t errorsBefore = errors.size();
     out.path = path;
@@ -177,25 +267,27 @@ bool convertMapFile(const std::string &root, const std::string &path, ConvertedM
     }
     const int tileW = getInt(map, "tilewidth"), tileH = getInt(map, "tileheight");
 
-    // The tile sets, each with the first global tile ID it covers.
-    struct Range
+    // The tile sets, each with the first global tile ID (Tiled's "firstgid") it covers.
+    struct TileSetGidRange
     {
-        int first, tileSet;
+        int firstGid, tileSet;
     };
-    std::vector<Range> ranges;
+    std::vector<TileSetGidRange> ranges;
     if (map.contains("tilesets"))
         for (const json &t : map["tilesets"])
         {
-            const int index = loadTileSet(root, path, out.name, t, tileSets, errors, warnings);
+            const int index = loadTileSet(root, path, out.name, t, tileSets, errors, warnings, withImages);
             if (index >= 0)
                 ranges.push_back({getInt(t, "firstgid", 1), index});
         }
-    std::sort(ranges.begin(), ranges.end(), [](const Range &a, const Range &b) { return a.first < b.first; });
+    std::sort(ranges.begin(), ranges.end(),
+              [](const TileSetGidRange &a, const TileSetGidRange &b) { return a.firstGid < b.firstGid; });
     if (errors.size() > errorsBefore)
         return false;
 
-    // Tile layers, bottom to top (groups are looked into; object layers come in 13c part 3).
-    std::vector<const json *> layers;
+    // Tile layers and object layers, bottom to top (groups are looked into).
+    std::vector<const json *> layers, objectLayers;
+    std::vector<std::pair<bool, size_t>> order; // (is an object layer, index): the scene's order
     std::vector<const json *> stack;
     if (map.contains("layers"))
         for (auto it = map["layers"].rbegin(); it != map["layers"].rend(); ++it)
@@ -209,7 +301,15 @@ bool convertMapFile(const std::string &root, const std::string &path, ConvertedM
             for (auto it = (*l)["layers"].rbegin(); it != (*l)["layers"].rend(); ++it)
                 stack.push_back(&*it);
         else if (type == "tilelayer")
+        {
+            order.push_back({false, layers.size()});
             layers.push_back(l);
+        }
+        else if (type == "objectgroup")
+        {
+            order.push_back({true, objectLayers.size()});
+            objectLayers.push_back(l);
+        }
     }
     if (layers.size() > 2)
         errors.push_back(path + ": error: " + std::to_string(layers.size()) + " tile layers; a screen shows two (the "
@@ -256,11 +356,11 @@ bool convertMapFile(const std::string &root, const std::string &path, ConvertedM
                 continue;
             }
             int set = -1, local = 0;
-            for (const Range &r : ranges)
-                if (int(gid) >= r.first)
+            for (const TileSetGidRange &r : ranges)
+                if (int(gid) >= r.firstGid)
                 {
                     set = r.tileSet;
-                    local = int(gid) - r.first;
+                    local = int(gid) - r.firstGid;
                 }
             if (set < 0)
                 continue;
@@ -282,6 +382,8 @@ bool convertMapFile(const std::string &root, const std::string &path, ConvertedM
         if (layer.tileSet < 0)
         {
             warnings.push_back(path + ": warning: layer '" + layerName + "' is empty; left out");
+            layer.width = -1; // marks it for the scene below
+            out.layers.push_back(std::move(layer));
             continue;
         }
         const MapTileSet &set = tileSets[size_t(layer.tileSet)];
@@ -294,20 +396,161 @@ bool convertMapFile(const std::string &root, const std::string &path, ConvertedM
     if (errors.size() > errorsBefore)
         return false;
 
-    // The scene: a Node2D and the layers.
+    // The scene: a Node2D, the tile layers and the object layers, in Tiled's order.
     json nodes = json::array();
     nodes.push_back({{"name", out.name}, {"type", "Node2D"}});
-    for (const MapLayer &layer : out.layers)
-        nodes.push_back({{"name", layer.node},
-                         {"type", "TileMapLayer"},
-                         {"parent", "."},
-                         {"props",
-                          {{"map", layer.name},
-                           {"layer", layer.front ? "Front" : "Back"},
-                           {"screens", layer.screens},
-                           {"zIndex", layer.zIndex}}}});
+    std::vector<std::string> used; // the root's children's names
+    auto unique = [&](std::string name) {
+        std::replace(name.begin(), name.end(), '/', '_');
+        std::string n = name;
+        for (int i = 2; std::find(used.begin(), used.end(), n) != used.end(); i++)
+            n = name + "_" + std::to_string(i);
+        used.push_back(n);
+        return n;
+    };
+    std::vector<std::string> objectLayerNodes;
+    // Names first (object properties may point at objects in any layer).
+    std::vector<std::string> tileLayerNodes;
+    for (const auto &[isObjects, index] : order)
+    {
+        if (isObjects)
+            objectLayerNodes.push_back(unique((*objectLayers[index]).value("name", "objects")));
+        else if (index < out.layers.size())
+            tileLayerNodes.push_back(out.layers[index].width < 0 ? std::string() : unique(out.layers[index].node));
+    }
+    std::map<int, std::string> objectPaths; // Tiled object id -> path from the root
+    std::vector<std::vector<std::string>> objectNames(objectLayers.size());
+    for (size_t li = 0; li < objectLayers.size(); li++)
+    {
+        const json &l = *objectLayers[li];
+        std::vector<std::string> names;
+        if (l.contains("objects") && l["objects"].is_array())
+            for (const json &o : l["objects"])
+            {
+                const int id = getInt(o, "id");
+                std::string cls = o.value("type", o.value("class", ""));
+                std::string base = o.value("name", "");
+                if (base.empty())
+                    base = (cls.empty() ? std::string("object") : cls.substr(cls.find_last_of('/') + 1)) + "_" +
+                           std::to_string(id);
+                std::replace(base.begin(), base.end(), '/', '_');
+                std::string n = base;
+                if (std::find(names.begin(), names.end(), n) != names.end())
+                    n = base + "_" + std::to_string(id);
+                names.push_back(n);
+                objectPaths[id] = objectLayerNodes[li] + "/" + n;
+            }
+        objectNames[li] = std::move(names);
+    }
+
+    size_t tileLayer = 0;
+    for (const auto &[isObjects, index] : order)
+    {
+        if (!isObjects)
+        {
+            if (index >= out.layers.size())
+                continue;
+            const MapLayer &layer = out.layers[index];
+            const std::string node = tileLayerNodes[tileLayer++];
+            if (layer.width < 0)
+                continue; // empty: left out
+            nodes.push_back({{"name", node},
+                             {"type", "TileMapLayer"},
+                             {"parent", "."},
+                             {"props",
+                              {{"map", layer.name},
+                               {"layer", layer.front ? "Front" : "Back"},
+                               {"screens", layer.screens},
+                               {"zIndex", layer.zIndex}}}});
+            continue;
+        }
+        const json &l = *objectLayers[index];
+        const std::string layerNode = objectLayerNodes[index];
+        json layerProps = json::object();
+        if (const json *z = property(l, "zIndex"); z && z->is_number_integer())
+            layerProps["zIndex"] = z->get<int>();
+        nodes.push_back({{"name", layerNode}, {"type", "Node2D"}, {"parent", "."}, {"props", layerProps}});
+        if (!l.contains("objects") || !l["objects"].is_array())
+            continue;
+        size_t k = 0;
+        for (const json &o : l["objects"])
+        {
+            const std::string name = objectNames[index][k++];
+            const std::string where = path + ": object '" + layerNode + "/" + name + "'";
+            const std::string cls = o.value("type", o.value("class", ""));
+            const double x = o.value("x", 0.0), y = o.value("y", 0.0), w = o.value("width", 0.0),
+                         h = o.value("height", 0.0);
+            double px = x, py = y;
+            if (o.contains("gid")) // a tile object: (x, y) is its bottom-left corner
+                px = x + w / 2, py = y - h / 2;
+            else if (!o.value("point", false) && !o.contains("polygon") && !o.contains("polyline"))
+                px = x + w / 2, py = y + h / 2;
+            if (o.value("rotation", 0.0) != 0.0)
+                warnings.push_back(where + ": warning: rotation ignored");
+
+            json node{{"name", name}};
+            const TypeInfo *type = cls.empty() ? nullptr : registry::find(cls.c_str());
+            if (cls.empty())
+                node["type"] = "Node2D";
+            else if (type && cls == type->name)
+                node["type"] = cls;
+            else
+                node["instance"] = cls; // a scene (the scene converter checks that it exists)
+            node["parent"] = layerNode;
+            json props{{"position", json::array({px, py})}};
+            if (o.contains("properties") && o["properties"].is_array())
+                for (const json &p : o["properties"])
+                {
+                    const std::string pname = p.value("name", ""), ptype = p.value("type", "string");
+                    const json &v = p.contains("value") ? p["value"] : json();
+                    if (ptype == "color")
+                    {
+                        // Tiled writes "#aarrggbb" (or "#rrggbb"; "" when unset).
+                        std::string c = v.is_string() ? v.get<std::string>() : "";
+                        props[pname] = c.size() == 9 ? "#" + c.substr(3) : c;
+                    }
+                    else if (ptype == "object")
+                    {
+                        const int target = v.is_number_integer() ? v.get<int>() : 0;
+                        auto found = objectPaths.find(target);
+                        if (found == objectPaths.end())
+                        {
+                            errors.push_back(where + ": error: property '" + pname + "' points at no object");
+                            continue;
+                        }
+                        props[pname] = "../../" + found->second; // from layer/name, up to the root
+                    }
+                    else if (ptype == "class")
+                        errors.push_back(where + ": error: property '" + pname + "' is a class; use plain "
+                                                 "properties (int, float, bool, string, colour, object)");
+                    else
+                        props[pname] = v;
+                }
+            node["props"] = props;
+            nodes.push_back(node);
+        }
+    }
+    if (errors.size() > errorsBefore)
+        return false;
+    // The map data: only the layers with tiles.
+    out.layers.erase(std::remove_if(out.layers.begin(), out.layers.end(), [](const MapLayer &l) { return l.width < 0; }),
+                     out.layers.end());
     out.sceneJson = json{{"nodes", nodes}}.dump(2);
     return true;
+}
+
+std::vector<std::pair<std::string, std::string>> mapScenes(const std::string &root)
+{
+    std::vector<std::pair<std::string, std::string>> scenes;
+    for (const std::string &file : findMapFiles(root))
+    {
+        std::vector<MapTileSet> sets;
+        std::vector<std::string> errors, warnings;
+        ConvertedMap m;
+        if (convertMapFile(root, file, m, sets, errors, warnings, /*withImages=*/false))
+            scenes.push_back({m.name, m.sceneJson});
+    }
+    return scenes;
 }
 
 std::vector<std::string> mapLayerNames(const std::string &root, std::vector<std::string> &errors)
@@ -344,10 +587,73 @@ std::string mapsToCpp(const std::vector<MapTileSet> &tileSets, const std::vector
     std::ostringstream o;
     o << artToCpp(images); // dlArt0.. are the tile sets' images, in order
     o << "\n// Tile sets and map layers (docs/tilemaps.html), from the maps folder.\n"
-         "#include \"duality/render/tile_map.h\"\n";
+         "#include \"duality/core/hash.h\"\n#include \"duality/render/tile_map.h\"\n";
     for (size_t i = 0; i < tileSets.size(); i++)
-        o << "static TileSet dlTileSet" << i << "(\"" << tileSets[i].name << "\", dlArt" << i << ", "
-          << tileSets[i].tileSize << ", " << tileSets[i].columns << ", " << tileSets[i].tileCount << ");\n";
+    {
+        const MapTileSet &t = tileSets[i];
+        const std::string id = std::to_string(i);
+        // Animations: each one's frames, then the list.
+        for (size_t a = 0; a < t.animations.size(); a++)
+        {
+            o << "static const TileAnimationFrame dlTileFrames" << id << "_" << a << "[] = {";
+            for (const TileAnimationFrame &f : t.animations[a].frames)
+                o << "{" << f.tile << ", " << f.duration << "}, ";
+            o << "};\n";
+        }
+        if (!t.animations.empty())
+        {
+            o << "static const TileAnimation dlTileAnimations" << id << "[] = {\n";
+            for (size_t a = 0; a < t.animations.size(); a++)
+            {
+                int period = 0;
+                for (const TileAnimationFrame &f : t.animations[a].frames)
+                    period += f.duration;
+                o << "    {" << t.animations[a].tile << ", " << t.animations[a].frames.size() << ", " << period
+                  << ", dlTileFrames" << id << "_" << a << "},\n";
+            }
+            o << "};\n";
+        }
+        // Custom data: each layer's values, then the list.
+        for (size_t d = 0; d < t.customData.size(); d++)
+        {
+            const MapCustomDataLayer &c = t.customData[d];
+            if (c.type == CustomDataType::String)
+            {
+                o << "static const char *const dlTileStrings" << id << "_" << d << "[] = {";
+                for (const std::string &s : c.strings)
+                    o << json(s).dump() << ", "; // a C string literal (JSON escapes are C's)
+            }
+            else
+            {
+                o << "static const int32_t dlTileValues" << id << "_" << d << "[] = {";
+                for (int32_t v : c.values)
+                    o << v << ", ";
+            }
+            o << "};\n";
+        }
+        if (!t.customData.empty())
+        {
+            static const char *TYPES[] = {"Int", "Bool", "Fx12", "String"};
+            o << "static const TileCustomDataLayer dlTileData" << id << "[] = {\n";
+            for (size_t d = 0; d < t.customData.size(); d++)
+            {
+                const MapCustomDataLayer &c = t.customData[d];
+                const bool text = c.type == CustomDataType::String;
+                o << "    {" << json(c.name).dump() << ", core::hashName(" << json(c.name).dump()
+                  << "), CustomDataType::" << TYPES[int(c.type)] << ", "
+                  << (text ? std::string("nullptr") : "dlTileValues" + id + "_" + std::to_string(d)) << ", "
+                  << (text ? "dlTileStrings" + id + "_" + std::to_string(d) : std::string("nullptr")) << "},\n";
+            }
+            o << "};\n";
+        }
+        o << "static TileSet dlTileSet" << i << "(\"" << t.name << "\", dlArt" << i << ", " << t.tileSize << ", "
+          << t.columns << ", " << t.tileCount;
+        if (!t.animations.empty() || !t.customData.empty())
+            o << ", " << (t.animations.empty() ? std::string("nullptr") : "dlTileAnimations" + id) << ", "
+              << t.animations.size() << ", "
+              << (t.customData.empty() ? std::string("nullptr") : "dlTileData" + id) << ", " << t.customData.size();
+        o << ");\n";
+    }
     int n = 0;
     for (const ConvertedMap &m : maps)
         for (const MapLayer &l : m.layers)

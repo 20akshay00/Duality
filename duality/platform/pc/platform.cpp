@@ -1,7 +1,7 @@
 // PC implementation of the platform interface: an SDL3 window imitating the DS.
 // Design and walkthrough: docs/pc-host.html.
 //
-//   drawing   SoftSpriteEngine (soft_sprite_engine.h) turns each DisplayState into two
+//   drawing   DisplayEmulator (display_emulator.h) turns each DisplayState into two
 //             256x192 images exactly as the DS sprite hardware would; SDL shows them
 //   input     keyboard -> buttons, left mouse button on the bottom screen -> stylus
 //   timing    one frame per 1/59.83 s from a high-resolution clock (the DS's VBlank rate)
@@ -21,7 +21,7 @@
 
 #include "duality/core/assert.h"
 #include "duality/platform/pc/scene_files.h"
-#include "duality/platform/pc/soft_sprite_engine.h"
+#include "duality/platform/pc/display_emulator.h"
 
 #include <SDL3/SDL.h>
 
@@ -39,18 +39,18 @@ void setPaused(bool paused); // audio.cpp
 
 namespace {
 
-constexpr int SCREEN_W = SoftSpriteEngine::WIDTH, SCREEN_H = SoftSpriteEngine::HEIGHT;
+constexpr int SCREEN_W = DisplayEmulator::WIDTH, SCREEN_H = DisplayEmulator::HEIGHT;
 constexpr int GAP = 8;                         // logical pixels drawn between the screens
 constexpr int VIEW_H = 2 * SCREEN_H + GAP;     // the window's logical height
 constexpr uint64_t FRAME_NS = 16'715'280;      // 1 / 59.8261 Hz, the DS refresh rate
 constexpr int DEFAULT_SCALE = 3;
 
-struct Host
+struct HostState
 {
     SDL_Window *window = nullptr;
     SDL_Renderer *renderer = nullptr;
     SDL_Texture *screens[2] = {};
-    SoftSpriteEngine engine;
+    DisplayEmulator engine;
     std::vector<uint32_t> pixels[2] = {std::vector<uint32_t>(SCREEN_W * SCREEN_H),
                                        std::vector<uint32_t>(SCREEN_W * SCREEN_H)};
     uint64_t nextFrame = 0;  // when the next frame is due (ns)
@@ -59,9 +59,9 @@ struct Host
     bool lidClosed = false;  // F3
 };
 
-Host &host()
+HostState &host()
 {
-    static Host h; // constructed on first use, after main() has started
+    static HostState h; // constructed on first use, after main() has started
     return h;
 }
 
@@ -85,25 +85,25 @@ void setScale(int scale) { SDL_SetWindowSize(host().window, SCREEN_W * scale, VI
 void drawOverlay(uint32_t *top)
 {
     constexpr uint32_t WHITE = 0xFFFFFFFFu, RED = 0xFF8C1C1Cu, GREEN = 0xFF1C6E2Eu;
-    constexpr int COLS = SoftSpriteEngine::TEXT_COLS, ROWS = SoftSpriteEngine::TEXT_ROWS;
+    constexpr int COLS = DisplayEmulator::TEXT_COLS, ROWS = DisplayEmulator::TEXT_ROWS;
 
     std::vector<std::string> errors = scene_files::errors();
     if (!errors.empty())
     {
         int row = 0;
-        SoftSpriteEngine::drawText(top, row++, 0, "SCENE FILE ERRORS - fix & save   ", WHITE, RED);
+        DisplayEmulator::drawText(top, row++, 0, "SCENE FILE ERRORS - fix & save   ", WHITE, RED);
         for (const std::string &e : errors)
             for (size_t i = 0; i < e.size() && row < ROWS; i += COLS) // wrap long messages
             {
                 std::string line = e.substr(i, COLS);
                 line.resize(COLS, ' ');
-                SoftSpriteEngine::drawText(top, row++, 0, line.c_str(), WHITE, RED);
+                DisplayEmulator::drawText(top, row++, 0, line.c_str(), WHITE, RED);
             }
         return;
     }
     std::string notice = scene_files::notice();
     if (!notice.empty())
-        SoftSpriteEngine::drawText(top, 0, 0, (" " + notice + " ").c_str(), WHITE, GREEN);
+        DisplayEmulator::drawText(top, 0, 0, (" " + notice + " ").c_str(), WHITE, GREEN);
 }
 
 // F2: collision shapes over the game, in screen pixels (PC only, like the overlay).
@@ -193,7 +193,7 @@ namespace platform {
 
 void init()
 {
-    Host &h = host();
+    HostState &h = host();
     DL_ASSERT(SDL_Init(SDL_INIT_VIDEO), "SDL_Init failed: %s", SDL_GetError());
     const std::string title = std::string(gameName) + " (duality PC host)";
     DL_ASSERT(SDL_CreateWindowAndRenderer(title.c_str(), SCREEN_W * DEFAULT_SCALE,
@@ -215,7 +215,7 @@ const ScreenLayout &screenLayout() { return LAYOUT; }
 
 void pollInput(input::RawInput &raw)
 {
-    Host &h = host();
+    HostState &h = host();
     SDL_Event event;
     while (SDL_PollEvent(&event))
     {
@@ -316,7 +316,7 @@ int frameTimePercent()
 void sleepUntilLidOpens()
 {
     // Like the DS asleep: both screens dark, no sound, nothing runs, until F3.
-    Host &h = host();
+    HostState &h = host();
     pc_audio::setPaused(true);
     while (h.lidClosed)
     {
@@ -338,7 +338,7 @@ void sleepUntilLidOpens()
 
 void present(const DisplayState &state)
 {
-    Host &h = host();
+    HostState &h = host();
     for (Screen s : {Screen::Top, Screen::Bottom})
     {
         const BgTileUpload &u = state[s].labelTiles; // label strips drawn this frame

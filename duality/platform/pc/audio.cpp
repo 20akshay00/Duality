@@ -52,10 +52,10 @@ void SDLCALL fill(void *, SDL_AudioStream *s, int additional, int)
 }
 
 // Maxmod calls from the game's thread, while the mixer isn't running.
-struct Lock
+struct AudioStreamLock
 {
-    Lock() { SDL_LockAudioStream(stream); }
-    ~Lock() { SDL_UnlockAudioStream(stream); }
+    AudioStreamLock() { SDL_LockAudioStream(stream); }
+    ~AudioStreamLock() { SDL_UnlockAudioStream(stream); }
 };
 
 } // namespace
@@ -103,7 +103,7 @@ int playEffect(int id, int volume, int rate, bool interruptible)
 {
     if (!stream)
         return 0;
-    Lock lock;
+    AudioStreamLock lock;
     mm_sound_effect sound{};
     sound.id = mm_hword(id);
     sound.rate = mm_hword(rate);
@@ -120,7 +120,7 @@ void stopEffect(int handle)
 {
     if (!stream)
         return;
-    Lock lock;
+    AudioStreamLock lock;
     mmEffectCancel(mm_sfxhand(handle));
 }
 
@@ -128,7 +128,7 @@ void startMusic(int id, bool loop)
 {
     if (!stream)
         return;
-    Lock lock;
+    AudioStreamLock lock;
     mmStart(mm_word(id), loop ? MM_PLAY_LOOP : MM_PLAY_ONCE);
 }
 
@@ -136,7 +136,7 @@ void stopMusic()
 {
     if (!stream)
         return;
-    Lock lock;
+    AudioStreamLock lock;
     mmStop();
 }
 
@@ -144,7 +144,7 @@ void setMusicVolume(int volume)
 {
     if (!stream)
         return;
-    Lock lock;
+    AudioStreamLock lock;
     mmSetModuleVolume(mm_word(volume));
 }
 
@@ -152,7 +152,7 @@ bool musicPlaying()
 {
     if (!stream)
         return false;
-    Lock lock;
+    AudioStreamLock lock;
     return mmActive();
 }
 
@@ -160,7 +160,7 @@ void startJingle(int id)
 {
     if (!stream)
         return;
-    Lock lock;
+    AudioStreamLock lock;
     mmJingleStart(mm_word(id), MM_PLAY_ONCE);
 }
 
@@ -168,7 +168,7 @@ void stopJingle()
 {
     if (!stream)
         return;
-    Lock lock;
+    AudioStreamLock lock;
     mmJingleStop();
 }
 
@@ -176,7 +176,7 @@ bool jinglePlaying()
 {
     if (!stream)
         return false;
-    Lock lock;
+    AudioStreamLock lock;
     return mmJingleActive();
 }
 

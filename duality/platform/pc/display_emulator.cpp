@@ -1,4 +1,4 @@
-#include "duality/platform/pc/soft_sprite_engine.h"
+#include "duality/platform/pc/display_emulator.h"
 
 #include "duality/core/assert.h"
 
@@ -16,7 +16,7 @@ namespace {
 #pragma GCC diagnostic pop
 } // namespace
 
-uint32_t SoftSpriteEngine::toArgb(uint16_t color)
+uint32_t DisplayEmulator::toArgb(uint16_t color)
 {
     // 5-bit channels -> 8 bits: repeat the top bits in the bottom (31 -> 255, 0 -> 0).
     auto expand = [](uint32_t c) { return (c << 3) | (c >> 2); };
@@ -26,7 +26,7 @@ uint32_t SoftSpriteEngine::toArgb(uint16_t color)
 
 // --- VRAM -----------------------------------------------------------------------------
 
-TileHandle SoftSpriteEngine::upload(Screen screen, const uint8_t *tiles, int width, int height,
+TileHandle DisplayEmulator::upload(Screen screen, const uint8_t *tiles, int width, int height,
                                     SpriteFormat format, int frames)
 {
     ScreenMemory &m = screens_[int(screen)];
@@ -42,34 +42,34 @@ TileHandle SoftSpriteEngine::upload(Screen screen, const uint8_t *tiles, int wid
     return TileHandle{first};
 }
 
-void SoftSpriteEngine::free(Screen screen, TileHandle tiles)
+void DisplayEmulator::free(Screen screen, TileHandle tiles)
 {
     const bool freed = screens_[int(screen)].blocks.free(tiles.value);
     DL_ASSERT(freed, "freeTiles: not an allocated block");
 }
 
-int SoftSpriteEngine::vramBytesUsed(Screen screen) const
+int DisplayEmulator::vramBytesUsed(Screen screen) const
 {
     return screens_[int(screen)].blocks.used() * SPRITE_BLOCK_BYTES;
 }
 
-void SoftSpriteEngine::setPalette(Screen screen, int first, const uint16_t *colors, int count)
+void DisplayEmulator::setPalette(Screen screen, int first, const uint16_t *colors, int count)
 {
     for (int i = 0; i < count && first + i < 256; i++)
         screens_[int(screen)].palette[first + i] = colors[i];
 }
 
-void SoftSpriteEngine::setExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+void DisplayEmulator::setExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
 {
     for (int i = 0; i < count && first + i < 256; i++)
         screens_[int(screen)].extPalette[palette][first + i] = colors[i];
 }
 
-void SoftSpriteEngine::setBackdrop(Screen screen, uint16_t color) { screens_[int(screen)].bgPalette[0] = color; }
+void DisplayEmulator::setBackdrop(Screen screen, uint16_t color) { screens_[int(screen)].bgPalette[0] = color; }
 
 // --- Background layers -------------------------------------------------------------------
 
-void SoftSpriteEngine::uploadBgTiles(Screen screen, BgLayer layer, int first, const uint8_t *tiles, int count)
+void DisplayEmulator::uploadBgTiles(Screen screen, BgLayer layer, int first, const uint8_t *tiles, int count)
 {
     DL_ASSERT(first >= 0 && first + count <= BG_TILES, "uploadBgTiles: tiles %d..%d out of range", first,
               first + count - 1);
@@ -77,7 +77,7 @@ void SoftSpriteEngine::uploadBgTiles(Screen screen, BgLayer layer, int first, co
                 size_t(count) * BG_TILE_BYTES);
 }
 
-void SoftSpriteEngine::setBgPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+void DisplayEmulator::setBgPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
 {
     for (int i = 0; i < count && first + i < 16; i++)
         screens_[int(screen)].bgPalette[palette * 16 + first + i] = colors[i];
@@ -85,7 +85,7 @@ void SoftSpriteEngine::setBgPalette(Screen screen, int palette, int first, const
 
 // --- Image layers ----------------------------------------------------------------------------
 
-int SoftSpriteEngine::uploadImageTiles(Screen screen, const uint8_t *tiles, int count)
+int DisplayEmulator::uploadImageTiles(Screen screen, const uint8_t *tiles, int count)
 {
     ScreenMemory &m = screens_[int(screen)];
     const int first = m.imageBlocks.allocate(count);
@@ -97,35 +97,35 @@ int SoftSpriteEngine::uploadImageTiles(Screen screen, const uint8_t *tiles, int 
     return first;
 }
 
-void SoftSpriteEngine::writeImageTiles(Screen screen, int at, const uint8_t *tiles, int count)
+void DisplayEmulator::writeImageTiles(Screen screen, int at, const uint8_t *tiles, int count)
 {
     ScreenMemory &m = screens_[int(screen)];
     std::memcpy(m.imageTiles.data() + size_t(at) * IMAGE_TILE_BYTES, tiles, size_t(count) * IMAGE_TILE_BYTES);
 }
 
-void SoftSpriteEngine::freeImageTiles(Screen screen, int first)
+void DisplayEmulator::freeImageTiles(Screen screen, int first)
 {
     const bool freed = first > 0 && screens_[int(screen)].imageBlocks.free(first);
     DL_ASSERT(freed, "freeImageTiles: not an allocated run");
 }
 
-void SoftSpriteEngine::setBgExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+void DisplayEmulator::setBgExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
 {
     for (int i = 0; i < count && first + i < 256; i++)
         screens_[int(screen)].bgExtPalette[palette & 15][first + i] = colors[i];
 }
 
-int SoftSpriteEngine::imageTilesUsed(Screen screen) const { return screens_[int(screen)].imageBlocks.used(); }
+int DisplayEmulator::imageTilesUsed(Screen screen) const { return screens_[int(screen)].imageBlocks.used(); }
 
 // --- Drawing -------------------------------------------------------------------------------
 
-void SoftSpriteEngine::render(const DisplayState &state, uint32_t *top, uint32_t *bottom) const
+void DisplayEmulator::render(const DisplayState &state, uint32_t *top, uint32_t *bottom) const
 {
     renderScreen(state[Screen::Top], screens_[0], top);
     renderScreen(state[Screen::Bottom], screens_[1], bottom);
 }
 
-void SoftSpriteEngine::renderScreen(const ScreenState &state, const ScreenMemory &memory, uint32_t *out) const
+void DisplayEmulator::renderScreen(const ScreenState &state, const ScreenMemory &memory, uint32_t *out) const
 {
     // 1. Backdrop.
     const uint32_t backdrop = toArgb(memory.bgPalette[0]);
@@ -184,7 +184,7 @@ void SoftSpriteEngine::renderScreen(const ScreenState &state, const ScreenMemory
     applyEffects(state.effects, source, out);
 }
 
-void SoftSpriteEngine::applyEffects(const ScreenEffects &e, const uint8_t *source, uint32_t *out)
+void DisplayEmulator::applyEffects(const ScreenEffects &e, const uint8_t *source, uint32_t *out)
 {
     const bool colorEffect = e.effect != ColorEffect::None && e.targets != 0 && e.level > 0;
     if (!colorEffect && e.brightness == 0)
@@ -216,7 +216,7 @@ void SoftSpriteEngine::applyEffects(const ScreenEffects &e, const uint8_t *sourc
     }
 }
 
-void SoftSpriteEngine::drawBg(const BgMap &map, const ScreenMemory &memory, int layer, const Target &t) const
+void DisplayEmulator::drawBg(const BgMap &map, const ScreenMemory &memory, int layer, const RenderTarget &t) const
 {
     const uint8_t *tiles = memory.bgTiles[layer].data();
     const uint8_t bit = uint8_t(1u << layer); // fx_target::BG0 / BG1
@@ -241,8 +241,8 @@ void SoftSpriteEngine::drawBg(const BgMap &map, const ScreenMemory &memory, int 
 
 // An image layer: screen pixel (x, y) shows pixel (x + scrollX, y + scrollY) of the
 // window of cells; 8bpp tiles from the pool, colours from an extended palette.
-void SoftSpriteEngine::drawImage(const ImageLayerState &layer, const ScreenMemory &memory, int index,
-                                 const Target &t) const
+void DisplayEmulator::drawImage(const ImageLayerState &layer, const ScreenMemory &memory, int index,
+                                 const RenderTarget &t) const
 {
     if (!layer.map)
         return;
@@ -265,8 +265,8 @@ void SoftSpriteEngine::drawImage(const ImageLayerState &layer, const ScreenMemor
         }
 }
 
-void SoftSpriteEngine::drawSprite(const OamEntry &e, const AffineMatrix *m, const ScreenMemory &memory,
-                                  const Target &t, bool *covered) const
+void DisplayEmulator::drawSprite(const OamEntry &e, const AffineMatrix *m, const ScreenMemory &memory,
+                                  const RenderTarget &t, bool *covered) const
 {
     if (!e.tiles.valid())
         return;
@@ -327,7 +327,7 @@ void SoftSpriteEngine::drawSprite(const OamEntry &e, const AffineMatrix *m, cons
 
 // --- PC-only overlay text ------------------------------------------------------------------
 
-void SoftSpriteEngine::drawText(uint32_t *image, int row, int col, const char *text, uint32_t color,
+void DisplayEmulator::drawText(uint32_t *image, int row, int col, const char *text, uint32_t color,
                                 uint32_t background)
 {
     for (; *text && col < TEXT_COLS; text++, col++)

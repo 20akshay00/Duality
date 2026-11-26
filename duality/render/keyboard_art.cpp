@@ -16,13 +16,13 @@ namespace {
 constexpr KeyFace C(char c) { return {KeyAction::Char, c, nullptr}; }
 constexpr KeyFace A(KeyAction a, const char *name) { return {a, 0, name}; }
 
-struct Units
+struct KeyPlacement
 {
-    uint8_t unit, row, width; // in units of 3 x 2 cells
+    uint8_t column, row, width; // in key units of 3 x 2 cells
 };
-constexpr Key key(Units u, KeyFace lower, KeyFace upper, KeyFace symbols)
+constexpr Key key(KeyPlacement u, KeyFace lower, KeyFace upper, KeyFace symbols)
 {
-    return {uint8_t(1 + 3 * u.unit), uint8_t(1 + 2 * u.row), uint8_t(3 * u.width), 2, {lower, upper, symbols}};
+    return {uint8_t(1 + 3 * u.column), uint8_t(1 + 2 * u.row), uint8_t(3 * u.width), 2, {lower, upper, symbols}};
 }
 
 constexpr const char *ROW1_LOWER = "qwertyuiop", *ROW1_UPPER = "QWERTYUIOP", *ROW1_SYM = "!@#$%^&*()";
@@ -170,19 +170,19 @@ void palette(Color back, Color face, Color ink, bool highlight, uint16_t out[COL
     out[EDGE - 1] = Color::rgb(2, 2, 3).value;
 }
 
-void plan(const Layout &layout, const Font &font, Plan &out)
+void plan(const Layout &layout, const Font &font, LabelTilePlan &out)
 {
     DL_ASSERT(layout.count <= MAX_KEYS, "keyboard: %d keys (at most %d)", layout.count, MAX_KEYS);
-    out = Plan{};
+    out = LabelTilePlan{};
     int next = FIRST_TEXT_TILE;
     // The labels drawn so far: a hash of the text and the key's size, to find a
     // repeat by comparing numbers (a string compare only confirms a match).
-    struct Drawn
+    struct DrawnLabel
     {
         uint32_t id;
         uint8_t page, key;
     };
-    Drawn drawn[PAGES * MAX_KEYS];
+    DrawnLabel drawn[PAGES * MAX_KEYS];
     int drawnCount = 0;
     for (int p = 0; p < PAGES; p++)
         for (int k = 0; k < layout.count; k++)
@@ -201,7 +201,7 @@ void plan(const Layout &layout, const Font &font, Plan &out)
             bool reused = false;
             for (int i = 0; i < drawnCount && !reused; i++)
             {
-                const Drawn &d = drawn[i];
+                const DrawnLabel &d = drawn[i];
                 const Key &other = layout.keys[d.key];
                 char obuf[2];
                 if (d.id == id && other.cols == key.cols && other.rows == key.rows &&
@@ -222,7 +222,7 @@ void plan(const Layout &layout, const Font &font, Plan &out)
     out.tileCount = next - 1;
 }
 
-int tileAt(const Layout &layout, const Plan &plan, int page, int col, int row)
+int tileAt(const Layout &layout, const LabelTilePlan &plan, int page, int col, int row)
 {
     const int k = keyAt(layout, col, row);
     if (k < 0)
@@ -235,7 +235,7 @@ int tileAt(const Layout &layout, const Plan &plan, int page, int col, int row)
     return FIRST_FRAME_TILE + rowKind(key, r) * 3 + columnKind(key, c);
 }
 
-void draw(const Layout &layout, const Font &font, const Plan &plan, TileSink sink, void *context)
+void draw(const Layout &layout, const Font &font, const LabelTilePlan &plan, TileSink sink, void *context)
 {
     // The shared tiles: the background, then the 9 border pieces, drawn from a 3 x 3-cell key.
     static uint8_t tiles[32 * 64]; // main RAM, not the stack (DTCM): the DS copies it to VRAM by DMA

@@ -1,0 +1,11 @@
+{
+  // The player, placed by the map (an object of class "walker"), with the camera.
+  "nodes": [
+    { "name": "walker", "type": "Walker" },
+    { "name": "sprite", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "player", "screens": "Both", "zIndex": 2 } },
+    { "name": "camera", "type": "Camera2D", "parent": ".",
+      "props": { "screens": "Both", "positionSmoothingEnabled": true, "positionSmoothingSpeed": 0.2,
+                 "limitLeft": 0, "limitTop": -64, "limitRight": 1024, "limitBottom": 384 } }
+  ]
+}

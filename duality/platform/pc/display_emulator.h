@@ -1,4 +1,4 @@
-// SoftSpriteEngine: a software copy of the parts of the DS display the engine
+// DisplayEmulator: a software copy of the parts of the DS display the engine
 // uses, so the PC host can draw exactly what the DS would. PC only.
 //
 // Per screen it keeps what the DS keeps in hardware:
@@ -20,7 +20,7 @@
 // read their pixels (screen-aligned blocks, BG1-3 and sprites), then the colour
 // effect on the pixels whose top layer is a target, then master brightness on
 // 6-bit intensities (docs/transitions.html, section 2). A window mask (iris, wipe):
-// per line two runs where only the backdrop shows and the colour effect applies.
+// per line two spans where only the backdrop shows and the colour effect applies.
 //
 // Keep this file free of SDL: platform.cpp puts the images in a window, and the
 // PC tests compile this one file of platform/pc to check pixels (tools/test.mk).
@@ -33,7 +33,7 @@
 #include <cstdint>
 #include <vector>
 
-class SoftSpriteEngine
+class DisplayEmulator
 {
 public:
     static constexpr int WIDTH = 256, HEIGHT = 192;
@@ -92,16 +92,16 @@ private:
     // While composing: each pixel's colour (out) and which layer put it there
     // (source, an fx_target bit), for the colour effect.
     static constexpr uint8_t INSIDE_MASK = 0x80; // with the source bit: inside a mask's windows
-    struct Target
+    struct RenderTarget
     {
         uint32_t *out;
         uint8_t *source;
         int mosaic; // block size, 1: none
     };
     void renderScreen(const ScreenState &state, const ScreenMemory &memory, uint32_t *out) const;
-    void drawBg(const BgMap &map, const ScreenMemory &memory, int layer, const Target &t) const;
-    void drawImage(const ImageLayerState &layer, const ScreenMemory &memory, int index, const Target &t) const;
-    void drawSprite(const OamEntry &e, const AffineMatrix *m, const ScreenMemory &memory, const Target &t,
+    void drawBg(const BgMap &map, const ScreenMemory &memory, int layer, const RenderTarget &t) const;
+    void drawImage(const ImageLayerState &layer, const ScreenMemory &memory, int index, const RenderTarget &t) const;
+    void drawSprite(const OamEntry &e, const AffineMatrix *m, const ScreenMemory &memory, const RenderTarget &t,
                     bool *covered) const;
     static void applyEffects(const ScreenEffects &e, const uint8_t *source, uint32_t *out);
 

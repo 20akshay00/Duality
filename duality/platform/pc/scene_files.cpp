@@ -2,6 +2,7 @@
 
 #include "duality/app.h"
 #include "duality/nodes/io/scene_data.h"
+#include "duality/tools/map_converter.h"
 #include "duality/tools/scene_converter.h"
 
 #include <cstdio>
@@ -9,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <system_error>
 
@@ -22,19 +24,20 @@ constexpr int CHECK_EVERY = 15;  // frames between checks (~4 per second)
 constexpr int NOTICE_FRAMES = 90; // how long "reloaded ..." stays up (~1.5 s)
 const std::string SUFFIX = ".scene.json";
 
-struct Stamp
+struct FileStamp
 {
     fs::file_time_type time{};
     uintmax_t size = 0;
-    bool operator==(const Stamp &) const = default;
+    bool operator==(const FileStamp &) const = default;
 };
 
 struct SceneFile
 {
     fs::path path;
     std::string name;
-    Stamp stamp;          // as of the last conversion
-    Stamp seen;           // as of the last check
+    bool map = false;     // a Tiled map (.tmj): its scene is made by the map converter
+    FileStamp stamp;          // as of the last conversion
+    FileStamp seen;           // as of the last check
     bool pending = false; // changed; waiting for it to stop changing
     std::vector<uint8_t> bytes;
     SceneData data{};
@@ -42,17 +45,17 @@ struct SceneFile
     std::vector<std::string> errors;
 };
 
-std::string folder;
+std::string folder, mapFolder;
 std::deque<SceneFile> files;               // deque: elements never move (the registry points at them)
 std::vector<std::vector<uint8_t>> retired; // earlier versions' bytes; see scene_files.h
 int frame = 0;
 std::string noticeText;
 int noticeUntil = 0;
 
-Stamp stampOf(const fs::path &path)
+FileStamp stampOf(const fs::path &path)
 {
     std::error_code ec; // a file being replaced can briefly be missing: no exception, just no stamp
-    Stamp s;
+    FileStamp s;
     s.time = fs::last_write_time(path, ec);
     s.size = fs::file_size(path, ec);
     return s;
@@ -64,18 +67,61 @@ bool isSceneFile(const fs::path &p)
     return f.size() > SUFFIX.size() && f.compare(f.size() - SUFFIX.size(), SUFFIX.size(), SUFFIX) == 0;
 }
 
+bool isMapFile(const fs::path &p) { return p.extension() == ".tmj"; }
+
+// A scene's source (JSON): the file's text, or the map's scene. Map problems go
+// to `errors` ("path: error: ...").
+std::optional<std::string> sourceOf(const SceneFile &f, std::vector<std::string> *errors = nullptr)
+{
+    if (f.map)
+    {
+        std::vector<MapTileSet> sets;
+        std::vector<std::string> mapErrors, warnings;
+        ConvertedMap m;
+        if (!convertMapFile(mapFolder, f.path.generic_string(), m, sets, mapErrors, warnings, /*withImages=*/false))
+        {
+            if (errors)
+                *errors = mapErrors;
+            return std::nullopt;
+        }
+        return m.sceneJson;
+    }
+    std::ifstream in(f.path, std::ios::binary);
+    if (!in)
+        return std::nullopt;
+    std::stringstream text;
+    text << in.rdbuf();
+    return text.str();
+}
+
 // Convert a file; on success, swap in the new bytes. Returns whether it succeeded.
 bool convert(SceneFile &f)
 {
-    std::ifstream in(f.path, std::ios::binary);
-    std::stringstream text;
-    text << in.rdbuf();
-    std::vector<std::string> sceneNames; // Scene properties may name any of them
+    std::vector<std::string> sceneNames; // Scene properties and instances may name any of them
     for (const SceneFile &other : files)
         sceneNames.push_back(other.name);
-    ConvertResult r = convertScene(text.str(), sceneNames);
+    const SceneSource sources = [](const std::string &name) -> std::optional<std::string> {
+        for (const SceneFile &other : files)
+            if (other.name == name)
+                return sourceOf(other);
+        return std::nullopt;
+    };
+    std::vector<std::string> mapErrors;
+    std::optional<std::string> text = sourceOf(f, &mapErrors);
+    ConvertResult r;
+    if (text)
+        r = convertScene(*text, sceneNames, {}, {}, {}, {}, sources);
+    else if (mapErrors.empty())
+        r.errors.push_back("(file): can't read it");
 
     f.errors.clear();
+    for (const std::string &e : mapErrors)
+    {
+        f.errors.push_back(e);
+        std::fprintf(stderr, "%s\n", e.c_str());
+    }
+    if (!mapErrors.empty())
+        return false;
     for (const std::string &e : r.errors)
     {
         f.errors.push_back(f.path.filename().string() + ": " + e);
@@ -125,17 +171,42 @@ SceneFile &add(const fs::path &path)
 {
     SceneFile &f = files.emplace_back();
     f.path = path;
+    f.map = isMapFile(path);
     std::string file = path.filename().string();
-    f.name = file.substr(0, file.size() - SUFFIX.size());
+    f.name = f.map ? path.stem().string() : file.substr(0, file.size() - SUFFIX.size());
     f.stamp = f.seen = stampOf(path);
     return f;
 }
 
+// Every scene again (after one changed: the others may contain it as an instance).
+void convertOthers(const SceneFile &changed)
+{
+    for (SceneFile &f : files)
+        if (&f != &changed)
+            convert(f);
+}
+
+// The files to watch: scene files in the scenes folder, maps in the maps folder.
+std::vector<fs::path> watched()
+{
+    std::vector<fs::path> paths;
+    std::error_code ec;
+    for (const fs::directory_entry &entry : fs::directory_iterator(folder, ec))
+        if (isSceneFile(entry.path()))
+            paths.push_back(entry.path());
+    if (!mapFolder.empty() && fs::is_directory(mapFolder, ec))
+        for (const fs::directory_entry &entry : fs::directory_iterator(mapFolder, ec))
+            if (isMapFile(entry.path()))
+                paths.push_back(entry.path());
+    return paths;
+}
+
 } // namespace
 
-int loadAll(const std::string &dir)
+int loadAll(const std::string &dir, const std::string &mapDir)
 {
     folder = dir;
+    mapFolder = mapDir;
     if (!fs::is_directory(dir))
     {
         std::fprintf(stderr, "%s: error: no such folder (run from the game's folder, or pass --scenes DIR)\n",
@@ -143,10 +214,9 @@ int loadAll(const std::string &dir)
         return 1;
     }
     int errors = 0;
-    // All names first: a scene's Scene properties may name any other scene.
-    for (const fs::directory_entry &entry : fs::directory_iterator(dir))
-        if (isSceneFile(entry.path()))
-            add(entry.path());
+    // All names first: a scene's Scene properties and instances may name any other scene.
+    for (const fs::path &path : watched())
+        add(path);
     for (SceneFile &f : files)
     {
         convert(f);
@@ -177,22 +247,19 @@ void poll()
     if (++frame % CHECK_EVERY != 0)
         return;
 
-    std::error_code ec;
-    for (const fs::directory_entry &entry : fs::directory_iterator(folder, ec))
+    for (const fs::path &path : watched())
     {
-        if (!isSceneFile(entry.path()))
-            continue;
         SceneFile *f = nullptr;
         for (SceneFile &existing : files)
-            if (existing.path == entry.path())
+            if (existing.path == path)
                 f = &existing;
         if (!f)
         {
-            f = &add(entry.path());
-            f->stamp = Stamp{}; // new: treat as changed
+            f = &add(path);
+            f->stamp = FileStamp{}; // new: treat as changed
         }
 
-        Stamp now = stampOf(f->path);
+        FileStamp now = stampOf(f->path);
         if (now == f->stamp && !f->pending)
             continue;
         if (!f->pending || now != f->seen)
@@ -204,7 +271,10 @@ void poll()
         f->pending = false;
         f->stamp = now;
         if (convert(*f))
+        {
+            convertOthers(*f);
             applied(*f);
+        }
     }
 }
 
@@ -215,7 +285,10 @@ void reloadCurrent()
         {
             f.stamp = stampOf(f.path);
             if (convert(f))
+            {
+                convertOthers(f);
                 applied(f);
+            }
             return;
         }
 }

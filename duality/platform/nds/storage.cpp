@@ -27,14 +27,14 @@ int state_ = 0; // 0: not mounted yet; 1: available; -1: unavailable
 // A folder that may already exist.
 bool makeDir(const char *path) { return mkdir(path, 0777) == 0 || errno == EEXIST; }
 
-struct Path
+struct FilePath
 {
     char text[128];
 };
 
-Path pathOf(const char *name)
+FilePath pathOf(const char *name)
 {
-    Path p;
+    FilePath p;
     std::snprintf(p.text, sizeof p.text, "%s%s", dir_, name);
     return p;
 }
