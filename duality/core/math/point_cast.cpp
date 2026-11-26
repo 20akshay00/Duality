@@ -1,4 +1,4 @@
-#include "duality/core/math/sweep.h"
+#include "duality/core/math/point_cast.h"
 
 #include "duality/core/assert.h"
 #include "duality/core/math/intrinsics.h"
@@ -38,7 +38,7 @@ Vector2 unit(int64_t x, int64_t y) { return Vector2{fx12::fromRaw(int32_t(x)), f
 // The ray `m + s * d` (m relative to a circle's centre, fine units) against the
 // circle of radius r, from outside: the first s in [0, limit] (fx12) at which it
 // touches. A standard quadratic: |m + s d|^2 = r^2.
-bool sweepCircle(int64_t mx, int64_t my, int64_t dx, int64_t dy, int64_t r, int32_t limit, int32_t &s)
+bool castPointCircle(int64_t mx, int64_t my, int64_t dx, int64_t dy, int64_t r, int32_t limit, int32_t &s)
 {
     const int64_t a = dx * dx + dy * dy, b = mx * dx + my * dy, c = mx * mx + my * my - r * r;
     if (a == 0 || b >= 0) // not moving, or moving away from the centre
@@ -60,14 +60,14 @@ bool sweepCircle(int64_t mx, int64_t my, int64_t dx, int64_t dy, int64_t r, int3
 
 } // namespace
 
-bool sweepPoint(Vector2 from, Vector2 motion, const RoundedBox &box, SweepHit &hit, StartInside start)
+bool castPoint(Vector2 from, Vector2 motion, const RoundedBox &box, CastHit &hit, StartInside start)
 {
     const int64_t qx = int64_t(from.x.raw()) - box.centre.x.raw(), qy = int64_t(from.y.raw()) - box.centre.y.raw();
     const int64_t dx = motion.x.raw(), dy = motion.y.raw();
     const int64_t hx = box.half.x.raw(), hy = box.half.y.raw(), r = box.radius.raw();
     const int64_t Hx = hx + r, Hy = hy + r; // the box around the whole shape
-    DL_ASSERT(absv(dx) <= 512 * ONE && absv(dy) <= 512 * ONE, "sweep: a motion over 512 px in one step");
-    DL_ASSERT(r <= 256 * ONE, "sweep: a radius over 256 px");
+    DL_ASSERT(absv(dx) <= 512 * ONE && absv(dy) <= 512 * ONE, "point cast: a motion over 512 px in one step");
+    DL_ASSERT(r <= 256 * ONE, "point cast: a radius over 256 px");
 
     // 1. The outer box, by slabs: the times the point is within |x| <= Hx and |y| <= Hy.
     ExactTime enter{-1, 1}, exit{2, 1}; // "always" for a motionless axis inside its slab
@@ -111,7 +111,7 @@ bool sweepPoint(Vector2 from, Vector2 motion, const RoundedBox &box, SweepHit &h
         }
         const int64_t kx = sgn(ex) * hx, ky = sgn(ey) * hy; // the corner's circle
         int32_t s;
-        if (!sweepCircle((ex - kx) >> FINE, (ey - ky) >> FINE, dx >> FINE, dy >> FINE, r >> FINE, ONE - t, s))
+        if (!castPointCircle((ex - kx) >> FINE, (ey - ky) >> FINE, dx >> FINE, dy >> FINE, r >> FINE, ONE - t, s))
             return false; // through the corner square, past the quarter circle
         const int32_t total = t + s;
         hit.t = fx12::fromRaw(total);
@@ -140,7 +140,7 @@ bool sweepPoint(Vector2 from, Vector2 motion, const RoundedBox &box, SweepHit &h
         if ((vx >> FINE) * (vx >> FINE) + (vy >> FINE) * (vy >> FINE) > (r >> FINE) * (r >> FINE))
         {
             int32_t s; // outside the shape: the corner circle from here
-            if (!sweepCircle(vx >> FINE, vy >> FINE, dx >> FINE, dy >> FINE, r >> FINE, ONE, s))
+            if (!castPointCircle(vx >> FINE, vy >> FINE, dx >> FINE, dy >> FINE, r >> FINE, ONE, s))
                 return false;
             hit.t = fx12::fromRaw(s);
             hit.normal = unit(qx + ((dx * s) >> 12) - kx, qy + ((dy * s) >> 12) - ky);
@@ -173,7 +173,7 @@ fx12 halfPlaneGap(Vector2 centre, fx12 extent, const HalfPlane &plane)
     return fx12::fromRaw(int32_t(s - extent.raw()));
 }
 
-bool sweepHalfPlane(Vector2 from, Vector2 motion, fx12 extent, const HalfPlane &plane, SweepHit &hit, StartInside start)
+bool castPointHalfPlane(Vector2 from, Vector2 motion, fx12 extent, const HalfPlane &plane, CastHit &hit, StartInside start)
 {
     // The gap along the normal, and how fast the motion closes it: contact when
     // gap + t * closing = 0.
@@ -197,148 +197,16 @@ bool sweepHalfPlane(Vector2 from, Vector2 motion, fx12 extent, const HalfPlane &
     return true;
 }
 
-// --- Convex polygons ---------------------------------------------------------------------
-
-namespace {
-
-// Twice the signed area, in raw fx12 squared (64 bits: points within +-2^19 px... in
-// practice a few hundred px, so the products stay far below 2^62).
-int64_t doubleArea(const Vector2 *p, int n)
-{
-    int64_t a = 0;
-    for (int i = 0; i < n; i++)
-    {
-        const Vector2 &u = p[i], &v = p[(i + 1) % n];
-        a += int64_t(u.x.raw()) * v.y.raw() - int64_t(v.x.raw()) * u.y.raw();
-    }
-    return a;
-}
-
-int64_t crossRaw(Vector2 a, Vector2 b) { return int64_t(a.x.raw()) * b.y.raw() - int64_t(a.y.raw()) * b.x.raw(); }
-
-// A face of a polygon grown by a radius, for the sweep: the plane n.x = n.a + r, and
-// the segment a..b of the polygon it belongs to (a == b: a capsule's end cap).
-struct GrownFace
-{
-    Vector2 normal; // outward, unit
-    Vector2 a, b;
-};
-
-// The faces of a polygon (2 points: the capsule's two sides and two end caps).
-int facesOf(const Vector2 *p, int n, GrownFace *out)
-{
-    if (n == 2)
-    {
-        const Vector2 along = (p[1] - p[0]).normalized();
-        const Vector2 side{along.y, -along.x};
-        out[0] = {side, p[0], p[1]};
-        out[1] = {-side, p[1], p[0]};
-        out[2] = {along, p[1], p[1]};
-        out[3] = {-along, p[0], p[0]};
-        return 4;
-    }
-    for (int i = 0; i < n; i++)
-    {
-        const Vector2 a = p[i], b = p[(i + 1) % n], e = b - a;
-        out[i] = {Vector2{e.y, -e.x}.normalized(), a, b};
-    }
-    return n;
-}
-
-// n . (p - a), raw fx12.
-int64_t along(Vector2 n, Vector2 p, Vector2 a)
-{
-    return (int64_t(n.x.raw()) * (int64_t(p.x.raw()) - a.x.raw()) + int64_t(n.y.raw()) * (int64_t(p.y.raw()) - a.y.raw())) >> 12;
-}
-
-// Where p falls along a face's segment: -1 before a, 0 on it, 1 past b.
-int segmentSide(const GrownFace &f, Vector2 p)
-{
-    const int64_t ex = int64_t(f.b.x.raw()) - f.a.x.raw(), ey = int64_t(f.b.y.raw()) - f.a.y.raw();
-    const int64_t s = ex * (int64_t(p.x.raw()) - f.a.x.raw()) + ey * (int64_t(p.y.raw()) - f.a.y.raw());
-    if (s < 0)
-        return -1;
-    return s > ex * ex + ey * ey ? 1 : 0;
-}
-
-} // namespace
-
-bool orientPolygon(Vector2 *points, int count)
-{
-    for (int i = 0; i < count; i++)
-        for (int j = 0; j < i; j++)
-            if (points[i] == points[j])
-                return false;
-    if (count < 3)
-        return true;
-    if (doubleArea(points, count) < 0)
-        for (int i = 0, j = count - 1; i < j; i++, j--)
-        {
-            const Vector2 t = points[i];
-            points[i] = points[j];
-            points[j] = t;
-        }
-    // Convex: every corner turns the same way (straight corners allowed).
-    for (int i = 0; i < count; i++)
-    {
-        const Vector2 a = points[i], b = points[(i + 1) % count], c = points[(i + 2) % count];
-        if (crossRaw(b - a, c - b) < 0)
-            return false;
-    }
-    return doubleArea(points, count) > 0;
-}
-
-int minkowskiSum(const Vector2 *a, int countA, const Vector2 *b, int countB, Vector2 *out)
-{
-    // A point: the other shape moved there.
-    if (countA == 1 || countB == 1)
-    {
-        const Vector2 *poly = countA == 1 ? b : a, shift = countA == 1 ? a[0] : b[0];
-        const int n = countA == 1 ? countB : countA;
-        for (int i = 0; i < n; i++)
-            out[i] = poly[i] + shift;
-        return n;
-    }
-    // Both start at their lowest point (least y, then least x); their edges are then
-    // merged in order of direction (the standard algorithm for convex polygons).
-    auto lowest = [](const Vector2 *p, int n) {
-        int k = 0;
-        for (int i = 1; i < n; i++)
-            if (p[i].y < p[k].y || (p[i].y == p[k].y && p[i].x < p[k].x))
-                k = i;
-        return k;
-    };
-    const int ia = lowest(a, countA), ib = lowest(b, countB);
-    int i = 0, j = 0, n = 0;
-    while (i < countA || j < countB)
-    {
-        const Vector2 pa = a[(ia + i) % countA], pb = b[(ib + j) % countB];
-        if (n == 0 || !(out[n - 1] == pa + pb))
-            out[n++] = pa + pb;
-        const Vector2 ea = a[(ia + i + 1) % countA] - pa, eb = b[(ib + j + 1) % countB] - pb;
-        const int64_t turn = crossRaw(ea, eb);
-        if (j == countB || (i < countA && turn > 0))
-            i++;
-        else if (i == countA || turn < 0)
-            j++;
-        else
-            i++, j++; // parallel edges: one longer edge
-    }
-    if (n > 1 && out[n - 1] == out[0])
-        n--;
-    return n;
-}
-
-bool sweepPointPolygon(Vector2 from, Vector2 motion, const Vector2 *points, int count, fx12 radius, SweepHit &hit,
+bool castPointPolygon(Vector2 from, Vector2 motion, const Vector2 *points, int count, fx12 radius, CastHit &hit,
                        StartInside start)
 {
     if (count == 1)
-        return sweepPoint(from, motion, RoundedBox{points[0], {}, radius}, hit, start);
-    DL_ASSERT(count >= 2 && count <= MAX_SUM_POINTS, "sweep: a polygon of %d points", count);
+        return castPoint(from, motion, RoundedBox{points[0], {}, radius}, hit, start);
+    DL_ASSERT(count >= 2 && count <= MAX_SUM_POINTS, "point cast: a polygon of %d points", count);
     const int64_t dx = motion.x.raw(), dy = motion.y.raw(), r = radius.raw();
-    DL_ASSERT(absv(dx) <= 512 * ONE && absv(dy) <= 512 * ONE, "sweep: a motion over 512 px in one step");
-    GrownFace faces[MAX_SUM_POINTS + 2];
-    const int nf = facesOf(points, count, faces);
+    DL_ASSERT(absv(dx) <= 512 * ONE && absv(dy) <= 512 * ONE, "point cast: a motion over 512 px in one step");
+    GrownFace faces[MAX_GROWN_FACES];
+    const int nf = grownFaces(points, count, faces);
 
     // 1. Clip the path to every face's half-plane (Cyrus-Beck): inside face i while
     //    gap_i + t * rate_i <= 0, gap_i being the distance outside the grown face.
@@ -348,7 +216,7 @@ bool sweepPointPolygon(Vector2 from, Vector2 motion, const Vector2 *points, int 
     bool outside = false;
     for (int f = 0; f < nf; f++)
     {
-        const int64_t gap = along(faces[f].normal, from, faces[f].a) - r;
+        const int64_t gap = edgeDistanceRaw(faces[f], from) - r;
         const int64_t rate = (int64_t(faces[f].normal.x.raw()) * dx + int64_t(faces[f].normal.y.raw()) * dy) >> 12;
         if (gap > deepestGap)
             deepestGap = gap, deepest = f;
@@ -389,7 +257,7 @@ bool sweepPointPolygon(Vector2 from, Vector2 motion, const Vector2 *points, int 
         const Vector2 at{fx12::fromRaw(int32_t(from.x.raw() + ((dx * t) >> 12))),
                          fx12::fromRaw(int32_t(from.y.raw() + ((dy * t) >> 12)))};
         const GrownFace &f = faces[enterFace];
-        const int side = segmentSide(f, at);
+        const int side = positionAlongEdge(f, at);
         if (r == 0 || side == 0)
         {
             hit.t = fx12::fromRaw(t);
@@ -400,7 +268,7 @@ bool sweepPointPolygon(Vector2 from, Vector2 motion, const Vector2 *points, int 
         const Vector2 corner = side < 0 ? f.a : f.b;
         const int64_t ex = int64_t(at.x.raw()) - corner.x.raw(), ey = int64_t(at.y.raw()) - corner.y.raw();
         int32_t s;
-        if (!sweepCircle(ex >> FINE, ey >> FINE, dx >> FINE, dy >> FINE, r >> FINE, ONE - t, s))
+        if (!castPointCircle(ex >> FINE, ey >> FINE, dx >> FINE, dy >> FINE, r >> FINE, ONE - t, s))
             return false;
         const int32_t total = t + s;
         hit.t = fx12::fromRaw(total);
@@ -413,7 +281,7 @@ bool sweepPointPolygon(Vector2 from, Vector2 motion, const Vector2 *points, int 
     // 2b. Starting inside every grown face: inside the shape if within the nearest
     //     face's band, or within the radius of the corner beyond it.
     const GrownFace &f = faces[deepest];
-    const int side = segmentSide(f, from);
+    const int side = positionAlongEdge(f, from);
     Vector2 normal = f.normal;
     int64_t depth = -deepestGap;
     if (side != 0 && r > 0)
@@ -424,7 +292,7 @@ bool sweepPointPolygon(Vector2 from, Vector2 motion, const Vector2 *points, int 
         if (d2 > (r >> FINE) * (r >> FINE))
         {
             int32_t s; // outside the shape, in the corner: the corner's circle from here
-            if (!sweepCircle(vx >> FINE, vy >> FINE, dx >> FINE, dy >> FINE, r >> FINE, ONE, s))
+            if (!castPointCircle(vx >> FINE, vy >> FINE, dx >> FINE, dy >> FINE, r >> FINE, ONE, s))
                 return false;
             hit.t = fx12::fromRaw(s);
             hit.normal = unit(int64_t(from.x.raw()) + ((dx * s) >> 12) - corner.x.raw(),
@@ -444,34 +312,4 @@ bool sweepPointPolygon(Vector2 from, Vector2 motion, const Vector2 *points, int 
     hit.normal = normal;
     hit.depth = fx12::fromRaw(int32_t(depth < 0 ? 0 : depth));
     return true;
-}
-
-bool polygonContains(Vector2 p, const Vector2 *points, int count, fx12 radius)
-{
-    const int64_t r = radius.raw();
-    if (count == 1)
-    {
-        const int64_t vx = (int64_t(p.x.raw()) - points[0].x.raw()) >> FINE,
-                      vy = (int64_t(p.y.raw()) - points[0].y.raw()) >> FINE;
-        return vx * vx + vy * vy < (r >> FINE) * (r >> FINE);
-    }
-    GrownFace faces[MAX_SUM_POINTS + 2];
-    const int nf = facesOf(points, count, faces);
-    int deepest = 0;
-    int64_t deepestGap = INT64_MIN;
-    for (int f = 0; f < nf; f++)
-    {
-        const int64_t gap = along(faces[f].normal, p, faces[f].a) - r;
-        if (gap >= 0)
-            return false;
-        if (gap > deepestGap)
-            deepestGap = gap, deepest = f;
-    }
-    const GrownFace &f = faces[deepest];
-    const int side = segmentSide(f, p);
-    if (side == 0 || r == 0)
-        return true;
-    const Vector2 corner = side < 0 ? f.a : f.b;
-    const int64_t vx = (int64_t(p.x.raw()) - corner.x.raw()) >> FINE, vy = (int64_t(p.y.raw()) - corner.y.raw()) >> FINE;
-    return vx * vx + vy * vy < (r >> FINE) * (r >> FINE);
 }

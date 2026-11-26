@@ -4,7 +4,7 @@
 //     { "name": "ground", "type": "TileMapLayer",
 //       "props": { "map": "level1/ground", "layer": "Back", "screens": "Top" } }
 //
-// `map` is a TileMapData (render/tile_map.h): the cells, and the tile set they come
+// `map` is a TileMapData (render/tile_map_data.h): the cells, and the tile set they come
 // from. Maps made in Tiled become scenes with one TileMapLayer per layer (13c).
 // The position is the map's top-left corner in world pixels, as Background2D's;
 // rotation and scale are ignored. A layer of the screen shows one image: this
@@ -24,7 +24,7 @@
 #pragma once
 
 #include "duality/nodes/2d/background2d.h" // ImageLayer, Screens
-#include "duality/render/tile_map.h"
+#include "duality/render/tile_map_data.h"
 
 // A cell's coordinates in a map (Godot's Vector2i for map coordinates).
 struct MapCell

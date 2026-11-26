@@ -5,7 +5,7 @@
 #include "duality/core/hash.h"
 #include "duality/render/font.h"
 #include "duality/render/texture.h"
-#include "duality/render/tile_map.h"
+#include "duality/render/tile_map_data.h"
 #include "duality/nodes/io/scene_format.h"
 
 #include <bit>

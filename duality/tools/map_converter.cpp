@@ -1,10 +1,10 @@
 #include "duality/tools/map_converter.h"
 
-#include "duality/render/tile_map.h"
+#include "duality/render/tile_map_data.h"
 
 #include "third_party/nlohmann/json.hpp"
 
-#include "duality/core/math/sweep.h"
+#include "duality/core/math/point_cast.h"
 #include "duality/nodes/object/registry.h"
 
 #include <algorithm>
@@ -677,7 +677,7 @@ std::string mapsToCpp(const std::vector<MapTileSet> &tileSets, const std::vector
     std::ostringstream o;
     o << artToCpp(images); // dlArt0.. are the tile sets' images, in order
     o << "\n// Tile sets and map layers (docs/tilemaps.html), from the maps folder.\n"
-         "#include \"duality/core/hash.h\"\n#include \"duality/render/tile_map.h\"\n";
+         "#include \"duality/core/hash.h\"\n#include \"duality/render/tile_map_data.h\"\n";
     for (size_t i = 0; i < tileSets.size(); i++)
     {
         const MapTileSet &t = tileSets[i];

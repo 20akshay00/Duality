@@ -1,5 +1,6 @@
-// Camera2D, CanvasLayer, Parallax2D: what part of the world each screen shows
-// (docs/tilemaps.html, section 3).
+// Camera2D: what part of the world each screen shows (docs/tilemaps.html,
+// section 3). What doesn't scroll, or scrolls slower: CanvasLayer
+// (canvas_layer.h) and Parallax2D (parallax2d.h).
 //
 // Without a camera a screen shows the fixed layout: world y 0..192 on the top
 // screen, 256..448 on the bottom one (ScreenLayout). A Camera2D moves that view:
@@ -73,19 +74,4 @@ private:
 
     Vector2 dragged_, smoothed_, center_;
     bool fresh_ = true;
-};
-
-// Its descendants are in screen space: no camera moves them.
-class CanvasLayer : public Node
-{
-    DL_NODE(CanvasLayer, Node)
-};
-
-// Its descendants scroll at scrollScale times the camera's scroll.
-class Parallax2D : public Node2D
-{
-    DL_NODE(Parallax2D, Node2D)
-
-public:
-    Vector2 scrollScale{1, 1};
 };

@@ -2,6 +2,8 @@
 // smoothing, offset), CanvasLayer and Parallax2D, through the renderer.
 
 #include "duality/nodes/2d/camera2d.h"
+#include "duality/nodes/2d/canvas_layer.h"
+#include "duality/nodes/2d/parallax2d.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/texture.h"

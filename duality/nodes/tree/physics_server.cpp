@@ -1,7 +1,8 @@
 #include "duality/nodes/tree/physics_server.h"
 
 #include "duality/core/assert.h"
-#include "duality/core/math/sweep.h"
+#include "duality/core/math/point_cast.h"
+#include "duality/nodes/2d/area2d.h"
 #include "duality/nodes/2d/physics_body2d.h"
 
 #include <algorithm>
@@ -159,10 +160,10 @@ namespace {
 
 using WorldShape = CollisionObject2D::WorldShape;
 
-// What a query sweeps against, as sweep.h knows it: an axis-aligned rounded box
+// What a query casts against, as point_cast.h knows it: an axis-aligned rounded box
 // (circles and unrotated rectangles: the fast path), or a convex polygon grown by a
 // radius; and whether it is one-way.
-struct SweepTarget
+struct CastTarget
 {
     bool box = true;
     RoundedBox rounded;                       // box
@@ -173,9 +174,9 @@ struct SweepTarget
     Vector2 up;
 };
 
-SweepTarget targetOf(const WorldShape &w, CollisionShape kind)
+CastTarget targetOf(const WorldShape &w, CollisionShape kind)
 {
-    SweepTarget t;
+    CastTarget t;
     t.oneWay = w.oneWay;
     t.up = w.up;
     if (w.pointCount)
@@ -188,9 +189,9 @@ SweepTarget targetOf(const WorldShape &w, CollisionShape kind)
     return t;
 }
 
-SweepTarget targetOf(const TileShapeInWorld &s)
+CastTarget targetOf(const TileShapeInWorld &s)
 {
-    SweepTarget t;
+    CastTarget t;
     t.oneWay = s.oneWay;
     t.up = s.up;
     if (s.box)
@@ -214,16 +215,16 @@ SweepTarget targetOf(const TileShapeInWorld &s)
 
 // A one-way shape blocks a motion onto its open side, from outside (or from less
 // than ONE_WAY_MARGIN inside: a body resting on it).
-bool oneWayBlocks(const SweepHit &hit, Vector2 motion, Vector2 up)
+bool oneWayBlocks(const CastHit &hit, Vector2 motion, Vector2 up)
 {
     return hit.normal.dot(up) > 0 && motion.dot(up) < 0 &&
            (hit.t > 0 || hit.depth <= CollisionObject2D::ONE_WAY_MARGIN);
 }
 
-// The target grown by the moving shape (sweep.h): the moving shape's centre then
+// The target grown by the moving shape (point_cast.h): the moving shape's centre then
 // touches it exactly when the shapes touch. A ray is a moving point.
-bool sweepTarget(Vector2 from, Vector2 motion, const SweepTarget &target, const WorldShape *mover,
-                 CollisionShape moverKind, SweepHit &hit, StartInside start)
+bool castAgainstTarget(Vector2 from, Vector2 motion, const CastTarget &target, const WorldShape *mover,
+                 CollisionShape moverKind, CastHit &hit, StartInside start)
 {
     bool touched;
     if (target.box && (!mover || !mover->pointCount))
@@ -233,12 +234,12 @@ bool sweepTarget(Vector2 from, Vector2 motion, const SweepTarget &target, const 
             grown.half += mover->half;
         else if (mover)
             grown.radius += mover->radius;
-        touched = sweepPoint(from, motion, grown, hit, start);
+        touched = castPoint(from, motion, grown, hit, start);
     }
     else
     {
         // The general case: the target's polygon plus the mover's, negated, around
-        // the mover's centre (sweep.h).
+        // the mover's centre (point_cast.h).
         Vector2 targetPoints[MAX_POLYGON_POINTS], moverPoints[MAX_POLYGON_POINTS], sum[MAX_SUM_POINTS];
         int nt;
         fx12 rt;
@@ -277,22 +278,22 @@ bool sweepTarget(Vector2 from, Vector2 motion, const SweepTarget &target, const 
                 moverPoints[i] = mover->centre - moverPoints[i];
         }
         const int n = minkowskiSum(targetPoints, nt, moverPoints, nm, sum);
-        touched = sweepPointPolygon(from, motion, sum, n, rt + rm, hit, start);
+        touched = castPointPolygon(from, motion, sum, n, rt + rm, hit, start);
     }
     return touched && (!target.oneWay || oneWayBlocks(hit, motion, target.up));
 }
 
-// Sweep against one object: a convex shape, or a world boundary.
-bool sweepAgainst(Vector2 from, Vector2 motion, const WorldShape &target, CollisionShape targetKind,
-                  const WorldShape *mover, CollisionShape moverKind, SweepHit &hit, StartInside start)
+// Cast against one object: a convex shape, or a world boundary.
+bool castAgainst(Vector2 from, Vector2 motion, const WorldShape &target, CollisionShape targetKind,
+                  const WorldShape *mover, CollisionShape moverKind, CastHit &hit, StartInside start)
 {
     if (targetKind == CollisionShape::WorldBoundary)
     {
         const fx12 reach = mover ? CollisionObject2D::extentAlong(*mover, moverKind, target.up) : fx12(0);
-        return sweepHalfPlane(from, motion, reach, {target.centre, target.up}, hit, start) &&
+        return castPointHalfPlane(from, motion, reach, {target.centre, target.up}, hit, start) &&
                (!target.oneWay || oneWayBlocks(hit, motion, target.up));
     }
-    return sweepTarget(from, motion, targetOf(target, targetKind), mover, moverKind, hit, start);
+    return castAgainstTarget(from, motion, targetOf(target, targetKind), mover, moverKind, hit, start);
 }
 
 // Can a box moving from `from` by `motion` with half extent `e` reach the target's
@@ -388,7 +389,7 @@ TileShapeInWorld PhysicsServer::tileShapeInWorld(const TileMapLayer &layer, MapC
     return w;
 }
 
-void PhysicsServer::sweepTiles(Vector2 from, Vector2 motion, Vector2 extent, const WorldShape *mover,
+void PhysicsServer::castAgainstTiles(Vector2 from, Vector2 motion, Vector2 extent, const WorldShape *mover,
                                CollisionShape moverKind, int mask, StartInside start, PhysicsHit &best) const
 {
     const Vector2 lo{std::min(from.x, from.x + motion.x) - extent.x, std::min(from.y, from.y + motion.y) - extent.y};
@@ -409,8 +410,8 @@ void PhysicsServer::sweepTiles(Vector2 from, Vector2 motion, Vector2 extent, con
                 const int n = tileShapes(layer, {x, y}, shapes);
                 for (int k = 0; k < n; k++)
                 {
-                    SweepHit hit;
-                    if (!sweepTarget(from, motion, targetOf(tileShapeInWorld(layer, {x, y}, shapes[k])), mover,
+                    CastHit hit;
+                    if (!castAgainstTarget(from, motion, targetOf(tileShapeInWorld(layer, {x, y}, shapes[k])), mover,
                                      moverKind, hit, start))
                         continue;
                     if (!best || hit.t < best.t)
@@ -436,14 +437,14 @@ PhysicsHit PhysicsServer::raycast(const RayQuery &q) const
             continue;
         if (!mayReach(q.from, motion, {}, o->world_, o->shape))
             continue;
-        SweepHit hit;
-        if (!sweepAgainst(q.from, motion, o->world_, o->shape, nullptr, o->shape, hit, start))
+        CastHit hit;
+        if (!castAgainst(q.from, motion, o->world_, o->shape, nullptr, o->shape, hit, start))
             continue;
         if (!best || hit.t < best.t)
             best = {o, {}, hit.t, q.from + motion * hit.t, hit.normal};
     }
     if (q.bodies)
-        sweepTiles(q.from, motion, {}, nullptr, CollisionShape::Circle, q.mask, start, best);
+        castAgainstTiles(q.from, motion, {}, nullptr, CollisionShape::Circle, q.mask, start, best);
     return best;
 }
 
@@ -459,12 +460,12 @@ PhysicsHit PhysicsServer::castShape(const WorldShape &shape, CollisionShape kind
             continue;
         if (!mayReach(shape.centre, motion, e, o->world_, o->shape))
             continue;
-        SweepHit hit;
-        if (!sweepAgainst(shape.centre, motion, o->world_, o->shape, &shape, kind, hit, StartInside::Block))
+        CastHit hit;
+        if (!castAgainst(shape.centre, motion, o->world_, o->shape, &shape, kind, hit, StartInside::Block))
             continue;
         if (!best || hit.t < best.t)
             best = {o, {}, hit.t, shape.centre + motion * hit.t, hit.normal};
     }
-    sweepTiles(shape.centre, motion, e, &shape, kind, mask, StartInside::Block, best);
+    castAgainstTiles(shape.centre, motion, e, &shape, kind, mask, StartInside::Block, best);
     return best;
 }

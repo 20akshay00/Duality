@@ -83,7 +83,7 @@ enum class PropType : uint8_t
     Color,    // a Color (rgb15), written "#rrggbb" in scene files
     Font,     // a const Font*, written by font name in scene files
     Sound,    // a const SoundEntry* (duality/audio/audio.h), written by sound name in scene files
-    TileMap,  // a const TileMapData* (render/tile_map.h), written by name ("level1/ground")
+    TileMap,  // a const TileMapData* (render/tile_map_data.h), written by name ("level1/ground")
 };
 
 // The part of NodeRef<T> (node_ref.h) the registry needs: the path it stores.

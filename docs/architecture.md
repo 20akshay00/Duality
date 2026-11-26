@@ -1148,7 +1148,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   only predict the DS bit for bit in fixed point. Their core, a constraint solver (stacking,
   joints), is what we wouldn't use. Platformers, top-down games and brick-breakers need only
   static and kinematic bodies.
-- **One primitive** (`core/math/sweep.*`): `sweepPoint(from, motion, RoundedBox, hit)`, a point
+- **One primitive** (`core/math/point_cast.*` and `core/math/convex_polygon.*`): `castPoint(from, motion, RoundedBox, hit)`, a point
   moving against an axis-aligned box grown by a radius. Moving shape A against shape B is A's
   centre against B grown by A (the Minkowski sum), and for circles and axis-aligned rectangles
   that is always a rounded box. The method:
@@ -1198,7 +1198,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - **World boundaries** (asked for after 12 was built): `CollisionShape::WorldBoundary`, Godot's
   `WorldBoundaryShape2D`. It is the infinite line through the node, with its normal being the
   node's up turned by its global rotation (the one shape rotation affects). A half-plane test
-  is `gap = n·(c − p) − extent`, swept by `sweepHalfPlane`. Two boundaries never collide, and a
+  is `gap = n·(c − p) − extent`, swept by `castPointHalfPlane`. Two boundaries never collide, and a
   boundary can't be moved. Slopes under 45° are floors. 261 tests.
 - **Later:** rotated rectangles (separating axes: a second primitive); tile-map collision as a
   grid lookup when `TileMap` exists; pushing; stopping on slopes.
@@ -1270,7 +1270,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     layer at z 5 that the walker (z 1) passes behind. Checked on DS (melonDS) and PC.
   - 270 PC tests.
 - **Built 13c, parts 1-2:**
-  - `render/tile_map.*`: `TileSet` (a background texture of square tiles, 8/16/32 px; a tile
+  - `render/tile_set.*`, `render/tile_map_data.*`: `TileSet` (a background texture of square tiles, 8/16/32 px; a tile
     is a block of its cells) and `TileMapData` (cells as `tile_cell`: tile + 1, flip x/y bits
     14/15), both found by name. A new property type `TileMap` names one in scenes.
   - `TileMapLayer` (`nodes/2d/tile_map_layer.*`): an image layer like Background2D (the
@@ -1320,10 +1320,10 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     (with the camera) and `coin` scenes (a `value` per coin from Tiled); the water animates;
     the HUD shows the `kind` of the tile under the walker. Checked on DS and PC. 283 PC tests.
 - **Built 13d** (docs/physics.html, section 9):
-  - `core/math/sweep`: convex polygons grown by a radius (1-8 points; circle, capsule,
-    polygon): `orientPolygon`, `minkowskiSum` (edge merge), `sweepPointPolygon` (Cyrus-Beck
+  - `core/math/point_cast`: convex polygons grown by a radius (1-8 points; circle, capsule,
+    polygon): `orientPolygon`, `minkowskiSum` (edge merge), `castPointPolygon` (Cyrus-Beck
     clipping against the grown faces, corners as circles, exact fraction times; ties go to the
-    face the motion runs into less), `polygonContains`. `SweepHit::depth` (for one-way).
+    face the motion runs into less), `polygonContains`. `CastHit::depth` (for one-way).
     Touching: a face met edge-on with no motion across it isn't entered (no catching on tile
     seams); a motion goes "into" a surface only beyond 1/512 px (the rounded 45-degree normal
     otherwise stopped slides dead).
@@ -1343,6 +1343,14 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - Platformer: the walker is a `CharacterBody2D` (circle r 7, snap 4, run, variable jump),
     coins are `Area2D`s it collects; the level has 45-degree slopes (flipped going down) and
     one-way planks. Checked on DS and PC. 297 PC tests.
+- **Files split by class** (after 13d): `nodes/2d/area2d.*` -> `collision_object2d.*` (the base,
+  shapes) + `area2d.*`; `camera2d.*` -> `camera2d.*`, `canvas_layer.*`, `parallax2d.*`;
+  `physics_body2d.*` -> `physics_body2d.*` (base, `KinematicCollision2D`), `static_body2d.*`,
+  `character_body2d.*`; `render/tile_map.*` -> `tile_set.*` + `tile_map_data.*`;
+  `core/math/sweep.*` -> `point_cast.*` (`castPoint`, `castPointPolygon`, `castPointHalfPlane`,
+  `CastHit`: where a moving point first touches a shape) + `convex_polygon.*` (orientation,
+  Minkowski sums, containment, grown faces). Rule: a file holds one class (or one module whose
+  types belong together), named for what it holds.
 
 ## Rules that keep a 3DS port possible
 

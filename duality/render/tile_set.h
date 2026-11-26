@@ -1,14 +1,9 @@
-// Tile sets and tile map data (docs/tilemaps.html, section 4): what a
-// TileMapLayer (nodes/2d/tile_map_layer.h) draws.
+// TileSet: an image of square tiles (8, 16 or 32 pixels), as a background texture
+// (its distinct 8x8 hardware tiles once each, and a map of cells); a tile is a block
+// of cells in that map. What a TileMapData (tile_map_data.h) refers to by number.
+// docs/tilemaps.html, section 4.
 //
-//   TileSet      an image of square tiles (8, 16 or 32 pixels), as a background
-//                texture (its distinct 8x8 hardware tiles once each, and a map of
-//                cells); a tile is a block of cells in that map.
-//   TileMapData  a grid of cells: which tile of a tile set each one shows, and
-//                whether it is flipped. Read-only (in ROM); made by the map
-//                converter from Tiled maps (13c), or in code (tests).
-//
-// A tile set may also have (from Tiled's tile set editor):
+// A tile set may also have (from Tiled's tile set editor), in its TileSetTables:
 //   animations   a tile shows other tiles in turn, each for some frames. Every
 //                cell with that tile animates; the renderer swaps the tile a
 //                cell shows (TileSet::shownTile), the graphics stay as they are.
@@ -18,8 +13,7 @@
 //                grown by a radius, some one-way; a TileMapLayer's tiles block
 //                bodies with them (13d; nodes/tree/physics_server.h).
 //
-// Both are found by name, like textures: scene files name a map's layers
-// ("level1/ground"), the loader looks them up.
+// Found by name, like textures.
 
 #pragma once
 
@@ -27,17 +21,6 @@
 #include "duality/render/texture.h"
 
 #include <cstdint>
-
-// A cell of a TileMapData: 0 is empty; otherwise the tile's number + 1 in bits 0-13,
-// and the flips.
-namespace tile_cell {
-constexpr uint16_t FLIP_X = 1u << 14, FLIP_Y = 1u << 15, TILE_MASK = 0x3FFF;
-constexpr uint16_t make(int tile, bool flipX = false, bool flipY = false)
-{
-    return uint16_t((tile + 1) | (flipX ? FLIP_X : 0) | (flipY ? FLIP_Y : 0));
-}
-constexpr int tile(uint16_t cell) { return int(cell & TILE_MASK) - 1; } // -1: empty
-} // namespace tile_cell
 
 // One frame of a tile's animation: the tile shown, and for how long (in 1/60 s ticks).
 struct TileAnimationFrame
@@ -74,7 +57,7 @@ struct TileCustomDataLayer
 };
 
 // One collision shape of a tile, in 1/16 px from the tile's top-left corner: a convex
-// polygon of 1 to 8 points in the positive sense (core/math/sweep.h) grown by
+// polygon of 1 to 8 points in the positive sense (core/math/point_cast.h) grown by
 // `radius` (a rectangle: 4 points; a circle: 1 point and its radius).
 struct TileCollisionShape
 {
@@ -178,34 +161,4 @@ private:
 
     const TileSet *tileSet_ = nullptr;
     int tile_ = -1;
-};
-
-class TileMapData
-{
-public:
-    // `cells`: width x height of tile_cell values, row by row; must outlive this.
-    TileMapData(const char *name, const TileSet &tileSet, int width, int height, const uint16_t *cells);
-    TileMapData(const TileMapData &) = delete;
-    TileMapData &operator=(const TileMapData &) = delete;
-    ~TileMapData();
-
-    static const TileMapData *find(uint32_t id);
-    static const TileMapData *find(const char *name);
-
-    const char *name() const { return name_; }
-    const TileSet &tileSet() const { return *tileSet_; }
-    int width() const { return width_; }   // in tiles
-    int height() const { return height_; }
-    uint16_t cell(int x, int y) const // 0 (empty) outside the map
-    {
-        return x >= 0 && y >= 0 && x < width_ && y < height_ ? cells_[y * width_ + x] : 0;
-    }
-
-private:
-    const char *name_;
-    uint32_t id_;
-    const TileSet *tileSet_;
-    int width_, height_;
-    const uint16_t *cells_;
-    TileMapData *next_ = nullptr;
 };

@@ -600,7 +600,7 @@ const uint32_t id = get<uint32_t>(in + at);   // at need not be a multiple of 4`
     code: `struct TileSetTables { const TileAnimation *animations = nullptr; int animationCount = 0; /* ... */
                        const TileCollisionShape *shapes = nullptr; const uint16_t *firstShape = nullptr; };
 TileSet set("tiles", image, 16, 4, 12, TileSetTables{.shapes = SHAPES, .firstShape = FIRST_SHAPE});`,
-    where: ["duality/render/tile_map.h", "duality/tools/map_converter.cpp", "tests/nodes/2d/test_tile_collision.cpp"] },
+    where: ["duality/render/tile_set.h", "duality/tools/map_converter.cpp", "tests/nodes/2d/test_tile_collision.cpp"] },
   { name: "std::optional", since: "C++17", cat: "Types and syntax",
     summary: "From <optional>: a value or nothing, without a pointer or a sentinel. std::nullopt is the nothing; `if (x)` asks whether there is a value, `*x` takes it. Used where 'not found' is a normal answer, such as looking up another scene's source by name. (PC tools only: the DS code uses pointers or result enums.)",
     julia: "Like Union{T, Nothing}: `something(x)` / `x === nothing` are has_value() / !x.",
@@ -727,7 +727,7 @@ void quit() { app::tree().unload(); SDL_Quit(); std::exit(0); }  // unload while
     summary: "If both branches of `?:` are lvalues of the same type, the whole expression is an lvalue and can be assigned to. In linked lists this picks 'the previous node's next pointer, or the list head when there is no previous node' in one line.",
     code: `(o.prev_ ? o.prev_->next_ : first_) = o.next_;   // unlink o
 (last_ ? last_->next_ : first_) = &o;            // append o`,
-    where: ["duality/nodes/2d/area2d.cpp", "duality/nodes/object/signal.cpp"] },
+    where: ["duality/nodes/tree/physics_server.cpp", "duality/nodes/object/signal.cpp"] },
   { name: "Immediately invoked lambda", since: "C++11", cat: "Types and syntax",
     summary: "A lambda called on the spot, `[] { ... }()`: a block of statements that produces one value, usable where only an expression fits, such as the initializer of a static variable (which then runs the block exactly once).",
     code: `static TestScene scene("pool_shot", [] {

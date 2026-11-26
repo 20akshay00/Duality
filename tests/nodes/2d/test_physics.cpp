@@ -1,7 +1,10 @@
 // Tests for physics bodies and queries: moveAndCollide, moveAndSlide (floors and
 // walls), bounce, raycasts and RayCast2D, Area2D's body signals, layers.
 
+#include "duality/nodes/2d/area2d.h"
 #include "duality/nodes/2d/physics_body2d.h"
+#include "duality/nodes/2d/character_body2d.h"
+#include "duality/nodes/2d/static_body2d.h"
 #include "duality/nodes/2d/ray_cast2d.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "tests/check.h"

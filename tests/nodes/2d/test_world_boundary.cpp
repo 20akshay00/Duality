@@ -1,8 +1,11 @@
-// Tests for the world boundary shape (an infinite line, solid beyond it): sweeps
+// Tests for the world boundary shape (an infinite line, solid beyond it): casts
 // worked out by hand, slopes as floors or walls, rays, overlaps, and its rules.
 
-#include "duality/core/math/sweep.h"
+#include "duality/core/math/point_cast.h"
+#include "duality/nodes/2d/area2d.h"
 #include "duality/nodes/2d/physics_body2d.h"
+#include "duality/nodes/2d/character_body2d.h"
+#include "duality/nodes/2d/static_body2d.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "tests/check.h"
 
@@ -22,19 +25,19 @@ void boundary(CollisionObject2D &o, Vector2 at, int rotation)
 
 } // namespace
 
-TEST(half_plane_sweeps)
+TEST(half_plane_casts)
 {
     // A floor through (0, 100), normal up. A circle of radius 4 falling from (0, 0)
     // touches it when its centre is at 96: t = 96 / 200.
     const HalfPlane floor{{0, 100}, {0, -1}};
-    SweepHit hit;
-    CHECK(sweepHalfPlane({0, 0}, {0, 200}, 4, floor, hit));
+    CastHit hit;
+    CHECK(castPointHalfPlane({0, 0}, {0, 200}, 4, floor, hit));
     CHECK(near(hit.t, fx12::fromRaw(1966), 2) && hit.normal == (Vector2{0, -1})); // 0.48 * 4096 = 1966.1
-    CHECK(!sweepHalfPlane({0, 0}, {0, 50}, 4, floor, hit));  // stops short
-    CHECK(!sweepHalfPlane({0, 0}, {0, -50}, 4, floor, hit)); // moves away
-    CHECK(!sweepHalfPlane({0, 96}, {30, 0}, 4, floor, hit)); // resting on it, moving along: free
-    CHECK(sweepHalfPlane({0, 96}, {30, 1}, 4, floor, hit) && hit.t == 0);
-    CHECK(!sweepHalfPlane({0, 98}, {0, 5}, 4, floor, hit, StartInside::Ignore));
+    CHECK(!castPointHalfPlane({0, 0}, {0, 50}, 4, floor, hit));  // stops short
+    CHECK(!castPointHalfPlane({0, 0}, {0, -50}, 4, floor, hit)); // moves away
+    CHECK(!castPointHalfPlane({0, 96}, {30, 0}, 4, floor, hit)); // resting on it, moving along: free
+    CHECK(castPointHalfPlane({0, 96}, {30, 1}, 4, floor, hit) && hit.t == 0);
+    CHECK(!castPointHalfPlane({0, 98}, {0, 5}, 4, floor, hit, StartInside::Ignore));
 }
 
 TEST(boundary_follows_rotation_and_stops_shapes)

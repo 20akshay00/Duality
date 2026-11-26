@@ -90,7 +90,8 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
 - **The console is `os::`** (`platform/os.h`): clock, the owner's name / language / colour,
   `setSleepOnLid`. The lid is the engine's: nodes get `onPaused()` / `onResumed()`, and the
   engine sleeps between frames (never call libnds's sleep functions).
-- **Solid things are physics bodies** (`nodes/2d/physics_body2d.h`, docs/physics.html):
+- **Solid things are physics bodies** (`nodes/2d/physics_body2d.h`, `static_body2d.h`,
+  `character_body2d.h`; docs/physics.html):
   `StaticBody2D` for walls, `CharacterBody2D` moved with `moveAndCollide` / `moveAndSlide`
   (velocity in pixels per frame); `Area2D` only detects. Queries (raycasts) go through
   `tree()->physics()` or a `RayCast2D`. Our own fixed-point code, no physics engine. Shapes

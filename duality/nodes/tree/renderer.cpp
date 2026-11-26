@@ -7,11 +7,13 @@
 #include "duality/render/screen_effects.h"
 #include "duality/nodes/2d/background2d.h"
 #include "duality/nodes/2d/camera2d.h"
+#include "duality/nodes/2d/canvas_layer.h"
+#include "duality/nodes/2d/parallax2d.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/nodes/2d/label.h"
 #include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/2d/tile_map_layer.h"
-#include "duality/render/tile_map.h"
+#include "duality/render/tile_map_data.h"
 #include "duality/nodes/gui/keyboard.h"
 
 #include <initializer_list>

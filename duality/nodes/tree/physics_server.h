@@ -23,7 +23,7 @@
 
 #pragma once
 
-#include "duality/nodes/2d/area2d.h"
+#include "duality/nodes/2d/collision_object2d.h"
 #include "duality/nodes/2d/tile_map_layer.h"
 
 #include <cstdint>
@@ -145,6 +145,6 @@ private:
 
     // The tiles' nearest hit for a point (mover nullptr) or a shape moving from
     // `from` by `motion`, its bounding half size `extent`; improves `best`.
-    void sweepTiles(Vector2 from, Vector2 motion, Vector2 extent, const CollisionObject2D::WorldShape *mover,
+    void castAgainstTiles(Vector2 from, Vector2 motion, Vector2 extent, const CollisionObject2D::WorldShape *mover,
                     CollisionShape moverKind, int mask, StartInside start, PhysicsHit &best) const;
 };

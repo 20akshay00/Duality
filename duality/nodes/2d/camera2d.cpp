@@ -22,8 +22,6 @@ DL_TYPE(Camera2D,
         DL_FIELD(positionSmoothingEnabled),
         DL_FIELD(positionSmoothingSpeed));
 
-DL_TYPE(CanvasLayer);
-DL_TYPE(Parallax2D, DL_FIELD(scrollScale));
 
 void Camera2D::engineEnterTree()
 {

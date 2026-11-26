@@ -1,20 +1,15 @@
-#include "duality/render/tile_map.h"
+#include "duality/render/tile_set.h"
 
 #include "duality/core/assert.h"
 #include "duality/core/hash.h"
 
 namespace {
 
-// The lists of everything constructed, by name (globals, like textures). Each is a
-// function-local static, valid before any static constructor uses it.
+// Every TileSet constructed, by name (globals, like textures): a function-local
+// static, valid before any static constructor uses it.
 TileSet *&tileSets()
 {
     static TileSet *first = nullptr;
-    return first;
-}
-TileMapData *&tileMaps()
-{
-    static TileMapData *first = nullptr;
     return first;
 }
 
@@ -174,32 +169,3 @@ const char *TileData::customString(const char *name) const
               tileSet_->name(), name, typeName(d->type));
     return tile_ >= 0 && tile_ < tileSet_->tileCount() && d->strings ? d->strings[tile_] : "";
 }
-
-// --- TileMapData ---------------------------------------------------------------------------
-
-TileMapData::TileMapData(const char *name, const TileSet &tileSet, int width, int height, const uint16_t *cells)
-    : name_(name), id_(core::hashName(name)), tileSet_(&tileSet), width_(width), height_(height), cells_(cells)
-{
-    next_ = tileMaps();
-    tileMaps() = this;
-}
-
-TileMapData::~TileMapData()
-{
-    for (TileMapData **p = &tileMaps(); *p; p = &(*p)->next_)
-        if (*p == this)
-        {
-            *p = next_;
-            return;
-        }
-}
-
-const TileMapData *TileMapData::find(uint32_t id)
-{
-    for (const TileMapData *m = tileMaps(); m; m = m->next_)
-        if (m->id_ == id)
-            return m;
-    return nullptr;
-}
-
-const TileMapData *TileMapData::find(const char *name) { return find(core::hashName(name)); }

@@ -3,10 +3,10 @@
 // blocked; code moves it.
 //
 //   PhysicsBody2D      moveAndCollide(motion): move until touching a body, report it
-//    |- StaticBody2D       walls, floors, bricks: never moves by itself
+//    |- StaticBody2D       walls, floors, bricks: never moves by itself (static_body2d.h)
 //    '- CharacterBody2D    velocity + moveAndSlide(): slide along what it touches;
 //                          isOnFloor() / isOnWall() / isOnCeiling(); stays put
-//                          on slopes and follows them down (13d)
+//                          on slopes and follows them down (character_body2d.h)
 //
 // A bouncing ball is a CharacterBody2D (or any body) whose code reflects its
 // velocity on a collision:
@@ -28,7 +28,7 @@
 
 #pragma once
 
-#include "duality/nodes/2d/area2d.h"
+#include "duality/nodes/2d/collision_object2d.h"
 #include "duality/nodes/2d/tile_map_layer.h"
 
 // What a move ran into (Godot's KinematicCollision2D). Empty (false) if nothing.
@@ -53,48 +53,4 @@ public:
     // Move by `motion` (world pixels, under 512 px) until touching a body on `mask`.
     // testOnly: report, but don't move.
     KinematicCollision2D moveAndCollide(Vector2 motion, bool testOnly = false);
-};
-
-class StaticBody2D : public PhysicsBody2D
-{
-    DL_NODE(StaticBody2D, PhysicsBody2D)
-};
-
-class CharacterBody2D : public PhysicsBody2D
-{
-    DL_NODE(CharacterBody2D, PhysicsBody2D)
-
-public:
-    static constexpr int MAX_SLIDES = 4;
-
-    Vector2 velocity;            // pixels per frame
-    Vector2 upDirection{0, -1};  // what "floor" means: a surface whose normal points this way
-    int floorMaxAngle = 4096; // binary radians (32768 = full turn): 45 degrees; steeper is a wall
-    // Standing on a slope with a velocity straight down (gravity alone), don't slide
-    // down it: the velocity is cancelled instead (Godot's floor_stop_on_slope).
-    bool floorStopOnSlope = true;
-    // On the floor last frame and not now, without moving up: look this far down for
-    // floor and move onto it (Godot's floor_snap_length): follows slopes and steps
-    // down instead of leaving them. 0: off.
-    fx12 floorSnapLength = 1;
-
-    // Move by velocity; on contact, slide: the rest of the motion and the velocity
-    // lose their part into the surface, and it moves again (at most MAX_SLIDES
-    // times). True if it touched anything.
-    bool moveAndSlide();
-
-    bool isOnFloor() const { return onFloor_; }
-    bool isOnWall() const { return onWall_; }
-    bool isOnCeiling() const { return onCeiling_; }
-    Vector2 floorNormal() const { return floorNormal_; }
-
-    // The contacts of the last moveAndSlide().
-    int slideCollisionCount() const { return slideCount_; }
-    const KinematicCollision2D &slideCollision(int i) const;
-
-private:
-    bool onFloor_ = false, onWall_ = false, onCeiling_ = false;
-    Vector2 floorNormal_;
-    KinematicCollision2D slides_[MAX_SLIDES];
-    int slideCount_ = 0;
 };

@@ -17,6 +17,8 @@
 #include "duality/core/input/input.h"
 #include "duality/nodes/2d/label.h"
 #include "duality/nodes/2d/physics_body2d.h"
+#include "duality/nodes/2d/character_body2d.h"
+#include "duality/nodes/2d/static_body2d.h"
 #include "duality/nodes/2d/ray_cast2d.h"
 #include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/object/node_ref.h"

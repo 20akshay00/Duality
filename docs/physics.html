@@ -65,7 +65,7 @@ Bricks example on DS and PC. Not planned: <code>RigidBody2D</code>. <b>13d, buil
   <a href="#kinds">1. Bodies, not a physics engine</a>
   <a href="#idea">2. One question, one primitive</a>
   <a href="#sim">3. Try it</a>
-  <a href="#sweep">4. The rounded-box sweep</a>
+  <a href="#sweep">4. Casting a point at a rounded box</a>
   <a href="#moves">5. moveAndCollide, moveAndSlide, bounce</a>
   <a href="#server">6. The PhysicsServer and RayCast2D</a>
   <a href="#bricks">7. Bricks</a>
@@ -100,7 +100,7 @@ rounded corners.</p>
 <tr><td>rectangle g</td><td>circle R</td><td>half size g, radius R</td></tr>
 <tr><td>a point (a ray)</td><td>either</td><td>B itself</td></tr>
 </table>
-<p>So one function, a point moving against a rounded box (<code>sweepPoint</code>, <code>core/math/sweep.h</code>),
+<p>So one function, a point moving against a rounded box (<code>castPoint</code>, <code>core/math/point_cast.h</code>),
 answers raycasts, moving shapes and contact normals. Because it tests the whole path, a fast ball can't pass
 through a thin wall between two frames (no tunnelling).</p>
 
@@ -130,7 +130,7 @@ through a thin wall between two frames (no tunnelling).</p>
 </div>
 </div>
 
-<h2 id="sweep">4. The rounded-box sweep</h2>
+<h2 id="sweep">4. Casting a point at a rounded box</h2>
 <p>The point is <code>q + t·d</code>, 0 ≤ t ≤ 1, relative to the box's centre; the box has half size <code>h</code>
 and corner radius <code>r</code>; <code>H = h + r</code> is the box around the whole shape.</p>
 <ol>
@@ -228,8 +228,9 @@ for (int bounces = 0; bounces &lt; 3 &amp;&amp; motion != Vector2{}; bounces++)
 <li>Tile maps: only the cells under a move's bounding box are tested (section 9). Areas don't detect tiles yet.</li>
 </ul>
 <p class="small">Tests for boundaries: <code>tests/nodes/2d/test_world_boundary.cpp</code>.
-Code: <code>core/math/sweep.*</code>, <code>nodes/tree/physics_server.*</code>,
-<code>nodes/2d/physics_body2d.*</code>, <code>nodes/2d/ray_cast2d.*</code>; tests in <code>tests/core/test_sweep.cpp</code>
+Code: <code>core/math/point_cast.*` and `core/math/convex_polygon.*</code>, <code>nodes/tree/physics_server.*</code>,
+<code>nodes/2d/collision_object2d.*</code>, <code>nodes/2d/physics_body2d.*</code>, <code>nodes/2d/static_body2d.*</code>,
+<code>nodes/2d/character_body2d.*</code>, <code>nodes/2d/ray_cast2d.*</code>, <code>core/math/convex_polygon.*</code>; tests in <code>tests/core/test_point_cast.cpp</code>
 and <code>tests/nodes/2d/test_physics.cpp</code>. Architecture: <a href="architecture.md">architecture.md</a>, "Phase 12".</p>
 
 <h2 id="convex">9. Convex shapes, one-way, tiles (13d)</h2>
@@ -240,12 +241,12 @@ box of section 4 is the special case kept as the fast path (unrotated rectangles
 <b>Minkowski sum</b> of B's points and A's points (relative to A's centre, negated), radii added. For two convex
 polygons the sum is a convex polygon of at most n<sub>A</sub> + n<sub>B</sub> points, made by merging their edges in
 order of direction (<code>minkowskiSum</code>). Then the point is swept against the sum grown by the radius
-(<code>sweepPointPolygon</code>):</p>
+(<code>castPointPolygon</code>):</p>
 <ol>
 <li><b>Clip the path to every face</b> pushed out by the radius (the Cyrus-Beck method; for a box these are its
   slabs): the latest entry is the contact, with that face's normal. Times are kept as exact fractions.</li>
 <li>If the entry point is beyond the end of the face's edge, it is in a <b>corner</b>, which is a circle of the
-  radius: the circle sweep of section 4 finishes it.</li>
+  radius: the circle cast of section 4 finishes it.</li>
 <li><b>Starting inside</b>: blocked only moving further in, with the nearest face's (or corner's) normal and the depth.</li>
 </ol>
 <p><b>Two lessons from the platformer.</b> A box sliding along a floor of tiles must not catch on the seams between
@@ -256,7 +257,7 @@ between bodies for the same reason). On a tie between two faces (a corner met ex
 the motion runs into less wins, so a body climbs instead of stopping.</p>
 <p><b>One-way</b> (<code>oneWay</code>, Godot's <code>one_way_collision</code>): a shape blocks a motion only onto the side its
 "up" faces, from outside. A body less than 1 px inside (<code>ONE_WAY_MARGIN</code>, resting on it) is held; deeper (jumping up
-through it) passes. The sweep reports the depth for this.</p>
+through it) passes. The cast reports the depth for this.</p>
 <p><b>Tiles</b>: a <code>TileMapLayer</code> registers with the server; its tile set carries each tile's shapes (Tiled's
 tile collision editor; flipped cells flip them). A query computes the cells its bounding box sweeps over and tests
 only those shapes, so a level of thousands of tiles costs a few cells per move. A hit's collider is the layer, and
@@ -266,13 +267,13 @@ alone) on touching floor, so a character standing on a slope stays; <code>floorS
 the floor last frame down onto floor within that distance, so it follows a slope down instead of leaving it. A
 platformer keeps only one frame of gravity in its velocity while on the floor, or the speed gained running up a
 slope carries it off the top like a ramp.</p>
-<p class="small">Tests: <code>tests/core/test_sweep.cpp</code> (polygons, worked by hand),
+<p class="small">Tests: <code>tests/core/test_point_cast.cpp</code> (polygons, worked by hand),
 <code>tests/nodes/2d/test_tile_collision.cpp</code> (tiles, flips, one-way, slopes, rotated rectangles, capsules).</p>
 </main>
 
 <script>
-// The sweep in doubles (the engine's is fixed point; same steps).
-function sweep(q, d, h, r) {
+// The point cast in doubles (the engine's is fixed point; same steps).
+function castPoint(q, d, h, r) {
   const H = [h[0] + r, h[1] + r];
   let enter = -Infinity, exit = Infinity, enterAxis = 0;
   for (let a = 0; a < 2; a++) {
@@ -353,7 +354,7 @@ function draw() {
   ctx.fillStyle = muted; ctx.fill();
   moverShape(A, mv, mv + "44");
   const q = [A[0] - T.c[0], A[1] - T.c[1]], d = [B[0] - A[0], B[1] - A[1]];
-  const res = sweep(q, d, gh, grr);
+  const res = castPoint(q, d, gh, grr);
   let text = "";
   if (res && res.corner) {
     ctx.beginPath(); ctx.arc(T.c[0] + res.corner[0], T.c[1] + res.corner[1], 3, 0, 7); ctx.fillStyle = gr; ctx.fill();

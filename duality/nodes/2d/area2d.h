@@ -1,136 +1,16 @@
-// Collision objects: CollisionObject2D (shape, layer, mask) and Area2D (reports
-// what enters and leaves it). They are registered with the tree's PhysicsServer
-// (nodes/tree/physics_server.h), which runs the overlap pass once per frame and
-// answers queries (raycasts, moving shapes). Walkthroughs:
+// Area2D: a collision object that detects what enters and leaves it, as in Godot
+// (it blocks nothing). The overlap pass (nodes/tree/physics_server.h) tells it, each
+// frame, about the areas and bodies on a layer in its mask:
+//
+//     areaEntered / areaExited (Area2D &)     bodyEntered / bodyExited (PhysicsBody2D &)
+//
+// Its shape, layer and mask: collision_object2d.h. Walkthroughs:
 // docs/spawning-signals-collision.html, section 4; docs/physics.html.
-//
-//   Node2D
-//    '- CollisionObject2D   shape, layer, mask; registered with the server
-//        |- Area2D          detects: areaEntered / areaExited, bodyEntered / bodyExited
-//        '- PhysicsBody2D   blocks and is blocked (physics_body2d.h):
-//            |- StaticBody2D       walls, floors, bricks
-//            '- CharacterBody2D    moved by code: moveAndCollide / moveAndSlide
-//
-// Shapes, centred on the node (its global position, rotation and scale apply):
-//   Circle         radius (scaled by the larger scale)
-//   Rect           halfSize; turned with the node (a rotated one is a polygon inside)
-//   Capsule        radius and height (Godot's CapsuleShape2D: upright, `height` from
-//                  end to end), turned with the node
-//   Polygon        a convex polygon of up to 8 points (setPolygon, in code: scene
-//                  files can't list points yet); a slope, a ramp
-//   WorldBoundary  Godot's WorldBoundaryShape2D: the infinite line through the node,
-//                  everything beyond it solid. Its normal is the node's "up" (0, -1)
-//                  turned by its global rotation: a floor as it is, a left wall
-//                  turned 90 degrees, a slope in between. Two boundaries never
-//                  collide, and a body whose shape is one can't be moved.
-// All but the boundary are convex polygons grown by a radius inside (core/math/sweep.h).
-//
-// One-way (Godot's one_way_collision): `oneWay` blocks only motions that arrive
-// against the side facing the node's "up" from outside: a platform to jump through
-// from below and land on. A body that starts more than ONE_WAY_MARGIN inside passes.
-//
-// Who is told: A gets areaEntered(B) when A.mask & B.layer is non-zero, as in
-// Godot. Each side decides for itself.
 
 #pragma once
 
-#include "duality/core/math/sweep.h"
-#include "duality/nodes/2d/node2d.h"
+#include "duality/nodes/2d/collision_object2d.h"
 #include "duality/nodes/object/signal.h"
-
-#include <cstdint>
-
-enum class CollisionShape : uint8_t
-{
-    Circle,
-    Rect,
-    WorldBoundary, // an infinite line through the node, solid beyond it (see below)
-    Capsule,
-    Polygon,
-};
-
-DL_ENUM(CollisionShape,
-        DL_ENUM_VALUE(CollisionShape, Circle),
-        DL_ENUM_VALUE(CollisionShape, Rect),
-        DL_ENUM_VALUE(CollisionShape, WorldBoundary),
-        DL_ENUM_VALUE(CollisionShape, Capsule),
-        DL_ENUM_VALUE(CollisionShape, Polygon))
-
-class PhysicsServer;
-class PhysicsBody2D;
-
-class CollisionObject2D : public Node2D
-{
-    DL_NODE(CollisionObject2D, Node2D)
-
-public:
-    ~CollisionObject2D() override; // destroyed while registered: unregisters, telling no one
-
-    static constexpr fx12 ONE_WAY_MARGIN = 1; // px: deeper inside a one-way shape, a body passes
-
-    CollisionShape shape = CollisionShape::Circle;
-    fx12 radius = 8;     // circle, capsule
-    Vector2 halfSize{8, 8}; // rectangle: half its width and height
-    fx12 height = 32;    // capsule: from end to end
-    int layer = 1;       // the layers this object is on (bits)
-    int mask = 0;        // the layers it detects (bits)
-    bool oneWay = false; // blocks only from the side its "up" faces
-
-    // A Polygon's points, in the node's space (convex; either order). Panics if they
-    // aren't convex or there are more than MAX_POLYGON_POINTS.
-    void setPolygon(const Vector2 *points, int count);
-    int polygonCount() const { return polygonCount_; }
-    const Vector2 *polygon() const { return polygon_; }
-
-    // Do the shapes overlap? Uses the global transforms as of the last propagate()
-    // (so for nodes in a tree; a node outside one has no global transform).
-    bool overlaps(const CollisionObject2D &other) const;
-
-    // The shape in world space, as of the last overlap pass or the object's own last
-    // move (moveAndCollide), whichever came later.
-    struct WorldShape
-    {
-        Vector2 centre;
-        fx12 radius;
-        Vector2 half;
-        Vector2 up;     // the node's "up" in the world: a world boundary's normal, a one-way shape's open side
-        Vector2 points[MAX_POLYGON_POINTS]; // a polygon outline (Polygon, Capsule, a rotated Rect), positive sense
-        uint8_t pointCount = 0;             // 0: Circle / unrotated Rect (centre, radius, half)
-        bool oneWay = false;
-    };
-    const WorldShape &worldShape() const { return world_; }
-    const CollisionObject2D *nextInWorld() const { return next_; }
-
-protected:
-    void engineEnterTree() override;
-    void engineExitTree() override;
-
-    bool detects_ = false; // only detectors (Area2D) are told about overlaps
-
-private:
-    friend class PhysicsServer;
-    friend class PhysicsBody2D;
-    WorldShape computeWorldShape() const; // where it is now (parentTransform() * position)
-    static bool test(const WorldShape &a, CollisionShape shapeA, const WorldShape &b, CollisionShape shapeB);
-
-public:
-    // How far a shape reaches along the unit vector n from its centre.
-    static fx12 extentAlong(const WorldShape &w, CollisionShape kind, Vector2 n);
-    // Its half size around its centre (an axis-aligned bound).
-    static Vector2 boundsHalf(const WorldShape &w, CollisionShape kind);
-    // The shape as a convex polygon grown by a radius (sweep.h): its points in the
-    // world (a circle: its centre; a rectangle: its corners). Returns the count.
-    static int outline(const WorldShape &w, CollisionShape kind, Vector2 *points, fx12 &radius);
-
-private:
-
-    Vector2 polygon_[MAX_POLYGON_POINTS];
-    uint8_t polygonCount_ = 0;
-    PhysicsServer *registeredIn_ = nullptr;
-    CollisionObject2D *prev_ = nullptr, *next_ = nullptr; // the world's list, in registration order
-    uint32_t serial_ = 0;                                  // registration order
-    WorldShape world_{};
-};
 
 class Area2D : public CollisionObject2D
 {
