@@ -741,6 +741,17 @@ uint32_t ticks() { return uint32_t(duration_cast<nanoseconds>(steady_clock::now(
     code: `std::set<std::string> roots = instanceRootPaths(file, sources);
 roots == std::set<std::string>{"level", "level/objects/coin1"}`,
     where: ["editor/document/instance_paths.h"] },
+  { name: "final", since: "C++11", cat: "Classes",
+    summary: "On a virtual function: no derived class may override it again. On a class: no class may derive from it. The editor's TreeEditCommand implements apply() and revert() once (a snapshot of the scene, then change(); revert restores the snapshot) and marks them final, so a command built on it can only write change() and can't break undo by overriding the snapshot.",
+    code: `class TreeEditCommand : public SceneCommand
+{
+public:
+    void apply(SceneFile &file) final { nodesBefore_ = file.nodes; change(file); }
+    void revert(SceneFile &file) final { file.nodes = nodesBefore_; }
+protected:
+    virtual void change(SceneFile &file) = 0; // what each command writes
+};`,
+    where: ["editor/document/tree_edit_command.h"] },
   { name: "Function pointers and type erasure", since: "C++98", cat: "Types and syntax",
     summary: "A function pointer can be reinterpret_cast to another function pointer type and back; the round trip gives the original, which can then be called (calling it through the wrong type is undefined). A signal's records store every handler as `void (*)()`; Signal<Args...>::emit casts back to `void (*)(Node *, Args...)`, the type it was created with. This is how one non-template list holds handlers of any signature, without std::function or the heap.",
     code: `using Call = void (*)(Node *, Args...);

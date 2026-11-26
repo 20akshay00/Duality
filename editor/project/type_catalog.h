@@ -1,0 +1,67 @@
+// TypeCatalog: every node type the open game has, engine and game, as the editor
+// shows them (docs/editor-plan.md, sections 5.3 and 5.5): bases, properties with their
+// types and defaults, signals, methods, enums, and their docs.
+//
+// Read from the game's build/registry.json and build/docs.json (dlscene writes both).
+// A game that hasn't been built yet has neither: the catalog then holds the engine's
+// types (this program's own registry) with the docs read from the engine's sources, so
+// the editor still works, without the game's own types.
+
+#pragma once
+
+#include "third_party/nlohmann/json.hpp"
+
+#include <map>
+#include <string>
+#include <vector>
+
+struct CatalogMember
+{
+    std::string name;
+    std::string type;          // properties: "int", "fx12", "Vector2", an enum's name ...; signals / methods: "(args)"
+    nlohmann::ordered_json defaultValue; // properties: as a scene file says it
+    std::string summary, details;
+};
+
+struct CatalogType
+{
+    std::string name, base;     // base: "" for Node
+    bool constructible = false; // false: an abstract base (CollisionObject2D), shown as a heading
+    bool game = false;          // declared by the game (not the engine)
+    std::string summary, details;
+    std::vector<CatalogMember> properties, signals, methods; // its own, not inherited
+};
+
+struct CatalogEnum
+{
+    std::string name;
+    std::vector<std::string> values;
+    std::string summary;
+    std::vector<std::string> valueSummaries;
+};
+
+class TypeCatalog
+{
+public:
+    // registry.json and docs.json texts ("" for none). False, with a message, if the
+    // registry isn't one; docs that aren't readable are skipped quietly.
+    bool load(const std::string &registryJson, const std::string &docsJson, std::string &error);
+
+    const CatalogType *find(const std::string &name) const;
+    const CatalogEnum *findEnum(const std::string &name) const;
+    const std::vector<CatalogType> &types() const { return types_; } // sorted by name
+    bool isA(const std::string &type, const std::string &base) const; // itself or a descendant
+    // The chain from Node down to `type` (base first), for grouping properties as Godot does.
+    std::vector<const CatalogType *> chain(const std::string &type) const;
+    std::vector<const CatalogType *> childrenOf(const std::string &base) const; // direct, sorted
+    // Marks the types `isEngine` doesn't claim as the game's.
+    template <class Predicate> void markGameTypes(Predicate isEngine)
+    {
+        for (CatalogType &t : types_)
+            t.game = !isEngine(t.name);
+    }
+
+private:
+    std::vector<CatalogType> types_;
+    std::vector<CatalogEnum> enums_;
+};

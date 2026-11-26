@@ -1,6 +1,9 @@
 #include "editor/app/editor_app.h"
 
 #include "editor/document/utf8_path.h"
+#include "editor/document/add_node_command.h"
+#include "editor/document/delete_node_command.h"
+#include "editor/document/duplicate_node_command.h"
 #include "editor/panels/panel_focus.h"
 
 #include "backends/imgui_impl_sdl3.h"
@@ -9,6 +12,7 @@
 #include "imgui_internal.h" // DockBuilder: the default layout
 
 #include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -132,6 +136,31 @@ void EditorApp::registerCommands()
     commands_.add({"edit.redo", "Redo", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z, false,
                    [this] { scenes_.active()->redo(); },
                    [this] { return scenes_.active() && scenes_.active()->history().canRedo(); }});
+    // Scenes and nodes (docs/editor-plan.md, sections 5.2 and 5.3).
+    auto canAdd = [this] { return scenes_.active() && scenes_.active()->nodeCount() > 0; };
+    auto ownSelection = [this] {
+        const SceneDocument *doc = editableSelection();
+        return doc && doc->selected > 0; // not the root
+    };
+    commands_.add({"scene.new", "New scene...", ImGuiMod_Ctrl | ImGuiKey_N, false,
+                   [this] { addDialog_.open(AddNodeDialog::Purpose::NewScene); },
+                   [this] { return project_.isOpen(); }});
+    commands_.add({"node.add", "Add child node...", ImGuiMod_Ctrl | ImGuiKey_A, false,
+                   [this] { addDialog_.open(AddNodeDialog::Purpose::AddChild); }, canAdd});
+    commands_.add({"node.instance", "Instance a scene...", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_A, false,
+                   [this] { instanceDialog_.open(); }, canAdd});
+    commands_.add({"node.duplicate", "Duplicate node", ImGuiMod_Ctrl | ImGuiKey_D, false,
+                   [this] {
+                       SceneDocument *doc = editableSelection();
+                       doc->execute(std::make_unique<DuplicateNodeCommand>(doc->selected));
+                   },
+                   ownSelection});
+    commands_.add({"node.delete", "Delete node", ImGuiKey_Delete, false,
+                   [this] {
+                       SceneDocument *doc = editableSelection();
+                       doc->execute(std::make_unique<DeleteNodeCommand>(doc->selected));
+                   },
+                   ownSelection});
     commands_.add({"view.commandPalette", "Command palette", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_P, true,
                    [this] { palette_.open(); }, {}});
     commands_.add({"view.resetLayout", "Reset panel layout", ImGuiKey_None, false, [this] { resetLayout_ = true; }, {}});
@@ -240,6 +269,73 @@ void EditorApp::syncPreview()
     previewProblems_ = problems;
 }
 
+SceneDocument *EditorApp::editableSelection()
+{
+    SceneDocument *doc = scenes_.active();
+    if (!doc || doc->selected < 0 || doc->selected >= doc->nodeCount() || !doc->selectedInner.empty())
+        return nullptr; // nothing, or a node inside an instance (its own scene's to change)
+    return doc;
+}
+
+std::string EditorApp::newSceneProblem(const std::string &name) const
+{
+    if (name.empty())
+        return "a scene needs a name";
+    for (char ch : name)
+        if (!std::isalnum(static_cast<unsigned char>(ch)) && ch != '_')
+            return "letters, digits and _ only";
+    const std::vector<std::string> &scenes = project_.sceneNames();
+    const std::vector<std::string> maps = assets_.mapSceneNames();
+    if (std::find(scenes.begin(), scenes.end(), name) != scenes.end() ||
+        std::find(maps.begin(), maps.end(), name) != maps.end())
+        return "there is a scene called '" + name + "'";
+    return "";
+}
+
+// A new file scenes/NAME.scene.json with one node, its root, then open it.
+void EditorApp::createScene(const std::string &name, const std::string &rootType)
+{
+    SceneFile file;
+    SceneFileEntry root;
+    root.value = OrderedJson{{"name", name}, {"type", rootType}};
+    file.nodes.push_back(root);
+    const std::string path = project_.scenePath(name);
+    std::error_code ec;
+    std::filesystem::create_directories(utf8Path(project_.folder() + "/scenes"), ec);
+    {
+        std::ofstream out(utf8Path(path), std::ios::binary);
+        out << writeSceneFile(file);
+        if (!out)
+        {
+            log_.error(path + ": can't write it");
+            return;
+        }
+    }
+    log_.info("Created " + path);
+    project_.rescan();
+    openScene(name);
+}
+
+void EditorApp::drawNodeDialogs()
+{
+    SceneDocument *doc = scenes_.active();
+    auto problem = [this](const std::string &name) { return newSceneProblem(name); };
+    if (std::optional<AddNodeChoice> choice = addDialog_.draw(assets_.catalog(), problem))
+    {
+        if (!choice->sceneName.empty())
+            createScene(choice->sceneName, choice->type);
+        else if (doc && doc->nodeCount() > 0)
+            // Under the selection (an instance's insides: under the instance), named after its type.
+            doc->execute(std::make_unique<AddNodeCommand>(
+                std::max(doc->selected, 0), OrderedJson{{"name", choice->type}, {"type", choice->type}}));
+    }
+    const std::string open = doc ? doc->sceneName() : "";
+    if (std::optional<std::string> scene = instanceDialog_.draw(project_.sceneNames(), assets_.mapSceneNames(), open))
+        if (doc && doc->nodeCount() > 0)
+            doc->execute(std::make_unique<AddNodeCommand>(std::max(doc->selected, 0),
+                                                          OrderedJson{{"name", *scene}, {"instance", *scene}}));
+}
+
 void EditorApp::chooseProjectFolder()
 {
     auto answer = [](void *self, const char *const *files, int) {
@@ -330,7 +426,7 @@ void EditorApp::frame()
     const ImGuiDockNode *central = ImGui::DockBuilderGetCentralNode(dockspace);
 
     SceneDocument *active = scenes_.active();
-    treePanel_.draw(active, log_);
+    treePanel_.draw(active, log_, commands_);
     inspector_.draw(active, log_);
     const std::string open = sceneList_.draw(project_, active ? active->sceneName() : "");
     outputPanel_.draw(log_);
@@ -341,6 +437,7 @@ void EditorApp::frame()
         openScene(open);
 
     palette_.draw(commands_);
+    drawNodeDialogs();
     drawUnsavedDialog();
     updateWindowTitle();
 
@@ -378,6 +475,7 @@ void EditorApp::drawMenus()
         return;
     if (ImGui::BeginMenu("File"))
     {
+        commands_.menuItem("scene.new");
         commands_.menuItem("file.openProject");
         if (ImGui::BeginMenu("Recent projects", !settings_.recentProjects().empty()))
         {
@@ -407,6 +505,15 @@ void EditorApp::drawMenus()
             commands_.run("edit.undo");
         if (ImGui::MenuItem(redoLabel.c_str(), "Ctrl+Shift+Z", false, redo != nullptr))
             commands_.run("edit.redo");
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Scene"))
+    {
+        commands_.menuItem("node.add");
+        commands_.menuItem("node.instance");
+        ImGui::Separator();
+        commands_.menuItem("node.duplicate");
+        commands_.menuItem("node.delete");
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("View"))

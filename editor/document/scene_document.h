@@ -73,6 +73,7 @@ public:
 private:
     std::string path_;
     SceneFile file_;
+    void keepSelectionValid(); // after a change: a selection past the end goes to the root
     UndoHistory history_;
     uint64_t revision_ = 0;
 };

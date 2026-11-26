@@ -16,7 +16,9 @@
 #include "editor/canvas/canvas_textures.h"
 #include "editor/canvas/preview_scene.h"
 #include "editor/document/open_scenes.h"
+#include "editor/panels/add_node_dialog.h"
 #include "editor/panels/inspector_panel.h"
+#include "editor/panels/instance_scene_dialog.h"
 #include "editor/panels/output_panel.h"
 #include "editor/panels/scene_list_panel.h"
 #include "editor/panels/scene_tree_panel.h"
@@ -51,6 +53,11 @@ private:
     void syncPreview(); // the preview shows the active scene as it is now
     void openScene(const std::string &sceneName);
     void closeScene(SceneDocument &doc);
+    // Node commands on the active scene's selection (the tree panel's menu, shortcuts).
+    SceneDocument *editableSelection(); // the active scene, if its selection is one of its own nodes
+    void drawNodeDialogs();
+    std::string newSceneProblem(const std::string &name) const;
+    void createScene(const std::string &name, const std::string &rootType);
     void saveScene(SceneDocument &doc);
     void requestClose(SceneDocument &doc); // asks first if it has unsaved changes
     void requestQuit();
@@ -74,6 +81,8 @@ private:
     OutputLog log_;
     AppCommandList commands_;
     CommandPalette palette_;
+    AddNodeDialog addDialog_;
+    InstanceSceneDialog instanceDialog_;
     SceneTreePanel treePanel_;
     InspectorPanel inspector_;
     SceneListPanel sceneList_;

@@ -468,6 +468,27 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   architecture and toolkit (SDL3 + Dear ImGui + SDL_Renderer, SDL processes and pipes), sub-phases
   3a-3i. Visual identity: [editor-identity.html](editor-identity.html). Step 3a' (the resource
   monitor, Dear ImGui vendored) is done: see "Debug tools" above.
+- **Step 3d, part 1: building a scene's tree (done 2026-11-26):**
+  - Commands (`editor/document/`, on `TreeEditCommand`, which snapshots the node list and
+    connections for undo): `AddNodeCommand` (last child, a type or an instance, name made unique:
+    coin, coin2), `DeleteNodeCommand` (with its branch and their connections), `DuplicateNodeCommand`
+    (the branch, and the connections from inside it), `MoveNodeCommand` (another parent or place
+    among siblings; paths and connections follow). Path rules in `scene_paths`. A command may say
+    which node to select after it (`selectAfter`). A command that changes nothing (a node dropped
+    where it was) leaves no undo step and doesn't mark the scene changed.
+  - `TypeCatalog` (`editor/project/`): every type with bases, properties (type, default),
+    signals, methods, enums and their docs, from the game's `build/registry.json` and
+    `build/docs.json`; a game not built yet gets the engine's own registry and docs read from its
+    sources.
+  - The add-node dialog (`AddNodeDialog`, Ctrl+A): search (exact and prefix matches first), the
+    inheritance tree with abstract types as headings and game types marked #, recent picks, the
+    doc beside the list, all by keyboard. The same dialog makes a new scene (File > New scene,
+    Ctrl+N: its name and root type; written to scenes/NAME.scene.json and opened). Instancing a
+    scene or a map: `InstanceSceneDialog` (Ctrl+Shift+A). Duplicate Ctrl+D, delete Del.
+  - The tree panel: a right-click menu (the same commands), drag a node onto a row's upper or
+    lower quarter to put it before or after, onto its middle to make it a child.
+  - Nodes inside an instance can't be added to, duplicated or deleted (their own scene's to
+    change); adding with one selected adds under the instance.
 - **Step 3a'', reference docs (done 2026-11-26):** registered types and members are documented
   with `///` blocks on their declarations (headers, or a game's .cpp): the first sentence is the
   summary (tooltips, lists), the rest the details (units, range). `duality/tools/doc_extractor`
@@ -521,7 +542,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     tabs, "unsaved changes?" on close and quit), `AppCommandList` (every action a command with a
     shortcut; menus and the palette use the same list), `CommandPalette` (Ctrl+Shift+P),
     `EditorSettings` (recent projects and layout in SDL_GetPrefPath), `OutputLog`.
-  - `editor/panels`: Scene (tree; F2 / double-click rename), Inspector (properties as JSON text,
+  - `editor/panels`: Scene (tree; F2 / double-click rename; 3d: add, delete, duplicate, drag to move), Inspector (properties as JSON text,
     committed on Enter or losing focus; typed fields in 3d), Scenes, Output. The focused panel
     has a pink border and the pink tab overline; panel keys reach only the focused panel.
   - `editor/project`: `EditorProject` (project.json, scenes/).

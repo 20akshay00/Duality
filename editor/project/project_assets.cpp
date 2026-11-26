@@ -1,6 +1,9 @@
 #include "editor/project/project_assets.h"
 
 #include "editor/document/utf8_path.h"
+#include "duality/nodes/object/registry.h"
+#include "duality/tools/doc_extractor.h"
+#include "duality/tools/scene_converter.h"
 #include "duality/tools/sound_converter.h"
 
 #include "third_party/nlohmann/json.hpp"
@@ -29,6 +32,7 @@ void ProjectAssets::clear()
     fonts_.clear();
     soundNames_.clear();
     gameTypes_ = GameTypeTable();
+    catalog_ = TypeCatalog();
     hasGameTypes_ = false;
 }
 
@@ -56,6 +60,19 @@ void ProjectAssets::load(const std::string &projectFolder, const std::string &en
     else
         messages.push_back("no build/registry.json yet: build the game once so the editor knows its node types "
                            "(until then they show as plain nodes)");
+
+    // The catalog: the game's registry and docs, or without a build the engine's own,
+    // with its docs read from its sources.
+    std::string docs;
+    if (!readText(projectFolder + "/build/docs.json", docs))
+    {
+        std::vector<std::string> ignored;
+        docs = docsJson(extractDocs(findSourceFiles(engineFolder + "/duality"), ignored));
+    }
+    std::string catalogError;
+    if (!catalog_.load(hasGameTypes_ ? registry : registryJson(), docs, catalogError))
+        messages.push_back("build/registry.json: " + catalogError);
+    catalog_.markGameTypes([](const std::string &name) { return registry::find(name.c_str()) != nullptr; });
 
     fonts_ = loadFontFolders({engineFolder + "/fonts", projectFolder + "/fonts"}, messages);
     art_ = loadArtFolder(projectFolder + "/art", messages, warnings);

@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include "editor/project/type_catalog.h"
 #include "duality/tools/game_type_table.h"
 #include "duality/tools/runtime_font.h"
 #include "duality/tools/runtime_maps.h"
@@ -34,6 +35,8 @@ public:
     void clear();
 
     const GameTypeTable &gameTypes() const { return gameTypes_; }
+    // Every type, engine and game, with docs (the add-node dialog, the inspector).
+    const TypeCatalog &catalog() const { return catalog_; }
     bool hasGameTypes() const { return hasGameTypes_; }
 
     // For the converter's checks (scene_converter.h).
@@ -46,6 +49,7 @@ public:
 
 private:
     GameTypeTable gameTypes_;
+    TypeCatalog catalog_;
     bool hasGameTypes_ = false;
     std::vector<std::string> soundNames_;
     std::vector<std::unique_ptr<RuntimeFont>> fonts_;

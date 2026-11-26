@@ -94,9 +94,9 @@ TEST(set_properties_inside_an_instance_writes_overrides)
     reset["position"] = nullptr;
     doc.execute(std::make_unique<SetPropertiesCommand>(1, "objects/coin1", reset, "Reset position"));
     CHECK(!doc.node(1).contains("overrides") && doc.text() == before);
-    // Removing what isn't there changes nothing.
+    // Removing what isn't there changes nothing, and leaves no undo step.
     doc.execute(std::make_unique<SetPropertiesCommand>(1, "objects/coin1", reset, "Reset position"));
-    CHECK(doc.text() == before);
-    CHECK(doc.undo() && doc.undo() && doc.node(1).contains("overrides"));
-    CHECK(doc.undo() && doc.text() == before && !doc.isDirty());
+    CHECK(doc.text() == before && doc.history().nextUndo()->label() == "Reset position");
+    CHECK(doc.undo() && doc.node(1).contains("overrides"));
+    CHECK(doc.undo() && doc.text() == before && !doc.isDirty() && !doc.history().canUndo());
 }

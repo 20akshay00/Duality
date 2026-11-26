@@ -74,15 +74,34 @@ std::string SceneDocument::sceneName() const
 
 void SceneDocument::execute(std::unique_ptr<SceneCommand> command)
 {
+    // A command that changes nothing (a node dropped where it already was) leaves no
+    // undo step and doesn't mark the scene changed.
+    const std::string before = writeSceneFile(file_);
     command->apply(file_);
+    if (writeSceneFile(file_) == before)
+    {
+        command->revert(file_);
+        return;
+    }
+    const int select = command->selectAfter();
     history_.push(std::move(command));
     revision_++;
+    if (select >= 0)
+        this->select(select);
+    keepSelectionValid();
+}
+
+void SceneDocument::keepSelectionValid()
+{
+    if (selected >= nodeCount())
+        select(nodeCount() > 0 ? 0 : -1);
 }
 
 bool SceneDocument::undo()
 {
     const bool done = history_.undo(file_);
     revision_ += done;
+    keepSelectionValid();
     return done;
 }
 
@@ -90,6 +109,9 @@ bool SceneDocument::redo()
 {
     const bool done = history_.redo(file_);
     revision_ += done;
+    if (done && history_.nextUndo() && history_.nextUndo()->selectAfter() >= 0)
+        select(history_.nextUndo()->selectAfter());
+    keepSelectionValid();
     return done;
 }
 

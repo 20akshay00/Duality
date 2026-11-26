@@ -1,0 +1,144 @@
+#include "editor/project/type_catalog.h"
+
+#include <algorithm>
+#include <set>
+
+namespace {
+
+using Json = nlohmann::ordered_json;
+
+std::string str(const Json &j, const char *key)
+{
+    return j.contains(key) && j[key].is_string() ? j[key].get<std::string>() : "";
+}
+
+const Json *byName(const Json &list, const std::string &name)
+{
+    if (list.is_array())
+        for (const Json &e : list)
+            if (str(e, "name") == name)
+                return &e;
+    return nullptr;
+}
+
+void members(const Json &from, const char *key, const char *typeKey, const Json *docs,
+             std::vector<CatalogMember> &out)
+{
+    if (!from.contains(key) || !from[key].is_array())
+        return;
+    for (const Json &m : from[key])
+    {
+        CatalogMember c;
+        c.name = str(m, "name");
+        c.type = str(m, typeKey);
+        if (m.contains("default"))
+            c.defaultValue = m["default"];
+        if (docs)
+            if (const Json *d = byName((*docs)["members"], c.name))
+            {
+                c.summary = str(*d, "summary");
+                c.details = str(*d, "details");
+            }
+        out.push_back(c);
+    }
+}
+
+} // namespace
+
+bool TypeCatalog::load(const std::string &registryJson, const std::string &docsJson, std::string &error)
+{
+    types_.clear();
+    enums_.clear();
+    const Json registry = Json::parse(registryJson, nullptr, false);
+    if (!registry.is_object() || !registry.contains("types") || !registry["types"].is_array())
+    {
+        error = "not a registry.json (no \"types\")";
+        return false;
+    }
+    Json docs = docsJson.empty() ? Json() : Json::parse(docsJson, nullptr, false);
+    if (!docs.is_object())
+        docs = Json::object();
+    const Json noDocs = Json::array();
+    const Json &typeDocs = docs.contains("types") ? docs["types"] : noDocs;
+    const Json &enumDocs = docs.contains("enums") ? docs["enums"] : noDocs;
+
+    for (const Json &t : registry["types"])
+    {
+        CatalogType c;
+        c.name = str(t, "name");
+        c.base = str(t, "base");
+        c.constructible = t.value("constructible", false);
+        const Json *d = byName(typeDocs, c.name);
+        if (d)
+        {
+            c.summary = str(*d, "summary");
+            c.details = str(*d, "details");
+        }
+        members(t, "properties", "type", d, c.properties);
+        members(t, "signals", "args", d, c.signals);
+        members(t, "methods", "args", d, c.methods);
+        types_.push_back(std::move(c));
+    }
+    if (registry.contains("enums") && registry["enums"].is_array())
+        for (const Json &e : registry["enums"])
+        {
+            CatalogEnum c;
+            c.name = str(e, "name");
+            const Json *d = byName(enumDocs, c.name);
+            if (d)
+                c.summary = str(*d, "summary");
+            if (e.contains("values") && e["values"].is_array())
+                for (const Json &v : e["values"])
+                {
+                    c.values.push_back(str(v, "name"));
+                    const Json *vd = d && d->contains("values") ? byName((*d)["values"], c.values.back()) : nullptr;
+                    c.valueSummaries.push_back(vd ? str(*vd, "summary") : "");
+                }
+            enums_.push_back(std::move(c));
+        }
+    std::sort(types_.begin(), types_.end(), [](const CatalogType &a, const CatalogType &b) { return a.name < b.name; });
+    return true;
+}
+
+const CatalogType *TypeCatalog::find(const std::string &name) const
+{
+    for (const CatalogType &t : types_)
+        if (t.name == name)
+            return &t;
+    return nullptr;
+}
+
+const CatalogEnum *TypeCatalog::findEnum(const std::string &name) const
+{
+    for (const CatalogEnum &e : enums_)
+        if (e.name == name)
+            return &e;
+    return nullptr;
+}
+
+bool TypeCatalog::isA(const std::string &type, const std::string &base) const
+{
+    std::set<std::string> seen; // a broken registry can't loop forever
+    for (const CatalogType *t = find(type); t && seen.insert(t->name).second; t = find(t->base))
+        if (t->name == base)
+            return true;
+    return false;
+}
+
+std::vector<const CatalogType *> TypeCatalog::chain(const std::string &type) const
+{
+    std::vector<const CatalogType *> out;
+    std::set<std::string> seen;
+    for (const CatalogType *t = find(type); t && seen.insert(t->name).second; t = find(t->base))
+        out.insert(out.begin(), t);
+    return out;
+}
+
+std::vector<const CatalogType *> TypeCatalog::childrenOf(const std::string &base) const
+{
+    std::vector<const CatalogType *> out;
+    for (const CatalogType &t : types_)
+        if (t.base == base && t.name != base)
+            out.push_back(&t);
+    return out;
+}

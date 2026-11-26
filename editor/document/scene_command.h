@@ -20,4 +20,6 @@ public:
     virtual void apply(SceneFile &file) = 0;
     virtual void revert(SceneFile &file) = 0;
     virtual std::string label() const = 0; // for menus: "Undo Set position"
+    // The node to select once applied (a new or moved node), -1: leave the selection.
+    virtual int selectAfter() const { return -1; }
 };
