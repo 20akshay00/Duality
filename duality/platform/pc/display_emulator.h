@@ -47,6 +47,9 @@ public:
     void setExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count);
     void setBackdrop(Screen screen, uint16_t color);
     int vramBytesUsed(Screen screen) const;
+    // The allocators' books (the resource monitor's VRAM maps).
+    const BlockAllocator<SPRITE_BLOCKS> &spriteVramAllocator(Screen screen) const { return screens_[int(screen)].blocks; }
+    const BlockAllocator<IMAGE_TILES> &imageTileAllocator(Screen screen) const { return screens_[int(screen)].imageBlocks; }
 
     // --- Background layers -----------------------------------------------------------
     void uploadBgTiles(Screen screen, BgLayer layer, int first, const uint8_t *tiles, int count);

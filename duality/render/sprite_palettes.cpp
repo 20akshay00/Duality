@@ -101,6 +101,18 @@ int usedBackground(Screen screen)
     return n;
 }
 
+SlotContents contents(Screen screen, SpriteFormat format, int slot)
+{
+    const Slot &s = slots[int(screen)][int(format)][slot];
+    return s.users > 0 ? SlotContents{s.users, s.count, s.colors} : SlotContents{};
+}
+
+SlotContents contentsBackground(Screen screen, int slot)
+{
+    const Slot &s = bgSlots[int(screen)][slot];
+    return s.users > 0 ? SlotContents{s.users, s.count, s.colors} : SlotContents{};
+}
+
 int used(Screen screen, SpriteFormat format)
 {
     int n = 0;

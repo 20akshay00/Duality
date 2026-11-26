@@ -428,6 +428,12 @@ when the build finishes.
 
   When the editor launches the game, the same data streams to its Debugger panel (section 7).
   The counters come from the engine (allocators, pools, OAM), so they're exact, not estimates.
+  **Built (3a'):** as described, with three changes. Audio shows the effects playing by the
+  engine's clock (each until its length has passed), not hardware channels: the ARM9 can't ask
+  the ARM7 which channels are busy. Scene memory per node type is in PC bytes (pointers are 8
+  bytes there), so the totals are larger than on the DS; counts are exact. Clicking a VRAM run
+  outlines every sprite using that texture. DS-exact sizes would need the DS build to write its
+  `sizeof`s (later, with the editor's Debugger panel).
 - **v1:** **Pause and step one frame.** The engine runs a fixed step, so this is exact. A "slow
   motion" option runs one frame in N.
 - **later:** **Remote scene tree:** the running PC game sends its live tree and properties to the
@@ -546,7 +552,7 @@ pink = top screen / focus / selection, cyan = bottom screen / hover / links.
 | Step | Contents | Done when |
 |---|---|---|
 | 3a | Engine items 4.1, 4.2, 4.5, 4.7, 4.8; converters producing Textures at run time | Marker2D; polygons and project file round-trip; canonical writer; tests |
-| 3a' | The PC host's resource monitor (5.14), Dear ImGui vendored and first used here | F4 in the platformer shows every counter, with high-water marks |
+| 3a' | The PC host's resource monitor (5.14), Dear ImGui vendored and first used here | F4 in the platformer shows every counter, with high-water marks. **Done 2026-11-26** |
 | 3a'' | Reference docs: the `///` convention, written for every engine type | dlscene reports no undocumented registered member in the engine |
 | 3b | Window, docking, project open, scene open and save (lossless), undo, command palette, focus model | Open the platformer, change nothing, save: no diff |
 | 3c | Canvas: world view and screens view, select, move, rotate, scale, snapping | Rearrange the platformer's coins and see them in the game |

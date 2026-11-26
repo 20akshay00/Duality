@@ -13,7 +13,9 @@
 
 #include "duality/platform/platform.h"
 
+#include "duality/audio/audio.h"
 #include "duality/core/assert.h"
+#include "duality/platform/pc/pc_audio.h"
 
 #include <SDL3/SDL.h>
 #include <maxmod_headless.h>
@@ -34,6 +36,26 @@ constexpr int CHANNELS = 30;
 SDL_AudioStream *stream = nullptr;
 std::vector<int8_t> mixBuffer;
 std::FILE *dump = nullptr; // DUALITY_AUDIO_DUMP
+EffectLog effectLog_;       // for the resource monitor
+
+// Records an effect in the log: its sound entry (by Maxmod's ID) and its length at
+// this rate (1024: as recorded; higher: faster, so shorter).
+void logEffect(int id, int rate, int handle)
+{
+    const SoundBankData *bank = audio::bank();
+    if (!bank)
+        return;
+    for (int i = 0; i < bank->count; i++)
+    {
+        const SoundEntry &e = bank->entries[i];
+        if (e.kind == SoundKind::Effect && e.id == id)
+        {
+            const int frames = int((int64_t(e.frames) * 1024 + rate - 1) / rate);
+            effectLog_.record(e, frames, handle, audio::frame());
+            return;
+        }
+    }
+}
 
 // SDL wants `additional` more bytes: Maxmod mixes them (8-bit stereo: 2 bytes a frame).
 void SDLCALL fill(void *, SDL_AudioStream *s, int additional, int)
@@ -62,7 +84,8 @@ struct AudioStreamLock
 
 namespace pc_audio {
 
-// The simulated lid's sleep (platform.cpp): the DS's sound stops while it sleeps.
+const EffectLog &effectLog() { return effectLog_; }
+
 void setPaused(bool paused)
 {
     if (!stream)
@@ -102,7 +125,10 @@ void initAudio(const uint8_t *bank, uint32_t)
 int playEffect(int id, int volume, int rate, bool interruptible)
 {
     if (!stream)
+    {
+        logEffect(id, rate, 0); // silent, but the game asked for it
         return 0;
+    }
     AudioStreamLock lock;
     mm_sound_effect sound{};
     sound.id = mm_hword(id);
@@ -113,11 +139,13 @@ int playEffect(int id, int volume, int rate, bool interruptible)
     const mm_sfxhand handle = mmEffectEx(&sound);
     if (handle && interruptible)
         mmEffectRelease(handle);
+    logEffect(id, rate, interruptible ? 0 : handle);
     return handle;
 }
 
 void stopEffect(int handle)
 {
+    effectLog_.stop(handle);
     if (!stream)
         return;
     AudioStreamLock lock;

@@ -1,0 +1,163 @@
+// ResourceSnapshot: what the game uses of the DS's fixed resources, read from the
+// engine's own books after a frame is built (the PC host's resource monitor, F4).
+// PC only; plain data, no SDL or ImGui.
+//
+// Two levels, so the monitor costs little while its window is closed:
+//   counters   numbers with a capacity (sprites of 128, VRAM blocks of 1024, ...);
+//              collected every frame, so high-water marks (counter_marks.h) are
+//              right even for what happened while the window was closed;
+//   details    who uses what: OAM entries and their nodes, VRAM runs and their
+//              textures, palette slots, node types, pools, sounds; collected only
+//              while the window is open.
+//
+// The numbers come from the engine's allocators and lists (the same ones that
+// panic when full), so they are exact, with one exception: node sizes are the
+// PC's (sizeof with 8-byte pointers), larger than on the DS.
+//
+// Nothing here keeps a pointer that it dereferences later: names are copied, and
+// node and texture pointers are kept only to compare with (which row is selected).
+
+#pragma once
+
+#include "duality/platform/display_state.h"
+#include "duality/platform/pc/monitor/effect_log.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+class DisplayEmulator;
+struct OamOwners;
+class Node;
+class Texture;
+struct TypeInfo;
+struct SoundEntry;
+
+// The counters, one per resource and screen. COUNTER_INFO (resource_snapshot.cpp)
+// gives each a name and a capacity.
+enum class Counter : uint8_t
+{
+    SpritesTop, SpritesBottom,           // OAM entries, of 128
+    MatricesTop, MatricesBottom,         // affine matrices, of 32
+    DroppedTop, DroppedBottom,           // sprites beyond 128 (not drawn)
+    UnrotatedTop, UnrotatedBottom,       // sprites drawn unrotated: 32 matrices taken
+    SpriteVramTop, SpriteVramBottom,     // sprite VRAM, 128-byte blocks of 1024
+    ImageTilesTop, ImageTilesBottom,     // image-layer tiles (BG2/BG3), of 1024
+    LabelTilesTop, LabelTilesBottom,     // label tiles (BG1), of 1023
+    Palettes4Top, Palettes4Bottom,       // 4bpp sprite palettes, of 16
+    Palettes8Top, Palettes8Bottom,       // 8bpp extended sprite palettes, of 15
+    BgPalettesTop, BgPalettesBottom,     // extended background palettes, of 16
+    LabelPalettesTop, LabelPalettesBottom, // label palettes, of 15
+    SceneMemory,                         // bytes of scene memory (PC sizes)
+    FrameMemory,                         // bytes of the frame's scratch memory
+    Nodes,                               // nodes in the tree
+    Connections,                         // signal connections, of DL_CONNECTIONS
+    Tweens,                              // running tweens, of DL_TWEENS
+    TweenSteps,                          // their steps, of DL_TWEEN_STEPS
+    Effects,                             // sound effects playing, of 16 channels
+};
+constexpr int COUNTER_COUNT = int(Counter::Effects) + 1;
+
+struct CounterInfo
+{
+    const char *name;
+    int capacity;     // 0: no fixed limit shown
+    const char *unit; // "" or "B"
+    bool failure = false; // counts things that went wrong (sprites not drawn): any is bad
+};
+const CounterInfo &counterInfo(Counter counter);
+
+// How long a copied name may be (longer ones are cut).
+constexpr int MONITOR_NAME_CHARS = 48;
+
+// One OAM entry and what it was built from.
+struct SpriteRow
+{
+    const Node *node; // to compare with only
+    char name[MONITOR_NAME_CHARS];
+    const char *type;    // the node's registered type (a static string)
+    const char *texture; // a static string (textures are globals)
+    OamEntry oam;
+};
+
+// Who holds a run of blocks in one of a screen's VRAM pools.
+enum class VramOwnerKind : uint8_t
+{
+    Texture,    // a sprite texture
+    Background, // a background texture (Background2D, a tile set's image)
+    Keyboard,   // a Keyboard node's generated image
+    Label,      // a Label's strip of tiles
+    Reserved,   // tile 0 of a background pool: always blank
+    Unknown,    // allocated, but no owner found (a bug, or an owner the monitor doesn't know)
+};
+
+struct VramRun
+{
+    int first, count; // blocks
+    VramOwnerKind kind;
+    char name[MONITOR_NAME_CHARS];
+    const void *owner; // Texture, Keyboard or Label: to compare with only
+    int users;         // nodes sharing it (textures), else 1
+};
+
+// One pool of blocks on one screen: sprite VRAM, the image tile pool or the label tiles.
+struct VramMap
+{
+    static constexpr int MAX_BLOCKS = 1024;
+    const char *title = "";
+    int blocks = 0, blockBytes = 0;
+    std::vector<VramRun> runs;   // largest first
+    int16_t runAt[MAX_BLOCKS];   // per block: its run's index in `runs`, or -1 if free
+    int used = 0, largestFree = 0;
+};
+
+struct PaletteSlotRow
+{
+    int users = 0, colours = 0;     // colours: entries 1..colours
+    uint16_t colors[256] = {};      // copied, rgb15
+    std::vector<const char *> owners; // texture or node names (static strings or scene data)
+    bool shared = false;            // slot 0 of the 8bpp sprite palettes: procedural textures
+};
+
+struct PaletteBank
+{
+    const char *title = "";
+    std::vector<PaletteSlotRow> slots;
+};
+
+struct NodeTypeRow
+{
+    const TypeInfo *type;
+    int count;
+    size_t bytes; // count x sizeof on the PC
+};
+
+struct PoolRow
+{
+    const char *scene;
+    int active, capacity;
+    size_t bytes; // capacity x slot bytes
+};
+
+struct ResourceSnapshot
+{
+    int counters[COUNTER_COUNT] = {};
+    int operator[](Counter c) const { return counters[int(c)]; }
+
+    // Details (collectDetails).
+    std::vector<SpriteRow> sprites[SCREEN_COUNT];
+    VramMap spriteVram[SCREEN_COUNT], imageTiles[SCREEN_COUNT], labelTiles[SCREEN_COUNT];
+    PaletteBank palettes[SCREEN_COUNT][4]; // 4bpp sprites, 8bpp sprites, backgrounds, labels
+    std::vector<NodeTypeRow> nodeTypes;   // most bytes first
+    std::vector<PoolRow> pools;
+    std::vector<PlayingEffect> effects;
+    const SoundEntry *music = nullptr, *jingle = nullptr;
+};
+
+// Fill in the counters (every frame).
+void collectCounters(const DisplayEmulator &display, const DisplayState &state, ResourceSnapshot &out);
+
+// Fill in the details (while the monitor's window is open). Call after collectCounters.
+// `owners`: the renderer's record of which sprite each OAM entry came from.
+void collectDetails(const DisplayEmulator &display, const DisplayState &state, const OamOwners &owners,
+                    ResourceSnapshot &out);

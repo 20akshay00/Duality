@@ -46,6 +46,7 @@ public:
     int capacity() const { return capacity_; }
     int active() const { return active_; }          // live instances
     size_t slotBytes() const { return slotBytes_; } // memory per instance
+    const ScenePoolBase *nextPool() const { return next_; } // SceneTree::firstPool()'s list
 
 protected:
     void init(Node &owner, const SceneData &scene, int capacity, const TypeInfo &rootType);

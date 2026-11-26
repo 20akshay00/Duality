@@ -466,6 +466,14 @@ std::string name = rel.generic_string();`,
     code: `std::ifstream in(path, std::ios::binary);
 std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());`,
     where: ["duality/tools/art_converter.cpp"] },
+  { name: "#embed", since: "C23 / C++26 (GCC 15+ extension)", cat: "Macros",
+    summary: "Puts a file's bytes into the source as a comma-separated list of integers, at compile time. Used to compile the monitor's fonts into the PC host, so the program needs no files next to it. The path is relative to the source file; the build reruns when the file changes (it's in the dependency list, like a header).",
+    julia: "Like read(\"font.ttf\") evaluated at compile time into a constant Vector{UInt8}.",
+    code: `const unsigned char PLEX_SANS[] = {
+#embed "../../../../third_party/ibm-plex/IBMPlexSans-Regular.ttf"
+};
+// sizeof PLEX_SANS == the file's size in bytes`,
+    where: ["duality/platform/pc/monitor/monitor_style.cpp"] },
   { name: "#pragma GCC diagnostic push / ignored / pop", since: "GCC", cat: "Macros",
     summary: "Turns one compiler warning (or error) off for a stretch of code only, then restores the previous settings. Used to include a vendored C header unmodified: C allows 0xFF in a char table, C++ calls it 'narrowing'. Clang understands the same pragmas.",
     code: `#pragma GCC diagnostic push

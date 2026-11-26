@@ -426,6 +426,22 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 
 - A budget overlay you can toggle: CPU %, sprites n/128 and matrices n/32 per screen, VRAM used,
   scene memory used, drop counters.
+- **The resource monitor (PC host, F4; step 3a', done 2026-11-26):** a second window, drawn with
+  Dear ImGui in the editor's identity (`platform/pc/monitor/`). Panels: Overview (every counter:
+  now, highest since the scene started, capacity), Sprites (each screen's OAM entries and the node
+  each came from; a click outlines it in the game), VRAM (sprite VRAM, image tiles and label tiles
+  as maps of blocks with their owners, fragmentation), Palettes (slots, colours, owners), Memory
+  (scene memory, pools, nodes by type), Audio (music, jingle, effects playing), Time (PC
+  microseconds per frame stage, `app::frameTimes()`, plus the host's own work). Counters are read
+  every frame, details only while the window is open. Everything comes from the engine's own books
+  (the block allocators, `sprite_palettes::contents`, `SceneTree::firstPool`), so it is exact,
+  except node sizes, which are the PC's (8-byte pointers). Fonts: IBM Plex, compiled in with `#embed`.
+  **Tooling costs the DS nothing (decided 2026-11-26):** what only the tools need is recorded on
+  the PC side. The renderer writes OAM owners only into an `OamOwners` record the monitor hands it
+  (`Renderer::recordOwners`; on the DS a null pointer); effects are logged by the PC host's audio
+  (`platform/pc/monitor/effect_log.h`); the new accessors are inline or dropped by the DS linker
+  (`--gc-sections`). Frame-stage times (`app::frameTimes()`, 40 bytes, 11 timer reads a frame) are
+  kept in raw ticks, converted only by a reader, and stay for a DS overlay.
 - Assertions in development builds; a crash screen with message, file and line.
 - `START_SCENE` and the scene picker.
 
@@ -447,7 +463,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   focus rules, the full feature list (v1 / later), engine work first (Marker2D, polygons in
   scene files, inspector hints, docs extraction, project file, canonical JSON), the program's
   architecture and toolkit (SDL3 + Dear ImGui + SDL_Renderer, SDL processes and pipes), sub-phases
-  3a-3i. Visual identity: [editor-identity.html](editor-identity.html).
+  3a-3i. Visual identity: [editor-identity.html](editor-identity.html). Step 3a' (the resource
+  monitor, Dear ImGui vendored) is done: see "Debug tools" above.
 - **Editor:** Dear ImGui (docking branch) on SDL3, linked with the engine and the PC host.
   Canvas with both screens and the gap (drawn by the real renderer), scene tree panel,
   registry-driven inspector, move/rotate/scale handles, collision shape editing, undo/redo,
@@ -1403,6 +1420,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 13c | Tiled converter (maps to scenes), `TileMapLayer` drawing, flips, animated tiles, objects, tile queries; scene instances | A Tiled map larger than the screen, scrolled, on DS and PC. Done: layers, converter, scene instancing, objects, tile animations and custom data |
 | 13d | Convex polygon sweeps (slopes, rotated rectangles), tile collision by grid walk, one-way, stop on slope | Hand-worked tests; walking slopes and one-way platforms. Done |
 | 13e | A platformer (Tiled levels, CC0 tiles) | Played on DS and PC |
+| 3a' | The PC host's resource monitor (F4): Dear ImGui and IBM Plex vendored, frame-stage timing, OAM owner records, a PC-side effect log | F4 in the platformer shows every counter with highest values. Done: 301 PC tests; nothing added to the DS build but the frame-stage times |
 | 10b | Custom keyboard art (Aseprite tags and slices), PC keyboard typing | A custom keyboard from a test `.aseprite`; tests on the rules |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |
 | later | Code hot reload (game code as a shared library in the PC host), `Camera2D`, tilemaps, 4bpp, scene instancing, handles | As needed |

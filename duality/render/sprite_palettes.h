@@ -32,6 +32,17 @@ void release(Screen screen, SpriteFormat format, int slot);
 
 int used(Screen screen, SpriteFormat format); // slots in use (8bpp: not counting the shared one)
 
+// One slot as it is now (the PC host's resource monitor): how many textures share
+// it, and its colours (entries 1..count; nullptr when free).
+struct SlotContents
+{
+    int users = 0;
+    int count = 0;
+    const uint16_t *colors = nullptr;
+};
+SlotContents contents(Screen screen, SpriteFormat format, int slot);
+SlotContents contentsBackground(Screen screen, int slot);
+
 int acquireBackground(Screen screen, const uint16_t *colors, int count); // up to 255 colours
 void releaseBackground(Screen screen, int slot);
 int usedBackground(Screen screen);

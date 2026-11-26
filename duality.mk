@@ -332,6 +332,11 @@ PC_NAME_CPP    := $(PCDIR)/game_name.cpp
 # Maxmod's headless player (C), the PC host's sound (third_party/maxmod/README.md).
 HOST_CC        ?= gcc
 MAXMOD_SRCS    := $(wildcard $(DUALITY)/third_party/maxmod/source/*/*.c)
+# Dear ImGui (third_party/imgui/README.md): the resource monitor's window (F4,
+# platform/pc/monitor/), with its SDL3 and SDL_Renderer backends.
+IMGUI_DIR      := $(DUALITY)/third_party/imgui
+IMGUI_SRCS     := $(addprefix $(IMGUI_DIR)/,imgui.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp \
+                    backends/imgui_impl_sdl3.cpp backends/imgui_impl_sdlrenderer3.cpp)
 
 ifeq ($(MAKECMDGOALS),pc)
     SDL_CFLAGS := $(shell pkg-config --cflags sdl3)
@@ -343,20 +348,23 @@ ifeq ($(MAKECMDGOALS),pc)
 endif
 
 PC_CXXFLAGS := -std=c++20 $(PC_OPT) $(PC_UBSAN) -Wall -I$(DUALITY) -I. $(SDL_CFLAGS) $(DEFINES) \
-               -I$(DUALITY)/third_party/maxmod/include
+               -I$(DUALITY)/third_party/maxmod/include -I$(IMGUI_DIR)
+# ImGui as its own build compiles it: no UBSan, no warnings (vendored code).
+IMGUI_CXXFLAGS := -std=c++20 $(PC_OPT) -I$(IMGUI_DIR) $(SDL_CFLAGS)
 # Maxmod as its own build compiles it (C, wrapping arithmetic; no UBSan in vendored code).
 MAXMOD_CFLAGS := -std=gnu2x $(PC_OPT) -fwrapv -D__HEADLESS__ -I$(DUALITY)/third_party/maxmod/include \
                  -I$(DUALITY)/third_party/maxmod/source
 
 # The shared engine objects' folder (only `build pc` computes it: it needs SDL's flags).
 ifeq ($(MAKECMDGOALS),pc)
-    PC_ENGINE_DIR := $(call engineDir,pc,$(HOST_CXX) $(PC_CXXFLAGS) $(HOST_CC) $(MAXMOD_CFLAGS))
+    PC_ENGINE_DIR := $(call engineDir,pc,$(HOST_CXX) $(PC_CXXFLAGS) $(HOST_CC) $(MAXMOD_CFLAGS) $(IMGUI_CXXFLAGS))
 endif
 PC_GAME_OBJS   := $(patsubst %.cpp,$(PCDIR)/game/%.cpp.o,$(GAME_SRCS)) \
                   $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o $(PC_INPUT_CPP).o \
                   $(PC_MAPS_CPP).o $(PC_NAME_CPP).o
 PC_ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(PC_ENGINE_SRCS)) \
-                  $(patsubst $(DUALITY)/%.c,$(PC_ENGINE_DIR)/%.c.o,$(MAXMOD_SRCS))
+                  $(patsubst $(DUALITY)/%.c,$(PC_ENGINE_DIR)/%.c.o,$(MAXMOD_SRCS)) \
+                  $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(IMGUI_SRCS))
 PC_OBJS        := $(PC_GAME_OBJS) $(PC_ENGINE_OBJS)
 
 .PHONY: pc
@@ -375,6 +383,12 @@ $(PC_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	@echo "  PCCXX   [duality] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+
+# (More specific than the rule above, so make picks it for ImGui's files.)
+$(PC_ENGINE_DIR)/third_party/imgui/%.cpp.o: $(IMGUI_DIR)/%.cpp
+	@echo "  PCCXX   [imgui] $*.cpp"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CXX) $(IMGUI_CXXFLAGS) -MMD -MP -c -o $@ $<
 
 $(PC_ENGINE_DIR)/%.c.o: $(DUALITY)/%.c
 	@echo "  PCCC    [duality] $*.c"

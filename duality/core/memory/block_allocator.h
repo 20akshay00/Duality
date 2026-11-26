@@ -49,6 +49,23 @@ public:
         return true;
     }
 
+    // Inspection (the PC host's resource monitor): is a block taken, and the length
+    // of the run allocated at `first` (0 if no run starts there).
+    bool isUsed(int block) const { return used_[block] != 0; }
+    int runLength(int first) const { return runLength_[first]; }
+
+    // The longest run of free blocks: the largest allocation that would succeed.
+    int largestFree() const
+    {
+        int best = 0, run = 0;
+        for (uint8_t u : used_)
+        {
+            run = u ? 0 : run + 1;
+            best = run > best ? run : best;
+        }
+        return best;
+    }
+
     int used() const
     {
         int n = 0;

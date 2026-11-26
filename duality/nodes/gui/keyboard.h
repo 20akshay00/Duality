@@ -70,6 +70,11 @@ public:
     int cellRows() const { return layout_->rows; }
     uint32_t version() const { return version_; }
     bool drawn() const { return firstTile_ > 0; }
+    // Its run in the bottom screen's image tile pool (0: not drawn), and its two
+    // extended background palette slots (normal, highlight; -1: none).
+    int firstImageTile() const { return firstTile_; }
+    int imageTileCount() const { return plan_.tileCount; }
+    int paletteSlot(int which) const { return slots_[which]; }
     const keyboard_art::Layout &layout() const { return *layout_; }
 
     // The key under a world point, or -1.

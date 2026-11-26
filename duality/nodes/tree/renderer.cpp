@@ -270,6 +270,8 @@ void Renderer::buildScreen(Screen screen, const ScreenLayout &layout, ScreenStat
         const bool belowBack = layerUsed_[s][int(ImageLayer::Back)] && item.z < layerZ_[s][int(ImageLayer::Back)];
         const uint8_t priority = belowBack ? 3 : belowFront ? 2 : 1;
 
+        if (ownerRecord_)
+            ownerRecord_->entries[s][out.spriteCount] = &sprite;
         OamEntry &e = out.sprites[out.spriteCount++];
         e.x = int16_t(cx - boxW() / 2);
         e.y = int16_t(cy - boxH() / 2);
@@ -283,6 +285,9 @@ void Renderer::buildScreen(Screen screen, const ScreenLayout &layout, ScreenStat
         e.priority = priority;
     }
 
+    if (ownerRecord_)
+        for (int i = out.spriteCount; i < MAX_SPRITES; i++)
+            ownerRecord_->entries[s][i] = nullptr; // no stale owners past the end (their nodes may be gone)
     stats_.sprites[s] = out.spriteCount;
     stats_.matrices[s] = out.matrixCount;
 }

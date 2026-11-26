@@ -196,6 +196,29 @@ TEST(higher_z_draws_first_and_later_siblings_win_ties)
     CHECK(scene.top().sprites[2].x == 10 - 16); // a
 }
 
+TEST(oam_owners_are_recorded_only_when_asked)
+{
+    Scene scene;
+    Sprite2D a, b;
+    addSprite(scene.root, a, tex32, {10, 10});
+    addSprite(scene.root, b, tex32, {20, 10})->zIndex = 5;
+    scene.start();
+    OamOwners owners;
+    scene.frame(); // no record given: nothing written
+    CHECK(owners.entries[0][0] == nullptr);
+
+    scene.renderer.recordOwners(&owners);
+    scene.frame();
+    CHECK(owners.entries[0][0] == &b); // in front: entry 0
+    CHECK(owners.entries[0][1] == &a);
+    CHECK(owners.entries[0][2] == nullptr);
+    b.visible = false;
+    scene.frame();
+    CHECK(owners.entries[0][0] == &a);
+    CHECK(owners.entries[0][1] == nullptr); // no stale owner
+    scene.renderer.recordOwners(nullptr);
+}
+
 TEST(hidden_or_textureless_sprites_are_skipped)
 {
     Scene scene;

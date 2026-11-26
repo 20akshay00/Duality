@@ -114,6 +114,7 @@ public:
     size_t nodeCount() const { return nodeCount_; } // as of the last process()
     const BumpAllocator &frameMemory() const { return frameMemory_; }
     const BumpAllocator &sceneMemory() const { return sceneMemory_; }
+    const ScenePoolBase *firstPool() const { return pools_; } // walk with nextPool()
 
 private:
     friend class Node;          // queueFree

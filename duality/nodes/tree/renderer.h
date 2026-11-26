@@ -47,6 +47,12 @@ class Texture;
 class TileMapData;
 class TileMapLayer;
 
+// Per screen and OAM entry: the sprite it was built from (Renderer::recordOwners).
+struct OamOwners
+{
+    const Sprite2D *entries[SCREEN_COUNT][MAX_SPRITES] = {};
+};
+
 struct RenderStats
 {
     int sprites[SCREEN_COUNT] = {};   // OAM entries used
@@ -72,6 +78,11 @@ public:
 
     void build(const Node &root, const ScreenLayout &layout, DisplayState &out);
     const RenderStats &stats() const { return stats_; }
+
+    // Which sprite each OAM entry was built from: written into `record` by every
+    // build from now on (nullptr past a screen's spriteCount). For the PC host's
+    // resource monitor, which owns the record; without one (the DS) nothing is kept.
+    void recordOwners(OamOwners *record) { ownerRecord_ = record; }
 
 private:
     struct CollectedSprite
@@ -111,6 +122,7 @@ private:
     uint32_t imageVersions_[SCREEN_COUNT][IMAGE_LAYERS] = {}; // +1 per rebuild
 
     CollectedSprite items_[MAX_COLLECTED];
+    OamOwners *ownerRecord_ = nullptr;
     int count_ = 0;
     const Label *labels_[MAX_LABELS];
     int labelCount_ = 0;

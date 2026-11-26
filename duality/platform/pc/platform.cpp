@@ -9,6 +9,7 @@
 //             running scene; problems are drawn over the top screen
 //   shapes    F2 shows collision shapes (green; yellow while overlapping)
 //   lid       F3 closes and opens a simulated lid (os.h: onPaused, sleep, onResumed)
+//   monitor   F4 opens the resource monitor beside the game (monitor/monitor_window.h)
 //
 // Only platform/pc includes SDL; the DS build, the tests and the converter skip
 // this folder.
@@ -22,6 +23,9 @@
 #include "duality/core/assert.h"
 #include "duality/platform/pc/scene_files.h"
 #include "duality/platform/pc/display_emulator.h"
+#include "duality/platform/pc/pc_audio.h"
+#include "duality/platform/pc/monitor/monitor_window.h"
+#include "duality/nodes/2d/sprite2d.h"
 
 #include <SDL3/SDL.h>
 
@@ -32,10 +36,6 @@
 #include <vector>
 
 using input::Button;
-
-namespace pc_audio {
-void setPaused(bool paused); // audio.cpp
-}
 
 namespace {
 
@@ -57,6 +57,7 @@ struct HostState
     uint64_t frameStart = 0; // when this frame's work began (ns)
     bool showShapes = false; // F2
     bool lidClosed = false;  // F3
+    MonitorWindow monitor;   // F4
 };
 
 HostState &host()
@@ -74,6 +75,7 @@ const ScreenLayout LAYOUT{};
     // created before main) would be destroyed after the host (a function-local
     // static created later), and the releases would reach a destroyed engine.
     app::tree().unload();
+    host().monitor.shutdown(); // ImGui and its window, while SDL is still up
     SDL_Quit();
     std::exit(0);
 }
@@ -190,6 +192,40 @@ void drawShapes(uint32_t *screens[2])
     }
 }
 
+// The sprites the resource monitor has selected (a node, or every sprite using a
+// texture), outlined in the monitor's selection colour. Only pointers the
+// renderer handed out this frame are dereferenced.
+void drawSelection(uint32_t *screens[2], const DisplayState &state, const OamOwners &owners,
+                   const MonitorSelection &selection)
+{
+    if (selection.empty())
+        return;
+    constexpr uint32_t PINK = 0xFFFF74B0u; // the identity's selection colour (top-screen pink)
+    for (int s = 0; s < 2; s++)
+        for (int i = 0; i < state[Screen(s)].spriteCount; i++)
+        {
+            const Sprite2D *owner = owners.entries[s][i];
+            if (!owner || (owner != selection.node && owner->texture() != selection.owner))
+                continue;
+            const OamEntry &e = state[Screen(s)].sprites[i];
+            const int w = e.doubleSize ? 2 * e.width : e.width, h = e.doubleSize ? 2 * e.height : e.height;
+            auto plot = [&](int x, int y) {
+                if (x >= 0 && x < SCREEN_W && y >= 0 && y < SCREEN_H)
+                    screens[s][y * SCREEN_W + x] = PINK;
+            };
+            for (int x = e.x - 1; x <= e.x + w; x++)
+            {
+                plot(x, e.y - 1);
+                plot(x, e.y + h);
+            }
+            for (int y = e.y - 1; y <= e.y + h; y++)
+            {
+                plot(e.x - 1, y);
+                plot(e.x + w, y);
+            }
+        }
+}
+
 // Keyboard layout of common DS emulators.
 struct KeyMap
 {
@@ -240,6 +276,15 @@ void pollInput(input::RawInput &raw)
     {
         if (event.type == SDL_EVENT_QUIT)
             quit();
+        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && event.key.scancode == SDL_SCANCODE_F4)
+        {
+            h.monitor.toggle(h.window); // from either window
+            continue;
+        }
+        if (h.monitor.handleEvent(event))
+            continue; // the monitor's window: not the game's input
+        if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+            quit(); // the game's window (the monitor's alone would leave SDL_EVENT_QUIT unsent)
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
         {
             if (event.key.scancode == SDL_SCANCODE_ESCAPE)
@@ -256,11 +301,14 @@ void pollInput(input::RawInput &raw)
     }
     scene_files::poll(); // saved scene files reload (at the end of this frame)
 
+    // Buttons and the stylus only while the game's window has the keyboard / mouse
+    // (not while typing or clicking in the monitor).
     const bool *keys = SDL_GetKeyboardState(nullptr);
     raw.buttons = 0;
-    for (const KeyMap &k : KEYS)
-        if (keys[k.key])
-            raw.buttons |= uint32_t(k.button);
+    if (SDL_GetKeyboardFocus() == h.window)
+        for (const KeyMap &k : KEYS)
+            if (keys[k.key])
+                raw.buttons |= uint32_t(k.button);
 
     // The stylus: left button held over the bottom screen.
     float wx, wy, x, y;
@@ -268,7 +316,7 @@ void pollInput(input::RawInput &raw)
     SDL_RenderCoordinatesFromWindow(h.renderer, wx, wy, &x, &y); // window -> DS pixels
     y -= SCREEN_H + GAP;
     raw.lidClosed = h.lidClosed;
-    raw.touching = !h.lidClosed && (mouse & SDL_BUTTON_LMASK) && x >= 0 && x < SCREEN_W && y >= 0 && y < SCREEN_H;
+    raw.touching = !h.lidClosed && SDL_GetMouseFocus() == h.window && (mouse & SDL_BUTTON_LMASK) && x >= 0 && x < SCREEN_W && y >= 0 && y < SCREEN_H;
     if (raw.touching)
     {
         raw.touchX = int(x);
@@ -364,12 +412,13 @@ void present(const DisplayState &state)
         if (u.count > 0)
             h.engine.uploadBgTiles(s, BgLayer::Labels, u.first, u.source, u.count);
     }
+    const uint64_t displayStart = SDL_GetTicksNS();
     h.engine.render(state, h.pixels[0].data(), h.pixels[1].data());
+    const uint32_t displayMicros = uint32_t((SDL_GetTicksNS() - displayStart) / 1000);
+    uint32_t *screens[2] = {h.pixels[0].data(), h.pixels[1].data()};
     if (h.showShapes)
-    {
-        uint32_t *screens[2] = {h.pixels[0].data(), h.pixels[1].data()};
         drawShapes(screens);
-    }
+    drawSelection(screens, state, h.monitor.oamOwners(), h.monitor.selection());
     drawOverlay(h.pixels[0].data());
     for (int i = 0; i < 2; i++)
         SDL_UpdateTexture(h.screens[i], nullptr, h.pixels[i].data(), SCREEN_W * int(sizeof(uint32_t)));
@@ -380,6 +429,7 @@ void present(const DisplayState &state)
     SDL_RenderTexture(h.renderer, h.screens[0], nullptr, &top);
     SDL_RenderTexture(h.renderer, h.screens[1], nullptr, &bottom);
     SDL_RenderPresent(h.renderer);
+    h.monitor.frame(h.engine, state, displayMicros); // counters every frame; panels while open
 
     // Wait for the next frame, like waiting for VBlank. If we've fallen far
     // behind (a breakpoint, a dragged window), start counting again rather than

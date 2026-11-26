@@ -291,6 +291,18 @@ TEST(blocks_first_fit_and_free)
     CHECK(b.allocate(0) == -1 && b.allocate(9) == -1);
 }
 
+TEST(blocks_can_be_inspected_for_the_resource_monitor)
+{
+    BlockAllocator<8> b;
+    CHECK(b.largestFree() == 8);
+    CHECK(b.allocate(2) == 0);
+    CHECK(b.allocate(3) == 2);
+    CHECK(b.free(0)); // free: 0-1 and 5-7
+    CHECK(!b.isUsed(0) && b.isUsed(2) && b.isUsed(4) && !b.isUsed(5));
+    CHECK(b.runLength(2) == 3 && b.runLength(0) == 0 && b.runLength(3) == 0);
+    CHECK(b.largestFree() == 3); // 5 free blocks, at most 3 in a row
+}
+
 TEST(sprite_blocks_per_format)
 {
     CHECK(spriteBlocks(8, 8, SpriteFormat::Bpp4) == 1);   // 32 bytes still take a block

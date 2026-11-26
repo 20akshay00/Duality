@@ -14,6 +14,34 @@
 
 #include <cstdint>
 
+// The stages of a frame, in the order the loop runs them (app.cpp). Present is
+// not one: on the DS it waits for VBlank, on the PC it also draws the window.
+enum class FrameStage : uint8_t
+{
+    Input,      // pollInput, input::update, the lid
+    Gui,        // focus, taps, Button::pressed
+    Process,    // every node's process(), and a transition's next frame
+    Tweens,     // tweens::update
+    Propagate,  // global transforms, then cameras
+    Physics,    // the overlap pass: areaEntered / areaExited
+    Frees,      // queueFree'd nodes leave
+    Audio,      // music fades
+    Render,     // the renderer's DisplayState, and a transition's effect over it
+    SceneChange // end of frame: a pending scene is unloaded and the next one loaded
+};
+constexpr int FRAME_STAGE_COUNT = 10;
+constexpr const char *FRAME_STAGE_NAMES[FRAME_STAGE_COUNT] = {
+    "input", "gui", "process", "tweens", "propagate", "physics", "frees", "audio", "render", "scene change"};
+
+// How long each stage of the last frame took, in platform::ticks (raw: converting
+// costs a 64-bit division on the DS, so only a reader converts, with
+// platform::ticksToMicros).
+struct FrameTimes
+{
+    uint32_t ticks[FRAME_STAGE_COUNT] = {};
+    uint32_t operator[](FrameStage stage) const { return ticks[int(stage)]; }
+};
+
 namespace app {
 
 [[noreturn]] void run(Node &root);            // a root built in code; never returns
@@ -21,8 +49,10 @@ namespace app {
 
 SceneTree &tree();
 const RenderStats &renderStats(); // as of the last frame
+Renderer &renderer();             // its stats; the PC host's monitor gives it an OamOwners record
 
 uint32_t frameCount(); // frames since run() started
 int cpuPercent();      // share of the last frame spent before presenting
+const FrameTimes &frameTimes(); // the last complete frame's stages
 
 } // namespace app

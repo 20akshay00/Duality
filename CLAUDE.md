@@ -14,7 +14,7 @@ the same change when a decision changes. It holds the layout, the decisions tabl
 |---|---|
 | Build an example / game | `build` in its folder (e.g. `examples\node_tree\build.cmd`); `build clean`. Engine objects are shared by all games in `duality/build/engine/` (`build clean-engine`); after an engine change, one DS + one PC build and the tests are enough |
 | Build and run in melonDS | `run` in its folder; `run level3` starts in another scene; `run desmume` for DeSmuME. Saves need melonDS's DLDI SD image enabled (docs/save-data.html) |
-| PC host (SDL window) | `build pc` / `run pc` (`run pc level3`); exe in `build/pc/`. Saving a scene file reloads it; F5 restarts the scene; F2 shows collision shapes; F3 closes / opens the lid |
+| PC host (SDL window) | `build pc` / `run pc` (`run pc level3`); exe in `build/pc/`. Saving a scene file reloads it; F5 restarts the scene; F2 shows collision shapes; F3 closes / opens the lid; F4 opens the resource monitor (sprites, VRAM, palettes, memory, sound, time per stage, with highest values; `platform/pc/monitor/`, Dear ImGui) |
 | Debug the PC host | Open the `duality` folder in VS Code, F5 (`.vscode/launch.json`): builds `build pc DEBUG=1` (-O0) and runs gdb; stops at breakpoints, `core::panic`, crashes and UBSan traps |
 | Log a line | `debug::log("x %d", x)`: the PC host's terminal; on the DS, melonDS's log (in the terminal `run` was started from) |
 | Measure code | `platform::ticks()` before and after, `platform::ticksToMicros(difference)`; show with `debug::printAt` |
@@ -24,7 +24,7 @@ The DS toolchain is BlocksDS via MSYS2 + Wonderful at `C:\msys64`; `tools/build.
 environment. All PC-side code (tests, the scene converter, later the PC host) uses MSYS2's UCRT64
 GCC 16, with gdb, pkg-config and SDL3 from `pacman` (`mingw-w64-ucrt-x86_64-{gcc,gdb,pkgconf,sdl3}`);
 the `.cmd` wrappers set up that environment. Don't call a bare `g++` from another shell: an old
-GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and packages. Emulators live next to the repo: `..\melonDS.exe`, `..\DeSmuME.exe`.
+GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and packages (GCC 15+ or Clang 19+: the PC host uses `#embed`). Emulators live next to the repo: `..\melonDS.exe`, `..\DeSmuME.exe`.
 
 ## Rules
 
@@ -49,6 +49,10 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
 - **Engine classes use `engineEnterTree` / `engineExitTree` / `engineProcess`**, not
   `onEnterTree` / `onExitTree` / `process` (those are the game's, and game code needn't call the
   base class).
+- **Tooling must not cost the DS space or time.** Data only the PC tools need (the resource
+  monitor, later the editor) lives on the PC side: the engine writes into a record the PC host
+  hands it (`Renderer::recordOwners`), or the PC platform layer records it (`EffectLog`).
+  Read-only accessors are fine (inline, or dropped by `--gc-sections`).
 - New engine logic gets tests in `tests/` (run-time) or `duality/core/tests.cpp` (compile-time).
 - Every C++ feature used in the code has an entry in [docs/cpp-reference.html](docs/cpp-reference.html)
   (the `ENTRIES` list); add one when introducing a new feature.
