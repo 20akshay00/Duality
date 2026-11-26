@@ -78,6 +78,7 @@ void toggleButton(const char *label, bool on, const char *tip, bool &clicked)
 void CanvasPanel::cancelDrag(PreviewScene &preview)
 {
     tool_.cancel();
+    gizmos_.cancel();
     preview.update();
 }
 
@@ -277,12 +278,22 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
     hasCursor_ = hovered;
     cursor_ = world;
 
-    Node2D *selected = nullptr;
-    if (preview.root() && doc.selected >= 0)
-            selected = preview.find(doc.selectedPath()) ? preview.find(doc.selectedPath())->as<Node2D>() : nullptr;
-    const TransformHandle overHandle =
-        selected && hovered && !tool_.dragging() ? tool_.handleAt(*selected, view, origin, mouse) : TransformHandle::None;
-    Node *underMouse = hovered && !tool_.dragging() && overHandle == TransformHandle::None ? items_.pick(world) : nullptr;
+    Node *selectedNode = preview.root() && doc.selected >= 0 ? preview.find(doc.selectedPath()) : nullptr;
+    Node2D *selected = selectedNode ? selectedNode->as<Node2D>() : nullptr;
+    const bool busy = tool_.dragging() || gizmos_.dragging();
+    const GizmoCanvas gc{draw, &view, origin};
+    Gizmo *selectedGizmo = selectedNode ? gizmos_.find(*selectedNode) : nullptr;
+    const int gizmoHandle = selectedGizmo && hovered && !busy ? selectedGizmo->handleAt(gc, *selectedNode, mouse) : -1;
+    const TransformHandle overHandle = selected && hovered && !busy && gizmoHandle < 0
+                                           ? tool_.handleAt(*selected, view, origin, mouse)
+                                           : TransformHandle::None;
+    // What a click would select: an image, else a shape (a body with no sprite).
+    auto pickAt = [&](CanvasPoint w) {
+        Node *n = items_.pick(w);
+        return n ? n : gizmos_.pick(preview.root(), w);
+    };
+    Node *underMouse =
+        hovered && !busy && overHandle == TransformHandle::None && gizmoHandle < 0 ? pickAt(world) : nullptr;
 
     // Hover (cyan) and selection (pink) outlines.
     auto outline = [&](const Node &node, ImU32 colour, float thickness) {
@@ -307,7 +318,10 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
                 draw->AddCircleFilled(iv(o), 3.5f, TOP);
             }
         }
-    if (selected)
+    gizmos_.drawAll(gc, preview.root(), selectedNode, gizmos_.dragging() ? gizmos_.handle() : gizmoHandle);
+    if (underMouse && underMouse != selectedNode && gizmos_.find(*underMouse))
+        gizmos_.find(*underMouse)->draw(gc, *underMouse, true, -1); // hovering a shape: shown bright
+    if (selected && !gizmos_.dragging())
         tool_.drawHandles(draw, *selected, view, origin, overHandle);
 
     // Pan: the middle mouse, or Space and the left one.
@@ -325,6 +339,43 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
     if (hovered && io.MouseWheel != 0)
         view.zoomAt(mouse, origin, std::pow(1.25f, io.MouseWheel));
 
+    // A right-click on a handle: the gizmo's (a polygon point removed).
+    if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Right) && !busy && gizmoHandle >= 0)
+        applyGizmoEdit(doc, selectedGizmo->removeHandle(*selectedNode, gizmoHandle));
+
+    // A gizmo handle: start its drag. Ctrl+click: the gizmo's (a polygon point added).
+    if (hovered && ImGui::IsMouseClicked(0) && !busy && gizmoHandle >= 0)
+    {
+        gizmos_.begin(*selectedNode, gizmoHandle);
+        dragOwner_ = doc.selected;
+        dragInner_ = doc.selectedInner;
+        dragFrom_ = mouse;
+        dragMoved_ = false;
+        return;
+    }
+    if (hovered && ImGui::IsMouseClicked(0) && !busy && io.KeyCtrl && selectedGizmo)
+    {
+        const GizmoEdit edit = selectedGizmo->addAt(*selectedNode, world);
+        if (edit.handled)
+        {
+            applyGizmoEdit(doc, edit);
+            return;
+        }
+    }
+    if (gizmos_.dragging())
+    {
+        if (!dragMoved_ && std::hypot(mouse.x - dragFrom_.x, mouse.y - dragFrom_.y) >= 3.0f)
+            dragMoved_ = true;
+        if (!ImGui::IsMouseDown(0))
+            commitGizmoDrag(doc);
+        else if (dragMoved_)
+        {
+            gizmos_.drag(world, snap_ != io.KeyCtrl ? grid_ : 0);
+            preview.update();
+        }
+        return;
+    }
+
     // Select, and start a drag.
     if (hovered && ImGui::IsMouseClicked(0) && !tool_.dragging())
     {
@@ -332,10 +383,11 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
             tool_.begin(*selected, overHandle, world);
         else
         {
-            selectFromCanvas(doc, preview, items_.pick(world));
+            Node *hit = pickAt(world);
+            selectFromCanvas(doc, preview, hit);
             Node *now = doc.selected >= 0 ? preview.find(doc.selectedPath()) : nullptr;
             Node2D *n2 = now ? now->as<Node2D>() : nullptr;
-            if (n2 && items_.pick(world) && (tool_.tool == CanvasTool::Select || tool_.tool == CanvasTool::Move))
+            if (n2 && hit && (tool_.tool == CanvasTool::Select || tool_.tool == CanvasTool::Move))
                 tool_.begin(*n2, TransformHandle::Body, world);
         }
         if (tool_.dragging())
@@ -472,11 +524,36 @@ void CanvasPanel::commitDrag(SceneDocument &doc)
     dragOwner_ = -1;
 }
 
+void CanvasPanel::commitGizmoDrag(SceneDocument &doc)
+{
+    std::string label, problem;
+    OrderedJson values = gizmos_.finish(label, problem);
+    if (!problem.empty())
+        notify(problem);
+    if (!values.empty() && dragOwner_ >= 0 && dragOwner_ < doc.nodeCount())
+        doc.execute(std::make_unique<SetPropertiesCommand>(dragOwner_, dragInner_, std::move(values), label));
+    dragOwner_ = -1;
+}
+
+void CanvasPanel::applyGizmoEdit(SceneDocument &doc, const GizmoEdit &edit)
+{
+    if (!edit.problem.empty())
+        notify(edit.problem);
+    if (!edit.values.empty() && doc.selected >= 0)
+        doc.execute(std::make_unique<SetPropertiesCommand>(doc.selected, doc.selectedInner, edit.values, edit.label));
+}
+
+void CanvasPanel::notify(const std::string &text)
+{
+    notice_ = text;
+    noticeUntil_ = ImGui::GetTime() + 4.0;
+}
+
 void CanvasPanel::frameSelection(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasPoint size)
 {
     CanvasPoint mn, mx;
     Node *n = doc.selected >= 0 ? preview.find(doc.selectedPath()) : preview.root();
-    if (n && items_.bounds(*n, mn, mx))
+    if (n && (items_.bounds(*n, mn, mx) || gizmos_.bounds(*n, mn, mx)))
         dv.view.frame(mn.x - 16, mn.y - 16, mx.x + 16, mx.y + 16, size.x, size.y);
 }
 
@@ -484,7 +561,7 @@ void CanvasPanel::handleKeys(DocumentView &dv, SceneDocument &doc, PreviewScene 
 {
     if (!panelHasFocus() || ImGui::GetIO().WantTextInput)
         return;
-    if (tool_.dragging())
+    if (tool_.dragging() || gizmos_.dragging())
     {
         if (ImGui::Shortcut(ImGuiKey_Escape))
             cancelDrag(preview);
@@ -547,6 +624,11 @@ void CanvasPanel::drawStatus(const DocumentView &dv, const std::vector<std::stri
     else
         std::snprintf(line + n, sizeof line - size_t(n), "as the DS shows it");
     draw->AddText({a.x + 8, a.y + 3}, monitor_style::MUTED, line);
+    if (!notice_.empty() && ImGui::GetTime() < noticeUntil_)
+    {
+        const float w = ImGui::CalcTextSize(notice_.c_str()).x;
+        draw->AddText({a.x + std::max(8.0f, (size.x - w) / 2), a.y + 3}, monitor_style::WARN, notice_.c_str());
+    }
 
     if (!problems.empty())
     {

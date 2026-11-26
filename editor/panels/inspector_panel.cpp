@@ -91,7 +91,22 @@ void InspectorPanel::row(SceneDocument &doc, const CatalogMember &m, const Order
     // The field.
     ImGui::TableNextColumn();
     if (std::optional<OrderedJson> changed = editor_.draw(m, value, catalog, choices))
-        commit(doc, m.name, *changed);
+    {
+        // A Polygon shape needs points (the engine refuses one with none): a 16 px square
+        // to start from, in the same undo step, to edit on the canvas.
+        const auto hasPoints = [&](const OrderedJson &v) {
+            return v.contains("polygon") && v["polygon"].is_array() && !v["polygon"].empty();
+        };
+        if (m.name == "shape" && *changed == "Polygon" && !hasPoints(own) && !hasPoints(inherited))
+        {
+            OrderedJson values = OrderedJson::object();
+            values["shape"] = *changed;
+            values["polygon"] = OrderedJson::array({{-8, -8}, {8, -8}, {8, 8}, {-8, 8}});
+            doc.execute(std::make_unique<SetPropertiesCommand>(doc.selected, doc.selectedInner, values, "Set shape"));
+        }
+        else
+            commit(doc, m.name, *changed);
+    }
 
     // Back to the inherited value or the default.
     ImGui::TableNextColumn();

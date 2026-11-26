@@ -14,13 +14,20 @@
 // (8 px, a DS tile) is on by default; Ctrl while dragging turns it off or on.
 //
 // A click selects what is under the cursor, or the instance it belongs to (a coin, not
-// the coin's sprite). Changes go to the document as SetPropertiesCommands: a node inside
-// an instance gets an override on the instance node.
+// the coin's sprite); a body with only a shape is selected by clicking inside it. Changes
+// go to the document as SetPropertiesCommands: a node inside an instance gets an override
+// on the instance node.
+//
+// Gizmos (gizmos/gizmo_set.h) draw what nodes have beyond an image (collision shapes, rays,
+// camera limits) and give the selected node handles, which come before the transform
+// tool's: drag one to edit; Ctrl+click adds a polygon point, a right-click on one removes
+// it. What can't be done (a ninth point) is said in the status line.
 
 #pragma once
 
 #include "editor/canvas/canvas_items.h"
 #include "editor/canvas/canvas_view.h"
+#include "editor/canvas/gizmos/gizmo_set.h"
 #include "editor/canvas/transform_tool.h"
 
 #include "imgui.h"
@@ -49,7 +56,7 @@ public:
               const std::vector<std::string> &problems, ImFont *mono);
     void forget(const SceneDocument &doc) { views_.erase(&doc); }
 
-    bool dragging() const { return tool_.dragging(); }
+    bool dragging() const { return tool_.dragging() || gizmos_.dragging(); }
     void cancelDrag(PreviewScene &preview);
 
 private:
@@ -72,10 +79,16 @@ private:
     void selectFromCanvas(SceneDocument &doc, PreviewScene &preview, Node *node);
     static std::string clickTarget(const PreviewScene &preview, const Node &node); // its path
     void commitDrag(SceneDocument &doc);
+    void commitGizmoDrag(SceneDocument &doc);
+    void applyGizmoEdit(SceneDocument &doc, const GizmoEdit &edit);
+    void notify(const std::string &text); // a message in the status line, for a few seconds
     void frameSelection(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasPoint size);
 
     std::map<const SceneDocument *, DocumentView> views_;
     TransformTool tool_;
+    GizmoSet gizmos_;
+    std::string notice_;
+    double noticeUntil_ = 0;
     CanvasItems items_;
     bool snap_ = true;
     int grid_ = 8;

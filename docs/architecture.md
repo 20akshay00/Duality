@@ -491,6 +491,10 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       but black in a scene without that code.
     - A scene opens at 100% zoom, framed on the screens rather than on what's in it. A 16-pixel
       sprite is small there, and while selected, its outline covers it.
+    - A body with only a shape has no selection rectangle; its bright shape and handles show
+      that it is selected. Shape handles snap in the world (grid, then whole pixels in the
+      node's space), which for a turned node isn't its own grid.
+    - The selection outline is pink, as are the placeholder sprites, so it is hard to see on them.
   - *Not built yet (editor-plan.md lists them as v1):*
     - change a node's type;
     - copy and paste nodes;
@@ -499,9 +503,30 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     - the tree's filter box;
     - "Make local" and "Save branch as scene";
     - dragging a scene or texture from an Assets panel (there is no Assets panel yet);
-    - gizmos and collision shape editing (3e).
+    - the remaining gizmos: Label and Control resize handles, Camera2D limit handles (limits are
+      drawn, typed in the inspector), Parallax2D drawn at its scroll scale, an AudioStreamPlayer
+      icon.
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.
+- **Step 3e: gizmos and collision shapes (done 2026-11-26):** `editor/canvas/gizmos/`:
+  - `Gizmo` (draw, hit test, bounds, handles, drag, finish / cancel, Ctrl+click and right-click
+    edits), one per engine type that needs one, found by type name along the base chain
+    (`GizmoSet`), so a game type uses its engine base's. Drawn in the world view only.
+  - `CollisionShapeGizmo`: every collision shape drawn in the PC host's F2 green, faint unless
+    selected or hovered; one-way and world-boundary arrows toward the open side. Handles:
+    circle radius, rectangle edges and corner (stays centred), capsule radius and ends, polygon
+    points (drag), edge middles (drag to add a point), Ctrl+click adds a point at the cursor,
+    a right-click removes one (at least 3 stay). A polygon the engine would panic on (concave,
+    a repeated point, a ninth point) is drawn red while dragging and refused on release, the
+    reason in the canvas's status line. Geometry in `shape_geometry.h` (plain maths, tested).
+  - Choosing Polygon in the inspector for a node with no points writes a 16 px square with it
+    (one undo step): the engine refuses a Polygon with none.
+  - `RayCastGizmo` (the ray, a handle on the tip), `CameraGizmo` (limits as a rectangle when
+    set), `TileMapGizmo` (the selected layer's tile grid).
+  - A click inside a shape selects a body that has no image; F frames it by its shape.
+  - Done-check: on the platformer, a StaticBody2D added, given a Polygon shape in the inspector
+    and dragged into a 48 px trapezoid under the walker's start, saved; in the PC host the
+    walker lands and stays on it (F2 shows the same outline). A concave edit was refused.
 - **Step 3d done-check (2026-11-26):** with real input only, on the platformer: a new scene
   (Ctrl+N, root Node2D), a Sprite2D (texture from the list, position typed), a Label (text, font
   from the list, position), an instanced coin moved to 64, 64; saved. The file was the expected
@@ -593,7 +618,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     scene or map is never touched. The inspector shows such a node's overrides, each removable.
     Tile layers and backgrounds aren't picked by a click (select them in the tree).
   - Checked: a coin of the platformer's map moved on the canvas, saved, and seen in the PC host.
-    Not yet: box select, click-cycling, rulers (3d with multi-select); gizmos (3e).
+    Not yet: box select, click-cycling, rulers (3d with multi-select). Gizmos: step 3e.
 - **Step 3b, the editor program (done 2026-11-26):** `editor/` (a top-level layer above
   everything; nothing depends on it), built by `editor.mk` (`tools\editor.cmd [GAME_FOLDER]`):
   - `editor/document`: `SceneDocument` (a SceneFile with its comments, the node tree from parent
