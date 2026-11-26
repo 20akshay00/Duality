@@ -293,13 +293,8 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
     if (underMouse)
     {
         // Show what a click would select (the instance, for a part of one).
-        Node *target = underMouse;
-        const std::string path = PreviewScene::pathOf(*underMouse, *preview.root());
-        for (const std::string &r : preview.instanceRoots())
-            if (path == r || path.compare(0, r.size() + 1, r + "/") == 0)
-                if (Node *n = preview.find(r); n && PreviewScene::pathOf(*target, *preview.root()).size() > r.size())
-                    target = n;
-        outline(*target, BOTTOM, 1.0f);
+        if (Node *target = preview.find(clickTarget(preview, *underMouse)))
+            outline(*target, BOTTOM, 1.0f);
     }
     if (preview.root() && doc.selected >= 0)
         if (Node *n = preview.find(doc.selectedPath()))
@@ -440,15 +435,10 @@ void CanvasPanel::drawScreens(SceneDocument &doc, PreviewScene &preview, CanvasT
         }
 }
 
-void CanvasPanel::selectFromCanvas(SceneDocument &doc, PreviewScene &preview, Node *node)
+std::string CanvasPanel::clickTarget(const PreviewScene &preview, const Node &node)
 {
-    if (!node || !preview.root())
-    {
-        doc.select(-1);
-        return;
-    }
-    // The deepest instance the node is part of (not counting the node itself being one's root).
-    std::string path = PreviewScene::pathOf(*node, *preview.root());
+    // The deepest instance the node is part of (itself, if it is one's root), else the node.
+    const std::string path = PreviewScene::pathOf(node, *preview.root());
     std::string chosen = path;
     size_t best = 0;
     for (const std::string &r : preview.instanceRoots())
@@ -457,8 +447,18 @@ void CanvasPanel::selectFromCanvas(SceneDocument &doc, PreviewScene &preview, No
             chosen = r;
             best = r.size();
         }
+    return chosen;
+}
+
+void CanvasPanel::selectFromCanvas(SceneDocument &doc, PreviewScene &preview, Node *node)
+{
+    if (!node || !preview.root())
+    {
+        doc.select(-1);
+        return;
+    }
     std::string inner;
-    const int owner = doc.ownerOf(chosen, inner);
+    const int owner = doc.ownerOf(clickTarget(preview, *node), inner);
     if (owner >= 0)
         doc.select(owner, inner);
 }

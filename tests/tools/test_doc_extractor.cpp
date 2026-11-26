@@ -123,3 +123,29 @@ TEST(every_registered_engine_member_has_a_doc)
                 CHECK(int(t.members.size()) == info->propertyCount + info->signalCount + info->methodCount);
         }
 }
+
+TEST(doc_extractor_reads_hints_and_rejects_bad_ones)
+{
+    std::map<std::string, std::string> hints;
+    std::string problem;
+    CHECK(parseHint("@range 0 90 5", hints, problem) && hints["range"] == "0 90 5");
+    CHECK(parseHint("@flags layers", hints, problem) && parseHint("@group Floor", hints, problem) &&
+          parseHint("@multiline", hints, problem) && hints["group"] == "Floor" && hints.count("multiline"));
+    CHECK(!parseHint("@range 9 1", hints, problem) && problem.find("MIN below MAX") != std::string::npos);
+    CHECK(!parseHint("@flags colours", hints, problem));
+    CHECK(!parseHint("@colour red", hints, problem) && problem.find("unknown hint @colour") != std::string::npos);
+
+    // Hints leave the text, and reach docs.json.
+    std::vector<std::string> errors;
+    const DocSet docs = extractDocs(findSourceFiles("duality"), errors);
+    CHECK(errors.empty());
+    for (const TypeDoc &t : docs.types)
+        if (t.name == "CharacterBody2D")
+            for (const MemberDoc &m : t.members)
+                if (m.name == "floorMaxAngle")
+                {
+                    CHECK(m.hints.at("range") == "0 90 1" && m.hints.at("group") == "Floor");
+                    CHECK(m.text.find('@') == std::string::npos);
+                }
+    CHECK(docsJson(docs).find("\"range\": [\n") != std::string::npos);
+}

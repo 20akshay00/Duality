@@ -1,5 +1,6 @@
 #include "editor/document/scene_document.h"
 
+#include "editor/document/scene_paths.h"
 #include "editor/document/utf8_path.h"
 
 #include <filesystem>
@@ -186,24 +187,7 @@ int SceneDocument::nodeAtPath(const std::string &path) const
 
 int SceneDocument::ownerOf(const std::string &path, std::string &inner) const
 {
-    // The longest prefix of the path (whole names) that is a node of the file.
-    std::string prefix = path;
-    while (true)
-    {
-        const int node = nodeAtPath(prefix);
-        if (node >= 0)
-        {
-            inner = prefix.size() == path.size() ? "" : path.substr(prefix.empty() ? 0 : prefix.size() + 1);
-            // Only an instance has insides: a path below any other node is one this file doesn't have.
-            if (!inner.empty() && !(this->node(node).contains("instance")))
-                return -1;
-            return node;
-        }
-        if (prefix.empty())
-            return -1;
-        const size_t slash = prefix.rfind('/');
-        prefix = slash == std::string::npos ? "" : prefix.substr(0, slash);
-    }
+    return scene_paths::owner(file_, path, inner);
 }
 
 std::string SceneDocument::selectedPath() const

@@ -23,11 +23,16 @@ public:
     /// Which way is up: a surface whose normal points this way is a floor, the opposite a ceiling.
     Vector2 upDirection{0, -1};  // what "floor" means: a surface whose normal points this way
     /// The steepest slope that is still floor, in degrees (45 by default); steeper is a wall.
+    /// @range 0 90 1
+    /// @group Floor
     int floorMaxAngle = 4096; // binary radians (32768 = full turn): 45 degrees; steeper is a wall
     /// Standing on a slope with only gravity pulling, stay put instead of sliding down it.
+    /// @group Floor
     bool floorStopOnSlope = true;
     /// Keep to the floor: on it last frame and not moving up, look this many pixels down for floor and
     /// move onto it, to follow slopes and steps down. 0: off.
+    /// @range 0 32 0.5
+    /// @group Floor
     fx12 floorSnapLength = 1;
 
     // Move by velocity; on contact, slide: the rest of the motion and the velocity

@@ -19,6 +19,9 @@ namespace scene_paths {
 std::string nameOf(const SceneFile &file, int node);
 std::string pathOf(const SceneFile &file, int node); // "" for the root
 int find(const SceneFile &file, const std::string &path); // -1 if none
+// Which node of the file a path in the running scene belongs to: the node itself (`inner`
+// ""), or the instance it is inside, with the rest of the path. -1 if none.
+int owner(const SceneFile &file, const std::string &path, std::string &inner);
 std::vector<int> children(const SceneFile &file, int node);
 std::vector<int> subtree(const SceneFile &file, int node); // the node and its descendants, file order
 bool isInside(const std::string &path, const std::string &ancestor); // path == ancestor or below it

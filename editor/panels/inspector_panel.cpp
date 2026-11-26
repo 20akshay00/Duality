@@ -1,32 +1,116 @@
 #include "editor/panels/inspector_panel.h"
 
-#include "editor/app/text_input.h"
+#include "editor/document/node_values.h"
 #include "editor/document/set_properties_command.h"
-#include "editor/document/set_property_command.h"
 #include "editor/panels/panel_focus.h"
 
-#include <optional>
+#include <algorithm>
+#include <set>
+#include <sstream>
 #include <vector>
 
 namespace {
 
-// A value typed into a field: JSON, or nullopt with the reason.
-std::optional<OrderedJson> parseValue(const std::string &text, std::string &problem)
+ImVec4 colour(ImU32 c) { return ImGui::ColorConvertU32ToFloat4(c); }
+
+std::vector<std::string> segments(const std::string &path)
 {
-    try
-    {
-        return OrderedJson::parse(text);
-    }
-    catch (const OrderedJson::parse_error &)
-    {
-        problem = "'" + text + "' isn't a value: numbers (2.5), [x, y], true / false, or \"text\" in quotes";
-        return std::nullopt;
-    }
+    std::vector<std::string> out;
+    std::istringstream in(path);
+    std::string s;
+    while (std::getline(in, s, '/'))
+        if (!s.empty())
+            out.push_back(s);
+    return out;
+}
+
+// A NodeRef's path from the node at `from` to the one at `to` (both from the root): "../gun".
+std::string relativePath(const std::string &from, const std::string &to)
+{
+    const std::vector<std::string> a = segments(from), b = segments(to);
+    size_t common = 0;
+    while (common < a.size() && common < b.size() && a[common] == b[common])
+        common++;
+    std::string out;
+    for (size_t i = common; i < a.size(); i++)
+        out += out.empty() ? ".." : "/..";
+    for (size_t i = common; i < b.size(); i++)
+        out += (out.empty() ? "" : "/") + b[i];
+    return out.empty() ? "." : out;
 }
 
 } // namespace
 
-void InspectorPanel::draw(SceneDocument *doc, OutputLog &log)
+void InspectorPanel::commit(SceneDocument &doc, const std::string &property, const OrderedJson &value)
+{
+    OrderedJson values = OrderedJson::object();
+    values[property] = value;
+    doc.execute(std::make_unique<SetPropertiesCommand>(doc.selected, doc.selectedInner, values,
+                                                       (value.is_null() ? "Reset " : "Set ") + property));
+}
+
+void InspectorPanel::row(SceneDocument &doc, const CatalogMember &m, const OrderedJson &own,
+                         const OrderedJson &inherited, const std::string &instanceOf, const TypeCatalog &catalog,
+                         const InspectorChoices &choices, ImFont *bold)
+{
+    const bool isOwn = own.contains(m.name), isInherited = inherited.contains(m.name);
+    const OrderedJson &value = isOwn ? own[m.name] : isInherited ? inherited[m.name] : m.defaultValue;
+    ImGui::PushID(m.name.c_str());
+    ImGui::TableNextRow();
+
+    // The name: bold when this file sets it, cyan when the instanced scene does.
+    ImGui::TableNextColumn();
+    ImGui::AlignTextToFramePadding();
+    if (isOwn && bold)
+        ImGui::PushFont(bold, 0.0f);
+    if (!isOwn && isInherited)
+        ImGui::TextColored(colour(monitor_style::BOTTOM), "%s", m.name.c_str());
+    else
+        ImGui::TextUnformatted(m.name.c_str());
+    if (isOwn && bold)
+        ImGui::PopFont();
+    if (ImGui::IsItemHovered())
+    {
+        ImGui::BeginTooltip();
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 28);
+        ImGui::TextUnformatted(m.summary.empty() ? m.name.c_str() : m.summary.c_str());
+        const std::string type = m.type == "enum" ? m.enumName : m.type;
+        if (!type.empty())
+            ImGui::TextColored(colour(monitor_style::MUTED), "%s, default %s", type.c_str(),
+                               m.defaultValue.is_null() ? "none" : compactJson(m.defaultValue).c_str());
+        if (!m.details.empty())
+            ImGui::TextColored(colour(monitor_style::MUTED), "%s", m.details.c_str());
+        if (isInherited)
+            ImGui::TextColored(colour(monitor_style::BOTTOM), "%s sets it to %s", instanceOf.c_str(),
+                               compactJson(inherited[m.name]).c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
+
+    // The field.
+    ImGui::TableNextColumn();
+    if (std::optional<OrderedJson> changed = editor_.draw(m, value, catalog, choices))
+        commit(doc, m.name, *changed);
+
+    // Back to the inherited value or the default.
+    ImGui::TableNextColumn();
+    if (isOwn)
+    {
+        if (ImGui::Button("x", {ImGui::GetFrameHeight(), 0}))
+            commit(doc, m.name, nullptr);
+        if (ImGui::IsItemHovered())
+        {
+            if (isInherited)
+                ImGui::SetTooltip("Back to what %s sets", instanceOf.c_str());
+            else
+                ImGui::SetTooltip("Back to the default");
+        }
+    }
+    ImGui::PopID();
+}
+
+void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const InspectorChoices &baseChoices,
+                          const SceneTextSource &sources, ImFont *bold)
 {
     ImGui::Begin("Inspector");
     if (!doc || doc->selected < 0 || doc->selected >= doc->nodeCount())
@@ -36,176 +120,119 @@ void InspectorPanel::draw(SceneDocument *doc, OutputLog &log)
         ImGui::End();
         return;
     }
-    const int index = doc->selected;
-    if (editingIn_ != doc || editingNode_ != index)
-    {
-        editingKey_.clear();
-        problem_.clear();
-    }
+    const NodeValues values = resolveNodeValues(doc->file(), doc->selected, doc->selectedInner, sources);
+    const std::string path = doc->selectedPath();
+    const std::string name = path.empty() ? doc->nodeName(0) : path.substr(path.rfind('/') + 1);
 
-    if (!doc->selectedInner.empty())
-    {
-        drawInner(*doc);
-        outlineFocusedPanel();
-        ImGui::End();
-        return;
-    }
-
+    // The header: name, type, where it comes from.
     ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.15f);
-    ImGui::TextUnformatted(doc->nodeName(index).c_str());
+    ImGui::TextUnformatted(name.c_str());
     ImGui::PopFont();
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::BOTTOM), "%s", doc->nodeType(index).c_str());
-    if (index > 0)
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED), "path: %s", doc->nodePath(index).c_str());
+    const CatalogType *type = catalog.find(values.type);
+    std::string typeLine = values.type.empty() ? "unknown type" : values.type;
+    if (type && type->game)
+        typeLine += "  #";
+    if (!values.instanceOf.empty())
+        typeLine += doc->selectedInner.empty() ? "   instance of " + values.instanceOf
+                                               : "   inside " + doc->nodeName(doc->selected);
+    ImGui::TextColored(colour(monitor_style::BOTTOM), "%s", typeLine.c_str());
+    if (!path.empty())
+        ImGui::TextColored(colour(monitor_style::MUTED), "path: %s", path.c_str());
+    if (!doc->selectedInner.empty())
+        ImGui::TextColored(colour(monitor_style::MUTED), "Changes are saved as overrides on '%s'.",
+                           doc->nodeName(doc->selected).c_str());
     ImGui::Separator();
 
-    const OrderedJson &node = doc->node(index);
-    std::vector<std::string> keys;
-    if (node.contains("props") && node["props"].is_object())
-        for (auto it = node["props"].begin(); it != node["props"].end(); ++it)
-            keys.push_back(it.key());
+    // NodePath choices: this scene's own nodes, as paths from this one.
+    InspectorChoices choices = baseChoices;
+    if (doc->selectedInner.empty())
+        for (int i = 0; i < doc->nodeCount(); i++)
+            if (i != doc->selected)
+                choices.nodes.push_back(
+                    {i == 0 ? doc->nodeName(0) : doc->nodePath(i), relativePath(path, doc->nodePath(i))});
 
-    std::optional<std::string> remove;
-    if (ImGui::BeginTable("props", 3, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg))
-    {
-        ImGui::TableSetupColumn("property", ImGuiTableColumnFlags_WidthStretch, 1.0f);
-        ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch, 1.8f);
+    std::set<std::string> known;
+    auto table = [&](const std::vector<const CatalogMember *> &members) {
+        if (members.empty() ||
+            !ImGui::BeginTable("props", 3, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg))
+            return;
+        ImGui::TableSetupColumn("name", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+        ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch, 1.6f);
         ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFrameHeight());
-        for (const std::string &key : keys)
-        {
-            ImGui::PushID(key.c_str());
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(key.c_str());
-            ImGui::TableNextColumn();
-
-            const bool editing = editingIn_ == doc && editingNode_ == index && editingKey_ == key;
-            std::string shown = compactJson(node["props"][key]);
-            std::string &text = editing ? editText_ : shown;
-            ImGui::SetNextItemWidth(-1);
-            textInput("##value", text);
-            if (ImGui::IsItemActivated())
-            {
-                editingIn_ = doc;
-                editingNode_ = index;
-                editingKey_ = key;
-                editText_ = compactJson(node["props"][key]);
-                problem_.clear();
-            }
-            if (ImGui::IsItemDeactivatedAfterEdit() && editing)
-            {
-                std::string problem;
-                std::optional<OrderedJson> value = parseValue(editText_, problem);
-                if (!value)
-                    problem_ = key + ": " + problem;
-                else if (*value != node["props"][key])
-                    doc->execute(std::make_unique<SetPropertyCommand>(index, key, *value));
-                editingKey_.clear();
-            }
-            else if (ImGui::IsItemDeactivated() && editing)
-                editingKey_.clear(); // Esc: the value stays as it was
-
-            ImGui::TableNextColumn();
-            if (ImGui::SmallButton("x"))
-                remove = key;
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Remove %s (back to its default)", key.c_str());
-            ImGui::PopID();
-        }
+        for (const CatalogMember *m : members)
+            row(*doc, *m, values.own, values.inherited, values.instanceOf, catalog, choices, bold);
         ImGui::EndTable();
-    }
-    if (remove)
-        doc->execute(std::make_unique<SetPropertyCommand>(index, *remove, std::nullopt));
-    if (keys.empty())
-        ImGui::TextDisabled("No properties set: every one has its default.");
+    };
 
-    // A property not in the file yet.
-    ImGui::Spacing();
-    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.35f);
-    textInput("##newkey", newKey_, 0, "property");
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("Add").x -
-                            ImGui::GetStyle().FramePadding.x * 2 - ImGui::GetStyle().ItemSpacing.x);
-    const bool enter = textInput("##newvalue", newValue_, ImGuiInputTextFlags_EnterReturnsTrue, "value");
-    ImGui::SameLine();
-    if ((ImGui::Button("Add") || enter) && !newKey_.empty())
+    // Each class's properties, base first; groups fold.
+    const std::vector<const CatalogType *> chain = catalog.chain(values.type);
+    for (const CatalogType *c : chain)
     {
-        std::string problem;
-        if (std::optional<OrderedJson> value = parseValue(newValue_, problem))
+        if (c->properties.empty())
+            continue;
+        ImGui::PushID(c->name.c_str());
+        const std::string heading = c->game ? c->name + "  #" : c->name;
+        if (ImGui::CollapsingHeader(heading.c_str(), ImGuiTreeNodeFlags_DefaultOpen))
         {
-            doc->execute(std::make_unique<SetPropertyCommand>(index, newKey_, *value));
-            newKey_.clear();
-            newValue_.clear();
-            problem_.clear();
+            std::vector<const CatalogMember *> plain;
+            std::vector<std::string> groups;
+            for (const CatalogMember &m : c->properties)
+            {
+                known.insert(m.name);
+                if (m.group.empty())
+                    plain.push_back(&m);
+                else if (std::find(groups.begin(), groups.end(), m.group) == groups.end())
+                    groups.push_back(m.group);
+            }
+            table(plain);
+            for (const std::string &g : groups)
+            {
+                std::vector<const CatalogMember *> inGroup;
+                int set = 0;
+                for (const CatalogMember &m : c->properties)
+                    if (m.group == g)
+                    {
+                        inGroup.push_back(&m);
+                        set += int(values.own.contains(m.name));
+                    }
+                const std::string label = (set ? g + "  (" + std::to_string(set) + " set)" : g) + "###" + g;
+                if (ImGui::TreeNodeEx(label.c_str(), ImGuiTreeNodeFlags_SpanAvailWidth))
+                {
+                    table(inGroup);
+                    ImGui::TreePop();
+                }
+            }
         }
         else
-            problem_ = newKey_ + ": " + problem;
+            for (const CatalogMember &m : c->properties)
+                known.insert(m.name);
+        ImGui::PopID();
     }
-    if (!problem_.empty())
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::ERR), "%s", problem_.c_str());
-    ImGui::TextDisabled("Property names and values are checked when the game builds (typed fields: step 3d).");
-    (void)log;
+
+    // What the file sets that the type doesn't have (a typo, a removed property, or an
+    // unknown type): editable as JSON, and removable.
+    std::vector<CatalogMember> others;
+    for (auto it = values.own.begin(); it != values.own.end(); ++it)
+        if (!known.count(it.key()))
+        {
+            CatalogMember m;
+            m.name = it.key();
+            m.summary = values.type.empty() ? "" : "Not a property of " + values.type + ": the game will report it.";
+            others.push_back(m);
+        }
+    if (!others.empty())
+    {
+        ImGui::SeparatorText(chain.empty() ? "Properties" : "Not in the type");
+        std::vector<const CatalogMember *> list;
+        for (const CatalogMember &m : others)
+            list.push_back(&m);
+        ImGui::PushID("others");
+        table(list);
+        ImGui::PopID();
+    }
+    if (chain.empty() && others.empty())
+        ImGui::TextDisabled("%s", values.type.empty() ? "Its scene can't be read." : "The type isn't known (build the game once).");
+
     outlineFocusedPanel();
     ImGui::End();
-}
-
-// A node inside an instance (selected on the canvas): its overrides on the instance node.
-// Typed fields for it, and every property of its type, come with 3d.
-void InspectorPanel::drawInner(SceneDocument &doc)
-{
-    const int owner = doc.selected;
-    const std::string &inner = doc.selectedInner;
-    const size_t slash = inner.rfind('/');
-    ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.15f);
-    ImGui::TextUnformatted(slash == std::string::npos ? inner.c_str() : inner.c_str() + slash + 1);
-    ImGui::PopFont();
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::BOTTOM), "inside %s (%s)",
-                       doc.nodeName(owner).c_str(), doc.nodeType(owner).c_str());
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED), "path: %s", doc.selectedPath().c_str());
-    ImGui::Separator();
-    ImGui::TextWrapped("Changes to it are saved as overrides on '%s'; its own scene file is left as it is.",
-                       doc.nodeName(owner).c_str());
-    ImGui::Spacing();
-
-    const OrderedJson &node = doc.node(owner);
-    const OrderedJson *overrides = node.contains("overrides") && node["overrides"].contains(inner)
-                                       ? &node["overrides"][inner]
-                                       : nullptr;
-    if (!overrides || !overrides->is_object() || overrides->empty())
-    {
-        ImGui::TextDisabled("No overrides: it is as its scene places it.");
-        return;
-    }
-    std::optional<std::string> reset;
-    if (ImGui::BeginTable("overrides", 3, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg))
-    {
-        ImGui::TableSetupColumn("property", ImGuiTableColumnFlags_WidthStretch, 1.0f);
-        ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch, 1.8f);
-        ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFrameHeight());
-        for (auto it = overrides->begin(); it != overrides->end(); ++it)
-        {
-            ImGui::PushID(it.key().c_str());
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(it.key().c_str());
-            ImGui::TableNextColumn();
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(compactJson(it.value()).c_str());
-            ImGui::TableNextColumn();
-            if (ImGui::Button("x", {ImGui::GetFrameHeight(), 0}))
-                reset = it.key();
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Remove the override (back to what its scene says)");
-            ImGui::PopID();
-        }
-        ImGui::EndTable();
-    }
-    if (reset)
-    {
-        OrderedJson values = OrderedJson::object();
-        values[*reset] = nullptr; // null: remove it
-        doc.execute(std::make_unique<SetPropertiesCommand>(owner, inner, std::move(values), "Reset " + *reset));
-    }
 }

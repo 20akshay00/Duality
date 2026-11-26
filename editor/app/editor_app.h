@@ -50,6 +50,9 @@ private:
     void chooseProjectFolder(); // the OS's folder dialog; the answer arrives later (pollDialogs)
     void pollDialogs();
     void loadAssets();  // the project's art, fonts, maps and game types, for the preview
+    void refreshChoices(); // the names the inspector offers (after assets load, a scene is made)
+    // A scene's text by name, for instances: an open one as in its tab, else its file, else a map.
+    std::optional<std::string> sceneText(const std::string &name);
     void syncPreview(); // the preview shows the active scene as it is now
     void openScene(const std::string &sceneName);
     void closeScene(SceneDocument &doc);
@@ -97,6 +100,7 @@ private:
     const SceneDocument *previewDoc_ = nullptr; // what the preview holds
     uint64_t previewRevision_ = 0;
     std::vector<std::string> previewProblems_;
+    InspectorChoices inspectorChoices_;
 
     SceneDocument *focusScene_ = nullptr;   // a tab to bring to the front next frame
     std::deque<SceneDocument *> closing_;   // scenes waiting for "save changes?" answers

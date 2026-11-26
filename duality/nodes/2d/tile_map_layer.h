@@ -46,8 +46,11 @@ public:
     /// Which image layer shows it: Front (BG2) or Back (BG3).
     ImageLayer layer = ImageLayer::Back;
     /// Whether its tiles' collision shapes block bodies.
+    /// @group Collision
     bool collisionEnabled = true;
     /// The physics layers its tiles are on (bits): they block bodies whose mask shares one.
+    /// @flags layers
+    /// @group Collision
     int collisionLayer = 1; // the physics layers its tiles are on (bits)
 
     TileMapLayer() = default;

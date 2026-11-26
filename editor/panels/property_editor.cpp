@@ -1,0 +1,277 @@
+#include "editor/panels/property_editor.h"
+
+#include "editor/app/text_input.h"
+#include "duality/platform/pc/monitor/monitor_style.h"
+#include "duality/tools/scene_converter.h" // parseColor, colorText
+
+#include "imgui_internal.h" // GetActiveID
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdio>
+
+namespace {
+
+// fx12: a number as the engine keeps it (1/4096), written with at most 4 decimals.
+OrderedJson fx12Value(double v)
+{
+    const double snapped = std::round(std::round(v * 4096.0) / 4096.0 * 10000.0) / 10000.0;
+    if (snapped == std::round(snapped))
+        return OrderedJson(int64_t(std::llround(snapped)));
+    return OrderedJson(snapped);
+}
+
+double asDouble(const OrderedJson &v, double otherwise = 0)
+{
+    return v.is_number() ? v.get<double>() : otherwise;
+}
+
+std::string lower(std::string s)
+{
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    return s;
+}
+
+
+} // namespace
+
+std::optional<OrderedJson> PropertyEditor::draw(const CatalogMember &m, const OrderedJson &value,
+                                                const TypeCatalog &catalog, const InspectorChoices &choices)
+{
+    ImGui::SetNextItemWidth(-1);
+    const std::string &t = m.type;
+    if (t == "int" && m.layerFlags)
+        return layerFlags(value, choices);
+    if (t == "int")
+        return number(m, value, false, true);
+    if (t == "fx12")
+        return number(m, value, false, false);
+    if (t == "angle")
+        return number(m, value, true, false);
+    if (t == "bool")
+    {
+        bool b = value.is_boolean() && value.get<bool>();
+        if (ImGui::Checkbox("##v", &b))
+            return OrderedJson(b);
+        return std::nullopt;
+    }
+    if (t == "Vector2")
+        return vector(value);
+    if (t == "String")
+        return text(value, m.multiline);
+    if (t == "Color")
+        return colour(value);
+    if (t == "enum")
+        if (const CatalogEnum *e = catalog.findEnum(m.enumName))
+            return pick(value, e->values, e->values, false);
+    if (t == "Texture")
+        return pick(value, choices.textures, choices.textures, true);
+    if (t == "Font")
+        return pick(value, choices.fonts, choices.fonts, true);
+    if (t == "Sound")
+        return pick(value, choices.sounds, choices.sounds, true);
+    if (t == "Scene")
+        return pick(value, choices.scenes, choices.scenes, true);
+    if (t == "TileMap")
+        return pick(value, choices.tileMaps, choices.tileMaps, true);
+    if (t == "NodePath" && !choices.nodes.empty())
+    {
+        std::vector<std::string> paths, shown;
+        for (const auto &[name, path] : choices.nodes)
+        {
+            shown.push_back(name + "   " + path);
+            paths.push_back(path);
+        }
+        return pick(value, paths, shown, true);
+    }
+    return json(value); // PointList, a NodePath inside an instance, anything new
+}
+
+std::optional<OrderedJson> PropertyEditor::number(const CatalogMember &m, const OrderedJson &value, bool angle,
+                                                  bool integer)
+{
+    const ImGuiID id = ImGui::GetID("##v");
+    const OrderedJson shown = pending_.count(id) ? pending_[id] : value;
+    bool changed;
+    if (integer)
+    {
+        int v = int(asDouble(shown));
+        changed = m.hasRange ? ImGui::SliderInt("##v", &v, int(m.rangeMin), int(m.rangeMax))
+                             : ImGui::DragInt("##v", &v, 0.2f);
+        if (changed)
+            pending_[id] = v;
+    }
+    else
+    {
+        float v = float(asDouble(shown));
+        const char *format = angle ? "%.1f deg" : "%.3f";
+        if (m.hasRange)
+            changed = ImGui::SliderFloat("##v", &v, float(m.rangeMin), float(m.rangeMax), format);
+        else
+            changed = ImGui::DragFloat("##v", &v, angle ? 1.0f : 0.1f, 0, 0, format);
+        if (changed && m.rangeStep > 0)
+            v = float(m.rangeMin + std::round((v - m.rangeMin) / m.rangeStep) * m.rangeStep);
+        if (changed)
+            pending_[id] = angle ? OrderedJson(std::round(double(v) * 100) / 100) : fx12Value(v);
+    }
+    if (!ImGui::IsItemActive() && !ImGui::IsItemDeactivatedAfterEdit())
+        pending_.erase(id); // let go without a change
+    if (ImGui::IsItemDeactivatedAfterEdit() && pending_.count(id))
+    {
+        OrderedJson out = pending_[id];
+        pending_.erase(id);
+        if (out.is_number_float() && out.get<double>() == std::round(out.get<double>()))
+            out = int64_t(std::llround(out.get<double>()));
+        return out;
+    }
+    return std::nullopt;
+}
+
+std::optional<OrderedJson> PropertyEditor::vector(const OrderedJson &value)
+{
+    const ImGuiID id = ImGui::GetID("##v");
+    const OrderedJson shown = pending_.count(id) ? pending_[id] : value;
+    float v[2] = {0, 0};
+    if (shown.is_array() && shown.size() == 2)
+        v[0] = float(asDouble(shown[0])), v[1] = float(asDouble(shown[1]));
+    if (ImGui::DragFloat2("##v", v, 0.25f, 0, 0, "%.2f"))
+        pending_[id] = OrderedJson::array({fx12Value(v[0]), fx12Value(v[1])});
+    if (!ImGui::IsItemActive() && !ImGui::IsItemDeactivatedAfterEdit())
+        pending_.erase(id); // let go without a change
+    if (ImGui::IsItemDeactivatedAfterEdit() && pending_.count(id))
+    {
+        OrderedJson out = pending_[id];
+        pending_.erase(id);
+        return out;
+    }
+    return std::nullopt;
+}
+
+std::optional<OrderedJson> PropertyEditor::text(const OrderedJson &value, bool multiline)
+{
+    const ImGuiID id = ImGui::GetID("##v");
+    if (ImGui::GetActiveID() != id)
+        texts_[id] = value.is_string() ? value.get<std::string>() : "";
+    std::string &s = texts_[id];
+    if (multiline)
+    {
+        s.reserve(s.size() + 64);
+        ImGui::InputTextMultiline("##v", s.data(), s.capacity() + 1, {-1, ImGui::GetTextLineHeight() * 4},
+                                  ImGuiInputTextFlags_CallbackResize, text_input_detail::resize, &s);
+    }
+    else
+        textInput("##v", s);
+    if (ImGui::IsItemDeactivatedAfterEdit())
+        return OrderedJson(s);
+    return std::nullopt;
+}
+
+std::optional<OrderedJson> PropertyEditor::colour(const OrderedJson &value)
+{
+    uint16_t rgb = 0x7FFF;
+    if (value.is_string())
+        parseColor(value.get<std::string>(), rgb);
+    auto channel = [&](int shift) { return float((rgb >> shift) & 31) / 31.0f; };
+    float c[3] = {channel(0), channel(5), channel(10)};
+    if (ImGui::ColorEdit3("##v", c, ImGuiColorEditFlags_DisplayHex))
+    {
+        // To the DS's 15-bit colour, then back to the text a scene file uses. Written at
+        // once: the picker is a popup, which the field's "done editing" doesn't follow.
+        auto five = [](float f) { return uint16_t(std::lround(std::clamp(f, 0.0f, 1.0f) * 31.0f)); };
+        const OrderedJson out = colorText(uint16_t(five(c[0]) | five(c[1]) << 5 | five(c[2]) << 10));
+        if (out != value)
+            return out;
+    }
+    return std::nullopt;
+}
+
+std::optional<OrderedJson> PropertyEditor::layerFlags(const OrderedJson &value, const InspectorChoices &choices)
+{
+    const uint32_t bits = uint32_t(int64_t(asDouble(value)));
+    // The button lists the layers that are on.
+    std::string label;
+    for (int b = 0; b < 32; b++)
+        if (bits & (1u << b))
+        {
+            const std::string name = size_t(b) < choices.layerNames.size() && !choices.layerNames[size_t(b)].empty()
+                                         ? choices.layerNames[size_t(b)]
+                                         : std::to_string(b + 1);
+            label += (label.empty() ? "" : ", ") + name;
+        }
+    if (label.empty())
+        label = "none";
+    if (ImGui::Button((label + "##v").c_str(), {-1, 0}))
+        ImGui::OpenPopup("layers");
+    std::optional<OrderedJson> out;
+    if (ImGui::BeginPopup("layers"))
+    {
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED),
+                           "Physics layers (names: the project's settings)");
+        for (int b = 0; b < 32; b++)
+        {
+            bool on = bits & (1u << b);
+            const std::string name = size_t(b) < choices.layerNames.size() ? choices.layerNames[size_t(b)] : "";
+            char text[64];
+            std::snprintf(text, sizeof text, "%2d %s", b + 1, name.c_str());
+            if (b % 4)
+                ImGui::SameLine(float(b % 4) * ImGui::GetFontSize() * 9);
+            if (ImGui::Checkbox(text, &on))
+                out = OrderedJson(int64_t(on ? bits | (1u << b) : bits & ~(1u << b)));
+        }
+        ImGui::EndPopup();
+    }
+    return out;
+}
+
+std::optional<OrderedJson> PropertyEditor::pick(const OrderedJson &value, const std::vector<std::string> &names,
+                                                const std::vector<std::string> &shown, bool allowNone)
+{
+    const std::string current = value.is_string() ? value.get<std::string>() : "";
+    std::string preview = current.empty() ? "(none)" : current;
+    std::optional<OrderedJson> out;
+    if (ImGui::BeginCombo("##v", preview.c_str(), ImGuiComboFlags_HeightLarge))
+    {
+        if (names.size() > 8) // long lists: a search
+        {
+            if (ImGui::IsWindowAppearing())
+            {
+                filter_.clear();
+                ImGui::SetKeyboardFocusHere();
+            }
+            ImGui::SetNextItemWidth(-1);
+            textInput("##filter", filter_, 0, "Search");
+        }
+        else if (ImGui::IsWindowAppearing())
+            filter_.clear();
+        if (allowNone && ImGui::Selectable("(none)", current.empty()))
+            out = OrderedJson(nullptr);
+        for (size_t i = 0; i < names.size(); i++)
+        {
+            if (!filter_.empty() && lower(shown[i]).find(lower(filter_)) == std::string::npos)
+                continue;
+            ImGui::PushID(int(i));
+            if (ImGui::Selectable(shown[i].c_str(), names[i] == current))
+                out = OrderedJson(names[i]);
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
+    }
+    if (out && *out == value)
+        out.reset(); // the same: nothing to write
+    return out;
+}
+
+std::optional<OrderedJson> PropertyEditor::json(const OrderedJson &value)
+{
+    const ImGuiID id = ImGui::GetID("##v");
+    if (ImGui::GetActiveID() != id)
+        texts_[id] = value.is_null() ? "" : compactJson(value);
+    textInput("##v", texts_[id]);
+    if (!ImGui::IsItemDeactivatedAfterEdit())
+        return std::nullopt;
+    const OrderedJson parsed = OrderedJson::parse(texts_[id], nullptr, false);
+    if (parsed.is_discarded())
+        return std::nullopt; // not a value: the field goes back to what the file says
+    return parsed;
+}

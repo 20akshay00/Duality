@@ -1,28 +1,38 @@
-// InspectorPanel: the selected node's properties (docs/editor-plan.md, section 5.5).
-// Step 3b's version shows them as written in the file, one JSON value each: an
-// edit commits on Enter or when the field loses focus (Esc restores the value),
-// through a SetPropertyCommand, so it is undoable. Typed fields from the registry
-// (numbers, vectors, pickers, defaults) come in step 3d.
+// InspectorPanel: the selected node's properties (docs/editor-plan.md, section 5.5),
+// driven by the TypeCatalog (registry.json and docs.json).
+//
+// Properties are grouped by the class that declares them, base first (Node2D's, then
+// Sprite2D's, then the game type's, marked #), as in Godot; a doc's @group folds some
+// under a heading. Each shows its value: what this file sets (in bold, with a button
+// to remove it), else what the instanced scene sets (in cyan), else the type's default.
+// Hovering a name shows its doc, type and default.
+//
+// A node inside an instance (selected on the canvas) is edited the same way; its values
+// are written as overrides on the instance node. Fields: property_editor.h. Every change
+// is a SetPropertiesCommand, so it is undoable.
 
 #pragma once
 
 #include "editor/app/output_log.h"
+#include "editor/document/instance_paths.h"
 #include "editor/document/scene_document.h"
+#include "editor/panels/property_editor.h"
+#include "editor/project/type_catalog.h"
+
+#include "imgui.h"
 
 #include <string>
 
 class InspectorPanel
 {
 public:
-    void draw(SceneDocument *doc, OutputLog &log);
+    void draw(SceneDocument *doc, const TypeCatalog &catalog, const InspectorChoices &choices,
+              const SceneTextSource &sources, ImFont *bold);
 
 private:
-    void drawInner(SceneDocument &doc); // a node inside an instance: its overrides
-    // The property whose field is being edited, and its text: kept while the field
-    // is active (the shown text is rebuilt from the data every frame otherwise).
-    const SceneDocument *editingIn_ = nullptr;
-    int editingNode_ = -1;
-    std::string editingKey_, editText_;
-    std::string problem_; // why the last edit wasn't taken (not JSON)
-    std::string newKey_, newValue_;
+    void row(SceneDocument &doc, const CatalogMember &m, const OrderedJson &own, const OrderedJson &inherited,
+             const std::string &instanceOf, const TypeCatalog &catalog, const InspectorChoices &choices, ImFont *bold);
+    void commit(SceneDocument &doc, const std::string &property, const OrderedJson &value);
+
+    PropertyEditor editor_;
 };

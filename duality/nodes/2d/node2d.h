@@ -49,15 +49,19 @@ public:
     ///
     /// Equal z: later in the tree is in front. A sprite's z against the image layers' (a TileMapLayer's
     /// or Background2D's) puts it in front of, between or behind them.
+    /// @group Ordering
     int zIndex = 0;            // -32768..32767 once added up
     /// Whether zIndex is added to the parent's z (true) or used as it is (false).
+    /// @group Ordering
     bool zAsRelative = true;   // add the parent's z
     /// Draw the children by their y: lower on the screen is in front (top-down games).
     ///
     /// Each child's y is its position plus its ySortOrigin; a child's own children move with it.
+    /// @group Ordering
     bool ySortEnabled = false; // draw the children by their y
     /// For y-sorting under a parent with ySortEnabled: how many pixels below the position count as this
     /// node's y (its feet).
+    /// @group Ordering
     int ySortOrigin = 0;       // pixels below the position that count as its y for y-sort
 
     constexpr Transform2D localTransform() const { return Transform2D::fromTRS(position, rotation, scale); }

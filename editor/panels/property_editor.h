@@ -1,0 +1,58 @@
+// PropertyEditor: one property's field in the inspector, by its type (docs/editor-plan.md,
+// section 5.5), shaped by its doc's hints (a range: a slider; layer flags: named
+// checkboxes; multiline: a text box).
+//
+//   int, fx12, angle   a number to drag (a slider with @range); angles in degrees
+//   bool               a checkbox             Vector2   x and y to drag
+//   enum               a list of its values   Color     a colour picker, rounded to the DS's 5 bits
+//   String             a text field           Texture, Font, Sound, Scene, TileMap: a list of names
+//   NodePath           the scene's nodes, as paths from this one ("../gun")
+//   anything else      its JSON (PointList: [[x, y], ...])
+//
+// draw() returns a value to write when there is one: at once for a click (a checkbox,
+// a list), at the end for a drag or typing (one undo step, not one per frame). A null
+// value means "remove it" (back to the inherited value or the default). Values are
+// written as a scene file says them, as engine values (positions in fx12, colours in
+// 15 bits), so what the editor saves is what the DS loads.
+
+#pragma once
+
+#include "editor/project/type_catalog.h"
+#include "duality/tools/scene_file.h"
+
+#include "imgui.h"
+
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+// The names a property may take, by kind.
+struct InspectorChoices
+{
+    std::vector<std::string> textures, fonts, sounds, scenes, tileMaps;
+    std::vector<std::string> layerNames; // the project's collision layers (bit 1 first)
+    std::vector<std::pair<std::string, std::string>> nodes; // NodePath: (shown name, path from the node)
+};
+
+class PropertyEditor
+{
+public:
+    std::optional<OrderedJson> draw(const CatalogMember &member, const OrderedJson &value, const TypeCatalog &catalog,
+                                    const InspectorChoices &choices);
+
+private:
+    std::optional<OrderedJson> number(const CatalogMember &m, const OrderedJson &value, bool angle, bool integer);
+    std::optional<OrderedJson> vector(const OrderedJson &value);
+    std::optional<OrderedJson> text(const OrderedJson &value, bool multiline);
+    std::optional<OrderedJson> colour(const OrderedJson &value);
+    std::optional<OrderedJson> layerFlags(const OrderedJson &value, const InspectorChoices &choices);
+    std::optional<OrderedJson> pick(const OrderedJson &value, const std::vector<std::string> &names,
+                                    const std::vector<std::string> &shown, bool allowNone);
+    std::optional<OrderedJson> json(const OrderedJson &value);
+
+    // A drag or text edit in progress: its value until the field lets go.
+    std::map<ImGuiID, OrderedJson> pending_;
+    std::map<ImGuiID, std::string> texts_;
+    std::string filter_; // a name list's search
+};

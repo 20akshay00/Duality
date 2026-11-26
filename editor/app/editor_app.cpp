@@ -5,6 +5,7 @@
 #include "editor/document/delete_node_command.h"
 #include "editor/document/duplicate_node_command.h"
 #include "editor/panels/panel_focus.h"
+#include "duality/render/texture.h"
 
 #include "backends/imgui_impl_sdl3.h"
 #include "backends/imgui_impl_sdlrenderer3.h"
@@ -211,6 +212,39 @@ void EditorApp::loadAssets()
     assets_.load(project_.folder(), engineFolder_, messages);
     for (const std::string &m : messages)
         log_.warning(m);
+    refreshChoices();
+}
+
+std::optional<std::string> EditorApp::sceneText(const std::string &name)
+{
+    for (int i = 0; i < scenes_.count(); i++)
+        if (scenes_.at(i).sceneName() == name)
+            return scenes_.at(i).text();
+    std::ifstream in(utf8Path(project_.scenePath(name)), std::ios::binary);
+    if (in)
+    {
+        std::stringstream text;
+        text << in.rdbuf();
+        return text.str();
+    }
+    return assets_.mapScene(name);
+}
+
+void EditorApp::refreshChoices()
+{
+    InspectorChoices c;
+    for (const Texture *t = Texture::first(); t; t = t->next())
+        c.textures.push_back(t->name());
+    std::sort(c.textures.begin(), c.textures.end());
+    c.fonts = assets_.fontNames();
+    std::sort(c.fonts.begin(), c.fonts.end());
+    c.sounds = assets_.soundNames();
+    c.scenes = project_.sceneNames();
+    for (const std::string &m : assets_.mapSceneNames())
+        c.scenes.push_back(m);
+    c.tileMaps = assets_.mapLayerNames();
+    c.layerNames = project_.settings().collisionLayers;
+    inspectorChoices_ = std::move(c);
 }
 
 void EditorApp::closeScene(SceneDocument &doc)
@@ -244,20 +278,7 @@ void EditorApp::syncPreview()
     }
     previewRevision_ = doc->revision();
 
-    // Instances name other scenes: an open one as it is in its tab, else its file, else a map.
-    auto sources = [this](const std::string &name) -> std::optional<std::string> {
-        for (int i = 0; i < scenes_.count(); i++)
-            if (scenes_.at(i).sceneName() == name)
-                return scenes_.at(i).text();
-        std::ifstream in(utf8Path(project_.scenePath(name)), std::ios::binary);
-        if (in)
-        {
-            std::stringstream text;
-            text << in.rdbuf();
-            return text.str();
-        }
-        return assets_.mapScene(name);
-    };
+    auto sources = [this](const std::string &name) { return sceneText(name); };
     std::vector<std::string> names = project_.sceneNames();
     for (const std::string &m : assets_.mapSceneNames())
         names.push_back(m);
@@ -313,6 +334,7 @@ void EditorApp::createScene(const std::string &name, const std::string &rootType
     }
     log_.info("Created " + path);
     project_.rescan();
+    refreshChoices();
     openScene(name);
 }
 
@@ -427,7 +449,8 @@ void EditorApp::frame()
 
     SceneDocument *active = scenes_.active();
     treePanel_.draw(active, log_, commands_);
-    inspector_.draw(active, log_);
+    inspector_.draw(active, assets_.catalog(), inspectorChoices_,
+                    [this](const std::string &name) { return sceneText(name); }, fonts_.sansBold);
     const std::string open = sceneList_.draw(project_, active ? active->sceneName() : "");
     outputPanel_.draw(log_);
     syncPreview();

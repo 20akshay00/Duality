@@ -42,8 +42,10 @@ class AudioStreamPlayer : public Node
 
 public:
     /// How loud: 1 as recorded, 0.5 half, 0 silent.
+    /// @range 0 2 0.05
     fx12 volume = 1;
     /// How fast an effect plays: 1 as recorded, 2 an octave up (effects only).
+    /// @range 0.25 4 0.05
     fx12 pitch = 1;
     /// Play when the node enters the tree.
     bool autoplay = false;
@@ -52,6 +54,7 @@ public:
     /// Play a short module (at most 4 channels) over the music, which is lowered meanwhile.
     bool jingle = false;
     /// Music only: frames to fade in when it starts and out when it stops (60 is a second).
+    /// @range 0 600
     int fade = 0; // frames
     /// Emitted when the sound ends by itself (not on stop()).
     Signal<AudioStreamPlayer &> finished;

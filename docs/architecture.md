@@ -468,6 +468,21 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   architecture and toolkit (SDL3 + Dear ImGui + SDL_Renderer, SDL processes and pipes), sub-phases
   3a-3i. Visual identity: [editor-identity.html](editor-identity.html). Step 3a' (the resource
   monitor, Dear ImGui vendored) is done: see "Debug tools" above.
+- **Step 3d, part 2: the inspector (done 2026-11-26):** `editor/panels/inspector_panel` and
+  `property_editor`, driven by the `TypeCatalog`:
+  - Properties grouped by the class that declares them, base first (Godot's order); the game's
+    class marked #. A value shows what this file sets (bold, with x to remove it), else what the
+    instanced scene sets (cyan; `node_values.h` resolves nested instances and their overrides),
+    else the type's default. Hovering the name: its doc, type, default.
+  - A field per type: numbers dragged (sliders with `@range`), angles in degrees, Vector2, a
+    checkbox, enum and asset lists (textures, fonts, sounds, scenes, map layers; long lists
+    searchable), colours rounded to the DS's 15 bits, NodePaths from this scene's nodes as
+    relative paths, collision layers as named checkboxes (`@flags layers`, names from
+    project.json), JSON for the rest. A drag or typing is one undo step when the field lets go.
+  - Hints are `///` tags (`@range`, `@flags layers`, `@group`, `@multiline`), read by the doc
+    extractor into docs.json (a bad tag is an error): nothing reaches the ROM. `@group` folds
+    ("Ordering", "Shape", "Collision", "Floor", "Limits", "Drag", "Smoothing").
+  - A node inside an instance is edited the same way, written as overrides on the instance.
 - **Step 3d, part 1: building a scene's tree (done 2026-11-26):**
   - Commands (`editor/document/`, on `TreeEditCommand`, which snapshots the node list and
     connections for undo): `AddNodeCommand` (last child, a type or an instance, name made unique:

@@ -20,5 +20,6 @@ class Marker2D : public Node2D
 
 public:
     /// How large the editor draws its cross, in pixels from the centre each way. No effect in the game.
+    /// @range 1 64
     int gizmoExtents = 10; // the editor's cross, in pixels each way from the centre (no effect in the game)
 };

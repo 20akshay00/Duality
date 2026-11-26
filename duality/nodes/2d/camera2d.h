@@ -51,19 +51,26 @@ public:
 
     /// The view's edges stay within these, in world pixels (the defaults don't limit). A view larger
     /// than the limits is centred between them.
+    /// @group Limits
     int limitLeft = -100000, limitTop = -100000, limitRight = 100000, limitBottom = 100000;
 
     /// Drag margins, horizontally and vertically: the target moves freely within part of the view
     /// before the camera follows.
+    /// @group Drag
     bool dragHorizontalEnabled = false, dragVerticalEnabled = false;
     /// How far the target may move from the middle before the camera follows, as a share of the way to
     /// that edge (0.2: a fifth).
+    /// @range 0 1 0.05
+    /// @group Drag
     fx12 dragLeftMargin = 0.2_fx, dragTopMargin = 0.2_fx, dragRightMargin = 0.2_fx, dragBottomMargin = 0.2_fx;
 
     /// Whether the camera eases toward its target instead of jumping there.
+    /// @group Smoothing
     bool positionSmoothingEnabled = false;
     /// With smoothing: the share of the remaining distance covered each frame (0.15: 15%; 1: no
     /// smoothing).
+    /// @range 0.01 1 0.01
+    /// @group Smoothing
     fx12 positionSmoothingSpeed = 0.15_fx;
 
     // The middle of the whole view (with Both: of the tall window, in the gap), as of

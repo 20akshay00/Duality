@@ -173,16 +173,19 @@ std::string joinDoc(const std::vector<std::string> &lines)
         out += paragraph;
         paragraph.clear();
     };
+    std::string tags; // @ lines: kept apart, one per line, after the text
     for (const std::string &l : lines)
     {
         const std::string t = trim(l);
         if (t.empty())
             flush();
+        else if (t[0] == '@')
+            tags += '\n' + t;
         else
             paragraph += (paragraph.empty() ? "" : " ") + t;
     }
     flush();
-    return out;
+    return out + tags;
 }
 
 void readHeaderDocs(const std::string &text, HeaderDocs &out)
@@ -330,6 +333,57 @@ std::string lookup(const HeaderDocs &docs, const std::string &scope, const std::
 
 } // namespace
 
+bool parseHint(const std::string &line, std::map<std::string, std::string> &hints, std::string &problem)
+{
+    std::istringstream in(line.substr(1));
+    std::string tag;
+    in >> tag;
+    std::string rest;
+    std::getline(in, rest);
+    rest = trim(rest);
+    if (tag == "range")
+    {
+        std::istringstream nums(rest);
+        double lo, hi, step = 0;
+        if (!(nums >> lo >> hi) || lo >= hi || ((nums >> step) && step <= 0))
+        {
+            problem = "@range wants MIN MAX [STEP], MIN below MAX: \"" + line + "\"";
+            return false;
+        }
+    }
+    else if (tag == "flags")
+    {
+        if (rest != "layers")
+        {
+            problem = "@flags knows only \"layers\" (the project's collision layers): \"" + line + "\"";
+            return false;
+        }
+    }
+    else if (tag == "group")
+    {
+        if (rest.empty())
+        {
+            problem = "@group wants a name: \"" + line + "\"";
+            return false;
+        }
+    }
+    else if (tag == "multiline")
+    {
+        if (!rest.empty())
+        {
+            problem = "@multiline takes nothing: \"" + line + "\"";
+            return false;
+        }
+    }
+    else
+    {
+        problem = "unknown hint @" + tag + " (@range, @flags, @group, @multiline)";
+        return false;
+    }
+    hints[tag] = rest;
+    return true;
+}
+
 std::vector<std::string> findSourceFiles(const std::string &root)
 {
     namespace fs = std::filesystem;
@@ -375,13 +429,13 @@ DocSet extractDocs(const std::vector<std::string> &files, std::vector<std::strin
                 if (!splitCall(items[i], macro, args) || args.empty())
                     continue;
                 if (macro == "DL_FIELD" || macro == "DL_ANGLE")
-                    r.members.push_back({args[0], "property", args[0], ""});
+                    r.members.push_back({args[0], "property", args[0], "", {}});
                 else if (macro == "DL_ACCESSOR" && args.size() == 3)
-                    r.members.push_back({args[0], "property", args[1], ""});
+                    r.members.push_back({args[0], "property", args[1], "", {}});
                 else if (macro == "DL_SIGNAL")
-                    r.members.push_back({args[0], "signal", args[0], ""});
+                    r.members.push_back({args[0], "signal", args[0], "", {}});
                 else if (macro == "DL_METHOD")
-                    r.members.push_back({args[0], "method", args[0], ""});
+                    r.members.push_back({args[0], "method", args[0], "", {}});
             }
             registrations.push_back(std::move(r));
         }
@@ -411,6 +465,20 @@ DocSet extractDocs(const std::vector<std::string> &files, std::vector<std::strin
         for (MemberDoc &m : r.members)
         {
             m.text = lookup(headers, r.type, m.identifier);
+            // The @ lines are hints for the editor, not text.
+            std::string text;
+            std::istringstream lines(m.text);
+            std::string line;
+            while (std::getline(lines, line))
+                if (!line.empty() && line[0] == '@')
+                {
+                    std::string problem;
+                    if (!parseHint(line, m.hints, problem))
+                        errors.push_back(r.file + ": " + r.type + "." + m.name + ": " + problem);
+                }
+                else
+                    text += (text.empty() ? std::string() : std::string("\n")) + line;
+            m.text = text;
             t.members.push_back(m);
         }
         out.types.push_back(std::move(t));
@@ -485,10 +553,29 @@ std::string docsJson(const DocSet &docs)
         Json type{{"name", t.name}, {"summary", docSummary(t.text)}, {"details", docDetails(t.text)}};
         type["members"] = Json::array();
         for (const MemberDoc &m : t.members)
-            type["members"].push_back({{"name", m.name},
-                                       {"kind", m.kind},
-                                       {"summary", docSummary(m.text)},
-                                       {"details", docDetails(m.text)}});
+        {
+            Json member{{"name", m.name}, {"kind", m.kind}, {"summary", docSummary(m.text)}, {"details", docDetails(m.text)}};
+            if (!m.hints.empty())
+            {
+                Json hints = Json::object();
+                for (const auto &[tag, value] : m.hints)
+                    if (tag == "range")
+                    {
+                        std::istringstream nums(value);
+                        Json range = Json::array();
+                        double v;
+                        while (nums >> v)
+                            range.push_back(v);
+                        hints["range"] = range;
+                    }
+                    else if (tag == "multiline")
+                        hints["multiline"] = true;
+                    else
+                        hints[tag] = value;
+                member["hints"] = hints;
+            }
+            type["members"].push_back(member);
+        }
         out["types"].push_back(type);
     }
     out["enums"] = Json::array();

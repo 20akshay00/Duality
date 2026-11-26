@@ -20,7 +20,13 @@ struct CatalogMember
     std::string name;
     std::string type;          // properties: "int", "fx12", "Vector2", an enum's name ...; signals / methods: "(args)"
     nlohmann::ordered_json defaultValue; // properties: as a scene file says it
+    std::string enumName;      // type "enum": which one
     std::string summary, details;
+    // The doc's hints (doc_extractor.h): a slider's range, bits named as layers, a heading.
+    bool hasRange = false;
+    double rangeMin = 0, rangeMax = 0, rangeStep = 0; // step 0: none given
+    bool layerFlags = false, multiline = false;
+    std::string group;
 };
 
 struct CatalogType

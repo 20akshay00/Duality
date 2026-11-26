@@ -24,6 +24,7 @@ public:
     /// Where the ray ends, in the node's space, in pixels.
     Vector2 targetPosition{0, 50};
     /// The physics layers it hits (bits).
+    /// @flags layers
     int mask = 1;
     /// Whether it looks for hits.
     bool enabled = true;

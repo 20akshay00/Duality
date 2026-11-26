@@ -38,6 +38,28 @@ int find(const SceneFile &file, const std::string &path)
     return -1;
 }
 
+int owner(const SceneFile &file, const std::string &path, std::string &inner)
+{
+    // The longest prefix of the path (whole names) that is a node of the file.
+    std::string prefix = path;
+    while (true)
+    {
+        const int node = find(file, prefix);
+        if (node >= 0)
+        {
+            inner = prefix.size() == path.size() ? "" : path.substr(prefix.empty() ? 0 : prefix.size() + 1);
+            // Only an instance has insides: a path below any other node is one this file doesn't have.
+            if (!inner.empty() && !file.nodes[size_t(node)].value.contains("instance"))
+                return -1;
+            return node;
+        }
+        if (prefix.empty())
+            return -1;
+        const size_t slash = prefix.rfind('/');
+        prefix = slash == std::string::npos ? "" : prefix.substr(0, slash);
+    }
+}
+
 bool isInside(const std::string &path, const std::string &ancestor)
 {
     if (ancestor.empty())

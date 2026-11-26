@@ -33,11 +33,26 @@ void members(const Json &from, const char *key, const char *typeKey, const Json 
         c.type = str(m, typeKey);
         if (m.contains("default"))
             c.defaultValue = m["default"];
+        c.enumName = str(m, "enum");
         if (docs)
             if (const Json *d = byName((*docs)["members"], c.name))
             {
                 c.summary = str(*d, "summary");
                 c.details = str(*d, "details");
+                if (d->contains("hints") && (*d)["hints"].is_object())
+                {
+                    const Json &h = (*d)["hints"];
+                    if (h.contains("range") && h["range"].is_array() && h["range"].size() >= 2)
+                    {
+                        c.hasRange = true;
+                        c.rangeMin = h["range"][0].get<double>();
+                        c.rangeMax = h["range"][1].get<double>();
+                        c.rangeStep = h["range"].size() > 2 ? h["range"][2].get<double>() : 0;
+                    }
+                    c.layerFlags = str(h, "flags") == "layers";
+                    c.multiline = h.contains("multiline");
+                    c.group = str(h, "group");
+                }
             }
         out.push_back(c);
     }

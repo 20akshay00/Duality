@@ -14,5 +14,6 @@ class Parallax2D : public Node2D
 public:
     /// How much they scroll per pixel of camera scroll, along x and y: 1 with the world, 0.5 half as
     /// fast (far away), 0 not at all.
+    /// @group Scrolling
     Vector2 scrollScale{1, 1};
 };

@@ -41,6 +41,7 @@ public:
     /// At the end: start over (true), or stay on the last frame, emit `finished` and stop (false).
     bool loop = true;
     /// How fast it plays: 1 as the art file says, 2 twice as fast, 0.5 half as fast.
+    /// @range 0 4 0.05
     fx12 speed = 1;
     /// Emitted when an animation that doesn't loop reaches its last frame.
     Signal<AnimatedSprite2D &> finished;

@@ -53,12 +53,16 @@ public:
     /// The keys' font, by name (ark10 if not set).
     const Font *font = nullptr; // nullptr: ark10
     /// The keys' colour.
+    /// @group Colours
     Color keyColor = Color::rgb(7, 11, 17);
     /// The colour of the keys' letters.
+    /// @group Colours
     Color textColor = Color::rgb(31, 31, 31);
     /// The colour behind the keys.
+    /// @group Colours
     Color backColor = Color::rgb(3, 4, 7);
     /// The most characters the text may have (at most 46).
+    /// @range 1 46
     int maxLength = 16;
     /// A Label that shows the text as it is typed, with a cursor (optional).
     NodeRef<Label> label;

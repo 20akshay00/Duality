@@ -3,6 +3,7 @@
 // SetPropertiesCommand writing a node's props or an instance's overrides.
 
 #include "editor/document/instance_paths.h"
+#include "editor/document/node_values.h"
 #include "editor/document/scene_document.h"
 #include "editor/document/set_properties_command.h"
 #include "tests/check.h"
@@ -19,8 +20,8 @@ const char *LEVEL1 = R"({ "nodes": [
     { "name": "level1", "type": "Node2D" },
     { "name": "objects", "type": "Node2D", "parent": "." },
     { "name": "coin1", "instance": "coin", "parent": "objects", "props": { "position": [8, 8] } } ] })";
-const char *COIN = R"({ "nodes": [ { "name": "coin", "type": "Area2D" },
-    { "name": "sprite", "type": "Sprite2D", "parent": "." } ] })";
+const char *COIN = R"({ "nodes": [ { "name": "coin", "type": "Area2D", "props": { "radius": 6 } },
+    { "name": "sprite", "type": "Sprite2D", "parent": ".", "props": { "texture": "coin", "frame": 1 } } ] })";
 
 SceneDocument world()
 {
@@ -99,4 +100,30 @@ TEST(set_properties_inside_an_instance_writes_overrides)
     CHECK(doc.text() == before && doc.history().nextUndo()->label() == "Reset position");
     CHECK(doc.undo() && doc.node(1).contains("overrides"));
     CHECK(doc.undo() && doc.text() == before && !doc.isDirty() && !doc.history().canUndo());
+}
+
+TEST(node_values_come_from_the_instanced_scenes_then_this_file)
+{
+    SceneDocument doc = world();
+    // A plain node: its own props only.
+    NodeValues hint = resolveNodeValues(doc.file(), 3, "", sources);
+    CHECK(hint.type == "Label" && hint.instanceOf.empty() && hint.inherited.empty() && hint.own["text"] == "hi");
+
+    // The instance itself: its scene's root.
+    NodeValues level = resolveNodeValues(doc.file(), 1, "", sources);
+    CHECK(level.type == "Node2D" && level.instanceOf == "level1" && level.own.empty());
+
+    // Inside it, through a nested instance: coin1 is placed by level1 at [8, 8] ...
+    NodeValues coin = resolveNodeValues(doc.file(), 1, "objects/coin1", sources);
+    CHECK(coin.type == "Area2D" && coin.instanceOf == "level1");
+    CHECK(coin.inherited["radius"] == 6 && coin.inherited["position"] == OrderedJson::array({8, 8}));
+    // ... and this file overrides its sprite's frame.
+    OrderedJson values = OrderedJson::object();
+    values["frame"] = 3;
+    doc.execute(std::make_unique<SetPropertiesCommand>(1, "objects/coin1/sprite", values, "Set frame"));
+    NodeValues sprite = resolveNodeValues(doc.file(), 1, "objects/coin1/sprite", sources);
+    CHECK(sprite.type == "Sprite2D" && sprite.inherited["texture"] == "coin" && sprite.inherited["frame"] == 1);
+    CHECK(sprite.own["frame"] == 3);
+
+    CHECK(resolveNodeValues(doc.file(), 1, "objects/nothing", sources).type.empty());
 }

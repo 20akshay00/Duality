@@ -80,19 +80,30 @@ public:
     static constexpr fx12 ONE_WAY_MARGIN = 1; // px: deeper inside a one-way shape, a body passes
 
     /// The shape's kind: Circle, Rect, Capsule, Polygon or WorldBoundary.
+    /// @group Shape
     CollisionShape shape = CollisionShape::Circle;
     /// A circle's or capsule's radius, in pixels.
+    /// @range 0 128 0.5
+    /// @group Shape
     fx12 radius = 8;     // circle, capsule
     /// A rectangle's half width and half height, in pixels.
+    /// @group Shape
     Vector2 halfSize{8, 8}; // rectangle: half its width and height
     /// A capsule's height from end to end, in pixels.
+    /// @range 0 256 0.5
+    /// @group Shape
     fx12 height = 32;    // capsule: from end to end
     /// The physics layers this object is on (bits; named in the project's settings).
+    /// @flags layers
+    /// @group Collision
     int layer = 1;       // the layers this object is on (bits)
     /// The physics layers it detects or is blocked by (bits).
+    /// @flags layers
+    /// @group Collision
     int mask = 0;        // the layers it detects (bits)
     /// Blocks only what arrives against the side its "up" faces: a platform to jump through from below
     /// and land on.
+    /// @group Collision
     bool oneWay = false; // blocks only from the side its "up" faces
 
     // A Polygon's points, in the node's space (convex; either order). Panics if they
@@ -102,6 +113,7 @@ public:
     int polygonCount() const { return polygonCount_; }
     const Vector2 *polygon() const { return polygon_; }
     /// A Polygon's points, in the node's space: convex, in either order, at most 8.
+    /// @group Shape
     PointList polygonPoints() const { return {polygon_, polygonCount_}; }
     void setPolygonPoints(PointList points) { setPolygon(points.points, points.count); }
 

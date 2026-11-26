@@ -70,6 +70,7 @@ private:
 
     // What a click on `node` selects: it, or the instance it is inside; then into the document.
     void selectFromCanvas(SceneDocument &doc, PreviewScene &preview, Node *node);
+    static std::string clickTarget(const PreviewScene &preview, const Node &node); // its path
     void commitDrag(SceneDocument &doc);
     void frameSelection(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasPoint size);
 
