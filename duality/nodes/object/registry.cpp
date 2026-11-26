@@ -23,6 +23,7 @@ const char *propTypeName(PropType type)
     case PropType::Font:    return "Font";
     case PropType::Sound:   return "Sound";
     case PropType::TileMap: return "TileMap";
+    case PropType::PointList: return "PointList";
     }
     return "?";
 }

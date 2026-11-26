@@ -44,6 +44,7 @@ public:
     void setFont(int node, const char *property, const char *fontName);
     void setSound(int node, const char *property, const char *soundName);
     void setTileMap(int node, const char *property, const char *mapName);
+    void setPoints(int node, const char *property, const std::vector<Vector2> &points); // at most MAX_PROPERTY_POINTS
 
     // A connection: node `from`'s signal to node `to`'s method (by index).
     void connect(int from, const char *signal, int to, const char *method);
@@ -52,6 +53,7 @@ public:
     void setRaw(int node, uint32_t propertyId, std::vector<uint8_t> value);
 
     std::vector<uint8_t> bytes() const;
+    int nodeCount() const { return int(nodes_.size()); }
 
 private:
     struct PropertyValue

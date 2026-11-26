@@ -1,6 +1,15 @@
 # duality.mk: the complete build for a DS game (or example) using duality.
 #
-# A game's Makefile sets a few variables, then includes this file:
+# A game keeps its settings in project.json (duality/tools/project_file.h): name,
+# title, subtitle, author, start scene, icon. Its Makefile is then two lines:
+#
+#   DUALITY := ../duality
+#   include $(DUALITY)/duality.mk
+#
+# dlproject (tools/dlproject/, built once into duality/build/tools/) turns
+# project.json into build/project.mk, which is included below; make rebuilds it
+# when project.json changes and starts again. Without a project.json, the
+# Makefile sets the same things as variables before the include:
 #
 #   NAME          := mygame           # ROM file name (mygame.nds)
 #   GAME_TITLE    := My Game          # shown in the DS menu
@@ -59,6 +68,18 @@ else
     MMUTIL_NATIVE := $(MMUTIL)
 endif
 
+# --- The game's settings: project.json ------------------------------------------
+
+PROJECT_FILE := project.json
+PROJECT_MK   := build/project.mk
+DLPROJECT    := $(DUALITY)/build/tools/dlproject$(if $(filter Windows_NT,$(OS)),.exe,)
+HAS_PROJECT  := $(if $(wildcard $(PROJECT_FILE)),1,)
+ifeq ($(HAS_PROJECT),1)
+ifeq ($(filter clean clean-engine,$(MAKECMDGOALS)),)
+    -include $(PROJECT_MK)
+endif
+endif
+
 # --- Defaults for the game's settings -------------------------------------------
 
 GAME_SUBTITLE ?=
@@ -67,8 +88,10 @@ GAME_ICON     ?= $(DUALITY)/tools/icon.bmp
 SOURCEDIRS    ?= source
 NITROFSDIR    ?=
 
-ifeq ($(strip $(NAME)),)
-    $(error duality.mk: set NAME before including duality.mk)
+# (With a project.json, NAME is empty only on make's first pass, before
+# build/project.mk exists: make makes it and starts again.)
+ifeq ($(strip $(NAME))$(HAS_PROJECT),)
+    $(error duality.mk: no project.json (or set NAME before including duality.mk))
 endif
 ifeq ($(strip $(DUALITY)),)
     $(error duality.mk: set DUALITY (path to the duality repository) before including duality.mk)
@@ -191,6 +214,22 @@ ifneq ($(strip $(NITROFSDIR)),)
     NDSTOOL_ARGS := -d $(NITROFSDIR)
     $(ROM): $(NITROFSDIR)
 endif
+
+# The project file: build/project.mk from project.json, by dlproject.
+ifeq ($(HAS_PROJECT),1)
+$(PROJECT_MK): $(PROJECT_FILE) $(DLPROJECT)
+	@echo "  PROJECT $<"
+	@mkdir -p $(@D)
+	$(V)$(DLPROJECT) $< $@
+
+$(ROM): $(PROJECT_MK) # the title and icon
+endif
+
+$(DLPROJECT): $(DUALITY)/tools/dlproject/main.cpp $(DUALITY)/duality/tools/project_file.cpp \
+              $(DUALITY)/duality/tools/project_file.h
+	@echo "  HOSTLD  [duality] $(notdir $@)"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) -static -o $@ $(filter %.cpp,$^)
 
 $(ROM): $(ELF)
 	@echo "  NDSTOOL $@"

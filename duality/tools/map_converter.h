@@ -33,7 +33,7 @@
 // Object layers (13c part 3) become a Node2D each, named after the layer, with a node
 // per object: an object whose class (Tiled's "Class", "type" in the file) names a
 // scene is an instance of it, one naming a node type is a node of that type, one
-// without a class a Node2D (a marker for the game to find by name). Its position:
+// without a class a Marker2D (a point for the game to find by name). Its position:
 // a point's, else the middle of its box (tile objects included). Its custom
 // properties become the node's properties (int, float, bool, string, file, colour;
 // an object property becomes a NodeRef path to that object's node).

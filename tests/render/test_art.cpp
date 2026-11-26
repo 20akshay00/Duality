@@ -7,6 +7,7 @@
 #include "duality/render/sprite_palettes.h"
 #include "duality/render/texture.h"
 #include "duality/tools/art_converter.h"
+#include "duality/tools/runtime_texture.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 #include "third_party/lodepng/lodepng.h"
@@ -437,4 +438,31 @@ TEST(soft_frames_start_on_their_own_blocks)
     std::vector<uint32_t> top(DisplayEmulator::WIDTH * DisplayEmulator::HEIGHT), bottom(top.size());
     e.render(d, top.data(), bottom.data());
     CHECK(top[0] == DisplayEmulator::toArgb(31 << 10));
+}
+
+// --- Textures made at run time (duality/tools/runtime_texture.h) ------------------------------------
+
+TEST(runtime_textures_come_from_an_art_folder_and_behave_like_compiled_ones)
+{
+    std::vector<std::string> errors, warnings;
+    {
+        std::vector<std::unique_ptr<RuntimeTexture>> art = loadArtFolder("tests/data/art", errors, warnings);
+        CHECK(errors.empty() && art.size() == 2);
+        Texture *robot = Texture::find("robot_anim");
+        CHECK(robot && robot->frameCount() == 31 && robot->animationCount() == 3);
+        CHECK(robot && robot->findAnimation("Walk") && robot->findAnimation("Walk")->count == 10);
+        CHECK(Texture::find("enemy") != nullptr);
+
+        // In VRAM as a compiled texture would be: uploaded with its first user, its palette in a slot.
+        host_platform::reset();
+        robot->acquire(Screen::Top);
+        CHECK(host_platform::counters().uploads[0] == 1 && robot->tiles(Screen::Top).valid());
+        robot->release(Screen::Top);
+        CHECK(host_platform::counters().frees[0] == 1);
+
+        RuntimeTexture &first = *art[0];
+        CHECK(first.texture().width() == first.art().width && first.texture().data()->tiles == first.art().tiles.data());
+    }
+    // Gone with their owners.
+    CHECK(Texture::find("robot_anim") == nullptr && Texture::find("enemy") == nullptr);
 }

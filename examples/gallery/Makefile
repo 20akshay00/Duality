@@ -1,10 +1,6 @@
-NAME          := gallery
-GAME_TITLE    := Duality: Gallery
-GAME_SUBTITLE := Imported art
-GAME_AUTHOR   := github.com/20akshay00
-START_SCENE   := gallery
-DUALITY       := ../..
+DUALITY := ../..
 # Art is in art/ (the default ARTDIR), in subfolders: art/characters/robot.aseprite
 # is the texture "characters/robot".
 
+# The game's name, title and start scene: project.json.
 include $(DUALITY)/duality.mk

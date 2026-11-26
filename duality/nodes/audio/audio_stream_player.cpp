@@ -1,5 +1,7 @@
 #include "duality/nodes/audio/audio_stream_player.h"
 
+#include "duality/nodes/tree/scene_tree.h"
+
 DL_TYPE(AudioStreamPlayer,
         DL_ACCESSOR(stream, stream, setStream),
         DL_FIELD(volume),
@@ -75,7 +77,7 @@ void AudioStreamPlayer::stop()
 
 void AudioStreamPlayer::engineEnterTree()
 {
-    if (autoplay)
+    if (autoplay && !tree()->editorMode()) // the editor's preview is silent
         play();
 }
 

@@ -1,0 +1,36 @@
+// ProjectFile: a game's settings, in project.json next to its Makefile. PC only
+// (duality/tools/). The editor edits it (docs/editor-plan.md, section 4.7); the
+// build reads it through `dlproject`, which writes build/project.mk for duality.mk.
+//
+//     {
+//       "name": "platformer",               // the ROM's file name, and the save folder's (required)
+//       "title": "Duality: Platformer",     // shown in the DS menu (required)
+//       "subtitle": "Tile maps test game",  // optional
+//       "author": "someone",                // optional
+//       "startScene": "world",              // optional with one scene
+//       "icon": "icon.bmp",                 // optional: 32x32 BMP; default duality's
+//       "collisionLayers": ["world", "player", "coins"]  // optional: names of layer bits 1, 2, ... (at most 32)
+//     }
+//
+// Comments are allowed. A variable set on make's command line still wins
+// (`build START_SCENE=level3`), as before.
+
+#pragma once
+
+#include <string>
+#include <vector>
+
+struct ProjectFile
+{
+    std::string name, title, subtitle, author, startScene, icon;
+    std::vector<std::string> collisionLayers; // [0] names bit 1 (value 1), [1] bit 2 (value 2), ...
+};
+
+constexpr int MAX_COLLISION_LAYERS = 32;
+
+// Reads project.json's text. False, with every problem in `errors`, if it isn't valid.
+bool readProjectFile(const std::string &text, ProjectFile &out, std::vector<std::string> &errors);
+
+// The settings as Makefile assignments (`NAME := ...`), escaped for make. They
+// replace what a Makefile set before; the command line still wins over them.
+std::string projectMakefile(const ProjectFile &project);

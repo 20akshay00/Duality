@@ -7,6 +7,7 @@
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/object/node.h"
 #include "duality/nodes/object/registry.h"
+#include "duality/tools/game_type_table.h"
 #include "duality/tools/scene_writer.h"
 
 #include "third_party/nlohmann/json.hpp"
@@ -182,10 +183,11 @@ class Converter
 public:
     Converter(const std::vector<std::string> &sceneNames, const std::vector<std::string> &fontNames,
               const std::vector<std::string> &artNames, const std::vector<std::string> &soundNames,
-              const std::vector<std::string> &mapNames, const SceneSource &sources)
+              const std::vector<std::string> &mapNames, const SceneSource &sources,
+              const GameTypeTable *gameTypes = nullptr)
         : sceneNames_(sceneNames), fontNames_(fontNames.empty() ? compiledFontNames() : fontNames),
           artNames_(artNames), soundNames_(soundNames.empty() ? compiledSoundNames() : soundNames),
-          mapNames_(mapNames), sources_(sources)
+          mapNames_(mapNames), sources_(sources), gameTypes_(gameTypes)
     {
     }
 
@@ -424,9 +426,11 @@ private:
             doc["connections"] = std::move(connections);
     }
 
+    // Editor mode: the scene is written whatever was wrong (what was wrong is
+    // left out), as long as it has its root.
     ConvertResult finish()
     {
-        if (result_.ok())
+        if (result_.ok() || (gameTypes_ && writer_.nodeCount() > 0))
             result_.bytes = writer_.bytes();
         return std::move(result_);
     }
@@ -499,13 +503,30 @@ private:
 
         // What is it?
         const TypeInfo *type = nullptr;
+        bool unknownType = false; // editor mode: shown as a Node2D, its properties left out
         if (n.contains("type") && n["type"].is_string())
         {
             std::string typeName = n["type"];
             type = registry::find(typeName.c_str());
             if (type && std::strcmp(type->name, typeName.c_str()) != 0)
                 type = nullptr; // a hash collision with another name: treat as unknown
-            if (!type)
+            if (!type && gameTypes_ && gameTypes_->find(typeName))
+            {
+                // Editor mode: a game type, shown as the nearest type this program has.
+                type = gameTypes_->constructibleBase(typeName);
+                if (type)
+                    gameTypeAt_[path] = typeName;
+                else
+                    error(where, "game type '" + typeName + "' has no engine type among its bases");
+            }
+            else if (!type && gameTypes_)
+            {
+                error(where, "unknown type '" + typeName + "' (shown as a Node2D, without its properties)" +
+                                 suggest(typeName, typeNames()));
+                type = registry::find("Node2D");
+                unknownType = true;
+            }
+            else if (!type)
                 error(where, "unknown type '" + typeName + "'" + suggest(typeName, typeNames()));
             else if (!type->construct)
             {
@@ -525,7 +546,7 @@ private:
         paths_[path] = node;
         types_[path] = type;
 
-        if (!n.contains("props"))
+        if (!n.contains("props") || unknownType)
             return;
         if (!n["props"].is_object())
         {
@@ -536,6 +557,10 @@ private:
         {
             const std::string &key = it.key();
             const Property *p = type->findProperty(key.c_str());
+            const bool gameProperty = (!p || key != p->name) && gameTypeAt_.count(path) &&
+                                      gameTypes_->hasProperty(gameTypeAt_[path], key);
+            if (gameProperty)
+                continue; // editor mode: the game type's own property, kept in the file, not shown
             if (!p || key != p->name)
                 error(where, std::string(type->name) + " has no property '" + key + "'" +
                                  suggest(key, propertyNames(*type)));
@@ -616,8 +641,9 @@ private:
         case PropType::NodePath:
             if (!v.is_string() || v.get<std::string>().empty())
                 return bad("a path to a node, like \"gun/barrel\" or \"../sun\"");
-            writer_.setNodePath(node, p.name, v.get<std::string>().c_str());
             pathRefs_.push_back({path, v.get<std::string>(), at});
+            if (!gameTypes_) // editor mode: checked, not set (no game code runs to use it)
+                writer_.setNodePath(node, p.name, v.get<std::string>().c_str());
             return;
         case PropType::Scene:
         {
@@ -674,6 +700,24 @@ private:
             writer_.setTileMap(node, p.name, name.c_str());
             return;
         }
+        case PropType::PointList:
+        {
+            const std::string expected = "a list of points [[x, y], ...] (at most " +
+                                         std::to_string(MAX_PROPERTY_POINTS) + ")";
+            if (!v.is_array() || v.size() > size_t(MAX_PROPERTY_POINTS))
+                return bad(expected.c_str());
+            std::vector<Vector2> points;
+            for (const json &point : v)
+            {
+                if (!point.is_array() || point.size() != 2 || !point[0].is_number() || !point[1].is_number() ||
+                    !fits(point[0].get<double>()) || !fits(point[1].get<double>()))
+                    return bad(expected.c_str());
+                points.push_back({fx12::fromRaw(int32_t(std::llround(point[0].get<double>() * 4096))),
+                                  fx12::fromRaw(int32_t(std::llround(point[1].get<double>() * 4096)))});
+            }
+            writer_.setPoints(node, p.name, points);
+            return;
+        }
         }
     }
 
@@ -722,6 +766,22 @@ private:
         std::string signalName = c["signal"], methodName = c["method"];
         const SignalInfo *signal = types[0]->findSignal(core::hashName(signalName.c_str()));
         const MethodInfo *method = types[1]->findMethod(core::hashName(methodName.c_str()));
+        if (gameTypes_)
+        {
+            // Editor mode: checked against the game's types too, never connected (no game code runs).
+            std::string from = c["from"], to = c["to"];
+            from = from == "." ? "" : from;
+            to = to == "." ? "" : to;
+            const bool signalKnown = (signal && signalName == signal->name) ||
+                                     (gameTypeAt_.count(from) && gameTypes_->hasSignal(gameTypeAt_[from], signalName));
+            const bool methodKnown = (method && methodName == method->name) ||
+                                     (gameTypeAt_.count(to) && gameTypes_->hasMethod(gameTypeAt_[to], methodName));
+            if (!signalKnown)
+                error(where, "no signal '" + signalName + "' on '" + c["from"].get<std::string>() + "'");
+            if (!methodKnown)
+                error(where, "no method '" + methodName + "' on '" + c["to"].get<std::string>() + "'");
+            return;
+        }
         bool ok = true;
         if (!signal || signalName != signal->name)
         {
@@ -789,6 +849,8 @@ private:
     std::vector<std::string> soundNames_;        // the game's sounds
     const std::vector<std::string> &mapNames_;   // the game's tile map layers
     const SceneSource &sources_;                 // other scenes, for instances
+    const GameTypeTable *gameTypes_;             // editor mode (convertSceneForEditor); else nullptr
+    std::map<std::string, std::string> gameTypeAt_; // editor mode: path -> the game type shown as its base
     ConvertResult result_;
     SceneWriter writer_;
     std::map<std::string, int> paths_; // absolute path -> writer index (-1: broken node)
@@ -888,6 +950,15 @@ json defaultValue(const Property &p, const Node &node)
         p.get(node, &v);
         return v ? json(v->name()) : json(nullptr);
     }
+    case PropType::PointList:
+    {
+        PointList v;
+        p.get(node, &v);
+        json points = json::array();
+        for (int i = 0; i < v.count; i++)
+            points.push_back(json::array({v.points[i].x.raw() / 4096.0, v.points[i].y.raw() / 4096.0}));
+        return points;
+    }
     }
     return nullptr;
 }
@@ -900,6 +971,16 @@ ConvertResult convertScene(const std::string &text, const std::vector<std::strin
                            const SceneSource &sources)
 {
     return Converter(sceneNames, fontNames, artNames, soundNames, mapNames, sources).run(text);
+}
+
+ConvertResult convertSceneForEditor(const std::string &text, const GameTypeTable &gameTypes,
+                                    const std::vector<std::string> &sceneNames,
+                                    const std::vector<std::string> &fontNames,
+                                    const std::vector<std::string> &artNames,
+                                    const std::vector<std::string> &soundNames,
+                                    const std::vector<std::string> &mapNames, const SceneSource &sources)
+{
+    return Converter(sceneNames, fontNames, artNames, soundNames, mapNames, sources, &gameTypes).run(text);
 }
 
 bool parseColor(const std::string &text, uint16_t &rgb15)

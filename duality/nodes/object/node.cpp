@@ -150,14 +150,16 @@ void Node::removeFromParent()
 void Node::enterTree(SceneTree &tree)
 {
     tree_ = &tree;
+    const bool runGame = !tree.editorMode(); // the editor's preview runs no game code
     engineEnterTree();
-    onEnterTree(); // before the children
+    if (runGame)
+        onEnterTree(); // before the children
 
     for (Node &child : children())
         child.enterTree(tree);
 
     // After the children: they are ready before their parent.
-    if (!readyDone_)
+    if (!readyDone_ && runGame)
     {
         readyDone_ = true;
         ready();
@@ -192,7 +194,8 @@ void Node::exitTree()
 {
     for (Node &child : children())
         child.exitTree();
-    onExitTree(); // after the children, while still inside the tree
+    if (!tree_->editorMode())
+        onExitTree(); // after the children, while still inside the tree
     engineExitTree();
     if (tweenRefs_)
         tweensOnExit(); // the tweens it owns stop

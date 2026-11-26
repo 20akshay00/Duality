@@ -22,12 +22,16 @@ PC compiler: on Windows MSYS2's `mingw-w64-ucrt-x86_64-gcc`; override with `HOST
 
 ## Using it in a game
 
-Put the game next to this repository and give it a Makefile like:
+Put the game next to this repository, with its settings in `project.json`:
+
+```json
+{ "name": "mygame", "title": "My Game", "startScene": "level1" }
+```
+
+and a two-line Makefile:
 
 ```make
-NAME       := mygame
-GAME_TITLE := My Game
-DUALITY    := ../duality
+DUALITY := ../duality
 include $(DUALITY)/duality.mk
 ```
 

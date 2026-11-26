@@ -37,6 +37,8 @@
 //   String             2 bytes  offset of the text in the strings
 //   Color              2 bytes  rgb15
 //   Font               4 bytes  core::hashName(font name)
+//   Sound, TileMap     4 bytes  core::hashName(the name)
+//   PointList          1 + 8n   u8 n (at most MAX_PROPERTY_POINTS), then n x (raw fx12 x, y)
 
 #pragma once
 
@@ -68,8 +70,18 @@ constexpr int valueSize(PropType type)
     case PropType::Font:
     case PropType::Sound:
     case PropType::TileMap:  return 4; // core::hashName of the name
+    case PropType::PointList: return -1; // variable: see sizeFits
     }
     return 0;
+}
+
+// Is `size` (a property record's size byte) right for the type? For a PointList the
+// count byte decides (checked by the loader once it has read it).
+constexpr bool sizeFits(PropType type, int size)
+{
+    if (type == PropType::PointList)
+        return size >= 1 && (size - 1) % 8 == 0 && (size - 1) / 8 <= MAX_PROPERTY_POINTS;
+    return size == valueSize(type);
 }
 
 } // namespace scene_format

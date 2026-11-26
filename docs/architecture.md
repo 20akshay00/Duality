@@ -82,15 +82,18 @@ files, F2 shapes). Engine macros use the `DL_` prefix.
 ## Using duality from a game
 
 Games live in their own repositories next to this one (e.g. `dsbrew/crossfire` beside
-`dsbrew/duality`). A game's Makefile is a handful of lines:
+`dsbrew/duality`). A game's settings are in `project.json` (step 3a; the editor edits it):
 
-```make
-NAME        := mygame
-GAME_TITLE  := My Game
-START_SCENE := level1        # optional when there is only one scene
-DUALITY     := ../duality
-include $(DUALITY)/duality.mk
+```json
+{ "name": "mygame", "title": "My Game", "subtitle": "", "author": "", "startScene": "level1",
+  "icon": "icon.bmp", "collisionLayers": ["world", "player"] }
 ```
+
+and its Makefile is two lines (`DUALITY := ../duality`, `include $(DUALITY)/duality.mk`).
+`dlproject` (`tools/dlproject/`, built once into `duality/build/tools/`) turns `project.json` into
+`build/project.mk`, which `duality.mk` includes; make rebuilds it when `project.json` changes and
+starts again. Settings on make's command line still win (`build START_SCENE=level3`). A Makefile
+without a `project.json` can still set `NAME`, `GAME_TITLE`, ... itself.
 
 A game is `source/` (node types, textures) and `scenes/*.scene.json`; it has no `main()` (the
 engine's, in `platform/nds/main.cpp`, runs `START_SCENE`). `build START_SCENE=level3` starts
@@ -465,6 +468,26 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   architecture and toolkit (SDL3 + Dear ImGui + SDL_Renderer, SDL processes and pipes), sub-phases
   3a-3i. Visual identity: [editor-identity.html](editor-identity.html). Step 3a' (the resource
   monitor, Dear ImGui vendored) is done: see "Debug tools" above.
+- **Step 3a, engine work for the editor (done 2026-11-26):**
+  - `Marker2D` (`nodes/2d/marker2d.h`): a named point; the map converter makes one for each
+    object without a class.
+  - **Point lists:** `PropType::PointList` (a `PointList` view, `core/math/vector2.h`), up to 31
+    points, stored inline (a count byte, 8 bytes a point: the scene format's size byte allows
+    variable sizes; `scene_format::sizeFits`). `CollisionObject2D`'s `"polygon"` uses it.
+  - **Canonical scene files** (`duality/tools/scene_file.h`): read with comments (each block of
+    `//` lines stays with the node below it; blank lines between nodes kept), written in one
+    layout (a node per line, wrapped before `props` past 120 columns). Properties keep their
+    order (decided: file order; comments kept). `dlscene --format FILE...` rewrites files.
+  - **`project.json`** (`duality/tools/project_file.h`, `dlproject`), above. DSi on/off is left
+    out until the build does something with it.
+  - **Runtime textures** (`duality/tools/runtime_texture.h`): art converted in memory becomes a
+    `Texture` that `Texture::find` sees, as compiled art does; `loadArtFolder(root)`.
+  - **Editor mode:** `convertSceneForEditor` (scene_converter.h) with a `GameTypeTable` read from
+    `registry.json`: game types become their nearest engine base, their own properties stay in
+    the file, mistakes are reported and left out while the rest loads; NodeRef paths and
+    connections are checked, never set. `SceneTree::setEditorMode(true)`: no `onEnterTree`,
+    `ready`, `onExitTree` or autoplaying sound. DS cost: one bool in the tree and one test per
+    node entering it (no per-frame work).
 - **Editor:** Dear ImGui (docking branch) on SDL3, linked with the engine and the PC host.
   Canvas with both screens and the gap (drawn by the real renderer), scene tree panel,
   registry-driven inspector, move/rotate/scale handles, collision shape editing, undo/redo,
@@ -1349,7 +1372,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     Touching: a face met edge-on with no motion across it isn't entered (no catching on tile
     seams); a motion goes "into" a surface only beyond 1/512 px (the rounded 45-degree normal
     otherwise stopped slides dead).
-  - Shapes: `Capsule` (radius, height), `Polygon` (`setPolygon`, code only), rectangles turned
+  - Shapes: `Capsule` (radius, height), `Polygon` (`setPolygon`, or `"polygon": [[x, y], ...]` in scene files: a `PointList` property), rectangles turned
     by rotation (a 4-point outline); `oneWay` (blocks only onto the node's "up" side, from
     outside or within `ONE_WAY_MARGIN` = 1 px). `WorldShape` carries the world outline;
     `normal` became `up`. Overlaps of outlines: Minkowski sum + strict containment.
@@ -1420,6 +1443,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 13c | Tiled converter (maps to scenes), `TileMapLayer` drawing, flips, animated tiles, objects, tile queries; scene instances | A Tiled map larger than the screen, scrolled, on DS and PC. Done: layers, converter, scene instancing, objects, tile animations and custom data |
 | 13d | Convex polygon sweeps (slopes, rotated rectangles), tile collision by grid walk, one-way, stop on slope | Hand-worked tests; walking slopes and one-way platforms. Done |
 | 13e | A platformer (Tiled levels, CC0 tiles) | Played on DS and PC |
+| 3a | Engine work for the editor: Marker2D, point-list properties (polygons in scene files), canonical scene files with comments (`dlscene --format`), `project.json`, runtime textures, the converter's and tree's editor mode | Done: 314 PC tests; examples moved to `project.json` |
 | 3a' | The PC host's resource monitor (F4): Dear ImGui and IBM Plex vendored, frame-stage timing, OAM owner records, a PC-side effect log | F4 in the platformer shows every counter with highest values. Done: 301 PC tests; nothing added to the DS build but the frame-stage times |
 | 10b | Custom keyboard art (Aseprite tags and slices), PC keyboard typing | A custom keyboard from a test `.aseprite`; tests on the rules |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |

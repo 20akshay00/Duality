@@ -17,8 +17,8 @@
 //   Rect           halfSize; turned with the node (a rotated one is a polygon inside)
 //   Capsule        radius and height (Godot's CapsuleShape2D: upright, `height` from
 //                  end to end), turned with the node
-//   Polygon        a convex polygon of up to 8 points (setPolygon, in code: scene
-//                  files can't list points yet); a slope, a ramp
+//   Polygon        a convex polygon of up to 8 points (setPolygon in code;
+//                  "polygon": [[x, y], ...] in scene files); a slope, a ramp
 //   WorldBoundary  Godot's WorldBoundaryShape2D: the infinite line through the node,
 //                  everything beyond it solid. Its normal is the node's "up" (0, -1)
 //                  turned by its global rotation: a floor as it is, a left wall
@@ -78,10 +78,13 @@ public:
     bool oneWay = false; // blocks only from the side its "up" faces
 
     // A Polygon's points, in the node's space (convex; either order). Panics if they
-    // aren't convex or there are more than MAX_POLYGON_POINTS.
+    // aren't convex or there are more than MAX_POLYGON_POINTS. 0 points: none.
+    // In scene files: "polygon": [[x, y], ...] (the PointList accessors).
     void setPolygon(const Vector2 *points, int count);
     int polygonCount() const { return polygonCount_; }
     const Vector2 *polygon() const { return polygon_; }
+    PointList polygonPoints() const { return {polygon_, polygonCount_}; }
+    void setPolygonPoints(PointList points) { setPolygon(points.points, points.count); }
 
     // Do the shapes overlap? Uses the global transforms as of the last propagate()
     // (so for nodes in a tree; a node outside one has no global transform).

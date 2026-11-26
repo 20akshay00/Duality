@@ -216,7 +216,8 @@ would load: hover a byte to see what it encodes.</p>
     <code>"."</code> means the root; other parents are paths from the root (<code>"sun/ring"</code>) and must appear
     earlier in the list. Moving a node is a one-line change to <code>"parent"</code>, so diffs stay small. Only non-default
     properties are written. Numbers are written as decimals (<code>0.5</code>) and become fx12; angles are in degrees
-    and become binary angles (32768 = one turn); textures and enum values are written by name.</p>
+    and become binary angles (32768 = one turn); textures and enum values are written by name; a point list (a
+    polygon's corners) is <code>[[x, y], ...]</code>, stored as a count byte and 8 bytes per point.</p>
   </div>
   <div>
     <div id="convStatus"></div>
@@ -320,8 +321,8 @@ object, so they sit inside its block of scene memory) and add them in its constr
 what a designer edits, members for what the code structurally needs.</p>
 <p><b>Names cost nothing at run time</b> after <code>ready()</code>: the lookups happen once and the pointers are kept.
 <code>Node</code> gains one field, <code>const char *name_</code> (4 bytes).</p>
-<p><b>The engine owns <code>main()</code>.</b> A game becomes node classes, textures and scene files; the Makefile
-names the first scene. This also means the converter (which links the game's code to know its types) doesn't
+<p><b>The engine owns <code>main()</code>.</b> A game becomes node classes, textures and scene files; the game's
+<code>project.json</code> names the first scene. This also means the converter (which links the game's code to know its types) doesn't
 collide with a game's <code>main</code>.</p>
 </div>
 </div>
@@ -367,7 +368,7 @@ PC too.</p>
   </div>
 </div>
 <p class="small">There is only one loader and it only reads the binary format, on both platforms; JSON parsing
-exists only in PC tools. <code>START_SCENE</code>: the game's Makefile sets a default; <code>run level3</code> overrides
+exists only in PC tools. <code>START_SCENE</code>: the game's <code>project.json</code> sets a default (<code>"startScene"</code>); <code>run level3</code> overrides
 it for one build. The converter also writes <code>registry.json</code> (types, properties, enums, textures, default
 values) for the editor.</p>
 

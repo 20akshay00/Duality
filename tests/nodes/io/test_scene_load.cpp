@@ -6,6 +6,7 @@
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/nodes/2d/sprite2d.h"
+#include "duality/nodes/2d/static_body2d.h"
 #include "duality/tools/scene_writer.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
@@ -268,6 +269,17 @@ TEST(bad_scenes_are_rejected_with_names)
         int r = w.addNode("Sprite2D", "s");
         w.setRaw(r, core::hashName("zIndex"), {1, 2}); // int needs 4 bytes
         CHECK(contains(panicMessage(tree, TestScene("size", w).data), "'zIndex' is 2 bytes, expected 4"));
+    }
+    {
+        SceneWriter w;
+        int r = w.addNode("StaticBody2D", "b");
+        std::vector<uint8_t> points(1 + 8 * 2, 0);
+        points[0] = 3; // says 3 points, holds 2
+        w.setRaw(r, core::hashName("polygon"), points);
+        CHECK(contains(panicMessage(tree, TestScene("points", w).data), "'polygon' says 3 points in 17 bytes"));
+        SceneWriter v;
+        v.setRaw(v.addNode("StaticBody2D", "b"), core::hashName("polygon"), {1, 2}); // not 1 + 8n
+        CHECK(contains(panicMessage(tree, TestScene("points2", v).data), "'polygon' is 2 bytes, expected 1 + 8n"));
     }
     {
         SceneWriter w;

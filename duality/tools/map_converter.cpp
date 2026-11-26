@@ -581,7 +581,7 @@ bool convertMapFile(const std::string &root, const std::string &path, ConvertedM
             json node{{"name", name}};
             const TypeInfo *type = cls.empty() ? nullptr : registry::find(cls.c_str());
             if (cls.empty())
-                node["type"] = "Node2D";
+                node["type"] = "Marker2D"; // a point or a shape without a class
             else if (type && cls == type->name)
                 node["type"] = cls;
             else

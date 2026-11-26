@@ -1,0 +1,54 @@
+// Tests for ProjectFile (duality/tools/project_file.h): project.json in, checked,
+// and the Makefile assignments dlproject writes.
+
+#include "duality/tools/project_file.h"
+#include "tests/check.h"
+
+#include <string>
+#include <vector>
+
+namespace {
+
+bool hasError(const std::vector<std::string> &errors, const char *part)
+{
+    for (const std::string &e : errors)
+        if (e.find(part) != std::string::npos)
+            return true;
+    return false;
+}
+
+} // namespace
+
+TEST(project_file_reads_settings_and_writes_make_assignments)
+{
+    ProjectFile p;
+    std::vector<std::string> errors;
+    CHECK(readProjectFile(R"({
+        // comments are allowed
+        "name": "platformer", "title": "Duality: #1 $game", "startScene": "world",
+        "collisionLayers": ["world", "player", ""] })",
+                          p, errors));
+    CHECK(p.name == "platformer" && p.startScene == "world" && p.subtitle.empty());
+    CHECK(p.collisionLayers.size() == 3 && p.collisionLayers[1] == "player");
+    const std::string mk = projectMakefile(p);
+    CHECK(mk.find("NAME := platformer\n") != std::string::npos);
+    CHECK(mk.find("GAME_TITLE := Duality: \\#1 $$game\n") != std::string::npos); // escaped for make
+    CHECK(mk.find("START_SCENE := world\n") != std::string::npos);
+    CHECK(mk.find("GAME_SUBTITLE") == std::string::npos); // unset: duality.mk's default
+}
+
+TEST(project_file_reports_every_problem)
+{
+    ProjectFile p;
+    std::vector<std::string> errors;
+    CHECK(!readProjectFile(R"({ "name": "My Game", "titel": "x", "author": 3,
+                                "collisionLayers": [1] })",
+                           p, errors));
+    CHECK(hasError(errors, "needs \"title\""));
+    CHECK(hasError(errors, "unknown key 'titel'"));
+    CHECK(hasError(errors, "lower-case letters"));
+    CHECK(hasError(errors, "\"author\" must be text"));
+    CHECK(hasError(errors, "each layer is a name"));
+    CHECK(!readProjectFile(R"({ "name": "a", "title": "x;y" })", p, errors) && hasError(errors, "no ';'"));
+    CHECK(!readProjectFile("{ \"name\": ", p, errors) && hasError(errors, "not JSON"));
+}

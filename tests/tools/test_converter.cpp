@@ -5,6 +5,7 @@
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/nodes/2d/sprite2d.h"
+#include "duality/nodes/2d/static_body2d.h"
 #include "duality/tools/scene_converter.h"
 #include "tests/check.h"
 
@@ -122,4 +123,48 @@ TEST(registry_export_lists_types_defaults_enums_textures)
     CHECK(j.find("\"enum\": \"Screens\"") != std::string::npos);
     CHECK(j.find("\"default\": \"Top\"") != std::string::npos); // Sprite2D's screens
     CHECK(j.find("\"name\": \"conv_arrow\"") != std::string::npos);
+}
+
+// --- Point lists (a polygon shape's corners) ------------------------------------------------------
+
+TEST(converter_polygon_points_round_trip)
+{
+    ConvertResult r = convertScene(R"({ "nodes": [
+        { "name": "ramp", "type": "StaticBody2D",
+          "props": { "shape": "Polygon", "polygon": [[0, 0], [32, 0], [32, -16.5]] } } ] })");
+    for (const std::string &e : r.errors)
+        test::fail(__FILE__, __LINE__, "unexpected: " + e);
+    SceneData data{"ramp", r.bytes.data(), uint32_t(r.bytes.size())};
+    SceneTree tree;
+    tree.loadScene(data);
+    const auto *ramp = static_cast<const CollisionObject2D *>(tree.root());
+    CHECK(ramp->shape == CollisionShape::Polygon && ramp->polygonCount() == 3);
+    // Stored in positive sense (the engine orients polygons): the same three points.
+    int found = 0;
+    for (Vector2 want : {Vector2{0, 0}, Vector2{32, 0}, Vector2{32, -16.5_fx}})
+        for (int i = 0; i < 3; i++)
+            found += ramp->polygon()[i] == want;
+    CHECK(found == 3);
+    tree.unload();
+}
+
+TEST(converter_rejects_bad_point_lists)
+{
+    auto withPolygon = [](const char *points) {
+        return convertScene(std::string(R"({ "nodes": [ { "name": "b", "type": "StaticBody2D", "props": { "polygon": )") +
+                            points + " } } ] }");
+    };
+    CHECK(hasError(withPolygon("[0, 0]"), "a list of points"));
+    CHECK(hasError(withPolygon("[[0, 0], [1]]"), "a list of points"));
+    std::string many = "[";
+    for (int i = 0; i < 32; i++)
+        many += std::string(i ? ", " : "") + "[" + std::to_string(i) + ", 0]";
+    CHECK(hasError(withPolygon((many + "]").c_str()), "at most 31"));
+    CHECK(withPolygon("[]").ok()); // no points: no polygon
+}
+
+TEST(registry_export_writes_point_lists)
+{
+    std::string j = registryJson();
+    CHECK(j.find("\"type\": \"PointList\"") != std::string::npos);
 }

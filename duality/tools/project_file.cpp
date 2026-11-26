@@ -1,0 +1,123 @@
+#include "duality/tools/project_file.h"
+
+#include "third_party/nlohmann/json.hpp"
+
+#include <algorithm>
+
+namespace {
+
+using json = nlohmann::ordered_json;
+
+const std::vector<std::string> KEYS{"name", "title", "subtitle", "author", "startScene", "icon", "collisionLayers"};
+
+// A name for files and folders: lower-case letters, digits, '_' and '-'.
+bool isFileName(const std::string &s)
+{
+    return !s.empty() && std::all_of(s.begin(), s.end(), [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
+    });
+}
+
+// A value for a make assignment: `$` doubled, `#` escaped (else a comment), no newlines.
+std::string makeValue(const std::string &s)
+{
+    std::string out;
+    for (char c : s)
+    {
+        if (c == '$')
+            out += "$$";
+        else if (c == '#')
+            out += "\\#";
+        else if (c != '\n' && c != '\r')
+            out += c;
+    }
+    return out;
+}
+
+} // namespace
+
+bool readProjectFile(const std::string &text, ProjectFile &out, std::vector<std::string> &errors)
+{
+    errors.clear();
+    json doc;
+    try
+    {
+        doc = json::parse(text, nullptr, true, true); // allow comments
+    }
+    catch (const json::parse_error &e)
+    {
+        errors.push_back(std::string("not JSON: ") + e.what());
+        return false;
+    }
+    if (!doc.is_object())
+    {
+        errors.push_back("expected { \"name\": ..., \"title\": ... }");
+        return false;
+    }
+    out = ProjectFile{};
+    for (auto it = doc.begin(); it != doc.end(); ++it)
+        if (std::find(KEYS.begin(), KEYS.end(), it.key()) == KEYS.end())
+            errors.push_back("unknown key '" + it.key() + "'");
+
+    auto text_ = [&](const char *key, std::string &to, bool required) {
+        if (!doc.contains(key))
+        {
+            if (required)
+                errors.push_back(std::string("needs \"") + key + "\"");
+            return;
+        }
+        if (!doc[key].is_string())
+        {
+            errors.push_back(std::string("\"") + key + "\" must be text in quotes");
+            return;
+        }
+        to = doc[key].get<std::string>();
+    };
+    text_("name", out.name, true);
+    text_("title", out.title, true);
+    text_("subtitle", out.subtitle, false);
+    text_("author", out.author, false);
+    text_("startScene", out.startScene, false);
+    text_("icon", out.icon, false);
+    if (!out.name.empty() && !isFileName(out.name))
+        errors.push_back("\"name\" '" + out.name + "': lower-case letters, digits, '_' and '-' only (it names files)");
+    if (doc.contains("title") && out.title.empty())
+        errors.push_back("\"title\" is empty");
+    for (const std::string &part : {out.title, out.subtitle, out.author})
+        if (part.find(';') != std::string::npos || part.find('"') != std::string::npos)
+            errors.push_back("'" + part + "': no ';' or '\"' (the DS menu's title is \"title;subtitle;author\")");
+
+    if (doc.contains("collisionLayers"))
+    {
+        const json &layers = doc["collisionLayers"];
+        if (!layers.is_array() || layers.size() > size_t(MAX_COLLISION_LAYERS))
+            errors.push_back("\"collisionLayers\": a list of at most 32 names");
+        else
+            for (const json &l : layers)
+            {
+                if (!l.is_string())
+                {
+                    errors.push_back("\"collisionLayers\": each layer is a name in quotes (\"\" for an unnamed one)");
+                    break;
+                }
+                out.collisionLayers.push_back(l.get<std::string>());
+            }
+    }
+    return errors.empty();
+}
+
+std::string projectMakefile(const ProjectFile &p)
+{
+    std::string out = "# Generated from project.json by dlproject (duality.mk): edit project.json, not this.\n";
+    auto line = [&](const char *var, const std::string &value) {
+        if (!value.empty())
+            out += std::string(var) + " := " + makeValue(value) + "\n";
+    };
+    line("NAME", p.name);
+    line("GAME_TITLE", p.title);
+    line("GAME_SUBTITLE", p.subtitle);
+    line("GAME_AUTHOR", p.author);
+    line("START_SCENE", p.startScene);
+    line("GAME_ICON", p.icon);
+    return out;
+}

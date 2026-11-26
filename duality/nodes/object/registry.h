@@ -35,7 +35,8 @@
 // A property's type is deduced from the member (or the getter's return type):
 //     int -> Int, bool -> Bool, fx12 -> Fx12, Vector2 -> Vector2, Texture* -> Texture,
 //     const SceneData* -> Scene, an enum with DL_ENUM -> Enum, const char* -> String,
-//     Color -> Color, const Font* -> Font, const SoundEntry* -> Sound.  DL_ANGLE(member) marks an int as an angle.
+//     Color -> Color, const Font* -> Font, const SoundEntry* -> Sound, PointList -> PointList
+//     (accessors only: the setter copies the points).  DL_ANGLE(member) marks an int as an angle.
 // Setters run their side effects (Sprite2D::setTexture acquires VRAM), so a
 // property set by the loader behaves exactly like one set by code.
 //
@@ -84,7 +85,12 @@ enum class PropType : uint8_t
     Font,     // a const Font*, written by font name in scene files
     Sound,    // a const SoundEntry* (duality/audio/audio.h), written by sound name in scene files
     TileMap,  // a const TileMapData* (render/tile_map_data.h), written by name ("level1/ground")
+    PointList, // up to MAX_PROPERTY_POINTS points, through a getter / setter taking a PointList
+               // (core/math/vector2.h); written [[x, y], ...] in scene files
 };
+
+// The most points a PointList property holds (the scene format's size byte: 1 + 8 per point).
+constexpr int MAX_PROPERTY_POINTS = 31;
 
 // The part of NodeRef<T> (node_ref.h) the registry needs: the path it stores.
 class NodeRefBase
@@ -122,6 +128,7 @@ struct EnumInfo
 //     Texture: Texture*            NodePath: const char* (the path)
 //     Scene: const SceneData*      String: const char*     Color: Color
 //     Font: const Font*            Sound: const SoundEntry*      TileMap: const TileMapData*
+//     PointList: PointList (valid only during the call: a setter copies the points)
 // `set` receives a pointer to such a value; `get` writes one to `out`.
 struct Property
 {
@@ -246,6 +253,8 @@ constexpr PropType propTypeOf()
         return PropType::Sound;
     else if constexpr (std::is_same_v<V, const TileMapData *>)
         return PropType::TileMap;
+    else if constexpr (std::is_same_v<V, PointList>)
+        return PropType::PointList;
     else
         static_assert(alwaysFalse<V>, "this member type can't be a property (yet)");
 }

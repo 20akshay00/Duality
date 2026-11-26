@@ -147,25 +147,35 @@ NodeRecord readRecord(Reader &r, const SceneData &scene, const SceneHeader &h, i
 }
 
 // Reads one property header and checks it against the registry; leaves the
-// reader at the start of the value.
-const Property &readPropertyHeader(Reader &r, const SceneData &scene, const NodeRecord &rec)
+// reader at the start of the value, whose size (in bytes) goes to `size`.
+const Property &readPropertyHeader(Reader &r, const SceneData &scene, const NodeRecord &rec, int &size)
 {
     uint32_t id = r.u32();
-    int size = r.u8();
+    size = r.u8();
     const Property *p = rec.type->findProperty(id);
     DL_ASSERT(p, "scene '%s': node '%s': %s has no property with ID %08lx", scene.name, rec.name,
               rec.type->name, (unsigned long)id);
-    DL_ASSERT(size == scene_format::valueSize(p->type), "scene '%s': node '%s': property '%s' is %d bytes, "
-              "expected %d for %s", scene.name, rec.name, p->name, size, scene_format::valueSize(p->type),
-              propTypeName(p->type));
+    const int expected = scene_format::valueSize(p->type); // -1: variable (PointList)
+    DL_ASSERT(scene_format::sizeFits(p->type, size), "scene '%s': node '%s': property '%s' is %d bytes, "
+              "expected %s%d for %s", scene.name, rec.name, p->name, size, expected < 0 ? "1 + 8n, n up to " : "",
+              expected < 0 ? MAX_PROPERTY_POINTS : expected, propTypeName(p->type));
     return *p;
 }
 
 // Pass 1: check a value without using it.
-void checkValue(Reader &r, const SceneData &scene, const SceneHeader &h, const NodeRecord &rec, const Property &p)
+void checkValue(Reader &r, const SceneData &scene, const SceneHeader &h, const NodeRecord &rec, const Property &p,
+                int size)
 {
     switch (p.type)
     {
+    case PropType::PointList:
+    {
+        const int count = r.u8();
+        DL_ASSERT(size == 1 + 8 * count, "scene '%s': node '%s': '%s' says %d points in %d bytes", scene.name,
+                  rec.name, p.name, count, size);
+        r.skip(uint32_t(8 * count));
+        break;
+    }
     case PropType::Enum:
     {
         int32_t v = r.i32();
@@ -294,6 +304,19 @@ void setValue(Reader &r, const SceneHeader &h, Node &node, const Property &p)
         p.set(node, &v);
         break;
     }
+    case PropType::PointList:
+    {
+        Vector2 points[MAX_PROPERTY_POINTS]; // the setter copies them
+        const int count = r.u8();
+        for (int i = 0; i < count; i++)
+        {
+            points[i].x = fx12::fromRaw(r.i32());
+            points[i].y = fx12::fromRaw(r.i32());
+        }
+        const PointList v{points, count};
+        p.set(node, &v);
+        break;
+    }
     }
 }
 
@@ -313,7 +336,11 @@ const TypeInfo *typeAt(const SceneData &scene, const SceneHeader &h, int index)
         if (i == index)
             return rec.type;
         for (int k = 0; k < rec.propCount; k++)
-            r.skip(uint32_t(scene_format::valueSize(readPropertyHeader(r, scene, rec).type)));
+        {
+            int size;
+            readPropertyHeader(r, scene, rec, size);
+            r.skip(uint32_t(size));
+        }
     }
 }
 
@@ -364,7 +391,11 @@ SceneInfo checkScene(const SceneData &scene)
             info.rootType = rec.type;
         info.memory += rec.type->size + rec.type->align - 1;
         for (int k = 0; k < rec.propCount; k++)
-            checkValue(r, scene, h, rec, readPropertyHeader(r, scene, rec));
+        {
+            int size;
+            const Property &p = readPropertyHeader(r, scene, rec, size);
+            checkValue(r, scene, h, rec, p, size);
+        }
     }
     info.connectionCount = r.u16();
     for (int i = 0; i < info.connectionCount; i++)
@@ -398,7 +429,10 @@ LoadedScene loadScene(const SceneData &scene, BumpAllocator &memory, const Scene
         loaded.count = i + 1;
         node->setName(rec.name);
         for (int k = 0; k < rec.propCount; k++)
-            setValue(r, h, *node, readPropertyHeader(r, scene, rec));
+        {
+            int size;
+            setValue(r, h, *node, readPropertyHeader(r, scene, rec, size));
+        }
         if (rec.parent >= 0)
             loaded.nodes[rec.parent]->addChild(*node);
     }

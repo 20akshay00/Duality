@@ -70,6 +70,19 @@ void SceneWriter::setVec2(int node, const char *p, Vector2 v)
     add(node, p, out);
 }
 
+void SceneWriter::setPoints(int node, const char *p, const std::vector<Vector2> &points)
+{
+    DL_ASSERT(points.size() <= size_t(MAX_PROPERTY_POINTS), "SceneWriter: %d points (at most %d)",
+              int(points.size()), MAX_PROPERTY_POINTS);
+    std::vector<uint8_t> out{uint8_t(points.size())};
+    for (const Vector2 &v : points)
+    {
+        put32(out, uint32_t(v.x.raw()));
+        put32(out, uint32_t(v.y.raw()));
+    }
+    add(node, p, out);
+}
+
 void SceneWriter::setTexture(int node, const char *p, const char *textureName)
 {
     add(node, p, le32(int32_t(core::hashName(textureName))));

@@ -221,8 +221,8 @@ for (int bounces = 0; bounces &lt; 3 &amp;&amp; motion != Vector2{}; bounces++)
 <h2 id="limits">8. Limits and costs</h2>
 <ul>
 <li>Shapes: circles, rectangles, capsules and convex polygons of up to 8 points, all turned by the node's rotation
-  (section 9), and world boundaries (section 4b). Polygons are set in code (<code>setPolygon</code>); scene files can't
-  list points yet.</li>
+  (section 9), and world boundaries (section 4b). Polygons are set in code (<code>setPolygon</code>) or in scene files as
+  <code>"polygon": [[x, y], ...]</code> (up to 8 points, in the node's space).</li>
 <li>One motion under 512 px, radii under 256 px (asserted); corner contacts exact to about 1/64 px.</li>
 <li>No pushing: a moving body stops at another, it doesn't shove it. No RigidBody2D.</li>
 <li>Tile maps: only the cells under a move's bounding box are tested (section 9). Areas don't detect tiles yet.</li>

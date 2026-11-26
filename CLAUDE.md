@@ -63,7 +63,10 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   how the engine abstracts it, which layer owns what, and a small simulation where it helps.
   Link it from the relevant section of architecture.md and keep it in sync when the design changes.
 - **Games are node types + textures + `scenes/*.scene.json`; no `main()`** (the engine's runs
-  `START_SCENE`). The build compiles a per-game converter (`build/host/dlscene.exe`) with the PC
+  `START_SCENE`). A game's settings (name, title, start scene, icon, collision layer names) are in
+  its `project.json`; its Makefile is `DUALITY := ...` + the include (`dlproject` makes
+  `build/project.mk`). Scene files have one canonical layout, comments kept: `dlscene --format`
+  (`duality/tools/scene_file.h`). The build compiles a per-game converter (`build/host/dlscene.exe`) with the PC
   compiler, so game code must compile for the PC too. `duality/tools/` and `tools/dlscene/` are
   PC-only and never part of a ROM.
 - **Art is files under `art/`** (`.aseprite`, `.ase`, `.png`, any subfolder), converted at build

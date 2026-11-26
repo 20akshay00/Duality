@@ -142,9 +142,9 @@ TEST(map_converts_tiles_layers_and_flips)
     Node *level = tree.root();
     Node2D *things = level->getNode<Node2D>("things");
     CHECK(things && things->zIndex == 3); // the layer's zIndex property
-    // A point without a class: a Node2D marker at the point.
+    // A point without a class: a Marker2D at the point.
     Node2D *spawn = level->getNode<Node2D>("things/spawn");
-    CHECK(spawn && spawn->type().name == std::string("Node2D") && spawn->position == (Vector2{8, 40}));
+    CHECK(spawn && spawn->type().name == std::string("Marker2D") && spawn->position == (Vector2{8, 40}));
     // A class naming a node type: that node, at its box's middle.
     Node2D *box = level->getNode<Node2D>("things/box");
     CHECK(box && box->position == (Vector2{32, 24}));

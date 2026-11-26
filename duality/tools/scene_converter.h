@@ -75,6 +75,24 @@ ConvertResult convertScene(const std::string &json, const std::vector<std::strin
                            const std::vector<std::string> &soundNames = {},
                            const std::vector<std::string> &mapNames = {}, const SceneSource &sources = {});
 
+// The editor's mode (the loader's "editor mode", docs/editor-plan.md, section 4.5):
+// the same conversion for a program that runs no game code, which knows the game's
+// types only as data (game_type_table.h). Unlike convertScene:
+//   - a game type becomes its nearest type registered here (Walker -> CharacterBody2D);
+//     its own properties are left out (they stay in the file), its engine ones set;
+//   - a mistake is reported in `errors` and left out, and the rest is still written:
+//     `bytes` hold the scene whenever its root could be made (an unknown type becomes
+//     a Node2D); only a file that isn't a scene at all gives no bytes;
+//   - NodeRef paths and connections are checked, never set: no game code runs to use them.
+// Load the bytes into a SceneTree in editor mode (SceneTree::setEditorMode).
+class GameTypeTable;
+ConvertResult convertSceneForEditor(const std::string &json, const GameTypeTable &gameTypes,
+                                    const std::vector<std::string> &sceneNames = {},
+                                    const std::vector<std::string> &fontNames = {},
+                                    const std::vector<std::string> &artNames = {},
+                                    const std::vector<std::string> &soundNames = {},
+                                    const std::vector<std::string> &mapNames = {}, const SceneSource &sources = {});
+
 // "#rrggbb" -> rgb15, each channel rounded to 5 bits. False if malformed.
 bool parseColor(const std::string &text, uint16_t &rgb15);
 // rgb15 -> "#rrggbb", each 5-bit channel spread over 8 bits (31 -> ff).

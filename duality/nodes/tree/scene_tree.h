@@ -90,6 +90,13 @@ public:
 
     const SceneData *currentScene() const { return loaded_.scene; } // nullptr: code-built or none
 
+    // Editor mode (the editor's preview, docs/editor-plan.md, section 4.5): nodes
+    // enter the tree as usual for the engine (textures upload, cameras register),
+    // but the game's hooks never run: no onEnterTree(), ready() or onExitTree(), and
+    // no sound starts. The editor never calls process(). Set before loading.
+    void setEditorMode(bool on) { editorMode_ = on; }
+    bool editorMode() const { return editorMode_; }
+
     void process();
     void propagate();
     void applyFrees(); // end of the frame: see Node::queueFree
@@ -137,6 +144,7 @@ private:
 
     Node *root_ = nullptr;
     size_t nodeCount_ = 0;
+    bool editorMode_ = false;
 
     LoadedScene loaded_;                    // the current scene, if loaded from data
     const SceneData *pending_ = nullptr;   // to load at the end of this frame

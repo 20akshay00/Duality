@@ -1,0 +1,7 @@
+{
+  "name": "platformer",
+  "title": "Duality: Platformer",
+  "subtitle": "Tile maps test game",
+  "author": "github.com/20akshay00",
+  "startScene": "world"
+}

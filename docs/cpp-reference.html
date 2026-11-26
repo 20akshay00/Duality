@@ -272,7 +272,7 @@ label_text::update(label.textBox(), label.strip, layout, out); // allowed: strip
     return Texture(name, w, h, g);   // built directly in the caller's variable
 }
 Texture arrow = Texture::procedural("arrow", 32, 32, drawArrow);   // Texture is non-copyable`,
-    where: ["duality/render/texture.h", "examples/node_tree/source/demo.cpp"] },
+    where: ["duality/render/texture.h", "examples/node_tree/source/demo.cpp", "duality/tools/runtime_texture.cpp (new Texture(Texture::fromData(...)): the prvalue initialises the heap object directly)"] },
   { name: "Virtual calls in constructors and destructors", since: "C++98", cat: "Classes",
     summary: "A gotcha: while a base class's constructor or destructor runs, the object counts as the base type, so virtual calls go to the base version, not the subclass's override (that part doesn't exist yet, or is already destroyed). So ~Node can't run Sprite2D::onExitTree(); Sprite2D releases its texture in its own destructor instead.",
     code: `~Sprite2D() override { releaseTexture(); }   // runs before ~Node unlinks the node`,
@@ -425,7 +425,7 @@ catch (const std::exception &e) { errors.push_back(path + ": error: " + e.what()
 bow.*p = 3;                       // same as bow.arrows = 3
 void (Sprite2D::*set)(Texture*) = &Sprite2D::setTexture;
 (sprite.*set)(&arrow);`,
-    where: ["duality/nodes/object/registry.h"] },
+    where: ["duality/nodes/object/registry.h", "duality/tools/game_type_table.cpp (a pointer to a data member picks which list to search)"] },
   { name: "Digit separators 1'000'000", since: "C++14", cat: "Types and syntax",
     summary: "An apostrophe inside a number literal is ignored by the compiler; it only groups digits for the reader.",
     julia: "Like 1_000_000.",

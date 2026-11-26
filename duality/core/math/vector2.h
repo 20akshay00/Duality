@@ -80,3 +80,11 @@ private:
         return int64_t(x.raw()) * x.raw() + int64_t(y.raw()) * y.raw();
     }
 };
+
+// A run of points kept elsewhere (a view, not a copy): a polygon's corners, as a
+// PointList property passes them (nodes/object/registry.h).
+struct PointList
+{
+    const Vector2 *points = nullptr;
+    int count = 0;
+};

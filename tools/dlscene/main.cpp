@@ -7,6 +7,7 @@
 //           --mmutil PATH --sound-target ds|pc
 //   dlscene --input-out build/input.cpp [--input input.json]
 //   dlscene --maps-out build/maps.cpp --map-root maps
+//   dlscene --format scenes/*.scene.json      (rewrites them in the canonical layout)
 //
 // It is compiled per game, on the PC, from the engine's platform-neutral code
 // plus the game's own sources, so it knows the game's node types, properties
@@ -57,6 +58,7 @@
 #include "duality/tools/input_converter.h"
 #include "duality/tools/map_converter.h"
 #include "duality/tools/scene_converter.h"
+#include "duality/tools/scene_file.h"
 #include "duality/tools/sound_converter.h"
 
 #include <cctype>
@@ -124,7 +126,8 @@ int usage()
                          "       dlscene --art-out FILE.cpp --art-root DIR\n"
                          "       dlscene --sound-out FILE.cpp --sound-root DIR --sound-work DIR --mmutil PATH\n"
                          "               --sound-target ds|pc\n"
-                         "       dlscene --input-out FILE.cpp [--input input.json]\n");
+                         "       dlscene --input-out FILE.cpp [--input input.json]\n"
+                         "       dlscene --format SCENE.scene.json...\n");
     return 2;
 }
 
@@ -359,6 +362,38 @@ int convertInput(const std::string &file, const std::string &out)
     return 0;
 }
 
+// --format: each scene file rewritten in the canonical layout (scene_file.h), its
+// comments kept. Files already in it are left untouched.
+int formatScenes(const std::vector<std::string> &paths)
+{
+    int failed = 0;
+    for (const std::string &path : paths)
+    {
+        std::ifstream in(path, std::ios::binary);
+        std::stringstream text;
+        text << in.rdbuf();
+        if (!in)
+        {
+            std::fprintf(stderr, "%s: error: can't read it\n", path.c_str());
+            failed++;
+            continue;
+        }
+        std::string error;
+        const std::string out = canonicalSceneText(text.str(), error);
+        if (!error.empty())
+        {
+            std::fprintf(stderr, "%s: error: %s\n", path.c_str(), error.c_str());
+            failed++;
+            continue;
+        }
+        if (out == text.str())
+            continue;
+        std::ofstream(path, std::ios::binary) << out;
+        std::printf("formatted %s\n", path.c_str());
+    }
+    return failed ? 1 : 0;
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -368,10 +403,13 @@ int main(int argc, char **argv)
     std::string inputOut, inputFile;
     std::string mapsOut, mapRoot;
     std::vector<std::string> inputs, fontInputs;
+    bool format = false;
     for (int i = 1; i < argc; i++)
     {
         std::string arg = argv[i];
-        if ((arg == "--out" || arg == "--registry" || arg == "--start" || arg == "--fonts-out" ||
+        if (arg == "--format")
+            format = true;
+        else if ((arg == "--out" || arg == "--registry" || arg == "--start" || arg == "--fonts-out" ||
              arg == "--art-out" || arg == "--art-root") &&
             i + 1 < argc)
             (arg == "--out"        ? out
@@ -399,6 +437,8 @@ int main(int argc, char **argv)
         else
             inputs.push_back(arg);
     }
+    if (format)
+        return formatScenes(inputs);
     if (!inputOut.empty())
         return convertInput(inputFile, inputOut);
     if (!soundOut.empty())

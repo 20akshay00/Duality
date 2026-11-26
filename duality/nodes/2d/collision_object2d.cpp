@@ -16,14 +16,20 @@ DL_TYPE(CollisionObject2D,
         DL_FIELD(height),
         DL_FIELD(layer),
         DL_FIELD(mask),
-        DL_FIELD(oneWay));
+        DL_FIELD(oneWay),
+        DL_ACCESSOR(polygon, polygonPoints, setPolygonPoints));
 
 // --- Shapes -----------------------------------------------------------------------------
 
 void CollisionObject2D::setPolygon(const Vector2 *points, int count)
 {
-    DL_ASSERT(count >= 1 && count <= MAX_POLYGON_POINTS, "'%s': a polygon of %d points (1 to %d)", name(), count,
+    DL_ASSERT(count >= 0 && count <= MAX_POLYGON_POINTS, "'%s': a polygon of %d points (at most %d)", name(), count,
               MAX_POLYGON_POINTS);
+    if (count == 0)
+    {
+        polygonCount_ = 0;
+        return;
+    }
     for (int i = 0; i < count; i++)
         polygon_[i] = points[i];
     DL_ASSERT(orientPolygon(polygon_, count), "'%s': the polygon isn't convex (or repeats a point)", name());
