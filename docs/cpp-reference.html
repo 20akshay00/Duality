@@ -701,6 +701,46 @@ static_cast<S &>(signal).template connect<Method>(target);`,
 static constexpr int signalCount = countOf(members, Member::Kind::Signal);
 static constexpr auto signals = pick<SignalInfo, signalCount>(members);  // std::array`,
     where: ["duality/nodes/object/registry.h"] },
+  { name: "std::mutex and std::lock_guard", since: "C++11", cat: "Memory",
+    summary: "A mutex lets only one thread at a time into a stretch of code; lock_guard locks it in its constructor and unlocks in its destructor, so every way out of the block unlocks (RAII). The editor needs one because the OS's folder dialog may answer on another thread: the answer is put down under the lock and picked up by the main loop under the same lock. The DS engine has one thread and needs none.",
+    julia: "Like lock(l) do ... end with a ReentrantLock.",
+    code: `std::mutex dialogMutex_;
+std::optional<std::string> chosenFolder_;
+// dialog thread:
+{ std::lock_guard<std::mutex> lock(dialogMutex_); chosenFolder_ = files[0]; }
+// main loop, each frame:
+{ std::lock_guard<std::mutex> lock(dialogMutex_); folder.swap(chosenFolder_); }`,
+    where: ["editor/app/editor_app.cpp"] },
+  { name: "char8_t and std::u8string", since: "C++20", cat: "Types and syntax",
+    summary: "A character type for UTF-8 text, distinct from char. std::filesystem::path built from a u8string reads it as UTF-8 on every OS, while one built from a plain std::string is read in Windows' local code page there (a name with an accent would be mangled). The editor keeps paths as UTF-8 std::strings and converts at the edge with two small helpers.",
+    code: `std::filesystem::path utf8Path(const std::string &t) { return std::u8string(t.begin(), t.end()); }
+std::string utf8Text(const std::filesystem::path &p) { auto s = p.u8string(); return {s.begin(), s.end()}; }`,
+    where: ["editor/document/utf8_path.h"] },
+  { name: "Inheriting constructors (using Base::Base)", since: "C++11", cat: "Classes",
+    summary: "A derived class that adds nothing to construct can take over its base's constructors with one line instead of writing forwarding ones. The editor's EnginePanic is a std::runtime_error with its own type, so a catch can tell an engine panic from any other error.",
+    code: `struct EnginePanic : std::runtime_error
+{
+    using std::runtime_error::runtime_error; // EnginePanic("message") works
+};
+try { tree.loadScene(data); } catch (const EnginePanic &e) { problems.push_back(e.what()); }`,
+    where: ["editor/canvas/preview_platform.h", "editor/canvas/preview_scene.cpp"] },
+  { name: "std::chrono::steady_clock", since: "C++11", cat: "Library",
+    summary: "A clock that only moves forward (unlike the wall clock, which can be set back), for measuring intervals. now().time_since_epoch() counted in nanoseconds gives a plain number. The editor's platform layer implements platform::ticks() with it, without SDL.",
+    julia: "Like time_ns().",
+    code: `using namespace std::chrono;
+uint32_t ticks() { return uint32_t(duration_cast<nanoseconds>(steady_clock::now().time_since_epoch()).count()); }`,
+    where: ["editor/canvas/preview_platform.cpp"] },
+  { name: "std::string::starts_with / ends_with", since: "C++20", cat: "Library",
+    summary: "Whether a string begins or ends with another; replaces the compare(size - n, n, suffix) idiom.",
+    julia: "Like startswith / endswith.",
+    code: `if (file.ends_with(".font.json")) paths.push_back(path);`,
+    where: ["duality/tools/runtime_font.cpp"] },
+  { name: "std::set", since: "C++98", cat: "Library",
+    summary: "A sorted collection of distinct values with fast lookup (a balanced tree). The canvas keeps the paths of a scene's instance roots in one, to find which instance a clicked node belongs to; comparing two sets with == compares their contents.",
+    julia: "Like a sorted Set.",
+    code: `std::set<std::string> roots = instanceRootPaths(file, sources);
+roots == std::set<std::string>{"level", "level/objects/coin1"}`,
+    where: ["editor/document/instance_paths.h"] },
   { name: "Function pointers and type erasure", since: "C++98", cat: "Types and syntax",
     summary: "A function pointer can be reinterpret_cast to another function pointer type and back; the round trip gives the original, which can then be called (calling it through the wrong type is undefined). A signal's records store every handler as `void (*)()`; Signal<Args...>::emit casts back to `void (*)(Node *, Args...)`, the type it was created with. This is how one non-template list holds handlers of any signature, without std::function or the heap.",
     code: `using Call = void (*)(Node *, Args...);

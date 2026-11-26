@@ -1,0 +1,78 @@
+// SceneDocument: one open scene: its file's data (SceneFile, with its comments),
+// its undo history, and what is selected in it (docs/editor-plan.md, section 7.3).
+//
+// Every change goes through execute(command): applied, then kept for undo. Saving
+// writes the canonical text (scene_file.h) and only when something changed, so
+// opening a scene and saving it unchanged leaves the file as it was.
+//
+// Nodes are addressed by index in the file's list. Their tree comes from each
+// node's "parent" path ("." is the root, else a path from the root); the helpers
+// below read it from the data each time (scenes are small).
+
+#pragma once
+
+#include "editor/document/undo_history.h"
+#include "duality/tools/scene_file.h"
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+class SceneDocument
+{
+public:
+    // Reads a scene file. False, with a message, if it can't be read or isn't a scene file.
+    bool load(const std::string &path, std::string &error);
+    // From text (tests, a new scene): `path` is where save() will write.
+    bool loadText(const std::string &path, const std::string &text, std::string &error);
+    // Writes the canonical text if there are unsaved changes. False, with a message, if writing fails.
+    bool save(std::string &error);
+
+    const std::string &path() const { return path_; }
+    std::string sceneName() const; // the file name without .scene.json: how scenes name it
+    const SceneFile &file() const { return file_; }
+    std::string text() const { return writeSceneFile(file_); } // what save() would write
+
+    // --- Changes -------------------------------------------------------------------------
+    void execute(std::unique_ptr<SceneCommand> command);
+    bool undo();
+    bool redo();
+    const UndoHistory &history() const { return history_; }
+    bool isDirty() const { return !history_.isAtSave(); }
+    // Counts changes to the data (execute, undo, redo, load): views that mirror the
+    // scene (the canvas's preview) rebuild when it differs from the one they built.
+    uint64_t revision() const { return revision_; }
+
+    // --- The node tree ---------------------------------------------------------------------
+    int nodeCount() const { return int(file_.nodes.size()); }
+    const OrderedJson &node(int index) const { return file_.nodes[size_t(index)].value; }
+    std::string nodeName(int index) const;
+    std::string nodeType(int index) const; // its "type", or "instance: NAME"
+    std::string nodePath(int index) const; // from the root: "" for the root, "a/b"
+    int parentOf(int index) const;         // -1 for the root, or if the parent is missing
+    std::vector<int> childrenOf(int index) const;
+    // Can node `index` be called `name`? Empty if so, else why not.
+    std::string renameProblem(int index, const std::string &name) const;
+    // The node at a path from the root ("" is the root); -1 if none.
+    int nodeAtPath(const std::string &path) const;
+    // Which node of this file a path in the running scene belongs to: the node itself,
+    // or the instance it's inside, with the rest of the path (`inner`, "" for the node
+    // itself). A path through an instance's insides: "level/objects/coin3" is
+    // node "level" (an instance), inner "objects/coin3". -1 if no node owns it.
+    int ownerOf(const std::string &path, std::string &inner) const;
+
+    // --- View state (not part of the scene, not undone) -------------------------------------
+    // The selection: a node of the file (`selected`), or a node inside the instance
+    // `selected` is (`selectedInner`, its path there; "" for the node itself).
+    int selected = -1;
+    std::string selectedInner;
+    std::string selectedPath() const; // from the root, as in the running scene
+    void select(int node, std::string inner = "") { selected = node; selectedInner = std::move(inner); }
+
+private:
+    std::string path_;
+    SceneFile file_;
+    UndoHistory history_;
+    uint64_t revision_ = 0;
+};

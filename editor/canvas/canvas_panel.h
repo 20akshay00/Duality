@@ -1,0 +1,88 @@
+// CanvasPanel: the scene tab's contents (docs/editor-plan.md, section 5.6): the open
+// scene drawn and edited.
+//
+//   World view (default)  the whole scene, drawn by the editor from the preview tree
+//                         (canvas_items.h): pan with the middle mouse or Space + drag,
+//                         zoom with the wheel toward the cursor; the two DS screens'
+//                         views drawn as frames (pink: top, cyan: bottom)
+//   Screens view (Tab)    exactly what the DS shows, both screens and the gap, through
+//                         the engine's renderer and the display emulator; click to select
+//   Text                  the text Save writes (read only)
+//
+// Tools (transform_tool.h): Q select, W move, E rotate, R scale; arrows nudge by a pixel
+// (Shift: by the grid); F frames the selection; Esc cancels a drag. Snapping to the grid
+// (8 px, a DS tile) is on by default; Ctrl while dragging turns it off or on.
+//
+// A click selects what is under the cursor, or the instance it belongs to (a coin, not
+// the coin's sprite). Changes go to the document as SetPropertiesCommands: a node inside
+// an instance gets an override on the instance node.
+
+#pragma once
+
+#include "editor/canvas/canvas_items.h"
+#include "editor/canvas/canvas_view.h"
+#include "editor/canvas/transform_tool.h"
+
+#include "imgui.h"
+
+#include <map>
+#include <string>
+#include <vector>
+
+class CanvasTextures;
+class PreviewScene;
+class SceneDocument;
+
+enum class CanvasMode
+{
+    World,
+    Screens,
+    Text,
+};
+
+class CanvasPanel
+{
+public:
+    // Inside the scene's tab window. `preview` holds this document's scene; `problems`:
+    // what went wrong building it.
+    void draw(SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures,
+              const std::vector<std::string> &problems, ImFont *mono);
+    void forget(const SceneDocument &doc) { views_.erase(&doc); }
+
+    bool dragging() const { return tool_.dragging(); }
+    void cancelDrag(PreviewScene &preview);
+
+private:
+    struct DocumentView
+    {
+        CanvasView view;
+        CanvasMode mode = CanvasMode::World;
+    };
+
+    void drawToolbar(DocumentView &dv, SceneDocument &doc);
+    void drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures,
+                   CanvasPoint origin, CanvasPoint size);
+    void drawScreens(SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures, CanvasPoint origin,
+                     CanvasPoint size);
+    void handleKeys(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasPoint size);
+    void drawStatus(const DocumentView &dv, const std::vector<std::string> &problems, CanvasPoint origin,
+                    CanvasPoint size);
+
+    // What a click on `node` selects: it, or the instance it is inside; then into the document.
+    void selectFromCanvas(SceneDocument &doc, PreviewScene &preview, Node *node);
+    void commitDrag(SceneDocument &doc);
+    void frameSelection(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasPoint size);
+
+    std::map<const SceneDocument *, DocumentView> views_;
+    TransformTool tool_;
+    CanvasItems items_;
+    bool snap_ = true;
+    int grid_ = 8;
+    bool panning_ = false;
+    int dragOwner_ = -1;     // the document node the drag writes to
+    std::string dragInner_;  // and the path inside it (an instance's insides)
+    CanvasPoint dragFrom_;   // where the mouse went down (screen)
+    bool dragMoved_ = false; // has it gone far enough to be a drag?
+    bool hasCursor_ = false; // the cursor's world position, for the status line
+    CanvasPoint cursor_;
+};

@@ -468,6 +468,57 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   architecture and toolkit (SDL3 + Dear ImGui + SDL_Renderer, SDL processes and pipes), sub-phases
   3a-3i. Visual identity: [editor-identity.html](editor-identity.html). Step 3a' (the resource
   monitor, Dear ImGui vendored) is done: see "Debug tools" above.
+- **Step 3c, the canvas (done 2026-11-26):** the scene tab shows the scene, drawn and edited
+  (`editor/canvas/`):
+  - **The preview** (`PreviewScene`): the active scene in the real engine. Its text is converted
+    in the editor's mode and loaded into a `SceneTree` in editor mode; it is rebuilt after every
+    change (command, undo, redo), and during a drag the canvas moves the live node instead. One
+    preview, the active tab's (the engine has globals). The editor links the engine without either
+    platform folder; `preview_platform.cpp` is its platform layer (a `DisplayEmulator`, no input or
+    sound; `core::panic` throws `EnginePanic`, shown as a problem instead of closing the editor).
+  - **The game's assets without building it** (`editor/project/ProjectAssets`): game types from
+    `build/registry.json`, fonts (`RuntimeFont`), art (`RuntimeTexture`), maps (`RuntimeMaps`:
+    tile sets, layers, the maps' scenes), all converted in memory (`duality/tools/`). A texture
+    drawn by game code (procedural), which the editor can't run, gets a placeholder of its size
+    (`placeholderArt`, sizes from registry.json): a pink striped frame. The converter's editor mode
+    now also checks Scene and Sound values without setting them (no scenes registered, no sound).
+  - **World view** (default): the editor draws the tree itself (`CanvasItems`: sprites, backgrounds,
+    tile layers, labels, markers, in the engine's draw order; pixels from `texture_pixels.h`),
+    with the grid, the axes and both screens' views as frames (pink top, cyan bottom). Pan: middle
+    mouse or Space + drag; zoom: wheel toward the cursor; F frames the selection.
+  - **Screens view** (Tab): the engine's `Renderer` and the display emulator, exactly the two DS
+    screens; clicking picks the sprite through the OAM owners. **Text**: what Save writes.
+  - **Tools** (`TransformTool`): Q select (drag to move), W move (axis arrows), E rotate (ring;
+    whole degrees, Shift 15), R scale (axis squares and both); arrows nudge 1 px, Shift by the grid.
+    Snapping to the grid (8 px) is on by default, Ctrl inverts it; positions are always whole pixels.
+    A click without a few pixels of movement changes nothing. Values are written as the file says
+    them (whole pixels, degrees, scales rounded to fx12) by one `SetPropertiesCommand` per drag.
+  - **Instances:** a click selects the instance a node belongs to (a coin, not its sprite;
+    `instanceRootPaths`). Editing a node inside an instance writes an override on the instance node
+    (`"overrides": { "objects/coin_2": { "position": [168, 312] } }`), Godot's way; the instanced
+    scene or map is never touched. The inspector shows such a node's overrides, each removable.
+    Tile layers and backgrounds aren't picked by a click (select them in the tree).
+  - Checked: a coin of the platformer's map moved on the canvas, saved, and seen in the PC host.
+    Not yet: box select, click-cycling, rulers (3d with multi-select); gizmos (3e).
+- **Step 3b, the editor program (done 2026-11-26):** `editor/` (a top-level layer above
+  everything; nothing depends on it), built by `editor.mk` (`tools\editor.cmd [GAME_FOLDER]`):
+  - `editor/document`: `SceneDocument` (a SceneFile with its comments, the node tree from parent
+    paths, the selection), `SceneCommand` + `UndoHistory` (one history per scene; saving marks a
+    point, doesn't clear it), `SetPropertyCommand`, `RenameNodeCommand` (descendants' parent paths
+    and connections follow; NodeRef paths not yet), `OpenScenes`. Plain C++, in the unit tests.
+    Save writes the canonical text only if something changed (an untouched scene stays byte for
+    byte; checked on the platformer), through a temporary file and a rename.
+  - `editor/app`: `EditorApp` (SDL3 window, ImGui docking with a default layout, menus, scene
+    tabs, "unsaved changes?" on close and quit), `AppCommandList` (every action a command with a
+    shortcut; menus and the palette use the same list), `CommandPalette` (Ctrl+Shift+P),
+    `EditorSettings` (recent projects and layout in SDL_GetPrefPath), `OutputLog`.
+  - `editor/panels`: Scene (tree; F2 / double-click rename), Inspector (properties as JSON text,
+    committed on Enter or losing focus; typed fields in 3d), Scenes, Output. The focused panel
+    has a pink border and the pink tab overline; panel keys reach only the focused panel.
+  - `editor/project`: `EditorProject` (project.json, scenes/).
+  - Shortcut scopes as planned, with one refinement: Ctrl+S, Ctrl+Q and the palette work inside
+    a text field; Ctrl+Z / Ctrl+Shift+Z there undo the typing (the field's own undo), elsewhere
+    the scene's.
 - **Step 3a, engine work for the editor (done 2026-11-26):**
   - `Marker2D` (`nodes/2d/marker2d.h`): a named point; the map converter makes one for each
     object without a class.
@@ -1443,6 +1494,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 13c | Tiled converter (maps to scenes), `TileMapLayer` drawing, flips, animated tiles, objects, tile queries; scene instances | A Tiled map larger than the screen, scrolled, on DS and PC. Done: layers, converter, scene instancing, objects, tile animations and custom data |
 | 13d | Convex polygon sweeps (slopes, rotated rectangles), tile collision by grid walk, one-way, stop on slope | Hand-worked tests; walking slopes and one-way platforms. Done |
 | 13e | A platformer (Tiled levels, CC0 tiles) | Played on DS and PC |
+| 3c | The canvas: world view and screens view (the engine's renderer), select, move, rotate, scale, snapping, nudging; a game's art, fonts and maps loaded at run time; edits inside instances as overrides | Done: 332 PC tests; a coin moved on the canvas shows in the game |
+| 3b | The editor program: window, docking, project and scene open / save (unchanged scenes untouched), undo, command palette, focus | Done: 319 PC tests; saving the platformer unchanged leaves it byte for byte |
 | 3a | Engine work for the editor: Marker2D, point-list properties (polygons in scene files), canonical scene files with comments (`dlscene --format`), `project.json`, runtime textures, the converter's and tree's editor mode | Done: 314 PC tests; examples moved to `project.json` |
 | 3a' | The PC host's resource monitor (F4): Dear ImGui and IBM Plex vendored, frame-stage timing, OAM owner records, a PC-side effect log | F4 in the platformer shows every counter with highest values. Done: 301 PC tests; nothing added to the DS build but the frame-stage times |
 | 10b | Custom keyboard art (Aseprite tags and slices), PC keyboard typing | A custom keyboard from a test `.aseprite`; tests on the rules |

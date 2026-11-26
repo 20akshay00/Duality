@@ -7,7 +7,9 @@
 # headers breaks this build.
 #
 # One exception: the PC host's DisplayEmulator (platform/pc/display_emulator.cpp)
-# is SDL-free on purpose, so its drawing can be tested pixel by pixel.
+# is SDL-free on purpose, so its drawing can be tested pixel by pixel. Also the
+# editor's document layer (editor/document: no SDL, no ImGui) and the canvas's view maths
+# (editor/canvas/canvas_view.cpp), tested in tests/editor/.
 
 HOST_CXX ?= g++
 
@@ -19,6 +21,8 @@ OUT      := build/tests
 SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
                                             -not -path 'duality/platform/pc/*') \
         duality/platform/pc/display_emulator.cpp \
+        $(shell find editor/document -name '*.cpp') \
+        editor/canvas/canvas_view.cpp \
         $(shell find tests -name '*.cpp')
 OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
 

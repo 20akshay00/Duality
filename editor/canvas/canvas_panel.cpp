@@ -1,0 +1,567 @@
+#include "editor/canvas/canvas_panel.h"
+
+#include "editor/canvas/canvas_textures.h"
+#include "editor/canvas/preview_platform.h"
+#include "editor/canvas/preview_scene.h"
+#include "editor/document/scene_document.h"
+#include "editor/document/set_properties_command.h"
+#include "editor/panels/panel_focus.h"
+#include "duality/nodes/2d/camera2d.h"
+#include "duality/nodes/2d/node2d.h"
+#include "duality/nodes/2d/sprite2d.h"
+#include "duality/platform/platform.h"
+#include "duality/platform/pc/monitor/monitor_style.h"
+#include "duality/render/font.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+namespace {
+
+using monitor_style::BOTTOM;
+using monitor_style::TOP;
+
+constexpr float TOOLBAR_GAP = 4;
+
+ImVec2 iv(CanvasPoint p) { return {p.x, p.y}; }
+CanvasPoint cp(ImVec2 p) { return {p.x, p.y}; }
+
+int textWidth(const Font &font, const char *text)
+{
+    int pen = 0, right = 0;
+    for (const char *p = text; *p; p++)
+    {
+        const FontGlyph &g = font.glyph(static_cast<unsigned char>(*p));
+        right = std::max(right, pen + g.x + int(g.width));
+        pen += g.advance;
+    }
+    return std::max(pen, right);
+}
+
+// Tab switches the views. ImGui's keyboard navigation also wants Tab (to move between
+// widgets) and takes it once a widget was used; the canvas's widgets aren't tab stops,
+// so it's the canvas's whenever the canvas has focus.
+bool tabPressed()
+{
+    const ImGuiIO &io = ImGui::GetIO();
+    return ImGui::IsKeyPressed(ImGuiKey_Tab, false) && !io.KeyCtrl && !io.KeyShift && !io.KeyAlt;
+}
+
+ImU32 withAlpha(ImU32 colour, int alpha) { return (colour & 0x00FFFFFFu) | (ImU32(alpha) << 24); }
+
+// Where a screen's view is in the world: its camera's, or the layout's place without one.
+CanvasPoint viewOrigin(PreviewScene &preview, Screen screen, bool &hasCamera)
+{
+    const ScreenLayout &layout = platform::screenLayout();
+    const Camera2D *camera = preview.root() ? preview.tree().cameraFor(screen) : nullptr;
+    hasCamera = camera != nullptr;
+    if (!camera)
+        return {0, float(layout.worldTop[int(screen)])};
+    const Vector2 o = camera->viewOrigin(screen, layout);
+    return {float(o.x.raw()) / 4096.0f, float(o.y.raw()) / 4096.0f};
+}
+
+void toggleButton(const char *label, bool on, const char *tip, bool &clicked)
+{
+    if (on)
+        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+    clicked = ImGui::Button(label);
+    if (on)
+        ImGui::PopStyleColor();
+    if (tip && ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", tip);
+}
+
+} // namespace
+
+void CanvasPanel::cancelDrag(PreviewScene &preview)
+{
+    tool_.cancel();
+    preview.update();
+}
+
+void CanvasPanel::draw(SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures,
+                       const std::vector<std::string> &problems, ImFont *mono)
+{
+    DocumentView &dv = views_[&doc];
+    ImGui::PushItemFlag(ImGuiItemFlags_NoTabStop, true);
+    drawToolbar(dv, doc);
+
+    if (dv.mode == CanvasMode::Text)
+    {
+        std::string text = doc.text();
+        ImGui::PushFont(mono, 0.0f);
+        ImGui::InputTextMultiline("##text", text.data(), text.size() + 1, {-1, -1}, ImGuiInputTextFlags_ReadOnly);
+        ImGui::PopFont();
+        ImGui::PopItemFlag();
+        if (panelHasFocus() && !ImGui::GetIO().WantTextInput && tabPressed())
+            dv.mode = CanvasMode::World;
+        return;
+    }
+
+    const CanvasPoint origin = cp(ImGui::GetCursorScreenPos());
+    ImVec2 avail = ImGui::GetContentRegionAvail();
+    avail.x = std::max(avail.x, 64.0f);
+    avail.y = std::max(avail.y, 64.0f);
+    const CanvasPoint size{avail.x, avail.y};
+
+    // One item over the whole canvas takes the mouse (all buttons), so dragging here
+    // never moves the window, and the canvas counts as hovered / active.
+    ImGui::InvisibleButton("##canvas", avail,
+                           ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight |
+                               ImGuiButtonFlags_MouseButtonMiddle);
+    ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY); // the wheel zooms instead of scrolling the window
+
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    draw->PushClipRect(iv(origin), {origin.x + size.x, origin.y + size.y}, true);
+    draw->AddRectFilled(iv(origin), {origin.x + size.x, origin.y + size.y}, monitor_style::SUNK);
+    if (dv.mode == CanvasMode::World)
+        drawWorld(dv, doc, preview, textures, origin, size);
+    else
+        drawScreens(doc, preview, textures, origin, size);
+    drawStatus(dv, problems, origin, size);
+    draw->PopClipRect();
+    ImGui::PopItemFlag();
+
+    handleKeys(dv, doc, preview, size);
+}
+
+void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc)
+{
+    bool clicked = false;
+    toggleButton("World", dv.mode == CanvasMode::World, "The whole scene (Tab: Screens)", clicked);
+    if (clicked)
+        dv.mode = CanvasMode::World;
+    ImGui::SameLine(0, 2);
+    toggleButton("Screens", dv.mode == CanvasMode::Screens, "Both DS screens, as the DS shows them (Tab: World)",
+                 clicked);
+    if (clicked)
+        dv.mode = CanvasMode::Screens;
+    ImGui::SameLine(0, 2);
+    toggleButton("Text", dv.mode == CanvasMode::Text, "The text Save writes", clicked);
+    if (clicked)
+        dv.mode = CanvasMode::Text;
+
+    ImGui::SameLine(0, 16);
+    static const struct
+    {
+        const char *label, *tip;
+        CanvasTool tool;
+    } TOOLS[] = {{"Select", "Select (Q): click to select, drag to move", CanvasTool::Select},
+                 {"Move", "Move (W): drag the arrows", CanvasTool::Move},
+                 {"Rotate", "Rotate (E): drag the ring; Shift: 15 degree steps", CanvasTool::Rotate},
+                 {"Scale", "Scale (R): drag the squares", CanvasTool::Scale}};
+    for (const auto &t : TOOLS)
+    {
+        toggleButton(t.label, tool_.tool == t.tool, t.tip, clicked);
+        if (clicked)
+            tool_.tool = t.tool;
+        ImGui::SameLine(0, 2);
+    }
+
+    ImGui::SameLine(0, 16);
+    ImGui::Checkbox("Snap", &snap_);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Move to the grid (Ctrl while dragging: the opposite). Always to whole pixels.");
+    ImGui::SameLine(0, TOOLBAR_GAP);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5);
+    if (ImGui::InputInt("##grid", &grid_, 1, 8))
+        grid_ = std::clamp(grid_, 1, 256);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Grid size in pixels (8: a DS tile)");
+
+    const std::string selected = doc.selected >= 0 ? doc.selectedPath() : "";
+    if (doc.selected >= 0)
+    {
+        ImGui::SameLine(0, 16);
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED), "%s",
+                           selected.empty() ? doc.nodeName(0).c_str() : selected.c_str());
+        if (!doc.selectedInner.empty() && ImGui::IsItemHovered())
+            ImGui::SetTooltip("Inside the instance '%s': changes are saved as overrides on it",
+                              doc.nodeName(doc.selected).c_str());
+    }
+}
+
+void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures,
+                            CanvasPoint origin, CanvasPoint size)
+{
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    CanvasView &view = dv.view;
+    ImGuiIO &io = ImGui::GetIO();
+
+    items_.collect(preview.root(), textWidth);
+
+    // First sight of this scene: both screens' views, whole.
+    if (!view.framed)
+    {
+        bool cam;
+        const CanvasPoint top = viewOrigin(preview, Screen::Top, cam), bottom = viewOrigin(preview, Screen::Bottom, cam);
+        view.frame(std::min(top.x, bottom.x) - 16, top.y - 16, std::max(top.x, bottom.x) + 256 + 16,
+                   bottom.y + 192 + 16, size.x, size.y);
+    }
+
+    // The grid: tiles (8 px) when they're far enough apart to see, and every 64 px.
+    const CanvasPoint w0 = view.toWorld(origin, origin), w1 = view.toWorld({origin.x + size.x, origin.y + size.y}, origin);
+    for (int step : {8, 64})
+    {
+        if (step * view.zoom() < 6)
+            continue;
+        const ImU32 c = withAlpha(monitor_style::LINE, step == 8 ? 110 : 255);
+        for (float x = std::floor(w0.x / float(step)) * float(step); x <= w1.x; x += float(step))
+        {
+            const float sx = view.toScreen({x, 0}, origin).x;
+            draw->AddLine({sx, origin.y}, {sx, origin.y + size.y}, c);
+        }
+        for (float y = std::floor(w0.y / float(step)) * float(step); y <= w1.y; y += float(step))
+        {
+            const float sy = view.toScreen({0, y}, origin).y;
+            draw->AddLine({origin.x, sy}, {origin.x + size.x, sy}, c);
+        }
+    }
+    const CanvasPoint zero = view.toScreen({0, 0}, origin);
+    draw->AddLine({zero.x, origin.y}, {zero.x, origin.y + size.y}, monitor_style::FAINT);
+    draw->AddLine({origin.x, zero.y}, {origin.x + size.x, zero.y}, monitor_style::FAINT);
+
+    // The scene.
+    for (const CanvasItem &item : items_.items())
+    {
+        CanvasPoint q[4];
+        for (int i = 0; i < 4; i++)
+            q[i] = view.toScreen(item.corners[i], origin);
+        SDL_Texture *texture = nullptr;
+        switch (item.kind)
+        {
+        case CanvasItemKind::Sprite:
+        case CanvasItemKind::Background:
+            texture = textures.frame(*item.texture, item.frame, preview_platform::sharedPalette());
+            break;
+        case CanvasItemKind::TileLayer:
+            texture = textures.tileMap(*item.map);
+            break;
+        case CanvasItemKind::Label:
+        {
+            int w, h;
+            texture = textures.text(*item.font, item.text, item.ink, item.edge, w, h);
+            break;
+        }
+        case CanvasItemKind::Marker:
+        {
+            const CanvasPoint c{(q[0].x + q[2].x) / 2, (q[0].y + q[2].y) / 2};
+            const float e = float(item.extents) * view.zoom();
+            draw->AddLine({c.x - e, c.y}, {c.x + e, c.y}, monitor_style::WARN, 1.5f);
+            draw->AddLine({c.x, c.y - e}, {c.x, c.y + e}, monitor_style::WARN, 1.5f);
+            break;
+        }
+        }
+        if (texture)
+            draw->AddImageQuad(ImTextureRef(ImTextureID(reinterpret_cast<intptr_t>(texture))), iv(q[0]), iv(q[1]),
+                               iv(q[2]), iv(q[3]));
+    }
+
+    // The screens' views: where the DS shows, as the scene starts.
+    for (int s = 0; s < SCREEN_COUNT; s++)
+    {
+        bool hasCamera;
+        const CanvasPoint o = viewOrigin(preview, Screen(s), hasCamera);
+        const CanvasPoint a = view.toScreen(o, origin), b = view.toScreen({o.x + 256, o.y + 192}, origin);
+        const ImU32 c = monitor_style::screenColour(s);
+        draw->AddRect(iv(a), iv(b), hasCamera ? c : withAlpha(c, 140), 0, 0, hasCamera ? 2.0f : 1.0f);
+        draw->AddText({a.x + 4, a.y + 2}, withAlpha(c, 220), s == 0 ? "top" : "bottom");
+    }
+
+    // The mouse.
+    const bool hovered = ImGui::IsItemHovered();
+    const CanvasPoint mouse = cp(io.MousePos);
+    const CanvasPoint world = view.toWorld(mouse, origin);
+    hasCursor_ = hovered;
+    cursor_ = world;
+
+    Node2D *selected = nullptr;
+    if (preview.root() && doc.selected >= 0)
+            selected = preview.find(doc.selectedPath()) ? preview.find(doc.selectedPath())->as<Node2D>() : nullptr;
+    const TransformHandle overHandle =
+        selected && hovered && !tool_.dragging() ? tool_.handleAt(*selected, view, origin, mouse) : TransformHandle::None;
+    Node *underMouse = hovered && !tool_.dragging() && overHandle == TransformHandle::None ? items_.pick(world) : nullptr;
+
+    // Hover (cyan) and selection (pink) outlines.
+    auto outline = [&](const Node &node, ImU32 colour, float thickness) {
+        CanvasPoint mn, mx;
+        if (items_.bounds(node, mn, mx))
+            draw->AddRect(iv(view.toScreen(mn, origin)), iv(view.toScreen(mx, origin)), colour, 0, 0, thickness);
+    };
+    if (underMouse)
+    {
+        // Show what a click would select (the instance, for a part of one).
+        Node *target = underMouse;
+        const std::string path = PreviewScene::pathOf(*underMouse, *preview.root());
+        for (const std::string &r : preview.instanceRoots())
+            if (path == r || path.compare(0, r.size() + 1, r + "/") == 0)
+                if (Node *n = preview.find(r); n && PreviewScene::pathOf(*target, *preview.root()).size() > r.size())
+                    target = n;
+        outline(*target, BOTTOM, 1.0f);
+    }
+    if (preview.root() && doc.selected >= 0)
+        if (Node *n = preview.find(doc.selectedPath()))
+        {
+            outline(*n, TOP, 2.0f);
+            if (const Node2D *n2 = n->as<Node2D>())
+            {
+                const CanvasTransform t = CanvasTransform::of(*n2);
+                const CanvasPoint o = view.toScreen({t.x, t.y}, origin);
+                draw->AddCircleFilled(iv(o), 3.5f, TOP);
+            }
+        }
+    if (selected)
+        tool_.drawHandles(draw, *selected, view, origin, overHandle);
+
+    // Pan: the middle mouse, or Space and the left one.
+    const bool spaceHeld = ImGui::IsKeyDown(ImGuiKey_Space) && (hovered || panning_);
+    if (hovered && (ImGui::IsMouseClicked(ImGuiMouseButton_Middle) || (spaceHeld && ImGui::IsMouseClicked(0))))
+        panning_ = true;
+    if (panning_)
+    {
+        view.pan(io.MouseDelta.x, io.MouseDelta.y);
+        if (!ImGui::IsMouseDown(ImGuiMouseButton_Middle) && !ImGui::IsMouseDown(0))
+            panning_ = false;
+        return;
+    }
+    // Zoom toward the cursor.
+    if (hovered && io.MouseWheel != 0)
+        view.zoomAt(mouse, origin, std::pow(1.25f, io.MouseWheel));
+
+    // Select, and start a drag.
+    if (hovered && ImGui::IsMouseClicked(0) && !tool_.dragging())
+    {
+        if (selected && overHandle != TransformHandle::None)
+            tool_.begin(*selected, overHandle, world);
+        else
+        {
+            selectFromCanvas(doc, preview, items_.pick(world));
+            Node *now = doc.selected >= 0 ? preview.find(doc.selectedPath()) : nullptr;
+            Node2D *n2 = now ? now->as<Node2D>() : nullptr;
+            if (n2 && items_.pick(world) && (tool_.tool == CanvasTool::Select || tool_.tool == CanvasTool::Move))
+                tool_.begin(*n2, TransformHandle::Body, world);
+        }
+        if (tool_.dragging())
+        {
+            dragOwner_ = doc.selected;
+            dragInner_ = doc.selectedInner;
+            dragFrom_ = mouse;
+            dragMoved_ = false;
+        }
+    }
+    if (tool_.dragging())
+    {
+        // A click is not a move: nothing changes (not even snapping) until the mouse has
+        // gone a few pixels.
+        if (!dragMoved_ && std::hypot(mouse.x - dragFrom_.x, mouse.y - dragFrom_.y) >= 3.0f)
+            dragMoved_ = true;
+        if (!ImGui::IsMouseDown(0))
+            commitDrag(doc);
+        else if (dragMoved_)
+        {
+            const bool useGrid = snap_ != io.KeyCtrl;
+            tool_.drag(world, useGrid ? grid_ : 0, io.KeyShift);
+            preview.update();
+        }
+    }
+}
+
+void CanvasPanel::drawScreens(SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures, CanvasPoint origin,
+                              CanvasPoint size)
+{
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    constexpr int W = DisplayEmulator::WIDTH, H = DisplayEmulator::HEIGHT;
+    const ScreenLayout &layout = platform::screenLayout();
+    const int gap = layout.worldTop[1] - layout.worldTop[0] - H;
+    static uint32_t pixels[SCREEN_COUNT][W * H];
+    preview.renderScreens(pixels[0], pixels[1]);
+
+    // The largest whole scale that fits (pixels stay square and sharp).
+    const int scale = std::max(1, int(std::min(size.x / W, size.y / float(2 * H + gap))));
+    const float left = origin.x + std::floor((size.x - float(W * scale)) / 2);
+    const float top = origin.y + std::floor((size.y - float((2 * H + gap) * scale)) / 2);
+    CanvasPoint corner[SCREEN_COUNT];
+    for (int s = 0; s < SCREEN_COUNT; s++)
+    {
+        corner[s] = {left, top + float(s * (H + gap) * scale)};
+        SDL_Texture *t = textures.screen(s, pixels[s], W, H);
+        const ImVec2 a = iv(corner[s]), b{a.x + float(W * scale), a.y + float(H * scale)};
+        if (t)
+            draw->AddImage(ImTextureRef(ImTextureID(reinterpret_cast<intptr_t>(t))), a, b);
+        draw->AddRect({a.x - 1, a.y - 1}, {b.x + 1, b.y + 1}, withAlpha(monitor_style::screenColour(s), 160));
+    }
+
+    // Which sprite is under the mouse: the first OAM entry there (entry 0 is in front).
+    const bool hovered = ImGui::IsItemHovered();
+    const ImVec2 m = ImGui::GetIO().MousePos;
+    Node *under = nullptr;
+    hasCursor_ = false;
+    for (int s = 0; s < SCREEN_COUNT && hovered; s++)
+    {
+        const float px = (m.x - corner[s].x) / float(scale), py = (m.y - corner[s].y) / float(scale);
+        if (px < 0 || py < 0 || px >= W || py >= H)
+            continue;
+        bool cam;
+        const CanvasPoint o = viewOrigin(preview, Screen(s), cam);
+        hasCursor_ = true;
+        cursor_ = {o.x + std::floor(px), o.y + std::floor(py)};
+        const ScreenState &state = preview.display()[Screen(s)];
+        for (int i = 0; i < state.spriteCount && !under; i++)
+        {
+            const OamEntry &e = state.sprites[i];
+            const int k = e.doubleSize ? 2 : 1;
+            if (px >= e.x && py >= e.y && px < e.x + e.width * k && py < e.y + e.height * k)
+                under = const_cast<Sprite2D *>(preview.owners().entries[s][i]);
+        }
+    }
+    if (hovered && ImGui::IsMouseClicked(0))
+        selectFromCanvas(doc, preview, under);
+
+    // The selection, where it shows on each screen.
+    if (preview.root() && doc.selected >= 0)
+        if (Node *n = preview.find(doc.selectedPath()))
+        {
+            items_.collect(preview.root(), textWidth);
+            CanvasPoint mn, mx;
+            if (items_.bounds(*n, mn, mx))
+                for (int s = 0; s < SCREEN_COUNT; s++)
+                {
+                    bool cam;
+                    const CanvasPoint o = viewOrigin(preview, Screen(s), cam);
+                    draw->PushClipRect(iv(corner[s]), {corner[s].x + float(W * scale), corner[s].y + float(H * scale)},
+                                       true);
+                    draw->AddRect({corner[s].x + (mn.x - o.x) * float(scale), corner[s].y + (mn.y - o.y) * float(scale)},
+                                  {corner[s].x + (mx.x - o.x) * float(scale), corner[s].y + (mx.y - o.y) * float(scale)},
+                                  TOP, 0, 0, 2.0f);
+                    draw->PopClipRect();
+                }
+        }
+}
+
+void CanvasPanel::selectFromCanvas(SceneDocument &doc, PreviewScene &preview, Node *node)
+{
+    if (!node || !preview.root())
+    {
+        doc.select(-1);
+        return;
+    }
+    // The deepest instance the node is part of (not counting the node itself being one's root).
+    std::string path = PreviewScene::pathOf(*node, *preview.root());
+    std::string chosen = path;
+    size_t best = 0;
+    for (const std::string &r : preview.instanceRoots())
+        if ((path == r || path.compare(0, r.size() + 1, r + "/") == 0) && r.size() >= best)
+        {
+            chosen = r;
+            best = r.size();
+        }
+    std::string inner;
+    const int owner = doc.ownerOf(chosen, inner);
+    if (owner >= 0)
+        doc.select(owner, inner);
+}
+
+void CanvasPanel::commitDrag(SceneDocument &doc)
+{
+    std::string label;
+    OrderedJson values = tool_.finish(label);
+    if (!values.empty() && dragOwner_ >= 0 && dragOwner_ < doc.nodeCount())
+        doc.execute(std::make_unique<SetPropertiesCommand>(dragOwner_, dragInner_, std::move(values), label));
+    dragOwner_ = -1;
+}
+
+void CanvasPanel::frameSelection(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasPoint size)
+{
+    CanvasPoint mn, mx;
+    Node *n = doc.selected >= 0 ? preview.find(doc.selectedPath()) : preview.root();
+    if (n && items_.bounds(*n, mn, mx))
+        dv.view.frame(mn.x - 16, mn.y - 16, mx.x + 16, mx.y + 16, size.x, size.y);
+}
+
+void CanvasPanel::handleKeys(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasPoint size)
+{
+    if (!panelHasFocus() || ImGui::GetIO().WantTextInput)
+        return;
+    if (tool_.dragging())
+    {
+        if (ImGui::Shortcut(ImGuiKey_Escape))
+            cancelDrag(preview);
+        return;
+    }
+    if (tabPressed())
+        dv.mode = dv.mode == CanvasMode::World ? CanvasMode::Screens : CanvasMode::World;
+    if (ImGui::Shortcut(ImGuiKey_Q))
+        tool_.tool = CanvasTool::Select;
+    if (ImGui::Shortcut(ImGuiKey_W))
+        tool_.tool = CanvasTool::Move;
+    if (ImGui::Shortcut(ImGuiKey_E))
+        tool_.tool = CanvasTool::Rotate;
+    if (ImGui::Shortcut(ImGuiKey_R))
+        tool_.tool = CanvasTool::Scale;
+    if (ImGui::Shortcut(ImGuiKey_F) && dv.mode == CanvasMode::World)
+        frameSelection(dv, doc, preview, size);
+
+    // Nudge: a pixel, or the grid with Shift.
+    Node *n = doc.selected >= 0 && preview.root() ? preview.find(doc.selectedPath()) : nullptr;
+    const Node2D *n2 = n ? n->as<Node2D>() : nullptr;
+    if (!n2)
+        return;
+    const int step = ImGui::GetIO().KeyShift ? grid_ : 1;
+    int dx = 0, dy = 0;
+    const ImGuiInputFlags repeat = ImGuiInputFlags_Repeat;
+    if (ImGui::Shortcut(ImGuiKey_LeftArrow, repeat) || ImGui::Shortcut(ImGuiMod_Shift | ImGuiKey_LeftArrow, repeat))
+        dx = -step;
+    if (ImGui::Shortcut(ImGuiKey_RightArrow, repeat) || ImGui::Shortcut(ImGuiMod_Shift | ImGuiKey_RightArrow, repeat))
+        dx = step;
+    if (ImGui::Shortcut(ImGuiKey_UpArrow, repeat) || ImGui::Shortcut(ImGuiMod_Shift | ImGuiKey_UpArrow, repeat))
+        dy = -step;
+    if (ImGui::Shortcut(ImGuiKey_DownArrow, repeat) || ImGui::Shortcut(ImGuiMod_Shift | ImGuiKey_DownArrow, repeat))
+        dy = step;
+    if (dx || dy)
+    {
+        OrderedJson values = OrderedJson::object();
+        values["position"] = TransformTool::nudge(*n2, dx, dy);
+        doc.execute(std::make_unique<SetPropertiesCommand>(doc.selected, doc.selectedInner, std::move(values),
+                                                           "Nudge " + std::string(n2->name())));
+    }
+}
+
+void CanvasPanel::drawStatus(const DocumentView &dv, const std::vector<std::string> &problems, CanvasPoint origin,
+                             CanvasPoint size)
+{
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    const float h = ImGui::GetTextLineHeight() + 6;
+    const ImVec2 a{origin.x, origin.y + size.y - h}, b{origin.x + size.x, origin.y + size.y};
+    draw->AddRectFilled(a, b, withAlpha(monitor_style::PANEL, 220));
+    char line[160];
+    int n = 0;
+    if (hasCursor_)
+    {
+        const int x = int(std::floor(cursor_.x)), y = int(std::floor(cursor_.y));
+        n = std::snprintf(line, sizeof line, "x %d  y %d   tile %d, %d   ", x, y, x >> 3, y >> 3);
+    }
+    if (dv.mode == CanvasMode::World)
+        std::snprintf(line + n, sizeof line - size_t(n), "zoom %d%%", int(std::lround(dv.view.zoom() * 100)));
+    else
+        std::snprintf(line + n, sizeof line - size_t(n), "as the DS shows it");
+    draw->AddText({a.x + 8, a.y + 3}, monitor_style::MUTED, line);
+
+    if (!problems.empty())
+    {
+        char text[64];
+        std::snprintf(text, sizeof text, "%d problem%s", int(problems.size()), problems.size() == 1 ? "" : "s");
+        const float w = ImGui::CalcTextSize(text).x;
+        const ImVec2 p{b.x - w - 10, a.y + 3};
+        draw->AddText(p, monitor_style::WARN, text);
+        const ImVec2 m = ImGui::GetIO().MousePos;
+        if (m.x >= p.x && m.x <= b.x && m.y >= a.y && m.y <= b.y)
+        {
+            ImGui::BeginTooltip();
+            for (const std::string &pr : problems)
+                ImGui::TextUnformatted(pr.c_str());
+            ImGui::EndTooltip();
+        }
+    }
+}

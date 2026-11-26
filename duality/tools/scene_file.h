@@ -61,5 +61,8 @@ bool readSceneFile(const std::string &text, SceneFile &out, std::string &error);
 // The canonical text, ending in a newline.
 std::string writeSceneFile(const SceneFile &file);
 
+// A value as the writer puts it on one line: [1, 2], { "a": 1 }, "text", 2.5.
+std::string compactJson(const OrderedJson &value);
+
 // readSceneFile + writeSceneFile. Returns "" and sets `error` if it can't be read.
 std::string canonicalSceneText(const std::string &text, std::string &error);

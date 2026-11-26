@@ -1,0 +1,55 @@
+// ProjectAssets: what the editor's preview needs from a game folder to load its
+// scenes into the engine without building the game (docs/editor-plan.md, section 7.2):
+//
+//   game types   build/registry.json (written by the game's build): its node types as
+//                data (GameTypeTable), shown as their engine bases
+//   fonts        the engine's fonts/ and the game's, converted in memory (RuntimeFont)
+//   art          art/, converted in memory (RuntimeTexture)
+//   maps         maps/: tile sets, layers and the maps' scenes (RuntimeMaps)
+//   placeholders a stand-in for each texture registry.json lists that none of the above
+//                made: textures drawn by game code, which the editor doesn't run
+//   names        scenes and sounds, to check scene values against
+//
+// Everything it makes is registered with the engine (Texture::find, Font::find,
+// TileMapData::find) while it lives. Unload the preview before reloading or destroying it.
+
+#pragma once
+
+#include "duality/tools/game_type_table.h"
+#include "duality/tools/runtime_font.h"
+#include "duality/tools/runtime_maps.h"
+#include "duality/tools/runtime_texture.h"
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+class ProjectAssets
+{
+public:
+    // Reads everything again. `engineFolder`: the duality folder (its fonts/).
+    // Problems (a file that doesn't convert, no registry.json yet) go to `messages`.
+    void load(const std::string &projectFolder, const std::string &engineFolder, std::vector<std::string> &messages);
+    void clear();
+
+    const GameTypeTable &gameTypes() const { return gameTypes_; }
+    bool hasGameTypes() const { return hasGameTypes_; }
+
+    // For the converter's checks (scene_converter.h).
+    std::vector<std::string> fontNames() const;
+    const std::vector<std::string> &soundNames() const { return soundNames_; }
+    std::vector<std::string> mapLayerNames() const { return maps_ ? maps_->layerNames() : std::vector<std::string>{}; }
+    // A map's scene (its JSON) by name, for instances; nullopt if there is no such map.
+    std::optional<std::string> mapScene(const std::string &name) const;
+    std::vector<std::string> mapSceneNames() const;
+
+private:
+    GameTypeTable gameTypes_;
+    bool hasGameTypes_ = false;
+    std::vector<std::string> soundNames_;
+    std::vector<std::unique_ptr<RuntimeFont>> fonts_;
+    std::vector<std::unique_ptr<RuntimeTexture>> art_;
+    std::vector<std::unique_ptr<RuntimeTexture>> placeholders_;
+    std::unique_ptr<RuntimeMaps> maps_;
+};

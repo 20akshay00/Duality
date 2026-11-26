@@ -446,6 +446,8 @@ std::string writeSceneFile(const SceneFile &file)
     return out;
 }
 
+std::string compactJson(const OrderedJson &value) { return compact(value); }
+
 std::string canonicalSceneText(const std::string &text, std::string &error)
 {
     SceneFile file;

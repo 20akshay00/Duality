@@ -38,6 +38,12 @@ include $(DUALITY)/duality.mk
 Game code goes in `source/`. Copy `build.cmd` / `run.cmd` from an example and adjust the path to
 `tools/`.
 
+## The editor
+
+`tools\editor.cmd examples\platformer` builds and opens the editor (in progress: a canvas
+with the world and both DS screens, move / rotate / scale, scene tree, inspector, undo, save;
+docs/editor-plan.md). On Linux and macOS: `make -f editor.mk`.
+
 ## License and credits
 
 duality is released under the [MIT License](LICENSE).

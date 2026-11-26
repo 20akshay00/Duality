@@ -121,6 +121,7 @@ public:
     const TextureAnimation &animation(int i) const { return data_->animations[i]; }
     const TextureAnimation *findAnimation(const char *name) const; // nullptr if it has none of that name
     const TextureData *data() const { return data_; } // nullptr: procedural
+    TextureGenerator generator() const { return generate_; } // procedural: what draws it (tools draw it too)
     bool isBackground() const { return data_ && data_->kind == TextureKind::Background; }
 
     // Reference counting per screen (called by Sprite2D and Background2D as they

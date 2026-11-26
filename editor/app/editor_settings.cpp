@@ -1,0 +1,51 @@
+#include "editor/app/editor_settings.h"
+
+#include "editor/document/utf8_path.h"
+#include "third_party/nlohmann/json.hpp"
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <fstream>
+#include <sstream>
+
+void EditorSettings::load()
+{
+    if (char *path = SDL_GetPrefPath("duality", "editor"))
+    {
+        folder_ = path;
+        SDL_free(path);
+    }
+    if (folder_.empty())
+        return;
+    std::ifstream in(utf8Path(folder_ + "settings.json"), std::ios::binary);
+    std::stringstream text;
+    text << in.rdbuf();
+    const nlohmann::json doc = nlohmann::json::parse(text.str(), nullptr, false);
+    if (doc.is_object() && doc.contains("recentProjects") && doc["recentProjects"].is_array())
+        for (const nlohmann::json &p : doc["recentProjects"])
+            if (p.is_string() && int(recent_.size()) < MAX_RECENT)
+                recent_.push_back(p);
+}
+
+void EditorSettings::save() const
+{
+    if (folder_.empty())
+        return;
+    nlohmann::json doc;
+    doc["recentProjects"] = recent_;
+    std::ofstream(utf8Path(folder_ + "settings.json"), std::ios::binary) << doc.dump(2) << "\n";
+}
+
+void EditorSettings::addRecentProject(const std::string &folder)
+{
+    removeRecentProject(folder);
+    recent_.insert(recent_.begin(), folder);
+    if (int(recent_.size()) > MAX_RECENT)
+        recent_.resize(MAX_RECENT);
+}
+
+void EditorSettings::removeRecentProject(const std::string &folder)
+{
+    recent_.erase(std::remove(recent_.begin(), recent_.end(), folder), recent_.end());
+}

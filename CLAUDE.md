@@ -18,7 +18,8 @@ the same change when a decision changes. It holds the layout, the decisions tabl
 | Debug the PC host | Open the `duality` folder in VS Code, F5 (`.vscode/launch.json`): builds `build pc DEBUG=1` (-O0) and runs gdb; stops at breakpoints, `core::panic`, crashes and UBSan traps |
 | Log a line | `debug::log("x %d", x)`: the PC host's terminal; on the DS, melonDS's log (in the terminal `run` was started from) |
 | Measure code | `platform::ticks()` before and after, `platform::ticksToMicros(difference)`; show with `debug::printAt` |
-| Run-time unit tests (PC) | `tools\test.cmd` (incremental, via `tools/test.mk`) |
+| Run-time unit tests (PC) | `tools\test.cmd` (incremental, via `tools/test.mk`; includes `editor/document`) |
+| The editor | `tools\editor.cmd [GAME_FOLDER]` (builds `editor.mk` into `build/editor/`, then runs it); `tools\editor.cmd build` builds only. Layers: `editor/` is above everything, nothing depends on it; `editor/document` is plain C++ with tests (`tests/editor/`), panels and the canvas change scenes only through commands. The canvas (`editor/canvas/`) shows the active scene in the real engine (editor mode, `preview_platform.cpp` as its platform layer); the game's art, fonts and maps are converted at run time (`editor/project/project_assets`), never by building the game |
 
 The DS toolchain is BlocksDS via MSYS2 + Wonderful at `C:\msys64`; `tools/build.cmd` sets the
 environment. All PC-side code (tests, the scene converter, later the PC host) uses MSYS2's UCRT64

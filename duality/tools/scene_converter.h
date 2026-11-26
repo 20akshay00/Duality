@@ -83,7 +83,8 @@ ConvertResult convertScene(const std::string &json, const std::vector<std::strin
 //   - a mistake is reported in `errors` and left out, and the rest is still written:
 //     `bytes` hold the scene whenever its root could be made (an unknown type becomes
 //     a Node2D); only a file that isn't a scene at all gives no bytes;
-//   - NodeRef paths and connections are checked, never set: no game code runs to use them.
+//   - NodeRef paths, Scene and Sound values, and connections are checked, never set: no
+//     game code runs to use them, and the editor registers no scenes and plays no sound.
 // Load the bytes into a SceneTree in editor mode (SceneTree::setEditorMode).
 class GameTypeTable;
 ConvertResult convertSceneForEditor(const std::string &json, const GameTypeTable &gameTypes,

@@ -1,0 +1,538 @@
+#include "editor/app/editor_app.h"
+
+#include "editor/document/utf8_path.h"
+#include "editor/panels/panel_focus.h"
+
+#include "backends/imgui_impl_sdl3.h"
+#include "backends/imgui_impl_sdlrenderer3.h"
+#include "imgui.h"
+#include "imgui_internal.h" // DockBuilder: the default layout
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+
+namespace {
+
+constexpr int WIDTH = 1440, HEIGHT = 900; // logical pixels, before the display's scale
+
+} // namespace
+
+// --- Life cycle ----------------------------------------------------------------------------------
+
+int EditorApp::run(const std::string &projectFolder)
+{
+    if (!init())
+        return 1;
+    registerCommands();
+    if (!projectFolder.empty())
+        openProject(projectFolder);
+    else if (!settings_.recentProjects().empty())
+        openProject(settings_.recentProjects().front());
+
+    while (running_)
+    {
+        SDL_Event event;
+        while (SDL_PollEvent(&event))
+        {
+            ImGui_ImplSDL3_ProcessEvent(&event);
+            if (event.type == SDL_EVENT_QUIT || (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED &&
+                                                 event.window.windowID == SDL_GetWindowID(window_)))
+                requestQuit();
+        }
+        if (SDL_GetWindowFlags(window_) & SDL_WINDOW_MINIMIZED)
+        {
+            SDL_Delay(50);
+            continue;
+        }
+        pollDialogs();
+        frame();
+    }
+    shutdown();
+    return 0;
+}
+
+bool EditorApp::init()
+{
+    if (!SDL_Init(SDL_INIT_VIDEO))
+    {
+        log_.error(std::string("SDL_Init failed: ") + SDL_GetError());
+        return false;
+    }
+    settings_.load();
+    const float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
+    const float s = scale > 0 ? scale : 1.0f;
+    if (!SDL_CreateWindowAndRenderer("duality editor", int(WIDTH * s), int(HEIGHT * s),
+                                     SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY, &window_, &renderer_))
+    {
+        log_.error(std::string("can't open a window: ") + SDL_GetError());
+        return false;
+    }
+    SDL_SetRenderVSync(renderer_, 1);
+
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO &io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_NavEnableKeyboard;
+    layoutPath_ = settings_.layoutPath();
+    resetLayout_ = layoutPath_.empty() || !std::filesystem::exists(utf8Path(layoutPath_));
+    io.IniFilename = layoutPath_.empty() ? nullptr : layoutPath_.c_str();
+    fonts_ = monitor_style::apply(s);
+    ImGui_ImplSDL3_InitForSDLRenderer(window_, renderer_);
+    ImGui_ImplSDLRenderer3_Init(renderer_);
+
+    // The engine for the canvas's preview. The editor lives in the duality folder's
+    // build/editor/, so the engine's own files (fonts/) are two levels up.
+    std::filesystem::path engine = (utf8Path(SDL_GetBasePath()) / ".." / "..").lexically_normal();
+    engineFolder_ = utf8Text(engine);
+    std::replace(engineFolder_.begin(), engineFolder_.end(), '\\', '/');
+    while (engineFolder_.size() > 1 && engineFolder_.back() == '/')
+        engineFolder_.pop_back();
+    preview_ = std::make_unique<PreviewScene>();
+    canvasTextures_ = std::make_unique<CanvasTextures>(renderer_);
+    return true;
+}
+
+void EditorApp::shutdown()
+{
+    settings_.save();
+    // The preview's nodes use the assets' textures and maps: they go first.
+    preview_.reset();
+    assets_.clear();
+    canvasTextures_.reset();
+    ImGui_ImplSDLRenderer3_Shutdown();
+    ImGui_ImplSDL3_Shutdown();
+    ImGui::DestroyContext();
+    SDL_DestroyRenderer(renderer_);
+    SDL_DestroyWindow(window_);
+    SDL_Quit();
+}
+
+// --- Commands ------------------------------------------------------------------------------------
+
+void EditorApp::registerCommands()
+{
+    auto hasScene = [this] { return scenes_.active() != nullptr; };
+    commands_.add({"file.openProject", "Open project...", ImGuiMod_Ctrl | ImGuiKey_O, false,
+                   [this] { chooseProjectFolder(); }, {}});
+    commands_.add({"file.save", "Save scene", ImGuiMod_Ctrl | ImGuiKey_S, true,
+                   [this] { saveScene(*scenes_.active()); }, hasScene});
+    commands_.add({"file.saveAll", "Save all scenes", ImGuiMod_Ctrl | ImGuiMod_Alt | ImGuiKey_S, true,
+                   [this] {
+                       for (int i = 0; i < scenes_.count(); i++)
+                           saveScene(scenes_.at(i));
+                   },
+                   [this] { return scenes_.anyDirty(); }});
+    commands_.add({"file.closeScene", "Close scene", ImGuiMod_Ctrl | ImGuiKey_W, false,
+                   [this] { requestClose(*scenes_.active()); }, hasScene});
+    commands_.add({"file.quit", "Quit", ImGuiMod_Ctrl | ImGuiKey_Q, true, [this] { requestQuit(); }, {}});
+    commands_.add({"edit.undo", "Undo", ImGuiMod_Ctrl | ImGuiKey_Z, false, [this] { scenes_.active()->undo(); },
+                   [this] { return scenes_.active() && scenes_.active()->history().canUndo(); }});
+    commands_.add({"edit.redo", "Redo", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z, false,
+                   [this] { scenes_.active()->redo(); },
+                   [this] { return scenes_.active() && scenes_.active()->history().canRedo(); }});
+    commands_.add({"view.commandPalette", "Command palette", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_P, true,
+                   [this] { palette_.open(); }, {}});
+    commands_.add({"view.resetLayout", "Reset panel layout", ImGuiKey_None, false, [this] { resetLayout_ = true; }, {}});
+    commands_.add({"project.rescan", "Rescan the project's scenes", ImGuiKey_None, false,
+                   [this] {
+                       project_.rescan();
+                       loadAssets();
+                   },
+                   [this] { return project_.isOpen(); }});
+}
+
+// --- Projects and scenes -----------------------------------------------------------------------
+
+void EditorApp::openProject(const std::string &folder)
+{
+    if (scenes_.anyDirty())
+    {
+        log_.warning("Save or close the open scenes before opening another project.");
+        return;
+    }
+    EditorProject project;
+    std::string error;
+    if (!project.open(folder, error))
+    {
+        log_.error(error);
+        settings_.removeRecentProject(folder);
+        return;
+    }
+    while (scenes_.count() > 0)
+        closeScene(scenes_.at(0));
+    project_ = project;
+    settings_.addRecentProject(project_.folder());
+    settings_.save();
+    log_.info("Opened " + project_.settings().title + " (" + project_.folder() + ")");
+    loadAssets();
+    if (!project_.settings().startScene.empty())
+        openScene(project_.settings().startScene);
+}
+
+void EditorApp::loadAssets()
+{
+    if (canvas_.dragging())
+        canvas_.cancelDrag(*preview_);
+    preview_->unload(); // its nodes use the old assets
+    previewDoc_ = nullptr;
+    canvasTextures_->clear();
+    std::vector<std::string> messages;
+    assets_.load(project_.folder(), engineFolder_, messages);
+    for (const std::string &m : messages)
+        log_.warning(m);
+}
+
+void EditorApp::closeScene(SceneDocument &doc)
+{
+    if (previewDoc_ == &doc)
+    {
+        if (canvas_.dragging())
+            canvas_.cancelDrag(*preview_);
+        preview_->unload();
+        previewDoc_ = nullptr;
+    }
+    canvas_.forget(doc);
+    scenes_.close(doc);
+}
+
+// The preview shows the active scene as it is now: rebuilt when another scene becomes
+// active or the scene changes (each command, undo, redo).
+void EditorApp::syncPreview()
+{
+    SceneDocument *doc = scenes_.active();
+    if (doc == previewDoc_ && (!doc || doc->revision() == previewRevision_))
+        return;
+    if (canvas_.dragging())
+        canvas_.cancelDrag(*preview_);
+    previewDoc_ = doc;
+    if (!doc)
+    {
+        preview_->unload();
+        previewProblems_.clear();
+        return;
+    }
+    previewRevision_ = doc->revision();
+
+    // Instances name other scenes: an open one as it is in its tab, else its file, else a map.
+    auto sources = [this](const std::string &name) -> std::optional<std::string> {
+        for (int i = 0; i < scenes_.count(); i++)
+            if (scenes_.at(i).sceneName() == name)
+                return scenes_.at(i).text();
+        std::ifstream in(utf8Path(project_.scenePath(name)), std::ios::binary);
+        if (in)
+        {
+            std::stringstream text;
+            text << in.rdbuf();
+            return text.str();
+        }
+        return assets_.mapScene(name);
+    };
+    std::vector<std::string> names = project_.sceneNames();
+    for (const std::string &m : assets_.mapSceneNames())
+        names.push_back(m);
+    std::vector<std::string> problems;
+    preview_->rebuild(doc->sceneName(), doc->text(), assets_, names, sources, problems);
+    if (problems != previewProblems_)
+        for (const std::string &p : problems)
+            log_.warning(doc->sceneName() + ": " + p);
+    previewProblems_ = problems;
+}
+
+void EditorApp::chooseProjectFolder()
+{
+    auto answer = [](void *self, const char *const *files, int) {
+        auto *app = static_cast<EditorApp *>(self);
+        std::lock_guard<std::mutex> lock(app->dialogMutex_);
+        if (files && files[0])
+            app->chosenFolder_ = files[0];
+    };
+    const std::string start = project_.isOpen() ? project_.folder() : "";
+    SDL_ShowOpenFolderDialog(answer, this, window_, start.empty() ? nullptr : start.c_str(), false);
+}
+
+void EditorApp::pollDialogs()
+{
+    std::optional<std::string> folder;
+    {
+        std::lock_guard<std::mutex> lock(dialogMutex_);
+        folder.swap(chosenFolder_);
+    }
+    if (folder)
+        openProject(*folder);
+}
+
+void EditorApp::openScene(const std::string &sceneName)
+{
+    std::string error;
+    SceneDocument *doc = scenes_.open(project_.scenePath(sceneName), error);
+    if (!doc)
+    {
+        log_.error(error);
+        return;
+    }
+    focusScene_ = doc;
+}
+
+void EditorApp::saveScene(SceneDocument &doc)
+{
+    if (!doc.isDirty())
+        return;
+    std::string error;
+    if (doc.save(error))
+        log_.info("Saved " + doc.path());
+    else
+        log_.error(error);
+}
+
+void EditorApp::requestClose(SceneDocument &doc)
+{
+    if (!doc.isDirty())
+    {
+        closeScene(doc);
+        return;
+    }
+    closing_.push_back(&doc);
+}
+
+void EditorApp::requestQuit()
+{
+    if (!closing_.empty())
+        return; // already asking
+    for (int i = 0; i < scenes_.count(); i++)
+        if (scenes_.at(i).isDirty())
+            closing_.push_back(&scenes_.at(i));
+    if (closing_.empty())
+        running_ = false;
+    else
+        quitAfterClosing_ = true;
+}
+
+// --- Drawing ---------------------------------------------------------------------------------------
+
+void EditorApp::frame()
+{
+    ImGui_ImplSDLRenderer3_NewFrame();
+    ImGui_ImplSDL3_NewFrame();
+    ImGui::NewFrame();
+
+    commands_.handleShortcuts();
+
+    const ImGuiID dockspace = ImGui::GetID("editor dockspace");
+    if (resetLayout_)
+    {
+        buildDefaultLayout(dockspace);
+        resetLayout_ = false;
+    }
+    drawMenus();
+    ImGui::DockSpaceOverViewport(dockspace, ImGui::GetMainViewport());
+    const ImGuiDockNode *central = ImGui::DockBuilderGetCentralNode(dockspace);
+
+    SceneDocument *active = scenes_.active();
+    treePanel_.draw(active, log_);
+    inspector_.draw(active, log_);
+    const std::string open = sceneList_.draw(project_, active ? active->sceneName() : "");
+    outputPanel_.draw(log_);
+    syncPreview();
+    drawSceneTabs(central ? central->ID : dockspace);
+    canvasTextures_->endFrame();
+    if (!open.empty())
+        openScene(open);
+
+    palette_.draw(commands_);
+    drawUnsavedDialog();
+    updateWindowTitle();
+
+    ImGui::Render();
+    const ImVec4 bg = ImGui::ColorConvertU32ToFloat4(monitor_style::BG);
+    SDL_SetRenderDrawColorFloat(renderer_, bg.x, bg.y, bg.z, 1.0f);
+    SDL_RenderClear(renderer_);
+    ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer_);
+    SDL_RenderPresent(renderer_);
+}
+
+// Scene tree and scene list on the left, the inspector on the right, the output
+// below, scenes in the middle (docs/editor-plan.md, section 3).
+void EditorApp::buildDefaultLayout(ImGuiID dockspace)
+{
+    const ImGuiViewport *vp = ImGui::GetMainViewport();
+    ImGui::DockBuilderRemoveNode(dockspace);
+    ImGui::DockBuilderAddNode(dockspace, ImGuiDockNodeFlags_DockSpace);
+    ImGui::DockBuilderSetNodeSize(dockspace, vp->WorkSize);
+    ImGuiID centre = dockspace, left, right, bottom, leftBottom;
+    left = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Left, 0.20f, nullptr, &centre);
+    right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, 0.26f, nullptr, &centre);
+    bottom = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Down, 0.24f, nullptr, &centre);
+    leftBottom = ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, 0.40f, nullptr, &left);
+    ImGui::DockBuilderDockWindow("Scene", left);
+    ImGui::DockBuilderDockWindow("Scenes", leftBottom);
+    ImGui::DockBuilderDockWindow("Inspector", right);
+    ImGui::DockBuilderDockWindow("Output", bottom);
+    ImGui::DockBuilderFinish(dockspace);
+}
+
+void EditorApp::drawMenus()
+{
+    if (!ImGui::BeginMainMenuBar())
+        return;
+    if (ImGui::BeginMenu("File"))
+    {
+        commands_.menuItem("file.openProject");
+        if (ImGui::BeginMenu("Recent projects", !settings_.recentProjects().empty()))
+        {
+            const std::vector<std::string> recent = settings_.recentProjects(); // openProject changes the list
+            for (const std::string &folder : recent)
+                if (ImGui::MenuItem(folder.c_str()))
+                    openProject(folder);
+            ImGui::EndMenu();
+        }
+        ImGui::Separator();
+        commands_.menuItem("file.save");
+        commands_.menuItem("file.saveAll");
+        commands_.menuItem("file.closeScene");
+        ImGui::Separator();
+        commands_.menuItem("file.quit");
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Edit"))
+    {
+        // Undo / redo name the change they act on.
+        SceneDocument *doc = scenes_.active();
+        const SceneCommand *undo = doc ? doc->history().nextUndo() : nullptr;
+        const SceneCommand *redo = doc ? doc->history().nextRedo() : nullptr;
+        const std::string undoLabel = undo ? "Undo " + undo->label() : "Undo";
+        const std::string redoLabel = redo ? "Redo " + redo->label() : "Redo";
+        if (ImGui::MenuItem(undoLabel.c_str(), "Ctrl+Z", false, undo != nullptr))
+            commands_.run("edit.undo");
+        if (ImGui::MenuItem(redoLabel.c_str(), "Ctrl+Shift+Z", false, redo != nullptr))
+            commands_.run("edit.redo");
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("View"))
+    {
+        commands_.menuItem("view.commandPalette");
+        commands_.menuItem("view.resetLayout");
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Project"))
+    {
+        commands_.menuItem("project.rescan");
+        ImGui::EndMenu();
+    }
+    // The project's name on the right of the bar.
+    if (project_.isOpen())
+    {
+        const std::string name = project_.settings().title;
+        ImGui::SameLine(ImGui::GetWindowWidth() - ImGui::CalcTextSize(name.c_str()).x - 16);
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED), "%s", name.c_str());
+    }
+    ImGui::EndMainMenuBar();
+}
+
+// One window per open scene, docked together in the middle: ImGui shows them as tabs,
+// each with the canvas. The preview holds one scene, the active one: a tab visible beside
+// it (split docking) asks for a click.
+void EditorApp::drawSceneTabs(ImGuiID centralNode)
+{
+    std::vector<SceneDocument *> toClose;
+    for (int i = 0; i < scenes_.count(); i++)
+    {
+        SceneDocument &doc = scenes_.at(i);
+        const std::string title = doc.sceneName() + "###" + doc.path();
+        ImGui::SetNextWindowDockID(centralNode, ImGuiCond_FirstUseEver);
+        if (focusScene_ == &doc)
+        {
+            ImGui::SetNextWindowFocus();
+            focusScene_ = nullptr;
+        }
+        bool open = true;
+        const ImGuiWindowFlags flags = doc.isDirty() ? ImGuiWindowFlags_UnsavedDocument : 0;
+        const bool visible = ImGui::Begin(title.c_str(), &open, flags);
+        if (visible && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows))
+            scenes_.activate(doc);
+        if (visible)
+        {
+            if (&doc == previewDoc_)
+                canvas_.draw(doc, *preview_, *canvasTextures_, previewProblems_, fonts_.mono);
+            else
+                ImGui::TextDisabled("Click to show this scene (the canvas shows one scene at a time).");
+            outlineFocusedPanel();
+        }
+        ImGui::End();
+        if (!open)
+            toClose.push_back(&doc);
+    }
+    for (SceneDocument *doc : toClose)
+        requestClose(*doc);
+}
+
+// "Save changes?" for each scene waiting in closing_, one at a time.
+void EditorApp::drawUnsavedDialog()
+{
+    if (closing_.empty())
+        return;
+    const char *POPUP = "Unsaved changes";
+    if (!ImGui::IsPopupOpen(POPUP))
+        ImGui::OpenPopup(POPUP);
+    if (!ImGui::BeginPopupModal(POPUP, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    SceneDocument &doc = *closing_.front();
+    ImGui::Text("%s has unsaved changes.", doc.sceneName().c_str());
+    ImGui::Spacing();
+    enum class Answer { None, Save, Discard, Cancel } answer = Answer::None;
+    if (ImGui::Button("Save") || ImGui::IsKeyPressed(ImGuiKey_Enter))
+        answer = Answer::Save;
+    ImGui::SameLine();
+    if (ImGui::Button("Don't save"))
+        answer = Answer::Discard;
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        answer = Answer::Cancel;
+
+    if (answer == Answer::Cancel)
+    {
+        closing_.clear();
+        quitAfterClosing_ = false;
+        ImGui::CloseCurrentPopup();
+    }
+    else if (answer != Answer::None)
+    {
+        if (answer == Answer::Save)
+        {
+            saveScene(doc);
+            if (doc.isDirty()) // the save failed: stop and let the message be read
+            {
+                closing_.clear();
+                quitAfterClosing_ = false;
+                ImGui::CloseCurrentPopup();
+                ImGui::EndPopup();
+                return;
+            }
+        }
+        closing_.pop_front();
+        if (!quitAfterClosing_)
+            closeScene(doc);
+        if (closing_.empty())
+        {
+            ImGui::CloseCurrentPopup();
+            if (quitAfterClosing_)
+                running_ = false;
+        }
+    }
+    ImGui::EndPopup();
+}
+
+void EditorApp::updateWindowTitle()
+{
+    std::string title = "duality editor";
+    if (project_.isOpen())
+        title = project_.settings().title + " - " + title;
+    if (SceneDocument *doc = scenes_.active())
+        title = doc->sceneName() + (doc->isDirty() ? "*" : "") + " - " + title;
+    if (title != title_)
+    {
+        SDL_SetWindowTitle(window_, title.c_str());
+        title_ = title;
+    }
+}

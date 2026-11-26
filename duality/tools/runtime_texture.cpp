@@ -1,6 +1,7 @@
 #include "duality/tools/runtime_texture.h"
 
 #include "duality/core/assert.h"
+#include "duality/core/color.h"
 
 RuntimeTexture::RuntimeTexture(BakedArt art) : art_(std::move(art))
 {
@@ -35,6 +36,31 @@ RuntimeTexture::~RuntimeTexture()
 {
     DL_ASSERT(texture_->users(Screen::Top) == 0 && texture_->users(Screen::Bottom) == 0,
               "runtime texture '%s' destroyed while sprites use it (unload the scene first)", art_.name.c_str());
+}
+
+bool placeholderArt(const std::string &name, int width, int height, BakedArt &out)
+{
+    if (!Texture::isLegalSize(width, height))
+        return false;
+    BakedArt art;
+    art.name = name;
+    art.width = art.artWidth = width;
+    art.height = art.artHeight = height;
+    art.format = SpriteFormat::Bpp8;
+    art.palette = {rgb15(31, 9, 20), rgb15(16, 4, 10)}; // 1: the frame, 2: the stripes
+    art.frameCount = 1;
+    art.frameTicks = {1};
+    std::vector<uint8_t> rows(size_t(width) * size_t(height), 0);
+    for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+        {
+            const bool edge = x == 0 || y == 0 || x == width - 1 || y == height - 1;
+            rows[size_t(y * width + x)] = edge ? 1 : ((x + y) / 2) % 3 == 0 ? 2 : 0;
+        }
+    art.tiles.resize(rows.size());
+    Texture::toTiles(rows.data(), art.tiles.data(), width, height);
+    out = std::move(art);
+    return true;
 }
 
 std::vector<std::unique_ptr<RuntimeTexture>> loadArtFolder(const std::string &root, std::vector<std::string> &errors,

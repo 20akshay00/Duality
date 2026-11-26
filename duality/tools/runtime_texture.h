@@ -43,6 +43,11 @@ private:
     std::unique_ptr<Texture> texture_;
 };
 
+// Art standing in for a texture this program can't make (one drawn by game code, which
+// the editor doesn't run): `width` x `height` (a legal sprite size, Texture::isLegalSize),
+// a pink frame with stripes. False, leaving `out` alone, for any other size.
+bool placeholderArt(const std::string &name, int width, int height, BakedArt &out);
+
 // Every art file under `root` (findArtFiles), converted and made a RuntimeTexture.
 // Files with errors are skipped, their messages added to `errors`.
 std::vector<std::unique_ptr<RuntimeTexture>> loadArtFolder(const std::string &root, std::vector<std::string> &errors,

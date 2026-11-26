@@ -652,7 +652,8 @@ private:
             if (!known)
                 return error(at, "unknown scene " + v.dump() + " (scenes are scenes/NAME.scene.json)" +
                                      (v.is_string() ? suggest(v.get<std::string>(), sceneNames_) : ""));
-            writer_.setScene(node, p.name, v.get<std::string>().c_str());
+            if (!gameTypes_) // editor mode: checked, not set (only game code uses it; the editor registers no scenes)
+                writer_.setScene(node, p.name, v.get<std::string>().c_str());
             return;
         }
         case PropType::String:
@@ -686,7 +687,8 @@ private:
                 return error(at, "unknown sound " + v.dump() + " (sounds are files under sounds/, named by their path "
                                  "without the extension)" +
                                      (v.is_string() ? suggest(v.get<std::string>(), soundNames_) : ""));
-            writer_.setSound(node, p.name, v.get<std::string>().c_str());
+            if (!gameTypes_) // editor mode: checked, not set (the editor plays no sound)
+                writer_.setSound(node, p.name, v.get<std::string>().c_str());
             return;
         }
         case PropType::TileMap:

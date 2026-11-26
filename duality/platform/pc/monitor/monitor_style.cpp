@@ -101,7 +101,7 @@ Fonts apply(float displayScale)
     c[ImGuiCol_TabSelectedOverline] = colour(TOP);
     c[ImGuiCol_TabDimmed] = colour(PANEL);
     c[ImGuiCol_TabDimmedSelected] = colour(RAISED);
-    c[ImGuiCol_TabDimmedSelectedOverline] = colour(TOP);
+    c[ImGuiCol_TabDimmedSelectedOverline] = colour(LINE); // pink only on the focused panel's tab
     c[ImGuiCol_PlotLines] = colour(BOTTOM);
     c[ImGuiCol_PlotLinesHovered] = colour(TOP);
     c[ImGuiCol_PlotHistogram] = colour(BOTTOM);

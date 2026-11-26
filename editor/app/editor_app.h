@@ -1,0 +1,100 @@
+// EditorApp: the editor program (docs/editor-plan.md): an SDL3 window drawn with
+// Dear ImGui (docking), the open project, the open scenes (one tab each), the
+// panels, the commands and their shortcuts, and the per-user settings.
+//
+// Each frame: events -> ImGui frame -> global shortcuts -> dock space, menus,
+// panels, scene tabs, dialogs -> render. Panels read the documents every frame
+// (immediate mode) and change them only through commands (editor/document/).
+
+#pragma once
+
+#include "editor/app/app_command_list.h"
+#include "editor/app/command_palette.h"
+#include "editor/app/editor_settings.h"
+#include "editor/app/output_log.h"
+#include "editor/canvas/canvas_panel.h"
+#include "editor/canvas/canvas_textures.h"
+#include "editor/canvas/preview_scene.h"
+#include "editor/document/open_scenes.h"
+#include "editor/panels/inspector_panel.h"
+#include "editor/panels/output_panel.h"
+#include "editor/panels/scene_list_panel.h"
+#include "editor/panels/scene_tree_panel.h"
+#include "editor/project/editor_project.h"
+#include "editor/project/project_assets.h"
+#include "duality/platform/pc/monitor/monitor_style.h"
+
+#include <SDL3/SDL.h>
+
+#include <deque>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+
+class EditorApp
+{
+public:
+    // `projectFolder`: a game folder to open at start ("" for none).
+    int run(const std::string &projectFolder);
+
+private:
+    bool init();
+    void shutdown();
+    void registerCommands();
+    void frame();
+
+    void openProject(const std::string &folder);
+    void chooseProjectFolder(); // the OS's folder dialog; the answer arrives later (pollDialogs)
+    void pollDialogs();
+    void loadAssets();  // the project's art, fonts, maps and game types, for the preview
+    void syncPreview(); // the preview shows the active scene as it is now
+    void openScene(const std::string &sceneName);
+    void closeScene(SceneDocument &doc);
+    void saveScene(SceneDocument &doc);
+    void requestClose(SceneDocument &doc); // asks first if it has unsaved changes
+    void requestQuit();
+
+    void buildDefaultLayout(ImGuiID dockspace);
+    void drawMenus();
+    void drawSceneTabs(ImGuiID centralNode);
+    void drawUnsavedDialog();
+    void updateWindowTitle();
+
+    SDL_Window *window_ = nullptr;
+    SDL_Renderer *renderer_ = nullptr;
+    bool running_ = true;
+    bool resetLayout_ = false;
+    std::string layoutPath_; // ImGui keeps a pointer to it
+    monitor_style::Fonts fonts_;
+
+    EditorSettings settings_;
+    EditorProject project_;
+    OpenScenes scenes_;
+    OutputLog log_;
+    AppCommandList commands_;
+    CommandPalette palette_;
+    SceneTreePanel treePanel_;
+    InspectorPanel inspector_;
+    SceneListPanel sceneList_;
+    OutputPanel outputPanel_;
+
+    // The canvas (editor/canvas): the active scene in the engine, and its assets.
+    std::string engineFolder_;
+    ProjectAssets assets_;
+    std::unique_ptr<PreviewScene> preview_; // large (scene memory): on the heap
+    std::unique_ptr<CanvasTextures> canvasTextures_;
+    CanvasPanel canvas_;
+    const SceneDocument *previewDoc_ = nullptr; // what the preview holds
+    uint64_t previewRevision_ = 0;
+    std::vector<std::string> previewProblems_;
+
+    SceneDocument *focusScene_ = nullptr;   // a tab to bring to the front next frame
+    std::deque<SceneDocument *> closing_;   // scenes waiting for "save changes?" answers
+    bool quitAfterClosing_ = false;
+    std::string title_;
+
+    // The folder dialog answers on another thread on some systems.
+    std::mutex dialogMutex_;
+    std::optional<std::string> chosenFolder_;
+};

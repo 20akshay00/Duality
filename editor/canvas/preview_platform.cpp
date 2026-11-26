@@ -1,0 +1,124 @@
+#include "editor/canvas/preview_platform.h"
+
+#include "duality/core/assert.h"
+#include "duality/platform/platform.h"
+
+#include <chrono>
+#include <cstdarg>
+#include <cstdio>
+#include <string>
+
+namespace core {
+
+void panic(const char *file, int line, const char *fmt, ...)
+{
+    char message[512];
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(message, sizeof message, fmt, args);
+    va_end(args);
+    throw EnginePanic(std::string(message) + " (" + file + ":" + std::to_string(line) + ")");
+}
+
+} // namespace core
+
+namespace preview_platform {
+
+namespace {
+uint16_t sharedPalette_[256] = {};
+}
+
+DisplayEmulator &display()
+{
+    static DisplayEmulator emulator; // large (VRAM copies): made on first use, not at start-up
+    return emulator;
+}
+
+const uint16_t *sharedPalette() { return sharedPalette_; }
+
+} // namespace preview_platform
+
+namespace platform {
+
+namespace {
+const ScreenLayout LAYOUT{};
+DisplayEmulator &emu() { return preview_platform::display(); }
+} // namespace
+
+const char *const gameName = "duality-editor";
+
+void init() {}
+const ScreenLayout &screenLayout() { return LAYOUT; }
+void pollInput(input::RawInput &raw) { raw = {}; }
+
+TileHandle uploadTiles(Screen screen, const uint8_t *tiles, int width, int height, SpriteFormat format, int frames)
+{
+    return emu().upload(screen, tiles, width, height, format, frames);
+}
+void freeTiles(Screen screen, TileHandle tiles) { emu().free(screen, tiles); }
+void setSpritePalette(Screen screen, int first, const uint16_t *colors, int count)
+{
+    if (screen == Screen::Top)
+        for (int i = 0; i < count && first + i < 256; i++)
+            preview_platform::sharedPalette_[first + i] = colors[i];
+    emu().setPalette(screen, first, colors, count);
+}
+void setSpriteExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+{
+    emu().setExtPalette(screen, palette, first, colors, count);
+}
+void setBackdrop(Screen screen, uint16_t color) { emu().setBackdrop(screen, color); }
+void uploadBgTiles(Screen screen, BgLayer layer, int first, const uint8_t *tiles, int count)
+{
+    emu().uploadBgTiles(screen, layer, first, tiles, count);
+}
+void setBgPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+{
+    emu().setBgPalette(screen, palette, first, colors, count);
+}
+int uploadImageTiles(Screen screen, const uint8_t *tiles, int count)
+{
+    return emu().uploadImageTiles(screen, tiles, count);
+}
+void freeImageTiles(Screen screen, int first) { emu().freeImageTiles(screen, first); }
+void writeImageTiles(Screen screen, int at, const uint8_t *tiles, int count)
+{
+    emu().writeImageTiles(screen, at, tiles, count);
+}
+void setBgExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+{
+    emu().setBgExtPalette(screen, palette, first, colors, count);
+}
+
+// No sound: the preview never plays any (SceneTree editor mode).
+void initAudio(const uint8_t *, uint32_t) {}
+int playEffect(int, int, int, bool) { return 0; }
+void stopEffect(int) {}
+void startMusic(int, bool) {}
+void stopMusic() {}
+void setMusicVolume(int) {}
+bool musicPlaying() { return false; }
+void startJingle(int) {}
+void stopJingle() {}
+bool jinglePlaying() { return false; }
+
+int frameTimePercent() { return 0; }
+uint32_t ticks()
+{
+    using namespace std::chrono;
+    return uint32_t(duration_cast<nanoseconds>(steady_clock::now().time_since_epoch()).count());
+}
+uint32_t ticksToMicros(uint32_t t) { return t / 1000u; }
+
+// The preview draws on demand (preview_scene.h), never through present().
+void present(const DisplayState &) {}
+void readSettings(os::Settings &) {}
+os::DateTime localTime() { return {}; }
+void sleepUntilLidOpens() {}
+bool storageAvailable() { return false; }
+int readFile(const char *, uint8_t *, int) { return -1; }
+bool writeFile(const char *, const uint8_t *, int) { return false; }
+bool renameFile(const char *, const char *) { return false; }
+bool removeFile(const char *) { return true; }
+
+} // namespace platform

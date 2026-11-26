@@ -554,8 +554,8 @@ pink = top screen / focus / selection, cyan = bottom screen / hover / links.
 | 3a | Engine items 4.1, 4.2, 4.5, 4.7, 4.8; converters producing Textures at run time | Marker2D; polygons and project file round-trip; canonical writer; tests. **Done 2026-11-26** (architecture.md, phase 3: comments kept, file order kept; DSi flag deferred) |
 | 3a' | The PC host's resource monitor (5.14), Dear ImGui vendored and first used here | F4 in the platformer shows every counter, with high-water marks. **Done 2026-11-26** |
 | 3a'' | Reference docs: the `///` convention, written for every engine type | dlscene reports no undocumented registered member in the engine |
-| 3b | Window, docking, project open, scene open and save (lossless), undo, command palette, focus model | Open the platformer, change nothing, save: no diff |
-| 3c | Canvas: world view and screens view, select, move, rotate, scale, snapping | Rearrange the platformer's coins and see them in the game |
+| 3b | Window, docking, project open, scene open and save (lossless), undo, command palette, focus model | Open the platformer, change nothing, save: no diff. **Done 2026-11-26** (architecture.md, phase 3) |
+| 3c | Canvas: world view and screens view, select, move, rotate, scale, snapping | Rearrange the platformer's coins and see them in the game. **Done 2026-11-26** (architecture.md, phase 3: edits inside instances are overrides; textures drawn by game code show as placeholders; box select and rulers moved to 3d) |
 | 3d | Scene tree, add node dialog, inspector (engine 4.3), instances and overrides | Build a scene from scratch without touching JSON |
 | 3e | Collision shape editing, gizmos | Draw a polygon platform; the walker stands on it |
 | 3f | Signals panel, attach script, external code editor, registry rebuild on save | Add a field to Walker in code; edit it in the inspector without a restart |

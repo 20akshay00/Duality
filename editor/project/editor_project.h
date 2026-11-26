@@ -1,0 +1,31 @@
+// EditorProject: the game folder the editor has open: its project.json (settings)
+// and the scene files under scenes/. Files are the truth (docs/editor-plan.md,
+// section 1): this only reads them; nothing is cached between runs.
+
+#pragma once
+
+#include "duality/tools/project_file.h"
+
+#include <string>
+#include <vector>
+
+class EditorProject
+{
+public:
+    // A game folder: one with a project.json. False, with a message, otherwise.
+    bool open(const std::string &folder, std::string &error);
+    bool isOpen() const { return !folder_.empty(); }
+
+    const std::string &folder() const { return folder_; } // UTF-8, '/' separators
+    const ProjectFile &settings() const { return settings_; }
+
+    // scenes/*.scene.json, by name ("world"), sorted. Read again by rescan().
+    const std::vector<std::string> &sceneNames() const { return scenes_; }
+    std::string scenePath(const std::string &sceneName) const;
+    void rescan();
+
+private:
+    std::string folder_;
+    ProjectFile settings_;
+    std::vector<std::string> scenes_;
+};

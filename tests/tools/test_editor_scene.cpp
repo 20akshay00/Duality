@@ -115,3 +115,21 @@ TEST(editor_mode_gives_no_scene_only_for_what_isnt_one)
     CHECK(convertSceneForEditor("{ \"nodes\": [ ", types).bytes.empty());
     CHECK(convertSceneForEditor("{ \"nodes\": [ { \"type\": \"Node2D\" } ] }", types).bytes.empty()); // no root
 }
+
+TEST(editor_mode_checks_sounds_but_doesnt_set_them)
+{
+    // The editor plays no sound and has none loaded: a Sound value is checked against the
+    // game's sound names, then left out, so loading doesn't look for it (it would panic).
+    const GameTypeTable types = gameTypes();
+    const char *json = R"({ "nodes": [ { "name": "level", "type": "Node2D" },
+        { "name": "music", "type": "AudioStreamPlayer", "parent": ".", "props": { "stream": "music/theme" } } ] })";
+    ConvertResult r = convertSceneForEditor(json, types, {}, {}, {}, {"music/theme"});
+    CHECK(r.ok());
+    SceneData data{"level", r.bytes.data(), uint32_t(r.bytes.size())};
+    SceneTree tree;
+    tree.setEditorMode(true);
+    tree.loadScene(data);
+    CHECK(tree.root()->findNode("music"));
+    tree.unload();
+    CHECK(hasProblem(convertSceneForEditor(json, types, {}, {}, {}, {"music/other"}), "unknown sound"));
+}
