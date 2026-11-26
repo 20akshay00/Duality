@@ -31,23 +31,39 @@
 #include "duality/nodes/object/node.h"
 #include "duality/nodes/object/signal.h"
 
+/// A sound the game controls: music, a jingle, or an effect to start and stop. (One-off effects need no
+/// node: audio::play.)
+///
+/// Music fades in over `fade` frames and out when stopped; a jingle plays over the music, which is
+/// lowered meanwhile. Leaving the tree stops it.
 class AudioStreamPlayer : public Node
 {
     DL_NODE(AudioStreamPlayer, Node)
 
 public:
+    /// How loud: 1 as recorded, 0.5 half, 0 silent.
     fx12 volume = 1;
+    /// How fast an effect plays: 1 as recorded, 2 an octave up (effects only).
     fx12 pitch = 1;
+    /// Play when the node enters the tree.
     bool autoplay = false;
+    /// Music only: start over at the end (true), or end and emit `finished`.
     bool loop = true;
+    /// Play a short module (at most 4 channels) over the music, which is lowered meanwhile.
     bool jingle = false;
+    /// Music only: frames to fade in when it starts and out when it stops (60 is a second).
     int fade = 0; // frames
+    /// Emitted when the sound ends by itself (not on stop()).
     Signal<AudioStreamPlayer &> finished;
 
+    /// What it plays, by name: a file under sounds/ without the extension ("music/dark"). An effect, or
+    /// a module (music, or a jingle with `jingle`).
     const SoundEntry *stream() const { return stream_; }
     void setStream(const SoundEntry *stream); // stops what this node plays
 
+    /// Starts the sound from the beginning (an effect playing already restarts).
     void play();
+    /// Stops the sound (music fades out over `fade`); `finished` isn't emitted.
     void stop();
     bool playing() const { return playing_; }
 

@@ -21,6 +21,8 @@
 
 struct SoundEntry;
 
+/// A control that is pressed: by A (ui_accept) while it has the focus, or by lifting the stylus inside
+/// it after tapping it. A Label child is its text.
 class Button : public Control
 {
     DL_NODE(Button, Control)
@@ -28,9 +30,13 @@ class Button : public Control
 public:
     Button() { focusMode = FocusMode::All; }
 
+    /// Not pressed (it can still take the focus).
     bool disabled = false;
+    /// An effect played when the d-pad moves the focus onto it, by name (sounds/).
     const SoundEntry *focusSound = nullptr;
+    /// An effect played when it is pressed, by name (sounds/).
     const SoundEntry *pressSound = nullptr;
+    /// Emitted when it is pressed (not while disabled).
     Signal<> pressed;
 
     // Press it from code (as the GUI pass does): the sound and `pressed`, unless disabled.

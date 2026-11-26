@@ -32,25 +32,38 @@
 #include "duality/nodes/2d/sprite2d.h" // Screens
 #include "duality/platform/display_state.h"
 
+/// Moves the view: what part of the world a screen shows, centred on the camera.
+///
+/// Make it a child of what it follows (the player). With screens Both, the two screens are one tall
+/// window with the 64 pixel gap, the camera at the middle of the top screen. The last enabled camera to
+/// enter the tree is used.
 class Camera2D : public Node2D
 {
     DL_NODE(Camera2D, Node2D)
 
 public:
+    /// Which screens it moves: Both (one tall view across both), Top or Bottom alone.
     Screens screens = Screens::Both;
+    /// Whether it moves the view.
     bool enabled = true;
-    Vector2 offset; // added after smoothing, before the limits (shake)
+    /// Added to the view's position after smoothing, before the limits, in pixels (screen shake).
+    Vector2 offset;
 
-    // The view's edges stay within these (world pixels); the defaults don't limit.
+    /// The view's edges stay within these, in world pixels (the defaults don't limit). A view larger
+    /// than the limits is centred between them.
     int limitLeft = -100000, limitTop = -100000, limitRight = 100000, limitBottom = 100000;
 
-    // Drag margins: the target moves freely within this part of the view's half
-    // size (0.2: a fifth of the way to the edge) before the camera follows.
+    /// Drag margins, horizontally and vertically: the target moves freely within part of the view
+    /// before the camera follows.
     bool dragHorizontalEnabled = false, dragVerticalEnabled = false;
+    /// How far the target may move from the middle before the camera follows, as a share of the way to
+    /// that edge (0.2: a fifth).
     fx12 dragLeftMargin = 0.2_fx, dragTopMargin = 0.2_fx, dragRightMargin = 0.2_fx, dragBottomMargin = 0.2_fx;
 
-    // Smoothing: each frame the camera covers this fraction of the distance left.
+    /// Whether the camera eases toward its target instead of jumping there.
     bool positionSmoothingEnabled = false;
+    /// With smoothing: the share of the remaining distance covered each frame (0.15: 15%; 1: no
+    /// smoothing).
     fx12 positionSmoothingSpeed = 0.15_fx;
 
     // The middle of the whole view (with Both: of the tall window, in the gap), as of

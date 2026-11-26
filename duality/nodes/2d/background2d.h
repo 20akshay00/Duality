@@ -28,19 +28,28 @@ DL_ENUM(ImageLayer,
         DL_ENUM_VALUE(ImageLayer, Front),
         DL_ENUM_VALUE(ImageLayer, Back))
 
+/// A large image (art larger than 64x64) on one of a screen's image layers, its top-left corner at the
+/// node.
+///
+/// Rotation and scale are ignored. A layer shows one image per screen: if two on the same layer overlap
+/// a screen, the later one in the tree is shown.
 class Background2D : public Node2D
 {
     DL_NODE(Background2D, Node2D)
 
 public:
+    /// Which image layer shows it: Front (BG2) or Back (BG3).
     ImageLayer layer = ImageLayer::Front;
 
     Background2D() = default;
     ~Background2D() override { releaseTexture(); }
 
+    /// The image: a background texture (art larger than 64x64), by name. Its distinct 8x8 tiles must
+    /// fit in the screen's image tile pool (1023 tiles, shared by both layers).
     Texture *texture() const { return texture_; }
     void setTexture(Texture *texture); // must be a background texture (panics otherwise)
 
+    /// Which screens may show it. Its tiles are uploaded to each of them.
     Screens screens() const { return screens_; }
     void setScreens(Screens screens);
 

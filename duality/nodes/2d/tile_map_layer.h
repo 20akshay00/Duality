@@ -33,20 +33,30 @@ struct MapCell
     bool operator==(const MapCell &) const = default;
 };
 
+/// A grid of tiles from a map made in Tiled, on one of a screen's image layers, its top-left corner at
+/// the node.
+///
+/// The map may be any size: the screen shows the part the camera looks at. Its tiles' collision shapes
+/// block bodies. Rotation and scale are ignored.
 class TileMapLayer : public Node2D
 {
     DL_NODE(TileMapLayer, Node2D)
 
 public:
+    /// Which image layer shows it: Front (BG2) or Back (BG3).
     ImageLayer layer = ImageLayer::Back;
+    /// Whether its tiles' collision shapes block bodies.
     bool collisionEnabled = true;
+    /// The physics layers its tiles are on (bits): they block bodies whose mask shares one.
     int collisionLayer = 1; // the physics layers its tiles are on (bits)
 
     TileMapLayer() = default;
     ~TileMapLayer() override { releaseImage(); }
 
+    /// The map layer shown, as "MAP/LAYER" (a layer of maps/MAP.tmj).
     const TileMapData *map() const { return map_; }
     void setMap(const TileMapData *map);
+    /// Which screens may show it. The tile set's image is uploaded to each of them.
     Screens screens() const { return screens_; }
     void setScreens(Screens screens);
 

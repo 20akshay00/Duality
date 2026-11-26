@@ -24,10 +24,14 @@
 class Font;
 
 // Where a text sits relative to its position.
+/// Where a line of text sits relative to its position.
 enum class Align : uint8_t
 {
+    /// The position is the text's left end.
     Left,
+    /// The position is the text's middle.
     Center,
+    /// The position is the text's right end.
     Right,
 };
 

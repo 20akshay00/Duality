@@ -39,6 +39,12 @@ DL_ENUM(Align,
         DL_ENUM_VALUE(Align, Center),
         DL_ENUM_VALUE(Align, Right))
 
+/// A line of text on a screen, in front of everything.
+///
+/// Drawn into the text layer (BG1), which doesn't scroll: the position is where it shows on the screens
+/// (y 0 to 192 the top screen, 256 to 448 the bottom one). The position is the top of the line.
+/// Rotation and scale are ignored. Keep labels an 8x8 cell apart: where two share a cell, the later one
+/// wins it.
 class Label : public Node2D
 {
     DL_NODE(Label, Node2D)
@@ -46,19 +52,26 @@ class Label : public Node2D
 public:
     static constexpr int MAX_LENGTH = 47;
 
+    /// Where the position is along the text: its left end, middle or right end.
     Align align = Align::Left;
 
     Label() = default;
     ~Label() override;
 
+    /// The text: one line of at most 47 characters and 256 pixels; characters the font lacks are drawn
+    /// as '?'.
     const char *text() const { return text_; }
     void setText(const char *text);
     void format(const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 
+    /// The font, by name (fonts/NAME.font.json, the engine's or the game's; ark12 if not set).
     const Font *font() const { return font_; }
     void setFont(const Font *font);
+    /// The text's colour. Each distinct colour and outline pair takes one of a screen's 15 text
+    /// palettes.
     Color color() const { return color_; }
     void setColor(Color color);
+    /// The colour of the font's outline or shadow, for a font that has one.
     Color outlineColor() const { return outlineColor_; }
     void setOutlineColor(Color color);
 

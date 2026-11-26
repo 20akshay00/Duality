@@ -55,6 +55,10 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   hands it (`Renderer::recordOwners`), or the PC platform layer records it (`EffectLog`).
   Read-only accessors are fine (inline, or dropped by `--gc-sections`).
 - New engine logic gets tests in `tests/` (run-time) or `duality/core/tests.cpp` (compile-time).
+- **Every registered type, property, signal, method and enum value has a `///` doc** on its
+  declaration (for an accessor, on its getter): first sentence the summary, then units and range
+  (`duality/tools/doc_extractor.h`). A test fails on an undocumented engine member; dlscene writes
+  them to `build/docs.json` for the editor.
 - Every C++ feature used in the code has an entry in [docs/cpp-reference.html](docs/cpp-reference.html)
   (the `ENTRIES` list); add one when introducing a new feature.
 - Engine macros use the `DL_` prefix; includes are written `"duality/..."`.

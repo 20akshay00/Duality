@@ -43,6 +43,7 @@ struct KinematicCollision2D
     explicit operator bool() const { return collider != nullptr; }
 };
 
+/// The base of bodies: they block each other, and code moves them. Nothing falls or bounces by itself.
 class PhysicsBody2D : public CollisionObject2D
 {
     DL_NODE(PhysicsBody2D, CollisionObject2D)

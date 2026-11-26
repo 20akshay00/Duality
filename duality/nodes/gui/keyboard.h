@@ -36,6 +36,11 @@ class Font;
 class Label;
 struct SoundEntry;
 
+/// Text entry on the touch screen: a keyboard drawn on an image layer of the bottom screen, 256x96 by
+/// default, centred on the node.
+///
+/// Tap a key, or move with the d-pad and press A; B deletes (cancels when empty), Start submits, L is
+/// Shift.
 class Keyboard : public Control
 {
     DL_NODE(Keyboard, Control)
@@ -43,18 +48,29 @@ class Keyboard : public Control
 public:
     static constexpr int MAX_LENGTH = 46; // a Label shows 47 characters: the text and the cursor
 
+    /// Which image layer shows it: Front (BG2) or Back (BG3). On that layer it wins over a background.
     ImageLayer layer = ImageLayer::Front;
+    /// The keys' font, by name (ark10 if not set).
     const Font *font = nullptr; // nullptr: ark10
+    /// The keys' colour.
     Color keyColor = Color::rgb(7, 11, 17);
+    /// The colour of the keys' letters.
     Color textColor = Color::rgb(31, 31, 31);
+    /// The colour behind the keys.
     Color backColor = Color::rgb(3, 4, 7);
+    /// The most characters the text may have (at most 46).
     int maxLength = 16;
+    /// A Label that shows the text as it is typed, with a cursor (optional).
     NodeRef<Label> label;
+    /// An effect played for each key, by name (sounds/).
     const SoundEntry *clickSound = nullptr;
+    /// The text changed (textChanged), OK or Start was pressed (submitted), or B with no text
+    /// (cancelled).
     Signal<> textChanged, submitted, cancelled;
 
     Keyboard();
 
+    /// What has been typed (setting it emits nothing).
     const char *text() const { return text_; }
     void setText(const char *text); // cut to maxLength; emits nothing
 

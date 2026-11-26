@@ -468,6 +468,15 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   architecture and toolkit (SDL3 + Dear ImGui + SDL_Renderer, SDL processes and pipes), sub-phases
   3a-3i. Visual identity: [editor-identity.html](editor-identity.html). Step 3a' (the resource
   monitor, Dear ImGui vendored) is done: see "Debug tools" above.
+- **Step 3a'', reference docs (done 2026-11-26):** registered types and members are documented
+  with `///` blocks on their declarations (headers, or a game's .cpp): the first sentence is the
+  summary (tooltips, lists), the rest the details (units, range). `duality/tools/doc_extractor`
+  reads them, taking what counts from the `DL_TYPE` lists themselves (an accessor's doc is on its
+  getter) and `DL_ENUM` values (`///<` trailing works too). `dlscene --docs` writes
+  `build/docs.json` beside `registry.json`; a game's undocumented types and members are one
+  warning line. The engine's are a failing test (`every_registered_engine_member_has_a_doc`): all
+  24 types, their properties, signals and methods, and 5 enums are documented. The pedagogical
+  `//` comments stay. The platformer's game types are documented as the example.
 - **Step 3c, the canvas (done 2026-11-26):** the scene tab shows the scene, drawn and edited
   (`editor/canvas/`):
   - **The preview** (`PreviewScene`): the active scene in the real engine. Its text is converted
@@ -1494,6 +1503,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 13c | Tiled converter (maps to scenes), `TileMapLayer` drawing, flips, animated tiles, objects, tile queries; scene instances | A Tiled map larger than the screen, scrolled, on DS and PC. Done: layers, converter, scene instancing, objects, tile animations and custom data |
 | 13d | Convex polygon sweeps (slopes, rotated rectangles), tile collision by grid walk, one-way, stop on slope | Hand-worked tests; walking slopes and one-way platforms. Done |
 | 13e | A platformer (Tiled levels, CC0 tiles) | Played on DS and PC |
+| 3a'' | Reference docs: `///` on every registered engine type and member, extracted into docs.json by dlscene | Done: 334 PC tests; a test fails on an undocumented engine member |
 | 3c | The canvas: world view and screens view (the engine's renderer), select, move, rotate, scale, snapping, nudging; a game's art, fonts and maps loaded at run time; edits inside instances as overrides | Done: 332 PC tests; a coin moved on the canvas shows in the game |
 | 3b | The editor program: window, docking, project and scene open / save (unchanged scenes untouched), undo, command palette, focus | Done: 319 PC tests; saving the platformer unchanged leaves it byte for byte |
 | 3a | Engine work for the editor: Marker2D, point-list properties (polygons in scene files), canonical scene files with comments (`dlscene --format`), `project.json`, runtime textures, the converter's and tree's editor mode | Done: 314 PC tests; examples moved to `project.json` |

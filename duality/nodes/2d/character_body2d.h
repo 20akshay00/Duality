@@ -7,6 +7,9 @@
 
 #include "duality/nodes/2d/physics_body2d.h"
 
+/// A body moved by its code with a velocity, sliding along what it touches (a player, an enemy).
+///
+/// moveAndSlide() moves it by velocity; isOnFloor(), isOnWall() and isOnCeiling() say what it touched.
 class CharacterBody2D : public PhysicsBody2D
 {
     DL_NODE(CharacterBody2D, PhysicsBody2D)
@@ -14,15 +17,17 @@ class CharacterBody2D : public PhysicsBody2D
 public:
     static constexpr int MAX_SLIDES = 4;
 
+    /// How far moveAndSlide() moves it each frame, in pixels per frame. Sliding takes away the part
+    /// into what it hits.
     Vector2 velocity;            // pixels per frame
+    /// Which way is up: a surface whose normal points this way is a floor, the opposite a ceiling.
     Vector2 upDirection{0, -1};  // what "floor" means: a surface whose normal points this way
+    /// The steepest slope that is still floor, in degrees (45 by default); steeper is a wall.
     int floorMaxAngle = 4096; // binary radians (32768 = full turn): 45 degrees; steeper is a wall
-    // Standing on a slope with a velocity straight down (gravity alone), don't slide
-    // down it: the velocity is cancelled instead (Godot's floor_stop_on_slope).
+    /// Standing on a slope with only gravity pulling, stay put instead of sliding down it.
     bool floorStopOnSlope = true;
-    // On the floor last frame and not now, without moving up: look this far down for
-    // floor and move onto it (Godot's floor_snap_length): follows slopes and steps
-    // down instead of leaving them. 0: off.
+    /// Keep to the floor: on it last frame and not moving up, look this many pixels down for floor and
+    /// move onto it, to follow slopes and steps down. 0: off.
     fx12 floorSnapLength = 1;
 
     // Move by velocity; on contact, slide: the rest of the motion and the velocity

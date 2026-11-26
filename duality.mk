@@ -274,7 +274,8 @@ $(DLSCENE): $(HOST_OBJS)
 $(SCENES_CPP): $(DLSCENE) FORCE
 	@echo "  DLSCENE $(SCENES)"
 	$(V)$(DLSCENE) --out $@ --registry $(BUILDDIR)/registry.json --art-root "$(ARTDIR)" --sound-root "$(SOUNDDIR)" \
-	    --map-root "$(MAPDIR)" \
+	    --map-root "$(MAPDIR)" --docs $(BUILDDIR)/docs.json --engine-root "$(DUALITY)/duality" \
+	    $(foreach d,$(SOURCEDIRS),--doc-root "$(d)") \
 	    $(if $(strip $(START_SCENE)),--start $(START_SCENE)) $(SCENES) $(FONTS)
 
 $(SCENES_OBJ): $(SCENES_CPP)

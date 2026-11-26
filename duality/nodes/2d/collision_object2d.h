@@ -41,12 +41,19 @@
 
 #include <cstdint>
 
+/// The shape of a collision object, centred on the node; it turns and scales with it.
 enum class CollisionShape : uint8_t
 {
+    /// A circle of `radius`.
     Circle,
+    /// A rectangle `halfSize` from the centre each way.
     Rect,
+    /// An infinite line through the node, everything beyond it solid: a floor as it is, a wall when
+    /// turned.
     WorldBoundary, // an infinite line through the node, solid beyond it (see below)
+    /// An upright capsule: `radius` wide, `height` from end to end.
     Capsule,
+    /// A convex polygon of up to 8 points (`polygon`).
     Polygon,
 };
 
@@ -60,6 +67,9 @@ DL_ENUM(CollisionShape,
 class PhysicsServer;
 class PhysicsBody2D;
 
+/// The base of everything that collides: a shape, the layers it is on and the layers it detects.
+///
+/// Area2D detects, physics bodies block. A detects B when A's mask shares a bit with B's layer.
 class CollisionObject2D : public Node2D
 {
     DL_NODE(CollisionObject2D, Node2D)
@@ -69,12 +79,20 @@ public:
 
     static constexpr fx12 ONE_WAY_MARGIN = 1; // px: deeper inside a one-way shape, a body passes
 
+    /// The shape's kind: Circle, Rect, Capsule, Polygon or WorldBoundary.
     CollisionShape shape = CollisionShape::Circle;
+    /// A circle's or capsule's radius, in pixels.
     fx12 radius = 8;     // circle, capsule
+    /// A rectangle's half width and half height, in pixels.
     Vector2 halfSize{8, 8}; // rectangle: half its width and height
+    /// A capsule's height from end to end, in pixels.
     fx12 height = 32;    // capsule: from end to end
+    /// The physics layers this object is on (bits; named in the project's settings).
     int layer = 1;       // the layers this object is on (bits)
+    /// The physics layers it detects or is blocked by (bits).
     int mask = 0;        // the layers it detects (bits)
+    /// Blocks only what arrives against the side its "up" faces: a platform to jump through from below
+    /// and land on.
     bool oneWay = false; // blocks only from the side its "up" faces
 
     // A Polygon's points, in the node's space (convex; either order). Panics if they
@@ -83,6 +101,7 @@ public:
     void setPolygon(const Vector2 *points, int count);
     int polygonCount() const { return polygonCount_; }
     const Vector2 *polygon() const { return polygon_; }
+    /// A Polygon's points, in the node's space: convex, in either order, at most 8.
     PointList polygonPoints() const { return {polygon_, polygonCount_}; }
     void setPolygonPoints(PointList points) { setPolygon(points.points, points.count); }
 

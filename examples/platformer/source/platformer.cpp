@@ -61,15 +61,19 @@ Texture coinTexture = Texture::procedural("coin", 16, 16, drawCoin);
 
 int coinsCollected = 0; // over the whole run (a global: it outlives scenes)
 
-// The player: a CharacterBody2D. Units are pixels and frames (1/60 s).
+/// The player: runs with left and right, jumps with A, B or up. Units are pixels and frames (1/60 s).
 class Walker : public CharacterBody2D
 {
     DL_NODE(Walker, CharacterBody2D)
 
 public:
+    /// Running speed, in pixels per frame.
     fx12 runSpeed = 2;
+    /// How much the fall speed grows each frame, in pixels per frame (0.25).
     fx12 gravity = fx12::fromRaw(1024); // 0.25 px per frame, each frame
+    /// The upward speed a jump starts with, in pixels per frame (up to 50 pixels high).
     fx12 jumpSpeed = 5;                 // up to 50 px high (v^2 / 2g)
+    /// The fastest it falls, in pixels per frame.
     fx12 maxFallSpeed = 6;
 
     void process() override
@@ -88,14 +92,16 @@ public:
 
 DL_TYPE(Walker, DL_FIELD(runSpeed), DL_FIELD(gravity), DL_FIELD(jumpSpeed), DL_FIELD(maxFallSpeed));
 
-// A coin: an area that bobs (its sprite does) and is collected by the walker. Its
-// value is set per coin in Tiled (a custom property).
+/// A coin that bobs and is collected when the walker touches it. Placed by the map (objects of class
+/// "coin"), each with its value.
 class Coin : public Area2D
 {
     DL_NODE(Coin, Area2D)
 
 public:
+    /// How many coins it counts for (set per coin in Tiled).
     int value = 1;
+    /// The sprite that bobs.
     NodeRef<Sprite2D> sprite; // "sprite"
 
     void process() override
@@ -105,6 +111,7 @@ public:
         sprite->position.y = fx12((t < 16 ? t : 32 - t) / 4 - 2);
     }
 
+    /// Connected to bodyEntered: the walker collects the coin.
     void collect(PhysicsBody2D &body)
     {
         if (!body.is<Walker>() || isQueuedForFree())
@@ -119,14 +126,18 @@ private:
 
 DL_TYPE(Coin, DL_FIELD(value), DL_FIELD(sprite), DL_METHOD(collect));
 
-// The world: the level (an instance of the map's scene) and the HUD.
+/// The game's root: the level (the map's scene, as an instance) and the HUD, which shows the coins and
+/// the tile underfoot.
 class World : public Node2D
 {
     DL_NODE(World, Node2D)
 
 public:
+    /// The map layer the walker stands on, to read the tile underfoot.
     NodeRef<TileMapLayer> ground; // "level/ground"
+    /// The player.
     NodeRef<Walker> walker;       // "level/objects/walker"
+    /// The HUD line.
     NodeRef<Label> hint;
 
     void ready() override

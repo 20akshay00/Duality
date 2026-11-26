@@ -48,6 +48,11 @@ struct InheritedState
     bool visible;
 };
 
+/// The base of everything in the scene tree: a name, a parent and children.
+///
+/// A node does nothing by itself; its type decides what it is. Game code derives from a node type and
+/// overrides ready() (once, after its children are ready), process() (every frame), onEnterTree() and
+/// onExitTree(). A node's name is its path segment: "hud/score" is the child "score" of "hud".
 class Node
 {
     friend struct DlTypeDef_Node; // Node's registry entry (node.cpp); subclasses use DL_NODE

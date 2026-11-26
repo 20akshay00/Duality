@@ -24,18 +24,40 @@
 
 #include "duality/nodes/object/node.h"
 
+/// A node with a position, rotation and scale in the 2D world, relative to its parent.
+///
+/// The base of everything that has a place on the screens. Its children move, turn and scale with it.
+/// Positions are in world pixels: x to the right, y down; the top screen shows y 0 to 192 and the
+/// bottom one 256 to 448 unless a Camera2D moves the view.
 class Node2D : public Node
 {
     DL_NODE(Node2D, Node)
 
 public:
+    /// Where the node is, in pixels, relative to its parent (in the world for a node without a Node2D
+    /// parent).
     Vector2 position;
+    /// How far the node is turned, clockwise on screen: degrees in scene files and the editor (in code,
+    /// binary radians: 32768 is a full turn). Children turn with it.
     int rotation = 0;  // binary radians: 32768 = full turn, clockwise on screen
+    /// How much the node is stretched along its own x and y (1: as is; negative: flipped). Children are
+    /// scaled with it. A sprite at a scale other than 1 uses one of the 32 hardware rotation matrices.
     Vector2 scale{1, 1};  // negative = flipped
+    /// Whether the node and its children are drawn. Hidden nodes still run process() and still collide.
     bool visible = true;
+    /// Draw order: higher is in front. Added to the parent's z when zAsRelative.
+    ///
+    /// Equal z: later in the tree is in front. A sprite's z against the image layers' (a TileMapLayer's
+    /// or Background2D's) puts it in front of, between or behind them.
     int zIndex = 0;            // -32768..32767 once added up
+    /// Whether zIndex is added to the parent's z (true) or used as it is (false).
     bool zAsRelative = true;   // add the parent's z
+    /// Draw the children by their y: lower on the screen is in front (top-down games).
+    ///
+    /// Each child's y is its position plus its ySortOrigin; a child's own children move with it.
     bool ySortEnabled = false; // draw the children by their y
+    /// For y-sorting under a parent with ySortEnabled: how many pixels below the position count as this
+    /// node's y (its feet).
     int ySortOrigin = 0;       // pixels below the position that count as its y for y-sort
 
     constexpr Transform2D localTransform() const { return Transform2D::fromTRS(position, rotation, scale); }

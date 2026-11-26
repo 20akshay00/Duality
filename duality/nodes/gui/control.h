@@ -34,10 +34,14 @@
 
 #include <cstdint>
 
+/// How a control can take the focus.
 enum class FocusMode : uint8_t
 {
+    /// Never.
     None,
+    /// By a tap only.
     Touch,
+    /// By a tap and by the d-pad.
     All,
 };
 
@@ -46,16 +50,26 @@ DL_ENUM(FocusMode,
         DL_ENUM_VALUE(FocusMode, Touch),
         DL_ENUM_VALUE(FocusMode, All))
 
+/// The base of GUI nodes: a box that takes the focus and touches. It draws nothing; its children (a
+/// Label, a Sprite2D) are its look.
+///
+/// A child named "focus" is shown only while the control has the focus. Put controls under a
+/// CanvasLayer on a screen with a camera: touches are in screen pixels.
 class Control : public Node2D
 {
     DL_NODE(Control, Node2D)
 
 public:
+    /// The box's width and height in pixels, centred on the node (scale and rotation are ignored).
     Vector2 size;
+    /// How it can take the focus: None, Touch (a tap) or All (a tap or the d-pad).
     FocusMode focusMode = FocusMode::None;
+    /// Take the focus on entering the tree, if no other control has it.
     bool autofocus = false;
 
+    /// It took (focusEntered) or lost (focusExited) the focus.
     Signal<> focusEntered, focusExited;
+    /// The stylus came down on it (the topmost control there).
     Signal<> touched; // the stylus came down on this control (the topmost one there)
 
     // Take the focus (taking it from whoever had it); the GUI pass calls this for

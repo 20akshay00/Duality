@@ -27,16 +27,26 @@
 #include "duality/nodes/object/signal.h"
 #include "duality/nodes/2d/sprite2d.h"
 
+/// A sprite that plays its texture's animations: the tags (or top-level layers) of its art file.
+///
+/// Each frame is shown as long as the art file says (in 1/60 s), times 1 / speed. A non-looping
+/// animation stops on its last frame and emits `finished`.
 class AnimatedSprite2D : public Sprite2D
 {
     DL_NODE(AnimatedSprite2D, Sprite2D)
 
 public:
+    /// Whether the animation advances. play() and stop() set it.
     bool playing = true;
+    /// At the end: start over (true), or stay on the last frame, emit `finished` and stop (false).
     bool loop = true;
+    /// How fast it plays: 1 as the art file says, 2 twice as fast, 0.5 half as fast.
     fx12 speed = 1;
+    /// Emitted when an animation that doesn't loop reaches its last frame.
     Signal<AnimatedSprite2D &> finished;
 
+    /// The animation played, by name (a tag in the art file). Empty: the texture's first animation, or
+    /// all its frames. Setting another name starts it from its first frame.
     const char *animation() const { return animation_; }
     void setAnimation(const char *name); // a different name restarts from its first frame
     void play(const char *name = nullptr);

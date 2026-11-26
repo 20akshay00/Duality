@@ -8,6 +8,7 @@
 //   dlscene --input-out build/input.cpp [--input input.json]
 //   dlscene --maps-out build/maps.cpp --map-root maps
 //   dlscene --format scenes/*.scene.json      (rewrites them in the canonical layout)
+//   with --out: [--docs build/docs.json --engine-root DUALITY/duality --doc-root source ...]
 //
 // It is compiled per game, on the PC, from the engine's platform-neutral code
 // plus the game's own sources, so it knows the game's node types, properties
@@ -44,6 +45,11 @@
 // may instance maps; docs/scenes.html, section 8), and their layers' names for
 // TileMap properties.
 //
+// Reference docs (duality/tools/doc_extractor.h): with --docs, the `///` comments of
+// every registered type in --engine-root and each --doc-root (the game's sources)
+// become docs.json, beside registry.json, for the editor. A game type or member
+// without a doc is a warning (the engine's own are checked by its tests).
+//
 // Input map (duality/tools/input_converter.h): with --input-out, the game's
 // input.json (if --input names one that exists) becomes a generated .cpp that
 // binds its actions at start-up. Nothing else is done in that run.
@@ -54,6 +60,7 @@
 #include "duality/render/texture.h"
 #include "duality/nodes/object/registry.h"
 #include "duality/tools/art_converter.h"
+#include "duality/tools/doc_extractor.h"
 #include "duality/tools/font_converter.h"
 #include "duality/tools/input_converter.h"
 #include "duality/tools/map_converter.h"
@@ -396,13 +403,43 @@ int formatScenes(const std::vector<std::string> &paths)
 
 } // namespace
 
+// docs.json from the engine's and the game's headers; the game's gaps are warnings.
+void writeDocs(const std::string &out, const std::string &engineRoot, const std::vector<std::string> &gameRoots)
+{
+    std::vector<std::string> files = findSourceFiles(engineRoot), gameFiles;
+    for (const std::string &root : gameRoots)
+        for (const std::string &f : findSourceFiles(root))
+            gameFiles.push_back(f);
+    files.insert(files.end(), gameFiles.begin(), gameFiles.end());
+    std::vector<std::string> errors;
+    const DocSet docs = extractDocs(files, errors);
+    for (const std::string &e : errors)
+        std::fprintf(stderr, "dlscene: warning: %s\n", e.c_str());
+    // One line for all of them, naming the first few: a game in progress has many.
+    std::vector<std::string> missing;
+    for (const std::string &root : gameRoots)
+        for (const std::string &name : undocumented(docs, root))
+            missing.push_back(name);
+    if (!missing.empty())
+    {
+        std::string list;
+        for (size_t i = 0; i < missing.size() && i < 4; i++)
+            list += (i ? ", " : "") + missing[i];
+        std::fprintf(stderr, "dlscene: warning: %d game types and members have no /// doc (%s%s); the editor's "
+                             "tooltips show them\n",
+                     int(missing.size()), list.c_str(), missing.size() > 4 ? ", ..." : "");
+    }
+    writeIfChanged(out, docsJson(docs));
+}
+
 int main(int argc, char **argv)
 {
     std::string out, registryOut, start, fontsOut, artOut, artRoot;
     std::string soundOut, soundRoot, soundWork, mmutil, soundTarget;
     std::string inputOut, inputFile;
     std::string mapsOut, mapRoot;
-    std::vector<std::string> inputs, fontInputs;
+    std::string docsOut, engineRoot;
+    std::vector<std::string> inputs, fontInputs, docRoots;
     bool format = false;
     for (int i = 1; i < argc; i++)
     {
@@ -430,6 +467,10 @@ int main(int argc, char **argv)
             (arg == "--input-out" ? inputOut : inputFile) = argv[++i];
         else if ((arg == "--maps-out" || arg == "--map-root") && i + 1 < argc)
             (arg == "--maps-out" ? mapsOut : mapRoot) = argv[++i];
+        else if ((arg == "--docs" || arg == "--engine-root") && i + 1 < argc)
+            (arg == "--docs" ? docsOut : engineRoot) = argv[++i];
+        else if (arg == "--doc-root" && i + 1 < argc)
+            docRoots.push_back(argv[++i]);
         else if (arg.rfind("--", 0) == 0)
             return usage();
         else if (endsWith(arg, ".font.json"))
@@ -625,5 +666,7 @@ int main(int argc, char **argv)
         writeIfChanged(fontsOut, fontsCpp);
     if (!registryOut.empty())
         writeIfChanged(registryOut, registryJson());
+    if (!docsOut.empty())
+        writeDocs(docsOut, engineRoot, docRoots);
     return 0;
 }
