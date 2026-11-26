@@ -448,10 +448,12 @@ void EditorApp::frame()
     const ImGuiDockNode *central = ImGui::DockBuilderGetCentralNode(dockspace);
 
     SceneDocument *active = scenes_.active();
-    treePanel_.draw(active, log_, commands_);
-    inspector_.draw(active, assets_.catalog(), inspectorChoices_,
-                    [this](const std::string &name) { return sceneText(name); }, fonts_.sansBold);
-    const std::string open = sceneList_.draw(project_, active ? active->sceneName() : "");
+    const SceneTextSource sources = [this](const std::string &name) { return sceneText(name); };
+    std::string open = treePanel_.draw(active, log_, commands_, sources, project_.sceneNames());
+    inspector_.draw(active, assets_.catalog(), inspectorChoices_, sources, fonts_.sansBold);
+    const std::string listed = sceneList_.draw(project_, active ? active->sceneName() : "");
+    if (!listed.empty())
+        open = listed;
     outputPanel_.draw(log_);
     syncPreview();
     drawSceneTabs(central ? central->ID : dockspace);

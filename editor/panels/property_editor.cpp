@@ -85,7 +85,7 @@ std::optional<OrderedJson> PropertyEditor::draw(const CatalogMember &m, const Or
         }
         return pick(value, paths, shown, true);
     }
-    return json(value); // PointList, a NodePath inside an instance, anything new
+    return json(value); // PointList, anything new
 }
 
 std::optional<OrderedJson> PropertyEditor::number(const CatalogMember &m, const OrderedJson &value, bool angle,

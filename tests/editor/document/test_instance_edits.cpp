@@ -1,7 +1,9 @@
 // Tests for editing what a scene's instances contain (editor/document/): finding which
-// node of the file a path in the running scene belongs to, the instance roots, and
+// node of the file a path in the running scene belongs to, the instance roots, what an
+// instance contains (as the tree lists it), and
 // SetPropertiesCommand writing a node's props or an instance's overrides.
 
+#include "editor/document/instance_insides.h"
 #include "editor/document/instance_paths.h"
 #include "editor/document/node_values.h"
 #include "editor/document/scene_document.h"
@@ -126,4 +128,23 @@ TEST(node_values_come_from_the_instanced_scenes_then_this_file)
     CHECK(sprite.own["frame"] == 3);
 
     CHECK(resolveNodeValues(doc.file(), 1, "objects/nothing", sources).type.empty());
+}
+
+TEST(instance_insides_list_the_scene_below_its_root_through_nested_instances)
+{
+    const std::vector<InstanceInside> level = instanceInsides("level1", sources);
+    CHECK(level.size() == 1);
+    const InstanceInside &objects = level[0];
+    CHECK(objects.name == "objects" && objects.path == "objects" && objects.type == "Node2D");
+    CHECK(objects.children.size() == 1);
+    const InstanceInside &coin = objects.children[0];
+    CHECK(coin.path == "objects/coin1" && coin.instanceOf == "coin" && coin.type == "instance: coin");
+    CHECK(coin.children.size() == 1);
+    CHECK(coin.children[0].path == "objects/coin1/sprite" && coin.children[0].type == "Sprite2D");
+    CHECK(coin.children[0].children.empty());
+
+    // Each path is what the canvas selects: it resolves to that node's values.
+    SceneDocument doc = world();
+    CHECK(resolveNodeValues(doc.file(), 1, coin.children[0].path, sources).type == "Sprite2D");
+    CHECK(instanceInsides("missing", sources).empty());
 }

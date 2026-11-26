@@ -468,6 +468,46 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   architecture and toolkit (SDL3 + Dear ImGui + SDL_Renderer, SDL processes and pipes), sub-phases
   3a-3i. Visual identity: [editor-identity.html](editor-identity.html). Step 3a' (the resource
   monitor, Dear ImGui vendored) is done: see "Debug tools" above.
+- **The editor's known limitations (kept current; remove an entry when it is fixed):**
+  - *Behaviour:*
+    - NodeRef values (a World's `walker: "level/objects/walker"`) don't follow a rename or a move
+      of the node they name. The converter reports a broken one when the game builds.
+    - The colour picker's popup writes on every change, so dragging through colours makes one undo
+      step per distinct DS colour. The inline fields make one step per drag.
+    - Changes to an instanced scene don't show here until this scene changes, is reopened or
+      becomes active again. That holds for edits in another tab, and for a scene or map file
+      changed on disk. It affects the canvas preview and the tree's insides; there is no file
+      watching yet.
+    - The inspector re-reads an instance's scene (its file) every frame while a node from it is
+      selected. This is cheap at our scene sizes; cache it if profiles say otherwise.
+    - A map's scene can't be opened in the editor, because it is made from its file in `maps/`
+      (edit that in Tiled).
+    - Textures that game code draws itself show as placeholders on the canvas.
+    - Changing an engine doc tag (`/// @range` ...) reaches a game's `docs.json` only when that
+      game is rebuilt.
+    - NodePath lists sort by name as text, so `coin_10` comes before `coin_2`.
+  - *Not built yet (editor-plan.md lists them as v1):*
+    - change a node's type;
+    - copy and paste nodes;
+    - multi-select and box select;
+    - rulers and click-cycling on the canvas;
+    - the tree's filter box;
+    - "Make local" and "Save branch as scene";
+    - dragging a scene or texture from an Assets panel (there is no Assets panel yet);
+    - gizmos and collision shape editing (3e).
+  - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
+    builds print one summary warning.
+- **Step 3d, part 3: instances in the tree (done 2026-11-26):**
+  - Under an instance, its scene's nodes are listed greyed, folded at first, through nested
+    instances (a map's coins and their sprites): `instance_insides.h`. Each row's path is the
+    one `SceneDocument::selectedInner` uses, so a click selects what a click on the canvas
+    would. These rows can't be renamed, moved or deleted: that belongs to their own scene.
+  - A button at the end of an instance's row, and "Open NAME" in its menu, opens the instanced
+    scene in a tab. A map's scene has no file to open; it comes from `maps/`, edited in Tiled.
+  - A selection made on the canvas unfolds the rows above it and scrolls to it.
+  - A NodePath inside an instance offers that instance's nodes, as paths from the node.
+  - The insides are read again when this scene changes. An edit to the instanced scene in
+    another tab shows once this scene changes or is reopened, the same rule as the preview.
 - **Step 3d, part 2: the inspector (done 2026-11-26):** `editor/panels/inspector_panel` and
   `property_editor`, driven by the `TypeCatalog`:
   - Properties grouped by the class that declares them, base first (Godot's order); the game's

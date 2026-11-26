@@ -1,5 +1,6 @@
 #include "editor/panels/inspector_panel.h"
 
+#include "editor/document/instance_insides.h"
 #include "editor/document/node_values.h"
 #include "editor/document/set_properties_command.h"
 #include "editor/panels/panel_focus.h"
@@ -143,13 +144,37 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
                            doc->nodeName(doc->selected).c_str());
     ImGui::Separator();
 
-    // NodePath choices: this scene's own nodes, as paths from this one.
+    // NodePath choices, as paths from this node: this scene's own nodes; for a node
+    // inside an instance, the nodes of that instance (what its scene can name).
     InspectorChoices choices = baseChoices;
     if (doc->selectedInner.empty())
         for (int i = 0; i < doc->nodeCount(); i++)
+        {
             if (i != doc->selected)
                 choices.nodes.push_back(
                     {i == 0 ? doc->nodeName(0) : doc->nodePath(i), relativePath(path, doc->nodePath(i))});
+        }
+    else
+    {
+        const OrderedJson &owner = doc->node(doc->selected);
+        const std::string instance = owner.value("instance", std::string());
+        choices.nodes.push_back({doc->nodeName(doc->selected), relativePath(doc->selectedInner, "")});
+        std::vector<const InstanceInside *> todo;
+        const std::vector<InstanceInside> insides = instanceInsides(instance, sources);
+        for (const InstanceInside &i : insides)
+            todo.push_back(&i);
+        while (!todo.empty())
+        {
+            const InstanceInside *i = todo.back();
+            todo.pop_back();
+            if (i->path != doc->selectedInner)
+                choices.nodes.push_back({i->path, relativePath(doc->selectedInner, i->path)});
+            for (const InstanceInside &c : i->children)
+                todo.push_back(&c);
+        }
+        std::sort(choices.nodes.begin() + 1, choices.nodes.end(),
+                  [](const auto &a, const auto &b) { return a.first < b.first; });
+    }
 
     std::set<std::string> known;
     auto table = [&](const std::vector<const CatalogMember *> &members) {
