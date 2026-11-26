@@ -41,6 +41,7 @@ const PhysicsHit &RayCast2D::result()
 }
 
 bool RayCast2D::isColliding() { return bool(result()); }
-CollisionObject2D *RayCast2D::collider() { return result().collider; }
+Node2D *RayCast2D::collider() { return result().collider; }
+MapCell RayCast2D::colliderMapCell() { return result().mapCell; }
 Vector2 RayCast2D::collisionPoint() { return result().point; }
 Vector2 RayCast2D::collisionNormal() { return result().normal; }

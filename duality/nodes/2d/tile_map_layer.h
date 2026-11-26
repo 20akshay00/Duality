@@ -14,6 +14,12 @@
 //
 // Its tile set's image is in the image tile pool of each screen in `screens` while
 // the layer is in the tree (shared with every other user of that image).
+//
+// Collision (13d): the tiles' collision shapes (from Tiled's tile collision editor)
+// block bodies whose mask includes `collisionLayer`, while `collisionEnabled`. The
+// layer is one object in the PhysicsServer, but a moving body tests only the cells
+// under its path. A hit's collider is the layer, with the cell (KinematicCollision2D::
+// mapCell). Areas don't detect tiles (yet).
 
 #pragma once
 
@@ -33,6 +39,8 @@ class TileMapLayer : public Node2D
 
 public:
     ImageLayer layer = ImageLayer::Back;
+    bool collisionEnabled = true;
+    int collisionLayer = 1; // the physics layers its tiles are on (bits)
 
     TileMapLayer() = default;
     ~TileMapLayer() override { releaseImage(); }
@@ -62,8 +70,8 @@ private:
     void releaseImage();
 
 protected:
-    void engineEnterTree() override { acquireImage(); }
-    void engineExitTree() override { releaseImage(); }
+    void engineEnterTree() override;
+    void engineExitTree() override;
 
 private:
     const TileMapData *map_ = nullptr;

@@ -58,7 +58,9 @@ engine: what duality's bodies do, the one geometric primitive under them, and ho
 <code>PhysicsServer</code> answers questions about shapes. Phase 12; tested by the <code>bricks</code> example.</p>
 <div class="banner"><b>Status: built 2026-11-25</b> (phase 12): <code>StaticBody2D</code>, <code>CharacterBody2D</code>,
 <code>RayCast2D</code>, raycasts and shape casts on the <code>PhysicsServer</code>, Area2D's body signals; the
-Bricks example on DS and PC. Not planned: <code>RigidBody2D</code>. Later: rotated shapes, tile-map collision.</div>
+Bricks example on DS and PC. Not planned: <code>RigidBody2D</code>. <b>13d, built 2026-11-26:</b> convex shapes
+(rotated rectangles, polygons, capsules), one-way shapes, tile collision, <code>floorStopOnSlope</code> and
+<code>floorSnapLength</code> (section 9).</div>
 <nav class="toc">
   <a href="#kinds">1. Bodies, not a physics engine</a>
   <a href="#idea">2. One question, one primitive</a>
@@ -68,6 +70,7 @@ Bricks example on DS and PC. Not planned: <code>RigidBody2D</code>. Later: rotat
   <a href="#server">6. The PhysicsServer and RayCast2D</a>
   <a href="#bricks">7. Bricks</a>
   <a href="#limits">8. Limits and costs</a>
+  <a href="#convex">9. Convex shapes, one-way, tiles (13d)</a>
 </nav>
 
 <h2 id="kinds">1. Bodies, not a physics engine</h2>
@@ -217,17 +220,54 @@ for (int bounces = 0; bounces &lt; 3 &amp;&amp; motion != Vector2{}; bounces++)
 
 <h2 id="limits">8. Limits and costs</h2>
 <ul>
-<li>Shapes: circles and axis-aligned rectangles, whose rotation is ignored (as in the overlap pass), and world
-  boundaries (section 4b), which rotation turns. Rotated rectangles would need another primitive (separating axes);
-  they wait for a game that needs them.</li>
+<li>Shapes: circles, rectangles, capsules and convex polygons of up to 8 points, all turned by the node's rotation
+  (section 9), and world boundaries (section 4b). Polygons are set in code (<code>setPolygon</code>); scene files can't
+  list points yet.</li>
 <li>One motion under 512 px, radii under 256 px (asserted); corner contacts exact to about 1/64 px.</li>
 <li>No pushing: a moving body stops at another, it doesn't shove it. No RigidBody2D.</li>
-<li>Collisions with tile maps will be a separate, faster path (a grid lookup) when <code>TileMap</code> exists.</li>
+<li>Tile maps: only the cells under a move's bounding box are tested (section 9). Areas don't detect tiles yet.</li>
 </ul>
 <p class="small">Tests for boundaries: <code>tests/nodes/2d/test_world_boundary.cpp</code>.
 Code: <code>core/math/sweep.*</code>, <code>nodes/tree/physics_server.*</code>,
 <code>nodes/2d/physics_body2d.*</code>, <code>nodes/2d/ray_cast2d.*</code>; tests in <code>tests/core/test_sweep.cpp</code>
 and <code>tests/nodes/2d/test_physics.cpp</code>. Architecture: <a href="architecture.md">architecture.md</a>, "Phase 12".</p>
+
+<h2 id="convex">9. Convex shapes, one-way, tiles (13d)</h2>
+<p><b>One general shape.</b> Every shape but the world boundary is now a <b>convex polygon grown by a radius</b>: a circle
+is 1 point and a radius, a capsule 2 points and a radius, a rectangle 4 points (so it can turn), a slope 3. The rounded
+box of section 4 is the special case kept as the fast path (unrotated rectangles and circles).</p>
+<p><b>The same question.</b> Moving shape A against shape B is still moving A's centre against B grown by A: the
+<b>Minkowski sum</b> of B's points and A's points (relative to A's centre, negated), radii added. For two convex
+polygons the sum is a convex polygon of at most n<sub>A</sub> + n<sub>B</sub> points, made by merging their edges in
+order of direction (<code>minkowskiSum</code>). Then the point is swept against the sum grown by the radius
+(<code>sweepPointPolygon</code>):</p>
+<ol>
+<li><b>Clip the path to every face</b> pushed out by the radius (the Cyrus-Beck method; for a box these are its
+  slabs): the latest entry is the contact, with that face's normal. Times are kept as exact fractions.</li>
+<li>If the entry point is beyond the end of the face's edge, it is in a <b>corner</b>, which is a circle of the
+  radius: the circle sweep of section 4 finishes it.</li>
+<li><b>Starting inside</b>: blocked only moving further in, with the nearest face's (or corner's) normal and the depth.</li>
+</ol>
+<p><b>Two lessons from the platformer.</b> A box sliding along a floor of tiles must not catch on the seams between
+them: touching a face edge-on, with no motion across it, doesn't count as inside it. And the 45-degree normal can't be
+exact in fixed point (0.7071 is 2896/4096), so a slide along a slope comes out 1/4096 px "into" it, which used to stop
+the slide dead at t = 0. A motion now counts as going into a surface only beyond 1/512 px (Godot keeps a "safe margin"
+between bodies for the same reason). On a tie between two faces (a corner met exactly, as at a slope's foot) the face
+the motion runs into less wins, so a body climbs instead of stopping.</p>
+<p><b>One-way</b> (<code>oneWay</code>, Godot's <code>one_way_collision</code>): a shape blocks a motion only onto the side its
+"up" faces, from outside. A body less than 1 px inside (<code>ONE_WAY_MARGIN</code>, resting on it) is held; deeper (jumping up
+through it) passes. The sweep reports the depth for this.</p>
+<p><b>Tiles</b>: a <code>TileMapLayer</code> registers with the server; its tile set carries each tile's shapes (Tiled's
+tile collision editor; flipped cells flip them). A query computes the cells its bounding box sweeps over and tests
+only those shapes, so a level of thousands of tiles costs a few cells per move. A hit's collider is the layer, and
+<code>mapCell</code> says which cell.</p>
+<p><b>On slopes</b>, as in Godot: <code>floorStopOnSlope</code> (on) cancels a velocity that is straight down (gravity
+alone) on touching floor, so a character standing on a slope stays; <code>floorSnapLength</code> moves a body that was on
+the floor last frame down onto floor within that distance, so it follows a slope down instead of leaving it. A
+platformer keeps only one frame of gravity in its velocity while on the floor, or the speed gained running up a
+slope carries it off the top like a ramp.</p>
+<p class="small">Tests: <code>tests/core/test_sweep.cpp</code> (polygons, worked by hand),
+<code>tests/nodes/2d/test_tile_collision.cpp</code> (tiles, flips, one-way, slopes, rotated rectangles, capsules).</p>
 </main>
 
 <script>

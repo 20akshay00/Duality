@@ -14,6 +14,9 @@
 //                cell shows (TileSet::shownTile), the graphics stay as they are.
 //   custom data  named values per tile ("damage", "solid", "kind"), read through
 //                TileData (Godot's TileData.get_custom_data).
+//   collision    shapes per tile (Tiled's tile collision editor): convex polygons
+//                grown by a radius, some one-way; a TileMapLayer's tiles block
+//                bodies with them (13d; nodes/tree/physics_server.h).
 //
 // Both are found by name, like textures: scene files name a map's layers
 // ("level1/ground"), the loader looks them up.
@@ -70,15 +73,37 @@ struct TileCustomDataLayer
     const char *const *strings;  // tileCount entries (String)
 };
 
+// One collision shape of a tile, in 1/16 px from the tile's top-left corner: a convex
+// polygon of 1 to 8 points in the positive sense (core/math/sweep.h) grown by
+// `radius` (a rectangle: 4 points; a circle: 1 point and its radius).
+struct TileCollisionShape
+{
+    static constexpr int UNIT = 16; // points per pixel
+    uint8_t pointCount;
+    bool oneWay;     // blocks only from above (from below, for a tile flipped in y)
+    bool box;        // an axis-aligned rectangle (points 0 and 2 are opposite corners): the fast path
+    uint16_t radius; // 1/16 px
+    int16_t points[8][2];
+};
+
+// A tile set's optional per-tile tables (each may be empty; all must outlive it).
+struct TileSetTables
+{
+    const TileAnimation *animations = nullptr;
+    int animationCount = 0;
+    const TileCustomDataLayer *customData = nullptr;
+    int customDataCount = 0;
+    const TileCollisionShape *shapes = nullptr; // every tile's, tile by tile
+    const uint16_t *firstShape = nullptr;       // tileCount + 1 entries: tile t's are [firstShape[t], firstShape[t + 1])
+};
+
 class TileSet
 {
 public:
     // `image` is a background texture `columns` tiles wide; tiles are numbered
-    // row by row from its top-left corner. Animations and custom data are optional
-    // (and must outlive the tile set).
+    // row by row from its top-left corner.
     TileSet(const char *name, Texture &image, int tileSize, int columns, int tileCount,
-            const TileAnimation *animations = nullptr, int animationCount = 0,
-            const TileCustomDataLayer *customData = nullptr, int customDataCount = 0);
+            const TileSetTables &tables = {});
     TileSet(const TileSet &) = delete;
     TileSet &operator=(const TileSet &) = delete;
     ~TileSet();
@@ -100,26 +125,27 @@ public:
     // Animations, against a clock that counts ticks (1/60 s; the renderer's): the tile a
     // cell with `tile` shows at `clock`, and the tick at which any animated tile last
     // changed (the renderer rebuilds a layer when this does; 0 without animations).
-    bool animated() const { return animationCount_ > 0; }
-    int animationCount() const { return animationCount_; }
-    const TileAnimation &animation(int i) const { return animations_[i]; }
+    bool animated() const { return tables_.animationCount > 0; }
+    int animationCount() const { return tables_.animationCount; }
+    const TileAnimation &animation(int i) const { return tables_.animations[i]; }
     int shownTile(int tile, uint32_t clock) const;
     uint32_t lastAnimationChange(uint32_t clock) const;
 
     // Custom data layers: by name (nullptr if there is none).
     const TileCustomDataLayer *customData(uint32_t id) const;
-    int customDataCount() const { return customCount_; }
-    const TileCustomDataLayer &customDataAt(int i) const { return custom_[i]; }
+    int customDataCount() const { return tables_.customDataCount; }
+    const TileCustomDataLayer &customDataAt(int i) const { return tables_.customData[i]; }
+
+    // Collision shapes: does any tile have one, and a tile's (how many; `first` is set).
+    bool hasCollision() const { return tables_.shapes != nullptr; }
+    int collisionShapes(int tile, const TileCollisionShape *&first) const;
 
 private:
     const char *name_;
     uint32_t id_;
     Texture *image_;
     int tileSize_, columns_, tileCount_;
-    const TileAnimation *animations_;
-    int animationCount_;
-    const TileCustomDataLayer *custom_;
-    int customCount_;
+    TileSetTables tables_;
     TileSet *next_ = nullptr;
 };
 

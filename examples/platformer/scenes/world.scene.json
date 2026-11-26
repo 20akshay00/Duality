@@ -1,13 +1,13 @@
 {
-  // 13c check: maps/level1.tmj (made in Tiled) as an instance: its tile layers, and
+  // 13c / 13d check: maps/level1.tmj (made in Tiled) as an instance: its tile layers, and
   // its object layer, which places the walker and the coins (scenes of their own).
-  // D-pad: move (no physics yet); the HUD shows the tile under the walker.
+  // Left / right: run; A, B or up: jump. The HUD shows the coins and the tile underfoot.
   "nodes": [
     { "name": "world", "type": "World",
       "props": { "ground": "level/ground", "walker": "level/objects/walker", "hint": "hud/hint" } },
     { "name": "level", "instance": "level1", "parent": "." },
     { "name": "hud", "type": "CanvasLayer", "parent": "." },
     { "name": "hint", "type": "Label", "parent": "hud",
-      "props": { "text": "D-pad: move", "font": "ark10", "position": [6, 4], "color": "#ffffff" } }
+      "props": { "text": "coins: 0", "font": "ark10", "position": [6, 4], "color": "#ffffff" } }
   ]
 }

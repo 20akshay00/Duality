@@ -4,6 +4,7 @@
 
 #include "third_party/nlohmann/json.hpp"
 
+#include "duality/core/math/sweep.h"
 #include "duality/nodes/object/registry.h"
 
 #include <algorithm>
@@ -189,6 +190,95 @@ int loadTileSet(const std::string &root, const std::string &mapPath, const std::
         std::sort(out.animations.begin(), out.animations.end(),
                   [](const MapTileAnimation &a, const MapTileAnimation &b) { return a.tile < b.tile; });
     }
+
+    // Collision shapes (Tiled: a tile's "objectgroup"), tile by tile.
+    std::vector<std::vector<MapTileCollisionShape>> perTile(size_t(out.tileCount));
+    if (ts.contains("tiles") && ts["tiles"].is_array())
+        for (const json &t : ts["tiles"])
+        {
+            const int id = getInt(t, "id", -1);
+            if (id < 0 || id >= out.tileCount || !t.contains("objectgroup") || !t["objectgroup"].contains("objects"))
+                continue;
+            const json *tileOneWay = property(t, "oneWay");
+            const bool wholeTileOneWay = tileOneWay && tileOneWay->is_boolean() && tileOneWay->get<bool>();
+            for (const json &o : t["objectgroup"]["objects"])
+            {
+                const std::string at = where + ": error: tile set '" + name + "': tile " + std::to_string(id) +
+                                       "'s collision shape " + std::to_string(getInt(o, "id")) + ": ";
+                if (o.value("rotation", 0.0) != 0.0)
+                {
+                    errors.push_back(at + "rotated; draw it unrotated (a polygon can be any slope)");
+                    continue;
+                }
+                if (o.value("point", false))
+                    continue; // a marker, not a shape
+                if (o.contains("polyline"))
+                {
+                    errors.push_back(at + "a polyline; use a closed polygon");
+                    continue;
+                }
+                const double x = o.value("x", 0.0), y = o.value("y", 0.0), w = o.value("width", 0.0),
+                             h = o.value("height", 0.0);
+                auto unit = [](double v) { return int(std::lround(v * TileCollisionShape::UNIT)); };
+                MapTileCollisionShape shape;
+                const json *oneWay = property(o, "oneWay");
+                shape.oneWay = wholeTileOneWay || (oneWay && oneWay->is_boolean() && oneWay->get<bool>());
+                if (o.value("ellipse", false))
+                {
+                    if (std::fabs(w - h) > 0.01)
+                    {
+                        errors.push_back(at + "an ellipse " + std::to_string(w) + " x " + std::to_string(h) +
+                                         "; only circles (as wide as high)");
+                        continue;
+                    }
+                    shape.points.push_back({unit(x + w / 2), unit(y + h / 2)});
+                    shape.radius = unit(w / 2);
+                }
+                else
+                {
+                    std::vector<Vector2> pts;
+                    if (o.contains("polygon"))
+                        for (const json &p : o["polygon"])
+                            pts.push_back({fx12::fromRaw(unit(x + p.value("x", 0.0)) << 8),
+                                           fx12::fromRaw(unit(y + p.value("y", 0.0)) << 8)});
+                    else
+                        pts = {{fx12::fromRaw(unit(x) << 8), fx12::fromRaw(unit(y) << 8)},
+                               {fx12::fromRaw(unit(x + w) << 8), fx12::fromRaw(unit(y) << 8)},
+                               {fx12::fromRaw(unit(x + w) << 8), fx12::fromRaw(unit(y + h) << 8)},
+                               {fx12::fromRaw(unit(x) << 8), fx12::fromRaw(unit(y + h) << 8)}};
+                    if (pts.size() > size_t(MAX_POLYGON_POINTS) || pts.size() < 3)
+                    {
+                        errors.push_back(at + std::to_string(pts.size()) + " points; a shape has 3 to " +
+                                         std::to_string(MAX_POLYGON_POINTS));
+                        continue;
+                    }
+                    if (!orientPolygon(pts.data(), int(pts.size())))
+                    {
+                        errors.push_back(at + "not convex; split it into convex polygons");
+                        continue;
+                    }
+                    for (const Vector2 &p : pts)
+                        shape.points.push_back({p.x.raw() >> 8, p.y.raw() >> 8});
+                    // An axis-aligned rectangle takes the fast path.
+                    const auto &q = shape.points;
+                    shape.box = q.size() == 4 && ((q[0][0] == q[1][0] && q[1][1] == q[2][1] && q[2][0] == q[3][0] &&
+                                                   q[3][1] == q[0][1]) ||
+                                                  (q[0][1] == q[1][1] && q[1][0] == q[2][0] && q[2][1] == q[3][1] &&
+                                                   q[3][0] == q[0][0]));
+                }
+                perTile[size_t(id)].push_back(std::move(shape));
+            }
+        }
+    bool anyShape = false;
+    for (const auto &shapes : perTile)
+        anyShape = anyShape || !shapes.empty();
+    if (anyShape)
+        for (size_t k = 0; k <= perTile.size(); k++)
+        {
+            out.firstShape.push_back(int(out.collision.size()));
+            if (k < perTile.size())
+                out.collision.insert(out.collision.end(), perTile[k].begin(), perTile[k].end());
+        }
     if (errors.size() > errorsBefore)
         return -1;
     if (!withImages)
@@ -646,12 +736,36 @@ std::string mapsToCpp(const std::vector<MapTileSet> &tileSets, const std::vector
             }
             o << "};\n";
         }
+        // Collision shapes: all of them, tile by tile, and where each tile's begin.
+        if (!t.collision.empty())
+        {
+            o << "static const TileCollisionShape dlTileShapes" << id << "[] = {\n";
+            for (const MapTileCollisionShape &c : t.collision)
+            {
+                o << "    {" << c.points.size() << ", " << (c.oneWay ? "true" : "false") << ", "
+                  << (c.box ? "true" : "false") << ", " << c.radius << ", {";
+                for (const auto &p : c.points)
+                    o << "{" << p[0] << ", " << p[1] << "}, ";
+                o << "}},\n";
+            }
+            o << "};\nstatic const uint16_t dlTileFirstShape" << id << "[] = {";
+            for (int k : t.firstShape)
+                o << k << ", ";
+            o << "};\n";
+        }
         o << "static TileSet dlTileSet" << i << "(\"" << t.name << "\", dlArt" << i << ", " << t.tileSize << ", "
           << t.columns << ", " << t.tileCount;
-        if (!t.animations.empty() || !t.customData.empty())
-            o << ", " << (t.animations.empty() ? std::string("nullptr") : "dlTileAnimations" + id) << ", "
-              << t.animations.size() << ", "
-              << (t.customData.empty() ? std::string("nullptr") : "dlTileData" + id) << ", " << t.customData.size();
+        if (!t.animations.empty() || !t.customData.empty() || !t.collision.empty())
+        {
+            o << ", TileSetTables{";
+            if (!t.animations.empty())
+                o << ".animations = dlTileAnimations" << id << ", .animationCount = " << t.animations.size() << ", ";
+            if (!t.customData.empty())
+                o << ".customData = dlTileData" << id << ", .customDataCount = " << t.customData.size() << ", ";
+            if (!t.collision.empty())
+                o << ".shapes = dlTileShapes" << id << ", .firstShape = dlTileFirstShape" << id;
+            o << "}";
+        }
         o << ");\n";
     }
     int n = 0;

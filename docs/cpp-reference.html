@@ -594,6 +594,13 @@ int64_t product = int64_t(a) * b;   // widen before multiplying`,
 template <class V> V get(const uint8_t *in) { V v; std::memcpy(&v, in, sizeof v); return v; }
 const uint32_t id = get<uint32_t>(in + at);   // at need not be a multiple of 4`,
     where: ["duality/save/save.h", "duality/save/save.cpp", "duality/nodes/io/scene_loader.cpp"] },
+  { name: "Designated initializers", since: "C++20", cat: "Types and syntax",
+    summary: "Initialize a plain struct by naming its members: TileSetTables{.shapes = s, .firstShape = f}. Members left out keep their defaults; those named must come in declaration order. Used where a struct has several optional parts and a caller sets only some, instead of a constructor with a long list of positional arguments.",
+    julia: "Like keyword arguments to a constructor: TileSetTables(; shapes = s, firstShape = f).",
+    code: `struct TileSetTables { const TileAnimation *animations = nullptr; int animationCount = 0; /* ... */
+                       const TileCollisionShape *shapes = nullptr; const uint16_t *firstShape = nullptr; };
+TileSet set("tiles", image, 16, 4, 12, TileSetTables{.shapes = SHAPES, .firstShape = FIRST_SHAPE});`,
+    where: ["duality/render/tile_map.h", "duality/tools/map_converter.cpp", "tests/nodes/2d/test_tile_collision.cpp"] },
   { name: "std::optional", since: "C++17", cat: "Types and syntax",
     summary: "From <optional>: a value or nothing, without a pointer or a sentinel. std::nullopt is the nothing; `if (x)` asks whether there is a value, `*x` takes it. Used where 'not found' is a normal answer, such as looking up another scene's source by name. (PC tools only: the DS code uses pointers or result enums.)",
     julia: "Like Union{T, Nothing}: `something(x)` / `x === nothing` are has_value() / !x.",

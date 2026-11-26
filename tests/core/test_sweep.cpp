@@ -95,3 +95,134 @@ TEST(sweep_doesnt_tunnel_through_thin_walls)
     CHECK(sweepPoint({0, 0}, {300, 0}, wall, hit));
     CHECK(near(hit.t, fx12::fromRaw(4096 * 149 / 300), T));
 }
+
+// --- Convex polygons (13d) ----------------------------------------------------------------
+
+namespace {
+
+// A 45-degree slope in a 16 px tile at the origin: rising to the right, solid below
+// the line from (0, 16) to (16, 0). Listed clockwise on the screen (positive area).
+Vector2 slope[3] = {{0, 16}, {16, 0}, {16, 16}};
+constexpr fx12 R = fx12::fromRaw(2896); // 1 / sqrt(2) in fx12 (0.7071 * 4096)
+
+} // namespace
+
+TEST(polygon_orientation_and_convexity)
+{
+    Vector2 p[3] = {{0, 16}, {16, 16}, {16, 0}}; // counter-clockwise on the screen
+    CHECK(orientPolygon(p, 3) && p[0] == (Vector2{16, 0}) && p[2] == (Vector2{0, 16})); // reversed
+    Vector2 dent[4] = {{0, 0}, {16, 0}, {8, 4}, {8, 16}};
+    CHECK(!orientPolygon(dent, 4)); // not convex
+    Vector2 twice[3] = {{0, 0}, {1, 0}, {0, 0}};
+    CHECK(!orientPolygon(twice, 3));
+    Vector2 capsule[2] = {{0, 0}, {10, 0}};
+    CHECK(orientPolygon(capsule, 2));
+}
+
+TEST(minkowski_sum_of_a_slope_and_a_box)
+{
+    // The slope grown by a box of half size 4 (its corners -4..4): a pentagon.
+    Vector2 box[4] = {{-4, -4}, {4, -4}, {4, 4}, {-4, 4}};
+    CHECK(orientPolygon(box, 4));
+    Vector2 s[3] = {slope[0], slope[1], slope[2]};
+    CHECK(orientPolygon(s, 3));
+    Vector2 sum[MAX_SUM_POINTS];
+    const int n = minkowskiSum(s, 3, box, 4, sum);
+    CHECK(n == 5);
+    // Its points (in some rotation): the slope's corners pushed out by the box.
+    const Vector2 expected[5] = {{-4, 12}, {12, -4}, {20, -4}, {20, 20}, {-4, 20}};
+    int found = 0;
+    for (const Vector2 &e : expected)
+        for (int i = 0; i < n; i++)
+            found += sum[i] == e;
+    CHECK(found == 5);
+    // A point is a shift.
+    Vector2 dot[1] = {{100, 50}};
+    CHECK(minkowskiSum(s, 3, dot, 1, sum) == 3 && sum[0] == (Vector2{100, 66}));
+}
+
+TEST(sweep_lands_on_a_slope)
+{
+    Vector2 s[3] = {slope[0], slope[1], slope[2]};
+    orientPolygon(s, 3);
+    SweepHit hit;
+    // Straight down at x = 8 from y = -10: the slope's surface there is y = 8, t = 18 / 40.
+    CHECK(sweepPointPolygon({8, -10}, {0, 40}, s, 3, 0, hit));
+    CHECK(near(hit.t, fx12::fromRaw(4096 * 18 / 40), T));
+    CHECK(near(hit.normal, Vector2{-R, -R}, N));
+    // From the right at y = 4: the vertical face x = 16, normal (1, 0).
+    CHECK(sweepPointPolygon({40, 4}, {-40, 0}, s, 3, 0, hit) && hit.normal == (Vector2{1, 0}));
+    CHECK(near(hit.t, fx12::fromRaw(4096 * 24 / 40), T));
+    // Grown by a radius of 2: the surface is 2 px further out along the normal; at
+    // x = 8 it is 2 * sqrt(2) higher, y = 8 - 2.83.
+    CHECK(sweepPointPolygon({8, -10}, {0, 40}, s, 3, 2, hit));
+    CHECK(near(hit.t, fx12::fromRaw(int32_t(4096 * (18 - 2.828) / 40)), 8));
+    // Past the top corner (16, 0) from above-right, grown by 2: the corner's circle.
+    CHECK(sweepPointPolygon({17, -10}, {0, 40}, s, 3, 2, hit));
+    // Circle (16, 0) r 2: at x = 17, y = -sqrt(3) = -1.732; t = (10 - 1.732) / 40.
+    CHECK(near(hit.t, fx12::fromRaw(int32_t(4096 * (10 - 1.732) / 40)), 8));
+    CHECK(near(hit.normal, Vector2{fx12::fromRaw(2048), fx12::fromRaw(-3547)}, N)); // (0.5, -0.866)
+    // Misses: beside it, too short, moving away.
+    CHECK(!sweepPointPolygon({20, -10}, {0, 40}, s, 3, 0, hit));
+    CHECK(!sweepPointPolygon({8, -10}, {0, 10}, s, 3, 0, hit));
+    CHECK(!sweepPointPolygon({8, -10}, {0, -10}, s, 3, 0, hit));
+}
+
+TEST(sweep_slides_from_a_floor_onto_a_slope)
+{
+    // A box (half 4) sliding right along a floor at y = 16 (its centre at y = 12)
+    // meets the slope's foot exactly at a corner of the sum: the slope face wins the
+    // tie over the sum's vertical face, so the box climbs instead of stopping.
+    Vector2 box[4] = {{-4, -4}, {4, -4}, {4, 4}, {-4, 4}};
+    Vector2 s[3] = {slope[0], slope[1], slope[2]};
+    orientPolygon(box, 4);
+    orientPolygon(s, 3);
+    Vector2 negBox[4];
+    for (int i = 0; i < 4; i++)
+        negBox[i] = -box[i];
+    orientPolygon(negBox, 4);
+    Vector2 sum[MAX_SUM_POINTS];
+    const int n = minkowskiSum(s, 3, negBox, 4, sum);
+    SweepHit hit;
+    CHECK(sweepPointPolygon({-20, 12}, {32, 0}, sum, n, 0, hit));
+    CHECK(near(hit.t, fx12::fromRaw(4096 / 2), T)); // at x = -4
+    CHECK(near(hit.normal, Vector2{-R, -R}, N));
+}
+
+TEST(sweep_polygon_starting_inside_or_touching)
+{
+    Vector2 s[3] = {slope[0], slope[1], slope[2]};
+    orientPolygon(s, 3);
+    SweepHit hit;
+    // On the surface at (8, 8): blocked moving down into it, free moving along or out.
+    CHECK(sweepPointPolygon({8, 8}, {0, 4}, s, 3, 0, hit) && hit.t == 0 && near(hit.normal, Vector2{-R, -R}, N));
+    CHECK(!sweepPointPolygon({8, 8}, {4, -4}, s, 3, 0, hit));
+    CHECK(!sweepPointPolygon({8, 8}, {-4, -4}, s, 3, 0, hit));
+    // 1 px below the surface (inside): blocked, and how deep it is.
+    CHECK(sweepPointPolygon({8, 9}, {0, 4}, s, 3, 0, hit) && near(hit.depth, R, 8));
+    CHECK(!sweepPointPolygon({8, 9}, {0, 4}, s, 3, 0, hit, StartInside::Ignore));
+    // Containment: strict.
+    CHECK(polygonContains({12, 12}, s, 3, 0) && !polygonContains({8, 8}, s, 3, 0) && !polygonContains({4, 4}, s, 3, 0));
+    CHECK(polygonContains({17, 17}, s, 3, 2) && !polygonContains({18, 18}, s, 3, 2)); // the corner's circle
+}
+
+TEST(sweep_capsule)
+{
+    // A capsule from (0, 0) to (20, 0), radius 4: a point falling at x = 10 meets
+    // its side at y = -4; at x = 22 its end cap, y = -sqrt(16 - 4) = -3.46.
+    Vector2 c[2] = {{0, 0}, {20, 0}};
+    SweepHit hit;
+    CHECK(sweepPointPolygon({10, -20}, {0, 40}, c, 2, 4, hit));
+    CHECK(near(hit.t, fx12::fromRaw(4096 * 16 / 40), T) && near(hit.normal, Vector2{0, -1}, N));
+    CHECK(sweepPointPolygon({22, -20}, {0, 40}, c, 2, 4, hit));
+    CHECK(near(hit.t, fx12::fromRaw(int32_t(4096 * (20 - 3.464) / 40)), 8));
+    CHECK(!sweepPointPolygon({25, -20}, {0, 40}, c, 2, 4, hit));
+}
+
+TEST(sweep_box_slides_along_a_row_of_boxes)
+{
+    // Two boxes side by side (x 0..16 and 16..32, y 0..16); a point at y = 0 (on
+    // their top) moving right doesn't catch on the seam at x = 16.
+    SweepHit hit;
+    CHECK(!sweepPoint({4, 0}, {20, 0}, RoundedBox{{24, 8}, {8, 8}, 0}, hit));
+}

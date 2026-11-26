@@ -25,7 +25,10 @@
 //
 // Tile sets: tile animations (frame durations rounded to 1/60 s) and tile
 // properties (custom data layers, one per property name: int, bool, float, string;
-// render/tile_map.h) are kept.
+// render/tile_map.h) are kept. So are tile collision shapes (13d; Tiled's tile
+// collision editor): rectangles, convex polygons of up to 8 points, and circles
+// (ellipses as wide as high); unrotated. A shape is one-way when it has a bool
+// property "oneWay", or its tile has one (a platform to jump through).
 //
 // Object layers (13c part 3) become a Node2D each, named after the layer, with a node
 // per object: an object whose class (Tiled's "Class", "type" in the file) names a
@@ -40,6 +43,7 @@
 #include "duality/render/tile_map.h"
 #include "duality/tools/art_converter.h"
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -58,6 +62,13 @@ struct MapCustomDataLayer // a custom data layer: one value per tile
     std::vector<std::string> strings; // tileCount entries (String)
 };
 
+struct MapTileCollisionShape
+{
+    std::vector<std::array<int, 2>> points; // (x, y) in 1/16 px from the tile's corner, positive sense
+    int radius = 0;                         // 1/16 px
+    bool oneWay = false, box = false;
+};
+
 struct MapTileSet
 {
     std::string name;  // the TileSet's name; its image texture is "NAME/image"
@@ -66,6 +77,8 @@ struct MapTileSet
     int tileSize = 0, columns = 0, tileCount = 0;
     std::vector<MapTileAnimation> animations;
     std::vector<MapCustomDataLayer> customData;
+    std::vector<MapTileCollisionShape> collision; // every tile's, tile by tile
+    std::vector<int> firstShape;                  // tileCount + 1 (empty without shapes)
 };
 
 struct MapLayer

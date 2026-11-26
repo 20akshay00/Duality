@@ -22,18 +22,16 @@ TileMapData *&tileMaps()
 
 // --- TileSet -------------------------------------------------------------------------------
 
-TileSet::TileSet(const char *name, Texture &image, int tileSize, int columns, int tileCount,
-                 const TileAnimation *animations, int animationCount, const TileCustomDataLayer *customData,
-                 int customDataCount)
+TileSet::TileSet(const char *name, Texture &image, int tileSize, int columns, int tileCount, const TileSetTables &tables)
     : name_(name), id_(core::hashName(name)), image_(&image), tileSize_(tileSize), columns_(columns),
-      tileCount_(tileCount), animations_(animations), animationCount_(animationCount), custom_(customData),
-      customCount_(customDataCount)
+      tileCount_(tileCount), tables_(tables)
 {
     DL_ASSERT(tileSize == 8 || tileSize == 16 || tileSize == 32, "tile set '%s': tiles of %d px (8, 16 or 32)", name,
               tileSize);
-    for (int i = 0; i < animationCount; i++)
-        DL_ASSERT(animations[i].frameCount > 0 && animations[i].period > 0,
-                  "tile set '%s': tile %d's animation has no frames", name, int(animations[i].tile));
+    for (int i = 0; i < tables.animationCount; i++)
+        DL_ASSERT(tables.animations[i].frameCount > 0 && tables.animations[i].period > 0,
+                  "tile set '%s': tile %d's animation has no frames", name, int(tables.animations[i].tile));
+    DL_ASSERT(!tables.shapes || tables.firstShape, "tile set '%s': collision shapes without their index", name);
     next_ = tileSets();
     tileSets() = this;
 }
@@ -92,19 +90,27 @@ ShownFrame shownFrame(const TileAnimation &a, uint32_t clock)
 
 int TileSet::shownTile(int tile, uint32_t clock) const
 {
-    for (int i = 0; i < animationCount_; i++)
-        if (animations_[i].tile == tile)
-            return animations_[i].frames[shownFrame(animations_[i], clock).index].tile;
+    for (int i = 0; i < tables_.animationCount; i++)
+        if (tables_.animations[i].tile == tile)
+            return tables_.animations[i].frames[shownFrame(tables_.animations[i], clock).index].tile;
     return tile;
+}
+
+int TileSet::collisionShapes(int tile, const TileCollisionShape *&first) const
+{
+    if (!tables_.shapes || tile < 0 || tile >= tileCount_)
+        return 0;
+    first = tables_.shapes + tables_.firstShape[tile];
+    return tables_.firstShape[tile + 1] - tables_.firstShape[tile];
 }
 
 uint32_t TileSet::lastAnimationChange(uint32_t clock) const
 {
     // The latest tick at which an animation's shown frame began.
     uint32_t last = 0;
-    for (int i = 0; i < animationCount_; i++)
+    for (int i = 0; i < tables_.animationCount; i++)
     {
-        const uint32_t began = clock - shownFrame(animations_[i], clock).shownFor;
+        const uint32_t began = clock - shownFrame(tables_.animations[i], clock).shownFor;
         last = began > last ? began : last;
     }
     return last;
@@ -112,9 +118,9 @@ uint32_t TileSet::lastAnimationChange(uint32_t clock) const
 
 const TileCustomDataLayer *TileSet::customData(uint32_t id) const
 {
-    for (int i = 0; i < customCount_; i++)
-        if (custom_[i].id == id)
-            return &custom_[i];
+    for (int i = 0; i < tables_.customDataCount; i++)
+        if (tables_.customData[i].id == id)
+            return &tables_.customData[i];
     return nullptr;
 }
 

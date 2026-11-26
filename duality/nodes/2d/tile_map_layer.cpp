@@ -1,13 +1,30 @@
 #include "duality/nodes/2d/tile_map_layer.h"
 
 #include "duality/core/assert.h"
+#include "duality/nodes/tree/scene_tree.h"
 
 #include <initializer_list>
 
 DL_TYPE(TileMapLayer,
         DL_ACCESSOR(map, map, setMap),
         DL_ACCESSOR(screens, screens, setScreens),
-        DL_FIELD(layer));
+        DL_FIELD(layer),
+        DL_FIELD(collisionEnabled),
+        DL_FIELD(collisionLayer));
+
+void TileMapLayer::engineEnterTree()
+{
+    Node2D::engineEnterTree();
+    acquireImage();
+    tree()->physics().addTileLayer(*this);
+}
+
+void TileMapLayer::engineExitTree()
+{
+    tree()->physics().removeTileLayer(*this);
+    releaseImage();
+    Node2D::engineExitTree();
+}
 
 void TileMapLayer::setMap(const TileMapData *map)
 {

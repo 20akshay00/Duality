@@ -50,7 +50,7 @@ TEST(boundary_follows_rotation_and_stops_shapes)
     root.addChild(box);
     SceneTree tree;
     tree.setRoot(root);
-    CHECK(near(slope.worldShape().normal, {fx12::fromRaw(2048), fx12::fromRaw(-3547)}, 8));
+    CHECK(near(slope.worldShape().up, {fx12::fromRaw(2048), fx12::fromRaw(-3547)}, 8));
 
     // The box reaches 0.5 * 10 + 0.866 * 4 = 8.46 towards it; the gap from (0, 0) is
     // 0.866 * 50 - 8.46 = 34.84; falling 100 closes it at 86.6 a unit: t = 0.4023.
@@ -78,7 +78,7 @@ TEST(gentle_slopes_are_floors_steep_ones_walls)
             b.velocity.y += 1; // gravity
             b.moveAndSlide();
             // Never across the line (allowing rounding).
-            CHECK(halfPlaneGap(b.position, 4, {{0, 20}, ground.worldShape().normal}) > fx12::fromRaw(-64));
+            CHECK(halfPlaneGap(b.position, 4, {{0, 20}, ground.worldShape().up}) > fx12::fromRaw(-64));
         }
         CHECK(angle == DEG30 ? b.isOnFloor() && !b.isOnWall() : b.isOnWall() && !b.isOnFloor());
     }

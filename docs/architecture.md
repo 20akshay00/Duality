@@ -1319,6 +1319,30 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - Platformer: `world` instances `level1`, whose object layer places the `walker` scene
     (with the camera) and `coin` scenes (a `value` per coin from Tiled); the water animates;
     the HUD shows the `kind` of the tile under the walker. Checked on DS and PC. 283 PC tests.
+- **Built 13d** (docs/physics.html, section 9):
+  - `core/math/sweep`: convex polygons grown by a radius (1-8 points; circle, capsule,
+    polygon): `orientPolygon`, `minkowskiSum` (edge merge), `sweepPointPolygon` (Cyrus-Beck
+    clipping against the grown faces, corners as circles, exact fraction times; ties go to the
+    face the motion runs into less), `polygonContains`. `SweepHit::depth` (for one-way).
+    Touching: a face met edge-on with no motion across it isn't entered (no catching on tile
+    seams); a motion goes "into" a surface only beyond 1/512 px (the rounded 45-degree normal
+    otherwise stopped slides dead).
+  - Shapes: `Capsule` (radius, height), `Polygon` (`setPolygon`, code only), rectangles turned
+    by rotation (a 4-point outline); `oneWay` (blocks only onto the node's "up" side, from
+    outside or within `ONE_WAY_MARGIN` = 1 px). `WorldShape` carries the world outline;
+    `normal` became `up`. Overlaps of outlines: Minkowski sum + strict containment.
+  - Tiles: `TileSetTables` (animations, custom data, collision shapes: `TileCollisionShape`,
+    1/16 px, `box` fast path, `oneWay`); `TileMapLayer` `collisionEnabled` / `collisionLayer`,
+    registered with the server (`addTileLayer`); queries test the cells under the swept
+    bounding box (`cellRange`, `tileShapeInWorld`, flips applied). Hits carry `Node2D *collider`
+    and `MapCell mapCell`. The converter reads Tiled's tile collision objects (rectangles,
+    convex polygons, circles; `oneWay` on the object or its tile).
+  - `CharacterBody2D`: `floorStopOnSlope` (straight-down velocity cancelled on floor),
+    `floorSnapLength` (default 1 px); travel to a contact rounds towards zero (never ends inside).
+  - PC F2 draws outlines and tile shapes.
+  - Platformer: the walker is a `CharacterBody2D` (circle r 7, snap 4, run, variable jump),
+    coins are `Area2D`s it collects; the level has 45-degree slopes (flipped going down) and
+    one-way planks. Checked on DS and PC. 297 PC tests.
 
 ## Rules that keep a 3DS port possible
 
@@ -1364,7 +1388,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 | 13a | `zIndex` (relative), `ySortEnabled` / `ySortOrigin`, z to hardware priority | A sprite between two layers on DS and PC; sort tests. Done |
 | 13b | `Camera2D` (Both / Top / Bottom, follow, limits, smoothing, margins, offset), `CanvasLayer`, `Parallax2D` | A scrolling test scene on both screens. Done: gallery `camera` scene; 270 PC tests |
 | 13c | Tiled converter (maps to scenes), `TileMapLayer` drawing, flips, animated tiles, objects, tile queries; scene instances | A Tiled map larger than the screen, scrolled, on DS and PC. Done: layers, converter, scene instancing, objects, tile animations and custom data |
-| 13d | Convex polygon sweeps (slopes, rotated rectangles), tile collision by grid walk, one-way, stop on slope | Hand-worked tests; walking slopes and one-way platforms |
+| 13d | Convex polygon sweeps (slopes, rotated rectangles), tile collision by grid walk, one-way, stop on slope | Hand-worked tests; walking slopes and one-way platforms. Done |
 | 13e | A platformer (Tiled levels, CC0 tiles) | Played on DS and PC |
 | 10b | Custom keyboard art (Aseprite tags and slices), PC keyboard typing | A custom keyboard from a test `.aseprite`; tests on the rules |
 | 3 | Editor (after phase 4, decided 2026-11-23: a real game first shows what the editor must support) | Visual node placement and editing; both Play buttons work |

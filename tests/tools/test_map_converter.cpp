@@ -94,6 +94,15 @@ TEST(map_converts_tiles_layers_and_flips)
           set.customData[0].strings[5].empty());
     CHECK(set.customData[1].type == CustomDataType::Bool && set.customData[1].values[0] == 1 &&
           set.customData[1].values[3] == 0);
+
+    // Collision shapes (13d), in 1/16 px: tiles 0-2 a full box, the plank (tile 3)
+    // its top 6 px, one-way (its tile's oneWay property), the slope (tile 9) a triangle.
+    CHECK(set.firstShape.size() == 13 && set.collision.size() == 5);
+    CHECK(set.firstShape[0] == 0 && set.firstShape[4] == 4 && set.firstShape[9] == 4 && set.firstShape[10] == 5);
+    const MapTileCollisionShape &plank = set.collision[3], &slope = set.collision[4];
+    CHECK(set.collision[0].box && !set.collision[0].oneWay && set.collision[0].points.size() == 4);
+    CHECK(plank.box && plank.oneWay && plank.points[2] == (std::array<int, 2>{256, 96}));
+    CHECK(!slope.box && slope.points.size() == 3 && slope.points[0] == (std::array<int, 2>{0, 256}));
     CHECK(sets[0].image.name == "tiles/image");
 
     CHECK(m.name == "level" && m.layers.size() == 2);
@@ -152,8 +161,10 @@ TEST(map_converts_tiles_layers_and_flips)
     CHECK(convertMapFile(ROOT, ROOT + "/level.tmj", again, sets, errors, warnings) && sets.size() == 1);
 
     const std::string cpp = mapsToCpp(sets, {m});
-    CHECK(cpp.find("static TileSet dlTileSet0(\"tiles\", dlArt0, 16, 4, 12, dlTileAnimations0, 1, dlTileData0, 3);") !=
-          std::string::npos);
+    CHECK(cpp.find("static TileSet dlTileSet0(\"tiles\", dlArt0, 16, 4, 12, TileSetTables{.animations = "
+                   "dlTileAnimations0, .animationCount = 1, .customData = dlTileData0, .customDataCount = 3, "
+                   ".shapes = dlTileShapes0, .firstShape = dlTileFirstShape0});") != std::string::npos);
+    CHECK(cpp.find("{3, false, false, 0, {{0, 256}, {256, 0}, {256, 256}, }}") != std::string::npos); // the slope
     CHECK(cpp.find("{6, 2, 48, dlTileFrames0_0}") != std::string::npos);
     CHECK(cpp.find("{\"kind\", core::hashName(\"kind\"), CustomDataType::String, nullptr, dlTileStrings0_0}") !=
           std::string::npos);

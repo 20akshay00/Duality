@@ -93,7 +93,9 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
 - **Solid things are physics bodies** (`nodes/2d/physics_body2d.h`, docs/physics.html):
   `StaticBody2D` for walls, `CharacterBody2D` moved with `moveAndCollide` / `moveAndSlide`
   (velocity in pixels per frame); `Area2D` only detects. Queries (raycasts) go through
-  `tree()->physics()` or a `RayCast2D`. Our own fixed-point code, no physics engine.
+  `tree()->physics()` or a `RayCast2D`. Our own fixed-point code, no physics engine. Shapes
+  are convex (circle, rect, capsule, polygon, rotation applies) or a world boundary; `oneWay`
+  for platforms. TileMapLayers collide through their tile set's shapes (from Tiled).
 - **Save data is a `DL_SAVE` struct** (`save/save.h`, docs/save-data.html): a global, loaded once at
   start-up, stored at quiet moments (it blocks); results, never panics, when there's no SD card.
 - **Animate with tweens** (`nodes/tree/tween.h`, Godot's API: `createTween().tweenProperty(node,

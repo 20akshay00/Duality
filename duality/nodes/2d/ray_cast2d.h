@@ -25,7 +25,8 @@ public:
     bool excludeParent = true; // ignore the collision object it is attached to
 
     bool isColliding();
-    CollisionObject2D *collider();
+    Node2D *collider();   // a CollisionObject2D or a TileMapLayer
+    MapCell colliderMapCell(); // the tile's cell, when the collider is a TileMapLayer
     Vector2 collisionPoint();  // world pixels
     Vector2 collisionNormal();
     void forceRaycastUpdate();

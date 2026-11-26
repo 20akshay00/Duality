@@ -106,68 +106,87 @@ void drawOverlay(uint32_t *top)
         DisplayEmulator::drawText(top, 0, 0, (" " + notice + " ").c_str(), WHITE, GREEN);
 }
 
-// F2: collision shapes over the game, in screen pixels (PC only, like the overlay).
+// F2: collision shapes over the game, in screen pixels (PC only, like the overlay):
+// every collision object, and the tile collision shapes of tile map layers.
 void drawShapes(uint32_t *screens[2])
 {
-    constexpr uint32_t CLEAR_COLOUR = 0xFF40E070u, OVERLAP_COLOUR = 0xFFFFE040u;
+    constexpr uint32_t CLEAR_COLOUR = 0xFF40E070u, OVERLAP_COLOUR = 0xFFFFE040u, TILE_COLOUR = 0xFF40C0FFu;
     const PhysicsServer &world = app::tree().physics();
-    for (const CollisionObject2D *o = world.first(); o; o = o->nextInWorld())
+    for (int s = 0; s < 2; s++)
     {
-        const CollisionObject2D::WorldShape &w = o->worldShape();
-        uint32_t colour = world.isOverlapping(*o) ? OVERLAP_COLOUR : CLEAR_COLOUR;
-        int cx = w.centre.x.raw() >> 12, cy = w.centre.y.raw() >> 12;
-        for (int s = 0; s < 2; s++)
-        {
-            // The screen's view: its camera's, or the fixed layout's.
-            const Camera2D *camera = app::tree().cameraFor(Screen(s));
-            const Vector2 origin = camera ? camera->viewOrigin(Screen(s), LAYOUT) : Vector2{0, LAYOUT.worldTop[s]};
-            const int left = origin.x.roundToInt(), top = origin.y.roundToInt();
-            auto plot = [&](int x, int y) {
-                x -= left;
-                y -= top;
-                if (x >= 0 && x < SCREEN_W && y >= 0 && y < SCREEN_H)
-                    screens[s][y * SCREEN_W + x] = colour;
-            };
-            if (o->shape == CollisionShape::Circle)
+        // The screen's view: its camera's, or the fixed layout's.
+        const Camera2D *camera = app::tree().cameraFor(Screen(s));
+        const Vector2 origin = camera ? camera->viewOrigin(Screen(s), LAYOUT) : Vector2{0, LAYOUT.worldTop[s]};
+        const int left = origin.x.roundToInt(), top = origin.y.roundToInt();
+        uint32_t colour = CLEAR_COLOUR;
+        auto plot = [&](int x, int y) {
+            x -= left;
+            y -= top;
+            if (x >= 0 && x < SCREEN_W && y >= 0 && y < SCREEN_H)
+                screens[s][y * SCREEN_W + x] = colour;
+        };
+        auto circle = [&](int cx, int cy, int r) {
+            // Midpoint circle: one octant computed, mirrored eight ways.
+            int x = r, y = 0, err = 1 - r;
+            while (x >= y)
             {
-                // Midpoint circle: one octant computed, mirrored eight ways.
-                int r = w.radius.raw() >> 12, x = r, y = 0, err = 1 - r;
-                while (x >= y)
-                {
-                    for (int sx : {-1, 1})
-                        for (int sy : {-1, 1})
-                        {
-                            plot(cx + sx * x, cy + sy * y);
-                            plot(cx + sx * y, cy + sy * x);
-                        }
-                    y++;
-                    err += err < 0 ? 2 * y + 1 : 2 * (y - --x) + 1;
-                }
+                for (int sx : {-1, 1})
+                    for (int sy : {-1, 1})
+                    {
+                        plot(cx + sx * x, cy + sy * y);
+                        plot(cx + sx * y, cy + sy * x);
+                    }
+                y++;
+                err += err < 0 ? 2 * y + 1 : 2 * (y - --x) + 1;
             }
-            else if (o->shape == CollisionShape::WorldBoundary)
+        };
+        auto line = [&](Vector2 a, Vector2 b) {
+            const int x0 = a.x.roundToInt(), y0 = a.y.roundToInt(), x1 = b.x.roundToInt(), y1 = b.y.roundToInt();
+            const int steps = std::max(std::abs(x1 - x0), std::abs(y1 - y0));
+            for (int k = 0; k <= steps; k++)
+                plot(x0 + (steps ? (x1 - x0) * k / steps : 0), y0 + (steps ? (y1 - y0) * k / steps : 0));
+        };
+        // A convex outline grown by a radius: its edges (pushed out by the radius
+        // for capsules: drawn as the edges and a circle at each point).
+        auto outline = [&](const Vector2 *points, int count, fx12 radius) {
+            if (count == 1)
+                return circle(points[0].x.roundToInt(), points[0].y.roundToInt(), radius.roundToInt());
+            for (int i = 0; i < count; i++)
+                line(points[i], points[(i + 1) % count]);
+            if (radius > 0)
+                for (int i = 0; i < count; i++)
+                    circle(points[i].x.roundToInt(), points[i].y.roundToInt(), radius.roundToInt());
+        };
+
+        for (const CollisionObject2D *o = world.first(); o; o = o->nextInWorld())
+        {
+            const CollisionObject2D::WorldShape &w = o->worldShape();
+            colour = world.isOverlapping(*o) ? OVERLAP_COLOUR : CLEAR_COLOUR;
+            const int cx = w.centre.x.raw() >> 12, cy = w.centre.y.raw() >> 12;
+            if (o->shape == CollisionShape::WorldBoundary)
             {
                 // The line across the screens, and a short tick along its normal.
-                const fx12 nx = w.normal.x, ny = w.normal.y;
+                const fx12 nx = w.up.x, ny = w.up.y;
                 for (int k = -600; k <= 600; k++)
                     plot(cx + (fx12(k) * -ny).roundToInt(), cy + (fx12(k) * nx).roundToInt());
                 for (int k = 1; k <= 8; k++)
                     plot(cx + (fx12(k) * nx).roundToInt(), cy + (fx12(k) * ny).roundToInt());
+                continue;
             }
-            else
-            {
-                int hw = w.half.x.raw() >> 12, hh = w.half.y.raw() >> 12;
-                for (int x = cx - hw; x < cx + hw; x++)
-                {
-                    plot(x, cy - hh);
-                    plot(x, cy + hh - 1);
-                }
-                for (int y = cy - hh; y < cy + hh; y++)
-                {
-                    plot(cx - hw, y);
-                    plot(cx + hw - 1, y);
-                }
-            }
+            Vector2 points[MAX_POLYGON_POINTS];
+            fx12 radius;
+            const int n = CollisionObject2D::outline(w, o->shape, points, radius);
+            if (o->shape == CollisionShape::Rect && !w.pointCount)
+                for (Vector2 &p : points) // edges on the last pixel inside, as before
+                    p = {p.x > w.centre.x ? p.x - 1 : p.x, p.y > w.centre.y ? p.y - 1 : p.y};
+            outline(points, n, radius);
         }
+
+        // Tile collision shapes in view.
+        colour = TILE_COLOUR;
+        for (int i = 0; i < world.tileLayerCount(); i++)
+            world.forEachTileShape(*world.tileLayer(i), origin, Vector2{SCREEN_W, SCREEN_H},
+                                   [&](const Vector2 *points, int count, fx12 radius) { outline(points, count, radius); });
     }
 }
 

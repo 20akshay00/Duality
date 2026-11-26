@@ -170,7 +170,8 @@ const int32_t SOLID[] = {1, 0};
 const TileCustomDataLayer CUSTOM[] = {{"damage", core::hashName("damage"), CustomDataType::Int, DAMAGE, nullptr},
                                  {"kind", core::hashName("kind"), CustomDataType::String, nullptr, KIND},
                                  {"solid", core::hashName("solid"), CustomDataType::Bool, SOLID, nullptr}};
-TileSet animatedSet("test/animated", tsImage, 16, 2, 2, ANIMATIONS, 1, CUSTOM, 3);
+TileSet animatedSet("test/animated", tsImage, 16, 2, 2,
+                    TileSetTables{.animations = ANIMATIONS, .animationCount = 1, .customData = CUSTOM, .customDataCount = 3});
 const uint16_t ONE_CELL[] = {make(0), make(1)};
 TileMapData animatedMap("test/animated_map", animatedSet, 2, 1, ONE_CELL);
 

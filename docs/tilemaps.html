@@ -62,7 +62,9 @@ Camera2D, CanvasLayer, Parallax2D; the gallery's <code>camera</code> scene, on D
 2026-11-26: <code>TileSet</code>, <code>TileMapData</code>, <code>TileMapLayer</code>, the Tiled converter (maps become scenes);
 <code>examples/platformer</code> scrolls a Tiled level on DS and PC. 13c part 3 built 2026-11-26: animated tiles,
 tile custom data (<code>TileData</code>), object layers as nodes and scene instances (scene instancing:
-<a href="scenes.html#instances">scenes.html, section 8</a>). Next: 13d (collision with tiles).</div>
+<a href="scenes.html#instances">scenes.html, section 8</a>). 13d built 2026-11-26: convex shapes, tile collision,
+one-way, slopes (<a href="physics.html#convex">physics.html, section 9</a>); the platformer's walker runs and jumps
+over slopes and planks on DS and PC. Next: 13e (the platformer as a game).</div>
 <nav class="toc">
   <a href="#hw">1. The hardware's layers</a>
   <a href="#z">2. Z-index and y-sort</a>
@@ -174,7 +176,11 @@ rectangles</b> (a rotated rectangle is a convex polygon), so they come off the T
 <code>oneWay</code> on blocks only a motion that arrives against its surface from outside (Godot's
 <code>one_way_collision</code>). Bodies starting inside it pass through.</p>
 <p><b>Stopping on slopes</b>: <code>CharacterBody2D.floorStopOnSlope</code> (Godot's default, on): standing still on a slope, gravity
-doesn't slide the body down it.</p>
+doesn't slide the body down it. <code>floorSnapLength</code> keeps it on a slope going down.</p>
+<p><b>As built (13d):</b> shapes come from Tiled's tile collision editor: rectangles, convex polygons (up to 8 points)
+and circles, unrotated; a shape is one-way with a bool property <code>oneWay</code>, or when its tile has one. The
+"grid walk" is the range of cells under the moving shape's bounding box (enough for per-frame moves; a long
+raycast walks more cells than a line through the grid would). Areas don't detect tiles yet.</p>
 
 <h2 id="steps">6. Steps</h2>
 <table>
@@ -182,7 +188,7 @@ doesn't slide the body down it.</p>
 <tr><td>13a</td><td><code>zIndex</code> (relative), <code>ySortEnabled</code> / <code>ySortOrigin</code>, z to hardware priority; image layers at priorities 1 and 2</td><td>Tests on the sort; a sprite between two Background2Ds on DS and PC</td></tr>
 <tr><td>13b</td><td><code>Camera2D</code> (screens, follow, limits, smoothing, drag margins, offset), <code>CanvasLayer</code>, <code>Parallax2D</code></td><td>Tests on the camera maths; a scrolling test scene on both screens</td></tr>
 <tr><td>13c</td><td>Tiled converter (maps to scenes, tile sets to tiles), <code>TileMapLayer</code> drawing, flips, animated tiles, object layers, tile queries; scene instancing</td><td>A Tiled map on DS and PC, larger than the screen, scrolled by a camera; its objects placed; its water animating (done)</td></tr>
-<tr><td>13d</td><td>Convex polygons in the sweep (slopes, rotated rectangles), tile collision by grid walk, one-way, stop on slope</td><td>Hand-worked tests; a body walking up and down slopes and through one-way platforms</td></tr>
+<tr><td>13d</td><td>Convex polygons in the sweep (slopes, rotated rectangles), tile collision by grid walk, one-way, stop on slope</td><td>Hand-worked tests; a body walking up and down slopes and through one-way platforms (done)</td></tr>
 <tr><td>13e</td><td>A platformer: a few levels made in Tiled, CC0 tiles (Kenney's 16x16 packs, or the user's art)</td><td>Played on DS and PC</td></tr>
 </table>
 <p class="small">Open for later (not phase 13): navigation on tile grids (Godot's <code>AStarGrid2D</code>), text in the world

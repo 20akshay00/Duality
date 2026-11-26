@@ -1,7 +1,9 @@
 {
   // The player, placed by the map (an object of class "walker"), with the camera.
+  // A CharacterBody2D with a round shape: rolls over tile seams and onto slopes.
   "nodes": [
-    { "name": "walker", "type": "Walker" },
+    { "name": "walker", "type": "Walker",
+      "props": { "shape": "Circle", "radius": 7, "floorSnapLength": 4 } },
     { "name": "sprite", "type": "Sprite2D", "parent": ".",
       "props": { "texture": "player", "screens": "Both", "zIndex": 2 } },
     { "name": "camera", "type": "Camera2D", "parent": ".",

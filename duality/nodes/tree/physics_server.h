@@ -14,12 +14,17 @@
 // moving in a straight line: what CharacterBody2D::moveAndCollide uses). They see
 // every object where the last overlap pass left it, except bodies moved by
 // moveAndCollide since, which are seen where they are now. Only PhysicsBody2Ds
-// block a moving shape; a ray hits bodies, and areas if asked. Rotation is
-// ignored, as in the overlap pass.
+// and tile map layers' tiles block a moving shape; a ray hits them, and areas if
+// asked. One-way shapes block only motions onto their open side (area2d.h).
+//
+// Tile map layers (13d) are registered too: their tiles' collision shapes are tested
+// only in the cells under a query's path (the cells the moving shape's bounding box
+// sweeps over), so a level of thousands of tiles costs a few cells per move.
 
 #pragma once
 
 #include "duality/nodes/2d/area2d.h"
+#include "duality/nodes/2d/tile_map_layer.h"
 
 #include <cstdint>
 
@@ -32,11 +37,24 @@
 // is destroyed at the frame's end, not before).
 struct PhysicsHit
 {
-    CollisionObject2D *collider = nullptr;
+    Node2D *collider = nullptr; // a CollisionObject2D, or a TileMapLayer
+    MapCell mapCell;            // the tile's cell, when the collider is a TileMapLayer
     fx12 t;      // the fraction of the ray or motion before contact (0..1)
     Vector2 point;  // ray: where it touched; castShape: the moving shape's centre then
     Vector2 normal; // the surface's outward unit normal there
     explicit operator bool() const { return collider != nullptr; }
+};
+
+// One tile collision shape where it is in the world (a cell's tile, flipped as the
+// cell is): a convex polygon grown by a radius.
+struct TileShapeInWorld
+{
+    Vector2 points[MAX_POLYGON_POINTS];
+    int count = 0;
+    fx12 radius;
+    bool box = false; // an axis-aligned rectangle: points 0 and 2 are opposite corners
+    bool oneWay = false;
+    Vector2 up;       // a one-way shape's open side
 };
 
 struct RayQuery
@@ -58,6 +76,38 @@ public:
     // a motion that goes further into it, so a body can slide along or leave one.
     PhysicsHit castShape(const CollisionObject2D::WorldShape &shape, CollisionShape kind, Vector2 motion, int mask,
                          const CollisionObject2D *exclude) const;
+
+    static constexpr int MAX_TILE_LAYERS = 16;
+    void addTileLayer(TileMapLayer &layer);
+    void removeTileLayer(TileMapLayer &layer);
+    int tileLayerCount() const { return tileLayerCount_; }
+    const TileMapLayer *tileLayer(int i) const { return tileLayers_[i]; }
+
+    // Every tile collision shape of `layer` in cells overlapping the world box from
+    // `lo` of size `size` (in pixels): f(points, count, radius). (The PC host's F2.)
+    template <class F>
+    void forEachTileShape(const TileMapLayer &layer, Vector2 lo, Vector2 size, F f) const
+    {
+        int x0, y0, x1, y1;
+        if (!cellRange(layer, lo, lo + size, x0, y0, x1, y1))
+            return;
+        for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+            {
+                const TileCollisionShape *shapes;
+                const int n = tileShapes(layer, {x, y}, shapes);
+                for (int k = 0; k < n; k++)
+                {
+                    const TileShapeInWorld w = tileShapeInWorld(layer, {x, y}, shapes[k]);
+                    f(w.points, w.count, w.radius);
+                }
+            }
+    }
+    // The cells of `layer` that the world box lo..hi overlaps (false: none).
+    static bool cellRange(const TileMapLayer &layer, Vector2 lo, Vector2 hi, int &x0, int &y0, int &x1, int &y1);
+    // A cell's collision shapes (how many; `first` is set), if the layer collides.
+    static int tileShapes(const TileMapLayer &layer, MapCell cell, const TileCollisionShape *&first);
+    static TileShapeInWorld tileShapeInWorld(const TileMapLayer &layer, MapCell cell, const TileCollisionShape &shape);
 
     void add(CollisionObject2D &object);
     // Tells the objects that detected it (unless `notify` is false: used when the
@@ -90,4 +140,11 @@ private:
     int count_ = 0;
     uint32_t step_ = 0;
     OverlapPair scratch_[DL_OVERLAPS], began_[DL_OVERLAPS], ended_[DL_OVERLAPS]; // used inside update()
+    TileMapLayer *tileLayers_[MAX_TILE_LAYERS] = {};
+    int tileLayerCount_ = 0;
+
+    // The tiles' nearest hit for a point (mover nullptr) or a shape moving from
+    // `from` by `motion`, its bounding half size `extent`; improves `best`.
+    void sweepTiles(Vector2 from, Vector2 motion, Vector2 extent, const CollisionObject2D::WorldShape *mover,
+                    CollisionShape moverKind, int mask, StartInside start, PhysicsHit &best) const;
 };

@@ -159,40 +159,140 @@ namespace {
 
 using WorldShape = CollisionObject2D::WorldShape;
 
-// The target grown by the moving shape (sweep.h): the moving shape's centre then
-// touches it exactly when the shapes touch. A ray is a moving point.
-RoundedBox grow(const WorldShape &target, CollisionShape targetKind, const WorldShape *mover, CollisionShape moverKind)
+// What a query sweeps against, as sweep.h knows it: an axis-aligned rounded box
+// (circles and unrotated rectangles: the fast path), or a convex polygon grown by a
+// radius; and whether it is one-way.
+struct SweepTarget
 {
-    RoundedBox box{target.centre, {}, 0};
-    if (targetKind == CollisionShape::Rect)
-        box.half = target.half;
-    else
-        box.radius = target.radius;
-    if (!mover)
-        return box;
-    if (moverKind == CollisionShape::Rect)
-        box.half += mover->half;
-    else
-        box.radius += mover->radius;
-    return box;
+    bool box = true;
+    RoundedBox rounded;                       // box
+    Vector2 points[MAX_POLYGON_POINTS];       // polygon
+    int count = 0;
+    fx12 radius;
+    bool oneWay = false;
+    Vector2 up;
+};
+
+SweepTarget targetOf(const WorldShape &w, CollisionShape kind)
+{
+    SweepTarget t;
+    t.oneWay = w.oneWay;
+    t.up = w.up;
+    if (w.pointCount)
+    {
+        t.box = false;
+        t.count = CollisionObject2D::outline(w, kind, t.points, t.radius);
+        return t;
+    }
+    t.rounded = {w.centre, kind == CollisionShape::Rect ? w.half : Vector2{}, kind == CollisionShape::Rect ? fx12(0) : w.radius};
+    return t;
 }
 
-// Half the extent of a shape's bounding box.
-// Sweep against one object: a rounded box, or a world boundary.
+SweepTarget targetOf(const TileShapeInWorld &s)
+{
+    SweepTarget t;
+    t.oneWay = s.oneWay;
+    t.up = s.up;
+    if (s.box)
+    {
+        const Vector2 a = s.points[0], c = s.points[2];
+        t.rounded = {(a + c) / 2, {abs(c.x - a.x) / 2, abs(c.y - a.y) / 2}, s.radius};
+        return t;
+    }
+    if (s.count == 1)
+    {
+        t.rounded = {s.points[0], {}, s.radius};
+        return t;
+    }
+    t.box = false;
+    t.count = s.count;
+    t.radius = s.radius;
+    for (int i = 0; i < s.count; i++)
+        t.points[i] = s.points[i];
+    return t;
+}
+
+// A one-way shape blocks a motion onto its open side, from outside (or from less
+// than ONE_WAY_MARGIN inside: a body resting on it).
+bool oneWayBlocks(const SweepHit &hit, Vector2 motion, Vector2 up)
+{
+    return hit.normal.dot(up) > 0 && motion.dot(up) < 0 &&
+           (hit.t > 0 || hit.depth <= CollisionObject2D::ONE_WAY_MARGIN);
+}
+
+// The target grown by the moving shape (sweep.h): the moving shape's centre then
+// touches it exactly when the shapes touch. A ray is a moving point.
+bool sweepTarget(Vector2 from, Vector2 motion, const SweepTarget &target, const WorldShape *mover,
+                 CollisionShape moverKind, SweepHit &hit, StartInside start)
+{
+    bool touched;
+    if (target.box && (!mover || !mover->pointCount))
+    {
+        RoundedBox grown = target.rounded;
+        if (mover && moverKind == CollisionShape::Rect)
+            grown.half += mover->half;
+        else if (mover)
+            grown.radius += mover->radius;
+        touched = sweepPoint(from, motion, grown, hit, start);
+    }
+    else
+    {
+        // The general case: the target's polygon plus the mover's, negated, around
+        // the mover's centre (sweep.h).
+        Vector2 targetPoints[MAX_POLYGON_POINTS], moverPoints[MAX_POLYGON_POINTS], sum[MAX_SUM_POINTS];
+        int nt;
+        fx12 rt;
+        if (target.box)
+        {
+            const RoundedBox &b = target.rounded;
+            rt = b.radius;
+            if (b.half == Vector2{})
+            {
+                targetPoints[0] = b.centre;
+                nt = 1;
+            }
+            else
+            {
+                targetPoints[0] = b.centre + Vector2{-b.half.x, -b.half.y};
+                targetPoints[1] = b.centre + Vector2{b.half.x, -b.half.y};
+                targetPoints[2] = b.centre + Vector2{b.half.x, b.half.y};
+                targetPoints[3] = b.centre + Vector2{-b.half.x, b.half.y};
+                nt = 4;
+            }
+        }
+        else
+        {
+            nt = target.count;
+            rt = target.radius;
+            for (int i = 0; i < nt; i++)
+                targetPoints[i] = target.points[i];
+        }
+        int nm = 1;
+        fx12 rm;
+        moverPoints[0] = {};
+        if (mover)
+        {
+            nm = CollisionObject2D::outline(*mover, moverKind, moverPoints, rm);
+            for (int i = 0; i < nm; i++)
+                moverPoints[i] = mover->centre - moverPoints[i];
+        }
+        const int n = minkowskiSum(targetPoints, nt, moverPoints, nm, sum);
+        touched = sweepPointPolygon(from, motion, sum, n, rt + rm, hit, start);
+    }
+    return touched && (!target.oneWay || oneWayBlocks(hit, motion, target.up));
+}
+
+// Sweep against one object: a convex shape, or a world boundary.
 bool sweepAgainst(Vector2 from, Vector2 motion, const WorldShape &target, CollisionShape targetKind,
                   const WorldShape *mover, CollisionShape moverKind, SweepHit &hit, StartInside start)
 {
     if (targetKind == CollisionShape::WorldBoundary)
     {
-        const fx12 reach = mover ? CollisionObject2D::extentAlong(*mover, moverKind, target.normal) : fx12(0);
-        return sweepHalfPlane(from, motion, reach, {target.centre, target.normal}, hit, start);
+        const fx12 reach = mover ? CollisionObject2D::extentAlong(*mover, moverKind, target.up) : fx12(0);
+        return sweepHalfPlane(from, motion, reach, {target.centre, target.up}, hit, start) &&
+               (!target.oneWay || oneWayBlocks(hit, motion, target.up));
     }
-    return sweepPoint(from, motion, grow(target, targetKind, mover, moverKind), hit, start);
-}
-
-Vector2 extent(const WorldShape &w, CollisionShape kind)
-{
-    return kind == CollisionShape::Rect ? w.half : Vector2{w.radius, w.radius};
+    return sweepTarget(from, motion, targetOf(target, targetKind), mover, moverKind, hit, start);
 }
 
 // Can a box moving from `from` by `motion` with half extent `e` reach the target's
@@ -201,14 +301,126 @@ bool mayReach(Vector2 from, Vector2 motion, Vector2 e, const WorldShape &target,
 {
     if (kind == CollisionShape::WorldBoundary)
         return true; // infinite: no box to reject by
-    const Vector2 t = extent(target, kind);
+    const Vector2 t = CollisionObject2D::boundsHalf(target, kind);
     const fx12 x0 = std::min(from.x, from.x + motion.x) - e.x, x1 = std::max(from.x, from.x + motion.x) + e.x;
     const fx12 y0 = std::min(from.y, from.y + motion.y) - e.y, y1 = std::max(from.y, from.y + motion.y) + e.y;
     return x1 >= target.centre.x - t.x && x0 <= target.centre.x + t.x && y1 >= target.centre.y - t.y &&
            y0 <= target.centre.y + t.y;
 }
 
+int floorDiv(int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
+
 } // namespace
+
+// --- Tile map layers -------------------------------------------------------------------------
+
+void PhysicsServer::addTileLayer(TileMapLayer &layer)
+{
+    DL_ASSERT(tileLayerCount_ < MAX_TILE_LAYERS, "PhysicsServer: more than %d tile map layers", MAX_TILE_LAYERS);
+    tileLayers_[tileLayerCount_++] = &layer;
+}
+
+void PhysicsServer::removeTileLayer(TileMapLayer &layer)
+{
+    for (int i = 0; i < tileLayerCount_; i++)
+        if (tileLayers_[i] == &layer)
+        {
+            for (int k = i; k + 1 < tileLayerCount_; k++)
+                tileLayers_[k] = tileLayers_[k + 1];
+            tileLayerCount_--;
+            return;
+        }
+}
+
+bool PhysicsServer::cellRange(const TileMapLayer &layer, Vector2 lo, Vector2 hi, int &x0, int &y0, int &x1, int &y1)
+{
+    if (!layer.map())
+        return false;
+    const int size = layer.map()->tileSet().tileSize();
+    const Vector2 origin = layer.parentTransform() * layer.position; // the map's top-left corner (rotation ignored)
+    // Pixels from the corner, rounded down (an arithmetic shift floors), then cells.
+    x0 = floorDiv((lo.x - origin.x).raw() >> 12, size);
+    y0 = floorDiv((lo.y - origin.y).raw() >> 12, size);
+    x1 = floorDiv((hi.x - origin.x).raw() >> 12, size);
+    y1 = floorDiv((hi.y - origin.y).raw() >> 12, size);
+    x0 = std::max(x0, 0);
+    y0 = std::max(y0, 0);
+    x1 = std::min(x1, layer.map()->width() - 1);
+    y1 = std::min(y1, layer.map()->height() - 1);
+    return x0 <= x1 && y0 <= y1;
+}
+
+int PhysicsServer::tileShapes(const TileMapLayer &layer, MapCell cell, const TileCollisionShape *&first)
+{
+    if (!layer.collisionEnabled || !layer.map())
+        return 0;
+    return layer.map()->tileSet().collisionShapes(layer.cellTile(cell), first);
+}
+
+TileShapeInWorld PhysicsServer::tileShapeInWorld(const TileMapLayer &layer, MapCell cell, const TileCollisionShape &shape)
+{
+    const int size = layer.map()->tileSet().tileSize();
+    const bool fx = layer.cellFlipX(cell), fy = layer.cellFlipY(cell);
+    const Vector2 corner = layer.parentTransform() * layer.position + Vector2{cell.x * size, cell.y * size};
+    constexpr int UNIT = TileCollisionShape::UNIT; // 1/16 px: raw fx12 is that << 8
+    TileShapeInWorld w;
+    w.count = shape.pointCount;
+    w.radius = fx12::fromRaw(int32_t(shape.radius) << 8);
+    w.box = shape.box;
+    w.oneWay = shape.oneWay;
+    w.up = {0, fy ? 1 : -1};
+    for (int i = 0; i < w.count; i++)
+    {
+        int x = shape.points[i][0], y = shape.points[i][1];
+        if (fx)
+            x = size * UNIT - x;
+        if (fy)
+            y = size * UNIT - y;
+        w.points[i] = corner + Vector2{fx12::fromRaw(x << 8), fx12::fromRaw(y << 8)};
+    }
+    if (fx != fy) // one mirror reverses the order: put it back in the positive sense
+        for (int i = 0, j = w.count - 1; i < j; i++, j--)
+        {
+            const Vector2 t = w.points[i];
+            w.points[i] = w.points[j];
+            w.points[j] = t;
+        }
+    return w;
+}
+
+void PhysicsServer::sweepTiles(Vector2 from, Vector2 motion, Vector2 extent, const WorldShape *mover,
+                               CollisionShape moverKind, int mask, StartInside start, PhysicsHit &best) const
+{
+    const Vector2 lo{std::min(from.x, from.x + motion.x) - extent.x, std::min(from.y, from.y + motion.y) - extent.y};
+    const Vector2 hi{std::max(from.x, from.x + motion.x) + extent.x, std::max(from.y, from.y + motion.y) + extent.y};
+    for (int l = 0; l < tileLayerCount_; l++)
+    {
+        TileMapLayer &layer = *tileLayers_[l];
+        if (!(mask & layer.collisionLayer) || !layer.collisionEnabled || !layer.map() ||
+            !layer.map()->tileSet().hasCollision())
+            continue;
+        int x0, y0, x1, y1;
+        if (!cellRange(layer, lo, hi, x0, y0, x1, y1))
+            continue;
+        for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+            {
+                const TileCollisionShape *shapes;
+                const int n = tileShapes(layer, {x, y}, shapes);
+                for (int k = 0; k < n; k++)
+                {
+                    SweepHit hit;
+                    if (!sweepTarget(from, motion, targetOf(tileShapeInWorld(layer, {x, y}, shapes[k])), mover,
+                                     moverKind, hit, start))
+                        continue;
+                    if (!best || hit.t < best.t)
+                        best = {&layer, {x, y}, hit.t, from + motion * hit.t, hit.normal};
+                }
+            }
+    }
+}
+
+// --- Queries ------------------------------------------------------------------------------
 
 PhysicsHit PhysicsServer::raycast(const RayQuery &q) const
 {
@@ -228,8 +440,10 @@ PhysicsHit PhysicsServer::raycast(const RayQuery &q) const
         if (!sweepAgainst(q.from, motion, o->world_, o->shape, nullptr, o->shape, hit, start))
             continue;
         if (!best || hit.t < best.t)
-            best = {o, hit.t, q.from + motion * hit.t, hit.normal};
+            best = {o, {}, hit.t, q.from + motion * hit.t, hit.normal};
     }
+    if (q.bodies)
+        sweepTiles(q.from, motion, {}, nullptr, CollisionShape::Circle, q.mask, start, best);
     return best;
 }
 
@@ -238,7 +452,7 @@ PhysicsHit PhysicsServer::castShape(const WorldShape &shape, CollisionShape kind
 {
     DL_ASSERT(kind != CollisionShape::WorldBoundary, "castShape: a world boundary can't move");
     PhysicsHit best;
-    const Vector2 e = extent(shape, kind);
+    const Vector2 e = CollisionObject2D::boundsHalf(shape, kind);
     for (CollisionObject2D *o = first_; o; o = o->next_)
     {
         if (o == exclude || !(mask & o->layer) || !o->is<PhysicsBody2D>())
@@ -249,7 +463,8 @@ PhysicsHit PhysicsServer::castShape(const WorldShape &shape, CollisionShape kind
         if (!sweepAgainst(shape.centre, motion, o->world_, o->shape, &shape, kind, hit, StartInside::Block))
             continue;
         if (!best || hit.t < best.t)
-            best = {o, hit.t, shape.centre + motion * hit.t, hit.normal};
+            best = {o, {}, hit.t, shape.centre + motion * hit.t, hit.normal};
     }
+    sweepTiles(shape.centre, motion, e, &shape, kind, mask, StartInside::Block, best);
     return best;
 }

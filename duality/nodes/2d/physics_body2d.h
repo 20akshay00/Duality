@@ -5,7 +5,8 @@
 //   PhysicsBody2D      moveAndCollide(motion): move until touching a body, report it
 //    |- StaticBody2D       walls, floors, bricks: never moves by itself
 //    '- CharacterBody2D    velocity + moveAndSlide(): slide along what it touches;
-//                          isOnFloor() / isOnWall() / isOnCeiling()
+//                          isOnFloor() / isOnWall() / isOnCeiling(); stays put
+//                          on slopes and follows them down (13d)
 //
 // A bouncing ball is a CharacterBody2D (or any body) whose code reflects its
 // velocity on a collision:
@@ -19,16 +20,22 @@
 //
 // moveAndCollide moves the node at once (position changes, and the server sees it
 // there), but globalTransform() is updated by the next propagate(), like any
-// position change (decision D3).
+// position change (decision D3). The distance travelled to a contact is rounded
+// towards zero: a body ends at the contact or just short of it, never inside.
+//
+// Tiles (13d): a TileMapLayer's tiles block bodies too; the collider is then the
+// layer, and `mapCell` the tile's cell.
 
 #pragma once
 
 #include "duality/nodes/2d/area2d.h"
+#include "duality/nodes/2d/tile_map_layer.h"
 
 // What a move ran into (Godot's KinematicCollision2D). Empty (false) if nothing.
 struct KinematicCollision2D
 {
-    CollisionObject2D *collider = nullptr; // valid until the end of the frame
+    Node2D *collider = nullptr; // a CollisionObject2D or a TileMapLayer; valid until the end of the frame
+    MapCell mapCell;            // the tile's cell, when the collider is a TileMapLayer
     Vector2 position;  // the contact point (approximately, for two rectangles: on the edge)
     Vector2 normal;    // the collider's outward unit normal there: points back at the mover
     Vector2 travel;    // the part of the motion done
@@ -63,6 +70,13 @@ public:
     Vector2 velocity;            // pixels per frame
     Vector2 upDirection{0, -1};  // what "floor" means: a surface whose normal points this way
     int floorMaxAngle = 4096; // binary radians (32768 = full turn): 45 degrees; steeper is a wall
+    // Standing on a slope with a velocity straight down (gravity alone), don't slide
+    // down it: the velocity is cancelled instead (Godot's floor_stop_on_slope).
+    bool floorStopOnSlope = true;
+    // On the floor last frame and not now, without moving up: look this far down for
+    // floor and move onto it (Godot's floor_snap_length): follows slopes and steps
+    // down instead of leaving them. 0: off.
+    fx12 floorSnapLength = 1;
 
     // Move by velocity; on contact, slide: the rest of the motion and the velocity
     // lose their part into the surface, and it moves again (at most MAX_SLIDES
