@@ -29,6 +29,8 @@ public:
     void draw(SceneDocument *doc, const TypeCatalog &catalog, const InspectorChoices &choices,
               const SceneTextSource &sources, ImFont *bold);
 
+    bool updating = false; // the game's types are being rebuilt (registry_refresh.h): said at the top
+
 private:
     void row(SceneDocument &doc, const CatalogMember &m, const OrderedJson &own, const OrderedJson &inherited,
              const std::string &instanceOf, const TypeCatalog &catalog, const InspectorChoices &choices, ImFont *bold);

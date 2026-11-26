@@ -486,6 +486,12 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     - Changing an engine doc tag (`/// @range` ...) reaches a game's `docs.json` only when that
       game is rebuilt.
     - NodePath lists sort by name as text, so `coin_10` comes before `coin_2`.
+    - A scene file not yet in the canonical layout (the examples' hand-wrapped ones) is
+      rewrapped on its first save, so that diff shows layout lines too. `dlscene --format`
+      over the examples would make later diffs minimal.
+    - The registry refresh watches `source/` only (not other SOURCEDIRS a Makefile may set),
+      and a build error is shown as text in Output: there is no Problems panel or jump to the
+      line yet.
     - The canvas draws every sprite in its texture's own colours, or as a placeholder. A game that
       sets sprite palettes in code (the platformer's `World::ready`) can look right in the editor
       but black in a scene without that code.
@@ -508,6 +514,24 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       icon.
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.
+- **Step 3f, part 1: game types without a restart (done 2026-11-26):** section 5.11 of the plan.
+  - `build registry` (duality.mk) rebuilds only the converter (the changed game files and a
+    link; the engine's objects are shared) and runs it in a new registry-only mode
+    (`dlscene --registry FILE --docs FILE ...`: no scenes read, so a scene that already uses the
+    new property doesn't stop it). Measured on the platformer: about 3 s after a change to
+    `platformer.cpp`, 1.7 s with nothing to compile.
+  - `RegistryRefresh` (`editor/project/`) looks at `source/` twice a second; 0.3 s after a `.h`
+    or `.cpp` changes, it runs `build registry` on a thread of its own (SDL_CreateProcess, the
+    output read until the process ends, not until the pipe closes: a process the MSYS shell
+    started can hold the pipe open). One build at a time; a save during a build starts another.
+  - On success the app reloads only the types (`ProjectAssets::loadTypes`: registry.json and
+    docs.json; art, fonts and maps stay) and rebuilds the preview; the inspector shows
+    "Updating the game's types..." meanwhile. On failure the build's output goes to Output,
+    errors in red.
+  - Done-check: with the editor open on the platformer's walker scene, a field `airJumps`
+    (`/// @range 0 3`) was added to Walker in `platformer.cpp` and saved; within seconds the
+    inspector showed it as a slider under Walker #, it was set to 2 and saved, and the game
+    built with it.
 - **Step 3e: gizmos and collision shapes (done 2026-11-26):** `editor/canvas/gizmos/`:
   - `Gizmo` (draw, hit test, bounds, handles, drag, finish / cancel, Ctrl+click and right-click
     edits), one per engine type that needs one, found by type name along the base chain

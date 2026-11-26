@@ -1,0 +1,62 @@
+// RegistryRefresh: the game's types kept current while the editor runs (docs/editor-plan.md,
+// section 5.11, "export variables" without a restart).
+//
+// The editor can't read a new DL_FIELD without compiling it: the property list is the
+// compiled registry's. So it watches the game's source/ folder, and a moment after a
+// .h or .cpp file there is saved it runs the game's `build registry` in the background:
+// the changed game files are compiled, the converter is linked (the engine's objects are
+// shared and already built) and run for build/registry.json and build/docs.json only.
+// When it succeeds the app reloads the types (the inspector and the add-node dialog
+// show the new field); when it fails its output goes to the Output panel.
+//
+// One build at a time; a file saved during a build starts another when it ends. The
+// process runs on a thread of its own, so the editor never waits for it.
+
+#pragma once
+
+#include <atomic>
+#include <chrono>
+#include <filesystem>
+#include <map>
+#include <mutex>
+#include <string>
+#include <thread>
+
+class RegistryRefresh
+{
+public:
+    ~RegistryRefresh(); // waits for a build that's running
+
+    // Watch this project's source/ folder ("" stops watching). The files as they are now
+    // count as built.
+    void watch(const std::string &projectFolder);
+
+    enum class Event
+    {
+        None,
+        Started,   // a build began
+        Succeeded, // registry.json and docs.json are new: reload the types
+        Failed,    // `output` has the build's messages
+    };
+    // Called every frame: looks at the files (twice a second), starts a build, reports one.
+    Event poll(std::string &output);
+    bool running() const { return running_; }
+    // The build's command line, for the log.
+    static std::string command();
+
+private:
+    bool scan();  // true if a source file changed since the last scan
+    void start();
+    void join();
+
+    std::string folder_;
+    std::map<std::string, std::filesystem::file_time_type> stamps_;
+    std::chrono::steady_clock::time_point lastScan_{}, changedAt_{};
+    bool pending_ = false; // a change not built yet
+
+    std::thread worker_;
+    std::atomic<bool> running_{false}, finished_{false};
+    std::mutex resultMutex_;
+    std::string output_;
+    int exitCode_ = 0;
+};

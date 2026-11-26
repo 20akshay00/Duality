@@ -32,6 +32,10 @@ public:
     // Reads everything again. `engineFolder`: the duality folder (its fonts/).
     // Problems (a file that doesn't convert, no registry.json yet) go to `messages`.
     void load(const std::string &projectFolder, const std::string &engineFolder, std::vector<std::string> &messages);
+    // Only the game's types and their docs (build/registry.json, build/docs.json), after
+    // a `build registry` (registry_refresh.h). The art, fonts and maps stay.
+    void loadTypes(const std::string &projectFolder, const std::string &engineFolder,
+                   std::vector<std::string> &messages);
     void clear();
 
     const GameTypeTable &gameTypes() const { return gameTypes_; }
@@ -48,6 +52,11 @@ public:
     std::vector<std::string> mapSceneNames() const;
 
 private:
+    // registry.json and docs.json into gameTypes_ and catalog_; returns the textures game
+    // code draws (name, width, height), for placeholders.
+    std::vector<std::pair<std::string, std::pair<int, int>>> readTypes(const std::string &projectFolder,
+                                                                       const std::string &engineFolder,
+                                                                       std::vector<std::string> &messages);
     GameTypeTable gameTypes_;
     TypeCatalog catalog_;
     bool hasGameTypes_ = false;

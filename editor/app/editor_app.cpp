@@ -197,6 +197,7 @@ void EditorApp::openProject(const std::string &folder)
     settings_.save();
     log_.info("Opened " + project_.settings().title + " (" + project_.folder() + ")");
     loadAssets();
+    registry_.watch(project_.folder());
     if (!project_.settings().startScene.empty())
         openScene(project_.settings().startScene);
 }
@@ -213,6 +214,57 @@ void EditorApp::loadAssets()
     for (const std::string &m : messages)
         log_.warning(m);
     refreshChoices();
+}
+
+void EditorApp::reloadTypes()
+{
+    if (canvas_.dragging())
+        canvas_.cancelDrag(*preview_);
+    preview_->unload(); // game types convert to their engine bases by the table being replaced
+    previewDoc_ = nullptr;
+    std::vector<std::string> messages;
+    assets_.loadTypes(project_.folder(), engineFolder_, messages);
+    for (const std::string &m : messages)
+        log_.warning(m);
+}
+
+void EditorApp::pollRegistry()
+{
+    std::string output;
+    switch (registry_.poll(output))
+    {
+    case RegistryRefresh::Event::None:
+        break;
+    case RegistryRefresh::Event::Started:
+        log_.info("Source changed: updating the game's types (" + RegistryRefresh::command() + ")");
+        break;
+    case RegistryRefresh::Event::Succeeded:
+        reloadTypes();
+        log_.info("Game types updated");
+        break;
+    case RegistryRefresh::Event::Failed:
+    {
+        // The compiler's messages, one per line; errors first in the log's colours.
+        log_.error("The game's types couldn't be updated: " + RegistryRefresh::command() + " failed");
+        size_t from = 0;
+        while (from < output.size())
+        {
+            size_t end = output.find('\n', from);
+            if (end == std::string::npos)
+                end = output.size();
+            std::string line = output.substr(from, end - from);
+            if (!line.empty() && line.back() == '\r')
+                line.pop_back();
+            if (line.find("error") != std::string::npos)
+                log_.error(line);
+            else if (!line.empty())
+                log_.info(line);
+            from = end + 1;
+        }
+        break;
+    }
+    }
+    inspector_.updating = registry_.running();
 }
 
 std::optional<std::string> EditorApp::sceneText(const std::string &name)
@@ -436,6 +488,8 @@ void EditorApp::frame()
     ImGui::NewFrame();
 
     commands_.handleShortcuts();
+    if (project_.isOpen())
+        pollRegistry();
 
     const ImGuiID dockspace = ImGui::GetID("editor dockspace");
     if (resetLayout_)

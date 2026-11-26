@@ -134,7 +134,8 @@ int usage()
                          "       dlscene --sound-out FILE.cpp --sound-root DIR --sound-work DIR --mmutil PATH\n"
                          "               --sound-target ds|pc\n"
                          "       dlscene --input-out FILE.cpp [--input input.json]\n"
-                         "       dlscene --format SCENE.scene.json...\n");
+                         "       dlscene --format SCENE.scene.json...\n"
+                         "       dlscene --registry FILE.json [--docs FILE.json --engine-root DIR --doc-root DIR...]\n");
     return 2;
 }
 
@@ -488,10 +489,21 @@ int main(int argc, char **argv)
             return usage();
         return convertSounds(soundRoot, soundWork, mmutil, soundTarget, soundOut);
     }
-    if (out.empty() && fontsOut.empty() && artOut.empty() && mapsOut.empty())
+    if (out.empty() && fontsOut.empty() && artOut.empty() && mapsOut.empty() && registryOut.empty())
         return usage();
 
     registry::verify(); // the same check the game runs at start-up
+
+    // Only the type registry and its docs: the editor's refresh after a source file
+    // changes (docs/editor-plan.md, section 5.11). Scenes aren't read, so one that already
+    // uses a property being added doesn't stop it.
+    if (out.empty() && fontsOut.empty() && artOut.empty() && mapsOut.empty())
+    {
+        writeIfChanged(registryOut, registryJson());
+        if (!docsOut.empty())
+            writeDocs(docsOut, engineRoot, docRoots);
+        return 0;
+    }
 
     if (!artOut.empty())
         return convertArt(artRoot, artOut);

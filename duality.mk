@@ -278,6 +278,15 @@ $(SCENES_CPP): $(DLSCENE) FORCE
 	    $(foreach d,$(SOURCEDIRS),--doc-root "$(d)") \
 	    $(if $(strip $(START_SCENE)),--start $(START_SCENE)) $(SCENES) $(FONTS)
 
+# The type registry and docs only (`build registry`): what the editor runs when a game
+# source file is saved (docs/editor-plan.md, section 5.11). Rebuilds the converter
+# (the changed game files and a link) and writes registry.json and docs.json; no ROM.
+.PHONY: registry
+registry: $(DLSCENE)
+	@echo "  DLREG   $(BUILDDIR)/registry.json"
+	$(V)$(DLSCENE) --registry $(BUILDDIR)/registry.json --docs $(BUILDDIR)/docs.json \
+	    --engine-root "$(DUALITY)/duality" $(foreach d,$(SOURCEDIRS),--doc-root "$(d)")
+
 $(SCENES_OBJ): $(SCENES_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<

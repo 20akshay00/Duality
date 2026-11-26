@@ -711,6 +711,15 @@ std::optional<std::string> chosenFolder_;
 // main loop, each frame:
 { std::lock_guard<std::mutex> lock(dialogMutex_); folder.swap(chosenFolder_); }`,
     where: ["editor/app/editor_app.cpp"] },
+  { name: "std::thread and std::atomic", since: "C++11", cat: "Memory",
+    summary: "std::thread runs a function (often a lambda) on a thread of its own; join() waits for it to end, and a thread must be joined (or detached) before its std::thread is destroyed. std::atomic<bool> is a flag two threads can read and write without a mutex: each read sees a whole value another thread wrote. The editor runs the game's registry build on a thread so the window never waits for the compiler; the thread puts its output down under a mutex and sets an atomic flag, which the main loop checks each frame. The DS engine has one thread and uses neither.",
+    julia: "Like Threads.@spawn for the thread and Threads.Atomic{Bool} for the flag.",
+    code: `std::thread worker_;
+std::atomic<bool> finished_{false};
+worker_ = std::thread([this] { /* run the build */ finished_ = true; });
+// main loop, each frame:
+if (finished_) { worker_.join(); /* read the result */ }`,
+    where: ["editor/project/registry_refresh.cpp"] },
   { name: "char8_t and std::u8string", since: "C++20", cat: "Types and syntax",
     summary: "A character type for UTF-8 text, distinct from char. std::filesystem::path built from a u8string reads it as UTF-8 on every OS, while one built from a plain std::string is read in Windows' local code page there (a name with an accent would be mangled). The editor keeps paths as UTF-8 std::strings and converts at the edge with two small helpers.",
     code: `std::filesystem::path utf8Path(const std::string &t) { return std::u8string(t.begin(), t.end()); }

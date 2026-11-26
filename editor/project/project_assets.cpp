@@ -36,13 +36,13 @@ void ProjectAssets::clear()
     hasGameTypes_ = false;
 }
 
-void ProjectAssets::load(const std::string &projectFolder, const std::string &engineFolder,
+std::vector<std::pair<std::string, std::pair<int, int>>>
+ProjectAssets::readTypes(const std::string &projectFolder, const std::string &engineFolder,
                          std::vector<std::string> &messages)
 {
-    clear();
-    std::vector<std::string> warnings;
-
-    // The game's node types, and the textures its code draws (for placeholders).
+    gameTypes_ = GameTypeTable();
+    catalog_ = TypeCatalog();
+    hasGameTypes_ = false;
     std::string registry;
     std::vector<std::pair<std::string, std::pair<int, int>>> gameTextures;
     if (readText(projectFolder + "/build/registry.json", registry))
@@ -73,6 +73,25 @@ void ProjectAssets::load(const std::string &projectFolder, const std::string &en
     if (!catalog_.load(hasGameTypes_ ? registry : registryJson(), docs, catalogError))
         messages.push_back("build/registry.json: " + catalogError);
     catalog_.markGameTypes([](const std::string &name) { return registry::find(name.c_str()) != nullptr; });
+
+    return gameTextures;
+}
+
+void ProjectAssets::loadTypes(const std::string &projectFolder, const std::string &engineFolder,
+                              std::vector<std::string> &messages)
+{
+    readTypes(projectFolder, engineFolder, messages);
+}
+
+void ProjectAssets::load(const std::string &projectFolder, const std::string &engineFolder,
+                         std::vector<std::string> &messages)
+{
+    clear();
+    std::vector<std::string> warnings;
+
+    // The game's node types, and the textures its code draws (for placeholders).
+    const std::vector<std::pair<std::string, std::pair<int, int>>> gameTextures =
+        readTypes(projectFolder, engineFolder, messages);
 
     fonts_ = loadFontFolders({engineFolder + "/fonts", projectFolder + "/fonts"}, messages);
     art_ = loadArtFolder(projectFolder + "/art", messages, warnings);

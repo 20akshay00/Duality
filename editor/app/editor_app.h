@@ -24,6 +24,7 @@
 #include "editor/panels/scene_tree_panel.h"
 #include "editor/project/editor_project.h"
 #include "editor/project/project_assets.h"
+#include "editor/project/registry_refresh.h"
 #include "duality/platform/pc/monitor/monitor_style.h"
 
 #include <SDL3/SDL.h>
@@ -50,6 +51,8 @@ private:
     void chooseProjectFolder(); // the OS's folder dialog; the answer arrives later (pollDialogs)
     void pollDialogs();
     void loadAssets();  // the project's art, fonts, maps and game types, for the preview
+    void reloadTypes();      // after a `build registry`: the catalog and the game types, the preview rebuilt
+    void pollRegistry();     // the source watcher's news, every frame
     void refreshChoices(); // the names the inspector offers (after assets load, a scene is made)
     // A scene's text by name, for instances: an open one as in its tab, else its file, else a map.
     std::optional<std::string> sceneText(const std::string &name);
@@ -88,6 +91,7 @@ private:
     InstanceSceneDialog instanceDialog_;
     SceneTreePanel treePanel_;
     InspectorPanel inspector_;
+    RegistryRefresh registry_;
     SceneListPanel sceneList_;
     OutputPanel outputPanel_;
 
