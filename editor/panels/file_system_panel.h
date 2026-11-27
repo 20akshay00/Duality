@@ -12,6 +12,10 @@
 // texture makes a Sprite2D, a scene or a map an instance, where it's dropped), onto a
 // scene tree row (the same, as that node's child), onto an inspector field of its kind.
 //
+// Files dragged in from the system's file manager are copied into the project
+// (editor/project/file_import.h): dropped on a folder row, into that folder if it suits
+// their kind; the folder they'll land in is outlined while they're dragged over it.
+//
 // The folder is read again every two seconds while the panel is drawn: files added,
 // renamed or deleted outside the editor show up without a refresh button.
 
@@ -23,6 +27,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 struct FileSystemAction
 {
@@ -54,7 +59,22 @@ public:
         return c;
     }
 
+    // Files dragged from the file manager: the point over the window (nullopt: none dragged).
+    void setOsDragPoint(std::optional<ImVec2> point) { osDragPoint_ = point; }
+    // The project folder a drop at `point` lands in: the folder row under it, a file
+    // row's folder, "" anywhere else (each file then goes to its kind's folder).
+    std::string dropFolderAt(ImVec2 point) const;
+    // Select `path` (a file the editor just wrote), unfold its folders, scroll to it and
+    // show it in the inspector.
+    void reveal(const std::string &path);
+
 private:
+    struct DropRow
+    {
+        ImVec2 min, max;    // the row on screen, last frame
+        std::string folder; // where a drop on it lands
+    };
+
     void drawEntry(const ProjectFileEntry &entry, int depth, const EditorProject &project);
     std::optional<FileSystemAction> openAction(const ProjectFileEntry &entry) const;
 
@@ -66,4 +86,8 @@ private:
     std::optional<FileSystemAction> action_;
     bool clicked_ = false;
     TreeRow row_;
+    std::vector<DropRow> dropRows_;
+    std::optional<ImVec2> osDragPoint_;
+    std::string dropTarget_; // the folder outlined while files are dragged over it
+    std::string reveal_;
 };

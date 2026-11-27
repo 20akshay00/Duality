@@ -537,13 +537,17 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     - The FileSystem panel can't create, rename, move or delete files yet, and the start scene is
       marked only in its tooltip. An inspector asset field cuts a long name at its right end
       ("characters/robot_anim" can read "characters/robot").
+    - Files dropped from the file manager always import, wherever they land: a texture dropped
+      on the canvas doesn't also make a Sprite2D (drag it again from the FileSystem panel). An
+      imported file that clashes with a different one gets "_2" rather than replacing it (no
+      re-import of a changed file yet). A map's references that leave its folder aren't copied
+      (Output says which), and its other references keep their names, unsanitised.
     - The Source tab is read-only (Copy takes the text); there is no find in it yet.
     - At UI scales whose display scale isn't whole (125 % on a 175 % display), icons are drawn
       at the nearest whole pixel multiple, so they are a little small or large next to the text.
   - *Not built yet (editor-plan.md lists them as v1):*
     - the built-in docs (a Docs panel: every node type, its place in the tree, its properties);
-    - importing files dropped from the OS, the input map editor and project settings (3g part
-      3); the Run buttons (step 3h);
+    - the input map editor and project settings (3g part 3); the Run buttons (step 3h);
     - change a node's type by hand (Attach script changes it to the new class);
     - placing the editor and VS Code side by side;
     - copy and paste nodes;
@@ -556,6 +560,19 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       icon.
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.
+- **Step 3g, part 3a: files dropped from the file manager (2026-11-27):** drag files or folders
+  from Explorer onto the editor and they are copied where the build reads them
+  (`editor/project/file_import`, tested): art to `art/`, effects to `sounds/`, modules to
+  `sounds/music/`, maps and tile sets to `maps/`, fonts to `fonts/`, scenes to `scenes/`,
+  sources to `source/`; dropped on a FileSystem folder row, into that folder if it is under the
+  kind's home (outlined in cyan while dragged over; SDL's `SDL_EVENT_DROP_POSITION`, since no
+  mouse moves arrive during an OS drag). Names are made safe for the build (lower case, `_`; a
+  map or scene name can't start with a digit). Nothing is overwritten: a different file of that
+  name gets `_2`, the same file is skipped. A map brings its tile sets and their images, a tile
+  set its image, a font its `.bdf`. Formats the build can't read (`.tmx`, `.mp3`, `.jpg`) are
+  refused with what to do instead. Afterwards the assets reload, and the first file is selected
+  and shown in the inspector. Decision: copy, never move, and sanitise names on the way in
+  (Godot keeps names; ours become build names, and Windows ignores case).
 - **Step 3g, part 2: a file in the inspector (2026-11-27):** as Godot shows a resource. A click on
   a file in the FileSystem panel shows it in the Inspector until a node is selected again
   (`SceneDocument::selections` counts every select(), so a click on the node already selected
@@ -576,7 +593,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     sampling around the game's pixels.
   - Done-check: in the editor on the gallery, robot_anim.aseprite showed Idle playing, "32 x 32
     sprite", "7, 4bpp", "31; animations: Idle (2), Walk (10), Jump (19)", "15.5 KB (31 frames of
-    512 B), 12.1 % of a screen's 128 KB". Not yet seen after the sampling fix and with a sound.
+    512 B), 12.1 % of a screen's 128 KB". The owner checked the sharp preview, the canvas and a
+    sound.
 - **Step 3g, part 1: the FileSystem panel (2026-11-27):** section 5.8 of the plan.
   - Replaces the Scenes list: the game folder as a tree, as Godot's FileSystem dock
     (`editor/panels/file_system_panel`; the model `editor/project/project_files`, tested): folders

@@ -320,8 +320,8 @@ void AssetInspector::drawEffect(const std::string &absolutePath, AssetAudio &aud
     {
         if (audio.playing())
             audio.stop();
-        else if (!audio.play(e.converted, playError_))
-            ;
+        else
+            audio.play(e.converted, playError_); // a failure leaves its reason in playError_
     }
     ImGui::SameLine();
     ImGui::TextColored(colour(monitor_style::FAINT), "as the DS plays it");

@@ -6,6 +6,7 @@
 #include "editor/app/text_input.h"
 #include "editor/panels/asset_drag.h"
 #include "editor/panels/panel_focus.h"
+#include "duality/platform/pc/monitor/monitor_style.h"
 
 #include <cmath>
 
@@ -94,6 +95,11 @@ std::optional<FileSystemAction> FileSystemPanel::draw(const EditorProject &proje
     textInput("##filter", filter_, 0, "Filter files");
     ImGui::Dummy({0, std::round(2 * ImGui::GetStyle().FontScaleDpi)});
 
+    // Files dragged in from the file manager: outline the folder they'd land in (from
+    // last frame's rows; SDL sends no mouse moves during such a drag, so no hover).
+    dropTarget_ = osDragPoint_ ? dropFolderAt(*osDragPoint_) : "";
+    dropRows_.clear();
+
     ImGui::BeginChild("##files");
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {ImGui::GetStyle().ItemSpacing.x, 0}); // rows touch, as the scene tree's
     for (const ProjectFileEntry &e : tree_.children)
@@ -101,6 +107,7 @@ std::optional<FileSystemAction> FileSystemPanel::draw(const EditorProject &proje
             drawEntry(e, 0, project);
     ImGui::PopStyleVar();
     ImGui::EndChild();
+    reveal_.clear();
 
     outlineFocusedPanel();
     ImGui::End();
@@ -122,6 +129,7 @@ void FileSystemPanel::drawEntry(const ProjectFileEntry &e, int depth, const Edit
     look.defaultOpen = false;
     look.showOpen = filtering;
     look.selected = selected_ == e.path;
+    look.forceOpen = isFolder && reveal_.rfind(e.path + "/", 0) == 0;
     look.tooltip = e.path;
     if (const std::string role = assetRole(e); !role.empty())
         look.tooltip += "\n" + role;
@@ -129,6 +137,17 @@ void FileSystemPanel::drawEntry(const ProjectFileEntry &e, int depth, const Edit
         look.tooltip += "\nThe start scene";
 
     row_.begin(look);
+    if (ImGui::IsItemVisible())
+    {
+        const size_t slash = e.path.rfind('/');
+        dropRows_.push_back({ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
+                             isFolder ? e.path : (slash == std::string::npos ? "" : e.path.substr(0, slash))});
+        if (isFolder && !dropTarget_.empty() && e.path == dropTarget_)
+            ImGui::GetWindowDrawList()->AddRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), monitor_style::BOTTOM,
+                                                0.0f, 0, std::round(ImGui::GetStyle().FontScaleDpi));
+    }
+    if (e.path == reveal_)
+        ImGui::SetScrollHereY();
     if (const char *type = dragType(e))
         asset_drag::source(type, e.assetName, e.name);
     {
@@ -190,6 +209,22 @@ const ProjectFileEntry *findEntry(const ProjectFileEntry &e, const std::string &
 }
 
 } // namespace
+
+std::string FileSystemPanel::dropFolderAt(ImVec2 point) const
+{
+    for (const DropRow &r : dropRows_)
+        if (point.x >= r.min.x && point.x < r.max.x && point.y >= r.min.y && point.y < r.max.y)
+            return r.folder;
+    return "";
+}
+
+void FileSystemPanel::reveal(const std::string &path)
+{
+    rescan();
+    selected_ = path;
+    reveal_ = path;
+    clicked_ = true;
+}
 
 const ProjectFileEntry *FileSystemPanel::selectedEntry() const
 {

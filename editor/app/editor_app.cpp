@@ -9,6 +9,7 @@
 #include "editor/document/node_values.h"
 #include "editor/document/set_node_type_command.h"
 #include "editor/app/text_input.h"
+#include "editor/project/file_import.h"
 #include "editor/project/script_template.h"
 #include "editor/panels/panel_focus.h"
 #include "duality/render/texture.h"
@@ -50,6 +51,7 @@ int EditorApp::run(const std::string &projectFolder)
         while (SDL_PollEvent(&event))
         {
             ImGui_ImplSDL3_ProcessEvent(&event);
+            dropEvent(event);
             if (event.type == SDL_EVENT_QUIT || (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED &&
                                                  event.window.windowID == SDL_GetWindowID(window_)))
                 requestQuit();
@@ -607,6 +609,57 @@ void EditorApp::fileAction(const FileSystemAction &action, std::string &openScen
         break;
     }
     }
+}
+
+// --- Files dropped from the file manager ---------------------------------------------------------
+
+void EditorApp::dropEvent(const SDL_Event &event)
+{
+    switch (event.type)
+    {
+    case SDL_EVENT_DROP_BEGIN:
+        droppedFiles_.clear();
+        fileSystem_.setOsDragPoint(ImVec2(event.drop.x, event.drop.y));
+        break;
+    case SDL_EVENT_DROP_POSITION:
+        fileSystem_.setOsDragPoint(ImVec2(event.drop.x, event.drop.y));
+        break;
+    case SDL_EVENT_DROP_FILE:
+        if (event.drop.data)
+            droppedFiles_.push_back(event.drop.data);
+        dropPoint_ = ImVec2(event.drop.x, event.drop.y);
+        break;
+    case SDL_EVENT_DROP_COMPLETE: // also when the drag leaves the window, with no files
+        fileSystem_.setOsDragPoint(std::nullopt);
+        if (!droppedFiles_.empty())
+            importDropped();
+        droppedFiles_.clear();
+        break;
+    default: break;
+    }
+}
+
+void EditorApp::importDropped()
+{
+    if (!project_.isOpen())
+    {
+        log_.warning("Open a project before dropping files on the editor.");
+        return;
+    }
+    const FileImportResult r = importFiles(project_.folder(), droppedFiles_, fileSystem_.dropFolderAt(dropPoint_));
+    for (const std::string &path : r.copied)
+        log_.info("Imported " + path);
+    for (const std::string &n : r.notes)
+        log_.info(n);
+    for (const std::string &e : r.errors)
+        log_.warning(e);
+    if (r.copied.empty())
+        return;
+    // New art, sounds, fonts and maps: the preview's assets and the inspector's choices
+    // (a new source file is the registry watcher's).
+    project_.rescan();
+    loadAssets();
+    fileSystem_.reveal(r.copied.front());
 }
 
 void EditorApp::openExternally(const std::string &path)

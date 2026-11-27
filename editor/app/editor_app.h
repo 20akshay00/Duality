@@ -82,6 +82,9 @@ private:
     void openQuickOpen(); // the scenes and source files, into the quick open dialog
     // What the FileSystem panel asked for; a scene to open goes to `openScene`.
     void fileAction(const FileSystemAction &action, std::string &openScene);
+    // Files dragged in from the file manager (SDL's drop events), copied into the project.
+    void dropEvent(const SDL_Event &event);
+    void importDropped();
     // A file or folder (absolute) in the system's program for it.
     void openExternally(const std::string &path);
     std::string newSceneProblem(const std::string &name) const;
@@ -152,4 +155,8 @@ private:
     // The folder dialog answers on another thread on some systems.
     std::mutex dialogMutex_;
     std::optional<std::string> chosenFolder_;
+
+    // A drop from the file manager: its files, and where on the window it ended.
+    std::vector<std::string> droppedFiles_;
+    ImVec2 dropPoint_{};
 };
