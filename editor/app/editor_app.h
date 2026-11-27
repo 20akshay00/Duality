@@ -23,7 +23,9 @@
 #include "editor/panels/inspector_panel.h"
 #include "editor/panels/instance_scene_dialog.h"
 #include "editor/panels/output_panel.h"
+#include "editor/panels/asset_inspector.h"
 #include "editor/panels/file_system_panel.h"
+#include "editor/app/asset_audio.h"
 #include "editor/panels/scene_tree_panel.h"
 #include "editor/project/editor_project.h"
 #include "editor/project/project_assets.h"
@@ -122,6 +124,13 @@ private:
     InspectorPanel inspector_;
     RegistryRefresh registry_;
     FileSystemPanel fileSystem_;
+    AssetInspector assetInspector_;
+    AssetAudio assetAudio_;
+    // The inspector shows the file selected in the FileSystem panel, until a node is selected
+    // (any select() on the active scene: SceneDocument::selections).
+    bool inspectFile_ = false;
+    const SceneDocument *inspectedDoc_ = nullptr;
+    uint64_t inspectedSelections_ = 0;
     OutputPanel outputPanel_;
 
     // The canvas (editor/canvas): the active scene in the engine, and its assets.

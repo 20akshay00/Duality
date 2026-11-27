@@ -1,4 +1,5 @@
 #include "editor/app/editor_tooltip.h"
+#include "editor/app/pixel_sampling.h"
 #include "editor/canvas/canvas_panel.h"
 
 #include "editor/canvas/source_view.h"
@@ -121,10 +122,12 @@ void CanvasPanel::draw(SceneDocument &doc, PreviewScene &preview, CanvasTextures
     ImDrawList *draw = ImGui::GetWindowDrawList();
     draw->PushClipRect(iv(origin), {origin.x + size.x, origin.y + size.y}, true);
     draw->AddRectFilled(iv(origin), {origin.x + size.x, origin.y + size.y}, monitor_style::SUNK);
+    beginPixelSampling(draw); // the game's pixels stay sharp when zoomed
     if (dv.mode == CanvasMode::World)
         drawWorld(dv, doc, preview, textures, origin, size);
     else
         drawScreens(dv, doc, preview, textures, origin, size);
+    endPixelSampling(draw);
     drawStatus(dv, problems, origin, size);
     draw->PopClipRect();
     ImGui::PopItemFlag();

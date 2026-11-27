@@ -29,6 +29,7 @@ void ProjectAssets::clear()
     maps_.reset(); // before the art and fonts: nothing else refers to them, but keep the order tidy
     placeholders_.clear();
     art_.clear();
+    artMessages_.clear();
     fonts_.clear();
     soundNames_.clear();
     gameTypes_ = GameTypeTable();
@@ -94,7 +95,10 @@ void ProjectAssets::load(const std::string &projectFolder, const std::string &en
         readTypes(projectFolder, engineFolder, messages);
 
     fonts_ = loadFontFolders({engineFolder + "/fonts", projectFolder + "/fonts"}, messages);
+    const size_t messagesBefore = messages.size(), warningsBefore = warnings.size();
     art_ = loadArtFolder(projectFolder + "/art", messages, warnings);
+    artMessages_.assign(messages.begin() + long(messagesBefore), messages.end());
+    artMessages_.insert(artMessages_.end(), warnings.begin() + long(warningsBefore), warnings.end());
     maps_ = std::make_unique<RuntimeMaps>();
     maps_->load(projectFolder + "/maps", messages, warnings);
 
@@ -112,6 +116,23 @@ void ProjectAssets::load(const std::string &projectFolder, const std::string &en
 
     for (const SoundFile &s : findSoundFiles(projectFolder + "/sounds"))
         soundNames_.push_back(s.name);
+}
+
+const BakedArt *ProjectAssets::art(const std::string &name) const
+{
+    for (const std::unique_ptr<RuntimeTexture> &t : art_)
+        if (t->art().name == name)
+            return &t->art();
+    return nullptr;
+}
+
+std::vector<std::string> ProjectAssets::fileMessages(const std::string &path) const
+{
+    std::vector<std::string> out;
+    for (const std::string &m : artMessages_)
+        if (m.find(path) != std::string::npos)
+            out.push_back(m.substr(m.find(path) + path.size()));
+    return out;
 }
 
 std::vector<std::string> ProjectAssets::fontNames() const

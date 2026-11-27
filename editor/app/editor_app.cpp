@@ -783,7 +783,23 @@ void EditorApp::frame()
     SceneDocument *active = scenes_.active();
     const SceneTextSource sources = [this](const std::string &name) { return sceneText(name); };
     std::string open = treePanel_.draw(active, log_, commands_, sources, project_.sceneNames(), assets_.catalog());
-    inspector_.draw(active, assets_.catalog(), inspectorChoices_, sources, fonts_.sansBold);
+    // The inspector: the node selection, or the file clicked in the FileSystem panel since.
+    if (active && (active != inspectedDoc_ || active->selections != inspectedSelections_))
+        inspectFile_ = false;
+    inspectedDoc_ = active;
+    inspectedSelections_ = active ? active->selections : 0;
+    const ProjectFileEntry *inspectedFile = inspectFile_ ? fileSystem_.selectedEntry() : nullptr;
+    if (inspectedFile)
+    {
+        ImGui::Begin("Inspector");
+        if (std::optional<FileSystemAction> file = assetInspector_.draw(
+                *inspectedFile, projectPath(inspectedFile->path), assets_, *canvasTextures_, assetAudio_))
+            fileAction(*file, open);
+        outlineFocusedPanel();
+        ImGui::End();
+    }
+    else
+        inspector_.draw(active, assets_.catalog(), inspectorChoices_, sources, fonts_.sansBold);
     if (inspector_.openScript)
     {
         inspector_.openScript = false;
@@ -791,6 +807,8 @@ void EditorApp::frame()
     }
     if (std::optional<FileSystemAction> file = fileSystem_.draw(project_, active ? active->sceneName() : ""))
         fileAction(*file, open);
+    if (fileSystem_.takeClicked())
+        inspectFile_ = true;
     outputPanel_.draw(log_);
     syncPreview();
     drawSceneTabs(central ? central->ID : dockspace);

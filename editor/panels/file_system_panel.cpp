@@ -153,7 +153,10 @@ void FileSystemPanel::drawEntry(const ProjectFileEntry &e, int depth, const Edit
     }
     const TreeRowEvents ev = row_.end(look);
     if (ev.select)
+    {
         selected_ = e.path;
+        clicked_ = true;
+    }
     const bool enter = look.selected && ImGui::IsWindowFocused() &&
                        (ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter));
     if (ev.doubleClicked || enter)
@@ -171,6 +174,26 @@ void FileSystemPanel::drawEntry(const ProjectFileEntry &e, int depth, const Edit
             if (projectFileMatches(child, filter_))
                 drawEntry(child, depth + 1, project);
     ImGui::PopID();
+}
+
+namespace {
+
+const ProjectFileEntry *findEntry(const ProjectFileEntry &e, const std::string &path)
+{
+    if (e.path == path)
+        return &e;
+    for (const ProjectFileEntry &c : e.children)
+        if (path.rfind(c.path, 0) == 0)
+            if (const ProjectFileEntry *found = findEntry(c, path))
+                return found;
+    return nullptr;
+}
+
+} // namespace
+
+const ProjectFileEntry *FileSystemPanel::selectedEntry() const
+{
+    return selected_.empty() ? nullptr : findEntry(tree_, selected_);
 }
 
 std::optional<FileSystemAction> FileSystemPanel::openAction(const ProjectFileEntry &e) const

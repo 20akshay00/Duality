@@ -68,7 +68,15 @@ public:
     int selected = -1;
     std::string selectedInner;
     std::string selectedPath() const; // from the root, as in the running scene
-    void select(int node, std::string inner = "") { selected = node; selectedInner = std::move(inner); }
+    void select(int node, std::string inner = "")
+    {
+        selected = node;
+        selectedInner = std::move(inner);
+        selections++;
+    }
+    // select() calls so far: a click on the node already selected counts too (the inspector
+    // goes back from a file to the nodes).
+    uint64_t selections = 0;
 
 private:
     std::string path_;

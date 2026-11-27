@@ -44,6 +44,15 @@ public:
     std::optional<FileSystemAction> draw(const EditorProject &project, const std::string &activeScene);
     // Read the folder again on the next draw (after the editor wrote a file).
     void rescan() { scannedAt_ = -1; }
+    // The selected file or folder, or nullptr.
+    const ProjectFileEntry *selectedEntry() const;
+    // Whether a row was clicked since the last call (the inspector then shows the file).
+    bool takeClicked()
+    {
+        const bool c = clicked_;
+        clicked_ = false;
+        return c;
+    }
 
 private:
     void drawEntry(const ProjectFileEntry &entry, int depth, const EditorProject &project);
@@ -55,5 +64,6 @@ private:
     std::string filter_;
     std::string selected_; // the selected row's path
     std::optional<FileSystemAction> action_;
+    bool clicked_ = false;
     TreeRow row_;
 };

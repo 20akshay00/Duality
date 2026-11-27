@@ -46,6 +46,13 @@ public:
     const TypeCatalog &catalog() const { return catalog_; }
     bool hasGameTypes() const { return hasGameTypes_; }
 
+    // A texture made from art/ by name ("characters/robot"), as the build converts it; nullptr
+    // if there's none (a file that didn't convert).
+    const BakedArt *art(const std::string &name) const;
+    // What the converters said about a file ("art/robot.png", from the project folder): its
+    // errors and warnings, without the path.
+    std::vector<std::string> fileMessages(const std::string &path) const;
+
     // For the converter's checks (scene_converter.h).
     std::vector<std::string> fontNames() const;
     const std::vector<std::string> &soundNames() const { return soundNames_; }
@@ -66,6 +73,7 @@ private:
     std::vector<std::string> soundNames_;
     std::vector<std::unique_ptr<RuntimeFont>> fonts_;
     std::vector<std::unique_ptr<RuntimeTexture>> art_;
+    std::vector<std::string> artMessages_; // the art converter's errors and warnings, with their paths
     std::vector<std::unique_ptr<RuntimeTexture>> placeholders_;
     std::unique_ptr<RuntimeMaps> maps_;
 };

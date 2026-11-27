@@ -1,0 +1,363 @@
+#include "editor/panels/asset_inspector.h"
+
+#include "editor/app/asset_audio.h"
+#include "editor/app/editor_icons.h"
+#include "editor/app/pixel_sampling.h"
+#include "editor/canvas/canvas_textures.h"
+#include "editor/project/project_assets.h"
+#include "duality/platform/pc/monitor/monitor_style.h"
+#include "duality/render/font.h"
+#include "duality/render/tile_map_data.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <filesystem>
+
+namespace {
+
+ImVec4 colour(ImU32 c) { return ImGui::ColorConvertU32ToFloat4(c); }
+float px(float v) { return std::round(v * ImGui::GetStyle().FontScaleDpi); }
+ImTextureRef ref(SDL_Texture *t) { return ImTextureRef(ImTextureID(reinterpret_cast<intptr_t>(t))); }
+
+// The largest whole zoom that fits `w` x `h` in `maxW` x `maxH`, at least 1; below 1
+// (a big map), the fraction that fits.
+float fitZoom(int w, int h, float maxW, float maxH)
+{
+    if (w <= 0 || h <= 0)
+        return 1;
+    const float fit = std::min(maxW / float(w), maxH / float(h));
+    return fit >= 1 ? std::floor(fit) : fit;
+}
+
+// A dark well behind a preview, so transparent pixels read as empty.
+void well(ImVec2 size)
+{
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    ImGui::GetWindowDrawList()->AddRectFilled(p, {p.x + size.x, p.y + size.y}, monitor_style::SUNK, px(3));
+}
+
+const char *kindName(ProjectFileKind kind)
+{
+    switch (kind)
+    {
+    case ProjectFileKind::Folder: return "Folder";
+    case ProjectFileKind::Scene: return "Scene";
+    case ProjectFileKind::Script: return "Source file";
+    case ProjectFileKind::Art: return "Art";
+    case ProjectFileKind::Map: return "Map (Tiled)";
+    case ProjectFileKind::TileSet: return "Tile set (Tiled)";
+    case ProjectFileKind::Sound: return "Sound effect";
+    case ProjectFileKind::Music: return "Music";
+    case ProjectFileKind::Font: return "Font";
+    case ProjectFileKind::Project: return "Project settings";
+    case ProjectFileKind::Input: return "Input actions";
+    case ProjectFileKind::Text: return "Text";
+    default: return "File";
+    }
+}
+
+} // namespace
+
+std::optional<FileSystemAction> AssetInspector::draw(const ProjectFileEntry &file, const std::string &absolutePath,
+                                                     const ProjectAssets &assets, CanvasTextures &textures,
+                                                     AssetAudio &audio)
+{
+    using Kind = FileSystemAction::Kind;
+    std::optional<FileSystemAction> action;
+    if (shown_ != file.path)
+    {
+        shown_ = file.path;
+        animation_.clear();
+        if (const BakedArt *art = file.kind == ProjectFileKind::Art ? assets.art(file.assetName) : nullptr)
+            if (!art->animations.empty())
+                animation_ = art->animations[0].name;
+        playError_.clear();
+    }
+
+    // Header: the icon, the name, what it is and where.
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const char *icon = file.kind == ProjectFileKind::Folder ? "folder" : nullptr;
+    switch (file.kind)
+    {
+    case ProjectFileKind::Scene: icon = "scene"; break;
+    case ProjectFileKind::Script: icon = "script"; break;
+    case ProjectFileKind::Art: icon = "art"; break;
+    case ProjectFileKind::Map: icon = "map"; break;
+    case ProjectFileKind::TileSet: icon = "tileset"; break;
+    case ProjectFileKind::Sound: icon = "sound"; break;
+    case ProjectFileKind::Music: icon = "music"; break;
+    case ProjectFileKind::Font: icon = "font"; break;
+    case ProjectFileKind::Project: icon = "project"; break;
+    case ProjectFileKind::Input: icon = "input"; break;
+    case ProjectFileKind::Text: icon = "text"; break;
+    default: if (!icon) icon = "file";
+    }
+    drawIcon(ImGui::GetWindowDrawList(), {at.x, at.y + std::round((ImGui::GetTextLineHeight() - iconSize()) / 2)},
+             editorIcons().file(icon));
+    ImGui::SetCursorScreenPos({at.x + iconSize() + px(6), at.y});
+    ImGui::TextUnformatted(file.name.c_str());
+    ImGui::TextColored(colour(monitor_style::BOTTOM), "%s", kindName(file.kind));
+    if (!file.assetName.empty())
+    {
+        ImGui::SameLine();
+        ImGui::TextColored(colour(monitor_style::MUTED), "\"%s\"", file.assetName.c_str());
+    }
+    ImGui::TextColored(colour(monitor_style::FAINT), "%s", file.path.c_str());
+    ImGui::Separator();
+
+    // Buttons, in a row.
+    bool first = true;
+    auto button = [&](const char *label) {
+        if (!first)
+            ImGui::SameLine();
+        first = false;
+        return ImGui::Button(label);
+    };
+    const bool asText = file.kind == ProjectFileKind::Script || file.kind == ProjectFileKind::Text ||
+                        file.kind == ProjectFileKind::Project || file.kind == ProjectFileKind::Input;
+    if (file.kind == ProjectFileKind::Scene && !file.assetName.empty() && button("Open scene"))
+        action = FileSystemAction{Kind::OpenScene, file.path, file.assetName};
+    if (asText && button("Open in the code editor"))
+        action = FileSystemAction{Kind::OpenScript, file.path, ""};
+    if (file.kind != ProjectFileKind::Folder && button("Open in its program"))
+        action = FileSystemAction{Kind::OpenExternal, file.path, ""};
+    if (button(file.kind == ProjectFileKind::Folder ? "Show in file manager" : "Show in folder"))
+        action = FileSystemAction{Kind::ShowInFolder, file.path, ""};
+    ImGui::Spacing();
+
+    switch (file.kind)
+    {
+    case ProjectFileKind::Art: drawArt(file, assets, textures); break;
+    case ProjectFileKind::Map: drawMap(file, assets, textures); break;
+    case ProjectFileKind::Font: drawFont(file, textures); break;
+    case ProjectFileKind::Sound: drawEffect(absolutePath, audio); break;
+    case ProjectFileKind::Music:
+    {
+        std::error_code ec;
+        const uintmax_t bytes = std::filesystem::file_size(std::filesystem::path(std::u8string(
+                                                               absolutePath.begin(), absolutePath.end())),
+                                                           ec);
+        drawReport(musicReport(ec ? 0 : bytes), {});
+        ImGui::TextColored(colour(monitor_style::FAINT), "(The editor can't play music yet: run the game.)");
+        break;
+    }
+    default: break;
+    }
+    return action;
+}
+
+void AssetInspector::drawArt(const ProjectFileEntry &file, const ProjectAssets &assets, CanvasTextures &textures)
+{
+    const BakedArt *art = assets.art(file.assetName);
+    Texture *texture = Texture::find(file.assetName.c_str());
+    if (art && texture)
+    {
+        // The frames to cycle: the chosen animation's, or all.
+        int first = 0, count = std::max(1, art->frameCount);
+        if (!art->animations.empty())
+        {
+            ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12);
+            if (ImGui::BeginCombo("Animation", animation_.empty() ? "(all frames)" : animation_.c_str()))
+            {
+                if (ImGui::Selectable("(all frames)", animation_.empty()))
+                    animation_.clear();
+                for (const ArtAnimation &a : art->animations)
+                    if (ImGui::Selectable(a.name.c_str(), a.name == animation_))
+                        animation_ = a.name;
+                ImGui::EndCombo();
+            }
+            for (const ArtAnimation &a : art->animations)
+                if (a.name == animation_)
+                {
+                    first = a.first;
+                    count = std::max(1, a.count);
+                }
+        }
+        // The frame now, from each frame's time (ticks at 60 per second).
+        int frame = first;
+        if (!art->background && count > 1)
+        {
+            int total = 0;
+            for (int i = 0; i < count; i++)
+                total += std::max(1, size_t(first + i) < art->frameTicks.size() ? art->frameTicks[size_t(first + i)] : 6);
+            int t = int(std::fmod(ImGui::GetTime() * 60.0, double(total)));
+            for (int i = 0; i < count; i++)
+            {
+                const int ticks = std::max(1, size_t(first + i) < art->frameTicks.size() ? art->frameTicks[size_t(first + i)] : 6);
+                if (t < ticks)
+                {
+                    frame = first + i;
+                    break;
+                }
+                t -= ticks;
+            }
+        }
+        if (SDL_Texture *t = textures.frame(*texture, frame, nullptr))
+        {
+            const float avail = ImGui::GetContentRegionAvail().x;
+            const float zoom = fitZoom(art->width, art->height, avail - px(16), px(128));
+            const ImVec2 size{art->width * zoom, art->height * zoom};
+            const ImVec2 box{avail, size.y + px(16)};
+            well(box);
+            const ImVec2 p = ImGui::GetCursorScreenPos();
+            ImGui::SetCursorScreenPos({p.x + std::round((avail - size.x) / 2), p.y + px(8)});
+            beginPixelSampling(ImGui::GetWindowDrawList());
+            ImGui::Image(ref(t), size);
+            endPixelSampling(ImGui::GetWindowDrawList());
+            ImGui::SetCursorScreenPos({p.x, p.y + box.y});
+            const std::string caption =
+                (art->background ? std::string("the whole image")
+                                 : "frame " + std::to_string(frame + 1) + " of " + std::to_string(art->frameCount)) +
+                (zoom >= 1 ? ", " + std::to_string(int(zoom)) + "x" : ", scaled down to fit");
+            ImGui::TextColored(colour(monitor_style::FAINT), "%s", caption.c_str());
+        }
+        drawReport(artReport(*art), assets.fileMessages(file.path));
+    }
+    else
+    {
+        ImGui::TextColored(colour(monitor_style::ERR), "It didn't convert:");
+        drawReport({}, assets.fileMessages(file.path));
+    }
+}
+
+void AssetInspector::drawMap(const ProjectFileEntry &file, const ProjectAssets &assets, CanvasTextures &textures)
+{
+    // Its tile layers, drawn over each other, fitted to the panel's width.
+    std::vector<const TileMapData *> layers;
+    for (const std::string &name : assets.mapLayerNames())
+        if (name.rfind(file.assetName + "/", 0) == 0)
+            if (const TileMapData *m = TileMapData::find(name.c_str()))
+                layers.push_back(m);
+    if (layers.empty())
+    {
+        ImGui::TextColored(colour(monitor_style::ERR), "No tile layers converted.");
+        drawReport({}, assets.fileMessages(file.path));
+        return;
+    }
+    int w = 0, h = 0;
+    for (const TileMapData *m : layers)
+    {
+        w = std::max(w, m->width() * m->tileSet().tileSize());
+        h = std::max(h, m->height() * m->tileSet().tileSize());
+    }
+    const float avail = ImGui::GetContentRegionAvail().x;
+    const float zoom = fitZoom(w, h, avail - px(16), px(320));
+    const ImVec2 size{w * zoom, h * zoom}, box{avail, size.y + px(16)};
+    well(box);
+    const ImVec2 p = ImGui::GetCursorScreenPos(), o{p.x + std::round((avail - size.x) / 2), p.y + px(8)};
+    beginPixelSampling(ImGui::GetWindowDrawList());
+    for (const TileMapData *m : layers)
+        if (SDL_Texture *t = textures.tileMap(*m))
+            ImGui::GetWindowDrawList()->AddImage(ref(t), o,
+                                                 {o.x + m->width() * m->tileSet().tileSize() * zoom,
+                                                  o.y + m->height() * m->tileSet().tileSize() * zoom});
+    endPixelSampling(ImGui::GetWindowDrawList());
+    ImGui::Dummy(box);
+
+    AssetReport r;
+    r.facts.push_back({"Size", std::to_string(w) + " x " + std::to_string(h) + " pixels"});
+    std::string names;
+    for (const TileMapData *m : layers)
+        names += std::string(names.empty() ? "" : ", ") + (std::strrchr(m->name(), '/') + 1) + " (" +
+                 std::to_string(m->width()) + " x " + std::to_string(m->height()) + " tiles of " +
+                 std::to_string(m->tileSet().tileSize()) + ")";
+    r.facts.push_back({"Tile layers", names});
+    r.facts.push_back({"Its scene", "\"" + file.assetName + "\" (instance it: drag the file onto the canvas)"});
+    drawReport(r, assets.fileMessages(file.path));
+}
+
+void AssetInspector::drawFont(const ProjectFileEntry &file, CanvasTextures &textures)
+{
+    const Font *font = file.assetName.empty() ? nullptr : Font::find(file.assetName.c_str());
+    if (!font)
+    {
+        ImGui::TextColored(colour(monitor_style::FAINT), "(A font's .font.json shows its sample.)");
+        return;
+    }
+    int w = 0, h = 0;
+    SDL_Texture *t = textures.text(*font, "The quick brown fox: 0123456789", 0x7fff, 0, w, h);
+    if (!t)
+        return;
+    const float avail = ImGui::GetContentRegionAvail().x;
+    const float zoom = fitZoom(w, h, avail - px(16), px(96));
+    const ImVec2 size{w * zoom, h * zoom}, box{avail, size.y + px(16)};
+    well(box);
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    ImGui::SetCursorScreenPos({p.x + px(8), p.y + px(8)});
+    beginPixelSampling(ImGui::GetWindowDrawList());
+    ImGui::Image(ref(t), size);
+    endPixelSampling(ImGui::GetWindowDrawList());
+    ImGui::SetCursorScreenPos({p.x, p.y + box.y});
+    AssetReport r;
+    r.facts.push_back({"Line height", std::to_string(font->lineHeight()) + " pixels"});
+    drawReport(r, {});
+}
+
+void AssetInspector::drawEffect(const std::string &absolutePath, AssetAudio &audio)
+{
+    auto it = effects_.find(absolutePath);
+    if (it == effects_.end())
+    {
+        Effect e;
+        std::vector<std::string> errors;
+        if (readEffect(absolutePath, e.source, errors))
+        {
+            e.converted = resample(e.source, MAX_SOUND_RATE);
+            e.report = effectReport(e.source, e.converted);
+        }
+        else
+            e.error = errors.empty() ? "it can't be read" : errors[0];
+        it = effects_.emplace(absolutePath, std::move(e)).first;
+    }
+    const Effect &e = it->second;
+    if (!e.error.empty())
+    {
+        ImGui::TextColored(colour(monitor_style::ERR), "%s", e.error.c_str());
+        return;
+    }
+    if (audio.playing() ? ImGui::Button("Stop") : ImGui::Button("Play"))
+    {
+        if (audio.playing())
+            audio.stop();
+        else if (!audio.play(e.converted, playError_))
+            ;
+    }
+    ImGui::SameLine();
+    ImGui::TextColored(colour(monitor_style::FAINT), "as the DS plays it");
+    if (!playError_.empty())
+        ImGui::TextColored(colour(monitor_style::ERR), "Can't play: %s", playError_.c_str());
+    drawReport(e.report, {});
+}
+
+void AssetInspector::drawReport(const AssetReport &report, const std::vector<std::string> &messages)
+{
+    ImGui::Spacing();
+    if (!report.facts.empty() && ImGui::BeginTable("##facts", 2, ImGuiTableFlags_SizingStretchProp))
+    {
+        ImGui::TableSetupColumn("label", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 6);
+        ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch);
+        for (const AssetFact &f : report.facts)
+        {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextColored(colour(monitor_style::MUTED), "%s", f.label.c_str());
+            ImGui::TableNextColumn();
+            ImGui::TextWrapped("%s", f.value.c_str());
+        }
+        ImGui::EndTable();
+    }
+    for (const std::string &w : report.warnings)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, colour(monitor_style::WARN));
+        ImGui::TextWrapped("%s", w.c_str());
+        ImGui::PopStyleColor();
+    }
+    for (const std::string &m : messages)
+    {
+        const bool error = m.find("error") != std::string::npos;
+        ImGui::PushStyleColor(ImGuiCol_Text, colour(error ? monitor_style::ERR : monitor_style::WARN));
+        ImGui::TextWrapped("%s", m.c_str());
+        ImGui::PopStyleColor();
+    }
+}

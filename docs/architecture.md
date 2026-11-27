@@ -532,6 +532,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     - Open script is offered for game types only, not the engine's.
     - The tree's eye (show / hide) is on a scene's own nodes only, not on instances or their
       insides: those need the instanced scene's values (the inspector has them).
+    - The inspector can't play music (tracker modules need Maxmod, which the editor doesn't
+      link); a map's preview doesn't animate its tiles; a tile set (.tsj) has no preview.
     - The FileSystem panel can't create, rename, move or delete files yet, and the start scene is
       marked only in its tooltip. An inspector asset field cuts a long name at its right end
       ("characters/robot_anim" can read "characters/robot").
@@ -540,8 +542,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       at the nearest whole pixel multiple, so they are a little small or large next to the text.
   - *Not built yet (editor-plan.md lists them as v1):*
     - the built-in docs (a Docs panel: every node type, its place in the tree, its properties);
-    - the FileSystem panel's previews and DS costs (3g part 2), importing files dropped from the
-      OS, the input map editor and project settings (3g part 3); the Run buttons (step 3h);
+    - importing files dropped from the OS, the input map editor and project settings (3g part
+      3); the Run buttons (step 3h);
     - change a node's type by hand (Attach script changes it to the new class);
     - placing the editor and VS Code side by side;
     - copy and paste nodes;
@@ -554,6 +556,27 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       icon.
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.
+- **Step 3g, part 2: a file in the inspector (2026-11-27):** as Godot shows a resource. A click on
+  a file in the FileSystem panel shows it in the Inspector until a node is selected again
+  (`SceneDocument::selections` counts every select(), so a click on the node already selected
+  counts too). `editor/panels/asset_inspector`:
+  - **Previews:** art at a whole-pixel zoom with its animation playing (a choice of animation,
+    each frame for its own time); a map's tile layers fitted to the panel; a font's sample line;
+    a sound effect's **Play** button, playing it as the build converts it (mono, at most 22050 Hz:
+    `editor/app/asset_audio`, SDL audio started on first use).
+  - **DS costs** (`editor/project/asset_report`, tested): a sprite's hardware size and the image's,
+    colours and 4bpp / 8bpp, frames and animations, VRAM of a screen's 128 KB (all frames are in
+    VRAM); a background's distinct tiles of a screen's 1024; an effect's length, rate and ROM; a
+    module's size. **Warnings**: 8bpp (16+ colours: twice the VRAM), mostly padding,
+    half-transparent pixels, a background near the tile limit, a long effect.
+  - **Converter messages** for the file (ProjectAssets keeps the art converter's, by path), errors
+    in red; buttons to open it (scene, code editor, its program) and show it in its folder.
+  - Fixed on the way: ImGui's SDL backend samples every image smoothly unless told otherwise, so
+    zoomed pixel art blurred (the canvas too); `editor/app/pixel_sampling.h` asks for nearest
+    sampling around the game's pixels.
+  - Done-check: in the editor on the gallery, robot_anim.aseprite showed Idle playing, "32 x 32
+    sprite", "7, 4bpp", "31; animations: Idle (2), Walk (10), Jump (19)", "15.5 KB (31 frames of
+    512 B), 12.1 % of a screen's 128 KB". Not yet seen after the sampling fix and with a sound.
 - **Step 3g, part 1: the FileSystem panel (2026-11-27):** section 5.8 of the plan.
   - Replaces the Scenes list: the game folder as a tree, as Godot's FileSystem dock
     (`editor/panels/file_system_panel`; the model `editor/project/project_files`, tested): folders
