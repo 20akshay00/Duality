@@ -206,16 +206,16 @@ so entries 1&ndash;15 of palette 0 are free.</p>
 <div class="grid2">
 <div>
 <pre><span class="c">// scenes/catcher.scene.json</span>
-{ "name": "score", "type": "Label",
+{ "name": "Score", "type": "Label",
   "position": [6, 4],
   "text": "Score 0",
   "color": "#ffe070" },
-{ "name": "gameOver", "type": "Label",
+{ "name": "GameOver", "type": "Label",
   "position": [128, 330], "align": "Center",
   "font": "ark12_shadow",
   "text": "", "color": "#ff6060" }</pre>
 <pre><span class="c">// source/catcher.cpp</span>
-NodeRef&lt;Label&gt; scoreLabel;                <span class="c">// "scoreLabel": "score"</span>
+NodeRef&lt;Label&gt; scoreLabel;                <span class="c">// "scoreLabel": "Score"</span>
 ...
 scoreLabel-&gt;format("Score %d", score_);   <span class="c">// printf-style</span>
 gameOver-&gt;setText("GAME OVER");           <span class="c">// as is: '%' is just a character</span></pre>

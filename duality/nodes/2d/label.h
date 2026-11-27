@@ -1,6 +1,6 @@
 // Label: a line of text on a screen (docs/text.html, section 5).
 //
-//     { "name": "score", "type": "Label",
+//     { "name": "Score", "type": "Label",
 //       "props": { "position": [6, 4], "text": "Score 0", "color": "#ffe070" } }
 //
 //     score->format("Score %d", points);   // printf-style

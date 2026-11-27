@@ -36,7 +36,7 @@ public:
 
     // (scene name, scene JSON) of every map that converted.
     const std::vector<std::pair<std::string, std::string>> &scenes() const { return scenes_; }
-    // The tile layers' data names ("level1/ground").
+    // The tile layers' data names ("level1/Ground").
     std::vector<std::string> layerNames() const;
 
 private:

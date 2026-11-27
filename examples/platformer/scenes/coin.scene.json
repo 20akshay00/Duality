@@ -2,8 +2,8 @@
   // A coin, placed by the map (objects of class "coin"; "value" set there per coin):
   // an area that the walker (a body on layer 1) collects by touching it.
   "nodes": [
-    { "name": "coin", "type": "Coin", "props": { "shape": "Circle", "radius": 6, "mask": 1, "layer": 0, "sprite": "sprite" } },
-    { "name": "sprite", "type": "Sprite2D", "parent": ".", "props": { "texture": "coin", "screens": "Both" } }
+    { "name": "Coin", "type": "Coin", "props": { "shape": "Circle", "radius": 6, "mask": 1, "layer": 0, "sprite": "Sprite" } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": ".", "props": { "texture": "coin", "screens": "Both" } }
   ],
   "connections": [ { "from": ".", "signal": "bodyEntered", "to": ".", "method": "collect" } ]
 }

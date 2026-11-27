@@ -31,7 +31,7 @@
 //
 //   scenes/title.scene.json     the title screen (Title, menus.cpp): the start scene
 //   scenes/credits.scene.json   the credits (Credits, menus.cpp)
-//   scenes/catcher.scene.json   the level: game (Catcher), a "fruits" container, the paddle
+//   scenes/catcher.scene.json   the level: Game (Catcher), a "Fruits" container, the paddle
 //   scenes/fruit.scene.json     one fruit: Fruit (an Area2D) + Sprite2D
 //
 // World space: top screen y in [0, 192), gap, bottom screen y in [256, 448).

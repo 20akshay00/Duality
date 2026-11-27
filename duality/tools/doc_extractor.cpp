@@ -103,6 +103,35 @@ std::string stripLineComments(const std::string &text)
     return out;
 }
 
+// The code with the insides of string and character literals blanked: a macro's name in a
+// string ("DL_TYPE(" written by a generator) isn't a call.
+std::string blankLiterals(const std::string &code)
+{
+    std::string out = code;
+    char quote = 0;
+    for (size_t i = 0; i < out.size(); i++)
+    {
+        const char c = code[i];
+        if (quote)
+        {
+            if (c == '\\' && i + 1 < out.size())
+            {
+                out[i] = ' ';
+                if (code[i + 1] != '\n')
+                    out[i + 1] = ' ';
+                i++;
+            }
+            else if (c == quote)
+                quote = 0;
+            else if (c != '\n')
+                out[i] = ' ';
+        }
+        else if (c == '"' || (c == '\'' &&!(i > 0 && std::isxdigit(static_cast<unsigned char>(code[i - 1])))))
+            quote = c;
+    }
+    return out;
+}
+
 // The argument list of each `macro(` call in `code` that isn't the macro's own #define.
 std::vector<std::string> macroCalls(const std::string &code, const std::string &macro)
 {
@@ -254,7 +283,10 @@ void readHeaderDocs(const std::string &text, const std::string &path, HeaderDocs
             {
                 if (!doc.empty())
                     out.classes[name] = doc;
-                out.declared.emplace(name, std::make_pair(path, lineNumber)); // keeps the first
+                // Where a class is declared (an enum of the same name, such as input::Button, isn't
+                // the node type Button).
+                if (first != "enum")
+                    out.declared.emplace(name, std::make_pair(path, lineNumber)); // keeps the first
                 pendingScope = name;
                 pendingIsEnum = first == "enum";
             }
@@ -429,7 +461,7 @@ DocSet extractDocs(const std::vector<std::string> &files, std::vector<std::strin
             continue;
         }
         readHeaderDocs(text, path, headers); // a game may declare its classes in a .cpp
-        const std::string code = stripLineComments(text);
+        const std::string code = blankLiterals(stripLineComments(text));
         for (const std::string &call : macroCalls(code, "DL_TYPE"))
         {
             const std::vector<std::string> items = splitTopLevel(call);
@@ -442,9 +474,9 @@ DocSet extractDocs(const std::vector<std::string> &files, std::vector<std::strin
                 std::vector<std::string> args;
                 if (!splitCall(items[i], macro, args) || args.empty())
                     continue;
-                if (macro == "DL_FIELD" || macro == "DL_ANGLE")
+                if (macro == "DL_FIELD" || macro == "DL_ANGLE" || macro == "DL_AUTO_FIELD")
                     r.members.push_back({args[0], "property", args[0], "", {}});
-                else if (macro == "DL_ACCESSOR" && args.size() == 3)
+                else if ((macro == "DL_ACCESSOR" || macro == "DL_AUTO_ACCESSOR") && args.size() == 3)
                     r.members.push_back({args[0], "property", args[1], "", {}});
                 else if (macro == "DL_SIGNAL")
                     r.members.push_back({args[0], "signal", args[0], "", {}});

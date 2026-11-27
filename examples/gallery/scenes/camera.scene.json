@@ -6,39 +6,39 @@
   // D-pad: walk; Start: camera on both screens or the top one only. The walker
   // starts half behind the first pillar.
   "nodes": [
-    { "name": "root", "type": "Node2D" },
-    { "name": "image", "type": "Background2D", "parent": ".",
+    { "name": "Root", "type": "Node2D" },
+    { "name": "Image", "type": "Background2D", "parent": ".",
       "props": { "texture": "backgrounds/game_over", "layer": "Back", "screens": "Both" } },
 
-    { "name": "far", "type": "Parallax2D", "parent": ".", "props": { "scrollScale": [0.5, 0.5] } },
-    { "name": "e1", "type": "Sprite2D", "parent": "far", "props": { "texture": "radar/enemy", "screens": "Both", "position": [100, 150] } },
-    { "name": "e2", "type": "Sprite2D", "parent": "far", "props": { "texture": "radar/enemy", "screens": "Both", "position": [300, 150] } },
-    { "name": "e3", "type": "Sprite2D", "parent": "far", "props": { "texture": "radar/enemy", "screens": "Both", "position": [500, 150] } },
+    { "name": "Far", "type": "Parallax2D", "parent": ".", "props": { "scrollScale": [0.5, 0.5] } },
+    { "name": "E1", "type": "Sprite2D", "parent": "Far", "props": { "texture": "radar/enemy", "screens": "Both", "position": [100, 150] } },
+    { "name": "E2", "type": "Sprite2D", "parent": "Far", "props": { "texture": "radar/enemy", "screens": "Both", "position": [300, 150] } },
+    { "name": "E3", "type": "Sprite2D", "parent": "Far", "props": { "texture": "radar/enemy", "screens": "Both", "position": [500, 150] } },
 
-    { "name": "b1", "type": "Sprite2D", "parent": ".", "props": { "texture": "characters/bot", "screens": "Both", "position": [200, 300] } },
-    { "name": "b2", "type": "Sprite2D", "parent": ".", "props": { "texture": "characters/bot", "screens": "Both", "position": [450, 520] } },
-    { "name": "b3", "type": "Sprite2D", "parent": ".", "props": { "texture": "characters/bot", "screens": "Both", "position": [700, 250] } },
-    { "name": "b4", "type": "Sprite2D", "parent": ".", "props": { "texture": "characters/bot", "screens": "Both", "position": [950, 600] } },
-    { "name": "b5", "type": "Sprite2D", "parent": ".", "props": { "texture": "characters/bot", "screens": "Both", "position": [1100, 120] } },
+    { "name": "B1", "type": "Sprite2D", "parent": ".", "props": { "texture": "characters/bot", "screens": "Both", "position": [200, 300] } },
+    { "name": "B2", "type": "Sprite2D", "parent": ".", "props": { "texture": "characters/bot", "screens": "Both", "position": [450, 520] } },
+    { "name": "B3", "type": "Sprite2D", "parent": ".", "props": { "texture": "characters/bot", "screens": "Both", "position": [700, 250] } },
+    { "name": "B4", "type": "Sprite2D", "parent": ".", "props": { "texture": "characters/bot", "screens": "Both", "position": [950, 600] } },
+    { "name": "B5", "type": "Sprite2D", "parent": ".", "props": { "texture": "characters/bot", "screens": "Both", "position": [1100, 120] } },
 
-    { "name": "walker", "type": "Roamer", "parent": ".",
-      "props": { "position": [30, 100], "camera": "camera", "modeLabel": "../hud/mode" } },
-    { "name": "sprite", "type": "Sprite2D", "parent": "walker",
+    { "name": "Walker", "type": "Roamer", "parent": ".",
+      "props": { "position": [30, 100], "camera": "Camera", "modeLabel": "../Hud/Mode" } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": "Walker",
       "props": { "texture": "characters/robot", "screens": "Both", "zIndex": 1 } },
-    { "name": "camera", "type": "Camera2D", "parent": "walker",
+    { "name": "Camera", "type": "Camera2D", "parent": "Walker",
       "props": { "screens": "Both", "positionSmoothingEnabled": true, "positionSmoothingSpeed": 0.2,
                  "limitLeft": 0, "limitTop": 0, "limitRight": 1200, "limitBottom": 700 } },
 
-    { "name": "hud", "type": "CanvasLayer", "parent": "." },
+    { "name": "Hud", "type": "CanvasLayer", "parent": "." },
     // Pillars on the top screen's front layer, z 5: sprites below z 5 (the walker,
     // z 1) pass behind them; the crosshair (z 10) stays in front (13a).
-    { "name": "pillars", "type": "Background2D", "parent": "hud",
+    { "name": "Pillars", "type": "Background2D", "parent": "Hud",
       "props": { "texture": "backgrounds/pillars", "layer": "Front", "zIndex": 5 } },
-    { "name": "aim", "type": "Sprite2D", "parent": "hud",
+    { "name": "Aim", "type": "Sprite2D", "parent": "Hud",
       "props": { "texture": "ui/crosshair", "screens": "Top", "position": [236, 20], "zIndex": 10 } },
-    { "name": "mode", "type": "Label", "parent": "hud",
+    { "name": "Mode", "type": "Label", "parent": "Hud",
       "props": { "text": "", "font": "ark10", "position": [6, 4], "color": "#ffe070" } },
-    { "name": "hint", "type": "Label", "parent": "hud",
+    { "name": "Hint", "type": "Label", "parent": "Hud",
       "props": { "text": "D-pad: walk   Start: Both / Top", "font": "ark10", "position": [6, 434], "color": "#ffffff" } }
   ]
 }

@@ -1,3 +1,4 @@
+#include "editor/app/editor_tooltip.h"
 #include "editor/canvas/canvas_panel.h"
 
 #include "editor/canvas/source_view.h"
@@ -71,7 +72,7 @@ void toggleButton(const char *label, bool on, const char *tip, bool &clicked)
     if (on)
         ImGui::PopStyleColor();
     if (tip && ImGui::IsItemHovered())
-        ImGui::SetTooltip("%s", tip);
+        editor_tooltip::text("%s", tip);
 }
 
 } // namespace
@@ -162,13 +163,13 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc)
     ImGui::SameLine(0, 16);
     ImGui::Checkbox("Snap", &snap_);
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Move to the grid (Ctrl while dragging: the opposite). Always to whole pixels.");
+        editor_tooltip::text("Move to the grid (Ctrl while dragging: the opposite). Always to whole pixels.");
     ImGui::SameLine(0, TOOLBAR_GAP);
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5);
     if (ImGui::InputInt("##grid", &grid_, 1, 8))
         grid_ = std::clamp(grid_, 1, 256);
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Grid size in pixels (8: a DS tile)");
+        editor_tooltip::text("Grid size in pixels (8: a DS tile)");
 
     const std::string selected = doc.selected >= 0 ? doc.selectedPath() : "";
     if (doc.selected >= 0)
@@ -177,7 +178,7 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc)
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED), "%s",
                            selected.empty() ? doc.nodeName(0).c_str() : selected.c_str());
         if (!doc.selectedInner.empty() && ImGui::IsItemHovered())
-            ImGui::SetTooltip("Inside the instance '%s': changes are saved as overrides on it",
+            editor_tooltip::text("Inside the instance '%s': changes are saved as overrides on it",
                               doc.nodeName(doc.selected).c_str());
     }
 }
@@ -676,7 +677,7 @@ void CanvasPanel::drawStatus(const DocumentView &dv, const std::vector<std::stri
         const ImVec2 m = ImGui::GetIO().MousePos;
         if (m.x >= p.x && m.x <= b.x && m.y >= a.y && m.y <= b.y)
         {
-            ImGui::BeginTooltip();
+            editor_tooltip::begin();
             for (const std::string &pr : problems)
                 ImGui::TextUnformatted(pr.c_str());
             ImGui::EndTooltip();

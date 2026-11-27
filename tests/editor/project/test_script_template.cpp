@@ -3,6 +3,7 @@
 
 #include "editor/project/script_template.h"
 #include "editor/project/type_catalog.h"
+#include "duality/tools/script_scanner.h"
 #include "tests/check.h"
 
 namespace {
@@ -70,20 +71,30 @@ TEST(script_base_is_included_as_game_code_includes_it)
     CHECK(scriptBaseInclude(*c.find("Node2D"), "source", problem).empty() && problem.find("build") != std::string::npos);
 }
 
-TEST(script_files_hold_one_registered_class)
+TEST(script_files_hold_one_class_in_one_header)
 {
     const ScriptFiles f = scriptFiles("PlayerShip", "Sprite2D", "duality/nodes/2d/sprite2d.h", "source/");
-    CHECK(f.headerPath == "source/player_ship.h" && f.sourcePath == "source/player_ship.cpp");
+    CHECK(f.headerPath == "source/player_ship.h");
     CHECK(f.header.find("#include \"duality/nodes/2d/sprite2d.h\"") != std::string::npos);
     CHECK(f.header.find("    DL_NODE(PlayerShip, Sprite2D)") != std::string::npos);
-    CHECK(f.source.find("#include \"player_ship.h\"") == 0 && f.source.find("DL_TYPE(PlayerShip);") != std::string::npos);
+    CHECK(f.header.find("DL_TYPE") == std::string::npos); // the build registers it
+    CHECK(f.header.find("{Class}") == std::string::npos && f.header.find("{Base}") == std::string::npos);
     // The lines the code editor opens at.
-    size_t at = 0;
-    for (int line = 1; line < f.classLine; line++)
-        at = f.header.find('\n', at) + 1;
-    CHECK(f.header.compare(at, 34, "class PlayerShip : public Sprite2D") == 0);
-    at = 0;
-    for (int line = 1; line < f.readyLine; line++)
-        at = f.source.find('\n', at) + 1;
-    CHECK(f.source.compare(at, 23, "void PlayerShip::ready(") == 0);
+    auto lineText = [&](int line) {
+        size_t at = 0;
+        for (int l = 1; l < line; l++)
+            at = f.header.find('\n', at) + 1;
+        return f.header.substr(at, f.header.find('\n', at) - at);
+    };
+    CHECK(lineText(f.classLine) == "class PlayerShip : public Sprite2D");
+    CHECK(lineText(f.readyLine) == "    void ready() override");
+}
+
+TEST(script_template_registers_as_a_script)
+{
+    // What the build would register for a new script: nothing yet (no public members).
+    const ScriptFiles f = scriptFiles("PlayerShip", "Sprite2D", "duality/nodes/2d/sprite2d.h", "source/");
+    const ScriptScan scan = scanScripts(f.header);
+    CHECK(scan.classes.size() == 1 && scan.classes[0].name == "PlayerShip" && scan.classes[0].members.empty());
+    CHECK(scriptRegistration(scan.classes, "player_ship.h", {}).find("DL_TYPE(PlayerShip);") != std::string::npos);
 }

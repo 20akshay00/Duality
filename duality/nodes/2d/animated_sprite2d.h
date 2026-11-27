@@ -1,7 +1,7 @@
 // AnimatedSprite2D: a Sprite2D that plays its texture's animations (docs/art.html,
 // section 6; Godot's AnimatedSprite2D).
 //
-//     { "name": "robot", "type": "AnimatedSprite2D",
+//     { "name": "Robot", "type": "AnimatedSprite2D",
 //       "props": { "texture": "characters/robot_anim", "animation": "Walk" } }
 //
 //     robot->play("Jump");     // from its first frame (if it isn't already playing)

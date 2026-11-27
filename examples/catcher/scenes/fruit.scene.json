@@ -3,9 +3,9 @@
   // top screen through the gap onto the bottom one. It is an Area2D on layer 2
   // that detects layer 1 (the paddle); its own areaEntered goes to onTouch.
   "nodes": [
-    { "name": "fruit", "type": "Fruit",
+    { "name": "Fruit", "type": "Fruit",
       "props": { "speed": 1.5, "shape": "Circle", "radius": 7, "layer": 2, "mask": 1 } },
-    { "name": "sprite", "type": "Sprite2D", "parent": ".",
+    { "name": "Sprite", "type": "Sprite2D", "parent": ".",
       "props": { "texture": "fruit", "screens": "Both" } }
   ],
   "connections": [

@@ -57,9 +57,9 @@ TEST(runtime_maps_make_the_platformers_tile_layers)
     maps.load("examples/platformer/maps", errors, warnings);
     CHECK(errors.empty());
     const std::vector<std::string> layers = maps.layerNames();
-    CHECK(std::find(layers.begin(), layers.end(), "level1/ground") != layers.end());
+    CHECK(std::find(layers.begin(), layers.end(), "level1/Ground") != layers.end());
     CHECK(maps.scenes().size() == 1 && maps.scenes()[0].first == "level1");
-    const TileMapData *ground = TileMapData::find("level1/ground");
+    const TileMapData *ground = TileMapData::find("level1/Ground");
     CHECK(ground && ground->tileSet().hasCollision());
 
     const PixelImage image = tileMapPixels(*ground);

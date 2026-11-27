@@ -2,12 +2,12 @@
 // section 5.5): the type's defaults, then what its instanced scene sets (for an
 // instance, or a node inside one), then what this file sets.
 //
-//     { "name": "coin1", "instance": "coin", "props": { "position": [40, 80] } }
+//     { "name": "Coin1", "instance": "coin", "props": { "position": [40, 80] } }
 //
-// For coin1: the type of coin.scene.json's root (the game's Coin), `inherited` = that
+// For Coin1: the type of coin.scene.json's root (the game's Coin), `inherited` = that
 // root's props, `own` = { "position": [40, 80] }.
-// For "coin1/sprite" (inside it): coin.scene.json's sprite node, `own` = coin1's
-// overrides["sprite"]. Through nested instances (a map placing coins), the outer
+// For "Coin1/Sprite" (inside it): coin.scene.json's Sprite node, `own` = Coin1's
+// overrides["Sprite"]. Through nested instances (a map placing coins), the outer
 // overrides apply on top of the inner ones.
 
 #pragma once

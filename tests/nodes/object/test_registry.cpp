@@ -36,6 +36,33 @@ DL_TYPE(Bow,
         DL_ACCESSOR(draw, draw, setDraw),
         DL_FIELD(loaded_));
 
+// A script's registration as dlscript writes it: every public member listed, the ones that
+// can't be properties left out by the compiler.
+enum class Unnamed : uint8_t { A, B }; // no DL_ENUM: no names for the editor
+
+class Quiver : public Node2D
+{
+    DL_NODE(Quiver, Node2D)
+
+public:
+    int arrows = 3;
+    float weight = 1.5f;          // not a property type
+    const int capacity = 12;      // const: can't be set
+    Unnamed unnamed = Unnamed::A; // an enum without names
+    int *spare = nullptr;         // a pointer to int: not a property type
+    fx12 tension() const { return tension_; }
+    void setTension(fx12 t) { tension_ = t; }
+    float balance() const { return 0; }
+    void setBalance(float) {}
+
+private:
+    fx12 tension_ = 1;
+};
+
+DL_TYPE(Quiver, DL_AUTO_FIELD(arrows), DL_AUTO_FIELD(weight), DL_AUTO_FIELD(capacity), DL_AUTO_FIELD(unnamed),
+        DL_AUTO_FIELD(spare), DL_AUTO_ACCESSOR(tension, tension, setTension),
+        DL_AUTO_ACCESSOR(balance, balance, setBalance));
+
 namespace {
 
 void noPixels(Canvas &) {}
@@ -126,6 +153,15 @@ TEST(properties_include_inherited_ones)
     CHECK(t.findProperty("arrows") == nullptr);   // Bow's, not Sprite2D's
     CHECK(Node2D::TYPE.findProperty("texture") == nullptr);
     CHECK(t.findProperty(core::hashName("scale")) == t.findProperty("scale"));
+}
+
+TEST(auto_fields_keep_only_what_can_be_a_property)
+{
+    const TypeInfo &t = Quiver::TYPE;
+    CHECK(t.findProperty("arrows") && t.findProperty("arrows")->type == PropType::Int);
+    CHECK(t.findProperty("tension") && t.findProperty("tension")->type == PropType::Fx12);
+    CHECK(!t.findProperty("weight") && !t.findProperty("capacity") && !t.findProperty("unnamed"));
+    CHECK(!t.findProperty("spare") && !t.findProperty("balance"));
 }
 
 TEST(property_types_are_deduced)

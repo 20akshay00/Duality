@@ -4,41 +4,41 @@
   // returns to the title. Lines are 16 px apart: two Labels must not share a row
   // of 8x8 cells (docs/text.html).
   "nodes": [
-    { "name": "credits", "type": "Credits", "props": { "back": "back" } },
+    { "name": "Credits", "type": "Credits", "props": { "back": "Back" } },
 
-    { "name": "heading", "type": "Label", "parent": ".",
+    { "name": "Heading", "type": "Label", "parent": ".",
       "props": { "text": "CREDITS", "position": [128, 8], "align": "Center", "color": "#ffe070" } },
-    { "name": "lines", "type": "Node2D", "parent": ".", "props": { "position": [128, 40] } },
-    { "name": "music", "type": "Label", "parent": "lines",
+    { "name": "Lines", "type": "Node2D", "parent": ".", "props": { "position": [128, 40] } },
+    { "name": "Music", "type": "Label", "parent": "Lines",
       "props": { "text": "Music: \"Dark 8bit song\" by sauer2", "align": "Center", "font": "ark10" } },
-    { "name": "musicSource", "type": "Label", "parent": "lines",
+    { "name": "MusicSource", "type": "Label", "parent": "Lines",
       "props": { "text": "OpenGameArt, CC0", "position": [0, 16], "align": "Center", "font": "ark10",
                  "color": "#a0c8ff" } },
-    { "name": "sounds", "type": "Label", "parent": "lines",
+    { "name": "Sounds", "type": "Label", "parent": "Lines",
       "props": { "text": "Sounds: Kenney", "position": [0, 40], "align": "Center", "font": "ark10" } },
-    { "name": "soundsSource", "type": "Label", "parent": "lines",
+    { "name": "SoundsSource", "type": "Label", "parent": "Lines",
       "props": { "text": "Digital Audio, Music Jingles; CC0", "position": [0, 56], "align": "Center",
                  "font": "ark10", "color": "#a0c8ff" } },
-    { "name": "font", "type": "Label", "parent": "lines",
+    { "name": "Font", "type": "Label", "parent": "Lines",
       "props": { "text": "Font: Ark Pixel by TakWolf", "position": [0, 80], "align": "Center", "font": "ark10" } },
-    { "name": "fontSource", "type": "Label", "parent": "lines",
+    { "name": "FontSource", "type": "Label", "parent": "Lines",
       "props": { "text": "SIL Open Font License 1.1", "position": [0, 96], "align": "Center", "font": "ark10",
                  "color": "#a0c8ff" } },
-    { "name": "engine", "type": "Label", "parent": "lines",
+    { "name": "Engine", "type": "Label", "parent": "Lines",
       "props": { "text": "Made with duality", "position": [0, 128], "align": "Center", "font": "ark10",
                  "color": "#b0b8c8" } },
 
-    { "name": "back", "type": "Button", "parent": ".",
+    { "name": "Back", "type": "Button", "parent": ".",
       "props": { "position": [128, 392], "size": [96, 20], "autofocus": true, "pressSound": "fruit/catch" } },
-    { "name": "text", "type": "Label", "parent": "back",
+    { "name": "Text", "type": "Label", "parent": "Back",
       "props": { "text": "Back", "position": [0, -7], "align": "Center" } },
-    { "name": "focus", "type": "Node2D", "parent": "back" },
-    { "name": "left", "type": "Sprite2D", "parent": "back/focus",
+    { "name": "Focus", "type": "Node2D", "parent": "Back" },
+    { "name": "Left", "type": "Sprite2D", "parent": "Back/Focus",
       "props": { "texture": "fruit", "screens": "Bottom", "position": [-40, 0] } },
-    { "name": "right", "type": "Sprite2D", "parent": "back/focus",
+    { "name": "Right", "type": "Sprite2D", "parent": "Back/Focus",
       "props": { "texture": "fruit", "screens": "Bottom", "position": [40, 0] } }
   ],
   "connections": [
-    { "from": "back", "signal": "pressed", "to": ".", "method": "onBack" }
+    { "from": "Back", "signal": "pressed", "to": ".", "method": "onBack" }
   ]
 }

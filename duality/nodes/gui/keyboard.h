@@ -2,9 +2,9 @@
 // as one image on an image layer of the bottom screen: the engine generates the
 // picture when it enters the tree (render/keyboard_art.h), from its colours and font.
 //
-//     { "name": "keyboard", "type": "Keyboard", "parent": ".",
-//       "props": { "position": [128, 400], "label": "name", "maxLength": 12, "autofocus": true } }
-//     "connections": [ { "from": "keyboard", "signal": "submitted", "to": ".", "method": "onName" } ]
+//     { "name": "Keyboard", "type": "Keyboard", "parent": ".",
+//       "props": { "position": [128, 400], "label": "Name", "maxLength": 12, "autofocus": true } }
+//     "connections": [ { "from": "Keyboard", "signal": "submitted", "to": ".", "method": "onName" } ]
 //
 //   position     the image's centre, like every Control (the default image is 256 x 96)
 //   layer        Front (BG2) or Back (BG3); on that layer it wins over a Background2D

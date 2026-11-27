@@ -33,7 +33,8 @@
 // Object layers (13c part 3) become a Node2D each, named after the layer, with a node
 // per object: an object whose class (Tiled's "Class", "type" in the file) names a
 // scene is an instance of it, one naming a node type is a node of that type, one
-// without a class a Marker2D (a point for the game to find by name). Its position:
+// without a class a Marker2D (a point for the game to find by name). An object without
+// a name is named after its class, capitalised, and its id ("Coin_7"). Its position:
 // a point's, else the middle of its box (tile objects included). Its custom
 // properties become the node's properties (int, float, bool, string, file, colour;
 // an object property becomes a NodeRef path to that object's node).
@@ -118,7 +119,7 @@ bool convertMapFile(const std::string &root, const std::string &path, ConvertedM
 // reports them): a map that doesn't convert is missing.
 std::vector<std::pair<std::string, std::string>> mapScenes(const std::string &root);
 
-// The layer data names ("level1/ground") of maps, without converting the tile sets
+// The layer data names ("level1/Ground") of maps, without converting the tile sets
 // (for checking scenes that name them).
 std::vector<std::string> mapLayerNames(const std::string &root, std::vector<std::string> &errors);
 

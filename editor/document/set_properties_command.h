@@ -6,8 +6,8 @@
 // node's "overrides" under the inner path, and the instanced scene's own file is left
 // alone (docs/scenes.html, section 8):
 //
-//     { "name": "level", "instance": "level1", "parent": ".",
-//       "overrides": { "objects/coin3": { "position": [120, 64] } } }
+//     { "name": "Level", "instance": "level1", "parent": ".",
+//       "overrides": { "Objects/Coin3": { "position": [120, 64] } } }
 //
 // Undo restores the node's whole object as it was (its properties in their order).
 

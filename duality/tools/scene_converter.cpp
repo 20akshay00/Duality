@@ -477,7 +477,7 @@ private:
         {
             if (!n.contains("parent") || !n["parent"].is_string())
             {
-                error(name, "needs a \"parent\": \".\" for the root, or a path like \"sun/ring\"");
+                error(name, "needs a \"parent\": \".\" for the root, or a path like \"Sun/Ring\"");
                 return;
             }
             std::string parentPath = n["parent"];

@@ -2,9 +2,9 @@
   // One brick, instanced by the game's ScenePool: a StaticBody2D (it blocks the
   // ball) on layer 1, with a 16x8 sprite. The game picks its colour.
   "nodes": [
-    { "name": "brick", "type": "Brick",
-      "props": { "shape": "Rect", "halfSize": [8, 4], "sprite": "sprite" } },
-    { "name": "sprite", "type": "Sprite2D", "parent": ".",
+    { "name": "Brick", "type": "Brick",
+      "props": { "shape": "Rect", "halfSize": [8, 4], "sprite": "Sprite" } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": ".",
       "props": { "texture": "brick0", "screens": "Top" } }
   ]
 }

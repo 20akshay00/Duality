@@ -102,6 +102,24 @@ TEST(doc_extractor_reads_docs_of_registered_members)
     CHECK(json.find("\"line\": 6") != std::string::npos);
 }
 
+TEST(doc_extractor_places_a_type_at_its_class_not_an_enum_of_the_same_name)
+{
+    // input::Button (an enum) is read before the GUI's Button class: the class is where it's declared.
+    const char *ENUM = R"(
+namespace input {
+enum class Waiter : int
+{
+    A,
+};
+}
+)";
+    std::vector<std::string> errors;
+    const DocSet docs = extractDocs({writeTemp("dl_doc_enum.h", ENUM), writeTemp("dl_doc_test.h", HEADER),
+                                     writeTemp("dl_doc_test.cpp", SOURCE)},
+                                    errors);
+    CHECK(docs.types.size() == 1 && std::filesystem::path(docs.types[0].declaredIn).filename() == "dl_doc_test.h");
+}
+
 TEST(every_registered_engine_member_has_a_doc)
 {
     std::vector<std::string> errors;

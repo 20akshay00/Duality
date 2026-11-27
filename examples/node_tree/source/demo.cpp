@@ -2,12 +2,12 @@
 //
 // The tree is in scenes/node_tree.scene.json:
 //
-//   demo (Demo, this file)
-//    |- sun          (Sprite2D, top screen)   D-pad rotates/scales it
-//    |   |- moon     (Sprite2D)               orbits because its parent rotates; spins on its own
-//    |   '- ring     (Node2D) with b0..b7     no rotation of their own: their global matrix
+//   Demo (Demo, this file)
+//    |- Sun          (Sprite2D, top screen)   D-pad rotates/scales it
+//    |   |- Moon     (Sprite2D)               orbits because its parent rotates; spins on its own
+//    |   '- Ring     (Node2D) with B0..B7     no rotation of their own: their global matrix
 //    |                                        equals the sun's, so they SHARE its hardware matrix
-//    '- cursor       (Sprite2D, bottom)       follows the stylus; unrotated: needs no matrix
+//    '- Cursor       (Sprite2D, bottom)       follows the stylus; unrotated: needs no matrix
 //
 // This file provides what the scene refers to: the Demo node type (registered,
 // so the scene can name it and set its properties) and the textures "arrow"

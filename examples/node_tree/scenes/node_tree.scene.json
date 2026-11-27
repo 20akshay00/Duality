@@ -2,40 +2,40 @@
   // The node_tree demo. The root is the game's Demo node (source/demo.cpp);
   // its NodeRefs point at the nodes it animates.
   "nodes": [
-    { "name": "demo", "type": "Demo",
-      "props": { "sun": "sun", "moon": "sun/moon", "ring": "sun/ring", "cursor": "cursor" } },
+    { "name": "Demo", "type": "Demo",
+      "props": { "sun": "Sun", "moon": "Sun/Moon", "ring": "Sun/Ring", "cursor": "Cursor" } },
 
-    { "name": "sun", "type": "Sprite2D", "parent": ".",
+    { "name": "Sun", "type": "Sprite2D", "parent": ".",
       "props": { "texture": "arrow", "position": [128, 96] } },
 
-    { "name": "moon", "type": "Sprite2D", "parent": "sun",
+    { "name": "Moon", "type": "Sprite2D", "parent": "Sun",
       "props": { "texture": "arrow", "position": [56, 0], "scale": [0.5, 0.5], "zIndex": 1 } },
 
     // Eight blocks on a circle of radius 30 around the sun. They have no
     // rotation of their own, so they share the sun's hardware matrix.
-    { "name": "ring", "type": "Node2D", "parent": "sun" },
-    { "name": "b0", "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [30, 0] } },
-    { "name": "b1", "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [21.213, 21.213] } },
-    { "name": "b2", "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [0, 30] } },
-    { "name": "b3", "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [-21.213, 21.213] } },
-    { "name": "b4", "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [-30, 0] } },
-    { "name": "b5", "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [-21.213, -21.213] } },
-    { "name": "b6", "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [0, -30] } },
-    { "name": "b7", "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [21.213, -21.213] } },
+    { "name": "Ring", "type": "Node2D", "parent": "Sun" },
+    { "name": "B0", "type": "Sprite2D", "parent": "Sun/Ring", "props": { "texture": "block", "position": [30, 0] } },
+    { "name": "B1", "type": "Sprite2D", "parent": "Sun/Ring", "props": { "texture": "block", "position": [21.213, 21.213] } },
+    { "name": "B2", "type": "Sprite2D", "parent": "Sun/Ring", "props": { "texture": "block", "position": [0, 30] } },
+    { "name": "B3", "type": "Sprite2D", "parent": "Sun/Ring", "props": { "texture": "block", "position": [-21.213, 21.213] } },
+    { "name": "B4", "type": "Sprite2D", "parent": "Sun/Ring", "props": { "texture": "block", "position": [-30, 0] } },
+    { "name": "B5", "type": "Sprite2D", "parent": "Sun/Ring", "props": { "texture": "block", "position": [-21.213, -21.213] } },
+    { "name": "B6", "type": "Sprite2D", "parent": "Sun/Ring", "props": { "texture": "block", "position": [0, -30] } },
+    { "name": "B7", "type": "Sprite2D", "parent": "Sun/Ring", "props": { "texture": "block", "position": [21.213, -21.213] } },
 
     // Labels (docs/text.html): text on a background layer, in front of the sprites.
     // Fonts: "ark12" (outline, the default), "ark12_shadow", "ark10" (outline).
-    { "name": "title", "type": "Label", "parent": ".",
+    { "name": "Title", "type": "Label", "parent": ".",
       "props": { "text": "duality: node tree", "position": [6, 4], "color": "#ffe070" } },
-    { "name": "caption", "type": "Label", "parent": ".",
+    { "name": "Caption", "type": "Label", "parent": ".",
       "props": { "text": "Text in front of sprites", "position": [128, 124], "align": "Center",
                  "font": "ark12_shadow", "color": "#ffffff" } },
-    { "name": "credit", "type": "Label", "parent": ".",
+    { "name": "Credit", "type": "Label", "parent": ".",
       "props": { "text": "Ark Pixel 10 px, outlined", "position": [250, 176], "align": "Right",
                  "font": "ark10", "color": "#a0c8ff" } },
 
     // The bottom screen starts at world y = 256.
-    { "name": "cursor", "type": "Sprite2D", "parent": ".",
+    { "name": "Cursor", "type": "Sprite2D", "parent": ".",
       "props": { "texture": "arrow", "screens": "Bottom", "position": [128, 352] } }
   ]
 }

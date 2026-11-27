@@ -73,6 +73,7 @@ endif
 PROJECT_FILE := project.json
 PROJECT_MK   := build/project.mk
 DLPROJECT    := $(DUALITY)/build/tools/dlproject$(if $(filter Windows_NT,$(OS)),.exe,)
+DLSCRIPT     := $(DUALITY)/build/tools/dlscript$(if $(filter Windows_NT,$(OS)),.exe,)
 HAS_PROJECT  := $(if $(wildcard $(PROJECT_FILE)),1,)
 ifeq ($(HAS_PROJECT),1)
 ifeq ($(filter clean clean-engine,$(MAKECMDGOALS)),)
@@ -104,7 +105,15 @@ ELF      := $(BUILDDIR)/$(NAME).elf
 MAP      := $(BUILDDIR)/$(NAME).map
 ROM      := $(NAME).nds
 
-GAME_SRCS   := $(shell find -L $(SOURCEDIRS) -name "*.cpp")
+# Scripts: a game class in one header (DL_NODE in its body) is registered by a generated
+# file, build/gen/HEADER.cpp, written by dlscript (duality/tools/script_scanner.h) and
+# compiled as one of the game's sources. Every header gets one (empty when it has no
+# scripts), so the list is known before anything runs.
+GAME_CPP    := $(shell find -L $(SOURCEDIRS) -name "*.cpp")
+GAME_HDRS   := $(shell find -L $(SOURCEDIRS) -name "*.h" -o -name "*.hpp")
+GEN_DIR     := $(BUILDDIR)/gen
+GEN_SRCS    := $(patsubst %,$(GEN_DIR)/%.cpp,$(GAME_HDRS))
+GAME_SRCS   := $(GAME_CPP) $(GEN_SRCS)
 # The list of game sources, rewritten only when a file is added or removed: the links
 # depend on it, so deleting a source file relinks without it (make sees no other change).
 GAME_SRCS_LIST := $(BUILDDIR)/game_sources.list
@@ -237,6 +246,17 @@ $(DLPROJECT): $(DUALITY)/tools/dlproject/main.cpp $(DUALITY)/duality/tools/proje
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) -static -o $@ $(filter %.cpp,$^)
 
+# A script header's registration (see GEN_SRCS). The game's .cpp files are read too: a class
+# registered there by hand is left out. dlscript rewrites the file only when it changes.
+$(GEN_DIR)/%.cpp: % $(DLSCRIPT) $(GAME_CPP)
+	$(V)$(DLSCRIPT) $< $@ $(GAME_CPP)
+
+$(DLSCRIPT): $(DUALITY)/tools/dlscript/main.cpp $(DUALITY)/duality/tools/script_scanner.cpp \
+             $(DUALITY)/duality/tools/script_scanner.h
+	@echo "  HOSTLD  [duality] $(notdir $@)"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) -static -o $@ $(filter %.cpp,$^)
+
 $(ROM): $(ELF)
 	@echo "  NDSTOOL $@"
 	$(V)$(NDSTOOL) -c $@ -7 $(ARM7ELF) -9 $(ELF) -b $(GAME_ICON) "$(GAME_FULL_TITLE)" $(NDSTOOL_ARGS)
@@ -277,21 +297,23 @@ $(DLSCENE): $(HOST_OBJS) $(GAME_SRCS_LIST)
 # nothing else does.
 # (The fonts and the art folder are passed too: Font and Texture properties are
 # checked against their names.)
-$(SCENES_CPP): $(DLSCENE) FORCE
+# (The generated script files are prerequisites: dlscene reads their docs; and named here,
+# make keeps them instead of deleting them as intermediate files.)
+$(SCENES_CPP): $(DLSCENE) $(GEN_SRCS) FORCE
 	@echo "  DLSCENE $(SCENES)"
 	$(V)$(DLSCENE) --out $@ --registry $(BUILDDIR)/registry.json --art-root "$(ARTDIR)" --sound-root "$(SOUNDDIR)" \
 	    --map-root "$(MAPDIR)" --docs $(BUILDDIR)/docs.json --engine-root "$(DUALITY)/duality" \
-	    $(foreach d,$(SOURCEDIRS),--doc-root "$(d)") \
+	    $(foreach d,$(SOURCEDIRS),--doc-root "$(d)") --doc-root "$(GEN_DIR)" \
 	    $(if $(strip $(START_SCENE)),--start $(START_SCENE)) $(SCENES) $(FONTS)
 
 # The type registry and docs only (`build registry`): what the editor runs when a game
 # source file is saved (docs/editor-plan.md, section 5.11). Rebuilds the converter
 # (the changed game files and a link) and writes registry.json and docs.json; no ROM.
 .PHONY: registry
-registry: $(DLSCENE)
+registry: $(DLSCENE) $(GEN_SRCS)
 	@echo "  DLREG   $(BUILDDIR)/registry.json"
 	$(V)$(DLSCENE) --registry $(BUILDDIR)/registry.json --docs $(BUILDDIR)/docs.json \
-	    --engine-root "$(DUALITY)/duality" $(foreach d,$(SOURCEDIRS),--doc-root "$(d)")
+	    --engine-root "$(DUALITY)/duality" $(foreach d,$(SOURCEDIRS),--doc-root "$(d)") --doc-root "$(GEN_DIR)"
 
 $(SCENES_OBJ): $(SCENES_CPP)
 	@echo "  CXX     $<"

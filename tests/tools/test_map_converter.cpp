@@ -150,10 +150,10 @@ TEST(map_converts_tiles_layers_and_flips)
     CHECK(box && box->position == (Vector2{32, 24}));
     // A class naming a scene: an instance. A tile object's (x, y) is its bottom-left
     // corner; its properties: int, colour (#aarrggbb), object (a path to its node).
-    MapCoin *coin = level->getNode<MapCoin>("things/coin_3");
+    MapCoin *coin = level->getNode<MapCoin>("things/Coin_3");
     CHECK(coin && coin->position == (Vector2{72, 40}) && coin->value == 5);
     CHECK(coin->tint == Color(rgb15(2, 4, 6)) && coin->target.get() == spawn);
-    MapCoin *plain = level->getNode<MapCoin>("things/coin_4");
+    MapCoin *plain = level->getNode<MapCoin>("things/Coin_4");
     CHECK(plain && plain->value == 1 && plain->position == (Vector2{80, 8}));
 
     // Another map with the same external tile set shares it.

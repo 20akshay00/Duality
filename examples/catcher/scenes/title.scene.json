@@ -1,63 +1,63 @@
 {
   // The title screen (step 8e): the logo drops in on the top screen and an apple
   // bobs over it (tweens, in Title::ready); two Buttons on the bottom screen.
-  // Name opens the keyboard (scenes/name.scene.json). A button's text is a Label child; its "focus" child (two apples) shows only
+  // Name opens the keyboard (scenes/name.scene.json). A button's text is a Label child; its "Focus" child (two apples) shows only
   // while it has the focus. The d-pad moves the focus, A or Start presses; a tap
   // presses too. Play closes an iris on the Play button into the game.
   "nodes": [
-    { "name": "title", "type": "Title",
-      "props": { "logo": "logo", "apple": "logo/apple", "play": "play", "record": "record" } },
+    { "name": "Title", "type": "Title",
+      "props": { "logo": "Logo", "apple": "Logo/Apple", "play": "Play", "record": "Record" } },
 
-    { "name": "logo", "type": "Node2D", "parent": ".", "props": { "position": [128, 72] } },
-    { "name": "apple", "type": "Sprite2D", "parent": "logo",
+    { "name": "Logo", "type": "Node2D", "parent": ".", "props": { "position": [128, 72] } },
+    { "name": "Apple", "type": "Sprite2D", "parent": "Logo",
       "props": { "texture": "fruit", "position": [0, -22] } },
-    { "name": "name", "type": "Label", "parent": "logo",
+    { "name": "Name", "type": "Label", "parent": "Logo",
       "props": { "text": "CATCHER", "align": "Center", "color": "#ffe070" } },
-    { "name": "subtitle", "type": "Label", "parent": "logo",
+    { "name": "Subtitle", "type": "Label", "parent": "Logo",
       "props": { "text": "a duality example", "position": [0, 24], "align": "Center",
                  "font": "ark10", "color": "#a0c8ff" } },
 
     // Best score and games played, from the save (Title::ready).
-    { "name": "record", "type": "Label", "parent": ".",
+    { "name": "Record", "type": "Label", "parent": ".",
       "props": { "text": "", "position": [128, 160], "align": "Center", "font": "ark10", "color": "#b0b8c8" } },
 
-    { "name": "play", "type": "Button", "parent": ".",
+    { "name": "Play", "type": "Button", "parent": ".",
       "props": { "position": [128, 328], "size": [96, 20], "autofocus": true, "pressSound": "fruit/catch" } },
-    { "name": "text", "type": "Label", "parent": "play",
+    { "name": "Text", "type": "Label", "parent": "Play",
       "props": { "text": "Play", "position": [0, -7], "align": "Center" } },
-    { "name": "focus", "type": "Node2D", "parent": "play" },
-    { "name": "left", "type": "Sprite2D", "parent": "play/focus",
+    { "name": "Focus", "type": "Node2D", "parent": "Play" },
+    { "name": "Left", "type": "Sprite2D", "parent": "Play/Focus",
       "props": { "texture": "fruit", "screens": "Bottom", "position": [-40, 0] } },
-    { "name": "right", "type": "Sprite2D", "parent": "play/focus",
+    { "name": "Right", "type": "Sprite2D", "parent": "Play/Focus",
       "props": { "texture": "fruit", "screens": "Bottom", "position": [40, 0] } },
 
-    { "name": "credits", "type": "Button", "parent": ".",
+    { "name": "Credits", "type": "Button", "parent": ".",
       "props": { "position": [128, 360], "size": [96, 20], "pressSound": "fruit/catch" } },
-    { "name": "text", "type": "Label", "parent": "credits",
+    { "name": "Text", "type": "Label", "parent": "Credits",
       "props": { "text": "Credits", "position": [0, -7], "align": "Center" } },
-    { "name": "focus", "type": "Node2D", "parent": "credits" },
-    { "name": "left", "type": "Sprite2D", "parent": "credits/focus",
+    { "name": "Focus", "type": "Node2D", "parent": "Credits" },
+    { "name": "Left", "type": "Sprite2D", "parent": "Credits/Focus",
       "props": { "texture": "fruit", "screens": "Bottom", "position": [-40, 0] } },
-    { "name": "right", "type": "Sprite2D", "parent": "credits/focus",
+    { "name": "Right", "type": "Sprite2D", "parent": "Credits/Focus",
       "props": { "texture": "fruit", "screens": "Bottom", "position": [40, 0] } },
 
-    { "name": "name", "type": "Button", "parent": ".",
+    { "name": "Name", "type": "Button", "parent": ".",
       "props": { "position": [128, 392], "size": [96, 20], "pressSound": "fruit/catch" } },
-    { "name": "text", "type": "Label", "parent": "name",
+    { "name": "Text", "type": "Label", "parent": "Name",
       "props": { "text": "Name", "position": [0, -7], "align": "Center" } },
-    { "name": "focus", "type": "Node2D", "parent": "name" },
-    { "name": "left", "type": "Sprite2D", "parent": "name/focus",
+    { "name": "Focus", "type": "Node2D", "parent": "Name" },
+    { "name": "Left", "type": "Sprite2D", "parent": "Name/Focus",
       "props": { "texture": "fruit", "screens": "Bottom", "position": [-40, 0] } },
-    { "name": "right", "type": "Sprite2D", "parent": "name/focus",
+    { "name": "Right", "type": "Sprite2D", "parent": "Name/Focus",
       "props": { "texture": "fruit", "screens": "Bottom", "position": [40, 0] } },
 
-    { "name": "hint", "type": "Label", "parent": ".",
+    { "name": "Hint", "type": "Label", "parent": ".",
       "props": { "text": "D-pad and A, or tap", "position": [128, 430], "align": "Center",
                  "font": "ark10", "color": "#b0b8c8" } }
   ],
   "connections": [
-    { "from": "play", "signal": "pressed", "to": ".", "method": "onPlay" },
-    { "from": "credits", "signal": "pressed", "to": ".", "method": "onCredits" },
-    { "from": "name", "signal": "pressed", "to": ".", "method": "onName" }
+    { "from": "Play", "signal": "pressed", "to": ".", "method": "onPlay" },
+    { "from": "Credits", "signal": "pressed", "to": ".", "method": "onCredits" },
+    { "from": "Name", "signal": "pressed", "to": ".", "method": "onName" }
   ]
 }

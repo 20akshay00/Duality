@@ -40,6 +40,6 @@ private:
     std::string folder_;
     std::vector<std::string> recent_;
     std::string codeEditor_;
-    float uiScale_ = 1.5f;
+    float uiScale_ = 1.25f;
     float layoutScale_ = 0;
 };

@@ -19,7 +19,7 @@ the same change when a decision changes. It holds the layout, the decisions tabl
 | Log a line | `debug::log("x %d", x)`: the PC host's terminal; on the DS, melonDS's log (in the terminal `run` was started from) |
 | Measure code | `platform::ticks()` before and after, `platform::ticksToMicros(difference)`; show with `debug::printAt` |
 | Run-time unit tests (PC) | `tools\test.cmd` (incremental, via `tools/test.mk`; includes `editor/document` and the editor's other plain-C++ parts) |
-| The editor | `tools\editor.cmd [GAME_FOLDER]` (builds `editor.mk` into `build/editor/`, then runs it); `tools\editor.cmd build` builds only. Layers: `editor/` is above everything, nothing depends on it; `editor/document` is plain C++ with tests (`tests/editor/`), panels and the canvas change scenes only through commands. The canvas (`editor/canvas/`) shows the active scene in the real engine (editor mode, `preview_platform.cpp` as its platform layer; per-type drawing and handles, such as collision shapes, are gizmos in `editor/canvas/gizmos/`); the editor's icons are 16x16 PNGs in `editor/icons/` (README there), read at start-up; scripts are game classes: Attach script writes `source/NAME.h` / `.cpp` from `editor/project/script_template`, and source files open in an external code editor (`editor/app/code_editor`, VS Code by default); the game's art, fonts and maps are converted at run time (`editor/project/project_assets`), never by building the game. Known limitations and unbuilt v1 features: docs/architecture.md, "The editor's known limitations" (keep it current) |
+| The editor | `tools\editor.cmd [GAME_FOLDER]` (builds `editor.mk` into `build/editor/`, then runs it); `tools\editor.cmd build` builds only. Layers: `editor/` is above everything, nothing depends on it; `editor/document` is plain C++ with tests (`tests/editor/`), panels and the canvas change scenes only through commands. The canvas (`editor/canvas/`) shows the active scene in the real engine (editor mode, `preview_platform.cpp` as its platform layer; per-type drawing and handles, such as collision shapes, are gizmos in `editor/canvas/gizmos/`); the editor's icons are 16x16 PNGs in `editor/icons/` (README there), read at start-up; scripts are game classes in one header: Attach script writes `source/NAME.h` from `editor/project/script_template`, and source files open in an external code editor (`editor/app/code_editor`, VS Code by default); the game's art, fonts and maps are converted at run time (`editor/project/project_assets`), never by building the game. Known limitations and unbuilt v1 features: docs/architecture.md, "The editor's known limitations" (keep it current) |
 
 The DS toolchain is BlocksDS via MSYS2 + Wonderful at `C:\msys64`; `tools/build.cmd` sets the
 environment. All PC-side code (tests, the scene converter, later the PC host) uses MSYS2's UCRT64
@@ -69,7 +69,11 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   how the engine abstracts it, which layer owns what, and a small simulation where it helps.
   Link it from the relevant section of architecture.md and keep it in sync when the design changes.
 - **Games are node types + textures + `scenes/*.scene.json`; no `main()`** (the engine's runs
-  `START_SCENE`). A game's settings (name, title, start scene, icon, collision layer names) are in
+  `START_SCENE`). **A game's node type (a script) is one header in `source/`**, class with
+  `DL_NODE`, code inside the class, globals `inline`: the build writes its `DL_TYPE`
+  (`dlscript`, `duality/tools/script_scanner.h`; public fields are properties). Don't write
+  `DL_TYPE` in game code; engine types keep hand-written ones (docs/scenes.html, "Scripts").
+  Node names in scenes are PascalCase, as in Godot. A game's settings (name, title, start scene, icon, collision layer names) are in
   its `project.json`; its Makefile is `DUALITY := ...` + the include (`dlproject` makes
   `build/project.mk`). Scene files have one canonical layout, comments kept: `dlscene --format`
   (`duality/tools/scene_file.h`). The build compiles a per-game converter (`build/host/dlscene.exe`) with the PC
@@ -96,7 +100,7 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   reset on every scene change; the DS applies them in hardware, the PC host's display emulator with the same
   formulas. docs/transitions.html.
 - **Menus are `Control` / `Button` nodes** (`nodes/gui/`): a Label child for the text, a child named
-  `focus` shown while focused; connect `pressed` in the scene file. Game input goes through actions
+  `Focus` shown while focused; connect `pressed` in the scene file. Game input goes through actions
   (`input::pressed("jump")`, the game's `input.json`; built-in `ui_*`), not raw buttons.
 - **Text entry is the `Keyboard` node** (`nodes/gui/keyboard.h`, docs/keyboard.html): one generated
   image on the bottom screen, not libnds's keyboard.

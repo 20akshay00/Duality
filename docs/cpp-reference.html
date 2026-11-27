@@ -174,6 +174,18 @@ for (int i = 0; i < bytes / 2; i++)
     summary: "A variable defined in a header with `inline` exists once in the whole program, even though every .cpp that includes the header sees the definition. Combined with constexpr: a table computed by the compiler and stored once in ROM.",
     code: `inline constexpr SinTable SIN_TABLE = makeSinTable();   // built at compile time`,
     where: ["duality/core/math/trig.h"] },
+  { name: "inline variables in a script header", since: "C++17", cat: "Compile time",
+    summary: "A script is one header, so a global it needs (a procedural texture, a counter that outlives scenes) is defined there with `inline`: one object, however many files include the header, initialised once. Without inline, two files including the header would each define it and the link would fail with 'multiple definition'. Functions defined in a header, and methods written inside the class, are inline the same way (one copy kept by the linker); it doesn't force the compiler to paste the code at each call.",
+    julia: "Like a const global in a module: loading the module twice doesn't make a second one.",
+    code: `inline Texture coinTexture = Texture::procedural("coin", 16, 16, drawCoin);
+inline int coinsCollected = 0; // over the whole run`,
+    where: ["examples/platformer/source/coin.h"] },
+  { name: "requires-expression", since: "C++20", cat: "Compile time",
+    summary: "`requires { expression; }` is a bool known at compile time: true if the expression would compile, false if not (no error). The registry uses it to ask whether an enum has names for the editor: whether dlEnumInfo(value) can be called, which is true only for enums declared with DL_ENUM. A script's public field of such an enum is a property; of any other enum it's skipped.",
+    julia: "Like hasmethod(f, Tuple{T}), answered by the compiler.",
+    code: `if constexpr (std::is_enum_v<V>)
+    return requires { dlEnumInfo(V{}); };   // only enums with DL_ENUM names`,
+    where: ["duality/nodes/object/registry.h"] },
   { name: "static_assert", since: "C++11", cat: "Compile time",
     summary: "Checks a condition during compilation; if it is false the build fails. Our compile-time unit tests are static_asserts.",
     code: `static_assert(1.5_fx * 1.5_fx == 2.25_fx);`,

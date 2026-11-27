@@ -3,22 +3,22 @@
   // on-screen keyboard (docs/keyboard.html), its colours matched to Catcher's sky.
   // OK or Start keeps the name; B on an empty name leaves without changing it.
   "nodes": [
-    { "name": "entry", "type": "NameEntry", "props": { "keyboard": "keyboard" } },
+    { "name": "Entry", "type": "NameEntry", "props": { "keyboard": "Keyboard" } },
 
-    { "name": "heading", "type": "Label", "parent": ".",
+    { "name": "Heading", "type": "Label", "parent": ".",
       "props": { "text": "YOUR NAME", "position": [128, 48], "align": "Center", "color": "#ffe070" } },
-    { "name": "name", "type": "Label", "parent": ".",
+    { "name": "Name", "type": "Label", "parent": ".",
       "props": { "text": "", "position": [128, 88], "align": "Center" } },
-    { "name": "hint", "type": "Label", "parent": ".",
+    { "name": "Hint", "type": "Label", "parent": ".",
       "props": { "text": "A: type   B: delete   L: shift   Start: done", "position": [128, 160],
                  "align": "Center", "font": "ark10", "color": "#b0b8c8" } },
 
-    { "name": "keyboard", "type": "Keyboard", "parent": ".",
-      "props": { "position": [128, 392], "maxLength": 12, "label": "../name", "autofocus": true,
+    { "name": "Keyboard", "type": "Keyboard", "parent": ".",
+      "props": { "position": [128, 392], "maxLength": 12, "label": "../Name", "autofocus": true,
                  "keyColor": "#3a5a8c", "backColor": "#214273", "clickSound": "fruit/catch" } }
   ],
   "connections": [
-    { "from": "keyboard", "signal": "submitted", "to": ".", "method": "onSubmitted" },
-    { "from": "keyboard", "signal": "cancelled", "to": ".", "method": "onCancelled" }
+    { "from": "Keyboard", "signal": "submitted", "to": ".", "method": "onSubmitted" },
+    { "from": "Keyboard", "signal": "cancelled", "to": ".", "method": "onCancelled" }
   ]
 }

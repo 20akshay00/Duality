@@ -1,14 +1,14 @@
-// Script templates: the files "Attach script" writes (docs/editor-plan.md, section 5.4).
+// Script templates: the file "Attach script" writes (docs/editor-plan.md, section 5.4).
 //
-// In duality a script is a C++ class derived from a node type and registered with
-// DL_TYPE. Attaching one to a node writes the class, one class per file, as
-// `source/NAME.h` and `source/NAME.cpp` (NAME in snake_case: PlayerShip ->
-// player_ship), with empty ready() and process(), then sets the node's type to it.
-// The base's header is included the way game code includes it: an engine type's as
-// "duality/nodes/...", a game type's by its path from the new files' folder.
+// In duality a script is a C++ class derived from a node type, written in one header:
+// the build registers it (dlscript, duality/tools/script_scanner.h). Attaching one to a
+// node writes `source/NAME.h` (NAME in snake_case: PlayerShip -> player_ship), with
+// empty ready() and process(), then sets the node's type to it. The base's header is
+// included the way game code includes it: an engine type's as "duality/nodes/...", a
+// game type's by its path from the new file's folder.
 //
-// Plain C++ (no SDL, no ImGui): the names, the checks and the texts, tested in
-// tests/editor/project/. The app writes the files and opens them.
+// Plain C++ (no SDL, no ImGui): the names, the checks and the text, tested in
+// tests/editor/project/. The app writes the file and opens it.
 
 #pragma once
 
@@ -19,10 +19,10 @@ struct CatalogType;
 
 struct ScriptFiles
 {
-    std::string headerPath, sourcePath; // from the project folder: "source/player_ship.h"
-    std::string header, source;         // their text
-    int classLine = 0;                  // the header's `class` line, from 1
-    int readyLine = 0;                  // the source's ready() line
+    std::string headerPath; // from the project folder: "source/player_ship.h"
+    std::string header;     // its text
+    int classLine = 0;      // the `class` line, from 1
+    int readyLine = 0;      // the ready() line
 };
 
 // "player_ship" or "player ship" -> "PlayerShip"; "coin_2" -> "Coin2"; "" if nothing is left.
@@ -40,6 +40,6 @@ std::string scriptFolderProblem(const std::string &folder);
 // there's none (its declaration isn't known, or is in a .cpp, which can't be included).
 std::string scriptBaseInclude(const CatalogType &base, const std::string &folder, std::string &problem);
 
-// The two files. `include` from scriptBaseInclude.
+// The file. `include` from scriptBaseInclude.
 ScriptFiles scriptFiles(const std::string &className, const std::string &baseName, const std::string &include,
                         const std::string &folder);

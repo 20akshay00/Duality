@@ -2,9 +2,9 @@
 // nothing itself: its children (Labels, Sprite2Ds) are its look. What it adds is
 // a box that takes focus and touches. Walkthrough: docs/transitions.html, section 9.
 //
-//     { "name": "play", "type": "Button", "parent": "menu",
+//     { "name": "Play", "type": "Button", "parent": "Menu",
 //       "props": { "position": [128, 320], "size": [96, 18], "autofocus": true } },
-//     { "name": "focus", "type": "Sprite2D", "parent": "play", ... }   // shown while focused
+//     { "name": "Focus", "type": "Sprite2D", "parent": "Play", ... }   // shown while focused
 //
 //   size        the box, centred on the node's global position (like an Area2D's rect),
 //               in world pixels (Node2D scale and rotation are ignored).
@@ -21,7 +21,7 @@
 //   - ui_up / ui_down / ui_left / ui_right move the focus to the nearest control
 //     with focusMode All in that direction (by box centres; see gui_input.h);
 //   - ui_accept is passed to the focused control (a Button is pressed).
-// A child named "focus" is shown only while its control has the focus.
+// A child named "Focus" is shown only while its control has the focus.
 // Hidden controls (not visible in the tree) take no touches or focus, and lose
 // the focus when hidden. Leaving the tree drops the focus without focusExited.
 // Input is muted during a transition's "out", so the GUI is too.
@@ -53,7 +53,7 @@ DL_ENUM(FocusMode,
 /// The base of GUI nodes: a box that takes the focus and touches. It draws nothing; its children (a
 /// Label, a Sprite2D) are its look.
 ///
-/// A child named "focus" is shown only while the control has the focus. Put controls under a
+/// A child named "Focus" is shown only while the control has the focus. Put controls under a
 /// CanvasLayer on a screen with a camera: touches are in screen pixels.
 class Control : public Node2D
 {
@@ -97,5 +97,5 @@ protected:
 
 private:
     friend class GuiInput;
-    void setFocused(bool focused, bool byNavigation); // shows the "focus" child, emits the signal
+    void setFocused(bool focused, bool byNavigation); // shows the "Focus" child, emits the signal
 };

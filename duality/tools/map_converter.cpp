@@ -520,9 +520,12 @@ bool convertMapFile(const std::string &root, const std::string &path, ConvertedM
                 const int id = getInt(o, "id");
                 std::string cls = o.value("type", o.value("class", ""));
                 std::string base = o.value("name", "");
-                if (base.empty())
-                    base = (cls.empty() ? std::string("object") : cls.substr(cls.find_last_of('/') + 1)) + "_" +
-                           std::to_string(id);
+                if (base.empty()) // named like a Godot node: the class, capitalised ("Coin_7")
+                {
+                    base = cls.empty() ? std::string("Object") : cls.substr(cls.find_last_of('/') + 1);
+                    base[0] = char(std::toupper(static_cast<unsigned char>(base[0])));
+                    base += "_" + std::to_string(id);
+                }
                 std::replace(base.begin(), base.end(), '/', '_');
                 std::string n = base;
                 if (std::find(names.begin(), names.end(), n) != names.end())

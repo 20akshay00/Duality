@@ -9,13 +9,13 @@
 // Scene file format (Godot's .tscn shape in JSON syntax; // comments allowed):
 //
 //     { "nodes": [
-//         { "name": "demo", "type": "Demo" },                       // the root: no parent
-//         { "name": "sun",  "type": "Sprite2D", "parent": ".",       // "." = the root
+//         { "name": "Demo", "type": "Demo" },                       // the root: no parent
+//         { "name": "Sun",  "type": "Sprite2D", "parent": ".",       // "." = the root
 //           "props": { "texture": "arrow", "position": [128, 96] } },
-//         { "name": "moon", "type": "Sprite2D", "parent": "sun",     // a path from the root
+//         { "name": "Moon", "type": "Sprite2D", "parent": "Sun",     // a path from the root
 //           "props": { "scale": [0.5, 0.5], "zIndex": 1 } } ],
 //       "connections": [                                             // optional
-//         { "from": "sun", "signal": "clicked", "to": ".", "method": "onSunClicked" } ] }
+//         { "from": "Sun", "signal": "clicked", "to": ".", "method": "onSunClicked" } ] }
 //
 // Connections: paths from the root ("." is the root); the signal (DL_SIGNAL)
 // and the method (DL_METHOD) must take exactly the same argument types.
@@ -23,13 +23,13 @@
 // Instances (Godot's instanced scenes; docs/scenes.html, section 8): a node with
 // "instance" instead of "type" is another scene, placed here:
 //
-//     { "name": "coin1", "instance": "coin", "parent": ".",
+//     { "name": "Coin1", "instance": "coin", "parent": ".",
 //       "props": { "position": [40, 80] },              // on the instance's root
-//       "overrides": { "sprite": { "frame": 2 } } }     // on its other nodes, by path
+//       "overrides": { "Sprite": { "frame": 2 } } }     // on its other nodes, by path
 //
 // The converter copies the scene's nodes in (the binary format has no instances;
 // the loader sees ordinary nodes): its root takes this node's name and parent,
-// its other nodes follow under it ("coin1/sprite"), its connections come along.
+// its other nodes follow under it ("Coin1/Sprite"), its connections come along.
 // Later nodes, NodeRefs and connections may name nodes inside an instance by path.
 // The first node may be an instance too: the scene then extends that one (Godot's
 // inherited scenes). A scene can't contain itself, directly or not.
@@ -66,7 +66,7 @@ struct ConvertResult
 // contain; Texture properties may name these or any texture compiled in.
 // `soundNames`: the game's sounds (sounds/), checked by Sound properties (empty: the
 // sounds compiled into this program, audio::bank()).
-// `mapNames`: the game's tile map layers (maps/: "level1/ground"); TileMap properties
+// `mapNames`: the game's tile map layers (maps/: "level1/Ground"); TileMap properties
 // may name these or any TileMapData compiled into this program.
 // `sources`: the scenes instances may name (none: an instance is an error).
 ConvertResult convertScene(const std::string &json, const std::vector<std::string> &sceneNames = {},

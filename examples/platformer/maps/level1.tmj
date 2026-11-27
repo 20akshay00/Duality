@@ -1544,7 +1544,7 @@
    ],
    "height": 24,
    "id": 1,
-   "name": "ground",
+   "name": "Ground",
    "opacity": 1,
    "type": "tilelayer",
    "visible": true,
@@ -3093,7 +3093,7 @@
    ],
    "height": 24,
    "id": 2,
-   "name": "deco",
+   "name": "Deco",
    "opacity": 1,
    "type": "tilelayer",
    "visible": true,
@@ -3103,11 +3103,11 @@
   },
   {
    "draworder": "topdown",
-   "name": "objects",
+   "name": "Objects",
    "objects": [
     {
      "height": 0,
-     "name": "walker",
+     "name": "Walker",
      "rotation": 0,
      "type": "walker",
      "visible": true,
@@ -3339,7 +3339,7 @@
     },
     {
      "height": 32,
-     "name": "goal",
+     "name": "Goal",
      "rotation": 0,
      "type": "",
      "visible": true,

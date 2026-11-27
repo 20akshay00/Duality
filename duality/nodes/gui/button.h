@@ -1,10 +1,10 @@
 // Button: a Control that is pressed (Godot's Button, without its own drawing: a
 // Label child is its text). Walkthrough: docs/transitions.html, section 9.
 //
-//     { "name": "play", "type": "Button", "parent": ".",
+//     { "name": "Play", "type": "Button", "parent": ".",
 //       "props": { "position": [128, 320], "size": [96, 18], "autofocus": true,
 //                  "pressSound": "ui/click" } },
-//     "connections": [ { "from": "play", "signal": "pressed", "to": ".", "method": "onPlay" } ]
+//     "connections": [ { "from": "Play", "signal": "pressed", "to": ".", "method": "onPlay" } ]
 //
 // Pressed by ui_accept while it has the focus, or by lifting the stylus inside
 // its box after tapping it (sliding out first cancels, as on phones).

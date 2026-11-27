@@ -261,11 +261,26 @@ DL_TYPE(Bow, DL_FIELD(arrows), DL_ACCESSOR(draw, draw, setDraw));               
 - **Type checks:** `node.is<T>()`, `node.as<T>()` walk the registered base chain; this replaced
   `asSprite2D()`. An unregistered subclass reports its nearest registered ancestor.
 - **Names:** `Node` has a `name_` pointer (not copied: string literals or scene data).
-  `findNode("sun/moon")` (with `.` and `..`) returns nullptr if missing; `getNode<T>(path)` stops
+  `findNode("Sun/Moon")` (with `.` and `..`) returns nullptr if missing; `getNode<T>(path)` stops
   with a message naming the node, the path, and the missing child or the actual type.
 
 Used by the scene loader (construct and set fields), the editor (node list and inspector) and
-the converter (validation). One source of truth; no C++ parsing.
+the converter (validation). One source of truth.
+
+**Scripts (2026-11-27): a game's classes are registered by the build.** A game class is written in
+one header in `source/` with `DL_NODE` in its body; before compiling, `dlscript`
+(`tools/dlscript/`, built once like dlproject) reads each header with a text scanner
+(`duality/tools/script_scanner`, tested) and writes `build/gen/source/NAME.h.cpp`: the header's
+`#include` and its `DL_TYPE`. Public fields become `DL_AUTO_FIELD` (a property if the type can be
+one; otherwise, or when `const`, the compiler leaves it out: `registry::detail::canBeProperty`),
+public `Signal`s `DL_SIGNAL`, a public `T name() const` with `void setName(T)` `DL_AUTO_ACCESSOR`,
+public void methods (not overloaded, not overrides) `DL_METHOD`. A class with a hand-written
+`DL_TYPE` (its header or any game .cpp) is skipped. The generated file is an ordinary game source,
+so the DS code is what a hand-written `DL_TYPE` gives: no cost. Engine types keep hand-written
+`DL_TYPE`. Rejected: C++ for scripts in two files (the owner found .h + .cpp + a member list
+"horrid"); a scripting language (Lua: ~100x slower per node; Nim, on its branch, stays the
+fallback if C++ still feels heavy); C++26 reflection (the DS compiler doesn't have it).
+docs/scenes.html, section 5, "Scripts".
 
 ## Scenes
 
@@ -470,7 +485,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   monitor, Dear ImGui vendored) is done: see "Debug tools" above.
 - **The editor's known limitations (kept current; remove an entry when it is fixed):**
   - *Behaviour:*
-    - NodeRef values (a World's `walker: "level/objects/walker"`) don't follow a rename or a move
+    - NodeRef values (a World's `walker: "Level/Objects/Walker"`) don't follow a rename or a move
       of the node they name. The converter reports a broken one when the game builds.
     - The colour picker's popup writes on every change, so dragging through colours makes one undo
       step per distinct DS colour. The inline fields make one step per drag.
@@ -485,7 +500,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     - Textures that game code draws itself show as placeholders on the canvas.
     - Changing an engine doc tag (`/// @range` ...) reaches a game's `docs.json` only when that
       game is rebuilt.
-    - NodePath lists sort by name as text, so `coin_10` comes before `coin_2`.
+    - NodePath lists sort by name as text, so `Coin_10` comes before `Coin_2`.
     - A scene file not yet in the canonical layout (the examples' hand-wrapped ones) is
       rewrapped on its first save, so that diff shows layout lines too. `dlscene --format`
       over the examples would make later diffs minimal.
@@ -502,7 +517,12 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       node's space), which for a turned node isn't its own grid.
     - The selection outline is pink, as are the placeholder sprites, so it is hard to see on them.
     - Attach script works on a node with a type of its own: not on an instance, nor on a node
-      inside one. The base is typed, not picked from a list.
+      inside one (that needs a type override on an instance, which scene files don't have yet).
+      The base is typed, not picked from a list.
+    - Scripts are read by a text scanner, not a compiler: members made by a macro aren't seen; a
+      script inside a namespace needs a hand-written `DL_TYPE` (the build warns); overloaded
+      methods aren't connectable. Two scripts that use each other need a `.cpp` for the methods
+      that do.
     - A class name is checked against C++ keywords and registered types only. A clash with
       another engine name (`Texture`, `Canvas`) passes, and the compile error shows in Output.
     - A class whose files were deleted while the editor was closed stays in the registry, and its
@@ -530,12 +550,24 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       icon.
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.
+- **Scripts in one header (2026-11-27):** "Type registry and properties", "Scripts". Attach
+  script writes `source/NAME.h` only (the class, `ready()` and `process()` inside it, no
+  `DL_TYPE`) and opens it at `ready()`; any game type declared in a header can be a base. The
+  platformer's `source/platformer.cpp` and `hud.cpp` became `walker.h`, `coin.h`, `world.h`,
+  `hud.h` (and `colours.h`, the palette). Done-check in the editor: Attach script on the Label
+  `Hint` wrote `source/hint.h`; adding `int brightness` and `float notAProperty` to it showed
+  Brightness in the inspector after the registry build, and not the float.
+  - Also: tooltips have their own, smaller padding (`editor/app/editor_tooltip.h`); the default
+    UI scale is 125 %; TileMapLayer has its own icon; node names in the examples (and the
+    Button's `Focus` child) start with a capital, as do the editor's new instances and scene
+    roots (`level1` -> `Level1`); the doc extractor no longer takes `input::Button` (an enum)
+    for the `Button` class's declaration, nor `DL_TYPE(` inside a string for a call.
 - **Polish, round 2 (2026-11-27):** from the owner's review against Godot.
   - **Icons are files:** `editor/icons/` (`nodes/TYPE.png` in the family's colours, `ui/NAME.png`
     as tinted masks, `app/logo.png`; its README), 16x16 PNG read at start-up
     (`editor/app/editor_icons`) and drawn at whole pixel multiples. A new icon needs no code.
   - **Window:** the logo as the window's icon and in the menu bar; the window opens maximized;
-    the project's title no longer cut off. **View > UI scale** (100-200 %, default 150 %, per user):
+    the project's title no longer cut off. **View > UI scale** (100-200 %, default 125 %, per user):
     sizes and fonts follow; the panel layout, kept in pixels, is rebuilt when the scale changes.
   - **Menus** have more room (`editor/app/menu_spacing.h`).
   - **Instances, Godot's way:** an instance is one row; **Editable children** (its menu) lists its
@@ -717,7 +749,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     them (whole pixels, degrees, scales rounded to fx12) by one `SetPropertiesCommand` per drag.
   - **Instances:** a click selects the instance a node belongs to (a coin, not its sprite;
     `instanceRootPaths`). Editing a node inside an instance writes an override on the instance node
-    (`"overrides": { "objects/coin_2": { "position": [168, 312] } }`), Godot's way; the instanced
+    (`"overrides": { "Objects/Coin_2": { "position": [168, 312] } }`), Godot's way; the instanced
     scene or map is never touched. The inspector shows such a node's overrides, each removable.
     Tile layers and backgrounds aren't picked by a click (select them in the tree).
   - Checked: a coin of the platformer's map moved on the canvas, saved, and seen in the PC host.
@@ -1203,7 +1235,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   `focusEntered`, `focusExited`, `touched`. One focus in the tree; `ui_up/down/left/right`
   move to the nearest control in that direction; a tap focuses the topmost control under the
   stylus. Separate from `Area2D` (a topmost-wins point test, not overlap pairs); screen space
-  once a camera exists. A child named `focus` shows only while focused. No anchors, containers
+  once a camera exists. A child named `Focus` shows only while focused. No anchors, containers
   or themes.
 - **`Button : Control`:** `disabled`, `focusSound`, `pressSound`, signal `pressed`
   (`ui_accept`, or lifting the stylus inside the tapped box).
@@ -1298,7 +1330,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     every mistake reported with the file and action (`duality/tools/input_converter.*`).
   - `Control : Node2D` (`nodes/gui/control.*`): `size` (centred on the position, like an Area2D's
     rect), `focusMode` (None, Touch, All), `autofocus`; `focusEntered`, `focusExited`,
-    `touched`; `grabFocus`, `releaseFocus`, `hasFocus`. A child named `focus` is shown only while
+    `touched`; `grabFocus`, `releaseFocus`, `hasFocus`. A child named `Focus` is shown only while
     focused. `Button : Control` (`nodes/gui/button.*`): `disabled`, `focusSound`, `pressSound`,
     `pressed`, `press()`.
   - The GUI pass, `GuiInput` (`nodes/tree/gui_input.*`, `tree.gui()`): the app loop runs it after
@@ -1857,5 +1889,6 @@ discussion before it's built.
 | - | Engine owns the loop | `Game` is temporary until `SceneTree` |
 | - | Godot naming: `Node`, `Node2D`, `Sprite2D`, `SceneTree`, `ready`, `process`, `queueFree` | |
 | - | Scenes are runtime data (registry + scene memory), not generated C++ | Enables hot reload and loading levels from files |
+| - | Game scripts are C++, one header per class; the build writes their `DL_TYPE` (dlscript) | Public fields are properties (Unity's rule). Nim is the fallback if C++ stays too heavy (2026-11-27) |
 | - | Platform-neutral core; DS-shaped platform interface; the platform is chosen at link time | |
 | - | Editor is bespoke (Dear ImGui + SDL3), not Godot | It links the real engine code |

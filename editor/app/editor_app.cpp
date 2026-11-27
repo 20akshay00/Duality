@@ -457,12 +457,23 @@ std::string EditorApp::newSceneProblem(const std::string &name) const
     return "";
 }
 
+namespace {
+
+// A node named after a scene, as Godot names nodes: "level1" -> "Level1", "ui/title_card" -> "TitleCard".
+std::string nodeNameFor(const std::string &sceneName)
+{
+    const std::string name = scriptClassName(sceneName.substr(sceneName.rfind('/') + 1));
+    return name.empty() ? sceneName : name;
+}
+
+} // namespace
+
 // A new file scenes/NAME.scene.json with one node, its root, then open it.
 void EditorApp::createScene(const std::string &name, const std::string &rootType)
 {
     SceneFile file;
     SceneFileEntry root;
-    root.value = OrderedJson{{"name", name}, {"type", rootType}};
+    root.value = OrderedJson{{"name", nodeNameFor(name)}, {"type", rootType}};
     file.nodes.push_back(root);
     const std::string path = project_.scenePath(name);
     std::error_code ec;
@@ -502,7 +513,7 @@ void EditorApp::drawNodeDialogs()
     if (std::optional<std::string> scene = instanceDialog_.draw(project_.sceneNames(), assets_.mapSceneNames(), open))
         if (doc && doc->nodeCount() > 0)
             doc->execute(std::make_unique<AddNodeCommand>(std::max(doc->selected, 0),
-                                                          OrderedJson{{"name", *scene}, {"instance", *scene}}));
+                                                          OrderedJson{{"name", nodeNameFor(*scene)}, {"instance", *scene}}));
 }
 
 // --- Scripts and the code editor ------------------------------------------------------------------
@@ -553,14 +564,13 @@ std::string EditorApp::attachProblem(const AttachScriptChoice &choice) const
         return problem;
     const ScriptFiles files = scriptFiles(choice.className, choice.base, "", choice.folder);
     std::error_code ec;
-    for (const std::string &f : {files.headerPath, files.sourcePath})
-        if (std::filesystem::exists(utf8Path(projectPath(f)), ec))
-            return f + " already exists";
+    if (std::filesystem::exists(utf8Path(projectPath(files.headerPath)), ec))
+        return files.headerPath + " already exists";
     return "";
 }
 
-// Writes the class, gives the selected node its type, and opens the files. The source
-// watcher (registry_refresh.h) sees the new files and builds the game's types; until
+// Writes the class, gives the selected node its type, and opens the file. The source
+// watcher (registry_refresh.h) sees the new file and builds the game's types; until
 // then the type is known by its name and base only.
 void EditorApp::attachScript(const AttachScriptChoice &choice)
 {
@@ -573,23 +583,19 @@ void EditorApp::attachScript(const AttachScriptChoice &choice)
     const ScriptFiles files = scriptFiles(choice.className, choice.base, include, choice.folder);
     std::error_code ec;
     std::filesystem::create_directories(utf8Path(projectPath(choice.folder)), ec);
-    const std::pair<std::string, std::string> writes[] = {{files.headerPath, files.header},
-                                                          {files.sourcePath, files.source}};
-    for (const auto &[path, text] : writes)
     {
-        std::ofstream out(utf8Path(projectPath(path)), std::ios::binary);
-        out << text;
+        std::ofstream out(utf8Path(projectPath(files.headerPath)), std::ios::binary);
+        out << files.header;
         if (!out)
         {
-            log_.error(projectPath(path) + ": can't write it");
+            log_.error(projectPath(files.headerPath) + ": can't write it");
             return;
         }
     }
-    log_.info("Created " + files.headerPath + " and " + files.sourcePath);
+    log_.info("Created " + files.headerPath);
     assets_.addPendingType(choice.className, choice.base, files.headerPath, files.classLine);
     doc->execute(std::make_unique<SetNodeTypeCommand>(doc->selected, choice.className));
-    codeEditor_.open(codeEditorCommand(), {{projectPath(files.headerPath), files.classLine},
-                                           {projectPath(files.sourcePath), files.readyLine}});
+    codeEditor_.open(codeEditorCommand(), {{projectPath(files.headerPath), files.readyLine}});
 }
 
 void EditorApp::openQuickOpen()

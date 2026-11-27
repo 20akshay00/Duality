@@ -346,17 +346,17 @@ of shapes in world space, filtered by layers. A tap asks one question, which box
 control wins: the last in tree order, which is drawn in front. They can share the rectangle maths. A control is in
 screen space: once a <code>Camera2D</code> exists, it won't scroll with the world (Godot's <code>CanvasLayer</code>
 rule, as for Labels).</p>
-<pre>{ "name": "play", "type": "Button", "parent": "menu",
+<pre>{ "name": "Play", "type": "Button", "parent": "Menu",
   "props": { "position": [128, 300], "size": [96, 24], "autofocus": true, "pressSound": "ui/click" } },
-{ "name": "label", "type": "Label",    "parent": "play", "props": { "text": "Play", "align": "center" } },
-{ "name": "focus", "type": "Sprite2D", "parent": "play", "props": { "texture": "ui/arrow", "position": [-56, 0] } }
+{ "name": "Label", "type": "Label",    "parent": "Play", "props": { "text": "Play", "align": "center" } },
+{ "name": "Focus", "type": "Sprite2D", "parent": "Play", "props": { "texture": "ui/arrow", "position": [-56, 0] } }
 
-"connections": [ { "from": "menu/play", "signal": "pressed", "to": ".", "method": "startGame" } ]</pre>
+"connections": [ { "from": "Menu/Play", "signal": "pressed", "to": ".", "method": "startGame" } ]</pre>
 <ul class="tight">
 <li><b>Focus</b> (in <code>Control</code>): one focused control in the tree. <code>ui_up</code> /
 <code>ui_down</code> / <code>ui_left</code> / <code>ui_right</code> move to the nearest control in that direction, scored by
 distance along the direction plus twice the distance across it (Godot's automatic neighbours). A child named
-<code>focus</code> is shown only while its control is focused.</li>
+<code>Focus</code> is shown only while its control is focused.</li>
 <li><b>Touch</b> (in <code>Control</code>, bottom screen): a tap focuses the topmost control under the stylus and emits
 <code>touched</code>.</li>
 <li><b>Pressing</b> (in <code>Button</code>): <code>ui_accept</code> presses the focused button; lifting the stylus inside

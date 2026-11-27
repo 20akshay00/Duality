@@ -211,11 +211,11 @@ short ones are over quickly anyway. Start effects while a 6-channel song plays:<
 automatically, and signals <code>finished</code>. duality copies it, and adds a function for one-off effects so a game
 needn't place a node for every click:</p>
 <pre><span class="c">// In a scene: music that starts with the scene and stops when it's left.</span>
-{ "name": "music", "type": "AudioStreamPlayer",
+{ "name": "Music", "type": "AudioStreamPlayer",
   "props": { "stream": "music/dark", "autoplay": true, "volume": 0.7 } }
 
 <span class="c">// A node a game keeps for a sound it controls:</span>
-{ "name": "gameOverJingle", "type": "AudioStreamPlayer", "props": { "stream": "jingles/game_over" } }
+{ "name": "GameOverJingle", "type": "AudioStreamPlayer", "props": { "stream": "jingles/game_over" } }
 gameOverJingle->play();
 gameOverJingle->finished.connect&lt;&amp;Catcher::showScore&gt;(this);
 

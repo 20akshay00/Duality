@@ -5,7 +5,7 @@
 //     {
 //         DL_NODE(Turret, Node2D)
 //     public:
-//         NodeRef<Sprite2D> barrel;     // scene file: "props": { "barrel": "gun/barrel" }
+//         NodeRef<Sprite2D> barrel;     // scene file: "props": { "barrel": "Gun/Barrel" }
 //         void ready() override { barrel->rotation = 0; }
 //     };
 //     DL_TYPE(Turret, DL_FIELD(barrel));
@@ -15,7 +15,7 @@
 // missing node or one of the wrong type stops loading with a message (it's
 // getNode<T> underneath). A NodeRef the scene file doesn't set stays empty.
 //
-// It is sugar over `barrel = getNode<Sprite2D>("gun/barrel")` in ready(): the
+// It is sugar over `barrel = getNode<Sprite2D>("Gun/Barrel")` in ready(): the
 // path moves from code into the scene, where the editor can set it.
 
 #pragma once

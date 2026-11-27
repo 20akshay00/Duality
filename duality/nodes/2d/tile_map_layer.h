@@ -1,8 +1,8 @@
 // TileMapLayer: a grid of tiles on one of the screens' image layers (BG2 / BG3),
 // as Godot's TileMapLayer (docs/tilemaps.html, section 4).
 //
-//     { "name": "ground", "type": "TileMapLayer",
-//       "props": { "map": "level1/ground", "layer": "Back", "screens": "Top" } }
+//     { "name": "Ground", "type": "TileMapLayer",
+//       "props": { "map": "level1/Ground", "layer": "Back", "screens": "Top" } }
 //
 // `map` is a TileMapData (render/tile_map_data.h): the cells, and the tile set they come
 // from. Maps made in Tiled become scenes with one TileMapLayer per layer (13c).

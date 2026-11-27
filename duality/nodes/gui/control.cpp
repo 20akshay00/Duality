@@ -34,7 +34,7 @@ bool Control::hasPoint(Vector2 world) const
 
 void Control::setFocused(bool focused, bool byNavigation)
 {
-    if (Node *f = findChild("focus"))
+    if (Node *f = findChild("Focus"))
         if (Node2D *f2 = f->as<Node2D>())
             f2->visible = focused;
     engineFocusChanged(focused, byNavigation);
@@ -44,7 +44,7 @@ void Control::setFocused(bool focused, bool byNavigation)
 void Control::engineEnterTree()
 {
     Node2D::engineEnterTree();
-    if (Node *f = findChild("focus")) // hidden until focused
+    if (Node *f = findChild("Focus")) // hidden until focused
         if (Node2D *f2 = f->as<Node2D>())
             f2->visible = false;
     if (autofocus)

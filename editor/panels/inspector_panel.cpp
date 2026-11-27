@@ -1,3 +1,4 @@
+#include "editor/app/editor_tooltip.h"
 #include "editor/panels/inspector_panel.h"
 
 #include "editor/document/instance_insides.h"
@@ -83,7 +84,7 @@ void InspectorPanel::row(SceneDocument &doc, const CatalogMember &m, const Order
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
     {
         // As Godot's: the property as code names it, its type and default; then what it's for.
-        ImGui::BeginTooltip();
+        editor_tooltip::begin();
         ImGui::PushTextWrapPos(ImGui::GetFontSize() * 30);
         ImGui::TextColored(colour(monitor_style::BOTTOM), "Property");
         ImGui::SameLine();
@@ -137,9 +138,9 @@ void InspectorPanel::row(SceneDocument &doc, const CatalogMember &m, const Order
         if (ImGui::IsItemHovered())
         {
             if (isInherited)
-                ImGui::SetTooltip("Back to what %s sets", instanceOf.c_str());
+                editor_tooltip::text("Back to what %s sets", instanceOf.c_str());
             else
-                ImGui::SetTooltip("Back to the default");
+                editor_tooltip::text("Back to the default");
         }
     }
     ImGui::PopID();
@@ -180,7 +181,7 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
         if (ImGui::SmallButton("Open script"))
             openScript = true;
         if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("%s, line %d, in the code editor", type->file.c_str(), type->line);
+            editor_tooltip::text("%s, line %d, in the code editor", type->file.c_str(), type->line);
     }
     if (!path.empty())
         ImGui::TextColored(colour(monitor_style::MUTED), "path: %s", path.c_str());

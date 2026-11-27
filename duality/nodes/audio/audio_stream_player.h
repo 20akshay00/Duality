@@ -1,9 +1,9 @@
 // AudioStreamPlayer: a sound a game controls (Godot's AudioStreamPlayer;
 // docs/sound.html, section 8). One-off effects don't need one: audio::play.
 //
-//     { "name": "music", "type": "AudioStreamPlayer",
+//     { "name": "Music", "type": "AudioStreamPlayer",
 //       "props": { "stream": "music/dark", "autoplay": true, "fade": 30 } }
-//     { "name": "gameOverJingle", "type": "AudioStreamPlayer", "props": { "stream": "jingles/game_over" } }
+//     { "name": "GameOverJingle", "type": "AudioStreamPlayer", "props": { "stream": "jingles/game_over" } }
 //
 //     gameOverJingle->play();
 //     gameOverJingle->finished.connect<&Catcher::showScore>(this);

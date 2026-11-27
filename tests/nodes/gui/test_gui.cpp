@@ -26,7 +26,7 @@ struct Listener : Node
 };
 
 // A menu: buttons at world positions (the bottom screen starts at y 256), each
-// 64x16, with a "focus" child.
+// 64x16, with a "Focus" child.
 struct Menu
 {
     SceneTree tree;
@@ -47,7 +47,7 @@ struct Menu
             Button &b = buttons[i];
             b.position = p;
             b.size = {64, 16};
-            marks[i].setName("focus");
+            marks[i].setName("Focus");
             b.addChild(marks[i]);
             root.addChild(b);
             b.pressed.connect<&Listener::press>(&listener);

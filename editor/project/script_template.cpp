@@ -139,45 +139,49 @@ ScriptFiles scriptFiles(const std::string &className, const std::string &baseNam
         dir.pop_back();
     ScriptFiles out;
     out.headerPath = dir + "/" + stem + ".h";
-    out.sourcePath = dir + "/" + stem + ".cpp";
 
-    out.header = "// " + className + ": a node type of the game (a script), derived from " + baseName +
-                 ".\n"
-                 "\n"
-                 "#pragma once\n"
-                 "\n"
-                 "#include \"" + include + "\"\n"
-                 "\n"
-                 "/// TODO: what a " + className + " is, in one sentence (the editor's tooltips show it).\n"
-                 "class " + className + " : public " + baseName + "\n"
-                 "{\n"
-                 "    DL_NODE(" + className + ", " + baseName + ")\n"
-                 "\n"
-                 "public:\n"
-                 "    // A property the editor shows and scenes set: a field with a /// doc, listed in\n"
-                 "    // DL_TYPE (" + stem + ".cpp) as DL_FIELD(speed).\n"
-                 "    //     /// How fast it moves, in pixels per frame.\n"
-                 "    //     fx12 speed = 2;\n"
-                 "\n"
-                 "    void ready() override;   // once, the first time it enters the tree\n"
-                 "    void process() override; // every frame\n"
-                 "};\n";
+    // The file, with {Class}, {Base} and {Include} filled in.
+    std::string text = R"(// {Class}: a node type of the game (a script), derived from {Base}.
+// One file: the build registers it. Its public fields are properties (the editor shows
+// them, scenes set them), its public Signals are signals, and its public void methods
+// can be connected to signals (docs/scenes.html, "Scripts").
 
-    out.source = "#include \"" + stem + ".h\"\n"
-                 "\n"
-                 "void " + className + "::ready()\n"
-                 "{\n"
-                 "}\n"
-                 "\n"
-                 "void " + className + "::process()\n"
-                 "{\n"
-                 "}\n"
-                 "\n"
-                 "// The type's registration: its name in scene files, and what the editor can set and\n"
-                 "// connect (DL_FIELD(speed), DL_SIGNAL(hit), DL_METHOD(open)).\n"
-                 "DL_TYPE(" + className + ");\n";
+#pragma once
+
+#include "{Include}"
+
+/// TODO: what a {Class} is, in one sentence (the editor's tooltips show it).
+class {Class} : public {Base}
+{
+    DL_NODE({Class}, {Base})
+
+public:
+    // A property: a public field, with a /// doc for the editor's tooltip.
+    //     /// How fast it moves, in pixels per frame.
+    //     fx12 speed = 2;
+
+    // Once, the first time it enters the tree.
+    void ready() override
+    {
+    }
+
+    // Every frame.
+    void process() override
+    {
+    }
+
+private:
+    // State only the class uses: not shown in the editor.
+};
+)";
+    for (const auto &[key, value] : {std::pair<std::string, std::string>{"{Class}", className},
+                                     {"{Base}", baseName},
+                                     {"{Include}", include}})
+        for (size_t at = text.find(key); at != std::string::npos; at = text.find(key, at + value.size()))
+            text.replace(at, key.size(), value);
+    out.header = text;
 
     out.classLine = lineOf(out.header, "\nclass ") + 1;
-    out.readyLine = lineOf(out.source, "::ready()");
+    out.readyLine = lineOf(out.header, "void ready()");
     return out;
 }

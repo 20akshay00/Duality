@@ -345,9 +345,9 @@ uint32_t raw = rng.next();</pre>
 <div class="grid2">
 <pre><span class="c">// scenes/fruit.scene.json</span>
 { "nodes": [
-    { "name": "fruit", "type": "Fruit",
+    { "name": "Fruit", "type": "Fruit",
       "props": { "shape": "Circle", "radius": 7, "layer": 2, "mask": 1 } },
-    { "name": "sprite", "type": "Sprite2D", "parent": ".",
+    { "name": "Sprite", "type": "Sprite2D", "parent": ".",
       "props": { "texture": "fruit", "screens": "Both" } }
   ],
   "connections": [
@@ -355,13 +355,13 @@ uint32_t raw = rng.next();</pre>
   ] }</pre>
 <pre><span class="c">// scenes/catcher.scene.json (START_SCENE)</span>
 { "nodes": [
-    { "name": "game", "type": "Catcher",
-      "props": { "fruitScene": "fruit", "maxFruits": 12, "fruits": "fruits" } },
-    { "name": "fruits", "type": "Node2D", "parent": "." },
-    { "name": "paddle", "type": "Paddle", "parent": ".",
+    { "name": "Game", "type": "Catcher",
+      "props": { "fruitScene": "fruit", "maxFruits": 12, "fruits": "Fruits" } },
+    { "name": "Fruits", "type": "Node2D", "parent": "." },
+    { "name": "Paddle", "type": "Paddle", "parent": ".",
       "props": { "shape": "Rect", "halfSize": [24, 4], "layer": 1,
                  "position": [128, 420] } },
-    { "name": "sprite", "type": "Sprite2D", "parent": "paddle",
+    { "name": "Sprite", "type": "Sprite2D", "parent": "Paddle",
       "props": { "texture": "paddle", "screens": "Bottom" } }
   ] }</pre>
 </div>

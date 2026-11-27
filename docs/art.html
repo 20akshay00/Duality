@@ -225,7 +225,7 @@ game's subclass of <code>AnimatedSprite2D</code> can override <code>process()</c
   </div>
 </div>
 <pre><span class="c">// The node (Godot's AnimatedSprite2D): a Sprite2D that plays a texture's animations.</span>
-{ "name": "robot", "type": "AnimatedSprite2D",
+{ "name": "Robot", "type": "AnimatedSprite2D",
   "props": { "texture": "characters/robot_anim", "animation": "Walk", "playing": true } }
 
 robot->play("Jump");                    <span class="c">// switch animation</span>
@@ -289,7 +289,7 @@ per rebuild of one window, 14 &micro;s per frame otherwise.</p>
   </div>
 </div>
 <pre><span class="c">// A layer shows one image per screen; a second one overlapping the same screen and layer hides the first.</span>
-{ "name": "sky", "type": "Background2D",
+{ "name": "Sky", "type": "Background2D",
   "props": { "texture": "backgrounds/game_over", "layer": "Back", "screens": "Bottom", "position": [-470, 256] } }</pre>
 <p class="small">One image per layer and screen because a layer has one fine scroll: two images on a layer would have to
 share their position modulo 8. The position is the image's top-left corner (a sprite's is its centre).</p>

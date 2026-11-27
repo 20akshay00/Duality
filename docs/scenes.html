@@ -166,7 +166,9 @@ Three programs read it, so the knowledge lives in exactly one place:</p>
 <h2 id="registry">2. The registry</h2>
 <p>Declaring a node type is two lines: one macro inside the class (it adds a static <code>TYPE</code> and a
 virtual <code>type()</code>), and one in the .cpp listing the properties. Click a type to see what its entry
-contains. The game's own classes register exactly like the engine's.</p>
+contains. The engine's types are written this way, by hand, so that each choice (a field, or a getter and
+setter) is deliberate. A game's classes end up with the same entries, but the build writes their
+<code>DL_TYPE</code> line (section 5, "Scripts").</p>
 <div class="grid2">
 <pre><span class="c">// sprite2d.h</span>
 class Sprite2D : public Node2D
@@ -213,7 +215,7 @@ would load: hover a byte to see what it encodes.</p>
     <textarea id="json" spellcheck="false" wrap="off"></textarea>
     <p class="small">Format (Godot's .tscn shape, in JSON syntax): a flat list of nodes
     <code>{ "name", "type", "parent", "props" }</code>. The first node is the root and has no parent;
-    <code>"."</code> means the root; other parents are paths from the root (<code>"sun/ring"</code>) and must appear
+    <code>"."</code> means the root; other parents are paths from the root (<code>"Sun/Ring"</code>) and must appear
     earlier in the list. Moving a node is a one-line change to <code>"parent"</code>, so diffs stay small. Only non-default
     properties are written. Numbers are written as decimals (<code>0.5</code>) and become fx12; angles are in degrees
     and become binary angles (32768 = one turn); textures and enum values are written by name; a point list (a
@@ -290,18 +292,18 @@ loader have no C++ variable; code finds them <b>by name</b>, like Godot's <code>
 <code>get_node("Sun")</code>, typically once in <code>ready()</code> (which runs after all children are ready).
 The "script" of Godot is a registered C++ class used as a node type in the scene file.</p>
 <div class="grid2">
-<pre><span class="c">// demo.h: game code</span>
+<pre><span class="c">// source/demo.h: game code, the whole script</span>
 class Demo : public Node2D
 {
     DL_NODE(Demo, Node2D)
 public:
-    int spinSpeed = 32;    <span class="c">// a property: settable from the scene</span>
+    int spinSpeed = 32;    <span class="c">// public: a property, settable from the scene</span>
 
     void ready() override
     {
-        sun_  = getNode&lt;Sprite2D&gt;("sun");
-        moon_ = getNode&lt;Sprite2D&gt;("sun/moon");
-        ring_ = getNode&lt;Node2D&gt;("sun/ring");
+        sun_  = getNode&lt;Sprite2D&gt;("Sun");
+        moon_ = getNode&lt;Sprite2D&gt;("Sun/Moon");
+        ring_ = getNode&lt;Node2D&gt;("Sun/Ring");
     }
     void process() override { sun_-&gt;rotation += spinSpeed; ... }
 
@@ -309,13 +311,13 @@ private:
     Sprite2D *sun_ = nullptr, *moon_ = nullptr;
     Node2D *ring_ = nullptr;
 };
-<span class="c">// demo.cpp</span>
-DL_TYPE(Demo, DL_FIELD(spinSpeed))</pre>
+<span class="c">// build/gen/source/demo.h.cpp, written by the build:
+// DL_TYPE(Demo, DL_AUTO_FIELD(spinSpeed))</span></pre>
 <div>
-<p><code>getNode&lt;T&gt;(path)</code> walks children by name (<code>"sun/moon"</code> = child <code>moon</code> of
-child <code>sun</code>) and checks the type with <code>as&lt;T&gt;()</code>. A missing node or wrong type stops with
+<p><code>getNode&lt;T&gt;(path)</code> walks children by name (<code>"Sun/Moon"</code> = child <code>Moon</code> of
+child <code>Sun</code>) and checks the type with <code>as&lt;T&gt;()</code>. A missing node or wrong type stops with
 a message naming the scene, the node and the path, e.g.<br>
-<code>scene 'ring': Demo 'demo': getNode&lt;Sprite2D&gt;("sun/mon"): 'sun' has no child 'mon'</code>.</p>
+<code>scene 'ring': Demo 'Demo': getNode&lt;Sprite2D&gt;("Sun/Mon"): 'Sun' has no child 'Mon'</code>.</p>
 <p>Both styles mix freely: a registered class can still hold child nodes as <b>members</b> (they are part of the
 object, so they sit inside its block of scene memory) and add them in its constructor. Use the scene file for
 what a designer edits, members for what the code structurally needs.</p>
@@ -326,6 +328,31 @@ what a designer edits, members for what the code structurally needs.</p>
 collide with a game's <code>main</code>.</p>
 </div>
 </div>
+
+<h3 id="scripts">Scripts: one header, registered by the build</h3>
+<p>A <b>script</b> is a game class with <code>DL_NODE</code> in its body, written in one header in
+<code>source/</code>, method bodies inside the class (as in C# or GDScript). Nothing else is written by hand:
+before compiling, the build runs <code>dlscript</code> on each header, which reads the class
+(<code>duality/tools/script_scanner.h</code>, a text scanner, no compiler) and writes
+<code>build/gen/source/NAME.h.cpp</code>: an <code>#include</code> of the header and its <code>DL_TYPE</code>.
+That file is compiled like any other game source, so the DS gets exactly the code a hand-written
+<code>DL_TYPE</code> would give.</p>
+<table class="dec">
+  <tr><th>In the class</th><th>Becomes</th></tr>
+  <tr><td>a public field (<code>fx12 runSpeed = 2;</code>)</td><td>a property, if its type can be one (int, bool, fx12, Vector2, a <code>DL_ENUM</code> enum, <code>NodeRef</code>, Texture*, ...); other types and <code>const</code> fields are skipped, as Unity skips public fields it can't serialise</td></tr>
+  <tr><td>a public <code>Signal&lt;...&gt;</code></td><td>a signal</td></tr>
+  <tr><td>a public getter <code>T name() const</code> with a setter <code>void setName(T)</code></td><td>a property that goes through the setter</td></tr>
+  <tr><td>a public <code>void</code> method, not overloaded, not an <code>override</code></td><td>a method signals can be connected to</td></tr>
+  <tr><td>anything private or protected; statics; references and arrays</td><td>nothing</td></tr>
+</table>
+<p><b>Why a header:</b> other scripts can include it, to use the class (<code>body.is&lt;Walker&gt;()</code>) or
+derive from it. A global a script needs is written <code>inline</code> (<code>inline int coinsCollected = 0;</code>):
+one object however many files include it. A <code>.cpp</code> next to the header is still allowed, for long code
+or for <b>two scripts that use each other</b> (each header can only hold code that needs the other once the
+other is declared; such methods move to a .cpp). A class with a hand-written <code>DL_TYPE</code> (in its header
+or any of the game's .cpp files) is left to it; a script inside a <code>namespace</code> needs one (the build
+warns). The editor's <b>Attach script</b> writes such a header; <code>examples/platformer/source/</code> is
+written this way.</p>
 
 <!-- ======================================================================= -->
 <h2 id="build">6. The build: what the converter is and where it runs</h2>
@@ -395,13 +422,13 @@ after <code>queue_free</code>. Data that must survive a scene change (score, set
 <h2 id="instances">8. Instances: a scene inside another</h2>
 <p>A node may be another scene, as in Godot. In the scene file it has <code>"instance"</code> instead of
 <code>"type"</code>:</p>
-<pre>{ "name": "coin1", "instance": "coin", "parent": ".",
+<pre>{ "name": "Coin1", "instance": "coin", "parent": ".",
   "props": { "position": [40, 80] },                <span class="c">// on the instance's root</span>
-  "overrides": { "sprite": { "frame": 2 } } }       <span class="c">// on its other nodes, by path</span></pre>
+  "overrides": { "Sprite": { "frame": 2 } } }       <span class="c">// on its other nodes, by path</span></pre>
 <p><b>Resolved by the converter.</b> The binary format has no instances: the converter copies the instanced
 scene's nodes in, and the loader sees ordinary nodes. The instance's root takes this node's name and place,
 keeps its scene's type and properties, and this node's <code>props</code> go over them; its other nodes follow under
-it (<code>coin1/sprite</code>); its connections come along with their paths moved. Later nodes, NodeRefs and
+it (<code>Coin1/Sprite</code>); its connections come along with their paths moved. Later nodes, NodeRefs and
 connections may name nodes inside an instance by path, and nodes may be added under them. The first node may
 be an instance too: the scene then extends that one (Godot's inherited scenes). A scene can't contain itself,
 directly or through others: the converter names the chain.</p>
@@ -411,7 +438,7 @@ repeats its scene's records (a few dozen bytes per node). Changing <code>coin.sc
 that contains a coin, because every build converts every scene; the PC host converts every scene again when
 any file changes, for the same reason.</p>
 <p><b>Maps</b> are scenes too (<a href="tilemaps.html#tiles">tilemaps.html, section 4</a>): a scene file can
-instance a map (<code>{ "name": "level", "instance": "level1" }</code>), and a map's objects are instances of scene
+instance a map (<code>{ "name": "Level", "instance": "level1" }</code>), and a map's objects are instances of scene
 files. So the scene run of <code>dlscene</code> compiles the maps' scenes along with the scene files; the map run
 compiles only their tile sets and tile data.</p>
 
@@ -422,7 +449,7 @@ parsing uses nlohmann/json (MIT, credited in the README; well-known libraries ar
 versions); Godot-style <b>node-reference properties</b> are wanted as sugar on top of <code>getNode</code>:</p>
 <pre><span class="c">// a member the loader fills in before ready(), from a path in the scene file</span>
 NodeRef&lt;Sprite2D&gt; sun;                       DL_TYPE(Demo, DL_FIELD(sun))
-<span class="c">// scene file:  "props": { "sun": "sun" }  (a path relative to this node)</span></pre>
+<span class="c">// scene file:  "props": { "sun": "Sun" }  (a path relative to this node)</span></pre>
 <table class="dec">
   <tr><th>Question</th><th>Decision</th><th>Alternative considered</th></tr>
   <tr><td>Converter</td><td class="rec">C++ PC program built from engine + game code</td><td>Python script reading a registry dump. Still needs the PC build of the game to produce the dump, plus a second language.</td></tr>
@@ -502,17 +529,17 @@ function allProps(t) { const out = []; chainOf(t).forEach(x => TYPES[x].props.fo
 // ======================================================================== converter
 const DEFAULT_JSON = `{
   "nodes": [
-    { "name": "demo",   "type": "Demo",     "props": { "spinSpeed": 32 } },
-    { "name": "sun",    "type": "Sprite2D", "parent": ".",
+    { "name": "Demo",   "type": "Demo",     "props": { "spinSpeed": 32 } },
+    { "name": "Sun",    "type": "Sprite2D", "parent": ".",
       "props": { "texture": "arrow", "position": [128, 96] } },
-    { "name": "moon",   "type": "Sprite2D", "parent": "sun",
+    { "name": "Moon",   "type": "Sprite2D", "parent": "Sun",
       "props": { "texture": "arrow", "position": [56, 0], "scale": [0.5, 0.5], "z": 1 } },
-    { "name": "ring",   "type": "Node2D",   "parent": "sun" },
-    { "name": "b0",     "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [30, 0] } },
-    { "name": "b1",     "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [0, 30] } },
-    { "name": "b2",     "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [-30, 0] } },
-    { "name": "b3",     "type": "Sprite2D", "parent": "sun/ring", "props": { "texture": "block", "position": [0, -30] } },
-    { "name": "cursor", "type": "Sprite2D", "parent": ".",
+    { "name": "Ring",   "type": "Node2D",   "parent": "Sun" },
+    { "name": "B0",     "type": "Sprite2D", "parent": "Sun/Ring", "props": { "texture": "block", "position": [30, 0] } },
+    { "name": "B1",     "type": "Sprite2D", "parent": "Sun/Ring", "props": { "texture": "block", "position": [0, 30] } },
+    { "name": "B2",     "type": "Sprite2D", "parent": "Sun/Ring", "props": { "texture": "block", "position": [-30, 0] } },
+    { "name": "B3",     "type": "Sprite2D", "parent": "Sun/Ring", "props": { "texture": "block", "position": [0, -30] } },
+    { "name": "Cursor", "type": "Sprite2D", "parent": ".",
       "props": { "texture": "arrow", "screens": "Bottom", "position": [128, 352], "rotation": 45 } }
   ]
 }`;
@@ -590,7 +617,7 @@ function convert(text) {
       if (n.parent !== undefined) errors.push(`${n.name}: the first node is the root and has no "parent"`);
       path = ".";
     } else {
-      if (typeof n.parent !== "string") { errors.push(`${where} '${n.name}': needs a "parent" ("." for the root, or a path like "sun/ring")`); return; }
+      if (typeof n.parent !== "string") { errors.push(`${where} '${n.name}': needs a "parent" ("." for the root, or a path like "Sun/Ring")`); return; }
       if (n.parent === ".") parent = 0;
       else if (byPath.has(n.parent)) {
         parent = byPath.get(n.parent);

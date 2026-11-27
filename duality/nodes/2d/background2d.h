@@ -1,7 +1,7 @@
 // Background2D: a large image on one of the screens' image layers (BG2, BG3),
 // behind all sprites (docs/art.html, section 8).
 //
-//     { "name": "sky", "type": "Background2D",
+//     { "name": "Sky", "type": "Background2D",
 //       "props": { "texture": "scenes/sky", "layer": "Back", "screens": "Both" } }
 //
 // Its texture is art larger than 64x64 (a background texture, texture.h): any

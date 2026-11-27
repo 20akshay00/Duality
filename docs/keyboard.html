@@ -127,11 +127,11 @@ Tap keys, or click the keyboard and use the arrow keys, Enter (A) and Backspace 
 </table>
 
 <h2 id="api">4. The node</h2>
-<pre>{ "name": "keyboard", "type": "Keyboard", "parent": ".",
-  "props": { "position": [128, 400], "label": "name", "maxLength": 12, "text": "PLAYER", "autofocus": true } }
-{ "name": "name", "type": "Label", "parent": ".", "props": { "position": [128, 320], "align": "Center" } }
+<pre>{ "name": "Keyboard", "type": "Keyboard", "parent": ".",
+  "props": { "position": [128, 400], "label": "Name", "maxLength": 12, "text": "PLAYER", "autofocus": true } }
+{ "name": "Name", "type": "Label", "parent": ".", "props": { "position": [128, 320], "align": "Center" } }
 
-"connections": [ { "from": "keyboard", "signal": "submitted", "to": ".", "method": "onName" } ]</pre>
+"connections": [ { "from": "Keyboard", "signal": "submitted", "to": ".", "method": "onName" } ]</pre>
 <table>
 <tr><th>Member</th><th>What</th></tr>
 <tr><td><code>Keyboard : Control</code></td><td>Its box is the image; position is the image's centre, as for every
@@ -175,7 +175,7 @@ to white, in the next extended palette (section 2). Keep a key's colours away fr
 should show on them.</li>
 </ol>
 <pre><span class="c">// art/ui/keyboard.aseprite: frames tagged lower / upper / symbols; slices "q Q 1", "shift", "space", ...</span>
-{ "name": "keyboard", "type": "Keyboard", "props": { "texture": "ui/keyboard", "position": [0, 352] } }</pre>
+{ "name": "Keyboard", "type": "Keyboard", "props": { "texture": "ui/keyboard", "position": [0, 352] } }</pre>
 <p>The art converter reads the slices into the texture (a key table beside the tiles and maps), so the keyboard needs
 no second file, and every rule above is checked at build time with a message naming the file and the key.</p>
 

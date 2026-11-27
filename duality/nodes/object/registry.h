@@ -84,7 +84,7 @@ enum class PropType : uint8_t
     Color,    // a Color (rgb15), written "#rrggbb" in scene files
     Font,     // a const Font*, written by font name in scene files
     Sound,    // a const SoundEntry* (duality/audio/audio.h), written by sound name in scene files
-    TileMap,  // a const TileMapData* (render/tile_map_data.h), written by name ("level1/ground")
+    TileMap,  // a const TileMapData* (render/tile_map_data.h), written by name ("level1/Ground")
     PointList, // up to MAX_PROPERTY_POINTS points, through a getter / setter taking a PointList
                // (core/math/vector2.h); written [[x, y], ...] in scene files
 };
@@ -223,7 +223,23 @@ namespace registry::detail {
 template <class>
 inline constexpr bool alwaysFalse = false; // for static_assert inside if constexpr
 
-// Which PropType a C++ type maps to.
+// Which PropType a C++ type maps to (propTypeOf), and whether there is one (canBeProperty).
+template <class V>
+constexpr PropType propTypeOf();
+
+template <class V>
+constexpr bool canBeProperty()
+{
+    if constexpr (std::is_enum_v<V>)
+        return requires { dlEnumInfo(V{}); }; // only enums with DL_ENUM names
+    else
+        return std::is_base_of_v<NodeRefBase, V> || std::is_integral_v<V> || std::is_same_v<V, fx12> ||
+               std::is_same_v<V, Vector2> || std::is_same_v<V, Texture *> || std::is_same_v<V, const SceneData *> ||
+               std::is_same_v<V, const char *> || std::is_same_v<V, Color> || std::is_same_v<V, const Font *> ||
+               std::is_same_v<V, const SoundEntry *> || std::is_same_v<V, const TileMapData *> ||
+               std::is_same_v<V, PointList>;
+}
+
 template <class V>
 constexpr PropType propTypeOf()
 {
@@ -454,6 +470,32 @@ constexpr std::array<Out, Count + 1> pick(const Member (&members)[N])
     return out;
 }
 
+// --- The lists dlscript writes for a script (a game class in one header) ---
+//
+// dlscript lists every public field, getter / setter pair and void method of a script, but
+// not all are what the editor can show or connect: those become an empty Member, which
+// DL_TYPE skips (as Unity skips public fields it can't serialize).
+
+template <class T, auto MemberPtr>
+constexpr Member autoField(const char *name)
+{
+    // (A const member can't be set: not a property.)
+    using Declared = std::remove_reference_t<decltype(std::declval<T &>().*MemberPtr)>;
+    if constexpr (canBeProperty<FieldType<T, MemberPtr>>() && !std::is_const_v<Declared>)
+        return field<T, MemberPtr>(name);
+    else
+        return Member{};
+}
+
+template <class T, auto Getter, auto Setter>
+constexpr Member autoAccessor(const char *name)
+{
+    if constexpr (canBeProperty<AccessorType<T, Getter>>())
+        return accessor<T, Getter, Setter>(name);
+    else
+        return Member{};
+}
+
 template <class T>
 Node *constructAt(void *memory) { return new (memory) T; }
 
@@ -514,6 +556,11 @@ private:                                                               \
     ::registry::detail::accessor<Self, &Self::getter, &Self::setter>(#name)
 #define DL_SIGNAL(member) ::registry::detail::signal<Self, &Self::member>(#member)
 #define DL_METHOD(name) ::registry::detail::method<Self, &Self::name>(#name)
+// Written by dlscript (duality/tools/script_scanner.h), not by hand: a property only if its
+// type can be one.
+#define DL_AUTO_FIELD(member) ::registry::detail::autoField<Self, &Self::member>(#member)
+#define DL_AUTO_ACCESSOR(name, getter, setter) \
+    ::registry::detail::autoAccessor<Self, &Self::getter, &Self::setter>(#name)
 
 // Named enum values, after the enum's definition (in a header):
 //     DL_ENUM(Screens, DL_ENUM_VALUE(Screens, Top), DL_ENUM_VALUE(Screens, Bottom))
