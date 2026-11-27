@@ -26,7 +26,7 @@ AttachScriptDialog::draw(const std::function<std::string(const AttachScriptChoic
     const ImGuiViewport *vp = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos({vp->WorkPos.x + vp->WorkSize.x * 0.5f, vp->WorkPos.y + vp->WorkSize.y * 0.15f},
                             ImGuiCond_Always, {0.5f, 0.0f});
-    ImGui::SetNextWindowSize({std::min(520.0f, vp->WorkSize.x * 0.8f), 0});
+    ImGui::SetNextWindowSize({std::min(ImGui::GetFontSize() * 40, vp->WorkSize.x * 0.8f), 0});
     if (!ImGui::BeginPopupModal(POPUP, nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize))
         return std::nullopt;
 

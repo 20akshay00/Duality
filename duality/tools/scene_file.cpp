@@ -253,9 +253,9 @@ std::string compact(const OrderedJson &v)
 }
 
 // A node's (or connection's) keys in canonical order: these first, the others as read.
-const std::vector<std::string> KEY_ORDER{"name", "type", "instance", "parent", "props", "overrides",
+const std::vector<std::string> KEY_ORDER{"name", "type", "instance", "parent", "editable", "props", "overrides",
                                          "from", "signal", "to", "method"};
-const std::vector<std::string> HEAD_KEYS{"name", "type", "instance", "parent", "from", "signal", "to", "method"};
+const std::vector<std::string> HEAD_KEYS{"name", "type", "instance", "parent", "editable", "from", "signal", "to", "method"};
 
 std::vector<std::string> orderedKeys(const OrderedJson &v)
 {

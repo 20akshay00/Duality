@@ -3,7 +3,7 @@
 // through a RenameNodeCommand. A right-click opens the node's menu: the app's node
 // commands (add a child, instance a scene, duplicate, delete), with their shortcuts.
 //
-// Each row: indent guides, a fold arrow, the type's pixel icon (node_icons.h, coloured
+// Each row: indent guides, a fold arrow, the type's pixel icon (editor_icons.h, coloured
 // by family), the name, and buttons at the right end: open the instanced scene, open
 // the game type's script, show or hide the node (its `visible`). The type itself is in
 // the row's tooltip. Left / Right fold and unfold the selected row.
@@ -35,7 +35,7 @@
 #include <vector>
 
 class TypeCatalog;
-struct PixelIcon;
+struct EditorIcon;
 
 class SceneTreePanel
 {
@@ -71,7 +71,7 @@ private:
     RowEvents rowEnd(const RowLook &look, const std::function<void()> &nameField);
 
     void toolbar(AppCommandList &commands);
-    bool iconButton(const char *id, const PixelIcon &icon, float width, bool enabled, const char *tooltip);
+    bool iconButton(const char *id, const EditorIcon &icon, float width, bool enabled, const char *tooltip);
     bool filtered() const { return !filter_.empty(); }
     bool matches(const std::string &name, const std::string &type) const;
     bool nodeShows(const SceneDocument &doc, int index);

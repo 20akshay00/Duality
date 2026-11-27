@@ -137,6 +137,8 @@ TEST(doc_extractor_reads_hints_and_rejects_bad_ones)
     CHECK(!parseHint("@range 9 1", hints, problem) && problem.find("MIN below MAX") != std::string::npos);
     CHECK(!parseHint("@flags colours", hints, problem));
     CHECK(!parseHint("@colour red", hints, problem) && problem.find("unknown hint @colour") != std::string::npos);
+    CHECK(parseHint("@showIf shape Circle Capsule", hints, problem) && hints["showIf"] == "shape Circle Capsule");
+    CHECK(!parseHint("@showIf shape", hints, problem) && problem.find("PROPERTY VALUE") != std::string::npos);
 
     // Hints leave the text, and reach docs.json.
     std::vector<std::string> errors;
@@ -151,4 +153,5 @@ TEST(doc_extractor_reads_hints_and_rejects_bad_ones)
                     CHECK(m.text.find('@') == std::string::npos);
                 }
     CHECK(docsJson(docs).find("\"range\": [\n") != std::string::npos);
+    CHECK(docsJson(docs).find("\"showIf\": {\n") != std::string::npos);
 }

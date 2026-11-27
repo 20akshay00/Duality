@@ -23,8 +23,8 @@ SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
                                             -not -path 'duality/platform/pc/*') \
         duality/platform/pc/display_emulator.cpp \
         $(shell find editor/document -name '*.cpp') \
-        editor/canvas/canvas_view.cpp editor/canvas/gizmos/shape_geometry.cpp \
-        editor/project/type_catalog.cpp editor/project/script_template.cpp \
+        editor/canvas/canvas_view.cpp editor/canvas/gizmos/shape_geometry.cpp editor/canvas/json_tokens.cpp \
+        editor/project/type_catalog.cpp editor/project/script_template.cpp editor/project/property_label.cpp \
         $(shell find tests -name '*.cpp')
 OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
 

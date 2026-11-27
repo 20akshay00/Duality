@@ -52,6 +52,14 @@ void members(const Json &from, const char *key, const char *typeKey, const Json 
                     c.layerFlags = str(h, "flags") == "layers";
                     c.multiline = h.contains("multiline");
                     c.group = str(h, "group");
+                    if (h.contains("showIf") && h["showIf"].is_object())
+                    {
+                        c.showIf = str(h["showIf"], "property");
+                        if (h["showIf"].contains("values") && h["showIf"]["values"].is_array())
+                            for (const Json &v : h["showIf"]["values"])
+                                if (v.is_string())
+                                    c.showIfValues.push_back(v.get<std::string>());
+                    }
                 }
             }
         out.push_back(c);

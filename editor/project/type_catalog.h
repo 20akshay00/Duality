@@ -27,6 +27,9 @@ struct CatalogMember
     double rangeMin = 0, rangeMax = 0, rangeStep = 0; // step 0: none given
     bool layerFlags = false, multiline = false;
     std::string group;
+    // Shown only while property `showIf` has one of `showIfValues` (@showIf); "" always.
+    std::string showIf;
+    std::vector<std::string> showIfValues;
 };
 
 struct CatalogType

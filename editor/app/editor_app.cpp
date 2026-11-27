@@ -1,5 +1,7 @@
 #include "editor/app/editor_app.h"
 
+#include "editor/app/editor_icons.h"
+#include "editor/app/menu_spacing.h"
 #include "editor/document/utf8_path.h"
 #include "editor/document/add_node_command.h"
 #include "editor/document/delete_node_command.h"
@@ -17,6 +19,7 @@
 #include "imgui_internal.h" // DockBuilder: the default layout
 
 #include <algorithm>
+#include <cmath>
 #include <cctype>
 #include <filesystem>
 #include <fstream>
@@ -56,6 +59,13 @@ int EditorApp::run(const std::string &projectFolder)
             continue;
         }
         pollDialogs();
+        if (pendingUiScale_ > 0)
+        {
+            settings_.setUiScale(pendingUiScale_);
+            settings_.save();
+            pendingUiScale_ = 0;
+            applyScale();
+        }
         frame();
     }
     shutdown();
@@ -71,9 +81,14 @@ bool EditorApp::init()
     }
     settings_.load();
     const float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
-    const float s = scale > 0 ? scale : 1.0f;
-    if (!SDL_CreateWindowAndRenderer("duality editor", int(WIDTH * s), int(HEIGHT * s),
-                                     SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY, &window_, &renderer_))
+    displayScale_ = scale > 0 ? scale : 1.0f;
+    // Maximized on the display; its restored size fits inside it.
+    SDL_Rect usable{0, 0, int(WIDTH * displayScale_), int(HEIGHT * displayScale_)};
+    SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable);
+    const int w = std::min(int(WIDTH * displayScale_), usable.w), h = std::min(int(HEIGHT * displayScale_), usable.h);
+    if (!SDL_CreateWindowAndRenderer("duality editor", w, h,
+                                     SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_MAXIMIZED,
+                                     &window_, &renderer_))
     {
         log_.error(std::string("can't open a window: ") + SDL_GetError());
         return false;
@@ -87,7 +102,7 @@ bool EditorApp::init()
     layoutPath_ = settings_.layoutPath();
     resetLayout_ = layoutPath_.empty() || !std::filesystem::exists(utf8Path(layoutPath_));
     io.IniFilename = layoutPath_.empty() ? nullptr : layoutPath_.c_str();
-    fonts_ = monitor_style::apply(s);
+    applyScale();
     ImGui_ImplSDL3_InitForSDLRenderer(window_, renderer_);
     ImGui_ImplSDLRenderer3_Init(renderer_);
 
@@ -100,7 +115,59 @@ bool EditorApp::init()
         engineFolder_.pop_back();
     preview_ = std::make_unique<PreviewScene>();
     canvasTextures_ = std::make_unique<CanvasTextures>(renderer_);
+
+    std::vector<std::string> messages;
+    editorIcons().load(engineFolder_ + "/editor/icons", messages);
+    for (const std::string &m : messages)
+        log_.warning(m);
+    setWindowIcon();
     return true;
+}
+
+void EditorApp::applyScale()
+{
+    const float scale = displayScale_ * settings_.uiScale();
+    fonts_ = monitor_style::apply(scale);
+    // The layout's sizes are pixels: made at another scale, start from the default one.
+    if (std::abs(settings_.layoutScale() - scale) > 0.01f)
+    {
+        // As on a first run: no saved layout (before the first frame, ImGui hasn't read the
+        // file yet; later, its settings in memory go).
+        if (ImGui::GetCurrentContext()->SettingsLoaded)
+            ImGui::ClearIniSettings();
+        else if (!layoutPath_.empty())
+        {
+            std::error_code ec;
+            std::filesystem::remove(utf8Path(layoutPath_), ec);
+        }
+        resetLayout_ = true;
+        settings_.setLayoutScale(scale);
+        settings_.save();
+    }
+}
+
+// The logo, 4x (nearest), as the window's icon.
+void EditorApp::setWindowIcon()
+{
+    const EditorIcon &logo = editorIcons().logo();
+    constexpr int SCALE = 4;
+    SDL_Surface *surface = SDL_CreateSurface(16 * SCALE, 16 * SCALE, SDL_PIXELFORMAT_RGBA32);
+    if (!surface)
+        return;
+    for (int y = 0; y < 16 * SCALE; y++)
+    {
+        auto *row = reinterpret_cast<uint8_t *>(surface->pixels) + y * surface->pitch;
+        for (int x = 0; x < 16 * SCALE; x++)
+        {
+            const ImU32 c = logo.pixels[(y / SCALE) * 16 + x / SCALE];
+            row[x * 4 + 0] = uint8_t(c >> IM_COL32_R_SHIFT);
+            row[x * 4 + 1] = uint8_t(c >> IM_COL32_G_SHIFT);
+            row[x * 4 + 2] = uint8_t(c >> IM_COL32_B_SHIFT);
+            row[x * 4 + 3] = uint8_t(c >> IM_COL32_A_SHIFT);
+        }
+    }
+    SDL_SetWindowIcon(window_, surface);
+    SDL_DestroySurface(surface);
 }
 
 void EditorApp::shutdown()
@@ -125,6 +192,8 @@ void EditorApp::registerCommands()
     auto hasScene = [this] { return scenes_.active() != nullptr; };
     commands_.add({"file.openProject", "Open project...", ImGuiMod_Ctrl | ImGuiKey_O, false,
                    [this] { chooseProjectFolder(); }, {}});
+    commands_.add({"file.quickOpen", "Quick open...", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_O, false,
+                   [this] { openQuickOpen(); }, [this] { return project_.isOpen(); }});
     commands_.add({"file.save", "Save scene", ImGuiMod_Ctrl | ImGuiKey_S, true,
                    [this] { saveScene(*scenes_.active()); }, hasScene});
     commands_.add({"file.saveAll", "Save all scenes", ImGuiMod_Ctrl | ImGuiMod_Alt | ImGuiKey_S, true,
@@ -523,6 +592,27 @@ void EditorApp::attachScript(const AttachScriptChoice &choice)
                                            {projectPath(files.sourcePath), files.readyLine}});
 }
 
+void EditorApp::openQuickOpen()
+{
+    std::vector<QuickOpenEntry> entries;
+    for (const std::string &scene : project_.sceneNames())
+        entries.push_back({scene, scene, false});
+    std::error_code ec;
+    const std::filesystem::path source = utf8Path(project_.folder() + "/source");
+    std::vector<QuickOpenEntry> scripts;
+    for (std::filesystem::recursive_directory_iterator it(source, ec), end; !ec && it != end; it.increment(ec))
+    {
+        const std::string ext = it->path().extension().string();
+        if (it->is_regular_file(ec) && (ext == ".h" || ext == ".hpp" || ext == ".cpp" || ext == ".cc"))
+            scripts.push_back({utf8Text(it->path().filename()),
+                               utf8Text(it->path().lexically_relative(utf8Path(project_.folder())).generic_string()),
+                               true});
+    }
+    std::sort(scripts.begin(), scripts.end(), [](const QuickOpenEntry &a, const QuickOpenEntry &b) { return a.path < b.path; });
+    entries.insert(entries.end(), scripts.begin(), scripts.end());
+    quickOpen_.open(std::move(entries));
+}
+
 void EditorApp::drawCodeEditorDialog()
 {
     const char *POPUP = "Code editor command";
@@ -534,7 +624,7 @@ void EditorApp::drawCodeEditorDialog()
     const ImGuiViewport *vp = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos({vp->WorkPos.x + vp->WorkSize.x * 0.5f, vp->WorkPos.y + vp->WorkSize.y * 0.15f},
                             ImGuiCond_Always, {0.5f, 0.0f});
-    ImGui::SetNextWindowSize({std::min(560.0f, vp->WorkSize.x * 0.8f), 0});
+    ImGui::SetNextWindowSize({std::min(ImGui::GetFontSize() * 43, vp->WorkSize.x * 0.8f), 0});
     if (!ImGui::BeginPopupModal(POPUP, nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize))
         return;
     const ImVec4 muted = ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED);
@@ -674,6 +764,13 @@ void EditorApp::frame()
     palette_.draw(commands_);
     drawNodeDialogs();
     drawCodeEditorDialog();
+    if (std::optional<QuickOpenEntry> chosen = quickOpen_.draw())
+    {
+        if (chosen->script)
+            codeEditor_.open(codeEditorCommand(), {{projectPath(chosen->path), 1}});
+        else
+            openScene(chosen->path);
+    }
     drawUnsavedDialog();
     updateWindowTitle();
 
@@ -695,23 +792,33 @@ void EditorApp::buildDefaultLayout(ImGuiID dockspace)
     ImGui::DockBuilderSetNodeSize(dockspace, vp->WorkSize);
     ImGuiID centre = dockspace, left, right, bottom, leftBottom;
     left = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Left, 0.20f, nullptr, &centre);
-    right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, 0.26f, nullptr, &centre);
+    right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, 0.32f, nullptr, &centre);
     bottom = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Down, 0.24f, nullptr, &centre);
     leftBottom = ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, 0.40f, nullptr, &left);
     ImGui::DockBuilderDockWindow("Scene", left);
     ImGui::DockBuilderDockWindow("Scenes", leftBottom);
     ImGui::DockBuilderDockWindow("Inspector", right);
     ImGui::DockBuilderDockWindow("Output", bottom);
+    for (int i = 0; i < scenes_.count(); i++) // the open scenes' tabs, in the middle again
+        ImGui::DockBuilderDockWindow((scenes_.at(i).sceneName() + "###" + scenes_.at(i).path()).c_str(), centre);
     ImGui::DockBuilderFinish(dockspace);
 }
 
 void EditorApp::drawMenus()
 {
+    const MenuSpacing spacing;
     if (!ImGui::BeginMainMenuBar())
         return;
+    {
+        const float s = iconSize();
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        ImGui::Dummy({s, ImGui::GetFrameHeight()});
+        drawIcon(ImGui::GetWindowDrawList(), {at.x, std::round(at.y + (ImGui::GetFrameHeight() - s) / 2)}, editorIcons().logo());
+    }
     if (ImGui::BeginMenu("File"))
     {
         commands_.menuItem("scene.new");
+        commands_.menuItem("file.quickOpen");
         commands_.menuItem("file.openProject");
         if (ImGui::BeginMenu("Recent projects", !settings_.recentProjects().empty()))
         {
@@ -761,6 +868,17 @@ void EditorApp::drawMenus()
     {
         commands_.menuItem("view.commandPalette");
         commands_.menuItem("view.resetLayout");
+        if (ImGui::BeginMenu("UI scale"))
+        {
+            for (int percent : {100, 125, 150, 175, 200})
+            {
+                const float f = percent / 100.0f;
+                const std::string label = std::to_string(percent) + " %";
+                if (ImGui::MenuItem(label.c_str(), nullptr, std::abs(settings_.uiScale() - f) < 0.01f))
+                    pendingUiScale_ = f;
+            }
+            ImGui::EndMenu();
+        }
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Project"))
@@ -772,7 +890,9 @@ void EditorApp::drawMenus()
     if (project_.isOpen())
     {
         const std::string name = project_.settings().title;
-        ImGui::SameLine(ImGui::GetWindowWidth() - ImGui::CalcTextSize(name.c_str()).x - 16);
+        const ImGuiStyle &style = ImGui::GetStyle();
+        ImGui::SameLine(ImGui::GetWindowWidth() - ImGui::CalcTextSize(name.c_str()).x - style.WindowPadding.x -
+                        style.ItemSpacing.x);
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED), "%s", name.c_str());
     }
     ImGui::EndMainMenuBar();

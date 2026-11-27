@@ -3,6 +3,7 @@
 
 #include "editor/document/rename_node_command.h"
 #include "editor/document/scene_document.h"
+#include "editor/document/set_editable_children_command.h"
 #include "editor/document/set_node_type_command.h"
 #include "editor/document/set_property_command.h"
 #include "tests/check.h"
@@ -101,6 +102,21 @@ TEST(scene_document_sets_a_node_type_in_place_and_undoes_it)
     // "type" keeps its place: only that word of the line changes.
     CHECK(doc.text().find(R"({ "name": "hero", "type": "Hero", "parent": ".", "props")") != std::string::npos);
     CHECK(doc.undo() && doc.text() == before);
+}
+
+TEST(scene_document_marks_an_instance_editable_in_its_head_line)
+{
+    SceneDocument doc;
+    std::string error;
+    CHECK(doc.loadText("level.scene.json", R"({ "nodes": [ { "name": "level", "type": "Node2D" },
+        { "name": "coin", "instance": "coin", "parent": ".", "props": { "position": [8, 8] } } ] })", error));
+    const std::string before = doc.text();
+    doc.execute(std::make_unique<SetEditableChildrenCommand>(1, true));
+    // Canonical place: after "parent", on the node's first line.
+    CHECK(doc.text().find(R"({ "name": "coin", "instance": "coin", "parent": ".", "editable": true,)") != std::string::npos);
+    doc.execute(std::make_unique<SetEditableChildrenCommand>(1, false));
+    CHECK(doc.text() == before);
+    CHECK(doc.undo() && doc.node(1).value("editable", false));
 }
 
 TEST(scene_document_saves_only_changes_and_keeps_the_history)

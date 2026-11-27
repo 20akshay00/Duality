@@ -64,20 +64,25 @@ private:
     {
         CanvasView view;
         CanvasMode mode = CanvasMode::World;
+        // The Screens view: a whole scale (0: the largest that fits) and an offset in pixels
+        // (the wheel zooms by whole steps, toward the mouse; the middle button pans; F fits).
+        int screensScale = 0;
+        CanvasPoint screensPan{0, 0};
     };
 
     void drawToolbar(DocumentView &dv, SceneDocument &doc);
     void drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures,
                    CanvasPoint origin, CanvasPoint size);
-    void drawScreens(SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures, CanvasPoint origin,
-                     CanvasPoint size);
+    void drawScreens(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures,
+                     CanvasPoint origin, CanvasPoint size);
     void handleKeys(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasPoint size);
     void drawStatus(const DocumentView &dv, const std::vector<std::string> &problems, CanvasPoint origin,
                     CanvasPoint size);
 
-    // What a click on `node` selects: it, or the instance it is inside; then into the document.
+    // What a click on `node` selects: it, or the instance it is inside (unless that one's
+    // children are editable); then into the document.
     void selectFromCanvas(SceneDocument &doc, PreviewScene &preview, Node *node);
-    static std::string clickTarget(const PreviewScene &preview, const Node &node); // its path
+    static std::string clickTarget(const SceneDocument &doc, const PreviewScene &preview, const Node &node); // its path
     void commitDrag(SceneDocument &doc);
     void commitGizmoDrag(SceneDocument &doc);
     void applyGizmoEdit(SceneDocument &doc, const GizmoEdit &edit);

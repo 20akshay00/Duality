@@ -708,6 +708,14 @@ static_cast<S &>(signal).template connect<Method>(target);`,
 static constexpr int signalCount = countOf(members, Member::Kind::Signal);
 static constexpr auto signals = pick<SignalInfo, signalCount>(members);  // std::array`,
     where: ["duality/nodes/object/registry.h"] },
+  { name: "RAII: a scope that undoes itself", since: "C++98", cat: "Memory",
+    summary: "An object whose constructor does something and whose destructor undoes it, made as a local variable: whatever way the block is left (the end, a return, an exception), the undo runs. lock_guard is one for a mutex. The editor uses one for ImGui's style: MenuSpacing pushes a menu's roomier spacing in its constructor and pops it in its destructor, so a menu's spacing can't leak into the rows drawn after it. Copying such an object would undo twice, so its copy constructor is deleted.",
+    julia: "Like a do-block that cleans up: open(f) do io ... end closes io however the block ends.",
+    code: `{
+    const MenuSpacing spacing;              // pushes the style
+    if (ImGui::BeginPopupContextItem("node")) { /* items */ ImGui::EndPopup(); }
+}                                           // popped here`,
+    where: ["editor/app/menu_spacing.h"] },
   { name: "std::mutex and std::lock_guard", since: "C++11", cat: "Memory",
     summary: "A mutex lets only one thread at a time into a stretch of code; lock_guard locks it in its constructor and unlocks in its destructor, so every way out of the block unlocks (RAII). The editor needs one because the OS's folder dialog may answer on another thread: the answer is put down under the lock and picked up by the main loop under the same lock. The DS engine has one thread and needs none.",
     julia: "Like lock(l) do ... end with a ReentrantLock.",

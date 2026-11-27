@@ -1,6 +1,7 @@
 #include "editor/app/command_palette.h"
 
 #include "duality/platform/pc/monitor/monitor_style.h"
+#include "editor/app/list_keys.h"
 #include "editor/app/text_input.h"
 
 #include <algorithm>
@@ -50,10 +51,11 @@ void CommandPalette::draw(const AppCommandList &commands)
     const ImGuiViewport *vp = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos({vp->WorkPos.x + vp->WorkSize.x * 0.5f, vp->WorkPos.y + vp->WorkSize.y * 0.15f},
                             ImGuiCond_Always, {0.5f, 0.0f});
-    ImGui::SetNextWindowSize({std::min(640.0f, vp->WorkSize.x * 0.8f), 0});
+    ImGui::SetNextWindowSize({std::min(ImGui::GetFontSize() * 49, vp->WorkSize.x * 0.8f), 0});
     if (!ImGui::BeginPopupModal(POPUP, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
                                                     ImGuiWindowFlags_AlwaysAutoResize))
         return;
+    claimListKeys();
 
     std::vector<const AppCommand *> shown;
     for (const AppCommand &c : commands.all())

@@ -350,6 +350,11 @@ private:
             if (result_.errors.size() > errorsBefore)
                 continue;
 
+            // "editable": the editor lists the instance's insides (Godot's "Editable
+            // children"); nothing for the game.
+            if (n.contains("editable") && !n["editable"].is_boolean())
+                error(where, "\"editable\" is true or false");
+
             // The instance's root: this node's name and place, the scene's type and
             // properties, this node's properties over them.
             json root = inner["nodes"][0];

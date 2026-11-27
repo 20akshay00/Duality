@@ -114,7 +114,17 @@ Fonts apply(float displayScale)
     c[ImGuiCol_TextSelectedBg] = withAlpha(TOP, 0.30f);
     c[ImGuiCol_NavCursor] = colour(TOP);
 
+    // Called again for another scale: the fonts are there already (ImGui sizes them by
+    // FontScaleDpi when drawing).
     Fonts fonts;
+    ImFontAtlas *atlas = ImGui::GetIO().Fonts;
+    if (atlas->Fonts.Size >= 3)
+    {
+        fonts.sans = atlas->Fonts[0];
+        fonts.sansBold = atlas->Fonts[1];
+        fonts.mono = atlas->Fonts[2];
+        return fonts;
+    }
     fonts.sans = addFont(PLEX_SANS, int(sizeof PLEX_SANS), "IBM Plex Sans");
     fonts.sansBold = addFont(PLEX_SANS_BOLD, int(sizeof PLEX_SANS_BOLD), "IBM Plex Sans SemiBold");
     fonts.mono = addFont(PLEX_MONO, int(sizeof PLEX_MONO), "IBM Plex Mono");

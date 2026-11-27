@@ -1,5 +1,6 @@
 #include "editor/canvas/canvas_panel.h"
 
+#include "editor/canvas/source_view.h"
 #include "editor/canvas/canvas_textures.h"
 #include "editor/canvas/preview_platform.h"
 #include "editor/canvas/preview_scene.h"
@@ -91,10 +92,7 @@ void CanvasPanel::draw(SceneDocument &doc, PreviewScene &preview, CanvasTextures
 
     if (dv.mode == CanvasMode::Text)
     {
-        std::string text = doc.text();
-        ImGui::PushFont(mono, 0.0f);
-        ImGui::InputTextMultiline("##text", text.data(), text.size() + 1, {-1, -1}, ImGuiInputTextFlags_ReadOnly);
-        ImGui::PopFont();
+        drawSource(doc.text(), "scenes/" + doc.sceneName() + ".scene.json", mono);
         ImGui::PopItemFlag();
         if (panelHasFocus() && !ImGui::GetIO().WantTextInput && tabPressed())
             dv.mode = CanvasMode::World;
@@ -120,7 +118,7 @@ void CanvasPanel::draw(SceneDocument &doc, PreviewScene &preview, CanvasTextures
     if (dv.mode == CanvasMode::World)
         drawWorld(dv, doc, preview, textures, origin, size);
     else
-        drawScreens(doc, preview, textures, origin, size);
+        drawScreens(dv, doc, preview, textures, origin, size);
     drawStatus(dv, problems, origin, size);
     draw->PopClipRect();
     ImGui::PopItemFlag();
@@ -140,7 +138,7 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc)
     if (clicked)
         dv.mode = CanvasMode::Screens;
     ImGui::SameLine(0, 2);
-    toggleButton("Text", dv.mode == CanvasMode::Text, "The text Save writes", clicked);
+    toggleButton("Source", dv.mode == CanvasMode::Text, "The scene file, as Save writes it", clicked);
     if (clicked)
         dv.mode = CanvasMode::Text;
 
@@ -304,7 +302,7 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
     if (underMouse)
     {
         // Show what a click would select (the instance, for a part of one).
-        if (Node *target = preview.find(clickTarget(preview, *underMouse)))
+        if (Node *target = preview.find(clickTarget(doc, preview, *underMouse)))
             outline(*target, BOTTOM, 1.0f);
     }
     if (preview.root() && doc.selected >= 0)
@@ -415,8 +413,8 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
     }
 }
 
-void CanvasPanel::drawScreens(SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures, CanvasPoint origin,
-                              CanvasPoint size)
+void CanvasPanel::drawScreens(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures,
+                              CanvasPoint origin, CanvasPoint size)
 {
     ImDrawList *draw = ImGui::GetWindowDrawList();
     constexpr int W = DisplayEmulator::WIDTH, H = DisplayEmulator::HEIGHT;
@@ -425,10 +423,35 @@ void CanvasPanel::drawScreens(SceneDocument &doc, PreviewScene &preview, CanvasT
     static uint32_t pixels[SCREEN_COUNT][W * H];
     preview.renderScreens(pixels[0], pixels[1]);
 
-    // The largest whole scale that fits (pixels stay square and sharp).
-    const int scale = std::max(1, int(std::min(size.x / W, size.y / float(2 * H + gap))));
-    const float left = origin.x + std::floor((size.x - float(W * scale)) / 2);
-    const float top = origin.y + std::floor((size.y - float((2 * H + gap) * scale)) / 2);
+    // Whole scales only, so pixels stay square and sharp: the largest that fits, unless
+    // zoomed. Centred, then moved by the pan.
+    const int fit = std::max(1, int(std::min(size.x / W, size.y / float(2 * H + gap))));
+    auto place = [&](int scale, float &left, float &top) {
+        left = origin.x + std::floor((size.x - float(W * scale)) / 2) + dv.screensPan.x;
+        top = origin.y + std::floor((size.y - float((2 * H + gap) * scale)) / 2) + dv.screensPan.y;
+    };
+    int scale = dv.screensScale > 0 ? dv.screensScale : fit;
+    float left, top;
+    place(scale, left, top);
+    const ImGuiIO &io = ImGui::GetIO();
+    if (ImGui::IsItemHovered() && io.MouseWheel != 0)
+    {
+        // The pixel under the mouse stays under it.
+        const int next = std::clamp(scale + (io.MouseWheel > 0 ? 1 : -1), 1, 16);
+        const float ux = (io.MousePos.x - left) / float(scale), uy = (io.MousePos.y - top) / float(scale);
+        float nl, nt;
+        dv.screensPan = {0, 0};
+        place(next, nl, nt);
+        dv.screensPan = {std::round(io.MousePos.x - ux * float(next) - nl), std::round(io.MousePos.y - uy * float(next) - nt)};
+        dv.screensScale = scale = next;
+        place(scale, left, top);
+    }
+    if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 0))
+    {
+        dv.screensPan.x += io.MouseDelta.x;
+        dv.screensPan.y += io.MouseDelta.y;
+        place(scale, left, top);
+    }
     CanvasPoint corner[SCREEN_COUNT];
     for (int s = 0; s < SCREEN_COUNT; s++)
     {
@@ -487,19 +510,24 @@ void CanvasPanel::drawScreens(SceneDocument &doc, PreviewScene &preview, CanvasT
         }
 }
 
-std::string CanvasPanel::clickTarget(const PreviewScene &preview, const Node &node)
+std::string CanvasPanel::clickTarget(const SceneDocument &doc, const PreviewScene &preview, const Node &node)
 {
-    // The deepest instance the node is part of (itself, if it is one's root), else the node.
+    // The outermost instance the node is part of that isn't "editable" (its insides are
+    // one node, as in Godot), else the node. Only this scene's own instances can be
+    // editable; one nested in another is one node.
     const std::string path = PreviewScene::pathOf(node, *preview.root());
-    std::string chosen = path;
-    size_t best = 0;
+    std::vector<std::string> roots;
     for (const std::string &r : preview.instanceRoots())
-        if ((path == r || path.compare(0, r.size() + 1, r + "/") == 0) && r.size() >= best)
-        {
-            chosen = r;
-            best = r.size();
-        }
-    return chosen;
+        if (path == r || path.compare(0, r.size() + 1, r + "/") == 0)
+            roots.push_back(r);
+    std::sort(roots.begin(), roots.end(), [](const std::string &a, const std::string &b) { return a.size() < b.size(); });
+    for (const std::string &r : roots)
+    {
+        const int own = doc.nodeAtPath(r);
+        if (own < 0 || !doc.node(own).value("editable", false) || path == r)
+            return r;
+    }
+    return path;
 }
 
 void CanvasPanel::selectFromCanvas(SceneDocument &doc, PreviewScene &preview, Node *node)
@@ -510,7 +538,7 @@ void CanvasPanel::selectFromCanvas(SceneDocument &doc, PreviewScene &preview, No
         return;
     }
     std::string inner;
-    const int owner = doc.ownerOf(clickTarget(preview, *node), inner);
+    const int owner = doc.ownerOf(clickTarget(doc, preview, *node), inner);
     if (owner >= 0)
         doc.select(owner, inner);
 }
@@ -577,8 +605,16 @@ void CanvasPanel::handleKeys(DocumentView &dv, SceneDocument &doc, PreviewScene 
         tool_.tool = CanvasTool::Rotate;
     if (ImGui::Shortcut(ImGuiKey_R))
         tool_.tool = CanvasTool::Scale;
-    if (ImGui::Shortcut(ImGuiKey_F) && dv.mode == CanvasMode::World)
-        frameSelection(dv, doc, preview, size);
+    if (ImGui::Shortcut(ImGuiKey_F))
+    {
+        if (dv.mode == CanvasMode::World)
+            frameSelection(dv, doc, preview, size);
+        else if (dv.mode == CanvasMode::Screens)
+        {
+            dv.screensScale = 0; // fit again
+            dv.screensPan = {0, 0};
+        }
+    }
 
     // Nudge: a pixel, or the grid with Shift.
     Node *n = doc.selected >= 0 && preview.root() ? preview.find(doc.selectedPath()) : nullptr;

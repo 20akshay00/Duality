@@ -1,5 +1,5 @@
 // EditorSettings: what the editor remembers per user (not per game): recent
-// projects, the code editor's command. Kept in the OS's folder for an application's settings
+// projects, the code editor's command, the UI scale. Kept in the OS's folder for an application's settings
 // (SDL_GetPrefPath: %APPDATA%\duality\editor on Windows, ~/.local/share/... on
 // Linux, ~/Library/Application Support/... on macOS), with the panel layout
 // (ImGui's layout.ini) beside it.
@@ -28,8 +28,18 @@ public:
     const std::string &codeEditorCommand() const { return codeEditor_; }
     void setCodeEditorCommand(const std::string &command) { codeEditor_ = command; }
 
+    // The editor's size on top of the display's own scale: 1.5 draws everything half as
+    // large again (View > UI scale).
+    float uiScale() const { return uiScale_; }
+    void setUiScale(float scale) { uiScale_ = scale; }
+    // The scale the panel layout (layout.ini, in pixels) was made at: another scale rebuilds it.
+    float layoutScale() const { return layoutScale_; }
+    void setLayoutScale(float scale) { layoutScale_ = scale; }
+
 private:
     std::string folder_;
     std::vector<std::string> recent_;
     std::string codeEditor_;
+    float uiScale_ = 1.5f;
+    float layoutScale_ = 0;
 };

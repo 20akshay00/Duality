@@ -27,6 +27,7 @@
 //     /// @flags layers        bits named by the project's collision layers
 //     /// @group Floor         shown under a folding heading
 //     /// @multiline           a text box of several lines
+//     /// @showIf shape Capsule shown only while `shape` is one of the values given
 //
 // Which declarations count comes from the registrations themselves: the extractor
 // reads each DL_TYPE(...) list (DL_FIELD, DL_ANGLE, DL_ACCESSOR's getter, DL_SIGNAL,

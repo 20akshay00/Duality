@@ -512,7 +512,12 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     - Open script is offered for game types only, not the engine's.
     - The tree's eye (show / hide) is on a scene's own nodes only, not on instances or their
       insides: those need the instanced scene's values (the inspector has them).
+    - The Source tab is read-only (Copy takes the text); there is no find in it yet.
+    - At UI scales whose display scale isn't whole (125 % on a 175 % display), icons are drawn
+      at the nearest whole pixel multiple, so they are a little small or large next to the text.
   - *Not built yet (editor-plan.md lists them as v1):*
+    - the built-in docs (a Docs panel: every node type, its place in the tree, its properties);
+    - a file browser (FileSystem / Assets panel, step 3g) and the Run buttons (step 3h);
     - change a node's type by hand (Attach script changes it to the new class);
     - placing the editor and VS Code side by side;
     - copy and paste nodes;
@@ -525,6 +530,30 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       icon.
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.
+- **Polish, round 2 (2026-11-27):** from the owner's review against Godot.
+  - **Icons are files:** `editor/icons/` (`nodes/TYPE.png` in the family's colours, `ui/NAME.png`
+    as tinted masks, `app/logo.png`; its README), 16x16 PNG read at start-up
+    (`editor/app/editor_icons`) and drawn at whole pixel multiples. A new icon needs no code.
+  - **Window:** the logo as the window's icon and in the menu bar; the window opens maximized;
+    the project's title no longer cut off. **View > UI scale** (100-200 %, default 150 %, per user):
+    sizes and fonts follow; the panel layout, kept in pixels, is rebuilt when the scale changes.
+  - **Menus** have more room (`editor/app/menu_spacing.h`).
+  - **Instances, Godot's way:** an instance is one row; **Editable children** (its menu) lists its
+    insides and lets the canvas pick them, saved as `"editable": true` on the instance (the
+    converter checks it is a bool; the game ignores it). Otherwise a click on the canvas selects
+    the whole instance. Instances nested in an instance are always one node.
+  - **Inspector:** names in words with capitals (`runSpeed` -> "Run Speed",
+    `editor/project/property_label`), cut with "..." when the column is narrow; the tooltip as
+    Godot's: "Property runSpeed: fx12 = 2", then the summary only. A doc tag `@showIf PROPERTY
+    VALUE ...` shows a property only for some values of another: a shape lists only its kind's
+    fields (radius for Circle and Capsule, halfSize for Rect, height for Capsule, polygon for
+    Polygon).
+  - **Canvas:** the Screens view zooms (the wheel, whole steps, toward the mouse), pans (middle
+    button) and fits again (F). The Text tab is **Source**: the file with line numbers and colours
+    (`editor/canvas/json_tokens`, `source_view`), and a Copy button.
+  - **Dialogs:** Up / Down in a list dialog no longer move ImGui's focus too
+    (`editor/app/list_keys.h`); dialog widths follow the UI scale. **Quick open** (Ctrl+Shift+O):
+    scenes and source files by name; a scene opens here, a source file in the code editor.
 - **Polish: the scene tree (2026-11-27):** rows drawn by the panel rather than ImGui's tree
   nodes: indent guides, a pixel fold arrow, the type's pixel icon from the identity
   (`editor/panels/node_icons`, family colours, drawn at whole pixel multiples), the name, and

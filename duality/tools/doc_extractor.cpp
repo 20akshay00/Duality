@@ -379,9 +379,19 @@ bool parseHint(const std::string &line, std::map<std::string, std::string> &hint
             return false;
         }
     }
+    else if (tag == "showIf")
+    {
+        std::istringstream words(rest);
+        std::string property, value;
+        if (!(words >> property >> value))
+        {
+            problem = "@showIf wants PROPERTY VALUE [VALUE ...]: \"" + line + "\"";
+            return false;
+        }
+    }
     else
     {
-        problem = "unknown hint @" + tag + " (@range, @flags, @group, @multiline)";
+        problem = "unknown hint @" + tag + " (@range, @flags, @group, @multiline, @showIf)";
         return false;
     }
     hints[tag] = rest;
@@ -584,6 +594,16 @@ std::string docsJson(const DocSet &docs)
                     }
                     else if (tag == "multiline")
                         hints["multiline"] = true;
+                    else if (tag == "showIf")
+                    {
+                        std::istringstream words(value);
+                        std::string property, v;
+                        words >> property;
+                        Json values = Json::array();
+                        while (words >> v)
+                            values.push_back(v);
+                        hints["showIf"] = {{"property", property}, {"values", values}};
+                    }
                     else
                         hints[tag] = value;
                 member["hints"] = hints;

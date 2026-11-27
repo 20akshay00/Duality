@@ -4,6 +4,7 @@
 #include "duality/platform/pc/monitor/monitor_style.h"
 
 #include "imgui.h"
+#include "editor/app/list_keys.h"
 
 #include <algorithm>
 #include <cctype>
@@ -89,9 +90,10 @@ std::optional<AddNodeChoice> AddNodeDialog::draw(const TypeCatalog &catalog,
     const ImGuiViewport *vp = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos({vp->WorkPos.x + vp->WorkSize.x * 0.5f, vp->WorkPos.y + vp->WorkSize.y * 0.12f},
                             ImGuiCond_Always, {0.5f, 0.0f});
-    ImGui::SetNextWindowSize({std::min(900.0f, vp->WorkSize.x * 0.85f), std::min(620.0f, vp->WorkSize.y * 0.75f)});
+    ImGui::SetNextWindowSize({std::min(ImGui::GetFontSize() * 69, vp->WorkSize.x * 0.85f), std::min(ImGui::GetFontSize() * 48, vp->WorkSize.y * 0.75f)});
     if (!ImGui::BeginPopupModal(POPUP, nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize))
         return std::nullopt;
+    claimListKeys();
 
     const bool newScene = purpose_ == Purpose::NewScene;
     ImGui::TextUnformatted(newScene ? "New scene: its name, and its root's type" : "Add a child node");

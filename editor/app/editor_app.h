@@ -19,6 +19,7 @@
 #include "editor/document/open_scenes.h"
 #include "editor/panels/add_node_dialog.h"
 #include "editor/panels/attach_script_dialog.h"
+#include "editor/panels/quick_open_dialog.h"
 #include "editor/panels/inspector_panel.h"
 #include "editor/panels/instance_scene_dialog.h"
 #include "editor/panels/output_panel.h"
@@ -72,6 +73,7 @@ private:
     std::string projectPath(const std::string &path) const; // a path from the project folder, made whole
     std::string codeEditorCommand() const;
     void drawCodeEditorDialog();
+    void openQuickOpen(); // the scenes and source files, into the quick open dialog
     std::string newSceneProblem(const std::string &name) const;
     void createScene(const std::string &name, const std::string &rootType);
     void saveScene(SceneDocument &doc);
@@ -83,12 +85,16 @@ private:
     void drawSceneTabs(ImGuiID centralNode);
     void drawUnsavedDialog();
     void updateWindowTitle();
+    void applyScale();        // the style and sizes for the display's scale times the UI scale
+    void setWindowIcon();
 
     SDL_Window *window_ = nullptr;
     SDL_Renderer *renderer_ = nullptr;
     bool running_ = true;
     bool resetLayout_ = false;
     std::string layoutPath_; // ImGui keeps a pointer to it
+    float displayScale_ = 1.0f;
+    float pendingUiScale_ = 0; // a new UI scale, applied before the next frame
     monitor_style::Fonts fonts_;
 
     EditorSettings settings_;
@@ -100,6 +106,7 @@ private:
     AddNodeDialog addDialog_;
     InstanceSceneDialog instanceDialog_;
     AttachScriptDialog attachDialog_;
+    QuickOpenDialog quickOpen_;
     CodeEditor codeEditor_;
     bool codeEditorDialogOpening_ = false;
     std::string codeEditorDraft_;

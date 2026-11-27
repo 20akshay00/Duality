@@ -1,11 +1,13 @@
 #include "editor/panels/scene_tree_panel.h"
 
+#include "editor/app/editor_icons.h"
+#include "editor/app/menu_spacing.h"
 #include "editor/app/text_input.h"
 #include "editor/document/move_node_command.h"
 #include "editor/document/rename_node_command.h"
 #include "editor/document/scene_paths.h"
+#include "editor/document/set_editable_children_command.h"
 #include "editor/document/set_properties_command.h"
-#include "editor/panels/node_icons.h"
 #include "editor/panels/panel_focus.h"
 #include "editor/project/type_catalog.h"
 
@@ -125,7 +127,7 @@ std::string SceneTreePanel::draw(SceneDocument *doc, OutputLog &log, AppCommandL
     return toOpen_;
 }
 
-bool SceneTreePanel::iconButton(const char *id, const PixelIcon &icon, float width, bool enabled, const char *tooltip)
+bool SceneTreePanel::iconButton(const char *id, const EditorIcon &icon, float width, bool enabled, const char *tooltip)
 {
     const float h = ImGui::GetFrameHeight();
     ImGui::BeginDisabled(!enabled);
@@ -135,7 +137,7 @@ bool SceneTreePanel::iconButton(const char *id, const PixelIcon &icon, float wid
     const ImVec2 min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
     const float s = iconSize();
     const ImU32 colour = !enabled ? monitor_style::FAINT : hovered ? monitor_style::BOTTOM : monitor_style::INK;
-    drawPixelIcon(ImGui::GetWindowDrawList(), {(min.x + max.x - s) / 2, (min.y + max.y - s) / 2}, icon, colour);
+    drawIcon(ImGui::GetWindowDrawList(), {(min.x + max.x - s) / 2, (min.y + max.y - s) / 2}, icon, colour);
     if (hovered && tooltip)
         ImGui::SetTooltip("%s", tooltip);
     return clicked && enabled;
@@ -145,7 +147,7 @@ void SceneTreePanel::toolbar(AppCommandList &commands)
 {
     // [+] [instance]  filter ...  [script]
     const float w = iconSize() + px(10);
-    auto commandButton = [&](const char *id, const char *command, const PixelIcon &icon) {
+    auto commandButton = [&](const char *id, const char *command, const EditorIcon &icon) {
         const AppCommand *c = commands.find(command);
         std::string tip = c ? c->label : command;
         if (c && c->shortcut != ImGuiKey_None)
@@ -154,14 +156,14 @@ void SceneTreePanel::toolbar(AppCommandList &commands)
             commands.run(command);
     };
     ImGui::PushStyleColor(ImGuiCol_Button, 0);
-    commandButton("##add", "node.add", addIcon());
+    commandButton("##add", "node.add", editorIcons().ui("add"));
     ImGui::SameLine(0, px(2));
-    commandButton("##instance", "node.instance", nodeIcon("instance", *catalog_));
+    commandButton("##instance", "node.instance", editorIcons().ui("instance"));
     ImGui::SameLine(0, px(6));
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - w - px(8));
     textInput("##filter", filter_, ImGuiInputTextFlags_None, "Filter nodes");
     ImGui::SameLine(0, px(6));
-    commandButton("##script", "node.attachScript", scriptIcon());
+    commandButton("##script", "node.attachScript", editorIcons().ui("script"));
     ImGui::PopStyleColor();
     ImGui::Dummy({0, px(2)});
 }
@@ -178,6 +180,8 @@ bool SceneTreePanel::insideShows(const InstanceInside &inside) const
 {
     if (matches(inside.name, inside.type))
         return true;
+    if (!inside.instanceOf.empty())
+        return false; // a nested instance is one node
     for (const InstanceInside &c : inside.children)
         if (insideShows(c))
             return true;
@@ -189,7 +193,7 @@ bool SceneTreePanel::nodeShows(const SceneDocument &doc, int index)
     if (matches(doc.nodeName(index), doc.nodeType(index)))
         return true;
     const OrderedJson &entry = doc.node(index);
-    if (entry.contains("instance") && entry["instance"].is_string())
+    if (entry.contains("instance") && entry["instance"].is_string() && entry.value("editable", false))
         for (const InstanceInside &inside : insidesOf(entry["instance"].get<std::string>()))
             if (insideShows(inside))
                 return true;
@@ -264,31 +268,31 @@ SceneTreePanel::RowEvents SceneTreePanel::rowEnd(const RowLook &look, const std:
     }
     // The icon.
     const float iconX = arrowX + arrow, s = iconSize();
-    drawPixelIcon(draw, {iconX, std::round(midY - s / 2)}, nodeIcon(look.type, *catalog_), 0, look.inside ? 0.55f : 1.0f);
+    drawIcon(draw, {iconX, std::round(midY - s / 2)}, editorIcons().node(look.type, *catalog_), 0, look.inside ? 0.55f : 1.0f);
 
     // Buttons at the right end, right to left: visibility, script, open scene.
     float right = rowMin_.x + rowWidth_ - px(4);
     const float bw = s + px(6);
-    auto rowButton = [&](const char *id, const PixelIcon &icon, ImU32 colour, const char *tip) {
+    auto rowButton = [&](const char *id, const EditorIcon &icon, ImU32 colour, const char *tip) {
         right -= bw;
         ImGui::SetCursorScreenPos({right, rowMin_.y});
         const bool clicked = ImGui::InvisibleButton(id, {bw, h});
         const bool hovered = ImGui::IsItemHovered();
         onButton |= hovered;
-        drawPixelIcon(draw, {right + (bw - s) / 2, std::round(midY - s / 2)}, icon, hovered ? monitor_style::BOTTOM : colour);
+        drawIcon(draw, {right + (bw - s) / 2, std::round(midY - s / 2)}, icon, hovered ? monitor_style::BOTTOM : colour);
         if (hovered)
             ImGui::SetTooltip("%s", tip);
         return clicked;
     };
     if (look.visible >= 0)
-        ev.toggleVisible = look.visible ? rowButton("##visible", eyeIcon(), monitor_style::MUTED, "Hide (visible)")
-                                        : rowButton("##visible", eyeShutIcon(), monitor_style::FAINT, "Show (visible)");
+        ev.toggleVisible = look.visible ? rowButton("##visible", editorIcons().ui("eye"), monitor_style::MUTED, "Hide (visible)")
+                                        : rowButton("##visible", editorIcons().ui("eye_shut"), monitor_style::FAINT, "Show (visible)");
     if (look.script)
-        ev.openScript = rowButton("##script", scriptIcon(), monitor_style::MUTED, "Open script");
+        ev.openScript = rowButton("##script", editorIcons().ui("script"), monitor_style::MUTED, "Open script");
     if (!look.openScene.empty())
     {
         const std::string tip = "Open " + look.openScene;
-        ev.openScene = rowButton("##openScene", openSceneIcon(), monitor_style::MUTED, tip.c_str());
+        ev.openScene = rowButton("##openScene", editorIcons().ui("open_scene"), monitor_style::MUTED, tip.c_str());
     }
 
     // The name (or the field that renames it), clipped before the buttons.
@@ -386,8 +390,10 @@ void SceneTreePanel::drawNode(SceneDocument &doc, int index, int depth, OutputLo
     const OrderedJson &entry = doc.node(index);
     const std::string instance =
         entry.contains("instance") && entry["instance"].is_string() ? entry["instance"].get<std::string>() : "";
-    // An instance as the root (an inherited scene) shows its insides too.
-    const std::vector<InstanceInside> *insides = instance.empty() ? nullptr : &insidesOf(instance);
+    // An instance shows its insides only with "Editable children" (Godot's way); the root
+    // as an instance (an inherited scene) too.
+    const bool editable = !instance.empty() && entry.value("editable", false);
+    const std::vector<InstanceInside> *insides = editable ? &insidesOf(instance) : nullptr;
     const std::string path = doc.nodePath(index);
 
     RowLook look;
@@ -405,7 +411,7 @@ void SceneTreePanel::drawNode(SceneDocument &doc, int index, int depth, OutputLo
         for (int child : children)
             look.hasChildren |= nodeShows(doc, child);
     }
-    look.defaultOpen = !insides || insides->empty(); // an instance starts folded
+    look.defaultOpen = true;
     look.forceOpen = revealing_ && above(path, reveal_);
     look.selected = doc.selected == index && doc.selectedInner.empty();
     look.renaming = renaming_ == index;
@@ -440,24 +446,33 @@ void SceneTreePanel::drawNode(SceneDocument &doc, int index, int depth, OutputLo
         ImGui::EndDragDropSource();
     }
     dropTarget(doc, index);
-    if (ImGui::BeginPopupContextItem("node"))
     {
-        commands.menuItem("node.add");
-        commands.menuItem("node.instance");
-        ImGui::Separator();
-        if (ImGui::MenuItem("Rename", "F2"))
-            startRename(doc, index);
-        commands.menuItem("node.duplicate");
-        commands.menuItem("node.delete");
-        ImGui::Separator();
-        commands.menuItem("node.attachScript");
-        commands.menuItem("node.openScript");
-        if (!instance.empty())
+        const MenuSpacing spacing;
+        if (ImGui::BeginPopupContextItem("node"))
         {
+            commands.menuItem("node.add");
+            commands.menuItem("node.instance");
             ImGui::Separator();
-            openMenuItem(instance);
+            if (ImGui::MenuItem("Rename", "F2"))
+                startRename(doc, index);
+            commands.menuItem("node.duplicate");
+            commands.menuItem("node.delete");
+            ImGui::Separator();
+            commands.menuItem("node.attachScript");
+            commands.menuItem("node.openScript");
+            if (!instance.empty())
+            {
+                ImGui::Separator();
+                if (ImGui::MenuItem("Editable children", nullptr, editable))
+                {
+                    doc.execute(std::make_unique<SetEditableChildrenCommand>(index, !editable));
+                    if (editable && doc.selected == index)
+                        doc.select(index); // a node inside it was selected: the instance now
+                }
+                openMenuItem(instance);
+            }
+            ImGui::EndPopup();
         }
-        ImGui::EndPopup();
     }
     const RowEvents ev = rowEnd(look, [&] { renameField(doc, index, log); });
     if (ev.select || ev.openScript || ev.toggleVisible)
@@ -500,8 +515,8 @@ void SceneTreePanel::drawInside(SceneDocument &doc, int owner, const InstanceIns
     look.type = inside.type;
     look.depth = depth;
     look.inside = true;
-    look.hasChildren = !inside.children.empty();
-    if (filtered())
+    look.hasChildren = inside.instanceOf.empty() && !inside.children.empty(); // a nested instance is one node
+    if (filtered() && look.hasChildren)
     {
         look.hasChildren = false;
         for (const InstanceInside &child : inside.children)
@@ -521,10 +536,13 @@ void SceneTreePanel::drawInside(SceneDocument &doc, int owner, const InstanceIns
     rowBegin(look);
     if (revealing_ && look.selected)
         ImGui::SetScrollHereY(0.5f);
-    if (!inside.instanceOf.empty() && ImGui::BeginPopupContextItem("inside"))
     {
-        openMenuItem(inside.instanceOf);
-        ImGui::EndPopup();
+        const MenuSpacing spacing;
+        if (!inside.instanceOf.empty() && ImGui::BeginPopupContextItem("inside"))
+        {
+            openMenuItem(inside.instanceOf);
+            ImGui::EndPopup();
+        }
     }
     const RowEvents ev = rowEnd(look, {});
     if (ev.select || ev.openScript)

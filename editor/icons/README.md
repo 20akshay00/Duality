@@ -1,0 +1,21 @@
+# The editor's icons
+
+Pixel icons, 16x16 PNG, drawn by the editor at whole multiples of a pixel (1x, 2x ...) and
+never smoothed: draw them like a game's sprites (Aseprite works well). The editor reads this
+folder when it starts (`editor/app/editor_icons`); a new file needs no code change.
+
+| Folder | What | Colours |
+|---|---|---|
+| `nodes/` | One per node type, named after it: `Sprite2D.png`. A type without a file uses its nearest base's; a game type its engine base's. `Instance.png` marks an instanced scene. | Drawn as they are: the family's colour, plus the ink at 55 % (`#ebe8f1`, alpha 140) for the second tone. |
+| `ui/` | Buttons and marks: `script.png`, `eye.png` ... | Masks: white is drawn in the caller's colour (muted, cyan on hover, faint when disabled), 50 % grey as a darker shade of it. |
+| `app/` | `logo.png`: the window's icon and the menu bar's mark. | As they are. |
+
+The families (docs/editor-identity.html, section 3), dark theme:
+
+| Family | Colour | Types |
+|---|---|---|
+| 2D | `#57d4e5` | Node2D, Sprite2D, Camera2D, TileMapLayer ... |
+| Physics | `#a7e06a` | bodies, areas, raycasts |
+| GUI | `#f2c55c` | Control, Button, Label, CanvasLayer |
+| Audio | `#b99cff` | AudioStreamPlayer |
+| Plain | `#a29dae` | Node, instances |

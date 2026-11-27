@@ -85,13 +85,16 @@ public:
     /// A circle's or capsule's radius, in pixels.
     /// @range 0 128 0.5
     /// @group Shape
+    /// @showIf shape Circle Capsule
     fx12 radius = 8;     // circle, capsule
     /// A rectangle's half width and half height, in pixels.
     /// @group Shape
+    /// @showIf shape Rect
     Vector2 halfSize{8, 8}; // rectangle: half its width and height
     /// A capsule's height from end to end, in pixels.
     /// @range 0 256 0.5
     /// @group Shape
+    /// @showIf shape Capsule
     fx12 height = 32;    // capsule: from end to end
     /// The physics layers this object is on (bits; named in the project's settings).
     /// @flags layers
@@ -114,6 +117,7 @@ public:
     const Vector2 *polygon() const { return polygon_; }
     /// A Polygon's points, in the node's space: convex, in either order, at most 8.
     /// @group Shape
+    /// @showIf shape Polygon
     PointList polygonPoints() const { return {polygon_, polygonCount_}; }
     void setPolygonPoints(PointList points) { setPolygon(points.points, points.count); }
 

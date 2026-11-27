@@ -4,6 +4,9 @@
 #include "editor/document/node_values.h"
 #include "editor/document/set_properties_command.h"
 #include "editor/panels/panel_focus.h"
+#include "editor/project/property_label.h"
+
+#include "imgui_internal.h" // RenderTextEllipsis
 
 #include <algorithm>
 #include <set>
@@ -61,26 +64,43 @@ void InspectorPanel::row(SceneDocument &doc, const CatalogMember &m, const Order
 
     // The name: bold when this file sets it, cyan when the instanced scene does.
     ImGui::TableNextColumn();
-    ImGui::AlignTextToFramePadding();
     if (isOwn && bold)
         ImGui::PushFont(bold, 0.0f);
-    if (!isOwn && isInherited)
-        ImGui::TextColored(colour(monitor_style::BOTTOM), "%s", m.name.c_str());
-    else
-        ImGui::TextUnformatted(m.name.c_str());
+    // The label, ending in "..." where the column is too narrow (the tooltip has it whole).
+    const std::string label = propertyLabel(m.name);
+    {
+        const ImVec2 cursor = ImGui::GetCursorScreenPos();
+        const float width = ImGui::GetContentRegionAvail().x, h = ImGui::GetFrameHeight();
+        const ImVec2 at{cursor.x, cursor.y + ImGui::GetStyle().FramePadding.y}; // level with the field's text
+        ImGui::Dummy({width, h});
+        ImGui::PushStyleColor(ImGuiCol_Text, colour(!isOwn && isInherited ? monitor_style::BOTTOM : monitor_style::INK));
+        ImGui::RenderTextEllipsis(ImGui::GetWindowDrawList(), at, {at.x + width, at.y + h}, at.x + width,
+                                  label.c_str(), nullptr, nullptr);
+        ImGui::PopStyleColor();
+    }
     if (isOwn && bold)
         ImGui::PopFont();
-    if (ImGui::IsItemHovered())
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
     {
+        // As Godot's: the property as code names it, its type and default; then what it's for.
         ImGui::BeginTooltip();
-        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 28);
-        ImGui::TextUnformatted(m.summary.empty() ? m.name.c_str() : m.summary.c_str());
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 30);
+        ImGui::TextColored(colour(monitor_style::BOTTOM), "Property");
+        ImGui::SameLine();
+        if (bold)
+            ImGui::PushFont(bold, 0.0f);
+        ImGui::TextUnformatted(m.name.c_str());
+        if (bold)
+            ImGui::PopFont();
         const std::string type = m.type == "enum" ? m.enumName : m.type;
         if (!type.empty())
-            ImGui::TextColored(colour(monitor_style::MUTED), "%s, default %s", type.c_str(),
+        {
+            ImGui::SameLine(0, 0);
+            ImGui::TextColored(colour(monitor_style::MUTED), ": %s = %s", type.c_str(),
                                m.defaultValue.is_null() ? "none" : compactJson(m.defaultValue).c_str());
-        if (!m.details.empty())
-            ImGui::TextColored(colour(monitor_style::MUTED), "%s", m.details.c_str());
+        }
+        if (!m.summary.empty())
+            ImGui::TextUnformatted(m.summary.c_str());
         if (isInherited)
             ImGui::TextColored(colour(monitor_style::BOTTOM), "%s sets it to %s", instanceOf.c_str(),
                                compactJson(inherited[m.name]).c_str());
@@ -206,8 +226,8 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
         if (members.empty() ||
             !ImGui::BeginTable("props", 3, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg))
             return;
-        ImGui::TableSetupColumn("name", ImGuiTableColumnFlags_WidthStretch, 1.0f);
-        ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch, 1.6f);
+        ImGui::TableSetupColumn("name", ImGuiTableColumnFlags_WidthStretch, 1.15f);
+        ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch, 1.2f);
         ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFrameHeight());
         for (const CatalogMember *m : members)
             row(*doc, *m, values.own, values.inherited, values.instanceOf, catalog, choices, bold);
@@ -216,6 +236,23 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
 
     // Each class's properties, base first; groups fold.
     const std::vector<const CatalogType *> chain = catalog.chain(values.type);
+    // @showIf: a property shown only while another has one of some values (a shape's fields).
+    auto shown = [&](const CatalogMember &m) {
+        if (m.showIf.empty())
+            return true;
+        OrderedJson v;
+        if (values.own.contains(m.showIf))
+            v = values.own[m.showIf];
+        else if (values.inherited.contains(m.showIf))
+            v = values.inherited[m.showIf];
+        else
+            for (const CatalogType *c : chain)
+                for (const CatalogMember &other : c->properties)
+                    if (other.name == m.showIf)
+                        v = other.defaultValue;
+        const std::string now = v.is_string() ? v.get<std::string>() : compactJson(v);
+        return std::find(m.showIfValues.begin(), m.showIfValues.end(), now) != m.showIfValues.end();
+    };
     for (const CatalogType *c : chain)
     {
         if (c->properties.empty())
@@ -229,6 +266,8 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
             for (const CatalogMember &m : c->properties)
             {
                 known.insert(m.name);
+                if (!shown(m))
+                    continue;
                 if (m.group.empty())
                     plain.push_back(&m);
                 else if (std::find(groups.begin(), groups.end(), m.group) == groups.end())
@@ -240,7 +279,7 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
                 std::vector<const CatalogMember *> inGroup;
                 int set = 0;
                 for (const CatalogMember &m : c->properties)
-                    if (m.group == g)
+                    if (m.group == g && shown(m))
                     {
                         inGroup.push_back(&m);
                         set += int(values.own.contains(m.name));
