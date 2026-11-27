@@ -213,6 +213,8 @@ TreeRowLook SceneTreePanel::treeLook(const RowLook &look) const
         t.buttons.push_back({"##script", &editorIcons().ui("script"), monitor_style::MUTED, "Open script"});
     if (!look.openScene.empty())
         t.buttons.push_back({"##openScene", &editorIcons().ui("open_scene"), monitor_style::MUTED, "Open " + look.openScene});
+    if (!look.warning.empty())
+        t.buttons.push_back({"##warning", &editorIcons().ui("warning"), monitor_style::WARN, look.warning});
     return t;
 }
 
@@ -340,6 +342,9 @@ void SceneTreePanel::drawNode(SceneDocument &doc, int index, int depth, OutputLo
         look.tooltip = instance.empty() ? look.type : "Instance of " + instance;
     if (!instance.empty() && canOpen(instance))
         look.openScene = instance;
+    if (warnings && index < int(warnings->size()))
+        for (const std::string &w : (*warnings)[size_t(index)])
+            look.warning += (look.warning.empty() ? "" : "\n") + w;
     const CatalogMember *visible = instance.empty() ? visibleProperty(look.type, *catalog_) : nullptr;
     bool defaultVisible = true;
     if (visible)

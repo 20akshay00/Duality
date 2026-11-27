@@ -1,0 +1,19 @@
+// sceneWarnings: the configuration warnings (duality/tools/configuration_warnings.h) of
+// every node of an open scene, for the tree's warning marks, the inspector and Problems.
+// A node's values are what the inspector shows (its instanced scenes' and this file's);
+// an instance's children are in its scene, so the rules about children skip it.
+//
+// Plain C++ (no SDL, no ImGui).
+
+#pragma once
+
+#include "editor/document/instance_paths.h"
+#include "editor/document/scene_document.h"
+#include "editor/project/type_catalog.h"
+
+#include <string>
+#include <vector>
+
+// warnings[i]: node i's (empty if none).
+std::vector<std::vector<std::string>> sceneWarnings(const SceneDocument &doc, const TypeCatalog &catalog,
+                                                    const SceneTextSource &sources);

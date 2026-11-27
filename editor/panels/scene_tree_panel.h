@@ -46,6 +46,8 @@ public:
     // Returns the name of a scene to open, or "".
     std::string draw(SceneDocument *doc, OutputLog &log, AppCommandList &commands, const SceneTextSource &sources,
                      const std::vector<std::string> &openable, const TypeCatalog &catalog);
+    // The active scene's configuration warnings, by node (scene_warnings.h); nullptr: none.
+    const std::vector<std::vector<std::string>> *warnings = nullptr;
 
 private:
     // One row, as drawn: what it shows and which buttons it has.
@@ -59,6 +61,7 @@ private:
         bool script = false;     // a game type: a button opens its script
         std::string openScene;   // a scene the row's button opens ("" for none)
         int visible = -1;        // -1: no visible property; 0 hidden; 1 shown
+        std::string warning;     // its configuration warnings, one per line ("" for none)
     };
     struct RowEvents
     {

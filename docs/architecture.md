@@ -563,11 +563,15 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       onto the tree. A new method is a stub to paste: the editor doesn't edit source files, as
       the plan recommends. "code" opens the target class at its declaration, not at the method
       (the registry has no method lines).
+    - Configuration warnings judge the scene's values: one that game code sets in `ready()` (a
+      sprite's texture) still counts as missing, as the editor doesn't run game code. Game types
+      can't add rules of their own yet, and dlscene doesn't print them (the editor shows them).
+    - The Docs panel shows a type's own members on its page (its bases' are on theirs, one click
+      away), and has no search across members yet; Ctrl+P doesn't jump to a type.
     - The Source tab is read-only (Copy takes the text); there is no find in it yet.
     - At UI scales whose display scale isn't whole (125 % on a 175 % display), icons are drawn
       at the nearest whole pixel multiple, so they are a little small or large next to the text.
   - *Not built yet (editor-plan.md lists them as v1):*
-    - the built-in docs (a Docs panel: every node type, its place in the tree, its properties);
     - Play on hardware (DSi over Wi-Fi), the rest of step 3h;
     - change a node's type by hand (Attach script changes it to the new class);
     - placing the editor and VS Code side by side;
@@ -581,6 +585,21 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       icon.
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.
+- **Step 3i: built-in docs and configuration warnings (2026-11-28):** section 5.12 and section 4,
+  item 6 of the plan.
+  - **Docs panel** (Help > Docs, or **F1** at the selected node's type; `editor/panels/docs_panel`):
+    every type, the engine's and the game's (#), as a tree by base class with a filter; a type's
+    page has its summary and details, links to its bases and the types built on it, a button to
+    the walkthrough page about it (`docs/*.html` in the browser; a type without one uses its
+    nearest base's), and its properties (type, default, doc), signals and methods. The text is
+    the `///` docs from `docs.json`, the same as the tooltips.
+  - **Configuration warnings** (`duality/tools/configuration_warnings`, tested): a table of rules
+    over a node's data, not code in the node classes, so the DS pays nothing. No texture
+    (Sprite2D, Background2D), no map (TileMapLayer), no stream (AudioStreamPlayer), no label
+    (Keyboard), no Label child (Button), a polygon of fewer than 3 points, a RayCast2D aimed at
+    (0, 0). The editor works them out for the active scene when it or the types change
+    (`editor/project/scene_warnings`) and shows them as a yellow mark on the tree row (its
+    tooltip lists them), at the top of the inspector, and in Problems.
 - **Step 3f, part 3: the Signals panel (2026-11-28):** section 5.7 of the plan, a tab beside the
   Inspector as Godot's Node dock (`editor/panels/signals_panel`). For the selected node: each
   signal of its type and bases, with its arguments, and under it its connections in this scene
@@ -1950,7 +1969,7 @@ discussion before it's built.
   the fixed step (durations in frames, fixed-point easing). Open questions: how a tween refers
   to a property (likely through the registry's property reflection, 1d), storage (a pool), and
   what happens when its target node is freed.
-- **Configuration warnings (noted 2026-11-25).** Godot's `_get_configuration_warnings()`: a node
+- **Configuration warnings (noted 2026-11-25; built in step 3i, see the editor's steps).** Godot's `_get_configuration_warnings()`: a node
   type lists what's wrong with its setup, shown in the editor (and, until there is one, printed
   by dlscene when it converts a scene). First case: a `Keyboard` with no `label`, so the player
   can't see what they type. Others: a `Button` with no Label child, an `Area2D` with no shape.

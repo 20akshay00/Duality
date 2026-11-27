@@ -1,0 +1,49 @@
+// Tests for configuration warnings (duality/tools/configuration_warnings.h): each rule,
+// and a node set up right has none.
+
+#include "duality/tools/configuration_warnings.h"
+#include "tests/check.h"
+
+namespace {
+
+// A small hierarchy: AnimatedSprite2D -> Sprite2D, Area2D -> CollisionObject2D, Button.
+bool isA(const std::string &type, const std::string &base)
+{
+    if (type == base)
+        return true;
+    if (type == "AnimatedSprite2D")
+        return base == "Sprite2D";
+    if (type == "Area2D")
+        return base == "CollisionObject2D";
+    return false;
+}
+
+std::vector<std::string> warnings(const std::string &type, const char *props, std::vector<std::string> children = {},
+                                  bool childrenKnown = true)
+{
+    return configurationWarnings({type, nlohmann::ordered_json::parse(props), std::move(children), childrenKnown}, isA);
+}
+
+} // namespace
+
+TEST(configuration_warnings_find_missing_resources)
+{
+    CHECK(warnings("Sprite2D", "{}").size() == 1);
+    CHECK(warnings("AnimatedSprite2D", R"({ "texture": "" })").size() == 1); // through the base
+    CHECK(warnings("Sprite2D", R"({ "texture": "robot" })").empty());
+    CHECK(warnings("TileMapLayer", "{}").size() == 1);
+    CHECK(warnings("AudioStreamPlayer", R"({ "stream": "music/theme" })").empty());
+    CHECK(warnings("Keyboard", "{}")[0].find("label") != std::string::npos);
+}
+
+TEST(configuration_warnings_check_children_and_shapes)
+{
+    CHECK(warnings("Button", "{}", {"Sprite2D"}).size() == 1);
+    CHECK(warnings("Button", "{}", {"Label", "Sprite2D"}).empty());
+    CHECK(warnings("Button", "{}", {}, false).empty()); // an instance: its children are elsewhere
+    CHECK(warnings("Area2D", R"({ "shape": "Polygon", "polygon": [[0, 0], [8, 0]] })").size() == 1);
+    CHECK(warnings("Area2D", R"({ "shape": "Polygon", "polygon": [[0, 0], [8, 0], [8, 8]] })").empty());
+    CHECK(warnings("Area2D", "{}").empty()); // a circle by default
+    CHECK(warnings("RayCast2D", R"({ "targetPosition": [0, 0] })").size() == 1);
+    CHECK(warnings("RayCast2D", "{}").empty());
+}

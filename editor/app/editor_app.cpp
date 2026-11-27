@@ -11,6 +11,8 @@
 #include "editor/document/set_node_type_command.h"
 #include "editor/app/text_input.h"
 #include "editor/project/file_import.h"
+#include "editor/project/scene_warnings.h"
+#include "editor/document/node_values.h"
 #include "editor/project/script_template.h"
 #include "editor/panels/panel_focus.h"
 #include "duality/render/texture.h"
@@ -286,6 +288,7 @@ void EditorApp::registerCommands()
     commands_.add({"project.export", "Export ROM...", ImGuiKey_None, false, [this] { chooseExportFolder(); },
                    [this] { return project_.isOpen() && runner_.state() == GameRunner::State::Idle; }});
     commands_.add({"play.emulator", "Emulator path...", ImGuiKey_None, false, [this] { chooseEmulator(); }, {}});
+    commands_.add({"help.docs", "Docs", ImGuiKey_F1, true, [this] { showDocs(); }, {}});
     commands_.add({"project.settings", "Project settings...", ImGuiKey_None, false,
                    [this] { projectSettings_.open(project_.folder()); }, [this] { return project_.isOpen(); }});
     commands_.add({"project.rescan", "Rescan the project's scenes", ImGuiKey_None, false,
@@ -327,6 +330,7 @@ void EditorApp::openProject(const std::string &folder)
 
 void EditorApp::loadAssets()
 {
+    ++typesVersion_; // the warnings follow the new types and assets
     if (canvas_.dragging())
         canvas_.cancelDrag(*preview_);
     preview_->unload(); // its nodes use the old assets
@@ -341,6 +345,7 @@ void EditorApp::loadAssets()
 
 void EditorApp::reloadTypes()
 {
+    ++typesVersion_; // the warnings follow the new types
     if (canvas_.dragging())
         canvas_.cancelDrag(*preview_);
     preview_->unload(); // game types convert to their engine bases by the table being replaced
@@ -891,6 +896,37 @@ void EditorApp::play(bool thisScene)
     runner_.play(request);
 }
 
+void EditorApp::showDocs()
+{
+    std::string type;
+    if (SceneDocument *doc = scenes_.active(); doc && doc->selected >= 0 && doc->selected < doc->nodeCount())
+        type = resolveNodeValues(doc->file(), doc->selected, doc->selectedInner,
+                                 [this](const std::string &name) { return sceneText(name); })
+                   .type;
+    docsPanel_.show(type);
+}
+
+void EditorApp::updateSceneWarnings(SceneDocument *active, const SceneTextSource &sources)
+{
+    if (active == warningsDoc_ && (!active || active->revision() == warningsRevision_) &&
+        typesVersion_ == warningsTypesVersion_)
+        return;
+    warningsDoc_ = active;
+    warningsRevision_ = active ? active->revision() : 0;
+    warningsTypesVersion_ = typesVersion_;
+    sceneWarnings_ = active ? sceneWarnings(*active, assets_.catalog(), sources) : std::vector<std::vector<std::string>>{};
+    // In Problems too, under the scene's name.
+    std::vector<BuildProblem> problems;
+    for (size_t i = 0; i < sceneWarnings_.size(); ++i)
+        for (const std::string &w : sceneWarnings_[i])
+        {
+            const std::string path = active->nodePath(int(i));
+            problems.push_back({false, "scenes/" + active->sceneName() + ".scene.json", 0, 0,
+                                (path.empty() ? active->nodeName(0) : path) + ": " + w});
+        }
+    problemsPanel_.set("Scene", std::move(problems));
+}
+
 void EditorApp::drawProblems()
 {
     if (std::optional<std::string> build = runner_.takeFinishedBuild())
@@ -1075,6 +1111,11 @@ void EditorApp::frame()
 
     SceneDocument *active = scenes_.active();
     const SceneTextSource sources = [this](const std::string &name) { return sceneText(name); };
+    updateSceneWarnings(active, sources);
+    treePanel_.warnings = active ? &sceneWarnings_ : nullptr;
+    inspector_.warnings.clear();
+    if (active && active->selected >= 0 && active->selected < int(sceneWarnings_.size()))
+        inspector_.warnings = sceneWarnings_[size_t(active->selected)];
     std::string open = treePanel_.draw(active, log_, commands_, sources, project_.sceneNames(), assets_.catalog());
     // The inspector: the node selection, or the file clicked in the FileSystem panel since.
     if (active && (active != inspectedDoc_ || active->selections != inspectedSelections_))
@@ -1109,6 +1150,8 @@ void EditorApp::frame()
         inspectFile_ = true;
     outputPanel_.draw(log_);
     drawProblems();
+    if (std::optional<std::string> page = docsPanel_.draw(assets_.catalog()))
+        openExternally(engineFolder_ + "/docs/" + *page);
     if (project_.isOpen())
     {
         std::vector<std::string> startScenes = project_.sceneNames();
@@ -1257,6 +1300,11 @@ void EditorApp::drawMenus()
         commands_.menuItem("project.export");
         ImGui::Separator();
         commands_.menuItem("project.rescan");
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Help"))
+    {
+        commands_.menuItem("help.docs");
         ImGui::EndMenu();
     }
     drawPlayButtons();

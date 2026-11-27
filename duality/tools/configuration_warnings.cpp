@@ -1,0 +1,53 @@
+#include "duality/tools/configuration_warnings.h"
+
+#include <algorithm>
+
+namespace {
+
+using Json = nlohmann::ordered_json;
+
+// A property set to something (not unset, null or "").
+bool isSet(const Json &props, const char *key)
+{
+    if (!props.is_object() || !props.contains(key))
+        return false;
+    const Json &v = props[key];
+    return !v.is_null() && !(v.is_string() && v.get<std::string>().empty());
+}
+
+std::string text(const Json &props, const char *key, const char *otherwise)
+{
+    return props.is_object() && props.contains(key) && props[key].is_string() ? props[key].get<std::string>() : otherwise;
+}
+
+} // namespace
+
+std::vector<std::string> configurationWarnings(const WarningNode &n, const IsA &isA)
+{
+    std::vector<std::string> out;
+    if (n.type.empty())
+        return out;
+    const Json &p = n.props;
+
+    if ((isA(n.type, "Sprite2D") || isA(n.type, "Background2D")) && !isSet(p, "texture"))
+        out.push_back("Has no texture: it draws nothing.");
+    if (isA(n.type, "TileMapLayer") && !isSet(p, "map"))
+        out.push_back("Has no map: it draws nothing and collides with nothing.");
+    if (isA(n.type, "AudioStreamPlayer") && !isSet(p, "stream"))
+        out.push_back("Has no stream: it plays nothing.");
+    if (isA(n.type, "Keyboard") && !isSet(p, "label"))
+        out.push_back("Has no label: the player can't see what they type.");
+    if (isA(n.type, "Button") && n.childrenKnown &&
+        std::none_of(n.childTypes.begin(), n.childTypes.end(), [&](const std::string &c) { return isA(c, "Label"); }))
+        out.push_back("Has no Label child: it shows no text.");
+    if (isA(n.type, "CollisionObject2D") && text(p, "shape", "Circle") == "Polygon")
+    {
+        const size_t points = p.contains("polygon") && p["polygon"].is_array() ? p["polygon"].size() : 0;
+        if (points < 3)
+            out.push_back("Its polygon has " + std::to_string(points) + " points: it collides with nothing.");
+    }
+    if (isA(n.type, "RayCast2D") && p.contains("targetPosition") && p["targetPosition"].is_array() &&
+        p["targetPosition"].size() == 2 && p["targetPosition"][0] == 0 && p["targetPosition"][1] == 0)
+        out.push_back("Its target is (0, 0): it hits nothing.");
+    return out;
+}

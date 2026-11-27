@@ -25,6 +25,7 @@
 #include "editor/panels/output_panel.h"
 #include "editor/panels/asset_inspector.h"
 #include "editor/panels/file_system_panel.h"
+#include "editor/panels/docs_panel.h"
 #include "editor/panels/problems_panel.h"
 #include "editor/panels/signals_panel.h"
 #include "editor/panels/project_settings_window.h"
@@ -151,6 +152,14 @@ private:
     OutputPanel outputPanel_;
     ProblemsPanel problemsPanel_;
     SignalsPanel signalsPanel_;
+    DocsPanel docsPanel_;
+    void showDocs(); // F1: the Docs panel at the selected node's type
+    // The active scene's configuration warnings, worked out again when it or the types change.
+    std::vector<std::vector<std::string>> sceneWarnings_;
+    const SceneDocument *warningsDoc_ = nullptr;
+    uint64_t warningsRevision_ = 0;
+    int typesVersion_ = 0, warningsTypesVersion_ = -1; // typesVersion_: counts loads of the catalog
+    void updateSceneWarnings(SceneDocument *active, const SceneTextSource &sources);
 
     // The canvas (editor/canvas): the active scene in the engine, and its assets.
     std::string engineFolder_;

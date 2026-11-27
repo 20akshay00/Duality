@@ -188,6 +188,13 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
     if (!doc->selectedInner.empty())
         ImGui::TextColored(colour(monitor_style::MUTED), "Changes are saved as overrides on '%s'.",
                            doc->nodeName(doc->selected).c_str());
+    if (doc->selectedInner.empty())
+        for (const std::string &w : warnings)
+        {
+            ImGui::PushStyleColor(ImGuiCol_Text, colour(monitor_style::WARN));
+            ImGui::TextWrapped("Warning: %s", w.c_str());
+            ImGui::PopStyleColor();
+        }
     ImGui::Separator();
 
     // NodePath choices, as paths from this node: this scene's own nodes; for a node

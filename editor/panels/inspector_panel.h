@@ -30,6 +30,7 @@ public:
               const SceneTextSource &sources, ImFont *bold);
 
     bool openScript = false; // set when its "Open script" button is clicked (the app runs the command)
+    std::vector<std::string> warnings; // the selected node's configuration warnings, shown under its header
     bool updating = false; // the game's types are being rebuilt (registry_refresh.h): said at the top
 
 private:
