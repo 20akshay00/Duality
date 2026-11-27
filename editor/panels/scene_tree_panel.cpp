@@ -4,13 +4,28 @@
 #include "editor/document/move_node_command.h"
 #include "editor/document/rename_node_command.h"
 #include "editor/document/scene_paths.h"
+#include "editor/document/set_properties_command.h"
+#include "editor/panels/node_icons.h"
 #include "editor/panels/panel_focus.h"
+#include "editor/project/type_catalog.h"
 
 #include <algorithm>
+#include <cctype>
+#include <cmath>
 
 namespace {
 
-ImVec4 colour(ImU32 c) { return ImGui::ColorConvertU32ToFloat4(c); }
+// Sizes in the identity's logical pixels (times the display scale).
+constexpr float ROW = 22, INDENT = 16, ARROW = 14, GAP = 5;
+
+float scale() { return ImGui::GetStyle().FontScaleDpi; }
+float px(float v) { return std::round(v * scale()); }
+
+std::string lower(std::string s)
+{
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    return s;
+}
 
 // Is the row at `path` (from the root) above the one at `target`, so it must be open to show it?
 bool above(const std::string &path, const std::string &target)
@@ -20,13 +35,46 @@ bool above(const std::string &path, const std::string &target)
     return target.size() > path.size() && target.compare(0, path.size(), path) == 0 && target[path.size()] == '/';
 }
 
+const CatalogMember *visibleProperty(const std::string &type, const TypeCatalog &catalog)
+{
+    for (const CatalogType *c : catalog.chain(type))
+        for (const CatalogMember &m : c->properties)
+            if (m.name == "visible")
+                return &m;
+    return nullptr;
+}
+
+// A pixel triangle, pointing right (folded) or down (open), centred on `c`.
+void drawArrow(ImDrawList *draw, ImVec2 c, bool open, ImU32 colour)
+{
+    // 7 pixels across its base, 4 deep.
+    const float p = iconPixel();
+    if (open)
+    {
+        const ImVec2 o{std::round(c.x - 3.5f * p), std::round(c.y - 2.0f * p)};
+        for (int r = 0; r < 4; r++)
+            draw->AddRectFilled({o.x + r * p, o.y + r * p}, {o.x + (7 - r) * p, o.y + (r + 1) * p}, colour);
+    }
+    else
+    {
+        const ImVec2 o{std::round(c.x - 2.0f * p), std::round(c.y - 3.5f * p)};
+        for (int k = 0; k < 4; k++)
+            draw->AddRectFilled({o.x + k * p, o.y + k * p}, {o.x + (k + 1) * p, o.y + (7 - k) * p}, colour);
+    }
+}
+
 } // namespace
 
+// --- The panel ----------------------------------------------------------------------------------
+
 std::string SceneTreePanel::draw(SceneDocument *doc, OutputLog &log, AppCommandList &commands,
-                                 const SceneTextSource &sources, const std::vector<std::string> &openable)
+                                 const SceneTextSource &sources, const std::vector<std::string> &openable,
+                                 const TypeCatalog &catalog)
 {
     toOpen_.clear();
+    catalog_ = &catalog;
     ImGui::Begin("Scene");
+    toolbar(commands);
     if (!doc || doc->nodeCount() == 0)
     {
         ImGui::TextDisabled("No scene open. Open one from Scenes.");
@@ -60,7 +108,16 @@ std::string SceneTreePanel::draw(SceneDocument *doc, OutputLog &log, AppCommandL
     if (doc->selected >= 0 && doc->selectedInner.empty() && renaming_ < 0 && ImGui::Shortcut(ImGuiKey_F2))
         startRename(*doc, doc->selected);
     pendingMove_ = {};
-    drawNode(*doc, 0, log, commands);
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImGui::GetStyleColorVec4(ImGuiCol_WindowBg));
+    ImGui::BeginChild("rows", {0, 0}, ImGuiChildFlags_None);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {ImGui::GetStyle().ItemSpacing.x, 0});
+    if (!filtered() || nodeShows(*doc, 0))
+        drawNode(*doc, 0, 0, log, commands);
+    else
+        ImGui::TextDisabled("No node matches \"%s\".", filter_.c_str());
+    ImGui::PopStyleVar();
+    ImGui::EndChild();
+    ImGui::PopStyleColor();
     if (pendingMove_.node > 0)
         doc->execute(std::make_unique<MoveNodeCommand>(pendingMove_.node, pendingMove_.parent, pendingMove_.position));
     outlineFocusedPanel();
@@ -68,12 +125,231 @@ std::string SceneTreePanel::draw(SceneDocument *doc, OutputLog &log, AppCommandL
     return toOpen_;
 }
 
+bool SceneTreePanel::iconButton(const char *id, const PixelIcon &icon, float width, bool enabled, const char *tooltip)
+{
+    const float h = ImGui::GetFrameHeight();
+    ImGui::BeginDisabled(!enabled);
+    const bool clicked = ImGui::Button(id, {width, h});
+    const bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+    ImGui::EndDisabled();
+    const ImVec2 min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
+    const float s = iconSize();
+    const ImU32 colour = !enabled ? monitor_style::FAINT : hovered ? monitor_style::BOTTOM : monitor_style::INK;
+    drawPixelIcon(ImGui::GetWindowDrawList(), {(min.x + max.x - s) / 2, (min.y + max.y - s) / 2}, icon, colour);
+    if (hovered && tooltip)
+        ImGui::SetTooltip("%s", tooltip);
+    return clicked && enabled;
+}
+
+void SceneTreePanel::toolbar(AppCommandList &commands)
+{
+    // [+] [instance]  filter ...  [script]
+    const float w = iconSize() + px(10);
+    auto commandButton = [&](const char *id, const char *command, const PixelIcon &icon) {
+        const AppCommand *c = commands.find(command);
+        std::string tip = c ? c->label : command;
+        if (c && c->shortcut != ImGuiKey_None)
+            tip += "  " + AppCommandList::shortcutText(c->shortcut);
+        if (iconButton(id, icon, w, c && c->isEnabled(), tip.c_str()))
+            commands.run(command);
+    };
+    ImGui::PushStyleColor(ImGuiCol_Button, 0);
+    commandButton("##add", "node.add", addIcon());
+    ImGui::SameLine(0, px(2));
+    commandButton("##instance", "node.instance", nodeIcon("instance", *catalog_));
+    ImGui::SameLine(0, px(6));
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - w - px(8));
+    textInput("##filter", filter_, ImGuiInputTextFlags_None, "Filter nodes");
+    ImGui::SameLine(0, px(6));
+    commandButton("##script", "node.attachScript", scriptIcon());
+    ImGui::PopStyleColor();
+    ImGui::Dummy({0, px(2)});
+}
+
+// --- Filtering -----------------------------------------------------------------------------------
+
+bool SceneTreePanel::matches(const std::string &name, const std::string &type) const
+{
+    const std::string f = lower(filter_);
+    return lower(name).find(f) != std::string::npos || lower(type).find(f) != std::string::npos;
+}
+
+bool SceneTreePanel::insideShows(const InstanceInside &inside) const
+{
+    if (matches(inside.name, inside.type))
+        return true;
+    for (const InstanceInside &c : inside.children)
+        if (insideShows(c))
+            return true;
+    return false;
+}
+
+bool SceneTreePanel::nodeShows(const SceneDocument &doc, int index)
+{
+    if (matches(doc.nodeName(index), doc.nodeType(index)))
+        return true;
+    const OrderedJson &entry = doc.node(index);
+    if (entry.contains("instance") && entry["instance"].is_string())
+        for (const InstanceInside &inside : insidesOf(entry["instance"].get<std::string>()))
+            if (insideShows(inside))
+                return true;
+    for (int child : doc.childrenOf(index))
+        if (nodeShows(doc, child))
+            return true;
+    return false;
+}
+
+// --- Rows ----------------------------------------------------------------------------------------
+
+void SceneTreePanel::rowBegin(const RowLook &look)
+{
+    rowHeight_ = px(ROW);
+    rowMin_ = ImGui::GetCursorScreenPos();
+    rowWidth_ = ImGui::GetContentRegionAvail().x;
+    rowOpenId_ = ImGui::GetID("##open");
+    // A selected row keeps the selection's colour under the mouse.
+    if (look.selected)
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImGui::GetStyleColorVec4(ImGuiCol_Header));
+    ImGui::Selectable("##row", look.selected, ImGuiSelectableFlags_AllowOverlap | ImGuiSelectableFlags_AllowDoubleClick,
+                      {rowWidth_, rowHeight_});
+    if (look.selected)
+        ImGui::PopStyleColor();
+    // Its clicks, now: a menu or a drag the caller opens next changes ImGui's "last item".
+    rowFocused_ = ImGui::IsItemFocused();
+    rowHovered_ = ImGui::IsItemHovered();
+    rowClicked_ = ImGui::IsItemClicked(ImGuiMouseButton_Left) || ImGui::IsItemClicked(ImGuiMouseButton_Right);
+    rowDoubleClicked_ = rowHovered_ && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
+    if (rowHovered_ && !look.tooltip.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+        ImGui::SetTooltip("%s", look.tooltip.c_str());
+}
+
+SceneTreePanel::RowEvents SceneTreePanel::rowEnd(const RowLook &look, const std::function<void()> &nameField)
+{
+    RowEvents ev;
+    ImGuiStorage *storage = ImGui::GetStateStorage();
+    bool open = storage->GetBool(rowOpenId_, look.defaultOpen);
+    if (look.forceOpen && !open)
+    {
+        open = true;
+        storage->SetBool(rowOpenId_, true);
+    }
+    bool onButton = false; // the row's own buttons overlap it: a click on one isn't a click on the row
+    if (rowFocused_ && look.hasChildren)
+    {
+        if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow))
+            storage->SetBool(rowOpenId_, open = false);
+        if (ImGui::IsKeyPressed(ImGuiKey_RightArrow))
+            storage->SetBool(rowOpenId_, open = true);
+    }
+
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    const float h = rowHeight_, indent = px(INDENT), arrow = px(ARROW);
+    const float midY = rowMin_.y + h / 2;
+    // Indent guides: one faint line per level above.
+    for (int k = 0; k < look.depth; k++)
+    {
+        const float x = std::round(rowMin_.x + k * indent + arrow / 2);
+        draw->AddLine({x, rowMin_.y}, {x, rowMin_.y + h}, monitor_style::LINE, 1.0f);
+    }
+    // The fold arrow, its own button.
+    const float arrowX = rowMin_.x + look.depth * indent;
+    if (look.hasChildren)
+    {
+        ImGui::SetCursorScreenPos({arrowX, rowMin_.y});
+        if (ImGui::InvisibleButton("##fold", {arrow, h}))
+            storage->SetBool(rowOpenId_, open = !open);
+        onButton |= ImGui::IsItemHovered();
+        const ImU32 c = ImGui::IsItemHovered() ? monitor_style::INK : monitor_style::MUTED;
+        drawArrow(draw, {arrowX + arrow / 2, midY}, open || filtered(), c);
+    }
+    // The icon.
+    const float iconX = arrowX + arrow, s = iconSize();
+    drawPixelIcon(draw, {iconX, std::round(midY - s / 2)}, nodeIcon(look.type, *catalog_), 0, look.inside ? 0.55f : 1.0f);
+
+    // Buttons at the right end, right to left: visibility, script, open scene.
+    float right = rowMin_.x + rowWidth_ - px(4);
+    const float bw = s + px(6);
+    auto rowButton = [&](const char *id, const PixelIcon &icon, ImU32 colour, const char *tip) {
+        right -= bw;
+        ImGui::SetCursorScreenPos({right, rowMin_.y});
+        const bool clicked = ImGui::InvisibleButton(id, {bw, h});
+        const bool hovered = ImGui::IsItemHovered();
+        onButton |= hovered;
+        drawPixelIcon(draw, {right + (bw - s) / 2, std::round(midY - s / 2)}, icon, hovered ? monitor_style::BOTTOM : colour);
+        if (hovered)
+            ImGui::SetTooltip("%s", tip);
+        return clicked;
+    };
+    if (look.visible >= 0)
+        ev.toggleVisible = look.visible ? rowButton("##visible", eyeIcon(), monitor_style::MUTED, "Hide (visible)")
+                                        : rowButton("##visible", eyeShutIcon(), monitor_style::FAINT, "Show (visible)");
+    if (look.script)
+        ev.openScript = rowButton("##script", scriptIcon(), monitor_style::MUTED, "Open script");
+    if (!look.openScene.empty())
+    {
+        const std::string tip = "Open " + look.openScene;
+        ev.openScene = rowButton("##openScene", openSceneIcon(), monitor_style::MUTED, tip.c_str());
+    }
+
+    // The name (or the field that renames it), clipped before the buttons.
+    const float nameX = iconX + s + px(GAP);
+    if (look.renaming && nameField)
+    {
+        const float fh = ImGui::GetFrameHeight();
+        ImGui::SetCursorScreenPos({nameX - px(4), std::round(midY - fh / 2)});
+        ImGui::SetNextItemWidth(std::max(px(40), right - nameX));
+        nameField();
+    }
+    else
+    {
+        const ImU32 c = look.inside ? monitor_style::MUTED : monitor_style::INK;
+        draw->PushClipRect({nameX, rowMin_.y}, {right - px(2), rowMin_.y + h}, true);
+        draw->AddText({nameX, std::round(midY - ImGui::GetFontSize() / 2)}, c, look.name.c_str());
+        draw->PopClipRect();
+    }
+
+    ev.select = rowClicked_ && !onButton;
+    ev.doubleClicked = rowDoubleClicked_ && !onButton;
+    ImGui::SetCursorScreenPos({rowMin_.x, rowMin_.y + h});
+    ImGui::Dummy({0, 0});
+    ev.open = open || filtered();
+    return ev;
+}
+
+// --- Nodes ---------------------------------------------------------------------------------------
+
 void SceneTreePanel::startRename(SceneDocument &doc, int index)
 {
     renaming_ = index;
     renamingIn_ = &doc;
     newName_ = doc.nodeName(index);
     focusField_ = true;
+}
+
+void SceneTreePanel::renameField(SceneDocument &doc, int index, OutputLog &log)
+{
+    if (focusField_)
+    {
+        ImGui::SetKeyboardFocusHere();
+        focusField_ = false;
+    }
+    const bool enter = textInput("##name", newName_, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+    const std::string problem = doc.renameProblem(index, newName_);
+    if (!problem.empty() && ImGui::IsItemActive())
+        ImGui::SetTooltip("%s", problem.c_str());
+    if (enter || ImGui::IsItemDeactivatedAfterEdit())
+    {
+        if (newName_ != doc.nodeName(index))
+        {
+            if (problem.empty())
+                doc.execute(std::make_unique<RenameNodeCommand>(index, newName_));
+            else
+                log.warning("Not renamed: " + problem);
+        }
+        renaming_ = -1;
+    }
+    else if (ImGui::IsItemDeactivated()) // Esc, or a click elsewhere without a change
+        renaming_ = -1;
 }
 
 const std::vector<InstanceInside> &SceneTreePanel::insidesOf(const std::string &sceneName)
@@ -87,30 +363,6 @@ const std::vector<InstanceInside> &SceneTreePanel::insidesOf(const std::string &
 bool SceneTreePanel::canOpen(const std::string &name) const
 {
     return std::find(openable_->begin(), openable_->end(), name) != openable_->end();
-}
-
-bool SceneTreePanel::openButton(const std::string &name)
-{
-    // A square at the row's right end: a box with an arrow out of its corner.
-    const float size = ImGui::GetTextLineHeight(); // a row's height: the tree's rows stay evenly spaced
-    ImGui::SameLine(std::max(ImGui::GetCursorPosX(), ImGui::GetWindowContentRegionMax().x - size));
-    const bool clicked = ImGui::InvisibleButton("open", {size, size});
-    const bool hovered = ImGui::IsItemHovered();
-    const ImVec2 min = ImGui::GetItemRectMin();
-    const float s = size, u = s / 16.0f;
-    const ImU32 c = hovered ? monitor_style::BOTTOM : monitor_style::MUTED;
-    ImDrawList *draw = ImGui::GetWindowDrawList();
-    const ImVec2 o{min.x + 3 * u, min.y + 3 * u};
-    draw->AddLine({o.x + 5 * u, o.y}, o, c, 1.5f);
-    draw->AddLine(o, {o.x, o.y + 10 * u}, c, 1.5f);
-    draw->AddLine({o.x, o.y + 10 * u}, {o.x + 10 * u, o.y + 10 * u}, c, 1.5f);
-    draw->AddLine({o.x + 10 * u, o.y + 10 * u}, {o.x + 10 * u, o.y + 5 * u}, c, 1.5f);
-    draw->AddLine({o.x + 4 * u, o.y + 6 * u}, {o.x + 10 * u, o.y}, c, 1.5f);
-    draw->AddLine({o.x + 6 * u, o.y}, {o.x + 10 * u, o.y}, c, 1.5f);
-    draw->AddLine({o.x + 10 * u, o.y}, {o.x + 10 * u, o.y + 4 * u}, c, 1.5f);
-    if (hovered)
-        ImGui::SetTooltip("Open %s", name.c_str());
-    return clicked;
 }
 
 void SceneTreePanel::openMenuItem(const std::string &name)
@@ -128,7 +380,7 @@ void SceneTreePanel::openMenuItem(const std::string &name)
     }
 }
 
-void SceneTreePanel::drawNode(SceneDocument &doc, int index, OutputLog &log, AppCommandList &commands)
+void SceneTreePanel::drawNode(SceneDocument &doc, int index, int depth, OutputLog &log, AppCommandList &commands)
 {
     const std::vector<int> children = doc.childrenOf(index);
     const OrderedJson &entry = doc.node(index);
@@ -136,142 +388,155 @@ void SceneTreePanel::drawNode(SceneDocument &doc, int index, OutputLog &log, App
         entry.contains("instance") && entry["instance"].is_string() ? entry["instance"].get<std::string>() : "";
     // An instance as the root (an inherited scene) shows its insides too.
     const std::vector<InstanceInside> *insides = instance.empty() ? nullptr : &insidesOf(instance);
-    const bool hasRows = !children.empty() || (insides && !insides->empty());
-
-    ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
-    if (!insides || insides->empty())
-        flags |= ImGuiTreeNodeFlags_DefaultOpen; // an instance starts folded
-    if (!hasRows)
-        flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
-    if (doc.selected == index && doc.selectedInner.empty())
-        flags |= ImGuiTreeNodeFlags_Selected;
     const std::string path = doc.nodePath(index);
-    if (revealing_ && above(path, reveal_))
-        ImGui::SetNextItemOpen(true);
 
-    ImGui::PushID(index);
-    bool open;
-    if (renaming_ == index)
+    RowLook look;
+    look.name = doc.nodeName(index);
+    look.type = instance.empty() ? entry.value("type", std::string()) : "instance: " + instance;
+    look.depth = depth;
+    look.hasChildren = !children.empty() || (insides && !insides->empty());
+    if (filtered())
     {
-        // The name as a text field, in the row.
-        open = ImGui::TreeNodeEx("##row", flags | ImGuiTreeNodeFlags_AllowOverlap, "%s", "");
-        ImGui::SameLine();
-        if (focusField_)
-        {
-            ImGui::SetKeyboardFocusHere();
-            focusField_ = false;
-        }
-        ImGui::SetNextItemWidth(-1);
-        const bool enter = textInput("##name", newName_, ImGuiInputTextFlags_EnterReturnsTrue |
-                                                             ImGuiInputTextFlags_AutoSelectAll);
-        const std::string problem = doc.renameProblem(index, newName_);
-        if (!problem.empty() && ImGui::IsItemActive())
-            ImGui::SetTooltip("%s", problem.c_str());
-        if (enter || ImGui::IsItemDeactivatedAfterEdit())
-        {
-            if (newName_ != doc.nodeName(index))
-            {
-                if (problem.empty())
-                    doc.execute(std::make_unique<RenameNodeCommand>(index, newName_));
-                else
-                    log.warning("Not renamed: " + problem);
-            }
-            renaming_ = -1;
-        }
-        else if (ImGui::IsItemDeactivated()) // Esc, or a click elsewhere without a change
-            renaming_ = -1;
+        // Only what shows below counts.
+        look.hasChildren = false;
+        if (insides)
+            for (const InstanceInside &inside : *insides)
+                look.hasChildren |= insideShows(inside);
+        for (int child : children)
+            look.hasChildren |= nodeShows(doc, child);
+    }
+    look.defaultOpen = !insides || insides->empty(); // an instance starts folded
+    look.forceOpen = revealing_ && above(path, reveal_);
+    look.selected = doc.selected == index && doc.selectedInner.empty();
+    look.renaming = renaming_ == index;
+    if (const CatalogType *t = catalog_->find(look.type))
+    {
+        look.script = t->game && !t->file.empty();
+        look.tooltip = t->game ? look.type + " #  (" + t->base + ")" : look.type;
     }
     else
+        look.tooltip = instance.empty() ? look.type : "Instance of " + instance;
+    if (!instance.empty() && canOpen(instance))
+        look.openScene = instance;
+    const CatalogMember *visible = instance.empty() ? visibleProperty(look.type, *catalog_) : nullptr;
+    bool defaultVisible = true;
+    if (visible)
     {
-        open = ImGui::TreeNodeEx("##row", flags | ImGuiTreeNodeFlags_AllowOverlap, "%s", doc.nodeName(index).c_str());
-        if (revealing_ && doc.selected == index && doc.selectedInner.empty())
-            ImGui::SetScrollHereY(0.5f);
-        if ((ImGui::IsItemClicked() || ImGui::IsItemClicked(ImGuiMouseButton_Right)) && !ImGui::IsItemToggledOpen())
-            doc.select(index);
-        if (index > 0 && ImGui::BeginDragDropSource())
-        {
-            ImGui::SetDragDropPayload("DL_NODE", &index, sizeof index);
-            ImGui::TextUnformatted(doc.nodeName(index).c_str());
-            ImGui::EndDragDropSource();
-        }
-        dropTarget(doc, index);
-        if (ImGui::BeginPopupContextItem("node"))
-        {
-            commands.menuItem("node.add");
-            commands.menuItem("node.instance");
-            ImGui::Separator();
-            if (ImGui::MenuItem("Rename", "F2"))
-                startRename(doc, index);
-            commands.menuItem("node.duplicate");
-            commands.menuItem("node.delete");
-            ImGui::Separator();
-            commands.menuItem("node.attachScript");
-            commands.menuItem("node.openScript");
-            if (!instance.empty())
-            {
-                ImGui::Separator();
-                openMenuItem(instance);
-            }
-            ImGui::EndPopup();
-        }
-        if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
-            startRename(doc, index);
-        ImGui::SameLine();
-        ImGui::TextColored(colour(monitor_style::MUTED), "%s", doc.nodeType(index).c_str());
-        if (!instance.empty() && canOpen(instance) && openButton(instance))
-            toOpen_ = instance;
+        defaultVisible = !visible->defaultValue.is_boolean() || visible->defaultValue.get<bool>();
+        const OrderedJson &props = entry.contains("props") ? entry["props"] : OrderedJson::object();
+        const bool shown = props.contains("visible") && props["visible"].is_boolean() ? props["visible"].get<bool>()
+                                                                                      : defaultVisible;
+        look.visible = shown ? 1 : 0;
     }
-    if (open && hasRows)
+
+    ImGui::PushID(index);
+    rowBegin(look);
+    if (revealing_ && look.selected)
+        ImGui::SetScrollHereY(0.5f);
+    if (index > 0 && !look.renaming && ImGui::BeginDragDropSource())
+    {
+        ImGui::SetDragDropPayload("DL_NODE", &index, sizeof index);
+        ImGui::TextUnformatted(look.name.c_str());
+        ImGui::EndDragDropSource();
+    }
+    dropTarget(doc, index);
+    if (ImGui::BeginPopupContextItem("node"))
+    {
+        commands.menuItem("node.add");
+        commands.menuItem("node.instance");
+        ImGui::Separator();
+        if (ImGui::MenuItem("Rename", "F2"))
+            startRename(doc, index);
+        commands.menuItem("node.duplicate");
+        commands.menuItem("node.delete");
+        ImGui::Separator();
+        commands.menuItem("node.attachScript");
+        commands.menuItem("node.openScript");
+        if (!instance.empty())
+        {
+            ImGui::Separator();
+            openMenuItem(instance);
+        }
+        ImGui::EndPopup();
+    }
+    const RowEvents ev = rowEnd(look, [&] { renameField(doc, index, log); });
+    if (ev.select || ev.openScript || ev.toggleVisible)
+        doc.select(index);
+    if (ev.doubleClicked)
+        startRename(doc, index);
+    if (ev.openScript)
+        commands.run("node.openScript");
+    if (ev.openScene)
+        toOpen_ = instance;
+    if (ev.toggleVisible)
+    {
+        const bool show = look.visible == 0;
+        OrderedJson values = OrderedJson::object();
+        values["visible"] = show == defaultVisible ? OrderedJson() : OrderedJson(show);
+        doc.execute(std::make_unique<SetPropertiesCommand>(index, "", values, show ? "Show " + look.name : "Hide " + look.name));
+    }
+
+    if (ev.open && look.hasChildren)
     {
         if (insides)
             for (const InstanceInside &inside : *insides)
-                drawInside(doc, index, inside);
+                if (!filtered() || insideShows(inside))
+                    drawInside(doc, index, inside, depth + 1, commands);
         for (int child : children)
-            drawNode(doc, child, log, commands);
-        ImGui::TreePop();
+            if (!filtered() || nodeShows(doc, child))
+                drawNode(doc, child, depth + 1, log, commands);
     }
     ImGui::PopID();
 }
 
-void SceneTreePanel::drawInside(SceneDocument &doc, int owner, const InstanceInside &inside)
+void SceneTreePanel::drawInside(SceneDocument &doc, int owner, const InstanceInside &inside, int depth,
+                                AppCommandList &commands)
 {
-    ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth |
-                               ImGuiTreeNodeFlags_AllowOverlap;
-    if (inside.children.empty())
-        flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
-    const bool selected = doc.selected == owner && doc.selectedInner == inside.path;
-    if (selected)
-        flags |= ImGuiTreeNodeFlags_Selected;
     const std::string ownerPath = doc.nodePath(owner);
     const std::string path = ownerPath.empty() ? inside.path : ownerPath + "/" + inside.path;
-    if (revealing_ && above(path, reveal_))
-        ImGui::SetNextItemOpen(true);
+
+    RowLook look;
+    look.name = inside.name;
+    look.type = inside.type;
+    look.depth = depth;
+    look.inside = true;
+    look.hasChildren = !inside.children.empty();
+    if (filtered())
+    {
+        look.hasChildren = false;
+        for (const InstanceInside &child : inside.children)
+            look.hasChildren |= insideShows(child);
+    }
+    look.defaultOpen = inside.instanceOf.empty();
+    look.forceOpen = revealing_ && above(path, reveal_);
+    look.selected = doc.selected == owner && doc.selectedInner == inside.path;
+    const CatalogType *t = catalog_->find(inside.type);
+    look.script = t && t->game && !t->file.empty();
+    look.tooltip = (inside.instanceOf.empty() ? inside.type : "Instance of " + inside.instanceOf) + "\nInside " +
+                   doc.nodeName(owner) + ": changes are overrides on it.";
+    if (!inside.instanceOf.empty() && canOpen(inside.instanceOf))
+        look.openScene = inside.instanceOf;
 
     ImGui::PushID(inside.path.c_str());
-    ImGui::PushStyleColor(ImGuiCol_Text, colour(monitor_style::MUTED));
-    const bool open = ImGui::TreeNodeEx("##inside", flags, "%s", inside.name.c_str());
-    ImGui::PopStyleColor();
-    if (revealing_ && selected)
+    rowBegin(look);
+    if (revealing_ && look.selected)
         ImGui::SetScrollHereY(0.5f);
-    if ((ImGui::IsItemClicked() || ImGui::IsItemClicked(ImGuiMouseButton_Right)) && !ImGui::IsItemToggledOpen())
-        doc.select(owner, inside.path);
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
-        ImGui::SetTooltip("Inside %s: changes are overrides on it.", doc.nodeName(owner).c_str());
     if (!inside.instanceOf.empty() && ImGui::BeginPopupContextItem("inside"))
     {
         openMenuItem(inside.instanceOf);
         ImGui::EndPopup();
     }
-    ImGui::SameLine();
-    ImGui::TextColored(colour(monitor_style::MUTED), "%s", inside.type.c_str());
-    if (!inside.instanceOf.empty() && canOpen(inside.instanceOf) && openButton(inside.instanceOf))
+    const RowEvents ev = rowEnd(look, {});
+    if (ev.select || ev.openScript)
+        doc.select(owner, inside.path);
+    if (ev.openScript)
+        commands.run("node.openScript");
+    if (ev.openScene)
         toOpen_ = inside.instanceOf;
-    if (open && !inside.children.empty())
-    {
+    if (ev.open && look.hasChildren)
         for (const InstanceInside &child : inside.children)
-            drawInside(doc, owner, child);
-        ImGui::TreePop();
-    }
+            if (!filtered() || insideShows(child))
+                drawInside(doc, owner, child, depth + 1, commands);
     ImGui::PopID();
 }
 

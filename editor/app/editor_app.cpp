@@ -654,7 +654,7 @@ void EditorApp::frame()
 
     SceneDocument *active = scenes_.active();
     const SceneTextSource sources = [this](const std::string &name) { return sceneText(name); };
-    std::string open = treePanel_.draw(active, log_, commands_, sources, project_.sceneNames());
+    std::string open = treePanel_.draw(active, log_, commands_, sources, project_.sceneNames(), assets_.catalog());
     inspector_.draw(active, assets_.catalog(), inspectorChoices_, sources, fonts_.sansBold);
     if (inspector_.openScript)
     {

@@ -510,13 +510,14 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     - VS Code's `-r` opens the file in the most recently used VS Code window, which may be
       another project's.
     - Open script is offered for game types only, not the engine's.
+    - The tree's eye (show / hide) is on a scene's own nodes only, not on instances or their
+      insides: those need the instanced scene's values (the inspector has them).
   - *Not built yet (editor-plan.md lists them as v1):*
     - change a node's type by hand (Attach script changes it to the new class);
     - placing the editor and VS Code side by side;
     - copy and paste nodes;
     - multi-select and box select;
     - rulers and click-cycling on the canvas;
-    - the tree's filter box;
     - "Make local" and "Save branch as scene";
     - dragging a scene or texture from an Assets panel (there is no Assets panel yet);
     - the remaining gizmos: Label and Control resize handles, Camera2D limit handles (limits are
@@ -524,6 +525,16 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       icon.
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.
+- **Polish: the scene tree (2026-11-27):** rows drawn by the panel rather than ImGui's tree
+  nodes: indent guides, a pixel fold arrow, the type's pixel icon from the identity
+  (`editor/panels/node_icons`, family colours, drawn at whole pixel multiples), the name, and
+  buttons at the row's end (open the instanced scene, open the script, show / hide). The type
+  moved to the row's tooltip. A toolbar above: add a child, instance a scene, a filter (name or
+  type; a row shows if it or one below matches), attach a script. A selected row keeps its
+  colour under the mouse; the row's own buttons don't select it.
+  - Also: deleting a game source file now relinks the game and the converter
+    (`build/game_sources.list`, rewritten only when the set of files changes); before, a deleted
+    class stayed in the registry and the ROM.
 - **Step 3f, part 2: scripts and the code editor (done 2026-11-27):** sections 5.4 and 5.10 of
   the plan.
   - **Where a class is:** the doc extractor records each class's declaration (file and line) and

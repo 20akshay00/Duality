@@ -105,6 +105,12 @@ MAP      := $(BUILDDIR)/$(NAME).map
 ROM      := $(NAME).nds
 
 GAME_SRCS   := $(shell find -L $(SOURCEDIRS) -name "*.cpp")
+# The list of game sources, rewritten only when a file is added or removed: the links
+# depend on it, so deleting a source file relinks without it (make sees no other change).
+GAME_SRCS_LIST := $(BUILDDIR)/game_sources.list
+$(shell mkdir -p $(BUILDDIR); echo "$(sort $(GAME_SRCS))" > $(GAME_SRCS_LIST).new; \
+        cmp -s $(GAME_SRCS_LIST).new $(GAME_SRCS_LIST) || cp $(GAME_SRCS_LIST).new $(GAME_SRCS_LIST); \
+        rm -f $(GAME_SRCS_LIST).new)
 # Each platform/X/ folder is compiled only for platform X; duality/tools/ is PC-only code
 # (scene writer, converter): neither is part of the ROM.
 ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/duality/tools/*" \
@@ -235,7 +241,7 @@ $(ROM): $(ELF)
 	@echo "  NDSTOOL $@"
 	$(V)$(NDSTOOL) -c $@ -7 $(ARM7ELF) -9 $(ELF) -b $(GAME_ICON) "$(GAME_FULL_TITLE)" $(NDSTOOL_ARGS)
 
-$(ELF): $(OBJS)
+$(ELF): $(OBJS) $(GAME_SRCS_LIST)
 	@echo "  LD      $@"
 	$(V)$(CC) -o $@ $(OBJS) $(LDFLAGS)
 
@@ -262,7 +268,7 @@ $(HOST_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) -MMD -MP -c -o $@ $<
 
 # -static: the converter runs without the PC compiler's DLLs on PATH.
-$(DLSCENE): $(HOST_OBJS)
+$(DLSCENE): $(HOST_OBJS) $(GAME_SRCS_LIST)
 	@echo "  HOSTLD  $@"
 	$(V)$(HOST_CXX) -static -o $@ $(HOST_OBJS)
 
@@ -419,7 +425,7 @@ PC_OBJS        := $(PC_GAME_OBJS) $(PC_ENGINE_OBJS)
 .PHONY: pc
 pc: $(PC_EXE)
 
-$(PC_EXE): $(PC_OBJS)
+$(PC_EXE): $(PC_OBJS) $(GAME_SRCS_LIST)
 	@echo "  PCLD    $@"
 	$(V)$(HOST_CXX) -o $@ $(PC_OBJS) $(SDL_LIBS) -static-libgcc -static-libstdc++
 

@@ -3,6 +3,14 @@
 // through a RenameNodeCommand. A right-click opens the node's menu: the app's node
 // commands (add a child, instance a scene, duplicate, delete), with their shortcuts.
 //
+// Each row: indent guides, a fold arrow, the type's pixel icon (node_icons.h, coloured
+// by family), the name, and buttons at the right end: open the instanced scene, open
+// the game type's script, show or hide the node (its `visible`). The type itself is in
+// the row's tooltip. Left / Right fold and unfold the selected row.
+//
+// Above the rows: add a child, instance a scene, a filter (a node shows if its name or
+// type contains the text, or one below it does), attach a script.
+//
 // Drag a node onto another to move it: onto the upper quarter of a row, it goes before
 // that node; onto the lower quarter, after it; onto the middle, it becomes its last
 // child (a MoveNodeCommand).
@@ -21,9 +29,13 @@
 #include "editor/document/scene_document.h"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
+
+class TypeCatalog;
+struct PixelIcon;
 
 class SceneTreePanel
 {
@@ -31,17 +43,47 @@ public:
     // `openable`: the scenes that have a file to open (maps' scenes don't).
     // Returns the name of a scene to open, or "".
     std::string draw(SceneDocument *doc, OutputLog &log, AppCommandList &commands, const SceneTextSource &sources,
-                     const std::vector<std::string> &openable);
+                     const std::vector<std::string> &openable, const TypeCatalog &catalog);
 
 private:
-    void drawNode(SceneDocument &doc, int index, OutputLog &log, AppCommandList &commands);
-    void drawInside(SceneDocument &doc, int owner, const InstanceInside &inside);
+    // One row, as drawn: what it shows and which buttons it has.
+    struct RowLook
+    {
+        std::string name, type; // type: for the icon and the tooltip ("instance: NAME" for an instance)
+        std::string tooltip;
+        int depth = 0;
+        bool hasChildren = false, defaultOpen = true, forceOpen = false;
+        bool selected = false, inside = false, renaming = false;
+        bool script = false;     // a game type: a button opens its script
+        std::string openScene;   // a scene the row's button opens ("" for none)
+        int visible = -1;        // -1: no visible property; 0 hidden; 1 shown
+    };
+    struct RowEvents
+    {
+        bool open = false;
+        bool select = false;     // clicked (left or right) on the row
+        bool doubleClicked = false;
+        bool toggleVisible = false, openScript = false, openScene = false;
+    };
+    // The row's selectable (the item the caller then gives a drag source, a drop target
+    // and a menu), then its drawing and buttons.
+    void rowBegin(const RowLook &look);
+    RowEvents rowEnd(const RowLook &look, const std::function<void()> &nameField);
+
+    void toolbar(AppCommandList &commands);
+    bool iconButton(const char *id, const PixelIcon &icon, float width, bool enabled, const char *tooltip);
+    bool filtered() const { return !filter_.empty(); }
+    bool matches(const std::string &name, const std::string &type) const;
+    bool nodeShows(const SceneDocument &doc, int index);
+    bool insideShows(const InstanceInside &inside) const;
+
+    void drawNode(SceneDocument &doc, int index, int depth, OutputLog &log, AppCommandList &commands);
+    void drawInside(SceneDocument &doc, int owner, const InstanceInside &inside, int depth, AppCommandList &commands);
     void dropTarget(SceneDocument &doc, int index);
-    // A button at the row's right end that opens scene `name`; true if clicked.
-    bool openButton(const std::string &name);
     void openMenuItem(const std::string &name);
     bool canOpen(const std::string &name) const;
     void startRename(SceneDocument &doc, int index);
+    void renameField(SceneDocument &doc, int index, OutputLog &log);
     const std::vector<InstanceInside> &insidesOf(const std::string &sceneName);
 
     const SceneDocument *renamingIn_ = nullptr;
@@ -61,6 +103,7 @@ private:
     std::map<std::string, std::vector<InstanceInside>> insides_;
     const SceneTextSource *sources_ = nullptr;
     const std::vector<std::string> *openable_ = nullptr;
+    const TypeCatalog *catalog_ = nullptr;
 
     // The selection last drawn: a new one unfolds the rows above it (once).
     const SceneDocument *shownDoc_ = nullptr;
@@ -69,5 +112,12 @@ private:
     std::string reveal_; // the path to unfold to, from the root; "" for none
     bool revealing_ = false;
 
+    std::string filter_;
     std::string toOpen_;
+
+    // The row being drawn (between rowBegin and rowEnd).
+    ImVec2 rowMin_{};
+    float rowWidth_ = 0, rowHeight_ = 0;
+    bool rowFocused_ = false, rowHovered_ = false, rowClicked_ = false, rowDoubleClicked_ = false;
+    ImGuiID rowOpenId_ = 0;
 };
