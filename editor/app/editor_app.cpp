@@ -7,10 +7,14 @@
 #include "editor/document/add_node_command.h"
 #include "editor/document/delete_node_command.h"
 #include "editor/document/duplicate_node_command.h"
+#include "editor/document/node_clipboard.h"
+#include "editor/document/branch_scene.h"
 #include "editor/document/node_values.h"
 #include "editor/document/set_node_type_command.h"
 #include "editor/app/text_input.h"
 #include "editor/project/file_import.h"
+#include "editor/project/file_operations.h"
+#include "editor/app/recycle_bin.h"
 #include "editor/project/scene_warnings.h"
 #include "editor/document/node_values.h"
 #include "editor/project/script_template.h"
@@ -243,6 +247,64 @@ void EditorApp::registerCommands()
                        doc->execute(std::make_unique<DeleteNodeCommand>(doc->selected));
                    },
                    ownSelection});
+    // Copy, cut and paste: the branch goes to the system clipboard as JSON (node_clipboard.h).
+    auto anySelection = [this] {
+        const SceneDocument *doc = editableSelection();
+        return doc && doc->selected >= 0;
+    };
+    commands_.add({"node.copy", "Copy node", ImGuiMod_Ctrl | ImGuiKey_C, false,
+                   [this] {
+                       SceneDocument *doc = editableSelection();
+                       ImGui::SetClipboardText(copyNodeBranch(doc->file(), doc->selected).c_str());
+                   },
+                   anySelection});
+    commands_.add({"node.cut", "Cut node", ImGuiMod_Ctrl | ImGuiKey_X, false,
+                   [this] {
+                       SceneDocument *doc = editableSelection();
+                       ImGui::SetClipboardText(copyNodeBranch(doc->file(), doc->selected).c_str());
+                       doc->execute(std::make_unique<DeleteNodeCommand>(doc->selected));
+                   },
+                   ownSelection});
+    commands_.add({"node.paste", "Paste node", ImGuiMod_Ctrl | ImGuiKey_V, false,
+                   [this] {
+                       SceneDocument *doc = scenes_.active();
+                       const char *clip = ImGui::GetClipboardText();
+                       std::optional<NodeBranch> branch = clip ? readNodeBranch(clip) : std::nullopt;
+                       if (!branch)
+                       {
+                           log_.info("Paste: the clipboard holds no nodes (copy one with Ctrl+C)");
+                           return;
+                       }
+                       // Under the selected node of this scene (a node inside an instance: its instance).
+                       const int parent = doc->selected >= 0 ? doc->selected : 0;
+                       doc->execute(std::make_unique<PasteNodesCommand>(parent, std::move(*branch)));
+                   },
+                   [this] { return scenes_.active() != nullptr && scenes_.active()->nodeCount() > 0; }});
+    commands_.add({"node.saveBranch", "Save branch as scene...", ImGuiKey_None, false,
+                   [this] {
+                       SceneDocument *doc = editableSelection();
+                       saveBranchName_ = doc->nodeName(doc->selected);
+                       if (!saveBranchName_.empty())
+                           saveBranchName_[0] = char(std::tolower(static_cast<unsigned char>(saveBranchName_[0])));
+                       saveBranchOpening_ = true;
+                   },
+                   ownSelection});
+    commands_.add({"node.makeLocal", "Make local", ImGuiKey_None, false,
+                   [this] {
+                       SceneDocument *doc = editableSelection();
+                       const std::string scene = doc->node(doc->selected).value("instance", std::string());
+                       const std::optional<std::string> text = sceneText(scene);
+                       if (!text)
+                       {
+                           log_.warning("Make local: there is no scene '" + scene + "' to read");
+                           return;
+                       }
+                       doc->execute(std::make_unique<MakeLocalCommand>(doc->selected, *text));
+                   },
+                   [this] {
+                       const SceneDocument *doc = editableSelection();
+                       return doc && doc->selected >= 0 && doc->node(doc->selected).contains("instance");
+                   }});
     commands_.add({"node.attachScript", "Attach script...", ImGuiKey_None, false,
                    [this] {
                        SceneDocument *doc = editableSelection();
@@ -324,6 +386,7 @@ void EditorApp::openProject(const std::string &folder)
     log_.info("Opened " + project_.settings().title + " (" + project_.folder() + ")");
     loadAssets();
     registry_.watch(project_.folder());
+    watcher_.watch(project_.folder());
     if (!project_.settings().startScene.empty())
         openScene(project_.settings().startScene);
 }
@@ -520,8 +583,68 @@ void EditorApp::createScene(const std::string &name, const std::string &rootType
     openScene(name);
 }
 
+void EditorApp::drawSaveBranchDialog()
+{
+    const char *POPUP = "Save branch as scene";
+    if (saveBranchOpening_)
+    {
+        ImGui::OpenPopup(POPUP);
+        saveBranchOpening_ = false;
+    }
+    if (!ImGui::BeginPopupModal(POPUP, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    SceneDocument *doc = editableSelection();
+    if (!doc || doc->selected <= 0)
+    {
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return;
+    }
+    ImGui::Text("%s and its children become a scene; the node becomes an instance of it.",
+                doc->nodeName(doc->selected).c_str());
+    if (ImGui::IsWindowAppearing())
+        ImGui::SetKeyboardFocusHere();
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 20);
+    const bool enter = textInput("##scene", saveBranchName_, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+    const std::string problem = newSceneProblem(saveBranchName_);
+    ImGui::TextDisabled("scenes/%s.scene.json", saveBranchName_.c_str());
+    if (!problem.empty())
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::ERR), "%s", problem.c_str());
+    ImGui::BeginDisabled(!problem.empty());
+    bool done = false;
+    if ((ImGui::Button("Save") || enter) && problem.empty())
+    {
+        const std::string path = project_.scenePath(saveBranchName_);
+        std::ofstream out(utf8Path(path), std::ios::binary);
+        out << branchSceneText(doc->file(), doc->selected);
+        if (!out)
+            log_.error("Couldn't write " + path);
+        else
+        {
+            out.close();
+            auto command = std::make_unique<SaveBranchAsSceneCommand>(doc->selected, saveBranchName_);
+            SaveBranchAsSceneCommand *c = command.get();
+            doc->execute(std::move(command));
+            log_.info("Saved the branch as " + saveBranchName_ + " (" + path + ")");
+            if (c->droppedConnections() > 0)
+                log_.warning(std::to_string(c->droppedConnections()) +
+                             " connection(s) from this scene to nodes inside the branch were dropped: connect them in " +
+                             saveBranchName_ + " or to its root");
+            project_.rescan();
+            refreshChoices();
+        }
+        done = true;
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape) || done)
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
 void EditorApp::drawNodeDialogs()
 {
+    drawSaveBranchDialog();
     SceneDocument *doc = scenes_.active();
     auto problem = [this](const std::string &name) { return newSceneProblem(name); };
     if (std::optional<AddNodeChoice> choice = addDialog_.draw(assets_.catalog(), problem))
@@ -641,7 +764,98 @@ void EditorApp::fileAction(const FileSystemAction &action, std::string &openScen
         openExternally(folder ? path : utf8Text(utf8Path(path).parent_path()));
         break;
     }
+    case Kind::NewFolder:
+    {
+        std::string error;
+        const std::string made = makeProjectFolder(project_.folder(), action.path, action.name, error);
+        if (made.empty())
+            log_.warning("New folder: " + error);
+        else
+            fileSystem_.reveal(made);
+        break;
     }
+    case Kind::Rename:
+    case Kind::Move:
+    {
+        const size_t slash = action.path.rfind('/');
+        const std::string folder = slash == std::string::npos ? "" : action.path.substr(0, slash);
+        const std::string name = action.path.substr(slash == std::string::npos ? 0 : slash + 1);
+        const std::string to = action.kind == Kind::Rename ? (folder.empty() ? action.name : folder + "/" + action.name)
+                                                           : (action.name.empty() ? name : action.name + "/" + name);
+        moveFile(action.path, to, action.kind == Kind::Rename);
+        break;
+    }
+    case Kind::Delete:
+    {
+        if (SceneDocument *doc = openSceneIn(action.path))
+        {
+            log_.warning("Close " + doc->sceneName() + " before deleting its file.");
+            break;
+        }
+        std::string error;
+        if (moveToRecycleBin(path, error))
+            log_.info(std::string(hasRecycleBin() ? "Moved to the Recycle Bin: " : "Deleted ") + action.path);
+        else
+            log_.warning("Delete " + action.path + ": " + error);
+        fileSystem_.rescan();
+        break;
+    }
+    }
+}
+
+SceneDocument *EditorApp::openSceneIn(const std::string &path)
+{
+    const std::string whole = projectPath(path);
+    for (int i = 0; i < scenes_.count(); i++)
+    {
+        const std::string &p = scenes_.at(i).path();
+        if (p == whole || p.rfind(whole + "/", 0) == 0)
+            return &scenes_.at(i);
+    }
+    return nullptr;
+}
+
+void EditorApp::moveFile(const std::string &from, const std::string &to, bool rename)
+{
+    if (SceneDocument *doc = openSceneIn(from))
+    {
+        log_.warning("Close " + doc->sceneName() + " before renaming or moving its file.");
+        return;
+    }
+    // Renaming only the case (Robot.png -> robot.png) or to the same place: nothing to do.
+    std::string error;
+    const size_t slash = to.rfind('/');
+    const std::string toName = to.substr(slash == std::string::npos ? 0 : slash + 1);
+    const std::string toFolder = slash == std::string::npos ? "" : to.substr(0, slash);
+    const std::string done = rename ? renameProjectEntry(project_.folder(), from, toName, error)
+                                    : moveProjectEntry(project_.folder(), from, toFolder, error);
+    if (done.empty())
+    {
+        log_.warning(from + ": " + error);
+        return;
+    }
+    log_.info((rename ? "Renamed " : "Moved ") + from + " to " + done);
+    // The scenes that name its assets follow (Godot does the same).
+    const std::vector<AssetRename> renames = assetRenames(project_.folder(), from, done);
+    if (!renames.empty())
+    {
+        AssetProperties properties;
+        for (const CatalogType &t : assets_.catalog().types())
+            for (const CatalogMember &m : t.properties)
+                if (m.type == "Texture" || m.type == "Sound" || m.type == "Font" || m.type == "Scene" || m.type == "TileMap")
+                    properties[m.type].insert(m.name);
+        for (int i = 0; i < scenes_.count(); i++)
+            if (scenes_.at(i).isDirty())
+                log_.warning(scenes_.at(i).sceneName() + " has unsaved changes: if it names " + renames.front().from +
+                             ", save it and rename again, or fix it by hand");
+        for (const std::string &scene : renameInScenes(project_.folder(), renames, properties))
+            log_.info("Updated " + scene + " (it named " + renames.front().from + (renames.size() > 1 ? " ..." : "") + ")");
+        for (const std::string &quote : sourcesQuoting(project_.folder(), renames))
+            log_.warning(quote + ": game code isn't changed, update it by hand");
+        if (std::any_of(renames.begin(), renames.end(), [](const AssetRename &r) { return r.kind == ProjectFileKind::Scene; }))
+            project_.rescan();
+    }
+    fileSystem_.reveal(done);
 }
 
 // --- Files dropped from the file manager ---------------------------------------------------------
@@ -896,6 +1110,63 @@ void EditorApp::play(bool thisScene)
     runner_.play(request);
 }
 
+void EditorApp::pollOutsideChanges()
+{
+    const ProjectChanges changes = watcher_.poll();
+    if (!changes.any())
+        return;
+    if (changes.settings)
+    {
+        std::string error;
+        if (project_.reloadSettings(error))
+            refreshChoices();
+        else
+            log_.warning(error);
+    }
+    if (!changes.scenes.empty())
+    {
+        for (const std::string &path : changes.scenes)
+        {
+            SceneDocument *doc = scenes_.find(path);
+            if (!doc)
+                continue;
+            std::ifstream in(utf8Path(path), std::ios::binary);
+            if (!in)
+            {
+                log_.warning(doc->sceneName() + ": its file was removed outside the editor (the tab keeps it; save to write it again)");
+                continue;
+            }
+            std::stringstream text;
+            text << in.rdbuf();
+            if (text.str() == doc->text())
+                continue; // the editor's own save
+            if (doc->isDirty())
+            {
+                log_.warning(doc->sceneName() + " changed outside the editor; the tab keeps your unsaved changes "
+                                                "(saving writes over the outside change)");
+                continue;
+            }
+            std::string error;
+            if (doc->load(path, error))
+                log_.info("Reloaded " + doc->sceneName() + " (changed outside the editor)");
+            else
+                log_.warning("Couldn't reload " + doc->sceneName() + ": " + error);
+        }
+        project_.rescan();
+        refreshChoices();
+        // An instanced scene may have changed: the preview is built again.
+        if (canvas_.dragging())
+            canvas_.cancelDrag(*preview_);
+        preview_->unload();
+        previewDoc_ = nullptr;
+    }
+    if (changes.assets)
+    {
+        log_.info("Art, maps, fonts or sounds changed: converting them again");
+        loadAssets();
+    }
+}
+
 void EditorApp::showDocs()
 {
     std::string type;
@@ -1117,6 +1388,8 @@ void EditorApp::frame()
         pendingPlay_.reset();
     }
     runner_.poll(log_);
+    if (project_.isOpen())
+        pollOutsideChanges();
     for (const std::string &e : codeEditor_.poll())
         log_.error(e);
 
@@ -1291,8 +1564,14 @@ void EditorApp::drawMenus()
         commands_.menuItem("node.add");
         commands_.menuItem("node.instance");
         ImGui::Separator();
+        commands_.menuItem("node.copy");
+        commands_.menuItem("node.cut");
+        commands_.menuItem("node.paste");
         commands_.menuItem("node.duplicate");
         commands_.menuItem("node.delete");
+        ImGui::Separator();
+        commands_.menuItem("node.saveBranch");
+        commands_.menuItem("node.makeLocal");
         ImGui::Separator();
         commands_.menuItem("node.attachScript");
         commands_.menuItem("node.openScript");

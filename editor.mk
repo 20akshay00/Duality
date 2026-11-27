@@ -23,6 +23,10 @@ ifneq ($(MAKECMDGOALS),clean)
     SDL_CFLAGS := $(shell pkg-config --cflags sdl3)
     # -mwindows would hide the console, where the editor also writes its messages.
     SDL_LIBS   := $(filter-out -mwindows,$(shell pkg-config --libs sdl3))
+    # Windows: shell32 for the recycle bin (editor/app/recycle_bin.cpp).
+    ifeq ($(OS),Windows_NT)
+        SDL_LIBS += -lshell32
+    endif
     ifeq ($(strip $(SDL_LIBS)),)
         $(error editor.mk: SDL3 not found by pkg-config. Windows: pacman -S mingw-w64-ucrt-x86_64-sdl3; Linux: libsdl3-dev; macOS: brew install sdl3)
     endif

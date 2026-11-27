@@ -6,6 +6,8 @@
 #include "editor/app/text_input.h"
 #include "editor/panels/asset_drag.h"
 #include "editor/panels/panel_focus.h"
+#include "editor/app/recycle_bin.h"
+#include "editor/project/file_operations.h"
 #include "duality/platform/pc/monitor/monitor_style.h"
 
 #include <cmath>
@@ -106,8 +108,27 @@ std::optional<FileSystemAction> FileSystemPanel::draw(const EditorProject &proje
         if (projectFileMatches(e, filter_))
             drawEntry(e, 0, project);
     ImGui::PopStyleVar();
+    // The space below the rows: the project folder (drop here, or right-click: New folder).
+    const ImVec2 rest = ImGui::GetContentRegionAvail();
+    ImGui::InvisibleButton("##rest", {std::max(rest.x, 1.0f), std::max(rest.y, ImGui::GetFrameHeight())});
+    dropTarget("");
+    if (ImGui::BeginPopupContextItem("##restMenu"))
+    {
+        if (ImGui::MenuItem("New folder..."))
+            startDialog(1, "", "");
+        ImGui::EndPopup();
+    }
     ImGui::EndChild();
     reveal_.clear();
+    // Keys on the selected row.
+    if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) && !selected_.empty() && !ImGui::GetIO().WantTextInput)
+    {
+        if (ImGui::IsKeyPressed(ImGuiKey_F2))
+            startDialog(2, selected_, selected_.substr(selected_.rfind('/') + 1));
+        if (ImGui::IsKeyPressed(ImGuiKey_Delete))
+            startDialog(3, selected_, "");
+    }
+    drawDialogs();
 
     outlineFocusedPanel();
     ImGui::End();
@@ -150,6 +171,16 @@ void FileSystemPanel::drawEntry(const ProjectFileEntry &e, int depth, const Edit
         ImGui::SetScrollHereY();
     if (const char *type = dragType(e))
         asset_drag::source(type, e.assetName, e.name);
+    else if (ImGui::BeginDragDropSource())
+    {
+        ImGui::SetDragDropPayload("DL_FILE", e.path.c_str(), e.path.size() + 1);
+        ImGui::TextUnformatted(e.name.c_str());
+        ImGui::EndDragDropSource();
+    }
+    if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left))
+        dragged_ = e.path;
+    if (isFolder)
+        dropTarget(e.path);
     {
         const MenuSpacing spacing;
         if (ImGui::BeginPopupContextItem("file"))
@@ -167,6 +198,14 @@ void FileSystemPanel::drawEntry(const ProjectFileEntry &e, int depth, const Edit
                 ImGui::SetClipboardText(e.path.c_str());
             if (!e.assetName.empty() && ImGui::MenuItem("Copy name", ("\"" + e.assetName + "\"").c_str()))
                 ImGui::SetClipboardText(e.assetName.c_str());
+            ImGui::Separator();
+            const size_t slash = e.path.rfind('/');
+            if (ImGui::MenuItem("New folder..."))
+                startDialog(1, isFolder ? e.path : (slash == std::string::npos ? "" : e.path.substr(0, slash)), "");
+            if (ImGui::MenuItem("Rename...", "F2"))
+                startDialog(2, e.path, e.name);
+            if (ImGui::MenuItem("Delete", "Del"))
+                startDialog(3, e.path, "");
             ImGui::EndPopup();
         }
     }
@@ -224,6 +263,84 @@ void FileSystemPanel::reveal(const std::string &path)
     selected_ = path;
     reveal_ = path;
     clicked_ = true;
+}
+
+void FileSystemPanel::dropTarget(const std::string &folder)
+{
+    if (!ImGui::BeginDragDropTarget())
+        return;
+    for (const char *type : {asset_drag::TEXTURE, asset_drag::SCENE, asset_drag::SOUND, asset_drag::FONT, "DL_FILE"})
+        if (const ImGuiPayload *p = ImGui::AcceptDragDropPayload(type); p && p->IsDelivery() && !dragged_.empty())
+        {
+            const size_t slash = dragged_.rfind('/');
+            const std::string from = slash == std::string::npos ? "" : dragged_.substr(0, slash);
+            if (folder != from && folder != dragged_)
+                action_ = FileSystemAction{FileSystemAction::Kind::Move, dragged_, folder};
+            dragged_.clear();
+        }
+    ImGui::EndDragDropTarget();
+}
+
+void FileSystemPanel::startDialog(int dialog, const std::string &path, const std::string &name)
+{
+    dialog_ = opening_ = dialog;
+    dialogPath_ = path;
+    dialogName_ = name;
+}
+
+void FileSystemPanel::drawDialogs()
+{
+    static const char *TITLES[] = {"", "New folder", "Rename", "Delete"};
+    if (opening_)
+    {
+        ImGui::OpenPopup(TITLES[opening_]);
+        opening_ = 0;
+    }
+    if (dialog_ == 0 || !ImGui::BeginPopupModal(TITLES[dialog_], nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    using Kind = FileSystemAction::Kind;
+    bool done = false;
+    if (dialog_ == 3)
+    {
+        ImGui::Text("Delete %s?", dialogPath_.c_str());
+        ImGui::TextDisabled(hasRecycleBin() ? "It goes to the Recycle Bin." : "This can't be undone.");
+        ImGui::TextDisabled("Scenes that use it will report it when the game builds.");
+        if (ImGui::Button("Delete"))
+        {
+            action_ = FileSystemAction{Kind::Delete, dialogPath_, ""};
+            done = true;
+        }
+    }
+    else
+    {
+        ImGui::TextUnformatted(dialog_ == 1 ? (dialogPath_.empty() ? "In the project folder" : ("In " + dialogPath_).c_str())
+                                            : ("Rename " + dialogPath_).c_str());
+        if (ImGui::IsWindowAppearing())
+            ImGui::SetKeyboardFocusHere();
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 20);
+        const bool enter = textInput("##name", dialogName_, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+        const std::string problem = fileNameProblem(dialogName_);
+        if (!problem.empty() && !dialogName_.empty())
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::ERR), "%s", problem.c_str());
+        if (dialog_ == 2)
+            ImGui::TextDisabled("Scenes that name it are updated.");
+        ImGui::BeginDisabled(!problem.empty());
+        if ((ImGui::Button(dialog_ == 1 ? "Make" : "Rename") || enter) && problem.empty())
+        {
+            action_ = FileSystemAction{dialog_ == 1 ? Kind::NewFolder : Kind::Rename, dialogPath_, dialogName_};
+            done = true;
+        }
+        ImGui::EndDisabled();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        done = true;
+    if (done)
+    {
+        dialog_ = 0;
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
 }
 
 const ProjectFileEntry *FileSystemPanel::selectedEntry() const

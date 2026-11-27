@@ -30,6 +30,7 @@
 #include "editor/panels/signals_panel.h"
 #include "editor/panels/project_settings_window.h"
 #include "editor/project/game_runner.h"
+#include "editor/project/project_watcher.h"
 #include "editor/app/asset_audio.h"
 #include "editor/panels/scene_tree_panel.h"
 #include "editor/project/editor_project.h"
@@ -76,6 +77,9 @@ private:
     // Node commands on the active scene's selection (the tree panel's menu, shortcuts).
     SceneDocument *editableSelection(); // the active scene, if its selection is one of its own nodes
     void drawNodeDialogs();
+    void drawSaveBranchDialog(); // Save branch as scene: the new scene's name
+    bool saveBranchOpening_ = false;
+    std::string saveBranchName_;
     // Scripts (section 5.4) and the code editor (5.10).
     const CatalogType *selectedScript(); // the selection's game type, if its file is known
     void openScript(const CatalogType &type);
@@ -87,6 +91,10 @@ private:
     void openQuickOpen(); // the scenes and source files, into the quick open dialog
     // What the FileSystem panel asked for; a scene to open goes to `openScene`.
     void fileAction(const FileSystemAction &action, std::string &openScene);
+    // Rename or move a file or folder, then update the scenes that name its assets.
+    void moveFile(const std::string &from, const std::string &to, bool rename);
+    // The open scene whose file is `path` or inside folder `path`, if any (it can't be moved).
+    SceneDocument *openSceneIn(const std::string &path);
     // Play (section 5.13): save the open scenes, build, run on the chosen target.
     void play(bool thisScene);
     PlayRequest playRequest(bool thisScene);
@@ -182,6 +190,8 @@ private:
     std::optional<std::string> chosenFolder_;
 
     GameRunner runner_;
+    ProjectWatcher watcher_;
+    void pollOutsideChanges(); // files changed outside the editor: reload what shows them
     std::optional<PlayRequest> pendingPlay_; // waits for a types update (one build at a time)
     std::optional<std::string> chosenEmulator_;     // guarded by dialogMutex_
     std::optional<std::string> chosenExportFolder_; // guarded by dialogMutex_

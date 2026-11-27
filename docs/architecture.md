@@ -489,10 +489,9 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       of the node they name. The converter reports a broken one when the game builds.
     - The colour picker's popup writes on every change, so dragging through colours makes one undo
       step per distinct DS colour. The inline fields make one step per drag.
-    - Changes to an instanced scene don't show here until this scene changes, is reopened or
-      becomes active again. That holds for edits in another tab, and for a scene or map file
-      changed on disk. It affects the canvas preview and the tree's insides; there is no file
-      watching yet.
+    - A scene changed outside the editor reloads in its tab only if the tab has no unsaved changes
+      (otherwise Output says so, and saving writes over the outside change). Files are compared
+      once a second.
     - The inspector re-reads an instance's scene (its file) every frame while a node from it is
       selected. This is cheap at our scene sizes; cache it if profiles say otherwise.
     - A map's scene can't be opened in the editor, because it is made from its file in `maps/`
@@ -534,8 +533,11 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       insides: those need the instanced scene's values (the inspector has them).
     - The inspector can't play music (tracker modules need Maxmod, which the editor doesn't
       link); a map's preview doesn't animate its tiles; a tile set (.tsj) has no preview.
-    - The FileSystem panel can't create, rename, move or delete files yet, and the start scene is
-      marked only in its tooltip. An inspector asset field cuts a long name at its right end
+    - Renaming or moving an asset updates the scene files that name it (props, overrides, instances),
+      not game code (Output lists the source files that quote the old name), and not a scene with
+      unsaved changes. An open scene's own file can't be renamed, moved or deleted. Moving an
+      asset out of its kind's folder (art out of art/) leaves its references broken. The start
+      scene is marked only in its tooltip. An inspector asset field cuts a long name at its right end
       ("characters/robot_anim" can read "characters/robot").
     - Files dropped from the file manager always import, wherever they land: a texture dropped
       on the canvas doesn't also make a Sprite2D (drag it again from the FileSystem panel). An
@@ -575,16 +577,39 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     - Play on hardware (DSi over Wi-Fi), the rest of step 3h;
     - change a node's type by hand (Attach script changes it to the new class);
     - placing the editor and VS Code side by side;
-    - copy and paste nodes;
     - multi-select and box select;
     - rulers and click-cycling on the canvas;
-    - "Make local" and "Save branch as scene";
     - dragging a scene or texture from an Assets panel (there is no Assets panel yet);
     - the remaining gizmos: Label and Control resize handles, Camera2D limit handles (limits are
       drawn, typed in the inspector), Parallax2D drawn at its scroll scale, an AudioStreamPlayer
       icon.
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.
+- **The smaller v1 features, part 1: files (2026-11-28):**
+  - **Outside changes** (`editor/project/project_watcher`, tested): once a second the editor compares
+    the times of `scenes/`, `art/`, `maps/`, `fonts/`, `sounds/` and `project.json`. A changed scene
+    reloads in its tab if it has no unsaved changes (its own saves are recognised by their text),
+    and the preview is built again (an instanced scene may have changed); changed assets are
+    converted again; project.json is read again.
+  - **File operations** in the FileSystem panel: New folder (menu; right-click the empty space for
+    the project folder), Rename (F2), Delete (Del; to the Recycle Bin on Windows,
+    `editor/app/recycle_bin`), and drag a row onto a folder row (or the empty space) to move it.
+    A rename or move updates the scene files that name the assets it renames, as Godot does
+    (`editor/project/file_operations`, tested): Texture, Sound, Font, Scene and TileMap properties
+    in props and overrides, and instances. Game code is not edited; Output lists the source files
+    that quote an old name.
+- **The smaller v1 features, part 2: nodes (2026-11-28):**
+  - **Copy, Cut, Paste** (Ctrl+C / X / V, the Scene menu and the tree's menu;
+    `editor/document/node_clipboard`, tested): the node and its descendants go to the system
+    clipboard as JSON, with the connections inside the branch (both ends), so they paste into
+    another scene too. Paste puts them under the selected node, named uniquely.
+  - **Save branch as scene** and **Make local** (`editor/document/branch_scene`, tested), as
+    Godot's. Save branch writes `scenes/NAME.scene.json` from the node and its descendants (with
+    their inner connections) and makes the node an instance of it; connections from the rest of
+    the scene to the node itself stay, ones to nodes inside it are dropped (Output counts them).
+    Make local turns an instance into its scene's nodes: the instance's name, place and props over
+    the root's, each inner node's overrides, the scene's connections. Both undo (the new scene
+    file stays).
 - **Step 3i: built-in docs and configuration warnings (2026-11-28):** section 5.12 and section 4,
   item 6 of the plan.
   - **Docs panel** (Help > Docs, or **F1** at the selected node's type; `editor/panels/docs_panel`):

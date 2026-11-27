@@ -8,6 +8,11 @@
 // Tiled, a player). The menu adds: open in the system's program, show in the file
 // manager, copy the path, copy the name scenes give it.
 //
+// Files: New folder (in the menu, also on the empty space below the rows), Rename (F2),
+// Delete (Del; to the Recycle Bin on Windows, after a question), and drag a row onto a
+// folder row (or the empty space: the project folder) to move it. The app carries them
+// out and updates the scenes that name a renamed asset (editor/project/file_operations.h).
+//
 // Drag an asset elsewhere (dragged as its name, asset_drag.h): onto the canvas (a
 // texture makes a Sprite2D, a scene or a map an instance, where it's dropped), onto a
 // scene tree row (the same, as that node's child), onto an inspector field of its kind.
@@ -37,6 +42,10 @@ struct FileSystemAction
         OpenScript,   // path: the source file
         OpenExternal, // path: the file, in the system's program for it
         ShowInFolder, // path: the file or folder, in the system's file manager
+        NewFolder,    // path: the folder to make it in ("" the project's); name: its name
+        Rename,       // path: the file or folder; name: its new name
+        Move,         // path: the file or folder; name: the folder it goes to ("" the project's)
+        Delete,       // path: the file or folder (the panel has asked)
     };
     Kind kind = Kind::OpenScene;
     std::string path; // from the project folder
@@ -77,6 +86,10 @@ private:
 
     void drawEntry(const ProjectFileEntry &entry, int depth, const EditorProject &project);
     std::optional<FileSystemAction> openAction(const ProjectFileEntry &entry) const;
+    void drawDialogs();
+    void startDialog(int dialog, const std::string &path, const std::string &name);
+    // A drop of a dragged row here: into folder `folder`.
+    void dropTarget(const std::string &folder);
 
     ProjectFileEntry tree_;
     std::string scannedFolder_;
@@ -90,4 +103,8 @@ private:
     std::optional<ImVec2> osDragPoint_;
     std::string dropTarget_; // the folder outlined while files are dragged over it
     std::string reveal_;
+    std::string dragged_; // the row being dragged (its path), for a move
+    // The dialog asked for (0 none, 1 new folder, 2 rename, 3 delete), its path and name field.
+    int dialog_ = 0, opening_ = 0;
+    std::string dialogPath_, dialogName_;
 };

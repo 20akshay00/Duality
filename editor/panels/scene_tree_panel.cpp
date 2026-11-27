@@ -376,7 +376,12 @@ void SceneTreePanel::drawNode(SceneDocument &doc, int index, int depth, OutputLo
             ImGui::Separator();
             if (ImGui::MenuItem("Rename", "F2"))
                 startRename(doc, index);
+            commands.menuItem("node.copy");
+            commands.menuItem("node.cut");
+            commands.menuItem("node.paste");
             commands.menuItem("node.duplicate");
+            commands.menuItem("node.saveBranch");
+            commands.menuItem("node.makeLocal");
             commands.menuItem("node.delete");
             ImGui::Separator();
             commands.menuItem("node.attachScript");

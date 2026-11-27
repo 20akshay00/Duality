@@ -1,0 +1,49 @@
+// Tests for ProjectWatcher (editor/project/project_watcher.h): which outside changes it
+// reports, and that it reports each once.
+
+#include "editor/project/project_watcher.h"
+#include "tests/check.h"
+
+#include <fstream>
+
+namespace fs = std::filesystem;
+
+namespace {
+
+void write(const fs::path &p, const char *text)
+{
+    fs::create_directories(p.parent_path());
+    std::ofstream(p, std::ios::binary) << text;
+}
+
+// Moves the file's time on, as a save a moment later would.
+void touchLater(const fs::path &p) { fs::last_write_time(p, fs::last_write_time(p) + std::chrono::seconds(2)); }
+
+} // namespace
+
+TEST(project_watcher_reports_outside_changes_once)
+{
+    const fs::path root = fs::temp_directory_path() / "dl_project_watcher";
+    fs::remove_all(root);
+    write(root / "scenes/world.scene.json", "{}");
+    write(root / "art/robot.png", "x");
+    write(root / "project.json", "{}");
+    write(root / "source/walker.h", "x");
+    ProjectWatcher w;
+    w.watch(root.generic_string());
+    CHECK(!w.scan().any());
+
+    touchLater(root / "scenes/world.scene.json");
+    ProjectChanges c = w.scan();
+    CHECK(c.scenes.size() == 1 && c.scenes[0].find("world.scene.json") != std::string::npos && !c.assets);
+    CHECK(!w.scan().any()); // reported once
+
+    write(root / "art/characters/bat.png", "x"); // added, in a subfolder
+    touchLater(root / "project.json");
+    touchLater(root / "source/walker.h");        // the registry refresh's, not this
+    c = w.scan();
+    CHECK(c.assets && c.settings && c.scenes.empty());
+
+    fs::remove(root / "scenes/world.scene.json"); // removed
+    CHECK(w.scan().scenes.size() == 1);
+}
