@@ -4,12 +4,15 @@
 #include "editor/app/editor_icons.h"
 #include "editor/app/menu_spacing.h"
 #include "editor/app/text_input.h"
+#include "editor/document/add_node_command.h"
 #include "editor/document/move_node_command.h"
 #include "editor/document/rename_node_command.h"
 #include "editor/document/scene_paths.h"
 #include "editor/document/set_editable_children_command.h"
 #include "editor/document/set_properties_command.h"
+#include "editor/panels/asset_drag.h"
 #include "editor/panels/panel_focus.h"
+#include "editor/project/script_template.h"
 #include "editor/project/type_catalog.h"
 
 #include <algorithm>
@@ -17,10 +20,6 @@
 #include <cmath>
 
 namespace {
-
-// Sizes in the identity's logical pixels (times the display scale).
-constexpr float ROW = 22, INDENT = 16, ARROW = 14, GAP = 5;
-
 float scale() { return ImGui::GetStyle().FontScaleDpi; }
 float px(float v) { return std::round(v * scale()); }
 
@@ -45,25 +44,6 @@ const CatalogMember *visibleProperty(const std::string &type, const TypeCatalog 
             if (m.name == "visible")
                 return &m;
     return nullptr;
-}
-
-// A pixel triangle, pointing right (folded) or down (open), centred on `c`.
-void drawArrow(ImDrawList *draw, ImVec2 c, bool open, ImU32 colour)
-{
-    // 7 pixels across its base, 4 deep.
-    const float p = iconPixel();
-    if (open)
-    {
-        const ImVec2 o{std::round(c.x - 3.5f * p), std::round(c.y - 2.0f * p)};
-        for (int r = 0; r < 4; r++)
-            draw->AddRectFilled({o.x + r * p, o.y + r * p}, {o.x + (7 - r) * p, o.y + (r + 1) * p}, colour);
-    }
-    else
-    {
-        const ImVec2 o{std::round(c.x - 2.0f * p), std::round(c.y - 3.5f * p)};
-        for (int k = 0; k < 4; k++)
-            draw->AddRectFilled({o.x + k * p, o.y + k * p}, {o.x + (k + 1) * p, o.y + (7 - k) * p}, colour);
-    }
 }
 
 } // namespace
@@ -111,6 +91,7 @@ std::string SceneTreePanel::draw(SceneDocument *doc, OutputLog &log, AppCommandL
     if (doc->selected >= 0 && doc->selectedInner.empty() && renaming_ < 0 && ImGui::Shortcut(ImGuiKey_F2))
         startRename(*doc, doc->selected);
     pendingMove_ = {};
+    pendingAdd_ = {};
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ImGui::GetStyleColorVec4(ImGuiCol_WindowBg));
     ImGui::BeginChild("rows", {0, 0}, ImGuiChildFlags_None);
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {ImGui::GetStyle().ItemSpacing.x, 0});
@@ -123,6 +104,8 @@ std::string SceneTreePanel::draw(SceneDocument *doc, OutputLog &log, AppCommandL
     ImGui::PopStyleColor();
     if (pendingMove_.node > 0)
         doc->execute(std::make_unique<MoveNodeCommand>(pendingMove_.node, pendingMove_.parent, pendingMove_.position));
+    if (pendingAdd_.parent >= 0)
+        doc->execute(std::make_unique<AddNodeCommand>(pendingAdd_.parent, pendingAdd_.node));
     outlineFocusedPanel();
     ImGui::End();
     return toOpen_;
@@ -206,118 +189,50 @@ bool SceneTreePanel::nodeShows(const SceneDocument &doc, int index)
 
 // --- Rows ----------------------------------------------------------------------------------------
 
-void SceneTreePanel::rowBegin(const RowLook &look)
+// The row as TreeRow draws it: the type's icon, greyed inside an instance; its buttons.
+TreeRowLook SceneTreePanel::treeLook(const RowLook &look) const
 {
-    rowHeight_ = px(ROW);
-    rowMin_ = ImGui::GetCursorScreenPos();
-    rowWidth_ = ImGui::GetContentRegionAvail().x;
-    rowOpenId_ = ImGui::GetID("##open");
-    // A selected row keeps the selection's colour under the mouse.
-    if (look.selected)
-        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImGui::GetStyleColorVec4(ImGuiCol_Header));
-    ImGui::Selectable("##row", look.selected, ImGuiSelectableFlags_AllowOverlap | ImGuiSelectableFlags_AllowDoubleClick,
-                      {rowWidth_, rowHeight_});
-    if (look.selected)
-        ImGui::PopStyleColor();
-    // Its clicks, now: a menu or a drag the caller opens next changes ImGui's "last item".
-    rowFocused_ = ImGui::IsItemFocused();
-    rowHovered_ = ImGui::IsItemHovered();
-    rowClicked_ = ImGui::IsItemClicked(ImGuiMouseButton_Left) || ImGui::IsItemClicked(ImGuiMouseButton_Right);
-    rowDoubleClicked_ = rowHovered_ && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
-    if (rowHovered_ && !look.tooltip.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
-        editor_tooltip::text("%s", look.tooltip.c_str());
+    TreeRowLook t;
+    t.name = look.name;
+    t.tooltip = look.tooltip;
+    t.icon = &editorIcons().node(look.type, *catalog_);
+    t.iconAlpha = look.inside ? 0.55f : 1.0f;
+    t.nameColour = look.inside ? monitor_style::MUTED : 0;
+    t.depth = look.depth;
+    t.hasChildren = look.hasChildren;
+    t.defaultOpen = look.defaultOpen;
+    t.forceOpen = look.forceOpen;
+    t.showOpen = filtered();
+    t.selected = look.selected;
+    t.renaming = look.renaming;
+    if (look.visible == 1)
+        t.buttons.push_back({"##visible", &editorIcons().ui("eye"), monitor_style::MUTED, "Hide (visible)"});
+    else if (look.visible == 0)
+        t.buttons.push_back({"##visible", &editorIcons().ui("eye_shut"), monitor_style::FAINT, "Show (visible)"});
+    if (look.script)
+        t.buttons.push_back({"##script", &editorIcons().ui("script"), monitor_style::MUTED, "Open script"});
+    if (!look.openScene.empty())
+        t.buttons.push_back({"##openScene", &editorIcons().ui("open_scene"), monitor_style::MUTED, "Open " + look.openScene});
+    return t;
 }
 
-SceneTreePanel::RowEvents SceneTreePanel::rowEnd(const RowLook &look, const std::function<void()> &nameField)
+void SceneTreePanel::rowBegin(const RowLook &look)
 {
+    rowLook_ = treeLook(look);
+    row_.begin(rowLook_);
+}
+
+SceneTreePanel::RowEvents SceneTreePanel::rowEnd(const RowLook &, const std::function<void()> &nameField)
+{
+    const TreeRowEvents t = row_.end(rowLook_, nameField);
     RowEvents ev;
-    ImGuiStorage *storage = ImGui::GetStateStorage();
-    bool open = storage->GetBool(rowOpenId_, look.defaultOpen);
-    if (look.forceOpen && !open)
-    {
-        open = true;
-        storage->SetBool(rowOpenId_, true);
-    }
-    bool onButton = false; // the row's own buttons overlap it: a click on one isn't a click on the row
-    if (rowFocused_ && look.hasChildren)
-    {
-        if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow))
-            storage->SetBool(rowOpenId_, open = false);
-        if (ImGui::IsKeyPressed(ImGuiKey_RightArrow))
-            storage->SetBool(rowOpenId_, open = true);
-    }
-
-    ImDrawList *draw = ImGui::GetWindowDrawList();
-    const float h = rowHeight_, indent = px(INDENT), arrow = px(ARROW);
-    const float midY = rowMin_.y + h / 2;
-    // Indent guides: one faint line per level above.
-    for (int k = 0; k < look.depth; k++)
-    {
-        const float x = std::round(rowMin_.x + k * indent + arrow / 2);
-        draw->AddLine({x, rowMin_.y}, {x, rowMin_.y + h}, monitor_style::LINE, 1.0f);
-    }
-    // The fold arrow, its own button.
-    const float arrowX = rowMin_.x + look.depth * indent;
-    if (look.hasChildren)
-    {
-        ImGui::SetCursorScreenPos({arrowX, rowMin_.y});
-        if (ImGui::InvisibleButton("##fold", {arrow, h}))
-            storage->SetBool(rowOpenId_, open = !open);
-        onButton |= ImGui::IsItemHovered();
-        const ImU32 c = ImGui::IsItemHovered() ? monitor_style::INK : monitor_style::MUTED;
-        drawArrow(draw, {arrowX + arrow / 2, midY}, open || filtered(), c);
-    }
-    // The icon.
-    const float iconX = arrowX + arrow, s = iconSize();
-    drawIcon(draw, {iconX, std::round(midY - s / 2)}, editorIcons().node(look.type, *catalog_), 0, look.inside ? 0.55f : 1.0f);
-
-    // Buttons at the right end, right to left: visibility, script, open scene.
-    float right = rowMin_.x + rowWidth_ - px(4);
-    const float bw = s + px(6);
-    auto rowButton = [&](const char *id, const EditorIcon &icon, ImU32 colour, const char *tip) {
-        right -= bw;
-        ImGui::SetCursorScreenPos({right, rowMin_.y});
-        const bool clicked = ImGui::InvisibleButton(id, {bw, h});
-        const bool hovered = ImGui::IsItemHovered();
-        onButton |= hovered;
-        drawIcon(draw, {right + (bw - s) / 2, std::round(midY - s / 2)}, icon, hovered ? monitor_style::BOTTOM : colour);
-        if (hovered)
-            editor_tooltip::text("%s", tip);
-        return clicked;
-    };
-    if (look.visible >= 0)
-        ev.toggleVisible = look.visible ? rowButton("##visible", editorIcons().ui("eye"), monitor_style::MUTED, "Hide (visible)")
-                                        : rowButton("##visible", editorIcons().ui("eye_shut"), monitor_style::FAINT, "Show (visible)");
-    if (look.script)
-        ev.openScript = rowButton("##script", editorIcons().ui("script"), monitor_style::MUTED, "Open script");
-    if (!look.openScene.empty())
-    {
-        const std::string tip = "Open " + look.openScene;
-        ev.openScene = rowButton("##openScene", editorIcons().ui("open_scene"), monitor_style::MUTED, tip.c_str());
-    }
-
-    // The name (or the field that renames it), clipped before the buttons.
-    const float nameX = iconX + s + px(GAP);
-    if (look.renaming && nameField)
-    {
-        const float fh = ImGui::GetFrameHeight();
-        ImGui::SetCursorScreenPos({nameX - px(4), std::round(midY - fh / 2)});
-        ImGui::SetNextItemWidth(std::max(px(40), right - nameX));
-        nameField();
-    }
-    else
-    {
-        const ImU32 c = look.inside ? monitor_style::MUTED : monitor_style::INK;
-        draw->PushClipRect({nameX, rowMin_.y}, {right - px(2), rowMin_.y + h}, true);
-        draw->AddText({nameX, std::round(midY - ImGui::GetFontSize() / 2)}, c, look.name.c_str());
-        draw->PopClipRect();
-    }
-
-    ev.select = rowClicked_ && !onButton;
-    ev.doubleClicked = rowDoubleClicked_ && !onButton;
-    ImGui::SetCursorScreenPos({rowMin_.x, rowMin_.y + h});
-    ImGui::Dummy({0, 0});
-    ev.open = open || filtered();
+    ev.open = t.open;
+    ev.select = t.select;
+    ev.doubleClicked = t.doubleClicked;
+    const std::string button = t.button >= 0 ? rowLook_.buttons[size_t(t.button)].id : "";
+    ev.toggleVisible = button == "##visible";
+    ev.openScript = button == "##script";
+    ev.openScene = button == "##openScene";
     return ev;
 }
 
@@ -563,6 +478,13 @@ void SceneTreePanel::dropTarget(SceneDocument &doc, int index)
 {
     if (!ImGui::BeginDragDropTarget())
         return;
+    // An asset from the FileSystem panel: a Sprite2D or an instance, as this node's child.
+    if (std::optional<std::string> texture = asset_drag::accept(asset_drag::TEXTURE))
+        pendingAdd_ = {index, OrderedJson{{"name", assetNodeName(*texture)},
+                                          {"type", "Sprite2D"},
+                                          {"props", OrderedJson{{"texture", *texture}}}}};
+    else if (std::optional<std::string> scene = asset_drag::accept(asset_drag::SCENE))
+        pendingAdd_ = {index, OrderedJson{{"name", assetNodeName(*scene)}, {"instance", *scene}}};
     const ImGuiPayload *payload =
         ImGui::AcceptDragDropPayload("DL_NODE", ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect);
     if (payload && payload->DataSize == sizeof(int))

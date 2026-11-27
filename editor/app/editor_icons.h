@@ -3,6 +3,7 @@
 //
 //   nodes/TYPE.png   a node type's icon, in its family's colours (what's drawn is the file)
 //   ui/NAME.png      a UI icon as a mask: white is drawn in the caller's colour, grey darker
+//   files/KIND.png   a kind of file in the FileSystem panel (folder, scene, art ...), as it is
 //   app/logo.png     the logo (the window's icon, the menu bar)
 //
 // Every icon is 16x16 and is drawn at whole multiples of a pixel only (1x, 2x ...), like
@@ -37,10 +38,12 @@ public:
     const EditorIcon &node(const std::string &type, const TypeCatalog &catalog) const;
     // A UI icon by its file's name ("script"); an empty one if there's none.
     const EditorIcon &ui(const std::string &name) const;
+    // A kind of file's icon ("art"); "file"'s if there's none.
+    const EditorIcon &file(const std::string &name) const;
     const EditorIcon &logo() const { return logo_; }
 
 private:
-    std::map<std::string, EditorIcon> nodes_, ui_;
+    std::map<std::string, EditorIcon> nodes_, ui_, files_;
     EditorIcon logo_, empty_;
 };
 

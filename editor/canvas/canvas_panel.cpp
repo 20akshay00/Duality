@@ -5,9 +5,12 @@
 #include "editor/canvas/canvas_textures.h"
 #include "editor/canvas/preview_platform.h"
 #include "editor/canvas/preview_scene.h"
+#include "editor/document/add_node_command.h"
 #include "editor/document/scene_document.h"
 #include "editor/document/set_properties_command.h"
+#include "editor/panels/asset_drag.h"
 #include "editor/panels/panel_focus.h"
+#include "editor/project/script_template.h"
 #include "duality/nodes/2d/camera2d.h"
 #include "duality/nodes/2d/node2d.h"
 #include "duality/nodes/2d/sprite2d.h"
@@ -112,6 +115,8 @@ void CanvasPanel::draw(SceneDocument &doc, PreviewScene &preview, CanvasTextures
                            ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight |
                                ImGuiButtonFlags_MouseButtonMiddle);
     ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY); // the wheel zooms instead of scrolling the window
+    if (dv.mode == CanvasMode::World)
+        dropAsset(dv, doc, preview, origin);
 
     ImDrawList *draw = ImGui::GetWindowDrawList();
     draw->PushClipRect(iv(origin), {origin.x + size.x, origin.y + size.y}, true);
@@ -125,6 +130,36 @@ void CanvasPanel::draw(SceneDocument &doc, PreviewScene &preview, CanvasTextures
     ImGui::PopItemFlag();
 
     handleKeys(dv, doc, preview, size);
+}
+
+void CanvasPanel::dropAsset(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasPoint origin)
+{
+    if (doc.nodeCount() == 0 || !ImGui::BeginDragDropTarget())
+        return;
+    std::optional<std::string> texture = asset_drag::accept(asset_drag::TEXTURE);
+    std::optional<std::string> scene = texture ? std::nullopt : asset_drag::accept(asset_drag::SCENE);
+    ImGui::EndDragDropTarget();
+    if (!texture && !scene)
+        return;
+    // Under the selected node (an instance's insides: the instance), else the root; at the
+    // drop, in the parent's space, in whole pixels.
+    const int parent = std::max(doc.selected, 0);
+    const CanvasPoint world = dv.view.toWorld(cp(ImGui::GetMousePos()), origin);
+    CanvasPoint local = world;
+    if (const Node *n = preview.find(doc.nodePath(parent)))
+        if (const Node2D *n2 = n->as<Node2D>())
+            local = CanvasTransform::of(*n2).applyInverse(world);
+    const OrderedJson position = OrderedJson::array({std::lround(local.x), std::lround(local.y)});
+    OrderedJson node;
+    if (texture)
+        node = OrderedJson{{"name", assetNodeName(*texture)},
+                           {"type", "Sprite2D"},
+                           {"props", OrderedJson{{"texture", *texture}, {"position", position}}}};
+    else
+        node = OrderedJson{{"name", assetNodeName(*scene)},
+                           {"instance", *scene},
+                           {"props", OrderedJson{{"position", position}}}};
+    doc.execute(std::make_unique<AddNodeCommand>(parent, std::move(node)));
 }
 
 void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc)

@@ -41,6 +41,12 @@ std::string scriptClassName(const std::string &nodeName)
     return out;
 }
 
+std::string assetNodeName(const std::string &assetName)
+{
+    const std::string name = scriptClassName(assetName.substr(assetName.rfind('/') + 1));
+    return name.empty() ? assetName : name;
+}
+
 std::string scriptFileStem(const std::string &className)
 {
     std::string out;

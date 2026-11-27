@@ -39,6 +39,9 @@ TEST(script_names_come_from_the_node_name_and_the_class_name)
     CHECK(scriptClassName("coin_2") == "Coin2" && scriptClassName("2fast") == "Fast" && scriptClassName("__") == "");
     CHECK(scriptFileStem("PlayerShip") == "player_ship" && scriptFileStem("HUDLabel") == "hud_label");
     CHECK(scriptFileStem("Sprite2D") == "sprite2d" && scriptFileStem("Area2DHelper") == "area2d_helper");
+    // Nodes named after an asset.
+    CHECK(assetNodeName("level1") == "Level1" && assetNodeName("characters/robot_walk") == "RobotWalk");
+    CHECK(assetNodeName("ui/__") == "ui/__");
 }
 
 TEST(script_class_and_folder_are_checked)

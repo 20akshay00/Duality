@@ -23,7 +23,7 @@
 #include "editor/panels/inspector_panel.h"
 #include "editor/panels/instance_scene_dialog.h"
 #include "editor/panels/output_panel.h"
-#include "editor/panels/scene_list_panel.h"
+#include "editor/panels/file_system_panel.h"
 #include "editor/panels/scene_tree_panel.h"
 #include "editor/project/editor_project.h"
 #include "editor/project/project_assets.h"
@@ -45,6 +45,10 @@ public:
     int run(const std::string &projectFolder);
 
 private:
+    // The default panel layout's version: a saved layout of another is rebuilt (2: the
+    // FileSystem panel replaced the Scenes list).
+    static constexpr int LAYOUT_VERSION = 2;
+
     bool init();
     void shutdown();
     void registerCommands();
@@ -74,6 +78,10 @@ private:
     std::string codeEditorCommand() const;
     void drawCodeEditorDialog();
     void openQuickOpen(); // the scenes and source files, into the quick open dialog
+    // What the FileSystem panel asked for; a scene to open goes to `openScene`.
+    void fileAction(const FileSystemAction &action, std::string &openScene);
+    // A file or folder (absolute) in the system's program for it.
+    void openExternally(const std::string &path);
     std::string newSceneProblem(const std::string &name) const;
     void createScene(const std::string &name, const std::string &rootType);
     void saveScene(SceneDocument &doc);
@@ -113,7 +121,7 @@ private:
     SceneTreePanel treePanel_;
     InspectorPanel inspector_;
     RegistryRefresh registry_;
-    SceneListPanel sceneList_;
+    FileSystemPanel fileSystem_;
     OutputPanel outputPanel_;
 
     // The canvas (editor/canvas): the active scene in the engine, and its assets.

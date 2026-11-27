@@ -628,6 +628,14 @@ const uint32_t id = get<uint32_t>(in + at);   // at need not be a multiple of 4`
                        const TileCollisionShape *shapes = nullptr; const uint16_t *firstShape = nullptr; };
 TileSet set("tiles", image, 16, 4, 12, TileSetTables{.shapes = SHAPES, .firstShape = FIRST_SHAPE});`,
     where: ["duality/render/tile_set.h", "duality/tools/map_converter.cpp", "tests/nodes/2d/test_tile_collision.cpp"] },
+  { name: "std::make_move_iterator", since: "C++11", cat: "Memory",
+    summary: "Wraps an iterator so that reading through it moves the element instead of copying it. Passed to insert(), it moves a whole range from one vector into another: the strings and child vectors inside each element change owner, nothing is copied. The source elements are left empty, so only use it on a vector that is about to go away.",
+    julia: "Like append!(a, b) when b is never used again, except C++ makes the 'never used again' explicit.",
+    code: `// the folders, then the files, without copying either
+into.children = std::move(folders);
+into.children.insert(into.children.end(), std::make_move_iterator(files.begin()),
+                     std::make_move_iterator(files.end()));`,
+    where: ["editor/project/project_files.cpp"] },
   { name: "std::optional", since: "C++17", cat: "Types and syntax",
     summary: "From <optional>: a value or nothing, without a pointer or a sentinel. std::nullopt is the nothing; `if (x)` asks whether there is a value, `*x` takes it. Used where 'not found' is a normal answer, such as looking up another scene's source by name. (PC tools only: the DS code uses pointers or result enums.)",
     julia: "Like Union{T, Nothing}: `something(x)` / `x === nothing` are has_value() / !x.",

@@ -1,6 +1,7 @@
 #include "editor/panels/property_editor.h"
 
 #include "editor/app/text_input.h"
+#include "editor/panels/asset_drag.h"
 #include "duality/platform/pc/monitor/monitor_style.h"
 #include "duality/tools/scene_converter.h" // parseColor, colorText
 
@@ -33,6 +34,18 @@ std::string lower(std::string s)
     return s;
 }
 
+// An asset field also takes the asset dragged from the FileSystem panel onto it (the last
+// item: the field's combo).
+std::optional<OrderedJson> orDropped(std::optional<OrderedJson> picked, const OrderedJson &value, const char *type)
+{
+    if (ImGui::BeginDragDropTarget())
+    {
+        if (std::optional<std::string> name = asset_drag::accept(type); name && OrderedJson(*name) != value)
+            picked = OrderedJson(*name);
+        ImGui::EndDragDropTarget();
+    }
+    return picked;
+}
 
 } // namespace
 
@@ -66,13 +79,13 @@ std::optional<OrderedJson> PropertyEditor::draw(const CatalogMember &m, const Or
         if (const CatalogEnum *e = catalog.findEnum(m.enumName))
             return pick(value, e->values, e->values, false);
     if (t == "Texture")
-        return pick(value, choices.textures, choices.textures, true);
+        return orDropped(pick(value, choices.textures, choices.textures, true), value, asset_drag::TEXTURE);
     if (t == "Font")
-        return pick(value, choices.fonts, choices.fonts, true);
+        return orDropped(pick(value, choices.fonts, choices.fonts, true), value, asset_drag::FONT);
     if (t == "Sound")
-        return pick(value, choices.sounds, choices.sounds, true);
+        return orDropped(pick(value, choices.sounds, choices.sounds, true), value, asset_drag::SOUND);
     if (t == "Scene")
-        return pick(value, choices.scenes, choices.scenes, true);
+        return orDropped(pick(value, choices.scenes, choices.scenes, true), value, asset_drag::SCENE);
     if (t == "TileMap")
         return pick(value, choices.tileMaps, choices.tileMaps, true);
     if (t == "NodePath" && !choices.nodes.empty())

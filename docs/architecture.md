@@ -532,12 +532,16 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     - Open script is offered for game types only, not the engine's.
     - The tree's eye (show / hide) is on a scene's own nodes only, not on instances or their
       insides: those need the instanced scene's values (the inspector has them).
+    - The FileSystem panel can't create, rename, move or delete files yet, and the start scene is
+      marked only in its tooltip. An inspector asset field cuts a long name at its right end
+      ("characters/robot_anim" can read "characters/robot").
     - The Source tab is read-only (Copy takes the text); there is no find in it yet.
     - At UI scales whose display scale isn't whole (125 % on a 175 % display), icons are drawn
       at the nearest whole pixel multiple, so they are a little small or large next to the text.
   - *Not built yet (editor-plan.md lists them as v1):*
     - the built-in docs (a Docs panel: every node type, its place in the tree, its properties);
-    - a file browser (FileSystem / Assets panel, step 3g) and the Run buttons (step 3h);
+    - the FileSystem panel's previews and DS costs (3g part 2), importing files dropped from the
+      OS, the input map editor and project settings (3g part 3); the Run buttons (step 3h);
     - change a node's type by hand (Attach script changes it to the new class);
     - placing the editor and VS Code side by side;
     - copy and paste nodes;
@@ -550,6 +554,26 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       icon.
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.
+- **Step 3g, part 1: the FileSystem panel (2026-11-27):** section 5.8 of the plan.
+  - Replaces the Scenes list: the game folder as a tree, as Godot's FileSystem dock
+    (`editor/panels/file_system_panel`; the model `editor/project/project_files`, tested): folders
+    first, an icon per kind of file (`editor/icons/files/`), folded at first, a filter. build/,
+    dot files, ROMs and saves are left out. Read again every 2 s, so files changed outside show up.
+  - Double-click or Enter: a scene opens in a tab, a source or text file in the code editor, other
+    files in the system's program for them (`SDL_OpenURL`); the menu also shows a file in the
+    file manager and copies its path or its name in scenes ("characters/robot").
+  - **Drag and drop** (`editor/panels/asset_drag.h`: the payload is the asset's name): a texture
+    onto the canvas makes a Sprite2D there, a scene or a map an instance (under the selected node,
+    at the drop in its space, whole pixels); onto a scene tree row, the same as its child; onto an
+    inspector field of its kind (Texture, Scene, Sound, Font), it sets it. New nodes are named
+    after the asset (`assetNodeName`: "characters/robot" -> "Robot").
+  - The scene tree's rows became a shared `TreeRow` (`editor/panels/tree_row`), so both trees
+    look and behave the same. The default layout has a version (`EditorApp::LAYOUT_VERSION`): a
+    saved layout of an older one is rebuilt once.
+  - Done-check, in the editor on the gallery: unfolded art/characters, dragged robot.aseprite onto
+    the canvas (a Sprite2D "Robot2" with its texture, where it was dropped), master.aseprite onto
+    its Texture field (changed), bot.aseprite onto the tree row Base (a child "Bot"), and a
+    double-click on scenes/camera.scene.json opened it.
 - **Scripts in one header (2026-11-27):** "Type registry and properties", "Scripts". Attach
   script writes `source/NAME.h` only (the class, `ready()` and `process()` inside it, no
   `DL_TYPE`) and opens it at `ready()`; any game type declared in a header can be a base. The

@@ -13,7 +13,8 @@
 //
 // Drag a node onto another to move it: onto the upper quarter of a row, it goes before
 // that node; onto the lower quarter, after it; onto the middle, it becomes its last
-// child (a MoveNodeCommand).
+// child (a MoveNodeCommand). Drop a texture from the FileSystem panel onto a row for a
+// Sprite2D child showing it, a scene or a map for an instance child.
 //
 // An instance's insides (instance_insides.h) are listed under it, greyed, folded at
 // first: clicking one selects it as a click on the canvas would, for the inspector to
@@ -27,6 +28,7 @@
 #include "editor/app/output_log.h"
 #include "editor/document/instance_insides.h"
 #include "editor/document/scene_document.h"
+#include "editor/panels/tree_row.h"
 
 #include <cstdint>
 #include <functional>
@@ -67,6 +69,7 @@ private:
     };
     // The row's selectable (the item the caller then gives a drag source, a drop target
     // and a menu), then its drawing and buttons.
+    TreeRowLook treeLook(const RowLook &look) const;
     void rowBegin(const RowLook &look);
     RowEvents rowEnd(const RowLook &look, const std::function<void()> &nameField);
 
@@ -96,6 +99,12 @@ private:
     {
         int node = -1, parent = -1, position = -1;
     } pendingMove_;
+    // An asset dropped on a row: a node to add under it, once the tree is drawn.
+    struct Add
+    {
+        int parent = -1;
+        OrderedJson node;
+    } pendingAdd_;
 
     // Instances' insides by scene name, read again when the scene changes.
     const SceneDocument *insidesDoc_ = nullptr;
@@ -116,8 +125,6 @@ private:
     std::string toOpen_;
 
     // The row being drawn (between rowBegin and rowEnd).
-    ImVec2 rowMin_{};
-    float rowWidth_ = 0, rowHeight_ = 0;
-    bool rowFocused_ = false, rowHovered_ = false, rowClicked_ = false, rowDoubleClicked_ = false;
-    ImGuiID rowOpenId_ = 0;
+    TreeRow row_;
+    TreeRowLook rowLook_;
 };

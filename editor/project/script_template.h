@@ -27,6 +27,9 @@ struct ScriptFiles
 
 // "player_ship" or "player ship" -> "PlayerShip"; "coin_2" -> "Coin2"; "" if nothing is left.
 std::string scriptClassName(const std::string &nodeName);
+// A node named after an asset, as Godot names nodes: its last part in PascalCase
+// ("level1" -> "Level1", "characters/robot_walk" -> "RobotWalk"); the asset name if nothing is left.
+std::string assetNodeName(const std::string &assetName);
 // "PlayerShip" -> "player_ship"; "HUDLabel" -> "hud_label"; "Sprite2D" -> "sprite2d".
 std::string scriptFileStem(const std::string &className);
 

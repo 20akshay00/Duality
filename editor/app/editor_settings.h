@@ -35,6 +35,9 @@ public:
     // The scale the panel layout (layout.ini, in pixels) was made at: another scale rebuilds it.
     float layoutScale() const { return layoutScale_; }
     void setLayoutScale(float scale) { layoutScale_ = scale; }
+    // The version of the default layout the saved one was made from (EditorApp::LAYOUT_VERSION).
+    int layoutVersion() const { return layoutVersion_; }
+    void setLayoutVersion(int version) { layoutVersion_ = version; }
 
 private:
     std::string folder_;
@@ -42,4 +45,5 @@ private:
     std::string codeEditor_;
     float uiScale_ = 1.25f;
     float layoutScale_ = 0;
+    int layoutVersion_ = 0;
 };

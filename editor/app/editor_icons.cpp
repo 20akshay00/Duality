@@ -68,8 +68,10 @@ void EditorIcons::load(const std::string &folder, std::vector<std::string> &mess
     const std::filesystem::path root = utf8Path(folder);
     nodes_.clear();
     ui_.clear();
+    files_.clear();
     readFolder(root / "nodes", nodes_, messages);
     readFolder(root / "ui", ui_, messages);
+    readFolder(root / "files", files_, messages);
     std::string problem;
     if (!readIcon(root / "app" / "logo.png", logo_, problem))
         messages.push_back(folder + "/app/logo.png: " + problem);
@@ -100,6 +102,14 @@ const EditorIcon &EditorIcons::ui(const std::string &name) const
 {
     auto it = ui_.find(name);
     return it == ui_.end() ? empty_ : it->second;
+}
+
+const EditorIcon &EditorIcons::file(const std::string &name) const
+{
+    auto it = files_.find(name);
+    if (it == files_.end())
+        it = files_.find("file");
+    return it == files_.end() ? empty_ : it->second;
 }
 
 EditorIcons &editorIcons()

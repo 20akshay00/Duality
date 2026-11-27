@@ -25,6 +25,7 @@ SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
         $(shell find editor/document -name '*.cpp') \
         editor/canvas/canvas_view.cpp editor/canvas/gizmos/shape_geometry.cpp editor/canvas/json_tokens.cpp \
         editor/project/type_catalog.cpp editor/project/script_template.cpp editor/project/property_label.cpp \
+        editor/project/project_files.cpp \
         $(shell find tests -name '*.cpp')
 OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
 

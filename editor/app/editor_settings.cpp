@@ -32,6 +32,8 @@ void EditorSettings::load()
         uiScale_ = std::clamp(doc["uiScale"].get<float>(), 0.75f, 3.0f);
     if (doc.is_object() && doc.contains("layoutScale") && doc["layoutScale"].is_number())
         layoutScale_ = doc["layoutScale"].get<float>();
+    if (doc.is_object() && doc.contains("layoutVersion") && doc["layoutVersion"].is_number_integer())
+        layoutVersion_ = doc["layoutVersion"].get<int>();
 }
 
 void EditorSettings::save() const
@@ -44,6 +46,7 @@ void EditorSettings::save() const
         doc["codeEditor"] = codeEditor_;
     doc["uiScale"] = uiScale_;
     doc["layoutScale"] = layoutScale_;
+    doc["layoutVersion"] = layoutVersion_;
     std::ofstream(utf8Path(folder_ + "settings.json"), std::ios::binary) << doc.dump(2) << "\n";
 }
 

@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cctype>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -128,8 +129,9 @@ void EditorApp::applyScale()
 {
     const float scale = displayScale_ * settings_.uiScale();
     fonts_ = monitor_style::apply(scale);
-    // The layout's sizes are pixels: made at another scale, start from the default one.
-    if (std::abs(settings_.layoutScale() - scale) > 0.01f)
+    // The layout's sizes are pixels: made at another scale, start from the default one. Also
+    // when the default layout changed (a panel added or renamed: LAYOUT_VERSION).
+    if (std::abs(settings_.layoutScale() - scale) > 0.01f || settings_.layoutVersion() != LAYOUT_VERSION)
     {
         // As on a first run: no saved layout (before the first frame, ImGui hasn't read the
         // file yet; later, its settings in memory go).
@@ -142,6 +144,7 @@ void EditorApp::applyScale()
         }
         resetLayout_ = true;
         settings_.setLayoutScale(scale);
+        settings_.setLayoutVersion(LAYOUT_VERSION);
         settings_.save();
     }
 }
@@ -457,23 +460,12 @@ std::string EditorApp::newSceneProblem(const std::string &name) const
     return "";
 }
 
-namespace {
-
-// A node named after a scene, as Godot names nodes: "level1" -> "Level1", "ui/title_card" -> "TitleCard".
-std::string nodeNameFor(const std::string &sceneName)
-{
-    const std::string name = scriptClassName(sceneName.substr(sceneName.rfind('/') + 1));
-    return name.empty() ? sceneName : name;
-}
-
-} // namespace
-
 // A new file scenes/NAME.scene.json with one node, its root, then open it.
 void EditorApp::createScene(const std::string &name, const std::string &rootType)
 {
     SceneFile file;
     SceneFileEntry root;
-    root.value = OrderedJson{{"name", nodeNameFor(name)}, {"type", rootType}};
+    root.value = OrderedJson{{"name", assetNodeName(name)}, {"type", rootType}};
     file.nodes.push_back(root);
     const std::string path = project_.scenePath(name);
     std::error_code ec;
@@ -513,7 +505,7 @@ void EditorApp::drawNodeDialogs()
     if (std::optional<std::string> scene = instanceDialog_.draw(project_.sceneNames(), assets_.mapSceneNames(), open))
         if (doc && doc->nodeCount() > 0)
             doc->execute(std::make_unique<AddNodeCommand>(std::max(doc->selected, 0),
-                                                          OrderedJson{{"name", nodeNameFor(*scene)}, {"instance", *scene}}));
+                                                          OrderedJson{{"name", assetNodeName(*scene)}, {"instance", *scene}}));
 }
 
 // --- Scripts and the code editor ------------------------------------------------------------------
@@ -596,6 +588,46 @@ void EditorApp::attachScript(const AttachScriptChoice &choice)
     assets_.addPendingType(choice.className, choice.base, files.headerPath, files.classLine);
     doc->execute(std::make_unique<SetNodeTypeCommand>(doc->selected, choice.className));
     codeEditor_.open(codeEditorCommand(), {{projectPath(files.headerPath), files.readyLine}});
+}
+
+void EditorApp::fileAction(const FileSystemAction &action, std::string &openScene)
+{
+    using Kind = FileSystemAction::Kind;
+    const std::string path = projectPath(action.path);
+    switch (action.kind)
+    {
+    case Kind::OpenScene: openScene = action.name; break;
+    case Kind::OpenScript: codeEditor_.open(codeEditorCommand(), {{path, 1}}); break;
+    case Kind::OpenExternal: openExternally(path); break;
+    case Kind::ShowInFolder:
+    {
+        std::error_code ec;
+        const bool folder = std::filesystem::is_directory(utf8Path(path), ec);
+        openExternally(folder ? path : utf8Text(utf8Path(path).parent_path()));
+        break;
+    }
+    }
+}
+
+void EditorApp::openExternally(const std::string &path)
+{
+    // A file URL: '/' separators, spaces and other unsafe characters escaped.
+    std::string url = "file:///";
+    for (const char8_t ch : utf8Path(path).generic_u8string())
+    {
+        const auto c = static_cast<unsigned char>(ch);
+        if (std::isalnum(c) || c >= 0x80 || std::strchr("/:._-~", c))
+            url += char(c);
+        else
+        {
+            static const char HEX[] = "0123456789ABCDEF";
+            url += '%';
+            url += HEX[c >> 4];
+            url += HEX[c & 15];
+        }
+    }
+    if (!SDL_OpenURL(url.c_str()))
+        log_.error(path + ": can't open it (" + SDL_GetError() + ")");
 }
 
 void EditorApp::openQuickOpen()
@@ -757,9 +789,8 @@ void EditorApp::frame()
         inspector_.openScript = false;
         commands_.run("node.openScript");
     }
-    const std::string listed = sceneList_.draw(project_, active ? active->sceneName() : "");
-    if (!listed.empty())
-        open = listed;
+    if (std::optional<FileSystemAction> file = fileSystem_.draw(project_, active ? active->sceneName() : ""))
+        fileAction(*file, open);
     outputPanel_.draw(log_);
     syncPreview();
     drawSceneTabs(central ? central->ID : dockspace);
@@ -788,7 +819,7 @@ void EditorApp::frame()
     SDL_RenderPresent(renderer_);
 }
 
-// Scene tree and scene list on the left, the inspector on the right, the output
+// Scene tree and FileSystem on the left, the inspector on the right, the output
 // below, scenes in the middle (docs/editor-plan.md, section 3).
 void EditorApp::buildDefaultLayout(ImGuiID dockspace)
 {
@@ -802,7 +833,7 @@ void EditorApp::buildDefaultLayout(ImGuiID dockspace)
     bottom = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Down, 0.24f, nullptr, &centre);
     leftBottom = ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, 0.40f, nullptr, &left);
     ImGui::DockBuilderDockWindow("Scene", left);
-    ImGui::DockBuilderDockWindow("Scenes", leftBottom);
+    ImGui::DockBuilderDockWindow("FileSystem", leftBottom);
     ImGui::DockBuilderDockWindow("Inspector", right);
     ImGui::DockBuilderDockWindow("Output", bottom);
     for (int i = 0; i < scenes_.count(); i++) // the open scenes' tabs, in the middle again
