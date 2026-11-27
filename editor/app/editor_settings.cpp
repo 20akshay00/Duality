@@ -28,6 +28,10 @@ void EditorSettings::load()
                 recent_.push_back(p);
     if (doc.is_object() && doc.contains("codeEditor") && doc["codeEditor"].is_string())
         codeEditor_ = doc["codeEditor"];
+    if (doc.is_object() && doc.contains("emulator") && doc["emulator"].is_string())
+        emulator_ = doc["emulator"];
+    if (doc.is_object() && doc.contains("playOnDs") && doc["playOnDs"].is_boolean())
+        playOnDs_ = doc["playOnDs"];
     if (doc.is_object() && doc.contains("uiScale") && doc["uiScale"].is_number())
         uiScale_ = std::clamp(doc["uiScale"].get<float>(), 0.75f, 3.0f);
     if (doc.is_object() && doc.contains("layoutScale") && doc["layoutScale"].is_number())
@@ -44,6 +48,9 @@ void EditorSettings::save() const
     doc["recentProjects"] = recent_;
     if (!codeEditor_.empty())
         doc["codeEditor"] = codeEditor_;
+    if (!emulator_.empty())
+        doc["emulator"] = emulator_;
+    doc["playOnDs"] = playOnDs_;
     doc["uiScale"] = uiScale_;
     doc["layoutScale"] = layoutScale_;
     doc["layoutVersion"] = layoutVersion_;

@@ -1,6 +1,7 @@
 #include "editor/app/editor_app.h"
 
 #include "editor/app/editor_icons.h"
+#include "editor/app/editor_tooltip.h"
 #include "editor/app/menu_spacing.h"
 #include "editor/document/utf8_path.h"
 #include "editor/document/add_node_command.h"
@@ -262,6 +263,27 @@ void EditorApp::registerCommands()
     commands_.add({"view.commandPalette", "Command palette", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_P, true,
                    [this] { palette_.open(); }, {}});
     commands_.add({"view.resetLayout", "Reset panel layout", ImGuiKey_None, false, [this] { resetLayout_ = true; }, {}});
+    commands_.add({"play.run", "Play", ImGuiKey_F5, true, [this] { play(false); }, [this] { return project_.isOpen(); }});
+    commands_.add({"play.scene", "Play this scene", ImGuiKey_F6, true, [this] { play(true); }, hasScene});
+    commands_.add({"play.stop", "Stop the game", ImGuiKey_F8, true,
+                   [this] {
+                       pendingPlay_.reset();
+                       runner_.stop();
+                   },
+                   [this] { return runner_.state() != GameRunner::State::Idle || pendingPlay_.has_value(); }});
+    commands_.add({"play.onPc", "Play on the PC host", ImGuiKey_None, false,
+                   [this] {
+                       settings_.setPlayOnDs(false);
+                       settings_.save();
+                   },
+                   {}});
+    commands_.add({"play.onDs", "Play in melonDS", ImGuiKey_None, false,
+                   [this] {
+                       settings_.setPlayOnDs(true);
+                       settings_.save();
+                   },
+                   {}});
+    commands_.add({"play.emulator", "Emulator path...", ImGuiKey_None, false, [this] { chooseEmulator(); }, {}});
     commands_.add({"project.settings", "Project settings...", ImGuiKey_None, false,
                    [this] { projectSettings_.open(project_.folder()); }, [this] { return project_.isOpen(); }});
     commands_.add({"project.rescan", "Rescan the project's scenes", ImGuiKey_None, false,
@@ -763,7 +785,129 @@ void EditorApp::pollDialogs()
     }
     if (folder)
         openProject(*folder);
+    std::optional<std::string> emulator;
+    {
+        std::lock_guard<std::mutex> lock(dialogMutex_);
+        emulator.swap(chosenEmulator_);
+    }
+    if (emulator)
+    {
+        settings_.setEmulatorPath(*emulator);
+        settings_.save();
+        log_.info("Play in melonDS uses " + *emulator);
+    }
 }
+
+// --- Play ----------------------------------------------------------------------------------------
+
+std::string EditorApp::emulatorPath() const
+{
+    if (!settings_.emulatorPath().empty())
+        return settings_.emulatorPath();
+    // Beside the duality folder, as tools/run.cmd expects it.
+    std::string path = utf8Text((utf8Path(engineFolder_) / ".." / "melonDS.exe").lexically_normal());
+    std::replace(path.begin(), path.end(), '\\', '/');
+    return path;
+}
+
+void EditorApp::chooseEmulator()
+{
+    auto answer = [](void *self, const char *const *files, int) {
+        auto *app = static_cast<EditorApp *>(self);
+        std::lock_guard<std::mutex> lock(app->dialogMutex_);
+        if (files && files[0])
+            app->chosenEmulator_ = files[0];
+    };
+    static const SDL_DialogFileFilter filters[] = {{"Programs", "exe"}, {"All files", "*"}};
+    const std::string start = emulatorPath();
+    SDL_ShowOpenFileDialog(answer, this, window_, filters, 2, start.c_str(), false);
+}
+
+PlayRequest EditorApp::playRequest(bool thisScene)
+{
+    PlayRequest r;
+    r.target = settings_.playOnDs() ? PlayTarget::MelonDs : PlayTarget::PcHost;
+    r.projectFolder = project_.folder();
+    r.romName = project_.settings().name;
+    if (thisScene && scenes_.active())
+        r.scene = scenes_.active()->sceneName();
+    r.emulator = emulatorPath();
+    return r;
+}
+
+void EditorApp::play(bool thisScene)
+{
+    if (!project_.isOpen())
+        return;
+    // The build reads the scene files: what is open is saved first, as Godot does.
+    for (int i = 0; i < scenes_.count(); i++)
+        if (scenes_.at(i).isDirty())
+            saveScene(scenes_.at(i));
+    const PlayRequest request = playRequest(thisScene);
+    if (registry_.running())
+    {
+        pendingPlay_ = request;
+        log_.info("Play: waiting for the game's types to update");
+        return;
+    }
+    runner_.play(request);
+}
+
+// Play, play this scene and stop, then the target, in the middle of the menu bar.
+void EditorApp::drawPlayButtons()
+{
+    if (!project_.isOpen())
+        return;
+    const float s = iconSize();
+    const ImGuiStyle &style = ImGui::GetStyle();
+    const GameRunner::State state = runner_.state();
+    const bool busy = state != GameRunner::State::Idle || pendingPlay_.has_value();
+    const char *targetName = settings_.playOnDs() ? "melonDS" : "PC host";
+    const float comboWidth = ImGui::CalcTextSize("PC host").x + ImGui::GetFrameHeight() + style.FramePadding.x * 2;
+    const float width = 3 * (s + style.ItemSpacing.x) + comboWidth;
+    ImGui::SetCursorPosX(std::round((ImGui::GetWindowWidth() - width) / 2));
+
+    auto button = [&](const char *id, const char *icon, const char *command, ImU32 colour) {
+        const AppCommand *c = commands_.find(command);
+        const bool enabled = c && c->isEnabled();
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        const float h = ImGui::GetFrameHeight();
+        ImGui::InvisibleButton(id, {s, h});
+        const bool hovered = enabled && ImGui::IsItemHovered();
+        if (ImGui::IsItemClicked() && enabled)
+            c->run();
+        const ImU32 tint = !enabled ? monitor_style::FAINT : hovered ? monitor_style::BOTTOM : colour;
+        drawIcon(ImGui::GetWindowDrawList(), {at.x, std::round(at.y + (h - s) / 2)}, editorIcons().ui(icon), tint);
+        if (c && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+            editor_tooltip::text("%s (%s)", c->label.c_str(), ImGui::GetKeyChordName(c->shortcut));
+        ImGui::SameLine();
+    };
+    const bool running = state == GameRunner::State::Running;
+    button("##play", "play", "play.run", running ? monitor_style::TOP : monitor_style::MUTED);
+    button("##playScene", "play_scene", "play.scene", monitor_style::MUTED);
+    button("##stop", "stop", "play.stop", busy ? monitor_style::ERR : monitor_style::MUTED);
+
+    ImGui::SetNextItemWidth(comboWidth);
+    if (ImGui::BeginCombo("##target", targetName, ImGuiComboFlags_HeightLarge))
+    {
+        if (ImGui::Selectable("PC host", !settings_.playOnDs()))
+            commands_.run("play.onPc");
+        if (ImGui::Selectable("melonDS", settings_.playOnDs()))
+            commands_.run("play.onDs");
+        ImGui::Separator();
+        if (ImGui::Selectable("Emulator path..."))
+            commands_.run("play.emulator");
+        ImGui::EndCombo();
+    }
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+        editor_tooltip::text("Where Play runs the game.\nmelonDS: %s", emulatorPath().c_str());
+    if (state == GameRunner::State::Building || pendingPlay_)
+    {
+        ImGui::SameLine();
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED), "building...");
+    }
+}
+
 
 void EditorApp::openScene(const std::string &sceneName)
 {
@@ -820,8 +964,16 @@ void EditorApp::frame()
     ImGui::NewFrame();
 
     commands_.handleShortcuts();
-    if (project_.isOpen())
+    // One build at a time in the game's folder: the types update waits for Play's build,
+    // and Play for a types update.
+    if (project_.isOpen() && runner_.state() != GameRunner::State::Building)
         pollRegistry();
+    if (pendingPlay_ && !registry_.running())
+    {
+        runner_.play(*pendingPlay_);
+        pendingPlay_.reset();
+    }
+    runner_.poll(log_);
     for (const std::string &e : codeEditor_.poll())
         log_.error(e);
 
@@ -1011,6 +1163,7 @@ void EditorApp::drawMenus()
         commands_.menuItem("project.rescan");
         ImGui::EndMenu();
     }
+    drawPlayButtons();
     // The project's name on the right of the bar.
     if (project_.isOpen())
     {

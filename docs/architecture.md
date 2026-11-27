@@ -549,12 +549,18 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       (the game panics at run time with the list). Not yet as the plan has them: the icon has no
       preview at DS size; there is no DSi setting (the engine's flag is deferred); buttons are
       toggled, not captured by pressing one; and these edits have no undo history.
+    - Play shows build errors as text lines in Output (red when they say "error"); there is no
+      jump to the file and line yet. Stop during a build ends the whole build (taskkill /T on
+      Windows), which can leave a half-written object file that make rebuilds next time. A save
+      of a source file during Play's build waits to update the game's types until it ends.
+      Quitting the editor ends a game it started.
     - The Source tab is read-only (Copy takes the text); there is no find in it yet.
     - At UI scales whose display scale isn't whole (125 % on a 175 % display), icons are drawn
       at the nearest whole pixel multiple, so they are a little small or large next to the text.
   - *Not built yet (editor-plan.md lists them as v1):*
     - the built-in docs (a Docs panel: every node type, its place in the tree, its properties);
-    - the Run buttons (step 3h);
+    - the rest of step 3h: export, the Problems panel, Play's debug options (collision shapes,
+      start paused, window scale, muted), pause and step; Play on hardware (DSi over Wi-Fi);
     - change a node's type by hand (Attach script changes it to the new class);
     - placing the editor and VS Code side by side;
     - copy and paste nodes;
@@ -567,6 +573,18 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       icon.
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.
+- **Step 3h, part 1: Play (2026-11-28):** three buttons in the middle of the menu bar, as Godot's:
+  **Play** (F5, the start scene), **Play this scene** (F6, the active tab's) and **Stop** (F8), and
+  the target beside them: the **PC host** or **melonDS** (remembered per user, with the
+  emulator's path; default `melonDS.exe` beside the duality folder, as `tools/run.cmd`).
+  Play saves the open scenes (the build reads the files), then `editor/project/game_runner` builds
+  in the background (`build pc`, or `build START_SCENE=...` for the DS) and runs the game beside
+  the editor (`build/pc/NAME.exe --scene ...`, or melonDS on `NAME.nds`). The build's lines and
+  then the game's (the PC host's `debug::log` goes to stderr, unbuffered; melonDS's log includes
+  the ROM's) stream into Output as they come, errors red, warnings yellow. Play while a game runs
+  stops it first (the PC host's exe can't be rebuilt while running). One build at a time in a
+  game folder: Play waits for a types update that is running, and the types update waits for
+  Play's build.
 - **Step 3g, part 3b: Project Settings (2026-11-28):** Project > Project settings, as Godot's
   (`editor/panels/project_settings_window`), three tabs: **General** (project.json: name, title,
   subtitle, author, start scene from the scenes and maps, icon), **Collision layers** (names of

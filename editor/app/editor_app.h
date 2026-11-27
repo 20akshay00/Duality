@@ -26,6 +26,7 @@
 #include "editor/panels/asset_inspector.h"
 #include "editor/panels/file_system_panel.h"
 #include "editor/panels/project_settings_window.h"
+#include "editor/project/game_runner.h"
 #include "editor/app/asset_audio.h"
 #include "editor/panels/scene_tree_panel.h"
 #include "editor/project/editor_project.h"
@@ -83,6 +84,12 @@ private:
     void openQuickOpen(); // the scenes and source files, into the quick open dialog
     // What the FileSystem panel asked for; a scene to open goes to `openScene`.
     void fileAction(const FileSystemAction &action, std::string &openScene);
+    // Play (section 5.13): save the open scenes, build, run on the chosen target.
+    void play(bool thisScene);
+    PlayRequest playRequest(bool thisScene);
+    std::string emulatorPath() const; // the setting, or melonDS.exe beside the duality folder
+    void chooseEmulator();            // the OS's file dialog; the answer arrives later (pollDialogs)
+    void drawPlayButtons();           // in the menu bar
     // Files dragged in from the file manager (SDL's drop events), copied into the project.
     void dropEvent(const SDL_Event &event);
     void importDropped();
@@ -157,6 +164,10 @@ private:
     // The folder dialog answers on another thread on some systems.
     std::mutex dialogMutex_;
     std::optional<std::string> chosenFolder_;
+
+    GameRunner runner_;
+    std::optional<PlayRequest> pendingPlay_; // waits for a types update (one build at a time)
+    std::optional<std::string> chosenEmulator_; // guarded by dialogMutex_
 
     // A drop from the file manager: its files, and where on the window it ended.
     std::vector<std::string> droppedFiles_;
