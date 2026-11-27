@@ -549,8 +549,12 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       (the game panics at run time with the list). Not yet as the plan has them: the icon has no
       preview at DS size; there is no DSi setting (the engine's flag is deferred); buttons are
       toggled, not captured by pressing one; and these edits have no undo history.
-    - Play shows build errors as text lines in Output (red when they say "error"); there is no
-      jump to the file and line yet. Stop during a build ends the whole build (taskkill /T on
+    - Problems reads the build's text: a message GCC spreads over several lines (a template's
+      "required from here" chain) shows its first line only, and a linker error ("undefined
+      reference") has no file to open. Play's debug options apply to the PC host only (melonDS
+      has its own settings). Export copies the same ROM Play builds (the DS build has no separate
+      release flags). Pause stops the resource monitor's window too, until the game runs again.
+      Stop during a build ends the whole build (taskkill /T on
       Windows), which can leave a half-written object file that make rebuilds next time. A save
       of a source file during Play's build waits to update the game's types until it ends.
       Quitting the editor ends a game it started.
@@ -559,8 +563,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       at the nearest whole pixel multiple, so they are a little small or large next to the text.
   - *Not built yet (editor-plan.md lists them as v1):*
     - the built-in docs (a Docs panel: every node type, its place in the tree, its properties);
-    - the rest of step 3h: export, the Problems panel, Play's debug options (collision shapes,
-      start paused, window scale, muted), pause and step; Play on hardware (DSi over Wi-Fi);
+    - Play on hardware (DSi over Wi-Fi), the rest of step 3h;
     - change a node's type by hand (Attach script changes it to the new class);
     - placing the editor and VS Code side by side;
     - copy and paste nodes;
@@ -573,6 +576,20 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       icon.
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.
+- **Step 3h, part 2: Problems, debug options, export (2026-11-28):**
+  - **Problems** (`editor/panels/problems_panel`, a tab beside Output; the parser
+    `editor/project/build_problems`, tested): the errors and warnings of Play's last build and of
+    the last types update, each replacing its own list. GCC's `file:line:col: error:` and the
+    converters' `file: error:`; notes and make's own lines left out; repeats kept once. A click
+    opens the file at the line in the code editor (a scene in its tab). A failed Play build
+    brings the tab to the front.
+  - **Debug options** for Play on the PC host, in the target dropdown: collision shapes, start
+    paused, muted, window scale. They are the PC host's new arguments (`--shapes`, `--paused`,
+    `--mute`, `--scale N`; `platform/pc/host_options.h`). The PC host gained **pause and step**:
+    F6 pauses or resumes (the last frame stays, with a banner; the sound pauses), F7 runs one
+    frame. The engine runs a fixed step, so a step is exact.
+  - **Export** (Project > Export ROM): the DS build of the start scene, then `NAME.nds` copied
+    into a folder the OS's dialog picks; Output says where and how large.
 - **Step 3h, part 1: Play (2026-11-28):** three buttons in the middle of the menu bar, as Godot's:
   **Play** (F5, the start scene), **Play this scene** (F6, the active tab's) and **Stop** (F8), and
   the target beside them: the **PC host** or **melonDS** (remembered per user, with the

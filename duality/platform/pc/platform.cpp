@@ -27,6 +27,8 @@
 #include "duality/platform/pc/monitor/monitor_window.h"
 #include "duality/nodes/2d/sprite2d.h"
 
+#include "duality/platform/pc/host_options.h"
+
 #include <SDL3/SDL.h>
 
 #include <cstdarg>
@@ -36,6 +38,12 @@
 #include <vector>
 
 using input::Button;
+
+HostOptions &hostOptions()
+{
+    static HostOptions options;
+    return options;
+}
 
 namespace {
 
@@ -56,6 +64,8 @@ struct HostState
     uint64_t nextFrame = 0;  // when the next frame is due (ns)
     uint64_t frameStart = 0; // when this frame's work began (ns)
     bool showShapes = false; // F2
+    bool paused = false;     // F6 (F7 steps one frame)
+    bool pauseAfterFrame = false; // --paused: pause once the first frame is shown
     bool lidClosed = false;  // F3
     MonitorWindow monitor;   // F4
 };
@@ -67,6 +77,24 @@ HostState &host()
 }
 
 const ScreenLayout LAYOUT{};
+
+int startScale()
+{
+    const int s = hostOptions().scale;
+    return s >= 1 && s <= 4 ? s : DEFAULT_SCALE;
+}
+
+// The window as it is now: both screens' textures, letterboxed.
+void drawWindow()
+{
+    HostState &h = host();
+    SDL_SetRenderDrawColor(h.renderer, 24, 24, 28, 255); // the gap and any letterboxing
+    SDL_RenderClear(h.renderer);
+    const SDL_FRect top{0, 0, SCREEN_W, SCREEN_H}, bottom{0, SCREEN_H + GAP, SCREEN_W, SCREEN_H};
+    SDL_RenderTexture(h.renderer, h.screens[0], nullptr, &top);
+    SDL_RenderTexture(h.renderer, h.screens[1], nullptr, &bottom);
+    SDL_RenderPresent(h.renderer);
+}
 
 [[noreturn]] void quit()
 {
@@ -251,8 +279,10 @@ void init()
     HostState &h = host();
     DL_ASSERT(SDL_Init(SDL_INIT_VIDEO), "SDL_Init failed: %s", SDL_GetError());
     const std::string title = std::string(gameName) + " (duality PC host)";
-    DL_ASSERT(SDL_CreateWindowAndRenderer(title.c_str(), SCREEN_W * DEFAULT_SCALE,
-                                          VIEW_H * DEFAULT_SCALE, SDL_WINDOW_RESIZABLE, &h.window, &h.renderer),
+    h.showShapes = hostOptions().showShapes;
+    h.pauseAfterFrame = hostOptions().startPaused;
+    DL_ASSERT(SDL_CreateWindowAndRenderer(title.c_str(), SCREEN_W * startScale(),
+                                          VIEW_H * startScale(), SDL_WINDOW_RESIZABLE, &h.window, &h.renderer),
               "can't open a window: %s", SDL_GetError());
 
     // Draw in DS pixels; SDL scales by whole numbers and maps the mouse back.
@@ -267,6 +297,57 @@ void init()
 }
 
 const ScreenLayout &screenLayout() { return LAYOUT; }
+
+// F6 / F7: the game stops between frames, its last frame shown with a banner, until F6
+// (resume) or F7 (one more frame). The sound pauses with it.
+static void waitWhilePaused()
+{
+    HostState &h = host();
+    std::vector<uint32_t> top = h.pixels[0];
+    DisplayEmulator::drawText(top.data(), DisplayEmulator::TEXT_ROWS - 1, 0, " PAUSED   F6 resume   F7 step    ",
+                              0xFFFFFFFFu, 0xFF3A3346u);
+    SDL_UpdateTexture(h.screens[0], nullptr, top.data(), SCREEN_W * int(sizeof(uint32_t)));
+    drawWindow();
+    pc_audio::setPaused(true);
+    bool step = false;
+    while (h.paused && !step)
+    {
+        SDL_Event event;
+        if (!SDL_WaitEventTimeout(&event, 100))
+        {
+            drawWindow(); // after a resize or an uncovered window
+            continue;
+        }
+        if (event.type == SDL_EVENT_QUIT)
+            quit();
+        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && event.key.scancode == SDL_SCANCODE_F4)
+        {
+            h.monitor.toggle(h.window);
+            continue;
+        }
+        if (h.monitor.handleEvent(event))
+            continue;
+        if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+            quit();
+        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
+        {
+            const SDL_Scancode key = event.key.scancode;
+            if (key == SDL_SCANCODE_ESCAPE)
+                quit();
+            if (key == SDL_SCANCODE_F6)
+                h.paused = false;
+            if (key == SDL_SCANCODE_F7)
+                step = true;
+            if (key == SDL_SCANCODE_F2)
+                h.showShapes = !h.showShapes; // drawn from the next frame
+            if (key >= SDL_SCANCODE_1 && key <= SDL_SCANCODE_4)
+                setScale(1 + int(key - SDL_SCANCODE_1));
+        }
+        drawWindow();
+    }
+    pc_audio::setPaused(false);
+    h.nextFrame = h.frameStart = SDL_GetTicksNS(); // count frames from now, not from before
+}
 
 void pollInput(input::RawInput &raw)
 {
@@ -297,8 +378,12 @@ void pollInput(input::RawInput &raw)
                 h.showShapes = !h.showShapes;
             if (event.key.scancode == SDL_SCANCODE_F3)
                 h.lidClosed = !h.lidClosed;
+            if (event.key.scancode == SDL_SCANCODE_F6 || event.key.scancode == SDL_SCANCODE_F7)
+                h.paused = true; // F7 while running pauses too; while paused it steps
         }
     }
+    if (h.paused)
+        waitWhilePaused(); // returns on F6 (resumed) or F7 (one frame, then paused again)
     scene_files::poll(); // saved scene files reload (at the end of this frame)
 
     // Buttons and the stylus only while the game's window has the keyboard / mouse
@@ -423,12 +508,12 @@ void present(const DisplayState &state)
     for (int i = 0; i < 2; i++)
         SDL_UpdateTexture(h.screens[i], nullptr, h.pixels[i].data(), SCREEN_W * int(sizeof(uint32_t)));
 
-    SDL_SetRenderDrawColor(h.renderer, 24, 24, 28, 255); // the gap and any letterboxing
-    SDL_RenderClear(h.renderer);
-    const SDL_FRect top{0, 0, SCREEN_W, SCREEN_H}, bottom{0, SCREEN_H + GAP, SCREEN_W, SCREEN_H};
-    SDL_RenderTexture(h.renderer, h.screens[0], nullptr, &top);
-    SDL_RenderTexture(h.renderer, h.screens[1], nullptr, &bottom);
-    SDL_RenderPresent(h.renderer);
+    drawWindow();
+    if (h.pauseAfterFrame)
+    {
+        h.pauseAfterFrame = false;
+        h.paused = true; // the next pollInput waits
+    }
     h.monitor.frame(h.engine, state, displayMicros); // counters every frame; panels while open
 
     // Wait for the next frame, like waiting for VBlank. If we've fallen far

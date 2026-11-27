@@ -32,6 +32,14 @@ void EditorSettings::load()
         emulator_ = doc["emulator"];
     if (doc.is_object() && doc.contains("playOnDs") && doc["playOnDs"].is_boolean())
         playOnDs_ = doc["playOnDs"];
+    if (doc.is_object() && doc.contains("playOptions") && doc["playOptions"].is_object())
+    {
+        const nlohmann::json &o = doc["playOptions"];
+        playOptions_.shapes = o.value("shapes", false);
+        playOptions_.paused = o.value("paused", false);
+        playOptions_.muted = o.value("muted", false);
+        playOptions_.scale = std::clamp(o.value("scale", 0), 0, 4);
+    }
     if (doc.is_object() && doc.contains("uiScale") && doc["uiScale"].is_number())
         uiScale_ = std::clamp(doc["uiScale"].get<float>(), 0.75f, 3.0f);
     if (doc.is_object() && doc.contains("layoutScale") && doc["layoutScale"].is_number())
@@ -51,6 +59,10 @@ void EditorSettings::save() const
     if (!emulator_.empty())
         doc["emulator"] = emulator_;
     doc["playOnDs"] = playOnDs_;
+    doc["playOptions"] = {{"shapes", playOptions_.shapes},
+                          {"paused", playOptions_.paused},
+                          {"muted", playOptions_.muted},
+                          {"scale", playOptions_.scale}};
     doc["uiScale"] = uiScale_;
     doc["layoutScale"] = layoutScale_;
     doc["layoutVersion"] = layoutVersion_;

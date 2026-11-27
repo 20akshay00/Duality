@@ -283,6 +283,8 @@ void EditorApp::registerCommands()
                        settings_.save();
                    },
                    {}});
+    commands_.add({"project.export", "Export ROM...", ImGuiKey_None, false, [this] { chooseExportFolder(); },
+                   [this] { return project_.isOpen() && runner_.state() == GameRunner::State::Idle; }});
     commands_.add({"play.emulator", "Emulator path...", ImGuiKey_None, false, [this] { chooseEmulator(); }, {}});
     commands_.add({"project.settings", "Project settings...", ImGuiKey_None, false,
                    [this] { projectSettings_.open(project_.folder()); }, [this] { return project_.isOpen(); }});
@@ -360,6 +362,7 @@ void EditorApp::pollRegistry()
         log_.info("Source changed: updating the game's types (" + RegistryRefresh::command() + ")");
         break;
     case RegistryRefresh::Event::Succeeded:
+        problemsPanel_.set("Types", parseBuildProblems(output));
         reloadTypes();
         log_.info("Game types updated");
         break;
@@ -367,6 +370,7 @@ void EditorApp::pollRegistry()
     {
         // The compiler's messages, one per line; errors first in the log's colours.
         log_.error("The game's types couldn't be updated: " + RegistryRefresh::command() + " failed");
+        problemsPanel_.set("Types", parseBuildProblems(output));
         size_t from = 0;
         while (from < output.size())
         {
@@ -790,6 +794,20 @@ void EditorApp::pollDialogs()
         std::lock_guard<std::mutex> lock(dialogMutex_);
         emulator.swap(chosenEmulator_);
     }
+    std::optional<std::string> exportFolder;
+    {
+        std::lock_guard<std::mutex> lock(dialogMutex_);
+        exportFolder.swap(chosenExportFolder_);
+    }
+    if (exportFolder && project_.isOpen())
+    {
+        for (int i = 0; i < scenes_.count(); i++)
+            if (scenes_.at(i).isDirty())
+                saveScene(scenes_.at(i));
+        PlayRequest request = playRequest(false);
+        request.exportFolder = *exportFolder;
+        runner_.play(request);
+    }
     if (emulator)
     {
         settings_.setEmulatorPath(*emulator);
@@ -823,6 +841,17 @@ void EditorApp::chooseEmulator()
     SDL_ShowOpenFileDialog(answer, this, window_, filters, 2, start.c_str(), false);
 }
 
+void EditorApp::chooseExportFolder()
+{
+    auto answer = [](void *self, const char *const *files, int) {
+        auto *app = static_cast<EditorApp *>(self);
+        std::lock_guard<std::mutex> lock(app->dialogMutex_);
+        if (files && files[0])
+            app->chosenExportFolder_ = files[0];
+    };
+    SDL_ShowOpenFolderDialog(answer, this, window_, nullptr, false);
+}
+
 PlayRequest EditorApp::playRequest(bool thisScene)
 {
     PlayRequest r;
@@ -832,6 +861,15 @@ PlayRequest EditorApp::playRequest(bool thisScene)
     if (thisScene && scenes_.active())
         r.scene = scenes_.active()->sceneName();
     r.emulator = emulatorPath();
+    const PlayOptions &o = settings_.playOptions();
+    if (o.shapes)
+        r.hostArgs.push_back("--shapes");
+    if (o.paused)
+        r.hostArgs.push_back("--paused");
+    if (o.muted)
+        r.hostArgs.push_back("--mute");
+    if (o.scale > 0)
+        r.hostArgs.insert(r.hostArgs.end(), {"--scale", std::to_string(o.scale)});
     return r;
 }
 
@@ -851,6 +889,39 @@ void EditorApp::play(bool thisScene)
         return;
     }
     runner_.play(request);
+}
+
+void EditorApp::drawProblems()
+{
+    if (std::optional<std::string> build = runner_.takeFinishedBuild())
+    {
+        problemsPanel_.set("Play", parseBuildProblems(*build));
+        if (problemsPanel_.errorCount() > 0)
+            ImGui::SetWindowFocus(ProblemsPanel::WINDOW_ID); // its tab to the front
+    }
+    // A layout saved before the panel existed: it joins Output's tabs the first time.
+    if (const ImGuiWindow *output = ImGui::FindWindowByName("Output"); output && output->DockId)
+        ImGui::SetNextWindowDockID(output->DockId, ImGuiCond_FirstUseEver);
+    if (std::optional<BuildProblem> p = problemsPanel_.draw())
+        openProblem(*p);
+}
+
+void EditorApp::openProblem(const BuildProblem &problem)
+{
+    const std::string path = buildProblemPath(project_.folder(), problem);
+    const std::string scenes = project_.folder() + "/scenes/", suffix = ".scene.json";
+    if (path.rfind(scenes, 0) == 0 && path.size() > scenes.size() + suffix.size() &&
+        path.compare(path.size() - suffix.size(), suffix.size(), suffix) == 0)
+    {
+        openScene(path.substr(scenes.size(), path.size() - scenes.size() - suffix.size()));
+        return;
+    }
+    if (!std::filesystem::exists(utf8Path(path)))
+    {
+        log_.warning("There is no " + path);
+        return;
+    }
+    codeEditor_.open(codeEditorCommand(), {{path, std::max(problem.line, 1)}});
 }
 
 // Play, play this scene and stop, then the target, in the middle of the menu bar.
@@ -897,6 +968,21 @@ void EditorApp::drawPlayButtons()
         ImGui::Separator();
         if (ImGui::Selectable("Emulator path..."))
             commands_.run("play.emulator");
+        // The PC host's debug options: kept open while they're ticked.
+        ImGui::Separator();
+        ImGui::TextDisabled("On the PC host");
+        PlayOptions o = settings_.playOptions();
+        bool changed = ImGui::Checkbox("Collision shapes (F2)", &o.shapes);
+        changed |= ImGui::Checkbox("Start paused (F6 resume, F7 step)", &o.paused);
+        changed |= ImGui::Checkbox("Muted", &o.muted);
+        const char *scales[] = {"Window: default (3x)", "Window: 1x", "Window: 2x", "Window: 3x", "Window: 4x"};
+        ImGui::SetNextItemWidth(ImGui::CalcTextSize(scales[0]).x + ImGui::GetFrameHeight() * 2);
+        changed |= ImGui::Combo("##scale", &o.scale, scales, 5);
+        if (changed)
+        {
+            settings_.setPlayOptions(o);
+            settings_.save();
+        }
         ImGui::EndCombo();
     }
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
@@ -1017,6 +1103,7 @@ void EditorApp::frame()
     if (fileSystem_.takeClicked())
         inspectFile_ = true;
     outputPanel_.draw(log_);
+    drawProblems();
     if (project_.isOpen())
     {
         std::vector<std::string> startScenes = project_.sceneNames();
@@ -1075,6 +1162,7 @@ void EditorApp::buildDefaultLayout(ImGuiID dockspace)
     ImGui::DockBuilderDockWindow("FileSystem", leftBottom);
     ImGui::DockBuilderDockWindow("Inspector", right);
     ImGui::DockBuilderDockWindow("Output", bottom);
+    ImGui::DockBuilderDockWindow(ProblemsPanel::WINDOW_ID, bottom);
     for (int i = 0; i < scenes_.count(); i++) // the open scenes' tabs, in the middle again
         ImGui::DockBuilderDockWindow((scenes_.at(i).sceneName() + "###" + scenes_.at(i).path()).c_str(), centre);
     ImGui::DockBuilderFinish(dockspace);
@@ -1160,6 +1248,8 @@ void EditorApp::drawMenus()
     if (ImGui::BeginMenu("Project"))
     {
         commands_.menuItem("project.settings");
+        commands_.menuItem("project.export");
+        ImGui::Separator();
         commands_.menuItem("project.rescan");
         ImGui::EndMenu();
     }

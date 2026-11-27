@@ -188,9 +188,13 @@ warn about exceeding that budget, something melonDS shows but doesn't explain.)<
       <tr><td>L / R</td><td><kbd>Q</kbd> <kbd>W</kbd></td></tr>
       <tr><td>Start / Select</td><td><kbd>Enter</kbd> <kbd>Shift</kbd></td></tr>
       <tr><td>Touch screen</td><td>left mouse button on the bottom screen</td></tr>
-      <tr><td>(PC only)</td><td><kbd>F5</kbd> reload the scene, <kbd>1</kbd>&ndash;<kbd>4</kbd> window scale, <kbd>Esc</kbd> quit</td></tr>
+      <tr><td>(PC only)</td><td><kbd>F5</kbd> reload the scene, <kbd>F6</kbd> pause / resume, <kbd>F7</kbd> step one frame,
+        <kbd>F2</kbd> collision shapes, <kbd>F3</kbd> lid, <kbd>F4</kbd> resource monitor, <kbd>1</kbd>&ndash;<kbd>4</kbd> window scale, <kbd>Esc</kbd> quit</td></tr>
     </table>
     <ul class="small tight">
+      <li><b>Options:</b> <code>--scene NAME</code>, and the debug options the editor's Play passes:
+        <code>--shapes</code> (collision shapes on), <code>--paused</code> (stop after the first frame),
+        <code>--scale 1..4</code>, <code>--mute</code> (<code>platform/pc/host_options.h</code>).</li>
       <li><b>Timing:</b> one frame per 1/59.83 s from a high-resolution timer, like VBlank. No <code>dt</code>, as on the DS.</li>
       <li><b>Debug text:</b> <code>debug::printAt</code> writes background map entries (font8x8 tiles), the same data the DS
         shows; the display emulator draws background layers by the hardware's priority rules (<a href="text.html">text.html</a>).</li>

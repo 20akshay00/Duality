@@ -100,8 +100,18 @@ void GameRunner::addLine(LogLevel level, const std::string &text)
     pending_.push_back({level, text});
 }
 
-void GameRunner::addOutput(const char *bytes, size_t n, std::string &partial)
+std::optional<std::string> GameRunner::takeFinishedBuild()
 {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::optional<std::string> out;
+    out.swap(finishedBuild_);
+    return out;
+}
+
+void GameRunner::addOutput(const char *bytes, size_t n, std::string &partial, std::string *transcript)
+{
+    if (transcript)
+        transcript->append(bytes, n);
     partial.append(bytes, n);
     size_t start = 0;
     for (size_t nl; (nl = partial.find('\n', start)) != std::string::npos; start = nl + 1)
@@ -115,7 +125,7 @@ void GameRunner::addOutput(const char *bytes, size_t n, std::string &partial)
     partial.erase(0, start);
 }
 
-int GameRunner::run(const std::vector<std::string> &args, const std::string &folder)
+int GameRunner::run(const std::vector<std::string> &args, const std::string &folder, std::string *transcript)
 {
     std::vector<const char *> argv;
     for (const std::string &a : args)
@@ -152,7 +162,7 @@ int GameRunner::run(const std::vector<std::string> &args, const std::string &fol
         const size_t n = out ? SDL_ReadIO(out, buffer, sizeof buffer) : 0;
         if (n > 0)
         {
-            addOutput(buffer, n, partial);
+            addOutput(buffer, n, partial, transcript);
             continue;
         }
         if (ended)
@@ -173,6 +183,12 @@ int GameRunner::run(const std::vector<std::string> &args, const std::string &fol
 
 void GameRunner::work(PlayRequest r)
 {
+    const bool exporting = !r.exportFolder.empty();
+    if (exporting)
+    {
+        r.target = PlayTarget::MelonDs; // the DS build
+        r.scene.clear();                // the start scene
+    }
     const bool pc = r.target == PlayTarget::PcHost;
     // The build, as `build pc` / `build START_SCENE=...` in the game's folder.
 #ifdef _WIN32
@@ -187,8 +203,14 @@ void GameRunner::work(PlayRequest r)
     std::string shown = pc ? "build pc" : "build";
     if (!pc && !r.scene.empty())
         shown += " START_SCENE=" + r.scene;
-    addLine(LogLevel::Info, "Play: " + shown);
-    const int built = run(build, r.projectFolder);
+    addLine(LogLevel::Info, std::string(exporting ? "Export: " : "Play: ") + shown);
+    std::string transcript;
+    const int built = run(build, r.projectFolder, &transcript);
+    if (!stopping_)
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        finishedBuild_ = std::move(transcript);
+    }
     if (stopping_)
     {
         addLine(LogLevel::Info, "Play stopped");
@@ -197,7 +219,26 @@ void GameRunner::work(PlayRequest r)
     }
     if (built != 0)
     {
-        addLine(LogLevel::Error, "Play: the build failed (its errors are above)");
+        addLine(LogLevel::Error, std::string(exporting ? "Export" : "Play") + ": the build failed (see Problems)");
+        state_ = State::Idle;
+        return;
+    }
+    if (exporting)
+    {
+        namespace fs = std::filesystem;
+        const fs::path rom = utf8Path(r.projectFolder + "/" + r.romName + ".nds");
+        const fs::path to = utf8Path(r.exportFolder) / (r.romName + ".nds");
+        std::error_code ec;
+        const bool replaced = fs::exists(to, ec);
+        fs::copy_file(rom, to, fs::copy_options::overwrite_existing, ec);
+        if (ec)
+            addLine(LogLevel::Error, "Export: couldn't copy the ROM to " + utf8Text(to) + ": " + ec.message());
+        else
+        {
+            const auto bytes = fs::file_size(to, ec);
+            addLine(LogLevel::Info, std::string("Export: ") + (replaced ? "replaced " : "wrote ") + utf8Text(to) + " (" +
+                                        std::to_string((bytes + 1023) / 1024) + " KB)");
+        }
         state_ = State::Idle;
         return;
     }
@@ -212,6 +253,7 @@ void GameRunner::work(PlayRequest r)
 #endif
         if (!r.scene.empty())
             game.insert(game.end(), {"--scene", r.scene});
+        game.insert(game.end(), r.hostArgs.begin(), r.hostArgs.end());
     }
     else
     {

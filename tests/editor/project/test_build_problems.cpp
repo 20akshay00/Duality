@@ -1,0 +1,51 @@
+// Tests for the Problems panel's parser (editor/project/build_problems.h): the shapes the
+// compiler and the converters write, what is left out, duplicates, paths.
+
+#include "editor/project/build_problems.h"
+#include "tests/check.h"
+
+TEST(build_problems_read_gcc_lines)
+{
+    const auto p = parseBuildProblem("source/walker.h:12:5: error: 'speed' was not declared in this scope");
+    CHECK(p && p->error && p->file == "source/walker.h" && p->line == 12 && p->column == 5);
+    CHECK(p && p->message == "'speed' was not declared in this scope");
+
+    const auto w = parseBuildProblem("  ../../duality/core/math/fx.h:40: warning: unused");
+    CHECK(w && !w->error && w->file == "../../duality/core/math/fx.h" && w->line == 40 && w->column == 0);
+
+    const auto f = parseBuildProblem("C:/game/source/hud.h:3:1: fatal error: missing.h: No such file or directory");
+    CHECK(f && f->error && f->file == "C:/game/source/hud.h" && f->line == 3);
+    CHECK(f && f->message == "missing.h: No such file or directory");
+
+    // A header named through the generated script file reads as its own path.
+    const auto g = parseBuildProblem("build/gen/source/../../../source/coin.h:46:9: error: 'spinSpeed' was not declared");
+    CHECK(g && g->file == "source/coin.h" && g->line == 46);
+}
+
+TEST(build_problems_read_converter_lines)
+{
+    const auto s = parseBuildProblem("scenes/world.scene.json: error: Level/Coin: needs a \"name\"");
+    CHECK(s && s->file == "scenes/world.scene.json" && s->line == 0 && s->message == "Level/Coin: needs a \"name\"");
+    const auto t = parseBuildProblem("dlscene: error: --sound-target must be ds or pc");
+    CHECK(t && t->file.empty() && t->message == "dlscene: --sound-target must be ds or pc");
+}
+
+TEST(build_problems_leave_out_notes_and_make)
+{
+    CHECK(!parseBuildProblem("source/walker.h:12:5: note: declared here"));
+    CHECK(!parseBuildProblem("make: *** [duality.mk:310: build/game/walker.o] Error 1"));
+    CHECK(!parseBuildProblem("In file included from source/world.h:3: error: x"));
+    CHECK(!parseBuildProblem("  CXX     source/walker.h.cpp"));
+}
+
+TEST(build_problems_are_kept_once_and_get_whole_paths)
+{
+    const std::string out = "a.h:1:1: error: x\r\nb.cpp:2:1: warning: y\na.h:1:1: error: x\n";
+    const std::vector<BuildProblem> all = parseBuildProblems(out);
+    CHECK(all.size() == 2 && all[0].file == "a.h" && all[1].file == "b.cpp");
+    CHECK(buildProblemPath("C:/games/platformer", all[0]) == "C:/games/platformer/a.h");
+    BuildProblem engine;
+    engine.file = "../../duality/core/math/fx.h";
+    CHECK(buildProblemPath("C:/dsbrew/duality/examples/platformer", engine) == "C:/dsbrew/duality/duality/core/math/fx.h");
+    CHECK(buildProblemPath("C:/x", BuildProblem{}).empty());
+}

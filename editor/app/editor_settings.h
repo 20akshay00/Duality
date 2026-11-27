@@ -9,6 +9,15 @@
 #include <string>
 #include <vector>
 
+// Play's debug options for the PC host (its command line: platform/pc/host_options.h).
+struct PlayOptions
+{
+    bool shapes = false; // collision shapes on (F2 in the game)
+    bool paused = false; // stop after the first frame (F6 resumes, F7 steps)
+    bool muted = false;
+    int scale = 0;       // the window's size, 1 to 4; 0: the host's default (3)
+};
+
 class EditorSettings
 {
 public:
@@ -35,6 +44,9 @@ public:
     bool playOnDs() const { return playOnDs_; }
     void setPlayOnDs(bool ds) { playOnDs_ = ds; }
 
+    const PlayOptions &playOptions() const { return playOptions_; }
+    void setPlayOptions(const PlayOptions &options) { playOptions_ = options; }
+
     // The editor's size on top of the display's own scale: 1.5 draws everything half as
     // large again (View > UI scale).
     float uiScale() const { return uiScale_; }
@@ -52,6 +64,7 @@ private:
     std::string codeEditor_;
     std::string emulator_;
     bool playOnDs_ = false;
+    PlayOptions playOptions_;
     float uiScale_ = 1.25f;
     float layoutScale_ = 0;
     int layoutVersion_ = 0;

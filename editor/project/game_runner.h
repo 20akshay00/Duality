@@ -3,6 +3,7 @@
 //
 //   PC host   `build pc`, then build/pc/NAME.exe [--scene SCENE]
 //   melonDS   `build [START_SCENE=SCENE]`, then the emulator on NAME.nds
+//   export    `build`, then NAME.nds copied into a chosen folder (Project > Export ROM)
 //
 // Both write into the Output panel as they go: the build's lines (errors and warnings
 // coloured), then the game's (the PC host's log; melonDS's, which includes the game's
@@ -17,6 +18,7 @@
 
 #include <atomic>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -36,6 +38,8 @@ struct PlayRequest
     std::string romName;       // project.json's "name": NAME.nds, build/pc/NAME.exe
     std::string scene;         // "" for the start scene
     std::string emulator;      // melonDS's path (MelonDs only)
+    std::vector<std::string> hostArgs; // the PC host's debug options ("--shapes" ...; PcHost only)
+    std::string exportFolder;  // not "": build the ROM (the start scene) and copy it there, no run
 };
 
 class GameRunner
@@ -57,14 +61,16 @@ public:
 
     // The lines written since the last call, into `log`.
     void poll(OutputLog &log);
+    // A build's whole output once it has ended (for the Problems panel), else nullopt.
+    std::optional<std::string> takeFinishedBuild();
 
 private:
     void work(PlayRequest request);
     // Runs a program to its end, its output line by line into the pending lines; the exit
     // code, or -1 if it couldn't start (or was stopped).
-    int run(const std::vector<std::string> &args, const std::string &folder);
+    int run(const std::vector<std::string> &args, const std::string &folder, std::string *transcript = nullptr);
     void addLine(LogLevel level, const std::string &text);
-    void addOutput(const char *bytes, size_t n, std::string &partial);
+    void addOutput(const char *bytes, size_t n, std::string &partial, std::string *transcript);
     void join();
 
     std::thread worker_;
@@ -75,6 +81,7 @@ private:
     std::mutex mutex_; // guards the two below
     std::vector<LogLine> pending_;
     SDL_Process *process_ = nullptr; // the build or game running, for Stop
+    std::optional<std::string> finishedBuild_;
 };
 
 // The level a build or game line is shown at: errors (and panics) red, warnings yellow.

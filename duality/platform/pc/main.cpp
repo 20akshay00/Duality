@@ -1,13 +1,15 @@
 // The PC host's entry point.
 //
-//   node_tree.exe [--scene NAME] [--scenes DIR]
+//   node_tree.exe [--scene NAME] [--scenes DIR] [--shapes] [--paused] [--scale N] [--mute]
 //
 // Unlike the DS, the PC reads the scene files themselves (no dlscene step) and
 // keeps watching them (scene_files.h): saving a scene file reloads it while the
 // game runs. It starts in --scene, or the Makefile's START_SCENE, or the only
-// scene there is.
+// scene there is. The last four are debug options (host_options.h), which the editor's
+// Play passes; --mute plays no sound (SDL's dummy audio driver).
 
 #include "duality/app.h"
+#include "duality/platform/pc/host_options.h"
 #include "duality/platform/pc/scene_files.h"
 
 #include <SDL3/SDL.h>
@@ -40,8 +42,17 @@ int main(int argc, char **argv)
             start = argv[++i];
         else if (std::strcmp(argv[i], "--scenes") == 0 && i + 1 < argc)
             dir = argv[++i];
+        else if (std::strcmp(argv[i], "--shapes") == 0)
+            hostOptions().showShapes = true;
+        else if (std::strcmp(argv[i], "--paused") == 0)
+            hostOptions().startPaused = true;
+        else if (std::strcmp(argv[i], "--scale") == 0 && i + 1 < argc)
+            hostOptions().scale = std::atoi(argv[++i]);
+        else if (std::strcmp(argv[i], "--mute") == 0)
+            SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); // before the platform starts SDL's audio
         else
-            fail(std::string("unknown argument '") + argv[i] + "'\nusage: [--scene NAME] [--scenes DIR]");
+            fail(std::string("unknown argument '") + argv[i] +
+                 "'\nusage: [--scene NAME] [--scenes DIR] [--shapes] [--paused] [--scale N] [--mute]");
     }
 
     // Errors in other scenes don't stop the game: they're shown over it until fixed.

@@ -25,6 +25,7 @@
 #include "editor/panels/output_panel.h"
 #include "editor/panels/asset_inspector.h"
 #include "editor/panels/file_system_panel.h"
+#include "editor/panels/problems_panel.h"
 #include "editor/panels/project_settings_window.h"
 #include "editor/project/game_runner.h"
 #include "editor/app/asset_audio.h"
@@ -89,7 +90,10 @@ private:
     PlayRequest playRequest(bool thisScene);
     std::string emulatorPath() const; // the setting, or melonDS.exe beside the duality folder
     void chooseEmulator();            // the OS's file dialog; the answer arrives later (pollDialogs)
+    void chooseExportFolder();        // the OS's folder dialog, then the export (pollDialogs)
     void drawPlayButtons();           // in the menu bar
+    void drawProblems();              // the panel, fed by Play's build and the types update
+    void openProblem(const BuildProblem &problem);
     // Files dragged in from the file manager (SDL's drop events), copied into the project.
     void dropEvent(const SDL_Event &event);
     void importDropped();
@@ -144,6 +148,7 @@ private:
     const SceneDocument *inspectedDoc_ = nullptr;
     uint64_t inspectedSelections_ = 0;
     OutputPanel outputPanel_;
+    ProblemsPanel problemsPanel_;
 
     // The canvas (editor/canvas): the active scene in the engine, and its assets.
     std::string engineFolder_;
@@ -167,7 +172,8 @@ private:
 
     GameRunner runner_;
     std::optional<PlayRequest> pendingPlay_; // waits for a types update (one build at a time)
-    std::optional<std::string> chosenEmulator_; // guarded by dialogMutex_
+    std::optional<std::string> chosenEmulator_;     // guarded by dialogMutex_
+    std::optional<std::string> chosenExportFolder_; // guarded by dialogMutex_
 
     // A drop from the file manager: its files, and where on the window it ended.
     std::vector<std::string> droppedFiles_;
