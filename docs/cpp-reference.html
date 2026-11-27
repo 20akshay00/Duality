@@ -506,7 +506,7 @@ std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator
 #pragma GCC diagnostic pop`,
     where: ["duality/platform/pc/display_emulator.cpp"] },
   { name: "Raw string literals R\"(...)\"", since: "C++11", cat: "Types and syntax",
-    summary: "A string in which backslashes and quotes are ordinary characters, ending at )\". Handy for embedding JSON in tests without escaping every quote.",
+    summary: "A string in which backslashes and quotes are ordinary characters, ending at )\". Handy for embedding JSON in tests without escaping every quote. When the text itself contains )\" (JSON such as \"args\": \"(Area2D&)\"), a delimiter of your choosing goes between the quote and the parenthesis: R\"json( ... )json\" ends only at )json\".",
     julia: "Like raw\"...\" strings.",
     code: `const char *DEMO = R"({ "nodes": [ { "name": "r", "type": "Node" } ] })";`,
     where: ["tests/tools/test_converter.cpp"] },

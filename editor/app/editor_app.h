@@ -26,6 +26,7 @@
 #include "editor/panels/asset_inspector.h"
 #include "editor/panels/file_system_panel.h"
 #include "editor/panels/problems_panel.h"
+#include "editor/panels/signals_panel.h"
 #include "editor/panels/project_settings_window.h"
 #include "editor/project/game_runner.h"
 #include "editor/app/asset_audio.h"
@@ -149,6 +150,7 @@ private:
     uint64_t inspectedSelections_ = 0;
     OutputPanel outputPanel_;
     ProblemsPanel problemsPanel_;
+    SignalsPanel signalsPanel_;
 
     // The canvas (editor/canvas): the active scene in the engine, and its assets.
     std::string engineFolder_;

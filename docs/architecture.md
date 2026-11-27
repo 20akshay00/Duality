@@ -558,6 +558,11 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       Windows), which can leave a half-written object file that make rebuilds next time. A save
       of a source file during Play's build waits to update the game's types until it ends.
       Quitting the editor ends a game it started.
+    - The Signals panel connects a scene's own nodes only (not nodes inside an instance; connect
+      those in the instance's scene). Connect by choosing the target in a list, not by dragging
+      onto the tree. A new method is a stub to paste: the editor doesn't edit source files, as
+      the plan recommends. "code" opens the target class at its declaration, not at the method
+      (the registry has no method lines).
     - The Source tab is read-only (Copy takes the text); there is no find in it yet.
     - At UI scales whose display scale isn't whole (125 % on a 175 % display), icons are drawn
       at the nearest whole pixel multiple, so they are a little small or large next to the text.
@@ -576,6 +581,17 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       icon.
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.
+- **Step 3f, part 3: the Signals panel (2026-11-28):** section 5.7 of the plan, a tab beside the
+  Inspector as Godot's Node dock (`editor/panels/signals_panel`). For the selected node: each
+  signal of its type and bases, with its arguments, and under it its connections in this scene
+  (target and method; **x** disconnects, **code** opens the target class's file); then
+  **Incoming**, the connections that call its methods. **Connect** opens a dialog: the target
+  node (any node of the scene, indented as the tree; the root by default), then a method of the
+  target's type whose arguments are exactly the signal's (as the converter requires), or a new
+  name (`on` + the signal by default), with a stub to copy and a button to open the class's
+  file. Connect and Disconnect are scene commands (`editor/document/connect_signal_command`,
+  `disconnect_signal_command`), so they undo; the model is `editor/project/signal_connections`
+  (tested). An instance's type is its scene root's, as for the inspector.
 - **Step 3h, part 2: Problems, debug options, export (2026-11-28):**
   - **Problems** (`editor/panels/problems_panel`, a tab beside Output; the parser
     `editor/project/build_problems`, tested): the errors and warnings of Play's last build and of
