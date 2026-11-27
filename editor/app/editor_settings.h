@@ -65,7 +65,7 @@ private:
     std::string emulator_;
     bool playOnDs_ = false;
     PlayOptions playOptions_;
-    float uiScale_ = 1.25f;
+    float uiScale_ = 1.1f;
     float layoutScale_ = 0;
     int layoutVersion_ = 0;
 };

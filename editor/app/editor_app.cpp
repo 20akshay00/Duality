@@ -970,7 +970,8 @@ void EditorApp::drawPlayButtons()
     const GameRunner::State state = runner_.state();
     const bool busy = state != GameRunner::State::Idle || pendingPlay_.has_value();
     const char *targetName = settings_.playOnDs() ? "melonDS" : "PC host";
-    const float comboWidth = ImGui::CalcTextSize("PC host").x + ImGui::GetFrameHeight() + style.FramePadding.x * 2;
+    const float arrow = std::round(ImGui::GetFontSize() * 0.45f); // a small chevron, not a square button
+    const float comboWidth = ImGui::CalcTextSize("PC host").x + arrow + style.FramePadding.x * 3;
     const float width = 3 * (s + style.ItemSpacing.x) + comboWidth;
     ImGui::SetCursorPosX(std::round((ImGui::GetWindowWidth() - width) / 2));
 
@@ -994,8 +995,30 @@ void EditorApp::drawPlayButtons()
     button("##playScene", "play_scene", "play.scene", monitor_style::MUTED);
     button("##stop", "stop", "play.stop", busy ? monitor_style::ERR : monitor_style::MUTED);
 
-    ImGui::SetNextItemWidth(comboWidth);
-    if (ImGui::BeginCombo("##target", targetName, ImGuiComboFlags_HeightLarge))
+    // The target: its name and a small chevron; a click opens the choices.
+    {
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        const float h = ImGui::GetFrameHeight();
+        if (ImGui::InvisibleButton("##targetButton", {comboWidth, h}))
+            ImGui::OpenPopup("##target");
+        const bool hovered = ImGui::IsItemHovered();
+        ImDrawList *draw = ImGui::GetWindowDrawList();
+        if (hovered || ImGui::IsPopupOpen("##target"))
+            draw->AddRectFilled(at, {at.x + comboWidth, at.y + h}, ImGui::GetColorU32(ImGuiCol_HeaderHovered),
+                                style.FrameRounding);
+        draw->AddText({at.x + style.FramePadding.x, at.y + style.FramePadding.y}, ImGui::GetColorU32(ImGuiCol_Text),
+                      targetName);
+        // A chevron: two strokes, centred on the text's middle.
+        const float cx = at.x + comboWidth - style.FramePadding.x - arrow / 2, cy = at.y + h / 2;
+        const ImU32 ink = hovered ? monitor_style::BOTTOM : monitor_style::MUTED;
+        const float t = std::max(1.0f, std::round(ImGui::GetStyle().FontScaleDpi * 1.5f));
+        draw->AddLine({cx - arrow / 2, cy - arrow / 4}, {cx, cy + arrow / 4}, ink, t);
+        draw->AddLine({cx, cy + arrow / 4}, {cx + arrow / 2, cy - arrow / 4}, ink, t);
+        ImGui::SetNextWindowPos({at.x, at.y + h});
+    }
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+        editor_tooltip::text("Where Play runs the game.\nmelonDS: %s", emulatorPath().c_str());
+    if (ImGui::BeginPopup("##target"))
     {
         if (ImGui::Selectable("PC host", !settings_.playOnDs()))
             commands_.run("play.onPc");
@@ -1019,10 +1042,8 @@ void EditorApp::drawPlayButtons()
             settings_.setPlayOptions(o);
             settings_.save();
         }
-        ImGui::EndCombo();
+        ImGui::EndPopup();
     }
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-        editor_tooltip::text("Where Play runs the game.\nmelonDS: %s", emulatorPath().c_str());
     if (state == GameRunner::State::Building || pendingPlay_)
     {
         ImGui::SameLine();
@@ -1283,7 +1304,7 @@ void EditorApp::drawMenus()
         commands_.menuItem("view.resetLayout");
         if (ImGui::BeginMenu("UI scale"))
         {
-            for (int percent : {100, 125, 150, 175, 200})
+            for (int percent : {80, 90, 100, 110, 120, 125, 135, 150, 175, 200})
             {
                 const float f = percent / 100.0f;
                 const std::string label = std::to_string(percent) + " %";

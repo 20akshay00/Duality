@@ -141,24 +141,37 @@ std::optional<OrderedJson> PropertyEditor::number(const CatalogMember &m, const 
     return std::nullopt;
 }
 
+// x above y, each with its letter in Godot's axis colours (x red, y green).
 std::optional<OrderedJson> PropertyEditor::vector(const OrderedJson &value)
 {
-    const ImGuiID id = ImGui::GetID("##v");
-    const OrderedJson shown = pending_.count(id) ? pending_[id] : value;
-    float v[2] = {0, 0};
-    if (shown.is_array() && shown.size() == 2)
-        v[0] = float(asDouble(shown[0])), v[1] = float(asDouble(shown[1]));
-    if (ImGui::DragFloat2("##v", v, 0.25f, 0, 0, "%.2f"))
-        pending_[id] = OrderedJson::array({fx12Value(v[0]), fx12Value(v[1])});
-    if (!ImGui::IsItemActive() && !ImGui::IsItemDeactivatedAfterEdit())
-        pending_.erase(id); // let go without a change
-    if (ImGui::IsItemDeactivatedAfterEdit() && pending_.count(id))
+    double v[2] = {0, 0};
+    if (value.is_array() && value.size() == 2)
+        v[0] = asDouble(value[0]), v[1] = asDouble(value[1]);
+    std::optional<OrderedJson> out;
+    static const ImU32 AXIS[2] = {IM_COL32(0xF0, 0x5F, 0x5F, 0xFF), IM_COL32(0x79, 0xD6, 0x8C, 0xFF)};
+    for (int i = 0; i < 2; i++)
     {
-        OrderedJson out = pending_[id];
-        pending_.erase(id);
-        return out;
+        ImGui::PushID(i);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(AXIS[i]), i == 0 ? "x" : "y");
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(-1);
+        const ImGuiID id = ImGui::GetID("##c");
+        float f = float(pending_.count(id) ? asDouble(pending_[id]) : v[i]);
+        if (ImGui::DragFloat("##c", &f, 0.25f, 0, 0, "%.2f"))
+            pending_[id] = fx12Value(f);
+        if (!ImGui::IsItemActive() && !ImGui::IsItemDeactivatedAfterEdit())
+            pending_.erase(id); // let go without a change
+        if (ImGui::IsItemDeactivatedAfterEdit() && pending_.count(id))
+        {
+            OrderedJson both = OrderedJson::array({fx12Value(v[0]), fx12Value(v[1])});
+            both[size_t(i)] = pending_[id];
+            pending_.erase(id);
+            out = both;
+        }
+        ImGui::PopID();
     }
-    return std::nullopt;
+    return out;
 }
 
 std::optional<OrderedJson> PropertyEditor::text(const OrderedJson &value, bool multiline)
@@ -167,14 +180,23 @@ std::optional<OrderedJson> PropertyEditor::text(const OrderedJson &value, bool m
     if (ImGui::GetActiveID() != id)
         texts_[id] = value.is_string() ? value.get<std::string>() : "";
     std::string &s = texts_[id];
-    if (multiline)
+    // A box that wraps, as tall as its text (1 to 6 lines; it scrolls beyond). Enter ends
+    // the edit; a new line is Ctrl+Enter (always Enter in a @multiline one, as Label text).
+    const float wrapWidth = ImGui::GetContentRegionAvail().x - 2 * ImGui::GetStyle().FramePadding.x;
+    const float textHeight = ImGui::CalcTextSize(s.empty() ? " " : s.c_str(), nullptr, false, std::max(wrapWidth, 1.0f)).y;
+    const float lines = std::clamp(std::round(textHeight / ImGui::GetTextLineHeight()), multiline ? 2.0f : 1.0f, 6.0f);
+    const float height = lines * ImGui::GetTextLineHeight() + 2 * ImGui::GetStyle().FramePadding.y;
+    s.reserve(s.size() + 64);
+    ImGuiInputTextFlags flags = ImGuiInputTextFlags_CallbackResize | ImGuiInputTextFlags_WordWrap;
+    if (!multiline)
+        flags |= ImGuiInputTextFlags_CtrlEnterForNewLine | ImGuiInputTextFlags_EnterReturnsTrue;
+    const bool enter = ImGui::InputTextMultiline("##v", s.data(), s.capacity() + 1, {-1, height}, flags,
+                                                 text_input_detail::resize, &s);
+    if (enter && !multiline)
     {
-        s.reserve(s.size() + 64);
-        ImGui::InputTextMultiline("##v", s.data(), s.capacity() + 1, {-1, ImGui::GetTextLineHeight() * 4},
-                                  ImGuiInputTextFlags_CallbackResize, text_input_detail::resize, &s);
+        ImGui::ClearActiveID(); // Enter: done, as a one-line field
+        return OrderedJson(s);
     }
-    else
-        textInput("##v", s);
     if (ImGui::IsItemDeactivatedAfterEdit())
         return OrderedJson(s);
     return std::nullopt;
@@ -186,13 +208,26 @@ std::optional<OrderedJson> PropertyEditor::colour(const OrderedJson &value)
     if (value.is_string())
         parseColor(value.get<std::string>(), rgb);
     auto channel = [&](int shift) { return float((rgb >> shift) & 31) / 31.0f; };
+    // While the colour is the one this field last wrote, show the unrounded one the picker
+    // made (else its hue and saturation, worked out from the rounded colour, jump).
+    const ImGuiID id = ImGui::GetID("##v");
+    auto edited = colours_.find(id);
+    if (edited != colours_.end() && edited->second.rounded != rgb)
+    {
+        colours_.erase(edited); // changed elsewhere (undo, another field)
+        edited = colours_.end();
+    }
     float c[3] = {channel(0), channel(5), channel(10)};
+    if (edited != colours_.end())
+        std::copy(edited->second.rgb, edited->second.rgb + 3, c);
     if (ImGui::ColorEdit3("##v", c, ImGuiColorEditFlags_DisplayHex))
     {
         // To the DS's 15-bit colour, then back to the text a scene file uses. Written at
         // once: the picker is a popup, which the field's "done editing" doesn't follow.
         auto five = [](float f) { return uint16_t(std::lround(std::clamp(f, 0.0f, 1.0f) * 31.0f)); };
-        const OrderedJson out = colorText(uint16_t(five(c[0]) | five(c[1]) << 5 | five(c[2]) << 10));
+        const uint16_t rounded = uint16_t(five(c[0]) | five(c[1]) << 5 | five(c[2]) << 10);
+        colours_[id] = EditedColour{{c[0], c[1], c[2]}, rounded};
+        const OrderedJson out = colorText(rounded);
         if (out != value)
             return out;
     }

@@ -54,5 +54,13 @@ private:
     // A drag or text edit in progress: its value until the field lets go.
     std::map<ImGuiID, OrderedJson> pending_;
     std::map<ImGuiID, std::string> texts_;
+    // A colour being edited, unrounded (the DS keeps 5 bits a channel): the picker's HSV
+    // sliders work from this, not from the rounded colour, so they don't jump.
+    struct EditedColour
+    {
+        float rgb[3];
+        uint16_t rounded; // what it was written as
+    };
+    std::map<ImGuiID, EditedColour> colours_;
     std::string filter_; // a name list's search
 };
