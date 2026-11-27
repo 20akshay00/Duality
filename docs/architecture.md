@@ -542,12 +542,19 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       imported file that clashes with a different one gets "_2" rather than replacing it (no
       re-import of a changed file yet). A map's references that leave its folder aren't copied
       (Output says which), and its other references keep their names, unsanitised.
+    - Project Settings reads project.json and input.json when it opens, so a change made in a text
+      editor while it is open is overwritten by its next save. Comments inside a file's braces are
+      lost when it saves (those before the opening brace are kept). Renaming an action doesn't
+      rename it in game code, and the editor doesn't check that the actions code asks for exist
+      (the game panics at run time with the list). Not yet as the plan has them: the icon has no
+      preview at DS size; there is no DSi setting (the engine's flag is deferred); buttons are
+      toggled, not captured by pressing one; and these edits have no undo history.
     - The Source tab is read-only (Copy takes the text); there is no find in it yet.
     - At UI scales whose display scale isn't whole (125 % on a 175 % display), icons are drawn
       at the nearest whole pixel multiple, so they are a little small or large next to the text.
   - *Not built yet (editor-plan.md lists them as v1):*
     - the built-in docs (a Docs panel: every node type, its place in the tree, its properties);
-    - the input map editor and project settings (3g part 3); the Run buttons (step 3h);
+    - the Run buttons (step 3h);
     - change a node's type by hand (Attach script changes it to the new class);
     - placing the editor and VS Code side by side;
     - copy and paste nodes;
@@ -560,6 +567,17 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       icon.
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.
+- **Step 3g, part 3b: Project Settings (2026-11-28):** Project > Project settings, as Godot's
+  (`editor/panels/project_settings_window`), three tabs: **General** (project.json: name, title,
+  subtitle, author, start scene from the scenes and maps, icon), **Collision layers** (names of
+  bits 1 to 32, value shown), **Input map** (input.json: each action with a toggle per DS button;
+  add, rename, remove; the built-in `ui_*` actions listed with their default buttons, rebound by
+  toggling, Reset back to the default, which removes the entry). Saved as edited, as Godot does
+  (a field when left, a button at once); a value the build would refuse isn't saved, its problem
+  shown. The files are data in `duality/tools/`: `project_file` gained `checkProjectFile` and
+  `writeProjectFile`, and the new `input_map_file` reads and writes input.json for both the
+  editor and the build's converter (`input_converter` now uses it; tested, including that the
+  built-in actions match the engine's). Comments before a file's opening brace are kept.
 - **Step 3g, part 3a: files dropped from the file manager (2026-11-27):** drag files or folders
   from Explorer onto the editor and they are copied where the build reads them
   (`editor/project/file_import`, tested): art to `art/`, effects to `sounds/`, modules to

@@ -53,3 +53,19 @@ void EditorProject::rescan()
     }
     std::sort(scenes_.begin(), scenes_.end());
 }
+
+bool EditorProject::reloadSettings(std::string &error)
+{
+    std::ifstream in(utf8Path(folder_ + "/project.json"), std::ios::binary);
+    std::stringstream text;
+    text << in.rdbuf();
+    ProjectFile settings;
+    std::vector<std::string> errors;
+    if (!in || !readProjectFile(text.str(), settings, errors))
+    {
+        error = folder_ + "/project.json: " + (errors.empty() ? std::string("can't be read") : errors.front());
+        return false;
+    }
+    settings_ = settings;
+    return true;
+}

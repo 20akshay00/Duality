@@ -12,7 +12,8 @@
 //       "collisionLayers": ["world", "player", "coins"]  // optional: names of layer bits 1, 2, ... (at most 32)
 //     }
 //
-// Comments are allowed. A variable set on make's command line still wins
+// Comments are allowed; those before the opening brace are kept when the editor writes
+// the file (writeProjectFile). A variable set on make's command line still wins
 // (`build START_SCENE=level3`), as before.
 
 #pragma once
@@ -24,12 +25,20 @@ struct ProjectFile
 {
     std::string name, title, subtitle, author, startScene, icon;
     std::vector<std::string> collisionLayers; // [0] names bit 1 (value 1), [1] bit 2 (value 2), ...
+    std::string leadingComment;               // the text before '{', kept as written ("" for none)
 };
 
 constexpr int MAX_COLLISION_LAYERS = 32;
 
 // Reads project.json's text. False, with every problem in `errors`, if it isn't valid.
 bool readProjectFile(const std::string &text, ProjectFile &out, std::vector<std::string> &errors);
+
+// The problems with settings (as readProjectFile reports them), for the editor's fields.
+void checkProjectFile(const ProjectFile &project, std::vector<std::string> &errors);
+
+// project.json's text: the leading comment, then the settings in the order above, the
+// empty optional ones left out (and unnamed collision layers at the end).
+std::string writeProjectFile(const ProjectFile &project);
 
 // The settings as Makefile assignments (`NAME := ...`), escaped for make. They
 // replace what a Makefile set before; the command line still wins over them.

@@ -1,0 +1,440 @@
+#include "editor/panels/project_settings_window.h"
+
+#include "editor/app/editor_tooltip.h"
+#include "editor/app/text_input.h"
+#include "editor/document/utf8_path.h"
+#include "duality/platform/pc/monitor/monitor_style.h"
+#include "imgui_internal.h" // GetActiveID: a name field being typed in keeps its text
+
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <optional>
+#include <sstream>
+
+namespace {
+
+ImVec4 colour(ImU32 c) { return ImGui::ColorConvertU32ToFloat4(c); }
+
+// The file's text, or nullopt if there is no such file.
+std::optional<std::string> readText(const std::string &path)
+{
+    std::ifstream in(utf8Path(path), std::ios::binary);
+    if (!in)
+        return std::nullopt;
+    std::stringstream text;
+    text << in.rdbuf();
+    return text.str();
+}
+
+bool writeText(const std::string &path, const std::string &text)
+{
+    std::ofstream out(utf8Path(path), std::ios::binary);
+    out << text;
+    return bool(out);
+}
+
+// A label column cell with its explanation as a tooltip.
+void label(const char *text, const char *help)
+{
+    ImGui::TableNextRow();
+    ImGui::TableNextColumn();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(text);
+    if (help && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+        editor_tooltip::text("%s", help);
+    ImGui::TableNextColumn();
+    ImGui::SetNextItemWidth(-1);
+}
+
+// A text field that reports a change when it is left or Enter is pressed.
+bool field(const char *id, std::string &text, const char *hint = nullptr)
+{
+    textInput(id, text, 0, hint);
+    return ImGui::IsItemDeactivatedAfterEdit();
+}
+
+const InputActionBinding *builtIn(const std::string &name)
+{
+    for (const InputActionBinding &b : builtInInputActions())
+        if (b.name == name)
+            return &b;
+    return nullptr;
+}
+
+void problems(const std::vector<std::string> &lines)
+{
+    for (const std::string &l : lines)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, colour(monitor_style::ERR));
+        ImGui::TextWrapped("%s", l.c_str());
+        ImGui::PopStyleColor();
+    }
+}
+
+} // namespace
+
+void ProjectSettingsWindow::open(const std::string &projectFolder)
+{
+    open_ = true;
+    folder_ = projectFolder;
+    projectError_.clear();
+    inputError_.clear();
+    actionProblem_.clear();
+    newAction_.clear();
+
+    std::vector<std::string> errors;
+    const std::optional<std::string> projectText = readText(folder_ + "/project.json");
+    if (!projectText || !readProjectFile(*projectText, project_, errors))
+        projectError_ = "project.json: " + (projectText ? errors.front() : std::string("can't be read"));
+    project_.collisionLayers.resize(MAX_COLLISION_LAYERS);
+    savedProject_ = project_;
+
+    errors.clear();
+    input_ = InputMapFile{};
+    if (const std::optional<std::string> inputText = readText(folder_ + "/input.json"))
+        if (!readInputMapFile(*inputText, input_, errors))
+            inputError_ = "input.json: " + errors.front();
+    actionNames_.clear();
+    ImGui::SetWindowFocus("Project Settings");
+}
+
+bool ProjectSettingsWindow::draw(const std::vector<std::string> &sceneNames, OutputLog &log)
+{
+    if (!open_)
+        return false;
+    const ImGuiViewport *vp = ImGui::GetMainViewport();
+    const float font = ImGui::GetFontSize();
+    ImGui::SetNextWindowSize({std::min(font * 52, vp->WorkSize.x * 0.9f), std::min(font * 36, vp->WorkSize.y * 0.8f)},
+                             ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowPos({vp->WorkPos.x + vp->WorkSize.x * 0.5f, vp->WorkPos.y + vp->WorkSize.y * 0.5f},
+                            ImGuiCond_FirstUseEver, {0.5f, 0.5f});
+    bool saved = false;
+    if (ImGui::Begin("Project Settings", &open_, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoDocking))
+    {
+        if (ImGui::BeginTabBar("##tabs"))
+        {
+            if (ImGui::BeginTabItem("General"))
+            {
+                saved |= drawGeneral(sceneNames, log);
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Collision layers"))
+            {
+                saved |= drawCollisionLayers(log);
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Input map"))
+            {
+                drawInputMap(log);
+                ImGui::EndTabItem();
+            }
+            ImGui::EndTabBar();
+        }
+    }
+    ImGui::End();
+    return saved;
+}
+
+// --- General -------------------------------------------------------------------------------------
+
+bool ProjectSettingsWindow::drawGeneral(const std::vector<std::string> &sceneNames, OutputLog &log)
+{
+    if (!projectError_.empty())
+    {
+        problems({projectError_, "Fix it in a text editor, then open this window again."});
+        return false;
+    }
+    bool changed = false;
+    if (ImGui::BeginTable("##general", 2, ImGuiTableFlags_SizingStretchProp))
+    {
+        ImGui::TableSetupColumn("label", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch);
+        label("Name", "The ROM's file name (NAME.nds) and the save folder's.\nLower-case letters, digits, '_' and '-'.\n"
+                      "Saves made under the old name stay in the old folder.");
+        changed |= field("##name", project_.name);
+        label("Title", "The first line in the DS menu.");
+        changed |= field("##title", project_.title);
+        label("Subtitle", "The DS menu's second line (optional).");
+        changed |= field("##subtitle", project_.subtitle, "optional");
+        label("Author", "The DS menu's last line (optional).");
+        changed |= field("##author", project_.author, "optional");
+        label("Start scene", "The scene the game starts in. `run SCENE` and `build START_SCENE=...` start in another.");
+        const std::string shown = project_.startScene.empty() ? "(the only scene)" : project_.startScene;
+        if (ImGui::BeginCombo("##start", shown.c_str()))
+        {
+            if (sceneNames.size() <= 1 && ImGui::Selectable("(the only scene)", project_.startScene.empty()))
+            {
+                project_.startScene.clear();
+                changed = true;
+            }
+            for (const std::string &s : sceneNames)
+                if (ImGui::Selectable(s.c_str(), s == project_.startScene))
+                {
+                    project_.startScene = s;
+                    changed = true;
+                }
+            ImGui::EndCombo();
+        }
+        label("Icon", "The DS menu's icon: a 32 x 32 BMP of at most 16 colours, its path from the project folder.\n"
+                      "Empty: duality's.");
+        changed |= field("##icon", project_.icon, "duality's");
+        ImGui::EndTable();
+    }
+    std::vector<std::string> errors;
+    checkProjectFile(project_, errors);
+    if (!project_.icon.empty() && !std::filesystem::exists(utf8Path(folder_ + "/" + project_.icon)))
+        errors.push_back("there is no " + project_.icon + " in the project folder");
+    if (!errors.empty())
+    {
+        ImGui::Spacing();
+        problems(errors);
+        ImGui::TextDisabled("Not saved until fixed.");
+        return false;
+    }
+    return changed && saveProject(log);
+}
+
+// --- Collision layers ----------------------------------------------------------------------------
+
+bool ProjectSettingsWindow::drawCollisionLayers(OutputLog &log)
+{
+    if (!projectError_.empty())
+    {
+        problems({projectError_});
+        return false;
+    }
+    ImGui::TextWrapped("Names for the bits of a collision object's layer and mask. The inspector shows them; game code "
+                       "uses the bits.");
+    ImGui::Spacing();
+    bool changed = false;
+    if (ImGui::BeginTable("##layers", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_BordersInnerV,
+                          ImGui::GetContentRegionAvail()))
+    {
+        ImGui::TableSetupScrollFreeze(0, 1);
+        ImGui::TableSetupColumn("Layer", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableHeadersRow();
+        for (int i = 0; i < MAX_COLLISION_LAYERS; ++i)
+        {
+            ImGui::PushID(i);
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::AlignTextToFramePadding();
+            ImGui::Text("%d", i + 1);
+            ImGui::TableNextColumn();
+            ImGui::TextDisabled("%u", 1u << i);
+            ImGui::TableNextColumn();
+            ImGui::SetNextItemWidth(-1);
+            changed |= field("##name", project_.collisionLayers[size_t(i)], "unnamed");
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+    }
+    std::vector<std::string> errors;
+    checkProjectFile(project_, errors);
+    return changed && errors.empty() && saveProject(log);
+}
+
+bool ProjectSettingsWindow::saveProject(OutputLog &log)
+{
+    const std::string path = folder_ + "/project.json";
+    if (!writeText(path, writeProjectFile(project_)))
+    {
+        log.error("Couldn't write " + path);
+        return false;
+    }
+    if (project_.name != savedProject_.name)
+        log.info("The ROM is now " + project_.name + ".nds (from the next build)");
+    savedProject_ = project_;
+    log.info("Saved project.json");
+    return true;
+}
+
+// --- Input map -----------------------------------------------------------------------------------
+
+bool ProjectSettingsWindow::drawButtonToggles(std::vector<std::string> &buttons, bool canEmpty)
+{
+    bool changed = false;
+    const ImVec4 lit = ImGui::GetStyleColorVec4(ImGuiCol_Header);
+    for (const std::string &b : inputButtonNames())
+    {
+        const auto at = std::find(buttons.begin(), buttons.end(), b);
+        const bool bound = at != buttons.end();
+        if (bound)
+        {
+            ImGui::PushStyleColor(ImGuiCol_Button, lit);
+            ImGui::PushStyleColor(ImGuiCol_Text, colour(monitor_style::INK));
+        }
+        else
+            ImGui::PushStyleColor(ImGuiCol_Text, colour(monitor_style::FAINT));
+        if (ImGui::SmallButton(b.c_str()))
+        {
+            if (!bound)
+            {
+                // Kept in the button order, as the file lists them.
+                buttons.push_back(b);
+                const std::vector<std::string> &order = inputButtonNames();
+                std::sort(buttons.begin(), buttons.end(), [&](const std::string &x, const std::string &y) {
+                    return std::find(order.begin(), order.end(), x) < std::find(order.begin(), order.end(), y);
+                });
+                changed = true;
+            }
+            else if (canEmpty || buttons.size() > 1)
+            {
+                buttons.erase(at);
+                changed = true;
+            }
+        }
+        ImGui::PopStyleColor(bound ? 2 : 1);
+        if (bound && !canEmpty && buttons.size() == 1 && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+            editor_tooltip::text("An action needs a button: bind another first.");
+        ImGui::SameLine(0, std::round(2 * ImGui::GetStyle().FontScaleDpi));
+    }
+    ImGui::NewLine();
+    return changed;
+}
+
+void ProjectSettingsWindow::drawInputMap(OutputLog &log)
+{
+    if (!inputError_.empty())
+    {
+        problems({inputError_, "Fix it in a text editor, then open this window again."});
+        return;
+    }
+    ImGui::TextWrapped("Game code asks for actions by name (input::pressed(\"jump\")); here each gets its buttons. "
+                       "Renaming an action doesn't change the code that names it.");
+    ImGui::Spacing();
+
+    bool changed = false;
+    int remove = -1;
+    actionNames_.resize(input_.actions.size());
+    const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingFixedFit;
+    if (ImGui::BeginTable("##actions", 3, flags))
+    {
+        ImGui::TableSetupColumn("Action", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 9);
+        ImGui::TableSetupColumn("Buttons", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("##remove", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableHeadersRow();
+        for (size_t i = 0; i < input_.actions.size(); ++i)
+        {
+            InputActionBinding &a = input_.actions[i];
+            if (builtIn(a.name))
+                continue; // with the built-in ones below
+            ImGui::PushID(int(i));
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::SetNextItemWidth(-1);
+            if (ImGui::GetActiveID() != ImGui::GetID("##name"))
+                actionNames_[i] = a.name;
+            if (field("##name", actionNames_[i]) && actionNames_[i] != a.name)
+            {
+                std::string problem = inputActionNameProblem(input_, actionNames_[i], int(i));
+                if (problem.empty() && builtIn(actionNames_[i]))
+                    problem = actionNames_[i] + " is built in: change its buttons below";
+                actionProblem_ = problem;
+                if (problem.empty())
+                {
+                    a.name = actionNames_[i];
+                    changed = true;
+                }
+            }
+            ImGui::TableNextColumn();
+            changed |= drawButtonToggles(a.buttons, true);
+            if (a.buttons.empty())
+            {
+                ImGui::SameLine();
+                ImGui::TextColored(colour(monitor_style::WARN), "no buttons: not saved");
+            }
+            ImGui::TableNextColumn();
+            if (ImGui::SmallButton("Remove"))
+                remove = int(i);
+            ImGui::PopID();
+        }
+
+        // The built-in actions: their default buttons, or the game's (an entry in input.json).
+        for (const InputActionBinding &b : builtInInputActions())
+        {
+            ImGui::PushID(b.name.c_str());
+            auto it = std::find_if(input_.actions.begin(), input_.actions.end(),
+                                   [&](const InputActionBinding &a) { return a.name == b.name; });
+            const bool rebound = it != input_.actions.end();
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextColored(colour(monitor_style::MUTED), "%s", b.name.c_str());
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+                editor_tooltip::text("Built in: menus (Button, Control) use it.");
+            ImGui::TableNextColumn();
+            std::vector<std::string> buttons = rebound ? it->buttons : b.buttons;
+            if (drawButtonToggles(buttons, false))
+            {
+                if (buttons == b.buttons && rebound)
+                    input_.actions.erase(it); // back to the default: no entry needed
+                else if (rebound)
+                    it->buttons = buttons;
+                else
+                    input_.actions.push_back({b.name, buttons});
+                changed = true;
+            }
+            ImGui::TableNextColumn();
+            if (rebound && ImGui::SmallButton("Reset"))
+            {
+                input_.actions.erase(std::find_if(input_.actions.begin(), input_.actions.end(),
+                                                  [&](const InputActionBinding &a) { return a.name == b.name; }));
+                changed = true;
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+    }
+    if (remove >= 0)
+    {
+        input_.actions.erase(input_.actions.begin() + remove);
+        actionNames_.clear();
+        changed = true;
+    }
+
+    ImGui::Spacing();
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 9);
+    const bool enter = textInput("##new", newAction_, ImGuiInputTextFlags_EnterReturnsTrue, "new action");
+    ImGui::SameLine();
+    if ((ImGui::Button("Add") || enter) && !newAction_.empty())
+    {
+        actionProblem_ = inputActionNameProblem(input_, newAction_);
+        if (actionProblem_.empty() && builtIn(newAction_))
+            actionProblem_ = newAction_ + " is built in: change its buttons above";
+        if (actionProblem_.empty())
+        {
+            input_.actions.push_back({newAction_, {}});
+            newAction_.clear();
+        }
+    }
+    if (!actionProblem_.empty())
+        problems({actionProblem_});
+    if (changed)
+        saveInput(log);
+}
+
+void ProjectSettingsWindow::saveInput(OutputLog &log)
+{
+    // Actions without buttons stay in the window until they get one (the file can't hold them).
+    InputMapFile file = input_;
+    std::erase_if(file.actions, [](const InputActionBinding &a) { return a.buttons.empty(); });
+    const std::string path = folder_ + "/input.json";
+    if (file.actions.empty() && !std::filesystem::exists(utf8Path(path)))
+        return; // nothing to bind, no file to change
+    std::vector<std::string> errors;
+    InputMapFile check;
+    if (!readInputMapFile(writeInputMapFile(file), check, errors))
+    {
+        actionProblem_ = errors.front(); // too many actions
+        return;
+    }
+    if (!writeText(path, writeInputMapFile(file)))
+        log.error("Couldn't write " + path);
+    else
+        log.info("Saved input.json (the game gets it at its next build)");
+}

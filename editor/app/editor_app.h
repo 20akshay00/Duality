@@ -25,6 +25,7 @@
 #include "editor/panels/output_panel.h"
 #include "editor/panels/asset_inspector.h"
 #include "editor/panels/file_system_panel.h"
+#include "editor/panels/project_settings_window.h"
 #include "editor/app/asset_audio.h"
 #include "editor/panels/scene_tree_panel.h"
 #include "editor/project/editor_project.h"
@@ -127,6 +128,7 @@ private:
     InspectorPanel inspector_;
     RegistryRefresh registry_;
     FileSystemPanel fileSystem_;
+    ProjectSettingsWindow projectSettings_;
     AssetInspector assetInspector_;
     AssetAudio assetAudio_;
     // The inspector shows the file selected in the FileSystem panel, until a node is selected

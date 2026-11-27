@@ -262,6 +262,8 @@ void EditorApp::registerCommands()
     commands_.add({"view.commandPalette", "Command palette", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_P, true,
                    [this] { palette_.open(); }, {}});
     commands_.add({"view.resetLayout", "Reset panel layout", ImGuiKey_None, false, [this] { resetLayout_ = true; }, {}});
+    commands_.add({"project.settings", "Project settings...", ImGuiKey_None, false,
+                   [this] { projectSettings_.open(project_.folder()); }, [this] { return project_.isOpen(); }});
     commands_.add({"project.rescan", "Rescan the project's scenes", ImGuiKey_None, false,
                    [this] {
                        project_.rescan();
@@ -863,6 +865,20 @@ void EditorApp::frame()
     if (fileSystem_.takeClicked())
         inspectFile_ = true;
     outputPanel_.draw(log_);
+    if (project_.isOpen())
+    {
+        std::vector<std::string> startScenes = project_.sceneNames();
+        for (const std::string &m : assets_.mapSceneNames())
+            startScenes.push_back(m);
+        std::sort(startScenes.begin(), startScenes.end());
+        if (projectSettings_.draw(startScenes, log_))
+        {
+            std::string error;
+            if (!project_.reloadSettings(error))
+                log_.error(error);
+            refreshChoices(); // the collision layers' names
+        }
+    }
     syncPreview();
     drawSceneTabs(central ? central->ID : dockspace);
     canvasTextures_->endFrame();
@@ -991,6 +1007,7 @@ void EditorApp::drawMenus()
     }
     if (ImGui::BeginMenu("Project"))
     {
+        commands_.menuItem("project.settings");
         commands_.menuItem("project.rescan");
         ImGui::EndMenu();
     }

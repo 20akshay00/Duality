@@ -3,6 +3,7 @@
 #include "third_party/nlohmann/json.hpp"
 
 #include <algorithm>
+#include <cctype>
 
 namespace {
 
@@ -79,13 +80,18 @@ bool readProjectFile(const std::string &text, ProjectFile &out, std::vector<std:
     text_("author", out.author, false);
     text_("startScene", out.startScene, false);
     text_("icon", out.icon, false);
-    if (!out.name.empty() && !isFileName(out.name))
-        errors.push_back("\"name\" '" + out.name + "': lower-case letters, digits, '_' and '-' only (it names files)");
-    if (doc.contains("title") && out.title.empty())
-        errors.push_back("\"title\" is empty");
-    for (const std::string &part : {out.title, out.subtitle, out.author})
-        if (part.find(';') != std::string::npos || part.find('"') != std::string::npos)
-            errors.push_back("'" + part + "': no ';' or '\"' (the DS menu's title is \"title;subtitle;author\")");
+    // The values' checks, but not again for a missing name or title (reported above).
+    std::vector<std::string> checks;
+    checkProjectFile(out, checks);
+    for (const std::string &c : checks)
+        if (!(out.name.empty() && c.rfind("\"name\"", 0) == 0) &&
+            !(!doc.contains("title") && c.rfind("\"title\"", 0) == 0))
+            errors.push_back(c);
+    // Comments before the opening brace, kept for writeProjectFile.
+    std::string before = text.substr(0, text.find('{'));
+    while (!before.empty() && std::isspace(static_cast<unsigned char>(before.back())))
+        before.pop_back();
+    out.leadingComment = before.empty() ? "" : before + "\n";
 
     if (doc.contains("collisionLayers"))
     {
@@ -104,6 +110,44 @@ bool readProjectFile(const std::string &text, ProjectFile &out, std::vector<std:
             }
     }
     return errors.empty();
+}
+
+void checkProjectFile(const ProjectFile &p, std::vector<std::string> &errors)
+{
+    if (!isFileName(p.name))
+        errors.push_back("\"name\" '" + p.name + "': lower-case letters, digits, '_' and '-' only (it names files)");
+    for (const std::string &part : {p.title, p.subtitle, p.author})
+        if (part.find(';') != std::string::npos || part.find('"') != std::string::npos)
+            errors.push_back("'" + part + "': no ';' or '\"' (the DS menu's title is \"title;subtitle;author\")");
+    if (p.collisionLayers.size() > size_t(MAX_COLLISION_LAYERS))
+        errors.push_back("\"collisionLayers\": a list of at most 32 names");
+    if (p.title.empty())
+        errors.push_back("\"title\" is empty");
+}
+
+std::string writeProjectFile(const ProjectFile &p)
+{
+    auto quoted = [](const std::string &s) { return json(s).dump(); };
+    std::string out = p.leadingComment + "{\n  \"name\": " + quoted(p.name) + ",\n  \"title\": " + quoted(p.title);
+    auto optional = [&](const char *key, const std::string &value) {
+        if (!value.empty())
+            out += std::string(",\n  \"") + key + "\": " + quoted(value);
+    };
+    optional("subtitle", p.subtitle);
+    optional("author", p.author);
+    optional("startScene", p.startScene);
+    optional("icon", p.icon);
+    std::vector<std::string> layers = p.collisionLayers;
+    while (!layers.empty() && layers.back().empty())
+        layers.pop_back();
+    if (!layers.empty())
+    {
+        out += ",\n  \"collisionLayers\": ["; // on one line: they read as a list of bits
+        for (size_t i = 0; i < layers.size(); ++i)
+            out += (i ? ", " : "") + quoted(layers[i]);
+        out += "]";
+    }
+    return out + "\n}\n";
 }
 
 std::string projectMakefile(const ProjectFile &p)

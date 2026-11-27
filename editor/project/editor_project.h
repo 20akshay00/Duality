@@ -18,6 +18,9 @@ public:
 
     const std::string &folder() const { return folder_; } // UTF-8, '/' separators
     const ProjectFile &settings() const { return settings_; }
+    // Read project.json again (after Project Settings wrote it). False, with a message, if
+    // it doesn't read; the settings then stay as they were.
+    bool reloadSettings(std::string &error);
 
     // scenes/*.scene.json, by name ("world"), sorted. Read again by rescan().
     const std::vector<std::string> &sceneNames() const { return scenes_; }

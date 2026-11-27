@@ -52,3 +52,33 @@ TEST(project_file_reports_every_problem)
     CHECK(!readProjectFile(R"({ "name": "a", "title": "x;y" })", p, errors) && hasError(errors, "no ';'"));
     CHECK(!readProjectFile("{ \"name\": ", p, errors) && hasError(errors, "not JSON"));
 }
+
+TEST(project_file_writes_back_what_it_read)
+{
+    const std::string text = "// The platformer's settings.\n{\n  \"name\": \"platformer\",\n  \"title\": \"Duality: Platformer\",\n"
+                             "  \"startScene\": \"world\",\n  \"collisionLayers\": [\"world\", \"player\"]\n}\n";
+    ProjectFile p;
+    std::vector<std::string> errors;
+    CHECK(readProjectFile(text, p, errors));
+    CHECK(p.leadingComment == "// The platformer's settings.\n");
+    CHECK(writeProjectFile(p) == text);
+
+    // Empty optional values and unnamed last layers are left out; quotes are escaped.
+    p.leadingComment.clear();
+    p.title = R"(A \ B)";
+    p.startScene.clear();
+    p.collisionLayers = {"world", "", ""};
+    ProjectFile again;
+    CHECK(readProjectFile(writeProjectFile(p), again, errors));
+    CHECK(again.title == R"(A \ B)" && again.startScene.empty() && again.collisionLayers.size() == 1);
+}
+
+TEST(project_file_checks_fields_for_the_editor)
+{
+    ProjectFile p;
+    p.name = "My Game";
+    p.title = "Title;";
+    std::vector<std::string> errors;
+    checkProjectFile(p, errors);
+    CHECK(errors.size() == 2 && hasError(errors, "lower-case") && hasError(errors, "no ';'"));
+}
