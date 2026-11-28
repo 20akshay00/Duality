@@ -39,13 +39,23 @@ std::string RegistryRefresh::command()
 #endif
 }
 
-void RegistryRefresh::watch(const std::string &projectFolder)
+void RegistryRefresh::watch(const std::string &projectFolder, fs::file_time_type engineBuiltAt)
 {
     folder_ = projectFolder;
     stamps_.clear();
     pending_ = false;
-    if (!folder_.empty())
-        scan(); // what's there now is what the last build saw
+    forEngine_ = false;
+    if (folder_.empty())
+        return;
+    scan(); // what's there now is what the last build saw
+    std::error_code ec;
+    const fs::path registry = utf8Path(folder_ + "/build/registry.json");
+    const fs::file_time_type built = fs::last_write_time(registry, ec);
+    if (ec || built < engineBuiltAt)
+    {
+        pending_ = forEngine_ = true;
+        changedAt_ = std::chrono::steady_clock::now() - SETTLE;
+    }
 }
 
 bool RegistryRefresh::scan()
@@ -112,6 +122,8 @@ RegistryRefresh::Event RegistryRefresh::poll(std::string &output)
         lastScan_ = now;
         if (scan())
         {
+            if (!pending_)
+                forEngine_ = false;
             pending_ = true;
             changedAt_ = now;
         }

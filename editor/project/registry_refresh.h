@@ -28,8 +28,13 @@ public:
     ~RegistryRefresh(); // waits for a build that's running
 
     // Watch this project's source/ folder ("" stops watching). The files as they are now
-    // count as built.
-    void watch(const std::string &projectFolder);
+    // count as built, unless build/registry.json is missing or older than `engineBuiltAt`
+    // (the editor's executable, rebuilt with every engine change): then the engine has types
+    // the game's list lacks (a new node type), and a build starts at once.
+    void watch(const std::string &projectFolder,
+               std::filesystem::file_time_type engineBuiltAt = std::filesystem::file_time_type::min());
+    // Why the last build started: the game's sources changed, or the engine is newer.
+    bool startedForEngine() const { return forEngine_; }
 
     enum class Event
     {
@@ -53,6 +58,7 @@ private:
     std::map<std::string, std::filesystem::file_time_type> stamps_;
     std::chrono::steady_clock::time_point lastScan_{}, changedAt_{};
     bool pending_ = false; // a change not built yet
+    bool forEngine_ = false; // the pending build is for a newer engine
 
     std::thread worker_;
     std::atomic<bool> running_{false}, finished_{false};
