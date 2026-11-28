@@ -91,7 +91,7 @@ void GuiInput::remove(Control &control)
         autofocus_ = nullptr;
 }
 
-void GuiInput::update(Node *root, const ScreenLayout &layout, int touchScreen)
+void GuiInput::update(Node *root, const ScreenLayout &layout, std::optional<Engine> touched)
 {
     if (autofocus_)
     {
@@ -110,10 +110,10 @@ void GuiInput::update(Node *root, const ScreenLayout &layout, int touchScreen)
         return;
     }
 
-    // The stylus is on the bottom screen: `touchScreen` in this tree's world.
+    // The stylus is on the bottom screen: the `touched` engine's half of this tree's world.
     const input::Touch &touch = input::touch();
-    const Vector2 at{touch.x, layout.worldTop[touchScreen < 0 ? 0 : touchScreen] + touch.y};
-    if (touchScreen < 0)
+    const Vector2 at{touch.x, layout.worldTop[int(touched.value_or(Engine::Sub))] + touch.y};
+    if (!touched)
         touched_ = nullptr;
     else if (touch.pressed)
     {

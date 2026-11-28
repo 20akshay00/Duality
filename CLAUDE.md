@@ -94,6 +94,10 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   section 10), one per 2D engine, sharing one scene-memory block from its two ends;
   `app::stage().changeScene(name, Screen::Bottom)`, `moveScene`, `swapScreens` (one register bit, no
   upload). A node's `tree()->changeScene` replaces its own screen's scene; `app::tree()` is the top's.
+  **`Engine` (Main, Sub) vs `Screen` (Top, Bottom):** everything below the stage (DisplayState, the
+  renderer, the platform, VRAM, palettes, `screen::` effects, a Dual world's halves) is per engine;
+  only `SceneStage`'s API, scene files' `"screen"` and the stylus speak of physical screens
+  (`SceneStage::engineOn`). The `screens` node property (Top / Bottom / Both) names the engines' halves.
 - **A scene places another with `"instance": "name"`** (+ `props`, `overrides`, and a `"type"` derived from its root's for a script on it), resolved by
   the converter (docs/scenes.html, section 8); scenes and maps may instance each other.
 - **Sounds are files under `sounds/`** (effects `.wav` / `.ogg`, music `.xm` / `.it` / `.s3m` /

@@ -24,10 +24,10 @@ constexpr int CLOSED = 256; // `closed` runs from 0 (open) to CLOSED (the screen
 
 // A circle around a world point, its radius shrinking linearly from the farthest
 // corner of either screen (closed 0) to nothing (CLOSED); the rest is masked.
-void iris(int centreX, int centreY, int closed, Screen screen, const ScreenLayout &layout, WindowMask &out);
+void iris(int centreX, int centreY, int closed, Engine engine, const ScreenLayout &layout, WindowMask &out);
 
 // A straight edge from one side: Left / Right across each screen, Top / Bottom
 // across both screens and the gap.
-void wipe(Side from, int closed, Screen screen, const ScreenLayout &layout, WindowMask &out);
+void wipe(Side from, int closed, Engine engine, const ScreenLayout &layout, WindowMask &out);
 
 } // namespace window_mask

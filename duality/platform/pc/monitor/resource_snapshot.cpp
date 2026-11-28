@@ -190,10 +190,10 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
 {
     (void)state;
     const RenderStats &stats = app::renderStats();
-    const SceneTree *trees = app::stage().trees(); // both screens' (scene_stage.h)
-    for (int s = 0; s < SCREEN_COUNT; s++)
+    const SceneStage &stage = app::stage(); // both engines' trees (scene_stage.h)
+    for (int s = 0; s < ENGINE_COUNT; s++)
     {
-        const Screen screen = Screen(s);
+        const Engine screen = Engine(s);
         set(out, forScreen(Counter::SpritesTop, s), stats.sprites[s]);
         set(out, forScreen(Counter::MatricesTop, s), stats.matrices[s]);
         set(out, forScreen(Counter::DroppedTop, s), stats.dropped[s]);
@@ -207,9 +207,10 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
         set(out, forScreen(Counter::LabelPalettesTop, s), label_text::palettesUsed(screen));
     }
     // One block of scene memory, the two trees' scenes from its two ends; one frame block.
-    set(out, Counter::SceneMemory, trees[0].sceneMemory().used() + trees[1].sceneMemory().used());
-    set(out, Counter::FrameMemory, trees[0].frameMemory().used());
-    set(out, Counter::Nodes, trees[0].nodeCount() + trees[1].nodeCount());
+    const SceneTree &main = stage.tree(Engine::Main), &sub = stage.tree(Engine::Sub);
+    set(out, Counter::SceneMemory, main.sceneMemory().used() + sub.sceneMemory().used());
+    set(out, Counter::FrameMemory, main.frameMemory().used());
+    set(out, Counter::Nodes, main.nodeCount() + sub.nodeCount());
     set(out, Counter::Connections, size_t(signals::connectionsUsed()));
     set(out, Counter::Tweens, size_t(tweens::running()));
     set(out, Counter::TweenSteps, size_t(tweens::stepsUsed()));
@@ -220,16 +221,16 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
 void collectDetails(const DisplayEmulator &display, const DisplayState &state, const OamOwners &owners,
                     ResourceSnapshot &out)
 {
-    const SceneTree *trees = app::stage().trees();
+    const SceneStage &stage = app::stage();
 
     TreeWalk walk;
-    for (int t = 0; t < SCREEN_COUNT; t++)
-        if (const Node *root = trees[t].root())
+    for (int t = 0; t < ENGINE_COUNT; t++)
+        if (const Node *root = stage.tree(Engine(t)).root())
             walk.visit(*root);
 
-    for (int s = 0; s < SCREEN_COUNT; s++)
+    for (int s = 0; s < ENGINE_COUNT; s++)
     {
-        const Screen screen = Screen(s);
+        const Engine screen = Engine(s);
 
         // --- OAM ---
         out.sprites[s].clear();
@@ -275,7 +276,7 @@ void collectDetails(const DisplayEmulator &display, const DisplayState &state, c
                 addRun(images, first, imageAllocator.runLength(first), VramOwnerKind::Background, t->name(), t,
                        t->users(screen));
             }
-        if (screen == Screen::Bottom)
+        if (screen == Engine::Sub)
             for (const Keyboard *k : walk.keyboards)
                 if (k->drawn())
                     addRun(images, k->firstImageTile(), imageAllocator.runLength(k->firstImageTile()),
@@ -317,7 +318,7 @@ void collectDetails(const DisplayEmulator &display, const DisplayState &state, c
             const int bank = t->isBackground() ? 2 : t->format() == SpriteFormat::Bpp4 ? 0 : 1;
             addOwner(banks[bank], t->paletteSlot(screen), t->name());
         }
-        if (screen == Screen::Bottom)
+        if (screen == Engine::Sub)
             for (const Keyboard *k : walk.keyboards)
                 for (int which = 0; which < 2; which++)
                     addOwner(banks[2], k->paletteSlot(which), k->name());
@@ -334,8 +335,8 @@ void collectDetails(const DisplayEmulator &display, const DisplayState &state, c
     std::sort(out.nodeTypes.begin(), out.nodeTypes.end(),
               [](const NodeTypeRow &a, const NodeTypeRow &b) { return a.bytes > b.bytes; });
     out.pools.clear();
-    for (int t = 0; t < SCREEN_COUNT; t++)
-    for (const ScenePoolBase *p = trees[t].firstPool(); p; p = p->nextPool())
+    for (int t = 0; t < ENGINE_COUNT; t++)
+    for (const ScenePoolBase *p = stage.tree(Engine(t)).firstPool(); p; p = p->nextPool())
         out.pools.push_back({p->scene() ? p->scene()->name : "?", p->active(), p->capacity(),
                              p->slotBytes() * size_t(p->capacity())});
 

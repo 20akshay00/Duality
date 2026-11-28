@@ -51,41 +51,41 @@ void init() {}
 const ScreenLayout &screenLayout() { return LAYOUT; }
 void pollInput(input::RawInput &raw) { raw = {}; }
 
-TileHandle uploadTiles(Screen screen, const uint8_t *tiles, int width, int height, SpriteFormat format, int frames)
+TileHandle uploadTiles(Engine screen, const uint8_t *tiles, int width, int height, SpriteFormat format, int frames)
 {
     return emu().upload(screen, tiles, width, height, format, frames);
 }
-void freeTiles(Screen screen, TileHandle tiles) { emu().free(screen, tiles); }
-void setSpritePalette(Screen screen, int first, const uint16_t *colors, int count)
+void freeTiles(Engine screen, TileHandle tiles) { emu().free(screen, tiles); }
+void setSpritePalette(Engine screen, int first, const uint16_t *colors, int count)
 {
-    if (screen == Screen::Top)
+    if (screen == Engine::Main)
         for (int i = 0; i < count && first + i < 256; i++)
             preview_platform::sharedPalette_[first + i] = colors[i];
     emu().setPalette(screen, first, colors, count);
 }
-void setSpriteExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+void setSpriteExtPalette(Engine screen, int palette, int first, const uint16_t *colors, int count)
 {
     emu().setExtPalette(screen, palette, first, colors, count);
 }
-void setBackdrop(Screen screen, uint16_t color) { emu().setBackdrop(screen, color); }
-void uploadBgTiles(Screen screen, BgLayer layer, int first, const uint8_t *tiles, int count)
+void setBackdrop(Engine screen, uint16_t color) { emu().setBackdrop(screen, color); }
+void uploadBgTiles(Engine screen, BgLayer layer, int first, const uint8_t *tiles, int count)
 {
     emu().uploadBgTiles(screen, layer, first, tiles, count);
 }
-void setBgPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+void setBgPalette(Engine screen, int palette, int first, const uint16_t *colors, int count)
 {
     emu().setBgPalette(screen, palette, first, colors, count);
 }
-int uploadImageTiles(Screen screen, const uint8_t *tiles, int count)
+int uploadImageTiles(Engine screen, const uint8_t *tiles, int count)
 {
     return emu().uploadImageTiles(screen, tiles, count);
 }
-void freeImageTiles(Screen screen, int first) { emu().freeImageTiles(screen, first); }
-void writeImageTiles(Screen screen, int at, const uint8_t *tiles, int count)
+void freeImageTiles(Engine screen, int first) { emu().freeImageTiles(screen, first); }
+void writeImageTiles(Engine screen, int at, const uint8_t *tiles, int count)
 {
     emu().writeImageTiles(screen, at, tiles, count);
 }
-void setBgExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+void setBgExtPalette(Engine screen, int palette, int first, const uint16_t *colors, int count)
 {
     emu().setBgExtPalette(screen, palette, first, colors, count);
 }

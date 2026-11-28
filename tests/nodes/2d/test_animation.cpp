@@ -149,12 +149,12 @@ TEST(render_shows_the_sprites_frame)
     s.frame = 3;
     tree.propagate();
     renderer.build(s, layout, d);
-    const int base = animTexture.tiles(Screen::Top, 0).value;
-    CHECK(d[Screen::Top].spriteCount == 1);
-    CHECK(d[Screen::Top].sprites[0].tiles.value == base + 3); // 8x8 4bpp: one block per frame
-    CHECK(d[Screen::Top].sprites[0].format == SpriteFormat::Bpp4);
+    const int base = animTexture.tiles(Engine::Main, 0).value;
+    CHECK(d[Engine::Main].spriteCount == 1);
+    CHECK(d[Engine::Main].sprites[0].tiles.value == base + 3); // 8x8 4bpp: one block per frame
+    CHECK(d[Engine::Main].sprites[0].format == SpriteFormat::Bpp4);
 
     s.frame = 99; // out of range: frame 0
     renderer.build(s, layout, d);
-    CHECK(d[Screen::Top].sprites[0].tiles.value == base);
+    CHECK(d[Engine::Main].sprites[0].tiles.value == base);
 }

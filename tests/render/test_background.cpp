@@ -74,7 +74,7 @@ struct Scene
         root.addChild(b);
         return b;
     }
-    Shown frame(Screen screen = Screen::Top, ImageLayer layer = ImageLayer::Front);
+    Shown frame(Engine screen = Engine::Main, ImageLayer layer = ImageLayer::Front);
 };
 
 // What a layer shows: its cells and fine scroll.
@@ -84,7 +84,7 @@ struct Shown
     int scrollX, scrollY;
 };
 
-Shown shown(const DisplayState &d, Screen screen, ImageLayer layer)
+Shown shown(const DisplayState &d, Engine screen, ImageLayer layer)
 {
     const ImageLayerState &l = d[screen].images[int(layer)];
     return {d[screen][layer].cells, l.scrollX, l.scrollY};
@@ -101,7 +101,7 @@ bool blank(const uint16_t (&cells)[IMAGE_ROWS][IMAGE_COLS])
 bool blank(const ImageMap &m) { return blank(m.cells); }
 bool blank(const Shown &s) { return blank(s.cells); }
 
-Shown Scene::frame(Screen screen, ImageLayer layer)
+Shown Scene::frame(Engine screen, ImageLayer layer)
 {
     tree.propagate();
     renderer.build(root, layout, display);
@@ -199,11 +199,11 @@ TEST(background2d_takes_image_tiles_and_a_background_palette)
     Background2D b;
     scene.add(b, bgTexture, {0, 0});
     CHECK(host_platform::counters().imageTiles[0] == 2);
-    CHECK(sprite_palettes::usedBackground(Screen::Top) == 1);
-    CHECK(bgTexture.tiles(Screen::Top).value == 1); // the pool's first run starts after the blank tile
+    CHECK(sprite_palettes::usedBackground(Engine::Main) == 1);
+    CHECK(bgTexture.tiles(Engine::Main).value == 1); // the pool's first run starts after the blank tile
     scene.root.removeChild(b);
     CHECK(host_platform::counters().imageFrees[0] == 1);
-    CHECK(sprite_palettes::usedBackground(Screen::Top) == 0);
+    CHECK(sprite_palettes::usedBackground(Engine::Main) == 0);
 }
 
 TEST(background_and_sprite_textures_dont_mix)
@@ -213,7 +213,7 @@ TEST(background_and_sprite_textures_dont_mix)
     Sprite2D s(&bgTexture);
     SceneTree tree;
     CHECK_PANICS(tree.setRoot(s));
-    CHECK(bgTexture.users(Screen::Top) == 0);
+    CHECK(bgTexture.users(Engine::Main) == 0);
 }
 
 TEST(background2d_registered_for_scene_files)
@@ -233,7 +233,7 @@ TEST(render_background_at_the_corner)
     Background2D b;
     scene.add(b, bgTexture, {0, 0});
     const Shown m = scene.frame();
-    const int p = bgTexture.paletteSlot(Screen::Top), first = bgTexture.tiles(Screen::Top).value;
+    const int p = bgTexture.paletteSlot(Engine::Main), first = bgTexture.tiles(Engine::Main).value;
     CHECK(m.scrollX == 0 && m.scrollY == 0);
     CHECK(m.cells[0][0] == bgEntry(first, p));             // map tile 1 -> the run's first tile
     CHECK(m.cells[0][1] == 0);                             // blank cell
@@ -241,24 +241,24 @@ TEST(render_background_at_the_corner)
     CHECK(m.cells[1][0] == bgEntry(first + 1, p));         // map tile 2
     CHECK(m.cells[1][1] == bgEntry(first + 1, p, false, true));
     CHECK(m.cells[0][3] == 0 && m.cells[2][0] == 0);      // outside the image
-    CHECK(blank(scene.display[Screen::Top][ImageLayer::Back]));
-    CHECK(blank(scene.display[Screen::Bottom][ImageLayer::Front]));
+    CHECK(blank(scene.display[Engine::Main][ImageLayer::Back]));
+    CHECK(blank(scene.display[Engine::Sub][ImageLayer::Front]));
 
     // Still: the same window and version (nothing to copy); moved: a new version.
-    const uint32_t version = scene.display[Screen::Top].images[0].version;
+    const uint32_t version = scene.display[Engine::Main].images[0].version;
     scene.frame();
-    CHECK(scene.display[Screen::Top].images[0].version == version);
+    CHECK(scene.display[Engine::Main].images[0].version == version);
     b.position = {1, 0};
     scene.frame();
-    CHECK(scene.display[Screen::Top].images[0].version != version);
-    CHECK(scene.display[Screen::Top].images[0].scrollX == 7);
+    CHECK(scene.display[Engine::Main].images[0].version != version);
+    CHECK(scene.display[Engine::Main].images[0].scrollX == 7);
 
     // Within the same cells only the fine scroll changes: no new version.
-    const uint32_t moved = scene.display[Screen::Top].images[0].version;
+    const uint32_t moved = scene.display[Engine::Main].images[0].version;
     b.position = {2, 0};
     scene.frame();
-    CHECK(scene.display[Screen::Top].images[0].version == moved);
-    CHECK(scene.display[Screen::Top].images[0].scrollX == 6);
+    CHECK(scene.display[Engine::Main].images[0].version == moved);
+    CHECK(scene.display[Engine::Main].images[0].scrollX == 6);
 }
 
 TEST(render_background_scrolls_by_cells_and_pixels)
@@ -266,7 +266,7 @@ TEST(render_background_scrolls_by_cells_and_pixels)
     Scene scene;
     Background2D b;
     scene.add(b, bgTexture, {-5, -11}); // screen pixel (0, 0) shows image pixel (5, 11)
-    const int first = bgTexture.tiles(Screen::Top).value;
+    const int first = bgTexture.tiles(Engine::Main).value;
     const Shown m = scene.frame();
     CHECK(m.scrollX == 5 && m.scrollY == 3);          // 11 = one row of cells + 3 pixels
     CHECK((m.cells[0][0] & 0x3FF) == first + 1);      // image cell (0, 1): tile 2
@@ -286,12 +286,12 @@ TEST(render_background_clipped_off_screen_and_on_the_bottom_screen)
     Scene scene;
     Background2D b;
     scene.add(b, bgTexture, {-24, 0}, ImageLayer::Back, Screens::Both); // just off the left edge
-    CHECK(blank(scene.frame(Screen::Top, ImageLayer::Back)));
+    CHECK(blank(scene.frame(Engine::Main, ImageLayer::Back)));
 
     b.position = {0, 256 + 8}; // 8 pixels down the bottom screen
-    CHECK(blank(scene.frame(Screen::Top, ImageLayer::Back)));
-    const Shown m = scene.frame(Screen::Bottom, ImageLayer::Back);
-    CHECK(m.scrollY == 0 && (m.cells[1][0] & 0x3FF) == bgTexture.tiles(Screen::Bottom).value);
+    CHECK(blank(scene.frame(Engine::Main, ImageLayer::Back)));
+    const Shown m = scene.frame(Engine::Sub, ImageLayer::Back);
+    CHECK(m.scrollY == 0 && (m.cells[1][0] & 0x3FF) == bgTexture.tiles(Engine::Sub).value);
 }
 
 TEST(render_background_one_per_layer_and_screen)
@@ -303,9 +303,9 @@ TEST(render_background_one_per_layer_and_screen)
     scene.add(c, bgTexture, {0, 0}, ImageLayer::Back);
     const Shown front = scene.frame();
     CHECK(front.scrollX == 4); // -100 = 13 cells left + 4 pixels: image column 0 is window column 13
-    CHECK(front.cells[0][0] == 0 && (front.cells[0][13] & 0x3FF) == bgTexture2.tiles(Screen::Top).value);
+    CHECK(front.cells[0][0] == 0 && (front.cells[0][13] & 0x3FF) == bgTexture2.tiles(Engine::Main).value);
     CHECK(scene.renderer.stats().hiddenBackgrounds[0] == 1);
-    CHECK(!blank(scene.display[Screen::Top][ImageLayer::Back]));
+    CHECK(!blank(scene.display[Engine::Main][ImageLayer::Back]));
 }
 
 // --- Drawing (PC host) ------------------------------------------------------------------------
@@ -314,17 +314,17 @@ TEST(soft_image_layers_scroll_flip_and_sit_behind_sprites)
 {
     DisplayEmulator e;
     const uint16_t colours[] = {31, 31 << 5, 31 << 10}; // red, green, blue
-    e.setBgExtPalette(Screen::Top, 3, 1, colours, 3);
+    e.setBgExtPalette(Engine::Main, 3, 1, colours, 3);
     std::vector<uint8_t> tiles(2 * 64, 0);
     tiles[0] = 1;       // tile A: red at (0, 0)
     tiles[64 + 7] = 2;  // tile B: green at (7, 0)
-    const int first = e.uploadImageTiles(Screen::Top, tiles.data(), 2);
-    CHECK(first == 1 && e.imageTilesUsed(Screen::Top) == 3); // with the blank tile 0
+    const int first = e.uploadImageTiles(Engine::Main, tiles.data(), 2);
+    CHECK(first == 1 && e.imageTilesUsed(Engine::Main) == 3); // with the blank tile 0
 
     DisplayState d;
     ImageMap front, back;
-    d[Screen::Top].images[int(ImageLayer::Front)].map = &front;
-    d[Screen::Top].images[int(ImageLayer::Back)].map = &back;
+    d[Engine::Main].images[int(ImageLayer::Front)].map = &front;
+    d[Engine::Main].images[int(ImageLayer::Back)].map = &back;
     front.cells[0][0] = bgEntry(first, 3);
     front.cells[0][1] = bgEntry(first, 3, true); // A flipped: red at (15, 0)
     front.cells[1][0] = bgEntry(first, 3, false, true); // A flipped in y: red at (0, 15)
@@ -337,19 +337,19 @@ TEST(soft_image_layers_scroll_flip_and_sit_behind_sprites)
     CHECK(top[7] == green);       // the back layer shows through the front's transparent pixels
     CHECK(top[23] == green);
 
-    d[Screen::Top].images[int(ImageLayer::Back)].scrollX = 3; // the window moves left by 3: B's green pixel at x 4
+    d[Engine::Main].images[int(ImageLayer::Back)].scrollX = 3; // the window moves left by 3: B's green pixel at x 4
     e.render(d, top.data(), bottom.data());
     CHECK(top[4] == green && top[7] != green);
 
     // A sprite at the same place is in front of both layers.
     const uint16_t blue[] = {31 << 10};
-    e.setExtPalette(Screen::Top, 1, 1, blue, 1);
+    e.setExtPalette(Engine::Main, 1, 1, blue, 1);
     std::vector<uint8_t> spriteTile(64, 1);
-    OamEntry &s = d[Screen::Top].sprites[0];
+    OamEntry &s = d[Engine::Main].sprites[0];
     s.width = s.height = 8;
     s.palette = 1;
-    s.tiles = e.upload(Screen::Top, spriteTile.data(), 8, 8, SpriteFormat::Bpp8);
-    d[Screen::Top].spriteCount = 1;
+    s.tiles = e.upload(Engine::Main, spriteTile.data(), 8, 8, SpriteFormat::Bpp8);
+    d[Engine::Main].spriteCount = 1;
     e.render(d, top.data(), bottom.data());
     CHECK(top[0] == DisplayEmulator::toArgb(31 << 10));
 }
@@ -372,15 +372,15 @@ TEST(sprite_priority_comes_from_z_against_the_layers)
     {
         s.zIndex = e[0];
         scene.frame();
-        CHECK(scene.display[Screen::Top].spriteCount == 1);
-        CHECK(scene.display[Screen::Top].sprites[0].priority == e[1]);
+        CHECK(scene.display[Engine::Main].spriteCount == 1);
+        CHECK(scene.display[Engine::Main].sprites[0].priority == e[1]);
     }
     // Without layers, every sprite is in front: priority 1.
     scene.root.removeChild(back);
     scene.root.removeChild(front);
     s.zIndex = -5;
     scene.frame();
-    CHECK(scene.display[Screen::Top].sprites[0].priority == 1);
+    CHECK(scene.display[Engine::Main].sprites[0].priority == 1);
 }
 
 TEST(z_adds_up_through_parents_unless_absolute)
@@ -396,10 +396,10 @@ TEST(z_adds_up_through_parents_unless_absolute)
     s.zIndex = 3; // 8 + 3 = 11: in front of the layer
     group.addChild(s);
     scene.frame();
-    CHECK(scene.display[Screen::Top].sprites[0].priority == 1);
+    CHECK(scene.display[Engine::Main].sprites[0].priority == 1);
     s.zAsRelative = false; // just 3: behind it
     scene.frame();
-    CHECK(scene.display[Screen::Top].sprites[0].priority == 2);
+    CHECK(scene.display[Engine::Main].sprites[0].priority == 2);
 }
 
 TEST(y_sort_draws_lower_children_in_front)
@@ -417,7 +417,7 @@ TEST(y_sort_draws_lower_children_in_front)
     for (Sprite2D *s : {&a, &b, &c})
         world.addChild(*s);
     scene.frame();
-    const ScreenState &top = scene.display[Screen::Top];
+    const ScreenState &top = scene.display[Engine::Main];
     CHECK(top.spriteCount == 3);
     const int w = spriteTexture.width() / 2;
     CHECK(top.sprites[0].x == 10 - w); // a, lowest

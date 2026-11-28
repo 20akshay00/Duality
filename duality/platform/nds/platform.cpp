@@ -32,9 +32,9 @@ constexpr uint32_t BUTTON_BITS = 0x0FFF; // KEY_A ... KEY_Y
 
 const ScreenLayout LAYOUT{}; // 256x192 screens, 64 px gap (see display_state.h)
 
-OamState *oamFor(Screen screen) { return screen == Screen::Top ? &oamMain : &oamSub; }
-uint16_t *spritePaletteFor(Screen screen) { return screen == Screen::Top ? SPRITE_PALETTE : SPRITE_PALETTE_SUB; }
-uint16_t *bgPaletteFor(Screen screen) { return screen == Screen::Top ? BG_PALETTE : BG_PALETTE_SUB; }
+OamState *oamFor(Engine screen) { return screen == Engine::Main ? &oamMain : &oamSub; }
+uint16_t *spritePaletteFor(Engine screen) { return screen == Engine::Main ? SPRITE_PALETTE : SPRITE_PALETTE_SUB; }
+uint16_t *bgPaletteFor(Engine screen) { return screen == Engine::Main ? BG_PALETTE : BG_PALETTE_SUB; }
 
 // Background VRAM, per screen (bank B on the top screen, C on the bottom):
 //   0 KB    BG0's map (2 KB),  2 KB  BG1's map (2 KB)    map bases 0 and 1 (2 KB units)
@@ -48,31 +48,31 @@ constexpr int TILE_BASE[BG_LAYERS] = {1, 2};
 constexpr int IMAGE_MAP_BASE[IMAGE_LAYERS] = {2, 4};
 constexpr int IMAGE_TILE_BASE = 4;
 
-int bgIds[SCREEN_COUNT][BG_LAYERS]; // libnds background ids (bgInit / bgInitSub)
-int imageIds[SCREEN_COUNT][IMAGE_LAYERS];
+int bgIds[ENGINE_COUNT][BG_LAYERS]; // libnds background ids (bgInit / bgInitSub)
+int imageIds[ENGINE_COUNT][IMAGE_LAYERS];
 
 // What each map in VRAM holds now, so present() copies only maps that changed.
-BgMap shownMaps[SCREEN_COUNT][BG_LAYERS];
-uint32_t shownImageVersions[SCREEN_COUNT][IMAGE_LAYERS]; // 0: the blank maps of init()
+BgMap shownMaps[ENGINE_COUNT][BG_LAYERS];
+uint32_t shownImageVersions[ENGINE_COUNT][IMAGE_LAYERS]; // 0: the blank maps of init()
 
 // An image layer's map is 64x32 cells: two 32x32 blocks side by side (the
 // hardware's layout for 512x256). The window's 33 columns are columns 0-31 of
 // the left block and column 0 of the right one; this is it in that layout.
-uint16_t imageBlocks[SCREEN_COUNT][IMAGE_LAYERS][2][IMAGE_ROWS][32];
+uint16_t imageBlocks[ENGINE_COUNT][IMAGE_LAYERS][2][IMAGE_ROWS][32];
 
 // The image tile pool of each screen, in tiles. Tile 0 stays blank.
-BlockAllocator<IMAGE_TILES> imageVram[SCREEN_COUNT];
+BlockAllocator<IMAGE_TILES> imageVram[ENGINE_COUNT];
 
 // Extended background palettes, kept like the sprite ones: in RAM, copied during
 // VBlank. Each image palette goes into the slots of both BG2 and BG3 (slots 2
 // and 3), so an image may be on either layer. Bank G holds the top screen's slots
 // 2-3; bank H the bottom screen's slots 0-3.
-uint16_t bgExtPalettes[SCREEN_COUNT][16][256];
-uint16_t bgExtDirty[SCREEN_COUNT] = {0xFFFF, 0xFFFF};
+uint16_t bgExtPalettes[ENGINE_COUNT][16][256];
+uint16_t bgExtDirty[ENGINE_COUNT] = {0xFFFF, 0xFFFF};
 
 void copyBgExtPalettes()
 {
-    for (int s = 0; s < SCREEN_COUNT; s++)
+    for (int s = 0; s < ENGINE_COUNT; s++)
     {
         if (!bgExtDirty[s])
             continue;
@@ -105,24 +105,24 @@ void copyBgExtPalettes()
 // Sprite VRAM (bank A on the top screen, D on the bottom), in 128-byte blocks.
 // The engine allocates it itself (not libnds' oamAllocateGfx) so that all frames
 // of a texture sit in one run.
-BlockAllocator<SPRITE_BLOCKS> spriteVram[SCREEN_COUNT];
-uint8_t *spriteGfxFor(Screen screen)
+BlockAllocator<SPRITE_BLOCKS> spriteVram[ENGINE_COUNT];
+uint8_t *spriteGfxFor(Engine screen)
 {
-    return reinterpret_cast<uint8_t *>(screen == Screen::Top ? SPRITE_GFX : SPRITE_GFX_SUB);
+    return reinterpret_cast<uint8_t *>(screen == Engine::Main ? SPRITE_GFX : SPRITE_GFX_SUB);
 }
 
 // Extended sprite palettes (16 x 256 colours per screen: bank F on the top screen,
 // I on the bottom). While a bank is mapped as palette memory the CPU can't reach
 // it, so changes are kept here and copied during VBlank (present), with the bank
 // mapped to the CPU for a moment.
-uint16_t extPalettes[SCREEN_COUNT][16][256];
-uint16_t extDirty[SCREEN_COUNT] = {0xFFFF, 0xFFFF}; // one bit per palette; all at start (VRAM isn't cleared)
+uint16_t extPalettes[ENGINE_COUNT][16][256];
+uint16_t extDirty[ENGINE_COUNT] = {0xFFFF, 0xFFFF}; // one bit per palette; all at start (VRAM isn't cleared)
 
 // During VBlank: changed extended palettes into banks F / I, each mapped to the
 // CPU (LCD mode) for the copy and back to palette memory after.
 void copyExtPalettes()
 {
-    for (int s = 0; s < SCREEN_COUNT; s++)
+    for (int s = 0; s < ENGINE_COUNT; s++)
     {
         if (!extDirty[s])
             continue;
@@ -189,12 +189,12 @@ static_assert(fx_target::BG0 == BLEND_SRC_BG0 && fx_target::BG3 == BLEND_SRC_BG3
 static_assert(fx_target::OBJ == BLEND_SRC_SPRITE && fx_target::BACKDROP == BLEND_SRC_BACKDROP);
 
 // A window mask's DMA channels, one per engine (libnds' dmaCopy uses channel 3).
-constexpr uint8_t MASK_DMA[SCREEN_COUNT] = {0, 1};
+constexpr uint8_t MASK_DMA[ENGINE_COUNT] = {0, 1};
 
 // WIN0H, with WIN1H after it: one 32-bit write sets both (a WindowMask line).
-volatile uint32_t *windowEdges(Screen screen)
+volatile uint32_t *windowEdges(Engine screen)
 {
-    return reinterpret_cast<volatile uint32_t *>(screen == Screen::Top ? &REG_WIN0H : &REG_WIN0H_SUB);
+    return reinterpret_cast<volatile uint32_t *>(screen == Engine::Main ? &REG_WIN0H : &REG_WIN0H_SUB);
 }
 
 // A window mask (iris, wipe): windows 0 and 1 hold its spans, changed every line. Line 0's
@@ -203,9 +203,9 @@ volatile uint32_t *windowEdges(Screen screen)
 // It is stopped and armed again every frame, so its source starts at line 1 again.
 // Not stated by GBATEK for the DS: that a write in HBlank takes effect on the next
 // line (as on the GBA); docs/transitions.html, section 5.
-void writeMask(Screen screen, const WindowMask *mask)
+void writeMask(Engine screen, const WindowMask *mask)
 {
-    const bool top = screen == Screen::Top;
+    const bool top = screen == Engine::Main;
     const WINDOW both = WINDOW(WINDOW_0 | WINDOW_1);
     dmaStopSafe(MASK_DMA[int(screen)]);
     if (!mask)
@@ -220,12 +220,12 @@ void writeMask(Screen screen, const WindowMask *mask)
     top ? windowEnable(both) : windowEnableSub(both);
 }
 
-// Screen effects (display_state.h, ScreenEffects) into one engine's registers, with
+// Engine effects (display_state.h, ScreenEffects) into one engine's registers, with
 // libnds' functions where it has them. Called during VBlank. Mosaic is enabled once
 // on BG1-3 and every sprite (init, present); the block size alone switches it.
-void writeEffects(Screen screen, const ScreenEffects &e)
+void writeEffects(Engine screen, const ScreenEffects &e)
 {
-    const bool top = screen == Screen::Top;
+    const bool top = screen == Engine::Main;
     setBrightness(top ? 1 : 2, e.brightness); // 1: the main engine (the top screen), 2: the sub engine
 
     const int mode = e.effect == ColorEffect::Brighten ? BLEND_FADE_WHITE
@@ -280,7 +280,7 @@ void init()
     {
         bgIds[0][layer] = bgInit(layer, BgType_Text4bpp, BgSize_T_256x256, MAP_BASE[layer], TILE_BASE[layer]);
         bgIds[1][layer] = bgInitSub(layer, BgType_Text4bpp, BgSize_T_256x256, MAP_BASE[layer], TILE_BASE[layer]);
-        for (int s = 0; s < SCREEN_COUNT; s++)
+        for (int s = 0; s < ENGINE_COUNT; s++)
         {
             bgSetPriority(bgIds[s][layer], BG_PRIORITY[layer]);
             if (layer == int(BgLayer::Labels))
@@ -301,14 +301,14 @@ void init()
             bgInit(2 + layer, BgType_Text8bpp, BgSize_T_512x256, IMAGE_MAP_BASE[layer], IMAGE_TILE_BASE);
         imageIds[1][layer] =
             bgInitSub(2 + layer, BgType_Text8bpp, BgSize_T_512x256, IMAGE_MAP_BASE[layer], IMAGE_TILE_BASE);
-        for (int s = 0; s < SCREEN_COUNT; s++)
+        for (int s = 0; s < ENGINE_COUNT; s++)
         {
             bgSetPriority(imageIds[s][layer], IMAGE_PRIORITY[layer]);
             bgMosaicEnable(imageIds[s][layer]);
             clearVram(bgGetMapPtr(imageIds[s][layer]), 64 * 32 * 2);
         }
     }
-    for (int s = 0; s < SCREEN_COUNT; s++)
+    for (int s = 0; s < ENGINE_COUNT; s++)
     {
         imageVram[s].allocate(1); // tile 0: the blank tile of empty cells
         clearVram(bgGetGfxPtr(imageIds[s][0]), IMAGE_TILE_BYTES);
@@ -325,7 +325,7 @@ void init()
         *winin = BIT(5) | BIT(13); // the effect bits of windows 0 and 1 (no libnds function)
     for (vu16 *winv : {&REG_WIN0V, &REG_WIN1V, &REG_WIN0V_SUB, &REG_WIN1V_SUB})
         *winv = 192; // Y1 = 0, Y2 = 192
-    for (int s = 0; s < SCREEN_COUNT; s++)
+    for (int s = 0; s < ENGINE_COUNT; s++)
     {
         for (int layer = 0; layer < BG_LAYERS; layer++)
             bgWindowEnable(bgIds[s][layer], WINDOW_OUT);
@@ -364,13 +364,13 @@ void pollInput(input::RawInput &raw)
     }
 }
 
-TileHandle uploadTiles(Screen screen, const uint8_t *tiles, int width, int height, SpriteFormat format,
+TileHandle uploadTiles(Engine screen, const uint8_t *tiles, int width, int height, SpriteFormat format,
                        int frames)
 {
     const int blocks = spriteBlocks(width, height, format), bytes = spriteBytes(width, height, format);
     const int first = spriteVram[int(screen)].allocate(blocks * frames);
     DL_ASSERT(first >= 0, "sprite VRAM full (%s screen): can't fit %d frame%s of %dx%d (%d of %d KB in use)",
-              screen == Screen::Top ? "top" : "bottom", frames, frames == 1 ? "" : "s", width, height,
+              screen == Engine::Main ? "top" : "bottom", frames, frames == 1 ? "" : "s", width, height,
               spriteVram[int(screen)].used() * SPRITE_BLOCK_BYTES / 1024, SPRITE_VRAM_BYTES / 1024);
     uint8_t *vram = spriteGfxFor(screen);
     for (int f = 0; f < frames; f++)
@@ -378,29 +378,29 @@ TileHandle uploadTiles(Screen screen, const uint8_t *tiles, int width, int heigh
     return TileHandle{first};
 }
 
-void freeTiles(Screen screen, TileHandle tiles)
+void freeTiles(Engine screen, TileHandle tiles)
 {
     const bool freed = spriteVram[int(screen)].free(tiles.value);
     DL_ASSERT(freed, "freeTiles: not an allocated block");
 }
 
-void setSpritePalette(Screen screen, int first, const uint16_t *colors, int count)
+void setSpritePalette(Engine screen, int first, const uint16_t *colors, int count)
 {
     uint16_t *palette = spritePaletteFor(screen);
     for (int i = 0; i < count; i++) // 16-bit CPU writes: no DMA, no cache issue
         palette[first + i] = colors[i];
 }
 
-void setSpriteExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+void setSpriteExtPalette(Engine screen, int palette, int first, const uint16_t *colors, int count)
 {
     for (int i = 0; i < count && first + i < 256; i++)
         extPalettes[int(screen)][palette][first + i] = colors[i];
     extDirty[int(screen)] |= uint16_t(1u << palette);
 }
 
-void setBackdrop(Screen screen, uint16_t color) { bgPaletteFor(screen)[0] = color; }
+void setBackdrop(Engine screen, uint16_t color) { bgPaletteFor(screen)[0] = color; }
 
-void uploadBgTiles(Screen screen, BgLayer layer, int first, const uint8_t *tiles, int count)
+void uploadBgTiles(Engine screen, BgLayer layer, int first, const uint8_t *tiles, int count)
 {
     DL_ASSERT(first >= 0 && first + count <= BG_TILES, "uploadBgTiles: tiles %d..%d out of range", first,
               first + count - 1);
@@ -408,36 +408,36 @@ void uploadBgTiles(Screen screen, BgLayer layer, int first, const uint8_t *tiles
     copyToVram(tiles, vram + first * BG_TILE_BYTES, uint32_t(count * BG_TILE_BYTES));
 }
 
-void setBgPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+void setBgPalette(Engine screen, int palette, int first, const uint16_t *colors, int count)
 {
     uint16_t *entries = bgPaletteFor(screen) + palette * 16;
     for (int i = 0; i < count && first + i < 16; i++)
         entries[first + i] = colors[i];
 }
 
-int uploadImageTiles(Screen screen, const uint8_t *tiles, int count)
+int uploadImageTiles(Engine screen, const uint8_t *tiles, int count)
 {
     const int first = imageVram[int(screen)].allocate(count);
     DL_ASSERT(first >= 0, "image tiles full (%s screen): can't fit %d tiles (%d of %d in use)",
-              screen == Screen::Top ? "top" : "bottom", count, imageVram[int(screen)].used(), IMAGE_TILES);
+              screen == Engine::Main ? "top" : "bottom", count, imageVram[int(screen)].used(), IMAGE_TILES);
     if (tiles)
         writeImageTiles(screen, first, tiles, count);
     return first;
 }
 
-void writeImageTiles(Screen screen, int at, const uint8_t *tiles, int count)
+void writeImageTiles(Engine screen, int at, const uint8_t *tiles, int count)
 {
     uint8_t *vram = reinterpret_cast<uint8_t *>(bgGetGfxPtr(imageIds[int(screen)][0]));
     copyToVram(tiles, vram + at * IMAGE_TILE_BYTES, uint32_t(count * IMAGE_TILE_BYTES));
 }
 
-void freeImageTiles(Screen screen, int first)
+void freeImageTiles(Engine screen, int first)
 {
     const bool freed = first > 0 && imageVram[int(screen)].free(first);
     DL_ASSERT(freed, "freeImageTiles: not an allocated run");
 }
 
-void setBgExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+void setBgExtPalette(Engine screen, int palette, int first, const uint16_t *colors, int count)
 {
     for (int i = 0; i < count && first + i < 256; i++)
         bgExtPalettes[int(screen)][palette & 15][first + i] = colors[i];
@@ -458,7 +458,7 @@ int frameTimePercent()
 void present(const DisplayState &state)
 {
     // 1. Write the RAM copies of OAM (safe at any time).
-    for (Screen screen : {Screen::Top, Screen::Bottom})
+    for (Engine screen : {Engine::Main, Engine::Sub})
     {
         OamState *oam = oamFor(screen);
         const ScreenState &s = state[screen];
@@ -487,8 +487,8 @@ void present(const DisplayState &state)
     }
 
     // 2. Which background maps changed? Keep the new ones as the copy source.
-    bool changed[SCREEN_COUNT][BG_LAYERS];
-    for (int s = 0; s < SCREEN_COUNT; s++)
+    bool changed[ENGINE_COUNT][BG_LAYERS];
+    for (int s = 0; s < ENGINE_COUNT; s++)
         for (int layer = 0; layer < BG_LAYERS; layer++)
         {
             const BgMap &map = state.screens[s].bg[layer];
@@ -496,8 +496,8 @@ void present(const DisplayState &state)
             if (changed[s][layer])
                 shownMaps[s][layer] = map;
         }
-    bool imageChanged[SCREEN_COUNT][IMAGE_LAYERS];
-    for (int s = 0; s < SCREEN_COUNT; s++)
+    bool imageChanged[ENGINE_COUNT][IMAGE_LAYERS];
+    for (int s = 0; s < ENGINE_COUNT; s++)
         for (int layer = 0; layer < IMAGE_LAYERS; layer++)
         {
             const ImageLayerState &image = state.screens[s].images[layer];
@@ -530,9 +530,9 @@ void present(const DisplayState &state)
     copyExtPalettes();
     copyBgExtPalettes();
     bgUpdate();
-    for (Screen screen : {Screen::Top, Screen::Bottom})
+    for (Engine screen : {Engine::Main, Engine::Sub})
         writeEffects(screen, state[screen].effects);
-    for (int s = 0; s < SCREEN_COUNT; s++)
+    for (int s = 0; s < ENGINE_COUNT; s++)
         for (int layer = 0; layer < IMAGE_LAYERS; layer++)
             if (imageChanged[s][layer])
             {
@@ -541,12 +541,12 @@ void present(const DisplayState &state)
                 copyToVram(imageBlocks[s][layer][0], map, sizeof imageBlocks[s][layer][0]);
                 copyToVram(imageBlocks[s][layer][1], map + 32 * 32, sizeof imageBlocks[s][layer][1]);
             }
-    for (int s = 0; s < SCREEN_COUNT; s++)
+    for (int s = 0; s < ENGINE_COUNT; s++)
     {
         // Label strips drawn this frame first, then the maps that point at them.
         const BgTileUpload &u = state.screens[s].labelTiles;
         if (u.count > 0)
-            uploadBgTiles(Screen(s), BgLayer::Labels, u.first, u.source, u.count);
+            uploadBgTiles(Engine(s), BgLayer::Labels, u.first, u.source, u.count);
         for (int layer = 0; layer < BG_LAYERS; layer++)
             if (changed[s][layer]) // the visible 24 rows: the first 24 * 32 entries of the map
                 copyToVram(&shownMaps[s][layer], bgGetMapPtr(bgIds[s][layer]), sizeof(BgMap));

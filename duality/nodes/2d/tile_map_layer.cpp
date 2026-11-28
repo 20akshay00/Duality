@@ -52,7 +52,7 @@ void TileMapLayer::acquireImage()
 {
     if (acquired_ || !map_)
         return;
-    for (Screen screen : {Screen::Top, Screen::Bottom})
+    for (Engine screen : {Engine::Main, Engine::Sub})
         if (includes(screens_, screen))
             map_->tileSet().image().acquire(screen);
     acquired_ = true;
@@ -62,7 +62,7 @@ void TileMapLayer::releaseImage()
 {
     if (!acquired_)
         return;
-    for (Screen screen : {Screen::Top, Screen::Bottom})
+    for (Engine screen : {Engine::Main, Engine::Sub})
         if (includes(screens_, screen))
             map_->tileSet().image().release(screen);
     acquired_ = false;

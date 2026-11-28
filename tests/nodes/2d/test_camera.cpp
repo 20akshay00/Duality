@@ -38,8 +38,8 @@ struct Scene
         renderer.build(root, layout, display);
     }
     // Where sprite i of a screen is (its centre, in screen pixels).
-    int x(Screen s, int i = 0) const { return display[s].sprites[i].x + 8; }
-    int y(Screen s, int i = 0) const { return display[s].sprites[i].y + 8; }
+    int x(Engine s, int i = 0) const { return display[s].sprites[i].x + 8; }
+    int y(Engine s, int i = 0) const { return display[s].sprites[i].y + 8; }
 };
 
 Sprite2D *addSprite(Node &parent, Sprite2D &s, Vector2 at, Screens screens = Screens::Both)
@@ -66,9 +66,9 @@ TEST(camera_on_both_screens_shows_one_tall_window)
     scene.start();
     scene.frame();
     CHECK(scene.camera.screenCenter() == (Vector2{500, 600 + 128}));
-    CHECK(scene.display[Screen::Top].spriteCount == 1 && scene.display[Screen::Bottom].spriteCount == 1);
-    CHECK(scene.x(Screen::Top) == 128 && scene.y(Screen::Top) == 96); // the player: the top screen's middle
-    CHECK(scene.x(Screen::Bottom) == 400 - 372 && scene.y(Screen::Bottom) == 800 - 760);
+    CHECK(scene.display[Engine::Main].spriteCount == 1 && scene.display[Engine::Sub].spriteCount == 1);
+    CHECK(scene.x(Engine::Main) == 128 && scene.y(Engine::Main) == 96); // the player: the top screen's middle
+    CHECK(scene.x(Engine::Sub) == 400 - 372 && scene.y(Engine::Sub) == 800 - 760);
 }
 
 TEST(camera_on_one_screen_leaves_the_other_fixed)
@@ -80,8 +80,8 @@ TEST(camera_on_one_screen_leaves_the_other_fixed)
     addSprite(scene.root, fixedOne, {100, 300}, Screens::Bottom); // the bottom screen: world 256..448
     scene.start();
     scene.frame();
-    CHECK(scene.x(Screen::Top) == 128 + 10 && scene.y(Screen::Top) == 96 + 10);
-    CHECK(scene.x(Screen::Bottom) == 100 && scene.y(Screen::Bottom) == 300 - 256);
+    CHECK(scene.x(Engine::Main) == 128 + 10 && scene.y(Engine::Main) == 96 + 10);
+    CHECK(scene.x(Engine::Sub) == 100 && scene.y(Engine::Sub) == 300 - 256);
 }
 
 TEST(camera_limits_keep_the_view_inside)
@@ -151,9 +151,9 @@ TEST(canvas_layer_and_parallax_scroll_by_their_factor)
     scene.start();
     scene.frame();
     // Tree order at equal z: later in front, so OAM order is distant, fixedOne, world.
-    CHECK(scene.x(Screen::Top, 2) == 50 && scene.y(Screen::Top, 2) == 20);  // world: moved by (100, 40)
-    CHECK(scene.x(Screen::Top, 1) == 150 && scene.y(Screen::Top, 1) == 60); // hud: not at all
-    CHECK(scene.x(Screen::Top, 0) == 100 && scene.y(Screen::Top, 0) == 60); // parallax: (50, 0)
+    CHECK(scene.x(Engine::Main, 2) == 50 && scene.y(Engine::Main, 2) == 20);  // world: moved by (100, 40)
+    CHECK(scene.x(Engine::Main, 1) == 150 && scene.y(Engine::Main, 1) == 60); // hud: not at all
+    CHECK(scene.x(Engine::Main, 0) == 100 && scene.y(Engine::Main, 0) == 60); // parallax: (50, 0)
 }
 
 TEST(cameras_register_and_the_last_covering_one_wins)
@@ -163,11 +163,11 @@ TEST(cameras_register_and_the_last_covering_one_wins)
     bottom.screens = Screens::Bottom;
     scene.root.addChild(bottom);
     scene.start();
-    CHECK(scene.tree.cameraFor(Screen::Top) == &scene.camera);
-    CHECK(scene.tree.cameraFor(Screen::Bottom) == &bottom);
+    CHECK(scene.tree.cameraFor(Engine::Main) == &scene.camera);
+    CHECK(scene.tree.cameraFor(Engine::Sub) == &bottom);
     bottom.enabled = false;
-    CHECK(scene.tree.cameraFor(Screen::Bottom) == nullptr);
+    CHECK(scene.tree.cameraFor(Engine::Sub) == nullptr);
     bottom.enabled = true;
     scene.root.removeChild(bottom);
-    CHECK(scene.tree.cameraFor(Screen::Bottom) == nullptr);
+    CHECK(scene.tree.cameraFor(Engine::Sub) == nullptr);
 }

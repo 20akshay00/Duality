@@ -27,10 +27,10 @@ constexpr int SHARED_SLOT = 0; // extended palette 0: procedural textures (8bpp)
 // A slot for `count` colours (palette entries 1..count; entry 0 is transparent).
 // `colors` must stay valid while the slot is in use (it's compared with later
 // palettes). Panics if all slots of the format are taken on that screen.
-int acquire(Screen screen, SpriteFormat format, const uint16_t *colors, int count);
-void release(Screen screen, SpriteFormat format, int slot);
+int acquire(Engine engine, SpriteFormat format, const uint16_t *colors, int count);
+void release(Engine engine, SpriteFormat format, int slot);
 
-int used(Screen screen, SpriteFormat format); // slots in use (8bpp: not counting the shared one)
+int used(Engine engine, SpriteFormat format); // slots in use (8bpp: not counting the shared one)
 
 // One slot as it is now (the PC host's resource monitor): how many textures share
 // it, and its colours (entries 1..count; nullptr when free).
@@ -40,11 +40,11 @@ struct SlotContents
     int count = 0;
     const uint16_t *colors = nullptr;
 };
-SlotContents contents(Screen screen, SpriteFormat format, int slot);
-SlotContents contentsBackground(Screen screen, int slot);
+SlotContents contents(Engine engine, SpriteFormat format, int slot);
+SlotContents contentsBackground(Engine engine, int slot);
 
-int acquireBackground(Screen screen, const uint16_t *colors, int count); // up to 255 colours
-void releaseBackground(Screen screen, int slot);
-int usedBackground(Screen screen);
+int acquireBackground(Engine engine, const uint16_t *colors, int count); // up to 255 colours
+void releaseBackground(Engine engine, int slot);
+int usedBackground(Engine engine);
 
 } // namespace sprite_palettes

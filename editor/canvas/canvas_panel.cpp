@@ -60,7 +60,7 @@ bool tabPressed()
 ImU32 withAlpha(ImU32 colour, int alpha) { return (colour & 0x00FFFFFFu) | (ImU32(alpha) << 24); }
 
 // Where a screen's view is in the world: its camera's, or the layout's place without one.
-CanvasPoint viewOrigin(PreviewScene &preview, Screen screen, bool &hasCamera)
+CanvasPoint viewOrigin(PreviewScene &preview, Engine screen, bool &hasCamera)
 {
     const ScreenLayout &layout = platform::screenLayout();
     const Camera2D *camera = preview.root() ? preview.tree().cameraFor(screen) : nullptr;
@@ -265,7 +265,7 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
     if (!view.framed)
     {
         bool cam;
-        const CanvasPoint top = viewOrigin(preview, Screen::Top, cam), bottom = viewOrigin(preview, Screen::Bottom, cam);
+        const CanvasPoint top = viewOrigin(preview, Engine::Main, cam), bottom = viewOrigin(preview, Engine::Sub, cam);
         view.frame(std::min(top.x, bottom.x) - 16, top.y - 16, std::max(top.x, bottom.x) + 256 + 16,
                    bottom.y + 192 + 16, size.x, size.y);
     }
@@ -329,10 +329,10 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
     }
 
     // The screens' views: where the DS shows, as the scene starts.
-    for (int s = 0; s < SCREEN_COUNT; s++)
+    for (int s = 0; s < ENGINE_COUNT; s++)
     {
         bool hasCamera;
-        const CanvasPoint o = viewOrigin(preview, Screen(s), hasCamera);
+        const CanvasPoint o = viewOrigin(preview, Engine(s), hasCamera);
         const CanvasPoint a = view.toScreen(o, origin), b = view.toScreen({o.x + 256, o.y + 192}, origin);
         const ImU32 c = monitor_style::screenColour(s);
         draw->AddRect(iv(a), iv(b), hasCamera ? c : withAlpha(c, 140), 0, 0, hasCamera ? 2.0f : 1.0f);
@@ -558,7 +558,7 @@ void CanvasPanel::drawScreens(DocumentView &dv, SceneDocument &doc, PreviewScene
     constexpr int W = DisplayEmulator::WIDTH, H = DisplayEmulator::HEIGHT;
     const ScreenLayout &layout = platform::screenLayout();
     const int gap = layout.worldTop[1] - layout.worldTop[0] - H;
-    static uint32_t pixels[SCREEN_COUNT][W * H];
+    static uint32_t pixels[ENGINE_COUNT][W * H];
     preview.renderScreens(pixels[0], pixels[1]);
 
     // Whole scales only, so pixels stay square and sharp: the largest that fits, unless
@@ -590,8 +590,8 @@ void CanvasPanel::drawScreens(DocumentView &dv, SceneDocument &doc, PreviewScene
         dv.screensPan.y += io.MouseDelta.y;
         place(scale, left, top);
     }
-    CanvasPoint corner[SCREEN_COUNT];
-    for (int s = 0; s < SCREEN_COUNT; s++)
+    CanvasPoint corner[ENGINE_COUNT];
+    for (int s = 0; s < ENGINE_COUNT; s++)
     {
         corner[s] = {left, top + float(s * (H + gap) * scale)};
         SDL_Texture *t = textures.screen(s, pixels[s], W, H);
@@ -606,16 +606,16 @@ void CanvasPanel::drawScreens(DocumentView &dv, SceneDocument &doc, PreviewScene
     const ImVec2 m = ImGui::GetIO().MousePos;
     Node *under = nullptr;
     hasCursor_ = false;
-    for (int s = 0; s < SCREEN_COUNT && hovered; s++)
+    for (int s = 0; s < ENGINE_COUNT && hovered; s++)
     {
         const float px = (m.x - corner[s].x) / float(scale), py = (m.y - corner[s].y) / float(scale);
         if (px < 0 || py < 0 || px >= W || py >= H)
             continue;
         bool cam;
-        const CanvasPoint o = viewOrigin(preview, Screen(s), cam);
+        const CanvasPoint o = viewOrigin(preview, Engine(s), cam);
         hasCursor_ = true;
         cursor_ = {o.x + std::floor(px), o.y + std::floor(py)};
-        const ScreenState &state = preview.display()[Screen(s)];
+        const ScreenState &state = preview.display()[Engine(s)];
         for (int i = 0; i < state.spriteCount && !under; i++)
         {
             const OamEntry &e = state.sprites[i];
@@ -634,10 +634,10 @@ void CanvasPanel::drawScreens(DocumentView &dv, SceneDocument &doc, PreviewScene
             items_.collect(preview.root(), textWidth);
             CanvasPoint mn, mx;
             if (items_.bounds(*n, mn, mx))
-                for (int s = 0; s < SCREEN_COUNT; s++)
+                for (int s = 0; s < ENGINE_COUNT; s++)
                 {
                     bool cam;
-                    const CanvasPoint o = viewOrigin(preview, Screen(s), cam);
+                    const CanvasPoint o = viewOrigin(preview, Engine(s), cam);
                     draw->PushClipRect(iv(corner[s]), {corner[s].x + float(W * scale), corner[s].y + float(H * scale)},
                                        true);
                     draw->AddRect({corner[s].x + (mn.x - o.x) * float(scale), corner[s].y + (mn.y - o.y) * float(scale)},

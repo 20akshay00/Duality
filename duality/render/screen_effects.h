@@ -1,10 +1,10 @@
-// Screen effects a scene sets: brightness, dim, mosaic (docs/transitions.html,
+// Engine effects a scene sets: brightness, dim, mosaic (docs/transitions.html,
 // sections 2 and 6). Each screen has its own; they belong to the current scene
 // and reset when it changes.
 //
-//     screen::dim(Screen::Top, 10);              // the playfield darker; Labels stay bright
-//     screen::setBrightness(Screen::Bottom, -8); // the whole screen halfway to black
-//     screen::setMosaic(Screen::Top, 4);         // blocks of 4x4 pixels
+//     screen::dim(Engine::Main, 10);              // the playfield darker; Labels stay bright
+//     screen::setBrightness(Engine::Sub, -8); // the whole screen halfway to black
+//     screen::setMosaic(Engine::Main, 4);         // blocks of 4x4 pixels
 //
 // The renderer copies them into the frame's DisplayState (ScreenEffects); the
 // platform writes them to the hardware. Costs nothing per frame on the DS.
@@ -27,21 +27,21 @@ constexpr uint8_t Game = Images | Sprites | Backdrop; // everything but text: th
 } // namespace Layers
 
 // Master brightness: -16 black .. 0 normal .. 16 white. The whole screen, text too.
-void setBrightness(Screen screen, int level);
+void setBrightness(Engine engine, int level);
 
 // Darken (dim) or brighten `layers` by level 0..16 (16: black / white). One of the
 // two per screen: setting one replaces the other. Level 0 turns it off.
-void dim(Screen screen, int level, uint8_t layers = Layers::Game);
-void brighten(Screen screen, int level, uint8_t layers = Layers::Game);
+void dim(Engine engine, int level, uint8_t layers = Layers::Game);
+void brighten(Engine engine, int level, uint8_t layers = Layers::Game);
 
 // Pixelate the screen into blocks of size x size pixels, 1..16 (1: off).
-void setMosaic(Screen screen, int size);
+void setMosaic(Engine engine, int size);
 
-const ScreenEffects &effects(Screen screen);
+const ScreenEffects &effects(Engine engine);
 
 // Engine: all effects off (on a scene change).
 void reset();
 // Engine: one screen's effects off (a Single scene replaced, scene_stage.h).
-void reset(Screen screen);
+void reset(Engine engine);
 
 } // namespace screen

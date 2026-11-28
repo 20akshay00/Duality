@@ -26,7 +26,7 @@ struct ScreenLabelTiles
     int dirtyFirst = BG_TILES, dirtyEnd = 0; // tiles drawn since the last upload
 };
 
-ScreenLabelTiles screens[SCREEN_COUNT];
+ScreenLabelTiles screens[ENGINE_COUNT];
 
 constexpr int WORDS_PER_TILE = BG_TILE_BYTES / 4; // 8: one per row
 
@@ -62,7 +62,7 @@ int acquirePalette(int s, Color ink, Color edge)
     DL_ASSERT(free >= 0, "labels: more than %d colour pairs on the %s screen", label_text::PALETTES, screenName(s));
     st.palettes[free] = {ink, edge, 1};
     const uint16_t colors[2] = {edge.value, ink.value}; // entries 2 (Font::EDGE) and 3 (Font::INK)
-    platform::setBgPalette(Screen(s), free, Font::EDGE, colors, 2);
+    platform::setBgPalette(Engine(s), free, Font::EDGE, colors, 2);
     return free;
 }
 
@@ -89,7 +89,7 @@ int allocTiles(int s, int count)
         start += run; // skip past the used tile that ended the run
     }
     DL_PANIC("labels: no room for %d more tiles on the %s screen (%d of %d in use)", count, screenName(s),
-             label_text::tilesUsed(Screen(s)), BG_TILES - 1);
+             label_text::tilesUsed(Engine(s)), BG_TILES - 1);
 }
 
 void freeTiles(int s, int first, int count) { std::memset(screens[s].used + first, 0, size_t(count)); }
@@ -177,7 +177,7 @@ bool update(const TextBox &box, TileStrip &d, const ScreenLayout &layout, Displa
     // Which screen: the one the text's y falls on.
     const int x = box.x, y = box.y;
     int s = -1;
-    for (int i = 0; i < SCREEN_COUNT; i++)
+    for (int i = 0; i < ENGINE_COUNT; i++)
         if (y >= layout.worldTop[i] && y < layout.worldTop[i] + layout.height)
             s = i;
     if (s < 0)
@@ -226,7 +226,7 @@ bool update(const TextBox &box, TileStrip &d, const ScreenLayout &layout, Displa
     }
 
     // The strip's cells into the map, clipped at the screen's edges.
-    BgMap &map = out[Screen(s)][BgLayer::Labels];
+    BgMap &map = out[Engine(s)][BgLayer::Labels];
     for (int r = 0; r < rows; r++)
     {
         const int row = row0 + r;
@@ -244,7 +244,7 @@ bool update(const TextBox &box, TileStrip &d, const ScreenLayout &layout, Displa
 
 void takeUploads(DisplayState &out)
 {
-    for (int s = 0; s < SCREEN_COUNT; s++)
+    for (int s = 0; s < ENGINE_COUNT; s++)
     {
         ScreenLabelTiles &st = screens[s];
         BgTileUpload &u = out.screens[s].labelTiles;
@@ -268,7 +268,7 @@ void release(TileStrip &d)
     d = TileStrip{}; // changed = true: measured and drawn afresh next time
 }
 
-int tilesUsed(Screen screen)
+int tilesUsed(Engine screen)
 {
     int n = 0;
     for (int i = 1; i < BG_TILES; i++)
@@ -276,7 +276,7 @@ int tilesUsed(Screen screen)
     return n;
 }
 
-int palettesUsed(Screen screen)
+int palettesUsed(Engine screen)
 {
     int n = 0;
     for (const PaletteSlot &p : screens[int(screen)].palettes)

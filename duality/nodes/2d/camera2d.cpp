@@ -40,17 +40,17 @@ Vector2 Camera2D::halfView(const ScreenLayout &layout) const
 {
     // Both screens: from the top screen's top edge to the bottom screen's bottom edge.
     const int tall = screens == Screens::Both
-                         ? layout.worldTop[int(Screen::Bottom)] - layout.worldTop[int(Screen::Top)] + layout.height
+                         ? layout.worldTop[int(Engine::Sub)] - layout.worldTop[int(Engine::Main)] + layout.height
                          : layout.height;
     return {fx12(layout.width) / 2, fx12(tall) / 2};
 }
 
-Vector2 Camera2D::viewOrigin(Screen screen, const ScreenLayout &layout) const
+Vector2 Camera2D::viewOrigin(Engine screen, const ScreenLayout &layout) const
 {
     const Vector2 half = halfView(layout);
     Vector2 origin = center_ - half;
     if (screens == Screens::Both) // the bottom screen: below the top one, past the gap
-        origin.y += layout.worldTop[int(screen)] - layout.worldTop[int(Screen::Top)];
+        origin.y += layout.worldTop[int(screen)] - layout.worldTop[int(Engine::Main)];
     return origin;
 }
 

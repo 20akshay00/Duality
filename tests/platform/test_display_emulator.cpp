@@ -23,7 +23,7 @@ DisplayEmulator makeEngine()
 {
     DisplayEmulator e;
     const uint16_t colors[] = {RED, GREEN, BLUE};
-    for (Screen s : {Screen::Top, Screen::Bottom})
+    for (Engine s : {Engine::Main, Engine::Sub})
     {
         e.setExtPalette(s, 0, 1, colors, 3); // 8bpp sprites with palette 0
         e.setBackdrop(s, GREY);
@@ -75,8 +75,8 @@ TEST(soft_plain_sprite_lands_where_oam_says)
     DisplayEmulator e = makeEngine();
     auto t = texture(16, 16, 1, 3, 5, 2); // red, with one green pixel at (3, 5)
     DisplayState d;
-    d[Screen::Top].sprites[0] = sprite(100, 50, 16, 16, e.upload(Screen::Top, t.data(), 16, 16, SpriteFormat::Bpp8));
-    d[Screen::Top].spriteCount = 1;
+    d[Engine::Main].sprites[0] = sprite(100, 50, 16, 16, e.upload(Engine::Main, t.data(), 16, 16, SpriteFormat::Bpp8));
+    d[Engine::Main].spriteCount = 1;
     Frame f = draw(e, d);
 
     CHECK(f.at(100, 50) == red);
@@ -91,8 +91,8 @@ TEST(soft_index_zero_is_transparent)
     DisplayEmulator e = makeEngine();
     auto t = texture(8, 8, 1, 2, 2, 0);
     DisplayState d;
-    d[Screen::Top].sprites[0] = sprite(0, 0, 8, 8, e.upload(Screen::Top, t.data(), 8, 8, SpriteFormat::Bpp8));
-    d[Screen::Top].spriteCount = 1;
+    d[Engine::Main].sprites[0] = sprite(0, 0, 8, 8, e.upload(Engine::Main, t.data(), 8, 8, SpriteFormat::Bpp8));
+    d[Engine::Main].spriteCount = 1;
     Frame f = draw(e, d);
     CHECK(f.at(2, 2) == grey);
     CHECK(f.at(1, 2) == red);
@@ -103,9 +103,9 @@ TEST(soft_lower_oam_index_is_on_top)
     DisplayEmulator e = makeEngine();
     auto r = texture(8, 8, 1), g = texture(8, 8, 2);
     DisplayState d;
-    d[Screen::Top].sprites[0] = sprite(10, 10, 8, 8, e.upload(Screen::Top, g.data(), 8, 8, SpriteFormat::Bpp8));
-    d[Screen::Top].sprites[1] = sprite(14, 10, 8, 8, e.upload(Screen::Top, r.data(), 8, 8, SpriteFormat::Bpp8));
-    d[Screen::Top].spriteCount = 2;
+    d[Engine::Main].sprites[0] = sprite(10, 10, 8, 8, e.upload(Engine::Main, g.data(), 8, 8, SpriteFormat::Bpp8));
+    d[Engine::Main].sprites[1] = sprite(14, 10, 8, 8, e.upload(Engine::Main, r.data(), 8, 8, SpriteFormat::Bpp8));
+    d[Engine::Main].spriteCount = 2;
     Frame f = draw(e, d);
     CHECK(f.at(15, 12) == green); // overlap: sprite 0 wins
     CHECK(f.at(20, 12) == red);   // only sprite 1 there
@@ -115,11 +115,11 @@ TEST(soft_coordinates_wrap_like_oam)
 {
     DisplayEmulator e = makeEngine();
     auto t = texture(16, 16, 1);
-    TileHandle tiles = e.upload(Screen::Top, t.data(), 16, 16, SpriteFormat::Bpp8);
+    TileHandle tiles = e.upload(Engine::Main, t.data(), 16, 16, SpriteFormat::Bpp8);
     DisplayState d;
-    d[Screen::Top].sprites[0] = sprite(-4, 20, 16, 16, tiles);  // x -4 = 508 in 9 bits: wraps to the left edge
-    d[Screen::Top].sprites[1] = sprite(60, 250, 16, 16, tiles); // rows 256.. wrap to the top: the "ghost"
-    d[Screen::Top].spriteCount = 2;
+    d[Engine::Main].sprites[0] = sprite(-4, 20, 16, 16, tiles);  // x -4 = 508 in 9 bits: wraps to the left edge
+    d[Engine::Main].sprites[1] = sprite(60, 250, 16, 16, tiles); // rows 256.. wrap to the top: the "ghost"
+    d[Engine::Main].spriteCount = 2;
     Frame f = draw(e, d);
     CHECK(f.at(0, 20) == red && f.at(11, 20) == red && f.at(12, 20) == grey);
     CHECK(f.at(60, 0) == red && f.at(60, 9) == red && f.at(60, 10) == grey); // 250 + 16 - 256 = 10 rows
@@ -131,13 +131,13 @@ TEST(soft_affine_sprite_is_drawn_backwards_through_the_matrix)
     auto t = texture(16, 16, 1, 15, 0, 3); // blue pixel at the top-right corner of the texture
     DisplayState d;
     // 90 degrees clockwise on screen: the renderer's matrix is (pa, pb, pc, pd) = (0, 256, -256, 0).
-    d[Screen::Top].matrices[0] = AffineMatrix{0, 256, -256, 0};
-    d[Screen::Top].matrixCount = 1;
-    OamEntry s = sprite(100, 50, 16, 16, e.upload(Screen::Top, t.data(), 16, 16, SpriteFormat::Bpp8));
+    d[Engine::Main].matrices[0] = AffineMatrix{0, 256, -256, 0};
+    d[Engine::Main].matrixCount = 1;
+    OamEntry s = sprite(100, 50, 16, 16, e.upload(Engine::Main, t.data(), 16, 16, SpriteFormat::Bpp8));
     s.matrix = 0;
     s.doubleSize = true; // box 32x32 at (100, 50): centre (116, 66)
-    d[Screen::Top].sprites[0] = s;
-    d[Screen::Top].spriteCount = 1;
+    d[Engine::Main].sprites[0] = s;
+    d[Engine::Main].spriteCount = 1;
     Frame f = draw(e, d);
 
     // tx = ((0*dx + 256*dy) >> 8) + 8 = dy + 8 and ty = ((-256*dx) >> 8) + 8 = 8 - dx, so the blue
@@ -155,19 +155,19 @@ TEST(soft_vram_fills_like_the_ds)
     auto t = texture(32, 32, 1); // 1024 bytes = 8 blocks; 128 KB holds exactly 128
     TileHandle first{}, last{};
     for (int i = 0; i < 128; i++)
-        last = e.upload(Screen::Top, t.data(), 32, 32, SpriteFormat::Bpp8), first = i == 0 ? last : first;
-    CHECK(e.vramBytesUsed(Screen::Top) == 128 * 1024);
-    CHECK_PANICS(e.upload(Screen::Top, t.data(), 32, 32, SpriteFormat::Bpp8));
-    CHECK(e.vramBytesUsed(Screen::Bottom) == 0); // each screen has its own
+        last = e.upload(Engine::Main, t.data(), 32, 32, SpriteFormat::Bpp8), first = i == 0 ? last : first;
+    CHECK(e.vramBytesUsed(Engine::Main) == 128 * 1024);
+    CHECK_PANICS(e.upload(Engine::Main, t.data(), 32, 32, SpriteFormat::Bpp8));
+    CHECK(e.vramBytesUsed(Engine::Sub) == 0); // each screen has its own
 
-    e.free(Screen::Top, first);
-    TileHandle again = e.upload(Screen::Top, t.data(), 32, 32, SpriteFormat::Bpp8);
+    e.free(Engine::Main, first);
+    TileHandle again = e.upload(Engine::Main, t.data(), 32, 32, SpriteFormat::Bpp8);
     CHECK(again.value == first.value); // first fit reuses the freed hole
 
     auto small = texture(8, 8, 1); // 64 bytes still take a whole 128-byte block
-    e.free(Screen::Top, last);
-    e.upload(Screen::Top, small.data(), 8, 8, SpriteFormat::Bpp8);
-    CHECK(e.vramBytesUsed(Screen::Top) == 127 * 1024 + 128);
+    e.free(Engine::Main, last);
+    e.upload(Engine::Main, small.data(), 8, 8, SpriteFormat::Bpp8);
+    CHECK(e.vramBytesUsed(Engine::Main) == 127 * 1024 + 128);
 }
 
 // A 4bpp background tile whose top row starts with pixels 1, 2 (the rest transparent).
@@ -183,15 +183,15 @@ TEST(soft_bg_layers_are_in_front_of_sprites)
     DisplayEmulator e = makeEngine();
     auto tile = bgTile();
     const uint16_t inks[] = {GREEN, BLUE};
-    e.uploadBgTiles(Screen::Top, BgLayer::Labels, 1, tile.data(), 1);
-    e.setBgPalette(Screen::Top, 3, 1, inks, 2);
+    e.uploadBgTiles(Engine::Main, BgLayer::Labels, 1, tile.data(), 1);
+    e.setBgPalette(Engine::Main, 3, 1, inks, 2);
 
     auto t = texture(8, 8, 1);
     DisplayState d;
-    d[Screen::Top].sprites[0] = sprite(0, 0, 8, 8, e.upload(Screen::Top, t.data(), 8, 8, SpriteFormat::Bpp8));
-    d[Screen::Top].spriteCount = 1;
-    d[Screen::Top][BgLayer::Labels].cells[0][0] = bgEntry(1, 3);
-    d[Screen::Top][BgLayer::Labels].cells[0][1] = bgEntry(0, 3); // tile 0: never uploaded, blank
+    d[Engine::Main].sprites[0] = sprite(0, 0, 8, 8, e.upload(Engine::Main, t.data(), 8, 8, SpriteFormat::Bpp8));
+    d[Engine::Main].spriteCount = 1;
+    d[Engine::Main][BgLayer::Labels].cells[0][0] = bgEntry(1, 3);
+    d[Engine::Main][BgLayer::Labels].cells[0][1] = bgEntry(0, 3); // tile 0: never uploaded, blank
 
     Frame f = draw(e, d);
     CHECK(f.at(0, 0) == green); // the layer's pixel 1, from palette 3, over the red sprite
@@ -200,7 +200,7 @@ TEST(soft_bg_layers_are_in_front_of_sprites)
     CHECK(f.at(8, 0) == grey);  // the blank tile: backdrop
     CHECK(f.atBottom(0, 0) == grey);
 
-    d[Screen::Top][BgLayer::Labels].cells[0][0] = bgEntry(1, 3, true); // flipped horizontally
+    d[Engine::Main][BgLayer::Labels].cells[0][0] = bgEntry(1, 3, true); // flipped horizontally
     f = draw(e, d);
     CHECK(f.at(7, 0) == green && f.at(6, 0) == blue && f.at(0, 0) == red);
 }
@@ -210,17 +210,17 @@ TEST(soft_bg0_is_in_front_of_bg1)
     DisplayEmulator e = makeEngine();
     auto tile = bgTile();
     const uint16_t white = 0x7FFF;
-    e.uploadBgTiles(Screen::Bottom, BgLayer::Labels, 1, tile.data(), 1);
-    e.uploadBgTiles(Screen::Bottom, BgLayer::Debug, 5, tile.data(), 1);
-    e.setBgPalette(Screen::Bottom, 2, 1, &RED, 1);
-    e.setBgPalette(Screen::Bottom, 15, 1, &white, 1);
+    e.uploadBgTiles(Engine::Sub, BgLayer::Labels, 1, tile.data(), 1);
+    e.uploadBgTiles(Engine::Sub, BgLayer::Debug, 5, tile.data(), 1);
+    e.setBgPalette(Engine::Sub, 2, 1, &RED, 1);
+    e.setBgPalette(Engine::Sub, 15, 1, &white, 1);
 
     DisplayState d;
-    d[Screen::Bottom][BgLayer::Labels].cells[3][4] = bgEntry(1, 2);
+    d[Engine::Sub][BgLayer::Labels].cells[3][4] = bgEntry(1, 2);
     CHECK(draw(e, d).atBottom(32, 24) == red);
-    d[Screen::Bottom][BgLayer::Debug].cells[3][4] = bgEntry(5, 15); // each layer has its own tiles
+    d[Engine::Sub][BgLayer::Debug].cells[3][4] = bgEntry(5, 15); // each layer has its own tiles
     CHECK(draw(e, d).atBottom(32, 24) == 0xFFFFFFFFu);
 
-    e.setBackdrop(Screen::Bottom, BLUE); // = entry 0 of background palette 0
+    e.setBackdrop(Engine::Sub, BLUE); // = entry 0 of background palette 0
     CHECK(draw(e, DisplayState{}).atBottom(0, 0) == blue);
 }

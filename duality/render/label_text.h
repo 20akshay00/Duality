@@ -76,7 +76,7 @@ void takeUploads(DisplayState &out);
 // Frees the strip's tiles and palette (its label left the tree, or is being destroyed).
 void release(TileStrip &strip);
 
-int tilesUsed(Screen screen);
-int palettesUsed(Screen screen);
+int tilesUsed(Engine engine);
+int palettesUsed(Engine engine);
 
 } // namespace label_text

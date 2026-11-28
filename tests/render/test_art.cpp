@@ -317,24 +317,24 @@ TEST(sprite_blocks_per_format)
 TEST(palette_slots_are_shared_and_reference_counted)
 {
     const uint16_t a[] = {1, 2, 3}, sameAsA[] = {1, 2, 3}, b[] = {4, 5};
-    const int sa = sprite_palettes::acquire(Screen::Top, SpriteFormat::Bpp4, a, 3);
-    const int sa2 = sprite_palettes::acquire(Screen::Top, SpriteFormat::Bpp4, sameAsA, 3);
-    const int sb = sprite_palettes::acquire(Screen::Top, SpriteFormat::Bpp4, b, 2);
+    const int sa = sprite_palettes::acquire(Engine::Main, SpriteFormat::Bpp4, a, 3);
+    const int sa2 = sprite_palettes::acquire(Engine::Main, SpriteFormat::Bpp4, sameAsA, 3);
+    const int sb = sprite_palettes::acquire(Engine::Main, SpriteFormat::Bpp4, b, 2);
     CHECK(sa == sa2); // equal colours share a slot
     CHECK(sb != sa);
-    CHECK(sprite_palettes::used(Screen::Top, SpriteFormat::Bpp4) == 2);
-    CHECK(sprite_palettes::used(Screen::Bottom, SpriteFormat::Bpp4) == 0); // per screen
+    CHECK(sprite_palettes::used(Engine::Main, SpriteFormat::Bpp4) == 2);
+    CHECK(sprite_palettes::used(Engine::Sub, SpriteFormat::Bpp4) == 0); // per screen
 
-    const int e = sprite_palettes::acquire(Screen::Top, SpriteFormat::Bpp8, a, 3);
+    const int e = sprite_palettes::acquire(Engine::Main, SpriteFormat::Bpp8, a, 3);
     CHECK(e >= 1); // extended palette 0 belongs to procedural textures
 
-    sprite_palettes::release(Screen::Top, SpriteFormat::Bpp4, sa);
-    CHECK(sprite_palettes::used(Screen::Top, SpriteFormat::Bpp4) == 2); // still one user
-    sprite_palettes::release(Screen::Top, SpriteFormat::Bpp4, sa2);
-    sprite_palettes::release(Screen::Top, SpriteFormat::Bpp4, sb);
-    sprite_palettes::release(Screen::Top, SpriteFormat::Bpp8, e);
-    CHECK(sprite_palettes::used(Screen::Top, SpriteFormat::Bpp4) == 0);
-    CHECK(sprite_palettes::used(Screen::Top, SpriteFormat::Bpp8) == 0);
+    sprite_palettes::release(Engine::Main, SpriteFormat::Bpp4, sa);
+    CHECK(sprite_palettes::used(Engine::Main, SpriteFormat::Bpp4) == 2); // still one user
+    sprite_palettes::release(Engine::Main, SpriteFormat::Bpp4, sa2);
+    sprite_palettes::release(Engine::Main, SpriteFormat::Bpp4, sb);
+    sprite_palettes::release(Engine::Main, SpriteFormat::Bpp8, e);
+    CHECK(sprite_palettes::used(Engine::Main, SpriteFormat::Bpp4) == 0);
+    CHECK(sprite_palettes::used(Engine::Main, SpriteFormat::Bpp8) == 0);
 }
 
 TEST(palette_slots_run_out_with_a_message)
@@ -344,12 +344,12 @@ TEST(palette_slots_run_out_with_a_message)
     for (int i = 0; i < 15; i++) // 8bpp: 15 slots (1-15)
     {
         colours[i][0] = uint16_t(i + 1);
-        slots[i] = sprite_palettes::acquire(Screen::Bottom, SpriteFormat::Bpp8, colours[i], 1);
+        slots[i] = sprite_palettes::acquire(Engine::Sub, SpriteFormat::Bpp8, colours[i], 1);
     }
     colours[15][0] = 99;
-    CHECK_PANICS(sprite_palettes::acquire(Screen::Bottom, SpriteFormat::Bpp8, colours[15], 1));
+    CHECK_PANICS(sprite_palettes::acquire(Engine::Sub, SpriteFormat::Bpp8, colours[15], 1));
     for (int i = 0; i < 15; i++)
-        sprite_palettes::release(Screen::Bottom, SpriteFormat::Bpp8, slots[i]);
+        sprite_palettes::release(Engine::Sub, SpriteFormat::Bpp8, slots[i]);
 }
 
 // --- Texture::fromData ------------------------------------------------------------------------
@@ -363,13 +363,13 @@ TEST(texture_from_data_takes_tiles_and_a_palette_slot)
     Texture t = Texture::fromData("test/two_frames", data);
     CHECK(t.format() == SpriteFormat::Bpp4 && t.frameCount() == 2);
     host_platform::reset();
-    t.acquire(Screen::Top);
+    t.acquire(Engine::Main);
     CHECK(host_platform::counters().uploads[0] == 1);
-    CHECK(sprite_palettes::used(Screen::Top, SpriteFormat::Bpp4) == 1);
-    CHECK(t.tiles(Screen::Top, 1).value == t.tiles(Screen::Top, 0).value + 1); // one block per 8x8 4bpp frame
-    t.release(Screen::Top);
+    CHECK(sprite_palettes::used(Engine::Main, SpriteFormat::Bpp4) == 1);
+    CHECK(t.tiles(Engine::Main, 1).value == t.tiles(Engine::Main, 0).value + 1); // one block per 8x8 4bpp frame
+    t.release(Engine::Main);
     CHECK(host_platform::counters().frees[0] == 1);
-    CHECK(sprite_palettes::used(Screen::Top, SpriteFormat::Bpp4) == 0);
+    CHECK(sprite_palettes::used(Engine::Main, SpriteFormat::Bpp4) == 0);
 }
 
 // --- Drawing (PC host) ------------------------------------------------------------------------
@@ -378,22 +378,22 @@ TEST(soft_4bpp_sprites_use_their_palette_of_16)
 {
     DisplayEmulator e;
     const uint16_t red[] = {31}, blue[] = {31 << 10};
-    e.setPalette(Screen::Top, 3 * 16 + 1, red, 1); // palette 3, colour 1: red
-    e.setPalette(Screen::Top, 5 * 16 + 1, blue, 1); // palette 5, colour 1: blue
+    e.setPalette(Engine::Main, 3 * 16 + 1, red, 1); // palette 3, colour 1: red
+    e.setPalette(Engine::Main, 5 * 16 + 1, blue, 1); // palette 5, colour 1: blue
     std::vector<uint8_t> tile(32, 0);
     tile[0] = 1;      // pixel (0, 0) = 1, pixel (1, 0) = 0
     tile[1] = 1 << 4; // pixel (3, 0) = 1
     DisplayState d;
     for (int i = 0; i < 2; i++)
     {
-        OamEntry &s = d[Screen::Top].sprites[i];
+        OamEntry &s = d[Engine::Main].sprites[i];
         s.x = int16_t(i * 16);
         s.width = s.height = 8;
         s.format = SpriteFormat::Bpp4;
         s.palette = uint8_t(i == 0 ? 3 : 5);
-        s.tiles = e.upload(Screen::Top, tile.data(), 8, 8, SpriteFormat::Bpp4);
+        s.tiles = e.upload(Engine::Main, tile.data(), 8, 8, SpriteFormat::Bpp4);
     }
-    d[Screen::Top].spriteCount = 2;
+    d[Engine::Main].spriteCount = 2;
     std::vector<uint32_t> top(DisplayEmulator::WIDTH * DisplayEmulator::HEIGHT), bottom(top.size());
     e.render(d, top.data(), bottom.data());
     CHECK(top[0] == DisplayEmulator::toArgb(31));
@@ -406,14 +406,14 @@ TEST(soft_8bpp_sprites_use_their_extended_palette)
 {
     DisplayEmulator e;
     const uint16_t green[] = {31 << 5};
-    e.setExtPalette(Screen::Top, 7, 9, green, 1); // extended palette 7, colour 9
+    e.setExtPalette(Engine::Main, 7, 9, green, 1); // extended palette 7, colour 9
     std::vector<uint8_t> tile(64, 9);
     DisplayState d;
-    OamEntry &s = d[Screen::Top].sprites[0];
+    OamEntry &s = d[Engine::Main].sprites[0];
     s.width = s.height = 8;
     s.palette = 7;
-    s.tiles = e.upload(Screen::Top, tile.data(), 8, 8, SpriteFormat::Bpp8);
-    d[Screen::Top].spriteCount = 1;
+    s.tiles = e.upload(Engine::Main, tile.data(), 8, 8, SpriteFormat::Bpp8);
+    d[Engine::Main].spriteCount = 1;
     std::vector<uint32_t> top(DisplayEmulator::WIDTH * DisplayEmulator::HEIGHT), bottom(top.size());
     e.render(d, top.data(), bottom.data());
     CHECK(top[0] == DisplayEmulator::toArgb(31 << 5));
@@ -423,18 +423,18 @@ TEST(soft_frames_start_on_their_own_blocks)
 {
     DisplayEmulator e;
     const uint16_t colours[] = {31, 31 << 10};
-    e.setPalette(Screen::Top, 1, colours, 2);
+    e.setPalette(Engine::Main, 1, colours, 2);
     std::vector<uint8_t> frames(2 * 32, 0); // two 8x8 4bpp frames of 32 bytes
     frames[0] = 1;                          // frame 0, pixel (0, 0): red
     frames[32] = 2;                         // frame 1, pixel (0, 0): blue
-    TileHandle t = e.upload(Screen::Top, frames.data(), 8, 8, SpriteFormat::Bpp4, 2);
-    CHECK(e.vramBytesUsed(Screen::Top) == 2 * SPRITE_BLOCK_BYTES);
+    TileHandle t = e.upload(Engine::Main, frames.data(), 8, 8, SpriteFormat::Bpp4, 2);
+    CHECK(e.vramBytesUsed(Engine::Main) == 2 * SPRITE_BLOCK_BYTES);
     DisplayState d;
-    OamEntry &s = d[Screen::Top].sprites[0];
+    OamEntry &s = d[Engine::Main].sprites[0];
     s.width = s.height = 8;
     s.format = SpriteFormat::Bpp4;
     s.tiles = TileHandle{t.value + 1}; // frame 1
-    d[Screen::Top].spriteCount = 1;
+    d[Engine::Main].spriteCount = 1;
     std::vector<uint32_t> top(DisplayEmulator::WIDTH * DisplayEmulator::HEIGHT), bottom(top.size());
     e.render(d, top.data(), bottom.data());
     CHECK(top[0] == DisplayEmulator::toArgb(31 << 10));
@@ -455,9 +455,9 @@ TEST(runtime_textures_come_from_an_art_folder_and_behave_like_compiled_ones)
 
         // In VRAM as a compiled texture would be: uploaded with its first user, its palette in a slot.
         host_platform::reset();
-        robot->acquire(Screen::Top);
-        CHECK(host_platform::counters().uploads[0] == 1 && robot->tiles(Screen::Top).valid());
-        robot->release(Screen::Top);
+        robot->acquire(Engine::Main);
+        CHECK(host_platform::counters().uploads[0] == 1 && robot->tiles(Engine::Main).valid());
+        robot->release(Engine::Main);
         CHECK(host_platform::counters().frees[0] == 1);
 
         RuntimeTexture &first = *art[0];

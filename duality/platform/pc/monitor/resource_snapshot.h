@@ -146,9 +146,9 @@ struct ResourceSnapshot
     int operator[](Counter c) const { return counters[int(c)]; }
 
     // Details (collectDetails).
-    std::vector<SpriteRow> sprites[SCREEN_COUNT];
-    VramMap spriteVram[SCREEN_COUNT], imageTiles[SCREEN_COUNT], labelTiles[SCREEN_COUNT];
-    PaletteBank palettes[SCREEN_COUNT][4]; // 4bpp sprites, 8bpp sprites, backgrounds, labels
+    std::vector<SpriteRow> sprites[ENGINE_COUNT];
+    VramMap spriteVram[ENGINE_COUNT], imageTiles[ENGINE_COUNT], labelTiles[ENGINE_COUNT];
+    PaletteBank palettes[ENGINE_COUNT][4]; // 4bpp sprites, 8bpp sprites, backgrounds, labels
     std::vector<NodeTypeRow> nodeTypes;   // most bytes first
     std::vector<PoolRow> pools;
     std::vector<PlayingEffect> effects;

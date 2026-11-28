@@ -13,7 +13,7 @@ using namespace monitor_style;
 
 namespace {
 
-const char *const SCREEN_NAMES[SCREEN_COUNT] = {"top", "bottom"};
+const char *const SCREEN_NAMES[ENGINE_COUNT] = {"top", "bottom"};
 
 enum Tab : int
 {
@@ -254,7 +254,7 @@ void screenTable(const MonitorPanelInput &in, const char *id, std::initializer_l
     ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch, 1.6f);
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
-    for (int s = 0; s < SCREEN_COUNT; s++)
+    for (int s = 0; s < ENGINE_COUNT; s++)
     {
         ImGui::TableNextColumn();
         screenDot(s);
@@ -265,7 +265,7 @@ void screenTable(const MonitorPanelInput &in, const char *id, std::initializer_l
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         counterName(top);
-        for (int s = 0; s < SCREEN_COUNT; s++)
+        for (int s = 0; s < ENGINE_COUNT; s++)
         {
             ImGui::TableNextColumn();
             ImGui::PushID(s);
@@ -440,7 +440,7 @@ void screenTabs(const char *id, Body body)
 {
     if (!ImGui::BeginTabBar(id))
         return;
-    for (int s = 0; s < SCREEN_COUNT; s++)
+    for (int s = 0; s < ENGINE_COUNT; s++)
     {
         ImGui::PushStyleColor(ImGuiCol_TabSelectedOverline, screenColour(s));
         const bool open = ImGui::BeginTabItem(s == 0 ? "Top screen" : "Bottom screen");

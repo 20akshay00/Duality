@@ -14,10 +14,10 @@ struct Slot
     int users = 0;
 };
 
-Slot slots[SCREEN_COUNT][2][sprite_palettes::SLOTS]; // [screen][format][slot]
-Slot bgSlots[SCREEN_COUNT][sprite_palettes::SLOTS];  // background images' extended palettes
+Slot slots[ENGINE_COUNT][2][sprite_palettes::SLOTS]; // [screen][format][slot]
+Slot bgSlots[ENGINE_COUNT][sprite_palettes::SLOTS];  // background images' extended palettes
 
-const char *screenName(Screen s) { return s == Screen::Top ? "top" : "bottom"; }
+const char *screenName(Engine s) { return s == Engine::Main ? "top" : "bottom"; }
 
 bool sameColours(const Slot &slot, const uint16_t *colors, int count)
 {
@@ -29,7 +29,7 @@ bool sameColours(const Slot &slot, const uint16_t *colors, int count)
 
 namespace sprite_palettes {
 
-int acquire(Screen screen, SpriteFormat format, const uint16_t *colors, int count)
+int acquire(Engine screen, SpriteFormat format, const uint16_t *colors, int count)
 {
     const bool four = format == SpriteFormat::Bpp4;
     DL_ASSERT(count >= 0 && count <= (four ? 15 : 255), "sprite palette: %d colours for %s", count,
@@ -57,14 +57,14 @@ int acquire(Screen screen, SpriteFormat format, const uint16_t *colors, int coun
     return free;
 }
 
-void release(Screen screen, SpriteFormat format, int slot)
+void release(Engine screen, SpriteFormat format, int slot)
 {
     Slot &s = slots[int(screen)][int(format)][slot];
     DL_ASSERT(s.users > 0, "sprite palette %d released more often than acquired", slot);
     s.users--;
 }
 
-int acquireBackground(Screen screen, const uint16_t *colors, int count)
+int acquireBackground(Engine screen, const uint16_t *colors, int count)
 {
     DL_ASSERT(count >= 0 && count <= 255, "background palette: %d colours (at most 255)", count);
     Slot *list = bgSlots[int(screen)];
@@ -86,14 +86,14 @@ int acquireBackground(Screen screen, const uint16_t *colors, int count)
     return free;
 }
 
-void releaseBackground(Screen screen, int slot)
+void releaseBackground(Engine screen, int slot)
 {
     Slot &s = bgSlots[int(screen)][slot];
     DL_ASSERT(s.users > 0, "background palette %d released more often than acquired", slot);
     s.users--;
 }
 
-int usedBackground(Screen screen)
+int usedBackground(Engine screen)
 {
     int n = 0;
     for (const Slot &s : bgSlots[int(screen)])
@@ -101,19 +101,19 @@ int usedBackground(Screen screen)
     return n;
 }
 
-SlotContents contents(Screen screen, SpriteFormat format, int slot)
+SlotContents contents(Engine screen, SpriteFormat format, int slot)
 {
     const Slot &s = slots[int(screen)][int(format)][slot];
     return s.users > 0 ? SlotContents{s.users, s.count, s.colors} : SlotContents{};
 }
 
-SlotContents contentsBackground(Screen screen, int slot)
+SlotContents contentsBackground(Engine screen, int slot)
 {
     const Slot &s = bgSlots[int(screen)][slot];
     return s.users > 0 ? SlotContents{s.users, s.count, s.colors} : SlotContents{};
 }
 
-int used(Screen screen, SpriteFormat format)
+int used(Engine screen, SpriteFormat format)
 {
     int n = 0;
     for (const Slot &s : slots[int(screen)][int(format)])

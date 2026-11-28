@@ -142,9 +142,9 @@ TEST(scene_loads_nodes_properties_and_hierarchy)
     CHECK(sun->name() >= bytesBegin && sun->name() < bytesBegin + scene.bytes.size());
 
     // Entering the tree acquired the textures: sun + moon on top, cursor on the bottom.
-    CHECK(arrowTex.users(Screen::Top) == 2);
-    CHECK(arrowTex.users(Screen::Bottom) == 1);
-    CHECK(blockTex.users(Screen::Top) == 1);
+    CHECK(arrowTex.users(Engine::Main) == 2);
+    CHECK(arrowTex.users(Engine::Sub) == 1);
+    CHECK(blockTex.users(Engine::Main) == 1);
 
     tree.process();
     CHECK(tree.nodeCount() == 6);
@@ -174,13 +174,13 @@ TEST(unload_destroys_nodes_releases_textures_and_resets_memory)
     TestScene scene("demo", demoScene());
     SceneTree tree;
     tree.loadScene(scene.data);
-    CHECK(arrowTex.users(Screen::Top) == 2);
+    CHECK(arrowTex.users(Engine::Main) == 2);
 
     tree.unload();
     CHECK(tree.root() == nullptr);
     CHECK(tree.currentScene() == nullptr);
     CHECK(tree.sceneMemory().used() == 0);
-    CHECK(arrowTex.users(Screen::Top) == 0 && arrowTex.users(Screen::Bottom) == 0);
+    CHECK(arrowTex.users(Engine::Main) == 0 && arrowTex.users(Engine::Sub) == 0);
     CHECK(host_platform::counters().liveTiles[0] == 0 && host_platform::counters().liveTiles[1] == 0);
 
     int destroyedBefore = Turret::destroyed;

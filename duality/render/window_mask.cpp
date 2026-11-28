@@ -23,10 +23,10 @@ uint32_t horizontalRun(int edge, bool fromLeft)
 
 namespace window_mask {
 
-void iris(int centreX, int centreY, int closed, Screen screen, const ScreenLayout &layout, WindowMask &out)
+void iris(int centreX, int centreY, int closed, Engine screen, const ScreenLayout &layout, WindowMask &out)
 {
     const int top = layout.worldTop[int(screen)], lines = layout.height;
-    const int worldBottom = layout.worldTop[SCREEN_COUNT - 1] + layout.height;
+    const int worldBottom = layout.worldTop[ENGINE_COUNT - 1] + layout.height;
     // The radius shrinks linearly from the farthest corner of either screen to 0.
     const int64_t rMax = farthestCorner(centreX, centreY, 0, layout.worldTop[0], W, worldBottom);
     const int64_t r = rMax * (CLOSED - closed) / CLOSED;
@@ -52,10 +52,10 @@ void iris(int centreX, int centreY, int closed, Screen screen, const ScreenLayou
     out.lines[lines] = out.lines[0]; // the HBlank after the last line copies one more
 }
 
-void wipe(Side from, int closed, Screen screen, const ScreenLayout &layout, WindowMask &out)
+void wipe(Side from, int closed, Engine screen, const ScreenLayout &layout, WindowMask &out)
 {
     const int top = layout.worldTop[int(screen)], lines = layout.height;
-    const int worldBottom = layout.worldTop[SCREEN_COUNT - 1] + layout.height;
+    const int worldBottom = layout.worldTop[ENGINE_COUNT - 1] + layout.height;
     const int span = worldBottom - layout.worldTop[0]; // both screens and the gap, for Top / Bottom
     for (int y = 0; y < lines; y++)
         switch (from)

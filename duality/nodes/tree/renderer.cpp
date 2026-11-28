@@ -73,7 +73,7 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
     keyboardCount_ = 0;
     treeOrder_ = 0;
     ySortUsed_ = 0;
-    for (Screen screen : {Screen::Top, Screen::Bottom})
+    for (Engine screen : {Engine::Main, Engine::Sub})
     {
         const int s = int(screen);
         const Camera2D *camera = root.tree() ? root.tree()->cameraFor(screen) : nullptr;
@@ -85,7 +85,7 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
     // Descending key: higher z first; within a z, later in the tree first.
     std::sort(items_, items_ + count_, [](const CollectedSprite &a, const CollectedSprite &b) { return a.sortKey > b.sortKey; });
 
-    for (Screen screen : {Screen::Top, Screen::Bottom})
+    for (Engine screen : {Engine::Main, Engine::Sub})
         if (includes(screens, screen))
             finishScreen(screen, layout, out);
     const uint32_t textStart = platform::ticks();
@@ -96,14 +96,14 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
     stats_.textMicros += int(platform::ticksToMicros(platform::ticks() - textStart));
 }
 
-void Renderer::clear(Screen screen, const ScreenLayout &layout, DisplayState &out)
+void Renderer::clear(Engine screen, const ScreenLayout &layout, DisplayState &out)
 {
     count_ = labelCount_ = backgroundCount_ = tileLayerCount_ = keyboardCount_ = 0;
     scroll_[int(screen)] = {};
     finishScreen(screen, layout, out);
 }
 
-void Renderer::finishScreen(Screen screen, const ScreenLayout &layout, DisplayState &out)
+void Renderer::finishScreen(Engine screen, const ScreenLayout &layout, DisplayState &out)
 {
     const uint32_t imageStart = platform::ticks();
     buildImages(screen, layout, out[screen]); // first: the layers' z place the sprites
@@ -112,7 +112,7 @@ void Renderer::finishScreen(Screen screen, const ScreenLayout &layout, DisplaySt
     out[screen][BgLayer::Labels] = BgMap{};
     out[screen].effects = screen::effects(screen);
     // Debug text is on the bottom screen.
-    out[screen][BgLayer::Debug] = screen == Screen::Bottom ? debug_text::map() : BgMap{};
+    out[screen][BgLayer::Debug] = screen == Engine::Sub ? debug_text::map() : BgMap{};
 }
 
 namespace {
@@ -226,7 +226,7 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
     ySortUsed_ = first;
 }
 
-void Renderer::buildScreen(Screen screen, const ScreenLayout &layout, ScreenState &out)
+void Renderer::buildScreen(Engine screen, const ScreenLayout &layout, ScreenState &out)
 {
     int s = int(screen);
     out.spriteCount = 0;
@@ -329,7 +329,7 @@ void Renderer::buildScreen(Screen screen, const ScreenLayout &layout, ScreenStat
 // whose image, first cell, tiles and palette are as last frame keeps its window
 // and version: a still image costs neither a rebuild nor a copy into VRAM, and a
 // scrolling one is rebuilt only when it crosses into another cell (each 8 pixels).
-void Renderer::buildImages(Screen screen, const ScreenLayout &layout, ScreenState &out)
+void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenState &out)
 {
     const int s = int(screen);
     for (int layer = 0; layer < IMAGE_LAYERS; layer++)
@@ -389,7 +389,7 @@ void Renderer::buildImages(Screen screen, const ScreenLayout &layout, ScreenStat
 
         // A Keyboard on this layer (bottom screen only) wins over the backgrounds.
         const Keyboard *keyboard = nullptr;
-        if (screen == Screen::Bottom)
+        if (screen == Engine::Sub)
             for (int i = 0; i < keyboardCount_; i++)
             {
                 const Keyboard &k = *keyboards_[i];
@@ -500,14 +500,14 @@ namespace render {
 // extended palettes on, 8bpp sprites take their colours from there.
 void setPalette(int first, const uint16_t *colors, int count)
 {
-    platform::setSpriteExtPalette(Screen::Top, 0, first, colors, count);
-    platform::setSpriteExtPalette(Screen::Bottom, 0, first, colors, count);
+    platform::setSpriteExtPalette(Engine::Main, 0, first, colors, count);
+    platform::setSpriteExtPalette(Engine::Sub, 0, first, colors, count);
 }
 
 void setBackdrop(uint16_t color)
 {
-    platform::setBackdrop(Screen::Top, color);
-    platform::setBackdrop(Screen::Bottom, color);
+    platform::setBackdrop(Engine::Main, color);
+    platform::setBackdrop(Engine::Sub, color);
 }
 
 } // namespace render

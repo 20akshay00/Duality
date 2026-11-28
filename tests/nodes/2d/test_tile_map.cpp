@@ -57,7 +57,7 @@ struct Scene
     {
         tree.propagate();
         renderer.build(root, layout, display);
-        return display[Screen::Top][layer];
+        return display[Engine::Main][layer];
     }
 };
 
@@ -70,7 +70,7 @@ TEST(tile_map_layer_fills_the_window_from_its_tiles)
     layer.setMap(&mapData);
     scene.root.addChild(layer);
     const ImageMap &m = scene.frame();
-    const int first = tsImage.tiles(Screen::Top).value, p = tsImage.paletteSlot(Screen::Top);
+    const int first = tsImage.tiles(Engine::Main).value, p = tsImage.paletteSlot(Engine::Main);
     auto entry = [&](int n, bool fx = false, bool fy = false) { return bgEntry(first + n - 1, p, fx, fy); };
 
     // Row 0: tile 0's top cells; the empty tile; tile 1 flipped in x: its cells
@@ -86,9 +86,9 @@ TEST(tile_map_layer_fills_the_window_from_its_tiles)
     CHECK(m.cells[2][2] == entry(5) && m.cells[2][3] == 0);
     // Beyond the map: blank.
     CHECK(m.cells[0][6] == 0 && m.cells[4][0] == 0);
-    CHECK(tsImage.users(Screen::Top) == 1);
+    CHECK(tsImage.users(Engine::Main) == 1);
     scene.root.removeChild(layer);
-    CHECK(tsImage.users(Screen::Top) == 0);
+    CHECK(tsImage.users(Engine::Main) == 0);
 }
 
 TEST(tile_map_layer_scrolls_by_cells_and_pixels)
@@ -99,9 +99,9 @@ TEST(tile_map_layer_scrolls_by_cells_and_pixels)
     layer.position = {-11, 0}; // 1 cell and 3 pixels to the left
     scene.root.addChild(layer);
     const ImageMap &m = scene.frame();
-    const int first = tsImage.tiles(Screen::Top).value, p = tsImage.paletteSlot(Screen::Top);
+    const int first = tsImage.tiles(Engine::Main).value, p = tsImage.paletteSlot(Engine::Main);
     CHECK(m.cells[0][0] == bgEntry(first + 1, p)); // the map's cell column 1
-    CHECK(scene.display[Screen::Top].images[int(ImageLayer::Back)].scrollX == 3);
+    CHECK(scene.display[Engine::Main].images[int(ImageLayer::Back)].scrollX == 3);
 }
 
 TEST(tile_map_coordinates)
@@ -133,12 +133,12 @@ TEST(tile_layer_and_background_share_a_layer_by_tree_order)
     tiles.setMap(&mapData);
     scene.root.addChild(bg);
     scene.root.addChild(tiles); // later: it takes the layer
-    const int first = tsImage.tiles(Screen::Top).value, p = tsImage.paletteSlot(Screen::Top);
+    const int first = tsImage.tiles(Engine::Main).value, p = tsImage.paletteSlot(Engine::Main);
     CHECK(scene.frame().cells[0][4] == 0); // the map's flipped tile 1, not the image's tile 5
     CHECK(scene.renderer.stats().hiddenBackgrounds[0] == 1);
     scene.root.removeChild(bg);
     scene.root.addChild(bg); // the background last now: it wins
-    const int bgFirst = bgImage.tiles(Screen::Top).value, bgPalette = bgImage.paletteSlot(Screen::Top);
+    const int bgFirst = bgImage.tiles(Engine::Main).value, bgPalette = bgImage.paletteSlot(Engine::Main);
     CHECK(scene.frame().cells[0][2] == bgEntry(bgFirst + 4, bgPalette));
     (void)first;
     (void)p;
@@ -190,18 +190,18 @@ TEST(tile_animation_swaps_the_tile_a_cell_shows)
     TileMapLayer layer;
     layer.setMap(&animatedMap);
     scene.root.addChild(layer);
-    const int first = tsImage.tiles(Screen::Top).value, p = tsImage.paletteSlot(Screen::Top);
+    const int first = tsImage.tiles(Engine::Main).value, p = tsImage.paletteSlot(Engine::Main);
     auto entry = [&](int n) { return bgEntry(first + n - 1, p, false, false); };
 
     // The renderer's clock counts builds: frame 1 shows tile 0, frames 2-4 tile 1.
     const ImageMap &a = scene.frame();
     CHECK(a.cells[0][0] == entry(1) && a.cells[0][1] == entry(2));
-    const uint32_t v1 = scene.display[Screen::Top].images[int(ImageLayer::Back)].version;
+    const uint32_t v1 = scene.display[Engine::Main].images[int(ImageLayer::Back)].version;
     const ImageMap &b = scene.frame();
     CHECK(b.cells[0][0] == entry(5) && b.cells[0][1] == 0); // tile 0 now shows tile 1 (its top-right is blank)
-    const uint32_t v2 = scene.display[Screen::Top].images[int(ImageLayer::Back)].version;
+    const uint32_t v2 = scene.display[Engine::Main].images[int(ImageLayer::Back)].version;
     scene.frame();
-    CHECK(scene.display[Screen::Top].images[int(ImageLayer::Back)].version == v2); // no change: no rebuild
+    CHECK(scene.display[Engine::Main].images[int(ImageLayer::Back)].version == v2); // no change: no rebuild
     CHECK(v2 != v1);
 }
 

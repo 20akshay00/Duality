@@ -328,13 +328,24 @@ docs/scenes.html, section 5, "Scripts".
   A Single scene's nodes get `screens` set to its screen as they enter (`SceneTree::pinScreens`),
   and its tree's layout moves its screen to world y 0 (`layoutFor`). `moveScene` and
   `swapScreens` flip which engine drives which screen (`DisplayState::mainOnBottom`, one
-  register bit): no upload. The stylus goes to the tree on the bottom screen; one focused
+  register bit): no upload. **Engines and screens are two types** (`platform/display_state.h`):
+  `Engine` (Main, Sub) indexes everything below the stage (DisplayState, the renderer, the
+  platform, VRAM, palettes, `screen::` effects, ScreenLayout's halves); `Screen` (Top, Bottom)
+  is a physical screen, used only by `SceneStage`'s API, scene files' `"screen"` and the
+  stylus; `SceneStage::engineOn` maps one to the other. The stage alone decides what concerns
+  both trees (which tree a scene goes to, emptying the other, effect resets, input muting);
+  a tree knows only its scene, its engine, and that its changeScene goes through the stage. The stylus goes to the tree on the bottom screen; one focused
   control across both (`GuiInput::pairWith`). The trees share one block of scene memory from
   its two ends (`BumpAllocator::shareBlock`) and one frame block: the second tree costs about
   8 KB (its physics server and queues). `app::tree()` is the tree showing the top screen.
-  Scene format version 3 (a 16-byte header with the layout and screen). Not yet: transitions
-  per screen (step 2; input is muted on both screens during one), the editor's side (step 3),
-  a start scene per screen; the Keyboard node draws only with the sub engine.
+  Scene format version 3 (a 16-byte header with the layout and screen). **Transitions per
+  screen (step 2, 2026-11-28):** a tree's transition covers its screens and mutes its own
+  scene's input only (the app loop sets `input::setMuted(tree.mutesInput())` around each
+  tree's GUI and process passes); `moveScene` / `swapScreens` take a transition over both
+  screens (the stage's own `TransitionPlayer`; the engines trade screens on the covered
+  frame); `changeScenes(top, bottom, transition)`. Not yet: a slide across the screens
+  (display capture), the editor's side (step 3), a start scene per screen; the Keyboard node
+  draws only with the sub engine.
 
 ## Memory
 
@@ -2159,4 +2170,4 @@ discussion before it's built.
 | - | Game scripts are C++, one header per class; the build writes their `DL_TYPE` (dlscript) | Public fields are properties (Unity's rule). Nim is the fallback if C++ stays too heavy (2026-11-27) |
 | - | Platform-neutral core; DS-shaped platform interface; the platform is chosen at link time | |
 | - | Editor is bespoke (Dear ImGui + SDL3), not Godot | It links the real engine code |
-| - | A scene per screen (2026-11-28): a scene file's `"layout"` is Dual (both screens) or Single (one, its own world); two `SceneTree`s in a `SceneStage`, one per 2D engine, sharing one block of scene memory from its two ends; moving or swapping flips the engines' screens (one register bit) | The alternative, one tree with a root per screen, would split physics, cameras, GUI and pools inside. Autoloads stay "later" for state that belongs to no screen |
+| - | A scene per screen (2026-11-28): a scene file's `"layout"` is Dual (both screens) or Single (one, its own world); two `SceneTree`s in a `SceneStage`, one per 2D engine, sharing one block of scene memory from its two ends; moving or swapping flips the engines' screens (one register bit). `Engine` and `Screen` are separate types (Option A) | The alternative, one tree with a root per screen, would split physics, cameras, GUI and pools inside. Autoloads stay "later" for state that belongs to no screen |

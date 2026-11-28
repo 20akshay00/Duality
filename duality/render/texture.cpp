@@ -80,7 +80,7 @@ void Texture::toTiles(const uint8_t *rows, uint8_t *tiles, int width, int height
         }
 }
 
-void Texture::acquire(Screen screen)
+void Texture::acquire(Engine screen)
 {
     int s = int(screen);
     if (users_[s]++ > 0)
@@ -114,7 +114,7 @@ void Texture::acquire(Screen screen)
     paletteSlot_[s] = sprite_palettes::SHARED_SLOT;
 }
 
-void Texture::release(Screen screen)
+void Texture::release(Engine screen)
 {
     int s = int(screen);
     DL_ASSERT(users_[s] > 0, "texture '%s': released more often than acquired", name_);

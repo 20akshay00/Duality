@@ -26,7 +26,7 @@ uint32_t DisplayEmulator::toArgb(uint16_t color)
 
 // --- VRAM -----------------------------------------------------------------------------
 
-TileHandle DisplayEmulator::upload(Screen screen, const uint8_t *tiles, int width, int height,
+TileHandle DisplayEmulator::upload(Engine screen, const uint8_t *tiles, int width, int height,
                                     SpriteFormat format, int frames)
 {
     ScreenMemory &m = screens_[int(screen)];
@@ -34,7 +34,7 @@ TileHandle DisplayEmulator::upload(Screen screen, const uint8_t *tiles, int widt
     const int first = m.blocks.allocate(blocks * frames);
     if (first < 0)
         DL_PANIC("sprite VRAM full (%s screen): can't fit %d frame%s of %dx%d (%d of %d KB in use)",
-                 screen == Screen::Top ? "top" : "bottom", frames, frames == 1 ? "" : "s", width, height,
+                 screen == Engine::Main ? "top" : "bottom", frames, frames == 1 ? "" : "s", width, height,
                  m.blocks.used() * SPRITE_BLOCK_BYTES / 1024, SPRITE_VRAM_BYTES / 1024);
     for (int f = 0; f < frames; f++) // each frame starts on a block of its own
         std::memcpy(m.vram.data() + size_t(first + f * blocks) * SPRITE_BLOCK_BYTES, tiles + size_t(f) * size_t(bytes),
@@ -42,34 +42,34 @@ TileHandle DisplayEmulator::upload(Screen screen, const uint8_t *tiles, int widt
     return TileHandle{first};
 }
 
-void DisplayEmulator::free(Screen screen, TileHandle tiles)
+void DisplayEmulator::free(Engine screen, TileHandle tiles)
 {
     const bool freed = screens_[int(screen)].blocks.free(tiles.value);
     DL_ASSERT(freed, "freeTiles: not an allocated block");
 }
 
-int DisplayEmulator::vramBytesUsed(Screen screen) const
+int DisplayEmulator::vramBytesUsed(Engine screen) const
 {
     return screens_[int(screen)].blocks.used() * SPRITE_BLOCK_BYTES;
 }
 
-void DisplayEmulator::setPalette(Screen screen, int first, const uint16_t *colors, int count)
+void DisplayEmulator::setPalette(Engine screen, int first, const uint16_t *colors, int count)
 {
     for (int i = 0; i < count && first + i < 256; i++)
         screens_[int(screen)].palette[first + i] = colors[i];
 }
 
-void DisplayEmulator::setExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+void DisplayEmulator::setExtPalette(Engine screen, int palette, int first, const uint16_t *colors, int count)
 {
     for (int i = 0; i < count && first + i < 256; i++)
         screens_[int(screen)].extPalette[palette][first + i] = colors[i];
 }
 
-void DisplayEmulator::setBackdrop(Screen screen, uint16_t color) { screens_[int(screen)].bgPalette[0] = color; }
+void DisplayEmulator::setBackdrop(Engine screen, uint16_t color) { screens_[int(screen)].bgPalette[0] = color; }
 
 // --- Background layers -------------------------------------------------------------------
 
-void DisplayEmulator::uploadBgTiles(Screen screen, BgLayer layer, int first, const uint8_t *tiles, int count)
+void DisplayEmulator::uploadBgTiles(Engine screen, BgLayer layer, int first, const uint8_t *tiles, int count)
 {
     DL_ASSERT(first >= 0 && first + count <= BG_TILES, "uploadBgTiles: tiles %d..%d out of range", first,
               first + count - 1);
@@ -77,7 +77,7 @@ void DisplayEmulator::uploadBgTiles(Screen screen, BgLayer layer, int first, con
                 size_t(count) * BG_TILE_BYTES);
 }
 
-void DisplayEmulator::setBgPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+void DisplayEmulator::setBgPalette(Engine screen, int palette, int first, const uint16_t *colors, int count)
 {
     for (int i = 0; i < count && first + i < 16; i++)
         screens_[int(screen)].bgPalette[palette * 16 + first + i] = colors[i];
@@ -85,44 +85,44 @@ void DisplayEmulator::setBgPalette(Screen screen, int palette, int first, const 
 
 // --- Image layers ----------------------------------------------------------------------------
 
-int DisplayEmulator::uploadImageTiles(Screen screen, const uint8_t *tiles, int count)
+int DisplayEmulator::uploadImageTiles(Engine screen, const uint8_t *tiles, int count)
 {
     ScreenMemory &m = screens_[int(screen)];
     const int first = m.imageBlocks.allocate(count);
     if (first < 0)
         DL_PANIC("image tiles full (%s screen): can't fit %d tiles (%d of %d in use)",
-                 screen == Screen::Top ? "top" : "bottom", count, m.imageBlocks.used(), IMAGE_TILES);
+                 screen == Engine::Main ? "top" : "bottom", count, m.imageBlocks.used(), IMAGE_TILES);
     if (tiles)
         writeImageTiles(screen, first, tiles, count);
     return first;
 }
 
-void DisplayEmulator::writeImageTiles(Screen screen, int at, const uint8_t *tiles, int count)
+void DisplayEmulator::writeImageTiles(Engine screen, int at, const uint8_t *tiles, int count)
 {
     ScreenMemory &m = screens_[int(screen)];
     std::memcpy(m.imageTiles.data() + size_t(at) * IMAGE_TILE_BYTES, tiles, size_t(count) * IMAGE_TILE_BYTES);
 }
 
-void DisplayEmulator::freeImageTiles(Screen screen, int first)
+void DisplayEmulator::freeImageTiles(Engine screen, int first)
 {
     const bool freed = first > 0 && screens_[int(screen)].imageBlocks.free(first);
     DL_ASSERT(freed, "freeImageTiles: not an allocated run");
 }
 
-void DisplayEmulator::setBgExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+void DisplayEmulator::setBgExtPalette(Engine screen, int palette, int first, const uint16_t *colors, int count)
 {
     for (int i = 0; i < count && first + i < 256; i++)
         screens_[int(screen)].bgExtPalette[palette & 15][first + i] = colors[i];
 }
 
-int DisplayEmulator::imageTilesUsed(Screen screen) const { return screens_[int(screen)].imageBlocks.used(); }
+int DisplayEmulator::imageTilesUsed(Engine screen) const { return screens_[int(screen)].imageBlocks.used(); }
 
 // --- Drawing -------------------------------------------------------------------------------
 
 void DisplayEmulator::render(const DisplayState &state, uint32_t *top, uint32_t *bottom) const
 {
-    renderScreen(state[Screen::Top], screens_[0], top);
-    renderScreen(state[Screen::Bottom], screens_[1], bottom);
+    renderScreen(state[Engine::Main], screens_[0], top);
+    renderScreen(state[Engine::Sub], screens_[1], bottom);
 }
 
 void DisplayEmulator::renderScreen(const ScreenState &state, const ScreenMemory &memory, uint32_t *out) const
@@ -293,7 +293,7 @@ void DisplayEmulator::drawSprite(const OamEntry &e, const AffineMatrix *m, const
 
             // Mosaic: the pixel at the start of the screen block supplies the whole
             // block; a block starting before the sprite's box shows nothing of it.
-            // (Screen-aligned like the layers; to be compared with melonDS.)
+            // (Engine-aligned like the layers; to be compared with melonDS.)
             const int bc = c - sx % t.mosaic, br = r - sy % t.mosaic;
             if (bc < 0 || br < 0)
                 continue;

@@ -77,8 +77,8 @@ public:
     // the last update (world pixels, whole).
     Vector2 screenCenter() const { return center_; }
     // Where the view's top-left corner is on a screen it covers (world pixels).
-    Vector2 viewOrigin(Screen screen, const ScreenLayout &layout) const;
-    bool covers(Screen screen) const { return enabled && includes(screens, screen); }
+    Vector2 viewOrigin(Engine engine, const ScreenLayout &layout) const;
+    bool covers(Engine engine) const { return enabled && includes(screens, engine); }
 
     void resetSmoothing() { fresh_ = true; } // the next update jumps to the target
 

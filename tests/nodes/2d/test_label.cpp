@@ -91,8 +91,8 @@ struct Scene
         tree.propagate();
         renderer.build(root, layout, display);
     }
-    uint16_t cell(Screen s, int row, int col) const { return display[s][BgLayer::Labels].cells[row][col]; }
-    const BgTileUpload &uploads(Screen s) const { return display[s].labelTiles; }
+    uint16_t cell(Engine s, int row, int col) const { return display[s][BgLayer::Labels].cells[row][col]; }
+    const BgTileUpload &uploads(Engine s) const { return display[s].labelTiles; }
 };
 
 void addLabel(Node &parent, Label &label, const char *text, Vector2 position)
@@ -201,37 +201,37 @@ TEST(label_draws_into_a_strip_and_the_map)
     s.frame();
 
     // "A" with its outline: 6 px wide starting at x = 16 -> cell (row 1, column 2), one tile.
-    uint16_t e = s.cell(Screen::Top, 1, 2);
+    uint16_t e = s.cell(Engine::Main, 1, 2);
     CHECK(tileOf(e) == 1 && paletteOf(e) == 0);
-    CHECK(s.cell(Screen::Top, 1, 3) == 0 && s.cell(Screen::Bottom, 1, 2) == 0);
-    const BgTileUpload &u = s.uploads(Screen::Top);
+    CHECK(s.cell(Engine::Main, 1, 3) == 0 && s.cell(Engine::Sub, 1, 2) == 0);
+    const BgTileUpload &u = s.uploads(Engine::Main);
     CHECK(u.count == 1 && u.first == 1);
     CHECK(stripPixel(u, 1, 1, 2, 1) == Font::INK && stripPixel(u, 1, 1, 1, 1) == Font::EDGE);
-    CHECK(label_text::tilesUsed(Screen::Top) == 1 && label_text::palettesUsed(Screen::Top) == 1);
+    CHECK(label_text::tilesUsed(Engine::Main) == 1 && label_text::palettesUsed(Engine::Main) == 1);
 
     // Nothing changed: nothing redrawn, the map is the same.
     s.frame();
-    CHECK(s.uploads(Screen::Top).count == 0 && s.cell(Screen::Top, 1, 2) == e);
+    CHECK(s.uploads(Engine::Main).count == 0 && s.cell(Engine::Main, 1, 2) == e);
 
     // A whole cell to the right: only the map changes.
     label.position.x = 24;
     s.frame();
-    CHECK(s.uploads(Screen::Top).count == 0 && s.cell(Screen::Top, 1, 3) == e && s.cell(Screen::Top, 1, 2) == 0);
+    CHECK(s.uploads(Engine::Main).count == 0 && s.cell(Engine::Main, 1, 3) == e && s.cell(Engine::Main, 1, 2) == 0);
 
     // One pixel: the text moves within its cells, so the strip is redrawn.
     label.position.x = 25;
     s.frame();
-    CHECK(s.uploads(Screen::Top).count == 1 && stripPixel(s.uploads(Screen::Top), 1, 1, 3, 1) == Font::INK);
+    CHECK(s.uploads(Engine::Main).count == 1 && stripPixel(s.uploads(Engine::Main), 1, 1, 3, 1) == Font::INK);
 
     // Longer text: a wider strip ("A A": 5 + 3 + 6 = 14 px, from offset 1: 2 tiles).
     label.setText("A A");
     s.frame();
-    CHECK(label_text::tilesUsed(Screen::Top) == 2);
-    CHECK(tileOf(s.cell(Screen::Top, 1, 3)) + 1 == tileOf(s.cell(Screen::Top, 1, 4)));
+    CHECK(label_text::tilesUsed(Engine::Main) == 2);
+    CHECK(tileOf(s.cell(Engine::Main, 1, 3)) + 1 == tileOf(s.cell(Engine::Main, 1, 4)));
 
     // Leaving the tree frees the tiles and the palette.
     label.removeFromParent();
-    CHECK(label_text::tilesUsed(Screen::Top) == 0 && label_text::palettesUsed(Screen::Top) == 0);
+    CHECK(label_text::tilesUsed(Engine::Main) == 0 && label_text::palettesUsed(Engine::Main) == 0);
 }
 
 TEST(label_alignment_screens_and_visibility)
@@ -241,36 +241,36 @@ TEST(label_alignment_screens_and_visibility)
     addLabel(s.root, label, "A", Vector2{128, 256 + 16}); // the bottom screen, row 2
     label.align = Align::Right;                         // right edge at x = 128: starts at 122, cell 15
     s.frame();
-    CHECK(s.cell(Screen::Bottom, 2, 15) != 0 && s.cell(Screen::Bottom, 2, 16) == 0);
-    CHECK(label_text::tilesUsed(Screen::Bottom) >= 1 && label_text::tilesUsed(Screen::Top) == 0);
+    CHECK(s.cell(Engine::Sub, 2, 15) != 0 && s.cell(Engine::Sub, 2, 16) == 0);
+    CHECK(label_text::tilesUsed(Engine::Sub) >= 1 && label_text::tilesUsed(Engine::Main) == 0);
 
     label.align = Align::Center; // 128 - 3 = 125: still cell 15, offset 5 -> two cells wide
     s.frame();
-    CHECK(s.cell(Screen::Bottom, 2, 15) != 0 && s.cell(Screen::Bottom, 2, 16) != 0);
+    CHECK(s.cell(Engine::Sub, 2, 15) != 0 && s.cell(Engine::Sub, 2, 16) != 0);
 
     label.position.y = 200; // in the gap between the screens: not shown anywhere
     s.frame();
-    CHECK(s.cell(Screen::Bottom, 2, 15) == 0);
+    CHECK(s.cell(Engine::Sub, 2, 15) == 0);
 
     label.position.y = 16; // to the top screen: the bottom screen's resources are freed
     s.frame();
-    CHECK(s.cell(Screen::Top, 2, 15) != 0);
-    CHECK(label_text::tilesUsed(Screen::Bottom) == 0 && label_text::tilesUsed(Screen::Top) >= 1);
+    CHECK(s.cell(Engine::Main, 2, 15) != 0);
+    CHECK(label_text::tilesUsed(Engine::Sub) == 0 && label_text::tilesUsed(Engine::Main) >= 1);
 
     label.visible = false; // hidden: off the map, but keeps its strip
     s.frame();
-    CHECK(s.cell(Screen::Top, 2, 15) == 0 && label_text::tilesUsed(Screen::Top) >= 1);
+    CHECK(s.cell(Engine::Main, 2, 15) == 0 && label_text::tilesUsed(Engine::Main) >= 1);
 
     label.setText(""); // empty: nothing to draw
     label.visible = true;
     s.frame();
-    CHECK(s.cell(Screen::Top, 2, 15) == 0);
+    CHECK(s.cell(Engine::Main, 2, 15) == 0);
 
     label.position.x = -3; // partly off the left edge: clipped, not wrapped
     label.align = Align::Left;
     label.setText("AA");
     s.frame();
-    CHECK(s.cell(Screen::Top, 2, 0) != 0 && s.cell(Screen::Top, 2, 31) == 0);
+    CHECK(s.cell(Engine::Main, 2, 0) != 0 && s.cell(Engine::Main, 2, 31) == 0);
 }
 
 TEST(label_palettes_are_shared_per_colour_pair)
@@ -282,13 +282,13 @@ TEST(label_palettes_are_shared_per_colour_pair)
     addLabel(s.root, c, "A", Vector2{0, 64});
     c.setColor(Color::rgb(31, 0, 0));
     s.frame();
-    CHECK(paletteOf(s.cell(Screen::Top, 0, 0)) == paletteOf(s.cell(Screen::Top, 4, 0)));
-    CHECK(paletteOf(s.cell(Screen::Top, 8, 0)) != paletteOf(s.cell(Screen::Top, 0, 0)));
-    CHECK(label_text::palettesUsed(Screen::Top) == 2);
+    CHECK(paletteOf(s.cell(Engine::Main, 0, 0)) == paletteOf(s.cell(Engine::Main, 4, 0)));
+    CHECK(paletteOf(s.cell(Engine::Main, 8, 0)) != paletteOf(s.cell(Engine::Main, 0, 0)));
+    CHECK(label_text::palettesUsed(Engine::Main) == 2);
 
     c.setColor(a.color()); // the red palette is released
     s.frame();
-    CHECK(label_text::palettesUsed(Screen::Top) == 1);
+    CHECK(label_text::palettesUsed(Engine::Main) == 1);
 }
 
 TEST(label_more_than_15_colours_panics)
@@ -303,7 +303,7 @@ TEST(label_more_than_15_colours_panics)
     CHECK_PANICS(s.frame());
     for (Label &l : labels)
         l.removeFromParent();
-    CHECK(label_text::palettesUsed(Screen::Top) == 0);
+    CHECK(label_text::palettesUsed(Engine::Main) == 0);
 }
 
 TEST(label_later_in_the_tree_wins_the_cell)
@@ -314,8 +314,8 @@ TEST(label_later_in_the_tree_wins_the_cell)
     addLabel(s.root, second, "A", Vector2{8, 0});
     s.frame();
     // first's strip covers cells 0-1; second's covers cell 1 (and 2 for its outline's offset).
-    CHECK(tileOf(s.cell(Screen::Top, 0, 1)) == second.strip.firstTile);
-    CHECK(tileOf(s.cell(Screen::Top, 0, 0)) == first.strip.firstTile);
+    CHECK(tileOf(s.cell(Engine::Main, 0, 1)) == second.strip.firstTile);
+    CHECK(tileOf(s.cell(Engine::Main, 0, 0)) == first.strip.firstTile);
 }
 
 TEST(label_text_is_cut_and_unchanged_text_is_not_redrawn)

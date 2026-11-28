@@ -116,23 +116,23 @@ void TransitionPlayer::apply(ScreenEffects &e) const
         e.brightness = int8_t(std::max(int(e.brightness), level));
 }
 
-void TransitionPlayer::apply(DisplayState &display, const ScreenLayout &layout, uint8_t screens)
+void TransitionPlayer::apply(DisplayState &display, const ScreenLayout &layout, Screens screens)
 {
-    for (int s = 0; s < SCREEN_COUNT; s++)
-        if (screens & (1 << s))
+    for (int s = 0; s < ENGINE_COUNT; s++)
+        if (includes(screens, Engine(s)))
             apply(display.screens[s].effects);
     if (!active() || (t_.kind != Transition::Kind::Iris && t_.kind != Transition::Kind::Wipe))
         return;
     buffer_ ^= 1;
-    for (int s = 0; s < SCREEN_COUNT; s++)
+    for (int s = 0; s < ENGINE_COUNT; s++)
     {
-        if (!(screens & (1 << s)))
+        if (!includes(screens, Engine(s)))
             continue;
         WindowMask &table = tables_[buffer_][s];
         if (t_.kind == Transition::Kind::Iris)
-            window_mask::iris(t_.centreX, t_.centreY, closed(), Screen(s), layout, table);
+            window_mask::iris(t_.centreX, t_.centreY, closed(), Engine(s), layout, table);
         else
-            window_mask::wipe(t_.from, closed(), Screen(s), layout, table);
+            window_mask::wipe(t_.from, closed(), Engine(s), layout, table);
         ScreenEffects &e = display.screens[s].effects;
         e.mask = &table;
         e.effect = t_.to == Fade::Black ? ColorEffect::Darken : ColorEffect::Brighten; // the backdrop, inside

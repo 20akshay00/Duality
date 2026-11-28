@@ -148,11 +148,11 @@ void drawShapesOf(const SceneTree &tree, uint32_t *screens[2])
     const ScreenLayout layout = tree.layoutFor(LAYOUT); // a Single scene's world is its own
     for (int s = 0; s < 2; s++)
     {
-        if (!(tree.drawnScreens() & (1 << s)))
+        if (!includes(tree.drawnScreens(), Engine(s)))
             continue;
         // The screen's view: its camera's, or the fixed layout's.
-        const Camera2D *camera = tree.cameraFor(Screen(s));
-        const Vector2 origin = camera ? camera->viewOrigin(Screen(s), layout) : Vector2{0, layout.worldTop[s]};
+        const Camera2D *camera = tree.cameraFor(Engine(s));
+        const Vector2 origin = camera ? camera->viewOrigin(Engine(s), layout) : Vector2{0, layout.worldTop[s]};
         const int left = origin.x.roundToInt(), top = origin.y.roundToInt();
         uint32_t colour = CLEAR_COLOUR;
         auto plot = [&](int x, int y) {
@@ -228,8 +228,8 @@ void drawShapesOf(const SceneTree &tree, uint32_t *screens[2])
 
 void drawShapes(uint32_t *screens[2])
 {
-    for (int i = 0; i < SCREEN_COUNT; i++) // each tree its own world
-        drawShapesOf(app::stage().trees()[i], screens);
+    for (int i = 0; i < ENGINE_COUNT; i++) // each tree its own world
+        drawShapesOf(app::stage().tree(Engine(i)), screens);
 }
 
 // The sprites the resource monitor has selected (a node, or every sprite using a
@@ -242,12 +242,12 @@ void drawSelection(uint32_t *screens[2], const DisplayState &state, const OamOwn
         return;
     constexpr uint32_t PINK = 0xFFFF74B0u; // the identity's selection colour (top-screen pink)
     for (int s = 0; s < 2; s++)
-        for (int i = 0; i < state[Screen(s)].spriteCount; i++)
+        for (int i = 0; i < state[Engine(s)].spriteCount; i++)
         {
             const OamOwner &owner = owners.entries[s][i];
             if (!owner.node || (owner.node != selection.node && owner.texture != selection.owner))
                 continue;
-            const OamEntry &e = state[Screen(s)].sprites[i];
+            const OamEntry &e = state[Engine(s)].sprites[i];
             const int w = e.doubleSize ? 2 * e.width : e.width, h = e.doubleSize ? 2 * e.height : e.height;
             auto plot = [&](int x, int y) {
                 if (x >= 0 && x < SCREEN_W && y >= 0 && y < SCREEN_H)
@@ -423,48 +423,48 @@ void pollInput(input::RawInput &raw)
     }
 }
 
-TileHandle uploadTiles(Screen screen, const uint8_t *tiles, int width, int height, SpriteFormat format,
+TileHandle uploadTiles(Engine screen, const uint8_t *tiles, int width, int height, SpriteFormat format,
                        int frames)
 {
     return host().engine.upload(screen, tiles, width, height, format, frames);
 }
 
-void freeTiles(Screen screen, TileHandle tiles) { host().engine.free(screen, tiles); }
+void freeTiles(Engine screen, TileHandle tiles) { host().engine.free(screen, tiles); }
 
-void setSpritePalette(Screen screen, int first, const uint16_t *colors, int count)
+void setSpritePalette(Engine screen, int first, const uint16_t *colors, int count)
 {
     host().engine.setPalette(screen, first, colors, count);
 }
 
-void setSpriteExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+void setSpriteExtPalette(Engine screen, int palette, int first, const uint16_t *colors, int count)
 {
     host().engine.setExtPalette(screen, palette, first, colors, count);
 }
 
-void setBackdrop(Screen screen, uint16_t color) { host().engine.setBackdrop(screen, color); }
+void setBackdrop(Engine screen, uint16_t color) { host().engine.setBackdrop(screen, color); }
 
-void uploadBgTiles(Screen screen, BgLayer layer, int first, const uint8_t *tiles, int count)
+void uploadBgTiles(Engine screen, BgLayer layer, int first, const uint8_t *tiles, int count)
 {
     host().engine.uploadBgTiles(screen, layer, first, tiles, count);
 }
 
-void setBgPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+void setBgPalette(Engine screen, int palette, int first, const uint16_t *colors, int count)
 {
     host().engine.setBgPalette(screen, palette, first, colors, count);
 }
 
-int uploadImageTiles(Screen screen, const uint8_t *tiles, int count)
+int uploadImageTiles(Engine screen, const uint8_t *tiles, int count)
 {
     return host().engine.uploadImageTiles(screen, tiles, count);
 }
 
-void freeImageTiles(Screen screen, int first) { host().engine.freeImageTiles(screen, first); }
-void writeImageTiles(Screen screen, int at, const uint8_t *tiles, int count)
+void freeImageTiles(Engine screen, int first) { host().engine.freeImageTiles(screen, first); }
+void writeImageTiles(Engine screen, int at, const uint8_t *tiles, int count)
 {
     host().engine.writeImageTiles(screen, at, tiles, count);
 }
 
-void setBgExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count)
+void setBgExtPalette(Engine screen, int palette, int first, const uint16_t *colors, int count)
 {
     host().engine.setBgExtPalette(screen, palette, first, colors, count);
 }
@@ -505,7 +505,7 @@ void sleepUntilLidOpens()
 void present(const DisplayState &state)
 {
     HostState &h = host();
-    for (Screen s : {Screen::Top, Screen::Bottom})
+    for (Engine s : {Engine::Main, Engine::Sub})
     {
         const BgTileUpload &u = state[s].labelTiles; // label strips drawn this frame
         if (u.count > 0)

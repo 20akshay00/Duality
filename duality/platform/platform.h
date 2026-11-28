@@ -28,40 +28,40 @@ void pollInput(input::RawInput &raw);
 // tile after another) and in `format` (display_state.h). Copied into one run of
 // sprite VRAM blocks, each frame starting on a block of its own (TileHandle).
 // Panics if VRAM is full.
-TileHandle uploadTiles(Screen screen, const uint8_t *tiles, int width, int height, SpriteFormat format,
+TileHandle uploadTiles(Engine engine, const uint8_t *tiles, int width, int height, SpriteFormat format,
                        int frames);
-void freeTiles(Screen screen, TileHandle tiles);
+void freeTiles(Engine engine, TileHandle tiles);
 
 // The normal sprite palette memory: 256 entries, used by 4bpp sprites as 16
 // palettes of 16 (palette p, colour i is entry p * 16 + i; i = 0 is transparent).
-void setSpritePalette(Screen screen, int first, const uint16_t *colors, int count);
+void setSpritePalette(Engine engine, int first, const uint16_t *colors, int count);
 // Extended palette `palette` (0-15) of a screen: 256 entries, used by 8bpp sprites.
 // Takes effect at the next present() (the DS copies them during VBlank).
-void setSpriteExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count);
+void setSpriteExtPalette(Engine engine, int palette, int first, const uint16_t *colors, int count);
 // The colour shown where nothing is drawn (entry 0 of background palette 0).
-void setBackdrop(Screen screen, uint16_t color);
+void setBackdrop(Engine engine, uint16_t color);
 
 // Background tiles: `count` tiles of 32 bytes (8x8, 4 bits per pixel, two
 // pixels per byte, the left one in the low nibble), written to tile numbers
 // first.. of a layer. Copied at once, so call it outside of drawing (init, or
 // later from present()).
-void uploadBgTiles(Screen screen, BgLayer layer, int first, const uint8_t *tiles, int count);
+void uploadBgTiles(Engine engine, BgLayer layer, int first, const uint8_t *tiles, int count);
 // Background palette entries: palette 0-15, entries first.. (entry 0 is
 // transparent in tiles; entry 0 of palette 0 is the backdrop).
-void setBgPalette(Screen screen, int palette, int first, const uint16_t *colors, int count);
+void setBgPalette(Engine engine, int palette, int first, const uint16_t *colors, int count);
 
 // Image layers (display_state.h): `count` 8bpp tiles (64 bytes each, row by row)
 // into one run of the screen's tile pool, copied at once. Returns the first tile
 // number (>= 1: tile 0 stays blank). Panics if the pool has no such run.
 // tiles == nullptr only reserves the run, for writeImageTiles to fill.
-int uploadImageTiles(Screen screen, const uint8_t *tiles, int count);
+int uploadImageTiles(Engine engine, const uint8_t *tiles, int count);
 // `count` tiles into a reserved run, from tile number `at` on (tiles made at run
 // time, a few at a time: the Keyboard's).
-void writeImageTiles(Screen screen, int at, const uint8_t *tiles, int count);
-void freeImageTiles(Screen screen, int first);
+void writeImageTiles(Engine engine, int at, const uint8_t *tiles, int count);
+void freeImageTiles(Engine engine, int first);
 // Extended background palette `palette` (0-15) of a screen: 256 entries, used by
 // both image layers. Takes effect at the next present() (copied during VBlank).
-void setBgExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count);
+void setBgExtPalette(Engine engine, int palette, int first, const uint16_t *colors, int count);
 
 // Sound (Maxmod; docs/sound.html). `bank` is mmutil's soundbank for this platform
 // and must stay valid. IDs are the bank's: effects are sample IDs, music module IDs.

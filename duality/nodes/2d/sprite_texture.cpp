@@ -30,7 +30,7 @@ void SpriteTexture::acquire(const char *owner)
         return;
     DL_ASSERT(!texture_->isBackground(), "'%s': texture '%s' is %dx%d, larger than a sprite", owner, texture_->name(),
               texture_->width(), texture_->height());
-    for (Screen screen : {Screen::Top, Screen::Bottom})
+    for (Engine screen : {Engine::Main, Engine::Sub})
         if (includes(screens_, screen))
             texture_->acquire(screen);
     acquired_ = true;
@@ -40,7 +40,7 @@ void SpriteTexture::release()
 {
     if (!acquired_)
         return;
-    for (Screen screen : {Screen::Top, Screen::Bottom})
+    for (Engine screen : {Engine::Main, Engine::Sub})
         if (includes(screens_, screen))
             texture_->release(screen);
     acquired_ = false;

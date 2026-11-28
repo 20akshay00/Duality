@@ -76,7 +76,7 @@ TEST(texture_button_shows_the_frame_of_its_state)
     CHECK(p.button.size == (Vector2{16, 16})); // no size: the texture's
     p.frame();
     CHECK(p.button.shownFrame() == 0);
-    CHECK(p.display[Screen::Bottom].spriteCount == 1 && p.display[Screen::Top].spriteCount == 0);
+    CHECK(p.display[Engine::Sub].spriteCount == 1 && p.display[Engine::Main].spriteCount == 0);
 
     p.frame(p.stylus(130, 46)); // held inside: pressed (and focused by the tap)
     CHECK(p.button.shownFrame() == 1);

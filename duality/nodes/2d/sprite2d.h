@@ -15,29 +15,11 @@
 
 #include <cstdint>
 
-// Which screens a sprite may appear on. It also decides which screens' VRAM
-// its texture is uploaded to.
-/// Which of the two screens something appears on. It also decides which screens' memory holds its
-/// graphics, so Both costs VRAM on each.
-enum class Screens : uint8_t
-{
-    /// The top screen only.
-    Top = 1,
-    /// The bottom (touch) screen only.
-    Bottom = 2,
-    /// Both screens: what is shown depends on where it is in the world.
-    Both = 3,
-};
-
+// Screens (platform/display_state.h), registered for scene files and the inspector.
 DL_ENUM(Screens,
         DL_ENUM_VALUE(Screens, Top),
         DL_ENUM_VALUE(Screens, Bottom),
         DL_ENUM_VALUE(Screens, Both))
-
-constexpr bool includes(Screens set, Screen screen)
-{
-    return (uint8_t(set) & (1u << int(screen))) != 0;
-}
 
 /// An image: a frame of a texture, centred on the node.
 ///

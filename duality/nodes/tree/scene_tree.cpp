@@ -5,21 +5,21 @@
 #include "duality/audio/audio.h"
 #include "duality/core/assert.h"
 #include "duality/core/hash.h"
-#include "duality/core/input/input.h"
-#include "duality/render/screen_effects.h"
 #include "duality/nodes/tree/scene_pool.h"
 #include "duality/nodes/tree/scene_stage.h"
 
-SceneTree::SceneTree()
-    : ownBlock_(new uint8_t[DL_SCENE_MEMORY + DL_FRAME_MEMORY]),
-      ownScene_(new BumpAllocator("scene", ownBlock_.get(), DL_SCENE_MEMORY)),
-      ownFrame_(new BumpAllocator("frame", ownBlock_.get() + DL_SCENE_MEMORY, DL_FRAME_MEMORY)),
-      frameMemory_(ownFrame_.get()), sceneMemory_(ownScene_.get())
+struct SceneTree::OwnMemory
 {
-}
+    alignas(std::max_align_t) uint8_t sceneBlock[DL_SCENE_MEMORY];
+    alignas(std::max_align_t) uint8_t frameBlock[DL_FRAME_MEMORY];
+    BumpAllocator scene{"scene", sceneBlock, DL_SCENE_MEMORY};
+    BumpAllocator frame{"frame", frameBlock, DL_FRAME_MEMORY};
+};
 
-SceneTree::SceneTree(BumpAllocator &sceneMemory, BumpAllocator &frameMemory)
-    : frameMemory_(&frameMemory), sceneMemory_(&sceneMemory)
+SceneTree::SceneTree() : own_(new OwnMemory), frameMemory_(&own_->frame), sceneMemory_(&own_->scene) {}
+
+SceneTree::SceneTree(BumpAllocator &sceneMemory, BumpAllocator &frameMemory, Engine engine, SceneStage &stage)
+    : engine_(engine), stage_(&stage), frameMemory_(&frameMemory), sceneMemory_(&sceneMemory)
 {
 }
 
@@ -78,29 +78,25 @@ void SceneTree::changeScene(const char *name, const Transition &transition)
 void SceneTree::changeScene(const SceneData &scene, const Transition &transition)
 {
     if (stage_)
-        stage_->changeScene(scene, stage_->screenOf(*this), transition);
+        stage_->changeScene(scene, stage_->screenOf(*this), transition); // it picks the tree
     else
-        request(scene, transition, false);
+        requestScene(scene, transition);
 }
 
-void SceneTree::request(const SceneData &scene, const Transition &transition, bool evicts)
+void SceneTree::requestScene(const SceneData &scene, const Transition &transition)
 {
     if (transition.kind == Transition::Kind::Cut || transition.outFrames == 0)
     {
         // A cut wins over a running transition. (With inFrames, it opens after the load.)
         transition_.cancel();
         target_ = nullptr;
-        input::setMuted(false);
         pending_ = &scene;
         pendingTransition_ = transition;
-        pendingEvicts_ = evicts;
         return;
     }
     if (pending_ || !transition_.start(transition))
         return; // during another "out" (or a cut this frame): the first request wins
-    target_ = &scene;
-    targetEvicts_ = evicts;
-    input::setMuted(true); // from now: no node reacts twice
+    target_ = &scene; // from now its input is muted (mutesInput): no node reacts twice
     if (!transition.keepsMusic)
         audio::stopMusic(transition.outFrames); // the new scene may ask for the same song: it turns around
 }
@@ -111,18 +107,14 @@ void SceneTree::updateTransition()
     {
         pending_ = target_;
         pendingTransition_ = transition_.transition();
-        pendingEvicts_ = targetEvicts_;
         target_ = nullptr;
     }
 }
 
 void SceneTree::cancelRequest()
 {
-    if (target_ || pending_)
-        input::setMuted(false);
     transition_.cancel();
     target_ = pending_ = nullptr;
-    pendingEvicts_ = targetEvicts_ = false;
 }
 
 bool SceneTree::applySceneChange()
@@ -130,34 +122,20 @@ bool SceneTree::applySceneChange()
     if (!pending_)
         return false;
     const SceneData *scene = pending_;
-    const bool evicts = pendingEvicts_;
     pending_ = nullptr;
-    pendingEvicts_ = false;
-    // End of the frame: no node code is running. The old scene's screen effects go with
-    // it; the new scene's ready() may set its own, so reset first: both screens', unless
-    // one Single scene replaces another in a stage.
-    if (!stage_ || evicts || !single_ || sceneSettings(*scene).layout == SceneLayout::Dual)
-        screen::reset();
-    else
-        screen::reset(engine_);
-    if (evicts && stage_)
-        stage_->emptyOtherThan(*this); // first: its scene memory is freed for this one
     loadScene(*scene);
     transition_.beginIn(pendingTransition_); // open (or nothing, after a cut)
     pendingTransition_ = {};
-    input::setMuted(false);
     return true;
 }
 
 // --- Screens --------------------------------------------------------------------------
 
-uint8_t SceneTree::drawnScreens() const
+Screens SceneTree::drawnScreens() const
 {
     if (!root_)
-        return 0;
-    if (!single_)
-        return 3;
-    return engine_ == Screen::Top ? 1 : 2;
+        return Screens::None;
+    return single_ ? screensOf(engine_) : Screens::Both;
 }
 
 ScreenLayout SceneTree::layoutFor(const ScreenLayout &base) const
@@ -177,7 +155,7 @@ void SceneTree::pinScreens(Node &node) const
     const Property *p = node.type().findProperty(SCREENS);
     if (!p || p->type != PropType::Enum || !p->set)
         return;
-    const int32_t value = engine_ == Screen::Top ? 1 : 2; // Screens::Top, Screens::Bottom
+    const int32_t value = int32_t(screensOf(engine_)); // enum properties are set as int32
     p->set(node, &value);
 }
 
@@ -339,7 +317,7 @@ void SceneTree::updateCameras(const ScreenLayout &layout)
             cameras_[i]->updateView(layout);
 }
 
-const Camera2D *SceneTree::cameraFor(Screen screen) const
+const Camera2D *SceneTree::cameraFor(Engine screen) const
 {
     for (int i = cameraCount_ - 1; i >= 0; i--)
         if (cameras_[i]->covers(screen))

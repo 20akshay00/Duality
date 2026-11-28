@@ -16,7 +16,7 @@
 //   Sound        AudioStreamPlayer nodes for the music and the game-over jingle (in the
 //                scene file); audio::play for catch and miss (phase 7, docs/sound.html;
 //                the files are in sounds/, CC0)
-//   Screen fx    at game over, both screens dim over a third of a second while the
+//   Engine fx    at game over, both screens dim over a third of a second while the
 //                text stays bright (phase 8, docs/transitions.html); a restart
 //                resets them, like every scene change
 //   Tweens       the dim (a method tween) and the game-over lines dropping in with a
@@ -356,7 +356,7 @@ void Catcher::onMissed(Fruit &)
 
 void Catcher::setDim(int level)
 {
-    for (Screen s : {Screen::Top, Screen::Bottom})
+    for (Engine s : {Engine::Main, Engine::Sub})
         screen::dim(s, level);
 }
 

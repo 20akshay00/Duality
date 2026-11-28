@@ -1,99 +1,152 @@
-// SceneStage: the game's two scene trees, one per screen, and which screen each shows.
-// Decided 2026-11-28; walkthrough: docs/scenes.html, section 10.
+// SceneStage: the game's two scene trees, one per 2D engine, and which physical screen
+// each engine drives. Decided 2026-11-28; walkthrough: docs/scenes.html, section 10.
 //
 //     { "layout": "Single", "screen": "Bottom", "nodes": [ ... ] }    scenes/inventory.scene.json
 //
-//     app::stage().changeScene("inventory", Screen::Bottom); // the top screen's scene runs on
-//     tree()->changeScene("level2");                        // replaces this node's scene only
-//     app::stage().swapScreens();                           // the two scenes trade screens
-//     app::stage().moveScene(Screen::Bottom, Screen::Top);  // the other screen's scene goes
+//     app::stage().changeScene("inventory", Screen::Bottom);     // the top screen's scene runs on
+//     tree()->changeScene("level2");                             // replaces this node's scene only
+//     app::stage().swapScreens(Transition::fade(12));            // the two scenes trade screens
+//     app::stage().moveScene(Screen::Bottom, Screen::Top);       // the other screen's scene goes
+//     app::stage().changeScenes("level1", "map", Transition::fade(20)); // both, in step
 //
 // A scene's file says how much of the DS it takes ("layout", scene_data.h):
 //
 //   Dual    (the default) both screens, one world: the bottom screen starts at world y
-//           256, as before. It fills the first tree; the other is emptied.
-//   Single  one screen, its own world from (0, 0). It fills the tree of the screen it's
-//           loaded on, and the other screen's scene runs on undisturbed: its own
-//           physics, cameras, GUI focus, pools and state. Its nodes' `screens` are set
-//           to its screen (SceneTree::pinScreens).
+//           256. It fills the main engine's tree; the other is emptied.
+//   Single  one screen, its own world from (0, 0). It fills the tree of the engine that
+//           drives the screen it's loaded on, and the other screen's scene runs on
+//           undisturbed: its own physics, cameras, GUI focus, pools and state. Its nodes'
+//           `screens` are set to its engine as they enter (SceneTree::pinScreens).
 //
-// The DS has two 2D engines, each with its own sprites, VRAM and palettes; one drives
-// each screen, and a hardware bit swaps them at no cost. A tree draws with one engine
-// for as long as its scene is loaded: trees()[0] the main engine, trees()[1] the sub
-// engine. Moving a scene to the other screen flips the bit (DisplayState::mainOnBottom),
-// so nothing is uploaded again. The stylus is on whichever tree shows the physical
-// bottom screen; the d-pad's focus is one control at a time, across both trees.
+// Engines and screens (platform/display_state.h): each engine has its own sprites, VRAM
+// and palettes, and a hardware bit decides which screen it drives. A tree draws with one
+// engine for as long as its scene is loaded, so moving a scene to the other screen, or
+// swapping the two, flips the bit (DisplayState::mainOnBottom): nothing is uploaded
+// again. Only this class's API speaks of physical screens; it maps them with engineOn().
 //
-// Memory: the two trees share one block of scene memory, the first tree's scene from
-// its start, the second's from its end (BumpAllocator::shareBlock), and one block of
+// What concerns both trees is decided here, never in a tree:
+//   - which tree a requested scene goes to, and emptying the other (a Dual scene comes,
+//     or one goes);
+//   - screen effects: reset for the engines a scene change touches;
+//   - input: muted around a tree's GUI and process passes while its own transition
+//     closes, or the stage's (a move's or swap's, over both screens); the stylus goes
+//     to the tree on the bottom screen; one focused control across both (GuiInput::pairWith).
+//
+// Memory: the two trees share one block of scene memory, the main engine's tree from its
+// start, the sub engine's from its end (BumpAllocator::shareBlock), and one block of
 // frame memory: no more RAM than one tree had.
 //
 // Everything requested happens at the end of the frame (applyChanges): scene changes
-// first, then moves and swaps.
+// first, then moves and swaps. With a transition: a scene change once its tree's "out"
+// covers its screens; a move or a swap once the stage's covers both, and it opens after.
 
 #pragma once
 
+#include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
+
+#include <optional>
 
 class SceneStage
 {
 public:
     SceneStage();
-    ~SceneStage();
     SceneStage(const SceneStage &) = delete;
     SceneStage &operator=(const SceneStage &) = delete;
 
+    // --- Screens and trees ----------------------------------------------------------------
+
+    // The engine that drives a physical screen now.
+    Engine engineOn(Screen screen) const
+    {
+        return (screen == Screen::Top) != mainOnBottom_ ? Engine::Main : Engine::Sub;
+    }
+    // The physical screen an engine drives now.
+    Screen screenOf(Engine engine) const
+    {
+        return (engine == Engine::Main) != mainOnBottom_ ? Screen::Top : Screen::Bottom;
+    }
+    // The physical screen a tree shows (a Dual scene's tree: Top, and both).
+    Screen screenOf(const SceneTree &tree) const;
     // The tree showing a screen (a Dual scene's for both).
     SceneTree &tree(Screen screen);
-    // Both trees: [0] draws with the main engine, [1] with the sub engine.
-    SceneTree *trees() { return trees_; }
-    const SceneTree *trees() const { return trees_; }
-
-    // The physical screen a tree shows (a Dual scene's tree: Top).
-    Screen screenOf(const SceneTree &tree) const;
-    // The tree that holds a Dual scene, or nullptr.
+    SceneTree &tree(Engine engine) { return trees_[int(engine)]; }
+    const SceneTree &tree(Engine engine) const { return trees_[int(engine)]; }
+    // The tree that holds a Dual scene (or a root built in code), or nullptr.
     const SceneTree *dualTree() const;
+    // The main engine drives the bottom screen (after a swap or a move).
+    bool mainOnBottom() const { return mainOnBottom_; }
 
-    // Replace the scene on `screen` (a Dual scene: both) at the end of this frame, or once
-    // the transition's "out" covers its screens. A Single scene replacing a Dual one
-    // empties the other screen.
+    // --- Requests (all happen at the end of the frame) --------------------------------------
+
+    // Replace the scene on `screen` (a Dual scene: both) once the transition's "out"
+    // covers its screens. A Single scene replacing a Dual one empties the other screen.
     void changeScene(const char *name, Screen screen, const Transition &transition = {});
     void changeScene(const SceneData &scene, Screen screen, const Transition &transition = {});
     // On the scene's own screen (its file's "screen"; a Dual scene: both).
     void changeScene(const char *name, const Transition &transition = {});
+    // Both screens at once: two Single scenes under one transition (their "out"s run in step).
+    void changeScenes(const char *top, const char *bottom, const Transition &transition = {});
+
+    // Move the Single scene on `from` to `to`; the scene on `to`, if any, is unloaded.
+    // Panics if `from` has no Single scene.
+    void moveScene(Screen from, Screen to, const Transition &transition = {});
+    // The two screens trade scenes (a Dual scene is shown upside down).
+    // During another move's or swap's "out", a request is ignored (the first wins).
+    void swapScreens(const Transition &transition = {});
 
     // Load a scene now (the start scene), on its file's screen.
     void loadScene(const SceneData &scene);
-
-    // Move the Single scene on `from` to `to` (end of the frame); the scene on `to`, if
-    // any, is unloaded. Panics if `from` has no Single scene.
-    void moveScene(Screen from, Screen to);
-    // The two screens trade scenes (a Dual scene is shown upside down).
-    void swapScreens();
-    // The main engine drives the bottom screen (after a swap or a move).
-    bool mainOnBottom() const { return mainOnBottom_; }
-
-    // End of the frame: every requested scene change, then the moves and swaps.
-    void applyChanges();
-    bool hasPendingChange() const;
-
     // Unload both scenes.
     void unload();
 
+    // --- The frame's passes over both trees (the app loop, in this order) -------------------
+
+    void notifyLid(bool closed);
+    void updateGui(const ScreenLayout &base); // the stylus to the bottom screen's tree
+    void process();
+    void updateTransitions();
+    void propagate(const ScreenLayout &base); // and the cameras
+    void updatePhysics();
+    void applyFrees();
+    // Both engines' DisplayState: each tree's halves, nothing where no tree draws, then
+    // the trees' transitions and the stage's over them, and the engines' screens.
+    void render(Renderer &renderer, const ScreenLayout &base, DisplayState &display);
+    // End of the frame: every requested scene change, then a move or swap.
+    void applyChanges();
+
+    // A move's or swap's transition: running, and closing (both scenes' input muted).
+    bool transitioning() const { return transition_.active(); }
+    bool closing() const { return transition_.phase() == TransitionPlayer::Phase::Out; }
+    // This tree's scene takes no input now (its transition's "out", or the stage's).
+    bool mutesInput(const SceneTree &tree) const { return tree.mutesInput() || closing(); }
+
 private:
-    friend class SceneTree; // emptyOtherThan
-    void emptyOtherThan(SceneTree &tree); // a Dual scene, or a Single one replacing one, arrives
-    // The engine (tree index) that drives a physical screen now.
-    int engineOn(Screen screen) const { return (screen == Screen::Top) == !mainOnBottom_ ? 0 : 1; }
+    // A move or a swap: the engines trade screens; a move first unloads the scene on the
+    // screen it moves to.
+    struct EngineSwap
+    {
+        bool requested = false;
+        std::optional<Engine> unloads;
+    };
+
+    // Before `tree` loads `incoming`: empty the other tree if either is a Dual scene.
+    void makeRoomFor(SceneTree &tree, const SceneData &incoming);
+    // Run `pass` over each tree with the input muted as that tree's scene should see it.
+    template <class Pass>
+    void withInputOf(Pass pass);
 
     alignas(std::max_align_t) uint8_t sceneBlock_[DL_SCENE_MEMORY];
     alignas(std::max_align_t) uint8_t frameBlock_[DL_FRAME_MEMORY];
-    BumpAllocator sceneLow_{"scene (main engine)", sceneBlock_, DL_SCENE_MEMORY};
-    BumpAllocator sceneHigh_{"scene (sub engine)", sceneBlock_, DL_SCENE_MEMORY};
+    BumpAllocator sceneMain_{"scene (main engine)", sceneBlock_, DL_SCENE_MEMORY};
+    BumpAllocator sceneSub_{"scene (sub engine)", sceneBlock_, DL_SCENE_MEMORY};
     BumpAllocator frame_{"frame", frameBlock_, DL_FRAME_MEMORY};
-    SceneTree trees_[SCREEN_COUNT] = {{sceneLow_, frame_}, {sceneHigh_, frame_}};
+    SceneTree trees_[ENGINE_COUNT] = {{sceneMain_, frame_, Engine::Main, *this},
+                                      {sceneSub_, frame_, Engine::Sub, *this}};
 
     bool mainOnBottom_ = false;
-    bool swapPending_ = false; // swapScreens or moveScene this frame
-    int unloadPending_ = -1;   // moveScene: the tree whose scene the move displaces
+    EngineSwap pendingSwap_;       // at the end of this frame
+    EngineSwap targetSwap_;        // once the stage's transition covers both screens
+    Transition pendingTransition_; // its "in", after the swap
+    TransitionPlayer transition_;
 };

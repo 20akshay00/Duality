@@ -1,7 +1,9 @@
 // SceneStage (nodes/tree/scene_stage.h): a scene per screen. Single scenes fill their
-// screen's tree and leave the other alone; a Dual scene takes both; moves and swaps
-// flip the engines without reloading; the trees share one block of scene memory.
+// engine's tree and leave the other alone; a Dual scene takes both; moves and swaps
+// flip the engines' screens without reloading; transitions mute only their own scene;
+// the trees share one block of scene memory.
 
+#include "duality/core/input/input.h"
 #include "duality/nodes/2d/camera2d.h"
 #include "duality/nodes/gui/button.h"
 #include "duality/nodes/tree/scene_stage.h"
@@ -40,80 +42,82 @@ scenes::Registrar registered[] = {scenes::Registrar{dual.data}, scenes::Registra
                                   scenes::Registrar{inventory.data}, scenes::Registrar{map.data}};
 
 const char *rootName(const SceneTree &t) { return t.root() ? t.root()->name() : "(empty)"; }
+bool named(const SceneTree &t, const char *name) { return std::strcmp(rootName(t), name) == 0; }
 
 Screens viewScreens(SceneTree &t) { return t.root()->getNode<Camera2D>("View")->screens; }
 
 } // namespace
 
-TEST(stage_single_scenes_fill_their_screens_trees)
+TEST(stage_single_scenes_fill_their_engines_trees)
 {
     SceneStage stage;
-    SceneTree *trees = stage.trees();
+    SceneTree &main = stage.tree(Engine::Main), &sub = stage.tree(Engine::Sub);
     stage.loadScene(dual.data);
-    CHECK(std::strcmp(rootName(trees[0]), "Dual") == 0 && !trees[1].root());
-    CHECK(&stage.tree(Screen::Bottom) == &trees[0] && trees[0].drawnScreens() == 3);
+    CHECK(named(main, "Dual") && !sub.root());
+    CHECK(&stage.tree(Screen::Bottom) == &main && main.drawnScreens() == Screens::Both);
 
     // A Single scene on the bottom: the Dual scene showed there too, so it goes.
     stage.changeScene("stage_inventory", Screen::Bottom);
     stage.applyChanges();
-    CHECK(!trees[0].root() && std::strcmp(rootName(trees[1]), "Inventory") == 0);
+    CHECK(!main.root() && named(sub, "Inventory"));
 
     // One on the top: the bottom one runs on, untouched.
-    const Node *inventoryRoot = trees[1].root();
+    const Node *inventoryRoot = sub.root();
     stage.changeScene("stage_top"); // its file's screen
     stage.applyChanges();
-    CHECK(std::strcmp(rootName(trees[0]), "Level") == 0 && trees[1].root() == inventoryRoot);
-    CHECK(&stage.tree(Screen::Top) == &trees[0] && &stage.tree(Screen::Bottom) == &trees[1]);
-    CHECK(trees[0].drawnScreens() == 1 && trees[1].drawnScreens() == 2);
+    CHECK(named(main, "Level") && sub.root() == inventoryRoot);
+    CHECK(&stage.tree(Screen::Top) == &main && &stage.tree(Screen::Bottom) == &sub);
+    CHECK(main.drawnScreens() == Screens::Top && sub.drawnScreens() == Screens::Bottom);
 
-    // Their nodes are on their screens, in worlds of their own.
-    CHECK(viewScreens(trees[0]) == Screens::Top && viewScreens(trees[1]) == Screens::Bottom);
+    // Their nodes are on their engines, in worlds of their own.
+    CHECK(viewScreens(main) == Screens::Top && viewScreens(sub) == Screens::Bottom);
     const ScreenLayout base;
-    CHECK(trees[1].layoutFor(base).worldTop[1] == 0 && trees[0].layoutFor(base).worldTop[0] == 0);
+    CHECK(sub.layoutFor(base).worldTop[int(Engine::Sub)] == 0 && main.layoutFor(base).worldTop[int(Engine::Main)] == 0);
 
     // One block of scene memory, from its two ends.
-    CHECK(trees[0].sceneMemory().used() > 0 && trees[1].sceneMemory().used() > 0);
-    CHECK(trees[0].sceneMemory().available() == trees[1].sceneMemory().available());
+    CHECK(main.sceneMemory().used() > 0 && sub.sceneMemory().used() > 0);
+    CHECK(main.sceneMemory().available() == sub.sceneMemory().available());
     stage.unload();
 }
 
 TEST(stage_change_from_a_node_stays_on_its_screen)
 {
     SceneStage stage;
-    SceneTree *trees = stage.trees();
+    SceneTree &main = stage.tree(Engine::Main), &sub = stage.tree(Engine::Sub);
     stage.loadScene(top.data);
     stage.loadScene(inventory.data);
-    const Node *level = trees[0].root();
+    const Node *level = main.root();
 
-    trees[1].changeScene("stage_map"); // a node in the bottom scene asks
+    sub.changeScene("stage_map"); // a node in the bottom scene asks
     stage.applyChanges();
-    CHECK(std::strcmp(rootName(trees[1]), "Map") == 0 && trees[0].root() == level);
+    CHECK(named(sub, "Map") && main.root() == level);
 
-    trees[1].changeScene("stage_dual"); // a Dual scene, asked for from the bottom: both screens
+    sub.changeScene("stage_dual"); // a Dual scene, asked for from the bottom: both screens
     stage.applyChanges();
-    CHECK(std::strcmp(rootName(trees[0]), "Dual") == 0 && !trees[1].root());
+    CHECK(named(main, "Dual") && !sub.root());
     stage.unload();
 }
 
 TEST(stage_moves_and_swaps_without_reloading)
 {
     SceneStage stage;
-    SceneTree *trees = stage.trees();
+    SceneTree &main = stage.tree(Engine::Main), &sub = stage.tree(Engine::Sub);
     stage.loadScene(top.data);
     stage.loadScene(inventory.data);
-    const Node *level = trees[0].root(), *inv = trees[1].root();
+    const Node *level = main.root(), *inv = sub.root();
 
     stage.swapScreens();
     CHECK(!stage.mainOnBottom()); // at the end of the frame
     stage.applyChanges();
-    CHECK(stage.mainOnBottom() && trees[0].root() == level && trees[1].root() == inv);
-    CHECK(&stage.tree(Screen::Top) == &trees[1] && stage.screenOf(trees[1]) == Screen::Top);
+    CHECK(stage.mainOnBottom() && main.root() == level && sub.root() == inv);
+    CHECK(&stage.tree(Screen::Top) == &sub && stage.screenOf(sub) == Screen::Top);
+    CHECK(stage.engineOn(Screen::Bottom) == Engine::Main);
 
     // The inventory (now on top) moves to the bottom: the level there goes.
     stage.moveScene(Screen::Top, Screen::Bottom);
     stage.applyChanges();
-    CHECK(!stage.mainOnBottom() && !trees[0].root() && trees[1].root() == inv);
-    CHECK(stage.screenOf(trees[1]) == Screen::Bottom);
+    CHECK(!stage.mainOnBottom() && !main.root() && sub.root() == inv);
+    CHECK(stage.screenOf(sub) == Screen::Bottom);
     CHECK_PANICS(stage.moveScene(Screen::Top, Screen::Bottom)); // nothing on the top to move
 
     // A Dual scene arrives the right way up.
@@ -121,7 +125,7 @@ TEST(stage_moves_and_swaps_without_reloading)
     stage.applyChanges();
     stage.changeScene("stage_dual", Screen::Top);
     stage.applyChanges();
-    CHECK(!stage.mainOnBottom() && trees[0].root() && !trees[1].root());
+    CHECK(!stage.mainOnBottom() && main.root() && !sub.root());
     stage.unload();
 }
 
@@ -151,4 +155,53 @@ TEST(converter_writes_a_scenes_layout_and_screen)
 
     CHECK(!convertScene(R"({ "screen": "Bottom", "nodes": [ { "name": "A", "type": "Node2D" } ] })").ok());
     CHECK(!convertScene(R"({ "layout": "Singel", "nodes": [ { "name": "A", "type": "Node2D" } ] })").ok());
+}
+
+TEST(stage_transition_mutes_only_its_own_scene)
+{
+    SceneStage stage;
+    SceneTree &main = stage.tree(Engine::Main), &sub = stage.tree(Engine::Sub);
+    stage.loadScene(top.data);
+    stage.loadScene(inventory.data);
+    main.changeScene("stage_top", Transition::fade(4)); // the level restarts
+    CHECK(stage.mutesInput(main) && !stage.mutesInput(sub));
+    for (int i = 0; i < 4; i++)
+        stage.updateTransitions();
+    stage.applyChanges();
+    CHECK(!stage.mutesInput(main) && main.transitioning()); // opening, with input
+    stage.unload();
+}
+
+TEST(stage_swaps_under_a_transition_over_both_screens)
+{
+    SceneStage stage;
+    SceneTree &main = stage.tree(Engine::Main), &sub = stage.tree(Engine::Sub);
+    stage.loadScene(top.data);
+    stage.loadScene(inventory.data);
+    stage.swapScreens(Transition::fade(3));
+    CHECK(stage.closing() && stage.mutesInput(main) && stage.mutesInput(sub));
+    for (int i = 0; i < 2; i++)
+    {
+        stage.updateTransitions();
+        stage.applyChanges();
+        CHECK(!stage.mainOnBottom()); // not covered yet
+    }
+    stage.swapScreens(Transition::fade(3)); // during the "out": ignored
+    stage.updateTransitions();              // covered
+    stage.applyChanges();
+    CHECK(stage.mainOnBottom() && stage.transitioning() && !stage.closing() && !stage.mutesInput(sub));
+    stage.unload();
+}
+
+TEST(stage_changes_both_screens_in_step)
+{
+    SceneStage stage;
+    stage.loadScene(dual.data);
+    stage.changeScenes("stage_top", "stage_map", Transition::fade(2));
+    CHECK_PANICS(stage.changeScenes("stage_dual", "stage_map"));
+    for (int i = 0; i < 2; i++)
+        stage.updateTransitions();
+    stage.applyChanges();
+    CHECK(named(stage.tree(Engine::Main), "Level") && named(stage.tree(Engine::Sub), "Map"));
+    stage.unload();
 }

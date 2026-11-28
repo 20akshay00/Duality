@@ -70,17 +70,17 @@ void Keyboard::engineEnterTree()
     DL_ASSERT(f, "'%s': no font for the keys", name());
 
     plan(*layout_, *f, plan_);
-    firstTile_ = platform::uploadImageTiles(Screen::Bottom, nullptr, plan_.tileCount);
+    firstTile_ = platform::uploadImageTiles(Engine::Sub, nullptr, plan_.tileCount);
     draw(*layout_, *f, plan_,
          [](void *self, int first, const uint8_t *tiles, int count) {
-             platform::writeImageTiles(Screen::Bottom, static_cast<Keyboard *>(self)->firstTile_ + first - 1, tiles,
+             platform::writeImageTiles(Engine::Sub, static_cast<Keyboard *>(self)->firstTile_ + first - 1, tiles,
                                        count);
          },
          this);
     for (int h = 0; h < 2; h++)
     {
         palette(backColor, keyColor, textColor, h == 1, palettes_[h]);
-        slots_[h] = sprite_palettes::acquireBackground(Screen::Bottom, palettes_[h], COLOURS);
+        slots_[h] = sprite_palettes::acquireBackground(Engine::Sub, palettes_[h], COLOURS);
     }
     if (focusKey_ >= layout_->count)
         focusKey_ = 0;
@@ -91,12 +91,12 @@ void Keyboard::engineEnterTree()
 void Keyboard::engineExitTree()
 {
     if (firstTile_ > 0)
-        platform::freeImageTiles(Screen::Bottom, firstTile_);
+        platform::freeImageTiles(Engine::Sub, firstTile_);
     firstTile_ = 0;
     for (int &slot : slots_)
         if (slot >= 0)
         {
-            sprite_palettes::releaseBackground(Screen::Bottom, slot);
+            sprite_palettes::releaseBackground(Engine::Sub, slot);
             slot = -1;
         }
     pressedKey_ = -1;

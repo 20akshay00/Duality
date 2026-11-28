@@ -16,6 +16,9 @@
 #pragma once
 
 #include "duality/core/math/vector2.h"
+#include "duality/platform/display_state.h"
+
+#include <optional>
 
 class Control;
 class Node;
@@ -24,9 +27,10 @@ struct ScreenLayout;
 class GuiInput
 {
 public:
-    // `touchScreen`: the screen (in `layout`) the stylus touches, the bottom one unless the
-    // screens are swapped; -1: this tree doesn't get the stylus (scene_stage.h).
-    void update(Node *root, const ScreenLayout &layout, int touchScreen = 1);
+    // `touched`: the engine whose half of `layout` the stylus touches (the one driving the
+    // bottom screen: the sub engine unless the stage swapped them); none: this tree doesn't
+    // get the stylus.
+    void update(Node *root, const ScreenLayout &layout, std::optional<Engine> touched = Engine::Sub);
 
     // Two trees' GUI passes with one focus between them: focusing a control in one
     // unfocuses the other's (SceneStage).

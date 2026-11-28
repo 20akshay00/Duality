@@ -55,13 +55,13 @@ TEST(debug_text_drawn_by_the_soft_engine)
     std::vector<uint8_t> tiles(debug_text::CHAR_COUNT * BG_TILE_BYTES);
     debug_text::buildFontTiles(tiles.data());
     DisplayEmulator e;
-    e.uploadBgTiles(Screen::Bottom, BgLayer::Debug, 0, tiles.data(), debug_text::CHAR_COUNT);
-    e.setBgPalette(Screen::Bottom, debug_text::DEBUG_PALETTE, 1, &debug_text::INK, 1);
+    e.uploadBgTiles(Engine::Sub, BgLayer::Debug, 0, tiles.data(), debug_text::CHAR_COUNT);
+    e.setBgPalette(Engine::Sub, debug_text::DEBUG_PALETTE, 1, &debug_text::INK, 1);
 
     debug_text::clear();
     debug::printAt(0, 1, "H");
     DisplayState d;
-    d[Screen::Bottom][BgLayer::Debug] = debug_text::map();
+    d[Engine::Sub][BgLayer::Debug] = debug_text::map();
     std::vector<uint32_t> top(256 * 192), bottom(256 * 192);
     e.render(d, top.data(), bottom.data());
     CHECK(bottom[8] == 0xFFFFFFFFu && bottom[9] == 0xFFFFFFFFu); // 'H' at column 1: pixels 0 and 1 of row 0

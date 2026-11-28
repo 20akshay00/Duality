@@ -102,7 +102,7 @@ void PreviewScene::renderScreens(uint32_t *top, uint32_t *bottom)
     }
     // What present() does on a console: the label strips drawn this frame go to the tiles.
     DisplayEmulator &emulator = preview_platform::display();
-    for (Screen s : {Screen::Top, Screen::Bottom})
+    for (Engine s : {Engine::Main, Engine::Sub})
     {
         const BgTileUpload &u = display_[s].labelTiles;
         if (u.count > 0)

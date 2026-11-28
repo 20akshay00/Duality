@@ -182,7 +182,7 @@ TEST(scene_tree_swaps_scenes_while_covered)
     tree.loadScene(sceneA.data);
 
     tree.changeScene("transition_b", Transition::fade(3));
-    CHECK(tree.transitioning() && input::muted());
+    CHECK(tree.transitioning() && tree.mutesInput()); // its scene's input, for the stage to mute
     CHECK(audio::music() == nullptr); // fading out with the picture
     frame(tree);
     frame(tree);
@@ -191,7 +191,7 @@ TEST(scene_tree_swaps_scenes_while_covered)
     frame(tree); // covered: swapped at the end of this frame
     CHECK(tree.currentScene() == &sceneB.data); // B, not C: the second request was ignored
     CHECK(tree.transition().phase() == Phase::In && tree.transition().closed() == 256);
-    CHECK(!input::muted());
+    CHECK(!tree.mutesInput());
     frame(tree);
     frame(tree);
     frame(tree);
@@ -211,7 +211,7 @@ TEST(scene_tree_cut_wins_and_keep_music)
     CHECK(audio::music() == audio::find("music/dark")); // not faded
     frame(tree);
     tree.changeScene("transition_c"); // a cut (the PC host's reload, F5): at once
-    CHECK(!tree.transitioning() && !input::muted());
+    CHECK(!tree.transitioning()); // the scene changes at the end of the frame
     frame(tree);
     CHECK(tree.currentScene() == &sceneC.data);
 

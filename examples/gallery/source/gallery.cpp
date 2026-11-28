@@ -75,11 +75,11 @@ public:
         p.y = std::clamp(p.y, fx12(256 + 192 - image.height()), fx12(256)); // the bottom screen is world y 256..447
 
         // Palette slots in use (4bpp of 16, 8bpp of 15), per screen.
-        topSlots->format("palettes: 4bpp %d/16, 8bpp %d/15", sprite_palettes::used(Screen::Top, SpriteFormat::Bpp4),
-                         sprite_palettes::used(Screen::Top, SpriteFormat::Bpp8));
+        topSlots->format("palettes: 4bpp %d/16, 8bpp %d/15", sprite_palettes::used(Engine::Main, SpriteFormat::Bpp4),
+                         sprite_palettes::used(Engine::Main, SpriteFormat::Bpp8));
         bottomSlots->format("palettes: 4bpp %d/16, 8bpp %d/15",
-                            sprite_palettes::used(Screen::Bottom, SpriteFormat::Bpp4),
-                            sprite_palettes::used(Screen::Bottom, SpriteFormat::Bpp8));
+                            sprite_palettes::used(Engine::Sub, SpriteFormat::Bpp4),
+                            sprite_palettes::used(Engine::Sub, SpriteFormat::Bpp8));
     }
 
 private:

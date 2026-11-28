@@ -1,6 +1,6 @@
 // 2D vector of fx12.
 //
-// Screen convention throughout the engine: x right, y DOWN.
+// Engine convention throughout the engine: x right, y DOWN.
 
 #pragma once
 

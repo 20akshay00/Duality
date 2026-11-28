@@ -63,7 +63,7 @@ void init() {}
 const ScreenLayout &screenLayout() { return LAYOUT; }
 void pollInput(input::RawInput &raw) { raw = {}; }
 
-TileHandle uploadTiles(Screen screen, const uint8_t *, int, int, SpriteFormat, int)
+TileHandle uploadTiles(Engine screen, const uint8_t *, int, int, SpriteFormat, int)
 {
     auto &c = host_platform::counters();
     c.uploads[int(screen)]++;
@@ -71,20 +71,20 @@ TileHandle uploadTiles(Screen screen, const uint8_t *, int, int, SpriteFormat, i
     return TileHandle{host_platform::nextTile_++};
 }
 
-void freeTiles(Screen screen, TileHandle)
+void freeTiles(Engine screen, TileHandle)
 {
     auto &c = host_platform::counters();
     c.frees[int(screen)]++;
     c.liveTiles[int(screen)]--;
 }
 
-void setSpritePalette(Screen, int, const uint16_t *, int) {}
-void setSpriteExtPalette(Screen, int, int, const uint16_t *, int) {}
-void setBackdrop(Screen, uint16_t) {}
-void uploadBgTiles(Screen, BgLayer, int, const uint8_t *, int) {}
-void setBgPalette(Screen, int, int, const uint16_t *, int) {}
+void setSpritePalette(Engine, int, const uint16_t *, int) {}
+void setSpriteExtPalette(Engine, int, int, const uint16_t *, int) {}
+void setBackdrop(Engine, uint16_t) {}
+void uploadBgTiles(Engine, BgLayer, int, const uint8_t *, int) {}
+void setBgPalette(Engine, int, int, const uint16_t *, int) {}
 
-int uploadImageTiles(Screen screen, const uint8_t *, int count)
+int uploadImageTiles(Engine screen, const uint8_t *, int count)
 {
     auto &c = host_platform::counters();
     c.imageTiles[int(screen)] += count;
@@ -93,15 +93,15 @@ int uploadImageTiles(Screen screen, const uint8_t *, int count)
     return first;
 }
 
-void freeImageTiles(Screen screen, int) { host_platform::counters().imageFrees[int(screen)]++; }
-void writeImageTiles(Screen screen, int at, const uint8_t *tiles, int count)
+void freeImageTiles(Engine screen, int) { host_platform::counters().imageFrees[int(screen)]++; }
+void writeImageTiles(Engine screen, int at, const uint8_t *tiles, int count)
 {
     auto &c = host_platform::counters();
     c.imageWrites[int(screen)] += count;
     for (int i = 0; i < count * 64; i++) // kept for tests that look at the pixels
         c.imageTileBytes[size_t(at) * 64 + size_t(i)] = tiles[i];
 }
-void setBgExtPalette(Screen, int, int, const uint16_t *, int) {}
+void setBgExtPalette(Engine, int, int, const uint16_t *, int) {}
 
 void initAudio(const uint8_t *, uint32_t) { host_platform::counters().audio.push_back("init"); }
 int playEffect(int id, int volume, int rate, bool interruptible)

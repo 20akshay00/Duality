@@ -31,8 +31,8 @@ struct Scene
         tree.propagate();
         renderer.build(root, layout, display);
     }
-    const ScreenState &top() const { return display[Screen::Top]; }
-    const ScreenState &bottom() const { return display[Screen::Bottom]; }
+    const ScreenState &top() const { return display[Engine::Main]; }
+    const ScreenState &bottom() const { return display[Engine::Sub]; }
 };
 
 Sprite2D *addSprite(Node &parent, Sprite2D &sprite, Texture &texture, Vector2 position,
@@ -71,7 +71,7 @@ TEST(texture_is_uploaded_once_per_screen_and_freed_with_its_last_sprite)
 
     auto &n = host_platform::counters();
     CHECK(n.uploads[0] == 1 && n.uploads[1] == 1); // shared on top; bottom only for c
-    CHECK(tex32.users(Screen::Top) == 3 && tex32.users(Screen::Bottom) == 1);
+    CHECK(tex32.users(Engine::Main) == 3 && tex32.users(Engine::Sub) == 1);
 
     scene.root.removeChild(a);
     CHECK(n.frees[0] == 0); // b and c still use it
@@ -88,9 +88,9 @@ TEST(changing_texture_or_screens_in_the_tree_moves_the_references)
     addSprite(scene.root, s, tex32, {50, 50});
     scene.start();
     s.setTexture(&tex64);
-    CHECK(tex32.users(Screen::Top) == 0 && tex64.users(Screen::Top) == 1);
+    CHECK(tex32.users(Engine::Main) == 0 && tex64.users(Engine::Main) == 1);
     s.setScreens(Screens::Bottom);
-    CHECK(tex64.users(Screen::Top) == 0 && tex64.users(Screen::Bottom) == 1);
+    CHECK(tex64.users(Engine::Main) == 0 && tex64.users(Engine::Sub) == 1);
     scene.root.removeChild(s);
     CHECK(host_platform::counters().liveTiles[0] == 0 && host_platform::counters().liveTiles[1] == 0);
 }
@@ -103,16 +103,16 @@ TEST(destroying_a_sprite_in_the_tree_releases_its_texture)
     {
         Sprite2D s;
         addSprite(scene.root, s, tex32, {50, 50});
-        CHECK(tex32.users(Screen::Top) == 1);
+        CHECK(tex32.users(Engine::Main) == 1);
     }
-    CHECK(tex32.users(Screen::Top) == 0);
+    CHECK(tex32.users(Engine::Main) == 0);
     CHECK(host_platform::counters().liveTiles[0] == 0);
 }
 
 TEST(illegal_texture_size_panics_on_upload)
 {
     Texture odd = Texture::procedural("odd", 24, 24, noPixels);
-    CHECK_PANICS(odd.acquire(Screen::Top));
+    CHECK_PANICS(odd.acquire(Engine::Main));
 }
 
 // --- Renderer: placement and matrices ----------------------------------------------

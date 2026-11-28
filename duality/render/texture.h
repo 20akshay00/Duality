@@ -126,21 +126,21 @@ public:
 
     // Reference counting per screen (called by Sprite2D and Background2D as they
     // enter/leave the tree).
-    void acquire(Screen screen); // first user on a screen: generate + upload
-    void release(Screen screen); // last user gone: free the VRAM
+    void acquire(Engine engine); // first user on a screen: generate + upload
+    void release(Engine engine); // last user gone: free the VRAM
 
-    int users(Screen screen) const { return users_[int(screen)]; }
-    // Where frame `frame` is in this screen's sprite VRAM (invalid if not uploaded there).
-    // For a background: its first tile in the screen's image tile pool.
-    TileHandle tiles(Screen screen, int frame = 0) const
+    int users(Engine engine) const { return users_[int(engine)]; }
+    // Where frame `frame` is in this engine's sprite VRAM (invalid if not uploaded there).
+    // For a background: its first tile in the engine's image tile pool.
+    TileHandle tiles(Engine engine, int frame = 0) const
     {
-        const TileHandle t = tiles_[int(screen)];
+        const TileHandle t = tiles_[int(engine)];
         return t.valid() ? TileHandle{t.value + frame * spriteBlocks(width_, height_, format())} : t;
     }
-    // The palette slot it uses on that screen (render/sprite_palettes.h): for a
+    // The palette slot it uses on that engine (render/sprite_palettes.h): for a
     // procedural texture always 0, the shared palette. For a background: its
     // extended background palette.
-    int paletteSlot(Screen screen) const { return paletteSlot_[int(screen)]; }
+    int paletteSlot(Engine engine) const { return paletteSlot_[int(engine)]; }
 
     static bool isLegalSize(int width, int height);
 
@@ -159,7 +159,7 @@ private:
     int width_, height_;
     TextureGenerator generate_;
     const TextureData *data_;
-    uint16_t users_[SCREEN_COUNT] = {0, 0};
-    uint8_t paletteSlot_[SCREEN_COUNT] = {0, 0};
-    TileHandle tiles_[SCREEN_COUNT];
+    uint16_t users_[ENGINE_COUNT] = {0, 0};
+    uint8_t paletteSlot_[ENGINE_COUNT] = {0, 0};
+    TileHandle tiles_[ENGINE_COUNT];
 };

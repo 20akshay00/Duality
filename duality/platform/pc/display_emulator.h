@@ -16,7 +16,7 @@
 // y at 256, and affine sprites are drawn backwards, from screen pixel to
 // texture pixel, with the fx8 matrix (walkthrough: docs/pc-host.html, section 2).
 // Background layers and sprites are composed by priority (display_state.h).
-// Screen effects (ScreenEffects, step 8a) as on the DS: mosaic when the layers
+// Engine effects (ScreenEffects, step 8a) as on the DS: mosaic when the layers
 // read their pixels (screen-aligned blocks, BG1-3 and sprites), then the colour
 // effect on the pixels whose top layer is a target, then master brightness on
 // 6-bit intensities (docs/transitions.html, section 2). A window mask (iris, wipe):
@@ -40,27 +40,27 @@ public:
     static constexpr int TEXT_COLS = 32, TEXT_ROWS = 24; // drawText's grid
 
     // --- VRAM and palettes (the platform:: functions forward here) ----------------
-    TileHandle upload(Screen screen, const uint8_t *tiles, int width, int height, SpriteFormat format,
+    TileHandle upload(Engine engine, const uint8_t *tiles, int width, int height, SpriteFormat format,
                       int frames = 1);
-    void free(Screen screen, TileHandle tiles);
-    void setPalette(Screen screen, int first, const uint16_t *colors, int count); // normal palette memory
-    void setExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count);
-    void setBackdrop(Screen screen, uint16_t color);
-    int vramBytesUsed(Screen screen) const;
+    void free(Engine engine, TileHandle tiles);
+    void setPalette(Engine engine, int first, const uint16_t *colors, int count); // normal palette memory
+    void setExtPalette(Engine engine, int palette, int first, const uint16_t *colors, int count);
+    void setBackdrop(Engine engine, uint16_t color);
+    int vramBytesUsed(Engine engine) const;
     // The allocators' books (the resource monitor's VRAM maps).
-    const BlockAllocator<SPRITE_BLOCKS> &spriteVramAllocator(Screen screen) const { return screens_[int(screen)].blocks; }
-    const BlockAllocator<IMAGE_TILES> &imageTileAllocator(Screen screen) const { return screens_[int(screen)].imageBlocks; }
+    const BlockAllocator<SPRITE_BLOCKS> &spriteVramAllocator(Engine engine) const { return screens_[int(engine)].blocks; }
+    const BlockAllocator<IMAGE_TILES> &imageTileAllocator(Engine engine) const { return screens_[int(engine)].imageBlocks; }
 
     // --- Background layers -----------------------------------------------------------
-    void uploadBgTiles(Screen screen, BgLayer layer, int first, const uint8_t *tiles, int count);
-    void setBgPalette(Screen screen, int palette, int first, const uint16_t *colors, int count);
+    void uploadBgTiles(Engine engine, BgLayer layer, int first, const uint8_t *tiles, int count);
+    void setBgPalette(Engine engine, int palette, int first, const uint16_t *colors, int count);
 
     // --- Image layers (BG2, BG3) -------------------------------------------------------
-    int uploadImageTiles(Screen screen, const uint8_t *tiles, int count); // tiles nullptr: reserve only
-    void writeImageTiles(Screen screen, int at, const uint8_t *tiles, int count);
-    void freeImageTiles(Screen screen, int first);
-    void setBgExtPalette(Screen screen, int palette, int first, const uint16_t *colors, int count);
-    int imageTilesUsed(Screen screen) const; // including the blank tile 0
+    int uploadImageTiles(Engine engine, const uint8_t *tiles, int count); // tiles nullptr: reserve only
+    void writeImageTiles(Engine engine, int at, const uint8_t *tiles, int count);
+    void freeImageTiles(Engine engine, int first);
+    void setBgExtPalette(Engine engine, int palette, int first, const uint16_t *colors, int count);
+    int imageTilesUsed(Engine engine) const; // including the blank tile 0
 
     // --- Drawing -------------------------------------------------------------------
     // One image per screen, WIDTH * HEIGHT pixels, 0xAARRGGBB.
@@ -108,5 +108,5 @@ private:
                     bool *covered) const;
     static void applyEffects(const ScreenEffects &e, const uint8_t *source, uint32_t *out);
 
-    ScreenMemory screens_[SCREEN_COUNT];
+    ScreenMemory screens_[ENGINE_COUNT];
 };

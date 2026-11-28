@@ -1,40 +1,41 @@
 #include "duality/nodes/tree/scene_stage.h"
 
 #include "duality/core/assert.h"
+#include "duality/core/input/input.h"
 #include "duality/render/screen_effects.h"
 
 namespace {
+
 const char *screenName(Screen s) { return s == Screen::Top ? "top" : "bottom"; }
+
+bool isCut(const Transition &t) { return t.kind == Transition::Kind::Cut || t.outFrames == 0; }
+
+bool isDual(const SceneData &scene) { return sceneSettings(scene).layout == SceneLayout::Dual; }
+
 } // namespace
 
 SceneStage::SceneStage()
 {
-    BumpAllocator::shareBlock(sceneLow_, sceneHigh_);
-    for (int e = 0; e < SCREEN_COUNT; e++)
-    {
-        trees_[e].engine_ = Screen(e);
-        trees_[e].stage_ = this;
-    }
+    BumpAllocator::shareBlock(sceneMain_, sceneSub_);
     trees_[0].gui().pairWith(trees_[1].gui()); // one focused control across both
 }
 
-SceneStage::~SceneStage() = default; // each tree unloads its scene
+// --- Screens and trees ----------------------------------------------------------------------
 
 const SceneTree *SceneStage::dualTree() const
 {
-    const SceneTree &t = trees_[0];
+    const SceneTree &t = tree(Engine::Main);
     return t.root() && !t.singleScreen() ? &t : nullptr;
 }
 
-SceneTree &SceneStage::tree(Screen screen) { return dualTree() ? trees_[0] : trees_[engineOn(screen)]; }
+SceneTree &SceneStage::tree(Screen screen) { return dualTree() ? tree(Engine::Main) : tree(engineOn(screen)); }
 
 Screen SceneStage::screenOf(const SceneTree &tree) const
 {
-    if (&tree == dualTree())
-        return Screen::Top;
-    const bool main = &tree == &trees_[0];
-    return main == !mainOnBottom_ ? Screen::Top : Screen::Bottom;
+    return &tree == dualTree() ? Screen::Top : screenOf(tree.engine());
 }
+
+// --- Requests ---------------------------------------------------------------------------------
 
 void SceneStage::changeScene(const char *name, Screen screen, const Transition &transition)
 {
@@ -50,78 +51,58 @@ void SceneStage::changeScene(const char *name, const Transition &transition)
     changeScene(*scene, sceneSettings(*scene).screen, transition);
 }
 
+void SceneStage::changeScenes(const char *top, const char *bottom, const Transition &transition)
+{
+    const SceneData *t = scenes::find(top), *b = scenes::find(bottom);
+    DL_ASSERT(t && b, "changeScenes: there is no scene '%s'", t ? bottom : top);
+    DL_ASSERT(!isDual(*t) && !isDual(*b),
+              "changeScenes: '%s' and '%s' must both be one-screen (\"layout\": \"Single\") scenes", top, bottom);
+    changeScene(*t, Screen::Top, transition);
+    changeScene(*b, Screen::Bottom, transition);
+}
+
 void SceneStage::changeScene(const SceneData &scene, Screen screen, const Transition &transition)
 {
-    if (sceneSettings(scene).layout == SceneLayout::Dual)
-    {
-        trees_[0].request(scene, transition, true); // the other tree is emptied when it loads
+    // A Dual scene always goes into the main engine's tree; a Single one into the tree of
+    // the engine driving its screen. (Emptying the other tree waits for the load.)
+    tree(isDual(scene) ? Engine::Main : engineOn(screen)).requestScene(scene, transition);
+}
+
+void SceneStage::moveScene(Screen from, Screen to, const Transition &transition)
+{
+    if (from == to)
         return;
+    const SceneTree &t = tree(engineOn(from));
+    DL_ASSERT(t.root() && t.singleScreen(), "moveScene: there is no one-screen (Single) scene on the %s screen",
+              screenName(from));
+    const EngineSwap swap{true, engineOn(to)};
+    if (isCut(transition))
+    {
+        pendingSwap_ = swap;
+        pendingTransition_ = transition;
     }
-    const int e = engineOn(screen);
-    // A Dual scene (in the first tree) shows on both screens: replacing it from the second
-    // empties the first. (Replaced from the first, the second is empty already.)
-    trees_[e].request(scene, transition, e == 1 && dualTree());
+    else if (!closing() && transition_.start(transition)) // during another's "out": the first wins
+        targetSwap_ = swap;
+}
+
+void SceneStage::swapScreens(const Transition &transition)
+{
+    if (isCut(transition))
+    {
+        pendingSwap_ = EngineSwap{true, std::nullopt};
+        pendingTransition_ = transition;
+    }
+    else if (!closing() && transition_.start(transition))
+        targetSwap_ = EngineSwap{true, std::nullopt};
 }
 
 void SceneStage::loadScene(const SceneData &scene)
 {
-    const SceneSettings settings = sceneSettings(scene);
-    if (settings.layout == SceneLayout::Dual)
-    {
-        trees_[1].unload();
-        mainOnBottom_ = false;
-        trees_[0].loadScene(scene);
-        return;
-    }
-    const int e = engineOn(settings.screen);
-    if (dualTree())
-        trees_[0].unload();
-    trees_[e].loadScene(scene);
-}
-
-void SceneStage::moveScene(Screen from, Screen to)
-{
-    if (from == to)
-        return;
-    const SceneTree &t = trees_[engineOn(from)];
-    DL_ASSERT(t.root() && t.singleScreen(), "moveScene: there is no one-screen (Single) scene on the %s screen",
-              screenName(from));
-    unloadPending_ = engineOn(to);
-    swapPending_ = true;
-}
-
-void SceneStage::swapScreens() { swapPending_ = !swapPending_; }
-
-bool SceneStage::hasPendingChange() const
-{
-    return trees_[0].hasPendingSceneChange() || trees_[1].hasPendingSceneChange() || swapPending_ ||
-           unloadPending_ >= 0;
-}
-
-void SceneStage::applyChanges()
-{
-    const bool loadedFirst = trees_[0].applySceneChange();
-    trees_[1].applySceneChange();
-    if (loadedFirst && dualTree())
+    SceneTree &t = tree(isDual(scene) ? Engine::Main : engineOn(sceneSettings(scene).screen));
+    if (isDual(scene))
         mainOnBottom_ = false; // a Dual scene arrives the right way up
-    if (unloadPending_ >= 0)
-    {
-        SceneTree &displaced = trees_[unloadPending_];
-        displaced.cancelRequest();
-        displaced.unload();
-        screen::reset(Screen(unloadPending_));
-        unloadPending_ = -1;
-    }
-    if (swapPending_)
-        mainOnBottom_ = !mainOnBottom_;
-    swapPending_ = false;
-}
-
-void SceneStage::emptyOtherThan(SceneTree &tree)
-{
-    SceneTree &other = &tree == &trees_[0] ? trees_[1] : trees_[0];
-    other.cancelRequest();
-    other.unload();
+    makeRoomFor(t, scene);
+    t.loadScene(scene);
 }
 
 void SceneStage::unload()
@@ -131,4 +112,135 @@ void SceneStage::unload()
         t.cancelRequest();
         t.unload();
     }
+    transition_.cancel();
+    pendingSwap_ = targetSwap_ = EngineSwap{};
+}
+
+void SceneStage::makeRoomFor(SceneTree &tree, const SceneData &incoming)
+{
+    SceneTree &other = &tree == &trees_[0] ? trees_[1] : trees_[0];
+    if (!isDual(incoming) && dualTree() != &other)
+        return; // two Single scenes: each keeps its own
+    other.cancelRequest();
+    other.unload(); // first: its end of scene memory is free for the incoming scene
+}
+
+// --- The frame's passes -----------------------------------------------------------------------
+
+template <class Pass>
+void SceneStage::withInputOf(Pass pass)
+{
+    for (SceneTree &t : trees_)
+    {
+        input::setMuted(mutesInput(t));
+        pass(t);
+    }
+    input::setMuted(false);
+}
+
+void SceneStage::notifyLid(bool closed)
+{
+    for (SceneTree &t : trees_)
+        t.notifyLid(closed); // the lid isn't muted: it isn't a game input
+}
+
+void SceneStage::updateGui(const ScreenLayout &base)
+{
+    const SceneTree &touched = tree(Screen::Bottom);
+    const Engine touchedEngine = engineOn(Screen::Bottom);
+    withInputOf([&](SceneTree &t) {
+        t.gui().update(t.root(), t.layoutFor(base),
+                       &t == &touched ? std::optional<Engine>(touchedEngine) : std::nullopt);
+    });
+}
+
+void SceneStage::process()
+{
+    withInputOf([](SceneTree &t) { t.process(); });
+}
+
+void SceneStage::updateTransitions()
+{
+    for (SceneTree &t : trees_)
+        t.updateTransition();
+    if (transition_.step() && targetSwap_.requested) // covered: swap at the end of this frame
+    {
+        pendingSwap_ = targetSwap_;
+        pendingTransition_ = transition_.transition();
+        targetSwap_ = EngineSwap{};
+    }
+}
+
+void SceneStage::propagate(const ScreenLayout &base)
+{
+    for (SceneTree &t : trees_)
+    {
+        t.propagate();
+        t.updateCameras(t.layoutFor(base)); // the views follow where things are now
+    }
+}
+
+void SceneStage::updatePhysics()
+{
+    for (SceneTree &t : trees_)
+        t.physics().update();
+}
+
+void SceneStage::applyFrees()
+{
+    for (SceneTree &t : trees_)
+        t.applyFrees();
+}
+
+void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplayState &display)
+{
+    renderer.beginFrame();
+    Screens drawn = Screens::None;
+    for (const SceneTree &t : trees_)
+        if (const Node *root = t.root())
+        {
+            renderer.build(*root, t.layoutFor(base), display, t.drawnScreens());
+            drawn = drawn | t.drawnScreens();
+        }
+    for (int e = 0; e < ENGINE_COUNT; e++)
+        if (!includes(drawn, Engine(e)))
+            renderer.clear(Engine(e), base, display); // no scene draws with it
+    for (SceneTree &t : trees_)
+        t.applyTransition(display, t.layoutFor(base)); // over the scenes' own effects
+    transition_.apply(display, base);                 // a move's or swap's, over both
+    display.mainOnBottom = mainOnBottom_;
+}
+
+void SceneStage::applyChanges()
+{
+    // Scene changes: no node code is running. The old scene's screen effects go with it
+    // (the new one's ready() may set its own): the engine it drew with, or both if a Dual
+    // scene comes or goes.
+    for (SceneTree &t : trees_)
+        if (const SceneData *incoming = t.pendingScene())
+        {
+            if (isDual(*incoming) || dualTree())
+                screen::reset();
+            else
+                screen::reset(t.engine());
+            makeRoomFor(t, *incoming);
+            t.applySceneChange();
+            if (isDual(*incoming))
+                mainOnBottom_ = false; // a Dual scene arrives the right way up
+        }
+
+    // Then a move or a swap.
+    if (!pendingSwap_.requested)
+        return;
+    if (pendingSwap_.unloads)
+    {
+        SceneTree &displaced = tree(*pendingSwap_.unloads);
+        displaced.cancelRequest();
+        displaced.unload();
+        screen::reset(*pendingSwap_.unloads);
+    }
+    mainOnBottom_ = !mainOnBottom_;
+    transition_.beginIn(pendingTransition_); // open (or nothing, after a cut)
+    pendingTransition_ = {};
+    pendingSwap_ = EngineSwap{};
 }

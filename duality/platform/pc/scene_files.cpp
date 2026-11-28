@@ -155,9 +155,9 @@ void applied(SceneFile &f)
     // Each screen's tree (scene_stage.h): the scene it shows, again, on the same screen.
     std::string restarted;
     bool reloaded = false;
-    for (int t = 0; t < SCREEN_COUNT; t++)
+    for (int t = 0; t < ENGINE_COUNT; t++)
     {
-        SceneTree &tree = app::stage().trees()[t];
+        SceneTree &tree = app::stage().tree(Engine(t));
         const SceneData *current = tree.currentScene();
         if (!current)
             continue;
@@ -288,7 +288,8 @@ void poll()
 void reloadCurrent()
 {
     for (SceneFile &f : files)
-        if (app::stage().trees()[0].currentScene() == &f.data || app::stage().trees()[1].currentScene() == &f.data)
+        if (app::stage().tree(Engine::Main).currentScene() == &f.data ||
+            app::stage().tree(Engine::Sub).currentScene() == &f.data)
         {
             f.stamp = stampOf(f.path);
             if (convert(f))

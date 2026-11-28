@@ -113,15 +113,15 @@ public:
     // transition's. (Fade and mosaic; an iris's or wipe's mask needs the overload below.)
     void apply(ScreenEffects &e) const;
 
-    // Over the `screens` (a Screens mask: 1 top, 2 bottom, 3 both; a SceneTree's
-    // drawnScreens()), including an iris's or wipe's mask: its tables are computed here,
-    // into one of two buffers in turn (the DS reads the last frame's while this one is written).
-    void apply(DisplayState &display, const ScreenLayout &layout, uint8_t screens = 3);
+    // Over the engines in `screens` (a SceneTree's drawnScreens()), including an iris's or
+    // wipe's mask: its tables are computed here, into one of two buffers in turn (the DS
+    // reads the last frame's while this one is written).
+    void apply(DisplayState &display, const ScreenLayout &layout, Screens screens = Screens::Both);
 
 private:
     Transition t_;
     Phase phase_ = Phase::None;
     int frame_ = 0;
-    WindowMask tables_[2][SCREEN_COUNT];
+    WindowMask tables_[2][ENGINE_COUNT];
     int buffer_ = 0;
 };

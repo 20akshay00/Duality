@@ -37,7 +37,7 @@ void Background2D::acquireTexture()
 {
     if (acquired_ || !texture_)
         return;
-    for (Screen screen : {Screen::Top, Screen::Bottom})
+    for (Engine screen : {Engine::Main, Engine::Sub})
         if (includes(screens_, screen))
             texture_->acquire(screen);
     acquired_ = true;
@@ -47,7 +47,7 @@ void Background2D::releaseTexture()
 {
     if (!acquired_)
         return;
-    for (Screen screen : {Screen::Top, Screen::Bottom})
+    for (Engine screen : {Engine::Main, Engine::Sub})
         if (includes(screens_, screen))
             texture_->release(screen);
     acquired_ = false;

@@ -213,7 +213,7 @@ TEST(keyboard_types_by_tap_and_by_dpad)
     host_platform::reset();
     Scene s;
     CHECK(s.keyboard.drawn());
-    CHECK(host_platform::counters().imageWrites[int(Screen::Bottom)] > 100);
+    CHECK(host_platform::counters().imageWrites[int(Engine::Sub)] > 100);
     const Layout &l = s.keyboard.layout();
 
     s.tap(keyWithLabel(l, 0, "h"));
@@ -322,5 +322,5 @@ TEST(leaving_the_tree_frees_the_tiles_and_palettes)
         Scene s;
         CHECK(s.keyboard.drawn());
     }
-    CHECK(host_platform::counters().imageFrees[int(Screen::Bottom)] == 1);
+    CHECK(host_platform::counters().imageFrees[int(Engine::Sub)] == 1);
 }

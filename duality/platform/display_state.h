@@ -13,13 +13,48 @@
 
 #include <cstdint>
 
+// The DS's two 2D engines. Each has its own sprites (OAM), VRAM, palettes, background
+// layers and effects, and drives one screen: the main engine the top one, the sub engine
+// the bottom one, until the stage swaps them (DisplayState::mainOnBottom; one register
+// bit). Everything below the scene stage is per engine: DisplayState, the renderer, the
+// platform, VRAM and palettes, screen effects, a Dual scene's world halves (ScreenLayout).
+enum class Engine : uint8_t
+{
+    Main = 0,
+    Sub = 1,
+};
+
+constexpr int ENGINE_COUNT = 2;
+
+// A physical screen, as the player sees it: the stylus is always on the bottom one. Only
+// the scene stage (nodes/tree/scene_stage.h) and scene files speak of these; it maps
+// them to engines (SceneStage::engineOn).
 enum class Screen : uint8_t
 {
     Top = 0,
     Bottom = 1,
 };
 
-constexpr int SCREEN_COUNT = 2;
+// The engines' world halves, as a mask (a node's `screens` property, a tree's drawn
+// engines): Top is the main engine's half (the top screen until a swap), Bottom the sub
+// engine's. Registered for scene files in nodes/2d/sprite2d.h.
+/// Which of the two screens something appears on. It also decides which screens' memory holds its
+/// graphics, so Both costs VRAM on each.
+enum class Screens : uint8_t
+{
+    /// None (a scene tree with nothing loaded).
+    None = 0,
+    /// The top screen only.
+    Top = 1,
+    /// The bottom (touch) screen only.
+    Bottom = 2,
+    /// Both screens: what is shown depends on where it is in the world.
+    Both = 3,
+};
+
+constexpr bool includes(Screens set, Engine engine) { return (uint8_t(set) >> uint8_t(engine)) & 1; }
+constexpr Screens screensOf(Engine engine) { return engine == Engine::Main ? Screens::Top : Screens::Bottom; }
+constexpr Screens operator|(Screens a, Screens b) { return Screens(uint8_t(a) | uint8_t(b)); }
 constexpr int MAX_SPRITES = 128; // OAM entries per screen
 constexpr int MAX_MATRICES = 32; // affine matrices per screen
 
@@ -73,7 +108,7 @@ struct OamEntry
     uint8_t priority = 1;           // 1: in front of both image layers; 2: between them; 3: behind both
 };
 
-// Screen -> texture mapping, fx8 raw (256 = 1.0): for a screen pixel at offset
+// Engine -> texture mapping, fx8 raw (256 = 1.0): for a screen pixel at offset
 // (x, y) from the sprite's centre, the hardware reads texel
 //     u = pa*x + pb*y,   v = pc*x + pd*y
 // (GBATEK naming. libnds' oamAffineTransformation takes them as pa, pc, pb, pd.)
@@ -167,7 +202,7 @@ struct ImageLayerState
     uint8_t scrollX = 0, scrollY = 0; // screen pixel (0, 0) shows window pixel (scrollX, scrollY)
 };
 
-// Screen effects (step 8a, docs/transitions.html section 2): the last stages of
+// Engine effects (step 8a, docs/transitions.html section 2): the last stages of
 // the 2D engine, set once per frame.
 //
 //   brightness  master brightness, the whole picture: -16 black .. 0 .. 16 white
@@ -258,10 +293,10 @@ struct DisplayState
 {
     // Per 2D engine: [Top] is the main engine, [Bottom] the sub engine, which drive the
     // top and the bottom screen unless mainOnBottom swaps them (scene_stage.h).
-    ScreenState screens[SCREEN_COUNT];
+    ScreenState screens[ENGINE_COUNT];
     bool mainOnBottom = false; // the main engine drives the bottom screen
-    ScreenState &operator[](Screen s) { return screens[int(s)]; }
-    const ScreenState &operator[](Screen s) const { return screens[int(s)]; }
+    ScreenState &operator[](Engine s) { return screens[int(s)]; }
+    const ScreenState &operator[](Engine s) const { return screens[int(s)]; }
 };
 
 // Where each screen sits in world space. World y runs down across both
@@ -270,5 +305,5 @@ struct ScreenLayout
 {
     int width = 256;
     int height = 192;
-    int worldTop[SCREEN_COUNT] = {0, 192 + 64}; // world y of each screen's top edge (64 px gap)
+    int worldTop[ENGINE_COUNT] = {0, 192 + 64}; // world y of each screen's top edge (64 px gap)
 };

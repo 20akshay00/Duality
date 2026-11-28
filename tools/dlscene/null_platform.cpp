@@ -34,17 +34,17 @@ const ScreenLayout LAYOUT{};
 void init() {}
 const ScreenLayout &screenLayout() { return LAYOUT; }
 void pollInput(input::RawInput &raw) { raw = {}; }
-TileHandle uploadTiles(Screen, const uint8_t *, int, int, SpriteFormat, int) { return TileHandle{0}; }
-void freeTiles(Screen, TileHandle) {}
-void setSpritePalette(Screen, int, const uint16_t *, int) {}
-void setSpriteExtPalette(Screen, int, int, const uint16_t *, int) {}
-void setBackdrop(Screen, uint16_t) {}
-void uploadBgTiles(Screen, BgLayer, int, const uint8_t *, int) {}
-void setBgPalette(Screen, int, int, const uint16_t *, int) {}
-int uploadImageTiles(Screen, const uint8_t *, int) { return 1; }
-void freeImageTiles(Screen, int) {}
-void writeImageTiles(Screen, int, const uint8_t *, int) {}
-void setBgExtPalette(Screen, int, int, const uint16_t *, int) {}
+TileHandle uploadTiles(Engine, const uint8_t *, int, int, SpriteFormat, int) { return TileHandle{0}; }
+void freeTiles(Engine, TileHandle) {}
+void setSpritePalette(Engine, int, const uint16_t *, int) {}
+void setSpriteExtPalette(Engine, int, int, const uint16_t *, int) {}
+void setBackdrop(Engine, uint16_t) {}
+void uploadBgTiles(Engine, BgLayer, int, const uint8_t *, int) {}
+void setBgPalette(Engine, int, int, const uint16_t *, int) {}
+int uploadImageTiles(Engine, const uint8_t *, int) { return 1; }
+void freeImageTiles(Engine, int) {}
+void writeImageTiles(Engine, int, const uint8_t *, int) {}
+void setBgExtPalette(Engine, int, int, const uint16_t *, int) {}
 void initAudio(const uint8_t *, uint32_t) {}
 int playEffect(int, int, int, bool) { return 0; }
 void stopEffect(int) {}

@@ -9,7 +9,6 @@
 #include "duality/render/screen_effects.h"
 #include "duality/nodes/object/registry.h"
 #include "duality/nodes/io/scene_data.h"
-#include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/tree/tween.h"
 
 namespace app {
@@ -59,56 +58,29 @@ void start()
         input::RawInput raw;
         platform::pollInput(raw);
         input::update(raw);
-        // Both screens' trees (scene_stage.h), each pass over the first, then the second.
-        SceneTree *trees = stage_.trees();
+        // Each pass runs over both screens' trees (scene_stage.h).
         const ScreenLayout &base = platform::screenLayout();
         if (input::lidJustClosed() || input::lidJustOpened())
-            for (int t = 0; t < SCREEN_COUNT; t++)
-                trees[t].notifyLid(input::lidClosed()); // onPaused / onResumed
+            stage_.notifyLid(input::lidClosed()); // onPaused / onResumed
         clock.lap(FrameStage::Input);
 
-        // The stylus goes to the tree showing the bottom screen, in its engine's world.
-        const SceneTree &touched = stage_.tree(Screen::Bottom);
-        const int touchEngine = stage_.mainOnBottom() ? 0 : 1;
-        for (int t = 0; t < SCREEN_COUNT; t++) // focus, taps, ui_accept: Button::pressed
-            trees[t].gui().update(trees[t].root(), trees[t].layoutFor(base), &trees[t] == &touched ? touchEngine : -1);
+        stage_.updateGui(base); // focus, taps, ui_accept: Button::pressed
         clock.lap(FrameStage::Gui);
-        for (int t = 0; t < SCREEN_COUNT; t++)
-            trees[t].process();
+        stage_.process();
         clock.lap(FrameStage::Process);
         tweens::update(); // after process(), before propagate(): this frame shows them
         clock.lap(FrameStage::Tweens);
-        for (int t = 0; t < SCREEN_COUNT; t++)
-            trees[t].updateTransition(); // a scene transition's next frame (transition.h)
+        stage_.updateTransitions(); // the scenes' transitions and a move's or swap's (transition.h)
         clock.lap(FrameStage::Process);
-        for (int t = 0; t < SCREEN_COUNT; t++)
-        {
-            trees[t].propagate();
-            trees[t].updateCameras(trees[t].layoutFor(base)); // the views follow where things are now
-        }
+        stage_.propagate(base); // global transforms, then the cameras follow
         clock.lap(FrameStage::Propagate);
-        for (int t = 0; t < SCREEN_COUNT; t++)
-            trees[t].physics().update(); // areaEntered / areaExited
+        stage_.updatePhysics(); // areaEntered / areaExited
         clock.lap(FrameStage::Physics);
-        for (int t = 0; t < SCREEN_COUNT; t++)
-            trees[t].applyFrees(); // queueFree'd nodes leave; pool slots are freed
+        stage_.applyFrees(); // queueFree'd nodes leave; pool slots are freed
         clock.lap(FrameStage::Frees);
         audio::update(); // music fades
         clock.lap(FrameStage::Audio);
-        renderer_.beginFrame();
-        uint8_t drawn = 0;
-        for (int t = 0; t < SCREEN_COUNT; t++)
-            if (Node *root = trees[t].root()) // the root changes when the scene does
-            {
-                renderer_.build(*root, trees[t].layoutFor(base), display_, Screens(trees[t].drawnScreens()));
-                drawn |= trees[t].drawnScreens();
-            }
-        for (int s = 0; s < SCREEN_COUNT; s++)
-            if (!(drawn & (1 << s)))
-                renderer_.clear(Screen(s), base, display_); // no scene on it
-        for (int t = 0; t < SCREEN_COUNT; t++)
-            trees[t].applyTransition(display_, trees[t].layoutFor(base)); // over the scene's own effects
-        display_.mainOnBottom = stage_.mainOnBottom();
+        stage_.render(renderer_, base, display_);
         clock.lap(FrameStage::Render);
 
         cpuPercent_ = platform::frameTimePercent();
@@ -138,7 +110,7 @@ const FrameTimes &frameTimes() { return frameTimes_; }
 void run(Node &root)
 {
     start();
-    stage_.trees()[0].setRoot(root); // root and its subtree enter the tree: ready() runs here
+    stage_.tree(Engine::Main).setRoot(root); // root and its subtree enter the tree: ready() runs here
     loop();
 }
 

@@ -93,25 +93,25 @@ void MonitorWindow::frame(const DisplayEmulator &display, const DisplayState &st
     }
 
     // A new root (a scene change, F5) starts new marks.
-    const SceneTree *trees = app::stage().trees();
-    if (trees[0].root() != markedRoots_[0] || trees[1].root() != markedRoots_[1])
+    const SceneStage &stage = app::stage();
+    if (stage.tree(Engine::Main).root() != markedRoots_[0] || stage.tree(Engine::Sub).root() != markedRoots_[1])
     {
         marks_.reset();
-        markedRoots_[0] = trees[0].root();
-        markedRoots_[1] = trees[1].root();
+        markedRoots_[0] = stage.tree(Engine::Main).root();
+        markedRoots_[1] = stage.tree(Engine::Sub).root();
         selection_ = {};
         // "level1", or "level1 (top) · inventory (bottom)" with two one-screen scenes.
         sceneNames_.clear();
-        for (int t = 0; t < SCREEN_COUNT; t++)
+        for (int t = 0; t < ENGINE_COUNT; t++)
         {
-            if (!trees[t].root())
+            if (!stage.tree(Engine(t)).root())
                 continue;
-            const SceneData *scene = trees[t].currentScene();
+            const SceneData *scene = stage.tree(Engine(t)).currentScene();
             if (!sceneNames_.empty())
                 sceneNames_ += "  \xC2\xB7  "; // a middle dot (UTF-8)
             sceneNames_ += scene ? scene->name : "(scene built in code)";
-            if (trees[t].singleScreen())
-                sceneNames_ += app::stage().screenOf(trees[t]) == Screen::Top ? " (top)" : " (bottom)";
+            if (stage.tree(Engine(t)).singleScreen())
+                sceneNames_ += stage.screenOf(stage.tree(Engine(t))) == Screen::Top ? " (top)" : " (bottom)";
         }
     }
     collectCounters(display, state, snapshot_);

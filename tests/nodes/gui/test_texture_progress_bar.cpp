@@ -46,6 +46,6 @@ TEST(texture_progress_bar_shows_the_nearest_level)
     DisplayState display;
     ScreenLayout layout;
     renderer.build(root, layout, display);
-    CHECK(display[Screen::Top].spriteCount == 1 && display[Screen::Bottom].spriteCount == 0);
+    CHECK(display[Engine::Main].spriteCount == 1 && display[Engine::Sub].spriteCount == 0);
     tree.unload();
 }

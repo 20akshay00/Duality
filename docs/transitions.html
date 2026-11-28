@@ -263,13 +263,13 @@ tree().transitioning()                                           <span class="c"
 <p>A second <code>changeScene</code> during "out" is ignored (the first one wins; the PC host prints a warning). During
 "in" it starts the new transition's "out" from the current level, the way music turns around.</p>
 <h3>Effects within a scene</h3>
-<pre>screen::setBrightness(Screen::Top, -8);   <span class="c">// -16 black .. 0 .. 16 white</span>
-screen::dim(Screen::Top, 10);             <span class="c">// darken images, sprites and backdrop; Labels stay bright</span>
-screen::dim(Screen::Top, 10, Layers::Images | Layers::Sprites | Layers::Labels);
-screen::setMosaic(Screen::Bottom, 4);     <span class="c">// 1 = off</span></pre>
+<pre>screen::setBrightness(Engine::Main, -8);   <span class="c">// -16 black .. 0 .. 16 white</span>
+screen::dim(Engine::Main, 10);             <span class="c">// darken images, sprites and backdrop; Labels stay bright</span>
+screen::dim(Engine::Main, 10, Layers::Images | Layers::Sprites | Layers::Labels);
+screen::setMosaic(Engine::Sub, 4);     <span class="c">// 1 = off</span></pre>
 <p>These belong to the current scene and reset when it changes. A tween can animate them through
 <code>tweenMethod</code> (section 8). Catcher's game over
-would call <code>screen::dim(Screen::Top, 10)</code>, which leaves "GAME OVER" bright over a darkened playfield.</p>
+would call <code>screen::dim(Engine::Main, 10)</code>, which leaves "GAME OVER" bright over a darkened playfield.</p>
 
 <h2 id="own">7. Who owns what</h2>
 <div class="tbl-wrap">

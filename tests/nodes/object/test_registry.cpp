@@ -222,16 +222,16 @@ TEST(texture_property_acquires_vram_like_setTexture)
 
     setValue<Texture *>(sprite, "texture", &regTexture);
     CHECK(sprite.texture() == &regTexture);
-    CHECK(regTexture.users(Screen::Top) == 1);
+    CHECK(regTexture.users(Engine::Main) == 1);
     CHECK(host_platform::counters().uploads[0] == 1); // top screen
 
     setValue<int32_t>(sprite, "screens", int32_t(Screens::Both));
-    CHECK(regTexture.users(Screen::Bottom) == 1);
+    CHECK(regTexture.users(Engine::Sub) == 1);
     CHECK(getValue<int32_t>(sprite, "screens") == int32_t(Screens::Both));
     CHECK(getValue<Texture *>(sprite, "texture") == &regTexture);
 
     sprite.removeFromParent();
-    CHECK(regTexture.users(Screen::Top) == 0 && regTexture.users(Screen::Bottom) == 0);
+    CHECK(regTexture.users(Engine::Main) == 0 && regTexture.users(Engine::Sub) == 0);
 }
 
 // --- Names and paths ---------------------------------------------------------------------

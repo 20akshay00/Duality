@@ -24,7 +24,7 @@
 //      Background2D images and TileMapLayers on BG2 / BG3: per screen and
 //      layer, the last one in the tree that overlaps the screen, as the window
 //      of cells on screen plus a fine scroll (display_state.h, ImageMap).
-//   5. Screen effects: the scene's (screen_effects.h), as they are.
+//   5. Engine effects: the scene's (screen_effects.h), as they are.
 //   6. Over a hardware limit: sprites beyond 128 per screen are dropped, and
 //      beyond 32 distinct matrices sprites are drawn unrotated. Both are
 //      counted in stats() instead of failing.
@@ -47,7 +47,6 @@ class Sprite2D;
 class Texture;
 class TileMapData;
 class TileMapLayer;
-enum class Screens : uint8_t; // sprite2d.h
 
 // Per screen and OAM entry: the node it was built from (a Sprite2D or a TextureButton) and
 // its texture (Renderer::recordOwners).
@@ -58,20 +57,20 @@ struct OamOwner
 };
 struct OamOwners
 {
-    OamOwner entries[SCREEN_COUNT][MAX_SPRITES] = {};
+    OamOwner entries[ENGINE_COUNT][MAX_SPRITES] = {};
 };
 
 struct RenderStats
 {
-    int sprites[SCREEN_COUNT] = {};   // OAM entries used
-    int matrices[SCREEN_COUNT] = {};  // affine matrices used
-    int dropped[SCREEN_COUNT] = {};   // visible sprites that didn't fit in 128 entries
-    int unrotated[SCREEN_COUNT] = {}; // drawn without their rotation/scale: 32 matrices taken
+    int sprites[ENGINE_COUNT] = {};   // OAM entries used
+    int matrices[ENGINE_COUNT] = {};  // affine matrices used
+    int dropped[ENGINE_COUNT] = {};   // visible sprites that didn't fit in 128 entries
+    int unrotated[ENGINE_COUNT] = {}; // drawn without their rotation/scale: 32 matrices taken
     int collected = 0;                // drawable sprites found in the tree
     int labels = 0;                   // labels in the tree
     int labelsRedrawn = 0;            // labels whose strips were redrawn this frame
     int textMicros = 0;               // time spent on labels this frame (layout, drawing, maps)
-    int hiddenBackgrounds[SCREEN_COUNT] = {}; // overlapping the screen, but another took their layer
+    int hiddenBackgrounds[ENGINE_COUNT] = {}; // overlapping the screen, but another took their layer
     int imageMicros = 0;              // time spent on image-layer windows this frame
 };
 
@@ -91,7 +90,7 @@ public:
     // clear() for a screen no tree shows. Stats add up over the frame.
     void beginFrame();
     void build(const Node &root, const ScreenLayout &layout, DisplayState &out, Screens screens);
-    void clear(Screen screen, const ScreenLayout &layout, DisplayState &out); // nothing on it
+    void clear(Engine engine, const ScreenLayout &layout, DisplayState &out); // nothing on it
     const RenderStats &stats() const { return stats_; }
 
     // Which sprite each OAM entry was built from: written into `record` by every
@@ -114,11 +113,11 @@ private:
     };
 
     void collect(const Node &node, int parentZ, Vector2 factor);
-    void finishScreen(Screen screen, const ScreenLayout &layout, DisplayState &out); // after collect()
+    void finishScreen(Engine engine, const ScreenLayout &layout, DisplayState &out); // after collect()
     // World -> screen for a screen and a scroll factor: subtract this (whole pixels).
     void shiftFor(int screen, Vector2 factor, const ScreenLayout &layout, int &x, int &y) const;
-    void buildScreen(Screen screen, const ScreenLayout &layout, ScreenState &out);
-    void buildImages(Screen screen, const ScreenLayout &layout, ScreenState &out);
+    void buildScreen(Engine engine, const ScreenLayout &layout, ScreenState &out);
+    void buildImages(Engine engine, const ScreenLayout &layout, ScreenState &out);
     // Copy the window of an image's cells (cellsWide x cellsHigh, row by row) that starts
     // at cell (col0, row0), each non-zero entry plus `add`.
     static void fillCells(const uint16_t *cells, int cellsWide, int cellsHigh, uint16_t add, int col0, int row0,
@@ -136,9 +135,9 @@ private:
         int col0 = 0, row0 = 0, tiles = -1, palette = -1; // col0, row0: the window's first cell
         bool operator==(const ImageWindowSource &) const = default;
     };
-    ImageWindowSource imageKeys_[SCREEN_COUNT][IMAGE_LAYERS];
-    ImageMap imageMaps_[SCREEN_COUNT][IMAGE_LAYERS];         // the windows, as last built
-    uint32_t imageVersions_[SCREEN_COUNT][IMAGE_LAYERS] = {}; // +1 per rebuild
+    ImageWindowSource imageKeys_[ENGINE_COUNT][IMAGE_LAYERS];
+    ImageMap imageMaps_[ENGINE_COUNT][IMAGE_LAYERS];         // the windows, as last built
+    uint32_t imageVersions_[ENGINE_COUNT][IMAGE_LAYERS] = {}; // +1 per rebuild
 
     CollectedSprite items_[MAX_COLLECTED];
     OamOwners *ownerRecord_ = nullptr;
@@ -158,10 +157,10 @@ private:
     int keyboardZ_[MAX_KEYBOARDS];
     Vector2 keyboardFactor_[MAX_KEYBOARDS];
     uint32_t animationClock_ = 0; // builds so far (one per 1/60 s): animated tiles' clock
-    Vector2 scroll_[SCREEN_COUNT]; // each screen's camera view minus the fixed layout's (0 without one)
+    Vector2 scroll_[ENGINE_COUNT]; // each screen's camera view minus the fixed layout's (0 without one)
     // Per screen: the z of what each image layer shows, and whether it shows anything.
-    int layerZ_[SCREEN_COUNT][IMAGE_LAYERS];
-    bool layerUsed_[SCREEN_COUNT][IMAGE_LAYERS];
+    int layerZ_[ENGINE_COUNT][IMAGE_LAYERS];
+    bool layerUsed_[ENGINE_COUNT][IMAGE_LAYERS];
     // Children of y-sorted nodes, being walked (a stack of slices).
     static constexpr int MAX_YSORT = 512;
     const Node *ySorted_[MAX_YSORT];

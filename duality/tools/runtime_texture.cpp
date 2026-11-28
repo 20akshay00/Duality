@@ -34,7 +34,7 @@ RuntimeTexture::RuntimeTexture(BakedArt art) : art_(std::move(art))
 
 RuntimeTexture::~RuntimeTexture()
 {
-    DL_ASSERT(texture_->users(Screen::Top) == 0 && texture_->users(Screen::Bottom) == 0,
+    DL_ASSERT(texture_->users(Engine::Main) == 0 && texture_->users(Engine::Sub) == 0,
               "runtime texture '%s' destroyed while sprites use it (unload the scene first)", art_.name.c_str());
 }
 

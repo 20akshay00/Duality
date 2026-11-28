@@ -6,9 +6,9 @@ namespace screen {
 
 namespace {
 
-ScreenEffects effects_[SCREEN_COUNT];
+ScreenEffects effects_[ENGINE_COUNT];
 
-void setEffect(Screen screen, ColorEffect effect, int level, uint8_t layers, const char *what)
+void setEffect(Engine screen, ColorEffect effect, int level, uint8_t layers, const char *what)
 {
     DL_ASSERT(level >= 0 && level <= MAX_EFFECT_LEVEL, "screen::%s: level %d is outside 0..%d", what, level,
               MAX_EFFECT_LEVEL);
@@ -20,27 +20,27 @@ void setEffect(Screen screen, ColorEffect effect, int level, uint8_t layers, con
 
 } // namespace
 
-void setBrightness(Screen screen, int level)
+void setBrightness(Engine screen, int level)
 {
     DL_ASSERT(level >= -MAX_BRIGHTNESS && level <= MAX_BRIGHTNESS, "screen::setBrightness: %d is outside -%d..%d",
               level, MAX_BRIGHTNESS, MAX_BRIGHTNESS);
     effects_[int(screen)].brightness = int8_t(level);
 }
 
-void dim(Screen screen, int level, uint8_t layers) { setEffect(screen, ColorEffect::Darken, level, layers, "dim"); }
+void dim(Engine screen, int level, uint8_t layers) { setEffect(screen, ColorEffect::Darken, level, layers, "dim"); }
 
-void brighten(Screen screen, int level, uint8_t layers)
+void brighten(Engine screen, int level, uint8_t layers)
 {
     setEffect(screen, ColorEffect::Brighten, level, layers, "brighten");
 }
 
-void setMosaic(Screen screen, int size)
+void setMosaic(Engine screen, int size)
 {
     DL_ASSERT(size >= 1 && size <= MAX_MOSAIC, "screen::setMosaic: size %d is outside 1..%d", size, MAX_MOSAIC);
     effects_[int(screen)].mosaic = uint8_t(size);
 }
 
-const ScreenEffects &effects(Screen screen) { return effects_[int(screen)]; }
+const ScreenEffects &effects(Engine screen) { return effects_[int(screen)]; }
 
 void reset()
 {
@@ -48,6 +48,6 @@ void reset()
         e = ScreenEffects{};
 }
 
-void reset(Screen screen) { effects_[int(screen)] = ScreenEffects{}; }
+void reset(Engine screen) { effects_[int(screen)] = ScreenEffects{}; }
 
 } // namespace screen

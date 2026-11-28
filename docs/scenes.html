@@ -508,7 +508,9 @@ app::stage().swapScreens();                             <span class="c">// the t
 <p><b>Two trees.</b> The engine keeps a <code>SceneTree</code> per screen in a <code>SceneStage</code>. Each has its own
 physics, cameras, GUI focus and pools, so two Single scenes are separate worlds: a body in the inventory never
 collides with one in the level. A Dual scene fills the first tree and empties the second.</p>
-<p><b>Two engines, one bit.</b> The DS draws each screen with its own 2D engine (sprites, VRAM, palettes). A tree
+<p><b>Two engines, one bit.</b> The DS draws each screen with its own 2D engine (sprites, VRAM, palettes). The
+engine has two types for this: <code>Engine</code> (Main, Sub) for everything per engine, and <code>Screen</code>
+(Top, Bottom) for the screens the player sees, used only by the stage's API and scene files. A tree
 draws with one engine for as long as its scene is loaded; which physical screen that engine drives is one bit of
 a hardware register (<code>lcdMainOnBottom</code>). So moving a scene to the other screen, or swapping the two,
 flips the bit: nothing is uploaded again, and it costs nothing. The stylus belongs to whichever scene is on the
@@ -545,9 +547,17 @@ tree costs about 8 KB of RAM (its physics server and queues), nothing else.</p>
   </div>
 </div>
 </div>
-<p class="small">Not yet (steps 2 and 3): transitions per screen (a move that slides across), the editor's layout
-setting and preview of the other screen, a start scene per screen. While a transition runs, input is muted on
-both screens; the on-screen keyboard draws only with the sub engine.</p>
+<p><b>Transitions per screen</b> (step 2). A scene's transition covers its own screens and mutes its own
+scene's input only: the other screen's scene keeps playing and taking input. A move or a swap takes a transition
+too, over both screens, with both scenes' input muted while it closes; the engines trade screens on the covered
+frame. <code>changeScenes(top, bottom, transition)</code> changes both screens in step:</p>
+<pre>app::stage().swapScreens(Transition::fade(12));
+app::stage().moveScene(Screen::Bottom, Screen::Top, Transition::wipe(16, Side::Top));
+app::stage().changeScenes("level1", "map", Transition::fade(20));</pre>
+<p class="small">Not yet: a transition that slides a scene across from one screen to the other (it needs the
+picture on both engines at once: display capture into a VRAM bank, later); the editor's layout setting and
+preview of the other screen, a start scene per screen (step 3); the on-screen keyboard draws only with the sub
+engine.</p>
 
 </main>
 <script>
