@@ -57,6 +57,12 @@ Birthday birthday();
 void setSleepOnLid(bool sleep);
 bool sleepOnLid();
 
+// True on a DSi running the game in DSi mode: the CPU at 134 MHz (twice the DS's) and 16 MB
+// of RAM. A game whose project.json says "console": "DSi" only runs there; one for the DS
+// (the default) runs on both, sized for the DS, and only runs faster on a DSi. PC host: true
+// when the game is built for the DSi.
+bool isDSi();
+
 // --- Engine-internal -----------------------------------------------------------
 
 constexpr int NAME_MAX = 10;
@@ -68,6 +74,7 @@ struct Settings
     Language language = Language::English;
     uint8_t theme = 11; // 0-15; 11 is blue
     Birthday birthday;
+    bool dsi = false; // running in DSi mode
 };
 
 void init(); // app::run, after platform::init: reads the settings

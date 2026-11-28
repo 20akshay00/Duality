@@ -10,6 +10,7 @@ namespace platform {
 
 void readSettings(os::Settings &out)
 {
+    out.dsi = isDSiMode();
     // The ARM7 copies the firmware's user settings to PersonalData a frame or two
     // after start-up (libnds's readUserSettings). Until then it may be all zeros:
     // the version byte (5 or 6) says when it has arrived.

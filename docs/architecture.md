@@ -600,7 +600,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       lost when it saves (those before the opening brace are kept). Renaming an action doesn't
       rename it in game code, and the editor doesn't check that the actions code asks for exist
       (the game panics at run time with the list). Not yet as the plan has them: the icon has no
-      preview at DS size; there is no DSi setting (the engine's flag is deferred); buttons are
+      preview at DS size; buttons are
       toggled, not captured by pressing one; and these edits have no undo history.
     - Problems reads the build's text: a message GCC spreads over several lines (a template's
       "required from here" chain) shows its first line only, and a linker error ("undefined
@@ -1041,8 +1041,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     `//` lines stays with the node below it; blank lines between nodes kept), written in one
     layout (a node per line, wrapped before `props` past 120 columns). Properties keep their
     order (decided: file order; comments kept). `dlscene --format FILE...` rewrites files.
-  - **`project.json`** (`duality/tools/project_file.h`, `dlproject`), above. DSi on/off is left
-    out until the build does something with it.
+  - **`project.json`** (`duality/tools/project_file.h`, `dlproject`), above; `"console"`: see
+    "The console: DS or DSi" under phase 15.
   - **Runtime textures** (`duality/tools/runtime_texture.h`): art converted in memory becomes a
     `Texture` that `Texture::find` sees, as compiled art does; `loadArtFolder(root)`.
   - **Editor mode:** `convertSceneForEditor` (scene_converter.h) with a `GameTypeTable` read from
@@ -2064,10 +2064,42 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   distinct tiles becomes a bitmap (at most 256x256, 224 colours); `CanvasTexture` is drawn at run time.
   All bitmaps share 224 colours, the entries text leaves free (`render/bitmap_palette.h`), the same on both
   screens. Only changed rows are copied, in VBlank.
-- **Not done:** 16-bit (direct colour) bitmaps (need more than a bank), Image layers on BG0/BG1 (four
-  scrolling layers), the main engine's extra banks, maps larger than 512x512.
+- **Not done:** 16-bit (direct colour) bitmaps (need more than a bank), the main engine's extra banks,
+  maps larger than 512x512.
+- **Deferred (decided 2026-11-28, to do later): more roles in the plan, the display mode derived from
+  them.** Mode 5 stays the only mode until a role needs another; the plan, never the game, picks it.
+  - *Image layers on BG0/BG1* (next of these): plain text layers holding 8bpp tiles with extended
+    palettes (BGxCNT bit 13 puts BG0/BG1 in slots 2/3, shared with BG2/BG3), scrolling only, no
+    turning or scaling; four parallax layers in mode 5. Work: `IMAGE_LAYERS` (2) is assumed in the
+    renderer, DisplayState, the line table and the emulator; text maps of 512 wide are 32x32
+    screen blocks (not rows); the ext palette slots shared per pair; per-line effects work on BG1
+    but not BG0 (the line table starts at BG1HOFS, 0x14); the emulator draws text layers with
+    extended palettes; layoutVram finds room for up to four 8 KB maps.
+  - *Large bitmap* (mode 6, main engine only): one 512x1024 8bpp bitmap on BG2, banks A-D (512 KB):
+    the bottom screen loses its layers and the top its sprite bank. For one-screen games.
+  - *16-colour tiles* on BG2/BG3 (modes 0/1/3: text layers): half the VRAM per tile, but a second
+    art pipeline (16-colour palettes per tile). Only when a game runs out of tile memory.
+  - *3D on BG0*: with the 3D engine.
 - **Fixed with it:** the PC build compiled its generated sources (art.cpp, ...) without `-MMD`, so a changed
   engine header didn't rebuild them (a stale `TextureData` layout crashed the host).
+
+### The console: DS or DSi (2026-11-28)
+
+- **project.json `"console"`**: `"DS"` (the default) or `"DSi"`; the editor's Project settings.
+  - **DS**: the ROM runs on both (header unit code 2, BlocksDS's default). Sized for the DS: the
+    linker refuses a program over 3.5 MB. On a DSi it runs in DSi mode, and `platform::init`
+    sets the ARM9 to 134 MHz (headroom; the game is still timed on the DS, melonDS in DS mode).
+  - **DSi**: DSi (and 3DS) only (`-uc 3`). Linked with BlocksDS's `dsi_arm9.specs` (15.5 MB of
+    RAM for the program, its static memory and the heap). The generated data (scenes, art,
+    sounds, maps) is compiled into `*.twl.cpp.o`, which the linker script puts in the DSi-only
+    part of the ROM (the "arm9i" binary, loaded at 0x02400000): the main binary a DSi loads is
+    limited to about 2.75 MB, the DSi part isn't. `DL_CONSOLE_DSI` is defined; game objects go
+    in `build/game-dsi/` (compiled with it). Started on a DS (a flashcart can), a constructor of
+    priority 101 panics before anything touches the missing data.
+- **`os::isDSi()`**: running in DSi mode (PC host: built for the DSi).
+- **Not done:** bigger defaults for scene / frame memory in DSi games (`DL_SCENE_MEMORY` is a
+  game's `-D`); the resource monitor doesn't show RAM as a whole; the DSi's cameras, microphone
+  quality and Wi-Fi (the peripherals step).
 
 ## Rules that keep a 3DS port possible
 
@@ -2141,7 +2173,7 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
 | System | Clock (`time()`, `localtime`; RTC on the ARM7) | 11: `os::now()` | Built |
 | System | Firmware settings (`readUserSettings`: name, birthday, language, favourite colour) | 11: `os::userName()` etc. | Built (Catcher's default name) |
 | System | Battery level (`getBatteryLevel`; DSi 15 levels), backlight (`systemSetBacklightLevel`) | No | Later: a battery icon if a game wants one |
-| System | DSi's 16 MB RAM (`isDSiMode`, `TWL_BSS`) | No | Later: larger scene memory and pools in DSi mode |
+| System | DSi's 16 MB RAM and 134 MHz CPU (`isDSiMode`, `setCpuClock`, `*.twl*` sections) | Built 2026-11-28: project.json `"console": "DSi"`, `os::isDSi()` (phase 15) | Larger default pools for DSi games, if games want them |
 | Video 2D | Sprites (4/8bpp, affine, double size, extended palettes) | Done | — |
 | Video 2D | Tiled and image backgrounds, extended palettes | Done (BG1 text, BG2/3 images) | — |
 | Video 2D | Affine backgrounds: rotate / scale a layer (`bgRotate`, `bgSetScale`) | Built 2026-11-28: display mode 5, the image layers are extended rotation layers; Background2D / TileMapLayer turn and scale with their node | Per-line: line programs (docs/compositor.html) |

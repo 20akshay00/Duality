@@ -32,6 +32,9 @@ struct ProjectFile
     // (scene_stage.h); "" for none.
     std::string startSceneOther;
     std::vector<std::string> collisionLayers; // [0] names bit 1 (value 1), [1] bit 2 (value 2), ...
+    // "console": "DS" (the default: runs on a DS and a DSi, sized for the DS's 4 MB) or "DSi"
+    // (DSi only: the program and its data may use the DSi's 16 MB).
+    std::string console = "DS";
     bool hasScreenPlan = false;               // "screenPlan": the scenes' default plan
     ScreenPlanSpec screenPlan;
     std::string leadingComment;               // the text before '{', kept as written ("" for none)

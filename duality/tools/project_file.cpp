@@ -12,7 +12,7 @@ namespace {
 using json = nlohmann::ordered_json;
 
 const std::vector<std::string> KEYS{"name",       "title",           "subtitle", "author",         "startScene",
-                                    "startSceneOther", "icon", "collisionLayers", "screenPlan"};
+                                    "startSceneOther", "icon", "console", "collisionLayers", "screenPlan"};
 
 // A name for files and folders: lower-case letters, digits, '_' and '-'.
 bool isFileName(const std::string &s)
@@ -84,6 +84,7 @@ bool readProjectFile(const std::string &text, ProjectFile &out, std::vector<std:
     text_("startScene", out.startScene, false);
     text_("startSceneOther", out.startSceneOther, false);
     text_("icon", out.icon, false);
+    text_("console", out.console, false);
     // The values' checks, but not again for a missing name or title (reported above).
     std::vector<std::string> checks;
     checkProjectFile(out, checks);
@@ -134,6 +135,8 @@ void checkProjectFile(const ProjectFile &p, std::vector<std::string> &errors)
         errors.push_back("\"collisionLayers\": a list of at most 32 names");
     if (p.title.empty())
         errors.push_back("\"title\" is empty");
+    if (p.console != "DS" && p.console != "DSi")
+        errors.push_back("\"console\" '" + p.console + "': \"DS\" (runs on both) or \"DSi\" (DSi only)");
 }
 
 std::string writeProjectFile(const ProjectFile &p)
@@ -149,6 +152,8 @@ std::string writeProjectFile(const ProjectFile &p)
     optional("startScene", p.startScene);
     optional("startSceneOther", p.startSceneOther);
     optional("icon", p.icon);
+    if (p.console != "DS")
+        optional("console", p.console);
     std::vector<std::string> layers = p.collisionLayers;
     while (!layers.empty() && layers.back().empty())
         layers.pop_back();
@@ -178,5 +183,6 @@ std::string projectMakefile(const ProjectFile &p)
     line("START_SCENE", p.startScene);
     line("START_SCENE_OTHER", p.startSceneOther);
     line("GAME_ICON", p.icon);
+    line("CONSOLE", p.console);
     return out;
 }

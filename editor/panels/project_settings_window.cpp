@@ -212,6 +212,18 @@ bool ProjectSettingsWindow::drawGeneral(const std::vector<std::string> &sceneNam
         label("Icon", "The DS menu's icon: a 32 x 32 BMP of at most 16 colours, its path from the project folder.\n"
                       "Empty: duality's.");
         changed |= field("##icon", project_.icon, "duality's");
+        label("Console", "DS: the game runs on a DS and a DSi (faster there), sized for the DS's 4 MB.\n"
+                         "DSi: DSi (and 3DS) only; the program and its art, sounds and maps may use 16 MB.");
+        if (ImGui::BeginCombo("##console", project_.console.c_str()))
+        {
+            for (const char *c : {"DS", "DSi"})
+                if (ImGui::Selectable(c, project_.console == c))
+                {
+                    project_.console = c;
+                    changed = true;
+                }
+            ImGui::EndCombo();
+        }
         ImGui::EndTable();
     }
     std::vector<std::string> errors;

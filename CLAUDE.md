@@ -73,7 +73,8 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   `DL_NODE`, code inside the class, globals `inline`: the build writes its `DL_TYPE`
   (`dlscript`, `duality/tools/script_scanner.h`; public fields are properties). Don't write
   `DL_TYPE` in game code; engine types keep hand-written ones (docs/scenes.html, "Scripts").
-  Node names in scenes are PascalCase, as in Godot. A game's settings (name, title, start scene, icon, collision layer names) are in
+  Node names in scenes are PascalCase, as in Godot. A game's settings (name, title, start scene, icon, `console`: DS (runs on both) or DSi (DSi only, 16 MB;
+  `os::isDSi()`), collision layer names) are in
   its `project.json`; its Makefile is `DUALITY := ...` + the include (`dlproject` makes
   `build/project.mk`). Scene files have one canonical layout, comments kept: `dlscene --format`
   (`duality/tools/scene_file.h`). The build compiles a per-game converter (`build/host/dlscene.exe`) with the PC

@@ -481,8 +481,25 @@ void copyBitmap(int s, int layer, const ImageLayerState &image)
     }
 }
 
+#ifdef DL_CONSOLE_DSI
+// A game built for the DSi ("console": "DSi") keeps its generated data (art, sounds, maps,
+// scenes) in the DSi's extra RAM, which a DS doesn't have: started on a DS (a flashcart can),
+// it stops here, before any constructor touches that data (priority 101 runs before the
+// others).
+__attribute__((constructor(101))) static void requireDSi()
+{
+    if (!isDSiMode())
+        core::panic(__FILE__, __LINE__, "This game needs a Nintendo DSi (or a 3DS).");
+}
+#endif
+
 void init()
 {
+    // On a DSi in DSi mode, the ARM9 at 134 MHz instead of 67: a game sized for the DS gets
+    // headroom; one built for the DSi needs it.
+    if (isDSiMode())
+        setCpuClock(true);
+
     videoSetMode(MODE_5_2D); // BG0-1 text, BG2-3 extended rotation
     videoSetModeSub(MODE_5_2D);
     vramSetBankA(VRAM_A_MAIN_SPRITE); // 128 KB of sprite graphics for the top screen

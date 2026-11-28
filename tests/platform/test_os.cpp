@@ -64,6 +64,10 @@ TEST(settings_are_read_once_at_start)
     CHECK(os::favouriteColor() == os::themeColor(2));
     CHECK(os::birthday().known() && os::birthday().month == 4 && os::birthday().day == 12);
     CHECK(os::sleepOnLid());
+    CHECK(!os::isDSi());
+    c.settings.dsi = true;
+    os::init();
+    CHECK(os::isDSi());
 
     c.time = {2026, 11, 25, 18, 30, 5, 3};
     CHECK(os::now().hour == 18 && os::now().weekday == 3);

@@ -11,6 +11,9 @@ namespace platform {
 
 void readSettings(os::Settings &out)
 {
+#ifdef DL_CONSOLE_DSI
+    out.dsi = true; // the game is built for the DSi: the PC host stands in for one
+#endif
     // DUALITY_USER_NAME stands in for the console's owner (to try a name, or none).
     // SDL_getenv, not getenv: on Windows, getenv gives the ANSI code page, not UTF-8.
     const char *name = SDL_getenv("DUALITY_USER_NAME");

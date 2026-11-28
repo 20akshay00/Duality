@@ -16,6 +16,7 @@
 #   GAME_SUBTITLE := A subtitle       # optional
 #   GAME_AUTHOR   := someone          # optional
 #   GAME_ICON     := icon.bmp         # optional, 32x32 BMP; defaults to duality's icon
+#   CONSOLE       := DS               # DS (default: runs on a DS and a DSi) or DSi (DSi only)
 #   SOURCEDIRS    := source           # game code, searched recursively (default: source)
 #   START_SCENE   := level1           # the scene the game starts in (optional with one scene)
 #   START_SCENE_OTHER := inventory    # a one-screen scene on the other screen at start (optional)
@@ -89,6 +90,23 @@ GAME_AUTHOR   ?=
 GAME_ICON     ?= $(DUALITY)/tools/icon.bmp
 SOURCEDIRS    ?= source
 NITROFSDIR    ?=
+CONSOLE       ?= DS
+
+# The console. DS: the ROM runs on a DS and a DSi (in DSi mode there, at 134 MHz), and the
+# program fits the DS's 4 MB (the linker says when it doesn't). DSi: DSi only; the program
+# may use 15.5 MB, and the generated data (scenes, art, sounds, maps) is compiled into files
+# named *.twl.*, which BlocksDS's linker script places in the DSi's own part of the ROM,
+# loaded above 4 MB (the main part stays within what the loader takes). DL_CONSOLE_DSI tells
+# the engine (platform/os.h: os::isDSi()).
+ifeq ($(CONSOLE),DSi)
+    DEFINES      += -DDL_CONSOLE_DSI
+    DSI_DATA     := .twl
+    NDSTOOL_ARGS += -uc 3
+    # The game's objects apart (they're compiled with DEFINES).
+    GAME_VARIANT := -dsi
+else ifneq ($(CONSOLE),DS)
+    $(error duality.mk: CONSOLE is DS or DSi, not '$(CONSOLE)')
+endif
 
 # (With a project.json, NAME is empty only on make's first pass, before
 # build/project.mk exists: make makes it and starts again.)
@@ -128,7 +146,7 @@ ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/du
 
 # Game sources build into build/game/...; engine sources into the shared folder
 # (ENGINE_OBJS, below the flags: its name depends on them).
-GAME_OBJS   := $(patsubst %.cpp,$(BUILDDIR)/game/%.cpp.o,$(GAME_SRCS))
+GAME_OBJS   := $(patsubst %.cpp,$(BUILDDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_SRCS))
 ENGINE_ROOT := $(DUALITY)/build/engine
 
 # The shared folder for a set of flags: $(call engineDir,ds,FLAGS) -> .../ds-1a2b3c4d
@@ -164,29 +182,29 @@ HOST_ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path 
                     $(wildcard $(DUALITY)/tools/dlscene/*.cpp)
 HOST_CXXFLAGS    := -std=c++20 -O1 -I$(DUALITY) -I. $(DEFINES)
 HOST_ENGINE_DIR  := $(call engineDir,host,$(HOST_CXX) $(HOST_CXXFLAGS))
-HOST_OBJS        := $(patsubst %.cpp,$(HOSTDIR)/game/%.cpp.o,$(GAME_SRCS)) \
+HOST_OBJS        := $(patsubst %.cpp,$(HOSTDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_SRCS)) \
                     $(patsubst $(DUALITY)/%.cpp,$(HOST_ENGINE_DIR)/%.cpp.o,$(HOST_ENGINE_SRCS))
 DLSCENE          := $(HOSTDIR)/dlscene.exe
 
 SCENES_CPP := $(BUILDDIR)/scenes.cpp
-SCENES_OBJ := $(BUILDDIR)/scenes.cpp.o
+SCENES_OBJ := $(BUILDDIR)/scenes$(DSI_DATA).cpp.o
 FONTS_CPP  := $(BUILDDIR)/fonts.cpp
 FONTS_OBJ  := $(BUILDDIR)/fonts.cpp.o
 ART_CPP    := $(BUILDDIR)/art.cpp
-ART_OBJ    := $(BUILDDIR)/art.cpp.o
+ART_OBJ    := $(BUILDDIR)/art$(DSI_DATA).cpp.o
 SOUND_CPP  := $(BUILDDIR)/sound.cpp
-SOUND_OBJ  := $(BUILDDIR)/sound.cpp.o
+SOUND_OBJ  := $(BUILDDIR)/sound$(DSI_DATA).cpp.o
 INPUT_CPP  := $(BUILDDIR)/input.cpp
 INPUT_OBJ  := $(BUILDDIR)/input.cpp.o
 MAPS_CPP   := $(BUILDDIR)/maps.cpp
-MAPS_OBJ   := $(BUILDDIR)/maps.cpp.o
+MAPS_OBJ   := $(BUILDDIR)/maps$(DSI_DATA).cpp.o
 NAME_CPP   := $(BUILDDIR)/game_name.cpp
 NAME_OBJ   := $(BUILDDIR)/game_name.cpp.o
 
 # --- Flags --------------------------------------------------------------------------
 
 ARCH     := -mthumb -mcpu=arm946e-s+nofp
-SPECS    := $(BLOCKSDS)/sys/crts/ds_arm9.specs
+SPECS    := $(BLOCKSDS)/sys/crts/$(if $(DSI_DATA),dsi,ds)_arm9.specs
 # The ARM7 program with Maxmod (sound); libmm9 is Maxmod's ARM9 half.
 ARM7ELF  := $(BLOCKSDS)/sys/arm7/main_core/arm7_maxmod.elf
 LIBDIRS  := $(BLOCKSDS)/libs/maxmod $(BLOCKSDS)/libs/libnds
@@ -229,7 +247,7 @@ else
 endif
 
 ifneq ($(strip $(NITROFSDIR)),)
-    NDSTOOL_ARGS := -d $(NITROFSDIR)
+    NDSTOOL_ARGS += -d $(NITROFSDIR)
     $(ROM): $(NITROFSDIR)
 endif
 
@@ -269,7 +287,7 @@ $(ELF): $(OBJS) $(GAME_SRCS_LIST)
 	@echo "  LD      $@"
 	$(V)$(CC) -o $@ $(OBJS) $(LDFLAGS)
 
-$(BUILDDIR)/game/%.cpp.o: %.cpp
+$(BUILDDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp
 	@echo "  CXX     $<"
 	@mkdir -p $(@D)
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
@@ -281,7 +299,7 @@ $(DS_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 
 # --- Scenes ---------------------------------------------------------------------------
 
-$(HOSTDIR)/game/%.cpp.o: %.cpp
+$(HOSTDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp
 	@echo "  HOSTCXX $<"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) -MMD -MP -c -o $@ $<
@@ -441,7 +459,7 @@ MAXMOD_CFLAGS := -std=gnu2x $(PC_OPT) -fwrapv -D__HEADLESS__ -I$(DUALITY)/third_
 ifeq ($(MAKECMDGOALS),pc)
     PC_ENGINE_DIR := $(call engineDir,pc,$(HOST_CXX) $(PC_CXXFLAGS) $(HOST_CC) $(MAXMOD_CFLAGS) $(IMGUI_CXXFLAGS))
 endif
-PC_GAME_OBJS   := $(patsubst %.cpp,$(PCDIR)/game/%.cpp.o,$(GAME_SRCS)) \
+PC_GAME_OBJS   := $(patsubst %.cpp,$(PCDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_SRCS)) \
                   $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o $(PC_INPUT_CPP).o \
                   $(PC_MAPS_CPP).o $(PC_NAME_CPP).o
 PC_ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(PC_ENGINE_SRCS)) \
@@ -456,7 +474,7 @@ $(PC_EXE): $(PC_OBJS) $(GAME_SRCS_LIST)
 	@echo "  PCLD    $@"
 	$(V)$(HOST_CXX) -o $@ $(PC_OBJS) $(SDL_LIBS) -static-libgcc -static-libstdc++
 
-$(PCDIR)/game/%.cpp.o: %.cpp
+$(PCDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp
 	@echo "  PCCXX   $<"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<

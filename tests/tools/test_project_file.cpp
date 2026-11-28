@@ -93,3 +93,20 @@ TEST(project_file_has_a_start_scene_for_the_other_screen)
     CHECK(writeProjectFile(p) == text);
     CHECK(projectMakefile(p).find("START_SCENE_OTHER := inventory\n") != std::string::npos);
 }
+
+TEST(project_file_names_its_console)
+{
+    const std::string text = "{\n  \"name\": \"big\",\n  \"title\": \"Big\",\n  \"console\": \"DSi\"\n}\n";
+    ProjectFile p;
+    std::vector<std::string> errors;
+    CHECK(readProjectFile(text, p, errors) && p.console == "DSi");
+    CHECK(writeProjectFile(p) == text);
+    CHECK(projectMakefile(p).find("CONSOLE := DSi\n") != std::string::npos);
+
+    // The default (DS) isn't written; anything else is an error.
+    p.console = "DS";
+    CHECK(writeProjectFile(p).find("console") == std::string::npos);
+    p.console = "3DS";
+    checkProjectFile(p, errors);
+    CHECK(hasError(errors, "\"console\""));
+}

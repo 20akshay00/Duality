@@ -40,6 +40,7 @@ Color favouriteColor() { return themeColor(settings_.theme); }
 Birthday birthday() { return settings_.birthday; }
 void setSleepOnLid(bool sleep) { sleepOnLid_ = sleep; }
 bool sleepOnLid() { return sleepOnLid_; }
+bool isDSi() { return settings_.dsi; }
 
 void init()
 {

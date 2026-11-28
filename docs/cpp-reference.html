@@ -127,6 +127,14 @@
 //   relative to the repo root).
 // ---------------------------------------------------------------------------
 const ENTRIES = [
+  { name: "__attribute__((constructor(N))): code before the static constructors", since: "GCC extension", cat: "Attributes",
+    summary: "A function marked constructor runs before main(), with the constructors of global objects. A priority (101 and up; lower runs first) orders it among them: priority 101 runs before every global without one. A DSi-only build uses it to stop on a DS before any global constructor touches data the DS never loaded.",
+    code: `__attribute__((constructor(101))) static void requireDSi()
+{
+    if (!isDSiMode())
+        core::panic(__FILE__, __LINE__, "This game needs a Nintendo DSi (or a 3DS).");
+}`,
+    where: ["duality/platform/nds/platform.cpp"] },
   { name: "Base-from-member (a private base that holds storage)", since: "C++98", cat: "Classes",
     summary: "Base classes are constructed before members, in the order they're listed. A class that must hand a pointer to its own storage to a base's constructor puts that storage in an earlier base, so it exists first. CanvasTextureOf<W, H> keeps its pixels in CanvasStorage<W, H>, listed before CanvasTexture, which is given the pointer.",
     code: `template <int W, int H> struct CanvasStorage { uint8_t storage[W * H] = {}; };
