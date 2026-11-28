@@ -817,9 +817,12 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     for the `Button` class's declaration, nor `DL_TYPE(` inside a string for a call.
 - **Polish, round 2 (2026-11-27):** from the owner's review against Godot.
   - **Icons are files:** `editor/icons/` (`nodes/TYPE.png` in the family's colours, `ui/NAME.png`
-    as tinted masks, `app/logo.png`; its README), 16x16 PNG read at start-up
+    as tinted masks; its README), 16x16 PNG read at start-up
     (`editor/app/editor_icons`) and drawn at whole pixel multiples. A new icon needs no code.
-  - **Window:** the logo as the window's icon and in the menu bar; the window opens maximized;
+  - **Window:** the logo as the window's icon (since 2026-11-28 drawn from its shape at any size,
+    no longer repeated in the menu bar under the title bar's, `editor/app/editor_logo`, and built into the exe as its Windows icon by
+    `tools/logo_icon`; `SDL3.dll` is copied beside the exe, so a pinned shortcut starts it; a dark title bar,
+    `editor/app/window_frame`, in the theme's colours on Windows 11); the window opens maximized;
     the project's title no longer cut off. **View > UI scale** (100-200 %, default 125 %, per user):
     sizes and fonts follow; the panel layout, kept in pixels, is rebuilt when the scale changes.
   - **Menus** have more room (`editor/app/menu_spacing.h`).

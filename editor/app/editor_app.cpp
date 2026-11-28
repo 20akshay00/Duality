@@ -2,6 +2,8 @@
 #include "editor/app/editor_app.h"
 
 #include "editor/app/editor_icons.h"
+#include "editor/app/editor_logo.h"
+#include "editor/app/window_frame.h"
 #include "editor/app/editor_tooltip.h"
 #include "editor/app/menu_spacing.h"
 #include "editor/document/set_scene_settings_command.h"
@@ -101,12 +103,15 @@ bool EditorApp::init()
     SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable);
     const int w = std::min(int(WIDTH * displayScale_), usable.w), h = std::min(int(HEIGHT * displayScale_), usable.h);
     if (!SDL_CreateWindowAndRenderer("duality editor", w, h,
-                                     SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_MAXIMIZED,
+                                     SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_MAXIMIZED |
+                                         SDL_WINDOW_HIDDEN,
                                      &window_, &renderer_))
     {
         log_.error(std::string("can't open a window: ") + SDL_GetError());
         return false;
     }
+    window_frame::useDarkTitleBar(window_); // before it's shown
+    SDL_ShowWindow(window_);
     SDL_SetRenderVSync(renderer_, 1);
 
     IMGUI_CHECKVERSION();
@@ -163,26 +168,14 @@ void EditorApp::applyScale()
     }
 }
 
-// The logo, 4x (nearest), as the window's icon.
+// The logo at 256 pixels as the window's icon (the system scales it down).
 void EditorApp::setWindowIcon()
 {
-    const EditorIcon &logo = editorIcons().logo();
-    constexpr int SCALE = 4;
-    SDL_Surface *surface = SDL_CreateSurface(16 * SCALE, 16 * SCALE, SDL_PIXELFORMAT_RGBA32);
+    constexpr int SIZE = 256;
+    std::vector<uint8_t> pixels = editor_logo::render(SIZE);
+    SDL_Surface *surface = SDL_CreateSurfaceFrom(SIZE, SIZE, SDL_PIXELFORMAT_RGBA32, pixels.data(), SIZE * 4);
     if (!surface)
         return;
-    for (int y = 0; y < 16 * SCALE; y++)
-    {
-        auto *row = reinterpret_cast<uint8_t *>(surface->pixels) + y * surface->pitch;
-        for (int x = 0; x < 16 * SCALE; x++)
-        {
-            const ImU32 c = logo.pixels[(y / SCALE) * 16 + x / SCALE];
-            row[x * 4 + 0] = uint8_t(c >> IM_COL32_R_SHIFT);
-            row[x * 4 + 1] = uint8_t(c >> IM_COL32_G_SHIFT);
-            row[x * 4 + 2] = uint8_t(c >> IM_COL32_B_SHIFT);
-            row[x * 4 + 3] = uint8_t(c >> IM_COL32_A_SHIFT);
-        }
-    }
     SDL_SetWindowIcon(window_, surface);
     SDL_DestroySurface(surface);
 }
@@ -1611,12 +1604,6 @@ void EditorApp::drawMenus()
     const MenuSpacing spacing;
     if (!ImGui::BeginMainMenuBar())
         return;
-    {
-        const float s = iconSize();
-        const ImVec2 at = ImGui::GetCursorScreenPos();
-        ImGui::Dummy({s, ImGui::GetFrameHeight()});
-        drawIcon(ImGui::GetWindowDrawList(), {at.x, std::round(at.y + (ImGui::GetFrameHeight() - s) / 2)}, editorIcons().logo());
-    }
     if (ImGui::BeginMenu("File"))
     {
         commands_.menuItem("scene.new");

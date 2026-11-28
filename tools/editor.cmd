@@ -11,6 +11,6 @@ C:\msys64\usr\bin\bash.exe -lc "make -f editor.mk -j%NUMBER_OF_PROCESSORS% -Otar
 if errorlevel 1 (popd & exit /b 1)
 popd
 if /i "%~1"=="build" exit /b 0
-rem The editor uses DLLs from MSYS2 (SDL3).
+rem The editor uses DLLs from MSYS2 (SDL3; the build also copies SDL3.dll beside the exe).
 set "PATH=C:\msys64\ucrt64\bin;%PATH%"
 "%~dp0..\build\editor\duality-editor.exe" %*

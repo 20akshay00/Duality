@@ -72,9 +72,6 @@ void EditorIcons::load(const std::string &folder, std::vector<std::string> &mess
     readFolder(root / "nodes", nodes_, messages);
     readFolder(root / "ui", ui_, messages);
     readFolder(root / "files", files_, messages);
-    std::string problem;
-    if (!readIcon(root / "app" / "logo.png", logo_, problem))
-        messages.push_back(folder + "/app/logo.png: " + problem);
 }
 
 const EditorIcon &EditorIcons::node(const std::string &type, const TypeCatalog &catalog) const

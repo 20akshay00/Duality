@@ -9,7 +9,7 @@
 # One exception: the PC host's DisplayEmulator (platform/pc/display_emulator.cpp)
 # is SDL-free on purpose, so its drawing can be tested pixel by pixel. Also the
 # editor's document layer (editor/document: no SDL, no ImGui) and the canvas's view maths
-# (editor/canvas/canvas_view.cpp), shape geometry (editor/canvas/gizmos/shape_geometry.cpp), the
+# (editor/canvas/canvas_view.cpp), the logo (editor/app/editor_logo.cpp), shape geometry (editor/canvas/gizmos/shape_geometry.cpp), the
 # type catalog and the script templates (editor/project/), tested in tests/editor/.
 
 HOST_CXX ?= g++
@@ -23,6 +23,7 @@ SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
                                             -not -path 'duality/platform/pc/*') \
         duality/platform/pc/display_emulator.cpp \
         $(shell find editor/document -name '*.cpp') \
+        editor/app/editor_logo.cpp \
         editor/canvas/canvas_view.cpp editor/canvas/gizmos/shape_geometry.cpp editor/canvas/json_tokens.cpp \
         editor/project/type_catalog.cpp editor/project/script_template.cpp editor/project/property_label.cpp \
         editor/project/project_files.cpp editor/project/asset_report.cpp editor/project/file_import.cpp editor/project/build_problems.cpp editor/project/signal_connections.cpp editor/project/project_watcher.cpp editor/project/file_operations.cpp \

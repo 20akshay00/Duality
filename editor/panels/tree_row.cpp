@@ -4,6 +4,8 @@
 #include "editor/app/editor_tooltip.h"
 #include "duality/platform/pc/monitor/monitor_style.h"
 
+#include "imgui_internal.h" // RenderTextEllipsis
+
 #include <algorithm>
 #include <cmath>
 
@@ -11,6 +13,7 @@ namespace {
 
 // Sizes in the identity's logical pixels (times the display scale).
 constexpr float ROW = 22, INDENT = 16, ARROW = 14, GAP = 5;
+constexpr float MIN_NAME = 48; // the name's room a row keeps before it hides its buttons
 
 float px(float v) { return std::round(v * ImGui::GetStyle().FontScaleDpi); }
 
@@ -101,10 +104,15 @@ TreeRowEvents TreeRow::end(const TreeRowLook &look, const std::function<void()> 
     if (look.icon)
         drawIcon(draw, {iconX, std::round(midY - s / 2)}, *look.icon, 0, look.iconAlpha);
 
-    // Buttons at the right end, right to left.
+    // Buttons at the right end, right to left, as many as leave the name some room (a narrow
+    // panel hides them, the leftmost first, rather than draw them over the icon).
+    const float nameX = iconX + s + px(GAP);
     float right = min_.x + width_ - px(4);
     const float bw = s + px(6);
-    for (size_t i = 0; i < look.buttons.size(); i++)
+    size_t shown = look.buttons.size();
+    while (shown > 0 && right - float(shown) * bw < nameX + px(MIN_NAME))
+        shown--;
+    for (size_t i = 0; i < shown; i++)
     {
         const TreeRowButton &b = look.buttons[i];
         right -= bw;
@@ -120,8 +128,7 @@ TreeRowEvents TreeRow::end(const TreeRowLook &look, const std::function<void()> 
             editor_tooltip::text("%s", b.tooltip.c_str());
     }
 
-    // The name (or the field that renames it), clipped before the buttons.
-    const float nameX = iconX + s + px(GAP);
+    // The name (or the field that renames it), ending in "..." before the buttons when it's cut.
     if (look.renaming && nameField)
     {
         const float fh = ImGui::GetFrameHeight();
@@ -131,10 +138,14 @@ TreeRowEvents TreeRow::end(const TreeRowLook &look, const std::function<void()> 
     }
     else
     {
-        draw->PushClipRect({nameX, min_.y}, {right - px(2), min_.y + h}, true);
-        draw->AddText({nameX, std::round(midY - ImGui::GetFontSize() / 2)},
-                      look.nameColour ? look.nameColour : monitor_style::INK, look.name.c_str());
-        draw->PopClipRect();
+        const float textY = std::round(midY - ImGui::GetFontSize() / 2), end = right - px(2);
+        if (end > nameX)
+        {
+            ImGui::PushStyleColor(ImGuiCol_Text, look.nameColour ? look.nameColour : monitor_style::INK);
+            ImGui::RenderTextEllipsis(draw, {nameX, textY}, {end, textY + ImGui::GetFontSize()}, end,
+                                      look.name.c_str(), nullptr, nullptr);
+            ImGui::PopStyleColor();
+        }
     }
 
     ev.select = clicked_ && !onButton;

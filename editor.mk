@@ -23,9 +23,10 @@ ifneq ($(MAKECMDGOALS),clean)
     SDL_CFLAGS := $(shell pkg-config --cflags sdl3)
     # -mwindows would hide the console, where the editor also writes its messages.
     SDL_LIBS   := $(filter-out -mwindows,$(shell pkg-config --libs sdl3))
-    # Windows: shell32 for the recycle bin (editor/app/recycle_bin.cpp).
+    # Windows: shell32 for the recycle bin (editor/app/recycle_bin.cpp), dwmapi for the dark
+    # title bar (editor/app/window_frame.cpp).
     ifeq ($(OS),Windows_NT)
-        SDL_LIBS += -lshell32
+        SDL_LIBS += -lshell32 -ldwmapi
     endif
     ifeq ($(strip $(SDL_LIBS)),)
         $(error editor.mk: SDL3 not found by pkg-config. Windows: pacman -S mingw-w64-ucrt-x86_64-sdl3; Linux: libsdl3-dev; macOS: brew install sdl3)
@@ -46,12 +47,42 @@ IMGUI_CXXFLAGS := -std=c++20 $(OPT) -I$(IMGUI_DIR) $(SDL_CFLAGS)
 OBJS       := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
 IMGUI_OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(IMGUI_SRCS))
 
-.PHONY: all clean
-all: $(EXE)
+# Windows: the logo as the exe's icon (for Explorer and pinned taskbar shortcuts; the window's own
+# icon is set at run time), written by tools/logo_icon from editor/app/editor_logo; and SDL3.dll
+# beside the exe, so it starts without MSYS2 on PATH (a pinned shortcut runs the exe directly).
+ifeq ($(OS),Windows_NT)
+    ICON_TOOL := $(OUT)/logo_icon.exe
+    ICON_RES  := $(OUT)/obj/editor_icon.o
+    SDL_DLL_SOURCE := $(wildcard /ucrt64/bin/SDL3.dll)
+    SDL_DLL   := $(if $(SDL_DLL_SOURCE),$(OUT)/SDL3.dll)
+endif
 
-$(EXE): $(OBJS) $(IMGUI_OBJS)
+.PHONY: all clean
+all: $(EXE) $(SDL_DLL)
+
+$(EXE): $(OBJS) $(IMGUI_OBJS) $(ICON_RES)
 	@echo "  LD      $@"
 	@$(HOST_CXX) -o $@ $^ $(SDL_LIBS) -static-libgcc -static-libstdc++
+
+$(ICON_TOOL): tools/logo_icon/main.cpp editor/app/editor_logo.cpp editor/app/editor_logo.h
+	@echo "  HOSTCXX $@"
+	@mkdir -p $(@D)
+	@$(HOST_CXX) -std=c++20 -O1 -I. -o $@ tools/logo_icon/main.cpp editor/app/editor_logo.cpp 		third_party/lodepng/lodepng.cpp -static-libgcc -static-libstdc++
+
+$(OUT)/logo.ico: $(ICON_TOOL)
+	@echo "  ICON    $@"
+	@$(ICON_TOOL) $@
+
+$(ICON_RES): $(OUT)/logo.ico
+	@echo "  WINDRES $@"
+	@mkdir -p $(@D)
+	@echo '1 ICON "logo.ico"' > $(OUT)/editor_icon.rc
+	@windres -I $(OUT) -i $(OUT)/editor_icon.rc -o $@
+
+$(SDL_DLL): $(SDL_DLL_SOURCE)
+	@echo "  COPY    $@"
+	@mkdir -p $(@D)
+	@cp $< $@
 
 $(OUT)/obj/$(IMGUI_DIR)/%.o: $(IMGUI_DIR)/%.cpp
 	@echo "  CXX     [imgui] $*.cpp"

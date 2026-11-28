@@ -187,7 +187,7 @@ th { color: var(--muted); font-weight: 500; }
   </div>
   <button class="theme" id="themeBtn" type="button">Switch to light</button>
 </div>
-<div class="status"><b>Status:</b> agreed 2026-11-26 (logo D, open to revision). The fonts on this page are stand-ins where noted.</div>
+<div class="status"><b>Status:</b> agreed 2026-11-26; logo I (round 4) chosen 2026-11-28. The fonts on this page are stand-ins where noted.</div>
 
 <h2>1. Concept: two screens, one hinge</h2>
 <p>Duality is named for the DS's two screens, and the identity is built from that pair. There are <b>two accents with a
@@ -207,7 +207,11 @@ Switch logo. Pink with cyan is a common pairing (synthwave and vaporwave art, ma
 Nintendo in the Switch's neon red and blue Joy-Con, so the logo must not also echo Nintendo's shapes.</p>
 
 <h2>2. Logo</h2>
-<p class="status" style="border-left-color:var(--bottom)"><b>Chosen (2026-11-26): D, Staggered</b>, for now; to be revisited later. The palette, type, icons and window below were agreed as drawn.</p>
+<p class="status" style="border-left-color:var(--bottom)"><b>Chosen (2026-11-28): I, the smooth yin-yang in a rounded square, turned 35&deg;</b>
+(round 4, below; it replaced D, Staggered, chosen 2026-11-26). The editor draws it from its shape at any size
+(<code>editor/app/editor_logo.cpp</code>), the window's and the exe's icon, in the screens' colours toned
+down (#e78cb3, #6ec3cf: about 2/3 the saturation) to sit with other programs' icons. The palette, type, icons and window
+below were agreed as drawn.</p>
 <p><b>Round 3: two screens, drawn differently.</b> The first draft, two panels with one outlined, one filled and a dot
 in each, has the structure of the Nintendo Switch logo. The letter marks of round 2 lost the screens. These four keep
 two screens, and avoid what the Switch logo does: side-by-side halves, hollow against solid, and dots. Each is shown
@@ -276,6 +280,58 @@ large and at 16 px (at 2x).</p>
     <div class="wordmark" style="font-size:26px;margin-top:10px"><span class="t">dual</span><span class="b">ity</span></div>
     <p class="small">The two screens by what they do: the top one shows (lines of a picture or text), the bottom one is
     touched (a grid of tiles and buttons). Square corners, like pixels. It says the most, and is the busiest.</p>
+  </div>
+</div>
+
+<h3>Round 4: a yin-yang (2026-11-28)</h3>
+<p class="small">Duality as a yin-yang. Pink and cyan stand for the top and bottom screens, both halves solid, each with an eye
+of the other's colour. Turned so the eyes aren't level (the slider sets the angle for all four). One idiom per mark: smooth
+outline with round eyes, or everything on the pixel grid (drawn on 24 x 24 pixels large, 16 x 16 as the icon).</p>
+<p class="small"><label>Turn: <input type="range" id="yyAngle" min="-90" max="90" step="5" value="35" style="vertical-align:middle">
+<span class="mono" id="yyAngleText">35&deg;</span></label></p>
+<div class="grid2" id="logos4">
+  <div class="card">
+    <h3 style="margin-top:0">H. Smooth, round</h3>
+    <div class="logo-row" style="gap:18px">
+      <svg width="96" height="96" viewBox="0 0 64 64" id="yyH" aria-label="H. Smooth, round"></svg>
+      <svg width="40" height="40" viewBox="0 0 64 64" id="yyHs" aria-hidden="true"></svg>
+      <svg class="px" width="32" height="32" viewBox="0 0 16 16" id="iconH" aria-label="16 px icon"></svg>
+    </div>
+    <div class="wordmark" style="font-size:26px;margin-top:10px"><span class="t">dual</span><span class="b">ity</span></div>
+    <p class="small">A round yin-yang; round eyes. The classic, turned.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">I. Smooth, rounded square</h3>
+    <div class="logo-row" style="gap:18px">
+      <svg width="96" height="96" viewBox="0 0 64 64" id="yyI" aria-label="I. Smooth, rounded square"></svg>
+      <svg width="40" height="40" viewBox="0 0 64 64" id="yyIs" aria-hidden="true"></svg>
+      <svg class="px" width="32" height="32" viewBox="0 0 16 16" id="iconI" aria-label="16 px icon"></svg>
+    </div>
+    <div class="wordmark" style="font-size:26px;margin-top:10px"><span class="t">dual</span><span class="b">ity</span></div>
+    <p class="small">The same in a rounded square, like an app icon: the curve runs on to the corners.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">J. Pixel, round</h3>
+    <div class="logo-row" style="gap:18px">
+      <svg class="px" width="96" height="96" viewBox="0 0 24 24" id="yyJ" aria-label="J. Pixel, round"></svg>
+      <svg class="px" width="40" height="40" viewBox="0 0 24 24" id="yyJs" aria-hidden="true"></svg>
+      <svg class="px" width="32" height="32" viewBox="0 0 16 16" id="iconJ" aria-label="16 px icon"></svg>
+    </div>
+    <div class="wordmark" style="font-size:26px;margin-top:10px"><span class="t">dual</span><span class="b">ity</span></div>
+    <p class="small">All on the pixel grid: the circle, the curve and the eyes are pixels, as a DS would draw it.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">K. Pixel, rounded square</h3>
+    <div class="logo-row" style="gap:18px">
+      <svg class="px" width="96" height="96" viewBox="0 0 24 24" id="yyK" aria-label="K. Pixel, rounded square"></svg>
+      <svg class="px" width="40" height="40" viewBox="0 0 24 24" id="yyKs" aria-hidden="true"></svg>
+      <svg class="px" width="32" height="32" viewBox="0 0 16 16" id="iconK" aria-label="16 px icon"></svg>
+    </div>
+    <div class="wordmark" style="font-size:26px;margin-top:10px"><span class="t">dual</span><span class="b">ity</span></div>
+    <p class="small">The pixel version in a rounded square.</p>
+  </div>
+</div>
+    <p class="small">Rounded square, square eyes, and a thin gap along the curve: the hinge between the screens, drawn as the line where the two halves meet.</p>
   </div>
 </div>
 
@@ -453,7 +509,68 @@ moves focus. The canvas is the world view, with the two cameras' screens as fram
     'iiiiiiiiiiiiiiii', 'i.......bb.....i', 'i........bbb...i', 'i..........bbb.i', 'i............bbi', 'iiiiiiiiiiiiiiii']);
   pixels('iconG', ['', 'aaaaaaaaaaaaaaaa', 'a..........aaaaa', 'aaaaaaaaaaaaaaaa', 'a.............aa', 'aaaaaaaaaaaaaaaa', 'a.......aaaaaaaa',
     'aaaaaaaaaaaaaaaa', '', 'bbbbb.bbbbb.bbbb', 'bbbbb.bbbbb.bbbb', 'bbbbb.bbbbb.bbbb', '................', 'bbbbb.bbbbb.bbbb', 'bbbbb.bbbbb.bbbb', 'bbbbb.bbbbb.bbbb']);
-  pixels('iconMenu', ['', '.aaaaaaaaa', '.aaaaaaaaa', '.aaaaaaaaa', '.aaaaaaaaa', '.aaaaaaaaa', '.aaaaaaaaa', '', '', '.....bbbbbbbbbb', '.....bbbbbbbbbb', '.....bbbbbbbbbb', '.....bbbbbbbbbb', '.....bbbbbbbbbb', '.....bbbbbbbbbb']);
+
+  // Round 4: yin-yangs in a 64 x 64 box, turned by an angle. Unturned, the curve runs left to right
+  // through the centre, edge to edge: an arc of radius 14.5 about (17.5, 32) over the top, then one
+  // about (46.5, 32) under it; pink above, cyan below. The eyes sit at the arcs' centres.
+  // In the rounded square the yin-yang is larger (`scale`), so the curve ends in its corners
+  // (the corner arcs reach 34.8 from the centre; the yin-yang's radius is 29).
+  var SQ = 34.8 / 29;
+  var YY = { H: { outer: 'circle', pixel: false, scale: 1 }, I: { outer: 'square', pixel: false, scale: SQ },
+             J: { outer: 'circle', pixel: true, scale: 1 }, K: { outer: 'square', pixel: true, scale: SQ } };
+  var EYE_R = 4.5;
+  function insideOuter(o, x, y) {
+    if (o.outer === 'circle') return (x - 32) * (x - 32) + (y - 32) * (y - 32) <= 29 * 29;
+    var qx = Math.max(Math.abs(x - 32) - 14, 0), qy = Math.max(Math.abs(y - 32) - 14, 0);
+    return Math.abs(x - 32) <= 29 && Math.abs(y - 32) <= 29 && qx * qx + qy * qy <= 15 * 15;
+  }
+  // The colour at a point of the box (null: outside), for the angle.
+  function yyColour(o, angle, x, y) {
+    if (!insideOuter(o, x, y)) return null;
+    var r = -angle * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    var u = 32 + ((x - 32) * c - (y - 32) * s) / o.scale, v = 32 + ((x - 32) * s + (y - 32) * c) / o.scale; // unturned
+    if ((u - 17.5) * (u - 17.5) + (v - 32) * (v - 32) <= EYE_R * EYE_R) return 'var(--top)';
+    if ((u - 46.5) * (u - 46.5) + (v - 32) * (v - 32) <= EYE_R * EYE_R) return 'var(--bottom)';
+    var cy = u < 3 || u > 61 ? 32 : u < 32 ? 32 - Math.sqrt(Math.max(0, 210.25 - (u - 17.5) * (u - 17.5)))
+                                           : 32 + Math.sqrt(Math.max(0, 210.25 - (u - 46.5) * (u - 46.5)));
+    return v < cy ? 'var(--top)' : 'var(--bottom)';
+  }
+  function yySmooth(key, o, angle) {
+    var clip = 'yyclip' + key;
+    var shape = o.outer === 'circle' ? '<circle cx="32" cy="32" r="29"/>' : '<rect x="3" y="3" width="58" height="58" rx="15"/>';
+    return '<defs><clipPath id="' + clip + '">' + shape + '</clipPath></defs><g clip-path="url(#' + clip + ')">' +
+      '<g transform="rotate(' + angle + ' 32 32) translate(32 32) scale(' + o.scale + ') translate(-32 -32)"><rect x="-40" y="-40" width="144" height="144" fill="var(--bottom)"/>' +
+      '<path d="M-40 32 H3 A14.5 14.5 0 0 1 32 32 A14.5 14.5 0 0 0 61 32 H104 V-40 H-40 Z" fill="var(--top)"/>' +
+      '<circle cx="17.5" cy="32" r="' + EYE_R + '" fill="var(--top)"/><circle cx="46.5" cy="32" r="' + EYE_R + '" fill="var(--bottom)"/>' +
+      '</g></g>';
+  }
+  // n x n pixels, each the colour at its centre.
+  function yyGrid(o, angle, n) {
+    var s = '', k = 64 / n;
+    for (var y = 0; y < n; y++)
+      for (var x = 0; x < n; x++) {
+        var col = yyColour(o, angle, (x + 0.5) * k, (y + 0.5) * k);
+        if (col) s += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + col + '"/>';
+      }
+    return s;
+  }
+  function drawYinYangs() {
+    var angle = +document.getElementById('yyAngle').value;
+    document.getElementById('yyAngleText').textContent = angle + '\u00b0';
+    Object.keys(YY).forEach(function (k) {
+      var o = YY[k];
+      document.getElementById('yy' + k).innerHTML = o.pixel ? yyGrid(o, angle, 24) : yySmooth(k, o, angle);
+      document.getElementById('yy' + k + 's').innerHTML = o.pixel ? yyGrid(o, angle, 24) : yySmooth(k + 's', o, angle);
+      document.getElementById('icon' + k).innerHTML = yyGrid(o, angle, 16);
+    });
+  }
+  document.getElementById('yyAngle').addEventListener('input', drawYinYangs);
+  drawYinYangs();
+  // The window mock-up's menu bar: the chosen logo, I at 35 degrees.
+  var menuMark = document.getElementById('iconMenu');
+  menuMark.setAttribute('viewBox', '0 0 64 64');
+  menuMark.classList.remove('px');
+  menuMark.innerHTML = yySmooth('Menu', YY.I, 35);
 
   // Swatches.
   var sw = [
