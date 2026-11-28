@@ -128,6 +128,8 @@ void GuiInput::update(Node *root, const ScreenLayout &layout)
         touched_ = nullptr;
         c->engineTouchReleased(at, c->isVisibleInTree() && c->hasPoint(at));
     }
+    else if (touch.held && touched_)
+        touched_->engineTouchHeld(at); // a drag (a slider's grabber)
 
     if (!focus_)
         return;

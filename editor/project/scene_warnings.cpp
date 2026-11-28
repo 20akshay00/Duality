@@ -23,7 +23,10 @@ std::vector<std::vector<std::string>> sceneWarnings(const SceneDocument &doc, co
                 n.props[it.key()] = it.value(); // this file's over the instanced scenes'
         n.childrenKnown = v.instanceOf.empty();
         for (int child : doc.childrenOf(i))
+        {
             n.childTypes.push_back(values[size_t(child)].type);
+            n.childNames.push_back(doc.nodeName(child));
+        }
         out[size_t(i)] = configurationWarnings(n, isA);
     }
     return out;

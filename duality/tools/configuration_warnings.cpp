@@ -40,6 +40,9 @@ std::vector<std::string> configurationWarnings(const WarningNode &n, const IsA &
     if (isA(n.type, "Button") && n.childrenKnown &&
         std::none_of(n.childTypes.begin(), n.childTypes.end(), [&](const std::string &c) { return isA(c, "Label"); }))
         out.push_back("Has no Label child: it shows no text.");
+    if (isA(n.type, "Slider") && n.childrenKnown &&
+        std::find(n.childNames.begin(), n.childNames.end(), "Grabber") == n.childNames.end())
+        out.push_back("Has no child named Grabber: nothing shows the value.");
     if (isA(n.type, "CollisionObject2D") && text(p, "shape", "Circle") == "Polygon")
     {
         const size_t points = p.contains("polygon") && p["polygon"].is_array() ? p["polygon"].size() : 0;

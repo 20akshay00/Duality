@@ -31,6 +31,7 @@ struct WarningNode
     nlohmann::ordered_json props;             // its values as set (by the scene, its instanced scenes); unset: default
     std::vector<std::string> childTypes;      // its children's types
     bool childrenKnown = true;                // false for an instance: its children are in its scene
+    std::vector<std::string> childNames;      // its children's names, in the order of childTypes
 };
 
 // Is `type` `base` or derived from it?

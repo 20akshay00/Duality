@@ -1443,6 +1443,17 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   or themes.
 - **`Button : Control`:** `disabled`, `focusSound`, `pressSound`, signal `pressed`
   (`ui_accept`, or lifting the stylus inside the tapped box).
+- **`Range : Control`, `Slider : Range`, `HSlider`, `VSlider` (2026-11-28, Godot's):** Range
+  (abstract) holds `minValue`, `maxValue`, `step` and `value` (fixed point; kept between the
+  limits on a step, checked on entering the tree since a scene sets the value before or after
+  the limits) and emits `valueChanged(fx12)`. Slider (abstract) draws nothing, like Button: a
+  child named `Grabber` is moved along its box to the value (a configuration warning without
+  one). The stylus sets the value where it touches and drags it while held, also outside the
+  box (a new `Control::engineTouchHeld` hook from the GUI pass); the d-pad moves one step along
+  it, the other direction moves the focus on. `editable`, `moveSound`. Tested.
+  Planned next, one at a time: TextureButton, TextureProgressBar (a fill clipped in 8 px tiles,
+  one partial tile rewritten), HBoxContainer / VBoxContainer (layout when a child changes,
+  nothing per frame).
 - **Input actions:** built-in `ui_accept` (A, Start), `ui_cancel` (B), `ui_up/down/left/right`;
   a game's own from an optional `input.json` (`{"jump": ["A", "Up"]}`), compiled in by dlscene;
   `input::pressed("jump")` (names hashed at compile time), `input::bind` to remap in RAM. Touch

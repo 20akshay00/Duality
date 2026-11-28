@@ -90,6 +90,7 @@ protected:
     virtual void engineFocusChanged(bool /*focused*/, bool /*byNavigation*/) {} // byNavigation: the d-pad moved it
     virtual void engineTouchPressed(Vector2 /*at*/) {}                // the stylus came down on it (world point)
     virtual void engineTouchReleased(Vector2 /*at*/, bool /*inside*/) {} // and lifted (inside: still in its box)
+    virtual void engineTouchHeld(Vector2 /*at*/) {} // each later frame the stylus stays down (anywhere)
     virtual void engineAccept() {}                                  // ui_accept while focused
     // A d-pad direction while focused; true if the control used it (a Keyboard moves
     // between its keys), false to let the GUI move the focus to the next control.

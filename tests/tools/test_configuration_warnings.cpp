@@ -41,6 +41,12 @@ TEST(configuration_warnings_check_children_and_shapes)
     CHECK(warnings("Button", "{}", {"Sprite2D"}).size() == 1);
     CHECK(warnings("Button", "{}", {"Label", "Sprite2D"}).empty());
     CHECK(warnings("Button", "{}", {}, false).empty()); // an instance: its children are elsewhere
+    // A slider shows its value by a child named Grabber.
+    const auto slider = [](std::vector<std::string> names) {
+        return configurationWarnings({"HSlider", nlohmann::ordered_json::object(), {}, true, std::move(names)},
+                                     [](const std::string &t, const std::string &b) { return t == b || b == "Slider"; });
+    };
+    CHECK(slider({"Track"}).size() == 1 && slider({"Track", "Grabber"}).empty());
     CHECK(warnings("Area2D", R"({ "shape": "Polygon", "polygon": [[0, 0], [8, 0]] })").size() == 1);
     CHECK(warnings("Area2D", R"({ "shape": "Polygon", "polygon": [[0, 0], [8, 0], [8, 8]] })").empty());
     CHECK(warnings("Area2D", "{}").empty()); // a circle by default
