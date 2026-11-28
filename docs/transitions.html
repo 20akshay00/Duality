@@ -257,6 +257,8 @@ tree().changeScene("credits", Transition::fade(20, Fade::White));
 tree().changeScene("catcher", Transition::iris(24, play-&gt;globalPosition())); <span class="c">// closes on a world point</span>
 tree().changeScene("catcher", Transition::wipe(20, Direction::Left));
 tree().changeScene("catcher", Transition::mosaic(30));           <span class="c">// pixelate, then fade</span>
+tree().changeScene("shop", Transition::slide(20, Side::Right));  <span class="c">// the old picture out to the left, the new in from the right</span>
+app::stage().swapScreens(Transition::slide(24));                 <span class="c">// across the hinge: each scene to the other screen</span>
 
 Transition::fade(20).in(10).keepMusic()                          <span class="c">// options: a shorter "in", music not faded</span>
 tree().transitioning()                                           <span class="c">// from the request to the end of "in"</span></pre>
@@ -270,6 +272,26 @@ screen::setMosaic(Engine::Sub, 4);     <span class="c">// 1 = off</span></pre>
 <p>These belong to the current scene and reset when it changes. A tween can animate them through
 <code>tweenMethod</code> (section 8). Catcher's game over
 would call <code>screen::dim(Engine::Main, 10)</code>, which leaves "GAME OVER" bright over a darkened playfield.</p>
+<h3>Slides (added 2026-11-28)</h3>
+<p>A slide moves the whole picture. It costs no uploads and no captured frames: while it runs, the renderer
+draws each engine's sprites and image layers shifted (<code>ScreenLayout::shiftX / shiftY</code>), the text layer
+(BG1) moves with its scroll registers, and windows 0 and 1 hide the strip the picture uncovers, which shows the
+backdrop. That mask only hides: unlike an iris's, it leaves the colour effect and alpha blending on outside it
+(<code>WINOUT</code> bit 5). Across the hinge (<code>Transition::slide(frames)</code>, for
+<code>swapScreens</code> and <code>moveScene</code>), the top screen's picture moves down and the bottom's up; the
+engines trade screens while both are hidden, and each picture comes in from the hinge side of its new screen, so
+the scenes appear to cross. Both scenes keep running throughout. A continuous slide, with one picture on both
+screens at once, would need display capture (only the main engine's picture can be captured, frozen while it
+moves); not built.</p>
+<h3>Translucency (added 2026-11-28)</h3>
+<p><code>opacity</code> (0..16) on Sprite2D, AnimatedSprite2D, Background2D and TileMapLayer uses alpha blending
+(<code>BLDALPHA</code>): a translucent sprite is semi-transparent in OAM (attr0 mode 1), a translucent image layer
+is a first target, and everything but the debug text and the backdrop is a second target. The hardware has one
+level per engine, so everything translucent on a screen shares one: the frontmost translucent sprite's, else the
+front layer's; the resource monitor counts the others ("Drawn at another opacity"). One colour-effect mode per
+engine: while a dim or brighten is on, translucent layers draw opaque, but translucent sprites still blend (the
+hardware blends them in any mode). An iris or wipe turns translucency off outside its mask while it runs.
+Opacity 0 isn't drawn at all; Labels have no opacity (they share one layer per screen).</p>
 
 <h2 id="own">7. Who owns what</h2>
 <div class="tbl-wrap">

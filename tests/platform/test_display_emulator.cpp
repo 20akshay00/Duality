@@ -224,3 +224,33 @@ TEST(soft_bg0_is_in_front_of_bg1)
     e.setBackdrop(Engine::Sub, BLUE); // = entry 0 of background palette 0
     CHECK(draw(e, DisplayState{}).atBottom(0, 0) == blue);
 }
+
+// Alpha blending (BLDALPHA): a translucent sprite mixes with what's under it,
+// min(31, (A * EVA + B * EVB) / 16) per channel, EVB = 16 - EVA.
+TEST(soft_translucent_sprite_blends_with_what_is_under_it)
+{
+    DisplayEmulator e = makeEngine();
+    auto t = texture(16, 16, 1); // red
+    const TileHandle tiles = e.upload(Engine::Main, t.data(), 16, 16, SpriteFormat::Bpp8);
+    DisplayState d;
+    d[Engine::Main].sprites[0] = sprite(10, 10, 16, 16, tiles);
+    d[Engine::Main].sprites[0].translucent = true;
+    d[Engine::Main].sprites[1] = sprite(100, 10, 16, 16, tiles); // opaque
+    d[Engine::Main].spriteCount = 2;
+    d[Engine::Main].effects.alpha = 8;
+    Frame f = draw(e, d);
+    // Red (31, 0, 0) over the grey backdrop (8, 8, 8) at 8/16.
+    const uint32_t mixed = DisplayEmulator::toArgb(uint16_t(((31 * 8 + 8 * 8) >> 4) | ((8 * 8 >> 4) << 5) |
+                                                            ((8 * 8 >> 4) << 10)));
+    CHECK(f.at(10, 10) == mixed);
+    CHECK(f.at(100, 10) == red); // the opaque one isn't blended
+
+    // A darken on the backdrop: the translucent sprite still blends (with the undarkened
+    // backdrop), and the darken applies where it doesn't cover.
+    d[Engine::Main].effects.effect = ColorEffect::Darken;
+    d[Engine::Main].effects.targets = fx_target::BACKDROP;
+    d[Engine::Main].effects.level = 16;
+    f = draw(e, d);
+    CHECK(f.at(10, 10) == mixed);
+    CHECK(f.at(50, 50) == DisplayEmulator::toArgb(0));
+}

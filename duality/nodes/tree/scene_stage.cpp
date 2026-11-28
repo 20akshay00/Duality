@@ -196,12 +196,24 @@ void SceneStage::applyFrees()
 
 void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplayState &display)
 {
+    display.mainOnBottom = mainOnBottom_; // first: a slide across the hinge depends on it
     renderer.beginFrame();
     Screens drawn = Screens::None;
     for (const SceneTree &t : trees_)
         if (const Node *root = t.root())
         {
-            renderer.build(*root, t.layoutFor(base), display, t.drawnScreens());
+            // Drawn where a slide (the scene's own, the stage's) has moved it.
+            ScreenLayout layout = t.layoutFor(base);
+            const TransitionPlayer &stageTransition = transition_;
+            for (int e = 0; e < ENGINE_COUNT; e++)
+                for (const TransitionPlayer *player : {&t.transition(), &stageTransition})
+                {
+                    int dx, dy;
+                    player->slideShift(Engine(e), mainOnBottom_, dx, dy);
+                    layout.shiftX[e] += dx;
+                    layout.shiftY[e] += dy;
+                }
+            renderer.build(*root, layout, display, t.drawnScreens());
             drawn = drawn | t.drawnScreens();
         }
     for (int e = 0; e < ENGINE_COUNT; e++)
@@ -210,7 +222,6 @@ void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplaySta
     for (SceneTree &t : trees_)
         t.applyTransition(display, t.layoutFor(base)); // over the scenes' own effects
     transition_.apply(display, base);                 // a move's or swap's, over both
-    display.mainOnBottom = mainOnBottom_;
 }
 
 void SceneStage::applyChanges()

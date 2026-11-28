@@ -103,6 +103,28 @@ void Renderer::clear(Engine screen, const ScreenLayout &layout, DisplayState &ou
     finishScreen(screen, layout, out);
 }
 
+// The screen's alpha level: the frontmost translucent sprite's, else the front layer's, else the
+// back's (sprites are in front of the layers but for those behind one). A translucent layer joins
+// alphaTargets; one at another level than the screen's counts as a mismatch.
+void Renderer::setAlpha(Engine screen, ScreenEffects &effects)
+{
+    const int s = int(screen);
+    int level = spriteAlpha_[s];
+    effects.alphaTargets = 0;
+    for (ImageLayer layer : {ImageLayer::Front, ImageLayer::Back})
+    {
+        const int l = int(layer), opacity = layerOpacity_[s][l];
+        if (!layerUsed_[s][l] || opacity >= 16)
+            continue;
+        effects.alphaTargets |= uint8_t(fx_target::BG2 << l);
+        if (level < 0)
+            level = opacity;
+        else if (opacity != level)
+            stats_.alphaMismatches[s]++;
+    }
+    effects.alpha = uint8_t(level < 0 ? 16 : level);
+}
+
 void Renderer::finishScreen(Engine screen, const ScreenLayout &layout, DisplayState &out)
 {
     const uint32_t imageStart = platform::ticks();
@@ -111,6 +133,7 @@ void Renderer::finishScreen(Engine screen, const ScreenLayout &layout, DisplaySt
     buildScreen(screen, layout, out[screen]);
     out[screen][BgLayer::Labels] = BgMap{};
     out[screen].effects = screen::effects(screen);
+    setAlpha(screen, out[screen].effects);
     // Debug text is on the bottom screen.
     out[screen][BgLayer::Debug] = screen == Engine::Sub ? debug_text::map() : BgMap{};
 }
@@ -126,8 +149,8 @@ int ySortY(const Node &n)
 
 void Renderer::shiftFor(int s, Vector2 factor, const ScreenLayout &layout, int &x, int &y) const
 {
-    x = (scroll_[s].x * factor.x).roundToInt();
-    y = layout.worldTop[s] + (scroll_[s].y * factor.y).roundToInt();
+    x = (scroll_[s].x * factor.x).roundToInt() - layout.shiftX[s]; // a slide moves the picture
+    y = layout.worldTop[s] + (scroll_[s].y * factor.y).roundToInt() - layout.shiftY[s];
 }
 
 void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
@@ -178,10 +201,10 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
         }
     }
     // Sprites: Sprite2D, and the GUI nodes drawn from a texture's frames (TextureButton, TextureProgressBar).
-    auto addSprite = [&](const Node2D &n, const Texture *texture, int frame, Screens screens) {
-        if (!n.isVisibleInTree() || !texture || count_ >= MAX_COLLECTED)
+    auto addSprite = [&](const Node2D &n, const Texture *texture, int frame, Screens screens, int opacity) {
+        if (!n.isVisibleInTree() || !texture || count_ >= MAX_COLLECTED || opacity <= 0)
             return;
-        CollectedSprite item{&n, texture, frame, screens, 0, z, factor, false, {}};
+        CollectedSprite item{&n, texture, frame, screens, 0, z, factor, false, {}, uint8_t(std::min(opacity, 16))};
         const Transform2D &global = n.globalTransform();
         item.affine = !global.isTranslation();
         bool drawable = !item.affine || hardwareMatrix(global, item.matrix);
@@ -195,12 +218,12 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
     {
         const Texture *t = sprite->texture();
         addSprite(*sprite, t, t && sprite->frame >= 0 && sprite->frame < t->frameCount() ? sprite->frame : 0,
-                  sprite->screens());
+                  sprite->screens(), sprite->opacity);
     }
     else if (const TextureButton *button = node.as<TextureButton>())
-        addSprite(*button, button->texture(), button->shownFrame(), button->screens());
+        addSprite(*button, button->texture(), button->shownFrame(), button->screens(), 16);
     else if (const TextureProgressBar *bar = node.as<TextureProgressBar>())
-        addSprite(*bar, bar->texture(), bar->shownFrame(), bar->screens());
+        addSprite(*bar, bar->texture(), bar->shownFrame(), bar->screens(), 16);
 
     const Node2D *n2 = node.as<Node2D>();
     if (!n2 || !n2->ySortEnabled)
@@ -231,6 +254,7 @@ void Renderer::buildScreen(Engine screen, const ScreenLayout &layout, ScreenStat
     int s = int(screen);
     out.spriteCount = 0;
     out.matrixCount = 0;
+    spriteAlpha_[s] = -1;
 
     for (int i = 0; i < count_; i++)
     {
@@ -311,6 +335,14 @@ void Renderer::buildScreen(Engine screen, const ScreenLayout &layout, ScreenStat
         e.palette = uint8_t(item.texture->paletteSlot(screen));
         e.tiles = tiles;
         e.priority = priority;
+        e.translucent = item.opacity < 16;
+        if (e.translucent)
+        {
+            if (spriteAlpha_[s] < 0)
+                spriteAlpha_[s] = item.opacity; // front to back: the frontmost sets the screen's level
+            else if (item.opacity != spriteAlpha_[s])
+                stats_.alphaMismatches[s]++;
+        }
     }
 
     if (ownerRecord_)
@@ -407,6 +439,8 @@ void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenStat
             tiles = nullptr;
         const Texture *t = keyboard ? nullptr : shown ? shown->texture() : tiles ? &tiles->map()->tileSet().image() : nullptr;
         layerUsed_[s][layer] = t || keyboard;
+        layerOpacity_[s][layer] = keyboard ? 16 : shown ? std::clamp(shown->opacity, 0, 16)
+                                             : tiles ? std::clamp(tiles->opacity, 0, 16) : 16;
         layerZ_[s][layer] = shownZ;
         const int ox = t || keyboard ? -ix : 0, oy = t || keyboard ? -iy : 0;
         const int col0 = ox >> 3, row0 = oy >> 3;

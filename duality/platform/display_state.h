@@ -106,6 +106,8 @@ struct OamEntry
     uint8_t palette = 0;            // 0-15: which palette of the format's 16 (see SpriteFormat)
     TileHandle tiles;               // the frame shown: its first block
     uint8_t priority = 1;           // 1: in front of both image layers; 2: between them; 3: behind both
+    bool translucent = false;       // semi-transparent (OAM mode 1): blends with what's under it at the
+                                    // screen's alpha (ScreenEffects), whatever the colour effect
 };
 
 // Engine -> texture mapping, fx8 raw (256 = 1.0): for a screen pixel at offset
@@ -209,7 +211,13 @@ struct ImageLayerState
 //               (MASTER_BRIGHT, on 6-bit intensities).
 //   effect      the colour effect, on the layers in `targets` only: brighten
 //               I + (31 - I) * level / 16, or darken I - I * level / 16 (BLDCNT,
-//               BLDY). One per screen. Alpha blending: later.
+//               BLDY). One per screen.
+//   alpha       alpha blending (BLDCNT mode 1, BLDALPHA): a pixel of a layer in
+//               `alphaTargets`, or of a translucent sprite, is mixed with the pixel
+//               under it (any layer but the debug text, or the backdrop):
+//               min(31, (A * alpha + B * (16 - alpha)) / 16). One level per screen,
+//               shared by everything translucent on it. While a brighten / darken
+//               effect is on, the layers draw opaque; translucent sprites still blend.
 //   mosaic      block size 1..16 on BG1-3 and sprites (MOSAIC); 1 = off. The
 //               debug text (BG0) never takes part.
 enum class ColorEffect : uint8_t
@@ -261,10 +269,19 @@ struct ScreenEffects
     uint8_t targets = 0; // fx_target bits
     uint8_t level = 0;   // 0..16
     uint8_t mosaic = 1;  // 1..16
+    uint8_t alphaTargets = 0; // fx_target bits: the image layers (BG2, BG3) drawn translucent
+    uint8_t alpha = 16;       // 0..16: how much of a translucent pixel shows (16: opaque)
+    // A slide (Transition::slide) moved the picture by (slideX, slideY) pixels. The renderer
+    // has moved the sprites and image layers already (ScreenLayout::shiftX / shiftY); the
+    // platform moves the text layer (BG1) with its scroll registers. The debug text stays.
+    int16_t slideX = 0, slideY = 0;
     // With a mask: inside its spans no layer shows and the colour effect applies
     // (the transition sets it: the backdrop to black or white); outside, every layer
     // shows and no colour effect does.
     const WindowMask *mask = nullptr;
+    // The mask only hides (a slide's uncovered strip): outside it, the colour effect and
+    // alpha blending still apply (WINOUT's effect bit).
+    bool maskKeepsEffects = false;
     bool operator==(const ScreenEffects &) const = default;
 };
 
@@ -306,4 +323,7 @@ struct ScreenLayout
     int width = 256;
     int height = 192;
     int worldTop[ENGINE_COUNT] = {0, 192 + 64}; // world y of each screen's top edge (64 px gap)
+    // Drawing only (a slide, transition.h): each engine's sprites and image layers moved by this
+    // many pixels. Input, cameras and labels' placement ignore it.
+    int shiftX[ENGINE_COUNT] = {}, shiftY[ENGINE_COUNT] = {};
 };

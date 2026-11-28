@@ -353,8 +353,10 @@ docs/scenes.html, section 5, "Scripts".
   project and scene, never in the game); the inspector hides `screens` on its nodes. **A start
   scene per screen:** project.json's optional `startSceneOther` (`START_SCENE_OTHER`, set in
   Project settings), a one-screen scene loaded on the screen `startScene` leaves free;
-  F6 (this scene) starts the scene alone. Not yet: a slide across the screens (display
-  capture). A Keyboard draws with its scene's engine (a Dual scene's: the sub engine), so it
+  F6 (this scene) starts the scene alone. **Slides** (2026-11-28): `Transition::slide(frames)`
+  across the hinge for moves and swaps, `slide(frames, side)` for scene changes; the renderer draws
+  shifted, BG1 scrolls, a mask that only hides covers the uncovered strip (docs/transitions.html,
+  section 6). A continuous slide by display capture isn't built. A Keyboard draws with its scene's engine (a Dual scene's: the sub engine), so it
   follows its scene; on the top screen it shows but can't be tapped.
 
 ## Memory
@@ -2070,7 +2072,7 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
 | Video 2D | Affine backgrounds: rotate / scale a layer (`bgRotate`, `bgSetScale`) | No | Later: rotation and scale on `Background2D` (mode-7-like effects) |
 | Video 2D | Large maps: scrolling past 512x512 by streaming the map | No | Later, with `Camera2D` and a `TileMap` node |
 | Video 2D | Brightness, colour effects, windows, mosaic, HBlank DMA | Done (phase 8) | — |
-| Video 2D | Alpha blending of sprites and layers (`BLDALPHA`, `SpriteMode_Blended`) | No | Later: translucent sprites and layers (shares the colour-effect unit) |
+| Video 2D | Alpha blending of sprites and layers (`BLDALPHA`, `SpriteMode_Blended`) | Built 2026-11-28: `opacity` on Sprite2D, Background2D, TileMapLayer | One level per screen (the frontmost's); layers opaque while a dim is on; Labels not translucent (docs/transitions.html, section 6) |
 | Video 2D | Object window (sprite-shaped window: spotlights, masks) | No | Later |
 | Video 3D | The 3D engine (main screen; 2048 triangles / frame; lights, fog, toon, outlines) | No | Later, its own phase: e.g. a 3D layer behind 2D, or GL2D for more than 128 sprites |
 | Video 3D | Video capture, render to texture, motion blur, dual-screen 3D at 30 fps | No | With the 3D phase, if ever |

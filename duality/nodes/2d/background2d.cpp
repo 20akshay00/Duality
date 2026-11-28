@@ -7,7 +7,8 @@
 DL_TYPE(Background2D,
         DL_ACCESSOR(texture, texture, setTexture),
         DL_ACCESSOR(screens, screens, setScreens),
-        DL_FIELD(layer));
+        DL_FIELD(layer),
+        DL_FIELD(opacity));
 
 void Background2D::setTexture(Texture *texture)
 {

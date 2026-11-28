@@ -30,4 +30,8 @@ void iris(int centreX, int centreY, int closed, Engine engine, const ScreenLayou
 // across both screens and the gap.
 void wipe(Side from, int closed, Engine engine, const ScreenLayout &layout, WindowMask &out);
 
+// What a picture moved by (dx, dy) pixels uncovers: the lines above or below it, the
+// columns left or right of it (a slide).
+void uncovered(int dx, int dy, int lines, WindowMask &out);
+
 } // namespace window_mask

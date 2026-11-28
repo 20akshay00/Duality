@@ -33,6 +33,11 @@ class Sprite2D : public Node2D
 public:
     /// Which of the texture's frames is shown (0: the first; out of range: the first).
     int frame = 0; // which of the texture's frames is shown (out of range: frame 0)
+    /// How opaque it is: 16 opaque, 8 half see-through, 0 invisible. Drawn with the hardware's alpha
+    /// blending, which has one level per screen: everything translucent on a screen shares the level of the
+    /// frontmost (the resource monitor counts the others).
+    /// @range 0 16
+    int opacity = 16;
 
     Sprite2D() = default;
     explicit Sprite2D(Texture *texture, Screens screens = Screens::Top)

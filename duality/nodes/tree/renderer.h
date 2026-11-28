@@ -71,6 +71,8 @@ struct RenderStats
     int labelsRedrawn = 0;            // labels whose strips were redrawn this frame
     int textMicros = 0;               // time spent on labels this frame (layout, drawing, maps)
     int hiddenBackgrounds[ENGINE_COUNT] = {}; // overlapping the screen, but another took their layer
+    int alphaMismatches[ENGINE_COUNT] = {};  // translucent sprites and layers drawn at another's opacity
+                                              // (one alpha level per screen: the frontmost's)
     int imageMicros = 0;              // time spent on image-layer windows this frame
 };
 
@@ -110,6 +112,7 @@ private:
         Vector2 factor;      // how much a camera's scroll moves it: 1, 0 (CanvasLayer), a Parallax2D's scale
         bool affine;         // needs a matrix (rotated, scaled or flipped)
         AffineMatrix matrix; // screen -> texture, if affine
+        uint8_t opacity;     // 1..16 (16: opaque; 0 isn't collected)
     };
 
     void collect(const Node &node, int parentZ, Vector2 factor);
@@ -161,6 +164,9 @@ private:
     // Per screen: the z of what each image layer shows, and whether it shows anything.
     int layerZ_[ENGINE_COUNT][IMAGE_LAYERS];
     bool layerUsed_[ENGINE_COUNT][IMAGE_LAYERS];
+    int layerOpacity_[ENGINE_COUNT][IMAGE_LAYERS] = {}; // what it shows: 0..16 (16: opaque)
+    int spriteAlpha_[ENGINE_COUNT] = {-1, -1};         // the frontmost translucent sprite's opacity; -1: none
+    void setAlpha(Engine engine, ScreenEffects &effects); // the screen's alpha level and translucent layers
     // Children of y-sorted nodes, being walked (a stack of slices).
     static constexpr int MAX_YSORT = 512;
     const Node *ySorted_[MAX_YSORT];

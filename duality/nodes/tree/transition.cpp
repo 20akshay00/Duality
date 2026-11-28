@@ -34,6 +34,20 @@ Transition Transition::wipe(int frames, Side from, Fade to)
     return t;
 }
 
+Transition Transition::slide(int frames, Side from)
+{
+    Transition t = make(Kind::Slide, frames, Fade::Black);
+    t.from = from;
+    return t;
+}
+
+Transition Transition::slide(int frames)
+{
+    Transition t = make(Kind::Slide, frames, Fade::Black);
+    t.acrossHinge = true;
+    return t;
+}
+
 Transition Transition::in(int frames) const
 {
     DL_ASSERT(frames >= 0 && frames <= MAX_FRAMES, "Transition::in: %d frames (0..%d)", frames, MAX_FRAMES);
@@ -97,7 +111,7 @@ int TransitionPlayer::closed() const
 
 void TransitionPlayer::apply(ScreenEffects &e) const
 {
-    if (!active())
+    if (!active() || t_.kind == Transition::Kind::Slide)
         return;
     const int c = closed();
     int level = 0; // towards black or white, 0..16
@@ -121,6 +135,25 @@ void TransitionPlayer::apply(DisplayState &display, const ScreenLayout &layout, 
     for (int s = 0; s < ENGINE_COUNT; s++)
         if (includes(screens, Engine(s)))
             apply(display.screens[s].effects);
+    if (active() && t_.kind == Transition::Kind::Slide)
+    {
+        buffer_ ^= 1;
+        for (int s = 0; s < ENGINE_COUNT; s++)
+        {
+            int dx, dy;
+            slideShift(Engine(s), display.mainOnBottom, dx, dy);
+            ScreenEffects &e = display.screens[s].effects;
+            if (!includes(screens, Engine(s)) || (dx == 0 && dy == 0))
+                continue;
+            e.slideX = int16_t(e.slideX + dx); // with another slide's (the stage's and a scene's)
+            e.slideY = int16_t(e.slideY + dy);
+            WindowMask &table = tables_[buffer_][s];
+            window_mask::uncovered(e.slideX, e.slideY, layout.height, table);
+            e.mask = &table;
+            e.maskKeepsEffects = true;
+        }
+        return;
+    }
     if (!active() || (t_.kind != Transition::Kind::Iris && t_.kind != Transition::Kind::Wipe))
         return;
     buffer_ ^= 1;
@@ -138,5 +171,31 @@ void TransitionPlayer::apply(DisplayState &display, const ScreenLayout &layout, 
         e.effect = t_.to == Fade::Black ? ColorEffect::Darken : ColorEffect::Brighten; // the backdrop, inside
         e.targets = fx_target::BACKDROP;
         e.level = MAX_EFFECT_LEVEL;
+    }
+}
+
+void TransitionPlayer::slideShift(Engine engine, bool mainOnBottom, int &dx, int &dy) const
+{
+    dx = dy = 0;
+    if (!active() || t_.kind != Transition::Kind::Slide)
+        return;
+    const int c = closed(), across = c * 256 / CLOSED, down = c * 192 / CLOSED; // screen sizes
+    if (t_.acrossHinge)
+    {
+        // Out: the top screen's picture moves down, the bottom's up, towards the hinge. In (after
+        // the swap): each comes in from the hinge side, the top's from below, the bottom's from
+        // above. Both are "+ on the top screen".
+        const bool onTop = (engine == Engine::Main) != mainOnBottom;
+        dy = onTop ? down : -down;
+        return;
+    }
+    // Out: away from `from`; in: from it.
+    const int sign = phase_ == Phase::Out ? 1 : -1;
+    switch (t_.from)
+    {
+    case Side::Left: dx = sign * across; break;
+    case Side::Right: dx = -sign * across; break;
+    case Side::Top: dy = sign * down; break;
+    case Side::Bottom: dy = -sign * down; break;
     }
 }

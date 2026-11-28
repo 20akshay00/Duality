@@ -220,3 +220,52 @@ TEST(scene_tree_cut_wins_and_keep_music)
     CHECK(tree.currentScene() == &sceneA.data && tree.transition().phase() == Phase::In);
     audio::stopMusic();
 }
+
+// A slide moves the picture: out away from its side, in from it; across the hinge, each
+// screen's picture towards the other screen (+y on the top screen) and back in from it.
+TEST(transition_slide_shifts_the_picture)
+{
+    TransitionPlayer p;
+    int dx, dy;
+    p.slideShift(Engine::Main, false, dx, dy);
+    CHECK(dx == 0 && dy == 0); // idle
+
+    CHECK(p.start(Transition::slide(4, Side::Left)));
+    p.step();
+    p.step();
+    p.slideShift(Engine::Main, false, dx, dy);
+    CHECK(dx == 128 && dy == 0); // half way out, to the right
+    p.step();
+    p.step();
+    p.beginIn();
+    p.slideShift(Engine::Main, false, dx, dy);
+    CHECK(dx == -256); // the new picture starts beyond the left edge
+    p.step();
+    p.step();
+    p.slideShift(Engine::Main, false, dx, dy);
+    CHECK(dx == -128);
+
+    TransitionPlayer h;
+    CHECK(h.start(Transition::slide(2)));
+    h.step();
+    h.slideShift(Engine::Main, false, dx, dy); // the main engine on top: down
+    CHECK(dx == 0 && dy == 96);
+    h.slideShift(Engine::Sub, false, dx, dy); // the sub engine on the bottom: up
+    CHECK(dy == -96);
+    h.step();
+    h.beginIn(); // swapped: the main engine on the bottom comes in from above
+    h.slideShift(Engine::Main, true, dx, dy);
+    CHECK(dy == -192);
+    h.slideShift(Engine::Sub, true, dx, dy);
+    CHECK(dy == 192);
+
+    // The effects: the shift, and a mask over what it uncovers that keeps effects outside.
+    DisplayState display;
+    display.mainOnBottom = true; // swapped: the sub engine on top
+    ScreenLayout layout;
+    h.step(); // half way in
+    h.apply(display, layout);
+    const ScreenEffects &e = display[Engine::Sub].effects;
+    CHECK(e.slideY == 96 && e.mask && e.maskKeepsEffects);
+    CHECK(e.mask->lines[95] != 0 && e.mask->lines[96] == 0); // lines 0..95 uncovered
+}

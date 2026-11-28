@@ -129,11 +129,12 @@ void DisplayEmulator::renderScreen(const ScreenState &state, const ScreenMemory 
 {
     // 1. Backdrop.
     const uint32_t backdrop = toArgb(memory.bgPalette[0]);
-    static uint8_t source[WIDTH * HEIGHT];
+    static uint8_t source[WIDTH * HEIGHT], underSource[WIDTH * HEIGHT];
+    static uint32_t under[WIDTH * HEIGHT];
     for (int i = 0; i < WIDTH * HEIGHT; i++)
     {
-        out[i] = backdrop;
-        source[i] = fx_target::BACKDROP;
+        out[i] = under[i] = backdrop;
+        source[i] = underSource[i] = fx_target::BACKDROP;
     }
     const int mosaic = std::clamp(int(state.effects.mosaic), 1, MAX_MOSAIC);
 
@@ -146,10 +147,16 @@ void DisplayEmulator::renderScreen(const ScreenState &state, const ScreenMemory 
     {
         for (int layer = IMAGE_LAYERS - 1; layer >= 0; layer--) // BG3, BG2
             if (IMAGE_PRIORITY[layer] == priority)
-                drawImage(state.images[layer], memory, layer, {out, source, mosaic});
+                drawImage(state.images[layer], memory, layer, {out, source, mosaic, under, underSource});
         for (int layer = BG_LAYERS - 1; layer >= 0; layer--) // BG1, BG0 (the debug text: no mosaic)
             if (BG_PRIORITY[layer] == priority)
-                drawBg(state.bg[layer], memory, layer, {out, source, layer == int(BgLayer::Debug) ? 1 : mosaic});
+            {
+                // The text layer follows a slide (its scroll registers); the debug text stays.
+                const bool labels = layer == int(BgLayer::Labels);
+                drawBg(state.bg[layer], memory, layer,
+                       {out, source, layer == int(BgLayer::Debug) ? 1 : mosaic, under, underSource},
+                       labels ? state.effects.slideX : 0, labels ? state.effects.slideY : 0);
+            }
         {
             // Front to back: sprite 0 is on top, so each pixel keeps the first
             // sprite that covers it.
@@ -161,7 +168,7 @@ void DisplayEmulator::renderScreen(const ScreenState &state, const ScreenMemory 
                     continue;
                 const AffineMatrix *m =
                     e.matrix >= 0 && e.matrix < state.matrixCount ? &state.matrices[e.matrix] : nullptr;
-                drawSprite(e, m, memory, {out, source, mosaic}, covered);
+                drawSprite(e, m, memory, {out, source, mosaic, under, underSource}, covered);
             }
         }
     }
@@ -181,13 +188,19 @@ void DisplayEmulator::renderScreen(const ScreenState &state, const ScreenMemory 
         }
 
     // 4. Colour effect and master brightness.
-    applyEffects(state.effects, source, out);
+    applyEffects(state.effects, source, out, under, underSource);
 }
 
-void DisplayEmulator::applyEffects(const ScreenEffects &e, const uint8_t *source, uint32_t *out)
+void DisplayEmulator::applyEffects(const ScreenEffects &e, const uint8_t *source, uint32_t *out, const uint32_t *under,
+                                   const uint8_t *underSource)
 {
     const bool colorEffect = e.effect != ColorEffect::None && e.targets != 0 && e.level > 0;
-    if (!colorEffect && e.brightness == 0)
+    const bool alphaLayers = e.effect == ColorEffect::None && e.alphaTargets != 0; // one mode per engine
+    const int eva = std::min(int(e.alpha), 16), evb = 16 - eva;
+    constexpr uint8_t SECOND = fx_target::BG1 | fx_target::BG2 | fx_target::BG3 | fx_target::OBJ | fx_target::BACKDROP;
+    const bool translucentSprites = // they blend whatever the rest
+        std::any_of(source, source + WIDTH * HEIGHT, [](uint8_t s) { return (s & TRANSLUCENT) != 0; });
+    if (!colorEffect && !alphaLayers && !translucentSprites && e.brightness == 0)
         return;
     const int level = std::min(int(e.level), MAX_EFFECT_LEVEL);
     const int bright = std::clamp(int(e.brightness), -MAX_BRIGHTNESS, MAX_BRIGHTNESS);
@@ -195,8 +208,20 @@ void DisplayEmulator::applyEffects(const ScreenEffects &e, const uint8_t *source
     {
         // Back to 5-bit channels (toArgb repeats the top bits, so >> 3 is exact).
         int c[3] = {int(out[i] >> 19) & 31, int(out[i] >> 11) & 31, int(out[i] >> 3) & 31};
-        const bool effectHere = !e.mask || (source[i] & INSIDE_MASK); // with a mask: inside it only
-        if (colorEffect && effectHere && (e.targets & source[i]))
+        // With a mask: inside it only (unless it only hides).
+        const bool effectHere = !e.mask || e.maskKeepsEffects || (source[i] & INSIDE_MASK);
+        const uint8_t layer = source[i] & 0x3F, below = underSource[i] & 0x3F;
+        // Alpha: a translucent sprite (any mode), or a translucent layer (alpha mode), over a
+        // second target: min(31, (A * EVA + B * EVB) / 16). It replaces the brighten / darken.
+        const bool blend = effectHere && (below & SECOND) &&
+                           ((source[i] & TRANSLUCENT) || (alphaLayers && (layer & e.alphaTargets)));
+        if (blend)
+        {
+            const int b[3] = {int(under[i] >> 19) & 31, int(under[i] >> 11) & 31, int(under[i] >> 3) & 31};
+            for (int k = 0; k < 3; k++)
+                c[k] = std::min(31, (c[k] * eva + b[k] * evb) >> 4);
+        }
+        else if (colorEffect && effectHere && (e.targets & layer))
             for (int &v : c) // BLDY: I + (31 - I) * EVY / 16, or I - I * EVY / 16
                 v = e.effect == ColorEffect::Brighten ? v + (((31 - v) * level) >> 4) : v - ((v * level) >> 4);
         if (bright == 0)
@@ -216,16 +241,20 @@ void DisplayEmulator::applyEffects(const ScreenEffects &e, const uint8_t *source
     }
 }
 
-void DisplayEmulator::drawBg(const BgMap &map, const ScreenMemory &memory, int layer, const RenderTarget &t) const
+void DisplayEmulator::drawBg(const BgMap &map, const ScreenMemory &memory, int layer, const RenderTarget &t,
+                             int shiftX, int shiftY) const
 {
     const uint8_t *tiles = memory.bgTiles[layer].data();
     const uint8_t bit = uint8_t(1u << layer); // fx_target::BG0 / BG1
     for (int y = 0; y < HEIGHT; y++)
     {
-        const int sy = y - y % t.mosaic; // the block's first line supplies the whole block
+        // Scrolled: the 256 x 256 map wraps; its rows past the visible 24 are blank.
+        const int sy = (y - y % t.mosaic - shiftY) & 255; // the block's first line supplies the whole block
+        if (sy >= BG_ROWS * 8)
+            continue;
         for (int x = 0; x < WIDTH; x++)
         {
-            const int sx = x - x % t.mosaic;
+            const int sx = (x - x % t.mosaic - shiftX) & 255;
             const uint16_t entry = map.cells[sy / 8][sx / 8];
             const uint8_t *tile = tiles + (entry & 0x3FF) * BG_TILE_BYTES;
             const int tx = entry & (1 << 10) ? 7 - sx % 8 : sx % 8, ty = entry & (1 << 11) ? 7 - sy % 8 : sy % 8;
@@ -233,8 +262,7 @@ void DisplayEmulator::drawBg(const BgMap &map, const ScreenMemory &memory, int l
             const int index = tx & 1 ? pair >> 4 : pair & 15;
             if (index == 0) // 0: transparent
                 continue;
-            t.out[y * WIDTH + x] = toArgb(memory.bgPalette[(entry >> 12) * 16 + index]);
-            t.source[y * WIDTH + x] = bit;
+            t.write(y * WIDTH + x, toArgb(memory.bgPalette[(entry >> 12) * 16 + index]), bit);
         }
     }
 }
@@ -260,8 +288,7 @@ void DisplayEmulator::drawImage(const ImageLayerState &layer, const ScreenMemory
             const int pixel = memory.imageTiles[size_t(tile) * IMAGE_TILE_BYTES + size_t(ty * 8 + tx)];
             if (pixel == 0) // 0: transparent
                 continue;
-            t.out[y * WIDTH + x] = toArgb(memory.bgExtPalette[entry >> 12][pixel]);
-            t.source[y * WIDTH + x] = bit;
+            t.write(y * WIDTH + x, toArgb(memory.bgExtPalette[entry >> 12][pixel]), bit);
         }
 }
 
@@ -318,8 +345,8 @@ void DisplayEmulator::drawSprite(const OamEntry &e, const AffineMatrix *m, const
                 index = tiles[tile * 64 + inTile];
             if (index == 0)
                 continue; // transparent
-            t.out[sy * WIDTH + sx] = toArgb(palette[index]);
-            t.source[sy * WIDTH + sx] = fx_target::OBJ;
+            t.write(sy * WIDTH + sx, toArgb(palette[index]),
+                    uint8_t(fx_target::OBJ | (e.translucent ? TRANSLUCENT : 0)));
             covered[sy * WIDTH + sx] = true;
         }
     }

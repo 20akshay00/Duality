@@ -6,6 +6,7 @@
 #include "duality/core/input/input.h"
 #include "duality/nodes/2d/camera2d.h"
 #include "duality/nodes/gui/button.h"
+#include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_stage.h"
 #include "duality/tools/scene_converter.h"
 #include "duality/tools/scene_writer.h"
@@ -203,5 +204,33 @@ TEST(stage_changes_both_screens_in_step)
         stage.updateTransitions();
     stage.applyChanges();
     CHECK(named(stage.tree(Engine::Main), "Level") && named(stage.tree(Engine::Sub), "Map"));
+    stage.unload();
+}
+
+// A swap with a slide across the hinge: both pictures move towards the other screen, the
+// engines trade screens while both are hidden, and come in from the hinge side.
+TEST(stage_slides_scenes_across_the_hinge)
+{
+    SceneStage stage;
+    stage.loadScene(top.data);
+    stage.loadScene(inventory.data);
+    Renderer renderer;
+    DisplayState display;
+    const ScreenLayout base;
+    stage.swapScreens(Transition::slide(2));
+    stage.updateTransitions(); // half way out
+    stage.render(renderer, base, display);
+    CHECK(display[Engine::Main].effects.slideY == 96 && display[Engine::Sub].effects.slideY == -96);
+    stage.applyChanges();
+    stage.updateTransitions(); // covered: the swap
+    stage.applyChanges();
+    CHECK(stage.mainOnBottom());
+    stage.updateTransitions(); // half way in: the main engine, now below, from above
+    stage.render(renderer, base, display);
+    CHECK(display.mainOnBottom);
+    CHECK(display[Engine::Main].effects.slideY == -96 && display[Engine::Sub].effects.slideY == 96);
+    stage.updateTransitions();
+    stage.render(renderer, base, display);
+    CHECK(!stage.transitioning() && display[Engine::Main].effects.slideY == 0 && !display[Engine::Main].effects.mask);
     stage.unload();
 }

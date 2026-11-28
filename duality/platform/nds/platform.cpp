@@ -228,12 +228,23 @@ void writeEffects(Engine screen, const ScreenEffects &e)
     const bool top = screen == Engine::Main;
     setBrightness(top ? 1 : 2, e.brightness); // 1: the main engine (the top screen), 2: the sub engine
 
+    // One mode per engine: brighten / darken (targets), else alpha blending (the translucent
+    // layers). The second targets, what a translucent pixel blends with, are always set: a
+    // translucent sprite blends in any mode. The debug text (BG0) takes no part.
     const int mode = e.effect == ColorEffect::Brighten ? BLEND_FADE_WHITE
                      : e.effect == ColorEffect::Darken ? BLEND_FADE_BLACK
+                     : e.alphaTargets                  ? BLEND_ALPHA
                                                        : BLEND_NONE;
-    const uint16_t bldcnt = uint16_t(mode == BLEND_NONE ? 0 : mode | (e.targets & 0x3F));
-    (top ? REG_BLDCNT : REG_BLDCNT_SUB) = bldcnt; // (no libnds function for these two)
+    const uint16_t first = mode == BLEND_ALPHA ? e.alphaTargets : mode == BLEND_NONE ? 0 : e.targets;
+    constexpr uint16_t SECOND = uint16_t((fx_target::BG1 | fx_target::BG2 | fx_target::BG3 | fx_target::OBJ |
+                                          fx_target::BACKDROP) << 8);
+    (top ? REG_BLDCNT : REG_BLDCNT_SUB) = uint16_t(mode | (first & 0x3F) | SECOND); // (no libnds function)
     (top ? REG_BLDY : REG_BLDY_SUB) = BLDY_EVY(e.level);
+    const int eva = e.alpha > 16 ? 16 : e.alpha;
+    (top ? REG_BLDALPHA : REG_BLDALPHA_SUB) = uint16_t(eva | (16 - eva) << 8); // EVA, EVB
+    // Outside the windows: effects off, except under a mask that only hides (a slide).
+    vu16 &winout = top ? REG_WINOUT : REG_WINOUT_SUB;
+    winout = uint16_t(e.mask && e.maskKeepsEffects ? winout | BIT(5) : winout & ~BIT(5));
 
     const unsigned m = (e.mosaic > 0 ? e.mosaic : 1) - 1u; // libnds takes size - 1, 0..15
     if (top)
@@ -479,6 +490,7 @@ void present(const DisplayState &state)
                    e.format == SpriteFormat::Bpp4 ? SpriteColorFormat_16Color : SpriteColorFormat_256Color,
                    spriteGfxFor(screen) + e.tiles.value * SPRITE_BLOCK_BYTES, e.matrix, e.doubleSize, false,
                    false, false, true); // mosaic on: the MOSAIC register's size decides (writeEffects)
+            oamSetBlendMode(oam, i, e.translucent ? SpriteMode_Blended : SpriteMode_Normal);
         }
 
         // Hide the rest. (Careful: oamClear's count 0 means "all", not "none".)
@@ -502,6 +514,9 @@ void present(const DisplayState &state)
         {
             const ImageLayerState &image = state.screens[s].images[layer];
             bgSetScroll(imageIds[s][layer], image.scrollX, image.scrollY); // written by bgUpdate, in VBlank
+            if (layer == 0) // the text layer follows a slide (the renderer moved the rest)
+                bgSetScroll(bgIds[s][int(BgLayer::Labels)], -state.screens[s].effects.slideX,
+                            -state.screens[s].effects.slideY);
             imageChanged[s][layer] = image.version != shownImageVersions[s][layer];
             if (!imageChanged[s][layer])
                 continue;

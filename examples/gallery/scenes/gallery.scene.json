@@ -32,7 +32,7 @@
     { "name": "Crosshair", "type": "Sprite2D", "parent": ".",
       "props": { "texture": "ui/crosshair", "position": [184, 52] } },
     { "name": "Enemy", "type": "Sprite2D", "parent": ".",
-      "props": { "texture": "radar/enemy", "position": [228, 52] } },
+      "props": { "texture": "radar/enemy", "position": [228, 52], "opacity": 8 } },
 
     { "name": "L1", "type": "Label", "parent": ".",
       "props": { "text": "robot", "font": "ark10", "align": "Center", "position": [36, 74] } },
@@ -43,7 +43,7 @@
     { "name": "L4", "type": "Label", "parent": ".",
       "props": { "text": "cross", "font": "ark10", "align": "Center", "position": [184, 74] } },
     { "name": "L5", "type": "Label", "parent": ".",
-      "props": { "text": "enemy", "font": "ark10", "align": "Center", "position": [228, 74] } },
+      "props": { "text": "50% seen", "font": "ark10", "align": "Center", "position": [228, 74] } },
 
     { "name": "Disciple", "type": "Sprite2D", "parent": ".",
       "props": { "texture": "characters/disciple", "position": [36, 122] } },

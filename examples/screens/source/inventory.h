@@ -34,18 +34,18 @@ public:
         }
     }
 
-    /// The two screens trade scenes, under a fade (both keep running).
+    /// The two screens trade scenes, sliding across the hinge (both keep running).
     void onSwap()
     {
         presses_++;
-        app::stage().swapScreens(Transition::fade(12));
+        app::stage().swapScreens(Transition::slide(20));
     }
 
     /// This scene moves to the other screen; the level there is unloaded.
     void onMove()
     {
         presses_++;
-        app::stage().moveScene(app::stage().screenOf(*tree()), otherScreen(), Transition::wipe(16, Side::Left));
+        app::stage().moveScene(app::stage().screenOf(*tree()), otherScreen(), Transition::slide(20));
     }
 
     /// The level starts again, on the other screen.

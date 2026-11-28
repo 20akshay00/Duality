@@ -294,3 +294,42 @@ TEST(more_than_32_distinct_matrices_draws_the_rest_unrotated)
             plain++;
     CHECK(plain == 8);
 }
+
+// --- Opacity (alpha blending) ------------------------------------------------------------
+
+TEST(translucent_sprites_share_the_frontmost_ones_alpha)
+{
+    Scene scene;
+    Sprite2D opaque, front, back, gone;
+    addSprite(scene.root, opaque, tex32, {10, 10});
+    addSprite(scene.root, back, tex32, {20, 10})->opacity = 12;
+    addSprite(scene.root, front, tex32, {30, 10})->zIndex = 5;
+    front.opacity = 8;
+    addSprite(scene.root, gone, tex32, {40, 10})->opacity = 0; // invisible: not drawn at all
+    scene.start();
+    scene.frame();
+
+    const ScreenState &top = scene.top();
+    CHECK(top.spriteCount == 3);
+    CHECK(top.sprites[0].x == 30 - 16 && top.sprites[0].translucent); // front
+    CHECK(top.sprites[1].x == 20 - 16 && top.sprites[1].translucent); // back
+    CHECK(top.sprites[2].x == 10 - 16 && !top.sprites[2].translucent);
+    CHECK(top.effects.alpha == 8);                           // the frontmost's level
+    CHECK(top.effects.alphaTargets == 0);                    // no translucent layers
+    CHECK(scene.renderer.stats().alphaMismatches[0] == 1);   // back is drawn at 8, not 12
+    CHECK(scene.bottom().effects.alpha == 16);
+}
+
+TEST(a_slide_shifts_what_the_renderer_draws)
+{
+    Scene scene;
+    Sprite2D a, b;
+    addSprite(scene.root, a, tex32, {100, 50});
+    addSprite(scene.root, b, tex32, {100, 180}); // pushed off the screen by the slide
+    scene.layout.shiftY[0] = 40;
+    scene.layout.shiftX[0] = -10;
+    scene.start();
+    scene.frame();
+    CHECK(scene.top().spriteCount == 1);
+    CHECK(scene.top().sprites[0].x == 100 - 16 - 10 && scene.top().sprites[0].y == 50 - 16 + 40);
+}

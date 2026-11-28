@@ -109,7 +109,9 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   `DUALITY_AUDIO_DUMP=file` makes the PC host write what it plays. docs/sound.html.
 - **Screen effects are `screen::` calls** (`render/screen_effects.h`: brightness, dim, mosaic),
   reset on every scene change; the DS applies them in hardware, the PC host's display emulator with the same
-  formulas. docs/transitions.html.
+  formulas. **Translucency is `opacity`** (0..16) on Sprite2D, Background2D and TileMapLayer: alpha blending,
+  one level per screen (the frontmost's). **Slides** are transitions (`Transition::slide`): the renderer
+  draws shifted (`ScreenLayout::shiftX / shiftY`), no uploads. docs/transitions.html.
 - **Menus are `Control` / `Button` nodes** (`nodes/gui/`): a Label child for the text, a child named
   `Focus` shown while focused; `HSlider` / `VSlider` (a `Range`) move a child named `Grabber`; `TextureButton` draws its
   states from one texture's frames; `TextureProgressBar` shows the frame for its value (the levels cut

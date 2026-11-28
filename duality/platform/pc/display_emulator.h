@@ -95,18 +95,36 @@ private:
     // While composing: each pixel's colour (out) and which layer put it there
     // (source, an fx_target bit), for the colour effect.
     static constexpr uint8_t INSIDE_MASK = 0x80; // with the source bit: inside a mask's windows
+    static constexpr uint8_t TRANSLUCENT = 0x40; // with OBJ: a translucent sprite's pixel
+    // Alpha blending mixes a pixel with the one under it: each write keeps what it covers
+    // (under, underSource). A sprite covering another's pixel keeps the layer under both, as
+    // the hardware's one sprite layer does.
     struct RenderTarget
     {
         uint32_t *out;
         uint8_t *source;
         int mosaic; // block size, 1: none
+        uint32_t *under;
+        uint8_t *underSource;
+        void write(int i, uint32_t colour, uint8_t bit) const
+        {
+            if (!(bit & fx_target::OBJ) || !(source[i] & fx_target::OBJ))
+            {
+                under[i] = out[i];
+                underSource[i] = source[i];
+            }
+            out[i] = colour;
+            source[i] = bit;
+        }
     };
     void renderScreen(const ScreenState &state, const ScreenMemory &memory, uint32_t *out) const;
-    void drawBg(const BgMap &map, const ScreenMemory &memory, int layer, const RenderTarget &t) const;
+    void drawBg(const BgMap &map, const ScreenMemory &memory, int layer, const RenderTarget &t, int shiftX = 0,
+                int shiftY = 0) const;
     void drawImage(const ImageLayerState &layer, const ScreenMemory &memory, int index, const RenderTarget &t) const;
     void drawSprite(const OamEntry &e, const AffineMatrix *m, const ScreenMemory &memory, const RenderTarget &t,
                     bool *covered) const;
-    static void applyEffects(const ScreenEffects &e, const uint8_t *source, uint32_t *out);
+    static void applyEffects(const ScreenEffects &e, const uint8_t *source, uint32_t *out, const uint32_t *under,
+                             const uint8_t *underSource);
 
     ScreenMemory screens_[ENGINE_COUNT];
 };

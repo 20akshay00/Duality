@@ -79,4 +79,12 @@ void wipe(Side from, int closed, Engine screen, const ScreenLayout &layout, Wind
     out.lines[lines] = out.lines[0]; // the HBlank after the last line copies one more
 }
 
+void uncovered(int dx, int dy, int lines, WindowMask &out)
+{
+    const uint32_t columns = dx > 0 ? horizontalRun(dx, true) : dx < 0 ? horizontalRun(W + dx, false) : 0;
+    for (int y = 0; y < lines; y++)
+        out.lines[y] = (dy > 0 && y < dy) || (dy < 0 && y >= lines + dy) ? FULL_LINE : columns;
+    out.lines[lines] = out.lines[0];
+}
+
 } // namespace window_mask
