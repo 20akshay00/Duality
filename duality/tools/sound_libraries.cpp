@@ -1,5 +1,5 @@
 // The implementations of the single-file audio decoders the sound converter uses
-// (third_party/dr_wav, third_party/stb_vorbis), compiled once, here. PC only.
+// (third_party/dr_wav, dr_mp3, stb_vorbis), compiled once, here. PC only.
 // Their own warnings are silenced; the files stay unmodified.
 
 #pragma GCC diagnostic push
@@ -15,6 +15,9 @@
 
 #define DR_WAV_IMPLEMENTATION
 #include "third_party/dr_wav/dr_wav.h"
+
+#define DR_MP3_IMPLEMENTATION
+#include "third_party/dr_mp3/dr_mp3.h"
 
 #include "third_party/stb_vorbis/stb_vorbis.c"
 

@@ -8,6 +8,7 @@
 #include "duality/platform/pc/monitor/monitor_style.h"
 #include "duality/render/font.h"
 #include "duality/render/tile_map_data.h"
+#include "duality/tools/sound_import_settings.h"
 
 #include <algorithm>
 #include <cmath>
@@ -301,10 +302,22 @@ void AssetInspector::drawEffect(const std::string &absolutePath, AssetAudio &aud
     {
         Effect e;
         std::vector<std::string> errors;
-        if (readEffect(absolutePath, e.source, errors))
+        MultiPcm recording;
+        SoundImportSettings settings;
+        if (readRecording(absolutePath, recording, errors) &&
+            readSoundImportSettings(absolutePath, settings, errors))
         {
+            e.source.rate = recording.rate;
+            e.source.samples = toMono(recording.samples.data(), recording.frames(), recording.channels);
             e.converted = resample(e.source, MAX_SOUND_RATE);
-            e.report = effectReport(e.source, e.converted);
+            if (isStreamed(settings, recording.seconds()))
+            {
+                const int cap = settings.rate ? std::min(settings.rate, MAX_STREAM_RATE) : MAX_STREAM_RATE;
+                e.report = streamReport(recording.seconds(), recording.rate, std::min(recording.rate, cap),
+                                        settings.mono ? 1 : recording.channels);
+            }
+            else
+                e.report = effectReport(e.source, e.converted);
         }
         else
             e.error = errors.empty() ? "it can't be read" : errors[0];

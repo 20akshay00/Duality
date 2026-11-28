@@ -36,7 +36,9 @@
 // module under --sound-root is prepared in --sound-work and packed by mmutil
 // (Maxmod's utility, from BlocksDS) into a soundbank for the DS (--sound-target ds)
 // or for the PC host's headless Maxmod (pc); the bank and a name -> ID table go
-// into a fourth generated .cpp. Nothing else is done in that run.
+// into a fourth generated .cpp. Streamed recordings are written under --stream-out
+// (the ROM's files: build/nitrofs), as sounds/NAME.dls, re-encoded only when their
+// file or import settings changed. Nothing else is done in that run.
 //
 // Maps (duality/tools/map_converter.h): with --maps-out, every Tiled map under
 // --map-root gives its tile sets' images, TileSets and TileMapData, in one more
@@ -67,7 +69,10 @@
 #include "duality/tools/map_converter.h"
 #include "duality/tools/scene_converter.h"
 #include "duality/tools/scene_file.h"
+#include "duality/tools/art_import_settings.h"
 #include "duality/tools/sound_converter.h"
+#include "duality/tools/sound_import_settings.h"
+#include "duality/tools/stream_encoder.h"
 
 #include <cctype>
 #include <cstdio>
@@ -76,6 +81,7 @@
 #include <fstream>
 #include <map>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -133,7 +139,7 @@ int usage()
                          "               [--art-root DIR] SCENE.scene.json... FONT.font.json...\n"
                          "       dlscene --art-out FILE.cpp --art-root DIR\n"
                          "       dlscene --sound-out FILE.cpp --sound-root DIR --sound-work DIR --mmutil PATH\n"
-                         "               --sound-target ds|pc\n"
+                         "               --sound-target ds|pc [--stream-out DIR]\n"
                          "       dlscene --input-out FILE.cpp [--input input.json]\n"
                          "       dlscene --format SCENE.scene.json...\n"
                          "       dlscene --registry FILE.json [--docs FILE.json --engine-root DIR --doc-root DIR...]\n");
@@ -230,7 +236,7 @@ std::string upper(std::string s)
 
 // The sound run: every sound under `root` into one generated .cpp (docs/sound.html).
 int convertSounds(const std::string &root, const std::string &work, const std::string &mmutil,
-                  const std::string &target, const std::string &soundOut)
+                  const std::string &target, const std::string &soundOut, const std::string &streamOut)
 {
     namespace fs = std::filesystem;
     if (target != "ds" && target != "pc")
@@ -238,9 +244,24 @@ int convertSounds(const std::string &root, const std::string &work, const std::s
         std::fprintf(stderr, "dlscene: error: --sound-target must be ds or pc\n");
         return 2;
     }
-    const std::vector<SoundFile> files = findSoundFiles(root);
+    std::vector<SoundFile> files = findSoundFiles(root);
+    std::set<std::string> streamFiles; // written (or kept) this run; other .dls files are stale
+    auto removeStaleStreams = [&] {
+        std::error_code e;
+        const fs::path dir = fs::path(streamOut) / "sounds";
+        if (streamOut.empty() || !fs::is_directory(dir, e))
+            return;
+        std::vector<fs::path> stale;
+        for (const fs::directory_entry &f : fs::recursive_directory_iterator(dir, e))
+            if (f.is_regular_file() && f.path().extension() == ".dls" &&
+                !streamFiles.count(f.path().lexically_normal().generic_string()))
+                stale.push_back(f.path());
+        for (const fs::path &p : stale)
+            fs::remove(p, e);
+    };
     if (files.empty())
     {
+        removeStaleStreams();
         writeIfChanged(soundOut, soundToCpp({}, {}, {}));
         return 0;
     }
@@ -277,21 +298,69 @@ int convertSounds(const std::string &root, const std::string &work, const std::s
             }
             macros[i] = "MOD_" + upper(id);
         }
-        else // an effect: decoded, mono, resampled, 16-bit
+        else // a recording: an effect (decoded, mono, resampled, 16-bit) or a stream
         {
-            Pcm pcm;
             std::vector<std::string> errors;
-            if (!readEffect(f.path, pcm, errors))
+            SoundImportSettings settings;
+            if (!readSoundImportSettings(f.path, settings, errors))
             {
                 for (const std::string &e : errors)
                     std::fprintf(stderr, "%s\n", e.c_str());
                 errorCount += int(errors.size());
                 continue;
             }
-            const Pcm stored = resample(pcm, MAX_SOUND_RATE);
-            if (stored.seconds() > 10)
-                std::fprintf(stderr, "%s: warning: %.1f s of audio, %d KB in the ROM; music should be a tracker "
-                                     "module\n",
+            // A stream whose file is newer than the recording and its settings: kept as it is
+            // (decoding a long MP3 takes a moment).
+            const fs::path streamPath =
+                (fs::path(streamOut) / "sounds" / (f.name + ".dls")).lexically_normal();
+            if (!streamOut.empty() && settings.stream != 0 && fs::exists(streamPath, ec))
+            {
+                const auto made = fs::last_write_time(streamPath, ec);
+                const std::string importPath = importSettingsPath(f.path);
+                const bool fresh = made >= fs::last_write_time(f.path, ec) &&
+                                   (!fs::exists(importPath, ec) || made >= fs::last_write_time(importPath, ec));
+                if (fresh)
+                {
+                    files[i].kind = SoundKind::Stream;
+                    streamFiles.insert(streamPath.generic_string());
+                    continue;
+                }
+            }
+            MultiPcm recording;
+            if (!readRecording(f.path, recording, errors))
+            {
+                for (const std::string &e : errors)
+                    std::fprintf(stderr, "%s\n", e.c_str());
+                errorCount += int(errors.size());
+                continue;
+            }
+            if (isStreamed(settings, recording.seconds()))
+            {
+                if (streamOut.empty())
+                {
+                    std::fprintf(stderr, "%s: error: a streamed recording, but dlscene has no --stream-out\n",
+                                 f.path.c_str());
+                    errorCount++;
+                    continue;
+                }
+                if (!writeStream(f.path, recording, settings, streamPath.generic_string(), errors))
+                {
+                    for (const std::string &e : errors)
+                        std::fprintf(stderr, "%s\n", e.c_str());
+                    errorCount += int(errors.size());
+                    continue;
+                }
+                files[i].kind = SoundKind::Stream;
+                streamFiles.insert(streamPath.generic_string());
+                continue;
+            }
+            Pcm pcm;
+            pcm.rate = recording.rate;
+            pcm.samples = toMono(recording.samples.data(), recording.frames(), recording.channels);
+            const Pcm stored = resample(pcm, settings.rate ? std::min(settings.rate, MAX_SOUND_RATE) : MAX_SOUND_RATE);
+            if (stored.seconds() > STREAM_SECONDS)
+                std::fprintf(stderr, "%s: warning: %.1f s of audio, %d KB of RAM as an effect (its import settings "
+                                     "say \"stream\": false)\n",
                              f.path.c_str(), stored.seconds(), int(stored.samples.size() * 2 / 1024));
             to = work + "/" + id + ".wav";
             if (!writeWav16(to, stored))
@@ -309,6 +378,19 @@ int convertSounds(const std::string &root, const std::string &work, const std::s
     {
         std::fprintf(stderr, "dlscene: %d error%s in the sounds\n", errorCount, errorCount == 1 ? "" : "s");
         return 1;
+    }
+    removeStaleStreams();
+    if (inputs.empty()) // only streams: no soundbank
+    {
+        std::vector<SoundEntry> entries;
+        std::vector<std::string> names;
+        for (const SoundFile &f : files)
+        {
+            entries.push_back({nullptr, f.kind, 0, 0});
+            names.push_back(f.name);
+        }
+        writeIfChanged(soundOut, soundToCpp({}, entries, names));
+        return 0;
     }
 
     // mmutil: the bank, and a header with the IDs it chose.
@@ -331,6 +413,12 @@ int convertSounds(const std::string &root, const std::string &work, const std::s
     std::vector<std::string> names;
     for (size_t i = 0; i < files.size(); i++)
     {
+        if (files[i].kind == SoundKind::Stream)
+        {
+            entries.push_back({nullptr, SoundKind::Stream, 0, 0});
+            names.push_back(files[i].name);
+            continue;
+        }
         auto it = ids.find(macros[i]);
         if (it == ids.end())
         {
@@ -437,7 +525,7 @@ void writeDocs(const std::string &out, const std::string &engineRoot, const std:
 int main(int argc, char **argv)
 {
     std::string out, registryOut, start, fontsOut, artOut, artRoot;
-    std::string soundOut, soundRoot, soundWork, mmutil, soundTarget;
+    std::string soundOut, soundRoot, soundWork, mmutil, soundTarget, streamOut;
     std::string inputOut, inputFile;
     std::string mapsOut, mapRoot;
     std::string docsOut, engineRoot;
@@ -478,6 +566,8 @@ int main(int argc, char **argv)
              : arg == "--sound-work" ? soundWork
              : arg == "--mmutil"     ? mmutil
                                      : soundTarget) = argv[++i];
+        else if (arg == "--stream-out" && i + 1 < argc)
+            streamOut = argv[++i];
         else if ((arg == "--input-out" || arg == "--input") && i + 1 < argc)
             (arg == "--input-out" ? inputOut : inputFile) = argv[++i];
         else if ((arg == "--maps-out" || arg == "--map-root") && i + 1 < argc)
@@ -501,7 +591,7 @@ int main(int argc, char **argv)
     {
         if (soundRoot.empty() || soundWork.empty() || mmutil.empty())
             return usage();
-        return convertSounds(soundRoot, soundWork, mmutil, soundTarget, soundOut);
+        return convertSounds(soundRoot, soundWork, mmutil, soundTarget, soundOut, streamOut);
     }
     if (out.empty() && fontsOut.empty() && artOut.empty() && mapsOut.empty() && registryOut.empty())
         return usage();

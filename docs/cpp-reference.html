@@ -127,6 +127,15 @@
 //   relative to the repo root).
 // ---------------------------------------------------------------------------
 const ENTRIES = [
+  { name: "std::memory_order: acquire and release", since: "C++11", cat: "Memory",
+    summary: "An atomic store with memory_order_release makes every write before it visible to whoever later loads that value with memory_order_acquire. That is how one side hands data to another without a lock: fill the slot, then publish a counter (release); the reader loads the counter (acquire) and may then read the slot. memory_order_relaxed only promises the value itself. The music stream's ring is shared this way by the main loop and an interrupt (on the PC, the audio thread); each counter has one writer, so a plain load and store replace read-modify-write operations, which the ARM9 lacks.",
+    code: `// main loop: the block is in the slot, then the count says so
+std::memcpy(slot(w), block, BLOCK_BYTES);
+written_.store(w + 1, std::memory_order_release);
+// interrupt: only reads slots the count covers
+if (played_ != written_.load(std::memory_order_acquire))
+    decode(slot(played_));`,
+    where: ["duality/audio/music_stream.cpp"] },
   { name: "__attribute__((constructor(N))): code before the static constructors", since: "GCC extension", cat: "Attributes",
     summary: "A function marked constructor runs before main(), with the constructors of global objects. A priority (101 and up; lower runs first) orders it among them: priority 101 runs before every global without one. A DSi-only build uses it to stop on a DS before any global constructor touches data the DS never loaded.",
     code: `__attribute__((constructor(101))) static void requireDSi()

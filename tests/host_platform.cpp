@@ -11,8 +11,10 @@
 #include "duality/platform/platform.h"
 #include "tests/check.h"
 
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 
 namespace core {
 
@@ -163,6 +165,72 @@ void startMusic(int id, bool loop)
 }
 void stopMusic() { host_platform::counters().audio.push_back("stop"); }
 void setMusicVolume(int volume) { host_platform::counters().audio.push_back("volume " + std::to_string(volume)); }
+void startPcmStream(int rate, int channels, PcmFill fill)
+{
+    host_platform::Counters &c = host_platform::counters();
+    c.pcmFill = fill;
+    c.pcmRate = rate;
+    c.pcmChannels = channels;
+    c.audio.push_back("stream " + std::to_string(rate) + " " + std::to_string(channels));
+}
+void stopPcmStream()
+{
+    host_platform::counters().pcmFill = nullptr;
+    host_platform::counters().audio.push_back("stop stream");
+}
+
+// The ROM's files: host_platform::counters().romFiles, read in place.
+namespace {
+struct OpenRomFile
+{
+    const std::vector<uint8_t> *bytes = nullptr;
+    size_t at = 0;
+};
+OpenRomFile romFiles[ROM_FILES];
+OpenRomFile *romFile(int f) { return f >= 0 && f < ROM_FILES && romFiles[f].bytes ? &romFiles[f] : nullptr; }
+} // namespace
+int openRomFile(const char *path)
+{
+    host_platform::Counters &c = host_platform::counters();
+    auto it = c.romFiles.find(path);
+    if (it == c.romFiles.end())
+        return -1;
+    for (int i = 0; i < ROM_FILES; i++)
+        if (!romFiles[i].bytes)
+        {
+            romFiles[i] = {&it->second, 0};
+            c.romFilesOpen++;
+            return i;
+        }
+    return -1;
+}
+int readRomFile(int file, void *to, int bytes)
+{
+    OpenRomFile *f = romFile(file);
+    if (!f || bytes <= 0)
+        return 0;
+    const size_t n = std::min(size_t(bytes), f->bytes->size() - std::min(f->at, f->bytes->size()));
+    if (n)
+        std::memcpy(to, f->bytes->data() + f->at, n);
+    f->at += n;
+    return int(n);
+}
+bool seekRomFile(int file, uint32_t offset)
+{
+    OpenRomFile *f = romFile(file);
+    if (!f || offset > f->bytes->size())
+        return false;
+    f->at = offset;
+    return true;
+}
+void closeRomFile(int file)
+{
+    if (OpenRomFile *f = romFile(file))
+    {
+        *f = {};
+        host_platform::counters().romFilesOpen--;
+    }
+}
 int frameTimePercent() { return 0; }
 uint32_t ticks() { return 0; }
 uint32_t ticksToMicros(uint32_t t) { return t; }

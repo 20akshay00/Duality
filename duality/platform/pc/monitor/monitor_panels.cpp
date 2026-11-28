@@ -358,7 +358,7 @@ void overview(const MonitorPanelInput &in)
                                Counter::Tweens, Counter::TweenSteps});
 
     headingWithLink(in, "Sound", TabSound);
-    sharedTable(in, "sound", {Counter::Effects});
+    sharedTable(in, "sound", {Counter::Effects, Counter::StreamGaps});
 }
 
 // --- Sprites -----------------------------------------------------------------------------

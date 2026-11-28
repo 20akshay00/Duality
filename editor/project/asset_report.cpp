@@ -95,6 +95,22 @@ AssetReport effectReport(const Pcm &source, const Pcm &converted)
     return r;
 }
 
+AssetReport streamReport(double seconds, int sourceRate, int rate, int channels)
+{
+    AssetReport r;
+    r.facts.push_back({"Kind", "Music (a recording, streamed from the ROM's files)"});
+    r.facts.push_back({"Length", format("%.2f s", seconds)});
+    std::string converted = std::to_string(rate) + " Hz, " + (channels == 2 ? "stereo" : "mono") + ", IMA-ADPCM";
+    if (rate != sourceRate)
+        converted += " (from " + std::to_string(sourceRate) + " Hz)";
+    r.facts.push_back({"Converted", converted});
+    const uint64_t frames = uint64_t(seconds * rate + 0.5);
+    const uint64_t perBlock = channels == 2 ? 1016 : 2040; // stream_format::framesPerBlock
+    r.facts.push_back({"ROM", byteSize(32 + (frames + perBlock - 1) / perBlock * 1024)});
+    r.facts.push_back({"RAM", "32 KB while it plays (the stream's ring)"});
+    return r;
+}
+
 AssetReport musicReport(uint64_t fileBytes)
 {
     AssetReport r;

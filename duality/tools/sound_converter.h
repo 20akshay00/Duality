@@ -4,10 +4,15 @@
 // Sounds live under one folder (SOUNDDIR, default sounds/), searched recursively;
 // a sound's name is its path there without the extension ("fruit/catch").
 //
-//   effects  .wav (any common encoding, read with dr_wav), .ogg (stb_vorbis):
-//            decoded, averaged to mono, resampled down to at most MAX_RATE (never
-//            up), written as 16-bit WAVs for mmutil;
-//   music    .xm, .it, .s3m, .mod (tracker modules): given to mmutil as they are.
+//   effects  .wav (any common encoding, read with dr_wav), .ogg (stb_vorbis), .mp3
+//            (dr_mp3): decoded, averaged to mono, resampled down to at most MAX_RATE
+//            (never up), written as 16-bit WAVs for mmutil;
+//   music    .xm, .it, .s3m, .mod (tracker modules): given to mmutil as they are;
+//   streams  recordings longer than 10 seconds, or with "stream": true in their import
+//            settings (duality/tools/sound_import_settings.h): music played from the ROM's
+//            files, not RAM. Decoded (stereo kept), resampled to at most MAX_STREAM_RATE,
+//            encoded as IMA-ADPCM (duality/tools/stream_encoder.h) into
+//            build/nitrofs/sounds/NAME.dls, which ndstool packs into the ROM.
 //
 // Every file is given a generated name in the work folder (s0000.wav, m0000.xm), so
 // that files with the same name in different folders don't clash in mmutil's IDs.
@@ -25,6 +30,7 @@
 #include <vector>
 
 constexpr int MAX_SOUND_RATE = 22050;
+constexpr int MAX_STREAM_RATE = 32768; // the DS's output rate
 
 struct SoundFile
 {
@@ -44,8 +50,25 @@ struct Pcm
 // Every sound file under `root`, recursively, sorted by path; empty if there's no such folder.
 std::vector<SoundFile> findSoundFiles(const std::string &root);
 
-// Decode an effect (.wav / .ogg) to mono. Problems go to `errors` as "path: error: ...".
+// Samples of one or two channels, interleaved, -1..1.
+struct MultiPcm
+{
+    int rate = 0;
+    int channels = 1;
+    std::vector<float> samples;
+    size_t frames() const { return channels ? samples.size() / size_t(channels) : 0; }
+    double seconds() const { return rate ? double(frames()) / rate : 0; }
+};
+
+// Decode a recording (.wav / .ogg / .mp3), keeping stereo (more channels are averaged to
+// mono). Problems go to `errors` as "path: error: ...".
+bool readRecording(const std::string &path, MultiPcm &out, std::vector<std::string> &errors);
+// The same, averaged to mono: an effect.
 bool readEffect(const std::string &path, Pcm &out, std::vector<std::string> &errors);
+// resample() for each channel.
+MultiPcm resample(const MultiPcm &in, int maxRate);
+MultiPcm toMono(const MultiPcm &in);
+bool isRecordingFile(const std::string &path); // .wav, .ogg, .mp3
 
 // Stereo (or more) interleaved samples -> their average.
 std::vector<float> toMono(const float *interleaved, size_t frames, int channels);

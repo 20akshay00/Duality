@@ -4,15 +4,18 @@
 // AudioStreamPlayer and Sound properties in scene files.
 
 #include "duality/audio/audio.h"
+#include "duality/audio/music_stream.h"
 #include "duality/core/hash.h"
 #include "duality/nodes/audio/audio_stream_player.h"
 #include "duality/nodes/object/registry.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/tools/scene_converter.h"
 #include "duality/tools/sound_converter.h"
+#include "duality/tools/stream_encoder.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -26,8 +29,9 @@ const SoundEntry TEST_SOUNDS[] = {
     {"fruit/catch", SoundKind::Effect, 5, 20}, // 20 frames long
     {"music/dark", SoundKind::Music, 0},
     {"music/boss", SoundKind::Music, 1},
+    {"music/title", SoundKind::Stream, 0}, // a recording in the ROM's files: sounds/music/title.dls
 };
-const SoundBankData TEST_BANK{TEST_BANK_BYTES, 4, TEST_SOUNDS, 3};
+const SoundBankData TEST_BANK{TEST_BANK_BYTES, 4, TEST_SOUNDS, 4};
 const audio::BankRegistration testBank(TEST_BANK);
 
 // Starts the audio state afresh; returns the calls made by `run`.
@@ -307,4 +311,27 @@ TEST(player_stream_is_a_sound_property_in_scene_files)
     const TypeInfo *t = registry::find("AudioStreamPlayer");
     CHECK(t && t->findProperty("stream") && t->findProperty("stream")->type == PropType::Sound);
     CHECK(audio::find(core::hashName("music/dark")) == audio::find("music/dark"));
+}
+
+TEST(play_music_streams_a_recording)
+{
+    MultiPcm pcm;
+    pcm.rate = 16000;
+    pcm.samples.assign(3000, 0.25f);
+    const Calls c = calls([&] {
+        host_platform::counters().romFiles["sounds/music/title.dls"] = encodeStream(pcm, 0);
+        audio::init();
+        audio::playMusic("music/title", 0, false);
+        CHECK(audio::music() == audio::find("music/title") && music_stream::active());
+        std::vector<int16_t> out(4000);
+        host_platform::counters().pcmFill(out.data(), 4000); // past its end
+        frames(5);
+        CHECK(audio::musicEnded() == audio::find("music/title") && !audio::music());
+        audio::playMusic("music/title");
+        audio::playMusic("music/dark"); // a module replaces the stream
+        CHECK(!music_stream::active());
+    });
+    CHECK(c[0] == "init" && std::find(c.begin(), c.end(), std::string("stream 16000 1")) != c.end());
+    CHECK(std::find(c.begin(), c.end(), std::string("stop stream")) != c.end());
+    CHECK(c.back() == "music 0 loop");
 }

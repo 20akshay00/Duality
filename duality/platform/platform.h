@@ -93,6 +93,24 @@ bool musicPlaying();
 void startJingle(int id);
 void stopJingle();
 bool jinglePlaying();
+// A stream of 16-bit samples (recorded music; audio/music_stream.h), beside Maxmod's
+// music and effects: `fill` writes `frames` frames (interleaved if stereo) and returns
+// how many it wrote (the rest is silence). It's called while the stream plays, on the DS
+// from an interrupt (Maxmod's stream timer, timer 0), on the PC from the audio thread: it
+// must not read files or wait. One stream at a time; a second start replaces the first.
+using PcmFill = int (*)(int16_t *out, int frames);
+void startPcmStream(int rate, int channels, PcmFill fill);
+void stopPcmStream();
+
+// Files in the ROM (NitroFS: read on demand, never loaded whole; docs/streaming.html). The
+// build packs build/nitrofs/ into the ROM; the PC host reads that folder (from the game's
+// folder). `path` is relative to it ("sounds/theme.dls"). Read-only. A few files may be
+// open at once (ROM_FILES); open returns -1 if there's no such file (or no free slot).
+constexpr int ROM_FILES = 4;
+int openRomFile(const char *path);
+int readRomFile(int file, void *to, int bytes); // bytes read (fewer at the end)
+bool seekRomFile(int file, uint32_t offset);    // from the file's start
+void closeRomFile(int file);
 
 // How much of the current frame has elapsed, in percent. Meaningful below 100.
 int frameTimePercent();

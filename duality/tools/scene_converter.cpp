@@ -1185,7 +1185,7 @@ std::string registryJson()
     out["sounds"] = json::array();
     for (const std::string &name : compiledSoundNames())
         out["sounds"].push_back({{"name", name},
-                                 {"kind", audio::find(name.c_str())->kind == SoundKind::Music ? "music" : "effect"}});
+                                 {"kind", audio::isMusic(*audio::find(name.c_str())) ? "music" : "effect"}});
     out["textures"] = json::array();
     for (const std::string &name : textureNames())
     {

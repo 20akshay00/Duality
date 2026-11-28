@@ -36,6 +36,7 @@ constexpr int CHANNELS = 30;
 SDL_AudioStream *stream = nullptr;
 std::vector<int8_t> mixBuffer;
 std::FILE *dump = nullptr; // DUALITY_AUDIO_DUMP
+bool maxmodReady = false;  // false when the game has only streamed music (no soundbank)
 EffectLog effectLog_;       // for the resource monitor
 
 // Records an effect in the log: its sound entry (by Maxmod's ID) and its length at
@@ -57,14 +58,52 @@ void logEffect(int id, int rate, int handle)
     }
 }
 
+// The PCM stream (recorded music), mixed over Maxmod's output: its frames taken at its own
+// rate (nearest frame; the stream's rate is at most the mixing rate).
+platform::PcmFill pcmFill = nullptr;
+int pcmChannels = 0;
+uint32_t pcmStep = 0;     // stream frames per output frame, 16.16
+uint32_t pcmFraction = 0; // how far into the current stream frame, 16.16
+int16_t pcmCurrent[2] = {}; // the current stream frame (left, right)
+std::vector<int16_t> pcmBuffer;
+
+void mixPcm(int8_t *out, int frames)
+{
+    // The stream frames this call moves past, asked for at once.
+    const int advances = int((uint64_t(pcmFraction) + uint64_t(pcmStep) * uint32_t(frames)) >> 16);
+    pcmBuffer.assign(size_t(advances) * size_t(pcmChannels), 0);
+    if (advances > 0)
+        pcmFill(pcmBuffer.data(), advances);
+    int next = 0;
+    for (int i = 0; i < frames; i++)
+    {
+        for (int c = 0; c < 2; c++)
+        {
+            const int mixed = out[i * 2 + c] + (pcmCurrent[c] >> 8);
+            out[i * 2 + c] = int8_t(mixed < -128 ? -128 : mixed > 127 ? 127 : mixed);
+        }
+        pcmFraction += pcmStep;
+        while (pcmFraction >= 0x10000 && next < advances)
+        {
+            pcmFraction -= 0x10000;
+            const size_t at = size_t(next++) * size_t(pcmChannels);
+            pcmCurrent[0] = pcmBuffer[at];
+            pcmCurrent[1] = pcmBuffer[at + size_t(pcmChannels - 1)];
+        }
+    }
+}
+
 // SDL wants `additional` more bytes: Maxmod mixes them (8-bit stereo: 2 bytes a frame).
 void SDLCALL fill(void *, SDL_AudioStream *s, int additional, int)
 {
     if (additional <= 0)
         return;
     const int frames = additional / 2;
-    mixBuffer.resize(size_t(frames) * 2);
-    mmMix(mixBuffer.data(), mm_word(frames));
+    mixBuffer.assign(size_t(frames) * 2, 0);
+    if (maxmodReady)
+        mmMix(mixBuffer.data(), mm_word(frames));
+    if (pcmFill)
+        mixPcm(mixBuffer.data(), frames);
     SDL_PutAudioStreamData(s, mixBuffer.data(), frames * 2);
     if (dump)
     {
@@ -100,7 +139,7 @@ void setPaused(bool paused)
 
 namespace platform {
 
-void initAudio(const uint8_t *bank, uint32_t)
+void initAudio(const uint8_t *bank, uint32_t size)
 {
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
     {
@@ -114,9 +153,13 @@ void initAudio(const uint8_t *bank, uint32_t)
         std::fprintf(stderr, "duality: no audio device (%s); running silently\n", SDL_GetError());
         return;
     }
-    const bool ok = mmInitDefaultMem(reinterpret_cast<mm_addr>(const_cast<uint8_t *>(bank)), CHANNELS, RATE,
-                                     MM_OUTFMT_STEREO_S8);
-    DL_ASSERT(ok, "Maxmod couldn't read the soundbank");
+    if (size > 0) // else only streamed music: no Maxmod
+    {
+        const bool ok = mmInitDefaultMem(reinterpret_cast<mm_addr>(const_cast<uint8_t *>(bank)), CHANNELS, RATE,
+                                         MM_OUTFMT_STEREO_S8);
+        DL_ASSERT(ok, "Maxmod couldn't read the soundbank");
+        maxmodReady = true;
+    }
     if (const char *path = std::getenv("DUALITY_AUDIO_DUMP"))
         dump = std::fopen(path, "wb");
     SDL_ResumeAudioStreamDevice(stream);
@@ -182,6 +225,26 @@ bool musicPlaying()
         return false;
     AudioStreamLock lock;
     return mmActive();
+}
+
+void startPcmStream(int rate, int channels, PcmFill fill)
+{
+    if (!stream)
+        return;
+    AudioStreamLock lock;
+    pcmFill = fill;
+    pcmChannels = channels;
+    pcmStep = uint32_t((uint64_t(rate) << 16) / RATE);
+    pcmFraction = 0;
+    pcmCurrent[0] = pcmCurrent[1] = 0;
+}
+
+void stopPcmStream()
+{
+    if (!stream)
+        return;
+    AudioStreamLock lock;
+    pcmFill = nullptr;
 }
 
 void startJingle(int id)

@@ -38,5 +38,8 @@ std::string byteSize(uint64_t bytes);
 AssetReport artReport(const BakedArt &art);
 // An effect: `source` as read, `converted` as the build makes it (resample()).
 AssetReport effectReport(const Pcm &source, const Pcm &converted);
+// A recording streamed as music (sound_import_settings.h: longer than 10 s, or "stream":
+// true): as the build encodes it (at most 32768 Hz, IMA-ADPCM), in the ROM's files.
+AssetReport streamReport(double seconds, int sourceRate, int rate, int channels);
 // A tracker module: its file's size.
 AssetReport musicReport(uint64_t fileBytes);

@@ -63,6 +63,7 @@ own license file):
 | [Maxmod](https://github.com/blocksds/maxmod) by Mukunda Johnson, Antonio Niño Díaz and contributors | Sound and music: on the DS BlocksDS' `libmm9` and ARM7 program; in the PC host its headless player, compiled from `third_party/maxmod/` (v1.25.0) | ISC |
 | [stb_vorbis](https://github.com/nothings/stb) by Sean Barrett | Decoding OGG effects in the sound converter; PC tools only. v1.25, `third_party/stb_vorbis/` | MIT or public domain |
 | [dr_wav](https://github.com/mackron/dr_libs) by David Reid | Reading and writing WAV files in the sound converter; PC tools only. v0.14.7, `third_party/dr_wav/` | Public domain or MIT-0 |
+| [dr_mp3](https://github.com/mackron/dr_libs) by David Reid (core from minimp3 by lieff) | Reading MP3 files in the sound converter; PC tools only. v0.7.5, `third_party/dr_mp3/` | Public domain or MIT-0 |
 | [Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut and contributors | The PC host's resource monitor (F4), later the editor; PC only. v1.93.0 (docking), `third_party/imgui/` | MIT |
 | [IBM Plex](https://github.com/IBM/plex) Sans and Mono by IBM | The tools' interface type (resource monitor, editor); PC only. Sans 1.1.0, Mono 2.5.0, `third_party/ibm-plex/` | SIL Open Font License 1.1 |
 

@@ -1,11 +1,16 @@
 // Sound and music (docs/sound.html).
 //
 // A game's sounds are the files under its sounds/ folder, converted at build
-// time into one soundbank (Maxmod's format) compiled into the program; a
-// sound's name is its path there without the extension:
+// time; a sound's name is its path there without the extension:
 //
 //     sounds/fruit/catch.ogg   ->  "fruit/catch"   an effect
 //     sounds/music/dark.xm     ->  "music/dark"    music (a tracker module)
+//     sounds/music/title.mp3   ->  "music/title"   music (a recording, streamed)
+//
+// Effects and modules go into one soundbank (Maxmod's format) compiled into the
+// program. A recording longer than 10 seconds (or one whose sounds/NAME.import.json
+// says "stream": true) is music: it stays in the ROM's files and plays as a stream
+// (audio/music_stream.h, docs/streaming.html). playMusic takes either kind of music.
 //
 //     audio::play("fruit/catch");                 // an effect: fire and forget
 //     audio::play("fruit/catch", 0.5_fx, 1.5_fx); // half volume, 1.5x the pitch
@@ -37,12 +42,13 @@
 
 enum class SoundKind : uint8_t
 {
-    Effect, // a recording (WAV, OGG)
+    Effect, // a recording (WAV, OGG, MP3), in RAM
     Music,  // a tracker module (XM, IT, S3M, MOD)
+    Stream, // a recording played as music, streamed from the ROM's files (sounds/NAME.dls)
 };
 
 // One sound in the bank: its name, Maxmod's ID for it (a sample ID for an effect,
-// a module ID for music; they differ between the DS and PC banks), and an
+// a module ID for music; they differ between the DS and PC banks; 0 for a stream), and an
 // effect's length in frames (60 per second, rounded up; 0 for music). The length
 // is how the engine knows when an effect has ended: the DS's ARM9 can't ask.
 struct SoundEntry
@@ -73,6 +79,7 @@ struct BankRegistration
 const SoundBankData *bank();               // nullptr if the game has no sounds
 const SoundEntry *find(const char *name);  // nullptr if there's no such sound
 const SoundEntry *find(uint32_t id);       // by core::hashName(name), as scene files store it
+inline bool isMusic(const SoundEntry &e) { return e.kind == SoundKind::Music || e.kind == SoundKind::Stream; }
 
 // --- Effects ---
 void play(const char *name, fx12 volume = 1, fx12 pitch = 1);

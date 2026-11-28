@@ -2,6 +2,7 @@
 
 #include "duality/app.h"
 #include "duality/audio/audio.h"
+#include "duality/audio/music_stream.h"
 #include "duality/nodes/2d/label.h"
 #include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/gui/keyboard.h"
@@ -103,6 +104,9 @@ const CounterInfo COUNTER_INFO[COUNTER_COUNT] = {
      "The steps of the running tweens (each tweenProperty is one). A fixed pool (DL_TWEEN_STEPS)."},
     {"Sound effects playing", EFFECT_CHANNELS, "", false,
      "Effects playing at once. The DS has 16 sound channels, shared with the music."},
+    {"Music stream gaps", 0, "", true,
+     "Times a streamed recording ran out and paused since it started: a frame (a scene load) took longer "
+     "than the stream's buffer lasts, about a second (docs/streaming.html)."},
 };
 
 void set(ResourceSnapshot &out, Counter c, size_t value) { out.counters[int(c)] = int(value); }
@@ -243,6 +247,7 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
     set(out, Counter::TweenSteps, size_t(tweens::stepsUsed()));
     PlayingEffect playing[EFFECT_CHANNELS];
     set(out, Counter::Effects, size_t(pc_audio::effectLog().playing(audio::frame(), playing, EFFECT_CHANNELS)));
+    set(out, Counter::StreamGaps, music_stream::gaps());
 }
 
 void collectDetails(const DisplayEmulator &display, const DisplayState &state, const OamOwners &owners,

@@ -107,6 +107,12 @@ bool musicPlaying() { return false; }
 void startJingle(int) {}
 void stopJingle() {}
 bool jinglePlaying() { return false; }
+void startPcmStream(int, int, PcmFill) {}
+void stopPcmStream() {}
+int openRomFile(const char *) { return -1; }
+int readRomFile(int, void *, int) { return 0; }
+bool seekRomFile(int, uint32_t) { return false; }
+void closeRomFile(int) {}
 
 int frameTimePercent() { return 0; }
 uint32_t ticks()

@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streamed Music</title>
+<style>
+:root {
+  --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1f24; --muted: #5d6270; --line: #d9d7cf;
+  --accent: #2f5bd3; --warn: #b3261e; --ok: #1f7a3f; --code-bg: #f0efe9;
+  --prog: #2f7d6d; --files: #8a4fd1; --slot: #4b79c9; --empty: #e8e6df; --wave: #c58a1a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+    --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932;
+    --prog: #4fb39f; --files: #b386f0; --slot: #7aa2ec; --empty: #2a2e37; --wave: #e0a93a;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+  --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932;
+  --prog: #4fb39f; --files: #b386f0; --slot: #7aa2ec; --empty: #2a2e37; --wave: #e0a93a;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1000px; margin: 0 auto; padding: 24px 16px 80px; }
+h1 { font-size: 26px; margin: 8px 0 4px; }
+h2 { font-size: 19px; margin: 36px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+p, li { max-width: 80ch; }
+p { margin: 6px 0 10px; }
+.lead { color: var(--muted); max-width: 82ch; }
+code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; background: var(--code-bg); padding: 1px 4px; border-radius: 3px; }
+pre { background: var(--code-bg); border-radius: 6px; padding: 10px 12px; overflow-x: auto; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; margin: 10px 0 0; }
+nav.toc a { color: var(--accent); text-decoration: none; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+.tbl-wrap { overflow-x: auto; }
+button, input { font: inherit; font-size: 13px; padding: 3px 8px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+.theme { float: right; }
+.rom { display: flex; height: 54px; border-radius: 6px; overflow: hidden; margin: 10px 0 4px; font-size: 12px; color: #fff; }
+.rom div { display: flex; align-items: center; justify-content: center; padding: 0 6px; text-align: center; }
+.ring { display: grid; grid-template-columns: repeat(32, 1fr); gap: 2px; margin: 10px 0; }
+.ring div { height: 30px; border-radius: 3px; background: var(--empty); }
+.ring div.full { background: var(--slot); }
+.ring div.play { outline: 2px solid var(--wave); }
+.row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; font-size: 14px; }
+.stat { font-variant-numeric: tabular-nums; }
+.bad { color: var(--warn); } .good { color: var(--ok); }
+canvas { width: 100%; height: 160px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.small { font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+<button class="theme" id="theme">Theme</button>
+<h1>Streamed music</h1>
+<p class="lead">Recorded music (MP3, Ogg, WAV) played from the ROM's files while the game runs, never loaded whole. Built
+2026-11-28: the ROM's files (NitroFS), the stream format, and the two buffers between the cartridge and the speaker
+(<code>audio/music_stream.h</code>, <code>duality/tools/stream_encoder.h</code>).</p>
+<nav class="toc"><a href="#why">1. Why stream</a><a href="#files">2. The ROM's files</a><a href="#which">3. Which recordings</a>
+<a href="#adpcm">4. 4 bits a sample</a><a href="#buffers">5. Two buffers</a><a href="#cost">6. What it costs</a>
+<a href="#own">7. Who owns what</a><a href="#limits">8. Limits</a></nav>
+
+<h2 id="why">1. Why stream</h2>
+<p>A DS loads the whole program into its 4 MB of RAM at start (a DSi-only game: 16 MB), and until now everything a game
+had, its art, sounds and scenes, was compiled into the program. A recording is large: three minutes of stereo at the
+DS's 32,768 Hz is 11.5 MB as 16-bit samples. It can't sit in RAM. It can sit in the ROM: a cartridge holds hundreds of
+megabytes, and the ROM can carry files after the program that stay on the cartridge (or the SD card) and are read when
+asked for.</p>
+<p>Streaming reads such a file a little at a time into a small buffer, about one second of it, while a sound channel
+plays from that buffer. Only music works this way: one sound, played from start to end, that may start a moment late.
+Effects stay in RAM (they must start on the frame they're asked for, overlap, and repeat), and tracker modules too (any
+note may call any instrument).</p>
+
+<h2 id="files">2. The ROM's files (NitroFS)</h2>
+<div class="rom">
+  <div style="background: var(--prog); flex: 3">the program: loaded into RAM at start (code, art, effects, modules, scenes)</div>
+  <div style="background: var(--files); flex: 5">the ROM's files (NitroFS): read on demand, never loaded whole</div>
+</div>
+<p class="small">The ROM as ndstool packs it.</p>
+<ul>
+<li>The build writes the files into the game's <code>build/nitrofs/</code> (today: <code>sounds/NAME.dls</code>, one per
+streamed recording); ndstool packs that folder after the program when it has any files.</li>
+<li>On the DS, BlocksDS's NitroFS reads them: mounted on first use, it finds the ROM by itself (a cartridge's card reads,
+or the <code>.nds</code> file on an SD card, whose path the loader passed). Paths are <code>nitro:/sounds/...</code>
+underneath; the engine says <code>platform::openRomFile("sounds/title.dls")</code>.</li>
+<li>The PC host reads the same folder from the game's folder, so both platforms read the same bytes.</li>
+<li>Games can't open files of their own yet (decided: later, when one needs it; the layer exists).</li>
+</ul>
+
+<h2 id="which">3. Which recordings stream</h2>
+<p>A recording (<code>.wav</code>, <code>.ogg</code>, <code>.mp3</code> under <code>sounds/</code>) longer than 10 seconds
+is music and streams; a shorter one is an effect. <code>sounds/NAME.import.json</code> overrides that and sets the rest:</p>
+<div class="tbl-wrap"><table>
+<tr><th>Key</th><th>Meaning</th></tr>
+<tr><td><code>"stream"</code></td><td><code>true</code>: streamed music whatever its length (a short loop); <code>false</code>: an effect in RAM whatever its length</td></tr>
+<tr><td><code>"loopStart"</code></td><td>seconds from the start that a looping song goes back to: an intro plays once (default 0)</td></tr>
+<tr><td><code>"rate"</code></td><td>the highest sample rate kept, Hz (streams: at most and by default 32768; effects: 22050)</td></tr>
+<tr><td><code>"mono"</code></td><td>mix a stream down to one channel: half the size</td></tr>
+</table></div>
+<pre>audio::playMusic("music/title");        // a module or a streamed recording: the same call
+audio::playMusic("music/boss", 30);     // fades, loops, volume, musicEnded(): the same for both</pre>
+<p>Prefer Ogg or WAV for music that loops: an MP3 starts with a few dozen milliseconds of the encoder's padding, which
+moves the loop point. The editor's inspector shows a recording as "Music (a recording, streamed ...)" with its ROM size.</p>
+
+<h2 id="adpcm">4. 4 bits a sample</h2>
+<p>The build stores a stream as IMA-ADPCM: each sample is the change from the previous one, in units of a step size that
+grows while the sound changes fast and shrinks while it changes slowly. Four bits pick the change (three of size, one of
+sign) and nudge the step size. A quarter of 16-bit's size, and decoding is a few additions per sample.</p>
+<p>The DS's channels can decode IMA-ADPCM themselves, but not as a stream: a channel playing a ring buffer loops back
+to its start with the decoder state it had there the first time, which no longer matches the new data. So the ARM9
+decodes (about 2% of its time for stereo) and Maxmod plays plain 16-bit samples. (Decoding MP3 or Vorbis on the DS
+would take 30-50%: the build converts instead.)</p>
+<canvas id="wave" width="960" height="160"></canvas>
+<div class="row"><label>Frequency <input id="freq" type="range" min="1" max="40" value="6"></label>
+<span class="small">Grey: the sound. Colour: what 4 bits a sample decode to. Below: the step size (it follows how fast the sound moves).</span></div>
+<p>The file is cut into blocks of 1 KB, each starting with the decoder's state (for each channel, the last sample and the
+step's index), so any block decodes on its own: a loop jumps back to the block holding its loop point and skips frames
+up to it.</p>
+<pre>header   32 bytes: "DLS1", rate, channels, frames, loopStart, blocks
+block    per channel: last sample (16 bits), step index (8 bits), 0
+         then the samples, 4 bits each (stereo: a byte per frame, left in the low half)   1 KB each</pre>
+
+<h2 id="buffers">5. Two buffers</h2>
+<p>Two parts of the engine run at once. The main loop, once a frame, reads whole blocks from the file into a ring of
+32 slots (32 KB: about one second of stereo). Maxmod's timer interrupt asks for samples whenever its own small buffer
+runs low; the engine decodes them from the ring. The interrupt never reads the file (reading waits on the card), and the
+main loop never decodes: they share two counters, blocks written and blocks played, each written by one side only.</p>
+<div class="ring" id="ring"></div>
+<div class="row">
+  <button id="stall">Stall the main loop for</button><input id="stallFrames" type="number" min="1" max="300" value="90" style="width:5em"><span>frames</span>
+  <span class="stat" id="stats"></span>
+</div>
+<p class="small">Blue: slots holding blocks not yet played; outlined: the slot being decoded. A frame lasts 1/60 s; at
+32,768 Hz stereo a block is 1016 frames, so about half a block is played per frame. A stall (a long scene load) longer
+than the ring lasts empties it: the music pauses there, and the resource monitor counts a gap.</p>
+
+<h2 id="cost">6. What it costs</h2>
+<div class="tbl-wrap"><table>
+<tr><th>What</th><th>Cost</th></tr>
+<tr><td>ROM</td><td>32 KB a second at 32,768 Hz stereo (16 KB mono, less at a lower rate): 3 minutes are 5.6 MB</td></tr>
+<tr><td>RAM</td><td>the ring, 32 KB, only in games that have a streamed recording (the generated <code>sound.cpp</code> defines it); Maxmod's own stream buffer, 8 KB, taken from the heap when a stream starts</td></tr>
+<tr><td>Main loop</td><td>reading about 1 KB from the cartridge a frame</td></tr>
+<tr><td>Interrupt</td><td>decoding about 550 frames a frame: roughly 2% of the ARM9 for stereo</td></tr>
+<tr><td>Channels</td><td>Maxmod plays the stream on hardware channels it reserves while the stream is open</td></tr>
+</table></div>
+
+<h2 id="own">7. Who owns what</h2>
+<div class="tbl-wrap"><table>
+<tr><th>Layer</th><th>File</th><th>Does</th></tr>
+<tr><td>tools (PC)</td><td><code>duality/tools/sound_import_settings.h</code></td><td>the import settings; which recordings stream</td></tr>
+<tr><td>tools (PC)</td><td><code>duality/tools/stream_encoder.h</code></td><td>a recording to a <code>.dls</code> file (dr_mp3, stb_vorbis, dr_wav decode)</td></tr>
+<tr><td>tools (PC)</td><td><code>tools/dlscene</code> (<code>--stream-out</code>)</td><td>writes <code>build/nitrofs/sounds/</code>; re-encodes only changed recordings; removes stale ones</td></tr>
+<tr><td>audio</td><td><code>audio/ima_adpcm.h</code>, <code>audio/stream_format.h</code></td><td>the codec and the file layout, shared by the encoder and the player</td></tr>
+<tr><td>audio</td><td><code>audio/music_stream.h</code></td><td>the ring: <code>update()</code> (main loop), <code>fill()</code> (interrupt)</td></tr>
+<tr><td>audio</td><td><code>audio/audio.h</code></td><td><code>playMusic</code> for both kinds of music (<code>SoundKind::Stream</code>)</td></tr>
+<tr><td>platform</td><td><code>platform.h</code>: <code>openRomFile</code> ..., <code>startPcmStream</code></td><td>DS: NitroFS and <code>mmStreamOpen</code> (timer 0); PC: <code>build/nitrofs/</code> and the SDL mixer</td></tr>
+</table></div>
+
+<h2 id="limits">8. Limits</h2>
+<ul>
+<li>One stream at a time (Maxmod has one); it is the music. Jingles are modules.</li>
+<li>A frame that stalls longer than about a second pauses the music (counted as a gap).</li>
+<li>Maxmod takes its stream buffer from the heap when a stream starts: a change of song, not something done every frame.</li>
+<li>Only the engine reads the ROM's files; art and effects are still compiled into the program (loading them per
+scene from files is a later step).</li>
+</ul>
+</main>
+<script>
+// --- 4. IMA-ADPCM on a sine ---
+const STEPS = [7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,
+  190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,
+  2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,
+  20350,22385,24623,27086,29794,32767];
+const IDX = [-1,-1,-1,-1,2,4,6,8,-1,-1,-1,-1,2,4,6,8];
+function decode(s, n) {
+  const step = STEPS[s.i]; let d = step >> 3;
+  if (n & 1) d += step >> 2; if (n & 2) d += step >> 1; if (n & 4) d += step;
+  s.p = Math.max(-32768, Math.min(32767, n & 8 ? s.p - d : s.p + d));
+  s.i = Math.max(0, Math.min(88, s.i + IDX[n])); return s.p;
+}
+function encode(s, x) {
+  let step = STEPS[s.i], d = x - s.p, n = 0;
+  if (d < 0) { n = 8; d = -d; }
+  if (d >= step) { n |= 4; d -= step; } step >>= 1;
+  if (d >= step) { n |= 2; d -= step; } step >>= 1;
+  if (d >= step) n |= 1;
+  decode(s, n); return n;
+}
+function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function drawWave() {
+  const c = document.getElementById('wave'), g = c.getContext('2d');
+  const f = +document.getElementById('freq').value, W = c.width, H = c.height;
+  g.clearRect(0, 0, W, H);
+  const s = { p: 0, i: 0 }, src = [], out = [], steps = [];
+  for (let x = 0; x < W; x++) {
+    const v = Math.round(24000 * Math.sin(x * f * 0.004) * (x < W / 2 ? 1 : 0.25));
+    src.push(v); encode(s, v); out.push(s.p); steps.push(STEPS[s.i]);
+  }
+  const y = v => H * 0.42 - v / 32768 * H * 0.38;
+  for (const [data, color, width] of [[src, css('--muted'), 3], [out, css('--wave'), 1.5]]) {
+    g.strokeStyle = color; g.lineWidth = width; g.beginPath();
+    data.forEach((v, x) => x ? g.lineTo(x, y(v)) : g.moveTo(x, y(v))); g.stroke();
+  }
+  g.fillStyle = css('--slot');
+  steps.forEach((v, x) => { const h = Math.log2(v / 7 + 1) / 12.3 * H * 0.15; g.fillRect(x, H - h, 1, h); });
+}
+document.getElementById('freq').oninput = drawWave;
+
+// --- 5. The ring ---
+const SLOTS = 32, FRAMES_PER_BLOCK = 1016, PER_FRAME = 32768 / 60;
+let written = SLOTS, played = 0, pos = 0, gaps = 0, stall = 0, starved = false;
+const ring = document.getElementById('ring');
+for (let i = 0; i < SLOTS; i++) ring.appendChild(document.createElement('div'));
+document.getElementById('stall').onclick = () => { stall = +document.getElementById('stallFrames').value; };
+function tick() {
+  // The interrupt: about 546 frames a frame.
+  let want = PER_FRAME;
+  while (want > 0) {
+    if (played === written) { if (!starved) gaps++; starved = true; break; }
+    starved = false;
+    const n = Math.min(want, FRAMES_PER_BLOCK - pos);
+    pos += n; want -= n;
+    if (pos >= FRAMES_PER_BLOCK) { pos = 0; played++; }
+  }
+  // The main loop: refill to full, unless stalled.
+  if (stall > 0) stall--; else written = played + SLOTS;
+  [...ring.children].forEach((d, i) => {
+    const n = ((i - played % SLOTS) + SLOTS) % SLOTS;
+    d.className = n < written - played ? 'full' + (n === 0 ? ' play' : '') : '';
+  });
+  const secs = ((written - played) * FRAMES_PER_BLOCK - pos) / 32768;
+  document.getElementById('stats').innerHTML = 'buffered: ' + Math.max(0, secs).toFixed(2) + ' s' +
+    (stall > 0 ? ' &middot; <span class="bad">main loop stalled (' + stall + ')</span>' : '') +
+    ' &middot; gaps: <span class="' + (gaps ? 'bad' : 'good') + '">' + gaps + '</span>';
+}
+setInterval(tick, 1000 / 60);
+
+document.getElementById('theme').onclick = () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = dark ? 'light' : 'dark';
+  drawWave();
+};
+drawWave();
+</script>
+</body>
+</html>

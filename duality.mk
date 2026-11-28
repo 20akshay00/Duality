@@ -50,7 +50,7 @@
 # shared objects (of every game).
 #
 # Adapted from the BlocksDS ARM9 template (CC0, Antonio Nino Diaz), reduced to
-# what duality uses: C++20, no asset conversion, optional NitroFS.
+# what duality uses: C++20, no asset conversion, NitroFS for the build's own files.
 
 # --- Toolchain ------------------------------------------------------------------
 
@@ -89,7 +89,6 @@ GAME_SUBTITLE ?=
 GAME_AUTHOR   ?=
 GAME_ICON     ?= $(DUALITY)/tools/icon.bmp
 SOURCEDIRS    ?= source
-NITROFSDIR    ?=
 CONSOLE       ?= DS
 
 # The console. DS: the ROM runs on a DS and a DSi (in DSi mode there, at 134 MHz), and the
@@ -246,10 +245,11 @@ else
     GAME_FULL_TITLE := $(GAME_TITLE);$(GAME_SUBTITLE);$(GAME_AUTHOR)
 endif
 
-ifneq ($(strip $(NITROFSDIR)),)
-    NDSTOOL_ARGS += -d $(NITROFSDIR)
-    $(ROM): $(NITROFSDIR)
-endif
+# The ROM's files (NitroFS, docs/streaming.html): build/nitrofs/, written by the sound run
+# (streamed recordings, sounds/NAME.dls). ndstool packs the folder after the program when it
+# has any files; the ROM is packed on every build, so a changed file always gets in (it
+# takes a moment). The PC host reads the same folder.
+ROMFS_DIR := $(BUILDDIR)/nitrofs
 
 # The project file: build/project.mk from project.json, by dlproject.
 ifeq ($(HAS_PROJECT),1)
@@ -279,9 +279,10 @@ $(DLSCRIPT): $(DUALITY)/tools/dlscript/main.cpp $(DUALITY)/duality/tools/script_
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) -static -o $@ $(filter %.cpp,$^)
 
-$(ROM): $(ELF)
+$(ROM): $(ELF) FORCE
 	@echo "  NDSTOOL $@"
-	$(V)$(NDSTOOL) -c $@ -7 $(ARM7ELF) -9 $(ELF) -b $(GAME_ICON) "$(GAME_FULL_TITLE)" $(NDSTOOL_ARGS)
+	$(V)$(NDSTOOL) -c $@ -7 $(ARM7ELF) -9 $(ELF) -b $(GAME_ICON) "$(GAME_FULL_TITLE)" $(NDSTOOL_ARGS) \
+	    $$(if [ -n "$$(find $(ROMFS_DIR) -type f 2>/dev/null | head -n 1)" ]; then echo -d $(ROMFS_DIR); fi)
 
 $(ELF): $(OBJS) $(GAME_SRCS_LIST)
 	@echo "  LD      $@"
@@ -366,7 +367,7 @@ $(ART_OBJ): $(ART_CPP)
 $(SOUND_CPP): $(DLSCENE) FORCE
 	@echo "  DLSOUND $(SOUNDDIR)/"
 	$(V)$(DLSCENE) --sound-out $@ --sound-root "$(SOUNDDIR)" --sound-work $(BUILDDIR)/sounds-ds \
-	    --mmutil "$(MMUTIL_NATIVE)" --sound-target ds
+	    --mmutil "$(MMUTIL_NATIVE)" --sound-target ds --stream-out $(ROMFS_DIR)
 
 $(SOUND_OBJ): $(SOUND_CPP)
 	@echo "  CXX     $<"
@@ -539,7 +540,7 @@ $(PC_SOUND_CPP): $(DLSCENE) FORCE
 	@echo "  DLSOUND $(SOUNDDIR)/"
 	@mkdir -p $(@D)
 	$(V)$(DLSCENE) --sound-out $@ --sound-root "$(SOUNDDIR)" --sound-work $(PCDIR)/sounds \
-	    --mmutil "$(MMUTIL_NATIVE)" --sound-target pc
+	    --mmutil "$(MMUTIL_NATIVE)" --sound-target pc --stream-out $(ROMFS_DIR)
 
 $(PC_SOUND_CPP).o: $(PC_SOUND_CPP)
 	@echo "  PCCXX   $<"

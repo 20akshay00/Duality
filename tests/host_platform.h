@@ -3,6 +3,7 @@
 #pragma once
 
 #include "duality/platform/os.h"
+#include "duality/platform/platform.h"
 #include "duality/platform/screen_plan.h"
 
 #include <cstdint>
@@ -36,6 +37,13 @@ struct Counters
     uint16_t bgPalette[2][256] = {};
     // What the fake reports as playing (tests set these).
     bool musicPlaying = true, jinglePlaying = true;
+    // The PCM stream as started (startPcmStream; fill is null when stopped): tests pull
+    // samples through it, as the DS's interrupt would.
+    platform::PcmFill pcmFill = nullptr;
+    int pcmRate = 0, pcmChannels = 0;
+    // The ROM's files (openRomFile), by path; and how many are open.
+    std::map<std::string, std::vector<uint8_t>> romFiles;
+    int romFilesOpen = 0;
 };
 
 Counters &counters();

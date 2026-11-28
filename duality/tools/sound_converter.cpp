@@ -1,5 +1,6 @@
 #include "duality/tools/sound_converter.h"
 
+#include "third_party/dr_mp3/dr_mp3.h"
 #include "third_party/dr_wav/dr_wav.h"
 #define STB_VORBIS_HEADER_ONLY
 #include "third_party/stb_vorbis/stb_vorbis.c" // declarations only (the code is in sound_libraries.cpp)
@@ -23,7 +24,7 @@ std::string lower(std::string s)
     return s;
 }
 
-bool isEffectExtension(const std::string &ext) { return ext == ".wav" || ext == ".ogg"; }
+bool isEffectExtension(const std::string &ext) { return ext == ".wav" || ext == ".ogg" || ext == ".mp3"; }
 bool isMusicExtension(const std::string &ext)
 {
     return ext == ".xm" || ext == ".it" || ext == ".s3m" || ext == ".mod";
@@ -74,52 +75,124 @@ std::vector<float> toMono(const float *interleaved, size_t frames, int channels)
     return mono;
 }
 
-bool readEffect(const std::string &path, Pcm &out, std::vector<std::string> &errors)
+bool isRecordingFile(const std::string &path) { return isEffectExtension(lower(fs::path(path).extension().string())); }
+
+bool readRecording(const std::string &path, MultiPcm &out, std::vector<std::string> &errors)
 {
     const std::string ext = lower(fs::path(path).extension().string());
-    out = Pcm{};
+    out = MultiPcm{};
+    std::vector<float> data; // interleaved, `channels`
+    int channels = 0;
     if (ext == ".wav")
     {
-        unsigned channels = 0, rate = 0;
+        unsigned c = 0, rate = 0;
         drwav_uint64 frames = 0;
-        float *data = drwav_open_file_and_read_pcm_frames_f32(path.c_str(), &channels, &rate, &frames, nullptr);
-        if (!data)
+        float *f = drwav_open_file_and_read_pcm_frames_f32(path.c_str(), &c, &rate, &frames, nullptr);
+        if (!f)
         {
             errors.push_back(path + ": error: can't read the WAV file");
             return false;
         }
+        data.assign(f, f + size_t(frames) * c);
+        drwav_free(f, nullptr);
+        channels = int(c);
         out.rate = int(rate);
-        out.samples = toMono(data, size_t(frames), int(channels));
-        drwav_free(data, nullptr);
+    }
+    else if (ext == ".mp3")
+    {
+        drmp3_config config{};
+        drmp3_uint64 frames = 0;
+        float *f = drmp3_open_file_and_read_pcm_frames_f32(path.c_str(), &config, &frames, nullptr);
+        if (!f)
+        {
+            errors.push_back(path + ": error: can't read the MP3 file");
+            return false;
+        }
+        data.assign(f, f + size_t(frames) * config.channels);
+        drmp3_free(f, nullptr);
+        channels = int(config.channels);
+        out.rate = int(config.sampleRate);
     }
     else if (ext == ".ogg")
     {
-        int channels = 0, rate = 0;
-        short *data = nullptr;
-        const int frames = stb_vorbis_decode_filename(path.c_str(), &channels, &rate, &data);
-        if (frames < 0 || !data)
+        int c = 0, rate = 0;
+        short *s = nullptr;
+        const int frames = stb_vorbis_decode_filename(path.c_str(), &c, &rate, &s);
+        if (frames < 0 || !s)
         {
             errors.push_back(path + ": error: can't read the OGG file (only Ogg Vorbis is supported)");
             return false;
         }
-        std::vector<float> f(size_t(frames) * size_t(channels));
-        for (size_t i = 0; i < f.size(); i++)
-            f[i] = float(data[i]) / 32768.0f;
-        std::free(data);
+        data.resize(size_t(frames) * size_t(c));
+        for (size_t i = 0; i < data.size(); i++)
+            data[i] = float(s[i]) / 32768.0f;
+        std::free(s);
+        channels = c;
         out.rate = rate;
-        out.samples = toMono(f.data(), size_t(frames), channels);
     }
     else
     {
-        errors.push_back(path + ": error: not an effect file (.wav, .ogg)");
+        errors.push_back(path + ": error: not a recording (.wav, .ogg, .mp3)");
         return false;
     }
-    if (out.samples.empty() || out.rate <= 0)
+    if (data.empty() || out.rate <= 0 || channels <= 0)
     {
         errors.push_back(path + ": error: the file has no audio");
         return false;
     }
+    if (channels <= 2)
+    {
+        out.channels = channels;
+        out.samples = std::move(data);
+    }
+    else
+    {
+        out.channels = 1;
+        out.samples = toMono(data.data(), data.size() / size_t(channels), channels);
+    }
     return true;
+}
+
+bool readEffect(const std::string &path, Pcm &out, std::vector<std::string> &errors)
+{
+    out = Pcm{};
+    MultiPcm in;
+    if (!readRecording(path, in, errors))
+        return false;
+    out.rate = in.rate;
+    out.samples = toMono(in.samples.data(), in.frames(), in.channels);
+    return true;
+}
+
+MultiPcm toMono(const MultiPcm &in)
+{
+    MultiPcm out;
+    out.rate = in.rate;
+    out.samples = toMono(in.samples.data(), in.frames(), in.channels);
+    return out;
+}
+
+MultiPcm resample(const MultiPcm &in, int maxRate)
+{
+    if (in.rate <= maxRate)
+        return in;
+    MultiPcm out;
+    out.rate = maxRate;
+    out.channels = in.channels;
+    for (int c = 0; c < in.channels; c++)
+    {
+        Pcm one;
+        one.rate = in.rate;
+        one.samples.resize(in.frames());
+        for (size_t i = 0; i < one.samples.size(); i++)
+            one.samples[i] = in.samples[i * size_t(in.channels) + size_t(c)];
+        const Pcm r = resample(one, maxRate);
+        if (c == 0)
+            out.samples.assign(r.samples.size() * size_t(in.channels), 0);
+        for (size_t i = 0; i < r.samples.size(); i++)
+            out.samples[i * size_t(in.channels) + size_t(c)] = r.samples[i];
+    }
+    return out;
 }
 
 Pcm resample(const Pcm &in, int maxRate)
@@ -191,27 +264,44 @@ std::string soundToCpp(const std::vector<uint8_t> &bank, const std::vector<Sound
 {
     std::ostringstream o;
     o << "// Generated by dlscene from the game's sounds (docs/sound.html). Do not edit.\n\n"
-         "#include \"duality/audio/audio.h\"\n\n#include <cstdint>\n";
+         "#include \"duality/audio/audio.h\"\n";
+    const bool streams = std::any_of(entries.begin(), entries.end(),
+                                     [](const SoundEntry &e) { return e.kind == SoundKind::Stream; });
+    if (streams)
+        o << "#include \"duality/audio/music_stream.h\"\n";
+    o << "\n#include <cstdint>\n";
     if (entries.empty())
     {
         o << "\n// No sounds: no soundbank.\n";
         return o.str();
     }
-    o << "\n// The soundbank (mmutil), " << bank.size() << " bytes.\n";
-    o << "alignas(4) static const uint8_t dlSoundBank[] = {";
-    for (size_t i = 0; i < bank.size(); i++)
+    if (!bank.empty())
     {
-        char hex[8];
-        std::snprintf(hex, sizeof hex, "0x%02X,", bank[i]);
-        o << (i % 16 == 0 ? "\n    " : " ") << hex;
+        o << "\n// The soundbank (mmutil), " << bank.size() << " bytes.\n";
+        o << "alignas(4) static const uint8_t dlSoundBank[] = {";
+        for (size_t i = 0; i < bank.size(); i++)
+        {
+            char hex[8];
+            std::snprintf(hex, sizeof hex, "0x%02X,", bank[i]);
+            o << (i % 16 == 0 ? "\n    " : " ") << hex;
+        }
+        o << "\n};\n";
     }
-    o << "\n};\n\nstatic const SoundEntry dlSoundEntries[] = {\n";
+    else
+        o << "\n// No soundbank: only streamed recordings.\n";
+    o << "\nstatic const SoundEntry dlSoundEntries[] = {\n";
     for (size_t i = 0; i < entries.size(); i++)
         o << "    {\"" << cString(names[i]) << "\", SoundKind::"
-          << (entries[i].kind == SoundKind::Music ? "Music" : "Effect") << ", " << entries[i].id << ", "
-          << entries[i].frames << "},\n";
-    o << "};\n\nstatic const SoundBankData dlSoundBankData{dlSoundBank, " << bank.size()
-      << "u, dlSoundEntries, " << entries.size() << "};\n"
+          << (entries[i].kind == SoundKind::Music    ? "Music"
+              : entries[i].kind == SoundKind::Stream ? "Stream"
+                                                     : "Effect")
+          << ", " << entries[i].id << ", " << entries[i].frames << "},\n";
+    o << "};\n\nstatic const SoundBankData dlSoundBankData{" << (bank.empty() ? "nullptr" : "dlSoundBank") << ", "
+      << bank.size() << "u, dlSoundEntries, " << entries.size() << "};\n"
       << "static const audio::BankRegistration dlSoundRegistration(dlSoundBankData);\n";
+    if (streams)
+        o << "\n// The streamed recordings' ring (audio/music_stream.h): only in games that have them.\n"
+             "alignas(4) static uint8_t dlStreamRing[music_stream::RING_BYTES];\n"
+             "static const music_stream::BufferRegistration dlStreamBuffer(dlStreamRing, sizeof dlStreamRing);\n";
     return o.str();
 }

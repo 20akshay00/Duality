@@ -79,3 +79,10 @@ TEST(asset_report_of_a_background_and_sounds)
     CHECK(fact(s, "ROM") == "172.3 KB" && warns(s, "Long for an effect"));
     CHECK(fact(musicReport(30000), "ROM") == "29.3 KB");
 }
+
+TEST(a_streamed_recording_reports_its_rom_and_ram)
+{
+    const AssetReport r = streamReport(25.0, 44100, 32768, 2);
+    CHECK(fact(r, "Converted") == "32768 Hz, stereo, IMA-ADPCM (from 44100 Hz)");
+    CHECK(fact(r, "ROM") == "807.0 KB" && fact(r, "RAM") == "32 KB while it plays (the stream's ring)");
+}

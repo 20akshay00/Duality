@@ -1,10 +1,14 @@
 #include "duality/audio/audio.h"
 
+#include "duality/audio/music_stream.h"
+
 #include "duality/core/assert.h"
+#include "duality/core/debug.h"
 #include "duality/core/hash.h"
 #include "duality/platform/platform.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 
 namespace {
@@ -71,7 +75,10 @@ void applyVolume()
     v = int((int64_t(v) * music_.volume.raw()) >> 12);
     v = std::clamp(v, 0, FULL_VOLUME);
     if (v != sent_)
+    {
         platform::setMusicVolume(v);
+        music_stream::setVolume(v);
+    }
     sent_ = v;
 }
 
@@ -86,7 +93,10 @@ const SoundEntry &lookup(const char *name)
 void requireKind(const SoundEntry &e, SoundKind kind, const char *use)
 {
     DL_ASSERT(e.kind == kind, "audio: '%s' is %s; %s", e.name,
-              e.kind == SoundKind::Music ? "music (a module)" : "an effect (a recording)", use);
+              e.kind == SoundKind::Music    ? "music (a module)"
+              : e.kind == SoundKind::Stream ? "music (a streamed recording)"
+                                            : "an effect (a recording)",
+              use);
 }
 
 void start(const SoundEntry &song, bool loop, int fadeFrames, fx12 volume)
@@ -98,7 +108,15 @@ void start(const SoundEntry &song, bool loop, int fadeFrames, fx12 volume)
     music_.level = fadeFrames > 0 ? 0 : FULL_VOLUME;
     sent_ = -1; // a new song: send its volume
     applyVolume();
-    platform::startMusic(song.id, loop);
+    if (song.kind == SoundKind::Stream)
+    {
+        char path[160];
+        std::snprintf(path, sizeof path, "sounds/%s.dls", song.name);
+        if (!music_stream::start(path, loop))
+            debug::log("audio: can't stream %s (not in the ROM's files?)", path);
+    }
+    else
+        platform::startMusic(song.id, loop);
     music_.phase = fadeFrames > 0 ? MusicFadePhase::FadeIn : MusicFadePhase::Full;
     music_.frames = fadeFrames;
     music_.step = 0;
@@ -107,7 +125,9 @@ void start(const SoundEntry &song, bool loop, int fadeFrames, fx12 volume)
 
 void stopNow()
 {
-    if (music_.current)
+    if (music_.current && music_.current->kind == SoundKind::Stream)
+        music_stream::stop();
+    else if (music_.current)
         platform::stopMusic();
     const SoundEntry *ended = music_.ended;
     music_ = MusicState{};
@@ -158,7 +178,7 @@ void init()
     jingle_ = JingleState{};
     sent_ = -1;
     frame_ = 0;
-    ready_ = bank_ && bank_->size > 0;
+    ready_ = bank_ && bank_->count > 0; // (a bank of streams only has no bytes: size 0)
     if (ready_)
         platform::initAudio(bank_->bytes, bank_->size);
 }
@@ -205,7 +225,7 @@ void playMusic(const char *name, int fadeFrames, bool loop, fx12 volume)
 
 void playMusic(const SoundEntry &song, int fadeFrames, bool loop, fx12 volume)
 {
-    requireKind(song, SoundKind::Music, "use audio::play");
+    DL_ASSERT(audio::isMusic(song), "audio: '%s' is an effect (a recording in RAM); use audio::play", song.name);
     if (!ready_)
         return;
     fadeFrames = std::max(fadeFrames, 0);
@@ -294,10 +314,11 @@ const SoundEntry *jingleEnded()
 void update()
 {
     frame_++;
+    music_stream::update(); // the stream's next blocks from the ROM
 
     // A song that doesn't loop ends by itself.
     if (music_.current && !music_.loop && music_.phase != MusicFadePhase::FadeOut && frame_ - music_.startedAt >= GRACE_FRAMES &&
-        !platform::musicPlaying())
+        !(music_.current->kind == SoundKind::Stream ? music_stream::active() : platform::musicPlaying()))
     {
         music_.ended = music_.current;
         stopNow();

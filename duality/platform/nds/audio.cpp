@@ -2,7 +2,8 @@
 // arm7_maxmod.elf, chosen in duality.mk) plays modules and effects on the 16
 // hardware channels; libmm9, here on the ARM9, sends it commands through the FIFO.
 // The soundbank is in main RAM (compiled into the program), so "loading" a sound
-// only tells Maxmod where it is; it's done once per sound, on first use.
+// only tells Maxmod where it is; it's done once per sound, on first use. Recorded music
+// is a PCM stream (startPcmStream), decoded by audio/music_stream.cpp.
 
 #include "duality/platform/platform.h"
 
@@ -20,9 +21,54 @@ bool musicLoaded[MAX_IDS];
 
 namespace platform {
 
-void initAudio(const uint8_t *bank, uint32_t)
+void initAudio(const uint8_t *bank, uint32_t size)
 {
-    mmInitDefaultMem(reinterpret_cast<mm_addr>(const_cast<uint8_t *>(bank)));
+    if (size == 0) // only streamed music: Maxmod still runs the stream
+        mmInitNoSoundbank();
+    else
+        mmInitDefaultMem(reinterpret_cast<mm_addr>(const_cast<uint8_t *>(bank)));
+}
+
+// The PCM stream: Maxmod plays it on hardware channels of its own and asks for samples
+// from its timer interrupt (timer 0; timers 2-3 are platform::ticks).
+namespace {
+
+PcmFill pcmFill = nullptr;
+bool pcmOpen = false;
+
+mm_word fillStream(mm_word length, mm_addr dest, mm_stream_formats)
+{
+    if (pcmFill)
+        pcmFill(static_cast<int16_t *>(dest), int(length)); // it writes silence for what it lacks
+    return length;
+}
+
+} // namespace
+
+void startPcmStream(int rate, int channels, PcmFill fill)
+{
+    stopPcmStream();
+    pcmFill = fill;
+    mm_stream stream{};
+    stream.sampling_rate = mm_word(rate);
+    // Frames Maxmod keeps ahead (a multiple of 16): 1/32 s at 32 kHz. Smaller means shorter
+    // interrupts (each decodes what was played since the last), so they hold up the main loop's
+    // VBlank work for less time.
+    stream.buffer_length = 1024;
+    stream.callback = fillStream;
+    stream.format = channels == 2 ? MM_STREAM_16BIT_STEREO : MM_STREAM_16BIT_MONO;
+    stream.timer = MM_TIMER0;
+    stream.manual = 0; // filled from the timer interrupt
+    mmStreamOpen(&stream);
+    pcmOpen = true;
+}
+
+void stopPcmStream()
+{
+    if (pcmOpen)
+        mmStreamClose();
+    pcmOpen = false;
+    pcmFill = nullptr;
 }
 
 int playEffect(int id, int volume, int rate, bool interruptible)

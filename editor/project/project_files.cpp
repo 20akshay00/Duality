@@ -101,7 +101,7 @@ ProjectFileKind projectFileKind(const std::string &path)
         return ProjectFileKind::Map;
     if (ext == ".tsj")
         return ProjectFileKind::TileSet;
-    if (ext == ".wav" || ext == ".ogg")
+    if (ext == ".wav" || ext == ".ogg" || ext == ".mp3")
         return ProjectFileKind::Sound;
     if (ext == ".xm" || ext == ".it" || ext == ".s3m" || ext == ".mod")
         return ProjectFileKind::Music;

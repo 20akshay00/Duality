@@ -60,8 +60,9 @@ enum class Counter : uint8_t
     Tweens,                              // running tweens, of DL_TWEENS
     TweenSteps,                          // their steps, of DL_TWEEN_STEPS
     Effects,                             // sound effects playing, of 16 channels
+    StreamGaps,                          // times streamed music ran dry since it started
 };
-constexpr int COUNTER_COUNT = int(Counter::Effects) + 1;
+constexpr int COUNTER_COUNT = int(Counter::StreamGaps) + 1;
 
 struct CounterInfo
 {
