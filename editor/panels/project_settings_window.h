@@ -31,11 +31,13 @@ public:
     bool isOpen() const { return open_; }
 
     // Draws it while open. True when project.json was written (the editor reads it again).
-    // `sceneNames`: the start scene's choices.
-    bool draw(const std::vector<std::string> &sceneNames, OutputLog &log);
+    // `sceneNames`: the start scene's choices; `singleScenes`: the one-screen scenes, the
+    // choices for a second start scene on the other screen.
+    bool draw(const std::vector<std::string> &sceneNames, const std::vector<std::string> &singleScenes, OutputLog &log);
 
 private:
-    bool drawGeneral(const std::vector<std::string> &sceneNames, OutputLog &log);
+    bool drawGeneral(const std::vector<std::string> &sceneNames, const std::vector<std::string> &singleScenes,
+                     OutputLog &log);
     bool drawCollisionLayers(OutputLog &log);
     void drawInputMap(OutputLog &log);
     // A button per DS button for an action, lit if bound; true when one was clicked.

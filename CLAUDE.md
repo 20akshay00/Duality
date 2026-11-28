@@ -98,6 +98,8 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   renderer, the platform, VRAM, palettes, `screen::` effects, a Dual world's halves) is per engine;
   only `SceneStage`'s API, scene files' `"screen"` and the stylus speak of physical screens
   (`SceneStage::engineOn`). The `screens` node property (Top / Bottom / Both) names the engines' halves.
+  A second start scene for the other screen: project.json's `startSceneOther`. The editor sets a scene's
+  layout in the canvas toolbar (`SetSceneSettingsCommand`); "Beside:" previews another scene on the other screen.
 - **A scene places another with `"instance": "name"`** (+ `props`, `overrides`, and a `"type"` derived from its root's for a script on it), resolved by
   the converter (docs/scenes.html, section 8); scenes and maps may instance each other.
 - **Sounds are files under `sounds/`** (effects `.wav` / `.ogg`, music `.xm` / `.it` / `.s3m` /

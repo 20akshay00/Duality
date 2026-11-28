@@ -95,8 +95,9 @@ public:
     // During another move's or swap's "out", a request is ignored (the first wins).
     void swapScreens(const Transition &transition = {});
 
-    // Load a scene now (the start scene), on its file's screen.
+    // Load a scene now (the start scene), on its file's screen, or a Single one on `screen`.
     void loadScene(const SceneData &scene);
+    void loadScene(const SceneData &scene, Screen screen);
     // Unload both scenes.
     void unload();
 

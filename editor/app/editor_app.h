@@ -72,6 +72,9 @@ private:
     // A scene's text by name, for instances: an open one as in its tab, else its file, else a map.
     std::optional<std::string> sceneText(const std::string &name);
     void syncPreview(); // the preview shows the active scene as it is now
+    // The scene beside a one-screen active scene (its choice in the settings), loaded on the
+    // other engine; and which one-screen scenes there are to choose from.
+    void syncAlongside(bool force);
     void openScene(const std::string &sceneName);
     void closeScene(SceneDocument &doc);
     // Node commands on the active scene's selection (the tree panel's menu, shortcuts).
@@ -177,6 +180,8 @@ private:
     CanvasPanel canvas_;
     const SceneDocument *previewDoc_ = nullptr; // what the preview holds
     uint64_t previewRevision_ = 0;
+    std::unique_ptr<PreviewScene> alongside_;   // the scene beside it (a one-screen scene), or empty
+    CanvasAlongside alongsideChoice_;           // its name, the choices, and alongside_ once loaded
     std::vector<std::string> previewProblems_;
     InspectorChoices inspectorChoices_;
 

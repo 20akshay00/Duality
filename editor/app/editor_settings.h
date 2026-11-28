@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -59,6 +60,11 @@ public:
     int layoutVersion() const { return layoutVersion_; }
     void setLayoutVersion(int version) { layoutVersion_ = version; }
 
+    // The scene the canvas shows beside a one-screen scene, for reference (CanvasAlongside):
+    // per project folder and scene; "" for none. Editor-only: never in the game's files.
+    std::string alongsideScene(const std::string &project, const std::string &scene) const;
+    void setAlongsideScene(const std::string &project, const std::string &scene, const std::string &other);
+
 private:
     std::string folder_;
     std::vector<std::string> recent_;
@@ -69,4 +75,5 @@ private:
     float uiScale_ = 1.1f;
     float layoutScale_ = 0;
     int layoutVersion_ = 0;
+    std::map<std::string, std::map<std::string, std::string>> alongside_; // project -> scene -> scene beside
 };

@@ -47,6 +47,29 @@ void EditorSettings::load()
         layoutScale_ = doc["layoutScale"].get<float>();
     if (doc.is_object() && doc.contains("layoutVersion") && doc["layoutVersion"].is_number_integer())
         layoutVersion_ = doc["layoutVersion"].get<int>();
+    if (doc.is_object() && doc.contains("alongside") && doc["alongside"].is_object())
+        for (auto p = doc["alongside"].begin(); p != doc["alongside"].end(); ++p)
+            if (p.value().is_object())
+                for (auto s = p.value().begin(); s != p.value().end(); ++s)
+                    if (s.value().is_string())
+                        alongside_[p.key()][s.key()] = s.value().get<std::string>();
+}
+
+std::string EditorSettings::alongsideScene(const std::string &project, const std::string &scene) const
+{
+    const auto p = alongside_.find(project);
+    if (p == alongside_.end())
+        return "";
+    const auto s = p->second.find(scene);
+    return s == p->second.end() ? "" : s->second;
+}
+
+void EditorSettings::setAlongsideScene(const std::string &project, const std::string &scene, const std::string &other)
+{
+    if (other.empty())
+        alongside_[project].erase(scene);
+    else
+        alongside_[project][scene] = other;
 }
 
 void EditorSettings::save() const
@@ -68,6 +91,8 @@ void EditorSettings::save() const
     doc["uiScale"] = uiScale_;
     doc["layoutScale"] = layoutScale_;
     doc["layoutVersion"] = layoutVersion_;
+    if (!alongside_.empty())
+        doc["alongside"] = alongside_;
     std::ofstream(utf8Path(folder_ + "settings.json"), std::ios::binary) << doc.dump(2) << "\n";
 }
 

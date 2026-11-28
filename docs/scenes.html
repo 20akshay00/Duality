@@ -557,10 +557,15 @@ app::stage().changeScenes("level1", "map", Transition::fade(20));</pre>
 <p>The example <code>examples/screens</code> does this: a level on the top screen, an inventory below whose buttons
 swap the screens, move the inventory over (the level there goes) and start the level again on the other screen.
 Each scene's counter shows that a swap or a move never reloads it.</p>
+<p><b>In the editor</b> (step 3). The canvas toolbar's layout menu sets a scene's layout: <i>Both screens</i>,
+<i>Top screen</i> or <i>Bottom screen</i> (undoable). A one-screen scene shows one frame in the World view, its
+own world; in the Screens view, <i>Beside:</i> picks another one-screen scene to show dimmed on the other screen,
+for reference (kept in the editor's settings, never in the game). The inspector hides <code>screens</code> on its
+nodes. A game can start with a scene on each screen: project.json's <code>startSceneOther</code>, set in Project
+settings.</p>
 <p class="small">Not yet: a transition that slides a scene across from one screen to the other (it needs the
-picture on both engines at once: display capture into a VRAM bank, later); the editor's layout setting and
-preview of the other screen, a start scene per screen (step 3); the on-screen keyboard draws only with the sub
-engine.</p>
+picture on both engines at once: display capture into a VRAM bank, later); the on-screen keyboard draws only
+with the sub engine.</p>
 
 </main>
 <script>

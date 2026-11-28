@@ -16,7 +16,12 @@ struct SceneTree::OwnMemory
     BumpAllocator frame{"frame", frameBlock, DL_FRAME_MEMORY};
 };
 
-SceneTree::SceneTree() : own_(new OwnMemory), frameMemory_(&own_->frame), sceneMemory_(&own_->scene) {}
+SceneTree::SceneTree() : SceneTree(Engine::Main) {}
+
+SceneTree::SceneTree(Engine engine)
+    : engine_(engine), own_(new OwnMemory), frameMemory_(&own_->frame), sceneMemory_(&own_->scene)
+{
+}
 
 SceneTree::SceneTree(BumpAllocator &sceneMemory, BumpAllocator &frameMemory, Engine engine, SceneStage &stage)
     : engine_(engine), stage_(&stage), frameMemory_(&frameMemory), sceneMemory_(&sceneMemory)

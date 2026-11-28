@@ -82,3 +82,14 @@ TEST(project_file_checks_fields_for_the_editor)
     checkProjectFile(p, errors);
     CHECK(errors.size() == 2 && hasError(errors, "lower-case") && hasError(errors, "no ';'"));
 }
+
+TEST(project_file_has_a_start_scene_for_the_other_screen)
+{
+    const std::string text = "{\n  \"name\": \"screens\",\n  \"title\": \"Two screens\",\n"
+                             "  \"startScene\": \"level\",\n  \"startSceneOther\": \"inventory\"\n}\n";
+    ProjectFile p;
+    std::vector<std::string> errors;
+    CHECK(readProjectFile(text, p, errors) && p.startSceneOther == "inventory");
+    CHECK(writeProjectFile(p) == text);
+    CHECK(projectMakefile(p).find("START_SCENE_OTHER := inventory\n") != std::string::npos);
+}

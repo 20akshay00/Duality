@@ -3,5 +3,6 @@
   "title": "Duality: two screens",
   "subtitle": "A scene per screen",
   "author": "github.com/20akshay00",
-  "startScene": "inventory"
+  "startScene": "inventory",
+  "startSceneOther": "level"
 }

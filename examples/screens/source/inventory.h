@@ -1,4 +1,5 @@
-// The inventory (scenes/inventory.scene.json): the start scene, one screen, with three
+// The inventory (scenes/inventory.scene.json): the start scene, one screen (the level is
+// project.json's startSceneOther, on the other screen), with three
 // buttons that drive the scene stage (duality/nodes/tree/scene_stage.h). Its press count
 // shows that it is never reloaded by a swap or a move, or by the level changing.
 
@@ -20,12 +21,7 @@ public:
     /// What happened last, and where this scene is.
     NodeRef<Label> status;
 
-    void ready() override
-    {
-        setLook();
-        if (!app::stage().tree(otherScreen()).root()) // at start: the level beside us
-            app::stage().changeScene("level", otherScreen());
-    }
+    void ready() override { setLook(); }
 
     void process() override
     {

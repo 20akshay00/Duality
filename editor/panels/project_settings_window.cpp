@@ -100,7 +100,8 @@ void ProjectSettingsWindow::open(const std::string &projectFolder)
     ImGui::SetWindowFocus("Project Settings");
 }
 
-bool ProjectSettingsWindow::draw(const std::vector<std::string> &sceneNames, OutputLog &log)
+bool ProjectSettingsWindow::draw(const std::vector<std::string> &sceneNames,
+                                 const std::vector<std::string> &singleScenes, OutputLog &log)
 {
     if (!open_)
         return false;
@@ -117,7 +118,7 @@ bool ProjectSettingsWindow::draw(const std::vector<std::string> &sceneNames, Out
         {
             if (ImGui::BeginTabItem("General"))
             {
-                saved |= drawGeneral(sceneNames, log);
+                saved |= drawGeneral(sceneNames, singleScenes, log);
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Collision layers"))
@@ -139,7 +140,8 @@ bool ProjectSettingsWindow::draw(const std::vector<std::string> &sceneNames, Out
 
 // --- General -------------------------------------------------------------------------------------
 
-bool ProjectSettingsWindow::drawGeneral(const std::vector<std::string> &sceneNames, OutputLog &log)
+bool ProjectSettingsWindow::drawGeneral(const std::vector<std::string> &sceneNames,
+                                        const std::vector<std::string> &singleScenes, OutputLog &log)
 {
     if (!projectError_.empty())
     {
@@ -176,6 +178,30 @@ bool ProjectSettingsWindow::drawGeneral(const std::vector<std::string> &sceneNam
                     changed = true;
                 }
             ImGui::EndCombo();
+        }
+        // A second start scene: only when the start scene takes one screen.
+        const bool startSingle =
+            std::find(singleScenes.begin(), singleScenes.end(), project_.startScene) != singleScenes.end();
+        if (startSingle || !project_.startSceneOther.empty())
+        {
+            label("Other screen", "A one-screen scene for the other screen at start: the start scene takes one\n"
+                                  "screen (its \"layout\" is Single), this one the other. Play (F5) starts both.");
+            const std::string other = project_.startSceneOther.empty() ? "(nothing)" : project_.startSceneOther;
+            if (ImGui::BeginCombo("##startOther", other.c_str()))
+            {
+                if (ImGui::Selectable("(nothing)", project_.startSceneOther.empty()))
+                {
+                    project_.startSceneOther.clear();
+                    changed = true;
+                }
+                for (const std::string &s : singleScenes)
+                    if (s != project_.startScene && ImGui::Selectable(s.c_str(), s == project_.startSceneOther))
+                    {
+                        project_.startSceneOther = s;
+                        changed = true;
+                    }
+                ImGui::EndCombo();
+            }
         }
         label("Icon", "The DS menu's icon: a 32 x 32 BMP of at most 16 colours, its path from the project folder.\n"
                       "Empty: duality's.");

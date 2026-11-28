@@ -1,6 +1,7 @@
 #include "editor/app/editor_tooltip.h"
 #include "editor/panels/inspector_panel.h"
 
+#include "editor/document/set_scene_settings_command.h"
 #include "editor/document/command_group.h"
 
 #include "editor/document/instance_insides.h"
@@ -268,7 +269,11 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
     // Each class's properties, base first; groups fold.
     const std::vector<const CatalogType *> chain = catalog.chain(values.type);
     // @showIf: a property shown only while another has one of some values (a shape's fields).
+    // In a one-screen scene, `screens` is hidden: the scene's screen decides (SceneTree::pinScreens).
+    const bool singleScreen = SetSceneSettingsCommand::read(doc->file()).layout == SceneLayout::Single;
     auto shown = [&](const CatalogMember &m) {
+        if (singleScreen && m.name == "screens")
+            return false;
         if (m.showIf.empty())
             return true;
         OrderedJson v;

@@ -345,9 +345,16 @@ docs/scenes.html, section 5, "Scripts".
   tree's GUI and process passes); `moveScene` / `swapScreens` take a transition over both
   screens (the stage's own `TransitionPlayer`; the engines trade screens on the covered
   frame); `changeScenes(top, bottom, transition)`. Example: `examples/screens` (a level on top,
-  an inventory below whose buttons swap, move and reload; both keep their state). Not yet: a slide across the screens
-  (display capture), the editor's side (step 3), a start scene per screen; the Keyboard node
-  draws only with the sub engine.
+  an inventory below whose buttons swap, move and reload; both keep their state). **The
+  editor's side (step 3):** the canvas toolbar's layout menu (Both screens / Top screen /
+  Bottom screen; `SetSceneSettingsCommand`, undoable); a one-screen scene previews on its
+  screen's engine, in its own world (one frame in the World view); "Beside:" picks another
+  one-screen scene shown dimmed on the other screen in the Screens view (editor settings, per
+  project and scene, never in the game); the inspector hides `screens` on its nodes. **A start
+  scene per screen:** project.json's optional `startSceneOther` (`START_SCENE_OTHER`, set in
+  Project settings), a one-screen scene loaded on the screen `startScene` leaves free;
+  F6 (this scene) starts the scene alone. Not yet: a slide across the screens (display
+  capture); the Keyboard node draws only with the sub engine.
 
 ## Memory
 
@@ -523,10 +530,9 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   monitor, Dear ImGui vendored) is done: see "Debug tools" above.
 - **The editor's known limitations (kept current; remove an entry when it is fixed):**
   - *Behaviour:*
-    - A scene's `"layout"` / `"screen"` (one-screen scenes, 2026-11-28) are set in its file
-      by hand: no setting in the editor yet, the canvas shows a Single scene as if it were on
-      the top screen, the inspector still offers `screens` on its nodes (ignored there), and
-      Play starts one scene (step 3 of the per-screen work).
+    - The scene shown beside a one-screen scene (Screens view) is loaded when the tab becomes
+      active or the layout or choice changes: edits to it in another tab show after switching
+      back. The World view shows a one-screen scene alone (the two scenes are separate worlds).
     - NodeRef values (a World's `walker: "Level/Objects/Walker"`) don't follow a rename or a move
       of the node they name. The converter reports a broken one when the game builds.
     - The colour picker's popup writes on every change, so dragging through colours makes one undo

@@ -18,6 +18,7 @@
 #   GAME_ICON     := icon.bmp         # optional, 32x32 BMP; defaults to duality's icon
 #   SOURCEDIRS    := source           # game code, searched recursively (default: source)
 #   START_SCENE   := level1           # the scene the game starts in (optional with one scene)
+#   START_SCENE_OTHER := inventory    # a one-screen scene on the other screen at start (optional)
 #   ARTDIR        := art              # imported art, searched recursively (default: art)
 #   SOUNDDIR      := sounds           # effects and music, searched recursively (default: sounds)
 #   INPUTFILE     := input.json       # input actions, optional (default: input.json)
@@ -139,6 +140,8 @@ engineDir = $(ENGINE_ROOT)/$(1)-$(shell printf '%s' '$(subst ','\'',$(2))' | md5
 HOST_CXX    ?= g++
 SCENEDIR    ?= scenes
 START_SCENE ?=
+# A one-screen scene for the other screen at start (project.json's startSceneOther).
+START_SCENE_OTHER ?=
 SCENES      := $(sort $(wildcard $(SCENEDIR)/*.scene.json))
 # Fonts: the engine's (fonts/ in duality) and the game's own (FONTDIR), docs/text.html.
 FONTDIR     ?= fonts
@@ -304,7 +307,8 @@ $(SCENES_CPP): $(DLSCENE) $(GEN_SRCS) FORCE
 	$(V)$(DLSCENE) --out $@ --registry $(BUILDDIR)/registry.json --art-root "$(ARTDIR)" --sound-root "$(SOUNDDIR)" \
 	    --map-root "$(MAPDIR)" --docs $(BUILDDIR)/docs.json --engine-root "$(DUALITY)/duality" \
 	    $(foreach d,$(SOURCEDIRS),--doc-root "$(d)") --doc-root "$(GEN_DIR)" \
-	    $(if $(strip $(START_SCENE)),--start $(START_SCENE)) $(SCENES) $(FONTS)
+	    $(if $(strip $(START_SCENE)),--start $(START_SCENE)) \
+	    $(if $(strip $(START_SCENE_OTHER)),--start-other $(START_SCENE_OTHER)) $(SCENES) $(FONTS)
 
 # The type registry and docs only (`build registry`): what the editor runs when a game
 # source file is saved (docs/editor-plan.md, section 5.11). Rebuilds the converter
@@ -475,7 +479,8 @@ $(PC_ENGINE_DIR)/%.c.o: $(DUALITY)/%.c
 # START_SCENE as a symbol, like the DS's generated scenes.cpp; rewritten only when it changes.
 $(PC_START_CPP): FORCE
 	@mkdir -p $(@D)
-	@printf 'extern const char *const dlStartScene = "%s";\n' "$(START_SCENE)" > $@.tmp
+	@printf 'extern const char *const dlStartScene = "%s";\nextern const char *const dlStartSceneOther = "%s";\n' \
+	    "$(START_SCENE)" "$(START_SCENE_OTHER)" > $@.tmp
 	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
 
 $(PC_START_CPP).o: $(PC_START_CPP)

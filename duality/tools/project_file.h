@@ -8,6 +8,7 @@
 //       "subtitle": "Tile maps test game",  // optional
 //       "author": "someone",                // optional
 //       "startScene": "world",              // optional with one scene
+//       "startSceneOther": "inventory",     // optional: a one-screen scene on the other screen
 //       "icon": "icon.bmp",                 // optional: 32x32 BMP; default duality's
 //       "collisionLayers": ["world", "player", "coins"]  // optional: names of layer bits 1, 2, ... (at most 32)
 //     }
@@ -24,6 +25,9 @@
 struct ProjectFile
 {
     std::string name, title, subtitle, author, startScene, icon;
+    // A one-screen (Single) scene loaded on the screen startScene (also Single) leaves free
+    // (scene_stage.h); "" for none.
+    std::string startSceneOther;
     std::vector<std::string> collisionLayers; // [0] names bit 1 (value 1), [1] bit 2 (value 2), ...
     std::string leadingComment;               // the text before '{', kept as written ("" for none)
 };

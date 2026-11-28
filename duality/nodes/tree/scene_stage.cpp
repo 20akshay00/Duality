@@ -96,9 +96,11 @@ void SceneStage::swapScreens(const Transition &transition)
         targetSwap_ = EngineSwap{true, std::nullopt};
 }
 
-void SceneStage::loadScene(const SceneData &scene)
+void SceneStage::loadScene(const SceneData &scene) { loadScene(scene, sceneSettings(scene).screen); }
+
+void SceneStage::loadScene(const SceneData &scene, Screen screen)
 {
-    SceneTree &t = tree(isDual(scene) ? Engine::Main : engineOn(sceneSettings(scene).screen));
+    SceneTree &t = tree(isDual(scene) ? Engine::Main : engineOn(screen));
     if (isDual(scene))
         mainOnBottom_ = false; // a Dual scene arrives the right way up
     makeRoomFor(t, scene);

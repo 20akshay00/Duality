@@ -46,7 +46,9 @@ struct FrameTimes
 namespace app {
 
 [[noreturn]] void run(Node &root);            // a root built in code; never returns
-[[noreturn]] void run(const char *sceneName); // a scene from data (scene_data.h); never returns
+// A scene from data (scene_data.h), on its file's screen; with `otherScene` (two one-screen
+// scenes), that one on the other screen. Never returns.
+[[noreturn]] void run(const char *sceneName, const char *otherScene = "");
 
 // The two screens' scene trees (scene_stage.h). A node's own tree is node.tree(): its screen's.
 SceneStage &stage();

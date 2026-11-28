@@ -9,7 +9,8 @@ namespace {
 
 using json = nlohmann::ordered_json;
 
-const std::vector<std::string> KEYS{"name", "title", "subtitle", "author", "startScene", "icon", "collisionLayers"};
+const std::vector<std::string> KEYS{"name",           "title", "subtitle",       "author",
+                                    "startScene",     "startSceneOther", "icon", "collisionLayers"};
 
 // A name for files and folders: lower-case letters, digits, '_' and '-'.
 bool isFileName(const std::string &s)
@@ -79,6 +80,7 @@ bool readProjectFile(const std::string &text, ProjectFile &out, std::vector<std:
     text_("subtitle", out.subtitle, false);
     text_("author", out.author, false);
     text_("startScene", out.startScene, false);
+    text_("startSceneOther", out.startSceneOther, false);
     text_("icon", out.icon, false);
     // The values' checks, but not again for a missing name or title (reported above).
     std::vector<std::string> checks;
@@ -136,6 +138,7 @@ std::string writeProjectFile(const ProjectFile &p)
     optional("subtitle", p.subtitle);
     optional("author", p.author);
     optional("startScene", p.startScene);
+    optional("startSceneOther", p.startSceneOther);
     optional("icon", p.icon);
     std::vector<std::string> layers = p.collisionLayers;
     while (!layers.empty() && layers.back().empty())
@@ -162,6 +165,7 @@ std::string projectMakefile(const ProjectFile &p)
     line("GAME_SUBTITLE", p.subtitle);
     line("GAME_AUTHOR", p.author);
     line("START_SCENE", p.startScene);
+    line("START_SCENE_OTHER", p.startSceneOther);
     line("GAME_ICON", p.icon);
     return out;
 }

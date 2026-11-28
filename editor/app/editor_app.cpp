@@ -4,6 +4,7 @@
 #include "editor/app/editor_icons.h"
 #include "editor/app/editor_tooltip.h"
 #include "editor/app/menu_spacing.h"
+#include "editor/document/set_scene_settings_command.h"
 #include "editor/document/utf8_path.h"
 #include "editor/document/add_node_command.h"
 #include "editor/document/delete_node_command.h"
@@ -127,6 +128,7 @@ bool EditorApp::init()
     while (engineFolder_.size() > 1 && engineFolder_.back() == '/')
         engineFolder_.pop_back();
     preview_ = std::make_unique<PreviewScene>();
+    alongside_ = std::make_unique<PreviewScene>();
     canvasTextures_ = std::make_unique<CanvasTextures>(renderer_);
 
     std::vector<std::string> messages;
@@ -576,6 +578,42 @@ void EditorApp::syncPreview()
         for (const std::string &p : problems)
             log_.warning(doc->sceneName() + ": " + p);
     previewProblems_ = problems;
+    syncAlongside(true);
+}
+
+void EditorApp::syncAlongside(bool force)
+{
+    SceneDocument *doc = scenes_.active();
+    const bool single = doc && SetSceneSettingsCommand::read(doc->file()).layout == SceneLayout::Single;
+    const std::string wanted = single ? settings_.alongsideScene(project_.folder(), doc->sceneName()) : "";
+    if (!force && wanted == alongsideChoice_.chosen)
+        return;
+    alongsideChoice_.chosen = wanted;
+    alongsideChoice_.preview = nullptr;
+    alongsideChoice_.choices.clear();
+    alongside_->unload();
+
+    // The project's one-screen scenes: the choices here, and for the second start scene.
+    for (const std::string &name : project_.sceneNames())
+        if (std::optional<std::string> text = sceneText(name))
+        {
+            SceneFile file;
+            std::string error;
+            if (readSceneFile(*text, file, error) && SetSceneSettingsCommand::read(file).layout == SceneLayout::Single)
+                alongsideChoice_.choices.push_back(name);
+        }
+    if (!single || wanted.empty() || wanted == doc->sceneName())
+        return;
+    const std::optional<std::string> text = sceneText(wanted);
+    if (!text)
+        return;
+    // On the engine the active scene doesn't use; its problems are its own tab's to show.
+    auto sources = [this](const std::string &name) { return sceneText(name); };
+    std::vector<std::string> names = project_.sceneNames(), problems;
+    const Engine other = preview_->tree().engine() == Engine::Main ? Engine::Sub : Engine::Main;
+    alongside_->rebuild(wanted, *text, assets_, names, sources, problems, other);
+    if (alongside_->root())
+        alongsideChoice_.preview = alongside_.get();
 }
 
 SceneDocument *EditorApp::editableSelection()
@@ -1509,7 +1547,7 @@ void EditorApp::frame()
         for (const std::string &m : assets_.mapSceneNames())
             startScenes.push_back(m);
         std::sort(startScenes.begin(), startScenes.end());
-        if (projectSettings_.draw(startScenes, log_))
+        if (projectSettings_.draw(startScenes, alongsideChoice_.choices, log_))
         {
             std::string error;
             if (!project_.reloadSettings(error))
@@ -1704,7 +1742,15 @@ void EditorApp::drawSceneTabs(ImGuiID centralNode)
         if (visible)
         {
             if (&doc == previewDoc_)
-                canvas_.draw(doc, *preview_, *canvasTextures_, previewProblems_, fonts_.mono);
+            {
+                canvas_.draw(doc, *preview_, *canvasTextures_, previewProblems_, fonts_.mono, alongsideChoice_);
+                if (std::optional<std::string> beside = canvas_.takeAlongsideChoice())
+                {
+                    settings_.setAlongsideScene(project_.folder(), doc.sceneName(), *beside);
+                    settings_.save();
+                    syncAlongside(true);
+                }
+            }
             else
                 ImGui::TextDisabled("Click to show this scene (the canvas shows one scene at a time).");
             outlineFocusedPanel();

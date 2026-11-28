@@ -2,12 +2,12 @@
 #include "editor/app/editor_tooltip.h"
 #include "editor/app/pixel_sampling.h"
 #include "editor/canvas/canvas_panel.h"
-
 #include "editor/canvas/source_view.h"
 #include "editor/canvas/canvas_textures.h"
 #include "editor/canvas/preview_platform.h"
 #include "editor/canvas/preview_scene.h"
 #include "editor/document/add_node_command.h"
+#include "editor/document/set_scene_settings_command.h"
 #include "editor/document/command_group.h"
 #include "editor/document/scene_paths.h"
 #include "editor/document/scene_document.h"
@@ -23,6 +23,7 @@
 #include "duality/render/font.h"
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <cstdio>
 
@@ -62,13 +63,26 @@ ImU32 withAlpha(ImU32 colour, int alpha) { return (colour & 0x00FFFFFFu) | (ImU3
 // Where a screen's view is in the world: its camera's, or the layout's place without one.
 CanvasPoint viewOrigin(PreviewScene &preview, Engine screen, bool &hasCamera)
 {
-    const ScreenLayout &layout = platform::screenLayout();
+    const ScreenLayout layout = preview.layout(); // a one-screen scene's world is its own
     const Camera2D *camera = preview.root() ? preview.tree().cameraFor(screen) : nullptr;
     hasCamera = camera != nullptr;
     if (!camera)
         return {0, float(layout.worldTop[int(screen)])};
     const Vector2 o = camera->viewOrigin(screen, layout);
     return {float(o.x.raw()) / 4096.0f, float(o.y.raw()) / 4096.0f};
+}
+
+// The engines the scene draws with (both before anything is loaded).
+Screens shownEngines(const PreviewScene &preview)
+{
+    return preview.root() ? preview.tree().drawnScreens() : Screens::Both;
+}
+
+const char *const LAYOUT_NAMES[] = {"Both screens", "Top screen", "Bottom screen"};
+
+int layoutIndex(const SceneSettings &s)
+{
+    return s.layout == SceneLayout::Dual ? 0 : s.screen == Screen::Top ? 1 : 2;
 }
 
 void toggleButton(const char *label, bool on, const char *tip, bool &clicked)
@@ -96,11 +110,11 @@ void CanvasPanel::cancelDrag(PreviewScene &preview)
 }
 
 void CanvasPanel::draw(SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures,
-                       const std::vector<std::string> &problems, ImFont *mono)
+                       const std::vector<std::string> &problems, ImFont *mono, const CanvasAlongside &alongside)
 {
     DocumentView &dv = views_[&doc];
     ImGui::PushItemFlag(ImGuiItemFlags_NoTabStop, true);
-    drawToolbar(dv, doc);
+    drawToolbar(dv, doc, alongside);
 
     if (dv.mode == CanvasMode::Text)
     {
@@ -133,7 +147,7 @@ void CanvasPanel::draw(SceneDocument &doc, PreviewScene &preview, CanvasTextures
     if (dv.mode == CanvasMode::World)
         drawWorld(dv, doc, preview, textures, origin, size);
     else
-        drawScreens(dv, doc, preview, textures, origin, size);
+        drawScreens(dv, doc, preview, textures, origin, size, alongside);
     endPixelSampling(draw);
     if (dv.mode == CanvasMode::World)
         drawRulers(dv.view, origin, size);
@@ -174,7 +188,7 @@ void CanvasPanel::dropAsset(DocumentView &dv, SceneDocument &doc, PreviewScene &
     doc.execute(std::make_unique<AddNodeCommand>(parent, std::move(node)));
 }
 
-void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc)
+void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const CanvasAlongside &alongside)
 {
     // Three groups: the tools on the left, the views in the middle, snapping and the
     // selected node's path on the right. Each group's width is measured first.
@@ -206,7 +220,8 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc)
     const float toolsEnd = ImGui::GetCursorPosX();
 
     // The views, centred (pushed right if the tools need the room).
-    const float viewsWidth = buttonWidth("World") + buttonWidth("Screens") + buttonWidth("Source") + 4;
+    const float viewsWidth =
+        buttonWidth("World") + buttonWidth("Screens") + buttonWidth("Source") + 4 + TOOLBAR_GAP + layoutMenusWidth(doc);
     const float viewsX = std::max(startX + (avail - viewsWidth) / 2, toolsEnd + 16);
     ImGui::SetCursorPosX(viewsX);
     toggleButton("World", dv.mode == CanvasMode::World, "The whole scene (Tab: Screens)", clicked);
@@ -221,6 +236,8 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc)
     toggleButton("Source", dv.mode == CanvasMode::Text, "The scene file, as Save writes it", clicked);
     if (clicked)
         dv.mode = CanvasMode::Text;
+    ImGui::SameLine(0, TOOLBAR_GAP);
+    drawLayoutMenus(doc, alongside);
     ImGui::SameLine(0, 0);
     const float viewsEnd = ImGui::GetCursorPosX();
 
@@ -252,6 +269,59 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc)
         editor_tooltip::text("Grid size in pixels (8: a DS tile)");
 }
 
+float CanvasPanel::layoutMenusWidth(const SceneDocument &doc)
+{
+    const float layout = ImGui::CalcTextSize("Bottom screen").x + ImGui::GetFrameHeight() * 1.6f;
+    if (SetSceneSettingsCommand::read(doc.file()).layout == SceneLayout::Dual)
+        return layout;
+    return layout + TOOLBAR_GAP + ImGui::CalcTextSize("Beside: ").x + ImGui::GetFontSize() * 7;
+}
+
+void CanvasPanel::drawLayoutMenus(SceneDocument &doc, const CanvasAlongside &alongside)
+{
+    const SceneSettings settings = SetSceneSettingsCommand::read(doc.file());
+    const int current = layoutIndex(settings);
+    ImGui::SetNextItemWidth(ImGui::CalcTextSize("Bottom screen").x + ImGui::GetFrameHeight() * 1.6f);
+    if (ImGui::BeginCombo("##layout", LAYOUT_NAMES[current]))
+    {
+        for (int i = 0; i < 3; i++)
+            if (ImGui::Selectable(LAYOUT_NAMES[i], i == current) && i != current)
+            {
+                SceneSettings s;
+                s.layout = i == 0 ? SceneLayout::Dual : SceneLayout::Single;
+                s.screen = i == 2 ? Screen::Bottom : Screen::Top;
+                doc.execute(std::make_unique<SetSceneSettingsCommand>(s));
+            }
+        ImGui::EndCombo();
+    }
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+        editor_tooltip::text("How much of the DS this scene takes (its file's \"layout\"):\n"
+                             "Both screens: one world over the two (the bottom screen at y 256).\n"
+                             "One screen: its own world from (0, 0); the other screen's scene runs on.\n"
+                             "The screen is where it goes when nothing else says (the start scene).");
+    if (settings.layout == SceneLayout::Dual)
+        return;
+
+    // The scene shown on the other screen in the screens view, for reference.
+    ImGui::SameLine(0, TOOLBAR_GAP);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED), "Beside:");
+    ImGui::SameLine(0, 4);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7);
+    if (ImGui::BeginCombo("##alongside", alongside.chosen.empty() ? "nothing" : alongside.chosen.c_str()))
+    {
+        if (ImGui::Selectable("nothing", alongside.chosen.empty()))
+            alongsideChoice_ = "";
+        for (const std::string &name : alongside.choices)
+            if (name != doc.sceneName() && ImGui::Selectable(name.c_str(), name == alongside.chosen))
+                alongsideChoice_ = name;
+        ImGui::EndCombo();
+    }
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+        editor_tooltip::text("A one-screen scene to show on the other screen in the Screens view, dimmed: what\n"
+                             "the player sees beside this one. For reference only: it isn't saved in the scene.");
+}
+
 void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures,
                             CanvasPoint origin, CanvasPoint size)
 {
@@ -262,12 +332,19 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
     items_.collect(preview.root(), textWidth);
 
     // First sight of this scene: both screens' views, whole.
+    const Screens shown = shownEngines(preview);
     if (!view.framed)
     {
         bool cam;
-        const CanvasPoint top = viewOrigin(preview, Engine::Main, cam), bottom = viewOrigin(preview, Engine::Sub, cam);
-        view.frame(std::min(top.x, bottom.x) - 16, top.y - 16, std::max(top.x, bottom.x) + 256 + 16,
-                   bottom.y + 192 + 16, size.x, size.y);
+        float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+        for (int s = 0; s < ENGINE_COUNT; s++)
+            if (includes(shown, Engine(s)))
+            {
+                const CanvasPoint o = viewOrigin(preview, Engine(s), cam);
+                x0 = std::min(x0, o.x), y0 = std::min(y0, o.y);
+                x1 = std::max(x1, o.x + 256), y1 = std::max(y1, o.y + 192);
+            }
+        view.frame(x0 - 16, y0 - 16, x1 + 16, y1 + 16, size.x, size.y);
     }
 
     // The grid: tiles (8 px) when they're far enough apart to see, and every 64 px.
@@ -328,15 +405,22 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
                                iv(q[2]), iv(q[3]));
     }
 
-    // The screens' views: where the DS shows, as the scene starts.
+    // The screens' views: where the DS shows, as the scene starts (a one-screen scene: its own).
     for (int s = 0; s < ENGINE_COUNT; s++)
     {
+        if (!includes(shown, Engine(s)))
+            continue;
         bool hasCamera;
         const CanvasPoint o = viewOrigin(preview, Engine(s), hasCamera);
         const CanvasPoint a = view.toScreen(o, origin), b = view.toScreen({o.x + 256, o.y + 192}, origin);
         const ImU32 c = monitor_style::screenColour(s);
         draw->AddRect(iv(a), iv(b), hasCamera ? c : withAlpha(c, 140), 0, 0, hasCamera ? 2.0f : 1.0f);
-        draw->AddText({a.x + 4, a.y + 2}, withAlpha(c, 220), s == 0 ? "top" : "bottom");
+        // The label is part of the world: 9 pixels tall in it, scaled with the zoom (left out
+        // when too small to read).
+        const float labelSize = std::min(9.0f * view.zoom(), 160.0f);
+        if (labelSize >= 6)
+            draw->AddText(ImGui::GetFont(), labelSize, {a.x + 2 * view.zoom(), a.y + 1 * view.zoom()},
+                          withAlpha(c, 220), s == 0 ? "top" : "bottom");
     }
 
     // The mouse.
@@ -552,14 +636,15 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
 }
 
 void CanvasPanel::drawScreens(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures,
-                              CanvasPoint origin, CanvasPoint size)
+                              CanvasPoint origin, CanvasPoint size, const CanvasAlongside &alongside)
 {
     ImDrawList *draw = ImGui::GetWindowDrawList();
     constexpr int W = DisplayEmulator::WIDTH, H = DisplayEmulator::HEIGHT;
     const ScreenLayout &layout = platform::screenLayout();
     const int gap = layout.worldTop[1] - layout.worldTop[0] - H;
     static uint32_t pixels[ENGINE_COUNT][W * H];
-    preview.renderScreens(pixels[0], pixels[1]);
+    preview.renderScreens(pixels[0], pixels[1], alongside.preview);
+    const Screens shown = shownEngines(preview);
 
     // Whole scales only, so pixels stay square and sharp: the largest that fits, unless
     // zoomed. Centred, then moved by the pan.
@@ -599,6 +684,9 @@ void CanvasPanel::drawScreens(DocumentView &dv, SceneDocument &doc, PreviewScene
         if (t)
             draw->AddImage(ImTextureRef(ImTextureID(reinterpret_cast<intptr_t>(t))), a, b);
         draw->AddRect({a.x - 1, a.y - 1}, {b.x + 1, b.y + 1}, withAlpha(monitor_style::screenColour(s), 160));
+        if (!includes(shown, Engine(s)) && alongside.preview && alongside.preview->root())
+            draw->AddText({a.x + 4, a.y + 2}, withAlpha(monitor_style::INK, 200),
+                          (alongside.chosen + " (beside, for reference)").c_str());
     }
 
     // Which sprite is under the mouse: the first OAM entry there (entry 0 is in front).
@@ -616,6 +704,8 @@ void CanvasPanel::drawScreens(DocumentView &dv, SceneDocument &doc, PreviewScene
         hasCursor_ = true;
         cursor_ = {o.x + std::floor(px), o.y + std::floor(py)};
         const ScreenState &state = preview.display()[Engine(s)];
+        if (!includes(shown, Engine(s)))
+            continue; // the scene beside this one: not selectable
         for (int i = 0; i < state.spriteCount && !under; i++)
         {
             const OamEntry &e = state.sprites[i];
@@ -636,6 +726,8 @@ void CanvasPanel::drawScreens(DocumentView &dv, SceneDocument &doc, PreviewScene
             if (items_.bounds(*n, mn, mx))
                 for (int s = 0; s < ENGINE_COUNT; s++)
                 {
+                    if (!includes(shown, Engine(s)))
+                        continue;
                     bool cam;
                     const CanvasPoint o = viewOrigin(preview, Engine(s), cam);
                     draw->PushClipRect(iv(corner[s]), {corner[s].x + float(W * scale), corner[s].y + float(H * scale)},
@@ -748,26 +840,49 @@ void CanvasPanel::drawRulers(const CanvasView &view, CanvasPoint origin, CanvasP
     ImDrawList *draw = ImGui::GetWindowDrawList();
     const float t = std::round(ImGui::GetFontSize() * 0.8f) + 4; // the rulers' thickness
     const float zoom = view.zoom();
-    // Labelled ticks at a power of two at least ~56 screen pixels apart; small ones between.
-    int step = 1;
-    while (step < (1 << 16) && float(step) * zoom < 56)
-        step *= 2;
-    int minor = std::max(1, step / 8);
-    while (minor < step && float(minor) * zoom < 6)
-        minor *= 2;
-    const CanvasPoint w0 = view.toWorld(origin, origin), w1 = view.toWorld({origin.x + size.x, origin.y + size.y}, origin);
     ImFont *font = ImGui::GetFont();
     const float fontSize = ImGui::GetFontSize() * 0.75f;
+    const CanvasPoint w0 = view.toWorld(origin, origin), w1 = view.toWorld({origin.x + size.x, origin.y + size.y}, origin);
+
+    // Labelled ticks at 1, 2 or 5 times a power of ten, far enough apart for the widest label
+    // in view and a gap; unlabelled ticks between them where there's room.
+    const float widest = font->CalcTextSizeA(fontSize, FLT_MAX, 0, "-00000").x;
+    const float extent = std::max({std::fabs(w0.x), std::fabs(w1.x), std::fabs(w0.y), std::fabs(w1.y)});
+    char sample[16];
+    std::snprintf(sample, sizeof sample, "%d", -int(extent) - 1);
+    const float spacing = std::min(widest, font->CalcTextSizeA(fontSize, FLT_MAX, 0, sample).x) + 16;
+    int step = 1;
+    for (int decade = 1; decade < 1000000; decade *= 10)
+    {
+        bool found = false;
+        for (int m : {1, 2, 5})
+            if (float(decade * m) * zoom >= spacing)
+            {
+                step = decade * m;
+                found = true;
+                break;
+            }
+        if (found)
+            break;
+    }
+    // Between labels: tenths, fifths or halves of the step, the finest at least 6 px apart.
+    int minor = step;
+    for (int parts : {10, 5, 2})
+        if (step % parts == 0 && float(step / parts) * zoom >= 6)
+        {
+            minor = step / parts;
+            break;
+        }
+    auto tickLength = [&](int v) {
+        if (v % step == 0)
+            return t;
+        return step % 2 == 0 && v % (step / 2) == 0 ? t * 0.5f : t * 0.25f;
+    };
 
     draw->AddRectFilled(iv(origin), {origin.x + size.x, origin.y + t}, ms::PANEL);
     draw->AddRectFilled(iv(origin), {origin.x + t, origin.y + size.y}, ms::PANEL);
     draw->AddLine({origin.x + t, origin.y + t}, {origin.x + size.x, origin.y + t}, ms::LINE);
     draw->AddLine({origin.x + t, origin.y + t}, {origin.x + t, origin.y + size.y}, ms::LINE);
-    auto tickLength = [&](int v) {
-        if (v % step == 0)
-            return t;
-        return step >= 2 && v % (step / 2) == 0 ? t * 0.5f : t * 0.25f;
-    };
     char label[16];
     for (int x = int(std::floor(w0.x / float(minor))) * minor; float(x) <= w1.x; x += minor)
     {
@@ -791,11 +906,18 @@ void CanvasPanel::drawRulers(const CanvasView &view, CanvasPoint origin, CanvasP
         draw->AddLine({origin.x + t - tickLength(y), sy}, {origin.x + t, sy}, major ? ms::MUTED : ms::FAINT);
         if (major)
         {
-            // The digits one under another: the ruler is narrow.
+            // Turned a quarter, reading upwards, just below its tick (as the top ruler's are
+            // right of theirs): drawn level at the pivot, then its vertices rotated about it.
             std::snprintf(label, sizeof label, "%d", y);
-            float at = sy + 2;
-            for (const char *c = label; *c; ++c, at += fontSize * 0.8f)
-                draw->AddText(font, fontSize, {origin.x + 2, at}, ms::MUTED, c, c + 1);
+            const float width = font->CalcTextSizeA(fontSize, FLT_MAX, 0, label).x;
+            const ImVec2 pivot{origin.x + 1, sy + 3 + width};
+            const int first = draw->VtxBuffer.Size;
+            draw->AddText(font, fontSize, pivot, ms::MUTED, label);
+            for (int i = first; i < draw->VtxBuffer.Size; i++)
+            {
+                ImVec2 &p = draw->VtxBuffer[i].pos;
+                p = {pivot.x + (p.y - pivot.y), pivot.y - (p.x - pivot.x)};
+            }
         }
     }
     // The cursor's place.

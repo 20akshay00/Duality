@@ -1,6 +1,7 @@
 // dlscene: the scene converter program, run by the build (duality.mk).
 //
-//   dlscene --out build/scenes.cpp [--registry build/registry.json] [--start NAME] scenes/*.scene.json
+//   dlscene --out build/scenes.cpp [--registry build/registry.json] [--start NAME] [--start-other NAME]
+//           scenes/*.scene.json
 //           [--fonts-out build/fonts.cpp fonts/*.font.json] [--art-root art]
 //   dlscene --art-out build/art.cpp --art-root art
 //   dlscene --sound-out build/sound.cpp --sound-root sounds --sound-work build/sounds
@@ -441,12 +442,15 @@ int main(int argc, char **argv)
     std::string mapsOut, mapRoot;
     std::string docsOut, engineRoot;
     std::vector<std::string> inputs, fontInputs, docRoots;
+    std::string startOther; // START_SCENE_OTHER: a one-screen scene for the other screen
     bool format = false;
     for (int i = 1; i < argc; i++)
     {
         std::string arg = argv[i];
         if (arg == "--format")
             format = true;
+        else if (arg == "--start-other" && i + 1 < argc)
+            startOther = argv[++i];
         else if ((arg == "--out" || arg == "--registry" || arg == "--start" || arg == "--fonts-out" ||
              arg == "--art-out" || arg == "--art-root") &&
             i + 1 < argc)
@@ -664,6 +668,14 @@ int main(int argc, char **argv)
                          start.c_str(), list.c_str());
             errors++;
         }
+        bool otherKnown = startOther.empty();
+        for (const std::string &n : names)
+            otherKnown = otherKnown || n == startOther;
+        if (!otherKnown)
+        {
+            std::fprintf(stderr, "dlscene: error: START_SCENE_OTHER '%s' is not a scene\n", startOther.c_str());
+            errors++;
+        }
     }
     if (errors)
     {
@@ -673,6 +685,8 @@ int main(int argc, char **argv)
 
     cpp += "\n// The scene the game starts in (START_SCENE); read by the engine's main().\n";
     cpp += "extern const char *const dlStartScene = \"" + start + "\";\n";
+    cpp += "// A one-screen scene on the other screen at start (START_SCENE_OTHER; \"\": none).\n";
+    cpp += "extern const char *const dlStartSceneOther = \"" + startOther + "\";\n";
     writeIfChanged(out, cpp);
     if (!fontsOut.empty())
         writeIfChanged(fontsOut, fontsCpp);

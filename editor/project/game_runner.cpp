@@ -199,7 +199,10 @@ void GameRunner::work(PlayRequest r)
     if (pc)
         build.push_back("pc");
     else if (!r.scene.empty())
+    {
         build.push_back("START_SCENE=" + r.scene);
+        build.push_back("START_SCENE_OTHER="); // this scene alone
+    }
     std::string shown = pc ? "build pc" : "build";
     if (!pc && !r.scene.empty())
         shown += " START_SCENE=" + r.scene;

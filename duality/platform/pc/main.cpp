@@ -20,7 +20,8 @@
 #include <cstring>
 #include <string>
 
-extern const char *const dlStartScene; // build/pc/start_scene.cpp: START_SCENE ("" if unset)
+extern const char *const dlStartScene;      // build/pc/start_scene.cpp: START_SCENE ("" if unset)
+extern const char *const dlStartSceneOther; // and START_SCENE_OTHER
 
 namespace {
 
@@ -35,11 +36,17 @@ namespace {
 
 int main(int argc, char **argv)
 {
-    std::string start = dlStartScene, dir = "scenes";
+    // --scene alone (Play's "this scene") starts that scene alone; --scene-other adds one.
+    std::string start = dlStartScene, other = dlStartSceneOther, dir = "scenes";
     for (int i = 1; i < argc; i++)
     {
         if (std::strcmp(argv[i], "--scene") == 0 && i + 1 < argc)
+        {
             start = argv[++i];
+            other.clear();
+        }
+        else if (std::strcmp(argv[i], "--scene-other") == 0 && i + 1 < argc)
+            other = argv[++i];
         else if (std::strcmp(argv[i], "--scenes") == 0 && i + 1 < argc)
             dir = argv[++i];
         else if (std::strcmp(argv[i], "--shapes") == 0)
@@ -54,7 +61,8 @@ int main(int argc, char **argv)
             SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); // before the platform starts SDL's audio
         else
             fail(std::string("unknown argument '") + argv[i] +
-                 "'\nusage: [--scene NAME] [--scenes DIR] [--shapes] [--paused] [--monitor] [--scale N] [--mute]");
+                 "'\nusage: [--scene NAME] [--scene-other NAME] [--scenes DIR] [--shapes] [--paused] [--monitor] "
+                 "[--scale N] [--mute]");
     }
 
     // Errors in other scenes don't stop the game: they're shown over it until fixed.
@@ -76,5 +84,7 @@ int main(int argc, char **argv)
     if (!known)
         fail("no scene '" + start + "' (scenes:" + list + ")");
 
-    app::run(start.c_str());
+    if (!other.empty() && scene_files::hasErrors(other))
+        fail("scene '" + other + "' has errors (listed in the console)");
+    app::run(start.c_str(), other.c_str());
 }

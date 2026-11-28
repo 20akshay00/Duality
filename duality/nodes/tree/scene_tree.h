@@ -68,6 +68,8 @@ public:
     // A tree on its own, with its own memory: DL_SCENE_MEMORY bytes of scene memory and
     // DL_FRAME_MEMORY of frame memory, taken from the heap once (tests, the editor's preview).
     SceneTree();
+    // The same, drawing a Single scene with `engine` (the editor's preview of a bottom-screen scene).
+    explicit SceneTree(Engine engine);
     // A stage's tree: memory from the stage (its two trees share it), the engine it draws
     // with, and the stage its scene changes go through.
     SceneTree(BumpAllocator &sceneMemory, BumpAllocator &frameMemory, Engine engine, SceneStage &stage);

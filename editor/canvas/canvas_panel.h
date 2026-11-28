@@ -22,6 +22,12 @@
 // camera limits) and give the selected node handles, which come before the transform
 // tool's: drag one to edit; Ctrl+click adds a polygon point, a right-click on one removes
 // it. What can't be done (a ninth point) is said in the status line.
+//
+// The toolbar's layout menu sets the scene's layout (SetSceneSettingsCommand): both screens,
+// or one (the top or the bottom), whose world is its own (nodes/tree/scene_stage.h). A
+// one-screen scene shows one frame in the world view; in the screens view another one-screen
+// scene can be shown alongside it, dimmed on the other screen, for reference (the app keeps
+// the choice per scene, editor-only).
 
 #pragma once
 
@@ -33,6 +39,7 @@
 #include "imgui.h"
 
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -47,13 +54,23 @@ enum class CanvasMode
     Text,
 };
 
+// The scene shown alongside a one-screen scene in the screens view.
+struct CanvasAlongside
+{
+    std::vector<std::string> choices;      // one-screen scenes that could go on the other screen
+    std::string chosen;                    // "" for none
+    const PreviewScene *preview = nullptr; // the chosen one, loaded on the other engine
+};
+
 class CanvasPanel
 {
 public:
     // Inside the scene's tab window. `preview` holds this document's scene; `problems`:
     // what went wrong building it.
     void draw(SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures,
-              const std::vector<std::string> &problems, ImFont *mono);
+              const std::vector<std::string> &problems, ImFont *mono, const CanvasAlongside &alongside);
+    // Another scene chosen in the toolbar to go alongside ("" for none), once.
+    std::optional<std::string> takeAlongsideChoice() { return std::exchange(alongsideChoice_, std::nullopt); }
     void forget(const SceneDocument &doc) { views_.erase(&doc); }
 
     bool dragging() const { return tool_.dragging() || gizmos_.dragging(); }
@@ -70,11 +87,14 @@ private:
         CanvasPoint screensPan{0, 0};
     };
 
-    void drawToolbar(DocumentView &dv, SceneDocument &doc);
+    void drawToolbar(DocumentView &dv, SceneDocument &doc, const CanvasAlongside &alongside);
+    // The layout menu, and with a one-screen scene, the menu of the scene alongside.
+    void drawLayoutMenus(SceneDocument &doc, const CanvasAlongside &alongside);
+    static float layoutMenusWidth(const SceneDocument &doc);
     void drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures,
                    CanvasPoint origin, CanvasPoint size);
     void drawScreens(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures,
-                     CanvasPoint origin, CanvasPoint size);
+                     CanvasPoint origin, CanvasPoint size, const CanvasAlongside &alongside);
     void handleKeys(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasPoint size);
     // A texture, scene or map dragged from the FileSystem panel and dropped on the world view:
     // a Sprite2D or an instance where it was dropped, under the selected node.
@@ -95,6 +115,7 @@ private:
     void frameSelection(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasPoint size);
 
     std::map<const SceneDocument *, DocumentView> views_;
+    std::optional<std::string> alongsideChoice_;
     TransformTool tool_;
     GizmoSet gizmos_;
     std::string notice_;

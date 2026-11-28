@@ -113,12 +113,24 @@ void run(Node &root)
     loop();
 }
 
-void run(const char *sceneName)
+void run(const char *sceneName, const char *otherScene)
 {
     start();
     const SceneData *scene = scenes::find(sceneName);
     DL_ASSERT(scene, "app::run: there is no scene '%s'", sceneName);
     stage_.loadScene(*scene); // a Single scene on its file's screen
+    if (otherScene && *otherScene)
+    {
+        const SceneData *other = scenes::find(otherScene);
+        DL_ASSERT(other, "app::run: there is no scene '%s'", otherScene);
+        const bool bothSingle = sceneSettings(*scene).layout == SceneLayout::Single &&
+                                sceneSettings(*other).layout == SceneLayout::Single;
+        DL_ASSERT(bothSingle,
+                  "app::run: a start scene for each screen needs two one-screen scenes (\"layout\": \"Single\"): "
+                  "'%s' and '%s'", sceneName, otherScene);
+        const Screen screen = sceneSettings(*scene).screen == Screen::Top ? Screen::Bottom : Screen::Top;
+        stage_.loadScene(*other, screen);
+    }
     loop();
 }
 
