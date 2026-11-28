@@ -71,11 +71,19 @@ bool readAsepriteMemory(const void *data, int size, const std::string &path, Art
                         std::vector<std::string> &errors);
 bool readPng(const std::string &path, ArtImage &out, std::vector<std::string> &errors);
 
+// A palette cycle as palette entries (render/texture.h, PaletteCycle).
+struct BakedCycle
+{
+    std::vector<uint8_t> entries; // 1-based, in the order the colours travel
+    int ticks = 8;                // frames per step
+};
+
 // An image in the hardware's form, ready to be written into art.cpp.
 struct BakedArt
 {
     std::string name;
     bool background = false;            // larger than a sprite: a background texture
+    bool bitmap = false;                // a background with too many tiles: a bitmap (pixels row by row in `tiles`)
     int width = 0, height = 0;          // the hardware sprite size (background: = the image's)
     int artWidth = 0, artHeight = 0;    // the image's own size ...
     int offsetX = 0, offsetY = 0;       // ... and where it sits in the sprite
@@ -90,6 +98,7 @@ struct BakedArt
     // cell, row by row (texture.h, TextureData::map).
     int tileCount = 0;
     std::vector<uint16_t> map;
+    std::vector<BakedCycle> cycles; // palette animation (import settings)
     int cellsWide() const { return (width + 7) / 8; }
     int cellsHigh() const { return (height + 7) / 8; }
 

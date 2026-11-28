@@ -7,7 +7,9 @@
 //
 // Visibility is inherited the same way: a node is visible in the tree only if
 // it and all its Node2D ancestors are visible. Like Godot, it only affects
-// drawing; hidden nodes still run process().
+// drawing; hidden nodes still run process(). So is modulate (a tint and an alpha):
+// what a node is drawn with is its ancestors' modulates times its own, times its
+// selfModulate (which its children don't inherit).
 //
 // Draw order (docs/tilemaps.html, section 2): zIndex, added to the parent's when
 // zAsRelative (Godot's z_index / z_as_relative). Higher is in front. A sprite's z
@@ -45,6 +47,21 @@ public:
     Vector2 scale{1, 1};  // negative = flipped
     /// Whether the node and its children are drawn. Hidden nodes still run process() and still collide.
     bool visible = true;
+    /// A tint and an opacity for the node and its children: their colours are multiplied by it (white:
+    /// as drawn), and its alpha makes them see-through (255 opaque, 0 invisible). Like Godot's.
+    ///
+    /// A tinted sprite or layer gets its own copy of its palette (16 per kind per screen; past that it's
+    /// drawn untinted and the resource monitor counts it). See-through sprites at different levels are
+    /// drawn as bitmap sprites; layers share one level per screen (the frontmost's).
+    Color modulate = Color::white();
+    /// Like modulate, but for this node only: its children don't inherit it.
+    Color selfModulate = Color::white();
+    /// Pixelates the node and its children into blocks of this many pixels a side (1: off).
+    ///
+    /// The hardware has one block size per screen for sprites and one for layers: the largest asked for
+    /// wins. Labels share one layer: they pixelate only if every label on the screen asks to.
+    /// @range 1 16
+    int mosaic = 1;
     /// Draw order: higher is in front. Added to the parent's z when zAsRelative.
     ///
     /// Equal z: later in the tree is in front. A sprite's z against the image layers' (a TileMapLayer's
@@ -69,6 +86,11 @@ public:
     const Transform2D &globalTransform() const { return globalTransform_; }
     Vector2 globalPosition() const { return globalTransform_.origin; }
     bool isVisibleInTree() const { return visibleInTree_; }
+    // What the node is drawn with: its ancestors' modulates, its own and its selfModulate
+    // (from the end of the previous frame, like the global transform).
+    Color drawnModulate() const { return modulateInTree_ * selfModulate; }
+    // The mosaic it's drawn with: the largest of its own and its ancestors' (1..16).
+    int drawnMosaic() const { return mosaicInTree_; }
     // The nearest Node2D ancestor's global transform (identity without one): with
     // localTransform(), where this node is now, even if it moved during this frame.
     const Transform2D &parentTransform() const;
@@ -78,11 +100,19 @@ protected:
     {
         globalTransform_ = *fromParent.transform * localTransform();
         visibleInTree_ = fromParent.visible && visible;
-        return {&globalTransform_, visibleInTree_};
+        modulateInTree_ = fromParent.modulate * modulate;
+        const int own = mosaic < 1 ? 1 : mosaic > 16 ? 16 : mosaic;
+        mosaicInTree_ = uint8_t(own > fromParent.mosaic ? own : fromParent.mosaic);
+        return {&globalTransform_, visibleInTree_, modulateInTree_, mosaicInTree_};
     }
-    InheritedState passedToChildren() const override { return {&globalTransform_, visibleInTree_}; }
+    InheritedState passedToChildren() const override
+    {
+        return {&globalTransform_, visibleInTree_, modulateInTree_, mosaicInTree_};
+    }
 
 private:
     Transform2D globalTransform_;
     bool visibleInTree_ = true;
+    Color modulateInTree_ = Color::white(); // the ancestors' modulates times this one's
+    uint8_t mosaicInTree_ = 1;              // the largest mosaic of it and its ancestors
 };

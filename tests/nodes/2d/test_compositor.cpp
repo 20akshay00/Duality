@@ -1,8 +1,13 @@
 // The compositor (docs/compositor.html): ScreenWindows onto the hardware's windows, the line
-// table, line programs (WaveEffect, PerspectiveEffect), sprites drawn as the object window,
-// and the PC host drawing windows' rules.
+// table, line effects (layer, screen and raw: WaveEffect, PerspectiveEffect, GradientEffect),
+// sprites drawn as the object window, and the PC host drawing each line's registers.
 
+#include "duality/nodes/2d/background2d.h"
+#include "duality/nodes/2d/gradient_effect.h"
 #include "duality/nodes/2d/perspective_effect.h"
+#include "duality/nodes/2d/raw_line_effect.h"
+#include "duality/nodes/2d/screen_environment.h"
+#include "duality/render/screen_effects.h"
 #include "duality/nodes/2d/screen_window.h"
 #include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/2d/wave_effect.h"
@@ -18,6 +23,23 @@ namespace {
 
 void noPixels(Canvas &) {}
 Texture shapeTexture = Texture::procedural("test/compositor_shape", 16, 16, noPixels);
+
+const uint16_t BG_PALETTE[] = {rgb15(31, 31, 31)};
+const uint8_t BG_TILES[64] = {};
+const uint16_t BG_TICKS[] = {1};
+const uint16_t BG_MAP[] = {1};
+const TextureData BG_DATA{SpriteFormat::Bpp8, 8, 8, 1, 1, BG_PALETTE, BG_TILES, BG_TICKS, 0, nullptr,
+                          TextureKind::Background, 1, BG_MAP};
+Texture bgTexture = Texture::fromData("test/compositor_bg", BG_DATA);
+
+// A Background2D on a layer, at the origin, on the top screen.
+void addLayer(Node &parent, Background2D &bg, ImageLayer layer)
+{
+    bg.setTexture(&bgTexture);
+    bg.layer = layer == ImageLayer::Front ? "Front" : "Back"; // the standard plan's names
+    bg.setScreens(Screens::Top);
+    parent.addChild(bg);
+}
 
 // A tree rendered with the default layout (bottom screen at world y 256).
 struct Scene
@@ -39,6 +61,7 @@ struct Scene
         renderer.build(root, layout, display);
     }
     const ScreenState &top() const { return display[Engine::Main]; }
+    const ScreenState &bottom() const { return display[Engine::Sub]; }
 };
 
 int spanLeft(uint16_t span) { return span >> 8; }
@@ -89,7 +112,7 @@ TEST(sprites_drawn_as_windows_are_marked_for_the_object_window)
     shape.setTexture(&shapeTexture);
     shape.position = {50, 50};
     shape.asWindow = true;
-    shape.opacity = 8; // a window shape is never translucent
+    shape.modulate = Color(0x7FFF, 128); // a window shape is never translucent
     scene.root.addChild(shape);
     scene.frame();
     CHECK(scene.top().spriteCount == 1 && scene.top().sprites[0].window && !scene.top().sprites[0].translucent);
@@ -99,31 +122,37 @@ TEST(sprites_drawn_as_windows_are_marked_for_the_object_window)
 TEST(wave_effect_moves_each_line_by_a_sine)
 {
     Scene scene;
-    WaveEffect wave;
+    Background2D back, front;
+    addLayer(scene.root, back, ImageLayer::Back);
+    addLayer(scene.root, front, ImageLayer::Front);
+    WaveEffect wave; // under the back layer: only it waves
     wave.amplitude = 8;
     wave.wavelength = 64;
-    wave.labels = true;
     wave.top = 10;
-    scene.root.addChild(wave);
+    back.addChild(wave);
     scene.frame();
     const LineTable &t = *scene.top().lines;
-    CHECK(t.lines[5].images[0].refX == 0);                // above `top`: untouched
-    CHECK(t.lines[64].images[0].refX == 0);               // sin(a whole wave) = 0
-    CHECK(t.lines[16].images[0].refX == -8 * 256);        // a quarter wave: the crest
-    CHECK(t.lines[48].images[1].refX == 8 * 256);         // three quarters: the trough (back layer too)
-    CHECK(int16_t(t.lines[16].labelScrollX) == -8);
+    const int b = int(ImageLayer::Back), f = int(ImageLayer::Front);
+    const int32_t x0 = t.lines[5].images[b].refX;        // as placed (the image at the origin)
+    CHECK(t.lines[64].images[b].refX == x0);              // sin(a whole wave) = 0
+    CHECK(t.lines[16].images[b].refX == x0 - 8 * 256);    // a quarter wave: the crest
+    CHECK(t.lines[48].images[b].refX == x0 + 8 * 256);    // three quarters: the trough
+    CHECK(t.lines[16].images[f].refX == t.lines[5].images[f].refX); // the front layer: untouched
+    CHECK(t.words == LINE_SHORT_WORDS);                   // only placement varies: 12 words a line
+    CHECK(!scene.bottom().lines);                         // its layer isn't on the bottom screen
 }
 
 TEST(perspective_effect_places_each_line_of_the_floor)
 {
     Scene scene;
+    Background2D ground;
+    addLayer(scene.root, ground, ImageLayer::Back);
     PerspectiveEffect floor;
-    floor.layer = ImageLayer::Back;
     floor.horizon = 40;
     floor.height = 32;
     floor.focal = 128;
     floor.position = {200, 300};
-    scene.root.addChild(floor);
+    ground.addChild(floor);
     scene.frame();
     const LineTable &t = *scene.top().lines;
     const ImagePlacement &sky = t.lines[30].images[1];
@@ -133,6 +162,7 @@ TEST(perspective_effect_places_each_line_of_the_floor)
     CHECK(near.pa == 256 && near.pc == 0);
     CHECK(near.refX == (200 - 128) * 256 && near.refY == (300 - 128) * 256);
     CHECK(t.lines[72].images[0] == (ImagePlacement{256, 0, 0, 256, 0, 72 * 256})); // the front layer: as placed
+    CHECK(scene.top().images[1].map->cols == 1); // the image loaded whole (it places the layer itself)
 }
 
 // The PC host draws each region by its rule: a spotlight, everything dimmed but inside it.
@@ -143,16 +173,19 @@ TEST(soft_windows_show_what_their_rules_allow)
     e.setBackdrop(Engine::Main, grey);
     DisplayState d;
     static LineTable table;
-    for (LineState &l : table.lines)
-        l.window0 = maskSpan(100, 140);
     ScreenState &top = d[Engine::Main];
-    top.lines = &table;
     top.windows.enabled[0] = true;
     top.windows.inside[0] = window_rule::ALL & ~window_rule::EFFECTS; // the light: no dim
     top.windows.outside = window_rule::ALL;
     top.effects.effect = ColorEffect::Darken;
     top.effects.targets = fx_target::BACKDROP;
     top.effects.level = 8;
+    for (int y = 0; y <= 192; y++) // the table carries every register: the frame's, and the window's edges
+    {
+        table.lines[y] = lineRegisters(top, y);
+        table.lines[y].window0 = maskSpan(100, 140);
+    }
+    top.lines = &table;
     std::vector<uint32_t> out(DisplayEmulator::WIDTH * DisplayEmulator::HEIGHT), bottom(out.size());
     e.render(d, out.data(), bottom.data());
     CHECK(out[50 * 256 + 120] == DisplayEmulator::toArgb(grey));                          // inside: as it is
@@ -193,4 +226,165 @@ TEST(block_allocator_limit_refuses_while_blocks_past_it_are_taken)
     CHECK(a.setLimit(4) && a.allocate(3) == -1 && a.allocate(2) == 2);
     CHECK(a.setLimit(8) && a.allocate(3) == 4);
     CHECK(!a.setLimit(4) && a.limit() == 8);
+}
+
+// A bitmap sprite blends at its own alpha, whatever the screen's level.
+TEST(soft_bitmap_sprites_blend_at_their_own_alpha)
+{
+    DisplayEmulator e;
+    e.setBackdrop(Engine::Main, 0); // black under it
+    const TileHandle run = e.reserve(Engine::Main, spriteBlocks(8, 8, SpriteFormat::Bitmap));
+    uint8_t pixels[8 * 8 * 2];
+    for (int i = 0; i < 64; i++)
+    {
+        pixels[i * 2] = uint8_t(31 | (31 << 5)); // white, opaque (bit 15)
+        pixels[i * 2 + 1] = uint8_t(((31 << 10 | 31 << 5) >> 8) | 0x80);
+    }
+    e.write(Engine::Main, run, pixels, sizeof pixels);
+    DisplayState d;
+    ScreenState &top = d[Engine::Main];
+    top.spriteCount = 1;
+    OamEntry &s = top.sprites[0];
+    s.x = 10;
+    s.y = 10;
+    s.width = s.height = 8;
+    s.format = SpriteFormat::Bitmap;
+    s.tiles = run;
+    s.alpha = 7; // (7 + 1) / 16: half
+    top.effects.alpha = 16;
+    std::vector<uint32_t> out(DisplayEmulator::WIDTH * DisplayEmulator::HEIGHT), bottom(out.size());
+    e.render(d, out.data(), bottom.data());
+    CHECK(out[12 * 256 + 12] == DisplayEmulator::toArgb(15 | (15 << 5) | (15 << 10)));
+    CHECK(out[12 * 256 + 30] == DisplayEmulator::toArgb(0));
+}
+
+// --- Line effects on colour: fog, gradients, fades, raw registers ---------------------------
+
+TEST(fog_makes_the_floor_see_through_line_by_line)
+{
+    Scene scene;
+    Background2D ground;
+    addLayer(scene.root, ground, ImageLayer::Back);
+    PerspectiveEffect floor;
+    floor.horizon = 40;
+    floor.height = 32;
+    floor.focal = 128;
+    floor.drawDistance = 512;
+    floor.fog = 16;
+    ground.addChild(floor);
+    scene.frame();
+    const LineTable &t = *scene.top().lines;
+    const uint8_t back = fx_target::BG2 << int(ImageLayer::Back);
+    // Far (just below the horizon): blended into the backdrop; near the bottom: hardly.
+    CHECK((t.lines[50].blendControl & back) && (t.lines[50].blendControl >> BLEND_MODE_SHIFT & 3) == 1);
+    CHECK((t.lines[50].blendAlpha & 31) == 4);                     // 409 of 512 away: 16 - 16 * 409 / 512
+    CHECK((t.lines[190].blendControl & back) == 0);               // 27 away: opaque
+    CHECK((t.lines[30].blendControl & back) == 0); // above the horizon: no floor, no fog
+    CHECK(t.words == LINE_WORDS);                  // the blending varies: 17 words a line
+}
+
+TEST(gradient_effect_gives_the_backdrop_a_colour_per_line)
+{
+    Scene scene;
+    ScreenEnvironment look;
+    look.screens = Screens::Top;
+    GradientEffect sky;
+    sky.from = Color::rgb(0, 0, 0);
+    sky.to = Color::rgb(30, 0, 0);
+    sky.top = 0;
+    sky.bottom = 192;
+    scene.root.addChild(look);
+    look.addChild(sky);
+    scene.frame();
+    const LineTable &t = *scene.top().lines;
+    CHECK(t.hasBackdrop);
+    CHECK(t.backdrop[0] == 0 && t.backdrop[96] == rgb15(15, 0, 0) && t.backdrop[191] == rgb15(30, 0, 0));
+    CHECK(!scene.bottom().lines);
+    screen::reset();
+}
+
+TEST(only_one_screen_gets_a_backdrop_per_line)
+{
+    Scene scene;
+    ScreenEnvironment look; // both screens
+    GradientEffect sky;
+    scene.root.addChild(look);
+    look.addChild(sky);
+    scene.frame();
+    CHECK(scene.top().lines->hasBackdrop && !scene.bottom().lines->hasBackdrop);
+    CHECK(scene.renderer.stats().gradientsLeftOut[1] == 1);
+    screen::reset();
+}
+
+TEST(a_layer_effect_must_be_under_a_layer)
+{
+    Scene scene;
+    WaveEffect lost;
+    CHECK_PANICS(scene.root.addChild(lost));
+}
+
+namespace {
+// Every other band of 8 lines: outside the windows nothing shows (a raw register: WINOUT).
+struct Bands : RawLineEffect
+{
+    void line(Engine, int y, LineState &r) const override
+    {
+        if ((y / 8) & 1)
+            r.windowOut = 0;
+    }
+};
+} // namespace
+
+TEST(raw_line_effects_write_the_registers)
+{
+    Scene scene;
+    ScreenWindow spot; // a window, so outside means something
+    spot.shape = WindowShape::Rect;
+    spot.size = {16, 16};
+    spot.position = {8, 8};
+    scene.root.addChild(spot);
+    Bands bands;
+    bands.screens = Screens::Top;
+    scene.root.addChild(bands);
+    scene.frame();
+    const LineTable &t = *scene.top().lines;
+    CHECK((t.lines[4].windowOut & 0x3F) == window_rule::ALL && t.lines[12].windowOut == 0 && t.words == LINE_WORDS);
+}
+
+// The PC host reads each line's blending registers: a fade only on the lines the table says.
+TEST(soft_blending_registers_apply_line_by_line)
+{
+    DisplayEmulator e;
+    e.setBackdrop(Engine::Main, rgb15(31, 31, 31));
+    DisplayState d;
+    static LineTable t;
+    for (int y = 0; y <= 192; y++)
+    {
+        t.lines[y] = lineRegisters(d[Engine::Main], y);
+        t.lines[y].blendControl = y < 96 ? uint16_t(3 << BLEND_MODE_SHIFT | fx_target::BACKDROP) : 0;
+        t.lines[y].blendFade = 16;
+    }
+    d[Engine::Main].lines = &t;
+    std::vector<uint32_t> out(DisplayEmulator::WIDTH * DisplayEmulator::HEIGHT), bottom(out.size());
+    e.render(d, out.data(), bottom.data());
+    CHECK(out[10 * 256 + 100] == DisplayEmulator::toArgb(0));                    // faded to black
+    CHECK(out[150 * 256 + 100] == DisplayEmulator::toArgb(rgb15(31, 31, 31))); // not faded
+}
+
+TEST(soft_backdrop_gradient_shows_line_by_line)
+{
+    DisplayEmulator e;
+    DisplayState d;
+    static LineTable t;
+    for (int y = 0; y <= 192; y++)
+    {
+        t.lines[y] = lineRegisters(d[Engine::Main], y);
+        t.backdrop[y] = uint16_t(y < 96 ? rgb15(31, 0, 0) : rgb15(0, 0, 31));
+    }
+    t.hasBackdrop = true;
+    d[Engine::Main].lines = &t;
+    std::vector<uint32_t> out(DisplayEmulator::WIDTH * DisplayEmulator::HEIGHT), bottom(out.size());
+    e.render(d, out.data(), bottom.data());
+    CHECK(out[10 * 256] == DisplayEmulator::toArgb(rgb15(31, 0, 0)));
+    CHECK(out[150 * 256] == DisplayEmulator::toArgb(rgb15(0, 0, 31)));
 }

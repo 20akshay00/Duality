@@ -527,6 +527,11 @@ void EditorApp::refreshChoices()
         c.scenes.push_back(m);
     c.tileMaps = assets_.mapLayerNames();
     c.layerNames = project_.settings().collisionLayers;
+    // The project's screen plan's layers (a scene with its own plan has its own: the inspector).
+    const ScreenPlanSpec plan = project_.settings().hasScreenPlan ? project_.settings().screenPlan : ScreenPlanSpec{};
+    for (int bg = 0; bg < BG_COUNT; bg++)
+        if (!plan.names[bg].empty())
+            c.screenLayers.push_back(plan.names[bg]);
     inspectorChoices_ = std::move(c);
 }
 

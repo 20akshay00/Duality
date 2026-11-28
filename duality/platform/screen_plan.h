@@ -1,0 +1,74 @@
+// The screen plan (docs/screen-plan.html): what each of a screen's four background layers is
+// for, and the video memory layout that follows from it.
+//
+// Each 2D engine has four background layers, BG0..BG3, drawn from 128 KB of background VRAM
+// (bank B for the main engine, C for the sub engine). Which layer does what used to be fixed
+// (BG0 debug text, BG1 labels, BG2 / BG3 images); a plan makes it data a game can choose, per
+// scene (project.json's "screenPlan" by default, a scene file's own to override it) or for a
+// while mid-scene (SceneStage::setScreenPlan):
+//
+//     "screenPlan": { "BG0": "Off", "BG1": "Labels",
+//                     "BG2": { "role": "Bitmap", "name": "Paint" },
+//                     "BG3": { "role": "Image", "name": "Ground" } }
+//
+// Roles:
+//   Off      nothing (its VRAM goes to the others)
+//   Debug    debug::printAt's text (BG0 or BG1)
+//   Labels   every Label on the screen (BG0 or BG1; at most one)
+//   Image    8x8 tiles, 256 colours each from an extended palette, turning and scaling (BG2 or
+//            BG3): Background2D, TileMapLayer, Keyboard. Its tiles come from the screen's tile pool.
+//   Bitmap   a picture with a colour index per pixel, turning and scaling (BG2 or BG3): a bitmap
+//            Background2D (art with more than 1023 distinct tiles, or a canvas). 256x256, 64 KB.
+// Image and Bitmap layers have names; nodes say which layer they're on by name (`layer`).
+//
+// layoutVram() places everything in the 128 KB, in 16 KB blocks: block 0 holds the debug
+// text's tiles and the small maps (text 2 KB, image 8 KB); labels take 32 KB; each bitmap
+// 64 KB; the tile pool (image tiles, up to 1024) the blocks left at the end. A plan that
+// doesn't fit (two bitmaps with text on) is an error, with the reason.
+
+#pragma once
+
+#include <cstdint>
+
+constexpr int BG_COUNT = 4; // BG0..BG3
+
+enum class LayerRole : uint8_t
+{
+    Off,
+    Debug,
+    Labels,
+    Image,
+    Bitmap,
+};
+
+struct ScreenPlan
+{
+    LayerRole roles[BG_COUNT] = {LayerRole::Debug, LayerRole::Labels, LayerRole::Image, LayerRole::Image};
+    uint32_t names[BG_COUNT] = {0, 0, 0, 0}; // core::hashName of an Image / Bitmap layer's name; 0: none
+    bool operator==(const ScreenPlan &) const = default;
+
+    // The default plan (today's layout): debug text, labels, "Front" (BG2) and "Back" (BG3).
+    static ScreenPlan standard();
+    // The BG (2 or 3) of the Image or Bitmap layer named `name` (its hash), or -1.
+    int layerNamed(uint32_t name) const;
+    int layerWith(LayerRole role) const; // the first BG with that role, or -1
+};
+
+// Where a plan puts things in the 128 KB, in the hardware's units.
+struct VramLayout
+{
+    int tileBase[BG_COUNT] = {-1, -1, -1, -1};   // 16 KB units: text and Image layers' tiles
+    int mapBase[BG_COUNT] = {-1, -1, -1, -1};    // 2 KB units: text and Image layers' maps
+    int bitmapBase[BG_COUNT] = {-1, -1, -1, -1}; // 16 KB units: Bitmap layers
+    int poolBase = -1;                           // 16 KB units: the tile pool (Image layers' tiles)
+    int poolTiles = 0;                           // its size in 64-byte tiles (at most 1024)
+    const char *problem = nullptr;               // why it doesn't fit; nullptr: it does
+    bool ok() const { return problem == nullptr; }
+};
+
+constexpr int VRAM_BLOCKS = 8;          // 16 KB blocks of a screen's 128 KB
+constexpr int LABEL_TILE_BLOCKS = 2;    // 32 KB: 1024 4bpp tiles
+constexpr int BITMAP_BLOCKS = 4;        // 64 KB: 256 x 256 at a byte per pixel
+constexpr int MAX_POOL_TILES = 1024;    // the tile number in a map entry has 10 bits
+
+VramLayout layoutVram(const ScreenPlan &plan);

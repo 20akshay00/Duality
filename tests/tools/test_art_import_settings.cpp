@@ -2,6 +2,7 @@
 // full progress bar cut into its fill levels.
 
 #include "duality/tools/art_import_settings.h"
+#include "duality/core/color.h"
 #include "tests/check.h"
 
 namespace {
@@ -84,4 +85,47 @@ TEST(a_progress_bar_is_one_opaque_image)
     CHECK(!applyImportSettings(s, "x", empty, errors));
     ArtImage plain = bar();
     CHECK(applyImportSettings(ArtImportSettings{}, "x", plain, errors) && plain.frames.size() == 1); // no settings
+}
+
+// --- Palette cycles -----------------------------------------------------------------------------
+
+TEST(import_settings_read_palette_cycles)
+{
+    ArtImportSettings s;
+    std::vector<std::string> errors;
+    CHECK(parseImportSettings(R"({ "cycles": [ { "colors": ["#ff0000", "#00ff00", "#0000ff"], "fps": 12 } ] })", "x", s,
+                              errors));
+    CHECK(s.cycles.size() == 1 && s.cycles[0].fps == 12 && s.cycles[0].colors.size() == 3);
+    CHECK(s.cycles[0].colors[1] == rgb15(0, 31, 0));
+    CHECK(!parseImportSettings(R"({ "cycles": [ { "colors": ["#ff0000"] } ] })", "x", s, errors));      // one colour
+    CHECK(!parseImportSettings(R"({ "cycles": [ { "colors": ["red", "blue"] } ] })", "x", s, errors));  // not #rrggbb
+    CHECK(!parseImportSettings(R"({ "cycles": [ { "colours": ["#ff0000"] } ] })", "x", s, errors));     // a typo
+    CHECK(!parseImportSettings(R"({ "cycles": [ { "colors": ["#ff0000", "#00ff00"], "fps": 0 } ] })", "x", s, errors));
+}
+
+TEST(palette_cycles_become_palette_entries)
+{
+    ArtImportSettings s;
+    std::vector<std::string> errors;
+    CHECK(parseImportSettings(R"({ "cycles": [ { "colors": ["#0000ff", "#ff0000"], "fps": 6 } ] })", "x", s, errors));
+    BakedArt art;
+    art.palette = {rgb15(31, 0, 0), rgb15(0, 31, 0), rgb15(0, 0, 31)}; // sorted: entry 1 red, 3 blue
+    CHECK(applyCycles(s, "x", art, errors));
+    CHECK(art.cycles.size() == 1 && art.cycles[0].ticks == 10);
+    CHECK(art.cycles[0].entries == (std::vector<uint8_t>{3, 1})); // in the order given
+    // art.cpp carries them.
+    art.name = "c";
+    art.width = art.height = art.artWidth = art.artHeight = 8;
+    art.frameCount = 1;
+    art.tiles.assign(64, 0);
+    art.frameTicks = {1};
+    const std::string cpp = artToCpp({art});
+    CHECK(cpp.find("static const PaletteCycle dlArtCycles0[] = {{dlArtCycle0_0, 2, 10}};") != std::string::npos);
+    // A colour the image doesn't have.
+    ArtImportSettings bad;
+    CHECK(parseImportSettings(R"({ "cycles": [ { "colors": ["#0000ff", "#ffffff"] } ] })", "x", bad, errors));
+    BakedArt other;
+    other.palette = art.palette;
+    errors.clear();
+    CHECK(!applyCycles(bad, "x", other, errors) && errors.size() == 1);
 }

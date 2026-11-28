@@ -1,5 +1,7 @@
 #include "duality/tools/project_file.h"
 
+#include "duality/tools/screen_plan_file.h"
+
 #include "third_party/nlohmann/json.hpp"
 
 #include <algorithm>
@@ -9,8 +11,8 @@ namespace {
 
 using json = nlohmann::ordered_json;
 
-const std::vector<std::string> KEYS{"name",           "title", "subtitle",       "author",
-                                    "startScene",     "startSceneOther", "icon", "collisionLayers"};
+const std::vector<std::string> KEYS{"name",       "title",           "subtitle", "author",         "startScene",
+                                    "startSceneOther", "icon", "collisionLayers", "screenPlan"};
 
 // A name for files and folders: lower-case letters, digits, '_' and '-'.
 bool isFileName(const std::string &s)
@@ -89,6 +91,13 @@ bool readProjectFile(const std::string &text, ProjectFile &out, std::vector<std:
         if (!(out.name.empty() && c.rfind("\"name\"", 0) == 0) &&
             !(!doc.contains("title") && c.rfind("\"title\"", 0) == 0))
             errors.push_back(c);
+    if (doc.contains("screenPlan"))
+    {
+        std::string problem;
+        out.hasScreenPlan = parseScreenPlan(doc["screenPlan"], out.screenPlan, problem);
+        if (!out.hasScreenPlan)
+            errors.push_back(problem);
+    }
     // Comments before the opening brace, kept for writeProjectFile.
     std::string before = text.substr(0, text.find('{'));
     while (!before.empty() && std::isspace(static_cast<unsigned char>(before.back())))
@@ -150,6 +159,8 @@ std::string writeProjectFile(const ProjectFile &p)
             out += (i ? ", " : "") + quoted(layers[i]);
         out += "]";
     }
+    if (p.hasScreenPlan) // on one line: four short entries
+        out += ",\n  \"screenPlan\": " + screenPlanJson(p.screenPlan).dump(-1, ' ', false);
     return out + "\n}\n";
 }
 

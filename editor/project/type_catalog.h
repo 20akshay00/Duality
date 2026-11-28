@@ -25,7 +25,7 @@ struct CatalogMember
     // The doc's hints (doc_extractor.h): a slider's range, bits named as layers, a heading.
     bool hasRange = false;
     double rangeMin = 0, rangeMax = 0, rangeStep = 0; // step 0: none given
-    bool layerFlags = false, multiline = false;
+    bool layerFlags = false, multiline = false, screenLayer = false;
     std::string group;
     // Shown only while property `showIf` has one of `showIfValues` (@showIf); "" always.
     std::string showIf;

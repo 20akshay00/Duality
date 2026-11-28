@@ -108,7 +108,7 @@ SceneHeader readHeader(Reader &r, const SceneData &scene)
     SceneHeader h;
     h.count = r.u16();
     h.stringBytes = r.u32();
-    r.skip(4); // layout, screen, reserved: sceneSettings()
+    r.skip(4 + 20); // layout, screen, reserved, the screen plan: sceneSettings()
     DL_ASSERT(h.count > 0, "scene '%s': has no nodes", scene.name);
     h.strings = reinterpret_cast<const char *>(scene.bytes + r.pos());
     r.skip(h.stringBytes);
@@ -277,7 +277,8 @@ void setValue(Reader &r, const SceneHeader &h, Node &node, const Property &p)
     }
     case PropType::Color:
     {
-        Color v(r.u16());
+        const uint16_t rgb = r.u16();
+        Color v(rgb, r.u8());
         p.set(node, &v);
         break;
     }
@@ -384,6 +385,12 @@ SceneSettings sceneSettings(const SceneData &scene)
     SceneSettings s;
     s.layout = scene.bytes[scene_format::LAYOUT_OFFSET] == 1 ? SceneLayout::Single : SceneLayout::Dual;
     s.screen = scene.bytes[scene_format::SCREEN_OFFSET] == 1 ? Screen::Bottom : Screen::Top;
+    const uint8_t *plan = scene.bytes + scene_format::PLAN_OFFSET;
+    for (int bg = 0; bg < BG_COUNT; bg++)
+    {
+        s.plan.roles[bg] = LayerRole(plan[bg]);
+        std::memcpy(&s.plan.names[bg], plan + 4 + bg * 4, 4); // little-endian, as the DS and the PC are
+    }
     return s;
 }
 

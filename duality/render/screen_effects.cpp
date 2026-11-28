@@ -7,6 +7,8 @@ namespace screen {
 namespace {
 
 ScreenEffects effects_[ENGINE_COUNT];
+Color tints_[ENGINE_COUNT] = {Color::white(), Color::white()};
+Color backdrops_[ENGINE_COUNT] = {Color(0, 0), Color(0, 0)};
 
 void setEffect(Engine screen, ColorEffect effect, int level, uint8_t layers, const char *what)
 {
@@ -48,14 +50,24 @@ void setEcho(Engine screen, int strength)
     effects_[int(screen)].echo = uint8_t(strength);
 }
 
+void setTint(Engine screen, Color tint) { tints_[int(screen)] = tint; }
+Color tint(Engine screen) { return tints_[int(screen)]; }
+void setBackdrop(Engine screen, Color color) { backdrops_[int(screen)] = color; }
+Color backdrop(Engine screen) { return backdrops_[int(screen)]; }
+
 const ScreenEffects &effects(Engine screen) { return effects_[int(screen)]; }
 
 void reset()
 {
-    for (ScreenEffects &e : effects_)
-        e = ScreenEffects{};
+    for (int s = 0; s < ENGINE_COUNT; s++)
+        reset(Engine(s));
 }
 
-void reset(Engine screen) { effects_[int(screen)] = ScreenEffects{}; }
+void reset(Engine screen)
+{
+    effects_[int(screen)] = ScreenEffects{};
+    tints_[int(screen)] = Color::white();
+    backdrops_[int(screen)] = Color(0, 0);
+}
 
 } // namespace screen

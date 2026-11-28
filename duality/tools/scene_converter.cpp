@@ -1,4 +1,6 @@
 #include "duality/tools/scene_converter.h"
+#include "duality/tools/project_file.h"
+#include "duality/tools/screen_plan_file.h"
 
 #include "duality/audio/audio.h"
 #include "duality/render/font.h"
@@ -13,6 +15,8 @@
 #include "third_party/nlohmann/json.hpp"
 
 #include <algorithm>
+#include <sstream>
+#include <fstream>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -213,7 +217,7 @@ public:
             return finish();
         }
 
-        static const std::vector<std::string> KEYS{"layout", "screen", "nodes", "connections"};
+        static const std::vector<std::string> KEYS{"layout", "screen", "screenPlan", "nodes", "connections"};
         for (auto it = doc.begin(); it != doc.end(); ++it)
             if (std::find(KEYS.begin(), KEYS.end(), it.key()) == KEYS.end())
                 error("(file)", "unknown key '" + it.key() + "'" + suggest(it.key(), KEYS));
@@ -266,6 +270,17 @@ private:
         settings.screen = choice("screen", {"Top", "Bottom"}) == 1 ? Screen::Bottom : Screen::Top;
         if (doc.contains("screen") && settings.layout != SceneLayout::Single)
             error("(file)", "\"screen\" is for a scene with \"layout\": \"Single\" (a Dual scene has both)");
+        // Its screens' plan: its own, or the project's (setProjectScreenPlan).
+        settings.plan = projectScreenPlan();
+        if (doc.contains("screenPlan"))
+        {
+            ScreenPlanSpec spec;
+            std::string problem;
+            if (parseScreenPlan(doc["screenPlan"], spec, problem))
+                settings.plan = toScreenPlan(spec);
+            else
+                error("(file)", problem);
+        }
         writer_.setSettings(settings);
     }
 
@@ -722,10 +737,10 @@ private:
             return;
         case PropType::Color:
         {
-            uint16_t rgb;
-            if (!v.is_string() || !parseColor(v.get<std::string>(), rgb))
-                return bad("a colour like \"#ffcc00\"");
-            writer_.setColor(node, p.name, rgb);
+            Color color;
+            if (!v.is_string() || !parseColor(v.get<std::string>(), color))
+                return bad("a colour like \"#ffcc00\" (or \"#ffcc0080\": half see-through)");
+            writer_.setColor(node, p.name, color);
             return;
         }
         case PropType::Font:
@@ -991,7 +1006,7 @@ json defaultValue(const Property &p, const Node &node)
     {
         Color v;
         p.get(node, &v);
-        return colorText(v.value);
+        return colorText(v);
     }
     case PropType::Font:
     {
@@ -1044,12 +1059,41 @@ ConvertResult convertSceneForEditor(const std::string &text, const GameTypeTable
     return Converter(sceneNames, fontNames, artNames, soundNames, mapNames, sources, &gameTypes).run(text);
 }
 
-bool parseColor(const std::string &text, uint16_t &rgb15)
+namespace {
+ScreenPlan projectPlan = ScreenPlan::standard();
+} // namespace
+
+void setProjectScreenPlan(const ScreenPlan &plan) { projectPlan = plan; }
+const ScreenPlan &projectScreenPlan() { return projectPlan; }
+
+bool loadProjectScreenPlan(const std::string &folder, std::vector<std::string> &errors)
 {
-    if (text.size() != 7 || text[0] != '#')
+    projectPlan = ScreenPlan::standard();
+    std::ifstream in(folder + "/project.json", std::ios::binary);
+    if (!in)
+        return true; // no project file: the standard plan
+    std::stringstream text;
+    text << in.rdbuf();
+    ProjectFile project;
+    std::vector<std::string> problems;
+    if (!readProjectFile(text.str(), project, problems))
+    {
+        for (const std::string &p : problems)
+            errors.push_back("project.json: " + p);
         return false;
-    int channels[3];
-    for (int i = 0; i < 3; i++)
+    }
+    if (project.hasScreenPlan)
+        projectPlan = toScreenPlan(project.screenPlan);
+    return true;
+}
+
+bool parseColor(const std::string &text, Color &color)
+{
+    if ((text.size() != 7 && text.size() != 9) || text[0] != '#')
+        return false;
+    const int count = text.size() == 9 ? 4 : 3;
+    int channels[4] = {0, 0, 0, 255};
+    for (int i = 0; i < count; i++)
     {
         int value = 0;
         for (int k = 0; k < 2; k++)
@@ -1060,18 +1104,19 @@ bool parseColor(const std::string &text, uint16_t &rgb15)
                 return false;
             value = value * 16 + digit;
         }
-        channels[i] = (value * 31 + 127) / 255; // 0..255 -> 0..31, rounded
+        channels[i] = i == 3 ? value : (value * 31 + 127) / 255; // 0..255 -> 0..31, rounded; alpha as it is
     }
-    rgb15 = uint16_t(channels[0] | (channels[1] << 5) | (channels[2] << 10));
+    color = Color(uint16_t(channels[0] | (channels[1] << 5) | (channels[2] << 10)), uint8_t(channels[3]));
     return true;
 }
 
-std::string colorText(uint16_t rgb15)
+std::string colorText(Color color)
 {
-    char text[8];
+    char text[10];
     auto expand = [](int c) { return (c << 3) | (c >> 2); };
-    std::snprintf(text, sizeof text, "#%02x%02x%02x", expand(rgb15 & 31), expand((rgb15 >> 5) & 31),
-                  expand((rgb15 >> 10) & 31));
+    std::snprintf(text, sizeof text, "#%02x%02x%02x", expand(color.red()), expand(color.green()), expand(color.blue()));
+    if (color.alpha != 255)
+        std::snprintf(text + 7, 3, "%02x", color.alpha);
     return text;
 }
 

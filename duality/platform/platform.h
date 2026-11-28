@@ -9,6 +9,7 @@
 
 #include "duality/core/input/input.h"
 #include "duality/platform/display_state.h"
+#include "duality/platform/screen_plan.h"
 #include "duality/platform/os.h"
 
 #include <cstdint>
@@ -31,6 +32,12 @@ void pollInput(input::RawInput &raw);
 TileHandle uploadTiles(Engine engine, const uint8_t *tiles, int width, int height, SpriteFormat format,
                        int frames);
 void freeTiles(Engine engine, TileHandle tiles);
+// A run of `blocks` sprite VRAM blocks for pixels written later (bitmap sprites), or an
+// invalid handle if there's no such run (no panic: the caller manages without). Freed
+// with freeTiles.
+TileHandle reserveSpriteBlocks(Engine engine, int blocks);
+// `bytes` bytes into a run, from its start (copied at once).
+void writeSpriteBlocks(Engine engine, TileHandle tiles, const uint8_t *data, int bytes);
 
 // The normal sprite palette memory: 256 entries, used by 4bpp sprites as 16
 // palettes of 16 (palette p, colour i is entry p * 16 + i; i = 0 is transparent).
@@ -49,6 +56,12 @@ void uploadBgTiles(Engine engine, BgLayer layer, int first, const uint8_t *tiles
 // Background palette entries: palette 0-15, entries first.. (entry 0 is
 // transparent in tiles; entry 0 of palette 0 is the backdrop).
 void setBgPalette(Engine engine, int palette, int first, const uint16_t *colors, int count);
+
+// The screen plan (platform/screen_plan.h): lay a screen's background VRAM out again for
+// `plan`, at once. Everything on it in VRAM is gone (the layers' maps, the tile pool, the
+// labels' and debug text's tiles): their owners upload again (render/screen_plan_change.h).
+// Panics if the plan doesn't fit.
+void setScreenPlan(Engine engine, const ScreenPlan &plan);
 
 // Image layers (display_state.h): `count` 8bpp tiles (64 bytes each, row by row)
 // into one run of the screen's tile pool, copied at once. Returns the first tile

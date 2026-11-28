@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include "duality/platform/screen_plan.h"
 #include "duality/platform/display_state.h"
 
 #include <cstdint>
@@ -35,6 +36,7 @@ struct SceneSettings
 {
     SceneLayout layout = SceneLayout::Dual;
     Screen screen = Screen::Top; // a Single scene's screen when none is given (Play, the start scene)
+    ScreenPlan plan = ScreenPlan::standard(); // its screens' plan (its own, or the project's)
 };
 SceneSettings sceneSettings(const SceneData &scene); // scene_loader.cpp
 

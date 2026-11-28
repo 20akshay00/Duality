@@ -1,4 +1,8 @@
 #include "duality/nodes/tree/renderer.h"
+#include "duality/render/sprite_palettes.h"
+#include "duality/render/bitmap_palette.h"
+#include "duality/render/screen_plan_change.h"
+#include "duality/core/hash.h"
 
 #include "duality/core/assert.h"
 #include "duality/core/math/intrinsics.h"
@@ -9,7 +13,10 @@
 #include "duality/nodes/2d/background2d.h"
 #include "duality/nodes/2d/camera2d.h"
 #include "duality/nodes/2d/canvas_layer.h"
-#include "duality/nodes/2d/line_effect.h"
+#include "duality/nodes/2d/layer_effect.h"
+#include "duality/nodes/2d/raw_line_effect.h"
+#include "duality/nodes/2d/screen_effect.h"
+#include "duality/nodes/2d/screen_environment.h"
 #include "duality/nodes/2d/parallax2d.h"
 #include "duality/nodes/2d/screen_window.h"
 #include "duality/nodes/tree/scene_tree.h"
@@ -24,6 +31,7 @@
 #include <initializer_list>
 #include <algorithm>
 #include <cstdlib>
+#include <cstring>
 
 namespace {
 
@@ -58,6 +66,7 @@ bool hardwareMatrix(const Transform2D &global, AffineMatrix &out)
 void Renderer::beginFrame()
 {
     animationClock_++;
+    sprite_palettes::animate(animationClock_); // palette cycles (render/texture.h)
     stats_ = {};
 }
 
@@ -76,32 +85,13 @@ void Renderer::composeLines(DisplayState &out)
         ScreenState &screen = out.screens[s];
         const ScreenEffects &e = screen.effects;
         screen.windows = WindowState{};
+        screen.lines = nullptr;
         const PlacedWindow *placed = placedWindows_[s];
         const bool windows = placed[0].used || placed[1].used || placed[2].used;
-        if (!e.mask && !windows && effectCountFor_[s] == 0)
-        {
-            screen.lines = nullptr; // nothing changes from line to line: the registers, once
-            continue;
-        }
-        LineTable &table = lineTables_[lineBuffer_][s];
-        // The baseline: where the renderer put the layers. A rotation layer's reference point
-        // moves by (pb, pd) per line, as the hardware moves it when nothing writes it.
-        for (int y = 0; y <= 192; y++)
-        {
-            LineState &l = table.lines[y];
-            l.labelScrollX = uint16_t(-e.slideX);
-            l.labelScrollY = uint16_t(-e.slideY);
-            for (int layer = 0; layer < IMAGE_LAYERS; layer++)
-            {
-                ImagePlacement p = screen.images[layer].placement;
-                const int line = y < 192 ? y : 0;
-                p.refX += p.pb * line;
-                p.refY += p.pd * line;
-                l.images[layer] = p;
-            }
-            l.window0 = l.window1 = 0;
-        }
-        // The game's windows: their edges line by line, and the rules.
+        if (!e.mask && !windows && layerEffectCountFor_[s] == 0 && screenEffectCountFor_[s] == 0 &&
+            rawEffectCountFor_[s] == 0)
+            continue; // nothing changes from line to line: the registers, once
+        // The game's windows: which are on, and their rules.
         if (windows)
         {
             WindowState &w = screen.windows;
@@ -111,33 +101,149 @@ void Renderer::composeLines(DisplayState &out)
                 w.inside[k] = placed[k].inside;
             }
             w.outside = outsideRule_[s];
-            for (int k = 0; k < 2; k++)
-                if (placed[k].used)
-                    for (int y = 0; y < 192; y++)
-                        (k == 0 ? table.lines[y].window0 : table.lines[y].window1) = windowSpan(placed[k], y);
         }
-        // The line programs, in tree order, each on what the one before left.
-        for (int i = 0; i < effectCountFor_[s]; i++)
+        // The baseline: the frame's registers (where the renderer put the layers, the rules, the
+        // blending), then the windows' edges line by line.
+        LineTable &table = lineTables_[lineBuffer_][s];
+        for (int y = 0; y <= 192; y++)
+            table.lines[y] = lineRegisters(screen, y);
+        for (int k = 0; k < 2; k++)
+            if (placed[k].used)
+                for (int y = 0; y < 192; y++)
+                    (k == 0 ? table.lines[y].window0 : table.lines[y].window1) = windowSpan(placed[k], y);
+        // The effects: the layers', the screens', the raw ones; each kind in tree order.
+        table.hasBackdrop = false;
+        runLayerEffects(s, table, e);
+        runScreenEffects(s, table, e);
+        for (int i = 0; i < rawEffectCountFor_[s]; i++)
             for (int y = 0; y < 192; y++)
-                effectsFor_[s][i]->line(Engine(s), y, table.lines[y]);
+                rawEffectsFor_[s][i]->line(Engine(s), y, table.lines[y]);
         table.lines[192] = table.lines[0]; // copied after the last line: harmless, the next frame starts over
+        table.backdrop[192] = table.backdrop[0];
         // A transition's mask takes both windows: inside them only the backdrop shows and the
         // colour effect applies (fading it); outside, every layer, with effects only if the mask
         // just hides (a slide).
         if (e.mask)
         {
-            for (int y = 0; y <= 192; y++)
-            {
-                table.lines[y].window0 = uint16_t(e.mask->lines[y]);
-                table.lines[y].window1 = uint16_t(e.mask->lines[y] >> 16);
-            }
             WindowState &w = screen.windows;
             w = WindowState{};
             w.enabled[int(Window::W0)] = w.enabled[int(Window::W1)] = true;
             w.inside[int(Window::W0)] = w.inside[int(Window::W1)] = window_rule::EFFECTS;
             w.outside = e.maskKeepsEffects ? window_rule::ALL : uint8_t(window_rule::ALL & ~window_rule::EFFECTS);
+            for (int y = 0; y <= 192; y++)
+            {
+                LineState &l = table.lines[y];
+                l.window0 = uint16_t(e.mask->lines[y]);
+                l.window1 = uint16_t(e.mask->lines[y] >> 16);
+                l.windowIn = encodeWindowIn(w);
+                l.windowOut = encodeWindowOut(w);
+            }
         }
+        // How much the DMA copies: the window rules, mosaic and blending too, if they vary.
+        table.words = LINE_SHORT_WORDS;
+        constexpr size_t SHORT = LINE_SHORT_WORDS * 4;
+        for (int y = 1; y < 192 && table.words == LINE_SHORT_WORDS; y++)
+            if (std::memcmp(reinterpret_cast<const uint8_t *>(&table.lines[y]) + SHORT,
+                            reinterpret_cast<const uint8_t *>(&table.lines[0]) + SHORT, sizeof(LineState) - SHORT) != 0)
+                table.words = LINE_WORDS;
         screen.lines = &table;
+    }
+    // A backdrop colour per line takes a DMA channel of its own: one screen at a time, the main engine's.
+    LineTable *main = out.screens[0].lines ? &lineTables_[lineBuffer_][0] : nullptr;
+    LineTable *sub = out.screens[1].lines ? &lineTables_[lineBuffer_][1] : nullptr;
+    if (main && sub && main->hasBackdrop && sub->hasBackdrop)
+    {
+        sub->hasBackdrop = false;
+        stats_.gradientsLeftOut[1]++;
+    }
+}
+
+// The layer effects, layer by layer (back, front, then the text): each line's placement and
+// opacity as the effects leave them. A layer at another opacity than the frame's on a line
+// makes that line alpha-blend it (the line's fade is off: one mode per line), at its level;
+// the frontmost such layer's level wins (it's done last).
+void Renderer::runLayerEffects(int s, LineTable &table, const ScreenEffects &e)
+{
+    if (layerEffectCountFor_[s] == 0)
+        return;
+    for (int layer : {int(ImageLayer::Back), int(ImageLayer::Front), int(TEXT_LAYER)})
+    {
+        bool any = false;
+        for (int i = 0; i < layerEffectCountFor_[s]; i++)
+            any |= layerEffectsFor_[s][i].layer == layer;
+        if (!any)
+            continue;
+        const bool text = layer == TEXT_LAYER;
+        const uint8_t bit = text ? fx_target::BG1 : uint8_t(fx_target::BG2 << layer);
+        const int frameOpacity = text ? (e.alphaTargets & fx_target::BG1 ? e.alpha : 16) : layerOpacity_[s][layer];
+        for (int y = 0; y < 192; y++)
+        {
+            LineState &r = table.lines[y];
+            LayerLine l;
+            if (text)
+            {
+                l.placement.refX = int32_t(int16_t(r.labelScrollX)) * 256;
+                l.placement.refY = int32_t(int16_t(r.labelScrollY)) * 256;
+            }
+            else
+                l.placement = r.images[layer];
+            l.opacity = frameOpacity;
+            for (int i = 0; i < layerEffectCountFor_[s]; i++)
+                if (layerEffectsFor_[s][i].layer == layer)
+                    layerEffectsFor_[s][i].effect->line(Engine(s), y, l);
+            if (text)
+            {
+                r.labelScrollX = uint16_t(l.placement.refX >> 8);
+                r.labelScrollY = uint16_t(l.placement.refY >> 8);
+            }
+            else
+                r.images[layer] = l.placement;
+            if (l.opacity == frameOpacity)
+                continue;
+            const int opacity = std::clamp(l.opacity, 0, 16);
+            const bool alphaMode = (r.blendControl >> BLEND_MODE_SHIFT & 3) == 1;
+            uint16_t first = alphaMode ? uint16_t(r.blendControl & 0x3F) : uint16_t(e.alphaTargets & 0x3F);
+            first = opacity < 16 ? uint16_t(first | bit) : uint16_t(first & ~bit);
+            r.blendControl = uint16_t((first ? BLEND_MODE_ALPHA : 0) | first | BLEND_SECOND_TARGETS);
+            if (opacity < 16)
+                r.blendAlpha = encodeBlendAlpha(opacity);
+        }
+    }
+}
+
+// The screen effects: each line's backdrop colour and fade as they leave them. A fade on a
+// line is that line's colour effect (on the ScreenEnvironment's fade layers, or the game's
+// layers); a backdrop that differs from the frame's on any line makes the table carry one per line.
+void Renderer::runScreenEffects(int s, LineTable &table, const ScreenEffects &e)
+{
+    if (screenEffectCountFor_[s] == 0)
+        return;
+    const uint16_t frameBackdrop = uint16_t(shownBackdrop_[s] < 0 ? 0 : shownBackdrop_[s]);
+    const int frameFade = e.effect == ColorEffect::Darken ? -int(e.level) : e.effect == ColorEffect::Brighten ? e.level : 0;
+    const uint8_t fadeLayers = e.effect != ColorEffect::None ? e.targets : uint8_t(screen::Layers::Game);
+    for (int y = 0; y < 192; y++)
+    {
+        ScreenLine l;
+        l.backdrop = Color(frameBackdrop);
+        l.fade = frameFade;
+        for (int i = 0; i < screenEffectCountFor_[s]; i++)
+            screenEffectsFor_[s][i]->line(Engine(s), y, l);
+        table.backdrop[y] = uint16_t(l.backdrop.value & 0x7FFF);
+        table.hasBackdrop |= table.backdrop[y] != frameBackdrop;
+        if (l.fade == frameFade)
+            continue;
+        LineState &r = table.lines[y];
+        const int fade = std::clamp(l.fade, -MAX_EFFECT_LEVEL, MAX_EFFECT_LEVEL);
+        if (fade == 0)
+        {
+            ScreenEffects none = e;
+            none.effect = ColorEffect::None;
+            r.blendControl = encodeBlendControl(none);
+            continue;
+        }
+        const ColorEffect mode = fade < 0 ? ColorEffect::Darken : ColorEffect::Brighten;
+        r.blendControl = uint16_t(uint16_t(mode) << BLEND_MODE_SHIFT | fadeLayers | BLEND_SECOND_TARGETS);
+        r.blendFade = uint16_t(fade < 0 ? -fade : fade);
     }
 }
 
@@ -149,7 +255,7 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
     tileLayerCount_ = 0;
     keyboardCount_ = 0;
     screenWindowCount_ = 0;
-    lineEffectCount_ = 0;
+    layerEffectCount_ = screenEffectCount_ = rawEffectCount_ = 0;
     treeOrder_ = 0;
     ySortUsed_ = 0;
     for (Engine screen : {Engine::Main, Engine::Sub})
@@ -168,8 +274,31 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
         if (includes(screens, screen))
             finishScreen(screen, layout, out);
     const uint32_t textStart = platform::ticks();
+    for (int s = 0; s < ENGINE_COUNT; s++)
+        labelsShown_[s] = labelsTranslucent_[s] = labelLevel_[s] = labelsMosaic_[s] = labelMosaic_[s] = 0;
     for (int i = 0; i < labelCount_; i++) // tree order: later labels overwrite earlier ones' cells
-        stats_.labelsRedrawn += label_text::update(labels_[i]->textBox(), labels_[i]->strip, layout, out);
+    {
+        const Label &label = *labels_[i];
+        label_text::TextBox box = label.textBox();
+        const int opacity = label.drawnModulate().opacity16();
+        box.visible = box.visible && opacity > 0;
+        stats_.labelsRedrawn += label_text::update(box, labels_[i]->strip, layout, out);
+        const int s = label.strip.screen;
+        if (!box.visible || s < 0 || !includes(screens, Engine(s)))
+            continue;
+        labelsShown_[s]++;
+        if (opacity < 16 && labelsTranslucent_[s]++ == 0)
+            labelLevel_[s] = opacity;
+        if (label.drawnMosaic() > 1)
+        {
+            labelsMosaic_[s]++;
+            labelMosaic_[s] = std::max(labelMosaic_[s], label.drawnMosaic());
+        }
+    }
+    for (Engine screen : {Engine::Main, Engine::Sub})
+        if (includes(screens, screen))
+            setLabelAlpha(screen, out[screen].effects);
+    attachTextEffects(screens);
     label_text::takeUploads(out, screens);
     stats_.labels += labelCount_;
     stats_.textMicros += int(platform::ticksToMicros(platform::ticks() - textStart));
@@ -178,7 +307,7 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
 void Renderer::clear(Engine screen, const ScreenLayout &layout, DisplayState &out)
 {
     count_ = labelCount_ = backgroundCount_ = tileLayerCount_ = keyboardCount_ = 0;
-    screenWindowCount_ = lineEffectCount_ = 0;
+    screenWindowCount_ = layerEffectCount_ = screenEffectCount_ = rawEffectCount_ = 0;
     scroll_[int(screen)] = {};
     finishScreen(screen, layout, out);
     label_text::takeUploads(out, screensOf(screen)); // nothing drawn for it
@@ -204,6 +333,32 @@ void Renderer::setAlpha(Engine screen, ScreenEffects &effects)
             stats_.alphaMismatches[s]++;
     }
     effects.alpha = uint8_t(level < 0 ? 16 : level);
+}
+
+// Labels share one layer (BG1), so it's see-through only if every label shown on the screen
+// is: at the first one's level, or the screen's if anything else set one. Otherwise the
+// see-through ones are drawn opaque. Either way, those at another level are counted.
+void Renderer::setLabelAlpha(Engine screen, ScreenEffects &effects)
+{
+    const int s = int(screen), translucent = labelsTranslucent_[s];
+    if (labelsMosaic_[s] > 0 && labelsMosaic_[s] == labelsShown_[s]) // the text layer pixelates: all asked to
+    {
+        effects.mosaicLayers |= fx_target::BG1;
+        effects.layerMosaic = uint8_t(std::max(int(effects.layerMosaic), labelMosaic_[s]));
+    }
+    if (translucent == 0)
+        return;
+    if (translucent < labelsShown_[s])
+    {
+        stats_.alphaMismatches[s] += translucent;
+        return;
+    }
+    const bool levelSet = effects.alpha < 16 || spriteAlpha_[s] >= 0;
+    if (!levelSet)
+        effects.alpha = uint8_t(labelLevel_[s]);
+    effects.alphaTargets |= fx_target::BG1;
+    if (labelLevel_[s] != effects.alpha)
+        stats_.alphaMismatches[s]++;
 }
 
 // The ScreenWindows on this screen, in tree order, onto its three hardware windows: Rect and
@@ -240,10 +395,36 @@ void Renderer::placeWindows(Engine screen, const ScreenLayout &layout)
         const int hw = std::max(0, w.size.x.roundToInt()) / 2, hh = std::max(0, w.size.y.roundToInt()) / 2;
         p = {true, w.shape == WindowShape::Ellipse, cx - hw, cy - hh, cx + hw, cy + hh, w.insideRule()};
     }
-    effectCountFor_[s] = 0;
-    for (int i = 0; i < lineEffectCount_; i++)
-        if (includes(lineEffects_[i]->screens, screen))
-            effectsFor_[s][effectCountFor_[s]++] = lineEffects_[i];
+    screenEffectCountFor_[s] = rawEffectCountFor_[s] = layerEffectCountFor_[s] = 0;
+    for (int i = 0; i < screenEffectCount_; i++)
+        if (const ScreenEnvironment *env = screenEffects_[i]->parent()->as<ScreenEnvironment>();
+            env && env->appliesTo(screen))
+            screenEffectsFor_[s][screenEffectCountFor_[s]++] = screenEffects_[i];
+    for (int i = 0; i < rawEffectCount_; i++)
+        if (includes(rawEffects_[i]->screens, screen))
+            rawEffectsFor_[s][rawEffectCountFor_[s]++] = rawEffects_[i];
+}
+
+// The layer effects whose parent shows an image layer on this screen (buildImages chose it).
+void Renderer::attachLayerEffects(Engine screen)
+{
+    const int s = int(screen);
+    for (int i = 0; i < layerEffectCount_; i++)
+        for (int layer = 0; layer < IMAGE_LAYERS; layer++)
+            if (layerNode_[s][layer] && layerEffects_[i]->parent() == layerNode_[s][layer])
+                layerEffectsFor_[s][layerEffectCountFor_[s]++] = {layerEffects_[i], uint8_t(layer)};
+}
+
+// The layer effects under Labels: the text layer of the screen their Label is on.
+void Renderer::attachTextEffects(Screens screens)
+{
+    for (int i = 0; i < layerEffectCount_; i++)
+        if (const Label *label = layerEffects_[i]->parent()->as<Label>())
+        {
+            const int s = label->strip.screen;
+            if (s >= 0 && includes(screens, Engine(s)) && label->isVisibleInTree())
+                layerEffectsFor_[s][layerEffectCountFor_[s]++] = {layerEffects_[i], TEXT_LAYER};
+        }
 }
 
 // A window's edges on line y (maskSpan): a rectangle's rows, or an ellipse's chord. A window
@@ -274,14 +455,32 @@ uint16_t Renderer::windowSpan(const PlacedWindow &p, int y)
 
 void Renderer::finishScreen(Engine screen, const ScreenLayout &layout, DisplayState &out)
 {
-    placeWindows(screen, layout); // first: a LineEffect may own an image layer
+    placeWindows(screen, layout);
+    tints_.begin(screen);
     const uint32_t imageStart = platform::ticks();
     buildImages(screen, layout, out[screen]); // then: the layers' z place the sprites
+    attachLayerEffects(screen);
     stats_.imageMicros += int(platform::ticksToMicros(platform::ticks() - imageStart));
+    bitmaps_.begin(screen);
     buildScreen(screen, layout, out[screen]);
+    bitmaps_.end(screen);
+    tints_.end(screen);
+    stats_.tintsLeftOut[int(screen)] += tints_.leftOut(screen);
+    stats_.tintedPalettes[int(screen)] = tints_.used(screen);
     out[screen][BgLayer::Labels] = BgMap{};
     out[screen].effects = screen::effects(screen);
     setAlpha(screen, out[screen].effects);
+    applyTint(screen);
+    ScreenEffects &e = out[screen].effects; // the nodes' mosaic (labels add theirs later)
+    e.spriteMosaic = uint8_t(spriteMosaic_[int(screen)]);
+    e.layerMosaic = 1;
+    e.mosaicLayers = 0;
+    for (int layer = 0; layer < IMAGE_LAYERS; layer++)
+        if (layerUsed_[int(screen)][layer] && layerMosaic_[int(screen)][layer] > 1)
+        {
+            e.mosaicLayers |= uint8_t(fx_target::BG2 << layer);
+            e.layerMosaic = uint8_t(std::max(int(e.layerMosaic), layerMosaic_[int(screen)][layer]));
+        }
     // Debug text is on the bottom screen.
     out[screen][BgLayer::Debug] = screen == Engine::Sub ? debug_text::map() : BgMap{};
 }
@@ -348,11 +547,24 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
             screenWindows_[screenWindowCount_++] = window;
         }
     }
-    if (const LineEffect *effect = node.as<LineEffect>())
+    if (const LayerEffect *effect = node.as<LayerEffect>())
     {
-        DL_ASSERT(lineEffectCount_ < MAX_LINE_EFFECTS, "more than %d LineEffect nodes in the tree", MAX_LINE_EFFECTS);
+        DL_ASSERT(layerEffectCount_ < MAX_LINE_EFFECTS, "more than %d LayerEffect nodes in the tree", MAX_LINE_EFFECTS);
+        if (effect->isVisibleInTree() && effect->parent())
+            layerEffects_[layerEffectCount_++] = effect;
+    }
+    if (const ScreenEffect *effect = node.as<ScreenEffect>())
+    {
+        DL_ASSERT(screenEffectCount_ < MAX_LINE_EFFECTS, "more than %d ScreenEffect nodes in the tree",
+                  MAX_LINE_EFFECTS);
+        if (effect->isVisibleInTree() && effect->parent())
+            screenEffects_[screenEffectCount_++] = effect;
+    }
+    if (const RawLineEffect *effect = node.as<RawLineEffect>())
+    {
+        DL_ASSERT(rawEffectCount_ < MAX_LINE_EFFECTS, "more than %d RawLineEffect nodes in the tree", MAX_LINE_EFFECTS);
         if (effect->isVisibleInTree())
-            lineEffects_[lineEffectCount_++] = effect;
+            rawEffects_[rawEffectCount_++] = effect;
     }
     if (const Keyboard *keyboard = node.as<Keyboard>())
     {
@@ -365,12 +577,12 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
         }
     }
     // Sprites: Sprite2D, and the GUI nodes drawn from a texture's frames (TextureButton, TextureProgressBar).
-    auto addSprite = [&](const Node2D &n, const Texture *texture, int frame, Screens screens, int opacity,
-                         bool window = false) {
-        if (!n.isVisibleInTree() || !texture || count_ >= MAX_COLLECTED || (opacity <= 0 && !window))
+    auto addSprite = [&](const Node2D &n, const Texture *texture, int frame, Screens screens, bool window = false) {
+        const Color modulate = n.drawnModulate();
+        if (!n.isVisibleInTree() || !texture || count_ >= MAX_COLLECTED || (modulate.opacity16() == 0 && !window))
             return;
-        CollectedSprite item{&n,     texture, frame, screens, 0, z, factor, false, {}, uint8_t(std::min(opacity, 16)),
-                             window};
+        CollectedSprite item{&n,       texture, frame, screens, 0, z, factor, false, {}, modulate,
+                             uint8_t(n.drawnMosaic()), window};
         const Transform2D &global = n.globalTransform();
         item.affine = !global.isTranslation();
         bool drawable = !item.affine || hardwareMatrix(global, item.matrix);
@@ -384,12 +596,12 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
     {
         const Texture *t = sprite->texture();
         addSprite(*sprite, t, t && sprite->frame >= 0 && sprite->frame < t->frameCount() ? sprite->frame : 0,
-                  sprite->screens(), sprite->opacity, sprite->asWindow);
+                  sprite->screens(), sprite->asWindow);
     }
     else if (const TextureButton *button = node.as<TextureButton>())
-        addSprite(*button, button->texture(), button->shownFrame(), button->screens(), 16);
+        addSprite(*button, button->texture(), button->shownFrame(), button->screens());
     else if (const TextureProgressBar *bar = node.as<TextureProgressBar>())
-        addSprite(*bar, bar->texture(), bar->shownFrame(), bar->screens(), 16);
+        addSprite(*bar, bar->texture(), bar->shownFrame(), bar->screens());
 
     const Node2D *n2 = node.as<Node2D>();
     if (!n2 || !n2->ySortEnabled)
@@ -415,12 +627,123 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
     ySortUsed_ = first;
 }
 
+// The screen's tint and backdrop (ScreenEnvironment): palettes are uploaded through the tint;
+// both are written only when they change.
+void Renderer::applyTint(Engine screen)
+{
+    const Color tint = screen::tint(screen);
+    sprite_palettes::setScreenTint(screen, tint);
+    label_text::setScreenTint(screen, tint);
+    bitmap_palette::setScreenTint(screen, tint);
+    const Color chosen = screen::backdrop(screen);
+    const uint16_t backdrop = tint.tint(chosen.alpha ? chosen.value : render::defaultBackdrop);
+    if (backdrop != shownBackdrop_[int(screen)])
+    {
+        shownBackdrop_[int(screen)] = backdrop;
+        platform::setBackdrop(screen, backdrop);
+    }
+}
+
+// The image layer (0: BG2, 1: BG3) a node's `layer` names in the screen's plan, or -1 if the plan
+// has no Image layer of that name there (platform/screen_plan.h).
+int Renderer::imageLayerOf(Engine screen, const char *name) { return layerOf(screen, name, LayerRole::Image); }
+
+int Renderer::layerOf(Engine screen, const char *name, LayerRole role)
+{
+    const ScreenPlan &plan = screen_plan::current(screen);
+    const int bg = name ? plan.layerNamed(core::hashName(name)) : -1;
+    return bg >= 2 && plan.roles[bg] == role ? bg - 2 : -1;
+}
+
+// A Bitmap layer: the last Background2D in the tree on it (a bitmap texture: a canvas, or
+// imported) that the screen sees, placed as an image is (its top-left at the node, turned and
+// scaled with it); the rows changed since the version the layer shows (render/texture.h).
+void Renderer::buildBitmap(Engine screen, const ScreenLayout &layout, int layer, ImageLayerState &state)
+{
+    const int s = int(screen);
+    const Background2D *shown = nullptr;
+    ImageWindow window;
+    int shownZ = 0;
+    for (int i = 0; i < backgroundCount_; i++)
+    {
+        const Background2D &b = *backgrounds_[i];
+        if (layerOf(screen, b.layer, LayerRole::Bitmap) != layer || !includes(b.screens(), screen) ||
+            !b.texture()->isBitmap() || !b.texture()->bitmapPixels())
+            continue;
+        int shiftX, shiftY;
+        shiftFor(s, backgroundFactor_[i], layout, shiftX, shiftY);
+        ImageWindow w;
+        const bool placedByEffect = [&] {
+            for (int k = 0; k < layerEffectCount_; k++)
+                if (layerEffects_[k]->parent() == &b && layerEffects_[k]->placesLayer())
+                    return true;
+            return false;
+        }();
+        if (!imageWindow(b.globalTransform(), shiftX, shiftY, b.texture()->width(), b.texture()->height(), layout,
+                         w) &&
+            !placedByEffect)
+            continue;
+        if (shown)
+            stats_.hiddenBackgrounds[s]++;
+        shown = &b;
+        shownZ = backgroundZ_[i];
+        window = w;
+    }
+    layerNode_[s][layer] = shown;
+    layerUsed_[s][layer] = shown != nullptr;
+    layerZ_[s][layer] = shownZ;
+    layerOpacity_[s][layer] = shown ? shown->drawnModulate().opacity16() : 16;
+    layerMosaic_[s][layer] = shown ? shown->drawnMosaic() : 1;
+    state.map = nullptr;
+    state.wrap = false;
+    // The placement: the window's reference point, back to the picture's top-left.
+    state.placement = {window.pa, window.pb, window.pc, window.pd, window.refX + window.col0 * 8 * 256,
+                       window.refY + window.row0 * 8 * 256};
+    Texture *t = shown ? shown->texture() : nullptr;
+    state.fresh = false;
+    state.changedTop = state.changedBottom = 0;
+    if (t)
+        t->commitDrawn(); // what was drawn this frame becomes a version
+    const uint32_t version = t ? t->bitmapVersion() : 0;
+    if (t != shownBitmap_[s][layer])
+    {
+        state.fresh = true; // another picture (or none): cleared, then all of it
+        state.changedBottom = uint16_t(t ? t->height() : 0);
+    }
+    else if (t && version == shownBitmapVersion_[s][layer] + 1)
+    {
+        state.changedTop = uint16_t(t->changedTop());
+        state.changedBottom = uint16_t(t->changedBottom());
+    }
+    else if (t && version != shownBitmapVersion_[s][layer])
+        state.changedBottom = uint16_t(t->height()); // further behind than one change: all of it
+    if (state.fresh || state.changedBottom > state.changedTop)
+        state.version = ++imageVersions_[s][layer];
+    shownBitmap_[s][layer] = t;
+    shownBitmapVersion_[s][layer] = version;
+    state.bitmap = t ? t->bitmapPixels() : nullptr;
+    state.bitmapWidth = uint16_t(t ? t->width() : 0);
+    state.bitmapHeight = uint16_t(t ? t->height() : 0);
+}
+
+// The palette a sprite is drawn with: its texture's, or a tinted copy (Node2D::modulate).
+// Procedural textures share extended palette 0, so their copies are of that.
+int Renderer::spritePalette(Engine screen, const Texture &texture, Color modulate)
+{
+    const TextureData *data = texture.data();
+    const PaletteKind kind = texture.format() == SpriteFormat::Bpp4 ? PaletteKind::Sprite4 : PaletteKind::Sprite8;
+    return data ? tints_.slotFor(screen, kind, data->palette, data->colourCount, texture.paletteSlot(screen), modulate,
+                                 data->cycles, data->cycleCount)
+                : tints_.slotFor(screen, kind, sprite_palettes::shared + 1, 255, texture.paletteSlot(screen), modulate);
+}
+
 void Renderer::buildScreen(Engine screen, const ScreenLayout &layout, ScreenState &out)
 {
     int s = int(screen);
     out.spriteCount = 0;
     out.matrixCount = 0;
     spriteAlpha_[s] = -1;
+    spriteMosaic_[s] = 1;
 
     for (int i = 0; i < count_; i++)
     {
@@ -498,18 +821,36 @@ void Renderer::buildScreen(Engine screen, const ScreenLayout &layout, ScreenStat
         e.matrix = int8_t(matrix);
         e.doubleSize = doubleSize;
         e.format = item.texture->format();
-        e.palette = uint8_t(item.texture->paletteSlot(screen));
         e.tiles = tiles;
         e.priority = priority;
         e.window = item.window;
-        e.translucent = item.opacity < 16 && !item.window;
+        e.mosaic = item.mosaic > 1;
+        if (e.mosaic && item.mosaic > spriteMosaic_[s])
+            spriteMosaic_[s] = item.mosaic;
+        const int opacity = item.modulate.opacity16();
+        e.translucent = opacity < 16 && !item.window;
         if (e.translucent)
         {
             if (spriteAlpha_[s] < 0)
-                spriteAlpha_[s] = item.opacity; // front to back: the frontmost sets the screen's level
-            else if (item.opacity != spriteAlpha_[s])
+                spriteAlpha_[s] = opacity; // front to back: the frontmost sets the screen's level
+            else if (opacity != spriteAlpha_[s])
+            {
+                // Another level than the screen's: a bitmap sprite, at its own alpha (1..15:
+                // (alpha + 1) / 16), tinted into its pixels. Without VRAM for it: the screen's level.
+                const TileHandle bitmap = bitmaps_.frameFor(screen, *item.texture, item.frame, item.modulate);
+                if (bitmap.valid())
+                {
+                    e.format = SpriteFormat::Bitmap;
+                    e.tiles = bitmap;
+                    e.alpha = uint8_t(std::clamp(opacity - 1, 1, 15));
+                    e.translucent = false;
+                    stats_.bitmapSprites[s]++;
+                    continue;
+                }
                 stats_.alphaMismatches[s]++;
+            }
         }
+        e.palette = uint8_t(spritePalette(screen, *item.texture, item.modulate));
     }
 
     if (ownerRecord_)
@@ -583,8 +924,28 @@ bool Renderer::imageWindow(const Transform2D &global, int shiftX, int shiftY, in
 void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenState &out)
 {
     const int s = int(screen);
+    // A new screen plan emptied the screen's VRAM: the bitmap layers show their pictures afresh.
+    if (planGeneration_[s] != screen_plan::generation(screen))
+    {
+        planGeneration_[s] = screen_plan::generation(screen);
+        for (const Texture *&t : shownBitmap_[s])
+            t = nullptr;
+    }
+    // Backgrounds and tile maps whose `layer` the screen's plan doesn't have: not shown, counted.
+    for (int i = 0; i < backgroundCount_; i++)
+        if (includes(backgrounds_[i]->screens(), screen) && imageLayerOf(screen, backgrounds_[i]->layer) < 0)
+            stats_.layerMissing[s]++;
+    for (int i = 0; i < tileLayerCount_; i++)
+        if (includes(tileLayers_[i]->screens(), screen) && imageLayerOf(screen, tileLayers_[i]->layer) < 0)
+            stats_.layerMissing[s]++;
     for (int layer = 0; layer < IMAGE_LAYERS; layer++)
     {
+        if (screen_plan::current(screen).roles[2 + layer] == LayerRole::Bitmap)
+        {
+            buildBitmap(screen, layout, layer, out.images[layer]);
+            continue;
+        }
+        out.images[layer].bitmap = nullptr;
         ImageMap &map = imageMaps_[s][layer];
         out.images[layer].map = &map;
 
@@ -595,7 +956,8 @@ void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenStat
         for (int i = 0; i < backgroundCount_; i++)
         {
             const Background2D &b = *backgrounds_[i];
-            if (int(b.layer) != layer || !includes(b.screens(), screen) || !b.texture()->tiles(screen).valid())
+            if (imageLayerOf(screen, b.layer) != layer || !includes(b.screens(), screen) ||
+                !b.texture()->tiles(screen).valid())
                 continue;
             int shiftX, shiftY;
             shiftFor(s, backgroundFactor_[i], layout, shiftX, shiftY);
@@ -617,7 +979,8 @@ void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenStat
         {
             const TileMapLayer &t = *tileLayers_[i];
             const TileSet &set = t.map()->tileSet();
-            if (int(t.layer) != layer || !includes(t.screens(), screen) || !set.image().tiles(screen).valid() ||
+            if (imageLayerOf(screen, t.layer) != layer || !includes(t.screens(), screen) ||
+                !set.image().tiles(screen).valid() ||
                 tileLayerOrder_[i] < shownOrder)
                 continue;
             int shiftX, shiftY;
@@ -640,7 +1003,7 @@ void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenStat
         for (int i = 0; i < keyboardCount_; i++)
         {
             const Keyboard &k = *keyboards_[i];
-            if (int(k.layer) != layer || k.engine() != screen)
+            if (imageLayerOf(screen, k.layer) != layer || k.engine() != screen)
                 continue;
             int shiftX, shiftY;
             shiftFor(s, keyboardFactor_[i], layout, shiftX, shiftY);
@@ -656,13 +1019,15 @@ void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenStat
 
         if (keyboard)
             tiles = nullptr;
-        // A LineEffect that places this layer itself (PerspectiveEffect) gets the image whole, from
+        // A LayerEffect that places this layer itself (PerspectiveEffect) gets the image whole, from
         // its top-left cell at the identity placement; repeated to fill the map if it tiles it.
+        const Node *showing = keyboard ? nullptr : shown ? static_cast<const Node *>(shown) : tiles;
+        layerNode_[s][layer] = showing;
         int whole = 0;
-        if (!keyboard && (shown || tiles))
-            for (int i = 0; i < effectCountFor_[s]; i++)
-                if (effectsFor_[s][i]->ownedLayers() & (1u << layer))
-                    whole = std::max(whole, effectsFor_[s][i]->tilesLayers() ? 2 : 1);
+        if (showing)
+            for (int i = 0; i < layerEffectCount_; i++)
+                if (layerEffects_[i]->parent() == showing && layerEffects_[i]->placesLayer())
+                    whole = std::max(whole, layerEffects_[i]->tilesLayer() ? 2 : 1);
         if (whole)
         {
             const int w = shown ? shown->texture()->width() : tiles->map()->width() * tiles->map()->tileSet().tileSize();
@@ -674,14 +1039,21 @@ void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenStat
         out.images[layer].wrap = whole == 2;
         const Texture *t = keyboard ? nullptr : shown ? shown->texture() : tiles ? &tiles->map()->tileSet().image() : nullptr;
         layerUsed_[s][layer] = t || keyboard;
-        layerOpacity_[s][layer] = keyboard ? 16 : shown ? std::clamp(shown->opacity, 0, 16)
-                                             : tiles ? std::clamp(tiles->opacity, 0, 16) : 16;
+        const Color modulate = keyboard ? Color::white() : shown ? shown->drawnModulate()
+                                         : tiles ? tiles->drawnModulate() : Color::white();
+        layerOpacity_[s][layer] = modulate.opacity16();
+        layerMosaic_[s][layer] = keyboard ? 1 : shown ? shown->drawnMosaic() : tiles ? tiles->drawnMosaic() : 1;
+        // Its palette: the image's, or a tinted copy of it (a new slot changes the window's key).
+        const int palette = t ? tints_.slotFor(screen, PaletteKind::Background, t->data()->palette,
+                                               t->data()->colourCount, t->paletteSlot(screen), modulate,
+                                               t->data()->cycles, t->data()->cycleCount)
+                              : -1;
         layerZ_[s][layer] = shownZ;
         if (!t && !keyboard)
             window = ImageWindow{};
         const int col0 = window.col0, row0 = window.row0;
-        ImageWindowSource key{t, 0, col0, row0, t ? t->tiles(screen).value : -1, t ? t->paletteSlot(screen) : -1,
-                              window.cols, window.rows, whole};
+        ImageWindowSource key{t, 0, col0, row0, t ? t->tiles(screen).value : -1, palette, window.cols, window.rows,
+                              whole};
         if (tiles) // the map, not just its image, decides the cells; animations change them
         {
             key.source = tiles->map();
@@ -710,14 +1082,14 @@ void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenStat
                         fillCells(keyboard->cells(), keyboard->cellCols(), keyboard->cellRows(), 0, col0, row0, map);
                     else if (tiles)
                         fillTiles(*tiles->map(),
-                                  uint16_t((t->tiles(screen).value - 1) | (t->paletteSlot(screen) << 12)), col0 - bx,
+                                  uint16_t((t->tiles(screen).value - 1) | (palette << 12)), col0 - bx,
                                   row0 - by, animationClock_, map);
                     else if (t)
                     {
                         // A map entry plus `add` is the hardware entry: the tile number moves to the
                         // texture's run in the pool (map tile numbers are 1-based; the sum stays below
                         // 1024), the flip bits stay, and the palette goes into bits 12-15.
-                        const uint16_t add = uint16_t((t->tiles(screen).value - 1) | (t->paletteSlot(screen) << 12));
+                        const uint16_t add = uint16_t((t->tiles(screen).value - 1) | (palette << 12));
                         fillCells(t->data()->map, (t->width() + 7) / 8, (t->height() + 7) / 8, add, col0 - bx,
                                   row0 - by, map);
                     }
@@ -782,15 +1154,15 @@ void Renderer::fillTiles(const TileMapData &data, uint16_t add, int col0, int ro
 namespace render {
 
 // The shared palette is extended palette 0 (render/sprite_palettes.h): with
-// extended palettes on, 8bpp sprites take their colours from there.
-void setPalette(int first, const uint16_t *colors, int count)
-{
-    platform::setSpriteExtPalette(Engine::Main, 0, first, colors, count);
-    platform::setSpriteExtPalette(Engine::Sub, 0, first, colors, count);
-}
+// extended palettes on, 8bpp sprites take their colours from there. A copy stays
+// (sprite_palettes::shared): tinted procedural sprites are drawn with tinted copies of it.
+void setPalette(int first, const uint16_t *colors, int count) { sprite_palettes::setShared(first, colors, count); }
+
+uint16_t defaultBackdrop = 0;
 
 void setBackdrop(uint16_t color)
 {
+    defaultBackdrop = color; // the renderer shows it each frame, through the screen's tint
     platform::setBackdrop(Engine::Main, color);
     platform::setBackdrop(Engine::Sub, color);
 }

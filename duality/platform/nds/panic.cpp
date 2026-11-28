@@ -27,6 +27,7 @@ void panic(const char *file, int line, const char *fmt, ...)
     REG_MOSAIC_SUB = 0;
     dmaStopSafe(0); // the line tables' HBlank DMAs (platform.cpp, writeLines); videoSetMode below turns the windows off
     dmaStopSafe(1);
+    dmaStopSafe(2); // the backdrop's
     oamDisable(&oamMain);
     oamDisable(&oamSub);
     videoSetMode(MODE_0_2D);            // top: no layers enabled -> backdrop colour only

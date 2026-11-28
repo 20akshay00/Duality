@@ -313,10 +313,29 @@ bool bakeBackground(const ArtImage &image, const std::vector<int> &colourOf, con
     }
     if (out.tileCount > MAX_IMAGE_TILES)
     {
-        errors.push_back(path + ": error: " + std::to_string(out.tileCount) + " distinct 8x8 tiles; a background " +
-                         "can have at most " + std::to_string(MAX_IMAGE_TILES) +
-                         " (the screen's tile pool), counting flipped repeats once");
-        return false;
+        // Too many tiles for a tiled layer: a bitmap (a Bitmap layer's: the screen plan), if it fits one.
+        if (image.width > 256 || image.height > 256 || out.palette.size() > 224)
+        {
+            errors.push_back(path + ": error: " + std::to_string(out.tileCount) + " distinct 8x8 tiles; a tiled " +
+                             "background can have at most " + std::to_string(MAX_IMAGE_TILES) +
+                             " (the screen's tile pool), counting flipped repeats once; as a bitmap it would need " +
+                             "at most 256x256 pixels and 224 colours (it has " + std::to_string(image.width) + "x" +
+                             std::to_string(image.height) + ", " + std::to_string(out.palette.size()) + ")");
+            return false;
+        }
+        out.bitmap = true;
+        out.tileCount = 0;
+        out.map.clear();
+        out.tiles.assign(size_t(image.width) * size_t(image.height), 0);
+        for (int y = 0; y < image.height; y++)
+            for (int x = 0; x < image.width; x++)
+            {
+                const int c = colourOf[size_t(y * image.width + x)];
+                if (c >= 0)
+                    out.tiles[size_t(y * image.width + x)] = index[uint16_t(c)];
+            }
+        warnings.push_back(path + ": note: " + std::to_string(image.width) + "x" + std::to_string(image.height) +
+                           " has too many distinct tiles for a tiled layer: a bitmap, for a Bitmap layer (the screen plan)");
     }
     return true;
 }
@@ -566,7 +585,8 @@ bool convertArtFile(const std::string &root, const std::string &path, BakedArt &
     const std::string ext = lower(fs::path(path).extension().string());
     const bool ok = ext == ".png" ? readPng(path, image, errors) : readAseprite(path, image, errors);
     return ok && readImportSettings(path, settings, errors) && applyImportSettings(settings, path, image, errors) &&
-           bakeArt(image, artName(root, path), path, out, errors, warnings);
+           bakeArt(image, artName(root, path), path, out, errors, warnings) &&
+           applyCycles(settings, path, out, errors);
 }
 
 // --- art.cpp -----------------------------------------------------------------------------------
@@ -581,7 +601,9 @@ std::string artToCpp(const std::vector<BakedArt> &art)
         const BakedArt &a = art[i];
         const std::string id = std::to_string(i);
         o << "\n// \"" << a.name << "\": " << a.artWidth << "x" << a.artHeight;
-        if (a.background)
+        if (a.bitmap)
+            o << " bitmap, " << a.palette.size() << " colours\n";
+        else if (a.background)
             o << " background, " << a.palette.size() << " colours, " << a.tileCount << " distinct tiles of "
               << a.cellsWide() * a.cellsHigh() << "\n";
         else
@@ -622,7 +644,7 @@ std::string artToCpp(const std::vector<BakedArt> &art)
             o << "};\n";
         }
 
-        if (a.background)
+        if (a.background && !a.bitmap)
         {
             o << "static const uint16_t dlArtMap" << id << "[] = {";
             for (size_t k = 0; k < a.map.size(); k++)
@@ -630,13 +652,31 @@ std::string artToCpp(const std::vector<BakedArt> &art)
             o << "\n};\n";
         }
 
+        for (size_t k = 0; k < a.cycles.size(); k++)
+        {
+            o << "static const uint8_t dlArtCycle" << id << "_" << k << "[] = {";
+            for (size_t e = 0; e < a.cycles[k].entries.size(); e++)
+                o << (e ? ", " : "") << int(a.cycles[k].entries[e]);
+            o << "};\n";
+        }
+        if (!a.cycles.empty())
+        {
+            o << "static const PaletteCycle dlArtCycles" << id << "[] = {";
+            for (size_t k = 0; k < a.cycles.size(); k++)
+                o << (k ? ", " : "") << "{dlArtCycle" << id << "_" << k << ", " << a.cycles[k].entries.size() << ", "
+                  << a.cycles[k].ticks << "}";
+            o << "};\n";
+        }
         o << "static const TextureData dlArtData" << id << " = {SpriteFormat::"
           << (a.format == SpriteFormat::Bpp4 ? "Bpp4" : "Bpp8") << ", " << a.width << ", " << a.height << ", "
           << a.palette.size() << ", " << a.frameCount << ", dlArtPalette" << id << ", dlArtTiles" << id
           << ", dlArtTicks" << id << ", " << a.animations.size() << ", "
           << (a.animations.empty() ? std::string("nullptr") : "dlArtAnims" + id);
-        if (a.background)
-            o << ", TextureKind::Background, " << a.tileCount << ", dlArtMap" << id;
+        if (a.background || !a.cycles.empty())
+            o << ", TextureKind::" << (a.bitmap ? "Bitmap" : a.background ? "Background" : "Sprite") << ", "
+              << a.tileCount << ", " << (a.background && !a.bitmap ? "dlArtMap" + id : std::string("nullptr"));
+        if (!a.cycles.empty())
+            o << ", dlArtCycles" << id << ", " << a.cycles.size();
         o << "};\n";
         const std::string quoted = cString(a.name);
         o << "static Texture dlArt" << id << " = Texture::fromData(\"" << quoted << "\", dlArtData" << id << ");\n";

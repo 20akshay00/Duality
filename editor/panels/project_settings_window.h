@@ -39,6 +39,7 @@ private:
     bool drawGeneral(const std::vector<std::string> &sceneNames, const std::vector<std::string> &singleScenes,
                      OutputLog &log);
     bool drawCollisionLayers(OutputLog &log);
+    bool drawScreenPlan(OutputLog &log);
     void drawInputMap(OutputLog &log);
     // A button per DS button for an action, lit if bound; true when one was clicked.
     bool drawButtonToggles(std::vector<std::string> &buttons, bool canEmpty);

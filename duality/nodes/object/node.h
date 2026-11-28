@@ -31,6 +31,7 @@
 
 #pragma once
 
+#include "duality/core/color.h"
 #include "duality/core/math/transform.h"
 #include "duality/nodes/object/registry.h"
 
@@ -46,6 +47,8 @@ struct InheritedState
 {
     const Transform2D *transform;
     bool visible;
+    Color modulate = Color::white(); // Node2D::modulate, combined down the tree
+    uint8_t mosaic = 1;              // Node2D::mosaic: the largest down the tree
 };
 
 /// The base of everything in the scene tree: a name, a parent and children.

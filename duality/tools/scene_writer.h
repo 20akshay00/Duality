@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "duality/core/color.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/core/math/vector2.h"
 
@@ -41,7 +42,7 @@ public:
     void setNodePath(int node, const char *property, const char *path);
     void setScene(int node, const char *property, const char *sceneName);
     void setString(int node, const char *property, const char *text);
-    void setColor(int node, const char *property, uint16_t rgb15);
+    void setColor(int node, const char *property, Color color);
     void setFont(int node, const char *property, const char *fontName);
     void setSound(int node, const char *property, const char *soundName);
     void setTileMap(int node, const char *property, const char *mapName);

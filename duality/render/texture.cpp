@@ -2,6 +2,8 @@
 
 #include "duality/core/assert.h"
 #include "duality/platform/platform.h"
+#include "duality/core/memory/block_allocator.h"
+#include "duality/render/bitmap_palette.h"
 #include "duality/render/sprite_palettes.h"
 
 #include "duality/core/hash.h"
@@ -12,6 +14,12 @@ namespace {
 // Scratch space for generating one texture (largest sprite: 64x64 at 8bpp).
 uint8_t rowBuffer[64 * 64];
 uint8_t tileBuffer[64 * 64];
+
+// Imported bitmaps' pixels as bitmap palette entries (Texture::acquireBitmap): 128 KB in blocks
+// of 512 bytes, room for two 256x256 bitmaps in use at once.
+constexpr int ARENA_BLOCK = 512, ARENA_BLOCKS = 256;
+alignas(4) uint8_t arena[ARENA_BLOCKS * ARENA_BLOCK];
+BlockAllocator<ARENA_BLOCKS> arenaBlocks;
 
 // The list of all textures. constinit: valid before any texture's constructor runs.
 constinit Texture *textureList = nullptr;
@@ -83,13 +91,21 @@ void Texture::toTiles(const uint8_t *rows, uint8_t *tiles, int width, int height
 void Texture::acquire(Engine screen)
 {
     int s = int(screen);
+    if (isBitmap()) // one copy for both screens (the bitmap palette is the same on both)
+    {
+        if (users_[0] + users_[1] == 0)
+            acquireBitmap();
+        users_[s]++;
+        return;
+    }
     if (users_[s]++ > 0)
         return; // already uploaded on this screen
 
     if (isBackground()) // distinct tiles into the image tile pool, the palette into an extended one
     {
         tiles_[s] = TileHandle{platform::uploadImageTiles(screen, data_->tiles, data_->tileCount)};
-        paletteSlot_[s] = uint8_t(sprite_palettes::acquireBackground(screen, data_->palette, data_->colourCount));
+        paletteSlot_[s] = uint8_t(sprite_palettes::acquireBackground(screen, data_->palette, data_->colourCount,
+                                                                     data_->cycles, data_->cycleCount));
         return;
     }
 
@@ -100,7 +116,8 @@ void Texture::acquire(Engine screen)
     {
         tiles_[s] = platform::uploadTiles(screen, data_->tiles, width_, height_, data_->format, data_->frameCount);
         paletteSlot_[s] =
-            uint8_t(sprite_palettes::acquire(screen, data_->format, data_->palette, data_->colourCount));
+            uint8_t(sprite_palettes::acquire(screen, data_->format, data_->palette, data_->colourCount, data_->cycles,
+                                             data_->cycleCount));
         return;
     }
 
@@ -114,10 +131,83 @@ void Texture::acquire(Engine screen)
     paletteSlot_[s] = sprite_palettes::SHARED_SLOT;
 }
 
+// An imported bitmap's pixels become bitmap palette entries, in a copy (the colours first
+// get entries, shared with other bitmaps). A canvas's pixels are entries already.
+void Texture::acquireBitmap()
+{
+    bitmapVersion_++;
+    changedTop_ = 0;
+    changedBottom_ = int16_t(height_);
+    if (canvas_)
+        return;
+    DL_ASSERT(width_ <= 256 && height_ <= 256, "bitmap '%s': %dx%d is larger than a bitmap layer (256x256)", name_,
+              width_, height_);
+    for (int i = 0; i < data_->colourCount; i++)
+        entries_[i + 1] = bitmap_palette::acquire(data_->palette[i]);
+    const int bytes = width_ * height_;
+    copyBlock_ = arenaBlocks.allocate((bytes + ARENA_BLOCK - 1) / ARENA_BLOCK);
+    DL_ASSERT(copyBlock_ >= 0, "bitmap '%s': no room for its pixels (bitmaps in use at once: up to 128 KB)", name_);
+    bitmapPixels_ = arena + copyBlock_ * ARENA_BLOCK;
+    for (int i = 0; i < bytes; i++)
+        bitmapPixels_[i] = entries_[data_->tiles[i]];
+}
+
+void Texture::releaseBitmap()
+{
+    if (canvas_)
+        return;
+    for (int i = 0; i < data_->colourCount; i++)
+        bitmap_palette::release(entries_[i + 1]);
+    arenaBlocks.free(copyBlock_);
+    copyBlock_ = -1;
+    bitmapPixels_ = nullptr;
+}
+
+void Texture::markDrawn(int top, int bottom)
+{
+    top = top < 0 ? 0 : top;
+    bottom = bottom > height_ ? height_ : bottom;
+    if (top >= bottom)
+        return;
+    if (drawnTop_ >= drawnBottom_)
+    {
+        drawnTop_ = int16_t(top);
+        drawnBottom_ = int16_t(bottom);
+        return;
+    }
+    drawnTop_ = int16_t(top < drawnTop_ ? top : drawnTop_);
+    drawnBottom_ = int16_t(bottom > drawnBottom_ ? bottom : drawnBottom_);
+}
+
+void Texture::commitDrawn()
+{
+    if (drawnTop_ >= drawnBottom_)
+        return;
+    bitmapVersion_++;
+    changedTop_ = drawnTop_;
+    changedBottom_ = drawnBottom_;
+    drawnTop_ = drawnBottom_ = 0;
+}
+
+void Texture::relayout(Engine screen)
+{
+    const int s = int(screen);
+    for (Texture *t = first(); t; t = t->next())
+        if (t->users_[s] > 0 && t->isBackground())
+            t->tiles_[s] = TileHandle{platform::uploadImageTiles(screen, t->data_->tiles, t->data_->tileCount)};
+}
+
 void Texture::release(Engine screen)
 {
     int s = int(screen);
     DL_ASSERT(users_[s] > 0, "texture '%s': released more often than acquired", name_);
+    if (isBitmap())
+    {
+        users_[s]--;
+        if (users_[0] + users_[1] == 0)
+            releaseBitmap();
+        return;
+    }
     if (--users_[s] > 0)
         return;
     if (isBackground())

@@ -59,15 +59,19 @@ constexpr int MAX_SPRITES = 128; // OAM entries per screen
 constexpr int MAX_MATRICES = 32; // affine matrices per screen
 
 // How a sprite's pixels are stored (docs/art.html, section 2):
-//   Bpp8: one byte per pixel, a palette index 0-255; the colours come from one of
-//         the screen's 16 extended palettes of 256 colours.
-//   Bpp4: two pixels per byte (the left one in the low nibble), indices 0-15; the
-//         colours come from one of the 16 palettes of 16 in the normal sprite palette.
-// Index 0 is transparent in both.
+//   Bpp8:   one byte per pixel, a palette index 0-255; the colours come from one of
+//           the screen's 16 extended palettes of 256 colours.
+//   Bpp4:   two pixels per byte (the left one in the low nibble), indices 0-15; the
+//           colours come from one of the 16 palettes of 16 in the normal sprite palette.
+//   Bitmap: a bitmap sprite: two bytes per pixel, rgb15 with bit 15 set where it is
+//           opaque; row by row, not in tiles. No palette; its own alpha (OamEntry). The
+//           renderer makes these from Bpp4/Bpp8 textures (render/bitmap_sprites.h).
+// Index 0 is transparent in Bpp4 and Bpp8.
 enum class SpriteFormat : uint8_t
 {
     Bpp8 = 0,
     Bpp4 = 1,
+    Bitmap = 2,
 };
 
 // Sprite VRAM: 128 KB per screen, allocated in blocks of 128 bytes (1D mapping
@@ -80,7 +84,8 @@ constexpr int SPRITE_BLOCKS = SPRITE_VRAM_BYTES / SPRITE_BLOCK_BYTES;
 // a texture starts on a block of its own).
 constexpr int spriteBytes(int width, int height, SpriteFormat format)
 {
-    return format == SpriteFormat::Bpp4 ? width * height / 2 : width * height;
+    return format == SpriteFormat::Bpp4 ? width * height / 2 : format == SpriteFormat::Bitmap ? width * height * 2
+                                                                                             : width * height;
 }
 constexpr int spriteBlocks(int width, int height, SpriteFormat format)
 {
@@ -109,6 +114,9 @@ struct OamEntry
     bool translucent = false;       // semi-transparent (OAM mode 1): blends with what's under it at the
                                     // screen's alpha (ScreenEffects), whatever the colour effect
     bool window = false;            // OAM mode 2: not drawn; its opaque pixels are the object window
+    uint8_t alpha = 15;             // Bitmap only (OAM mode 3): 1..15, blended with what's under it at
+                                    // (alpha + 1) / 16, whatever the screen's alpha; 15 is opaque
+    bool mosaic = false;            // takes part in the screen's sprite mosaic (Node2D::mosaic)
 };
 
 // Engine -> texture mapping, fx8 raw (256 = 1.0): for a screen pixel at offset
@@ -221,6 +229,14 @@ struct ImageLayerState
     uint32_t version = 0;
     ImagePlacement placement;
     bool wrap = false; // the map repeats beyond its edges (BGxCNT bit 13), else nothing shows there
+    // A Bitmap layer (the screen plan): its picture, bitmap palette entries row by row (width x
+    // height, from the layer's top-left; the rest of its 256 x 256 transparent). When `version`
+    // changes, rows [changedTop, changedBottom) are copied into VRAM; `fresh`: the layer
+    // cleared first (another picture, or none). The placement as an Image layer's.
+    const uint8_t *bitmap = nullptr;
+    uint16_t bitmapWidth = 0, bitmapHeight = 0;
+    uint16_t changedTop = 0, changedBottom = 0;
+    bool fresh = false;
 };
 
 // Engine effects (step 8a, docs/transitions.html section 2): the last stages of
@@ -237,8 +253,12 @@ struct ImageLayerState
 //               min(31, (A * alpha + B * (16 - alpha)) / 16). One level per screen,
 //               shared by everything translucent on it. While a brighten / darken
 //               effect is on, the layers draw opaque; translucent sprites still blend.
-//   mosaic      block size 1..16 on BG1-3 and sprites (MOSAIC); 1 = off. The
-//               debug text (BG0) never takes part.
+//   mosaic      block size 1..16 on BG1-3 and every sprite (MOSAIC); 1 = off: the whole
+//               screen (a transition). The debug text (BG0) never takes part. Nodes
+//               pixelate on their own (Node2D::mosaic): the layers in mosaicLayers at
+//               layerMosaic, the sprites marked OamEntry::mosaic at spriteMosaic. The
+//               hardware has one size for layers and one for sprites: the larger wins
+//               (mosaicSizes below).
 enum class ColorEffect : uint8_t
 {
     None = 0,
@@ -288,6 +308,8 @@ struct ScreenEffects
     uint8_t targets = 0; // fx_target bits
     uint8_t level = 0;   // 0..16
     uint8_t mosaic = 1;  // 1..16
+    uint8_t mosaicLayers = 0;            // fx_target bits (BG1..BG3) of layers pixelated by their nodes
+    uint8_t layerMosaic = 1, spriteMosaic = 1; // their sizes, 1..16
     uint8_t alphaTargets = 0; // fx_target bits: the image layers (BG2, BG3) drawn translucent
     uint8_t alpha = 16;       // 0..16: how much of a translucent pixel shows (16: opaque)
     // A slide (Transition::slide) moved the picture by (slideX, slideY) pixels. The renderer
@@ -334,21 +356,86 @@ struct WindowState
 };
 
 // One line's registers, as the hardware lays them out from 0x04000014 (the sub engine's
-// from 0x04001014): what the HBlank DMA copies before each line is drawn, when anything
-// changes from line to line (a window's shape, a line program, a transition's mask).
-// Line 0's are written in VBlank. 48 bytes: 12 words per line.
+// from 0x04001014) to 0x04000057: every register the compositor uses but the master
+// brightness and the layers' controls. What the HBlank DMA copies before each line is drawn,
+// when anything changes from line to line (a window's shape, a line effect, a transition's
+// mask): the first 48 bytes (12 words: scroll, placement, window edges) when only those
+// vary, all 68 (17 words) when the window rules, mosaic or blending vary too. Line 0's are
+// written in VBlank. The renderer fills every field (from the frame's state, encoded by the
+// functions below, then the effects); the PC host reads them back line by line.
 struct LineState
 {
     uint16_t labelScrollX = 0, labelScrollY = 0; // BG1HOFS / VOFS: the text layer's scroll
     uint16_t textOnly[4] = {};                   // BG2/BG3 HOFS / VOFS: unused by rotation layers
     ImagePlacement images[IMAGE_LAYERS];         // BG2PA .. BG2Y, BG3PA .. BG3Y
     uint16_t window0 = 0, window1 = 0;           // WIN0H, WIN1H: maskSpan() edges on this line
+    uint16_t window0V = 192, window1V = 192;     // WIN0V, WIN1V: (top << 8) | bottom: the whole screen
+    uint16_t windowIn = 0, windowOut = 0;        // WININ, WINOUT: the regions' rules (window_rule bits)
+    uint16_t mosaic = 0;                         // MOSAIC: block sizes - 1 (encodeMosaic)
+    uint16_t unused0 = 0;                        // 0x4E: nothing there
+    uint16_t blendControl = 0;                   // BLDCNT (encodeBlendControl)
+    uint16_t blendAlpha = 16;                    // BLDALPHA: EVA | EVB << 8
+    uint16_t blendFade = 0;                      // BLDY: the brighten / darken level
+    uint16_t unused1 = 0;                        // 0x56: nothing there
 };
-static_assert(sizeof(LineState) == 48, "BG1HOFS .. WIN1H");
+static_assert(sizeof(LineState) == 68, "BG1HOFS .. BLDY");
+constexpr int LINE_SHORT_WORDS = 12, LINE_WORDS = 17; // BG1HOFS .. WIN1H; .. BLDY
 struct LineTable
 {
     LineState lines[192 + 1]; // one more: the HBlank after the last line copies one too
+    uint8_t words = LINE_SHORT_WORDS; // what varies: LINE_SHORT_WORDS, or LINE_WORDS
+    // The backdrop's colour line by line (palette entry 0, another DMA): a gradient. One
+    // screen at a time has one (the renderer picks the main engine's).
+    bool hasBackdrop = false;
+    uint16_t backdrop[192 + 1] = {};
 };
+
+// The mosaic the hardware gets (MOSAIC, BGxCNT bit 6, OAM's mosaic bit): the screen's
+// own (a transition) pixelates everything; otherwise only what the nodes asked for.
+struct MosaicSizes
+{
+    int layers = 1, sprites = 1; // block sizes
+    uint8_t layerBits = 0;       // fx_target bits of the layers that take part (BG1..BG3)
+    bool allSprites = false;     // every sprite takes part, not only those marked
+};
+constexpr MosaicSizes mosaicSizes(const ScreenEffects &e)
+{
+    const int screen = e.mosaic < 1 ? 1 : e.mosaic > MAX_MOSAIC ? MAX_MOSAIC : e.mosaic;
+    MosaicSizes m;
+    m.layers = screen > e.layerMosaic ? screen : e.layerMosaic;
+    m.sprites = screen > e.spriteMosaic ? screen : e.spriteMosaic;
+    m.layerBits = screen > 1 ? uint8_t(fx_target::BG1 | fx_target::BG2 | fx_target::BG3) : e.mosaicLayers;
+    m.allSprites = screen > 1;
+    return m;
+}
+
+// The registers as the frame's state sets them (the DS writes them in VBlank; the line
+// table starts from them). The second targets (what translucent pixels blend with) are
+// always every layer but the debug text, and the backdrop.
+constexpr uint16_t BLEND_SECOND_TARGETS =
+    uint16_t((fx_target::BG1 | fx_target::BG2 | fx_target::BG3 | fx_target::OBJ | fx_target::BACKDROP) << 8);
+constexpr uint16_t BLEND_MODE_ALPHA = 1 << 6, BLEND_MODE_SHIFT = 6;
+constexpr uint16_t encodeBlendControl(const ScreenEffects &e)
+{
+    // One mode per engine: brighten / darken (its targets), else alpha (the translucent layers).
+    if (e.effect != ColorEffect::None)
+        return uint16_t(uint16_t(e.effect) << BLEND_MODE_SHIFT | (e.targets & 0x3F) | BLEND_SECOND_TARGETS);
+    if (e.alphaTargets)
+        return uint16_t(BLEND_MODE_ALPHA | (e.alphaTargets & 0x3F) | BLEND_SECOND_TARGETS);
+    return BLEND_SECOND_TARGETS; // translucent sprites blend in any mode
+}
+constexpr uint16_t encodeBlendAlpha(int alpha) // EVA = alpha, EVB = 16 - alpha
+{
+    const int eva = alpha < 0 ? 0 : alpha > 16 ? 16 : alpha;
+    return uint16_t(eva | (16 - eva) << 8);
+}
+constexpr uint16_t encodeMosaic(const MosaicSizes &m)
+{
+    const int l = m.layers - 1, o = m.sprites - 1;
+    return uint16_t(l | l << 4 | o << 8 | o << 12);
+}
+constexpr uint16_t encodeWindowIn(const WindowState &w) { return uint16_t(w.inside[0] | w.inside[1] << 8); }
+constexpr uint16_t encodeWindowOut(const WindowState &w) { return uint16_t(w.outside | w.inside[2] << 8); }
 
 struct ScreenState
 {
@@ -372,6 +459,32 @@ struct ScreenState
         return m ? *m : blank;
     }
 };
+
+// Line y's registers: the line table's, or (without one) the frame's, with each rotation
+// layer's reference point moved by (pb, pd) per line, as the hardware moves it.
+inline LineState lineRegisters(const ScreenState &s, int y)
+{
+    if (s.lines)
+        return s.lines->lines[y];
+    LineState l;
+    l.labelScrollX = uint16_t(-s.effects.slideX);
+    l.labelScrollY = uint16_t(-s.effects.slideY);
+    for (int layer = 0; layer < IMAGE_LAYERS; layer++)
+    {
+        ImagePlacement p = s.images[layer].placement;
+        const int line = y < 192 ? y : 0;
+        p.refX += p.pb * line;
+        p.refY += p.pd * line;
+        l.images[layer] = p;
+    }
+    l.windowIn = encodeWindowIn(s.windows);
+    l.windowOut = encodeWindowOut(s.windows);
+    l.mosaic = encodeMosaic(mosaicSizes(s.effects));
+    l.blendControl = encodeBlendControl(s.effects);
+    l.blendAlpha = encodeBlendAlpha(s.effects.alpha);
+    l.blendFade = uint16_t(s.effects.level > MAX_EFFECT_LEVEL ? MAX_EFFECT_LEVEL : s.effects.level);
+    return l;
+}
 
 struct DisplayState
 {

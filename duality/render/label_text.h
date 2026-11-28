@@ -62,7 +62,7 @@ struct TileStrip
     uint8_t cols = 0, rows = 0;
     int8_t offsetX = 0, offsetY = 0;      // the text's position within its first cell
     int16_t minX = 0, width = 0;          // the text's measured pixel extent (pen at 0)
-    bool changed = true;                  // text, font or colours changed since drawn
+    bool changed = true;                  // text or font changed since drawn (colours are the palette's)
 };
 
 // Called by the renderer for each label, in tree order, after the screen's maps
@@ -76,6 +76,14 @@ void takeUploads(DisplayState &out, Screens screens = Screens::Both);
 
 // Frees the strip's tiles and palette (its label left the tree, or is being destroyed).
 void release(TileStrip &strip);
+
+// The screen's tint (ScreenEnvironment::tint): the label palettes are uploaded through it;
+// a new one uploads them again.
+void setScreenTint(Engine engine, Color tint);
+
+// Every tile in use uploaded again with the next frame's uploads, after a screen plan change
+// (render/screen_plan_change.h). The palettes aren't in VRAM: they stay.
+void relayout(Engine engine);
 
 int tilesUsed(Engine engine);
 int palettesUsed(Engine engine);

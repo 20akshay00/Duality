@@ -61,7 +61,19 @@ struct TextureAnimation
 enum class TextureKind : uint8_t
 {
     Sprite,
-    Background, // for Background2D (image layers)
+    Background, // for Background2D on an Image layer: distinct tiles and a map
+    Bitmap,     // for Background2D on a Bitmap layer: a palette index per pixel, row by row
+};
+
+// Palette animation (docs/art.html, section 11; an image's import settings, "cycles"): a
+// run of palette entries whose colours turn round, every `ticks` frames each entry showing
+// the colour of the one after it in `entries` (the last the first's). Water flowing, lights
+// running, without redrawing a pixel: only the palette changes.
+struct PaletteCycle
+{
+    const uint8_t *entries; // palette entries (1-based), in the order the colours travel
+    uint8_t count;
+    uint8_t ticks;          // frames per step (60 per second)
 };
 
 // Pixels and palette made at build time (the art converter writes these into art.cpp).
@@ -79,9 +91,12 @@ struct TextureData
     // Backgrounds only: `tiles` holds tileCount distinct 8bpp tiles, and `map` one
     // entry per 8x8 cell (ceil(width / 8) per row, row by row):
     //     bits 0-9 tile number, 1-based (0: an empty cell), bit 10 flip x, bit 11 flip y.
+    // Bitmaps: `tiles` holds width * height palette indices (0: transparent), row by row.
     TextureKind kind = TextureKind::Sprite;
     uint16_t tileCount = 0;
     const uint16_t *map = nullptr;
+    const PaletteCycle *cycles = nullptr; // palette animation, cycleCount runs
+    uint8_t cycleCount = 0;
 };
 
 class Texture
@@ -97,6 +112,14 @@ public:
     static Texture fromData(const char *name, const TextureData &data)
     {
         return Texture(name, data.width, data.height, nullptr, &data);
+    }
+
+    // A bitmap drawn at run time (CanvasTexture, render/canvas_texture.h): `pixels` (width x
+    // height, at most 256 x 256) are bitmap palette entries (render/bitmap_palette.h), the
+    // canvas's to change; it marks the rows it changed (markDrawn).
+    static Texture canvas(const char *name, int width, int height, uint8_t *pixels)
+    {
+        return Texture(name, width, height, pixels);
     }
 
     Texture(const Texture &) = delete; // reference counts must not be duplicated
@@ -123,11 +146,28 @@ public:
     const TextureData *data() const { return data_; } // nullptr: procedural
     TextureGenerator generator() const { return generate_; } // procedural: what draws it (tools draw it too)
     bool isBackground() const { return data_ && data_->kind == TextureKind::Background; }
+    // A bitmap (a Bitmap layer's): imported (TextureKind::Bitmap) or a canvas.
+    bool isBitmap() const { return canvas_ || (data_ && data_->kind == TextureKind::Bitmap); }
+
+    // Bitmaps: the pixels as bitmap palette entries (render/bitmap_palette.h; an imported one's
+    // remapped when first acquired), and which rows changed. Each change is a version; the
+    // renderer copies the rows changed since the version a layer shows (all, if it's further
+    // behind than one). commitDrawn() turns the rows drawn since the last call into a version
+    // (the renderer calls it once per frame).
+    const uint8_t *bitmapPixels() const { return bitmapPixels_; }
+    uint32_t bitmapVersion() const { return bitmapVersion_; }
+    int changedTop() const { return changedTop_; }
+    int changedBottom() const { return changedBottom_; }
+    void markDrawn(int top, int bottom);
+    void commitDrawn();
 
     // Reference counting per screen (called by Sprite2D and Background2D as they
     // enter/leave the tree).
     void acquire(Engine engine); // first user on a screen: generate + upload
     void release(Engine engine); // last user gone: free the VRAM
+    // After a screen plan change emptied the screen's tile pool (render/screen_plan_change.h):
+    // every background texture in use there uploads its tiles again.
+    static void relayout(Engine engine);
 
     int users(Engine engine) const { return users_[int(engine)]; }
     // Where frame `frame` is in this engine's sprite VRAM (invalid if not uploaded there).
@@ -152,6 +192,12 @@ private:
     // Private: callers say which pixel source they mean via a named constructor.
     // Joins the list of textures (texture.cpp).
     Texture(const char *name, int width, int height, TextureGenerator generate, const TextureData *data);
+    Texture(const char *name, int width, int height, uint8_t *canvasPixels) // a canvas
+        : Texture(name, width, height, nullptr, nullptr)
+    {
+        bitmapPixels_ = canvasPixels;
+        canvas_ = true;
+    }
 
     const char *name_;
     uint32_t id_;
@@ -162,4 +208,14 @@ private:
     uint16_t users_[ENGINE_COUNT] = {0, 0};
     uint8_t paletteSlot_[ENGINE_COUNT] = {0, 0};
     TileHandle tiles_[ENGINE_COUNT];
+    // Bitmaps.
+    uint8_t *bitmapPixels_ = nullptr; // a canvas's, or an imported one's remapped copy
+    bool canvas_ = false;
+    uint32_t bitmapVersion_ = 1;
+    int16_t changedTop_ = 0, changedBottom_ = 0;  // the rows of the current version's change
+    int16_t drawnTop_ = 0, drawnBottom_ = 0;      // drawn since commitDrawn
+    uint8_t entries_[256] = {};                   // an imported bitmap: palette index -> bitmap palette entry
+    int copyBlock_ = -1;                          // its copy's first block in the bitmap arena
+    void acquireBitmap();
+    void releaseBitmap();
 };

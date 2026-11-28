@@ -42,6 +42,8 @@
 
 #pragma once
 
+#include "duality/core/color.h"
+#include "duality/platform/screen_plan.h"
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -94,10 +96,19 @@ ConvertResult convertSceneForEditor(const std::string &json, const GameTypeTable
                                     const std::vector<std::string> &soundNames = {},
                                     const std::vector<std::string> &mapNames = {}, const SceneSource &sources = {});
 
-// "#rrggbb" -> rgb15, each channel rounded to 5 bits. False if malformed.
-bool parseColor(const std::string &text, uint16_t &rgb15);
-// rgb15 -> "#rrggbb", each 5-bit channel spread over 8 bits (31 -> ff).
-std::string colorText(uint16_t rgb15);
+// The project's screen plan (project.json's "screenPlan"; the standard plan without one): what a
+// scene without its own "screenPlan" gets. loadProjectScreenPlan reads it from a game folder's
+// project.json (true, and the standard plan, if there is none; false, with errors, if invalid).
+void setProjectScreenPlan(const ScreenPlan &plan);
+const ScreenPlan &projectScreenPlan();
+bool loadProjectScreenPlan(const std::string &folder, std::vector<std::string> &errors);
+
+// "#rrggbb" (opaque) or "#rrggbbaa" -> a Color, each channel rounded to 5 bits, the
+// alpha kept as it is. False if malformed.
+bool parseColor(const std::string &text, Color &color);
+// The other way: "#rrggbb" when opaque, else "#rrggbbaa"; each 5-bit channel spread
+// over 8 bits (31 -> ff).
+std::string colorText(Color color);
 
 // Everything the editor needs to know about this program's registry, as JSON:
 // types (base, properties with type and default value), enums, textures.

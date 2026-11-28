@@ -72,6 +72,8 @@ std::optional<OrderedJson> PropertyEditor::draw(const CatalogMember &m, const Or
     }
     if (t == "Vector2")
         return vector(value);
+    if (t == "String" && m.screenLayer && !choices.screenLayers.empty())
+        return pick(value, choices.screenLayers, choices.screenLayers, false);
     if (t == "String")
         return text(value, m.multiline);
     if (t == "Color")
@@ -205,29 +207,31 @@ std::optional<OrderedJson> PropertyEditor::text(const OrderedJson &value, bool m
 
 std::optional<OrderedJson> PropertyEditor::colour(const OrderedJson &value)
 {
-    uint16_t rgb = 0x7FFF;
+    Color colour = Color::white();
     if (value.is_string())
-        parseColor(value.get<std::string>(), rgb);
-    auto channel = [&](int shift) { return float((rgb >> shift) & 31) / 31.0f; };
+        parseColor(value.get<std::string>(), colour);
+    auto channel = [&](int c) { return float(c) / 31.0f; };
     // While the colour is the one this field last wrote, show the unrounded one the picker
     // made (else its hue and saturation, worked out from the rounded colour, jump).
     const ImGuiID id = ImGui::GetID("##v");
     auto edited = colours_.find(id);
-    if (edited != colours_.end() && edited->second.rounded != rgb)
+    if (edited != colours_.end() && edited->second.rounded != colour)
     {
         colours_.erase(edited); // changed elsewhere (undo, another field)
         edited = colours_.end();
     }
-    float c[3] = {channel(0), channel(5), channel(10)};
+    float c[4] = {channel(colour.red()), channel(colour.green()), channel(colour.blue()), colour.alpha / 255.0f};
     if (edited != colours_.end())
-        std::copy(edited->second.rgb, edited->second.rgb + 3, c);
-    if (ImGui::ColorEdit3("##v", c, ImGuiColorEditFlags_DisplayHex))
+        std::copy(edited->second.rgba, edited->second.rgba + 4, c);
+    if (ImGui::ColorEdit4("##v", c, ImGuiColorEditFlags_DisplayHex | ImGuiColorEditFlags_AlphaBar))
     {
-        // To the DS's 15-bit colour, then back to the text a scene file uses. Written at
-        // once: the picker is a popup, which the field's "done editing" doesn't follow.
+        // To the DS's 15-bit colour (and an 8-bit alpha), then back to the text a scene file
+        // uses. Written at once: the picker is a popup, which the field's "done editing"
+        // doesn't follow.
         auto five = [](float f) { return uint16_t(std::lround(std::clamp(f, 0.0f, 1.0f) * 31.0f)); };
-        const uint16_t rounded = uint16_t(five(c[0]) | five(c[1]) << 5 | five(c[2]) << 10);
-        colours_[id] = EditedColour{{c[0], c[1], c[2]}, rounded};
+        const Color rounded(uint16_t(five(c[0]) | five(c[1]) << 5 | five(c[2]) << 10),
+                            uint8_t(std::lround(std::clamp(c[3], 0.0f, 1.0f) * 255.0f)));
+        colours_[id] = EditedColour{{c[0], c[1], c[2], c[3]}, rounded};
         const OrderedJson out = colorText(rounded);
         if (out != value)
             return out;

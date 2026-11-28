@@ -21,12 +21,18 @@ RuntimeTexture::RuntimeTexture(BakedArt art) : art_(std::move(art))
     data_.frameTicks = frameTicks_.data();
     data_.animationCount = uint16_t(animations_.size());
     data_.animations = animations_.empty() ? nullptr : animations_.data();
-    if (art_.background)
+    if (art_.bitmap)
+        data_.kind = TextureKind::Bitmap;
+    else if (art_.background)
     {
         data_.kind = TextureKind::Background;
         data_.tileCount = uint16_t(art_.tileCount);
         data_.map = art_.map.data();
     }
+    for (const BakedCycle &c : art_.cycles)
+        cycles_.push_back({c.entries.data(), uint8_t(c.entries.size()), uint8_t(c.ticks)});
+    data_.cycles = cycles_.empty() ? nullptr : cycles_.data();
+    data_.cycleCount = uint8_t(cycles_.size());
     // A prvalue initialises the new object directly (no copy, C++17), so the
     // Texture that joins the list is the one on the heap.
     texture_.reset(new Texture(Texture::fromData(art_.name.c_str(), data_)));

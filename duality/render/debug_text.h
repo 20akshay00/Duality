@@ -26,6 +26,8 @@ void buildFontTiles(uint8_t *out);
 // Upload the font to both screens' debug layer and set the debug palette.
 // Called by app::run after platform::init.
 void init();
+// The font again, after a screen plan change (render/screen_plan_change.h).
+void relayout(Engine engine);
 
 // The text printed so far, as map entries.
 const BgMap &map();

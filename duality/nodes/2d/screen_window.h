@@ -7,7 +7,7 @@
 //
 //     { "name": "Torch", "type": "ScreenWindow", "parent": "Player",
 //       "props": { "shape": "Ellipse", "size": [96, 72], "outsideEffects": true } }
-//     screen::dim(Engine::Main, 12);   // everything dark but the torch's ellipse
+//     { "name": "Dark", "type": "ScreenEnvironment", "props": { "fade": -12 } } // all dark but the torch
 //
 // The windows go to the ScreenWindows on a screen in tree order: Rect and Ellipse take
 // window 0, then window 1; Sprites takes the object window; more are left out (the

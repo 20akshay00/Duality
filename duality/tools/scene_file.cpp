@@ -406,15 +406,17 @@ bool readSceneFile(const std::string &text, SceneFile &out, std::string &error)
     if (!doc.is_object() || !doc.contains("nodes"))
         return error = "expected { \"nodes\": [ ... ] }", false;
     for (auto it = doc.begin(); it != doc.end(); ++it)
-        if (it.key() != "nodes" && it.key() != "connections" && it.key() != "layout" && it.key() != "screen")
+        if (it.key() != "nodes" && it.key() != "connections" && it.key() != "layout" && it.key() != "screen" &&
+            it.key() != "screenPlan")
             return error = "unknown key '" + it.key() +
-                           "' (a scene file has \"layout\", \"screen\", \"nodes\" and \"connections\")",
+                           "' (a scene file has \"layout\", \"screen\", \"screenPlan\", \"nodes\" and "
+                           "\"connections\")",
                    false;
 
     const Scan scan = CommentScanner(text).run();
     out = SceneFile{};
     out.header = scan.header;
-    for (const char *key : {"layout", "screen"}) // canonical order
+    for (const char *key : {"layout", "screen", "screenPlan"}) // canonical order
         if (doc.contains(key))
             out.settings[key] = doc[key];
     out.header.insert(out.header.end(), scan.nodes.before.begin(), scan.nodes.before.end());

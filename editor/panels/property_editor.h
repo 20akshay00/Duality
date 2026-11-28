@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "duality/core/color.h"
 #include "editor/project/type_catalog.h"
 #include "duality/tools/scene_file.h"
 
@@ -32,6 +33,7 @@ struct InspectorChoices
 {
     std::vector<std::string> textures, fonts, sounds, scenes, tileMaps;
     std::vector<std::string> layerNames; // the project's collision layers (bit 1 first)
+    std::vector<std::string> screenLayers; // the scene's screen plan's Image and Bitmap layers (@screenLayer)
     std::vector<std::pair<std::string, std::string>> nodes; // NodePath: (shown name, path from the node)
 };
 
@@ -58,8 +60,8 @@ private:
     // sliders work from this, not from the rounded colour, so they don't jump.
     struct EditedColour
     {
-        float rgb[3];
-        uint16_t rounded; // what it was written as
+        float rgba[4];
+        Color rounded; // what it was written as
     };
     std::map<ImGuiID, EditedColour> colours_;
     std::string filter_; // a name list's search

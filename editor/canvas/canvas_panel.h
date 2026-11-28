@@ -31,6 +31,7 @@
 
 #pragma once
 
+#include "duality/tools/screen_plan_file.h"
 #include "editor/canvas/canvas_items.h"
 #include "editor/canvas/canvas_view.h"
 #include "editor/canvas/gizmos/gizmo_set.h"
@@ -89,6 +90,8 @@ private:
 
     void drawToolbar(DocumentView &dv, SceneDocument &doc, const CanvasAlongside &alongside);
     // The layout menu, and with a one-screen scene, the menu of the scene alongside.
+    void drawPlanMenu(SceneDocument &doc);
+    ScreenPlanSpec planDraft_; // the Plan popup's fields while it's open
     void drawLayoutMenus(SceneDocument &doc, const CanvasAlongside &alongside);
     static float layoutMenusWidth(const SceneDocument &doc);
     void drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures,

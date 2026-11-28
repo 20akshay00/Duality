@@ -1,7 +1,9 @@
-// WaveEffect: lines shifted sideways (or up and down) by a travelling sine wave
-// (docs/compositor.html, section 3): water, heat haze, a dream, a wobbling title.
+// WaveEffect: the lines of its parent's layer shifted sideways (or up and down) by a
+// travelling sine wave (docs/compositor.html, section 3): water, heat haze, a dream, a
+// wobbling title. A LayerEffect: the child of the Background2D, TileMapLayer or Label it
+// waves (under a Label, every Label on that screen waves: they share one layer).
 //
-//     { "name": "Haze", "type": "WaveEffect", "parent": ".",
+//     { "name": "Haze", "type": "WaveEffect", "parent": "Desert",
 //       "props": { "amplitude": 3, "wavelength": 24, "speed": 6, "top": 120 } }
 //
 // Line y moves by amplitude * sin(phase + y / wavelength turns); the phase advances by
@@ -9,24 +11,15 @@
 
 #pragma once
 
-#include "duality/nodes/2d/line_effect.h"
+#include "duality/nodes/2d/layer_effect.h"
 
-/// A travelling sine wave across the lines: each line of the chosen layers moves sideways (or up and
-/// down) by a little more or less than the one above. Water, heat haze, dreams.
-class WaveEffect : public LineEffect
+/// A travelling sine wave across the lines of its parent's layer: each line moves sideways (or up and down)
+/// by a little more or less than the one above. Water, heat haze, dreams.
+class WaveEffect : public LayerEffect
 {
-    DL_NODE(WaveEffect, LineEffect)
+    DL_NODE(WaveEffect, LayerEffect)
 
 public:
-    /// The front image layer (BG2) waves.
-    /// @group Layers
-    bool front = true;
-    /// The back image layer (BG3) waves.
-    /// @group Layers
-    bool back = true;
-    /// The text (Labels) waves.
-    /// @group Layers
-    bool labels = false;
     /// How far a line moves, in pixels, at the wave's crest.
     /// @range 0 64
     int amplitude = 4;
@@ -48,7 +41,7 @@ public:
     /// @group Lines
     int bottom = 192;
 
-    void line(Engine engine, int y, LineState &state) const override;
+    void line(Engine engine, int y, LayerLine &line) const override;
 
 protected:
     void engineProcess() override { phase_ = (phase_ + speed * 128) & 0x7FFF; } // 1/256 turn = 128 binary radians

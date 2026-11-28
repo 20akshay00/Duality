@@ -1,0 +1,72 @@
+// LayerEffect: a line effect on one background layer (docs/compositor.html, section 3): the
+// child of the node that shows the layer (a Background2D, a TileMapLayer, or a Label, whose
+// layer is the text of every Label on its screen). Once per frame, before the screen is drawn,
+// the engine calls line() for each of the screen's 192 lines with that layer's settings on the
+// line; an HBlank DMA then copies each line's registers into the hardware just before the
+// line is drawn. Like a shader, but per line and per layer: it can't change things within a
+// line, read pixels, or move sprites.
+//
+//     class Ripple : public LayerEffect        // a game's own, as a script
+//     {
+//         DL_NODE(Ripple, LayerEffect)
+//     public:
+//         void line(Engine, int y, LayerLine &l) const override
+//         {
+//             l.placement.refX += (sinFx(y * 1024 + phase) * 6).raw() >> 4; // fx12 -> 1/256 pixel
+//         }
+//         void process() override { phase = (phase + 400) & 0x7FFF; }
+//         int phase = 0;
+//     };
+//
+// The settings arrive as the renderer placed the layer (a turned layer's reference point
+// already advanced line by line); a layer's effects run in tree order, each on what the one
+// before left. Hidden effects (visible off) don't run. An effect whose parent isn't on a
+// screen's layer this frame (another took it) doesn't run there. Built in: WaveEffect,
+// PerspectiveEffect. For the whole screen's settings: ScreenEffect; for the raw registers:
+// RawLineEffect.
+
+#pragma once
+
+#include "duality/nodes/2d/node2d.h"
+#include "duality/platform/display_state.h"
+
+/// One line of the background layer a LayerEffect is attached to.
+struct LayerLine
+{
+    // Where the layer is on this line: screen pixel x shows map pixel
+    // ((refX + pa * x) >> 8, (refY + pc * x) >> 8). The text layer (a Label's) only scrolls:
+    // refX / refY are its scroll in 1/256 pixel (whole pixels count), the matrix is ignored.
+    ImagePlacement placement;
+    // How opaque the layer is on this line, 0..16. The hardware has one level per line: the
+    // frontmost see-through layer's; a see-through layer turns the line's fade off.
+    int opacity = 16;
+};
+
+/// A line effect on one background layer: changes where the layer is, and how opaque, line by line
+/// (waves, perspective floors, fog). The child of the Background2D, TileMapLayer or Label it changes.
+///
+/// Make your own by deriving from it and overriding line(); WaveEffect and PerspectiveEffect are built in.
+class LayerEffect : public Node2D
+{
+    DL_NODE(LayerEffect, Node2D)
+
+public:
+    // Called once per line (0..191) of each screen where its parent shows the layer, before the
+    // frame is drawn.
+    virtual void line(Engine engine, int y, LayerLine &line) const
+    {
+        (void)engine;
+        (void)y;
+        (void)line;
+    }
+
+    // Engine: whether this effect places its image layer itself. The renderer then loads the
+    // layer's image whole into its map, from the top-left cell (at most 64 x 64 cells, 512 x
+    // 512 pixels), at the identity placement, instead of the part the screen sees; repeated
+    // to fill the map, and the map wrapping, if tilesLayer().
+    virtual bool placesLayer() const { return false; }
+    virtual bool tilesLayer() const { return false; }
+
+protected:
+    void engineEnterTree() override; // checks the parent
+};

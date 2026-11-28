@@ -8,6 +8,8 @@
 #include "editor/canvas/preview_scene.h"
 #include "editor/document/add_node_command.h"
 #include "editor/document/set_scene_settings_command.h"
+#include "editor/document/set_screen_plan_command.h"
+#include "editor/panels/screen_plan_editor.h"
 #include "editor/document/command_group.h"
 #include "editor/document/scene_paths.h"
 #include "editor/document/scene_document.h"
@@ -277,6 +279,36 @@ float CanvasPanel::layoutMenusWidth(const SceneDocument &doc)
     return layout + TOOLBAR_GAP + ImGui::CalcTextSize("Beside: ").x + ImGui::GetFontSize() * 7;
 }
 
+// The scene's screen plan (platform/screen_plan.h): the project's, or one of its own, edited in a popup.
+void CanvasPanel::drawPlanMenu(SceneDocument &doc)
+{
+    const std::optional<ScreenPlanSpec> own = SetScreenPlanCommand::read(doc.file());
+    ImGui::SameLine(0, 4);
+    if (ImGui::Button(own ? "Plan*" : "Plan"))
+    {
+        planDraft_ = own ? *own : ScreenPlanSpec{};
+        ImGui::OpenPopup("##plan");
+    }
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+        editor_tooltip::text("The screen plan: what each background layer (BG0-BG3) is for on this scene's\n"
+                             "screens. %s", own ? "This scene has its own (*)." : "The project's (Project settings).");
+    if (!ImGui::BeginPopup("##plan"))
+        return;
+    bool ownPlan = own.has_value();
+    if (ImGui::Checkbox("A plan of its own", &ownPlan))
+        doc.execute(std::make_unique<SetScreenPlanCommand>(ownPlan ? std::optional<ScreenPlanSpec>(planDraft_)
+                                                                   : std::nullopt));
+    if (ownPlan)
+    {
+        std::string problem;
+        if (drawScreenPlanEditor(planDraft_, problem) && problem.empty())
+            doc.execute(std::make_unique<SetScreenPlanCommand>(planDraft_));
+    }
+    else
+        ImGui::TextDisabled("It uses the project's plan.");
+    ImGui::EndPopup();
+}
+
 void CanvasPanel::drawLayoutMenus(SceneDocument &doc, const CanvasAlongside &alongside)
 {
     const SceneSettings settings = SetSceneSettingsCommand::read(doc.file());
@@ -299,6 +331,7 @@ void CanvasPanel::drawLayoutMenus(SceneDocument &doc, const CanvasAlongside &alo
                              "Both screens: one world over the two (the bottom screen at y 256).\n"
                              "One screen: its own world from (0, 0); the other screen's scene runs on.\n"
                              "The screen is where it goes when nothing else says (the start scene).");
+    drawPlanMenu(doc);
     if (settings.layout == SceneLayout::Dual)
         return;
 

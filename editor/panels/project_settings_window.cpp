@@ -1,3 +1,4 @@
+#include "editor/panels/screen_plan_editor.h"
 #include "editor/panels/project_settings_window.h"
 
 #include "editor/app/editor_tooltip.h"
@@ -124,6 +125,11 @@ bool ProjectSettingsWindow::draw(const std::vector<std::string> &sceneNames,
             if (ImGui::BeginTabItem("Collision layers"))
             {
                 saved |= drawCollisionLayers(log);
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Screen plan"))
+            {
+                saved |= drawScreenPlan(log);
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Input map"))
@@ -262,6 +268,30 @@ bool ProjectSettingsWindow::drawCollisionLayers(OutputLog &log)
     std::vector<std::string> errors;
     checkProjectFile(project_, errors);
     return changed && errors.empty() && saveProject(log);
+}
+
+// --- Screen plan -----------------------------------------------------------------------------------
+
+bool ProjectSettingsWindow::drawScreenPlan(OutputLog &log)
+{
+    if (!projectError_.empty())
+    {
+        problems({projectError_});
+        return false;
+    }
+    ImGui::TextWrapped("What each background layer (BG0-BG3) is for, on every scene's screens unless a scene has a "
+                       "plan of its own (the canvas toolbar's Plan). Nodes name their layer by the names here.");
+    ImGui::Spacing();
+    bool changed = ImGui::Checkbox("A plan of the project's own (else the standard: debug text, labels, Front, Back)",
+                                   &project_.hasScreenPlan);
+    if (!project_.hasScreenPlan)
+    {
+        project_.screenPlan = ScreenPlanSpec{};
+        return changed && saveProject(log);
+    }
+    std::string problem;
+    changed |= drawScreenPlanEditor(project_.screenPlan, problem);
+    return changed && problem.empty() && saveProject(log);
 }
 
 bool ProjectSettingsWindow::saveProject(OutputLog &log)

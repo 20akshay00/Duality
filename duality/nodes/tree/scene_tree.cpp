@@ -1,4 +1,5 @@
 #include "duality/nodes/tree/scene_tree.h"
+#include "duality/render/screen_plan_change.h"
 
 #include "duality/nodes/2d/camera2d.h"
 
@@ -66,8 +67,13 @@ void SceneTree::unload()
 void SceneTree::loadScene(const SceneData &scene)
 {
     unload();
+    const SceneSettings settings = sceneSettings(scene);
+    single_ = settings.layout == SceneLayout::Single; // before entering: pinScreens
+    // Its screens laid out for its plan before its nodes upload anything (render/screen_plan_change.h).
+    for (Engine e : {Engine::Main, Engine::Sub})
+        if (!single_ || e == engine_)
+            screen_plan::change(e, settings.plan);
     loaded_ = ::loadScene(scene, *sceneMemory_); // panics (with names) on bad data or no memory
-    single_ = sceneSettings(scene).layout == SceneLayout::Single; // before entering: pinScreens
     root_ = loaded_.root;
     root_->propagateTree(root_->receivedFromParent());
     root_->enterTree(*this);
@@ -108,18 +114,64 @@ void SceneTree::requestScene(const SceneData &scene, const Transition &transitio
 
 void SceneTree::updateTransition()
 {
-    if (transition_.step() && target_) // covered: swap at the end of this frame
+    const bool covered = transition_.step();
+    if (covered && target_) // covered: swap at the end of this frame
     {
         pending_ = target_;
         pendingTransition_ = transition_.transition();
         target_ = nullptr;
     }
+    if (covered && planTarget_) // covered: the plan changes at the end of this frame
+    {
+        planPending_ = true;
+        planTarget_ = false;
+        pendingTransition_ = transition_.transition();
+    }
+}
+
+void SceneTree::setScreenPlan(const ScreenPlan *plan, const Transition &transition)
+{
+    if (!plan && !loaded_.scene)
+        plan = &standardPlan(); // no scene: the standard plan
+    useScenePlan_ = plan == nullptr;
+    if (plan)
+        requestedPlan_ = *plan;
+    if (transition.kind == Transition::Kind::Cut || transition.outFrames == 0)
+    {
+        planPending_ = true;
+        pendingTransition_ = transition;
+        return;
+    }
+    if (!transition_.start(transition))
+        return; // during another "out": the first request wins
+    planTarget_ = true;
+}
+
+bool SceneTree::applyPlanChange()
+{
+    if (!planPending_)
+        return false;
+    planPending_ = false;
+    const ScreenPlan plan = useScenePlan_ && loaded_.scene ? sceneSettings(*loaded_.scene).plan : requestedPlan_;
+    for (Engine e : {Engine::Main, Engine::Sub})
+        if (includes(drawnScreens(), e) || (!root_ && e == engine_))
+            screen_plan::change(e, plan); // its nodes' VRAM uploaded again (Texture::relayout, ...)
+    transition_.beginIn(pendingTransition_);
+    pendingTransition_ = {};
+    return true;
+}
+
+const ScreenPlan &SceneTree::standardPlan()
+{
+    static const ScreenPlan standard = ScreenPlan::standard();
+    return standard;
 }
 
 void SceneTree::cancelRequest()
 {
     transition_.cancel();
     target_ = pending_ = nullptr;
+    planTarget_ = planPending_ = false;
 }
 
 bool SceneTree::applySceneChange()

@@ -43,7 +43,7 @@ struct SceneFileEntry
 struct SceneFile
 {
     std::vector<std::string> header;  // comments before "nodes" (and before the opening brace)
-    OrderedJson settings = OrderedJson::object(); // "layout", "screen" (scene_data.h): written first
+    OrderedJson settings = OrderedJson::object(); // "layout", "screen", "screenPlan" (scene_data.h): written first
     std::vector<SceneFileEntry> nodes;
     std::vector<std::string> nodesTrailer;       // comments after the last node
     std::vector<std::string> connectionsHeader;  // comments before "connections"

@@ -44,13 +44,10 @@ class TileMapLayer : public Node2D
     DL_NODE(TileMapLayer, Node2D)
 
 public:
-    /// Which image layer shows it: Front (BG2) or Back (BG3).
-    ImageLayer layer = ImageLayer::Back;
-    /// How opaque it is: 16 opaque, 8 half see-through, 0 invisible. Drawn with the hardware's alpha
-    /// blending, which has one level per screen: everything translucent on a screen shares the level of the
-    /// frontmost sprite, else of the front layer (the resource monitor counts the others).
-    /// @range 0 16
-    int opacity = 16;
+    /// Which layer shows it: an Image layer's name in the screen plan (the standard plan's: Front, in front
+    /// of Back). On a screen whose plan has no such layer it isn't shown (it still collides).
+    /// @screenLayer
+    const char *layer = "Back";
     /// Whether its tiles' collision shapes block bodies.
     /// @group Collision
     bool collisionEnabled = true;

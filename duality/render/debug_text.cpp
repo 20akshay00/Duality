@@ -36,15 +36,18 @@ void buildFontTiles(uint8_t *out)
     }
 }
 
-void init()
+void relayout(Engine s)
 {
     static uint8_t tiles[CHAR_COUNT * BG_TILE_BYTES]; // static: 3 KB is a lot of DS stack
     buildFontTiles(tiles);
+    platform::uploadBgTiles(s, BgLayer::Debug, 0, tiles, CHAR_COUNT);
+    platform::setBgPalette(s, DEBUG_PALETTE, 1, &INK, 1);
+}
+
+void init()
+{
     for (Engine s : {Engine::Main, Engine::Sub})
-    {
-        platform::uploadBgTiles(s, BgLayer::Debug, 0, tiles, CHAR_COUNT);
-        platform::setBgPalette(s, DEBUG_PALETTE, 1, &INK, 1);
-    }
+        relayout(s);
 }
 
 const BgMap &map() { return map_; }

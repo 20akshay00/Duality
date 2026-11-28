@@ -28,6 +28,7 @@
 #pragma once
 
 #include "duality/core/memory/block_allocator.h"
+#include "duality/platform/screen_plan.h"
 #include "duality/platform/display_state.h"
 
 #include <cstdint>
@@ -40,6 +41,8 @@ public:
     static constexpr int TEXT_COLS = 32, TEXT_ROWS = 24; // drawText's grid
 
     // --- VRAM and palettes (the platform:: functions forward here) ----------------
+    TileHandle reserve(Engine engine, int blocks); // invalid if there's no run
+    void write(Engine engine, TileHandle tiles, const uint8_t *data, int bytes);
     TileHandle upload(Engine engine, const uint8_t *tiles, int width, int height, SpriteFormat format,
                       int frames = 1);
     void free(Engine engine, TileHandle tiles);
@@ -50,6 +53,12 @@ public:
     // The allocators' books (the resource monitor's VRAM maps).
     const BlockAllocator<SPRITE_BLOCKS> &spriteVramAllocator(Engine engine) const { return screens_[int(engine)].blocks; }
     const BlockAllocator<IMAGE_TILES> &imageTileAllocator(Engine engine) const { return screens_[int(engine)].imageBlocks; }
+
+    // --- The screen plan (platform/screen_plan.h) ---------------------------------------
+    // What each BG is for; the tile pool emptied and sized as the DS's layout gives it, the
+    // bitmaps cleared. Panics, as the DS does, if the plan doesn't fit.
+    void setPlan(Engine engine, const ScreenPlan &plan);
+    const ScreenPlan &plan(Engine engine) const { return screens_[int(engine)].plan; }
 
     // --- Background layers -----------------------------------------------------------
     void uploadBgTiles(Engine engine, BgLayer layer, int first, const uint8_t *tiles, int count);
@@ -94,6 +103,7 @@ private:
         std::vector<uint8_t> imageTiles = std::vector<uint8_t>(IMAGE_TILES * IMAGE_TILE_BYTES);
         BlockAllocator<IMAGE_TILES> imageBlocks;
         uint16_t bgExtPalette[16][256] = {};
+        ScreenPlan plan = ScreenPlan::standard();
         ScreenMemory() { imageBlocks.allocate(1); }
     };
 
@@ -108,11 +118,12 @@ private:
     {
         uint32_t *out;
         uint8_t *source;
-        int mosaic; // block size, 1: none
+        const uint8_t *mosaic; // block size per line (193 entries), 1: none
         uint32_t *under;
         uint8_t *underSource;
         const uint8_t *allowed;
-        void write(int i, uint32_t colour, uint8_t bit) const
+        uint8_t *spriteAlpha; // a bitmap sprite's pixel: its own EVA (alpha + 1); else 0
+        void write(int i, uint32_t colour, uint8_t bit, uint8_t eva = 0) const
         {
             if (!(allowed[i] & bit & 0x1F)) // the region's window doesn't show this layer
                 return;
@@ -123,6 +134,7 @@ private:
             }
             out[i] = colour;
             source[i] = bit;
+            spriteAlpha[i] = eva;
         }
     };
     void renderScreen(const ScreenState &state, const ScreenMemory &memory, uint32_t *out, bool main) const;
@@ -132,9 +144,13 @@ private:
                 const LineTable *lines = nullptr, int scrollX = 0, int scrollY = 0) const;
     void drawImage(const ImageLayerState &layer, const ScreenMemory &memory, int index, const RenderTarget &t,
                    const LineTable *lines) const;
+    // A Bitmap layer: the same placement as an Image layer's, over 256 x 256 pixels.
+    void drawBitmap(const ImageLayerState &layer, const ScreenMemory &memory, int index, const RenderTarget &t,
+                    const LineTable *lines) const;
     void drawSprite(const OamEntry &e, const AffineMatrix *m, const ScreenMemory &memory, const RenderTarget &t,
                     bool *covered) const;
-    static void applyEffects(const ScreenEffects &e, const uint8_t *source, uint32_t *out, const uint32_t *under,
+    static void applyEffects(const ScreenEffects &e, const LineState *registers, const uint8_t *source,
+                             const uint8_t *spriteAlpha, uint32_t *out, const uint32_t *under,
                              const uint8_t *underSource, const uint8_t *allowed, uint16_t *echo);
 
     ScreenMemory screens_[ENGINE_COUNT];

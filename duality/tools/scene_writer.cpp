@@ -105,10 +105,11 @@ void SceneWriter::setString(int node, const char *p, const char *text)
     add(node, p, out);
 }
 
-void SceneWriter::setColor(int node, const char *p, uint16_t rgb15)
+void SceneWriter::setColor(int node, const char *p, Color color)
 {
     std::vector<uint8_t> out;
-    put16(out, rgb15);
+    put16(out, color.value);
+    out.push_back(color.alpha);
     add(node, p, out);
 }
 
@@ -145,6 +146,10 @@ std::vector<uint8_t> SceneWriter::bytes() const
     put8(out, settings_.layout == SceneLayout::Single ? 1 : 0);
     put8(out, settings_.screen == Screen::Bottom ? 1 : 0);
     put16(out, 0);
+    for (LayerRole r : settings_.plan.roles)
+        put8(out, uint8_t(r));
+    for (uint32_t n : settings_.plan.names)
+        put32(out, n);
     out.insert(out.end(), strings_.begin(), strings_.end());
 
     for (const NodeRecord &n : nodes_)

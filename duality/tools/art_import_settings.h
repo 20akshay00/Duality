@@ -10,6 +10,12 @@
 //                  (the asset stays one image; the frames are generated). 2 to 64.
 // fill             the direction it fills: LeftToRight (default), RightToLeft,
 //                  TopToBottom, BottomToTop.
+// cycles           palette animation: runs of colours that turn round, each a list of the
+//                  image's colours in the order they travel and how many steps a second:
+//                      "cycles": [ { "colors": ["#1040a0", "#2060c0", "#4080e0"], "fps": 8 } ]
+//                  Every pixel of the first colour shows the second's, and so on (the last the
+//                  first's), stepping `fps` times a second: water flowing, lights running. The
+//                  colours must be in the image (compared at the DS's 5 bits a channel).
 //
 // The levels are measured over the image's opaque part along the fill direction (padding
 // around the bar doesn't count). A missing file means no options; an unknown key is an
@@ -30,11 +36,23 @@ enum class ProgressFill
     BottomToTop,
 };
 
+struct ArtCycle
+{
+    std::vector<uint16_t> colors; // rgb15, in the order they travel
+    int fps = 8;                  // steps per second, 1..60
+};
+
 struct ArtImportSettings
 {
     int progressFrames = 0; // 0: not a progress bar
     ProgressFill fill = ProgressFill::LeftToRight;
+    std::vector<ArtCycle> cycles;
 };
+
+// The cycles' colours as palette entries of a baked image (BakedArt::cycles). False, with
+// errors, if a colour isn't in its palette.
+bool applyCycles(const ArtImportSettings &settings, const std::string &path, BakedArt &art,
+                 std::vector<std::string> &errors);
 
 constexpr int MAX_PROGRESS_FRAMES = 64;
 

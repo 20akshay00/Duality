@@ -1,0 +1,135 @@
+// Bitmaps (the screen plan's Bitmap layers): the shared bitmap palette, canvases, the renderer
+// copying only changed rows, the PC host drawing them, and the converter making one from art
+// with too many tiles.
+
+#include "duality/core/hash.h"
+#include "duality/nodes/2d/background2d.h"
+#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/tree/scene_tree.h"
+#include "duality/platform/pc/display_emulator.h"
+#include "duality/render/bitmap_palette.h"
+#include "duality/render/canvas_texture.h"
+#include "duality/render/screen_plan_change.h"
+#include "duality/tools/art_converter.h"
+#include "tests/check.h"
+#include "tests/host_platform.h"
+
+#include <vector>
+
+namespace {
+
+ScreenPlan paintPlan()
+{
+    ScreenPlan p = ScreenPlan::standard();
+    p.roles[2] = LayerRole::Bitmap;
+    p.names[2] = core::hashName("Paint");
+    return p;
+}
+
+} // namespace
+
+TEST(the_bitmap_palette_shares_entries_and_skips_the_texts)
+{
+    host_platform::reset();
+    CHECK(bitmap_palette::reserved(0) && bitmap_palette::reserved(2) && bitmap_palette::reserved(3 + 16 * 4));
+    CHECK(bitmap_palette::reserved(241) && !bitmap_palette::reserved(1) && !bitmap_palette::reserved(4));
+    CHECK(!bitmap_palette::reserved(15 * 16 + 2)); // palette 15 is the debug text's: only its ink (241)
+    const int before = bitmap_palette::used();
+    const uint8_t red = bitmap_palette::acquire(rgb15(31, 0, 0));
+    CHECK(red != 0 && !bitmap_palette::reserved(red));
+    CHECK(bitmap_palette::acquire(rgb15(31, 0, 0)) == red); // shared
+    CHECK(host_platform::counters().bgPalette[0][red] == rgb15(31, 0, 0)); // on both screens
+    CHECK(host_platform::counters().bgPalette[1][red] == rgb15(31, 0, 0));
+    bitmap_palette::release(red);
+    bitmap_palette::release(red);
+    CHECK(bitmap_palette::used() == before);
+}
+
+TEST(a_canvas_draws_with_bitmap_palette_entries_and_marks_rows)
+{
+    CanvasTextureOf<32, 16> canvas("test/canvas");
+    canvas.fill(2, 3, 4, 2, Color::rgb(0, 31, 0));
+    CHECK(canvas.get(3, 4) == Color::rgb(0, 31, 0) && canvas.get(0, 0).alpha == 0);
+    canvas.texture().commitDrawn();
+    CHECK(canvas.texture().changedTop() == 3 && canvas.texture().changedBottom() == 5);
+    const uint32_t v = canvas.texture().bitmapVersion();
+    canvas.texture().commitDrawn(); // nothing drawn since: no new version
+    CHECK(canvas.texture().bitmapVersion() == v);
+    canvas.line(0, 10, 31, 10, Color::rgb(31, 0, 0), 3);
+    canvas.texture().commitDrawn();
+    CHECK(canvas.texture().changedTop() == 9 && canvas.texture().changedBottom() == 12);
+    canvas.set(5, 5, Color(0, 0)); // alpha 0: erase
+    CHECK(canvas.get(5, 5).alpha == 0);
+    const int held = bitmap_palette::used();
+    canvas.clear();
+    CHECK(bitmap_palette::used() == held - 2 && canvas.get(3, 4).alpha == 0);
+}
+
+TEST(a_bitmap_layer_copies_only_the_rows_drawn)
+{
+    host_platform::reset();
+    screen_plan::change(Engine::Main, paintPlan());
+    static CanvasTextureOf<64, 48> canvas("test/canvas_layer");
+    Node2D root;
+    SceneTree tree;
+    tree.setRoot(root);
+    Background2D bg;
+    bg.setTexture(&canvas.texture());
+    bg.layer = "Paint";
+    bg.setScreens(Screens::Top);
+    root.addChild(bg);
+    Renderer renderer;
+    DisplayState display;
+    ScreenLayout layout;
+    tree.propagate();
+    renderer.build(root, layout, display);
+    const ImageLayerState &layer = display[Engine::Main].images[0];
+    CHECK(layer.bitmap == canvas.texture().bitmapPixels() && layer.bitmapWidth == 64 && layer.bitmapHeight == 48);
+    CHECK(layer.fresh && layer.changedTop == 0 && layer.changedBottom == 48); // the first time: all of it
+    const uint32_t version = layer.version;
+
+    renderer.build(root, layout, display); // nothing drawn: nothing to copy
+    CHECK(!display[Engine::Main].images[0].fresh && display[Engine::Main].images[0].version == version);
+
+    canvas.circle(10, 20, 2, Color::rgb(31, 31, 0));
+    renderer.build(root, layout, display);
+    CHECK(display[Engine::Main].images[0].version != version);
+    CHECK(display[Engine::Main].images[0].changedTop == 18 && display[Engine::Main].images[0].changedBottom == 23);
+
+    // The PC host draws it with the bitmap palette's colours.
+    DisplayEmulator e;
+    e.setPlan(Engine::Main, paintPlan());
+    const uint8_t entry = canvas.texture().bitmapPixels()[20 * 64 + 10];
+    const uint16_t yellow = rgb15(31, 31, 0);
+    e.setBgPalette(Engine::Main, entry / 16, entry % 16, &yellow, 1);
+    std::vector<uint32_t> top(DisplayEmulator::WIDTH * DisplayEmulator::HEIGHT), bottom(top.size());
+    e.render(display, top.data(), bottom.data());
+    CHECK(top[20 * 256 + 10] == DisplayEmulator::toArgb(yellow));
+    tree.unload();
+    canvas.clear();
+    screen_plan::change(Engine::Main, ScreenPlan::standard());
+}
+
+TEST(art_with_too_many_tiles_becomes_a_bitmap)
+{
+    // 256 x 256: 1024 cells, every one different (its number in two corner pixels, one of 32 grey
+    // levels each; the rest black, so no cell is another flipped), 33 colours.
+    ArtImage image;
+    image.width = 256;
+    image.height = 256;
+    image.durationsMs = {100};
+    image.frames.assign(1, std::vector<Rgba>(size_t(256 * 256), Rgba{0, 0, 0, 255}));
+    for (int cell = 0; cell < 1024; cell++)
+    {
+        const int x = (cell % 32) * 8, y = (cell / 32) * 8;
+        const uint8_t lo = uint8_t((cell % 32) * 255 / 31), hi = uint8_t((cell / 32) * 255 / 31); // exact 5-bit levels
+        image.frames[0][size_t(y * 256 + x)] = Rgba{lo, lo, lo, 255};         // top-left
+        image.frames[0][size_t((y + 1) * 256 + x)] = Rgba{hi, 0, 0, 255};      // under it, red
+    }
+    BakedArt art;
+    std::vector<std::string> errors, warnings;
+    CHECK(bakeArt(image, "big", "big.png", art, errors, warnings));
+    CHECK(art.bitmap && art.tileCount == 0 && art.tiles.size() == size_t(256 * 256));
+    CHECK(art.tiles[0] >= 1 && art.palette.size() <= 224);
+    CHECK(artToCpp({art}).find("TextureKind::Bitmap") != std::string::npos);
+}

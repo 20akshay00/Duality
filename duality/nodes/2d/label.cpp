@@ -24,8 +24,9 @@ label_text::TextBox Label::textBox() const
     label_text::TextBox box;
     box.text = text_;
     box.font = font_;
-    box.ink = color_;
-    box.edge = outlineColor_;
+    const Color tint = drawnModulate(); // Node2D::modulate
+    box.ink = Color(tint.tint(color_.value));
+    box.edge = Color(tint.tint(outlineColor_.value));
     box.align = align;
     box.x = origin.x.toInt();
     box.y = origin.y.toInt();
@@ -66,18 +67,7 @@ void Label::setFont(const Font *font)
 
 void Label::setColor(Color color)
 {
-    if (color != color_)
-    {
-        color_ = color;
-        changed();
-    }
+    color_ = color; // the palette's: label_text::update picks it up, nothing to redraw
 }
 
-void Label::setOutlineColor(Color color)
-{
-    if (color != outlineColor_)
-    {
-        outlineColor_ = color;
-        changed();
-    }
-}
+void Label::setOutlineColor(Color color) { outlineColor_ = color; } // as setColor

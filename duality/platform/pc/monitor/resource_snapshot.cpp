@@ -32,8 +32,16 @@ const char *const DROPPED_HELP = "Sprites past the 128 a screen can show, left o
                                  "once, or spread them over both screens.";
 const char *const UNROTATED_HELP = "Rotated or scaled sprites drawn plain, because all 32 rotation/scale slots "
                                    "were taken.";
-const char *const ALPHA_HELP = "Translucent sprites and layers (opacity below 16) drawn at another's opacity: a "
-                               "screen has one alpha level, the frontmost's. Give them the same opacity.";
+const char *const ALPHA_HELP = "See-through sprites and layers (modulate's alpha below 255) drawn at another's "
+                               "level: a screen has one alpha level, the frontmost's. Give them the same alpha.";
+const char *const TINTS_HELP = "Tinted things (modulate not white) drawn untinted: each tinted palette needs a "
+                               "palette slot of its own, and none was free. Things with the same art and tint "
+                               "share one.";
+const char *const BITMAPS_HELP = "See-through sprites drawn as bitmap sprites, because their alpha differs from the "
+                                 "screen's (one level per screen for the rest). Each takes 2 bytes per pixel of "
+                                 "sprite graphics: 4x a 16-colour texture, 2x a 256-colour one.";
+const char *const MISSING_HELP = "Backgrounds and tile maps not shown because their `layer` names a layer the "
+                                 "screen's plan doesn't have (project.json or the scene's \"screenPlan\").";
 const char *const WINDOWS_HELP = "ScreenWindows left out: a screen has two shaped windows (rectangles, ellipses) "
                                  "and one made of sprites. The first ones in the tree get them.";
 const char *const SPRITE_VRAM_HELP = "Video memory for sprite textures: 128 KB per screen. A texture is stored "
@@ -63,6 +71,12 @@ const CounterInfo COUNTER_INFO[COUNTER_COUNT] = {
     {"Drawn at another opacity", 0, "", true, ALPHA_HELP},
     {"Windows left out", 0, "", true, WINDOWS_HELP},
     {"Windows left out", 0, "", true, WINDOWS_HELP},
+    {"Drawn untinted", 0, "", true, TINTS_HELP},
+    {"Drawn untinted", 0, "", true, TINTS_HELP},
+    {"Bitmap sprites", MAX_SPRITES, "", false, BITMAPS_HELP},
+    {"Bitmap sprites", MAX_SPRITES, "", false, BITMAPS_HELP},
+    {"Not on a planned layer", 0, "", true, MISSING_HELP},
+    {"Not on a planned layer", 0, "", true, MISSING_HELP},
     {"Sprite graphics", SPRITE_VRAM_BYTES, "B", false, SPRITE_VRAM_HELP},
     {"Sprite graphics", SPRITE_VRAM_BYTES, "B", false, SPRITE_VRAM_HELP},
     {"Background image tiles", IMAGE_TILES, "", false, IMAGE_TILES_HELP},
@@ -208,6 +222,9 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
         set(out, forScreen(Counter::UnrotatedTop, s), stats.unrotated[s]);
         set(out, forScreen(Counter::AlphaMismatchTop, s), stats.alphaMismatches[s]);
         set(out, forScreen(Counter::WindowsLeftOutTop, s), stats.windowsLeftOut[s]);
+        set(out, forScreen(Counter::TintsLeftOutTop, s), stats.tintsLeftOut[s]);
+        set(out, forScreen(Counter::BitmapSpritesTop, s), stats.bitmapSprites[s]);
+        set(out, forScreen(Counter::LayerMissingTop, s), stats.layerMissing[s]);
         set(out, forScreen(Counter::SpriteVramTop, s), display.vramBytesUsed(screen));
         set(out, forScreen(Counter::ImageTilesTop, s), display.imageTilesUsed(screen));
         set(out, forScreen(Counter::LabelTilesTop, s), label_text::tilesUsed(screen));

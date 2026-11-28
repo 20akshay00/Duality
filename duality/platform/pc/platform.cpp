@@ -430,6 +430,12 @@ TileHandle uploadTiles(Engine screen, const uint8_t *tiles, int width, int heigh
 }
 
 void freeTiles(Engine screen, TileHandle tiles) { host().engine.free(screen, tiles); }
+void setScreenPlan(Engine screen, const ScreenPlan &plan) { host().engine.setPlan(screen, plan); }
+TileHandle reserveSpriteBlocks(Engine screen, int blocks) { return host().engine.reserve(screen, blocks); }
+void writeSpriteBlocks(Engine screen, TileHandle tiles, const uint8_t *data, int bytes)
+{
+    host().engine.write(screen, tiles, data, bytes);
+}
 
 void setSpritePalette(Engine screen, int first, const uint16_t *colors, int count)
 {

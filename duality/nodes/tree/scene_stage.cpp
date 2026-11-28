@@ -242,6 +242,9 @@ void SceneStage::applyChanges()
             if (isDual(*incoming))
                 mainOnBottom_ = false; // a Dual scene arrives the right way up
         }
+    // Screen plan changes (SceneTree::setScreenPlan), covered by their trees' transitions.
+    for (SceneTree &t : trees_)
+        t.applyPlanChange();
 
     // Then a move or a swap.
     if (!pendingSwap_.requested)

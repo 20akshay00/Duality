@@ -139,7 +139,7 @@ private:
         else if constexpr (std::is_same_v<V, Vector2>)
             return {v.x.raw(), v.y.raw()};
         else if constexpr (std::is_same_v<V, Color>)
-            return {v.value, 0};
+            return {v.value, v.alpha};
         else
             return {int32_t(v), 0};
     }
@@ -151,7 +151,7 @@ private:
         else if constexpr (std::is_same_v<V, Vector2>)
             return Vector2{fx12::fromRaw(v.a), fx12::fromRaw(v.b)};
         else if constexpr (std::is_same_v<V, Color>)
-            return Color(uint16_t(v.a));
+            return Color(uint16_t(v.a), uint8_t(v.b));
         else if constexpr (std::is_same_v<V, bool>)
             return v.a != 0;
         else

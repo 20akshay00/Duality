@@ -10,7 +10,8 @@
 //       "startScene": "world",              // optional with one scene
 //       "startSceneOther": "inventory",     // optional: a one-screen scene on the other screen
 //       "icon": "icon.bmp",                 // optional: 32x32 BMP; default duality's
-//       "collisionLayers": ["world", "player", "coins"]  // optional: names of layer bits 1, 2, ... (at most 32)
+//       "collisionLayers": ["world", "player", "coins"], // optional: names of layer bits 1, 2, ... (at most 32)
+//       "screenPlan": { "BG2": "Image Sky" }  // optional: the scenes' screen plan (tools/screen_plan_file.h)
 //     }
 //
 // Comments are allowed; those before the opening brace are kept when the editor writes
@@ -18,6 +19,8 @@
 // (`build START_SCENE=level3`), as before.
 
 #pragma once
+
+#include "duality/tools/screen_plan_file.h"
 
 #include <string>
 #include <vector>
@@ -29,6 +32,8 @@ struct ProjectFile
     // (scene_stage.h); "" for none.
     std::string startSceneOther;
     std::vector<std::string> collisionLayers; // [0] names bit 1 (value 1), [1] bit 2 (value 2), ...
+    bool hasScreenPlan = false;               // "screenPlan": the scenes' default plan
+    ScreenPlanSpec screenPlan;
     std::string leadingComment;               // the text before '{', kept as written ("" for none)
 };
 

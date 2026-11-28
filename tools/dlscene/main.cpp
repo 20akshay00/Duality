@@ -444,6 +444,16 @@ int main(int argc, char **argv)
     std::vector<std::string> inputs, fontInputs, docRoots;
     std::string startOther; // START_SCENE_OTHER: a one-screen scene for the other screen
     bool format = false;
+    // The scenes' default screen plan: project.json's, in the game folder (the current one).
+    {
+        std::vector<std::string> planErrors;
+        if (!loadProjectScreenPlan(".", planErrors))
+        {
+            for (const std::string &e : planErrors)
+                std::fprintf(stderr, "dlscene: error: %s\n", e.c_str());
+            return 1;
+        }
+    }
     for (int i = 1; i < argc; i++)
     {
         std::string arg = argv[i];

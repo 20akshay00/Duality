@@ -1,16 +1,16 @@
-// Engine effects a scene sets: brightness, dim, mosaic (docs/transitions.html,
-// sections 2 and 6). Each screen has its own; they belong to the current scene
-// and reset when it changes.
+// Engine effects per screen: brightness, dim, mosaic, echo, tint, backdrop
+// (docs/transitions.html, sections 2 and 6). Engine-internal: games set them with a
+// ScreenEnvironment node (nodes/2d/screen_environment.h), which writes them here
+// every frame; transitions add theirs on top. They reset when a screen's scene
+// changes.
 //
-//     screen::dim(Engine::Main, 10);              // the playfield darker; Labels stay bright
-//     screen::setBrightness(Engine::Sub, -8); // the whole screen halfway to black
-//     screen::setMosaic(Engine::Main, 4);         // blocks of 4x4 pixels
-//
-// The renderer copies them into the frame's DisplayState (ScreenEffects); the
-// platform writes them to the hardware. Costs nothing per frame on the DS.
+// The renderer copies them into the frame's DisplayState (ScreenEffects) and applies
+// the tint and backdrop to the palettes; the platform writes the rest to the
+// hardware. Costs nothing per frame on the DS.
 
 #pragma once
 
+#include "duality/core/color.h"
 #include "duality/platform/display_state.h"
 
 #include <cstdint>
@@ -43,6 +43,14 @@ void setMosaic(Engine engine, int size);
 // while it is on, that engine's sprites must fit in 64 KB of VRAM (half: the capture
 // borrows the other half's bank), checked when it turns on.
 void setEcho(Engine engine, int strength);
+
+// Every colour on the screen multiplied by `tint` (white: none): the palettes are
+// uploaded through it (sprite_palettes, label_text). Applied by the renderer.
+void setTint(Engine engine, Color tint);
+Color tint(Engine engine);
+// The colour where nothing is drawn; alpha 0: the game's (render::setBackdrop).
+void setBackdrop(Engine engine, Color color);
+Color backdrop(Engine engine);
 
 const ScreenEffects &effects(Engine engine);
 

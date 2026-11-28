@@ -3,6 +3,7 @@
 #pragma once
 
 #include "duality/platform/os.h"
+#include "duality/platform/screen_plan.h"
 
 #include <cstdint>
 #include <map>
@@ -22,6 +23,17 @@ struct Counters
     std::map<size_t, uint8_t> imageTileBytes; // what writeImageTiles wrote: byte (tile * 64 + i)
     // Audio calls, in order: "init", "effect 5 255 1024", "music 1 loop", "stop", "volume 512".
     std::vector<std::string> audio;
+    int spriteBlocksFree = -1;            // reserveSpriteBlocks fails past this many (-1: never)
+    ScreenPlan plans[2] = {ScreenPlan::standard(), ScreenPlan::standard()}; // as set (setScreenPlan)
+    int planChanges[2] = {0, 0};
+    int spriteWrites = 0;                 // writeSpriteBlocks calls
+    std::vector<uint8_t> lastSpriteWrite; // what the last one wrote
+    // Palette memory as written: [screen] normal sprite palette, extended sprite and
+    // background palettes [screen][palette], and the normal background palette.
+    uint16_t spritePalette[2][256] = {};
+    uint16_t spriteExtPalette[2][16][256] = {};
+    uint16_t bgExtPalette[2][16][256] = {};
+    uint16_t bgPalette[2][256] = {};
     // What the fake reports as playing (tests set these).
     bool musicPlaying = true, jinglePlaying = true;
 };

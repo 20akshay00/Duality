@@ -69,7 +69,7 @@ struct Scene
     {
         b.setTexture(&t);
         b.setScreens(screens);
-        b.layer = layer;
+        b.layer = layer == ImageLayer::Front ? "Front" : "Back"; // the standard plan's names
         b.position = position;
         root.addChild(b);
         return b;
@@ -221,7 +221,7 @@ TEST(background2d_registered_for_scene_files)
     const TypeInfo *t = registry::find("Background2D");
     CHECK(t && t->inherits(Node2D::TYPE));
     CHECK(t && t->findProperty("texture") && t->findProperty("texture")->type == PropType::Texture);
-    CHECK(t && t->findProperty("layer") && t->findProperty("layer")->type == PropType::Enum);
+    CHECK(t && t->findProperty("layer") && t->findProperty("layer")->type == PropType::String); // a layer's name
     CHECK(t && t->findProperty("screens"));
 }
 

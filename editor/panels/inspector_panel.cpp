@@ -1,3 +1,4 @@
+#include "editor/document/set_screen_plan_command.h"
 #include "editor/app/editor_tooltip.h"
 #include "editor/panels/inspector_panel.h"
 
@@ -224,6 +225,13 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
     // NodePath choices, as paths from this node: this scene's own nodes; for a node
     // inside an instance, the nodes of that instance (what its scene can name).
     InspectorChoices choices = baseChoices;
+    if (const std::optional<ScreenPlanSpec> own = SetScreenPlanCommand::read(doc->file())) // its own plan's layers
+    {
+        choices.screenLayers.clear();
+        for (int bg = 0; bg < BG_COUNT; bg++)
+            if (!own->names[bg].empty())
+                choices.screenLayers.push_back(own->names[bg]);
+    }
     if (doc->selectedInner.empty())
         for (int i = 0; i < doc->nodeCount(); i++)
         {

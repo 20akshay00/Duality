@@ -128,7 +128,7 @@ TEST(tile_layer_and_background_share_a_layer_by_tree_order)
     Scene scene;
     Background2D bg;
     bg.setTexture(&bgImage);
-    bg.layer = ImageLayer::Back;
+    bg.layer = "Back";
     TileMapLayer tiles;
     tiles.setMap(&mapData);
     scene.root.addChild(bg);

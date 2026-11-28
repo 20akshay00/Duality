@@ -1,7 +1,7 @@
 // The binary scene format: what the converter writes and the loader reads.
 // Walkthrough with a live example: docs/scenes.html, section 3.
 //
-//   header (16 bytes)
+//   header (36 bytes)
 //     char[4] magic        "DLSC"
 //     u16     version      VERSION
 //     u16     nodeCount
@@ -9,6 +9,8 @@
 //     u8      layout       SceneLayout: 0 Dual, 1 Single (version 3)
 //     u8      screen       a Single scene's default screen: 0 Top, 1 Bottom
 //     u16     reserved     0
+//     u8[4]   roles        the screen plan (version 5; platform/screen_plan.h): LayerRole of BG0..BG3
+//     u32[4]  names        core::hashName of BG0..BG3's names (0: none)
 //   strings (stringBytes)  node names, NodeRef paths and String values, each NUL-terminated
 //   nodeCount node records, every parent before its children:
 //     u32  typeId          core::hashName(type name)
@@ -38,7 +40,7 @@
 //   NodePath           2 bytes  offset of the path in the strings
 //   Scene              4 bytes  core::hashName(scene name)
 //   String             2 bytes  offset of the text in the strings
-//   Color              2 bytes  rgb15
+//   Color              3 bytes  rgb15, then alpha (0..255) (version 4)
 //   Font               4 bytes  core::hashName(font name)
 //   Sound, TileMap     4 bytes  core::hashName(the name)
 //   PointList          1 + 8n   u8 n (at most MAX_PROPERTY_POINTS), then n x (raw fx12 x, y)
@@ -52,9 +54,9 @@
 namespace scene_format {
 
 constexpr char MAGIC[4] = {'D', 'L', 'S', 'C'};
-constexpr uint16_t VERSION = 3; // 2: connections; 3: layout and screen
-constexpr int HEADER_SIZE = 16;
-constexpr int LAYOUT_OFFSET = 12, SCREEN_OFFSET = 13; // in the header
+constexpr uint16_t VERSION = 5; // 2: connections; 3: layout and screen; 4: Color has an alpha; 5: screen plan
+constexpr int HEADER_SIZE = 36;
+constexpr int LAYOUT_OFFSET = 12, SCREEN_OFFSET = 13, PLAN_OFFSET = 16; // in the header
 
 constexpr int valueSize(PropType type)
 {
@@ -62,8 +64,8 @@ constexpr int valueSize(PropType type)
     {
     case PropType::Bool:     return 1;
     case PropType::NodePath:
-    case PropType::String:
-    case PropType::Color:    return 2;
+    case PropType::String:   return 2;
+    case PropType::Color:    return 3;
     case PropType::Vector2:     return 8;
     case PropType::Int:
     case PropType::Angle:

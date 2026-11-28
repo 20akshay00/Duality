@@ -9,6 +9,8 @@ void SetSceneSettingsCommand::apply(SceneFile &file)
         settings["layout"] = "Single";
         settings["screen"] = settings_.screen == Screen::Bottom ? "Bottom" : "Top";
     }
+    if (file.settings.contains("screenPlan")) // its own plan stays (SetScreenPlanCommand's)
+        settings["screenPlan"] = file.settings["screenPlan"];
     file.settings = settings;
 }
 

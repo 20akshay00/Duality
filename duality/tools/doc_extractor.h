@@ -27,6 +27,7 @@
 //     /// @flags layers        bits named by the project's collision layers
 //     /// @group Floor         shown under a folding heading
 //     /// @multiline           a text box of several lines
+//     /// @screenLayer         a layer's name in the screen plan: a list of the plan's layers
 //     /// @showIf shape Capsule shown only while `shape` is one of the values given
 //
 // Which declarations count comes from the registrations themselves: the extractor

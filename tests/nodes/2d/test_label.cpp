@@ -6,11 +6,13 @@
 #include "duality/render/label_text.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/2d/label.h"
+#include "duality/nodes/2d/wave_effect.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/tools/font_converter.h"
 #include "duality/tools/scene_converter.h"
 #include "tests/check.h"
+#include "tests/host_platform.h"
 
 #include <cstring>
 #include <string>
@@ -338,12 +340,14 @@ TEST(label_text_is_cut_and_unchanged_text_is_not_redrawn)
 
 TEST(color_text_round_trip)
 {
-    uint16_t c = 0;
-    CHECK(parseColor("#ffffff", c) && c == 0x7FFF);
-    CHECK(parseColor("#FF0000", c) && c == 31);
-    CHECK(parseColor("#808080", c) && c == rgb15(16, 16, 16)); // 128 -> 16 (rounded)
-    CHECK(!parseColor("#fff", c) && !parseColor("red", c) && !parseColor("#ggffff", c));
-    CHECK(colorText(0x7FFF) == "#ffffff" && colorText(rgb15(31, 0, 0)) == "#ff0000");
+    Color c;
+    CHECK(parseColor("#ffffff", c) && c == Color(0x7FFF));
+    CHECK(parseColor("#FF0000", c) && c == Color(31));
+    CHECK(parseColor("#808080", c) && c == Color(rgb15(16, 16, 16))); // 128 -> 16 (rounded)
+    CHECK(parseColor("#ff000080", c) && c == Color(31, 128));         // with an alpha
+    CHECK(!parseColor("#fff", c) && !parseColor("red", c) && !parseColor("#ggffff", c) && !parseColor("#ff00008", c));
+    CHECK(colorText(Color(0x7FFF)) == "#ffffff" && colorText(Color(rgb15(31, 0, 0))) == "#ff0000");
+    CHECK(colorText(Color(rgb15(31, 0, 0), 64)) == "#ff000040");
 }
 
 TEST(converter_label_properties)
@@ -363,9 +367,9 @@ TEST(converter_label_properties)
     tree.loadScene(data);
     Label *score = tree.root()->getNode<Label>("score");
     CHECK(score && std::strcmp(score->text(), "Score 0") == 0);
-    uint16_t yellow = 0;
+    Color yellow;
     parseColor("#ffe070", yellow);
-    CHECK(score->color() == Color(yellow) && score->outlineColor() == Color(0));
+    CHECK(score->color() == yellow && score->outlineColor() == Color(0));
     CHECK(score->font() == &testFont && score->align == Align::Center);
     tree.unload();
 
@@ -406,4 +410,61 @@ TEST(label_uploads_survive_another_trees_build)
     renderer.build(topRoot, layout, display, Screens::Top);
     renderer.build(bottomRoot, layout, display, Screens::Bottom);
     CHECK(display[Engine::Main].labelTiles.count == 1 && display[Engine::Sub].labelTiles.count == 1);
+}
+
+TEST(a_tinted_label_changes_its_palette_without_redrawing)
+{
+    host_platform::reset();
+    Scene scene;
+    Label label;
+    label.setFont(&testFont);
+    label.setText("Hi");
+    label.setColor(Color::rgb(31, 31, 0));
+    scene.root.addChild(label);
+    scene.frame();
+    CHECK(scene.renderer.stats().labelsRedrawn == 1);
+    label.modulate = Color::rgb(31, 0, 31); // yellow times magenta: red
+    scene.frame();
+    CHECK(scene.renderer.stats().labelsRedrawn == 0);
+    const int palette = label.strip.palette;
+    CHECK(host_platform::counters().bgPalette[0][palette * 16 + 3] == rgb15(31, 0, 0)); // the ink (Font::INK)
+    label.setColor(Color::rgb(0, 31, 31)); // a new colour is a palette too, no redraw
+    scene.frame();
+    CHECK(scene.renderer.stats().labelsRedrawn == 0);
+    CHECK(host_platform::counters().bgPalette[0][label.strip.palette * 16 + 3] == rgb15(0, 0, 31));
+}
+
+TEST(labels_are_see_through_only_when_all_on_the_screen_are)
+{
+    Scene scene;
+    Label a, b;
+    addLabel(scene.root, a, "A", {10, 10});
+    addLabel(scene.root, b, "B", {10, 40});
+    a.modulate = b.modulate = Color(0x7FFF, 128);
+    scene.frame();
+    CHECK((scene.display[Engine::Main].effects.alphaTargets & fx_target::BG1) != 0);
+    CHECK(scene.display[Engine::Main].effects.alpha == 8);
+    b.modulate = Color::white(); // one opaque label: the layer stays opaque, the other is counted
+    scene.frame();
+    CHECK((scene.display[Engine::Main].effects.alphaTargets & fx_target::BG1) == 0);
+    CHECK(scene.renderer.stats().alphaMismatches[0] == 1);
+    a.modulate = Color(0x7FFF, 0); // invisible: not drawn
+    scene.frame();
+    CHECK(scene.display[Engine::Main][BgLayer::Labels].cells[1][1] == 0);
+}
+
+// A layer effect under a Label changes the text layer of the screen the Label is on.
+TEST(a_wave_under_a_label_waves_the_text_layer)
+{
+    Scene scene;
+    Label title;
+    addLabel(scene.root, title, "Hi", {10, 300}); // the bottom screen
+    WaveEffect wave;
+    wave.amplitude = 4;
+    wave.wavelength = 64;
+    title.addChild(wave);
+    scene.frame();
+    const LineTable *t = scene.display[Engine::Sub].lines;
+    CHECK(t && int16_t(t->lines[16].labelScrollX) == -4 && int16_t(t->lines[0].labelScrollX) == 0);
+    CHECK(!scene.display[Engine::Main].lines);
 }

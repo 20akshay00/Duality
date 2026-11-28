@@ -10,7 +10,8 @@
 // world coordinates (Sprite2D's is the centre), so (0, 0) fills the top screen
 // from its corner; moving the node scrolls the image, clipped at the screen edges.
 //
-//   layer    Front (BG2) or Back (BG3, behind Front).
+//   layer    the name of an Image layer in the screen's plan (platform/screen_plan.h): Front
+//            (BG2) or Back (BG3, behind Front) in the standard plan.
 //   screens  which screens may show it, and whose VRAM holds its tiles.
 //
 // Rotation and scale turn and scale the image about its top-left corner (the layers are
@@ -40,13 +41,10 @@ class Background2D : public Node2D
     DL_NODE(Background2D, Node2D)
 
 public:
-    /// Which image layer shows it: Front (BG2) or Back (BG3).
-    ImageLayer layer = ImageLayer::Front;
-    /// How opaque it is: 16 opaque, 8 half see-through, 0 invisible. Drawn with the hardware's alpha
-    /// blending, which has one level per screen: everything translucent on a screen shares the level of the
-    /// frontmost sprite, else of the front layer (the resource monitor counts the others).
-    /// @range 0 16
-    int opacity = 16;
+    /// Which layer shows it: a layer's name in the screen plan (the standard plan's: Front, in front of
+    /// Back). On a screen whose plan has no such layer it isn't shown.
+    /// @screenLayer
+    const char *layer = "Front";
 
     Background2D() = default;
     ~Background2D() override { releaseTexture(); }

@@ -10,7 +10,7 @@
 //     "connections": [ { "from": "Keyboard", "signal": "submitted", "to": ".", "method": "onName" } ]
 //
 //   position     the image's centre, like every Control (the default image is 256 x 96)
-//   layer        Front (BG2) or Back (BG3); on that layer it wins over a Background2D
+//   layer        an Image layer's name in the screen plan (Front, Back); on it, it wins over a Background2D
 //   font         the keys' font (default ark10); keyColor, textColor, backColor
 //   text         what has been typed; maxLength at most MAX_LENGTH
 //   label        an optional Label showing the text and a cursor ("_")
@@ -51,8 +51,10 @@ class Keyboard : public Control
 public:
     static constexpr int MAX_LENGTH = 46; // a Label shows 47 characters: the text and the cursor
 
-    /// Which image layer shows it: Front (BG2) or Back (BG3). On that layer it wins over a background.
-    ImageLayer layer = ImageLayer::Front;
+    /// Which layer shows it: an Image layer's name in the screen plan (the standard plan's: Front or
+    /// Back). On that layer it wins over a background.
+    /// @screenLayer
+    const char *layer = "Front";
     /// The keys' font, by name (ark10 if not set).
     const Font *font = nullptr; // nullptr: ark10
     /// The keys' colour.
@@ -122,6 +124,7 @@ private:
     void backspace();
     void changed(); // the text changed: label, signal
     void rebuild(); // the cells, for the page and highlight
+    void uploadTiles(); // its picture into the tile pool
     void showText();
 
     const keyboard_art::Layout *layout_;
@@ -132,6 +135,8 @@ private:
     int focusKey_ = 0;
     int pressedKey_ = -1;
     int firstTile_ = 0;          // the run in engine_'s image tile pool; 0: not drawn
+    uint32_t generation_ = 0;    // the screen plan's generation it was uploaded in
+    const Font *font_ = nullptr; // the keys' font
     Engine engine_ = Engine::Sub; // the engine it draws with
     int slots_[2] = {-1, -1};    // extended palettes: normal, highlight
     uint16_t palettes_[2][keyboard_art::COLOURS];

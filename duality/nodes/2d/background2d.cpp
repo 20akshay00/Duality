@@ -7,16 +7,15 @@
 DL_TYPE(Background2D,
         DL_ACCESSOR(texture, texture, setTexture),
         DL_ACCESSOR(screens, screens, setScreens),
-        DL_FIELD(layer),
-        DL_FIELD(opacity));
+        DL_FIELD(layer));
 
 void Background2D::setTexture(Texture *texture)
 {
     if (texture == texture_)
         return;
-    DL_ASSERT(!texture || texture->isBackground(),
+    DL_ASSERT(!texture || texture->isBackground() || texture->isBitmap(),
               "'%s': texture '%s' is a sprite image (64x64 or smaller); a Background2D needs one larger than "
-              "64x64",
+              "64x64 (or a bitmap: a canvas, or art with too many tiles for a tiled layer)",
               name(), texture->name());
     releaseTexture();
     texture_ = texture;

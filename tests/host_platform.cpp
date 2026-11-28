@@ -71,6 +71,32 @@ TileHandle uploadTiles(Engine screen, const uint8_t *, int, int, SpriteFormat, i
     return TileHandle{host_platform::nextTile_++};
 }
 
+void setScreenPlan(Engine screen, const ScreenPlan &plan)
+{
+    const VramLayout layout = layoutVram(plan);
+    DL_ASSERT(layout.ok(), "screen plan: %s", layout.problem);
+    auto &c = host_platform::counters();
+    c.plans[int(screen)] = plan;
+    c.planChanges[int(screen)]++;
+}
+
+TileHandle reserveSpriteBlocks(Engine screen, int blocks)
+{
+    auto &c = host_platform::counters();
+    if (c.spriteBlocksFree >= 0 && blocks > c.spriteBlocksFree)
+        return TileHandle{};
+    c.uploads[int(screen)]++;
+    c.liveTiles[int(screen)]++;
+    return TileHandle{host_platform::nextTile_++};
+}
+
+void writeSpriteBlocks(Engine, TileHandle, const uint8_t *data, int bytes)
+{
+    auto &c = host_platform::counters();
+    c.spriteWrites++;
+    c.lastSpriteWrite.assign(data, data + bytes);
+}
+
 void freeTiles(Engine screen, TileHandle)
 {
     auto &c = host_platform::counters();
@@ -78,11 +104,23 @@ void freeTiles(Engine screen, TileHandle)
     c.liveTiles[int(screen)]--;
 }
 
-void setSpritePalette(Engine, int, const uint16_t *, int) {}
-void setSpriteExtPalette(Engine, int, int, const uint16_t *, int) {}
-void setBackdrop(Engine, uint16_t) {}
+void setSpritePalette(Engine e, int first, const uint16_t *colors, int count)
+{
+    for (int i = 0; i < count && first + i < 256; i++)
+        host_platform::counters().spritePalette[int(e)][first + i] = colors[i];
+}
+void setSpriteExtPalette(Engine e, int palette, int first, const uint16_t *colors, int count)
+{
+    for (int i = 0; i < count && first + i < 256; i++)
+        host_platform::counters().spriteExtPalette[int(e)][palette][first + i] = colors[i];
+}
+void setBackdrop(Engine e, uint16_t color) { host_platform::counters().bgPalette[int(e)][0] = color; }
 void uploadBgTiles(Engine, BgLayer, int, const uint8_t *, int) {}
-void setBgPalette(Engine, int, int, const uint16_t *, int) {}
+void setBgPalette(Engine e, int palette, int first, const uint16_t *colors, int count)
+{
+    for (int i = 0; i < count && first + i < 16; i++)
+        host_platform::counters().bgPalette[int(e)][palette * 16 + first + i] = colors[i];
+}
 
 int uploadImageTiles(Engine screen, const uint8_t *, int count)
 {
@@ -101,7 +139,11 @@ void writeImageTiles(Engine screen, int at, const uint8_t *tiles, int count)
     for (int i = 0; i < count * 64; i++) // kept for tests that look at the pixels
         c.imageTileBytes[size_t(at) * 64 + size_t(i)] = tiles[i];
 }
-void setBgExtPalette(Engine, int, int, const uint16_t *, int) {}
+void setBgExtPalette(Engine e, int palette, int first, const uint16_t *colors, int count)
+{
+    for (int i = 0; i < count && first + i < 256; i++)
+        host_platform::counters().bgExtPalette[int(e)][palette][first + i] = colors[i];
+}
 
 void initAudio(const uint8_t *, uint32_t) { host_platform::counters().audio.push_back("init"); }
 int playEffect(int id, int volume, int rate, bool interruptible)

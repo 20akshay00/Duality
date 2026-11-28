@@ -466,3 +466,30 @@ TEST(runtime_textures_come_from_an_art_folder_and_behave_like_compiled_ones)
     // Gone with their owners.
     CHECK(Texture::find("robot_anim") == nullptr && Texture::find("enemy") == nullptr);
 }
+
+// Palette cycles turn a slot's colours as the clock runs: entry 1 shows entry 2's colour, and so on.
+TEST(palette_cycles_turn_the_uploaded_colours)
+{
+    host_platform::reset();
+    static const uint16_t palette[] = {rgb15(31, 0, 0), rgb15(0, 31, 0), rgb15(0, 0, 31)};
+    static const uint8_t tiles[8 * 8 / 2] = {};
+    static const uint16_t ticks[] = {1};
+    static const uint8_t entries[] = {1, 2, 3};
+    static const PaletteCycle cycles[] = {{entries, 3, 4}};
+    static const TextureData data{SpriteFormat::Bpp4, 8, 8, 3, 1, palette, tiles, ticks, 0, nullptr,
+                                  TextureKind::Sprite, 0, nullptr, cycles, 1};
+    Texture t = Texture::fromData("test/cycling", data);
+    sprite_palettes::animate(0);
+    t.acquire(Engine::Main);
+    const int slot = t.paletteSlot(Engine::Main);
+    const uint16_t *shown = host_platform::counters().spritePalette[0] + slot * 16;
+    CHECK(shown[1] == palette[0] && shown[2] == palette[1] && shown[3] == palette[2]);
+    sprite_palettes::animate(3); // not a step yet
+    CHECK(shown[1] == palette[0]);
+    sprite_palettes::animate(4); // one step: each entry the next one's colour
+    CHECK(shown[1] == palette[1] && shown[2] == palette[2] && shown[3] == palette[0]);
+    sprite_palettes::animate(8);
+    CHECK(shown[1] == palette[2]);
+    t.release(Engine::Main);
+    sprite_palettes::animate(0);
+}

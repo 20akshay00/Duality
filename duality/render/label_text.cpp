@@ -44,6 +44,16 @@ constexpr std::array<uint16_t, 256> EXPAND = makeExpand();
 
 const char *screenName(int s) { return s == 0 ? "top" : "bottom"; }
 
+Color tints[ENGINE_COUNT] = {Color::white(), Color::white()};
+
+// A label palette's two colours, through the screen's tint: entries 2 (Font::EDGE) and 3 (Font::INK).
+void uploadPalette(int s, int slot)
+{
+    const PaletteSlot &p = screens[s].palettes[slot];
+    const uint16_t colors[2] = {tints[s].tint(p.edge.value), tints[s].tint(p.ink.value)};
+    platform::setBgPalette(Engine(s), slot, Font::EDGE, colors, 2);
+}
+
 int acquirePalette(int s, Color ink, Color edge)
 {
     ScreenLabelTiles &st = screens[s];
@@ -61,8 +71,7 @@ int acquirePalette(int s, Color ink, Color edge)
     }
     DL_ASSERT(free >= 0, "labels: more than %d colour pairs on the %s screen", label_text::PALETTES, screenName(s));
     st.palettes[free] = {ink, edge, 1};
-    const uint16_t colors[2] = {edge.value, ink.value}; // entries 2 (Font::EDGE) and 3 (Font::INK)
-    platform::setBgPalette(Engine(s), free, Font::EDGE, colors, 2);
+    uploadPalette(s, free);
     return free;
 }
 
@@ -207,8 +216,6 @@ bool update(const TextBox &box, TileStrip &d, const ScreenLayout &layout, Displa
             d.minX = minX; // keep the measurement: the text didn't change
             d.width = w;
         }
-        releasePalette(s, d.palette);
-        d.palette = int8_t(acquirePalette(s, box.ink, box.edge));
         if (d.capacity < cols * rows)
         {
             if (d.capacity > 0)
@@ -223,6 +230,16 @@ bool update(const TextBox &box, TileStrip &d, const ScreenLayout &layout, Displa
         d.offsetY = int8_t(offsetY);
         d.changed = false;
         drawText(box.text, *font, s, offsetX - d.minX, d);
+    }
+    // The colours are the palette's, not the pixels': a new pair (a tint being tweened) only
+    // changes the palette the cells name.
+    const ScreenLabelTiles &st = screens[s];
+    if (d.palette < 0 || st.palettes[d.palette].ink.value != box.ink.value ||
+        st.palettes[d.palette].edge.value != box.edge.value)
+    {
+        const int8_t old = d.palette;
+        d.palette = int8_t(acquirePalette(s, Color(box.ink.value), Color(box.edge.value)));
+        releasePalette(s, old);
     }
 
     // The strip's cells into the map, clipped at the screen's edges.
@@ -276,6 +293,27 @@ int tilesUsed(Engine screen)
     for (int i = 1; i < BG_TILES; i++)
         n += screens[int(screen)].used[i];
     return n;
+}
+
+void setScreenTint(Engine screen, Color tint)
+{
+    const int s = int(screen);
+    if (tints[s].value == tint.value)
+        return;
+    tints[s] = Color(tint.value);
+    for (int i = 0; i < PALETTES; i++)
+        if (screens[s].palettes[i].users > 0)
+            uploadPalette(s, i);
+}
+
+void relayout(Engine screen)
+{
+    ScreenLabelTiles &st = screens[int(screen)];
+    st.dirtyFirst = 0;
+    st.dirtyEnd = 0;
+    for (int i = 0; i < BG_TILES; i++)
+        if (st.used[i])
+            st.dirtyEnd = i + 1;
 }
 
 int palettesUsed(Engine screen)

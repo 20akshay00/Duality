@@ -244,7 +244,8 @@ $(ROM): $(PROJECT_MK) # the title and icon
 endif
 
 $(DLPROJECT): $(DUALITY)/tools/dlproject/main.cpp $(DUALITY)/duality/tools/project_file.cpp \
-              $(DUALITY)/duality/tools/project_file.h
+              $(DUALITY)/duality/tools/screen_plan_file.cpp $(DUALITY)/duality/platform/screen_plan.cpp \
+              $(DUALITY)/duality/tools/project_file.h $(DUALITY)/duality/tools/screen_plan_file.h
 	@echo "  HOSTLD  [duality] $(notdir $@)"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) -static -o $@ $(filter %.cpp,$^)
@@ -484,7 +485,7 @@ $(PC_START_CPP): FORCE
 	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
 
 $(PC_START_CPP).o: $(PC_START_CPP)
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
 
 # The game's name, as for the DS.
 $(PC_NAME_CPP): FORCE
@@ -493,7 +494,7 @@ $(PC_NAME_CPP): FORCE
 	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
 
 $(PC_NAME_CPP).o: $(PC_NAME_CPP)
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
 
 # The fonts, as for the DS (the PC host reads scene files itself, but fonts are compiled in).
 $(PC_FONTS_CPP): $(DLSCENE) FORCE
@@ -503,7 +504,7 @@ $(PC_FONTS_CPP): $(DLSCENE) FORCE
 
 $(PC_FONTS_CPP).o: $(PC_FONTS_CPP)
 	@echo "  PCCXX   $<"
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
 
 # The art, as for the DS (compiled in; art changes need a rebuild, unlike scenes).
 $(PC_ART_CPP): $(DLSCENE) FORCE
@@ -513,7 +514,7 @@ $(PC_ART_CPP): $(DLSCENE) FORCE
 
 $(PC_ART_CPP).o: $(PC_ART_CPP)
 	@echo "  PCCXX   $<"
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
 
 # The sounds, packed in the PC format (mmutil without -d: what headless Maxmod reads).
 $(PC_SOUND_CPP): $(DLSCENE) FORCE
@@ -524,7 +525,7 @@ $(PC_SOUND_CPP): $(DLSCENE) FORCE
 
 $(PC_SOUND_CPP).o: $(PC_SOUND_CPP)
 	@echo "  PCCXX   $<"
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
 
 # The maps, as for the DS: compiled in (the PC host doesn't reload them yet).
 $(PC_MAPS_CPP): $(DLSCENE) FORCE
@@ -534,7 +535,7 @@ $(PC_MAPS_CPP): $(DLSCENE) FORCE
 
 $(PC_MAPS_CPP).o: $(PC_MAPS_CPP)
 	@echo "  PCCXX   $<"
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
 
 # The input actions, as for the DS.
 $(PC_INPUT_CPP): $(DLSCENE) FORCE
@@ -543,7 +544,7 @@ $(PC_INPUT_CPP): $(DLSCENE) FORCE
 
 $(PC_INPUT_CPP).o: $(PC_INPUT_CPP)
 	@echo "  PCCXX   $<"
-	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -c -o $@ $<
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
 
 # make rebuilds when files change, not when flags do. The flags are written to a file
 # (rewritten only when they differ) that the game's objects depend on, so switching

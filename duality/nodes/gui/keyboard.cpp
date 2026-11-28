@@ -1,5 +1,7 @@
 #include "duality/nodes/gui/keyboard.h"
 
+#include "duality/render/screen_plan_change.h"
+
 #include "duality/audio/audio.h"
 #include "duality/core/assert.h"
 #include "duality/core/input/input.h"
@@ -73,13 +75,8 @@ void Keyboard::engineEnterTree()
     // A Dual scene's keyboard is on its bottom half; a Single scene's, on the scene's engine.
     engine_ = tree() && tree()->singleScreen() ? tree()->engine() : Engine::Sub;
     plan(*layout_, *f, plan_);
-    firstTile_ = platform::uploadImageTiles(engine_, nullptr, plan_.tileCount);
-    draw(*layout_, *f, plan_,
-         [](void *self, int first, const uint8_t *tiles, int count) {
-             Keyboard *k = static_cast<Keyboard *>(self);
-             platform::writeImageTiles(k->engine_, k->firstTile_ + first - 1, tiles, count);
-         },
-         this);
+    font_ = f;
+    uploadTiles();
     for (int h = 0; h < 2; h++)
     {
         palette(backColor, keyColor, textColor, h == 1, palettes_[h]);
@@ -248,8 +245,27 @@ bool Keyboard::engineNavigate(Vector2 direction)
     return true;
 }
 
+// Its picture's tiles into a run of the screen's tile pool (again after a screen plan change
+// emptied it: render/screen_plan_change.h).
+void Keyboard::uploadTiles()
+{
+    generation_ = screen_plan::generation(engine_);
+    firstTile_ = platform::uploadImageTiles(engine_, nullptr, plan_.tileCount);
+    draw(*layout_, *font_, plan_,
+         [](void *self, int first, const uint8_t *tiles, int count) {
+             Keyboard *k = static_cast<Keyboard *>(self);
+             platform::writeImageTiles(k->engine_, k->firstTile_ + first - 1, tiles, count);
+         },
+         this);
+}
+
 void Keyboard::engineProcess()
 {
+    if (firstTile_ > 0 && generation_ != screen_plan::generation(engine_))
+    {
+        uploadTiles(); // the old run went with the old layout
+        rebuild();
+    }
     if (!hasFocus())
         return;
     if (input::pressed("ui_cancel"))

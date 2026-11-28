@@ -95,6 +95,13 @@ public:
     // During another move's or swap's "out", a request is ignored (the first wins).
     void swapScreens(const Transition &transition = {});
 
+    // Lay `screen`'s scene's screens out for another screen plan for a while (`plan`), or its own
+    // again (nullptr): SceneTree::setScreenPlan, on the tree showing that screen (a Dual scene: both).
+    void setScreenPlan(Screen screen, const ScreenPlan *plan, const Transition &transition = {})
+    {
+        tree(screen).setScreenPlan(plan, transition);
+    }
+
     // Load a scene now (the start scene), on its file's screen, or a Single one on `screen`.
     void loadScene(const SceneData &scene);
     void loadScene(const SceneData &scene, Screen screen);

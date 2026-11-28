@@ -1,0 +1,141 @@
+#include "duality/platform/screen_plan.h"
+
+#include "duality/core/hash.h"
+
+ScreenPlan ScreenPlan::standard()
+{
+    ScreenPlan p;
+    p.names[2] = core::hashName("Front");
+    p.names[3] = core::hashName("Back");
+    return p;
+}
+
+int ScreenPlan::layerNamed(uint32_t name) const
+{
+    for (int bg = 0; bg < BG_COUNT; bg++)
+        if (names[bg] == name && (roles[bg] == LayerRole::Image || roles[bg] == LayerRole::Bitmap))
+            return bg;
+    return -1;
+}
+
+int ScreenPlan::layerWith(LayerRole role) const
+{
+    for (int bg = 0; bg < BG_COUNT; bg++)
+        if (roles[bg] == role)
+            return bg;
+    return -1;
+}
+
+// Block 0 (0-16 KB) holds the small things: the debug text's tiles (a font: under 4 KB, at the
+// start), the text layers' maps (2 KB each, from 4 KB), one Image layer's map (8 KB, from 8 KB).
+// Then, in 16 KB blocks: the labels' tiles (two blocks), the bitmaps (four blocks each, from
+// the end), the tile pool (the blocks left at the end, contiguous). A second Image layer's map
+// goes in the first free 8 KB below 64 KB (maps can't be higher).
+VramLayout layoutVram(const ScreenPlan &plan)
+{
+    VramLayout out;
+    bool used[VRAM_BLOCKS] = {};
+    int debugCount = 0, labelCount = 0, imageCount = 0, bitmapCount = 0;
+    for (int bg = 0; bg < BG_COUNT; bg++)
+    {
+        const LayerRole r = plan.roles[bg];
+        const bool text = bg < 2;
+        if ((r == LayerRole::Debug || r == LayerRole::Labels) && !text)
+            return out.problem = "debug text and labels go on BG0 or BG1", out;
+        if ((r == LayerRole::Image || r == LayerRole::Bitmap) && text)
+            return out.problem = "Image and Bitmap layers go on BG2 or BG3 (text layers can't turn)", out;
+        debugCount += r == LayerRole::Debug;
+        labelCount += r == LayerRole::Labels;
+        imageCount += r == LayerRole::Image;
+        bitmapCount += r == LayerRole::Bitmap;
+    }
+    if (debugCount > 1 || labelCount > 1)
+        return out.problem = "at most one debug layer and one labels layer", out;
+    for (int bg = 2; bg < BG_COUNT; bg++)
+        if ((plan.roles[bg] == LayerRole::Image || plan.roles[bg] == LayerRole::Bitmap) && plan.names[bg] == 0)
+            return out.problem = "an Image or Bitmap layer needs a name", out;
+    if (plan.names[2] && plan.names[2] == plan.names[3] && plan.roles[2] != LayerRole::Off &&
+        plan.roles[3] != LayerRole::Off)
+        return out.problem = "two layers with the same name", out;
+
+    // The small things in block 0 (unless there are none: two bitmaps may then take it).
+    used[0] = debugCount + labelCount + imageCount > 0;
+    int nextTextMap = 2; // 4 KB, in 2 KB units
+    for (int bg = 0; bg < 2; bg++)
+        if (plan.roles[bg] == LayerRole::Debug)
+        {
+            out.tileBase[bg] = 0;
+            out.mapBase[bg] = nextTextMap++;
+        }
+    // Labels: two blocks of tiles, from block 1.
+    for (int bg = 0; bg < 2; bg++)
+        if (plan.roles[bg] == LayerRole::Labels)
+        {
+            out.tileBase[bg] = 1;
+            out.mapBase[bg] = nextTextMap++;
+            used[1] = used[2] = true;
+        }
+    // Bitmaps: four blocks each, from the end down.
+    int top = VRAM_BLOCKS;
+    for (int bg = 2; bg < BG_COUNT; bg++)
+        if (plan.roles[bg] == LayerRole::Bitmap)
+        {
+            const int base = top - BITMAP_BLOCKS;
+            for (int b = base; b < top; b++)
+                if (used[b])
+                    return out.problem = bitmapCount > 1
+                                             ? "two bitmaps take all 128 KB: turn BG0 and BG1 off"
+                                             : "a bitmap (64 KB) doesn't fit beside the labels",
+                           out;
+            for (int b = base; b < top; b++)
+                used[b] = true;
+            out.bitmapBase[bg] = base;
+            top = base;
+        }
+    // Image layers' maps: the first in block 0 (8-16 KB); a second in a free 8 KB below 64 KB.
+    bool block0Map = false;
+    int pendingMap = -1;
+    for (int bg = 2; bg < BG_COUNT; bg++)
+        if (plan.roles[bg] == LayerRole::Image)
+        {
+            if (!block0Map)
+            {
+                out.mapBase[bg] = 4;
+                block0Map = true;
+            }
+            else
+                pendingMap = bg;
+        }
+    // The tile pool: the free blocks at the top (below the bitmaps), contiguous, at most 1024 tiles.
+    if (imageCount > 0)
+    {
+        int lo = top;
+        while (lo > 0 && !used[lo - 1] && (top - (lo - 1)) * 256 <= MAX_POOL_TILES)
+            lo--;
+        // The second map needs 8 KB below 64 KB outside the pool: take a free block under it, or the pool's
+        // lowest block when that is below 64 KB and the pool has more than one.
+        if (pendingMap >= 0)
+        {
+            int mapBlock = -1;
+            for (int b = 1; b < 4 && mapBlock < 0; b++)
+                if (!used[b] && (b < lo || b >= top))
+                    mapBlock = b;
+            if (mapBlock < 0 && lo < 4 && top - lo > 1)
+                mapBlock = lo++;
+            if (mapBlock < 0)
+                return out.problem = "no room for a second Image layer's map", out;
+            used[mapBlock] = true;
+            out.mapBase[pendingMap] = mapBlock * 8; // 16 KB block -> 2 KB units
+        }
+        if (lo >= top)
+            return out.problem = "no room for the Image layers' tiles", out;
+        out.poolBase = lo;
+        out.poolTiles = (top - lo) * 256;
+        for (int b = lo; b < top; b++)
+            used[b] = true;
+        for (int bg = 2; bg < BG_COUNT; bg++)
+            if (plan.roles[bg] == LayerRole::Image)
+                out.tileBase[bg] = lo;
+    }
+    return out;
+}

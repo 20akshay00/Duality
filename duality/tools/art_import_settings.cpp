@@ -1,5 +1,6 @@
 #include "duality/tools/art_import_settings.h"
 
+#include "duality/tools/scene_converter.h" // parseColor, colorText
 #include "third_party/nlohmann/json.hpp"
 
 #include <algorithm>
@@ -64,11 +65,67 @@ bool parseImportSettings(const std::string &text, const std::string &path, ArtIm
             if (!known)
                 return error("\"fill\" is LeftToRight, RightToLeft, TopToBottom or BottomToTop");
         }
+        else if (it.key() == "cycles")
+        {
+            const char *shape = "\"cycles\" is a list like [ { \"colors\": [\"#1040a0\", \"#2060c0\"], \"fps\": 8 } ]";
+            if (!it.value().is_array())
+                return error(shape);
+            for (const nlohmann::json &c : it.value())
+            {
+                if (!c.is_object() || !c.contains("colors") || !c["colors"].is_array())
+                    return error(shape);
+                ArtCycle cycle;
+                for (const nlohmann::json &colour : c["colors"])
+                {
+                    Color parsed;
+                    if (!colour.is_string() || !parseColor(colour.get<std::string>(), parsed))
+                        return error("a cycle's colours are written \"#rrggbb\"");
+                    cycle.colors.push_back(uint16_t(parsed.value & 0x7FFF));
+                }
+                if (cycle.colors.size() < 2 || cycle.colors.size() > 255)
+                    return error("a cycle has 2 to 255 colours");
+                for (auto k = c.begin(); k != c.end(); ++k)
+                    if (k.key() != "colors" && k.key() != "fps")
+                        return error("unknown cycle setting \"" + k.key() + "\" (known: colors, fps)");
+                if (c.contains("fps"))
+                {
+                    if (!c["fps"].is_number_integer() || c["fps"].get<int>() < 1 || c["fps"].get<int>() > 60)
+                        return error("a cycle's \"fps\" is a whole number from 1 to 60");
+                    cycle.fps = c["fps"].get<int>();
+                }
+                out.cycles.push_back(cycle);
+            }
+            if (out.cycles.size() > 16)
+                return error("at most 16 cycles per image");
+        }
         else
-            return error("unknown setting \"" + it.key() + "\" (known: progressFrames, fill)");
+            return error("unknown setting \"" + it.key() + "\" (known: progressFrames, fill, cycles)");
     }
     if (j.contains("fill") && out.progressFrames == 0)
         return error("\"fill\" goes with \"progressFrames\"");
+    return true;
+}
+
+bool applyCycles(const ArtImportSettings &settings, const std::string &path, BakedArt &art,
+                 std::vector<std::string> &errors)
+{
+    for (const ArtCycle &c : settings.cycles)
+    {
+        BakedCycle baked;
+        baked.ticks = std::max(1, 60 / c.fps);
+        for (uint16_t colour : c.colors)
+        {
+            const auto at = std::find(art.palette.begin(), art.palette.end(), colour);
+            if (at == art.palette.end())
+            {
+                errors.push_back(path + ": error: the cycle colour " + colorText(Color(colour)) +
+                                 " isn't in the image (its colours are compared at 5 bits a channel)");
+                return false;
+            }
+            baked.entries.push_back(uint8_t(at - art.palette.begin() + 1));
+        }
+        art.cycles.push_back(baked);
+    }
     return true;
 }
 

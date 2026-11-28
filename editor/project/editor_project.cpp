@@ -1,5 +1,6 @@
 #include "editor/project/editor_project.h"
 
+#include "duality/tools/scene_converter.h" // setProjectScreenPlan
 #include "editor/document/utf8_path.h"
 
 #include <algorithm>
@@ -30,6 +31,7 @@ bool EditorProject::open(const std::string &folder, std::string &error)
     while (folder_.size() > 1 && folder_.back() == '/')
         folder_.pop_back();
     settings_ = settings;
+    setProjectScreenPlan(settings.hasScreenPlan ? toScreenPlan(settings.screenPlan) : ScreenPlan::standard());
     rescan();
     return true;
 }
@@ -67,5 +69,6 @@ bool EditorProject::reloadSettings(std::string &error)
         return false;
     }
     settings_ = settings;
+    setProjectScreenPlan(settings.hasScreenPlan ? toScreenPlan(settings.screenPlan) : ScreenPlan::standard());
     return true;
 }

@@ -212,6 +212,11 @@ std::vector<fs::path> watched()
 
 int loadAll(const std::string &dir, const std::string &mapDir)
 {
+    // The scenes' default screen plan: project.json's, in the game folder (the current one).
+    std::vector<std::string> planErrors;
+    if (!loadProjectScreenPlan(".", planErrors))
+        for (const std::string &e : planErrors)
+            std::fprintf(stderr, "%s\n", e.c_str());
     folder = dir;
     mapFolder = mapDir;
     if (!fs::is_directory(dir))

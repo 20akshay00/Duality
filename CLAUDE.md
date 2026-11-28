@@ -82,7 +82,7 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
 - **Art is files under `art/`** (`.aseprite`, `.ase`, `.png`, any subfolder), converted at build
   time; a texture's name is its path there without the extension (`"characters/robot"`).
   Art larger than 64x64 is a background texture, shown by a `Background2D` on an image layer
-  (BG2/BG3). Procedural textures (`Texture::procedural`) are for generated shapes and tests.
+  (BG2/BG3). Per-image options (progress-bar frames, palette `cycles`) are `art/NAME.import.json`. Procedural textures (`Texture::procedural`) are for generated shapes and tests.
   docs/art.html.
 - **Maps are Tiled files under `maps/`** (`.tmj`, tile sets `.tsj` + PNG/Aseprite; JSON, CSV
   layers, fixed size): each map becomes a scene of its name with a `TileMapLayer` per layer
@@ -107,17 +107,28 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   with `audio::play` / `audio::playMusic`, or by an `AudioStreamPlayer` node (`stream`: a sound
   name) for sounds a game controls. Maxmod on both platforms (headless in the PC host);
   `DUALITY_AUDIO_DUMP=file` makes the PC host write what it plays. docs/sound.html.
-- **Screen effects are `screen::` calls** (`render/screen_effects.h`: brightness, dim, mosaic),
-  reset on every scene change; the DS applies them in hardware, the PC host's display emulator with the same
-  formulas. **Translucency is `opacity`** (0..16) on Sprite2D, Background2D and TileMapLayer: alpha blending,
-  one level per screen (the frontmost's). **Slides** are transitions (`Transition::slide`): the renderer
+- **How a whole screen looks is a `ScreenEnvironment` node** (`nodes/2d/screen_environment.h`: brightness,
+  fade, tint over every palette, mosaic, backdrop, echo), one per screen, applied every frame (tweenable);
+  `screen::` calls are engine-internal (`render/screen_effects.h`), reset on every scene change; the DS applies
+  them in hardware, the PC host's display emulator with the same formulas. **Mosaic per node** is
+  `Node2D.mosaic` (inherited; one size per screen for sprites, one for layers: the largest). **Tint and translucency are `modulate`** (Node2D, Godot's: a Color
+  with alpha, inherited; `selfModulate` not): a tint is a tinted copy of the palette (`render/palette_tints.h`,
+  16 slots per kind per screen), the alpha is alpha blending, one level per screen (the frontmost's); sprites at another level become
+  bitmap sprites with their own alpha (`render/bitmap_sprites.h`, 2 bytes a pixel of VRAM). **Slides** are transitions (`Transition::slide`): the renderer
   draws shifted (`ScreenLayout::shiftX / shiftY`), no uploads. docs/transitions.html.
 - **The compositor** (docs/compositor.html): BG2/BG3 are rotation layers (Background2D and TileMapLayer
-  turn and scale); per screen a line table (`LineState`, the registers BG1HOFS..WIN1H) copied by an HBlank
-  DMA when anything varies per line, composed last by `Renderer::composeLines`. Games use `ScreenWindow`
-  (Rect / Ellipse / Sprites with `Sprite2D.asWindow`: what shows inside and outside), `LineEffect` nodes
-  (per-line programs; `WaveEffect`, `PerspectiveEffect` built in) and `EchoEffect` (display capture: trails;
-  main engine only, its sprites in 64 KB). Showcase: `examples/showcase`.
+  turn and scale); per screen a line table (`LineState`, the registers BG1HOFS..BLDY, encoded by
+  `display_state.h`'s functions; 12 or 17 words per line, plus a backdrop per line) copied by an HBlank DMA when
+  anything varies per line, composed last by `Renderer::composeLines`; the PC host reads it back. Games use
+  `ScreenWindow` (Rect / Ellipse / Sprites with `Sprite2D.asWindow`: what shows inside and outside), line effects
+  attached to what they change (`LayerEffect` under a Background2D / TileMapLayer / Label: `WaveEffect`,
+  `PerspectiveEffect`; `ScreenEffect` under a ScreenEnvironment: `GradientEffect`; `RawLineEffect`: every register)
+  and `ScreenEnvironment.echo` (display capture: trails; main engine only, its sprites in 64 KB). Showcase: `examples/showcase`.
+- **The screen plan** (docs/screen-plan.html, `platform/screen_plan.h`): what BG0-BG3 are for per screen
+  (Off / Debug on BG0, Off / Labels on BG1, Off / Image NAME / Bitmap NAME on BG2-BG3), from project.json's
+  `"screenPlan"` or a scene file's own (the converter bakes it into every scene), or `setScreenPlan` mid-scene
+  under a transition (`render/screen_plan_change.h` re-uploads). `layoutVram` places everything in the 128 KB;
+  Background2D / TileMapLayer / Keyboard name their `layer` (`@screenLayer` hint: the editor lists the plan's).
 - **Menus are `Control` / `Button` nodes** (`nodes/gui/`): a Label child for the text, a child named
   `Focus` shown while focused; `HSlider` / `VSlider` (a `Range`) move a child named `Grabber`; `TextureButton` draws its
   states from one texture's frames; `TextureProgressBar` shows the frame for its value (the levels cut

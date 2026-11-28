@@ -39,6 +39,7 @@ private:
     BakedArt art_;                             // owns the pixels, palette, map
     std::vector<uint16_t> frameTicks_;         // TextureData wants uint16_t
     std::vector<TextureAnimation> animations_; // names point into art_.animations
+    std::vector<PaletteCycle> cycles_;         // entries point into art_.cycles
     TextureData data_;
     std::unique_ptr<Texture> texture_;
 };

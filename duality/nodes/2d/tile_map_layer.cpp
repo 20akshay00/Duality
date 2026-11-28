@@ -9,7 +9,6 @@ DL_TYPE(TileMapLayer,
         DL_ACCESSOR(map, map, setMap),
         DL_ACCESSOR(screens, screens, setScreens),
         DL_FIELD(layer),
-        DL_FIELD(opacity),
         DL_FIELD(collisionEnabled),
         DL_FIELD(collisionLayer));
 

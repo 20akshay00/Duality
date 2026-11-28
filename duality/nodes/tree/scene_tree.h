@@ -102,6 +102,14 @@ public:
     // one was loaded.
     bool applySceneChange();
 
+    // Lay this tree's screens out for another screen plan (platform/screen_plan.h), for a while:
+    // `plan`, or the scene's own again (nullptr). Like a scene change, at the end of the frame the
+    // transition's "out" covers the screens (a cut: at the end of this one): everything on them is
+    // uploaded again into the new layout, unseen. The next scene change brings its scene's plan.
+    void setScreenPlan(const ScreenPlan *plan, const Transition &transition = {});
+    // End of the frame (the stage's applyChanges): change the plan, if one is due; true if it did.
+    bool applyPlanChange();
+
     // onPaused() (lid closed) or onResumed() on every node, parents first; the app
     // loop calls it before the GUI pass on the frame the lid changes.
     void notifyLid(bool closed);
@@ -212,6 +220,11 @@ private:
     const SceneData *target_ = nullptr;    // to load once the transition's "out" covers the screen
     Transition pendingTransition_;         // pending_'s: its "in" runs after the load
     TransitionPlayer transition_;
+    // A screen plan change (setScreenPlan): wanted once the transition covers (planTarget_),
+    // due at the end of this frame (planPending_); the plan, or the scene's own.
+    ScreenPlan requestedPlan_;
+    bool useScenePlan_ = false, planTarget_ = false, planPending_ = false;
+    static const ScreenPlan &standardPlan();
 
     struct OwnMemory;                    // a tree on its own: its memory (the heap, once)
     std::unique_ptr<OwnMemory> own_;
