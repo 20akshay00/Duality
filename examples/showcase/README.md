@@ -19,4 +19,10 @@ The backgrounds are made by `python make_art.py` (no packages), built from small
 cells so each fits a screen's 1023 image tiles; the sprites are drawn in code (`source/look.h`).
 The track's shape is in both `make_art.py` and `source/track.h`.
 
+The hub's tune, `sounds/music/hub.ogg`, is made by `python make_sounds.py` (needs ffmpeg): an
+original 25-second piece, two bars of intro and an eight-bar loop. Longer than 10 seconds, it is
+streamed from the ROM's files rather than held in RAM (docs/streaming.html); its
+`hub.import.json` sets the loop point after the intro. It starts in the menu and plays on
+through the vignettes.
+
 Build and run like the other examples: `build`, `run` (melonDS), `run pc`.

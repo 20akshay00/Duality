@@ -5,13 +5,21 @@
 
 #include "look.h"
 
+#include "duality/audio/audio.h"
+
 /// The menu: starts a vignette.
 class Menu : public Node2D
 {
     DL_NODE(Menu, Node2D)
 
 public:
-    void ready() override { setLook(rgb15(2, 1, 6)); }
+    void ready() override
+    {
+        setLook(rgb15(2, 1, 6));
+        // The hub's tune, a recording streamed from the ROM's files (sounds/music/hub.ogg);
+        // coming back from a vignette, it's already playing and goes on.
+        audio::playMusic("music/hub", 30);
+    }
 
     /// Lantern: one cave across both screens, opened with an iris.
     void onLantern() { app::stage().changeScene("lantern", Transition::iris(30)); }
