@@ -127,6 +127,15 @@
 //   relative to the repo root).
 // ---------------------------------------------------------------------------
 const ENTRIES = [
+  { name: "__attribute__((section, long_call, target(\"arm\"))): code in ITCM, as ARM", since: "GCC extension", cat: "Attributes",
+    summary: "section(\".itcm\") puts a function's code in a named section, which the DS's linker script places in ITCM (32 KB of instruction memory beside the ARM9, read without waiting). target(\"arm\") compiles that one function as 32-bit ARM code while the rest is Thumb. long_call makes callers load its address instead of using a branch, which can't reach ITCM from main RAM. duality wraps the three in DL_HOT (empty on the PC) for the few loops that dominate a frame.",
+    code: `#if defined(__NDS__)
+#define DL_HOT __attribute__((section(".itcm"), long_call, target("arm"), noinline))
+#else
+#define DL_HOT
+#endif
+DL_HOT void line(Engine engine, int y, LayerLine &line) const override;`,
+    where: ["duality/core/math/intrinsics.h", "duality/nodes/tree/renderer.h", "duality/nodes/2d/wave_effect.h"] },
   { name: "std::memory_order: acquire and release", since: "C++11", cat: "Memory",
     summary: "An atomic store with memory_order_release makes every write before it visible to whoever later loads that value with memory_order_acquire. That is how one side hands data to another without a lock: fill the slot, then publish a counter (release); the reader loads the counter (acquire) and may then read the slot. memory_order_relaxed only promises the value itself. The music stream's ring is shared this way by the main loop and an interrupt (on the PC, the audio thread); each counter has one writer, so a plain load and store replace read-modify-write operations, which the ARM9 lacks.",
     code: `// main loop: the block is in the slot, then the count says so

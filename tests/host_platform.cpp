@@ -232,6 +232,7 @@ void closeRomFile(int file)
     }
 }
 int frameTimePercent() { return 0; }
+uint32_t vblankCount() { return host_platform::counters().vblanks; }
 uint32_t ticks() { return 0; }
 uint32_t ticksToMicros(uint32_t t) { return t; }
 void present(const DisplayState &) {}

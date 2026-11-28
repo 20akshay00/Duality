@@ -2,6 +2,8 @@
 
 #include "duality/audio/audio.h"
 #include "duality/core/assert.h"
+#include "duality/core/debug.h"
+#include "duality/frame_watch.h"
 #include "duality/core/input/input.h"
 #include "duality/platform/os.h"
 #include "duality/platform/platform.h"
@@ -20,6 +22,28 @@ DisplayState display_;
 uint32_t frames_ = 0;
 int cpuPercent_ = 0;
 FrameTimes frameTimes_;
+FrameWatch watch_;
+bool showTimes_ = false, shownTimes_ = false;
+
+// The overlay (showFrameTimes): rows 0.. of the debug layer.
+constexpr int OVERLAY_ROWS = FRAME_STAGE_COUNT + 4;
+
+void drawFrameTimes(const FrameWatch::Second &s)
+{
+    int row = 0;
+    debug::printAt(row++, 0, "frame (us)  %2d dropped       ", s.dropped);
+    for (int i = 0; i < FRAME_STAGE_COUNT; i++)
+        debug::printAt(row++, 0, " %-12s %6u        ", FRAME_STAGE_NAMES[i], unsigned(s.stageMicros[i]));
+    debug::printAt(row++, 0, " render: img %u spr %u      ", unsigned(s.imageMicros), unsigned(s.spriteMicros));
+    debug::printAt(row++, 0, "         txt %u lin %u      ", unsigned(s.textMicros), unsigned(s.lineMicros));
+    debug::printAt(row++, 0, "slowest %6u               ", unsigned(s.slowestMicros));
+}
+
+void clearFrameTimes()
+{
+    for (int row = 0; row < OVERLAY_ROWS; row++)
+        debug::printAt(row, 0, "                              ");
+}
 
 // Times the stages of one frame: each lap() adds the time since the last lap to
 // the stage that just ran (a stage may run in two parts).
@@ -85,11 +109,23 @@ void start()
 
         cpuPercent_ = platform::frameTimePercent();
         platform::present(display_);
+        const uint32_t vblanks = platform::vblankCount();
         clock.skip();
         stage_.applyChanges(); // end of the frame: scene changes, moves and swaps
         clock.lap(FrameStage::SceneChange);
         frameTimes_ = times;
         frames_++;
+        if (watch_.frame(vblanks, times, renderer_.stats()))
+        {
+            char line[200];
+            if (watch_.describe(line, sizeof line) > 0)
+                debug::log("%s", line);
+            if (showTimes_)
+                drawFrameTimes(watch_.lastSecond());
+        }
+        if (shownTimes_ && !showTimes_)
+            clearFrameTimes();
+        shownTimes_ = showTimes_;
         // The lid closed this frame: every node has had onPaused() and a frame to
         // act on it. Sleep now, between frames, so no save is cut in half.
         if (input::lidJustClosed() && os::sleepOnLid())
@@ -104,6 +140,8 @@ const RenderStats &renderStats() { return renderer_.stats(); }
 Renderer &renderer() { return renderer_; }
 uint32_t frameCount() { return frames_; }
 int cpuPercent() { return cpuPercent_; }
+uint32_t droppedFrames() { return watch_.dropped(); }
+void showFrameTimes(bool on) { showTimes_ = on; }
 const FrameTimes &frameTimes() { return frameTimes_; }
 
 void run(Node &root)

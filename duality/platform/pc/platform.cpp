@@ -508,8 +508,15 @@ void sleepUntilLidOpens()
     h.nextFrame = h.frameStart = SDL_GetTicksNS(); // count frames from now, not from before
 }
 
+namespace {
+uint32_t presents = 0; // the PC host waits for each frame: one VBlank per present
+} // namespace
+
+uint32_t vblankCount() { return presents; }
+
 void present(const DisplayState &state)
 {
+    presents++;
     HostState &h = host();
     for (Engine s : {Engine::Main, Engine::Sub})
     {

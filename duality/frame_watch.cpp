@@ -1,0 +1,110 @@
+#include "duality/frame_watch.h"
+
+#include "duality/nodes/tree/renderer.h"
+#include "duality/platform/platform.h"
+
+#include <cstdio>
+
+namespace {
+
+// "11.3": microseconds as milliseconds with one decimal.
+void millis(char *out, int size, uint32_t micros)
+{
+    std::snprintf(out, size_t(size), "%u.%u", unsigned(micros / 1000), unsigned(micros / 100 % 10));
+}
+
+} // namespace
+
+bool FrameWatch::frame(uint32_t vblanks, const FrameTimes &times, const RenderStats &render)
+{
+    if (!started_)
+    {
+        started_ = true;
+        lastVBlanks_ = secondStart_ = vblanks;
+        return false;
+    }
+    const uint32_t passed = vblanks - lastVBlanks_; // unsigned: wraps correctly
+    lastVBlanks_ = vblanks;
+    if (passed > 1)
+    {
+        droppedNow_ += int(passed - 1);
+        dropped_ += passed - 1;
+    }
+    frames_++;
+    uint32_t total = 0;
+    for (int i = 0; i < FRAME_STAGE_COUNT; i++)
+    {
+        stageTicks_[i] += times.ticks[i];
+        total += times.ticks[i];
+    }
+    imageMicros_ += uint32_t(render.imageMicros);
+    spriteMicros_ += uint32_t(render.spriteMicros);
+    textMicros_ += uint32_t(render.textMicros);
+    lineMicros_ += uint32_t(render.lineMicros);
+    if (total >= slowestTicks_)
+    {
+        slowestTicks_ = total;
+        slowest_ = times;
+        slowestLineMicros_ = uint32_t(render.lineMicros);
+    }
+    if (vblanks - secondStart_ < uint32_t(SECOND))
+        return false;
+
+    // The second is over: averages, converted once.
+    Second s;
+    s.frames = frames_;
+    s.dropped = droppedNow_;
+    const uint32_t n = uint32_t(frames_ > 0 ? frames_ : 1);
+    for (int i = 0; i < FRAME_STAGE_COUNT; i++)
+    {
+        s.stageMicros[i] = platform::ticksToMicros(uint32_t(stageTicks_[i] / n));
+        s.slowestStages[i] = platform::ticksToMicros(slowest_.ticks[i]);
+        s.slowestMicros += s.slowestStages[i];
+    }
+    s.imageMicros = imageMicros_ / n;
+    s.spriteMicros = spriteMicros_ / n;
+    s.textMicros = textMicros_ / n;
+    s.lineMicros = lineMicros_ / n;
+    s.slowestLineMicros = slowestLineMicros_;
+    last_ = s;
+
+    secondStart_ = vblanks;
+    for (uint64_t &t : stageTicks_)
+        t = 0;
+    imageMicros_ = spriteMicros_ = textMicros_ = lineMicros_ = 0;
+    slowestTicks_ = 0;
+    slowest_ = {};
+    slowestLineMicros_ = 0;
+    frames_ = droppedNow_ = 0;
+    return true;
+}
+
+int FrameWatch::describe(char *out, int size) const
+{
+    const Second &s = last_;
+    if (s.dropped == 0 || size <= 0)
+        return 0;
+    char ms[16];
+    millis(ms, sizeof ms, s.slowestMicros);
+    int n = std::snprintf(out, size_t(size), "frames dropped: %d in the last second; slowest frame %s ms:", s.dropped, ms);
+    // Its three longest stages.
+    bool used[FRAME_STAGE_COUNT] = {};
+    for (int k = 0; k < 3 && n < size; k++)
+    {
+        int best = -1;
+        for (int i = 0; i < FRAME_STAGE_COUNT; i++)
+            if (!used[i] && (best < 0 || s.slowestStages[i] > s.slowestStages[best]))
+                best = i;
+        if (best < 0 || s.slowestStages[best] < 100) // under 0.1 ms: not worth naming
+            break;
+        used[best] = true;
+        millis(ms, sizeof ms, s.slowestStages[best]);
+        n += std::snprintf(out + n, size_t(size - n), "%s %s %s", k ? "," : "", FRAME_STAGE_NAMES[best], ms);
+        if (best == int(FrameStage::Render) && s.slowestLineMicros >= 100 && n < size)
+        {
+            millis(ms, sizeof ms, s.slowestLineMicros);
+            n += std::snprintf(out + n, size_t(size - n), " (lines %s)", ms);
+        }
+    }
+    return n < size ? n : size - 1;
+}

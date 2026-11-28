@@ -59,4 +59,13 @@ uint32_t frameCount(); // frames since run() started
 int cpuPercent();      // share of the last frame spent before presenting
 const FrameTimes &frameTimes(); // the last complete frame's stages
 
+// Frames dropped since run() started: frames whose work took longer than 1/60 s, so the screen
+// showed the last picture again (frame_watch.h). On the DS, every second with drops also writes
+// a log line saying which stages took the time. The PC host doesn't drop frames.
+uint32_t droppedFrames();
+// On the debug text layer (the bottom screen), once a second: each stage's average time, the
+// renderer's parts, the slowest frame and the drops. For finding where a frame's time goes on the
+// console itself; off by default.
+void showFrameTimes(bool on);
+
 } // namespace app

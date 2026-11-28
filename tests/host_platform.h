@@ -44,6 +44,7 @@ struct Counters
     // The ROM's files (openRomFile), by path; and how many are open.
     std::map<std::string, std::vector<uint8_t>> romFiles;
     int romFilesOpen = 0;
+    uint32_t vblanks = 0; // vblankCount
 };
 
 Counters &counters();

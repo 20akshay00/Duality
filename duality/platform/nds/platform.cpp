@@ -294,6 +294,7 @@ StagedLines staged[2][ENGINE_COUNT];
 volatile int publishedSet = 0; // the set the next VBlank arms (present hands it over)
 volatile int armedSet = 0;     // the set the DMAs read this frame
 volatile int backdropScreen = -1; // the screen that has the backdrop DMA this frame, or -1
+volatile uint32_t vblanks = 0;    // VBlanks since start (vblankCount)
 
 void prepareLines(int set, Engine screen, const ScreenState &state)
 {
@@ -333,6 +334,7 @@ void writeLine0(Engine screen, const StagedLines &st)
 // The VBlank interrupt (installed by init).
 void vblankLines()
 {
+    vblanks = vblanks + 1; // (one writer: no read-modify-write on volatile, deprecated in C++20)
     const int set = publishedSet;
     armedSet = set;
     dmaStopSafe(BACKDROP_DMA);
@@ -697,6 +699,8 @@ void setBgExtPalette(Engine screen, int palette, int first, const uint16_t *colo
 uint32_t ticks() { return cpuGetTiming(); } // timers 2+3 cascaded, at the bus clock (init)
 
 uint32_t ticksToMicros(uint32_t t) { return uint32_t(uint64_t(t) * 1000000u / BUS_CLOCK); }
+
+uint32_t vblankCount() { return vblanks; }
 
 int frameTimePercent()
 {

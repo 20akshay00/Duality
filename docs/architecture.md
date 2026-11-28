@@ -2143,8 +2143,22 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   `present` stages the tables before waiting (`prepareLines`, two sets in turn, never the one being read) and
   the VBlank interrupt (`vblankLines`) arms the newest each frame: a missed frame repeats the last tables. This
   also ended a race: a 17-word table was read by the DMA while the renderer rewrote it. Seen on a DS-speed
-  CPU (melonDS, DeSmuME), not on a DSi at 134 MHz. Still to look at: frames the showcase menu drops at 67 MHz
-  with music.
+  CPU (melonDS, DeSmuME), not on a DSi at 134 MHz.
+- **Dropped frames are reported** (`duality/frame_watch.h`): the VBlank interrupt counts frames
+  (`platform::vblankCount()`); two or more between presents is a drop. `app::droppedFrames()`; on the DS, every
+  second with drops writes a log line naming the slowest frame's longest stages; `app::showFrameTimes(true)`
+  shows each stage's average, render's parts (img, spr, txt, lin) and the slowest frame on the debug layer. The
+  PC host never drops (its timings aren't the DS's; the monitor says so). Decided: always on (a few
+  instructions a frame; silent unless frames drop).
+- **The frame was too slow, and it was the line tables.** Measured on the DS (melonDS, the showcase menu with
+  music): render 11.6 ms of a 16.7 ms frame, 10.0 ms of it composing the line tables; 2 to 5 frames dropped a
+  second. Fixes, measured: line 0 encoded once and copied (was: every register encoded on every line);
+  `LayerEffect::beginLines()`, once a frame before the 192 `line()` calls, for what lines share (the
+  perspective's sine, cosine, clamps, fog scale and its parent's `repeat`; the wave's step: no division per
+  line); the 12-or-17-word check as whole words inline (`memcmp` went byte by byte); `DL_HOT` (ITCM, ARM code)
+  on the line loops, the two effects' `line()` and the music decoder (its cost hid in every stage: it runs in an
+  interrupt). Result: render 4.7 ms (lines 3.1), slowest frame 6.7 ms, none dropped. Tried and reverted:
+  building each line once in a local (one pass, for the 4 KB data cache): 0.9 ms slower.
 
 ## Rules that keep a 3DS port possible
 
@@ -2236,7 +2250,7 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
 | Network | Local wireless, DS to DS, up to 16 players (DSWiFi) | No | Later, its own phase (a big design: lockstep or host-authoritative) |
 | Network | Internet Wi-Fi (DSi: WPA2), TLS (Mbed TLS, libcurl) | No | Not planned (leaderboards at most) |
 | Camera | DSi cameras (`cameraInit`, 640x480, YUV) | No | Later, DSi only (TODO below) |
-| Speed | ITCM / DTCM placement, ARM instead of Thumb for hot code (`ITCM_FUNC`, `ARM_CODE`), `cpuStartTiming` | No | Engine-internal when profiling asks: the renderer's and label drawing's loops |
+| Speed | ITCM / DTCM placement, ARM instead of Thumb for hot code (`ITCM_FUNC`, `ARM_CODE`), `cpuStartTiming` | Built 2026-11-29: `DL_HOT` (core/math/intrinsics.h) puts the line tables' loops, the built-in line effects and the music decoder in ITCM as ARM code | Label drawing's loops, if profiling asks |
 | Debug | `fprintf(stderr)` to melonDS / no$gba (`consoleDebugInit`) | 11: `debug::log` | Built |
 
 ### TODO: not yet designed

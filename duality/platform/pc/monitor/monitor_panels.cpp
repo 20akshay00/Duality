@@ -760,7 +760,8 @@ void timing(const MonitorPanelInput &in)
 {
     note("How long each stage of a frame takes on this PC, in microseconds, over the last 4 seconds. Use it to see "
          "which stage grows. It doesn't say whether the DS keeps 60 frames a second: the DS is much slower, and "
-         "differently so; check that in melonDS.");
+         "differently so. On the DS (melonDS), dropped frames are logged once a second with the stages that took "
+         "the time, and app::showFrameTimes(true) shows the DS's own timings on the bottom screen.");
     const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp;
     if (!ImGui::BeginTable("stages", 5, flags))
         return;

@@ -42,6 +42,10 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   VRAM in static or main-RAM buffers (`copyToVram` falls back to a CPU copy). Never write VRAM 8
   bits at a time.
 - **No heap allocation during gameplay**; bump allocators and pools, with clear panics when full.
+- **Measure on the DS, not the PC.** The PC host's timings say nothing about 67 MHz: melonDS (DS mode) logs
+  dropped frames, and `app::showFrameTimes(true)` shows the DS's own stage times (`duality/frame_watch.h`).
+  Code run per line or per sample (192 lines x 2 screens a frame) is `DL_HOT` (ITCM, ARM code) and does its
+  per-frame work once (`LayerEffect::beginLines`). A hybrid game is timed in DS mode: a DSi runs it at twice the speed.
 - **All gameplay maths in fixed point** (`fx12`), never `float`: it's fast on the DS and makes PC
   tests bit-exact predictions of DS behaviour.
 - **The PC host and the tests compile with UBSan (trap mode)**: undefined behaviour (signed overflow,

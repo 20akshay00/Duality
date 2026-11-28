@@ -115,6 +115,7 @@ bool seekRomFile(int, uint32_t) { return false; }
 void closeRomFile(int) {}
 
 int frameTimePercent() { return 0; }
+uint32_t vblankCount() { return 0; }
 uint32_t ticks()
 {
     using namespace std::chrono;

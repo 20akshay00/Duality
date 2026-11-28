@@ -1,0 +1,56 @@
+// FrameWatch (duality/frame_watch.h): dropped frames counted from the VBlanks between
+// presents, a log line only for seconds with drops, naming the slowest frame's stages.
+
+#include "duality/frame_watch.h"
+#include "tests/check.h"
+
+#include <cstring>
+#include <string>
+
+namespace {
+
+// A frame whose stages took these ticks (the test platform's ticksToMicros is the identity).
+FrameTimes timesOf(uint32_t render, uint32_t process = 100, uint32_t audio = 50)
+{
+    FrameTimes t;
+    t.ticks[int(FrameStage::Render)] = render;
+    t.ticks[int(FrameStage::Process)] = process;
+    t.ticks[int(FrameStage::Audio)] = audio;
+    return t;
+}
+
+} // namespace
+
+TEST(frame_watch_counts_dropped_frames_and_reports_once_a_second)
+{
+    FrameWatch w;
+    RenderStats render;
+    uint32_t vblanks = 1000;
+    CHECK(!w.frame(vblanks, timesOf(5000), render)); // the first frame only starts the count
+    int seconds = 0;
+    for (int i = 1; i <= 59; i++) // a second of frames on time
+        seconds += w.frame(++vblanks, timesOf(5000), render);
+    CHECK(seconds == 0 && w.dropped() == 0);
+    CHECK(w.frame(++vblanks, timesOf(5000), render)); // 60 VBlanks: the second ends
+    CHECK(w.lastSecond().frames == 60 && w.lastSecond().dropped == 0);
+    CHECK(w.lastSecond().stageMicros[int(FrameStage::Render)] == 5000);
+    char line[200];
+    CHECK(w.describe(line, sizeof line) == 0); // nothing dropped: nothing to say
+
+    // A second with two slow frames, each taking two VBlanks.
+    render.lineMicros = 9900;
+    for (int i = 0; i < 2; i++)
+    {
+        vblanks += 2;
+        w.frame(vblanks, timesOf(11300, 200, 250), render);
+    }
+    render.lineMicros = 0;
+    bool ended = false;
+    while (!ended)
+        ended = w.frame(++vblanks, timesOf(5000), render);
+    CHECK(w.dropped() == 2 && w.lastSecond().dropped == 2 && w.lastSecond().frames == 58);
+    CHECK(w.lastSecond().slowestMicros == 11750 && w.lastSecond().slowestLineMicros == 9900);
+    CHECK(w.describe(line, sizeof line) > 0);
+    CHECK(std::string(line) ==
+          "frames dropped: 2 in the last second; slowest frame 11.7 ms: render 11.3 (lines 9.9), audio 0.2, process 0.2");
+}

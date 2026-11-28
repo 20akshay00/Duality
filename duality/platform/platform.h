@@ -114,6 +114,9 @@ void closeRomFile(int file);
 
 // How much of the current frame has elapsed, in percent. Meaningful below 100.
 int frameTimePercent();
+// VBlanks since start (the DS: counted by its VBlank interrupt; the PC host: one per present,
+// so it never drops a frame). Two or more between presents: a frame was dropped (frame_watch.h).
+uint32_t vblankCount();
 
 // A free-running high-resolution clock, for measuring how long code takes:
 //     uint32_t t0 = platform::ticks();  ...  uint32_t us = platform::ticksToMicros(platform::ticks() - t0);

@@ -1,0 +1,62 @@
+// FrameWatch: dropped frames and where frame time goes, measured on the console itself
+// (docs/architecture.md, phase 16). The engine feeds it every frame (app.cpp); it never
+// changes how the game runs.
+//
+// A frame is dropped when the work between two presents took longer than one display frame
+// (1/60 s): the platform counts VBlanks, and two or more between presents means the screen
+// showed the last picture again. The PC host's own timings say nothing about this (the PC is
+// many times faster than a DS), so the DS reports it itself:
+//
+//   - every second with drops, a line in the log (melonDS's terminal, the editor's Output):
+//       frames dropped: 3 in the last second; slowest frame 32.4 ms: render 11.3 (lines 9.9), audio 0.2
+//   - app::showFrameTimes(true): the second's averages on the debug text layer.
+//
+// Stage times are kept in ticks and converted once a second (a conversion is a 64-bit division
+// on the DS).
+
+#pragma once
+
+#include "duality/app.h"
+
+#include <cstdint>
+
+class FrameWatch
+{
+public:
+    static constexpr int SECOND = 60; // VBlanks one report covers
+
+    // One second's figures, in microseconds.
+    struct Second
+    {
+        uint32_t stageMicros[FRAME_STAGE_COUNT] = {}; // per frame, on average
+        uint32_t imageMicros = 0, spriteMicros = 0, textMicros = 0, lineMicros = 0; // render's parts, on average
+        uint32_t slowestStages[FRAME_STAGE_COUNT] = {}; // the slowest frame's stages
+        uint32_t slowestLineMicros = 0;                 // and its line tables
+        uint32_t slowestMicros = 0;                     // its stages added up
+        int frames = 0;                                 // frames presented
+        int dropped = 0;                                // VBlanks that showed an old picture
+    };
+
+    // After each frame: the platform's VBlank count after present, the frame's stages (ticks)
+    // and the renderer's figures. True when a second has ended: lastSecond() is new.
+    bool frame(uint32_t vblanks, const FrameTimes &times, const RenderStats &render);
+
+    uint32_t dropped() const { return dropped_; } // since the first frame
+    const Second &lastSecond() const { return last_; }
+
+    // The last second as one log line, if it dropped frames (else 0 and nothing written).
+    int describe(char *out, int size) const;
+
+private:
+    bool started_ = false;
+    uint32_t lastVBlanks_ = 0, secondStart_ = 0;
+    uint32_t dropped_ = 0;
+    // The second so far: raw sums (ticks for stages, microseconds for render's parts).
+    uint64_t stageTicks_[FRAME_STAGE_COUNT] = {};
+    uint32_t imageMicros_ = 0, spriteMicros_ = 0, textMicros_ = 0, lineMicros_ = 0;
+    uint32_t slowestTicks_ = 0;
+    FrameTimes slowest_;
+    uint32_t slowestLineMicros_ = 0;
+    int frames_ = 0, droppedNow_ = 0;
+    Second last_;
+};
