@@ -16,6 +16,7 @@
 #include "editor/project/file_operations.h"
 #include "editor/app/recycle_bin.h"
 #include "editor/app/side_by_side.h"
+#include "editor/app/editor_executable.h"
 #include "editor/project/scene_warnings.h"
 #include "editor/document/node_values.h"
 #include "editor/project/script_template.h"
@@ -380,7 +381,7 @@ void EditorApp::registerCommands()
                        settings_.save();
                    },
                    {}});
-    commands_.add({"play.onDs", "Play in melonDS", ImGuiKey_None, false,
+    commands_.add({"play.onDs", "Play in the emulator", ImGuiKey_None, false,
                    [this] {
                        settings_.setPlayOnDs(true);
                        settings_.save();
@@ -424,7 +425,7 @@ void EditorApp::openProject(const std::string &folder)
     settings_.save();
     log_.info("Opened " + project_.settings().title + " (" + project_.folder() + ")");
     loadAssets();
-    registry_.watch(project_.folder());
+    registry_.watch(project_.folder(), editorBuiltAt());
     watcher_.watch(project_.folder());
     if (!project_.settings().startScene.empty())
         openScene(project_.settings().startScene);
@@ -466,7 +467,9 @@ void EditorApp::pollRegistry()
     case RegistryRefresh::Event::None:
         break;
     case RegistryRefresh::Event::Started:
-        log_.info("Source changed: updating the game's types (" + RegistryRefresh::command() + ")");
+        log_.info(std::string(registry_.startedForEngine() ? "The engine is newer than the game's list of types"
+                                                           : "Source changed") +
+                  ": updating the game's types (" + RegistryRefresh::command() + ")");
         break;
     case RegistryRefresh::Event::Succeeded:
         problemsPanel_.set("Types", parseBuildProblems(output));
@@ -1075,7 +1078,7 @@ void EditorApp::pollDialogs()
     {
         settings_.setEmulatorPath(*emulator);
         settings_.save();
-        log_.info("Play in melonDS uses " + *emulator);
+        log_.info("Play in the emulator uses " + *emulator);
     }
 }
 
@@ -1284,9 +1287,10 @@ void EditorApp::drawPlayButtons()
     const ImGuiStyle &style = ImGui::GetStyle();
     const GameRunner::State state = runner_.state();
     const bool busy = state != GameRunner::State::Idle || pendingPlay_.has_value();
-    const char *targetName = settings_.playOnDs() ? "melonDS" : "PC host";
+    const char *targetName = settings_.playOnDs() ? "Emulator" : "PC host";
     const float arrow = std::round(ImGui::GetFontSize() * 0.45f); // a small chevron, not a square button
-    const float comboWidth = ImGui::CalcTextSize("PC host").x + arrow + style.FramePadding.x * 3;
+    const float comboWidth = std::max(ImGui::CalcTextSize("PC host").x, ImGui::CalcTextSize("Emulator").x) + arrow +
+                             style.FramePadding.x * 3;
     const float width = 3 * (s + style.ItemSpacing.x) + comboWidth;
     ImGui::SetCursorPosX(std::round((ImGui::GetWindowWidth() - width) / 2));
 
@@ -1332,12 +1336,12 @@ void EditorApp::drawPlayButtons()
         ImGui::SetNextWindowPos({at.x, at.y + h});
     }
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-        editor_tooltip::text("Where Play runs the game.\nmelonDS: %s", emulatorPath().c_str());
+        editor_tooltip::text("Where Play runs the game.\nEmulator: %s", emulatorPath().c_str());
     if (ImGui::BeginPopup("##target"))
     {
         if (ImGui::Selectable("PC host", !settings_.playOnDs()))
             commands_.run("play.onPc");
-        if (ImGui::Selectable("melonDS", settings_.playOnDs()))
+        if (ImGui::Selectable("Emulator", settings_.playOnDs()))
             commands_.run("play.onDs");
         ImGui::Separator();
         if (ImGui::Selectable("Emulator path..."))

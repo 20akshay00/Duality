@@ -270,7 +270,7 @@ void GameRunner::work(PlayRequest r)
 #endif
     }
     state_ = State::Running;
-    addLine(LogLevel::Info, std::string("Play: running ") + (pc ? "on the PC host" : "in melonDS") +
+    addLine(LogLevel::Info, std::string("Play: running ") + (pc ? "on the PC host" : "in the emulator") +
                                 (r.scene.empty() ? "" : ", scene " + r.scene));
     const int code = run(game, r.projectFolder);
     if (stopping_)
