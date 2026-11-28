@@ -17,11 +17,16 @@ int TextureProgressBar::shownFrame() const
     return frame < 0 ? 0 : (frame > last ? int(last) : frame);
 }
 
+void TextureProgressBar::setTexture(Texture *texture)
+{
+    image_.setTexture(texture, isInsideTree(), name());
+    if (texture && size == Vector2{0, 0})
+        size = {texture->width(), texture->height()}; // its box (a container's, the editor's): the image
+}
+
 void TextureProgressBar::engineEnterTree()
 {
     Range::engineEnterTree();
-    if (texture() && size == Vector2{0, 0})
-        size = {texture()->width(), texture()->height()}; // its box (the editor's): the image
     image_.acquire(name());
 }
 

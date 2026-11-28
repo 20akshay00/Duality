@@ -28,7 +28,7 @@ class TextureProgressBar : public Range
 public:
     /// The levels: a texture whose frames go from empty (0) to full (the last), by name (art/).
     Texture *texture() const { return image_.texture(); }
-    void setTexture(Texture *texture) { image_.setTexture(texture, isInsideTree(), name()); }
+    void setTexture(Texture *texture);
     /// Which screens may show it. Its texture is uploaded to each.
     Screens screens() const { return image_.screens(); }
     void setScreens(Screens screens) { image_.setScreens(screens, isInsideTree(), name()); }

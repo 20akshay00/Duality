@@ -26,7 +26,7 @@ public:
     /// The image: one texture whose frames are the states, by name (art/). It must have a hardware
     /// sprite size (8 to 64 pixels a side).
     Texture *texture() const { return image_.texture(); }
-    void setTexture(Texture *texture) { image_.setTexture(texture, isInsideTree(), name()); }
+    void setTexture(Texture *texture);
     /// Which screens may show it (the stylus is on the bottom one). Its texture is uploaded to each.
     Screens screens() const { return image_.screens(); }
     void setScreens(Screens screens) { image_.setScreens(screens, isInsideTree(), name()); }

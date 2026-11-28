@@ -1439,8 +1439,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   `focusEntered`, `focusExited`, `touched`. One focus in the tree; `ui_up/down/left/right`
   move to the nearest control in that direction; a tap focuses the topmost control under the
   stylus. Separate from `Area2D` (a topmost-wins point test, not overlap pairs); screen space
-  once a camera exists. A child named `Focus` shows only while focused. No anchors, containers
-  or themes.
+  once a camera exists. A child named `Focus` shows only while focused. No anchors
+  or themes (containers came later, below).
 - **`Button : Control`:** `disabled`, `focusSound`, `pressSound`, signal `pressed`
   (`ui_accept`, or lifting the stylus inside the tapped box).
 - **`Range : Control`, `Slider : Range`, `HSlider`, `VSlider` (2026-11-28, Godot's):** Range
@@ -1467,7 +1467,16 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   docs/art.html, section 11). It draws through the renderer like TextureButton; the texture
   upload both share is `nodes/2d/sprite_texture` (Sprite2D keeps its own). Tested, also
   end to end through dlscene.
-  Planned next: HBoxContainer / VBoxContainer (layout when a child changes, nothing per frame).
+- **`BoxContainer : Control`, `HBoxContainer`, `VBoxContainer` (2026-11-28, Godot's):** lay
+  out their visible child Controls in tree order, each by its `size`, `separation` pixels
+  apart, centred across; along the box, centred on the container when it has no size, else
+  at `alignment` (Begin, Center, End). Other children stay put. Layout runs in `propagate()`
+  when marked (entering the tree, a child added or removed through the new
+  `Node::engineChildrenChanged` hook, or `queueSort()` after code changes a child's size or
+  visibility), so it costs a flag check per frame and the editor's preview lays out the same.
+  No size flags or expanding children yet. TextureButton and TextureProgressBar now take
+  their size from the texture when it is set, so a container sees it. Tested.
+  Anchors and themes are still out.
 - **Input actions:** built-in `ui_accept` (A, Start), `ui_cancel` (B), `ui_up/down/left/right`;
   a game's own from an optional `input.json` (`{"jump": ["A", "Up"]}`), compiled in by dlscene;
   `input::pressed("jump")` (names hashed at compile time), `input::bind` to remap in RAM. Touch

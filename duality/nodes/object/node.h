@@ -171,6 +171,8 @@ protected:
     virtual void engineEnterTree() {}
     virtual void engineExitTree() {}
     virtual void engineProcess() {}
+    // A child was added or removed (a container lays them out again).
+    virtual void engineChildrenChanged() {}
 
 private:
     friend class SceneTree;  // the tree may call enterTree/exitTree/propagate

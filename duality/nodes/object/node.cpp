@@ -116,6 +116,7 @@ void Node::addChild(Node &child)
         child.propagateTree(passedToChildren()); // global transforms before onEnterTree / ready
         child.enterTree(*tree_);
     }
+    engineChildrenChanged();
 }
 
 void Node::removeChild(Node &child)
@@ -139,6 +140,7 @@ void Node::removeChild(Node &child)
     child.parent_ = nullptr;
     child.prevSibling_ = nullptr;
     child.nextSibling_ = nullptr;
+    engineChildrenChanged();
 }
 
 void Node::removeFromParent()

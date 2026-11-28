@@ -22,11 +22,16 @@ int TextureButton::shownFrame() const
     return texture() && f >= 0 && f < texture()->frameCount() ? f : 0;
 }
 
+void TextureButton::setTexture(Texture *texture)
+{
+    image_.setTexture(texture, isInsideTree(), name());
+    if (texture && size == Vector2{0, 0})
+        size = {texture->width(), texture->height()}; // the box: the image
+}
+
 void TextureButton::engineEnterTree()
 {
     Button::engineEnterTree();
-    if (texture() && size == Vector2{0, 0})
-        size = {texture()->width(), texture()->height()}; // the box: the image
     image_.acquire(name());
 }
 
