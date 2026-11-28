@@ -39,4 +39,6 @@ private:
     void commit(SceneDocument &doc, const std::string &property, const OrderedJson &value);
 
     PropertyEditor editor_;
+    const TypeCatalog *catalog_ = nullptr; // this frame's, for commit()
+    SceneTextSource sources_;
 };

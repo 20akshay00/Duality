@@ -28,6 +28,14 @@ public:
     void collect(int v) { collected += v; }
 };
 
+class GoldPickup : public Pickup
+{
+    DL_NODE(GoldPickup, Pickup)
+
+public:
+    int shineSpeed = 2;
+};
+
 class Counter : public Node2D
 {
     DL_NODE(Counter, Node2D)
@@ -79,6 +87,7 @@ ConvertResult convert(const char *json)
 } // namespace
 
 DL_TYPE(Pickup, DL_FIELD(value), DL_FIELD(shine), DL_SIGNAL(taken), DL_METHOD(collect));
+DL_TYPE(GoldPickup, DL_FIELD(shineSpeed));
 DL_TYPE(Counter, DL_METHOD(add));
 
 TEST(instance_copies_the_scene_with_props_overrides_and_connections)
@@ -135,6 +144,25 @@ TEST(instance_as_the_root_extends_the_scene)
     CHECK(gold->getNode<Node2D>("glow/sparkle") != nullptr);
 }
 
+TEST(instance_with_a_type_of_its_own)
+{
+    // A script on an instance: a type derived from the scene root's, with the scene's
+    // values, nodes and connections, and properties of its own.
+    ConvertResult r = convert(R"({ "nodes": [ { "name": "r", "type": "Node2D" },
+        { "name": "gold", "instance": "pickup", "type": "GoldPickup", "parent": ".",
+          "props": { "shineSpeed": 5 } } ] })");
+    for (const std::string &e : r.errors)
+        test::fail(__FILE__, __LINE__, "unexpected: " + e);
+    SceneData data{"r", r.bytes.data(), uint32_t(r.bytes.size())};
+    SceneTree tree;
+    tree.loadScene(data);
+    GoldPickup *gold = tree.root()->getNode<GoldPickup>("gold");
+    CHECK(gold && gold->value == 5 && gold->shineSpeed == 5);
+    CHECK(gold->getNode<Node2D>("glow/shine") != nullptr);
+    gold->taken.emit(2);
+    CHECK(gold->collected == 2);
+}
+
 TEST(instance_errors)
 {
     CHECK(hasError(convert(R"({ "nodes": [ { "name": "r", "type": "Node2D" },
@@ -144,8 +172,8 @@ TEST(instance_errors)
         { "name": "x", "instance": "loop_a", "parent": "." } ] })"),
                    "scene 'loop_a' would contain itself (loop_a -> loop_b -> loop_a)"));
     CHECK(hasError(convert(R"({ "nodes": [ { "name": "r", "type": "Node2D" },
-        { "name": "x", "instance": "pickup", "type": "Node2D", "parent": "." } ] })"),
-                   "x: an instance has no \"type\""));
+        { "name": "x", "instance": "pickup", "type": "Counter", "parent": "." } ] })"),
+                   "x: type 'Counter' doesn't derive from Pickup, the root type of scene 'pickup'"));
     CHECK(hasError(convert(R"({ "nodes": [ { "name": "r", "type": "Node2D" },
         { "name": "x", "instance": "pickup", "parent": ".", "overrides": { "glo": { "visible": false } } } ] })"),
                    "overrides: scene 'pickup' has no node 'glo' (did you mean 'glow'?)"));

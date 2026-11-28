@@ -1,5 +1,7 @@
 #include "editor/document/scene_document.h"
 
+#include <algorithm>
+
 #include "editor/document/scene_paths.h"
 #include "editor/document/utf8_path.h"
 
@@ -96,6 +98,44 @@ void SceneDocument::keepSelectionValid()
 {
     if (selected >= nodeCount())
         select(nodeCount() > 0 ? 0 : -1);
+    if (nodeCount() != countAtSelection_)
+        alsoSelected.clear();
+    countAtSelection_ = nodeCount();
+}
+
+std::vector<int> SceneDocument::selection() const
+{
+    std::vector<int> out;
+    if (selected >= 0 && selected < nodeCount() && selectedInner.empty())
+        out.push_back(selected);
+    for (int n : alsoSelected)
+        if (n >= 0 && n < nodeCount() && std::find(out.begin(), out.end(), n) == out.end())
+            out.push_back(n);
+    return out;
+}
+
+bool SceneDocument::isSelected(int node) const
+{
+    return (node == selected && selectedInner.empty()) ||
+           std::find(alsoSelected.begin(), alsoSelected.end(), node) != alsoSelected.end();
+}
+
+void SceneDocument::toggleSelected(int node)
+{
+    std::vector<int> now = selection();
+    auto at = std::find(now.begin(), now.end(), node);
+    if (at != now.end())
+        now.erase(at);
+    else
+        now.insert(now.begin(), node);
+    selectMany(now);
+}
+
+void SceneDocument::selectMany(const std::vector<int> &nodes)
+{
+    select(nodes.empty() ? -1 : nodes[0]);
+    alsoSelected.assign(nodes.size() > 1 ? nodes.begin() + 1 : nodes.end(), nodes.end());
+    countAtSelection_ = nodeCount();
 }
 
 bool SceneDocument::undo()

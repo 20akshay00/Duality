@@ -571,13 +571,15 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     - The Docs panel shows a type's own members on its page (its bases' are on theirs, one click
       away), and has no search across members yet; Ctrl+P doesn't jump to a type.
     - The Source tab is read-only (Copy takes the text); there is no find in it yet.
+    - With several nodes selected, the inspector shows the main one's values (Godot shows the
+      shared properties, blank where they differ); rotate and scale handles, gizmos, Save branch,
+      Change type and Attach script act on the main one only. A box selects images and labels,
+      not shapes without a sprite (bodies), nor nodes inside a closed instance.
     - At UI scales whose display scale isn't whole (125 % on a 175 % display), icons are drawn
       at the nearest whole pixel multiple, so they are a little small or large next to the text.
   - *Not built yet (editor-plan.md lists them as v1):*
     - Play on hardware (DSi over Wi-Fi), the rest of step 3h;
-    - change a node's type by hand (Attach script changes it to the new class);
     - placing the editor and VS Code side by side;
-    - multi-select and box select;
     - rulers and click-cycling on the canvas;
     - dragging a scene or texture from an Assets panel (there is no Assets panel yet);
     - the remaining gizmos: Label and Control resize handles, Camera2D limit handles (limits are
@@ -598,6 +600,20 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     (`editor/project/file_operations`, tested): Texture, Sound, Font, Scene and TileMap properties
     in props and overrides, and instances. Game code is not edited; Output lists the source files
     that quote an old name.
+- **The smaller v1 features, part 4: multi-select (2026-11-28):** a document has a main
+  selected node (the inspector's, the gizmos') and `alsoSelected` (its own nodes). The tree:
+  Ctrl+click in or out, Shift+click a range. The canvas: Shift+click in or out, a box dragged on
+  empty space (Shift: adds). Moving (the drag, the arrows), Delete, Duplicate, Copy / Cut and a
+  property set in the inspector go to every selected node, as one step of undo (`CommandGroup`);
+  a node inside another selected one counts once (`scene_paths::outermost`). Tested.
+- **The smaller v1 features, part 3: types (2026-11-28):**
+  - **Change type...** (the Scene menu, the tree's menu) picks a node's new type in the Add node
+    dialog; its property values stay (ones the new type lacks are listed under "Not in the type").
+    Not for instances.
+  - **A script on an instance**: an instance may have a `"type"` derived from its scene root's
+    (docs/scenes.html, section 8; the converter checks the derivation, tested). Attach script
+    works on instances and derives from the root's type; **Detach script** removes it (an
+    instance) or gives the node its script's base type.
 - **The smaller v1 features, part 2: nodes (2026-11-28):**
   - **Copy, Cut, Paste** (Ctrl+C / X / V, the Scene menu and the tree's menu;
     `editor/document/node_clipboard`, tested): the node and its descendants go to the system

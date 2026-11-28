@@ -1,8 +1,10 @@
 // SetNodeTypeCommand: give a node of the file another type (its "type"): what
-// "Attach script" does once it has written the class (docs/editor-plan.md, section 5.4).
+// "Attach script" does once it has written the class (docs/editor-plan.md, section 5.4),
+// "Change type" and "Detach script".
 // The node's properties stay as they are; one the new type doesn't have is the game's
 // to report, and the inspector lists it under "Not in the type".
-// Only for a node with a "type" (not an instance, whose type is its scene's root's).
+// An instance's "type" is a script on it (a type derived from its scene root's); ""
+// removes it, so the instance is its scene root's type again.
 
 #pragma once
 
@@ -15,7 +17,7 @@ public:
 
     void apply(SceneFile &file) override;
     void revert(SceneFile &file) override;
-    std::string label() const override { return "Set type to " + type_; }
+    std::string label() const override { return type_.empty() ? "Detach script" : "Set type to " + type_; }
 
 private:
     int node_;

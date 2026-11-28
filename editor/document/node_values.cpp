@@ -46,7 +46,8 @@ NodeValues resolve(const SceneFile &file, int node, const std::string &inner, co
     std::string rest;
     const int there = inner.empty() ? 0 : scene_paths::owner(scene, inner, rest);
     const NodeValues base = resolve(scene, there, rest, sources, depth + 1);
-    out.type = base.type;
+    out.type = inner.empty() && entry.contains("type") && entry["type"].is_string() ? entry["type"].get<std::string>()
+                                                                                    : base.type; // a script on the instance
     overlay(out.inherited, base.inherited);
     overlay(out.inherited, base.own);
     return out;

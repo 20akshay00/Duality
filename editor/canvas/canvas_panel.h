@@ -107,4 +107,27 @@ private:
     bool dragMoved_ = false; // has it gone far enough to be a drag?
     bool hasCursor_ = false; // the cursor's world position, for the status line
     CanvasPoint cursor_;
+
+    // Several selected: the others a move takes along (the main one is the tool's).
+    struct Follower
+    {
+        int node;                 // the document's
+        Node2D *n2;               // the preview's
+        Vector2 startPosition;    // its own, in its parent's space
+        CanvasPoint startGlobal;  // in the world
+        CanvasTransform parent;   // its parent's, to go back from the world
+    };
+    std::vector<Follower> followers_;
+    CanvasTransform mainParent_;
+    Vector2 mainStart_;
+    void startFollowers(SceneDocument &doc, PreviewScene &preview);
+    void moveFollowers();
+    // The file's own node a click on `node` is (-1: one inside an instance).
+    int ownNodeAt(const SceneDocument &doc, const PreviewScene &preview, const Node &node);
+
+    // A box dragged out on empty space selects what it touches (Shift: adds to the selection).
+    bool boxing_ = false;
+    bool boxAdds_ = false;
+    CanvasPoint boxFrom_; // world
+    void finishBox(SceneDocument &doc, const PreviewScene &preview, CanvasPoint to);
 };

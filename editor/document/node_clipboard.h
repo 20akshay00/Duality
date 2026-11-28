@@ -27,7 +27,11 @@ struct NodeBranch
 
 // Node `node` of `file` and its descendants, as clipboard text.
 std::string copyNodeBranch(const SceneFile &file, int node);
-// Clipboard text as a branch; nullopt if it isn't one.
+// Several nodes' branches (one inside another counts once).
+std::string copyNodeBranches(const SceneFile &file, const std::vector<int> &nodes);
+// Clipboard text as branches; empty if it isn't any.
+std::vector<NodeBranch> readNodeBranches(const std::string &text);
+// The first of them; nullopt if none.
 std::optional<NodeBranch> readNodeBranch(const std::string &text);
 
 // Pastes a branch as the last child of node `parent`, named uniquely ("Coin" -> "Coin2").
@@ -35,7 +39,8 @@ std::optional<NodeBranch> readNodeBranch(const std::string &text);
 class PasteNodesCommand : public TreeEditCommand
 {
 public:
-    PasteNodesCommand(int parent, NodeBranch branch) : parent_(parent), branch_(std::move(branch)) {}
+    PasteNodesCommand(int parent, NodeBranch branch) : parent_(parent), branches_{std::move(branch)} {}
+    PasteNodesCommand(int parent, std::vector<NodeBranch> branches) : parent_(parent), branches_(std::move(branches)) {}
     std::string label() const override { return "Paste " + name_; }
 
 protected:
@@ -43,6 +48,7 @@ protected:
 
 private:
     int parent_;
-    NodeBranch branch_;
+    int pasteOne(SceneFile &file, const NodeBranch &branch); // its index
+    std::vector<NodeBranch> branches_;
     std::string name_ = "nodes";
 };

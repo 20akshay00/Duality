@@ -96,7 +96,10 @@ std::optional<AddNodeChoice> AddNodeDialog::draw(const TypeCatalog &catalog,
     claimListKeys();
 
     const bool newScene = purpose_ == Purpose::NewScene;
-    ImGui::TextUnformatted(newScene ? "New scene: its name, and its root's type" : "Add a child node");
+    const bool changeType = purpose_ == Purpose::ChangeType;
+    ImGui::TextUnformatted(newScene     ? "New scene: its name, and its root's type"
+                           : changeType ? "Change the node's type (its property values stay)"
+                                        : "Add a child node");
     if (newScene)
     {
         if (ImGui::IsWindowAppearing())
@@ -201,7 +204,7 @@ std::optional<AddNodeChoice> AddNodeDialog::draw(const TypeCatalog &catalog,
     // The buttons; a new scene's name must be usable.
     const std::string problem = newScene ? nameProblem(sceneName_) : "";
     ImGui::BeginDisabled(choices.empty() || !problem.empty());
-    if (ImGui::Button(newScene ? "Create" : "Add"))
+    if (ImGui::Button(newScene ? "Create" : changeType ? "Change" : "Add"))
         chosen = highlighted_;
     ImGui::EndDisabled();
     ImGui::SameLine();
@@ -217,7 +220,7 @@ std::optional<AddNodeChoice> AddNodeDialog::draw(const TypeCatalog &catalog,
     std::optional<AddNodeChoice> result;
     if (chosen)
     {
-        result = AddNodeChoice{*chosen, sceneName_};
+        result = AddNodeChoice{*chosen, newScene ? sceneName_ : "", changeType};
         recent_.erase(std::remove(recent_.begin(), recent_.end(), *chosen), recent_.end());
         recent_.insert(recent_.begin(), *chosen);
         if (recent_.size() > size_t(MAX_RECENT))

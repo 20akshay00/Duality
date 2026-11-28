@@ -1,6 +1,8 @@
 #include "editor/app/editor_tooltip.h"
 #include "editor/panels/inspector_panel.h"
 
+#include "editor/document/command_group.h"
+
 #include "editor/document/instance_insides.h"
 #include "editor/document/node_values.h"
 #include "editor/document/set_properties_command.h"
@@ -44,14 +46,30 @@ std::string relativePath(const std::string &from, const std::string &to)
     return out.empty() ? "." : out;
 }
 
+// Does the type (or a base) have this property?
+bool hasProperty(const TypeCatalog &catalog, const std::string &type, const std::string &property)
+{
+    for (const CatalogType *t : catalog.chain(type))
+        for (const CatalogMember &m : t->properties)
+            if (m.name == property)
+                return true;
+    return false;
+}
+
 } // namespace
 
 void InspectorPanel::commit(SceneDocument &doc, const std::string &property, const OrderedJson &value)
 {
     OrderedJson values = OrderedJson::object();
     values[property] = value;
-    doc.execute(std::make_unique<SetPropertiesCommand>(doc.selected, doc.selectedInner, values,
-                                                       (value.is_null() ? "Reset " : "Set ") + property));
+    const std::string label = (value.is_null() ? "Reset " : "Set ") + property;
+    // Several nodes selected: the others whose type has the property get it too, as one step.
+    auto group = std::make_unique<CommandGroup>(label);
+    group->add(std::make_unique<SetPropertiesCommand>(doc.selected, doc.selectedInner, values, label));
+    for (int n : doc.alsoSelected)
+        if (catalog_ && hasProperty(*catalog_, resolveNodeValues(doc.file(), n, "", sources_).type, property))
+            group->add(std::make_unique<SetPropertiesCommand>(n, "", values, label));
+    doc.execute(std::move(group));
 }
 
 void InspectorPanel::row(SceneDocument &doc, const CatalogMember &m, const OrderedJson &own,
@@ -159,6 +177,8 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
         ImGui::End();
         return;
     }
+    catalog_ = &catalog;
+    sources_ = sources;
     const NodeValues values = resolveNodeValues(doc->file(), doc->selected, doc->selectedInner, sources);
     const std::string path = doc->selectedPath();
     const std::string name = path.empty() ? doc->nodeName(0) : path.substr(path.rfind('/') + 1);
@@ -175,6 +195,9 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
         typeLine += doc->selectedInner.empty() ? "   instance of " + values.instanceOf
                                                : "   inside " + doc->nodeName(doc->selected);
     ImGui::TextColored(colour(monitor_style::BOTTOM), "%s", typeLine.c_str());
+    if (!doc->alsoSelected.empty())
+        ImGui::TextDisabled("and %d more selected: a change goes to each that has the property",
+                            int(doc->alsoSelected.size()));
     if (type && type->game && !type->file.empty())
     {
         ImGui::SameLine();

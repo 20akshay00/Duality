@@ -266,6 +266,26 @@ private:
         return instancePath.empty() ? path : instancePath + "/" + path;
     }
 
+    // Is the type called `type` `base` or derived from it? The game's types first (editor
+    // mode: the table from registry.json), then this program's registry.
+    bool derivesFrom(std::string type, const std::string &base) const
+    {
+        for (int guard = 0; guard < 64; ++guard)
+        {
+            if (type == base)
+                return true;
+            if (const GameType *g = gameTypes_ ? gameTypes_->find(type) : nullptr)
+            {
+                type = g->base.empty() ? "Node" : g->base;
+                continue;
+            }
+            const TypeInfo *t = registry::find(type.c_str());
+            const TypeInfo *b = registry::find(base.c_str());
+            return t && b && std::strcmp(t->name, type.c_str()) == 0 && t->inherits(*b);
+        }
+        return false;
+    }
+
     // Replace every instance node in doc["nodes"] by the instanced scene's nodes
     // (themselves expanded first). `expanding`: the scenes being expanded, to catch a
     // scene inside itself. `scene`: this document's scene name, for messages ("" = the
@@ -304,8 +324,6 @@ private:
                 continue;
             }
             const std::string name = n["instance"];
-            if (n.contains("type"))
-                error(where, "an instance has no \"type\": its type is its scene's root's");
             if (!n.contains("name") || !n["name"].is_string() || n["name"].get<std::string>().empty())
             {
                 error(where, "needs a \"name\"");
@@ -359,6 +377,18 @@ private:
             // properties, this node's properties over them.
             json root = inner["nodes"][0];
             root["name"] = n["name"];
+            // "type": a script on the instance (Godot's), a type derived from its root's.
+            if (n.contains("type"))
+            {
+                const std::string base = root.contains("type") && root["type"].is_string() ? root["type"].get<std::string>() : "";
+                if (!n["type"].is_string() || n["type"].get<std::string>().empty())
+                    error(where, "\"type\" names a type, like \"Coin\"");
+                else if (!base.empty() && !derivesFrom(n["type"], base))
+                    error(where, "type '" + n["type"].get<std::string>() + "' doesn't derive from " + base +
+                                     ", the root type of scene '" + name + "'");
+                else
+                    root["type"] = n["type"];
+            }
             if (n.contains("parent"))
                 root["parent"] = n["parent"];
             else

@@ -400,6 +400,12 @@ sun.scale.x = std::clamp(sun.scale.x, 0.25_fx, 2_fx);`,
 palette.erase(std::unique(palette.begin(), palette.end()), palette.end()); // sorted, no duplicates
 std::stable_sort(cels.begin(), cels.end(), [](auto *a, auto *b) { return a->layer < b->layer; });`,
     where: ["duality/tools/art_converter.cpp"] },
+  { name: "std::none_of / any_of / all_of", since: "C++11", cat: "Types and syntax",
+    summary: "Ask a question of every element of a range with a predicate: none_of is true if no element passes, any_of if one does, all_of if all do (true for an empty range, as in logic). They stop at the first element that decides the answer. The editor keeps a node from a multi-node edit when it lies inside another node already taken.",
+    julia: "none(f, v), any(f, v), all(f, v).",
+    code: `if (std::none_of(paths.begin(), paths.end(), [&](const std::string &q) { return isInside(p, q); }))
+    out.push_back(n); // not inside one already taken`,
+    where: ["editor/document/scene_paths.cpp"] },
   { name: "std::array as a std::map key", since: "C++11", cat: "Types and syntax",
     summary: "std::array<T, N> is a fixed-size array that behaves like a value: it can be copied, returned and compared. Its operator< compares element by element (lexicographically, like strings), which is all std::map needs of a key. So a map can be keyed by a whole 8x8 tile's 64 bytes: the art converter finds whether it has seen a tile (or a flipped copy) before with one lookup.",
     julia: "Like a Dict keyed by an NTuple{64,UInt8} (or a static vector); tuples compare lexicographically too.",

@@ -29,11 +29,10 @@ std::string text(const OrderedJson &o, const char *key)
 
 } // namespace
 
-std::string copyNodeBranch(const SceneFile &file, int node)
+static OrderedJson branchJson(const SceneFile &file, int node)
 {
     const std::string from = scene_paths::pathOf(file, node);
     OrderedJson out = OrderedJson::object();
-    out["dualityNodes"] = 1;
     out["nodes"] = OrderedJson::array();
     for (int i : scene_paths::subtree(file, node))
     {
@@ -56,14 +55,27 @@ std::string copyNodeBranch(const SceneFile &file, int node)
             out["connections"].push_back(copy);
         }
     }
+    return out;
+}
+
+std::string copyNodeBranch(const SceneFile &file, int node) { return copyNodeBranches(file, {node}); }
+
+std::string copyNodeBranches(const SceneFile &file, const std::vector<int> &nodes)
+{
+    OrderedJson out = OrderedJson::object();
+    out["dualityNodes"] = 1;
+    out["branches"] = OrderedJson::array();
+    for (int n : scene_paths::outermost(file, nodes))
+        out["branches"].push_back(branchJson(file, n));
     return out.dump(2);
 }
 
-std::optional<NodeBranch> readNodeBranch(const std::string &clipboard)
+namespace {
+
+std::optional<NodeBranch> branchFrom(const OrderedJson &j)
 {
-    const OrderedJson j = OrderedJson::parse(clipboard, nullptr, false);
-    if (!j.is_object() || !j.contains("dualityNodes") || !j.contains("nodes") || !j["nodes"].is_array() ||
-        j["nodes"].empty() || !j["nodes"][0].is_object() || text(j["nodes"][0], "name").empty())
+    if (!j.is_object() || !j.contains("nodes") || !j["nodes"].is_array() || j["nodes"].empty() ||
+        !j["nodes"][0].is_object() || text(j["nodes"][0], "name").empty())
         return std::nullopt;
     NodeBranch b;
     for (const OrderedJson &n : j["nodes"])
@@ -76,15 +88,46 @@ std::optional<NodeBranch> readNodeBranch(const std::string &clipboard)
     return b;
 }
 
+} // namespace
+
+std::vector<NodeBranch> readNodeBranches(const std::string &clipboard)
+{
+    const OrderedJson j = OrderedJson::parse(clipboard, nullptr, false);
+    std::vector<NodeBranch> out;
+    if (!j.is_object() || !j.contains("dualityNodes") || !j.contains("branches") || !j["branches"].is_array())
+        return out;
+    for (const OrderedJson &b : j["branches"])
+        if (std::optional<NodeBranch> branch = branchFrom(b))
+            out.push_back(std::move(*branch));
+    return out;
+}
+
+std::optional<NodeBranch> readNodeBranch(const std::string &clipboard)
+{
+    std::vector<NodeBranch> all = readNodeBranches(clipboard);
+    if (all.empty())
+        return std::nullopt;
+    return std::move(all[0]);
+}
+
 void PasteNodesCommand::change(SceneFile &file)
 {
-    if (parent_ < 0 || parent_ >= int(file.nodes.size()) || branch_.nodes.empty())
+    if (parent_ < 0 || parent_ >= int(file.nodes.size()))
         return;
+    for (const NodeBranch &b : branches_)
+        if (!b.nodes.empty())
+            selectAfter_ = pasteOne(file, b);
+    if (branches_.size() > 1)
+        name_ = std::to_string(branches_.size()) + " nodes";
+}
+
+int PasteNodesCommand::pasteOne(SceneFile &file, const NodeBranch &branch)
+{
     const std::string parentPath = scene_paths::pathOf(file, parent_);
-    name_ = scene_paths::uniqueChildName(file, parent_, text(branch_.nodes[0].value, "name"));
+    name_ = scene_paths::uniqueChildName(file, parent_, text(branch.nodes[0].value, "name"));
     const std::string at = parentPath.empty() ? name_ : parentPath + "/" + name_;
 
-    std::vector<SceneFileEntry> entries = branch_.nodes;
+    std::vector<SceneFileEntry> entries = branch.nodes;
     entries[0].value["name"] = name_;
     entries[0].value["parent"] = parentPath.empty() ? "." : parentPath;
     for (size_t i = 1; i < entries.size(); ++i)
@@ -92,11 +135,11 @@ void PasteNodesCommand::change(SceneFile &file)
     const int index = scene_paths::insertionIndex(file, parent_);
     file.nodes.insert(file.nodes.begin() + index, entries.begin(), entries.end());
 
-    for (SceneFileEntry c : branch_.connections)
+    for (SceneFileEntry c : branch.connections)
     {
         c.value["from"] = placed(text(c.value, "from"), at);
         c.value["to"] = placed(text(c.value, "to"), at);
         file.connections.push_back(c);
     }
-    selectAfter_ = index;
+    return index;
 }

@@ -331,7 +331,7 @@ void SceneTreePanel::drawNode(SceneDocument &doc, int index, int depth, OutputLo
     }
     look.defaultOpen = true;
     look.forceOpen = revealing_ && above(path, reveal_);
-    look.selected = doc.selected == index && doc.selectedInner.empty();
+    look.selected = doc.isSelected(index);
     look.renaming = renaming_ == index;
     if (const CatalogType *t = catalog_->find(look.type))
     {
@@ -384,7 +384,9 @@ void SceneTreePanel::drawNode(SceneDocument &doc, int index, int depth, OutputLo
             commands.menuItem("node.makeLocal");
             commands.menuItem("node.delete");
             ImGui::Separator();
+            commands.menuItem("node.changeType");
             commands.menuItem("node.attachScript");
+            commands.menuItem("node.detachScript");
             commands.menuItem("node.openScript");
             if (!instance.empty())
             {
@@ -402,7 +404,22 @@ void SceneTreePanel::drawNode(SceneDocument &doc, int index, int depth, OutputLo
     }
     const RowEvents ev = rowEnd(look, [&] { renameField(doc, index, log); });
     if (ev.select || ev.openScript || ev.toggleVisible)
-        doc.select(index);
+    {
+        const ImGuiIO &io = ImGui::GetIO();
+        if (ev.select && io.KeyCtrl)
+            doc.toggleSelected(index);
+        else if (ev.select && io.KeyShift && doc.selected >= 0 && doc.selectedInner.empty())
+        {
+            // The rows between the main one and this one (file order is the tree's).
+            std::vector<int> range{index};
+            for (int i = std::min(index, doc.selected); i <= std::max(index, doc.selected); ++i)
+                if (i != index)
+                    range.push_back(i);
+            doc.selectMany(range);
+        }
+        else if (!(io.MouseClicked[ImGuiMouseButton_Right] && doc.isSelected(index)))
+            doc.select(index);
+    }
     if (ev.doubleClicked)
         startRename(doc, index);
     if (ev.openScript)

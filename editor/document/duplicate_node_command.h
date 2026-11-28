@@ -9,13 +9,16 @@
 class DuplicateNodeCommand : public TreeEditCommand
 {
 public:
-    explicit DuplicateNodeCommand(int node) : node_(node) {}
+    explicit DuplicateNodeCommand(int node) : nodes_{node} {}
+    // Several (their branches, each after itself; the last copy is selected).
+    explicit DuplicateNodeCommand(std::vector<int> nodes) : nodes_(std::move(nodes)) {}
     std::string label() const override { return "Duplicate " + name_; }
 
 protected:
     void change(SceneFile &file) override;
 
 private:
-    int node_;
+    int duplicateOne(SceneFile &file, int node); // the copy's index
+    std::vector<int> nodes_;
     std::string name_ = "node";
 };

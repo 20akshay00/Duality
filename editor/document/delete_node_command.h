@@ -8,13 +8,16 @@
 class DeleteNodeCommand : public TreeEditCommand
 {
 public:
-    explicit DeleteNodeCommand(int node) : node_(node) {}
+    explicit DeleteNodeCommand(int node) : nodes_{node} {}
+    // Several (their branches; the root is never deleted).
+    explicit DeleteNodeCommand(std::vector<int> nodes) : nodes_(std::move(nodes)) {}
     std::string label() const override { return "Delete " + name_; }
 
 protected:
     void change(SceneFile &file) override;
 
 private:
-    int node_;
+    void deleteOne(SceneFile &file, int node);
+    std::vector<int> nodes_;
     std::string name_ = "node";
 };

@@ -151,4 +151,26 @@ int insertionIndex(const SceneFile &file, int parent, int position)
     return *std::max_element(before.begin(), before.end()) + 1;
 }
 
+std::vector<int> outermost(const SceneFile &file, std::vector<int> nodes)
+{
+    std::sort(nodes.begin(), nodes.end());
+    nodes.erase(std::unique(nodes.begin(), nodes.end()), nodes.end());
+    if (!nodes.empty() && nodes[0] == 0)
+        return {0}; // the root holds everything
+    std::vector<int> out;
+    std::vector<std::string> paths;
+    for (int n : nodes)
+    {
+        if (n < 0 || n >= int(file.nodes.size()))
+            continue;
+        const std::string p = pathOf(file, n);
+        if (std::none_of(paths.begin(), paths.end(), [&](const std::string &q) { return isInside(p, q); }))
+        {
+            out.push_back(n);
+            paths.push_back(p);
+        }
+    }
+    return out;
+}
+
 } // namespace scene_paths

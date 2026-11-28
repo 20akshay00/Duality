@@ -25,6 +25,8 @@ int owner(const SceneFile &file, const std::string &path, std::string &inner);
 std::vector<int> children(const SceneFile &file, int node);
 std::vector<int> subtree(const SceneFile &file, int node); // the node and its descendants, file order
 bool isInside(const std::string &path, const std::string &ancestor); // path == ancestor or below it
+// Of `nodes`, those not inside another of them (a branch counts once), in file order.
+std::vector<int> outermost(const SceneFile &file, std::vector<int> nodes);
 // `path` moved from `from` to `to` (itself or below it); other paths unchanged.
 std::string moved(const std::string &path, const std::string &from, const std::string &to);
 

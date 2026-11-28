@@ -89,7 +89,7 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   (at most two: Back, Front), data named "MAP/LAYER", and its object layers' objects as
   nodes (a class naming a scene places an instance). Tile animations and tile properties
   (`cellTileData(cell).customString("kind")`) come from the tile set. docs/tilemaps.html.
-- **A scene places another with `"instance": "name"`** (+ `props`, `overrides`), resolved by
+- **A scene places another with `"instance": "name"`** (+ `props`, `overrides`, and a `"type"` derived from its root's for a script on it), resolved by
   the converter (docs/scenes.html, section 8); scenes and maps may instance each other.
 - **Sounds are files under `sounds/`** (effects `.wav` / `.ogg`, music `.xm` / `.it` / `.s3m` /
   `.mod`, any subfolder), named by their path without the extension (`"fruit/catch"`), played

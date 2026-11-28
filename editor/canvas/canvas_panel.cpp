@@ -7,6 +7,8 @@
 #include "editor/canvas/preview_platform.h"
 #include "editor/canvas/preview_scene.h"
 #include "editor/document/add_node_command.h"
+#include "editor/document/command_group.h"
+#include "editor/document/scene_paths.h"
 #include "editor/document/scene_document.h"
 #include "editor/document/set_properties_command.h"
 #include "editor/panels/asset_drag.h"
@@ -83,6 +85,10 @@ void toggleButton(const char *label, bool on, const char *tip, bool &clicked)
 
 void CanvasPanel::cancelDrag(PreviewScene &preview)
 {
+    for (const Follower &f : followers_)
+        f.n2->position = f.startPosition;
+    followers_.clear();
+    boxing_ = false;
     tool_.cancel();
     gizmos_.cancel();
     preview.update();
@@ -355,6 +361,10 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
                 draw->AddCircleFilled(iv(o), 3.5f, TOP);
             }
         }
+    if (preview.root())
+        for (int other : doc.alsoSelected)
+            if (Node *n = preview.find(doc.nodePath(other)))
+                outline(*n, TOP, 1.0f);
     gizmos_.drawAll(gc, preview.root(), selectedNode, gizmos_.dragging() ? gizmos_.handle() : gizmoHandle);
     if (underMouse && underMouse != selectedNode && gizmos_.find(*underMouse))
         gizmos_.find(*underMouse)->draw(gc, *underMouse, true, -1); // hovering a shape: shown bright
@@ -413,15 +423,49 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
         return;
     }
 
-    // Select, and start a drag.
+    // A selection box being dragged out.
+    if (boxing_)
+    {
+        const CanvasPoint a = view.toScreen(boxFrom_, origin);
+        draw->AddRectFilled(iv(a), iv(mouse), withAlpha(BOTTOM, 40));
+        draw->AddRect(iv(a), iv(mouse), BOTTOM);
+        if (!ImGui::IsMouseDown(0))
+        {
+            finishBox(doc, preview, world);
+            boxing_ = false;
+        }
+        return;
+    }
+
+    // Select (Shift: in or out of the selection; empty space: a box), and start a drag.
     if (hovered && ImGui::IsMouseClicked(0) && !tool_.dragging())
     {
+        Node *hit = nullptr;
         if (selected && overHandle != TransformHandle::None)
             tool_.begin(*selected, overHandle, world);
+        else if ((hit = pickAt(world)) == nullptr && (tool_.tool == CanvasTool::Select || io.KeyShift))
+        {
+            boxing_ = true;
+            boxAdds_ = io.KeyShift;
+            boxFrom_ = world;
+            if (!boxAdds_)
+                selectFromCanvas(doc, preview, nullptr);
+            return;
+        }
+        else if (io.KeyShift)
+        {
+            const int own = ownNodeAt(doc, preview, *hit);
+            if (own >= 0)
+                doc.toggleSelected(own);
+            else
+                selectFromCanvas(doc, preview, hit);
+        }
         else
         {
-            Node *hit = pickAt(world);
-            selectFromCanvas(doc, preview, hit);
+            // A click on one of several selected keeps them (to move them all).
+            const int own = hit ? ownNodeAt(doc, preview, *hit) : -1;
+            if (own < 0 || !doc.isSelected(own) || doc.alsoSelected.empty())
+                selectFromCanvas(doc, preview, hit);
             Node *now = doc.selected >= 0 ? preview.find(doc.selectedPath()) : nullptr;
             Node2D *n2 = now ? now->as<Node2D>() : nullptr;
             if (n2 && hit && (tool_.tool == CanvasTool::Select || tool_.tool == CanvasTool::Move))
@@ -433,6 +477,11 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
             dragInner_ = doc.selectedInner;
             dragFrom_ = mouse;
             dragMoved_ = false;
+            const bool moving = overHandle == TransformHandle::None || overHandle == TransformHandle::Body ||
+                                overHandle == TransformHandle::MoveX || overHandle == TransformHandle::MoveY;
+            followers_.clear();
+            if (moving)
+                startFollowers(doc, preview);
         }
     }
     if (tool_.dragging())
@@ -447,6 +496,7 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
         {
             const bool useGrid = snap_ != io.KeyCtrl;
             tool_.drag(world, useGrid ? grid_ : 0, io.KeyShift);
+            moveFollowers();
             preview.update();
         }
     }
@@ -586,9 +636,87 @@ void CanvasPanel::commitDrag(SceneDocument &doc)
 {
     std::string label;
     OrderedJson values = tool_.finish(label);
+    auto group = std::make_unique<CommandGroup>(label);
     if (!values.empty() && dragOwner_ >= 0 && dragOwner_ < doc.nodeCount())
-        doc.execute(std::make_unique<SetPropertiesCommand>(dragOwner_, dragInner_, std::move(values), label));
+    {
+        group->add(std::make_unique<SetPropertiesCommand>(dragOwner_, dragInner_, std::move(values), label));
+        for (const Follower &f : followers_)
+            if (f.node < doc.nodeCount() && f.n2->position != f.startPosition)
+                group->add(std::make_unique<SetPropertiesCommand>(
+                    f.node, "", OrderedJson{{"position", TransformTool::positionValue(f.n2->position)}}, label));
+    }
+    if (group->size() > 0)
+        doc.execute(std::move(group));
+    followers_.clear();
     dragOwner_ = -1;
+}
+
+int CanvasPanel::ownNodeAt(const SceneDocument &doc, const PreviewScene &preview, const Node &node)
+{
+    std::string inner;
+    const int owner = doc.ownerOf(clickTarget(doc, preview, node), inner);
+    return inner.empty() ? owner : -1;
+}
+
+void CanvasPanel::startFollowers(SceneDocument &doc, PreviewScene &preview)
+{
+    Node2D *main = tool_.node();
+    mainParent_ = CanvasTransform::parentOf(*main);
+    mainStart_ = main->position;
+    // The outermost selected: a node inside another moves with it. Not when the main one
+    // is inside another selected node (both would move it).
+    const std::vector<int> outer = scene_paths::outermost(doc.file(), doc.selection());
+    if (!doc.selectedInner.empty() || std::find(outer.begin(), outer.end(), doc.selected) == outer.end())
+        return;
+    for (int n : outer)
+    {
+        if (n == doc.selected)
+            continue;
+        Node *node = preview.find(doc.nodePath(n));
+        Node2D *n2 = node ? node->as<Node2D>() : nullptr;
+        if (!n2)
+            continue;
+        const CanvasTransform g = CanvasTransform::of(*n2);
+        followers_.push_back({n, n2, n2->position, {g.x, g.y}, CanvasTransform::parentOf(*n2)});
+    }
+}
+
+void CanvasPanel::moveFollowers()
+{
+    // The main node's move in the world; the others move as much (to whole pixels).
+    auto toPoint = [](Vector2 v) { return CanvasPoint{float(v.x.raw()) / 4096.0f, float(v.y.raw()) / 4096.0f}; };
+    const CanvasPoint a = mainParent_.apply(toPoint(mainStart_)), b = mainParent_.apply(toPoint(tool_.node()->position));
+    for (Follower &f : followers_)
+    {
+        const CanvasPoint local = f.parent.applyInverse({f.startGlobal.x + b.x - a.x, f.startGlobal.y + b.y - a.y});
+        f.n2->position = {canvas_snap::toPixel(local.x), canvas_snap::toPixel(local.y)};
+    }
+}
+
+void CanvasPanel::finishBox(SceneDocument &doc, const PreviewScene &preview, CanvasPoint to)
+{
+    const CanvasPoint mn{std::min(boxFrom_.x, to.x), std::min(boxFrom_.y, to.y)};
+    const CanvasPoint mx{std::max(boxFrom_.x, to.x), std::max(boxFrom_.y, to.y)};
+    std::vector<int> chosen = boxAdds_ ? doc.selection() : std::vector<int>();
+    if (mx.x - mn.x < 2 && mx.y - mn.y < 2)
+        return; // a click on empty space: nothing selected (done on the press)
+    for (const CanvasItem &item : items_.items())
+    {
+        if (!item.pickable() || !item.node)
+            continue;
+        float x0 = item.corners[0].x, y0 = item.corners[0].y, x1 = x0, y1 = y0;
+        for (const CanvasPoint &c : item.corners)
+        {
+            x0 = std::min(x0, c.x), y0 = std::min(y0, c.y);
+            x1 = std::max(x1, c.x), y1 = std::max(y1, c.y);
+        }
+        if (x1 < mn.x || x0 > mx.x || y1 < mn.y || y0 > mx.y)
+            continue; // doesn't touch the box
+        const int own = ownNodeAt(doc, preview, *item.node);
+        if (own > 0 && std::find(chosen.begin(), chosen.end(), own) == chosen.end())
+            chosen.push_back(own); // not the root: a box over the scene would take everything
+    }
+    doc.selectMany(chosen);
 }
 
 void CanvasPanel::commitGizmoDrag(SceneDocument &doc)
@@ -673,10 +801,19 @@ void CanvasPanel::handleKeys(DocumentView &dv, SceneDocument &doc, PreviewScene 
         dy = step;
     if (dx || dy)
     {
-        OrderedJson values = OrderedJson::object();
-        values["position"] = TransformTool::nudge(*n2, dx, dy);
-        doc.execute(std::make_unique<SetPropertiesCommand>(doc.selected, doc.selectedInner, std::move(values),
-                                                           "Nudge " + std::string(n2->name())));
+        const std::string label = doc.alsoSelected.empty() ? "Nudge " + std::string(n2->name()) : "Nudge";
+        auto group = std::make_unique<CommandGroup>(label);
+        group->add(std::make_unique<SetPropertiesCommand>(
+            doc.selected, doc.selectedInner, OrderedJson{{"position", TransformTool::nudge(*n2, dx, dy)}}, label));
+        const std::vector<int> outer = scene_paths::outermost(doc.file(), doc.selection());
+        for (int other : outer)
+            if (other != doc.selected && doc.selectedInner.empty() &&
+                std::find(outer.begin(), outer.end(), doc.selected) != outer.end())
+                if (Node *o = preview.find(doc.nodePath(other)))
+                    if (const Node2D *o2 = o->as<Node2D>())
+                        group->add(std::make_unique<SetPropertiesCommand>(
+                            other, "", OrderedJson{{"position", TransformTool::nudge(*o2, dx, dy)}}, label));
+        doc.execute(std::move(group));
     }
 }
 

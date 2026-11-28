@@ -72,8 +72,20 @@ public:
     {
         selected = node;
         selectedInner = std::move(inner);
+        alsoSelected.clear();
         selections++;
     }
+    // More of the file's own nodes, selected with the main one (Ctrl/Shift+click, a box on
+    // the canvas). `selected` stays the main one: the inspector's, the gizmos'. Edits that
+    // can (move, delete, duplicate, copy, a property set) go to all of them.
+    std::vector<int> alsoSelected;
+    // The file's own selected nodes: the main one first (unless it's inside an instance).
+    std::vector<int> selection() const;
+    bool isSelected(int node) const; // one of the file's own, main or not
+    // Ctrl+click: in or out of the selection; one put in becomes the main one.
+    void toggleSelected(int node);
+    // The nodes, the first the main one (none: nothing selected).
+    void selectMany(const std::vector<int> &nodes);
     // select() calls so far: a click on the node already selected counts too (the inspector
     // goes back from a file to the nodes).
     uint64_t selections = 0;
@@ -82,6 +94,7 @@ private:
     std::string path_;
     SceneFile file_;
     void keepSelectionValid(); // after a change: a selection past the end goes to the root
+    int countAtSelection_ = 0; // a change in the node count drops alsoSelected (indices moved)
     UndoHistory history_;
     uint64_t revision_ = 0;
 };

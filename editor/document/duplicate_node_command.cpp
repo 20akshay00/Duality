@@ -6,22 +6,32 @@
 
 void DuplicateNodeCommand::change(SceneFile &file)
 {
-    if (node_ <= 0 || node_ >= int(file.nodes.size()))
-        return; // not the root: a scene has one
-    name_ = scene_paths::nameOf(file, node_);
-    const std::string from = scene_paths::pathOf(file, node_);
-    const std::string parentPath = file.nodes[size_t(node_)].value.value("parent", std::string("."));
+    std::vector<std::string> paths;
+    for (int n : scene_paths::outermost(file, nodes_))
+        if (n > 0) // not the root: a scene has one
+            paths.push_back(scene_paths::pathOf(file, n));
+    for (const std::string &p : paths)
+        selectAfter_ = duplicateOne(file, scene_paths::find(file, p));
+    if (paths.size() > 1)
+        name_ = std::to_string(paths.size()) + " nodes";
+}
+
+int DuplicateNodeCommand::duplicateOne(SceneFile &file, int node)
+{
+    name_ = scene_paths::nameOf(file, node);
+    const std::string from = scene_paths::pathOf(file, node);
+    const std::string parentPath = file.nodes[size_t(node)].value.value("parent", std::string("."));
     const int parent = parentPath == "." ? 0 : scene_paths::find(file, parentPath);
     const std::string copyName = scene_paths::uniqueChildName(file, parent, name_);
     const std::string to = parentPath == "." ? copyName : parentPath + "/" + copyName;
 
     // The branch's entries, moved into the copy's path.
-    const std::vector<int> branch = scene_paths::subtree(file, node_);
+    const std::vector<int> branch = scene_paths::subtree(file, node);
     std::vector<SceneFileEntry> copies;
     for (int i : branch)
     {
         SceneFileEntry e = file.nodes[size_t(i)];
-        if (i == node_)
+        if (i == node)
             e.value["name"] = copyName;
         else
             e.value["parent"] = scene_paths::moved(e.value.value("parent", std::string(".")), from, to);
@@ -44,5 +54,5 @@ void DuplicateNodeCommand::change(SceneFile &file)
             connections.push_back(copy);
         }
     file.connections.insert(file.connections.end(), connections.begin(), connections.end());
-    selectAfter_ = at;
+    return at;
 }

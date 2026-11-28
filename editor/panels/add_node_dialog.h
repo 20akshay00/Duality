@@ -8,6 +8,7 @@
 //   - The highlighted type's doc (docs.json) is shown beside the list.
 //
 // For a new scene it also asks the scene's name (the root type is the type picked).
+// Change type picks the selected node's new type (its properties stay).
 
 #pragma once
 
@@ -22,6 +23,7 @@ struct AddNodeChoice
 {
     std::string type;
     std::string sceneName; // new scene only
+    bool changeType = false; // the selected node's new type, not a new node
 };
 
 class AddNodeDialog
@@ -31,6 +33,7 @@ public:
     {
         AddChild, // a node under the selected one
         NewScene, // a scene's root, and its name
+        ChangeType, // the selected node's type
     };
 
     void open(Purpose purpose);

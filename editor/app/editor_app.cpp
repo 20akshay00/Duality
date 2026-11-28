@@ -238,13 +238,13 @@ void EditorApp::registerCommands()
     commands_.add({"node.duplicate", "Duplicate node", ImGuiMod_Ctrl | ImGuiKey_D, false,
                    [this] {
                        SceneDocument *doc = editableSelection();
-                       doc->execute(std::make_unique<DuplicateNodeCommand>(doc->selected));
+                       doc->execute(std::make_unique<DuplicateNodeCommand>(doc->selection()));
                    },
                    ownSelection});
     commands_.add({"node.delete", "Delete node", ImGuiKey_Delete, false,
                    [this] {
                        SceneDocument *doc = editableSelection();
-                       doc->execute(std::make_unique<DeleteNodeCommand>(doc->selected));
+                       doc->execute(std::make_unique<DeleteNodeCommand>(doc->selection()));
                    },
                    ownSelection});
     // Copy, cut and paste: the branch goes to the system clipboard as JSON (node_clipboard.h).
@@ -255,29 +255,29 @@ void EditorApp::registerCommands()
     commands_.add({"node.copy", "Copy node", ImGuiMod_Ctrl | ImGuiKey_C, false,
                    [this] {
                        SceneDocument *doc = editableSelection();
-                       ImGui::SetClipboardText(copyNodeBranch(doc->file(), doc->selected).c_str());
+                       ImGui::SetClipboardText(copyNodeBranches(doc->file(), doc->selection()).c_str());
                    },
                    anySelection});
     commands_.add({"node.cut", "Cut node", ImGuiMod_Ctrl | ImGuiKey_X, false,
                    [this] {
                        SceneDocument *doc = editableSelection();
-                       ImGui::SetClipboardText(copyNodeBranch(doc->file(), doc->selected).c_str());
-                       doc->execute(std::make_unique<DeleteNodeCommand>(doc->selected));
+                       ImGui::SetClipboardText(copyNodeBranches(doc->file(), doc->selection()).c_str());
+                       doc->execute(std::make_unique<DeleteNodeCommand>(doc->selection()));
                    },
                    ownSelection});
     commands_.add({"node.paste", "Paste node", ImGuiMod_Ctrl | ImGuiKey_V, false,
                    [this] {
                        SceneDocument *doc = scenes_.active();
                        const char *clip = ImGui::GetClipboardText();
-                       std::optional<NodeBranch> branch = clip ? readNodeBranch(clip) : std::nullopt;
-                       if (!branch)
+                       std::vector<NodeBranch> branches = clip ? readNodeBranches(clip) : std::vector<NodeBranch>();
+                       if (branches.empty())
                        {
                            log_.info("Paste: the clipboard holds no nodes (copy one with Ctrl+C)");
                            return;
                        }
                        // Under the selected node of this scene (a node inside an instance: its instance).
                        const int parent = doc->selected >= 0 ? doc->selected : 0;
-                       doc->execute(std::make_unique<PasteNodesCommand>(parent, std::move(*branch)));
+                       doc->execute(std::make_unique<PasteNodesCommand>(parent, std::move(branches)));
                    },
                    [this] { return scenes_.active() != nullptr && scenes_.active()->nodeCount() > 0; }});
     commands_.add({"node.saveBranch", "Save branch as scene...", ImGuiKey_None, false,
@@ -305,16 +305,43 @@ void EditorApp::registerCommands()
                        const SceneDocument *doc = editableSelection();
                        return doc && doc->selected >= 0 && doc->node(doc->selected).contains("instance");
                    }});
+    commands_.add({"node.changeType", "Change type...", ImGuiKey_None, false,
+                   [this] { addDialog_.open(AddNodeDialog::Purpose::ChangeType); },
+                   [this] {
+                       // A node of this file with a type of its own; an instance's type is its
+                       // scene's (Attach script gives it a derived one).
+                       const SceneDocument *doc = editableSelection();
+                       return doc && doc->node(doc->selected).contains("type") && !doc->node(doc->selected).contains("instance");
+                   }});
     commands_.add({"node.attachScript", "Attach script...", ImGuiKey_None, false,
                    [this] {
                        SceneDocument *doc = editableSelection();
-                       const std::string type = doc->node(doc->selected).value("type", std::string());
+                       const SceneTextSource sources = [this](const std::string &name) { return sceneText(name); };
+                       const std::string type = resolveNodeValues(doc->file(), doc->selected, "", sources).type;
                        attachDialog_.open({scriptClassName(doc->nodeName(doc->selected)), type, "source"});
                    },
                    [this] {
-                       // A node of this file with a type of its own (an instance's is its scene's).
+                       // A node of this file: a type of its own, or an instance (a script on it
+                       // derives from its scene root's type).
+                       const SceneDocument *doc = editableSelection();
+                       return project_.isOpen() && doc &&
+                              (doc->node(doc->selected).contains("type") || doc->node(doc->selected).contains("instance"));
+                   }});
+    commands_.add({"node.detachScript", "Detach script", ImGuiKey_None, false,
+                   [this] {
                        SceneDocument *doc = editableSelection();
-                       return project_.isOpen() && doc && doc->node(doc->selected).contains("type");
+                       const OrderedJson &node = doc->node(doc->selected);
+                       const CatalogType *script = assets_.catalog().find(node.value("type", std::string()));
+                       // An instance goes back to its scene root's type; another node to its script's base.
+                       const std::string type = node.contains("instance") ? "" : (script->base.empty() ? "Node" : script->base);
+                       doc->execute(std::make_unique<SetNodeTypeCommand>(doc->selected, type));
+                   },
+                   [this] {
+                       const SceneDocument *doc = editableSelection();
+                       if (!doc || !doc->node(doc->selected).contains("type"))
+                           return false;
+                       const CatalogType *t = assets_.catalog().find(doc->node(doc->selected).value("type", std::string()));
+                       return t && t->game;
                    }});
     commands_.add({"node.openScript", "Open script", ImGuiKey_None, false,
                    [this] { openScript(*selectedScript()); }, [this] { return selectedScript() != nullptr; }});
@@ -649,7 +676,12 @@ void EditorApp::drawNodeDialogs()
     auto problem = [this](const std::string &name) { return newSceneProblem(name); };
     if (std::optional<AddNodeChoice> choice = addDialog_.draw(assets_.catalog(), problem))
     {
-        if (!choice->sceneName.empty())
+        if (choice->changeType)
+        {
+            if (SceneDocument *own = editableSelection(); own && own->nodeType(own->selected) != choice->type)
+                own->execute(std::make_unique<SetNodeTypeCommand>(own->selected, choice->type));
+        }
+        else if (!choice->sceneName.empty())
             createScene(choice->sceneName, choice->type);
         else if (doc && doc->nodeCount() > 0)
             // Under the selection (an instance's insides: under the instance), named after its type.
@@ -1573,7 +1605,9 @@ void EditorApp::drawMenus()
         commands_.menuItem("node.saveBranch");
         commands_.menuItem("node.makeLocal");
         ImGui::Separator();
+        commands_.menuItem("node.changeType");
         commands_.menuItem("node.attachScript");
+        commands_.menuItem("node.detachScript");
         commands_.menuItem("node.openScript");
         ImGui::EndMenu();
     }

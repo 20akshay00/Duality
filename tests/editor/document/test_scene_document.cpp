@@ -104,6 +104,21 @@ TEST(scene_document_sets_a_node_type_in_place_and_undoes_it)
     CHECK(doc.undo() && doc.text() == before);
 }
 
+TEST(scene_document_gives_an_instance_a_script_and_detaches_it)
+{
+    SceneDocument doc;
+    std::string error;
+    doc.loadText("x.scene.json", R"json({ "nodes": [ { "name": "World", "type": "Node2D" },
+      { "name": "Coin", "instance": "coin", "parent": "." } ] })json", error);
+    const std::string before = doc.text();
+    doc.execute(std::make_unique<SetNodeTypeCommand>(1, "GoldCoin"));
+    CHECK(doc.nodeType(1) == "GoldCoin");
+    CHECK(doc.text().find(R"("name": "Coin", "type": "GoldCoin", "instance": "coin")") != std::string::npos);
+    doc.execute(std::make_unique<SetNodeTypeCommand>(1, ""));
+    CHECK(doc.text() == before && doc.history().nextUndo()->label() == "Detach script");
+    CHECK(doc.undo() && doc.nodeType(1) == "GoldCoin");
+}
+
 TEST(scene_document_marks_an_instance_editable_in_its_head_line)
 {
     SceneDocument doc;

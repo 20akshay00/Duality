@@ -6,12 +6,30 @@
 
 void DeleteNodeCommand::change(SceneFile &file)
 {
-    if (node_ <= 0 || node_ >= int(file.nodes.size()))
+    std::vector<std::string> paths;
+    std::string parentPath;
+    for (int n : scene_paths::outermost(file, nodes_))
+        if (n > 0)
+        {
+            paths.push_back(scene_paths::pathOf(file, n));
+            if (parentPath.empty())
+                parentPath = file.nodes[size_t(n)].value.value("parent", std::string("."));
+        }
+    if (paths.empty())
         return;
-    name_ = scene_paths::nameOf(file, node_);
-    const std::string path = scene_paths::pathOf(file, node_);
-    const std::string parentPath = file.nodes[size_t(node_)].value.value("parent", std::string("."));
-    std::vector<int> doomed = scene_paths::subtree(file, node_);
+    name_ = paths.size() == 1 ? scene_paths::nameOf(file, scene_paths::find(file, paths[0]))
+                              : std::to_string(paths.size()) + " nodes";
+    for (const std::string &p : paths)
+        deleteOne(file, scene_paths::find(file, p));
+    selectAfter_ = parentPath == "." ? 0 : scene_paths::find(file, parentPath);
+}
+
+void DeleteNodeCommand::deleteOne(SceneFile &file, int node)
+{
+    if (node <= 0)
+        return;
+    const std::string path = scene_paths::pathOf(file, node);
+    std::vector<int> doomed = scene_paths::subtree(file, node);
     std::sort(doomed.rbegin(), doomed.rend()); // from the back: the others' indices stay valid
     for (int i : doomed)
         file.nodes.erase(file.nodes.begin() + i);
@@ -24,5 +42,4 @@ void DeleteNodeCommand::change(SceneFile &file)
     };
     file.connections.erase(std::remove_if(file.connections.begin(), file.connections.end(), touches),
                            file.connections.end());
-    selectAfter_ = parentPath == "." ? 0 : scene_paths::find(file, parentPath);
 }

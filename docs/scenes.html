@@ -432,6 +432,10 @@ it (<code>Coin1/Sprite</code>); its connections come along with their paths move
 connections may name nodes inside an instance by path, and nodes may be added under them. The first node may
 be an instance too: the scene then extends that one (Godot's inherited scenes). A scene can't contain itself,
 directly or through others: the converter names the chain.</p>
+<p><b>A script on an instance.</b> An instance may also have a <code>"type"</code>: a type derived from its scene
+root's, which the root then has (Godot's script on an instanced node). <code>{ "name": "Gold", "instance": "coin",
+"type": "GoldCoin" }</code> is a coin with the coin scene's nodes, values and connections, and <code>GoldCoin</code>'s
+code and properties. A type that doesn't derive from the root's is an error.</p>
 <p><b>Why copy, not reference.</b> The DS loader stays as it is (one pass, every node checked before anything is
 built, memory known in advance), and an instance costs no time when loading. The price is ROM: each instance
 repeats its scene's records (a few dozen bytes per node). Changing <code>coin.scene.json</code> changes every scene
