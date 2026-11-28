@@ -14,7 +14,7 @@
 
 #pragma once
 
-#include "duality/nodes/2d/sprite2d.h"
+#include "duality/nodes/2d/sprite_texture.h"
 #include "duality/nodes/gui/button.h"
 
 /// A button drawn from one texture whose frames are its states: normal, pressed, focused, disabled.
@@ -23,16 +23,13 @@ class TextureButton : public Button
     DL_NODE(TextureButton, Button)
 
 public:
-    TextureButton() = default;
-    ~TextureButton() override { releaseTexture(); }
-
     /// The image: one texture whose frames are the states, by name (art/). It must have a hardware
     /// sprite size (8 to 64 pixels a side).
-    Texture *texture() const { return texture_; }
-    void setTexture(Texture *texture);
+    Texture *texture() const { return image_.texture(); }
+    void setTexture(Texture *texture) { image_.setTexture(texture, isInsideTree(), name()); }
     /// Which screens may show it (the stylus is on the bottom one). Its texture is uploaded to each.
-    Screens screens() const { return screens_; }
-    void setScreens(Screens screens);
+    Screens screens() const { return image_.screens(); }
+    void setScreens(Screens screens) { image_.setScreens(screens, isInsideTree(), name()); }
 
     /// The frame shown normally.
     /// @group Frames
@@ -58,11 +55,6 @@ protected:
     void engineTouchReleased(Vector2 at, bool inside) override;
 
 private:
-    void acquireTexture();
-    void releaseTexture();
-
-    Texture *texture_ = nullptr;
-    Screens screens_ = Screens::Bottom;
-    bool acquired_ = false;     // holding references on texture_ for screens_
+    SpriteTexture image_{Screens::Bottom};
     bool stylusInside_ = false; // the stylus holds it, inside its box
 };

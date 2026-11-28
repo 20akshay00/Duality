@@ -6,7 +6,7 @@
 //   0. Each screen's scroll: its camera's view (camera2d.h) against the fixed
 //      layout. A sprite or layer moves by it times its factor: 1, 0 under a
 //      CanvasLayer, a Parallax2D's scrollScale. Labels don't scroll.
-//   1. Collect every visible Sprite2D (and TextureButton) that has a texture, with its z (zIndex,
+//   1. Collect every visible Sprite2D (and TextureButton, TextureProgressBar) with a texture, with its z (zIndex,
 //      added up through its ancestors). A node with ySortEnabled has its
 //      children walked in order of their y (+ ySortOrigin): lower on screen is
 //      later, so in front.

@@ -108,6 +108,7 @@ with extended palettes, animations, background images, on the DS and the PC: <co
   <a href="#backgrounds">8. Background images</a>
   <a href="#code">9. What changes in the code</a>
   <a href="#decisions">10. Decisions and later</a>
+  <a href="#import">11. Import settings</a>
 </nav>
 
 <h2 id="today">1. Today, and what real art needs</h2>
@@ -333,6 +334,25 @@ when the image crosses a cell (25 or 33 cells instead of 825; today a crossing c
 <li>Streaming only the current frame to VRAM, if large animated characters run short of VRAM.</li>
 <li>Aseprite tilesets (the file the reader stops on).</li>
 </ul>
+
+<h2 id="import">11. Import settings (2026-11-28)</h2>
+<p>Per-image options go in a file beside the image with the same name and <code>.import.json</code>, like Godot's
+<code>.import</code> files (<code>duality/tools/art_import_settings.h</code>). A missing file means no options; an
+unknown key is an error, so a typo is caught.</p>
+<div class="tree">art/ui/
+  health.png                 the full bar, one image
+  health.import.json         { "progressFrames": 17, "fill": "LeftToRight" }</div>
+<p><b>progressFrames</b> (2 to 64) makes the image a progress bar: the converter cuts it into that many fill levels,
+frame 0 empty and the last full, for a <code>TextureProgressBar</code>. The asset stays one image; the frames are
+generated. <b>fill</b> is the direction: <code>LeftToRight</code> (default), <code>RightToLeft</code>,
+<code>TopToBottom</code>, <code>BottomToTop</code>. Levels are measured over the image's opaque part, so padding around
+the bar doesn't count: level <i>k</i> of <i>n</i> shows round(<i>k</i> &times; length / (<i>n</i> &minus; 1)) pixels
+from the start side.</p>
+<p><b>Why frames.</b> The hardware draws a sprite whole, so a bar can't show part of its image. As frames, every bar
+of a kind shares one texture in VRAM (a 64&times;8 4bpp level is 256 B; 17 levels 4.3 KB), and a value change is only a
+frame number. The price is resolution: 17 levels move in 4-pixel steps on a 64-pixel bar. A pixel-exact mode (a
+per-bar copy of the tiles, its edge tile rewritten when the value changes) can come later without changing the
+format.</p>
 </main>
 
 <script>

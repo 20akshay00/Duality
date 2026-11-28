@@ -16,6 +16,7 @@
 #include "duality/render/tile_map_data.h"
 #include "duality/nodes/gui/keyboard.h"
 #include "duality/nodes/gui/texture_button.h"
+#include "duality/nodes/gui/texture_progress_bar.h"
 
 #include <initializer_list>
 #include <algorithm>
@@ -157,7 +158,7 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
             keyboards_[keyboardCount_++] = keyboard;
         }
     }
-    // Sprites: Sprite2D, and TextureButton (a button drawn from its texture's frames).
+    // Sprites: Sprite2D, and the GUI nodes drawn from a texture's frames (TextureButton, TextureProgressBar).
     auto addSprite = [&](const Node2D &n, const Texture *texture, int frame, Screens screens) {
         if (!n.isVisibleInTree() || !texture || count_ >= MAX_COLLECTED)
             return;
@@ -179,6 +180,8 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
     }
     else if (const TextureButton *button = node.as<TextureButton>())
         addSprite(*button, button->texture(), button->shownFrame(), button->screens());
+    else if (const TextureProgressBar *bar = node.as<TextureProgressBar>())
+        addSprite(*bar, bar->texture(), bar->shownFrame(), bar->screens());
 
     const Node2D *n2 = node.as<Node2D>();
     if (!n2 || !n2->ySortEnabled)

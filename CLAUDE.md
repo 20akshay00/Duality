@@ -101,7 +101,8 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   formulas. docs/transitions.html.
 - **Menus are `Control` / `Button` nodes** (`nodes/gui/`): a Label child for the text, a child named
   `Focus` shown while focused; `HSlider` / `VSlider` (a `Range`) move a child named `Grabber`; `TextureButton` draws its
-  states from one texture's frames; connect `pressed` in the scene file. Game input goes through actions
+  states from one texture's frames; `TextureProgressBar` shows the frame for its value (the levels cut
+  from one image by `art/NAME.import.json` `{ "progressFrames": 17 }`); connect `pressed` in the scene file. Game input goes through actions
   (`input::pressed("jump")`, the game's `input.json`; built-in `ui_*`), not raw buttons.
 - **Text entry is the `Keyboard` node** (`nodes/gui/keyboard.h`, docs/keyboard.html): one generated
   image on the bottom screen, not libnds's keyboard.

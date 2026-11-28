@@ -1,5 +1,7 @@
 #include "duality/tools/art_converter.h"
 
+#include "duality/tools/art_import_settings.h"
+
 #include "third_party/cute_aseprite/cute_aseprite.h"
 #include "third_party/lodepng/lodepng.h"
 
@@ -560,9 +562,11 @@ bool convertArtFile(const std::string &root, const std::string &path, BakedArt &
                     std::vector<std::string> &warnings)
 {
     ArtImage image;
+    ArtImportSettings settings;
     const std::string ext = lower(fs::path(path).extension().string());
     const bool ok = ext == ".png" ? readPng(path, image, errors) : readAseprite(path, image, errors);
-    return ok && bakeArt(image, artName(root, path), path, out, errors, warnings);
+    return ok && readImportSettings(path, settings, errors) && applyImportSettings(settings, path, image, errors) &&
+           bakeArt(image, artName(root, path), path, out, errors, warnings);
 }
 
 // --- art.cpp -----------------------------------------------------------------------------------

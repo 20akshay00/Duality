@@ -6,6 +6,7 @@
 #include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/2d/tile_map_layer.h"
 #include "duality/nodes/gui/texture_button.h"
+#include "duality/nodes/gui/texture_progress_bar.h"
 #include "duality/render/font.h"
 #include "duality/render/tile_map_data.h"
 
@@ -81,16 +82,20 @@ void CanvasItems::walk(Node &node, int parentZ, int &order, int (*textWidth)(con
             item.order = order++;
             const CanvasTransform t = CanvasTransform::of(*n2);
             bool have = false;
-            // A sprite: a Sprite2D, or a TextureButton's frame for its state.
+            // A sprite: a Sprite2D, or the frame a TextureButton (its state) or a
+            // TextureProgressBar (its value) shows.
             const Sprite2D *s = node.as<Sprite2D>();
             const TextureButton *tb = s ? nullptr : node.as<TextureButton>();
-            if (s || tb)
+            const TextureProgressBar *bar = s || tb ? nullptr : node.as<TextureProgressBar>();
+            if (s || tb || bar)
             {
-                if (const Texture *tex = s ? s->texture() : tb->texture())
+                if (const Texture *tex = s ? s->texture() : tb ? tb->texture() : bar->texture())
                 {
                     item.kind = CanvasItemKind::Sprite;
                     item.texture = tex;
-                    item.frame = tb ? tb->shownFrame() : (s->frame >= 0 && s->frame < tex->frameCount() ? s->frame : 0);
+                    item.frame = tb    ? tb->shownFrame()
+                                 : bar ? bar->shownFrame()
+                                       : (s->frame >= 0 && s->frame < tex->frameCount() ? s->frame : 0);
                     const float hw = float(tex->width()) / 2, hh = float(tex->height()) / 2;
                     item.corners[0] = t.apply({-hw, -hh});
                     item.corners[1] = t.apply({hw, -hh});
