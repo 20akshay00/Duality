@@ -1,0 +1,44 @@
+{
+  // The inventory: the start scene, one screen (the bottom one to begin with). Its
+  // buttons drive the scene stage; the d-pad and A work on either screen, the stylus
+  // on the bottom one.
+  "layout": "Single",
+  "screen": "Bottom",
+  "nodes": [
+    { "name": "Inventory", "type": "Inventory", "props": { "status": "Status" } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "INVENTORY", "position": [128, 8], "align": "Center", "color": "#ffe070" } },
+
+    { "name": "Swap", "type": "Button", "parent": ".",
+      "props": { "position": [128, 56], "size": [120, 20], "autofocus": true } },
+    { "name": "Text", "type": "Label", "parent": "Swap",
+      "props": { "text": "Swap screens", "position": [0, -7], "align": "Center" } },
+    { "name": "Focus", "type": "Node2D", "parent": "Swap" },
+    { "name": "Left", "type": "Sprite2D", "parent": "Swap/Focus", "props": { "texture": "dot", "position": [-68, 0] } },
+    { "name": "Right", "type": "Sprite2D", "parent": "Swap/Focus", "props": { "texture": "dot", "position": [68, 0] } },
+
+    { "name": "Move", "type": "Button", "parent": ".", "props": { "position": [128, 88], "size": [120, 20] } },
+    { "name": "Text", "type": "Label", "parent": "Move",
+      "props": { "text": "Move me over", "position": [0, -7], "align": "Center" } },
+    { "name": "Focus", "type": "Node2D", "parent": "Move" },
+    { "name": "Left", "type": "Sprite2D", "parent": "Move/Focus", "props": { "texture": "dot", "position": [-68, 0] } },
+    { "name": "Right", "type": "Sprite2D", "parent": "Move/Focus", "props": { "texture": "dot", "position": [68, 0] } },
+
+    { "name": "Level", "type": "Button", "parent": ".", "props": { "position": [128, 120], "size": [120, 20] } },
+    { "name": "Text", "type": "Label", "parent": "Level",
+      "props": { "text": "New level", "position": [0, -7], "align": "Center" } },
+    { "name": "Focus", "type": "Node2D", "parent": "Level" },
+    { "name": "Left", "type": "Sprite2D", "parent": "Level/Focus",
+      "props": { "texture": "dot", "position": [-68, 0] } },
+    { "name": "Right", "type": "Sprite2D", "parent": "Level/Focus",
+      "props": { "texture": "dot", "position": [68, 0] } },
+
+    { "name": "Status", "type": "Label", "parent": ".",
+      "props": { "text": "", "position": [128, 166], "align": "Center", "font": "ark10", "color": "#a0c8ff" } }
+  ],
+  "connections": [
+    { "from": "Swap", "signal": "pressed", "to": ".", "method": "onSwap" },
+    { "from": "Move", "signal": "pressed", "to": ".", "method": "onMove" },
+    { "from": "Level", "signal": "pressed", "to": ".", "method": "onLevel" }
+  ]
+}

@@ -343,7 +343,8 @@ docs/scenes.html, section 5, "Scripts".
   scene's input only (the app loop sets `input::setMuted(tree.mutesInput())` around each
   tree's GUI and process passes); `moveScene` / `swapScreens` take a transition over both
   screens (the stage's own `TransitionPlayer`; the engines trade screens on the covered
-  frame); `changeScenes(top, bottom, transition)`. Not yet: a slide across the screens
+  frame); `changeScenes(top, bottom, transition)`. Example: `examples/screens` (a level on top,
+  an inventory below whose buttons swap, move and reload; both keep their state). Not yet: a slide across the screens
   (display capture), the editor's side (step 3), a start scene per screen; the Keyboard node
   draws only with the sub engine.
 

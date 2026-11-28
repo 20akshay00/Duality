@@ -1,0 +1,14 @@
+{
+  // The level: a one-screen (Single) scene. Its world is its own, (0, 0) at the
+  // top-left of whichever screen it is on; its nodes are on that screen.
+  "layout": "Single",
+  "screen": "Top",
+  "nodes": [
+    { "name": "Level", "type": "Level", "props": { "ball": "Ball", "clock": "Clock" } },
+    { "name": "Ball", "type": "Sprite2D", "parent": ".", "props": { "texture": "ball", "position": [40, 60] } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "LEVEL", "position": [128, 8], "align": "Center", "color": "#ffe070" } },
+    { "name": "Clock", "type": "Label", "parent": ".",
+      "props": { "text": "", "position": [128, 172], "align": "Center", "font": "ark10", "color": "#a0c8ff" } }
+  ]
+}
