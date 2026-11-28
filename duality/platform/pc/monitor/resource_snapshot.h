@@ -64,6 +64,7 @@ struct CounterInfo
     int capacity;     // 0: no fixed limit shown
     const char *unit; // "" or "B"
     bool failure = false; // counts things that went wrong (sprites not drawn): any is bad
+    const char *help = ""; // what it is, in plain words (the monitor's tooltips)
 };
 const CounterInfo &counterInfo(Counter counter);
 

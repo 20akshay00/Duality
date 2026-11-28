@@ -22,36 +22,65 @@ namespace {
 
 constexpr int EFFECT_CHANNELS = 16;
 
+// Plain names (the two screens' counters share one: the monitor shows them side by side),
+// and what each is, for the monitor's tooltips.
+const char *const SPRITES_HELP = "Hardware sprites on this screen: each Sprite2D, AnimatedSprite2D or button "
+                                 "shown is one. 128 per screen; past that, sprites aren't drawn.";
+const char *const SLOTS_HELP = "Each rotated or scaled sprite needs one (sprites with the same rotation and scale "
+                               "share it). 32 per screen; past that, sprites are drawn unrotated.";
+const char *const DROPPED_HELP = "Sprites past the 128 a screen can show, left out of the frame. Show fewer at "
+                                 "once, or spread them over both screens.";
+const char *const UNROTATED_HELP = "Rotated or scaled sprites drawn plain, because all 32 rotation/scale slots "
+                                   "were taken.";
+const char *const SPRITE_VRAM_HELP = "Video memory for sprite textures: 128 KB per screen. A texture is stored "
+                                     "once however many sprites show it, once on each screen that shows it.";
+const char *const IMAGE_TILES_HELP = "Tiles of background images (Background2D, tile maps): 1024 per screen. "
+                                     "Identical tiles are stored once.";
+const char *const LABEL_TILES_HELP = "Tiles that Labels draw their text into: a strip per Label, sized by its "
+                                     "box. 1023 per screen.";
+const char *const PALETTES4_HELP = "Textures with up to 15 colours use one of 16 small palettes per screen; "
+                                   "textures with the same colours share one.";
+const char *const PALETTES8_HELP = "Textures with more than 15 colours use one of 15 large palettes per screen; "
+                                   "textures with the same colours share one.";
+const char *const BG_PALETTES_HELP = "The palettes of background images: 16 per screen; images with the same "
+                                     "colours share one.";
+const char *const LABEL_PALETTES_HELP = "One per text colour (with its outline) in use: 15 per screen.";
+
 const CounterInfo COUNTER_INFO[COUNTER_COUNT] = {
-    {"sprites, top", MAX_SPRITES, ""},
-    {"sprites, bottom", MAX_SPRITES, ""},
-    {"matrices, top", MAX_MATRICES, ""},
-    {"matrices, bottom", MAX_MATRICES, ""},
-    {"dropped sprites, top", 0, "", true},
-    {"dropped sprites, bottom", 0, "", true},
-    {"unrotated sprites, top", 0, "", true},
-    {"unrotated sprites, bottom", 0, "", true},
-    {"sprite VRAM, top", SPRITE_VRAM_BYTES, "B"},
-    {"sprite VRAM, bottom", SPRITE_VRAM_BYTES, "B"},
-    {"image tiles, top", IMAGE_TILES, ""},
-    {"image tiles, bottom", IMAGE_TILES, ""},
-    {"label tiles, top", BG_TILES - 1, ""},
-    {"label tiles, bottom", BG_TILES - 1, ""},
-    {"4bpp palettes, top", sprite_palettes::SLOTS, ""},
-    {"4bpp palettes, bottom", sprite_palettes::SLOTS, ""},
-    {"8bpp palettes, top", sprite_palettes::SLOTS - 1, ""},
-    {"8bpp palettes, bottom", sprite_palettes::SLOTS - 1, ""},
-    {"background palettes, top", sprite_palettes::SLOTS, ""},
-    {"background palettes, bottom", sprite_palettes::SLOTS, ""},
-    {"label palettes, top", label_text::PALETTES, ""},
-    {"label palettes, bottom", label_text::PALETTES, ""},
-    {"scene memory (PC sizes)", DL_SCENE_MEMORY, "B"},
-    {"frame memory", 16 * 1024, "B"},
-    {"nodes", 0, ""},
-    {"signal connections", DL_CONNECTIONS, ""},
-    {"tweens", DL_TWEENS, ""},
-    {"tween steps", DL_TWEEN_STEPS, ""},
-    {"sound effects", EFFECT_CHANNELS, ""},
+    {"Sprites", MAX_SPRITES, "", false, SPRITES_HELP},
+    {"Sprites", MAX_SPRITES, "", false, SPRITES_HELP},
+    {"Rotation/scale slots", MAX_MATRICES, "", false, SLOTS_HELP},
+    {"Rotation/scale slots", MAX_MATRICES, "", false, SLOTS_HELP},
+    {"Sprites not drawn", 0, "", true, DROPPED_HELP},
+    {"Sprites not drawn", 0, "", true, DROPPED_HELP},
+    {"Sprites drawn unrotated", 0, "", true, UNROTATED_HELP},
+    {"Sprites drawn unrotated", 0, "", true, UNROTATED_HELP},
+    {"Sprite graphics", SPRITE_VRAM_BYTES, "B", false, SPRITE_VRAM_HELP},
+    {"Sprite graphics", SPRITE_VRAM_BYTES, "B", false, SPRITE_VRAM_HELP},
+    {"Background image tiles", IMAGE_TILES, "", false, IMAGE_TILES_HELP},
+    {"Background image tiles", IMAGE_TILES, "", false, IMAGE_TILES_HELP},
+    {"Text tiles", BG_TILES - 1, "", false, LABEL_TILES_HELP},
+    {"Text tiles", BG_TILES - 1, "", false, LABEL_TILES_HELP},
+    {"16-colour sprite palettes", sprite_palettes::SLOTS, "", false, PALETTES4_HELP},
+    {"16-colour sprite palettes", sprite_palettes::SLOTS, "", false, PALETTES4_HELP},
+    {"256-colour sprite palettes", sprite_palettes::SLOTS - 1, "", false, PALETTES8_HELP},
+    {"256-colour sprite palettes", sprite_palettes::SLOTS - 1, "", false, PALETTES8_HELP},
+    {"Background palettes", sprite_palettes::SLOTS, "", false, BG_PALETTES_HELP},
+    {"Background palettes", sprite_palettes::SLOTS, "", false, BG_PALETTES_HELP},
+    {"Text palettes", label_text::PALETTES, "", false, LABEL_PALETTES_HELP},
+    {"Text palettes", label_text::PALETTES, "", false, LABEL_PALETTES_HELP},
+    {"Scene memory", DL_SCENE_MEMORY, "B", false,
+     "Where the scene's nodes live. Measured with the PC's sizes (8-byte pointers), a little larger than on the DS."},
+    {"Per-frame scratch memory", 16 * 1024, "B", false,
+     "Temporary memory the engine uses within a frame (sorting, text layout), emptied every frame."},
+    {"Nodes", 0, "", false, "Nodes in the tree. No fixed limit: they take scene memory."},
+    {"Signal connections", DL_CONNECTIONS, "", false,
+     "Connected signals, such as a button's pressed to a method. A fixed pool (DL_CONNECTIONS)."},
+    {"Tweens running", DL_TWEENS, "", false, "Animations made with createTween(). A fixed pool (DL_TWEENS)."},
+    {"Tween steps", DL_TWEEN_STEPS, "", false,
+     "The steps of the running tweens (each tweenProperty is one). A fixed pool (DL_TWEEN_STEPS)."},
+    {"Sound effects playing", EFFECT_CHANNELS, "", false,
+     "Effects playing at once. The DS has 16 sound channels, shared with the music."},
 };
 
 void set(ResourceSnapshot &out, Counter c, size_t value) { out.counters[int(c)] = int(value); }
@@ -220,7 +249,7 @@ void collectDetails(const DisplayEmulator &display, const DisplayState &state, c
 
         // --- Sprite VRAM: sprite textures ---
         VramMap &sprites = out.spriteVram[s];
-        beginMap(sprites, "sprite VRAM", SPRITE_BLOCKS, SPRITE_BLOCK_BYTES);
+        beginMap(sprites, "Sprite graphics", SPRITE_BLOCKS, SPRITE_BLOCK_BYTES);
         const auto &spriteAllocator = display.spriteVramAllocator(screen);
         for (const Texture *t = Texture::first(); t; t = t->next())
             if (!t->isBackground() && t->users(screen) > 0 && t->tiles(screen).valid())
@@ -234,7 +263,7 @@ void collectDetails(const DisplayEmulator &display, const DisplayState &state, c
 
         // --- Image tiles: background textures, keyboards, the blank tile ---
         VramMap &images = out.imageTiles[s];
-        beginMap(images, "image tiles (BG2/BG3)", IMAGE_TILES, IMAGE_TILE_BYTES);
+        beginMap(images, "Background image tiles", IMAGE_TILES, IMAGE_TILE_BYTES);
         const auto &imageAllocator = display.imageTileAllocator(screen);
         addRun(images, 0, imageAllocator.runLength(0), VramOwnerKind::Reserved, "blank tile", nullptr, 1);
         for (const Texture *t = Texture::first(); t; t = t->next())
@@ -254,7 +283,7 @@ void collectDetails(const DisplayEmulator &display, const DisplayState &state, c
 
         // --- Label tiles (BG1): each label's strip ---
         VramMap &labels = out.labelTiles[s];
-        beginMap(labels, "label tiles (BG1)", BG_TILES, BG_TILE_BYTES);
+        beginMap(labels, "Text tiles", BG_TILES, BG_TILE_BYTES);
         addRun(labels, 0, 1, VramOwnerKind::Reserved, "blank tile", nullptr, 1);
         for (const Label *l : walk.labels)
             if (l->strip.screen == s && l->strip.capacity > 0)
@@ -263,8 +292,8 @@ void collectDetails(const DisplayEmulator &display, const DisplayState &state, c
 
         // --- Palettes ---
         PaletteBank *banks = out.palettes[s];
-        const char *titles[4] = {"4bpp sprite palettes", "8bpp sprite palettes (extended)",
-                                 "background palettes (extended)", "label palettes"};
+        const char *titles[4] = {"16-colour sprite palettes", "256-colour sprite palettes", "Background palettes",
+                                 "Text palettes"};
         const int slotCounts[4] = {sprite_palettes::SLOTS, sprite_palettes::SLOTS, sprite_palettes::SLOTS,
                                    label_text::PALETTES};
         for (int b = 0; b < 4; b++)

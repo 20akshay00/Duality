@@ -1,16 +1,17 @@
 // The resource monitor's panels: one tab per resource, drawn with Dear ImGui from a
 // ResourceSnapshot. PC only.
 //
-//   Overview  every counter: now, highest since the scene started, capacity
-//   Sprites   each screen's OAM entries and the node each was built from
-//   VRAM      each screen's three tile pools as maps of blocks, and their owners
-//   Palettes  each screen's palette slots: colours, users, owners
-//   Memory    scene memory, pools, node types; signal and tween pools
-//   Audio     the music, the jingle, the effects playing
-//   Time      PC microseconds per stage of the frame, over the last 4 seconds
+//   Overview         what needs attention (failed, full, past 3/4), then every counter
+//                    with the two screens side by side; each section links to its tab
+//   Sprites          each screen's OAM entries and the node each was built from
+//   Graphics memory  each screen's three VRAM pools as maps of blocks, and its palette slots
+//   Memory           scene memory, pools, node types; signal and tween pools
+//   Sound            the music, the jingle, the effects playing
+//   Time             PC microseconds per stage of the frame, over the last 4 seconds
 //
-// Clicking a sprite row or a VRAM run selects it; the game window outlines the
-// sprites it concerns (platform.cpp).
+// Names are plain words; hovering one shows what it is (CounterInfo::help). Clicking a
+// sprite row or a VRAM run selects it; the game window outlines the sprites it concerns
+// (platform.cpp).
 
 #pragma once
 

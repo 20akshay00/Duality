@@ -445,15 +445,19 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - A budget overlay you can toggle: CPU %, sprites n/128 and matrices n/32 per screen, VRAM used,
   scene memory used, drop counters.
 - **The resource monitor (PC host, F4; step 3a', done 2026-11-26):** a second window, drawn with
-  Dear ImGui in the editor's identity (`platform/pc/monitor/`). Panels: Overview (every counter:
-  now, highest since the scene started, capacity), Sprites (each screen's OAM entries and the node
-  each came from; a click outlines it in the game), VRAM (sprite VRAM, image tiles and label tiles
-  as maps of blocks with their owners, fragmentation), Palettes (slots, colours, owners), Memory
-  (scene memory, pools, nodes by type), Audio (music, jingle, effects playing), Time (PC
+  Dear ImGui in the editor's identity (`platform/pc/monitor/`). Panels: Overview (first what needs
+  attention: anything that failed, is full or past three quarters at its highest, each a link to
+  its tab; then every counter, the two screens side by side, now and highest against capacity),
+  Sprites (each screen's OAM entries and the node each came from; a click outlines it in the
+  game), Graphics memory (sprite VRAM, image tiles and label tiles as maps of blocks with their
+  owners, fragmentation; palette slots, colours, owners), Memory (scene memory, pools, nodes by
+  type), Sound (music, jingle, effects playing), Time (PC
   microseconds per frame stage, `app::frameTimes()`, plus the host's own work). Counters are read
   every frame, details only while the window is open. Everything comes from the engine's own books
   (the block allocators, `sprite_palettes::contents`, `SceneTree::firstPool`), so it is exact,
-  except node sizes, which are the PC's (8-byte pointers). Fonts: IBM Plex, compiled in with `#embed`.
+  except node sizes, which are the PC's (8-byte pointers). Names are plain words ("rotation/scale
+  slots", not "matrices"); hovering one shows what it is (`CounterInfo::help`; reworded for
+  newcomers 2026-11-28). Fonts: IBM Plex, compiled in with `#embed`.
   **Tooling costs the DS nothing (decided 2026-11-26):** what only the tools need is recorded on
   the PC side. The renderer writes OAM owners only into an `OamOwners` record the monitor hands it
   (`Renderer::recordOwners`; on the DS a null pointer); effects are logged by the PC host's audio

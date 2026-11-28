@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <initializer_list>
 #include <string>
 
 using namespace monitor_style;
@@ -13,6 +14,35 @@ using namespace monitor_style;
 namespace {
 
 const char *const SCREEN_NAMES[SCREEN_COUNT] = {"top", "bottom"};
+
+enum Tab : int
+{
+    TabOverview,
+    TabSprites,
+    TabGraphics,
+    TabMemory,
+    TabSound,
+    TabTime,
+    TAB_COUNT
+};
+const char *const TAB_NAMES[TAB_COUNT] = {"Overview", "Sprites", "Graphics memory", "Memory", "Sound", "Time"};
+
+// A tab to bring to the front at the next draw (a link in the Overview), or -1.
+int tabToOpen = -1;
+
+// The tab that shows a counter in detail.
+Tab tabOf(Counter c)
+{
+    if (c < Counter::SpriteVramTop)
+        return TabSprites;
+    if (c < Counter::SceneMemory)
+        return TabGraphics;
+    if (c < Counter::Effects)
+        return TabMemory;
+    return TabSound;
+}
+
+bool perScreen(Counter c) { return c < Counter::SceneMemory; }
 
 // --- Small pieces --------------------------------------------------------------------
 
@@ -29,6 +59,30 @@ void note(const char *text)
     ImGui::PushStyleColor(ImGuiCol_Text, MUTED);
     ImGui::TextWrapped("%s", text);
     ImGui::PopStyleColor();
+}
+
+// A wrapped tooltip for the last item, after a short hover; `more` (if any) muted below.
+void helpTooltip(const char *text, const char *more = nullptr)
+{
+    if (!text || !*text || !ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+        return;
+    ImGui::SetNextWindowSize({ImGui::GetFontSize() * 24, 0});
+    ImGui::BeginTooltip();
+    ImGui::TextWrapped("%s", text);
+    if (more)
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(MUTED), "%s", more);
+    ImGui::EndTooltip();
+}
+
+// A heading with a link to the tab that has the details.
+void headingWithLink(const MonitorPanelInput &in, const char *text, Tab tab)
+{
+    heading(in, text);
+    ImGui::SameLine(0, ImGui::GetFontSize());
+    ImGui::PushID(text);
+    if (ImGui::TextLink("details"))
+        tabToOpen = tab;
+    ImGui::PopID();
 }
 
 // A dot in a screen's colour, then the text on the same line.
@@ -150,39 +204,161 @@ void counterRow(const MonitorPanelInput &in, Counter c, int screen)
     meter(now, high, info.capacity, ImGui::GetContentRegionAvail().x);
 }
 
+// A counter's value in a table cell: its bar (the tick: the highest), then "now / capacity"
+// coloured by the highest. The tooltip has the numbers in words.
+void counterCell(const MonitorPanelInput &in, Counter c)
+{
+    const CounterInfo &info = counterInfo(c);
+    const int now = in.snapshot[c], high = in.marks.highest(c);
+    char a[32], cap[32], text[72];
+    formatValue(a, sizeof a, now, info.unit);
+    formatValue(cap, sizeof cap, info.capacity, info.unit);
+    if (info.capacity > 0)
+        std::snprintf(text, sizeof text, "%s / %s", a, cap);
+    else
+        std::snprintf(text, sizeof text, "%s", a);
+    ImGui::BeginGroup();
+    if (info.capacity > 0)
+    {
+        meter(now, high, info.capacity, std::max(24.0f, ImGui::GetContentRegionAvail().x * 0.4f));
+        ImGui::SameLine();
+    }
+    monoText(in, text, high > 0 ? fillColour(high, info.capacity, info.failure) : FAINT);
+    ImGui::EndGroup();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+    {
+        char b[32];
+        formatValue(b, sizeof b, high, info.unit);
+        if (info.capacity > 0)
+            ImGui::SetTooltip("Now %s; the highest since the scene started: %s (the tick).\nThe DS has room for %s.",
+                              a, b, cap);
+        else
+            ImGui::SetTooltip("Now %s; the highest since the scene started: %s.", a, b);
+    }
+}
+
+// A row's name, with what it is in its tooltip.
+void counterName(Counter c)
+{
+    ImGui::TextUnformatted(counterInfo(c).name);
+    helpTooltip(counterInfo(c).help);
+}
+
+// Rows of per-screen counters: the name, then the top and bottom screens side by side.
+void screenTable(const MonitorPanelInput &in, const char *id, std::initializer_list<Counter> tops)
+{
+    if (!ImGui::BeginTable(id, 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
+        return;
+    ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch, 1.5f);
+    ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch, 1.6f);
+    ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch, 1.6f);
+    ImGui::TableNextRow();
+    ImGui::TableNextColumn();
+    for (int s = 0; s < SCREEN_COUNT; s++)
+    {
+        ImGui::TableNextColumn();
+        screenDot(s);
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(MUTED), "%s", s == 0 ? "Top screen" : "Bottom screen");
+    }
+    for (Counter top : tops)
+    {
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        counterName(top);
+        for (int s = 0; s < SCREEN_COUNT; s++)
+        {
+            ImGui::TableNextColumn();
+            ImGui::PushID(s);
+            counterCell(in, Counter(int(top) + s));
+            ImGui::PopID();
+        }
+    }
+    ImGui::EndTable();
+}
+
+// Rows of counters both screens share.
+void sharedTable(const MonitorPanelInput &in, const char *id, std::initializer_list<Counter> counters)
+{
+    if (!ImGui::BeginTable(id, 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
+        return;
+    ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch, 1.5f);
+    ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch, 3.2f);
+    for (Counter c : counters)
+    {
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        counterName(c);
+        ImGui::TableNextColumn();
+        counterCell(in, c);
+    }
+    ImGui::EndTable();
+}
+
+// What doesn't fit, or nearly: anything that failed (sprites not drawn), anything full,
+// anything past three quarters at its highest. Each links to the tab with the details.
+void needsAttention(const MonitorPanelInput &in)
+{
+    heading(in, "Needs attention");
+    int shown = 0;
+    for (int i = 0; i < COUNTER_COUNT; i++)
+    {
+        const Counter c = Counter(i);
+        const CounterInfo &info = counterInfo(c);
+        const int high = in.marks.highest(c);
+        const bool failed = info.failure && high > 0;
+        const bool full = !info.failure && info.capacity > 0 && high >= info.capacity;
+        const bool close = !info.failure && info.capacity > 0 && high * 4 >= info.capacity * 3;
+        if (!failed && !full && !close)
+            continue;
+        char where[32] = "";
+        if (perScreen(c))
+            std::snprintf(where, sizeof where, " on the %s screen", SCREEN_NAMES[i % 2]);
+        char cap[32], b[32], line[160], more[64];
+        formatValue(b, sizeof b, high, info.unit);
+        formatValue(cap, sizeof cap, info.capacity, info.unit);
+        if (failed)
+            std::snprintf(line, sizeof line, "%s%s: up to %s at once this scene", info.name, where, b);
+        else
+            std::snprintf(line, sizeof line, "%s%s: %s, at most %s of %s", info.name, where,
+                          full ? "full" : "nearly full", b, cap);
+        ImGui::PushID(i);
+        ImGui::PushStyleColor(ImGuiCol_Text, failed || full ? ERR : WARN);
+        if (ImGui::Selectable(line))
+            tabToOpen = tabOf(c);
+        ImGui::PopStyleColor();
+        ImGui::PopID();
+        std::snprintf(more, sizeof more, "Click for the %s tab.", TAB_NAMES[tabOf(c)]);
+        helpTooltip(info.help, more);
+        shown++;
+    }
+    if (shown == 0)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, OK);
+        ImGui::TextUnformatted("Nothing: everything fits, with room to spare.");
+        ImGui::PopStyleColor();
+    }
+}
+
 void overview(const MonitorPanelInput &in)
 {
-    struct Group
-    {
-        const char *title;
-        Counter first;
-        int count;
-        bool perScreen;
-    };
-    const Group groups[] = {
-        {"Sprites", Counter::SpritesTop, 8, true},
-        {"VRAM", Counter::SpriteVramTop, 6, true},
-        {"Palettes", Counter::Palettes4Top, 8, true},
-        {"Memory and pools", Counter::SceneMemory, 6, false},
-        {"Sound", Counter::Effects, 1, false},
-    };
-    note("Now, and the highest since the scene started (the tick on each bar). The highest is what has to fit on "
-         "the DS.");
-    for (const Group &g : groups)
-    {
-        heading(in, g.title);
-        if (!ImGui::BeginTable(g.title, 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
-            continue;
-        ImGui::TableSetupColumn("resource", ImGuiTableColumnFlags_WidthStretch, 2.2f);
-        ImGui::TableSetupColumn("now", ImGuiTableColumnFlags_WidthStretch, 0.8f);
-        ImGui::TableSetupColumn("highest", ImGuiTableColumnFlags_WidthStretch, 0.8f);
-        ImGui::TableSetupColumn("of", ImGuiTableColumnFlags_WidthStretch, 0.8f);
-        ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch, 1.6f);
-        ImGui::TableHeadersRow();
-        for (int i = 0; i < g.count; i++)
-            counterRow(in, Counter(int(g.first) + i), g.perScreen ? i % 2 : -1);
-        ImGui::EndTable();
-    }
+    note("What the scene uses of the DS's fixed resources. A bar's tick is the highest since the scene started: "
+         "that is what has to fit. Hover a name to see what it is.");
+    needsAttention(in);
+
+    headingWithLink(in, "Sprites", TabSprites);
+    screenTable(in, "sprites", {Counter::SpritesTop, Counter::MatricesTop});
+
+    headingWithLink(in, "Graphics memory", TabGraphics);
+    screenTable(in, "graphics",
+                {Counter::SpriteVramTop, Counter::ImageTilesTop, Counter::LabelTilesTop, Counter::Palettes4Top,
+                 Counter::Palettes8Top, Counter::BgPalettesTop, Counter::LabelPalettesTop});
+
+    headingWithLink(in, "Memory", TabMemory);
+    sharedTable(in, "memory", {Counter::SceneMemory, Counter::FrameMemory, Counter::Nodes, Counter::Connections,
+                               Counter::Tweens, Counter::TweenSteps});
+
+    headingWithLink(in, "Sound", TabSound);
+    sharedTable(in, "sound", {Counter::Effects});
 }
 
 // --- Sprites -----------------------------------------------------------------------------
@@ -191,7 +367,7 @@ void spritesFor(const MonitorPanelInput &in, int s, MonitorSelection &selection)
 {
     const Counter sprites = Counter(int(Counter::SpritesTop) + s), matrices = Counter(int(Counter::MatricesTop) + s);
     char line[160];
-    std::snprintf(line, sizeof line, "%d of %d entries (highest %d)  ·  %d of %d matrices (highest %d)",
+    std::snprintf(line, sizeof line, "%d of %d sprites (highest %d)  ·  %d of %d rotation/scale slots (highest %d)",
                   in.snapshot[sprites], MAX_SPRITES, in.marks.highest(sprites), in.snapshot[matrices], MAX_MATRICES,
                   in.marks.highest(matrices));
     ImGui::TextUnformatted(line);
@@ -200,10 +376,12 @@ void spritesFor(const MonitorPanelInput &in, int s, MonitorSelection &selection)
     if (dropped || unrotated)
     {
         ImGui::PushStyleColor(ImGuiCol_Text, ERR);
-        ImGui::Text("%d sprites not drawn (OAM full), %d drawn unrotated (matrices full)", dropped, unrotated);
+        ImGui::Text("%d sprites not drawn (over %d), %d drawn unrotated (all %d slots taken)", dropped, MAX_SPRITES,
+                    unrotated, MAX_MATRICES);
         ImGui::PopStyleColor();
     }
-    note("OAM order is draw order: entry 0 is in front. Click a row to outline the sprite in the game.");
+    note("Every hardware sprite on this screen, front to back (the hardware's list, OAM: entry 0 is drawn in "
+         "front). Click a row to outline its sprite in the game window.");
 
     const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_BordersInnerV |
                                   ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_Resizable;
@@ -216,7 +394,7 @@ void spritesFor(const MonitorPanelInput &in, int s, MonitorSelection &selection)
     ImGui::TableSetupColumn("texture", ImGuiTableColumnFlags_WidthStretch, 2.0f);
     ImGui::TableSetupColumn("x, y", ImGuiTableColumnFlags_WidthStretch, 1.0f);
     ImGui::TableSetupColumn("size", ImGuiTableColumnFlags_WidthStretch, 0.9f);
-    ImGui::TableSetupColumn("matrix", ImGuiTableColumnFlags_WidthStretch, 0.7f);
+    ImGui::TableSetupColumn("rot/scale slot", ImGuiTableColumnFlags_WidthStretch, 0.9f);
     ImGui::TableHeadersRow();
     const std::vector<SpriteRow> &rows = in.snapshot.sprites[s];
     for (int i = 0; i < int(rows.size()); i++)
@@ -375,18 +553,6 @@ void vramMap(const MonitorPanelInput &in, const VramMap &map, MonitorSelection &
     ImGui::EndTable();
 }
 
-void vram(const MonitorPanelInput &in, MonitorSelection &selection)
-{
-    screenTabs("vram screens", [&](int s) {
-        ImGui::BeginChild("vram", {0, 0});
-        note("Hover a block to see its owner; click to outline the sprites using a texture.");
-        vramMap(in, in.snapshot.spriteVram[s], selection);
-        vramMap(in, in.snapshot.imageTiles[s], selection);
-        vramMap(in, in.snapshot.labelTiles[s], selection);
-        ImGui::EndChild();
-    });
-}
-
 // --- Palettes ------------------------------------------------------------------------------
 
 void paletteBank(const MonitorPanelInput &in, const PaletteBank &bank)
@@ -454,12 +620,20 @@ void paletteBank(const MonitorPanelInput &in, const PaletteBank &bank)
     ImGui::EndTable();
 }
 
-void palettes(const MonitorPanelInput &in)
+// Video memory and palettes: does the art fit?
+void graphics(const MonitorPanelInput &in, MonitorSelection &selection)
 {
-    screenTabs("palette screens", [&](int s) {
-        ImGui::BeginChild("palettes", {0, 0});
-        note("A slot is shared by every texture with exactly the same colours. 8bpp slot 0 is the shared palette of "
-             "procedural textures.");
+    screenTabs("graphics screens", [&](int s) {
+        ImGui::BeginChild("graphics", {0, 0});
+        note("Where this screen's art lives. Video memory is cut into blocks: each map below is one area, a cell per "
+             "block. Hover a block to see whose it is; click it to outline the sprites using that texture.");
+        vramMap(in, in.snapshot.spriteVram[s], selection);
+        vramMap(in, in.snapshot.imageTiles[s], selection);
+        vramMap(in, in.snapshot.labelTiles[s], selection);
+        ImGui::Spacing();
+        ImGui::Separator();
+        note("Palettes: textures with exactly the same colours share a slot. The first 256-colour slot is the "
+             "shared palette of generated (procedural) textures.");
         for (const PaletteBank &bank : in.snapshot.palettes[s])
             paletteBank(in, bank);
         ImGui::EndChild();
@@ -471,6 +645,8 @@ void palettes(const MonitorPanelInput &in)
 void memory(const MonitorPanelInput &in)
 {
     ImGui::BeginChild("memory", {0, 0});
+    note("Main memory the scene takes, and the engine's fixed pools: past a pool's size the engine stops with a "
+         "message saying which define to raise.");
     heading(in, "Scene memory");
     if (ImGui::BeginTable("memory counters", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
     {
@@ -546,6 +722,7 @@ void memory(const MonitorPanelInput &in)
 
 void sound(const MonitorPanelInput &in)
 {
+    note("What is playing now.");
     heading(in, "Music");
     monoText(in, in.snapshot.music ? in.snapshot.music->name : "(none)", in.snapshot.music ? INK : FAINT);
     heading(in, "Jingle");
@@ -581,8 +758,9 @@ void sound(const MonitorPanelInput &in)
 
 void timing(const MonitorPanelInput &in)
 {
-    note("PC microseconds per stage, over the last 4 seconds. They show which stage grows, not whether the DS keeps "
-         "60 fps: the DS is much slower, and differently so. Use melonDS for that.");
+    note("How long each stage of a frame takes on this PC, in microseconds, over the last 4 seconds. Use it to see "
+         "which stage grows. It doesn't say whether the DS keeps 60 frames a second: the DS is much slower, and "
+         "differently so; check that in melonDS.");
     const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp;
     if (!ImGui::BeginTable("stages", 5, flags))
         return;
@@ -651,41 +829,27 @@ bool draw(const MonitorPanelInput &in, MonitorSelection &selection)
 
     if (ImGui::BeginTabBar("panels"))
     {
-        if (ImGui::BeginTabItem("Overview"))
+        const int opening = tabToOpen; // a link sets it while the Overview draws: used at the next draw
+        tabToOpen = -1;
+        for (int t = 0; t < TAB_COUNT; t++)
         {
-            ImGui::BeginChild("overview", {0, 0});
-            overview(in);
-            ImGui::EndChild();
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("Sprites"))
-        {
-            screenTabs("sprite screens", [&](int s) { spritesFor(in, s, selection); });
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("VRAM"))
-        {
-            vram(in, selection);
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("Palettes"))
-        {
-            palettes(in);
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("Memory"))
-        {
-            memory(in);
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("Audio"))
-        {
-            sound(in);
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("Time"))
-        {
-            timing(in);
+            const ImGuiTabItemFlags flags = opening == t ? ImGuiTabItemFlags_SetSelected : 0;
+            if (!ImGui::BeginTabItem(TAB_NAMES[t], nullptr, flags))
+                continue;
+            switch (Tab(t))
+            {
+            case TabOverview:
+                ImGui::BeginChild("overview", {0, 0});
+                overview(in);
+                ImGui::EndChild();
+                break;
+            case TabSprites: screenTabs("sprite screens", [&](int s) { spritesFor(in, s, selection); }); break;
+            case TabGraphics: graphics(in, selection); break;
+            case TabMemory: memory(in); break;
+            case TabSound: sound(in); break;
+            case TabTime: timing(in); break;
+            case TAB_COUNT: break;
+            }
             ImGui::EndTabItem();
         }
         ImGui::EndTabBar();

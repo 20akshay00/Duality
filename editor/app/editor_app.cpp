@@ -1342,6 +1342,10 @@ void EditorApp::drawPlayButtons()
         editor_tooltip::text("Where Play runs the game.\nEmulator: %s", emulatorPath().c_str());
     if (ImGui::BeginPopup("##target"))
     {
+        // Compact rows: the checkboxes take a frame's height, roomy for a menu.
+        const float px = ImGui::GetStyle().FontScaleDpi;
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {ImGui::GetStyle().ItemSpacing.x, std::round(2 * px)});
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {ImGui::GetStyle().FramePadding.x, std::round(1 * px)});
         if (ImGui::Selectable("PC host", !settings_.playOnDs()))
             commands_.run("play.onPc");
         if (ImGui::Selectable("Emulator", settings_.playOnDs()))
@@ -1365,6 +1369,7 @@ void EditorApp::drawPlayButtons()
             settings_.setPlayOptions(o);
             settings_.save();
         }
+        ImGui::PopStyleVar(2);
         ImGui::EndPopup();
     }
     if (state == GameRunner::State::Building || pendingPlay_)
