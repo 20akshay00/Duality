@@ -117,7 +117,7 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   lay out their child Controls (`queueSort()` after changing a child's size in code); connect `pressed` in the scene file. Game input goes through actions
   (`input::pressed("jump")`, the game's `input.json`; built-in `ui_*`), not raw buttons.
 - **Text entry is the `Keyboard` node** (`nodes/gui/keyboard.h`, docs/keyboard.html): one generated
-  image on the bottom screen, not libnds's keyboard.
+  image on the bottom screen (drawn with its scene's engine), not libnds's keyboard.
 - **The console is `os::`** (`platform/os.h`): clock, the owner's name / language / colour,
   `setSleepOnLid`. The lid is the engine's: nodes get `onPaused()` / `onResumed()`, and the
   engine sleeps between frames (never call libnds's sleep functions).

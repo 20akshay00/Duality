@@ -387,22 +387,21 @@ void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenStat
             iy = y;
         }
 
-        // A Keyboard on this layer (bottom screen only) wins over the backgrounds.
+        // A Keyboard on this layer and engine wins over the backgrounds.
         const Keyboard *keyboard = nullptr;
-        if (screen == Engine::Sub)
-            for (int i = 0; i < keyboardCount_; i++)
-            {
-                const Keyboard &k = *keyboards_[i];
-                if (int(k.layer) != layer)
-                    continue;
-                const Vector2 corner = k.globalPosition() - k.size / 2;
-                keyboard = &k;
-                shownZ = keyboardZ_[i];
-                int shiftX, shiftY;
-                shiftFor(s, keyboardFactor_[i], layout, shiftX, shiftY);
-                ix = corner.x.roundToInt() - shiftX;
-                iy = corner.y.roundToInt() - shiftY;
-            }
+        for (int i = 0; i < keyboardCount_; i++)
+        {
+            const Keyboard &k = *keyboards_[i];
+            if (int(k.layer) != layer || k.engine() != screen)
+                continue;
+            const Vector2 corner = k.globalPosition() - k.size / 2;
+            keyboard = &k;
+            shownZ = keyboardZ_[i];
+            int shiftX, shiftY;
+            shiftFor(s, keyboardFactor_[i], layout, shiftX, shiftY);
+            ix = corner.x.roundToInt() - shiftX;
+            iy = corner.y.roundToInt() - shiftY;
+        }
 
         if (keyboard)
             tiles = nullptr;

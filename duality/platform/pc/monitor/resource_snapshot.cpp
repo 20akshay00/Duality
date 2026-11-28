@@ -276,11 +276,10 @@ void collectDetails(const DisplayEmulator &display, const DisplayState &state, c
                 addRun(images, first, imageAllocator.runLength(first), VramOwnerKind::Background, t->name(), t,
                        t->users(screen));
             }
-        if (screen == Engine::Sub)
-            for (const Keyboard *k : walk.keyboards)
-                if (k->drawn())
-                    addRun(images, k->firstImageTile(), imageAllocator.runLength(k->firstImageTile()),
-                           VramOwnerKind::Keyboard, k->name(), k, 1);
+        for (const Keyboard *k : walk.keyboards)
+            if (k->drawn() && k->engine() == screen)
+                addRun(images, k->firstImageTile(), imageAllocator.runLength(k->firstImageTile()),
+                       VramOwnerKind::Keyboard, k->name(), k, 1);
         addUnclaimed(images, imageAllocator);
         finishMap(images);
 
@@ -318,8 +317,8 @@ void collectDetails(const DisplayEmulator &display, const DisplayState &state, c
             const int bank = t->isBackground() ? 2 : t->format() == SpriteFormat::Bpp4 ? 0 : 1;
             addOwner(banks[bank], t->paletteSlot(screen), t->name());
         }
-        if (screen == Engine::Sub)
-            for (const Keyboard *k : walk.keyboards)
+        for (const Keyboard *k : walk.keyboards)
+            if (k->engine() == screen)
                 for (int which = 0; which < 2; which++)
                     addOwner(banks[2], k->paletteSlot(which), k->name());
         for (const Label *l : walk.labels)

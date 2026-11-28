@@ -6,11 +6,13 @@
 #include "duality/nodes/2d/label.h"
 #include "duality/nodes/gui/keyboard.h"
 #include "duality/nodes/tree/gui_input.h"
+#include "duality/nodes/tree/scene_stage.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/display_state.h"
 #include "duality/render/font.h"
 #include "duality/render/keyboard_art.h"
 #include "duality/tools/font_converter.h"
+#include "duality/tools/scene_writer.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 
@@ -323,4 +325,39 @@ TEST(leaving_the_tree_frees_the_tiles_and_palettes)
         CHECK(s.keyboard.drawn());
     }
     CHECK(host_platform::counters().imageFrees[int(Engine::Sub)] == 1);
+}
+
+// A Keyboard draws with its scene's engine: the sub engine for a Dual scene's bottom half, a
+// Single scene's own engine otherwise (so it follows its scene through swaps and moves).
+TEST(keyboard_draws_with_its_scenes_engine)
+{
+    struct KeyboardScene
+    {
+        std::vector<uint8_t> bytes;
+        SceneData data;
+        KeyboardScene(const char *name, SceneSettings settings) : data{name, nullptr, 0}
+        {
+            SceneWriter w;
+            w.setSettings(settings);
+            w.addNode("Keyboard", "Keyboard", w.addNode("Node2D", "Root"));
+            bytes = w.bytes();
+            data.bytes = bytes.data();
+            data.size = uint32_t(bytes.size());
+        }
+    };
+    static const KeyboardScene dual("keyboard_dual", {});
+    static const KeyboardScene top("keyboard_top", {SceneLayout::Single, Screen::Top});
+
+    host_platform::reset();
+    SceneStage stage;
+    stage.loadScene(dual.data);
+    const Keyboard *k = stage.tree(Engine::Main).root()->getNode<Keyboard>("Keyboard");
+    CHECK(k->drawn() && k->engine() == Engine::Sub);
+    CHECK(host_platform::counters().imageWrites[int(Engine::Main)] == 0);
+
+    // A Single scene on the top screen (the main engine): its keyboard is the main engine's.
+    stage.loadScene(top.data, Screen::Top);
+    k = stage.tree(Engine::Main).root()->getNode<Keyboard>("Keyboard");
+    CHECK(k->drawn() && k->engine() == Engine::Main);
+    CHECK(host_platform::counters().imageWrites[int(Engine::Main)] > 100);
 }

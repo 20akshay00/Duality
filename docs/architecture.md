@@ -354,7 +354,8 @@ docs/scenes.html, section 5, "Scripts".
   scene per screen:** project.json's optional `startSceneOther` (`START_SCENE_OTHER`, set in
   Project settings), a one-screen scene loaded on the screen `startScene` leaves free;
   F6 (this scene) starts the scene alone. Not yet: a slide across the screens (display
-  capture); the Keyboard node draws only with the sub engine.
+  capture). A Keyboard draws with its scene's engine (a Dual scene's: the sub engine), so it
+  follows its scene; on the top screen it shows but can't be tapped.
 
 ## Memory
 
@@ -1718,7 +1719,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   between keys (the GUI's rule; past the edge the focus leaves), A types, B deletes / cancels,
   Start submits, L is Shift (one capital, caps lock, off). New `Control` hooks for it:
   `engineTouchPressed(at)`, `engineTouchReleased(at, inside)`, `engineNavigate(direction)`.
-- **Renderer:** a Keyboard on an image layer (bottom screen) wins over Background2Ds there; its
+- **Renderer:** a Keyboard on an image layer (its scene's engine: the touch screen) wins over Background2Ds there; its
   cells are hardware entries already (`fillCells`).
 - **Built in 10a:** all of the above; Catcher's title has a Name button opening
   `name.scene.json` (the name is saved with the best score: "Best 5 by PLAYER"). Checked on DS

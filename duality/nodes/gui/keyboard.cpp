@@ -4,6 +4,7 @@
 #include "duality/core/assert.h"
 #include "duality/core/input/input.h"
 #include "duality/nodes/2d/label.h"
+#include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/platform.h"
 #include "duality/render/font.h"
 #include "duality/render/sprite_palettes.h"
@@ -69,18 +70,20 @@ void Keyboard::engineEnterTree()
         f = Font::find(Font::DEFAULT_NAME);
     DL_ASSERT(f, "'%s': no font for the keys", name());
 
+    // A Dual scene's keyboard is on its bottom half; a Single scene's, on the scene's engine.
+    engine_ = tree() && tree()->singleScreen() ? tree()->engine() : Engine::Sub;
     plan(*layout_, *f, plan_);
-    firstTile_ = platform::uploadImageTiles(Engine::Sub, nullptr, plan_.tileCount);
+    firstTile_ = platform::uploadImageTiles(engine_, nullptr, plan_.tileCount);
     draw(*layout_, *f, plan_,
          [](void *self, int first, const uint8_t *tiles, int count) {
-             platform::writeImageTiles(Engine::Sub, static_cast<Keyboard *>(self)->firstTile_ + first - 1, tiles,
-                                       count);
+             Keyboard *k = static_cast<Keyboard *>(self);
+             platform::writeImageTiles(k->engine_, k->firstTile_ + first - 1, tiles, count);
          },
          this);
     for (int h = 0; h < 2; h++)
     {
         palette(backColor, keyColor, textColor, h == 1, palettes_[h]);
-        slots_[h] = sprite_palettes::acquireBackground(Engine::Sub, palettes_[h], COLOURS);
+        slots_[h] = sprite_palettes::acquireBackground(engine_, palettes_[h], COLOURS);
     }
     if (focusKey_ >= layout_->count)
         focusKey_ = 0;
@@ -91,12 +94,12 @@ void Keyboard::engineEnterTree()
 void Keyboard::engineExitTree()
 {
     if (firstTile_ > 0)
-        platform::freeImageTiles(Engine::Sub, firstTile_);
+        platform::freeImageTiles(engine_, firstTile_);
     firstTile_ = 0;
     for (int &slot : slots_)
         if (slot >= 0)
         {
-            sprite_palettes::releaseBackground(Engine::Sub, slot);
+            sprite_palettes::releaseBackground(engine_, slot);
             slot = -1;
         }
     pressedKey_ = -1;

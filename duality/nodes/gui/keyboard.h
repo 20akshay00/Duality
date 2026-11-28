@@ -1,6 +1,9 @@
 // Keyboard: text entry on the touch screen (docs/keyboard.html). A Control drawn
-// as one image on an image layer of the bottom screen: the engine generates the
-// picture when it enters the tree (render/keyboard_art.h), from its colours and font.
+// as one image on an image layer: the engine generates the picture when it enters the
+// tree (render/keyboard_art.h), from its colours and font. It draws with its scene's
+// engine: the sub engine (a Dual scene's bottom half) or a Single scene's own, so it
+// follows its scene through swaps and moves. Its scene belongs on the bottom (touch)
+// screen: on the top one it shows but can't be tapped.
 //
 //     { "name": "Keyboard", "type": "Keyboard", "parent": ".",
 //       "props": { "position": [128, 400], "label": "Name", "maxLength": 12, "autofocus": true } }
@@ -90,7 +93,9 @@ public:
     int cellRows() const { return layout_->rows; }
     uint32_t version() const { return version_; }
     bool drawn() const { return firstTile_ > 0; }
-    // Its run in the bottom screen's image tile pool (0: not drawn), and its two
+    // The 2D engine it draws with (set on entering the tree; see the header comment).
+    Engine engine() const { return engine_; }
+    // Its run in its engine's image tile pool (0: not drawn), and its two
     // extended background palette slots (normal, highlight; -1: none).
     int firstImageTile() const { return firstTile_; }
     int imageTileCount() const { return plan_.tileCount; }
@@ -126,7 +131,8 @@ private:
     bool capsLock_ = false;
     int focusKey_ = 0;
     int pressedKey_ = -1;
-    int firstTile_ = 0;          // the run in the bottom screen's image tile pool; 0: not drawn
+    int firstTile_ = 0;          // the run in engine_'s image tile pool; 0: not drawn
+    Engine engine_ = Engine::Sub; // the engine it draws with
     int slots_[2] = {-1, -1};    // extended palettes: normal, highlight
     uint16_t palettes_[2][keyboard_art::COLOURS];
     uint16_t cells_[MAX_ROWS][MAX_COLS] = {};
