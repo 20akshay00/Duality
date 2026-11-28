@@ -1,21 +1,21 @@
 {
   // The title (the top screen): a neon floor in perspective racing to the horizon
   // (PerspectiveEffect, repeating), a sky on the front layer, the name waving line by line
-  // (WaveEffect on the text), everything trailing (EchoEffect: display capture).
+  // (WaveEffect on the text), everything trailing (ScreenEnvironment's echo: display capture).
   "layout": "Single",
   "screen": "Top",
   "nodes": [
-    { "name": "Title", "type": "Title", "props": { "camera": "Camera" } },
+    { "name": "Title", "type": "Title", "props": { "camera": "Floor/Camera" } },
     { "name": "Floor", "type": "Background2D", "parent": ".", "props": { "texture": "floor", "layer": "Back" } },
     { "name": "Sky", "type": "Background2D", "parent": ".", "props": { "texture": "sky", "layer": "Front" } },
-    { "name": "Camera", "type": "PerspectiveEffect", "parent": ".",
-      "props": { "layer": "Back", "horizon": 63, "height": 40, "focal": 150, "repeat": true, "position": [64, 0] } },
-    { "name": "Wave", "type": "WaveEffect", "parent": ".",
-      "props": { "front": false, "back": false, "labels": true, "amplitude": 3, "wavelength": 20, "speed": 8,
-                 "top": 72, "bottom": 112 } },
-    { "name": "Trails", "type": "EchoEffect", "parent": ".", "props": { "strength": 9 } },
+    { "name": "Camera", "type": "PerspectiveEffect", "parent": "Floor",
+      "props": { "horizon": 63, "height": 40, "focal": 150, "repeat": true, "position": [64, 0] } },
+    { "name": "Look", "type": "ScreenEnvironment", "parent": ".", "props": { "echo": 9 } },
     { "name": "Name", "type": "Label", "parent": ".",
       "props": { "text": "H  I  N  G  E", "position": [128, 80], "align": "Center", "color": "#ffe070" } },
+    // Under a Label, a layer effect changes the text layer: every Label on this screen (lines 72..112 here).
+    { "name": "Wave", "type": "WaveEffect", "parent": "Name",
+      "props": { "amplitude": 3, "wavelength": 20, "speed": 8, "top": 72, "bottom": 112 } },
     { "name": "Tagline", "type": "Label", "parent": ".",
       "props": { "text": "two screens, one machine", "font": "ark10", "position": [128, 98], "align": "Center",
                  "color": "#a0e8ff" } },

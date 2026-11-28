@@ -4,11 +4,15 @@
   "layout": "Single",
   "screen": "Top",
   "nodes": [
-    { "name": "Driver", "type": "Driver", "props": { "camera": "Camera", "car": "Car", "hud": "Hud" } },
+    { "name": "Driver", "type": "Driver", "props": { "camera": "Track/Camera", "car": "Car", "hud": "Hud", "look": "Look" } },
+    // The haze over the track: the backdrop a colour per line (behind the floor, which fogs into it).
+    { "name": "Look", "type": "ScreenEnvironment", "parent": "." },
+    { "name": "Haze", "type": "GradientEffect", "parent": "Look",
+      "props": { "from": "#ffb070", "to": "#402060", "top": 63, "bottom": 192 } },
     { "name": "Track", "type": "Background2D", "parent": ".", "props": { "texture": "track", "layer": "Back" } },
     { "name": "Sky", "type": "Background2D", "parent": ".", "props": { "texture": "sky", "layer": "Front" } },
-    { "name": "Camera", "type": "PerspectiveEffect", "parent": ".",
-      "props": { "layer": "Back", "horizon": 63, "height": 16, "focal": 110, "drawDistance": 700 } },
+    { "name": "Camera", "type": "PerspectiveEffect", "parent": "Track",
+      "props": { "horizon": 63, "height": 16, "focal": 110, "drawDistance": 700, "fog": 16 } },
     { "name": "Car", "type": "Sprite2D", "parent": ".", "props": { "texture": "car", "position": [128, 166] } },
     { "name": "Hud", "type": "Label", "parent": ".",
       "props": { "text": "", "font": "ark10", "position": [6, 2], "color": "#ffffff" } },

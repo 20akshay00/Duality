@@ -1,7 +1,7 @@
 // The title (scenes/title.scene.json, the top screen): a neon floor in perspective racing
 // towards the horizon (PerspectiveEffect, repeating forever), under a sky on the front layer;
-// the title's text waves line by line (WaveEffect on the text layer); everything trails
-// (EchoEffect: display capture).
+// the title's text waves line by line (a WaveEffect under the name: the text layer); everything trails
+// (ScreenEnvironment's echo: display capture).
 
 #pragma once
 

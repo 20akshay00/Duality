@@ -16,7 +16,7 @@
 #include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/scene_tree.h"
-#include "duality/render/screen_effects.h"
+#include "duality/nodes/2d/screen_environment.h"
 
 /// The driver: the car's handling, the camera, the laps.
 class Driver : public Node2D
@@ -30,6 +30,8 @@ public:
     NodeRef<Sprite2D> car;
     /// Speed and laps.
     NodeRef<Label> hud;
+    /// The screen's look: its echo smears everything while boosting.
+    NodeRef<ScreenEnvironment> look;
 
     void ready() override
     {
@@ -98,8 +100,7 @@ public:
 
         // The echo smears everything while boosting (the main engine only: after a swap the
         // track may be on the sub engine, which can't capture).
-        if (tree()->engine() == Engine::Main)
-            screen::setEcho(Engine::Main, boosting ? 11 : 0);
+        look->echo = tree()->engine() == Engine::Main && boosting ? 11 : 0;
     }
 
 private:

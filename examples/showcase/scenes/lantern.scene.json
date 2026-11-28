@@ -5,6 +5,8 @@
   // sprites are drawn as the sprite window.
   "nodes": [
     { "name": "Cave", "type": "Cave", "props": { "wanderer": "Wanderer" } },
+    // The dark: both screens faded towards black; the lantern's window turns it off inside.
+    { "name": "Dark", "type": "ScreenEnvironment", "parent": ".", "props": { "fade": -13 } },
     { "name": "Rock", "type": "Background2D", "parent": ".",
       "props": { "texture": "cave", "layer": "Back", "screens": "Both" } },
     { "name": "Murals", "type": "Background2D", "parent": ".",

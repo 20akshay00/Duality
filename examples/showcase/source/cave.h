@@ -1,6 +1,6 @@
 // Lantern (scenes/lantern.scene.json): one cave across both screens (a Dual scene, one world).
 // The wanderer's lantern is an ellipse window (ScreenWindow, a child of the wanderer): inside
-// it nothing is dimmed; outside, both screens are dark (screen::dim) and the murals (the
+// it nothing is dimmed; outside, both screens are dark (the scene's ScreenEnvironment) and the murals (the
 // front layer) don't show. The fireflies' light is the sprite window, where the murals do.
 // Walking down the passage crosses the hinge, and the light crosses with you.
 
@@ -11,7 +11,6 @@
 #include "duality/core/input/input.h"
 #include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/object/node_ref.h"
-#include "duality/render/screen_effects.h"
 
 /// The cave: walks the wanderer (d-pad, or tap the bottom screen to walk there).
 class Cave : public Node2D
@@ -25,8 +24,6 @@ public:
     void ready() override
     {
         setLook(rgb15(1, 1, 2));
-        for (Engine e : {Engine::Main, Engine::Sub})
-            screen::dim(e, 13); // the dark: the lantern's window turns it off inside
         target_ = wanderer->position;
     }
 

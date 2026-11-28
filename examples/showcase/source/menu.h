@@ -1,5 +1,5 @@
-// The hub's menu (scenes/menu.scene.json, the bottom screen): three buttons, one per
-// vignette, each opening with a different transition. The background ripples (WaveEffect).
+// The hub's menu (scenes/menu.scene.json, the bottom screen): four buttons, one per
+// vignette, each opening with a different transition. The background ripples (a WaveEffect under it).
 
 #pragma once
 
@@ -19,4 +19,6 @@ public:
     void onMirror() { app::stage().changeScene("mirror", Transition::slide(24, Side::Top)); }
     /// Drift: the track on top and the radar below, sliding in from the right.
     void onDrift() { app::stage().changeScenes("drift", "radar", Transition::slide(20, Side::Right)); }
+    /// Paint: one canvas on both screens, fading in.
+    void onPaint() { app::stage().changeScene("paint", Transition::fade(16)); }
 };

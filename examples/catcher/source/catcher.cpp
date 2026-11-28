@@ -52,11 +52,11 @@
 #include "duality/core/input/input.h"
 #include "duality/core/random.h"
 #include "duality/nodes/tree/renderer.h"
-#include "duality/render/screen_effects.h"
 #include "duality/render/texture.h"
 #include "duality/nodes/audio/audio_stream_player.h"
 #include "duality/nodes/2d/area2d.h"
 #include "duality/nodes/2d/label.h"
+#include "duality/nodes/2d/screen_environment.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/scene_pool.h"
 #include "duality/nodes/object/signal.h"
@@ -201,6 +201,7 @@ public:
     NodeRef<Node2D> gameOver; // hidden until the game ends; holds the game-over lines
     NodeRef<Label> result;    // "You caught 7", in gameOver
     NodeRef<AudioStreamPlayer> music, gameOverJingle;
+    NodeRef<ScreenEnvironment> look; // its fade dims the playfield at game over
 
     void ready() override;
     void process() override;
@@ -212,7 +213,6 @@ private:
     Fruit *spawn();
     int level() const { return score_ / 5; } // difficulty: +1 every 5 catches
     void showHud();
-    void setDim(int level); // both screens (a tween calls it)
     void showStats();
 
     ScenePool<Fruit> pool_;
@@ -239,6 +239,7 @@ DL_TYPE(Catcher,
         DL_FIELD(result),
         DL_FIELD(music),
         DL_FIELD(gameOverJingle),
+        DL_FIELD(look),
         DL_METHOD(onMissed),
         DL_METHOD(onCaught));
 
@@ -344,7 +345,7 @@ void Catcher::onMissed(Fruit &)
         const Vector2 place = gameOver->position;
         gameOver->position.y -= 48;
         Tween &t = createTween().setParallel();
-        t.tweenMethod<&Catcher::setDim>(this, 0, DIM_LEVEL, DIM_FRAMES);
+        t.tweenProperty(*look, "fade", -DIM_LEVEL, DIM_FRAMES);
         t.tweenProperty(*gameOver, "position", place, 45).setTrans(Trans::Bounce).setEase(Ease::Out);
         music->stop(); // fades away (its `fade`) under the jingle
         gameOverJingle->play();
@@ -352,12 +353,6 @@ void Catcher::onMissed(Fruit &)
     else
         audio::play("fruit/miss");
     showHud();
-}
-
-void Catcher::setDim(int level)
-{
-    for (Engine s : {Engine::Main, Engine::Sub})
-        screen::dim(s, level);
 }
 
 void Catcher::onCaught(Fruit &)

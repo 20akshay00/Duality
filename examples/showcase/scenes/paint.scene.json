@@ -1,0 +1,28 @@
+{
+  // Paint: one canvas on both screens (Dual). The screen plan swaps the back image layer for
+  // nothing and the front one for a Bitmap layer named "Paint": a picture with a colour per
+  // pixel, drawn at run time (CanvasTexture). Below, it lies flat under the stylus; above, a
+  // PerspectiveEffect lays it on the ground, fogging into a sunset (a GradientEffect: the
+  // backdrop a colour per line).
+  "screenPlan": { "BG2": "Bitmap Paint", "BG3": "Off" },
+  "nodes": [
+    { "name": "Painter", "type": "Painter", "props": { "camera": "Floor/Camera", "brush": "Brush" } },
+    { "name": "Look", "type": "ScreenEnvironment", "parent": ".", "props": { "screens": "Top" } },
+    { "name": "Sunset", "type": "GradientEffect", "parent": "Look",
+      "props": { "from": "#101848", "to": "#ff8848", "top": 10, "bottom": 70 } },
+    { "name": "Floor", "type": "Background2D", "parent": ".",
+      "props": { "texture": "paint", "layer": "Paint", "screens": "Top" } },
+    { "name": "Camera", "type": "PerspectiveEffect", "parent": "Floor",
+      "props": { "horizon": 70, "height": 36, "focal": 130, "drawDistance": 520, "fog": 12 } },
+    { "name": "Sheet", "type": "Background2D", "parent": ".",
+      "props": { "texture": "paint", "layer": "Paint", "screens": "Bottom", "position": [0, 256] } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "the same picture, laid on the ground", "font": "ark10", "position": [128, 2],
+                 "align": "Center", "color": "#ffe070" } },
+    { "name": "Brush", "type": "Label", "parent": ".",
+      "props": { "text": "", "font": "ark10", "position": [6, 436] } },
+    { "name": "Hint", "type": "Label", "parent": ".",
+      "props": { "text": "X: clear  Start: hub", "font": "ark10", "position": [250, 436], "align": "Right",
+                 "color": "#a0c8ff" } }
+  ]
+}

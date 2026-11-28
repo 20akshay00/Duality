@@ -32,7 +32,7 @@
     { "name": "Crosshair", "type": "Sprite2D", "parent": ".",
       "props": { "texture": "ui/crosshair", "position": [184, 52] } },
     { "name": "Enemy", "type": "Sprite2D", "parent": ".",
-      "props": { "texture": "radar/enemy", "position": [228, 52], "opacity": 8 } },
+      "props": { "texture": "radar/enemy", "position": [228, 52], "modulate": "#ffffff80" } },
 
     { "name": "L1", "type": "Label", "parent": ".",
       "props": { "text": "robot", "font": "ark10", "align": "Center", "position": [36, 74] } },

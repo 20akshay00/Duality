@@ -8,7 +8,9 @@
       "props": { "fruitScene": "fruit", "maxFruits": 12, "spawnEvery": 40, "fruits": "Fruits",
                  "scoreLabel": "Score", "bestLabel": "Best", "livesLabel": "Lives",
                  "gameOver": "GameOver", "result": "GameOver/Result",
-                 "music": "Music", "gameOverJingle": "GameOverJingle" } },
+                 "music": "Music", "gameOverJingle": "GameOverJingle", "look": "Look" } },
+    // Both screens' look: its fade dims the playfield at game over (the text stays bright).
+    { "name": "Look", "type": "ScreenEnvironment", "parent": "." },
 
     // Sound (docs/sound.html): the music fades in with the scene; on a restart the old
     // scene's player fades it out and the new one's takes it back, so it carries on.

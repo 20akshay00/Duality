@@ -1,7 +1,7 @@
 // Mirror (scenes/mirror.scene.json): a lake across both screens, the hinge its waterline. The
 // bottom screen shows the top's landscape again, upside down (a Background2D scaled -1 in y:
-// rotation layers), rippling (WaveEffect on the bottom screen only), under a translucent water
-// sheen (opacity); the boat's reflection is a translucent, flipped sprite. X turns the world
+// rotation layers), rippling (a WaveEffect under the reflection), under a translucent water
+// sheen (modulate's alpha); the boat's reflection is a translucent, flipped sprite. X turns the world
 // over: the screens swap, sliding across the hinge.
 
 #pragma once
