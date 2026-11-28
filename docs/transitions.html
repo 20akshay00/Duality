@@ -264,14 +264,19 @@ Transition::fade(20).in(10).keepMusic()                          <span class="c"
 tree().transitioning()                                           <span class="c">// from the request to the end of "in"</span></pre>
 <p>A second <code>changeScene</code> during "out" is ignored (the first one wins; the PC host prints a warning). During
 "in" it starts the new transition's "out" from the current level, the way music turns around.</p>
-<h3>Effects within a scene</h3>
-<pre>screen::setBrightness(Engine::Main, -8);   <span class="c">// -16 black .. 0 .. 16 white</span>
-screen::dim(Engine::Main, 10);             <span class="c">// darken images, sprites and backdrop; Labels stay bright</span>
-screen::dim(Engine::Main, 10, Layers::Images | Layers::Sprites | Layers::Labels);
-screen::setMosaic(Engine::Sub, 4);     <span class="c">// 1 = off</span></pre>
-<p>These belong to the current scene and reset when it changes. A tween can animate them through
-<code>tweenMethod</code> (section 8). Catcher's game over
-would call <code>screen::dim(Engine::Main, 10)</code>, which leaves "GAME OVER" bright over a darkened playfield.</p>
+<h3>Effects within a scene: ScreenEnvironment</h3>
+<pre>{ "name": "Look", "type": "ScreenEnvironment", "parent": ".",
+  "props": { "brightness": -8,          <span class="c">// the whole screen: -16 black .. 0 .. 16 white</span>
+             "fade": -10,               <span class="c">// images, sprites and backdrop; Labels too with "fadeLabels"</span>
+             "tint": "#ff8080",         <span class="c">// every colour on the screen multiplied (its palettes)</span>
+             "mosaic": 4,               <span class="c">// 1 = off</span>
+             "backdrop": "#102040",     <span class="c">// where nothing is drawn</span>
+             "echo": 9 } }              <span class="c">// trails (main engine only)</span></pre>
+<p>One node per screen (2026-11-28: it replaced the public <code>screen::</code> calls and <code>EchoEffect</code>,
+which are now the engine's own). Its properties are written into the screen's effects every frame, so a tween
+animates them (<code>tweenProperty(look, "fade", -10, 20)</code>, section 8); when it leaves the tree its screens
+go back to normal. Catcher's game over tweens its <code>fade</code>, which leaves "GAME OVER" bright over a
+darkened playfield. The tint costs an upload of the screen's palettes when it changes; the rest are registers.</p>
 <h3>Slides (added 2026-11-28)</h3>
 <p>A slide moves the whole picture. It costs no uploads and no captured frames: while it runs, the renderer
 draws each engine's sprites and image layers shifted (<code>ScreenLayout::shiftX / shiftY</code>), the text layer
@@ -284,14 +289,22 @@ the scenes appear to cross. Both scenes keep running throughout. A continuous sl
 screens at once, would need display capture (only the main engine's picture can be captured, frozen while it
 moves); not built.</p>
 <h3>Translucency (added 2026-11-28)</h3>
-<p><code>opacity</code> (0..16) on Sprite2D, AnimatedSprite2D, Background2D and TileMapLayer uses alpha blending
-(<code>BLDALPHA</code>): a translucent sprite is semi-transparent in OAM (attr0 mode 1), a translucent image layer
+<p>The alpha of <code>modulate</code> (Node2D; inherited, Godot's; 2026-11-28 it replaced an <code>opacity</code>
+property) on Sprite2D, AnimatedSprite2D, Background2D and TileMapLayer uses alpha blending
+(<code>BLDALPHA</code>, 17 levels: alpha &times; 16 / 255): a translucent sprite is semi-transparent in OAM (attr0 mode 1), a translucent image layer
 is a first target, and everything but the debug text and the backdrop is a second target. The hardware has one
 level per engine, so everything translucent on a screen shares one: the frontmost translucent sprite's, else the
-front layer's; the resource monitor counts the others ("Drawn at another opacity"). One colour-effect mode per
+front layer's. A sprite at another level is drawn as a <em>bitmap sprite</em> (OAM mode 3: a colour per pixel,
+tinted into it, and its own alpha, blended at (alpha + 1) / 16; <code>render/bitmap_sprites.h</code>), which costs
+2 bytes a pixel of sprite VRAM; without room for one it takes the screen's level. Layers and labels at another
+level are counted by the resource monitor ("Drawn at another opacity"). Labels share BG1: it is translucent only
+when every label shown on the screen is. One colour-effect mode per
 engine: while a dim or brighten is on, translucent layers draw opaque, but translucent sprites still blend (the
 hardware blends them in any mode). An iris or wipe turns translucency off outside its mask while it runs.
-Opacity 0 isn't drawn at all; Labels have no opacity (they share one layer per screen).</p>
+An alpha that rounds to level 0 isn't drawn at all. Modulate's colour tints: a tinted sprite or layer is drawn with a tinted copy of its palette
+(<code>render/palette_tints.h</code>), sprites with the same art and tint sharing it; a tint that changes every
+frame keeps its copy, tinted again in place. Labels take the tint into their ink and outline colours (a palette
+too: nothing is redrawn).</p>
 
 <h2 id="own">7. Who owns what</h2>
 <div class="tbl-wrap">

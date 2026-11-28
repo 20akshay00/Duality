@@ -353,6 +353,14 @@ of a kind shares one texture in VRAM (a 64&times;8 4bpp level is 256 B; 17 level
 frame number. The price is resolution: 17 levels move in 4-pixel steps on a 64-pixel bar. A pixel-exact mode (a
 per-bar copy of the tiles, its edge tile rewritten when the value changes) can come later without changing the
 format.</p>
+<p><b>cycles</b> (palette animation) are runs of the image's colours that turn round: each pixel of the first colour
+shows the second's, and so on, the last the first's, stepping <code>fps</code> times a second. Water flowing, lights
+running, a glowing edge, with no pixel redrawn: only the palette changes, a few bytes per step.</p>
+<div class="tree">art/water.import.json      { "cycles": [ { "colors": ["#1040a0", "#2060c0", "#4080e0"], "fps": 8 } ] }</div>
+<p>The colours are named, not numbered, because the converter sorts each palette by colour (so equal colour sets share a
+palette slot): an artist's palette order doesn't survive. A colour the image doesn't have is an error. Every user of the
+image animates in step (they share its palette); tinted copies (<code>modulate</code>) and the screen's tint turn with it.
+Bitmap sprites (a sprite at its own translucency) don't animate their palette.</p>
 </main>
 
 <script>

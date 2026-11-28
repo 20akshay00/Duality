@@ -127,6 +127,16 @@
 //   relative to the repo root).
 // ---------------------------------------------------------------------------
 const ENTRIES = [
+  { name: "Base-from-member (a private base that holds storage)", since: "C++98", cat: "Classes",
+    summary: "Base classes are constructed before members, in the order they're listed. A class that must hand a pointer to its own storage to a base's constructor puts that storage in an earlier base, so it exists first. CanvasTextureOf<W, H> keeps its pixels in CanvasStorage<W, H>, listed before CanvasTexture, which is given the pointer.",
+    code: `template <int W, int H> struct CanvasStorage { uint8_t storage[W * H] = {}; };
+template <int W, int H>
+class CanvasTextureOf : private CanvasStorage<W, H>, public CanvasTexture   // storage first
+{
+public:
+    explicit CanvasTextureOf(const char *name) : CanvasTexture(name, W, H, this->storage) {}
+};`,
+    where: ["duality/render/canvas_texture.h"] },
   // --- Compile time ---------------------------------------------------------
   { name: "constexpr", since: "C++11", cat: "Compile time",
     summary: "The function or variable MAY be evaluated by the compiler when all inputs are known at build time; otherwise it runs normally at run time. It allows compile-time evaluation, it doesn't require it.",

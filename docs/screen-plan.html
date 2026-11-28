@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Screen Plan</title>
+<style>
+:root {
+  --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1f24; --muted: #5d6270; --line: #d9d7cf;
+  --accent: #2f5bd3; --warn: #b3261e; --ok: #1f7a3f; --code-bg: #f0efe9;
+  --debug: #8a8f9c; --labels: #c58a1a; --image: #2f7d6d; --bitmap: #8a4fd1; --map: #4b79c9; --free: #e8e6df;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+    --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932;
+    --debug: #8c93a3; --labels: #e0a93a; --image: #4fb39f; --bitmap: #b386f0; --map: #7aa2ec; --free: #2a2e37;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+  --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932;
+  --debug: #8c93a3; --labels: #e0a93a; --image: #4fb39f; --bitmap: #b386f0; --map: #7aa2ec; --free: #2a2e37;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1000px; margin: 0 auto; padding: 24px 16px 80px; }
+h1 { font-size: 26px; margin: 8px 0 4px; }
+h2 { font-size: 19px; margin: 36px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+p { margin: 6px 0 10px; max-width: 80ch; }
+.lead { color: var(--muted); max-width: 82ch; }
+code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; background: var(--code-bg); padding: 1px 4px; border-radius: 3px; }
+pre { background: var(--code-bg); border-radius: 6px; padding: 10px 12px; overflow-x: auto; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+pre .c { color: var(--muted); }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; margin: 10px 0 0; }
+nav.toc a { color: var(--accent); text-decoration: none; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+.tbl-wrap { overflow-x: auto; }
+select, input, button { font: inherit; font-size: 13px; padding: 3px 6px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+.plan { display: grid; grid-template-columns: auto auto 1fr; gap: 6px 10px; align-items: center; max-width: 460px; }
+.vram { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; margin: 12px 0 4px; }
+.block { border-radius: 4px; min-height: 64px; padding: 4px; font-size: 11px; line-height: 1.3; color: #fff; overflow: hidden; }
+.block.free { background: var(--free); color: var(--muted); }
+.scale { display: grid; grid-template-columns: repeat(8, 1fr); font-size: 11px; color: var(--muted); }
+#result { font-size: 14px; margin-top: 6px; }
+.bad { color: var(--warn); } .good { color: var(--ok); }
+.theme { float: right; }
+</style>
+</head>
+<body>
+<main>
+<button class="theme" id="theme">Theme</button>
+<h1>The screen plan</h1>
+<p class="lead">What each of a screen's four background layers is for, chosen by the game instead of fixed by the engine,
+and the video memory layout that follows from it. Built 2026-11-28 (<code>platform/screen_plan.h</code>,
+<code>render/screen_plan_change.h</code>).</p>
+<nav class="toc"><a href="#why">1. Why</a><a href="#roles">2. Roles</a><a href="#where">3. Where it's set</a>
+<a href="#try">4. Try it</a><a href="#change">5. Changing it mid-scene</a><a href="#own">6. Who owns what</a><a href="#limits">7. Limits</a></nav>
+
+<h2 id="why">1. Why</h2>
+<p>Each 2D engine draws its screen from four background layers, BG0 to BG3, out of 128 KB of background VRAM (bank B for
+the main engine, C for the sub engine). The engine used to decide once what each layer did: debug text, labels, two
+images. That rules out uses the hardware allows: no debug layer in a release, a big picture instead of tiles, more tiles
+for images when there's no text. A plan makes the assignment data, which a game can change per scene or for a while.
+The standard plan is the old layout, so nothing changes until a game asks.</p>
+
+<h2 id="roles">2. Roles</h2>
+<div class="tbl-wrap"><table>
+<tr><th>Role</th><th>On</th><th>What it shows</th><th>VRAM</th></tr>
+<tr><td>Off</td><td>any</td><td>nothing</td><td>none: the others get it</td></tr>
+<tr><td>Debug</td><td>BG0</td><td><code>debug::printAt</code>'s text</td><td>a font (3 KB) and a 2 KB map, in block 0</td></tr>
+<tr><td>Labels</td><td>BG1</td><td>every Label on the screen</td><td>32 KB of tiles and a 2 KB map</td></tr>
+<tr><td>Image NAME</td><td>BG2, BG3</td><td>Background2D, TileMapLayer, Keyboard: 8x8 tiles, 256 colours from an extended palette; turn and scale</td><td>an 8 KB map; tiles from the screen's pool (up to 1024)</td></tr>
+<tr><td>Bitmap NAME</td><td>BG2, BG3</td><td>a picture with a colour per pixel: 256 x 256, colours from the normal background palette; turn and scale</td><td>64 KB</td></tr>
+</table></div>
+<p>Nodes name the layer they're on (<code>"layer": "Sky"</code>); on a screen whose plan has no such layer they aren't shown
+(the resource monitor counts them: "Not on a planned layer"). Debug text stays on BG0 and labels on BG1: their scroll
+registers are the ones the line table holds, so line effects on text keep working.</p>
+
+<h2 id="where">3. Where it's set</h2>
+<pre><span class="c">// project.json: every scene's, unless it has its own (the editor: Project settings, Screen plan)</span>
+"screenPlan": { "BG0": "Off", "BG1": "Labels", "BG2": "Image Sky", "BG3": "Image Ground" }
+
+<span class="c">// a scene file: its own (the editor: the canvas toolbar's Plan button). A BG left out keeps the standard's.</span>
+{ "layout": "Single", "screenPlan": { "BG2": "Bitmap Paint" }, "nodes": [ ... ] }
+
+<span class="c">// code: for a while, covered by a transition like a scene change; nullptr: the scene's own again</span>
+app::stage().setScreenPlan(Screen::Bottom, &plan, Transition::fade(10));</pre>
+<p>The converter writes the plan into every converted scene (the project's when the scene has none), so at run time a
+scene always carries one. A Dual scene's plan covers both screens; a Single scene's its own.</p>
+
+<h2 id="try">4. Try it</h2>
+<p class="small">The same layout rules as <code>layoutVram</code>, in JavaScript: pick roles and see where everything lands
+in the 128 KB (eight blocks of 16 KB).</p>
+<div class="plan" id="plan"></div>
+<div class="vram" id="vram"></div>
+<div class="scale"><span>0 KB</span><span>16</span><span>32</span><span>48</span><span>64</span><span>80</span><span>96</span><span>112</span></div>
+<div id="result"></div>
+
+<h2 id="change">5. Changing it mid-scene</h2>
+<p>A new plan moves things in VRAM, so the screen must be covered while it changes: <code>setScreenPlan</code> runs like a
+scene change (the transition's "out", the change at the end of that frame, then "in"). The platform lays the screen out
+again and empties it; every owner of background VRAM uploads again: background textures (<code>Texture::relayout</code>),
+the labels' tiles (<code>label_text::relayout</code>, from their RAM copy), the debug font, and a Keyboard (it sees the
+screen's generation change). The scene keeps running: nothing is reloaded, no state is lost. The next scene change
+brings that scene's own plan.</p>
+
+<h2 id="own">6. Who owns what</h2>
+<div class="tbl-wrap"><table>
+<tr><th>Piece</th><th>Layer</th><th>File</th></tr>
+<tr><td>ScreenPlan, LayerRole, layoutVram</td><td>platform (data)</td><td><code>platform/screen_plan.h</code></td></tr>
+<tr><td>Applying a plan to the hardware</td><td>platform/nds, platform/pc</td><td><code>platform::setScreenPlan</code>; <code>DisplayEmulator::setPlan</code></td></tr>
+<tr><td>A screen's current plan, re-uploading</td><td>render</td><td><code>render/screen_plan_change.h</code></td></tr>
+<tr><td>Applying a scene's plan, mid-scene changes</td><td>nodes/tree</td><td><code>SceneTree::loadScene</code>, <code>setScreenPlan</code></td></tr>
+<tr><td>Layer names to BG2 / BG3</td><td>nodes/tree</td><td><code>Renderer::imageLayerOf</code></td></tr>
+<tr><td>The plan as JSON</td><td>tools (PC)</td><td><code>tools/screen_plan_file.h</code>; project.json, scene files</td></tr>
+</table></div>
+
+<h2 id="limits">7. Limits</h2>
+<ul>
+<li>128 KB per screen (one bank each). The main engine could take more banks (up to 512 KB), not done yet.</li>
+<li>Two bitmaps need BG0 and BG1 off. A 16-bit (32,768-colour) bitmap needs 96-128 KB: not built.</li>
+<li>Image layers on BG0 / BG1 (four scrolling layers without rotation, classic parallax) aren't a role yet: the format
+has room for them.</li>
+<li>A 256-colour bitmap takes its colours from the normal background palette, which the labels and debug text also use:
+a screen's bitmaps share the entries text leaves free.</li>
+</ul>
+</main>
+<script>
+const ROLES = ['Off', 'Debug', 'Labels', 'Image', 'Bitmap'];
+const ALLOWED = [['Off', 'Debug'], ['Off', 'Labels'], ['Off', 'Image', 'Bitmap'], ['Off', 'Image', 'Bitmap']];
+const plan = ['Debug', 'Labels', 'Image', 'Image'];
+const names = ['', '', 'Front', 'Back'];
+
+// layoutVram, as in platform/screen_plan.cpp.
+function layout(p) {
+  const out = { tiles: {}, maps: {}, bitmaps: {}, pool: null, problem: null, blocks: Array(8).fill(null) };
+  const count = r => p.filter(x => x === r).length;
+  const used = Array(8).fill(false);
+  used[0] = count('Debug') + count('Labels') + count('Image') > 0;
+  if (used[0]) out.blocks[0] = { kind: 'map', text: 'debug font, text maps, image map' };
+  if (p[1] === 'Labels') { used[1] = used[2] = true; out.blocks[1] = out.blocks[2] = { kind: 'labels', text: 'labels\' tiles' }; }
+  let top = 8;
+  for (const bg of [2, 3]) if (p[bg] === 'Bitmap') {
+    const base = top - 4;
+    for (let b = base; b < top; b++) if (used[b]) { out.problem = count('Bitmap') > 1 ? 'two bitmaps take all 128 KB: turn BG0 and BG1 off' : 'a bitmap (64 KB) doesn\'t fit beside the labels'; return out; }
+    for (let b = base; b < top; b++) { used[b] = true; out.blocks[b] = { kind: 'bitmap', text: 'BG' + bg + ' bitmap' }; }
+    top = base;
+  }
+  const images = [2, 3].filter(bg => p[bg] === 'Image');
+  if (images.length) {
+    let lo = top;
+    while (lo > 0 && !used[lo - 1] && (top - (lo - 1)) * 256 <= 1024) lo--;
+    if (images.length === 2) {
+      let mb = -1;
+      for (let b = 1; b < 4 && mb < 0; b++) if (!used[b] && (b < lo || b >= top)) mb = b;
+      if (mb < 0 && lo < 4 && top - lo > 1) mb = lo++;
+      if (mb < 0) { out.problem = 'no room for a second Image layer\'s map'; return out; }
+      used[mb] = true; out.blocks[mb] = { kind: 'map', text: 'BG' + images[1] + ' map (8 KB)' };
+    }
+    if (lo >= top) { out.problem = 'no room for the Image layers\' tiles'; return out; }
+    for (let b = lo; b < top; b++) out.blocks[b] = { kind: 'image', text: 'tile pool' };
+    out.pool = (top - lo) * 256;
+  }
+  return out;
+}
+
+function draw() {
+  const host = document.getElementById('plan');
+  host.innerHTML = '';
+  for (let bg = 0; bg < 4; bg++) {
+    const label = document.createElement('span'); label.textContent = 'BG' + bg; host.appendChild(label);
+    const sel = document.createElement('select');
+    for (const r of ALLOWED[bg]) { const o = document.createElement('option'); o.textContent = r; o.selected = r === plan[bg]; sel.appendChild(o); }
+    sel.onchange = () => { plan[bg] = sel.value; draw(); };
+    host.appendChild(sel);
+    const name = document.createElement('span');
+    name.textContent = plan[bg] === 'Image' || plan[bg] === 'Bitmap' ? '"' + plan[bg] + ' ' + names[bg] + '"' : '"' + plan[bg] + '"';
+    name.className = 'small'; host.appendChild(name);
+  }
+  const l = layout(plan);
+  const vram = document.getElementById('vram');
+  vram.innerHTML = '';
+  for (let b = 0; b < 8; b++) {
+    const d = document.createElement('div');
+    const blk = l.blocks[b];
+    d.className = 'block' + (blk ? '' : ' free');
+    if (blk) d.style.background = 'var(--' + (blk.kind === 'map' ? 'map' : blk.kind) + ')';
+    d.textContent = blk ? blk.text : 'free';
+    vram.appendChild(d);
+  }
+  document.getElementById('result').innerHTML = l.problem
+    ? '<span class="bad">Doesn\'t fit: ' + l.problem + '</span>'
+    : '<span class="good">Fits.</span> ' + (l.pool ? 'Image layers share ' + l.pool + ' tiles.' : 'No tile pool (no Image layer).');
+}
+draw();
+
+const btn = document.getElementById('theme');
+btn.onclick = () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = dark ? 'light' : 'dark';
+};
+</script>
+</body>
+</html>

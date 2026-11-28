@@ -67,26 +67,36 @@ into itself. All three share the same registers and the same per-line DMA, so th
 <p>Each 2D engine draws its screen one line at a time, 192 lines, 60 times a second. Between two lines there is a short
 pause (HBlank). The DMA unit can copy a few words into the display registers in every pause, without the CPU, so each
 line can be drawn with different settings. duality keeps, per screen, a <b>line table</b>: one entry per line, laid out
-exactly as the registers from <code>0x04000014</code> to <code>0x04000043</code> (48 bytes), copied by one HBlank DMA
-per screen.</p>
+exactly as the registers from <code>0x04000014</code> to <code>0x04000057</code> (68 bytes: every compositor register
+but the master brightness and the layers' controls), copied by one HBlank DMA per screen: 12 words a line when only the
+placement and window edges vary, all 17 when the window rules, mosaic or blending vary too. The table always holds every
+register (the frame's, encoded by the same functions the DS uses in VBlank, then the effects'), and the PC host reads it
+back line by line, so it shows what the DS would.</p>
 <div class="pipe">
   <div class="stage"><b>1. Renderer</b>Places the layers from the nodes: each image layer's matrix and reference point, the text layer's scroll.</div>
   <div class="arrow">&rarr;</div>
   <div class="stage"><b>2. ScreenWindows</b>The game's windows: their edges on every line, and each region's rule.</div>
   <div class="arrow">&rarr;</div>
-  <div class="stage"><b>3. Line programs</b>LineEffect nodes in tree order, each changing what the one before left.</div>
+  <div class="stage"><b>3. Line effects</b>Layer effects (each on its parent's layer), then screen effects, then raw ones; each kind in tree order.</div>
   <div class="arrow">&rarr;</div>
   <div class="stage"><b>4. Transition</b>An iris, wipe or slide takes the windows while it runs.</div>
   <div class="arrow">&rarr;</div>
   <div class="stage"><b>5. Hardware</b>Line 0 written in VBlank; lines 1-191 by the HBlank DMA.</div>
 </div>
-<pre>struct LineState                      <span class="c">// display_state.h: one line, 48 bytes, register order</span>
+<pre>struct LineState                      <span class="c">// display_state.h: one line, 68 bytes, register order</span>
 {
     uint16_t labelScrollX, labelScrollY;  <span class="c">// BG1HOFS / BG1VOFS: the text layer</span>
     uint16_t textOnly[4];                 <span class="c">// BG2/BG3 HOFS/VOFS: unused by rotation layers</span>
     ImagePlacement images[2];             <span class="c">// BG2PA..PD, BG2X, BG2Y; the same for BG3</span>
     uint16_t window0, window1;            <span class="c">// WIN0H, WIN1H: the windows' edges on this line</span>
-};</pre>
+    <span class="c">// -- 12 words so far; the rest is copied only when it varies --</span>
+    uint16_t window0V, window1V;          <span class="c">// WIN0V, WIN1V</span>
+    uint16_t windowIn, windowOut;         <span class="c">// WININ, WINOUT: each region's rule</span>
+    uint16_t mosaic, unused0;             <span class="c">// MOSAIC</span>
+    uint16_t blendControl, blendAlpha;    <span class="c">// BLDCNT, BLDALPHA</span>
+    uint16_t blendFade, unused1;          <span class="c">// BLDY</span>
+};
+<span class="c">// plus, per table, a backdrop colour per line (palette entry 0: a DMA of its own, one screen at a time)</span></pre>
 <p>When nothing changes from line to line (no window, no line program, no transition mask), there is no table and no
 DMA: the registers are written once in VBlank. The image layers are extended rotation backgrounds (display mode 5), so
 the placement of every layer, turned or not, is a matrix and a reference point: screen pixel (x, y) shows map pixel
@@ -105,43 +115,57 @@ wins over 1, 1 over the object window; everything else is "outside".</p>
 </table>
 <pre>{ "name": "Lantern", "type": "ScreenWindow", "parent": "Player",
   "props": { "shape": "Ellipse", "size": [96, 72] } }        <span class="c">// inside: everything, no dim</span>
-screen::dim(Engine::Main, 13);                              <span class="c">// outside: dark</span></pre>
+{ "name": "Dark", "type": "ScreenEnvironment", "parent": ".",
+  "props": { "fade": -13 } }                                <span class="c">// outside: dark</span></pre>
 <p>A window is placed in the world like any node (it follows its parent and the camera), and is upright: rotation and
 scale don't turn it. A rectangle is drawn as spans; an ellipse's span on each line is its chord.</p>
 
-<h2 id="lines">3. Line programs</h2>
-<p>A <code>LineEffect</code> node runs once per line before the frame is drawn and changes that line's registers. It is
-the closest thing the DS has to a shader: one program per scanline rather than per pixel. It can turn, scale and move
-the image layers per line, scroll the text per line, and move the window edges per line. It can't change anything
-within a line, read pixels, or move sprites (they come from OAM, which isn't rewritten per line).</p>
-<pre>class Ripple : public LineEffect             <span class="c">// a game's own, as a script</span>
+<h2 id="lines">3. Line effects</h2>
+<p>A line effect runs once per line before the frame is drawn and changes that line's settings. It is the closest thing
+the DS has to a shader: one program per scanline rather than per pixel. Its settings belong to something, so an effect is
+<b>attached to what it changes</b>, by making it that node's child, and sees only those settings (2026-11-28; they
+replaced one free-standing <code>LineEffect</code> that addressed the whole screen):</p>
+<table>
+<tr><th>Kind</th><th>Child of</th><th>Sees, per line</th><th>Built in</th></tr>
+<tr><td><code>LayerEffect</code></td><td>a Background2D, TileMapLayer or Label (whose layer is every Label on its screen)</td><td><code>LayerLine</code>: the layer's placement (matrix and reference point; the text layer: its scroll) and opacity</td><td>WaveEffect, PerspectiveEffect</td></tr>
+<tr><td><code>ScreenEffect</code></td><td>a ScreenEnvironment (its screens)</td><td><code>ScreenLine</code>: the backdrop colour and the fade</td><td>GradientEffect</td></tr>
+<tr><td><code>RawLineEffect</code></td><td>anything (<code>screens</code>)</td><td>the raw <code>LineState</code>: every register in the table</td><td>-</td></tr>
+</table>
+<pre>class Ripple : public LayerEffect            <span class="c">// a game's own, as a script; the child of a layer's node</span>
 {
-    DL_NODE(Ripple, LineEffect)
+    DL_NODE(Ripple, LayerEffect)
 public:
-    void line(Engine, int y, LineState &amp;s) const override
+    void line(Engine, int y, LayerLine &amp;l) const override
     {
-        s.images[0].refX += (sinFx(y * 1024 + phase) * 6).raw() &gt;&gt; 4;   <span class="c">// fx12 -&gt; 1/256 pixel</span>
+        l.placement.refX += (sinFx(y * 1024 + phase) * 6).raw() &gt;&gt; 4;   <span class="c">// fx12 -&gt; 1/256 pixel</span>
     }
     void process() override { phase = (phase + 400) &amp; 0x7FFF; }
     int phase = 0;
 };</pre>
+<p>A setting the hardware has once per line, not once per layer, follows the rule for shared values: a layer's opacity
+on a line becomes that line's alpha blending (the frontmost see-through layer's level wins, and the line's fade is off:
+one mode per line). The frame's properties are each line's starting point, so a node's <code>modulate</code> alpha is
+just an opacity on every line. It can't change anything within a line, read pixels, or move sprites (they come from
+OAM, which isn't rewritten per line).</p>
 <p>Built in:</p>
 <ul>
-<li><b>WaveEffect</b>: a travelling sine wave, sideways or vertical, on the front, back and text layers, between two lines. Water, heat haze, dreams.</li>
-<li><b>PerspectiveEffect</b>: "mode 7". The node is a camera standing on the image; below the horizon each line shows one row
-of the floor at distance <code>focal &middot; height / (y &minus; horizon)</code>. It owns its layer: the renderer loads the
-image whole (at most 512 &times; 512) instead of the part the screen sees, and with <code>repeat</code> fills the map with it and
-turns on wrapping, for an endless floor.</li>
+<li><b>WaveEffect</b>: a travelling sine wave, sideways or vertical, between two lines, on its parent's layer. Water, heat haze, dreams.</li>
+<li><b>PerspectiveEffect</b>: "mode 7". The node is a camera standing on its parent's image (its position in the image's pixels);
+below the horizon each line shows one row of the floor at distance <code>focal &middot; height / (y &minus; horizon)</code>. It
+places its layer itself: the renderer loads the image whole (at most 512 &times; 512) instead of the part the screen sees, and
+with <code>repeat</code> fills the map with it and turns on wrapping, for an endless floor. <code>fog</code> fades the floor into
+the backdrop with distance (its opacity per line).</li>
+<li><b>GradientEffect</b>: the backdrop from one colour to another between two lines. Skies, sunsets, haze behind a fogged floor.</li>
 </ul>
-<p>Cost on the DS: about 200 calls per screen per frame, before the frame, plus 12 words copied per line by DMA while the
-screen draws. Effects compose: a wave on a turned layer during an iris works, because each stage starts from what the one
-before left.</p>
+<p>Cost on the DS: about 200 calls per effect per screen per frame, before the frame, plus 12 or 17 words copied per line by
+DMA while the screen draws (and one halfword for a backdrop per line). Effects compose: a wave on a turned layer during an iris
+works, because each stage starts from what the one before left.</p>
 
 <h2 id="echo">4. The echo (display capture)</h2>
 <p>The main engine can capture its finished picture into a VRAM bank, blended with what that bank already holds, and the
 screen can show the bank instead of the live picture. With the same bank as both, each frame shows
-<code>(new &middot; (16 &minus; s) + old &middot; s) / 16</code>: moving things leave fading trails. <code>EchoEffect</code> (or
-<code>screen::setEcho</code>) turns it on.</p>
+<code>(new &middot; (16 &minus; s) + old &middot; s) / 16</code>: moving things leave fading trails. A <code>ScreenEnvironment</code>'s
+<code>echo</code> turns it on.</p>
 <p>All four large banks are in use, so the echo borrows one: while it is on, the main engine's sprites move from bank A to
 bank E (64 KB, half), and bank A holds the capture. Turning it on checks that the sprites fit in half and copies them;
 turning it off copies them back. Only the main engine can capture, so the echo is on whichever screen the main engine
@@ -168,21 +192,25 @@ the table for the line under the mouse is on the right.</p>
 <tr><th>Piece</th><th>Layer</th><th>File</th></tr>
 <tr><td>LineState, LineTable, WindowState, ImagePlacement</td><td>platform (data)</td><td><code>platform/display_state.h</code></td></tr>
 <tr><td>Composing the table: baseline, windows, programs, transition mask</td><td>nodes/tree</td><td><code>Renderer::composeLines</code></td></tr>
-<tr><td>ScreenWindow, LineEffect, WaveEffect, PerspectiveEffect, EchoEffect</td><td>nodes/2d</td><td><code>nodes/2d/</code></td></tr>
-<tr><td>The echo's state</td><td>render</td><td><code>screen::setEcho</code></td></tr>
-<tr><td>Registers, HBlank DMA, bank loan</td><td>platform/nds</td><td><code>writeLines</code>, <code>writeWindows</code>, <code>writeEcho</code></td></tr>
-<tr><td>The same on the PC</td><td>platform/pc</td><td><code>DisplayEmulator</code> (per-line placement, regions, echo buffer)</td></tr>
+<tr><td>ScreenWindow, LayerEffect, ScreenEffect, RawLineEffect, WaveEffect, PerspectiveEffect, GradientEffect, ScreenEnvironment (the echo)</td><td>nodes/2d</td><td><code>nodes/2d/</code></td></tr>
+<tr><td>The register encoders (BLDCNT, WININ, MOSAIC ...), <code>lineRegisters</code></td><td>platform (data)</td><td><code>platform/display_state.h</code></td></tr>
+<tr><td>The echo's state</td><td>render</td><td><code>screen::setEcho</code> (engine-internal)</td></tr>
+<tr><td>Registers, HBlank DMA (channels 0 and 1; 2 for a backdrop per line), bank loan</td><td>platform/nds</td><td><code>writeLines</code>, <code>writeWindows</code>, <code>writeEcho</code></td></tr>
+<tr><td>The same on the PC</td><td>platform/pc</td><td><code>DisplayEmulator</code> (every register per line: placement, rules, mosaic, blending, backdrop; echo buffer)</td></tr>
 </table>
 
 <h2 id="limits">7. Limits</h2>
 <ul>
 <li>Three windows per screen; extras are counted in the resource monitor ("Windows left out"). A window is at most 255 pixels wide.</li>
 <li>A transition with a mask (iris, wipe, slide) takes the windows while it runs; the game's windows return after.</li>
-<li>Line programs can't touch sprites or change anything within a line.</li>
+<li>Line effects can't touch sprites or change anything within a line. A layer's mosaic can't change per line (its
+enable bit is in the layer's control register, outside the table); the sizes can (raw).</li>
+<li>One screen at a time has a backdrop colour per line (one free DMA channel); the other's is counted ("Gradients left out").</li>
 <li>PerspectiveEffect with <code>repeat</code> can't hide the lines above the horizon (the map wraps): cover them with a sky.</li>
 <li>The echo: the main engine only; its sprites in 64 KB; the picture is one frame late. A picture spanning both screens
 (the sub engine showing a capture) isn't built: the sub engine has no free bank large enough.</li>
-<li>Not yet checked on hardware: the per-line DMA's 12 words fitting the HBlank, and the echo's bank loan (melonDS first).</li>
+<li>Not yet checked on hardware: the per-line DMA's 17 words (and the backdrop's halfword) fitting the HBlank. The
+12-word case and the echo were checked in melonDS (2026-11-28).</li>
 </ul>
 </main>
 <script>

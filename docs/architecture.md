@@ -1467,8 +1467,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   targets, level), mosaic size, an optional cover (two windows from a 192-line table plus a
   version). The platform writes the registers; the PC host's display emulator applies the same stages with
   the DS's formulas.
-- **Scene effects:** `screen::setBrightness`, `screen::dim` (darkens images, sprites and the
-  backdrop, not Labels, by default), `screen::setMosaic`; they reset on a scene change.
+- **Scene effects:** a `ScreenEnvironment` node (2026-11-28; first `screen::setBrightness`, `dim`,
+  `setMosaic` calls, now engine-internal): brightness, fade, tint, mosaic, backdrop, echo; reset on a scene change.
 - **Transitions:** `changeScene(name, Transition)`, run by `SceneTree`. "Out": the old scene runs
   without input, the music fades (unless `keepMusic`), the effect closes; once the screen is
   covered, the scene is swapped (uploads unseen, however long they take); "in": the new scene
@@ -2015,10 +2015,59 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   `WaveEffect`, `PerspectiveEffect` (owns its layer: the image loaded whole, repeated and
   wrapping with `repeat`).
 - **The echo.** Display capture blended with the last capture into bank A, shown in display
-  mode 2; the main engine's sprites move to bank E (64 KB) while it's on. `EchoEffect`,
-  `screen::setEcho`. Main engine only.
+  mode 2; the main engine's sprites move to bank E (64 KB) while it's on. `ScreenEnvironment`'s
+  `echo` (it replaced `EchoEffect`). Main engine only.
 - **Fixed with it:** label tile uploads were dropped for one screen when two trees built in one
   frame (a one-screen scene on each screen): each tree now takes only its own screens' uploads.
+
+## Phase 15: finishing 2D (2026-11-28)
+
+> The look of a node, a screen and a line, and a plan for the hardware's layers. Walkthroughs:
+> [docs/compositor.html](compositor.html) (line effects), [docs/screen-plan.html](screen-plan.html).
+> Showcase: `examples/showcase` (Paint, and the others moved to the new nodes).
+
+- **The principle.** A look is set on a node (properties, inherited), on the screen (one
+  `ScreenEnvironment` per screen), or per line (effects attached to what they change). A value the
+  hardware has once per screen may still be a node's property: the frontmost's wins and the resource
+  monitor counts the others. Every assignment comes from a plan a game can override, and every
+  abstraction bottoms out in a reachable level (nodes, the screen plan, `LineState` / `DisplayState`
+  raw and emulated on the PC, libnds).
+- **`modulate` / `selfModulate`** (Node2D, Godot's): a `Color` with an alpha (scene format 4: Color is 3
+  bytes), inherited. Its colour is a tinted copy of the node's palette (`render/palette_tints.h`, 16 slots
+  per kind per screen; a tint being tweened is tinted again in place); its alpha replaced `opacity`.
+  No brightening past white (15-bit colours have no headroom). The DS's normal palettes are now copied in
+  VBlank like the extended ones.
+- **Translucency per sprite.** Sprites at another alpha than the screen's level become bitmap sprites
+  (OAM mode 3, `render/bitmap_sprites.h`: 2 bytes a pixel, tinted into the pixels, their own alpha;
+  OAM mapping `SpriteMapping_Bmp_1D_128`). Labels may be translucent when all on the screen are.
+- **`mosaic`** on Node2D, inherited as the largest: one size per screen for sprites, one for layers
+  (`mosaicSizes`); a transition's screen-wide mosaic over it.
+- **`ScreenEnvironment`**: brightness, fade (+ `fadeLabels`), tint over every palette (uploaded through it:
+  sprite slots, copies, the shared palette, labels, bitmaps, the backdrop), mosaic, backdrop, echo. It
+  replaced `EchoEffect` and the public `screen::` calls (engine-internal now).
+- **Line effects attached to what they change**: `LayerEffect` (child of a Background2D, TileMapLayer or
+  Label; `LayerLine`: placement and opacity), `ScreenEffect` (child of a ScreenEnvironment; `ScreenLine`:
+  backdrop and fade), `RawLineEffect` (every register). Built in: `WaveEffect`, `PerspectiveEffect`
+  (+ `fog`), `GradientEffect`. `LineEffect` is gone. The line table holds 0x14..0x57 (68 bytes; 12 words
+  copied when only placement and window edges vary, 17 when rules, mosaic or blending do) plus a backdrop
+  per line (DMA channel 2, one screen at a time). It's built from the frame's registers, encoded by
+  `display_state.h`'s functions the DS also uses; the PC emulator reads every register back per line.
+- **Palette cycles**: an image's import settings, `"cycles": [{ "colors": [...], "fps": 8 }]` (named
+  colours: palettes are sorted, so not index ranges); turned in the one palette upload path.
+- **The screen plan** (`platform/screen_plan.h`, docs/screen-plan.html): per screen, BG0 Off/Debug, BG1
+  Off/Labels, BG2-BG3 Off/Image NAME/Bitmap NAME; `layoutVram` lays out the 128 KB; project.json's
+  `"screenPlan"`, a scene's own (scene format 5: the plan in the header; the converter bakes the project's
+  into scenes without one), or `setScreenPlan` mid-scene under a transition (`render/screen_plan_change.h`:
+  everything re-uploaded). Nodes name their `layer`; the editor edits plans (Project settings; the canvas
+  toolbar's Plan) and lists the layer names (`@screenLayer`).
+- **Bitmaps**: Bitmap layers (8bpp, 256x256, the normal background palette). Art with more than 1023
+  distinct tiles becomes a bitmap (at most 256x256, 224 colours); `CanvasTexture` is drawn at run time.
+  All bitmaps share 224 colours, the entries text leaves free (`render/bitmap_palette.h`), the same on both
+  screens. Only changed rows are copied, in VBlank.
+- **Not done:** 16-bit (direct colour) bitmaps (need more than a bank), Image layers on BG0/BG1 (four
+  scrolling layers), the main engine's extra banks, maps larger than 512x512.
+- **Fixed with it:** the PC build compiled its generated sources (art.cpp, ...) without `-MMD`, so a changed
+  engine header didn't rebuild them (a stale `TextureData` layout crashed the host).
 
 ## Rules that keep a 3DS port possible
 
@@ -2098,10 +2147,10 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
 | Video 2D | Affine backgrounds: rotate / scale a layer (`bgRotate`, `bgSetScale`) | Built 2026-11-28: display mode 5, the image layers are extended rotation layers; Background2D / TileMapLayer turn and scale with their node | Per-line: line programs (docs/compositor.html) |
 | Video 2D | Large maps: scrolling past 512x512 by streaming the map | No | Later, with `Camera2D` and a `TileMap` node |
 | Video 2D | Brightness, colour effects, windows, mosaic, HBlank DMA | Done (phase 8); windows and per-line registers for games 2026-11-28 (the compositor) | — |
-| Video 2D | Alpha blending of sprites and layers (`BLDALPHA`, `SpriteMode_Blended`) | Built 2026-11-28: `opacity` on Sprite2D, Background2D, TileMapLayer | One level per screen (the frontmost's); layers opaque while a dim is on; Labels not translucent (docs/transitions.html, section 6) |
+| Video 2D | Alpha blending of sprites and layers (`BLDALPHA`, `SpriteMode_Blended`) | Built 2026-11-28: `modulate`'s alpha (Node2D, inherited; it replaced `opacity`) on Sprite2D, Background2D, TileMapLayer; its colour tints through palette copies | One level per screen (the frontmost's); layers opaque while a dim is on; Labels not translucent (docs/transitions.html, section 6) |
 | Video 2D | Object window (sprite-shaped window: spotlights, masks) | Built 2026-11-28: `Sprite2D.asWindow`, `ScreenWindow` shape Sprites | — |
 | Video 3D | The 3D engine (main screen; 2048 triangles / frame; lights, fog, toon, outlines) | No | Later, its own phase: e.g. a 3D layer behind 2D, or GL2D for more than 128 sprites |
-| Video 3D | Video capture, render to texture, motion blur, dual-screen 3D at 30 fps | The echo (motion blur, 2D) built 2026-11-28: `EchoEffect`, `screen::setEcho` (bank A lent, main sprites in bank E) | One picture across both screens, render to texture: not built (no free bank the sub engine can read) |
+| Video 3D | Video capture, render to texture, motion blur, dual-screen 3D at 30 fps | The echo (motion blur, 2D) built 2026-11-28: `ScreenEnvironment.echo` (bank A lent, main sprites in bank E) | One picture across both screens, render to texture: not built (no free bank the sub engine can read) |
 | Sound | Maxmod: modules, effects, jingles | Done (phase 7) | — |
 | Sound | PSG square and noise channels (`soundPlayPSG`) | No | Later: chip-style effects; or a build-time effect generator (sfxr-like) writing samples, which keeps Maxmod as the one owner of the channels |
 | Sound | Streamed audio (Maxmod streams) | No | Later: long recordings, voice |
