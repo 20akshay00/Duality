@@ -15,11 +15,17 @@
 // (onExitTree: textures are released), are destroyed, and scene memory is
 // reset in one step. Walkthrough: docs/scenes.html, sections 4 and 7.
 //
-// The game has two trees, one per 2D engine, in a SceneStage (scene_stage.h), which
-// decides everything that concerns both: which tree a scene goes to, emptying the other,
-// screen effects, input muting, swaps. A tree knows only its own scene, its engine, and
-// that its changeScene goes through the stage. A tree on its own (tests, the editor's
-// preview) has no stage and the main engine.
+// One tree per screen. The game has two, one per 2D engine, in a SceneStage
+// (scene_stage.h), which decides everything that concerns both: which tree a scene goes
+// to, emptying the other, screen effects, input muting, swaps. A tree knows only its own
+// scene, its engine, and that its changeScene goes through the stage. A node's tree()
+// is its screen's; app::stage() is both. A tree on its own (tests, the editor's preview)
+// has no stage and the main engine.
+//
+// Godot has one global SceneTree and gives each sub-world (physics space, active camera,
+// GUI focus) to a Viewport. Here the tree of each screen owns its world itself, and the
+// stage plays the global part (the frame's passes, scene changes): the DS has two
+// engines with separate hardware, and each screen's scene changes on its own.
 
 #pragma once
 

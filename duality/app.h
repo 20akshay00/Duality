@@ -48,8 +48,8 @@ namespace app {
 [[noreturn]] void run(Node &root);            // a root built in code; never returns
 [[noreturn]] void run(const char *sceneName); // a scene from data (scene_data.h); never returns
 
-SceneStage &stage(); // the two screens' scene trees (scene_stage.h)
-SceneTree &tree();   // the tree showing the top screen (a Dual scene's: both)
+// The two screens' scene trees (scene_stage.h). A node's own tree is node.tree(): its screen's.
+SceneStage &stage();
 const RenderStats &renderStats(); // as of the last frame
 Renderer &renderer();             // its stats; the PC host's monitor gives it an OamOwners record
 

@@ -842,7 +842,7 @@ const char *signatureName() { return __PRETTY_FUNCTION__; }
     summary: "At exit, static objects are destroyed in the reverse order of their construction. A global is constructed before main(); a function-local static on first use, later. So the function-local one is destroyed FIRST, and a global that still uses it in its destructor reaches a dead object. The PC host hit exactly this: the scene tree (global) unloaded its sprites after the SDL host (function-local) was gone. Fix: tear down explicitly, in the right order, before exit().",
     code: `SceneTree tree_;                       // global: built before main, destroyed last
 HostState &host() { static HostState h; return h; }   // built on first use, destroyed earlier
-void quit() { app::tree().unload(); SDL_Quit(); std::exit(0); }  // unload while host lives`,
+void quit() { app::stage().unload(); SDL_Quit(); std::exit(0); }  // unload while host lives`,
     where: ["duality/platform/pc/platform.cpp", "duality/app.cpp"] },
   { name: "Conditional as an assignment target", since: "C++98", cat: "Types and syntax",
     summary: "If both branches of `?:` are lvalues of the same type, the whole expression is an lvalue and can be assigned to. In linked lists this picks 'the previous node's next pointer, or the list head when there is no previous node' in one line.",

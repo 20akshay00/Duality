@@ -100,7 +100,6 @@ void start()
 } // namespace
 
 SceneStage &stage() { return stage_; }
-SceneTree &tree() { return stage_.tree(Screen::Top); }
 const RenderStats &renderStats() { return renderer_.stats(); }
 Renderer &renderer() { return renderer_; }
 uint32_t frameCount() { return frames_; }

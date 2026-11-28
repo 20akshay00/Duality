@@ -259,7 +259,7 @@ public:
         if (over_)
         {
             if (input::pressed("restart") || input::touch().pressed)
-                app::tree().changeScene(*app::tree().currentScene(), Transition::fade(20));
+                tree()->changeScene(*tree()->currentScene(), Transition::fade(20));
             return;
         }
         if (cleared_ && pool_.active() == 0) // the last brick went at the end of last frame

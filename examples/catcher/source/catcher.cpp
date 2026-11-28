@@ -309,13 +309,13 @@ void Catcher::process()
 
     if (over_)
     {
-        const SceneData &again = *app::tree().currentScene(); // a fresh game, once the screen is covered
+        const SceneData &again = *tree()->currentScene(); // a fresh game, once the screen is covered
         if (input::pressed("restart"))
-            app::tree().changeScene(again, Transition::fade(20));
+            tree()->changeScene(again, Transition::fade(20));
         else if (input::touch().pressed)
-            app::tree().changeScene(again, Transition::mosaic(30).in(20));
+            tree()->changeScene(again, Transition::mosaic(30).in(20));
         else if (input::pressed("to_title"))
-            app::tree().changeScene("title", Transition::fade(30));
+            tree()->changeScene("title", Transition::fade(30));
         return;
     }
 
@@ -382,8 +382,8 @@ void Catcher::showHud()
 void Catcher::showStats()
 {
     line(2, " fruit %2d/%2d  slot %u B", pool_.active(), pool_.capacity(), unsigned(pool_.slotBytes()));
-    line(3, " scene memory %u B", unsigned(app::tree().sceneMemory().used()));
-    line(4, " connections %d  overlaps %d", signals::connectionsUsed(), app::tree().physics().overlapCount());
+    line(3, " scene memory %u B", unsigned(tree()->sceneMemory().used()));
+    line(4, " connections %d  overlaps %d", signals::connectionsUsed(), tree()->physics().overlapCount());
     line(5, " cpu %d%%  level %d", app::cpuPercent(), level());
     const RenderStats &r = app::renderStats();
     if (r.textMicros > textPeak_)

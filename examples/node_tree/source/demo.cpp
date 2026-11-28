@@ -153,7 +153,7 @@ void Demo::process()
     debug::printAt(7, 11, "%3d  %3d", r.matrices[0], r.matrices[1]);
     debug::printAt(8, 11, "%3d  %3d", r.dropped[0], r.dropped[1]);
     debug::printAt(9, 11, "%3d  %3d", r.unrotated[0], r.unrotated[1]);
-    debug::printAt(11, 7, "%2u", unsigned(app::tree().nodeCount()));
+    debug::printAt(11, 7, "%2u", unsigned(tree()->nodeCount()));
     debug::printAt(11, 15, "%3d", app::cpuPercent());
-    debug::printAt(12, 11, "%5u", unsigned(app::tree().sceneMemory().used()));
+    debug::printAt(12, 11, "%5u", unsigned(tree()->sceneMemory().used()));
 }

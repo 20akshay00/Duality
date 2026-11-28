@@ -337,7 +337,8 @@ docs/scenes.html, section 5, "Scripts".
   a tree knows only its scene, its engine, and that its changeScene goes through the stage. The stylus goes to the tree on the bottom screen; one focused
   control across both (`GuiInput::pairWith`). The trees share one block of scene memory from
   its two ends (`BumpAllocator::shareBlock`) and one frame block: the second tree costs about
-  8 KB (its physics server and queues). `app::tree()` is the tree showing the top screen.
+  8 KB (its physics server and queues). A node's `tree()` is its screen's; `app::stage()` is
+  both (there is no `app::tree()`: with two trees it would be arbitrary).
   Scene format version 3 (a 16-byte header with the layout and screen). **Transitions per
   screen (step 2, 2026-11-28):** a tree's transition covers its screens and mutes its own
   scene's input only (the app loop sets `input::setMuted(tree.mutesInput())` around each

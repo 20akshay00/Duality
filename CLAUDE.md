@@ -93,7 +93,7 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   screen, its own world): two `SceneTree`s in a `SceneStage` (`nodes/tree/scene_stage.h`, docs/scenes.html
   section 10), one per 2D engine, sharing one scene-memory block from its two ends;
   `app::stage().changeScene(name, Screen::Bottom)`, `moveScene`, `swapScreens` (one register bit, no
-  upload). A node's `tree()->changeScene` replaces its own screen's scene; `app::tree()` is the top's.
+  upload). A node's `tree()` is its screen's (`tree()->changeScene` replaces that scene); `app::stage()` is both.
   **`Engine` (Main, Sub) vs `Screen` (Top, Bottom):** everything below the stage (DisplayState, the
   renderer, the platform, VRAM, palettes, `screen::` effects, a Dual world's halves) is per engine;
   only `SceneStage`'s API, scene files' `"screen"` and the stylus speak of physical screens

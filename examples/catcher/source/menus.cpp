@@ -67,9 +67,9 @@ public:
         bob.tweenProperty(*apple, "position", top, 40);
     }
 
-    void onPlay() { app::tree().changeScene("catcher", Transition::iris(40, play->globalPosition())); }
-    void onCredits() { app::tree().changeScene("credits", Transition::wipe(24, Side::Right)); }
-    void onName() { app::tree().changeScene("name", Transition::fade(15)); }
+    void onPlay() { tree()->changeScene("catcher", Transition::iris(40, play->globalPosition())); }
+    void onCredits() { tree()->changeScene("credits", Transition::wipe(24, Side::Right)); }
+    void onName() { tree()->changeScene("name", Transition::fade(15)); }
 };
 
 DL_TYPE(Title, DL_FIELD(logo), DL_FIELD(apple), DL_FIELD(play), DL_FIELD(record), DL_METHOD(onPlay),
@@ -106,7 +106,7 @@ public:
     void onCancelled() { leave(); }
 
 private:
-    void leave() { app::tree().changeScene("title", Transition::fade(15)); }
+    void leave() { tree()->changeScene("title", Transition::fade(15)); }
 };
 
 DL_TYPE(NameEntry, DL_FIELD(keyboard), DL_METHOD(onSubmitted), DL_METHOD(onCancelled));
@@ -126,7 +126,7 @@ public:
             back->press(); // as if Back were pressed: its sound, then onBack
     }
 
-    void onBack() { app::tree().changeScene("title", Transition::wipe(24, Side::Left)); }
+    void onBack() { tree()->changeScene("title", Transition::wipe(24, Side::Left)); }
 };
 
 DL_TYPE(Credits, DL_FIELD(back), DL_METHOD(onBack));
