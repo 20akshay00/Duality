@@ -153,7 +153,7 @@ OAM, which isn't rewritten per line).</p>
 <li><b>PerspectiveEffect</b>: "mode 7". The node is a camera standing on its parent's image (its position in the image's pixels);
 below the horizon each line shows one row of the floor at distance <code>focal &middot; height / (y &minus; horizon)</code>. It
 places its layer itself: the renderer loads the image whole (at most 512 &times; 512) instead of the part the screen sees, and
-with <code>repeat</code> fills the map with it and turns on wrapping, for an endless floor. <code>fog</code> fades the floor into
+with the parent's <code>repeat</code> (a Background2D or TileMapLayer property: the picture repeats beyond its edges) fills the map with it and turns on wrapping, for an endless floor; a WaveEffect over a repeating picture brings more of it in at the screen's edges. <code>fog</code> fades the floor into
 the backdrop with distance (its opacity per line).</li>
 <li><b>GradientEffect</b>: the backdrop from one colour to another between two lines. Skies, sunsets, haze behind a fogged floor.</li>
 </ul>
@@ -195,7 +195,7 @@ the table for the line under the mouse is on the right.</p>
 <tr><td>ScreenWindow, LayerEffect, ScreenEffect, RawLineEffect, WaveEffect, PerspectiveEffect, GradientEffect, ScreenEnvironment (the echo)</td><td>nodes/2d</td><td><code>nodes/2d/</code></td></tr>
 <tr><td>The register encoders (BLDCNT, WININ, MOSAIC ...), <code>lineRegisters</code></td><td>platform (data)</td><td><code>platform/display_state.h</code></td></tr>
 <tr><td>The echo's state</td><td>render</td><td><code>screen::setEcho</code> (engine-internal)</td></tr>
-<tr><td>Registers, HBlank DMA (channels 0 and 1; 2 for a backdrop per line), bank loan</td><td>platform/nds</td><td><code>writeLines</code>, <code>writeWindows</code>, <code>writeEcho</code></td></tr>
+<tr><td>Registers, HBlank DMA (channels 0 and 1; 2 for a backdrop per line), bank loan</td><td>platform/nds</td><td><code>prepareLines</code> (staged before VBlank, two sets in turn), <code>vblankLines</code> (the VBlank interrupt arms the DMAs every frame, so a late frame repeats the last tables), <code>writeWindows</code>, <code>writeEcho</code></td></tr>
 <tr><td>The same on the PC</td><td>platform/pc</td><td><code>DisplayEmulator</code> (every register per line: placement, rules, mosaic, blending, backdrop; echo buffer)</td></tr>
 </table>
 
@@ -206,7 +206,7 @@ the table for the line under the mouse is on the right.</p>
 <li>Line effects can't touch sprites or change anything within a line. A layer's mosaic can't change per line (its
 enable bit is in the layer's control register, outside the table); the sizes can (raw).</li>
 <li>One screen at a time has a backdrop colour per line (one free DMA channel); the other's is counted ("Gradients left out").</li>
-<li>PerspectiveEffect with <code>repeat</code> can't hide the lines above the horizon (the map wraps): cover them with a sky.</li>
+<li>PerspectiveEffect over a repeating picture can't hide the lines above the horizon (the map wraps): cover them with a sky.</li>
 <li>The echo: the main engine only; its sprites in 64 KB; the picture is one frame late. A picture spanning both screens
 (the sub engine showing a capture) isn't built: the sub engine has no free bank large enough.</li>
 <li>Not yet checked on hardware: the per-line DMA's 17 words (and the backdrop's halfword) fitting the HBlank. The

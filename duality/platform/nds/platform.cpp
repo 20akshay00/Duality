@@ -258,57 +258,105 @@ volatile uint32_t *lineRegisters(Engine screen)
     return reinterpret_cast<volatile uint32_t *>(screen == Engine::Main ? 0x04000014u : 0x04001014u);
 }
 
-// The per-line registers (docs/compositor.html): line 0's are written now (VBlank), all 17
+// The per-line registers (docs/compositor.html): line 0's are written in VBlank, all 17
 // words; an HBlank DMA writes each next line's at the end of the line before, from the table,
 // into the same registers each time (the destination reloads): 12 words (scroll, placement,
-// window edges) or all 17 (the window rules, mosaic and blending too: table.words). A DMA's
-// source only steps forward, so a 12-word copy reads a packed copy of the table (shortLines).
-// The DMA is stopped and armed again every frame, so its source starts at line 1 again. Not
-// stated by GBATEK for the DS: that a write in HBlank takes effect on the next line (as on the
-// GBA); docs/transitions.html, section 5. Without a table, the image layers' placement is
-// written once (and the text layer's scroll by bgUpdate).
+// window edges) or all 17 (the window rules, mosaic and blending too: table.words). The DMA
+// is stopped and armed again every frame, so its source starts at line 1 again. Not stated by
+// GBATEK for the DS: that a write in HBlank takes effect on the next line (as on the GBA);
+// docs/transitions.html, section 5. Without a table, the image layers' placement is written
+// once (and the text layer's scroll by bgUpdate).
 //
-// A backdrop colour per line (table.hasBackdrop): one more HBlank DMA (BACKDROP_DMA, stopped
-// before the screens' writeLines each frame), of one halfword into palette entry 0; the first
-// screen that asks gets it. Without one, entry 0 is the palette's again.
-uint32_t shortLines[ENGINE_COUNT][193][LINE_SHORT_WORDS];
-
-void writeLines(Engine screen, const ScreenState &state, bool &backdropTaken)
+// The DMAs are armed by the VBlank interrupt itself (vblankLines), every frame, from the
+// newest complete set of tables: arming must happen before line 0 is drawn, and the main loop
+// can be late (a frame that took longer than 1/60 s, or another interrupt, such as the music
+// stream's, running into VBlank). A frame the main loop misses then shows the last tables
+// again; without a new arming the DMA would run on past the table's end through whatever
+// memory follows (a frame of scattered garbage). The tables are staged by present before it
+// waits for VBlank (prepareLines): packed to their words a line (a DMA's source only steps
+// forward) and flushed from the cache. Two sets: the interrupt arms the one present last
+// handed over (publishedSet); present stages the next into the other (never the one being
+// read: armedSet).
+//
+// A backdrop colour per line (table.hasBackdrop): one more HBlank DMA (BACKDROP_DMA), of one
+// halfword into palette entry 0; the first screen that asks gets it. Without one, entry 0 is
+// the palette's again.
+struct StagedLines
 {
-    const int s = int(screen);
-    dmaStopSafe(LINE_DMA[s]);
-    bgPaletteFor(screen)[0] = normalPalettes[s][0][0]; // the backdrop as the palette has it
+    uint32_t line0[LINE_WORDS];       // line 0: all 17 words, written directly
+    uint32_t words[193 * LINE_WORDS]; // lines 0..192 packed, `count` words each
+    uint16_t backdrop[193];
+    ImagePlacement placements[IMAGE_LAYERS]; // without a table: the image layers' placement
+    int count = 0;                    // words a line; 0: no table this frame
+    bool hasBackdrop = false;
+};
+StagedLines staged[2][ENGINE_COUNT];
+volatile int publishedSet = 0; // the set the next VBlank arms (present hands it over)
+volatile int armedSet = 0;     // the set the DMAs read this frame
+volatile int backdropScreen = -1; // the screen that has the backdrop DMA this frame, or -1
+
+void prepareLines(int set, Engine screen, const ScreenState &state)
+{
+    StagedLines &st = staged[set][int(screen)];
+    for (int layer = 0; layer < IMAGE_LAYERS; layer++)
+        st.placements[layer] = state.images[layer].placement;
     if (!state.lines)
     {
-        for (int layer = 0; layer < IMAGE_LAYERS; layer++)
-            writeImagePlacement(screen, layer, state.images[layer].placement);
+        st.count = 0;
         return;
     }
     const LineTable &table = *state.lines;
-    const uint32_t *first = reinterpret_cast<const uint32_t *>(&table.lines[0]);
+    st.count = table.words;
+    std::memcpy(st.line0, &table.lines[0], sizeof st.line0);
+    for (int y = 0; y < 193; y++)
+        std::memcpy(&st.words[y * st.count], &table.lines[y], size_t(st.count) * 4);
+    st.hasBackdrop = table.hasBackdrop;
+    if (st.hasBackdrop)
+        std::memcpy(st.backdrop, table.backdrop, sizeof st.backdrop);
+    DC_FlushRange(&st, sizeof st); // written by the CPU: DMA reads RAM, not the cache
+}
+
+// Line 0's registers (or, without a table, the image layers' placement).
+void writeLine0(Engine screen, const StagedLines &st)
+{
+    if (st.count == 0)
+    {
+        for (int layer = 0; layer < IMAGE_LAYERS; layer++)
+            writeImagePlacement(screen, layer, st.placements[layer]);
+        return;
+    }
     volatile uint32_t *registers = lineRegisters(screen);
     for (int i = 0; i < LINE_WORDS; i++)
-        registers[i] = first[i];
-    const void *source = &table.lines[1];
-    if (table.words == LINE_SHORT_WORDS) // packed: 12 words a line
+        registers[i] = st.line0[i];
+}
+
+// The VBlank interrupt (installed by init).
+void vblankLines()
+{
+    const int set = publishedSet;
+    armedSet = set;
+    dmaStopSafe(BACKDROP_DMA);
+    int backdrop = -1;
+    for (int s = 0; s < ENGINE_COUNT; s++)
     {
-        for (int y = 0; y < 193; y++)
-            std::memcpy(shortLines[s][y], &table.lines[y], LINE_SHORT_WORDS * 4);
-        source = shortLines[s][1];
-        DC_FlushRange(shortLines[s], sizeof shortLines[s]);
+        const Engine screen = Engine(s);
+        const StagedLines &st = staged[set][s];
+        dmaStopSafe(LINE_DMA[s]);
+        bgPaletteFor(screen)[0] = normalPalettes[s][0][0]; // the backdrop as the palette has it
+        writeLine0(screen, st);
+        if (st.count == 0)
+            continue;
+        dmaSetParams(LINE_DMA[s], &st.words[st.count], const_cast<uint32_t *>(lineRegisters(screen)),
+                     DMA_ENABLE | DMA_REPEAT | DMA_START_HBL | DMA_32_BIT | DMA_SRC_INC | DMA_DST_RESET | st.count);
+        if (st.hasBackdrop && backdrop < 0)
+        {
+            backdrop = s;
+            bgPaletteFor(screen)[0] = st.backdrop[0];
+            dmaSetParams(BACKDROP_DMA, &st.backdrop[1], bgPaletteFor(screen),
+                         DMA_ENABLE | DMA_REPEAT | DMA_START_HBL | DMA_16_BIT | DMA_SRC_INC | DMA_DST_RESET | 1);
+        }
     }
-    else
-        DC_FlushRange(table.lines, sizeof table.lines); // written by the CPU: DMA reads RAM, not the cache
-    dmaSetParams(LINE_DMA[s], source, const_cast<uint32_t *>(registers),
-                 DMA_ENABLE | DMA_REPEAT | DMA_START_HBL | DMA_32_BIT | DMA_SRC_INC | DMA_DST_RESET | table.words);
-    if (table.hasBackdrop && !backdropTaken)
-    {
-        backdropTaken = true;
-        DC_FlushRange(table.backdrop, sizeof table.backdrop);
-        bgPaletteFor(screen)[0] = table.backdrop[0];
-        dmaSetParams(BACKDROP_DMA, &table.backdrop[1], bgPaletteFor(screen),
-                     DMA_ENABLE | DMA_REPEAT | DMA_START_HBL | DMA_16_BIT | DMA_SRC_INC | DMA_DST_RESET | 1);
-    }
+    backdropScreen = backdrop;
 }
 
 // The windows: which are on (DISPCNT), and what each region shows (WININ: windows 0 and 1;
@@ -519,6 +567,7 @@ void init()
         setScreenPlan(s, ScreenPlan::standard());
     bgExtPaletteEnable();
     bgExtPaletteEnableSub();
+    irqSet(IRQ_VBLANK, vblankLines); // arms the line DMAs every frame (vblankLines)
 
     // Windows 0 and 1 span all lines; their edges change per line (the line table), their
     // rules per frame (writeWindows). Off until a frame asks for them.
@@ -765,7 +814,16 @@ void present(const DisplayState &state)
             shownImageVersions[s][layer] = image.version;
         }
 
-    // 3. Wait for VBlank, then copy to the hardware while nothing is being drawn.
+    // The line tables, staged while the screen is still drawing, into the set the DMAs aren't
+    // reading; handed over for the next VBlank's interrupt to arm (vblankLines).
+    const int set = armedSet ^ 1;
+    for (Engine screen : {Engine::Main, Engine::Sub})
+        prepareLines(set, screen, state[screen]);
+    publishedSet = set;
+
+    // 3. Wait for VBlank (its interrupt has armed the line DMAs), then copy to the hardware
+    // while nothing is being drawn: first the registers, then the copies (OAM, palettes,
+    // tiles), which may take most of VBlank.
     swiWaitForVBlank();
     static bool mainOnBottom = false;
     if (state.mainOnBottom != mainOnBottom) // the engines trade screens: one register bit
@@ -776,20 +834,20 @@ void present(const DisplayState &state)
         else
             lcdMainOnTop();
     }
-    oamUpdate(&oamMain);
-    oamUpdate(&oamSub);
-    copyNormalPalettes();
-    copyExtPalettes();
-    copyBgExtPalettes();
-    bgUpdate(); // the text layers' scroll; then ours (over it when there is a line table)
-    dmaStopSafe(BACKDROP_DMA); // armed again below for the screen with a backdrop per line, if any
-    bool backdropTaken = false;
+    bgUpdate(); // the text layers' scroll; then line 0's registers over it (below)
     for (Engine screen : {Engine::Main, Engine::Sub})
     {
         writeEffects(screen, state[screen].effects);
         writeWindows(screen, state[screen].windows);
-        writeLines(screen, state[screen], backdropTaken);
+        writeLine0(screen, staged[armedSet][int(screen)]); // what bgUpdate and the effects wrote over
     }
+    oamUpdate(&oamMain);
+    oamUpdate(&oamSub);
+    copyNormalPalettes();
+    if (const int bs = backdropScreen; bs >= 0) // the palette copy rewrote entry 0: line 0's backdrop again
+        bgPaletteFor(Engine(bs))[0] = staged[armedSet][bs].backdrop[0];
+    copyExtPalettes();
+    copyBgExtPalettes();
     writeEcho(state[Engine::Main].effects.echo);
     for (int s = 0; s < ENGINE_COUNT; s++)
         for (int layer = 0; layer < IMAGE_LAYERS; layer++)

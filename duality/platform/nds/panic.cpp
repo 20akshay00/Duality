@@ -25,7 +25,8 @@ void panic(const char *file, int line, const char *fmt, ...)
     REG_BLDCNT_SUB = 0;
     REG_MOSAIC = 0;
     REG_MOSAIC_SUB = 0;
-    dmaStopSafe(0); // the line tables' HBlank DMAs (platform.cpp, writeLines); videoSetMode below turns the windows off
+    irqSet(IRQ_VBLANK, nullptr); // no more arming of the line DMAs (platform.cpp, vblankLines)
+    dmaStopSafe(0); // the line tables' HBlank DMAs; videoSetMode below turns the windows off
     dmaStopSafe(1);
     dmaStopSafe(2); // the backdrop's
     oamDisable(&oamMain);

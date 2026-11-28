@@ -106,7 +106,9 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
 - **Sounds are files under `sounds/`** (effects `.wav` / `.ogg`, music `.xm` / `.it` / `.s3m` /
   `.mod`, any subfolder), named by their path without the extension (`"fruit/catch"`), played
   with `audio::play` / `audio::playMusic`, or by an `AudioStreamPlayer` node (`stream`: a sound
-  name) for sounds a game controls. Maxmod on both platforms (headless in the PC host);
+  name) for sounds a game controls. Recordings (`.wav` / `.ogg` / `.mp3`) longer than 10 s are music streamed
+  from the ROM's files (NitroFS, `build/nitrofs/`; `platform::openRomFile`; docs/streaming.html), per-file
+  options in `sounds/NAME.import.json` (`stream`, `loopStart`, `rate`, `mono`). Maxmod on both platforms (headless in the PC host);
   `DUALITY_AUDIO_DUMP=file` makes the PC host write what it plays. docs/sound.html.
 - **How a whole screen looks is a `ScreenEnvironment` node** (`nodes/2d/screen_environment.h`: brightness,
   fade, tint over every palette, mosaic, backdrop, echo), one per screen, applied every frame (tweenable);
@@ -121,7 +123,8 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   turn and scale); per screen a line table (`LineState`, the registers BG1HOFS..BLDY, encoded by
   `display_state.h`'s functions; 12 or 17 words per line, plus a backdrop per line) copied by an HBlank DMA when
   anything varies per line, composed last by `Renderer::composeLines`; the PC host reads it back. Games use
-  `ScreenWindow` (Rect / Ellipse / Sprites with `Sprite2D.asWindow`: what shows inside and outside), line effects
+  `ScreenWindow` (Rect / Ellipse / Sprites with `Sprite2D.asWindow`: what shows inside and outside), `repeat` on a
+  Background2D / TileMapLayer (the picture repeats beyond its edges: endless scrolling, wave edges), line effects
   attached to what they change (`LayerEffect` under a Background2D / TileMapLayer / Label: `WaveEffect`,
   `PerspectiveEffect`; `ScreenEffect` under a ScreenEnvironment: `GradientEffect`; `RawLineEffect`: every register)
   and `ScreenEnvironment.echo` (display capture: trails; main engine only, its sprites in 64 KB). Showcase: `examples/showcase`.

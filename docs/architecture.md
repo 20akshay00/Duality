@@ -2101,6 +2101,51 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   game's `-D`); the resource monitor doesn't show RAM as a whole; the DSi's cameras, microphone
   quality and Wi-Fi (the peripherals step).
 
+## Phase 16: the ROM's files and streamed music (2026-11-28)
+
+> Walkthrough: [docs/streaming.html](streaming.html). Showcase: the hub's tune (`sounds/music/hub.ogg`, from
+> `make_sounds.py`).
+
+- **The ROM's files (NitroFS).** The build writes `build/nitrofs/`; ndstool packs it after the program when it has
+  files (the ROM is packed on every build). `platform::openRomFile / readRomFile / seekRomFile / closeRomFile`
+  (read-only, `ROM_FILES` = 4 open at once): DS, BlocksDS's NitroFS mounted on first use (`nitro:/PATH`); PC host,
+  `build/nitrofs/PATH` from the game's folder. Engine-internal for now (decided: a game-facing file API later).
+  The old `NITROFSDIR` Makefile variable is gone.
+- **Recorded music streams.** A recording (`.wav`, `.ogg`, now `.mp3` through dr_mp3) longer than 10 s is music
+  (`SoundKind::Stream`), unless `sounds/NAME.import.json` says `"stream": false`; `"stream": true` streams a short
+  one; also `"loopStart"` (seconds), `"rate"`, `"mono"` (`duality/tools/sound_import_settings.h`). Effects and
+  modules stay in RAM (decided: they must start at once, overlap, repeat; a module needs all its instruments).
+- **Format** (`audio/stream_format.h`): IMA-ADPCM (`audio/ima_adpcm.h`, shared by encoder and player), 1 KB blocks
+  each with the decoder's state, so a loop jumps to the block holding its start and skips frames. At most 32,768 Hz;
+  stereo kept. dlscene `--stream-out` writes `sounds/NAME.dls`, re-encodes only when the recording or its settings
+  are newer, removes stale files.
+- **Playback** (`audio/music_stream.h`): the main loop (`audio::update`) reads blocks into a 32-slot ring (32 KB,
+  ~1 s); Maxmod's stream (`mmStreamOpen`, timer 0, 16-bit, filled from its interrupt) calls `fill`, which decodes
+  (~2% of the ARM9). The two share only two counters, each written by one side (no atomic read-modify-write: the
+  ARM9 has none). A dry ring pauses the music and counts a gap (resource monitor: "Music stream gaps"). The ring
+  is defined by the generated `sound.cpp` only in games with streams. `playMusic` takes modules and streams alike
+  (fades, loop, volume, `musicEnded`); jingles stay modules. PC host: the same decoder mixed into the SDL output
+  (nearest-frame resampling); with only streams there's no soundbank (`mmInitNoSoundbank` on the DS).
+- **Not done:** Maxmod's stream buffer (8 KB) comes from the heap when a stream starts; one stream at a time;
+  MP3s keep their encoder padding (loops are off by a few dozen ms: use Ogg/WAV for loops); loading art and
+  effects per scene from the ROM's files.
+- **Checked:** tests decode the ring bit-exactly against the file (straight, looping, starved); the PC host's mixed
+  output matches the stream frame for frame. Heard in melonDS (2026-11-28).
+- **Fixed with it: `repeat` is the picture's.** A WaveEffect shifts lines of a normally placed layer, so the
+  showcase menu's water showed the backdrop at the screen's edges, flickering as the wave moved. `repeat` moved
+  from PerspectiveEffect to Background2D and TileMapLayer (Godot's `texture_repeat`): the map filled with copies
+  and wrapping, placed modulo the map (`Renderer::repeatWindow`), so it covers the screen wherever it is: line
+  effects bring in more picture, and a camera can scroll it forever. Sizes that divide 512 repeat seamlessly.
+- **Fixed with it: the line DMAs are armed by the VBlank interrupt.** The line table's HBlank DMA must be
+  restarted before line 0 of every frame. `present` did it after its other VBlank copies, so a late main loop
+  broke the frame: the music's interrupt in VBlank made it late by a few lines (lines flickered), and a dropped
+  frame left the DMA unarmed, running past the table into other memory (a frame of scattered dots). Now
+  `present` stages the tables before waiting (`prepareLines`, two sets in turn, never the one being read) and
+  the VBlank interrupt (`vblankLines`) arms the newest each frame: a missed frame repeats the last tables. This
+  also ended a race: a 17-word table was read by the DMA while the renderer rewrote it. Seen on a DS-speed
+  CPU (melonDS, DeSmuME), not on a DSi at 134 MHz. Still to look at: frames the showcase menu drops at 67 MHz
+  with music.
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.
@@ -2187,7 +2232,7 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
 | Sound | PSG square and noise channels (`soundPlayPSG`) | No | Later: chip-style effects; or a build-time effect generator (sfxr-like) writing samples, which keeps Maxmod as the one owner of the channels |
 | Sound | Streamed audio (Maxmod streams) | No | Later: long recordings, voice |
 | Storage | SD card files (`fatInitDefault`, `sd:/`, `fat:/`) | 9a PC; 9b DS | Phase 9 |
-| Storage | NitroFS: files inside the ROM, loaded on demand (`nitroFSInit`, `nitro:/`) | No | **Next when a game outgrows RAM**: today all art and sound is compiled into the ARM9 binary (~3.7 MB on DS, 2.75 MB in DSi mode); NitroFS would load per scene |
+| Storage | NitroFS: files inside the ROM, loaded on demand (`nitroFSInit`, `nitro:/`) | Built 2026-11-28 (phase 16): `build/nitrofs/` packed into the ROM, `platform::openRomFile`; streamed music uses it | Art, effects and modules loaded per scene from it; a file API for games |
 | Network | Local wireless, DS to DS, up to 16 players (DSWiFi) | No | Later, its own phase (a big design: lockstep or host-authoritative) |
 | Network | Internet Wi-Fi (DSi: WPA2), TLS (Mbed TLS, libcurl) | No | Not planned (leaderboards at most) |
 | Camera | DSi cameras (`cameraInit`, 640x480, YUV) | No | Later, DSi only (TODO below) |
