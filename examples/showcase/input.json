@@ -1,0 +1,12 @@
+// Hinge's input actions (core/input/input.h). The built-in ui_* actions (menus) stay as they are.
+{
+  "move_left": ["Left"],
+  "move_right": ["Right"],
+  "move_up": ["Up"],
+  "move_down": ["Down"],
+  "accelerate": ["A"],
+  "brake": ["B"],
+  "boost": ["R"],
+  "swap": ["X"],
+  "back": ["Start", "Select"]
+}

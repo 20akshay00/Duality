@@ -17,7 +17,7 @@ build clean      remove build output
 run              build and open in melonDS (run desmume: DeSmuME)
 ```
 
-Try it with `examples/node_tree` (a node tree from a scene file), `examples/catcher` (a small game: spawning, signals, collision, text, sound) `examples/gallery` (imported art: Aseprite files, 4bpp and 8bpp, animations, scrolling background images) or `examples/screens` (a scene per screen: swapping and moving them). Unit tests run on the PC with `tools\test.cmd` (needs a C++20
+Try it with `examples/node_tree` (a node tree from a scene file), `examples/catcher` (a small game: spawning, signals, collision, text, sound) `examples/gallery` (imported art: Aseprite files, 4bpp and 8bpp, animations, scrolling background images) `examples/screens` (a scene per screen: swapping and moving them) or `examples/showcase` (Hinge: mode 7, windows, line programs, translucency, display capture and both screens together). Unit tests run on the PC with `tools\test.cmd` (needs a C++20
 PC compiler: on Windows MSYS2's `mingw-w64-ucrt-x86_64-gcc`; override with `HOST_CXX`).
 
 ## Using it in a game

@@ -1,0 +1,22 @@
+// The hub's menu (scenes/menu.scene.json, the bottom screen): three buttons, one per
+// vignette, each opening with a different transition. The background ripples (WaveEffect).
+
+#pragma once
+
+#include "look.h"
+
+/// The menu: starts a vignette.
+class Menu : public Node2D
+{
+    DL_NODE(Menu, Node2D)
+
+public:
+    void ready() override { setLook(rgb15(2, 1, 6)); }
+
+    /// Lantern: one cave across both screens, opened with an iris.
+    void onLantern() { app::stage().changeScene("lantern", Transition::iris(30)); }
+    /// Mirror: the lake, sliding in from the top.
+    void onMirror() { app::stage().changeScene("mirror", Transition::slide(24, Side::Top)); }
+    /// Drift: the track on top and the radar below, sliding in from the right.
+    void onDrift() { app::stage().changeScenes("drift", "radar", Transition::slide(20, Side::Right)); }
+};

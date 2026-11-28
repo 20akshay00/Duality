@@ -1,0 +1,36 @@
+{
+  // The title (the top screen): a neon floor in perspective racing to the horizon
+  // (PerspectiveEffect, repeating), a sky on the front layer, the name waving line by line
+  // (WaveEffect on the text), everything trailing (EchoEffect: display capture).
+  "layout": "Single",
+  "screen": "Top",
+  "nodes": [
+    { "name": "Title", "type": "Title", "props": { "camera": "Camera" } },
+    { "name": "Floor", "type": "Background2D", "parent": ".", "props": { "texture": "floor", "layer": "Back" } },
+    { "name": "Sky", "type": "Background2D", "parent": ".", "props": { "texture": "sky", "layer": "Front" } },
+    { "name": "Camera", "type": "PerspectiveEffect", "parent": ".",
+      "props": { "layer": "Back", "horizon": 63, "height": 40, "focal": 150, "repeat": true, "position": [64, 0] } },
+    { "name": "Wave", "type": "WaveEffect", "parent": ".",
+      "props": { "front": false, "back": false, "labels": true, "amplitude": 3, "wavelength": 20, "speed": 8,
+                 "top": 72, "bottom": 112 } },
+    { "name": "Trails", "type": "EchoEffect", "parent": ".", "props": { "strength": 9 } },
+    { "name": "Name", "type": "Label", "parent": ".",
+      "props": { "text": "H  I  N  G  E", "position": [128, 80], "align": "Center", "color": "#ffe070" } },
+    { "name": "Tagline", "type": "Label", "parent": ".",
+      "props": { "text": "two screens, one machine", "font": "ark10", "position": [128, 98], "align": "Center",
+                 "color": "#a0e8ff" } },
+    { "name": "Hint", "type": "Label", "parent": ".",
+      "props": { "text": "Start: back here from anywhere", "font": "ark10", "position": [128, 178], "align": "Center",
+                 "color": "#c0a0ff" } },
+    { "name": "Spark1", "type": "Spark", "parent": ".",
+      "props": { "texture": "spark", "position": [20, 130], "velocity": [3, -1] } },
+    { "name": "Spark2", "type": "Spark", "parent": ".",
+      "props": { "texture": "spark", "position": [200, 150], "velocity": [-2, -1] } },
+    { "name": "Spark3", "type": "Spark", "parent": ".",
+      "props": { "texture": "spark", "position": [90, 30], "velocity": [4, 1] } },
+    { "name": "Spark4", "type": "Spark", "parent": ".",
+      "props": { "texture": "spark", "position": [160, 60], "velocity": [-3, 2] } },
+    { "name": "Spark5", "type": "Spark", "parent": ".",
+      "props": { "texture": "spark", "position": [40, 170], "velocity": [2, -2] } }
+  ]
+}

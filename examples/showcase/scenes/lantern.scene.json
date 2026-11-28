@@ -1,0 +1,49 @@
+{
+  // Lantern: one cave across both screens (Dual: one world, the bottom screen from y 256).
+  // Both screens are dimmed (Cave::ready); the wanderer's lantern is an ellipse window where
+  // they aren't. The murals (the front layer) show only in the fireflies' light: their light
+  // sprites are drawn as the sprite window.
+  "nodes": [
+    { "name": "Cave", "type": "Cave", "props": { "wanderer": "Wanderer" } },
+    { "name": "Rock", "type": "Background2D", "parent": ".",
+      "props": { "texture": "cave", "layer": "Back", "screens": "Both" } },
+    { "name": "Murals", "type": "Background2D", "parent": ".",
+      "props": { "texture": "murals", "layer": "Front", "screens": "Both" } },
+
+    { "name": "Wanderer", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "wanderer", "screens": "Both", "position": [132, 24] } },
+    { "name": "Lantern", "type": "ScreenWindow", "parent": "Wanderer",
+      "props": { "shape": "Ellipse", "size": [120, 88], "insideFront": false, "outsideFront": false,
+                 "outsideEffects": true } },
+
+    { "name": "FireflyLight", "type": "ScreenWindow", "parent": ".",
+      "props": { "shape": "Sprites", "insideEffects": false } },
+    { "name": "Firefly1", "type": "Firefly", "parent": ".",
+      "props": { "position": [110, 60], "radius": 36, "speed": 180 } },
+    { "name": "Light", "type": "Sprite2D", "parent": "Firefly1",
+      "props": { "texture": "light", "screens": "Both", "asWindow": true } },
+    { "name": "Glow", "type": "Sprite2D", "parent": "Firefly1", "props": { "texture": "glow", "screens": "Both" } },
+    { "name": "Firefly2", "type": "Firefly", "parent": ".",
+      "props": { "position": [170, 140], "radius": 30, "speed": -150 } },
+    { "name": "Light", "type": "Sprite2D", "parent": "Firefly2",
+      "props": { "texture": "light", "screens": "Both", "asWindow": true } },
+    { "name": "Glow", "type": "Sprite2D", "parent": "Firefly2", "props": { "texture": "glow", "screens": "Both" } },
+    { "name": "Firefly3", "type": "Firefly", "parent": ".",
+      "props": { "position": [80, 300], "radius": 44, "speed": 220 } },
+    { "name": "Light", "type": "Sprite2D", "parent": "Firefly3",
+      "props": { "texture": "light", "screens": "Both", "asWindow": true } },
+    { "name": "Glow", "type": "Sprite2D", "parent": "Firefly3", "props": { "texture": "glow", "screens": "Both" } },
+    { "name": "Firefly4", "type": "Firefly", "parent": ".",
+      "props": { "position": [160, 400], "radius": 34, "speed": -200 } },
+    { "name": "Light", "type": "Sprite2D", "parent": "Firefly4",
+      "props": { "texture": "light", "screens": "Both", "asWindow": true } },
+    { "name": "Glow", "type": "Sprite2D", "parent": "Firefly4", "props": { "texture": "glow", "screens": "Both" } },
+
+    { "name": "Hint", "type": "Label", "parent": ".",
+      "props": { "text": "D-pad, or tap below: walk", "font": "ark10", "position": [128, 2],
+                 "align": "Center", "color": "#ffe070" } },
+    { "name": "Hint2", "type": "Label", "parent": ".",
+      "props": { "text": "Start: back to the hub", "font": "ark10", "position": [128, 434], "align": "Center",
+                 "color": "#a0c8ff" } }
+  ]
+}

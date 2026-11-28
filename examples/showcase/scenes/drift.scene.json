@@ -1,0 +1,19 @@
+{
+  // Drift (the top screen): the track as a floor in perspective (PerspectiveEffect), the
+  // camera riding behind the car; boosting smears everything (the echo, Driver).
+  "layout": "Single",
+  "screen": "Top",
+  "nodes": [
+    { "name": "Driver", "type": "Driver", "props": { "camera": "Camera", "car": "Car", "hud": "Hud" } },
+    { "name": "Track", "type": "Background2D", "parent": ".", "props": { "texture": "track", "layer": "Back" } },
+    { "name": "Sky", "type": "Background2D", "parent": ".", "props": { "texture": "sky", "layer": "Front" } },
+    { "name": "Camera", "type": "PerspectiveEffect", "parent": ".",
+      "props": { "layer": "Back", "horizon": 63, "height": 16, "focal": 110, "drawDistance": 700 } },
+    { "name": "Car", "type": "Sprite2D", "parent": ".", "props": { "texture": "car", "position": [128, 166] } },
+    { "name": "Hud", "type": "Label", "parent": ".",
+      "props": { "text": "", "font": "ark10", "position": [6, 2], "color": "#ffffff" } },
+    { "name": "Hint", "type": "Label", "parent": ".",
+      "props": { "text": "A go  B brake  R boost  X swap", "font": "ark10", "position": [250, 14], "align": "Right",
+                 "color": "#ffe070" } }
+  ]
+}

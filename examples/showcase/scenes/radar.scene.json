@@ -1,0 +1,22 @@
+{
+  // The radar (the bottom screen): the whole track turned and scaled around the car (a
+  // Background2D under a turning, scaling pivot), seen through a round window: outside it
+  // the map layer doesn't show.
+  "layout": "Single",
+  "screen": "Bottom",
+  "nodes": [
+    { "name": "Radar", "type": "Radar", "props": { "pivot": "Pivot", "map": "Pivot/Map", "speed": "Speed" } },
+    { "name": "Pivot", "type": "Node2D", "parent": ".", "props": { "position": [128, 100] } },
+    { "name": "Map", "type": "Background2D", "parent": "Pivot", "props": { "texture": "track", "layer": "Back" } },
+    { "name": "Scope", "type": "ScreenWindow", "parent": ".",
+      "props": { "shape": "Ellipse", "position": [128, 100], "size": [168, 168], "outsideBack": false } },
+    { "name": "Marker", "type": "Sprite2D", "parent": ".", "props": { "texture": "marker", "position": [128, 100] } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "RADAR", "position": [6, 4], "color": "#ffe070" } },
+    { "name": "Speed", "type": "Label", "parent": ".",
+      "props": { "text": "", "font": "ark10", "position": [250, 6], "align": "Right", "color": "#a0e8ff" } },
+    { "name": "Hint", "type": "Label", "parent": ".",
+      "props": { "text": "Start: hub", "font": "ark10", "position": [128, 180], "align": "Center",
+                 "color": "#a0c8ff" } }
+  ]
+}

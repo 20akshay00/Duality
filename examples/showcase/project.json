@@ -1,0 +1,8 @@
+{
+  "name": "showcase",
+  "title": "Hinge",
+  "subtitle": "Two screens, one hardware",
+  "author": "github.com/20akshay00",
+  "startScene": "title",
+  "startSceneOther": "menu"
+}

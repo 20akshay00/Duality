@@ -1,0 +1,25 @@
+{
+  // Mirror: a lake across both screens (Dual), the hinge its waterline. Below, the same
+  // landscape upside down (scale -1 in y: rotation layers), rippling (WaveEffect, bottom
+  // screen only) under a translucent sheen (opacity); the boat's reflection is translucent too.
+  "nodes": [
+    { "name": "Lake", "type": "Lake", "props": { "boat": "Boat", "reflection": "Reflection" } },
+    { "name": "Shore", "type": "Background2D", "parent": ".",
+      "props": { "texture": "night", "layer": "Back", "screens": "Top" } },
+    { "name": "Reflected", "type": "Background2D", "parent": ".",
+      "props": { "texture": "night", "layer": "Back", "screens": "Bottom", "position": [0, 448], "scale": [1, -1] } },
+    { "name": "Sheen", "type": "Background2D", "parent": ".",
+      "props": { "texture": "water", "layer": "Front", "screens": "Bottom", "position": [0, 256], "opacity": 6 } },
+    { "name": "Ripples", "type": "WaveEffect", "parent": ".",
+      "props": { "screens": "Bottom", "front": false, "back": true, "amplitude": 2, "wavelength": 14, "speed": 7 } },
+    { "name": "Boat", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "boat", "screens": "Top", "position": [128, 176] } },
+    { "name": "Reflection", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "boat", "screens": "Bottom", "position": [128, 272], "scale": [1, -1], "opacity": 6 } },
+    { "name": "Hint", "type": "Label", "parent": ".",
+      "props": { "text": "Left / right: sail", "font": "ark10", "position": [6, 4], "color": "#ffe070" } },
+    { "name": "Hint2", "type": "Label", "parent": ".",
+      "props": { "text": "X: turn the world over   Start: hub", "font": "ark10", "position": [128, 432],
+                 "align": "Center", "color": "#a0e8ff" } }
+  ]
+}

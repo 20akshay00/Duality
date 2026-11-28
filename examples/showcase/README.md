@@ -1,0 +1,20 @@
+# Hinge: a showcase
+
+A mock game that shows what the DS's two screens and its 2D hardware can do together, through
+duality's compositor (docs/compositor.html). A hub and three vignettes:
+
+| Scene | Screens | What it shows |
+|---|---|---|
+| Title (`title`) | top | A neon floor in perspective, flying forward forever (`PerspectiveEffect` with `repeat`: "mode 7", one floor row per line); the name waving line by line (`WaveEffect` on the text); everything trailing (`EchoEffect`: display capture). |
+| Menu (`menu`) | bottom | Buttons over rippling water (`WaveEffect` on the back layer). Each vignette opens with a different transition: an iris, a slide, a slide that changes both screens. |
+| Lantern (`lantern`) | both, one world | A dark cave across both screens (both dimmed). The wanderer's lantern is an ellipse window (`ScreenWindow`) that follows them across the hinge; fireflies' lights are sprites drawn as the sprite window, which reveal runes on a layer that shows nowhere else. D-pad, or tap the bottom screen, to walk. |
+| Mirror (`mirror`) | both, one world | The hinge is a waterline: the bottom screen shows the top's landscape upside down (a background scaled -1: rotation layers), rippling, under a translucent sheen (`opacity`), with a translucent reflection of the boat. X turns the world over (the screens swap, sliding across the hinge). |
+| Drift (`drift` + `radar`) | one scene per screen | A race track in perspective on top (`PerspectiveEffect`, the camera behind the car; R boosts and smears everything with the echo); below, a round radar (an ellipse window) where the whole track turns and scales around the car. Two scene trees, one car (`source/track.h`). X swaps the screens. |
+
+Start (or Select) goes back to the hub from anywhere.
+
+The backgrounds are made by `python make_art.py` (no packages), built from small sets of 8x8
+cells so each fits a screen's 1023 image tiles; the sprites are drawn in code (`source/look.h`).
+The track's shape is in both `make_art.py` and `source/track.h`.
+
+Build and run like the other examples: `build`, `run` (melonDS), `run pc`.
