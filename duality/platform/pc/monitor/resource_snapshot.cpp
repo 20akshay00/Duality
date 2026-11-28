@@ -204,9 +204,10 @@ void collectDetails(const DisplayEmulator &display, const DisplayState &state, c
         out.sprites[s].clear();
         for (int i = 0; i < state[screen].spriteCount; i++)
         {
-            const Sprite2D *sprite = owners.entries[s][i];
-            SpriteRow row{sprite, {}, sprite ? sprite->type().name : "?",
-                          sprite && sprite->texture() ? sprite->texture()->name() : "?", state[screen].sprites[i]};
+            const OamOwner &owner = owners.entries[s][i];
+            const Node2D *sprite = owner.node;
+            SpriteRow row{sprite, {}, sprite ? sprite->type().name : "?", owner.texture ? owner.texture->name() : "?",
+                          state[screen].sprites[i]};
             // "parent/name": a sprite is often a child named "sprite" of what it shows.
             const Node *parent = sprite ? sprite->parent() : nullptr;
             if (parent && *parent->name())

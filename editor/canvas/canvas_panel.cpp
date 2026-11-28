@@ -620,7 +620,7 @@ void CanvasPanel::drawScreens(DocumentView &dv, SceneDocument &doc, PreviewScene
             const OamEntry &e = state.sprites[i];
             const int k = e.doubleSize ? 2 : 1;
             if (px >= e.x && py >= e.y && px < e.x + e.width * k && py < e.y + e.height * k)
-                under = const_cast<Sprite2D *>(preview.owners().entries[s][i]);
+                under = const_cast<Node2D *>(preview.owners().entries[s][i].node);
         }
     }
     if (hovered && ImGui::IsMouseClicked(0))

@@ -6,7 +6,7 @@
 //   0. Each screen's scroll: its camera's view (camera2d.h) against the fixed
 //      layout. A sprite or layer moves by it times its factor: 1, 0 under a
 //      CanvasLayer, a Parallax2D's scrollScale. Labels don't scroll.
-//   1. Collect every visible Sprite2D that has a texture, with its z (zIndex,
+//   1. Collect every visible Sprite2D (and TextureButton) that has a texture, with its z (zIndex,
 //      added up through its ancestors). A node with ySortEnabled has its
 //      children walked in order of their y (+ ySortOrigin): lower on screen is
 //      later, so in front.
@@ -42,15 +42,23 @@ class Background2D;
 class Keyboard;
 class Label;
 class Node;
+class Node2D;
 class Sprite2D;
 class Texture;
 class TileMapData;
 class TileMapLayer;
+enum class Screens : uint8_t; // sprite2d.h
 
-// Per screen and OAM entry: the sprite it was built from (Renderer::recordOwners).
+// Per screen and OAM entry: the node it was built from (a Sprite2D or a TextureButton) and
+// its texture (Renderer::recordOwners).
+struct OamOwner
+{
+    const Node2D *node = nullptr;
+    const Texture *texture = nullptr;
+};
 struct OamOwners
 {
-    const Sprite2D *entries[SCREEN_COUNT][MAX_SPRITES] = {};
+    OamOwner entries[SCREEN_COUNT][MAX_SPRITES] = {};
 };
 
 struct RenderStats
@@ -87,7 +95,10 @@ public:
 private:
     struct CollectedSprite
     {
-        const Sprite2D *sprite;
+        const Node2D *node;     // a Sprite2D or a TextureButton
+        const Texture *texture;
+        int frame;              // one the texture has
+        Screens screens;
         int32_t sortKey;     // z, then walk order
         int z;
         Vector2 factor;      // how much a camera's scroll moves it: 1, 0 (CanvasLayer), a Parallax2D's scale

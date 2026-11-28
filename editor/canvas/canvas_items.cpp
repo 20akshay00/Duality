@@ -5,6 +5,7 @@
 #include "duality/nodes/2d/marker2d.h"
 #include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/2d/tile_map_layer.h"
+#include "duality/nodes/gui/texture_button.h"
 #include "duality/render/font.h"
 #include "duality/render/tile_map_data.h"
 
@@ -80,13 +81,16 @@ void CanvasItems::walk(Node &node, int parentZ, int &order, int (*textWidth)(con
             item.order = order++;
             const CanvasTransform t = CanvasTransform::of(*n2);
             bool have = false;
-            if (const Sprite2D *s = node.as<Sprite2D>())
+            // A sprite: a Sprite2D, or a TextureButton's frame for its state.
+            const Sprite2D *s = node.as<Sprite2D>();
+            const TextureButton *tb = s ? nullptr : node.as<TextureButton>();
+            if (s || tb)
             {
-                if (const Texture *tex = s->texture())
+                if (const Texture *tex = s ? s->texture() : tb->texture())
                 {
                     item.kind = CanvasItemKind::Sprite;
                     item.texture = tex;
-                    item.frame = s->frame >= 0 && s->frame < tex->frameCount() ? s->frame : 0;
+                    item.frame = tb ? tb->shownFrame() : (s->frame >= 0 && s->frame < tex->frameCount() ? s->frame : 0);
                     const float hw = float(tex->width()) / 2, hh = float(tex->height()) / 2;
                     item.corners[0] = t.apply({-hw, -hh});
                     item.corners[1] = t.apply({hw, -hh});

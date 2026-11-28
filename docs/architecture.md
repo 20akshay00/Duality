@@ -1451,7 +1451,14 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   one). The stylus sets the value where it touches and drags it while held, also outside the
   box (a new `Control::engineTouchHeld` hook from the GUI pass); the d-pad moves one step along
   it, the other direction moves the focus on. `editable`, `moveSound`. Tested.
-  Planned next, one at a time: TextureButton, TextureProgressBar (a fill clipped in 8 px tiles,
+- **`TextureButton : Button` (2026-11-28):** draws itself from one texture whose frames are its
+  states (`frameNormal` 0, `framePressed` 1, `frameFocused` 2, `frameDisabled` 3; a frame the
+  texture lacks shows 0), chosen over Godot's separate textures: one VRAM upload, a state change
+  is a frame number. Pressed while the stylus holds it inside its box, or A while focused. With
+  no `size`, its box is the texture's. `screens` defaults to Bottom (the stylus's). The renderer
+  collects it like a Sprite2D: a collected sprite (and the PC host's OAM owner record) is now a
+  Node2D with its texture, frame and screens. Tested.
+  Planned next, one at a time: TextureProgressBar (a fill clipped in 8 px tiles,
   one partial tile rewritten), HBoxContainer / VBoxContainer (layout when a child changes,
   nothing per frame).
 - **Input actions:** built-in `ui_accept` (A, Start), `ui_cancel` (B), `ui_up/down/left/right`;

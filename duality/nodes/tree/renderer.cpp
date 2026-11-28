@@ -15,6 +15,7 @@
 #include "duality/nodes/2d/tile_map_layer.h"
 #include "duality/render/tile_map_data.h"
 #include "duality/nodes/gui/keyboard.h"
+#include "duality/nodes/gui/texture_button.h"
 
 #include <initializer_list>
 #include <algorithm>
@@ -156,21 +157,28 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
             keyboards_[keyboardCount_++] = keyboard;
         }
     }
+    // Sprites: Sprite2D, and TextureButton (a button drawn from its texture's frames).
+    auto addSprite = [&](const Node2D &n, const Texture *texture, int frame, Screens screens) {
+        if (!n.isVisibleInTree() || !texture || count_ >= MAX_COLLECTED)
+            return;
+        CollectedSprite item{&n, texture, frame, screens, 0, z, factor, false, {}};
+        const Transform2D &global = n.globalTransform();
+        item.affine = !global.isTranslation();
+        bool drawable = !item.affine || hardwareMatrix(global, item.matrix);
+        if (drawable)
+        {
+            item.sortKey = int32_t(uint32_t(z) << 16 | uint32_t(order & 0xFFFF));
+            items_[count_++] = item;
+        }
+    };
     if (const Sprite2D *sprite = node.as<Sprite2D>())
     {
-        if (sprite->isVisibleInTree() && sprite->texture() && count_ < MAX_COLLECTED)
-        {
-            CollectedSprite item{sprite, 0, z, factor, false, {}};
-            const Transform2D &global = sprite->globalTransform();
-            item.affine = !global.isTranslation();
-            bool drawable = !item.affine || hardwareMatrix(global, item.matrix);
-            if (drawable)
-            {
-                item.sortKey = int32_t(uint32_t(z) << 16 | uint32_t(order & 0xFFFF));
-                items_[count_++] = item;
-            }
-        }
+        const Texture *t = sprite->texture();
+        addSprite(*sprite, t, t && sprite->frame >= 0 && sprite->frame < t->frameCount() ? sprite->frame : 0,
+                  sprite->screens());
     }
+    else if (const TextureButton *button = node.as<TextureButton>())
+        addSprite(*button, button->texture(), button->shownFrame(), button->screens());
 
     const Node2D *n2 = node.as<Node2D>();
     if (!n2 || !n2->ySortEnabled)
@@ -205,16 +213,14 @@ void Renderer::buildScreen(Screen screen, const ScreenLayout &layout, ScreenStat
     for (int i = 0; i < count_; i++)
     {
         const CollectedSprite &item = items_[i];
-        const Sprite2D &sprite = *item.sprite;
-        if (!includes(sprite.screens(), screen))
+        if (!includes(item.screens, screen))
             continue;
-        const int frame = sprite.frame >= 0 && sprite.frame < sprite.texture()->frameCount() ? sprite.frame : 0;
-        TileHandle tiles = sprite.texture()->tiles(screen, frame);
+        TileHandle tiles = item.texture->tiles(screen, item.frame);
         if (!tiles.valid())
             continue; // not uploaded on this screen (shouldn't happen while in the tree)
 
-        int w = sprite.texture()->width(), h = sprite.texture()->height();
-        Vector2 centre = sprite.globalTransform().origin;
+        int w = item.texture->width(), h = item.texture->height();
+        Vector2 centre = item.node->globalTransform().origin;
         int shiftX, shiftY;
         shiftFor(s, item.factor, layout, shiftX, shiftY);
         int cx = centre.x.roundToInt() - shiftX; // world -> screen
@@ -271,7 +277,7 @@ void Renderer::buildScreen(Screen screen, const ScreenLayout &layout, ScreenStat
         const uint8_t priority = belowBack ? 3 : belowFront ? 2 : 1;
 
         if (ownerRecord_)
-            ownerRecord_->entries[s][out.spriteCount] = &sprite;
+            ownerRecord_->entries[s][out.spriteCount] = {item.node, item.texture};
         OamEntry &e = out.sprites[out.spriteCount++];
         e.x = int16_t(cx - boxW() / 2);
         e.y = int16_t(cy - boxH() / 2);
@@ -279,15 +285,15 @@ void Renderer::buildScreen(Screen screen, const ScreenLayout &layout, ScreenStat
         e.height = uint8_t(h);
         e.matrix = int8_t(matrix);
         e.doubleSize = doubleSize;
-        e.format = sprite.texture()->format();
-        e.palette = uint8_t(sprite.texture()->paletteSlot(screen));
+        e.format = item.texture->format();
+        e.palette = uint8_t(item.texture->paletteSlot(screen));
         e.tiles = tiles;
         e.priority = priority;
     }
 
     if (ownerRecord_)
         for (int i = out.spriteCount; i < MAX_SPRITES; i++)
-            ownerRecord_->entries[s][i] = nullptr; // no stale owners past the end (their nodes may be gone)
+            ownerRecord_->entries[s][i] = {}; // no stale owners past the end (their nodes may be gone)
     stats_.sprites[s] = out.spriteCount;
     stats_.matrices[s] = out.matrixCount;
 }

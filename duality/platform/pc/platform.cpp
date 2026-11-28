@@ -232,8 +232,8 @@ void drawSelection(uint32_t *screens[2], const DisplayState &state, const OamOwn
     for (int s = 0; s < 2; s++)
         for (int i = 0; i < state[Screen(s)].spriteCount; i++)
         {
-            const Sprite2D *owner = owners.entries[s][i];
-            if (!owner || (owner != selection.node && owner->texture() != selection.owner))
+            const OamOwner &owner = owners.entries[s][i];
+            if (!owner.node || (owner.node != selection.node && owner.texture != selection.owner))
                 continue;
             const OamEntry &e = state[Screen(s)].sprites[i];
             const int w = e.doubleSize ? 2 * e.width : e.width, h = e.doubleSize ? 2 * e.height : e.height;

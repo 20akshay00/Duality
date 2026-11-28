@@ -205,17 +205,18 @@ TEST(oam_owners_are_recorded_only_when_asked)
     scene.start();
     OamOwners owners;
     scene.frame(); // no record given: nothing written
-    CHECK(owners.entries[0][0] == nullptr);
+    CHECK(owners.entries[0][0].node == nullptr);
 
     scene.renderer.recordOwners(&owners);
     scene.frame();
-    CHECK(owners.entries[0][0] == &b); // in front: entry 0
-    CHECK(owners.entries[0][1] == &a);
-    CHECK(owners.entries[0][2] == nullptr);
+    CHECK(owners.entries[0][0].node == &b); // in front: entry 0
+    CHECK(owners.entries[0][1].node == &a);
+    CHECK(owners.entries[0][0].texture == b.texture());
+    CHECK(owners.entries[0][2].node == nullptr);
     b.visible = false;
     scene.frame();
-    CHECK(owners.entries[0][0] == &a);
-    CHECK(owners.entries[0][1] == nullptr); // no stale owner
+    CHECK(owners.entries[0][0].node == &a);
+    CHECK(owners.entries[0][1].node == nullptr); // no stale owner
     scene.renderer.recordOwners(nullptr);
 }
 
