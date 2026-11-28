@@ -40,6 +40,14 @@ void setMosaic(Engine screen, int size)
     effects_[int(screen)].mosaic = uint8_t(size);
 }
 
+void setEcho(Engine screen, int strength)
+{
+    DL_ASSERT(screen == Engine::Main || strength == 0,
+              "screen::setEcho: only the main engine can capture its picture (swap the screens to echo the bottom)");
+    DL_ASSERT(strength >= 0 && strength <= 15, "screen::setEcho: strength %d is outside 0..15", strength);
+    effects_[int(screen)].echo = uint8_t(strength);
+}
+
 const ScreenEffects &effects(Engine screen) { return effects_[int(screen)]; }
 
 void reset()

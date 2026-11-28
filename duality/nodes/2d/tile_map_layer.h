@@ -7,7 +7,8 @@
 // `map` is a TileMapData (render/tile_map_data.h): the cells, and the tile set they come
 // from. Maps made in Tiled become scenes with one TileMapLayer per layer (13c).
 // The position is the map's top-left corner in world pixels, as Background2D's;
-// rotation and scale are ignored. A layer of the screen shows one image: this
+// rotation and scale turn and scale how it is drawn (about that corner), not its
+// collision, which stays on the unturned grid. A layer of the screen shows one image: this
 // map, a Background2D or the Keyboard (the last one in the tree that overlaps
 // the screen; the Keyboard wins). A map may be any size: the screen shows a
 // window of it, scrolled by the camera.
@@ -37,7 +38,7 @@ struct MapCell
 /// the node.
 ///
 /// The map may be any size: the screen shows the part the camera looks at. Its tiles' collision shapes
-/// block bodies. Rotation and scale are ignored.
+/// block bodies. Rotation and scale turn and scale the drawing (about the corner), not the collision.
 class TileMapLayer : public Node2D
 {
     DL_NODE(TileMapLayer, Node2D)

@@ -385,3 +385,25 @@ TEST(converter_label_properties)
         "props": { "font": "ark12" } } ] })", {}, {"ark12"});
     CHECK(listed.ok());
 }
+
+// Two trees in one frame (a scene per screen): building the second doesn't drop the tiles the
+// first drew (each takes only its own screens' uploads).
+TEST(label_uploads_survive_another_trees_build)
+{
+    Node2D topRoot, bottomRoot;
+    SceneTree topTree, bottomTree;
+    topTree.setRoot(topRoot);
+    bottomTree.setRoot(bottomRoot);
+    Label top, bottom;
+    addLabel(topRoot, top, "A", Vector2{16, 8});
+    addLabel(bottomRoot, bottom, "A", Vector2{16, 264});
+    static Renderer renderer;
+    DisplayState display;
+    const ScreenLayout layout;
+    topTree.propagate();
+    bottomTree.propagate();
+    renderer.beginFrame();
+    renderer.build(topRoot, layout, display, Screens::Top);
+    renderer.build(bottomRoot, layout, display, Screens::Bottom);
+    CHECK(display[Engine::Main].labelTiles.count == 1 && display[Engine::Sub].labelTiles.count == 1);
+}

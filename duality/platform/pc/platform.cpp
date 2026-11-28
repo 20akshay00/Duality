@@ -512,6 +512,7 @@ void present(const DisplayState &state)
             h.engine.uploadBgTiles(s, BgLayer::Labels, u.first, u.source, u.count);
     }
     const uint64_t displayStart = SDL_GetTicksNS();
+    h.engine.updateEcho(state[Engine::Main].effects.echo);
     h.engine.render(state, h.pixels[0].data(), h.pixels[1].data());
     h.mainOnBottom = state.mainOnBottom;
     const uint32_t displayMicros = uint32_t((SDL_GetTicksNS() - displayStart) / 1000);

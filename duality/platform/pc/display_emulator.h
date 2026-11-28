@@ -66,6 +66,11 @@ public:
     // One image per screen, WIDTH * HEIGHT pixels, 0xAARRGGBB.
     void render(const DisplayState &state, uint32_t *top, uint32_t *bottom) const;
 
+    // The echo's VRAM loan (display_state.h, ScreenEffects::echo), as the DS makes it: while
+    // the main engine's echo is on, its sprites may use only the first half of their VRAM.
+    // Call before render() with the frame's echo; panics, as the DS does, if they don't fit.
+    void updateEcho(int echo);
+
     // DS colour (5 bits per channel) -> 0xFFRRGGBB.
     static uint32_t toArgb(uint16_t color);
 
@@ -93,8 +98,8 @@ private:
     };
 
     // While composing: each pixel's colour (out) and which layer put it there
-    // (source, an fx_target bit), for the colour effect.
-    static constexpr uint8_t INSIDE_MASK = 0x80; // with the source bit: inside a mask's windows
+    // (source, an fx_target bit), for the colour effect; and what the windows allow there
+    // (allowed: a window_rule mask, the rule of the pixel's region).
     static constexpr uint8_t TRANSLUCENT = 0x40; // with OBJ: a translucent sprite's pixel
     // Alpha blending mixes a pixel with the one under it: each write keeps what it covers
     // (under, underSource). A sprite covering another's pixel keeps the layer under both, as
@@ -106,8 +111,11 @@ private:
         int mosaic; // block size, 1: none
         uint32_t *under;
         uint8_t *underSource;
+        const uint8_t *allowed;
         void write(int i, uint32_t colour, uint8_t bit) const
         {
+            if (!(allowed[i] & bit & 0x1F)) // the region's window doesn't show this layer
+                return;
             if (!(bit & fx_target::OBJ) || !(source[i] & fx_target::OBJ))
             {
                 under[i] = out[i];
@@ -117,14 +125,21 @@ private:
             source[i] = bit;
         }
     };
-    void renderScreen(const ScreenState &state, const ScreenMemory &memory, uint32_t *out) const;
-    void drawBg(const BgMap &map, const ScreenMemory &memory, int layer, const RenderTarget &t, int shiftX = 0,
-                int shiftY = 0) const;
-    void drawImage(const ImageLayerState &layer, const ScreenMemory &memory, int index, const RenderTarget &t) const;
+    void renderScreen(const ScreenState &state, const ScreenMemory &memory, uint32_t *out, bool main) const;
+    // `lines` (the line table, or none): the text layer's scroll and the image layers'
+    // placement per line; without one, the constant registers (the slide's scroll, images[]).
+    void drawBg(const BgMap &map, const ScreenMemory &memory, int layer, const RenderTarget &t,
+                const LineTable *lines = nullptr, int scrollX = 0, int scrollY = 0) const;
+    void drawImage(const ImageLayerState &layer, const ScreenMemory &memory, int index, const RenderTarget &t,
+                   const LineTable *lines) const;
     void drawSprite(const OamEntry &e, const AffineMatrix *m, const ScreenMemory &memory, const RenderTarget &t,
                     bool *covered) const;
     static void applyEffects(const ScreenEffects &e, const uint8_t *source, uint32_t *out, const uint32_t *under,
-                             const uint8_t *underSource);
+                             const uint8_t *underSource, const uint8_t *allowed, uint16_t *echo);
 
     ScreenMemory screens_[ENGINE_COUNT];
+    // The echo: the last picture the main engine showed (the DS's bank A), in rgb15, before
+    // master brightness (capture takes the picture before it).
+    mutable std::vector<uint16_t> echoPicture_ = std::vector<uint16_t>(WIDTH * HEIGHT, 0);
+    bool echoOn_ = false;
 };

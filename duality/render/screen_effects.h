@@ -37,6 +37,13 @@ void brighten(Engine engine, int level, uint8_t layers = Layers::Game);
 // Pixelate the screen into blocks of size x size pixels, 1..16 (1: off).
 void setMosaic(Engine engine, int size);
 
+// The echo (display capture, docs/compositor.html section 4): each frame shows the new
+// picture blended with the last one, `strength` sixteenths of the old, 0..15 (0: off).
+// Moving things leave fading trails. The main engine only (on whichever screen it drives);
+// while it is on, that engine's sprites must fit in 64 KB of VRAM (half: the capture
+// borrows the other half's bank), checked when it turns on.
+void setEcho(Engine engine, int strength);
+
 const ScreenEffects &effects(Engine engine);
 
 // Engine: all effects off (on a scene change).

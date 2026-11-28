@@ -19,9 +19,9 @@ public:
     // The lowest run of `count` free blocks: its first block, or -1.
     int allocate(int count)
     {
-        if (count <= 0 || count > Blocks)
+        if (count <= 0 || count > limit_)
             return -1;
-        for (int start = 0; start + count <= Blocks; start++)
+        for (int start = 0; start + count <= limit_; start++)
         {
             int run = 0;
             while (run < count && !used_[start + run])
@@ -49,6 +49,19 @@ public:
         return true;
     }
 
+    // Allocate only below block `limit` from now on (Blocks: all again). False, and no change,
+    // if a block at or past it is taken. (Display capture lends half of the top screen's
+    // sprite VRAM: platform.h, the echo.)
+    bool setLimit(int limit)
+    {
+        for (int b = limit; b < Blocks; b++)
+            if (used_[b])
+                return false;
+        limit_ = limit;
+        return true;
+    }
+    int limit() const { return limit_; }
+
     // Inspection (the PC host's resource monitor): is a block taken, and the length
     // of the run allocated at `first` (0 if no run starts there).
     bool isUsed(int block) const { return used_[block] != 0; }
@@ -75,6 +88,7 @@ public:
     }
 
 private:
+    int limit_ = Blocks;
     uint8_t used_[Blocks] = {};
     uint16_t runLength_[Blocks] = {}; // at a run's first block: its length
 };

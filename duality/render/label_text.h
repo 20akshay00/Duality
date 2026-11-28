@@ -70,8 +70,9 @@ struct TileStrip
 // strip was redrawn.
 bool update(const TextBox &box, TileStrip &strip, const ScreenLayout &layout, DisplayState &out);
 
-// Called by the renderer at the end of a frame: tiles drawn since the last call.
-void takeUploads(DisplayState &out);
+// Called by the renderer after building a tree: the tiles drawn since the last call, for the
+// engines in `screens` (the tree's). The other engines' uploads are another tree's: left alone.
+void takeUploads(DisplayState &out, Screens screens = Screens::Both);
 
 // Frees the strip's tiles and palette (its label left the tree, or is being destroyed).
 void release(TileStrip &strip);

@@ -2,6 +2,7 @@
 // runs per line, the tables a transition computes, and the PC host's display emulator drawing
 // a mask like windows 0 and 1 with WININ / WINOUT.
 
+#include "duality/nodes/tree/renderer.h"
 #include "duality/platform/pc/display_emulator.h"
 #include "duality/nodes/tree/transition.h"
 #include "tests/check.h"
@@ -143,6 +144,8 @@ TEST(soft_mask_shows_only_the_backdrop_inside)
     fx.effect = ColorEffect::Darken;
     fx.targets = fx_target::BACKDROP | fx_target::OBJ; // OBJ too: outside the mask it must not apply
     fx.level = 16;
+    static Renderer composer; // the mask reaches the windows through the line table
+    composer.composeLines(d);
 
     std::vector<uint32_t> top(W * H), bottom(W * H);
     e.render(d, top.data(), bottom.data());

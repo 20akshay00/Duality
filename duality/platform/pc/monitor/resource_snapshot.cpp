@@ -34,6 +34,8 @@ const char *const UNROTATED_HELP = "Rotated or scaled sprites drawn plain, becau
                                    "were taken.";
 const char *const ALPHA_HELP = "Translucent sprites and layers (opacity below 16) drawn at another's opacity: a "
                                "screen has one alpha level, the frontmost's. Give them the same opacity.";
+const char *const WINDOWS_HELP = "ScreenWindows left out: a screen has two shaped windows (rectangles, ellipses) "
+                                 "and one made of sprites. The first ones in the tree get them.";
 const char *const SPRITE_VRAM_HELP = "Video memory for sprite textures: 128 KB per screen. A texture is stored "
                                      "once however many sprites show it, once on each screen that shows it.";
 const char *const IMAGE_TILES_HELP = "Tiles of background images (Background2D, tile maps): 1024 per screen. "
@@ -59,6 +61,8 @@ const CounterInfo COUNTER_INFO[COUNTER_COUNT] = {
     {"Sprites drawn unrotated", 0, "", true, UNROTATED_HELP},
     {"Drawn at another opacity", 0, "", true, ALPHA_HELP},
     {"Drawn at another opacity", 0, "", true, ALPHA_HELP},
+    {"Windows left out", 0, "", true, WINDOWS_HELP},
+    {"Windows left out", 0, "", true, WINDOWS_HELP},
     {"Sprite graphics", SPRITE_VRAM_BYTES, "B", false, SPRITE_VRAM_HELP},
     {"Sprite graphics", SPRITE_VRAM_BYTES, "B", false, SPRITE_VRAM_HELP},
     {"Background image tiles", IMAGE_TILES, "", false, IMAGE_TILES_HELP},
@@ -203,6 +207,7 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
         set(out, forScreen(Counter::DroppedTop, s), stats.dropped[s]);
         set(out, forScreen(Counter::UnrotatedTop, s), stats.unrotated[s]);
         set(out, forScreen(Counter::AlphaMismatchTop, s), stats.alphaMismatches[s]);
+        set(out, forScreen(Counter::WindowsLeftOutTop, s), stats.windowsLeftOut[s]);
         set(out, forScreen(Counter::SpriteVramTop, s), display.vramBytesUsed(screen));
         set(out, forScreen(Counter::ImageTilesTop, s), display.imageTilesUsed(screen));
         set(out, forScreen(Counter::LabelTilesTop, s), label_text::tilesUsed(screen));

@@ -1994,6 +1994,32 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   Minkowski sums, containment, grown faces). Rule: a file holds one class (or one module whose
   types belong together), named for what it holds.
 
+## Phase 14: the compositor (2026-11-28)
+
+> Walkthrough with a line-program simulation: [docs/compositor.html](compositor.html). Showcase:
+> `examples/showcase` (Hinge).
+
+- **Rotation layers.** Display mode 5: BG2 and BG3 are extended rotation layers (512x512 maps,
+  64x64 entries, the same 8bpp tiles, extended palettes and entries; new VRAM layout in
+  `platform/nds/platform.cpp`). An image layer's placement is a matrix and a reference point
+  (`ImagePlacement`); the renderer builds the window of cells the (turned) screen sees.
+- **The line table.** Per screen, one `LineState` per line, laid out as the registers from
+  0x04000014 (BG1 scroll, BG2/BG3 placement, WIN0H/WIN1H; 48 bytes), copied by one HBlank DMA
+  per screen (channels 0 and 1) when anything changes from line to line; otherwise the registers
+  once. `Renderer::composeLines` builds it last: the renderer's placement, the game's windows,
+  the line programs in tree order, then a transition's mask (which takes the windows).
+- **Windows.** `ScreenWindow` (Rect, Ellipse: windows 0 and 1; Sprites: the object window, from
+  sprites with `asWindow`), each with its region's rule (layers shown, effects on); the first
+  sets "outside". Three per screen; extras counted ("Windows left out").
+- **Line programs.** `LineEffect` (a game derives its own: `line(engine, y, state) const`),
+  `WaveEffect`, `PerspectiveEffect` (owns its layer: the image loaded whole, repeated and
+  wrapping with `repeat`).
+- **The echo.** Display capture blended with the last capture into bank A, shown in display
+  mode 2; the main engine's sprites move to bank E (64 KB) while it's on. `EchoEffect`,
+  `screen::setEcho`. Main engine only.
+- **Fixed with it:** label tile uploads were dropped for one screen when two trees built in one
+  frame (a one-screen scene on each screen): each tree now takes only its own screens' uploads.
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.
@@ -2069,13 +2095,13 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
 | System | DSi's 16 MB RAM (`isDSiMode`, `TWL_BSS`) | No | Later: larger scene memory and pools in DSi mode |
 | Video 2D | Sprites (4/8bpp, affine, double size, extended palettes) | Done | — |
 | Video 2D | Tiled and image backgrounds, extended palettes | Done (BG1 text, BG2/3 images) | — |
-| Video 2D | Affine backgrounds: rotate / scale a layer (`bgRotate`, `bgSetScale`) | No | Later: rotation and scale on `Background2D` (mode-7-like effects) |
+| Video 2D | Affine backgrounds: rotate / scale a layer (`bgRotate`, `bgSetScale`) | Built 2026-11-28: display mode 5, the image layers are extended rotation layers; Background2D / TileMapLayer turn and scale with their node | Per-line: line programs (docs/compositor.html) |
 | Video 2D | Large maps: scrolling past 512x512 by streaming the map | No | Later, with `Camera2D` and a `TileMap` node |
-| Video 2D | Brightness, colour effects, windows, mosaic, HBlank DMA | Done (phase 8) | — |
+| Video 2D | Brightness, colour effects, windows, mosaic, HBlank DMA | Done (phase 8); windows and per-line registers for games 2026-11-28 (the compositor) | — |
 | Video 2D | Alpha blending of sprites and layers (`BLDALPHA`, `SpriteMode_Blended`) | Built 2026-11-28: `opacity` on Sprite2D, Background2D, TileMapLayer | One level per screen (the frontmost's); layers opaque while a dim is on; Labels not translucent (docs/transitions.html, section 6) |
-| Video 2D | Object window (sprite-shaped window: spotlights, masks) | No | Later |
+| Video 2D | Object window (sprite-shaped window: spotlights, masks) | Built 2026-11-28: `Sprite2D.asWindow`, `ScreenWindow` shape Sprites | — |
 | Video 3D | The 3D engine (main screen; 2048 triangles / frame; lights, fog, toon, outlines) | No | Later, its own phase: e.g. a 3D layer behind 2D, or GL2D for more than 128 sprites |
-| Video 3D | Video capture, render to texture, motion blur, dual-screen 3D at 30 fps | No | With the 3D phase, if ever |
+| Video 3D | Video capture, render to texture, motion blur, dual-screen 3D at 30 fps | The echo (motion blur, 2D) built 2026-11-28: `EchoEffect`, `screen::setEcho` (bank A lent, main sprites in bank E) | One picture across both screens, render to texture: not built (no free bank the sub engine can read) |
 | Sound | Maxmod: modules, effects, jingles | Done (phase 7) | — |
 | Sound | PSG square and noise channels (`soundPlayPSG`) | No | Later: chip-style effects; or a build-time effect generator (sfxr-like) writing samples, which keeps Maxmod as the one owner of the channels |
 | Sound | Streamed audio (Maxmod streams) | No | Later: long recordings, voice |

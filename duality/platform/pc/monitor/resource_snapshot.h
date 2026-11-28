@@ -42,6 +42,7 @@ enum class Counter : uint8_t
     DroppedTop, DroppedBottom,           // sprites beyond 128 (not drawn)
     UnrotatedTop, UnrotatedBottom,       // sprites drawn unrotated: 32 matrices taken
     AlphaMismatchTop, AlphaMismatchBottom, // translucent things drawn at another's opacity
+    WindowsLeftOutTop, WindowsLeftOutBottom, // ScreenWindows past the three hardware windows
     SpriteVramTop, SpriteVramBottom,     // sprite VRAM, 128-byte blocks of 1024
     ImageTilesTop, ImageTilesBottom,     // image-layer tiles (BG2/BG3), of 1024
     LabelTilesTop, LabelTilesBottom,     // label tiles (BG1), of 1023

@@ -108,6 +108,7 @@ struct OamEntry
     uint8_t priority = 1;           // 1: in front of both image layers; 2: between them; 3: behind both
     bool translucent = false;       // semi-transparent (OAM mode 1): blends with what's under it at the
                                     // screen's alpha (ScreenEffects), whatever the colour effect
+    bool window = false;            // OAM mode 2: not drawn; its opaque pixels are the object window
 };
 
 // Engine -> texture mapping, fx8 raw (256 = 1.0): for a screen pixel at offset
@@ -183,25 +184,43 @@ constexpr int IMAGE_TILES = 1024;     // the pool, per screen (a map entry has 1
 constexpr int IMAGE_TILE_BYTES = 64;  // 8x8 pixels at 8 bits
 constexpr int IMAGE_PRIORITY[IMAGE_LAYERS] = {1, 2}; // sprites go in front, between or behind (OamEntry::priority)
 
-// What an image layer shows: a window of cells, scrolled by 0-7 pixels; 33 x 25
-// cells, because a scrolled screen shows parts of one more column and row. The
-// renderer writes only these, so an image is clipped at the screen's edges and
-// may be of any size (only its distinct tiles must fit).
-constexpr int IMAGE_COLS = BG_COLS + 1, IMAGE_ROWS = BG_ROWS + 1;
+// What an image layer shows: a window of the image's cells, in a map of up to
+// 64 x 64 cells (512 x 512 pixels: the layers are extended rotation backgrounds).
+// Unturned, the window is 33 x 25 cells, because a scrolled screen shows parts of
+// one more column and row; turned or scaled, it holds the cells around what the
+// turned screen sees (at most 64 x 64: a far zoomed-out image is clipped). The
+// renderer writes only these, so an image is clipped at the window's edges and may
+// be of any size (only its distinct tiles must fit). Cells outside `cols` x `rows`
+// are blank.
+constexpr int IMAGE_COLS = BG_COLS + 1, IMAGE_ROWS = BG_ROWS + 1; // the unturned window
+constexpr int IMAGE_MAP_CELLS = 64;                                 // the map's side, in cells
 struct ImageMap
 {
-    uint16_t cells[IMAGE_ROWS][IMAGE_COLS] = {}; // bgEntry(); 0: blank
+    uint16_t cells[IMAGE_MAP_CELLS][IMAGE_MAP_CELLS] = {}; // bgEntry(); 0: blank
+    uint8_t cols = 0, rows = 0;                            // the window: cells in use from (0, 0)
 };
 
 // An image layer this frame. The window is kept by the renderer, not copied into
 // every frame's state; its version changes whenever its cells do (when the image
 // moves to another cell, not on every pixel), so the platform copies it into VRAM
-// only then. The fine scroll is set every frame. No map: the layer is blank.
+// only then. The placement is set every frame: screen pixel (x, y) shows map pixel
+//     ((refX + pa * x + pb * y) >> 8, (refY + pc * x + pd * y) >> 8)
+// (the extended rotation registers BGxPA-PD, BGxX / BGxY: matrix entries in 1/256,
+// the reference point in 1/256 pixel). Outside the map: transparent. No map: blank.
+struct ImagePlacement
+{
+    int16_t pa = 256, pb = 0, pc = 0, pd = 256;
+    int32_t refX = 0, refY = 0;
+    bool operator==(const ImagePlacement &) const = default;
+};
+static_assert(sizeof(ImagePlacement) == 16, "the registers BGxPA .. BGxY");
+
 struct ImageLayerState
 {
     const ImageMap *map = nullptr;
     uint32_t version = 0;
-    uint8_t scrollX = 0, scrollY = 0; // screen pixel (0, 0) shows window pixel (scrollX, scrollY)
+    ImagePlacement placement;
+    bool wrap = false; // the map repeats beyond its edges (BGxCNT bit 13), else nothing shows there
 };
 
 // Engine effects (step 8a, docs/transitions.html section 2): the last stages of
@@ -275,6 +294,10 @@ struct ScreenEffects
     // has moved the sprites and image layers already (ScreenLayout::shiftX / shiftY); the
     // platform moves the text layer (BG1) with its scroll registers. The debug text stays.
     int16_t slideX = 0, slideY = 0;
+    // The echo (display capture, main engine only): the screen shows the picture blended
+    // with the last one it showed, `echo` sixteenths of the old (0: off, 1..15). Moving
+    // things leave fading trails. While on, the main engine's sprites have 64 KB of VRAM.
+    uint8_t echo = 0;
     // With a mask: inside its spans no layer shows and the colour effect applies
     // (the transition sets it: the backdrop to black or white); outside, every layer
     // shows and no colour effect does.
@@ -283,6 +306,48 @@ struct ScreenEffects
     // alpha blending still apply (WINOUT's effect bit).
     bool maskKeepsEffects = false;
     bool operator==(const ScreenEffects &) const = default;
+};
+
+// The compositor's windows (docs/compositor.html): window 0, window 1 and the object
+// window (the opaque pixels of sprites drawn as a window, OamEntry::window) each choose
+// what shows inside them; everything else is "outside". Where they overlap, window 0
+// wins, then window 1, then the object window. A region's rule is WININ / WINOUT's
+// bits: the layers it shows and whether colour effects (dim, alpha) apply there.
+namespace window_rule {
+constexpr uint8_t BG0 = 1 << 0, BG1 = 1 << 1, BG2 = 1 << 2, BG3 = 1 << 3, OBJ = 1 << 4, EFFECTS = 1 << 5;
+constexpr uint8_t ALL = 0x3F;
+} // namespace window_rule
+enum class Window : uint8_t
+{
+    W0,
+    W1,
+    Object,
+};
+constexpr int WINDOWS = 3;
+struct WindowState
+{
+    bool enabled[WINDOWS] = {};
+    uint8_t inside[WINDOWS] = {window_rule::ALL, window_rule::ALL, window_rule::ALL};
+    uint8_t outside = window_rule::ALL;
+    bool any() const { return enabled[0] || enabled[1] || enabled[2]; }
+    bool operator==(const WindowState &) const = default;
+};
+
+// One line's registers, as the hardware lays them out from 0x04000014 (the sub engine's
+// from 0x04001014): what the HBlank DMA copies before each line is drawn, when anything
+// changes from line to line (a window's shape, a line program, a transition's mask).
+// Line 0's are written in VBlank. 48 bytes: 12 words per line.
+struct LineState
+{
+    uint16_t labelScrollX = 0, labelScrollY = 0; // BG1HOFS / VOFS: the text layer's scroll
+    uint16_t textOnly[4] = {};                   // BG2/BG3 HOFS / VOFS: unused by rotation layers
+    ImagePlacement images[IMAGE_LAYERS];         // BG2PA .. BG2Y, BG3PA .. BG3Y
+    uint16_t window0 = 0, window1 = 0;           // WIN0H, WIN1H: maskSpan() edges on this line
+};
+static_assert(sizeof(LineState) == 48, "BG1HOFS .. WIN1H");
+struct LineTable
+{
+    LineState lines[192 + 1]; // one more: the HBlank after the last line copies one too
 };
 
 struct ScreenState
@@ -295,6 +360,8 @@ struct ScreenState
     ImageLayerState images[IMAGE_LAYERS];
     BgTileUpload labelTiles; // label strips redrawn this frame
     ScreenEffects effects;
+    WindowState windows;
+    const LineTable *lines = nullptr; // per-line registers; none: images[]' placement and the slide
     BgMap &operator[](BgLayer layer) { return bg[int(layer)]; }
     const BgMap &operator[](BgLayer layer) const { return bg[int(layer)]; }
     // The window an image layer shows (a blank one if it has none).

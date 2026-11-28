@@ -222,6 +222,7 @@ void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplaySta
     for (SceneTree &t : trees_)
         t.applyTransition(display, t.layoutFor(base)); // over the scenes' own effects
     transition_.apply(display, base);                 // a move's or swap's, over both
+    renderer.composeLines(display);                   // last: windows and per-line registers
 }
 
 void SceneStage::applyChanges()

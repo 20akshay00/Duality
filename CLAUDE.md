@@ -112,6 +112,12 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   formulas. **Translucency is `opacity`** (0..16) on Sprite2D, Background2D and TileMapLayer: alpha blending,
   one level per screen (the frontmost's). **Slides** are transitions (`Transition::slide`): the renderer
   draws shifted (`ScreenLayout::shiftX / shiftY`), no uploads. docs/transitions.html.
+- **The compositor** (docs/compositor.html): BG2/BG3 are rotation layers (Background2D and TileMapLayer
+  turn and scale); per screen a line table (`LineState`, the registers BG1HOFS..WIN1H) copied by an HBlank
+  DMA when anything varies per line, composed last by `Renderer::composeLines`. Games use `ScreenWindow`
+  (Rect / Ellipse / Sprites with `Sprite2D.asWindow`: what shows inside and outside), `LineEffect` nodes
+  (per-line programs; `WaveEffect`, `PerspectiveEffect` built in) and `EchoEffect` (display capture: trails;
+  main engine only, its sprites in 64 KB). Showcase: `examples/showcase`.
 - **Menus are `Control` / `Button` nodes** (`nodes/gui/`): a Label child for the text, a child named
   `Focus` shown while focused; `HSlider` / `VSlider` (a `Range`) move a child named `Grabber`; `TextureButton` draws its
   states from one texture's frames; `TextureProgressBar` shows the frame for its value (the levels cut

@@ -13,8 +13,10 @@
 //   layer    Front (BG2) or Back (BG3, behind Front).
 //   screens  which screens may show it, and whose VRAM holds its tiles.
 //
+// Rotation and scale turn and scale the image about its top-left corner (the layers are
+// extended rotation backgrounds; to turn about the middle, offset it under a parent). The
+// layer's map holds 64x64 cells, so far zoomed out, an image is clipped at 512x512 pixels.
 // What a layer can't do, unlike a sprite:
-//   - rotation and scale are ignored (the position is all that counts);
 //   - a layer shows one image per screen: if two on the same layer overlap a
 //     screen, the later one in the tree is shown (RenderStats::hiddenBackgrounds).
 
@@ -31,8 +33,8 @@ DL_ENUM(ImageLayer,
 /// A large image (art larger than 64x64) on one of a screen's image layers, its top-left corner at the
 /// node.
 ///
-/// Rotation and scale are ignored. A layer shows one image per screen: if two on the same layer overlap
-/// a screen, the later one in the tree is shown.
+/// Rotation and scale turn and scale the image about that corner. A layer shows one image per screen: if
+/// two on the same layer overlap a screen, the later one in the tree is shown.
 class Background2D : public Node2D
 {
     DL_NODE(Background2D, Node2D)

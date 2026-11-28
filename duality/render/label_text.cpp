@@ -242,10 +242,12 @@ bool update(const TextBox &box, TileStrip &d, const ScreenLayout &layout, Displa
     return redraw;
 }
 
-void takeUploads(DisplayState &out)
+void takeUploads(DisplayState &out, Screens drawn)
 {
     for (int s = 0; s < ENGINE_COUNT; s++)
     {
+        if (!includes(drawn, Engine(s)))
+            continue;
         ScreenLabelTiles &st = screens[s];
         BgTileUpload &u = out.screens[s].labelTiles;
         u = {};

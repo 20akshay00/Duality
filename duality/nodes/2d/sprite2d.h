@@ -38,6 +38,9 @@ public:
     /// frontmost (the resource monitor counts the others).
     /// @range 0 16
     int opacity = 16;
+    /// Drawn as a window's shape instead of a picture: its opaque pixels are the screen's sprite window
+    /// (a ScreenWindow with shape Sprites decides what shows there). A flashlight, a keyhole.
+    bool asWindow = false;
 
     Sprite2D() = default;
     explicit Sprite2D(Texture *texture, Screens screens = Screens::Top)

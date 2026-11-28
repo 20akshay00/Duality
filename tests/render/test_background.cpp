@@ -80,17 +80,17 @@ struct Scene
 // What a layer shows: its cells and fine scroll.
 struct Shown
 {
-    const uint16_t (&cells)[IMAGE_ROWS][IMAGE_COLS];
-    int scrollX, scrollY;
+    const uint16_t (&cells)[IMAGE_MAP_CELLS][IMAGE_MAP_CELLS];
+    int scrollX, scrollY; // unturned: the reference point's whole pixels
 };
 
 Shown shown(const DisplayState &d, Engine screen, ImageLayer layer)
 {
     const ImageLayerState &l = d[screen].images[int(layer)];
-    return {d[screen][layer].cells, l.scrollX, l.scrollY};
+    return {d[screen][layer].cells, l.placement.refX >> 8, l.placement.refY >> 8};
 }
 
-bool blank(const uint16_t (&cells)[IMAGE_ROWS][IMAGE_COLS])
+bool blank(const uint16_t (&cells)[IMAGE_MAP_CELLS][IMAGE_MAP_CELLS])
 {
     for (const auto &row : cells)
         for (uint16_t c : row)
@@ -251,14 +251,14 @@ TEST(render_background_at_the_corner)
     b.position = {1, 0};
     scene.frame();
     CHECK(scene.display[Engine::Main].images[0].version != version);
-    CHECK(scene.display[Engine::Main].images[0].scrollX == 7);
+    CHECK(scene.display[Engine::Main].images[0].placement.refX == 7 << 8);
 
     // Within the same cells only the fine scroll changes: no new version.
     const uint32_t moved = scene.display[Engine::Main].images[0].version;
     b.position = {2, 0};
     scene.frame();
     CHECK(scene.display[Engine::Main].images[0].version == moved);
-    CHECK(scene.display[Engine::Main].images[0].scrollX == 6);
+    CHECK(scene.display[Engine::Main].images[0].placement.refX == 6 << 8);
 }
 
 TEST(render_background_scrolls_by_cells_and_pixels)
@@ -337,7 +337,7 @@ TEST(soft_image_layers_scroll_flip_and_sit_behind_sprites)
     CHECK(top[7] == green);       // the back layer shows through the front's transparent pixels
     CHECK(top[23] == green);
 
-    d[Engine::Main].images[int(ImageLayer::Back)].scrollX = 3; // the window moves left by 3: B's green pixel at x 4
+    d[Engine::Main].images[int(ImageLayer::Back)].placement.refX = 3 << 8; // the window moves left by 3: B's green pixel at x 4
     e.render(d, top.data(), bottom.data());
     CHECK(top[4] == green && top[7] != green);
 
@@ -433,4 +433,61 @@ TEST(y_sort_draws_lower_children_in_front)
     c.zIndex = 1;
     scene.frame();
     CHECK(top.sprites[0].x == 30 - w);
+}
+
+// --- Turned and scaled layers (extended rotation) ---------------------------------------------
+
+TEST(render_turned_background_gets_a_matrix_and_the_cells_it_needs)
+{
+    Scene scene;
+    Background2D a;
+    scene.add(a, bgTexture, {100, 50});
+    a.scale = {2, 2}; // twice the size: the screen sees half as many image pixels per pixel
+    scene.frame();
+    const ImagePlacement &l = scene.display[Engine::Main].images[0].placement;
+    const ImageMap *map = scene.display[Engine::Main].images[0].map;
+    CHECK(l.pa == 128 && l.pb == 0 && l.pc == 0 && l.pd == 128);
+    // Screen (0, 0) is image (-50, -25): outside, so the window starts at the image's cell 0
+    // and the reference point is that far before it.
+    CHECK(l.refX == -50 * 256 && l.refY == -25 * 256);
+    CHECK(map->cols == 3 && map->rows == 2);
+    CHECK((map->cells[0][0] & 0x3FF) == bgTexture.tiles(Engine::Main).value);
+
+    a.rotation = 16384; // a half turn about its corner: it now hangs up and left of (100, 50)
+    a.scale = {1, 1};
+    scene.frame();
+    CHECK(l.pa == -256 && l.pd == -256 && l.pb == 0 && l.pc == 0);
+    CHECK(l.refX == 100 * 256 && l.refY == 50 * 256); // screen (0, 0) is image (100, 50)
+
+    a.position = {-50, -50}; // turned away off the screen: not shown
+    scene.frame();
+    CHECK(scene.display[Engine::Main].images[0].map->cols == 0);
+}
+
+TEST(soft_turned_image_layer_samples_through_its_matrix)
+{
+    DisplayEmulator e;
+    const uint16_t colours[] = {31}; // red
+    e.setBgExtPalette(Engine::Main, 3, 1, colours, 1);
+    std::vector<uint8_t> tiles(64, 0);
+    tiles[0] = 1; // red at the tile's (0, 0)
+    const int first = e.uploadImageTiles(Engine::Main, tiles.data(), 1);
+    DisplayState d;
+    ImageMap map;
+    map.cols = map.rows = 1;
+    map.cells[0][0] = bgEntry(first, 3);
+    d[Engine::Main].images[0].map = &map;
+    ImagePlacement &l = d[Engine::Main].images[0].placement;
+    // Scaled up 4 times and mirrored in x, map pixel (0, 0) at screen (100, 20):
+    // screen (x, y) shows map ((100 - x) / 4, (y - 20) / 4).
+    l.pa = -64;
+    l.pd = 64;
+    l.refX = 100 * 64; // (100 << 8) / 4
+    l.refY = -20 * 64;
+    std::vector<uint32_t> top(DisplayEmulator::WIDTH * DisplayEmulator::HEIGHT), bottom(top.size());
+    e.render(d, top.data(), bottom.data());
+    const uint32_t red = DisplayEmulator::toArgb(31);
+    CHECK(top[20 * 256 + 100] == red && top[23 * 256 + 97] == red); // a 4x4 block, mirrored leftwards
+    CHECK(top[20 * 256 + 101] != red && top[20 * 256 + 96] != red && top[24 * 256 + 100] != red);
+    CHECK(top[19 * 256 + 100] != red); // above the map: nothing (wrap off)
 }

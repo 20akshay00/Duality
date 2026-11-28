@@ -101,7 +101,7 @@ TEST(tile_map_layer_scrolls_by_cells_and_pixels)
     const ImageMap &m = scene.frame();
     const int first = tsImage.tiles(Engine::Main).value, p = tsImage.paletteSlot(Engine::Main);
     CHECK(m.cells[0][0] == bgEntry(first + 1, p)); // the map's cell column 1
-    CHECK(scene.display[Engine::Main].images[int(ImageLayer::Back)].scrollX == 3);
+    CHECK(scene.display[Engine::Main].images[int(ImageLayer::Back)].placement.refX == 3 << 8);
 }
 
 TEST(tile_map_coordinates)

@@ -8,6 +8,7 @@
 #include <initializer_list>
 #include <nds.h>
 
+#include <algorithm>
 #include <cstring>
 
 using input::Button;
@@ -36,16 +37,19 @@ OamState *oamFor(Engine screen) { return screen == Engine::Main ? &oamMain : &oa
 uint16_t *spritePaletteFor(Engine screen) { return screen == Engine::Main ? SPRITE_PALETTE : SPRITE_PALETTE_SUB; }
 uint16_t *bgPaletteFor(Engine screen) { return screen == Engine::Main ? BG_PALETTE : BG_PALETTE_SUB; }
 
-// Background VRAM, per screen (bank B on the top screen, C on the bottom):
-//   0 KB    BG0's map (2 KB),  2 KB  BG1's map (2 KB)    map bases 0 and 1 (2 KB units)
-//   16 KB   BG0's tiles (debug font, 3 KB)                tile base 1 (16 KB units)
-//   32 KB   BG1's tiles (labels, up to 1024 x 32 B)       tile base 2
-//   4 KB    BG2's map, 8 KB BG3's map (4 KB each: 64x32)  map bases 2 and 4
+// Background VRAM, per screen (bank B on the top screen, C on the bottom). Display mode 5:
+// BG0 and BG1 are text layers, BG2 and BG3 extended rotation layers (turned and scaled
+// by their matrices; 512x512-pixel maps, 64x64 entries of 16 bits).
+//   0 KB    BG0's tiles (debug font, 3 KB)                tile base 0 (16 KB units)
+//   4 KB    BG0's map (2 KB),  6 KB  BG1's map (2 KB)     map bases 2 and 3 (2 KB units)
+//   8 KB    BG2's map (8 KB)                              map base 4
+//   16 KB   BG1's tiles (labels, up to 1024 x 32 B)       tile base 1
+//   48 KB   BG3's map (8 KB)                              map base 24
 //   64 KB   image tiles, shared by BG2 and BG3            tile base 4
 //           (1024 x 64 B, to the end of the bank)
-constexpr int MAP_BASE[BG_LAYERS] = {0, 1};
-constexpr int TILE_BASE[BG_LAYERS] = {1, 2};
-constexpr int IMAGE_MAP_BASE[IMAGE_LAYERS] = {2, 4};
+constexpr int MAP_BASE[BG_LAYERS] = {2, 3};
+constexpr int TILE_BASE[BG_LAYERS] = {0, 1};
+constexpr int IMAGE_MAP_BASE[IMAGE_LAYERS] = {4, 24};
 constexpr int IMAGE_TILE_BASE = 4;
 
 int bgIds[ENGINE_COUNT][BG_LAYERS]; // libnds background ids (bgInit / bgInitSub)
@@ -55,10 +59,23 @@ int imageIds[ENGINE_COUNT][IMAGE_LAYERS];
 BgMap shownMaps[ENGINE_COUNT][BG_LAYERS];
 uint32_t shownImageVersions[ENGINE_COUNT][IMAGE_LAYERS]; // 0: the blank maps of init()
 
-// An image layer's map is 64x32 cells: two 32x32 blocks side by side (the
-// hardware's layout for 512x256). The window's 33 columns are columns 0-31 of
-// the left block and column 0 of the right one; this is it in that layout.
-uint16_t imageBlocks[ENGINE_COUNT][IMAGE_LAYERS][2][IMAGE_ROWS][32];
+// How many rows of each image map hold a window now (the rest of the map is blank).
+int shownImageRows[ENGINE_COUNT][IMAGE_LAYERS];
+
+// An extended rotation layer's placement: BGxPA-PD, BGxX, BGxY (16 bytes from 0x04000020 for
+// BG2, 0x04000030 for BG3; the sub engine's 0x1000 on).
+void writeImagePlacement(Engine screen, int layer, const ImagePlacement &image)
+{
+    const uintptr_t base = 0x04000020u + 0x10u * unsigned(layer) + (screen == Engine::Sub ? 0x1000u : 0u);
+    volatile int16_t *matrix = reinterpret_cast<volatile int16_t *>(base);
+    matrix[0] = image.pa;
+    matrix[1] = image.pb;
+    matrix[2] = image.pc;
+    matrix[3] = image.pd;
+    volatile int32_t *ref = reinterpret_cast<volatile int32_t *>(base + 8);
+    ref[0] = image.refX;
+    ref[1] = image.refY;
+}
 
 // The image tile pool of each screen, in tiles. Tile 0 stays blank.
 BlockAllocator<IMAGE_TILES> imageVram[ENGINE_COUNT];
@@ -188,36 +205,62 @@ void copyToVram(const void *source, void *vram, uint32_t bytes)
 static_assert(fx_target::BG0 == BLEND_SRC_BG0 && fx_target::BG3 == BLEND_SRC_BG3);
 static_assert(fx_target::OBJ == BLEND_SRC_SPRITE && fx_target::BACKDROP == BLEND_SRC_BACKDROP);
 
-// A window mask's DMA channels, one per engine (libnds' dmaCopy uses channel 3).
-constexpr uint8_t MASK_DMA[ENGINE_COUNT] = {0, 1};
+// The line tables' DMA channels, one per engine (libnds' dmaCopy uses channel 3).
+constexpr uint8_t LINE_DMA[ENGINE_COUNT] = {0, 1};
+constexpr int LINE_WORDS = sizeof(LineState) / 4; // 12
 
-// WIN0H, with WIN1H after it: one 32-bit write sets both (a WindowMask line).
-volatile uint32_t *windowEdges(Engine screen)
+// Where a line's registers start: BG1HOFS (display_state.h, LineState).
+volatile uint32_t *lineRegisters(Engine screen)
 {
-    return reinterpret_cast<volatile uint32_t *>(screen == Engine::Main ? &REG_WIN0H : &REG_WIN0H_SUB);
+    return reinterpret_cast<volatile uint32_t *>(screen == Engine::Main ? 0x04000014u : 0x04001014u);
 }
 
-// A window mask (iris, wipe): windows 0 and 1 hold its spans, changed every line. Line 0's
-// edges are written now (VBlank); an HBlank DMA writes each next line's at the end
-// of the line before, from the table, one word at a time into the same registers.
-// It is stopped and armed again every frame, so its source starts at line 1 again.
-// Not stated by GBATEK for the DS: that a write in HBlank takes effect on the next
-// line (as on the GBA); docs/transitions.html, section 5.
-void writeMask(Engine screen, const WindowMask *mask)
+// The per-line registers (docs/compositor.html): line 0's are written now (VBlank); an HBlank
+// DMA writes each next line's at the end of the line before, from the table, 12 words into
+// the same registers each time (the destination reloads). It is stopped and armed again
+// every frame, so its source starts at line 1 again. Not stated by GBATEK for the DS: that
+// a write in HBlank takes effect on the next line (as on the GBA); docs/transitions.html,
+// section 5. Without a table, the image layers' placement is written once (and the text
+// layer's scroll by bgUpdate).
+void writeLines(Engine screen, const ScreenState &state)
 {
-    const bool top = screen == Engine::Main;
-    const WINDOW both = WINDOW(WINDOW_0 | WINDOW_1);
-    dmaStopSafe(MASK_DMA[int(screen)]);
-    if (!mask)
+    dmaStopSafe(LINE_DMA[int(screen)]);
+    if (!state.lines)
     {
-        top ? windowDisable(both) : windowDisableSub(both);
+        for (int layer = 0; layer < IMAGE_LAYERS; layer++)
+            writeImagePlacement(screen, layer, state.images[layer].placement);
         return;
     }
-    DC_FlushRange(mask->lines, sizeof mask->lines); // written by the CPU: DMA reads RAM, not the cache
-    *windowEdges(screen) = mask->lines[0];
-    dmaSetParams(MASK_DMA[int(screen)], &mask->lines[1], const_cast<uint32_t *>(windowEdges(screen)),
-                 DMA_ENABLE | DMA_REPEAT | DMA_START_HBL | DMA_32_BIT | DMA_SRC_INC | DMA_DST_RESET | 1);
-    top ? windowEnable(both) : windowEnableSub(both);
+    const LineTable &table = *state.lines;
+    DC_FlushRange(table.lines, sizeof table.lines); // written by the CPU: DMA reads RAM, not the cache
+    const uint32_t *first = reinterpret_cast<const uint32_t *>(&table.lines[0]);
+    volatile uint32_t *registers = lineRegisters(screen);
+    for (int i = 0; i < LINE_WORDS; i++)
+        registers[i] = first[i];
+    dmaSetParams(LINE_DMA[int(screen)], &table.lines[1], const_cast<uint32_t *>(registers),
+                 DMA_ENABLE | DMA_REPEAT | DMA_START_HBL | DMA_32_BIT | DMA_SRC_INC | DMA_DST_RESET | LINE_WORDS);
+}
+
+// The windows: which are on (DISPCNT), and what each region shows (WININ: windows 0 and 1;
+// WINOUT: outside, and the object window in its high byte). Their edges are in the line
+// table; vertically both span the screen (init).
+void writeWindows(Engine screen, const WindowState &w)
+{
+    const bool top = screen == Engine::Main;
+    const int on = (w.enabled[0] ? WINDOW_0 : 0) | (w.enabled[1] ? WINDOW_1 : 0) | (w.enabled[2] ? WINDOW_OBJ : 0);
+    const int off = (WINDOW_0 | WINDOW_1 | WINDOW_OBJ) & ~on;
+    if (top)
+    {
+        windowEnable(WINDOW(on));
+        windowDisable(WINDOW(off));
+    }
+    else
+    {
+        windowEnableSub(WINDOW(on));
+        windowDisableSub(WINDOW(off));
+    }
+    (top ? REG_WININ : REG_WININ_SUB) = uint16_t(w.inside[0] | w.inside[1] << 8);
+    (top ? REG_WINOUT : REG_WINOUT_SUB) = uint16_t(w.outside | w.inside[2] << 8);
 }
 
 // Engine effects (display_state.h, ScreenEffects) into one engine's registers, with
@@ -242,9 +285,6 @@ void writeEffects(Engine screen, const ScreenEffects &e)
     (top ? REG_BLDY : REG_BLDY_SUB) = BLDY_EVY(e.level);
     const int eva = e.alpha > 16 ? 16 : e.alpha;
     (top ? REG_BLDALPHA : REG_BLDALPHA_SUB) = uint16_t(eva | (16 - eva) << 8); // EVA, EVB
-    // Outside the windows: effects off, except under a mask that only hides (a slide).
-    vu16 &winout = top ? REG_WINOUT : REG_WINOUT_SUB;
-    winout = uint16_t(e.mask && e.maskKeepsEffects ? winout | BIT(5) : winout & ~BIT(5));
 
     const unsigned m = (e.mosaic > 0 ? e.mosaic : 1) - 1u; // libnds takes size - 1, 0..15
     if (top)
@@ -257,7 +297,6 @@ void writeEffects(Engine screen, const ScreenEffects &e)
         bgSetMosaicSub(m, m);
         oamSetMosaicSub(m, m);
     }
-    writeMask(screen, e.mask);
 }
 
 // VRAM ignores 8-bit writes, and memset may use them: clear 16 bits at a time.
@@ -272,8 +311,8 @@ void clearVram(void *vram, int bytes)
 
 void init()
 {
-    videoSetMode(MODE_0_2D);
-    videoSetModeSub(MODE_0_2D);
+    videoSetMode(MODE_5_2D); // BG0-1 text, BG2-3 extended rotation
+    videoSetModeSub(MODE_5_2D);
     vramSetBankA(VRAM_A_MAIN_SPRITE); // 128 KB of sprite graphics for the top screen
     // 128 KB of background graphics for the top screen. Explicitly at 0x06000000, where
     // the layers' map and tile bases count from: plain VRAM_B_MAIN_BG means the second
@@ -303,20 +342,22 @@ void init()
         }
     }
 
-    // Two 8bpp image layers per screen (BG2 front, BG3 back), maps 512x256 pixels
-    // (64x32 cells, the room the scrolled window needs), one shared tile pool.
-    // Extended palettes on: 8bpp layers take colours from their slot's 16 palettes.
+    // Two 8bpp image layers per screen (BG2 front, BG3 back): extended rotation layers
+    // with maps of 512x512 pixels (64x64 cells: the room a turned window needs), one
+    // shared tile pool, nothing shown outside the map (wrap off). Extended palettes on:
+    // 8bpp layers take colours from their slot's 16 palettes.
     for (int layer = 0; layer < IMAGE_LAYERS; layer++)
     {
         imageIds[0][layer] =
-            bgInit(2 + layer, BgType_Text8bpp, BgSize_T_512x256, IMAGE_MAP_BASE[layer], IMAGE_TILE_BASE);
+            bgInit(2 + layer, BgType_ExRotation, BgSize_ER_512x512, IMAGE_MAP_BASE[layer], IMAGE_TILE_BASE);
         imageIds[1][layer] =
-            bgInitSub(2 + layer, BgType_Text8bpp, BgSize_T_512x256, IMAGE_MAP_BASE[layer], IMAGE_TILE_BASE);
+            bgInitSub(2 + layer, BgType_ExRotation, BgSize_ER_512x512, IMAGE_MAP_BASE[layer], IMAGE_TILE_BASE);
         for (int s = 0; s < ENGINE_COUNT; s++)
         {
             bgSetPriority(imageIds[s][layer], IMAGE_PRIORITY[layer]);
             bgMosaicEnable(imageIds[s][layer]);
-            clearVram(bgGetMapPtr(imageIds[s][layer]), 64 * 32 * 2);
+            bgWrapOff(imageIds[s][layer]);
+            clearVram(bgGetMapPtr(imageIds[s][layer]), IMAGE_MAP_CELLS * IMAGE_MAP_CELLS * 2);
         }
     }
     for (int s = 0; s < ENGINE_COUNT; s++)
@@ -327,29 +368,16 @@ void init()
     bgExtPaletteEnable();
     bgExtPaletteEnableSub();
 
-    // Windows 0 and 1 are a mask's spans (writeMask), enabled only while there is
-    // one: inside them no layer shows and the colour effect applies (the backdrop
-    // darkened or brightened); outside them every layer shows, without the effect.
-    // Both span all lines; their edges change per line.
+    // Windows 0 and 1 span all lines; their edges change per line (the line table), their
+    // rules per frame (writeWindows). Off until a frame asks for them.
     // (One register per statement: chained assignment to volatile is deprecated in C++20.)
-    for (vu16 *winin : {&REG_WININ, &REG_WININ_SUB})
-        *winin = BIT(5) | BIT(13); // the effect bits of windows 0 and 1 (no libnds function)
     for (vu16 *winv : {&REG_WIN0V, &REG_WIN1V, &REG_WIN0V_SUB, &REG_WIN1V_SUB})
         *winv = 192; // Y1 = 0, Y2 = 192
-    for (int s = 0; s < ENGINE_COUNT; s++)
-    {
-        for (int layer = 0; layer < BG_LAYERS; layer++)
-            bgWindowEnable(bgIds[s][layer], WINDOW_OUT);
-        for (int layer = 0; layer < IMAGE_LAYERS; layer++)
-            bgWindowEnable(imageIds[s][layer], WINDOW_OUT);
-    }
 
     // 1D mapping with 128-byte granularity: sprites can use all 128 KB of each bank.
     // Extended palettes on: 8bpp sprites pick one of 16 palettes of 256 colours.
     oamInit(&oamMain, SpriteMapping_1D_128, true);
     oamInit(&oamSub, SpriteMapping_1D_128, true);
-    oamWindowEnable(&oamMain, WINDOW_OUT); // sprites outside a mask (see the windows above)
-    oamWindowEnable(&oamSub, WINDOW_OUT);
     lcdMainOnTop();
     cpuStartTiming(2); // timers 2 and 3, cascaded into a 32-bit counter (platform::ticks)
     disableSleep();    // the engine sleeps when the lid closes, between frames (os.cpp)
@@ -466,6 +494,45 @@ int frameTimePercent()
     return lines * 100 / LINES_PER_FRAME;
 }
 
+// The echo (ScreenEffects::echo): display capture blends the main engine's picture with the
+// last capture into bank A, and the screen shows bank A (display mode 2). Turning it on lends
+// bank A: the main sprites move to bank E (64 KB; what is uploaded below 64 KB is copied
+// over), and back when it turns off. Called in VBlank.
+void writeEcho(int echo)
+{
+    static bool on = false;
+    constexpr int HALF = SPRITE_BLOCKS / 2;
+    if ((echo > 0) != on)
+    {
+        on = echo > 0;
+        if (on)
+        {
+            const bool fits = spriteVram[0].setLimit(HALF);
+            DL_ASSERT(fits, "echo: the main engine's sprites use more than 64 KB of VRAM (the echo lends half of it)");
+            vramSetBankE(VRAM_E_LCD);
+            vramSetBankA(VRAM_A_LCD);
+            dmaCopyWords(3, VRAM_A, VRAM_E, HALF * SPRITE_BLOCK_BYTES); // the uploaded sprites
+            vramSetBankE(VRAM_E_MAIN_SPRITE);
+            for (int i = 0; i < 256 * 192; i++) // no old picture to blend with yet
+                VRAM_A[i] = 0;
+            REG_DISPCNT = (REG_DISPCNT & ~(0xFu << 16)) | (2u << 16); // display mode 2: VRAM, bank A
+        }
+        else
+        {
+            REG_DISPCAPCNT = 0;
+            REG_DISPCNT = (REG_DISPCNT & ~(0xFu << 16)) | (1u << 16); // display mode 1: the engine's picture
+            vramSetBankE(VRAM_E_LCD);
+            dmaCopyWords(3, VRAM_E, VRAM_A, HALF * SPRITE_BLOCK_BYTES);
+            vramSetBankA(VRAM_A_MAIN_SPRITE);
+            spriteVram[0].setLimit(SPRITE_BLOCKS);
+        }
+    }
+    if (on) // capture this frame: (picture * (16 - echo) + bank A * echo) / 16, back into bank A
+        REG_DISPCAPCNT = DCAP_ENABLE | DCAP_MODE(DCAP_MODE_BLEND) | DCAP_SRC_A(DCAP_SRC_A_COMPOSITED) |
+                         DCAP_SRC_B(0) | DCAP_SIZE(3) | DCAP_BANK(0) | DCAP_OFFSET(0) | DCAP_SRC_ADDR(0) |
+                         DCAP_A(16 - echo) | DCAP_B(echo);
+}
+
 void present(const DisplayState &state)
 {
     // 1. Write the RAM copies of OAM (safe at any time).
@@ -490,7 +557,7 @@ void present(const DisplayState &state)
                    e.format == SpriteFormat::Bpp4 ? SpriteColorFormat_16Color : SpriteColorFormat_256Color,
                    spriteGfxFor(screen) + e.tiles.value * SPRITE_BLOCK_BYTES, e.matrix, e.doubleSize, false,
                    false, false, true); // mosaic on: the MOSAIC register's size decides (writeEffects)
-            oamSetBlendMode(oam, i, e.translucent ? SpriteMode_Blended : SpriteMode_Normal);
+            oamSetBlendMode(oam, i, e.window ? SpriteMode_Windowed : e.translucent ? SpriteMode_Blended : SpriteMode_Normal);
         }
 
         // Hide the rest. (Careful: oamClear's count 0 means "all", not "none".)
@@ -513,7 +580,12 @@ void present(const DisplayState &state)
         for (int layer = 0; layer < IMAGE_LAYERS; layer++)
         {
             const ImageLayerState &image = state.screens[s].images[layer];
-            bgSetScroll(imageIds[s][layer], image.scrollX, image.scrollY); // written by bgUpdate, in VBlank
+            static bool wrapping[ENGINE_COUNT][IMAGE_LAYERS];
+            if (image.wrap != wrapping[s][layer]) // BGxCNT bit 13 (a PerspectiveEffect's repeat)
+            {
+                wrapping[s][layer] = image.wrap;
+                image.wrap ? bgWrapOn(imageIds[s][layer]) : bgWrapOff(imageIds[s][layer]);
+            }
             if (layer == 0) // the text layer follows a slide (the renderer moved the rest)
                 bgSetScroll(bgIds[s][int(BgLayer::Labels)], -state.screens[s].effects.slideX,
                             -state.screens[s].effects.slideY);
@@ -521,12 +593,6 @@ void present(const DisplayState &state)
             if (!imageChanged[s][layer])
                 continue;
             shownImageVersions[s][layer] = image.version;
-            const ImageMap &map = state.screens[s][ImageLayer(layer)];
-            for (int r = 0; r < IMAGE_ROWS; r++) // into the hardware's two-block layout
-            {
-                std::memcpy(imageBlocks[s][layer][0][r], map.cells[r], 32 * sizeof(uint16_t));
-                imageBlocks[s][layer][1][r][0] = map.cells[r][32];
-            }
         }
 
     // 3. Wait for VBlank, then copy to the hardware while nothing is being drawn.
@@ -544,17 +610,25 @@ void present(const DisplayState &state)
     oamUpdate(&oamSub);
     copyExtPalettes();
     copyBgExtPalettes();
-    bgUpdate();
+    bgUpdate(); // the text layers' scroll; then ours (over it when there is a line table)
     for (Engine screen : {Engine::Main, Engine::Sub})
+    {
         writeEffects(screen, state[screen].effects);
+        writeWindows(screen, state[screen].windows);
+        writeLines(screen, state[screen]);
+    }
+    writeEcho(state[Engine::Main].effects.echo);
     for (int s = 0; s < ENGINE_COUNT; s++)
         for (int layer = 0; layer < IMAGE_LAYERS; layer++)
             if (imageChanged[s][layer])
             {
-                // The window's rows of each 32x32 block (block 1 starts 32 * 32 entries in).
-                uint16_t *map = bgGetMapPtr(imageIds[s][layer]);
-                copyToVram(imageBlocks[s][layer][0], map, sizeof imageBlocks[s][layer][0]);
-                copyToVram(imageBlocks[s][layer][1], map + 32 * 32, sizeof imageBlocks[s][layer][1]);
+                // The map's rows that hold the window now or did (the map is laid out as the
+                // window: rows of 64 entries; the renderer keeps the rest blank).
+                const ImageMap &map = state.screens[s][ImageLayer(layer)];
+                const int rows = std::max(int(map.rows), shownImageRows[s][layer]);
+                shownImageRows[s][layer] = map.rows;
+                if (rows > 0)
+                    copyToVram(map.cells, bgGetMapPtr(imageIds[s][layer]), size_t(rows) * sizeof map.cells[0]);
             }
     for (int s = 0; s < ENGINE_COUNT; s++)
     {

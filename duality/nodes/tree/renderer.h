@@ -23,7 +23,8 @@
 //      BG0; Labels on BG1, each drawn into its own tiles (label_text.h);
 //      Background2D images and TileMapLayers on BG2 / BG3: per screen and
 //      layer, the last one in the tree that overlaps the screen, as the window
-//      of cells on screen plus a fine scroll (display_state.h, ImageMap).
+//      of its cells the screen sees plus a matrix (turned and scaled with its
+//      node; display_state.h, ImageMap).
 //   5. Engine effects: the scene's (screen_effects.h), as they are.
 //   6. Over a hardware limit: sprites beyond 128 per screen are dropped, and
 //      beyond 32 distinct matrices sprites are drawn unrotated. Both are
@@ -33,6 +34,7 @@
 
 #pragma once
 
+#include "duality/core/math/transform.h"
 #include "duality/core/math/vector2.h"
 #include "duality/platform/display_state.h"
 
@@ -71,10 +73,14 @@ struct RenderStats
     int labelsRedrawn = 0;            // labels whose strips were redrawn this frame
     int textMicros = 0;               // time spent on labels this frame (layout, drawing, maps)
     int hiddenBackgrounds[ENGINE_COUNT] = {}; // overlapping the screen, but another took their layer
+    int windowsLeftOut[ENGINE_COUNT] = {};   // ScreenWindows past the screen's three hardware windows
     int alphaMismatches[ENGINE_COUNT] = {};  // translucent sprites and layers drawn at another's opacity
                                               // (one alpha level per screen: the frontmost's)
     int imageMicros = 0;              // time spent on image-layer windows this frame
 };
+
+class ScreenWindow;
+class LineEffect;
 
 class Renderer
 {
@@ -84,9 +90,17 @@ public:
     static constexpr int MAX_BACKGROUNDS = 32; // Background2D nodes in the tree
     static constexpr int MAX_KEYBOARDS = 4;    // Keyboard nodes in the tree
     static constexpr int MAX_TILE_LAYERS = 16; // TileMapLayer nodes in the tree
+    static constexpr int MAX_SCREEN_WINDOWS = 8; // ScreenWindow nodes in the tree
+    static constexpr int MAX_LINE_EFFECTS = 8;   // LineEffect nodes in the tree
 
-    // Both screens from one tree (a frame of its own: beginFrame + build).
+    // Both screens from one tree (a frame of its own: beginFrame + build + composeLines).
     void build(const Node &root, const ScreenLayout &layout, DisplayState &out);
+
+    // The frame's last step, after every tree is built and the transitions applied: each
+    // screen's windows and, where anything changes from line to line, its line table
+    // (display_state.h, LineTable): the layers' placement, then a transition's mask,
+    // which takes the windows while it runs (docs/compositor.html).
+    void composeLines(DisplayState &out);
 
     // A frame from several trees (SceneStage): beginFrame, then each tree's screens, and
     // clear() for a screen no tree shows. Stats add up over the frame.
@@ -113,6 +127,7 @@ private:
         bool affine;         // needs a matrix (rotated, scaled or flipped)
         AffineMatrix matrix; // screen -> texture, if affine
         uint8_t opacity;     // 1..16 (16: opaque; 0 isn't collected)
+        bool window;         // drawn as the object window's shape (Sprite2D::asWindow)
     };
 
     void collect(const Node &node, int parentZ, Vector2 factor);
@@ -125,6 +140,16 @@ private:
     // at cell (col0, row0), each non-zero entry plus `add`.
     static void fillCells(const uint16_t *cells, int cellsWide, int cellsHigh, uint16_t add, int col0, int row0,
                           ImageMap &map);
+    // Where an image of w x h pixels, placed by `global` and seen through the shift,
+    // lands: its window of cells and the layer's matrix. False: not on the screen.
+    struct ImageWindow
+    {
+        int col0 = 0, row0 = 0, cols = 0, rows = 0;
+        int16_t pa = 256, pb = 0, pc = 0, pd = 256;
+        int32_t refX = 0, refY = 0;
+    };
+    static bool imageWindow(const Transform2D &global, int shiftX, int shiftY, int w, int h,
+                            const ScreenLayout &layout, ImageWindow &out);
     // The same for a tile map: each 8x8 cell from its tile's block in the tile set's
     // image, flipped with the tile.
     // `clock`: the tick that animated tiles are shown at (TileSet::shownTile).
@@ -136,10 +161,14 @@ private:
         const void *source = nullptr; // the Texture or the Keyboard
         uint32_t version = 0;         // a Keyboard's cells change without moving; so do animated tiles
         int col0 = 0, row0 = 0, tiles = -1, palette = -1; // col0, row0: the window's first cell
+        int cols = 0, rows = 0;                            // its size
+        int whole = 0; // 0: the part the screen sees; 1: the whole image (a LineEffect's); 2: repeated
         bool operator==(const ImageWindowSource &) const = default;
     };
     ImageWindowSource imageKeys_[ENGINE_COUNT][IMAGE_LAYERS];
     ImageMap imageMaps_[ENGINE_COUNT][IMAGE_LAYERS];         // the windows, as last built
+    LineTable lineTables_[2][ENGINE_COUNT]; // two per screen, in turn (the DS reads last frame's)
+    int lineBuffer_ = 0;
     uint32_t imageVersions_[ENGINE_COUNT][IMAGE_LAYERS] = {}; // +1 per rebuild
 
     CollectedSprite items_[MAX_COLLECTED];
@@ -165,6 +194,26 @@ private:
     int layerZ_[ENGINE_COUNT][IMAGE_LAYERS];
     bool layerUsed_[ENGINE_COUNT][IMAGE_LAYERS];
     int layerOpacity_[ENGINE_COUNT][IMAGE_LAYERS] = {}; // what it shows: 0..16 (16: opaque)
+
+    // The compositor's nodes, as collected, then per screen (finishScreen: placeWindows).
+    const ScreenWindow *screenWindows_[MAX_SCREEN_WINDOWS];
+    Vector2 screenWindowFactor_[MAX_SCREEN_WINDOWS];
+    int screenWindowCount_ = 0;
+    const LineEffect *lineEffects_[MAX_LINE_EFFECTS];
+    int lineEffectCount_ = 0;
+    struct PlacedWindow
+    {
+        bool used = false;
+        bool ellipse = false;
+        int x0 = 0, y0 = 0, x1 = 0, y1 = 0; // screen pixels, x0 <= x < x1, y0 <= y < y1
+        uint8_t inside = window_rule::ALL;
+    };
+    PlacedWindow placedWindows_[ENGINE_COUNT][WINDOWS];
+    uint8_t outsideRule_[ENGINE_COUNT] = {window_rule::ALL, window_rule::ALL};
+    const LineEffect *effectsFor_[ENGINE_COUNT][MAX_LINE_EFFECTS];
+    int effectCountFor_[ENGINE_COUNT] = {};
+    void placeWindows(Engine engine, const ScreenLayout &layout); // and effectsFor_
+    static uint16_t windowSpan(const PlacedWindow &window, int y);
     int spriteAlpha_[ENGINE_COUNT] = {-1, -1};         // the frontmost translucent sprite's opacity; -1: none
     void setAlpha(Engine engine, ScreenEffects &effects); // the screen's alpha level and translucent layers
     // Children of y-sorted nodes, being walked (a stack of slices).
