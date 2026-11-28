@@ -41,5 +41,7 @@ const ScreenEffects &effects(Screen screen);
 
 // Engine: all effects off (on a scene change).
 void reset();
+// Engine: one screen's effects off (a Single scene replaced, scene_stage.h).
+void reset(Screen screen);
 
 } // namespace screen

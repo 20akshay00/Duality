@@ -12,6 +12,8 @@
 
 #pragma once
 
+#include "duality/platform/display_state.h"
+
 #include <cstdint>
 
 struct SceneData
@@ -20,6 +22,21 @@ struct SceneData
     const uint8_t *bytes;
     uint32_t size;
 };
+
+// How much of the DS a scene takes (its file's "layout"; scene_stage.h).
+enum class SceneLayout : uint8_t
+{
+    Dual,   // both screens, one world: the bottom screen at world y 256 (the default)
+    Single, // one screen, its own world from (0, 0): which screen is chosen when it's loaded
+};
+
+// A scene's settings, from its file's header (scene_format.h).
+struct SceneSettings
+{
+    SceneLayout layout = SceneLayout::Dual;
+    Screen screen = Screen::Top; // a Single scene's screen when none is given (Play, the start scene)
+};
+SceneSettings sceneSettings(const SceneData &scene); // scene_loader.cpp
 
 namespace scenes {
 

@@ -190,7 +190,7 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
 {
     (void)state;
     const RenderStats &stats = app::renderStats();
-    const SceneTree &tree = app::tree();
+    const SceneTree *trees = app::stage().trees(); // both screens' (scene_stage.h)
     for (int s = 0; s < SCREEN_COUNT; s++)
     {
         const Screen screen = Screen(s);
@@ -206,9 +206,10 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
         set(out, forScreen(Counter::BgPalettesTop, s), sprite_palettes::usedBackground(screen));
         set(out, forScreen(Counter::LabelPalettesTop, s), label_text::palettesUsed(screen));
     }
-    set(out, Counter::SceneMemory, tree.sceneMemory().used());
-    set(out, Counter::FrameMemory, tree.frameMemory().used());
-    set(out, Counter::Nodes, tree.nodeCount());
+    // One block of scene memory, the two trees' scenes from its two ends; one frame block.
+    set(out, Counter::SceneMemory, trees[0].sceneMemory().used() + trees[1].sceneMemory().used());
+    set(out, Counter::FrameMemory, trees[0].frameMemory().used());
+    set(out, Counter::Nodes, trees[0].nodeCount() + trees[1].nodeCount());
     set(out, Counter::Connections, size_t(signals::connectionsUsed()));
     set(out, Counter::Tweens, size_t(tweens::running()));
     set(out, Counter::TweenSteps, size_t(tweens::stepsUsed()));
@@ -219,11 +220,12 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
 void collectDetails(const DisplayEmulator &display, const DisplayState &state, const OamOwners &owners,
                     ResourceSnapshot &out)
 {
-    const SceneTree &tree = app::tree();
+    const SceneTree *trees = app::stage().trees();
 
     TreeWalk walk;
-    if (const Node *root = tree.root())
-        walk.visit(*root);
+    for (int t = 0; t < SCREEN_COUNT; t++)
+        if (const Node *root = trees[t].root())
+            walk.visit(*root);
 
     for (int s = 0; s < SCREEN_COUNT; s++)
     {
@@ -332,7 +334,8 @@ void collectDetails(const DisplayEmulator &display, const DisplayState &state, c
     std::sort(out.nodeTypes.begin(), out.nodeTypes.end(),
               [](const NodeTypeRow &a, const NodeTypeRow &b) { return a.bytes > b.bytes; });
     out.pools.clear();
-    for (const ScenePoolBase *p = tree.firstPool(); p; p = p->nextPool())
+    for (int t = 0; t < SCREEN_COUNT; t++)
+    for (const ScenePoolBase *p = trees[t].firstPool(); p; p = p->nextPool())
         out.pools.push_back({p->scene() ? p->scene()->name : "?", p->active(), p->capacity(),
                              p->slotBytes() * size_t(p->capacity())});
 

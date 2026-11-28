@@ -10,6 +10,7 @@
 #pragma once
 
 #include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/tree/scene_stage.h"
 #include "duality/nodes/tree/scene_tree.h"
 
 #include <cstdint>
@@ -47,7 +48,8 @@ namespace app {
 [[noreturn]] void run(Node &root);            // a root built in code; never returns
 [[noreturn]] void run(const char *sceneName); // a scene from data (scene_data.h); never returns
 
-SceneTree &tree();
+SceneStage &stage(); // the two screens' scene trees (scene_stage.h)
+SceneTree &tree();   // the tree showing the top screen (a Dual scene's: both)
 const RenderStats &renderStats(); // as of the last frame
 Renderer &renderer();             // its stats; the PC host's monitor gives it an OamOwners record
 

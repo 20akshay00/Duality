@@ -22,6 +22,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <string>
+
 class MonitorWindow
 {
 public:
@@ -59,7 +61,8 @@ private:
     CounterMarks marks_;
     FrameHistory history_;
     uint32_t monitorMicros_ = 0;    // the monitor's own work last frame
-    const void *markedRoot_ = nullptr; // the root the marks belong to: a new root resets them
+    const void *markedRoots_[2] = {}; // the roots the marks belong to (both trees'): a new one resets them
+    std::string sceneNames_;          // the scenes shown, for the header
     MonitorSelection selection_;
     OamOwners owners_;            // the renderer writes it (recordOwners, at the first frame)
     bool recordingOwners_ = false;

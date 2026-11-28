@@ -69,3 +69,20 @@ TEST(bad_alignment_panics)
     StaticBumpAllocator<64> memory("align");
     CHECK_PANICS(memory.alloc(4, 3));
 }
+
+TEST(bump_allocators_share_a_block_from_both_ends)
+{
+    alignas(std::max_align_t) static uint8_t block[256];
+    BumpAllocator low("low", block, 256), high("high", block, 256);
+    BumpAllocator::shareBlock(low, high);
+    uint8_t *a = static_cast<uint8_t *>(low.alloc(100, 4));
+    uint8_t *b = static_cast<uint8_t *>(high.alloc(100, 4));
+    CHECK(a == block && b == block + 156); // from the start, and down from the end
+    CHECK(low.available() == 56 && high.available() == 56);
+    CHECK_PANICS(low.alloc(57, 1)); // into the other's memory
+
+    high.reset(); // only its end: the other's objects stay
+    CHECK(low.used() == 100 && low.available() == 156);
+    uint8_t *c = static_cast<uint8_t *>(high.alloc(10, 8)); // 246 rounded down to a multiple of 8
+    CHECK(c == block + 240 && high.used() == 16);
+}

@@ -256,7 +256,10 @@ struct ScreenState
 
 struct DisplayState
 {
+    // Per 2D engine: [Top] is the main engine, [Bottom] the sub engine, which drive the
+    // top and the bottom screen unless mainOnBottom swaps them (scene_stage.h).
     ScreenState screens[SCREEN_COUNT];
+    bool mainOnBottom = false; // the main engine drives the bottom screen
     ScreenState &operator[](Screen s) { return screens[int(s)]; }
     const ScreenState &operator[](Screen s) const { return screens[int(s)]; }
 };

@@ -52,10 +52,20 @@ bool hardwareMatrix(const Transform2D &global, AffineMatrix &out)
 
 } // namespace
 
-void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState &out)
+void Renderer::beginFrame()
 {
     animationClock_++;
     stats_ = {};
+}
+
+void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState &out)
+{
+    beginFrame();
+    build(root, layout, out, Screens::Both);
+}
+
+void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState &out, Screens screens)
+{
     count_ = 0;
     labelCount_ = 0;
     backgroundCount_ = 0;
@@ -70,30 +80,39 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
         scroll_[s] = camera ? camera->viewOrigin(screen, layout) - Vector2{0, layout.worldTop[s]} : Vector2{};
     }
     collect(root, 0, {1, 1});
-    stats_.collected = count_;
+    stats_.collected += count_;
 
     // Descending key: higher z first; within a z, later in the tree first.
     std::sort(items_, items_ + count_, [](const CollectedSprite &a, const CollectedSprite &b) { return a.sortKey > b.sortKey; });
 
     for (Screen screen : {Screen::Top, Screen::Bottom})
-    {
-        const uint32_t imageStart = platform::ticks();
-        buildImages(screen, layout, out[screen]); // first: the layers' z place the sprites
-        stats_.imageMicros += int(platform::ticksToMicros(platform::ticks() - imageStart));
-        buildScreen(screen, layout, out[screen]);
-        out[screen][BgLayer::Labels] = BgMap{};
-        out[screen].effects = screen::effects(screen);
-    }
+        if (includes(screens, screen))
+            finishScreen(screen, layout, out);
     const uint32_t textStart = platform::ticks();
     for (int i = 0; i < labelCount_; i++) // tree order: later labels overwrite earlier ones' cells
         stats_.labelsRedrawn += label_text::update(labels_[i]->textBox(), labels_[i]->strip, layout, out);
     label_text::takeUploads(out);
-    stats_.labels = labelCount_;
-    stats_.textMicros = int(platform::ticksToMicros(platform::ticks() - textStart));
+    stats_.labels += labelCount_;
+    stats_.textMicros += int(platform::ticksToMicros(platform::ticks() - textStart));
+}
 
+void Renderer::clear(Screen screen, const ScreenLayout &layout, DisplayState &out)
+{
+    count_ = labelCount_ = backgroundCount_ = tileLayerCount_ = keyboardCount_ = 0;
+    scroll_[int(screen)] = {};
+    finishScreen(screen, layout, out);
+}
+
+void Renderer::finishScreen(Screen screen, const ScreenLayout &layout, DisplayState &out)
+{
+    const uint32_t imageStart = platform::ticks();
+    buildImages(screen, layout, out[screen]); // first: the layers' z place the sprites
+    stats_.imageMicros += int(platform::ticksToMicros(platform::ticks() - imageStart));
+    buildScreen(screen, layout, out[screen]);
+    out[screen][BgLayer::Labels] = BgMap{};
+    out[screen].effects = screen::effects(screen);
     // Debug text is on the bottom screen.
-    out[Screen::Top][BgLayer::Debug] = BgMap{};
-    out[Screen::Bottom][BgLayer::Debug] = debug_text::map();
+    out[screen][BgLayer::Debug] = screen == Screen::Bottom ? debug_text::map() : BgMap{};
 }
 
 namespace {

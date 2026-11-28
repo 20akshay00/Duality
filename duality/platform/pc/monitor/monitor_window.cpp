@@ -93,12 +93,26 @@ void MonitorWindow::frame(const DisplayEmulator &display, const DisplayState &st
     }
 
     // A new root (a scene change, F5) starts new marks.
-    const void *root = app::tree().root();
-    if (root != markedRoot_)
+    const SceneTree *trees = app::stage().trees();
+    if (trees[0].root() != markedRoots_[0] || trees[1].root() != markedRoots_[1])
     {
         marks_.reset();
-        markedRoot_ = root;
+        markedRoots_[0] = trees[0].root();
+        markedRoots_[1] = trees[1].root();
         selection_ = {};
+        // "level1", or "level1 (top) · inventory (bottom)" with two one-screen scenes.
+        sceneNames_.clear();
+        for (int t = 0; t < SCREEN_COUNT; t++)
+        {
+            if (!trees[t].root())
+                continue;
+            const SceneData *scene = trees[t].currentScene();
+            if (!sceneNames_.empty())
+                sceneNames_ += "  \xC2\xB7  "; // a middle dot (UTF-8)
+            sceneNames_ += scene ? scene->name : "(scene built in code)";
+            if (trees[t].singleScreen())
+                sceneNames_ += app::stage().screenOf(trees[t]) == Screen::Top ? " (top)" : " (bottom)";
+        }
     }
     collectCounters(display, state, snapshot_);
     marks_.record(snapshot_);
@@ -111,9 +125,8 @@ void MonitorWindow::frame(const DisplayEmulator &display, const DisplayState &st
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
-        const SceneData *scene = app::tree().currentScene();
-        const MonitorPanelInput in{snapshot_, marks_, history_, fonts_, scene ? scene->name : "(scene built in code)",
-                                   app::frameCount()};
+        const MonitorPanelInput in{snapshot_, marks_, history_, fonts_,
+                                   sceneNames_.empty() ? "(no scene)" : sceneNames_.c_str(), app::frameCount()};
         if (monitor_panels::draw(in, selection_))
             marks_.reset();
         ImGui::Render();

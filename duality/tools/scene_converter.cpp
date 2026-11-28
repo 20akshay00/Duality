@@ -213,10 +213,11 @@ public:
             return finish();
         }
 
-        static const std::vector<std::string> KEYS{"nodes", "connections"};
+        static const std::vector<std::string> KEYS{"layout", "screen", "nodes", "connections"};
         for (auto it = doc.begin(); it != doc.end(); ++it)
             if (std::find(KEYS.begin(), KEYS.end(), it.key()) == KEYS.end())
                 error("(file)", "unknown key '" + it.key() + "'" + suggest(it.key(), KEYS));
+        readSettings(doc);
 
         std::vector<std::string> expanding; // the scenes being expanded, outermost first
         expandInstances(doc, expanding, "");
@@ -244,6 +245,29 @@ public:
 
 private:
     void error(const std::string &where, const std::string &message) { result_.errors.push_back(where + ": " + message); }
+
+    // "layout": "Dual" (the default) or "Single"; "screen": "Top" (the default) or
+    // "Bottom", a Single scene's screen when the code loading it doesn't say.
+    void readSettings(const json &doc)
+    {
+        SceneSettings settings;
+        auto choice = [&](const char *key, const std::vector<std::string> &options) -> int {
+            if (!doc.contains(key))
+                return 0;
+            const json &v = doc[key];
+            for (size_t i = 0; v.is_string() && i < options.size(); i++)
+                if (v.get<std::string>() == options[i])
+                    return int(i);
+            error("(file)", std::string("\"") + key + "\" must be \"" + options[0] + "\" or \"" + options[1] + "\"" +
+                                (v.is_string() ? suggest(v.get<std::string>(), options) : std::string()));
+            return 0;
+        };
+        settings.layout = choice("layout", {"Dual", "Single"}) == 1 ? SceneLayout::Single : SceneLayout::Dual;
+        settings.screen = choice("screen", {"Top", "Bottom"}) == 1 ? Screen::Bottom : Screen::Top;
+        if (doc.contains("screen") && settings.layout != SceneLayout::Single)
+            error("(file)", "\"screen\" is for a scene with \"layout\": \"Single\" (a Dual scene has both)");
+        writer_.setSettings(settings);
+    }
 
     // --- Instances: replaced by the instanced scenes' nodes, before anything else ---------
 

@@ -84,7 +84,14 @@ public:
     static constexpr int MAX_KEYBOARDS = 4;    // Keyboard nodes in the tree
     static constexpr int MAX_TILE_LAYERS = 16; // TileMapLayer nodes in the tree
 
+    // Both screens from one tree (a frame of its own: beginFrame + build).
     void build(const Node &root, const ScreenLayout &layout, DisplayState &out);
+
+    // A frame from several trees (SceneStage): beginFrame, then each tree's screens, and
+    // clear() for a screen no tree shows. Stats add up over the frame.
+    void beginFrame();
+    void build(const Node &root, const ScreenLayout &layout, DisplayState &out, Screens screens);
+    void clear(Screen screen, const ScreenLayout &layout, DisplayState &out); // nothing on it
     const RenderStats &stats() const { return stats_; }
 
     // Which sprite each OAM entry was built from: written into `record` by every
@@ -107,6 +114,7 @@ private:
     };
 
     void collect(const Node &node, int parentZ, Vector2 factor);
+    void finishScreen(Screen screen, const ScreenLayout &layout, DisplayState &out); // after collect()
     // World -> screen for a screen and a scroll factor: subtract this (whole pixels).
     void shiftFor(int screen, Vector2 factor, const ScreenLayout &layout, int &x, int &y) const;
     void buildScreen(Screen screen, const ScreenLayout &layout, ScreenState &out);

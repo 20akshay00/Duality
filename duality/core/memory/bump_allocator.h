@@ -60,12 +60,25 @@ public:
     const char *name() const { return name_; }
     size_t used() const { return used_; }
     size_t capacity() const { return capacity_; }
+    // What this one can still take: its block, less what it and its partner (shareBlock) use.
+    size_t available() const { return capacity_ - used_ - (partner_ ? partner_->used_ : 0); }
+
+    // Two allocators over the same block, one from each end (a double-ended stack):
+    //
+    //     [ low's objects ->   ......... free .........   <- high's objects ]
+    //
+    // `low` fills it from the start, `high` from the end, so either can use whatever the
+    // other doesn't, and each resets on its own (the two screens' scenes, scene_stage.h).
+    // Both must have been constructed over the same block, and be empty.
+    static void shareBlock(BumpAllocator &low, BumpAllocator &high);
 
 private:
     const char *name_;
     uint8_t *memory_;
     size_t capacity_;
-    size_t used_ = 0;
+    size_t used_ = 0;                        // from its end of the block
+    const BumpAllocator *partner_ = nullptr; // shareBlock: the one at the other end
+    bool fromEnd_ = false;                   // shareBlock's `high`: hands out memory downwards
 };
 
 // A bump allocator that owns its block as an N-byte array. Declared as a

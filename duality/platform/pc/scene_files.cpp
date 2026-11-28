@@ -152,17 +152,24 @@ void announce(const std::string &text)
 // instances were built from the old version.
 void applied(SceneFile &f)
 {
-    const SceneData *current = app::tree().currentScene();
-    if (current == &f.data)
+    // Each screen's tree (scene_stage.h): the scene it shows, again, on the same screen.
+    std::string restarted;
+    bool reloaded = false;
+    for (int t = 0; t < SCREEN_COUNT; t++)
     {
-        app::tree().changeScene(f.data); // at the end of this frame
-        announce("reloaded " + f.name);
+        SceneTree &tree = app::stage().trees()[t];
+        const SceneData *current = tree.currentScene();
+        if (!current)
+            continue;
+        tree.changeScene(*current); // at the end of this frame
+        reloaded = reloaded || current == &f.data;
+        if (current != &f.data)
+            restarted += std::string(restarted.empty() ? "" : ", ") + current->name;
     }
-    else if (current)
-    {
-        app::tree().changeScene(*current);
-        announce("updated " + f.name + ", restarted " + current->name);
-    }
+    if (reloaded)
+        announce("reloaded " + f.name + (restarted.empty() ? "" : ", restarted " + restarted));
+    else if (!restarted.empty())
+        announce("updated " + f.name + ", restarted " + restarted);
     else
         announce("updated " + f.name);
 }
@@ -281,7 +288,7 @@ void poll()
 void reloadCurrent()
 {
     for (SceneFile &f : files)
-        if (app::tree().currentScene() == &f.data)
+        if (app::stage().trees()[0].currentScene() == &f.data || app::stage().trees()[1].currentScene() == &f.data)
         {
             f.stamp = stampOf(f.path);
             if (convert(f))

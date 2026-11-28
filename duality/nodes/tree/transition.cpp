@@ -116,15 +116,18 @@ void TransitionPlayer::apply(ScreenEffects &e) const
         e.brightness = int8_t(std::max(int(e.brightness), level));
 }
 
-void TransitionPlayer::apply(DisplayState &display, const ScreenLayout &layout)
+void TransitionPlayer::apply(DisplayState &display, const ScreenLayout &layout, uint8_t screens)
 {
-    for (ScreenState &s : display.screens)
-        apply(s.effects);
+    for (int s = 0; s < SCREEN_COUNT; s++)
+        if (screens & (1 << s))
+            apply(display.screens[s].effects);
     if (!active() || (t_.kind != Transition::Kind::Iris && t_.kind != Transition::Kind::Wipe))
         return;
     buffer_ ^= 1;
     for (int s = 0; s < SCREEN_COUNT; s++)
     {
+        if (!(screens & (1 << s)))
+            continue;
         WindowMask &table = tables_[buffer_][s];
         if (t_.kind == Transition::Kind::Iris)
             window_mask::iris(t_.centreX, t_.centreY, closed(), Screen(s), layout, table);

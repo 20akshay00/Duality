@@ -406,12 +406,17 @@ bool readSceneFile(const std::string &text, SceneFile &out, std::string &error)
     if (!doc.is_object() || !doc.contains("nodes"))
         return error = "expected { \"nodes\": [ ... ] }", false;
     for (auto it = doc.begin(); it != doc.end(); ++it)
-        if (it.key() != "nodes" && it.key() != "connections")
-            return error = "unknown key '" + it.key() + "' (a scene file has \"nodes\" and \"connections\")", false;
+        if (it.key() != "nodes" && it.key() != "connections" && it.key() != "layout" && it.key() != "screen")
+            return error = "unknown key '" + it.key() +
+                           "' (a scene file has \"layout\", \"screen\", \"nodes\" and \"connections\")",
+                   false;
 
     const Scan scan = CommentScanner(text).run();
     out = SceneFile{};
     out.header = scan.header;
+    for (const char *key : {"layout", "screen"}) // canonical order
+        if (doc.contains(key))
+            out.settings[key] = doc[key];
     out.header.insert(out.header.end(), scan.nodes.before.begin(), scan.nodes.before.end());
     if (!fillEntries(doc["nodes"], scan.nodes, "nodes", out.nodes, error))
         return false;
@@ -432,6 +437,8 @@ std::string writeSceneFile(const SceneFile &file)
 {
     std::string out = "{\n";
     writeComments(out, file.header, 2);
+    for (auto it = file.settings.begin(); it != file.settings.end(); ++it)
+        out += "  \"" + it.key() + "\": " + compactJson(it.value()) + ",\n";
     const bool connections = !file.connections.empty();
     writeSection(out, "nodes", {}, file.nodes, file.nodesTrailer, connections);
     if (connections)

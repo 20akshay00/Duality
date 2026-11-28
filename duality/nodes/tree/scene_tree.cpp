@@ -4,8 +4,24 @@
 
 #include "duality/audio/audio.h"
 #include "duality/core/assert.h"
+#include "duality/core/hash.h"
 #include "duality/core/input/input.h"
+#include "duality/render/screen_effects.h"
 #include "duality/nodes/tree/scene_pool.h"
+#include "duality/nodes/tree/scene_stage.h"
+
+SceneTree::SceneTree()
+    : ownBlock_(new uint8_t[DL_SCENE_MEMORY + DL_FRAME_MEMORY]),
+      ownScene_(new BumpAllocator("scene", ownBlock_.get(), DL_SCENE_MEMORY)),
+      ownFrame_(new BumpAllocator("frame", ownBlock_.get() + DL_SCENE_MEMORY, DL_FRAME_MEMORY)),
+      frameMemory_(ownFrame_.get()), sceneMemory_(ownScene_.get())
+{
+}
+
+SceneTree::SceneTree(BumpAllocator &sceneMemory, BumpAllocator &frameMemory)
+    : frameMemory_(&frameMemory), sceneMemory_(&sceneMemory)
+{
+}
 
 void SceneTree::setRoot(Node &root)
 {
@@ -37,14 +53,16 @@ void SceneTree::unload()
         destroyScene(loaded_); // pool owners' destructors destroy their instances
         loaded_ = LoadedScene{};
         DL_ASSERT(!pools_, "SceneTree::unload: a ScenePool outlived its scene");
-        sceneMemory_.reset(); // every node is gone: the whole block is free again
+        sceneMemory_->reset(); // every node is gone: the whole block is free again
     }
+    single_ = false;
 }
 
 void SceneTree::loadScene(const SceneData &scene)
 {
     unload();
-    loaded_ = ::loadScene(scene, sceneMemory_); // panics (with names) on bad data or no memory
+    loaded_ = ::loadScene(scene, *sceneMemory_); // panics (with names) on bad data or no memory
+    single_ = sceneSettings(scene).layout == SceneLayout::Single; // before entering: pinScreens
     root_ = loaded_.root;
     root_->propagateTree(root_->receivedFromParent());
     root_->enterTree(*this);
@@ -59,6 +77,14 @@ void SceneTree::changeScene(const char *name, const Transition &transition)
 
 void SceneTree::changeScene(const SceneData &scene, const Transition &transition)
 {
+    if (stage_)
+        stage_->changeScene(scene, stage_->screenOf(*this), transition);
+    else
+        request(scene, transition, false);
+}
+
+void SceneTree::request(const SceneData &scene, const Transition &transition, bool evicts)
+{
     if (transition.kind == Transition::Kind::Cut || transition.outFrames == 0)
     {
         // A cut wins over a running transition. (With inFrames, it opens after the load.)
@@ -67,11 +93,13 @@ void SceneTree::changeScene(const SceneData &scene, const Transition &transition
         input::setMuted(false);
         pending_ = &scene;
         pendingTransition_ = transition;
+        pendingEvicts_ = evicts;
         return;
     }
     if (pending_ || !transition_.start(transition))
         return; // during another "out" (or a cut this frame): the first request wins
     target_ = &scene;
+    targetEvicts_ = evicts;
     input::setMuted(true); // from now: no node reacts twice
     if (!transition.keepsMusic)
         audio::stopMusic(transition.outFrames); // the new scene may ask for the same song: it turns around
@@ -83,20 +111,74 @@ void SceneTree::updateTransition()
     {
         pending_ = target_;
         pendingTransition_ = transition_.transition();
+        pendingEvicts_ = targetEvicts_;
         target_ = nullptr;
     }
 }
 
-void SceneTree::applySceneChange()
+void SceneTree::cancelRequest()
+{
+    if (target_ || pending_)
+        input::setMuted(false);
+    transition_.cancel();
+    target_ = pending_ = nullptr;
+    pendingEvicts_ = targetEvicts_ = false;
+}
+
+bool SceneTree::applySceneChange()
 {
     if (!pending_)
-        return;
+        return false;
     const SceneData *scene = pending_;
+    const bool evicts = pendingEvicts_;
     pending_ = nullptr;
+    pendingEvicts_ = false;
+    // End of the frame: no node code is running. The old scene's screen effects go with
+    // it; the new scene's ready() may set its own, so reset first: both screens', unless
+    // one Single scene replaces another in a stage.
+    if (!stage_ || evicts || !single_ || sceneSettings(*scene).layout == SceneLayout::Dual)
+        screen::reset();
+    else
+        screen::reset(engine_);
+    if (evicts && stage_)
+        stage_->emptyOtherThan(*this); // first: its scene memory is freed for this one
     loadScene(*scene);
     transition_.beginIn(pendingTransition_); // open (or nothing, after a cut)
     pendingTransition_ = {};
     input::setMuted(false);
+    return true;
+}
+
+// --- Screens --------------------------------------------------------------------------
+
+uint8_t SceneTree::drawnScreens() const
+{
+    if (!root_)
+        return 0;
+    if (!single_)
+        return 3;
+    return engine_ == Screen::Top ? 1 : 2;
+}
+
+ScreenLayout SceneTree::layoutFor(const ScreenLayout &base) const
+{
+    if (!single_)
+        return base;
+    ScreenLayout l = base;
+    const int s = int(engine_);
+    l.worldTop[s] = 0;
+    l.worldTop[1 - s] = -0x10000; // far above: nothing in the scene's world reaches it
+    return l;
+}
+
+void SceneTree::pinScreens(Node &node) const
+{
+    static const uint32_t SCREENS = core::hashName("screens");
+    const Property *p = node.type().findProperty(SCREENS);
+    if (!p || p->type != PropType::Enum || !p->set)
+        return;
+    const int32_t value = engine_ == Screen::Top ? 1 : 2; // Screens::Top, Screens::Bottom
+    p->set(node, &value);
 }
 
 // --- Process pass ----------------------------------------------------------------
@@ -110,9 +192,9 @@ void SceneTree::process()
     // they change could skip nodes or visit one twice. So: first copy a list of
     // every node (parents before children) into frame memory, then call
     // process() on that list.
-    frameMemory_.reset();
+    frameMemory_->reset();
     nodeCount_ = countNodes(*root_);
-    Node **list = frameMemory_.allocArray<Node *>(nodeCount_);
+    Node **list = frameMemory_->allocArray<Node *>(nodeCount_);
     size_t next = 0;
     listNodes(*root_, list, next);
 
@@ -133,9 +215,9 @@ void SceneTree::notifyLid(bool closed)
     if (!root_)
         return;
     // As process(): a list first, since a handler may add or remove nodes.
-    frameMemory_.reset();
+    frameMemory_->reset();
     nodeCount_ = countNodes(*root_);
-    Node **list = frameMemory_.allocArray<Node *>(nodeCount_);
+    Node **list = frameMemory_->allocArray<Node *>(nodeCount_);
     size_t next = 0;
     listNodes(*root_, list, next);
     for (size_t i = 0; i < nodeCount_; i++)

@@ -89,6 +89,11 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   (at most two: Back, Front), data named "MAP/LAYER", and its object layers' objects as
   nodes (a class naming a scene places an instance). Tile animations and tile properties
   (`cellTileData(cell).customString("kind")`) come from the tile set. docs/tilemaps.html.
+- **A scene is Dual (both screens, one world; the default) or Single** (`"layout": "Single"`, one
+  screen, its own world): two `SceneTree`s in a `SceneStage` (`nodes/tree/scene_stage.h`, docs/scenes.html
+  section 10), one per 2D engine, sharing one scene-memory block from its two ends;
+  `app::stage().changeScene(name, Screen::Bottom)`, `moveScene`, `swapScreens` (one register bit, no
+  upload). A node's `tree()->changeScene` replaces its own screen's scene; `app::tree()` is the top's.
 - **A scene places another with `"instance": "name"`** (+ `props`, `overrides`, and a `"type"` derived from its root's for a script on it), resolved by
   the converter (docs/scenes.html, section 8); scenes and maps may instance each other.
 - **Sounds are files under `sounds/`** (effects `.wav` / `.ogg`, music `.xm` / `.it` / `.s3m` /

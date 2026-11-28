@@ -48,4 +48,6 @@ void reset()
         e = ScreenEffects{};
 }
 
+void reset(Screen screen) { effects_[int(screen)] = ScreenEffects{}; }
+
 } // namespace screen

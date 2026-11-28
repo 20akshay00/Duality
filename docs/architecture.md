@@ -318,12 +318,31 @@ docs/scenes.html, section 5, "Scripts".
   fails the build. `START_SCENE` must name an existing scene.
 - Budget check at load time (not build time), because `sizeof` differs between DS and PC.
 - Later: scenes nested inside other scenes (instancing).
+- **A scene per screen (decided and built 2026-11-28; `nodes/tree/scene_stage.h`, docs/scenes.html
+  section 10).** A scene file's `"layout"` is `"Dual"` (the default: both screens, one world) or
+  `"Single"` (one screen, its own world from (0, 0); `"screen"` gives its default screen). The
+  game has a `SceneStage` of two `SceneTree`s, one per 2D engine, each with its own physics,
+  cameras, GUI focus and pools: a Dual scene fills the first and empties the second; a Single
+  scene fills the tree of the screen it is loaded on (`app::stage().changeScene(name, screen)`;
+  a node's `tree()->changeScene` replaces its own screen's), and the other runs on undisturbed.
+  A Single scene's nodes get `screens` set to its screen as they enter (`SceneTree::pinScreens`),
+  and its tree's layout moves its screen to world y 0 (`layoutFor`). `moveScene` and
+  `swapScreens` flip which engine drives which screen (`DisplayState::mainOnBottom`, one
+  register bit): no upload. The stylus goes to the tree on the bottom screen; one focused
+  control across both (`GuiInput::pairWith`). The trees share one block of scene memory from
+  its two ends (`BumpAllocator::shareBlock`) and one frame block: the second tree costs about
+  8 KB (its physics server and queues). `app::tree()` is the tree showing the top screen.
+  Scene format version 3 (a 16-byte header with the layout and screen). Not yet: transitions
+  per screen (step 2; input is muted on both screens during one), the editor's side (step 3),
+  a start scene per screen; the Keyboard node draws only with the sub engine.
 
 ## Memory
 
 - **Scene memory** (a `BumpAllocator` in `SceneTree`, `DL_SCENE_MEMORY` bytes, default 64 KB):
   all nodes of the current scene come from one fixed block; it is freed as a whole on scene
-  change. No fragmentation, nothing to leak. Done in 1d-2.
+  change. No fragmentation, nothing to leak. Done in 1d-2. The game's two trees (one per
+  screen) share the block from its two ends (2026-11-28); a tree on its own (tests, the
+  editor) takes its own from the heap once.
 - **Pools:** `Pool<T, N>` for objects spawned at runtime (`spawn()`, `queueFree()`).
 - **Frame memory** (a `BumpAllocator`): scratch memory, reset every frame.
 - **Exhaustion** stops with a clear message (budget, usage, scene name), never silent corruption.
@@ -429,6 +448,8 @@ One coordinate system for both screens. Top screen y in [0, 192); gap [192, 192 
 G = 64 by default; bottom screen [192 + G, 384 + G). x in [0, 256) on both.
 Screen sizes and positions come from `platform::screenLayout()` (`ScreenLayout`) and are never hard-coded.
 `touchWorld()` converts stylus coordinates. Later: a `Camera2D` per screen.
+A Single scene (one screen) has its own world instead: its screen at y 0, x in [0, 256)
+(`SceneTree::layoutFor`; docs/scenes.html, section 10).
 
 ## Frame pipeline
 
@@ -489,6 +510,10 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   monitor, Dear ImGui vendored) is done: see "Debug tools" above.
 - **The editor's known limitations (kept current; remove an entry when it is fixed):**
   - *Behaviour:*
+    - A scene's `"layout"` / `"screen"` (one-screen scenes, 2026-11-28) are set in its file
+      by hand: no setting in the editor yet, the canvas shows a Single scene as if it were on
+      the top screen, the inspector still offers `screens` on its nodes (ignored there), and
+      Play starts one scene (step 3 of the per-screen work).
     - NodeRef values (a World's `walker: "Level/Objects/Walker"`) don't follow a rename or a move
       of the node they name. The converter reports a broken one when the game builds.
     - The colour picker's popup writes on every change, so dragging through colours makes one undo
@@ -2134,3 +2159,4 @@ discussion before it's built.
 | - | Game scripts are C++, one header per class; the build writes their `DL_TYPE` (dlscript) | Public fields are properties (Unity's rule). Nim is the fallback if C++ stays too heavy (2026-11-27) |
 | - | Platform-neutral core; DS-shaped platform interface; the platform is chosen at link time | |
 | - | Editor is bespoke (Dear ImGui + SDL3), not Godot | It links the real engine code |
+| - | A scene per screen (2026-11-28): a scene file's `"layout"` is Dual (both screens) or Single (one, its own world); two `SceneTree`s in a `SceneStage`, one per 2D engine, sharing one block of scene memory from its two ends; moving or swapping flips the engines' screens (one register bit) | The alternative, one tree with a root per screen, would split physics, cameras, GUI and pools inside. Autoloads stay "later" for state that belongs to no screen |

@@ -25,6 +25,7 @@
 #include "duality/platform/pc/display_emulator.h"
 #include "duality/platform/pc/pc_audio.h"
 #include "duality/platform/pc/monitor/monitor_window.h"
+#include "duality/nodes/tree/scene_stage.h"
 #include "duality/nodes/2d/sprite2d.h"
 
 #include "duality/platform/pc/host_options.h"
@@ -68,6 +69,7 @@ struct HostState
     bool pauseAfterFrame = false; // --paused: pause once the first frame is shown
     bool lidClosed = false;  // F3
     MonitorWindow monitor;   // F4
+    bool mainOnBottom = false; // the last frame's DisplayState::mainOnBottom
 };
 
 HostState &host()
@@ -91,8 +93,9 @@ void drawWindow()
     SDL_SetRenderDrawColor(h.renderer, 24, 24, 28, 255); // the gap and any letterboxing
     SDL_RenderClear(h.renderer);
     const SDL_FRect top{0, 0, SCREEN_W, SCREEN_H}, bottom{0, SCREEN_H + GAP, SCREEN_W, SCREEN_H};
-    SDL_RenderTexture(h.renderer, h.screens[0], nullptr, &top);
-    SDL_RenderTexture(h.renderer, h.screens[1], nullptr, &bottom);
+    // screens[0] is the main engine's picture: on the bottom after a swap (scene_stage.h).
+    SDL_RenderTexture(h.renderer, h.screens[0], nullptr, h.mainOnBottom ? &bottom : &top);
+    SDL_RenderTexture(h.renderer, h.screens[1], nullptr, h.mainOnBottom ? &top : &bottom);
     SDL_RenderPresent(h.renderer);
 }
 
@@ -102,7 +105,7 @@ void drawWindow()
     // textures into the sprite engine. Left to std::exit, the scene tree (a global
     // created before main) would be destroyed after the host (a function-local
     // static created later), and the releases would reach a destroyed engine.
-    app::tree().unload();
+    app::stage().unload();
     host().monitor.shutdown(); // ImGui and its window, while SDL is still up
     SDL_Quit();
     std::exit(0);
@@ -138,15 +141,18 @@ void drawOverlay(uint32_t *top)
 
 // F2: collision shapes over the game, in screen pixels (PC only, like the overlay):
 // every collision object, and the tile collision shapes of tile map layers.
-void drawShapes(uint32_t *screens[2])
+void drawShapesOf(const SceneTree &tree, uint32_t *screens[2])
 {
     constexpr uint32_t CLEAR_COLOUR = 0xFF40E070u, OVERLAP_COLOUR = 0xFFFFE040u, TILE_COLOUR = 0xFF40C0FFu;
-    const PhysicsServer &world = app::tree().physics();
+    const PhysicsServer &world = tree.physics();
+    const ScreenLayout layout = tree.layoutFor(LAYOUT); // a Single scene's world is its own
     for (int s = 0; s < 2; s++)
     {
+        if (!(tree.drawnScreens() & (1 << s)))
+            continue;
         // The screen's view: its camera's, or the fixed layout's.
-        const Camera2D *camera = app::tree().cameraFor(Screen(s));
-        const Vector2 origin = camera ? camera->viewOrigin(Screen(s), LAYOUT) : Vector2{0, LAYOUT.worldTop[s]};
+        const Camera2D *camera = tree.cameraFor(Screen(s));
+        const Vector2 origin = camera ? camera->viewOrigin(Screen(s), layout) : Vector2{0, layout.worldTop[s]};
         const int left = origin.x.roundToInt(), top = origin.y.roundToInt();
         uint32_t colour = CLEAR_COLOUR;
         auto plot = [&](int x, int y) {
@@ -218,6 +224,12 @@ void drawShapes(uint32_t *screens[2])
             world.forEachTileShape(*world.tileLayer(i), origin, Vector2{SCREEN_W, SCREEN_H},
                                    [&](const Vector2 *points, int count, fx12 radius) { outline(points, count, radius); });
     }
+}
+
+void drawShapes(uint32_t *screens[2])
+{
+    for (int i = 0; i < SCREEN_COUNT; i++) // each tree its own world
+        drawShapesOf(app::stage().trees()[i], screens);
 }
 
 // The sprites the resource monitor has selected (a node, or every sprite using a
@@ -501,6 +513,7 @@ void present(const DisplayState &state)
     }
     const uint64_t displayStart = SDL_GetTicksNS();
     h.engine.render(state, h.pixels[0].data(), h.pixels[1].data());
+    h.mainOnBottom = state.mainOnBottom;
     const uint32_t displayMicros = uint32_t((SDL_GetTicksNS() - displayStart) / 1000);
     uint32_t *screens[2] = {h.pixels[0].data(), h.pixels[1].data()};
     if (h.showShapes)

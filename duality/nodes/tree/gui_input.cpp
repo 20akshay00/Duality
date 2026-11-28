@@ -64,6 +64,8 @@ void GuiInput::setFocus(Control *control, bool byNavigation)
 {
     if (control == focus_)
         return;
+    if (control && peer_ && peer_->focus_)
+        peer_->setFocus(nullptr); // one focus across both screens' trees
     Control *old = focus_;
     focus_ = control;
     if (old)
@@ -89,7 +91,7 @@ void GuiInput::remove(Control &control)
         autofocus_ = nullptr;
 }
 
-void GuiInput::update(Node *root, const ScreenLayout &layout)
+void GuiInput::update(Node *root, const ScreenLayout &layout, int touchScreen)
 {
     if (autofocus_)
     {
@@ -108,10 +110,12 @@ void GuiInput::update(Node *root, const ScreenLayout &layout)
         return;
     }
 
-    // The stylus is on the bottom screen.
+    // The stylus is on the bottom screen: `touchScreen` in this tree's world.
     const input::Touch &touch = input::touch();
-    const Vector2 at{touch.x, layout.worldTop[int(Screen::Bottom)] + touch.y};
-    if (touch.pressed)
+    const Vector2 at{touch.x, layout.worldTop[touchScreen < 0 ? 0 : touchScreen] + touch.y};
+    if (touchScreen < 0)
+        touched_ = nullptr;
+    else if (touch.pressed)
     {
         touched_ = controlAt(*root, at);
         if (Control *c = touched_)

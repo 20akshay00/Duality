@@ -142,6 +142,9 @@ std::vector<uint8_t> SceneWriter::bytes() const
     put16(out, scene_format::VERSION);
     put16(out, uint32_t(nodes_.size()));
     put32(out, uint32_t(strings_.size()));
+    put8(out, settings_.layout == SceneLayout::Single ? 1 : 0);
+    put8(out, settings_.screen == Screen::Bottom ? 1 : 0);
+    put16(out, 0);
     out.insert(out.end(), strings_.begin(), strings_.end());
 
     for (const NodeRecord &n : nodes_)

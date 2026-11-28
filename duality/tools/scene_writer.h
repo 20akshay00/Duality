@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "duality/nodes/io/scene_data.h"
 #include "duality/core/math/vector2.h"
 
 #include <cstdint>
@@ -49,6 +50,9 @@ public:
     // A connection: node `from`'s signal to node `to`'s method (by index).
     void connect(int from, const char *signal, int to, const char *method);
 
+    // The scene's settings (its file's "layout" and "screen"; scene_data.h). Default: Dual.
+    void setSettings(SceneSettings settings) { settings_ = settings; }
+
     // Any bytes under any property ID: for testing what the loader rejects.
     void setRaw(int node, uint32_t propertyId, std::vector<uint8_t> value);
 
@@ -56,6 +60,7 @@ public:
     int nodeCount() const { return int(nodes_.size()); }
 
 private:
+    SceneSettings settings_;
     struct PropertyValue
     {
         uint32_t id;

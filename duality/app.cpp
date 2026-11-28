@@ -9,12 +9,13 @@
 #include "duality/render/screen_effects.h"
 #include "duality/nodes/object/registry.h"
 #include "duality/nodes/io/scene_data.h"
+#include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/tree/tween.h"
 
 namespace app {
 
 namespace {
-SceneTree tree_;
+SceneStage stage_;
 Renderer renderer_;
 DisplayState display_;
 uint32_t frames_ = 0;
@@ -58,40 +59,62 @@ void start()
         input::RawInput raw;
         platform::pollInput(raw);
         input::update(raw);
+        // Both screens' trees (scene_stage.h), each pass over the first, then the second.
+        SceneTree *trees = stage_.trees();
+        const ScreenLayout &base = platform::screenLayout();
         if (input::lidJustClosed() || input::lidJustOpened())
-            tree_.notifyLid(input::lidClosed()); // onPaused / onResumed
+            for (int t = 0; t < SCREEN_COUNT; t++)
+                trees[t].notifyLid(input::lidClosed()); // onPaused / onResumed
         clock.lap(FrameStage::Input);
 
-        tree_.gui().update(tree_.root(), platform::screenLayout()); // focus, taps, ui_accept: Button::pressed
+        // The stylus goes to the tree showing the bottom screen, in its engine's world.
+        const SceneTree &touched = stage_.tree(Screen::Bottom);
+        const int touchEngine = stage_.mainOnBottom() ? 0 : 1;
+        for (int t = 0; t < SCREEN_COUNT; t++) // focus, taps, ui_accept: Button::pressed
+            trees[t].gui().update(trees[t].root(), trees[t].layoutFor(base), &trees[t] == &touched ? touchEngine : -1);
         clock.lap(FrameStage::Gui);
-        tree_.process();
+        for (int t = 0; t < SCREEN_COUNT; t++)
+            trees[t].process();
         clock.lap(FrameStage::Process);
-        tweens::update();            // after process(), before propagate(): this frame shows them
+        tweens::update(); // after process(), before propagate(): this frame shows them
         clock.lap(FrameStage::Tweens);
-        tree_.updateTransition();    // a scene transition's next frame (transition.h)
+        for (int t = 0; t < SCREEN_COUNT; t++)
+            trees[t].updateTransition(); // a scene transition's next frame (transition.h)
         clock.lap(FrameStage::Process);
-        tree_.propagate();
-        tree_.updateCameras(platform::screenLayout()); // the views follow where things are now
+        for (int t = 0; t < SCREEN_COUNT; t++)
+        {
+            trees[t].propagate();
+            trees[t].updateCameras(trees[t].layoutFor(base)); // the views follow where things are now
+        }
         clock.lap(FrameStage::Propagate);
-        tree_.physics().update(); // areaEntered / areaExited
+        for (int t = 0; t < SCREEN_COUNT; t++)
+            trees[t].physics().update(); // areaEntered / areaExited
         clock.lap(FrameStage::Physics);
-        tree_.applyFrees();          // queueFree'd nodes leave; pool slots are freed
+        for (int t = 0; t < SCREEN_COUNT; t++)
+            trees[t].applyFrees(); // queueFree'd nodes leave; pool slots are freed
         clock.lap(FrameStage::Frees);
-        audio::update();             // music fades
+        audio::update(); // music fades
         clock.lap(FrameStage::Audio);
-        if (Node *root = tree_.root()) // the root changes when the scene does
-            renderer_.build(*root, platform::screenLayout(), display_);
-        tree_.applyTransition(display_, platform::screenLayout()); // over the scene's own effects
+        renderer_.beginFrame();
+        uint8_t drawn = 0;
+        for (int t = 0; t < SCREEN_COUNT; t++)
+            if (Node *root = trees[t].root()) // the root changes when the scene does
+            {
+                renderer_.build(*root, trees[t].layoutFor(base), display_, Screens(trees[t].drawnScreens()));
+                drawn |= trees[t].drawnScreens();
+            }
+        for (int s = 0; s < SCREEN_COUNT; s++)
+            if (!(drawn & (1 << s)))
+                renderer_.clear(Screen(s), base, display_); // no scene on it
+        for (int t = 0; t < SCREEN_COUNT; t++)
+            trees[t].applyTransition(display_, trees[t].layoutFor(base)); // over the scene's own effects
+        display_.mainOnBottom = stage_.mainOnBottom();
         clock.lap(FrameStage::Render);
 
         cpuPercent_ = platform::frameTimePercent();
         platform::present(display_);
         clock.skip();
-        // End of the frame: no node code is running. The old scene's screen effects
-        // go with it; the new scene's ready() may set its own, so reset first.
-        if (tree_.hasPendingSceneChange())
-            screen::reset();
-        tree_.applySceneChange();
+        stage_.applyChanges(); // end of the frame: scene changes, moves and swaps
         clock.lap(FrameStage::SceneChange);
         frameTimes_ = times;
         frames_++;
@@ -104,7 +127,8 @@ void start()
 
 } // namespace
 
-SceneTree &tree() { return tree_; }
+SceneStage &stage() { return stage_; }
+SceneTree &tree() { return stage_.tree(Screen::Top); }
 const RenderStats &renderStats() { return renderer_.stats(); }
 Renderer &renderer() { return renderer_; }
 uint32_t frameCount() { return frames_; }
@@ -114,7 +138,7 @@ const FrameTimes &frameTimes() { return frameTimes_; }
 void run(Node &root)
 {
     start();
-    tree_.setRoot(root); // root and its subtree enter the tree: ready() runs here
+    stage_.trees()[0].setRoot(root); // root and its subtree enter the tree: ready() runs here
     loop();
 }
 
@@ -123,7 +147,7 @@ void run(const char *sceneName)
     start();
     const SceneData *scene = scenes::find(sceneName);
     DL_ASSERT(scene, "app::run: there is no scene '%s'", sceneName);
-    tree_.loadScene(*scene);
+    stage_.loadScene(*scene); // a Single scene on its file's screen
     loop();
 }
 

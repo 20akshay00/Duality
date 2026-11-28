@@ -516,6 +516,15 @@ void present(const DisplayState &state)
 
     // 3. Wait for VBlank, then copy to the hardware while nothing is being drawn.
     swiWaitForVBlank();
+    static bool mainOnBottom = false;
+    if (state.mainOnBottom != mainOnBottom) // the engines trade screens: one register bit
+    {
+        mainOnBottom = state.mainOnBottom;
+        if (mainOnBottom)
+            lcdMainOnBottom();
+        else
+            lcdMainOnTop();
+    }
     oamUpdate(&oamMain);
     oamUpdate(&oamSub);
     copyExtPalettes();

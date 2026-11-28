@@ -24,7 +24,7 @@ void ScenePoolBase::init(Node &owner, const SceneData &scene, int capacity, cons
     // Slots start at multiples of the strictest alignment, as scene memory itself does.
     constexpr size_t ALIGN = alignof(std::max_align_t);
     slotBytes_ = (info.memory + ALIGN - 1) / ALIGN * ALIGN;
-    BumpAllocator &memory = tree->sceneMemory_;
+    BumpAllocator &memory = *tree->sceneMemory_;
     block_ = static_cast<uint8_t *>(memory.alloc(slotBytes_ * size_t(capacity), ALIGN));
     slots_ = static_cast<Slot *>(memory.alloc(sizeof(Slot) * size_t(capacity), alignof(Slot)));
     for (int i = 0; i < capacity; i++)

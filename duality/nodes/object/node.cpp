@@ -151,6 +151,8 @@ void Node::removeFromParent()
 
 void Node::enterTree(SceneTree &tree)
 {
+    if (tree.singleScreen())
+        tree.pinScreens(*this); // before tree_: outside the tree, setting screens uploads nothing
     tree_ = &tree;
     const bool runGame = !tree.editorMode(); // the editor's preview runs no game code
     engineEnterTree();

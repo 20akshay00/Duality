@@ -24,7 +24,17 @@ struct ScreenLayout;
 class GuiInput
 {
 public:
-    void update(Node *root, const ScreenLayout &layout);
+    // `touchScreen`: the screen (in `layout`) the stylus touches, the bottom one unless the
+    // screens are swapped; -1: this tree doesn't get the stylus (scene_stage.h).
+    void update(Node *root, const ScreenLayout &layout, int touchScreen = 1);
+
+    // Two trees' GUI passes with one focus between them: focusing a control in one
+    // unfocuses the other's (SceneStage).
+    void pairWith(GuiInput &other)
+    {
+        peer_ = &other;
+        other.peer_ = this;
+    }
 
     Control *focus() const { return focus_; }
 
@@ -45,4 +55,5 @@ private:
     Control *focus_ = nullptr;
     Control *touched_ = nullptr;   // the control the current touch began on
     Control *autofocus_ = nullptr; // the first autofocus control to enter the tree since the last update
+    GuiInput *peer_ = nullptr;     // pairWith
 };

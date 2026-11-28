@@ -140,3 +140,22 @@ TEST(scene_file_rejects_what_isnt_a_scene_file)
     CHECK(!readSceneFile("{ \"things\": [] }", f, error));
     CHECK(!readSceneFile("{ \"nodes\": [ ", f, error) && error.find("not JSON") != std::string::npos);
 }
+
+TEST(scene_file_keeps_layout_and_screen_first)
+{
+    std::string error;
+    const std::string out = canonicalSceneText(
+        R"({ "nodes": [ {"name": "Inventory", "type": "Node2D"} ], "screen": "Bottom", "layout": "Single" })", error);
+    CHECK(error.empty());
+    const std::string expected = R"({
+  "layout": "Single",
+  "screen": "Bottom",
+  "nodes": [
+    { "name": "Inventory", "type": "Node2D" }
+  ]
+}
+)";
+    CHECK(out == expected);
+    if (out != expected)
+        test::fail(__FILE__, __LINE__, "got:\n" + out);
+}

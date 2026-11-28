@@ -1,11 +1,14 @@
 // The binary scene format: what the converter writes and the loader reads.
 // Walkthrough with a live example: docs/scenes.html, section 3.
 //
-//   header (12 bytes)
+//   header (16 bytes)
 //     char[4] magic        "DLSC"
 //     u16     version      VERSION
 //     u16     nodeCount
 //     u32     stringBytes
+//     u8      layout       SceneLayout: 0 Dual, 1 Single (version 3)
+//     u8      screen       a Single scene's default screen: 0 Top, 1 Bottom
+//     u16     reserved     0
 //   strings (stringBytes)  node names, NodeRef paths and String values, each NUL-terminated
 //   nodeCount node records, every parent before its children:
 //     u32  typeId          core::hashName(type name)
@@ -49,8 +52,9 @@
 namespace scene_format {
 
 constexpr char MAGIC[4] = {'D', 'L', 'S', 'C'};
-constexpr uint16_t VERSION = 2; // 2: connections
-constexpr int HEADER_SIZE = 12;
+constexpr uint16_t VERSION = 3; // 2: connections; 3: layout and screen
+constexpr int HEADER_SIZE = 16;
+constexpr int LAYOUT_OFFSET = 12, SCREEN_OFFSET = 13; // in the header
 
 constexpr int valueSize(PropType type)
 {

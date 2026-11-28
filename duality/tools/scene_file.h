@@ -43,6 +43,7 @@ struct SceneFileEntry
 struct SceneFile
 {
     std::vector<std::string> header;  // comments before "nodes" (and before the opening brace)
+    OrderedJson settings = OrderedJson::object(); // "layout", "screen" (scene_data.h): written first
     std::vector<SceneFileEntry> nodes;
     std::vector<std::string> nodesTrailer;       // comments after the last node
     std::vector<std::string> connectionsHeader;  // comments before "connections"
@@ -54,7 +55,8 @@ struct SceneFile
 constexpr int LINE_WIDTH = 120;
 
 // Reads a scene file's text. False, with a message in `error`, if it isn't JSON
-// (with comments) of the form { "nodes": [ {...}, ... ], "connections": [ ... ] }.
+// (with comments) of the form { "layout": ..., "screen": ..., "nodes": [ {...}, ... ],
+// "connections": [ ... ] } (the settings optional).
 // Whether the nodes make sense is the converter's question (scene_converter.h).
 bool readSceneFile(const std::string &text, SceneFile &out, std::string &error);
 

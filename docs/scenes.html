@@ -57,6 +57,24 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { color: var(--muted); font-weight: 600; }
 
+/* section 10: the stage */
+.stage { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
+@media (max-width: 820px) { .stage { grid-template-columns: 1fr; } }
+.ds { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.lcd { width: 256px; height: 120px; border: 2px solid var(--line); border-radius: 6px; background: var(--code-bg);
+  display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; text-align: center; }
+.lcd .scene { font-weight: 600; font-size: 15px; }
+.lcd .empty { color: var(--muted); font-style: italic; }
+.lcd.touch { border-style: dashed; }
+.eng { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 10px; color: #fff; }
+.eng.main { background: var(--render); } .eng.sub { background: var(--scene); }
+.membar { position: relative; height: 22px; border: 1px solid var(--line); border-radius: 4px; background: var(--free); overflow: hidden; margin: 6px 0 2px; }
+.membar div { position: absolute; top: 0; bottom: 0; }
+.membar .lo { left: 0; background: var(--render); opacity: .75; }
+.membar .hi { right: 0; background: var(--scene); opacity: .75; }
+.stagebtns { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.stagelog { font-size: 13px; min-height: 3em; }
+
 /* consumers */
 .consumers { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; }
 @media (max-width: 820px) { .consumers { grid-template-columns: 1fr; } }
@@ -140,7 +158,7 @@ each node's list of incoming signal connections).</div>
   <a href="#convert">3. JSON &rarr; binary (interactive)</a><a href="#load">4. Loading into scene memory</a>
   <a href="#code">5. Game code and scene nodes</a><a href="#build">6. The build</a>
   <a href="#change">7. Changing scenes</a><a href="#instances">8. Instances</a>
-  <a href="#decisions">9. Decisions</a>
+  <a href="#decisions">9. Decisions</a><a href="#stage">10. A scene per screen (interactive)</a>
 </nav>
 
 <!-- ======================================================================= -->
@@ -470,6 +488,67 @@ NodeRef&lt;Sprite2D&gt; sun;                       DL_TYPE(Demo, DL_FIELD(sun))
 <b>1d-2</b> binary format, loader, scene memory, <code>changeScene</code> (tests with scenes built in the test);
 <b>1d-3</b> converter, build integration, <code>START_SCENE</code>, the demo loaded from JSON in melonDS.</p>
 
+<!-- ======================================================================= -->
+<h2 id="stage">10. A scene per screen</h2>
+<p>A DS game often keeps one screen steady while the other changes: an inventory or a map below while the levels
+change above. With one scene for both screens, the inventory would be instanced in every level and rebuilt,
+state and all, at every change. So a scene's file says how much of the DS it takes (decided 2026-11-28;
+<code>nodes/tree/scene_stage.h</code>):</p>
+<pre>{ "layout": "Single", "screen": "Bottom",              <span class="c">// scenes/inventory.scene.json</span>
+  "nodes": [ ... ] }
+
+app::stage().changeScene("inventory", Screen::Bottom);  <span class="c">// the top screen's scene runs on</span>
+tree()->changeScene("level2");                          <span class="c">// replaces this node's own scene</span>
+app::stage().swapScreens();                             <span class="c">// the two scenes trade screens</span></pre>
+<ul>
+  <li><b>Dual</b> (the default; every scene before this): both screens, one world, the bottom screen at world y 256.</li>
+  <li><b>Single</b>: one screen, a world of its own from (0, 0). The code that loads it picks the screen (or the
+  file's <code>"screen"</code>); its nodes' <code>screens</code> are set to that screen as they enter the tree.</li>
+</ul>
+<p><b>Two trees.</b> The engine keeps a <code>SceneTree</code> per screen in a <code>SceneStage</code>. Each has its own
+physics, cameras, GUI focus and pools, so two Single scenes are separate worlds: a body in the inventory never
+collides with one in the level. A Dual scene fills the first tree and empties the second.</p>
+<p><b>Two engines, one bit.</b> The DS draws each screen with its own 2D engine (sprites, VRAM, palettes). A tree
+draws with one engine for as long as its scene is loaded; which physical screen that engine drives is one bit of
+a hardware register (<code>lcdMainOnBottom</code>). So moving a scene to the other screen, or swapping the two,
+flips the bit: nothing is uploaded again, and it costs nothing. The stylus belongs to whichever scene is on the
+bottom screen, and the d-pad's focus is one control across both.</p>
+<p><b>One block of memory.</b> The two trees share the 64 KB of scene memory, from its two ends (a double-ended
+stack, <code>BumpAllocator::shareBlock</code>): the first tree's scene from the start, the second's from the end.
+Either can use what the other doesn't, and unloading one frees only its end. A Dual scene has it all. The second
+tree costs about 8 KB of RAM (its physics server and queues), nothing else.</p>
+
+<div class="panel">
+<div class="stage">
+  <div class="ds">
+    <div class="lcd" id="lcd0"></div>
+    <div class="lcd touch" id="lcd1"></div>
+    <div class="small">dashed: the touch screen</div>
+  </div>
+  <div>
+    <div class="stagebtns">
+      <button data-act="dual">Load the level (Dual)</button>
+      <button data-act="top">A level on top (Single)</button>
+      <button data-act="inv">The inventory below (Single)</button>
+      <button data-act="map">The map below (Single)</button>
+    </div>
+    <div class="stagebtns">
+      <button data-act="swap">swapScreens()</button>
+      <button data-act="movedown">moveScene(Top, Bottom)</button>
+      <button data-act="moveup">moveScene(Bottom, Top)</button>
+    </div>
+    <div class="small">Scene memory (64 KB): <span style="color:var(--render)">main engine's tree from the start</span>,
+      <span style="color:var(--scene)">sub engine's from the end</span></div>
+    <div class="membar"><div class="lo" id="memlo"></div><div class="hi" id="memhi"></div></div>
+    <div class="small mono" id="memtext"></div>
+    <p class="stagelog" id="stagelog"></p>
+  </div>
+</div>
+</div>
+<p class="small">Not yet (steps 2 and 3): transitions per screen (a move that slides across), the editor's layout
+setting and preview of the other screen, a start scene per screen. While a transition runs, input is muted on
+both screens; the on-screen keyboard draws only with the sub engine.</p>
+
 </main>
 <script>
 "use strict";
@@ -780,6 +859,73 @@ document.getElementById("budget").onchange = renderLoad;
 jsonEl.value = DEFAULT_JSON;
 jsonEl.addEventListener("input", runConvert);
 runConvert();
+
+// ======================================================================== section 10: the stage
+(function () {
+  const SCENES = {
+    dual: { name: "level1", layout: "Dual", kb: 22 },
+    top: { name: "level2", layout: "Single", screen: 0, kb: 14 },
+    inv: { name: "inventory", layout: "Single", screen: 1, kb: 6 },
+    map: { name: "map", layout: "Single", screen: 1, kb: 9 },
+  };
+  const st = { trees: [null, null], mainOnBottom: false }; // trees[0]: main engine, [1]: sub engine
+  const engineOn = screen => ((screen === 0) === !st.mainOnBottom ? 0 : 1);
+  const dual = () => st.trees[0] && st.trees[0].layout === "Dual";
+  let log = "Start: nothing loaded. Load a scene.";
+
+  function change(key) {
+    const sc = SCENES[key];
+    if (sc.layout === "Dual") {
+      st.trees = [sc, null];
+      st.mainOnBottom = false;
+      log = `${sc.name} (Dual) fills the main engine's tree and both screens; the other tree is emptied.`;
+      return;
+    }
+    const e = engineOn(sc.screen);
+    let note = "";
+    if (dual()) { st.trees[0] = null; note = " The Dual scene was on both screens, so it goes."; }
+    const other = st.trees[1 - e];
+    st.trees[e] = sc;
+    log = `${sc.name} goes into the ${e ? "sub" : "main"} engine's tree (the ${sc.screen ? "bottom" : "top"} screen now).` +
+      note + (other && !note ? ` ${other.name} runs on, untouched.` : "");
+  }
+  function move(from, to) {
+    const t = st.trees[engineOn(from)];
+    if (!t || t.layout !== "Single") { log = `moveScene panics: there is no Single scene on the ${from ? "bottom" : "top"} screen.`; return; }
+    const displaced = st.trees[engineOn(to)];
+    st.trees[engineOn(to)] = null;
+    st.mainOnBottom = !st.mainOnBottom;
+    log = `${t.name} moves: the engines trade screens (one register bit), nothing is uploaded.` +
+      (displaced ? ` ${displaced.name} was there and is unloaded.` : "");
+  }
+  function act(a) {
+    if (a in SCENES) change(a);
+    else if (a === "swap") {
+      st.mainOnBottom = !st.mainOnBottom;
+      log = "The engines trade screens: one register bit. " + (dual() ? "A Dual scene now shows upside down." : "Both scenes keep running, unchanged.");
+    }
+    else if (a === "movedown") move(0, 1);
+    else if (a === "moveup") move(1, 0);
+    render();
+  }
+  function render() {
+    for (let screen = 0; screen < 2; screen++) {
+      const e = engineOn(screen);
+      const t = dual() ? st.trees[0] : st.trees[e];
+      const el = document.getElementById("lcd" + screen);
+      const eng = `<span class="eng ${e ? "sub" : "main"}">${e ? "sub" : "main"} engine</span>`;
+      el.innerHTML = eng + (t ? `<div class="scene">${t.name}</div><div class="small">${t.layout}${t.layout === "Dual" ? (screen === 0 ? ", world y 0" : ", world y 256") : ", its own world"}</div>`
+        : `<div class="empty">no scene</div>`);
+    }
+    const lo = st.trees[0] ? st.trees[0].kb : 0, hi = st.trees[1] ? st.trees[1].kb : 0;
+    document.getElementById("memlo").style.width = (lo / 64 * 100) + "%";
+    document.getElementById("memhi").style.width = (hi / 64 * 100) + "%";
+    document.getElementById("memtext").textContent = `${lo} KB + ${hi} KB used, ${64 - lo - hi} KB free for either`;
+    document.getElementById("stagelog").textContent = log;
+  }
+  document.querySelectorAll(".stagebtns button").forEach(b => b.onclick = () => act(b.dataset.act));
+  render();
+})();
 </script>
 </body>
 </html>

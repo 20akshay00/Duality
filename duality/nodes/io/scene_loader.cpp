@@ -108,6 +108,7 @@ SceneHeader readHeader(Reader &r, const SceneData &scene)
     SceneHeader h;
     h.count = r.u16();
     h.stringBytes = r.u32();
+    r.skip(4); // layout, screen, reserved: sceneSettings()
     DL_ASSERT(h.count > 0, "scene '%s': has no nodes", scene.name);
     h.strings = reinterpret_cast<const char *>(scene.bytes + r.pos());
     r.skip(h.stringBytes);
@@ -374,6 +375,17 @@ ConnectionRecord readConnection(Reader &r, const SceneData &scene, const SceneHe
 }
 
 } // namespace
+
+SceneSettings sceneSettings(const SceneData &scene)
+{
+    DL_ASSERT(scene.size >= uint32_t(scene_format::HEADER_SIZE) &&
+                  std::memcmp(scene.bytes, scene_format::MAGIC, 4) == 0,
+              "scene '%s': not a duality scene", scene.name);
+    SceneSettings s;
+    s.layout = scene.bytes[scene_format::LAYOUT_OFFSET] == 1 ? SceneLayout::Single : SceneLayout::Dual;
+    s.screen = scene.bytes[scene_format::SCREEN_OFFSET] == 1 ? Screen::Bottom : Screen::Top;
+    return s;
+}
 
 SceneInfo checkScene(const SceneData &scene)
 {
