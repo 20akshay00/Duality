@@ -175,21 +175,13 @@ void CanvasPanel::dropAsset(DocumentView &dv, SceneDocument &doc, PreviewScene &
 
 void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc)
 {
+    // Three groups: the tools on the left, the views in the middle, snapping and the
+    // selected node's path on the right. Each group's width is measured first.
+    const ImGuiStyle &style = ImGui::GetStyle();
+    const float startX = ImGui::GetCursorPosX(), avail = ImGui::GetContentRegionAvail().x;
+    auto buttonWidth = [&](const char *label) { return ImGui::CalcTextSize(label).x + style.FramePadding.x * 2; };
     bool clicked = false;
-    toggleButton("World", dv.mode == CanvasMode::World, "The whole scene (Tab: Screens)", clicked);
-    if (clicked)
-        dv.mode = CanvasMode::World;
-    ImGui::SameLine(0, 2);
-    toggleButton("Screens", dv.mode == CanvasMode::Screens, "Both DS screens, as the DS shows them (Tab: World)",
-                 clicked);
-    if (clicked)
-        dv.mode = CanvasMode::Screens;
-    ImGui::SameLine(0, 2);
-    toggleButton("Source", dv.mode == CanvasMode::Text, "The scene file, as Save writes it", clicked);
-    if (clicked)
-        dv.mode = CanvasMode::Text;
 
-    ImGui::SameLine(0, 16);
     static const struct
     {
         const char *label, *tip;
@@ -203,33 +195,60 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc)
                  {"Scale", "Scale (R): drag the squares", CanvasTool::Scale}};
     for (const auto &t : TOOLS)
     {
+        if (&t != &TOOLS[0])
+            ImGui::SameLine(0, 2);
         toggleButton(t.label, tool_.tool == t.tool, t.tip, clicked);
         if (clicked)
             tool_.tool = t.tool;
-        ImGui::SameLine(0, 2);
     }
+    ImGui::SameLine(0, 0);
+    const float toolsEnd = ImGui::GetCursorPosX();
 
-    ImGui::SameLine(0, 16);
+    // The views, centred (pushed right if the tools need the room).
+    const float viewsWidth = buttonWidth("World") + buttonWidth("Screens") + buttonWidth("Source") + 4;
+    const float viewsX = std::max(startX + (avail - viewsWidth) / 2, toolsEnd + 16);
+    ImGui::SetCursorPosX(viewsX);
+    toggleButton("World", dv.mode == CanvasMode::World, "The whole scene (Tab: Screens)", clicked);
+    if (clicked)
+        dv.mode = CanvasMode::World;
+    ImGui::SameLine(0, 2);
+    toggleButton("Screens", dv.mode == CanvasMode::Screens, "Both DS screens, as the DS shows them (Tab: World)",
+                 clicked);
+    if (clicked)
+        dv.mode = CanvasMode::Screens;
+    ImGui::SameLine(0, 2);
+    toggleButton("Source", dv.mode == CanvasMode::Text, "The scene file, as Save writes it", clicked);
+    if (clicked)
+        dv.mode = CanvasMode::Text;
+    ImGui::SameLine(0, 0);
+    const float viewsEnd = ImGui::GetCursorPosX();
+
+    // The rest, against the right edge: the selected node's path, Snap, the grid.
+    const std::string selected = doc.selected >= 0 ? doc.selectedPath() : "";
+    const std::string path = doc.selected < 0 ? "" : selected.empty() ? doc.nodeName(0) : selected;
+    const float gridWidth = ImGui::GetFontSize() * 5;
+    const float snapWidth = ImGui::GetFrameHeight() + style.ItemInnerSpacing.x + ImGui::CalcTextSize("Snap").x;
+    const float pathWidth = path.empty() ? 0 : ImGui::CalcTextSize(path.c_str()).x + 16;
+    const float restX = std::max(startX + avail - (pathWidth + snapWidth + TOOLBAR_GAP + gridWidth), viewsEnd + 16);
+    ImGui::SetCursorPosX(restX);
+    if (!path.empty())
+    {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED), "%s", path.c_str());
+        if (!doc.selectedInner.empty() && ImGui::IsItemHovered())
+            editor_tooltip::text("Inside the instance '%s': changes are saved as overrides on it",
+                                 doc.nodeName(doc.selected).c_str());
+        ImGui::SameLine(0, 16);
+    }
     ImGui::Checkbox("Snap", &snap_);
     if (ImGui::IsItemHovered())
         editor_tooltip::text("Move to the grid (Ctrl while dragging: the opposite). Always to whole pixels.");
     ImGui::SameLine(0, TOOLBAR_GAP);
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5);
+    ImGui::SetNextItemWidth(gridWidth);
     if (ImGui::InputInt("##grid", &grid_, 1, 8))
         grid_ = std::clamp(grid_, 1, 256);
     if (ImGui::IsItemHovered())
         editor_tooltip::text("Grid size in pixels (8: a DS tile)");
-
-    const std::string selected = doc.selected >= 0 ? doc.selectedPath() : "";
-    if (doc.selected >= 0)
-    {
-        ImGui::SameLine(0, 16);
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED), "%s",
-                           selected.empty() ? doc.nodeName(0).c_str() : selected.c_str());
-        if (!doc.selectedInner.empty() && ImGui::IsItemHovered())
-            editor_tooltip::text("Inside the instance '%s': changes are saved as overrides on it",
-                              doc.nodeName(doc.selected).c_str());
-    }
 }
 
 void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures,
