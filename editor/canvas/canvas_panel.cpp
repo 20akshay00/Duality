@@ -844,13 +844,13 @@ void CanvasPanel::drawRulers(const CanvasView &view, CanvasPoint origin, CanvasP
     const float fontSize = ImGui::GetFontSize() * 0.75f;
     const CanvasPoint w0 = view.toWorld(origin, origin), w1 = view.toWorld({origin.x + size.x, origin.y + size.y}, origin);
 
-    // Labelled ticks at 1, 2 or 5 times a power of ten, far enough apart for the widest label
-    // in view and a gap; unlabelled ticks between them where there's room.
+    // Labelled ticks at 1, 2 or 5 times a power of ten, at least 100 px apart (more for wide
+    // labels); unlabelled ticks between them where there's room.
     const float widest = font->CalcTextSizeA(fontSize, FLT_MAX, 0, "-00000").x;
     const float extent = std::max({std::fabs(w0.x), std::fabs(w1.x), std::fabs(w0.y), std::fabs(w1.y)});
     char sample[16];
     std::snprintf(sample, sizeof sample, "%d", -int(extent) - 1);
-    const float spacing = std::min(widest, font->CalcTextSizeA(fontSize, FLT_MAX, 0, sample).x) + 16;
+    const float spacing = std::max(std::min(widest, font->CalcTextSizeA(fontSize, FLT_MAX, 0, sample).x) + 40, 100.0f);
     int step = 1;
     for (int decade = 1; decade < 1000000; decade *= 10)
     {
@@ -865,10 +865,10 @@ void CanvasPanel::drawRulers(const CanvasView &view, CanvasPoint origin, CanvasP
         if (found)
             break;
     }
-    // Between labels: tenths, fifths or halves of the step, the finest at least 6 px apart.
+    // Between labels: fifths or halves of the step, the finer at least 12 px apart.
     int minor = step;
-    for (int parts : {10, 5, 2})
-        if (step % parts == 0 && float(step / parts) * zoom >= 6)
+    for (int parts : {5, 2})
+        if (step % parts == 0 && float(step / parts) * zoom >= 12)
         {
             minor = step / parts;
             break;
