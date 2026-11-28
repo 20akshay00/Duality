@@ -16,3 +16,12 @@ void LayerEffect::engineEnterTree()
               name());
     Node2D::engineEnterTree();
 }
+
+bool LayerEffect::parentRepeats() const
+{
+    if (const Background2D *b = parent() ? parent()->as<Background2D>() : nullptr)
+        return b->repeat;
+    if (const TileMapLayer *t = parent() ? parent()->as<TileMapLayer>() : nullptr)
+        return t->repeat;
+    return false;
+}

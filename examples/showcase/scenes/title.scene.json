@@ -6,10 +6,11 @@
   "screen": "Top",
   "nodes": [
     { "name": "Title", "type": "Title", "props": { "camera": "Floor/Camera" } },
-    { "name": "Floor", "type": "Background2D", "parent": ".", "props": { "texture": "floor", "layer": "Back" } },
+    { "name": "Floor", "type": "Background2D", "parent": ".",
+      "props": { "texture": "floor", "layer": "Back", "repeat": true } },
     { "name": "Sky", "type": "Background2D", "parent": ".", "props": { "texture": "sky", "layer": "Front" } },
     { "name": "Camera", "type": "PerspectiveEffect", "parent": "Floor",
-      "props": { "horizon": 63, "height": 40, "focal": 150, "repeat": true, "position": [64, 0] } },
+      "props": { "horizon": 63, "height": 40, "focal": 150, "position": [64, 0] } },
     { "name": "Look", "type": "ScreenEnvironment", "parent": ".", "props": { "echo": 9 } },
     { "name": "Name", "type": "Label", "parent": ".",
       "props": { "text": "H  I  N  G  E", "position": [128, 80], "align": "Center", "color": "#ffe070" } },

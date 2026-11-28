@@ -9,7 +9,6 @@ DL_TYPE(PerspectiveEffect,
         DL_FIELD(height),
         DL_FIELD(focal),
         DL_FIELD(drawDistance),
-        DL_FIELD(repeat),
         DL_FIELD(fog));
 
 // Line y, d lines below the horizon, sees the floor at distance D = focal * height / d, where
@@ -22,7 +21,7 @@ void PerspectiveEffect::line(Engine, int y, LayerLine &l) const
     const fx12 lambda = d > 0 ? std::min(fx12(std::clamp(height, 1, 127)) / d, fx12(127)) : fx12(0);
     const fx12 distance = lambda * std::clamp(focal, 1, 4096);
     const int far = std::max(16, drawDistance);
-    if (d <= 0 || (!repeat && distance > fx12(far)))
+    if (d <= 0 || (!parentRepeats() && distance > fx12(far)))
     {
         p = {0, 0, 0, 0, -(1 << 20), -(1 << 20)}; // nowhere in the map: nothing (the map doesn't wrap)
         return;

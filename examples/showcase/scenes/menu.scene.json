@@ -1,11 +1,13 @@
 {
   // The hub's menu (the bottom screen): one button per vignette, over rippling water
-  // (a WaveEffect under the water's Background2D: it waves that layer).
+  // (a WaveEffect under the water's Background2D: it waves that layer; the water repeats, so the
+  // lines it shifts bring in more water at the screen's edges, not the backdrop).
   "layout": "Single",
   "screen": "Bottom",
   "nodes": [
     { "name": "Menu", "type": "Menu" },
-    { "name": "Water", "type": "Background2D", "parent": ".", "props": { "texture": "water", "layer": "Back" } },
+    { "name": "Water", "type": "Background2D", "parent": ".",
+      "props": { "texture": "water", "layer": "Back", "repeat": true } },
     { "name": "Ripple", "type": "WaveEffect", "parent": "Water",
       "props": { "amplitude": 5, "wavelength": 48, "speed": 3 } },
     { "name": "Heading", "type": "Label", "parent": ".",

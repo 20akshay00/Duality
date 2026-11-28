@@ -170,6 +170,11 @@ private:
     };
     static bool imageWindow(const Transform2D &global, int shiftX, int shiftY, int w, int h,
                             const ScreenLayout &layout, ImageWindow &out);
+    // A repeating picture (Background2D / TileMapLayer `repeat`): the whole map filled with its
+    // copies, wrapping, so it shows wherever it's placed; the placement from the map's corner,
+    // taken modulo the map. False only for a transform it can't show (squashed flat, or scaled
+    // down past 1/128).
+    static bool repeatWindow(const Transform2D &global, int shiftX, int shiftY, ImageWindow &out);
     // The same for a tile map: each 8x8 cell from its tile's block in the tile set's
     // image, flipped with the tile.
     // `clock`: the tick that animated tiles are shown at (TileSet::shownTile).

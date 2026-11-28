@@ -921,6 +921,38 @@ bool Renderer::imageWindow(const Transform2D &global, int shiftX, int shiftY, in
     return true;
 }
 
+bool Renderer::repeatWindow(const Transform2D &global, int shiftX, int shiftY, ImageWindow &out)
+{
+    const int x = global.origin.x.roundToInt() - shiftX, y = global.origin.y.roundToInt() - shiftY;
+    constexpr int32_t PERIOD = IMAGE_MAP_CELLS * 8 * 256; // the map's width, in 1/256 pixel
+    auto wrap = [](int32_t v) { return ((v % PERIOD) + PERIOD) % PERIOD; };
+    out = ImageWindow{};
+    out.cols = out.rows = IMAGE_MAP_CELLS;
+    if (global.isTranslation())
+    {
+        out.refX = wrap(-x * 256);
+        out.refY = wrap(-y * 256);
+        return true;
+    }
+    Transform2D basis = global;
+    basis.origin = {};
+    if (basis.determinant() == 0)
+        return false;
+    const Transform2D inv = basis.inverse();
+    const fx8 m[4] = {fx8(inv.a), fx8(inv.b), fx8(inv.c), fx8(inv.d)};
+    for (fx8 e : m)
+        if (e.raw() < INT16_MIN || e.raw() > INT16_MAX)
+            return false;
+    const Vector2 corner = inv.applyBasis(Vector2{-x, -y}); // the picture's point at screen (0, 0)
+    out.pa = int16_t(m[0].raw());
+    out.pb = int16_t(m[1].raw());
+    out.pc = int16_t(m[2].raw());
+    out.pd = int16_t(m[3].raw());
+    out.refX = wrap(corner.x.raw() >> 4);
+    out.refY = wrap(corner.y.raw() >> 4);
+    return true;
+}
+
 void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenState &out)
 {
     const int s = int(screen);
@@ -962,8 +994,9 @@ void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenStat
             int shiftX, shiftY;
             shiftFor(s, backgroundFactor_[i], layout, shiftX, shiftY);
             ImageWindow w;
-            if (!imageWindow(b.globalTransform(), shiftX, shiftY, b.texture()->width(), b.texture()->height(), layout,
-                             w))
+            if (b.repeat ? !repeatWindow(b.globalTransform(), shiftX, shiftY, w)
+                         : !imageWindow(b.globalTransform(), shiftX, shiftY, b.texture()->width(),
+                                        b.texture()->height(), layout, w))
                 continue;
             if (shown)
                 stats_.hiddenBackgrounds[s]++;
@@ -986,8 +1019,9 @@ void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenStat
             int shiftX, shiftY;
             shiftFor(s, tileLayerFactor_[i], layout, shiftX, shiftY);
             ImageWindow w;
-            if (!imageWindow(t.globalTransform(), shiftX, shiftY, t.map()->width() * set.tileSize(),
-                             t.map()->height() * set.tileSize(), layout, w))
+            if (t.repeat ? !repeatWindow(t.globalTransform(), shiftX, shiftY, w)
+                         : !imageWindow(t.globalTransform(), shiftX, shiftY, t.map()->width() * set.tileSize(),
+                                        t.map()->height() * set.tileSize(), layout, w))
                 continue;
             if (shown || tiles)
                 stats_.hiddenBackgrounds[s]++;
@@ -1027,8 +1061,13 @@ void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenStat
         if (showing)
             for (int i = 0; i < layerEffectCount_; i++)
                 if (layerEffects_[i]->parent() == showing && layerEffects_[i]->placesLayer())
-                    whole = std::max(whole, layerEffects_[i]->tilesLayer() ? 2 : 1);
-        if (whole)
+                    whole = std::max(whole, layerEffects_[i]->parentRepeats() ? 2 : 1);
+        // A repeating picture no effect places: repeated across the map, placed by repeatWindow.
+        const bool repeats = showing && (shown ? shown->repeat : tiles->repeat);
+        const bool placedByEffect = whole != 0;
+        if (repeats && !placedByEffect)
+            whole = 2;
+        if (placedByEffect)
         {
             const int w = shown ? shown->texture()->width() : tiles->map()->width() * tiles->map()->tileSet().tileSize();
             const int h = shown ? shown->texture()->height() : tiles->map()->height() * tiles->map()->tileSet().tileSize();

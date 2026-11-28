@@ -63,9 +63,10 @@ public:
     // Engine: whether this effect places its image layer itself. The renderer then loads the
     // layer's image whole into its map, from the top-left cell (at most 64 x 64 cells, 512 x
     // 512 pixels), at the identity placement, instead of the part the screen sees; repeated
-    // to fill the map, and the map wrapping, if tilesLayer().
+    // to fill the map, and the map wrapping, if the parent's `repeat` is on (parentRepeats()).
     virtual bool placesLayer() const { return false; }
-    virtual bool tilesLayer() const { return false; }
+    // Whether the parent (a Background2D or TileMapLayer) repeats its picture.
+    bool parentRepeats() const;
 
 protected:
     void engineEnterTree() override; // checks the parent

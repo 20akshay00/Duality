@@ -48,6 +48,11 @@ public:
     /// of Back). On a screen whose plan has no such layer it isn't shown (it still collides).
     /// @screenLayer
     const char *layer = "Back";
+    /// Whether the picture repeats beyond its edges (Godot's texture_repeat): what a line effect shifts or
+    /// tilts in from outside (a WaveEffect's edges, a PerspectiveEffect's distance) is more of the picture,
+    /// not nothing. Sizes that divide 512 repeat seamlessly. (Only with such an effect: a plain layer shows
+    /// one copy.)
+    bool repeat = false;
     /// Whether its tiles' collision shapes block bodies.
     /// @group Collision
     bool collisionEnabled = true;

@@ -10,9 +10,9 @@
 //     { "name": "Driver", "type": "PerspectiveEffect", "parent": "Floor",
 //       "props": { "position": [256, 400], "horizon": 60, "height": 24, "fog": 12 } }
 //
-// The layer's image is loaded whole (at most 512 x 512 pixels; with `repeat`, repeated to
-// fill 512 x 512 and wrapping forever: sizes that divide 512 tile seamlessly). Without
-// repeat, beyond `drawDistance` the floor ends. With repeat, nothing hides the lines above
+// The layer's image is loaded whole (at most 512 x 512 pixels; when the parent's `repeat` is
+// on, repeated to fill 512 x 512 and wrapping forever: sizes that divide 512 tile seamlessly).
+// Without repeat, beyond `drawDistance` the floor ends. With repeat, nothing hides the lines above
 // the horizon: cover them (a sky on the front layer, or a ScreenWindow). With `fog`, the
 // floor fades into what's behind it (the backdrop) with distance: its opacity line by line.
 
@@ -36,12 +36,10 @@ public:
     /// The focal length, in screen pixels: larger looks through a narrower lens.
     /// @range 16 1024
     int focal = 160;
-    /// How far the floor reaches before it ends, in its pixels (without repeat); with fog, the distance
+    /// How far the floor reaches before it ends, in its pixels (unless the parent repeats); with fog, the distance
     /// at which the fog is thickest.
     /// @range 16 4096
     int drawDistance = 1024;
-    /// Whether the image repeats forever (the layer's map filled with it, wrapping).
-    bool repeat = false;
     /// How far the floor fades into what's behind it (the backdrop) at drawDistance: 0 none, 16 gone.
     /// Nearer lines fade less.
     /// @range 0 16
@@ -49,5 +47,4 @@ public:
 
     void line(Engine engine, int y, LayerLine &line) const override;
     bool placesLayer() const override { return true; }
-    bool tilesLayer() const override { return repeat; }
 };

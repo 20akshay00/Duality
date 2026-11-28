@@ -165,6 +165,39 @@ TEST(perspective_effect_places_each_line_of_the_floor)
     CHECK(scene.top().images[1].map->cols == 1); // the image loaded whole (it places the layer itself)
 }
 
+TEST(a_repeating_picture_fills_the_map_and_wraps)
+{
+    // A WaveEffect shifts lines sideways: without repeat, what comes in at the edges is nothing
+    // (the map doesn't wrap); with the picture's repeat, more of the picture.
+    Scene scene;
+    Background2D water;
+    addLayer(scene.root, water, ImageLayer::Back);
+    WaveEffect wave;
+    water.addChild(wave);
+    scene.frame();
+    const int b = int(ImageLayer::Back);
+    CHECK(!scene.top().images[b].wrap && scene.top().images[b].map->cols == IMAGE_COLS); // what the screen sees
+    water.repeat = true;
+    scene.frame();
+    CHECK(scene.top().images[b].wrap && scene.top().images[b].map->cols == 64); // the map filled, wrapping
+    // Placed anywhere, even far off the screen, it still covers it: the placement modulo the map.
+    water.position = {-5000, 0};
+    scene.frame();
+    CHECK(scene.top().images[b].wrap && scene.top().images[b].placement.refX == (5000 % 512) * 256);
+    water.position = {0, 0};
+    // A PerspectiveEffect over a repeating picture: the floor goes on past drawDistance.
+    PerspectiveEffect floor;
+    floor.horizon = 40;
+    floor.drawDistance = 16;
+    water.removeChild(wave);
+    water.addChild(floor);
+    scene.frame();
+    CHECK(scene.top().lines->lines[41].images[b].pa != 0); // just below the horizon: far, still shown
+    water.repeat = false;
+    scene.frame();
+    CHECK(scene.top().lines->lines[41].images[b].pa == 0); // past drawDistance: nothing
+}
+
 // The PC host draws each region by its rule: a spotlight, everything dimmed but inside it.
 TEST(soft_windows_show_what_their_rules_allow)
 {
