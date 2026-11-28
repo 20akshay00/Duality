@@ -134,6 +134,8 @@ void CanvasPanel::draw(SceneDocument &doc, PreviewScene &preview, CanvasTextures
     else
         drawScreens(dv, doc, preview, textures, origin, size);
     endPixelSampling(draw);
+    if (dv.mode == CanvasMode::World)
+        drawRulers(dv.view, origin, size);
     drawStatus(dv, problems, origin, size);
     draw->PopClipRect();
     ImGui::PopItemFlag();
@@ -192,7 +194,10 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc)
     {
         const char *label, *tip;
         CanvasTool tool;
-    } TOOLS[] = {{"Select", "Select (Q): click to select, drag to move", CanvasTool::Select},
+    } TOOLS[] = {{"Select",
+                  "Select (Q): click to select, drag to move. Shift+click: add or remove; drag on empty space: a box; "
+                  "Alt+click: the next thing under the cursor (what's covered)",
+                  CanvasTool::Select},
                  {"Move", "Move (W): drag the arrows", CanvasTool::Move},
                  {"Rotate", "Rotate (E): drag the ring; Shift: 15 degree steps", CanvasTool::Rotate},
                  {"Scale", "Scale (R): drag the squares", CanvasTool::Scale}};
@@ -452,6 +457,30 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
                 selectFromCanvas(doc, preview, nullptr);
             return;
         }
+        else if (io.KeyAlt && hit)
+        {
+            // Click-cycling: the next thing under the cursor, front to back, so a covered
+            // node can be picked. What a click would select, each once.
+            std::vector<std::string> under;
+            std::vector<Node *> nodes = items_.pickAll(world);
+            if (Node *shape = gizmos_.pick(preview.root(), world))
+                nodes.push_back(shape);
+            for (Node *n : nodes)
+            {
+                const std::string path = clickTarget(doc, preview, *n);
+                if (std::find(under.begin(), under.end(), path) == under.end())
+                    under.push_back(path);
+            }
+            const std::string now = doc.selected >= 0 ? doc.selectedPath() : std::string("\x01");
+            auto at = std::find(under.begin(), under.end(), now);
+            const size_t next = at == under.end() ? 0 : (size_t(at - under.begin()) + 1) % under.size();
+            std::string inner;
+            const int owner = doc.ownerOf(under[next], inner);
+            if (owner >= 0)
+                doc.select(owner, inner);
+            notify((under[next].empty() ? doc.nodeName(0) : under[next]) + "  (" + std::to_string(next + 1) + " of " +
+                   std::to_string(under.size()) + " here; Alt+click again for the next)");
+        }
         else if (io.KeyShift)
         {
             const int own = ownNodeAt(doc, preview, *hit);
@@ -691,6 +720,74 @@ void CanvasPanel::moveFollowers()
         const CanvasPoint local = f.parent.applyInverse({f.startGlobal.x + b.x - a.x, f.startGlobal.y + b.y - a.y});
         f.n2->position = {canvas_snap::toPixel(local.x), canvas_snap::toPixel(local.y)};
     }
+}
+
+void CanvasPanel::drawRulers(const CanvasView &view, CanvasPoint origin, CanvasPoint size)
+{
+    namespace ms = monitor_style;
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    const float t = std::round(ImGui::GetFontSize() * 0.8f) + 4; // the rulers' thickness
+    const float zoom = view.zoom();
+    // Labelled ticks at a power of two at least ~56 screen pixels apart; small ones between.
+    int step = 1;
+    while (step < (1 << 16) && float(step) * zoom < 56)
+        step *= 2;
+    int minor = std::max(1, step / 8);
+    while (minor < step && float(minor) * zoom < 6)
+        minor *= 2;
+    const CanvasPoint w0 = view.toWorld(origin, origin), w1 = view.toWorld({origin.x + size.x, origin.y + size.y}, origin);
+    ImFont *font = ImGui::GetFont();
+    const float fontSize = ImGui::GetFontSize() * 0.75f;
+
+    draw->AddRectFilled(iv(origin), {origin.x + size.x, origin.y + t}, ms::PANEL);
+    draw->AddRectFilled(iv(origin), {origin.x + t, origin.y + size.y}, ms::PANEL);
+    draw->AddLine({origin.x + t, origin.y + t}, {origin.x + size.x, origin.y + t}, ms::LINE);
+    draw->AddLine({origin.x + t, origin.y + t}, {origin.x + t, origin.y + size.y}, ms::LINE);
+    auto tickLength = [&](int v) {
+        if (v % step == 0)
+            return t;
+        return step >= 2 && v % (step / 2) == 0 ? t * 0.5f : t * 0.25f;
+    };
+    char label[16];
+    for (int x = int(std::floor(w0.x / float(minor))) * minor; float(x) <= w1.x; x += minor)
+    {
+        const float sx = std::round(view.toScreen({float(x), 0}, origin).x);
+        if (sx < origin.x + t)
+            continue;
+        const bool major = x % step == 0;
+        draw->AddLine({sx, origin.y + t - tickLength(x)}, {sx, origin.y + t}, major ? ms::MUTED : ms::FAINT);
+        if (major)
+        {
+            std::snprintf(label, sizeof label, "%d", x);
+            draw->AddText(font, fontSize, {sx + 3, origin.y + 1}, ms::MUTED, label);
+        }
+    }
+    for (int y = int(std::floor(w0.y / float(minor))) * minor; float(y) <= w1.y; y += minor)
+    {
+        const float sy = std::round(view.toScreen({0, float(y)}, origin).y);
+        if (sy < origin.y + t)
+            continue;
+        const bool major = y % step == 0;
+        draw->AddLine({origin.x + t - tickLength(y), sy}, {origin.x + t, sy}, major ? ms::MUTED : ms::FAINT);
+        if (major)
+        {
+            // The digits one under another: the ruler is narrow.
+            std::snprintf(label, sizeof label, "%d", y);
+            float at = sy + 2;
+            for (const char *c = label; *c; ++c, at += fontSize * 0.8f)
+                draw->AddText(font, fontSize, {origin.x + 2, at}, ms::MUTED, c, c + 1);
+        }
+    }
+    // The cursor's place.
+    if (hasCursor_)
+    {
+        const CanvasPoint c = view.toScreen(cursor_, origin);
+        if (c.x > origin.x + t)
+            draw->AddLine({c.x, origin.y}, {c.x, origin.y + t}, ms::TOP);
+        if (c.y > origin.y + t)
+            draw->AddLine({origin.x, c.y}, {origin.x + t, c.y}, ms::TOP);
+    }
+    draw->AddRectFilled(iv(origin), {origin.x + t, origin.y + t}, ms::PANEL);
 }
 
 void CanvasPanel::finishBox(SceneDocument &doc, const PreviewScene &preview, CanvasPoint to)

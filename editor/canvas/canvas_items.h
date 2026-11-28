@@ -68,6 +68,8 @@ public:
 
     // The front-most pickable item at a world point; nullptr if none.
     Node *pick(CanvasPoint world) const;
+    // Every pickable item's node at a world point, front to back (click-cycling).
+    std::vector<Node *> pickAll(CanvasPoint world) const;
     // The world-aligned box around a node's items and its descendants'. False if they have none.
     bool bounds(const Node &node, CanvasPoint &min, CanvasPoint &max) const;
 

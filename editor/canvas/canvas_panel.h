@@ -79,6 +79,8 @@ private:
     // A texture, scene or map dragged from the FileSystem panel and dropped on the world view:
     // a Sprite2D or an instance where it was dropped, under the selected node.
     void dropAsset(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasPoint origin);
+    // Rulers along the top and left edges, in world pixels, with the cursor marked.
+    void drawRulers(const CanvasView &view, CanvasPoint origin, CanvasPoint size);
     void drawStatus(const DocumentView &dv, const std::vector<std::string> &problems, CanvasPoint origin,
                     CanvasPoint size);
 

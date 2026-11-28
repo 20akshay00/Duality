@@ -15,6 +15,7 @@
 #include "editor/project/file_import.h"
 #include "editor/project/file_operations.h"
 #include "editor/app/recycle_bin.h"
+#include "editor/app/side_by_side.h"
 #include "editor/project/scene_warnings.h"
 #include "editor/document/node_values.h"
 #include "editor/project/script_template.h"
@@ -354,6 +355,17 @@ void EditorApp::registerCommands()
     commands_.add({"view.commandPalette", "Command palette", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_P, true,
                    [this] { palette_.open(); }, {}});
     commands_.add({"view.resetLayout", "Reset panel layout", ImGuiKey_None, false, [this] { resetLayout_ = true; }, {}});
+    commands_.add({"view.sideBySide", "Editor and code side by side", ImGuiKey_None, false,
+                   [this] {
+                       bool ok = false;
+                       const std::string folder = utf8Text(utf8Path(project_.folder()).filename());
+                       const std::string message = placeSideBySide(window_, folder, ok);
+                       if (ok)
+                           log_.info(message);
+                       else
+                           log_.warning(message);
+                   },
+                   {}});
     commands_.add({"play.run", "Play", ImGuiKey_F5, true, [this] { play(false); }, [this] { return project_.isOpen(); }});
     commands_.add({"play.scene", "Play this scene", ImGuiKey_F6, true, [this] { play(true); }, hasScene});
     commands_.add({"play.stop", "Stop the game", ImGuiKey_F8, true,
@@ -1615,6 +1627,7 @@ void EditorApp::drawMenus()
     {
         commands_.menuItem("view.commandPalette");
         commands_.menuItem("view.resetLayout");
+        commands_.menuItem("view.sideBySide");
         if (ImGui::BeginMenu("UI scale"))
         {
             for (int percent : {80, 90, 100, 110, 120, 125, 135, 150, 175, 200})

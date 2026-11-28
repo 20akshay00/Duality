@@ -178,6 +178,15 @@ Node *CanvasItems::pick(CanvasPoint world) const
     return nullptr;
 }
 
+std::vector<Node *> CanvasItems::pickAll(CanvasPoint world) const
+{
+    std::vector<Node *> out;
+    for (auto it = items_.rbegin(); it != items_.rend(); ++it)
+        if (it->pickable() && quadContains(it->corners, world))
+            out.push_back(it->node);
+    return out;
+}
+
 bool CanvasItems::bounds(const Node &node, CanvasPoint &min, CanvasPoint &max) const
 {
     bool any = false;

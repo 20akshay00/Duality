@@ -571,6 +571,9 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     - The Docs panel shows a type's own members on its page (its bases' are on theirs, one click
       away), and has no search across members yet; Ctrl+P doesn't jump to a type.
     - The Source tab is read-only (Copy takes the text); there is no find in it yet.
+    - The rulers have no guides to drag out of them (Godot's). Camera2D limit handles move only
+      limits that are set (an unset one is typed first). Parallax2D's children show unscrolled in
+      the world view (scrolled in the Screens view). Side by side moves VS Code only on Windows.
     - With several nodes selected, the inspector shows the main one's values (Godot shows the
       shared properties, blank where they differ); rotate and scale handles, gizmos, Save branch,
       Change type and Attach script act on the main one only. A box selects images and labels,
@@ -579,12 +582,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       at the nearest whole pixel multiple, so they are a little small or large next to the text.
   - *Not built yet (editor-plan.md lists them as v1):*
     - Play on hardware (DSi over Wi-Fi), the rest of step 3h;
-    - placing the editor and VS Code side by side;
-    - rulers and click-cycling on the canvas;
     - dragging a scene or texture from an Assets panel (there is no Assets panel yet);
-    - the remaining gizmos: Label and Control resize handles, Camera2D limit handles (limits are
-      drawn, typed in the inspector), Parallax2D drawn at its scroll scale, an AudioStreamPlayer
-      icon.
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.
 - **The smaller v1 features, part 1: files (2026-11-28):**
@@ -600,6 +598,18 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     (`editor/project/file_operations`, tested): Texture, Sound, Font, Scene and TileMap properties
     in props and overrides, and instances. Game code is not edited; Output lists the source files
     that quote an old name.
+- **The smaller v1 features, part 5: canvas (2026-11-28):**
+  - **Rulers** along the canvas's top and left edges, in world pixels (labelled ticks a power of
+    two apart), the cursor marked. **Click-cycling:** Alt+click selects the next thing under the
+    cursor, front to back, so a covered node can be picked (`CanvasItems::pickAll`).
+  - **Gizmos:** a Control's box (`gizmos/control_gizmo`; Button and game GUI types), drawn so it
+    can be seen and clicked, with eight handles that resize it about its centre; Camera2D limit
+    handles, one per set limit; a Parallax2D marker with its scroll scale. Label has no size
+    (one line, as wide as its text) and AudioStreamPlayer no place in the world, so neither has
+    a gizmo.
+  - **View > Editor and code side by side** (`editor/app/side_by_side`): the editor takes the
+    left 55 % of its screen's work area, VS Code the rest (the window whose title names the
+    project's folder; Windows API, elsewhere only the editor moves).
 - **The smaller v1 features, part 4: multi-select (2026-11-28):** a document has a main
   selected node (the inspector's, the gizmos') and `alsoSelected` (its own nodes). The tree:
   Ctrl+click in or out, Shift+click a range. The canvas: Shift+click in or out, a box dragged on
