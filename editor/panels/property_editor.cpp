@@ -1,3 +1,4 @@
+#include "editor/app/editor_checkbox.h"
 #include "editor/panels/property_editor.h"
 
 #include "editor/app/text_input.h"
@@ -65,7 +66,7 @@ std::optional<OrderedJson> PropertyEditor::draw(const CatalogMember &m, const Or
     if (t == "bool")
     {
         bool b = value.is_boolean() && value.get<bool>();
-        if (ImGui::Checkbox("##v", &b))
+        if (editor_checkbox::draw("##v", &b))
             return OrderedJson(b);
         return std::nullopt;
     }
@@ -264,7 +265,7 @@ std::optional<OrderedJson> PropertyEditor::layerFlags(const OrderedJson &value, 
             std::snprintf(text, sizeof text, "%2d %s", b + 1, name.c_str());
             if (b % 4)
                 ImGui::SameLine(float(b % 4) * ImGui::GetFontSize() * 9);
-            if (ImGui::Checkbox(text, &on))
+            if (editor_checkbox::draw(text, &on))
                 out = OrderedJson(int64_t(on ? bits | (1u << b) : bits & ~(1u << b)));
         }
         ImGui::EndPopup();

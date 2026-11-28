@@ -1,6 +1,6 @@
 // The PC host's entry point.
 //
-//   node_tree.exe [--scene NAME] [--scenes DIR] [--shapes] [--paused] [--scale N] [--mute]
+//   node_tree.exe [--scene NAME] [--scenes DIR] [--shapes] [--paused] [--monitor] [--scale N] [--mute]
 //
 // Unlike the DS, the PC reads the scene files themselves (no dlscene step) and
 // keeps watching them (scene_files.h): saving a scene file reloads it while the
@@ -46,13 +46,15 @@ int main(int argc, char **argv)
             hostOptions().showShapes = true;
         else if (std::strcmp(argv[i], "--paused") == 0)
             hostOptions().startPaused = true;
+        else if (std::strcmp(argv[i], "--monitor") == 0)
+            hostOptions().openMonitor = true;
         else if (std::strcmp(argv[i], "--scale") == 0 && i + 1 < argc)
             hostOptions().scale = std::atoi(argv[++i]);
         else if (std::strcmp(argv[i], "--mute") == 0)
             SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); // before the platform starts SDL's audio
         else
             fail(std::string("unknown argument '") + argv[i] +
-                 "'\nusage: [--scene NAME] [--scenes DIR] [--shapes] [--paused] [--scale N] [--mute]");
+                 "'\nusage: [--scene NAME] [--scenes DIR] [--shapes] [--paused] [--monitor] [--scale N] [--mute]");
     }
 
     // Errors in other scenes don't stop the game: they're shown over it until fixed.

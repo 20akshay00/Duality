@@ -293,6 +293,8 @@ void init()
         DL_ASSERT(t, "SDL_CreateTexture failed: %s", SDL_GetError());
         SDL_SetTextureScaleMode(t, SDL_SCALEMODE_NEAREST); // sharp pixels
     }
+    if (hostOptions().openMonitor)
+        h.monitor.toggle(h.window); // beside the game window, as F4 opens it
     h.nextFrame = h.frameStart = SDL_GetTicksNS();
 }
 

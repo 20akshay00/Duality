@@ -1,3 +1,4 @@
+#include "editor/app/editor_checkbox.h"
 #include "editor/app/editor_tooltip.h"
 #include "editor/app/pixel_sampling.h"
 #include "editor/canvas/canvas_panel.h"
@@ -240,7 +241,7 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc)
                                  doc.nodeName(doc.selected).c_str());
         ImGui::SameLine(0, 16);
     }
-    ImGui::Checkbox("Snap", &snap_);
+    editor_checkbox::draw("Snap", &snap_);
     if (ImGui::IsItemHovered())
         editor_tooltip::text("Move to the grid (Ctrl while dragging: the opposite). Always to whole pixels.");
     ImGui::SameLine(0, TOOLBAR_GAP);

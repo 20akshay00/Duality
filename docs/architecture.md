@@ -670,8 +670,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     opens the file at the line in the code editor (a scene in its tab). A failed Play build
     brings the tab to the front.
   - **Debug options** for Play on the PC host, in the target dropdown: collision shapes, start
-    paused, muted, window scale. They are the PC host's new arguments (`--shapes`, `--paused`,
-    `--mute`, `--scale N`; `platform/pc/host_options.h`). The PC host gained **pause and step**:
+    paused, the resource monitor open, muted, window scale. They are the PC host's new arguments
+    (`--shapes`, `--paused`, `--monitor`, `--mute`, `--scale N`; `platform/pc/host_options.h`). The PC host gained **pause and step**:
     F6 pauses or resumes (the last frame stays, with a banner; the sound pauses), F7 runs one
     frame. The engine runs a fixed step, so a step is exact.
   - **Export** (Project > Export ROM): the DS build of the start scene, then `NAME.nds` copied

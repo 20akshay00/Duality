@@ -632,6 +632,13 @@ int64_t product = int64_t(a) * b;   // widen before multiplying`,
 template <class V> V get(const uint8_t *in) { V v; std::memcpy(&v, in, sizeof v); return v; }
 const uint32_t id = get<uint32_t>(in + at);   // at need not be a multiple of 4`,
     where: ["duality/save/save.h", "duality/save/save.cpp", "duality/nodes/io/scene_loader.cpp"] },
+  { name: "std::strstr and std::strlen", since: "C++98", cat: "Memory",
+    summary: "C's string functions on zero-terminated char arrays: std::strlen counts the characters before the terminating zero; std::strstr returns a pointer to the first occurrence of one string in another, or nullptr. Used where a const char * comes from a C API (ImGui labels) and building a std::string just to search it would allocate.",
+    julia: "Like length(s) and findfirst(\"##\", s), but on a raw pointer: no bounds, no Unicode, the zero byte ends the string.",
+    code: `const char *hidden = std::strstr(label, "##");   // nullptr when absent
+const char *end = hidden ? hidden : label + std::strlen(label);
+ImGui::CalcTextSize(label, end);                   // the shown part only`,
+    where: ["editor/app/editor_checkbox.h"] },
   { name: "Designated initializers", since: "C++20", cat: "Types and syntax",
     summary: "Initialize a plain struct by naming its members: TileSetTables{.shapes = s, .firstShape = f}. Members left out keep their defaults; those named must come in declaration order. Used where a struct has several optional parts and a caller sets only some, instead of a constructor with a long list of positional arguments.",
     julia: "Like keyword arguments to a constructor: TileSetTables(; shapes = s, firstShape = f).",

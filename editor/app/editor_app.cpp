@@ -1,3 +1,4 @@
+#include "editor/app/editor_checkbox.h"
 #include "editor/app/editor_app.h"
 
 #include "editor/app/editor_icons.h"
@@ -1132,6 +1133,8 @@ PlayRequest EditorApp::playRequest(bool thisScene)
         r.hostArgs.push_back("--shapes");
     if (o.paused)
         r.hostArgs.push_back("--paused");
+    if (o.monitor)
+        r.hostArgs.push_back("--monitor");
     if (o.muted)
         r.hostArgs.push_back("--mute");
     if (o.scale > 0)
@@ -1350,9 +1353,10 @@ void EditorApp::drawPlayButtons()
         ImGui::Separator();
         ImGui::TextDisabled("On the PC host");
         PlayOptions o = settings_.playOptions();
-        bool changed = ImGui::Checkbox("Collision shapes (F2)", &o.shapes);
-        changed |= ImGui::Checkbox("Start paused (F6 resume, F7 step)", &o.paused);
-        changed |= ImGui::Checkbox("Muted", &o.muted);
+        bool changed = editor_checkbox::draw("Collision shapes (F2)", &o.shapes);
+        changed |= editor_checkbox::draw("Start paused (F6 resume, F7 step)", &o.paused);
+        changed |= editor_checkbox::draw("Resource monitor (F4)", &o.monitor);
+        changed |= editor_checkbox::draw("Muted", &o.muted);
         const char *scales[] = {"Window: default (3x)", "Window: 1x", "Window: 2x", "Window: 3x", "Window: 4x"};
         ImGui::SetNextItemWidth(ImGui::CalcTextSize(scales[0]).x + ImGui::GetFrameHeight() * 2);
         changed |= ImGui::Combo("##scale", &o.scale, scales, 5);

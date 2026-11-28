@@ -37,6 +37,7 @@ void EditorSettings::load()
         const nlohmann::json &o = doc["playOptions"];
         playOptions_.shapes = o.value("shapes", false);
         playOptions_.paused = o.value("paused", false);
+        playOptions_.monitor = o.value("monitor", false);
         playOptions_.muted = o.value("muted", false);
         playOptions_.scale = std::clamp(o.value("scale", 0), 0, 4);
     }
@@ -61,6 +62,7 @@ void EditorSettings::save() const
     doc["playOnDs"] = playOnDs_;
     doc["playOptions"] = {{"shapes", playOptions_.shapes},
                           {"paused", playOptions_.paused},
+                          {"monitor", playOptions_.monitor},
                           {"muted", playOptions_.muted},
                           {"scale", playOptions_.scale}};
     doc["uiScale"] = uiScale_;

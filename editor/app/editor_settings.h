@@ -15,6 +15,7 @@ struct PlayOptions
     bool shapes = false; // collision shapes on (F2 in the game)
     bool paused = false; // stop after the first frame (F6 resumes, F7 steps)
     bool muted = false;
+    bool monitor = false; // the resource monitor open from the start (F4 in the game)
     int scale = 0;       // the window's size, 1 to 4; 0: the host's default (3)
 };
 
