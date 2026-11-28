@@ -34,6 +34,7 @@
 
 #pragma once
 
+#include "duality/core/math/intrinsics.h" // DL_HOT
 #include "duality/core/math/transform.h"
 #include "duality/core/math/vector2.h"
 #include "duality/platform/display_state.h"
@@ -85,6 +86,8 @@ struct RenderStats
     int gradientsLeftOut[ENGINE_COUNT] = {}; // backdrop colours per line dropped: the other screen has the DMA
     int layerMissing[ENGINE_COUNT] = {};     // backgrounds / tile maps on a layer the screen's plan lacks
     int imageMicros = 0;              // time spent on image-layer windows this frame
+    int spriteMicros = 0;             // time spent placing sprites (OAM) this frame
+    int lineMicros = 0;               // time spent composing the line tables this frame
 };
 
 class ScreenWindow;
@@ -262,8 +265,9 @@ private:
     void placeWindows(Engine engine, const ScreenLayout &layout); // and the screen and raw effects
     void attachLayerEffects(Engine engine);                      // the image layers' (after buildImages)
     void attachTextEffects(Screens screens);                     // the Labels' (after their update)
-    void runLayerEffects(int screen, LineTable &table, const ScreenEffects &e);
-    void runScreenEffects(int screen, LineTable &table, const ScreenEffects &e);
+    DL_HOT void buildLineTables(DisplayState &out); // composeLines, timed (stats_.lineMicros)
+    DL_HOT void runLayerEffects(int screen, LineTable &table, const ScreenEffects &e);
+    DL_HOT void runScreenEffects(int screen, LineTable &table, const ScreenEffects &e);
     static uint16_t windowSpan(const PlacedWindow &window, int y);
     int spriteAlpha_[ENGINE_COUNT] = {-1, -1};         // the frontmost translucent sprite's opacity; -1: none
     int spriteMosaic_[ENGINE_COUNT] = {1, 1};          // the largest mosaic of the sprites drawn

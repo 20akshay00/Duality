@@ -41,11 +41,13 @@ public:
     /// @group Lines
     int bottom = 192;
 
-    void line(Engine engine, int y, LayerLine &line) const override;
+    void beginLines(Engine engine) override;
+    DL_HOT void line(Engine engine, int y, LayerLine &line) const override;
 
 protected:
     void engineProcess() override { phase_ = (phase_ + speed * 128) & 0x7FFF; } // 1/256 turn = 128 binary radians
 
 private:
     int phase_ = 0; // binary radians (32768: a turn), wrapped by sinFx
+    uint32_t step_ = 0; // the angle from one line to the next, in 1/256 binary radian (beginLines)
 };

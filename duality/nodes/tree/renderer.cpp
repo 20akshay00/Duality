@@ -79,6 +79,13 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
 
 void Renderer::composeLines(DisplayState &out)
 {
+    const uint32_t lineStart = platform::ticks();
+    buildLineTables(out);
+    stats_.lineMicros += int(platform::ticksToMicros(platform::ticks() - lineStart));
+}
+
+void Renderer::buildLineTables(DisplayState &out)
+{
     lineBuffer_ ^= 1;
     for (int s = 0; s < ENGINE_COUNT; s++)
     {
@@ -105,8 +112,22 @@ void Renderer::composeLines(DisplayState &out)
         // The baseline: the frame's registers (where the renderer put the layers, the rules, the
         // blending), then the windows' edges line by line.
         LineTable &table = lineTables_[lineBuffer_][s];
-        for (int y = 0; y <= 192; y++)
-            table.lines[y] = lineRegisters(screen, y);
+        // Line 0 encoded once and copied; only a turned layer's reference point moves from line
+        // to line (by pb, pd: the matrix's second column).
+        table.lines[0] = lineRegisters(screen, 0);
+        for (int y = 1; y <= 192; y++)
+            table.lines[y] = table.lines[0];
+        for (int layer = 0; layer < IMAGE_LAYERS; layer++)
+        {
+            const ImagePlacement &p = table.lines[0].images[layer];
+            if (p.pb == 0 && p.pd == 0)
+                continue;
+            for (int y = 1; y < 192; y++)
+            {
+                table.lines[y].images[layer].refX = p.refX + p.pb * y;
+                table.lines[y].images[layer].refY = p.refY + p.pd * y;
+            }
+        }
         for (int k = 0; k < 2; k++)
             if (placed[k].used)
                 for (int y = 0; y < 192; y++)
@@ -140,12 +161,20 @@ void Renderer::composeLines(DisplayState &out)
             }
         }
         // How much the DMA copies: the window rules, mosaic and blending too, if they vary.
+        // (Compared as whole words, inline: the C library's memcmp goes byte by byte.)
         table.words = LINE_SHORT_WORDS;
-        constexpr size_t SHORT = LINE_SHORT_WORDS * 4;
+        static_assert(sizeof(LineState) == LINE_WORDS * 4);
+        const uint32_t *first = reinterpret_cast<const uint32_t *>(&table.lines[0]);
         for (int y = 1; y < 192 && table.words == LINE_SHORT_WORDS; y++)
-            if (std::memcmp(reinterpret_cast<const uint8_t *>(&table.lines[y]) + SHORT,
-                            reinterpret_cast<const uint8_t *>(&table.lines[0]) + SHORT, sizeof(LineState) - SHORT) != 0)
-                table.words = LINE_WORDS;
+        {
+            const uint32_t *line = reinterpret_cast<const uint32_t *>(&table.lines[y]);
+            for (int w = LINE_SHORT_WORDS; w < LINE_WORDS; w++)
+                if (line[w] != first[w])
+                {
+                    table.words = LINE_WORDS;
+                    break;
+                }
+        }
         screen.lines = &table;
     }
     // A backdrop colour per line takes a DMA channel of its own: one screen at a time, the main engine's.
@@ -173,6 +202,10 @@ void Renderer::runLayerEffects(int s, LineTable &table, const ScreenEffects &e)
             any |= layerEffectsFor_[s][i].layer == layer;
         if (!any)
             continue;
+        // (The renderer holds the effects as const, for drawing; beginLines updates their caches.)
+        for (int i = 0; i < layerEffectCountFor_[s]; i++)
+            if (layerEffectsFor_[s][i].layer == layer)
+                const_cast<LayerEffect *>(layerEffectsFor_[s][i].effect)->beginLines(Engine(s));
         const bool text = layer == TEXT_LAYER;
         const uint8_t bit = text ? fx_target::BG1 : uint8_t(fx_target::BG2 << layer);
         const int frameOpacity = text ? (e.alphaTargets & fx_target::BG1 ? e.alpha : 16) : layerOpacity_[s][layer];
@@ -462,7 +495,9 @@ void Renderer::finishScreen(Engine screen, const ScreenLayout &layout, DisplaySt
     attachLayerEffects(screen);
     stats_.imageMicros += int(platform::ticksToMicros(platform::ticks() - imageStart));
     bitmaps_.begin(screen);
+    const uint32_t spriteStart = platform::ticks();
     buildScreen(screen, layout, out[screen]);
+    stats_.spriteMicros += int(platform::ticksToMicros(platform::ticks() - spriteStart));
     bitmaps_.end(screen);
     tints_.end(screen);
     stats_.tintsLeftOut[int(screen)] += tints_.leftOut(screen);

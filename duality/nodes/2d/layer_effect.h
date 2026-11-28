@@ -18,6 +18,10 @@
 //         int phase = 0;
 //     };
 //
+// What doesn't change from line to line (a sine of the node's rotation, a setting clamped) is
+// worked out once a frame in beginLines(), which runs just before a screen's 192 line() calls:
+// line() runs 192 times a frame per screen, so it should be a few operations.
+//
 // The settings arrive as the renderer placed the layer (a turned layer's reference point
 // already advanced line by line); a layer's effects run in tree order, each on what the one
 // before left. Hidden effects (visible off) don't run. An effect whose parent isn't on a
@@ -28,6 +32,7 @@
 #pragma once
 
 #include "duality/nodes/2d/node2d.h"
+#include "duality/core/math/intrinsics.h" // DL_HOT
 #include "duality/platform/display_state.h"
 
 /// One line of the background layer a LayerEffect is attached to.
@@ -51,6 +56,9 @@ class LayerEffect : public Node2D
     DL_NODE(LayerEffect, Node2D)
 
 public:
+    // Called once per frame for each screen where its parent shows the layer, before that
+    // screen's line() calls: the place to work out what every line shares.
+    virtual void beginLines(Engine engine) { (void)engine; }
     // Called once per line (0..191) of each screen where its parent shows the layer, before the
     // frame is drawn.
     virtual void line(Engine engine, int y, LayerLine &line) const

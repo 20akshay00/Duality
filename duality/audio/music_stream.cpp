@@ -1,6 +1,7 @@
 #include "duality/audio/music_stream.h"
 
 #include "duality/audio/ima_adpcm.h"
+#include "duality/core/math/intrinsics.h" // DL_HOT
 #include "duality/core/assert.h"
 #include "duality/platform/platform.h"
 
@@ -76,7 +77,9 @@ void refill()
     }
 }
 
-// Decodes `n` frames of the open slot into `out` (nullptr: skipped), at `volume`.
+// Decodes `n` frames of the open slot into `out` (nullptr: skipped), at `volume`. In ITCM as
+// ARM code on the DS: it runs for every sample, about 65,000 a second in stereo.
+DL_HOT void decode(int16_t *out, int n, int volume);
 void decode(int16_t *out, int n, int volume)
 {
     const int channels = header_.channels;

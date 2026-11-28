@@ -16,6 +16,17 @@
 #include <nds/arm9/math.h> // hardware divider and square root unit
 #endif
 
+// DL_HOT on a function's declaration: on the DS, its code goes into ITCM (the ARM9's 32 KB of
+// instruction memory beside the CPU, read without waiting, unlike main RAM) as 32-bit ARM code
+// (faster than the Thumb the rest is compiled to). For the few loops profiling shows dominate a
+// frame (the line tables: 193 lines x 2 screens). long_call: ITCM is out of a Thumb branch's
+// reach from main RAM, so callers load the address. Elsewhere it means nothing.
+#if defined(__NDS__)
+#define DL_HOT __attribute__((section(".itcm"), long_call, target("arm"), noinline))
+#else
+#define DL_HOT
+#endif
+
 namespace hw {
 
 // floor(sqrt(n)) by the bitwise method.

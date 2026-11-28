@@ -45,6 +45,13 @@ public:
     /// @range 0 16
     int fog = 0;
 
-    void line(Engine engine, int y, LayerLine &line) const override;
+    void beginLines(Engine engine) override;
+    DL_HOT void line(Engine engine, int y, LayerLine &line) const override;
     bool placesLayer() const override { return true; }
+
+private:
+    // What every line shares (beginLines).
+    fx12 sin_, cos_;
+    int height_ = 1, focal_ = 1, far_ = 16, fog_ = 0;
+    bool repeats_ = false;
 };
