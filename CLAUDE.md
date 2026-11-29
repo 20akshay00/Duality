@@ -8,6 +8,8 @@ they first appear in code, and build in small, runnable steps.
 **docs/architecture.md** holds the layout, the decisions and the roadmap (200 KB: search it, read slices).
 Read the relevant section before changing a design, and update it in the same change. Each subsystem also
 has a walkthrough page in `docs/` (named below); feature detail lives there, not here.
+**docs/3d-plan.md** is the current work: one piece per session (read its Status, Decisions and your piece
+only). What 2D still lacks: docs/2d-todo.md.
 
 ## Commands (Windows, from the repo or a project folder)
 
@@ -91,4 +93,5 @@ Emulators: `..\melonDS.exe`, `..\DeSmuME.exe`. From PowerShell run `.cmd` files 
 - Complex hardware or architecture gets an interactive walkthrough page in `docs/`, kept in sync.
 - Engine macros use `DL_`; includes are `"duality/..."`.
 - Third-party code goes in `third_party/<name>/` with its licence and a README (version, source, hash, local
-  changes), credited in the README.
+  changes), credited in the README. Projects only read for ideas are never copied from: write our own code
+  and name them in the README's "Referenced" section with what was taken and how it was adapted.

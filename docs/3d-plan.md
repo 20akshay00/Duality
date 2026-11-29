@@ -1,0 +1,242 @@
+# The 3D plan (agreed in outline 2026-11-29)
+
+Full 3D games on the DS, with every trick of the hardware reachable: the same principle as 2D
+(nodes -> a plan the game can override -> raw hardware state, emulated on the PC -> libnds).
+
+**One piece per session.** To catch up, a session reads: this file's *Status* and *Decisions*, its
+own piece, and only the files the piece names. At the end it updates *Status* (one line), records
+new decisions here and in architecture.md, and waits for the owner's approval to commit.
+
+## Status
+
+| Piece | State |
+|---|---|
+| 3D-0 design + walkthrough | not started |
+| (all others) | not started |
+
+## Decisions
+
+Made (2026-11-29):
+- Full 3D games, not only 2D drawn with 3D. 2D stays as it is; 3D is added beside it.
+- Every hardware trick gets a node or property with a raw level beneath it (dual-screen 3D by
+  capture alternation, render-to-texture, multipass, fog, toon, edge marking, shadow volumes, ...).
+- A model **converter** (PC-side, in dlscene like art and maps) and a **3D viewport** in the editor.
+- Vendoring established code is welcome (third_party/, licence, README credit). Code from projects
+  we only *read* is never copied: we write our own, and the README's "Referenced" section names the
+  project and what was taken from it as an idea (e.g. Nitro Engine's dual-screen bank recipes).
+- 2D drawn through 3D is chosen by the engine (automatic), with a per-node override, like bitmap
+  sprites today. Phase 15's palette copies and bitmap sprites stay as the fallback (sub engine,
+  3D busy).
+
+- **PC renderer: our own, faithful where it matters, not bit-exact.** The reason is the editor's 3D
+  viewport, which must draw scenes being edited in its own process (an emulator can't: it runs
+  finished ROMs, and every accurate renderer is GPL). `run pc`, hot reload, tests and the monitor get
+  it for free. Scope: the geometry engine exactly (fixed point: same counts, picking, tests); the
+  rasterizer correct in what a person notices (coverage, all texture formats, depth, alpha test,
+  translucency, fog, toon, edge marking); sub-pixel interpolation and AA coverage approximate; the
+  per-line limit a monitor warning, not emulated. Checked against melonDS screenshots with a
+  tolerance. Exact pixels and timing stay melonDS's and the DSi's job. Written from GBATEK.
+
+- **Models: glTF 2.0** through cgltf (MIT, single header), vendored; OBJ only if nearly free. A model
+  imports as an instanceable scene (Godot's way).
+- **3D and 2D nodes in the same SceneTree** (Godot's way): a 3D scene may hold a 2D HUD; one tree
+  per screen as today.
+- **The 3D look is on `ScreenEnvironment`** (fog, edge colours, toon table, clear colour, rear plane):
+  one 3D engine per screen, one environment node per screen; no `WorldEnvironment`.
+- **Godot's units and axes**: right-handed, Y up, -Z forward, 1 unit = 1 metre, rotations shown in
+  degrees. Matches the DS geometry engine. 3D-0 works out the range the hardware's 4.12 vertices allow
+  (about +-8 units per model before its scale) and how meshes are scaled to fit.
+- **3D physics: our own fixed-point bodies**, like phase 12 (no float library).
+- Left to the pieces, the owner consulted only if something surprising comes up: skeletal animation
+  (3D-14: vendor DSMA's runtime, MIT; our own glTF -> DSM/DSA writer); the 4x4 texture encoder
+  (3D-3: vendor one if its licence allows, check ptexconv; else our own).
+
+Open: **the bank recipes** (3D-0): which banks each mode takes and what 2D loses; drawn in
+docs/3d.html for the owner to approve.
+
+## Research (2026-11-29)
+
+- **Nitro Engine** (github.com/AntonioND/nitro-engine; MIT, active, BlocksDS's maintainer): immediate
+  mode; display lists by DMA; texture allocator over a chosen subset of A-D (4x4 format aware),
+  palettes in E only; OBJ -> display list (`obj2dl`), MD5 -> DSMA skinning; three dual-screen 3D
+  modes (`source/NEGeneral.c`: capture into C/D shown as a sub bitmap or bitmap-sprite grid; FB
+  mode; HBlank DMA into bank I); fog, toon, edge, AA, rear plane, shadow volumes, touch picking.
+  Worth: DSMA + tools (vendor); allocator logic, dual-screen recipes, picking (reference).
+- **StarDust-DS** (github.com/Yackerw/StarDust-DS; MIT, devkitARM, 2025): takes all VRAM, mallocs
+  in gameplay. Ideas only: multipass (left half, capture, right half: twice the polygons at 30 fps),
+  hardware box-test culling, position-test sorting of translucent models.
+- No permissive DS-accurate software 3D renderer is known.
+
+## The hardware in brief (3D-0 writes the full page, docs/3d.html)
+
+- Geometry engine: matrix stacks (projection, position/vector with 31 slots, texture), 4 lights,
+  commands written to a FIFO (DMA-able, packed 4 per word). Limits per frame: 2048 polygons, 6144
+  vertices. Box test, position test, vector test.
+- Rendering engine: per-scanline, no framebuffer; output is main BG0 (one layer, one priority).
+  Z- or W-buffer, translucency (31 levels, manual or auto sort), alpha test, toon/highlight, edge
+  marking (8 colours by polygon ID), fog (32 steps), antialias, rear plane (colour or bitmap from
+  slots 2/3), shadow volumes. A per-line fill limit.
+- Textures in banks A-D (up to 512 KB), texture palettes in E / F / G (up to 96 KB); 7 formats,
+  power-of-two sizes 8..1024. Today A-D all serve 2D (A main sprites, B main BG, C sub BG,
+  D sub sprites), so 3D needs a whole-console bank plan.
+- Display capture: main engine output (or 3D alone) into one of A-D, 128 KB; the basis of
+  dual-screen 3D, render-to-texture, multipass and our `echo`.
+
+## Pieces
+
+Each: goal, depends on, read first, build, done when. Sizes are one session unless noted.
+
+### 3D-0 Design and walkthrough (no engine code)
+- Read: this file; docs/screen-plan.html; architecture.md "Phase 15" (screen plan, bitmaps).
+- Build: docs/3d.html (interactive: geometry pipeline, VRAM banks per recipe, capture alternation
+  timeline, limits); architecture.md "Phase 19: 3D" with this file's decisions (and a one-line
+  statement of what the PC host is for: faithful enough to decide on, not exact); the bank
+  recipes table (2D only = today; 3D one screen; 3D both screens by capture, NE's three variants;
+  multipass; rear-plane bitmap) with what each costs 2D.
+- Done when: the owner has approved the decisions and recipes.
+
+### 3D-1 The console's VRAM plan
+- Depends: 3D-0. Read: platform/screen_plan.h/.cpp, platform/nds/platform.cpp (bank setup),
+  render/screen_plan_change.*, platform/pc/display_emulator.h.
+- Build: the screen plan grows a whole-console part: a `3D` role for main BG0, the chosen recipe,
+  bank assignments (A-I) derived from it; layoutVram per engine from the banks it got; the DS applies
+  it; DisplayState/the emulator know where things live. project.json / scene format bump; editor's
+  plan UI shows the recipe.
+- Done when: tests for every recipe's layout; all examples unchanged on DS and PC (2D-only recipe).
+
+### 3D-2 Fixed-point 3D maths
+- Read: core/math/ (fixed.h, vector2, transform2d), docs/cpp-reference.html entries list.
+- Build: `Vector3`, `Basis`, `Transform3D`, `Quaternion` (Godot names and API), `Projection`,
+  `AABB`, `Plane`; conversion to the hardware's 4x3 / 4x4 fx12 matrices; frustum planes. Tests.
+- Done when: tests incl. compile-time ones; no float.
+
+### 3D-3 Textures for 3D
+- Depends: 3D-1. Read: render/texture.h, duality/tools art converter (dlscene --art-out), Nitro
+  Engine's NEAlloc.c / NETexture.c as reference only.
+- Build: a texture/palette VRAM allocator over the banks the plan gives (fixed pool, 4x4 rule:
+  index data in slot 1); the art converter emits 3D formats (A3I5/A5I3 for translucency, 4/16/256
+  colour, direct, 4x4) with power-of-two padding; import setting `"use": "3d"` or automatic by use.
+  Asset report shows the 3D cost. Tests.
+- Done when: tests for allocation, fragmentation, formats; converter output checked bit for bit.
+
+### 3D-4 Geometry command lists on the DS
+- Depends: 3D-1, 3D-2. Read: platform/display_state.h, platform/nds/platform.cpp (VBlank, DMA
+  channels in use).
+- Build: `GeometryList` (packed commands, built in frame memory), a raw `Gx` level; DMA submission
+  to the FIFO, swap buffers, sort/depth mode, polygon/vertex counters into the resource monitor.
+  A hand-coded spinning cube (test example `examples/cube`, code only).
+- Done when: the cube in melonDS (owner checks); counters in the monitor; DMA channel use documented.
+
+### 3D-5 PC renderer 1: the geometry engine (large: may take two sessions)
+- Depends: 3D-4. Read: platform/pc/display_emulator.*, GBATEK 3D sections.
+- Build: the PC consumes the same command list, modelled exactly (fixed point, the hardware's
+  precision): matrix stacks, transforms, clipping, lighting, texture coordinate transforms,
+  box/position tests -> the polygon list the renderer will fill; the same counts as the DS.
+- Done when: tests against hand-worked results (clipping, lighting, packed commands).
+
+### 3D-6 PC renderer 2: the rendering engine
+- Depends: 3D-5, 3D-3. Build (scope: Decisions, "PC renderer"): polygon coverage by the hardware's
+  rules, all 7 texture formats, Z/W depth, translucency and sorting, alpha test; interpolation
+  precision approximate; per-line overflow counted and warned, not emulated; output as BG0 in the display emulator (blending with
+  2D like the DS). The cube in `run pc`.
+- Done when: the cube matches a melonDS screenshot within tolerance (pixel test from a saved
+  reference); editor canvas still works.
+
+### 3D-7 Nodes: Node3D, Camera3D, MeshInstance3D
+- Depends: 3D-6. Read: nodes/object (registry, DL_TYPE), nodes/2d/node2d.*, nodes/tree/renderer,
+  docs/scenes.html.
+- Build: registry property types (Vector3, Basis/rotation, Transform3D); `Node3D` (transform,
+  visible, inherited), `Camera3D` (fov / ortho, near, far, current), `MeshInstance3D` with built-in
+  primitive meshes generated at build (Box, Plane, Sphere, Cylinder); the 3D renderer walks the tree
+  and builds the GeometryList; scene format bump; examples/cube as a scene file.
+- Done when: the cube scene on DS and PC; tests for transforms and tree walk.
+
+### 3D-8 2D drawn through 3D
+- Depends: 3D-6 (3D-7 not needed). Read: nodes/tree/renderer, render/palette_tints.h,
+  render/bitmap_sprites.h, architecture.md "Phase 15".
+- Build: on a screen with the 3D role, drawn 2D nodes may become quads (automatic when OAM can't do
+  it: tint, own alpha, size >64, own rotation, more than 128; per-node `drawAs`: Auto / Sprite /
+  Quad); real `modulate` incl. overbright via vertex colour/highlight; z-order rules (3D is one BG
+  priority); monitor shows which nodes became quads and why.
+- Done when: showcase vignette: 300 tinted, rotating, translucent sprites at 60 fps on DS.
+
+### 3D-9 Lights, materials, environment
+- Depends: 3D-7. Build: `DirectionalLight3D` (up to 4, the hardware's), `StandardMaterial3D` subset
+  (albedo colour/texture, vertex colours, transparency, shading Lambert/Toon/Highlight/Unshaded,
+  cull mode, polygon ID, fog on/off, depth test equal); fog, edge colours, toon table, clear colour
+  and rear plane on `ScreenEnvironment` (or a `WorldEnvironment`: decide).
+- Done when: a lit, textured, fogged scene on DS and PC; PC renderer supports these (toon, fog,
+  edge, AA may spill into 3D-10).
+
+### 3D-10 PC renderer 3: the special passes
+- Depends: 3D-6. Build: toon/highlight, edge marking, fog, antialias, rear plane (colour, bitmap +
+  depth), shadow volumes. AA edge coverage approximate. Reference screenshots from melonDS per pass,
+  compared with a tolerance.
+- Done when: pixel tests per pass.
+
+### 3D-11 Model converter
+- Depends: 3D-7, 3D-3. Build: vendor cgltf; dlscene reads `models/NAME.glb|gltf` -> mesh resource
+  (packed display lists per material, textures through the art path, materials), import settings
+  (scale, axis, flat/smooth, which nodes), DS cost report (polygons, vertices, VRAM); `Mesh`
+  property type; a glTF scene imports as an instanceable scene (Godot's way). Errors with reasons.
+- Done when: a Blender-exported model on DS and PC; converter tests.
+
+### 3D-12 Editor: the 3D viewport
+- Depends: 3D-7 (3D-11 helps). Read: editor/canvas/ (PreviewScene, preview_platform), editor-plan.md.
+- Build: a 3D view in the canvas (the PC renderer at DS size, scaled; plus an editor-only free
+  camera at higher resolution if the renderer allows), orbit/fly navigation, selection by picking,
+  "view through Camera3D", grid and axes.
+- Done when: the cube scene browsed and selected in the editor.
+
+### 3D-13 Editor: 3D editing
+- Depends: 3D-12. Build: translate/rotate/scale gizmos in 3D, snapping; inspector for Vector3 /
+  rotation (degrees); models in the FileSystem (preview, cost facts), drag a model into the scene;
+  light/camera gizmos.
+- Done when: a small level built in the editor without hand JSON.
+
+### 3D-14 Skeletal animation
+- Depends: 3D-11. Build: vendor DSMA (third_party/dsma); converter writes DSM/DSA from glTF skins and
+  animations; `AnimationPlayer` subset (play, blend two, speed, loop, signals) on an imported model;
+  bone attachment (`BoneAttachment3D`).
+- Done when: an animated character walks on DS and PC.
+
+### 3D-15 Dual-screen 3D by capture
+- Depends: 3D-1, 3D-10. Read: nodes/tree SceneStage, Nitro Engine's NEGeneral.c dual-3D (reference).
+- Build: recipes as plan choices: alternate frames (30 fps each) with the other screen shown from
+  the capture as a bitmap layer, a bitmap-sprite grid, or HBlank DMA into bank I (keeps 2D on both
+  engines); one 3D scene per screen via the two SceneTrees; transitions and echo still work; PC
+  emulates the alternation.
+- Done when: two 3D scenes, one per screen, on DS (owner) and PC.
+
+### 3D-16 Capture tricks
+- Depends: 3D-15. Build: render-to-texture (`SubViewport` + `ViewportTexture`: a 3D or composited
+  frame captured into a bank, used as a texture next frame), multipass (twice the polygons at 30 fps),
+  motion blur via capture blend; their bank costs in the plan.
+- Done when: a TV-screen-in-the-scene demo and a multipass demo.
+
+### 3D-17 Tests, culling, picking
+- Depends: 3D-7. Build: hardware box-test culling per MeshInstance3D (automatic), position test,
+  `Camera3D.projectRayOrigin/Normal` + touch picking (pick matrix + counters), depth sort of
+  translucent models; budget warnings (polygons, vertices, per-line limit) in the monitor and the
+  configuration warnings.
+- Done when: tests (PC side) and a picking demo.
+
+### 3D-18 Shadow volumes and special effects nodes
+- Depends: 3D-10. Build: shadow volume support (a node or a material flag + polygon ID rules), edge
+  marking per ID, rear-plane bitmap/depth as a node; documented recipes.
+- Done when: a character casting a shadow volume on DS and PC.
+
+### 3D-19 3D collision and bodies (two sessions)
+- Depends: 3D-2, 3D-7. Read: architecture.md "Phase 12", nodes/2d physics, core/math/sweep.*.
+- Build: fixed-point shapes (sphere, box, capsule, convex, mesh from a model), `Area3D`,
+  `StaticBody3D`, `CharacterBody3D` (moveAndSlide, floor), `RayCast3D`, queries in PhysicsServer.
+- Done when: tests; a character walking on an imported level.
+
+### 3D-20 Showcase and a small 3D game
+- Depends: most. Build: 3D vignettes in examples/showcase (one per trick) and a small game.
+- Done when: played on DS by the owner.
+
+## Order
+
+3D-0, 1, 2, 3, 4, 5, 6, **8** (2D through 3D pays off early), 7, 9, 10, 11, 12, 13, 14, 15, 16,
+17, 18, 19, 20. Pieces with the same dependencies may swap if the owner prefers.
