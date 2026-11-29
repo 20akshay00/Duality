@@ -22,7 +22,7 @@
 #include "duality/nodes/2d/sprite2d.h" // Screens
 
 /// How a whole screen looks: brightness, a fade towards black or white, a tint over all its colours, a
-/// mosaic, the backdrop colour and the echo (trails). Like Godot's WorldEnvironment, one per screen.
+/// mosaic, the backdrop colour and the echo (trails). One per screen.
 class ScreenEnvironment : public Node
 {
     DL_NODE(ScreenEnvironment, Node)
@@ -46,8 +46,8 @@ public:
     int mosaic = 1;
     /// The colour where nothing is drawn. Transparent (alpha 0): the game's (render::setBackdrop).
     Color backdrop = Color(0, 0);
-    /// Trails: how much of the last picture stays each frame, in sixteenths (0: off, 15: long trails). The
-    /// main engine's screen only; its sprites then have 64 KB of VRAM, not 128.
+    /// Trails: how much of the last picture stays each frame, in sixteenths (0: off, 15: long trails).
+    /// Top screen only (the bottom one while the screens are swapped); its sprites then have 64 KB, not 128.
     /// @range 0 15
     int echo = 0;
 

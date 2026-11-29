@@ -17,6 +17,7 @@ struct LogLine
 {
     LogLevel level;
     std::string text;
+    int secondsOfDay = -1; // when it arrived, local time (OutputLog::add); -1: not stamped
 };
 
 class OutputLog

@@ -177,13 +177,13 @@ struct BgTileUpload
 // from one pool per screen that both layers share: 1024 tiles, of which tile 0
 // stays blank (an empty cell). Colours come from the 16 extended background
 // palettes of 256 (map entry bits 12-15 pick one).
-/// One of a screen's two image layers (BG2, BG3), behind all text and in front of or behind sprites by
+/// One of a screen's two image layers, behind all text and in front of or behind sprites by
 /// z. Each shows one image per screen: a tile map, a background or the keyboard.
 enum class ImageLayer : uint8_t
 {
-    /// The front layer (BG2).
+    /// The front layer.
     Front = 0, // BG2
-    /// The back layer (BG3), behind Front.
+    /// The back layer, behind Front.
     Back = 1,  // BG3, behind BG2
 };
 

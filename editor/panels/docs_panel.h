@@ -10,6 +10,8 @@
 
 #include "editor/project/type_catalog.h"
 
+#include "imgui.h"
+
 #include <optional>
 #include <string>
 
@@ -21,8 +23,9 @@ public:
     void show(const std::string &type); // opens the panel at `type` ("" keeps the page)
     bool isOpen() const { return open_; }
 
-    // Draws it while open; a walkthrough page to open in the browser ("physics.html"), if one was clicked.
-    std::optional<std::string> draw(const TypeCatalog &catalog);
+    // Draws it while open, opening as a tab in `centralNode` (beside the scenes); a walkthrough page to
+    // open in the browser ("physics.html"), if one was clicked.
+    std::optional<std::string> draw(const TypeCatalog &catalog, ImGuiID centralNode);
 
 private:
     void drawTree(const TypeCatalog &catalog, const std::string &type);

@@ -90,17 +90,13 @@ void DocsPanel::show(const std::string &type)
         page_ = type;
 }
 
-std::optional<std::string> DocsPanel::draw(const TypeCatalog &catalog)
+std::optional<std::string> DocsPanel::draw(const TypeCatalog &catalog, ImGuiID centralNode)
 {
     walkthrough_.reset();
     if (!open_)
         return std::nullopt;
-    const ImGuiViewport *vp = ImGui::GetMainViewport();
-    ImGui::SetNextWindowSize({std::min(ImGui::GetFontSize() * 60, vp->WorkSize.x * 0.9f),
-                              std::min(ImGui::GetFontSize() * 40, vp->WorkSize.y * 0.85f)},
-                             ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowPos({vp->WorkPos.x + vp->WorkSize.x * 0.5f, vp->WorkPos.y + vp->WorkSize.y * 0.5f},
-                            ImGuiCond_FirstUseEver, {0.5f, 0.5f});
+    // Each time it opens: a tab beside the scenes (dragged elsewhere, it stays there while open).
+    ImGui::SetNextWindowDockID(centralNode, ImGuiCond_Appearing);
     if (focus_)
     {
         ImGui::SetNextWindowFocus();

@@ -933,10 +933,17 @@ bool ImGui::CloseButton(ImGuiID id, const ImVec2& pos)
     RenderNavCursor(bb, id, ImGuiNavRenderCursorFlags_Compact);
     const ImU32 cross_col = GetColorU32(ImGuiCol_Text);
     const ImVec2 cross_center = bb.GetCenter();
-    const float cross_extent = g.FontSize * 0.5f * 0.7071f - 1.0f;
-    const float cross_thickness = 1.0f * (float)(int)g.Style._MainScale; // FIXME-DPI
-    window->DrawList->AddLine(cross_center + ImVec2(+cross_extent, +cross_extent), cross_center + ImVec2(-cross_extent, -cross_extent), cross_col, cross_thickness);
-    window->DrawList->AddLine(cross_center + ImVec2(+cross_extent, -cross_extent), cross_center + ImVec2(-cross_extent, +cross_extent), cross_col, cross_thickness);
+    // duality: a pixel cross (blocks of FontSize/7, four per arm pair), smaller and bolder than
+    // the stock thin line, like the editor's pixel icons. (third_party/imgui/README.md)
+    const float cross_px = ImMax(1.0f, ImFloor(g.FontSize / 7.0f));
+    const ImVec2 cross_origin = ImFloor(cross_center);
+    for (int i = -2; i < 2; i++)
+    {
+        const float y = cross_origin.y + i * cross_px;
+        const float x1 = cross_origin.x + i * cross_px, x2 = cross_origin.x + (-1 - i) * cross_px;
+        window->DrawList->AddRectFilled(ImVec2(x1, y), ImVec2(x1 + cross_px, y + cross_px), cross_col);
+        window->DrawList->AddRectFilled(ImVec2(x2, y), ImVec2(x2 + cross_px, y + cross_px), cross_col);
+    }
 
     return pressed;
 }

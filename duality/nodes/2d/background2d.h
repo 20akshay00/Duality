@@ -45,10 +45,9 @@ public:
     /// Back). On a screen whose plan has no such layer it isn't shown.
     /// @screenLayer
     const char *layer = "Front";
-    /// Whether the picture repeats beyond its edges (Godot's texture_repeat): what a line effect shifts or
-    /// tilts in from outside (a WaveEffect's edges, a PerspectiveEffect's distance) is more of the picture,
-    /// not nothing. Sizes that divide 512 repeat seamlessly. (Only with such an effect: a plain layer shows
-    /// one copy.)
+    /// Whether the picture repeats beyond its edges when a line effect (a WaveEffect, a PerspectiveEffect)
+    /// brings in what lies outside them; a plain layer shows one copy. Sizes that divide 512 repeat
+    /// seamlessly.
     bool repeat = false;
 
     Background2D() = default;

@@ -149,6 +149,13 @@ void EditorApp::applyScale()
 {
     const float scale = displayScale_ * settings_.uiScale();
     fonts_ = monitor_style::apply(scale);
+    // The editor's own: popups, dialogs and floating windows have a light edge (PopupBorderSize;
+    // a floating window pushes WindowBorderSize), so they stand off the panels behind them; and a
+    // panel stops shrinking at a usable width (docking's splitters keep to WindowMinSize).
+    ImGuiStyle &style = ImGui::GetStyle();
+    style.Colors[ImGuiCol_Border] = ImGui::ColorConvertU32ToFloat4(monitor_style::rgb(0x4a4655));
+    style.PopupBorderSize = std::max(1.0f, std::round(scale));
+    style.WindowMinSize = {std::round(200 * scale), std::round(64 * scale)};
     // The layout's sizes are pixels: made at another scale, start from the default one. Also
     // when the default layout changed (a panel added or renamed: LAYOUT_VERSION).
     if (std::abs(settings_.layoutScale() - scale) > 0.01f || settings_.layoutVersion() != LAYOUT_VERSION)
@@ -1339,7 +1346,7 @@ void EditorApp::openProblem(const BuildProblem &problem)
     codeEditor_.open(codeEditorCommand(), {{path, std::max(problem.line, 1)}});
 }
 
-// Play, play this scene and stop, then the target, in the middle of the menu bar.
+// Play, play this scene and stop, then the target, at the right end of the menu bar.
 void EditorApp::drawPlayButtons()
 {
     if (!project_.isOpen())
@@ -1353,13 +1360,21 @@ void EditorApp::drawPlayButtons()
     const float comboWidth = std::max(ImGui::CalcTextSize("PC host").x, ImGui::CalcTextSize("Emulator").x) + arrow +
                              style.FramePadding.x * 3;
     const float width = 3 * (s + style.ItemSpacing.x) + comboWidth;
-    ImGui::SetCursorPosX(std::round((ImGui::GetWindowWidth() - width) / 2));
+    // Inside the bar with a little room above and below, not down to the tabs under it.
+    const ImRect bar = ImGui::GetCurrentWindow()->MenuBarRect();
+    const float inset = std::round(3 * style.FontScaleDpi);
+    const float h = std::max(s, std::round(bar.GetHeight() - 2 * inset));
+    // Each placed at its own x on one line (in a menu bar, ImGui puts an item after the first back
+    // on the bar's own line).
+    const float y = std::round(bar.Min.y + (bar.GetHeight() - h) / 2);
+    float x = std::round(bar.Max.x - width - style.WindowPadding.x);
 
     auto button = [&](const char *id, const char *icon, const char *command, ImU32 colour) {
         const AppCommand *c = commands_.find(command);
         const bool enabled = c && c->isEnabled();
-        const ImVec2 at = ImGui::GetCursorScreenPos();
-        const float h = ImGui::GetFrameHeight();
+        const ImVec2 at = {x, y};
+        x += s + style.ItemSpacing.x;
+        ImGui::SetCursorScreenPos(at);
         ImGui::InvisibleButton(id, {s, h});
         const bool hovered = enabled && ImGui::IsItemHovered();
         if (ImGui::IsItemClicked() && enabled)
@@ -1368,7 +1383,6 @@ void EditorApp::drawPlayButtons()
         drawIcon(ImGui::GetWindowDrawList(), {at.x, std::round(at.y + (h - s) / 2)}, editorIcons().ui(icon), tint);
         if (c && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
             editor_tooltip::text("%s (%s)", c->label.c_str(), ImGui::GetKeyChordName(c->shortcut));
-        ImGui::SameLine();
     };
     const bool running = state == GameRunner::State::Running;
     button("##play", "play", "play.run", running ? monitor_style::TOP : monitor_style::MUTED);
@@ -1377,8 +1391,8 @@ void EditorApp::drawPlayButtons()
 
     // The target: its name and a small chevron; a click opens the choices.
     {
-        const ImVec2 at = ImGui::GetCursorScreenPos();
-        const float h = ImGui::GetFrameHeight();
+        const ImVec2 at = {x, y};
+        ImGui::SetCursorScreenPos(at);
         if (ImGui::InvisibleButton("##targetButton", {comboWidth, h}))
             ImGui::OpenPopup("##target");
         const bool hovered = ImGui::IsItemHovered();
@@ -1386,15 +1400,15 @@ void EditorApp::drawPlayButtons()
         if (hovered || ImGui::IsPopupOpen("##target"))
             draw->AddRectFilled(at, {at.x + comboWidth, at.y + h}, ImGui::GetColorU32(ImGuiCol_HeaderHovered),
                                 style.FrameRounding);
-        draw->AddText({at.x + style.FramePadding.x, at.y + style.FramePadding.y}, ImGui::GetColorU32(ImGuiCol_Text),
-                      targetName);
+        draw->AddText({at.x + style.FramePadding.x, std::round(at.y + (h - ImGui::GetFontSize()) / 2)},
+                      ImGui::GetColorU32(ImGuiCol_Text), targetName);
         // A chevron: two strokes, centred on the text's middle.
         const float cx = at.x + comboWidth - style.FramePadding.x - arrow / 2, cy = at.y + h / 2;
         const ImU32 ink = hovered ? monitor_style::BOTTOM : monitor_style::MUTED;
         const float t = std::max(1.0f, std::round(ImGui::GetStyle().FontScaleDpi * 1.5f));
         draw->AddLine({cx - arrow / 2, cy - arrow / 4}, {cx, cy + arrow / 4}, ink, t);
         draw->AddLine({cx, cy + arrow / 4}, {cx + arrow / 2, cy - arrow / 4}, ink, t);
-        ImGui::SetNextWindowPos({at.x, at.y + h});
+        ImGui::SetNextWindowPos({at.x + comboWidth, at.y + h}, ImGuiCond_Always, {1, 0}); // right-aligned: on screen
     }
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
         editor_tooltip::text("Where Play runs the game.\nEmulator: %s", emulatorPath().c_str());
@@ -1515,6 +1529,10 @@ void EditorApp::frame()
         resetLayout_ = false;
     }
     drawMenus();
+    // A gap between the menu bar and the panels' tabs: the menu bar took its height from the
+    // viewport's work area (for the next frame); this takes a little more.
+    static_cast<ImGuiViewportP *>(ImGui::GetMainViewport())->BuildWorkInsetMin.y +=
+        std::round(6 * ImGui::GetStyle().FontScaleDpi);
     ImGui::DockSpaceOverViewport(dockspace, ImGui::GetMainViewport());
     const ImGuiDockNode *central = ImGui::DockBuilderGetCentralNode(dockspace);
 
@@ -1559,7 +1577,7 @@ void EditorApp::frame()
         inspectFile_ = true;
     outputPanel_.draw(log_);
     drawProblems();
-    if (std::optional<std::string> page = docsPanel_.draw(assets_.catalog()))
+    if (std::optional<std::string> page = docsPanel_.draw(assets_.catalog(), central ? central->ID : dockspace))
         openExternally(engineFolder_ + "/docs/" + *page);
     if (project_.isOpen())
     {
@@ -1720,15 +1738,6 @@ void EditorApp::drawMenus()
         ImGui::EndMenu();
     }
     drawPlayButtons();
-    // The project's name on the right of the bar.
-    if (project_.isOpen())
-    {
-        const std::string name = project_.settings().title;
-        const ImGuiStyle &style = ImGui::GetStyle();
-        ImGui::SameLine(ImGui::GetWindowWidth() - ImGui::CalcTextSize(name.c_str()).x - style.WindowPadding.x -
-                        style.ItemSpacing.x);
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED), "%s", name.c_str());
-    }
     ImGui::EndMainMenuBar();
 }
 

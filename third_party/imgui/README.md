@@ -14,5 +14,6 @@ Immediate-mode GUI library by Omar Cornut and contributors, https://github.com/o
   editor (docs/editor-plan.md, section 7). PC only, never in a ROM. Compiled by `duality.mk`
   with its own flags (no UBSan, no warnings), like other vendored code.
 
-Unmodified. To update, replace these files with a newer docking release's and update the
-version, commit and hash above.
+Modified in one place, marked `duality:`: `ImGui::CloseButton` (imgui_widgets.cpp) draws its
+cross as pixel blocks, to match the editor's pixel icons. To update, replace these files with a
+newer docking release's, redo that change, and update the version, commit and hash above.

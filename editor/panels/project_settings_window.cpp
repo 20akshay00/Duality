@@ -113,7 +113,10 @@ bool ProjectSettingsWindow::draw(const std::vector<std::string> &sceneNames,
     ImGui::SetNextWindowPos({vp->WorkPos.x + vp->WorkSize.x * 0.5f, vp->WorkPos.y + vp->WorkSize.y * 0.5f},
                             ImGuiCond_FirstUseEver, {0.5f, 0.5f});
     bool saved = false;
-    if (ImGui::Begin("Project Settings", &open_, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoDocking))
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, ImGui::GetStyle().PopupBorderSize); // floating: an edge
+    const bool shown = ImGui::Begin("Project Settings", &open_, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoDocking);
+    ImGui::PopStyleVar();
+    if (shown)
     {
         if (ImGui::BeginTabBar("##tabs"))
         {

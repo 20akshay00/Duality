@@ -24,8 +24,8 @@
 #include "duality/nodes/2d/sprite2d.h" // Screens
 #include "duality/platform/display_state.h"
 
-/// A line effect on the raw display registers: every register the line table holds, as the hardware takes
-/// them. The last word for inventive uses the other line effects don't cover.
+/// A line effect that sets the display registers directly, line by line, for what the other line
+/// effects don't cover.
 ///
 /// Make your own by deriving from it and overriding line().
 class RawLineEffect : public Node2D

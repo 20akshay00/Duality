@@ -13,7 +13,7 @@
 /// A named point: a spawn point, a path's corner, where a shot leaves a gun. It draws nothing in the
 /// game; code finds it by name.
 ///
-/// The map converter makes one for each Tiled object without a class.
+/// A map's Tiled objects without a class become Marker2Ds.
 class Marker2D : public Node2D
 {
     DL_NODE(Marker2D, Node2D)

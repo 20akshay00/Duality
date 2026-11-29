@@ -23,7 +23,7 @@ DL_ENUM(Screens,
 
 /// An image: a frame of a texture, centred on the node.
 ///
-/// Drawn by the hardware's sprites (128 per screen). Its texture's frames are uploaded to the sprite
+/// At most 128 sprites show per screen. Its texture's frames are uploaded to the sprite
 /// memory of each screen in `screens` while the sprite is in the tree. A rotated or scaled sprite takes
 /// one of 32 rotation matrices per screen.
 class Sprite2D : public Node2D

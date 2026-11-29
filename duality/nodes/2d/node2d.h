@@ -43,23 +43,23 @@ public:
     /// binary radians: 32768 is a full turn). Children turn with it.
     int rotation = 0;  // binary radians: 32768 = full turn, clockwise on screen
     /// How much the node is stretched along its own x and y (1: as is; negative: flipped). Children are
-    /// scaled with it. A sprite at a scale other than 1 uses one of the 32 hardware rotation matrices.
+    /// scaled with it. A sprite at a scale other than 1 takes one of a screen's 32 rotation matrices.
     Vector2 scale{1, 1};  // negative = flipped
     /// Whether the node and its children are drawn. Hidden nodes still run process() and still collide.
     bool visible = true;
     /// A tint and an opacity for the node and its children: their colours are multiplied by it (white:
-    /// as drawn), and its alpha makes them see-through (255 opaque, 0 invisible). Like Godot's.
+    /// as drawn), and its alpha makes them see-through (255 opaque, 0 invisible).
     ///
     /// A tinted sprite or layer gets its own copy of its palette (16 per kind per screen; past that it's
-    /// drawn untinted and the resource monitor counts it). See-through sprites at different levels are
-    /// drawn as bitmap sprites; layers share one level per screen (the frontmost's).
+    /// drawn untinted). See-through sprites take more sprite memory; layers share one opacity per screen
+    /// (the frontmost's).
     Color modulate = Color::white();
     /// Like modulate, but for this node only: its children don't inherit it.
     Color selfModulate = Color::white();
     /// Pixelates the node and its children into blocks of this many pixels a side (1: off).
     ///
-    /// The hardware has one block size per screen for sprites and one for layers: the largest asked for
-    /// wins. Labels share one layer: they pixelate only if every label on the screen asks to.
+    /// Each screen has one block size for sprites and one for layers: the largest asked for wins.
+    /// Labels share one layer: they pixelate only if every label on the screen asks to.
     /// @range 1 16
     int mosaic = 1;
     /// Draw order: higher is in front. Added to the parent's z when zAsRelative.

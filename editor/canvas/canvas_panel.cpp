@@ -1,4 +1,4 @@
-#include "editor/app/editor_checkbox.h"
+#include "editor/app/editor_icons.h"
 #include "editor/app/editor_tooltip.h"
 #include "editor/app/pixel_sampling.h"
 #include "editor/canvas/canvas_panel.h"
@@ -85,6 +85,26 @@ const char *const LAYOUT_NAMES[] = {"Both screens", "Top screen", "Bottom screen
 int layoutIndex(const SceneSettings &s)
 {
     return s.layout == SceneLayout::Dual ? 0 : s.screen == Screen::Top ? 1 : 2;
+}
+
+// A square button with a UI icon (editor/icons/ui), lit while `on`; flat until hovered.
+bool iconToggle(const char *id, const char *icon, bool on, const char *tip)
+{
+    const ImGuiStyle &style = ImGui::GetStyle();
+    const float h = ImGui::GetFrameHeight(), s = iconSize();
+    const float w = std::max(h, s + 2 * style.FramePadding.y);
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const bool clicked = ImGui::InvisibleButton(id, {w, h});
+    const bool hovered = ImGui::IsItemHovered();
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    if (on || hovered)
+        draw->AddRectFilled(at, {at.x + w, at.y + h},
+                            ImGui::GetColorU32(on ? ImGuiCol_ButtonActive : ImGuiCol_ButtonHovered), style.FrameRounding);
+    const ImU32 tint = on ? ImGui::GetColorU32(ImGuiCol_Text) : hovered ? monitor_style::BOTTOM : monitor_style::MUTED;
+    drawIcon(draw, {std::round(at.x + (w - s) / 2), std::round(at.y + (h - s) / 2)}, editorIcons().ui(icon), tint);
+    if (tip && hovered)
+        editor_tooltip::text("%s", tip);
+    return clicked;
 }
 
 void toggleButton(const char *label, bool on, const char *tip, bool &clicked)
@@ -192,8 +212,8 @@ void CanvasPanel::dropAsset(DocumentView &dv, SceneDocument &doc, PreviewScene &
 
 void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const CanvasAlongside &alongside)
 {
-    // Three groups: the tools on the left, the views in the middle, snapping and the
-    // selected node's path on the right. Each group's width is measured first.
+    // Three groups: the tools on the left (icons), the views in the middle, snapping on the right.
+    // Each group's width is measured first.
     const ImGuiStyle &style = ImGui::GetStyle();
     const float startX = ImGui::GetCursorPosX(), avail = ImGui::GetContentRegionAvail().x;
     auto buttonWidth = [&](const char *label) { return ImGui::CalcTextSize(label).x + style.FramePadding.x * 2; };
@@ -201,21 +221,20 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const Canvas
 
     static const struct
     {
-        const char *label, *tip;
+        const char *id, *icon, *tip;
         CanvasTool tool;
-    } TOOLS[] = {{"Select",
+    } TOOLS[] = {{"##select", "tool_select",
                   "Select (Q): click to select, drag to move. Shift+click: add or remove; drag on empty space: a box; "
                   "Alt+click: the next thing under the cursor (what's covered)",
                   CanvasTool::Select},
-                 {"Move", "Move (W): drag the arrows", CanvasTool::Move},
-                 {"Rotate", "Rotate (E): drag the ring; Shift: 15 degree steps", CanvasTool::Rotate},
-                 {"Scale", "Scale (R): drag the squares", CanvasTool::Scale}};
+                 {"##move", "tool_move", "Move (W): drag the arrows", CanvasTool::Move},
+                 {"##rotate", "tool_rotate", "Rotate (E): drag the ring; Shift: 15 degree steps", CanvasTool::Rotate},
+                 {"##scale", "tool_scale", "Scale (R): drag the squares", CanvasTool::Scale}};
     for (const auto &t : TOOLS)
     {
         if (&t != &TOOLS[0])
             ImGui::SameLine(0, 2);
-        toggleButton(t.label, tool_.tool == t.tool, t.tip, clicked);
-        if (clicked)
+        if (iconToggle(t.id, t.icon, tool_.tool == t.tool, t.tip))
             tool_.tool = t.tool;
     }
     ImGui::SameLine(0, 0);
@@ -243,26 +262,14 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const Canvas
     ImGui::SameLine(0, 0);
     const float viewsEnd = ImGui::GetCursorPosX();
 
-    // The rest, against the right edge: the selected node's path, Snap, the grid.
-    const std::string selected = doc.selected >= 0 ? doc.selectedPath() : "";
-    const std::string path = doc.selected < 0 ? "" : selected.empty() ? doc.nodeName(0) : selected;
+    // Snapping, against the right edge: the toggle and the grid's size.
     const float gridWidth = ImGui::GetFontSize() * 5;
-    const float snapWidth = ImGui::GetFrameHeight() + style.ItemInnerSpacing.x + ImGui::CalcTextSize("Snap").x;
-    const float pathWidth = path.empty() ? 0 : ImGui::CalcTextSize(path.c_str()).x + 16;
-    const float restX = std::max(startX + avail - (pathWidth + snapWidth + TOOLBAR_GAP + gridWidth), viewsEnd + 16);
+    const float snapWidth = std::max(ImGui::GetFrameHeight(), iconSize() + 2 * style.FramePadding.y);
+    const float restX = std::max(startX + avail - (snapWidth + TOOLBAR_GAP + gridWidth), viewsEnd + 16);
     ImGui::SetCursorPosX(restX);
-    if (!path.empty())
-    {
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED), "%s", path.c_str());
-        if (!doc.selectedInner.empty() && ImGui::IsItemHovered())
-            editor_tooltip::text("Inside the instance '%s': changes are saved as overrides on it",
-                                 doc.nodeName(doc.selected).c_str());
-        ImGui::SameLine(0, 16);
-    }
-    editor_checkbox::draw("Snap", &snap_);
-    if (ImGui::IsItemHovered())
-        editor_tooltip::text("Move to the grid (Ctrl while dragging: the opposite). Always to whole pixels.");
+    if (iconToggle("##snap", "snap", snap_,
+                   "Snap: move to the grid (Ctrl while dragging: the opposite). Always to whole pixels."))
+        snap_ = !snap_;
     ImGui::SameLine(0, TOOLBAR_GAP);
     ImGui::SetNextItemWidth(gridWidth);
     if (ImGui::InputInt("##grid", &grid_, 1, 8))

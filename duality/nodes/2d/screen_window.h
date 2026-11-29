@@ -58,10 +58,10 @@ public:
     /// Inside it, the Labels (text) show.
     /// @group Inside
     bool insideLabels = true;
-    /// Inside it, the front image layer (BG2) shows.
+    /// Inside it, the front image layer shows.
     /// @group Inside
     bool insideFront = true;
-    /// Inside it, the back image layer (BG3) shows.
+    /// Inside it, the back image layer shows.
     /// @group Inside
     bool insideBack = true;
     /// Inside it, the sprites show.

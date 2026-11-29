@@ -105,6 +105,40 @@ TEST(screen_windows_take_the_hardware_windows_in_tree_order)
     CHECK(scene.display[Engine::Sub].windows.enabled[0]);
 }
 
+TEST(an_ellipse_past_the_right_edge_leaves_no_stray_line)
+{
+    // The DS's window edges are a latch (set at x == X1, cleared at x == X2, kept between lines):
+    // played over the frame twice, no line may be lit left of its own span.
+    Scene scene;
+    ScreenWindow light;
+    light.shape = WindowShape::Ellipse;
+    light.position = {248, 96};
+    light.size = {120, 88};
+    scene.root.addChild(light);
+    scene.frame();
+    const LineTable &table = *scene.top().lines;
+    bool inside = false;
+    int stray = 0, toTheEdge = 0;
+    for (int pass = 0; pass < 2; pass++)
+        for (int y = 0; y < 192; y++)
+        {
+            const uint16_t span = table.lines[y].window0;
+            const int x1 = span >> 8, x2 = span & 0xFF;
+            toTheEdge += span != 0 && x2 == 0;
+            for (int x = 0; x < 256; x++)
+            {
+                if (x == x2)
+                    inside = false;
+                else if (x == x1)
+                    inside = true;
+                if (pass == 1 && inside && (span == 0 || x < x1))
+                    stray++;
+            }
+        }
+    CHECK(toTheEdge > 0); // most of its lines still reach the edge
+    CHECK(stray == 0);
+}
+
 TEST(sprites_drawn_as_windows_are_marked_for_the_object_window)
 {
     Scene scene;

@@ -269,6 +269,7 @@ private:
     DL_HOT void runLayerEffects(int screen, LineTable &table, const ScreenEffects &e);
     DL_HOT void runScreenEffects(int screen, LineTable &table, const ScreenEffects &e);
     static uint16_t windowSpan(const PlacedWindow &window, int y);
+    static uint16_t latchSafeSpan(uint16_t span, uint16_t nextLine);
     int spriteAlpha_[ENGINE_COUNT] = {-1, -1};         // the frontmost translucent sprite's opacity; -1: none
     int spriteMosaic_[ENGINE_COUNT] = {1, 1};          // the largest mosaic of the sprites drawn
     void setAlpha(Engine engine, ScreenEffects &effects); // the screen's alpha level and translucent layers

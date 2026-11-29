@@ -41,7 +41,7 @@ DL_ENUM(Align,
 
 /// A line of text on a screen, in front of everything.
 ///
-/// Drawn into the text layer (BG1), which doesn't scroll: the position is where it shows on the screens
+/// Drawn on the text layer, which doesn't scroll: the position is where it shows on the screens
 /// (y 0 to 192 the top screen, 256 to 448 the bottom one). The position is the top of the line.
 /// Rotation and scale are ignored. Keep labels an 8x8 cell apart: where two share a cell, the later one
 /// wins it.

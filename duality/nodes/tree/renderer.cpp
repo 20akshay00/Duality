@@ -130,8 +130,14 @@ void Renderer::buildLineTables(DisplayState &out)
         }
         for (int k = 0; k < 2; k++)
             if (placed[k].used)
+            {
+                uint16_t spans[192];
                 for (int y = 0; y < 192; y++)
-                    (k == 0 ? table.lines[y].window0 : table.lines[y].window1) = windowSpan(placed[k], y);
+                    spans[y] = windowSpan(placed[k], y);
+                for (int y = 0; y < 192; y++) // (the last line's latch carries into the next frame's first)
+                    (k == 0 ? table.lines[y].window0 : table.lines[y].window1) =
+                        latchSafeSpan(spans[y], spans[y < 191 ? y + 1 : 0]);
+            }
         // The effects: the layers', the screens', the raw ones; each kind in tree order.
         table.hasBackdrop = false;
         runLayerEffects(s, table, e);
@@ -484,6 +490,21 @@ uint16_t Renderer::windowSpan(const PlacedWindow &p, int y)
     if (x0 == 0 && x1 == 256)
         x1 = 255;
     return maskSpan(x0, x1);
+}
+
+// The DS's window edges are a latch: inside from x == X1 until x == X2, not reset between lines.
+// A span to the right edge (X2 = 0: 256) leaves it set into the next line, which is then also lit
+// from x 0 to its own X2 (a stray line across the screen, where an ellipse narrows away from the
+// edge) unless that line clears it at x 0 (X2 = 0: empty, or to the edge too) or starts there
+// (X1 = 0). Only then does the span end at 255 instead: that line is one pixel short.
+uint16_t Renderer::latchSafeSpan(uint16_t span, uint16_t nextLine)
+{
+    if (span == 0 || (span & 0xFF) != 0)
+        return span; // nothing, or it ends before the edge: the latch is clear after it
+    if ((nextLine & 0xFF) == 0 || (nextLine >> 8) == 0)
+        return span;
+    const int x1 = span >> 8;
+    return x1 < 255 ? uint16_t((x1 << 8) | 255) : 0;
 }
 
 void Renderer::finishScreen(Engine screen, const ScreenLayout &layout, DisplayState &out)
