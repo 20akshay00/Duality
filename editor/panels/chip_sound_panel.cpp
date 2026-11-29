@@ -41,7 +41,33 @@ void ChipSoundPanel::load(const std::string &absolutePath)
     error_.clear();
     if (!readChipSound(absolutePath, settings_, errors))
         error_ = errors.empty() ? "it can't be read" : errors[0];
+    saved_ = settings_;
+    undo_.clear();
+    redo_.clear();
     playError_.clear();
+}
+
+void ChipSoundPanel::write()
+{
+    {
+        std::ofstream out(diskPath(path_), std::ios::binary | std::ios::trunc);
+        out << writeChipSound(settings_);
+    }
+    std::error_code ec;
+    loadedTime_ = fs::last_write_time(diskPath(path_), ec);
+    saved_ = settings_;
+}
+
+void ChipSoundPanel::step(std::vector<ChipSoundSettings> &from, std::vector<ChipSoundSettings> &to, AssetAudio &audio)
+{
+    if (from.empty())
+        return;
+    to.push_back(saved_);
+    settings_ = from.back();
+    from.pop_back();
+    write();
+    if (playOnChange_)
+        play(audio);
 }
 
 void ChipSoundPanel::play(AssetAudio &audio)
@@ -51,12 +77,12 @@ void ChipSoundPanel::play(AssetAudio &audio)
 
 void ChipSoundPanel::changed(AssetAudio &audio)
 {
-    {
-        std::ofstream out(diskPath(path_), std::ios::binary | std::ios::trunc);
-        out << writeChipSound(settings_);
-    }
-    std::error_code ec;
-    loadedTime_ = fs::last_write_time(diskPath(path_), ec);
+    constexpr size_t HISTORY = 200;
+    undo_.push_back(saved_);
+    if (undo_.size() > HISTORY)
+        undo_.erase(undo_.begin());
+    redo_.clear();
+    write();
     if (playOnChange_)
         play(audio);
 }
@@ -85,6 +111,22 @@ void ChipSoundPanel::draw(const std::string &absolutePath, AssetAudio &audio)
         else
             play(audio);
     }
+    ImGui::SameLine();
+    ImGui::BeginDisabled(undo_.empty());
+    if (ImGui::Button("Undo"))
+        step(undo_, redo_, audio);
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(redo_.empty());
+    if (ImGui::Button("Redo"))
+        step(redo_, undo_, audio);
+    ImGui::EndDisabled();
+    // While the Inspector has the focus, these keys are this sound's (focused routes win over the
+    // editor's global scene undo).
+    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z))
+        step(undo_, redo_, audio);
+    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z) || ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Y))
+        step(redo_, undo_, audio);
     ImGui::SameLine();
     editor_checkbox::draw("Play each change", &playOnChange_);
     if (!playError_.empty())

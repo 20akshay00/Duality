@@ -4,6 +4,9 @@
 // is written to the file at once and played, as the DS plays it (the engine's own stepping into
 // an emulated channel: duality/tools/chip_sound_file.h's renderChipSound). The file is the
 // truth: changed outside, it's read again.
+//
+// Undo / Redo (the buttons, or Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y while the Inspector has the focus,
+// ahead of the scene's undo): every change since the file was selected, to experiment freely.
 
 #pragma once
 
@@ -11,6 +14,7 @@
 
 #include <filesystem>
 #include <string>
+#include <vector>
 
 class AssetAudio;
 
@@ -23,10 +27,14 @@ private:
     void load(const std::string &absolutePath);
     void changed(AssetAudio &audio); // write the file, play it
     void play(AssetAudio &audio);
+    void write();                                    // settings_ into the file
+    void step(std::vector<ChipSoundSettings> &from, std::vector<ChipSoundSettings> &to, AssetAudio &audio); // undo / redo
 
     std::string path_;
     std::filesystem::file_time_type loadedTime_{};
     ChipSoundSettings settings_;
+    ChipSoundSettings saved_;                        // as in the file (settings_ moves while a slider drags)
+    std::vector<ChipSoundSettings> undo_, redo_;     // earlier and undone states of this file
     std::string error_;          // the file couldn't be read: shown, nothing editable
     std::string playError_;
     bool playOnChange_ = true;
