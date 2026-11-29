@@ -210,6 +210,16 @@ for (int i = 0; i < bytes / 2; i++)
     summary: "A variable defined in a header with `inline` exists once in the whole program, even though every .cpp that includes the header sees the definition. Combined with constexpr: a table computed by the compiler and stored once in ROM.",
     code: `inline constexpr SinTable SIN_TABLE = makeSinTable();   // built at compile time`,
     where: ["duality/core/math/trig.h"] },
+  { name: "Constants of a class's own type (Vector3::UP)", since: "C++17", cat: "Compile time",
+    summary: "A class can't define a constexpr constant of its own type inside its braces: the type is still incomplete there, so the compiler doesn't yet know its size or constructor. The way round: declare the member `static const` inside the class, then define it after the closing brace as `inline constexpr`. Users write `Vector3::UP` as in Godot, and it is still a compile-time constant (usable in static_assert). `inline` gives one definition across every file that includes the header.",
+    julia: "Like a const defined right after a struct, `const UP = Vector3(0, 1, 0)`, but reached through the type's own name.",
+    code: `struct Vector3 {
+    fx12 x, y, z;
+    static const Vector3 UP, FORWARD;            // declared: Vector3 is incomplete here
+};
+inline constexpr Vector3 Vector3::UP{0, 1, 0};   // defined: now it is complete
+inline constexpr Vector3 Vector3::FORWARD{0, 0, -1};`,
+    where: ["duality/core/math/vector3.h"] },
   { name: "inline variables in a script header", since: "C++17", cat: "Compile time",
     summary: "A script is one header, so a global it needs (a procedural texture, a counter that outlives scenes) is defined there with `inline`: one object, however many files include the header, initialised once. Without inline, two files including the header would each define it and the link would fail with 'multiple definition'. Functions defined in a header, and methods written inside the class, are inline the same way (one copy kept by the linker); it doesn't force the compiler to paste the code at each call.",
     julia: "Like a const global in a module: loading the module twice doesn't make a second one.",

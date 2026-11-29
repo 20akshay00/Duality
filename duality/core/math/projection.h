@@ -1,0 +1,142 @@
+// A 4x4 matrix of fx12 (Godot's Projection), stored as four columns: the camera's projection, which
+// maps a point in the camera's space (the camera at the origin looking down -z) to clip space
+// (x, y, z, w). The geometry engine keeps what lies within -w..w on all three axes and divides by w:
+// x and y then run -1..1 across the screen, z -1..1 from the near plane to the far one (OpenGL's
+// convention, which the DS shares).
+//
+// Precision: z/w in fx12 crowds the far half of the depth range into few steps, as on the hardware
+// (libnds builds the same matrices in 20.12). Keep near as large and far as small as the scene allows.
+
+#pragma once
+
+#include "duality/core/assert.h"
+#include "duality/core/math/fixed.h"
+#include "duality/core/math/frustum.h"
+#include "duality/core/math/gx_matrix.h"
+#include "duality/core/math/transform3d.h"
+#include "duality/core/math/trig.h"
+#include "duality/core/math/vector3.h"
+#include "duality/core/math/vector4.h"
+
+#include <cstdint>
+
+struct Projection
+{
+    Vector4 x{1, 0, 0, 0}, y{0, 1, 0, 0}, z{0, 0, 1, 0}, w{0, 0, 0, 1}; // the identity
+
+    // --- Construction (Godot's create_*) ---------------------------------------
+    // (zNear / zFar, not near / far: windows.h defines those as macros.)
+
+    // A perspective camera: fovY is the full vertical angle in binary radians (70 degrees = 6372),
+    // aspect = width / height (4/3 on the DS), zNear and zFar the distances (positive) between which
+    // things are drawn.
+    static constexpr Projection createPerspective(int fovY, fx12 aspect, fx12 zNear, fx12 zFar)
+    {
+        DL_ASSERT(zNear > 0 && zFar > zNear, "Projection::createPerspective: need 0 < zNear < zFar");
+        const fx12 cotangent = cosFx(fovY / 2) / sinFx(fovY / 2);
+        const fx12 depth = zFar - zNear;
+        Projection p;
+        p.x = {cotangent / aspect, 0, 0, 0};
+        p.y = {0, cotangent, 0, 0};
+        p.z = {0, 0, -(zFar + zNear) / depth, -1};
+        p.w = {0, 0, -(zNear * zFar * 2) / depth, 0};
+        return p;
+    }
+
+    // An orthogonal camera: the box left..right, bottom..top (camera space), zNear..zFar in front.
+    static constexpr Projection createOrthogonal(fx12 left, fx12 right, fx12 bottom, fx12 top, fx12 zNear,
+                                                 fx12 zFar)
+    {
+        DL_ASSERT(right != left && top != bottom && zFar != zNear, "Projection::createOrthogonal: an empty box");
+        Projection p;
+        p.x = {fx12(2) / (right - left), 0, 0, 0};
+        p.y = {0, fx12(2) / (top - bottom), 0, 0};
+        p.z = {0, 0, fx12(-2) / (zFar - zNear), 0};
+        p.w = {-(right + left) / (right - left), -(top + bottom) / (top - bottom), -(zFar + zNear) / (zFar - zNear), 1};
+        return p;
+    }
+
+    // An orthogonal camera `size` units tall, centred, aspect = width / height.
+    static constexpr Projection createOrthogonalAspect(fx12 size, fx12 aspect, fx12 zNear, fx12 zFar)
+    {
+        const fx12 halfHeight = size / 2, halfWidth = size * aspect / 2;
+        return createOrthogonal(-halfWidth, halfWidth, -halfHeight, halfHeight, zNear, zFar);
+    }
+
+    // The transform as a 4x4 matrix (bottom row 0 0 0 1).
+    static constexpr Projection fromTransform3D(const Transform3D &t)
+    {
+        return {{t.basis.x.x, t.basis.x.y, t.basis.x.z, 0},
+                {t.basis.y.x, t.basis.y.y, t.basis.y.z, 0},
+                {t.basis.z.x, t.basis.z.y, t.basis.z.z, 0},
+                {t.origin.x, t.origin.y, t.origin.z, 1}};
+    }
+
+    constexpr bool operator==(const Projection &) const = default;
+
+    // --- Products ---------------------------------------------------------------
+
+    // Row i: component i of each column.
+    constexpr Vector4 row(int i) const
+    {
+        switch (i)
+        {
+        case 0: return {x.x, y.x, z.x, w.x};
+        case 1: return {x.y, y.y, z.y, w.y};
+        case 2: return {x.z, y.z, z.z, w.z};
+        default: return {x.w, y.w, z.w, w.w};
+        }
+    }
+
+    constexpr Vector4 operator*(Vector4 v) const
+    {
+        return {shifted(row(0).rawDot(v)), shifted(row(1).rawDot(v)), shifted(row(2).rawDot(v)), shifted(row(3).rawDot(v))};
+    }
+
+    // (A B) v = A (B v). projection * Projection::fromTransform3D(view) is the clip matrix.
+    constexpr Projection operator*(const Projection &b) const { return {*this * b.x, *this * b.y, *this * b.z, *this * b.w}; }
+
+    // A point through the projection and the divide by w: x, y, z in -1..1 when in view (Godot's
+    // xform of a Vector3). Panics on w = 0 (a point in the camera's own plane).
+    constexpr Vector3 projectPoint(Vector3 p) const
+    {
+        const Vector4 clip = *this * Vector4{p.x, p.y, p.z, 1};
+        DL_ASSERT(clip.w != 0, "Projection::projectPoint: the point lies in the camera's plane (w = 0)");
+        return {clip.x / clip.w, clip.y / clip.w, clip.z / clip.w};
+    }
+
+    // --- The view volume -----------------------------------------------------------
+
+    // The six planes of what the camera sees, in the space `cameraTransform` maps into (pass the
+    // camera's global transform for world-space planes). Normals point out. Method (Gribb and
+    // Hartmann): a point is inside the left plane when x >= -w, i.e. (row 3 + row 0) . (p, 1) >= 0;
+    // likewise for each side.
+    constexpr Frustum getProjectionPlanes(const Transform3D &cameraTransform) const
+    {
+        const Vector4 r0 = row(0), r1 = row(1), r2 = row(2), r3 = row(3);
+        Frustum f;
+        f.planes[Frustum::NEAR_SIDE] = cameraTransform * planeOutside(r3 + r2);
+        f.planes[Frustum::FAR_SIDE] = cameraTransform * planeOutside(r3 - r2);
+        f.planes[Frustum::LEFT_SIDE] = cameraTransform * planeOutside(r3 + r0);
+        f.planes[Frustum::TOP_SIDE] = cameraTransform * planeOutside(r3 - r1);
+        f.planes[Frustum::RIGHT_SIDE] = cameraTransform * planeOutside(r3 - r0);
+        f.planes[Frustum::BOTTOM_SIDE] = cameraTransform * planeOutside(r3 + r1);
+        return f;
+    }
+
+    // --- To the hardware ------------------------------------------------------------
+
+    // The 16 words of MTX_LOAD_4x4 (gx_matrix.h): the columns x, y, z, w in order.
+    constexpr GxMatrix4x4 toGx() const
+    {
+        return {{x.x.raw(), x.y.raw(), x.z.raw(), x.w.raw(), y.x.raw(), y.y.raw(), y.z.raw(), y.w.raw(),
+                 z.x.raw(), z.y.raw(), z.z.raw(), z.w.raw(), w.x.raw(), w.y.raw(), w.z.raw(), w.w.raw()}};
+    }
+
+private:
+    static constexpr fx12 shifted(int64_t raw24) { return fx12::fromProductSum(raw24); }
+
+    // Coefficients (a, b, c, e) with a x + b y + c z + e >= 0 inside, as a plane whose normal points
+    // out: normal = -(a, b, c), d = e (so normal . p > d exactly when outside), normalized.
+    static constexpr Plane planeOutside(Vector4 inside) { return Plane{-inside.xyz(), inside.w}.normalized(); }
+};

@@ -2325,6 +2325,21 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
 - **The echo** needs an A-D bank in LCDC, which no 3D recipe has spare: off whenever 3D is on; 3D motion blur returns
   as a capture trick (3D-16). **DMA channels** are all taken today (0, 1 line tables, 2 backdrop, 3 copies): 3D-4
   picks the geometry FIFO's (channel 3 between VBlank copies is the likely one); R7 takes the sub line table's.
+- **Built (3D-2, 2026-11-29): the 3D maths** in `core/math/`, all `fx12`, `constexpr`, Godot's names (camelCase):
+  `Vector3` (named directions `UP`, `FORWARD` = -z, ...), `Vector4`, `EulerAngles` (ints, binary radians, order YXZ),
+  `Basis` (stored as columns x, y, z), `Quaternion`, `Transform3D`, `Projection` (columns of `Vector4`; perspective
+  takes the vertical fov in binary radians; OpenGL's clip space, which the DS shares), `Plane`, `AABB`, `Frustum`
+  (six outward planes, Godot's order; `isBoxOutside` is conservative), `GxMatrix4x3` / `GxMatrix4x4` (`toGx()`: the
+  raw words of `MTX_LOAD_4x3` / `4x4`). **The hardware multiplies row vectors**, so its matrix is ours transposed:
+  its rows are our columns, sent in order with no reordering. **Products sum in 64 bits and round once**
+  (`Fixed::fromProductSum`), where the hardware truncates: no downward drift on the CPU; the PC's model of the geometry
+  engine (3D-5) truncates like the hardware. Precision: about 0.1 % for a rotation (1/4096 per unit component), so nodes
+  rebuild their basis from position, rotation and scale rather than accumulate turns, and drawing is
+  **camera-relative**: R^-1 (p - c), the subtraction first (exact), so the error scales with the distance from the
+  camera, not from the world origin (3D-7). `Basis::inverse` works at 2^24
+  with the divider's 64/64 mode (`hw::div64by64`), accurate down to scales of 0.1, entries up to about 180. Inverse
+  trig: `atan2Fx` (compile-time table, within one binary radian), `asinFx`, `acosFx`; `sqrtFx`. Tests: exact cases
+  in `core/tests.cpp`, sweeps in `tests/core/test_math3d.cpp`.
 
 ## Rules that keep a 3DS port possible
 

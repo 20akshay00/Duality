@@ -72,6 +72,17 @@ constexpr int32_t div32(int32_t num, int32_t den)
     return num / den;
 }
 
+// 64-bit / 64-bit signed division, truncating toward zero (the divider's 64/64 mode). For the rare
+// sums too big for div64's 32-bit denominator, such as a 3D matrix inverse.
+constexpr int64_t div64by64(int64_t num, int64_t den)
+{
+#if defined(__NDS__)
+    if (!std::is_constant_evaluated())
+        return ::div64_64(num, den);
+#endif
+    return num / den;
+}
+
 // floor(sqrt(n)) for a 64-bit n.
 constexpr uint32_t sqrt64(uint64_t n)
 {

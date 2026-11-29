@@ -88,6 +88,12 @@ button.on { border-color: var(--accent); color: var(--accent); font-weight: 600;
 /* calculator */
 .calc { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
 .calc output { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.maths-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 10px 0; align-items: start; }
+.maths-grid canvas { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; max-width: 100%; }
+.mtx { border-collapse: collapse; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; width: auto; }
+.mtx td { padding: 2px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+.mtx td.lab { color: var(--muted); text-align: left; font-family: system-ui, sans-serif; }
+.ax-x { color: var(--warn); } .ax-y { color: var(--ok); } .ax-z { color: var(--accent); } .ax-o { color: var(--muted); }
 
 /* demo renderer */
 .demo { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
@@ -113,7 +119,7 @@ bank assignments the screen plan will offer, each with what it costs 2D. Piece 3
 (ideas only, our own code to come).</p>
 <p class="lead">New to 3D? Read section 0 first. Every term with a <span class="term">dotted underline</span> shows its
 meaning on hover and links to the <a href="#glossary">glossary</a> at the end.</p>
-<nav class="toc"><a href="#basics">0. 3D rendering in brief</a><a href="#shape">1. The shape</a><a href="#pipe">2. The pipeline</a><a href="#limits">3. Limits and units</a>
+<nav class="toc"><a href="#basics">0. 3D rendering in brief</a><a href="#shape">1. The shape</a><a href="#pipe">2. The pipeline</a><a href="#limits">3. Limits and units</a><a href="#maths">3b. The maths types</a>
 <a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#dual">6. Both screens by capture</a>
 <a href="#layers">7. Who owns what</a><a href="#pc">8. The PC renderer</a><a href="#open">9. For the owner to decide</a><a href="#glossary">Glossary</a></nav>
 
@@ -229,6 +235,56 @@ much. A shift, not a multiply, so exact.</p>
 <label>Mesh's largest coordinate, metres <input id="ext" type="number" min="0.01" step="0.5" value="20" style="width:80px"></label>
 <output id="extOut"></output>
 </div>
+
+<h2 id="maths">3b. The maths types (3D-2)</h2>
+<p>Gameplay and the tree walk do their 3D maths on the CPU, in <code>fx12</code>, with Godot's type names and methods
+(<code>duality/core/math/</code>). The geometry engine receives the results as matrices. Every type is <code>constexpr</code>,
+so the build checks the exact cases (<code>duality/core/tests.cpp</code>); the accuracy sweeps are run-time tests
+(<code>tests/core/test_math3d.cpp</code>).</p>
+<div class="tbl-wrap"><table>
+<tr><th>Type</th><th>Holds</th><th>Used for</th></tr>
+<tr><td><code>Vector3</code></td><td>x, y, z</td><td>Positions, directions, scales; <code>UP</code>, <code>FORWARD</code> (-z) and the other named directions</td></tr>
+<tr><td><code>EulerAngles</code></td><td>Three ints, binary radians (32768 = a turn)</td><td>A node's rotation as the inspector shows it (in degrees); applied in Godot's order Y, X, Z</td></tr>
+<tr><td><code>Basis</code></td><td>Three columns x, y, z: where the node's own right, up and back point</td><td>Rotation and scale; inverse, decomposition (<code>getScale</code>, <code>getEuler</code>), <code>lookingAt</code></td></tr>
+<tr><td><code>Quaternion</code></td><td>x, y, z, w (axis &times; sin(angle/2), cos(angle/2))</td><td>Blending two rotations at constant speed (<code>slerp</code>): animation, <code>interpolateWith</code></td></tr>
+<tr><td><code>Transform3D</code></td><td>A basis and an origin</td><td>A node's transform; composition parent &times; child, as in 2D; <code>affineInverse</code>, <code>inverse</code> (rigid only, cheaper)</td></tr>
+<tr><td><code>Projection</code></td><td>Four columns of <code>Vector4</code></td><td>The camera's perspective or orthogonal projection; its view volume as planes</td></tr>
+<tr><td><code>Plane</code>, <code>AABB</code>, <code>Frustum</code></td><td>normal &middot; p = d; a corner and a size; six outward planes</td><td>Culling whole meshes before they reach the hardware; later picking and collision</td></tr>
+<tr><td><code>GxMatrix4x3</code>, <code>GxMatrix4x4</code></td><td>12 or 16 raw 20.12 words</td><td>What <code>Transform3D::toGx()</code> and <code>Projection::toGx()</code> hand to the geometry engine (3D-4)</td></tr>
+</table></div>
+
+<h3>Row vectors: the hardware's matrix is ours transposed</h3>
+<p>We write a transform as matrix times column vector, M&nbsp;v (Godot's and most textbooks' way): a basis's columns are the
+images of the unit axes. The geometry engine multiplies a row vector by its matrix, v<sup>T</sup>&nbsp;H, so its H is the
+transpose of our M: H's rows are our columns. The commands <code>MTX_LOAD_4x3</code> and <code>MTX_MULT_4x3</code> read H row by row,
+so <code>toGx()</code> sends the basis columns in order and the origin last. Nothing is reordered and no work is done; the
+4x3 form saves four words because the fourth column of an affine transform is always 0, 0, 0, 1.</p>
+<div class="calc" id="mathsCalc">
+<label>Pitch (x) <input id="mPitch" type="range" min="-180" max="180" value="20"></label>
+<label>Yaw (y) <input id="mYaw" type="range" min="-180" max="180" value="35"></label>
+<label>Roll (z) <input id="mRoll" type="range" min="-180" max="180" value="0"></label>
+<label>Scale <input id="mScale" type="number" min="0.25" max="4" step="0.25" value="1" style="width:64px"></label>
+<output id="mAngles"></output>
+</div>
+<div class="maths-grid">
+<canvas id="mAxes" width="220" height="200" aria-label="The basis columns drawn as arrows"></canvas>
+<div><div class="small">Basis (columns) and origin (1, 2, 3)</div><div id="mBasis"></div></div>
+<div><div class="small">The 12 words of MTX_LOAD_4x3, row by row (raw 20.12)</div><div id="mWords"></div></div>
+</div>
+
+<h3>Precision</h3>
+<p>Each product sum is kept in 64 bits and rounded to the nearest step once (<code>Fixed::fromProductSum</code>). The
+hardware truncates instead, which biases every entry downwards; on the CPU, where results feed long chains, rounding halves the
+error and removes the drift. Unit quantities carry 1/4096 per component, so a rotation is good to about 0.1&nbsp;%: 7&nbsp;mm on a
+point 7&nbsp;m away. Nodes therefore rebuild their basis from position, rotation and scale each time those change instead of
+multiplying small turns into it frame after frame (3D-7). For the same reason drawing is <b>camera-relative</b>: a point
+is first moved by minus the camera's position (exact, an addition) and only then rotated, R<sup>-1</sup>(p - c). Rotating
+first, R<sup>-1</sup>p - R<sup>-1</sup>c, would make the 0.1&nbsp;% error grow with the distance from the world's origin (half a
+metre of jitter 500&nbsp;m out) instead of with the distance from the camera. Inverse trig (<code>atan2Fx</code>, <code>asinFx</code>,
+<code>acosFx</code>) uses a compile-time table, within 0.011&deg; of the exact angle.</p>
+<p>The view volume (<code>Projection::getProjectionPlanes</code>, the Gribb and Hartmann method) gives six planes whose
+normals point out; <code>Frustum::isBoxOutside</code> is true only when a box lies wholly over one plane. A box near a corner of
+the volume may pass while being out of view: it is then drawn and clipped by the hardware, which is correct, only slower.</p>
 
 <h2 id="banks">4. The banks</h2>
 <p>Nine banks, 656 KB. Each bank is mapped whole to one use at a time; what it may be is fixed by the hardware:</p>
@@ -394,6 +450,53 @@ function drawExt() {
     : 'vertices / ' + s + ', matrix scale ' + s + ' (2<sup>' + k + '</sup>); step ' + mm(s / 4096) + ' (VTX_16), ' + mm(s / 64) + ' (VTX_10)';
 }
 document.getElementById('ext').oninput = drawExt; drawExt();
+
+// ---- 3b: a basis from Euler angles, its columns as arrows, and the hardware's 12 words ----
+(function mathsDemo() {
+  const $ = id => document.getElementById(id);
+  const fx = v => Math.round(v * 4096); // to fx12's raw value
+  const mul = (a, b) => a.map((_, c) => [0, 1, 2].map(r => a[0][r] * b[c][0] + a[1][r] * b[c][1] + a[2][r] * b[c][2])); // columns
+  function basis() {
+    const rad = d => d * Math.PI / 180, s = parseFloat($('mScale').value) || 1;
+    const x = rad(+$('mPitch').value), y = rad(+$('mYaw').value), z = rad(+$('mRoll').value);
+    const rx = [[1, 0, 0], [0, Math.cos(x), Math.sin(x)], [0, -Math.sin(x), Math.cos(x)]];
+    const ry = [[Math.cos(y), 0, -Math.sin(y)], [0, 1, 0], [Math.sin(y), 0, Math.cos(y)]];
+    const rz = [[Math.cos(z), Math.sin(z), 0], [-Math.sin(z), Math.cos(z), 0], [0, 0, 1]];
+    return mul(mul(ry, rx), rz).map(col => col.map(v => fx(v * s) / 4096)); // Ry Rx Rz, scaled, in fx12 steps
+  }
+  const AX = ['x', 'y', 'z'], ORIGIN = [1, 2, 3];
+  function draw() {
+    const b = basis();
+    $('mAngles').textContent = 'binary radians: ' + ['mPitch', 'mYaw', 'mRoll'].map(id => Math.round(+$(id).value * 32768 / 360)).join(', ');
+    // Basis: rows are components, columns coloured by axis.
+    let h = '<table class="mtx"><tr><td></td>' + AX.map(a => '<td class="ax-' + a + '">' + a + '</td>').join('') + '<td class="ax-o">origin</td></tr>';
+    for (let r = 0; r < 3; r++)
+      h += '<tr><td class="lab">' + AX[r] + '</td>' + b.map((col, c) => '<td class="ax-' + AX[c] + '">' + col[r].toFixed(3) + '</td>').join('') + '<td class="ax-o">' + ORIGIN[r] + '</td></tr>';
+    $('mBasis').innerHTML = h + '</table>';
+    // The hardware's rows: our columns, then the origin.
+    const rows = [...b, ORIGIN], names = ['basis.x', 'basis.y', 'basis.z', 'origin'], cls = ['ax-x', 'ax-y', 'ax-z', 'ax-o'];
+    $('mWords').innerHTML = '<table class="mtx">' + rows.map((row, i) => '<tr><td class="lab">row ' + (i + 1) + ' = ' + names[i] + '</td>' +
+      row.map(v => '<td class="' + cls[i] + '">' + fx(v) + '</td>').join('') + '</tr>').join('') + '</table>';
+    // Arrows, seen from a camera up and to the right of the node.
+    const cv = $('mAxes'), ctx = cv.getContext('2d'), css = getComputedStyle(document.documentElement);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    const view = p => [cv.width / 2 + 34 * (p[0] * 0.87 - p[2] * 0.5), cv.height / 2 - 34 * (p[1] * 0.9 - (p[0] * 0.5 + p[2] * 0.87) * 0.3)];
+    const line = (p, colour, width, dash) => {
+      const [x0, y0] = view([0, 0, 0]), [x1, y1] = view(p);
+      ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      return [x1, y1];
+    };
+    const muted = css.getPropertyValue('--line').trim();
+    [[1, 0, 0], [0, 1, 0], [0, 0, 1]].forEach(p => line(p, muted, 1, [3, 3])); // the parent's axes
+    const colours = ['--warn', '--ok', '--accent'].map(v => css.getPropertyValue(v).trim());
+    ctx.font = '12px system-ui';
+    b.forEach((col, i) => { const [x, y] = line(col, colours[i], 2.5, []); ctx.fillStyle = colours[i]; ctx.fillText(AX[i], x + 4, y - 4); });
+    ctx.fillStyle = css.getPropertyValue('--muted').trim(); ctx.fillText('dashed: the parent\'s axes', 6, cv.height - 8);
+  }
+  ['mPitch', 'mYaw', 'mRoll', 'mScale'].forEach(id => $(id).addEventListener('input', draw));
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+  draw();
+})();
 
 // ---- recipes ----
 const KINDS = {
@@ -597,6 +700,15 @@ const GLOSSARY = [
   ['mesh', 'Mesh', ['meshes', 'mesh'], 'The polygons that make up an object, stored around the object\'s own origin.'],
   ['matrix', 'Matrix', ['matrices', 'matrix'], 'A 4x4 table of numbers. Multiplying a point by it moves, turns, scales or projects the point; two matrices multiply into one that does both.'],
   ['mstack', 'Matrix stack', ['matrix stacks', 'matrix stack'], 'Storage for matrices: push saves the current one, pop restores it. Used to draw a child relative to its parent and return to the parent\'s matrix.'],
+  ['basis', 'Basis', ['basis', 'bases'], 'The 3x3 part of a transform: rotation and scale. Stored as three columns, the directions the object\'s own x, y and z axes point in its parent\'s space.'],
+  ['transpose', 'Transpose', ['transpose', 'transposed'], 'A matrix with rows and columns swapped. Multiplying a row vector by M\'s transpose gives the same numbers as M times the column vector.'],
+  ['rowvec', 'Row / column vector', ['row vector', 'column vector'], 'A vector written as one row or one column of numbers. Which one a convention uses decides the order of matrix products and whether a matrix is stored transposed.'],
+  ['euler', 'Euler angles', ['Euler angles', 'Euler'], 'A rotation as three turns about the x, y and z axes, applied in a fixed order (Godot\'s: z, then x, then y). Easy to edit, poor to blend.'],
+  ['quaternion', 'Quaternion', ['quaternions', 'quaternion'], 'A rotation as four numbers (an axis scaled by sin(angle/2), and cos(angle/2)). Rotations blend smoothly in this form.'],
+  ['slerp', 'Slerp', ['slerp'], 'Spherical linear interpolation: blending two rotations so the turn proceeds at constant speed, the shorter way round.'],
+  ['aabb', 'AABB', ['AABB'], 'Axis-Aligned Bounding Box: the smallest box with edges parallel to the axes that holds an object. Cheap to test against planes.'],
+  ['plane', 'Plane', ['planes', 'plane'], 'An infinite flat surface, stored as a unit normal and a distance from the origin. A point is over it or under it by the sign of its distance.'],
+  ['frustum', 'Frustum (view volume)', ['frustum', 'view volume'], 'The region a camera sees: for perspective a pyramid with its top cut off by the near plane, for an orthogonal camera a box. Six planes bound it.'],
   ['projection', 'Projection', ['projection', 'projects'], 'The step from 3D to 2D screen positions. Perspective projection divides by the distance from the camera, so farther things look smaller.'],
   ['clipping', 'Clipping', ['clipping', 'clipped'], 'Cutting polygons down to the part the camera sees: in front of the near limit, behind the far limit, within the screen\'s edges.'],
   ['geo', 'Geometry engine', ['geometry engine'], 'The DS hardware that runs geometry commands: matrices, transforming vertices, lighting, clipping, and the box, position and vector tests.'],

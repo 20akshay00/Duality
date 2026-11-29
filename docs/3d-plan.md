@@ -13,6 +13,7 @@ new decisions here and in architecture.md, and waits for the owner's approval to
 |---|---|
 | 3D-0 design + walkthrough | done (docs/3d.html, architecture.md "Phase 19"; recipes approved 2026-11-29) |
 | 3D-1 the console's VRAM plan | done 2026-11-29: platform/vram_recipe.h (R0-R3 + a game's own), `3D` role, scene format v6, main engine's scene decides, `SceneStage::setVramRecipe` |
+| 3D-2 fixed-point 3D maths | done 2026-11-29: core/math Vector3/4, EulerAngles, Basis, Quaternion, Transform3D, Projection, Plane, AABB, Frustum, GxMatrix (`toGx()`); inverse trig; docs/3d.html 3b |
 | (all others) | not started |
 
 ## Decisions
@@ -76,6 +77,20 @@ Made in 3D-1 (2026-11-29, owner):
 - **Missing extended palettes are refused, not worked around**: no Image layers on a screen without BG extended
   palettes (layoutVram's reason), no 8bpp sprites on one without sprite extended palettes (Texture's panic).
 - `3D` on the sub engine (the other screen of a Dual scene) counts as Off, so one plan serves both screens.
+
+Made in 3D-2 (2026-11-29, confirmed by the owner):
+- **Basis stored as columns** (Godot's script view); the hardware's row-vector matrix is the transpose, so `toGx()`
+  sends our columns in order (no reordering, no cost).
+- **CPU-side products round** (`Fixed::fromProductSum`) where the hardware truncates; 3D-5's geometry-engine model
+  truncates like the hardware. Rotations are good to ~0.1 %, so 3D-7's nodes rebuild their basis from
+  position / `EulerAngles` / scale instead of accumulating turns.
+- **Euler angles are ints in binary radians** (like Node2D's rotation), order YXZ (Godot's default); degrees in the editor.
+- Parameters are `zNear` / `zFar` and the frustum sides `NEAR_SIDE` ...: windows.h defines `near`, `far`, `NEAR`, `FAR`.
+- **Camera-relative rendering (a rule for 3D-7):** the tree walk subtracts the camera's position from each node's
+  global origin first (exact in fx12), then rotates: R^-1 (p - c), never R^-1 p - R^-1 c. Otherwise the rotation's
+  ~0.1 % error scales with the distance from the world origin (0.5 m of jitter at 500 m) instead of from the camera.
+- Rounding in `Fixed::operator*` itself (single products still truncate) is left for a separate change: it touches
+  every 2D result by up to one step.
 
 ## Research (2026-11-29)
 
@@ -182,6 +197,8 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
 ### 3D-7 Nodes: Node3D, Camera3D, MeshInstance3D
 - Depends: 3D-6. Read: nodes/object (registry, DL_TYPE), nodes/2d/node2d.*, nodes/tree/renderer,
   docs/scenes.html.
+- Rule (3D-2): camera-relative rendering, R^-1 (p - c) (Decisions); bases rebuilt from position /
+  rotation / scale, never accumulated.
 - Build: registry property types (Vector3, Basis/rotation, Transform3D); `Node3D` (transform,
   visible, inherited), `Camera3D` (fov / ortho, near, far, current), `MeshInstance3D` with built-in
   primitive meshes generated at build (Box, Plane, Sphere, Cylinder); the 3D renderer walks the tree

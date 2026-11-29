@@ -65,6 +65,15 @@ public:
         return f;
     }
 
+    // From a sum of raw products (scale 2^2F, kept in 64 bits), rounded to the nearest step. Dot
+    // products and matrix entries shift once per sum instead of once per product, and round rather
+    // than floor: a floor biases every entry downwards, so rotations drift smaller over long chains
+    // (the geometry engine itself truncates; this is the CPU-side maths).
+    static constexpr Fixed fromProductSum(int64_t sum)
+    {
+        return fromRaw(int32_t((sum + (int64_t(1) << (Frac - 1))) >> Frac));
+    }
+
     // --- Reading the value back -----------------------------------------
 
     constexpr int32_t raw() const { return raw_; }
