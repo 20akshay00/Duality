@@ -32,6 +32,8 @@ TEST(project_files_know_kinds_and_asset_names)
     CHECK(projectAssetName("art/Logo.PNG", ProjectFileKind::Art) == "Logo");
     CHECK(projectFileKind("scenes/world.scene.json") == ProjectFileKind::Scene);
     CHECK(projectAssetName("scenes/world.scene.json", ProjectFileKind::Scene) == "world");
+    CHECK(projectFileKind("sounds/ui/select.sfx.json") == ProjectFileKind::Sound); // a chip sound
+    CHECK(projectAssetName("sounds/ui/select.sfx.json", ProjectFileKind::Sound) == "ui/select");
     CHECK(projectAssetName("scenes/old/world.scene.json", ProjectFileKind::Scene).empty()); // not read by the build
     CHECK(projectFileKind("maps/level1.tmj") == ProjectFileKind::Map);
     CHECK(projectAssetName("maps/level1.tmj", ProjectFileKind::Map) == "level1");

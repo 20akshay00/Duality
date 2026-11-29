@@ -10,6 +10,7 @@
 #include "duality/core/assert.h"
 
 #include <maxmod9.h>
+#include <nds/arm9/sound.h>
 
 namespace {
 
@@ -124,5 +125,47 @@ void startJingle(int id)
 void stopJingle() { mmJingleStop(); }
 
 bool jinglePlaying() { return mmJingleActive(); }
+
+// Chip sounds: libnds's sound commands, which BlocksDS' ARM7 program (with Maxmod) also
+// handles, writing the channel's registers. Starting one waits for the ARM7's reply (a few
+// microseconds); changes are sent without waiting, and only when they differ.
+namespace {
+
+struct ChipChannelState
+{
+    int rate = -1, volume = -1, duty = -1;
+};
+ChipChannelState chipState[16];
+
+} // namespace
+
+void reserveChipChannels(uint16_t channels) { mmLockChannels(channels); }
+
+void startChipChannel(int channel, bool noise, int rate, int volume, int duty)
+{
+    if (noise)
+        soundPlayNoiseChannel(channel, u16(rate), u8(volume), 64);
+    else
+        soundPlayPSGChannel(channel, DutyCycle(duty), u16(rate), u8(volume), 64);
+    chipState[channel] = {rate, volume, duty};
+}
+
+void setChipChannel(int channel, int rate, int volume, int duty)
+{
+    ChipChannelState &s = chipState[channel];
+    if (rate != s.rate)
+        soundSetFreq(channel, u16(rate));
+    if (volume != s.volume)
+        soundSetVolume(channel, u8(volume));
+    if (duty != s.duty)
+        soundSetWaveDuty(channel, DutyCycle(duty));
+    s = {rate, volume, duty};
+}
+
+void stopChipChannel(int channel)
+{
+    soundKill(channel);
+    chipState[channel] = {};
+}
 
 } // namespace platform

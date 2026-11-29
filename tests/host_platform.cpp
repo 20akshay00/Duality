@@ -155,6 +155,22 @@ int playEffect(int id, int volume, int rate, bool interruptible)
     return 100 + id; // a handle
 }
 void stopEffect(int handle) { host_platform::counters().audio.push_back("stop effect " + std::to_string(handle)); }
+void reserveChipChannels(uint16_t channels)
+{
+    host_platform::counters().audio.push_back("reserve chip channels " + std::to_string(channels));
+}
+void startChipChannel(int channel, bool noise, int rate, int volume, int duty)
+{
+    host_platform::counters().audio.push_back("chip " + std::to_string(channel) + (noise ? " noise " : " square ") +
+                                              std::to_string(rate) + " " + std::to_string(volume) + " " +
+                                              std::to_string(duty));
+}
+void setChipChannel(int channel, int rate, int volume, int duty)
+{
+    host_platform::counters().audio.push_back("chip set " + std::to_string(channel) + " " + std::to_string(rate) + " " +
+                                              std::to_string(volume) + " " + std::to_string(duty));
+}
+void stopChipChannel(int channel) { host_platform::counters().audio.push_back("chip stop " + std::to_string(channel)); }
 bool musicPlaying() { return host_platform::counters().musicPlaying; }
 void startJingle(int id) { host_platform::counters().audio.push_back("jingle " + std::to_string(id)); }
 void stopJingle() { host_platform::counters().audio.push_back("stop jingle"); }

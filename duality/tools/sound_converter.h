@@ -8,6 +8,8 @@
 //            (dr_mp3): decoded, averaged to mono, resampled down to at most MAX_RATE
 //            (never up), written as 16-bit WAVs for mmutil;
 //   music    .xm, .it, .s3m, .mod (tracker modules): given to mmutil as they are;
+//   chip     .sfx.json (duality/tools/chip_sound_file.h): compiled into the generated file
+//            as ChipSound data (audio/chip_sound.h), no samples, nothing for mmutil;
 //   streams  recordings longer than 10 seconds, or with "stream": true in their import
 //            settings (duality/tools/sound_import_settings.h): music played from the ROM's
 //            files, not RAM. Decoded (stereo kept), resampled to at most MAX_STREAM_RATE,
@@ -85,7 +87,8 @@ uint16_t effectLengthFrames(const Pcm &pcm);
 // mmutil's header: "#define SFX_S0003 5" / "#define MOD_M0000 0" -> {"SFX_S0003": 5, ...}.
 std::map<std::string, int> parseSoundHeader(const std::string &text);
 
-// The generated sound.cpp: the bank's bytes and the name -> ID table. An empty
-// list gives a file that registers no bank (the game has no sounds).
+// The generated sound.cpp: the bank's bytes, the name -> ID table and the chip sounds (a chip
+// sound's entry has its place in `chips` as its ID). An empty list gives a file that registers
+// no bank (the game has no sounds).
 std::string soundToCpp(const std::vector<uint8_t> &bank, const std::vector<SoundEntry> &entries,
-                       const std::vector<std::string> &names);
+                       const std::vector<std::string> &names, const std::vector<ChipSound> &chips = {});

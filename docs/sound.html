@@ -96,6 +96,7 @@ and jingles by Kenney (kenney.nl), music by sauer2 (OpenGameArt).</div>
   <a href="#api">8. The game's API</a>
   <a href="#pc">9. The PC host</a>
   <a href="#decisions">10. Decisions, steps and later</a>
+  <a href="#chip">11. Chip sounds</a>
 </nav>
 
 <h2 id="needs">1. What a game needs</h2>
@@ -303,6 +304,48 @@ docs/streaming.html.)</li>
 <li>Song events (<code>EFx</code>/<code>SFx</code> markers in a module) as a signal, for music-synchronised gameplay.</li>
 <li>Rebuilding sounds while the PC host runs (like scene hot reload).</li>
 </ul>
+<h2 id="chip">11. Chip sounds: the tone and noise channels</h2>
+<p>Besides playing samples, channels 8&ndash;13 can <b>generate a square wave</b> and channels 14&ndash;15 <b>noise</b>,
+from three numbers: a rate, a volume and (squares) a duty. No sample data at all. A <b>chip sound</b> is an effect
+made this way, in the manner of sfxr and the NES and Game Boy: a file <code>sounds/NAME.sfx.json</code> of a few
+numbers (pitch, slide, vibrato, arpeggio, envelope&hellip;), played like any effect
+(<code>audio::play("ui/select")</code>, or an <code>AudioStreamPlayer</code>). The engine changes the channel once a
+frame, so a slide moves in 60 small steps a second: the stepped sound of 8-bit games.</p>
+<table class="facts">
+<tr><td>Square (channels 8&ndash;13)</td><td>8 steps a period; high for <i>duty</i> + 1 of them (12.5 % to 87.5 %). A tone of
+<i>f</i> Hz is a rate of 8<i>f</i> steps a second; the channel timer allows 32 to 8191 Hz</td></tr>
+<tr><td>Noise (channels 14&ndash;15)</td><td>A 15-bit shift register from <code>0x7FFF</code>; each step shifts it right, and a 1
+shifted out flips bits 13&ndash;14 and gives low, a 0 high: a sequence that repeats every 32,767 steps. Low rates rumble, high
+rates hiss</td></tr>
+<tr><td>Which channels</td><td>Squares on 8 and 9, noise on 14 and 15: four channels, taken from Maxmod
+(<code>mmLockChannels</code>) at start-up in a game that has chip sounds; Maxmod keeps 12 for music and recorded
+effects. Both busy: the sound that started first is cut off</td></tr>
+<tr><td>Cost</td><td>44 bytes a sound (<code>ChipSound</code>, compiled into the program); no RAM for samples. A few FIFO
+messages a frame while one plays (only what changed is sent)</td></tr>
+<tr><td>Same everywhere</td><td>One integer-only stepper (<code>audio/chip_voice.h</code>) for the DS, the PC host, the
+editor's preview and the tests; the PC emulates the channel (<code>audio/psg_channel.h</code>)</td></tr>
+</table>
+<h3>The flow</h3>
+<div class="flow">
+  <div class="step"><b>sounds/ui/select.sfx.json</b>seconds, Hz, semitones; edited in the editor's Inspector</div><div class="arrow">&rarr;</div>
+  <div class="step"><b>dlscene</b>compiles to <code>ChipSound</code>: the same per frame, in fixed point</div><div class="arrow">&rarr;</div>
+  <div class="step run"><b>ChipVoice</b>each frame: rate, volume 0&ndash;127, duty</div><div class="arrow">&rarr;</div>
+  <div class="step run"><b>platform</b>DS: libnds's sound commands to the ARM7; PC: the emulated channel</div>
+</div>
+<h3>Try one</h3>
+<p class="small">The same stepping as the engine, in this page: each button makes a sound of its kind at random (the
+editor's buttons do the same). The plot shows each frame's pitch (line) and volume (bars).</p>
+<div class="btns" id="chipBtns"></div>
+<canvas id="chipPlot" height="140" style="width:100%;height:140px"></canvas>
+<pre id="chipJson"></pre>
+<h3>Decisions</h3>
+<table class="dec">
+<tr><th>Decision</th><th>Choice</th><th>Why</th></tr>
+<tr><td>Where it runs</td><td class="rec">The ARM9 steps it once a frame; libnds's sound commands reach the ARM7</td><td>BlocksDS' ARM7 program with Maxmod also handles libnds's sound commands, so no ARM7 code of our own. 60 updates a second is what NES and Game Boy sound drivers did</td></tr>
+<tr><td>Channels</td><td class="rec">2 squares + 2 noise, taken at start-up</td><td>Taking a channel cuts Maxmod's note on it, and the two commands travel separately: taking them only while a sound plays could cut the chip sound itself</td></tr>
+<tr><td>File</td><td class="rec"><code>NAME.sfx.json</code> under <code>sounds/</code>, human units</td><td>Diffable, editable by hand; a sound is named like any other</td></tr>
+<tr><td>Editor</td><td class="rec">Presets at random, Mutate, a slider per number; plays each change</td><td>sfxr's way: start from a kind, then adjust by ear</td></tr>
+</table>
 </main>
 
 <script>
@@ -425,6 +468,85 @@ document.getElementById("fx2").addEventListener("click", () => { note = ""; effe
 document.getElementById("fx3").addEventListener("click", () => { note = ""; for (let i = 0; i < 10; i++) effect("burst", 0.3 + i * 0.05); });
 setSong();
 setInterval(drawChans, 100);
+// --- Chip sounds (section 11): the engine's stepping (audio/chip_voice.cpp) and channel, in JavaScript ---
+const CHIP_KINDS = {
+  "Pickup":   r => ({ frequency: r(700, 1800), duty: 4, sustain: r(.02, .08), punch: r(.3, .6), decay: r(.1, .3), arpeggio: 12, arpeggioTime: r(.04, .09) }),
+  "Laser":    r => ({ frequency: r(600, 2400), duty: 2, slide: -r(40, 140), dutySweep: r(-8, 8), sustain: r(.04, .12), decay: r(.05, .2) }),
+  "Explosion":r => ({ wave: "noise", frequency: r(40, 500), slide: -r(0, 20), sustain: r(.08, .3), punch: r(.2, .8), decay: r(.3, .9) }),
+  "Power-up": r => ({ frequency: r(200, 700), duty: 4, slide: r(10, 50), repeat: r(.06, .2), sustain: r(.2, .45), decay: r(.1, .4) }),
+  "Hit":      r => ({ wave: "noise", frequency: r(200, 1500), slide: -r(20, 90), sustain: r(.02, .08), punch: r(0, .5), decay: r(.05, .2) }),
+  "Jump":     r => ({ frequency: r(200, 500), duty: 3, slide: r(20, 70), sustain: r(.05, .15), decay: r(.05, .2) }),
+  "Blip":     r => ({ frequency: r(400, 1600), duty: 2, sustain: r(.02, .07), decay: r(.01, .06) }),
+};
+function chipFrames(p) {
+  const s = Object.assign({ wave: "square", volume: .5, frequency: 440, slide: 0, slideChange: 0, vibratoDepth: 0, vibratoSpeed: 0,
+    arpeggio: 0, arpeggioTime: 0, repeat: 0, duty: 4, dutySweep: 0, attack: 0, sustain: .1, punch: 0, decay: .2 }, p);
+  const A = Math.round(s.attack * 60), S = Math.round(s.sustain * 60), D = Math.round(s.decay * 60), L = Math.max(1, A + S + D);
+  const arpF = s.arpeggio && s.arpeggioTime ? Math.max(1, Math.round(s.arpeggioTime * 60)) : 0, rep = Math.round(s.repeat * 60);
+  const start = 12 * Math.log2(s.frequency / 8.17579891564371);
+  let note = start, slide = s.slide / 60, duty = s.duty, since = 0, phase = 0;
+  const out = [];
+  for (let t = 0; t < L; t++) {
+    const env = t < A ? t / A : t < A + S ? 1 + s.punch * (A + S - t) / S : D ? (L - t) / D : 1;
+    const vol = Math.min(127, Math.round(s.volume * env * 127));
+    const n = note + s.vibratoDepth * Math.sin(phase);
+    const rate = Math.min(65535, Math.round(8 * 8.17579891564371 * Math.pow(2, n / 12)));
+    if (rate < 256) break; // below the lowest tone: the end
+    out.push({ rate, vol, duty: Math.min(7, Math.max(1, Math.round(duty))) - 1, note: n });
+    since++; slide += s.slideChange / 3600; note += slide; phase += 2 * Math.PI * s.vibratoSpeed / 60;
+    duty = Math.min(7, Math.max(1, duty + s.dutySweep / 60));
+    if (arpF && since === arpF) note += s.arpeggio;
+    if (rep && since >= rep) { since = 0; note = start; slide = s.slide / 60; duty = s.duty; }
+  }
+  return { s, frames: out };
+}
+function chipRender(c, rate = 32768) {
+  const samples = new Float32Array(Math.ceil(c.frames.length * rate / 60));
+  let frac = 0, step = 0, lfsr = 0x7FFF, high = false, at = 0;
+  c.frames.forEach((f, i) => {
+    const end = Math.floor((i + 1) * rate / 60);
+    for (; at < end; at++) {
+      const h = c.s.wave === "noise" ? high : step <= f.duty;
+      samples[at] = (h ? 1 : -1) * f.vol / 127;
+      for (frac += f.rate; frac >= rate; frac -= rate) {
+        if (c.s.wave === "noise") { const o = lfsr & 1; lfsr >>= 1; if (o) lfsr ^= 0x6000; high = !o; }
+        else step = (step + 1) & 7;
+      }
+    }
+  });
+  return samples;
+}
+function chipPlot(c) {
+  const cv = document.getElementById("chipPlot"), g = cv.getContext("2d");
+  cv.width = cv.clientWidth * devicePixelRatio; cv.height = 140 * devicePixelRatio;
+  const W = cv.width, H = cv.height, css = getComputedStyle(document.documentElement);
+  g.clearRect(0, 0, W, H);
+  const n = Math.max(1, c.frames.length), bw = W / n;
+  const notes = c.frames.map(f => f.note), lo = Math.min(...notes) - 1, hi = Math.max(...notes) + 1;
+  g.fillStyle = css.getPropertyValue("--free");
+  c.frames.forEach((f, i) => g.fillRect(i * bw, H - f.vol / 127 * H, Math.max(1, bw - 1), f.vol / 127 * H));
+  g.strokeStyle = css.getPropertyValue("--accent"); g.lineWidth = 2 * devicePixelRatio; g.beginPath();
+  c.frames.forEach((f, i) => { const y = H - (f.note - lo) / (hi - lo) * H; i ? g.lineTo(i * bw + bw / 2, y) : g.moveTo(bw / 2, y); });
+  g.stroke();
+}
+(function () {
+  const box = document.getElementById("chipBtns");
+  for (const kind of Object.keys(CHIP_KINDS)) {
+    const b = document.createElement("button");
+    b.textContent = kind;
+    b.onclick = () => {
+      const r = (a, z) => Math.round((a + Math.random() * (z - a)) * 1000) / 1000;
+      const c = chipFrames(CHIP_KINDS[kind](r));
+      chipPlot(c);
+      const sm = chipRender(c);
+      if (sm.length) play(sm, 32768);
+      document.getElementById("chipJson").textContent = JSON.stringify(Object.fromEntries(Object.entries(c.s).filter(([k, v]) => v !== 0)), null, 1)
+        + "\n// " + c.frames.length + " frames";
+    };
+    box.appendChild(b);
+  }
+  chipPlot(chipFrames(CHIP_KINDS["Pickup"](a => a)));
+})();
 </script>
 </body>
 </html>

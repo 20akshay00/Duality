@@ -3,7 +3,7 @@
 //
 //   - a preview: art at whole-pixel zoom, its animation playing (a choice of animation);
 //     a map's layers; a font's sample text; a Play button for a sound effect (as the DS
-//     plays it, asset_audio.h);
+//     plays it, asset_audio.h); a chip sound's editor (chip_sound_panel.h);
 //   - what it costs the DS (asset_report.h): sizes, colours, VRAM, ROM, with warnings;
 //   - what the converter said about it (errors in red);
 //   - buttons to open it: a scene here, source in the code editor, anything in its program.
@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include "editor/panels/chip_sound_panel.h"
 #include "editor/project/asset_report.h"
 #include "editor/project/project_files.h"
 #include "editor/panels/file_system_panel.h"
@@ -47,6 +48,7 @@ private:
         std::string error;
     };
     std::map<std::string, Effect> effects_;
+    ChipSoundPanel chipSound_;
     std::string animation_; // the animation playing ("" for all frames)
     std::string shown_;     // the file shown last (a new one starts from its first animation)
     std::string playError_;

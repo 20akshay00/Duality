@@ -26,6 +26,7 @@
 #include "editor/project/script_template.h"
 #include "editor/panels/panel_focus.h"
 #include "duality/render/texture.h"
+#include "duality/tools/chip_sound_presets.h"
 
 #include "backends/imgui_impl_sdl3.h"
 #include "backends/imgui_impl_sdlrenderer3.h"
@@ -856,6 +857,27 @@ void EditorApp::fileAction(const FileSystemAction &action, std::string &openScen
             log_.warning("New folder: " + error);
         else
             fileSystem_.reveal(made);
+        break;
+    }
+    case Kind::NewChipSound:
+    {
+        // A blip to start from (the Inspector's chip sound editor makes the rest).
+        const std::string relative = action.path + "/" + action.name + ".sfx.json";
+        const std::filesystem::path file = utf8Path(projectPath(relative));
+        std::error_code ec;
+        if (std::filesystem::exists(file, ec))
+        {
+            log_.warning("New chip sound: " + relative + " exists already.");
+            break;
+        }
+        std::filesystem::create_directories(file.parent_path(), ec);
+        std::ofstream out(file, std::ios::binary);
+        out << writeChipSound(chipPreset(ChipPreset::Blip, uint32_t(SDL_GetTicks()) | 1));
+        out.close();
+        if (!out)
+            log_.warning("New chip sound: can't write " + relative);
+        else
+            fileSystem_.reveal(relative);
         break;
     }
     case Kind::Rename:

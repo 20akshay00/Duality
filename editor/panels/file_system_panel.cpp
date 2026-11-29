@@ -116,6 +116,8 @@ std::optional<FileSystemAction> FileSystemPanel::draw(const EditorProject &proje
     {
         if (ImGui::MenuItem("New folder..."))
             startDialog(1, "", "");
+        if (ImGui::MenuItem("New chip sound..."))
+            startDialog(4, "sounds", "blip");
         ImGui::EndPopup();
     }
     ImGui::EndChild();
@@ -200,8 +202,11 @@ void FileSystemPanel::drawEntry(const ProjectFileEntry &e, int depth, const Edit
                 ImGui::SetClipboardText(e.assetName.c_str());
             ImGui::Separator();
             const size_t slash = e.path.rfind('/');
+            const std::string folder = isFolder ? e.path : (slash == std::string::npos ? "" : e.path.substr(0, slash));
             if (ImGui::MenuItem("New folder..."))
-                startDialog(1, isFolder ? e.path : (slash == std::string::npos ? "" : e.path.substr(0, slash)), "");
+                startDialog(1, folder, "");
+            if (ImGui::MenuItem("New chip sound..."))
+                startDialog(4, folder == "sounds" || folder.rfind("sounds/", 0) == 0 ? folder : "sounds", "blip");
             if (ImGui::MenuItem("Rename...", "F2"))
                 startDialog(2, e.path, e.name);
             if (ImGui::MenuItem("Delete", "Del"))
@@ -290,7 +295,7 @@ void FileSystemPanel::startDialog(int dialog, const std::string &path, const std
 
 void FileSystemPanel::drawDialogs()
 {
-    static const char *TITLES[] = {"", "New folder", "Rename", "Delete"};
+    static const char *TITLES[] = {"", "New folder", "Rename", "Delete", "New chip sound"};
     if (opening_)
     {
         ImGui::OpenPopup(TITLES[opening_]);
@@ -313,8 +318,11 @@ void FileSystemPanel::drawDialogs()
     }
     else
     {
-        ImGui::TextUnformatted(dialog_ == 1 ? (dialogPath_.empty() ? "In the project folder" : ("In " + dialogPath_).c_str())
+        ImGui::TextUnformatted(dialog_ != 2 ? (dialogPath_.empty() ? "In the project folder" : ("In " + dialogPath_).c_str())
                                             : ("Rename " + dialogPath_).c_str());
+        if (dialog_ == 4)
+            ImGui::TextDisabled("NAME.sfx.json: a sound effect made by the DS's tone channels; play it as \"%s\"",
+                                (dialogPath_.size() > 7 ? dialogPath_.substr(7) + "/" + dialogName_ : dialogName_).c_str());
         if (ImGui::IsWindowAppearing())
             ImGui::SetKeyboardFocusHere();
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 20);
@@ -325,9 +333,10 @@ void FileSystemPanel::drawDialogs()
         if (dialog_ == 2)
             ImGui::TextDisabled("Scenes that name it are updated.");
         ImGui::BeginDisabled(!problem.empty());
-        if ((ImGui::Button(dialog_ == 1 ? "Make" : "Rename") || enter) && problem.empty())
+        if ((ImGui::Button(dialog_ == 2 ? "Rename" : "Make") || enter) && problem.empty())
         {
-            action_ = FileSystemAction{dialog_ == 1 ? Kind::NewFolder : Kind::Rename, dialogPath_, dialogName_};
+            action_ = FileSystemAction{dialog_ == 1 ? Kind::NewFolder : dialog_ == 4 ? Kind::NewChipSound : Kind::Rename,
+                                       dialogPath_, dialogName_};
             done = true;
         }
         ImGui::EndDisabled();

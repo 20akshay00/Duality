@@ -2160,6 +2160,45 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   interrupt). Result: render 4.7 ms (lines 3.1), slowest frame 6.7 ms, none dropped. Tried and reverted:
   building each line once in a local (one pass, for the 4 KB data cache): 0.9 ms slower.
 
+## Phase 17: chip sounds (2026-11-29)
+
+Sound effects made by the DS's tone and noise channels from a few numbers, in the manner of sfxr
+(docs/sound.html, section 11). First of the three sound steps agreed after phase 16: chip sounds, then
+Furnace music, then peripherals.
+
+- **The hardware.** Channels 8-13 generate a square wave (8 steps a period, high for 1 to 7: the duty), 14-15
+  noise (a 15-bit shift register). Three numbers a channel: rate, volume, duty. No samples.
+- **The file** is `sounds/NAME.sfx.json` (`duality/tools/chip_sound_file.h`): wave, volume, frequency, slide,
+  slide change, vibrato, arpeggio, repeat, duty and duty sweep, attack / sustain / punch / decay, in seconds,
+  Hz and semitones. An effect like any other: `audio::play("ui/select")`, `AudioStreamPlayer`
+  (`SoundKind::Chip`, `audio::isEffect`). dlscene compiles it into a `ChipSound` (`audio/chip_sound.h`,
+  44 bytes: the same numbers per frame in fixed point) in the generated sound.cpp; nothing goes to mmutil.
+- **One stepper everywhere.** `ChipVoice` (`audio/chip_voice.h`) turns a `ChipSound` into each frame's rate,
+  volume and duty, integer-only; the DS, the PC host, the editor's preview and the tests all use it. The pitch
+  is 16.16 semitones; `chipRate` converts through a 12-entry octave table and a 256-entry fraction table
+  (built at compile time). A slide below the lowest tone (32 Hz) ends the sound.
+- **Channels** (`audio/chip_channels.h`): squares on 8 and 9, noise on 14 and 15, taken from Maxmod
+  (`mmLockChannels`) once at start-up in a game that has chip sounds. Decided: at start-up, not per sound:
+  locking cuts Maxmod's note on the channel, and the lock and libnds's start travel as separate FIFO
+  commands, so a lock per sound could cut the chip sound itself. Both channels of a kind busy: the older
+  sound is cut off. Maxmod keeps 12 channels.
+- **The DS** (`platform/nds/audio.cpp`): libnds's sound commands (`soundPlayPSGChannel`,
+  `soundPlayNoiseChannel`, `soundSetFreq` / `Volume` / `WaveDuty`, `soundKill`), which BlocksDS' ARM7
+  program with Maxmod also handles (checked in its disassembly: `installSoundFIFO` in `main`). Only what
+  changed is sent. The rate is passed as steps a second (8 x the tone).
+- **The PC host** emulates the channels (`audio/psg_channel.h`, GBATEK's square and noise) and adds them to
+  headless Maxmod's mix at the level a full-scale effect has there (>> 11: measured from its mixer's
+  divisor). Checked with `DUALITY_AUDIO_DUMP`: the showcase's select sound at 660 Hz, then a fifth up, 13
+  frames, peak 8 of 127 as computed.
+- **The editor** (`editor/panels/chip_sound_panel`): a `.sfx.json` selected in the FileSystem shows sfxr's
+  controls in the Inspector: a button per kind (Pickup, Laser, Explosion, Power-up, Hit, Jump, Blip, Random:
+  `duality/tools/chip_sound_presets.h`, at random within ranges), Mutate, Square / Noise, a slider per number
+  (tooltips name the file's key); each change writes the file and plays it. FileSystem: New chip sound...
+- **Showcase**: the menu's buttons blip when the focus moves and play a two-note chime when chosen
+  (`sounds/ui/move.sfx.json`, `select.sfx.json`).
+- Not yet: chip sounds in the resource monitor's Audio panel (the PC log records Maxmod effects only);
+  undo for edits in the chip sound panel (the file is written directly); panning.
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.
@@ -2243,7 +2282,7 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
 | Video 3D | The 3D engine (main screen; 2048 triangles / frame; lights, fog, toon, outlines) | No | Later, its own phase: e.g. a 3D layer behind 2D, or GL2D for more than 128 sprites |
 | Video 3D | Video capture, render to texture, motion blur, dual-screen 3D at 30 fps | The echo (motion blur, 2D) built 2026-11-28: `ScreenEnvironment.echo` (bank A lent, main sprites in bank E) | One picture across both screens, render to texture: not built (no free bank the sub engine can read) |
 | Sound | Maxmod: modules, effects, jingles | Done (phase 7) | — |
-| Sound | PSG square and noise channels (`soundPlayPSG`) | No | Later: chip-style effects; or a build-time effect generator (sfxr-like) writing samples, which keeps Maxmod as the one owner of the channels |
+| Sound | PSG square and noise channels (`soundPlayPSG`) | Built 2026-11-29 (phase 17): chip sounds, `sounds/NAME.sfx.json`, on channels 8-9 and 14-15 | Chip instruments in sequenced music (Furnace) |
 | Sound | Streamed audio (Maxmod streams) | No | Later: long recordings, voice |
 | Storage | SD card files (`fatInitDefault`, `sd:/`, `fat:/`) | 9a PC; 9b DS | Phase 9 |
 | Storage | NitroFS: files inside the ROM, loaded on demand (`nitroFSInit`, `nitro:/`) | Built 2026-11-28 (phase 16): `build/nitrofs/` packed into the ROM, `platform::openRomFile`; streamed music uses it | Art, effects and modules loaded per scene from it; a file API for games |

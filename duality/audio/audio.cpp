@@ -1,5 +1,6 @@
 #include "duality/audio/audio.h"
 
+#include "duality/audio/chip_channels.h"
 #include "duality/audio/music_stream.h"
 
 #include "duality/core/assert.h"
@@ -66,6 +67,7 @@ struct JingleState
 JingleState jingle_;
 
 int sent_ = -1; // the music volume last given to the platform
+ChipChannels chips_;
 
 
 // What the platform's music volume should be: fade level x caller's volume x ducking.
@@ -90,13 +92,31 @@ const SoundEntry &lookup(const char *name)
     return *e;
 }
 
+const char *kindText(const SoundEntry &e)
+{
+    switch (e.kind)
+    {
+    case SoundKind::Music: return "music (a module)";
+    case SoundKind::Stream: return "music (a streamed recording)";
+    case SoundKind::Chip: return "an effect (a chip sound)";
+    default: return "an effect (a recording)";
+    }
+}
+
 void requireKind(const SoundEntry &e, SoundKind kind, const char *use)
 {
-    DL_ASSERT(e.kind == kind, "audio: '%s' is %s; %s", e.name,
-              e.kind == SoundKind::Music    ? "music (a module)"
-              : e.kind == SoundKind::Stream ? "music (a streamed recording)"
-                                            : "an effect (a recording)",
-              use);
+    DL_ASSERT(e.kind == kind, "audio: '%s' is %s; %s", e.name, kindText(e), use);
+}
+
+void requireEffect(const SoundEntry &e, const char *use)
+{
+    DL_ASSERT(audio::isEffect(e), "audio: '%s' is %s; %s", e.name, kindText(e), use);
+}
+
+const ChipSound &chipOf(const SoundEntry &e)
+{
+    DL_ASSERT(bank_ && e.id < bank_->chipCount, "audio: chip sound '%s' isn't in the bank", e.name);
+    return bank_->chips[e.id];
 }
 
 void start(const SoundEntry &song, bool loop, int fadeFrames, fx12 volume)
@@ -178,9 +198,12 @@ void init()
     jingle_ = JingleState{};
     sent_ = -1;
     frame_ = 0;
-    ready_ = bank_ && bank_->count > 0; // (a bank of streams only has no bytes: size 0)
+    chips_ = ChipChannels{}; // (no channel plays before init: nothing to stop)
+    ready_ = bank_ && bank_->count > 0; // (a bank of streams or chip sounds only has no bytes: size 0)
     if (ready_)
         platform::initAudio(bank_->bytes, bank_->size);
+    if (ready_ && bank_->chipCount > 0)
+        platform::reserveChipChannels(ChipChannels::MASK);
 }
 
 // volume: 1 -> 255; pitch: 1 -> 1024 (Maxmod's 6.10 fixed point).
@@ -191,21 +214,29 @@ static int effectRate(fx12 pitch) { return std::clamp(int(pitch.raw() >> 2), 1, 
 void play(const char *name, fx12 volume, fx12 pitch)
 {
     const SoundEntry &e = lookup(name);
-    requireKind(e, SoundKind::Effect, "use audio::playMusic");
-    if (ready_)
+    requireEffect(e, "use audio::playMusic");
+    if (!ready_)
+        return;
+    if (e.kind == SoundKind::Chip)
+        chips_.play(chipOf(e), volume, pitch);
+    else
         platform::playEffect(e.id, effectVolume(volume), effectRate(pitch), true);
 }
 
 int startEffect(const SoundEntry &e, fx12 volume, fx12 pitch)
 {
-    requireKind(e, SoundKind::Effect, "music plays with audio::playMusic");
+    requireEffect(e, "music plays with audio::playMusic");
     if (!ready_)
         return 0;
+    if (e.kind == SoundKind::Chip)
+        return chips_.play(chipOf(e), volume, pitch);
     return platform::playEffect(e.id, effectVolume(volume), effectRate(pitch), false);
 }
 
 int effectFrames(const SoundEntry &e, fx12 pitch)
 {
+    if (e.kind == SoundKind::Chip) // its envelope's length, at any pitch
+        return e.frames;
     const int rate = effectRate(pitch); // 1024 = as recorded
     return int((int64_t(e.frames) * 1024 + rate - 1) / rate);
 }
@@ -214,7 +245,11 @@ uint32_t frame() { return frame_; }
 
 void stopEffect(int handle)
 {
-    if (handle && ready_)
+    if (!handle || !ready_)
+        return;
+    if (handle & ChipChannels::HANDLE_BIT)
+        chips_.stop(handle);
+    else
         platform::stopEffect(handle);
 }
 
@@ -315,6 +350,7 @@ void update()
 {
     frame_++;
     music_stream::update(); // the stream's next blocks from the ROM
+    chips_.update();
 
     // A song that doesn't loop ends by itself.
     if (music_.current && !music_.loop && music_.phase != MusicFadePhase::FadeOut && frame_ - music_.startedAt >= GRACE_FRAMES &&

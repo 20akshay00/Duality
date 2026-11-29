@@ -58,6 +58,10 @@
     { "from": "Lantern", "signal": "pressed", "to": ".", "method": "onLantern" },
     { "from": "Mirror", "signal": "pressed", "to": ".", "method": "onMirror" },
     { "from": "Drift", "signal": "pressed", "to": ".", "method": "onDrift" },
-    { "from": "Paint", "signal": "pressed", "to": ".", "method": "onPaint" }
+    { "from": "Paint", "signal": "pressed", "to": ".", "method": "onPaint" },
+    { "from": "Lantern", "signal": "focusEntered", "to": ".", "method": "onFocusMoved" },
+    { "from": "Mirror", "signal": "focusEntered", "to": ".", "method": "onFocusMoved" },
+    { "from": "Drift", "signal": "focusEntered", "to": ".", "method": "onFocusMoved" },
+    { "from": "Paint", "signal": "focusEntered", "to": ".", "method": "onFocusMoved" }
   ]
 }

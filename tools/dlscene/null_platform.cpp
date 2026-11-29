@@ -66,6 +66,10 @@ void stopMusic() {}
 void setMusicVolume(int) {}
 int frameTimePercent() { return 0; }
 uint32_t vblankCount() { return 0; }
+void reserveChipChannels(uint16_t) {}
+void startChipChannel(int, bool, int, int, int) {}
+void setChipChannel(int, int, int, int) {}
+void stopChipChannel(int) {}
 uint32_t ticks() { return 0; }
 uint32_t ticksToMicros(uint32_t t) { return t; }
 void present(const DisplayState &) {}

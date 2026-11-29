@@ -7,6 +7,10 @@
 // lock held; game-thread calls into Maxmod take the same lock, so the two never
 // run at once. Without an audio device the host runs silently.
 //
+// Chip sounds (audio/chip_sound.h): the DS's tone and noise channels emulated (audio/
+// psg_channel.h) and added to Maxmod's mix at the level a recorded effect of the same volume
+// has there (one hardware channel each on the DS).
+//
 // For checking what it plays: with the environment variable DUALITY_AUDIO_DUMP set
 // to a file name, everything mixed is also written there (raw: signed 8-bit stereo,
 // 32,768 Hz).
@@ -14,6 +18,7 @@
 #include "duality/platform/platform.h"
 
 #include "duality/audio/audio.h"
+#include "duality/audio/psg_channel.h"
 #include "duality/core/assert.h"
 #include "duality/platform/pc/pc_audio.h"
 
@@ -93,6 +98,32 @@ void mixPcm(int8_t *out, int frames)
     }
 }
 
+// The chip channels (8-15), added to the mix. Headless Maxmod mixes a full-scale sample at full
+// volume, centred, to about 16 of the 8-bit output's 127 (its mixer divides by 256 x 256 x 4);
+// a chip channel at full volume (0x7FFF) is a full-scale sample: >> 11.
+PsgChannel chipChannels[16];
+
+void mixChips(int8_t *out, int frames)
+{
+    bool any = false;
+    for (int c = 8; c < 16; c++)
+        any = any || chipChannels[c].active();
+    if (!any)
+        return;
+    for (int i = 0; i < frames; i++)
+    {
+        int sum = 0;
+        for (int c = 8; c < 16; c++)
+            sum += chipChannels[c].next(RATE);
+        const int add = (sum + (1 << 10)) >> 11;
+        for (int k = 0; k < 2; k++)
+        {
+            const int mixed = out[i * 2 + k] + add;
+            out[i * 2 + k] = int8_t(mixed < -128 ? -128 : mixed > 127 ? 127 : mixed);
+        }
+    }
+}
+
 // SDL wants `additional` more bytes: Maxmod mixes them (8-bit stereo: 2 bytes a frame).
 void SDLCALL fill(void *, SDL_AudioStream *s, int additional, int)
 {
@@ -104,6 +135,7 @@ void SDLCALL fill(void *, SDL_AudioStream *s, int additional, int)
         mmMix(mixBuffer.data(), mm_word(frames));
     if (pcmFill)
         mixPcm(mixBuffer.data(), frames);
+    mixChips(mixBuffer.data(), frames);
     SDL_PutAudioStreamData(s, mixBuffer.data(), frames * 2);
     if (dump)
     {
@@ -245,6 +277,32 @@ void stopPcmStream()
         return;
     AudioStreamLock lock;
     pcmFill = nullptr;
+}
+
+void reserveChipChannels(uint16_t) {} // (headless Maxmod mixes its own channels: no clash)
+
+void startChipChannel(int channel, bool noise, int rate, int volume, int duty)
+{
+    if (!stream)
+        return;
+    AudioStreamLock lock;
+    chipChannels[channel].start(noise ? ChipWave::Noise : ChipWave::Square, rate, volume, duty);
+}
+
+void setChipChannel(int channel, int rate, int volume, int duty)
+{
+    if (!stream)
+        return;
+    AudioStreamLock lock;
+    chipChannels[channel].set(rate, volume, duty);
+}
+
+void stopChipChannel(int channel)
+{
+    if (!stream)
+        return;
+    AudioStreamLock lock;
+    chipChannels[channel].stop();
 }
 
 void startJingle(int id)

@@ -8,6 +8,7 @@
 #include "duality/platform/pc/monitor/monitor_style.h"
 #include "duality/render/font.h"
 #include "duality/render/tile_map_data.h"
+#include "duality/tools/chip_sound_file.h"
 #include "duality/tools/sound_import_settings.h"
 
 #include <algorithm>
@@ -98,7 +99,8 @@ std::optional<FileSystemAction> AssetInspector::draw(const ProjectFileEntry &fil
              editorIcons().file(icon));
     ImGui::SetCursorScreenPos({at.x + iconSize() + px(6), at.y});
     ImGui::TextUnformatted(file.name.c_str());
-    ImGui::TextColored(colour(monitor_style::BOTTOM), "%s", kindName(file.kind));
+    ImGui::TextColored(colour(monitor_style::BOTTOM), "%s",
+                       isChipSoundFile(file.path) ? "Chip sound (an effect)" : kindName(file.kind));
     if (!file.assetName.empty())
     {
         ImGui::SameLine();
@@ -132,7 +134,12 @@ std::optional<FileSystemAction> AssetInspector::draw(const ProjectFileEntry &fil
     case ProjectFileKind::Art: drawArt(file, assets, textures); break;
     case ProjectFileKind::Map: drawMap(file, assets, textures); break;
     case ProjectFileKind::Font: drawFont(file, textures); break;
-    case ProjectFileKind::Sound: drawEffect(absolutePath, audio); break;
+    case ProjectFileKind::Sound:
+        if (isChipSoundFile(file.path))
+            chipSound_.draw(absolutePath, audio);
+        else
+            drawEffect(absolutePath, audio);
+        break;
     case ProjectFileKind::Music:
     {
         std::error_code ec;

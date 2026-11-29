@@ -112,7 +112,10 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   with `audio::play` / `audio::playMusic`, or by an `AudioStreamPlayer` node (`stream`: a sound
   name) for sounds a game controls. Recordings (`.wav` / `.ogg` / `.mp3`) longer than 10 s are music streamed
   from the ROM's files (NitroFS, `build/nitrofs/`; `platform::openRomFile`; docs/streaming.html), per-file
-  options in `sounds/NAME.import.json` (`stream`, `loopStart`, `rate`, `mono`). Maxmod on both platforms (headless in the PC host);
+  options in `sounds/NAME.import.json` (`stream`, `loopStart`, `rate`, `mono`). **Chip sounds** are effects made by
+  the DS's tone / noise channels from numbers, `sounds/NAME.sfx.json` (`duality/tools/chip_sound_file.h`; the editor's
+  Inspector edits them, sfxr-style: presets, Mutate, sliders), stepped once a frame by `audio/chip_voice.h` on
+  channels 8-9 (square) and 14-15 (noise), taken from Maxmod at start-up (docs/sound.html, section 11). Maxmod on both platforms (headless in the PC host);
   `DUALITY_AUDIO_DUMP=file` makes the PC host write what it plays. docs/sound.html.
 - **How a whole screen looks is a `ScreenEnvironment` node** (`nodes/2d/screen_environment.h`: brightness,
   fade, tint over every palette, mosaic, backdrop, echo), one per screen, applied every frame (tweenable);

@@ -59,8 +59,8 @@ public:
     /// Emitted when the sound ends by itself (not on stop()).
     Signal<AudioStreamPlayer &> finished;
 
-    /// What it plays, by name: a file under sounds/ without the extension ("music/dark"). An effect, or
-    /// a module (music, or a jingle with `jingle`).
+    /// What it plays, by name: a file under sounds/ without the extension ("music/dark"). An effect (a
+    /// recording or a chip sound), or a module (music, or a jingle with `jingle`).
     const SoundEntry *stream() const { return stream_; }
     void setStream(const SoundEntry *stream); // stops what this node plays
 

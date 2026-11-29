@@ -116,6 +116,10 @@ void closeRomFile(int) {}
 
 int frameTimePercent() { return 0; }
 uint32_t vblankCount() { return 0; }
+void reserveChipChannels(uint16_t) {}
+void startChipChannel(int, bool, int, int, int) {}
+void setChipChannel(int, int, int, int) {}
+void stopChipChannel(int) {}
 uint32_t ticks()
 {
     using namespace std::chrono;

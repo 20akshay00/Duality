@@ -6,6 +6,7 @@
 //     sounds/fruit/catch.ogg   ->  "fruit/catch"   an effect
 //     sounds/music/dark.xm     ->  "music/dark"    music (a tracker module)
 //     sounds/music/title.mp3   ->  "music/title"   music (a recording, streamed)
+//     sounds/ui/select.sfx.json -> "ui/select"     an effect (a chip sound: audio/chip_sound.h)
 //
 // Effects and modules go into one soundbank (Maxmod's format) compiled into the
 // program. A recording longer than 10 seconds (or one whose sounds/NAME.import.json
@@ -28,6 +29,10 @@
 // ("ducking"). Fades are counted in frames and advanced by update(), which the
 // engine calls once per frame.
 //
+// Chip sounds are effects too (audio::play, AudioStreamPlayer), made by the DS's tone and noise
+// channels from a few numbers (audio/chip_sound.h): two square-wave and two noise channels,
+// taken from Maxmod at start-up in a game that has any (audio/chip_channels.h).
+//
 // The AudioStreamPlayer node (nodes/audio/audio_stream_player.h) uses the same
 // functions for sounds a game controls.
 //
@@ -36,6 +41,7 @@
 
 #pragma once
 
+#include "duality/audio/chip_sound.h"
 #include "duality/core/math/fixed.h"
 
 #include <cstdint>
@@ -45,10 +51,12 @@ enum class SoundKind : uint8_t
     Effect, // a recording (WAV, OGG, MP3), in RAM
     Music,  // a tracker module (XM, IT, S3M, MOD)
     Stream, // a recording played as music, streamed from the ROM's files (sounds/NAME.dls)
+    Chip,   // an effect made by the tone or noise channels (sounds/NAME.sfx.json; audio/chip_sound.h)
 };
 
 // One sound in the bank: its name, Maxmod's ID for it (a sample ID for an effect,
-// a module ID for music; they differ between the DS and PC banks; 0 for a stream), and an
+// a module ID for music; they differ between the DS and PC banks; 0 for a stream; for a chip
+// sound, its place in the bank's chips), and an
 // effect's length in frames (60 per second, rounded up; 0 for music). The length
 // is how the engine knows when an effect has ended: the DS's ARM9 can't ask.
 struct SoundEntry
@@ -66,6 +74,8 @@ struct SoundBankData
     uint32_t size;
     const SoundEntry *entries;
     uint16_t count;
+    const ChipSound *chips = nullptr; // the chip sounds (SoundEntry::id is the place here)
+    uint16_t chipCount = 0;
 };
 
 namespace audio {
@@ -80,6 +90,7 @@ const SoundBankData *bank();               // nullptr if the game has no sounds
 const SoundEntry *find(const char *name);  // nullptr if there's no such sound
 const SoundEntry *find(uint32_t id);       // by core::hashName(name), as scene files store it
 inline bool isMusic(const SoundEntry &e) { return e.kind == SoundKind::Music || e.kind == SoundKind::Stream; }
+inline bool isEffect(const SoundEntry &e) { return e.kind == SoundKind::Effect || e.kind == SoundKind::Chip; }
 
 // --- Effects ---
 void play(const char *name, fx12 volume = 1, fx12 pitch = 1);
@@ -87,7 +98,7 @@ void play(const char *name, fx12 volume = 1, fx12 pitch = 1);
 // stopEffect, 0 if it couldn't start. It lasts effectFrames(effect, pitch) frames.
 int startEffect(const SoundEntry &effect, fx12 volume = 1, fx12 pitch = 1);
 void stopEffect(int handle);
-int effectFrames(const SoundEntry &effect, fx12 pitch = 1); // its length at that pitch (higher: shorter)
+int effectFrames(const SoundEntry &effect, fx12 pitch = 1); // its length at that pitch (a recording: higher, shorter)
 uint32_t frame(); // update() calls so far: a clock for effects' ends
 
 // --- Music ---

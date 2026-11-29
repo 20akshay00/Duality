@@ -70,6 +70,7 @@
 #include "duality/tools/scene_converter.h"
 #include "duality/tools/scene_file.h"
 #include "duality/tools/art_import_settings.h"
+#include "duality/tools/chip_sound_file.h"
 #include "duality/tools/sound_converter.h"
 #include "duality/tools/sound_import_settings.h"
 #include "duality/tools/stream_encoder.h"
@@ -273,6 +274,8 @@ int convertSounds(const std::string &root, const std::string &work, const std::s
     int errorCount = 0;
     std::vector<std::string> inputs, macros(files.size()); // mmutil's inputs; each file's ID in its header
     std::vector<uint16_t> lengths(files.size(), 0);         // effects: frames at 60 per second
+    std::vector<ChipSound> chips;                            // the chip sounds, in file order
+    std::vector<int> chipIndex(files.size(), -1);            // each chip sound's place in `chips`
     for (size_t i = 0; i < files.size(); i++)
     {
         const SoundFile &f = files[i];
@@ -286,6 +289,22 @@ int convertSounds(const std::string &root, const std::string &work, const std::s
         char id[16];
         std::snprintf(id, sizeof id, "%c%04u", f.kind == SoundKind::Music ? 'm' : 's', unsigned(i));
         std::string to;
+        if (f.kind == SoundKind::Chip) // a chip sound: its numbers, compiled; nothing for mmutil
+        {
+            std::vector<std::string> errors;
+            ChipSoundSettings settings;
+            if (!readChipSound(f.path, settings, errors))
+            {
+                for (const std::string &e : errors)
+                    std::fprintf(stderr, "%s\n", e.c_str());
+                errorCount += int(errors.size());
+                continue;
+            }
+            chipIndex[i] = int(chips.size());
+            chips.push_back(compileChipSound(settings));
+            lengths[i] = uint16_t(chipSoundFrames(chips.back()));
+            continue;
+        }
         if (f.kind == SoundKind::Music) // a module: as it is
         {
             to = work + "/" + id + fs::path(f.path).extension().string();
@@ -380,16 +399,17 @@ int convertSounds(const std::string &root, const std::string &work, const std::s
         return 1;
     }
     removeStaleStreams();
-    if (inputs.empty()) // only streams: no soundbank
+    if (inputs.empty()) // only streams and chip sounds: no soundbank
     {
         std::vector<SoundEntry> entries;
         std::vector<std::string> names;
-        for (const SoundFile &f : files)
+        for (size_t i = 0; i < files.size(); i++)
         {
-            entries.push_back({nullptr, f.kind, 0, 0});
-            names.push_back(f.name);
+            const bool chip = files[i].kind == SoundKind::Chip;
+            entries.push_back({nullptr, files[i].kind, uint16_t(chip ? chipIndex[i] : 0), chip ? lengths[i] : uint16_t(0)});
+            names.push_back(files[i].name);
         }
-        writeIfChanged(soundOut, soundToCpp({}, entries, names));
+        writeIfChanged(soundOut, soundToCpp({}, entries, names, chips));
         return 0;
     }
 
@@ -419,6 +439,12 @@ int convertSounds(const std::string &root, const std::string &work, const std::s
             names.push_back(files[i].name);
             continue;
         }
+        if (files[i].kind == SoundKind::Chip)
+        {
+            entries.push_back({nullptr, SoundKind::Chip, uint16_t(chipIndex[i]), lengths[i]});
+            names.push_back(files[i].name);
+            continue;
+        }
         auto it = ids.find(macros[i]);
         if (it == ids.end())
         {
@@ -430,7 +456,7 @@ int convertSounds(const std::string &root, const std::string &work, const std::s
         names.push_back(files[i].name);
     }
     const std::vector<uint8_t> bank(bankBytes.begin(), bankBytes.end());
-    writeIfChanged(soundOut, soundToCpp(bank, entries, names));
+    writeIfChanged(soundOut, soundToCpp(bank, entries, names, chips));
     return 0;
 }
 

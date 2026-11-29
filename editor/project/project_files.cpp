@@ -89,6 +89,8 @@ ProjectFileKind projectFileKind(const std::string &path)
         return ProjectFileKind::Scene;
     if (endsWith(name, ".font.json") || ext == ".bdf")
         return ProjectFileKind::Font;
+    if (endsWith(name, ".sfx.json")) // a chip sound: an effect (duality/tools/chip_sound_file.h)
+        return ProjectFileKind::Sound;
     if (path == "project.json")
         return ProjectFileKind::Project;
     if (path == "input.json")
@@ -118,6 +120,7 @@ std::string projectAssetName(const std::string &path, ProjectFileKind kind)
     case ProjectFileKind::Art: return under(path, "art/", ext);
     case ProjectFileKind::Map: return under(path, "maps/", ext);
     case ProjectFileKind::Sound:
+        return under(path, "sounds/", endsWith(lower(path), ".sfx.json") ? ".sfx.json" : ext);
     case ProjectFileKind::Music: return under(path, "sounds/", ext);
     case ProjectFileKind::Scene:
     {

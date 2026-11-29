@@ -102,6 +102,18 @@ using PcmFill = int (*)(int16_t *out, int frames);
 void startPcmStream(int rate, int channels, PcmFill fill);
 void stopPcmStream();
 
+// Chip sounds (audio/chip_sound.h): the DS's tone channels (8-13) and noise channels (14-15),
+// driven by the engine once a frame. reserveChipChannels (a bit per channel) is called once,
+// after initAudio: Maxmod stops using those channels (taken at start-up, never mid-game:
+// taking a channel cuts the note Maxmod plays on it). rate: steps a second (CHIP_MIN_RATE..
+// CHIP_MAX_RATE, audio/chip_voice.h); volume 0-127; duty 0-6 (high for duty + 1 of 8 steps;
+// noise ignores it); `noise` on channels 14-15, a square wave on 8-13. setChipChannel changes a
+// playing channel (the DS sends only what changed).
+void reserveChipChannels(uint16_t channels);
+void startChipChannel(int channel, bool noise, int rate, int volume, int duty);
+void setChipChannel(int channel, int rate, int volume, int duty);
+void stopChipChannel(int channel);
+
 // Files in the ROM (NitroFS: read on demand, never loaded whole; docs/streaming.html). The
 // build packs build/nitrofs/ into the ROM; the PC host reads that folder (from the game's
 // folder). `path` is relative to it ("sounds/theme.dls"). Read-only. A few files may be

@@ -16,7 +16,7 @@ DL_TYPE(AudioStreamPlayer,
 
 AudioStreamPlayer::Kind AudioStreamPlayer::kind() const
 {
-    if (stream_->kind == SoundKind::Effect)
+    if (audio::isEffect(*stream_)) // a recording or a chip sound
         return Kind::Effect;
     return jingle ? Kind::Jingle : Kind::Music;
 }
