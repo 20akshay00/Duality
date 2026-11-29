@@ -106,11 +106,14 @@ public:
     int mask = 0;        // the layers it detects (bits)
     /// Blocks only what arrives against the side its "up" faces: a platform to jump through from below
     /// and land on.
+    ///
+    /// A body that starts more than 1 pixel inside it passes through.
     /// @group Collision
     bool oneWay = false; // blocks only from the side its "up" faces
 
-    // A Polygon's points, in the node's space (convex; either order). Panics if they
-    // aren't convex or there are more than MAX_POLYGON_POINTS. 0 points: none.
+    /// Sets a Polygon shape's points, in the node's space, in pixels: convex, in either order, at most 8.
+    ///
+    /// Stops with an error if they aren't convex or there are more than 8. 0 points: no polygon.
     // In scene files: "polygon": [[x, y], ...] (the PointList accessors).
     void setPolygon(const Vector2 *points, int count);
     int polygonCount() const { return polygonCount_; }
@@ -121,8 +124,10 @@ public:
     PointList polygonPoints() const { return {polygon_, polygonCount_}; }
     void setPolygonPoints(PointList points) { setPolygon(points.points, points.count); }
 
-    // Do the shapes overlap? Uses the global transforms as of the last propagate()
-    // (so for nodes in a tree; a node outside one has no global transform).
+    /// Whether this object's shape and `other`'s overlap now, whatever their layers and masks.
+    ///
+    /// Both must be in the tree.
+    // Uses the parents' global transforms as of the last propagate().
     bool overlaps(const CollisionObject2D &other) const;
 
     // The shape in world space, as of the last overlap pass or the object's own last

@@ -83,8 +83,18 @@ public:
 
     constexpr Transform2D localTransform() const { return Transform2D::fromTRS(position, rotation, scale); }
 
+    /// The node's position, rotation and scale in the world, combined from its own and its ancestors'.
+    ///
+    /// Updated once per frame after process(): inside process() it is where the node was at the end of
+    /// the previous frame. A node added to the tree has it at once.
     const Transform2D &globalTransform() const { return globalTransform_; }
+    /// Where the node is in the world, in pixels (the origin of globalTransform()).
+    ///
+    /// Updated once per frame after process(): inside process() it is where the node was at the end of
+    /// the previous frame.
     Vector2 globalPosition() const { return globalTransform_.origin; }
+    /// Whether the node is drawn: it and all its 2D ancestors are visible (as of the end of the previous
+    /// frame).
     bool isVisibleInTree() const { return visibleInTree_; }
     // What the node is drawn with: its ancestors' modulates, its own and its selfModulate
     // (from the end of the previous frame, like the global transform).

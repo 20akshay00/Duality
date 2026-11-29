@@ -38,12 +38,16 @@
 /// One line of the background layer a LayerEffect is attached to.
 struct LayerLine
 {
-    // Where the layer is on this line: screen pixel x shows map pixel
-    // ((refX + pa * x) >> 8, (refY + pc * x) >> 8). The text layer (a Label's) only scrolls:
-    // refX / refY are its scroll in 1/256 pixel (whole pixels count), the matrix is ignored.
+    /// Where the layer is on this line: screen pixel x shows the layer's pixel
+    /// ((refX + pa * x) >> 8, (refY + pc * x) >> 8), in 1/256 pixels.
+    ///
+    /// The text layer (a Label's) only scrolls: refX and refY are its scroll (whole pixels count), and
+    /// pa, pc are ignored.
     ImagePlacement placement;
-    // How opaque the layer is on this line, 0..16. The hardware has one level per line: the
-    // frontmost see-through layer's; a see-through layer turns the line's fade off.
+    /// How opaque the layer is on this line: 0 (invisible) to 16 (opaque).
+    ///
+    /// The hardware has one level per line, the frontmost see-through layer's; a see-through layer turns
+    /// the line's fade off.
     int opacity = 16;
 };
 
@@ -56,11 +60,14 @@ class LayerEffect : public Node2D
     DL_NODE(LayerEffect, Node2D)
 
 public:
-    // Called once per frame for each screen where its parent shows the layer, before that
-    // screen's line() calls: the place to work out what every line shares.
+    /// Called once a frame for each screen where its parent shows the layer, just before that screen's
+    /// line() calls: work out here what every line shares (a sine of the rotation, a clamped setting).
     virtual void beginLines(Engine engine) { (void)engine; }
-    // Called once per line (0..191) of each screen where its parent shows the layer, before the
-    // frame is drawn.
+    /// Called once per line `y` (0..191) of each screen where its parent shows the layer, before the
+    /// frame is drawn: change `line` to move the layer or set its opacity on that line.
+    ///
+    /// It runs 192 times a frame per screen, so keep it to a few operations. It receives the layer as
+    /// placed so far (by the renderer, then the effects before it in tree order).
     virtual void line(Engine engine, int y, LayerLine &line) const
     {
         (void)engine;
@@ -68,12 +75,13 @@ public:
         (void)line;
     }
 
-    // Engine: whether this effect places its image layer itself. The renderer then loads the
-    // layer's image whole into its map, from the top-left cell (at most 64 x 64 cells, 512 x
-    // 512 pixels), at the identity placement, instead of the part the screen sees; repeated
-    // to fill the map, and the map wrapping, if the parent's `repeat` is on (parentRepeats()).
+    /// Return true if this effect places its image layer itself (a perspective floor, a spinning map).
+    ///
+    /// The parent's whole image is then loaded from its top-left corner (at most 512 x 512 pixels), at
+    /// no offset, rotation or scale, instead of the part the screen sees; repeated to fill 512 x 512, and
+    /// wrapping, if the parent's `repeat` is on.
     virtual bool placesLayer() const { return false; }
-    // Whether the parent (a Background2D or TileMapLayer) repeats its picture.
+    /// Whether the parent (a Background2D or TileMapLayer) repeats its picture.
     bool parentRepeats() const;
 
 protected:

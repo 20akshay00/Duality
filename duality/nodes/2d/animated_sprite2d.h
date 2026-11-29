@@ -50,7 +50,13 @@ public:
     /// all its frames. Setting another name starts it from its first frame.
     const char *animation() const { return animation_; }
     void setAnimation(const char *name); // a different name restarts from its first frame
+    /// Plays an animation by name, or resumes the current one (no name).
+    ///
+    /// A different name starts from its first frame; the one already playing just carries on. A
+    /// non-looping animation that has finished starts over. An unknown name stops the game with a message
+    /// listing the texture's animations.
     void play(const char *name = nullptr);
+    /// Stops advancing, keeping the current frame shown; play() resumes from it.
     void stop() { playing = false; }
 
 protected:

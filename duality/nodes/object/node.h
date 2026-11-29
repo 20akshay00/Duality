@@ -70,15 +70,25 @@ public:
 
     // --- Lifecycle: override these --------------------------------------------
 
-    virtual void onEnterTree() {} // every time it enters the tree; parents before children
-    virtual void ready() {}       // once, the first time; children before parents
-    virtual void process() {}     // every frame; parents before children
-    virtual void onExitTree() {}  // every time it leaves the tree; children before parents
-    // The lid (platform/os.h): onPaused() on the frame it closes, before process();
-    // the console then sleeps until it opens, and onResumed() runs on the frame after.
-    // Every node in the tree, parents first (Godot's application paused / resumed
-    // notifications).
+    /// Runs every time the node enters the tree, parents before children.
+    ///
+    /// Its global position is already up to date. Runs again each time the node is added back.
+    virtual void onEnterTree() {}
+    /// Runs once, the first time the node enters the tree, after its children's ready().
+    ///
+    /// The place to find other nodes (getNode) and connect signals: the children are ready by then.
+    virtual void ready() {}
+    /// Runs every frame (60 per second) while the node is in the tree, parents before children.
+    ///
+    /// Global positions read here are from the end of the previous frame.
+    virtual void process() {}
+    /// Runs every time the node leaves the tree, children before parents.
+    virtual void onExitTree() {}
+    /// Runs when the lid is closed, on that frame before process(); the console then sleeps until it opens.
+    ///
+    /// Every node in the tree gets it, parents first. Save or mute here.
     virtual void onPaused() {}
+    /// Runs on the frame after the lid opens again, on every node in the tree, parents first.
     virtual void onResumed() {}
 
     // --- Type (see registry.h) ----------------------------------------------------
@@ -87,24 +97,38 @@ public:
     virtual const TypeInfo &type() const { return TYPE; } // the most derived registered type
 
     // Type checks without RTTI (which the DS build disables): walks the chain of
-    // registered base types. as<T>() returns nullptr if this isn't a T.
+    // registered base types.
+    /// Whether this node is a T or a type derived from it (`node.is<Sprite2D>()`).
     template <class T> bool is() const { return type().inherits(T::TYPE); }
+    /// This node as a T, or nullptr if it isn't one (`if (auto *s = node.as<Sprite2D>()) ...`).
     template <class T> T *as() { return is<T>() ? static_cast<T *>(this) : nullptr; }
+    /// This node as a read-only T, or nullptr if it isn't one.
     template <class T> const T *as() const { return is<T>() ? static_cast<const T *>(this) : nullptr; }
 
     // --- Name and lookup -----------------------------------------------------------
 
-    // The name is not copied: it must outlive the node (a string literal, or the
-    // scene data the node was loaded from).
+    /// The node's name: its segment in paths ("" if it has none).
     const char *name() const { return name_ ? name_ : ""; }
+    /// Renames the node.
+    ///
+    /// The name is not copied: the string must live as long as the node (a string literal, or a buffer
+    /// that outlives it).
     void setName(const char *name) { name_ = name; }
 
-    // Paths are relative to this node: "sun", "sun/moon"; ".." is the parent.
-    Node *findChild(const char *name, int length = -1) const; // nullptr if missing
-    Node *findNode(const char *path) const;                    // nullptr if missing
+    /// The direct child with this name, or nullptr if there is none.
+    ///
+    /// `length`: how many characters of `name` to compare (-1: all of it).
+    Node *findChild(const char *name, int length = -1) const;
+    /// The node at a path relative to this one, or nullptr if there is none.
+    ///
+    /// Path segments are names separated by '/' ("Sun", "Sun/Moon"); ".." is the parent.
+    Node *findNode(const char *path) const;
 
-    // Like findNode, but a missing node or one of the wrong type is a bug:
-    // it stops with a message naming this node, the path and what went wrong.
+    /// The node at a path relative to this one, as a T: for nodes that must be there.
+    ///
+    /// Path segments are names separated by '/' ("Hud/Score"); ".." is the parent. A missing node, or one
+    /// that isn't a T, stops the game with a message naming this node, the path and what went wrong. Use
+    /// findNode for nodes that may be missing.
     template <class T> T *getNode(const char *path) const
     {
         return static_cast<T *>(getNodeChecked(path, T::TYPE));
@@ -112,23 +136,32 @@ public:
 
     // --- Tree structure ---------------------------------------------------------
 
-    void addChild(Node &child);    // appends; the child must not have a parent yet
-    void removeChild(Node &child); // unlinks; doesn't destroy anything
-    void removeFromParent();       // no-op without a parent
+    /// Adds a child after the existing ones; it must not have a parent yet.
+    ///
+    /// If this node is in the tree, the child (and its subtree) enters it now. The child's memory is not
+    /// taken over: whoever made it keeps it alive.
+    void addChild(Node &child);
+    /// Detaches a child and its subtree, which leave the tree if this node is in it; nothing is destroyed.
+    void removeChild(Node &child);
+    /// Detaches this node from its parent, as removeChild does; does nothing without a parent.
+    void removeFromParent();
 
-    // Remove this node and its subtree at the end of the frame (SceneTree::applyFrees).
-    // Must be inside the tree; calling it again before then does nothing. A pool
-    // instance's root is destroyed and its slot freed; a node of the scene itself
-    // stays in scene memory (detached) until the scene changes.
+    /// Removes this node and its subtree at the end of the frame; until then it stays valid.
+    ///
+    /// The node must be in the tree; calling it again before then does nothing. A node made from a
+    /// ScenePool is destroyed and its slot reused; a node of the scene itself stays detached until the
+    /// scene changes.
     void queueFree();
+    /// Whether queueFree() was called and the node is waiting for the end of the frame.
     bool isQueuedForFree() const { return queuedFree_; }
 
+    /// The node's parent, or nullptr if it has none.
     Node *parent() const { return parent_; }
+    /// Whether the node is in the running scene tree.
     bool isInsideTree() const { return tree_ != nullptr; }
+    /// The scene tree the node is in, or nullptr outside the tree.
     SceneTree *tree() const { return tree_; }
 
-    // Children as a range, for range-based for:
-    //     for (Node &child : node.children()) { ... }
     class ChildIterator
     {
         Node *node_;
@@ -147,12 +180,16 @@ public:
         ChildIterator end() const { return ChildIterator(nullptr); }
     };
 
+    /// The direct children, in tree order, for a range-based for loop.
+    ///
+    /// `for (Node &child : node.children())` visits each child.
     ChildRange children() const { return {firstChild_}; }
 
     // --- Tweens (tween.h) -----------------------------------------------------------
 
-    // A tween owned by this node: it stops when this node leaves the tree. Its steps
-    // may animate any node.
+    /// A new tween owned by this node, to animate properties over time.
+    ///
+    /// It stops when this node leaves the tree. Its steps may animate any node.
     Tween &createTween();
 
 protected:

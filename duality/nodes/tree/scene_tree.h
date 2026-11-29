@@ -57,6 +57,20 @@
 #define DL_FREE_QUEUE 128
 #endif
 
+/// @page SceneTree
+/// The tree of nodes one screen shows: its scene, scene changes, and what the frame holds.
+///
+/// A node reaches its tree with `tree()` (a pointer; nullptr while the node is outside a
+/// tree). Each screen has its own tree, so a scene change from a node replaces the scene on
+/// that node's screen only:
+///
+///     tree()->changeScene("level2", Transition::fade(20));     // to black, load, back
+///     tree()->changeScene(*tree()->currentScene());           // restart this scene
+///     tree()->createTween().tweenProperty(*logo, "position", Vector2{128, 60}, 40);
+///
+/// A scene's nodes live in scene memory: 64 KB by default (about 650 Sprite2Ds); a game sets
+/// another size with `-DDL_SCENE_MEMORY=...` in its Makefile. Too many nodes for it panics.
+
 class Camera2D;
 class SceneStage;
 class ScenePoolBase;
@@ -81,20 +95,25 @@ public:
     // tree, which calls ready() on nodes that haven't been ready before.
     // A loaded scene that was the root is unloaded first.
     void setRoot(Node &root);
+    /// The root node of the scene on this tree; nullptr when nothing is loaded.
     Node *root() const { return root_; }
 
     // Unload the current scene (if any) and load `scene` now: its nodes are
     // built in scene memory, enter the tree, and become ready.
     void loadScene(const SceneData &scene);
 
-    // Ask for a scene change (safe to call from any node's process(), including
-    // one that's about to be destroyed). Panics if there's no scene of that name.
-    // In a stage it replaces the scene on the screen this tree shows (SceneStage::changeScene).
-    // Without a transition (a cut) the scene changes at the end of this frame;
-    // with one, at the end of the frame its "out" covers the screen (transition.h).
-    // A request during another transition's "out" is ignored (the first wins); a
-    // cut always wins.
+    /// Replaces the scene on this screen with the scene named `name` (its file's name, without
+    /// `.scene.json`).
+    ///
+    /// Safe to call from any node's process(), even one the change destroys. Without a
+    /// transition (a cut) the scene changes at the end of this frame; with one, at the end of the
+    /// frame its "out" half covers the screen, and its "in" half shows the new scene. A request
+    /// during another transition's "out" is ignored (the first one wins); a cut always wins.
+    /// Panics if no scene has that name.
     void changeScene(const char *name, const Transition &transition = {});
+    /// Replaces the scene on this screen with `scene`, as changeScene(name) does.
+    ///
+    /// `*currentScene()` restarts the current scene with fresh nodes.
     void changeScene(const SceneData &scene, const Transition &transition = {});
     // The scene to load at the end of this frame, if any.
     const SceneData *pendingScene() const { return pending_; }
@@ -102,10 +121,11 @@ public:
     // one was loaded.
     bool applySceneChange();
 
-    // Lay this tree's screens out for another screen plan (platform/screen_plan.h), for a while:
-    // `plan`, or the scene's own again (nullptr). Like a scene change, at the end of the frame the
-    // transition's "out" covers the screens (a cut: at the end of this one): everything on them is
-    // uploaded again into the new layout, unseen. The next scene change brings its scene's plan.
+    /// Lays this tree's screens out with another screen plan for a while; nullptr goes back to
+    /// the scene's own plan.
+    ///
+    /// The change happens like a scene change: at the end of this frame (a cut) or once the
+    /// transition's "out" half covers the screen. The next scene change brings its own scene's plan.
     void setScreenPlan(const ScreenPlan *plan, const Transition &transition = {});
     // End of the frame (the stage's applyChanges): change the plan, if one is due; true if it did.
     bool applyPlanChange();
@@ -121,25 +141,33 @@ public:
     {
         transition_.apply(display, layout, drawnScreens());
     }
+    /// True while a transition plays on this tree (either half).
     bool transitioning() const { return transition_.active(); }
     // This tree's scene takes no input now: its transition's "out" towards a new scene is
     // running. Whoever runs the passes mutes the input around this tree's (SceneStage).
     bool mutesInput() const { return target_ || pending_; }
 
-    // A tween owned by no node (tween.h): it runs until it finishes or is killed,
-    // across scene changes (steps aimed at destroyed nodes are dropped).
+    /// A new tween owned by no node: it runs until it finishes or is killed, even across scene
+    /// changes (steps aimed at nodes destroyed meanwhile are dropped).
+    ///
+    /// A tween that belongs to one node (stopped when the node leaves) comes from the node's own
+    /// createTween(). See the Tween page.
     Tween &createTween();
     const TransitionPlayer &transition() const { return transition_; }
 
     // Remove the root from the tree; destroy it if it was a loaded scene.
     void unload();
 
-    const SceneData *currentScene() const { return loaded_.scene; } // nullptr: code-built or none
+    /// The scene this tree shows; nullptr when its root was built in code or nothing is loaded.
+    const SceneData *currentScene() const { return loaded_.scene; }
 
-    // The 2D engine this tree draws a Single scene with (a tree on its own: the main one).
-    // Which physical screen that engine drives is the stage's (SceneStage::engineOn).
+    /// The 2D engine this tree draws with: Main or Sub.
+    ///
+    /// Which physical screen (top or bottom) an engine drives can change at run time
+    /// (`app::stage().swapScreens()`).
     Engine engine() const { return engine_; }
-    // The current scene is a Single one: it draws with engine() alone, in its own world.
+    /// True when the current scene is a single-screen one (it draws on engine() alone); false for
+    /// a two-screen scene.
     bool singleScreen() const { return single_; }
     // The engines' halves this tree draws: None (nothing loaded), its engine's (a Single
     // scene), Both (a Dual scene or a root built in code).
@@ -164,6 +192,7 @@ public:
 
     // The overlap pass (collision.h); the app loop runs physics().update()
     // after propagate().
+    /// This tree's collision world: the bodies and areas of its scene, and queries on them.
     PhysicsServer &physics() { return physics_; }
 
     // The GUI pass (gui_input.h); the app loop runs gui().update() before process().
@@ -179,8 +208,11 @@ public:
     void addCamera(Camera2D &camera);
     void removeCamera(Camera2D &camera);
 
-    size_t nodeCount() const { return nodeCount_; } // as of the last process()
+    /// The number of nodes in the tree, as of the last frame's process pass.
+    size_t nodeCount() const { return nodeCount_; }
     const BumpAllocator &frameMemory() const { return *frameMemory_; }
+    /// The scene memory: `sceneMemory().used()` is the bytes the current scene's nodes take, of
+    /// DL_SCENE_MEMORY (default 64 KB).
     const BumpAllocator &sceneMemory() const { return *sceneMemory_; }
     const ScenePoolBase *firstPool() const { return pools_; } // walk with nextPool()
 

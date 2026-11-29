@@ -48,8 +48,8 @@ public:
     /// @group Container
     BoxAlignment alignment = BoxAlignment::Begin;
 
-    // Lay the children out again at the next propagation: after changing a child's size or
-    // visibility in code (adding or removing one does it already).
+    /// Lays the children out again at the next transform update: call it after changing a child's size
+    /// or visibility in code (adding or removing a child does it already).
     void queueSort() { sortPending_ = true; }
 
     InheritedState propagate(InheritedState fromParent) override;

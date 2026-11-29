@@ -32,8 +32,9 @@ public:
     /// @group Range
     fx12 value() const { return value_; }
     void setValue(fx12 value);
-    // Where the value is between the limits: 0 at minValue, 1 at maxValue.
+    /// Where the value is between the limits: 0 at minValue, 1 at maxValue.
     fx12 ratio() const;
+    /// Sets the value by where it is between the limits: 0 minValue, 1 maxValue (then fitted to a step).
     void setRatio(fx12 ratio);
 
     /// Emitted with the new value when it changes (by the player or by code).

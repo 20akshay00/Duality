@@ -70,19 +70,24 @@ public:
     Screens screens() const { return screens_; }
     void setScreens(Screens screens);
 
-    // Map coordinates (Godot's local_to_map / map_to_local): the cell containing a
-    // point in this node's space (its top-left corner is (0, 0)), and a cell's middle.
+    /// The cell containing a point given in this layer's own pixels (its top-left corner is (0, 0)).
+    ///
+    /// Points left of or above the map give negative cells.
     MapCell localToMap(Vector2 local) const;
+    /// The middle of a cell, in this layer's own pixels (its top-left corner is (0, 0)).
     Vector2 mapToLocal(MapCell cell) const;
-    // The same from world positions (where the layer is now).
+    /// The cell under a point in the world, in pixels: `ground->worldToMap(player->globalPosition())`.
+    ///
+    /// Uses where the layer is now; the layer's own rotation and scale are not taken into account.
     MapCell worldToMap(Vector2 world) const;
 
-    // A cell's tile (-1: empty, or outside the map), and its flips.
+    /// A cell's tile: its index in the tile set, or -1 for an empty cell or one outside the map.
     int cellTile(MapCell cell) const;
+    /// Whether a cell's tile is drawn mirrored left to right.
     bool cellFlipX(MapCell cell) const;
+    /// Whether a cell's tile is drawn upside down.
     bool cellFlipY(MapCell cell) const;
-    // A cell's tile, to read its custom data (Godot's get_cell_tile_data); invalid
-    // for an empty cell.
+    /// A cell's tile, to read the custom data set on it in Tiled (invalid for an empty cell).
     TileData cellTileData(MapCell cell) const;
 
 private:

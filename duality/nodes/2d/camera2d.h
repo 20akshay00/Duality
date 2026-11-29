@@ -73,14 +73,18 @@ public:
     /// @group Smoothing
     fx12 positionSmoothingSpeed = 0.15_fx;
 
-    // The middle of the whole view (with Both: of the tall window, in the gap), as of
-    // the last update (world pixels, whole).
+    /// The middle of the view in world pixels (whole), as of the last update (once per frame).
+    ///
+    /// With screens Both it is the middle of the tall window, in the gap between the screens. It differs
+    /// from the camera's position while smoothing, drag margins, offset or limits move the view.
     Vector2 screenCenter() const { return center_; }
     // Where the view's top-left corner is on a screen it covers (world pixels).
     Vector2 viewOrigin(Engine engine, const ScreenLayout &layout) const;
     bool covers(Engine engine) const { return enabled && includes(screens, engine); }
 
-    void resetSmoothing() { fresh_ = true; } // the next update jumps to the target
+    /// Makes the next update jump straight to the target, without smoothing (after a teleport or a
+    /// respawn).
+    void resetSmoothing() { fresh_ = true; }
 
     // The SceneTree's per-frame step (and tests').
     void updateView(const ScreenLayout &layout);

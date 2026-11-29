@@ -45,8 +45,43 @@
 #define DL_SAVE_BYTES 4096
 #endif
 
+/// @page Save data
+/// Keeps a plain struct in a file on the SD card: the DSi's own slot, a flashcart's card on a
+/// DS, a folder on the PC.
+///
+/// Declare the struct, list the members to save with the DL_SAVE macro after it (in the same
+/// header), and load and store it:
+///
+///     struct Progress { int best = 0; bool musicOn = true; char name[12] = "PLAYER"; };
+///     DL_SAVE(Progress, best, musicOn, name)
+///
+///     inline Progress progress;     // a global: it outlives every scene
+///     save::load(progress);         // at start-up; missing members keep their defaults
+///     save::store(progress);        // at a quiet moment: it blocks for a moment
+///
+/// Only the listed members are saved. Their types: integers and enums of up to 32 bits, bool,
+/// fx12, Vector2, Color, char[N] (a string), and fixed arrays of 8-, 16- and 32-bit integers;
+/// another type is a compile error. A save file holds 4096 bytes (a game raises it with
+/// `-DDL_SAVE_BYTES=...`); a struct that doesn't fit is a compile error.
+///
+/// Later versions of the game may add, remove, reorder or resize members and still load older
+/// saves (and the other way round): a saved value with no member is skipped, a member with no
+/// saved value keeps its default, a member whose type changed keeps its default, and arrays
+/// and strings take what fits. A struct renamed in C++ keeps its saves with
+/// `DL_SAVE_AS(NewName, "OldName", members...)`.
+///
+/// Whenever the power goes, one complete save is on the card. Nothing here panics on a bad
+/// card: the results say what happened, and the struct keeps its values unless a load succeeds.
+
 namespace save {
 
+/// What a load, store or erase did.
+///
+/// Loaded: read from the slot's file. Recovered: read from the leftovers of a store that was cut
+/// short. Missing: no file yet (the first run), the defaults stay. Corrupt: only damaged files
+/// (or another struct's), the defaults stay. Unavailable: no storage (no SD card, or an emulator
+/// without one). Stored. WriteFailed: card full, removed or write-protected; the previous save
+/// is intact. Erased.
 enum class Result : uint8_t
 {
     Loaded,      // from the slot's file
@@ -58,6 +93,7 @@ enum class Result : uint8_t
     WriteFailed, // card full, removed or write-protected: the previous save is intact
     Erased,
 };
+/// The result's name as text ("Loaded", "WriteFailed", ...), for messages.
 const char *resultName(Result result);
 
 // What a record holds.
@@ -96,19 +132,31 @@ struct SaveType
 constexpr int HEADER_BYTES = 20;
 constexpr int RECORD_HEADER_BYTES = 7;
 
-// The storage calls (platform.h). False when there is none.
+// The storage calls (platform.h).
+/// True if there is storage to save on (an SD card, or the PC's folder).
 bool available();
 
 Result loadType(const SaveType &type, void *object, const char *slot);
 Result storeType(const SaveType &type, const void *object, const char *slot);
+/// Deletes the save in `slot`; returns Erased, or why it couldn't.
 Result erase(const char *slot = "save");
 
+/// Reads `object` (a DL_SAVE struct) from the save in `slot`; returns Loaded or Recovered, or
+/// why it couldn't.
+///
+/// The struct changes only if the load succeeds; members the save doesn't have keep their
+/// values. A game may keep several saves in slots of its own names ("save" is the file
+/// save.sav).
 template <class T>
 Result load(T &object, const char *slot = "save")
 {
     return loadType(dlSaveType(static_cast<const T *>(nullptr)), &object, slot);
 }
 
+/// Writes `object` (a DL_SAVE struct) to the save in `slot`; returns Stored, or why it couldn't.
+///
+/// It blocks while the card is written: call it at a quiet moment (a menu, the end of a
+/// level), not every frame. If it fails, the previous save is intact.
 template <class T>
 Result store(const T &object, const char *slot = "save")
 {

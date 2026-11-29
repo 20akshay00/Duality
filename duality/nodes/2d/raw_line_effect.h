@@ -36,7 +36,11 @@ public:
     /// Which screens it applies to.
     Screens screens = Screens::Both;
 
-    // Called once per line (0..191) of each screen it applies to, before the frame is drawn.
+    /// Called once per line `y` (0..191) of each screen it applies to, before the frame is drawn:
+    /// change `registers` to set that line's display registers as the hardware takes them.
+    ///
+    /// It runs 192 times a frame per screen, so keep it to a few operations; it runs after the layer
+    /// and screen effects, in tree order.
     virtual void line(Engine engine, int y, LineState &registers) const
     {
         (void)engine;

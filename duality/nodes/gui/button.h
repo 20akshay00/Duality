@@ -39,7 +39,7 @@ public:
     /// Emitted when it is pressed (not while disabled).
     Signal<> pressed;
 
-    // Press it from code (as the GUI pass does): the sound and `pressed`, unless disabled.
+    /// Presses it from code, as the player would: plays pressSound and emits `pressed`, unless disabled.
     void press();
 
 protected:

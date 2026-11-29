@@ -678,6 +678,20 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     virtual code members) and "Code" (the others); a registered member's signature is its
     name's tooltip. The filter also matches code members' and page entries' names
     (`getNode` finds Node). Tests: `tests/editor/project/test_type_catalog.cpp`.
+    Steps 3 and 4 done (2026-11-29), comments only. Code members: Node (life cycle, lookup,
+    tree, `queueFree`, `createTween`, `is` / `as`), Node2D, AnimatedSprite2D, Camera2D, Label,
+    TileMapLayer, CollisionObject2D, PhysicsBody2D, CharacterBody2D (`moveAndSlide` and the
+    floor / wall queries), RayCast2D, the line effects' overrides, Control (focus), Button,
+    Range, BoxContainer, AudioStreamPlayer. A registered accessor's setter stays `//` (a
+    `///` would list the property twice). Pages: SceneTree, Tween, Input, OS, Debug, Save
+    data, fx12, Vector2, Signals. The D5 test (`the_engine_documents_its_core_code_api`)
+    checks Node's list, `moveAndSlide` and that every page has text and entries.
+    *Known gaps in dldoc:* friend functions are not read (fx12's and Vector2's binary
+    operators, `abs`, are documented but absent); indented example lines in a `///` block
+    are joined into one paragraph; an enum entry shows no values; members of a class
+    template show `Fixed<Frac>` rather than `fx12`; the summary ends at the first ". "
+    ("e.g. 2026"); a documented plain struct outside a page (KinematicCollision2D) is not
+    shown.
 - **The smaller v1 features, part 1: files (2026-11-28):**
   - **Outside changes** (`editor/project/project_watcher`, tested): once a second the editor compares
     the times of `scenes/`, `art/`, `maps/`, `fonts/`, `sounds/` and `project.json`. A changed scene

@@ -35,18 +35,31 @@ public:
     /// @group Floor
     fx12 floorSnapLength = 1;
 
-    // Move by velocity; on contact, slide: the rest of the motion and the velocity
-    // lose their part into the surface, and it moves again (at most MAX_SLIDES
-    // times). True if it touched anything.
+    /// Moves the body by `velocity` (pixels per frame; call it once a frame), sliding along what it
+    /// touches; true if it touched anything.
+    ///
+    /// On a contact with a body or tile on its `mask`, the rest of the motion and `velocity` lose their
+    /// part into the surface (landing stops a fall, a wall stops a run), and it moves on along it, up to
+    /// 4 contacts a frame. Each contact is sorted by `upDirection` and `floorMaxAngle` into floor, wall or
+    /// ceiling: read them after with isOnFloor(), isOnWall() and isOnCeiling(). Falling straight onto a
+    /// floor with floorStopOnSlope, it stops there (velocity zero) instead of sliding down a slope. On the
+    /// floor last frame and not moving up, it keeps to floor up to floorSnapLength below.
     bool moveAndSlide();
 
+    /// Whether the last moveAndSlide() touched a floor (or kept to one).
     bool isOnFloor() const { return onFloor_; }
+    /// Whether the last moveAndSlide() touched a wall: a surface neither floor nor ceiling.
     bool isOnWall() const { return onWall_; }
+    /// Whether the last moveAndSlide() touched a ceiling: a surface facing against `upDirection`.
     bool isOnCeiling() const { return onCeiling_; }
+    /// The floor's surface direction (length 1) at the last moveAndSlide()'s floor contact; zero when
+    /// not on the floor.
     Vector2 floorNormal() const { return floorNormal_; }
 
-    // The contacts of the last moveAndSlide().
+    /// How many contacts the last moveAndSlide() had (0 to 4).
     int slideCollisionCount() const { return slideCount_; }
+    /// The last moveAndSlide()'s contact `i`, from 0 to slideCollisionCount() - 1, in the order they
+    /// happened.
     const KinematicCollision2D &slideCollision(int i) const;
 
 private:

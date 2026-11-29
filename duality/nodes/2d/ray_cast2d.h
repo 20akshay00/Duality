@@ -35,11 +35,20 @@ public:
     /// Ignore the collision object it is a child of (a player's ray doesn't see the player).
     bool excludeParent = true; // ignore the collision object it is attached to
 
+    /// Whether the ray hits something this frame.
+    ///
+    /// Worked out when first asked in a frame and kept for the rest of it; the node must be in the tree.
     bool isColliding();
-    Node2D *collider();   // a CollisionObject2D or a TileMapLayer
-    MapCell colliderMapCell(); // the tile's cell, when the collider is a TileMapLayer
-    Vector2 collisionPoint();  // world pixels
+    /// The first thing the ray hits: a CollisionObject2D or a TileMapLayer; null if nothing.
+    Node2D *collider();
+    /// The cell of the tile it hits, when collider() is a TileMapLayer.
+    MapCell colliderMapCell();
+    /// Where the ray hits, in world pixels.
+    Vector2 collisionPoint();
+    /// The surface direction (length 1) where the ray hits, pointing back towards the ray's start.
     Vector2 collisionNormal();
+    /// Casts the ray again now, from where the node is: after moving it or changing its settings
+    /// within the frame.
     void forceRaycastUpdate();
 
 private:

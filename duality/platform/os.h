@@ -20,64 +20,105 @@
 
 #include <cstdint>
 
+/// @page OS
+/// The console itself: the date and time, its owner's settings, the battery, the backlight,
+/// and sleeping when the lid closes.
+///
+///     os::DateTime t = os::now();                   // t.hour, t.weekday, ...
+///     if (!*progress.name) copy(os::userName());    // the owner's name, from the console's settings
+///
+/// DS / DSi: the real-time clock and the owner's settings in the console. PC host: the
+/// computer's clock, the account's name and the locale. The settings are read once at
+/// start-up, so these calls cost nothing.
+///
+/// The lid: on the frame it closes, every node's onPaused() runs; after that frame the
+/// console sleeps until the lid opens, and then every node's onResumed() runs. Sleep only
+/// starts between frames, so it never cuts a save in half. PC host: F3 is the lid.
+
 namespace os {
 
+/// A date and time of day, as the console's clock gives it.
 struct DateTime
 {
+    /// The year, in full: 2026, say.
     int year = 2000;
-    int month = 1; // 1-12
-    int day = 1;   // 1-31
+    /// The month, 1-12.
+    int month = 1;
+    /// The day of the month, 1-31.
+    int day = 1;
+    /// The time of day: hour 0-23, minute 0-59, second 0-59.
     int hour = 0, minute = 0, second = 0;
-    int weekday = 6; // 0 = Sunday .. 6 = Saturday (1 January 2000 was a Saturday)
+    /// The day of the week: 0 = Sunday to 6 = Saturday.
+    int weekday = 6; // (1 January 2000 was a Saturday)
 };
 
-// The console's clock (the DS keeps no time zone: it is whatever its owner set).
+/// The date and time on the console's clock, as its owner set it (no time zone).
 DateTime now();
 
+/// The language chosen in the console's settings.
 enum class Language : uint8_t
 {
     Japanese, English, French, German, Italian, Spanish, Chinese, Korean,
 };
 
+/// The owner's birthday, from the console's settings.
 struct Birthday
 {
-    int month = 0, day = 0; // 0 when unknown
+    /// Month 1-12 and day 1-31; both 0 when unknown.
+    int month = 0, day = 0;
+    /// True if the owner entered a birthday.
     bool known() const { return month != 0; }
 };
 
-// The owner's name (at most 10 characters). Accented Latin letters lose their
-// accents (the fonts are ASCII); "" when unset or when the name has other characters
-// (a Japanese name, say): fall back to a name of the game's own.
+/// The owner's name, at most 10 characters.
+///
+/// Accented Latin letters lose their accents (the fonts are ASCII). "" when unset or when the
+/// name has other characters (a Japanese name, say): fall back to a name of the game's own.
 const char *userName();
+/// The language of the console's settings: Japanese, English, French, German, Italian, Spanish,
+/// Chinese or Korean.
 Language language();
-Color favouriteColor(); // one of the 16 theme colours of the DS's settings
+/// The owner's favourite colour: one of the 16 theme colours of the console's settings.
+Color favouriteColor();
+/// The owner's birthday; check known() first.
 Birthday birthday();
 
-// Sleep when the lid closes (the default), or keep running.
+/// Sleep when the lid closes (true, the default), or keep running (music players).
+///
+/// Either way every node gets onPaused() when the lid closes and onResumed() when it opens.
 void setSleepOnLid(bool sleep);
+/// True if the console sleeps when the lid closes.
 bool sleepOnLid();
 
-// True on a DSi running the game in DSi mode: the CPU at 134 MHz (twice the DS's) and 16 MB
-// of RAM. A game whose project.json says "console": "DSi" only runs there; one for the DS
-// (the default) runs on both, sized for the DS, and only runs faster on a DSi. PC host: true
-// when the game is built for the DSi.
+/// True on a DSi running the game in DSi mode: the CPU at 134 MHz (twice the DS's) and 16 MB
+/// of RAM.
+///
+/// A game whose project.json says "console": "DSi" only runs there; one for the DS (the
+/// default) runs on both and only runs faster on a DSi. PC host: true when the game is built
+/// for the DSi.
 bool isDSi();
 
-// The battery: its level, 0-15 (a DSi measures it; a DS only knows high or low, given as 15 and
-// 3), and whether the charger is in. Asked of the console at most once a second (it's a round
-// trip to the ARM7), so call it as often as you like. PC host: the computer's battery, or the
-// level chosen in the resource monitor.
+/// The battery's state.
 struct Battery
 {
+    /// The charge, 0-15. A DSi measures it; a DS only knows high or low, given as 15 and 3.
     int level = 15;
+    /// True while the charger is in.
     bool charging = false;
-    bool low() const { return level <= 3; } // time to save and warn
+    /// True when the level is 3 or less: time to save and warn the player.
+    bool low() const { return level <= 3; }
 };
+// Asked of the console at most once a second (a round trip to the ARM7).
+/// The battery's level and whether it is charging. Cheap: call it as often as you like.
+///
+/// PC host: the computer's battery, or the level chosen in the resource monitor (F4).
 Battery battery();
 
-// The screens' backlight: 0 off, 1 (dim) to 5 (brightest). The console uses the nearest it has
-// (DSi: 1-5; DS Lite: 2-5, 1 is 2; DS: on or off) and this returns that. A DSi keeps the setting
-// after it's switched off, as its own menu does. PC host: dims the window.
+/// Sets the screens' backlight: 0 off, 1 (dim) to 5 (brightest); returns the level used.
+///
+/// The console uses the nearest level it has (DSi: 1-5; DS Lite: 2-5, 1 becomes 2; DS: on or
+/// off). A DSi keeps the setting after it is switched off, as its own menu does. PC host: dims
+/// the window.
 int setBacklight(int level);
 
 // --- Engine-internal -----------------------------------------------------------

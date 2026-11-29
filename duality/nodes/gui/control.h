@@ -72,10 +72,13 @@ public:
     /// The stylus came down on it (the topmost control there).
     Signal<> touched; // the stylus came down on this control (the topmost one there)
 
-    // Take the focus (taking it from whoever had it); the GUI pass calls this for
-    // taps and the d-pad. Ignored outside the tree or with focusMode None.
+    /// Takes the focus from whichever control has it.
+    ///
+    /// Ignored outside the tree or with focusMode None. Taps and the d-pad do the same.
     void grabFocus();
-    void releaseFocus(); // if this control has it
+    /// Gives up the focus if this control has it: then no control has it.
+    void releaseFocus();
+    /// Whether this control has the focus.
     bool hasFocus() const;
 
     // The box in world space, as of the last propagate().

@@ -53,6 +53,35 @@
 #endif
 
 
+/// @page Tween
+/// Animates node properties over a number of frames along an easing curve, in steps.
+///
+/// A node's createTween() gives a tween owned by that node (it stops when the node leaves
+/// the tree); `tree()->createTween()` gives one owned by no node. A tween frees itself when it
+/// finishes.
+///
+///     Tween &t = createTween();
+///     t.tweenProperty(*logo, "position", Vector2{128, 60}, 40).setTrans(Trans::Bounce).setEase(Ease::Out);
+///     t.parallel().tweenProperty(*menu, "position", Vector2{0, 0}, 30);  // with the logo's step
+///     t.tweenInterval(30);                                               // half a second's pause
+///     t.tweenCallback<&Title::menuShown>(this);                          // then a call
+///
+///     Tween &blink = createTween().setLoops();                           // forever
+///     blink.tweenProperty(*pressStart, "visible", false, 20);
+///     blink.tweenProperty(*pressStart, "visible", true, 20);
+///
+/// Steps run one after another; parallel() runs the next step with the one before. Each step
+/// names its own target node; a target destroyed meanwhile drops its steps and the rest carries
+/// on. Times are in frames (60 a second).
+///
+/// Curves: `Trans` is the shape (Linear, Sine, Quad, Cubic, Back: overshoots a little, Bounce,
+/// Elastic: overshoots and rings); `Ease` is where it is slow (In: at the start, Out: at the end,
+/// InOut: both, the default; OutIn).
+///
+/// Limits: 32 tweens and 128 steps at once (a game raises them with `-DDL_TWEENS=...` and
+/// `-DDL_TWEEN_STEPS=...`); more panics. A `Tween &` is valid while the tween runs: don't keep
+/// it after it finishes.
+
 struct TweenStep; // a step, in the step pool (tween.cpp)
 
 // A value a step moves: up to two 32-bit parts (fx12 raw, Vector2 x/y, int, rgb15, bool).
@@ -64,15 +93,24 @@ struct TweenValue
 class Tween
 {
 public:
+    /// Adds a step that moves `target`'s property `property` to `to` over `frames` frames.
+    ///
+    /// The step starts from the value the property has when the step starts. The property is
+    /// set through its setter, by its name as the inspector shows it. Types: int (angles too),
+    /// fx12, Vector2, Color, bool (set at the end of the step). A wrong name or type panics.
+    /// Returns the tween, so setTrans / setEase apply to this step.
     template <class V>
     Tween &tweenProperty(Node &target, const char *property, V to, int frames)
     {
         return addProperty(target, property, valueKind<V>(), pack(to), frames);
     }
 
+    /// Adds a step that waits `frames` frames.
     Tween &tweenInterval(int frames);
 
-    // Calls target->Method() when reached (takes no time).
+    /// Adds a step that calls `target->Method()` when reached; it takes no time.
+    ///
+    ///     t.tweenCallback<&Player::respawn>(this);
     template <auto Method, class T>
     Tween &tweenCallback(T *target)
     {
@@ -80,7 +118,10 @@ public:
         return addCallback(*target, [](Node &n) { (static_cast<T &>(n).*Method)(); });
     }
 
-    // Calls target->Method(value) every frame, value going from `from` to `to`.
+    /// Adds a step that calls `target->Method(value)` every frame for `frames` frames, the value
+    /// going from `from` to `to` along the curve.
+    ///
+    ///     tree()->createTween().tweenMethod<&Catcher::setDim>(this, 0, 10, 30);
     template <auto Method, class T, class V>
     Tween &tweenMethod(T *target, V from, V to, int frames)
     {
@@ -89,18 +130,31 @@ public:
                          [](Node &n, const TweenValue &v) { (static_cast<T &>(n).*Method)(unpack<V>(v)); });
     }
 
-    Tween &parallel();                      // the next step runs with the previous one
-    Tween &setParallel(bool parallel = true); // all later steps (until set back)
-    Tween &setLoops(int loops = 0);         // run this many times; 0 = forever
+    /// Makes the next step run at the same time as the step before it.
+    Tween &parallel();
+    /// Makes every later step run at the same time as the one before (true), or one after
+    /// another again (false).
+    Tween &setParallel(bool parallel = true);
+    /// Runs all the steps `loops` times; 0 repeats them until the tween is killed.
+    Tween &setLoops(int loops = 0);
+    /// Sets the curve's shape (Linear, Sine, Quad, Cubic, Back, Bounce, Elastic) of the step
+    /// just added; before any step, the default for the steps after.
     Tween &setTrans(Trans trans);
+    /// Sets where the curve is slow (In, Out, InOut, OutIn) for the step just added; before any
+    /// step, the default for the steps after. Default: InOut.
     Tween &setEase(Ease ease);
-    void kill(); // stops at once, without `finished`
+    /// Stops the tween at once, where it is; `finished` is not emitted.
+    void kill();
 
+    /// True until the tween finishes or is killed.
     bool isRunning() const { return used_; }
+    /// The node that owns the tween; nullptr for one made by the tree.
     Node *owner() const { return owner_; }
 
-    Signal<Tween &> finished;  // after the last step (of the last loop)
-    Signal<int> stepFinished;  // after each step (a group of parallel steps counts as one), its index
+    /// Emitted after the last step (of the last loop), with the tween.
+    Signal<Tween &> finished;
+    /// Emitted after each step, with its index from 0 (parallel steps together count as one).
+    Signal<int> stepFinished;
 
     // --- Engine ------------------------------------------------------------------
     enum class ValueKind : uint8_t

@@ -11,34 +11,71 @@
 
 #include <cstdint>
 
+/// @page Vector2
+/// A 2D vector of two fx12: positions, velocities, offsets, in pixels.
+///
+/// x grows to the right and y grows DOWN the screen.
+///
+///     Vector2 position{100, 50};
+///     Vector2 velocity = Vector2{3, -2}.normalized() * 4; // 4 pixels a frame, up and right
+///     position += velocity;
+///     if ((target - position).length() < 8) ...            // within 8 pixels
+///
+/// Arithmetic: `+ -` between vectors, `* /` by an fx12 or an int (on either side for `*`),
+/// their `+= -= *= /=` forms, unary `-`, and `== !=`.
+
 struct Vector2
 {
+    /// The components: x to the right, y down.
     fx12 x, y;
 
+    /// The opposite vector.
     constexpr Vector2 operator-() const { return {-x, -y}; }
 
+    /// Adds `o`.
     constexpr Vector2 &operator+=(Vector2 o) { x += o.x; y += o.y; return *this; }
+    /// Subtracts `o`.
     constexpr Vector2 &operator-=(Vector2 o) { x -= o.x; y -= o.y; return *this; }
+    /// Scales by `k`.
     constexpr Vector2 &operator*=(fx12 k) { x *= k; y *= k; return *this; }
+    /// Scales by the int `k`.
     constexpr Vector2 &operator*=(int k)  { x *= k; y *= k; return *this; }
+    /// Divides both components by `k`.
     constexpr Vector2 &operator/=(fx12 k) { x /= k; y /= k; return *this; }
+    /// Divides both components by the int `k`.
     constexpr Vector2 &operator/=(int k)  { x /= k; y /= k; return *this; }
 
+    /// The sum.
     friend constexpr Vector2 operator+(Vector2 a, Vector2 b) { return a += b; }
+    /// The difference: `b - a` points from a to b.
     friend constexpr Vector2 operator-(Vector2 a, Vector2 b) { return a -= b; }
+    /// The vector scaled by `k`.
     friend constexpr Vector2 operator*(Vector2 v, fx12 k) { return v *= k; }
+    /// The vector scaled by `k`.
     friend constexpr Vector2 operator*(fx12 k, Vector2 v) { return v *= k; }
+    /// The vector scaled by the int `k`.
     friend constexpr Vector2 operator*(Vector2 v, int k)  { return v *= k; }
+    /// The vector scaled by the int `k`.
     friend constexpr Vector2 operator*(int k, Vector2 v)  { return v *= k; }
+    /// The vector divided by `k`.
     friend constexpr Vector2 operator/(Vector2 v, fx12 k) { return v /= k; }
+    /// The vector divided by the int `k`.
     friend constexpr Vector2 operator/(Vector2 v, int k)  { return v /= k; }
 
+    /// True if both components are equal (gives `==` and `!=`).
     constexpr bool operator==(const Vector2 &) const = default;
 
+    /// The dot product, x*o.x + y*o.y: positive when the two point the same way, 0 at right angles.
     constexpr fx12 dot(Vector2 o) const { return x * o.x + y * o.y; }
+    /// The cross product's size, x*o.y - y*o.x: positive when `o` is clockwise from this vector on
+    /// screen.
     constexpr fx12 cross(Vector2 o) const { return x * o.y - y * o.x; } // z-component of the 3D cross product
 
     // |v|^2 overflows fx12 (max ~524288) once |v| exceeds ~724, so it is checked.
+    /// The squared length: cheaper than length() for comparing distances.
+    ///
+    /// Only for lengths up to about 724: a longer vector's square doesn't fit in an fx12 and
+    /// panics. length() works for any vector.
     constexpr fx12 lengthSquared() const
     {
         int64_t sq = rawSumOfSquares() >> fx12::FRAC_BITS; // scale 2^24 -> 2^12
@@ -47,6 +84,7 @@ struct Vector2
     }
 
     // Safe for any vector: sqrt of a scale-2^24 number has scale 2^12 = fx12.
+    /// The length. Works for any vector (the DS computes the square root in hardware).
     constexpr fx12 length() const
     {
         uint64_t sq = uint64_t(rawSumOfSquares());
@@ -54,7 +92,7 @@ struct Vector2
         return fx12::fromRaw(int32_t(root));
     }
 
-    // Unit vector in the same direction; the zero vector stays zero.
+    /// The vector of length 1 in the same direction; the zero vector stays zero.
     constexpr Vector2 normalized() const
     {
         fx12 len = length();
@@ -63,10 +101,15 @@ struct Vector2
 
     // Off a surface with unit normal n (Godot's names): bounce reflects the part
     // into the surface, slide removes it.
+    /// The vector bounced off a surface whose normal is `n` (length 1): the part into the surface
+    /// is reversed, as a ball off a wall.
     constexpr Vector2 bounce(Vector2 n) const { return *this - n * (dot(n) * 2); }
+    /// The vector slid along a surface whose normal is `n` (length 1): the part into the surface is
+    /// removed.
     constexpr Vector2 slide(Vector2 n) const { return *this - n * dot(n); }
 
-    // Rotation by `angle` binary radians (32768 = full turn); clockwise on screen.
+    /// The vector rotated clockwise on screen by `angle`, in angle units: 32768 is a full turn
+    /// (8192 a quarter).
     constexpr Vector2 rotated(int angle) const
     {
         fx12 c = cosFx(angle), s = sinFx(angle);

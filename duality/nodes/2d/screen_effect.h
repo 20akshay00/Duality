@@ -25,10 +25,12 @@
 /// One line of a screen, as a ScreenEffect sees it.
 struct ScreenLine
 {
-    // The colour where nothing is drawn, on this line.
+    /// The colour where nothing is drawn, on this line.
     Color backdrop;
-    // Towards black (-16..-1) or white (1..16), 0: none; on the layers the ScreenEnvironment's fade
-    // applies to (images, sprites and the backdrop, and Labels with fadeLabels).
+    /// The fade on this line: towards black (-16..-1) or white (1..16), 0 none.
+    ///
+    /// It applies where the ScreenEnvironment's fade does: images, sprites and the backdrop, and Labels
+    /// with fadeLabels.
     int fade = 0;
 };
 
@@ -41,7 +43,11 @@ class ScreenEffect : public Node2D
     DL_NODE(ScreenEffect, Node2D)
 
 public:
-    // Called once per line (0..191) of each of its ScreenEnvironment's screens, before the frame is drawn.
+    /// Called once per line `y` (0..191) of each of its ScreenEnvironment's screens, before the frame is
+    /// drawn: change `line` to set that line's backdrop colour and fade.
+    ///
+    /// It runs 192 times a frame per screen, so keep it to a few operations. `engine` is the one drawing
+    /// that screen (Main or Sub).
     virtual void line(Engine engine, int y, ScreenLine &line) const
     {
         (void)engine;

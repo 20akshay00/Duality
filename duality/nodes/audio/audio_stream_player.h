@@ -60,7 +60,8 @@ public:
     Signal<AudioStreamPlayer &> finished;
 
     /// What it plays, by name: a file under sounds/ without the extension ("music/dark"). An effect (a
-    /// recording or a chip sound), or a module (music, or a jingle with `jingle`).
+    /// recording or a chip sound), or a module (music, or a jingle with `jingle`). Setting it stops what
+    /// this node plays.
     const SoundEntry *stream() const { return stream_; }
     void setStream(const SoundEntry *stream); // stops what this node plays
 
@@ -68,6 +69,7 @@ public:
     void play();
     /// Stops the sound (music fades out over `fade`); `finished` isn't emitted.
     void stop();
+    /// Whether its sound is playing: from play() until it ends by itself or stop().
     bool playing() const { return playing_; }
 
 protected:

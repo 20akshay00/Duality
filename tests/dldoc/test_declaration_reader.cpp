@@ -216,3 +216,32 @@ TEST(every_registered_engine_member_has_a_doc)
     CHECK(json.find("\"range\": [\n") != std::string::npos);
     CHECK(json.find("\"showIf\": {\n") != std::string::npos);
 }
+
+TEST(the_engine_documents_its_core_code_api)
+{
+    // Code docs are opt-in (D5): a short list a newcomer needs first, and every page
+    // documents something.
+    std::vector<std::string> errors;
+    const DocSet docs = engineDocs(errors);
+    CHECK(errors.empty());
+    const auto hasCode = [&](const char *type, const char *name) {
+        for (const TypeDoc &t : docs.types)
+            if (t.name == type)
+                for (const CodeDoc &c : t.code)
+                    if (c.name == name && !c.text.empty())
+                        return true;
+        std::printf("  no code doc: %s::%s\n", type, name);
+        return false;
+    };
+    for (const char *name : {"onEnterTree", "ready", "process", "onExitTree", "getNode", "queueFree", "createTween"})
+        CHECK(hasCode("Node", name));
+    CHECK(hasCode("CharacterBody2D", "moveAndSlide"));
+
+    CHECK(!docs.pages.empty());
+    for (const PageDoc &p : docs.pages)
+    {
+        if (p.entries.empty() || p.text.empty())
+            std::printf("  empty page: %s\n", p.name.c_str());
+        CHECK(!p.entries.empty() && !p.text.empty());
+    }
+}

@@ -34,6 +34,32 @@
 #include <cstdint>
 #include <type_traits>
 
+/// @page Signals
+/// A node announces that something happened; whoever connected to the signal reacts.
+///
+/// A signal is a member `Signal<Args...>`, typed by what it passes along. Handlers are member
+/// functions of nodes, or free functions:
+///
+///     class Fruit : public Node2D {
+///     public:
+///         Signal<Fruit &> caught;                      // passes the fruit along
+///     };
+///
+///     fruit->caught.connect<&Catcher::onCaught>(this);  // Catcher::onCaught(Fruit &) is called
+///     caught.emit(*this);                              // in Fruit: calls every handler
+///
+/// The compiler checks that a handler takes the signal's arguments. The emitter doesn't know
+/// who listens; a global Signal (or one on the game's root node) serves as an event bus.
+///
+/// Handlers run in the order they were connected. A connection ends by itself when the signal's
+/// node or the handler's node is destroyed, so emit never calls a destroyed node. A handler
+/// connected during an emit is first called by the next one.
+///
+/// Connections in scene files (the editor's Signals panel) need the signal and the method
+/// registered (DL_SIGNAL, DL_METHOD), with exactly matching argument types.
+///
+/// Limit: 256 connections in all (a game raises it with `-DDL_CONNECTIONS=...`); more panics.
+
 class Node;
 
 #ifndef DL_CONNECTIONS
@@ -69,7 +95,8 @@ struct Connection
 };
 
 namespace signals {
-int connectionsUsed(); // records in use, of DL_CONNECTIONS
+/// The number of connections in use, of DL_CONNECTIONS (default 256).
+int connectionsUsed();
 } // namespace signals
 
 // The part of a signal that doesn't depend on the argument types.
@@ -81,7 +108,9 @@ public:
     SignalBase(const SignalBase &) = delete; // a copy would share the records
     SignalBase &operator=(const SignalBase &) = delete;
 
+    /// The number of handlers connected to this signal.
     int connectionCount() const;
+    /// Disconnects every handler from this signal.
     void disconnectAll();
 
 protected:
@@ -101,33 +130,45 @@ private:
     static void remove(Connection *c);
 };
 
+/// A signal passing values of the types `Args` (none: `Signal<>`) to its handlers.
+///
+/// A signal also has connectionCount() and disconnectAll() (from SignalBase).
 template <class... Args>
 class Signal : public SignalBase
 {
 public:
     static constexpr const SignatureInfo *SIGNATURE = &signatureOf<Args...>;
 
-    // A member function of a node: connect<&Catcher::onCaught>(catcher).
+    /// Connects a member function of a node: `connect<&Catcher::onCaught>(this)` calls
+    /// `this->onCaught(args...)` on every emit.
+    ///
+    /// The method takes the signal's argument types (or ones they convert to).
     template <auto Method, class T>
     void connect(T *target)
     {
         static_assert(std::is_base_of_v<Node, T>, "connect<&T::method>(target): target must be a node");
         connectErased(target, erase(&callMember<Method, T>));
     }
-    // A free function: connect<&onScore>().
+    /// Connects a free function: `connect<&onScore>()` calls `onScore(args...)` on every emit.
     template <auto Function>
     void connect() { connectErased(nullptr, erase(&callFree<Function>)); }
 
+    /// Disconnects a member function connected with connect<&T::method>(target); false if it
+    /// wasn't connected. Safe during an emit.
     template <auto Method, class T>
     bool disconnect(T *target) { return disconnectErased(target, erase(&callMember<Method, T>)); }
+    /// Disconnects a free function; false if it wasn't connected.
     template <auto Function>
     bool disconnect() { return disconnectErased(nullptr, erase(&callFree<Function>)); }
 
+    /// True if `target`'s method is connected to this signal.
     template <auto Method, class T>
     bool isConnected(const T *target) const { return isConnectedErased(target, erase(&callMember<Method, T>)); }
+    /// True if the free function is connected to this signal.
     template <auto Function>
     bool isConnected() const { return isConnectedErased(nullptr, erase(&callFree<Function>)); }
 
+    /// Calls every connected handler with `args`, in the order they were connected.
     void emit(Args... args)
     {
         if (!first_)

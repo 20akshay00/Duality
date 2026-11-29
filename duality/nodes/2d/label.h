@@ -62,6 +62,9 @@ public:
     /// as '?'.
     const char *text() const { return text_; }
     void setText(const char *text);
+    /// Sets the text printf-style: `score->format("Score %d", points)`.
+    ///
+    /// Longer than 47 characters, the text is cut. setText takes text as is ('%' is just a character).
     void format(const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 
     /// The font, by name (fonts/NAME.font.json, the engine's or the game's; ark12 if not set).

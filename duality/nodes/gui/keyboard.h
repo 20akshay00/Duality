@@ -79,7 +79,7 @@ public:
 
     Keyboard();
 
-    /// What has been typed (setting it emits nothing).
+    /// What has been typed (setting it cuts it to maxLength and emits nothing).
     const char *text() const { return text_; }
     void setText(const char *text); // cut to maxLength; emits nothing
 
