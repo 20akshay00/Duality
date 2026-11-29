@@ -126,23 +126,64 @@ void members(const char *heading, const std::vector<CatalogMember> &list, bool p
     ImGui::EndTable();
 }
 
-// Declarations as written, each with its doc below it.
-void codeEntries(const char *heading, const std::vector<const CatalogCode *> &list)
+// `member` is declared in the class entry `owner` (KinematicCollision2D::normal).
+bool memberOf(const CatalogCode &member, const CatalogCode &owner)
 {
-    if (list.empty())
+    return owner.kind == "class" && &member != &owner && member.qualified.rfind(owner.qualified + "::", 0) == 0;
+}
+
+bool hasOwnerIn(const CatalogCode &c, const std::vector<CatalogCode> &all)
+{
+    for (const CatalogCode &o : all)
+        if (memberOf(c, o))
+            return true;
+    return false;
+}
+
+// A declaration as written, its doc below it; an enum's values; a class's members after it.
+void codeEntry(const CatalogCode &c, const std::vector<CatalogCode> &all)
+{
+    ImGui::PushStyleColor(ImGuiCol_Text, colour(monitor_style::BOTTOM));
+    ImGui::TextWrapped("%s", (c.signature.empty() ? c.name : c.signature).c_str());
+    ImGui::PopStyleColor();
+    ImGui::Indent();
+    docText(c.summary, c.details);
+    for (const auto &[value, summary] : c.values)
+    {
+        ImGui::TextColored(colour(monitor_style::BOTTOM), "%s", value.c_str());
+        if (!summary.empty())
+        {
+            ImGui::SameLine();
+            ImGui::PushStyleColor(ImGuiCol_Text, colour(monitor_style::MUTED));
+            ImGui::TextWrapped("%s", summary.c_str());
+            ImGui::PopStyleColor();
+        }
+    }
+    ImGui::Unindent();
+    ImGui::Spacing();
+    if (c.kind == "class")
+    {
+        ImGui::Indent();
+        for (const CatalogCode &m : all)
+            if (memberOf(m, c))
+                codeEntry(m, {}); // its own members aren't grouped again
+        ImGui::Unindent();
+    }
+}
+
+// Declarations under a heading; members of a class entry in `all` are drawn under it.
+void codeEntries(const char *heading, const std::vector<const CatalogCode *> &list, const std::vector<CatalogCode> &all)
+{
+    std::vector<const CatalogCode *> shown;
+    for (const CatalogCode *c : list)
+        if (!hasOwnerIn(*c, all))
+            shown.push_back(c);
+    if (shown.empty())
         return;
     ImGui::Spacing();
     ImGui::SeparatorText(heading);
-    for (const CatalogCode *c : list)
-    {
-        ImGui::PushStyleColor(ImGuiCol_Text, colour(monitor_style::BOTTOM));
-        ImGui::TextWrapped("%s", (c->signature.empty() ? c->name : c->signature).c_str());
-        ImGui::PopStyleColor();
-        ImGui::Indent();
-        docText(c->summary, c->details);
-        ImGui::Unindent();
-        ImGui::Spacing();
-    }
+    for (const CatalogCode *c : shown)
+        codeEntry(*c, all);
 }
 
 template <class Keep> std::vector<const CatalogCode *> select(const std::vector<CatalogCode> &list, Keep keep)
@@ -305,9 +346,9 @@ void DocsPanel::drawScriptingPage(const TypeCatalog &catalog)
     auto ofKind = [](std::vector<std::string> kinds) {
         return [kinds](const CatalogCode &c) { return std::find(kinds.begin(), kinds.end(), c.kind) != kinds.end(); };
     };
-    codeEntries("Types", select(p->entries, ofKind({"class", "enum", "alias"})));
-    codeEntries("Functions", select(p->entries, ofKind({"function"})));
-    codeEntries("Variables and constants", select(p->entries, ofKind({"variable", "value"})));
+    codeEntries("Types", select(p->entries, ofKind({"class", "enum", "alias"})), p->entries);
+    codeEntries("Functions", select(p->entries, ofKind({"function"})), p->entries);
+    codeEntries("Variables and constants", select(p->entries, ofKind({"variable", "value"})), p->entries);
 }
 
 void DocsPanel::drawTypePage(const TypeCatalog &catalog)
@@ -366,6 +407,6 @@ void DocsPanel::drawTypePage(const TypeCatalog &catalog)
     members("Signals", t->signals, false);
     members("Methods", t->methods, false);
     // What only code uses: the virtual members a script overrides, then the rest.
-    codeEntries("Override", select(t->code, [](const CatalogCode &c) { return c.isVirtual; }));
-    codeEntries("Code", select(t->code, [](const CatalogCode &c) { return !c.isVirtual; }));
+    codeEntries("Override", select(t->code, [](const CatalogCode &c) { return c.isVirtual; }), t->code);
+    codeEntries("Code", select(t->code, [](const CatalogCode &c) { return !c.isVirtual; }), t->code);
 }

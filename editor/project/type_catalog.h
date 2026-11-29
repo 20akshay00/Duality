@@ -46,6 +46,7 @@ struct CatalogCode
     std::string signature; // as declared: "virtual void process(fx12 delta)"
     std::string summary, details;
     bool isVirtual = false, isStatic = false;
+    std::vector<std::pair<std::string, std::string>> values; // an enum's: name, summary
 };
 
 // A reference page: a header's API that isn't a node type (Input, SceneTree, fx12).

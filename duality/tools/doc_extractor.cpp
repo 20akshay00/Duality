@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <regex>
 #include <set>
 #include <sstream>
 
@@ -297,6 +298,41 @@ CodeDoc codeDoc(const DeclarationDoc &d)
     return CodeDoc{d.name, d.qualified, d.kind, d.signature, trimBlankLines(text), d.isVirtual, d.isStatic};
 }
 
+// An enum entry's values, in declaration order, documented or not.
+void addEnumValues(std::vector<CodeDoc> &entries, const std::vector<DeclarationDoc> &declarations)
+{
+    for (CodeDoc &c : entries)
+        if (c.kind == "enum")
+            for (const DeclarationDoc &d : declarations)
+                if (d.kind == "value" && d.qualified == c.qualified + "::" + d.name)
+                    c.values.push_back({d.name, d.text});
+}
+
+// A page's class template shown by the name game code uses: with `/// using fx12 = Fixed<12>;`
+// documented, `Fixed<Frac>` and `Fixed::` read `fx12` (the first documented alias wins).
+void useAliasNames(std::vector<CodeDoc> &entries)
+{
+    static const std::regex aliasOf(R"(using\s+(\w+)\s*=\s*(\w+)\s*<)");
+    std::set<std::string> renamed;
+    for (const CodeDoc &a : entries)
+    {
+        std::smatch m;
+        if (a.kind != "alias" || !std::regex_search(a.signature, m, aliasOf))
+            continue;
+        const std::string alias = m[1], name = m[2];
+        if (!renamed.insert(name).second)
+            continue;
+        const std::regex instance("\\b" + name + "<[^<>]*>"), scope("\\b" + name + "::");
+        for (CodeDoc &e : entries)
+            if (e.kind != "alias")
+            {
+                e.name = std::regex_replace(e.name, instance, alias);
+                e.signature = std::regex_replace(e.signature, instance, alias);
+                e.qualified = std::regex_replace(std::regex_replace(e.qualified, instance, alias), scope, alias + "::");
+            }
+    }
+}
+
 bool readFile(const std::string &path, std::string &out)
 {
     std::ifstream in(path, std::ios::binary);
@@ -545,10 +581,40 @@ DocSet extractDocs(const std::vector<std::string> &files, const std::vector<Decl
     }
     // A page's entries: its file's documented public declarations, but a registered type's
     // members (on that type's page instead).
+    std::set<std::string> pageFiles;
     for (PageDoc &p : out.pages)
+    {
+        pageFiles.insert(p.file);
         for (const DeclarationDoc &d : declarations)
             if (d.file == p.file && d.isPublic && !d.text.empty() && d.kind != "value" && !registered.count(d.scope))
                 p.entries.push_back(codeDoc(d));
+        useAliasNames(p.entries);
+    }
+    // A node header's other documented declarations (a result struct such as
+    // KinematicCollision2D, with its fields) are code of the first type declared there.
+    std::set<std::string> registeredEnums;
+    for (const EnumRegistration &e : enums)
+        registeredEnums.insert(e.name);
+    std::map<std::string, TypeDoc *> firstTypeIn;
+    for (TypeDoc &t : out.types)
+        if (!t.declaredIn.empty() && !pageFiles.count(t.declaredIn))
+        {
+            TypeDoc *&first = firstTypeIn[t.declaredIn];
+            if (!first || t.declaredLine < first->declaredLine)
+                first = &t;
+        }
+    for (const DeclarationDoc &d : declarations)
+    {
+        const auto t = firstTypeIn.find(d.file);
+        if (t != firstTypeIn.end() && d.isPublic && !d.text.empty() && d.kind != "value" && !registered.count(d.scope) &&
+            !(d.kind == "class" && registered.count(d.name)) && !(d.kind == "enum" && registeredEnums.count(d.name)))
+            t->second->code.push_back(codeDoc(d));
+    }
+    // Enums show their values.
+    for (TypeDoc &t : out.types)
+        addEnumValues(t.code, declarations);
+    for (PageDoc &p : out.pages)
+        addEnumValues(p.entries, declarations);
     std::sort(out.types.begin(), out.types.end(), [](const TypeDoc &a, const TypeDoc &b) { return a.name < b.name; });
     std::sort(out.enums.begin(), out.enums.end(), [](const EnumDoc &a, const EnumDoc &b) { return a.name < b.name; });
     std::sort(out.pages.begin(), out.pages.end(), [](const PageDoc &a, const PageDoc &b) { return a.name < b.name; });
@@ -614,6 +680,12 @@ Json codeJson(const CodeDoc &c)
         j["virtual"] = true;
     if (c.isStatic)
         j["static"] = true;
+    if (!c.values.empty())
+    {
+        j["values"] = Json::array();
+        for (const auto &[value, text] : c.values)
+            j["values"].push_back({{"name", value}, {"summary", docSummary(text)}});
+    }
     return j;
 }
 

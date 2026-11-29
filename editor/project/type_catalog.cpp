@@ -88,6 +88,10 @@ std::vector<CatalogCode> codeList(const Json &from, const char *key)
         c.details = str(e, "details");
         c.isVirtual = e.value("virtual", false);
         c.isStatic = e.value("static", false);
+        if (e.contains("values") && e["values"].is_array())
+            for (const Json &v : e["values"])
+                if (v.is_object())
+                    c.values.push_back({str(v, "name"), str(v, "summary")});
         out.push_back(std::move(c));
     }
     return out;

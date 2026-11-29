@@ -146,6 +146,48 @@ TEST(doc_extractor_makes_a_page_of_a_header_with_an_at_page_block)
     CHECK(docsJson(docs).find("\"pages\": [") != std::string::npos);
 }
 
+TEST(doc_extractor_lists_enum_values_names_templates_by_alias_and_keeps_helper_structs)
+{
+    const std::string page = writeTemp("dl_doc_page.h", PAGE), source = writeTemp("dl_doc_join.cpp", SOURCE);
+    const auto qualified = [](DeclarationDoc d, const char *q, const char *signature = nullptr) {
+        d.qualified = q;
+        if (signature)
+            d.signature = signature;
+        return d;
+    };
+    const std::vector<DeclarationDoc> declarations = {
+        // On the page: an enum (one value undocumented) and a class template with its alias.
+        qualified(declaration("enum", "", "Mood", "How it feels.", page, 8), "things::Mood"),
+        qualified(declaration("value", "Mood", "Calm", "at rest", page, 9), "things::Mood::Calm"),
+        qualified(declaration("value", "Mood", "Busy", "", page, 10), "things::Mood::Busy"),
+        qualified(declaration("function", "Box", "Box<N>", "Makes one.", page, 12), "Box::Box<N>", "Box<N>(int v)"),
+        qualified(declaration("function", "", "operator+", "The sum.", page, 13), "operator+",
+                  "Box<N> operator+(Box<N> a, Box<N> b)"),
+        qualified(declaration("alias", "", "box8", "The box games use.", page, 14), "box8", "using box8 = Box<8>"),
+        // In the registered type's header: a result struct, its field, the class's own doc.
+        declaration("class", "", "Waiter", "A thing that waits.", "waiter.h", 2),
+        qualified(declaration("class", "", "WaitResult", "What a wait gave.", "waiter.h", 4), "WaitResult"),
+        qualified(declaration("variable", "WaitResult", "frames", "How long it took.", "waiter.h", 5),
+                  "WaitResult::frames"),
+    };
+    std::vector<std::string> errors;
+    const DocSet docs = extractDocs({page, source}, declarations, errors);
+    CHECK(errors.empty() && docs.pages.size() == 1 && docs.types.size() == 1);
+    const std::vector<CodeDoc> &entries = docs.pages[0].entries;
+    CHECK(entries.size() == 4);
+    if (entries.size() == 4)
+    {
+        CHECK(entries[0].values.size() == 2 && entries[0].values[0].first == "Calm" &&
+              entries[0].values[0].second == "at rest" && entries[0].values[1].first == "Busy");
+        CHECK(entries[1].name == "box8" && entries[1].qualified == "box8::box8" && entries[1].signature == "box8(int v)");
+        CHECK(entries[2].signature == "box8 operator+(box8 a, box8 b)");
+        CHECK(entries[3].signature == "using box8 = Box<8>"); // the alias itself as written
+    }
+    const std::vector<CodeDoc> &code = docs.types[0].code;
+    CHECK(code.size() == 2 && code[0].qualified == "WaitResult" && code[1].qualified == "WaitResult::frames");
+    CHECK(docsJson(docs).find("\"values\": [") != std::string::npos);
+}
+
 TEST(doc_text_strips_comment_markers_and_keeps_paragraphs_and_hints)
 {
     CHECK(docText("/// One line.") == "One line.");

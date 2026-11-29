@@ -97,6 +97,7 @@ struct CodeDoc
     std::string text;
     bool isVirtual = false;
     bool isStatic = false;
+    std::vector<std::pair<std::string, std::string>> values; // an enum's: name, doc ("" if none)
 };
 
 struct TypeDoc

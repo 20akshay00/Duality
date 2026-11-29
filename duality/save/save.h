@@ -76,22 +76,16 @@
 namespace save {
 
 /// What a load, store or erase did.
-///
-/// Loaded: read from the slot's file. Recovered: read from the leftovers of a store that was cut
-/// short. Missing: no file yet (the first run), the defaults stay. Corrupt: only damaged files
-/// (or another struct's), the defaults stay. Unavailable: no storage (no SD card, or an emulator
-/// without one). Stored. WriteFailed: card full, removed or write-protected; the previous save
-/// is intact. Erased.
 enum class Result : uint8_t
 {
-    Loaded,      // from the slot's file
-    Recovered,   // from the leftovers of a store that was cut short (save.tmp or save.bak)
-    Missing,     // no file yet (the first run): the defaults stay
-    Corrupt,     // only damaged files, or another struct's: the defaults stay
-    Unavailable, // no storage (no SD card, or an emulator without one)
-    Stored,
-    WriteFailed, // card full, removed or write-protected: the previous save is intact
-    Erased,
+    Loaded,      ///< Read from the slot's file.
+    Recovered,   ///< Read from the leftovers of a store that was cut short (save.tmp or save.bak).
+    Missing,     ///< No file yet (the first run): the defaults stay.
+    Corrupt,     ///< Only damaged files, or another struct's: the defaults stay.
+    Unavailable, ///< No storage (no SD card, or an emulator without one).
+    Stored,      ///< Written.
+    WriteFailed, ///< Card full, removed or write-protected: the previous save is intact.
+    Erased,      ///< The slot's files are gone.
 };
 /// The result's name as text ("Loaded", "WriteFailed", ...), for messages.
 const char *resultName(Result result);

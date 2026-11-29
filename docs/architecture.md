@@ -691,9 +691,12 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     line by line and drawn as a code block (a framed box, unwrapped); an abbreviation's dot ("e.g.")
     doesn't end the summary; an accessor's property carries its `setter` (docs.json), shown
     as "set with setText()" under it, and a setter never becomes a code member.
-    *Known gaps in dldoc:* an enum entry shows no values; members of a class template
-    show `Fixed<Frac>` rather than `fx12`; a documented plain struct outside a page
-    (KinematicCollision2D) is not shown.
+    Then the last gaps: an enum entry lists its values (the reader keeps every enum
+    constant, documented or not); on a page, a documented alias of a class template
+    (`using fx12 = Fixed<12>`) renames `Fixed<Frac>` and `Fixed::` in its entries; a
+    node header's documented declarations outside any registered class (a result struct
+    such as KinematicCollision2D, ScreenLine) are code of the first type declared there.
+    The panel draws a class entry's members under it, indented.
 - **The smaller v1 features, part 1: files (2026-11-28):**
   - **Outside changes** (`editor/project/project_watcher`, tested): once a second the editor compares
     the times of `scenes/`, `art/`, `maps/`, `fonts/`, `sounds/` and `project.json`. A changed scene

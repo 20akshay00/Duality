@@ -222,7 +222,7 @@ CXChildVisitResult visit(CXCursor c, CXCursor, CXClientData data)
         }
     }
 
-    if (isType || !text.empty())
+    if (isType || !text.empty() || k == CXCursor_EnumConstantDecl) // every value: an enum entry lists them
     {
         DeclarationDoc d;
         d.kind = kind;
