@@ -7,6 +7,8 @@
 #include "editor/canvas/preview_platform.h"
 #include "editor/canvas/preview_scene.h"
 #include "editor/document/add_node_command.h"
+#include "editor/document/canvas_flags.h"
+#include "editor/document/set_canvas_flag_command.h"
 #include "editor/document/set_scene_settings_command.h"
 #include "editor/document/set_screen_plan_command.h"
 #include "editor/panels/screen_plan_editor.h"
@@ -87,20 +89,24 @@ int layoutIndex(const SceneSettings &s)
     return s.layout == SceneLayout::Dual ? 0 : s.screen == Screen::Top ? 1 : 2;
 }
 
-// A square button with a UI icon (editor/icons/ui), lit while `on`; flat until hovered.
-bool iconToggle(const char *id, const char *icon, bool on, const char *tip)
+// A square button with a UI icon (editor/icons/ui), lit while `on`; flat until hovered; faint
+// and inert while not enabled.
+bool iconToggle(const char *id, const char *icon, bool on, const char *tip, bool enabled = true)
 {
     const ImGuiStyle &style = ImGui::GetStyle();
     const float h = ImGui::GetFrameHeight(), s = iconSize();
     const float w = std::max(h, s + 2 * style.FramePadding.y);
     const ImVec2 at = ImGui::GetCursorScreenPos();
-    const bool clicked = ImGui::InvisibleButton(id, {w, h});
+    const bool clicked = ImGui::InvisibleButton(id, {w, h}) && enabled;
     const bool hovered = ImGui::IsItemHovered();
     ImDrawList *draw = ImGui::GetWindowDrawList();
-    if (on || hovered)
+    if (enabled && (on || hovered))
         draw->AddRectFilled(at, {at.x + w, at.y + h},
                             ImGui::GetColorU32(on ? ImGuiCol_ButtonActive : ImGuiCol_ButtonHovered), style.FrameRounding);
-    const ImU32 tint = on ? ImGui::GetColorU32(ImGuiCol_Text) : hovered ? monitor_style::BOTTOM : monitor_style::MUTED;
+    const ImU32 tint = !enabled ? monitor_style::FAINT
+                       : on     ? ImGui::GetColorU32(ImGuiCol_Text)
+                       : hovered ? monitor_style::BOTTOM
+                                 : monitor_style::MUTED;
     drawIcon(draw, {std::round(at.x + (w - s) / 2), std::round(at.y + (h - s) / 2)}, editorIcons().ui(icon), tint);
     if (tip && hovered)
         editor_tooltip::text("%s", tip);
@@ -236,6 +242,33 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const Canvas
             ImGui::SameLine(0, 2);
         if (iconToggle(t.id, t.icon, tool_.tool == t.tool, t.tip))
             tool_.tool = t.tool;
+    }
+    // Lock and group the selected nodes of this scene (lit: all of them are).
+    {
+        const std::vector<int> own = doc.selected >= 0 && doc.selectedInner.empty() ? doc.selection() : std::vector<int>();
+        static const struct
+        {
+            const char *id, *icon, *tip;
+            CanvasFlag flag;
+        } FLAGS[] = {{"##lock", "lock", "Lock (Ctrl+L): the canvas can't select or move it, nor what's under it",
+                      CanvasFlag::Locked},
+                     {"##group", "group", "Group (Ctrl+G): a click on its children in the canvas selects it",
+                      CanvasFlag::Grouped}};
+        for (const auto &f : FLAGS)
+        {
+            bool all = !own.empty();
+            for (int n : own)
+                all = all && canvas_flags::has(doc.file(), n, f.flag);
+            ImGui::SameLine(0, &f == &FLAGS[0] ? TOOLBAR_GAP * 3 : 2);
+            if (iconToggle(f.id, f.icon, all, f.tip, !own.empty()))
+            {
+                std::vector<int> change;
+                for (int n : own)
+                    if (canvas_flags::has(doc.file(), n, f.flag) == all)
+                        change.push_back(n);
+                doc.execute(std::make_unique<SetCanvasFlagCommand>(std::move(change), f.flag, !all));
+            }
+        }
     }
     ImGui::SameLine(0, 0);
     const float toolsEnd = ImGui::GetCursorPosX();
@@ -471,18 +504,24 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
     cursor_ = world;
 
     Node *selectedNode = preview.root() && doc.selected >= 0 ? preview.find(doc.selectedPath()) : nullptr;
-    Node2D *selected = selectedNode ? selectedNode->as<Node2D>() : nullptr;
+    // A locked node (selected in the tree) shows as selected, without handles: the canvas doesn't move it.
+    const bool selectedLocked = doc.selected >= 0 && canvas_flags::locked(doc.file(), doc.selected);
+    Node2D *selected = selectedNode && !selectedLocked ? selectedNode->as<Node2D>() : nullptr;
     const bool busy = tool_.dragging() || gizmos_.dragging();
     const GizmoCanvas gc{draw, &view, origin};
-    Gizmo *selectedGizmo = selectedNode ? gizmos_.find(*selectedNode) : nullptr;
+    Gizmo *selectedGizmo = selectedNode && !selectedLocked ? gizmos_.find(*selectedNode) : nullptr;
     const int gizmoHandle = selectedGizmo && hovered && !busy ? selectedGizmo->handleAt(gc, *selectedNode, mouse) : -1;
     const TransformHandle overHandle = selected && hovered && !busy && gizmoHandle < 0
                                            ? tool_.handleAt(*selected, view, origin, mouse)
                                            : TransformHandle::None;
-    // What a click would select: an image, else a shape (a body with no sprite).
-    auto pickAt = [&](CanvasPoint w) {
-        Node *n = items_.pick(w);
-        return n ? n : gizmos_.pick(preview.root(), w);
+    // What a click would select: an image, else a shape (a body with no sprite); locked ones are
+    // passed over, to what's behind them.
+    auto pickAt = [&](CanvasPoint w) -> Node * {
+        for (Node *n : items_.pickAll(w))
+            if (!lockedOnCanvas(doc, preview, *n))
+                return n;
+        Node *shape = gizmos_.pick(preview.root(), w);
+        return shape && !lockedOnCanvas(doc, preview, *shape) ? shape : nullptr;
     };
     Node *underMouse =
         hovered && !busy && overHandle == TransformHandle::None && gizmoHandle < 0 ? pickAt(world) : nullptr;
@@ -611,6 +650,8 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
                 nodes.push_back(shape);
             for (Node *n : nodes)
             {
+                if (lockedOnCanvas(doc, preview, *n))
+                    continue;
                 const std::string path = clickTarget(doc, preview, *n);
                 if (std::find(under.begin(), under.end(), path) == under.end())
                     under.push_back(path);
@@ -639,7 +680,9 @@ void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &
             const int own = hit ? ownNodeAt(doc, preview, *hit) : -1;
             if (own < 0 || !doc.isSelected(own) || doc.alsoSelected.empty())
                 selectFromCanvas(doc, preview, hit);
-            Node *now = doc.selected >= 0 ? preview.find(doc.selectedPath()) : nullptr;
+            Node *now = doc.selected >= 0 && !canvas_flags::locked(doc.file(), doc.selected)
+                            ? preview.find(doc.selectedPath())
+                            : nullptr;
             Node2D *n2 = now ? now->as<Node2D>() : nullptr;
             if (n2 && hit && (tool_.tool == CanvasTool::Select || tool_.tool == CanvasTool::Move))
                 tool_.begin(*n2, TransformHandle::Body, world);
@@ -791,13 +834,32 @@ std::string CanvasPanel::clickTarget(const SceneDocument &doc, const PreviewScen
         if (path == r || path.compare(0, r.size() + 1, r + "/") == 0)
             roots.push_back(r);
     std::sort(roots.begin(), roots.end(), [](const std::string &a, const std::string &b) { return a.size() < b.size(); });
+    std::string target = path;
     for (const std::string &r : roots)
     {
         const int own = doc.nodeAtPath(r);
         if (own < 0 || !doc.node(own).value("editable", false) || path == r)
-            return r;
+        {
+            target = r;
+            break;
+        }
     }
-    return path;
+    // Inside a group: the outermost grouped node of this scene above it (canvas_flags).
+    std::string inner;
+    const int own = doc.ownerOf(target, inner);
+    if (own < 0)
+        return target;
+    const int group = canvas_flags::groupOf(doc.file(), own);
+    if (group != own || (!inner.empty() && canvas_flags::has(doc.file(), own, CanvasFlag::Grouped)))
+        return doc.nodePath(group);
+    return target;
+}
+
+bool CanvasPanel::lockedOnCanvas(const SceneDocument &doc, const PreviewScene &preview, const Node &node)
+{
+    std::string inner;
+    const int own = doc.ownerOf(clickTarget(doc, preview, node), inner);
+    return own >= 0 && canvas_flags::locked(doc.file(), own);
 }
 
 void CanvasPanel::selectFromCanvas(SceneDocument &doc, PreviewScene &preview, Node *node)
@@ -851,7 +913,7 @@ void CanvasPanel::startFollowers(SceneDocument &doc, PreviewScene &preview)
         return;
     for (int n : outer)
     {
-        if (n == doc.selected)
+        if (n == doc.selected || canvas_flags::locked(doc.file(), n))
             continue;
         Node *node = preview.find(doc.nodePath(n));
         Node2D *n2 = node ? node->as<Node2D>() : nullptr;
@@ -992,7 +1054,7 @@ void CanvasPanel::finishBox(SceneDocument &doc, const PreviewScene &preview, Can
         if (x1 < mn.x || x0 > mx.x || y1 < mn.y || y0 > mx.y)
             continue; // doesn't touch the box
         const int own = ownNodeAt(doc, preview, *item.node);
-        if (own > 0 && std::find(chosen.begin(), chosen.end(), own) == chosen.end())
+        if (own > 0 && !canvas_flags::locked(doc.file(), own) && std::find(chosen.begin(), chosen.end(), own) == chosen.end())
             chosen.push_back(own); // not the root: a box over the scene would take everything
     }
     doc.selectMany(chosen);
@@ -1062,8 +1124,10 @@ void CanvasPanel::handleKeys(DocumentView &dv, SceneDocument &doc, PreviewScene 
         }
     }
 
-    // Nudge: a pixel, or the grid with Shift.
-    Node *n = doc.selected >= 0 && preview.root() ? preview.find(doc.selectedPath()) : nullptr;
+    // Nudge: a pixel, or the grid with Shift (not a locked node).
+    Node *n = doc.selected >= 0 && preview.root() && !canvas_flags::locked(doc.file(), doc.selected)
+                  ? preview.find(doc.selectedPath())
+                  : nullptr;
     const Node2D *n2 = n ? n->as<Node2D>() : nullptr;
     if (!n2)
         return;
@@ -1086,7 +1150,7 @@ void CanvasPanel::handleKeys(DocumentView &dv, SceneDocument &doc, PreviewScene 
             doc.selected, doc.selectedInner, OrderedJson{{"position", TransformTool::nudge(*n2, dx, dy)}}, label));
         const std::vector<int> outer = scene_paths::outermost(doc.file(), doc.selection());
         for (int other : outer)
-            if (other != doc.selected && doc.selectedInner.empty() &&
+            if (other != doc.selected && doc.selectedInner.empty() && !canvas_flags::locked(doc.file(), other) &&
                 std::find(outer.begin(), outer.end(), doc.selected) != outer.end())
                 if (Node *o = preview.find(doc.nodePath(other)))
                     if (const Node2D *o2 = o->as<Node2D>())

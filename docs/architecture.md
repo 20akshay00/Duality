@@ -832,6 +832,15 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     insides and lets the canvas pick them, saved as `"editable": true` on the instance (the
     converter checks it is a bool; the game ignores it). Otherwise a click on the canvas selects
     the whole instance. Instances nested in an instance are always one node.
+  - **Lock and group, Godot's way** (2026-11-29, `editor/document/canvas_flags`): **Lock** (Ctrl+L;
+    Ctrl+Shift+L unlocks) keeps the canvas from picking, box-selecting, dragging or nudging a node and
+    everything under it (a click passes through to what's behind); the tree and the Inspector still
+    edit it. **Group** (Ctrl+G; Ctrl+Shift+G) makes a canvas click on anything under a node select it
+    (the outermost group). Saved as `"locked": true` / `"grouped": true` on the node's first line (the
+    converter checks they are bools; the game ignores them). Shown as icons on the tree's rows (a click
+    clears it), in its menu, and as toggles on the canvas toolbar beside the tools.
+  - **Move up / down** among siblings (Ctrl+Up / Ctrl+Down: a later sibling is drawn in front) and
+    **Copy node path** (Ctrl+Shift+C: the path as scene files and `NodeRef` name it) in the tree's menu.
   - **Inspector:** names in words with capitals (`runSpeed` -> "Run Speed",
     `editor/project/property_label`), cut with "..." when the column is narrow; the tooltip as
     Godot's: "Property runSpeed: fx12 = 2", then the summary only. A doc tag `@showIf PROPERTY

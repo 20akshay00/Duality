@@ -61,6 +61,7 @@ private:
         bool script = false;     // a game type: a button opens its script
         std::string openScene;   // a scene the row's button opens ("" for none)
         int visible = -1;        // -1: no visible property; 0 hidden; 1 shown
+        bool locked = false, grouped = false; // its own canvas flags (canvas_flags.h): a button clears each
         std::string warning;     // its configuration warnings, one per line ("" for none)
     };
     struct RowEvents
@@ -69,6 +70,7 @@ private:
         bool select = false;     // clicked (left or right) on the row
         bool doubleClicked = false;
         bool toggleVisible = false, openScript = false, openScene = false;
+        bool unlock = false, ungroup = false;
     };
     // The row's selectable (the item the caller then gives a drag source, a drop target
     // and a menu), then its drawing and buttons.

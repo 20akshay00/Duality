@@ -1,6 +1,9 @@
 #include "editor/app/editor_tooltip.h"
 #include "editor/panels/scene_tree_panel.h"
 
+#include "editor/document/canvas_flags.h"
+#include "editor/document/set_canvas_flag_command.h"
+
 #include "editor/app/editor_icons.h"
 #include "editor/app/menu_spacing.h"
 #include "editor/app/text_input.h"
@@ -205,6 +208,12 @@ TreeRowLook SceneTreePanel::treeLook(const RowLook &look) const
     t.showOpen = filtered();
     t.selected = look.selected;
     t.renaming = look.renaming;
+    if (look.locked)
+        t.buttons.push_back({"##locked", &editorIcons().ui("lock"), monitor_style::MUTED,
+                             "Locked: the canvas can't select or move it, nor what's under it. Click to unlock"});
+    if (look.grouped)
+        t.buttons.push_back({"##grouped", &editorIcons().ui("group"), monitor_style::MUTED,
+                             "Grouped: a click on its children in the canvas selects it. Click to ungroup"});
     if (look.visible == 1)
         t.buttons.push_back({"##visible", &editorIcons().ui("eye"), monitor_style::MUTED, "Hide (visible)"});
     else if (look.visible == 0)
@@ -235,6 +244,8 @@ SceneTreePanel::RowEvents SceneTreePanel::rowEnd(const RowLook &, const std::fun
     ev.toggleVisible = button == "##visible";
     ev.openScript = button == "##script";
     ev.openScene = button == "##openScene";
+    ev.unlock = button == "##locked";
+    ev.ungroup = button == "##grouped";
     return ev;
 }
 
@@ -333,6 +344,8 @@ void SceneTreePanel::drawNode(SceneDocument &doc, int index, int depth, OutputLo
     look.forceOpen = revealing_ && above(path, reveal_);
     look.selected = doc.isSelected(index);
     look.renaming = renaming_ == index;
+    look.locked = canvas_flags::has(doc.file(), index, CanvasFlag::Locked);
+    look.grouped = canvas_flags::has(doc.file(), index, CanvasFlag::Grouped);
     if (const CatalogType *t = catalog_->find(look.type))
     {
         look.script = t->game && !t->file.empty();
@@ -380,6 +393,9 @@ void SceneTreePanel::drawNode(SceneDocument &doc, int index, int depth, OutputLo
             commands.menuItem("node.cut");
             commands.menuItem("node.paste");
             commands.menuItem("node.duplicate");
+            commands.menuItem("node.copyPath");
+            commands.menuItem("node.moveUp");
+            commands.menuItem("node.moveDown");
             commands.menuItem("node.saveBranch");
             commands.menuItem("node.makeLocal");
             commands.menuItem("node.delete");
@@ -388,6 +404,10 @@ void SceneTreePanel::drawNode(SceneDocument &doc, int index, int depth, OutputLo
             commands.menuItem("node.attachScript");
             commands.menuItem("node.detachScript");
             commands.menuItem("node.openScript");
+            ImGui::Separator();
+            for (const char *id : {"node.lock", "node.unlock", "node.group", "node.ungroup"})
+                if (const AppCommand *c = commands.find(id); c && c->isEnabled())
+                    commands.menuItem(id);
             if (!instance.empty())
             {
                 ImGui::Separator();
@@ -426,6 +446,9 @@ void SceneTreePanel::drawNode(SceneDocument &doc, int index, int depth, OutputLo
         commands.run("node.openScript");
     if (ev.openScene)
         toOpen_ = instance;
+    if (ev.unlock || ev.ungroup)
+        doc.execute(std::make_unique<SetCanvasFlagCommand>(std::vector<int>{index},
+                                                           ev.unlock ? CanvasFlag::Locked : CanvasFlag::Grouped, false));
     if (ev.toggleVisible)
     {
         const bool show = look.visible == 0;

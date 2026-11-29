@@ -111,6 +111,8 @@ private:
     // children are editable); then into the document.
     void selectFromCanvas(SceneDocument &doc, PreviewScene &preview, Node *node);
     static std::string clickTarget(const SceneDocument &doc, const PreviewScene &preview, const Node &node); // its path
+    // Whether a click on `node` would select a locked node (canvas_flags: it, or under one): then it isn't picked.
+    static bool lockedOnCanvas(const SceneDocument &doc, const PreviewScene &preview, const Node &node);
     void commitDrag(SceneDocument &doc);
     void commitGizmoDrag(SceneDocument &doc);
     void applyGizmoEdit(SceneDocument &doc, const GizmoEdit &edit);

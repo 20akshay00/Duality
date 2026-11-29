@@ -6,6 +6,8 @@
 #include "editor/app/window_frame.h"
 #include "editor/app/editor_tooltip.h"
 #include "editor/app/menu_spacing.h"
+#include "editor/document/move_node_command.h"
+#include "editor/document/set_canvas_flag_command.h"
 #include "editor/document/set_scene_settings_command.h"
 #include "editor/document/utf8_path.h"
 #include "editor/document/add_node_command.h"
@@ -286,6 +288,70 @@ void EditorApp::registerCommands()
                        doc->execute(std::make_unique<PasteNodesCommand>(parent, std::move(branches)));
                    },
                    [this] { return scenes_.active() != nullptr && scenes_.active()->nodeCount() > 0; }});
+    // Lock and group (editor/document/canvas_flags.h): the selected nodes of this scene; each
+    // command is enabled while some selected node would change.
+    auto setFlag = [this](CanvasFlag flag, bool on) {
+        return [this, flag, on] {
+            SceneDocument *doc = editableSelection();
+            std::vector<int> nodes;
+            for (int n : doc->selection())
+                if (canvas_flags::has(doc->file(), n, flag) != on)
+                    nodes.push_back(n);
+            doc->execute(std::make_unique<SetCanvasFlagCommand>(std::move(nodes), flag, on));
+        };
+    };
+    auto canSetFlag = [this](CanvasFlag flag, bool on) {
+        return [this, flag, on] {
+            const SceneDocument *doc = editableSelection();
+            if (!doc || doc->selected < 0)
+                return false;
+            for (int n : doc->selection())
+                if (canvas_flags::has(doc->file(), n, flag) != on)
+                    return true;
+            return false;
+        };
+    };
+    commands_.add({"node.lock", "Lock", ImGuiMod_Ctrl | ImGuiKey_L, false,
+                   setFlag(CanvasFlag::Locked, true), canSetFlag(CanvasFlag::Locked, true)});
+    commands_.add({"node.unlock", "Unlock", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_L, false,
+                   setFlag(CanvasFlag::Locked, false), canSetFlag(CanvasFlag::Locked, false)});
+    commands_.add({"node.group", "Group", ImGuiMod_Ctrl | ImGuiKey_G, false,
+                   setFlag(CanvasFlag::Grouped, true), canSetFlag(CanvasFlag::Grouped, true)});
+    commands_.add({"node.ungroup", "Ungroup", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_G, false,
+                   setFlag(CanvasFlag::Grouped, false), canSetFlag(CanvasFlag::Grouped, false)});
+    // Among its siblings: later ones are drawn in front (and processed later).
+    auto siblingPlace = [this](int step) {
+        const SceneDocument *doc = editableSelection();
+        if (!doc || doc->selected <= 0 || !doc->alsoSelected.empty())
+            return -1;
+        const std::vector<int> siblings = doc->childrenOf(doc->parentOf(doc->selected));
+        const auto at = std::find(siblings.begin(), siblings.end(), doc->selected);
+        const int place = at == siblings.end() ? -1 : int(at - siblings.begin()) + step;
+        return place >= 0 && place < int(siblings.size()) ? place : -1;
+    };
+    commands_.add({"node.moveUp", "Move up", ImGuiMod_Ctrl | ImGuiKey_UpArrow, false,
+                   [this, siblingPlace] {
+                       SceneDocument *doc = editableSelection();
+                       doc->execute(std::make_unique<MoveNodeCommand>(doc->selected, doc->parentOf(doc->selected),
+                                                                      siblingPlace(-1)));
+                   },
+                   [siblingPlace] { return siblingPlace(-1) >= 0; }});
+    commands_.add({"node.moveDown", "Move down", ImGuiMod_Ctrl | ImGuiKey_DownArrow, false,
+                   [this, siblingPlace] {
+                       SceneDocument *doc = editableSelection();
+                       doc->execute(std::make_unique<MoveNodeCommand>(doc->selected, doc->parentOf(doc->selected),
+                                                                      siblingPlace(1)));
+                   },
+                   [siblingPlace] { return siblingPlace(1) >= 0; }});
+    // Its path as scene files and NodeRef properties name it ("Ship/Hull"; "." for the root).
+    commands_.add({"node.copyPath", "Copy node path", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_C, false,
+                   [this] {
+                       const SceneDocument *doc = editableSelection();
+                       const std::string path = doc->nodePath(doc->selected);
+                       ImGui::SetClipboardText(path.empty() ? "." : path.c_str());
+                       log_.info("Copied the path " + (path.empty() ? std::string(".") : path));
+                   },
+                   anySelection});
     commands_.add({"node.saveBranch", "Save branch as scene...", ImGuiKey_None, false,
                    [this] {
                        SceneDocument *doc = editableSelection();

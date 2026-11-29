@@ -411,6 +411,9 @@ private:
             // children"); nothing for the game.
             if (n.contains("editable") && !n["editable"].is_boolean())
                 error(where, "\"editable\" is true or false");
+            for (const char *flag : {"locked", "grouped"}) // the canvas's (as on any node)
+                if (n.contains(flag) && !n[flag].is_boolean())
+                    error(where, std::string("\"") + flag + "\" is true or false");
 
             // The instance's root: this node's name and place, the scene's type and
             // properties, this node's properties over them.
@@ -517,10 +520,14 @@ private:
             error(label, "a node must be an object { \"name\", \"type\", \"parent\", \"props\" }");
             return;
         }
-        static const std::vector<std::string> KEYS{"name", "type", "parent", "props"};
+        static const std::vector<std::string> KEYS{"name", "type", "parent", "props", "locked", "grouped"};
         for (auto it = n.begin(); it != n.end(); ++it)
             if (std::find(KEYS.begin(), KEYS.end(), it.key()) == KEYS.end())
                 error(label, "unknown key '" + it.key() + "'" + suggest(it.key(), KEYS));
+        // "locked", "grouped": how the editor's canvas treats the node; nothing for the game.
+        for (const char *flag : {"locked", "grouped"})
+            if (n.contains(flag) && !n[flag].is_boolean())
+                error(label, std::string("\"") + flag + "\" is true or false");
 
         if (!n.contains("name") || !n["name"].is_string() || n["name"].get<std::string>().empty())
         {
