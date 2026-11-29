@@ -52,6 +52,8 @@ void members(const char *heading, const std::vector<CatalogMember> &list, bool p
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         ImGui::TextColored(colour(monitor_style::BOTTOM), "%s", m.name.c_str());
+        if (!m.signature.empty())
+            ImGui::SetItemTooltip("%s", m.signature.c_str());
         ImGui::TextColored(colour(monitor_style::MUTED), "%s", (m.enumName.empty() ? m.type : m.enumName).c_str());
         if (properties)
         {
@@ -68,6 +70,55 @@ void members(const char *heading, const std::vector<CatalogMember> &list, bool p
         }
     }
     ImGui::EndTable();
+}
+
+void docText(const std::string &summary, const std::string &details)
+{
+    ImGui::TextWrapped("%s", summary.empty() ? "(no doc yet)" : summary.c_str());
+    if (!details.empty())
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, colour(monitor_style::MUTED));
+        ImGui::TextWrapped("%s", details.c_str());
+        ImGui::PopStyleColor();
+    }
+}
+
+// Declarations as written, each with its doc below it.
+void codeEntries(const char *heading, const std::vector<const CatalogCode *> &list)
+{
+    if (list.empty())
+        return;
+    ImGui::Spacing();
+    ImGui::SeparatorText(heading);
+    for (const CatalogCode *c : list)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, colour(monitor_style::BOTTOM));
+        ImGui::TextWrapped("%s", (c->signature.empty() ? c->name : c->signature).c_str());
+        ImGui::PopStyleColor();
+        ImGui::Indent();
+        docText(c->summary, c->details);
+        ImGui::Unindent();
+        ImGui::Spacing();
+    }
+}
+
+template <class Keep> std::vector<const CatalogCode *> select(const std::vector<CatalogCode> &list, Keep keep)
+{
+    std::vector<const CatalogCode *> out;
+    for (const CatalogCode &c : list)
+        if (keep(c))
+            out.push_back(&c);
+    return out;
+}
+
+bool matches(const std::string &name, const std::string &filterLower)
+{
+    return lower(name).find(filterLower) != std::string::npos;
+}
+
+bool anyMatches(const std::vector<CatalogCode> &list, const std::string &filterLower)
+{
+    return std::any_of(list.begin(), list.end(), [&](const CatalogCode &c) { return matches(c.name, filterLower); });
 }
 
 } // namespace
@@ -87,7 +138,10 @@ void DocsPanel::show(const std::string &type)
     open_ = true;
     focus_ = true;
     if (!type.empty())
+    {
         page_ = type;
+        scriptingPage_ = false;
+    }
 }
 
 std::optional<std::string> DocsPanel::draw(const TypeCatalog &catalog, ImGuiID centralNode)
@@ -107,18 +161,28 @@ std::optional<std::string> DocsPanel::draw(const TypeCatalog &catalog, ImGuiID c
         // The types, as a tree by base class, filtered.
         ImGui::BeginChild("##types", {ImGui::GetFontSize() * 14, 0}, ImGuiChildFlags_Borders | ImGuiChildFlags_ResizeX);
         ImGui::SetNextItemWidth(-1);
-        textInput("##filter", filter_, 0, "Filter types");
+        textInput("##filter", filter_, 0, "Filter types and code");
         if (filter_.empty())
             drawTree(catalog, "Node");
         else
+        {
+            const std::string f = lower(filter_);
             for (const CatalogType &t : catalog.types())
-                if (lower(t.name).find(lower(filter_)) != std::string::npos &&
-                    ImGui::Selectable(t.name.c_str(), t.name == page_))
+                if ((matches(t.name, f) || anyMatches(t.code, f)) &&
+                    ImGui::Selectable(t.name.c_str(), !scriptingPage_ && t.name == page_))
+                {
                     page_ = t.name;
+                    scriptingPage_ = false;
+                }
+        }
+        drawPages(catalog);
         ImGui::EndChild();
         ImGui::SameLine();
         ImGui::BeginChild("##page");
-        drawPage(catalog);
+        if (scriptingPage_)
+            drawScriptingPage(catalog);
+        else
+            drawTypePage(catalog);
         ImGui::EndChild();
     }
     outlineFocusedPanel();
@@ -135,16 +199,19 @@ void DocsPanel::drawTree(const TypeCatalog &catalog, const std::string &type)
     ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
     if (children.empty())
         flags |= ImGuiTreeNodeFlags_Leaf;
-    if (type == page_)
+    if (!scriptingPage_ && type == page_)
         flags |= ImGuiTreeNodeFlags_Selected;
     // The chosen page's bases stay open, so it can be seen.
-    const std::vector<const CatalogType *> chain = catalog.chain(page_);
+    const std::vector<const CatalogType *> chain = catalog.chain(scriptingPage_ ? "" : page_);
     if (std::any_of(chain.begin(), chain.end(), [&](const CatalogType *c) { return c->name == type; }) && type != page_)
         ImGui::SetNextItemOpen(true, ImGuiCond_Appearing);
     const std::string label = t->game ? type + "  #" : type;
     const bool open = ImGui::TreeNodeEx(type.c_str(), flags, "%s", label.c_str());
     if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen())
+    {
         page_ = type;
+        scriptingPage_ = false;
+    }
     if (open)
     {
         for (const CatalogType *c : children)
@@ -153,7 +220,54 @@ void DocsPanel::drawTree(const TypeCatalog &catalog, const std::string &type)
     }
 }
 
-void DocsPanel::drawPage(const TypeCatalog &catalog)
+void DocsPanel::drawPages(const TypeCatalog &catalog)
+{
+    ImGui::Spacing();
+    ImGui::SeparatorText("Scripting");
+    const std::string f = lower(filter_);
+    bool any = false;
+    for (const CatalogPage &p : catalog.pages())
+    {
+        if (!f.empty() && !matches(p.name, f) && !anyMatches(p.entries, f))
+            continue;
+        any = true;
+        if (ImGui::Selectable(p.name.c_str(), scriptingPage_ && p.name == page_))
+        {
+            page_ = p.name;
+            scriptingPage_ = true;
+        }
+    }
+    if (!any)
+        ImGui::TextDisabled(catalog.pages().empty() ? "(no pages yet)" : "(none match)");
+}
+
+void DocsPanel::drawScriptingPage(const TypeCatalog &catalog)
+{
+    const CatalogPage *p = catalog.findPage(page_);
+    if (!p)
+    {
+        ImGui::TextDisabled("No page %s.", page_.c_str());
+        return;
+    }
+    ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.3f);
+    ImGui::TextUnformatted(p->name.c_str());
+    ImGui::PopFont();
+    if (!p->file.empty())
+    {
+        ImGui::SameLine();
+        ImGui::TextColored(colour(monitor_style::MUTED), "%s", p->file.c_str());
+    }
+    ImGui::Spacing();
+    docText(p->summary, p->details);
+    auto ofKind = [](std::vector<std::string> kinds) {
+        return [kinds](const CatalogCode &c) { return std::find(kinds.begin(), kinds.end(), c.kind) != kinds.end(); };
+    };
+    codeEntries("Types", select(p->entries, ofKind({"class", "enum", "alias"})));
+    codeEntries("Functions", select(p->entries, ofKind({"function"})));
+    codeEntries("Variables and constants", select(p->entries, ofKind({"variable", "value"})));
+}
+
+void DocsPanel::drawTypePage(const TypeCatalog &catalog)
 {
     const CatalogType *t = catalog.find(page_);
     if (!t)
@@ -196,13 +310,7 @@ void DocsPanel::drawPage(const TypeCatalog &catalog)
         }
     }
     ImGui::Spacing();
-    ImGui::TextWrapped("%s", t->summary.empty() ? "(no doc yet)" : t->summary.c_str());
-    if (!t->details.empty())
-    {
-        ImGui::PushStyleColor(ImGuiCol_Text, colour(monitor_style::MUTED));
-        ImGui::TextWrapped("%s", t->details.c_str());
-        ImGui::PopStyleColor();
-    }
+    docText(t->summary, t->details);
     if (const std::string page = walkthroughFor(catalog, page_); !page.empty())
     {
         ImGui::Spacing();
@@ -214,4 +322,7 @@ void DocsPanel::drawPage(const TypeCatalog &catalog)
     members("Properties", properties, true);
     members("Signals", t->signals, false);
     members("Methods", t->methods, false);
+    // What only code uses: the virtual members a script overrides, then the rest.
+    codeEntries("Override", select(t->code, [](const CatalogCode &c) { return c.isVirtual; }));
+    codeEntries("Code", select(t->code, [](const CatalogCode &c) { return !c.isVirtual; }));
 }

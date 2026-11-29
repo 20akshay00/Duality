@@ -670,6 +670,14 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     `build/tests/dldoc_tests.exe`. The editor without a docs.json shows the engine's types
     without text until its registry build ends. Nothing has `@page` or code docs yet (steps
     3, 4).
+    Step 2 done (2026-11-29): the `TypeCatalog` reads `code` per type (`CatalogCode`), the
+    registered members' signatures and `pages` (`CatalogPage`, sorted; `findPage`). The
+    Docs panel: a "Scripting" list of pages under the type tree ("(no pages yet)" until
+    step 4); a page shows its file, doc, then Types, Functions, Variables and constants,
+    each declaration as written with its doc below; a type's page ends with "Override" (its
+    virtual code members) and "Code" (the others); a registered member's signature is its
+    name's tooltip. The filter also matches code members' and page entries' names
+    (`getNode` finds Node). Tests: `tests/editor/project/test_type_catalog.cpp`.
 - **The smaller v1 features, part 1: files (2026-11-28):**
   - **Outside changes** (`editor/project/project_watcher`, tested): once a second the editor compares
     the times of `scenes/`, `art/`, `maps/`, `fonts/`, `sounds/` and `project.json`. A changed scene

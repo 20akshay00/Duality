@@ -2,7 +2,8 @@
 // shows them (docs/editor-plan.md, sections 5.3 and 5.5): bases, properties with their
 // types and defaults, signals, methods, enums, and their docs.
 //
-// Read from the game's build/registry.json (dlscene writes it) and build/docs.json (dldoc).
+// Read from the game's build/registry.json (dlscene writes it) and build/docs.json (dldoc),
+// which also holds the scripting reference: types' code members and reference pages.
 // A game that hasn't been built yet has neither: the catalog then holds the engine's
 // types (this program's own registry) with the docs read from the engine's sources, so
 // the editor still works, without the game's own types.
@@ -30,6 +31,29 @@ struct CatalogMember
     // Shown only while property `showIf` has one of `showIfValues` (@showIf); "" always.
     std::string showIf;
     std::vector<std::string> showIfValues;
+    std::string signature; // its C++ declaration ("Texture *texture() const"); "" if not known
+};
+
+// A documented declaration game code uses directly, beyond what scene files name: a
+// type's code member (`Node::getNode`) or a reference page's entry (`input::pressed`).
+// docs.json's "code" and "pages" (docs/architecture.md, step 3j).
+struct CatalogCode
+{
+    std::string name;      // "getNode"
+    std::string qualified; // "Node::getNode"
+    std::string kind;      // "function", "variable", "class", "enum", "alias"
+    std::string signature; // as declared: "virtual void process(fx12 delta)"
+    std::string summary, details;
+    bool isVirtual = false, isStatic = false;
+};
+
+// A reference page: a header's API that isn't a node type (Input, SceneTree, fx12).
+struct CatalogPage
+{
+    std::string name; // from `@page Name`
+    std::string summary, details;
+    std::string file; // the header, as the build gave its path
+    std::vector<CatalogCode> entries; // in declaration order
 };
 
 struct CatalogType
@@ -43,6 +67,7 @@ struct CatalogType
     // relative to its folder: "source/walker.h"), and the line. "" if not known.
     std::string file;
     int line = 0;
+    std::vector<CatalogCode> code; // its documented public members that aren't registered
 };
 
 struct CatalogEnum
@@ -67,6 +92,8 @@ public:
     const CatalogType *find(const std::string &name) const;
     const CatalogEnum *findEnum(const std::string &name) const;
     const std::vector<CatalogType> &types() const { return types_; } // sorted by name
+    const std::vector<CatalogPage> &pages() const { return pages_; } // sorted by name
+    const CatalogPage *findPage(const std::string &name) const;
     bool isA(const std::string &type, const std::string &base) const; // itself or a descendant
     // The chain from Node down to `type` (base first), for grouping properties as Godot does.
     std::vector<const CatalogType *> chain(const std::string &type) const;
@@ -81,4 +108,5 @@ public:
 private:
     std::vector<CatalogType> types_;
     std::vector<CatalogEnum> enums_;
+    std::vector<CatalogPage> pages_;
 };

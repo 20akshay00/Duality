@@ -39,6 +39,7 @@ void members(const Json &from, const char *key, const char *typeKey, const Json 
             {
                 c.summary = str(*d, "summary");
                 c.details = str(*d, "details");
+                c.signature = str(*d, "signature");
                 if (d->contains("hints") && (*d)["hints"].is_object())
                 {
                     const Json &h = (*d)["hints"];
@@ -67,12 +68,37 @@ void members(const Json &from, const char *key, const char *typeKey, const Json 
     }
 }
 
+// docs.json's CODE entries in `from[key]`.
+std::vector<CatalogCode> codeList(const Json &from, const char *key)
+{
+    std::vector<CatalogCode> out;
+    if (!from.contains(key) || !from[key].is_array())
+        return out;
+    for (const Json &e : from[key])
+    {
+        if (!e.is_object())
+            continue;
+        CatalogCode c;
+        c.name = str(e, "name");
+        c.qualified = str(e, "qualified");
+        c.kind = str(e, "kind");
+        c.signature = str(e, "signature");
+        c.summary = str(e, "summary");
+        c.details = str(e, "details");
+        c.isVirtual = e.value("virtual", false);
+        c.isStatic = e.value("static", false);
+        out.push_back(std::move(c));
+    }
+    return out;
+}
+
 } // namespace
 
 bool TypeCatalog::load(const std::string &registryJson, const std::string &docsJson, std::string &error)
 {
     types_.clear();
     enums_.clear();
+    pages_.clear();
     const Json registry = Json::parse(registryJson, nullptr, false);
     if (!registry.is_object() || !registry.contains("types") || !registry["types"].is_array())
     {
@@ -99,6 +125,7 @@ bool TypeCatalog::load(const std::string &registryJson, const std::string &docsJ
             c.details = str(*d, "details");
             c.file = str(*d, "file");
             c.line = d->value("line", 0);
+            c.code = codeList(*d, "code");
         }
         members(t, "properties", "type", d, c.properties);
         members(t, "signals", "args", d, c.signals);
@@ -122,8 +149,30 @@ bool TypeCatalog::load(const std::string &registryJson, const std::string &docsJ
                 }
             enums_.push_back(std::move(c));
         }
+    if (docs.contains("pages") && docs["pages"].is_array())
+        for (const Json &p : docs["pages"])
+        {
+            if (!p.is_object())
+                continue;
+            CatalogPage c;
+            c.name = str(p, "name");
+            c.summary = str(p, "summary");
+            c.details = str(p, "details");
+            c.file = str(p, "file");
+            c.entries = codeList(p, "entries");
+            pages_.push_back(std::move(c));
+        }
     std::sort(types_.begin(), types_.end(), [](const CatalogType &a, const CatalogType &b) { return a.name < b.name; });
+    std::sort(pages_.begin(), pages_.end(), [](const CatalogPage &a, const CatalogPage &b) { return a.name < b.name; });
     return true;
+}
+
+const CatalogPage *TypeCatalog::findPage(const std::string &name) const
+{
+    for (const CatalogPage &p : pages_)
+        if (p.name == name)
+            return &p;
+    return nullptr;
 }
 
 void TypeCatalog::add(CatalogType type)
