@@ -24,6 +24,7 @@ struct AddNodeChoice
     std::string type;
     std::string sceneName; // new scene only
     bool changeType = false; // the selected node's new type, not a new node
+    bool reparent = false;   // a new node for the selected ones to move under
 };
 
 class AddNodeDialog
@@ -34,6 +35,7 @@ public:
         AddChild, // a node under the selected one
         NewScene, // a scene's root, and its name
         ChangeType, // the selected node's type
+        ReparentToNew, // a new node, the selected ones moved under it
     };
 
     void open(Purpose purpose);

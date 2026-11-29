@@ -6,7 +6,9 @@
 #include "editor/app/window_frame.h"
 #include "editor/app/editor_tooltip.h"
 #include "editor/app/menu_spacing.h"
+#include "editor/document/make_scene_root_command.h"
 #include "editor/document/move_node_command.h"
+#include "editor/document/reparent_to_new_node_command.h"
 #include "editor/document/set_canvas_flag_command.h"
 #include "editor/document/set_scene_settings_command.h"
 #include "editor/document/utf8_path.h"
@@ -352,6 +354,17 @@ void EditorApp::registerCommands()
                        log_.info("Copied the path " + (path.empty() ? std::string(".") : path));
                    },
                    anySelection});
+    commands_.add({"node.reparentNew", "Reparent to new node...", ImGuiKey_None, false,
+                   [this] { addDialog_.open(AddNodeDialog::Purpose::ReparentToNew); }, ownSelection});
+    commands_.add({"node.makeRoot", "Make scene root", ImGuiKey_None, false,
+                   [this] {
+                       SceneDocument *doc = editableSelection();
+                       doc->execute(std::make_unique<MakeSceneRootCommand>(doc->selected));
+                   },
+                   [this] {
+                       const SceneDocument *doc = editableSelection();
+                       return doc && doc->selected > 0 && doc->alsoSelected.empty();
+                   }});
     commands_.add({"node.saveBranch", "Save branch as scene...", ImGuiKey_None, false,
                    [this] {
                        SceneDocument *doc = editableSelection();
@@ -802,7 +815,13 @@ void EditorApp::drawNodeDialogs()
     auto problem = [this](const std::string &name) { return newSceneProblem(name); };
     if (std::optional<AddNodeChoice> choice = addDialog_.draw(assets_.catalog(), problem))
     {
-        if (choice->changeType)
+        if (choice->reparent)
+        {
+            if (SceneDocument *own = editableSelection())
+                own->execute(std::make_unique<ReparentToNewNodeCommand>(
+                    own->selection(), OrderedJson{{"name", choice->type}, {"type", choice->type}}));
+        }
+        else if (choice->changeType)
         {
             if (SceneDocument *own = editableSelection(); own && own->nodeType(own->selected) != choice->type)
                 own->execute(std::make_unique<SetNodeTypeCommand>(own->selected, choice->type));

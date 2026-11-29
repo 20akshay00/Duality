@@ -396,6 +396,8 @@ void SceneTreePanel::drawNode(SceneDocument &doc, int index, int depth, OutputLo
             commands.menuItem("node.copyPath");
             commands.menuItem("node.moveUp");
             commands.menuItem("node.moveDown");
+            commands.menuItem("node.reparentNew");
+            commands.menuItem("node.makeRoot");
             commands.menuItem("node.saveBranch");
             commands.menuItem("node.makeLocal");
             commands.menuItem("node.delete");

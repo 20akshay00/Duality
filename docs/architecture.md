@@ -841,6 +841,10 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     clears it), in its menu, and as toggles on the canvas toolbar beside the tools.
   - **Move up / down** among siblings (Ctrl+Up / Ctrl+Down: a later sibling is drawn in front) and
     **Copy node path** (Ctrl+Shift+C: the path as scene files and `NodeRef` name it) in the tree's menu.
+  - **Reparent to new node...** (the Add Node dialog picks its type): a new node where the first selected
+    one was, the selected ones (outermost) moved under it. **Make scene root**: the node becomes the root,
+    the old root its last child with the rest of the tree. Paths and connections follow; `NodeRef`
+    property values don't yet (as with any move).
   - **Inspector:** names in words with capitals (`runSpeed` -> "Run Speed",
     `editor/project/property_label`), cut with "..." when the column is narrow; the tooltip as
     Godot's: "Property runSpeed: fx12 = 2", then the summary only. A doc tag `@showIf PROPERTY

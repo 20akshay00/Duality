@@ -1,0 +1,43 @@
+#include "editor/document/reparent_to_new_node_command.h"
+
+#include "editor/document/move_node_command.h"
+#include "editor/document/scene_paths.h"
+
+#include <algorithm>
+
+void ReparentToNewNodeCommand::change(SceneFile &file)
+{
+    std::vector<int> nodes = scene_paths::outermost(file, nodes_);
+    nodes.erase(std::remove(nodes.begin(), nodes.end(), 0), nodes.end()); // not the root
+    if (nodes.empty())
+        return;
+    // Where the first one is: its parent, and its place among the parent's children.
+    const std::string firstPath = scene_paths::pathOf(file, nodes[0]);
+    const size_t slash = firstPath.rfind('/');
+    const std::string parentPath = slash == std::string::npos ? "" : firstPath.substr(0, slash);
+    const int parent = scene_paths::find(file, parentPath);
+    const std::vector<int> siblings = scene_paths::children(file, parent);
+    const int place = int(std::find(siblings.begin(), siblings.end(), nodes[0]) - siblings.begin());
+
+    // The nodes by path: indices change as the tree does.
+    std::vector<std::string> paths;
+    for (int n : nodes)
+        paths.push_back(scene_paths::pathOf(file, n));
+
+    OrderedJson entry = node_;
+    const std::string name = scene_paths::uniqueChildName(file, parent, node_.value("name", std::string("Node")));
+    entry["name"] = name;
+    entry["parent"] = parentPath.empty() ? "." : parentPath;
+    SceneFileEntry e;
+    e.value = entry;
+    file.nodes.insert(file.nodes.begin() + scene_paths::insertionIndex(file, parent, place), e);
+    const std::string newPath = parentPath.empty() ? name : parentPath + "/" + name;
+
+    for (const std::string &path : paths)
+    {
+        const int node = scene_paths::find(file, path), into = scene_paths::find(file, newPath);
+        if (node > 0 && into >= 0)
+            MoveNodeCommand(node, into).apply(file); // (its own snapshot is unused: this one reverts all)
+    }
+    selectAfter_ = scene_paths::find(file, newPath);
+}
