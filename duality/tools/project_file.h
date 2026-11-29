@@ -11,7 +11,8 @@
 //       "startSceneOther": "inventory",     // optional: a one-screen scene on the other screen
 //       "icon": "icon.bmp",                 // optional: 32x32 BMP; default duality's
 //       "collisionLayers": ["world", "player", "coins"], // optional: names of layer bits 1, 2, ... (at most 32)
-//       "screenPlan": { "BG2": "Image Sky" }  // optional: the scenes' screen plan (tools/screen_plan_file.h)
+//       "screenPlan": { "BG2": "Image Sky" }, // optional: the scenes' screen plan (tools/screen_plan_file.h)
+//       "vramRecipe": "3D"                    // optional: the scenes' VRAM recipe (tools/vram_recipe_file.h)
 //     }
 //
 // Comments are allowed; those before the opening brace are kept when the editor writes
@@ -21,6 +22,7 @@
 #pragma once
 
 #include "duality/tools/screen_plan_file.h"
+#include "duality/tools/vram_recipe_file.h"
 
 #include <string>
 #include <vector>
@@ -37,7 +39,9 @@ struct ProjectFile
     std::string console = "DS";
     bool hasScreenPlan = false;               // "screenPlan": the scenes' default plan
     ScreenPlanSpec screenPlan;
-    std::string leadingComment;               // the text before '{', kept as written ("" for none)
+    bool hasVramRecipe = false;               // "vramRecipe": the scenes' default recipe (else 2D)
+    VramRecipe vramRecipe = VramRecipe::twoD();
+    std::string leadingComment;              // the text before '{', kept as written ("" for none)
 };
 
 constexpr int MAX_COLLISION_LAYERS = 32;

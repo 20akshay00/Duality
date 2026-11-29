@@ -37,6 +37,7 @@ p { margin: 6px 0 10px; }
 .small { font-size: 13px; color: var(--muted); }
 code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; background: var(--code-bg); padding: 1px 4px; border-radius: 3px; }
 pre { background: var(--code-bg); border-radius: 6px; padding: 10px 12px; overflow-x: auto; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+pre .c { color: var(--muted); }
 nav.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; margin: 10px 0 0; }
 nav.toc a { color: var(--accent); text-decoration: none; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
@@ -255,7 +256,7 @@ sub engine.</li>
 </ul>
 
 <h2 id="recipes">5. Recipes</h2>
-<p>A recipe is a whole-console assignment of A-I, chosen in the screen plan (3D-1 builds it). The 2D plan per screen then
+<p>A recipe is a whole-console assignment of A-I, chosen beside the screen plan (built in 3D-1: "As built" below). The 2D plan per screen then
 lays out whatever its engine got. Click a recipe; the cost list says what 2D keeps and loses compared with today.</p>
 <p>Different games want different trades, so the recipe is the game's choice (project.json, or a scene's own; switched
 under a transition). A fixed recipe is only nine bank settings, so a game may also write its own, checked against the
@@ -266,6 +267,31 @@ frame, so they are built-in behaviour rather than tables.</p>
 <div class="legend" id="legend"></div>
 <div class="banks" id="bankMap"></div>
 <dl class="cost" id="cost"></dl>
+
+<h3>As built (3D-1)</h3>
+<p>R0-R3 are built in, named in files <code>"2D"</code> (the default), <code>"3D"</code>, <code>"3DBigTextures"</code> and
+<code>"3DAllVram"</code>. A game's own is its banks, each a use and an offset (banks left out are off):</p>
+<pre>"vramRecipe": "3D"                                         <span class="c">// project.json (every scene's) or a scene file (its own)</span>
+"vramRecipe": { "A": "Textures 0", "B": "MainBg", "C": "SubBg", "D": "SubSprites", "E": "MainSprites",
+                "F": "MainSpriteExtPalettes", "G": "TexturePalettes", "H": "SubBgExtPalettes", "I": "SubSpriteExtPalettes" }
+app::stage().setVramRecipe(&recipe, Transition::fade(10)); <span class="c">// for a while; nullptr: the scene's own again</span></pre>
+<ul>
+<li><b>The main engine's scene decides.</b> Scenes are per screen but the recipe covers the console; 3D is drawn by the main
+engine, so its tree's scene sets the recipe when it loads. A Single scene on the other engine is laid out with what that
+recipe gives its screen. <code>setVramRecipe</code> lasts until the main engine's next scene.</li>
+<li><b>Checked twice.</b> The converter checks a game's own recipe against the hardware's rules, and each scene's plan
+against what its recipe gives its screens (a bottom Single scene: the sub engine's share). At run time the platform
+checks again, and a plan that doesn't fit its engine's share stops with the reason.</li>
+<li><b>Refused, not worked around.</b> A screen without extended background palettes has no Image layers (Bitmap layers
+still work); a screen without extended sprite palettes has no 8-bit sprites (4-bit and bitmap sprites still work).</li>
+<li><b>A switch re-uploads everything:</b> the banks are mapped anew, both engines' sprite memory and background layers are
+emptied and laid out again, and every owner uploads again from its RAM copy (sprite and background textures, labels, the
+debug font, extended palettes, a Keyboard's tiles, bitmap sprites).</li>
+<li><b>One owner of the bank letters:</b> <code>platform/vram_recipe.h</code> holds the recipes, the rules
+(<code>recipeProblem</code>), and <code>assignVram</code>, which answers in the users' terms (background and sprite
+bytes per engine, extended palette slots, texture slots, the echo's loan). The DS writes the nine bank registers from it
+in one function; the palette copies ask <code>extPaletteHome</code> which bank holds a slot.</li>
+</ul>
 
 <h3>All recipes side by side</h3>
 <div class="tbl-wrap"><table id="recipeTable"></table></div>
@@ -291,7 +317,7 @@ so the 30 fps cadence is seen before the DS.</p>
 <div class="tbl-wrap"><table>
 <tr><th>Level</th><th>What</th><th>Pieces</th></tr>
 <tr><td>Nodes</td><td><code>Node3D</code>, <code>Camera3D</code>, <code>MeshInstance3D</code>, lights, materials; 3D look on <code>ScreenEnvironment</code>; 2D drawn through 3D (automatic, <code>drawAs</code> to override)</td><td>3D-7, 8, 9</td></tr>
-<tr><td>Plan</td><td>The screen plan: BG0's role <code>3D</code> and the recipe; the bank assignment derived from it; a game may set its own</td><td>3D-1</td></tr>
+<tr><td>Plan</td><td>The screen plan: BG0's role <code>3D</code> and the recipe (<code>platform/vram_recipe.h</code>, applied by <code>render/screen_plan_change.h</code>); the bank assignment derived from it; a game may set its own</td><td>3D-1 (done)</td></tr>
 <tr><td>Resources</td><td>Meshes (packed display lists from glTF), 3D textures and palettes in the banks the recipe gave</td><td>3D-3, 11</td></tr>
 <tr><td>Raw</td><td><code>GeometryList</code> (packed commands built in frame memory) and a <code>Gx</code> level for hand-written commands; <code>DisplayState</code> gains the 3D registers</td><td>3D-4</td></tr>
 <tr><td>Platform</td><td>DS: DMA into the geometry FIFO, swap buffers. PC: the same list into our own geometry and rendering engine</td><td>3D-4, 5, 6, 10</td></tr>

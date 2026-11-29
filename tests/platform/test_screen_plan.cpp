@@ -19,11 +19,17 @@ ScreenPlan plan(LayerRole bg0, LayerRole bg1, LayerRole bg2, LayerRole bg3)
     p.names[3] = core::hashName("B");
     return p;
 }
+// The main engine's memory with a recipe (the 2D one: 128 KB, every extended palette).
+VramLayout layoutWith(const ScreenPlan &p, const VramRecipe &recipe, Engine engine = Engine::Main)
+{
+    return layoutVram(p, assignVram(recipe).engines[int(engine)]);
+}
+VramLayout layout2D(const ScreenPlan &p) { return layoutWith(p, VramRecipe::twoD()); }
 } // namespace
 
 TEST(the_standard_plan_lays_out_as_before)
 {
-    const VramLayout l = layoutVram(ScreenPlan::standard());
+    const VramLayout l = layout2D(ScreenPlan::standard());
     CHECK(l.ok());
     CHECK(l.tileBase[0] == 0 && l.mapBase[0] == 2); // debug: font at 0, map at 4 KB
     CHECK(l.tileBase[1] == 1 && l.mapBase[1] == 3); // labels: tiles at 16 KB, map at 6 KB
@@ -35,35 +41,78 @@ TEST(the_standard_plan_lays_out_as_before)
 
 TEST(a_bitmap_takes_64_kb_and_the_pool_shrinks)
 {
-    const VramLayout l = layoutVram(plan(LayerRole::Debug, LayerRole::Labels, LayerRole::Bitmap, LayerRole::Image));
+    const VramLayout l = layout2D(plan(LayerRole::Debug, LayerRole::Labels, LayerRole::Bitmap, LayerRole::Image));
     CHECK(l.ok());
     CHECK(l.bitmapBase[2] == 4);                   // 64-128 KB
     CHECK(l.mapBase[3] == 4);                      // the image's map in block 0
     CHECK(l.poolBase == 3 && l.poolTiles == 256);  // what's left: 48-64 KB
     // Without the labels, the pool grows.
-    const VramLayout m = layoutVram(plan(LayerRole::Debug, LayerRole::Off, LayerRole::Bitmap, LayerRole::Image));
+    const VramLayout m = layout2D(plan(LayerRole::Debug, LayerRole::Off, LayerRole::Bitmap, LayerRole::Image));
     CHECK(m.ok() && m.poolBase == 1 && m.poolTiles == 768);
 }
 
 TEST(two_bitmaps_need_the_text_layers_off)
 {
-    CHECK(!layoutVram(plan(LayerRole::Debug, LayerRole::Labels, LayerRole::Bitmap, LayerRole::Bitmap)).ok());
-    const VramLayout l = layoutVram(plan(LayerRole::Off, LayerRole::Off, LayerRole::Bitmap, LayerRole::Bitmap));
+    CHECK(!layout2D(plan(LayerRole::Debug, LayerRole::Labels, LayerRole::Bitmap, LayerRole::Bitmap)).ok());
+    const VramLayout l = layout2D(plan(LayerRole::Off, LayerRole::Off, LayerRole::Bitmap, LayerRole::Bitmap));
     CHECK(l.ok() && l.bitmapBase[2] == 4 && l.bitmapBase[3] == 0 && l.poolTiles == 0);
 }
 
 TEST(plans_that_break_the_rules_are_refused)
 {
-    CHECK(!layoutVram(plan(LayerRole::Image, LayerRole::Labels, LayerRole::Off, LayerRole::Off)).ok()); // BG0 can't turn
-    CHECK(!layoutVram(plan(LayerRole::Debug, LayerRole::Labels, LayerRole::Labels, LayerRole::Off)).ok());
-    CHECK(!layoutVram(plan(LayerRole::Labels, LayerRole::Labels, LayerRole::Off, LayerRole::Off)).ok());
+    CHECK(!layout2D(plan(LayerRole::Image, LayerRole::Labels, LayerRole::Off, LayerRole::Off)).ok()); // BG0 can't turn
+    CHECK(!layout2D(plan(LayerRole::Debug, LayerRole::Labels, LayerRole::Labels, LayerRole::Off)).ok());
+    CHECK(!layout2D(plan(LayerRole::Labels, LayerRole::Labels, LayerRole::Off, LayerRole::Off)).ok());
     ScreenPlan unnamed = plan(LayerRole::Debug, LayerRole::Labels, LayerRole::Image, LayerRole::Off);
     unnamed.names[2] = 0;
-    CHECK(!layoutVram(unnamed).ok());
+    CHECK(!layout2D(unnamed).ok());
     ScreenPlan twins = plan(LayerRole::Debug, LayerRole::Labels, LayerRole::Image, LayerRole::Image);
     twins.names[3] = twins.names[2];
-    CHECK(!layoutVram(twins).ok());
+    CHECK(!layout2D(twins).ok());
     // Nothing on: fine, and nothing placed.
-    const VramLayout off = layoutVram(plan(LayerRole::Off, LayerRole::Off, LayerRole::Off, LayerRole::Off));
+    const VramLayout off = layout2D(plan(LayerRole::Off, LayerRole::Off, LayerRole::Off, LayerRole::Off));
     CHECK(off.ok() && off.poolTiles == 0);
+}
+
+// --- With the 3D recipes (platform/vram_recipe.h) ---------------------------------------------
+
+TEST(the_3d_recipe_takes_image_layers_from_the_main_screen_only)
+{
+    const VramRecipe r = VramRecipe::threeD();
+    CHECK(!layoutWith(ScreenPlan::standard(), r).ok()); // no extended background palettes on the main engine
+    CHECK(layoutWith(ScreenPlan::standard(), r, Engine::Sub).ok());
+    const VramLayout l = layoutWith(plan(LayerRole::ThreeD, LayerRole::Labels, LayerRole::Bitmap, LayerRole::Off), r);
+    CHECK(l.ok() && l.tileBase[0] == -1 && l.mapBase[0] == -1); // 3D costs no background memory
+    CHECK(l.bitmapBase[2] == 4);
+}
+
+TEST(the_3d_picture_goes_on_bg0_and_is_off_on_the_sub_engine)
+{
+    const VramRecipe r = VramRecipe::threeD();
+    CHECK(!layoutWith(plan(LayerRole::Off, LayerRole::Off, LayerRole::ThreeD, LayerRole::Off), r).ok());
+    CHECK(layoutWith(plan(LayerRole::ThreeD, LayerRole::Labels, LayerRole::Off, LayerRole::Off), r, Engine::Sub).ok());
+}
+
+TEST(smaller_background_memory_fits_less)
+{
+    // 3DBigTextures: the main engine has 64 KB (bank E).
+    const VramRecipe big = VramRecipe::bigTextures3D();
+    CHECK(layoutWith(plan(LayerRole::Debug, LayerRole::Labels, LayerRole::Off, LayerRole::Off), big).ok());
+    CHECK(!layoutWith(plan(LayerRole::Debug, LayerRole::Off, LayerRole::Bitmap, LayerRole::Off), big).ok());
+    const VramLayout bitmap = layoutWith(plan(LayerRole::ThreeD, LayerRole::Off, LayerRole::Bitmap, LayerRole::Off), big);
+    CHECK(bitmap.ok() && bitmap.bitmapBase[2] == 0);
+    // 3DAllVram: 16 KB on the main engine (debug text only), 32 KB on the sub engine.
+    const VramRecipe all = VramRecipe::allVram3D();
+    CHECK(layoutWith(plan(LayerRole::Debug, LayerRole::Off, LayerRole::Off, LayerRole::Off), all).ok());
+    CHECK(!layoutWith(plan(LayerRole::Debug, LayerRole::Labels, LayerRole::Off, LayerRole::Off), all).ok());
+    CHECK(!layoutWith(plan(LayerRole::Off, LayerRole::Labels, LayerRole::Off, LayerRole::Off), all, Engine::Sub).ok());
+    CHECK(!layoutWith(plan(LayerRole::Debug, LayerRole::Off, LayerRole::Image, LayerRole::Off), all, Engine::Sub).ok());
+}
+
+TEST(no_background_memory_allows_only_off_and_3d)
+{
+    VramRecipe r = VramRecipe::twoD();
+    r.banks[1] = BankSetting{BankUse::Off, 0}; // bank B: the main engine's backgrounds
+    CHECK(!layoutWith(plan(LayerRole::Debug, LayerRole::Off, LayerRole::Off, LayerRole::Off), r).ok());
+    CHECK(layoutWith(plan(LayerRole::ThreeD, LayerRole::Off, LayerRole::Off, LayerRole::Off), r).ok());
 }

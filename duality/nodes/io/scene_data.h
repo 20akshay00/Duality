@@ -37,6 +37,8 @@ struct SceneSettings
     SceneLayout layout = SceneLayout::Dual;
     Screen screen = Screen::Top; // a Single scene's screen when none is given (Play, the start scene)
     ScreenPlan plan = ScreenPlan::standard(); // its screens' plan (its own, or the project's)
+    // The VRAM recipe it wants (its own, or the project's): applied while it is the main engine's scene.
+    VramRecipe recipe = VramRecipe::twoD();
 };
 SceneSettings sceneSettings(const SceneData &scene); // scene_loader.cpp
 

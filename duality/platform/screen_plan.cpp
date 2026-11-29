@@ -31,9 +31,10 @@ int ScreenPlan::layerWith(LayerRole role) const
 // Then, in 16 KB blocks: the labels' tiles (two blocks), the bitmaps (four blocks each, from
 // the end), the tile pool (the blocks left at the end, contiguous). A second Image layer's map
 // goes in the first free 8 KB below 64 KB (maps can't be higher).
-VramLayout layoutVram(const ScreenPlan &plan)
+VramLayout layoutVram(const ScreenPlan &plan, const EngineVram &memory)
 {
     VramLayout out;
+    const int blocks = memory.bgBytes / (16 * 1024) < VRAM_BLOCKS ? memory.bgBytes / (16 * 1024) : VRAM_BLOCKS;
     bool used[VRAM_BLOCKS] = {};
     int debugCount = 0, labelCount = 0, imageCount = 0, bitmapCount = 0;
     for (int bg = 0; bg < BG_COUNT; bg++)
@@ -44,6 +45,12 @@ VramLayout layoutVram(const ScreenPlan &plan)
             return out.problem = "debug text and labels go on BG0 or BG1", out;
         if ((r == LayerRole::Image || r == LayerRole::Bitmap) && text)
             return out.problem = "Image and Bitmap layers go on BG2 or BG3 (text layers can't turn)", out;
+        if (r == LayerRole::ThreeD && bg != 0) // on an engine that doesn't draw 3D (the sub's), BG0 stays off
+            return out.problem = "the 3D picture goes on BG0", out;
+        if (r == LayerRole::Image && !(memory.bgExtPaletteSlots & (1u << bg)))
+            return out.problem = "the VRAM recipe gives this screen no extended background palettes: no Image "
+                                 "layers (use a Bitmap layer, or another recipe)",
+                   out;
         debugCount += r == LayerRole::Debug;
         labelCount += r == LayerRole::Labels;
         imageCount += r == LayerRole::Image;
@@ -60,6 +67,8 @@ VramLayout layoutVram(const ScreenPlan &plan)
 
     // The small things in block 0 (unless there are none: two bitmaps may then take it).
     used[0] = debugCount + labelCount + imageCount > 0;
+    if (used[0] && blocks < 1)
+        return out.problem = "the VRAM recipe gives this screen no background memory: every layer Off (or 3D)", out;
     int nextTextMap = 2; // 4 KB, in 2 KB units
     for (int bg = 0; bg < 2; bg++)
         if (plan.roles[bg] == LayerRole::Debug)
@@ -71,16 +80,22 @@ VramLayout layoutVram(const ScreenPlan &plan)
     for (int bg = 0; bg < 2; bg++)
         if (plan.roles[bg] == LayerRole::Labels)
         {
+            if (blocks < 3)
+                return out.problem = "labels need 48 KB of background memory; the VRAM recipe gives this screen less",
+                       out;
             out.tileBase[bg] = 1;
             out.mapBase[bg] = nextTextMap++;
             used[1] = used[2] = true;
         }
     // Bitmaps: four blocks each, from the end down.
-    int top = VRAM_BLOCKS;
+    int top = blocks;
     for (int bg = 2; bg < BG_COUNT; bg++)
         if (plan.roles[bg] == LayerRole::Bitmap)
         {
             const int base = top - BITMAP_BLOCKS;
+            if (base < 0)
+                return out.problem = "a bitmap needs 64 KB of background memory; the VRAM recipe gives this screen less",
+                       out;
             for (int b = base; b < top; b++)
                 if (used[b])
                     return out.problem = bitmapCount > 1
@@ -117,7 +132,7 @@ VramLayout layoutVram(const ScreenPlan &plan)
         if (pendingMap >= 0)
         {
             int mapBlock = -1;
-            for (int b = 1; b < 4 && mapBlock < 0; b++)
+            for (int b = 1; b < 4 && b < blocks && mapBlock < 0; b++)
                 if (!used[b] && (b < lo || b >= top))
                     mapBlock = b;
             if (mapBlock < 0 && lo < 4 && top - lo > 1)

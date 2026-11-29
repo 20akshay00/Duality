@@ -12,7 +12,8 @@ namespace {
 using json = nlohmann::ordered_json;
 
 const std::vector<std::string> KEYS{"name",       "title",           "subtitle", "author",         "startScene",
-                                    "startSceneOther", "icon", "console", "collisionLayers", "screenPlan"};
+                                    "startSceneOther", "icon", "console", "collisionLayers", "screenPlan",
+                                    "vramRecipe"};
 
 // A name for files and folders: lower-case letters, digits, '_' and '-'.
 bool isFileName(const std::string &s)
@@ -99,6 +100,22 @@ bool readProjectFile(const std::string &text, ProjectFile &out, std::vector<std:
         if (!out.hasScreenPlan)
             errors.push_back(problem);
     }
+    if (doc.contains("vramRecipe"))
+    {
+        std::string problem;
+        out.hasVramRecipe = parseVramRecipe(doc["vramRecipe"], out.vramRecipe, problem);
+        if (!out.hasVramRecipe)
+            errors.push_back(problem);
+    }
+    // The scenes' default plan must fit both screens with their default recipe.
+    if (out.hasScreenPlan || out.hasVramRecipe)
+        for (Engine e : {Engine::Main, Engine::Sub})
+        {
+            const std::string problem = planProblem(toScreenPlan(out.screenPlan), out.vramRecipe, e);
+            if (!problem.empty())
+                errors.push_back(std::string("\"screenPlan\" with the \"") + vramRecipeLabel(out.vramRecipe) +
+                                 "\" recipe, " + (e == Engine::Main ? "top" : "bottom") + " screen: " + problem);
+        }
     // Comments before the opening brace, kept for writeProjectFile.
     std::string before = text.substr(0, text.find('{'));
     while (!before.empty() && std::isspace(static_cast<unsigned char>(before.back())))
@@ -166,6 +183,8 @@ std::string writeProjectFile(const ProjectFile &p)
     }
     if (p.hasScreenPlan) // on one line: four short entries
         out += ",\n  \"screenPlan\": " + screenPlanJson(p.screenPlan).dump(-1, ' ', false);
+    if (p.hasVramRecipe) // a name, or nine short entries on one line
+        out += ",\n  \"vramRecipe\": " + vramRecipeJson(p.vramRecipe).dump(-1, ' ', false);
     return out + "\n}\n";
 }
 

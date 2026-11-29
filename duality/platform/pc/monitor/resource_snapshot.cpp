@@ -45,7 +45,8 @@ const char *const MISSING_HELP = "Backgrounds and tile maps not shown because th
                                  "screen's plan doesn't have (project.json or the scene's \"screenPlan\").";
 const char *const WINDOWS_HELP = "ScreenWindows left out: a screen has two shaped windows (rectangles, ellipses) "
                                  "and one made of sprites. The first ones in the tree get them.";
-const char *const SPRITE_VRAM_HELP = "Video memory for sprite textures: 128 KB per screen. A texture is stored "
+const char *const SPRITE_VRAM_HELP = "Video memory for sprite textures: 128 KB per screen with the 2D VRAM recipe, "
+                                     "less with some 3D ones (docs/3d.html). A texture is stored "
                                      "once however many sprites show it, once on each screen that shows it.";
 const char *const IMAGE_TILES_HELP = "Tiles of background images (Background2D, tile maps): 1024 per screen. "
                                      "Identical tiles are stored once.";
@@ -59,7 +60,8 @@ const char *const BG_PALETTES_HELP = "The palettes of background images: 16 per 
                                      "colours share one.";
 const char *const LABEL_PALETTES_HELP = "One per text colour (with its outline) in use: 15 per screen.";
 
-const CounterInfo COUNTER_INFO[COUNTER_COUNT] = {
+// Not const: the sprite graphics' capacity follows the VRAM recipe (set by collectCounters).
+CounterInfo COUNTER_INFO[COUNTER_COUNT] = {
     {"Sprites", MAX_SPRITES, "", false, SPRITES_HELP},
     {"Sprites", MAX_SPRITES, "", false, SPRITES_HELP},
     {"Rotation/scale slots", MAX_MATRICES, "", false, SLOTS_HELP},
@@ -230,6 +232,7 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
         set(out, forScreen(Counter::BitmapSpritesTop, s), stats.bitmapSprites[s]);
         set(out, forScreen(Counter::LayerMissingTop, s), stats.layerMissing[s]);
         set(out, forScreen(Counter::SpriteVramTop, s), display.vramBytesUsed(screen));
+        COUNTER_INFO[int(forScreen(Counter::SpriteVramTop, s))].capacity = display.vram().engines[s].spriteBytes;
         set(out, forScreen(Counter::ImageTilesTop, s), display.imageTilesUsed(screen));
         set(out, forScreen(Counter::LabelTilesTop, s), label_text::tilesUsed(screen));
         set(out, forScreen(Counter::Palettes4Top, s), sprite_palettes::used(screen, SpriteFormat::Bpp4));
@@ -284,7 +287,7 @@ void collectDetails(const DisplayEmulator &display, const DisplayState &state, c
 
         // --- Sprite VRAM: sprite textures ---
         VramMap &sprites = out.spriteVram[s];
-        beginMap(sprites, "Sprite graphics", SPRITE_BLOCKS, SPRITE_BLOCK_BYTES);
+        beginMap(sprites, "Sprite graphics", display.spriteVramAllocator(screen).limit(), SPRITE_BLOCK_BYTES);
         const auto &spriteAllocator = display.spriteVramAllocator(screen);
         for (const Texture *t = Texture::first(); t; t = t->next())
             if (!t->isBackground() && t->users(screen) > 0 && t->tiles(screen).valid())

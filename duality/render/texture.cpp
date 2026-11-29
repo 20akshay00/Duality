@@ -4,6 +4,7 @@
 #include "duality/platform/platform.h"
 #include "duality/core/memory/block_allocator.h"
 #include "duality/render/bitmap_palette.h"
+#include "duality/render/screen_plan_change.h"
 #include "duality/render/sprite_palettes.h"
 
 #include "duality/core/hash.h"
@@ -111,24 +112,40 @@ void Texture::acquire(Engine screen)
 
     DL_ASSERT(isLegalSize(width_, height_), "texture '%s': %dx%d is not a hardware sprite size",
               name_, width_, height_);
+    uploadSprite(screen);
+    paletteSlot_[s] = data_ ? uint8_t(sprite_palettes::acquire(screen, data_->format, data_->palette,
+                                                               data_->colourCount, data_->cycles, data_->cycleCount))
+                            : uint8_t(sprite_palettes::SHARED_SLOT);
+}
 
-    if (data_) // imported: ready-made tiles, and a palette slot
+// A sprite texture's tiles into the screen's sprite memory: an imported one's ready-made, a
+// procedural one's drawn now.
+void Texture::uploadSprite(Engine screen)
+{
+    const int s = int(screen);
+    DL_ASSERT(format() != SpriteFormat::Bpp8 || screen_plan::vram().engines[s].spriteExtPalettes,
+              "texture '%s': the VRAM recipe gives the %s engine no extended sprite palettes, so no 8bpp sprites "
+              "(import it as 4bpp, or choose another recipe)",
+              name_, screen == Engine::Main ? "main" : "sub");
+    if (data_)
     {
         tiles_[s] = platform::uploadTiles(screen, data_->tiles, width_, height_, data_->format, data_->frameCount);
-        paletteSlot_[s] =
-            uint8_t(sprite_palettes::acquire(screen, data_->format, data_->palette, data_->colourCount, data_->cycles,
-                                             data_->cycleCount));
         return;
     }
-
     Canvas canvas{width_, height_, rowBuffer};
     for (int i = 0; i < width_ * height_; i++)
         rowBuffer[i] = 0; // start transparent
     generate_(canvas);
-
     toTiles(rowBuffer, tileBuffer, width_, height_);
     tiles_[s] = platform::uploadTiles(screen, tileBuffer, width_, height_, SpriteFormat::Bpp8, 1);
-    paletteSlot_[s] = sprite_palettes::SHARED_SLOT;
+}
+
+void Texture::reuploadSprites(Engine screen)
+{
+    const int s = int(screen);
+    for (Texture *t = first(); t; t = t->next())
+        if (t->users_[s] > 0 && !t->isBackground() && !t->isBitmap())
+            t->uploadSprite(screen);
 }
 
 // An imported bitmap's pixels become bitmap palette entries, in a copy (the colours first

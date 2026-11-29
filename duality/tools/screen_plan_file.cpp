@@ -3,7 +3,11 @@
 #include "duality/core/hash.h"
 
 namespace {
-const char *const ROLE_NAMES[] = {"Off", "Debug", "Labels", "Image", "Bitmap"};
+const char *const ROLE_NAMES[LAYER_ROLE_COUNT] = {"Off", "Debug", "Labels", "Image", "Bitmap", "3D"};
+
+// The structural rules only (which BG takes which role): what fits depends on the VRAM recipe
+// and the screen, which the converter checks (scene_converter.cpp).
+constexpr EngineVram ANY_ENGINE{128 * 1024, 128 * 1024, 0x0F, true, true};
 } // namespace
 
 const char *roleName(LayerRole role) { return ROLE_NAMES[int(role)]; }
@@ -28,19 +32,19 @@ bool parseScreenPlan(const nlohmann::ordered_json &value, ScreenPlanSpec &out, s
         }
         if (!it.value().is_string())
         {
-            error = key + ": \"Off\", \"Debug\", \"Labels\", \"Image NAME\" or \"Bitmap NAME\"";
+            error = key + ": \"Off\", \"Debug\", \"Labels\", \"Image NAME\", \"Bitmap NAME\" or \"3D\"";
             return false;
         }
         const std::string text = it.value().get<std::string>();
         const size_t space = text.find(' ');
         const std::string role = text.substr(0, space), name = space == std::string::npos ? "" : text.substr(space + 1);
         int found = -1;
-        for (int r = 0; r < 5; r++)
+        for (int r = 0; r < LAYER_ROLE_COUNT; r++)
             if (role == ROLE_NAMES[r])
                 found = r;
         if (found < 0)
         {
-            error = key + ": unknown role \"" + role + "\" (Off, Debug, Labels, Image, Bitmap)";
+            error = key + ": unknown role \"" + role + "\" (Off, Debug, Labels, Image, Bitmap, 3D)";
             return false;
         }
         const LayerRole r = LayerRole(found);
@@ -58,7 +62,7 @@ bool parseScreenPlan(const nlohmann::ordered_json &value, ScreenPlanSpec &out, s
         out.roles[bg] = r;
         out.names[bg] = name;
     }
-    const VramLayout layout = layoutVram(toScreenPlan(out));
+    const VramLayout layout = layoutVram(toScreenPlan(out), ANY_ENGINE);
     if (!layout.ok())
     {
         error = std::string("\"screenPlan\": ") + layout.problem;

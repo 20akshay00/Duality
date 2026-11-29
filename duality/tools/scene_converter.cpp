@@ -217,7 +217,8 @@ public:
             return finish();
         }
 
-        static const std::vector<std::string> KEYS{"layout", "screen", "screenPlan", "nodes", "connections"};
+        static const std::vector<std::string> KEYS{"layout",     "screen", "screenPlan", "vramRecipe",
+                                                   "nodes",      "connections"};
         for (auto it = doc.begin(); it != doc.end(); ++it)
             if (std::find(KEYS.begin(), KEYS.end(), it.key()) == KEYS.end())
                 error("(file)", "unknown key '" + it.key() + "'" + suggest(it.key(), KEYS));
@@ -280,6 +281,27 @@ private:
                 settings.plan = toScreenPlan(spec);
             else
                 error("(file)", problem);
+        }
+        // Its VRAM recipe: its own, or the project's (setProjectVramRecipe).
+        settings.recipe = projectVramRecipe();
+        if (doc.contains("vramRecipe"))
+        {
+            std::string problem;
+            if (!parseVramRecipe(doc["vramRecipe"], settings.recipe, problem))
+                error("(file)", problem);
+        }
+        // The plan must fit its screens with that recipe (a Single scene's as its file's screen is
+        // driven by default: top by the main engine). On the DS the main engine's scene decides the
+        // recipe, so a Single scene on the sub engine is checked again when it loads.
+        for (Engine e : {Engine::Main, Engine::Sub})
+        {
+            const bool shown = settings.layout == SceneLayout::Dual ||
+                               (settings.screen == Screen::Top) == (e == Engine::Main);
+            const std::string problem = shown ? planProblem(settings.plan, settings.recipe, e) : "";
+            if (!problem.empty())
+                error("(file)", std::string("the screen plan with the \"") + vramRecipeLabel(settings.recipe) +
+                                    "\" VRAM recipe, " + (e == Engine::Main ? "top" : "bottom") + " screen: " +
+                                    problem);
         }
         writer_.setSettings(settings);
     }
@@ -1068,14 +1090,18 @@ ConvertResult convertSceneForEditor(const std::string &text, const GameTypeTable
 
 namespace {
 ScreenPlan projectPlan = ScreenPlan::standard();
+VramRecipe projectRecipe = VramRecipe::twoD();
 } // namespace
 
 void setProjectScreenPlan(const ScreenPlan &plan) { projectPlan = plan; }
 const ScreenPlan &projectScreenPlan() { return projectPlan; }
+void setProjectVramRecipe(const VramRecipe &recipe) { projectRecipe = recipe; }
+const VramRecipe &projectVramRecipe() { return projectRecipe; }
 
 bool loadProjectScreenPlan(const std::string &folder, std::vector<std::string> &errors)
 {
     projectPlan = ScreenPlan::standard();
+    projectRecipe = VramRecipe::twoD();
     std::ifstream in(folder + "/project.json", std::ios::binary);
     if (!in)
         return true; // no project file: the standard plan
@@ -1091,6 +1117,7 @@ bool loadProjectScreenPlan(const std::string &folder, std::vector<std::string> &
     }
     if (project.hasScreenPlan)
         projectPlan = toScreenPlan(project.screenPlan);
+    projectRecipe = project.vramRecipe;
     return true;
 }
 

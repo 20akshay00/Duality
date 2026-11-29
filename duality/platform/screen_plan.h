@@ -19,14 +19,20 @@
 //            BG3): Background2D, TileMapLayer, Keyboard. Its tiles come from the screen's tile pool.
 //   Bitmap   a picture with a colour index per pixel, turning and scaling (BG2 or BG3): a bitmap
 //            Background2D (art with more than 1023 distinct tiles, or a canvas). 256x256, 64 KB.
+//   3D       the 3D picture (BG0; costs no background memory). Only the main engine draws 3D: on
+//            the sub engine (the other screen of a Dual scene) BG0 then stays off.
 // Image and Bitmap layers have names; nodes say which layer they're on by name (`layer`).
 //
-// layoutVram() places everything in the 128 KB, in 16 KB blocks: block 0 holds the debug
-// text's tiles and the small maps (text 2 KB, image 8 KB); labels take 32 KB; each bitmap
-// 64 KB; the tile pool (image tiles, up to 1024) the blocks left at the end. A plan that
-// doesn't fit (two bitmaps with text on) is an error, with the reason.
+// layoutVram() places everything in the engine's background memory (128 KB with the 2D
+// recipe; less with some 3D ones: platform/vram_recipe.h), in 16 KB blocks: block 0 holds the
+// debug text's tiles and the small maps (text 2 KB, image 8 KB); labels take 32 KB; each
+// bitmap 64 KB; the tile pool (image tiles, up to 1024) the blocks left at the end. Image
+// layers need the recipe to give their BG an extended palette slot. A plan that doesn't fit
+// (two bitmaps with text on) is an error, with the reason.
 
 #pragma once
+
+#include "duality/platform/vram_recipe.h"
 
 #include <cstdint>
 
@@ -39,7 +45,9 @@ enum class LayerRole : uint8_t
     Labels,
     Image,
     Bitmap,
+    ThreeD, // "3D" in files
 };
+constexpr int LAYER_ROLE_COUNT = 6;
 
 struct ScreenPlan
 {
@@ -71,4 +79,5 @@ constexpr int LABEL_TILE_BLOCKS = 2;    // 32 KB: 1024 4bpp tiles
 constexpr int BITMAP_BLOCKS = 4;        // 64 KB: 256 x 256 at a byte per pixel
 constexpr int MAX_POOL_TILES = 1024;    // the tile number in a map entry has 10 bits
 
-VramLayout layoutVram(const ScreenPlan &plan);
+// `memory`: what the VRAM recipe gives the engine the plan is for (assignVram).
+VramLayout layoutVram(const ScreenPlan &plan, const EngineVram &memory);

@@ -60,8 +60,13 @@ void setBgPalette(Engine engine, int palette, int first, const uint16_t *colors,
 // The screen plan (platform/screen_plan.h): lay a screen's background VRAM out again for
 // `plan`, at once. Everything on it in VRAM is gone (the layers' maps, the tile pool, the
 // labels' and debug text's tiles): their owners upload again (render/screen_plan_change.h).
-// Panics if the plan doesn't fit.
+// Panics if the plan doesn't fit what the VRAM recipe gives the engine.
 void setScreenPlan(Engine engine, const ScreenPlan &plan);
+// The VRAM recipe (platform/vram_recipe.h): map the nine banks anew, at once. Both engines'
+// sprite memory is emptied and sized as the recipe gives it; the extended palettes are copied
+// into their new banks at the next present(). The caller lays both screens out again after
+// (setScreenPlan) and the sprites' owners upload again (render/screen_plan_change.h).
+void setVramRecipe(const VramRecipe &recipe);
 
 // Image layers (display_state.h): `count` 8bpp tiles (64 bytes each, row by row)
 // into one run of the screen's tile pool, copied at once. Returns the first tile

@@ -35,7 +35,7 @@ TileHandle DisplayEmulator::upload(Engine screen, const uint8_t *tiles, int widt
     if (first < 0)
         DL_PANIC("sprite VRAM full (%s screen): can't fit %d frame%s of %dx%d (%d of %d KB in use)",
                  screen == Engine::Main ? "top" : "bottom", frames, frames == 1 ? "" : "s", width, height,
-                 m.blocks.used() * SPRITE_BLOCK_BYTES / 1024, SPRITE_VRAM_BYTES / 1024);
+                 m.blocks.used() * SPRITE_BLOCK_BYTES / 1024, m.blocks.limit() * SPRITE_BLOCK_BYTES / 1024);
     for (int f = 0; f < frames; f++) // each frame starts on a block of its own
         std::memcpy(m.vram.data() + size_t(first + f * blocks) * SPRITE_BLOCK_BYTES, tiles + size_t(f) * size_t(bytes),
                     size_t(bytes));
@@ -97,9 +97,9 @@ void DisplayEmulator::setBgPalette(Engine screen, int palette, int first, const 
 
 void DisplayEmulator::setPlan(Engine screen, const ScreenPlan &plan)
 {
-    const VramLayout layout = layoutVram(plan);
+    const VramLayout layout = layoutVram(plan, vram_.engines[int(screen)]);
     if (!layout.ok())
-        DL_PANIC("screen plan (%s screen): %s", screen == Engine::Main ? "top" : "bottom", layout.problem);
+        DL_PANIC("screen plan (%s engine): %s", screen == Engine::Main ? "main" : "sub", layout.problem);
     ScreenMemory &m = screens_[int(screen)];
     m.plan = plan;
     m.imageBlocks = BlockAllocator<IMAGE_TILES>{};
@@ -151,19 +151,38 @@ void DisplayEmulator::render(const DisplayState &state, uint32_t *top, uint32_t 
     renderScreen(state[Engine::Sub], screens_[1], bottom, false);
 }
 
+void DisplayEmulator::setRecipe(const VramRecipe &recipe)
+{
+    if (echoOn_)
+        DL_PANIC("the VRAM recipe can't change while the echo is on (it borrows a bank): turn it off first");
+    char why[160];
+    if (recipeProblem(recipe, why, int(sizeof why)))
+        DL_PANIC("VRAM recipe: %s", why);
+    vram_ = assignVram(recipe);
+    for (int s = 0; s < ENGINE_COUNT; s++)
+    {
+        screens_[s].blocks = BlockAllocator<SPRITE_BLOCKS>{};
+        screens_[s].blocks.setLimit(vram_.engines[s].spriteBytes / SPRITE_BLOCK_BYTES);
+    }
+}
+
 void DisplayEmulator::updateEcho(int echo)
 {
     if ((echo > 0) == echoOn_)
         return;
     echoOn_ = echo > 0;
+    if (!vram_.echo.possible())
+        DL_PANIC("echo: the VRAM recipe has no bank to spare for it (only the 2D recipe has)");
     BlockAllocator<SPRITE_BLOCKS> &blocks = screens_[int(Engine::Main)].blocks;
+    const int limit = vram_.engines[int(Engine::Main)].spriteBytes / SPRITE_BLOCK_BYTES;
     if (!echoOn_)
     {
-        blocks.setLimit(SPRITE_BLOCKS);
+        blocks.setLimit(limit);
         return;
     }
-    if (!blocks.setLimit(SPRITE_BLOCKS / 2))
-        DL_PANIC("echo: the main engine's sprites use more than 64 KB of VRAM (the echo lends half of it)");
+    if (!blocks.setLimit(limit / 2))
+        DL_PANIC("echo: the main engine's sprites use more than %d KB of VRAM (the echo lends half of it)",
+                 limit / 2 * SPRITE_BLOCK_BYTES / 1024);
     std::fill(echoPicture_.begin(), echoPicture_.end(), uint16_t(0)); // the DS clears bank A
 }
 
@@ -280,7 +299,8 @@ void DisplayEmulator::renderScreen(const ScreenState &state, const ScreenMemory 
                     drawBitmap(state.images[layer], memory, layer, t, state.lines);
             }
         for (int layer = BG_LAYERS - 1; layer >= 0; layer--) // BG1, BG0 (the debug text: no mosaic)
-            if (BG_PRIORITY[layer] == priority && memory.plan.roles[layer] != LayerRole::Off)
+            if (BG_PRIORITY[layer] == priority &&
+                (memory.plan.roles[layer] == LayerRole::Debug || memory.plan.roles[layer] == LayerRole::Labels))
             {
                 // The text layer follows a slide (its scroll registers, or the line table's); the
                 // debug text stays.

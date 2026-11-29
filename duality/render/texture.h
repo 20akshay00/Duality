@@ -168,6 +168,9 @@ public:
     // After a screen plan change emptied the screen's tile pool (render/screen_plan_change.h):
     // every background texture in use there uploads its tiles again.
     static void relayout(Engine engine);
+    // After a VRAM recipe change emptied the screen's sprite memory: every sprite texture in use
+    // there uploads its tiles again (its palette slot stays).
+    static void reuploadSprites(Engine engine);
 
     int users(Engine engine) const { return users_[int(engine)]; }
     // Where frame `frame` is in this engine's sprite VRAM (invalid if not uploaded there).
@@ -218,4 +221,5 @@ private:
     int copyBlock_ = -1;                          // its copy's first block in the bitmap arena
     void acquireBitmap();
     void releaseBitmap();
+    void uploadSprite(Engine engine);
 };

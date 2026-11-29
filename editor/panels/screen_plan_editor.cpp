@@ -9,8 +9,9 @@
 
 namespace {
 
-// The roles each BG can take (screen_plan.h): text on BG0 / BG1, pictures on BG2 / BG3.
-constexpr LayerRole TEXT_ROLES[2][2] = {{LayerRole::Off, LayerRole::Debug}, {LayerRole::Off, LayerRole::Labels}};
+// The roles each BG can take (screen_plan.h): text or 3D on BG0, text on BG1, pictures on BG2 / BG3.
+constexpr LayerRole BG0_ROLES[3] = {LayerRole::Off, LayerRole::Debug, LayerRole::ThreeD};
+constexpr LayerRole BG1_ROLES[2] = {LayerRole::Off, LayerRole::Labels};
 constexpr LayerRole PICTURE_ROLES[3] = {LayerRole::Off, LayerRole::Image, LayerRole::Bitmap};
 
 const char *roleHelp(LayerRole r)
@@ -22,13 +23,14 @@ const char *roleHelp(LayerRole r)
     case LayerRole::Labels: return "Every Label on the screen.";
     case LayerRole::Image: return "Tiles (Background2D, TileMapLayer, Keyboard): they turn and scale; tiles from the pool.";
     case LayerRole::Bitmap: return "A picture with a colour per pixel (a bitmap Background2D, a canvas): 256x256, 64 KB.";
+    case LayerRole::ThreeD: return "The 3D picture. Only the main engine draws 3D: on the other screen BG0 stays off.";
     }
     return "";
 }
 
 } // namespace
 
-bool drawScreenPlanEditor(ScreenPlanSpec &spec, std::string &problem)
+bool drawScreenPlanEditor(ScreenPlanSpec &spec, const VramRecipe &recipe, std::string &problem)
 {
     bool changed = false;
     if (ImGui::BeginTable("##plan", 3, ImGuiTableFlags_SizingFixedFit))
@@ -44,8 +46,8 @@ bool drawScreenPlanEditor(ScreenPlanSpec &spec, std::string &problem)
             ImGui::AlignTextToFramePadding();
             ImGui::Text("BG%d", bg);
             ImGui::TableNextColumn();
-            const LayerRole *roles = bg < 2 ? TEXT_ROLES[bg] : PICTURE_ROLES;
-            const int count = bg < 2 ? 2 : 3;
+            const LayerRole *roles = bg == 0 ? BG0_ROLES : bg == 1 ? BG1_ROLES : PICTURE_ROLES;
+            const int count = bg == 1 ? 2 : 3;
             ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6);
             if (ImGui::BeginCombo("##role", roleName(spec.roles[bg])))
             {
@@ -83,12 +85,26 @@ bool drawScreenPlanEditor(ScreenPlanSpec &spec, std::string &problem)
         }
         ImGui::EndTable();
     }
-    const VramLayout layout = layoutVram(toScreenPlan(spec));
-    problem = layout.ok() ? "" : layout.problem;
-    if (!layout.ok())
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::ERR), "Doesn't fit: %s", layout.problem);
-    else if (layout.poolTiles > 0)
+    // Checked on both screens with the recipe (a Dual scene's plan is both screens').
+    const ScreenPlan plan = toScreenPlan(spec);
+    const VramAssignment vram = assignVram(recipe);
+    problem.clear();
+    for (Engine e : {Engine::Main, Engine::Sub})
+    {
+        const VramLayout layout = layoutVram(plan, vram.engines[int(e)]);
+        if (!layout.ok() && problem.empty())
+            problem = std::string(e == Engine::Main ? "top" : "bottom") + " screen: " + layout.problem;
+    }
+    const VramLayout top = layoutVram(plan, vram.engines[int(Engine::Main)]);
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED), "VRAM recipe: %s",
+                       vramRecipeLabel(recipe).c_str());
+    if (ImGui::IsItemHovered())
+        editor_tooltip::text("Which video memory bank is for what (docs/3d.html, section 5): the project's "
+                             "\"vramRecipe\", or a scene's own.");
+    if (!problem.empty())
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::ERR), "Doesn't fit (%s)", problem.c_str());
+    else if (top.poolTiles > 0)
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED),
-                           "Image layers share a pool of %d tiles (of 1024).", layout.poolTiles);
+                           "Image layers share a pool of %d tiles (of 1024).", top.poolTiles);
     return changed;
 }

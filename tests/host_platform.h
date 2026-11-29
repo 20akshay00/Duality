@@ -27,6 +27,8 @@ struct Counters
     int spriteBlocksFree = -1;            // reserveSpriteBlocks fails past this many (-1: never)
     ScreenPlan plans[2] = {ScreenPlan::standard(), ScreenPlan::standard()}; // as set (setScreenPlan)
     int planChanges[2] = {0, 0};
+    VramRecipe recipe = VramRecipe::twoD(); // as set (setVramRecipe)
+    int recipeChanges = 0;
     int spriteWrites = 0;                 // writeSpriteBlocks calls
     std::vector<uint8_t> lastSpriteWrite; // what the last one wrote
     // Palette memory as written: [screen] normal sprite palette, extended sprite and

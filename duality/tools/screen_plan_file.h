@@ -5,7 +5,8 @@
 //
 // Each BG is "Off", "Debug", "Labels", or "Image NAME" / "Bitmap NAME" (a layer nodes name in
 // their `layer`). A BG left out keeps the standard plan's ("Debug", "Labels", "Image Front",
-// "Image Back"). The plan must fit (layoutVram): the problem is the error.
+// "Image Back"), or "3D" (BG0). parseScreenPlan checks which BG takes which role; whether the
+// plan fits a screen's memory depends on the VRAM recipe (planProblem, tools/vram_recipe_file.h).
 
 #pragma once
 
@@ -25,5 +26,5 @@ struct ScreenPlanSpec
 bool parseScreenPlan(const nlohmann::ordered_json &value, ScreenPlanSpec &out, std::string &error);
 nlohmann::ordered_json screenPlanJson(const ScreenPlanSpec &spec);
 ScreenPlan toScreenPlan(const ScreenPlanSpec &spec);
-// "Off", "Debug", "Labels", "Image", "Bitmap".
+// "Off", "Debug", "Labels", "Image", "Bitmap", "3D".
 const char *roleName(LayerRole role);

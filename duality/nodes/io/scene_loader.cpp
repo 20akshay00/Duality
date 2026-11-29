@@ -108,7 +108,7 @@ SceneHeader readHeader(Reader &r, const SceneData &scene)
     SceneHeader h;
     h.count = r.u16();
     h.stringBytes = r.u32();
-    r.skip(4 + 20); // layout, screen, reserved, the screen plan: sceneSettings()
+    r.skip(4 + 20 + 12); // layout, screen, reserved, the screen plan, the recipe: sceneSettings()
     DL_ASSERT(h.count > 0, "scene '%s': has no nodes", scene.name);
     h.strings = reinterpret_cast<const char *>(scene.bytes + r.pos());
     r.skip(h.stringBytes);
@@ -391,6 +391,9 @@ SceneSettings sceneSettings(const SceneData &scene)
         s.plan.roles[bg] = LayerRole(plan[bg]);
         std::memcpy(&s.plan.names[bg], plan + 4 + bg * 4, 4); // little-endian, as the DS and the PC are
     }
+    const uint8_t *recipe = scene.bytes + scene_format::RECIPE_OFFSET;
+    for (int b = 0; b < VRAM_BANK_COUNT; b++)
+        s.recipe.banks[b] = BankSetting{BankUse(recipe[b] & 15), uint8_t(recipe[b] >> 4)};
     return s;
 }
 

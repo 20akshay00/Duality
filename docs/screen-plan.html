@@ -60,8 +60,9 @@ and the video memory layout that follows from it. Built 2026-11-28 (<code>platfo
 <a href="#try">4. Try it</a><a href="#change">5. Changing it mid-scene</a><a href="#own">6. Who owns what</a><a href="#limits">7. Limits</a></nav>
 
 <h2 id="why">1. Why</h2>
-<p>Each 2D engine draws its screen from four background layers, BG0 to BG3, out of 128 KB of background VRAM (bank B for
-the main engine, C for the sub engine). The engine used to decide once what each layer did: debug text, labels, two
+<p>Each 2D engine draws its screen from four background layers, BG0 to BG3, out of its background VRAM: 128 KB with the
+2D VRAM recipe (bank B for the main engine, C for the sub engine), less with some 3D recipes, which give banks to textures
+(<a href="3d.html#recipes">docs/3d.html, section 5</a>). The plan lays out whatever its engine got. The engine used to decide once what each layer did: debug text, labels, two
 images. That rules out uses the hardware allows: no debug layer in a release, a big picture instead of tiles, more tiles
 for images when there's no text. A plan makes the assignment data, which a game can change per scene or for a while.
 The standard plan is the old layout, so nothing changes until a game asks.</p>
@@ -72,8 +73,9 @@ The standard plan is the old layout, so nothing changes until a game asks.</p>
 <tr><td>Off</td><td>any</td><td>nothing</td><td>none: the others get it</td></tr>
 <tr><td>Debug</td><td>BG0</td><td><code>debug::printAt</code>'s text</td><td>a font (3 KB) and a 2 KB map, in block 0</td></tr>
 <tr><td>Labels</td><td>BG1</td><td>every Label on the screen</td><td>32 KB of tiles and a 2 KB map</td></tr>
-<tr><td>Image NAME</td><td>BG2, BG3</td><td>Background2D, TileMapLayer, Keyboard: 8x8 tiles, 256 colours from an extended palette; turn and scale</td><td>an 8 KB map; tiles from the screen's pool (up to 1024)</td></tr>
+<tr><td>Image NAME</td><td>BG2, BG3</td><td>Background2D, TileMapLayer, Keyboard: 8x8 tiles, 256 colours from an extended palette; turn and scale. Only where the VRAM recipe gives the screen extended background palettes (not the 3D screen with the 3D recipes)</td><td>an 8 KB map; tiles from the screen's pool (up to 1024)</td></tr>
 <tr><td>Bitmap NAME</td><td>BG2, BG3</td><td>a picture with a colour per pixel: 256 x 256, colours from the normal background palette; turn and scale</td><td>64 KB</td></tr>
+<tr><td>3D</td><td>BG0</td><td>the 3D picture (drawn from 3D-4 on). Only the main engine draws 3D: on the other screen of a Dual scene BG0 stays off</td><td>none</td></tr>
 </table></div>
 <p>Nodes name the layer they're on (<code>"layer": "Sky"</code>); on a screen whose plan has no such layer they aren't shown
 (the resource monitor counts them: "Not on a planned layer"). Debug text stays on BG0 and labels on BG1: their scroll
@@ -90,6 +92,9 @@ registers are the ones the line table holds, so line effects on text keep workin
 app::stage().setScreenPlan(Screen::Bottom, &plan, Transition::fade(10));</pre>
 <p>The converter writes the plan into every converted scene (the project's when the scene has none), so at run time a
 scene always carries one. A Dual scene's plan covers both screens; a Single scene's its own.</p>
+<p>Beside the plan sits the console's <b>VRAM recipe</b> (<code>"vramRecipe": "3D"</code>, in the same two places, and
+<code>app::stage().setVramRecipe</code>): which bank is for what, so how much background memory each screen has. The
+converter checks each scene's plan against what its recipe gives its screens.</p>
 
 <h2 id="try">4. Try it</h2>
 <p class="small">The same layout rules as <code>layoutVram</code>, in JavaScript: pick roles and see where everything lands
@@ -116,11 +121,13 @@ brings that scene's own plan.</p>
 <tr><td>Applying a scene's plan, mid-scene changes</td><td>nodes/tree</td><td><code>SceneTree::loadScene</code>, <code>setScreenPlan</code></td></tr>
 <tr><td>Layer names to BG2 / BG3</td><td>nodes/tree</td><td><code>Renderer::imageLayerOf</code></td></tr>
 <tr><td>The plan as JSON</td><td>tools (PC)</td><td><code>tools/screen_plan_file.h</code>; project.json, scene files</td></tr>
+<tr><td>The VRAM recipe: what each engine's memory is</td><td>platform (data)</td><td><code>platform/vram_recipe.h</code> (<code>assignVram</code>); as JSON: <code>tools/vram_recipe_file.h</code></td></tr>
 </table></div>
 
 <h2 id="limits">7. Limits</h2>
 <ul>
-<li>128 KB per screen (one bank each). The main engine could take more banks (up to 512 KB), not done yet.</li>
+<li>At most 128 KB per screen, as the VRAM recipe gives it (a recipe may map more to the main engine; the layout uses the
+first 128 KB).</li>
 <li>Two bitmaps need BG0 and BG1 off. A 16-bit (32,768-colour) bitmap needs 96-128 KB: not built.</li>
 <li>Image layers on BG0 / BG1 (four scrolling layers without rotation, classic parallax) aren't a role yet: the format
 has room for them.</li>
@@ -129,8 +136,8 @@ a screen's bitmaps share the entries text leaves free.</li>
 </ul>
 </main>
 <script>
-const ROLES = ['Off', 'Debug', 'Labels', 'Image', 'Bitmap'];
-const ALLOWED = [['Off', 'Debug'], ['Off', 'Labels'], ['Off', 'Image', 'Bitmap'], ['Off', 'Image', 'Bitmap']];
+const ROLES = ['Off', 'Debug', 'Labels', 'Image', 'Bitmap', '3D'];
+const ALLOWED = [['Off', 'Debug', '3D'], ['Off', 'Labels'], ['Off', 'Image', 'Bitmap'], ['Off', 'Image', 'Bitmap']];
 const plan = ['Debug', 'Labels', 'Image', 'Image'];
 const names = ['', '', 'Front', 'Back'];
 

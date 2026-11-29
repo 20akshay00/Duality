@@ -2,6 +2,7 @@
 
 #include "duality/platform/platform.h"
 #include "duality/platform/screen_plan.h"
+#include "duality/platform/vram_recipe.h"
 
 #include "duality/core/assert.h"
 #include "duality/core/memory/block_allocator.h"
@@ -38,8 +39,27 @@ OamState *oamFor(Engine screen) { return screen == Engine::Main ? &oamMain : &oa
 uint16_t *spritePaletteFor(Engine screen) { return screen == Engine::Main ? SPRITE_PALETTE : SPRITE_PALETTE_SUB; }
 uint16_t *bgPaletteFor(Engine screen) { return screen == Engine::Main ? BG_PALETTE : BG_PALETTE_SUB; }
 
-// Background VRAM, per screen (bank B on the top screen, C on the bottom), laid out by the
-// screen's plan (platform/screen_plan.h, layoutVram). Display mode 5: BG0 and BG1 are text
+// The VRAM recipe (platform/vram_recipe.h): which bank is for what. Everything below asks it
+// (assignVram, extPaletteHome); only setBank writes a bank's register.
+VramRecipe recipe = VramRecipe::twoD();
+VramAssignment vram = assignVram(recipe);
+
+// VRAMCNT_A..G at 0x04000240-246, H and I at 0x04000248-249 (0x247 is WRAMCNT).
+void setBank(int bank, uint8_t control)
+{
+    const uintptr_t address = 0x04000240u + unsigned(bank) + (bank >= 7 ? 1u : 0u);
+    *reinterpret_cast<volatile uint8_t *>(address) = control;
+}
+// A bank lent to the CPU for a copy into it, and given back.
+volatile uint16_t *lendBank(int bank)
+{
+    setBank(bank, BANK_CONTROL_CPU);
+    return reinterpret_cast<volatile uint16_t *>(bankCpuAddress(bank));
+}
+void returnBank(int bank) { setBank(bank, bankControl(bank, recipe.banks[bank])); }
+
+// Background VRAM, per screen (with the 2D recipe: bank B on the top screen, C on the
+// bottom), laid out by the screen's plan (platform/screen_plan.h, layoutVram). Display mode 5: BG0 and BG1 are text
 // layers (debug text, labels), BG2 and BG3 extended rotation layers: tiled (Image: 512x512-
 // pixel maps, 64x64 entries of 16 bits, tiles from the screen's pool) or 8bpp bitmaps (Bitmap,
 // 256x256). The standard plan's layout:
@@ -62,6 +82,8 @@ uint8_t *poolFor(int s)
     return bank + layouts[s].poolBase * 16 * 1024;
 }
 bool hasRole(int s, int bg, LayerRole role) { return plans[s].roles[bg] == role; }
+// BG0 / BG1 hold text (debug text or labels): otherwise their VRAM is someone else's.
+bool holdsText(int s, int bg) { return plans[s].roles[bg] == LayerRole::Debug || plans[s].roles[bg] == LayerRole::Labels; }
 
 // What each map in VRAM holds now, so present() copies only maps that changed.
 BgMap shownMaps[ENGINE_COUNT][BG_LAYERS];
@@ -90,8 +112,8 @@ BlockAllocator<IMAGE_TILES> imageVram[ENGINE_COUNT];
 
 // Extended background palettes, kept like the sprite ones: in RAM, copied during
 // VBlank. Each image palette goes into the slots of both BG2 and BG3 (slots 2
-// and 3), so an image may be on either layer. Bank G holds the top screen's slots
-// 2-3; bank H the bottom screen's slots 0-3.
+// and 3), so an image may be on either layer. Which bank holds a slot is the recipe's
+// (with the 2D recipe: bank G the top screen's slots 2-3, bank H the bottom screen's 0-3).
 uint16_t bgExtPalettes[ENGINE_COUNT][16][256];
 uint16_t bgExtDirty[ENGINE_COUNT] = {0xFFFF, 0xFFFF};
 
@@ -101,28 +123,19 @@ void copyBgExtPalettes()
     {
         if (!bgExtDirty[s])
             continue;
-        volatile uint16_t *slot2;
-        if (s == 0)
+        const BankUse use = s == 0 ? BankUse::MainBgExtPalettes : BankUse::SubBgExtPalettes;
+        for (int slot = 2; slot <= 3; slot++)
         {
-            vramSetBankG(VRAM_G_LCD);
-            slot2 = VRAM_G; // bank G holds slots 2 and 3
+            const ExtPaletteHome home = extPaletteHome(recipe, use, slot);
+            if (home.bank < 0)
+                continue; // no Image layers on this screen (layoutVram refuses them)
+            volatile uint16_t *to = lendBank(home.bank) + home.byteOffset / 2;
+            for (int p = 0; p < 16; p++)
+                if (bgExtDirty[s] & (1u << p))
+                    for (int i = 0; i < 256; i++)
+                        to[p * 256 + i] = bgExtPalettes[s][p][i];
+            returnBank(home.bank);
         }
-        else
-        {
-            vramSetBankH(VRAM_H_LCD);
-            slot2 = VRAM_H + 2 * 4096; // bank H holds slots 0-3, 8 KB (4096 entries) each
-        }
-        for (int p = 0; p < 16; p++)
-            if (bgExtDirty[s] & (1u << p))
-                for (int i = 0; i < 256; i++)
-                {
-                    slot2[p * 256 + i] = bgExtPalettes[s][p][i];        // BG2
-                    slot2[4096 + p * 256 + i] = bgExtPalettes[s][p][i]; // BG3
-                }
-        if (s == 0)
-            vramSetBankG(VRAM_G_BG_EXT_PALETTE_SLOT23);
-        else
-            vramSetBankH(VRAM_H_SUB_BG_EXT_PALETTE);
         bgExtDirty[s] = 0;
     }
 }
@@ -160,43 +173,41 @@ void copyNormalPalettes()
         }
 }
 
-// Sprite VRAM (bank A on the top screen, D on the bottom), in 128-byte blocks.
-// The engine allocates it itself (not libnds' oamAllocateGfx) so that all frames
-// of a texture sit in one run.
+// Sprite VRAM (with the 2D recipe: bank A on the top screen, D on the bottom), in
+// 128-byte blocks, as much as the recipe gives (the allocator's limit). The engine
+// allocates it itself (not libnds' oamAllocateGfx) so that all frames of a texture sit
+// in one run.
 BlockAllocator<SPRITE_BLOCKS> spriteVram[ENGINE_COUNT];
 uint8_t *spriteGfxFor(Engine screen)
 {
     return reinterpret_cast<uint8_t *>(screen == Engine::Main ? SPRITE_GFX : SPRITE_GFX_SUB);
 }
 
-// Extended sprite palettes (16 x 256 colours per screen: bank F on the top screen,
-// I on the bottom). While a bank is mapped as palette memory the CPU can't reach
-// it, so changes are kept here and copied during VBlank (present), with the bank
-// mapped to the CPU for a moment.
+// Extended sprite palettes (16 x 256 colours per screen; with the 2D recipe bank F on
+// the top screen, I on the bottom). While a bank is mapped as palette memory the CPU
+// can't reach it, so changes are kept here and copied during VBlank (present), with the
+// bank lent to the CPU for a moment.
 uint16_t extPalettes[ENGINE_COUNT][16][256];
 uint16_t extDirty[ENGINE_COUNT] = {0xFFFF, 0xFFFF}; // one bit per palette; all at start (VRAM isn't cleared)
 
-// During VBlank: changed extended palettes into banks F / I, each mapped to the
-// CPU (LCD mode) for the copy and back to palette memory after.
+// During VBlank: changed extended palettes into the recipe's bank for them.
 void copyExtPalettes()
 {
     for (int s = 0; s < ENGINE_COUNT; s++)
     {
         if (!extDirty[s])
             continue;
-        if (s == 0)
-            vramSetBankF(VRAM_F_LCD);
-        else
-            vramSetBankI(VRAM_I_LCD);
-        volatile uint16_t *bank = s == 0 ? VRAM_F : VRAM_I;
-        for (int p = 0; p < 16; p++)
-            if (extDirty[s] & (1u << p))
-                for (int i = 0; i < 256; i++) // 16-bit CPU writes: VRAM ignores 8-bit ones; no cache issue
-                    bank[p * 256 + i] = extPalettes[s][p][i];
-        if (s == 0)
-            vramSetBankF(VRAM_F_SPRITE_EXT_PALETTE);
-        else
-            vramSetBankI(VRAM_I_SUB_SPRITE_EXT_PALETTE);
+        const ExtPaletteHome home =
+            extPaletteHome(recipe, s == 0 ? BankUse::MainSpriteExtPalettes : BankUse::SubSpriteExtPalettes, 0);
+        if (home.bank >= 0) // none: no 8bpp sprites on this screen (Texture::acquire refuses them)
+        {
+            volatile uint16_t *bank = lendBank(home.bank);
+            for (int p = 0; p < 16; p++)
+                if (extDirty[s] & (1u << p))
+                    for (int i = 0; i < 256; i++) // 16-bit CPU writes: VRAM ignores 8-bit ones; no cache issue
+                        bank[p * 256 + i] = extPalettes[s][p][i];
+            returnBank(home.bank);
+        }
         extDirty[s] = 0;
     }
 }
@@ -435,8 +446,8 @@ void clearVram(void *vram, int bytes)
 // at power-on or by another plan: each map starts empty and each tile 0 blank.
 void setScreenPlan(Engine screen, const ScreenPlan &plan)
 {
-    const VramLayout layout = layoutVram(plan);
-    DL_ASSERT(layout.ok(), "screen plan (%s screen): %s", screen == Engine::Main ? "top" : "bottom", layout.problem);
+    const VramLayout layout = layoutVram(plan, vram.engines[int(screen)]);
+    DL_ASSERT(layout.ok(), "screen plan (%s engine): %s", screen == Engine::Main ? "main" : "sub", layout.problem);
     const int s = int(screen);
     plans[s] = plan;
     layouts[s] = layout;
@@ -444,10 +455,11 @@ void setScreenPlan(Engine screen, const ScreenPlan &plan)
     auto init = [main](int bg, BgType type, BgSize size, int mapBase, int tileBase) {
         return main ? bgInit(bg, type, size, mapBase, tileBase) : bgInitSub(bg, type, size, mapBase, tileBase);
     };
-    // BG0 (debug text) and BG1 (labels): 4bpp text layers, maps 256x256 pixels.
+    // BG0 (debug text) and BG1 (labels): 4bpp text layers, maps 256x256 pixels. A 3D BG0 stays
+    // hidden until the 3D engine draws (3D-4).
     for (int layer = 0; layer < BG_LAYERS; layer++)
     {
-        const bool on = plan.roles[layer] != LayerRole::Off;
+        const bool on = plan.roles[layer] != LayerRole::Off && plan.roles[layer] != LayerRole::ThreeD;
         const int mapBase = on ? layout.mapBase[layer] : 2 + layer, tileBase = on ? layout.tileBase[layer] : layer;
         bgIds[s][layer] = init(layer, BgType_Text4bpp, BgSize_T_256x256, mapBase, tileBase);
         bgSetPriority(bgIds[s][layer], BG_PRIORITY[layer]);
@@ -552,17 +564,10 @@ void init()
 
     videoSetMode(MODE_5_2D); // BG0-1 text, BG2-3 extended rotation
     videoSetModeSub(MODE_5_2D);
-    vramSetBankA(VRAM_A_MAIN_SPRITE); // 128 KB of sprite graphics for the top screen
-    // 128 KB of background graphics for the top screen. Explicitly at 0x06000000, where
-    // the layers' map and tile bases count from: plain VRAM_B_MAIN_BG means the second
-    // slot, 0x06020000 (bank A usually takes the first), leaving the layers unbacked.
-    vramSetBankB(VRAM_B_MAIN_BG_0x06000000);
-    vramSetBankC(VRAM_C_SUB_BG);      // ... and for the bottom screen
-    vramSetBankD(VRAM_D_SUB_SPRITE);  // 128 KB of sprite graphics for the bottom screen
-    vramSetBankF(VRAM_F_SPRITE_EXT_PALETTE);     // extended sprite palettes, top screen
-    vramSetBankI(VRAM_I_SUB_SPRITE_EXT_PALETTE); // ... and bottom screen
-    vramSetBankG(VRAM_G_BG_EXT_PALETTE_SLOT23);  // extended background palettes of BG2/BG3, top
-    vramSetBankH(VRAM_H_SUB_BG_EXT_PALETTE);     // ... and bottom (slots 0-3; 2 and 3 used)
+    // The banks as the 2D recipe has them (a scene's recipe maps them anew: setVramRecipe).
+    // Its main background bank sits at offset 0 (0x06000000), where the layers' map and tile
+    // bases count from.
+    setVramRecipe(VramRecipe::twoD());
 
     // The layers as the standard plan has them (setScreenPlan lays a screen out again).
     for (Engine s : {Engine::Main, Engine::Sub})
@@ -618,7 +623,8 @@ TileHandle uploadTiles(Engine screen, const uint8_t *tiles, int width, int heigh
     const int first = spriteVram[int(screen)].allocate(blocks * frames);
     DL_ASSERT(first >= 0, "sprite VRAM full (%s screen): can't fit %d frame%s of %dx%d (%d of %d KB in use)",
               screen == Engine::Main ? "top" : "bottom", frames, frames == 1 ? "" : "s", width, height,
-              spriteVram[int(screen)].used() * SPRITE_BLOCK_BYTES / 1024, SPRITE_VRAM_BYTES / 1024);
+              spriteVram[int(screen)].used() * SPRITE_BLOCK_BYTES / 1024,
+              spriteVram[int(screen)].limit() * SPRITE_BLOCK_BYTES / 1024);
     uint8_t *vram = spriteGfxFor(screen);
     for (int f = 0; f < frames; f++)
         copyToVram(tiles + f * bytes, vram + (first + f * blocks) * SPRITE_BLOCK_BYTES, uint32_t(bytes));
@@ -657,7 +663,7 @@ void setBackdrop(Engine screen, uint16_t color) { setNormalPalette(screen, 0, 0,
 
 void uploadBgTiles(Engine screen, BgLayer layer, int first, const uint8_t *tiles, int count)
 {
-    if (plans[int(screen)].roles[int(layer)] == LayerRole::Off)
+    if (!holdsText(int(screen), int(layer)))
         return; // the plan has no such layer: its VRAM is someone else's
     DL_ASSERT(first >= 0 && first + count <= BG_TILES, "uploadBgTiles: tiles %d..%d out of range", first,
               first + count - 1);
@@ -712,43 +718,75 @@ int frameTimePercent()
     return lines * 100 / LINES_PER_FRAME;
 }
 
+namespace {
+bool echoOn = false;
+int spriteLimit(int s) { return vram.engines[s].spriteBytes / SPRITE_BLOCK_BYTES; }
+} // namespace
+
+// The VRAM recipe: the nine banks mapped anew; both engines' sprite memory emptied and sized
+// as the recipe gives it; every extended palette copied into its new bank at the next present.
+void setVramRecipe(const VramRecipe &next)
+{
+    DL_ASSERT(!echoOn, "the VRAM recipe can't change while the echo is on (it borrows a bank): turn it off first");
+    char why[160];
+    DL_ASSERT(!recipeProblem(next, why, int(sizeof why)), "VRAM recipe: %s", why);
+    recipe = next;
+    vram = assignVram(next);
+    for (int b = 0; b < VRAM_BANK_COUNT; b++)
+        setBank(b, bankControl(b, recipe.banks[b]));
+    for (int s = 0; s < ENGINE_COUNT; s++)
+    {
+        spriteVram[s] = BlockAllocator<SPRITE_BLOCKS>{};
+        spriteVram[s].setLimit(spriteLimit(s));
+        extDirty[s] = bgExtDirty[s] = 0xFFFF;
+    }
+}
+
 // The echo (ScreenEffects::echo): display capture blends the main engine's picture with the
-// last capture into bank A, and the screen shows bank A (display mode 2). Turning it on lends
-// bank A: the main sprites move to bank E (64 KB; what is uploaded below 64 KB is copied
-// over), and back when it turns off. Called in VBlank.
+// last capture into the recipe's capture bank (the 2D recipe's: A, the main sprites' bank),
+// and the screen shows that bank (display mode 2). Turning it on lends the bank: the main
+// sprites move to the stand-in bank (E, 64 KB; what is uploaded below 64 KB is copied over),
+// and back when it turns off. Called in VBlank.
 void writeEcho(int echo)
 {
-    static bool on = false;
-    constexpr int HALF = SPRITE_BLOCKS / 2;
-    if ((echo > 0) != on)
+    const EchoLoan loan = vram.echo;
+    if ((echo > 0) != echoOn)
     {
-        on = echo > 0;
-        if (on)
+        echoOn = echo > 0;
+        DL_ASSERT(loan.possible(), "echo: the VRAM recipe has no bank to spare for it (only the 2D recipe has)");
+        const int half = spriteLimit(0) / 2;
+        volatile uint16_t *captured = reinterpret_cast<volatile uint16_t *>(bankCpuAddress(loan.captureBank));
+        volatile uint16_t *standIn = reinterpret_cast<volatile uint16_t *>(bankCpuAddress(loan.standInBank));
+        const BankSetting sprites{BankUse::MainSprites, 0};
+        if (echoOn)
         {
-            const bool fits = spriteVram[0].setLimit(HALF);
-            DL_ASSERT(fits, "echo: the main engine's sprites use more than 64 KB of VRAM (the echo lends half of it)");
-            vramSetBankE(VRAM_E_LCD);
-            vramSetBankA(VRAM_A_LCD);
-            dmaCopyWords(3, VRAM_A, VRAM_E, HALF * SPRITE_BLOCK_BYTES); // the uploaded sprites
-            vramSetBankE(VRAM_E_MAIN_SPRITE);
+            const bool fits = spriteVram[0].setLimit(half);
+            DL_ASSERT(fits, "echo: the main engine's sprites use more than %d KB of VRAM (the echo lends half of it)",
+                      half * SPRITE_BLOCK_BYTES / 1024);
+            setBank(loan.standInBank, BANK_CONTROL_CPU);
+            setBank(loan.captureBank, BANK_CONTROL_CPU);
+            dmaCopyWords(3, (const void *)captured, (void *)standIn, uint32_t(half * SPRITE_BLOCK_BYTES)); // the sprites
+            setBank(loan.standInBank, bankControl(loan.standInBank, sprites));
             for (int i = 0; i < 256 * 192; i++) // no old picture to blend with yet
-                VRAM_A[i] = 0;
-            REG_DISPCNT = (REG_DISPCNT & ~(0xFu << 16)) | (2u << 16); // display mode 2: VRAM, bank A
+                captured[i] = 0;
+            REG_DISPCNT = (REG_DISPCNT & ~(0xFu << 16)) | (2u << 16) | // display mode 2: VRAM, the capture bank
+                          (unsigned(loan.captureBank) << 18);
         }
         else
         {
             REG_DISPCAPCNT = 0;
             REG_DISPCNT = (REG_DISPCNT & ~(0xFu << 16)) | (1u << 16); // display mode 1: the engine's picture
-            vramSetBankE(VRAM_E_LCD);
-            dmaCopyWords(3, VRAM_E, VRAM_A, HALF * SPRITE_BLOCK_BYTES);
-            vramSetBankA(VRAM_A_MAIN_SPRITE);
-            spriteVram[0].setLimit(SPRITE_BLOCKS);
+            setBank(loan.standInBank, BANK_CONTROL_CPU);
+            dmaCopyWords(3, (const void *)standIn, (void *)captured, uint32_t(half * SPRITE_BLOCK_BYTES));
+            returnBank(loan.captureBank);
+            returnBank(loan.standInBank);
+            spriteVram[0].setLimit(spriteLimit(0));
         }
     }
-    if (on) // capture this frame: (picture * (16 - echo) + bank A * echo) / 16, back into bank A
+    if (echoOn) // capture this frame: (picture * (16 - echo) + capture bank * echo) / 16, back into it
         REG_DISPCAPCNT = DCAP_ENABLE | DCAP_MODE(DCAP_MODE_BLEND) | DCAP_SRC_A(DCAP_SRC_A_COMPOSITED) |
-                         DCAP_SRC_B(0) | DCAP_SIZE(3) | DCAP_BANK(0) | DCAP_OFFSET(0) | DCAP_SRC_ADDR(0) |
-                         DCAP_A(16 - echo) | DCAP_B(echo);
+                         DCAP_SRC_B(0) | DCAP_SIZE(3) | DCAP_BANK(unsigned(loan.captureBank)) | DCAP_OFFSET(0) |
+                         DCAP_SRC_ADDR(0) | DCAP_A(16 - echo) | DCAP_B(echo);
 }
 
 void present(const DisplayState &state)
@@ -877,7 +915,7 @@ void present(const DisplayState &state)
         if (u.count > 0)
             uploadBgTiles(Engine(s), BgLayer::Labels, u.first, u.source, u.count);
         for (int layer = 0; layer < BG_LAYERS; layer++)
-            if (changed[s][layer] && !hasRole(s, layer, LayerRole::Off)) // the visible 24 rows of the map
+            if (changed[s][layer] && holdsText(s, layer)) // the visible 24 rows of the map
                 copyToVram(&shownMaps[s][layer], bgGetMapPtr(bgIds[s][layer]), sizeof(BgMap));
     }
 }

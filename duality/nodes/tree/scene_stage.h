@@ -28,6 +28,8 @@
 //   - which tree a requested scene goes to, and emptying the other (a Dual scene comes,
 //     or one goes);
 //   - screen effects: reset for the engines a scene change touches;
+//   - the VRAM recipe (platform/vram_recipe.h): the main engine's tree applies its scene's when
+//     it loads; setVramRecipe overrides it for a while, under the stage's transition;
 //   - input: muted around a tree's GUI and process passes while its own transition
 //     closes, or the stage's (a move's or swap's, over both screens); the stylus goes
 //     to the tree on the bottom screen; one focused control across both (GuiInput::pairWith).
@@ -101,6 +103,12 @@ public:
     {
         tree(screen).setScreenPlan(plan, transition);
     }
+    // Map the console's VRAM banks by another recipe (platform/vram_recipe.h) for a while
+    // (`recipe`), or by the main engine's scene's own again (nullptr), once the stage's
+    // transition covers both screens. Lasts until the main engine's tree loads its next scene
+    // (whose recipe then applies). Both screens are laid out again and everything in VRAM
+    // uploaded again; panics if a screen's plan doesn't fit the recipe.
+    void setVramRecipe(const VramRecipe *recipe, const Transition &transition = {});
 
     // Load a scene now (the start scene), on its file's screen, or a Single one on `screen`.
     void loadScene(const SceneData &scene);
@@ -138,6 +146,15 @@ private:
         std::optional<Engine> unloads;
     };
 
+    // A VRAM recipe change (setVramRecipe): the recipe, or the main engine's scene's own.
+    struct RecipeChange
+    {
+        bool requested = false;
+        bool scenesOwn = false;
+        VramRecipe recipe;
+    };
+    void applyRecipeChange();
+
     // Before `tree` loads `incoming`: empty the other tree if either is a Dual scene.
     void makeRoomFor(SceneTree &tree, const SceneData &incoming);
     // Run `pass` over each tree with the input muted as that tree's scene should see it.
@@ -155,6 +172,8 @@ private:
     bool mainOnBottom_ = false;
     EngineSwap pendingSwap_;       // at the end of this frame
     EngineSwap targetSwap_;        // once the stage's transition covers both screens
-    Transition pendingTransition_; // its "in", after the swap
+    RecipeChange pendingRecipe_;   // likewise
+    RecipeChange targetRecipe_;
+    Transition pendingTransition_; // its "in", after the swap or recipe change
     TransitionPlayer transition_;
 };

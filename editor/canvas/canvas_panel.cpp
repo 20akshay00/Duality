@@ -25,6 +25,7 @@
 #include "duality/platform/platform.h"
 #include "duality/platform/pc/monitor/monitor_style.h"
 #include "duality/render/font.h"
+#include "duality/tools/scene_converter.h" // projectVramRecipe
 
 #include <algorithm>
 #include <cfloat>
@@ -340,8 +341,13 @@ void CanvasPanel::drawPlanMenu(SceneDocument &doc)
                                                                    : std::nullopt));
     if (ownPlan)
     {
+        // Checked with the scene's recipe: its own "vramRecipe", or the project's.
+        VramRecipe recipe = projectVramRecipe();
         std::string problem;
-        if (drawScreenPlanEditor(planDraft_, problem) && problem.empty())
+        if (doc.file().settings.contains("vramRecipe") &&
+            !parseVramRecipe(doc.file().settings.at("vramRecipe"), recipe, problem))
+            recipe = projectVramRecipe(); // the converter reports it
+        if (drawScreenPlanEditor(planDraft_, recipe, problem) && problem.empty())
             doc.execute(std::make_unique<SetScreenPlanCommand>(planDraft_));
     }
     else

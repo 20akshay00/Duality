@@ -37,6 +37,7 @@ void pollInput(input::RawInput &raw) { raw = {}; }
 TileHandle uploadTiles(Engine, const uint8_t *, int, int, SpriteFormat, int) { return TileHandle{0}; }
 void freeTiles(Engine, TileHandle) {}
 void setScreenPlan(Engine, const ScreenPlan &) {}
+void setVramRecipe(const VramRecipe &) {}
 TileHandle reserveSpriteBlocks(Engine, int) { return TileHandle{}; }
 void writeSpriteBlocks(Engine, TileHandle, const uint8_t *, int) {}
 void setSpritePalette(Engine, int, const uint16_t *, int) {}

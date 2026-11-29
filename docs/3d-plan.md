@@ -12,6 +12,7 @@ new decisions here and in architecture.md, and waits for the owner's approval to
 | Piece | State |
 |---|---|
 | 3D-0 design + walkthrough | done (docs/3d.html, architecture.md "Phase 19"; recipes approved 2026-11-29) |
+| 3D-1 the console's VRAM plan | done 2026-11-29: platform/vram_recipe.h (R0-R3 + a game's own), `3D` role, scene format v6, main engine's scene decides, `SceneStage::setVramRecipe` |
 | (all others) | not started |
 
 ## Decisions
@@ -67,6 +68,14 @@ Made in 3D-0 (2026-11-29, approved by the owner "for now": recipes are cheap to 
 - **The echo** is off whenever 3D is on (no spare A-D bank); motion blur for 3D is a capture trick (3D-16).
 - **DMA**: every channel is in use today; 3D-4 picks the geometry FIFO's (likely 3, between VBlank copies); R7 takes
   the sub engine's line-table channel.
+
+Made in 3D-1 (2026-11-29, owner):
+- **The recipe's home**: project.json `"vramRecipe"` is the default, a scene file may name its own (the converter
+  writes the resolved recipe into every scene, format v6). The main engine's scene decides (3D is drawn there);
+  `SceneStage::setVramRecipe(recipe or nullptr, transition)` overrides it until the main engine's next scene.
+- **Missing extended palettes are refused, not worked around**: no Image layers on a screen without BG extended
+  palettes (layoutVram's reason), no 8bpp sprites on one without sprite extended palettes (Texture's panic).
+- `3D` on the sub engine (the other screen of a Dual scene) counts as Off, so one plan serves both screens.
 
 ## Research (2026-11-29)
 

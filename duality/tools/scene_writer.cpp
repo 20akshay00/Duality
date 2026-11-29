@@ -150,6 +150,10 @@ std::vector<uint8_t> SceneWriter::bytes() const
         put8(out, uint8_t(r));
     for (uint32_t n : settings_.plan.names)
         put32(out, n);
+    for (const BankSetting &b : settings_.recipe.banks)
+        put8(out, uint8_t(unsigned(b.use) | unsigned(b.offset) << 4));
+    for (int i = 0; i < 3; i++)
+        put8(out, 0);
     out.insert(out.end(), strings_.begin(), strings_.end());
 
     for (const NodeRecord &n : nodes_)

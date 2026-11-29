@@ -263,7 +263,9 @@ endif
 
 $(DLPROJECT): $(DUALITY)/tools/dlproject/main.cpp $(DUALITY)/duality/tools/project_file.cpp \
               $(DUALITY)/duality/tools/screen_plan_file.cpp $(DUALITY)/duality/platform/screen_plan.cpp \
-              $(DUALITY)/duality/tools/project_file.h $(DUALITY)/duality/tools/screen_plan_file.h
+              $(DUALITY)/duality/tools/vram_recipe_file.cpp $(DUALITY)/duality/platform/vram_recipe.cpp \
+              $(DUALITY)/duality/tools/project_file.h $(DUALITY)/duality/tools/screen_plan_file.h \
+              $(DUALITY)/duality/tools/vram_recipe_file.h $(DUALITY)/duality/platform/vram_recipe.h
 	@echo "  HOSTLD  [duality] $(notdir $@)"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) -static -o $@ $(filter %.cpp,$^)

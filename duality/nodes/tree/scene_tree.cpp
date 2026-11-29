@@ -70,9 +70,12 @@ void SceneTree::loadScene(const SceneData &scene)
     const SceneSettings settings = sceneSettings(scene);
     single_ = settings.layout == SceneLayout::Single; // before entering: pinScreens
     // Its screens laid out for its plan before its nodes upload anything (render/screen_plan_change.h).
-    for (Engine e : {Engine::Main, Engine::Sub})
-        if (!single_ || e == engine_)
-            screen_plan::change(e, settings.plan);
+    // The main engine's scene decides the console's VRAM recipe (3D is drawn there).
+    if (engine_ == Engine::Main)
+        screen_plan::change(settings.recipe, settings.plan,
+                            single_ ? screen_plan::current(Engine::Sub) : settings.plan);
+    else
+        screen_plan::change(engine_, settings.plan);
     loaded_ = ::loadScene(scene, *sceneMemory_); // panics (with names) on bad data or no memory
     root_ = loaded_.root;
     root_->propagateTree(root_->receivedFromParent());

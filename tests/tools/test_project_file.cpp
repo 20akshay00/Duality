@@ -110,3 +110,24 @@ TEST(project_file_names_its_console)
     checkProjectFile(p, errors);
     CHECK(hasError(errors, "\"console\""));
 }
+
+TEST(project_file_names_its_vram_recipe)
+{
+    const std::string text = "{\n  \"name\": \"cube\",\n  \"title\": \"Cube\",\n"
+                             "  \"screenPlan\": {\"BG0\":\"3D\",\"BG1\":\"Labels\",\"BG2\":\"Off\",\"BG3\":\"Off\"},\n"
+                             "  \"vramRecipe\": \"3D\"\n}\n";
+    ProjectFile p;
+    std::vector<std::string> errors;
+    CHECK(readProjectFile(text, p, errors) && p.hasVramRecipe && p.vramRecipe == VramRecipe::threeD());
+    CHECK(writeProjectFile(p) == text);
+
+    // A game's own is written as its banks, and read back the same.
+    p.vramRecipe.banks[4] = BankSetting{BankUse::Cpu, 0};
+    ProjectFile again;
+    CHECK(readProjectFile(writeProjectFile(p), again, errors) && again.vramRecipe == p.vramRecipe);
+    CHECK(writeProjectFile(p).find("\"E\":\"Cpu\"") != std::string::npos);
+
+    // The standard plan's Image layers don't fit the 3D recipe's main screen.
+    CHECK(!readProjectFile(R"({ "name": "a", "title": "A", "vramRecipe": "3D" })", p, errors));
+    CHECK(hasError(errors, "no Image layers"));
+}

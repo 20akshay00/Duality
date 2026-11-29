@@ -1,7 +1,7 @@
 // The binary scene format: what the converter writes and the loader reads.
 // Walkthrough with a live example: docs/scenes.html, section 3.
 //
-//   header (36 bytes)
+//   header (48 bytes)
 //     char[4] magic        "DLSC"
 //     u16     version      VERSION
 //     u16     nodeCount
@@ -11,6 +11,9 @@
 //     u16     reserved     0
 //     u8[4]   roles        the screen plan (version 5; platform/screen_plan.h): LayerRole of BG0..BG3
 //     u32[4]  names        core::hashName of BG0..BG3's names (0: none)
+//     u8[9]   recipe       the VRAM recipe (version 6; platform/vram_recipe.h): banks A..I, each
+//                          BankUse | offset << 4 (its own, or the project's)
+//     u8[3]   reserved     0
 //   strings (stringBytes)  node names, NodeRef paths and String values, each NUL-terminated
 //   nodeCount node records, every parent before its children:
 //     u32  typeId          core::hashName(type name)
@@ -54,9 +57,10 @@
 namespace scene_format {
 
 constexpr char MAGIC[4] = {'D', 'L', 'S', 'C'};
-constexpr uint16_t VERSION = 5; // 2: connections; 3: layout and screen; 4: Color has an alpha; 5: screen plan
-constexpr int HEADER_SIZE = 36;
-constexpr int LAYOUT_OFFSET = 12, SCREEN_OFFSET = 13, PLAN_OFFSET = 16; // in the header
+// 2: connections; 3: layout and screen; 4: Color has an alpha; 5: screen plan; 6: VRAM recipe
+constexpr uint16_t VERSION = 6;
+constexpr int HEADER_SIZE = 48;
+constexpr int LAYOUT_OFFSET = 12, SCREEN_OFFSET = 13, PLAN_OFFSET = 16, RECIPE_OFFSET = 36; // in the header
 
 constexpr int valueSize(PropType type)
 {

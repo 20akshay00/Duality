@@ -75,11 +75,19 @@ TileHandle uploadTiles(Engine screen, const uint8_t *, int, int, SpriteFormat, i
 
 void setScreenPlan(Engine screen, const ScreenPlan &plan)
 {
-    const VramLayout layout = layoutVram(plan);
-    DL_ASSERT(layout.ok(), "screen plan: %s", layout.problem);
     auto &c = host_platform::counters();
+    const VramLayout layout = layoutVram(plan, assignVram(c.recipe).engines[int(screen)]);
+    DL_ASSERT(layout.ok(), "screen plan: %s", layout.problem);
     c.plans[int(screen)] = plan;
     c.planChanges[int(screen)]++;
+}
+
+void setVramRecipe(const VramRecipe &recipe)
+{
+    auto &c = host_platform::counters();
+    c.recipe = recipe;
+    c.recipeChanges++;
+    c.liveTiles[0] = c.liveTiles[1] = 0; // both engines' sprite memory emptied
 }
 
 TileHandle reserveSpriteBlocks(Engine screen, int blocks)

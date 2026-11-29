@@ -3,6 +3,7 @@
 #include "duality/core/assert.h"
 #include "duality/core/input/input.h"
 #include "duality/render/screen_effects.h"
+#include "duality/render/screen_plan_change.h"
 
 namespace {
 
@@ -96,6 +97,32 @@ void SceneStage::swapScreens(const Transition &transition)
         targetSwap_ = EngineSwap{true, std::nullopt};
 }
 
+void SceneStage::setVramRecipe(const VramRecipe *recipe, const Transition &transition)
+{
+    const RecipeChange change{true, recipe == nullptr, recipe ? *recipe : VramRecipe{}};
+    if (isCut(transition))
+    {
+        pendingRecipe_ = change;
+        pendingTransition_ = transition;
+    }
+    else if (!closing() && transition_.start(transition)) // during another's "out": the first wins
+        targetRecipe_ = change;
+}
+
+void SceneStage::applyRecipeChange()
+{
+    if (!pendingRecipe_.requested)
+        return;
+    const SceneData *scene = tree(Engine::Main).currentScene();
+    const VramRecipe recipe = !pendingRecipe_.scenesOwn ? pendingRecipe_.recipe
+                              : scene                   ? sceneSettings(*scene).recipe
+                                                        : VramRecipe::twoD();
+    screen_plan::change(recipe, screen_plan::current(Engine::Main), screen_plan::current(Engine::Sub));
+    pendingRecipe_ = RecipeChange{};
+    transition_.beginIn(pendingTransition_);
+    pendingTransition_ = {};
+}
+
 void SceneStage::loadScene(const SceneData &scene) { loadScene(scene, sceneSettings(scene).screen); }
 
 void SceneStage::loadScene(const SceneData &scene, Screen screen)
@@ -116,6 +143,7 @@ void SceneStage::unload()
     }
     transition_.cancel();
     pendingSwap_ = targetSwap_ = EngineSwap{};
+    pendingRecipe_ = targetRecipe_ = RecipeChange{};
 }
 
 void SceneStage::makeRoomFor(SceneTree &tree, const SceneData &incoming)
@@ -165,11 +193,13 @@ void SceneStage::updateTransitions()
 {
     for (SceneTree &t : trees_)
         t.updateTransition();
-    if (transition_.step() && targetSwap_.requested) // covered: swap at the end of this frame
+    if (transition_.step() && (targetSwap_.requested || targetRecipe_.requested)) // covered: at the end of this frame
     {
         pendingSwap_ = targetSwap_;
+        pendingRecipe_ = targetRecipe_;
         pendingTransition_ = transition_.transition();
         targetSwap_ = EngineSwap{};
+        targetRecipe_ = RecipeChange{};
     }
 }
 
@@ -245,6 +275,7 @@ void SceneStage::applyChanges()
     // Screen plan changes (SceneTree::setScreenPlan), covered by their trees' transitions.
     for (SceneTree &t : trees_)
         t.applyPlanChange();
+    applyRecipeChange(); // SceneStage::setVramRecipe, covered by the stage's transition
 
     // Then a move or a swap.
     if (!pendingSwap_.requested)

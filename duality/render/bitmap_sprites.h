@@ -45,4 +45,5 @@ private:
     void remake(Copy &copy, Engine engine, int frame, uint16_t tint);
 
     Copy copies_[ENGINE_COUNT][COPIES];
+    uint32_t recipeGeneration_[ENGINE_COUNT] = {}; // the VRAM recipe's last seen (screen_plan::recipeGeneration)
 };

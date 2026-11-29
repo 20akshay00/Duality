@@ -32,6 +32,7 @@ bool EditorProject::open(const std::string &folder, std::string &error)
         folder_.pop_back();
     settings_ = settings;
     setProjectScreenPlan(settings.hasScreenPlan ? toScreenPlan(settings.screenPlan) : ScreenPlan::standard());
+    setProjectVramRecipe(settings.vramRecipe);
     rescan();
     return true;
 }
@@ -70,5 +71,6 @@ bool EditorProject::reloadSettings(std::string &error)
     }
     settings_ = settings;
     setProjectScreenPlan(settings.hasScreenPlan ? toScreenPlan(settings.screenPlan) : ScreenPlan::standard());
+    setProjectVramRecipe(settings.vramRecipe);
     return true;
 }

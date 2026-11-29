@@ -297,15 +297,46 @@ bool ProjectSettingsWindow::drawScreenPlan(OutputLog &log)
     ImGui::TextWrapped("What each background layer (BG0-BG3) is for, on every scene's screens unless a scene has a "
                        "plan of its own (the canvas toolbar's Plan). Nodes name their layer by the names here.");
     ImGui::Spacing();
-    bool changed = ImGui::Checkbox("A plan of the project's own (else the standard: debug text, labels, Front, Back)",
-                                   &project_.hasScreenPlan);
-    if (!project_.hasScreenPlan)
+    // The VRAM recipe: which bank is for what (a built-in one here; a game's own is written in project.json).
+    bool changed = false;
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 10);
+    if (ImGui::BeginCombo("VRAM recipe", vramRecipeLabel(project_.vramRecipe).c_str()))
     {
-        project_.screenPlan = ScreenPlanSpec{};
-        return changed && saveProject(log);
+        for (int i = 0; i < BUILT_IN_RECIPE_COUNT; i++)
+        {
+            const NamedRecipe &r = builtInRecipes()[i];
+            if (ImGui::Selectable(r.name, r.recipe == project_.vramRecipe) && !(r.recipe == project_.vramRecipe))
+            {
+                project_.vramRecipe = r.recipe;
+                project_.hasVramRecipe = i != 0; // the 2D one is the default
+                changed = true;
+            }
+        }
+        ImGui::EndCombo();
     }
+    if (ImGui::IsItemHovered())
+        editor_tooltip::text("Which video memory bank is for what, for every scene unless a scene names its own:\n"
+                             "2D (all of it for 2D), 3D (one texture bank; the 3D screen loses Image layers and half\n"
+                             "its sprites), 3DBigTextures, 3DAllVram. The main engine's scene decides (docs/3d.html).");
+    if (!builtInRecipeName(project_.vramRecipe))
+        ImGui::TextDisabled("A recipe of the game's own (project.json's \"vramRecipe\").");
+    bool ownPlan = ImGui::Checkbox("A plan of the project's own (else the standard: debug text, labels, Front, Back)",
+                                   &project_.hasScreenPlan);
+    changed |= ownPlan;
+    if (!project_.hasScreenPlan)
+        project_.screenPlan = ScreenPlanSpec{};
     std::string problem;
-    changed |= drawScreenPlanEditor(project_.screenPlan, problem);
+    if (project_.hasScreenPlan)
+        changed |= drawScreenPlanEditor(project_.screenPlan, project_.vramRecipe, problem);
+    else
+    {
+        for (Engine e : {Engine::Main, Engine::Sub})
+            if (problem.empty())
+                problem = planProblem(toScreenPlan(project_.screenPlan), project_.vramRecipe, e);
+        if (!problem.empty())
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::ERR),
+                               "The standard plan doesn't fit this recipe (%s): give the project a plan", problem.c_str());
+    }
     return changed && problem.empty() && saveProject(log);
 }
 

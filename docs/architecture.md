@@ -2307,6 +2307,21 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   any more: platform init, palette copies, the echo, layoutVram, the sprite allocators and the PC emulator all read
   the current assignment, and a switch under a transition re-uploads everything. The dual-screen recipes remap banks
   every frame, so they are built-in behaviour, not tables.
+- **Built (3D-1, 2026-11-29).** `platform/vram_recipe.h` is the one owner of bank letters: `VramRecipe` (nine
+  `BankSetting`s: a `BankUse` and an offset), the built-ins `"2D"`, `"3D"`, `"3DBigTextures"`, `"3DAllVram"` (R0-R3),
+  `recipeProblem` (the hardware's rules, with a reason), `assignVram` (per engine: background and sprite bytes from
+  their start, capped at 128 KB; extended palette slots; texture slots; texture palette bytes; the echo's loan),
+  `extPaletteHome`, and the register bytes (`bankControl`). `layoutVram(plan, EngineVram)` lays out what the engine
+  got and refuses Image layers without BG extended palettes; the plan's `3D` role is BG0 only and costs no memory
+  (on the sub engine it counts as Off). `screen_plan::change(recipe, mainPlan, subPlan)` (render/) applies a recipe:
+  `platform::setVramRecipe` maps the banks and empties both sprite allocators, both screens are laid out again, every
+  owner uploads again (`Texture::reuploadSprites` beside `relayout`; bitmap sprites drop their runs on
+  `recipeGeneration`). Files: `"vramRecipe"` in project.json and scene files (a name or `{ "A": "Textures 0", ... }`,
+  tools/vram_recipe_file.h); the converter writes the resolved recipe into every scene (format v6, 9 bytes) and checks
+  the scene's plan against its recipe on its screens. The main engine's tree applies its scene's recipe on load;
+  `SceneStage::setVramRecipe(recipe or nullptr, transition)` overrides it until then. 8bpp sprites on an engine
+  without sprite extended palettes panic with the reason. Known limits: a recipe change from a scene load re-lays out
+  the other screen too, uncovered unless its own transition covers it; the recipe can't change while the echo is on.
 - **The echo** needs an A-D bank in LCDC, which no 3D recipe has spare: off whenever 3D is on; 3D motion blur returns
   as a capture trick (3D-16). **DMA channels** are all taken today (0, 1 line tables, 2 backdrop, 3 copies): 3D-4
   picks the geometry FIFO's (channel 3 between VBlank copies is the likely one); R7 takes the sub line table's.

@@ -2,7 +2,8 @@
 // uses, so the PC host can draw exactly what the DS would. PC only.
 //
 // Per screen it keeps what the DS keeps in hardware:
-//   - sprite VRAM: 128 KB, allocated in 128-byte blocks (as with 1D/128 mapping)
+//   - sprite VRAM: as much as the VRAM recipe gives (128 KB with the 2D one),
+//     allocated in 128-byte blocks (as with 1D/128 mapping)
 //     by the same BlockAllocator as the DS, so "sprite VRAM full" happens at the
 //     same point;
 //   - the normal sprite palette (256 entries; 16 palettes of 16 for 4bpp sprites)
@@ -30,6 +31,7 @@
 #include "duality/core/memory/block_allocator.h"
 #include "duality/platform/screen_plan.h"
 #include "duality/platform/display_state.h"
+#include "duality/platform/vram_recipe.h"
 
 #include <cstdint>
 #include <vector>
@@ -54,11 +56,14 @@ public:
     const BlockAllocator<SPRITE_BLOCKS> &spriteVramAllocator(Engine engine) const { return screens_[int(engine)].blocks; }
     const BlockAllocator<IMAGE_TILES> &imageTileAllocator(Engine engine) const { return screens_[int(engine)].imageBlocks; }
 
-    // --- The screen plan (platform/screen_plan.h) ---------------------------------------
+    // --- The screen plan (platform/screen_plan.h) and VRAM recipe (vram_recipe.h) --------
     // What each BG is for; the tile pool emptied and sized as the DS's layout gives it, the
     // bitmaps cleared. Panics, as the DS does, if the plan doesn't fit.
     void setPlan(Engine engine, const ScreenPlan &plan);
     const ScreenPlan &plan(Engine engine) const { return screens_[int(engine)].plan; }
+    // The recipe: each engine's sprite memory emptied and sized as it gives (setPlan after).
+    void setRecipe(const VramRecipe &recipe);
+    const VramAssignment &vram() const { return vram_; }
 
     // --- Background layers -----------------------------------------------------------
     void uploadBgTiles(Engine engine, BgLayer layer, int first, const uint8_t *tiles, int count);
@@ -154,7 +159,8 @@ private:
                              const uint8_t *underSource, const uint8_t *allowed, uint16_t *echo);
 
     ScreenMemory screens_[ENGINE_COUNT];
-    // The echo: the last picture the main engine showed (the DS's bank A), in rgb15, before
+    VramAssignment vram_ = assignVram(VramRecipe::twoD());
+    // The echo: the last picture the main engine showed (the DS's capture bank), in rgb15, before
     // master brightness (capture takes the picture before it).
     mutable std::vector<uint16_t> echoPicture_ = std::vector<uint16_t>(WIDTH * HEIGHT, 0);
     bool echoOn_ = false;

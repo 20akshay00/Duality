@@ -1,6 +1,7 @@
 #include "duality/render/bitmap_sprites.h"
 
 #include "duality/platform/platform.h"
+#include "duality/render/screen_plan_change.h"
 #include "duality/render/sprite_palettes.h"
 #include "duality/render/texture.h"
 
@@ -17,15 +18,23 @@ uint8_t indices[64 * 64];
 BitmapSprites::~BitmapSprites()
 {
     for (int e = 0; e < ENGINE_COUNT; e++)
-        for (Copy &c : copies_[e])
-            if (c.texture)
-                platform::freeTiles(Engine(e), c.tiles);
+        if (recipeGeneration_[e] == screen_plan::recipeGeneration()) // else the runs went with the old recipe
+            for (Copy &c : copies_[e])
+                if (c.texture)
+                    platform::freeTiles(Engine(e), c.tiles);
 }
 
 void BitmapSprites::begin(Engine engine)
 {
+    // A VRAM recipe change emptied the sprite memory: the runs are gone (nothing to free).
+    const bool emptied = recipeGeneration_[int(engine)] != screen_plan::recipeGeneration();
+    recipeGeneration_[int(engine)] = screen_plan::recipeGeneration();
     for (Copy &c : copies_[int(engine)])
+    {
+        if (emptied)
+            c = Copy{};
         c.asked = false;
+    }
 }
 
 TileHandle BitmapSprites::frameFor(Engine engine, const Texture &texture, int frame, Color tint)

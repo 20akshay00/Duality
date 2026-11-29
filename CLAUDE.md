@@ -38,7 +38,8 @@ Emulators: `..\melonDS.exe`, `..\DeSmuME.exe`. From PowerShell run `.cmd` files 
 ## Map
 
 - **Engine layers** (`duality/`, top-level folders are layers, subfolders roles): `core/` (`math/`, `memory/`,
-  `input/`) -> `platform/` (`nds/`, `pc/`, `os.h`, `display_state.h`, `screen_plan.h`) -> `render/`, `audio/`,
+  `input/`) -> `platform/` (`nds/`, `pc/`, `os.h`, `display_state.h`, `screen_plan.h`, `vram_recipe.h`: the only
+  place that names VRAM banks) -> `render/`, `audio/`,
   `save/` -> `nodes/` (`object/` Node, registry, signals; `tree/` SceneTree, renderer, tweens, transitions,
   SceneStage; `io/` scene files; node types in `2d/`, `audio/`, `gui/`) -> the game. Tests mirror the folders.
   `duality/tools/` and `tools/` are PC-only (converters, `dlscene`), never in a ROM.

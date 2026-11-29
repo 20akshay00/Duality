@@ -57,6 +57,7 @@ TileHandle uploadTiles(Engine screen, const uint8_t *tiles, int width, int heigh
 }
 void freeTiles(Engine screen, TileHandle tiles) { emu().free(screen, tiles); }
 void setScreenPlan(Engine screen, const ScreenPlan &plan) { emu().setPlan(screen, plan); }
+void setVramRecipe(const VramRecipe &recipe) { emu().setRecipe(recipe); }
 TileHandle reserveSpriteBlocks(Engine screen, int blocks) { return emu().reserve(screen, blocks); }
 void writeSpriteBlocks(Engine screen, TileHandle tiles, const uint8_t *data, int bytes)
 {
