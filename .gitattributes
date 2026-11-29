@@ -1,0 +1,3 @@
+# Line endings: LF in every text file, on every platform (git converts nothing on checkout;
+# editors on Windows handle LF). Binary files are detected and left alone.
+* text=auto eol=lf
