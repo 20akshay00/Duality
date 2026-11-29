@@ -2260,6 +2260,57 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   (a `RecordingBuffer` in the vignette, 16 KB), B plays it back with a cave echo (a second, quieter play).
 - Not yet: pitch detection; recordings in the monitor's Sound tab; 12-bit (DS) / 16-bit (DSi) samples.
 
+## Phase 19: 3D (design 2026-11-29)
+
+> The plan, one piece per session: [docs/3d-plan.md](3d-plan.md). Walkthrough: [docs/3d.html](3d.html) (pipeline,
+> limits, banks, recipes, capture timeline). 3D-0 (this section) is design only.
+
+- **Scope.** Full 3D games beside 2D (2D unchanged). Every hardware trick gets a node or property with a raw level
+  beneath (dual-screen 3D by capture, render to texture, multipass, fog, toon, edge marking, shadow volumes, ...).
+  Nodes -> the screen plan (BG0's role `3D` and a recipe) -> `GeometryList` / `Gx` and the 3D registers in
+  `DisplayState` -> libnds; emulated on the PC.
+- **The PC host is for deciding, not for exactness**: faithful enough to judge a scene by (our own renderer, needed for
+  the editor's 3D viewport, which no emulator can serve and whose accurate renderers are GPL). Geometry engine exact
+  (fixed point: same counts, clipping, tests, picking); rasterizer correct in what a person notices; interpolation
+  and AA approximate; the per-line limit warned, not emulated. Checked against melonDS screenshots with a tolerance.
+- **Models**: glTF 2.0 through cgltf (vendored); a model imports as an instanceable scene. **3D and 2D nodes in the
+  same SceneTree**, one tree per screen as today. **The 3D look on `ScreenEnvironment`** (fog, edge colours, toon
+  table, clear colour, rear plane): one 3D engine, one environment per screen. **3D physics**: our own fixed point.
+- **Units**: Godot's (right-handed, Y up, -Z forward, 1 unit = 1 m, degrees shown), the geometry engine's handedness.
+  World positions are `fx12` (+-524288 m, step 0.24 mm); mesh vertices are 4.12 (+-8 units). Proposed: the converter
+  divides a mesh's vertices by the smallest power of two that brings its largest coordinate under 8 and stores the
+  exponent; drawing it starts with that scale in its matrix (exact; precision per mesh in the cost report).
+- **One 3D engine, on the main engine's BG0.** The 3D screen is the main engine's (top or bottom by the layout). The
+  other screen gets 3D only by display capture on alternate frames (30 fps each).
+- **The bank recipes** (proposed, for the owner's approval; drawn in docs/3d.html). Textures need A-D, texture
+  palettes E/F/G, 4x4 textures two banks (slot 0 or 2 + slot 1), the rear-plane bitmap two (slots 2, 3), capture an
+  A-D bank in LCDC. The main engine then has six uses for five banks (A, B, E, F, G), so every 3D recipe gives 2D
+  something up:
+
+  | Recipe | A | B | C | D | E | F | G | H | I | 2D loses |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | R0 2D (today) | m.spr | m.BG | s.BG | s.spr | - | m.spr ext | m.BG ext | s.BG ext | s.spr ext | - |
+  | R1 3D one screen (default 3D) | tex 0 | m.BG | s.BG | s.spr | m.spr 64K | m.spr ext | tex pal | s.BG ext | s.spr ext | 3D screen: half the sprites, Image layers, echo |
+  | R2 big textures (4x4) | tex 0 | tex 1 | s.BG | s.spr | m.BG 64K | m.spr 16K | tex pal | s.BG ext | s.spr ext | 3D screen: half BG, 7/8 sprites, ext palettes, echo |
+  | R3 all VRAM | tex 0 | tex 1 | tex 2 | tex 3 | tex pal 64K | m.BG 16K | m.spr 16K | s.BG 32K | s.spr 16K | nearly all 2D |
+  | R4 + rear plane | tex 0 | m.BG | rear colour | rear depth | m.spr 64K | m.spr ext | tex pal | s.BG 32K | s.spr 16K | R1's + the other screen's C, D |
+  | R5 dual by capture (default dual) | tex 0 | tex 1 | cap / s.BG bmp | s.spr grid / cap | m.BG 64K | m.spr 16K | tex pal | - | - | sub engine's own 2D; each screen's 2D drawn by main at 30 fps |
+  | R6 dual, both from capture | tex 0 | tex 1 | cap | cap | tex pal 64K | - | - | - | - | all 2D |
+  | R7 dual by HBlank DMA | tex 0 | tex 1 | cap / m.BG bmp | m.BG bmp / cap | m.spr 64K | m.spr ext | tex pal | s.BG 32K | s.BG 16K | sub sprites, a DMA channel (sub line table) |
+  | R8 multipass (30 fps, 4096 polys) | tex 0 | m.BG | cap | cap | m.spr 64K | m.spr ext | tex pal | s.BG 32K | s.BG 16K | R1's + other screen's sprites |
+
+  R5-R7 follow Nitro Engine's three dual-screen modes (read, not copied); R8 StarDust-DS's multipass.
+  Approved 2026-11-29: 3D-1 builds R0-R3, R4 comes with 3D-18, R5-R8 with 3D-15/16; R6 only if 3D-15 finds a
+  hardware reason.
+- **A recipe is data; switching is the work.** A fixed recipe is nine bank settings, so a game may define its own,
+  validated against the hardware's rules with a reason when refused. The work (3D-1) is that nothing may name a bank
+  any more: platform init, palette copies, the echo, layoutVram, the sprite allocators and the PC emulator all read
+  the current assignment, and a switch under a transition re-uploads everything. The dual-screen recipes remap banks
+  every frame, so they are built-in behaviour, not tables.
+- **The echo** needs an A-D bank in LCDC, which no 3D recipe has spare: off whenever 3D is on; 3D motion blur returns
+  as a capture trick (3D-16). **DMA channels** are all taken today (0, 1 line tables, 2 backdrop, 3 copies): 3D-4
+  picks the geometry FIFO's (channel 3 between VBlank copies is the likely one); R7 takes the sub line table's.
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.

@@ -56,7 +56,7 @@ Emulators: `..\melonDS.exe`, `..\DeSmuME.exe`. From PowerShell run `.cmd` files 
 - **Subsystems and their pages**: scenes, instances, scripts, Dual/Single layout (docs/scenes.html); art
   (art.html); maps (tilemaps.html); sound, chip sounds, microphone (sound.html); streamed music
   (streaming.html); compositor, windows, line effects (compositor.html); screen plan (screen-plan.html);
-  ScreenEnvironment, modulate, slides (transitions.html); physics (physics.html); save data (save-data.html);
+  ScreenEnvironment, modulate, slides (transitions.html); 3D hardware and bank recipes (3d.html); physics (physics.html); save data (save-data.html);
   Keyboard (keyboard.html); text (text.html); the hardware (ds-video.html).
 
 ## Rules

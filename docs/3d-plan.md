@@ -11,7 +11,7 @@ new decisions here and in architecture.md, and waits for the owner's approval to
 
 | Piece | State |
 |---|---|
-| 3D-0 design + walkthrough | not started |
+| 3D-0 design + walkthrough | done (docs/3d.html, architecture.md "Phase 19"; recipes approved 2026-11-29) |
 | (all others) | not started |
 
 ## Decisions
@@ -51,8 +51,22 @@ Made (2026-11-29):
   (3D-14: vendor DSMA's runtime, MIT; our own glTF -> DSM/DSA writer); the 4x4 texture encoder
   (3D-3: vendor one if its licence allows, check ptexconv; else our own).
 
-Open: **the bank recipes** (3D-0): which banks each mode takes and what 2D loses; drawn in
-docs/3d.html for the owner to approve.
+Made in 3D-0 (2026-11-29, approved by the owner "for now": recipes are cheap to change later):
+- **A recipe is data; switching recipes is the work.** A fixed recipe is nine bank settings (mode + offset);
+  everything that today names a bank (platform init, the palette copies, the echo, layoutVram's 128 KB, the
+  sprite allocators, the PC emulator) must read the current assignment instead (3D-1). A game may define its
+  own fixed recipe, validated against the hardware's rules (what each bank may be, overlapping addresses,
+  textures without a palette bank) with a reason when it fails. The dual-screen recipes (R5-R7) remap banks
+  every frame: built-in behaviour, not data, so not customisable as a table.
+- **The bank recipes** R0-R8 (table in architecture.md "Phase 19", drawn in docs/3d.html section 5). R1 (3D one
+  screen: A textures, E main sprites 64 KB, G texture palettes; the 3D screen loses Image layers and half its
+  sprites) is the default 3D recipe; R5 (other screen from capture) the default dual one. 3D-1 builds R0-R3; R4 with
+  3D-18; R5-R8 with 3D-15/16; R6 only if 3D-15 finds a hardware reason for it.
+- **Mesh scaling**: the converter divides vertices by the smallest power of two that brings the largest coordinate
+  under 8 and stores the exponent; the mesh's matrix scales back (exact).
+- **The echo** is off whenever 3D is on (no spare A-D bank); motion blur for 3D is a capture trick (3D-16).
+- **DMA**: every channel is in use today; 3D-4 picks the geometry FIFO's (likely 3, between VBlank copies); R7 takes
+  the sub engine's line-table channel.
 
 ## Research (2026-11-29)
 
@@ -100,9 +114,23 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
   render/screen_plan_change.*, platform/pc/display_emulator.h.
 - Build: the screen plan grows a whole-console part: a `3D` role for main BG0, the chosen recipe,
   bank assignments (A-I) derived from it; layoutVram per engine from the banks it got; the DS applies
-  it; DisplayState/the emulator know where things live. project.json / scene format bump; editor's
-  plan UI shows the recipe.
-- Done when: tests for every recipe's layout; all examples unchanged on DS and PC (2D-only recipe).
+  it; DisplayState/the emulator know where things live. Nothing names a bank any more: every user
+  of VRAM reads the assignment. Built-in fixed recipes R0-R3 plus a game's own (`"recipe": {...}`
+  with nine bank settings), validated with reasons. Switching recipe under a transition re-uploads
+  sprites, palettes and (later) textures, extending setScreenPlan. project.json / scene format bump;
+  editor's plan UI shows the recipe.
+- Shape (owner, 2026-11-29: generic where possible, concerns kept apart, no jumble):
+  - One plain-C++ owner of the assignment (platform, tested on the PC): the bank settings as data, `validate()`
+    with reasons, and a query API in the users' terms ("main sprite memory: where, how big", "texture slots",
+    "texture palette slots"). No bank letters outside it.
+  - Recipes are tables beside it; a game's own goes through the same validation. Nothing special-cases a recipe.
+  - Users ask the query API: layoutVram, sprite allocators, palette copies, the echo, the PC emulator. Each keeps
+    its own job; none learns about the others or about recipes.
+  - Applying it to registers is DS-only (platform/nds), one function; the PC reads the same data.
+  - The per-frame dual-screen behaviours (3D-15) come later as their own classes using the same API, not as
+    branches inside these.
+- Done when: tests for every recipe's layout and for refused custom recipes; all examples unchanged on DS
+  and PC (2D-only recipe).
 
 ### 3D-2 Fixed-point 3D maths
 - Read: core/math/ (fixed.h, vector2, transform2d), docs/cpp-reference.html entries list.

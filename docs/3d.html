@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The 3D Hardware</title>
+<style>
+:root {
+  --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1f24; --muted: #5d6270; --line: #d9d7cf;
+  --accent: #2f5bd3; --warn: #b3261e; --ok: #1f7a3f; --code-bg: #f0efe9; --hi: #fff3c4;
+  --tex: #2f7d6d; --texpal: #4fa08e; --mbg: #2f5bd3; --mobj: #6d8fe6; --sbg: #c58a1a; --sobj: #dfac4c;
+  --ext: #8a8f9c; --cap: #b3261e; --idle: #e8e6df;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+    --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932; --hi: #3a3420;
+    --tex: #3f9b88; --texpal: #5cb8a4; --mbg: #4a72e0; --mobj: #7f9ff0; --sbg: #c99331; --sobj: #e0b45e;
+    --ext: #6f7584; --cap: #d0453b; --idle: #2a2e37;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+  --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932; --hi: #3a3420;
+  --tex: #3f9b88; --texpal: #5cb8a4; --mbg: #4a72e0; --mobj: #7f9ff0; --sbg: #c99331; --sobj: #e0b45e;
+  --ext: #6f7584; --cap: #d0453b; --idle: #2a2e37;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 80px; }
+h1 { font-size: 26px; margin: 8px 0 4px; }
+h2 { font-size: 19px; margin: 36px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3 { font-size: 16px; margin: 20px 0 6px; }
+p, li { max-width: 82ch; }
+p { margin: 6px 0 10px; }
+.lead { color: var(--muted); }
+.small { font-size: 13px; color: var(--muted); }
+code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; background: var(--code-bg); padding: 1px 4px; border-radius: 3px; }
+pre { background: var(--code-bg); border-radius: 6px; padding: 10px 12px; overflow-x: auto; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; margin: 10px 0 0; }
+nav.toc a { color: var(--accent); text-decoration: none; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+.tbl-wrap { overflow-x: auto; }
+select, input, button { font: inherit; font-size: 13px; padding: 3px 8px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+button { cursor: pointer; }
+button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.theme { float: right; }
+.bad { color: var(--warn); } .good { color: var(--ok); }
+
+/* pipeline */
+.pipe { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 6px; margin: 10px 0; }
+.stage { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 6px 8px; font-size: 13px; cursor: pointer; }
+.stage b { display: block; font-size: 13px; }
+.stage span { color: var(--muted); font-size: 12px; }
+.stage.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.stage i { font-style: normal; color: var(--muted); margin-right: 3px; }
+.detail { border-left: 3px solid var(--accent); background: var(--panel); padding: 8px 12px; border-radius: 0 6px 6px 0; min-height: 90px; }
+.detail p { margin: 4px 0; }
+
+/* banks */
+.recipes { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.banks { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; margin: 10px 0 4px; }
+.bank { border-radius: 5px; padding: 5px; font-size: 11.5px; line-height: 1.3; color: #fff; min-height: 96px; overflow-wrap: anywhere; }
+.bank .n { font-weight: 700; font-size: 14px; display: block; }
+.bank .k { opacity: .85; font-size: 10.5px; display: block; margin-bottom: 3px; }
+.bank.idle { color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); margin: 4px 0 8px; }
+.legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+.cost { display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; font-size: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+.cost dt { color: var(--muted); }
+.cost dd { margin: 0; }
+@media (max-width: 640px) {
+  .banks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cost { grid-template-columns: 1fr; }
+}
+
+/* timeline */
+.tl td.hi, .tl tr.hi td { background: var(--hi); }
+.tl td { white-space: nowrap; }
+.scr { display: inline-block; min-width: 46px; padding: 0 5px; border-radius: 4px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.scr.T { background: color-mix(in srgb, var(--tex) 25%, transparent); }
+.scr.B { background: color-mix(in srgb, var(--sbg) 30%, transparent); }
+.scr.none { color: var(--muted); }
+
+/* calculator */
+.calc { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+.calc output { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+
+/* demo renderer */
+.demo { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
+.demo canvas { width: 512px; max-width: 100%; image-rendering: pixelated; border-radius: 4px; background: #000; }
+.demo-ctl { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+
+/* terms and glossary */
+.term, a.term { color: inherit; text-decoration: underline dotted var(--muted); text-underline-offset: 3px; cursor: help; }
+#glossary dl { display: grid; grid-template-columns: 190px 1fr; gap: 6px 14px; font-size: 14px; }
+#glossary dt { font-weight: 600; }
+#glossary dd { margin: 0; max-width: 80ch; }
+#glossary dt:target, #glossary dt:target + dd { background: var(--hi); }
+@media (max-width: 640px) { #glossary dl { grid-template-columns: 1fr; } #glossary dd { margin-bottom: 8px; } }
+</style>
+</head>
+<body>
+<main>
+<button class="theme" id="theme">Theme</button>
+<h1>The 3D hardware</h1>
+<p class="lead">What the DS's 3D engine does, its limits, the video memory it needs, and the <em>recipes</em>: whole-console
+bank assignments the screen plan will offer, each with what it costs 2D. Piece 3D-0 of <code>docs/3d-plan.md</code>
+(2026-11-29): a design page, no engine code yet. Facts from GBATEK; the dual-screen recipes from reading Nitro Engine
+(ideas only, our own code to come).</p>
+<p class="lead">New to 3D? Read section 0 first. Every term with a <span class="term">dotted underline</span> shows its
+meaning on hover and links to the <a href="#glossary">glossary</a> at the end.</p>
+<nav class="toc"><a href="#basics">0. 3D rendering in brief</a><a href="#shape">1. The shape</a><a href="#pipe">2. The pipeline</a><a href="#limits">3. Limits and units</a>
+<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#dual">6. Both screens by capture</a>
+<a href="#layers">7. Who owns what</a><a href="#pc">8. The PC renderer</a><a href="#open">9. For the owner to decide</a><a href="#glossary">Glossary</a></nav>
+
+<h2 id="basics">0. 3D rendering in brief</h2>
+<p>A 3D object is a <b>mesh</b>: a list of points in space, the <b>vertices</b>, joined into flat <b>polygons</b>
+(triangles, or quads with four corners). A cube is 8 vertices and 6 quads. Drawing a frame means turning every polygon into
+coloured pixels on the screen, in two halves.</p>
+
+<h3>First half: geometry (where does each vertex land on the screen?)</h3>
+<ol>
+<li><b>Model to world.</b> A mesh's vertices are stored around its own origin. The object's position, rotation and scale
+(its transform, like a Node2D's) place them in the world.</li>
+<li><b>World to camera.</b> The same points measured from the camera: where they are relative to it.</li>
+<li><b>Projection.</b> 3D to 2D: perspective divides x and y by the distance from the camera, so far things are smaller.</li>
+<li><b>Clipping.</b> Polygons partly outside what the camera sees (behind it, past the far limit, off the screen's
+edges) are cut down to the part inside.</li>
+</ol>
+<p>Each of steps 1-3 is a 4x4 <b>matrix</b>, a table of 16 numbers; a point is moved by multiplying it with the table.
+Matrices multiply together into one, so all three steps cost one multiplication per vertex. A <b>matrix stack</b> saves
+the current matrix and restores it later: draw a parent, save, apply the child's transform, draw the child, restore.
+This is the same parent-child composition as Node2D's transforms, done by the hardware.</p>
+
+<h3>Second half: rasterizing (which pixels does each polygon cover, and in what colour?)</h3>
+<ul>
+<li><b>Colour</b> comes from colours given at the vertices (blended across the polygon), from a <b>texture</b> (an image
+glued onto the polygon; each vertex says which point of the image it gets, its <b>texture coordinate</b>), and from
+<b>lighting</b>: each vertex has a <b>normal</b>, the direction its surface faces, and is brighter the more directly it faces the light.</li>
+<li><b>Depth.</b> Where polygons overlap, the nearer must win, whatever order they were drawn in. A <b>depth buffer</b>
+keeps, for every pixel, how far away the thing drawn there is; a new pixel is drawn only if it is nearer.</li>
+<li><b>Translucency.</b> A see-through polygon blends with what is behind it, so what is behind must be drawn first:
+translucent polygons are sorted back to front.</li>
+</ul>
+
+<h3>Try it</h3>
+<p class="small">A small software renderer at the DS's resolution (256 x 192), drawing two boxes that pass through each
+other. Turn the stages on and off. With the depth test off, polygons are drawn in list order and the later one covers
+the earlier one, including the cube's own back faces, which is wrong.</p>
+<div class="demo">
+<canvas id="demo" width="256" height="192"></canvas>
+<div class="demo-ctl">
+<label><input type="checkbox" id="dPoints"> Vertices only (after projection)</label>
+<label><input type="checkbox" id="dEdges"> Polygon edges</label>
+<label><input type="checkbox" id="dFill" checked> Fill polygons (rasterize)</label>
+<label><input type="checkbox" id="dDepth" checked> Depth test</label>
+<label><input type="checkbox" id="dLight" checked> Lighting</label>
+<label>Turn <input type="range" id="dAngle" min="0" max="360" value="30"></label>
+<label>Camera distance <input type="range" id="dDist" min="25" max="90" value="55"></label>
+<p class="small" id="dStats"></p>
+</div>
+</div>
+
+<h3>What is special about the DS</h3>
+<p>A PC graphics card draws the whole frame into a <b>framebuffer</b> (a picture of the screen in memory) and the display
+then shows that picture. The DS's 3D has no framebuffer: it keeps the frame's polygons in a list and works out each
+scanline's pixels just before that line is sent to the screen. That is why there is a limit per line (a line with too
+much in it has no time to finish), and why getting a 3D picture into memory, to show it on the other screen or use it as a
+texture, needs a separate feature: display capture. The DS does steps 1-4 in a hardware unit called the
+<b>geometry engine</b> and rasterizing in the <b>rendering engine</b>; the rest of this page is about those two, the memory
+they need, and how they fit with the 2D we already have.</p>
+
+<h2 id="shape">1. The shape</h2>
+<p>The DS has <b>one</b> 3D engine, attached to the <b>main</b> 2D engine. It has no framebuffer: the geometry engine turns
+commands into a list of screen-space polygons, and the rendering engine draws that list a line at a time, just ahead of the
+display, into the main engine's <b>BG0</b>. To the 2D compositor, 3D is one background layer: one priority, blended with the
+others by the usual rules, sprites in front or behind.</p>
+<p>Three things follow, and the rest of this page works them out:</p>
+<ul>
+<li><b>3D is on the main engine's screen.</b> Which physical screen that is stays the layout's choice (main on top or bottom),
+as today. The other screen gets 3D only through <b>display capture</b>: alternate frames, 30 fps each (section 6).</li>
+<li><b>3D takes video memory 2D uses today.</b> Textures live only in banks A-D, and today A-D are all 2D's (main sprites,
+main BG, sub BG, sub sprites). So 3D needs a whole-console bank plan, chosen from a few recipes (section 5).</li>
+<li><b>Fixed limits per frame</b> (2048 polygons, 6144 vertices) and fixed-point precision (vertices within about &plusmn;8 units
+before their matrix scales them).</li>
+</ul>
+
+<h2 id="pipe">2. The pipeline</h2>
+<p class="small">Click a stage. "Piece" says which piece of the plan builds it; "PC" what the PC renderer models.</p>
+<div class="pipe" id="pipeStages"></div>
+<div class="detail" id="pipeDetail"></div>
+
+<h2 id="limits">3. Limits and units</h2>
+<div class="tbl-wrap"><table>
+<tr><th>What</th><th>Limit</th><th>What we do about it</th></tr>
+<tr><td>Polygons per frame</td><td>2048 (a quad is one polygon)</td><td>Counted on both platforms into the resource monitor; a warning near the limit; box-test culling (3D-17); multipass doubles it at 30 fps (R8)</td></tr>
+<tr><td>Vertices per frame</td><td>6144 (after clipping)</td><td>Counted likewise</td></tr>
+<tr><td>Per scanline</td><td>The rendering engine has a fixed time per line; too many polygon spans on one line come out wrong</td><td>Not emulated on the PC: estimated and warned in the monitor (Decisions)</td></tr>
+<tr><td>Matrix stacks</td><td>Projection 1, position/vector 31, texture 1</td><td>The tree walk pushes per node; deep 3D trees use the CPU's own Transform3D (3D-2) and load the result, not the stack</td></tr>
+<tr><td>Lights</td><td>4 directional, a colour each</td><td><code>DirectionalLight3D</code>, at most 4 per screen (3D-9); no point lights in hardware</td></tr>
+<tr><td>Texture sizes</td><td>8 to 1024 per side, powers of two (width and height separately)</td><td>The converter pads (3D-3)</td></tr>
+<tr><td>Texture memory</td><td>Up to 512 KB (4 slots of 128 KB), palettes up to 96 KB</td><td>As much as the recipe gives (section 5)</td></tr>
+<tr><td>Translucency</td><td>Alpha 0-31 per polygon (0 draws edges only), A3I5 / A5I3 textures per texel</td><td><code>StandardMaterial3D</code> transparency; translucent models sorted by the CPU (3D-17)</td></tr>
+<tr><td>Fog / toon / edges</td><td>32-step fog table; 32-entry toon table; 8 edge colours by polygon ID</td><td>On <code>ScreenEnvironment</code> (one 3D engine, one environment per screen)</td></tr>
+</table></div>
+
+<h3>Units and the vertex range</h3>
+<p>Godot's conventions: right-handed, Y up, -Z forward, 1 unit = 1 metre, rotations shown in degrees. The geometry engine
+has the same handedness, so no axis flips between the editor, the PC and the DS.</p>
+<div class="tbl-wrap"><table>
+<tr><th>Quantity</th><th>Hardware format</th><th>Range and step</th></tr>
+<tr><td>Matrix entries, world positions (our <code>fx12</code>)</td><td>signed 20.12</td><td>&plusmn;524288 m, step 1/4096 m (0.24 mm)</td></tr>
+<tr><td>Vertex, full precision (<code>VTX_16</code>)</td><td>signed 4.12</td><td>&plusmn;8 units, step 1/4096</td></tr>
+<tr><td>Vertex, packed (<code>VTX_10</code>, one word)</td><td>signed 4.6</td><td>&plusmn;8 units, step 1/64</td></tr>
+<tr><td>Normals, light directions</td><td>signed 1.9</td><td>-1 to +0.998</td></tr>
+<tr><td>Texture coordinates</td><td>signed 12.4, in texels</td><td>&plusmn;2048 texels, step 1/16</td></tr>
+<tr><td>Colours</td><td>5 bits per channel</td><td>the 2D colours' depth</td></tr>
+</table></div>
+<p>So a mesh's vertices must lie within &plusmn;8 units of its origin. Positions in the world can be far larger (the matrix
+carries them). <b>Proposed:</b> the converter finds the mesh's largest coordinate, divides every vertex by the smallest power of
+two that brings it under 8, and stores that exponent with the mesh; drawing a mesh starts with a scale by 2<sup>k</sup> in its
+matrix (one command). The scene's numbers stay in metres; only precision changes, and the converter's cost report says by how
+much. A shift, not a multiply, so exact.</p>
+<div class="calc">
+<label>Mesh's largest coordinate, metres <input id="ext" type="number" min="0.01" step="0.5" value="20" style="width:80px"></label>
+<output id="extOut"></output>
+</div>
+
+<h2 id="banks">4. The banks</h2>
+<p>Nine banks, 656 KB. Each bank is mapped whole to one use at a time; what it may be is fixed by the hardware:</p>
+<div class="tbl-wrap"><table>
+<tr><th>Bank</th><th>Size</th><th>Can be</th><th>Today</th></tr>
+<tr><td>A, B</td><td>128 KB</td><td>main BG, main sprites, <b>texture slot</b> (any of 0-3), LCDC (CPU / capture)</td><td>A main sprites, B main BG</td></tr>
+<tr><td>C</td><td>128 KB</td><td>main BG, <b>texture slot</b>, sub BG, ARM7, LCDC</td><td>sub BG</td></tr>
+<tr><td>D</td><td>128 KB</td><td>main BG, <b>texture slot</b>, sub sprites, ARM7, LCDC</td><td>sub sprites</td></tr>
+<tr><td>E</td><td>64 KB</td><td>main BG, main sprites, <b>texture palettes</b> (slots 0-3), main BG extended palettes</td><td>free (the echo lends it the main sprites)</td></tr>
+<tr><td>F, G</td><td>16 KB</td><td>main BG, main sprites, <b>texture palette</b> slot (0, 1, 4 or 5), main BG or sprite extended palettes</td><td>F main sprite ext. palettes, G main BG ext. palettes (BG2-3)</td></tr>
+<tr><td>H</td><td>32 KB</td><td>sub BG (at its start), sub BG extended palettes</td><td>sub BG ext. palettes</td></tr>
+<tr><td>I</td><td>16 KB</td><td>sub BG (after H), sub sprites, sub sprite extended palettes</td><td>sub sprite ext. palettes</td></tr>
+</table></div>
+<p>Rules that shape the recipes:</p>
+<ul>
+<li><b>Textures need A-D; texture palettes need E, F or G.</b> Every texture format but direct colour needs a palette.</li>
+<li><b>4x4 compressed textures</b> (the densest format, 3 bits a texel) keep their texels in slot 0 or 2 and an index table
+in slot 1. So they need <b>two</b> banks.</li>
+<li><b>The rear-plane bitmap</b> (a picture with its own depth behind the 3D) is slot 2 (colour) and slot 3 (depth): two whole banks.</li>
+<li><b>Display capture writes into one of A-D mapped as LCDC</b>, and a bank in LCDC is nothing else that frame.</li>
+<li>The main engine has six uses competing for A, B, E, F, G once 3D comes: textures, texture palettes, BG, sprites, BG
+extended palettes, sprite extended palettes. Five banks, six uses: every 3D recipe gives something up, or borrows from the
+sub engine.</li>
+<li>C as sub BG and H as sub BG both start at the sub BG's first address: only one of them can be the sub BG's start.</li>
+</ul>
+
+<h2 id="recipes">5. Recipes</h2>
+<p>A recipe is a whole-console assignment of A-I, chosen in the screen plan (3D-1 builds it). The 2D plan per screen then
+lays out whatever its engine got. Click a recipe; the cost list says what 2D keeps and loses compared with today.</p>
+<p>Different games want different trades, so the recipe is the game's choice (project.json, or a scene's own; switched
+under a transition). A fixed recipe is only nine bank settings, so a game may also write its own, checked against the
+hardware's rules (what each bank may be, overlapping addresses, textures without a palette bank) and refused with a reason.
+The hard part is in the engine: nothing may assume a bank any more. The dual-screen recipes (R5-R7) change banks every
+frame, so they are built-in behaviour rather than tables.</p>
+<div class="recipes" id="recipeButtons"></div>
+<div class="legend" id="legend"></div>
+<div class="banks" id="bankMap"></div>
+<dl class="cost" id="cost"></dl>
+
+<h3>All recipes side by side</h3>
+<div class="tbl-wrap"><table id="recipeTable"></table></div>
+
+<h2 id="dual">6. Both screens by capture</h2>
+<p>The 3D engine draws one picture a frame, on the main engine's screen. For 3D on both screens, the console alternates:
+on even frames the main engine is on the top screen and draws the top scene, on odd frames on the bottom drawing the bottom
+scene (one register bit swaps which LCD the main engine drives). Each frame the picture is also <b>captured</b> into a bank,
+and the screen the main engine isn't on shows the last capture. Each screen gets a new picture every second frame: 30 fps.</p>
+<p>The recipes differ in how the captured picture reaches its screen. Step through the frames:</p>
+<div class="recipes" id="dualRecipes"></div>
+<p id="dualNote" class="small"></p>
+<div class="tbl-wrap"><table class="tl" id="timeline"></table></div>
+<p><button id="stepBack">&larr; frame</button> <button id="stepFwd">frame &rarr;</button>
+<span class="small">T<sub>n</sub>: the top scene as drawn in frame n; B<sub>n</sub>: the bottom scene.</span></p>
+<p>Engine consequences (3D-15): the two SceneTrees each get a 3D scene, drawn on alternate frames; in R5 each tree's 2D is
+drawn by the main engine on its own screen's frame; transitions and fades are per screen as before, but a screen showing a
+capture shows them only if they were captured (fade in the capture, or on the sub engine). The PC emulates the alternation,
+so the 30 fps cadence is seen before the DS.</p>
+
+<h2 id="layers">7. Who owns what</h2>
+<p>The same principle as 2D: nodes describe, a plan assigns, and every level can be reached and overridden.</p>
+<div class="tbl-wrap"><table>
+<tr><th>Level</th><th>What</th><th>Pieces</th></tr>
+<tr><td>Nodes</td><td><code>Node3D</code>, <code>Camera3D</code>, <code>MeshInstance3D</code>, lights, materials; 3D look on <code>ScreenEnvironment</code>; 2D drawn through 3D (automatic, <code>drawAs</code> to override)</td><td>3D-7, 8, 9</td></tr>
+<tr><td>Plan</td><td>The screen plan: BG0's role <code>3D</code> and the recipe; the bank assignment derived from it; a game may set its own</td><td>3D-1</td></tr>
+<tr><td>Resources</td><td>Meshes (packed display lists from glTF), 3D textures and palettes in the banks the recipe gave</td><td>3D-3, 11</td></tr>
+<tr><td>Raw</td><td><code>GeometryList</code> (packed commands built in frame memory) and a <code>Gx</code> level for hand-written commands; <code>DisplayState</code> gains the 3D registers</td><td>3D-4</td></tr>
+<tr><td>Platform</td><td>DS: DMA into the geometry FIFO, swap buffers. PC: the same list into our own geometry and rendering engine</td><td>3D-4, 5, 6, 10</td></tr>
+</table></div>
+
+<h2 id="pc">8. The PC renderer</h2>
+<p><b>Faithful enough to decide on, not exact.</b> The PC host is for seeing and deciding (the editor's 3D viewport, <code>run pc</code>,
+hot reload, tests, the monitor); exact pixels and timing stay melonDS's and the DSi's job. The geometry engine is modelled
+exactly (fixed point: the same counts, clipping, picking and test results as the DS); the rasterizer is correct in what a
+person notices (coverage, every texture format, depth, alpha test, translucency, fog, toon, edges); sub-pixel interpolation
+and antialiasing approximate; the per-line limit warned, not emulated. Checked against melonDS screenshots with a tolerance.
+Written from GBATEK; no emulator's renderer is copied (the accurate ones are GPL).</p>
+
+<h2 id="open">9. For the owner to decide</h2>
+<ol>
+<li><b>The recipes</b> (section 5): R0-R8 as the set 3D-1 builds toward. Proposed for 3D-1 itself: R0, R1, R2, R3; R4 with
+the rear plane (3D-18); R5-R8 with the capture pieces (3D-15, 16).</li>
+<li><b>R1's trade</b>: G holds the texture palettes, so the 3D screen loses Image layers (they need BG extended palettes) and
+keeps 8-bit sprites. The alternative swaps it: F to palettes, keeping Image layers and losing 8-bit sprite palettes.
+Recommended as drawn: on a 3D screen the 3D draws the world, and sprites (and 3D-8's quads) make the HUD.</li>
+<li><b>The default dual recipe</b>: R5 (each screen keeps the main engine's 2D, captured with it). R6 is kept only if 3D-15
+finds a reason for it on hardware; R7 when a game needs the sub engine's own layers.</li>
+<li><b>Mesh scaling</b>: by a power of two chosen by the converter, as in section 3.</li>
+<li><b>The echo</b>: off whenever 3D is on (it needs bank A or another A-D bank as LCDC); motion blur for 3D comes back as a
+capture trick (3D-16).</li>
+</ol>
+
+<section id="glossary">
+<h2>Glossary</h2>
+<p class="small">The DS's terms first, then 3D's, then ours.</p>
+<dl id="glossaryList"></dl>
+</section>
+</main>
+
+<script>
+// ---- pipeline ----
+const STAGES = [
+  { id: 'cpu', name: 'CPU: the command list', sub: 'GeometryList, built per frame',
+    text: '<p>The engine walks the tree and writes geometry commands (matrix loads, material, vertices) into a packed list in frame memory: four 8-bit command codes in one word, then their parameters. A model\'s mesh is such a list already, built by the converter; drawing it is a matrix load and one copy.</p><p>Piece: 3D-4 (list, Gx), 3D-7 (tree walk), 3D-11 (meshes). PC: the same list.</p>' },
+  { id: 'fifo', name: 'DMA to the FIFO', sub: '256-entry command FIFO',
+    text: '<p>A DMA channel in "geometry FIFO" mode feeds the list while the FIFO has room, without the CPU. One channel must be reserved: today channels 0 and 1 copy the line tables, 2 the backdrop per line, 3 VBlank copies. 3D-4 decides (channel 3 between its VBlank copies is the likely one) and documents it.</p><p>Piece: 3D-4. PC: commands consumed in order; no timing.</p>' },
+  { id: 'geo', name: 'Geometry engine', sub: 'matrices, lighting, clipping',
+    text: '<p>Matrix stacks (projection, position and vector together, texture), the current clip matrix; each vertex multiplied by it, each normal lit by up to 4 directional lights and the material\'s diffuse, ambient, specular and emission; texture coordinates transformed; polygons clipped against the view volume and mapped to the screen. Also answers tests: box test (is this box in view?), position test, vector test.</p><p>Piece: 3D-5 on the PC. PC: exact (fixed point, the hardware\'s precision), so counts and picking agree.</p>' },
+  { id: 'ram', name: 'Polygon / vertex RAM', sub: 'double-buffered, 2048 / 6144',
+    text: '<p>The geometry engine fills one buffer while the rendering engine draws the other. <code>SWAP_BUFFERS</code> ends the frame\'s list; the swap happens at the next VBlank, with the depth mode (Z or W) and the translucent sort mode (automatic by Y, or the order given). A frame whose list overflows loses the polygons past the limit.</p><p>Piece: 3D-4 (counters), 3D-17 (warnings).</p>' },
+  { id: 'ras', name: 'Rendering engine', sub: 'a line at a time, no framebuffer',
+    text: '<p>Draws the polygon list per scanline, a little ahead of the display: depth (Z or W buffer), textures in 7 formats, alpha test, translucency (31 levels), toon or highlight shading, edge marking by polygon ID, fog, antialiasing, shadow volumes, and the clear colour or a rear-plane bitmap behind. A line with too much to fill comes out incomplete.</p><p>Piece: 3D-6, 3D-10 on the PC. PC: correct in what a person notices; interpolation and AA approximate; the per-line limit warned.</p>' },
+  { id: 'bg0', name: 'Main BG0', sub: 'one layer to 2D',
+    text: '<p>The 3D picture is the main engine\'s BG0: one priority among the four layers, sprites in front or behind; blended with layers behind it by its own per-pixel alpha. The clear colour\'s alpha 0 lets 2D layers behind show through (a 2D sky behind 3D costs no texture memory).</p><p>Piece: 3D-1 (BG0\'s role <code>3D</code>), 3D-6 (the emulator blends it like the DS).</p>' },
+  { id: 'cap', name: 'Display capture', sub: 'optional, into A-D',
+    text: '<p>The composited picture, or 3D alone, can be written into one of A-D (mapped as LCDC): 128x128 up to 256x192, optionally blended with a picture already in VRAM. The basis of 3D on both screens, render to texture, multipass, and the existing echo.</p><p>Piece: 3D-15, 3D-16.</p>' },
+];
+let sel = 'geo';
+function drawPipe() {
+  const host = document.getElementById('pipeStages'); host.innerHTML = '';
+  STAGES.forEach((s, i) => {
+    const d = document.createElement('div'); d.className = 'stage' + (s.id === sel ? ' sel' : '');
+    d.innerHTML = '<b><i>' + (i + 1) + '</i>' + s.name + '</b><span>' + s.sub + '</span>';
+    d.onclick = () => { sel = s.id; drawPipe(); };
+    host.appendChild(d);
+  });
+  document.getElementById('pipeDetail').innerHTML = STAGES.find(s => s.id === sel).text;
+}
+drawPipe();
+
+// ---- vertex range ----
+function drawExt() {
+  const e = Math.max(0.001, parseFloat(document.getElementById('ext').value) || 0);
+  let k = 0; while (e / Math.pow(2, k) >= 8) k++;
+  const s = Math.pow(2, k);
+  const mm = v => v < 1 ? (v * 1000).toFixed(2) + ' mm' : v.toFixed(3) + ' m';
+  document.getElementById('extOut').innerHTML = k === 0
+    ? 'fits as it is: scale 1; step ' + mm(1 / 4096) + ' (VTX_16), ' + mm(1 / 64) + ' (VTX_10)'
+    : 'vertices / ' + s + ', matrix scale ' + s + ' (2<sup>' + k + '</sup>); step ' + mm(s / 4096) + ' (VTX_16), ' + mm(s / 64) + ' (VTX_10)';
+}
+document.getElementById('ext').oninput = drawExt; drawExt();
+
+// ---- recipes ----
+const KINDS = {
+  tex: 'Textures', texpal: 'Texture palettes', mbg: 'Main BG', mobj: 'Main sprites', sbg: 'Sub BG', sobj: 'Sub sprites',
+  ext: 'Extended palettes', cap: 'Capture (alternating)', idle: 'Unused',
+};
+const SIZES = { A: 128, B: 128, C: 128, D: 128, E: 64, F: 16, G: 16, H: 32, I: 16 };
+const R = [
+  { id: 'R0', name: '2D only (today)', fps: '60', screens: 'no 3D',
+    banks: { A: ['mobj', 'main sprites'], B: ['mbg', 'main BG'], C: ['sbg', 'sub BG'], D: ['sobj', 'sub sprites'],
+      E: ['idle', 'free (the echo lends it the main sprites)'], F: ['ext', 'main sprite ext. palettes'], G: ['ext', 'main BG ext. palettes'],
+      H: ['ext', 'sub BG ext. palettes'], I: ['ext', 'sub sprite ext. palettes'] },
+    gets: '-', keeps: 'everything, both screens', loses: '-', notes: 'The default. Every game today.' },
+  { id: 'R1', name: '3D one screen', rec: true, fps: '60', screens: '3D on the main engine\'s screen',
+    banks: { A: ['tex', 'texture slot 0'], B: ['mbg', 'main BG (as today)'], C: ['sbg', 'sub BG'], D: ['sobj', 'sub sprites'],
+      E: ['mobj', 'main sprites, 64 KB'], F: ['ext', 'main sprite ext. palettes'], G: ['texpal', 'texture palettes, slot 0'],
+      H: ['ext', 'sub BG ext. palettes'], I: ['ext', 'sub sprite ext. palettes'] },
+    gets: '128 KB textures, 16 KB palettes (8192 colours); no 4x4 compression',
+    keeps: '3D screen: BG 128 KB (Labels, Bitmap layers), sprites 64 KB with 8-bit palettes. Other screen: everything.',
+    loses: '3D screen: half the sprite memory; Image layers (no BG ext. palettes); Debug text and Labels compete for BG1 (BG0 is 3D); the echo.',
+    notes: 'Recommended first 3D recipe. Variant: F to palettes, G back to BG ext. palettes (keeps Image layers, loses 8-bit sprite palettes).' },
+  { id: 'R2', name: '3D one screen, big textures', fps: '60', screens: '3D on the main engine\'s screen',
+    banks: { A: ['tex', 'texture slot 0'], B: ['tex', 'texture slot 1'], C: ['sbg', 'sub BG'], D: ['sobj', 'sub sprites'],
+      E: ['mbg', 'main BG, 64 KB'], F: ['mobj', 'main sprites, 16 KB'], G: ['texpal', 'texture palettes, slot 0'],
+      H: ['ext', 'sub BG ext. palettes'], I: ['ext', 'sub sprite ext. palettes'] },
+    gets: '256 KB textures with 4x4 compression (texels in slot 0, index in slot 1), 16 KB palettes',
+    keeps: '3D screen: BG 64 KB (Labels and a 64 KB bitmap don\'t both fit), sprites 16 KB. Other screen: everything.',
+    loses: '3D screen: half the BG memory, seven eighths of the sprites, all extended palettes (no Image layers, 4-bit sprites only), the echo.',
+    notes: 'For texture-heavy one-screen 3D with a light HUD.' },
+  { id: 'R3', name: '3D one screen, all VRAM', fps: '60', screens: '3D on the main engine\'s screen; the other a small 2D panel',
+    banks: { A: ['tex', 'texture slot 0'], B: ['tex', 'texture slot 1'], C: ['tex', 'texture slot 2'], D: ['tex', 'texture slot 3'],
+      E: ['texpal', 'texture palettes, slots 0-3'], F: ['mbg', 'main BG, 16 KB'], G: ['mobj', 'main sprites, 16 KB'],
+      H: ['sbg', 'sub BG, 32 KB'], I: ['sobj', 'sub sprites, 16 KB'] },
+    gets: '512 KB textures (4x4 in slots 0 and 2, or slots 2-3 as the rear plane), 64 KB palettes',
+    keeps: '3D screen: 16 KB BG (debug text), 16 KB sprites. Other screen: 32 KB BG, 16 KB sprites.',
+    loses: 'Nearly all 2D: no labels on the 3D screen (their 32 KB doesn\'t fit), no extended palettes anywhere, the echo.',
+    notes: 'The most a single 3D screen can have. HUD through 3D quads (3D-8).' },
+  { id: 'R4', name: '3D + rear-plane bitmap', fps: '60', screens: '3D on the main engine\'s screen',
+    banks: { A: ['tex', 'texture slot 0'], B: ['mbg', 'main BG (as today)'], C: ['tex', 'slot 2: rear-plane colour'], D: ['tex', 'slot 3: rear-plane depth'],
+      E: ['mobj', 'main sprites, 64 KB'], F: ['ext', 'main sprite ext. palettes'], G: ['texpal', 'texture palettes, slot 0'],
+      H: ['sbg', 'sub BG, 32 KB'], I: ['sobj', 'sub sprites, 16 KB'] },
+    gets: 'R1\'s textures, plus a 256x256 picture behind the 3D with its own depth (and fog)',
+    keeps: '3D screen: as R1. Other screen: 32 KB BG, 16 KB sprites.',
+    loses: 'R1\'s losses, and the other screen\'s C and D (no extended palettes there).',
+    notes: 'Only for a backdrop that must have depth or fog. A plain backdrop is a 2D layer behind BG0 (clear alpha 0), free.' },
+  { id: 'R5', name: 'Dual 3D, other screen from capture', rec: true, fps: '30 each', screens: '3D on both, alternating',
+    banks: { A: ['tex', 'texture slot 0'], B: ['tex', 'texture slot 1'], C: ['cap', 'capture target / sub BG bitmap'], D: ['cap', 'sub sprite grid / capture target'],
+      E: ['mbg', 'main BG, 64 KB'], F: ['mobj', 'main sprites, 16 KB'], G: ['texpal', 'texture palettes, slot 0'],
+      H: ['idle', 'unused (C holds the sub BG\'s start)'], I: ['idle', 'unused'] },
+    gets: '256 KB textures (4x4 possible), 16 KB palettes, shared by both screens\' scenes',
+    keeps: 'Each screen\'s 2D drawn by the main engine on its own frame and captured with the 3D: BG 64 KB, sprites 16 KB, at 30 fps.',
+    loses: 'The sub engine\'s own 2D (it only shows the capture: C as a 16-bit BG bitmap, or D as 12 bitmap sprites of 64x64); extended palettes; the echo.',
+    notes: 'Nitro Engine\'s "dual 3D". Recommended dual recipe.' },
+  { id: 'R6', name: 'Dual 3D, both from capture', fps: '30 each', screens: '3D on both, alternating',
+    banks: { A: ['tex', 'texture slot 0'], B: ['tex', 'texture slot 1'], C: ['cap', 'capture target / shown'], D: ['cap', 'shown / capture target'],
+      E: ['texpal', 'texture palettes, slots 0-3'], F: ['idle', 'unused'], G: ['idle', 'unused'], H: ['idle', 'unused'], I: ['idle', 'unused'] },
+    gets: '256 KB textures, 64 KB palettes',
+    keeps: 'No 2D on either screen: the main engine shows a capture in display mode 2 (no layers), capturing 3D alone.',
+    loses: 'All 2D (HUD as 3D quads only).',
+    notes: 'Nitro Engine\'s "FB" mode. Both screens show captures, one frame later than R5. Kept only if 3D-15 finds a hardware reason.' },
+  { id: 'R7', name: 'Dual 3D by HBlank DMA', fps: '30 each', screens: '3D on both, alternating; neither live',
+    banks: { A: ['tex', 'texture slot 0'], B: ['tex', 'texture slot 1'], C: ['cap', 'capture target (+32 KB) / main BG bitmap'], D: ['cap', 'main BG bitmap / capture target'],
+      E: ['mobj', 'main sprites, 64 KB'], F: ['ext', 'main sprite ext. palettes'], G: ['texpal', 'texture palettes, slot 0'],
+      H: ['sbg', 'sub BG, 32 KB'], I: ['sbg', 'sub BG, 16 KB: holds the one-line buffer'] },
+    gets: '256 KB textures, 16 KB palettes',
+    keeps: 'Main screen: a 16-bit bitmap of the capture on BG2, other layers in the first 32 KB of C and D (copied into both), sprites 64 KB. Sub screen: its own BG layers in H + I (48 KB).',
+    loses: 'Sub sprites; extended palettes except main sprites\'; an HBlank DMA channel (the sub engine\'s line table, 1: no line effects there); the echo.',
+    notes: 'Nitro Engine\'s "DMA" mode: each HBlank copies one captured line into bank I, shown stretched. Keeps 2D on both engines.' },
+  { id: 'R8', name: 'Multipass', fps: '30', screens: 'one 3D screen, twice the polygons',
+    banks: { A: ['tex', 'texture slot 0'], B: ['mbg', 'main BG'], C: ['cap', 'first pass captured / shown'], D: ['cap', 'shown / first pass captured'],
+      E: ['mobj', 'main sprites, 64 KB'], F: ['ext', 'main sprite ext. palettes'], G: ['texpal', 'texture palettes, slot 0'],
+      H: ['sbg', 'sub BG, 32 KB'], I: ['sbg', 'sub BG, 16 KB'] },
+    gets: '4096 polygons a picture at 30 fps (one part drawn, captured, shown behind or beside the second part)',
+    keeps: '3D screen: as R1. Other screen: 48 KB BG, no sprites.',
+    loses: 'R1\'s losses; the other screen\'s sprites and extended palettes.',
+    notes: 'StarDust-DS\'s idea. The exact bank dance (one or two captures) is 3D-16\'s.' },
+];
+let cur = 'R1';
+function drawLegend() {
+  document.getElementById('legend').innerHTML = Object.entries(KINDS)
+    .map(([k, v]) => '<span><i style="background:var(--' + k + ')"></i>' + v + '</span>').join('');
+}
+function drawRecipes() {
+  const host = document.getElementById('recipeButtons'); host.innerHTML = '';
+  for (const r of R) {
+    const b = document.createElement('button'); b.className = r.id === cur ? 'on' : '';
+    b.textContent = r.id + ' ' + r.name + (r.rec ? ' ★' : '');
+    b.onclick = () => { cur = r.id; drawRecipes(); };
+    host.appendChild(b);
+  }
+  const r = R.find(x => x.id === cur);
+  const map = document.getElementById('bankMap'); map.innerHTML = '';
+  for (const n of 'ABCDEFGHI') {
+    const [kind, text] = r.banks[n];
+    const d = document.createElement('div'); d.className = 'bank' + (kind === 'idle' ? ' idle' : '');
+    d.style.background = 'var(--' + kind + ')';
+    d.innerHTML = '<span class="n">' + n + '</span><span class="k">' + SIZES[n] + ' KB</span>' + text;
+    map.appendChild(d);
+  }
+  document.getElementById('cost').innerHTML =
+    '<dt>Screens</dt><dd>' + r.screens + ' (' + r.fps + ' fps)</dd>' +
+    '<dt>3D gets</dt><dd>' + r.gets + '</dd>' +
+    '<dt>2D keeps</dt><dd>' + r.keeps + '</dd>' +
+    '<dt>2D loses</dt><dd>' + (r.loses === '-' ? '-' : '<span class="bad">' + r.loses + '</span>') + '</dd>' +
+    '<dt>Notes</dt><dd>' + r.notes + '</dd>';
+}
+function drawRecipeTable() {
+  const short = { tex: 'tex', texpal: 'tex pal', mbg: 'main BG', mobj: 'main spr', sbg: 'sub BG', sobj: 'sub spr', ext: 'ext pal', cap: 'capture', idle: '-' };
+  let h = '<tr><th>Recipe</th>' + [...'ABCDEFGHI'].map(n => '<th>' + n + '</th>').join('') + '<th>fps</th></tr>';
+  for (const r of R) {
+    h += '<tr><td>' + r.id + ' ' + r.name + '</td>' + [...'ABCDEFGHI'].map(n => '<td>' + short[r.banks[n][0]] + '</td>').join('') + '<td>' + r.fps + '</td></tr>';
+  }
+  document.getElementById('recipeTable').innerHTML = h;
+}
+drawLegend(); drawRecipes(); drawRecipeTable();
+
+// ---- capture timeline ----
+// Each recipe: per frame parity, which scene 3D draws, where it's captured, which LCD the main engine drives,
+// what the main engine shows (live 3D or a bank), what the sub engine shows (a bank).
+const DUAL = {
+  R5: { note: 'The main engine shows its 3D live; the sub engine shows the last capture: C as a BG bitmap, D as a grid of bitmap sprites (C can only be a sub BG, D only sub sprites, so the two alternate).',
+    even: { draws: 'T', capture: 'D', main: 'top', mainShows: 'live', subShows: 'C', how: 'C as sub BG bitmap' },
+    odd: { draws: 'B', capture: 'C', main: 'bottom', mainShows: 'live', subShows: 'D', how: 'D as sub sprite grid' } },
+  R6: { note: 'The main engine shows a bank in display mode 2 (the capture of two frames ago) while capturing 3D alone into the same bank: each line is read before it is overwritten.',
+    even: { draws: 'T', capture: 'D', main: 'top', mainShows: 'D', subShows: 'C', how: 'C as sub BG bitmap' },
+    odd: { draws: 'B', capture: 'C', main: 'bottom', mainShows: 'C', subShows: 'D', how: 'D as sub sprite grid' } },
+  R7: { note: 'Neither screen is live. The main engine shows the other bank as a BG bitmap; the sub engine shows the bank being captured into, a line at a time: each HBlank a DMA copies the line (still the old picture) into bank I.',
+    even: { draws: 'T', capture: 'C', main: 'bottom', mainShows: 'D', subShows: 'C', how: 'C line by line via I' },
+    odd: { draws: 'B', capture: 'D', main: 'top', mainShows: 'C', subShows: 'D', how: 'D line by line via I' } },
+};
+let dualCur = 'R5', frame = 2;
+const FRAMES = 8;
+function simulate(rec) {
+  const bank = { C: null, D: null };
+  const rows = [];
+  for (let n = 0; n < FRAMES; n++) {
+    const s = n % 2 ? rec.odd : rec.even;
+    const drawn = s.draws + n;
+    const mainPic = s.mainShows === 'live' ? drawn : bank[s.mainShows];
+    const subPic = bank[s.subShows];
+    const top = s.main === 'top' ? mainPic : subPic;
+    const bottom = s.main === 'top' ? subPic : mainPic;
+    rows.push({ n, drawn, s, top, bottom, mainPic, subPic });
+    bank[s.capture] = drawn; // written during the frame, behind the lines already read
+  }
+  return rows;
+}
+function pic(p) { return p ? '<span class="scr ' + p[0] + '">' + p[0] + '<sub>' + p.slice(1) + '</sub></span>' : '<span class="scr none">blank</span>'; }
+function drawDual() {
+  const host = document.getElementById('dualRecipes'); host.innerHTML = '';
+  for (const id of Object.keys(DUAL)) {
+    const b = document.createElement('button'); b.className = id === dualCur ? 'on' : '';
+    b.textContent = id + ' ' + R.find(r => r.id === id).name;
+    b.onclick = () => { dualCur = id; drawDual(); };
+    host.appendChild(b);
+  }
+  const rec = DUAL[dualCur];
+  document.getElementById('dualNote').textContent = rec.note;
+  const rows = simulate(rec);
+  let h = '<tr><th>Frame</th><th>3D draws</th><th>Captured into</th><th>Main engine on</th><th>Main shows</th><th>Sub shows</th><th>Top screen</th><th>Bottom screen</th></tr>';
+  for (const r of rows) {
+    h += '<tr class="' + (r.n === frame ? 'hi' : '') + '"><td>' + r.n + '</td><td>' + pic(r.drawn) + '</td><td>' + r.s.capture + '</td><td>' + r.s.main +
+      '</td><td>' + (r.s.mainShows === 'live' ? 'live 3D' : 'bank ' + r.s.mainShows) + '</td><td>' + r.s.how +
+      '</td><td>' + pic(r.top) + '</td><td>' + pic(r.bottom) + '</td></tr>';
+  }
+  document.getElementById('timeline').innerHTML = h;
+}
+document.getElementById('stepBack').onclick = () => { frame = (frame + FRAMES - 1) % FRAMES; drawDual(); };
+document.getElementById('stepFwd').onclick = () => { frame = (frame + 1) % FRAMES; drawDual(); };
+drawDual();
+
+// ---- glossary: rendered from this list, and every term's first use per section underlined with its meaning ----
+const GLOSSARY = [
+  // the DS
+  ['vram', 'VRAM', ['VRAM', 'video memory'], 'Video memory: the RAM the 2D and 3D engines read pictures, tiles and textures from. 656 KB on the DS, in nine banks.'],
+  ['bank', 'Bank (A-I)', ['banks', 'bank'], 'One of the nine blocks of VRAM, A to I (16 to 128 KB). A register switches each bank to one use at a time: main BG, sprites, textures, palettes, the CPU (LCDC) ...'],
+  ['engine', 'Main / sub engine', ['main engine', 'sub engine', 'main 2D engine'], 'The DS\'s two 2D graphics engines, one per screen. Only the main one has 3D. Which physical screen (top or bottom) each drives is one register bit.'],
+  ['bg', 'BG, BG0-BG3', ['BG0', 'BG1', 'BG2', 'BG3', 'BG', 'background layer'], 'Background layer: each 2D engine builds its screen from four layers, BG0 to BG3, each made of tiles or a bitmap. With 3D on, BG0 shows the 3D picture.'],
+  ['sprite', 'Sprite (OBJ)', ['sprites', 'sprite'], 'A small movable picture drawn over or between the layers; up to 128 per engine, listed in OAM. Sprite graphics need their own VRAM bank.'],
+  ['oam', 'OAM', ['OAM'], 'Object Attribute Memory: the table of 128 entries saying where each sprite is, its size and which graphics it uses.'],
+  ['palette', 'Palette', ['palettes', 'palette'], 'A table of colours. A palettised image stores, per pixel, a small index into the table instead of the colour itself: 4 or 8 bits instead of 16.'],
+  ['extpal', 'Extended palettes', ['extended palettes', 'ext. palettes', 'ext palettes', 'ext pal'], 'Extra 256-colour palettes (16 each for BGs and sprites, per engine) that 8-bit tiles and sprites pick from. They must live in banks E-I, which is why those banks are contested.'],
+  ['bitmap', 'Bitmap', ['bitmaps', 'bitmap'], 'An image stored pixel by pixel, rather than built from reused 8x8 tiles.'],
+  ['direct', '16-bit colour', ['16-bit', 'direct colour'], 'Each pixel stores its own colour (5 bits each of red, green, blue, and one bit of alpha): no palette, but twice the memory of 8-bit pixels.'],
+  ['scanline', 'Scanline', ['scanlines', 'scanline'], 'One horizontal line of the screen. The display draws 192 lines a frame, top to bottom, 60 times a second.'],
+  ['hblank', 'HBlank', ['HBlank'], 'The short pause after each scanline before the next. Per-line effects change registers here.'],
+  ['vblank', 'VBlank', ['VBlank'], 'The pause after the last line (about 1.1 ms of a 16.7 ms frame) when nothing is being displayed: the safe time to change VRAM and swap the 3D lists.'],
+  ['dma', 'DMA', ['DMA'], 'Direct Memory Access: a hardware copier. The CPU gives it a source, a destination, a size and a trigger (now, every HBlank, every VBlank, or whenever the geometry FIFO has room), and it copies without the CPU. The ARM9 has four channels, 0-3, all in use by duality today.'],
+  ['fifo', 'FIFO', ['FIFO'], 'First In, First Out: a queue; what goes in first comes out first. The geometry engine reads its commands from a 256-entry FIFO.'],
+  ['lcdc', 'LCDC (mode)', ['LCDC'], 'A bank mapped so the CPU (and display capture) can read and write it directly. While in LCDC mode, no engine shows it.'],
+  ['capture', 'Display capture', ['display capture', 'capture', 'captured', 'captures'], 'The hardware writing the main engine\'s finished picture (or the 3D picture alone) into a bank in LCDC mode, line by line as it is displayed: up to 256 x 192 at 16 bits a pixel.'],
+  ['dm2', 'Display mode 2', ['display mode 2'], 'The main engine showing a VRAM bank directly as a 256 x 192 16-bit picture, instead of its layers and sprites.'],
+  ['arm', 'ARM9 / ARM7', ['ARM7', 'ARM9'], 'The DS\'s two CPUs. Our game runs on the ARM9; the ARM7 handles sound, touch and Wi-Fi. Banks C and D can be lent to the ARM7.'],
+  ['fixed', 'Fixed point (4.12, 20.12)', ['fixed point', 'fixed-point', '4.12', '20.12', '4.6', '12.4', '1.9'], 'A fraction stored as an integer with an agreed binary point. "4.12" is 4 bits before the point (sign included) and 12 after: steps of 1/4096, range +-8. "20.12" is our fx12: range +-524288. The DS has no floating-point hardware.'],
+  ['fps', 'fps', ['fps'], 'Frames per second. The DS displays 60; dual-screen 3D gives each screen a new picture 30 times a second.'],
+  ['gbatek', 'GBATEK', ['GBATEK'], 'The standard reference document on GBA and DS hardware (registers, formats, timings), written by Martin Korth.'],
+  // 3D
+  ['vertex', 'Vertex', ['vertices', 'vertex'], 'A corner point of a polygon: a position, and optionally a colour, a normal and a texture coordinate.'],
+  ['polygon', 'Polygon', ['polygons', 'polygon'], 'A flat shape between vertices. The DS draws triangles and quads.'],
+  ['quad', 'Quad', ['quads', 'quad'], 'A polygon with four corners. The DS draws them directly and counts one as one polygon.'],
+  ['mesh', 'Mesh', ['meshes', 'mesh'], 'The polygons that make up an object, stored around the object\'s own origin.'],
+  ['matrix', 'Matrix', ['matrices', 'matrix'], 'A 4x4 table of numbers. Multiplying a point by it moves, turns, scales or projects the point; two matrices multiply into one that does both.'],
+  ['mstack', 'Matrix stack', ['matrix stacks', 'matrix stack'], 'Storage for matrices: push saves the current one, pop restores it. Used to draw a child relative to its parent and return to the parent\'s matrix.'],
+  ['projection', 'Projection', ['projection', 'projects'], 'The step from 3D to 2D screen positions. Perspective projection divides by the distance from the camera, so farther things look smaller.'],
+  ['clipping', 'Clipping', ['clipping', 'clipped'], 'Cutting polygons down to the part the camera sees: in front of the near limit, behind the far limit, within the screen\'s edges.'],
+  ['geo', 'Geometry engine', ['geometry engine'], 'The DS hardware that runs geometry commands: matrices, transforming vertices, lighting, clipping, and the box, position and vector tests.'],
+  ['ras', 'Rendering engine', ['rendering engine', 'rasterizer', 'rasterizing', 'rasterize'], 'The DS hardware that turns the polygon list into pixels, a scanline at a time (rasterizing: deciding which pixels each polygon covers and their colour).'],
+  ['framebuffer', 'Framebuffer', ['framebuffer'], 'A picture of the whole screen in memory, which a renderer draws into and the display then shows. The DS\'s 3D has none.'],
+  ['depth', 'Depth buffer (Z / W)', ['depth buffer', 'Z-buffer', 'W-buffer', 'Z or W', 'depth test'], 'One number per pixel saying how far away the thing drawn there is; a new pixel is drawn only if it is nearer (the depth test). Z and W are two measures of depth that spend their precision differently (W evenly over distance, Z more of it near the camera).'],
+  ['texture', 'Texture, texel', ['textures', 'texture', 'texels', 'texel'], 'An image glued onto polygons; a texel is one pixel of it. Each vertex\'s texture coordinate says which point of the image it gets.'],
+  ['tex4x4', '4x4 compressed texture', ['4x4 compression', '4x4 compressed', '4x4'], 'A texture format storing each 4 x 4 block of texels as 2 bits a texel plus one index per block into the palette: the smallest format, but it needs two texture slots.'],
+  ['normal', 'Normal', ['normals', 'normal'], 'The direction a surface faces, given per vertex. Lighting uses the angle between it and the light.'],
+  ['dlight', 'Directional light', ['directional lights', 'directional light', 'directional'], 'Light arriving from one direction everywhere, like the sun; it has no position. The DS has four.'],
+  ['alpha', 'Alpha, translucency', ['translucency', 'translucent', 'alpha'], 'How opaque something is. A translucent polygon blends with what is behind it; DS polygons have alpha 0-31.'],
+  ['alphatest', 'Alpha test', ['alpha test'], 'Pixels below an alpha threshold are not drawn at all: hard cut-outs such as leaves or fences.'],
+  ['toon', 'Toon / highlight shading', ['toon', 'highlight'], 'Lighting brightness looked up in a 32-colour table: flat cartoon-like bands (toon), or the table\'s colour added for shiny spots (highlight).'],
+  ['polyid', 'Polygon ID', ['polygon ID'], 'A 6-bit number per polygon, used by edge marking, shadow volumes and some translucency rules.'],
+  ['edge', 'Edge marking', ['edge marking', 'edge colours', 'edges'], 'Outlines drawn where polygons with different polygon IDs meet; 8 colours.'],
+  ['fog', 'Fog', ['fog'], 'Pixels blended toward a fog colour by their depth, through a 32-step table.'],
+  ['aa', 'Antialiasing (AA)', ['antialiasing', 'antialias', 'AA'], 'Softening polygons\' jagged edges by blending edge pixels by how much of them the polygon covers.'],
+  ['rear', 'Rear plane', ['rear plane', 'rear-plane'], 'What is behind every polygon: a clear colour, or a 256 x 256 bitmap with its own depth (in texture slots 2 and 3).'],
+  ['clear', 'Clear colour', ['clear colour', 'clear alpha'], 'The colour (and alpha) of pixels no polygon covers. With alpha 0 the 2D layers behind BG0 show through.'],
+  ['shadow', 'Shadow volume', ['shadow volumes', 'shadow volume'], 'An invisible shape marking the region in shadow; polygons inside it are drawn darker.'],
+  ['boxtest', 'Box / position / vector test', ['box test', 'box-test', 'position test', 'vector test', 'tests'], 'Questions the geometry engine answers: is this box in view? where does this point land on the screen? Used for culling and picking.'],
+  ['culling', 'Culling', ['culling'], 'Not sending objects the camera can\'t see.'],
+  ['picking', 'Picking', ['picking'], 'Finding which object is under a point on the screen, e.g. the stylus.'],
+  ['dlist', 'Display list, command list', ['display lists', 'display list', 'command list', 'GeometryList'], 'A prepared sequence of geometry commands, sent to the FIFO in one DMA copy. A converted model is one.'],
+  ['slot', 'Texture slot', ['texture slot', 'slots', 'slot'], 'The 3D engine sees texture memory as four slots of 128 KB, 0-3; a recipe decides which bank is which slot. Texture palettes have their own slots in banks E-G.'],
+  ['swap', 'Swap buffers', ['SWAP_BUFFERS', 'swap buffers'], 'The command ending a frame\'s polygon list; at the next VBlank the rendering engine starts drawing it while the next list is built.'],
+  ['gltf', 'glTF', ['glTF'], 'A standard file format for 3D models and scenes; Blender exports it.'],
+  // ours
+  ['recipe', 'Recipe', ['recipes', 'recipe'], 'Our term: one whole-console assignment of the nine banks (which bank is textures, sprites, BG ...). The screen plan picks one.'],
+  ['plan', 'Screen plan', ['screen plan'], 'Our per-screen description of what each BG layer is for and where things go in VRAM (docs/screen-plan.html). 3D-1 adds the recipe to it.'],
+  ['multipass', 'Multipass', ['multipass'], 'Drawing one picture over two frames (draw part, capture it, draw the rest over it) to get twice the polygon limit at 30 fps.'],
+  ['echo', 'Echo', ['echo'], 'Our motion-blur effect on ScreenEnvironment: each frame captured and blended with the last. It borrows bank A.'],
+  ['linetable', 'Line table', ['line table', 'line tables'], 'Our per-scanline register values (line effects, iris, wipe), copied into the registers by DMA every HBlank.'],
+];
+
+(function renderGlossary() {
+  document.getElementById('glossaryList').innerHTML = GLOSSARY
+    .map(([id, name, , def]) => '<dt id="g-' + id + '">' + name + '</dt><dd>' + def + '</dd>').join('');
+})();
+
+const TERM_INDEX = [];
+for (const [id, , matches, def] of GLOSSARY) for (const m of matches) TERM_INDEX.push({ m, id, def });
+TERM_INDEX.sort((a, b) => b.m.length - a.m.length); // longest first: "display capture" before "capture"
+const TERM_RE = new RegExp('(?<![\\w-])(' + TERM_INDEX.map(t => t.m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![\\w-])', 'i');
+const SKIP = 'code, pre, a, button, h1, h2, h3, script, style, label, #glossary, .term, canvas, select, option, th';
+
+// Underline the first use of each glossary entry inside `root` (seen: entry ids already underlined there).
+function annotate(root, seen = new Set()) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: n => n.parentElement.closest(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (let node of nodes) {
+    let text = node.nodeValue, m, offset = 0;
+    const re = new RegExp(TERM_RE.source, 'gi');
+    const pieces = []; let last = 0;
+    while ((m = re.exec(text))) {
+      const t = TERM_INDEX.find(x => x.m.toLowerCase() === m[1].toLowerCase());
+      // short all-caps acronyms must match their case ("AA" not "aa", "BG" not "bg")
+      if (!t || seen.has(t.id) || (t.m.length <= 4 && t.m === t.m.toUpperCase() && m[1] !== t.m)) continue;
+      seen.add(t.id);
+      pieces.push(text.slice(last, m.index));
+      const a = document.createElement('a'); a.className = 'term'; a.href = '#g-' + t.id; a.title = t.def; a.textContent = m[1];
+      pieces.push(a); last = m.index + m[1].length;
+    }
+    if (!pieces.length) continue;
+    pieces.push(text.slice(last));
+    const frag = document.createDocumentFragment();
+    for (const p of pieces) frag.append(p);
+    node.replaceWith(frag);
+  }
+}
+
+// Static text: per h2 section, the first use of each term.
+(function annotateSections() {
+  const main = document.querySelector('main');
+  let section = null, seen = null;
+  for (const el of [...main.children]) {
+    if (el.tagName === 'H2') { seen = new Set(); continue; }
+    if (!seen) seen = new Set();
+    if (el.id === 'glossary' || el.matches('#pipeStages, #pipeDetail, #cost, #dualNote, #bankMap, #recipeButtons, #dualRecipes')) continue;
+    annotate(el, seen);
+  }
+})();
+// Text drawn by the scripts above is re-annotated whenever it is redrawn.
+const reannotate = id => annotate(document.getElementById(id));
+['pipeDetail', 'cost', 'dualNote'].forEach(reannotate);
+document.getElementById('pipeStages').addEventListener('click', () => reannotate('pipeDetail'));
+document.getElementById('recipeButtons').addEventListener('click', () => reannotate('cost'));
+document.getElementById('dualRecipes').addEventListener('click', () => reannotate('dualNote'));
+
+// ---- the demo renderer: two boxes at 256 x 192, flat shading, an optional depth buffer ----
+(function demo() {
+  const W = 256, H = 192;
+  const cv = document.getElementById('demo'), ctx = cv.getContext('2d');
+  const img = ctx.createImageData(W, H), depth = new Float32Array(W * H);
+  const $ = id => document.getElementById(id);
+  const CORNERS = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
+  const FACES = [[4,5,6,7],[1,0,3,2],[5,1,2,6],[0,4,7,3],[7,6,2,3],[0,1,5,4]]; // +z, -z, +x, -x, +y, -y
+  const box = (sx, sy, sz, ox, oy, oz, rgb) => ({ v: CORNERS.map(([x,y,z]) => [x*sx+ox, y*sy+oy, z*sz+oz]), rgb });
+  // the back faces of the first box come first in the list, so without the depth test they cover its front
+  const objects = [box(0.9, 0.9, 0.9, 0, 0, 0, [70, 160, 140]), box(1.7, 0.3, 0.45, 0.2, 0.15, 0.1, [220, 160, 60])];
+  const LIGHT = (() => { const l = [0.5, 0.8, 0.6], n = Math.hypot(...l); return l.map(c => c / n); })();
+
+  function draw() {
+    const a = $('dAngle').value * Math.PI / 180, tilt = 0.45, dist = $('dDist').value / 10;
+    const ca = Math.cos(a), sa = Math.sin(a), ct = Math.cos(tilt), st = Math.sin(tilt);
+    const turn = ([x, y, z]) => { const x1 = x*ca + z*sa, z1 = -x*sa + z*ca; return [x1, y*ct - z1*st, y*st + z1*ct]; };
+    const f = 1 / Math.tan(30 * Math.PI / 180); // 60 degree vertical field of view
+    const project = ([x, y, z]) => { const zc = z - dist; return [W/2 + x * f * (H/2) / -zc, H/2 - y * f * (H/2) / -zc, -zc]; };
+    img.data.fill(0); for (let i = 0; i < W * H; i++) { img.data[i*4+3] = 255; depth[i] = Infinity; }
+    const useDepth = $('dDepth').checked, light = $('dLight').checked;
+    const tris = [], pts = [], edges = [];
+    for (const o of objects) {
+      const world = o.v.map(turn), scr = world.map(project);
+      pts.push(...scr);
+      for (const fc of FACES) {
+        const [p0, p1, p2] = fc.map(i => world[i]);
+        const u = p1.map((c, k) => c - p0[k]), w = p2.map((c, k) => c - p0[k]);
+        const n = [u[1]*w[2]-u[2]*w[1], u[2]*w[0]-u[0]*w[2], u[0]*w[1]-u[1]*w[0]], len = Math.hypot(...n);
+        const lit = light ? 0.25 + 0.75 * Math.max(0, (n[0]*LIGHT[0] + n[1]*LIGHT[1] + n[2]*LIGHT[2]) / len) : 1;
+        const col = o.rgb.map(c => Math.round(c * lit));
+        const q = fc.map(i => scr[i]);
+        tris.push([q[0], q[1], q[2], col], [q[0], q[2], q[3], col]);
+        for (let k = 0; k < 4; k++) edges.push([q[k], q[(k + 1) % 4]]);
+      }
+    }
+    let written = 0, rejected = 0;
+    if ($('dFill').checked && !$('dPoints').checked) for (const [A, B, C, col] of tris) {
+      const area = (B[0]-A[0])*(C[1]-A[1]) - (B[1]-A[1])*(C[0]-A[0]);
+      if (!area) continue;
+      const x0 = Math.max(0, Math.floor(Math.min(A[0], B[0], C[0]))), x1 = Math.min(W-1, Math.ceil(Math.max(A[0], B[0], C[0])));
+      const y0 = Math.max(0, Math.floor(Math.min(A[1], B[1], C[1]))), y1 = Math.min(H-1, Math.ceil(Math.max(A[1], B[1], C[1])));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const px = x + 0.5, py = y + 0.5;
+        const w0 = ((B[0]-px)*(C[1]-py) - (B[1]-py)*(C[0]-px)) / area;
+        const w1 = ((C[0]-px)*(A[1]-py) - (C[1]-py)*(A[0]-px)) / area;
+        const w2 = 1 - w0 - w1;
+        if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+        const z = w0*A[2] + w1*B[2] + w2*C[2], i = y*W + x;
+        if (useDepth && z >= depth[i]) { rejected++; continue; }
+        depth[i] = z; written++;
+        img.data[i*4] = col[0]; img.data[i*4+1] = col[1]; img.data[i*4+2] = col[2];
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    if ($('dEdges').checked && !$('dPoints').checked) {
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.6; ctx.beginPath();
+      for (const [p, q] of edges) { ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
+      ctx.stroke();
+    }
+    if ($('dPoints').checked) { ctx.fillStyle = '#ffffff'; for (const p of pts) ctx.fillRect(p[0] - 1.5, p[1] - 1.5, 3, 3); }
+    $('dStats').textContent = $('dPoints').checked
+      ? pts.length + ' vertices, projected to the screen. Nothing joins them yet.'
+      : tris.length / 2 + ' quads (' + tris.length + ' triangles here); ' + written + ' pixel writes' +
+        (useDepth ? ', ' + rejected + ' pixels rejected by the depth test.' : ', every one kept: the last drawn wins.');
+  }
+  for (const id of ['dPoints', 'dEdges', 'dFill', 'dDepth', 'dLight', 'dAngle', 'dDist']) $(id).addEventListener('input', draw);
+  draw();
+})();
+
+document.getElementById('theme').onclick = () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = dark ? 'light' : 'dark';
+};
+</script>
+</body>
+</html>
