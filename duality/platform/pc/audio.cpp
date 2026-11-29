@@ -124,6 +124,46 @@ void mixChips(int8_t *out, int frames)
     }
 }
 
+// Recordings played back (platform::playSamples): 8-bit samples stepped at their rate x pitch
+// (nearest sample), at the level Maxmod mixes an effect of that volume (sample x volume / 2048:
+// its divisor, centred). Handles have bit 29 set (Maxmod's are 16-bit).
+constexpr int SAMPLE_HANDLE = 1 << 29;
+struct SamplePlay
+{
+    const int8_t *samples = nullptr;
+    int count = 0;
+    uint64_t position = 0, step = 0; // 32.32 fixed point, in samples
+    int volume = 0;
+    int handle = 0; // 0: free
+};
+SamplePlay samplePlays[4];
+int sampleSerial = 0;
+
+void mixSamples(int8_t *out, int frames)
+{
+    for (SamplePlay &p : samplePlays)
+    {
+        if (!p.handle)
+            continue;
+        for (int i = 0; i < frames; i++)
+        {
+            const uint64_t at = p.position >> 32;
+            if (at >= uint64_t(p.count))
+            {
+                p.handle = 0;
+                break;
+            }
+            const int add = p.samples[at] * p.volume / 2048;
+            for (int k = 0; k < 2; k++)
+            {
+                const int mixed = out[i * 2 + k] + add;
+                out[i * 2 + k] = int8_t(mixed < -128 ? -128 : mixed > 127 ? 127 : mixed);
+            }
+            p.position += p.step;
+        }
+    }
+}
+
 // SDL wants `additional` more bytes: Maxmod mixes them (8-bit stereo: 2 bytes a frame).
 void SDLCALL fill(void *, SDL_AudioStream *s, int additional, int)
 {
@@ -136,6 +176,7 @@ void SDLCALL fill(void *, SDL_AudioStream *s, int additional, int)
     if (pcmFill)
         mixPcm(mixBuffer.data(), frames);
     mixChips(mixBuffer.data(), frames);
+    mixSamples(mixBuffer.data(), frames);
     SDL_PutAudioStreamData(s, mixBuffer.data(), frames * 2);
     if (dump)
     {
@@ -218,8 +259,35 @@ int playEffect(int id, int volume, int rate, bool interruptible)
     return handle;
 }
 
+int playSamples(const int8_t *samples, int count, int sampleRate, int volume, int rate)
+{
+    if (!stream || count <= 0)
+        return 0;
+    AudioStreamLock lock;
+    sampleSerial = (sampleSerial + 1) & 0xFFFFF;
+    const int slot = sampleSerial & 3; // the oldest of the four
+    SamplePlay &p = samplePlays[slot];
+    p.samples = samples;
+    p.count = count;
+    p.position = 0;
+    p.step = (uint64_t(sampleRate) * uint64_t(rate) << 22) / RATE; // (rate / 1024) << 32
+    p.volume = volume;
+    p.handle = SAMPLE_HANDLE | (sampleSerial << 2) | slot;
+    return p.handle;
+}
+
 void stopEffect(int handle)
 {
+    if (handle & SAMPLE_HANDLE)
+    {
+        if (!stream)
+            return;
+        AudioStreamLock lock;
+        SamplePlay &p = samplePlays[handle & 3];
+        if (p.handle == handle)
+            p.handle = 0;
+        return;
+    }
     effectLog_.stop(handle);
     if (!stream)
         return;

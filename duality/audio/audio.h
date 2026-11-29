@@ -42,6 +42,7 @@
 #pragma once
 
 #include "duality/audio/chip_sound.h"
+#include "duality/audio/recording.h"
 #include "duality/core/math/fixed.h"
 
 #include <cstdint>
@@ -113,6 +114,17 @@ void playJingle(const SoundEntry &jingle);
 void stopJingle();
 const SoundEntry *jingle();      // the jingle playing; nullptr if none
 const SoundEntry *jingleEnded(); // one that played to its end since the last call; else nullptr
+
+// --- Recordings (audio/recording.h) ---
+// Records the microphone into `into` from now (over what it held) until it's full or
+// stopRecording(); one at a time (a second start replaces the first).
+void startRecording(Recording &into);
+void stopRecording();
+const Recording *recording(); // the one recording now; nullptr if none
+// Plays a recording as an effect (volume and pitch as play's); a handle for stopEffect, 0 if
+// there's nothing recorded. It must not be recorded over while it plays.
+int playRecording(const Recording &r, fx12 volume = 1, fx12 pitch = 1);
+int recordingFrames(const Recording &r, fx12 pitch = 1); // how long it plays at that pitch
 
 // Called by the engine: init() once after platform::init(), update() once per frame.
 void init();

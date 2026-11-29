@@ -10,6 +10,7 @@
 #include "duality/core/assert.h"
 
 #include <maxmod9.h>
+#include <nds/arm9/cache.h>
 #include <nds/arm9/sound.h>
 
 namespace {
@@ -93,6 +94,35 @@ int playEffect(int id, int volume, int rate, bool interruptible)
 }
 
 void stopEffect(int handle) { mmEffectCancel(mm_sfxhand(handle)); }
+
+// A recording: Maxmod plays samples from outside the soundbank given their description, which
+// must stay valid while they play (one per playing recording: a few slots, reused in turn).
+namespace {
+mm_ds_sample recordingSamples[4];
+int nextRecordingSample = 0;
+} // namespace
+
+int playSamples(const int8_t *samples, int count, int sampleRate, int volume, int rate)
+{
+    if (count < 4)
+        return 0;
+    mm_ds_sample &s = recordingSamples[nextRecordingSample];
+    nextRecordingSample = (nextRecordingSample + 1) % 4;
+    s.loop_start = 0;
+    s.length = mm_word(count / 4); // in words: 4 samples of 8 bits
+    s.format = 0;                  // 8-bit PCM
+    s.repeat_mode = 2;             // one shot
+    s.base_rate = mm_hword(sampleRate * 1024 / 32768);
+    s.data = reinterpret_cast<mm_addr>(const_cast<int8_t *>(samples));
+    DC_FlushRange(samples, uint32_t(count)); // the ARM7 reads main RAM, not the ARM9's cache
+    mm_sound_effect sound{};
+    sound.rate = mm_hword(rate);
+    sound.handle = 0;
+    sound.volume = mm_byte(volume);
+    sound.panning = 128;
+    sound.sample = &s;
+    return mmEffectEx(&sound);
+}
 
 void startMusic(int id, bool loop)
 {

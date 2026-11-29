@@ -171,6 +171,30 @@ void setChipChannel(int channel, int rate, int volume, int duty)
                                               std::to_string(volume) + " " + std::to_string(duty));
 }
 void stopChipChannel(int channel) { host_platform::counters().audio.push_back("chip stop " + std::to_string(channel)); }
+void setMicActive(bool on) { host_platform::counters().micActive = on; }
+void recordMic(int8_t *to, int capacity)
+{
+    host_platform::Counters &c = host_platform::counters();
+    c.recordTo = to;
+    if (to)
+    {
+        c.recordCapacity = capacity;
+        c.recorded = 0;
+    }
+}
+int micRecorded() { return host_platform::counters().recorded; }
+int playSamples(const int8_t *, int count, int sampleRate, int volume, int rate)
+{
+    host_platform::counters().audio.push_back("samples " + std::to_string(count) + " " + std::to_string(sampleRate) + " " +
+                                              std::to_string(volume) + " " + std::to_string(rate));
+    return 200;
+}
+int batteryLevel()
+{
+    host_platform::counters().batteryReads++;
+    return host_platform::counters().battery;
+}
+int setBacklight(int level) { return host_platform::counters().backlight = level; }
 bool musicPlaying() { return host_platform::counters().musicPlaying; }
 void startJingle(int id) { host_platform::counters().audio.push_back("jingle " + std::to_string(id)); }
 void stopJingle() { host_platform::counters().audio.push_back("stop jingle"); }

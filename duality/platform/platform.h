@@ -114,6 +114,27 @@ void startChipChannel(int channel, bool noise, int rate, int volume, int duty);
 void setChipChannel(int channel, int rate, int volume, int duty);
 void stopChipChannel(int channel);
 
+// The microphone (DS and DSi; PC host: the default recording device): 8-bit signed samples at
+// MIC_RATE, sampled only while on (it costs the ARM7 a timer interrupt per sample). While on,
+// pollInput fills RawInput::micLevel. recordMic: the samples heard from now on also go to `to`,
+// up to `capacity`, until recordMic(nullptr, 0); micRecorded() is how many so far (written from
+// an interrupt on the DS: read it, don't cache it).
+constexpr int MIC_RATE = 16384;
+void setMicActive(bool on);
+void recordMic(int8_t *to, int capacity);
+int micRecorded();
+// 8-bit signed samples played as an effect (a recording): `count` samples (the DS plays whole
+// words: a multiple of 4), made at `sampleRate`, volume 0-255, rate 1024 = as made (6.10, as
+// playEffect). The samples must stay put while it plays. A handle for stopEffect.
+int playSamples(const int8_t *samples, int count, int sampleRate, int volume, int rate);
+
+// The battery: bits 0-3 the level, 0-15 (DSi: measured; DS: 15 high or 3 low), bit 7 set while
+// the charger is in. A round trip to the ARM7 on the DS (os::battery asks at most once a second).
+int batteryLevel();
+// The screens' backlight, 0 (off) to 5 (brightest); the console applies the nearest it has
+// (DSi: 1-5; DS Lite: 2-5; DS: on or off) and this returns that. On a DSi it stays after power off.
+int setBacklight(int level);
+
 // Files in the ROM (NitroFS: read on demand, never loaded whole; docs/streaming.html). The
 // build packs build/nitrofs/ into the ROM; the PC host reads that folder (from the game's
 // folder). `path` is relative to it ("sounds/theme.dls"). Read-only. A few files may be

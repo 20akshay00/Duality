@@ -16,6 +16,8 @@ TEST(input_map_becomes_registrations)
     CHECK(cpp.find("dlAction0{\"jump\", uint32_t(input::Button::A) | uint32_t(input::Button::Up)}") !=
           std::string::npos);
     CHECK(cpp.find("dlAction1{\"ui_accept\", uint32_t(input::Button::Start)}") != std::string::npos);
+    CHECK(convertInputMap("input.json", "{ \"blow\": [\"Mic\", \"X\"] }", cpp, errors)); // the microphone
+    CHECK(cpp.find("uint32_t(input::Button::Mic) | uint32_t(input::Button::X)") != std::string::npos);
 }
 
 TEST(input_map_reports_every_mistake)

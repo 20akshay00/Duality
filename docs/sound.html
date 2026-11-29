@@ -97,6 +97,7 @@ and jingles by Kenney (kenney.nl), music by sauer2 (OpenGameArt).</div>
   <a href="#pc">9. The PC host</a>
   <a href="#decisions">10. Decisions, steps and later</a>
   <a href="#chip">11. Chip sounds</a>
+  <a href="#mic">12. The microphone</a>
 </nav>
 
 <h2 id="needs">1. What a game needs</h2>
@@ -346,6 +347,27 @@ editor's buttons do the same). The plot shows each frame's pitch (line) and volu
 <tr><td>File</td><td class="rec"><code>NAME.sfx.json</code> under <code>sounds/</code>, human units</td><td>Diffable, editable by hand; a sound is named like any other</td></tr>
 <tr><td>Editor</td><td class="rec">Presets at random, Mutate, a slider per number; plays each change</td><td>sfxr's way: start from a kind, then adjust by ear</td></tr>
 </table>
+<h2 id="mic">12. The microphone</h2>
+<p>The DS (and the DSi) has a microphone between the screens. Only the ARM7 can read it: libnds's
+<code>soundMicRecord</code> makes it sample on a timer of its own (16,384 times a second here), into a buffer in main
+RAM in two halves, and tells the ARM9 each time a half is full (every 15.6 ms, about a frame). duality uses what it
+hears in two ways:</p>
+<table class="facts">
+<tr><td>How loud: input</td><td><code>input::micLevel()</code>, 0&ndash;1, and a <code>Mic</code> button held above a threshold,
+usable in actions: <code>{ "blow": ["Mic", "X"] }</code>, so a player without a microphone can press X</td></tr>
+<tr><td>What it heard: audio</td><td><code>audio::startRecording(clip)</code> into a buffer the game owns
+(<code>RecordingBuffer</code>, 16 KB a second), <code>audio::playRecording(clip, volume, pitch)</code> as an effect</td></tr>
+<tr><td>Powered</td><td>Only while used: an action with Mic, or the level asked for in the last frame or two, or a recording</td></tr>
+<tr><td>PC host</td><td>The computer's default recording device; M held over the window is a blow; the resource monitor's
+Console tab shows the level and has a Blow button</td></tr>
+</table>
+<p>The level is the mean distance of the samples from their own mean, doubled: the converter's offset doesn't count, a
+blow (noise that saturates the microphone) is near 1, speech 0.2&ndash;0.6, a quiet room below 0.05. The <code>Mic</code>
+button is held from the threshold (0.5) until the level falls below three quarters of it, so it doesn't flicker at
+the edge.</p>
+<h3>Try it with your computer's microphone</h3>
+<div class="btns"><button id="micStart">&#9654; listen</button><span class="small" id="micNote">The same measure, in this page (nothing is sent anywhere).</span></div>
+<canvas id="micPlot" height="90" style="width:100%;height:90px"></canvas>
 </main>
 
 <script>
@@ -547,6 +569,35 @@ function chipPlot(c) {
   }
   chipPlot(chipFrames(CHIP_KINDS["Pickup"](a => a)));
 })();
+// --- The microphone (section 12): the engine's level (core/input/mic_level.cpp) on the browser's microphone ---
+document.getElementById("micStart").onclick = async () => {
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { document.getElementById("micNote").textContent = "No microphone: " + e.message; return; }
+  const ac = ctx(), src = ac.createMediaStreamSource(stream), an = ac.createAnalyser();
+  an.fftSize = 512; src.connect(an);
+  const buf = new Float32Array(an.fftSize), hist = [];
+  let held = false;
+  const cv = document.getElementById("micPlot"), g = cv.getContext("2d");
+  (function frame() {
+    an.getFloatTimeDomainData(buf);
+    // As the DS: 8-bit samples, the mean |s - mean|, doubled, 0-1.
+    let sum = 0; const s = buf.map(v => Math.round(Math.max(-1, Math.min(1, v)) * 127));
+    for (const v of s) sum += v;
+    const mean = Math.trunc(sum / s.length); let dev = 0;
+    for (const v of s) dev += Math.abs(v - mean);
+    const level = Math.min(4096, Math.trunc(dev * 64 / s.length)) / 4096;
+    held = level >= (held ? 0.375 : 0.5) && level > 0;
+    hist.push([level, held]); if (hist.length > 240) hist.shift();
+    cv.width = cv.clientWidth * devicePixelRatio; cv.height = 90 * devicePixelRatio;
+    const W = cv.width, H = cv.height, css = getComputedStyle(document.documentElement), bw = W / 240;
+    g.clearRect(0, 0, W, H);
+    hist.forEach(([l, h], i) => { g.fillStyle = css.getPropertyValue(h ? "--accent" : "--free"); g.fillRect(i * bw, H - l * H, Math.max(1, bw - 0.5), l * H); });
+    g.strokeStyle = css.getPropertyValue("--warn"); g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
+    document.getElementById("micNote").textContent = "level " + level.toFixed(2) + (held ? ": Mic held" : "") + " (the red line is the threshold; blow, or speak)";
+    requestAnimationFrame(frame);
+  })();
+};
 </script>
 </body>
 </html>

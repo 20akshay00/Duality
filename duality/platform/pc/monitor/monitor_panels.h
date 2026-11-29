@@ -7,6 +7,7 @@
 //   Graphics memory  each screen's three VRAM pools as maps of blocks, and its palette slots
 //   Memory           scene memory, pools, node types; signal and tween pools
 //   Sound            the music, the jingle, the effects playing
+//   Console          the microphone (level, a Blow button), the battery (a level to try), the backlight
 //   Time             PC microseconds per stage of the frame, over the last 4 seconds
 //
 // Names are plain words; hovering one shows what it is (CounterInfo::help). Clicking a

@@ -2,6 +2,8 @@
 
 #include "duality/audio/audio.h"
 #include "duality/core/color.h"
+#include "duality/core/input/input.h"
+#include "duality/platform/pc/pc_console.h"
 #include "duality/nodes/object/registry.h"
 
 #include <algorithm>
@@ -22,10 +24,11 @@ enum Tab : int
     TabGraphics,
     TabMemory,
     TabSound,
+    TabConsole,
     TabTime,
     TAB_COUNT
 };
-const char *const TAB_NAMES[TAB_COUNT] = {"Overview", "Sprites", "Graphics memory", "Memory", "Sound", "Time"};
+const char *const TAB_NAMES[TAB_COUNT] = {"Overview", "Sprites", "Graphics memory", "Memory", "Sound", "Console", "Time"};
 
 // A tab to bring to the front at the next draw (a link in the Overview), or -1.
 int tabToOpen = -1;
@@ -754,6 +757,56 @@ void sound(const MonitorPanelInput &in)
     }
 }
 
+// --- Console -------------------------------------------------------------------------------
+
+void console(const MonitorPanelInput &in)
+{
+    note("The console's own hardware as the PC host stands it in: the microphone, the battery, the backlight.");
+    PcConsole &c = pcConsole();
+
+    heading(in, "Microphone");
+    if (!c.micActive)
+        note("Off: the game doesn't use it (no action has Mic; no micLevel() or recording).");
+    else
+    {
+        note(c.micOpen ? "The computer's default recording device. M over the game's window, or Blow here, is a blow."
+                       : "No recording device: the level stays 0. M over the game's window, or Blow here, is a blow.");
+        char text[64];
+        std::snprintf(text, sizeof text, "level %.2f, threshold %.2f%s", c.micLevel / 4096.0,
+                      input::micThreshold().raw() / 4096.0, c.micLevel >= input::micThreshold().raw() ? ": Mic held" : "");
+        monoText(in, text);
+        meter(c.micLevel, input::micThreshold().raw(), 4096, ImGui::GetFontSize() * 14);
+        ImGui::Button("Blow (hold)");
+        c.blowFromMonitor = ImGui::IsItemActive();
+    }
+    if (const Recording *r = audio::recording())
+    {
+        char text[64];
+        std::snprintf(text, sizeof text, "recording: %.2f of %.2f s", r->length() / double(platform::MIC_RATE),
+                      r->capacity() / double(platform::MIC_RATE));
+        monoText(in, text);
+    }
+
+    heading(in, "Battery");
+    bool chosen = c.batteryOverride >= 0;
+    if (ImGui::Checkbox("Choose the level (else the computer's)", &chosen))
+        c.batteryOverride = chosen ? 15 : -1;
+    if (chosen)
+    {
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 10);
+        ImGui::SliderInt("level (0-15; 3 or less is low)", &c.batteryOverride, 0, 15);
+        ImGui::Checkbox("charging", &c.chargingOverride);
+    }
+    note("os::battery() asks at most once a second: a change shows within a second. A DS knows only high (15) or "
+         "low (3); a DSi measures 0-15.");
+
+    heading(in, "Backlight");
+    char light[48];
+    std::snprintf(light, sizeof light, "level %d of 5%s", c.backlight, c.backlight == 0 ? " (off)" : "");
+    monoText(in, light);
+    note("As os::setBacklight left it; the window dims to match.");
+}
+
 // --- Time ----------------------------------------------------------------------------------
 
 void timing(const MonitorPanelInput &in)
@@ -848,6 +901,7 @@ bool draw(const MonitorPanelInput &in, MonitorSelection &selection)
             case TabGraphics: graphics(in, selection); break;
             case TabMemory: memory(in); break;
             case TabSound: sound(in); break;
+            case TabConsole: console(in); break;
             case TabTime: timing(in); break;
             case TAB_COUNT: break;
             }

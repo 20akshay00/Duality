@@ -591,8 +591,11 @@ void init()
 
 const ScreenLayout &screenLayout() { return LAYOUT; }
 
+int micLevelNow(); // microphone.cpp
+
 void pollInput(input::RawInput &raw)
 {
+    raw.micLevel = micLevelNow();
     scanKeys();
     uint32_t keys = keysHeld();
 

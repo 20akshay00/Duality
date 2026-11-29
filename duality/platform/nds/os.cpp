@@ -56,4 +56,8 @@ void sleepUntilLidOpens()
     } while (keysHeld() & KEY_LID);
 }
 
+int batteryLevel() { return int(getBatteryLevel()); }
+
+int setBacklight(int level) { return int(systemSetBacklightLevel(u32(level < 0 ? 0 : level > 5 ? 5 : level))); }
+
 } // namespace platform

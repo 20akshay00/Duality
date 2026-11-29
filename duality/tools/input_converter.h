@@ -5,7 +5,7 @@
 //     { "jump": ["A", "Up"], "ui_accept": ["A"] }
 //
 // Each key is an action (a new one, or a built-in one rebound); each value lists
-// DS buttons by name: A B X Y L R Start Select Up Down Left Right. The output
+// DS buttons by name: A B X Y L R Start Select Up Down Left Right Mic. The output
 // holds one input::ActionRegistration per action.
 
 #pragma once

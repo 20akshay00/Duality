@@ -4,7 +4,7 @@
   // they aren't. The murals (the front layer) show only in the fireflies' light: their light
   // sprites are drawn as the sprite window.
   "nodes": [
-    { "name": "Cave", "type": "Cave", "props": { "wanderer": "Wanderer" } },
+    { "name": "Cave", "type": "Cave", "props": { "wanderer": "Wanderer", "lantern": "Wanderer/Lantern" } },
     // The dark: both screens faded towards black; the lantern's window turns it off inside.
     { "name": "Dark", "type": "ScreenEnvironment", "parent": ".", "props": { "fade": -13 } },
     { "name": "Rock", "type": "Background2D", "parent": ".",

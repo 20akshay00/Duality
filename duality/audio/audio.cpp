@@ -68,6 +68,7 @@ JingleState jingle_;
 
 int sent_ = -1; // the music volume last given to the platform
 ChipChannels chips_;
+Recording *recording_ = nullptr; // being recorded into
 
 
 // What the platform's music volume should be: fade level x caller's volume x ducking.
@@ -166,6 +167,13 @@ void beginFadeOut(int frames)
 
 } // namespace
 
+// Recording's length is audio's to set.
+struct RecordingAccess
+{
+    static void setLength(Recording &r, int length) { r.length_ = length; }
+    static int8_t *buffer(Recording &r) { return r.buffer_; }
+};
+
 namespace audio {
 
 BankRegistration::BankRegistration(const SoundBankData &bank) { bank_ = &bank; }
@@ -199,6 +207,7 @@ void init()
     sent_ = -1;
     frame_ = 0;
     chips_ = ChipChannels{}; // (no channel plays before init: nothing to stop)
+    recording_ = nullptr;
     ready_ = bank_ && bank_->count > 0; // (a bank of streams or chip sounds only has no bytes: size 0)
     if (ready_)
         platform::initAudio(bank_->bytes, bank_->size);
@@ -251,6 +260,44 @@ void stopEffect(int handle)
         chips_.stop(handle);
     else
         platform::stopEffect(handle);
+}
+
+void startRecording(Recording &into)
+{
+    stopRecording();
+    RecordingAccess::setLength(into, 0);
+    recording_ = &into;
+    platform::setMicActive(true); // (the app keeps it on while recording_ is set)
+    platform::recordMic(RecordingAccess::buffer(into), into.capacity());
+}
+
+void stopRecording()
+{
+    if (!recording_)
+        return;
+    platform::recordMic(nullptr, 0);
+    RecordingAccess::setLength(*recording_, platform::micRecorded());
+    recording_ = nullptr;
+}
+
+const Recording *recording() { return recording_; }
+
+int playRecording(const Recording &r, fx12 volume, fx12 pitch)
+{
+    const int count = r.length() & ~3; // whole words
+    if (count == 0)
+        return 0;
+    if (!ready_) // a game without sounds of its own: start Maxmod for this
+    {
+        platform::initAudio(nullptr, 0);
+        ready_ = true;
+    }
+    return platform::playSamples(r.samples(), count, platform::MIC_RATE, effectVolume(volume), effectRate(pitch));
+}
+
+int recordingFrames(const Recording &r, fx12 pitch)
+{
+    return int((int64_t(r.frames()) * 1024 + effectRate(pitch) - 1) / effectRate(pitch));
 }
 
 void playMusic(const char *name, int fadeFrames, bool loop, fx12 volume)
@@ -351,6 +398,12 @@ void update()
     frame_++;
     music_stream::update(); // the stream's next blocks from the ROM
     chips_.update();
+    if (recording_) // how far it has got; full: it stops by itself
+    {
+        RecordingAccess::setLength(*recording_, platform::micRecorded());
+        if (recording_->length() >= recording_->capacity())
+            stopRecording();
+    }
 
     // A song that doesn't loop ends by itself.
     if (music_.current && !music_.loop && music_.phase != MusicFadePhase::FadeOut && frame_ - music_.startedAt >= GRACE_FRAMES &&

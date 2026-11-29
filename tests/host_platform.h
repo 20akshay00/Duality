@@ -45,6 +45,12 @@ struct Counters
     std::map<std::string, std::vector<uint8_t>> romFiles;
     int romFilesOpen = 0;
     uint32_t vblanks = 0; // vblankCount
+    bool micActive = false;    // setMicActive
+    int8_t *recordTo = nullptr; // recordMic
+    int recordCapacity = 0, recorded = 0;
+    int battery = 15;          // batteryLevel's answer
+    int batteryReads = 0;
+    int backlight = 5;
 };
 
 Counters &counters();

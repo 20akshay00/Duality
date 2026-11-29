@@ -16,7 +16,7 @@ struct ButtonName
 constexpr ButtonName BUTTONS[] = {
     {"A", "A"},         {"B", "B"},           {"X", "X"},   {"Y", "Y"},     {"L", "L"},
     {"R", "R"},         {"Start", "Start"},   {"Select", "Select"},         {"Up", "Up"},
-    {"Down", "Down"},   {"Left", "Left"},     {"Right", "Right"},
+    {"Down", "Down"},   {"Left", "Left"},     {"Right", "Right"},  {"Mic", "Mic"},
 };
 
 const char *cppButton(const std::string &name)

@@ -42,6 +42,25 @@ void setSleepOnLid(bool sleep) { sleepOnLid_ = sleep; }
 bool sleepOnLid() { return sleepOnLid_; }
 bool isDSi() { return settings_.dsi; }
 
+Battery battery()
+{
+    static Battery known;
+    static bool read = false;
+    static uint32_t readAt = 0;
+    const uint32_t now = platform::vblankCount();
+    if (!read || now - readAt >= 60)
+    {
+        const int bits = platform::batteryLevel();
+        known.level = bits & 15;
+        known.charging = bits & 0x80;
+        read = true;
+        readAt = now;
+    }
+    return known;
+}
+
+int setBacklight(int level) { return platform::setBacklight(level); }
+
 void init()
 {
     settings_ = Settings{};

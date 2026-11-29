@@ -39,7 +39,7 @@ const InputActionBinding *InputMapFile::find(const std::string &name) const
 const std::vector<std::string> &inputButtonNames()
 {
     static const std::vector<std::string> names{"A", "B", "X", "Y", "L", "R", "Start", "Select",
-                                                "Up", "Down", "Left", "Right"};
+                                                "Up", "Down", "Left", "Right", "Mic"};
     return names;
 }
 
@@ -104,7 +104,7 @@ bool readInputMapFile(const std::string &text, InputMapFile &out, std::vector<st
             if (b.is_string() && isButton(b.get<std::string>()))
                 action.buttons.push_back(b.get<std::string>());
             else
-                errors.push_back(name + ": unknown button " + b.dump() + " (A B X Y L R Start Select Up Down Left Right)");
+                errors.push_back(name + ": unknown button " + b.dump() + " (A B X Y L R Start Select Up Down Left Right Mic)");
         }
         out.actions.push_back(std::move(action));
     }

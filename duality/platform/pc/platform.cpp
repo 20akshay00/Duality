@@ -23,6 +23,7 @@
 #include "duality/core/assert.h"
 #include "duality/platform/pc/scene_files.h"
 #include "duality/platform/pc/display_emulator.h"
+#include "duality/platform/pc/pc_console.h"
 #include "duality/platform/pc/pc_audio.h"
 #include "duality/platform/pc/monitor/monitor_window.h"
 #include "duality/nodes/tree/scene_stage.h"
@@ -92,6 +93,11 @@ void drawWindow()
     HostState &h = host();
     SDL_SetRenderDrawColor(h.renderer, 24, 24, 28, 255); // the gap and any letterboxing
     SDL_RenderClear(h.renderer);
+    // The backlight (platform::setBacklight): 0 off, 1-5 dimmer to full.
+    static const uint8_t BACKLIGHT[6] = {0, 110, 150, 190, 225, 255};
+    const uint8_t light = BACKLIGHT[pcConsole().backlight];
+    for (SDL_Texture *t : h.screens)
+        SDL_SetTextureColorMod(t, light, light, light);
     const SDL_FRect top{0, 0, SCREEN_W, SCREEN_H}, bottom{0, SCREEN_H + GAP, SCREEN_W, SCREEN_H};
     // screens[0] is the main engine's picture: on the bottom after a swap (scene_stage.h).
     SDL_RenderTexture(h.renderer, h.screens[0], nullptr, h.mainOnBottom ? &bottom : &top);
@@ -404,6 +410,7 @@ void pollInput(input::RawInput &raw)
     // (not while typing or clicking in the monitor).
     const bool *keys = SDL_GetKeyboardState(nullptr);
     raw.buttons = 0;
+    raw.micLevel = pollMicrophone(SDL_GetKeyboardFocus() == h.window && keys[SDL_SCANCODE_M]); // M: a blow
     if (SDL_GetKeyboardFocus() == h.window)
         for (const KeyMap &k : KEYS)
             if (keys[k.key])
@@ -513,6 +520,26 @@ uint32_t presents = 0; // the PC host waits for each frame: one VBlank per prese
 } // namespace
 
 uint32_t vblankCount() { return presents; }
+
+int batteryLevel()
+{
+    const PcConsole &c = pcConsole();
+    if (c.batteryOverride >= 0)
+        return c.batteryOverride | (c.chargingOverride ? 0x80 : 0);
+    int percent = -1;
+    switch (SDL_GetPowerInfo(nullptr, &percent))
+    {
+    case SDL_POWERSTATE_ON_BATTERY: return percent >= 0 ? percent * 15 / 100 : 15;
+    case SDL_POWERSTATE_CHARGING: return (percent >= 0 ? percent * 15 / 100 : 15) | 0x80;
+    default: return 15 | 0x80; // no battery (a desktop), or charged: plugged in
+    }
+}
+
+int setBacklight(int level)
+{
+    pcConsole().backlight = level < 0 ? 0 : level > 5 ? 5 : level;
+    return pcConsole().backlight;
+}
 
 void present(const DisplayState &state)
 {

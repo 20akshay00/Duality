@@ -20,10 +20,22 @@
 //
 // and input::bind remaps one at run time (in RAM). Asking for an action nobody
 // defined panics with its name. Touch isn't an action: it stays a position.
+//
+// The microphone is a button too: Mic is held while it hears more than the threshold (a firm
+// blow, a shout), so an action can use it, and a player without one can press another button:
+//
+//     { "blow": ["Mic", "X"] }               // input.json
+//     if (input::held("blow")) ...
+//     fx12 strength = input::micLevel();      // how loud, 0-1, for "the harder, the faster"
+//
+// The microphone is powered only while a game uses it: an action that has Mic, or calls to
+// micLevel() or the Mic button's queries in the last frame or two (and while audio:: records). PC host: the default
+// recording device; holding M is a blow.
 
 #pragma once
 
 #include "duality/core/hash.h"
+#include "duality/core/math/fixed.h"
 
 #include <cstdint>
 #include <initializer_list>
@@ -36,6 +48,7 @@ enum class Button : uint32_t
     A = 1u << 0, B = 1u << 1, Select = 1u << 2, Start = 1u << 3,
     Right = 1u << 4, Left = 1u << 5, Up = 1u << 6, Down = 1u << 7,
     R = 1u << 8, L = 1u << 9, X = 1u << 10, Y = 1u << 11,
+    Mic = 1u << 16, // the microphone louder than the threshold (setMicThreshold); not a key
 };
 
 bool held(Button b);     // is down this frame
@@ -84,6 +97,13 @@ struct Touch
 
 const Touch &touch();
 
+// The microphone: how loud it is this frame, 0 (silence) to 1 (a firm blow; core/input/
+// mic_level.h); 0 while muted. The Mic button is held from the frame the level reaches the
+// threshold until it falls below three quarters of it (so it doesn't flicker at the edge).
+fx12 micLevel();
+void setMicThreshold(fx12 level); // default 0.5
+fx12 micThreshold();
+
 // The lid (not muted by transitions: it isn't a game input). The engine itself
 // reacts to it: onPaused() / onResumed() on every node, and sleep (platform/os.h).
 bool lidClosed();
@@ -99,6 +119,7 @@ struct RawInput
     bool touching = false;
     int touchX = 0, touchY = 0;
     bool lidClosed = false;
+    int micLevel = 0; // fx12 raw, 0-4096 (core/input/mic_level.h); 0 while the microphone is off
 };
 
 void update(const RawInput &raw); // called once per frame by the app loop
@@ -111,6 +132,10 @@ struct ActionRegistration
 };
 
 void resetActions(); // back to the built-in actions alone (tests)
+
+// Whether the game uses the microphone (the app powers it only then): an action has Mic, or
+// micLevel() or the Mic button was asked about this frame or the last.
+bool micWanted();
 
 // While muted, every query answers "nothing": no button held, pressed or released,
 // no touch (the position stays). The state is still tracked, so a key held through

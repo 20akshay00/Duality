@@ -80,6 +80,7 @@ void start()
     {
         StageClock clock(times);
         input::RawInput raw;
+        platform::setMicActive(input::micWanted() || audio::recording()); // only while it's used
         platform::pollInput(raw);
         input::update(raw);
         // Each pass runs over both screens' trees (scene_stage.h).

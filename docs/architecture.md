@@ -2199,6 +2199,43 @@ Furnace music, then peripherals.
 - Not yet: chip sounds in the resource monitor's Audio panel (the PC log records Maxmod effects only);
   undo for edits in the chip sound panel (the file is written directly); panning.
 
+## Phase 18: the microphone, the battery, the backlight (2026-11-29)
+
+The second sound step agreed after phase 16 became the peripherals (Furnace music deferred: see
+"TODO: not yet designed" below). Rumble left out (slot 2: DS and DS Lite only, few own one).
+
+- **Decided: the microphone is input and audio, not a `mic::` of its own.** How loud it is is a way of
+  acting, so it's input: `input::micLevel()` (fx12, 0-1) beside the stylus position, and a `Mic` button
+  (`input::Button::Mic`, bit 16, not a key) held from a threshold (`setMicThreshold`, default 0.5)
+  until below three quarters of it (no flicker at the edge). Actions use it like any button,
+  `{ "blow": ["Mic", "X"] }`, so a player without a microphone can press X (and the editor's input
+  map lists it). What it heard is sound, so recording is `audio::`: `startRecording(Recording &)`,
+  `stopRecording`, `playRecording` (an effect: volume, pitch, `stopEffect`). As Godot splits it.
+- **The level** (`core/input/mic_level.h`): the mean absolute deviation from the stretch's mean,
+  doubled (fx12): the converter's offset doesn't count; a blow (broadband noise, saturating) is near
+  1, speech 0.2-0.6, a quiet room below 0.05. Both platforms measure with it, so the threshold means
+  the same everywhere.
+- **Powered only while used** (`input::micWanted()`, the app calls `platform::setMicActive` each
+  frame): an action with Mic, or `micLevel()` / the Mic button asked about this frame or the last, or a
+  recording. Decided: per frame, not "once asked, forever": leaving the Lantern powers it down.
+- **The DS** (`platform/nds/microphone.cpp`): libnds's `soundMicRecord`, 8-bit at 16384 Hz into a
+  2 x 256-sample double buffer; the ARM7 samples on its timer 1 (beside Maxmod) and the FIFO calls
+  back each half (every 15.6 ms): the half is cache-invalidated (the ARM7 writes behind the ARM9's
+  data cache), measured, and copied on to a recording. libnds flips the top bit: samples are signed.
+- **Recordings** (`audio/recording.h`): the game owns the buffer (`RecordingBuffer<SAMPLES>`, 16 KB
+  a second), so RAM goes to recording only in a game that records. Playback: Maxmod plays samples from
+  outside the soundbank (`mm_sound_effect::sample`, an `mm_ds_sample` per playing recording,
+  `DC_FlushRange` first); a game without sounds starts Maxmod for it. The PC host mixes them itself.
+- **Battery and backlight** (`platform/os.h`): `os::battery()` (level 0-15, `charging`, `low()`),
+  asked of the ARM7 at most once a second (`getBatteryLevel` is a FIFO round trip); `os::setBacklight`
+  (0-5; `systemSetBacklightLevel` maps it per model; a DSi keeps it after power off: said in the docs).
+- **The PC host**: SDL3's default recording device (`platform/pc/microphone.cpp`), M held over the
+  game's window is a blow; the computer's battery (`SDL_GetPowerInfo`); the backlight dims the window.
+  The resource monitor's new Console tab: the level against the threshold, a Blow button, a battery
+  level to choose (to try a low-battery path), the backlight.
+- **Showcase**: blowing into the microphone makes the Lantern's light gutter.
+- Not yet: pitch detection; recordings in the monitor's Sound tab; 12-bit (DS) / 16-bit (DSi) samples.
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.
@@ -2265,12 +2302,12 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
 |---|---|---|---|
 | Input | Buttons, touch (`scanKeys`, `touchRead`) | Done: `input::`, actions, `Control` | — |
 | Input | Lid (`KEY_LID`; libnds sleeps a few frames after closing) | 11: `onPaused` / `onResumed`, `input::lidClosed` | Built: the engine sleeps between frames (`os::setSleepOnLid`) |
-| Input | Microphone (`soundMicRecord`; 12-bit DS, 16-bit DSi) | No | Later: a loudness level (TODO below) |
+| Input | Microphone (`soundMicRecord`; 12-bit DS, 16-bit DSi) | Built 2026-11-29 (phase 18): `input::micLevel`, the `Mic` button in actions, `audio::` recordings | Pitch detection; 12-bit samples |
 | Input | DSi power button (`setPowerButtonCB`, ARM7 only; default: soft reset) | No | Later: a last chance to store a save; needs ARM7 code |
 | Input | Software keyboard (`keyboardDemoInit`, BG3 of the sub screen) | 10a: `Keyboard` | **Built (10a; 10b: custom art): our own `Keyboard` node**, [docs/keyboard.html](keyboard.html): one background image (keys on the tile grid; pages as maps; highlight as a palette swap), a default generated at run time, custom art as Aseprite with a slice per key. Same cost as libnds's, PC host too, a `Control` |
 | System | Clock (`time()`, `localtime`; RTC on the ARM7) | 11: `os::now()` | Built |
 | System | Firmware settings (`readUserSettings`: name, birthday, language, favourite colour) | 11: `os::userName()` etc. | Built (Catcher's default name) |
-| System | Battery level (`getBatteryLevel`; DSi 15 levels), backlight (`systemSetBacklightLevel`) | No | Later: a battery icon if a game wants one |
+| System | Battery level (`getBatteryLevel`; DSi 15 levels), backlight (`systemSetBacklightLevel`) | Built 2026-11-29 (phase 18): `os::battery`, `os::setBacklight` | A battery icon node, if a game wants one |
 | System | DSi's 16 MB RAM and 134 MHz CPU (`isDSiMode`, `setCpuClock`, `*.twl*` sections) | Built 2026-11-28: project.json `"console": "DSi"`, `os::isDSi()` (phase 15) | Larger default pools for DSi games, if games want them |
 | Video 2D | Sprites (4/8bpp, affine, double size, extended palettes) | Done | — |
 | Video 2D | Tiled and image backgrounds, extended palettes | Done (BG1 text, BG2/3 images) | — |
@@ -2293,6 +2330,17 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
 | Debug | `fprintf(stderr)` to melonDS / no$gba (`consoleDebugInit`) | 11: `debug::log` | Built |
 
 ### TODO: not yet designed
+
+- **Furnace music (deferred 2026-11-29).** Furnace (the chip tracker) models the DS: 16 sample
+  channels, the last 8 switchable to PSG (6 pulse with duty, 2 noise), duty effect `12xy`, 8-/16-bit
+  and IMA-ADPCM samples; its `.fur` format is documented (`papers/format.md` in its repository);
+  VGM has no DS chip, and its "command stream" export leaves instrument macros to the player. Plan if
+  taken up: F1 a build-time `.fur` reader (DS system only) into a compact song; F2 an ARM9 sequencer
+  (rows, ticks, instruments with volume / arpeggio / duty / pitch macros) on the PSG and sample
+  channels through `audio::playMusic`, reusing chip sounds' stepping; F3 the common effects, with
+  warnings for the rest; F4 a check against Furnace's own WAV export. Open: effects taking a song's
+  channel while they play (NES-style, recommended) vs channels reserved for effects. XM through Maxmod
+  covers music meanwhile (chip timbres as tiny looped square samples).
 
 Features we know we want but haven't designed or placed on the roadmap yet. Each needs a design
 discussion before it's built.
@@ -2319,11 +2367,10 @@ discussion before it's built.
   can't see what they type. Others: a `Button` with no Label child, an `Area2D` with no shape.
 - **The other inputs (noted 2026-11-25).** Buttons and the stylus are done (`core/input/`). Still
   to expose, through the same per-frame `input::` queries and the platform layer:
-  - **Microphone**: a level (loudness) for blowing / shouting games, maybe raw samples later.
-    Shares the ARM7 with Maxmod; the PC host would read the default capture device (SDL3).
+  - ~~Microphone~~: built in phase 18 (a level, the `Mic` button, recordings).
   - ~~Lid~~: built in phase 11 (see above).
-  - Not inputs, but readable the same way: ~~the real-time clock~~ (phase 11), the battery
-    level. DSi only: the two cameras (a separate, larger design).
+  - Not inputs, but readable the same way: ~~the real-time clock~~ (phase 11), ~~the battery
+    level~~ (phase 18). DSi only: the two cameras (a separate, larger design).
 - **Scripting (measured 2026-11-24: Lua too slow for per-node logic).** A spike on the
   `spike/lua` branch (`spikes/lua/README.md`) ran Lua 5.5.1 in a DS build with one generic
   binding over the type registry, with no engine changes. Measured in melonDS for 64 nodes:

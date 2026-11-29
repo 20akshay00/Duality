@@ -70,6 +70,12 @@ void reserveChipChannels(uint16_t) {}
 void startChipChannel(int, bool, int, int, int) {}
 void setChipChannel(int, int, int, int) {}
 void stopChipChannel(int) {}
+void setMicActive(bool) {}
+void recordMic(int8_t *, int) {}
+int micRecorded() { return 0; }
+int playSamples(const int8_t *, int, int, int, int) { return 0; }
+int batteryLevel() { return 15; }
+int setBacklight(int level) { return level; }
 uint32_t ticks() { return 0; }
 uint32_t ticksToMicros(uint32_t t) { return t; }
 void present(const DisplayState &) {}

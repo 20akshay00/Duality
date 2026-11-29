@@ -63,6 +63,23 @@ bool sleepOnLid();
 // when the game is built for the DSi.
 bool isDSi();
 
+// The battery: its level, 0-15 (a DSi measures it; a DS only knows high or low, given as 15 and
+// 3), and whether the charger is in. Asked of the console at most once a second (it's a round
+// trip to the ARM7), so call it as often as you like. PC host: the computer's battery, or the
+// level chosen in the resource monitor.
+struct Battery
+{
+    int level = 15;
+    bool charging = false;
+    bool low() const { return level <= 3; } // time to save and warn
+};
+Battery battery();
+
+// The screens' backlight: 0 off, 1 (dim) to 5 (brightest). The console uses the nearest it has
+// (DSi: 1-5; DS Lite: 2-5, 1 is 2; DS: on or off) and this returns that. A DSi keeps the setting
+// after it's switched off, as its own menu does. PC host: dims the window.
+int setBacklight(int level);
+
 // --- Engine-internal -----------------------------------------------------------
 
 constexpr int NAME_MAX = 10;

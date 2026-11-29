@@ -17,6 +17,9 @@ Touch touch_;
 Touch mutedTouch_; // what touch() returns while muted: touch_ without its flags
 bool muted_ = false;
 bool lid_ = false, lidBefore_ = false;
+fx12 micLevel_ = 0;
+fx12 micThreshold_ = fx12::fromRaw(2048);
+bool micAsked_ = false, micAskedBefore_ = false; // micLevel() or the Mic button asked about, this frame and the last
 
 struct ActionEntry
 {
@@ -86,9 +89,17 @@ uint32_t actionBits(Action a)
 }
 } // namespace
 
-bool held(Button b)     { return !muted_ && (held_ & uint32_t(b)); }
-bool pressed(Button b)  { return !muted_ && (pressed_ & uint32_t(b)); }
-bool released(Button b) { return !muted_ && (released_ & uint32_t(b)); }
+// (Asking about the Mic button is using the microphone: micWanted.)
+static uint32_t asked(Button b)
+{
+    if (b == Button::Mic)
+        micAsked_ = true;
+    return uint32_t(b);
+}
+
+bool held(Button b)     { return !muted_ && (held_ & asked(b)); }
+bool pressed(Button b)  { return !muted_ && (pressed_ & asked(b)); }
+bool released(Button b) { return !muted_ && (released_ & asked(b)); }
 
 bool held(Action a) { return !muted_ && (held_ & actionBits(a)); }
 
@@ -121,7 +132,30 @@ void bind(Action a, uint32_t buttonBits)
 uint32_t buttons(Action a) { return actionBits(a); }
 bool hasAction(Action a) { return findAction(a.id) != nullptr; }
 
-void resetActions() { actions_ = builtinTable(); }
+void resetActions()
+{
+    actions_ = builtinTable();
+    micAsked_ = micAskedBefore_ = false;
+}
+
+fx12 micLevel()
+{
+    micAsked_ = true;
+    return muted_ ? fx12(0) : micLevel_;
+}
+
+void setMicThreshold(fx12 level) { micThreshold_ = level; }
+fx12 micThreshold() { return micThreshold_; }
+
+bool micWanted()
+{
+    if (micAsked_ || micAskedBefore_)
+        return true;
+    for (int i = 0; i < actions_.count; i++)
+        if (actions_.entries[i].buttons & uint32_t(Button::Mic))
+            return true;
+    return false;
+}
 
 const Touch &touch()
 {
@@ -141,11 +175,22 @@ bool muted() { return muted_; }
 
 void update(const RawInput &raw)
 {
+    // Asked about this frame or the last: the microphone stays on (micWanted).
+    micAskedBefore_ = micAsked_;
+    micAsked_ = false;
+
+    // The Mic button from the level: held from the threshold until below 3/4 of it.
+    micLevel_ = fx12::fromRaw(raw.micLevel);
+    const bool micWasHeld = held_ & uint32_t(Button::Mic);
+    const int32_t release = micThreshold_.raw() * 3 / 4;
+    const bool micHeld = raw.micLevel >= (micWasHeld ? release : micThreshold_.raw()) && raw.micLevel > 0;
+    const uint32_t buttons = (raw.buttons & ~uint32_t(Button::Mic)) | (micHeld ? uint32_t(Button::Mic) : 0u);
+
     // Edges by comparing with last frame: pressed = now and not before, etc.
-    pressed_ = raw.buttons & ~held_;
-    released_ = held_ & ~raw.buttons;
+    pressed_ = buttons & ~held_;
+    released_ = held_ & ~buttons;
     heldBefore_ = held_;
-    held_ = raw.buttons;
+    held_ = buttons;
     lidBefore_ = lid_;
     lid_ = raw.lidClosed;
 

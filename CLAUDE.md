@@ -14,7 +14,7 @@ the same change when a decision changes. It holds the layout, the decisions tabl
 |---|---|
 | Build an example / game | `build` in its folder (e.g. `examples\node_tree\build.cmd`); `build clean`; `build registry` writes only `build/registry.json` and `docs.json` (the editor runs it when a game source file is saved, and on opening a project whose registry is older than the editor, i.e. the engine). Engine objects are shared by all games in `duality/build/engine/` (`build clean-engine`); after an engine change, one DS + one PC build and the tests are enough |
 | Build and run in melonDS | `run` in its folder; `run level3` starts in another scene; `run desmume` for DeSmuME. Saves need melonDS's DLDI SD image enabled (docs/save-data.html) |
-| PC host (SDL window) | `build pc` / `run pc` (`run pc level3`); exe in `build/pc/`. Saving a scene file reloads it; F5 restarts the scene; F2 shows collision shapes; F3 closes / opens the lid; F6 pauses / resumes, F7 steps one frame; `--shapes --paused --monitor --scale N --mute` (`platform/pc/host_options.h`, what the editor's Play options pass); F4 (or Play's "Resource monitor" option) opens the resource monitor (sprites, VRAM, palettes, memory, sound, time per stage, with highest values; `platform/pc/monitor/`, Dear ImGui) |
+| PC host (SDL window) | `build pc` / `run pc` (`run pc level3`); exe in `build/pc/`. Saving a scene file reloads it; F5 restarts the scene; F2 shows collision shapes; F3 closes / opens the lid; F6 pauses / resumes, F7 steps one frame; `--shapes --paused --monitor --scale N --mute` (`platform/pc/host_options.h`, what the editor's Play options pass); F4 (or Play's "Resource monitor" option) opens the resource monitor (sprites, VRAM, palettes, memory, sound, the console's microphone / battery / backlight, time per stage, with highest values; `platform/pc/monitor/`, Dear ImGui) |
 | Debug the PC host | Open the `duality` folder in VS Code, F5 (`.vscode/launch.json`): builds `build pc DEBUG=1` (-O0) and runs gdb; stops at breakpoints, `core::panic`, crashes and UBSan traps |
 | Log a line | `debug::log("x %d", x)`: the PC host's terminal; on the DS, melonDS's log (in the terminal `run` was started from) |
 | Measure code | `platform::ticks()` before and after, `platform::ticksToMicros(difference)`; show with `debug::printAt` |
@@ -145,11 +145,13 @@ GCC 9 (`C:\MinGW`) may come first on PATH. Linux/macOS: system g++/clang and pac
   states from one texture's frames; `TextureProgressBar` shows the frame for its value (the levels cut
   from one image by `art/NAME.import.json` `{ "progressFrames": 17 }`); `HBoxContainer` / `VBoxContainer`
   lay out their child Controls (`queueSort()` after changing a child's size in code); connect `pressed` in the scene file. Game input goes through actions
-  (`input::pressed("jump")`, the game's `input.json`; built-in `ui_*`), not raw buttons.
+  (`input::pressed("jump")`, the game's `input.json`; built-in `ui_*`), not raw buttons. **The microphone is input**:
+  `input::micLevel()` and a `Mic` button for actions (`"blow": ["Mic", "X"]`), powered only while used; recording it is
+  `audio::startRecording` into a game-owned `RecordingBuffer` (`audio/recording.h`). PC host: M is a blow.
 - **Text entry is the `Keyboard` node** (`nodes/gui/keyboard.h`, docs/keyboard.html): one generated
   image on the bottom screen (drawn with its scene's engine), not libnds's keyboard.
 - **The console is `os::`** (`platform/os.h`): clock, the owner's name / language / colour,
-  `setSleepOnLid`. The lid is the engine's: nodes get `onPaused()` / `onResumed()`, and the
+  `setSleepOnLid`, `battery()`, `setBacklight()`. The lid is the engine's: nodes get `onPaused()` / `onResumed()`, and the
   engine sleeps between frames (never call libnds's sleep functions).
 - **Solid things are physics bodies** (`nodes/2d/physics_body2d.h`, `static_body2d.h`,
   `character_body2d.h`; docs/physics.html):

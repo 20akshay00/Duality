@@ -7,7 +7,7 @@
 //       "ui_accept": ["A"]        // a built-in action, bound to other buttons
 //     }
 //
-// Actions keep the file's order. Buttons: A B X Y L R Start Select Up Down Left Right.
+// Actions keep the file's order. Buttons: A B X Y L R Start Select Up Down Left Right Mic.
 
 #pragma once
 
