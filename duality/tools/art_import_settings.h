@@ -16,6 +16,11 @@
 //                  Every pixel of the first colour shows the second's, and so on (the last the
 //                  first's), stepping `fps` times a second: water flowing, lights running. The
 //                  colours must be in the image (compared at the DS's 5 bits a channel).
+// use              which forms the build makes (docs/3d.html, section 5b): "2d" (default),
+//                  "3d" (a 3D texture only), "both".
+// format3d         the 3D texture's format (render/texel_format.h): A3I5, A5I3, Palette4,
+//                  Palette16, Palette256, Compressed4x4, Direct; without it the converter
+//                  chooses (texture_3d_converter.h). Goes with "use": "3d" or "both".
 //
 // The levels are measured over the image's opaque part along the fill direction (padding
 // around the bar doesn't count). A missing file means no options; an unknown key is an
@@ -23,8 +28,10 @@
 
 #pragma once
 
+#include "duality/render/texel_format.h"
 #include "duality/tools/art_converter.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -42,11 +49,23 @@ struct ArtCycle
     int fps = 8;                  // steps per second, 1..60
 };
 
+// Which forms the converter makes of an image ("use").
+enum class ArtUse
+{
+    TwoD,   // sprites and backgrounds only (the default)
+    ThreeD, // a 3D texture only (texture_3d_converter.h): no 2D form, no 2D limits (colours, size)
+    Both,
+};
+
 struct ArtImportSettings
 {
     int progressFrames = 0; // 0: not a progress bar
     ProgressFill fill = ProgressFill::LeftToRight;
     std::vector<ArtCycle> cycles;
+    ArtUse use = ArtUse::TwoD;
+    std::optional<TexelFormat> format3D; // nullopt: chosen by the converter
+    bool has2D() const { return use != ArtUse::ThreeD; }
+    bool has3D() const { return use != ArtUse::TwoD; }
 };
 
 // The cycles' colours as palette entries of a baked image (BakedArt::cycles). False, with

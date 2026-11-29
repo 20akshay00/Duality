@@ -61,6 +61,7 @@ own license file):
 | [Ark Pixel](https://github.com/TakWolf/ark-pixel-font) by TakWolf | The default Label fonts (BDF files read at build time); `third_party/ark-pixel-font/` | SIL Open Font License 1.1 |
 | [cute_aseprite](https://github.com/RandyGaul/cute_headers) by Randy Gaul | Reading Aseprite files in the art converter; PC tools only, never in the ROM. v1.04, `third_party/cute_aseprite/` | zlib or public domain |
 | [LodePNG](https://github.com/lvandeve/lodepng) by Lode Vandevenne | Reading PNG images in the art converter; PC tools only. 20261102, `third_party/lodepng/` | zlib |
+| [ptexconv](https://github.com/Garhoogin/ptexconv) by Garhoogin | Reducing colours and encoding 4x4-compressed textures in the 3D texture converter; PC tools only, never in the ROM. 1.7.2.0 (texture conversion core only), `third_party/ptexconv/` | BSD 2-Clause |
 | [nlohmann/json](https://github.com/nlohmann/json) by Niels Lohmann | Reading scene files in the converter (later also the editor); PC tools only, never in the ROM. v3.11.3, `third_party/nlohmann/` | MIT |
 | [Maxmod](https://github.com/blocksds/maxmod) by Mukunda Johnson, Antonio Niño Díaz and contributors | Sound and music: on the DS BlocksDS' `libmm9` and ARM7 program; in the PC host its headless player, compiled from `third_party/maxmod/` (v1.25.0) | ISC |
 | [stb_vorbis](https://github.com/nothings/stb) by Sean Barrett | Decoding OGG effects in the sound converter; PC tools only. v1.25, `third_party/stb_vorbis/` | MIT or public domain |

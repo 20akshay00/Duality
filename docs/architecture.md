@@ -2396,6 +2396,24 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   with the divider's 64/64 mode (`hw::div64by64`), accurate down to scales of 0.1, entries up to about 180. Inverse
   trig: `atan2Fx` (compile-time table, within one binary radian), `asinFx`, `acosFx`; `sqrtFx`. Tests: exact cases
   in `core/tests.cpp`, sweeps in `tests/core/test_math3d.cpp`.
+- **Built (3D-3, 2026-11-29): textures for 3D** (docs/3d.html, section 5b). `render/texel_format.h`: the seven
+  `TexelFormat`s with the hardware's values and their sizes. `render/texture_3d_data.h`: `Texture3DData`, the
+  hardware's layout ready to copy (texels frame after frame, Compressed4x4's block indices, the palette entry 0 first);
+  `TextureData::texture3D` carries it, so one `Texture` name serves sprites and models; `TextureKind::Only3D` has no
+  2D form (`Texture::acquire` panics with the reason; the editor shows it as an error). `render/texture_memory.h`:
+  `TextureMemory`, the books over the recipe's texture slots and palette bytes, on `core/memory/span_allocator.h` (a
+  sorted table of 256 spans, 2 KB, instead of a bit per 8-byte block). Unmapped slots are never handed out;
+  Compressed4x4 is placed as a tied pair (texels in slot 0 or 2, indices at slot 1 + n/2 or slot 1 + 64 KB + n/2);
+  other textures fill slot 3, 2, 0 before 1; palettes in 8-byte (Palette4) or 16-byte steps. No owner instance yet:
+  3D-4 adds the upload and decides who holds it. Converter: import settings `"use"` (`2d` / `3d` / `both`) and
+  `"format3d"`; `duality/tools/texture_3d_converter.h` pads to powers of two (transparent, top-left, art size kept),
+  chooses the format (translucent texels: A5I3 / A3I5; otherwise Palette4 / 16 / 256 by colour count; Compressed4x4
+  and Direct only when named, since the default recipe has no slot 1), packs fitting colours exactly (sorted
+  palette, our code) and hands reduction and Compressed4x4 to **ptexconv** (vendored, BSD-2, built as C by
+  `third_party/ptexconv/ptexconv.mk` in all four PC programs), frames stacked to at most 1024 texels.
+  `decodeTexture3D` reads every format the hardware's way (tests; editor previews of 3D-only images). The asset
+  report adds the 3D format, size, palette and VRAM, with warnings (slot 1 needed, colours reduced, padding).
+  `Rgba`/`ArtImage` moved to `duality/tools/art_image.h` (shared by both converters).
 
 ## Rules that keep a 3DS port possible
 

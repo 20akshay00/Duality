@@ -41,6 +41,7 @@ private:
     std::vector<TextureAnimation> animations_; // names point into art_.animations
     std::vector<PaletteCycle> cycles_;         // entries point into art_.cycles
     TextureData data_;
+    Texture3DData data3D_{};                   // the 3D form's view, pointing into art_.texture3D
     std::unique_ptr<Texture> texture_;
 };
 

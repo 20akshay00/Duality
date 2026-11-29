@@ -27,6 +27,7 @@
 #pragma once
 
 #include "duality/platform/display_state.h"
+#include "duality/render/texture_3d_data.h"
 
 #include <cstdint>
 
@@ -63,6 +64,7 @@ enum class TextureKind : uint8_t
     Sprite,
     Background, // for Background2D on an Image layer: distinct tiles and a map
     Bitmap,     // for Background2D on a Bitmap layer: a palette index per pixel, row by row
+    Only3D,     // no 2D form: the image's import settings say "use": "3d" (texture3D holds it)
 };
 
 // Palette animation (docs/art.html, section 11; an image's import settings, "cycles"): a
@@ -97,6 +99,9 @@ struct TextureData
     const uint16_t *map = nullptr;
     const PaletteCycle *cycles = nullptr; // palette animation, cycleCount runs
     uint8_t cycleCount = 0;
+    // The 3D form (render/texture_3d_data.h), frameCount frames; nullptr if the image has none.
+    // With kind Only3D the 2D fields hold only the frames' timing and animations.
+    const Texture3DData *texture3D = nullptr;
 };
 
 class Texture
@@ -146,6 +151,10 @@ public:
     const TextureData *data() const { return data_; } // nullptr: procedural
     TextureGenerator generator() const { return generate_; } // procedural: what draws it (tools draw it too)
     bool isBackground() const { return data_ && data_->kind == TextureKind::Background; }
+    // The 3D form (render/texture_3d_data.h); nullptr if the texture has none.
+    const Texture3DData *texture3D() const { return data_ ? data_->texture3D : nullptr; }
+    // Whether it can be shown by 2D nodes (false: an image imported for 3D only).
+    bool has2D() const { return !data_ || data_->kind != TextureKind::Only3D; }
     // A bitmap (a Bitmap layer's): imported (TextureKind::Bitmap) or a canvas.
     bool isBitmap() const { return canvas_ || (data_ && data_->kind == TextureKind::Bitmap); }
 

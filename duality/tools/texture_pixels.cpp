@@ -1,5 +1,7 @@
 #include "duality/tools/texture_pixels.h"
 
+#include "duality/tools/texture_3d_converter.h"
+
 #include <algorithm>
 
 uint32_t argbOf(uint16_t c)
@@ -60,6 +62,22 @@ PixelImage texturePixels(const Texture &texture, int frame, const uint16_t *shar
             if (k)
                 out.pixels[i] = sharedPalette ? argbOf(sharedPalette[k]) : 0xFF000000u | uint32_t(k * 0x010101);
         }
+        return out;
+    }
+
+    if (d->kind == TextureKind::Only3D) // no 2D form: the 3D one, decoded, its art part
+    {
+        if (frame < 0 || frame >= d->frameCount)
+            frame = 0;
+        const Texture3DData &t = *d->texture3D;
+        const std::vector<Rgba> texels = decodeTexture3D(t, frame);
+        for (int y = 0; y < out.height && y < t.height; y++)
+            for (int x = 0; x < out.width && x < t.width; x++)
+            {
+                const Rgba c = texels[size_t(y) * t.width + size_t(x)];
+                out.pixels[size_t(y) * size_t(out.width) + size_t(x)] =
+                    c.a ? uint32_t(c.a) << 24 | uint32_t(c.r) << 16 | uint32_t(c.g) << 8 | c.b : 0u;
+            }
         return out;
     }
 

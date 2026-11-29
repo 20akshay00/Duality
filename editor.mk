@@ -46,6 +46,11 @@ IMGUI_CXXFLAGS := -std=c++20 $(OPT) -I$(IMGUI_DIR) $(SDL_CFLAGS)
 
 OBJS       := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
 IMGUI_OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(IMGUI_SRCS))
+# ptexconv (C), the 3D texture converter's encoder (third_party/ptexconv/README.md).
+PTEXCONV_ROOT := .
+include third_party/ptexconv/ptexconv.mk
+HOST_CC       ?= gcc
+OBJS          += $(patsubst %.c,$(OUT)/obj/%.c.o,$(PTEXCONV_SRCS))
 
 # Windows: the logo as the exe's icon (for Explorer and pinned taskbar shortcuts; the window's own
 # icon is set at run time), written by tools/logo_icon from editor/app/editor_logo; and SDL3.dll
@@ -93,6 +98,11 @@ $(OUT)/obj/%.o: %.cpp
 	@echo "  CXX     $<"
 	@mkdir -p $(@D)
 	@$(HOST_CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+
+$(OUT)/obj/%.c.o: %.c
+	@echo "  CC      $<"
+	@mkdir -p $(@D)
+	@$(HOST_CC) $(PTEXCONV_CFLAGS) -MMD -MP -c -o $@ $<
 
 clean:
 	@echo "  CLEAN   $(OUT)"

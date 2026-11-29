@@ -120,7 +120,7 @@ bank assignments the screen plan will offer, each with what it costs 2D. Piece 3
 <p class="lead">New to 3D? Read section 0 first. Every term with a <span class="term">dotted underline</span> shows its
 meaning on hover and links to the <a href="#glossary">glossary</a> at the end.</p>
 <nav class="toc"><a href="#basics">0. 3D rendering in brief</a><a href="#shape">1. The shape</a><a href="#pipe">2. The pipeline</a><a href="#limits">3. Limits and units</a><a href="#maths">3b. The maths types</a>
-<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#dual">6. Both screens by capture</a>
+<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#dual">6. Both screens by capture</a>
 <a href="#layers">7. Who owns what</a><a href="#pc">8. The PC renderer</a><a href="#open">9. For the owner to decide</a><a href="#glossary">Glossary</a></nav>
 
 <h2 id="basics">0. 3D rendering in brief</h2>
@@ -352,6 +352,53 @@ in one function; the palette copies ask <code>extPaletteHome</code> which bank h
 <h3>All recipes side by side</h3>
 <div class="tbl-wrap"><table id="recipeTable"></table></div>
 
+<h2 id="textures">5b. Textures (3D-3)</h2>
+<p>A texture for 3D is not a sprite: the rendering engine reads its texels straight from the texture slots, row by row, in
+one of seven formats, and its palette from texture palette memory. The art converter makes this form when an image's
+import settings ask for it (<code>NAME.import.json</code>):</p>
+<pre>{ "use": "3d" }                                <span class="c">// a 3D texture only: no sprite or background, no 2D limits</span>
+{ "use": "both" }                              <span class="c">// the same name serves Sprite2D and models</span>
+{ "use": "3d", "format3d": "Compressed4x4" }   <span class="c">// a named format instead of the converter's choice</span></pre>
+<div class="tbl-wrap"><table>
+<tr><th>Format</th><th>Bits a texel</th><th>Palette</th><th>Transparency</th><th>Chosen when</th></tr>
+<tr><td><code>Palette4</code></td><td>2</td><td>4 colours (8 B)</td><td>colour 0 may be transparent</td><td>up to 4 colours (3 with transparent texels)</td></tr>
+<tr><td><code>Palette16</code></td><td>4</td><td>16 (32 B)</td><td>colour 0</td><td>up to 16 (15)</td></tr>
+<tr><td><code>Palette256</code></td><td>8</td><td>256 (512 B)</td><td>colour 0</td><td>more; above 256 the colours are reduced</td></tr>
+<tr><td><code>A5I3</code></td><td>8</td><td>8</td><td>32 levels per texel</td><td>translucent texels, up to 8 colours</td></tr>
+<tr><td><code>A3I5</code></td><td>8</td><td>32</td><td>8 levels per texel</td><td>translucent texels, more colours (reduced past 32)</td></tr>
+<tr><td><code>Compressed4x4</code></td><td>2 + 1</td><td>per 4x4 block, many</td><td>one colour per block</td><td>only when named: it needs slot 1</td></tr>
+<tr><td><code>Direct</code></td><td>16</td><td>none (rgb15)</td><td>on / off</td><td>only when named</td></tr>
+</table></div>
+<p><b>Sizes</b> are powers of two from 8 to 1024 a side. An image of another size is padded with transparent texels to the
+right and below; its own size is kept, so the model converter (3D-8) can scale texture coordinates to it. A texture
+repeated across a surface would show the padding, so the converter warns.</p>
+<p><b>Colours that fit are packed by our own code, exactly</b>: the palette is the image's colours rounded to 15 bits and
+sorted, entry 0 first (with transparent texels entry 0 is the transparent one). <b>Too many colours</b> are reduced, and
+<code>Compressed4x4</code> is encoded, by ptexconv (vendored, <code>third_party/ptexconv</code>); the asset report then says
+"reduced from N colours".</p>
+
+<h3>Compressed4x4: two places tied together</h3>
+<p>Each 4x4 block of texels is one 32-bit word (2 bits a texel: which of the block's colours) in slot 0 or 2, plus a 16-bit
+<b>block index</b> in slot 1: where the block's 2 or 4 colours start in the palette, and how the codes 2 and 3 are read
+(a palette colour, a blend of the first two, or transparent). The hardware finds the index from the texels' own address:
+texels at slot&nbsp;0&nbsp;+&nbsp;n have their indices at slot&nbsp;1&nbsp;+&nbsp;n/2; texels at slot&nbsp;2&nbsp;+&nbsp;n at slot&nbsp;1&nbsp;+&nbsp;64&nbsp;KB&nbsp;+&nbsp;n/2. So the
+format works only with slot 1 and slot 0 or 2 mapped (recipes <code>3DBigTextures</code>, <code>3DAllVram</code>), and the
+allocator (<code>render/texture_memory.h</code>) places both halves at once. Other textures go to slot 3, then 2, then 0
+before slot 1, to leave room for indices.</p>
+<div class="calc" id="texCalc">
+<label>Format <select id="tFormat"></select></label>
+<label>Size <select id="tW"></select> &times; <select id="tH"></select></label>
+<label>Frames <input id="tFrames" type="number" min="1" max="64" value="1" style="width:56px"></label>
+<label>Recipe <select id="tRecipe"><option value="1">3D (R1)</option><option value="3" selected>3DBigTextures (R2)</option><option value="15">3DAllVram (R3)</option></select></label>
+<label>Textures already placed <input id="tBefore" type="range" min="0" max="12" value="2"></label>
+</div>
+<div class="maths-grid">
+<canvas id="tSlots" width="460" height="120" aria-label="The four texture slots and where the texture goes"></canvas>
+<div id="tCost"></div>
+</div>
+<p class="small">The slots are drawn in address order. Grey slots are not mapped by the recipe. "Textures already placed" adds
+that many 16 KB Palette256 textures first, placed by the same rule, so you can watch the search move.</p>
+
 <h2 id="dual">6. Both screens by capture</h2>
 <p>The 3D engine draws one picture a frame, on the main engine's screen. For 3D on both screens, the console alternates:
 on even frames the main engine is on the top screen and draws the top scene, on odd frames on the bottom drawing the bottom
@@ -575,6 +622,103 @@ const R = [
     notes: 'StarDust-DS\'s idea. The exact bank dance (one or two captures) is 3D-16\'s.' },
 ];
 let cur = 'R1';
+// Section 5b: where a texture goes in the texture slots, by the rule of render/texture_memory.cpp.
+(function textureDemo() {
+  const $ = id => document.getElementById(id);
+  const KB = 1024, SLOT = 128 * KB;
+  const FORMATS = { Palette4: 2, Palette16: 4, Palette256: 8, A3I5: 8, A5I3: 8, Compressed4x4: 2, Direct: 16 };
+  const PALETTE = { Palette4: 4, Palette16: 16, Palette256: 256, A3I5: 32, A5I3: 8, Direct: 0 };
+  for (const f of Object.keys(FORMATS)) $('tFormat').add(new Option(f, f, false, f === 'Compressed4x4'));
+  for (let s = 8; s <= 1024; s *= 2) { $('tW').add(new Option(s, s, false, s === 128)); $('tH').add(new Option(s, s, false, s === 128)); }
+
+  // A sorted list of taken spans {start, size}, as core/memory/span_allocator.h keeps.
+  const overlapEnd = (spans, start, size) => {
+    if (start < 0 || start + size > 4 * SLOT) return 4 * SLOT + 1;
+    let end = start;
+    for (const s of spans) if (s.start < start + size && s.start + s.size > start) end = Math.max(end, s.start + s.size);
+    return end;
+  };
+  const take = (spans, start, size, kind) => { spans.push({ start, size, kind }); spans.sort((a, b) => a.start - b.start); };
+  const alignUp = (v, a) => Math.ceil(v / a) * a;
+  function findFree(spans, size, lo, hi) {
+    for (let at = alignUp(lo, 8); at + size <= hi;) {
+      const free = overlapEnd(spans, at, size);
+      if (free === at) return at;
+      at = alignUp(free, 8);
+    }
+    return -1;
+  }
+  function place(spans, mask, format, bytes, kind) {
+    if (format === 'Compressed4x4') {
+      if (!(mask & 2)) return { why: 'the recipe has no slot 1 for the block indices' };
+      for (const slot of [0, 2]) {
+        if (!(mask >> slot & 1)) continue;
+        const base = slot === 0 ? SLOT : SLOT + SLOT / 2;
+        for (let at = slot * SLOT; at + bytes <= (slot + 1) * SLOT;) {
+          const t = overlapEnd(spans, at, bytes);
+          if (t !== at) { at = alignUp(t, 8); continue; }
+          const index = base + (at - slot * SLOT) / 2, i = overlapEnd(spans, index, bytes / 2);
+          if (i !== index) { at = slot * SLOT + alignUp((i - base) * 2, 8); continue; }
+          take(spans, at, bytes, kind); take(spans, index, bytes / 2, kind + 'Index');
+          return { at, index };
+        }
+      }
+      return { why: 'no free texels in slot 0 or 2 whose indices are free in slot 1' };
+    }
+    for (const [lo, hi] of [[3 * SLOT, 4 * SLOT], [2 * SLOT, 4 * SLOT], [0, SLOT], [0, 4 * SLOT]]) {
+      const at = findFree(spans, bytes, lo, hi);
+      if (at >= 0) { take(spans, at, bytes, kind); return { at }; }
+    }
+    return { why: 'no free run of that size in the mapped slots' };
+  }
+  const size = b => b >= KB ? (b / KB).toFixed(b % KB ? 1 : 0) + ' KB' : b + ' B';
+
+  function draw() {
+    const format = $('tFormat').value, w = +$('tW').value, h = +$('tH').value;
+    const frames = Math.max(1, Math.min(64, +$('tFrames').value || 1)), mask = +$('tRecipe').value;
+    const spans = [];
+    for (let s = 0; s < 4; s++) if (!(mask >> s & 1)) take(spans, s * SLOT, SLOT, 'off');
+    for (let i = 0; i < +$('tBefore').value; i++) place(spans, mask, 'Palette256', 16 * KB, 'old');
+    const texels = w * h * FORMATS[format] / 8 * frames, indices = format === 'Compressed4x4' ? w * h / 8 * frames : 0;
+    const result = place(spans, mask, format, texels, 'new');
+
+    const cv = $('tSlots'), g = cv.getContext('2d'), css = getComputedStyle(document.documentElement);
+    const col = k => css.getPropertyValue(k).trim();
+    g.clearRect(0, 0, cv.width, cv.height);
+    const x0 = 10, bw = (cv.width - 20) / 4, y0 = 22, bh = 60;
+    const xOf = a => x0 + a / SLOT * bw;
+    for (const s of spans) {
+      g.fillStyle = { off: col('--idle'), old: col('--mobj'), new: col('--tex'), newIndex: col('--texpal') }[s.kind];
+      g.fillRect(xOf(s.start), y0, Math.max(1.5, s.size / SLOT * bw), bh);
+    }
+    g.strokeStyle = col('--line'); g.fillStyle = col('--muted'); g.font = '12px system-ui';
+    for (let s = 0; s < 4; s++) {
+      g.strokeRect(x0 + s * bw, y0, bw, bh);
+      g.fillText('slot ' + s + (mask >> s & 1 ? '' : ' (not mapped)'), x0 + s * bw + 4, 15);
+    }
+    g.fillStyle = col('--tex'); g.fillRect(x0, y0 + bh + 14, 10, 10);
+    g.fillStyle = col('--texpal'); g.fillRect(x0 + 110, y0 + bh + 14, 10, 10);
+    g.fillStyle = col('--mobj'); g.fillRect(x0 + 250, y0 + bh + 14, 10, 10);
+    g.fillStyle = col('--muted');
+    g.fillText('this texture', x0 + 14, y0 + bh + 23); g.fillText('its block indices', x0 + 124, y0 + bh + 23);
+    g.fillText('placed before', x0 + 264, y0 + bh + 23);
+
+    const mapped = [0, 1, 2, 3].filter(s => mask >> s & 1).length * SLOT;
+    const pal = format === 'Compressed4x4' ? 'varies (ptexconv picks the count; ' + Math.min(32768, (Math.round(8 * Math.sqrt(w * h * frames)) + 15) & ~15) + ' colours at most here)'
+      : PALETTE[format] ? 'up to ' + size(PALETTE[format] * 2) : 'none';
+    let where = result.why ? '<span class="bad">Does not fit: ' + result.why + '.</span>'
+      : 'Texels at slot ' + Math.floor(result.at / SLOT) + ' + ' + size(result.at % SLOT) +
+        (result.index !== undefined ? '; block indices at slot 1 + ' + size(result.index - SLOT) : '') + '.';
+    $('tCost').innerHTML = '<div class="small">Cost</div>Texels: <b>' + size(texels) + '</b>' +
+      (indices ? ' + block indices <b>' + size(indices) + '</b>' : '') +
+      '<br>Of the recipe\'s ' + size(mapped) + ': ' + ((texels + indices) / mapped * 100).toFixed(1) + ' %' +
+      '<br>Palette: ' + pal + '<br>' + where;
+  }
+  for (const id of ['tFormat', 'tW', 'tH', 'tFrames', 'tRecipe', 'tBefore']) $(id).addEventListener('input', draw);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+  draw();
+})();
+
 function drawLegend() {
   document.getElementById('legend').innerHTML = Object.entries(KINDS)
     .map(([k, v]) => '<span><i style="background:var(--' + k + ')"></i>' + v + '</span>').join('');
@@ -717,6 +861,9 @@ const GLOSSARY = [
   ['depth', 'Depth buffer (Z / W)', ['depth buffer', 'Z-buffer', 'W-buffer', 'Z or W', 'depth test'], 'One number per pixel saying how far away the thing drawn there is; a new pixel is drawn only if it is nearer (the depth test). Z and W are two measures of depth that spend their precision differently (W evenly over distance, Z more of it near the camera).'],
   ['texture', 'Texture, texel', ['textures', 'texture', 'texels', 'texel'], 'An image glued onto polygons; a texel is one pixel of it. Each vertex\'s texture coordinate says which point of the image it gets.'],
   ['tex4x4', '4x4 compressed texture', ['4x4 compression', '4x4 compressed', '4x4'], 'A texture format storing each 4 x 4 block of texels as 2 bits a texel plus one index per block into the palette: the smallest format, but it needs two texture slots.'],
+  ['texpal', 'Texture palette', ['texture palettes', 'texture palette'], 'The colours a paletted texture\'s texels point at, rgb15 each, kept in texture palette memory (banks E-G). Entry 0 may be transparent.'],
+  ['reduce', 'Colour reduction', ['colours are reduced', 'colour reduction'], 'Choosing fewer colours that stand in for many (each texel gets the nearest), so an image fits a palette of a given size.'],
+  ['blockidx', 'Block index', ['block index', 'block indices'], 'Compressed4x4\'s 16 bits per 4x4 block, in slot 1: where the block\'s colours start in the palette and how its codes 2 and 3 are read.'],
   ['normal', 'Normal', ['normals', 'normal'], 'The direction a surface faces, given per vertex. Lighting uses the angle between it and the light.'],
   ['dlight', 'Directional light', ['directional lights', 'directional light', 'directional'], 'Light arriving from one direction everywhere, like the sun; it has no position. The DS has four.'],
   ['alpha', 'Alpha, translucency', ['translucency', 'translucent', 'alpha'], 'How opaque something is. A translucent polygon blends with what is behind it; DS polygons have alpha 0-31.'],

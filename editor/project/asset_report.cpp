@@ -17,6 +17,65 @@ std::string format(const char *f, double a)
 
 std::string percent(double part, double whole) { return format(whole > 0 ? "%.1f %%" : "-", 100.0 * part / whole); }
 
+// The default 3D recipe's memory (platform/vram_recipe.h, "3D"): one 128 KB texture slot and
+// bank G's 16 KB of texture palettes.
+constexpr int TEXTURE_SLOT = 128 * 1024;
+constexpr int DEFAULT_TEXTURE_PALETTES = 16 * 1024;
+
+const char *formatWhy(TexelFormat f)
+{
+    switch (f)
+    {
+    case TexelFormat::A3I5:          return "32 colours, 8 levels of transparency per texel";
+    case TexelFormat::A5I3:          return "8 colours, 32 levels of transparency per texel";
+    case TexelFormat::Palette4:      return "4 colours, 2 bits a texel";
+    case TexelFormat::Palette16:     return "16 colours, 4 bits a texel";
+    case TexelFormat::Palette256:    return "256 colours, 8 bits a texel";
+    case TexelFormat::Compressed4x4: return "compressed: 3 bits a texel, colours per 4x4 block";
+    case TexelFormat::Direct:        return "any colour, 16 bits a texel, no palette";
+    }
+    return "";
+}
+
+// The 3D form's facts (texture_3d_converter.h).
+void addTexture3DFacts(const BakedTexture3D &t, AssetReport &r)
+{
+    r.facts.push_back({"3D format", std::string(texelFormatName(t.format)) + " (" + formatWhy(t.format) + ")"});
+    std::string size = std::to_string(t.width) + " x " + std::to_string(t.height);
+    if (t.width != t.artWidth || t.height != t.artHeight)
+        size += " (the image is " + std::to_string(t.artWidth) + " x " + std::to_string(t.artHeight) +
+                ", padded with transparency)";
+    if (t.frameCount > 1)
+        size += ", " + std::to_string(t.frameCount) + " frames";
+    r.facts.push_back({"3D size", size});
+    std::string colours = std::to_string(t.palette.size()) + " palette entries, " +
+                          byteSize(uint64_t(t.paletteBytes())) + ", " +
+                          percent(t.paletteBytes(), DEFAULT_TEXTURE_PALETTES) + " of the 3D recipe's 16 KB";
+    if (t.reducedFrom > 0)
+        colours += "; reduced from " + std::to_string(t.reducedFrom) + " colours";
+    if (t.format != TexelFormat::Direct)
+        r.facts.push_back({"3D palette", colours});
+    std::string vram = byteSize(uint64_t(t.vramBytes()));
+    if (t.format == TexelFormat::Compressed4x4)
+        vram += " (" + byteSize(uint64_t(t.frameCount) * uint64_t(t.texelBytesPerFrame())) + " texels + " +
+                byteSize(uint64_t(t.frameCount) * uint64_t(t.blockIndexBytesPerFrame())) + " block indices in slot 1)";
+    vram += ", " + percent(t.vramBytes(), TEXTURE_SLOT) + " of a 128 KB texture slot";
+    r.facts.push_back({"3D VRAM", vram});
+
+    if (t.format == TexelFormat::Compressed4x4)
+        r.warnings.push_back("Compressed4x4 needs texture slot 1: the recipes 3DBigTextures and 3DAllVram have it, "
+                             "the default 3D recipe doesn't.");
+    if (t.reducedFrom > 0)
+        r.warnings.push_back("The image has " + std::to_string(t.reducedFrom) + " colours, more than " +
+                             texelFormatName(t.format) + " holds: they were reduced (format3d: Compressed4x4 or "
+                             "Direct keep more).");
+    if (t.translucentTexels > 0 && !hasTexelAlpha(t.format))
+        r.warnings.push_back(std::to_string(t.translucentTexels) + " translucent texels became opaque or transparent: " +
+                             texelFormatName(t.format) + " has no per-texel transparency (A3I5 and A5I3 do).");
+    if (t.width != t.artWidth || t.height != t.artHeight)
+        r.warnings.push_back("Padded to a power of two: repeating (tiling) this texture shows the transparent padding.");
+}
+
 } // namespace
 
 std::string byteSize(uint64_t bytes)
@@ -33,7 +92,9 @@ AssetReport artReport(const BakedArt &art)
     AssetReport r;
     const int colours = int(art.palette.size());
     const bool bpp4 = art.format == SpriteFormat::Bpp4;
-    if (art.background)
+    if (!art.has2D)
+        r.facts.push_back({"Kind", "3D texture only (import settings \"use\": \"3d\"): no sprite or background"});
+    else if (art.background)
     {
         r.facts.push_back({"Kind", std::to_string(art.width) + " x " + std::to_string(art.height) +
                                        " background (an image layer: Background2D)"});
@@ -74,9 +135,11 @@ AssetReport artReport(const BakedArt &art)
             r.warnings.push_back("Most of the sprite is padding (" + percent(size - used, size) +
                                  "): the hardware's sizes are 8, 16, 32 and 64 pixels a side.");
     }
-    if (art.partialAlphaPixels > 0)
+    if (art.has2D && art.partialAlphaPixels > 0)
         r.warnings.push_back(std::to_string(art.partialAlphaPixels) +
-                             " half-transparent pixels are drawn opaque: the DS has no per-pixel alpha.");
+                             " half-transparent pixels are drawn opaque: sprites have no per-pixel alpha.");
+    if (art.texture3D)
+        addTexture3DFacts(*art.texture3D, r);
     return r;
 }
 

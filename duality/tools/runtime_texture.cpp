@@ -29,6 +29,17 @@ RuntimeTexture::RuntimeTexture(BakedArt art) : art_(std::move(art))
         data_.tileCount = uint16_t(art_.tileCount);
         data_.map = art_.map.data();
     }
+    if (!art_.has2D)
+    {
+        data_.kind = TextureKind::Only3D;
+        data_.palette = nullptr;
+        data_.tiles = nullptr;
+    }
+    if (art_.texture3D)
+    {
+        data3D_ = art_.texture3D->data();
+        data_.texture3D = &data3D_;
+    }
     for (const BakedCycle &c : art_.cycles)
         cycles_.push_back({c.entries.data(), uint8_t(c.entries.size()), uint8_t(c.ticks)});
     data_.cycles = cycles_.empty() ? nullptr : cycles_.data();

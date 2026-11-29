@@ -38,32 +38,13 @@
 
 #include "duality/platform/display_state.h"
 #include "duality/render/texture.h"
+#include "duality/tools/art_image.h"
+#include "duality/tools/texture_3d_converter.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
-
-struct Rgba
-{
-    uint8_t r = 0, g = 0, b = 0, a = 0;
-    bool operator==(const Rgba &) const = default;
-};
-
-struct ArtAnimation
-{
-    std::string name;
-    int first = 0, count = 0; // frames of the image
-    AnimationDirection direction = AnimationDirection::Forward;
-};
-
-// An image as read from a file: frames of RGBA pixels and the animations they form.
-struct ArtImage
-{
-    int width = 0, height = 0;
-    std::vector<std::vector<Rgba>> frames; // width * height pixels each, row by row
-    std::vector<int> durationsMs;          // one per frame
-    std::vector<ArtAnimation> animations;  // empty for a still
-};
 
 // Read an image. Problems go to `errors` as "path: error: ...".
 bool readAseprite(const std::string &path, ArtImage &out, std::vector<std::string> &errors);
@@ -99,6 +80,10 @@ struct BakedArt
     int tileCount = 0;
     std::vector<uint16_t> map;
     std::vector<BakedCycle> cycles; // palette animation (import settings)
+    // Import settings "use" (art_import_settings.h): without a 2D form (has2D false) only the
+    // name, art size, frames' timing and animations above are set; the 3D form, if made, here.
+    bool has2D = true;
+    std::optional<BakedTexture3D> texture3D;
     int cellsWide() const { return (width + 7) / 8; }
     int cellsHigh() const { return (height + 7) / 8; }
 
@@ -110,8 +95,10 @@ struct BakedArt
 bool bakeArt(const ArtImage &image, const std::string &name, const std::string &path, BakedArt &out,
              std::vector<std::string> &errors, std::vector<std::string> &warnings, bool asBackground = false);
 
-// rgb15 from 8-bit channels, rounded: 255 -> 31, 0 -> 0.
-uint16_t toRgb15(Rgba c);
+// An image without a 2D form (import settings "use": "3d"): only its name, size, frame
+// timing and animations, for the Texture that carries the 3D form.
+bool bakeArtTiming(const ArtImage &image, const std::string &name, const std::string &path, BakedArt &out,
+                   std::vector<std::string> &errors);
 
 // Every .aseprite, .ase and .png file under `root`, recursively, sorted by path
 // ('/' separators). Empty if the folder doesn't exist.

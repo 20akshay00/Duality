@@ -182,8 +182,13 @@ HOST_ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path 
                     $(wildcard $(DUALITY)/tools/dlscene/*.cpp)
 HOST_CXXFLAGS    := -std=c++20 -O1 -I$(DUALITY) -I. $(DEFINES)
 HOST_ENGINE_DIR  := $(call engineDir,host,$(HOST_CXX) $(HOST_CXXFLAGS))
+# ptexconv (C), the 3D texture converter's encoder (third_party/ptexconv/README.md); in the
+# converter and the PC host, never in the ROM.
+PTEXCONV_ROOT    := $(DUALITY)
+include $(DUALITY)/third_party/ptexconv/ptexconv.mk
 HOST_OBJS        := $(patsubst %.cpp,$(HOSTDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_SRCS)) \
-                    $(patsubst $(DUALITY)/%.cpp,$(HOST_ENGINE_DIR)/%.cpp.o,$(HOST_ENGINE_SRCS))
+                    $(patsubst $(DUALITY)/%.cpp,$(HOST_ENGINE_DIR)/%.cpp.o,$(HOST_ENGINE_SRCS)) \
+                    $(patsubst $(DUALITY)/%.c,$(HOST_ENGINE_DIR)/%.c.o,$(PTEXCONV_SRCS))
 DLSCENE          := $(HOSTDIR)/dlscene.exe
 
 DOCS_JSON  := $(BUILDDIR)/docs.json
@@ -313,6 +318,11 @@ $(HOST_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	@echo "  HOSTCXX [duality] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) -MMD -MP -c -o $@ $<
+
+$(HOST_ENGINE_DIR)/%.c.o: $(DUALITY)/%.c
+	@echo "  HOSTCC  [duality] $*.c"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CC) $(PTEXCONV_CFLAGS) -MMD -MP -c -o $@ $<
 
 # -static: the converter runs without the PC compiler's DLLs on PATH.
 $(DLSCENE): $(HOST_OBJS) $(GAME_SRCS_LIST)
@@ -496,6 +506,7 @@ PC_GAME_OBJS   := $(patsubst %.cpp,$(PCDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_S
                   $(PC_MAPS_CPP).o $(PC_NAME_CPP).o
 PC_ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(PC_ENGINE_SRCS)) \
                   $(patsubst $(DUALITY)/%.c,$(PC_ENGINE_DIR)/%.c.o,$(MAXMOD_SRCS)) \
+                  $(patsubst $(DUALITY)/%.c,$(PC_ENGINE_DIR)/%.c.o,$(PTEXCONV_SRCS)) \
                   $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(IMGUI_SRCS))
 PC_OBJS        := $(PC_GAME_OBJS) $(PC_ENGINE_OBJS)
 
@@ -521,6 +532,11 @@ $(PC_ENGINE_DIR)/third_party/imgui/%.cpp.o: $(IMGUI_DIR)/%.cpp
 	@echo "  PCCXX   [imgui] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(IMGUI_CXXFLAGS) -MMD -MP -c -o $@ $<
+
+$(PC_ENGINE_DIR)/third_party/ptexconv/%.c.o: $(DUALITY)/third_party/ptexconv/%.c
+	@echo "  PCCC    [ptexconv] $*.c"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CC) $(PTEXCONV_CFLAGS) -MMD -MP -c -o $@ $<
 
 $(PC_ENGINE_DIR)/%.c.o: $(DUALITY)/%.c
 	@echo "  PCCC    [duality] $*.c"

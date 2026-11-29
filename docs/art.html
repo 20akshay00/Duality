@@ -361,6 +361,12 @@ running, a glowing edge, with no pixel redrawn: only the palette changes, a few 
 palette slot): an artist's palette order doesn't survive. A colour the image doesn't have is an error. Every user of the
 image animates in step (they share its palette); tinted copies (<code>modulate</code>) and the screen's tint turn with it.
 Bitmap sprites (a sprite at its own translucency) don't animate their palette.</p>
+<p><b>use</b> says which forms the build makes: <code>"2d"</code> (the default: a sprite or background),
+<code>"3d"</code> (a texture for 3D models only, without 2D's limits on size and colours) or <code>"both"</code>.
+<b>format3d</b> names the 3D texture's format instead of letting the converter choose. The 3D form is described in
+<a href="3d.html#textures">3d.html, section 5b</a>.</p>
+<div class="tree">art/props/crate.import.json   { "use": "3d" }
+art/props/glass.import.json   { "use": "both", "format3d": "A3I5" }</div>
 </main>
 
 <script>

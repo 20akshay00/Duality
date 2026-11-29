@@ -92,6 +92,8 @@ void Texture::toTiles(const uint8_t *rows, uint8_t *tiles, int width, int height
 void Texture::acquire(Engine screen)
 {
     int s = int(screen);
+    DL_ASSERT(has2D(), "texture '%s' was imported for 3D only (its import settings: \"use\": \"3d\"); "
+                       "use \"both\" to show it in 2D too", name_);
     if (isBitmap()) // one copy for both screens (the bitmap palette is the same on both)
     {
         if (users_[0] + users_[1] == 0)

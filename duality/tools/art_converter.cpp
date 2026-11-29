@@ -347,6 +347,39 @@ std::string hex(int value, int digits)
     return buf;
 }
 
+// A texture's 3D form as constants: dlArt3DTexelsN, its block indices and palette, dlArt3DN.
+void writeTexture3D(std::ostringstream &o, const BakedTexture3D &t, const std::string &id)
+{
+    o << "// 3D: " << texelFormatName(t.format) << ", " << t.width << "x" << t.height << ", "
+      << t.palette.size() << " palette colours";
+    if (t.reducedFrom > 0)
+        o << " (reduced from " << t.reducedFrom << ")";
+    o << "\n";
+    o << "alignas(4) static const uint8_t dlArt3DTexels" << id << "[] = {";
+    for (size_t k = 0; k < t.texels.size(); k++)
+        o << (k % 16 == 0 ? "\n    " : " ") << hex(t.texels[k], 2) << ",";
+    o << "\n};\n";
+    if (!t.blockIndices.empty())
+    {
+        o << "alignas(4) static const uint16_t dlArt3DIndices" << id << "[] = {";
+        for (size_t k = 0; k < t.blockIndices.size(); k++)
+            o << (k % 12 == 0 ? "\n    " : " ") << hex(t.blockIndices[k], 4) << ",";
+        o << "\n};\n";
+    }
+    if (!t.palette.empty())
+    {
+        o << "alignas(4) static const uint16_t dlArt3DPalette" << id << "[] = {";
+        for (size_t k = 0; k < t.palette.size(); k++)
+            o << (k % 12 == 0 ? "\n    " : " ") << hex(t.palette[k], 4) << ",";
+        o << "\n};\n";
+    }
+    o << "static const Texture3DData dlArt3D" << id << " = {TexelFormat::" << texelFormatName(t.format) << ", "
+      << t.width << ", " << t.height << ", " << t.artWidth << ", " << t.artHeight << ", "
+      << (t.colour0Transparent ? "true" : "false") << ", " << t.palette.size() << ", "
+      << (t.palette.empty() ? std::string("nullptr") : "dlArt3DPalette" + id) << ", dlArt3DTexels" << id << ", "
+      << (t.blockIndices.empty() ? std::string("nullptr") : "dlArt3DIndices" + id) << "};\n";
+}
+
 } // namespace
 
 // --- Reading ---------------------------------------------------------------------------------
@@ -426,6 +459,24 @@ uint16_t toRgb15(Rgba c)
     auto five = [](int v) { return (v * 31 + 127) / 255; };
     return uint16_t(five(c.r) | (five(c.g) << 5) | (five(c.b) << 10));
 }
+
+namespace
+{
+// Frame durations in frames at 60 per second (at most 65535, about 18 minutes), and the
+// animations checked against the frames.
+bool bakeFrameTicks(const ArtImage &image, const std::string &path, BakedArt &out, std::vector<std::string> &errors)
+{
+    for (int ms : image.durationsMs)
+        out.frameTicks.push_back(std::clamp((ms * 60 + 500) / 1000, 1, 65535));
+    for (const ArtAnimation &anim : image.animations)
+        if (anim.count <= 0 || anim.first < 0 || anim.first + anim.count > out.frameCount)
+        {
+            errors.push_back(path + ": error: animation '" + anim.name + "' has frames outside the file");
+            return false;
+        }
+    return true;
+}
+} // namespace
 
 bool bakeArt(const ArtImage &image, const std::string &name, const std::string &path, BakedArt &out,
              std::vector<std::string> &errors, std::vector<std::string> &warnings, bool asBackground)
@@ -524,16 +575,21 @@ bool bakeArt(const ArtImage &image, const std::string &name, const std::string &
             }
     }
 
-    // 6. Durations in frames (at most 65535, about 18 minutes).
-    for (int ms : image.durationsMs)
-        out.frameTicks.push_back(std::clamp((ms * 60 + 500) / 1000, 1, 65535));
-    for (const ArtAnimation &anim : image.animations)
-        if (anim.count <= 0 || anim.first < 0 || anim.first + anim.count > out.frameCount)
-        {
-            errors.push_back(path + ": error: animation '" + anim.name + "' has frames outside the file");
-            return false;
-        }
-    return true;
+    // 6. Durations in frames.
+    return bakeFrameTicks(image, path, out, errors);
+}
+
+bool bakeArtTiming(const ArtImage &image, const std::string &name, const std::string &path, BakedArt &out,
+                   std::vector<std::string> &errors)
+{
+    out = BakedArt{};
+    out.name = name;
+    out.has2D = false;
+    out.width = out.artWidth = image.width;
+    out.height = out.artHeight = image.height;
+    out.frameCount = int(image.frames.size());
+    out.animations = image.animations;
+    return bakeFrameTicks(image, path, out, errors);
 }
 
 // --- Files ------------------------------------------------------------------------------------
@@ -584,9 +640,24 @@ bool convertArtFile(const std::string &root, const std::string &path, BakedArt &
     ArtImportSettings settings;
     const std::string ext = lower(fs::path(path).extension().string());
     const bool ok = ext == ".png" ? readPng(path, image, errors) : readAseprite(path, image, errors);
-    return ok && readImportSettings(path, settings, errors) && applyImportSettings(settings, path, image, errors) &&
-           bakeArt(image, artName(root, path), path, out, errors, warnings) &&
-           applyCycles(settings, path, out, errors);
+    if (!ok || !readImportSettings(path, settings, errors) || !applyImportSettings(settings, path, image, errors))
+        return false;
+    if (settings.has2D())
+    {
+        if (!bakeArt(image, artName(root, path), path, out, errors, warnings) ||
+            !applyCycles(settings, path, out, errors))
+            return false;
+    }
+    else if (!bakeArtTiming(image, artName(root, path), path, out, errors))
+        return false;
+    if (settings.has3D())
+    {
+        BakedTexture3D texture;
+        if (!bakeTexture3D(image, settings.format3D, path, texture, errors, warnings))
+            return false;
+        out.texture3D = std::move(texture);
+    }
+    return true;
 }
 
 // --- art.cpp -----------------------------------------------------------------------------------
@@ -601,7 +672,9 @@ std::string artToCpp(const std::vector<BakedArt> &art)
         const BakedArt &a = art[i];
         const std::string id = std::to_string(i);
         o << "\n// \"" << a.name << "\": " << a.artWidth << "x" << a.artHeight;
-        if (a.bitmap)
+        if (!a.has2D)
+            o << ", 3D only, " << a.frameCount << (a.frameCount == 1 ? " frame" : " frames") << "\n";
+        else if (a.bitmap)
             o << " bitmap, " << a.palette.size() << " colours\n";
         else if (a.background)
             o << " background, " << a.palette.size() << " colours, " << a.tileCount << " distinct tiles of "
@@ -614,17 +687,22 @@ std::string artToCpp(const std::vector<BakedArt> &art)
               << " colours, " << a.frameCount << (a.frameCount == 1 ? " frame" : " frames") << "\n";
         }
 
-        o << "alignas(4) static const uint16_t dlArtPalette" << id << "[] = {";
-        for (size_t k = 0; k < a.palette.size(); k++)
-            o << (k % 12 == 0 ? "\n    " : " ") << hex(a.palette[k], 4) << ",";
-        if (a.palette.empty())
-            o << "0";
-        o << "\n};\n";
+        if (a.has2D)
+        {
+            o << "alignas(4) static const uint16_t dlArtPalette" << id << "[] = {";
+            for (size_t k = 0; k < a.palette.size(); k++)
+                o << (k % 12 == 0 ? "\n    " : " ") << hex(a.palette[k], 4) << ",";
+            if (a.palette.empty())
+                o << "0";
+            o << "\n};\n";
 
-        o << "alignas(4) static const uint8_t dlArtTiles" << id << "[] = {";
-        for (size_t k = 0; k < a.tiles.size(); k++)
-            o << (k % 16 == 0 ? "\n    " : " ") << hex(a.tiles[k], 2) << ",";
-        o << "\n};\n";
+            o << "alignas(4) static const uint8_t dlArtTiles" << id << "[] = {";
+            for (size_t k = 0; k < a.tiles.size(); k++)
+                o << (k % 16 == 0 ? "\n    " : " ") << hex(a.tiles[k], 2) << ",";
+            o << "\n};\n";
+        }
+        if (a.texture3D)
+            writeTexture3D(o, *a.texture3D, id);
 
         o << "static const uint16_t dlArtTicks" << id << "[] = {";
         for (size_t k = 0; k < a.frameTicks.size(); k++)
@@ -669,14 +747,18 @@ std::string artToCpp(const std::vector<BakedArt> &art)
         }
         o << "static const TextureData dlArtData" << id << " = {SpriteFormat::"
           << (a.format == SpriteFormat::Bpp4 ? "Bpp4" : "Bpp8") << ", " << a.width << ", " << a.height << ", "
-          << a.palette.size() << ", " << a.frameCount << ", dlArtPalette" << id << ", dlArtTiles" << id
+          << (a.has2D ? a.palette.size() : 0) << ", " << a.frameCount << ", "
+          << (a.has2D ? "dlArtPalette" + id + ", dlArtTiles" + id : std::string("nullptr, nullptr"))
           << ", dlArtTicks" << id << ", " << a.animations.size() << ", "
           << (a.animations.empty() ? std::string("nullptr") : "dlArtAnims" + id);
-        if (a.background || !a.cycles.empty())
-            o << ", TextureKind::" << (a.bitmap ? "Bitmap" : a.background ? "Background" : "Sprite") << ", "
+        if (a.background || !a.cycles.empty() || !a.has2D || a.texture3D)
+            o << ", TextureKind::"
+              << (!a.has2D ? "Only3D" : a.bitmap ? "Bitmap" : a.background ? "Background" : "Sprite") << ", "
               << a.tileCount << ", " << (a.background && !a.bitmap ? "dlArtMap" + id : std::string("nullptr"));
-        if (!a.cycles.empty())
-            o << ", dlArtCycles" << id << ", " << a.cycles.size();
+        if (!a.cycles.empty() || a.texture3D)
+            o << ", " << (a.cycles.empty() ? std::string("nullptr") : "dlArtCycles" + id) << ", " << a.cycles.size();
+        if (a.texture3D)
+            o << ", &dlArt3D" << id;
         o << "};\n";
         const std::string quoted = cString(a.name);
         o << "static Texture dlArt" << id << " = Texture::fromData(\"" << quoted << "\", dlArtData" << id << ");\n";

@@ -14,6 +14,7 @@ new decisions here and in architecture.md, and waits for the owner's approval to
 | 3D-0 design + walkthrough | done (docs/3d.html, architecture.md "Phase 19"; recipes approved 2026-11-29) |
 | 3D-1 the console's VRAM plan | done 2026-11-29: platform/vram_recipe.h (R0-R3 + a game's own), `3D` role, scene format v6, main engine's scene decides, `SceneStage::setVramRecipe` |
 | 3D-2 fixed-point 3D maths | done 2026-11-29: core/math Vector3/4, EulerAngles, Basis, Quaternion, Transform3D, Projection, Plane, AABB, Frustum, GxMatrix (`toGx()`); inverse trig; docs/3d.html 3b |
+| 3D-3 textures for 3D | done 2026-11-29: render/texel_format.h, Texture3DData on TextureData, TextureMemory (core/memory/span_allocator.h; 4x4 tied pairs), texture_3d_converter (+ ptexconv vendored), import settings `use` / `format3d`, asset report; docs/3d.html 5b. Upload: 3D-4 |
 | (all others) | not started |
 
 ## Decisions
@@ -89,6 +90,15 @@ Made in 3D-2 (2026-11-29, confirmed by the owner):
 - **Camera-relative rendering (a rule for 3D-7):** the tree walk subtracts the camera's position from each node's
   global origin first (exact in fx12), then rotates: R^-1 (p - c), never R^-1 p - R^-1 c. Otherwise the rotation's
   ~0.1 % error scales with the distance from the world origin (0.5 m of jitter at 500 m) instead of from the camera.
+Made in 3D-3 (2026-11-29, owner):
+- **4x4 encoder: ptexconv vendored** (Garhoogin, BSD-2-Clause) in third_party/ptexconv, with its colour reducer.
+- **Too many colours for a 3D format: reduced**, with "reduced from N colours" in the asset report (2D stays strict).
+- **Non-power-of-two 3D images are padded** with transparency (art top-left, art size recorded for 3D-8's UV
+  scaling; the report warns that repeating shows the padding).
+- **Upload into VRAM comes in 3D-4** with the cube; 3D-3 is the allocator, formats, data and report.
+- (Made in the piece, for the owner to confirm:) the automatic format never picks Compressed4x4 or Direct: the default
+  recipe (R1) has no slot 1, so >256 colours become a reduced Palette256; `"format3d"` asks for the others. Soft
+  (translucent) edges choose A5I3 / A3I5 automatically. An image is `"use": "2d"` until 3D-8 marks textures by use.
 - Rounding in `Fixed::operator*` itself (single products still truncate) is left for a separate change: it touches
   every 2D result by up to one step.
 

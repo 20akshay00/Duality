@@ -29,6 +29,11 @@ SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
         editor/project/project_files.cpp editor/project/asset_report.cpp editor/project/file_import.cpp editor/project/build_problems.cpp editor/project/signal_connections.cpp editor/project/project_watcher.cpp editor/project/file_operations.cpp \
         $(shell find tests -name '*.cpp' -not -path 'tests/dldoc/*')
 OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
+# ptexconv (C), the 3D texture converter's encoder (third_party/ptexconv/README.md).
+PTEXCONV_ROOT := .
+include third_party/ptexconv/ptexconv.mk
+HOST_CC ?= gcc
+OBJS    += $(patsubst %.c,$(OUT)/obj/%.c.o,$(PTEXCONV_SRCS))
 
 # The docs reader's tests (tests/dldoc) are a second program: they link libclang, a DLL,
 # which the static test program can't. Built only where libclang is installed.
@@ -55,5 +60,10 @@ $(OUT)/obj/%.o: %.cpp
 	@echo "  CXX     $<"
 	@mkdir -p $(@D)
 	@$(HOST_CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+
+$(OUT)/obj/%.c.o: %.c
+	@echo "  CC      $<"
+	@mkdir -p $(@D)
+	@$(HOST_CC) $(PTEXCONV_CFLAGS) -MMD -MP -c -o $@ $<
 
 -include $(OBJS:.o=.d) $(DLDOC_TEST_OBJS:.o=.d)

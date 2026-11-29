@@ -98,11 +98,34 @@ bool parseImportSettings(const std::string &text, const std::string &path, ArtIm
             if (out.cycles.size() > 16)
                 return error("at most 16 cycles per image");
         }
+        else if (it.key() == "use")
+        {
+            const std::string use = it.value().is_string() ? it.value().get<std::string>() : "";
+            if (use == "2d")
+                out.use = ArtUse::TwoD;
+            else if (use == "3d")
+                out.use = ArtUse::ThreeD;
+            else if (use == "both")
+                out.use = ArtUse::Both;
+            else
+                return error("\"use\" is \"2d\", \"3d\" or \"both\"");
+        }
+        else if (it.key() == "format3d")
+        {
+            TexelFormat format;
+            if (!it.value().is_string() || !texelFormatFromName(it.value().get<std::string>().c_str(), format))
+                return error("\"format3d\" is A3I5, A5I3, Palette4, Palette16, Palette256, Compressed4x4 or Direct");
+            out.format3D = format;
+        }
         else
-            return error("unknown setting \"" + it.key() + "\" (known: progressFrames, fill, cycles)");
+            return error("unknown setting \"" + it.key() + "\" (known: progressFrames, fill, cycles, use, format3d)");
     }
     if (j.contains("fill") && out.progressFrames == 0)
         return error("\"fill\" goes with \"progressFrames\"");
+    if (out.format3D && out.use == ArtUse::TwoD)
+        return error("\"format3d\" goes with \"use\": \"3d\" or \"both\"");
+    if (out.use == ArtUse::ThreeD && (out.progressFrames > 0 || !out.cycles.empty()))
+        return error("\"progressFrames\" and \"cycles\" are for 2D: they go with \"use\": \"2d\" or \"both\"");
     return true;
 }
 

@@ -86,3 +86,35 @@ TEST(a_streamed_recording_reports_its_rom_and_ram)
     CHECK(fact(r, "Converted") == "32768 Hz, stereo, IMA-ADPCM (from 44100 Hz)");
     CHECK(fact(r, "ROM") == "807.0 KB" && fact(r, "RAM") == "32 KB while it plays (the stream's ring)");
 }
+
+TEST(asset_report_of_a_3d_texture)
+{
+    BakedArt art;
+    art.has2D = false;
+    art.width = art.artWidth = 48;
+    art.height = art.artHeight = 64;
+    art.frameCount = 1;
+    BakedTexture3D t;
+    t.format = TexelFormat::Compressed4x4;
+    t.width = t.height = 64;
+    t.artWidth = 48;
+    t.artHeight = 64;
+    t.frameCount = 1;
+    t.palette.assign(128, 0);
+    art.texture3D = t;
+    const AssetReport r = artReport(art);
+    CHECK(fact(r, "Kind").find("3D texture only") == 0);
+    CHECK(fact(r, "3D format").find("Compressed4x4") == 0);
+    CHECK(fact(r, "3D size") == "64 x 64 (the image is 48 x 64, padded with transparency)");
+    CHECK(fact(r, "3D palette") == "128 palette entries, 256 B, 1.6 % of the 3D recipe's 16 KB");
+    CHECK(fact(r, "3D VRAM") == "1.5 KB (1 KB texels + 512 B block indices in slot 1), 1.2 % of a 128 KB texture slot");
+    CHECK(warns(r, "needs texture slot 1"));
+    CHECK(warns(r, "repeating"));
+    CHECK(fact(r, "Colours").empty()); // no 2D form, no 2D facts
+
+    art.texture3D->format = TexelFormat::Palette256;
+    art.texture3D->reducedFrom = 900;
+    const AssetReport reduced = artReport(art);
+    CHECK(fact(reduced, "3D palette").find("reduced from 900 colours") != std::string::npos);
+    CHECK(warns(reduced, "were reduced"));
+}
