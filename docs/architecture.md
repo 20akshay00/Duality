@@ -686,12 +686,14 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     `///` would list the property twice). Pages: SceneTree, Tween, Input, OS, Debug, Save
     data, fx12, Vector2, Signals. The D5 test (`the_engine_documents_its_core_code_api`)
     checks Node's list, `moveAndSlide` and that every page has text and entries.
-    *Known gaps in dldoc:* friend functions are not read (fx12's and Vector2's binary
-    operators, `abs`, are documented but absent); indented example lines in a `///` block
-    are joined into one paragraph; an enum entry shows no values; members of a class
-    template show `Fixed<Frac>` rather than `fx12`; the summary ends at the first ". "
-    ("e.g. 2026"); a documented plain struct outside a page (KinematicCollision2D) is not
-    shown.
+    Then (2026-11-29): friend functions are read (fx12's and Vector2's operators, `abs`);
+    a line indented four spaces past the usual one (`///     code`) is an example, kept
+    line by line and drawn as a code block (a framed box, unwrapped); an abbreviation's dot ("e.g.")
+    doesn't end the summary; an accessor's property carries its `setter` (docs.json), shown
+    as "set with setText()" under it, and a setter never becomes a code member.
+    *Known gaps in dldoc:* an enum entry shows no values; members of a class template
+    show `Fixed<Frac>` rather than `fx12`; a documented plain struct outside a page
+    (KinematicCollision2D) is not shown.
 - **The smaller v1 features, part 1: files (2026-11-28):**
   - **Outside changes** (`editor/project/project_watcher`, tested): once a second the editor compares
     the times of `scenes/`, `art/`, `maps/`, `fonts/`, `sounds/` and `project.json`. A changed scene

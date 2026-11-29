@@ -109,6 +109,21 @@ TEST(doc_extractor_joins_registrations_with_declarations)
     CHECK(json.find("\"summary\": \"A thing that waits.\"") != std::string::npos);
     CHECK(json.find("\"signature\": \"sig frames\"") != std::string::npos);
     CHECK(json.find("\"code\": [") != std::string::npos && json.find("\"qualified\": \"Waiter::ring\"") != std::string::npos);
+    // An accessor's property names its setter, which never becomes a code member.
+    CHECK(member(t, "bell")->setter == "setBell" && member(t, "frames")->setter.empty());
+    CHECK(json.find("\"setter\": \"setBell\"") != std::string::npos);
+}
+
+TEST(doc_text_keeps_examples_and_abbreviations)
+{
+    // Lines indented four spaces past the usual one keep their breaks and indentation.
+    const std::string text = docText("/// Use it so:\n///\n///     if (a)\n///         b();\n/// Then more.");
+    CHECK(text == "Use it so:\n\n    if (a)\n        b();\n\nThen more.");
+    CHECK(docSummary(text) == "Use it so:" && docDetails(text) == "    if (a)\n        b();\n\nThen more.");
+    // A doc that starts with an example keeps the first line's indentation in its details.
+    CHECK(docDetails("Summary.\n\n    code();") == "    code();");
+    // An abbreviation's dot doesn't end the summary.
+    CHECK(docSummary("The year, e.g. 2026. More.") == "The year, e.g. 2026.");
 }
 
 TEST(doc_extractor_makes_a_page_of_a_header_with_an_at_page_block)

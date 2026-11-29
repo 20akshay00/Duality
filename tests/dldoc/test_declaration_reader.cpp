@@ -237,6 +237,16 @@ TEST(the_engine_documents_its_core_code_api)
         CHECK(hasCode("Node", name));
     CHECK(hasCode("CharacterBody2D", "moveAndSlide"));
 
+    // Friend functions are read: fx12's and Vector2's operators are on their pages.
+    for (const PageDoc &p : docs.pages)
+        if (p.name == "fx12" || p.name == "Vector2")
+        {
+            bool plus = false;
+            for (const CodeDoc &e : p.entries)
+                plus = plus || (e.name == "operator+" && !e.text.empty());
+            CHECK(plus);
+        }
+
     CHECK(!docs.pages.empty());
     for (const PageDoc &p : docs.pages)
     {

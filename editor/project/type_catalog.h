@@ -32,6 +32,7 @@ struct CatalogMember
     std::string showIf;
     std::vector<std::string> showIfValues;
     std::string signature; // its C++ declaration ("Texture *texture() const"); "" if not known
+    std::string setter;    // what game code sets it with ("setTexture"); "" for a plain field
 };
 
 // A documented declaration game code uses directly, beyond what scene files name: a

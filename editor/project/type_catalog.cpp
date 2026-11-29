@@ -40,6 +40,7 @@ void members(const Json &from, const char *key, const char *typeKey, const Json 
                 c.summary = str(*d, "summary");
                 c.details = str(*d, "details");
                 c.signature = str(*d, "signature");
+                c.setter = str(*d, "setter");
                 if (d->contains("hints") && (*d)["hints"].is_object())
                 {
                     const Json &h = (*d)["hints"];

@@ -83,6 +83,7 @@ struct MemberDoc
     std::string text;       // the whole doc, "" if it has none (without its @ hints)
     std::map<std::string, std::string> hints; // tag -> its arguments ("range" -> "0 90 1")
     std::string signature;  // its declaration ("" if the reader didn't find it)
+    std::string setter;     // an accessor's setter, which game code calls ("setTexture"); "" otherwise
 };
 
 // A documented public declaration that isn't a registration: a type's code member or a

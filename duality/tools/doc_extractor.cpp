@@ -24,6 +24,23 @@ std::string trim(const std::string &s)
     return s.substr(a, b - a);
 }
 
+// Without the blank lines and spaces around it, but keeping its first line's indentation
+// (a doc that starts with an example).
+std::string trimBlankLines(const std::string &s)
+{
+    size_t a = 0, b = s.size();
+    while (a < b && (s[a] == ' ' || s[a] == '\n'))
+        a++;
+    size_t lineStart = a;
+    while (lineStart > 0 && s[lineStart - 1] == ' ')
+        lineStart--;
+    if (a - lineStart >= 4) // an example's indentation (joinDoc)
+        a = lineStart;
+    while (b > a && std::isspace(static_cast<unsigned char>(s[b - 1])))
+        b--;
+    return s.substr(a, b - a);
+}
+
 bool isIdentChar(char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; }
 
 
@@ -172,28 +189,45 @@ struct HeaderDocs
 
 std::string joinDoc(const std::vector<std::string> &lines)
 {
-    // Lines into paragraphs: a blank /// line separates them.
-    std::string out, paragraph;
-    auto flush = [&] {
-        if (paragraph.empty())
+    // Lines into paragraphs: a blank /// line separates them. A line indented four spaces
+    // past the usual one (`///     code`) is an example: its block keeps its line breaks
+    // and indentation, each line starting with four spaces.
+    std::string out, paragraph, example;
+    auto add = [&](std::string &block) {
+        if (block.empty())
             return;
         if (!out.empty())
             out += "\n\n";
-        out += paragraph;
-        paragraph.clear();
+        out += block;
+        block.clear();
     };
     std::string tags; // @ lines: kept apart, one per line, after the text
     for (const std::string &l : lines)
     {
         const std::string t = trim(l);
         if (t.empty())
-            flush();
+        {
+            add(paragraph);
+            add(example);
+        }
+        else if (l.rfind("     ", 0) == 0)
+        {
+            add(paragraph);
+            std::string code = l.substr(1);
+            while (!code.empty() && std::isspace(static_cast<unsigned char>(code.back())))
+                code.pop_back();
+            example += (example.empty() ? "" : "\n") + code;
+        }
         else if (t[0] == '@')
             tags += '\n' + t;
         else
+        {
+            add(example);
             paragraph += (paragraph.empty() ? "" : " ") + t;
+        }
     }
-    flush();
+    add(paragraph);
+    add(example);
     return out + tags;
 }
 
@@ -260,7 +294,7 @@ CodeDoc codeDoc(const DeclarationDoc &d)
     while (std::getline(lines, line))
         if (line.empty() || line[0] != '@')
             text += (text.empty() ? std::string() : std::string("\n")) + line;
-    return CodeDoc{d.name, d.qualified, d.kind, d.signature, trim(text), d.isVirtual, d.isStatic};
+    return CodeDoc{d.name, d.qualified, d.kind, d.signature, trimBlankLines(text), d.isVirtual, d.isStatic};
 }
 
 bool readFile(const std::string &path, std::string &out)
@@ -421,13 +455,13 @@ DocSet extractDocs(const std::vector<std::string> &files, const std::vector<Decl
                 if (!splitCall(items[i], macro, args) || args.empty())
                     continue;
                 if (macro == "DL_FIELD" || macro == "DL_ANGLE" || macro == "DL_AUTO_FIELD")
-                    r.members.push_back({args[0], "property", args[0], "", {}, ""});
+                    r.members.push_back({args[0], "property", args[0], "", {}, "", ""});
                 else if ((macro == "DL_ACCESSOR" || macro == "DL_AUTO_ACCESSOR") && args.size() == 3)
-                    r.members.push_back({args[0], "property", args[1], "", {}, ""});
+                    r.members.push_back({args[0], "property", args[1], "", {}, "", args[2]});
                 else if (macro == "DL_SIGNAL")
-                    r.members.push_back({args[0], "signal", args[0], "", {}, ""});
+                    r.members.push_back({args[0], "signal", args[0], "", {}, "", ""});
                 else if (macro == "DL_METHOD")
-                    r.members.push_back({args[0], "method", args[0], "", {}, ""});
+                    r.members.push_back({args[0], "method", args[0], "", {}, "", ""});
             }
             registrations.push_back(std::move(r));
         }
@@ -465,6 +499,8 @@ DocSet extractDocs(const std::vector<std::string> &files, const std::vector<Decl
         for (MemberDoc &m : r.members)
         {
             identifiers.insert(m.identifier);
+            if (!m.setter.empty())
+                identifiers.insert(m.setter); // shown with its property, never as code
             const DeclarationDoc *d = lookup(headers, r.type, m.identifier);
             m.text = d ? d->text : "";
             m.signature = d ? d->signature : "";
@@ -524,14 +560,22 @@ std::string docSummary(const std::string &text)
     const std::string paragraph = text.substr(0, text.find("\n\n"));
     for (size_t i = 0; i + 1 < paragraph.size(); i++)
         if (paragraph[i] == '.' && paragraph[i + 1] == ' ')
+        {
+            // Not an abbreviation's dot ("e.g. 2026", "i.e. "): its word has a dot inside.
+            size_t start = i;
+            while (start > 0 && paragraph[start - 1] != ' ')
+                start--;
+            if (paragraph.find('.', start) < i)
+                continue;
             return paragraph.substr(0, i + 1);
+        }
     return paragraph;
 }
 
 std::string docDetails(const std::string &text)
 {
     const std::string summary = docSummary(text);
-    return trim(text.substr(summary.size()));
+    return trimBlankLines(text.substr(summary.size()));
 }
 
 std::vector<std::string> undocumented(const DocSet &docs, const std::string &pathPrefix)
@@ -624,6 +668,8 @@ std::string docsJson(const DocSet &docs)
             }
             if (!m.signature.empty())
                 member["signature"] = m.signature;
+            if (!m.setter.empty())
+                member["setter"] = m.setter;
             type["members"].push_back(member);
         }
         type["code"] = Json::array();

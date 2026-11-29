@@ -183,7 +183,9 @@ CXChildVisitResult visit(CXCursor c, CXCursor, CXClientData data)
 {
     Reader &reader = *static_cast<Reader *>(data);
     const CXCursorKind k = clang_getCursorKind(c);
-    if (k == CXCursor_Namespace || k == CXCursor_LinkageSpec)
+    // A friend function (fx12's `a + b`) is declared inside its class but belongs to the
+    // namespace around it: it is read like a namespace's function.
+    if (k == CXCursor_Namespace || k == CXCursor_LinkageSpec || k == CXCursor_FriendDecl)
         return CXChildVisit_Recurse;
     const char *kind = kindName(k);
     if (!kind)

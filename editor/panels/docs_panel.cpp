@@ -39,6 +39,64 @@ std::string valueText(const nlohmann::ordered_json &v)
     return v.dump();
 }
 
+// An example as a code block: its lines unwrapped, on a framed, darker box the width of
+// the column (or of its longest line).
+void codeBlock(const std::string &block)
+{
+    std::string code; // without the four spaces that mark each line as an example
+    for (size_t at = 0; at < block.size();)
+    {
+        size_t end = block.find('\n', at);
+        if (end == std::string::npos)
+            end = block.size();
+        const size_t from = std::min(at + 4, end);
+        code += block.substr(from, end - from);
+        if (end < block.size())
+            code += '\n';
+        at = end + 1;
+    }
+    const ImGuiStyle &style = ImGui::GetStyle();
+    const ImVec2 pad = style.FramePadding, size = ImGui::CalcTextSize(code.c_str());
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const ImVec2 corner(at.x + std::max(ImGui::GetContentRegionAvail().x, size.x + 2 * pad.x),
+                        at.y + size.y + 2 * pad.y);
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(at, corner, monitor_style::SUNK, style.FrameRounding);
+    draw->AddRect(at, corner, monitor_style::LINE, style.FrameRounding);
+    ImGui::SetCursorScreenPos(ImVec2(at.x + pad.x, at.y + pad.y));
+    ImGui::TextColored(colour(monitor_style::INK), "%s", code.c_str());
+    ImGui::SetCursorScreenPos(ImVec2(at.x, corner.y));
+    ImGui::Dummy(ImVec2(0, 0)); // the box's height counts in the layout
+}
+
+// A doc's details: paragraphs wrap; an example (a block whose lines start with four
+// spaces, doc_extractor's joinDoc) is a code block.
+void details(const std::string &text)
+{
+    for (size_t at = 0; at < text.size();)
+    {
+        size_t end = text.find("\n\n", at);
+        if (end == std::string::npos)
+            end = text.size();
+        const std::string block = text.substr(at, end - at);
+        if (block.rfind("    ", 0) == 0)
+            codeBlock(block);
+        else
+        {
+            ImGui::PushStyleColor(ImGuiCol_Text, colour(monitor_style::MUTED));
+            ImGui::TextWrapped("%s", block.c_str());
+            ImGui::PopStyleColor();
+        }
+        at = end + 2;
+    }
+}
+
+void docText(const std::string &summary, const std::string &detailText)
+{
+    ImGui::TextWrapped("%s", summary.empty() ? "(no doc yet)" : summary.c_str());
+    details(detailText);
+}
+
 void members(const char *heading, const std::vector<CatalogMember> &list, bool properties)
 {
     if (list.empty())
@@ -61,26 +119,11 @@ void members(const char *heading, const std::vector<CatalogMember> &list, bool p
             ImGui::TextColored(colour(monitor_style::FAINT), "%s", valueText(m.defaultValue).c_str());
         }
         ImGui::TableNextColumn();
-        ImGui::TextWrapped("%s", m.summary.empty() ? "(no doc yet)" : m.summary.c_str());
-        if (!m.details.empty())
-        {
-            ImGui::PushStyleColor(ImGuiCol_Text, colour(monitor_style::MUTED));
-            ImGui::TextWrapped("%s", m.details.c_str());
-            ImGui::PopStyleColor();
-        }
+        docText(m.summary, m.details);
+        if (!m.setter.empty())
+            ImGui::TextColored(colour(monitor_style::FAINT), "set with %s()", m.setter.c_str());
     }
     ImGui::EndTable();
-}
-
-void docText(const std::string &summary, const std::string &details)
-{
-    ImGui::TextWrapped("%s", summary.empty() ? "(no doc yet)" : summary.c_str());
-    if (!details.empty())
-    {
-        ImGui::PushStyleColor(ImGuiCol_Text, colour(monitor_style::MUTED));
-        ImGui::TextWrapped("%s", details.c_str());
-        ImGui::PopStyleColor();
-    }
 }
 
 // Declarations as written, each with its doc below it.
