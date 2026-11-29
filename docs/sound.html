@@ -349,14 +349,14 @@ editor's buttons do the same). The plot shows each frame's pitch (line) and volu
 </table>
 <h2 id="mic">12. The microphone</h2>
 <p>The DS (and the DSi) has a microphone between the screens. Only the ARM7 can read it: libnds's
-<code>soundMicRecord</code> makes it sample on a timer of its own (16,384 times a second here), into a buffer in main
+<code>soundMicRecord</code> makes it sample on a timer of its own (8,192 times a second here: on the DSi each sample costs the ARM7 about 60 &micro;s with interrupts off, and twice the rate starved it), into a buffer in main
 RAM in two halves, and tells the ARM9 each time a half is full (every 15.6 ms, about a frame). duality uses what it
 hears in two ways:</p>
 <table class="facts">
 <tr><td>How loud: input</td><td><code>input::micLevel()</code>, 0&ndash;1, and a <code>Mic</code> button held above a threshold,
 usable in actions: <code>{ "blow": ["Mic", "X"] }</code>, so a player without a microphone can press X</td></tr>
 <tr><td>What it heard: audio</td><td><code>audio::startRecording(clip)</code> into a buffer the game owns
-(<code>RecordingBuffer</code>, 16 KB a second), <code>audio::playRecording(clip, volume, pitch)</code> as an effect</td></tr>
+(<code>RecordingBuffer</code>, 8 KB a second), <code>audio::playRecording(clip, volume, pitch)</code> as an effect</td></tr>
 <tr><td>Powered</td><td>Only while used: an action with Mic, or the level asked for in the last frame or two, or a recording</td></tr>
 <tr><td>PC host</td><td>The computer's default recording device; M held over the window is a blow; the resource monitor's
 Console tab shows the level and has a Blow button</td></tr>

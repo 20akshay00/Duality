@@ -1,8 +1,8 @@
 // A recording from the microphone (docs/sound.html, "The microphone"): 8-bit samples at
-// platform::MIC_RATE (16384 a second), in a buffer the game owns, so RAM goes to recording only
+// platform::MIC_RATE (8192 a second), in a buffer the game owns, so RAM goes to recording only
 // in a game that records, and only as much as it asks for:
 //
-//     inline RecordingBuffer<2 * MIC_SAMPLES_PER_SECOND> voice; // two seconds: 32 KB
+//     inline RecordingBuffer<2 * MIC_SAMPLES_PER_SECOND> voice; // two seconds: 16 KB
 //
 //     audio::startRecording(voice);            // from now until full, or stopRecording()
 //     if (!audio::recording()) ...             // full: it stopped by itself
@@ -18,10 +18,10 @@
 
 constexpr int MIC_SAMPLES_PER_SECOND = platform::MIC_RATE;
 
+// Made only as a RecordingBuffer, which keeps the room playback needs before the samples.
 class Recording
 {
 public:
-    Recording(int8_t *buffer, int capacity) : buffer_(buffer), capacity_(capacity) {}
     Recording(const Recording &) = delete;
     Recording &operator=(const Recording &) = delete;
 
@@ -30,6 +30,9 @@ public:
     int length() const { return length_; } // samples recorded so far
     int frames() const { return int(int64_t(length_) * 60 / platform::MIC_RATE); } // at 60 a second
 
+protected:
+    Recording(int8_t *buffer, int capacity) : buffer_(buffer), capacity_(capacity) {}
+
 private:
     friend struct RecordingAccess; // audio.cpp
     int8_t *buffer_;
@@ -37,7 +40,8 @@ private:
     int length_ = 0;
 };
 
-// A Recording with its own buffer of `Samples` (whole words: a multiple of 4).
+// A Recording with its own buffer of `Samples` (whole words: a multiple of 4), and before it the
+// header playback writes (platform::SAMPLES_HEADER_BYTES: on the DS, Maxmod's; 324 bytes).
 template <int Samples>
 class RecordingBuffer : public Recording
 {
@@ -47,5 +51,7 @@ public:
     RecordingBuffer() : Recording(data_, Samples) {}
 
 private:
-    alignas(32) int8_t data_[Samples]; // (32: whole cache lines for the DS's flush before playing)
+    static_assert(platform::SAMPLES_HEADER_BYTES % 4 == 0, "the samples follow the header word-aligned");
+    alignas(32) uint8_t header_[platform::SAMPLES_HEADER_BYTES]; // (32: whole cache lines for the DS's flush)
+    int8_t data_[Samples];                                        // right after it: no padding between
 };

@@ -10,8 +10,11 @@
 #include "duality/core/assert.h"
 
 #include <maxmod9.h>
+#include <mm_mas.h>
 #include <nds/arm9/cache.h>
 #include <nds/arm9/sound.h>
+
+#include <cstring>
 
 namespace {
 
@@ -19,14 +22,20 @@ constexpr int MAX_IDS = 4096; // per kind (sample and module IDs)
 bool effectLoaded[MAX_IDS];
 bool musicLoaded[MAX_IDS];
 
+// A soundbank of one sample that is never loaded, for a game without Maxmod sounds of its own: the
+// ARM7 refuses every effect whose ID isn't below the bank's sample count, even one played from an
+// address (a recording), so a bank of none would play no recordings. Words: 1 sample and 0 modules,
+// two reserved (not checked), sample 0's offset (never read), no names dictionary.
+alignas(4) mm_word oneSampleBank[5] = {1, 0, 0, 0, 0xFFFFFFFF};
+
 } // namespace
 
 namespace platform {
 
 void initAudio(const uint8_t *bank, uint32_t size)
 {
-    if (size == 0) // only streamed music: Maxmod still runs the stream
-        mmInitNoSoundbank();
+    if (size == 0) // only streamed music or recordings: Maxmod still runs them
+        mmInitDefaultMem(oneSampleBank);
     else
         mmInitDefaultMem(reinterpret_cast<mm_addr>(const_cast<uint8_t *>(bank)));
 }
@@ -95,32 +104,50 @@ int playEffect(int id, int volume, int rate, bool interruptible)
 
 void stopEffect(int handle) { mmEffectCancel(mm_sfxhand(handle)); }
 
-// A recording: Maxmod plays samples from outside the soundbank given their description, which
-// must stay valid while they play (one per playing recording: a few slots, reused in turn).
+// A recording: this Maxmod (BlocksDS 1.25) plays a sample from outside the soundbank only as a MAS
+// file of that one sample, the waveform inline right after its header (effect.c: mmEffectEx). The
+// header goes into the SAMPLES_HEADER_BYTES the caller keeps before the samples: the prefix, the
+// head (no orders, instruments or patterns; one sample), the head's one table entry, the sample's
+// info (MSL ID 0xFFFF: its waveform follows), the DS sample (length, format, rate). Two plays of
+// one recording write the same header.
 namespace {
-mm_ds_sample recordingSamples[4];
-int nextRecordingSample = 0;
+constexpr int MAS_HEAD_AT = sizeof(mm_mas_prefix);
+constexpr int MAS_TABLE_AT = MAS_HEAD_AT + sizeof(mm_mas_head);
+constexpr int MAS_INFO_AT = MAS_TABLE_AT + sizeof(mm_word);
+constexpr int MAS_SAMPLE_AT = MAS_INFO_AT + sizeof(mm_mas_sample_info);
+static_assert(MAS_SAMPLE_AT + sizeof(mm_mas_ds_sample) == SAMPLES_HEADER_BYTES,
+              "platform::SAMPLES_HEADER_BYTES must be Maxmod's MAS header for one sample");
 } // namespace
 
-int playSamples(const int8_t *samples, int count, int sampleRate, int volume, int rate)
+int playSamples(int8_t *samples, int count, int sampleRate, int volume, int rate)
 {
     if (count < 4)
         return 0;
-    mm_ds_sample &s = recordingSamples[nextRecordingSample];
-    nextRecordingSample = (nextRecordingSample + 1) % 4;
-    s.loop_start = 0;
-    s.length = mm_word(count / 4); // in words: 4 samples of 8 bits
-    s.format = 0;                  // 8-bit PCM
-    s.repeat_mode = 2;             // one shot
-    s.base_rate = mm_hword(sampleRate * 1024 / 32768);
-    s.data = reinterpret_cast<mm_addr>(const_cast<int8_t *>(samples));
-    DC_FlushRange(samples, uint32_t(count)); // the ARM7 reads main RAM, not the ARM9's cache
+    uint8_t *mas = reinterpret_cast<uint8_t *>(samples) - SAMPLES_HEADER_BYTES;
+    std::memset(mas, 0, SAMPLES_HEADER_BYTES);
+    auto *prefix = reinterpret_cast<mm_mas_prefix *>(mas);
+    prefix->size = mm_word(SAMPLES_HEADER_BYTES - MAS_HEAD_AT + count);
+    prefix->type = MAS_TYPE_SAMPLE_NDS;
+    auto *head = reinterpret_cast<mm_mas_head *>(mas + MAS_HEAD_AT);
+    head->sampl_count = 1;
+    head->global_volume = 64;
+    head->tables[0] = mm_word(MAS_INFO_AT - MAS_HEAD_AT); // the sample's info, from the head
+    auto *info = reinterpret_cast<mm_mas_sample_info *>(mas + MAS_INFO_AT);
+    info->default_volume = 64;
+    info->global_volume = 64;
+    info->msl_id = 0xFFFF;
+    auto *s = reinterpret_cast<mm_mas_ds_sample *>(mas + MAS_SAMPLE_AT);
+    s->length = mm_word(count / 4); // in words: 4 samples of 8 bits
+    s->format = MM_SFORMAT_8BIT;
+    s->repeat_mode = MM_SREPEAT_OFF;
+    s->default_frequency = mm_hword(sampleRate * 1024 / 32768);
+    DC_FlushRange(mas, uint32_t(SAMPLES_HEADER_BYTES + count)); // the ARM7 reads main RAM, not the cache
     mm_sound_effect sound{};
     sound.rate = mm_hword(rate);
     sound.handle = 0;
     sound.volume = mm_byte(volume);
     sound.panning = 128;
-    sound.sample = &s;
+    sound.sample = mas;
     return mmEffectEx(&sound);
 }
 

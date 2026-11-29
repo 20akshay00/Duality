@@ -8,5 +8,7 @@
   "brake": ["B"],
   "boost": ["R"],
   "swap": ["X"],
+  "record": ["A"],
+  "play": ["B"],
   "back": ["Start", "Select"]
 }

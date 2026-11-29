@@ -183,7 +183,7 @@ void recordMic(int8_t *to, int capacity)
     }
 }
 int micRecorded() { return host_platform::counters().recorded; }
-int playSamples(const int8_t *, int count, int sampleRate, int volume, int rate)
+int playSamples(int8_t *, int count, int sampleRate, int volume, int rate)
 {
     host_platform::counters().audio.push_back("samples " + std::to_string(count) + " " + std::to_string(sampleRate) + " " +
                                               std::to_string(volume) + " " + std::to_string(rate));

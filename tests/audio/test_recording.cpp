@@ -17,6 +17,9 @@ TEST(audio_records_into_the_games_buffer_and_stops_when_full)
     host_platform::Counters &c = host_platform::counters();
     CHECK(c.micActive && c.recordTo == clip.samples() && c.recordCapacity == 1024);
     CHECK(audio::recording() == &clip);
+    // Playback's header room (platform::SAMPLES_HEADER_BYTES) is inside the buffer, right before the samples.
+    const auto at = reinterpret_cast<const uint8_t *>(clip.samples()) - reinterpret_cast<const uint8_t *>(&clip);
+    CHECK(at >= platform::SAMPLES_HEADER_BYTES && reinterpret_cast<uintptr_t>(clip.samples()) % 4 == 0);
 
     c.recorded = 500; // the microphone has written this much
     audio::update();
@@ -27,8 +30,8 @@ TEST(audio_records_into_the_games_buffer_and_stops_when_full)
 
     c.audio.clear();
     CHECK(audio::playRecording(clip, 0.5_fx, 2_fx) == 200);
-    CHECK((c.audio == std::vector<std::string>{"samples 1024 16384 128 2048"}));
-    CHECK(audio::recordingFrames(clip) == 3 && audio::recordingFrames(clip, 2_fx) == 2); // 62.5 ms: 3 frames
+    CHECK((c.audio == std::vector<std::string>{"samples 1024 8192 128 2048"}));
+    CHECK(audio::recordingFrames(clip) == 7 && audio::recordingFrames(clip, 2_fx) == 4); // 125 ms: 7 frames
 
     audio::startRecording(clip); // again: over what it held
     CHECK(clip.length() == 0);

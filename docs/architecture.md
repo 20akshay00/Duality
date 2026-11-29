@@ -2125,7 +2125,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   ARM9 has none). A dry ring pauses the music and counts a gap (resource monitor: "Music stream gaps"). The ring
   is defined by the generated `sound.cpp` only in games with streams. `playMusic` takes modules and streams alike
   (fades, loop, volume, `musicEnded`); jingles stay modules. PC host: the same decoder mixed into the SDL output
-  (nearest-frame resampling); with only streams there's no soundbank (`mmInitNoSoundbank` on the DS).
+  (nearest-frame resampling); with only streams there's no soundbank (on the DS a bank of one never-loaded sample: phase 18).
 - **Not done:** Maxmod's stream buffer (8 KB) comes from the heap when a stream starts; one stream at a time;
   MP3s keep their encoder padding (loops are off by a few dozen ms: use Ogg/WAV for loops); loading art and
   effects per scene from the ROM's files.
@@ -2218,14 +2218,24 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
 - **Powered only while used** (`input::micWanted()`, the app calls `platform::setMicActive` each
   frame): an action with Mic, or `micLevel()` / the Mic button asked about this frame or the last, or a
   recording. Decided: per frame, not "once asked, forever": leaving the Lantern powers it down.
-- **The DS** (`platform/nds/microphone.cpp`): libnds's `soundMicRecord`, 8-bit at 16384 Hz into a
-  2 x 256-sample double buffer; the ARM7 samples on its timer 1 (beside Maxmod) and the FIFO calls
+- **The DS** (`platform/nds/microphone.cpp`): libnds's `soundMicRecord`, 8-bit at 8192 Hz into a
+  2 x 128-sample double buffer; the ARM7 samples on its timer 1 (beside Maxmod) and the FIFO calls
   back each half (every 15.6 ms): the half is cache-invalidated (the ARM7 writes behind the ARM9's
   data cache), measured, and copied on to a recording. libnds flips the top bit: samples are signed.
-- **Recordings** (`audio/recording.h`): the game owns the buffer (`RecordingBuffer<SAMPLES>`, 16 KB
-  a second), so RAM goes to recording only in a game that records. Playback: Maxmod plays samples from
-  outside the soundbank (`mm_sound_effect::sample`, an `mm_ds_sample` per playing recording,
-  `DC_FlushRange` first); a game without sounds starts Maxmod for it. The PC host mixes them itself.
+  **Why 8192 Hz** (found on a DSi, 2026-11-29): there libnds reads each sample by clearing the codec's
+  microphone FIFO and busy-waiting for a fresh word (two samples at 32 kHz, ~61 us) with interrupts
+  off. At 16384 Hz the timer fired every 61 us: the ARM7 never left that interrupt, so no half reached
+  the ARM9, the power button went unhandled, and the next FIFO round trip hung the ARM9 (a dark screen
+  on leaving). At 8192 the ARM7 keeps about half its time. libnds's own example records at 8000.
+- **Recordings** (`audio/recording.h`): the game owns the buffer (`RecordingBuffer<SAMPLES>`, 8 KB
+  a second), so RAM goes to recording only in a game that records. Playback: Maxmod plays a sample from
+  outside the soundbank (`mm_sound_effect::sample`) only as a MAS file of that one sample, its waveform
+  inline after the header (BlocksDS 1.25; an `mm_ds_sample` there is refused, found on a DSi: silence).
+  So a `RecordingBuffer` keeps `platform::SAMPLES_HEADER_BYTES` (324) before its samples, where the DS
+  writes the header (prefix, head with one sample, its table entry, sample info with MSL ID 0xFFFF, the
+  DS sample), then `DC_FlushRange`. The ARM7 also refuses any effect whose ID isn't below the bank's
+  sample count, even one played from an address: a game without Maxmod sounds starts Maxmod with a
+  bank of one never-loaded sample (`oneSampleBank`), not `mmInitNoSoundbank`. The PC host mixes them itself.
 - **Battery and backlight** (`platform/os.h`): `os::battery()` (level 0-15, `charging`, `low()`),
   asked of the ARM7 at most once a second (`getBatteryLevel` is a FIFO round trip); `os::setBacklight`
   (0-5; `systemSetBacklightLevel` maps it per model; a DSi keeps it after power off: said in the docs).
@@ -2233,7 +2243,8 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   game's window is a blow; the computer's battery (`SDL_GetPowerInfo`); the backlight dims the window.
   The resource monitor's new Console tab: the level against the threshold, a Blow button, a battery
   level to choose (to try a low-battery path), the backlight.
-- **Showcase**: blowing into the microphone makes the Lantern's light gutter.
+- **Showcase**: blowing into the microphone makes the Lantern's light gutter; holding A records up to two seconds
+  (a `RecordingBuffer` in the vignette, 16 KB), B plays it back with a cave echo (a second, quieter play).
 - Not yet: pitch detection; recordings in the monitor's Sound tab; 12-bit (DS) / 16-bit (DSi) samples.
 
 ## Rules that keep a 3DS port possible

@@ -18,7 +18,7 @@
 
 namespace {
 
-constexpr int HALF = 256; // samples per half: 15.6 ms at 16384 Hz, a frame's worth
+constexpr int HALF = 128; // samples per half: 15.6 ms at 8192 Hz, a frame's worth
 alignas(32) int8_t micBuffer[2 * HALF];
 
 bool active = false;

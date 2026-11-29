@@ -4,7 +4,7 @@
   // they aren't. The murals (the front layer) show only in the fireflies' light: their light
   // sprites are drawn as the sprite window.
   "nodes": [
-    { "name": "Cave", "type": "Cave", "props": { "wanderer": "Wanderer", "lantern": "Wanderer/Lantern" } },
+    { "name": "Cave", "type": "Cave", "props": { "wanderer": "Wanderer", "lantern": "Wanderer/Lantern", "voice": "Voice" } },
     // The dark: both screens faded towards black; the lantern's window turns it off inside.
     { "name": "Dark", "type": "ScreenEnvironment", "parent": ".", "props": { "fade": -13 } },
     { "name": "Rock", "type": "Background2D", "parent": ".",
@@ -43,6 +43,9 @@
 
     { "name": "Hint", "type": "Label", "parent": ".",
       "props": { "text": "D-pad, or tap below: walk", "font": "ark10", "position": [128, 2],
+                 "align": "Center", "color": "#ffe070" } },
+    { "name": "Voice", "type": "Label", "parent": ".",
+      "props": { "text": "Hold A: record your voice", "font": "ark10", "position": [128, 420],
                  "align": "Center", "color": "#ffe070" } },
     { "name": "Hint2", "type": "Label", "parent": ".",
       "props": { "text": "Start: back to the hub", "font": "ark10", "position": [128, 434], "align": "Center",

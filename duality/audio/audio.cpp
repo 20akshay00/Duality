@@ -171,7 +171,7 @@ void beginFadeOut(int frames)
 struct RecordingAccess
 {
     static void setLength(Recording &r, int length) { r.length_ = length; }
-    static int8_t *buffer(Recording &r) { return r.buffer_; }
+    static int8_t *buffer(const Recording &r) { return r.buffer_; } // (playback writes the header before it)
 };
 
 namespace audio {
@@ -292,7 +292,7 @@ int playRecording(const Recording &r, fx12 volume, fx12 pitch)
         platform::initAudio(nullptr, 0);
         ready_ = true;
     }
-    return platform::playSamples(r.samples(), count, platform::MIC_RATE, effectVolume(volume), effectRate(pitch));
+    return platform::playSamples(RecordingAccess::buffer(r), count, platform::MIC_RATE, effectVolume(volume), effectRate(pitch));
 }
 
 int recordingFrames(const Recording &r, fx12 pitch)

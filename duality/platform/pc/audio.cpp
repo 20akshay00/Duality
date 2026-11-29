@@ -259,7 +259,7 @@ int playEffect(int id, int volume, int rate, bool interruptible)
     return handle;
 }
 
-int playSamples(const int8_t *samples, int count, int sampleRate, int volume, int rate)
+int playSamples(int8_t *samples, int count, int sampleRate, int volume, int rate)
 {
     if (!stream || count <= 0)
         return 0;

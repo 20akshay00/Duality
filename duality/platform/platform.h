@@ -115,18 +115,23 @@ void setChipChannel(int channel, int rate, int volume, int duty);
 void stopChipChannel(int channel);
 
 // The microphone (DS and DSi; PC host: the default recording device): 8-bit signed samples at
-// MIC_RATE, sampled only while on (it costs the ARM7 a timer interrupt per sample). While on,
+// MIC_RATE, sampled only while on (it costs the ARM7 a timer interrupt per sample; on the DSi
+// each one waits for the codec with interrupts off, about 60 us: 16384 Hz starved the ARM7 and
+// hung it, 8192 leaves it half its time). While on,
 // pollInput fills RawInput::micLevel. recordMic: the samples heard from now on also go to `to`,
 // up to `capacity`, until recordMic(nullptr, 0); micRecorded() is how many so far (written from
 // an interrupt on the DS: read it, don't cache it).
-constexpr int MIC_RATE = 16384;
+constexpr int MIC_RATE = 8192;
 void setMicActive(bool on);
 void recordMic(int8_t *to, int capacity);
 int micRecorded();
 // 8-bit signed samples played as an effect (a recording): `count` samples (the DS plays whole
 // words: a multiple of 4), made at `sampleRate`, volume 0-255, rate 1024 = as made (6.10, as
 // playEffect). The samples must stay put while it plays. A handle for stopEffect.
-int playSamples(const int8_t *samples, int count, int sampleRate, int volume, int rate);
+// SAMPLES_HEADER_BYTES before `samples` (4-aligned) are the platform's to write: the DS's Maxmod
+// plays a sample from outside the soundbank only as a MAS file, its header right before the data.
+constexpr int SAMPLES_HEADER_BYTES = 324;
+int playSamples(int8_t *samples, int count, int sampleRate, int volume, int rate);
 
 // The battery: bits 0-3 the level, 0-15 (DSi: measured; DS: 15 high or 3 low), bit 7 set while
 // the charger is in. A round trip to the ARM7 on the DS (os::battery asks at most once a second).
