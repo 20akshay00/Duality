@@ -1,0 +1,253 @@
+// EditorApp's menu bar: the menus, and the Play widget at its right end. Split from editor_app.cpp.
+
+#include "editor/app/editor_checkbox.h"
+#include "editor/app/editor_app.h"
+
+#include "editor/app/editor_icons.h"
+#include "editor/app/editor_logo.h"
+#include "editor/app/window_frame.h"
+#include "editor/app/editor_tooltip.h"
+#include "editor/app/menu_spacing.h"
+#include "editor/document/make_scene_root_command.h"
+#include "editor/document/move_node_command.h"
+#include "editor/document/reparent_to_new_node_command.h"
+#include "editor/document/set_canvas_flag_command.h"
+#include "editor/document/set_scene_settings_command.h"
+#include "editor/document/utf8_path.h"
+#include "editor/document/add_node_command.h"
+#include "editor/document/delete_node_command.h"
+#include "editor/document/duplicate_node_command.h"
+#include "editor/document/node_clipboard.h"
+#include "editor/document/branch_scene.h"
+#include "editor/document/node_values.h"
+#include "editor/document/set_node_type_command.h"
+#include "editor/app/text_input.h"
+#include "editor/project/file_import.h"
+#include "editor/project/file_operations.h"
+#include "editor/app/recycle_bin.h"
+#include "editor/app/side_by_side.h"
+#include "editor/app/editor_executable.h"
+#include "editor/project/scene_warnings.h"
+#include "editor/document/node_values.h"
+#include "editor/project/script_template.h"
+#include "editor/panels/panel_focus.h"
+#include "duality/render/texture.h"
+#include "duality/tools/chip_sound_presets.h"
+
+#include "backends/imgui_impl_sdl3.h"
+#include "backends/imgui_impl_sdlrenderer3.h"
+#include "imgui.h"
+#include "imgui_internal.h" // DockBuilder: the default layout
+
+#include <algorithm>
+#include <cmath>
+#include <cctype>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+
+// --- Menu bar -----------------------------------------------------------------------------------
+
+// Play, play this scene and stop, then the target, at the right end of the menu bar.
+void EditorApp::drawPlayButtons()
+{
+    if (!project_.isOpen())
+        return;
+    const float s = iconSize();
+    const ImGuiStyle &style = ImGui::GetStyle();
+    const GameRunner::State state = runner_.state();
+    const bool busy = state != GameRunner::State::Idle || pendingPlay_.has_value();
+    const char *targetName = settings_.playOnDs() ? "Emulator" : "PC host";
+    const float arrow = std::round(ImGui::GetFontSize() * 0.45f); // a small chevron, not a square button
+    const float comboWidth = std::max(ImGui::CalcTextSize("PC host").x, ImGui::CalcTextSize("Emulator").x) + arrow +
+                             style.FramePadding.x * 3;
+    const float width = 3 * (s + style.ItemSpacing.x) + comboWidth;
+    // Inside the bar with a little room above and below, not down to the tabs under it.
+    const ImRect bar = ImGui::GetCurrentWindow()->MenuBarRect();
+    const float inset = std::round(3 * style.FontScaleDpi);
+    const float h = std::max(s, std::round(bar.GetHeight() - 2 * inset));
+    // Each placed at its own x on one line (in a menu bar, ImGui puts an item after the first back
+    // on the bar's own line).
+    const float y = std::round(bar.Min.y + (bar.GetHeight() - h) / 2);
+    float x = std::round(bar.Max.x - width - style.WindowPadding.x);
+
+    auto button = [&](const char *id, const char *icon, const char *command, ImU32 colour) {
+        const AppCommand *c = commands_.find(command);
+        const bool enabled = c && c->isEnabled();
+        const ImVec2 at = {x, y};
+        x += s + style.ItemSpacing.x;
+        ImGui::SetCursorScreenPos(at);
+        ImGui::InvisibleButton(id, {s, h});
+        const bool hovered = enabled && ImGui::IsItemHovered();
+        if (ImGui::IsItemClicked() && enabled)
+            c->run();
+        const ImU32 tint = !enabled ? monitor_style::FAINT : hovered ? monitor_style::BOTTOM : colour;
+        drawIcon(ImGui::GetWindowDrawList(), {at.x, std::round(at.y + (h - s) / 2)}, editorIcons().ui(icon), tint);
+        if (c && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+            editor_tooltip::text("%s (%s)", c->label.c_str(), ImGui::GetKeyChordName(c->shortcut));
+    };
+    const bool running = state == GameRunner::State::Running;
+    button("##play", "play", "play.run", running ? monitor_style::TOP : monitor_style::MUTED);
+    button("##playScene", "play_scene", "play.scene", monitor_style::MUTED);
+    button("##stop", "stop", "play.stop", busy ? monitor_style::ERR : monitor_style::MUTED);
+
+    // The target: its name and a small chevron; a click opens the choices.
+    {
+        const ImVec2 at = {x, y};
+        ImGui::SetCursorScreenPos(at);
+        if (ImGui::InvisibleButton("##targetButton", {comboWidth, h}))
+            ImGui::OpenPopup("##target");
+        const bool hovered = ImGui::IsItemHovered();
+        ImDrawList *draw = ImGui::GetWindowDrawList();
+        if (hovered || ImGui::IsPopupOpen("##target"))
+            draw->AddRectFilled(at, {at.x + comboWidth, at.y + h}, ImGui::GetColorU32(ImGuiCol_HeaderHovered),
+                                style.FrameRounding);
+        draw->AddText({at.x + style.FramePadding.x, std::round(at.y + (h - ImGui::GetFontSize()) / 2)},
+                      ImGui::GetColorU32(ImGuiCol_Text), targetName);
+        // A chevron: two strokes, centred on the text's middle.
+        const float cx = at.x + comboWidth - style.FramePadding.x - arrow / 2, cy = at.y + h / 2;
+        const ImU32 ink = hovered ? monitor_style::BOTTOM : monitor_style::MUTED;
+        const float t = std::max(1.0f, std::round(ImGui::GetStyle().FontScaleDpi * 1.5f));
+        draw->AddLine({cx - arrow / 2, cy - arrow / 4}, {cx, cy + arrow / 4}, ink, t);
+        draw->AddLine({cx, cy + arrow / 4}, {cx + arrow / 2, cy - arrow / 4}, ink, t);
+        ImGui::SetNextWindowPos({at.x + comboWidth, at.y + h}, ImGuiCond_Always, {1, 0}); // right-aligned: on screen
+    }
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+        editor_tooltip::text("Where Play runs the game.\nEmulator: %s", emulatorPath().c_str());
+    if (ImGui::BeginPopup("##target"))
+    {
+        // Compact rows: the checkboxes take a frame's height, roomy for a menu.
+        const float px = ImGui::GetStyle().FontScaleDpi;
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {ImGui::GetStyle().ItemSpacing.x, std::round(2 * px)});
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {ImGui::GetStyle().FramePadding.x, std::round(1 * px)});
+        if (ImGui::Selectable("PC host", !settings_.playOnDs()))
+            commands_.run("play.onPc");
+        if (ImGui::Selectable("Emulator", settings_.playOnDs()))
+            commands_.run("play.onDs");
+        ImGui::Separator();
+        if (ImGui::Selectable("Emulator path..."))
+            commands_.run("play.emulator");
+        // The PC host's debug options: kept open while they're ticked.
+        ImGui::Separator();
+        ImGui::TextDisabled("On the PC host");
+        PlayOptions o = settings_.playOptions();
+        bool changed = editor_checkbox::draw("Collision shapes (F2)", &o.shapes);
+        changed |= editor_checkbox::draw("Start paused (F6 resume, F7 step)", &o.paused);
+        changed |= editor_checkbox::draw("Resource monitor (F4)", &o.monitor);
+        changed |= editor_checkbox::draw("Muted", &o.muted);
+        const char *scales[] = {"Window: default (3x)", "Window: 1x", "Window: 2x", "Window: 3x", "Window: 4x"};
+        ImGui::SetNextItemWidth(ImGui::CalcTextSize(scales[0]).x + ImGui::GetFrameHeight() * 2);
+        changed |= ImGui::Combo("##scale", &o.scale, scales, 5);
+        if (changed)
+        {
+            settings_.setPlayOptions(o);
+            settings_.save();
+        }
+        ImGui::PopStyleVar(2);
+        ImGui::EndPopup();
+    }
+    if (state == GameRunner::State::Building || pendingPlay_)
+    {
+        ImGui::SameLine();
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED), "building...");
+    }
+}
+
+
+void EditorApp::drawMenus()
+{
+    const MenuSpacing spacing;
+    if (!ImGui::BeginMainMenuBar())
+        return;
+    if (ImGui::BeginMenu("File"))
+    {
+        commands_.menuItem("scene.new");
+        commands_.menuItem("file.quickOpen");
+        commands_.menuItem("file.openProject");
+        if (ImGui::BeginMenu("Recent projects", !settings_.recentProjects().empty()))
+        {
+            const std::vector<std::string> recent = settings_.recentProjects(); // openProject changes the list
+            for (const std::string &folder : recent)
+                if (ImGui::MenuItem(folder.c_str()))
+                    openProject(folder);
+            ImGui::EndMenu();
+        }
+        ImGui::Separator();
+        commands_.menuItem("file.save");
+        commands_.menuItem("file.saveAll");
+        commands_.menuItem("file.closeScene");
+        ImGui::Separator();
+        commands_.menuItem("file.quit");
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Edit"))
+    {
+        // Undo / redo name the change they act on.
+        SceneDocument *doc = scenes_.active();
+        const SceneCommand *undo = doc ? doc->history().nextUndo() : nullptr;
+        const SceneCommand *redo = doc ? doc->history().nextRedo() : nullptr;
+        const std::string undoLabel = undo ? "Undo " + undo->label() : "Undo";
+        const std::string redoLabel = redo ? "Redo " + redo->label() : "Redo";
+        if (ImGui::MenuItem(undoLabel.c_str(), "Ctrl+Z", false, undo != nullptr))
+            commands_.run("edit.undo");
+        if (ImGui::MenuItem(redoLabel.c_str(), "Ctrl+Shift+Z", false, redo != nullptr))
+            commands_.run("edit.redo");
+        ImGui::Separator();
+        commands_.menuItem("edit.codeEditor");
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Scene"))
+    {
+        commands_.menuItem("node.add");
+        commands_.menuItem("node.instance");
+        ImGui::Separator();
+        commands_.menuItem("node.copy");
+        commands_.menuItem("node.cut");
+        commands_.menuItem("node.paste");
+        commands_.menuItem("node.duplicate");
+        commands_.menuItem("node.delete");
+        ImGui::Separator();
+        commands_.menuItem("node.saveBranch");
+        commands_.menuItem("node.makeLocal");
+        ImGui::Separator();
+        commands_.menuItem("node.changeType");
+        commands_.menuItem("node.attachScript");
+        commands_.menuItem("node.detachScript");
+        commands_.menuItem("node.openScript");
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("View"))
+    {
+        commands_.menuItem("view.commandPalette");
+        commands_.menuItem("view.resetLayout");
+        commands_.menuItem("view.sideBySide");
+        if (ImGui::BeginMenu("UI scale"))
+        {
+            for (int percent : {80, 90, 100, 110, 120, 125, 135, 150, 175, 200})
+            {
+                const float f = percent / 100.0f;
+                const std::string label = std::to_string(percent) + " %";
+                if (ImGui::MenuItem(label.c_str(), nullptr, std::abs(settings_.uiScale() - f) < 0.01f))
+                    pendingUiScale_ = f;
+            }
+            ImGui::EndMenu();
+        }
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Project"))
+    {
+        commands_.menuItem("project.settings");
+        commands_.menuItem("project.export");
+        ImGui::Separator();
+        commands_.menuItem("project.rescan");
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Help"))
+    {
+        commands_.menuItem("help.docs");
+        ImGui::EndMenu();
+    }
+    drawPlayButtons();
+    ImGui::EndMainMenuBar();
+}
