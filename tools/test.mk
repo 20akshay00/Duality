@@ -27,10 +27,19 @@ SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
         editor/canvas/canvas_view.cpp editor/canvas/gizmos/shape_geometry.cpp editor/canvas/json_tokens.cpp \
         editor/project/type_catalog.cpp editor/project/script_template.cpp editor/project/property_label.cpp \
         editor/project/project_files.cpp editor/project/asset_report.cpp editor/project/file_import.cpp editor/project/build_problems.cpp editor/project/signal_connections.cpp editor/project/project_watcher.cpp editor/project/file_operations.cpp \
-        $(shell find tests -name '*.cpp')
+        $(shell find tests -name '*.cpp' -not -path 'tests/dldoc/*')
 OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
 
+# The docs reader's tests (tests/dldoc) are a second program: they link libclang, a DLL,
+# which the static test program can't. Built only where libclang is installed.
+DLDOC_TEST_SRCS := tests/main.cpp duality/tools/doc_extractor.cpp tools/dldoc/declaration_reader.cpp \
+                   $(shell find tests/dldoc -name '*.cpp')
+DLDOC_TEST_OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(DLDOC_TEST_SRCS))
+HAS_LIBCLANG    := $(shell $(HOST_CXX) -std=c++20 -fsyntax-only tools/dldoc/has_libclang.cpp 2>/dev/null && echo 1)
+
 CXXFLAGS := -std=c++20 -O1 -g -Wall -Wextra -I. $(UBSAN)
+
+all: $(OUT)/host_tests.exe $(if $(HAS_LIBCLANG),$(OUT)/dldoc_tests.exe)
 
 # -static: the test program carries its own C++ runtime, so it runs without
 # the compiler's DLLs on PATH.
@@ -38,9 +47,13 @@ $(OUT)/host_tests.exe: $(OBJS)
 	@echo "  LD      $@"
 	@$(HOST_CXX) -static -o $@ $(OBJS)
 
+$(OUT)/dldoc_tests.exe: $(DLDOC_TEST_OBJS)
+	@echo "  LD      $@"
+	@$(HOST_CXX) -o $@ $(DLDOC_TEST_OBJS) -lclang -static-libgcc -static-libstdc++
+
 $(OUT)/obj/%.o: %.cpp
 	@echo "  CXX     $<"
 	@mkdir -p $(@D)
 	@$(HOST_CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 
--include $(OBJS:.o=.d)
+-include $(OBJS:.o=.d) $(DLDOC_TEST_OBJS:.o=.d)

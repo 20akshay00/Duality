@@ -5,7 +5,8 @@
 // compiled registry's. So it watches the game's source/ folder, and a moment after a
 // .h or .cpp file there is saved it runs the game's `build registry` in the background:
 // the changed game files are compiled, the converter is linked (the engine's objects are
-// shared and already built) and run for build/registry.json and build/docs.json only.
+// shared and already built) and run for build/registry.json only, and dldoc rewrites
+// build/docs.json.
 // When it succeeds the app reloads the types (the inspector and the add-node dialog
 // show the new field); when it fails its output goes to the Output panel.
 //

@@ -76,6 +76,7 @@ PROJECT_FILE := project.json
 PROJECT_MK   := build/project.mk
 DLPROJECT    := $(DUALITY)/build/tools/dlproject$(if $(filter Windows_NT,$(OS)),.exe,)
 DLSCRIPT     := $(DUALITY)/build/tools/dlscript$(if $(filter Windows_NT,$(OS)),.exe,)
+DLDOC        := $(DUALITY)/build/tools/dldoc$(if $(filter Windows_NT,$(OS)),.exe,)
 HAS_PROJECT  := $(if $(wildcard $(PROJECT_FILE)),1,)
 ifeq ($(HAS_PROJECT),1)
 ifeq ($(filter clean clean-engine,$(MAKECMDGOALS)),)
@@ -185,6 +186,7 @@ HOST_OBJS        := $(patsubst %.cpp,$(HOSTDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GA
                     $(patsubst $(DUALITY)/%.cpp,$(HOST_ENGINE_DIR)/%.cpp.o,$(HOST_ENGINE_SRCS))
 DLSCENE          := $(HOSTDIR)/dlscene.exe
 
+DOCS_JSON  := $(BUILDDIR)/docs.json
 SCENES_CPP := $(BUILDDIR)/scenes.cpp
 SCENES_OBJ := $(BUILDDIR)/scenes$(DSI_DATA).cpp.o
 FONTS_CPP  := $(BUILDDIR)/fonts.cpp
@@ -237,7 +239,7 @@ endif
 
 .PHONY: all clean clean-engine
 
-all: $(ROM)
+all: $(ROM) $(DOCS_JSON)
 
 ifeq ($(strip $(GAME_SUBTITLE)),)
     GAME_FULL_TITLE := $(GAME_TITLE);$(GAME_AUTHOR)
@@ -322,24 +324,51 @@ $(DLSCENE): $(HOST_OBJS) $(GAME_SRCS_LIST)
 # nothing else does.
 # (The fonts and the art folder are passed too: Font and Texture properties are
 # checked against their names.)
-# (The generated script files are prerequisites: dlscene reads their docs; and named here,
-# make keeps them instead of deleting them as intermediate files.)
+# (The generated script files are prerequisites: named here, make keeps them instead of
+# deleting them as intermediate files.)
 $(SCENES_CPP): $(DLSCENE) $(GEN_SRCS) FORCE
 	@echo "  DLSCENE $(SCENES)"
 	$(V)$(DLSCENE) --out $@ --registry $(BUILDDIR)/registry.json --art-root "$(ARTDIR)" --sound-root "$(SOUNDDIR)" \
-	    --map-root "$(MAPDIR)" --docs $(BUILDDIR)/docs.json --engine-root "$(DUALITY)/duality" \
-	    $(foreach d,$(SOURCEDIRS),--doc-root "$(d)") --doc-root "$(GEN_DIR)" \
+	    --map-root "$(MAPDIR)" \
 	    $(if $(strip $(START_SCENE)),--start $(START_SCENE)) \
 	    $(if $(strip $(START_SCENE_OTHER)),--start-other $(START_SCENE_OTHER)) $(SCENES) $(FONTS)
 
 # The type registry and docs only (`build registry`): what the editor runs when a game
 # source file is saved (docs/editor-plan.md, section 5.11). Rebuilds the converter
-# (the changed game files and a link) and writes registry.json and docs.json; no ROM.
+# (the changed game files and a link) and writes registry.json, and docs.json if a
+# source changed; no ROM.
 .PHONY: registry
-registry: $(DLSCENE) $(GEN_SRCS)
+registry: $(DLSCENE) $(GEN_SRCS) $(DOCS_JSON)
 	@echo "  DLREG   $(BUILDDIR)/registry.json"
-	$(V)$(DLSCENE) --registry $(BUILDDIR)/registry.json --docs $(BUILDDIR)/docs.json \
-	    --engine-root "$(DUALITY)/duality" $(foreach d,$(SOURCEDIRS),--doc-root "$(d)") --doc-root "$(GEN_DIR)"
+	$(V)$(DLSCENE) --registry $(BUILDDIR)/registry.json
+
+# Reference docs for the editor (tools/dldoc; docs/architecture.md, step 3j): the `///`
+# docs of the engine and the game, rewritten when a header or source changes. dldoc
+# uses libclang; without it (MSYS2: pacman -S mingw-w64-ucrt-x86_64-clang) the docs are
+# skipped and the editor shows what it had.
+HAS_LIBCLANG := $(if $(wildcard $(DLDOC)),1,$(shell $(HOST_CXX) -std=c++20 -fsyntax-only \
+                    $(DUALITY)/tools/dldoc/has_libclang.cpp 2>/dev/null && echo 1))
+ifeq ($(HAS_LIBCLANG),1)
+DOC_INPUTS := $(shell find -L $(DUALITY)/duality $(SOURCEDIRS) -name '*.h' -o -name '*.cpp' 2>/dev/null)
+$(DOCS_JSON): $(DLDOC) $(DOC_INPUTS) $(GEN_SRCS)
+	@echo "  DLDOC   $@"
+	@mkdir -p $(@D)
+	$(V)$(DLDOC) --out $@ --engine-root "$(DUALITY)/duality" \
+	    $(foreach d,$(SOURCEDIRS),--doc-root "$(d)") --doc-root "$(GEN_DIR)"
+	@touch $@
+else
+$(DOCS_JSON):
+	@echo "  DLDOC   skipped: no libclang (MSYS2: pacman -S mingw-w64-ucrt-x86_64-clang)"
+endif
+
+# Built once for all games, like dlproject; it loads LLVM's DLLs (the UCRT64 environment
+# build.cmd starts puts them first on PATH).
+$(DLDOC): $(DUALITY)/tools/dldoc/main.cpp $(DUALITY)/tools/dldoc/declaration_reader.cpp \
+          $(DUALITY)/tools/dldoc/declaration_reader.h $(DUALITY)/duality/tools/doc_extractor.cpp \
+          $(DUALITY)/duality/tools/doc_extractor.h
+	@echo "  HOSTLD  [duality] $(notdir $@)"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) -o $@ $(filter %.cpp,$^) -lclang -static-libgcc -static-libstdc++
 
 $(SCENES_OBJ): $(SCENES_CPP)
 	@echo "  CXX     $<"

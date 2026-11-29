@@ -18,3 +18,9 @@ MAKE="make"
 
 "$MAKE" -f tools/test.mk -j"$(nproc)" HOST_CXX="$HOST_CXX"
 ./build/tests/host_tests.exe
+# The docs reader's tests (tests/dldoc), where libclang is installed (tools/test.mk).
+if [ -f ./build/tests/dldoc_tests.exe ]; then
+    ./build/tests/dldoc_tests.exe
+else
+    echo "dldoc tests skipped: no libclang (MSYS2: pacman -S mingw-w64-ucrt-x86_64-clang)"
+fi

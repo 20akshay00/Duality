@@ -2,7 +2,7 @@
 // shows them (docs/editor-plan.md, sections 5.3 and 5.5): bases, properties with their
 // types and defaults, signals, methods, enums, and their docs.
 //
-// Read from the game's build/registry.json and build/docs.json (dlscene writes both).
+// Read from the game's build/registry.json (dlscene writes it) and build/docs.json (dldoc).
 // A game that hasn't been built yet has neither: the catalog then holds the engine's
 // types (this program's own registry) with the docs read from the engine's sources, so
 // the editor still works, without the game's own types.

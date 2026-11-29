@@ -62,13 +62,14 @@ ProjectAssets::readTypes(const std::string &projectFolder, const std::string &en
         messages.push_back("no build/registry.json yet: build the game once so the editor knows its node types "
                            "(until then they show as plain nodes)");
 
-    // The catalog: the game's registry and docs, or without a build the engine's own,
-    // with its docs read from its sources.
+    // The catalog: the game's registry and docs, or without a build the engine's own types
+    // without docs (reading them needs dldoc's C++ parser; the build the editor starts for a
+    // missing registry writes docs.json too).
     std::string docs;
     if (!readText(projectFolder + "/build/docs.json", docs))
     {
         std::vector<std::string> ignored;
-        docs = docsJson(extractDocs(findSourceFiles(engineFolder + "/duality"), ignored));
+        docs = docsJson(extractDocs(findSourceFiles(engineFolder + "/duality"), {}, ignored));
     }
     std::string catalogError;
     if (!catalog_.load(hasGameTypes_ ? registry : registryJson(), docs, catalogError))

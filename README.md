@@ -9,7 +9,9 @@ Every C++ feature used, explained: [docs/cpp-reference.html](docs/cpp-reference.
 ## Building (Windows, native)
 
 Requires MSYS2 at `C:\msys64` with the Wonderful toolchain and BlocksDS
-(`wf-pacman -S blocksds-toolchain`). Then, inside a project folder:
+(`wf-pacman -S blocksds-toolchain`). The editor's reference docs (`build/docs.json`, written by
+`tools/dldoc`) need libclang: `pacman -S mingw-w64-ucrt-x86_64-clang`; without it a build skips
+them. Then, inside a project folder:
 
 ```
 build            build the ROM

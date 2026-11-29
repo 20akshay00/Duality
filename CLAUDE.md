@@ -24,6 +24,8 @@ only). What 2D still lacks: docs/2d-todo.md.
 
 Toolchain: BlocksDS via MSYS2 + Wonderful at `C:\msys64` (`tools/build.cmd` sets it up); PC code uses UCRT64 GCC 16
 with SDL3 (from bash: `PATH=/c/msys64/ucrt64/bin:$PATH`). Never a bare `g++` (an old GCC 9 may come first).
+`tools/dldoc` (docs.json, the editor's reference) uses libclang (UCRT64 `clang` package; `C:\MinGW64` has an old
+LLVM that must not come first on PATH); its tests are a second program, `build/tests/dldoc_tests.exe`.
 Emulators: `..\melonDS.exe`, `..\DeSmuME.exe`. From PowerShell run `.cmd` files as
 `& "$env:SystemRoot\System32\cmd.exe" /c ".\build.cmd"` (a MinGW `cmd` may shadow it).
 

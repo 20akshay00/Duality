@@ -636,6 +636,40 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     - dragging a scene or texture from an Assets panel (there is no Assets panel yet);
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.
+- **Step 3j: the scripting reference (plan 2026-11-29).** The Docs panel showed only registered
+  members (the `DL_TYPE` lists): `Node` had no methods, and `input::`, `os::`, `Tween`,
+  `SceneTree`, save data and `fx12` were absent, so a newcomer couldn't find the code API.
+  - *Decisions:*
+    - **D0, the reader is libclang** (MSYS2 `mingw-w64-ucrt-x86_64-clang`; a spike: 0 errors on
+      108 headers, exact signatures, ~1 s per run, 196 MB of DLLs). The line scanner it replaces
+      couldn't see access, namespaces or multi-line declarations. It runs in **`dldoc`** (built
+      once in `duality/build/tools/`, like dlproject), never in dlscene or the static test
+      program: `docs.json` is the editor's, so a ROM build doesn't need LLVM. The `DL_TYPE` text
+      search stays (it reads our own macro syntax). Without libclang a build skips the docs.
+    - **D1, `///` is the opt-in**: a public declaration with a `///` block is user-facing API;
+      `//` stays internal. Most public declarations (1823 in the spike) are engine-internal.
+    - **D2, `/// @page Name`** in a header's first block makes the file a reference page; every
+      documented public declaration in it belongs to the page (namespaces and plain classes alike).
+    - **D3, members carry their signature** as declared (libclang's printer, no body). A
+      registered type's documented public members beyond its registrations are its "code"
+      members; the panel marks them apart from the registered ones.
+    - **D4, the panel** (step 2): a "Scripting" list of pages under the type tree; code members
+      on a type's page; virtual members of `Node` under "Override".
+    - **D5, coverage**: registered members stay a failing test; code docs are opt-in, so the
+      test checks only a short list (`Node`'s life cycle, `getNode`, `queueFree`,
+      `createTween`, `moveAndSlide`) and that every page documents something.
+  - *Steps:* 1 `dldoc` (reader, pages, code members, `docs.json`; dlscene stops writing docs);
+    2 the catalog and the panel; 3 `///` on the node classes' user API; 4 the pages
+    (`SceneTree`, `Tween`, `input`, `os`, `debug`, save, `fx12` / `Vector2`).
+  - *Status:* step 1 done (2026-11-29). `tools/dldoc` (`declaration_reader`: libclang;
+    `main`); `duality/tools/doc_extractor` takes its `DeclarationDoc`s and adds `code` per
+    type and `pages` to docs.json; duality.mk runs dldoc only when a header or source
+    changes (also for `build registry`); dlscene no longer writes docs. Output identical to
+    the old scanner's for every registered member. Tests: the join, pages and doc text in
+    the static program; the reader and the engine's completeness in
+    `build/tests/dldoc_tests.exe`. The editor without a docs.json shows the engine's types
+    without text until its registry build ends. Nothing has `@page` or code docs yet (steps
+    3, 4).
 - **The smaller v1 features, part 1: files (2026-11-28):**
   - **Outside changes** (`editor/project/project_watcher`, tested): once a second the editor compares
     the times of `scenes/`, `art/`, `maps/`, `fonts/`, `sounds/` and `project.json`. A changed scene
