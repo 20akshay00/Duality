@@ -36,7 +36,7 @@ endif
 IMGUI_DIR  := third_party/imgui
 SRCS       := $(shell find editor -name '*.cpp') \
               $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' -not -path 'duality/platform/pc/*') \
-              duality/platform/pc/display_emulator.cpp duality/platform/pc/geometry_engine.cpp duality/platform/pc/polygon_clipper.cpp \
+              duality/platform/pc/display_emulator.cpp duality/platform/pc/geometry_engine.cpp duality/platform/pc/polygon_clipper.cpp duality/platform/pc/rendering_engine.cpp duality/platform/pc/texture_sampler.cpp \
               duality/platform/pc/monitor/monitor_style.cpp
 IMGUI_SRCS := $(addprefix $(IMGUI_DIR)/,imgui.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp \
                 backends/imgui_impl_sdl3.cpp backends/imgui_impl_sdlrenderer3.cpp)

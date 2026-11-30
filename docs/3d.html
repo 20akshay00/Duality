@@ -129,7 +129,7 @@ with the first cube on the DS). Facts from GBATEK; the dual-screen recipes from 
 <p class="lead">New to 3D? Read section 0 first. Every term with a <span class="term">dotted underline</span> shows its
 meaning on hover and links to the <a href="#glossary">glossary</a> at the end.</p>
 <nav class="toc"><a href="#basics">0. 3D rendering in brief</a><a href="#shape">1. The shape</a><a href="#pipe">2. The pipeline</a><a href="#limits">3. Limits and units</a><a href="#maths">3b. The maths types</a>
-<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#geometry">5d. The geometry engine</a><a href="#dual">6. Both screens by capture</a>
+<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#geometry">5d. The geometry engine</a><a href="#rendering">5e. The rendering engine</a><a href="#dual">6. Both screens by capture</a>
 <a href="#layers">7. Who owns what</a><a href="#pc">8. The PC renderer</a><a href="#open">9. For the owner to decide</a><a href="#glossary">Glossary</a></nav>
 
 <h2 id="basics">0. 3D rendering in brief</h2>
@@ -543,9 +543,93 @@ RAM_COUNT can be read on the DS).</p>
 <h3>Known differences from the DS</h3>
 <p>Small differences from the hardware are accepted: the PC is for seeing and deciding, melonDS and the DSi for the exact
 result. Each one found (by comparing with melonDS) is noted here, with what it affects, rather than chased.</p>
-<ul id="knownDifferences"><li class="small">None found yet. The first comparison comes with 3D-6 (the cube against a melonDS screenshot).</li></ul>
+<ul id="knownDifferences">
+<li><b>Polygon edges</b> (rendering engine, found 2026-11-30 with the cube, section 5e): melonDS covers one more pixel than the
+PC along some edges, mostly top and left ones, and one fewer along some bottom ones: the DS's own edge rules against our
+pixel-centre rule. Moving our sample point to the pixel's top or left corner makes it worse, so the rule stays.</li>
+<li><b>Texel boundaries</b> (same comparison): checker squares start a pixel earlier or later here and there, most on steeply
+tilted faces: the DS's interpolation rounding, which isn't documented. Colours are exact wherever the pixels agree.</li>
+</ul>
 <p class="small">Tests: <code>tests/platform/test_geometry_engine.cpp</code>: hand-worked results for each rule, and
 <code>examples/cube</code>'s own list (one face straight on, three turned, six with back faces).</p>
+
+<h2 id="rendering">5e. The rendering engine on the PC (3D-6)</h2>
+<p>The second half of the 3D pipeline: <b>rasterizing</b>, deciding which pixels each polygon of the
+<code>PolygonList</code> covers and what colour they get. On the DS the rendering engine does this a scanline at a time while
+the screen is shown; the PC's <code>RenderingEngine</code> (<code>platform/pc/rendering_engine.h</code>) draws the whole
+256 &times; 192 picture at once after the geometry engine has run. The display emulator then shows that picture as the main
+engine's BG0, behind all 2D (BG0 priority 3), where the DS puts it.</p>
+<p>Each pixel of the picture holds what the DS keeps per pixel: a colour (6 bits per channel), an <b>alpha</b> (5 bits:
+0 lets the 2D behind show through, 31 is opaque), a depth, two polygon IDs (the last opaque one, for 3D-10's edge marking,
+and the last translucent one) and a fog flag. A frame starts from <code>CLEAR_COLOR</code> and <code>CLEAR_DEPTH</code>
+(<code>ThreeDState</code>): transparent black, as far away as possible.</p>
+
+<h3>One frame, step by step</h3>
+<div class="tbl-wrap"><table>
+<tr><th>Step</th><th>What happens</th><th>Where</th></tr>
+<tr><td>Order</td><td>Opaque polygons first, then translucent ones (polygon alpha 1-30, or an A3I5 / A5I3 texture). Each group is
+sorted by its lowest point on the screen, then its highest; <code>SWAP_BUFFERS</code> may keep the translucent ones in list
+order (manual sorting) instead.</td><td><code>render</code></td></tr>
+<tr><td>Coverage</td><td>For each row, the polygon's left and right edges are found where they cross the row's pixel centres; the
+pixels whose centres lie between them are drawn (left edge included, right excluded; likewise top and bottom). Wireframe
+polygons (alpha 0) and polygons with no area draw only their edges, as lines.</td><td><code>drawPolygon</code>, <code>drawLine</code></td></tr>
+<tr><td>Interpolation</td><td>Along each edge and then across the row, every vertex value is blended: colour, texture
+coordinates and w <b>perspective-correct</b> (weighted by 1 / w, so textures don't swim), the Z depth linearly on the screen.</td><td><code>interpolate</code></td></tr>
+<tr><td>Depth test</td><td>The new pixel is drawn only if nearer than what is there ("less"), or, with POLYGON_ATTR's "equal",
+within 0x200 of it. The Z-buffer compares the 24-bit depth, the W-buffer (chosen at <code>SWAP_BUFFERS</code>) compares w.</td><td><code>plot</code></td></tr>
+<tr><td>Texture</td><td>The texel under the texture coordinates, straight from texture memory in any of the seven formats; repeat,
+flip or clamp at the edges; no filtering (the DS has none). A texel of alpha 0 leaves a hole.</td><td><code>texture_sampler.h</code></td></tr>
+<tr><td>Colour</td><td><b>Modulation</b> multiplies texel and vertex colour, ((t + 1)(v + 1) &minus; 1) / 64 per channel, and their
+alphas likewise; <b>decal</b> lays the texel over the vertex colour by the texel's alpha. Untextured polygons take the vertex
+colour.</td><td><code>plot</code></td></tr>
+<tr><td>Alpha test</td><td>With DISP3DCNT's alpha test on, pixels of alpha &le; <code>ThreeDState::alphaTestReference</code> are not drawn.</td><td><code>plot</code></td></tr>
+<tr><td>Write</td><td>Opaque pixels replace what is there. Translucent ones blend with it, (new &middot; (a + 1) + old &middot; (31 &minus; a)) / 32,
+keep the larger alpha, don't write depth unless asked, and are refused where a translucent pixel of the same polygon ID already
+is (so a translucent mesh doesn't darken itself where its polygons overlap).</td><td><code>plot</code></td></tr>
+<tr><td>To the screen</td><td>BG0 shows pixels of alpha &gt; 0. Below 31 they blend with a second-target layer behind at their own
+alpha, as the DS blends 3D with 2D (like translucent sprites).</td><td><code>DisplayEmulator::drawThreeD</code></td></tr>
+</table></div>
+
+<h3>Try it: which pixels a triangle covers</h3>
+<p>A 16 &times; 12-pixel corner of the screen. Drag the corners (they snap to pixel corners, as DS vertices do). A pixel is
+drawn when its centre (the dot) is inside. Turn on the texture to see interpolation: give the right-hand corner a larger w
+(further away) and compare perspective-correct with plain screen-space blending.</p>
+<div class="maths-grid">
+<canvas id="coverCanvas" width="384" height="288" style="touch-action:none"></canvas>
+<div>
+<p><label><input type="checkbox" id="coverTexture"> checker texture</label><br>
+<label><input type="checkbox" id="coverPerspective" checked> perspective-correct</label><br>
+<label>w of the right corner: <input type="range" id="coverW" min="1" max="8" step="0.5" value="1"> <span id="coverWValue">1</span></label></p>
+<div id="coverInfo" class="detail small"></div>
+</div>
+</div>
+
+<h3>Our choices, and what isn't modelled</h3>
+<p>The scope is the plan's: correct in what a person notices, not bit-exact (exact pixels stay melonDS's and the DSi's).
+GBATEK gives no formula for the DS's edge walking or its interpolation precision, so:</p>
+<div class="tbl-wrap"><table>
+<tr><th>Question</th><th>Our choice</th></tr>
+<tr><td>Coverage</td><td>Pixel centres, top and left edges included (the usual rule). The DS's own edge rules (wide "x-major" edges,
+some right-edge pixels) differ along edges by a pixel here and there.</td></tr>
+<tr><td>Interpolation precision</td><td>w reduced to 16 bits, then exact integer weights (16 fraction bits); the DS's own rounding isn't known.</td></tr>
+<tr><td>Wireframe</td><td>Each edge drawn as a one-pixel line (the DS draws the outermost pixels of the filled polygon).</td></tr>
+<tr><td>Depth "equal" margin</td><td>0x200 in both buffers.</td></tr>
+<tr><td>Sort key</td><td>Lowest screen point, then highest.</td></tr>
+<tr><td>Per-line limit</td><td>Not emulated: the monitor's "3D busiest line" shows the most polygons on one line; crowded scenes need a check on a DS.</td></tr>
+<tr><td>Later (3D-10)</td><td>Toon and highlight (mode 2 is drawn as modulation), shadow polygons (not drawn), edge marking, fog, antialiasing, the rear-plane bitmap.</td></tr>
+</table></div>
+
+<h3>The melonDS comparison</h3>
+<p><code>run cube_still</code> (in <code>examples/cube</code>) shows the cube held still at 30&deg; and 45&deg;. A screenshot of it
+from melonDS saved as <code>tests/data/3d/cube_still_melonds.png</code> (the top screen, or both, at 1&times; or any whole
+multiple) is the reference for the pixel test in <code>tests/platform/test_rendering_engine.cpp</code>: of the pixels
+either picture draws, 85 % must be within 3 five-bit steps per channel. The first comparison (2026-11-30, melonDS 1.0 RC)
+gave <b>87.85 %</b>, with colours exact wherever the pixels agree. The rest are thin lines along polygon edges and checker
+boundaries, listed in section 5d's "Known differences". The test writes the PC's picture to
+<code>build/tests/cube_still_pc.png</code> for a look by eye.</p>
+<p class="small">Tests: <code>tests/platform/test_rendering_engine.cpp</code> (clearing, coverage, shared edges, depth, Z and W,
+interpolation, translucency, polygon IDs, alpha test, wireframe, textures, BG0 through the display emulator) and
+<code>tests/platform/test_texture_sampler.cpp</code> (each format, repeat, flip, clamp).</p>
 
 <h2 id="dual">6. Both screens by capture</h2>
 <p>The 3D engine draws one picture a frame, on the main engine's screen. For 3D on both screens, the console alternates:
@@ -615,7 +699,7 @@ const STAGES = [
   { id: 'ram', name: 'Polygon / vertex RAM', sub: 'double-buffered, 2048 / 6144',
     text: '<p>The geometry engine fills one buffer while the rendering engine draws the other. <code>SWAP_BUFFERS</code> ends the frame\'s list; the swap happens at the next VBlank, with the depth mode (Z or W) and the translucent sort mode (automatic by Y, or the order given). A frame whose list overflows loses the polygons past the limit.</p><p>Piece: 3D-4 (counters as submitted), 3D-5 (counts as kept, in the monitor: <code>PolygonList</code>), 3D-17 (warnings).</p>' },
   { id: 'ras', name: 'Rendering engine', sub: 'a line at a time, no framebuffer',
-    text: '<p>Draws the polygon list per scanline, a little ahead of the display: depth (Z or W buffer), textures in 7 formats, alpha test, translucency (31 levels), toon or highlight shading, edge marking by polygon ID, fog, antialiasing, shadow volumes, and the clear colour or a rear-plane bitmap behind. A line with too much to fill comes out incomplete.</p><p>Piece: 3D-6, 3D-10 on the PC. PC: correct in what a person notices; interpolation and AA approximate; the per-line limit warned.</p>' },
+    text: '<p>Draws the polygon list per scanline, a little ahead of the display: depth (Z or W buffer), textures in 7 formats, alpha test, translucency (31 levels), toon or highlight shading, edge marking by polygon ID, fog, antialiasing, shadow volumes, and the clear colour or a rear-plane bitmap behind. A line with too much to fill comes out incomplete.</p><p>Piece: 3D-6 (built: <code>RenderingEngine</code>, section 5e), 3D-10 (toon, edges, fog, AA, rear plane, shadows) on the PC. PC: correct in what a person notices; interpolation and AA approximate; the per-line limit counted in the monitor, not emulated.</p>' },
   { id: 'bg0', name: 'Main BG0', sub: 'one layer to 2D',
     text: '<p>The 3D picture is the main engine\'s BG0: one priority among the four layers, sprites in front or behind; blended with layers behind it by its own per-pixel alpha. The clear colour\'s alpha 0 lets 2D layers behind show through (a 2D sky behind 3D costs no texture memory).</p><p>Piece: 3D-1 (BG0\'s role <code>3D</code>), 3D-6 (the emulator blends it like the DS).</p>' },
   { id: 'cap', name: 'Display capture', sub: 'optional, into A-D',
@@ -1181,6 +1265,9 @@ const GLOSSARY = [
   ['cull', 'Culling', ['culled', 'culling'], 'Leaving out polygons that face away from the camera (back faces), decided by the order their corners turn on screen.'],
   ['clipping', 'Clipping', ['clipped', 'clipping'], 'Cutting a polygon at the edges of the view volume, so only the visible part is drawn; corners beyond an edge become new corners on it.'],
   ['strip', 'Strip', ['triangle strips', 'quad strips', 'strips'], 'Polygons that share an edge with the one before: each new triangle needs one more vertex, each new quad two, which saves vertex RAM.'],
+  ['pcentre', 'Pixel centre, fill rule', ['pixel centres', 'pixel centre', 'fill rule'], 'Where a pixel is tested for coverage: its middle, half a pixel in from its corner. The fill rule decides the pixels exactly on an edge, so two polygons sharing that edge draw each pixel once: here the top and left edges are inside, the bottom and right outside.'],
+  ['interp', 'Interpolation, perspective-correct', ['perspective-correct', 'interpolation'], 'Blending the values given at a polygon\'s corners (colour, texture coordinates, depth) for every pixel in between. Plain blending across the screen makes textures bend and swim on polygons seen at an angle; perspective-correct blending weights each corner by 1 / w (nearer corners count more), which is how the 3D surface really maps to the screen.'],
+  ['modulation', 'Modulation, decal', ['modulation', 'decal'], 'How a texel and the vertex colour combine: modulation multiplies them (a white vertex shows the texture as it is, a red one tints it); decal lays the texel over the vertex colour by the texel\'s alpha.'],
   ['ramcount', 'RAM_COUNT', ['RAM_COUNT'], 'The DS register counting the polygons and vertices kept in this frame\'s polygon and vertex RAM, after culling and clipping.'],
   // ours
   ['recipe', 'Recipe', ['recipes', 'recipe'], 'Our term: one whole-console assignment of the nine banks (which bank is textures, sprites, BG ...). The screen plan picks one.'],
@@ -1312,6 +1399,96 @@ document.getElementById('dualRecipes').addEventListener('click', () => reannotat
         (useDepth ? ', ' + rejected + ' pixels rejected by the depth test.' : ', every one kept: the last drawn wins.');
   }
   for (const id of ['dPoints', 'dEdges', 'dFill', 'dDepth', 'dLight', 'dAngle', 'dDist']) $(id).addEventListener('input', draw);
+  draw();
+})();
+
+// ---- 5e: coverage by pixel centres, and perspective-correct interpolation ----
+(function coverDemo() {
+  const cv = $('coverCanvas'), ctx = cv.getContext('2d');
+  const P = 24, COLS = 16, ROWS = 12; // 24 canvas px per DS pixel
+  const pts = [[2, 1], [14, 4], [5, 11]];
+  let drag = -1;
+  const area2 = () => (pts[1][0] - pts[0][0]) * (pts[2][1] - pts[0][1]) - (pts[2][0] - pts[0][0]) * (pts[1][1] - pts[0][1]);
+  // The three corners' weights at (x, y) (barycentric), or null for a flat triangle.
+  function weights(x, y) {
+    const d = area2();
+    if (d === 0) return null;
+    const w = k => {
+      const a = pts[(k + 1) % 3], b = pts[(k + 2) % 3];
+      return ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / d;
+    };
+    return [w(0), w(1), w(2)];
+  }
+  // Inside, with the top-left rule for centres exactly on an edge (screen y grows downwards).
+  function inside(x, y) {
+    const l = weights(x, y);
+    if (!l) return false;
+    for (let k = 0; k < 3; k++) {
+      if (l[k] < 0) return false;
+      if (l[k] === 0) {
+        let a = pts[(k + 1) % 3], b = pts[(k + 2) % 3];
+        if (area2() < 0) [a, b] = [b, a]; // walk the edges clockwise on screen
+        const dx = b[0] - a[0], dy = b[1] - a[1];
+        const top = dy === 0 && dx > 0, left = dy < 0;
+        if (!top && !left) return false;
+      }
+    }
+    return true;
+  }
+  function draw() {
+    const cs = getComputedStyle(document.documentElement);
+    const ink = cs.getPropertyValue('--ink').trim(), line = cs.getPropertyValue('--line').trim();
+    const accent = cs.getPropertyValue('--accent').trim();
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    const textured = $('coverTexture').checked, persp = $('coverPerspective').checked;
+    const wRight = +$('coverW').value;
+    $('coverWValue').textContent = wRight;
+    const ws = [1, wRight, 1], uv = [[0, 0], [4, 0], [0, 4]];
+    let covered = 0;
+    for (let y = 0; y < ROWS; y++)
+      for (let x = 0; x < COLS; x++) {
+        const cx = x + 0.5, cy = y + 0.5;
+        if (!inside(cx, cy)) continue;
+        covered++;
+        let fill = accent;
+        if (textured) {
+          let l = weights(cx, cy);
+          if (persp) { const q = l.map((v, k) => v / ws[k]), s = q[0] + q[1] + q[2]; l = q.map(v => v / s); }
+          const u = l[0] * uv[0][0] + l[1] * uv[1][0] + l[2] * uv[2][0];
+          const v = l[0] * uv[0][1] + l[1] * uv[1][1] + l[2] * uv[2][1];
+          fill = (Math.floor(u) + Math.floor(v)) % 2 ? '#e8e8ee' : '#8c8ca0';
+        }
+        ctx.fillStyle = fill;
+        ctx.fillRect(x * P, y * P, P, P);
+      }
+    ctx.strokeStyle = line; ctx.lineWidth = 1;
+    for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(x * P + 0.5, 0); ctx.lineTo(x * P + 0.5, ROWS * P); ctx.stroke(); }
+    for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(0, y * P + 0.5); ctx.lineTo(COLS * P, y * P + 0.5); ctx.stroke(); }
+    ctx.fillStyle = ink;
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) ctx.fillRect(x * P + P / 2 - 1, y * P + P / 2 - 1, 2, 2);
+    ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(p[0] * P, p[1] * P) : ctx.moveTo(p[0] * P, p[1] * P));
+    ctx.closePath(); ctx.stroke();
+    for (const p of pts) { ctx.beginPath(); ctx.arc(p[0] * P, p[1] * P, 6, 0, 7); ctx.fill(); }
+    $('coverInfo').innerHTML = '<p>' + covered + ' pixels drawn; corners at (' + pts.map(p => p.join(', ')).join('), (') + ').</p><p>' +
+      (!textured ? 'Turn on the texture to see interpolation.'
+        : persp ? 'Perspective-correct: the squares shrink toward the far (larger w) corner, as a surface turning away does.'
+        : 'Screen-space blending: the squares keep their size across the triangle, which looks wrong once the corners\' w differ.') + '</p>';
+  }
+  const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width / P, (e.clientY - r.top) * cv.height / r.height / P]; };
+  cv.addEventListener('pointerdown', e => {
+    const [x, y] = at(e);
+    drag = pts.findIndex(p => Math.hypot(p[0] - x, p[1] - y) < 0.7);
+    if (drag >= 0) cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', e => {
+    if (drag < 0) return;
+    const [x, y] = at(e);
+    pts[drag] = [Math.max(0, Math.min(COLS, Math.round(x))), Math.max(0, Math.min(ROWS, Math.round(y)))];
+    draw();
+  });
+  cv.addEventListener('pointerup', () => { drag = -1; });
+  for (const id of ['coverTexture', 'coverPerspective', 'coverW']) $(id).addEventListener('input', draw);
   draw();
 })();
 

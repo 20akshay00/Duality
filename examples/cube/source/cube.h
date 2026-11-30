@@ -6,8 +6,10 @@
 // end of the frame. A small checker texture is uploaded into 3D texture memory at ready().
 //
 // The project's VRAM recipe is "3D" (a texture bank) and its screen plan gives the top screen's
-// BG0 the 3D picture. The PC host runs the list through its model of the geometry engine but
-// draws no 3D yet (3D-6); its resource monitor (F4) counts the polygons kept.
+// BG0 the 3D picture. The PC host runs the list through its models of the geometry and rendering
+// engines (docs/3d.html, 5d and 5e); its resource monitor (F4) counts the polygons kept.
+// scenes/cube_still.scene.json holds the cube still at 30 and 45 degrees: the pose
+// tests/platform/test_rendering_engine.cpp compares with a melonDS screenshot.
 
 #pragma once
 
@@ -51,9 +53,15 @@ class Cube : public Node2D
 public:
     /// How far the cube turns each frame about its vertical axis, in binary radians (32768 = one turn).
     int spin = 160;
+    /// The cube's turn about the horizontal axis at the start, in binary radians (32768 = one turn).
+    int startTurnX = 0;
+    /// The cube's turn about the vertical axis at the start, in binary radians (32768 = one turn).
+    int startTurnY = 0;
 
     void ready() override
     {
+        angles_.x = startTurnX & 0x7FFF;
+        angles_.y = startTurnY & 0x7FFF;
         checker_ = textures_3d::upload(CHECKER);
         // 70 degrees high (6372 binary radians), the DS's 4:3, drawn from 0.25 to 32 units away.
         projection_ = Projection::createPerspective(6372, fx12(4) / 3, 0.25_fx, 32_fx).toGx();

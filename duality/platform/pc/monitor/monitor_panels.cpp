@@ -368,7 +368,7 @@ void overview(const MonitorPanelInput &in)
     if (in.marks.highest(Counter::Vertices3D) > 0) // only once the scene draws 3D
     {
         heading(in, "3D");
-        sharedTable(in, "3d", {Counter::Polygons3D, Counter::Vertices3D, Counter::GeometryWords});
+        sharedTable(in, "3d", {Counter::Polygons3D, Counter::Vertices3D, Counter::BusiestLine3D, Counter::GeometryWords});
     }
 }
 

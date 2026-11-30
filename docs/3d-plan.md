@@ -17,6 +17,7 @@ new decisions here and in architecture.md, and waits for the owner's approval to
 | 3D-3 textures for 3D | done 2026-11-29: render/texel_format.h, Texture3DData on TextureData, TextureMemory (core/memory/span_allocator.h; 4x4 tied pairs), texture_3d_converter (+ ptexconv vendored), import settings `use` / `format3d`, asset report; docs/3d.html 5b. Upload: 3D-4 |
 | 3D-4 geometry command lists | done 2026-11-30 (cube checked on melonDS by the owner): platform/gx_command.h, GeometryList (own buffer, `tree()->geometry()`), DMA channel 3 shared, `DisplayState::threeD`, 3D power + BG0 priority 3, render/textures_3d.h (upload), monitor counters, examples/cube; docs/3d.html 5c |
 | 3D-5 PC geometry engine | done 2026-11-30: platform/pc/geometry_engine.h (`GeometryEngine`), polygon_clipper.h, polygon_list.h (`PolygonList`, what 3D-6 draws); `DisplayEmulator::runGeometry`; monitor counts as kept; docs/3d.html 5d |
+| 3D-6 PC rendering engine | done 2026-11-30 (approved): platform/pc/rendering_engine.h (`RenderingEngine`, `ThreeDPixel`), texture_sampler.h (7 formats); BG0 in the display emulator; `ThreeDState::alphaTestReference`; monitor "3D busiest line"; examples/cube `cube_still` scene; docs/3d.html 5e. melonDS comparison: 87.85 % of the cube's pixels within tolerance, colours exact; differences on edges and texel boundaries noted in 5d |
 | (all others) | not started |
 
 ## Decisions
@@ -131,6 +132,22 @@ Made in 3D-5 (2026-11-30; the owner accepted small differences from the DS: they
   only while the main plan gives BG0 the 3D role (as the DS powers the engine), and keeps its state across frames.
 - **The monitor shows kept counts** (RAM_COUNT's), replacing 3D-4's submitted ones.
 - DISP_1DOT_DEPTH has no API yet (the model defaults to 0x7FFF, nothing hidden); it comes with 3D-9's environment.
+
+Made in 3D-6 (2026-11-30, approved by the owner):
+- **Coverage by pixel centres with the top-left rule**, not the DS's own edge walking (undocumented; x-major edges);
+  edge pixels may differ, noted when melonDS shows it. Wireframe = edges drawn as lines.
+- **Interpolation**: perspective-correct by w reduced to 16 bits, 16-bit integer weights; Z linear on the screen.
+- **Translucency rules** as GBATEK: opaque first; translucent sorted by lowest then highest y (manual: list order);
+  same translucent polygon ID refused; blend (new (a + 1) + old (31 - a)) / 32, larger alpha kept; depth written only
+  with POLYGON_ATTR bit 11. Depth "equal" margin 0x200 (undocumented) in both buffers.
+- **3D over 2D** like a bitmap sprite: alpha < 31 blends with a second target at its own alpha ((a + 1) / 2 sixteenths).
+- **The per-line limit** is a monitor counter ("3D busiest line", no threshold: the DS's limit depends on polygon
+  sizes); a warning threshold waits for a measurement on a DS.
+- `ThreeDState::alphaTestReference` added (ALPHA_TEST_REF on the DS); its API comes with 3D-9's environment.
+- Toon / highlight drawn as modulation and shadow polygons skipped until 3D-10.
+- **The melonDS check**: the cube held still (`run cube_still`, 30 and 45 degrees), a screenshot in
+  tests/data/3d/cube_still_melonds.png (taken 2026-11-30 from melonDS 1.0 RC); 85 % of the pixels either side draws
+  within 3 five-bit steps (measured 87.85 %). Sampling at pixel tops or left corners matched worse, so pixel centres stay.
 
 ## Research (2026-11-29)
 

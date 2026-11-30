@@ -970,6 +970,7 @@ void present(const DisplayState &state)
         GFX_CONTROL = threeD.control;
         GFX_CLEAR_COLOR = threeD.clearColor;
         GFX_CLEAR_DEPTH = threeD.clearDepth;
+        GFX_ALPHA_TEST = threeD.alphaTestReference & 31;
     }
     bgUpdate(); // the text layers' scroll; then line 0's registers over it (below)
     for (Engine screen : {Engine::Main, Engine::Sub})

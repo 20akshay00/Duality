@@ -63,6 +63,7 @@ enum class Counter : uint8_t
     StreamGaps,                          // times streamed music ran dry since it started
     Polygons3D,                          // polygons the 3D hardware keeps, of 2048 (GeometryEngine)
     Vertices3D,                          // vertices it keeps, of 6144
+    BusiestLine3D,                       // the most polygons on one line of the 3D picture (RenderingEngine)
     GeometryWords,                       // words of the 3D command list, of DL_GEOMETRY_WORDS
 };
 constexpr int COUNTER_COUNT = int(Counter::GeometryWords) + 1;

@@ -32,6 +32,7 @@
 #include "duality/platform/screen_plan.h"
 #include "duality/platform/display_state.h"
 #include "duality/platform/pc/geometry_engine.h"
+#include "duality/platform/pc/rendering_engine.h"
 #include "duality/platform/vram_recipe.h"
 
 #include <cstdint>
@@ -88,8 +89,12 @@ public:
     // --- The 3D geometry engine (geometry_engine.h) ---------------------------------------
     // Runs the frame's command list, as the DS does while the main engine's BG0 has the 3D role
     // (else the 3D engine is off and the list ignored). Call before render().
+    // Then draws the swapped polygons (rendering_engine.h) into the picture render() shows as the
+    // main engine's BG0, behind all 2D (THREE_D_PRIORITY), blended with the 2D layers behind it
+    // where its alpha is below 31, as the DS does.
     void runGeometry(const ThreeDState &threeD);
     const GeometryEngine &geometry() const { return geometry_; }
+    const RenderingEngine &rendering() const { return rendering_; }
 
     // --- Drawing -------------------------------------------------------------------
     // One image per screen, WIDTH * HEIGHT pixels, 0xAARRGGBB.
@@ -167,6 +172,8 @@ private:
     // A Bitmap layer: the same placement as an Image layer's, over 256 x 256 pixels.
     void drawBitmap(const ImageLayerState &layer, const ScreenMemory &memory, int index, const RenderTarget &t,
                     const LineTable *lines) const;
+    // The 3D picture as BG0: alpha 0 transparent, below 31 translucent (blended at its own alpha).
+    void drawThreeD(const RenderTarget &t) const;
     void drawSprite(const OamEntry &e, const AffineMatrix *m, const ScreenMemory &memory, const RenderTarget &t,
                     bool *covered) const;
     static void applyEffects(const ScreenEffects &e, const LineState *registers, const uint8_t *source,
@@ -180,6 +187,8 @@ private:
     mutable std::vector<uint16_t> echoPicture_ = std::vector<uint16_t>(WIDTH * HEIGHT, 0);
     bool echoOn_ = false;
     GeometryEngine geometry_;
+    RenderingEngine rendering_;
+    bool threeDShown_ = false; // the 3D engine ran this frame: BG0 shows rendering_'s picture
     std::vector<uint8_t> textureMemory_ = std::vector<uint8_t>(512 * 1024);
     std::vector<uint16_t> texturePalettes_ = std::vector<uint16_t>(96 * 1024 / 2);
 };

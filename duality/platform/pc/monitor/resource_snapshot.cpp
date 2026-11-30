@@ -115,6 +115,10 @@ CounterInfo COUNTER_INFO[COUNTER_COUNT] = {
     {"3D vertices", GX_MAX_VERTICES, "", false,
      "Vertices the 3D hardware keeps this frame, of the 6144 it holds. Strips share their vertices; a polygon "
      "cut at the screen's edges gains some."},
+    {"3D busiest line", 0, "", false,
+     "The most polygons that touch one line of the 3D picture. The DS draws the picture line by line while "
+     "the screen shows it; a line crowded with many large polygons can run out of time and show wrong, "
+     "which the PC doesn't copy. The limit depends on the polygons' sizes: check crowded scenes on a DS."},
     {"3D command list", DL_GEOMETRY_WORDS * 4, "B", false,
      "The frame's 3D commands, built during process() and sent to the hardware at the end of the frame. Its "
      "size is DL_GEOMETRY_WORDS (words of 4 bytes)."},
@@ -264,6 +268,7 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
     const PolygonList &kept = display.geometry().polygons(); // as the DS's RAM_COUNT reads
     set(out, Counter::Polygons3D, size_t(kept.polygonCount));
     set(out, Counter::Vertices3D, size_t(kept.vertexCount));
+    set(out, Counter::BusiestLine3D, size_t(display.rendering().busiestLinePolygons()));
     set(out, Counter::GeometryWords, size_t(geometry.wordCount()) * 4);
 }
 

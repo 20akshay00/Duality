@@ -188,8 +188,29 @@ void DisplayEmulator::writeTexturePalette(int32_t offset, const uint16_t *colors
 
 void DisplayEmulator::runGeometry(const ThreeDState &threeD)
 {
-    if (threeD.geometry && screens_[int(Engine::Main)].plan.roles[0] == LayerRole::ThreeD)
+    threeDShown_ = screens_[int(Engine::Main)].plan.roles[0] == LayerRole::ThreeD;
+    if (!threeDShown_)
+        return;
+    if (threeD.geometry)
         geometry_.run(threeD.geometry->words(), threeD.geometry->wordCount());
+    rendering_.render(geometry_.polygons(), threeD, textureMemory_.data(), texturePalettes_.data());
+}
+
+void DisplayEmulator::drawThreeD(const RenderTarget &t) const
+{
+    const ThreeDPixel *picture = rendering_.picture();
+    for (int i = 0; i < WIDTH * HEIGHT; i++)
+    {
+        const ThreeDPixel &p = picture[i];
+        if (p.alpha == 0)
+            continue;
+        // 6-bit channels to the 2D engine's 5 (it blends in 5 bits here).
+        const uint32_t colour = toArgb(uint16_t((p.r >> 1) | (p.g >> 1) << 5 | (p.b >> 1) << 10));
+        if (p.alpha == 31)
+            t.write(i, colour, fx_target::BG0);
+        else // like a bitmap sprite: blended with a second target at its own alpha, (a + 1) / 2 sixteenths
+            t.write(i, colour, fx_target::BG0 | TRANSLUCENT, uint8_t((p.alpha + 1) / 2));
+    }
 }
 
 void DisplayEmulator::updateEcho(int echo)
@@ -337,6 +358,8 @@ void DisplayEmulator::renderScreen(const ScreenState &state, const ScreenMemory 
                 else
                     drawBg(state.bg[layer], memory, layer, t);
             }
+        if (main && threeDShown_ && priority == THREE_D_PRIORITY && memory.plan.roles[0] == LayerRole::ThreeD)
+            drawThreeD(target); // BG0: in front of the image layers at its priority (none today)
         {
             // Front to back: sprite 0 is on top, so each pixel keeps the first
             // sprite that covers it.

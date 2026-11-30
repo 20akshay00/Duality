@@ -504,6 +504,7 @@ struct ThreeDState
     uint16_t control = 0x0009;     // gx_control::DEFAULT: textures, alpha blending
     uint32_t clearColor = 0;       // black, transparent: the 2D layers behind show through
     uint16_t clearDepth = 0x7FFF;  // GX_CLEAR_DEPTH_FAR
+    uint8_t alphaTestReference = 0; // ALPHA_TEST_REF: with gx_control::ALPHA_TEST, pixels of alpha <= this aren't drawn
 };
 
 struct DisplayState

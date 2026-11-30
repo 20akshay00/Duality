@@ -2459,6 +2459,22 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   geometry_engine.h and docs/3d-plan.md "Made in 3D-5"): product rounding, the facing test, plane order and
   interpolation, viewport width, the depth formula, strip vertex sharing, lighting precision, texture-coordinate
   shifts, the box test. Small differences from the DS are accepted (owner): noted in docs/3d.html 5d, not chased. Tests: tests/platform/test_geometry_engine.cpp (hand-worked results; the cube's own list).
+- **Built (3D-6, 2026-11-30): the rendering engine on the PC** (docs/3d.html, section 5e). `platform/pc/rendering_engine.h`:
+  `RenderingEngine` draws the swapped `PolygonList` into a 256 x 192 picture of `ThreeDPixel`s (6-bit colour, 5-bit
+  alpha, 24-bit depth, opaque and translucent polygon IDs, fog flag) over CLEAR_COLOR / CLEAR_DEPTH: opaque polygons
+  then translucent ones (alpha 1-30 or an A3I5 / A5I3 texture), each sorted by lowest then highest screen y (translucent
+  in list order with manual sorting); coverage by pixel centres, top-left rule; wireframe and zero-area polygons as
+  lines; colour, texture coordinates and w perspective-correct (w reduced to 16 bits), Z linear; depth less / equal
+  (0x200), Z- or W-buffer; textures from `platform/pc/texture_sampler.h` (all seven formats straight from texture
+  memory, repeat / flip / clamp, nearest); modulation and decal; alpha test (`ThreeDState::alphaTestReference`, new,
+  written to ALPHA_TEST_REF on the DS); translucent blending, same-ID refusal, optional depth write. The display
+  emulator runs it in `runGeometry` (while the main plan gives BG0 the 3D role) and composes the picture as BG0 at
+  THREE_D_PRIORITY, alpha below 31 blended with a second target at its own alpha like a bitmap sprite. The monitor
+  gains "3D busiest line" (most polygons on one line: the per-line limit counted, not emulated). Not yet (3D-10):
+  toon / highlight (drawn as modulation), shadow polygons (skipped), edge marking, fog, AA, rear-plane bitmap.
+  `examples/cube` gains `startTurnX` / `startTurnY` and `scenes/cube_still.scene.json`, the pose
+  tests/platform/test_rendering_engine.cpp compares with a melonDS screenshot (tests/data/3d/cube_still_melonds.png;
+  skipped while missing). Tests: test_rendering_engine.cpp, test_texture_sampler.cpp.
 
 ## Rules that keep a 3DS port possible
 
