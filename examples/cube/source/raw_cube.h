@@ -1,14 +1,15 @@
-// The cube (scenes/cube.scene.json): a spinning cube drawn with the raw 3D commands, the level
-// beneath the 3D nodes to come (docs/3d.html, section 4b). Each frame process() adds to the
+// The raw cube (scenes/raw.scene.json): a spinning cube drawn with the raw 3D commands, the level
+// beneath the 3D nodes (docs/3d.html, section 4b; the nodes: scenes/cube.scene.json). Each frame process() adds to the
 // frame's command list (tree()->geometry()): the viewport, a perspective projection, the cube's
 // matrix, its polygon attributes and texture, then six quads with a colour and texture coordinates
 // per corner. The engine ends the list (SWAP_BUFFERS) and the DS sends it to the hardware at the
 // end of the frame. A small checker texture is uploaded into 3D texture memory at ready().
 //
 // The project's VRAM recipe is "3D" (a texture bank) and its screen plan gives the top screen's
-// BG0 the 3D picture. The PC host runs the list through its models of the geometry and rendering
-// engines (docs/3d.html, 5d and 5e); its resource monitor (F4) counts the polygons kept.
-// scenes/cube_still.scene.json holds the cube still at 30 and 45 degrees: the pose
+// BG0 the 3D picture. The scene has no Camera3D, so the 3D renderer adds nothing after these
+// commands. The PC host runs the list through its models of the geometry and rendering engines
+// (docs/3d.html, 5d and 5e); its resource monitor (F4) counts the polygons kept. Start: the node
+// scene. scenes/cube_still.scene.json holds the cube still at 30 and 45 degrees: the pose
 // tests/platform/test_rendering_engine.cpp compares with a melonDS screenshot.
 
 #pragma once
@@ -46,9 +47,9 @@ inline constexpr CubeFace CUBE_FACES[6] = {
 inline constexpr int FACE_TEXELS[4][2] = {{0, 0}, {16, 0}, {16, 16}, {0, 16}};
 
 /// Spins a cube drawn with the raw 3D commands.
-class Cube : public Node2D
+class RawCube : public Node2D
 {
-    DL_NODE(Cube, Node2D)
+    DL_NODE(RawCube, Node2D)
 
 public:
     /// How far the cube turns each frame about its vertical axis, in binary radians (32768 = one turn).
@@ -79,6 +80,8 @@ public:
             wireframe_ = !wireframe_;
         if (input::pressed("pause_spin"))
             spinning_ = !spinning_;
+        if (input::pressed("next_scene"))
+            tree()->changeScene("cube");
         const int turn = 256;
         angles_.y += (input::held("turn_right") ? turn : 0) - (input::held("turn_left") ? turn : 0);
         angles_.x += (input::held("turn_down") ? turn : 0) - (input::held("turn_up") ? turn : 0);

@@ -29,6 +29,7 @@
 #include "editor/document/node_values.h"
 #include "editor/project/script_template.h"
 #include "editor/panels/panel_focus.h"
+#include "duality/render/mesh.h"
 #include "duality/render/texture.h"
 #include "duality/tools/chip_sound_presets.h"
 
@@ -334,6 +335,8 @@ void EditorApp::refreshChoices()
     for (const std::string &m : assets_.mapSceneNames())
         c.scenes.push_back(m);
     c.tileMaps = assets_.mapLayerNames();
+    for (int i = 0; i < Mesh::count(); i++)
+        c.meshes.push_back(Mesh::at(i).name);
     c.layerNames = project_.settings().collisionLayers;
     // The project's screen plan's layers (a scene with its own plan has its own: the inspector).
     const ScreenPlanSpec plan = project_.settings().hasScreenPlan ? project_.settings().screenPlan : ScreenPlanSpec{};

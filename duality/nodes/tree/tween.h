@@ -84,10 +84,11 @@
 
 struct TweenStep; // a step, in the step pool (tween.cpp)
 
-// A value a step moves: up to two 32-bit parts (fx12 raw, Vector2 x/y, int, rgb15, bool).
+// A value a step moves: up to three 32-bit parts (fx12 raw, Vector2 x/y, Vector3 x/y/z,
+// EulerAngles x/y/z, int, rgb15, bool).
 struct TweenValue
 {
-    int32_t a = 0, b = 0;
+    int32_t a = 0, b = 0, c = 0;
 };
 
 class Tween
@@ -97,7 +98,8 @@ public:
     ///
     /// The step starts from the value the property has when the step starts. The property is
     /// set through its setter, by its name as the inspector shows it. Types: int (angles too),
-    /// fx12, Vector2, Color, bool (set at the end of the step). A wrong name or type panics.
+    /// fx12, Vector2, Vector3, EulerAngles (each angle on its own, the short way or not, as given),
+    /// Color, bool (set at the end of the step). A wrong name or type panics.
     /// Returns the tween, so setTrans / setEase apply to this step.
     template <class V>
     Tween &tweenProperty(Node &target, const char *property, V to, int frames)
@@ -164,6 +166,8 @@ public:
         Vector2,
         Color,
         Bool,
+        Vector3,
+        EulerAngles,
     };
 
 private:
@@ -182,8 +186,12 @@ private:
             return ValueKind::Vector2;
         else if constexpr (std::is_same_v<V, Color>)
             return ValueKind::Color;
+        else if constexpr (std::is_same_v<V, Vector3>)
+            return ValueKind::Vector3;
+        else if constexpr (std::is_same_v<V, EulerAngles>)
+            return ValueKind::EulerAngles;
         else
-            static_assert(sizeof(V) == 0, "tweens move int, fx12, Vector2, Color or bool");
+            static_assert(sizeof(V) == 0, "tweens move int, fx12, Vector2, Vector3, EulerAngles, Color or bool");
     }
     template <class V>
     static TweenValue pack(V v)
@@ -194,6 +202,10 @@ private:
             return {v.x.raw(), v.y.raw()};
         else if constexpr (std::is_same_v<V, Color>)
             return {v.value, v.alpha};
+        else if constexpr (std::is_same_v<V, Vector3>)
+            return {v.x.raw(), v.y.raw(), v.z.raw()};
+        else if constexpr (std::is_same_v<V, EulerAngles>)
+            return {v.x, v.y, v.z};
         else
             return {int32_t(v), 0};
     }
@@ -206,6 +218,10 @@ private:
             return Vector2{fx12::fromRaw(v.a), fx12::fromRaw(v.b)};
         else if constexpr (std::is_same_v<V, Color>)
             return Color(uint16_t(v.a), uint8_t(v.b));
+        else if constexpr (std::is_same_v<V, Vector3>)
+            return Vector3{fx12::fromRaw(v.a), fx12::fromRaw(v.b), fx12::fromRaw(v.c)};
+        else if constexpr (std::is_same_v<V, EulerAngles>)
+            return EulerAngles{int(v.a), int(v.b), int(v.c)};
         else if constexpr (std::is_same_v<V, bool>)
             return v.a != 0;
         else

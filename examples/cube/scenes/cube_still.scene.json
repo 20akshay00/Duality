@@ -2,7 +2,7 @@
   // The cube held still at 30 degrees about x and 45 about y (`run cube_still`): the pose the PC
   // renderer's test compares with a melonDS screenshot (tests/platform/test_rendering_engine.cpp).
   "nodes": [
-    { "name": "Cube", "type": "Cube", "props": { "spin": 0, "startTurnX": 2731, "startTurnY": 4096 } },
+    { "name": "RawCube", "type": "RawCube", "props": { "spin": 0, "startTurnX": 2731, "startTurnY": 4096 } },
     { "name": "Title", "type": "Label", "parent": ".",
       "props": { "text": "duality: cube (still, for screenshots)", "position": [6, 262], "color": "#ffe070" } }
   ]

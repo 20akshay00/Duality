@@ -71,7 +71,13 @@ std::optional<OrderedJson> PropertyEditor::draw(const CatalogMember &m, const Or
         return std::nullopt;
     }
     if (t == "Vector2")
-        return vector(value);
+        return vector(value, 2, false);
+    if (t == "Vector3")
+        return vector(value, 3, false);
+    if (t == "EulerAngles")
+        return vector(value, 3, true);
+    if (t == "Mesh")
+        return pick(value, choices.meshes, choices.meshes, true);
     if (t == "String" && m.screenLayer && !choices.screenLayers.empty())
         return pick(value, choices.screenLayers, choices.screenLayers, false);
     if (t == "String")
@@ -145,32 +151,39 @@ std::optional<OrderedJson> PropertyEditor::number(const CatalogMember &m, const 
 }
 
 // x above y, each with its letter in Godot's axis colours (x red, y green).
-std::optional<OrderedJson> PropertyEditor::vector(const OrderedJson &value)
+std::optional<OrderedJson> PropertyEditor::vector(const OrderedJson &value, int axes, bool angles)
 {
-    double v[2] = {0, 0};
-    if (value.is_array() && value.size() == 2)
-        v[0] = asDouble(value[0]), v[1] = asDouble(value[1]);
+    double v[3] = {0, 0, 0};
+    if (value.is_array() && int(value.size()) == axes)
+        for (int i = 0; i < axes; i++)
+            v[i] = asDouble(value[size_t(i)]);
+    // An angle keeps two decimals (as `number` does); a length, the nearest fx12.
+    auto stored = [angles](double d) { return angles ? OrderedJson(std::round(d * 100) / 100) : fx12Value(d); };
     std::optional<OrderedJson> out;
-    static const ImU32 AXIS[2] = {IM_COL32(0xF0, 0x5F, 0x5F, 0xFF), IM_COL32(0x79, 0xD6, 0x8C, 0xFF)};
-    for (int i = 0; i < 2; i++)
+    static const ImU32 AXIS[3] = {IM_COL32(0xF0, 0x5F, 0x5F, 0xFF), IM_COL32(0x79, 0xD6, 0x8C, 0xFF),
+                                  IM_COL32(0x5F, 0x9C, 0xF0, 0xFF)};
+    static const char *const NAME[3] = {"x", "y", "z"};
+    for (int i = 0; i < axes; i++)
     {
         ImGui::PushID(i);
         ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(AXIS[i]), i == 0 ? "x" : "y");
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(AXIS[i]), "%s", NAME[i]);
         ImGui::SameLine();
         ImGui::SetNextItemWidth(-1);
         const ImGuiID id = ImGui::GetID("##c");
         float f = float(pending_.count(id) ? asDouble(pending_[id]) : v[i]);
-        if (ImGui::DragFloat("##c", &f, 0.25f, 0, 0, "%.2f"))
-            pending_[id] = fx12Value(f);
+        if (ImGui::DragFloat("##c", &f, angles ? 1.0f : 0.25f, 0, 0, angles ? "%.1f deg" : "%.2f"))
+            pending_[id] = stored(f);
         if (!ImGui::IsItemActive() && !ImGui::IsItemDeactivatedAfterEdit())
             pending_.erase(id); // let go without a change
         if (ImGui::IsItemDeactivatedAfterEdit() && pending_.count(id))
         {
-            OrderedJson both = OrderedJson::array({fx12Value(v[0]), fx12Value(v[1])});
-            both[size_t(i)] = pending_[id];
+            OrderedJson all = OrderedJson::array();
+            for (int k = 0; k < axes; k++)
+                all.push_back(stored(v[k]));
+            all[size_t(i)] = pending_[id];
             pending_.erase(id);
-            out = both;
+            out = all;
         }
         ImGui::PopID();
     }

@@ -28,6 +28,7 @@ constexpr Walkthrough WALKTHROUGHS[] = {
     {"TileMapLayer", "tilemaps.html"}, {"Camera2D", "tilemaps.html"},       {"Parallax2D", "tilemaps.html"},
     {"Label", "text.html"},            {"Keyboard", "keyboard.html"},       {"AudioStreamPlayer", "sound.html"},
     {"Sprite2D", "art.html"},          {"Background2D", "art.html"},        {"Node2D", "ds-video.html"},
+    {"Node3D", "3d.html"},
 };
 
 std::string valueText(const nlohmann::ordered_json &v)

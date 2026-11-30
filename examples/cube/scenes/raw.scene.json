@@ -1,0 +1,15 @@
+{
+  // The raw cube: a spinning cube drawn with the raw 3D commands (source/raw_cube.h) on the top
+  // screen's 3D layer (BG0, the project's screen plan), the help on the bottom screen.
+  "nodes": [
+    { "name": "RawCube", "type": "RawCube" },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "duality: cube (raw 3D commands)", "position": [6, 262], "color": "#ffe070" } },
+    { "name": "Help", "type": "Label", "parent": ".",
+      "props": { "text": "D-pad: turn   A: texture   B: back faces", "position": [6, 290] } },
+    { "name": "MoreHelp", "type": "Label", "parent": ".",
+      "props": { "text": "X: wireframe   Y: stop spinning", "position": [6, 306] } },
+    { "name": "SceneHelp", "type": "Label", "parent": ".",
+      "props": { "text": "Start: the 3D nodes scene", "position": [6, 322] } }
+  ]
+}

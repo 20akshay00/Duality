@@ -47,6 +47,9 @@
 //   Font               4 bytes  core::hashName(font name)
 //   Sound, TileMap     4 bytes  core::hashName(the name)
 //   PointList          1 + 8n   u8 n (at most MAX_PROPERTY_POINTS), then n x (raw fx12 x, y)
+//   Vector3           12 bytes  raw fx12 x, y, z (version 7)
+//   EulerAngles        6 bytes  int16 x, y, z in binary radians (0..32767) (version 7)
+//   Mesh               4 bytes  core::hashName(mesh name) (version 7)
 
 #pragma once
 
@@ -57,8 +60,9 @@
 namespace scene_format {
 
 constexpr char MAGIC[4] = {'D', 'L', 'S', 'C'};
-// 2: connections; 3: layout and screen; 4: Color has an alpha; 5: screen plan; 6: VRAM recipe
-constexpr uint16_t VERSION = 6;
+// 2: connections; 3: layout and screen; 4: Color has an alpha; 5: screen plan; 6: VRAM recipe;
+// 7: 3D properties (Vector3, EulerAngles, Mesh)
+constexpr uint16_t VERSION = 7;
 constexpr int HEADER_SIZE = 48;
 constexpr int LAYOUT_OFFSET = 12, SCREEN_OFFSET = 13, PLAN_OFFSET = 16, RECIPE_OFFSET = 36; // in the header
 
@@ -70,6 +74,8 @@ constexpr int valueSize(PropType type)
     case PropType::NodePath:
     case PropType::String:   return 2;
     case PropType::Color:    return 3;
+    case PropType::EulerAngles: return 6;
+    case PropType::Vector3:  return 12;
     case PropType::Vector2:     return 8;
     case PropType::Int:
     case PropType::Angle:
@@ -79,7 +85,8 @@ constexpr int valueSize(PropType type)
     case PropType::Scene:
     case PropType::Font:
     case PropType::Sound:
-    case PropType::TileMap:  return 4; // core::hashName of the name
+    case PropType::TileMap:
+    case PropType::Mesh:     return 4; // core::hashName of the name
     case PropType::PointList: return -1; // variable: see sizeFits
     }
     return 0;

@@ -43,7 +43,7 @@ Emulators: `..\melonDS.exe`, `..\DeSmuME.exe`. From PowerShell run `.cmd` files 
   `input/`) -> `platform/` (`nds/`, `pc/`, `os.h`, `display_state.h`, `screen_plan.h`, `vram_recipe.h`: the only
   place that names VRAM banks; `gx_command.h` + `geometry_list.h`: 3D commands; `pc/geometry_engine.h` + `pc/rendering_engine.h`: the PC's models of the DS 3D engines) -> `render/`, `audio/`,
   `save/` -> `nodes/` (`object/` Node, registry, signals; `tree/` SceneTree, renderer, tweens, transitions,
-  SceneStage; `io/` scene files; node types in `2d/`, `audio/`, `gui/`) -> the game. Tests mirror the folders.
+  SceneStage, `renderer_3d`; `io/` scene files; node types in `2d/`, `3d/`, `audio/`, `gui/`) -> the game. Tests mirror the folders.
   `duality/tools/` and `tools/` are PC-only (converters, `dlscene`), never in a ROM.
 - **Editor** (`editor/`, above everything): `app/` (EditorApp: `editor_app.cpp` frame and life cycle,
   `editor_commands.cpp` every command, `editor_menu_bar.cpp` menus and Play), `document/` (plain C++, tested:

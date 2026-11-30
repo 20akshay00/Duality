@@ -409,7 +409,7 @@ struct RenderedScreens
 
 // The cube of examples/cube, as scenes/cube_still.scene.json holds it: turned startTurnX = 2731
 // (30 degrees) about x and startTurnY = 4096 (45 degrees) about y, textured, front faces only.
-// The same commands as Cube::draw(), the checker at the start of texture and palette memory.
+// The same commands as RawCube::draw(), the checker at the start of texture and palette memory.
 void cubeList(GeometryList &gx, DisplayEmulator &d)
 {
     static const uint8_t CHECKER_TEXELS[16] = {0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA,

@@ -124,12 +124,12 @@ button.on { border-color: var(--accent); color: var(--accent); font-weight: 600;
 <p class="lead">What the DS's 3D engine does, its limits, the video memory it needs, and the <em>recipes</em>: whole-console
 bank assignments the screen plan offers, each with what it costs 2D. Written as piece 3D-0 of <code>docs/3d-plan.md</code>
 (2026-11-29) and kept up to date as the pieces are built (so far: the recipes, the maths, textures, and the command list
-with the first cube on the DS). Facts from GBATEK; the dual-screen recipes from reading Nitro Engine
+with the first cube on the DS, the PC's geometry engine, and the 3D nodes). Facts from GBATEK; the dual-screen recipes from reading Nitro Engine
 (ideas only, our own code to come).</p>
 <p class="lead">New to 3D? Read section 0 first. Every term with a <span class="term">dotted underline</span> shows its
 meaning on hover and links to the <a href="#glossary">glossary</a> at the end.</p>
 <nav class="toc"><a href="#basics">0. 3D rendering in brief</a><a href="#shape">1. The shape</a><a href="#pipe">2. The pipeline</a><a href="#limits">3. Limits and units</a><a href="#maths">3b. The maths types</a>
-<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#geometry">5d. The geometry engine</a><a href="#rendering">5e. The rendering engine</a><a href="#dual">6. Both screens by capture</a>
+<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#geometry">5d. The geometry engine</a><a href="#rendering">5e. The rendering engine</a><a href="#nodes">5f. The 3D nodes</a><a href="#dual">6. Both screens by capture</a>
 <a href="#layers">7. Who owns what</a><a href="#pc">8. The PC renderer</a><a href="#open">9. For the owner to decide</a><a href="#glossary">Glossary</a></nav>
 
 <h2 id="basics">0. 3D rendering in brief</h2>
@@ -286,10 +286,10 @@ so <code>toGx()</code> sends the basis columns in order and the origin last. Not
 hardware truncates instead, which biases every entry downwards; on the CPU, where results feed long chains, rounding halves the
 error and removes the drift. Unit quantities carry 1/4096 per component, so a rotation is good to about 0.1&nbsp;%: 7&nbsp;mm on a
 point 7&nbsp;m away. Nodes therefore rebuild their basis from position, rotation and scale each time those change instead of
-multiplying small turns into it frame after frame (3D-7). For the same reason drawing is <b>camera-relative</b>: a point
-is first moved by minus the camera's position (exact, an addition) and only then rotated, R<sup>-1</sup>(p - c). Rotating
-first, R<sup>-1</sup>p - R<sup>-1</sup>c, would make the 0.1&nbsp;% error grow with the distance from the world's origin (half a
-metre of jitter 500&nbsp;m out) instead of with the distance from the camera. Inverse trig (<code>atan2Fx</code>, <code>asinFx</code>,
+multiplying small turns into it frame after frame (3D-7). Drawing is <b>camera-relative</b>: a point is first moved by
+minus the camera's position (exact, an addition) and only then rotated, R<sup>-1</sup>(p - c), so the values the hardware sees stay
+small. (This was first expected to stop jitter far from the world's origin; checking it in 3D-7 showed that rotating first,
+R<sup>-1</sup>p - R<sup>-1</sup>c, differs only by a truncated step per product, since the same matrix's error cancels: section 5f.) Inverse trig (<code>atan2Fx</code>, <code>asinFx</code>,
 <code>acosFx</code>) uses a compile-time table, within 0.011&deg; of the exact angle.</p>
 <p>The view volume (<code>Projection::getProjectionPlanes</code>, the Gribb and Hartmann method) gives six planes whose
 normals point out; <code>Frustum::isBoxOutside</code> is true only when a box lies wholly over one plane. A box near a corner of
@@ -419,7 +419,7 @@ a texture coordinate, a vertex ... Each is an 8-bit code followed by its paramet
 into one <code>GeometryList</code> (<code>platform/geometry_list.h</code>), the typed level over
 <code>platform/gx_command.h</code> (the codes, how many parameters each takes, and their encodings), and the DS sends the
 list to the hardware in one DMA transfer.</p>
-<pre><span class="c">// in a node's process(): the raw level beneath the 3D nodes (examples/cube)</span>
+<pre><span class="c">// in a node's process(): the raw level beneath the 3D nodes (section 5f; examples/cube, scene raw)</span>
 if (GeometryList *gx = tree()->geometry())   <span class="c">// the main engine's tree only</span>
 {
     gx->matrixMode(GxMatrixMode::Projection);
@@ -447,8 +447,8 @@ the buttons to build a list and watch the words.</p>
 <div class="tbl-wrap"><table>
 <tr><th>When</th><th>What</th><th>Where</th></tr>
 <tr><td>Start of the frame (process)</td><td>The list is emptied (<code>SceneStage::process</code>)</td><td><code>nodes/tree/scene_stage.cpp</code></td></tr>
-<tr><td>process()</td><td>Nodes add commands (<code>tree()-&gt;geometry()</code>; the 3D nodes from 3D-7)</td><td>the game</td></tr>
-<tr><td>render</td><td>The list is ended with <code>SWAP_BUFFERS</code> and handed to the display (<code>DisplayState::threeD</code>)</td><td><code>SceneStage::render</code></td></tr>
+<tr><td>process()</td><td>Game code may add raw commands (<code>tree()-&gt;geometry()</code>)</td><td>the game</td></tr>
+<tr><td>render</td><td>The 3D nodes are added (camera, light, meshes: section 5f), then the list is ended with <code>SWAP_BUFFERS</code> and handed to the display (<code>DisplayState::threeD</code>)</td><td><code>SceneStage::render</code>, <code>renderer_3d::build</code></td></tr>
 <tr><td>present(), before VBlank</td><td>DMA channel 3, in "geometry FIFO" mode, sends the list: 112 words each time the FIFO is less than half full. The CPU waits for VBlank meanwhile</td><td><code>platform/nds/platform.cpp</code></td></tr>
 <tr><td>VBlank</td><td>The swap: the rendering engine starts drawing the new polygons; the registers <code>DISP3DCNT</code>, <code>CLEAR_COLOR</code>, <code>CLEAR_DEPTH</code> are written with the 2D state</td><td>the hardware; <code>present()</code></td></tr>
 <tr><td>The next frame</td><td>The picture shows, with the 2D state presented with it</td><td></td></tr>
@@ -630,6 +630,85 @@ boundaries, listed in section 5d's "Known differences". The test writes the PC's
 <p class="small">Tests: <code>tests/platform/test_rendering_engine.cpp</code> (clearing, coverage, shared edges, depth, Z and W,
 interpolation, translucency, polygon IDs, alpha test, wireframe, textures, BG0 through the display emulator) and
 <code>tests/platform/test_texture_sampler.cpp</code> (each format, repeat, flip, clamp).</p>
+<h2 id="nodes">5f. The 3D nodes (3D-7)</h2>
+<p>Above the command list sit nodes, as in 2D: a game places a <code>Camera3D</code> and some <code>MeshInstance3D</code>s in
+a scene file and the engine writes the commands each frame. Three node types (<code>duality/nodes/3d/</code>):</p>
+<div class="tbl-wrap"><table>
+<tr><th>Node</th><th>Properties</th><th>What it does</th></tr>
+<tr><td><code>Node3D</code></td><td><code>position</code> (metres), <code>rotation</code> (<code>EulerAngles</code>, degrees in files),
+<code>scale</code>, <code>visible</code></td><td>A place in the 3D world relative to the nearest <code>Node3D</code> ancestor:
+global = parent's global &times; local, worked out once a frame after <code>process()</code>, parents first. The basis is rebuilt
+from the three fields every time, never turned a little each frame (rotations are good to about 0.1 %; accumulating them would
+drift). <code>lookAt(target)</code> turns it to face a point.</td></tr>
+<tr><td><code>Camera3D</code></td><td><code>projection</code> (Perspective / Orthogonal), <code>fov</code> (degrees, vertical; 75),
+<code>size</code> (metres, orthogonal), <code>zNear</code> (0.1), <code>zFar</code> (100), <code>current</code></td><td>Where
+the picture is seen from: it looks along its own &minus;z. Making one current makes the others in the tree not current (in a
+file, the last marked wins); with none marked, the first in the tree. Without a camera nothing 3D is drawn.</td></tr>
+<tr><td><code>MeshInstance3D</code></td><td><code>mesh</code> (by name)</td><td>Draws a mesh where the node is.</td></tr>
+</table></div>
+<p>The property types are new in the scene format (version 7): <code>Vector3</code> written <code>[x, y, z]</code>,
+<code>EulerAngles</code> written in degrees <code>[x, y, z]</code> (stored as binary radians, each wrapped to one turn), and
+<code>Mesh</code> by name. Tweens move <code>Vector3</code> and <code>EulerAngles</code> properties too. A 2D node under a 3D
+one (or the reverse) passes the other kind's transform through, as a plain <code>Node</code> does; visibility is shared, so
+hiding either kind hides everything below it.</p>
+
+<h3>Meshes</h3>
+<p>A <code>Mesh</code> (<code>render/mesh.h</code>) is a display list: the geometry commands of the model (<code>Begin</code>,
+normals, vertices, <code>End</code>), packed beforehand and kept in the ROM. Drawing it is a matrix load, a scale, and one copy
+of its words into the frame's list (<code>GeometryList::appendPacked</code>). The four built-in ones are written by the compiler
+itself: <code>constexpr</code> functions run a <code>PackedCommandWriter</code> at build time, once with room to spare to learn
+the size and again with the exact size, so the ROM holds only the words. Sizes and axes are Godot's defaults; the node's scale
+sizes them. Models from glTF (3D-11) will be meshes of the same kind, from the converter.</p>
+<div class="tbl-wrap"><table>
+<tr><th>Mesh</th><th>Shape</th><th>Polygons</th><th>Vertices</th><th>Words (ROM)</th></tr>
+<tr><td><code>BoxMesh</code></td><td>1 m a side, centred; a normal per face</td><td>6 quads</td><td>24</td><td>64 (256 bytes)</td></tr>
+<tr><td><code>PlaneMesh</code></td><td>2 &times; 2 m in the xz plane, facing up</td><td>1 quad</td><td>4</td><td>13</td></tr>
+<tr><td><code>SphereMesh</code></td><td>1 m across, 16 segments &times; 8 rings; a normal per vertex (smooth)</td><td>32 triangles + 96 quads</td><td>480</td><td>1684 (6.6 KB)</td></tr>
+<tr><td><code>CylinderMesh</code></td><td>1 m across, 2 m tall, 16 segments; smooth sides, flat ends</td><td>16 quads + 32 triangles</td><td>160</td><td>447</td></tr>
+</table></div>
+<p>Every polygon turns counter-clockwise seen from outside, so the back half of each shape is culled. A mesh carries no texture
+coordinates or colours yet: those come with materials (3D-9) and imported models (3D-11). Until 3D-9 every mesh is lit the same
+way: one white directional light from the upper left, fixed to the camera, on a white diffuse material with a dark grey
+ambient.</p>
+
+<h3>What the renderer writes each frame</h3>
+<p><code>renderer_3d::build</code> (<code>nodes/tree/renderer_3d.h</code>) walks the main engine's tree in
+<code>SceneStage::render()</code>, after the game's own raw commands, just before <code>SWAP_BUFFERS</code>:</p>
+<pre>VIEWPORT          0, 0, 255, 191                    <span class="c">// the whole screen</span>
+MTX_MODE 0        MTX_LOAD_4x4 camera projection     <span class="c">// fov or size, zNear, zFar, 4:3</span>
+MTX_MODE 2        MTX_IDENTITY                       <span class="c">// the light below stays fixed to the camera</span>
+LIGHT_VECTOR 0, LIGHT_COLOR 0, DIF_AMB, SPE_EMI      <span class="c">// the default light and material (until 3D-9)</span>
+POLYGON_ATTR      light 0, front faces, solid; TEXIMAGE_PARAM 0
+<span class="c">// then for each visible MeshInstance3D with a mesh, in tree order:</span>
+MTX_LOAD_4x3      [Rc<sup>-1</sup> Rm | Rc<sup>-1</sup> (pm - pc)]    <span class="c">// position and vector matrices</span>
+MTX_SCALE         sm &times; 2<sup>scaleShift</sup>                  <span class="c">// the position matrix only</span>
+<span class="c">... the mesh's packed words ...</span></pre>
+<p>The node's global basis is split into a rotation Rm (each column divided by its length) and a scale sm (the lengths). The
+rotation goes into both matrices; the scale only into the position matrix, because in mode 2 <code>MTX_SCALE</code> leaves the
+vector matrix alone: normals keep length 1 and lighting doesn't brighten with size. A node scaled to zero on an axis isn't drawn.
+(Shear, from non-uniform scale under a rotation, is not represented.)</p>
+
+<h3>Camera-relative</h3>
+<p>The translation is Rc<sup>-1</sup> (pm &minus; pc): the subtraction first (exact: both are 20.12), then the turn, so every
+value the hardware sees stays the size of the distance from the camera. It costs nothing. Its effect on precision turned out
+smaller than 3D-2 expected: with the same 4.12 matrix Rc<sup>-1</sup> in both terms, Rc<sup>-1</sup> pm &minus; Rc<sup>-1</sup> pc
+differs from it only by a truncated step per product (about 0.25 mm) at any distance, because the matrix's own error is the same in
+both and cancels. What the rotation's 0.1 % does is turn and scale everything by the same tiny amount, which grows with the
+distance from the camera either way and is never seen as jitter.</p>
+
+<h3>Try it: a frame's budget</h3>
+<p>Every drawn mesh adds its polygons and vertices to the frame (the hardware's 2048 and 6144, counted <em>as submitted</em>;
+about half of a closed shape is culled before RAM, so <em>kept</em> is lower) and its words to the command list
+(<code>DL_GEOMETRY_WORDS</code>, 8192 by default; a game raises it in its Makefile). Choose how many of each:</p>
+<div class="maths-grid">
+<div id="budgetInputs"></div>
+<div id="budgetBars" class="small"></div>
+</div>
+<p class="small">Tests: <code>tests/nodes/3d/test_nodes_3d.cpp</code>: transforms through the tree, the current camera, the
+built-in meshes, the camera-relative matrix, scene-file properties, and the renderer's list run through the PC's geometry engine
+(a box straight on keeps one face, turned 45&deg; two; about half of a sphere or cylinder is kept).
+Example: <code>examples/cube</code>, scene <code>cube</code> (the nodes; the D-pad turns the camera) and scene <code>raw</code>
+(the raw commands of section 5c); Start switches between them.</p>
 
 <h2 id="dual">6. Both screens by capture</h2>
 <p>The 3D engine draws one picture a frame, on the main engine's screen. For 3D on both screens, the console alternates:
@@ -688,10 +767,51 @@ capture trick (3D-16).</li>
 </main>
 
 <script>
+// ---- a frame's budget (5f) ----
+(function frameBudget() {
+  // Each built-in mesh (render/primitive_meshes.cpp) and what a MeshInstance3D adds around it:
+  // MTX_LOAD_4x3 and MTX_SCALE with their command word, about 17 words.
+  const MESHES = [
+    { name: 'BoxMesh', polygons: 6, vertices: 24, words: 64, count: 10 },
+    { name: 'PlaneMesh', polygons: 1, vertices: 4, words: 13, count: 1 },
+    { name: 'SphereMesh', polygons: 128, vertices: 480, words: 1684, count: 2 },
+    { name: 'CylinderMesh', polygons: 48, vertices: 160, words: 447, count: 2 },
+  ];
+  const PER_INSTANCE = 17, PREAMBLE = 40; // viewport, projection, light, material, attributes
+  const LIMITS = { polygons: 2048, vertices: 6144, words: 8192 };
+  const inputs = document.getElementById('budgetInputs');
+  inputs.innerHTML = MESHES.map((m, i) =>
+    '<p><label><input type="number" min="0" max="200" value="' + m.count + '" data-i="' + i +
+    '" style="width:4.5em"> <code>' + m.name + '</code></label></p>').join('');
+  function bar(label, value, limit, note) {
+    const pct = Math.min(100, value / limit * 100);
+    const colour = value > limit ? 'var(--warn)' : 'var(--ok)';
+    return '<p><b>' + label + '</b>: ' + value + ' of ' + limit + (note ? ' <span class="small">' + note + '</span>' : '') +
+      '<br><span style="display:inline-block;height:8px;width:' + pct + '%;background:' + colour + '"></span>' +
+      (value > limit ? ' <b>over</b>' : '') + '</p>';
+  }
+  function draw() {
+    inputs.querySelectorAll('input').forEach(el => { MESHES[+el.dataset.i].count = Math.max(0, parseInt(el.value) || 0); });
+    let polygons = 0, vertices = 0, words = PREAMBLE;
+    for (const m of MESHES) {
+      polygons += m.count * m.polygons;
+      vertices += m.count * m.vertices;
+      words += m.count * (m.words + PER_INSTANCE);
+    }
+    document.getElementById('budgetBars').innerHTML =
+      bar('Polygons', polygons, LIMITS.polygons, '(submitted; about half kept)') +
+      bar('Vertices', vertices, LIMITS.vertices, '(submitted)') +
+      bar('List words', words, LIMITS.words, '(about; DL_GEOMETRY_WORDS)') +
+      '<p>A full list panics with the counts; past 2048 polygons or 6144 vertices kept, the hardware drops the rest.</p>';
+  }
+  inputs.oninput = draw;
+  draw();
+})();
+
 // ---- pipeline ----
 const STAGES = [
   { id: 'cpu', name: 'CPU: the command list', sub: 'GeometryList, built per frame',
-    text: '<p>The engine walks the tree and writes geometry commands (matrix loads, material, vertices) into a packed list in its own buffer (<code>DL_GEOMETRY_WORDS</code>): four 8-bit command codes in one word, then their parameters (section 5c). A model\'s mesh is such a list already, built by the converter; drawing it is a matrix load and one copy.</p><p>Piece: 3D-4 (list, Gx: built), 3D-7 (tree walk), 3D-11 (meshes). PC: the same list.</p>' },
+    text: '<p>The engine walks the tree and writes geometry commands (matrix loads, material, vertices) into a packed list in its own buffer (<code>DL_GEOMETRY_WORDS</code>): four 8-bit command codes in one word, then their parameters (section 5c). A model\'s mesh is such a list already, built by the converter; drawing it is a matrix load and one copy.</p><p>Piece: 3D-4 (list, Gx: built), 3D-7 (tree walk, built-in meshes: built), 3D-11 (meshes from models). PC: the same list.</p>' },
   { id: 'fifo', name: 'DMA to the FIFO', sub: '256-entry command FIFO',
     text: '<p>A DMA channel in "geometry FIFO" mode feeds the list while the FIFO has room, without the CPU: 112 words whenever it is less than half full. Channel 3, shared with the copies into VRAM: the list is sent from just before VBlank, while the CPU waits, and every copy waits for it first (section 5c).</p><p>Piece: 3D-4 (built). PC: commands consumed in order; no timing.</p>' },
   { id: 'geo', name: 'Geometry engine', sub: 'matrices, lighting, clipping',
@@ -1269,6 +1389,8 @@ const GLOSSARY = [
   ['interp', 'Interpolation, perspective-correct', ['perspective-correct', 'interpolation'], 'Blending the values given at a polygon\'s corners (colour, texture coordinates, depth) for every pixel in between. Plain blending across the screen makes textures bend and swim on polygons seen at an angle; perspective-correct blending weights each corner by 1 / w (nearer corners count more), which is how the 3D surface really maps to the screen.'],
   ['modulation', 'Modulation, decal', ['modulation', 'decal'], 'How a texel and the vertex colour combine: modulation multiplies them (a white vertex shows the texture as it is, a red one tints it); decal lays the texel over the vertex colour by the texel\'s alpha.'],
   ['ramcount', 'RAM_COUNT', ['RAM_COUNT'], 'The DS register counting the polygons and vertices kept in this frame\'s polygon and vertex RAM, after culling and clipping.'],
+  ['camspace', 'Camera space', ['camera space'], 'Positions measured from the camera along its own axes: x to its right, y up, -z ahead. A point goes there by subtracting the camera\'s position and undoing its rotation.'],
+  ['diffuse', 'Diffuse, ambient', ['diffuse', 'ambient'], 'A material\'s colours under light: diffuse is lit by how squarely a light meets the surface; ambient is lit whatever the direction, so the far side is not black.'],
   // ours
   ['recipe', 'Recipe', ['recipes', 'recipe'], 'Our term: one whole-console assignment of the nine banks (which bank is textures, sprites, BG ...). The screen plan picks one.'],
   ['plan', 'Screen plan', ['screen plan'], 'Our per-screen description of what each BG layer is for and where things go in VRAM (docs/screen-plan.html). 3D-1 adds the recipe to it.'],

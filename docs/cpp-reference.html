@@ -794,13 +794,21 @@ struct MethodTraits<void (C::*)(Args...)> { using SignalType = Signal<Args...>; 
     summary: "Inside a template, when calling a member template of an object whose type depends on a template parameter, the compiler can't know that `connect` is a template, and would read `<` as less-than. Writing `.template connect<M>(...)` tells it.",
     code: `using S = typename MethodTraits<decltype(Method)>::SignalType;   // depends on Method
 static_cast<S &>(signal).template connect<Method>(target);`,
-    where: ["duality/nodes/object/registry.h"] },
+    where: ["duality/nodes/object/registry.h", "duality/nodes/3d/camera3d.cpp"] },
   { name: "Tables computed at compile time", since: "C++20", cat: "Compile time",
     summary: "constexpr functions may loop, branch and fill a std::array, so a table can be computed by the compiler from other constants. DL_TYPE takes properties, signals and methods in one mixed list, counts each kind, and sorts them into three arrays, with no run-time cost and nothing to keep in sync by hand.",
     code: `static constexpr Member members[] = {DL_FIELD(speed), DL_SIGNAL(caught)};
 static constexpr int signalCount = countOf(members, Member::Kind::Signal);
 static constexpr auto signals = pick<SignalInfo, signalCount>(members);  // std::array`,
     where: ["duality/nodes/object/registry.h"] },
+  { name: "Sizing compile-time data by running its generator twice", since: "C++20", cat: "Compile time",
+    summary: "A std::array's size must be a constant, but how many words a mesh takes is only known once its commands are written. The writer is a template on its capacity: one constexpr run with room to spare gives the count (a constant, since the run happened in the compiler), and a second run with exactly that capacity is what is kept, so the ROM holds no spare words. A non-constexpr function called on a failure path (packedCommandWriterError) stops the build with that call in the error, since exceptions are off on the DS.",
+    julia: "Like computing a length in one pass and then allocating exactly that, except both passes run in the compiler.",
+    code: `template <int Capacity>
+constexpr PackedCommandWriter<Capacity> writeBox() { /* begin, normals, vertices, end */ }
+
+constexpr auto BOX = writeBox<writeBox<4096>().count>();  // exact size`,
+    where: ["duality/render/primitive_meshes.cpp", "duality/platform/packed_command_writer.h"] },
   { name: "RAII: a scope that undoes itself", since: "C++98", cat: "Memory",
     summary: "An object whose constructor does something and whose destructor undoes it, made as a local variable: whatever way the block is left (the end, a return, an exception), the undo runs. lock_guard is one for a mutex. The editor uses one for ImGui's style: MenuSpacing pushes a menu's roomier spacing in its constructor and pops it in its destructor, so a menu's spacing can't leak into the rows drawn after it. Copying such an object would undo twice, so its copy constructor is deleted.",
     julia: "Like a do-block that cleans up: open(f) do io ... end closes io however the block ends.",
@@ -939,7 +947,7 @@ std::signal(SIGILL, onCrash);`,
     code: `if (Brick *b = c.collider->as<Brick>(); b && !b->isQueuedForFree())
     brickHit.emit(*b);
 // b is out of scope here`,
-    where: ["examples/bricks/source/bricks.cpp"] },
+    where: ["examples/bricks/source/bricks.cpp", "duality/nodes/tree/renderer_3d.cpp"] },
   { name: "[[maybe_unused]]", since: "C++17", cat: "Attributes",
     summary: "Tells the compiler that a variable, parameter or function may go unused on purpose, so it doesn't warn. Used where a range-for loop only counts elements and never reads the loop variable.",
     code: `int count = 0;

@@ -1,0 +1,72 @@
+// Node3D: a node with a position, rotation and scale in the 3D world (docs/3d.html, section 5f).
+//
+// The local transform (position / rotation / scale) is relative to the nearest Node3D ancestor;
+// the scene tree combines them once per frame, after process(), parents first:
+//     global(child) = global(parent) * local(child)
+// The basis is rebuilt from the three fields each time, never accumulated (rotations are good to
+// about 0.1 %: turning a basis a little every frame would drift; turning an angle doesn't).
+//
+// Axes and units are Godot's: right-handed, y up, -z forward, 1 unit = 1 metre. Rotations are
+// EulerAngles (binary radians per axis, applied YXZ), shown in degrees in scene files and the editor.
+//
+// Visibility is shared with 2D: a node is visible in the tree if it and its ancestors (2D or 3D)
+// are. Inside process(), globalTransform() and isVisibleInTree() are from the end of the previous
+// frame, as for Node2D.
+
+#pragma once
+
+#include "duality/core/math/transform3d.h"
+#include "duality/nodes/object/node.h"
+
+/// A node with a position, rotation and scale in the 3D world, relative to its parent.
+///
+/// The base of everything 3D: cameras and meshes. Its children move, turn and scale with it. Units are
+/// metres: x to the right, y up, -z forward (where an unturned camera looks).
+class Node3D : public Node
+{
+    DL_NODE(Node3D, Node)
+
+public:
+    /// Where the node is, in metres, relative to its parent (in the world for a node without a 3D
+    /// parent).
+    Vector3 position;
+    /// How far the node is turned about its x, y and z axes: degrees in scene files and the editor (in
+    /// code, binary radians: 32768 is a full turn). Applied z first, then x, then y.
+    EulerAngles rotation;
+    /// How much the node is stretched along its own axes (1: as is). Children are scaled with it.
+    Vector3 scale{1, 1, 1};
+    /// Whether the node and its children are drawn. Hidden nodes still run process().
+    bool visible = true;
+
+    /// The node's position, rotation and scale relative to its parent, as one transform.
+    constexpr Transform3D localTransform() const { return Transform3D::fromPositionEulerScale(position, rotation, scale); }
+
+    /// The node's position, rotation and scale in the world, combined from its own and its ancestors'.
+    ///
+    /// Updated once per frame after process(): inside process() it is where the node was at the end of
+    /// the previous frame. A node added to the tree has it at once.
+    const Transform3D &globalTransform() const { return globalTransform_; }
+    /// Where the node is in the world, in metres (the origin of globalTransform()).
+    Vector3 globalPosition() const { return globalTransform_.origin; }
+    /// Whether the node is drawn: it and all its ancestors are visible (as of the end of the previous
+    /// frame).
+    bool isVisibleInTree() const { return visibleInTree_; }
+
+    /// Turns the node so that its forward (-z) points at `target`, a point in the world, with its up
+    /// as close to `up` as it can be. Keeps its scale.
+    ///
+    /// Uses the global positions from the end of the previous frame. The target must not be where the
+    /// node is, nor straight along `up` from it.
+    void lookAt(Vector3 target, Vector3 up = Vector3::UP);
+
+    // The nearest Node3D ancestor's global transform (identity without one).
+    const Transform3D &parentTransform() const;
+
+protected:
+    InheritedState propagate(InheritedState fromParent) override;
+    InheritedState passedToChildren() const override;
+
+private:
+    Transform3D globalTransform_;
+    bool visibleInTree_ = true;
+};

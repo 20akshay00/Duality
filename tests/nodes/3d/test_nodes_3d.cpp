@@ -1,0 +1,304 @@
+// Tests for the 3D nodes (Node3D, Camera3D, MeshInstance3D), the built-in meshes, their scene-file
+// properties, and the 3D renderer's command list, run through the PC's model of the geometry engine
+// (which polygons it keeps shows the meshes' winding and the camera-relative matrices).
+
+#include "duality/nodes/2d/node2d.h"
+#include "duality/nodes/3d/camera3d.h"
+#include "duality/nodes/3d/mesh_instance3d.h"
+#include "duality/nodes/tree/renderer_3d.h"
+#include "duality/nodes/tree/scene_tree.h"
+#include "duality/nodes/tree/tween.h"
+#include "duality/platform/geometry_list.h"
+#include "duality/platform/pc/geometry_engine.h"
+#include "duality/render/mesh.h"
+#include "duality/tools/scene_writer.h"
+#include "tests/check.h"
+#include "tests/host_platform.h"
+
+#include <cstdlib>
+#include <vector>
+
+namespace {
+
+constexpr int QUARTER_TURN = 8192; // binary radians
+
+bool near(fx12 a, fx12 b, int raw = 2) { return std::abs(a.raw() - b.raw()) <= raw; }
+bool near(Vector3 a, Vector3 b, int raw = 2) { return near(a.x, b.x, raw) && near(a.y, b.y, raw) && near(a.z, b.z, raw); }
+
+// The tree's 3D picture, through the geometry engine: the polygons it keeps.
+struct Drawn
+{
+    uint32_t words[8192];
+    GeometryList list{words, 8192};
+    GeometryEngine engine;
+
+    const PolygonList &draw(Node &root)
+    {
+        list.clear();
+        renderer_3d::build(root, list);
+        list.finish(GxSwap{});
+        engine.run(list.words(), list.wordCount());
+        return engine.polygons();
+    }
+};
+
+} // namespace
+
+// --- Node3D ------------------------------------------------------------------------------------
+
+TEST(node3d_global_transform_is_the_parents_times_its_own)
+{
+    Node3D a, b;
+    a.position = {1, 2, 3};
+    a.rotation.y = QUARTER_TURN; // a quarter turn left: its forward (-z) becomes -x
+    b.position = {0, 0, -2};
+    a.addChild(b);
+    SceneTree tree;
+    tree.setRoot(a);
+    tree.propagate();
+    CHECK(near(b.globalPosition(), Vector3{-1, 2, 3}));
+    CHECK(near(b.globalTransform().basis.z, Vector3{1, 0, 0})); // its back (+z) points +x
+}
+
+TEST(node3d_parent_is_the_nearest_3d_ancestor)
+{
+    // A 2D node between two 3D ones passes the 3D transform through, as a plain Node does.
+    Node3D top, bottom;
+    Node2D middle;
+    middle.position = {100, 100};
+    top.position = {5, 0, 0};
+    top.scale = {2, 2, 2};
+    bottom.position = {1, 0, 0};
+    top.addChild(middle);
+    middle.addChild(bottom);
+    SceneTree tree;
+    tree.setRoot(top);
+    tree.propagate();
+    CHECK(bottom.globalPosition() == (Vector3{7, 0, 0}));
+    CHECK(&bottom.parentTransform() == &top.globalTransform());
+}
+
+TEST(node3d_visibility_is_inherited)
+{
+    Node3D a, b;
+    a.addChild(b);
+    SceneTree tree;
+    tree.setRoot(a);
+    a.visible = false;
+    tree.propagate();
+    CHECK(!a.isVisibleInTree() && !b.isVisibleInTree());
+    a.visible = true;
+    tree.propagate();
+    CHECK(b.isVisibleInTree());
+}
+
+TEST(node3d_look_at_points_forward_at_the_target)
+{
+    Node3D parent, eye;
+    parent.rotation.y = QUARTER_TURN; // the parent's turn is undone: the look is in world terms
+    eye.position = {0, 0, 0};
+    parent.addChild(eye);
+    SceneTree tree;
+    tree.setRoot(parent);
+    tree.propagate();
+    eye.lookAt(Vector3{0, 0, -10});
+    tree.propagate();
+    CHECK(near(-eye.globalTransform().basis.z, Vector3::FORWARD, 4));
+    CHECK(near(eye.globalTransform().basis.y, Vector3::UP, 4));
+}
+
+TEST(node3d_properties_tween)
+{
+    host_platform::reset();
+    Node3D a;
+    SceneTree tree;
+    tree.setRoot(a);
+    a.createTween().tweenProperty(a, "position", Vector3{4, -8, 2}, 4);
+    a.createTween().tweenProperty(a, "rotation", EulerAngles{0, 400, 0}, 4);
+    for (int i = 0; i < 2; i++)
+        tweens::update();
+    CHECK(a.position == (Vector3{2, -4, 1}));
+    CHECK(a.rotation == (EulerAngles{0, 200, 0}));
+}
+
+// --- Camera3D ----------------------------------------------------------------------------------
+
+TEST(camera3d_current_is_the_marked_one_or_the_first)
+{
+    Node root;
+    Camera3D first, second;
+    root.addChild(first);
+    root.addChild(second);
+    SceneTree tree;
+    tree.setRoot(root);
+    CHECK(Camera3D::currentIn(root) == &first); // none marked
+    second.setCurrent(true);
+    CHECK(Camera3D::currentIn(root) == &second);
+    first.setCurrent(true); // clears the other
+    CHECK(first.isCurrent() && !second.isCurrent());
+    CHECK(Camera3D::currentIn(root) == &first);
+}
+
+TEST(camera3d_the_last_marked_in_a_scene_wins)
+{
+    // Marked before entering the tree (as the loader sets them): entering clears the earlier ones.
+    Node root;
+    Camera3D first, second;
+    first.setCurrent(true);
+    second.setCurrent(true);
+    root.addChild(first);
+    root.addChild(second);
+    SceneTree tree;
+    tree.setRoot(root);
+    CHECK(!first.isCurrent() && second.isCurrent());
+}
+
+// --- Built-in meshes ---------------------------------------------------------------------------
+
+TEST(mesh_built_ins_by_name)
+{
+    CHECK(Mesh::count() == 4);
+    const Mesh *box = Mesh::find("BoxMesh");
+    CHECK(box && box->polygons == 6 && box->vertices == 24 && box->scaleShift == 0);
+    CHECK(Mesh::find(core::hashName("SphereMesh")) == Mesh::find("SphereMesh"));
+    CHECK(Mesh::find("PlaneMesh")->polygons == 1);
+    CHECK(Mesh::find("CylinderMesh")->bounds.size == (Vector3{1, 2, 1}));
+    CHECK(!Mesh::find("TorusMesh"));
+}
+
+TEST(geometry_list_append_packed_closes_the_open_group)
+{
+    // A group ending on a command without parameters (MatrixIdentity) needs its dummy word before
+    // the mesh's own groups start.
+    uint32_t words[64];
+    GeometryList list(words, 64);
+    list.matrixIdentity();
+    const Mesh &plane = *Mesh::find("PlaneMesh");
+    list.appendPacked(plane.words, plane.wordCount, plane.polygons, plane.vertices);
+    CHECK(list.wordCount() == 2 + plane.wordCount && words[1] == 0);
+    CHECK(list.polygons() == 1 && list.vertices() == 4);
+    list.color(0x7FFF); // a new group after the block
+    CHECK(list.wordCount() == 2 + plane.wordCount + 2);
+}
+
+// --- The 3D renderer ---------------------------------------------------------------------------
+
+TEST(renderer_3d_camera_relative_matrix)
+{
+    // A camera far from the origin, turned a quarter left (looking along -x); a mesh 3 m in front
+    // of it. Loaded: exactly 3 m ahead (0, 0, -3), unturned relative to the camera.
+    Transform3D camera{Basis::fromEuler({0, QUARTER_TURN, 0}), Vector3{4000, 10, -2000}};
+    Transform3D mesh{Basis::fromEuler({0, QUARTER_TURN, 0}).scaledLocal({2, 2, 2}), Vector3{3997, 10, -2000}};
+    renderer_3d::MeshMatrix m;
+    CHECK(renderer_3d::meshMatrix(renderer_3d::cameraView(camera), mesh, 1, m));
+    CHECK(m.loaded.origin == (Vector3{0, 0, -3}));
+    CHECK(near(m.loaded.basis.x, Vector3::RIGHT) && near(m.loaded.basis.z, Vector3::BACK));
+    CHECK(near(m.scale, Vector3{4, 4, 4})); // its scale of 2, times 2^1
+    CHECK(!renderer_3d::meshMatrix(renderer_3d::cameraView(camera),
+                                   Transform3D{Basis::fromScale({1, 0, 1}), {}}, 0, m)); // flattened: not drawn
+}
+
+TEST(renderer_3d_draws_nothing_without_a_camera)
+{
+    Node root;
+    MeshInstance3D box;
+    box.mesh = Mesh::find("BoxMesh");
+    root.addChild(box);
+    SceneTree tree;
+    tree.setRoot(root);
+    tree.propagate();
+    uint32_t words[64];
+    GeometryList list(words, 64);
+    renderer_3d::build(root, list);
+    CHECK(list.empty());
+}
+
+TEST(renderer_3d_box_in_front_shows_its_front_face)
+{
+    // Seen straight on from 3 m only the +z face faces the camera; the default light reaches it
+    // from the upper left, so it's lit (brighter than ambient alone, below white).
+    Node root;
+    Camera3D camera;
+    MeshInstance3D box;
+    box.mesh = Mesh::find("BoxMesh");
+    box.position = {0, 0, -3};
+    root.addChild(camera);
+    root.addChild(box);
+    SceneTree tree;
+    tree.setRoot(root);
+    tree.propagate();
+    static Drawn d;
+    const PolygonList &kept = d.draw(root);
+    CHECK(d.list.polygons() == 6); // submitted
+    CHECK(kept.polygonCount == 1 && kept.polygons[0].front);
+    const GxScreenVertex &v = kept.vertices[kept.polygons[0].vertices[0]];
+    CHECK(v.r > 20 && v.r < 63 && v.r == v.g && v.g == v.b);
+    // Centred on the screen: its corners either side of (128, 96).
+    int minX = 256, maxX = 0;
+    for (int k = 0; k < kept.polygons[0].vertexCount; k++)
+    {
+        const GxScreenVertex &c = kept.vertices[kept.polygons[0].vertices[k]];
+        minX = c.x < minX ? c.x : minX;
+        maxX = c.x > maxX ? c.x : maxX;
+    }
+    CHECK(minX < 128 && maxX > 128 && std::abs((maxX - 128) - (128 - minX)) <= 1); // (right edges one past)
+
+    box.rotation.y = QUARTER_TURN / 2; // turned 45 degrees: two faces
+    tree.propagate();
+    CHECK(d.draw(root).polygonCount == 2);
+    box.visible = false;
+    tree.propagate();
+    CHECK(d.draw(root).polygonCount == 0);
+}
+
+TEST(renderer_3d_round_meshes_show_their_near_side)
+{
+    // About half of a sphere's or cylinder's polygons face the camera: the rest are culled. Each is
+    // seen from a little above, so the cylinder's top shows and its bottom doesn't.
+    for (const char *name : {"SphereMesh", "CylinderMesh"})
+    {
+        Node root;
+        Camera3D camera;
+        MeshInstance3D shape;
+        camera.position = {0, 1, 0};
+        shape.mesh = Mesh::find(name);
+        shape.position = {0, 0, -5};
+        root.addChild(camera);
+        root.addChild(shape);
+        SceneTree tree;
+        tree.setRoot(root);
+        tree.propagate();
+        static Drawn d;
+        const int kept = d.draw(root).polygonCount;
+        const int all = shape.mesh->polygons;
+        CHECK(kept > all / 3 && kept < all * 2 / 3);
+    }
+}
+
+// --- Scene files -------------------------------------------------------------------------------
+
+TEST(scene_file_3d_properties_load)
+{
+    host_platform::reset();
+    SceneWriter w;
+    const int root = w.addNode("Node3D", "World");
+    const int cam = w.addNode("Camera3D", "Camera", root);
+    const int box = w.addNode("MeshInstance3D", "Box", root);
+    w.setVec3(cam, "position", Vector3{0, 2, fx12(5) / 2});
+    w.setEuler(cam, "rotation", EulerAngles{-2048, 0, 0});
+    w.setAngle(cam, "fov", 6372);
+    w.setBool(cam, "current", true);
+    w.setMesh(box, "mesh", "CylinderMesh");
+    w.setEuler(box, "rotation", EulerAngles{0, -QUARTER_TURN, 0}); // wrapped to one turn
+    const std::vector<uint8_t> bytes = w.bytes();
+    SceneData data{"world", bytes.data(), uint32_t(bytes.size())};
+    SceneTree tree;
+    tree.loadScene(data);
+    Camera3D *camera = tree.root()->getNode<Camera3D>("Camera");
+    MeshInstance3D *shape = tree.root()->getNode<MeshInstance3D>("Box");
+    CHECK(camera->position == (Vector3{0, 2, fx12(5) / 2}));
+    CHECK(camera->rotation == (EulerAngles{32768 - 2048, 0, 0}));
+    CHECK(camera->fov == 6372 && camera->isCurrent());
+    CHECK(shape->mesh == Mesh::find("CylinderMesh"));
+    CHECK(shape->rotation.y == 32768 - QUARTER_TURN);
+}

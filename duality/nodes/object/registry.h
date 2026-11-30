@@ -36,7 +36,8 @@
 //     int -> Int, bool -> Bool, fx12 -> Fx12, Vector2 -> Vector2, Texture* -> Texture,
 //     const SceneData* -> Scene, an enum with DL_ENUM -> Enum, const char* -> String,
 //     Color -> Color, const Font* -> Font, const SoundEntry* -> Sound, PointList -> PointList
-//     (accessors only: the setter copies the points).  DL_ANGLE(member) marks an int as an angle.
+//     (accessors only: the setter copies the points), Vector3 -> Vector3,
+//     EulerAngles -> EulerAngles, const Mesh* -> Mesh.  DL_ANGLE(member) marks an int as an angle.
 // Setters run their side effects (Sprite2D::setTexture acquires VRAM), so a
 // property set by the loader behaves exactly like one set by code.
 //
@@ -49,7 +50,9 @@
 
 #include "duality/core/color.h"
 #include "duality/core/hash.h"
+#include "duality/core/math/euler_angles.h"
 #include "duality/core/math/vector2.h"
+#include "duality/core/math/vector3.h"
 #include "duality/nodes/object/signal.h"
 
 #include <array>
@@ -64,6 +67,7 @@ class Font;
 class TileMapData;
 struct SceneData;
 struct SoundEntry;
+struct Mesh;
 
 // ---------------------------------------------------------------------------
 // Properties
@@ -87,6 +91,9 @@ enum class PropType : uint8_t
     TileMap,  // a const TileMapData* (render/tile_map_data.h), written by name ("level1/Ground")
     PointList, // up to MAX_PROPERTY_POINTS points, through a getter / setter taking a PointList
                // (core/math/vector2.h); written [[x, y], ...] in scene files
+    Vector3,     // a Vector3, written [x, y, z] in scene files
+    EulerAngles, // an EulerAngles (binary radians per axis); scene files write degrees [x, y, z]
+    Mesh,        // a const Mesh* (render/mesh.h), written by mesh name ("BoxMesh")
 };
 
 // The most points a PointList property holds (the scene format's size byte: 1 + 8 per point).
@@ -129,6 +136,7 @@ struct EnumInfo
 //     Scene: const SceneData*      String: const char*     Color: Color
 //     Font: const Font*            Sound: const SoundEntry*      TileMap: const TileMapData*
 //     PointList: PointList (valid only during the call: a setter copies the points)
+//     Vector3: Vector3             EulerAngles: EulerAngles      Mesh: const Mesh*
 // `set` receives a pointer to such a value; `get` writes one to `out`.
 struct Property
 {
@@ -237,7 +245,8 @@ constexpr bool canBeProperty()
                std::is_same_v<V, Vector2> || std::is_same_v<V, Texture *> || std::is_same_v<V, const SceneData *> ||
                std::is_same_v<V, const char *> || std::is_same_v<V, Color> || std::is_same_v<V, const Font *> ||
                std::is_same_v<V, const SoundEntry *> || std::is_same_v<V, const TileMapData *> ||
-               std::is_same_v<V, PointList>;
+               std::is_same_v<V, PointList> || std::is_same_v<V, Vector3> || std::is_same_v<V, EulerAngles> ||
+               std::is_same_v<V, const Mesh *>;
 }
 
 template <class V>
@@ -271,6 +280,12 @@ constexpr PropType propTypeOf()
         return PropType::TileMap;
     else if constexpr (std::is_same_v<V, PointList>)
         return PropType::PointList;
+    else if constexpr (std::is_same_v<V, Vector3>)
+        return PropType::Vector3;
+    else if constexpr (std::is_same_v<V, EulerAngles>)
+        return PropType::EulerAngles;
+    else if constexpr (std::is_same_v<V, const Mesh *>)
+        return PropType::Mesh;
     else
         static_assert(alwaysFalse<V>, "this member type can't be a property (yet)");
 }

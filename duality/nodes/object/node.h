@@ -214,6 +214,9 @@ protected:
     // A child was added or removed (a container lays them out again).
     virtual void engineChildrenChanged() {}
 
+    // The parent's passedToChildren(), or the world above the root.
+    InheritedState receivedFromParent() const;
+
 private:
     friend class SceneTree;  // the tree may call enterTree/exitTree/propagate
     friend class SignalBase; // keeps incoming_ (signal.h)
@@ -222,7 +225,6 @@ private:
     void enterTree(SceneTree &tree);
     void exitTree();
     void propagateTree(InheritedState fromParent); // propagate() over this subtree, parents first
-    InheritedState receivedFromParent() const;     // the parent's passedToChildren(), or the world
     Node *getNodeChecked(const char *path, const TypeInfo &type) const;
     void tweensOnExit();    // tween.cpp: stop the tweens this node owns
     void tweensOnDestroy(); // ... and drop the steps aimed at it

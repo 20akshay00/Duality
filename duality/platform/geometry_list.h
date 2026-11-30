@@ -77,6 +77,23 @@ public:
     void paletteBase(uint32_t encoded) { add1(GxCommand::PaletteBase, encoded); }   // gxPaletteBase()
     void viewport(int x1, int y1, int x2, int y2) { add1(GxCommand::Viewport, gxViewport(x1, y1, x2, y2)); }
 
+    // --- Lights and materials (gx_command.h's encodings) ---
+    void lightVector(int light, const Vector3 &d) { add1(GxCommand::LightVector, gxLightVector(light, d.x.raw(), d.y.raw(), d.z.raw())); }
+    void lightColor(int light, uint16_t rgb) { add1(GxCommand::LightColor, gxLightColor(light, rgb)); }
+    void diffuseAmbient(uint16_t diffuse, uint16_t ambient, bool diffuseAsColor = false)
+    {
+        add1(GxCommand::DiffuseAmbient, gxDiffuseAmbient(diffuse, ambient, diffuseAsColor));
+    }
+    void specularEmission(uint16_t specular, uint16_t emission, bool shininessTable = false)
+    {
+        add1(GxCommand::SpecularEmission, gxSpecularEmission(specular, emission, shininessTable));
+    }
+
+    // A block packed beforehand (PackedCommandWriter: a mesh's commands), copied in whole, with the
+    // polygons and vertices it holds. It must be closed (its primitives ended, its last group's
+    // dummy parameter included); none may be open here.
+    void appendPacked(const uint32_t *words, int count, int polygons, int vertices);
+
     // Ends the frame's list: SWAP_BUFFERS. Panics if a primitive is unclosed.
     void finish(const GxSwap &swap);
 
