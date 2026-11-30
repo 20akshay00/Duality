@@ -203,7 +203,7 @@ DL_TYPE(Sprite2D,
     DL_FIELD(z),                             <span class="c">// plain member</span>
     DL_ACCESSOR(texture, texture, setTexture),
     DL_ACCESSOR(screens, screens, setScreens))
-<span class="c">// a property's type (int, fx12, Vector2, enum, Texture*, ...)
+<span class="c">// a property's type (int, fx12, Vector2, Vector3, EulerAngles, enum, Texture*, Mesh*, ...)
 // is deduced from the member or getter; no strings to keep
 // in sync by hand. Setters run their side effects (setTexture
 // acquires VRAM), so loading uses the same path as code.</span></pre>
@@ -357,7 +357,7 @@ That file is compiled like any other game source, so the DS gets exactly the cod
 <code>DL_TYPE</code> would give.</p>
 <table class="dec">
   <tr><th>In the class</th><th>Becomes</th></tr>
-  <tr><td>a public field (<code>fx12 runSpeed = 2;</code>)</td><td>a property, if its type can be one (int, bool, fx12, Vector2, a <code>DL_ENUM</code> enum, <code>NodeRef</code>, Texture*, ...); other types and <code>const</code> fields are skipped, as Unity skips public fields it can't serialise</td></tr>
+  <tr><td>a public field (<code>fx12 runSpeed = 2;</code>)</td><td>a property, if its type can be one (int, bool, fx12, Vector2, Vector3, EulerAngles, a <code>DL_ENUM</code> enum, <code>NodeRef</code>, Texture*, ...); other types and <code>const</code> fields are skipped, as Unity skips public fields it can't serialise</td></tr>
   <tr><td>a public <code>Signal&lt;...&gt;</code></td><td>a signal</td></tr>
   <tr><td>a public getter <code>T name() const</code> with a setter <code>void setName(T)</code></td><td>a property that goes through the setter</td></tr>
   <tr><td>a public <code>void</code> method, not overloaded, not an <code>override</code></td><td>a method signals can be connected to</td></tr>

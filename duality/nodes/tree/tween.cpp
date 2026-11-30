@@ -135,6 +135,12 @@ struct TweenPool
             v.a = lerp(s.from.a, s.to.a);
             v.b = lerp(s.from.b, s.to.b);
             break;
+        case Tween::ValueKind::Vector3:
+        case Tween::ValueKind::EulerAngles:
+            v.a = lerp(s.from.a, s.to.a);
+            v.b = lerp(s.from.b, s.to.b);
+            v.c = lerp(s.from.c, s.to.c);
+            break;
         case Tween::ValueKind::Color:
             for (int shift : {0, 5, 10}) // rgb15: each 5-bit channel on its own
                 v.a |= std::clamp(int(lerp((s.from.a >> shift) & 31, (s.to.a >> shift) & 31)), 0, 31) << shift; // (int: int32_t is long on the ARM)
@@ -158,6 +164,8 @@ struct TweenPool
         case PropType::Vector2: { const Vector2 x{fx12::fromRaw(v.a), fx12::fromRaw(v.b)}; p.set(node, &x); break; }
         case PropType::Color: { const Color x(uint16_t(v.a), uint8_t(v.b)); p.set(node, &x); break; }
         case PropType::Bool: { const bool x = v.a != 0; p.set(node, &x); break; }
+        case PropType::Vector3: { const Vector3 x{fx12::fromRaw(v.a), fx12::fromRaw(v.b), fx12::fromRaw(v.c)}; p.set(node, &x); break; }
+        case PropType::EulerAngles: { const EulerAngles x{int(v.a), int(v.b), int(v.c)}; p.set(node, &x); break; }
         default: break;
         }
     }
@@ -171,6 +179,8 @@ struct TweenPool
         case PropType::Vector2: { Vector2 x; p.get(node, &x); return {x.x.raw(), x.y.raw()}; }
         case PropType::Color: { Color x; p.get(node, &x); return {x.value, x.alpha}; }
         case PropType::Bool: { bool x = false; p.get(node, &x); return {x, 0}; }
+        case PropType::Vector3: { Vector3 x; p.get(node, &x); return {x.x.raw(), x.y.raw(), x.z.raw()}; }
+        case PropType::EulerAngles: { EulerAngles x; p.get(node, &x); return {x.x, x.y, x.z}; }
         default: return {};
         }
     }
@@ -309,6 +319,8 @@ Tween &Tween::addProperty(Node &target, const char *property, ValueKind kind, Tw
     case ValueKind::Vector2: fits = p->type == PropType::Vector2; break;
     case ValueKind::Color: fits = p->type == PropType::Color; break;
     case ValueKind::Bool: fits = p->type == PropType::Bool; break;
+    case ValueKind::Vector3: fits = p->type == PropType::Vector3; break;
+    case ValueKind::EulerAngles: fits = p->type == PropType::EulerAngles; break;
     }
     DL_ASSERT(fits, "tweenProperty: %s.%s is a %s; the value given is another type", target.type().name, property,
               propTypeName(p->type));

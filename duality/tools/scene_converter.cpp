@@ -4,6 +4,7 @@
 
 #include "duality/audio/audio.h"
 #include "duality/render/font.h"
+#include "duality/render/mesh.h"
 #include "duality/render/texture.h"
 #include "duality/render/tile_map_data.h"
 #include "duality/nodes/io/scene_data.h"
@@ -134,6 +135,14 @@ std::vector<std::string> textureNames()
     for (const Texture *t = Texture::first(); t; t = t->next())
         names.push_back(t->name());
     std::sort(names.begin(), names.end());
+    return names;
+}
+
+std::vector<std::string> meshNames()
+{
+    std::vector<std::string> names;
+    for (int i = 0; i < Mesh::count(); i++)
+        names.push_back(Mesh::at(i).name);
     return names;
 }
 
@@ -823,6 +832,38 @@ private:
             writer_.setPoints(node, p.name, points);
             return;
         }
+        case PropType::Vector3:
+            if (!v.is_array() || v.size() != 3 || !v[0].is_number() || !v[1].is_number() || !v[2].is_number() ||
+                !fits(v[0].get<double>()) || !fits(v[1].get<double>()) || !fits(v[2].get<double>()))
+                return bad("[x, y, z]");
+            {
+                Vector3 value;
+                value.x = fx12::fromRaw(int32_t(std::llround(v[0].get<double>() * 4096)));
+                value.y = fx12::fromRaw(int32_t(std::llround(v[1].get<double>() * 4096)));
+                value.z = fx12::fromRaw(int32_t(std::llround(v[2].get<double>() * 4096)));
+                writer_.setVec3(node, p.name, value);
+            }
+            return;
+        case PropType::EulerAngles:
+            if (!v.is_array() || v.size() != 3 || !v[0].is_number() || !v[1].is_number() || !v[2].is_number())
+                return bad("angles in degrees [x, y, z]");
+            {
+                // Degrees -> binary radians, each wrapped to one turn (32768 = 360 degrees).
+                auto binary = [](double degrees) { return int(std::llround(degrees * 32768.0 / 360.0)) & 0x7FFF; };
+                writer_.setEuler(node, p.name,
+                                 EulerAngles{binary(v[0].get<double>()), binary(v[1].get<double>()),
+                                             binary(v[2].get<double>())});
+            }
+            return;
+        case PropType::Mesh:
+        {
+            const std::string name = v.is_string() ? v.get<std::string>() : "";
+            if (!v.is_string() || !Mesh::find(name.c_str()))
+                return error(at, "unknown mesh " + v.dump() + " (the built-in ones: BoxMesh, PlaneMesh, SphereMesh, "
+                                 "CylinderMesh)" + (v.is_string() ? suggest(name, meshNames()) : ""));
+            writer_.setMesh(node, p.name, name.c_str());
+            return;
+        }
         }
     }
 
@@ -1063,6 +1104,24 @@ json defaultValue(const Property &p, const Node &node)
         for (int i = 0; i < v.count; i++)
             points.push_back(json::array({v.points[i].x.raw() / 4096.0, v.points[i].y.raw() / 4096.0}));
         return points;
+    }
+    case PropType::Vector3:
+    {
+        Vector3 v;
+        p.get(node, &v);
+        return json::array({v.x.raw() / 4096.0, v.y.raw() / 4096.0, v.z.raw() / 4096.0});
+    }
+    case PropType::EulerAngles:
+    {
+        EulerAngles v;
+        p.get(node, &v);
+        return json::array({v.x * 360.0 / 32768.0, v.y * 360.0 / 32768.0, v.z * 360.0 / 32768.0});
+    }
+    case PropType::Mesh:
+    {
+        const Mesh *v;
+        p.get(node, &v);
+        return v ? json(v->name) : json(nullptr);
     }
     }
     return nullptr;

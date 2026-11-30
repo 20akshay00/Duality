@@ -31,7 +31,7 @@
 // The names a property may take, by kind.
 struct InspectorChoices
 {
-    std::vector<std::string> textures, fonts, sounds, scenes, tileMaps;
+    std::vector<std::string> textures, fonts, sounds, scenes, tileMaps, meshes;
     std::vector<std::string> layerNames; // the project's collision layers (bit 1 first)
     std::vector<std::string> screenLayers; // the scene's screen plan's Image and Bitmap layers (@screenLayer)
     std::vector<std::pair<std::string, std::string>> nodes; // NodePath: (shown name, path from the node)
@@ -45,7 +45,8 @@ public:
 
 private:
     std::optional<OrderedJson> number(const CatalogMember &m, const OrderedJson &value, bool angle, bool integer);
-    std::optional<OrderedJson> vector(const OrderedJson &value);
+    // [x, y] or [x, y, z] (axes 2 or 3); angles in degrees.
+    std::optional<OrderedJson> vector(const OrderedJson &value, int axes, bool angles);
     std::optional<OrderedJson> text(const OrderedJson &value, bool multiline);
     std::optional<OrderedJson> colour(const OrderedJson &value);
     std::optional<OrderedJson> layerFlags(const OrderedJson &value, const InspectorChoices &choices);

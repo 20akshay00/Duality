@@ -174,6 +174,26 @@ constexpr uint32_t gxNormal(int32_t x, int32_t y, int32_t z)
     return gxNormalAxis(x) | gxNormalAxis(y) << 10 | gxNormalAxis(z) << 20;
 }
 
+// Lights and materials. LIGHT_VECTOR: light n's direction (where its light travels), 1.0.9 per
+// axis like a normal, turned by the current directional matrix when the command runs.
+// LIGHT_COLOR: light n's colour. DIF_AMB / SPE_EMI: the material's colours (rgb15), for the
+// vertices that follow a NORMAL.
+constexpr uint32_t gxLightVector(int light, int32_t x, int32_t y, int32_t z)
+{
+    return gxNormal(x, y, z) | uint32_t(light & 3) << 30;
+}
+constexpr uint32_t gxLightColor(int light, uint16_t rgb) { return uint32_t(rgb & 0x7FFF) | uint32_t(light & 3) << 30; }
+// `diffuseAsColor`: the diffuse colour also becomes the vertex colour (as COLOR would set it).
+constexpr uint32_t gxDiffuseAmbient(uint16_t diffuse, uint16_t ambient, bool diffuseAsColor = false)
+{
+    return uint32_t(diffuse & 0x7FFF) | uint32_t(diffuseAsColor) << 15 | uint32_t(ambient & 0x7FFF) << 16;
+}
+// `shininessTable`: specular light goes through the 128-entry SHININESS table.
+constexpr uint32_t gxSpecularEmission(uint16_t specular, uint16_t emission, bool shininessTable = false)
+{
+    return uint32_t(specular & 0x7FFF) | uint32_t(shininessTable) << 15 | uint32_t(emission & 0x7FFF) << 16;
+}
+
 // TEXCOORD: s and t in texels, 1.11.4 (16ths of a texel).
 constexpr uint32_t gxTexCoord(int32_t s16, int32_t t16) { return (uint32_t(s16) & 0xFFFFu) | (uint32_t(t16) & 0xFFFFu) << 16; }
 

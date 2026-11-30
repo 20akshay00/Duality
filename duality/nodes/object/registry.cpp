@@ -24,6 +24,9 @@ const char *propTypeName(PropType type)
     case PropType::Sound:   return "Sound";
     case PropType::TileMap: return "TileMap";
     case PropType::PointList: return "PointList";
+    case PropType::Vector3: return "Vector3";
+    case PropType::EulerAngles: return "EulerAngles";
+    case PropType::Mesh:    return "Mesh";
     }
     return "?";
 }

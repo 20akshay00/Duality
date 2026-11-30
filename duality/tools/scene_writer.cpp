@@ -123,6 +123,28 @@ void SceneWriter::setSound(int node, const char *p, const char *soundName)
     add(node, p, le32(int32_t(core::hashName(soundName))));
 }
 
+void SceneWriter::setVec3(int node, const char *p, Vector3 v)
+{
+    std::vector<uint8_t> out = le32(v.x.raw());
+    put32(out, uint32_t(v.y.raw()));
+    put32(out, uint32_t(v.z.raw()));
+    add(node, p, out);
+}
+
+void SceneWriter::setEuler(int node, const char *p, EulerAngles a)
+{
+    std::vector<uint8_t> out;
+    put16(out, uint16_t(a.x & 0x7FFF));
+    put16(out, uint16_t(a.y & 0x7FFF));
+    put16(out, uint16_t(a.z & 0x7FFF));
+    add(node, p, out);
+}
+
+void SceneWriter::setMesh(int node, const char *p, const char *meshName)
+{
+    add(node, p, le32(int32_t(core::hashName(meshName))));
+}
+
 void SceneWriter::setTileMap(int node, const char *p, const char *mapName)
 {
     add(node, p, le32(int32_t(core::hashName(mapName))));

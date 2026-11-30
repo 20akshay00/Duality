@@ -19,7 +19,9 @@
 
 #include "duality/core/color.h"
 #include "duality/nodes/io/scene_data.h"
+#include "duality/core/math/euler_angles.h"
 #include "duality/core/math/vector2.h"
+#include "duality/core/math/vector3.h"
 
 #include <cstdint>
 #include <string>
@@ -47,6 +49,9 @@ public:
     void setSound(int node, const char *property, const char *soundName);
     void setTileMap(int node, const char *property, const char *mapName);
     void setPoints(int node, const char *property, const std::vector<Vector2> &points); // at most MAX_PROPERTY_POINTS
+    void setVec3(int node, const char *property, Vector3 value);
+    void setEuler(int node, const char *property, EulerAngles binaryAngles); // each wrapped to one turn
+    void setMesh(int node, const char *property, const char *meshName);
 
     // A connection: node `from`'s signal to node `to`'s method (by index).
     void connect(int from, const char *signal, int to, const char *method);

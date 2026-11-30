@@ -4,6 +4,7 @@
 #include "duality/core/assert.h"
 #include "duality/core/hash.h"
 #include "duality/render/font.h"
+#include "duality/render/mesh.h"
 #include "duality/render/texture.h"
 #include "duality/render/tile_map_data.h"
 #include "duality/nodes/io/scene_format.h"
@@ -216,6 +217,13 @@ void checkValue(Reader &r, const SceneData &scene, const SceneHeader &h, const N
                   scene.name, rec.name, (unsigned long)id);
         break;
     }
+    case PropType::Mesh:
+    {
+        uint32_t id = r.u32();
+        DL_ASSERT(Mesh::find(id), "scene '%s': node '%s': unknown mesh ID %08lx", scene.name, rec.name,
+                  (unsigned long)id);
+        break;
+    }
     case PropType::Scene:
     {
         uint32_t id = r.u32();
@@ -303,6 +311,30 @@ void setValue(Reader &r, const SceneHeader &h, Node &node, const Property &p)
     case PropType::Scene:
     {
         const SceneData *v = scenes::find(r.u32());
+        p.set(node, &v);
+        break;
+    }
+    case PropType::Vector3:
+    {
+        Vector3 v;
+        v.x = fx12::fromRaw(r.i32());
+        v.y = fx12::fromRaw(r.i32());
+        v.z = fx12::fromRaw(r.i32());
+        p.set(node, &v);
+        break;
+    }
+    case PropType::EulerAngles:
+    {
+        EulerAngles v;
+        v.x = r.u16() & 0x7FFF;
+        v.y = r.u16() & 0x7FFF;
+        v.z = r.u16() & 0x7FFF;
+        p.set(node, &v);
+        break;
+    }
+    case PropType::Mesh:
+    {
+        const Mesh *v = Mesh::find(r.u32());
         p.set(node, &v);
         break;
     }

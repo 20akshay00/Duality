@@ -96,6 +96,25 @@ void GeometryList::vertex(const Vector3 &v)
     add(GxCommand::Vertex16, p);
 }
 
+void GeometryList::appendPacked(const uint32_t *words, int count, int polygons, int vertices)
+{
+    DL_ASSERT(!finished_, "3D command list: a mesh after finish() (SWAP_BUFFERS ends the frame's list)");
+    DL_ASSERT(!inPrimitive_, "3D command list: a mesh added between Begin and End");
+    if (!lastHasParameters_)
+        push(0); // the open group ended on a command without parameters: its dummy parameter
+    DL_ASSERT(count_ + count <= capacity_,
+              "3D command list full: %d words, a mesh of %d more (%d polygons, %d vertices so far); raise "
+              "DL_GEOMETRY_WORDS in the game's Makefile",
+              capacity_, count, polygons_, vertices_);
+    for (int i = 0; i < count; i++)
+        words_[count_ + i] = words[i];
+    count_ += count;
+    slot_ = 4; // the next command starts a group of its own
+    lastHasParameters_ = true;
+    polygons_ += polygons;
+    vertices_ += vertices;
+}
+
 void GeometryList::closePrimitive()
 {
     if (!inPrimitive_)
