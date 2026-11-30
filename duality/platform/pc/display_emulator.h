@@ -31,6 +31,7 @@
 #include "duality/core/memory/block_allocator.h"
 #include "duality/platform/screen_plan.h"
 #include "duality/platform/display_state.h"
+#include "duality/platform/pc/geometry_engine.h"
 #include "duality/platform/vram_recipe.h"
 
 #include <cstdint>
@@ -83,6 +84,12 @@ public:
     void writeTexturePalette(int32_t offset, const uint16_t *colors, int count);
     const std::vector<uint8_t> &textureMemory() const { return textureMemory_; }        // 512 KB
     const std::vector<uint16_t> &texturePalettes() const { return texturePalettes_; }   // 96 KB
+
+    // --- The 3D geometry engine (geometry_engine.h) ---------------------------------------
+    // Runs the frame's command list, as the DS does while the main engine's BG0 has the 3D role
+    // (else the 3D engine is off and the list ignored). Call before render().
+    void runGeometry(const ThreeDState &threeD);
+    const GeometryEngine &geometry() const { return geometry_; }
 
     // --- Drawing -------------------------------------------------------------------
     // One image per screen, WIDTH * HEIGHT pixels, 0xAARRGGBB.
@@ -172,6 +179,7 @@ private:
     // master brightness (capture takes the picture before it).
     mutable std::vector<uint16_t> echoPicture_ = std::vector<uint16_t>(WIDTH * HEIGHT, 0);
     bool echoOn_ = false;
+    GeometryEngine geometry_;
     std::vector<uint8_t> textureMemory_ = std::vector<uint8_t>(512 * 1024);
     std::vector<uint16_t> texturePalettes_ = std::vector<uint16_t>(96 * 1024 / 2);
 };

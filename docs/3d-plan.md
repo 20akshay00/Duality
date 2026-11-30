@@ -16,6 +16,7 @@ new decisions here and in architecture.md, and waits for the owner's approval to
 | 3D-2 fixed-point 3D maths | done 2026-11-29: core/math Vector3/4, EulerAngles, Basis, Quaternion, Transform3D, Projection, Plane, AABB, Frustum, GxMatrix (`toGx()`); inverse trig; docs/3d.html 3b |
 | 3D-3 textures for 3D | done 2026-11-29: render/texel_format.h, Texture3DData on TextureData, TextureMemory (core/memory/span_allocator.h; 4x4 tied pairs), texture_3d_converter (+ ptexconv vendored), import settings `use` / `format3d`, asset report; docs/3d.html 5b. Upload: 3D-4 |
 | 3D-4 geometry command lists | done 2026-11-30 (cube checked on melonDS by the owner): platform/gx_command.h, GeometryList (own buffer, `tree()->geometry()`), DMA channel 3 shared, `DisplayState::threeD`, 3D power + BG0 priority 3, render/textures_3d.h (upload), monitor counters, examples/cube; docs/3d.html 5c |
+| 3D-5 PC geometry engine | done 2026-11-30: platform/pc/geometry_engine.h (`GeometryEngine`), polygon_clipper.h, polygon_list.h (`PolygonList`, what 3D-6 draws); `DisplayEmulator::runGeometry`; monitor counts as kept; docs/3d.html 5d |
 | (all others) | not started |
 
 ## Decisions
@@ -114,6 +115,22 @@ Made in 3D-4 (2026-11-30, owner):
   sort, Z-buffer; no API to change them yet: 3D-9's environment); the clear colour is transparent black; an unclosed
   primitive panics rather than reach the hardware; the textures' owner is `render/textures_3d.h` (books re-set by the
   recipe generation); the cube's faces are counter-clockwise from outside (confirmed: the cube draws right).
+
+Made in 3D-5 (2026-11-30; the owner accepted small differences from the DS: they are noted, not chased):
+- **GBATEK is silent on several precision points**, so "the geometry engine exactly" means GBATEK's rules plus these
+  documented choices. Where melonDS later shows a difference (3D-6's pixel comparison; RAM_COUNT read on the DS if
+  counts are ever in doubt), it goes into docs/3d.html 5d's "Known differences" list rather than being chased: matrix products = 64-bit sums shifted right by 12 (toward minus infinity); facing = sign
+  of the (x, y, w) determinant of the first three vertices, zero area always drawn; planes near, far, left, right,
+  bottom, top, new vertices linear in clip space and set on the plane; viewport width x2 - x1 + 1 (edges one past the
+  last pixel), y counted from the top as 192 - y; depth (z * 0x4000 / w + 0x3FFF) * 0x200 clamped to 24 bits; a
+  strip polygon stored unclipped after a stored, unclipped neighbour stores only its new vertices; lighting in 20.12,
+  each term >> 17 (ambient >> 5), clamp 31, then 6-bit; shininess index = top 7 bits of level^2; texture coordinates
+  one shift to 4 fraction bits (12 / 17 / 20), mode 2 from the normal before the directional matrix; the box test
+  clips the box's faces.
+- **The model lives with the display emulator** (`platform/pc/`, SDL-free, in the tests and the editor's build), runs
+  only while the main plan gives BG0 the 3D role (as the DS powers the engine), and keeps its state across frames.
+- **The monitor shows kept counts** (RAM_COUNT's), replacing 3D-4's submitted ones.
+- DISP_1DOT_DEPTH has no API yet (the model defaults to 0x7FFF, nothing hidden); it comes with 3D-9's environment.
 
 ## Research (2026-11-29)
 

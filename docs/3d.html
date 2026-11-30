@@ -129,7 +129,7 @@ with the first cube on the DS). Facts from GBATEK; the dual-screen recipes from 
 <p class="lead">New to 3D? Read section 0 first. Every term with a <span class="term">dotted underline</span> shows its
 meaning on hover and links to the <a href="#glossary">glossary</a> at the end.</p>
 <nav class="toc"><a href="#basics">0. 3D rendering in brief</a><a href="#shape">1. The shape</a><a href="#pipe">2. The pipeline</a><a href="#limits">3. Limits and units</a><a href="#maths">3b. The maths types</a>
-<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#dual">6. Both screens by capture</a>
+<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#geometry">5d. The geometry engine</a><a href="#dual">6. Both screens by capture</a>
 <a href="#layers">7. Who owns what</a><a href="#pc">8. The PC renderer</a><a href="#open">9. For the owner to decide</a><a href="#glossary">Glossary</a></nav>
 
 <h2 id="basics">0. 3D rendering in brief</h2>
@@ -470,12 +470,82 @@ move there in DSi mode if channel 3 ever becomes a bottleneck.</p>
 <p>The list counts what it is given: <b>vertices</b>, and <b>polygons</b> from each <code>Begin</code>'s primitive type
 (triangles 3 vertices each, quads 4, strips 3 or 4 and then 1 or 2 per polygon). These are counted <em>as submitted</em>,
 before the hardware leaves out back faces and polygons off screen, so they are an upper bound on the 2048 polygons and 6144
-vertices a frame may hold; the exact counts come with the PC's geometry engine (3D-5). The PC host's resource monitor (F4)
-shows them, with the list's own size (<code>DL_GEOMETRY_WORDS</code>, 8192 words by default). A primitive left unclosed
+vertices a frame may hold; the monitor shows the counts <em>kept</em>, from the PC's geometry engine (section 5d). The PC host's resource monitor (F4)
+shows the kept counts, with the list's own size (<code>DL_GEOMETRY_WORDS</code>, 8192 words by default). A primitive left unclosed
 (five vertices of triangles) panics: GBATEK warns that swapping with one locks the 3D hardware until power-off. So does a
 vertex outside &plusmn;8 (4.12 can't hold it), a full list, and a command after the swap.</p>
 <p><b>Where 3D sits among the 2D layers</b>: BG0 priority 3, behind everything 2D, sprites included (until 3D-8 places it by
 z). The clear colour is transparent black by default, so the backdrop and any layer behind show through.</p>
+
+<h2 id="geometry">5d. The geometry engine on the PC (3D-5)</h2>
+<p>The PC host can't send the list to a chip, so it runs a model of the DS <b>geometry engine</b>:
+<code>GeometryEngine</code> (<code>platform/pc/geometry_engine.h</code>) reads the same packed words the DS's DMA sends
+and does what the hardware does with them, in the hardware's fixed point. Its output, at <code>SWAP_BUFFERS</code>, is a
+<code>PolygonList</code> (<code>platform/pc/polygon_list.h</code>): the frame's vertex RAM and polygon RAM, what the rendering
+engine will fill pixels from (3D-6). The resource monitor's 3D polygon and vertex counts now come from it: polygons
+<em>kept</em>, as the DS's own RAM_COUNT register would read them, not as sent.</p>
+
+<h3>What happens to a vertex and a polygon</h3>
+<div class="tbl-wrap"><table>
+<tr><th>Step</th><th>What the hardware does</th><th>Where in the model</th></tr>
+<tr><td>Matrices</td><td>Four current matrices (projection, position, vector, texture) and their stacks. The <b>clip matrix</b> =
+position &times; projection, recomputed whenever either changes. Mode 2 changes position and vector together, except
+<code>MatrixScale</code>, which leaves the vector matrix alone (so light vectors keep their length).</td><td><code>apply</code>, <code>push</code> ... <code>changed</code></td></tr>
+<tr><td>Vertex</td><td><code>(x, y, z, 1) &times; clip</code> gives the vertex in clip space: (x, y, z, w). It carries the current
+colour and texture coordinates with it.</td><td><code>vertex</code></td></tr>
+<tr><td>Lighting</td><td>At <code>NORMAL</code>, not per vertex: the normal through the vector matrix, then for each enabled light
+emission + specular &times; shininess + diffuse &times; max(0, &minus;L&middot;N) + ambient. The result <em>is</em> the vertex colour
+until the next <code>COLOR</code> or <code>NORMAL</code>.</td><td><code>normal</code></td></tr>
+<tr><td>Texture coordinates</td><td>Mode 0 as given; 1 through the texture matrix at <code>TEXCOORD</code>; 2 from the normal at
+<code>NORMAL</code> (sphere maps); 3 from the vertex at each vertex.</td><td><code>texCoord</code>, <code>normal</code>, <code>vertex</code></td></tr>
+<tr><td>Assembly</td><td>Vertices become polygons by the <code>Begin</code> type: triangles, quads, triangle strips (every second one
+wound the other way), quad strips (vertices 0 1 3 2, then 2 3 5 4).</td><td><code>vertex</code></td></tr>
+<tr><td>Culling</td><td>Polygons turning clockwise on screen are back faces: dropped unless <code>POLYGON_ATTR</code> (as latched at
+<code>Begin</code>) asks for them.</td><td><code>polygon</code></td></tr>
+<tr><td>Clipping</td><td>Parts outside the view volume (&minus;w &le; x, y, z &le; w) are cut off; each cut replaces the corners beyond a plane
+by two new ones on it, so a quad can end with up to 10. A polygon reaching past the far plane is hidden whole unless its
+attributes say "clip".</td><td><code>polygon_clipper.h</code></td></tr>
+<tr><td>Viewport</td><td>x and y divided by w and mapped onto the viewport's pixels: whole pixels, y turned to count from the top;
+the depth (Z-buffer value) z / w scaled to 24 bits; w kept for the W-buffer and perspective-correct textures.</td><td><code>toScreen</code></td></tr>
+<tr><td>RAM</td><td>The polygon and its vertices stored, up to 2048 polygons and 6144 vertices; past that dropped, with an overflow
+flag. Neighbouring polygons of a strip share their common vertices.</td><td><code>polygon</code></td></tr>
+</table></div>
+
+<h3>Try it: culling and clipping</h3>
+<p>A slice through clip space with w = 1: the square is the view volume's x and y range. Drag the corners. A polygon turning
+anticlockwise faces the camera (front); clockwise is a back face. The part inside the square is what reaches vertex RAM.</p>
+<div class="maths-grid">
+<canvas id="clipCanvas" width="360" height="360" style="touch-action:none"></canvas>
+<div>
+<p><label><input type="checkbox" id="clipQuad"> a quad (4 corners)</label><br>
+<label><input type="checkbox" id="clipBack"> draw back faces (POLYGON_ATTR bit 6)</label></p>
+<div id="clipInfo" class="detail small"></div>
+</div>
+</div>
+
+<h3>Where GBATEK is silent: our choices</h3>
+<p>The model is written from GBATEK. Where GBATEK gives no formula, we chose, and <code>geometry_engine.h</code> says so.
+These are the places where the PC and the DS might differ by a step; the check is melonDS (3D-6 compares pixels, and
+RAM_COUNT can be read on the DS).</p>
+<div class="tbl-wrap"><table>
+<tr><th>Question</th><th>Our choice</th></tr>
+<tr><td>Matrix product rounding</td><td>64-bit sums, then shifted right by 12 (toward minus infinity), wrapped to 32 bits</td></tr>
+<tr><td>Which side is the front</td><td>The sign of the 3&times;3 determinant of the first three vertices' (x, y, w); zero area (a line) is always drawn, as GBATEK says of line segments</td></tr>
+<tr><td>Clipping</td><td>Planes near, far, left, right, bottom, top; new vertices interpolated linearly in clip space and set exactly on the plane</td></tr>
+<tr><td>Viewport width</td><td>x2 &minus; x1 + 1, so the right and bottom edges land one past the last pixel (GBATEK mentions vertices there)</td></tr>
+<tr><td>Depth value</td><td>(z &middot; 0x4000 / w + 0x3FFF) &middot; 0x200, clamped to 24 bits</td></tr>
+<tr><td>Strips in vertex RAM</td><td>An unclipped strip polygon right after a stored, unclipped neighbour stores only its new vertices (1 or 2)</td></tr>
+<tr><td>Lighting precision</td><td>Dot products in 20.12; each light term (5-bit colour &times; 5-bit colour &times; level) shifted right by 17; the sum clamped to 31, then made 6-bit like <code>COLOR</code></td></tr>
+<tr><td>Shininess table index</td><td>The squared level's top 7 bits</td></tr>
+<tr><td>Texture-coordinate shifts</td><td>One shift after the sums, down to 4 fraction bits (mode 1: 12, mode 2: 17, mode 3: 20), masked to 16 bits</td></tr>
+<tr><td>Box test</td><td>The box's six faces clipped to the view volume; true if anything is left (so a box around the whole view is false, as GBATEK says)</td></tr>
+</table></div>
+<h3>Known differences from the DS</h3>
+<p>Small differences from the hardware are accepted: the PC is for seeing and deciding, melonDS and the DSi for the exact
+result. Each one found (by comparing with melonDS) is noted here, with what it affects, rather than chased.</p>
+<ul id="knownDifferences"><li class="small">None found yet. The first comparison comes with 3D-6 (the cube against a melonDS screenshot).</li></ul>
+<p class="small">Tests: <code>tests/platform/test_geometry_engine.cpp</code>: hand-worked results for each rule, and
+<code>examples/cube</code>'s own list (one face straight on, three turned, six with back faces).</p>
 
 <h2 id="dual">6. Both screens by capture</h2>
 <p>The 3D engine draws one picture a frame, on the main engine's screen. For 3D on both screens, the console alternates:
@@ -541,9 +611,9 @@ const STAGES = [
   { id: 'fifo', name: 'DMA to the FIFO', sub: '256-entry command FIFO',
     text: '<p>A DMA channel in "geometry FIFO" mode feeds the list while the FIFO has room, without the CPU: 112 words whenever it is less than half full. Channel 3, shared with the copies into VRAM: the list is sent from just before VBlank, while the CPU waits, and every copy waits for it first (section 5c).</p><p>Piece: 3D-4 (built). PC: commands consumed in order; no timing.</p>' },
   { id: 'geo', name: 'Geometry engine', sub: 'matrices, lighting, clipping',
-    text: '<p>Matrix stacks (projection, position and vector together, texture), the current clip matrix; each vertex multiplied by it, each normal lit by up to 4 directional lights and the material\'s diffuse, ambient, specular and emission; texture coordinates transformed; polygons clipped against the view volume and mapped to the screen. Also answers tests: box test (is this box in view?), position test, vector test.</p><p>Piece: 3D-5 on the PC. PC: exact (fixed point, the hardware\'s precision), so counts and picking agree.</p>' },
+    text: '<p>Matrix stacks (projection, position and vector together, texture), the current clip matrix; each vertex multiplied by it, each normal lit by up to 4 directional lights and the material\'s diffuse, ambient, specular and emission; texture coordinates transformed; polygons clipped against the view volume and mapped to the screen. Also answers tests: box test (is this box in view?), position test, vector test.</p><p>Piece: 3D-5 on the PC (built: <code>GeometryEngine</code>, section 5d). PC: GBATEK\'s rules in the hardware\'s fixed point; where GBATEK is silent, our documented choices.</p>' },
   { id: 'ram', name: 'Polygon / vertex RAM', sub: 'double-buffered, 2048 / 6144',
-    text: '<p>The geometry engine fills one buffer while the rendering engine draws the other. <code>SWAP_BUFFERS</code> ends the frame\'s list; the swap happens at the next VBlank, with the depth mode (Z or W) and the translucent sort mode (automatic by Y, or the order given). A frame whose list overflows loses the polygons past the limit.</p><p>Piece: 3D-4 (counters as submitted, in the monitor), 3D-5 (exact counts), 3D-17 (warnings).</p>' },
+    text: '<p>The geometry engine fills one buffer while the rendering engine draws the other. <code>SWAP_BUFFERS</code> ends the frame\'s list; the swap happens at the next VBlank, with the depth mode (Z or W) and the translucent sort mode (automatic by Y, or the order given). A frame whose list overflows loses the polygons past the limit.</p><p>Piece: 3D-4 (counters as submitted), 3D-5 (counts as kept, in the monitor: <code>PolygonList</code>), 3D-17 (warnings).</p>' },
   { id: 'ras', name: 'Rendering engine', sub: 'a line at a time, no framebuffer',
     text: '<p>Draws the polygon list per scanline, a little ahead of the display: depth (Z or W buffer), textures in 7 formats, alpha test, translucency (31 levels), toon or highlight shading, edge marking by polygon ID, fog, antialiasing, shadow volumes, and the clear colour or a rear-plane bitmap behind. A line with too much to fill comes out incomplete.</p><p>Piece: 3D-6, 3D-10 on the PC. PC: correct in what a person notices; interpolation and AA approximate; the per-line limit warned.</p>' },
   { id: 'bg0', name: 'Main BG0', sub: 'one layer to 2D',
@@ -956,6 +1026,81 @@ function drawPacker() {
   drawPacker();
 })();
 
+// ---- 5d: culling and clipping in a slice of clip space (w = 1) ----
+(function clipDemo() {
+  const cv = $('clipCanvas'), ctx = cv.getContext('2d');
+  const pts = [[-0.5, -0.6], [1.6, -0.2], [0.1, 0.8], [-0.9, 0.5]];
+  let drag = -1;
+  const S = 90, O = 180; // 1 unit = 90 px; the square spans -1 .. 1
+  const toPx = p => [O + p[0] * S, O - p[1] * S], toUnit = (x, y) => [(x - O) / S, (O - y) / S];
+  // Sutherland-Hodgman against x >= -1, x <= 1, y >= -1, y <= 1; new corners marked `made`.
+  function clip(poly) {
+    let cur = poly.map(p => ({ p, made: false }));
+    for (const [axis, sign] of [[0, -1], [0, 1], [1, -1], [1, 1]]) {
+      const out = [];
+      for (let i = 0; i < cur.length; i++) {
+        const a = cur[i], b = cur[(i + 1) % cur.length];
+        const da = 1 - sign * a.p[axis], db = 1 - sign * b.p[axis];
+        if (da >= 0) out.push(a);
+        if ((da >= 0) !== (db >= 0)) {
+          const t = da / (da - db);
+          out.push({ p: [a.p[0] + (b.p[0] - a.p[0]) * t, a.p[1] + (b.p[1] - a.p[1]) * t], made: true });
+        }
+      }
+      cur = out;
+      if (cur.length < 3) return [];
+    }
+    return cur;
+  }
+  function draw() {
+    const css = getComputedStyle(document.documentElement), col = v => css.getPropertyValue(v).trim();
+    const n = $('clipQuad').checked ? 4 : 3, poly = pts.slice(0, n);
+    let turn = 0;
+    for (let i = 0; i < n; i++) { const a = poly[i], b = poly[(i + 1) % n]; turn += a[0] * b[1] - b[0] * a[1]; }
+    const front = turn >= 0, drawn = front || $('clipBack').checked;
+    const cut = drawn ? clip(poly) : [];
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.setLineDash([]); ctx.lineWidth = 1; ctx.strokeStyle = col('--muted');
+    ctx.strokeRect(O - S, O - S, 2 * S, 2 * S);
+    ctx.fillStyle = col('--muted'); ctx.font = '12px system-ui';
+    ctx.fillText('the view volume: -w .. w', O - S + 4, O - S - 6);
+    ctx.setLineDash([4, 4]); ctx.beginPath(); // the whole polygon, dashed
+    poly.forEach((p, i) => { const [x, y] = toPx(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+    if (cut.length) {
+      const edge = front ? col('--accent') : col('--warn');
+      ctx.globalAlpha = 0.3; ctx.fillStyle = edge; ctx.beginPath();
+      cut.forEach((c, i) => { const [x, y] = toPx(c.p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = col('--ok');
+      cut.forEach(c => { if (c.made) { const [x, y] = toPx(c.p); ctx.fillRect(x - 4, y - 4, 8, 8); } });
+    }
+    ctx.fillStyle = col('--ink');
+    poly.forEach((p, i) => { const [x, y] = toPx(p); ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.fill(); ctx.fillText('v' + i, x + 8, y - 6); });
+    const made = cut.filter(c => c.made).length;
+    $('clipInfo').innerHTML =
+      '<b>' + (front ? 'Front face' : 'Back face') + '</b> (' + (front ? 'anticlockwise' : 'clockwise') + ' on screen). ' +
+      (!drawn ? '<span class="bad">Culled</span>: nothing stored; culling comes before clipping.' :
+       cut.length === 0 ? '<span class="bad">Wholly outside</span>: nothing stored.' :
+       made === 0 ? '<span class="good">Inside</span>: stored as given, ' + n + ' vertices.' :
+       '<span class="good">Clipped</span>: ' + cut.length + ' vertices stored (' + made + ' new, green) from ' + n +
+       '. In a strip it now stands alone: its neighbour shares no vertices with it.');
+  }
+  const hit = (x, y) => pts.slice(0, $('clipQuad').checked ? 4 : 3).findIndex(p => { const [px, py] = toPx(p); return Math.hypot(px - x, py - y) < 14; });
+  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  cv.addEventListener('pointerdown', e => { drag = hit(...pos(e)); if (drag >= 0) cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => {
+    if (drag < 0) return;
+    const u = toUnit(...pos(e)), clamp = v => Math.max(-1.95, Math.min(1.95, v));
+    pts[drag] = [clamp(u[0]), clamp(u[1])];
+    draw();
+  });
+  cv.addEventListener('pointerup', () => { drag = -1; });
+  ['clipQuad', 'clipBack'].forEach(id => $(id).addEventListener('change', draw));
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+  draw();
+})();
+
 // ---- glossary: rendered from this list, and every term's first use per section underlined with its meaning ----
 const GLOSSARY = [
   // the DS
@@ -1031,6 +1176,12 @@ const GLOSSARY = [
   ['slot', 'Texture slot', ['texture slot', 'slots', 'slot'], 'The 3D engine sees texture memory as four slots of 128 KB, 0-3; a recipe decides which bank is which slot. Texture palettes have their own slots in banks E-G.'],
   ['swap', 'Swap buffers', ['SWAP_BUFFERS', 'swap buffers'], 'The command ending a frame\'s polygon list; at the next VBlank the rendering engine starts drawing it while the next list is built.'],
   ['gltf', 'glTF', ['glTF'], 'A standard file format for 3D models and scenes; Blender exports it.'],
+  ['clipspace', 'Clip space', ['clip space'], 'Where a vertex is after the clip matrix (position times projection): four numbers x, y, z, w. The visible part is where x, y and z all lie between -w and w; dividing by w gives the screen position.'],
+  ['viewvolume', 'View volume', ['view volume'], 'The part of space the camera sees: a box in clip space (a truncated pyramid in the world) bounded by six planes: left, right, bottom, top, near, far.'],
+  ['cull', 'Culling', ['culled', 'culling'], 'Leaving out polygons that face away from the camera (back faces), decided by the order their corners turn on screen.'],
+  ['clipping', 'Clipping', ['clipped', 'clipping'], 'Cutting a polygon at the edges of the view volume, so only the visible part is drawn; corners beyond an edge become new corners on it.'],
+  ['strip', 'Strip', ['triangle strips', 'quad strips', 'strips'], 'Polygons that share an edge with the one before: each new triangle needs one more vertex, each new quad two, which saves vertex RAM.'],
+  ['ramcount', 'RAM_COUNT', ['RAM_COUNT'], 'The DS register counting the polygons and vertices kept in this frame\'s polygon and vertex RAM, after culling and clipping.'],
   // ours
   ['recipe', 'Recipe', ['recipes', 'recipe'], 'Our term: one whole-console assignment of the nine banks (which bank is textures, sprites, BG ...). The screen plan picks one.'],
   ['plan', 'Screen plan', ['screen plan'], 'Our per-screen description of what each BG layer is for and where things go in VRAM (docs/screen-plan.html). 3D-1 adds the recipe to it.'],

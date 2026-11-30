@@ -6,8 +6,8 @@
 // end of the frame. A small checker texture is uploaded into 3D texture memory at ready().
 //
 // The project's VRAM recipe is "3D" (a texture bank) and its screen plan gives the top screen's
-// BG0 the 3D picture. The PC host shows no 3D yet (3D-5 and 3D-6); its resource monitor (F4)
-// counts the polygons.
+// BG0 the 3D picture. The PC host runs the list through its model of the geometry engine but
+// draws no 3D yet (3D-6); its resource monitor (F4) counts the polygons kept.
 
 #pragma once
 

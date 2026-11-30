@@ -1,5 +1,7 @@
 #include "duality/platform/pc/display_emulator.h"
 
+#include "duality/platform/geometry_list.h"
+
 #include "duality/core/assert.h"
 
 #include <algorithm>
@@ -182,6 +184,12 @@ void DisplayEmulator::writeTexturePalette(int32_t offset, const uint16_t *colors
         DL_PANIC("3D texture palettes: bytes %d..%d are past the %d the VRAM recipe maps", int(offset),
                  int(offset + count * 2 - 1), vram_.texturePaletteBytes);
     std::memcpy(texturePalettes_.data() + offset / 2, colors, size_t(count) * 2);
+}
+
+void DisplayEmulator::runGeometry(const ThreeDState &threeD)
+{
+    if (threeD.geometry && screens_[int(Engine::Main)].plan.roles[0] == LayerRole::ThreeD)
+        geometry_.run(threeD.geometry->words(), threeD.geometry->wordCount());
 }
 
 void DisplayEmulator::updateEcho(int echo)

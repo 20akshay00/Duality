@@ -61,8 +61,8 @@ enum class Counter : uint8_t
     TweenSteps,                          // their steps, of DL_TWEEN_STEPS
     Effects,                             // sound effects playing, of 16 channels
     StreamGaps,                          // times streamed music ran dry since it started
-    Polygons3D,                          // polygons in the frame's 3D list, of 2048 (as submitted)
-    Vertices3D,                          // vertices in it, of 6144 (as submitted)
+    Polygons3D,                          // polygons the 3D hardware keeps, of 2048 (GeometryEngine)
+    Vertices3D,                          // vertices it keeps, of 6144
     GeometryWords,                       // words of the 3D command list, of DL_GEOMETRY_WORDS
 };
 constexpr int COUNTER_COUNT = int(Counter::GeometryWords) + 1;

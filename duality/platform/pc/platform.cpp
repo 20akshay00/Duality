@@ -564,6 +564,7 @@ void present(const DisplayState &state)
     }
     const uint64_t displayStart = SDL_GetTicksNS();
     h.engine.updateEcho(state[Engine::Main].effects.echo);
+    h.engine.runGeometry(state.threeD);
     h.engine.render(state, h.pixels[0].data(), h.pixels[1].data());
     h.mainOnBottom = state.mainOnBottom;
     const uint32_t displayMicros = uint32_t((SDL_GetTicksNS() - displayStart) / 1000);

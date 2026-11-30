@@ -110,10 +110,11 @@ CounterInfo COUNTER_INFO[COUNTER_COUNT] = {
      "Times a streamed recording ran out and paused since it started: a frame (a scene load) took longer "
      "than the stream's buffer lasts, about a second (docs/streaming.html)."},
     {"3D polygons", GX_MAX_POLYGONS, "", false,
-     "Polygons sent to the 3D hardware this frame; it holds 2048 a frame and drops the rest. Counted as sent, "
-     "before back faces and polygons off screen are left out, so the hardware's own count may be lower."},
+     "Polygons the 3D hardware keeps this frame, of the 2048 it holds (it drops the rest): back faces and "
+     "polygons wholly off screen don't count, polygons cut at the screen's edges do."},
     {"3D vertices", GX_MAX_VERTICES, "", false,
-     "Vertices sent to the 3D hardware this frame; it holds 6144 a frame. Counted as sent, before clipping."},
+     "Vertices the 3D hardware keeps this frame, of the 6144 it holds. Strips share their vertices; a polygon "
+     "cut at the screen's edges gains some."},
     {"3D command list", DL_GEOMETRY_WORDS * 4, "B", false,
      "The frame's 3D commands, built during process() and sent to the hardware at the end of the frame. Its "
      "size is DL_GEOMETRY_WORDS (words of 4 bytes)."},
@@ -260,8 +261,9 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
     set(out, Counter::Effects, size_t(pc_audio::effectLog().playing(audio::frame(), playing, EFFECT_CHANNELS)));
     set(out, Counter::StreamGaps, music_stream::gaps());
     const GeometryList &geometry = stage.geometry();
-    set(out, Counter::Polygons3D, size_t(geometry.polygons()));
-    set(out, Counter::Vertices3D, size_t(geometry.vertices()));
+    const PolygonList &kept = display.geometry().polygons(); // as the DS's RAM_COUNT reads
+    set(out, Counter::Polygons3D, size_t(kept.polygonCount));
+    set(out, Counter::Vertices3D, size_t(kept.vertexCount));
     set(out, Counter::GeometryWords, size_t(geometry.wordCount()) * 4);
 }
 

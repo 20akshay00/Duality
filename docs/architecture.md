@@ -2441,6 +2441,24 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   The PC keeps texture memory in `DisplayEmulator` for 3D-6. Monitor: 3D polygons, vertices and list bytes (the
   Overview's "3D" table once a scene draws 3D). `examples/cube`: a spinning cube by raw commands, a code-made
   checker texture. Not yet: the PC draws no 3D (3D-5, 3D-6); the DS's own RAM_COUNT isn't read.
+- **Built (3D-5, 2026-11-30): the geometry engine on the PC** (docs/3d.html, section 5d). `platform/pc/geometry_engine.h`:
+  `GeometryEngine` reads the packed list (the dummy word after a group ending without parameters, as GeometryList
+  writes it) and models the DS from GBATEK in the hardware's fixed point: matrix modes (mode 2 = position and
+  vector, except MatrixScale; mode 1 pushes both stacks), stacks (31 position slots, slot 31 and pointers past it set
+  the error flag, one-entry projection and texture stacks), clip = position x projection recomputed on change;
+  VTX_16/10/XY/XZ/YZ/DIFF on the last given vertex (POS_TEST overwrites it); lighting at NORMAL with the light bits
+  latched at BEGIN, the half vector, the shininess table, DIF_AMB's "set vertex colour"; texture-coordinate modes
+  0-3; primitives (strips: odd triangles turned, quads 0 1 3 2); culling; the far-plane rule; clipping
+  (`platform/pc/polygon_clipper.h`, Sutherland-Hodgman, at most 10 vertices); the viewport; 1-dot polygons behind
+  DISP_1DOT_DEPTH; box, position and vector tests. Output: `platform/pc/polygon_list.h` `PolygonList` (vertex RAM:
+  whole-pixel x/y from the top, 24-bit depth, w, 6-bit colour, 1.11.4 texture coordinates; polygon RAM: vertex
+  indices, facing, POLYGON_ATTR, TEXIMAGE_PARAM, PLTT_BASE; overflow; the swap's sort and depth mode), double-buffered
+  like the hardware, state kept across frames. `DisplayEmulator::runGeometry` runs the frame's list while the main
+  plan gives BG0 the 3D role (`platform.cpp`'s present, before render); the monitor's 3D polygons and vertices are now
+  the kept counts (RAM_COUNT's), the list bytes as before. **Where GBATEK is silent, our choices** (listed in
+  geometry_engine.h and docs/3d-plan.md "Made in 3D-5"): product rounding, the facing test, plane order and
+  interpolation, viewport width, the depth formula, strip vertex sharing, lighting precision, texture-coordinate
+  shifts, the box test. Small differences from the DS are accepted (owner): noted in docs/3d.html 5d, not chased. Tests: tests/platform/test_geometry_engine.cpp (hand-worked results; the cube's own list).
 
 ## Rules that keep a 3DS port possible
 
