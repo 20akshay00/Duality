@@ -1,6 +1,8 @@
 // DS implementation of the platform interface.
 
 #include "duality/platform/platform.h"
+#include "duality/platform/geometry_list.h"
+#include "duality/platform/gx_command.h"
 #include "duality/platform/screen_plan.h"
 #include "duality/platform/vram_recipe.h"
 
@@ -232,6 +234,19 @@ SpriteSize spriteSize(int width, int height)
     DL_PANIC("%dx%d is not a hardware sprite size", width, height);
 }
 
+// The DMA channels (docs/3d.html, section 4b): 0 and 1 the line tables (HBlank, one per
+// engine), 2 the backdrop per line, 3 shared by the copies into VRAM (libnds' dmaCopy, the echo)
+// and the 3D command list. The list's DMA runs at the end of a frame, from just before present()
+// waits for VBlank (the CPU is idle then) until it is sent, normally before VBlank; present()
+// waits for it before returning, and every other user of channel 3 waits for it first, so the
+// two never meet.
+constexpr uint8_t GEOMETRY_DMA = 3;
+void waitForGeometryDma()
+{
+    while (dmaBusy(GEOMETRY_DMA))
+        ;
+}
+
 // The one way the engine copies CPU-written data into VRAM. DMA reads RAM
 // directly and doesn't see the ARM9 data cache, so the source must be flushed
 // first or real hardware copies stale bytes. (melonDS doesn't emulate the
@@ -241,6 +256,7 @@ SpriteSize spriteSize(int width, int height)
 // (VRAM ignores 8-bit writes; the source may be unaligned).
 void copyToVram(const void *source, void *vram, uint32_t bytes)
 {
+    waitForGeometryDma(); // channel 3 (dmaCopy's) may still be sending the 3D list
     if (!memBufferIsInMainRam(source, bytes))
     {
         const uint8_t *s = static_cast<const uint8_t *>(source);
@@ -438,6 +454,60 @@ void clearVram(void *vram, int bytes)
         p[i] = 0;
 }
 
+// The 3D engine (docs/3d.html, section 4): powered and shown on the main engine's BG0 while its
+// plan gives BG0 the 3D role (DISPCNT bit 3: BG0 shows the 3D picture), off otherwise.
+bool threeDOn = false;
+void setThreeD(bool on)
+{
+    if (on == threeDOn)
+        return;
+    threeDOn = on;
+    waitForGeometryDma();
+    if (on)
+    {
+        powerOn(POWER_3D_CORE | POWER_MATRIX);
+        while (GFX_STATUS & GFX_STATUS_BUSY)
+            ;
+        GFX_STATUS |= GFX_STATUS_MATRIX_STACK_ERROR; // acknowledge: also resets the projection stack
+        GFX_CONTROL = gx_control::DEFAULT;
+        GFX_CLEAR_COLOR = 0;
+        GFX_CLEAR_DEPTH = GX_CLEAR_DEPTH_FAR;
+        REG_DISPCNT |= ENABLE_3D;
+    }
+    else
+    {
+        REG_DISPCNT &= ~ENABLE_3D;
+        powerOff(POWER_3D_CORE | POWER_MATRIX);
+    }
+}
+
+// The frame's 3D command list into the geometry FIFO: a DMA in "geometry FIFO" mode sends 112
+// words whenever the FIFO is less than half full, until the list (SWAP_BUFFERS last) is sent.
+void sendGeometry(const GeometryList &list)
+{
+    waitForGeometryDma(); // (present waited already: nothing to wait for)
+    DC_FlushRange(list.words(), uint32_t(list.wordCount()) * 4); // written by the CPU: DMA reads RAM
+    dmaSetParams(GEOMETRY_DMA, list.words(), const_cast<uint32_t *>(&GFX_FIFO), DMA_FIFO | uint32_t(list.wordCount()));
+}
+
+// A copy into 3D memory: each bank it touches lent to the CPU, copied, given back.
+void writeThreeDMemory(BankUse use, int32_t offset, const uint8_t *data, int32_t bytes)
+{
+    while (bytes > 0)
+    {
+        const VramHome home = vramHome(recipe, use, offset);
+        DL_ASSERT(home.bank >= 0, "3D %s: no bank holds byte %d with this VRAM recipe",
+                  use == BankUse::Textures ? "texture memory" : "texture palettes", int(offset));
+        const int32_t n = std::min(bytes, int32_t(home.bytesLeft));
+        volatile uint16_t *bank = lendBank(home.bank);
+        copyToVram(data, const_cast<uint16_t *>(bank) + home.byteOffset / 2, uint32_t(n));
+        returnBank(home.bank);
+        offset += n;
+        data += n;
+        bytes -= n;
+    }
+}
+
 } // namespace
 
 // A screen's layers as `plan` says (platform/screen_plan.h): each BG set up for its role at
@@ -455,14 +525,21 @@ void setScreenPlan(Engine screen, const ScreenPlan &plan)
     auto init = [main](int bg, BgType type, BgSize size, int mapBase, int tileBase) {
         return main ? bgInit(bg, type, size, mapBase, tileBase) : bgInitSub(bg, type, size, mapBase, tileBase);
     };
-    // BG0 (debug text) and BG1 (labels): 4bpp text layers, maps 256x256 pixels. A 3D BG0 stays
-    // hidden until the 3D engine draws (3D-4).
+    // BG0 (debug text) and BG1 (labels): 4bpp text layers, maps 256x256 pixels. A 3D BG0 (the
+    // main engine's only) shows the 3D picture, behind all 2D (THREE_D_PRIORITY).
+    const bool threeD = main && plan.roles[0] == LayerRole::ThreeD;
     for (int layer = 0; layer < BG_LAYERS; layer++)
     {
         const bool on = plan.roles[layer] != LayerRole::Off && plan.roles[layer] != LayerRole::ThreeD;
         const int mapBase = on ? layout.mapBase[layer] : 2 + layer, tileBase = on ? layout.tileBase[layer] : layer;
         bgIds[s][layer] = init(layer, BgType_Text4bpp, BgSize_T_256x256, mapBase, tileBase);
         bgSetPriority(bgIds[s][layer], BG_PRIORITY[layer]);
+        if (layer == 0 && threeD)
+        {
+            bgSetPriority(bgIds[s][0], THREE_D_PRIORITY);
+            bgShow(bgIds[s][0]);
+            continue;
+        }
         if (!on)
         {
             bgHide(bgIds[s][layer]);
@@ -501,6 +578,8 @@ void setScreenPlan(Engine screen, const ScreenPlan &plan)
             clearVram(bgGetGfxPtr(imageIds[s][layer]), BITMAP_BLOCKS * 16 * 1024);
         bgShow(imageIds[s][layer]);
     }
+    if (main)
+        setThreeD(threeD);
     // The pool, empty but for tile 0 (the blank tile of empty cells).
     imageVram[s] = BlockAllocator<IMAGE_TILES>{};
     if (layout.poolTiles > 0)
@@ -758,6 +837,7 @@ void writeEcho(int echo)
         volatile uint16_t *captured = reinterpret_cast<volatile uint16_t *>(bankCpuAddress(loan.captureBank));
         volatile uint16_t *standIn = reinterpret_cast<volatile uint16_t *>(bankCpuAddress(loan.standInBank));
         const BankSetting sprites{BankUse::MainSprites, 0};
+        waitForGeometryDma(); // the copies below take channel 3
         if (echoOn)
         {
             const bool fits = spriteVram[0].setLimit(half);
@@ -866,6 +946,12 @@ void present(const DisplayState &state)
         prepareLines(set, screen, state[screen]);
     publishedSet = set;
 
+    // The 3D command list, sent while the CPU waits for VBlank; the swap at VBlank shows its
+    // picture with the 2D state copied below.
+    const ThreeDState &threeD = state.threeD;
+    if (threeDOn && threeD.geometry && threeD.geometry->finished())
+        sendGeometry(*threeD.geometry);
+
     // 3. Wait for VBlank (its interrupt has armed the line DMAs), then copy to the hardware
     // while nothing is being drawn: first the registers, then the copies (OAM, palettes,
     // tiles), which may take most of VBlank.
@@ -878,6 +964,12 @@ void present(const DisplayState &state)
             lcdMainOnBottom();
         else
             lcdMainOnTop();
+    }
+    if (threeDOn) // the rendering engine's registers, for the picture swapped in at this VBlank
+    {
+        GFX_CONTROL = threeD.control;
+        GFX_CLEAR_COLOR = threeD.clearColor;
+        GFX_CLEAR_DEPTH = threeD.clearDepth;
     }
     bgUpdate(); // the text layers' scroll; then line 0's registers over it (below)
     for (Engine screen : {Engine::Main, Engine::Sub})
@@ -918,6 +1010,18 @@ void present(const DisplayState &state)
             if (changed[s][layer] && holdsText(s, layer)) // the visible 24 rows of the map
                 copyToVram(&shownMaps[s][layer], bgGetMapPtr(bgIds[s][layer]), sizeof(BgMap));
     }
+    // The 3D list sent (normally long since): the next frame builds its own in the same words.
+    waitForGeometryDma();
+}
+
+void writeTextureMemory(int32_t offset, const void *data, int32_t bytes)
+{
+    writeThreeDMemory(BankUse::Textures, offset, static_cast<const uint8_t *>(data), bytes);
+}
+
+void writeTexturePalette(int32_t offset, const uint16_t *colors, int count)
+{
+    writeThreeDMemory(BankUse::TexturePalettes, offset, reinterpret_cast<const uint8_t *>(colors), count * 2);
 }
 
 } // namespace platform

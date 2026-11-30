@@ -166,6 +166,24 @@ void DisplayEmulator::setRecipe(const VramRecipe &recipe)
     }
 }
 
+void DisplayEmulator::writeTextureMemory(int32_t offset, const void *data, int32_t bytes)
+{
+    constexpr int32_t SLOT = 128 * 1024;
+    for (int32_t at = offset; at < offset + bytes; at += SLOT - at % SLOT)
+        if (at < 0 || at >= 4 * SLOT || !((vram_.textureSlots >> (at / SLOT)) & 1))
+            DL_PANIC("3D texture memory: no bank holds byte %d (the VRAM recipe maps slots 0x%x)", int(at),
+                     unsigned(vram_.textureSlots));
+    std::memcpy(textureMemory_.data() + offset, data, size_t(bytes));
+}
+
+void DisplayEmulator::writeTexturePalette(int32_t offset, const uint16_t *colors, int count)
+{
+    if (offset < 0 || offset + count * 2 > vram_.texturePaletteBytes)
+        DL_PANIC("3D texture palettes: bytes %d..%d are past the %d the VRAM recipe maps", int(offset),
+                 int(offset + count * 2 - 1), vram_.texturePaletteBytes);
+    std::memcpy(texturePalettes_.data() + offset / 2, colors, size_t(count) * 2);
+}
+
 void DisplayEmulator::updateEcho(int echo)
 {
     if ((echo > 0) == echoOn_)

@@ -149,6 +149,18 @@ void writeImageTiles(Engine screen, int at, const uint8_t *tiles, int count)
     for (int i = 0; i < count * 64; i++) // kept for tests that look at the pixels
         c.imageTileBytes[size_t(at) * 64 + size_t(i)] = tiles[i];
 }
+void writeTextureMemory(int32_t offset, const void *data, int32_t bytes)
+{
+    for (int32_t i = 0; i < bytes; i++)
+        host_platform::counters().textureBytes[offset + i] = static_cast<const uint8_t *>(data)[i];
+}
+
+void writeTexturePalette(int32_t offset, const uint16_t *colors, int count)
+{
+    for (int i = 0; i < count; i++)
+        host_platform::counters().texturePalette[offset + 2 * i] = colors[i];
+}
+
 void setBgExtPalette(Engine e, int palette, int first, const uint16_t *colors, int count)
 {
     for (int i = 0; i < count && first + i < 256; i++)

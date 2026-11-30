@@ -49,6 +49,8 @@ int uploadImageTiles(Engine, const uint8_t *, int) { return 1; }
 void freeImageTiles(Engine, int) {}
 void writeImageTiles(Engine, int, const uint8_t *, int) {}
 void setBgExtPalette(Engine, int, int, const uint16_t *, int) {}
+void writeTextureMemory(int32_t, const void *, int32_t) {}
+void writeTexturePalette(int32_t, const uint16_t *, int) {}
 void initAudio(const uint8_t *, uint32_t) {}
 int playEffect(int, int, int, bool) { return 0; }
 void stopEffect(int) {}

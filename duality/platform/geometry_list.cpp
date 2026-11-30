@@ -1,0 +1,117 @@
+#include "duality/platform/geometry_list.h"
+
+#include "duality/core/assert.h"
+
+void GeometryList::clear()
+{
+    count_ = 0;
+    header_ = -1;
+    slot_ = 4;
+    lastHasParameters_ = true;
+    finished_ = false;
+    inPrimitive_ = false;
+    primitiveVertices_ = 0;
+    polygons_ = vertices_ = commands_ = 0;
+}
+
+void GeometryList::push(uint32_t word)
+{
+    DL_ASSERT(count_ < capacity_,
+              "3D command list full: %d words (%d polygons, %d vertices so far); raise DL_GEOMETRY_WORDS in the "
+              "game's Makefile",
+              capacity_, polygons(), vertices_);
+    words_[count_++] = word;
+}
+
+void GeometryList::add(GxCommand command, const uint32_t *parameters)
+{
+    DL_ASSERT(!finished_, "3D command list: a command after finish() (SWAP_BUFFERS ends the frame's list)");
+    const int n = gxParameterCount(command);
+    DL_ASSERT(n >= 0 && command != GxCommand::Nop, "3D command list: 0x%02x is not a geometry command", unsigned(command));
+    if (command == GxCommand::Begin)
+        closePrimitive();
+    else if (command == GxCommand::End)
+    {
+        closePrimitive();
+        inPrimitive_ = false;
+    }
+    else if (isGxVertex(command))
+    {
+        DL_ASSERT(inPrimitive_, "3D command list: a vertex outside Begin .. End");
+        primitiveVertices_++;
+        vertices_++;
+    }
+
+    if (slot_ == 4) // a new group: its command word first
+    {
+        if (!lastHasParameters_)
+            push(0); // the last group ended on a command without parameters: its dummy parameter
+        header_ = count_;
+        push(0);
+        slot_ = 0;
+    }
+    words_[header_] |= uint32_t(command) << (8 * slot_);
+    slot_++;
+    for (int i = 0; i < n; i++)
+        push(parameters[i]);
+    lastHasParameters_ = n > 0;
+    commands_++;
+}
+
+void GeometryList::addMatrix(GxCommand command, const int32_t *words)
+{
+    uint32_t parameters[16];
+    const int n = gxParameterCount(command);
+    for (int i = 0; i < n; i++)
+        parameters[i] = uint32_t(words[i]);
+    add(command, parameters);
+}
+
+void GeometryList::matrixScale(const Vector3 &s)
+{
+    const uint32_t p[3] = {uint32_t(s.x.raw()), uint32_t(s.y.raw()), uint32_t(s.z.raw())};
+    add(GxCommand::MatrixScale, p);
+}
+
+void GeometryList::matrixTranslate(const Vector3 &t)
+{
+    const uint32_t p[3] = {uint32_t(t.x.raw()), uint32_t(t.y.raw()), uint32_t(t.z.raw())};
+    add(GxCommand::MatrixTranslate, p);
+}
+
+void GeometryList::begin(GxPrimitive primitive)
+{
+    add1(GxCommand::Begin, uint32_t(primitive));
+    inPrimitive_ = true;
+    primitive_ = primitive;
+    primitiveVertices_ = 0;
+}
+
+void GeometryList::vertex(const Vector3 &v)
+{
+    DL_ASSERT(gxVertex16Fits(v.x.raw()) && gxVertex16Fits(v.y.raw()) && gxVertex16Fits(v.z.raw()),
+              "3D vertex (%d, %d, %d)/4096 outside -8 .. 8: scale the model down and its matrix up", int(v.x.raw()),
+              int(v.y.raw()), int(v.z.raw()));
+    const uint32_t p[2] = {gxVertex16XY(v.x.raw(), v.y.raw()), gxVertex16Z(v.z.raw())};
+    add(GxCommand::Vertex16, p);
+}
+
+void GeometryList::closePrimitive()
+{
+    if (!inPrimitive_)
+        return;
+    DL_ASSERT(gxPrimitiveComplete(primitive_, primitiveVertices_),
+              "3D command list: %d vertices don't close a primitive of type %d (triangles take 3 each, quads 4, "
+              "strips 3+ / 4+ even); the 3D hardware would lock up",
+              primitiveVertices_, int(primitive_));
+    polygons_ += gxPolygons(primitive_, primitiveVertices_);
+    primitiveVertices_ = 0;
+}
+
+void GeometryList::finish(const GxSwap &swap)
+{
+    closePrimitive();
+    inPrimitive_ = false;
+    add1(GxCommand::SwapBuffers, gxSwap(swap));
+    finished_ = true;
+}

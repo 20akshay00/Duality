@@ -153,6 +153,9 @@ constexpr int BG_TILE_BYTES = 32;         // 8x8 pixels at 4 bits
 // OAM index, whatever their priorities, so the renderer keeps sprites in front
 // (lower priority numbers) at lower indices.
 constexpr int BG_PRIORITY[BG_LAYERS] = {0, 0};
+// The 3D picture (the main engine's BG0 with the 3D role): behind all 2D, sprites included
+// (until 3D-8 gives 3D a place by z).
+constexpr int THREE_D_PRIORITY = 3;
 
 constexpr uint16_t bgEntry(int tile, int palette, bool flipX = false, bool flipY = false)
 {
@@ -486,12 +489,30 @@ inline LineState lineRegisters(const ScreenState &s, int y)
     return l;
 }
 
+// The 3D engine this frame (docs/3d.html, section 4): the command list and the registers the
+// rendering engine reads for the whole picture. Only the main engine shows 3D (its BG0, when its
+// screen plan gives BG0 the 3D role); without that role the list is ignored.
+//   geometry     the frame's commands, finished (SWAP_BUFFERS last); nullptr: no 3D this frame
+//   control      DISP3DCNT: gx_control bits (texture mapping, alpha blending, fog, ...)
+//   clearColor   CLEAR_COLOR (gxClearColor): what shows where no polygon is, and how opaque
+//   clearDepth   CLEAR_DEPTH: the rear plane's depth
+// The list's picture shows from the next VBlank on, with the 2D state presented with it.
+class GeometryList;
+struct ThreeDState
+{
+    const GeometryList *geometry = nullptr;
+    uint16_t control = 0x0009;     // gx_control::DEFAULT: textures, alpha blending
+    uint32_t clearColor = 0;       // black, transparent: the 2D layers behind show through
+    uint16_t clearDepth = 0x7FFF;  // GX_CLEAR_DEPTH_FAR
+};
+
 struct DisplayState
 {
     // Per 2D engine: [Top] is the main engine, [Bottom] the sub engine, which drive the
     // top and the bottom screen unless mainOnBottom swaps them (scene_stage.h).
     ScreenState screens[ENGINE_COUNT];
     bool mainOnBottom = false; // the main engine drives the bottom screen
+    ThreeDState threeD;        // the main engine's 3D
     ScreenState &operator[](Engine s) { return screens[int(s)]; }
     const ScreenState &operator[](Engine s) const { return screens[int(s)]; }
 };

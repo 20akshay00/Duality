@@ -76,6 +76,14 @@ public:
     void setBgExtPalette(Engine engine, int palette, int first, const uint16_t *colors, int count);
     int imageTilesUsed(Engine engine) const; // including the blank tile 0
 
+    // --- 3D memory (drawn from in 3D-6) ------------------------------------------------
+    // As platform::writeTextureMemory / writeTexturePalette: panics, as the DS does, where the
+    // recipe maps nothing.
+    void writeTextureMemory(int32_t offset, const void *data, int32_t bytes);
+    void writeTexturePalette(int32_t offset, const uint16_t *colors, int count);
+    const std::vector<uint8_t> &textureMemory() const { return textureMemory_; }        // 512 KB
+    const std::vector<uint16_t> &texturePalettes() const { return texturePalettes_; }   // 96 KB
+
     // --- Drawing -------------------------------------------------------------------
     // One image per screen, WIDTH * HEIGHT pixels, 0xAARRGGBB.
     void render(const DisplayState &state, uint32_t *top, uint32_t *bottom) const;
@@ -164,4 +172,6 @@ private:
     // master brightness (capture takes the picture before it).
     mutable std::vector<uint16_t> echoPicture_ = std::vector<uint16_t>(WIDTH * HEIGHT, 0);
     bool echoOn_ = false;
+    std::vector<uint8_t> textureMemory_ = std::vector<uint8_t>(512 * 1024);
+    std::vector<uint16_t> texturePalettes_ = std::vector<uint16_t>(96 * 1024 / 2);
 };

@@ -483,6 +483,16 @@ void setBgExtPalette(Engine screen, int palette, int first, const uint16_t *colo
     host().engine.setBgExtPalette(screen, palette, first, colors, count);
 }
 
+void writeTextureMemory(int32_t offset, const void *data, int32_t bytes)
+{
+    host().engine.writeTextureMemory(offset, data, bytes);
+}
+
+void writeTexturePalette(int32_t offset, const uint16_t *colors, int count)
+{
+    host().engine.writeTexturePalette(offset, colors, count);
+}
+
 uint32_t ticks() { return uint32_t(SDL_GetTicksNS()); } // nanoseconds, low 32 bits
 
 uint32_t ticksToMicros(uint32_t t) { return t / 1000u; }

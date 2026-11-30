@@ -2384,8 +2384,8 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   without sprite extended palettes panic with the reason. Known limits: a recipe change from a scene load re-lays out
   the other screen too, uncovered unless its own transition covers it; the recipe can't change while the echo is on.
 - **The echo** needs an A-D bank in LCDC, which no 3D recipe has spare: off whenever 3D is on; 3D motion blur returns
-  as a capture trick (3D-16). **DMA channels** are all taken today (0, 1 line tables, 2 backdrop, 3 copies): 3D-4
-  picks the geometry FIFO's (channel 3 between VBlank copies is the likely one); R7 takes the sub line table's.
+  as a capture trick (3D-16). **DMA channels** were all taken (0, 1 line tables, 2 backdrop, 3 copies): 3D-4 shares
+  channel 3 between the copies and the geometry FIFO (below); R7 takes the sub line table's.
 - **Built (3D-2, 2026-11-29): the 3D maths** in `core/math/`, all `fx12`, `constexpr`, Godot's names (camelCase):
   `Vector3` (named directions `UP`, `FORWARD` = -z, ...), `Vector4`, `EulerAngles` (ints, binary radians, order YXZ),
   `Basis` (stored as columns x, y, z), `Quaternion`, `Transform3D`, `Projection` (columns of `Vector4`; perspective
@@ -2419,6 +2419,28 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   `decodeTexture3D` reads every format the hardware's way (tests; editor previews of 3D-only images). The asset
   report adds the 3D format, size, palette and VRAM, with warnings (slot 1 needed, colours reduced, padding).
   `Rgba`/`ArtImage` moved to `duality/tools/art_image.h` (shared by both converters).
+- **Built (3D-4, 2026-11-30): the command list on the DS** (docs/3d.html, section 5c). `platform/gx_command.h`: the
+  geometry commands (`GxCommand`, GBATEK's codes), `gxParameterCount`, and constexpr encodings (VTX_16, normal,
+  texcoord, viewport, `GxPolygonAttributes`, `GxTextureImage`, PLTT_BASE, `GxSwap`, `gx_control` = DISP3DCNT,
+  CLEAR_COLOR). `platform/geometry_list.h`: `GeometryList`, packed four codes to a word; a group ending on a command
+  without parameters gets one zero word (GBATEK: "top-most packed command MUST have parameters"); counts vertices and
+  polygons as submitted (an upper bound: the hardware's own counts follow culling and clipping, 3D-5); panics on an
+  unclosed primitive (a swap with one locks the hardware up), a vertex outside +-8, a full list, a command after the
+  swap. **Memory: its own buffer, not frame memory** (owner, 2026-11-30: frame memory is reset at every pass and
+  shared by both trees): `DL_GEOMETRY_WORDS` (8192 words, 32 KB) in `SceneStage`; `process()` empties it,
+  `render()` ends it with SWAP_BUFFERS and hands it to `DisplayState::threeD` (with DISP3DCNT, CLEAR_COLOR,
+  CLEAR_DEPTH). Raw access: `SceneTree::geometry()`, the main engine's tree only (nullptr elsewhere and in the
+  editor's preview). **DMA: channel 3, shared** (owner): `present()` starts the list's DMA (geometry-FIFO mode)
+  before it waits for VBlank, so the swap at that VBlank shows the 3D with the 2D presented beside it; it waits for
+  the DMA before returning, and every other channel-3 user (`copyToVram`, the echo) waits first. The DS powers the 3D
+  engine and sets DISPCNT's 3D bit while the main plan gives BG0 the 3D role (`setThreeD`), BG0 at priority 3
+  (`THREE_D_PRIORITY`, behind all 2D; owner, until 3D-8). **Textures**: `render/textures_3d.h` holds the one
+  `TextureMemory` (re-set when `screen_plan::recipeGeneration()` moves) and `upload()`s a `Texture3DData` through
+  `platform::writeTextureMemory` / `writeTexturePalette` (the DS lends each bank to the CPU, finding it with
+  `vramHome`); an `UploadedTexture3D` from before a recipe change is stale (`current()`), its holder uploads again.
+  The PC keeps texture memory in `DisplayEmulator` for 3D-6. Monitor: 3D polygons, vertices and list bytes (the
+  Overview's "3D" table once a scene draws 3D). `examples/cube`: a spinning cube by raw commands, a code-made
+  checker texture. Not yet: the PC draws no 3D (3D-5, 3D-6); the DS's own RAM_COUNT isn't read.
 
 ## Rules that keep a 3DS port possible
 

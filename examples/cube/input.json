@@ -1,0 +1,11 @@
+// The cube's input actions (core/input/input.h).
+{
+  "turn_left": ["Left"],
+  "turn_right": ["Right"],
+  "turn_up": ["Up"],
+  "turn_down": ["Down"],
+  "texture": ["A"],
+  "back_faces": ["B"],
+  "wireframe": ["X"],
+  "pause_spin": ["Y"]
+}

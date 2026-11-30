@@ -1,0 +1,174 @@
+// The geometry engine's commands (platform/gx_command.h) and the frame's command list
+// (platform/geometry_list.h): packing four commands to a word, the dummy parameter after a group
+// ending on a command without parameters, the counters, and the checks that keep a list from
+// locking the 3D hardware up.
+
+#include "duality/core/math/transform3d.h"
+#include "duality/platform/geometry_list.h"
+#include "duality/platform/gx_command.h"
+#include "duality/platform/vram_recipe.h"
+#include "tests/check.h"
+
+namespace {
+constexpr int KB = 1024;
+
+// GBATEK's examples, worked by hand.
+static_assert(gxParameterCount(GxCommand::MatrixLoad4x3) == 12 && gxParameterCount(GxCommand::Shininess) == 32);
+static_assert(gxParameterCount(GxCommand::End) == 0 && gxParameterCount(GxCommand::Vertex16) == 2);
+static_assert(gxParameterCount(GxCommand(0x42)) == -1);
+static_assert(gxVertex16XY(4096, -4096) == 0xF0001000u && gxVertex16Z(-1) == 0xFFFFu);
+static_assert(gxNormal(4096, 0, -4096) == (511u | 0u << 10 | 0x200u << 20)); // 1.0 is one step short
+static_assert(gxViewport(0, 0, 255, 191) == 0xBFFF0000u);
+static_assert(gxSwap({true, true}) == 3 && gxSwap({}) == 0);
+static_assert(gxClearColor(0x7FFF, 31, 63, true) == 0x3F1FFFFFu);
+static_assert(gxPolygonAttributes({}) == (1u << 7 | 1u << 13 | 31u << 16)); // front faces, solid
+static_assert(gxSideCode(8) == 0 && gxSideCode(128) == 4 && gxSideCode(1024) == 7);
+static_assert(gxPaletteBase(64, 2) == 8 && gxPaletteBase(64, 3) == 4); // Palette4 counts 8-byte steps
+static_assert(gxPolygons(GxPrimitive::TriangleStrip, 5) == 3 && gxPolygons(GxPrimitive::QuadStrip, 6) == 2);
+static_assert(gxPrimitiveComplete(GxPrimitive::Quads, 8) && !gxPrimitiveComplete(GxPrimitive::Quads, 6));
+static_assert(!gxPrimitiveComplete(GxPrimitive::QuadStrip, 5) && gxPrimitiveComplete(GxPrimitive::TriangleStrip, 0));
+} // namespace
+
+TEST(gx_texture_image_parameter)
+{
+    GxTextureImage t;
+    t.offset = 0x20000 + 64; // slot 1, 64 bytes in
+    t.width = 64;
+    t.height = 16;
+    t.format = 3; // Palette16
+    t.colour0Transparent = true;
+    const uint32_t p = gxTextureImage(t);
+    CHECK((p & 0xFFFF) == (0x20000 + 64) / 8);
+    CHECK(((p >> 16) & 3) == 3);  // repeat both
+    CHECK(((p >> 20) & 7) == 3);  // 64 = 8 << 3
+    CHECK(((p >> 23) & 7) == 1);  // 16
+    CHECK(((p >> 26) & 7) == 3);
+    CHECK(((p >> 29) & 1) == 1);
+}
+
+TEST(geometry_list_packs_four_commands_to_a_word)
+{
+    uint32_t words[64];
+    GeometryList list(words, 64);
+    list.begin(GxPrimitive::Triangles);
+    list.color(0x001F);
+    list.vertex({fx12(1), fx12(0), fx12(0)});
+    list.vertex({fx12(0), fx12(1), fx12(0)});
+    // One group: Begin, Color, Vertex16, Vertex16; then their parameters in order.
+    CHECK(list.wordCount() == 1 + 1 + 1 + 2 + 2);
+    CHECK(words[0] == (0x40u | 0x20u << 8 | 0x23u << 16 | 0x23u << 24));
+    CHECK(words[1] == 0);           // Triangles
+    CHECK(words[2] == 0x001F);      // red
+    CHECK(words[3] == 0x00001000u); // x = 1, y = 0
+    CHECK(words[4] == 0);           // z
+    CHECK(words[5] == 0x10000000u); // x = 0, y = 1
+    list.vertex({fx12(0), fx12(0), fx12(1)});
+    CHECK(words[7] == 0x23u); // a new group, its command word after the last parameters
+    CHECK(list.vertices() == 3 && list.polygons() == 1 && list.commands() == 5);
+}
+
+TEST(geometry_list_adds_a_dummy_after_a_group_ending_without_parameters)
+{
+    uint32_t words[64];
+    GeometryList list(words, 64);
+    list.matrixMode(GxMatrixMode::Projection);
+    list.matrixIdentity(); // no parameters: the group's last command, so far
+    list.matrixMode(GxMatrixMode::PositionVector);
+    list.matrixPush();
+    // Mode, Identity, Mode, Push: the group ends on Push (no parameters).
+    CHECK(words[0] == (0x10u | 0x15u << 8 | 0x10u << 16 | 0x11u << 24));
+    CHECK(list.wordCount() == 3); // command word, Mode's 0, Mode's 2
+    list.matrixIdentity();        // the next group: the dummy first
+    CHECK(list.wordCount() == 5);
+    CHECK(words[3] == 0);       // Push's dummy parameter
+    CHECK(words[4] == 0x15u);   // the next command word
+    list.finish({});            // SwapBuffers in the same group: it has a parameter
+    CHECK(words[4] == (0x15u | 0x50u << 8));
+    CHECK(list.wordCount() == 6 && words[5] == 0);
+    CHECK(list.finished());
+
+    // A group of four commands ending on one with parameters needs no dummy.
+    list.clear();
+    list.matrixIdentity();
+    list.matrixIdentity();
+    list.matrixIdentity();
+    list.matrixMode(GxMatrixMode::Position);
+    list.matrixIdentity();
+    CHECK(list.wordCount() == 3 && words[2] == 0x15u);
+}
+
+TEST(geometry_list_counts_polygons_and_matrices)
+{
+    uint32_t words[256];
+    GeometryList list(words, 256);
+    const Transform3D t;
+    list.matrixLoad(t.toGx());
+    CHECK(list.wordCount() == 1 + 12);
+    CHECK(words[1] == 4096 && words[5] == 4096 && words[9] == 4096); // the identity basis
+    list.begin(GxPrimitive::QuadStrip);
+    for (int i = 0; i < 6; i++)
+        list.vertex({fx12(i), fx12(0), fx12(0)});
+    CHECK(list.polygons() == 2);
+    list.end();
+    list.begin(GxPrimitive::Triangles);
+    for (int i = 0; i < 3; i++)
+        list.vertex({fx12(0), fx12(i), fx12(0)});
+    CHECK(list.polygons() == 3 && list.vertices() == 9);
+    list.finish({false, true});
+    CHECK(words[list.wordCount() - 1] == 2); // W-buffer
+    list.clear();
+    CHECK(list.empty() && list.polygons() == 0 && list.vertices() == 0 && !list.finished());
+}
+
+TEST(geometry_list_refuses_what_would_lock_the_hardware)
+{
+    uint32_t words[64];
+    GeometryList list(words, 64);
+    CHECK_PANICS(list.vertex({})); // outside Begin .. End
+    list.begin(GxPrimitive::Triangles);
+    list.vertex({});
+    list.vertex({});
+    CHECK_PANICS(list.finish({})); // two vertices of a triangle
+    list.clear();
+    list.begin(GxPrimitive::Quads);
+    for (int i = 0; i < 3; i++)
+        list.vertex({});
+    CHECK_PANICS(list.begin(GxPrimitive::Triangles));
+    list.clear();
+    CHECK_PANICS(list.vertex({fx12(9), fx12(0), fx12(0)})); // (outside Begin, and) past 8
+    list.begin(GxPrimitive::Triangles);
+    CHECK_PANICS(list.vertex({fx12(9), fx12(0), fx12(0)}));
+    list.clear();
+    list.finish({});
+    CHECK_PANICS(list.matrixIdentity()); // after SWAP_BUFFERS
+    CHECK_PANICS(list.add(GxCommand::Nop));
+}
+
+TEST(geometry_list_panics_when_full)
+{
+    uint32_t words[4];
+    GeometryList list(words, 4);
+    list.matrixMode(GxMatrixMode::Position); // 2 words
+    list.color(0);                           // 1
+    list.color(0);                           // 1
+    CHECK(list.wordCount() == 4);
+    CHECK_PANICS(list.color(0));
+}
+
+TEST(vram_home_finds_3d_memory_in_its_banks)
+{
+    // R1: texture slot 0 is bank A; palettes in G (16 KB).
+    const VramRecipe r1 = VramRecipe::threeD();
+    VramHome h = vramHome(r1, BankUse::Textures, 100);
+    CHECK(h.bank == 0 && h.byteOffset == 100 && h.bytesLeft == 128 * KB - 100);
+    CHECK(vramHome(r1, BankUse::Textures, 128 * KB).bank == -1); // slot 1: unmapped
+    h = vramHome(r1, BankUse::TexturePalettes, 16);
+    CHECK(h.bank == 6 && h.byteOffset == 16 && h.bytesLeft == 16 * KB - 16);
+    CHECK(vramHome(r1, BankUse::TexturePalettes, 16 * KB).bank == -1);
+    // R3: four slots, A..D in order; palettes in E (64 KB).
+    const VramRecipe r3 = VramRecipe::allVram3D();
+    h = vramHome(r3, BankUse::Textures, 3 * 128 * KB + 8);
+    CHECK(h.bank == 3 && h.byteOffset == 8);
+    CHECK(vramHome(r3, BankUse::TexturePalettes, 60 * KB).bank == 4);
+    CHECK(vramHome(VramRecipe::twoD(), BankUse::Textures, 0).bank == -1);
+}

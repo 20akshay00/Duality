@@ -347,6 +347,19 @@ ExtPaletteHome extPaletteHome(const VramRecipe &r, BankUse use, int slot)
     return {};
 }
 
+VramHome vramHome(const VramRecipe &r, BankUse use, int32_t offset)
+{
+    for (int b = 0; b < VRAM_BANK_COUNT; b++)
+    {
+        if (r.banks[b].use != use)
+            continue;
+        const Placement p = placementOf(b, r.banks[b]);
+        if (offset >= p.start && offset < p.start + p.length)
+            return {b, offset - p.start, p.start + p.length - offset};
+    }
+    return {};
+}
+
 uint8_t bankControl(int bank, const BankSetting &s)
 {
     if (s.use == BankUse::Off)

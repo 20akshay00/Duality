@@ -61,8 +61,11 @@ enum class Counter : uint8_t
     TweenSteps,                          // their steps, of DL_TWEEN_STEPS
     Effects,                             // sound effects playing, of 16 channels
     StreamGaps,                          // times streamed music ran dry since it started
+    Polygons3D,                          // polygons in the frame's 3D list, of 2048 (as submitted)
+    Vertices3D,                          // vertices in it, of 6144 (as submitted)
+    GeometryWords,                       // words of the 3D command list, of DL_GEOMETRY_WORDS
 };
-constexpr int COUNTER_COUNT = int(Counter::StreamGaps) + 1;
+constexpr int COUNTER_COUNT = int(Counter::GeometryWords) + 1;
 
 struct CounterInfo
 {

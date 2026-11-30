@@ -29,6 +29,8 @@ struct Counters
     int planChanges[2] = {0, 0};
     VramRecipe recipe = VramRecipe::twoD(); // as set (setVramRecipe)
     int recipeChanges = 0;
+    std::map<int32_t, uint8_t> textureBytes;    // writeTextureMemory: byte offset -> value
+    std::map<int32_t, uint16_t> texturePalette; // writeTexturePalette: byte offset -> colour
     int spriteWrites = 0;                 // writeSpriteBlocks calls
     std::vector<uint8_t> lastSpriteWrite; // what the last one wrote
     // Palette memory as written: [screen] normal sprite palette, extended sprite and

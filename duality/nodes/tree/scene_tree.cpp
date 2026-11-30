@@ -29,6 +29,11 @@ SceneTree::SceneTree(BumpAllocator &sceneMemory, BumpAllocator &frameMemory, Eng
 {
 }
 
+GeometryList *SceneTree::geometry()
+{
+    return stage_ && engine_ == Engine::Main ? &stage_->geometry() : nullptr;
+}
+
 void SceneTree::setRoot(Node &root)
 {
     DL_ASSERT(root.parent() == nullptr, "SceneTree::setRoot: the root can't have a parent");

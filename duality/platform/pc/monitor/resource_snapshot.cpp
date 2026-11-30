@@ -109,6 +109,14 @@ CounterInfo COUNTER_INFO[COUNTER_COUNT] = {
     {"Music stream gaps", 0, "", true,
      "Times a streamed recording ran out and paused since it started: a frame (a scene load) took longer "
      "than the stream's buffer lasts, about a second (docs/streaming.html)."},
+    {"3D polygons", GX_MAX_POLYGONS, "", false,
+     "Polygons sent to the 3D hardware this frame; it holds 2048 a frame and drops the rest. Counted as sent, "
+     "before back faces and polygons off screen are left out, so the hardware's own count may be lower."},
+    {"3D vertices", GX_MAX_VERTICES, "", false,
+     "Vertices sent to the 3D hardware this frame; it holds 6144 a frame. Counted as sent, before clipping."},
+    {"3D command list", DL_GEOMETRY_WORDS * 4, "B", false,
+     "The frame's 3D commands, built during process() and sent to the hardware at the end of the frame. Its "
+     "size is DL_GEOMETRY_WORDS (words of 4 bytes)."},
 };
 
 void set(ResourceSnapshot &out, Counter c, size_t value) { out.counters[int(c)] = int(value); }
@@ -251,6 +259,10 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
     PlayingEffect playing[EFFECT_CHANNELS];
     set(out, Counter::Effects, size_t(pc_audio::effectLog().playing(audio::frame(), playing, EFFECT_CHANNELS)));
     set(out, Counter::StreamGaps, music_stream::gaps());
+    const GeometryList &geometry = stage.geometry();
+    set(out, Counter::Polygons3D, size_t(geometry.polygons()));
+    set(out, Counter::Vertices3D, size_t(geometry.vertices()));
+    set(out, Counter::GeometryWords, size_t(geometry.wordCount()) * 4);
 }
 
 void collectDetails(const DisplayEmulator &display, const DisplayState &state, const OamOwners &owners,

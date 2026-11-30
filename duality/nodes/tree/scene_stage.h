@@ -49,6 +49,13 @@
 
 #include <optional>
 
+// Words of the frame's 3D command list (GeometryList); a game can override it
+// (-DDL_GEOMETRY_WORDS=...). 8192 words (32 KB) hold about 800 triangles with a
+// colour per vertex (about 10 words each).
+#ifndef DL_GEOMETRY_WORDS
+#define DL_GEOMETRY_WORDS 8192
+#endif
+
 class SceneStage
 {
 public:
@@ -131,6 +138,11 @@ public:
     // End of the frame: every requested scene change, then a move or swap.
     void applyChanges();
 
+    // The frame's 3D command list (SceneTree::geometry: the main engine's tree hands it out):
+    // emptied by process(), finished by render() and handed to the display.
+    GeometryList &geometry() { return geometry_; }
+    const GeometryList &geometry() const { return geometry_; }
+
     // A move's or swap's transition: running, and closing (both scenes' input muted).
     bool transitioning() const { return transition_.active(); }
     bool closing() const { return transition_.phase() == TransitionPlayer::Phase::Out; }
@@ -168,6 +180,10 @@ private:
     BumpAllocator frame_{"frame", frameBlock_, DL_FRAME_MEMORY};
     SceneTree trees_[ENGINE_COUNT] = {{sceneMain_, frame_, Engine::Main, *this},
                                       {sceneSub_, frame_, Engine::Sub, *this}};
+    // Its own memory, not frame memory: it must last from process() until present() (the DS's DMA
+    // reads it while the CPU waits for VBlank).
+    uint32_t geometryWords_[DL_GEOMETRY_WORDS];
+    GeometryList geometry_{geometryWords_, DL_GEOMETRY_WORDS};
 
     bool mainOnBottom_ = false;
     EngineSwap pendingSwap_;       // at the end of this frame

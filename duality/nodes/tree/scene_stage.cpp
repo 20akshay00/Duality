@@ -186,6 +186,7 @@ void SceneStage::updateGui(const ScreenLayout &base)
 
 void SceneStage::process()
 {
+    geometry_.clear(); // the 3D nodes and raw users add this frame's commands
     withInputOf([](SceneTree &t) { t.process(); });
 }
 
@@ -253,6 +254,9 @@ void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplaySta
         t.applyTransition(display, t.layoutFor(base)); // over the scenes' own effects
     transition_.apply(display, base);                 // a move's or swap's, over both
     renderer.composeLines(display);                   // last: windows and per-line registers
+    if (!geometry_.finished()) // (once a frame: render may run again without a process pass)
+        geometry_.finish(GxSwap{});
+    display.threeD.geometry = &geometry_; // drawn if the main engine's plan has a 3D layer
 }
 
 void SceneStage::applyChanges()

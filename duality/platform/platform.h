@@ -81,6 +81,14 @@ void freeImageTiles(Engine engine, int first);
 // both image layers. Takes effect at the next present() (copied during VBlank).
 void setBgExtPalette(Engine engine, int palette, int first, const uint16_t *colors, int count);
 
+// 3D texture memory (docs/3d.html, section 5b; render/textures_3d.h hands out the offsets):
+// `bytes` bytes (even) at byte `offset` of texture memory (the four slots' 512 KB address
+// space), or `count` colours at byte `offset` of texture palette memory. Copied at once, the
+// banks lent to the CPU for the copy, so the 3D picture may glitch for a frame: call while
+// loading. Panics where the VRAM recipe maps no bank.
+void writeTextureMemory(int32_t offset, const void *data, int32_t bytes);
+void writeTexturePalette(int32_t offset, const uint16_t *colors, int count);
+
 // Sound (Maxmod; docs/sound.html). `bank` is mmutil's soundbank for this platform
 // and must stay valid. IDs are the bank's: effects are sample IDs, music module IDs.
 void initAudio(const uint8_t *bank, uint32_t size);

@@ -96,6 +96,11 @@ void setBgExtPalette(Engine screen, int palette, int first, const uint16_t *colo
 {
     emu().setBgExtPalette(screen, palette, first, colors, count);
 }
+void writeTextureMemory(int32_t offset, const void *data, int32_t bytes) { emu().writeTextureMemory(offset, data, bytes); }
+void writeTexturePalette(int32_t offset, const uint16_t *colors, int count)
+{
+    emu().writeTexturePalette(offset, colors, count);
+}
 
 // No sound: the preview never plays any (SceneTree editor mode).
 void initAudio(const uint8_t *, uint32_t) {}

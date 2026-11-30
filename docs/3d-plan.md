@@ -15,6 +15,7 @@ new decisions here and in architecture.md, and waits for the owner's approval to
 | 3D-1 the console's VRAM plan | done 2026-11-29: platform/vram_recipe.h (R0-R3 + a game's own), `3D` role, scene format v6, main engine's scene decides, `SceneStage::setVramRecipe` |
 | 3D-2 fixed-point 3D maths | done 2026-11-29: core/math Vector3/4, EulerAngles, Basis, Quaternion, Transform3D, Projection, Plane, AABB, Frustum, GxMatrix (`toGx()`); inverse trig; docs/3d.html 3b |
 | 3D-3 textures for 3D | done 2026-11-29: render/texel_format.h, Texture3DData on TextureData, TextureMemory (core/memory/span_allocator.h; 4x4 tied pairs), texture_3d_converter (+ ptexconv vendored), import settings `use` / `format3d`, asset report; docs/3d.html 5b. Upload: 3D-4 |
+| 3D-4 geometry command lists | done 2026-11-30 (cube checked on melonDS by the owner): platform/gx_command.h, GeometryList (own buffer, `tree()->geometry()`), DMA channel 3 shared, `DisplayState::threeD`, 3D power + BG0 priority 3, render/textures_3d.h (upload), monitor counters, examples/cube; docs/3d.html 5c |
 | (all others) | not started |
 
 ## Decisions
@@ -101,6 +102,18 @@ Made in 3D-3 (2026-11-29, owner):
   (translucent) edges choose A5I3 / A3I5 automatically. An image is `"use": "2d"` until 3D-8 marks textures by use.
 - Rounding in `Fixed::operator*` itself (single products still truncate) is left for a separate change: it touches
   every 2D result by up to one step.
+
+Made in 3D-4 (2026-11-30, owner):
+- **DMA channel 3 is shared** by the copies into VRAM and the 3D list: the list is sent from just before VBlank (the
+  CPU idle), present() waits for it before returning, every copy waits for it first. (DSi mode could move it to NDMA.)
+- **The list has its own buffer** (`DL_GEOMETRY_WORDS`, 8192 words), in SceneStage, not frame memory (reset per pass,
+  shared by both trees).
+- **Counters as submitted** (before culling and clipping); exact ones from 3D-5's geometry engine.
+- **3D behind all 2D** (BG0 priority 3) until 3D-8.
+- (Made in the piece, for the owner to confirm:) the list is ended by the stage's render() with SWAP_BUFFERS (auto
+  sort, Z-buffer; no API to change them yet: 3D-9's environment); the clear colour is transparent black; an unclosed
+  primitive panics rather than reach the hardware; the textures' owner is `render/textures_3d.h` (books re-set by the
+  recipe generation); the cube's faces are counter-clockwise from outside (confirmed: the cube draws right).
 
 ## Research (2026-11-29)
 

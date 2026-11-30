@@ -94,6 +94,14 @@ button.on { border-color: var(--accent); color: var(--accent); font-weight: 600;
 .mtx td { padding: 2px 8px; border-bottom: 1px solid var(--line); text-align: right; }
 .mtx td.lab { color: var(--muted); text-align: left; font-family: system-ui, sans-serif; }
 .ax-x { color: var(--warn); } .ax-y { color: var(--ok); } .ax-z { color: var(--accent); } .ax-o { color: var(--muted); }
+/* the command packer (section 5c) */
+.packer-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.words { border-collapse: collapse; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; width: auto; }
+.words td { padding: 2px 8px; border-bottom: 1px solid var(--line); }
+.words td.ix { color: var(--muted); text-align: right; }
+.words tr.hdr td.w { color: var(--accent); font-weight: 600; }
+.words tr.dummy td.w { color: var(--warn); }
+.words td.what { font-family: system-ui, sans-serif; color: var(--muted); }
 
 /* demo renderer */
 .demo { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
@@ -114,13 +122,14 @@ button.on { border-color: var(--accent); color: var(--accent); font-weight: 600;
 <button class="theme" id="theme">Theme</button>
 <h1>The 3D hardware</h1>
 <p class="lead">What the DS's 3D engine does, its limits, the video memory it needs, and the <em>recipes</em>: whole-console
-bank assignments the screen plan will offer, each with what it costs 2D. Piece 3D-0 of <code>docs/3d-plan.md</code>
-(2026-11-29): a design page, no engine code yet. Facts from GBATEK; the dual-screen recipes from reading Nitro Engine
+bank assignments the screen plan offers, each with what it costs 2D. Written as piece 3D-0 of <code>docs/3d-plan.md</code>
+(2026-11-29) and kept up to date as the pieces are built (so far: the recipes, the maths, textures, and the command list
+with the first cube on the DS). Facts from GBATEK; the dual-screen recipes from reading Nitro Engine
 (ideas only, our own code to come).</p>
 <p class="lead">New to 3D? Read section 0 first. Every term with a <span class="term">dotted underline</span> shows its
 meaning on hover and links to the <a href="#glossary">glossary</a> at the end.</p>
 <nav class="toc"><a href="#basics">0. 3D rendering in brief</a><a href="#shape">1. The shape</a><a href="#pipe">2. The pipeline</a><a href="#limits">3. Limits and units</a><a href="#maths">3b. The maths types</a>
-<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#dual">6. Both screens by capture</a>
+<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#dual">6. Both screens by capture</a>
 <a href="#layers">7. Who owns what</a><a href="#pc">8. The PC renderer</a><a href="#open">9. For the owner to decide</a><a href="#glossary">Glossary</a></nav>
 
 <h2 id="basics">0. 3D rendering in brief</h2>
@@ -398,6 +407,75 @@ before slot 1, to leave room for indices.</p>
 </div>
 <p class="small">The slots are drawn in address order. Grey slots are not mapped by the recipe. "Textures already placed" adds
 that many 16 KB Palette256 textures first, placed by the same rule, so you can watch the search move.</p>
+<p><b>Upload (3D-4)</b>: <code>textures_3d::upload(data)</code> (<code>render/textures_3d.h</code>) asks the one
+<code>TextureMemory</code> for room, copies texels and palette into the banks (each lent to the CPU for the copy, so
+upload while loading), and returns the two parameters the commands take: <code>TEXIMAGE_PARAM</code> (where, size,
+format, repeat) and <code>PLTT_BASE</code>. A recipe change empties the books; an upload made before it says
+<code>current() == false</code> and its holder uploads again.</p>
+
+<h2 id="commands">5c. The command list (3D-4)</h2>
+<p>The geometry engine is driven by <b>commands</b>: set the matrix mode, load a matrix, begin a primitive, give a colour,
+a texture coordinate, a vertex ... Each is an 8-bit code followed by its parameter words. duality writes a frame's commands
+into one <code>GeometryList</code> (<code>platform/geometry_list.h</code>), the typed level over
+<code>platform/gx_command.h</code> (the codes, how many parameters each takes, and their encodings), and the DS sends the
+list to the hardware in one DMA transfer.</p>
+<pre><span class="c">// in a node's process(): the raw level beneath the 3D nodes (examples/cube)</span>
+if (GeometryList *gx = tree()->geometry())   <span class="c">// the main engine's tree only</span>
+{
+    gx->matrixMode(GxMatrixMode::Projection);
+    gx->matrixLoad(projection.toGx());
+    gx->matrixMode(GxMatrixMode::PositionVector);
+    gx->matrixLoad(model.toGx());
+    gx->begin(GxPrimitive::Quads);
+    gx->color(rgb15(31, 8, 8));
+    gx->vertex({-1, -1, 1}); ...
+}</pre>
+
+<h3>Packed: four commands to a word</h3>
+<p>The FIFO takes commands <b>packed</b>: one word holds up to four command codes (the first in the low byte), and the
+parameters of all four follow it, in order. <span class="term">GBATEK</span> adds one rule: the last command of a group must
+have parameters. When a group ends on one without (<code>End</code>, <code>MatrixPush</code>,
+<code>MatrixIdentity</code>), the list writes one zero word after it, which the hardware takes as that parameter. Press
+the buttons to build a list and watch the words.</p>
+<div class="packer-btns" id="packBtns"></div>
+<div class="maths-grid">
+<div><table class="words" id="packWords"></table></div>
+<div id="packInfo" class="small"></div>
+</div>
+
+<h3>A frame of 3D</h3>
+<div class="tbl-wrap"><table>
+<tr><th>When</th><th>What</th><th>Where</th></tr>
+<tr><td>Start of the frame (process)</td><td>The list is emptied (<code>SceneStage::process</code>)</td><td><code>nodes/tree/scene_stage.cpp</code></td></tr>
+<tr><td>process()</td><td>Nodes add commands (<code>tree()-&gt;geometry()</code>; the 3D nodes from 3D-7)</td><td>the game</td></tr>
+<tr><td>render</td><td>The list is ended with <code>SWAP_BUFFERS</code> and handed to the display (<code>DisplayState::threeD</code>)</td><td><code>SceneStage::render</code></td></tr>
+<tr><td>present(), before VBlank</td><td>DMA channel 3, in "geometry FIFO" mode, sends the list: 112 words each time the FIFO is less than half full. The CPU waits for VBlank meanwhile</td><td><code>platform/nds/platform.cpp</code></td></tr>
+<tr><td>VBlank</td><td>The swap: the rendering engine starts drawing the new polygons; the registers <code>DISP3DCNT</code>, <code>CLEAR_COLOR</code>, <code>CLEAR_DEPTH</code> are written with the 2D state</td><td>the hardware; <code>present()</code></td></tr>
+<tr><td>The next frame</td><td>The picture shows, with the 2D state presented with it</td><td></td></tr>
+</table></div>
+<p>A list sent after VBlank has begun (a slow frame) swaps one VBlank later: the 3D shows a frame late, never torn.</p>
+
+<h3>DMA channels</h3>
+<div class="tbl-wrap"><table>
+<tr><th>Channel</th><th>Use</th><th>When</th></tr>
+<tr><td>0, 1</td><td>The line tables (per-line registers), one per engine</td><td>every HBlank</td></tr>
+<tr><td>2</td><td>The backdrop colour per line</td><td>every HBlank, when a screen has one</td></tr>
+<tr><td>3</td><td>Copies into VRAM (libnds' <code>dmaCopy</code>, the echo) <b>and</b> the 3D command list</td><td>copies at once; the list from just before VBlank until it is sent</td></tr>
+</table></div>
+<p>The two users of channel 3 never meet: <code>present()</code> waits for the list before it returns, and every copy waits
+for it first (normally it finished long before). On the DSi the new DMA (NDMA) has four more channels; the 3D list could
+move there in DSi mode if channel 3 ever becomes a bottleneck.</p>
+
+<h3>Counters and safety</h3>
+<p>The list counts what it is given: <b>vertices</b>, and <b>polygons</b> from each <code>Begin</code>'s primitive type
+(triangles 3 vertices each, quads 4, strips 3 or 4 and then 1 or 2 per polygon). These are counted <em>as submitted</em>,
+before the hardware leaves out back faces and polygons off screen, so they are an upper bound on the 2048 polygons and 6144
+vertices a frame may hold; the exact counts come with the PC's geometry engine (3D-5). The PC host's resource monitor (F4)
+shows them, with the list's own size (<code>DL_GEOMETRY_WORDS</code>, 8192 words by default). A primitive left unclosed
+(five vertices of triangles) panics: GBATEK warns that swapping with one locks the 3D hardware until power-off. So does a
+vertex outside &plusmn;8 (4.12 can't hold it), a full list, and a command after the swap.</p>
+<p><b>Where 3D sits among the 2D layers</b>: BG0 priority 3, behind everything 2D, sprites included (until 3D-8 places it by
+z). The clear colour is transparent black by default, so the backdrop and any layer behind show through.</p>
 
 <h2 id="dual">6. Both screens by capture</h2>
 <p>The 3D engine draws one picture a frame, on the main engine's screen. For 3D on both screens, the console alternates:
@@ -422,8 +500,8 @@ so the 30 fps cadence is seen before the DS.</p>
 <tr><td>Nodes</td><td><code>Node3D</code>, <code>Camera3D</code>, <code>MeshInstance3D</code>, lights, materials; 3D look on <code>ScreenEnvironment</code>; 2D drawn through 3D (automatic, <code>drawAs</code> to override)</td><td>3D-7, 8, 9</td></tr>
 <tr><td>Plan</td><td>The screen plan: BG0's role <code>3D</code> and the recipe (<code>platform/vram_recipe.h</code>, applied by <code>render/screen_plan_change.h</code>); the bank assignment derived from it; a game may set its own</td><td>3D-1 (done)</td></tr>
 <tr><td>Resources</td><td>Meshes (packed display lists from glTF), 3D textures and palettes in the banks the recipe gave</td><td>3D-3, 11</td></tr>
-<tr><td>Raw</td><td><code>GeometryList</code> (packed commands built in frame memory) and a <code>Gx</code> level for hand-written commands; <code>DisplayState</code> gains the 3D registers</td><td>3D-4</td></tr>
-<tr><td>Platform</td><td>DS: DMA into the geometry FIFO, swap buffers. PC: the same list into our own geometry and rendering engine</td><td>3D-4, 5, 6, 10</td></tr>
+<tr><td>Raw</td><td><code>GeometryList</code> (<code>platform/geometry_list.h</code>: packed commands in the stage's own buffer, <code>tree()-&gt;geometry()</code>) over the <code>Gx</code> level (<code>platform/gx_command.h</code>: codes, parameter counts, encodings); <code>DisplayState::threeD</code>: the list and the 3D registers; <code>textures_3d::upload</code></td><td>3D-4 (done)</td></tr>
+<tr><td>Platform</td><td>DS: DMA channel 3 into the geometry FIFO, the registers in VBlank, texture memory written with its banks lent. PC: texture memory kept for 3D-6; the same list into our own geometry and rendering engine</td><td>3D-4 (DS done), 5, 6, 10</td></tr>
 </table></div>
 
 <h2 id="pc">8. The PC renderer</h2>
@@ -459,13 +537,13 @@ capture trick (3D-16).</li>
 // ---- pipeline ----
 const STAGES = [
   { id: 'cpu', name: 'CPU: the command list', sub: 'GeometryList, built per frame',
-    text: '<p>The engine walks the tree and writes geometry commands (matrix loads, material, vertices) into a packed list in frame memory: four 8-bit command codes in one word, then their parameters. A model\'s mesh is such a list already, built by the converter; drawing it is a matrix load and one copy.</p><p>Piece: 3D-4 (list, Gx), 3D-7 (tree walk), 3D-11 (meshes). PC: the same list.</p>' },
+    text: '<p>The engine walks the tree and writes geometry commands (matrix loads, material, vertices) into a packed list in its own buffer (<code>DL_GEOMETRY_WORDS</code>): four 8-bit command codes in one word, then their parameters (section 5c). A model\'s mesh is such a list already, built by the converter; drawing it is a matrix load and one copy.</p><p>Piece: 3D-4 (list, Gx: built), 3D-7 (tree walk), 3D-11 (meshes). PC: the same list.</p>' },
   { id: 'fifo', name: 'DMA to the FIFO', sub: '256-entry command FIFO',
-    text: '<p>A DMA channel in "geometry FIFO" mode feeds the list while the FIFO has room, without the CPU. One channel must be reserved: today channels 0 and 1 copy the line tables, 2 the backdrop per line, 3 VBlank copies. 3D-4 decides (channel 3 between its VBlank copies is the likely one) and documents it.</p><p>Piece: 3D-4. PC: commands consumed in order; no timing.</p>' },
+    text: '<p>A DMA channel in "geometry FIFO" mode feeds the list while the FIFO has room, without the CPU: 112 words whenever it is less than half full. Channel 3, shared with the copies into VRAM: the list is sent from just before VBlank, while the CPU waits, and every copy waits for it first (section 5c).</p><p>Piece: 3D-4 (built). PC: commands consumed in order; no timing.</p>' },
   { id: 'geo', name: 'Geometry engine', sub: 'matrices, lighting, clipping',
     text: '<p>Matrix stacks (projection, position and vector together, texture), the current clip matrix; each vertex multiplied by it, each normal lit by up to 4 directional lights and the material\'s diffuse, ambient, specular and emission; texture coordinates transformed; polygons clipped against the view volume and mapped to the screen. Also answers tests: box test (is this box in view?), position test, vector test.</p><p>Piece: 3D-5 on the PC. PC: exact (fixed point, the hardware\'s precision), so counts and picking agree.</p>' },
   { id: 'ram', name: 'Polygon / vertex RAM', sub: 'double-buffered, 2048 / 6144',
-    text: '<p>The geometry engine fills one buffer while the rendering engine draws the other. <code>SWAP_BUFFERS</code> ends the frame\'s list; the swap happens at the next VBlank, with the depth mode (Z or W) and the translucent sort mode (automatic by Y, or the order given). A frame whose list overflows loses the polygons past the limit.</p><p>Piece: 3D-4 (counters), 3D-17 (warnings).</p>' },
+    text: '<p>The geometry engine fills one buffer while the rendering engine draws the other. <code>SWAP_BUFFERS</code> ends the frame\'s list; the swap happens at the next VBlank, with the depth mode (Z or W) and the translucent sort mode (automatic by Y, or the order given). A frame whose list overflows loses the polygons past the limit.</p><p>Piece: 3D-4 (counters as submitted, in the monitor), 3D-5 (exact counts), 3D-17 (warnings).</p>' },
   { id: 'ras', name: 'Rendering engine', sub: 'a line at a time, no framebuffer',
     text: '<p>Draws the polygon list per scanline, a little ahead of the display: depth (Z or W buffer), textures in 7 formats, alpha test, translucency (31 levels), toon or highlight shading, edge marking by polygon ID, fog, antialiasing, shadow volumes, and the clear colour or a rear-plane bitmap behind. A line with too much to fill comes out incomplete.</p><p>Piece: 3D-6, 3D-10 on the PC. PC: correct in what a person notices; interpolation and AA approximate; the per-line limit warned.</p>' },
   { id: 'bg0', name: 'Main BG0', sub: 'one layer to 2D',
@@ -812,6 +890,72 @@ document.getElementById('stepBack').onclick = () => { frame = (frame + FRAMES - 
 document.getElementById('stepFwd').onclick = () => { frame = (frame + 1) % FRAMES; drawDual(); };
 drawDual();
 
+// ---- the command packer (section 5c): GeometryList's packing, in JavaScript ----
+const PACK_CMDS = [
+  // label, code, parameter words (as numbers), what the parameters say
+  ['Begin (quads)', 0x40, [1], 'primitive 1: quads'],
+  ['Color', 0x20, [0x001F], 'rgb15: red'],
+  ['TexCoord', 0x22, [0x00800000], 's = 0, t = 8 texels (16ths)'],
+  ['Vertex16', 0x23, [0x10001000, 0x0000], 'x = 1, y = 1 | z = 0 (4.12)'],
+  ['End', 0x41, [], 'no parameters'],
+  ['MatrixPush', 0x11, [], 'no parameters'],
+  ['MatrixIdentity', 0x15, [], 'no parameters'],
+  ['MatrixMode', 0x10, [2], 'position and vector'],
+  ['MatrixLoad4x3', 0x17, Array.from({ length: 12 }, (_, i) => [0, 4, 8].includes(i) ? 4096 : 0), '12 words: the identity'],
+  ['SwapBuffers', 0x50, [0], 'auto sort, Z-buffer'],
+];
+let packList = [];
+function packWords(list) {
+  const words = []; let header = -1, slot = 4, lastHasParams = true;
+  for (const [label, code, params, say] of list) {
+    if (slot === 4) {
+      if (!lastHasParams) words.push({ w: 0, kind: 'dummy', what: 'dummy: the last group ended on a command without parameters' });
+      header = words.length; words.push({ w: 0, kind: 'hdr', what: '', names: [] }); slot = 0;
+    }
+    words[header].w = (words[header].w | (code << (8 * slot))) >>> 0;
+    words[header].names.push(label);
+    slot++;
+    params.forEach((p, i) => words.push({ w: p >>> 0, kind: 'param', what: label + (params.length > 1 ? ' [' + i + ']' : '') + (i === 0 ? ': ' + say : '') }));
+    lastHasParams = params.length > 0;
+  }
+  return words;
+}
+function drawPacker() {
+  const words = packWords(packList);
+  const hex = w => '0x' + w.toString(16).toUpperCase().padStart(8, '0');
+  document.getElementById('packWords').innerHTML = words.length === 0 ? '<tr><td class="what">Empty: add a command.</td></tr>' :
+    words.map((x, i) => '<tr class="' + x.kind + '"><td class="ix">' + i + '</td><td class="w">' + hex(x.w) + '</td><td class="what">' +
+      (x.kind === 'hdr' ? 'commands: ' + x.names.join(', ') : x.what) + '</td></tr>').join('');
+  let vertices = 0, inPrim = false, polys = 0, open = 0;
+  for (const [label] of packList) {
+    if (label.startsWith('Begin')) { polys += Math.floor(open / 4); open = 0; inPrim = true; }
+    else if (label === 'End') { polys += Math.floor(open / 4); open = 0; inPrim = false; }
+    else if (label === 'Vertex16') { vertices++; open++; }
+  }
+  polys += Math.floor(open / 4);
+  const warnings = [];
+  if (packList.some(([l], i) => l === 'Vertex16' && !packList.slice(0, i).some(([b]) => b.startsWith('Begin')))) warnings.push('a vertex before any Begin: GeometryList panics');
+  if (open % 4 !== 0) warnings.push('quads take 4 vertices each: ' + open + ' left open; finishing now would panic (the hardware would lock up)');
+  if (packList.length && packList[packList.length - 1][0] === 'SwapBuffers' && packList.slice(0, -1).some(([l]) => l === 'SwapBuffers')) warnings.push('a command after SwapBuffers: GeometryList panics');
+  document.getElementById('packInfo').innerHTML = '<p><b>' + packList.length + '</b> commands in <b>' + words.length + '</b> words (' + words.length * 4 + ' bytes); ' +
+    vertices + ' vertices, ' + polys + ' quads.</p>' + warnings.map(w => '<p class="bad">' + w + '</p>').join('') +
+    '<p>Blue: a command word (codes from the low byte up). Red: a dummy parameter.</p>';
+}
+(function setUpPacker() {
+  const host = document.getElementById('packBtns');
+  PACK_CMDS.forEach(c => {
+    const b = document.createElement('button'); b.textContent = c[0];
+    b.onclick = () => { packList.push(c); drawPacker(); }; host.appendChild(b);
+  });
+  const quad = document.createElement('button'); quad.textContent = 'A quad'; quad.className = 'on';
+  quad.onclick = () => { packList.push(PACK_CMDS[0], PACK_CMDS[1]); for (let i = 0; i < 4; i++) packList.push(PACK_CMDS[2], PACK_CMDS[3]); packList.push(PACK_CMDS[4]); drawPacker(); };
+  host.appendChild(quad);
+  const clear = document.createElement('button'); clear.textContent = 'Clear';
+  clear.onclick = () => { packList = []; drawPacker(); }; host.appendChild(clear);
+  packList = [PACK_CMDS[7], PACK_CMDS[6], PACK_CMDS[5]];
+  drawPacker();
+})();
+
 // ---- glossary: rendered from this list, and every term's first use per section underlined with its meaning ----
 const GLOSSARY = [
   // the DS
@@ -880,6 +1024,10 @@ const GLOSSARY = [
   ['culling', 'Culling', ['culling'], 'Not sending objects the camera can\'t see.'],
   ['picking', 'Picking', ['picking'], 'Finding which object is under a point on the screen, e.g. the stylus.'],
   ['dlist', 'Display list, command list', ['display lists', 'display list', 'command list', 'GeometryList'], 'A prepared sequence of geometry commands, sent to the FIFO in one DMA copy. A converted model is one.'],
+  ['packed', 'Packed commands', ['packed'], 'Geometry commands written four codes to a word, their parameters after: fewer words than one command per word. The last command of each group must have parameters (a zero word stands in otherwise).'],
+  ['viewport', 'Viewport', ['viewport'], 'The rectangle of the screen the 3D picture is mapped into, in pixels counted from the bottom-left. Usually the whole screen: 0, 0 to 255, 191.'],
+  ['backface', 'Front / back face', ['back faces', 'back face', 'front faces'], 'Which side of a polygon faces the camera, from the order its corners appear on screen (counter-clockwise: the front). Back faces of a closed object are hidden anyway, so they are usually not drawn.'],
+  ['wire', 'Wireframe', ['wireframe'], 'Drawing only a polygon\'s edges. On the DS: polygon alpha 0.'],
   ['slot', 'Texture slot', ['texture slot', 'slots', 'slot'], 'The 3D engine sees texture memory as four slots of 128 KB, 0-3; a recipe decides which bank is which slot. Texture palettes have their own slots in banks E-G.'],
   ['swap', 'Swap buffers', ['SWAP_BUFFERS', 'swap buffers'], 'The command ending a frame\'s polygon list; at the next VBlank the rendering engine starts drawing it while the next list is built.'],
   ['gltf', 'glTF', ['glTF'], 'A standard file format for 3D models and scenes; Blender exports it.'],

@@ -36,6 +36,7 @@
 #include "duality/nodes/object/node.h"
 #include "duality/nodes/io/scene_loader.h"
 #include "duality/nodes/tree/transition.h"
+#include "duality/platform/geometry_list.h"
 
 #include <cstddef>
 #include <memory>
@@ -215,6 +216,14 @@ public:
     /// DL_SCENE_MEMORY (default 64 KB).
     const BumpAllocator &sceneMemory() const { return *sceneMemory_; }
     const ScenePoolBase *firstPool() const { return pools_; } // walk with nextPool()
+
+    /// The frame's 3D commands, the raw level beneath the 3D nodes (docs/3d.html, section 4b):
+    /// what is added during process() is drawn this frame. Emptied at the start of every frame.
+    /// nullptr on a tree that doesn't draw with the main engine (only it shows 3D), or that has no
+    /// stage (the editor's preview).
+    ///
+    ///     if (GeometryList *gx = tree()->geometry()) { gx->begin(GxPrimitive::Triangles); ... }
+    GeometryList *geometry();
 
 private:
     friend class Node;          // queueFree

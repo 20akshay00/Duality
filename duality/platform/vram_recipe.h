@@ -122,6 +122,18 @@ struct ExtPaletteHome
 };
 ExtPaletteHome extPaletteHome(const VramRecipe &recipe, BankUse use, int slot);
 
+// Where byte `offset` of a use's memory lives (Textures: the 512 KB address space of the four
+// slots; TexturePalettes: palette memory): the bank, the byte offset in it, and how many of the
+// bank's bytes follow from there (a copy past them continues in another bank). bank -1: the
+// recipe maps nothing there. For the uploads into 3D memory, which lend the bank to the CPU.
+struct VramHome
+{
+    int bank = -1;
+    int byteOffset = 0;
+    int bytesLeft = 0;
+};
+VramHome vramHome(const VramRecipe &recipe, BankUse use, int32_t offset);
+
 // The bank's VRAMCNT byte for its setting (enable, MST, OFS), as the DS's register takes it;
 // 0 for Off. BANK_CONTROL_CPU: the bank lent to the CPU (LCDC), for a copy into it.
 uint8_t bankControl(int bank, const BankSetting &setting);
