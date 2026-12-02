@@ -7,12 +7,11 @@
   <img alt="Nintendo DS and DSi" src="https://img.shields.io/badge/target-DS%20%C2%B7%20DSi-57d4e5?style=flat-square">
   <img alt="C++20" src="https://img.shields.io/badge/C%2B%2B-20-a29dae?style=flat-square">
   <img alt="Status: work in progress" src="https://img.shields.io/badge/status-work%20in%20progress-f2c55c?style=flat-square">
-  <a href="#ai-disclosure"><img alt="Built with Claude Opus 5.5" src="https://img.shields.io/badge/built%20with-Claude%20Opus%205.5-c4501c?style=flat-square"></a>
+  <a href="#ai-disclosure"><img alt="Built with Claude Opus 5.5" src="https://img.shields.io/badge/built%20with-Claude%20Opus%205.5-D97757?style=flat-square&logo=claude&logoColor=white"></a>
 </p>
 
-<p align="center">
-  <sub>This codebase was largely vibe-coded using Claude Opus 5.5, with minimal oversight involved in decisions involving the architecture. See <a href="#ai-disclosure">AI disclosure</a>.</sub>
-</p>
+> [!WARNING]
+> This codebase was largely vibe-coded using Claude Opus 5.5, with minimal oversight involved in decisions involving the architecture. See [AI disclosure](#ai-disclosure).
 
 duality is a game engine for the Nintendo DS, heavily inspired by [Godot](https://godotengine.org).
 It exists because there was no practical way to make Godot itself target the DS, so duality rebuilds
