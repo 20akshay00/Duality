@@ -19,7 +19,7 @@
   --ok: #2f8f4e; --warn: #b07800; --err: #d23a2f;
   --hinge: #c9c4d3;
   --world: #e9f3f5; --tile: #b9d3c4; --tile-edge: #8fb39f;
-  --f-2d: #0b8a9e; --f-body: #4f8a1d; --f-gui: #b07800; --f-audio: #7b4fc9; --f-node: #6a6575;
+  --f-2d: #0b8a9e; --f-3d: #c4501c; --f-body: #4f8a1d; --f-gui: #b07800; --f-audio: #7b4fc9; --f-node: #6a6575;
   --shadow: 0 8px 24px #1d1b2222;
 }
 @media (prefers-color-scheme: dark) {
@@ -29,7 +29,7 @@
     --top: #ff74b0; --top-soft: #ff74b024; --bottom: #57d4e5; --bottom-soft: #57d4e524;
     --ok: #79d68c; --warn: #f2c55c; --err: #ff6159;
     --hinge: #0a090d; --world: #191d22; --tile: #2c4a3d; --tile-edge: #3f6b57;
-    --f-2d: #57d4e5; --f-body: #a7e06a; --f-gui: #f2c55c; --f-audio: #b99cff; --f-node: #a29dae;
+    --f-2d: #57d4e5; --f-3d: #ff8f5c; --f-body: #a7e06a; --f-gui: #f2c55c; --f-audio: #b99cff; --f-node: #a29dae;
     --shadow: 0 8px 24px #00000066;
   }
 }
@@ -39,7 +39,7 @@
   --top: #ff74b0; --top-soft: #ff74b024; --bottom: #57d4e5; --bottom-soft: #57d4e524;
   --ok: #79d68c; --warn: #f2c55c; --err: #ff6159;
   --hinge: #0a090d; --world: #191d22; --tile: #2c4a3d; --tile-edge: #3f6b57;
-  --f-2d: #57d4e5; --f-body: #a7e06a; --f-gui: #f2c55c; --f-audio: #b99cff; --f-node: #a29dae;
+  --f-2d: #57d4e5; --f-3d: #ff8f5c; --f-body: #a7e06a; --f-gui: #f2c55c; --f-audio: #b99cff; --f-node: #a29dae;
   --shadow: 0 8px 24px #00000066;
 }
 * { box-sizing: border-box; }
@@ -340,7 +340,7 @@ outline with round eyes, or everything on the pixel grid (drawn on 24 x 24 pixel
 colour has a light-theme value; the switch at the top shows both. Dark is the default.</p>
 <div class="swatches" id="swatches"></div>
 <h3>Node families</h3>
-<p class="small">Icons are coloured by family, so a tree reads at a glance. Five families: 2D nodes, physics bodies and
+<p class="small">Icons are coloured by family, so a tree reads at a glance. Six families: 2D nodes, 3D nodes, physics bodies and
 areas, GUI, audio, plain nodes. A <code class="mono" style="color:var(--bottom)">#</code> marks a game type.</p>
 <div class="swatches" id="families"></div>
 
@@ -579,7 +579,7 @@ moves focus. The canvas is the world view, with the two cameras' screens as fram
     ['--top', 'Top (pink)', 'top screen, focus, selection'], ['--bottom', 'Bottom (cyan)', 'bottom screen, hover, links'],
     ['--ok', 'Ok', 'fits, built'], ['--warn', 'Warning', 'near a limit'], ['--err', 'Error', 'over, failed'], ['--hinge', 'Hinge', 'between screens']
   ];
-  var fam = [['--f-2d', '2D nodes', 'Node2D, Sprite2D, Camera2D'], ['--f-body', 'Physics', 'bodies, areas, raycasts'],
+  var fam = [['--f-2d', '2D nodes', 'Node2D, Sprite2D, Camera2D'], ['--f-3d', '3D nodes', 'Node3D, Camera3D, MeshInstance3D'], ['--f-body', 'Physics', 'bodies, areas, raycasts'],
     ['--f-gui', 'GUI', 'Control, Button, Label, Keyboard'], ['--f-audio', 'Audio', 'AudioStreamPlayer'], ['--f-node', 'Plain', 'Node, scene roots']];
   function fill(id, list) {
     var el = document.getElementById(id);
