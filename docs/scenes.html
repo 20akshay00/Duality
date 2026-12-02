@@ -467,7 +467,7 @@ compiles only their tile sets and tile data.</p>
 <!-- ======================================================================= -->
 <h2 id="decisions">9. Decisions</h2>
 <p class="small"><b>Settled (review of 2026-11-23):</b> all recommendations below were accepted. Additions: JSON
-parsing uses nlohmann/json (MIT, credited in the README; well-known libraries are preferred over our own
+parsing uses nlohmann/json (MIT, credited in CREDITS.md; well-known libraries are preferred over our own
 versions); Godot-style <b>node-reference properties</b> are wanted as sugar on top of <code>getNode</code>:</p>
 <pre><span class="c">// a member the loader fills in before ready(), from a path in the scene file</span>
 NodeRef&lt;Sprite2D&gt; sun;                       DL_TYPE(Demo, DL_FIELD(sun))

@@ -96,5 +96,5 @@ Emulators: `..\melonDS.exe`, `..\DeSmuME.exe`. From PowerShell run `.cmd` files 
 - Complex hardware or architecture gets an interactive walkthrough page in `docs/`, kept in sync.
 - Engine macros use `DL_`; includes are `"duality/..."`.
 - Third-party code goes in `third_party/<name>/` with its licence and a README (version, source, hash, local
-  changes), credited in the README. Projects only read for ideas are never copied from: write our own code
-  and name them in the README's "Referenced" section with what was taken and how it was adapted.
+  changes), credited in CREDITS.md. Projects only read for ideas are never copied from: write our own code
+  and name them in CREDITS.md's "Referenced" section with what was taken and how it was adapted.

@@ -28,8 +28,8 @@ Made (2026-11-29):
 - Every hardware trick gets a node or property with a raw level beneath it (dual-screen 3D by
   capture alternation, render-to-texture, multipass, fog, toon, edge marking, shadow volumes, ...).
 - A model **converter** (PC-side, in dlscene like art and maps) and a **3D viewport** in the editor.
-- Vendoring established code is welcome (third_party/, licence, README credit). Code from projects
-  we only *read* is never copied: we write our own, and the README's "Referenced" section names the
+- Vendoring established code is welcome (third_party/, licence, CREDITS.md entry). Code from projects
+  we only *read* is never copied: we write our own, and CREDITS.md's "Referenced" section names the
   project and what was taken from it as an idea (e.g. Nitro Engine's dual-screen bank recipes).
 - 2D drawn through 3D is chosen by the engine (automatic), with a per-node override, like bitmap
   sprites today. Phase 15's palette copies and bitmap sprites stay as the fallback (sub engine,

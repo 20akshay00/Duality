@@ -1,0 +1,55 @@
+# Credits
+
+duality is released under the [MIT License](LICENSE). It stands on the work of the projects below.
+Vendored code lives in `third_party/<name>/`, each with its own licence file and a README giving the
+version, source and any local changes.
+
+## In the game
+
+Code that ends up in a ROM, or in the PC host that runs the game.
+
+| Project | Author | Used for | Licence |
+|---|---|---|---|
+| [BlocksDS](https://github.com/blocksds/sdk) and its libnds | Antonio Niño Díaz and contributors | DS toolchain and hardware library | zlib / MIT-style (per component) |
+| [Maxmod](https://github.com/blocksds/maxmod) | Mukunda Johnson, Antonio Niño Díaz and contributors | Sound and music: BlocksDS's `libmm9` and ARM7 program on the DS; a headless player in the PC host (`third_party/maxmod/`, v1.25.0) | ISC |
+| [Ark Pixel](https://github.com/TakWolf/ark-pixel-font) | TakWolf | The default `Label` fonts (`third_party/ark-pixel-font/`) | SIL OFL 1.1 |
+| [font8x8](https://github.com/dhepper/font8x8) | Daniel Hepper, after IBM's VGA font via Marcel Sondaar | Debug text and the PC host's overlays (`third_party/font8x8/`) | Public domain |
+| [SDL3](https://libsdl.org) | Sam Lantinga and contributors | The PC host's window, input and timer (system package, not vendored) | zlib |
+
+## In the tools
+
+PC-only code: the converters, the editor and the resource monitor. None of it is in a ROM.
+
+| Project | Author | Used for | Licence |
+|---|---|---|---|
+| [Dear ImGui](https://github.com/ocornut/imgui) | Omar Cornut and contributors | The editor and the resource monitor (`third_party/imgui/`, v1.93.0 docking) | MIT |
+| [IBM Plex](https://github.com/IBM/plex) Sans and Mono | IBM | The tools' interface type (`third_party/ibm-plex/`, Sans 1.1.0, Mono 2.5.0) | SIL OFL 1.1 |
+| [nlohmann/json](https://github.com/nlohmann/json) | Niels Lohmann | Reading scene files (`third_party/nlohmann/`, v3.11.3) | MIT |
+| [cute_aseprite](https://github.com/RandyGaul/cute_headers) | Randy Gaul | Reading Aseprite files in the art converter (`third_party/cute_aseprite/`, v1.04) | zlib or public domain |
+| [LodePNG](https://github.com/lvandeve/lodepng) | Lode Vandevenne | Reading and writing PNG images (`third_party/lodepng/`, 20261102) | zlib |
+| [ptexconv](https://github.com/Garhoogin/ptexconv) | Garhoogin | Colour reduction and 4x4-compressed texture encoding in the 3D texture converter (`third_party/ptexconv/`, 1.7.2.0, conversion core only) | BSD 2-Clause |
+| [stb_vorbis](https://github.com/nothings/stb) | Sean Barrett | Decoding OGG files in the sound converter (`third_party/stb_vorbis/`, v1.25) | MIT or public domain |
+| [dr_wav](https://github.com/mackron/dr_libs) | David Reid | Reading and writing WAV files in the sound converter (`third_party/dr_wav/`, v0.14.7) | Public domain or MIT-0 |
+| [dr_mp3](https://github.com/mackron/dr_libs) | David Reid, core from minimp3 by lieff | Reading MP3 files in the sound converter (`third_party/dr_mp3/`, v0.7.5) | Public domain or MIT-0 |
+
+## Referenced
+
+Projects read for ideas. No code was copied from them; duality's versions are its own, adapted to
+its architecture.
+
+| Project | What was taken, and how it was adapted |
+|---|---|
+| [Godot](https://godotengine.org) | The engine's shape: nodes, scenes, signals, tweens, and node, method and maths type names. Re-implemented in fixed-point C++ for the DS, without a scripting VM; the editor follows Godot's layout |
+| [Nitro Engine](https://github.com/AntonioND/nitro-engine) by Antonio Niño Díaz | Its three ways of showing 3D on both screens (dual 3D, framebuffer, HBlank DMA) are the model for the dual-screen VRAM bank recipes R5-R7 ([docs/3d.html](docs/3d.html)), recast as data in duality's recipe tables |
+| [StarDust-DS](https://github.com/Yackerw/StarDust-DS) by Yackerw | Its multipass rendering is the idea behind bank recipe R8 (more polygons at 30 fps) |
+| [GBATEK](https://problemkaputt.de/gbatek.htm) by Martin Korth | The hardware reference behind the platform layer and the PC host's model of the DS |
+| [melonDS](https://melonds.kuribo64.net) | Reference screenshots that the PC host's 3D renderer is tested against |
+
+## Assets
+
+Sounds in the examples and tests are CC0 and credited even though that isn't required:
+
+- Effects and jingles by [Kenney](https://kenney.nl): "Digital Audio", "Music Jingles", "Interface Sounds". The walkthrough [docs/sound.html](docs/sound.html) embeds five of them.
+- "Dark 8bit song" by sauer2, from [OpenGameArt](https://opengameart.org/content/dark-8bit-song).
+
+See [examples/catcher/sounds/README.md](examples/catcher/sounds/README.md).
