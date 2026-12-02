@@ -178,12 +178,12 @@ Tested on melonDS, DeSmuME and a DSi.
 
 ## AI disclosure
 
-duality was largely vibe-coded with Claude Opus 5.5 (Anthropic's AI model, through Claude Code). My part was choosing the design and the architecture, deciding between the options
-Claude proposed, testing on emulators and hardware, and reviewing loosely; I have not read most of
-the code line by line, and I don't claim it as my own work beyond that direction.
+This codebase was largely vibe-coded using Claude Opus 5.5. I don't claim credit for it beyond
+generally guiding the architecture and reviewing very loosely; I have not looked at the code line by
+line.
 
-The goal was a working engine and editor quickly, so that I can then write my own games for the DS
-by hand on top of it. Expect the code to need the same scrutiny as any unreviewed contribution.
+The goal was to get it to a state where I can write my own games by hand within this Godot-like
+interface.
 
 ## License
 
