@@ -11,7 +11,7 @@
 </p>
 
 > [!WARNING]
-> This codebase was largely vibe-coded using Claude Opus 5.5, with minimal oversight involved in decisions involving the architecture. See [AI disclosure](#ai-disclosure).
+> This codebase was largely vibe-coded using Claude Opus 5.5, with some oversight involved only in decisions involving the overall architecture. See [AI disclosure](#ai-disclosure).
 
 duality is a game engine for the Nintendo DS, heavily inspired by [Godot](https://godotengine.org).
 It exists because there was no practical way to make Godot itself target the DS, so duality rebuilds
@@ -116,25 +116,25 @@ pacman -S mingw-w64-ucrt-x86_64-clang                            # optional: edi
 
 Then, from an example folder:
 
-| Command | Does |
-|---|---|
-| `build` | Build the ROM (`build clean`; `build pc` for the PC host) |
-| `run` | Build and open in melonDS (`run desmume`, `run pc`) |
-| `tools\test.cmd` | Run the unit tests on the PC (from the repository root) |
+| Command                                | Does                                                             |
+| -------------------------------------- | ---------------------------------------------------------------- |
+| `build`                                | Build the ROM (`build clean`; `build pc` for the PC host)        |
+| `run`                                  | Build and open in melonDS (`run desmume`, `run pc`)              |
+| `tools\test.cmd`                       | Run the unit tests on the PC (from the repository root)          |
 | `tools\editor.cmd examples\platformer` | Build and open the editor (Linux and macOS: `make -f editor.mk`) |
 
 ### Examples
 
-| Example | Contents |
-|---|---|
-| [`showcase`](examples/showcase) | Hardware effects: mode 7, windows, line effects, translucency, display capture, both screens at once |
-| [`catcher`](examples/catcher) | A small game: spawning, signals, collision, text, sound |
-| [`platformer`](examples/platformer) | Tile maps, a `CharacterBody2D`, a camera |
-| [`bricks`](examples/bricks) | A physics test |
-| [`gallery`](examples/gallery) | Imported art: Aseprite files, 4bpp and 8bpp, animations, scrolling backgrounds |
-| [`screens`](examples/screens) | A scene per screen, swapped and moved |
-| [`cube`](examples/cube) | 3D: a camera, the built-in meshes as nodes, raw geometry commands |
-| [`node_tree`](examples/node_tree) | The smallest game: a node tree from a scene file |
+| Example                             | Contents                                                                                             |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| [`showcase`](examples/showcase)     | Hardware effects: mode 7, windows, line effects, translucency, display capture, both screens at once |
+| [`catcher`](examples/catcher)       | A small game: spawning, signals, collision, text, sound                                              |
+| [`platformer`](examples/platformer) | Tile maps, a `CharacterBody2D`, a camera                                                             |
+| [`bricks`](examples/bricks)         | A physics test                                                                                       |
+| [`gallery`](examples/gallery)       | Imported art: Aseprite files, 4bpp and 8bpp, animations, scrolling backgrounds                       |
+| [`screens`](examples/screens)       | A scene per screen, swapped and moved                                                                |
+| [`cube`](examples/cube)             | 3D: a camera, the built-in meshes as nodes, raw geometry commands                                    |
+| [`node_tree`](examples/node_tree)   | The smallest game: a node tree from a scene file                                                     |
 
 ## Making a game
 
@@ -159,16 +159,16 @@ and `run.cmd` from an example and fix the path to `tools/`.
 The design, decisions and roadmap are in [docs/architecture.md](docs/architecture.md). Each
 subsystem has an interactive page in [docs/](docs), to open in a browser:
 
-| Page | Covers |
-|---|---|
-| [ds-video](docs/ds-video.html) | How the DS draws: engines, backgrounds, sprites, VRAM banks |
-| [scenes](docs/scenes.html) | Scenes, instances, scripts, the per-screen layout |
-| [art](docs/art.html) · [tilemaps](docs/tilemaps.html) · [text](docs/text.html) | Importing art, maps and fonts |
-| [compositor](docs/compositor.html) · [transitions](docs/transitions.html) · [screen-plan](docs/screen-plan.html) | Layers, windows, line effects, fades, screen plans |
-| [3d](docs/3d.html) | The 3D hardware and the VRAM layouts |
-| [physics](docs/physics.html) · [sound](docs/sound.html) · [streaming](docs/streaming.html) · [save-data](docs/save-data.html) · [keyboard](docs/keyboard.html) | Gameplay systems |
-| [pc-host](docs/pc-host.html) | How the PC host models the DS |
-| [cpp-reference](docs/cpp-reference.html) | The C++ features the engine uses |
+| Page                                                                                                                                                           | Covers                                                      |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| [ds-video](docs/ds-video.html)                                                                                                                                 | How the DS draws: engines, backgrounds, sprites, VRAM banks |
+| [scenes](docs/scenes.html)                                                                                                                                     | Scenes, instances, scripts, the per-screen layout           |
+| [art](docs/art.html) · [tilemaps](docs/tilemaps.html) · [text](docs/text.html)                                                                                 | Importing art, maps and fonts                               |
+| [compositor](docs/compositor.html) · [transitions](docs/transitions.html) · [screen-plan](docs/screen-plan.html)                                               | Layers, windows, line effects, fades, screen plans          |
+| [3d](docs/3d.html)                                                                                                                                             | The 3D hardware and the VRAM layouts                        |
+| [physics](docs/physics.html) · [sound](docs/sound.html) · [streaming](docs/streaming.html) · [save-data](docs/save-data.html) · [keyboard](docs/keyboard.html) | Gameplay systems                                            |
+| [pc-host](docs/pc-host.html)                                                                                                                                   | How the PC host models the DS                               |
+| [cpp-reference](docs/cpp-reference.html)                                                                                                                       | The C++ features the engine uses                            |
 
 ## Status
 

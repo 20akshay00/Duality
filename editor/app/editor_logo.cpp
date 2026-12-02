@@ -17,6 +17,7 @@ constexpr double SQUARE_HALF = 29, CORNER = 15; // the rounded square: 3..61, co
 constexpr double SCALE = 34.8 / 29;
 constexpr double TURN_DEGREES = 35;
 constexpr double LOBE = 14.5, EYE = 4.5;
+constexpr int MAX_CELLS = 32; // the pixel grid across the logo (as on docs/media/banner.svg)
 
 struct Rgb
 {
@@ -59,35 +60,42 @@ bool pinkAt(double x, double y)
 
 } // namespace
 
+namespace {
+
+// The grid for a size: 32 cells where the size is a multiple of 32, else the most cells up to 32
+// that divide it, so each cell is a whole number of pixels (48 -> 24 cells of 2, 40 -> 20 of 2).
+int gridCells(int size)
+{
+    for (int cells = std::min(size, MAX_CELLS); cells > 1; cells--)
+        if (size % cells == 0)
+            return cells;
+    return std::max(size, 1);
+}
+
+} // namespace
+
 std::vector<uint8_t> render(int size)
 {
-    std::vector<uint8_t> out(size_t(std::max(size, 0)) * size_t(std::max(size, 0)) * 4, 0);
-    constexpr int SAMPLES = 4; // per side: 16 per pixel
-    const double step = BOX / size;
-    for (int py = 0; py < size; py++)
-        for (int px = 0; px < size; px++)
+    if (size <= 0)
+        return {};
+    std::vector<uint8_t> out(size_t(size) * size_t(size) * 4, 0);
+    const int cells = gridCells(size), cellPixels = size / cells;
+    for (int cy = 0; cy < cells; cy++)
+        for (int cx = 0; cx < cells; cx++)
         {
-            double r = 0, g = 0, b = 0;
-            int covered = 0;
-            for (int sy = 0; sy < SAMPLES; sy++)
-                for (int sx = 0; sx < SAMPLES; sx++)
-                {
-                    const double x = (px + (sx + 0.5) / SAMPLES) * step, y = (py + (sy + 0.5) / SAMPLES) * step;
-                    if (!insideSquare(x, y))
-                        continue;
-                    const Rgb &c = pinkAt(x, y) ? PINK : CYAN;
-                    r += c.r;
-                    g += c.g;
-                    b += c.b;
-                    covered++;
-                }
-            uint8_t *p = &out[(size_t(py) * size_t(size) + size_t(px)) * 4];
-            if (covered == 0)
+            const double x = (cx + 0.5) * BOX / cells, y = (cy + 0.5) * BOX / cells; // the cell's centre
+            if (!insideSquare(x, y))
                 continue;
-            p[0] = uint8_t(std::lround(r / covered));
-            p[1] = uint8_t(std::lround(g / covered));
-            p[2] = uint8_t(std::lround(b / covered));
-            p[3] = uint8_t(std::lround(255.0 * covered / (SAMPLES * SAMPLES)));
+            const Rgb &c = pinkAt(x, y) ? PINK : CYAN;
+            for (int py = cy * cellPixels; py < (cy + 1) * cellPixels; py++)
+                for (int px = cx * cellPixels; px < (cx + 1) * cellPixels; px++)
+                {
+                    uint8_t *p = &out[(size_t(py) * size_t(size) + size_t(px)) * 4];
+                    p[0] = uint8_t(c.r);
+                    p[1] = uint8_t(c.g);
+                    p[2] = uint8_t(c.b);
+                    p[3] = 255;
+                }
         }
     return out;
 }

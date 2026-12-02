@@ -5,7 +5,7 @@
 //   ui/NAME.png      a UI icon as a mask: white is drawn in the caller's colour, grey darker
 //   files/KIND.png   a kind of file in the FileSystem panel (folder, scene, art ...), as it is
 //
-// The logo isn't one: it's smooth, drawn from its shape at any size (editor/app/editor_logo.h).
+// The logo isn't one: it's drawn from its shape at any size (editor/app/editor_logo.h).
 //
 // Every icon is 16x16 and is drawn at whole multiples of a pixel only (1x, 2x ...), like
 // the games' sprites, so it stays sharp at any display scale. A type without an icon of
