@@ -21,7 +21,9 @@ pygments_dark_style = "monokai"
 html_theme = "furo"
 html_title = "duality"
 html_static_path = ["_static"]
-html_css_files = ["site.css"]
+html_css_files = ["site.css", "widgets/kit.css"]
+# The widget kit (site/widget-kit.md); deferred so it runs once the page is parsed.
+html_js_files = [("widgets/kit.js", {"defer": "defer"})]
 html_copy_source = False
 html_show_sphinx = False
 html_theme_options = {

@@ -19,7 +19,7 @@ never heard of VRAM banks or OAM.
 | S-4 look and theme | not started |
 | S-5 getting-started guide | not started |
 | O-0 onboarding plan in detail (numbers, sources, widgets) | done 2026-12-03 (awaiting approval): `docs/onboarding-outline.md` (sections, widgets, defaults, settings, examples per chapter), `site/onboarding/numbers.md` (every number with its GBATEK section), `site/onboarding/glossary.md`; draft table below corrected |
-| W-1 widget kit | not started |
+| W-1 widget kit | done 2026-12-03 (awaiting approval): `site/_static/widgets/` (`kit.js`, `kit.css`, `vram-banks.js` for O-3, `kit-demo.js`), `site/widget-kit.md` (orphan page: how to embed and write a widget, both demos); loaded from `conf.py` |
 | O-1 .. O-11 chapters | not started |
 | H-1 hosting | later (repo is private; local preview until then) |
 | X-1 the engine in the browser (WebAssembly) | later, optional |
@@ -106,6 +106,20 @@ Made in O-0 (2026-12-03):
 - Two numbers are not documented anywhere and are measured on a DSi before their chapter is
   approved: sprites per line (O-5) and 3D work per line (O-8).
 - Example projects go in `examples/course/NN-name/`.
+
+Made in W-1 (2026-12-03):
+- A page embeds a widget as a plain HTML line in its Markdown, `<div data-widget="NAME" data-...>`
+  with fallback text inside; `kit.js` (on every page, deferred) loads `widgets/NAME.js` once and
+  calls the function it gave `dsw.define`, with the element's `data-` attributes as options.
+- Classic scripts, not ES modules: browsers refuse modules over file://, and a built site should
+  work opened from disk.
+- Colours: Furo's variables for text, lines and surfaces (so S-4 reaches widgets), plus eight
+  series colours with light and dark steps, picked from a colour-blind-checked palette, and
+  `--dsw-bad` / `--dsw-good`. Text never wears a series colour; a passed limit says so in words too.
+- A widget that copies engine rules names its source and says to keep the two the same
+  (`vram-banks.js` copies `vram_recipe.cpp`'s ruleFor, placementOf, recipeProblem, assignVram).
+- The kit's own page, `site/widget-kit.md`, is an orphan (built, not in the menus): it is for
+  chapter authors.
 
 Open (decided in the piece named):
 - Whether walkthrough pages are restyled to the site's look or embedded as they are (S-3).
