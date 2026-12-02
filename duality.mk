@@ -166,6 +166,7 @@ FONTDIR     ?= fonts
 FONTS       := $(sort $(wildcard $(DUALITY)/fonts/*.font.json)) $(sort $(wildcard $(FONTDIR)/*.font.json))
 ARTDIR      ?= art
 MAPDIR      ?= maps
+MATERIALDIR ?= materials
 SOUNDDIR    ?= sounds
 INPUTFILE   ?= input.json
 
@@ -204,6 +205,8 @@ INPUT_CPP  := $(BUILDDIR)/input.cpp
 INPUT_OBJ  := $(BUILDDIR)/input.cpp.o
 MAPS_CPP   := $(BUILDDIR)/maps.cpp
 MAPS_OBJ   := $(BUILDDIR)/maps$(DSI_DATA).cpp.o
+MATERIALS_CPP := $(BUILDDIR)/materials.cpp
+MATERIALS_OBJ := $(BUILDDIR)/materials.cpp.o
 NAME_CPP   := $(BUILDDIR)/game_name.cpp
 NAME_OBJ   := $(BUILDDIR)/game_name.cpp.o
 
@@ -228,7 +231,7 @@ DS_ENGINE_DIR := $(call engineDir,ds,$(CXX) $(CXXFLAGS))
 ENGINE_OBJS   := $(patsubst $(DUALITY)/%.cpp,$(DS_ENGINE_DIR)/%.cpp.o,$(ENGINE_SRCS))
 
 OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(MAPS_OBJ) \
-        $(NAME_OBJ)
+        $(MATERIALS_OBJ) $(NAME_OBJ)
 DEPS := $(OBJS:.o=.d) $(HOST_OBJS:.o=.d)
 
 LDFLAGS := $(ARCH) $(foreach path,$(LIBDIRS),-L$(path)/lib) -Wl,-Map,$(MAP) $(DEFINES) \
@@ -339,7 +342,7 @@ $(DLSCENE): $(HOST_OBJS) $(GAME_SRCS_LIST)
 $(SCENES_CPP): $(DLSCENE) $(GEN_SRCS) FORCE
 	@echo "  DLSCENE $(SCENES)"
 	$(V)$(DLSCENE) --out $@ --registry $(BUILDDIR)/registry.json --art-root "$(ARTDIR)" --sound-root "$(SOUNDDIR)" \
-	    --map-root "$(MAPDIR)" \
+	    --map-root "$(MAPDIR)" --material-root "$(MATERIALDIR)" \
 	    $(if $(strip $(START_SCENE)),--start $(START_SCENE)) \
 	    $(if $(strip $(START_SCENE_OTHER)),--start-other $(START_SCENE_OTHER)) $(SCENES) $(FONTS)
 
@@ -423,6 +426,15 @@ $(MAPS_OBJ): $(MAPS_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 
+# Materials: every MATERIALDIR/NAME.material.json as a StandardMaterial3D (docs/3d.html, section 5h).
+$(MATERIALS_CPP): $(DLSCENE) FORCE
+	@echo "  DLMAT   $(MATERIALDIR)/"
+	$(V)$(DLSCENE) --materials-out $@ --material-root "$(MATERIALDIR)" --art-root "$(ARTDIR)"
+
+$(MATERIALS_OBJ): $(MATERIALS_CPP)
+	@echo "  CXX     $<"
+	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+
 # The game's name (platform::gameName), rewritten only when it changes.
 $(NAME_CPP): FORCE
 	@mkdir -p $(@D)
@@ -470,6 +482,7 @@ PC_ART_CPP     := $(PCDIR)/art.cpp
 PC_SOUND_CPP   := $(PCDIR)/sound.cpp
 PC_INPUT_CPP   := $(PCDIR)/input.cpp
 PC_MAPS_CPP    := $(PCDIR)/maps.cpp
+PC_MATERIALS_CPP := $(PCDIR)/materials.cpp
 PC_NAME_CPP    := $(PCDIR)/game_name.cpp
 # Maxmod's headless player (C), the PC host's sound (third_party/maxmod/README.md).
 HOST_CC        ?= gcc
@@ -503,7 +516,7 @@ ifeq ($(MAKECMDGOALS),pc)
 endif
 PC_GAME_OBJS   := $(patsubst %.cpp,$(PCDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_SRCS)) \
                   $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o $(PC_INPUT_CPP).o \
-                  $(PC_MAPS_CPP).o $(PC_NAME_CPP).o
+                  $(PC_MAPS_CPP).o $(PC_MATERIALS_CPP).o $(PC_NAME_CPP).o
 PC_ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(PC_ENGINE_SRCS)) \
                   $(patsubst $(DUALITY)/%.c,$(PC_ENGINE_DIR)/%.c.o,$(MAXMOD_SRCS)) \
                   $(patsubst $(DUALITY)/%.c,$(PC_ENGINE_DIR)/%.c.o,$(PTEXCONV_SRCS)) \
@@ -600,6 +613,16 @@ $(PC_MAPS_CPP): $(DLSCENE) FORCE
 	$(V)$(DLSCENE) --maps-out $@ --map-root "$(MAPDIR)"
 
 $(PC_MAPS_CPP).o: $(PC_MAPS_CPP)
+	@echo "  PCCXX   $<"
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+
+# The materials, as for the DS: compiled in (a change needs a rebuild).
+$(PC_MATERIALS_CPP): $(DLSCENE) FORCE
+	@echo "  DLMAT   $(MATERIALDIR)/"
+	@mkdir -p $(@D)
+	$(V)$(DLSCENE) --materials-out $@ --material-root "$(MATERIALDIR)" --art-root "$(ARTDIR)"
+
+$(PC_MATERIALS_CPP).o: $(PC_MATERIALS_CPP)
 	@echo "  PCCXX   $<"
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
 

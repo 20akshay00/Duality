@@ -548,14 +548,15 @@ void Renderer::finishScreen(Engine screen, const ScreenLayout &layout, DisplaySt
     if (screen == Engine::Main) // the 3D layer: behind all 2D, or where its frontmost quad is
     {
         out.threeD.priority = uint8_t(quadBand_ ? quadBand_ : THREE_D_PRIORITY);
-        // Overbright quads: highlight shading and their toon table (until 3D-9 gives toon shading its own).
-        if (toonUsed_)
+        // Overbright quads: highlight shading and their toon table, unless Toon / Highlight meshes
+        // have it this frame (then the 3D renderer set both).
+        if (!toonTableTaken_ && toonUsed_)
         {
             out.threeD.control |= gx_control::HIGHLIGHT;
             for (int i = 0; i < 32; i++)
                 out.threeD.toonTable[i] = (toonUsed_ >> i) & 1u ? toon_[i] : 0;
         }
-        else
+        else if (!toonTableTaken_)
             out.threeD.control &= uint16_t(~gx_control::HIGHLIGHT);
     }
 }
@@ -884,6 +885,8 @@ int Renderer::addQuad(const CollectedSprite &item, int shiftX, int shiftY, QuadR
 // another brightening has it (a change of brightness no one sees).
 bool Renderer::brighten(Color modulate, SpriteQuad &quad)
 {
+    if (toonTableTaken_)
+        return false; // Toon / Highlight meshes have the table
     const int grey = std::max({modulate.red(), modulate.green(), modulate.blue()});
     for (int d : {0, -1, 1, -2, 2})
     {

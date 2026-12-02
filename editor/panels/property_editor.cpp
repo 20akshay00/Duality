@@ -78,6 +78,8 @@ std::optional<OrderedJson> PropertyEditor::draw(const CatalogMember &m, const Or
         return vector(value, 3, true);
     if (t == "Mesh")
         return pick(value, choices.meshes, choices.meshes, true);
+    if (t == "Material")
+        return pick(value, choices.materials, choices.materials, true);
     if (t == "String" && m.screenLayer && !choices.screenLayers.empty())
         return pick(value, choices.screenLayers, choices.screenLayers, false);
     if (t == "String")

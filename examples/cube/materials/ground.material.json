@@ -1,0 +1,5 @@
+// The garden's floor: the checker texture repeated 8 times each way.
+{
+  "albedoTexture": "checker",
+  "uv1Scale": [8, 8]
+}

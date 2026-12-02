@@ -173,6 +173,9 @@ public:
     // are kept in quads() and written by emitQuads() after the 3D nodes' commands. A finished list
     // (render run again without a new frame's commands) gets the same choices, nothing written.
     void setGeometry(GeometryList *list) { geometry_ = list; }
+    // Toon / Highlight meshes have the 3D toon table this frame (renderer_3d.h): overbright quads
+    // draw without their brightening (counted), and the table and HIGHLIGHT are left to the 3D side.
+    void setToonTableTaken(bool taken) { toonTableTaken_ = taken; }
     const SpriteQuads &quads() const { return quads_; }
     void emitQuads(GeometryList &list) const { quads_.emit(list); }
 
@@ -195,6 +198,7 @@ private:
     };
     // 2D through 3D.
     GeometryList *geometry_ = nullptr;
+    bool toonTableTaken_ = false;
     SpriteQuads quads_;
     QuadOwners *quadRecord_ = nullptr;
     int quadBand_ = 0; // the main engine's 3D layer's priority this frame (1..3; 0: no quad yet)

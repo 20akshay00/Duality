@@ -45,6 +45,7 @@
 #pragma once
 
 #include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/tree/renderer_3d.h"
 #include "duality/nodes/tree/scene_tree.h"
 
 #include <optional>
@@ -184,6 +185,7 @@ private:
     // reads it while the CPU waits for VBlank).
     uint32_t geometryWords_[DL_GEOMETRY_WORDS];
     GeometryList geometry_{geometryWords_, DL_GEOMETRY_WORDS};
+    renderer_3d::Frame3D frame3D_; // what the 3D renderer found for the list being built
 
     bool mainOnBottom_ = false;
     EngineSwap pendingSwap_;       // at the end of this frame

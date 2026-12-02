@@ -9,6 +9,7 @@
   "nodes": [
     { "name": "Swarm", "type": "Swarm", "props": { "core": "Core" } },
     { "name": "Camera", "type": "Camera3D", "parent": ".", "props": { "position": [0, 0, 4], "current": true } },
+    { "name": "Sun", "type": "DirectionalLight3D", "parent": ".", "props": { "rotation": [-37, -40, 0] } },
     { "name": "Core", "type": "MeshInstance3D", "parent": ".", "props": { "mesh": "BoxMesh" } },
     { "name": "Title", "type": "Label", "parent": ".",
       "props": { "text": "300 sprites through the 3D engine", "font": "ark10", "position": [128, 2], "align": "Center",

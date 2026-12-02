@@ -980,6 +980,16 @@ void present(const DisplayState &state)
         bgSetPriority(bgIds[int(Engine::Main)][0], threeD.priority & 3); // where sprites drawn as quads put it
         for (int i = 0; i < 32; i++) // 32 halfwords (never 8-bit writes)
             GFX_TOON_TABLE[i] = threeD.toonTable[i];
+        GFX_FOG_COLOR = threeD.fogColor;
+        GFX_FOG_OFFSET = threeD.fogOffset & 0x7FFF;
+        // The table as 8 words (I/O registers take 32-bit writes; never 8-bit ones to be safe).
+        volatile uint32_t *fogTable = reinterpret_cast<volatile uint32_t *>(GFX_FOG_TABLE);
+        for (int i = 0; i < 8; i++)
+            fogTable[i] = uint32_t(threeD.fogTable[4 * i] & 127) | uint32_t(threeD.fogTable[4 * i + 1] & 127) << 8 |
+                          uint32_t(threeD.fogTable[4 * i + 2] & 127) << 16 |
+                          uint32_t(threeD.fogTable[4 * i + 3] & 127) << 24;
+        for (int i = 0; i < 8; i++)
+            GFX_EDGE_TABLE[i] = threeD.edgeColors[i];
     }
     bgUpdate(); // the text layers' scroll; then line 0's registers over it (below)
     for (Engine screen : {Engine::Main, Engine::Sub})

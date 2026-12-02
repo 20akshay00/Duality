@@ -6,17 +6,19 @@
 //   fonts        the engine's fonts/ and the game's, converted in memory (RuntimeFont)
 //   art          art/, converted in memory (RuntimeTexture)
 //   maps         maps/: tile sets, layers and the maps' scenes (RuntimeMaps)
+//   materials    materials/*.material.json (RuntimeMaterials), for MeshInstance3D.materialOverride
 //   placeholders a stand-in for each texture registry.json lists that none of the above
 //                made: textures drawn by game code, which the editor doesn't run
 //   names        scenes and sounds, to check scene values against
 //
 // Everything it makes is registered with the engine (Texture::find, Font::find,
-// TileMapData::find) while it lives. Unload the preview before reloading or destroying it.
+// TileMapData::find, StandardMaterial3D::find) while it lives. Unload the preview before reloading or destroying it.
 
 #pragma once
 
 #include "editor/project/type_catalog.h"
 #include "duality/tools/game_type_table.h"
+#include "duality/tools/material_converter.h"
 #include "duality/tools/runtime_font.h"
 #include "duality/tools/runtime_maps.h"
 #include "duality/tools/runtime_texture.h"
@@ -60,6 +62,7 @@ public:
     // A map's scene (its JSON) by name, for instances; nullopt if there is no such map.
     std::optional<std::string> mapScene(const std::string &name) const;
     std::vector<std::string> mapSceneNames() const;
+    std::vector<std::string> materialNames() const { return materials_.names(); }
 
 private:
     // registry.json and docs.json into gameTypes_ and catalog_; returns the textures game
@@ -76,4 +79,5 @@ private:
     std::vector<std::string> artMessages_; // the art converter's errors and warnings, with their paths
     std::vector<std::unique_ptr<RuntimeTexture>> placeholders_;
     std::unique_ptr<RuntimeMaps> maps_;
+    RuntimeMaterials materials_; // materials/ (after the art: they name textures)
 };

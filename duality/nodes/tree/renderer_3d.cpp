@@ -1,37 +1,191 @@
 #include "duality/nodes/tree/renderer_3d.h"
 
 #include "duality/core/color.h"
+#include "duality/nodes/2d/screen_environment.h"
 #include "duality/nodes/3d/camera3d.h"
+#include "duality/nodes/3d/directional_light3d.h"
 #include "duality/nodes/3d/mesh_instance3d.h"
+#include "duality/platform/display_state.h"
 #include "duality/platform/geometry_list.h"
+#include "duality/render/fog_table.h"
+#include "duality/render/texture.h"
+#include "duality/render/textures_3d.h"
 
 namespace renderer_3d {
 
 namespace {
 
-// The default light (until 3D-9): where its light travels, in camera space: from the upper left,
-// in front of the camera, towards the lower right, away from it.
-constexpr Vector3 DEFAULT_LIGHT{fx12::fromRaw(2090), fx12::fromRaw(-2499), fx12::fromRaw(-2499)}; // (0.51, -0.61, -0.61)
-constexpr uint16_t DEFAULT_DIFFUSE = rgb15(31, 31, 31);
-constexpr uint16_t DEFAULT_AMBIENT = rgb15(8, 8, 8);
+constexpr uint16_t WHITE = rgb15(31, 31, 31);
 
-void addMeshes(const Node &node, const CameraView &view, GeometryList &list)
+int clamp31(int v) { return v < 0 ? 0 : v > 31 ? 31 : v; }
+
+// a + b x c per channel (5 bits each, c as a level 0..31), saturated.
+uint16_t addProduct(uint16_t a, uint16_t b, uint16_t c)
 {
+    auto ch = [](uint16_t v, int i) { return int((v >> (5 * i)) & 31); };
+    int out[3];
+    for (int i = 0; i < 3; i++)
+        out[i] = clamp31(ch(a, i) + (ch(b, i) * ch(c, i) + 15) / 31);
+    return rgb15(out[0], out[1], out[2]);
+}
+
+int alpha5(const Color &c) { return (c.alpha * 31 + 127) / 255; }
+
+// A level 0..1 (fx12) as a toon table index 0..31.
+int levelIndex(fx12 level)
+{
+    const int32_t raw = level.raw() < 0 ? 0 : level.raw() > 4096 ? 4096 : level.raw();
+    return int((raw * 31 + 2048) >> 12);
+}
+
+// What one walk of the tree finds before anything is drawn.
+struct Scene3D
+{
+    const ScreenEnvironment *environment = nullptr;
+    const DirectionalLight3D *lights[DirectionalLight3D::MAX_LIGHTS] = {};
+    int lightCount = 0;
+    bool toon = false, highlight = false; // a visible mesh uses them
+};
+
+void survey(const Node &node, Scene3D &scene)
+{
+    if (const ScreenEnvironment *env = node.as<ScreenEnvironment>(); env && env->appliesTo(Engine::Main))
+        scene.environment = env; // the last in tree order wins, as for the 2D effects
+    if (const Node3D *n3 = node.as<Node3D>(); n3 && !n3->isVisibleInTree())
+        return; // hidden: its subtree too
+    if (const DirectionalLight3D *light = node.as<DirectionalLight3D>())
+        if (scene.lightCount < DirectionalLight3D::MAX_LIGHTS)
+            scene.lights[scene.lightCount++] = light;
+    if (const MeshInstance3D *mesh = node.as<MeshInstance3D>(); mesh && mesh->mesh)
+    {
+        const ShadingMode mode = mesh->material().shadingMode;
+        scene.toon = scene.toon || mode == ShadingMode::Toon;
+        scene.highlight = scene.highlight || mode == ShadingMode::Highlight;
+    }
+    for (const Node &child : node.children())
+        survey(child, scene);
+}
+
+AlbedoTexture albedoOf(const Texture *texture)
+{
+    AlbedoTexture a;
+    if (!texture || !texture->quadReady())
+        return a;
+    a.ready = true;
+    a.imageParameter = texture->quadImage(0);
+    a.paletteParameter = texture->quadPalette();
+    if (const Texture3DData *stored = texture->texture3D())
+    {
+        a.width = stored->artWidth;
+        a.height = stored->artHeight;
+    }
+    else
+    {
+        a.width = texture->width();
+        a.height = texture->height();
+    }
+    return a;
+}
+
+struct Walk
+{
+    const CameraView &view;
+    const Scene3D &scene;
+    ShadeTable table;
+    uint16_t ambient;
+    GeometryList &list;
+};
+
+void addMeshes(const Node &node, const Walk &walk)
+{
+    if (const Node3D *n3 = node.as<Node3D>(); n3 && !n3->isVisibleInTree())
+        return; // hidden: its subtree too
     if (const MeshInstance3D *instance = node.as<MeshInstance3D>())
     {
-        if (!instance->isVisibleInTree())
-            return; // hidden: its subtree too
         MeshMatrix matrix;
         if (const Mesh *mesh = instance->mesh;
-            mesh && meshMatrix(view, instance->globalTransform(), mesh->scaleShift, matrix))
+            mesh && meshMatrix(walk.view, instance->globalTransform(), mesh->scaleShift, matrix))
         {
-            list.matrixLoad(matrix.loaded.toGx());
-            list.matrixScale(matrix.scale);
-            list.appendPacked(mesh->words, mesh->wordCount, mesh->polygons, mesh->vertices);
+            const StandardMaterial3D &material = instance->material();
+            uint8_t lights = 0;
+            for (int i = 0; i < walk.scene.lightCount; i++)
+                if (walk.scene.lights[i]->lightCullMask & instance->layers)
+                    lights = uint8_t(lights | 1u << i);
+            AlbedoTexture solid;
+            const bool tableMode = material.shadingMode == ShadingMode::Toon || material.shadingMode == ShadingMode::Highlight;
+            if (tableMode && !material.albedoTexture)
+                solid.ready = textures_3d::solidColour(material.albedoColor.value, solid.imageParameter,
+                                                       solid.paletteParameter);
+            const MeshLook look =
+                meshLook(material, lights, walk.table, walk.ambient, albedoOf(material.albedoTexture), solid);
+            if (look.drawn)
+            {
+                GeometryList &list = walk.list;
+                list.polygonAttributes(look.attributes);
+                list.diffuseAmbient(look.diffuse, look.ambient, look.diffuseAsColor);
+                list.specularEmission(look.specular, look.emission);
+                if (look.textured)
+                {
+                    list.textureImage(look.imageParameter);
+                    list.paletteBase(look.paletteParameter);
+                    list.matrixMode(GxMatrixMode::Texture);
+                    list.matrixLoad(look.textureMatrix);
+                    list.matrixMode(GxMatrixMode::PositionVector);
+                }
+                else
+                    list.textureImage(0);
+                list.matrixLoad(matrix.loaded.toGx());
+                list.matrixScale(matrix.scale);
+                list.appendPacked(mesh->words, mesh->wordCount, mesh->polygons, mesh->vertices);
+            }
         }
     }
     for (const Node &child : node.children())
-        addMeshes(child, view, list);
+        addMeshes(child, walk);
+}
+
+// The screen's registers from its environment (or the defaults).
+void setRegisters(const ScreenEnvironment &env, const Camera3D &camera, ShadeTable table, ThreeDState &out)
+{
+    uint16_t control = gx_control::DEFAULT;
+    const int clearAlpha = alpha5(env.clearColor);
+    out.clearColor = gxClearColor(env.clearColor.value, clearAlpha, 0, env.fogEnabled && clearAlpha > 0);
+    if (env.fogEnabled)
+    {
+        DepthRange range;
+        range.wBuffer = env.wBuffer;
+        range.orthographic = camera.projection == CameraProjection::Orthogonal;
+        range.zNear = camera.zNear;
+        range.zFar = camera.zFar;
+        const FogRegisters fog = fog_table::fogFor(env.fogDepthBegin, env.fogDepthEnd, range);
+        control = uint16_t(control | gx_control::FOG | uint16_t(fog.shift & 15) << 8);
+        out.fogColor = uint32_t(env.fogLightColor.value & 0x7FFF) | uint32_t(alpha5(env.fogLightColor)) << 16;
+        out.fogOffset = fog.offset;
+        for (int i = 0; i < 32; i++)
+            out.fogTable[i] = fog.density[i];
+    }
+    if (env.edgeMarking)
+        control |= gx_control::EDGE_MARKING;
+    for (uint16_t &c : out.edgeColors)
+        c = uint16_t(env.edgeColor.value & 0x7FFF);
+    if (env.antialiasing)
+        control |= gx_control::ANTIALIASING;
+    const int threshold = levelIndex(env.alphaScissorThreshold);
+    if (threshold > 0)
+    {
+        control |= gx_control::ALPHA_TEST;
+        out.alphaTestReference = uint8_t(threshold > 30 ? 30 : threshold - 1); // alpha below the threshold hidden
+    }
+    else
+        out.alphaTestReference = 0;
+    if (table == ShadeTable::Toon)
+        toonBands(env.toonShadowColor.value, env.toonLightColor.value, env.toonThreshold, out.toonTable);
+    else if (table == ShadeTable::Highlight)
+    {
+        control |= gx_control::HIGHLIGHT;
+        highlightRamp(env.highlightColor.value, env.highlightThreshold, out.toonTable);
+    }
+    out.control = control;
 }
 
 } // namespace
@@ -64,25 +218,144 @@ bool meshMatrix(const CameraView &view, const Transform3D &mesh, int scaleShift,
     return true;
 }
 
-void build(const Node &root, GeometryList &list)
+GxMatrix4x4 textureMatrix(int width, int height, Vector2 scale, Vector2 offset)
 {
+    // S' = (S m0 + T m4 + m8 + m12) >> 12 in 1.11.4 (GBATEK, mode 1). S is u x 4096, so m0 =
+    // width x 16 texels-in-sixteenths x scale / 4096 = scale.raw x width / 256; the offset, in
+    // m12, is offset x width x 16, shifted up by 12.
+    auto clamp32 = [](int64_t v) {
+        return int32_t(v > INT32_MAX ? INT32_MAX : v < INT32_MIN ? INT32_MIN : v);
+    };
+    GxMatrix4x4 m;
+    m.words[0] = clamp32(int64_t(scale.x.raw()) * width / 256);
+    m.words[5] = clamp32(int64_t(scale.y.raw()) * height / 256);
+    m.words[10] = 4096;
+    m.words[15] = 4096;
+    m.words[12] = clamp32(int64_t(offset.x.raw()) * width * 16);
+    m.words[13] = clamp32(int64_t(offset.y.raw()) * height * 16);
+    return m;
+}
+
+void toonBands(uint16_t shadow, uint16_t light, fx12 threshold, uint16_t table[32])
+{
+    const int split = levelIndex(threshold);
+    for (int i = 0; i < 32; i++)
+        table[i] = uint16_t((i < split ? shadow : light) & 0x7FFF);
+}
+
+void highlightRamp(uint16_t colour, fx12 threshold, uint16_t table[32])
+{
+    const int start = levelIndex(threshold);
+    for (int i = 0; i < 32; i++)
+    {
+        if (i <= start || start >= 31)
+        {
+            table[i] = 0;
+            continue;
+        }
+        const int level = (i - start) * 31 / (31 - start); // 0..31 across the ramp
+        table[i] = addProduct(0, colour, rgb15(level, level, level));
+    }
+}
+
+MeshLook meshLook(const StandardMaterial3D &m, uint8_t lights, ShadeTable table, uint16_t ambient,
+                  const AlbedoTexture &texture, const AlbedoTexture &solid)
+{
+    MeshLook look;
+    const int alpha = alpha5(m.albedoColor);
+    if (alpha == 0 && !m.wireframe)
+    {
+        look.drawn = false;
+        return look;
+    }
+    GxPolygonAttributes &a = look.attributes;
+    a.alpha = uint8_t(m.wireframe ? 0 : alpha);
+    a.id = uint8_t(m.polygonId & 63);
+    a.fog = m.fog;
+    a.depthEqual = m.depthTestEqual;
+    a.translucentDepth = m.depthDrawTranslucent;
+    a.front = m.cullMode != CullMode::Front;
+    a.back = m.cullMode != CullMode::Back;
+
+    const bool usesTable = (m.shadingMode == ShadingMode::Toon && table == ShadeTable::Toon) ||
+                           (m.shadingMode == ShadingMode::Highlight && table == ShadeTable::Highlight);
+    const uint16_t albedo = uint16_t(m.albedoColor.value & 0x7FFF);
+    if (m.shadingMode == ShadingMode::Unshaded)
+    {
+        a.lights = 0;
+        look.diffuse = albedo; // the vertex colour now (bit 15), and after any NORMAL (the emission)
+        look.diffuseAsColor = true;
+        look.emission = addProduct(m.emission.value, albedo, WHITE);
+    }
+    else if (usesTable)
+    {
+        // Lit white: the vertex red is the light level, the table's index.
+        a.lights = lights;
+        a.mode = GxPolygonMode::ToonHighlight;
+        look.diffuse = WHITE;
+        look.specular = uint16_t(m.specular.value & 0x7FFF);
+        look.emission = addProduct(m.emission.value, WHITE, ambient);
+    }
+    else // Lambert (and a Toon / Highlight material that lost the table)
+    {
+        a.lights = lights;
+        look.diffuse = albedo;
+        look.specular = uint16_t(m.specular.value & 0x7FFF);
+        look.emission = addProduct(m.emission.value, albedo, ambient);
+    }
+
+    if (texture.ready)
+    {
+        look.textured = true;
+        const uint32_t keep = texture.imageParameter & ~(0xFu << 16 | 3u << 30); // offset, size, format, colour 0
+        look.imageParameter = keep | uint32_t(m.textureRepeat) << 16 | uint32_t(m.textureRepeat) << 17 |
+                              uint32_t(GxTexCoordSource::TexCoord) << 30;
+        look.paletteParameter = texture.paletteParameter;
+        look.textureMatrix = textureMatrix(texture.width, texture.height, m.uv1Scale, m.uv1Offset);
+    }
+    else if (usesTable && solid.ready && albedo != WHITE)
+    {
+        look.textured = true;
+        look.imageParameter = solid.imageParameter;
+        look.paletteParameter = solid.paletteParameter;
+        look.textureMatrix = textureMatrix(8, 8, Vector2{1, 1}, Vector2{0, 0});
+    }
+    return look;
+}
+
+Frame3D build(const Node &root, GeometryList &list, ThreeDState &out)
+{
+    Frame3D frame;
     const Camera3D *camera = Camera3D::currentIn(root);
+    Scene3D scene;
+    survey(root, scene);
+    static const ScreenEnvironment defaults; // an environment's defaults where the scene has none
+    const ScreenEnvironment &env = scene.environment ? *scene.environment : defaults;
+    frame.table = scene.toon ? ShadeTable::Toon : scene.highlight ? ShadeTable::Highlight : ShadeTable::None;
+    frame.wBuffer = env.wBuffer;
     if (!camera)
-        return;
+    {
+        frame.table = ShadeTable::None;
+        out.control = gx_control::DEFAULT;
+        out.clearColor = 0;
+        return frame;
+    }
+    frame.hasCamera = true;
+    setRegisters(env, *camera, frame.table, out);
+
+    const CameraView view = cameraView(camera->globalTransform());
     list.viewport(0, 0, 255, 191);
     list.matrixMode(GxMatrixMode::Projection);
     list.matrixLoad(camera->cameraProjection().toGx());
     list.matrixMode(GxMatrixMode::PositionVector);
-    list.matrixIdentity(); // the light below is turned by the identity: it stays fixed to the camera
-    list.lightVector(0, DEFAULT_LIGHT);
-    list.lightColor(0, rgb15(31, 31, 31));
-    list.diffuseAmbient(DEFAULT_DIFFUSE, DEFAULT_AMBIENT);
-    list.specularEmission(0, 0);
-    GxPolygonAttributes attributes;
-    attributes.lights = 1;
-    list.polygonAttributes(attributes);
-    list.textureImage(0);
-    addMeshes(root, cameraView(camera->globalTransform()), list);
+    list.matrixIdentity(); // the lights' directions are in the camera's view already
+    for (int i = 0; i < scene.lightCount; i++)
+    {
+        list.lightVector(i, view.inverseRotation * scene.lights[i]->direction());
+        list.lightColor(i, scene.lights[i]->hardwareColor());
+    }
+    addMeshes(root, Walk{view, scene, frame.table, uint16_t(env.ambientLightColor.value & 0x7FFF), list});
+    return frame;
 }
 
 } // namespace renderer_3d

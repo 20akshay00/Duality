@@ -1,5 +1,5 @@
 // The camera's pivot (scenes/cube.scene.json): the D-pad turns it, and the Camera3D, its child a
-// few metres back, swings round the shapes with it. Start: the raw-commands scene.
+// few metres back, swings round the shapes with it. Start: the next scene (nextScene).
 
 #pragma once
 
@@ -19,11 +19,13 @@ public:
     int turnSpeed = 256;
     /// The furthest it tilts up or down, in binary radians (6372 is 70 degrees).
     int maxTilt = 6372;
+    /// The scene Start goes to.
+    const char *nextScene = "raw";
 
     void process() override
     {
         if (input::pressed("next_scene"))
-            tree()->changeScene("raw");
+            tree()->changeScene(nextScene);
         const int yaw = (input::held("turn_left") ? turnSpeed : 0) - (input::held("turn_right") ? turnSpeed : 0);
         // Up raises the camera over the shapes: a negative pitch brings the back (+z, where the camera
         // is) up.

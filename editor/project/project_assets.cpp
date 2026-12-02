@@ -27,6 +27,7 @@ bool readText(const std::string &path, std::string &out)
 void ProjectAssets::clear()
 {
     maps_.reset(); // before the art and fonts: nothing else refers to them, but keep the order tidy
+    materials_.clear();
     placeholders_.clear();
     art_.clear();
     artMessages_.clear();
@@ -102,6 +103,7 @@ void ProjectAssets::load(const std::string &projectFolder, const std::string &en
     artMessages_.insert(artMessages_.end(), warnings.begin() + long(warningsBefore), warnings.end());
     maps_ = std::make_unique<RuntimeMaps>();
     maps_->load(projectFolder + "/maps", messages, warnings);
+    materials_.load(projectFolder + "/materials", {}, messages); // texture names checked by the build
 
     for (const auto &[name, size] : gameTextures)
     {

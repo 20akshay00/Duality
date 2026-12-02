@@ -68,6 +68,8 @@ struct PackedCommandWriter
         inPrimitive_ = false;
     }
     constexpr void normal(const Vector3 &n) { add(GxCommand::Normal, {gxNormal(n.x.raw(), n.y.raw(), n.z.raw())}); }
+    // Raw 1.11.4 words; meshes store Godot's 0..1 as u x 4096 (the texture matrix scales them).
+    constexpr void texCoord(int32_t s, int32_t t) { add(GxCommand::TexCoord, {gxTexCoord(s, t)}); }
     constexpr void vertex(const Vector3 &v)
     {
         if (!gxVertex16Fits(v.x.raw()) || !gxVertex16Fits(v.y.raw()) || !gxVertex16Fits(v.z.raw()))

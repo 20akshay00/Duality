@@ -1,0 +1,52 @@
+{
+  // Lights, materials and the 3D environment (3D-9, docs/3d.html section 5h): a warm sun and a cool
+  // fill light, a checker floor (a texture repeated), a lit clay box with a little shine, a toon ball
+  // outlined by edge marking, a see-through glass block, an unshaded lamp, and two rows of posts
+  // fading into the fog. The D-pad turns the camera; Start: the raw commands scene.
+  "nodes": [
+    { "name": "Garden", "type": "Node3D" },
+    { "name": "Environment", "type": "ScreenEnvironment", "parent": ".",
+      "props": { "ambientLightColor": "#303848", "clearColor": "#a0b0c8", "fogEnabled": true,
+                 "fogLightColor": "#a0b0c8", "fogDepthBegin": 6, "fogDepthEnd": 28, "edgeMarking": true,
+                 "edgeColor": "#202028" } },
+    { "name": "Pivot", "type": "Turntable", "parent": ".", "props": { "rotation": [-15, 0, 0], "nextScene": "raw" } },
+    { "name": "Camera", "type": "Camera3D", "parent": "Pivot",
+      "props": { "position": [0, 0, 7], "zNear": 0.25, "zFar": 40, "current": true } },
+    { "name": "Sun", "type": "DirectionalLight3D", "parent": ".",
+      "props": { "rotation": [-50, 30, 0], "lightColor": "#fff0d0" } },
+    { "name": "Fill", "type": "DirectionalLight3D", "parent": ".",
+      "props": { "rotation": [-20, -160, 0], "lightColor": "#6080c0", "lightEnergy": 0.5 } },
+    { "name": "Floor", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "PlaneMesh", "materialOverride": "ground", "position": [0, -1, -6], "scale": [12, 1, 12] } },
+    { "name": "ClayBox", "type": "Spinner", "parent": ".",
+      "props": { "mesh": "BoxMesh", "materialOverride": "clay", "position": [-2, -0.5, 0] } },
+    { "name": "ToonBall", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "SphereMesh", "materialOverride": "toon", "position": [0, -0.2, 0], "scale": [1.6, 1.6, 1.6] } },
+    { "name": "Glass", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "BoxMesh", "materialOverride": "glass", "position": [2, -0.25, 0], "scale": [1, 1.5, 1] } },
+    { "name": "Lamp", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "SphereMesh", "materialOverride": "lamp", "position": [2, 1, 0], "scale": [0.4, 0.4, 0.4] } },
+    { "name": "PostL1", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "CylinderMesh", "materialOverride": "clay", "position": [-3.5, 0, -4], "scale": [0.6, 1, 0.6] } },
+    { "name": "PostL2", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "CylinderMesh", "materialOverride": "clay", "position": [-3.5, 0, -9], "scale": [0.6, 1, 0.6] } },
+    { "name": "PostL3", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "CylinderMesh", "materialOverride": "clay", "position": [-3.5, 0, -14], "scale": [0.6, 1, 0.6] } },
+    { "name": "PostL4", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "CylinderMesh", "materialOverride": "clay", "position": [-3.5, 0, -19], "scale": [0.6, 1, 0.6] } },
+    { "name": "PostR1", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "CylinderMesh", "materialOverride": "clay", "position": [3.5, 0, -4], "scale": [0.6, 1, 0.6] } },
+    { "name": "PostR2", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "CylinderMesh", "materialOverride": "clay", "position": [3.5, 0, -9], "scale": [0.6, 1, 0.6] } },
+    { "name": "PostR3", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "CylinderMesh", "materialOverride": "clay", "position": [3.5, 0, -14], "scale": [0.6, 1, 0.6] } },
+    { "name": "PostR4", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "CylinderMesh", "materialOverride": "clay", "position": [3.5, 0, -19], "scale": [0.6, 1, 0.6] } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "duality: garden (lights, materials, fog)", "position": [6, 262], "color": "#ffe070" } },
+    { "name": "Help", "type": "Label", "parent": ".",
+      "props": { "text": "D-pad: turn the camera", "position": [6, 290] } },
+    { "name": "SceneHelp", "type": "Label", "parent": ".",
+      "props": { "text": "Start: the raw commands scene", "position": [6, 306] } }
+  ]
+}

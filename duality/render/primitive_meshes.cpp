@@ -5,6 +5,11 @@
 //
 // Every polygon is counter-clockwise seen from outside (its front), so (v1 - v0) x (v2 - v0)
 // points away from the shape; normals are per face for flat sides, per vertex for round ones.
+//
+// Texture coordinates are Godot's 0..1 (u right, v down the image), stored x 4096 (UV below);
+// the renderer's texture matrix scales them to the texture (renderer_3d.h). Each box face and
+// the plane show the whole image; the sphere and the cylinder's side wrap it once around (u)
+// from top to bottom (v); the cylinder's ends show it flat.
 
 #include "duality/render/mesh.h"
 
@@ -21,6 +26,10 @@ constexpr int SPARE = 4096;          // the first run's capacity, in words
 constexpr int ROUND_SEGMENTS = 16;   // around a sphere or cylinder
 constexpr int SPHERE_RINGS = 8;      // from pole to pole
 constexpr int FULL_TURN = 32768;     // binary radians
+constexpr int UV = 4096;             // texture coordinate 1.0 as stored
+
+// A quad's corners in the order the shapes list them (from the bottom left, counter-clockwise).
+constexpr int QUAD_UV[4][2] = {{0, UV}, {UV, UV}, {UV, 0}, {0, 0}};
 
 // A box 1 unit a side, centred: six quads.
 template <int Capacity>
@@ -44,8 +53,12 @@ constexpr PackedCommandWriter<Capacity> writeBox()
     for (const Face &f : FACES)
     {
         w.normal(Vector3{f.normal[0], f.normal[1], f.normal[2]});
-        for (const auto &c : f.corners)
+        for (int i = 0; i < 4; i++)
+        {
+            const auto &c = f.corners[i];
+            w.texCoord(QUAD_UV[i][0], QUAD_UV[i][1]);
             w.vertex(Vector3{c[0], c[1], c[2]} / 2);
+        }
     }
     w.end();
     w.close();
@@ -59,10 +72,12 @@ constexpr PackedCommandWriter<Capacity> writePlane()
     PackedCommandWriter<Capacity> w;
     w.begin(GxPrimitive::Quads);
     w.normal(Vector3::UP);
-    w.vertex(Vector3{-1, 0, 1});
-    w.vertex(Vector3{1, 0, 1});
-    w.vertex(Vector3{1, 0, -1});
-    w.vertex(Vector3{-1, 0, -1});
+    constexpr int CORNERS[4][2] = {{-1, 1}, {1, 1}, {1, -1}, {-1, -1}}; // x, z
+    for (int i = 0; i < 4; i++)
+    {
+        w.texCoord(QUAD_UV[i][0], QUAD_UV[i][1]);
+        w.vertex(Vector3{CORNERS[i][0], 0, CORNERS[i][1]});
+    }
     w.end();
     w.close();
     return w;
@@ -84,6 +99,7 @@ constexpr PackedCommandWriter<Capacity> writeSphere()
     auto corner = [&](int ring, int segment) {
         const Vector3 n = sphereDirection(ring * RING, segment * SEGMENT);
         w.normal(n);
+        w.texCoord(segment * UV / ROUND_SEGMENTS, ring * UV / SPHERE_RINGS);
         w.vertex(n / 2);
     };
     w.begin(GxPrimitive::Triangles); // the caps
@@ -121,7 +137,13 @@ constexpr PackedCommandWriter<Capacity> writeCylinder()
     auto rim = [](int segment, int y) { return Vector3{cosFx(segment * SEGMENT) / 2, y, sinFx(segment * SEGMENT) / 2}; };
     auto side = [&](int segment, int y) {
         w.normal(Vector3{cosFx(segment * SEGMENT), 0, sinFx(segment * SEGMENT)});
+        w.texCoord(segment * UV / ROUND_SEGMENTS, y > 0 ? 0 : UV);
         w.vertex(rim(segment, y));
+    };
+    // An end's point, its image laid flat: x right, z down the image.
+    auto flat = [&](const Vector3 &p) {
+        w.texCoord(UV / 2 + p.x.raw(), UV / 2 + p.z.raw());
+        w.vertex(p);
     };
     w.begin(GxPrimitive::Quads);
     for (int s = 0; s < ROUND_SEGMENTS; s++)
@@ -136,16 +158,16 @@ constexpr PackedCommandWriter<Capacity> writeCylinder()
     w.normal(Vector3::UP);
     for (int s = 0; s < ROUND_SEGMENTS; s++)
     {
-        w.vertex(Vector3{0, 1, 0});
-        w.vertex(rim(s + 1, 1));
-        w.vertex(rim(s, 1));
+        flat(Vector3{0, 1, 0});
+        flat(rim(s + 1, 1));
+        flat(rim(s, 1));
     }
     w.normal(Vector3::DOWN);
     for (int s = 0; s < ROUND_SEGMENTS; s++)
     {
-        w.vertex(Vector3{0, -1, 0});
-        w.vertex(rim(s, -1));
-        w.vertex(rim(s + 1, -1));
+        flat(Vector3{0, -1, 0});
+        flat(rim(s, -1));
+        flat(rim(s + 1, -1));
     }
     w.end();
     w.close();

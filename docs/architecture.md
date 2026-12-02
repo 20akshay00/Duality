@@ -533,6 +533,9 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   monitor, Dear ImGui vendored) is done: see "Debug tools" above.
 - **The editor's known limitations (kept current; remove an entry when it is fixed):**
   - *Behaviour:*
+    - Materials (`materials/*.material.json`) are picked by name in the inspector but edited only
+      as files (no material inspector yet); the canvas doesn't draw 3D, so they don't show there.
+      A mesh's `layers` is a plain number (no layer names, unlike collision layers).
     - The scene shown beside a one-screen scene (Screens view) is loaded when the tab becomes
       active or the layout or choice changes: edits to it in another tab show after switching
       back. The World view shows a one-screen scene alone (the two scenes are separate worlds).
@@ -2531,6 +2534,27 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   `examples/showcase` scene `swarm`: 300 tinted, turning, translucent motes around a box (X: hardware sprites, A:
   flash). Tests: tests/nodes/tree/test_sprite_quads.cpp (untiling, placement, the Auto rule, IDs, pixels through the
   PC's engines, overbright).
+- **Built (3D-9, 2026-12-03): lights, materials and the 3D environment** (docs/3d.html, section 5h; decisions in
+  3d-plan.md "Made in 3D-9"). **`DirectionalLight3D`** (`lightColor`, `lightEnergy` 0..1, `lightCullMask`): the first
+  four visible ones take the hardware's slots, directions turned into the camera's view on the CPU; a mesh's `layers`
+  & a light's mask -> POLYGON_ATTR light bits. No default light any more. **`StandardMaterial3D`**
+  (`render/standard_material_3d.h`, a subset: albedo colour / texture, shading Unshaded / Lambert / Toon / Highlight,
+  specular, emission, cull mode, uv1Scale / uv1Offset, repeat, fog, depth test equal, depth write when translucent,
+  wireframe, polygon ID) is a resource: `materials/NAME.material.json` -> dlscene `--materials-out` -> generated
+  materials.cpp (DS and PC host), `MaterialEntry` list, `StandardMaterial3D::find`; dlscene's scene runs and the
+  editor register them at run time (`RuntimeMaterials`, duality/tools/material_converter.h). PropType `Material`
+  (scene format 8). `MeshInstance3D.materialOverride` holds its texture's quad form while in the tree.
+  **`renderer_3d`**: a survey walk (environment, lights, which shading modes are drawn) then the mesh walk;
+  `meshLook` turns a material into POLYGON_ATTR / DIF_AMB / SPE_EMI / texture image and matrix; ambient light folded
+  into emission (the DS's ambient is per light); Toon / Highlight lit white with the albedo from the texture or a
+  solid-colour texture (`textures_3d::solidColour`); one toon table per screen (`ShadeTable`: Toon, else Highlight;
+  `Renderer::setToonTableTaken` stops overbright quads). Built-in meshes carry 0..1 texture coordinates (x 4096)
+  scaled by a texture matrix per textured mesh. **`ScreenEnvironment`'s 3D group**: ambientLightColor, clearColor,
+  fog (begin / end in metres -> `render/fog_table.h`: offset, shift, densities filled by distance), edgeMarking +
+  edgeColor, antialiasing, alphaScissorThreshold (ALPHA_TEST_REF), wBuffer, toon bands, highlight ramp.
+  `ThreeDState` gained FOG_COLOR / FOG_OFFSET / FOG_TABLE / EDGE_COLOR (written at VBlank on the DS); the PC rendering
+  engine draws fog (`applyFog`); edges and AA wait for 3D-10. `examples/cube` scene `garden`. Meshes are copied into
+  the frame's list, and the sphere is now 2284 words: the cube example sets `DL_GEOMETRY_WORDS=16384`.
 
 ## Rules that keep a 3DS port possible
 

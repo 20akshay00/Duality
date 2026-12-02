@@ -127,6 +127,13 @@
 //   relative to the repo root).
 // ---------------------------------------------------------------------------
 const ENTRIES = [
+  { name: "std::list: elements that never move", since: "C++98", cat: "Library",
+    summary: "A std::list keeps each element in its own node, so adding or removing others never moves it: a pointer to an element stays valid for as long as that element exists (a std::vector moves all of them when it grows). The editor's RuntimeMaterials holds each material in one list and a MaterialEntry pointing at it in another; the entries join the engine's list of named materials, so the materials must stay put. PC only: the DS build keeps materials in globals.",
+    code: `std::list<Held> held_;             // the materials
+std::list<MaterialEntry> entries_;  // each points into held_
+Held &h = held_.emplace_back(Held{name, material});
+entries_.emplace_back(h.name.c_str(), h.material, textureId); // h's address never changes`,
+    where: ["duality/tools/material_converter.h"] },
   { name: "__attribute__((section, long_call, target(\"arm\"))): code in ITCM, as ARM", since: "GCC extension", cat: "Attributes",
     summary: "section(\".itcm\") puts a function's code in a named section, which the DS's linker script places in ITCM (32 KB of instruction memory beside the ARM9, read without waiting). target(\"arm\") compiles that one function as 32-bit ARM code while the rest is Thumb. long_call makes callers load its address instead of using a branch, which can't reach ITCM from main RAM. duality wraps the three in DL_HOT (empty on the PC) for the few loops that dominate a frame.",
     code: `#if defined(__NDS__)

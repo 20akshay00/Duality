@@ -37,7 +37,7 @@
 //     const SceneData* -> Scene, an enum with DL_ENUM -> Enum, const char* -> String,
 //     Color -> Color, const Font* -> Font, const SoundEntry* -> Sound, PointList -> PointList
 //     (accessors only: the setter copies the points), Vector3 -> Vector3,
-//     EulerAngles -> EulerAngles, const Mesh* -> Mesh.  DL_ANGLE(member) marks an int as an angle.
+//     EulerAngles -> EulerAngles, const Mesh* -> Mesh, StandardMaterial3D* -> Material.  DL_ANGLE(member) marks an int as an angle.
 // Setters run their side effects (Sprite2D::setTexture acquires VRAM), so a
 // property set by the loader behaves exactly like one set by code.
 //
@@ -68,6 +68,7 @@ class TileMapData;
 struct SceneData;
 struct SoundEntry;
 struct Mesh;
+struct StandardMaterial3D;
 
 // ---------------------------------------------------------------------------
 // Properties
@@ -94,6 +95,7 @@ enum class PropType : uint8_t
     Vector3,     // a Vector3, written [x, y, z] in scene files
     EulerAngles, // an EulerAngles (binary radians per axis); scene files write degrees [x, y, z]
     Mesh,        // a const Mesh* (render/mesh.h), written by mesh name ("BoxMesh")
+    Material,    // a StandardMaterial3D* (render/standard_material_3d.h), written by material name
 };
 
 // The most points a PointList property holds (the scene format's size byte: 1 + 8 per point).
@@ -137,6 +139,7 @@ struct EnumInfo
 //     Font: const Font*            Sound: const SoundEntry*      TileMap: const TileMapData*
 //     PointList: PointList (valid only during the call: a setter copies the points)
 //     Vector3: Vector3             EulerAngles: EulerAngles      Mesh: const Mesh*
+//     Material: StandardMaterial3D*
 // `set` receives a pointer to such a value; `get` writes one to `out`.
 struct Property
 {
@@ -246,7 +249,7 @@ constexpr bool canBeProperty()
                std::is_same_v<V, const char *> || std::is_same_v<V, Color> || std::is_same_v<V, const Font *> ||
                std::is_same_v<V, const SoundEntry *> || std::is_same_v<V, const TileMapData *> ||
                std::is_same_v<V, PointList> || std::is_same_v<V, Vector3> || std::is_same_v<V, EulerAngles> ||
-               std::is_same_v<V, const Mesh *>;
+               std::is_same_v<V, const Mesh *> || std::is_same_v<V, StandardMaterial3D *>;
 }
 
 template <class V>
@@ -286,6 +289,8 @@ constexpr PropType propTypeOf()
         return PropType::EulerAngles;
     else if constexpr (std::is_same_v<V, const Mesh *>)
         return PropType::Mesh;
+    else if constexpr (std::is_same_v<V, StandardMaterial3D *>)
+        return PropType::Material;
     else
         static_assert(alwaysFalse<V>, "this member type can't be a property (yet)");
 }

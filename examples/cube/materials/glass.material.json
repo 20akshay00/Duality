@@ -1,0 +1,6 @@
+// See-through, both sides drawn, a cool tint.
+{
+  "albedoColor": "#a0ffc080",
+  "cullMode": "Disabled",
+  "polygonId": 16
+}

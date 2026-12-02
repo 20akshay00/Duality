@@ -14,7 +14,23 @@ DL_TYPE(ScreenEnvironment,
         DL_FIELD(tint),
         DL_FIELD(mosaic),
         DL_FIELD(backdrop),
-        DL_FIELD(echo));
+        DL_FIELD(echo),
+        DL_FIELD(ambientLightColor),
+        DL_FIELD(clearColor),
+        DL_FIELD(fogEnabled),
+        DL_FIELD(fogLightColor),
+        DL_FIELD(fogDepthBegin),
+        DL_FIELD(fogDepthEnd),
+        DL_FIELD(edgeMarking),
+        DL_FIELD(edgeColor),
+        DL_FIELD(antialiasing),
+        DL_FIELD(alphaScissorThreshold),
+        DL_FIELD(wBuffer),
+        DL_FIELD(toonShadowColor),
+        DL_FIELD(toonLightColor),
+        DL_FIELD(toonThreshold),
+        DL_FIELD(highlightColor),
+        DL_FIELD(highlightThreshold));
 
 bool ScreenEnvironment::appliesTo(Engine engine) const
 {

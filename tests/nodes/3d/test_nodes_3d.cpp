@@ -4,10 +4,12 @@
 
 #include "duality/nodes/2d/node2d.h"
 #include "duality/nodes/3d/camera3d.h"
+#include "duality/nodes/3d/directional_light3d.h"
 #include "duality/nodes/3d/mesh_instance3d.h"
 #include "duality/nodes/tree/renderer_3d.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/nodes/tree/tween.h"
+#include "duality/platform/display_state.h"
 #include "duality/platform/geometry_list.h"
 #include "duality/platform/pc/geometry_engine.h"
 #include "duality/render/mesh.h"
@@ -31,11 +33,12 @@ struct Drawn
     uint32_t words[8192];
     GeometryList list{words, 8192};
     GeometryEngine engine;
+    ThreeDState registers;
 
     const PolygonList &draw(Node &root)
     {
         list.clear();
-        renderer_3d::build(root, list);
+        renderer_3d::build(root, list, registers);
         list.finish(GxSwap{});
         engine.run(list.words(), list.wordCount());
         return engine.polygons();
@@ -209,20 +212,24 @@ TEST(renderer_3d_draws_nothing_without_a_camera)
     tree.propagate();
     uint32_t words[64];
     GeometryList list(words, 64);
-    renderer_3d::build(root, list);
+    ThreeDState registers;
+    CHECK(!renderer_3d::build(root, list, registers).hasCamera);
     CHECK(list.empty());
 }
 
 TEST(renderer_3d_box_in_front_shows_its_front_face)
 {
-    // Seen straight on from 3 m only the +z face faces the camera; the default light reaches it
-    // from the upper left, so it's lit (brighter than ambient alone, below white).
+    // Seen straight on from 3 m only the +z face faces the camera; a light tilted 45 degrees down
+    // reaches it at an angle, so it's lit (brighter than ambient alone, below white).
     Node root;
     Camera3D camera;
     MeshInstance3D box;
+    DirectionalLight3D sun;
+    sun.rotation.x = -4096; // -45 degrees: shining forward and down
     box.mesh = Mesh::find("BoxMesh");
     box.position = {0, 0, -3};
     root.addChild(camera);
+    root.addChild(sun);
     root.addChild(box);
     SceneTree tree;
     tree.setRoot(root);

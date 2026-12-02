@@ -5,6 +5,7 @@
 #include "duality/core/hash.h"
 #include "duality/render/font.h"
 #include "duality/render/mesh.h"
+#include "duality/render/standard_material_3d.h"
 #include "duality/render/texture.h"
 #include "duality/render/tile_map_data.h"
 #include "duality/nodes/io/scene_format.h"
@@ -224,6 +225,14 @@ void checkValue(Reader &r, const SceneData &scene, const SceneHeader &h, const N
                   (unsigned long)id);
         break;
     }
+    case PropType::Material:
+    {
+        uint32_t id = r.u32();
+        DL_ASSERT(StandardMaterial3D::find(id),
+                  "scene '%s': node '%s': unknown material ID %08lx (materials are materials/NAME.material.json)",
+                  scene.name, rec.name, (unsigned long)id);
+        break;
+    }
     case PropType::Scene:
     {
         uint32_t id = r.u32();
@@ -337,6 +346,12 @@ void setValue(Reader &r, const SceneHeader &h, Node &node, const Property &p)
     case PropType::Mesh:
     {
         const Mesh *v = Mesh::find(r.u32());
+        p.set(node, &v);
+        break;
+    }
+    case PropType::Material:
+    {
+        StandardMaterial3D *v = StandardMaterial3D::find(r.u32());
         p.set(node, &v);
         break;
     }

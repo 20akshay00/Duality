@@ -1,28 +1,53 @@
 // The 3D renderer: walks a tree once per frame and adds its 3D nodes to the frame's geometry
-// command list (docs/3d.html, section 5f). SceneStage::render() runs it for the main engine's tree,
-// after process() and propagation and after any raw commands the game added (tree()->geometry()),
-// just before the list is ended.
+// command list (docs/3d.html, sections 5f and 5h). SceneStage::render() runs it for the main
+// engine's tree, after process() and propagation and after any raw commands the game added
+// (tree()->geometry()), before the 2D renderer (which may add sprites as quads after it).
 //
 // What it adds, when the tree has a camera:
-//   VIEWPORT (the whole screen), the camera's projection (MTX_MODE 0, MTX_LOAD_4x4),
-//   the default light and material (until 3D-9: one white light from the upper left, fixed to the
-//   camera; white diffuse, dark grey ambient), the polygon attributes (lit by light 0, front faces,
-//   solid), no texture; then per visible MeshInstance3D with a mesh:
+//   VIEWPORT (the whole screen), the camera's projection (MTX_MODE 0, MTX_LOAD_4x4);
+//   the lights: the first four visible DirectionalLight3Ds, their directions turned into the
+//     camera's view on the CPU and sent with the identity matrix (so they stay fixed in the world);
+//   then per visible MeshInstance3D with a mesh, its material (meshLook below):
+//     POLYGON_ATTR, DIF_AMB / SPE_EMI, TEXIMAGE_PARAM / PLTT_BASE and the texture matrix,
 //     MTX_LOAD_4x3 [rotation | translation] relative to the camera (position and vector matrices),
 //     MTX_SCALE    its scale times 2^scaleShift (the position matrix alone: normals keep length 1),
 //     the mesh's packed commands.
+// And the screen's 3D registers from its ScreenEnvironment (defaults without one): clear colour,
+// fog, edge colours, antialiasing, alpha test, the toon table.
 //
 // Camera-relative (the 3D-2 rule): the translation is R^-1 (p - c), the camera's inverse rotation
 // applied to the difference of the two global origins (exact), so every value the hardware sees
 // stays the size of the distance from the camera. (R^-1 p - R^-1 c would differ only by a truncated
 // step per product: the same matrix's error cancels. docs/3d.html, section 5f.)
+//
+// Materials on the DS (StandardMaterial3D):
+//   Lambert     diffuse = albedo; the hardware's ambient term is multiplied by each light's
+//               colour, so the environment's ambient light goes into the emission instead:
+//               emission = material emission + albedo x ambientLightColor (per mesh, on the CPU).
+//   Unshaded    no lights; the albedo set as the vertex colour (DIF_AMB bit 15) and as emission
+//               (a NORMAL with no lights leaves the emission).
+//   Toon / Highlight  POLYGON_ATTR mode 2: the vertex red (the light level) picks a toon table
+//               entry, which replaces (toon) or is added to (highlight) the colour. Lit white, so
+//               the red is the light level whatever the albedo; the albedo comes from the texture,
+//               or, without one, from a solid-colour texture (textures_3d::solidColour).
+//               One table per screen: Toon materials take it if any is drawn, else Highlight ones;
+//               the others draw as Lambert, and overbright sprites (3D-8) lose their brightening.
+//   Texture coordinates: meshes store Godot's 0..1 (x 4096, 1.11.4 words); the texture matrix
+//               (mode 1, TexCoord source) scales them by the texture's size and uv1Scale.
 
 #pragma once
 
+#include "duality/core/math/gx_matrix.h"
 #include "duality/core/math/transform3d.h"
+#include "duality/core/math/vector2.h"
+#include "duality/platform/gx_command.h"
+
+#include <cstdint>
 
 class GeometryList;
 class Node;
+struct StandardMaterial3D;
+struct ThreeDState;
 
 namespace renderer_3d {
 
@@ -47,7 +72,58 @@ struct MeshMatrix
 };
 bool meshMatrix(const CameraView &view, const Transform3D &mesh, int scaleShift, MeshMatrix &out);
 
-// Adds the tree's 3D picture to `list` (nothing without a Camera3D).
-void build(const Node &root, GeometryList &list);
+// Who has the screen's toon table this frame.
+enum class ShadeTable : uint8_t
+{
+    None,      // no one (overbright sprites may use it in highlight mode)
+    Toon,      // Toon materials: shadow / light bands
+    Highlight, // Highlight materials: highlight added near full light
+};
+
+// A texture as the material's albedo, in 3D memory (or not ready: drawn untextured).
+struct AlbedoTexture
+{
+    bool ready = false;
+    uint32_t imageParameter = 0, paletteParameter = 0; // TEXIMAGE_PARAM (frame 0), PLTT_BASE
+    int width = 8, height = 8; // the part 0..1 covers (the art's size)
+};
+
+// Everything one mesh's material sends.
+struct MeshLook
+{
+    bool drawn = true; // false: fully transparent (alpha 0 without wireframe)
+    GxPolygonAttributes attributes;
+    uint16_t diffuse = 0, ambient = 0, specular = 0, emission = 0;
+    bool diffuseAsColor = false;
+    bool textured = false;
+    uint32_t imageParameter = 0, paletteParameter = 0;
+    GxMatrix4x4 textureMatrix;
+};
+// `lights`: the slots that light this mesh (bit n: slot n); `table`: the frame's; `ambient`: the
+// environment's ambient light (rgb15); `solid`: the solid-colour texture for the albedo (Toon /
+// Highlight without a texture; ready false if none could be made).
+MeshLook meshLook(const StandardMaterial3D &material, uint8_t lights, ShadeTable table, uint16_t ambient,
+                  const AlbedoTexture &texture, const AlbedoTexture &solid);
+
+// The texture matrix for 0..1 coordinates (x 4096) on a texture `width` x `height`, with
+// uv1Scale / uv1Offset.
+GxMatrix4x4 textureMatrix(int width, int height, Vector2 scale, Vector2 offset);
+
+// The toon table: Toon's two bands split at `threshold` (0..1), or Highlight's ramp from 0 at
+// `threshold` to `colour` at full light.
+void toonBands(uint16_t shadow, uint16_t light, fx12 threshold, uint16_t table[32]);
+void highlightRamp(uint16_t colour, fx12 threshold, uint16_t table[32]);
+
+// What the frame's 3D needs beyond its list.
+struct Frame3D
+{
+    bool hasCamera = false;
+    ShadeTable table = ShadeTable::None;
+    bool wBuffer = false; // SWAP_BUFFERS' depth mode
+};
+
+// Adds the tree's 3D picture to `list` (nothing without a Camera3D) and sets the 3D registers in
+// `out` (all but the list, the priority and, when `table` is None, the toon table).
+Frame3D build(const Node &root, GeometryList &list, ThreeDState &out);
 
 } // namespace renderer_3d

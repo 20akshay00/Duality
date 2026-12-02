@@ -51,6 +51,7 @@
 //   Vector3           12 bytes  raw fx12 x, y, z (version 7)
 //   EulerAngles        6 bytes  int16 x, y, z in binary radians (0..32767) (version 7)
 //   Mesh               4 bytes  core::hashName(mesh name) (version 7)
+//   Material           4 bytes  core::hashName(material name) (version 8)
 
 #pragma once
 
@@ -63,7 +64,7 @@ namespace scene_format {
 constexpr char MAGIC[4] = {'D', 'L', 'S', 'C'};
 // 2: connections; 3: layout and screen; 4: Color has an alpha; 5: screen plan; 6: VRAM recipe;
 // 7: 3D properties (Vector3, EulerAngles, Mesh)
-constexpr uint16_t VERSION = 7;
+constexpr uint16_t VERSION = 8;
 constexpr int HEADER_SIZE = 48;
 constexpr int LAYOUT_OFFSET = 12, SCREEN_OFFSET = 13, PLAN_OFFSET = 16, RECIPE_OFFSET = 36; // in the header
 
@@ -87,7 +88,8 @@ constexpr int valueSize(PropType type)
     case PropType::Font:
     case PropType::Sound:
     case PropType::TileMap:
-    case PropType::Mesh:     return 4; // core::hashName of the name
+    case PropType::Mesh:
+    case PropType::Material: return 4; // core::hashName of the name
     case PropType::PointList: return -1; // variable: see sizeFits
     }
     return 0;

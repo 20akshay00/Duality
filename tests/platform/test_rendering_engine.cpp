@@ -306,6 +306,55 @@ TEST(rendering_engine_alpha_test_drops_pixels_at_or_below_the_reference)
     CHECK(r.engine.pixel(6, 4).alpha == 11);
 }
 
+// --- Fog (3D-9) ----------------------------------------------------------------------------
+
+namespace {
+// Fog from depth 0x2000 to 0x2000 + 32 x 0x40 (shift 4: step 0x40), densities 0, 4, 8, .. 124,
+// then 127 (full) in the last entry; a white fog colour, opaque.
+void setRampFog(ThreeDState &s)
+{
+    s.control = uint16_t(gx_control::DEFAULT | gx_control::FOG | 4 << 8);
+    s.fogColor = rgb15(31, 31, 31) | 31u << 16;
+    s.fogOffset = 0x2000 - 0x40;
+    for (int i = 0; i < 32; i++)
+        s.fogTable[i] = uint8_t(i == 31 ? 127 : i * 4);
+}
+GxPolygonAttributes fogged()
+{
+    GxPolygonAttributes a;
+    a.fog = true;
+    return a;
+}
+} // namespace
+
+TEST(rendering_engine_fog_by_depth_table)
+{
+    Rendered r;
+    setRampFog(r.settings);
+    // Black rectangles at depths (15-bit) before the first boundary, halfway (between entries 15
+    // and 16) and past the last; one more not fogged.
+    rectangle(*r.list, 0, 0, 8, 8, 0, 0, 0, 0x1000u << 9, fogged());
+    rectangle(*r.list, 8, 0, 16, 8, 0, 0, 0, (0x2000u + 15 * 0x40 + 0x20) << 9, fogged());
+    rectangle(*r.list, 16, 0, 24, 8, 0, 0, 0, 0x7000u << 9, fogged());
+    rectangle(*r.list, 24, 0, 32, 8, 0, 0, 0, 0x7000u << 9);
+    r.draw();
+    CHECK(r.engine.pixel(4, 4).r == 0);  // density[0] = 0
+    CHECK(r.engine.pixel(12, 4).r == (63 * 62) >> 7); // halfway between 60 and 64
+    CHECK(r.engine.pixel(20, 4).r == 63);  // 127 counts as 128: all fog
+    CHECK(r.engine.pixel(28, 4).r == 0);   // its polygon isn't fogged
+}
+
+TEST(rendering_engine_fog_alpha_only_keeps_colour)
+{
+    Rendered r;
+    setRampFog(r.settings);
+    r.settings.control |= gx_control::FOG_ALPHA_ONLY;
+    r.settings.fogColor = rgb15(31, 31, 31); // alpha 0: fades the picture's alpha out
+    rectangle(*r.list, 0, 0, 8, 8, 0, 0, 0, 0x7000u << 9, fogged());
+    r.draw();
+    CHECK(r.engine.pixel(4, 4).r == 0 && r.engine.pixel(4, 4).alpha == 0);
+}
+
 TEST(rendering_engine_wireframe_draws_only_the_edges)
 {
     Rendered r;

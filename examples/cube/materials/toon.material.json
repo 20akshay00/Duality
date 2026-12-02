@@ -1,0 +1,6 @@
+// Flat cartoon bands (the environment's toon colours) in the material's own colour, outlined.
+{
+  "albedoColor": "#60c0ff",
+  "shadingMode": "Toon",
+  "polygonId": 8
+}

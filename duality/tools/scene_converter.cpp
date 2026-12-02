@@ -5,6 +5,7 @@
 #include "duality/audio/audio.h"
 #include "duality/render/font.h"
 #include "duality/render/mesh.h"
+#include "duality/render/standard_material_3d.h"
 #include "duality/render/texture.h"
 #include "duality/render/tile_map_data.h"
 #include "duality/nodes/io/scene_data.h"
@@ -143,6 +144,16 @@ std::vector<std::string> meshNames()
     std::vector<std::string> names;
     for (int i = 0; i < Mesh::count(); i++)
         names.push_back(Mesh::at(i).name);
+    return names;
+}
+
+// The materials registered now (the game's compiled ones, or RuntimeMaterials').
+std::vector<std::string> materialNames()
+{
+    std::vector<std::string> names;
+    for (const MaterialEntry *e = MaterialEntry::first(); e; e = e->next())
+        names.push_back(e->name());
+    std::sort(names.begin(), names.end());
     return names;
 }
 
@@ -864,6 +875,15 @@ private:
             writer_.setMesh(node, p.name, name.c_str());
             return;
         }
+        case PropType::Material:
+        {
+            const std::string name = v.is_string() ? v.get<std::string>() : "";
+            if (!v.is_string() || !StandardMaterial3D::find(name.c_str()))
+                return error(at, "unknown material " + v.dump() + " (materials are materials/NAME.material.json)" +
+                                     (v.is_string() ? suggest(name, materialNames()) : ""));
+            writer_.setMesh(node, p.name, name.c_str()); // the same bytes: the name's hash
+            return;
+        }
         }
     }
 
@@ -1122,6 +1142,13 @@ json defaultValue(const Property &p, const Node &node)
         const Mesh *v;
         p.get(node, &v);
         return v ? json(v->name) : json(nullptr);
+    }
+    case PropType::Material:
+    {
+        StandardMaterial3D *v;
+        p.get(node, &v);
+        const char *name = StandardMaterial3D::nameOf(v);
+        return name ? json(name) : json(nullptr);
     }
     }
     return nullptr;

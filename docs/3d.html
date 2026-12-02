@@ -129,7 +129,7 @@ with the first cube on the DS, the PC's geometry engine, the 3D nodes, and 2D dr
 <p class="lead">New to 3D? Read section 0 first. Every term with a <span class="term">dotted underline</span> shows its
 meaning on hover and links to the <a href="#glossary">glossary</a> at the end.</p>
 <nav class="toc"><a href="#basics">0. 3D rendering in brief</a><a href="#shape">1. The shape</a><a href="#pipe">2. The pipeline</a><a href="#limits">3. Limits and units</a><a href="#maths">3b. The maths types</a>
-<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#geometry">5d. The geometry engine</a><a href="#rendering">5e. The rendering engine</a><a href="#nodes">5f. The 3D nodes</a><a href="#quads">5g. 2D drawn through 3D</a><a href="#dual">6. Both screens by capture</a>
+<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#geometry">5d. The geometry engine</a><a href="#rendering">5e. The rendering engine</a><a href="#nodes">5f. The 3D nodes</a><a href="#quads">5g. 2D drawn through 3D</a><a href="#materials">5h. Lights, materials, environment</a><a href="#dual">6. Both screens by capture</a>
 <a href="#layers">7. Who owns what</a><a href="#pc">8. The PC renderer</a><a href="#open">9. For the owner to decide</a><a href="#glossary">Glossary</a></nav>
 
 <h2 id="basics">0. 3D rendering in brief</h2>
@@ -833,6 +833,124 @@ each quad with its node, texture and reason.</p>
 <p class="small">Example: <code>examples/showcase</code>, the "Swarm" vignette (the menu's fifth button): 300 tinted, turning,
 translucent motes around a turning box. X switches them to hardware sprites for comparison; A flashes them overbright.</p>
 
+<h2 id="materials">5h. Lights, materials and the environment (3D-9)</h2>
+<p>Three Godot-shaped pieces decide how a mesh looks. <b>Lights</b> are nodes (<code>DirectionalLight3D</code>), a
+<b>material</b> is a resource a mesh names (<code>StandardMaterial3D</code>, from <code>materials/NAME.material.json</code>),
+and the <b>environment</b> is the screen's <code>ScreenEnvironment</code>, which now also holds the 3D picture's ambient
+light, fog, outlines and toon colours. Each maps onto a handful of DS registers and commands; this section says which, and
+where the DS can't do what Godot does.</p>
+
+<h3>Lighting on the DS, in one formula</h3>
+<p>The geometry engine lights each vertex when its normal arrives (GBATEK, "Internal Operation on Normal Command"):</p>
+<pre>colour = emission
+for each light i (0..3) the polygon lets in (POLYGON_ATTR bits 0-3):
+    colour += diffuse  x lightColour[i] x max(0, -(light[i] . normal))
+    colour += specular x lightColour[i] x shininess(halfway vector . normal)
+    colour += ambient  x lightColour[i]</pre>
+<p>Two things follow. The hardware's <em>ambient</em> is multiplied by each light's colour, so it is not Godot's ambient
+light (light that arrives with no light node). So the renderer sets the hardware ambient to 0 and folds the environment's
+<code>ambientLightColor</code> into the emission per mesh, on the CPU: <code>emission = material emission + albedo x
+ambient</code>. And lighting overwrites the vertex colour, so a lit material can't also use vertex colours.</p>
+
+<h3>Lights</h3>
+<p><code>DirectionalLight3D</code> shines along its own -z (turn the node to aim it), with <code>lightColor</code>,
+<code>lightEnergy</code> (0..1: the DS can't brighten past the colour) and <code>lightCullMask</code>. The first four visible
+lights in tree order take the hardware's four slots; a fifth is left out. A mesh is lit by the slots whose cull mask shares a
+bit with its <code>layers</code>, which become POLYGON_ATTR's four light bits. Each frame the renderer turns every light's
+direction into the camera's view on the CPU and sends it with the identity matrix loaded, so lights stay fixed in the world as
+the camera turns. (Before 3D-9 one light rode on the camera; a light parented to the camera does that now: the cube scene.)
+Without lights, lit meshes show only the ambient light, as in Godot.</p>
+
+<h3>Materials</h3>
+<p>A material file names Godot's properties; every key is optional:</p>
+<pre>// materials/clay.material.json
+{ "albedoColor": "#d07040", "albedoTexture": "checker", "shadingMode": "Lambert", "specular": "#606060",
+  "emission": "#000000", "cullMode": "Back", "uv1Scale": [8, 8], "uv1Offset": [0, 0], "textureRepeat": true,
+  "fog": true, "depthTestEqual": false, "depthDrawTranslucent": false, "wireframe": false, "polygonId": 0 }</pre>
+<p><code>dlscene</code> converts them into the generated <code>materials.cpp</code> (one global each, found by name like
+fonts); <code>MeshInstance3D.materialOverride</code> names one. Resources are shared, so changing one in code changes every
+mesh using it (Godot's rule); a script may keep its own material and point a mesh at it. What each property sends:</p>
+<div class="tbl-wrap"><table>
+<tr><th>Property</th><th>On the DS</th></tr>
+<tr><td><code>albedoColor</code></td><td>DIF_AMB's diffuse (lit) or the vertex colour (Unshaded); its alpha is POLYGON_ATTR's 0..31</td></tr>
+<tr><td><code>albedoTexture</code></td><td>the texture's 3D form (the same upload as 3D-8's quads), TEXIMAGE_PARAM / PLTT_BASE</td></tr>
+<tr><td><code>uv1Scale</code>, <code>uv1Offset</code></td><td>the texture matrix (below)</td></tr>
+<tr><td><code>specular</code>, <code>emission</code></td><td>SPE_EMI (emission plus the ambient, above)</td></tr>
+<tr><td><code>cullMode</code></td><td>POLYGON_ATTR bits 6 and 7 (back / front faces drawn)</td></tr>
+<tr><td><code>depthDrawTranslucent</code>, <code>depthTestEqual</code>, <code>fog</code></td><td>POLYGON_ATTR bits 11, 14, 15</td></tr>
+<tr><td><code>wireframe</code></td><td>polygon alpha 0 (the DS's wireframe); a material with alpha 0 and no wireframe isn't drawn</td></tr>
+<tr><td><code>polygonId</code></td><td>POLYGON_ATTR bits 24-29: its top three bits pick the edge colour; see-through polygons with the same ID don't blend over each other</td></tr>
+</table></div>
+
+<h3>Shading modes</h3>
+<ul>
+<li><b>Lambert</b>: lit as above.</li>
+<li><b>Unshaded</b>: no light bits; the albedo is set as the vertex colour (DIF_AMB bit 15) and as the emission, which is
+what a normal leaves when no light is on.</li>
+<li><b>Toon</b>: polygon mode 2. The vertex's red, as lit, picks one of the 32 toon table entries, which <em>replaces</em>
+the colour. So the mesh is lit white (red = light level whatever the albedo), the table holds the environment's two bands
+(<code>toonShadowColor</code> below <code>toonThreshold</code>, <code>toonLightColor</code> above), and the albedo comes from the
+texture. An untextured Toon material gets a solid-colour texture made for it: one shared 8x8 block of texel 0, plus an
+8-byte palette per colour (<code>textures_3d::solidColour</code>, up to 32 colours).</li>
+<li><b>Highlight</b>: the same with DISP3DCNT's highlight bit, the entry <em>added</em>: the environment's
+<code>highlightColor</code> ramps in above <code>highlightThreshold</code>, a soft shine. (The formula is 3D-8's open
+question: built to the melonDS reading.)</li>
+</ul>
+<p><b>One table per screen.</b> If any visible mesh is Toon, Toon materials have the table; else Highlight ones do; the others
+draw as Lambert, and overbright sprites (3D-8) draw without their brightening (the monitor's "Overbright left out").</p>
+
+<h3>Texture coordinates and the texture matrix</h3>
+<p>The DS takes texture coordinates in texels (1.11.4: sixteenths of a texel), so a mesh made for one texture size would
+be wrong for another. The built-in meshes now carry Godot's 0..1 coordinates, stored as u &times; 4096. The renderer loads a
+texture matrix per textured mesh, and TEXIMAGE_PARAM's mode 1 sends each coordinate through it (GBATEK: S' = S m0 + T m4 +
+m8/16 + m12/16): m0 = width &times; uv1Scale / 256 turns u = 1 into width &times; 16 sixteenths, and the offset goes in m12. So
+any mesh works with any texture size, and <code>uv1Scale</code> repeats the image (the floor: 8 &times; 8). The box's faces and the
+plane show the whole image, the sphere and cylinder wrap it once round, the cylinder's ends lay it flat.</p>
+
+<h3>The environment's 3D settings</h3>
+<div class="tbl-wrap"><table>
+<tr><th>ScreenEnvironment</th><th>Registers</th></tr>
+<tr><td><code>ambientLightColor</code></td><td>into each mesh's emission (above)</td></tr>
+<tr><td><code>clearColor</code></td><td>CLEAR_COLOR (transparent by default: the 2D layers and backdrop show; fogged when opaque and fog is on)</td></tr>
+<tr><td><code>fogEnabled</code>, <code>fogLightColor</code>, <code>fogDepthBegin</code>, <code>fogDepthEnd</code></td><td>DISP3DCNT fog bits and shift, FOG_COLOR, FOG_OFFSET, FOG_TABLE (below)</td></tr>
+<tr><td><code>edgeMarking</code>, <code>edgeColor</code></td><td>DISP3DCNT bit 5, EDGE_COLOR (all 8 the same; a script can set each group's in <code>ThreeDState</code>)</td></tr>
+<tr><td><code>antialiasing</code></td><td>DISP3DCNT bit 4</td></tr>
+<tr><td><code>alphaScissorThreshold</code></td><td>DISP3DCNT bit 2 and ALPHA_TEST_REF: one threshold for the whole picture (Godot has one per material)</td></tr>
+<tr><td><code>wBuffer</code></td><td>SWAP_BUFFERS bit 1: depth by w (distance) instead of z</td></tr>
+<tr><td><code>toon...</code>, <code>highlight...</code></td><td>TOON_TABLE (when a Toon or Highlight mesh has it)</td></tr>
+</table></div>
+<p>The PC host draws fog now; edge marking and antialiasing are sent on the DS but drawn on the PC in 3D-10.</p>
+
+<h3>Fog: metres into a depth table</h3>
+<p>The hardware fogs a pixel by its depth's top 15 bits: boundary n is FOG_OFFSET + FOG_STEP (n + 1) with FOG_STEP = 0x400
+&gt;&gt; shift; below the first boundary density[0], past the last density[31], in between blended; 127 counts as full
+(GBATEK). With the Z-buffer, depth is z / w, which is far from linear: most of its range lies close to the camera. So
+<code>render/fog_table.h</code> picks the finest step whose 32 boundaries span <code>begin</code> to <code>end</code>, turns
+each boundary's depth back into metres, and fills its density by how far that distance lies between begin and end. Fog then
+grows evenly in metres with either depth mode. All integer maths; worked out per frame (cheap) from the camera's zNear / zFar.</p>
+<div class="calc">
+<label>zNear <input type="number" id="fogNear" value="0.25" step="0.05" style="width:5em"></label>
+<label>zFar <input type="number" id="fogFar" value="40" style="width:5em"></label>
+<label>begin <input type="number" id="fogBegin" value="6" style="width:5em"></label>
+<label>end <input type="number" id="fogEnd" value="28" style="width:5em"></label>
+<label><input type="checkbox" id="fogW"> W-buffer</label>
+<label><input type="checkbox" id="fogNaive"> fill by depth instead (the naive way)</label>
+<div id="fogOut" class="small"></div>
+<svg id="fogPlot" viewBox="0 0 320 120" style="width:100%;max-width:480px;height:auto"></svg>
+</div>
+<p class="small">The bars are the 32 table entries at their boundaries' distances; the line is the density the hardware
+interpolates, against distance in metres (0 to zFar). Ticking "naive" spaces the densities evenly in depth instead: with the
+Z-buffer the fog then jumps in close to the camera.</p>
+
+<h3>Costs</h3>
+<p>A mesh's material adds about 8 words to the frame's command list (POLYGON_ATTR, DIF_AMB, SPE_EMI, TEXIMAGE_PARAM, PLTT_BASE
+and their command words), and about 26 more with a texture (the texture matrix). Texture coordinates made the built-in
+meshes larger: the sphere is 2284 words for 128 polygons, the cylinder 647, so a scene of several round meshes outgrows the
+default 8192-word list (the cube example asks for 16384). Lighting costs nothing on the CPU (the geometry engine does it).</p>
+<p class="small">Example: <code>examples/cube</code>, the <code>garden</code> scene (Start from the cube scene): a sun and a
+fill light, a checker floor repeated, a clay box with a little shine, a toon ball, a glass block, an unshaded lamp, and two
+rows of posts fading into the fog.</p>
+
 <h2 id="dual">6. Both screens by capture</h2>
 <p>The 3D engine draws one picture a frame, on the main engine's screen. For 3D on both screens, the console alternates:
 on even frames the main engine is on the top screen and draws the top scene, on odd frames on the bottom drawing the bottom
@@ -895,12 +1013,14 @@ capture trick (3D-16).</li>
   // Each built-in mesh (render/primitive_meshes.cpp) and what a MeshInstance3D adds around it:
   // MTX_LOAD_4x3 and MTX_SCALE with their command word, about 17 words.
   const MESHES = [
-    { name: 'BoxMesh', polygons: 6, vertices: 24, words: 64, count: 10 },
-    { name: 'PlaneMesh', polygons: 1, vertices: 4, words: 13, count: 1 },
-    { name: 'SphereMesh', polygons: 128, vertices: 480, words: 1684, count: 2 },
-    { name: 'CylinderMesh', polygons: 48, vertices: 160, words: 447, count: 2 },
+    // Words as of 3D-9 (texture coordinates added).
+    { name: 'BoxMesh', polygons: 6, vertices: 24, words: 94, count: 10 },
+    { name: 'PlaneMesh', polygons: 1, vertices: 4, words: 18, count: 1 },
+    { name: 'SphereMesh', polygons: 128, vertices: 480, words: 2284, count: 2 },
+    { name: 'CylinderMesh', polygons: 48, vertices: 160, words: 647, count: 2 },
   ];
-  const PER_INSTANCE = 17, PREAMBLE = 40; // viewport, projection, light, material, attributes
+  // Per instance: its matrices (17) and material (about 8; 26 more with a texture's matrix).
+  const PER_INSTANCE = 25, PREAMBLE = 40; // viewport, projection, lights
   const LIMITS = { polygons: 2048, vertices: 6144, words: 8192 };
   const inputs = document.getElementById('budgetInputs');
   inputs.innerHTML = MESHES.map((m, i) =>
@@ -1035,6 +1155,62 @@ capture trick (3D-16).</li>
       swatch(gbatek, 'GBATEK reading');
   }
   ['obTexel', 'obTint', 'obBoost'].forEach(id => $(id).addEventListener('input', draw));
+  draw();
+})();
+
+// ---- fog (5h): render/fog_table.cpp's sums, in floating point for the page ----
+(function fogTable() {
+  const $ = id => document.getElementById(id);
+  const clampDepth = d => Math.max(0, Math.min(0x7FFF, Math.round(d)));
+  function depthAt(d, r) {
+    if (r.w) return clampDepth(d * 4096 / 512);
+    return clampDepth(((r.f + r.n) / (r.f - r.n) - 2 * r.f * r.n / ((r.f - r.n) * d)) * 0x4000 + 0x3FFF);
+  }
+  function distanceAt(D, r) {
+    if (r.w) return D * 512 / 4096;
+    const z = (D - 0x3FFF) / 0x4000, den = (r.f + r.n) - z * (r.f - r.n);
+    return den <= 0 ? 1e9 : 2 * r.f * r.n / den;
+  }
+  function draw() {
+    const r = { n: +$('fogNear').value || 0.1, f: +$('fogFar').value || 100, w: $('fogW').checked };
+    const begin = +$('fogBegin').value, end = Math.max(begin + 0.01, +$('fogEnd').value);
+    const first = depthAt(begin, r), last = depthAt(end, r), span = Math.max(1, last - first);
+    let shift = 0;
+    while (shift < 10 && 32 * (0x400 >> (shift + 1)) >= span) shift++;
+    const step = 0x400 >> shift, offset = Math.max(0, first - step);
+    const density = [];
+    for (let i = 0; i < 32; i++) {
+      const b = Math.min(0x7FFF, offset + step * (i + 1));
+      const t = $('fogNaive').checked ? (b - first) / span : (distanceAt(b, r) - begin) / (end - begin);
+      density.push(Math.round(Math.max(0, Math.min(1, t)) * 127));
+    }
+    $('fogOut').innerHTML = 'FOG_OFFSET 0x' + offset.toString(16) + ', shift ' + shift + ' (step 0x' + step.toString(16) +
+      '); begin at depth 0x' + first.toString(16) + ', end at 0x' + last.toString(16) + ' of 0x7fff.';
+    // Density against distance: what a pixel at each distance gets.
+    const X = d => 10 + d / r.f * 300, Y = v => 110 - v / 128 * 100;
+    let bars = '', line = '';
+    for (let i = 0; i < 32; i++) {
+      const d = distanceAt(Math.min(0x7FFF, offset + step * (i + 1)), r);
+      if (d <= r.f) bars += '<rect x="' + (X(d) - 1) + '" y="' + Y(density[i]) + '" width="2" height="' +
+        (110 - Y(density[i])) + '" fill="var(--accent)" opacity="0.5"/>';
+    }
+    for (let k = 0; k <= 150; k++) {
+      const d = r.n + (r.f - r.n) * k / 150, D = depthAt(d, r);
+      let v;
+      if (D < offset + step) v = density[0];
+      else if (D >= offset + step * 32) v = density[31];
+      else { const n = Math.floor((D - offset - step) / step), into = D - (offset + step * (n + 1));
+        v = density[n] + (density[n + 1] - density[n]) * into / step; }
+      line += (k ? 'L' : 'M') + X(d).toFixed(1) + ' ' + Y(v === 127 ? 128 : v).toFixed(1);
+    }
+    $('fogPlot').innerHTML = '<line x1="10" y1="110" x2="310" y2="110" stroke="var(--line)"/>' +
+      '<line x1="' + X(begin) + '" y1="10" x2="' + X(begin) + '" y2="110" stroke="var(--line)" stroke-dasharray="3 3"/>' +
+      '<line x1="' + X(end) + '" y1="10" x2="' + X(end) + '" y2="110" stroke="var(--line)" stroke-dasharray="3 3"/>' +
+      bars + '<path d="' + line + '" fill="none" stroke="var(--ink, currentColor)" stroke-width="1.5"/>' +
+      '<text x="10" y="8" font-size="8" fill="currentColor">density</text>' +
+      '<text x="250" y="119" font-size="8" fill="currentColor">metres</text>';
+  }
+  ['fogNear', 'fogFar', 'fogBegin', 'fogEnd', 'fogW', 'fogNaive'].forEach(id => $(id).addEventListener('input', draw));
   draw();
 })();
 
@@ -1623,6 +1799,15 @@ const GLOSSARY = [
   ['ramcount', 'RAM_COUNT', ['RAM_COUNT'], 'The DS register counting the polygons and vertices kept in this frame\'s polygon and vertex RAM, after culling and clipping.'],
   ['camspace', 'Camera space', ['camera space'], 'Positions measured from the camera along its own axes: x to its right, y up, -z ahead. A point goes there by subtracting the camera\'s position and undoing its rotation.'],
   ['diffuse', 'Diffuse, ambient', ['diffuse', 'ambient'], 'A material\'s colours under light: diffuse is lit by how squarely a light meets the surface; ambient is lit whatever the direction, so the far side is not black.'],
+  ['specular', 'Specular, emission', ['specular', 'emission'], 'Two more material colours: specular is the shine seen where a light reflects towards the eye; emission is added whatever the lights (a glow).'],
+  ['lambert', 'Lambert shading', ['Lambert'], 'Ordinary lighting: a surface is as bright as the cosine of the angle between its normal and the light (full facing it, none edge-on or behind).'],
+  ['unshaded', 'Unshaded', ['Unshaded', 'unshaded'], 'No lighting at all: the surface shows its colour (and texture) as it is.'],
+  ['material', 'Material', ['materials', 'material', 'StandardMaterial3D'], 'How a surface looks: its colours, texture, shading mode and switches (culling, see-through, fog). Godot\'s StandardMaterial3D; ours is a subset the DS can do.'],
+  ['uv', 'UV, texture coordinates', ['UVs', 'UV', 'texture coordinates', 'uv1Scale'], 'Where on the image each vertex sits: u across, v down, 0 to 1 over the whole image (Godot\'s convention). Past 1 the image repeats.'],
+  ['texmatrix', 'Texture matrix', ['texture matrix'], 'A matrix the geometry engine applies to texture coordinates. We use it to scale 0..1 coordinates to the texture\'s size in texels, and to repeat or shift the image.'],
+  ['densitytable', 'Fog density table', ['density table', 'FOG_TABLE'], 'The DS\'s 32 fog amounts (0 none .. 127 full) at evenly spaced depths from FOG_OFFSET; pixels between two entries get a blend of them.'],
+  ['toontable', 'Toon table', ['toon table'], 'The DS\'s 32 colours, one per light level (the vertex red, 0..31), used by toon shading (replaces the colour) and highlight shading (added to it). One per screen.'],
+  ['ambientlight', 'Ambient light', ['ambient light', 'ambientLightColor'], 'Light reaching every surface whatever way it faces (bounced light, sky). In Godot an environment setting; on the DS we add it into each mesh\'s emission.'],
   // ours
   ['recipe', 'Recipe', ['recipes', 'recipe'], 'Our term: one whole-console assignment of the nine banks (which bank is textures, sprites, BG ...). The screen plan picks one.'],
   ['plan', 'Screen plan', ['screen plan'], 'Our per-screen description of what each BG layer is for and where things go in VRAM (docs/screen-plan.html). 3D-1 adds the recipe to it.'],

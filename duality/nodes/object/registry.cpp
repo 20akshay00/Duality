@@ -27,6 +27,7 @@ const char *propTypeName(PropType type)
     case PropType::Vector3: return "Vector3";
     case PropType::EulerAngles: return "EulerAngles";
     case PropType::Mesh:    return "Mesh";
+    case PropType::Material: return "Material";
     }
     return "?";
 }

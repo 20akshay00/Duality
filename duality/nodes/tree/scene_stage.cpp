@@ -231,10 +231,15 @@ void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplaySta
     display.mainOnBottom = mainOnBottom_; // first: a slide across the hinge depends on it
     const bool newList = !geometry_.finished(); // (once a frame: render may run again without a process pass)
     if (newList)
+    {
+        frame3D_ = renderer_3d::Frame3D{};
         for (SceneTree &t : trees_)
             if (t.root() && t.geometry() == &geometry_) // the main engine's tree: its 3D nodes, after any raw commands
-                renderer_3d::build(*t.root(), geometry_);
+                frame3D_ = renderer_3d::build(*t.root(), geometry_, display.threeD);
+    }
     renderer.setGeometry(&geometry_); // sprites may become quads, written after the meshes (docs/3d.html 5g)
+    // Toon / Highlight meshes have the toon table: overbright quads can't brighten (docs/3d.html 5h).
+    renderer.setToonTableTaken(frame3D_.table != renderer_3d::ShadeTable::None);
     renderer.beginFrame();
     Screens drawn = Screens::None;
     for (const SceneTree &t : trees_)
@@ -266,6 +271,7 @@ void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplaySta
         renderer.emitQuads(geometry_); // in front of every mesh; translucent ones blended in 2D order
         GxSwap swap;
         swap.manualSort = renderer.quads().count() > 0;
+        swap.wBuffer = frame3D_.wBuffer;
         geometry_.finish(swap);
     }
     display.threeD.geometry = &geometry_; // drawn if the main engine's plan has a 3D layer

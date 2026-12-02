@@ -337,6 +337,8 @@ void EditorApp::refreshChoices()
     c.tileMaps = assets_.mapLayerNames();
     for (int i = 0; i < Mesh::count(); i++)
         c.meshes.push_back(Mesh::at(i).name);
+    c.materials = assets_.materialNames();
+    std::sort(c.materials.begin(), c.materials.end());
     c.layerNames = project_.settings().collisionLayers;
     // The project's screen plan's layers (a scene with its own plan has its own: the inspector).
     const ScreenPlanSpec plan = project_.settings().hasScreenPlan ? project_.settings().screenPlan : ScreenPlanSpec{};

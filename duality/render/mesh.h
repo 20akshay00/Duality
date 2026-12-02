@@ -6,8 +6,9 @@
 // with its matrix scaled back up (exact: the 3D-0 decision). The built-in primitives fit as
 // they are; models converted from glTF (3D-11) use the shift.
 //
-// What a mesh carries today: primitives, normals and vertices. Texture coordinates and
-// colours come with materials (3D-9) and imported models (3D-11).
+// What a mesh carries: primitives, normals, texture coordinates (Godot's 0..1, stored x 4096,
+// scaled by the texture matrix: renderer_3d.h) and vertices. Vertex colours come with imported
+// models (3D-11).
 
 #pragma once
 

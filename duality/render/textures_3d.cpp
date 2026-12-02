@@ -156,6 +156,59 @@ uint32_t sharedPaletteParameter()
     return gxPaletteBase(sharedOffset, uint8_t(TexelFormat::Palette256));
 }
 
+namespace {
+struct SolidColours
+{
+    uint32_t generation = ~0u; // the recipe they were made in
+    uint32_t imageParameter = 0;
+    int count = 0;
+    uint16_t rgb[MAX_SOLID_COLOURS] = {};
+    uint32_t palette[MAX_SOLID_COLOURS] = {};
+};
+SolidColours solid;
+} // namespace
+
+bool solidColour(uint16_t rgb, uint32_t &imageParameter, uint32_t &paletteParameter)
+{
+    TextureMemory &m = memory();
+    if (m.slotMask() == 0)
+        return false;
+    rgb &= 0x7FFF;
+    if (solid.generation != screen_plan::recipeGeneration())
+    {
+        solid = SolidColours{};
+        const TextureAllocation texels = m.allocateTexels(TexelFormat::Palette4, 8, 8);
+        if (!texels.valid())
+            return false;
+        static const uint8_t zeros[16] = {}; // 8x8 texels of entry 0, 2 bits each
+        platform::writeTextureMemory(texels.texelOffset, zeros, sizeof zeros);
+        GxTextureImage image;
+        image.offset = texels.texelOffset;
+        image.format = uint8_t(TexelFormat::Palette4);
+        image.source = GxTexCoordSource::None; // every texel the same: coordinates don't matter
+        solid.imageParameter = gxTextureImage(image);
+        solid.generation = screen_plan::recipeGeneration();
+    }
+    imageParameter = solid.imageParameter;
+    for (int i = 0; i < solid.count; i++)
+        if (solid.rgb[i] == rgb)
+        {
+            paletteParameter = solid.palette[i];
+            return true;
+        }
+    if (solid.count == MAX_SOLID_COLOURS)
+        return false;
+    const int32_t offset = m.allocatePalette(TexelFormat::Palette4, 4);
+    if (offset < 0)
+        return false;
+    const uint16_t colours[4] = {rgb, 0, 0, 0};
+    platform::writeTexturePalette(offset, colours, 4);
+    solid.rgb[solid.count] = rgb;
+    solid.palette[solid.count] = gxPaletteBase(offset, uint8_t(TexelFormat::Palette4));
+    paletteParameter = solid.palette[solid.count++];
+    return true;
+}
+
 void sharedPaletteChanged()
 {
     if (sharedOffset >= 0 && sharedGeneration == screen_plan::recipeGeneration())

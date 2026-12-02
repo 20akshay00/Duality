@@ -27,9 +27,10 @@
 //   - translucent pixels: not drawn over a translucent pixel of the same polygon ID; blended
 //     (ALPHA_BLENDING) as (new * (a + 1) + old * (31 - a)) / 32, alpha the larger of the two;
 //     write depth only when POLYGON_ATTR asks; fog where both are fogged;
+//   - fog (3D-9): after every polygon, fogged pixels towards FOG_COLOR by the FOG_TABLE density at
+//     their depth's top 15 bits (applyFog);
 //   - the per-line limit is counted (busiestLinePolygons), not emulated.
-// Not yet (3D-10): edge marking, fog, antialiasing, the rear plane
-// bitmap, shadow volumes.
+// Not yet (3D-10): edge marking, antialiasing, the rear plane bitmap, shadow volumes.
 
 #pragma once
 
@@ -84,6 +85,7 @@ private:
     };
 
     void drawPolygon(const PolygonList &list, const GxScreenPolygon &polygon);
+    void applyFog(const ThreeDState &settings); // after every polygon, over the whole picture
     void drawLine(const GxScreenVertex &a, const GxScreenVertex &b, const PolygonStyle &style);
     void plot(int x, int y, const Fragment &f, const PolygonStyle &style);
     static Fragment interpolate(const GxScreenVertex &a, const GxScreenVertex &b, int64_t position,

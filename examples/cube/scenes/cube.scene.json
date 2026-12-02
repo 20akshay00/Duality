@@ -1,11 +1,15 @@
 {
   // The 3D nodes: a camera on a turntable (source/turntable.h) looking at the four built-in meshes,
   // the box spinning (source/spinner.h), on the top screen's 3D layer (BG0, the project's screen
-  // plan); the help on the bottom screen. The raw commands beneath: scenes/raw.scene.json.
+  // plan); the help on the bottom screen. A light rides on the camera (from its upper left), so the
+  // shapes are lit as they were before 3D-9. Start: the garden (lights, materials, fog), then the
+  // raw commands beneath (scenes/raw.scene.json).
   "nodes": [
     { "name": "World", "type": "Node3D" },
-    { "name": "Pivot", "type": "Turntable", "parent": ".", "props": { "rotation": [-20, 0, 0] } },
+    { "name": "Pivot", "type": "Turntable", "parent": ".", "props": { "rotation": [-20, 0, 0], "nextScene": "garden" } },
     { "name": "Camera", "type": "Camera3D", "parent": "Pivot", "props": { "position": [0, 0, 5], "current": true } },
+    { "name": "Light", "type": "DirectionalLight3D", "parent": "Pivot/Camera",
+      "props": { "rotation": [-37, -40, 0] } },
     { "name": "Floor", "type": "MeshInstance3D", "parent": ".",
       "props": { "mesh": "PlaneMesh", "position": [0, -1, 0], "scale": [3, 1, 1.5] } },
     { "name": "Box", "type": "Spinner", "parent": ".",
@@ -19,6 +23,6 @@
     { "name": "Help", "type": "Label", "parent": ".",
       "props": { "text": "D-pad: turn the camera", "position": [6, 290] } },
     { "name": "SceneHelp", "type": "Label", "parent": ".",
-      "props": { "text": "Start: the raw commands scene", "position": [6, 306] } }
+      "props": { "text": "Start: the garden scene", "position": [6, 306] } }
   ]
 }

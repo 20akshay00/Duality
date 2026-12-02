@@ -55,6 +55,13 @@ uint32_t sharedPaletteParameter();
 void sharedPaletteChanged(); // render::setPalette changed sprite_palettes::shared: written again if in use
 // uploadSpriteTiles with `palette` nullptr allocates no palette (paletteParameter left 0: the
 // caller sets one, e.g. sharedPaletteParameter()).
+// A plain colour as a texture, for Toon and Highlight materials without one (their vertex colour
+// is the light level, so the colour must come from a texture; docs/3d.html, section 5h). One 8x8
+// Palette4 texel block (all entry 0) shared by every colour, each colour its own 4-entry palette
+// (8 bytes). Kept for the recipe (emptied with the books); up to MAX_SOLID_COLOURS colours: false
+// past that, or without 3D texture memory.
+constexpr int MAX_SOLID_COLOURS = 32;
+bool solidColour(uint16_t rgb, uint32_t &imageParameter, uint32_t &paletteParameter);
 // One frame of tiles into rows (`texels`: width * height bytes for 8bpp, half for 4bpp).
 void untile(const uint8_t *tiles, int width, int height, bool bpp4, uint8_t *texels);
 // Its memory back to the books (nothing if it is stale: the books were emptied).

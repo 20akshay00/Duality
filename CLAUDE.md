@@ -53,7 +53,7 @@ Emulators: `..\melonDS.exe`, `..\DeSmuME.exe`. From PowerShell run `.cmd` files 
   Docs, Signals, project settings), `project/` (assets, types, Play and export in `game_runner`), `icons/`
   (16x16 pixel PNGs, README). Panels and the canvas change scenes only through commands. Its known
   limitations: architecture.md, "The editor's known limitations".
-- **Games**: node types + art + `scenes/*.scene.json`, no `main()`. A script is one header in `source/`
+- **Games**: node types + art + `scenes/*.scene.json` (+ `materials/*.material.json` for 3D), no `main()`. A script is one header in `source/`
   (`DL_NODE`, code in the class, globals `inline`; the build writes its `DL_TYPE`). `project.json` (title,
   start scenes, console DS/DSi, collision layers, screen plan), `input.json` (actions). Showcase:
   `examples/showcase`.

@@ -141,6 +141,49 @@ void RenderingEngine::render(const PolygonList &list, const ThreeDState &setting
     });
     for (int i = 0; i < list.polygonCount; i++)
         drawPolygon(list, list.polygons[order[i].index]);
+    if (control_ & gx_control::FOG)
+        applyFog(settings);
+}
+
+// Fog (GBATEK "DS 3D Toon, Edge, Fog, Alpha-Blending, Anti-Aliasing"): pixels whose fog flag is
+// set move towards FOG_COLOR by a density looked up from their depth's top 15 bits. Boundary n
+// is FOG_OFFSET + FOG_STEP (n + 1), FOG_STEP = 0x400 >> shift; densities are interpolated
+// between boundaries, held before the first and past the last; 127 counts as 128.
+// (Not modelled: the glitch GBATEK notes, fog alpha taken as 31 before the first boundary.)
+void RenderingEngine::applyFog(const ThreeDState &settings)
+{
+    const int shift = (control_ >> 8) & 15;
+    const int32_t step = shift > 10 ? 0 : 0x400 >> shift;
+    const int32_t offset = settings.fogOffset & 0x7FFF;
+    const uint32_t c = settings.fogColor;
+    const int fr = expand(int(c & 31)), fg = expand(int((c >> 5) & 31)), fb = expand(int((c >> 10) & 31));
+    const int fa = int((c >> 16) & 31);
+    const bool alphaOnly = control_ & gx_control::FOG_ALPHA_ONLY;
+    auto density = [&](int i) { int d = settings.fogTable[i] & 127; return d == 127 ? 128 : d; };
+    for (ThreeDPixel &p : picture_)
+    {
+        if (!p.fog)
+            continue;
+        const int32_t depth = int32_t(p.depth >> 9);
+        int d;
+        if (step == 0 || depth < offset + step)
+            d = density(0);
+        else if (depth >= offset + step * 32)
+            d = density(31);
+        else
+        {
+            const int32_t n = (depth - offset - step) / step; // boundary n <= depth < boundary n + 1
+            const int32_t into = depth - (offset + step * (n + 1));
+            d = density(n) + (density(n + 1) - density(n)) * into / step;
+        }
+        if (!alphaOnly)
+        {
+            p.r = uint8_t((fr * d + p.r * (128 - d)) >> 7);
+            p.g = uint8_t((fg * d + p.g * (128 - d)) >> 7);
+            p.b = uint8_t((fb * d + p.b * (128 - d)) >> 7);
+        }
+        p.alpha = uint8_t((fa * d + p.alpha * (128 - d)) >> 7);
+    }
 }
 
 void RenderingEngine::drawPolygon(const PolygonList &list, const GxScreenPolygon &polygon)

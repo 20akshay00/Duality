@@ -512,6 +512,14 @@ struct ThreeDState
     // gx_control::HIGHLIGHT they are added (overbright quads, the renderer's); else they replace the
     // vertex colour (toon shading).
     uint16_t toonTable[32] = {};
+    // Fog (with gx_control::FOG; the shift is DISP3DCNT bits 8-11, in `control`): FOG_COLOR
+    // (rgb15, alpha in bits 16-20), FOG_OFFSET (15 bits), FOG_TABLE (32 densities, 0..127).
+    // render/fog_table.h works them out from metres.
+    uint32_t fogColor = 0;
+    uint16_t fogOffset = 0;
+    uint8_t fogTable[32] = {};
+    // EDGE_COLOR (with gx_control::EDGE_MARKING): entry n outlines polygon IDs 8n..8n+7.
+    uint16_t edgeColors[8] = {};
 };
 
 struct DisplayState

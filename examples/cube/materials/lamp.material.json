@@ -1,0 +1,5 @@
+// Glows whatever the light: unshaded.
+{
+  "albedoColor": "#fff0a0",
+  "shadingMode": "Unshaded"
+}

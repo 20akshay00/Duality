@@ -19,7 +19,8 @@ new decisions here and in architecture.md, and waits for the owner's approval to
 | 3D-5 PC geometry engine | done 2026-11-30: platform/pc/geometry_engine.h (`GeometryEngine`), polygon_clipper.h, polygon_list.h (`PolygonList`, what 3D-6 draws); `DisplayEmulator::runGeometry`; monitor counts as kept; docs/3d.html 5d |
 | 3D-6 PC rendering engine | done 2026-11-30 (approved): platform/pc/rendering_engine.h (`RenderingEngine`, `ThreeDPixel`), texture_sampler.h (7 formats); BG0 in the display emulator; `ThreeDState::alphaTestReference`; monitor "3D busiest line"; examples/cube `cube_still` scene; docs/3d.html 5e. melonDS comparison: 87.85 % of the cube's pixels within tolerance, colours exact; differences on edges and texel boundaries noted in 5d |
 | 3D-7 nodes | built 2026-12-01 (merged after 3D-6; DS check by the owner pending): nodes/3d (`Node3D`, `Camera3D`, `MeshInstance3D`), render/mesh.h + primitive_meshes.cpp (built-in meshes at compile time, platform/packed_command_writer.h), nodes/tree/renderer_3d.h, PropType Vector3 / EulerAngles / Mesh, scene format 7, examples/cube scenes `cube` + `raw`; docs/3d.html 5f |
-| 3D-8 2D through 3D | built 2026-12-02, uncommitted, awaiting the owner's DS check: render/sprite_quads.h (`SpriteQuads`), quad form on `Texture` (textures_3d::uploadSpriteTiles), `DrawAs` on Sprite2D / TextureButton / TextureProgressBar, renderer's Auto rule and `ThreeDState::priority`, overbright `Color::boost` + highlight / toon table (DS and PC), monitor quad counters and list, showcase `swarm` vignette; docs/3d.html 5g |
+| 3D-8 2D through 3D | committed ec660a1 (2026-12-02): render/sprite_quads.h (`SpriteQuads`), quad form on `Texture` (textures_3d::uploadSpriteTiles), `DrawAs` on Sprite2D / TextureButton / TextureProgressBar, renderer's Auto rule and `ThreeDState::priority`, overbright `Color::boost` + highlight / toon table (DS and PC), monitor quad counters and list, showcase `swarm` vignette; docs/3d.html 5g |
+| 3D-9 lights, materials, environment | done 2026-12-03 (the owner checked it): render/standard_material_3d.h (`StandardMaterial3D`, named `MaterialEntry`s), duality/tools/material_converter.h (materials/*.material.json -> generated materials.cpp; `RuntimeMaterials` in dlscene and the editor), PropType Material (scene format 8), nodes/3d/directional_light3d.h, `MeshInstance3D.materialOverride` / `layers`, ScreenEnvironment's 3D group, renderer_3d (lights, `meshLook`, toon table owner, registers), render/fog_table.h, `textures_3d::solidColour`, texture coordinates on the built-in meshes, ThreeDState fog / edge registers (DS writes them), PC fog; examples/cube `garden`; docs/3d.html 5h |
 | (all others) | not started |
 
 ## Decisions
@@ -209,6 +210,42 @@ Made in 3D-8 (2026-12-02; the first three by the owner, the rest proposed in the
   - Scene files: `"#rrggbb+rrggbb"` for overbright (the part above 1 after the +); binary: bit 15 of the colour word
     marks 2 more bytes, so no format bump. The editor's colour field goes to 2.0 (HDR).
 
+Made in 3D-9 (2026-12-03; the first four by the owner, the rest in the piece, for the owner to confirm):
+- **Materials are resources**: `materials/NAME.material.json` (Godot's keys), converted by dlscene into a generated
+  materials.cpp; `MeshInstance3D.materialOverride` names one (`StandardMaterial3D *`, not const: changing a resource
+  changes every mesh using it, Godot's rule; a script may point a mesh at its own). glTF surfaces (3D-11) take the same form.
+- **Toon / Highlight keep their colour**: such meshes are lit white so the vertex red is the light level; the albedo comes
+  from the texture, or from a solid-colour texture made for an untextured one (one shared 8x8 Palette4 block + an 8-byte
+  palette per colour, up to 32). The table is set from the environment's bands (`toonShadowColor` / `toonLightColor` /
+  `toonThreshold`; Highlight: `highlightColor` ramping in above `highlightThreshold`); the raw `ThreeDState::toonTable`
+  stays reachable.
+- **PC renderer: fog now**; edge marking and antialiasing are set on the DS and drawn on the PC in 3D-10.
+- (Settled in the plan already:) the 3D look is on `ScreenEnvironment` (no WorldEnvironment).
+- (Made in the piece:)
+  - **No default light any more** (Godot's way): lit meshes without a DirectionalLight3D show only the ambient light. The
+    cube and Swarm scenes got a light (the cube's rides on the camera, as the old default did).
+  - **Ambient light is folded into emission**: the DS's ambient is multiplied by each light's colour, so the hardware
+    ambient is 0 and `emission = material emission + albedo x ambientLightColor`, per mesh on the CPU.
+  - **One toon table per screen**: Toon materials take it if any visible mesh is Toon, else Highlight ones; the rest draw
+    as Lambert; overbright quads lose their brightening while meshes have it (counted as "Overbright left out").
+  - **Lights**: the first four visible DirectionalLight3Ds in tree order; a fifth is left out (no configuration warning:
+    those see one node at a time). Directions turned into the camera's view on the CPU, sent with the identity matrix.
+    `lightCullMask` & the mesh's `layers` -> POLYGON_ATTR's light bits. `lightEnergy` 0..1 scales the colour.
+  - **Texture coordinates**: meshes store Godot's 0..1 x 4096; each textured mesh loads a texture matrix (mode 1) scaling
+    them by the texture's size (the art's, for padded stored forms) and uv1Scale / uv1Offset. Repeat comes from the
+    material, not the upload.
+  - **Fog in metres**: begin / end turned into FOG_OFFSET, shift and a table filled by distance (each boundary's depth
+    turned back into metres), so fog is linear in metres with Z or W. Fog's depth is the depth's top 15 bits (z: z / w as
+    stored; w: w >> 9). The clear plane is fogged only when the clear colour is opaque.
+  - **Alpha scissor is one threshold per screen** (`alphaScissorThreshold` on the environment: ALPHA_TEST_REF), not per
+    material as in Godot.
+  - **Edge colours**: one `edgeColor` for all 8 groups; per group through `ThreeDState::edgeColors`.
+  - Unshaded: lights off, the albedo set as the vertex colour (DIF_AMB bit 15) and as the emission.
+  - Scene format 8 (the Material property type, 4 bytes: the name's hash).
+  - **The command list fills fast**: texture coordinates grew the built-in meshes (sphere 2284 words for 128 polygons,
+    cylinder 647); meshes are copied into the frame's list, so a few round meshes outgrow the default 8192 words. The cube
+    example asks for 16384 until **3D-9b** (owner, 2026-12-03): call lists, meshes sent by DMA from where they are.
+
 ## Research (2026-11-29)
 
 - **Nitro Engine** (github.com/AntonioND/nitro-engine; MIT, active, BlocksDS's maintainer): immediate
@@ -339,6 +376,21 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
 - Done when: a lit, textured, fogged scene on DS and PC; PC renderer supports these (toon, fog,
   edge, AA may spill into 3D-10).
 
+### 3D-9b Call lists: meshes sent from where they are (agreed 2026-12-03)
+- Why: meshes are copied into the frame's list (3D-7's `appendPacked`); with 3D-9's texture coordinates the sphere is
+  2284 words, so the 8192-word list holds about a quarter of the hardware's 6144 vertices, and the copy costs CPU time
+  every frame. The usual DS way (libnds's `glCallList`) sends a prepared list by DMA straight from its own memory.
+- Depends: 3D-9. Read: platform/geometry_list.h, platform/nds/platform.cpp (sendGeometry, DMA channel 3),
+  platform/pc/geometry_engine.h, platform/pc/display_emulator.cpp (runGeometry), the monitor's list counters.
+- Build: the list records a mesh as a reference (address, word count, its polygons / vertices), not a copy; the frame
+  goes out as segments in order (own words, a mesh's words, own words, ...): on the DS one FIFO DMA per segment on
+  channel 3, the CPU starting each when the last ends (it already waits during the send); on the PC the geometry
+  engine runs the segments in order. Rules: mesh words in main RAM (ROM data is), never DTCM; a mesh written at run
+  time flushed first (`DC_FlushRange`). Counters: list words (own) and words sent (with meshes). Built-in meshes as
+  strips (shared vertices: about half the sphere). Remove the cube example's `DL_GEOMETRY_WORDS=16384`.
+- Done when: the garden and Swarm on DS and PC with the default list; tests for segments (PC engine sees the same
+  commands as a copied list) and the counters; time the send on a DS.
+
 ### 3D-10 PC renderer 3: the special passes
 - Depends: 3D-6. Build: toon/highlight, edge marking, fog, antialias, rear plane (colour, bitmap +
   depth), shadow volumes. AA edge coverage approximate. Reference screenshots from melonDS per pass,
@@ -409,5 +461,5 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
 
 ## Order
 
-3D-0, 1, 2, 3, 4, 5, 6, **8** (2D through 3D pays off early), 7, 9, 10, 11, 12, 13, 14, 15, 16,
+3D-0, 1, 2, 3, 4, 5, 6, **8** (2D through 3D pays off early), 7, 9, **9b** (call lists), 10, 11, 12, 13, 14, 15, 16,
 17, 18, 19, 20. Pieces with the same dependencies may swap if the owner prefers.

@@ -51,6 +51,66 @@ public:
     /// @range 0 15
     int echo = 0;
 
+    // --- The 3D picture (the screen that has the 3D layer; docs/3d.html, section 5h) ---
+    /// Light that reaches every lit 3D surface whatever way it faces, added to the DirectionalLight3Ds'.
+    /// @group 3D
+    Color ambientLightColor = Color::rgb(8, 8, 8);
+    /// What the 3D picture shows where no mesh is. Transparent (the default): the 2D layers and the
+    /// backdrop behind show through.
+    /// @group 3D
+    Color clearColor = Color(0, 0);
+    /// Fades 3D surfaces into fogLightColor with distance (materials can opt out).
+    /// @group 3D
+    bool fogEnabled = false;
+    /// The fog's colour; its alpha fades the 3D picture's own see-through-ness too.
+    /// @group 3D
+    /// @showIf fogEnabled true
+    Color fogLightColor = Color::rgb(20, 22, 26);
+    /// Where the fog starts, in metres from the camera.
+    /// @group 3D
+    /// @showIf fogEnabled true
+    fx12 fogDepthBegin = 10;
+    /// Where the fog is complete, in metres from the camera.
+    /// @group 3D
+    /// @showIf fogEnabled true
+    fx12 fogDepthEnd = 100;
+    /// Draws a one-pixel outline round 3D shapes where they meet something else (cartoon edges).
+    /// @group 3D
+    bool edgeMarking = false;
+    /// The outlines' colour (a script can give each group of 8 polygon IDs its own).
+    /// @group 3D
+    /// @showIf edgeMarking true
+    Color edgeColor = Color(0);
+    /// Smooths the 3D shapes' edges (not their outlines). Not shown by the PC host yet.
+    /// @group 3D
+    bool antialiasing = false;
+    /// Texture pixels this see-through or more are not drawn at all (0: off). One value for the whole
+    /// picture: hard-edged leaves and fences without sorting.
+    /// @group 3D
+    /// @range 0 1
+    fx12 alphaScissorThreshold = 0;
+    /// Depth by distance (w) instead of z: precision spread evenly from near to far, better for large
+    /// scenes, worse very close to the camera.
+    /// @group 3D
+    bool wBuffer = false;
+    /// Toon materials: the colour of surfaces facing away from the light (dimmer than toonThreshold).
+    /// @group 3D
+    Color toonShadowColor = Color::rgb(16, 16, 16);
+    /// Toon materials: the colour of surfaces facing the light.
+    /// @group 3D
+    Color toonLightColor = Color::white();
+    /// Toon materials: the light level, 0..1, where shadow turns to light.
+    /// @group 3D
+    /// @range 0 1
+    fx12 toonThreshold = fx12(1) / 2;
+    /// Highlight materials: the colour added where the light is strongest.
+    /// @group 3D
+    Color highlightColor = Color::white();
+    /// Highlight materials: the light level, 0..1, above which highlightColor is added.
+    /// @group 3D
+    /// @range 0 1
+    fx12 highlightThreshold = fx12(3) / 4;
+
     // Whether it applies to that engine's screen (a one-screen scene's: its own).
     bool appliesTo(Engine engine) const;
 
