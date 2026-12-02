@@ -1,7 +1,9 @@
 {
   // The hub's menu (the bottom screen): one button per vignette, over rippling water
   // (a WaveEffect under the water's Background2D: it waves that layer; the water repeats, so the
-  // lines it shifts bring in more water at the screen's edges, not the backdrop).
+  // lines it shifts bring in more water at the screen's edges, not the backdrop). Labels are drawn
+  // into whole 8-pixel rows of tiles, and two labels sharing a row overwrite each other: each block
+  // is 32 px, the name's top on a row (14 px: two rows), its line two rows below (12 px: two rows).
   "layout": "Single",
   "screen": "Bottom",
   "nodes": [
@@ -11,10 +13,10 @@
     { "name": "Ripple", "type": "WaveEffect", "parent": "Water",
       "props": { "amplitude": 5, "wavelength": 48, "speed": 3 } },
     { "name": "Heading", "type": "Label", "parent": ".",
-      "props": { "text": "Ways to use two screens", "position": [128, 10], "align": "Center", "color": "#ffe070" } },
+      "props": { "text": "Ways to use two screens", "position": [128, 8], "align": "Center", "color": "#ffe070" } },
 
     { "name": "Lantern", "type": "Button", "parent": ".",
-      "props": { "position": [128, 40], "size": [140, 20], "autofocus": true } },
+      "props": { "position": [128, 31], "size": [140, 20], "autofocus": true } },
     { "name": "Text", "type": "Label", "parent": "Lantern",
       "props": { "text": "Lantern", "position": [0, -7], "align": "Center" } },
     { "name": "Focus", "type": "Node2D", "parent": "Lantern" },
@@ -23,10 +25,10 @@
     { "name": "Right", "type": "Sprite2D", "parent": "Lantern/Focus",
       "props": { "texture": "dot", "position": [78, 0] } },
     { "name": "LanternInfo", "type": "Label", "parent": ".",
-      "props": { "text": "one cave, both screens: windows of light", "font": "ark10", "position": [128, 52],
+      "props": { "text": "one cave, both screens: windows of light", "font": "ark10", "position": [128, 40],
                  "align": "Center", "color": "#a0c8ff" } },
 
-    { "name": "Mirror", "type": "Button", "parent": ".", "props": { "position": [128, 70], "size": [140, 20] } },
+    { "name": "Mirror", "type": "Button", "parent": ".", "props": { "position": [128, 63], "size": [140, 20] } },
     { "name": "Text", "type": "Label", "parent": "Mirror",
       "props": { "text": "Mirror", "position": [0, -7], "align": "Center" } },
     { "name": "Focus", "type": "Node2D", "parent": "Mirror" },
@@ -35,10 +37,10 @@
     { "name": "Right", "type": "Sprite2D", "parent": "Mirror/Focus",
       "props": { "texture": "dot", "position": [78, 0] } },
     { "name": "MirrorInfo", "type": "Label", "parent": ".",
-      "props": { "text": "the hinge is the waterline", "font": "ark10", "position": [128, 82], "align": "Center",
+      "props": { "text": "the hinge is the waterline", "font": "ark10", "position": [128, 72], "align": "Center",
                  "color": "#a0c8ff" } },
 
-    { "name": "Drift", "type": "Button", "parent": ".", "props": { "position": [128, 100], "size": [140, 20] } },
+    { "name": "Drift", "type": "Button", "parent": ".", "props": { "position": [128, 95], "size": [140, 20] } },
     { "name": "Text", "type": "Label", "parent": "Drift",
       "props": { "text": "Drift", "position": [0, -7], "align": "Center" } },
     { "name": "Focus", "type": "Node2D", "parent": "Drift" },
@@ -47,10 +49,10 @@
     { "name": "Right", "type": "Sprite2D", "parent": "Drift/Focus",
       "props": { "texture": "dot", "position": [78, 0] } },
     { "name": "DriftInfo", "type": "Label", "parent": ".",
-      "props": { "text": "mode 7 above, a turning radar below", "font": "ark10", "position": [128, 112],
+      "props": { "text": "mode 7 above, a turning radar below", "font": "ark10", "position": [128, 104],
                  "align": "Center", "color": "#a0c8ff" } },
 
-    { "name": "Paint", "type": "Button", "parent": ".", "props": { "position": [128, 130], "size": [140, 20] } },
+    { "name": "Paint", "type": "Button", "parent": ".", "props": { "position": [128, 127], "size": [140, 20] } },
     { "name": "Text", "type": "Label", "parent": "Paint",
       "props": { "text": "Paint", "position": [0, -7], "align": "Center" } },
     { "name": "Focus", "type": "Node2D", "parent": "Paint" },
@@ -59,9 +61,9 @@
     { "name": "Right", "type": "Sprite2D", "parent": "Paint/Focus",
       "props": { "texture": "dot", "position": [78, 0] } },
     { "name": "PaintInfo", "type": "Label", "parent": ".",
-      "props": { "text": "draw below, walk on it above: bitmaps", "font": "ark10", "position": [128, 142],
+      "props": { "text": "draw below, walk on it above: bitmaps", "font": "ark10", "position": [128, 136],
                  "align": "Center", "color": "#a0c8ff" } },
-    { "name": "Swarm", "type": "Button", "parent": ".", "props": { "position": [128, 160], "size": [140, 20] } },
+    { "name": "Swarm", "type": "Button", "parent": ".", "props": { "position": [128, 159], "size": [140, 20] } },
     { "name": "Text", "type": "Label", "parent": "Swarm",
       "props": { "text": "Swarm", "position": [0, -7], "align": "Center" } },
     { "name": "Focus", "type": "Node2D", "parent": "Swarm" },
@@ -70,7 +72,7 @@
     { "name": "Right", "type": "Sprite2D", "parent": "Swarm/Focus",
       "props": { "texture": "dot", "position": [78, 0] } },
     { "name": "SwarmInfo", "type": "Label", "parent": ".",
-      "props": { "text": "300 sprites through the 3D engine", "font": "ark10", "position": [128, 172],
+      "props": { "text": "300 sprites through the 3D engine", "font": "ark10", "position": [128, 168],
                  "align": "Center", "color": "#a0c8ff" } }
   ],
   "connections": [

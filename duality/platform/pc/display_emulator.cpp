@@ -155,8 +155,9 @@ void DisplayEmulator::render(const DisplayState &state, uint32_t *top, uint32_t 
 
 void DisplayEmulator::setRecipe(const VramRecipe &recipe)
 {
-    if (echoOn_)
-        DL_PANIC("the VRAM recipe can't change while the echo is on (it borrows a bank): turn it off first");
+    // The echo borrows a bank: a recipe change comes with a scene change, whose old scene's effects
+    // are already reset, but the echo itself ends at the next present. End it now, as the DS does.
+    updateEcho(0);
     char why[160];
     if (recipeProblem(recipe, why, int(sizeof why)))
         DL_PANIC("VRAM recipe: %s", why);

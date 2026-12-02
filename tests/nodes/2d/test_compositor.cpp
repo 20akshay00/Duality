@@ -286,6 +286,18 @@ TEST(soft_echo_blends_each_frame_with_the_last)
     CHECK_PANICS(e.updateEcho(8)); // now they don't fit in half
 }
 
+// A recipe change ends a running echo (the title's echo, then a 3D scene: the scene change has
+// already reset the effects, but the echo ends only at the next present).
+TEST(soft_a_recipe_change_ends_the_echo)
+{
+    DisplayEmulator e;
+    e.updateEcho(8);
+    e.setRecipe(VramRecipe::threeD()); // no bank to lend: must not still be lending one
+    e.setRecipe(VramRecipe::twoD());
+    e.updateEcho(8); // and it can start again
+    e.updateEcho(0);
+}
+
 TEST(block_allocator_limit_refuses_while_blocks_past_it_are_taken)
 {
     BlockAllocator<8> a;

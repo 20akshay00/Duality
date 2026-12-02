@@ -805,9 +805,14 @@ int spriteLimit(int s) { return vram.engines[s].spriteBytes / SPRITE_BLOCK_BYTES
 
 // The VRAM recipe: the nine banks mapped anew; both engines' sprite memory emptied and sized
 // as the recipe gives it; every extended palette copied into its new bank at the next present.
+void writeEcho(int echo); // below
+
 void setVramRecipe(const VramRecipe &next)
 {
-    DL_ASSERT(!echoOn, "the VRAM recipe can't change while the echo is on (it borrows a bank): turn it off first");
+    // The echo borrows a bank. A recipe change comes with a scene change whose old scene's effects are
+    // already reset, but the echo itself would end only at the next present: end it now.
+    if (echoOn)
+        writeEcho(0);
     char why[160];
     DL_ASSERT(!recipeProblem(next, why, int(sizeof why)), "VRAM recipe: %s", why);
     recipe = next;

@@ -2386,7 +2386,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   the scene's plan against its recipe on its screens. The main engine's tree applies its scene's recipe on load;
   `SceneStage::setVramRecipe(recipe or nullptr, transition)` overrides it until then. 8bpp sprites on an engine
   without sprite extended palettes panic with the reason. Known limits: a recipe change from a scene load re-lays out
-  the other screen too, uncovered unless its own transition covers it; the recipe can't change while the echo is on.
+  the other screen too, uncovered unless its own transition covers it; a recipe change ends a running echo first (its scene's effects are already reset; 3D-8's Swarm, entered from the echoing title, panicked before).
 - **The echo** needs an A-D bank in LCDC, which no 3D recipe has spare: off whenever 3D is on; 3D motion blur returns
   as a capture trick (3D-16). **DMA channels** were all taken (0, 1 line tables, 2 backdrop, 3 copies): 3D-4 shares
   channel 3 between the copies and the geometry FIFO (below); R7 takes the sub line table's.
