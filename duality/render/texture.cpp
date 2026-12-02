@@ -118,6 +118,51 @@ void Texture::acquire(Engine screen)
     paletteSlot_[s] = data_ ? uint8_t(sprite_palettes::acquire(screen, data_->format, data_->palette,
                                                                data_->colourCount, data_->cycles, data_->cycleCount))
                             : uint8_t(sprite_palettes::SHARED_SLOT);
+    if (screen == Engine::Main)
+        acquireQuad(); // drawn as quads there when the renderer chooses (with 3D texture memory)
+}
+
+void Texture::acquireQuad()
+{
+    if (quadUsers_++ == 0)
+        uploadQuad();
+}
+
+void Texture::releaseQuad()
+{
+    DL_ASSERT(quadUsers_ > 0, "texture '%s': its quad form released more often than acquired", name_);
+    if (--quadUsers_ == 0)
+        textures_3d::release(quad_);
+}
+
+// The quad form into 3D texture memory, if the recipe gives 3D any: the stored 3D form, else made
+// from the 2D tiles (an imported texture's, or a procedural one's drawn now, in the shared palette).
+void Texture::uploadQuad()
+{
+    textures_3d::release(quad_); // a stale one (a recipe change) is only forgotten
+    if (textures_3d::memory().slotMask() == 0)
+        return; // no 3D textures in this recipe: drawn through OAM
+    if (const Texture3DData *stored = texture3D())
+    {
+        quad_ = textures_3d::upload(*stored, frameCount(), false);
+        quadFrameBytes_ = stored->texelBytesPerFrame();
+        return;
+    }
+    const bool bpp4 = format() == SpriteFormat::Bpp4;
+    quadFrameBytes_ = bpp4 ? width_ * height_ / 2 : width_ * height_;
+    if (data_)
+    {
+        quad_ = textures_3d::uploadSpriteTiles(data_->tiles, width_, height_, bpp4, data_->frameCount, data_->palette,
+                                               data_->colourCount);
+        return;
+    }
+    Canvas canvas{width_, height_, rowBuffer};
+    for (int i = 0; i < width_ * height_; i++)
+        rowBuffer[i] = 0;
+    generate_(canvas);
+    toTiles(rowBuffer, tileBuffer, width_, height_);
+    quad_ = textures_3d::uploadSpriteTiles(tileBuffer, width_, height_, false, 1, nullptr, 0);
+    quad_.paletteParameter = textures_3d::sharedPaletteParameter(); // kept in step with render::setPalette
 }
 
 // A sprite texture's tiles into the screen's sprite memory: an imported one's ready-made, a
@@ -146,8 +191,12 @@ void Texture::reuploadSprites(Engine screen)
 {
     const int s = int(screen);
     for (Texture *t = first(); t; t = t->next())
+    {
         if (t->users_[s] > 0 && !t->isBackground() && !t->isBitmap())
             t->uploadSprite(screen);
+        if (screen == Engine::Main && t->quadUsers_ > 0)
+            t->uploadQuad(); // the 3D texture memory was emptied too (or is new)
+    }
 }
 
 // An imported bitmap's pixels become bitmap palette entries, in a copy (the colours first
@@ -240,4 +289,6 @@ void Texture::release(Engine screen)
     tiles_[s] = TileHandle{};
     if (data_)
         sprite_palettes::release(screen, data_->format, paletteSlot_[s]);
+    if (screen == Engine::Main)
+        releaseQuad();
 }

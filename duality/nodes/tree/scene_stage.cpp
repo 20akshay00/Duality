@@ -229,6 +229,12 @@ void SceneStage::applyFrees()
 void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplayState &display)
 {
     display.mainOnBottom = mainOnBottom_; // first: a slide across the hinge depends on it
+    const bool newList = !geometry_.finished(); // (once a frame: render may run again without a process pass)
+    if (newList)
+        for (SceneTree &t : trees_)
+            if (t.root() && t.geometry() == &geometry_) // the main engine's tree: its 3D nodes, after any raw commands
+                renderer_3d::build(*t.root(), geometry_);
+    renderer.setGeometry(&geometry_); // sprites may become quads, written after the meshes (docs/3d.html 5g)
     renderer.beginFrame();
     Screens drawn = Screens::None;
     for (const SceneTree &t : trees_)
@@ -255,12 +261,12 @@ void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplaySta
         t.applyTransition(display, t.layoutFor(base)); // over the scenes' own effects
     transition_.apply(display, base);                 // a move's or swap's, over both
     renderer.composeLines(display);                   // last: windows and per-line registers
-    if (!geometry_.finished()) // (once a frame: render may run again without a process pass)
+    if (newList)
     {
-        for (SceneTree &t : trees_)
-            if (t.root() && t.geometry() == &geometry_) // the main engine's tree: its 3D nodes, after any raw commands
-                renderer_3d::build(*t.root(), geometry_);
-        geometry_.finish(GxSwap{});
+        renderer.emitQuads(geometry_); // in front of every mesh; translucent ones blended in 2D order
+        GxSwap swap;
+        swap.manualSort = renderer.quads().count() > 0;
+        geometry_.finish(swap);
     }
     display.threeD.geometry = &geometry_; // drawn if the main engine's plan has a 3D layer
 }

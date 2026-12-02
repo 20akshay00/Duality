@@ -21,6 +21,25 @@ DL_ENUM(Screens,
         DL_ENUM_VALUE(Screens, Bottom),
         DL_ENUM_VALUE(Screens, Both))
 
+/// How a sprite reaches the screen. On a screen showing 3D, a sprite may be drawn by the 3D engine as a
+/// textured square (a quad) instead of as a hardware sprite: any tint and alpha of its own, any number,
+/// larger images. Elsewhere it is always a hardware sprite.
+enum class DrawAs : uint8_t
+{
+    /// The engine decides: a quad on the 3D screen when a hardware sprite would need a workaround
+    /// (tinted, its own alpha, larger than 64 pixels, rotated with all 32 rotations taken, past 128
+    /// sprites, or behind another quad), else a hardware sprite.
+    Auto = 0,
+    /// Always a hardware sprite (tints take palette copies, alphas bitmap sprites).
+    Sprite = 1,
+    /// Always a quad on the 3D screen.
+    Quad = 2,
+};
+DL_ENUM(DrawAs,
+        DL_ENUM_VALUE(DrawAs, Auto),
+        DL_ENUM_VALUE(DrawAs, Sprite),
+        DL_ENUM_VALUE(DrawAs, Quad))
+
 /// An image: a frame of a texture, centred on the node.
 ///
 /// At most 128 sprites show per screen. Its texture's frames are uploaded to the sprite
@@ -36,6 +55,9 @@ public:
     /// Drawn as a window's shape instead of a picture: its opaque pixels are the screen's sprite window
     /// (a ScreenWindow with shape Sprites decides what shows there). A flashlight, a keyhole.
     bool asWindow = false;
+    /// On the screen showing 3D: a hardware sprite or a quad drawn by the 3D engine (Auto: the engine
+    /// decides). Quads share the 3D layer's place among the image layers.
+    DrawAs drawAs = DrawAs::Auto;
 
     Sprite2D() = default;
     explicit Sprite2D(Texture *texture, Screens screens = Screens::Top)
@@ -43,7 +65,8 @@ public:
     ~Sprite2D() override { releaseTexture(); }
 
     /// The image: a texture by name (art/ files, by their path without the extension, or a texture made
-    /// in code). It must have a hardware sprite size (8 to 64 pixels a side).
+    /// in code). A hardware sprite size (8 to 64 pixels a side), or an image imported for 3D (`"use":
+    /// "both"` or `"3d"`), which shows only as a quad on the screen showing 3D.
     Texture *texture() const { return texture_; }
     void setTexture(Texture *texture);
 

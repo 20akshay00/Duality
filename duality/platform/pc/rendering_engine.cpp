@@ -87,6 +87,8 @@ void RenderingEngine::render(const PolygonList &list, const ThreeDState &setting
 {
     control_ = settings.control;
     alphaTestReference_ = settings.alphaTestReference & 31;
+    for (int i = 0; i < 32; i++)
+        toonTable_[i] = settings.toonTable[i];
     wBuffer_ = list.swap.wBuffer;
     textureMemory_ = textureMemory;
     texturePalettes_ = texturePalettes;
@@ -249,7 +251,23 @@ void RenderingEngine::plot(int x, int y, const Fragment &f, const PolygonStyle &
         return;
 
     // Colour: the vertex colour, with the texel by the polygon's mode.
-    const int vr = std::clamp(f.r, 0, 63), vg = std::clamp(f.g, 0, 63), vb = std::clamp(f.b, 0, 63);
+    int vr = std::clamp(f.r, 0, 63), vg = std::clamp(f.g, 0, 63), vb = std::clamp(f.b, 0, 63);
+    // Toon / highlight (mode 2): the vertex red picks a toon table entry. Toon: the entry replaces the
+    // vertex colour. Highlight: the vertex red multiplies all three channels and the entry is added
+    // after (melonDS's reading; GBATEK says the entry multiplies too: docs/3d.html 5g, to check on a DS).
+    int addR = 0, addG = 0, addB = 0;
+    if (polygonMode(style.attributes) == 2)
+    {
+        const uint16_t toon = toonTable_[vr >> 1];
+        const int tr = expand(toon & 31), tg = expand((toon >> 5) & 31), tb = expand((toon >> 10) & 31);
+        if (control_ & gx_control::HIGHLIGHT)
+        {
+            vg = vb = vr;
+            addR = tr, addG = tg, addB = tb;
+        }
+        else
+            vr = tr, vg = tg, vb = tb;
+    }
     int r = vr, g = vg, b = vb, alpha = style.alpha;
     if (style.textured)
     {
@@ -264,7 +282,7 @@ void RenderingEngine::plot(int x, int y, const Fragment &f, const PolygonStyle &
             g = (tg * ta + vg * (31 - ta)) >> 5;
             b = (tb * ta + vb * (31 - ta)) >> 5;
         }
-        else // modulation (and toon / highlight until 3D-10)
+        else // modulation (toon and highlight with the colours chosen above)
         {
             r = ((tr + 1) * (vr + 1) - 1) >> 6;
             g = ((tg + 1) * (vg + 1) - 1) >> 6;
@@ -272,6 +290,9 @@ void RenderingEngine::plot(int x, int y, const Fragment &f, const PolygonStyle &
             alpha = ((ta + 1) * (style.alpha + 1) - 1) >> 5;
         }
     }
+    r = std::min(r + addR, 63); // highlight's addition, saturated
+    g = std::min(g + addG, 63);
+    b = std::min(b + addB, 63);
     if (alpha == 0 || ((control_ & gx_control::ALPHA_TEST) && alpha <= alphaTestReference_))
         return;
 

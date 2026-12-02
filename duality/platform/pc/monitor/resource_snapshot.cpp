@@ -122,6 +122,19 @@ CounterInfo COUNTER_INFO[COUNTER_COUNT] = {
     {"3D command list", DL_GEOMETRY_WORDS * 4, "B", false,
      "The frame's 3D commands, built during process() and sent to the hardware at the end of the frame. Its "
      "size is DL_GEOMETRY_WORDS (words of 4 bytes)."},
+    {"Sprites as quads", 0, "", false,
+     "Sprites the 3D engine draws as textured squares on the screen showing 3D, instead of hardware sprites: "
+     "tinted, see-through, larger than 64 pixels, past 128 or past 32 rotations (drawAs: Auto), or asked to "
+     "(drawAs: Quad). Each is a polygon of the 2048 (docs/3d.html, 5g)."},
+    {"Out of order around quads", 0, "", true,
+     "Sprites drawn in the wrong order: quads all share the 3D layer's place among the image layers (the "
+     "frontmost quad's), and a hardware sprite (drawAs: Sprite) behind a quad still shows in front of it."},
+    {"Quads over budget", 0, "", true,
+     "Sprites that would be quads but were drawn as hardware sprites: the 3D command list or the polygons "
+     "were full (raise DL_GEOMETRY_WORDS, or draw fewer)."},
+    {"Overbright left out", 0, "", true,
+     "Overbright quads (modulate above 1) drawn without their brightening: the 32 entries of the toon table "
+     "were taken by other brightenings."},
 };
 
 void set(ResourceSnapshot &out, Counter c, size_t value) { out.counters[int(c)] = int(value); }
@@ -270,11 +283,27 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
     set(out, Counter::Vertices3D, size_t(kept.vertexCount));
     set(out, Counter::BusiestLine3D, size_t(display.rendering().busiestLinePolygons()));
     set(out, Counter::GeometryWords, size_t(geometry.wordCount()) * 4);
+    const RenderStats &quads = app::renderer().stats();
+    set(out, Counter::QuadSprites, size_t(quads.quads));
+    set(out, Counter::QuadsOutOfOrder, size_t(quads.quadsOutOfOrder));
+    set(out, Counter::QuadsOverBudget, size_t(quads.quadsOverBudget));
+    set(out, Counter::OverbrightLeftOut, size_t(quads.overbrightLeftOut));
 }
 
 void collectDetails(const DisplayEmulator &display, const DisplayState &state, const OamOwners &owners,
-                    ResourceSnapshot &out)
+                    const QuadOwners &quads, ResourceSnapshot &out)
 {
+    static const char *const REASONS[QUAD_REASONS] = {"asked (drawAs Quad)", "larger than a sprite", "behind a quad",
+                                                      "tinted", "its own alpha", "rotations taken", "past 128"};
+    out.quads.clear();
+    for (int i = 0; i < quads.count; i++)
+    {
+        const QuadOwner &q = quads.entries[i];
+        QuadRow row{q.node, {}, q.texture ? q.texture->name() : "?", REASONS[int(q.reason)]};
+        copyName(row.name, q.node ? q.node->name() : nullptr);
+        out.quads.push_back(row);
+    }
+
     const SceneStage &stage = app::stage();
 
     TreeWalk walk;

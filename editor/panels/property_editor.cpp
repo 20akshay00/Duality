@@ -233,17 +233,18 @@ std::optional<OrderedJson> PropertyEditor::colour(const OrderedJson &value)
         colours_.erase(edited); // changed elsewhere (undo, another field)
         edited = colours_.end();
     }
-    float c[4] = {channel(colour.red()), channel(colour.green()), channel(colour.blue()), colour.alpha / 255.0f};
+    // Channels up to 2: overbright (Color::boost, the part above 1).
+    float c[4] = {channel(colour.total(0)), channel(colour.total(1)), channel(colour.total(2)), colour.alpha / 255.0f};
     if (edited != colours_.end())
         std::copy(edited->second.rgba, edited->second.rgba + 4, c);
-    if (ImGui::ColorEdit4("##v", c, ImGuiColorEditFlags_DisplayHex | ImGuiColorEditFlags_AlphaBar))
+    if (ImGui::ColorEdit4("##v", c, ImGuiColorEditFlags_DisplayHex | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_HDR))
     {
         // To the DS's 15-bit colour (and an 8-bit alpha), then back to the text a scene file
         // uses. Written at once: the picker is a popup, which the field's "done editing"
         // doesn't follow.
-        auto five = [](float f) { return uint16_t(std::lround(std::clamp(f, 0.0f, 1.0f) * 31.0f)); };
-        const Color rounded(uint16_t(five(c[0]) | five(c[1]) << 5 | five(c[2]) << 10),
-                            uint8_t(std::lround(std::clamp(c[3], 0.0f, 1.0f) * 255.0f)));
+        auto total = [](float f) { return int(std::lround(std::clamp(f, 0.0f, 2.0f) * 31.0f)); };
+        const Color rounded = Color::fromTotals(total(c[0]), total(c[1]), total(c[2]),
+                                                uint8_t(std::lround(std::clamp(c[3], 0.0f, 1.0f) * 255.0f)));
         colours_[id] = EditedColour{{c[0], c[1], c[2], c[3]}, rounded};
         const OrderedJson out = colorText(rounded);
         if (out != value)

@@ -286,7 +286,9 @@ void setValue(Reader &r, const SceneHeader &h, Node &node, const Property &p)
     case PropType::Color:
     {
         const uint16_t rgb = r.u16();
-        Color v(rgb, r.u8());
+        const uint8_t alpha = r.u8();
+        const uint16_t boost = rgb & 0x8000 ? r.u16() : 0; // overbright
+        Color v(uint16_t(rgb & 0x7FFF), alpha, boost);
         p.set(node, &v);
         break;
     }

@@ -108,8 +108,10 @@ void SceneWriter::setString(int node, const char *p, const char *text)
 void SceneWriter::setColor(int node, const char *p, Color color)
 {
     std::vector<uint8_t> out;
-    put16(out, color.value);
+    put16(out, uint16_t((color.value & 0x7FFF) | (color.boost ? 0x8000 : 0)));
     out.push_back(color.alpha);
+    if (color.boost)
+        put16(out, color.boost);
     add(node, p, out);
 }
 

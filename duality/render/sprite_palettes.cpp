@@ -2,6 +2,7 @@
 
 #include "duality/core/assert.h"
 #include "duality/platform/platform.h"
+#include "duality/render/textures_3d.h"
 
 #include <cstring>
 #include <initializer_list>
@@ -223,6 +224,7 @@ void setShared(int first, const uint16_t *colors, int count)
         shared[first + i] = colors[i];
     for (Engine screen : {Engine::Main, Engine::Sub})
         platform::setSpriteExtPalette(screen, SHARED_SLOT, first, tinted(screen, colors, count), count);
+    textures_3d::sharedPaletteChanged(); // its 3D copy (procedural textures drawn as quads)
 }
 
 int usedBackground(Engine screen)

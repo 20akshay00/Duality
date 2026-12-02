@@ -201,7 +201,7 @@ private:
         else if constexpr (std::is_same_v<V, Vector2>)
             return {v.x.raw(), v.y.raw()};
         else if constexpr (std::is_same_v<V, Color>)
-            return {v.value, v.alpha};
+            return {v.value, v.alpha, v.boost};
         else if constexpr (std::is_same_v<V, Vector3>)
             return {v.x.raw(), v.y.raw(), v.z.raw()};
         else if constexpr (std::is_same_v<V, EulerAngles>)
@@ -217,7 +217,7 @@ private:
         else if constexpr (std::is_same_v<V, Vector2>)
             return Vector2{fx12::fromRaw(v.a), fx12::fromRaw(v.b)};
         else if constexpr (std::is_same_v<V, Color>)
-            return Color(uint16_t(v.a), uint8_t(v.b));
+            return Color(uint16_t(v.a), uint8_t(v.b), uint16_t(v.c));
         else if constexpr (std::is_same_v<V, Vector3>)
             return Vector3{fx12::fromRaw(v.a), fx12::fromRaw(v.b), fx12::fromRaw(v.c)};
         else if constexpr (std::is_same_v<V, EulerAngles>)

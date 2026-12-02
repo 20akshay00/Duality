@@ -189,6 +189,7 @@ private:
     GeometryEngine geometry_;
     RenderingEngine rendering_;
     bool threeDShown_ = false; // the 3D engine ran this frame: BG0 shows rendering_'s picture
+    int threeDPriority_ = THREE_D_PRIORITY; // BG0's priority with it (ThreeDState::priority)
     std::vector<uint8_t> textureMemory_ = std::vector<uint8_t>(512 * 1024);
     std::vector<uint16_t> texturePalettes_ = std::vector<uint16_t>(96 * 1024 / 2);
 };

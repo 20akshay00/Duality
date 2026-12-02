@@ -189,6 +189,7 @@ void DisplayEmulator::writeTexturePalette(int32_t offset, const uint16_t *colors
 void DisplayEmulator::runGeometry(const ThreeDState &threeD)
 {
     threeDShown_ = screens_[int(Engine::Main)].plan.roles[0] == LayerRole::ThreeD;
+    threeDPriority_ = threeD.priority & 3;
     if (!threeDShown_)
         return;
     if (threeD.geometry)
@@ -358,8 +359,8 @@ void DisplayEmulator::renderScreen(const ScreenState &state, const ScreenMemory 
                 else
                     drawBg(state.bg[layer], memory, layer, t);
             }
-        if (main && threeDShown_ && priority == THREE_D_PRIORITY && memory.plan.roles[0] == LayerRole::ThreeD)
-            drawThreeD(target); // BG0: in front of the image layers at its priority (none today)
+        if (main && threeDShown_ && priority == threeDPriority_ && memory.plan.roles[0] == LayerRole::ThreeD)
+            drawThreeD(target); // BG0: in front of the image layers at its priority
         {
             // Front to back: sprite 0 is on top, so each pixel keeps the first
             // sprite that covers it.

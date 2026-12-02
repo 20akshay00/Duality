@@ -1,7 +1,7 @@
 # Hinge: a showcase
 
 A mock game that shows what the DS's two screens and its 2D hardware can do together, through
-duality's compositor (docs/compositor.html). A hub and four vignettes:
+duality's compositor (docs/compositor.html). A hub and its vignettes:
 
 | Scene | Screens | What it shows |
 |---|---|---|
@@ -12,6 +12,7 @@ duality's compositor (docs/compositor.html). A hub and four vignettes:
 | Drift (`drift` + `radar`) | one scene per screen | A race track in perspective on top (`PerspectiveEffect`, the camera behind the car; R boosts and smears everything with the echo); below, a round radar (an ellipse window) where the whole track turns and scales around the car. Two scene trees, one car (`source/track.h`). X swaps the screens. |
 
 | Paint (`paint`) | both, one canvas | Draw with the stylus below; the same picture is the ground above, in perspective, fogging into a sunset. The scene's screen plan makes BG2 a Bitmap layer; the picture is a `CanvasTexture` shown by two Background2Ds (flat below, a `PerspectiveEffect` above), the sky a `GradientEffect`. D-pad: colour and brush size; X clears. |
+| Swarm (`swarm`) | top (the menu stays below) | 2D drawn through the 3D engine (docs/3d.html, 5g): 300 motes, each tinted, see-through and turning, circle a turning box. As hardware sprites that would need 300 palette copies, alphas and rotation matrices and 300 of 128 sprites; their `drawAs` is Auto, so they become quads. The scene uses the "3D" VRAM recipe and gives BG0 to 3D. X: hardware sprites only, to compare. A: a flash brighter than white (overbright `modulate`). |
 
 Start (or Select) goes back to the hub from anywhere.
 

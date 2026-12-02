@@ -124,12 +124,12 @@ button.on { border-color: var(--accent); color: var(--accent); font-weight: 600;
 <p class="lead">What the DS's 3D engine does, its limits, the video memory it needs, and the <em>recipes</em>: whole-console
 bank assignments the screen plan offers, each with what it costs 2D. Written as piece 3D-0 of <code>docs/3d-plan.md</code>
 (2026-11-29) and kept up to date as the pieces are built (so far: the recipes, the maths, textures, and the command list
-with the first cube on the DS, the PC's geometry engine, and the 3D nodes). Facts from GBATEK; the dual-screen recipes from reading Nitro Engine
+with the first cube on the DS, the PC's geometry engine, the 3D nodes, and 2D drawn through 3D). Facts from GBATEK; the dual-screen recipes from reading Nitro Engine
 (ideas only, our own code to come).</p>
 <p class="lead">New to 3D? Read section 0 first. Every term with a <span class="term">dotted underline</span> shows its
 meaning on hover and links to the <a href="#glossary">glossary</a> at the end.</p>
 <nav class="toc"><a href="#basics">0. 3D rendering in brief</a><a href="#shape">1. The shape</a><a href="#pipe">2. The pipeline</a><a href="#limits">3. Limits and units</a><a href="#maths">3b. The maths types</a>
-<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#geometry">5d. The geometry engine</a><a href="#rendering">5e. The rendering engine</a><a href="#nodes">5f. The 3D nodes</a><a href="#dual">6. Both screens by capture</a>
+<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#geometry">5d. The geometry engine</a><a href="#rendering">5e. The rendering engine</a><a href="#nodes">5f. The 3D nodes</a><a href="#quads">5g. 2D drawn through 3D</a><a href="#dual">6. Both screens by capture</a>
 <a href="#layers">7. Who owns what</a><a href="#pc">8. The PC renderer</a><a href="#open">9. For the owner to decide</a><a href="#glossary">Glossary</a></nav>
 
 <h2 id="basics">0. 3D rendering in brief</h2>
@@ -710,6 +710,129 @@ built-in meshes, the camera-relative matrix, scene-file properties, and the rend
 Example: <code>examples/cube</code>, scene <code>cube</code> (the nodes; the D-pad turns the camera) and scene <code>raw</code>
 (the raw commands of section 5c); Start switches between them.</p>
 
+<h2 id="quads">5g. 2D drawn through 3D (3D-8)</h2>
+<p>A sprite can be drawn by the 3D engine instead of the 2D engine's sprite hardware: as a textured square, a <b>quad</b>,
+in the 3D picture on BG0. The renderer decides per sprite, every frame, which of the two it uses.</p>
+
+<h3>Why</h3>
+<p>Hardware sprites are listed in OAM (object attribute memory, the 2D engine's sprite table). Their limits, and what a quad
+does instead:</p>
+<div class="tbl-wrap"><table>
+<tr><th>Hardware sprite (OAM)</th><th>Quad</th></tr>
+<tr><td>128 per screen</td><td>Up to 2048 polygons (shared with meshes)</td></tr>
+<tr><td>32 rotation/scale matrices per screen, shared by every rotated or scaled sprite</td><td>Any rotation and scale: the corners are computed per quad</td></tr>
+<tr><td>One blending alpha level per screen; any other needs a <em>bitmap sprite</em> (2 bytes a pixel)</td><td>Its own alpha (5 bits) per polygon</td></tr>
+<tr><td>A tint needs a palette copy (16 slots per screen)</td><td>Any tint, through the vertex colour (modulation, section 5e)</td></tr>
+<tr><td>At most 64 &times; 64 pixels</td><td>Larger images</td></tr>
+<tr><td>Cannot brighten past white</td><td>Overbright through highlight shading (below)</td></tr>
+</table></div>
+
+<h3>The rule</h3>
+<p>Quads exist only on the main engine's screen, and only when its screen plan gives BG0 the <code>3D</code> role. Every
+<code>Sprite2D</code>, <code>TextureButton</code> and <code>TextureProgressBar</code> has <code>drawAs</code>
+(<code>nodes/2d/sprite2d.h</code>, <code>DrawAs</code>): <code>Auto</code> (the default), <code>Sprite</code> or
+<code>Quad</code>. The renderer (<code>wantsQuad</code> in <code>nodes/tree/renderer.cpp</code>) makes a quad when the first
+of these holds, and records it as the reason:</p>
+<div class="tbl-wrap"><table>
+<tr><th>Reason</th><th>Condition</th></tr>
+<tr><td>Asked</td><td><code>drawAs</code> is <code>Quad</code></td></tr>
+<tr><td>Large</td><td>The image has no hardware-sprite form: larger than 64 px, or imported with <code>"use": "3d"</code></td></tr>
+<tr><td>Order</td><td>It is behind another quad in the same priority band (see "BG0's priority")</td></tr>
+<tr><td>Tint</td><td>It is tinted (overbright included)</td></tr>
+<tr><td>Alpha</td><td>It has its own alpha</td></tr>
+<tr><td>Rotation</td><td>It is rotated or scaled and all 32 matrices are taken</td></tr>
+<tr><td>Count</td><td>It would be past the 128th OAM entry</td></tr>
+</table></div>
+<p>Under <code>Auto</code>, mosaic sprites and sprite windows (<code>asWindow</code>) stay hardware sprites, and
+<code>Sprite</code> keeps the sprite a hardware sprite. The other screen, and any screen without 3D, keep Phase 15's way:
+palette copies for tints and bitmap sprites for alpha.</p>
+
+<h3>Textures</h3>
+<p>A quad's texture is made at run time from the sprite's 2D tiles, so it costs no ROM. The 8 &times; 8 tiles are rearranged
+into rows (<code>untile</code>) keeping the same palette indices: 4-bit tiles become a Palette16 texture (two texels a byte,
+the left one in the low nibble, as in 2D), 8-bit tiles a Palette256 one. They are uploaded into 3D texture memory
+(<code>textures_3d::uploadSpriteTiles</code>) when the sprite texture is acquired on the main engine and the recipe gives
+3D texture memory (R1, "3D"; <code>render/texture.h</code>, <code>acquireQuad</code>). These procedural textures share one
+3D copy of the shared sprite palette (<code>sharedPaletteParameter</code>), kept in step by <code>render::setPalette</code>.
+Palette cycles do not make a sprite a quad (a limitation). Images imported with a stored 3D form (<code>"use": "both"</code>
+or <code>"3d"</code>, e.g. larger than 64 px) use that form, and are always quads.</p>
+
+<h3>The view</h3>
+<p>Quads use their own orthographic projection (<code>render/sprite_quads.h</code>, <code>SpriteQuads</code>): no
+perspective, 1 unit = 128 pixels. Vertices are 4.12 fixed point within &minus;8..8, so a corner can lie up to 1024 px either
+side of the screen, at 1/32 px steps. With x and y in units from the screen's top-left (y downward):</p>
+<pre>clip x = x &minus; 1
+clip y = 1 &minus; y &middot; 4/3          <span class="c">// the y offset is stored as 4097/4096, not 1: see below</span>
+clip z = z</pre>
+<p>The 4097/4096: the geometry engine truncates products toward minus infinity and the viewport rounds down, so an edge
+exactly on a pixel row lands one row low. The extra step puts every edge on its row or up to 1/30 px above it. A test found
+it: without it the top row of an 8 &times; 8 quad was missing. The four corners are computed on the CPU from the node's 2D
+transform (its origin rounded to whole pixels, like a hardware sprite), so the position matrix is the identity.</p>
+
+<h3>Order and depth</h3>
+<p>Quads are added front to back (the renderer's z sort, <code>addQuad</code>) and written into the list back to front, after
+all meshes. Each gets its own depth, one step (1/4096) apart, starting at &minus;4000/4096, just behind the near plane: quads
+are in front of every mesh except one closer than about 0.1 unit to a camera with zNear 0.1. While quads are drawn,
+<code>SWAP_BUFFERS</code> asks for manual translucent sorting, so list order is 2D order. Translucent quads take polygon IDs
+1..63 in turn, because the DS does not blend a translucent pixel over one of the same ID. Both faces are drawn: a flipped
+sprite shows its back.</p>
+
+<h3>BG0's priority</h3>
+<p>The whole 3D picture is one background layer with one priority. With quads, the renderer sets
+<code>ThreeDState::priority</code> (<code>platform/display_state.h</code>) from the frontmost quad's z, exactly as a sprite's
+priority is chosen against the z of the two image layers: 1 in front of both, 2 between them, 3 behind both. Without quads it
+stays 3, behind all 2D. Consequences:</p>
+<ul>
+<li>Hardware sprites of the same priority are drawn in front of all of BG0, so of all quads; this is why <code>Auto</code>
+turns a sprite behind a quad into a quad ("Order").</li>
+<li>Quads in another band than the frontmost quad's, and <code>drawAs Sprite</code> sprites behind a quad, are drawn in the
+wrong place and counted as "out of order".</li>
+<li>Meshes move with the layer too.</li>
+</ul>
+
+<h3>Try it: which sprites become quads</h3>
+<p>Five sprites, drawn in z order (a later row wins a tie). Two image layers sit at z = &minus;10 and z = 10, which makes the
+bands: z &ge; 10 is priority 1, from &minus;10 up to 10 it is 2, below &minus;10 3 (a sprite at a layer's z is in front of it). The other sprites on the screen are given as entries and
+matrices already taken. The widget walks front to back, as the renderer does.</p>
+<div class="demo" style="display:block">
+<p><label><input type="checkbox" id="quadThreeD" checked> BG0 has the 3D role</label> &nbsp;
+<label>OAM entries already used <input type="number" id="quadOamUsed" min="0" max="128" value="20" style="width:4.5em"></label> &nbsp;
+<label>matrices already taken <input type="number" id="quadMatricesUsed" min="0" max="32" value="4" style="width:4.5em"></label></p>
+<div class="tbl-wrap"><table id="quadRows"></table></div>
+<div id="quadResult" class="small" style="margin-top:8px"></div>
+</div>
+
+<h3>Overbright</h3>
+<p><code>Color</code> (<code>core/color.h</code>) has a <code>boost</code>: an rgb15 colour, the part above 1, so channels go
+up to 2.0. Scene files write it <code>"#ffffff+808080"</code>; in binary, bit 15 of the colour word marks 2 extra bytes.
+Hardware sprites ignore it. A quad with a boost is drawn in polygon mode 2 with DISP3DCNT's highlight bit: the vertex red
+multiplies all three channels, and the toon table entry indexed by the vertex red is added (saturated at 63)
+(<code>brighten</code> in the renderer; <code>DisplayState::toonTable</code>). The renderer picks the vertex red as the tint's
+largest channel (so a tint below 1 turns grey when boosted) and stores the boost in that toon entry. If another boost wants the
+same entry, the red is nudged up to 2 steps either way; failing that, the quad is drawn without brightening and counted. So
+about 32 different brightenings per frame.</p>
+<p><b>Open question.</b> GBATEK gives highlight as R = ((Rt + 1)(Rs + 1) &minus; 1) / 64 + Rs, with Rt the texel and Rs the
+toon entry: the entry both multiplies and is added, and the vertex green and blue are unused. melonDS's renderer (as
+remembered, not re-read) multiplies by the vertex red and adds the entry. The PC renderer
+(<code>platform/pc/rendering_engine.cpp</code>) follows the melonDS reading. The DS or melonDS must settle it: the showcase's
+Swarm vignette, press A to flash. Toon-shaded meshes (3D-9) on the same screen would compete for the table.</p>
+<div class="calc">
+<label>texel <input type="color" id="obTexel" value="#c08040"></label>
+<label>tint <input type="color" id="obTint" value="#ffffff"></label>
+<label>boost <input type="color" id="obBoost" value="#404040"></label>
+<output id="obOut"></output>
+</div>
+<p class="small">Channels as 5-bit values widened to 6 bits (2c + 1 for c &gt; 0), as the rendering engine works.</p>
+
+<h3>Costs and the monitor</h3>
+<p>A quad costs about 13 words of command list (more when the texture or attributes change, which starts a new
+<code>BEGIN</code>), 1 polygon and 4 vertices: 300 quads are about 4000 of the default 8192-word list. When the list or the
+polygon or vertex budget is short, the sprite stays a hardware sprite and is counted "over budget". The PC host's resource
+monitor (F4) shows "Sprites as quads", "Out of order around quads", "Quads over budget" and "Overbright left out", and lists
+each quad with its node, texture and reason.</p>
+<p class="small">Example: <code>examples/showcase</code>, the "Swarm" vignette (the menu's fifth button): 300 tinted, turning,
+translucent motes around a turning box. X switches them to hardware sprites for comparison; A flashes them overbright.</p>
+
 <h2 id="dual">6. Both screens by capture</h2>
 <p>The 3D engine draws one picture a frame, on the main engine's screen. For 3D on both screens, the console alternates:
 on even frames the main engine is on the top screen and draws the top scene, on odd frames on the bottom drawing the bottom
@@ -805,6 +928,113 @@ capture trick (3D-16).</li>
       '<p>A full list panics with the counts; past 2048 polygons or 6144 vertices kept, the hardware drops the rest.</p>';
   }
   inputs.oninput = draw;
+  draw();
+})();
+
+// ---- which sprites become quads (5g): wantsQuad's checks, in order, and BG0's priority ----
+(function spriteQuads() {
+  const SPRITES = [
+    { name: 'Boss', z: 0, tint: 'none', alpha: false, rotated: false, large: true, window: false, drawAs: 'Auto' },
+    { name: 'Player', z: 15, tint: 'none', alpha: false, rotated: false, large: false, window: false, drawAs: 'Auto' },
+    { name: 'Shadow', z: -5, tint: 'none', alpha: false, rotated: false, large: false, window: false, drawAs: 'Sprite' },
+    { name: 'Spark', z: 5, tint: 'boost', alpha: false, rotated: true, large: false, window: false, drawAs: 'Auto' },
+    { name: 'Ghost', z: -15, tint: 'none', alpha: true, rotated: false, large: false, window: false, drawAs: 'Auto' },
+  ];
+  const Z_VALUES = [-20, -15, -5, 0, 5, 15, 20];        // the image layers are at -10 and 10
+  const TINTS = { none: 'none', tint: 'tint', boost: 'overbright' };
+  const LAYER_BACK = -10, LAYER_FRONT = 10, OAM_SIZE = 128, MATRICES = 32;
+  const $ = id => document.getElementById(id);
+  const band = z => z >= LAYER_FRONT ? 1 : z >= LAYER_BACK ? 2 : 3; // a tie with a layer's z: in front of it
+  const select = (i, k, options, value) => '<select data-i="' + i + '" data-k="' + k + '">' +
+    options.map(([v, label]) => '<option value="' + v + '"' + (String(v) === String(value) ? ' selected' : '') + '>' + label + '</option>').join('') + '</select>';
+  const check = (i, k, value) => '<input type="checkbox" data-i="' + i + '" data-k="' + k + '"' + (value ? ' checked' : '') + '>';
+  $('quadRows').innerHTML = '<tr><th>Node</th><th>z</th><th>Colour</th><th>Alpha</th><th>Rotated</th><th>&gt; 64 px</th>' +
+    '<th>Mosaic / window</th><th>drawAs</th><th>Band</th><th>Drawn as</th><th>Why</th></tr>' +
+    SPRITES.map((s, i) => '<tr><td><code>' + s.name + '</code></td><td>' + select(i, 'z', Z_VALUES.map(z => [z, z]), s.z) + '</td><td>' +
+      select(i, 'tint', Object.entries(TINTS), s.tint) + '</td><td>' + check(i, 'alpha', s.alpha) + '</td><td>' +
+      check(i, 'rotated', s.rotated) + '</td><td>' + check(i, 'large', s.large) + '</td><td>' + check(i, 'window', s.window) +
+      '</td><td>' + select(i, 'drawAs', ['Auto', 'Sprite', 'Quad'].map(d => [d, d]), s.drawAs) + '</td><td id="quadBand' + i +
+      '"></td><td id="quadAs' + i + '"></td><td id="quadWhy' + i + '"></td></tr>').join('');
+
+  function draw() {
+    const threeD = $('quadThreeD').checked;
+    let oam = Math.min(OAM_SIZE, Math.max(0, parseInt($('quadOamUsed').value) || 0));
+    let matrices = Math.min(MATRICES, Math.max(0, parseInt($('quadMatricesUsed').value) || 0));
+    // front to back: larger z first; on a tie the later row is in front
+    const order = SPRITES.map((s, i) => i).sort((a, b) => SPRITES[b].z - SPRITES[a].z || b - a);
+    let frontBand = null, quads = 0, outOfOrder = 0;
+    for (const i of order) {
+      const s = SPRITES[i], b = band(s.z), notes = [];
+      let reason = null;
+      if (threeD) {
+        if (s.drawAs === 'Quad') reason = 'Asked';
+        else if (s.large && s.drawAs !== 'Sprite') reason = 'Large'; // drawAs Sprite: not drawn at all
+        else if (s.drawAs === 'Auto' && !s.window) {
+          if (frontBand === b) reason = 'Order'; // behind the frontmost quad, in its band
+          else if (s.tint !== 'none') reason = 'Tint';
+          else if (s.alpha) reason = 'Alpha';
+          else if (s.rotated && matrices >= MATRICES) reason = 'Rotation';
+          else if (oam >= OAM_SIZE) reason = 'Count';
+        }
+      }
+      if (reason) {
+        quads++;
+        if (frontBand === null) frontBand = b;
+        if (b !== frontBand) { outOfOrder++; notes.push('<span class="bad">out of order: not in band ' + frontBand + '</span>'); }
+        if (s.tint === 'boost') notes.push('highlight (mode 2)');
+        $('quadAs' + i).innerHTML = '<b class="good">quad</b>';
+      } else if (s.large) {
+        $('quadAs' + i).innerHTML = '<span class="bad">no sprite form</span>';
+        notes.push('its image exists only for 3D');
+      } else {
+        oam++;
+        if (oam > OAM_SIZE) notes.push('<span class="bad">past entry 128</span>');
+        if (s.rotated) { if (matrices < MATRICES) matrices++; else notes.push('<span class="bad">no matrix left</span>'); }
+        if (s.tint === 'tint') notes.push('palette copy');
+        if (s.tint === 'boost') notes.push('palette copy; boost ignored');
+        if (s.alpha) notes.push('bitmap sprite');
+        if (threeD && frontBand === b) { outOfOrder++; notes.push('<span class="bad">out of order: drawn in front of the quads</span>'); }
+        $('quadAs' + i).textContent = 'hardware sprite';
+      }
+      $('quadBand' + i).textContent = b;
+      $('quadWhy' + i).innerHTML = (reason ? '<b>' + reason + '</b>' + (notes.length ? '; ' : '') : '') + notes.join('; ');
+    }
+    const priority = frontBand === null ? 3 : frontBand;
+    $('quadResult').innerHTML = '<p><b>BG0 priority: ' + priority + '</b> ' +
+      (frontBand === null ? '(no quads: behind all 2D)' : '(from the frontmost quad\'s band)') +
+      ' &middot; Sprites as quads: ' + quads + ' &middot; Out of order around quads: ' +
+      (outOfOrder ? '<span class="bad">' + outOfOrder + '</span>' : 0) +
+      ' &middot; OAM entries: ' + Math.min(oam, OAM_SIZE) + ' of 128 &middot; matrices: ' + matrices + ' of 32</p>' +
+      (threeD ? '' : '<p>Without the 3D role there are no quads: tints take palette copies (16 slots), alpha takes bitmap sprites.</p>');
+  }
+  $('quadRows').addEventListener('change', e => {
+    const el = e.target, s = SPRITES[+el.dataset.i];
+    if (!s) return;
+    s[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.dataset.k === 'z' ? +el.value : el.value;
+    draw();
+  });
+  ['quadThreeD', 'quadOamUsed', 'quadMatricesUsed'].forEach(id => $(id).addEventListener('input', draw));
+  draw();
+})();
+
+// ---- overbright (5g): the two readings of highlight shading ----
+(function overbright() {
+  const $ = id => document.getElementById(id);
+  const rgb5 = hex => [1, 3, 5].map(k => parseInt(hex.substr(k, 2), 16) >> 3);
+  const widen = c => c ? c * 2 + 1 : 0;                           // 5 bits to 6
+  const swatch = (c, label) => '<span style="display:inline-block;width:14px;height:14px;border:1px solid var(--line);' +
+    'vertical-align:-2px;background:rgb(' + c.map(v => Math.round(v * 255 / 63)).join(',') + ')"></span> ' + label +
+    ' (' + c.join(', ') + ')';
+  function draw() {
+    const texel = rgb5($('obTexel').value).map(widen), tint = rgb5($('obTint').value), boost = rgb5($('obBoost').value).map(widen);
+    const red = widen(Math.max(...tint));                         // the renderer's vertex red: the tint's largest channel
+    const modulated = texel.map((t, k) => Math.floor(((t + 1) * (widen(tint[k]) + 1) - 1) / 64));
+    const melon = texel.map((t, k) => Math.min(63, Math.floor(((t + 1) * (red + 1) - 1) / 64) + boost[k]));
+    const gbatek = texel.map((t, k) => Math.min(63, Math.floor(((t + 1) * (boost[k] + 1) - 1) / 64) + boost[k]));
+    $('obOut').innerHTML = swatch(modulated, 'tint, no boost') + '<br>' + swatch(melon, 'PC (melonDS reading)') + '<br>' +
+      swatch(gbatek, 'GBATEK reading');
+  }
+  ['obTexel', 'obTint', 'obBoost'].forEach(id => $(id).addEventListener('input', draw));
   draw();
 })();
 
@@ -1329,6 +1559,7 @@ const GLOSSARY = [
   ['arm', 'ARM9 / ARM7', ['ARM7', 'ARM9'], 'The DS\'s two CPUs. Our game runs on the ARM9; the ARM7 handles sound, touch and Wi-Fi. Banks C and D can be lent to the ARM7.'],
   ['fixed', 'Fixed point (4.12, 20.12)', ['fixed point', 'fixed-point', '4.12', '20.12', '4.6', '12.4', '1.9'], 'A fraction stored as an integer with an agreed binary point. "4.12" is 4 bits before the point (sign included) and 12 after: steps of 1/4096, range +-8. "20.12" is our fx12: range +-524288. The DS has no floating-point hardware.'],
   ['fps', 'fps', ['fps'], 'Frames per second. The DS displays 60; dual-screen 3D gives each screen a new picture 30 times a second.'],
+  ['priority', 'Priority (BG / sprite)', ['priority'], 'A number 0-3 per background layer and per sprite deciding which is drawn in front; lower is in front, and a sprite is in front of a layer of the same priority.'],
   ['gbatek', 'GBATEK', ['GBATEK'], 'The standard reference document on GBA and DS hardware (registers, formats, timings), written by Martin Korth.'],
   // 3D
   ['vertex', 'Vertex', ['vertices', 'vertex'], 'A corner point of a polygon: a position, and optionally a colour, a normal and a texture coordinate.'],
@@ -1346,6 +1577,7 @@ const GLOSSARY = [
   ['aabb', 'AABB', ['AABB'], 'Axis-Aligned Bounding Box: the smallest box with edges parallel to the axes that holds an object. Cheap to test against planes.'],
   ['plane', 'Plane', ['planes', 'plane'], 'An infinite flat surface, stored as a unit normal and a distance from the origin. A point is over it or under it by the sign of its distance.'],
   ['frustum', 'Frustum (view volume)', ['frustum', 'view volume'], 'The region a camera sees: for perspective a pyramid with its top cut off by the near plane, for an orthogonal camera a box. Six planes bound it.'],
+  ['ortho', 'Orthographic projection', ['orthographic projection', 'orthographic'], 'A projection without perspective: x and y map to the screen by a fixed scale whatever the depth, so sizes don\'t change with distance.'],
   ['projection', 'Projection', ['projection', 'projects'], 'The step from 3D to 2D screen positions. Perspective projection divides by the distance from the camera, so farther things look smaller.'],
   ['clipping', 'Clipping', ['clipping', 'clipped'], 'Cutting polygons down to the part the camera sees: in front of the near limit, behind the far limit, within the screen\'s edges.'],
   ['geo', 'Geometry engine', ['geometry engine'], 'The DS hardware that runs geometry commands: matrices, transforming vertices, lighting, clipping, and the box, position and vector tests.'],
@@ -1394,6 +1626,7 @@ const GLOSSARY = [
   // ours
   ['recipe', 'Recipe', ['recipes', 'recipe'], 'Our term: one whole-console assignment of the nine banks (which bank is textures, sprites, BG ...). The screen plan picks one.'],
   ['plan', 'Screen plan', ['screen plan'], 'Our per-screen description of what each BG layer is for and where things go in VRAM (docs/screen-plan.html). 3D-1 adds the recipe to it.'],
+  ['overbright', 'Overbright, boost', ['overbright', 'boost'], 'Our term: a colour brighter than the image itself (channels up to 2.0), kept as a Color\'s boost. Drawn only on quads, through highlight shading.'],
   ['multipass', 'Multipass', ['multipass'], 'Drawing one picture over two frames (draw part, capture it, draw the rest over it) to get twice the polygon limit at 30 fps.'],
   ['echo', 'Echo', ['echo'], 'Our motion-blur effect on ScreenEnvironment: each frame captured and blended with the last. It borrows bank A.'],
   ['linetable', 'Line table', ['line table', 'line tables'], 'Our per-scanline register values (line effects, iris, wipe), copied into the registers by DMA every HBlank.'],

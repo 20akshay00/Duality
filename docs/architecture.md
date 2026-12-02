@@ -2113,7 +2113,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - **`modulate` / `selfModulate`** (Node2D, Godot's): a `Color` with an alpha (scene format 4: Color is 3
   bytes), inherited. Its colour is a tinted copy of the node's palette (`render/palette_tints.h`, 16 slots
   per kind per screen; a tint being tweened is tinted again in place); its alpha replaced `opacity`.
-  No brightening past white (15-bit colours have no headroom). The DS's normal palettes are now copied in
+  No brightening past white on hardware sprites (15-bit colours have no headroom); overbright came with 3D-8 for quads. The DS's normal palettes are now copied in
   VBlank like the extended ones.
 - **Translucency per sprite.** Sprites at another alpha than the screen's level become bitmap sprites
   (OAM mode 3, `render/bitmap_sprites.h`: 2 bytes a pixel, tinted into the pixels, their own alpha;
@@ -2506,6 +2506,31 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   tests/nodes/3d/test_nodes_3d.cpp (transforms, current camera, meshes, the camera-relative matrix, scene files, and
   the renderer's list through the PC's geometry engine: kept faces show the winding). Not yet: texture coordinates in
   meshes (3D-9 / 3D-11).
+- **Built (3D-8, 2026-12-02): 2D drawn through 3D** (docs/3d.html, section 5g; decisions in 3d-plan.md "Made in 3D-8").
+  On the main engine, while its plan gives BG0 the 3D role, the renderer may draw a sprite (Sprite2D, TextureButton,
+  TextureProgressBar) as a textured quad for the 3D engine. **`drawAs`** (`DrawAs` Auto / Sprite / Quad); Auto picks
+  a quad, in this order of reasons (`QuadReason`): asked, larger than a sprite (a stored 3D form only), behind a quad
+  in the same priority band, tinted (incl. overbright), its own alpha, rotated with the 32 matrices taken, past 128.
+  Mosaic sprites and sprite windows stay hardware sprites. The other screen keeps palette copies and bitmap sprites.
+  **Textures**: a sprite texture acquired on the main engine also holds a *quad form* (`Texture::acquireQuad`,
+  reference-counted, uploaded again on a recipe change) made at run time by `textures_3d::uploadSpriteTiles` (tiles
+  untiled into rows, same indices: 4bpp -> Palette16, 8bpp -> Palette256); procedural ones share one 3D copy of the
+  shared palette (`textures_3d::sharedPaletteParameter`, kept in step by `render::setPalette`); a Sprite2D may name a
+  texture with only a stored 3D form (always a quad). **`render/sprite_quads.h`**: `SpriteQuads` keeps the frame's
+  quads (corners in 1/32 px from the 2D transform) and writes them back to front after the meshes: orthographic
+  projection, 1 unit = 128 px, y offset 4097/4096 (truncation would drop an edge row), z from -4000/4096 one step a
+  quad (in front of meshes), both faces, alpha and polygon IDs 1..63 for translucent quads, SWAP_BUFFERS with manual
+  sorting while quads are drawn. `SceneStage::render` now adds the meshes first (the renderer checks the list's room)
+  and `Renderer::setGeometry` / `emitQuads`. **BG0's priority**: `ThreeDState::priority`, from the frontmost quad's z
+  like a sprite's against the image layers (else `THREE_D_PRIORITY`, 3); DS and PC read it per frame. **Overbright**:
+  `Color::boost` (rgb15, the part above 1; text `"#rrggbb+rrggbb"`, binary bit 15 + 2 bytes, tweened, the editor's
+  field up to 2.0); hardware sprites ignore it; a boosted quad uses ToonHighlight with gx_control::HIGHLIGHT and the
+  toon table entry at its vertex red (`ThreeDState::toonTable`, written at VBlank; the PC renderer gained toon and
+  highlight shading). The highlight formula follows melonDS's reading, not GBATEK's (to settle on a DS). **Monitor**:
+  counters (sprites as quads, out of order, over budget, overbright left out) and a list of quads with their reasons.
+  `examples/showcase` scene `swarm`: 300 tinted, turning, translucent motes around a box (X: hardware sprites, A:
+  flash). Tests: tests/nodes/tree/test_sprite_quads.cpp (untiling, placement, the Auto rule, IDs, pixels through the
+  PC's engines, overbright).
 
 ## Rules that keep a 3DS port possible
 

@@ -1,0 +1,20 @@
+{
+  // Swarm (the top screen, the 3D recipe): 2D drawn through 3D. 300 motes (source/swarm.h), each
+  // tinted, see-through and turning, drawn as quads by the 3D engine around a turning box. The menu
+  // stays below.
+  "layout": "Single",
+  "screen": "Top",
+  "screenPlan": { "BG0": "3D", "BG2": "Off", "BG3": "Off" },
+  "vramRecipe": "3D",
+  "nodes": [
+    { "name": "Swarm", "type": "Swarm", "props": { "core": "Core" } },
+    { "name": "Camera", "type": "Camera3D", "parent": ".", "props": { "position": [0, 0, 4], "current": true } },
+    { "name": "Core", "type": "MeshInstance3D", "parent": ".", "props": { "mesh": "BoxMesh" } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "300 sprites through the 3D engine", "font": "ark10", "position": [128, 2], "align": "Center",
+                 "color": "#ffe070" } },
+    { "name": "Hint", "type": "Label", "parent": ".",
+      "props": { "text": "A: flash  X: hardware sprites  Start: hub", "font": "ark10", "position": [128, 180],
+                 "align": "Center", "color": "#a0c8ff" } }
+  ]
+}

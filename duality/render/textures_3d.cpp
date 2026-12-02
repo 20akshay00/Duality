@@ -4,6 +4,7 @@
 #include "duality/platform/gx_command.h"
 #include "duality/platform/platform.h"
 #include "duality/render/screen_plan_change.h"
+#include "duality/render/sprite_palettes.h"
 
 namespace {
 TextureMemory books;
@@ -64,9 +65,101 @@ UploadedTexture3D upload(const Texture3DData &data, int frames, bool repeat)
 
 uint32_t frameParameter(const UploadedTexture3D &texture, const Texture3DData &data, int frame)
 {
+    return frameParameter(texture, data.texelBytesPerFrame(), frame);
+}
+
+uint32_t frameParameter(const UploadedTexture3D &texture, int frameBytes, int frame)
+{
     // The offset is bits 0-15, in 8-byte steps: frame n starts n frames' bytes further on.
-    const uint32_t step = uint32_t(data.texelBytesPerFrame() >> 3) * uint32_t(frame);
+    const uint32_t step = uint32_t(frameBytes >> 3) * uint32_t(frame);
     return (texture.imageParameter & ~0xFFFFu) | ((texture.imageParameter + step) & 0xFFFFu);
+}
+
+void untile(const uint8_t *tiles, int width, int height, bool bpp4, uint8_t *texels)
+{
+    const int tileBytes = bpp4 ? 32 : 64, rowBytes = bpp4 ? 4 : 8; // one tile's, one tile row's
+    const int tilesWide = width / 8, lineBytes = bpp4 ? width / 2 : width;
+    for (int ty = 0; ty < height / 8; ty++)
+        for (int tx = 0; tx < tilesWide; tx++)
+        {
+            const uint8_t *tile = tiles + (ty * tilesWide + tx) * tileBytes;
+            for (int row = 0; row < 8; row++)
+                for (int b = 0; b < rowBytes; b++)
+                    texels[(ty * 8 + row) * lineBytes + tx * rowBytes + b] = tile[row * rowBytes + b];
+        }
+}
+
+UploadedTexture3D uploadSpriteTiles(const uint8_t *tiles, int width, int height, bool bpp4, int frames,
+                                    const uint16_t *palette, int colours)
+{
+    TextureMemory &m = memory();
+    DL_ASSERT(m.slotMask() != 0, "sprite as a 3D quad: the VRAM recipe gives 3D no texture memory");
+    const TexelFormat format = bpp4 ? TexelFormat::Palette16 : TexelFormat::Palette256;
+    UploadedTexture3D out;
+    out.recipeGeneration = screen_plan::recipeGeneration();
+    out.texels = m.allocateTexels(format, width, height, frames);
+    DL_ASSERT(out.texels.valid(), "3D texture memory full: no room for a sprite's %d frame%s of %dx%d as quads "
+              "(%d of %d KB taken)", frames, frames == 1 ? "" : "s", width, height, int(m.texelBytesTaken() / 1024),
+              int(m.texelBytesMapped() / 1024));
+    static uint8_t rows[64 * 64]; // one frame (the largest sprite, 8bpp)
+    const int frameBytes = bpp4 ? width * height / 2 : width * height;
+    for (int f = 0; f < frames; f++)
+    {
+        untile(tiles + f * frameBytes, width, height, bpp4, rows);
+        platform::writeTextureMemory(out.texels.texelOffset + f * frameBytes, rows, frameBytes);
+    }
+    GxTextureImage image;
+    image.offset = out.texels.texelOffset;
+    image.width = width;
+    image.height = height;
+    image.format = uint8_t(format);
+    image.repeatS = image.repeatT = false;
+    image.colour0Transparent = true;
+    out.imageParameter = gxTextureImage(image);
+    if (!palette)
+        return out;
+    // The palette with its transparent entry 0 in front; a 4bpp one is 16 entries.
+    const int entries = bpp4 ? 16 : colours + 1;
+    static uint16_t colourBuffer[256];
+    for (int i = 0; i < entries; i++)
+        colourBuffer[i] = i >= 1 && i <= colours ? palette[i - 1] : 0;
+    out.paletteOffset = m.allocatePalette(format, entries);
+    DL_ASSERT(out.paletteOffset >= 0, "3D texture palette memory full: no room for a sprite's %d colours "
+              "(%d of %d bytes taken)", entries, int(m.paletteBytesTaken()), int(m.paletteBytes()));
+    platform::writeTexturePalette(out.paletteOffset, colourBuffer, entries);
+    out.paletteParameter = gxPaletteBase(out.paletteOffset, uint8_t(format));
+    return out;
+}
+
+namespace {
+int32_t sharedOffset = -1;           // the shared palette's 3D copy, in palette memory
+uint32_t sharedGeneration = ~0u;     // the recipe it was allocated in
+void writeShared()
+{
+    static uint16_t colours[256];
+    for (int i = 0; i < 256; i++)
+        colours[i] = i == 0 ? 0 : sprite_palettes::shared[i];
+    platform::writeTexturePalette(sharedOffset, colours, 256);
+}
+} // namespace
+
+uint32_t sharedPaletteParameter()
+{
+    TextureMemory &m = memory();
+    if (sharedGeneration != screen_plan::recipeGeneration() || sharedOffset < 0)
+    {
+        sharedOffset = m.allocatePalette(TexelFormat::Palette256, 256);
+        DL_ASSERT(sharedOffset >= 0, "3D texture palette memory full: no room for the shared sprite palette");
+        sharedGeneration = screen_plan::recipeGeneration();
+        writeShared();
+    }
+    return gxPaletteBase(sharedOffset, uint8_t(TexelFormat::Palette256));
+}
+
+void sharedPaletteChanged()
+{
+    if (sharedOffset >= 0 && sharedGeneration == screen_plan::recipeGeneration())
+        writeShared();
 }
 
 void release(UploadedTexture3D &texture)

@@ -40,6 +40,23 @@ TextureMemory &memory();
 UploadedTexture3D upload(const Texture3DData &data, int frames = 1, bool repeat = true);
 // Frame n's TEXIMAGE_PARAM.
 uint32_t frameParameter(const UploadedTexture3D &texture, const Texture3DData &data, int frame);
+uint32_t frameParameter(const UploadedTexture3D &texture, int frameBytes, int frame); // frameBytes: one frame's texels
+
+// A 2D sprite's frames as a 3D texture (2D drawn through 3D, docs/3d.html section 5g): the same
+// palette indices, rearranged from the 2D tiles (8x8, tile after tile) into rows, frame by frame:
+// 4bpp tiles become Palette16 (two texels a byte, the left one in the low half, as in 2D), 8bpp
+// become Palette256. `palette` holds entries 1..colours (entry 0 is transparent in both forms).
+// Sizes are a sprite's (8..64, powers of two). Panics like upload() when it doesn't fit; repeat off.
+UploadedTexture3D uploadSpriteTiles(const uint8_t *tiles, int width, int height, bool bpp4, int frames,
+                                    const uint16_t *palette, int colours);
+// The shared sprite palette (render::setPalette, procedural textures' colours) as a 3D palette of 256:
+// allocated on first use (per recipe), and kept in step by sharedPaletteChanged. Its PLTT_BASE.
+uint32_t sharedPaletteParameter();
+void sharedPaletteChanged(); // render::setPalette changed sprite_palettes::shared: written again if in use
+// uploadSpriteTiles with `palette` nullptr allocates no palette (paletteParameter left 0: the
+// caller sets one, e.g. sharedPaletteParameter()).
+// One frame of tiles into rows (`texels`: width * height bytes for 8bpp, half for 4bpp).
+void untile(const uint8_t *tiles, int width, int height, bool bpp4, uint8_t *texels);
 // Its memory back to the books (nothing if it is stale: the books were emptied).
 void release(UploadedTexture3D &texture);
 

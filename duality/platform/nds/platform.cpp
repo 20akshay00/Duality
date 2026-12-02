@@ -526,7 +526,8 @@ void setScreenPlan(Engine screen, const ScreenPlan &plan)
         return main ? bgInit(bg, type, size, mapBase, tileBase) : bgInitSub(bg, type, size, mapBase, tileBase);
     };
     // BG0 (debug text) and BG1 (labels): 4bpp text layers, maps 256x256 pixels. A 3D BG0 (the
-    // main engine's only) shows the 3D picture, behind all 2D (THREE_D_PRIORITY).
+    // main engine's only) shows the 3D picture, behind all 2D (THREE_D_PRIORITY) until a frame's
+    // ThreeDState::priority moves it (sprites drawn as quads).
     const bool threeD = main && plan.roles[0] == LayerRole::ThreeD;
     for (int layer = 0; layer < BG_LAYERS; layer++)
     {
@@ -971,6 +972,9 @@ void present(const DisplayState &state)
         GFX_CLEAR_COLOR = threeD.clearColor;
         GFX_CLEAR_DEPTH = threeD.clearDepth;
         GFX_ALPHA_TEST = threeD.alphaTestReference & 31;
+        bgSetPriority(bgIds[int(Engine::Main)][0], threeD.priority & 3); // where sprites drawn as quads put it
+        for (int i = 0; i < 32; i++) // 32 halfwords (never 8-bit writes)
+            GFX_TOON_TABLE[i] = threeD.toonTable[i];
     }
     bgUpdate(); // the text layers' scroll; then line 0's registers over it (below)
     for (Engine screen : {Engine::Main, Engine::Sub})

@@ -368,7 +368,38 @@ void overview(const MonitorPanelInput &in)
     if (in.marks.highest(Counter::Vertices3D) > 0) // only once the scene draws 3D
     {
         heading(in, "3D");
-        sharedTable(in, "3d", {Counter::Polygons3D, Counter::Vertices3D, Counter::BusiestLine3D, Counter::GeometryWords});
+        sharedTable(in, "3d", {Counter::Polygons3D, Counter::Vertices3D, Counter::BusiestLine3D, Counter::GeometryWords,
+                               Counter::QuadSprites, Counter::QuadsOutOfOrder, Counter::QuadsOverBudget,
+                               Counter::OverbrightLeftOut});
+        if (!in.snapshot.quads.empty() && ImGui::TreeNode("quads", "Sprites as quads (%d)", int(in.snapshot.quads.size())))
+        {
+            note("Front to back: each sprite the 3D engine draws as a quad, and why (docs/3d.html, 5g).");
+            const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
+                                          ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_ScrollY;
+            if (ImGui::BeginTable("quadrows", 3, flags, ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * 12)))
+            {
+                ImGui::TableSetupColumn("Node");
+                ImGui::TableSetupColumn("Texture");
+                ImGui::TableSetupColumn("Why a quad");
+                ImGui::TableHeadersRow();
+                ImGuiListClipper clipper;
+                clipper.Begin(int(in.snapshot.quads.size()));
+                while (clipper.Step())
+                    for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
+                    {
+                        const QuadRow &row = in.snapshot.quads[size_t(i)];
+                        ImGui::TableNextRow();
+                        ImGui::TableNextColumn();
+                        ImGui::TextUnformatted(row.name);
+                        ImGui::TableNextColumn();
+                        ImGui::TextUnformatted(row.texture);
+                        ImGui::TableNextColumn();
+                        ImGui::TextUnformatted(row.reason);
+                    }
+                ImGui::EndTable();
+            }
+            ImGui::TreePop();
+        }
     }
 }
 

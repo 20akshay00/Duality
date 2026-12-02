@@ -28,6 +28,7 @@
 
 #include "duality/platform/display_state.h"
 #include "duality/render/texture_3d_data.h"
+#include "duality/render/textures_3d.h"
 
 #include <cstdint>
 
@@ -181,6 +182,21 @@ public:
     // there uploads its tiles again (its palette slot stays).
     static void reuploadSprites(Engine engine);
 
+    // The quad form (2D drawn through 3D, docs/3d.html section 5g): the texture's frames in 3D
+    // texture memory, for the main engine's sprites drawn as quads. A sprite texture acquired on the
+    // main engine holds it too (made from its 2D tiles); acquireQuad alone is for images that have
+    // only a 3D form or are larger than a sprite (hasOamForm false). Uploaded only while the VRAM
+    // recipe gives 3D texture memory (a recipe change uploads again: reuploadSprites).
+    void acquireQuad();
+    void releaseQuad();
+    bool quadReady() const { return quad_.current(); }
+    uint32_t quadImage(int frame) const { return textures_3d::frameParameter(quad_, quadFrameBytes_, frame); }
+    uint32_t quadPalette() const { return quad_.paletteParameter; }
+    // Whether a sprite can show it through OAM (a sprite size with a 2D form); else only as a quad.
+    bool hasOamForm() const { return has2D() && !isBackground() && !isBitmap() && isLegalSize(width_, height_); }
+    // Whether it can be shown as a quad at all (OAM form or a stored 3D form).
+    bool hasQuadForm() const { return hasOamForm() || texture3D() != nullptr; }
+
     int users(Engine engine) const { return users_[int(engine)]; }
     // Where frame `frame` is in this engine's sprite VRAM (invalid if not uploaded there).
     // For a background: its first tile in the engine's image tile pool.
@@ -231,4 +247,9 @@ private:
     void acquireBitmap();
     void releaseBitmap();
     void uploadSprite(Engine engine);
+    // Quad form.
+    UploadedTexture3D quad_;
+    int32_t quadFrameBytes_ = 0;
+    uint16_t quadUsers_ = 0;
+    void uploadQuad();
 };

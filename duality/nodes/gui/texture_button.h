@@ -30,6 +30,9 @@ public:
     /// Which screens may show it (the stylus is on the bottom one). Its texture is uploaded to each.
     Screens screens() const { return image_.screens(); }
     void setScreens(Screens screens) { image_.setScreens(screens, isInsideTree(), name()); }
+    /// On the screen showing 3D: a hardware sprite or a quad drawn by the 3D engine (Auto: the engine
+    /// decides).
+    DrawAs drawAs = DrawAs::Auto;
 
     /// The frame shown normally.
     /// @group Frames

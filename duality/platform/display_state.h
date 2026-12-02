@@ -505,6 +505,13 @@ struct ThreeDState
     uint32_t clearColor = 0;       // black, transparent: the 2D layers behind show through
     uint16_t clearDepth = 0x7FFF;  // GX_CLEAR_DEPTH_FAR
     uint8_t alphaTestReference = 0; // ALPHA_TEST_REF: with gx_control::ALPHA_TEST, pixels of alpha <= this aren't drawn
+    // BG0's priority (0..3) among the 2D layers: THREE_D_PRIORITY (behind all 2D) unless sprites are
+    // drawn as quads, which place it by their z as a sprite is placed (the renderer).
+    uint8_t priority = THREE_D_PRIORITY;
+    // TOON_TABLE: 32 rgb15 colours, indexed by a ToonHighlight polygon's vertex red. With
+    // gx_control::HIGHLIGHT they are added (overbright quads, the renderer's); else they replace the
+    // vertex colour (toon shading).
+    uint16_t toonTable[32] = {};
 };
 
 struct DisplayState

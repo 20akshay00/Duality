@@ -107,10 +107,11 @@ const VramRecipe &projectVramRecipe();
 bool loadProjectScreenPlan(const std::string &folder, std::vector<std::string> &errors);
 
 // "#rrggbb" (opaque) or "#rrggbbaa" -> a Color, each channel rounded to 5 bits, the
-// alpha kept as it is. False if malformed.
+// alpha kept as it is; overbright with "+rrggbb" after it (the part above 1: Color::boost).
+// False if malformed.
 bool parseColor(const std::string &text, Color &color);
-// The other way: "#rrggbb" when opaque, else "#rrggbbaa"; each 5-bit channel spread
-// over 8 bits (31 -> ff).
+// The other way: "#rrggbb" when opaque, else "#rrggbbaa", then "+rrggbb" if overbright; each
+// 5-bit channel spread over 8 bits (31 -> ff).
 std::string colorText(Color color);
 
 // Everything the editor needs to know about this program's registry, as JSON:

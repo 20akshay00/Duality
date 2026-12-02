@@ -9,7 +9,8 @@ DL_TYPE(Sprite2D,
         DL_ACCESSOR(texture, texture, setTexture),
         DL_ACCESSOR(screens, screens, setScreens),
         DL_FIELD(frame),
-        DL_FIELD(asWindow));
+        DL_FIELD(asWindow),
+        DL_FIELD(drawAs));
 
 void Sprite2D::setTexture(Texture *texture)
 {
@@ -35,8 +36,18 @@ void Sprite2D::acquireTexture()
 {
     if (acquired_ || !texture_)
         return;
-    DL_ASSERT(!texture_->isBackground(), "'%s': texture '%s' is %dx%d, larger than a sprite; show it with a Background2D",
-              name(), texture_->name(), texture_->width(), texture_->height());
+    if (!texture_->hasOamForm())
+    {
+        // Larger than a sprite or 3D only: drawn as a quad on the 3D screen, from its stored 3D form.
+        DL_ASSERT(texture_->hasQuadForm(),
+                  "'%s': texture '%s' is %dx%d, larger than a sprite; show it with a Background2D, or import it "
+                  "with \"use\": \"both\" to draw it as a quad on the 3D screen",
+                  name(), texture_->name(), texture_->width(), texture_->height());
+        if (includes(screens_, Engine::Main))
+            texture_->acquireQuad();
+        acquired_ = true;
+        return;
+    }
     for (Engine screen : {Engine::Main, Engine::Sub})
         if (includes(screens_, screen))
             texture_->acquire(screen);
@@ -47,6 +58,13 @@ void Sprite2D::releaseTexture()
 {
     if (!acquired_)
         return;
+    acquired_ = false;
+    if (!texture_->hasOamForm())
+    {
+        if (includes(screens_, Engine::Main))
+            texture_->releaseQuad();
+        return;
+    }
     for (Engine screen : {Engine::Main, Engine::Sub})
         if (includes(screens_, screen))
             texture_->release(screen);

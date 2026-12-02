@@ -7,6 +7,7 @@
 #include "duality/core/assert.h"
 #include "duality/core/math/intrinsics.h"
 #include "duality/platform/platform.h"
+#include "duality/platform/geometry_list.h"
 #include "duality/render/debug_text.h"
 #include "duality/render/label_text.h"
 #include "duality/render/screen_effects.h"
@@ -68,6 +69,11 @@ void Renderer::beginFrame()
     animationClock_++;
     sprite_palettes::animate(animationClock_); // palette cycles (render/texture.h)
     stats_ = {};
+    quads_.clear();
+    quadBand_ = 0;
+    toonUsed_ = 0;
+    if (quadRecord_)
+        quadRecord_->count = 0;
 }
 
 void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState &out)
@@ -539,6 +545,19 @@ void Renderer::finishScreen(Engine screen, const ScreenLayout &layout, DisplaySt
         }
     // Debug text is on the bottom screen.
     out[screen][BgLayer::Debug] = screen == Engine::Sub ? debug_text::map() : BgMap{};
+    if (screen == Engine::Main) // the 3D layer: behind all 2D, or where its frontmost quad is
+    {
+        out.threeD.priority = uint8_t(quadBand_ ? quadBand_ : THREE_D_PRIORITY);
+        // Overbright quads: highlight shading and their toon table (until 3D-9 gives toon shading its own).
+        if (toonUsed_)
+        {
+            out.threeD.control |= gx_control::HIGHLIGHT;
+            for (int i = 0; i < 32; i++)
+                out.threeD.toonTable[i] = (toonUsed_ >> i) & 1u ? toon_[i] : 0;
+        }
+        else
+            out.threeD.control &= uint16_t(~gx_control::HIGHLIGHT);
+    }
 }
 
 namespace {
@@ -633,12 +652,13 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
         }
     }
     // Sprites: Sprite2D, and the GUI nodes drawn from a texture's frames (TextureButton, TextureProgressBar).
-    auto addSprite = [&](const Node2D &n, const Texture *texture, int frame, Screens screens, bool window = false) {
+    auto addSprite = [&](const Node2D &n, const Texture *texture, int frame, Screens screens, DrawAs drawAs,
+                         bool window = false) {
         const Color modulate = n.drawnModulate();
         if (!n.isVisibleInTree() || !texture || count_ >= MAX_COLLECTED || (modulate.opacity16() == 0 && !window))
             return;
         CollectedSprite item{&n,       texture, frame, screens, 0, z, factor, false, {}, modulate,
-                             uint8_t(n.drawnMosaic()), window};
+                             uint8_t(n.drawnMosaic()), window, drawAs};
         const Transform2D &global = n.globalTransform();
         item.affine = !global.isTranslation();
         bool drawable = !item.affine || hardwareMatrix(global, item.matrix);
@@ -652,12 +672,12 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
     {
         const Texture *t = sprite->texture();
         addSprite(*sprite, t, t && sprite->frame >= 0 && sprite->frame < t->frameCount() ? sprite->frame : 0,
-                  sprite->screens(), sprite->asWindow);
+                  sprite->screens(), sprite->drawAs, sprite->asWindow);
     }
     else if (const TextureButton *button = node.as<TextureButton>())
-        addSprite(*button, button->texture(), button->shownFrame(), button->screens());
+        addSprite(*button, button->texture(), button->shownFrame(), button->screens(), button->drawAs);
     else if (const TextureProgressBar *bar = node.as<TextureProgressBar>())
-        addSprite(*bar, bar->texture(), bar->shownFrame(), bar->screens());
+        addSprite(*bar, bar->texture(), bar->shownFrame(), bar->screens(), bar->drawAs);
 
     const Node2D *n2 = node.as<Node2D>();
     if (!n2 || !n2->ySortEnabled)
@@ -793,6 +813,100 @@ int Renderer::spritePalette(Engine screen, const Texture &texture, Color modulat
                 : tints_.slotFor(screen, kind, sprite_palettes::shared + 1, 255, texture.paletteSlot(screen), modulate);
 }
 
+bool Renderer::quadsShown(Engine engine) const
+{
+    return engine == Engine::Main && geometry_ && screen_plan::current(Engine::Main).roles[0] == LayerRole::ThreeD;
+}
+
+bool Renderer::wantsQuad(const CollectedSprite &item, int band, const ScreenState &out, QuadReason &reason) const
+{
+    if (item.drawAs == DrawAs::Sprite || item.window || !item.texture->quadReady())
+        return false;
+    auto matrixFree = [&] {
+        for (int m = 0; m < out.matrixCount; m++)
+            if (out.matrices[m] == item.matrix)
+                return true;
+        return out.matrixCount < MAX_MATRICES;
+    };
+    if (item.drawAs == DrawAs::Quad)
+        reason = QuadReason::Asked;
+    else if (!item.texture->hasOamForm())
+        reason = QuadReason::Large;
+    else if (item.mosaic > 1)
+        return false; // quads can't pixelate one by one (the 3D layer's mosaic is all or nothing)
+    else if (quadBand_ == band)
+        reason = QuadReason::Order;
+    else if (item.modulate.tints())
+        reason = QuadReason::Tint;
+    else if (item.modulate.opacity16() < 16)
+        reason = QuadReason::Alpha;
+    else if (item.affine && !matrixFree())
+        reason = QuadReason::Rotation;
+    else if (out.spriteCount == MAX_SPRITES)
+        reason = QuadReason::Count;
+    else
+        return false;
+    return true;
+}
+
+int Renderer::addQuad(const CollectedSprite &item, int shiftX, int shiftY, QuadReason reason)
+{
+    const int n = quads_.count() + 1;
+    if (quads_.full())
+        return 0;
+    if (!geometry_->finished() &&
+        (geometry_->wordsLeft() - SpriteQuads::SETUP_WORDS - 4 < n * SpriteQuads::MAX_WORDS_PER_QUAD ||
+         geometry_->polygons() + n > GX_MAX_POLYGONS || geometry_->vertices() + 4 * n > GX_MAX_VERTICES))
+        return 0;
+    const int alpha = (item.modulate.alpha * 31 + 127) / 255;
+    SpriteQuad q;
+    if (alpha == 0 || !SpriteQuads::place(item.node->globalTransform(), item.texture->width(),
+                                          item.texture->height(), shiftX, shiftY, q))
+        return -1;
+    q.image = item.texture->quadImage(item.frame);
+    q.palette = item.texture->quadPalette();
+    q.colour = screen::tint(Engine::Main).tint(item.modulate.value); // the screen's tint on top (as on palettes)
+    q.alpha = uint8_t(alpha);
+    q.highlight = false;
+    if (item.modulate.brightens() && !brighten(item.modulate, q))
+        stats_.overbrightLeftOut++;
+    if (quadRecord_ && quadRecord_->count < QuadOwners::MAX)
+        quadRecord_->entries[quadRecord_->count++] = {item.node, item.texture, reason};
+    quads_.add(q);
+    stats_.quads++;
+    stats_.quadReasons[int(reason)]++;
+    return 1;
+}
+
+// Overbright (docs/3d.html, section 5g): highlight mode multiplies the texels by the vertex red
+// (all three channels: the tint below 1 becomes grey, its largest channel) and adds the toon table's
+// entry at that red. So the red picks the entry: the tint's level, or a step or two either side when
+// another brightening has it (a change of brightness no one sees).
+bool Renderer::brighten(Color modulate, SpriteQuad &quad)
+{
+    const int grey = std::max({modulate.red(), modulate.green(), modulate.blue()});
+    for (int d : {0, -1, 1, -2, 2})
+    {
+        const int i = grey + d;
+        if (i < 0 || i > 31)
+            continue;
+        if ((toonUsed_ >> i) & 1u)
+        {
+            if (toon_[i] != modulate.boost)
+                continue;
+        }
+        else
+        {
+            toonUsed_ |= 1u << i;
+            toon_[i] = modulate.boost;
+        }
+        quad.colour = rgb15(i, i, i);
+        quad.highlight = true;
+        return true;
+    }
+    return false;
+}
+
 void Renderer::buildScreen(Engine screen, const ScreenLayout &layout, ScreenState &out)
 {
     int s = int(screen);
@@ -801,19 +915,50 @@ void Renderer::buildScreen(Engine screen, const ScreenLayout &layout, ScreenStat
     spriteAlpha_[s] = -1;
     spriteMosaic_[s] = 1;
 
+    const bool quadScreen = quadsShown(screen);
     for (int i = 0; i < count_; i++)
     {
         const CollectedSprite &item = items_[i];
         if (!includes(item.screens, screen))
             continue;
+        int shiftX, shiftY;
+        shiftFor(s, item.factor, layout, shiftX, shiftY);
+
+        // In front of a layer at the same z or below; behind one above it. (Behind
+        // the back layer is behind the front one too: BG2 is always in front of BG3.)
+        const bool belowFront = layerUsed_[s][int(ImageLayer::Front)] && item.z < layerZ_[s][int(ImageLayer::Front)];
+        const bool belowBack = layerUsed_[s][int(ImageLayer::Back)] && item.z < layerZ_[s][int(ImageLayer::Back)];
+        const uint8_t priority = belowBack ? 3 : belowFront ? 2 : 1;
+
+        // 2D through 3D: a quad instead of a hardware sprite (docs/3d.html, section 5g).
+        QuadReason reason;
+        if (quadScreen && wantsQuad(item, priority, out, reason))
+        {
+            const int added = addQuad(item, shiftX, shiftY, reason);
+            if (added > 0)
+            {
+                if (quadBand_ == 0)
+                    quadBand_ = priority; // the frontmost quad places the 3D layer
+                else if (priority != quadBand_)
+                    stats_.quadsOutOfOrder++;
+            }
+            if (added != 0)
+                continue; // drawn, or nothing of it on the screen
+            stats_.quadsOverBudget++;
+        }
+        else if (quadScreen && quadBand_ == priority)
+            stats_.quadsOutOfOrder++; // a hardware sprite (drawAs Sprite, a window) drawn in front of a quad
+        if (!item.texture->hasOamForm())
+        {
+            stats_.quadsNotShown++;
+            continue;
+        }
         TileHandle tiles = item.texture->tiles(screen, item.frame);
         if (!tiles.valid())
             continue; // not uploaded on this screen (shouldn't happen while in the tree)
 
         int w = item.texture->width(), h = item.texture->height();
         Vector2 centre = item.node->globalTransform().origin;
-        int shiftX, shiftY;
-        shiftFor(s, item.factor, layout, shiftX, shiftY);
         int cx = centre.x.roundToInt() - shiftX; // world -> screen
         int cy = centre.y.roundToInt() - shiftY;
 
@@ -860,12 +1005,6 @@ void Renderer::buildScreen(Engine screen, const ScreenLayout &layout, ScreenStat
                     continue;
             }
         }
-
-        // In front of a layer at the same z or below; behind one above it. (Behind
-        // the back layer is behind the front one too: BG2 is always in front of BG3.)
-        const bool belowFront = layerUsed_[s][int(ImageLayer::Front)] && item.z < layerZ_[s][int(ImageLayer::Front)];
-        const bool belowBack = layerUsed_[s][int(ImageLayer::Back)] && item.z < layerZ_[s][int(ImageLayer::Back)];
-        const uint8_t priority = belowBack ? 3 : belowFront ? 2 : 1;
 
         if (ownerRecord_)
             ownerRecord_->entries[s][out.spriteCount] = {item.node, item.texture};

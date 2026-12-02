@@ -40,11 +40,14 @@
 #include "duality/platform/display_state.h"
 #include "duality/render/bitmap_sprites.h"
 #include "duality/render/palette_tints.h"
+#include "duality/render/sprite_quads.h"
+#include "duality/nodes/2d/sprite2d.h" // DrawAs
 #include "duality/platform/screen_plan.h"
 
 #include <cstdint>
 
 class Background2D;
+class GeometryList;
 class Keyboard;
 class Label;
 class Node;
@@ -66,6 +69,33 @@ struct OamOwners
     OamOwner entries[ENGINE_COUNT][MAX_SPRITES] = {};
 };
 
+// Why a sprite was drawn as a quad (2D through 3D, docs/3d.html section 5g), in the order checked.
+enum class QuadReason : uint8_t
+{
+    Asked,    // drawAs Quad
+    Large,    // no hardware sprite form: larger than 64 pixels, or imported for 3D only
+    Order,    // behind another quad in the same place among the layers (all of the 3D layer is at one priority)
+    Tint,     // tinted (a hardware sprite would need a palette copy)
+    Alpha,    // its own alpha (a hardware sprite would be a bitmap sprite, or at the screen's level)
+    Rotation, // turned or scaled with the 32 rotation matrices taken
+    Count,    // past the 128 hardware sprites
+};
+constexpr int QUAD_REASONS = 7;
+
+// Per sprite drawn as a quad, in the order drawn front to back (Renderer::recordQuads).
+struct QuadOwner
+{
+    const Node2D *node = nullptr;
+    const Texture *texture = nullptr;
+    QuadReason reason = QuadReason::Asked;
+};
+struct QuadOwners
+{
+    static constexpr int MAX = 512;
+    QuadOwner entries[MAX] = {};
+    int count = 0;
+};
+
 struct RenderStats
 {
     int sprites[ENGINE_COUNT] = {};   // OAM entries used
@@ -85,6 +115,15 @@ struct RenderStats
     int bitmapSprites[ENGINE_COUNT] = {};    // see-through sprites drawn as bitmaps (their own alpha)
     int gradientsLeftOut[ENGINE_COUNT] = {}; // backdrop colours per line dropped: the other screen has the DMA
     int layerMissing[ENGINE_COUNT] = {};     // backgrounds / tile maps on a layer the screen's plan lacks
+    // Sprites drawn through 3D (the main engine, when it shows 3D).
+    int quads = 0;                           // sprites drawn as quads
+    int quadReasons[QUAD_REASONS] = {};      // why, by QuadReason
+    int quadsOutOfOrder = 0;   // drawn in the wrong order: quads in another place among the layers than the
+                               // frontmost quad's, or hardware sprites (drawAs Sprite) behind a quad drawn in front
+    int quadsOverBudget = 0;   // wanted as quads, drawn as hardware sprites: the 3D list or polygons were full
+    int quadsNotShown = 0;     // sprites with only a quad form where no quad can be drawn (no 3D on that screen)
+    int overbrightLeftOut = 0; // overbright quads drawn without their brightening: the toon table's 32 entries
+                               // (one per red level of the tint, nudged up to 2 steps) were taken
     int imageMicros = 0;              // time spent on image-layer windows this frame
     int spriteMicros = 0;             // time spent placing sprites (OAM) this frame
     int lineMicros = 0;               // time spent composing the line tables this frame
@@ -126,6 +165,16 @@ public:
     // build from now on (nullptr past a screen's spriteCount). For the PC host's
     // resource monitor, which owns the record; without one (the DS) nothing is kept.
     void recordOwners(OamOwners *record) { ownerRecord_ = record; }
+    // The same for the sprites drawn as quads (the resource monitor's).
+    void recordQuads(QuadOwners *record) { quadRecord_ = record; }
+
+    // 2D through 3D: the frame's 3D command list (SceneStage's; nullptr: no quads, as in a plain
+    // build). While the main engine's plan shows 3D, sprites may become quads (Auto, drawAs); they
+    // are kept in quads() and written by emitQuads() after the 3D nodes' commands. A finished list
+    // (render run again without a new frame's commands) gets the same choices, nothing written.
+    void setGeometry(GeometryList *list) { geometry_ = list; }
+    const SpriteQuads &quads() const { return quads_; }
+    void emitQuads(GeometryList &list) const { quads_.emit(list); }
 
 private:
     struct CollectedSprite
@@ -142,7 +191,22 @@ private:
         Color modulate;      // Node2D::drawnModulate: the tint and alpha (an alpha of 0 isn't collected)
         uint8_t mosaic;      // Node2D::drawnMosaic
         bool window;         // drawn as the object window's shape (Sprite2D::asWindow)
+        DrawAs drawAs;
     };
+    // 2D through 3D.
+    GeometryList *geometry_ = nullptr;
+    SpriteQuads quads_;
+    QuadOwners *quadRecord_ = nullptr;
+    int quadBand_ = 0; // the main engine's 3D layer's priority this frame (1..3; 0: no quad yet)
+    // Overbright quads: the toon table this frame (entry i: the brightening of quads whose red is i).
+    uint16_t toon_[32] = {};
+    uint32_t toonUsed_ = 0; // bit i: entry i taken
+    bool brighten(Color modulate, SpriteQuad &quad); // false: no entry free
+    bool quadsShown(Engine engine) const; // sprites may become quads on it this frame
+    // Why item i (on the main engine) should be a quad, or false to stay a hardware sprite.
+    bool wantsQuad(const CollectedSprite &item, int band, const ScreenState &out, QuadReason &reason) const;
+    // 1: added; 0: no room (the list, its polygons or vertices, or quads_); -1: nothing of it on the screen.
+    int addQuad(const CollectedSprite &item, int shiftX, int shiftY, QuadReason reason);
 
     void collect(const Node &node, int parentZ, Vector2 factor);
     void finishScreen(Engine engine, const ScreenLayout &layout, DisplayState &out); // after collect()

@@ -70,6 +70,13 @@ public:
     void texCoord(int32_t s16, int32_t t16) { add1(GxCommand::TexCoord, gxTexCoord(s16, t16)); }
     // A vertex (VTX_16): each axis within -8 .. 8 (panics outside).
     void vertex(const Vector3 &v);
+    // A vertex sharing z with the one before (VTX_XY: one word), raw 4.12 within -8 .. 8.
+    void vertexXY(int32_t xRaw, int32_t yRaw)
+    {
+        add1(GxCommand::VertexXY, gxVertex16XY(xRaw, yRaw));
+    }
+    // Room left, in words (a frame's list has DL_GEOMETRY_WORDS).
+    int wordsLeft() const { return capacity_ - count_; }
 
     // --- Polygon state ---
     void polygonAttributes(const GxPolygonAttributes &a) { add1(GxCommand::PolygonAttributes, gxPolygonAttributes(a)); }

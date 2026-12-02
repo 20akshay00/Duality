@@ -65,5 +65,6 @@ private:
     std::string sceneNames_;          // the scenes shown, for the header
     MonitorSelection selection_;
     OamOwners owners_;            // the renderer writes it (recordOwners, at the first frame)
+    QuadOwners quadOwners_;       // the same for sprites drawn as quads (recordQuads)
     bool recordingOwners_ = false;
 };

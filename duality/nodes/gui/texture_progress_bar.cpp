@@ -4,7 +4,8 @@
 
 DL_TYPE(TextureProgressBar,
         DL_ACCESSOR(texture, texture, setTexture),
-        DL_ACCESSOR(screens, screens, setScreens));
+        DL_ACCESSOR(screens, screens, setScreens),
+        DL_FIELD(drawAs));
 
 int TextureProgressBar::shownFrame() const
 {

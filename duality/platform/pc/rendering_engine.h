@@ -20,13 +20,15 @@
 //     SWAP_BUFFERS asks for manual sorting of translucent ones (kept in list order);
 //   - depth test "less" (or "equal" within 0x200, both buffers); the W-buffer compares w;
 //   - texture blending: modulation ((a + 1) * (b + 1) - 1) / 64 per channel, decal mixes by the
-//     texel's alpha; toon / highlight (mode 2) drawn as modulation and shadow polygons (mode 3)
-//     not drawn until 3D-10;
+//     texel's alpha; toon (mode 2) takes the toon table's entry at the vertex red as the vertex
+//     colour; highlight (mode 2 with gx_control::HIGHLIGHT, from 3D-8) multiplies by the vertex red
+//     and adds that entry (melonDS's reading, not GBATEK's: docs/3d.html 5g); shadow polygons
+//     (mode 3) not drawn until 3D-10;
 //   - translucent pixels: not drawn over a translucent pixel of the same polygon ID; blended
 //     (ALPHA_BLENDING) as (new * (a + 1) + old * (31 - a)) / 32, alpha the larger of the two;
 //     write depth only when POLYGON_ATTR asks; fog where both are fogged;
 //   - the per-line limit is counted (busiestLinePolygons), not emulated.
-// Not yet (3D-10): toon and highlight tables, edge marking, fog, antialiasing, the rear plane
+// Not yet (3D-10): edge marking, fog, antialiasing, the rear plane
 // bitmap, shadow volumes.
 
 #pragma once
@@ -93,6 +95,7 @@ private:
     // The frame's settings while drawing.
     uint16_t control_ = 0;
     int alphaTestReference_ = 0;
+    uint16_t toonTable_[32] = {}; // ThreeDState::toonTable
     bool wBuffer_ = false;
     const uint8_t *textureMemory_ = nullptr;
     const uint16_t *texturePalettes_ = nullptr;

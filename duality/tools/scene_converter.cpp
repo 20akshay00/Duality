@@ -1180,8 +1180,20 @@ bool loadProjectScreenPlan(const std::string &folder, std::vector<std::string> &
     return true;
 }
 
-bool parseColor(const std::string &text, Color &color)
+bool parseColor(const std::string &whole, Color &color)
 {
+    // Overbright: "#rrggbb[aa]+rrggbb", the part above 1 after the +.
+    const size_t plus = whole.find('+');
+    if (plus != std::string::npos)
+    {
+        Color base, boost;
+        if (!parseColor(whole.substr(0, plus), base) || whole.size() - plus != 7 ||
+            !parseColor("#" + whole.substr(plus + 1), boost))
+            return false;
+        color = Color(base.value, base.alpha, boost.value);
+        return true;
+    }
+    const std::string &text = whole;
     if ((text.size() != 7 && text.size() != 9) || text[0] != '#')
         return false;
     const int count = text.size() == 9 ? 4 : 3;
@@ -1210,7 +1222,12 @@ std::string colorText(Color color)
     std::snprintf(text, sizeof text, "#%02x%02x%02x", expand(color.red()), expand(color.green()), expand(color.blue()));
     if (color.alpha != 255)
         std::snprintf(text + 7, 3, "%02x", color.alpha);
-    return text;
+    if (!color.boost)
+        return text;
+    char boost[8];
+    const Color b(color.boost);
+    std::snprintf(boost, sizeof boost, "%02x%02x%02x", expand(b.red()), expand(b.green()), expand(b.blue()));
+    return std::string(text) + "+" + boost;
 }
 
 std::string registryJson()

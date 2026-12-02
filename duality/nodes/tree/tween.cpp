@@ -142,8 +142,11 @@ struct TweenPool
             v.c = lerp(s.from.c, s.to.c);
             break;
         case Tween::ValueKind::Color:
-            for (int shift : {0, 5, 10}) // rgb15: each 5-bit channel on its own
+            for (int shift : {0, 5, 10}) // rgb15: each 5-bit channel on its own; the boost (c) too
+            {
                 v.a |= std::clamp(int(lerp((s.from.a >> shift) & 31, (s.to.a >> shift) & 31)), 0, 31) << shift; // (int: int32_t is long on the ARM)
+                v.c |= std::clamp(int(lerp((s.from.c >> shift) & 31, (s.to.c >> shift) & 31)), 0, 31) << shift;
+            }
             v.b = std::clamp(int(lerp(s.from.b, s.to.b)), 0, 255); // the alpha
             break;
         case Tween::ValueKind::Bool:
@@ -162,7 +165,7 @@ struct TweenPool
         case PropType::Angle: { const int32_t x = v.a; p.set(node, &x); break; }
         case PropType::Fx12: { const fx12 x = fx12::fromRaw(v.a); p.set(node, &x); break; }
         case PropType::Vector2: { const Vector2 x{fx12::fromRaw(v.a), fx12::fromRaw(v.b)}; p.set(node, &x); break; }
-        case PropType::Color: { const Color x(uint16_t(v.a), uint8_t(v.b)); p.set(node, &x); break; }
+        case PropType::Color: { const Color x(uint16_t(v.a), uint8_t(v.b), uint16_t(v.c)); p.set(node, &x); break; }
         case PropType::Bool: { const bool x = v.a != 0; p.set(node, &x); break; }
         case PropType::Vector3: { const Vector3 x{fx12::fromRaw(v.a), fx12::fromRaw(v.b), fx12::fromRaw(v.c)}; p.set(node, &x); break; }
         case PropType::EulerAngles: { const EulerAngles x{int(v.a), int(v.b), int(v.c)}; p.set(node, &x); break; }
@@ -177,7 +180,7 @@ struct TweenPool
         case PropType::Angle: { int32_t x = 0; p.get(node, &x); return {x, 0}; }
         case PropType::Fx12: { fx12 x; p.get(node, &x); return {x.raw(), 0}; }
         case PropType::Vector2: { Vector2 x; p.get(node, &x); return {x.x.raw(), x.y.raw()}; }
-        case PropType::Color: { Color x; p.get(node, &x); return {x.value, x.alpha}; }
+        case PropType::Color: { Color x; p.get(node, &x); return {x.value, x.alpha, x.boost}; }
         case PropType::Bool: { bool x = false; p.get(node, &x); return {x, 0}; }
         case PropType::Vector3: { Vector3 x; p.get(node, &x); return {x.x.raw(), x.y.raw(), x.z.raw()}; }
         case PropType::EulerAngles: { EulerAngles x; p.get(node, &x); return {x.x, x.y, x.z}; }

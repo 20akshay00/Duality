@@ -43,7 +43,8 @@
 //   NodePath           2 bytes  offset of the path in the strings
 //   Scene              4 bytes  core::hashName(scene name)
 //   String             2 bytes  offset of the text in the strings
-//   Color              3 bytes  rgb15, then alpha (0..255) (version 4)
+//   Color              3 bytes  rgb15, then alpha (0..255) (version 4); 5 bytes when overbright: bit 15 of
+//                               the rgb15 set, and the boost (rgb15, the part above 1) after the alpha
 //   Font               4 bytes  core::hashName(font name)
 //   Sound, TileMap     4 bytes  core::hashName(the name)
 //   PointList          1 + 8n   u8 n (at most MAX_PROPERTY_POINTS), then n x (raw fx12 x, y)
@@ -98,6 +99,8 @@ constexpr bool sizeFits(PropType type, int size)
 {
     if (type == PropType::PointList)
         return size >= 1 && (size - 1) % 8 == 0 && (size - 1) / 8 <= MAX_PROPERTY_POINTS;
+    if (type == PropType::Color)
+        return size == 3 || size == 5; // 5: overbright, the boost after the alpha
     return size == valueSize(type);
 }
 

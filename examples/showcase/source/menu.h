@@ -39,6 +39,8 @@ public:
     void onDrift() { audio::play("ui/select"); app::stage().changeScenes("drift", "radar", Transition::slide(20, Side::Right)); }
     /// Paint: one canvas on both screens, fading in.
     void onPaint() { audio::play("ui/select"); app::stage().changeScene("paint", Transition::fade(16)); }
+    /// Swarm: 300 sprites drawn through the 3D engine on top; the menu stays below.
+    void onSwarm() { audio::play("ui/select"); app::stage().changeScene("swarm", Transition::fade(16)); }
 
 private:
     uint32_t readyFrame_ = 0;

@@ -19,6 +19,7 @@ new decisions here and in architecture.md, and waits for the owner's approval to
 | 3D-5 PC geometry engine | done 2026-11-30: platform/pc/geometry_engine.h (`GeometryEngine`), polygon_clipper.h, polygon_list.h (`PolygonList`, what 3D-6 draws); `DisplayEmulator::runGeometry`; monitor counts as kept; docs/3d.html 5d |
 | 3D-6 PC rendering engine | done 2026-11-30 (approved): platform/pc/rendering_engine.h (`RenderingEngine`, `ThreeDPixel`), texture_sampler.h (7 formats); BG0 in the display emulator; `ThreeDState::alphaTestReference`; monitor "3D busiest line"; examples/cube `cube_still` scene; docs/3d.html 5e. melonDS comparison: 87.85 % of the cube's pixels within tolerance, colours exact; differences on edges and texel boundaries noted in 5d |
 | 3D-7 nodes | built 2026-12-01 (merged after 3D-6; DS check by the owner pending): nodes/3d (`Node3D`, `Camera3D`, `MeshInstance3D`), render/mesh.h + primitive_meshes.cpp (built-in meshes at compile time, platform/packed_command_writer.h), nodes/tree/renderer_3d.h, PropType Vector3 / EulerAngles / Mesh, scene format 7, examples/cube scenes `cube` + `raw`; docs/3d.html 5f |
+| 3D-8 2D through 3D | built 2026-12-02, uncommitted, awaiting the owner's DS check: render/sprite_quads.h (`SpriteQuads`), quad form on `Texture` (textures_3d::uploadSpriteTiles), `DrawAs` on Sprite2D / TextureButton / TextureProgressBar, renderer's Auto rule and `ThreeDState::priority`, overbright `Color::boost` + highlight / toon table (DS and PC), monitor quad counters and list, showcase `swarm` vignette; docs/3d.html 5g |
 | (all others) | not started |
 
 ## Decisions
@@ -169,6 +170,44 @@ Made in 3D-7 (2026-12-01; the first three by the owner, the rest in the piece, f
   from R^-1 (p - c) only by a truncated step per product; the rule is kept (free, small values), docs corrected (3d.html
   3b and 5f, architecture.md).
 - Editor icons for the 3D nodes: generated like the others (a 3D family colour).
+
+Made in 3D-8 (2026-12-02; the first three by the owner, the rest proposed in the piece, for the owner to confirm):
+- **A quad's texture is made at run time from the 2D form**: tiles rearranged into rows with the same palette indices
+  (4bpp -> Palette16, 8bpp -> Palette256), uploaded with the 2D form when the main engine has 3D; no ROM cost, no
+  import setting. Images larger than 64 px or `"use": "3d"` use their stored 3D form and are always quads.
+- **Auto, on the 3D screen: a quad whenever OAM would need a workaround**: tinted, its own alpha, larger than 64 px,
+  rotated with the 32 matrices taken, and every sprite past 128. Palette copies and bitmap sprites remain for the
+  other screen (and screens without 3D). Per node `drawAs`: Auto / Sprite / Quad.
+- **Overbright now, additive**: modulate channels go up to 2.0; up to 1 multiplies (vertex colour), the part above 1
+  is added as a flat colour through highlight mode and a toon table entry indexed by the vertex's red (about 32
+  looks per frame; red nudged up to two steps to separate them). Toon-shaded meshes on the same screen conflict.
+  The PC renderer gets highlight mode and the toon table now (ahead of 3D-10).
+- (Proposed:) sprites only (Sprite2D, TextureButton, TextureProgressBar) become quads; Labels and image layers stay.
+  Quads are in front of every mesh; BG0's priority comes from the quads' z like a sprite's, conflicts counted.
+  Per-quad alpha in POLYGON_ATTR, distinct polygon IDs for translucent quads, manual translucent sort while quads
+  are drawn (list order = 2D order).
+- (Made in the piece, for the owner to confirm:)
+  - **Order** is a reason of its own: an Auto sprite behind a quad in the same priority band becomes a quad, because
+    a hardware sprite at BG0's priority shows in front of every quad. Mosaic sprites and sprite windows stay hardware
+    sprites under Auto (quads can't pixelate one by one).
+  - **The view**: orthographic, 1 unit = 128 px (vertices reach 1024 px off screen, 1/32 px steps); corners worked
+    out on the CPU from the 2D transform, origin rounded to whole pixels like a hardware sprite. The y offset is
+    4097/4096: the geometry engine truncates and the viewport rounds down, so an edge on a pixel row landed a row
+    low (a test caught the missing top row).
+  - **Depth**: quads from z = -4000/4096 one step apart, front to back: in front of any mesh not within ~0.1 unit
+    of a zNear-0.1 camera. Meshes are now added before the 2D renderer runs (it needs the list's room left);
+    quads are written after them.
+  - **Overbright, the formula in doubt**: GBATEK's highlight is texel x S + S (S the toon entry at the vertex red;
+    vertex green and blue unused); melonDS (as remembered) multiplies by the vertex red and adds S. Built to the
+    melonDS reading (the PC renderer too), so a boost multiplies by the tint's largest channel (grey) and adds the
+    boost. The Swarm vignette's A flash settles it on melonDS and the DSi; if GBATEK is right, overbright needs
+    another design.
+  - The screen's tint (ScreenEnvironment) is folded into each quad's vertex colour (not into overbright ones).
+  - Procedural textures' quads share one 3D copy of the shared sprite palette, written again by render::setPalette.
+    Palette cycles don't turn on quads. A texture uploaded mid-scene may glitch the 3D picture for a frame (the
+    bank is lent to the CPU), as 3D-4 noted for every upload.
+  - Scene files: `"#rrggbb+rrggbb"` for overbright (the part above 1 after the +); binary: bit 15 of the colour word
+    marks 2 more bytes, so no format bump. The editor's colour field goes to 2.0 (HDR).
 
 ## Research (2026-11-29)
 

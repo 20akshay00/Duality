@@ -5,6 +5,7 @@
 DL_TYPE(TextureButton,
         DL_ACCESSOR(texture, texture, setTexture),
         DL_ACCESSOR(screens, screens, setScreens),
+        DL_FIELD(drawAs),
         DL_FIELD(frameNormal),
         DL_FIELD(framePressed),
         DL_FIELD(frameFocused),

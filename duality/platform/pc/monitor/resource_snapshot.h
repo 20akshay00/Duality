@@ -28,6 +28,7 @@
 
 class DisplayEmulator;
 struct OamOwners;
+struct QuadOwners;
 class Node;
 class Texture;
 struct TypeInfo;
@@ -65,8 +66,12 @@ enum class Counter : uint8_t
     Vertices3D,                          // vertices it keeps, of 6144
     BusiestLine3D,                       // the most polygons on one line of the 3D picture (RenderingEngine)
     GeometryWords,                       // words of the 3D command list, of DL_GEOMETRY_WORDS
+    QuadSprites,                         // sprites drawn as quads (2D through 3D)
+    QuadsOutOfOrder,                     // drawn in the wrong order around quads
+    QuadsOverBudget,                     // wanted as quads, drawn as hardware sprites: the 3D list was full
+    OverbrightLeftOut,                   // overbright quads drawn without brightening: toon table full
 };
-constexpr int COUNTER_COUNT = int(Counter::GeometryWords) + 1;
+constexpr int COUNTER_COUNT = int(Counter::OverbrightLeftOut) + 1;
 
 struct CounterInfo
 {
@@ -89,6 +94,15 @@ struct SpriteRow
     const char *type;    // the node's registered type (a static string)
     const char *texture; // a static string (textures are globals)
     OamEntry oam;
+};
+
+// A sprite drawn as a quad (2D through 3D), and why.
+struct QuadRow
+{
+    const Node *node; // to compare with only
+    char name[MONITOR_NAME_CHARS];
+    const char *texture; // a static string
+    const char *reason;  // a static string
 };
 
 // Who holds a run of blocks in one of a screen's VRAM pools.
@@ -157,6 +171,7 @@ struct ResourceSnapshot
 
     // Details (collectDetails).
     std::vector<SpriteRow> sprites[ENGINE_COUNT];
+    std::vector<QuadRow> quads; // front to back
     VramMap spriteVram[ENGINE_COUNT], imageTiles[ENGINE_COUNT], labelTiles[ENGINE_COUNT];
     PaletteBank palettes[ENGINE_COUNT][4]; // 4bpp sprites, 8bpp sprites, backgrounds, labels
     std::vector<NodeTypeRow> nodeTypes;   // most bytes first
@@ -169,6 +184,7 @@ struct ResourceSnapshot
 void collectCounters(const DisplayEmulator &display, const DisplayState &state, ResourceSnapshot &out);
 
 // Fill in the details (while the monitor's window is open). Call after collectCounters.
-// `owners`: the renderer's record of which sprite each OAM entry came from.
+// `owners`: the renderer's record of which sprite each OAM entry came from; `quads`: of the sprites
+// it drew as quads.
 void collectDetails(const DisplayEmulator &display, const DisplayState &state, const OamOwners &owners,
-                    ResourceSnapshot &out);
+                    const QuadOwners &quads, ResourceSnapshot &out);
