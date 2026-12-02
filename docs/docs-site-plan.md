@@ -1,0 +1,289 @@
+# The docs site and DS onboarding plan (agreed in outline 2026-12-02)
+
+An online manual for duality, built from the same `///` comments as the editor's Docs panel, plus
+an onboarding course that teaches the DS hardware to game developers who know Godot but have
+never heard of VRAM banks or OAM.
+
+**One piece per session.** To catch up, a session reads: this file's *Status*, *Decisions* and
+*Catching up*, its own piece, and only the files the piece names. At the end it updates *Status*
+(one line), records new decisions here, and waits for the owner's approval to commit. The 3D plan
+(docs/3d-plan.md) runs alongside: the two don't share files, so their sessions can alternate.
+
+## Status
+
+| Piece | State |
+|---|---|
+| S-1 site scaffold | done 2026-12-03 (approved): `site/` (conf.py, requirements.txt, index.md, placeholder sections), `site/make.py` (setup / serve / build / reference), Python 3.14 venv in `site/.venv` |
+| S-2 class reference generator | done 2026-12-03 (approved): `tools/make_reference.py` (+ `--test`, 14 tests); 42 types, 9 function pages, enums; build has no warnings and all 6234 reference links resolve |
+| S-3 walkthrough pages in the site | not started |
+| S-4 look and theme | not started |
+| S-5 getting-started guide | not started |
+| O-0 onboarding plan in detail (numbers, sources, widgets) | not started |
+| W-1 widget kit | not started |
+| O-1 .. O-11 chapters | not started |
+| H-1 hosting | later (repo is private; local preview until then) |
+| X-1 the engine in the browser (WebAssembly) | later, optional |
+
+## Catching up
+
+1. Read *Status* to see which piece is next; *Order* gives the sequence.
+2. Read *Decisions* (both lists). Don't reopen a made decision without a reason that is new.
+3. Read your piece's section. It names the files to read; read only those.
+4. To preview the site (once S-1 exists): the command S-1 records under *Commands* below.
+5. The audience rules for every page a reader sees are under *Writing rules*. They differ from
+   the engine walkthroughs in `docs/`.
+6. End of session: one line in *Status* (date, what was built, where), new decisions here, then
+   ask the owner to look and approve before committing.
+
+## Commands
+
+From the repo root, with any Python 3 (`site/make.py` reruns itself in `site/.venv`):
+
+| What | Command |
+|---|---|
+| Once: the environment (Sphinx, MyST, Furo, sphinx-autobuild, pinned in `site/requirements.txt`) | `py site/make.py setup` |
+| Live preview at http://127.0.0.1:8000, rebuilt when a page or an engine header changes | `py site/make.py serve` (`--port N`) |
+| The whole site into `build/site/html/` | `py site/make.py build` |
+| Only the reference pages (`site/reference/`, generated, not committed) | `py site/make.py reference` |
+| The generator's tests | `python tools/make_reference.py --test` |
+
+The reference needs `build/tools/dldoc.exe` (any game's build makes it; libclang's DLLs come from
+`C:\msys64\ucrt64\bin`, which make.py puts on PATH) and a game's `registry.json`: the newest
+`examples/*/build/registry.json`, or `--registry FILE`. dldoc reruns only when a file under
+`duality/` is newer than `build/site/docs.json`. A type missing from the registry (a game not
+rebuilt since the type was added) is a warning; its page then lacks inheritance and defaults.
+
+## Decisions
+
+Made (2026-12-02):
+- **An existing site system, not a hand-written one.** Godot's model: the engine extracts its own
+  docs (Godot: `--doctool` -> XML; us: `dldoc` -> docs.json), a small script turns them into
+  pages (Godot: `make_rst.py` -> reStructuredText; us: a script -> Markdown), and Sphinx builds the
+  site. We already have the first step.
+- **Sphinx + MyST + Furo.** Sphinx builds the site; MyST lets pages be written in Markdown instead
+  of reStructuredText; Furo is the theme (plain, modern, light/dark, readable line length). Not
+  Godot's Read the Docs theme (dated), not MkDocs Material (the default look of half the internet).
+  All Python: no Node toolchain.
+- **One source for editor and website.** The class reference is generated from docs.json, never
+  written by hand. A doc fix is made in the `///` comment and shows up in both.
+- **Engine API only on the site.** The reference is built with `dldoc --engine-root` and no game
+  folders.
+- **Two kinds of hand-written page, two audiences.** The walkthroughs in `docs/*.html` explain how
+  the engine is built (for engine developers and the owner). The onboarding explains what the
+  hardware lets a game do and what it costs (for game developers). The onboarding reuses
+  walkthrough widgets where they fit, but its text is written for its own audience.
+- **Local preview until the repo is public.** Sphinx's output is a plain folder of HTML, so the
+  host can be chosen later (H-1) without changing anything else.
+- **Interactive demonstrations first as browser widgets** (JavaScript, like the walkthroughs);
+  the real engine compiled to WebAssembly is a later, optional step (X-1).
+- **Each onboarding chapter has a small example project** the reader can open in the editor.
+
+Made in S-1 / S-2 (2026-12-03):
+- The site's source is `site/` at the repo root; output in `build/site/`.
+- Windows Python (3.14, through the `py` launcher) with a venv in `site/.venv`, not MSYS2's: the
+  site needs nothing from MSYS2 except dldoc's DLLs.
+- The class pages merge docs.json (text) with a game's registry.json (bases, property types,
+  defaults, signal arguments), as the editor's Docs panel does; game types are dropped because
+  only types in the engine-only docs.json get pages. No change to dldoc was needed.
+- Godot's page layout: Inherits / Inherited by, description, tables (Properties: type, name,
+  default; Signals, Methods, Overrides, Code: name, summary), then each member in detail with its
+  signature, setter, range and enum. Enums share one page; `@page` headers are "Functions and
+  values". Index grouped by the folder under `duality/nodes/` (Core, 2D, 3D, GUI, Audio).
+- `` `name` `` in a doc becomes a link when it names a type, an enum, or a member of the page or
+  its bases; examples (indented four spaces) are never linked. Overloads get `-2`, `-3` targets;
+  text links reach the first.
+- Defaults: three decimals at most (fixed point stores most decimals inexactly), angles one
+  (75.0037 shows as 75).
+
+Open (decided in the piece named):
+- Whether walkthrough pages are restyled to the site's look or embedded as they are (S-3).
+- Host: Read the Docs (versions per release, translations, previews of pull requests) or GitHub
+  Pages (simpler; one version) (H-1). Read the Docs wins once there are releases to keep apart.
+
+## Background (from the 2026-12-02 discussion)
+
+How Godot does it:
+- `godot --doctool` writes one XML file per class (`doc/classes/*.xml`); descriptions are edited in
+  those files.
+- `doc/tools/make_rst.py` turns each XML file into a reStructuredText page: inheritance, a
+  description, then tables of properties, methods, signals, enums and constants, then each member
+  in detail.
+- Sphinx builds those pages together with the hand-written manual. Read the Docs hosts it because
+  it builds one site per version (`stable`, `latest`, `4.3`, ...) and per language, which GitHub
+  Pages doesn't do on its own.
+
+What duality already has:
+- `tools/dldoc` (libclang) reads the `///` comments and writes `build/docs.json`; the format and
+  conventions are in `duality/tools/doc_extractor.h` (types, members with kind / summary / details /
+  signature / setter, `@page` pages for free functions, inspector hints like `@range`).
+- `editor/panels/docs_panel.cpp` shows it in the editor.
+- Walkthrough pages in `docs/*.html`, each standalone with its own inline styles and widgets.
+
+## Proposed layout
+
+```
+site/
+  conf.py              Sphinx settings (MyST, Furo, colours)
+  requirements.txt     sphinx, myst-parser, furo, sphinx-autobuild (pinned)
+  index.md             the front page: what duality is, where to start
+  getting-started/     install, first project, the editor (S-5)
+  onboarding/          the DS course, one page per chapter (O-1 .. O-11)
+  walkthroughs/        the docs/*.html pages, copied or restyled (S-3)
+  reference/           GENERATED by S-2, not committed (in .gitignore)
+  _static/
+    widgets/           the widget kit and each chapter's widgets (W-1)
+    site.css           theme overrides (S-4)
+tools/make_reference.py   docs.json -> site/reference/*.md (S-2)
+```
+
+Output: `build/site/` (beside the other build output, not committed).
+
+## Writing rules (onboarding and guides)
+
+- The reader knows Godot and general programming, and nothing about the DS or graphics hardware.
+- Every hardware term is defined where it first appears and is in the glossary (O-0 starts it):
+  VRAM, bank, OAM, tile, palette, scanline, H-blank, V-blank, DMA, affine, fixed point, ...
+  Acronyms are spelled out on first use.
+- Direct and plain; no analogies that take a paragraph. Numbers over adjectives ("128 sprites per
+  screen", not "a limited number").
+- Every number comes with its source (a GBATEK section, or a measurement on hardware) in O-0's
+  table; chapters link to it.
+- Node names in PascalCase, as in Godot.
+- Nothing in the README style rules is relaxed here: no AI-isms, plain wording.
+
+## Pieces
+
+### S-1 Site scaffold
+
+Read: this file; `README.md` (for the front page's facts).
+- Create `site/` as in *Proposed layout*, with `conf.py`, `requirements.txt`, `index.md` and one
+  placeholder page per section so the sidebar shows the structure.
+- Choose the Python (Windows venv or MSYS2) and record the commands under *Commands*: install,
+  one-off build into `build/site/`, live preview (`sphinx-autobuild`).
+- `.gitignore`: `build/site/`, `site/reference/`, the venv.
+- Done when: the owner opens the local preview and sees the empty structure.
+
+### S-2 Class reference generator
+
+Read: `duality/tools/doc_extractor.h` (the docs.json format), `tools/dldoc/main.cpp` (its command
+line), one `build/docs.json` (e.g. `examples/showcase/build/docs.json`) for the real shape.
+- Run `dldoc` with only `--engine-root` to get the engine's docs.json (into `build/site/`).
+- `tools/make_reference.py`: one Markdown page per type and per `@page`, Godot's layout:
+  - title; "Inherits: Node2D < Node" with links; summary; details;
+  - tables: properties (type, name, default), methods (signature), signals, enums;
+  - then each member in detail (summary + details, setter named for accessors);
+  - "Defined in: `nodes/2d/sprite2d.h:34`" (a GitHub link once H-1 decides the host);
+  - cross-links: a type's name in a signature or in backticks becomes a link.
+- An index page grouped like the editor's add-node dialog (2D, 3D, GUI, audio, ...), and the
+  `@page` pages under "Functions".
+- Inspector hints (`@range`, `@group`, ...) are not shown, except `@range` as "range 0..90".
+- Tests: a small docs.json fixture -> expected Markdown, run by the script's own `--test` or
+  pytest (decide; keep it out of `tools/test.cmd` unless cheap).
+- Done when: every engine type has a page, links resolve (Sphinx reports none broken), and the
+  owner has looked at Sprite2D, AnimatedSprite2D and the Input page.
+
+### S-3 Walkthrough pages in the site
+
+Read: two walkthroughs (`docs/scenes.html`, `docs/ds-video.html`) to see how they are built.
+- Decide: copy each page in unchanged (Sphinx `html_extra_path`, linked from the sidebar) or move
+  its text into Markdown with the widgets embedded. Recommendation: unchanged first; restyle only
+  pages the onboarding links to often.
+- Keep `docs/` as the source; the site copies at build time (no second copy in git).
+- Type pages link their walkthrough as the Docs panel does: the type -> page table is
+  `WALKTHROUGHS` in `editor/panels/docs_panel.cpp` (a type without one uses its base's). Share it
+  rather than copy it (e.g. a `@walkthrough` tag in the `///` block, read by dldoc).
+- Done when: every walkthrough opens from the site and its widgets work.
+
+### S-4 Look and theme
+
+Read: `docs/editor-identity.html` (the editor's colours and the node family colours).
+- Furo's colour variables set to the editor's accent; node family colours used for the type badges
+  in the reference (2D, 3D coral `#ff8f5c`, GUI, audio, ...); the node icons from
+  `editor/icons/` beside type names.
+- System font stack for text, a monospace one for code; no web fonts unless the owner asks.
+- Nothing decorative: no gradients, hero banners or card grids.
+- Done when: the owner approves the look on a reference page, an onboarding page and the front page.
+
+### S-5 Getting-started guide
+
+Read: `README.md`, CLAUDE.md's *Commands*, `examples/showcase`.
+- Install (BlocksDS through MSYS2, the editor), a first project, running on melonDS and the PC
+  host, the editor's panels, a first script. Short; links into onboarding and reference.
+
+### O-0 Onboarding plan in detail
+
+Read: this file; `docs/ds-video.html`, `docs/3d.html` (sections on limits), `docs/screen-plan.html`;
+GBATEK as needed.
+- Turn *Onboarding chapters* below into a full outline: for each chapter its sections, every number
+  with its GBATEK section (or "measured on DSi"), the widgets it needs, the example project, and
+  which duality default and which setting it explains.
+- Start the glossary (`site/onboarding/glossary.md`).
+- Check each number in the draft tables below; mark wrong ones fixed in this file.
+- Done when: the owner approves the outline. No chapter text yet.
+
+### W-1 Widget kit
+
+Read: the widgets in two walkthroughs (how they are written today).
+- Shared JavaScript + CSS in `site/_static/widgets/` for what every widget needs: a pixel canvas
+  drawn at integer scale, a memory map (bars of bytes with labels), a counter against a limit
+  (fills, turns red past it), sliders and toggles, light/dark colours from the theme.
+- How a Markdown page embeds a widget (a MyST raw HTML block with a `<div data-widget=...>`).
+- No framework; plain modules. Library only if it earns its place (vendored, credited).
+- Done when: one demo widget (the VRAM bank map of O-3) runs inside a page.
+
+### O-1 .. O-11 Chapters (one per session)
+
+Each chapter follows the same five parts:
+1. **What the hardware has**, from nothing, terms defined.
+2. **The budget**: the numbers, each linked to its source.
+3. **Interactive demonstration(s)** showing the limit reached.
+4. **What duality does by default**, and when that stops being enough.
+5. **The setting to change** (editor panel, node property, `project.json`), linked to the
+   reference; then the example project.
+
+Read for each: its row below, O-0's outline for it, the walkthrough page named, and the engine
+headers that page names.
+
+## Onboarding chapters (draft; O-0 verifies every number)
+
+| # | Chapter | Limits and facts to cover | Walkthrough to draw on |
+|---|---|---|---|
+| 1 | The machine at a glance | ARM9 at 67 MHz runs the game, ARM7 at 33 MHz runs sound, input and Wi-Fi; 4 MB main RAM (16 MB on DSi; ARM9 at 133 MHz on DSi); small fast memories (ITCM 32 KB, DTCM 16 KB); 60 frames a second, so about 1.1 million ARM9 cycles per frame; no floating-point unit, hence fixed point (`fx12`); no heap allocation during gameplay | ds-video.html, pc-host.html |
+| 2 | Two screens, two 2D engines | Each screen 256x192; the Main and Sub 2D engines and which screen each draws; the Main engine is the more capable one (3D, more VRAM); swapping which screen is which; per-screen scenes in duality | scenes.html, screen-plan.html |
+| 3 | VRAM | 656 KB in nine banks A-I (A-D 128 KB, E 64, F 16, G 16, H 32, I 16); a bank is given one job at a time (Main backgrounds, Sub sprites, textures, ...); not every bank can do every job; the screen plan and VRAM recipes choose for you; what overflows and the error you see | screen-plan.html, 3d.html (recipes) |
+| 4 | Backgrounds and tile maps | 4 background layers per engine; text (tiled), affine (rotate/scale) and bitmap layers and which slots allow which; tiles 8x8; map sizes; tile and map memory per engine; scrolling is free | tilemaps.html, compositor.html |
+| 5 | Sprites | OAM: 128 sprites per engine; sizes 8x8 to 64x64 in fixed shapes; 32 rotation/scale parameter sets per engine; sprite tile memory; the per-scanline drawing budget (too many on one line and some vanish); bitmap sprites; sprites drawn through 3D (3D-8) | art.html, ds-video.html |
+| 6 | Colour and palettes | 15-bit colour (32 levels per channel); 16-colour and 256-colour images; one 256-colour palette for backgrounds and one for sprites per engine, extended palettes beside them; what art import does to an image | art.html |
+| 7 | Layering, transparency, windows | Priorities; blending works between two chosen layers only; fades by brightness; windows (two rectangles and an object window); per-scanline effects through H-blank; what `modulate` and transitions cost | compositor.html, transitions.html |
+| 8 | 3D | One 3D engine, on the Main engine, shown as background layer 0; 2048 polygons and 6144 vertices per frame; texture memory from banks (up to 512 KB) and texture palettes; the formats; fog, toon, edge marking; 3D on both screens by capture and what it costs | 3d.html |
+| 9 | Sound | 16 hardware channels (some square-wave or noise); played by the ARM7; samples in RAM vs streamed music; the microphone | sound.html, streaming.html |
+| 10 | Time and memory | The frame budget in practice; what the resource monitor (F4) shows; measuring on hardware, not the PC; pools and bump allocators; when the PC host and the DS disagree | pc-host.html |
+| 11 | Input and saves | Buttons, the touch screen (bottom only), the lid, the on-screen keyboard; save memory types and sizes; duality's save data | keyboard.html, save-data.html |
+
+The numbers above are from memory in the 2026-12-02 discussion: O-0 checks each against GBATEK
+before any chapter uses it.
+
+## Later pieces
+
+### H-1 Hosting
+
+When the repo is public. Read the Docs (`.readthedocs.yaml`, versions per release) or GitHub Pages
+(a workflow building with Sphinx). The reference needs `dldoc` (libclang) on the build machine:
+either build it in CI (Windows runner + MSYS2, or Linux with the `clang` package) or commit the
+engine's docs.json for the site build. Recommendation at the time of writing: commit the
+generated engine docs.json (small, reviewable diffs), so the site build needs only Python.
+
+### X-1 The engine in the browser
+
+The PC host draws through SDL3 and models the DS's display hardware, so Emscripten could compile it
+to WebAssembly: each chapter's example project running in the page, with the resource monitor
+beside it. Large (file loading, audio, the build). Only after the chapters exist, and only if the
+widgets fall short.
+
+## Order
+
+S-1 -> S-2 -> O-0 -> W-1 -> S-4 -> O-1 .. O-11 (one per session, in order) -> S-3 and S-5 when a
+chapter first needs them -> H-1 when public -> X-1 if wanted.
+
+S-1 and S-2 come first because they are small and give every later page a place to live. O-0
+comes before any widget or chapter so the numbers are checked once.

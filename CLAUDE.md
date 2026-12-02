@@ -9,7 +9,8 @@ they first appear in code, and build in small, runnable steps.
 Read the relevant section before changing a design, and update it in the same change. Each subsystem also
 has a walkthrough page in `docs/` (named below); feature detail lives there, not here.
 **docs/3d-plan.md** is the current work: one piece per session (read its Status, Decisions and your piece
-only). What 2D still lacks: docs/2d-todo.md.
+only). What 2D still lacks: docs/2d-todo.md. The online docs site and DS onboarding course:
+docs/docs-site-plan.md (same one-piece-per-session rule; read its *Catching up*).
 
 ## Commands (Windows, from the repo or a project folder)
 

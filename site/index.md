@@ -1,0 +1,21 @@
+# duality
+
+duality is a game engine for the Nintendo DS, modelled on [Godot](https://godotengine.org): a node
+tree, scenes, signals and an editor, with scripts in C++. The same game also runs on the PC, through
+a model of the DS hardware, for debugging.
+
+- **New to duality?** Start with [Getting started](getting-started/index.md).
+- **New to the DS?** The [DS onboarding course](onboarding/index.md) explains what the hardware can
+  do and what it costs: video memory, sprites, palettes, layers, 3D and sound.
+- **Looking something up?** The [Reference](reference/index.md) lists every node type, property,
+  signal and function.
+- **How the engine works inside:** the [walkthroughs](walkthroughs/index.md).
+
+```{toctree}
+:hidden:
+
+getting-started/index
+onboarding/index
+walkthroughs/index
+reference/index
+```
