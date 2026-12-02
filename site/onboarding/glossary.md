@@ -1,0 +1,161 @@
+# Glossary
+
+The hardware terms the course uses, each defined where it first appears in a chapter and collected
+here. Numbers are on [Numbers and sources](numbers.md). Terms that are duality's own, not the
+hardware's, say so.
+
+```{glossary}
+2D engine
+  One of the DS's two circuits that build a screen's picture from background layers and sprites.
+  The main engine is the more capable one (more VRAM, the 3D output, display capture); the sub engine
+  draws the other screen. Either can be on either screen.
+
+affine
+  A layer or sprite drawn through a 2x2 matrix, so it can be rotated, scaled and sheared. From the
+  mathematical term for a linear map plus a shift.
+
+ARM7
+  The DS's second processor, at 33 MHz. It alone reaches the sound hardware, the touch screen, the X
+  and Y buttons, the lid, the microphone, Wi-Fi and the clock. duality runs a ready-made program on it
+  and never runs game code there.
+
+ARM9
+  The DS's main processor, at 67 MHz (134 MHz on a DSi in DSi mode). The game runs on it.
+
+background layer
+  One of a 2D engine's four full-screen pictures, BG0 to BG3, built from tiles or a bitmap. Also
+  called a background or BG.
+
+bank
+  One of the nine pieces of VRAM, A to I. Each is given one use at a time, and each allows only some
+  uses.
+
+bitmap
+  A picture stored as one value per pixel (a palette index or a colour), instead of as tiles.
+
+bpp
+  Bits per pixel. 4bpp: 16 colours a pixel can choose from; 8bpp: 256.
+
+bus clock
+  The 33.5 MHz clock that memory and the hardware run at. GBATEK counts most timings in it; one bus
+  cycle is two ARM9 cycles.
+
+cache
+  A small fast memory in the ARM9 that keeps copies of recently used main RAM. Reading data that is in
+  the cache costs one cycle; reading data that isn't costs dozens.
+
+DMA
+  Direct memory access: a hardware unit that copies memory without the processor, either at once or
+  timed to the display (each H-blank, each V-blank). Short for direct memory access.
+
+display capture
+  The main engine writing its finished picture into a VRAM bank, to be shown again later or on the
+  other screen.
+
+DSi mode
+  A DSi running a program as a DSi program: four times the RAM and twice the ARM9's speed. The same
+  program on a DS, or a DS program on a DSi, runs in DS mode.
+
+DTCM
+  Data tightly coupled memory: 16 KB of ARM9 memory that is always as fast as the cache. duality keeps
+  the stack there. See {term}`TCM`.
+
+extended palette
+  An extra set of 16 palettes of 256 colours, held in a small VRAM bank. With them, 256-colour
+  backgrounds and sprites can each choose a palette, as 16-colour ones can.
+
+fixed point
+  Numbers with fractions stored as whole numbers: duality's `fx12` keeps 12 bits after the binary
+  point, so it counts in steps of 1/4096. Used because the DS has no {term}`FPU`.
+
+FPU
+  Floating-point unit: the hardware that does arithmetic on `float` and `double`. The DS has none, so
+  floating point is done by slow library code.
+
+frame
+  One full picture: 263 lines, about 1/60 of a second. The game updates once per frame.
+
+GBATEK
+  Martin Korth's technical reference for the Game Boy Advance and the DS, the source of most numbers in
+  this course.
+
+H-blank
+  Horizontal blank: the pause after each line is drawn, before the next. Registers changed here take
+  effect on the next line.
+
+ITCM
+  Instruction tightly coupled memory: 32 KB of ARM9 memory for code that must run fast. See
+  {term}`TCM`.
+
+main RAM
+  The DS's general memory: 4 MB on a DS, 16 MB on a DSi. Code, the node tree and all game data live
+  here. It is far slower than the cache.
+
+map
+  A background layer's table of which tile goes where, one entry per 8x8 cell.
+
+master brightness
+  A per-screen setting that fades the whole finished picture towards white or black.
+
+OAM
+  Object attribute memory: the table of 128 sprites per engine (position, size, image, palette,
+  priority). Short for object attribute memory; "object" is the hardware's word for a sprite.
+
+palette
+  A list of colours that pixels refer to by number. Changing a palette entry recolours every pixel
+  using it, without touching the pixels.
+
+PCM
+  Pulse-code modulation: sound stored as one number per sample. IMA-ADPCM is a compressed form at 4
+  bits per sample.
+
+polygon
+  A triangle or a four-sided shape (quad) drawn by the 3D engine.
+
+priority
+  A number from 0 (front) to 3 (back) on each layer and sprite that decides what is drawn in front.
+
+PSG
+  Programmable sound generator: channels that make a square wave or noise by themselves, without a
+  recorded sample.
+
+scanline
+  One horizontal line of the screen. The hardware draws a screen one line at a time, 192 a frame.
+
+screen plan
+  duality's term: what each of a screen's four background layers is used for (text, an image, a
+  bitmap, 3D, nothing).
+
+sprite
+  A small picture the hardware draws at any position, over or between the background layers. Up to
+  128 per engine.
+
+TCM
+  Tightly coupled memory: small memories inside the ARM9 that are always fast, unlike main RAM. The
+  ARM9 has two, {term}`ITCM` and {term}`DTCM`.
+
+texture
+  An image painted onto 3D polygons, held in VRAM banks given to textures.
+
+tile
+  An 8x8 block of pixels. Backgrounds and sprites are built from tiles.
+
+V-blank
+  Vertical blank: the 71 lines after the last visible line of a frame, when the screen isn't being
+  drawn. The safe time to change what the hardware reads (sprites, palettes).
+
+vertex
+  A corner of a polygon. Neighbouring polygons can share vertices.
+
+VRAM
+  Video RAM: the 656 KB the display hardware reads pictures from. Short for video random-access
+  memory.
+
+VRAM recipe
+  duality's term: which use each of the nine VRAM banks has. A game picks a built-in recipe or writes
+  its own.
+
+window
+  A rectangle (or a sprite's shape) inside which a different set of layers is shown, or effects
+  apply.
+```

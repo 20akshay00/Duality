@@ -18,7 +18,7 @@ never heard of VRAM banks or OAM.
 | S-3 walkthrough pages in the site | not started |
 | S-4 look and theme | not started |
 | S-5 getting-started guide | not started |
-| O-0 onboarding plan in detail (numbers, sources, widgets) | not started |
+| O-0 onboarding plan in detail (numbers, sources, widgets) | done 2026-12-03 (awaiting approval): `docs/onboarding-outline.md` (sections, widgets, defaults, settings, examples per chapter), `site/onboarding/numbers.md` (every number with its GBATEK section), `site/onboarding/glossary.md`; draft table below corrected |
 | W-1 widget kit | not started |
 | O-1 .. O-11 chapters | not started |
 | H-1 hosting | later (repo is private; local preview until then) |
@@ -94,6 +94,18 @@ Made in S-1 / S-2 (2026-12-03):
   text links reach the first.
 - Defaults: three decimals at most (fixed point stores most decimals inexactly), angles one
   (75.0037 shows as 75).
+
+Made in O-0 (2026-12-03):
+- The detailed outline is its own file, `docs/onboarding-outline.md` (a planning document, not a
+  site page); each chapter session reads its section there.
+- The numbers live on one site page, `site/onboarding/numbers.md`, grouped by topic, each row
+  linking to its GBATEK section (`gbatek.htm#<anchor>`; all anchors checked against the page).
+  Chapters link to a section of it instead of repeating sources.
+- The glossary uses Sphinx's `{glossary}` directive, so chapters link terms with `{term}`.
+  duality's own terms (screen plan, VRAM recipe) are in it, marked as duality's.
+- Two numbers are not documented anywhere and are measured on a DSi before their chapter is
+  approved: sprites per line (O-5) and 3D work per line (O-8).
+- Example projects go in `examples/course/NN-name/`.
 
 Open (decided in the piece named):
 - Whether walkthrough pages are restyled to the site's look or embedded as they are (S-3).
@@ -248,20 +260,21 @@ headers that page names.
 
 | # | Chapter | Limits and facts to cover | Walkthrough to draw on |
 |---|---|---|---|
-| 1 | The machine at a glance | ARM9 at 67 MHz runs the game, ARM7 at 33 MHz runs sound, input and Wi-Fi; 4 MB main RAM (16 MB on DSi; ARM9 at 133 MHz on DSi); small fast memories (ITCM 32 KB, DTCM 16 KB); 60 frames a second, so about 1.1 million ARM9 cycles per frame; no floating-point unit, hence fixed point (`fx12`); no heap allocation during gameplay | ds-video.html, pc-host.html |
+| 1 | The machine at a glance | ARM9 at 67 MHz runs the game, ARM7 at 33 MHz runs sound, input and Wi-Fi; 4 MB main RAM (16 MB on DSi; ARM9 at 134 MHz in DSi mode, **fixed: was 133**); small fast memories (ITCM 32 KB, DTCM 16 KB); 59.83 frames a second, so 1,120,380 ARM9 cycles per frame; no floating-point unit, hence fixed point (`fx12`); no heap allocation during gameplay | ds-video.html, pc-host.html |
 | 2 | Two screens, two 2D engines | Each screen 256x192; the Main and Sub 2D engines and which screen each draws; the Main engine is the more capable one (3D, more VRAM); swapping which screen is which; per-screen scenes in duality | scenes.html, screen-plan.html |
 | 3 | VRAM | 656 KB in nine banks A-I (A-D 128 KB, E 64, F 16, G 16, H 32, I 16); a bank is given one job at a time (Main backgrounds, Sub sprites, textures, ...); not every bank can do every job; the screen plan and VRAM recipes choose for you; what overflows and the error you see | screen-plan.html, 3d.html (recipes) |
 | 4 | Backgrounds and tile maps | 4 background layers per engine; text (tiled), affine (rotate/scale) and bitmap layers and which slots allow which; tiles 8x8; map sizes; tile and map memory per engine; scrolling is free | tilemaps.html, compositor.html |
-| 5 | Sprites | OAM: 128 sprites per engine; sizes 8x8 to 64x64 in fixed shapes; 32 rotation/scale parameter sets per engine; sprite tile memory; the per-scanline drawing budget (too many on one line and some vanish); bitmap sprites; sprites drawn through 3D (3D-8) | art.html, ds-video.html |
+| 5 | Sprites | OAM: 128 sprites per engine; sizes 8x8 to 64x64 in fixed shapes; 32 rotation/scale parameter sets per engine; sprite tile memory; the per-scanline drawing budget (too many on one line and some vanish; **fixed:** GBATEK gives only the GBA's figure, so measure on a DSi); bitmap sprites; sprites drawn through 3D (3D-8) | art.html, ds-video.html |
 | 6 | Colour and palettes | 15-bit colour (32 levels per channel); 16-colour and 256-colour images; one 256-colour palette for backgrounds and one for sprites per engine, extended palettes beside them; what art import does to an image | art.html |
 | 7 | Layering, transparency, windows | Priorities; blending works between two chosen layers only; fades by brightness; windows (two rectangles and an object window); per-scanline effects through H-blank; what `modulate` and transitions cost | compositor.html, transitions.html |
-| 8 | 3D | One 3D engine, on the Main engine, shown as background layer 0; 2048 polygons and 6144 vertices per frame; texture memory from banks (up to 512 KB) and texture palettes; the formats; fog, toon, edge marking; 3D on both screens by capture and what it costs | 3d.html |
+| 8 | 3D | One 3D engine, on the Main engine, shown as background layer 0; 2048 polygons and 6144 vertices per frame; a per-line limit (**fixed:** GBATEK's 48 is a line cache, not a polygon count; no count is documented, measure); texture memory from banks (up to 512 KB) and texture palettes; the formats; fog, toon, edge marking; 3D on both screens by capture and what it costs | 3d.html |
 | 9 | Sound | 16 hardware channels (some square-wave or noise); played by the ARM7; samples in RAM vs streamed music; the microphone | sound.html, streaming.html |
 | 10 | Time and memory | The frame budget in practice; what the resource monitor (F4) shows; measuring on hardware, not the PC; pools and bump allocators; when the PC host and the DS disagree | pc-host.html |
-| 11 | Input and saves | Buttons, the touch screen (bottom only), the lid, the on-screen keyboard; save memory types and sizes; duality's save data | keyboard.html, save-data.html |
+| 11 | Input and saves | Buttons, the touch screen (bottom only), the lid, the on-screen keyboard; save memory types and sizes (**fixed:** EEPROM also 128 KB, FRAM also 8 KB; duality saves to SD files, so one table only); duality's save data | keyboard.html, save-data.html |
 
-The numbers above are from memory in the 2026-12-02 discussion: O-0 checks each against GBATEK
-before any chapter uses it.
+The numbers above are from memory in the 2026-12-02 discussion. O-0 checked each against GBATEK
+(2026-12-03); the corrections are marked **fixed**, and the checked values are in
+`site/onboarding/numbers.md`. The chapters work from `docs/onboarding-outline.md`, not this table.
 
 ## Later pieces
 
