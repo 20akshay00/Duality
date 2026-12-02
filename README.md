@@ -15,11 +15,8 @@
 
 duality is a game engine for the Nintendo DS, heavily inspired by [Godot](https://godotengine.org).
 It exists because there was no practical way to make Godot itself target the DS, so duality rebuilds
-the parts I wanted directly on the DS hardware: a node tree loaded from
-scene files, signals, tweens, and an editor. Scripts are C++ headers with `ready()` and `process()`.
-The engine handles the two screens, VRAM banks, sprite memory and fixed-point maths. The same game
-also builds for the PC, where a model of the DS's video hardware draws it, which makes debugging and
-profiling easier.
+the parts I wanted directly on the DS hardware: a node tree, scenes, signals and an editor, with
+scripts in C++. The same game also runs on the PC for debugging.
 
 <p align="center">
   <img src="docs/media/editor.png" alt="The duality editor with the showcase's title scene open" width="100%"><br>
@@ -40,7 +37,29 @@ profiling easier.
 </table>
 <p align="center"><sub>Captured from the PC host. Each image shows both DS screens, top above bottom.</sub></p>
 
-A script, from `examples/platformer`:
+<br>
+
+<img src="docs/media/section-features.svg" alt="Features" width="100%">
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/media/icons/scene.png" width="48" height="48" alt=""><br><b>Scenes and signals</b><br><sub>Node tree, scene files, instances, signals, groups, tweens</sub></td>
+    <td align="center" width="33%"><img src="docs/media/icons/screens.png" width="48" height="48" alt=""><br><b>Two screens</b><br><sub>One world across both, or a scene per screen</sub></td>
+    <td align="center" width="33%"><img src="docs/media/icons/2d.png" width="48" height="48" alt=""><br><b>2D hardware</b><br><sub>Sprites, tile maps, mode 7, windows, scanline effects, Aseprite import</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="docs/media/icons/3d.png" width="48" height="48" alt=""><br><b>3D <i>(in progress)</i></b><br><sub>Meshes, cameras and textures on the DS's 3D engine</sub></td>
+    <td align="center" width="33%"><img src="docs/media/icons/physics.png" width="48" height="48" alt=""><br><b>Physics</b><br><sub>Character, static and area bodies, raycasts, collision layers</sub></td>
+    <td align="center" width="33%"><img src="docs/media/icons/gui.png" width="48" height="48" alt=""><br><b>GUI and text</b><br><sub>Pixel-font labels, buttons, sliders, containers, on-screen keyboard</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="docs/media/icons/sound.png" width="48" height="48" alt=""><br><b>Sound</b><br><sub>Music, effects, streamed music, microphone input</sub></td>
+    <td align="center" width="33%"><img src="docs/media/icons/editor.png" width="48" height="48" alt=""><br><b>Editor</b><br><sub>Scene tree, canvas with both screens, inspector, undo, play button</sub></td>
+    <td align="center" width="33%"><img src="docs/media/icons/pchost.png" width="48" height="48" alt=""><br><b>PC host</b><br><sub>Runs and debugs the game on the desktop through a model of the DS</sub></td>
+  </tr>
+</table>
+
+A script is one C++ class in one header (from `examples/platformer`):
 
 ```cpp
 class Walker : public CharacterBody2D
@@ -64,124 +83,59 @@ public:
 };
 ```
 
-## Features
+<br>
 
-### Scenes and scripts
-- Node tree, scenes as JSON, instanced sub-scenes, groups, signals, tweens, node references set from the scene
-- One script per C++ header (`DL_NODE`). The build registers it, and its `///` comments become the editor's tooltips.
-- Input through named actions (`input.json`), including the touch screen and the microphone
+<img src="docs/media/section-start.svg" alt="Getting started" width="100%">
 
-### Two screens
-- A scene per screen, or one world spanning both; scenes can be swapped and moved between screens at run time
-- The engine picks the VRAM bank layout from the project's screen plan
-- Transitions, fades, `modulate` and screen slides on either screen
-
-### 2D
-- `Sprite2D`, `AnimatedSprite2D`, `TileMapLayer`, `Parallax2D`, `Background2D`, `Camera2D`, `CanvasLayer`, `zIndex` and y-sorting
-- Mode 7, windows, per-scanline (HBlank) effects, translucency and display capture
-- Art imported from Aseprite and PNG files (4bpp and 8bpp, animations, large scrolling backgrounds)
-
-### 3D (in progress)
-- `Node3D`, `Camera3D`, `MeshInstance3D`, and fixed-point `Vector3`, `Basis`, `Transform3D`, `Quaternion`
-- All seven DS texture formats, including 4x4-compressed textures
-- VRAM layouts for 3D on one screen or both
-
-### Gameplay
-- `CharacterBody2D`, `StaticBody2D`, `Area2D`, `RayCast2D`, with collision layers
-- GUI: `Label`s in proportional pixel fonts, buttons, sliders, progress bars, box containers, an on-screen `Keyboard`
-- Sound and music through Maxmod, chip sounds, music streamed from the ROM, microphone input
-- Save data from one `DL_SAVE` struct; the console's clock, battery, backlight and lid
-
-### Tools
-- PC host (SDL3): runs the game on the desktop through a model of the DS display and 3D engines. On the reference cube test its 3D output matches melonDS on 88 % of pixels, with exact colours.
-- Resource monitor (F4 in the PC host): sprites, VRAM, palettes, memory pools, sound and frame time per screen
-- Editor (Dear ImGui): canvas with the world and both DS screens, move/rotate/scale gizmos, scene tree, inspector, signals, undo, file browser, built-in docs, Play button
-- gdb and UBSan on the PC; unit tests for the engine and the editor's core
-
-### Constraints
-- No heap allocation during gameplay; pools and bump allocators report when they run out
-- Gameplay maths in fixed point (`fx12`), never `float`
-- Per-scanline and per-sample code is timed on the DS, not the PC
-
-## Quick start
-
-duality builds on Windows with [MSYS2](https://www.msys2.org) at `C:\msys64`, the
-[Wonderful toolchain](https://wonderful.asie.pl) and [BlocksDS](https://blocksds.skylyrac.net):
+Requires Windows with [MSYS2](https://www.msys2.org) at `C:\msys64`, the
+[Wonderful toolchain](https://wonderful.asie.pl) and [BlocksDS](https://blocksds.skylyrac.net)
+(`wf-pacman -S blocksds-toolchain`), plus UCRT64's `gcc` and `sdl3` for the PC host.
 
 ```sh
-wf-pacman -S blocksds-toolchain
-pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-sdl3   # PC host and tests
-pacman -S mingw-w64-ucrt-x86_64-clang                            # optional: editor reference docs
+tools\editor.cmd examples\showcase   # open a project in the editor
+cd examples\showcase
+build                                # build the ROM
+run                                  # build and open in melonDS; run pc for the PC host
 ```
 
-Then, from an example folder:
+A game lives in its own folder next to this repository, with a `project.json`, a two-line Makefile
+(`DUALITY := ../duality` and `include $(DUALITY)/duality.mk`), scripts in `source/` and scenes in
+`scenes/`. Copy an example to start.
 
-| Command                                | Does                                                             |
-| -------------------------------------- | ---------------------------------------------------------------- |
-| `build`                                | Build the ROM (`build clean`; `build pc` for the PC host)        |
-| `run`                                  | Build and open in melonDS (`run desmume`, `run pc`)              |
-| `tools\test.cmd`                       | Run the unit tests on the PC (from the repository root)          |
-| `tools\editor.cmd examples\platformer` | Build and open the editor (Linux and macOS: `make -f editor.mk`) |
+<br>
 
-### Examples
+<img src="docs/media/section-examples.svg" alt="Examples" width="100%">
 
-| Example                             | Contents                                                                                             |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| [`showcase`](examples/showcase)     | Hardware effects: mode 7, windows, line effects, translucency, display capture, both screens at once |
-| [`catcher`](examples/catcher)       | A small game: spawning, signals, collision, text, sound                                              |
-| [`platformer`](examples/platformer) | Tile maps, a `CharacterBody2D`, a camera                                                             |
-| [`bricks`](examples/bricks)         | A physics test                                                                                       |
-| [`gallery`](examples/gallery)       | Imported art: Aseprite files, 4bpp and 8bpp, animations, scrolling backgrounds                       |
-| [`screens`](examples/screens)       | A scene per screen, swapped and moved                                                                |
-| [`cube`](examples/cube)             | 3D: a camera, the built-in meshes as nodes, raw geometry commands                                    |
-| [`node_tree`](examples/node_tree)   | The smallest game: a node tree from a scene file                                                     |
+| Example | Shows |
+|---|---|
+| [`showcase`](examples/showcase) | Hardware effects across both screens |
+| [`catcher`](examples/catcher) | A small complete game |
+| [`platformer`](examples/platformer) | Tile maps and a character |
+| [`gallery`](examples/gallery) | Imported Aseprite art |
+| [`screens`](examples/screens) | A scene per screen |
+| [`cube`](examples/cube) | 3D nodes |
 
-## Making a game
+<br>
 
-Put the game folder next to this repository. It needs a `project.json`:
+<img src="docs/media/section-docs.svg" alt="Documentation" width="100%">
 
-```json
-{ "name": "mygame", "title": "My Game", "startScene": "level1" }
-```
+[docs/architecture.md](docs/architecture.md) holds the design and roadmap. Each subsystem has an
+interactive page in [docs/](docs), starting with [how the DS draws](docs/ds-video.html) and
+[scenes](docs/scenes.html).
 
-and a two-line Makefile:
+**Status:** 2D is mostly complete; 3D is in development and APIs still change. Tested on melonDS,
+DeSmuME and a DSi.
 
-```make
-DUALITY := ../duality
-include $(DUALITY)/duality.mk
-```
+<br>
 
-Scripts go in `source/` and scenes in `scenes/*.scene.json`; there is no `main()`. Copy `build.cmd`
-and `run.cmd` from an example and fix the path to `tools/`.
-
-## Documentation
-
-The design, decisions and roadmap are in [docs/architecture.md](docs/architecture.md). Each
-subsystem has an interactive page in [docs/](docs), to open in a browser:
-
-| Page                                                                                                                                                           | Covers                                                      |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| [ds-video](docs/ds-video.html)                                                                                                                                 | How the DS draws: engines, backgrounds, sprites, VRAM banks |
-| [scenes](docs/scenes.html)                                                                                                                                     | Scenes, instances, scripts, the per-screen layout           |
-| [art](docs/art.html) · [tilemaps](docs/tilemaps.html) · [text](docs/text.html)                                                                                 | Importing art, maps and fonts                               |
-| [compositor](docs/compositor.html) · [transitions](docs/transitions.html) · [screen-plan](docs/screen-plan.html)                                               | Layers, windows, line effects, fades, screen plans          |
-| [3d](docs/3d.html)                                                                                                                                             | The 3D hardware and the VRAM layouts                        |
-| [physics](docs/physics.html) · [sound](docs/sound.html) · [streaming](docs/streaming.html) · [save-data](docs/save-data.html) · [keyboard](docs/keyboard.html) | Gameplay systems                                            |
-| [pc-host](docs/pc-host.html)                                                                                                                                   | How the PC host models the DS                               |
-| [cpp-reference](docs/cpp-reference.html)                                                                                                                       | The C++ features the engine uses                            |
-
-## Status
-
-2D is mostly complete. 3D is in development ([plan](docs/3d-plan.md)), and APIs still change.
-Tested on melonDS, DeSmuME and a DSi.
-
-## AI disclosure
+<a id="ai-disclosure"></a>
+<img src="docs/media/section-ai.svg" alt="AI disclosure" width="100%">
 
 This codebase was largely vibe-coded using Claude Opus 5.5. I don't claim credit for it beyond generally guiding the architecture and reviewing very loosely; I have not looked at the code line by line.
 
-My goal was to quickly get it to a state where I can write my own games by hand within this Godot-like interface. Most of my intervention went into making sure that all the hardware capabilities of the system were exposed to the user in a flexible manner. 
+My goal was to quickly get it to a state where I can write my own games by hand within this Godot-like interface. Most of my intervention went into making sure that all the hardware capabilities of the system were exposed to the user in a flexible manner.
 
 ## License
 
-MIT; see [LICENSE](LICENSE). Third-party code, projects that served as references, and asset
-credits are listed in [CREDITS.md](CREDITS.md).
+MIT; see [LICENSE](LICENSE). Third-party code, referenced projects and asset credits are in
+[CREDITS.md](CREDITS.md).
