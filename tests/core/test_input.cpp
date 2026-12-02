@@ -136,3 +136,31 @@ TEST(lid_edges_last_one_frame_and_ignore_muting)
     CHECK(!input::lidJustOpened());
     input::setMuted(false);
 }
+
+TEST(axis_and_vector_combine_actions_like_godots)
+{
+    input::resetActions();
+    input::update({});
+    const uint32_t left = uint32_t(Button::Left), right = uint32_t(Button::Right), up = uint32_t(Button::Up);
+    CHECK(input::strength("ui_left") == fx12(0) && input::axis("ui_left", "ui_right") == fx12(0));
+
+    input::update(buttons(right));
+    CHECK(input::strength("ui_right") == fx12(1) && input::axis("ui_left", "ui_right") == fx12(1));
+    input::update(buttons(left));
+    CHECK(input::axis("ui_left", "ui_right") == fx12(-1));
+    input::update(buttons(left | right)); // both: they cancel
+    CHECK(input::axis("ui_left", "ui_right") == fx12(0));
+
+    input::update(buttons(right));
+    const Vector2 straight = input::vector("ui_left", "ui_right", "ui_up", "ui_down");
+    CHECK(straight.x == fx12(1) && straight.y == fx12(0));
+    input::update(buttons(right | up)); // a diagonal is shortened to length 1
+    const Vector2 diagonal = input::vector("ui_left", "ui_right", "ui_up", "ui_down");
+    CHECK(diagonal.x > fx12(0) && diagonal.y < fx12(0) && diagonal.x == -diagonal.y);
+    CHECK(abs(diagonal.lengthSquared() - fx12(1)) < fx12::fromRaw(64));
+
+    input::setMuted(true); // muted: nothing held
+    CHECK(input::axis("ui_left", "ui_right") == fx12(0));
+    input::setMuted(false);
+    input::update({});
+}

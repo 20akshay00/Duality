@@ -82,3 +82,18 @@ TEST(mic_actions_and_when_it_is_powered)
     CHECK(!input::micWanted()); // not since: off
     input::resetActions();
 }
+
+TEST(an_actions_strength_follows_the_microphone_while_no_button_is_down)
+{
+    input::resetActions();
+    input::bind("blow", {Button::Mic, Button::X});
+    input::update({});
+    input::update(mic(1024)); // a quarter: below the threshold, still a strength
+    CHECK(!input::held("blow") && input::strength("blow") == fx12::fromRaw(1024));
+    input::RawInput withX = mic(1024);
+    withX.buttons = uint32_t(Button::X);
+    input::update(withX); // a button: full strength
+    CHECK(input::strength("blow") == fx12(1));
+    input::update({});
+    input::resetActions();
+}

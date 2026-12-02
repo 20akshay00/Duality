@@ -6,8 +6,8 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-ff74b0?style=flat-square"></a>
   <img alt="Nintendo DS and DSi" src="https://img.shields.io/badge/target-DS%20%C2%B7%20DSi-57d4e5?style=flat-square">
   <img alt="C++20" src="https://img.shields.io/badge/C%2B%2B-20-a29dae?style=flat-square">
-  <img alt="Status: work in progress" src="https://img.shields.io/badge/status-work%20in%20progress-f2c55c?style=flat-square">
-  <a href="#ai-disclosure"><img alt="Built with Claude Opus 5.5" src="https://img.shields.io/badge/built%20with-Claude%20Opus%205.5-D97757?style=flat-square&logo=claude&logoColor=white"></a>
+  <img alt="Status: WIP" src="https://img.shields.io/badge/status-work%20in%20progress-f2c55c?style=flat-square">
+  <a href="#ai-disclosure"><img alt="Built with" src="https://img.shields.io/badge/-built%20with-555?style=flat-square"><img alt="Claude Opus 5.5" src="https://img.shields.io/badge/-Claude%20Opus%205.5-D97757?style=flat-square&logo=claude&logoColor=white"></a>
 </p>
 
 > [!WARNING]
@@ -55,7 +55,7 @@ public:
 
     void process() override
     {
-        velocity.x = (input::held("right") ? runSpeed : fx12(0)) - (input::held("left") ? runSpeed : fx12(0));
+        velocity.x = input::axis("left", "right") * runSpeed;
         velocity.y += fx12::fromRaw(1024); // gravity: 0.25 px per frame, each frame
         if (isOnFloor() && input::pressed("jump"))
             velocity.y = -jumpSpeed;
@@ -177,12 +177,9 @@ Tested on melonDS, DeSmuME and a DSi.
 
 ## AI disclosure
 
-This codebase was largely vibe-coded using Claude Opus 5.5. I don't claim credit for it beyond
-generally guiding the architecture and reviewing very loosely; I have not looked at the code line by
-line.
+This codebase was largely vibe-coded using Claude Opus 5.5. I don't claim credit for it beyond generally guiding the architecture and reviewing very loosely; I have not looked at the code line by line.
 
-The goal was to get it to a state where I can write my own games by hand within this Godot-like
-interface.
+My goal was to quickly get it to a state where I can write my own games by hand within this Godot-like interface. Most of my intervention went into making sure that all the hardware capabilities of the system were exposed to the user in a flexible manner. 
 
 ## License
 

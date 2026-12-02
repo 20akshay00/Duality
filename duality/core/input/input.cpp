@@ -115,6 +115,22 @@ bool released(Action a)
     return !muted_ && !(held_ & b) && (heldBefore_ & b);
 }
 
+fx12 strength(Action a)
+{
+    const uint32_t b = actionBits(a);
+    if (!muted_ && (held_ & b & ~uint32_t(Button::Mic)))
+        return fx12(1);
+    return (b & uint32_t(Button::Mic)) ? micLevel() : fx12(0); // micLevel() is 0 while muted
+}
+
+fx12 axis(Action negative, Action positive) { return strength(positive) - strength(negative); }
+
+Vector2 vector(Action negativeX, Action positiveX, Action negativeY, Action positiveY)
+{
+    const Vector2 v{axis(negativeX, positiveX), axis(negativeY, positiveY)};
+    return v.lengthSquared() > fx12(1) ? v.normalized() : v;
+}
+
 void bind(Action a, std::initializer_list<Button> buttons) { bind(a, bitsOf(buttons)); }
 
 void bind(Action a, uint32_t buttonBits)

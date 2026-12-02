@@ -44,7 +44,7 @@ public:
 
     void process() override
     {
-        velocity.x = (input::held("right") ? runSpeed : fx12(0)) - (input::held("left") ? runSpeed : fx12(0));
+        velocity.x = input::axis("left", "right") * runSpeed;
         // On the floor, only this frame's gravity (pressing onto it): speed gained
         // running up a slope doesn't carry the walker off its top.
         velocity.y = isOnFloor() ? gravity : std::min(velocity.y + gravity, maxFallSpeed);

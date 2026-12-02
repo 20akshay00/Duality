@@ -1609,7 +1609,10 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - **Input actions:** built-in `ui_accept` (A, Start), `ui_cancel` (B), `ui_up/down/left/right`;
   a game's own from an optional `input.json` (`{"jump": ["A", "Up"]}`), compiled in by dlscene;
   `input::pressed("jump")` (names hashed at compile time), `input::bind` to remap in RAM. Touch
-  stays a position.
+  stays a position. Godot's get_action_strength / get_axis / get_vector are `input::strength`,
+  `input::axis("left", "right")` and `input::vector(...)` (2026-12-02): buttons give 0 or 1, an
+  action with Mic gives the microphone's level while no button is down; vector() shortens diagonals
+  to length 1.
 - **Autoloads: none for now.** Global data is C++ globals (static storage); music already
   carries across scenes. Later, when a game needs persistent nodes: `AUTOLOAD_SCENES` in a second
   subtree beside the current scene, with their own memory (Godot's `/root`).

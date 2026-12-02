@@ -36,6 +36,7 @@
 
 #include "duality/core/hash.h"
 #include "duality/core/math/fixed.h"
+#include "duality/core/math/vector2.h"
 
 #include <cstdint>
 #include <initializer_list>
@@ -107,6 +108,20 @@ bool held(Action a);
 bool pressed(Action a);
 /// True on the frame the last of the action's buttons went up.
 bool released(Action a);
+
+/// How strongly the action is held, 0 to 1. The DS's buttons are on or off, so a button gives
+/// 1 while down; an action with Mic gives the microphone's level (micLevel()) while no button is
+/// down, so a blow can be gentle or firm.
+fx12 strength(Action a);
+/// One axis from two actions: strength(positive) - strength(negative), -1 to 1.
+///
+///     velocity.x = input::axis("left", "right") * runSpeed;
+fx12 axis(Action negative, Action positive);
+/// A direction from four actions: (axis(negativeX, positiveX), axis(negativeY, positiveY)),
+/// shortened to length 1 when longer, so diagonals are no faster. y grows downward.
+///
+///     velocity = input::vector("left", "right", "up", "down") * speed;
+Vector2 vector(Action negativeX, Action positiveX, Action negativeY, Action positiveY);
 
 /// Sets an action's buttons, replacing its old ones, and adds the action if it is new.
 ///
