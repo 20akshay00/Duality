@@ -75,6 +75,8 @@ Sizes: 1 KB = 1024 bytes, 1 MB = 1024 KB.
 | Affine map sizes | 128 to 1024 pixels, square | as above |
 | Bitmap sizes | 128x128, 256x256, 512x256, 512x512; one large bitmap of 512x1024 or 1024x512 (main, mode 6) | [DS Video BG Modes / Control](https://problemkaputt.de/gbatek.htm#dsvideobgmodescontrol) |
 | Scrolling | one register pair per layer, set once a frame | [LCD I/O BG Scrolling](https://problemkaputt.de/gbatek.htm#lcdiobgscrolling) |
+| Rotation and scale | per affine or extended layer: a 2x2 matrix, four 16-bit numbers with 8 bits of fraction (PA, PB, PC, PD), and a 28-bit reference point with 8 bits of fraction (X, Y) | [LCD I/O BG Rotation/Scaling](https://problemkaputt.de/gbatek.htm#lcdiobgrotationscaling) |
+| Map entry | text and extended: 2 bytes (tile number 10 bits, flip left-right, flip upside down, palette 4 bits); affine: 1 byte (tile number only) | [LCD VRAM BG Screen Data Format](https://problemkaputt.de/gbatek.htm#lcdvrambgscreendataformatbgmap) |
 
 ## Sprites
 

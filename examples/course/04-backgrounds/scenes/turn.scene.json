@@ -1,0 +1,23 @@
+{
+  // The bottom screen: a dial on the Front image layer that turns for ever (Up / Down: scale it),
+  // over a picture on the Back layer in which no two 8x8 tiles are alike (768 tiles, one per cell).
+  // The dial turns about its pivot: a Background2D turns about its top-left corner, so it sits
+  // half its size up and left of the pivot.
+  "layout": "Single",
+  "screen": "Bottom",
+  "nodes": [
+    { "name": "Root", "type": "Node2D" },
+    { "name": "Plasma", "type": "Background2D", "parent": ".", "props": { "texture": "backgrounds/plasma", "layer": "Back" } },
+    { "name": "Pivot", "type": "Turner", "parent": ".", "props": { "position": [128, 112] } },
+    { "name": "Dial", "type": "Background2D", "parent": "Pivot",
+      "props": { "texture": "backgrounds/dial", "layer": "Front", "position": [-64, -64] } },
+    { "name": "Report", "type": "TileReport", "parent": ".",
+      "props": { "first": "../Plasma", "second": "../Pivot/Dial", "counts": "../Counts", "total": "../Total" } },
+    { "name": "Counts", "type": "Label", "parent": ".",
+      "props": { "text": "", "position": [128, 6], "align": "Center", "font": "ark10" } },
+    { "name": "Total", "type": "Label", "parent": ".",
+      "props": { "text": "", "position": [128, 20], "align": "Center", "font": "ark10" } },
+    { "name": "Hint", "type": "Label", "parent": ".",
+      "props": { "text": "Up / Down: scale the dial", "position": [128, 178], "align": "Center", "font": "ark10", "color": "#ffe070" } }
+  ]
+}

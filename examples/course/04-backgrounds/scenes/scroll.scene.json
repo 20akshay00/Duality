@@ -1,0 +1,26 @@
+{
+  // The top screen: a 2048 x 192 tile map made in Tiled (maps/track.tmj) on the Front image layer,
+  // over a sky on the Back layer. Left / Right move the camera along the map. The standard screen
+  // plan: debug text, labels, and two image layers sharing one pool of 1023 tiles.
+  "layout": "Single",
+  "screen": "Top",
+  "nodes": [
+    { "name": "Root", "type": "Node2D" },
+    { "name": "Ground", "type": "TileMapLayer", "parent": ".", "props": { "map": "track/Ground", "layer": "Front" } },
+    { "name": "Scroller", "type": "Scroller", "parent": ".", "props": { "position": [128, 96] } },
+    { "name": "Camera", "type": "Camera2D", "parent": "Scroller",
+      "props": { "limitLeft": 0, "limitTop": 0, "limitRight": 2048, "limitBottom": 192 } },
+    { "name": "Hud", "type": "CanvasLayer", "parent": "." },
+    { "name": "Sky", "type": "Background2D", "parent": "Hud", "props": { "texture": "backgrounds/sky", "layer": "Back" } },
+    { "name": "Report", "type": "TileReport", "parent": "Hud",
+      "props": { "first": "../Sky", "second": "../../Ground", "counts": "../Counts", "total": "../Total" } },
+    { "name": "Title", "type": "Label", "parent": "Hud",
+      "props": { "text": "A tile map, 2048 pixels wide", "position": [128, 6], "align": "Center", "color": "#ffe070" } },
+    { "name": "Counts", "type": "Label", "parent": "Hud",
+      "props": { "text": "", "position": [128, 24], "align": "Center", "font": "ark10" } },
+    { "name": "Total", "type": "Label", "parent": "Hud",
+      "props": { "text": "", "position": [128, 38], "align": "Center", "font": "ark10" } },
+    { "name": "Hint", "type": "Label", "parent": "Hud",
+      "props": { "text": "Left / Right: scroll", "position": [128, 54], "align": "Center", "font": "ark10", "color": "#ffe070" } }
+  ]
+}

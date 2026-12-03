@@ -15,7 +15,8 @@ real thing (or in an emulator). You don't need to know anything about graphics h
    what that means for your scenes.
 3. [VRAM](vram.md): the 656 KB the display draws from, the nine banks it comes in, and what 3D
    costs 2D.
-4. Backgrounds and tile maps
+4. [Backgrounds and tile maps](backgrounds.md): why DS pictures are built from 8x8 tiles, the
+   four layers each screen has, and why scrolling costs nothing.
 5. Sprites
 6. Colour and palettes
 7. Layering, transparency and windows
@@ -34,6 +35,7 @@ Chapters without a link aren't written yet. If you meet a word you don't know, i
 machine
 screens
 vram
+backgrounds
 numbers
 glossary
 ```

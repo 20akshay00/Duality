@@ -65,6 +65,10 @@ DSi mode
   built for both (duality's default) runs in DSi mode on a DSi and in DS mode on a DS; a program
   built for the DS alone runs in DS mode everywhere.
 
+display mode
+  A 2D engine's setting, 0 to 6, that decides which kind each of its four background layers is
+  (text, affine, extended). duality uses mode 5 on both engines.
+
 DTCM
   Data tightly coupled memory: 16 KB of ARM9 memory that is always as fast as the cache. duality keeps
   the stack there. See {term}`TCM`.
@@ -72,6 +76,11 @@ DTCM
 extended palette
   An extra set of 16 palettes of 256 colours, held in a small VRAM bank. With them, 256-colour
   backgrounds and sprites can each choose a palette, as 16-colour ones can.
+
+extended layer
+  A background layer that can turn and scale, with a map of up to 1024 tiles that can be flipped
+  and given palettes, or a bitmap instead of tiles. duality's image layers (Front and Back) are
+  extended layers.
 
 fixed point
   Numbers with fractions stored as whole numbers: duality's `fx12` keeps 12 bits after the binary
@@ -132,6 +141,10 @@ PSG
   Programmable sound generator: channels that make a square wave or noise by themselves, without a
   recorded sample.
 
+register
+  A small memory location that controls the hardware: writing a number to it changes what the
+  hardware does (where a layer is, which mode is on). The 2D engines read theirs as they draw.
+
 scanline
   One horizontal line of the screen. The hardware draws a screen one line at a time, 192 a frame.
 
@@ -147,11 +160,19 @@ TCM
   Tightly coupled memory: small memories inside the ARM9 that are always fast, unlike main RAM. The
   ARM9 has two, {term}`ITCM` and {term}`DTCM`.
 
+text layer
+  A background layer that can scroll but not turn or scale; its map names up to 1024 tiles. Despite
+  the name, it shows any tiles. duality uses BG0 and BG1 as text layers for debug text and Labels.
+
 texture
   An image painted onto 3D polygons, held in VRAM banks given to textures.
 
 tile
   An 8x8 block of pixels. Backgrounds and sprites are built from tiles.
+
+tile pool
+  duality's term: the tiles a screen's two image layers share, at most 1024 (tile 0 stays blank, so
+  1023 for pictures). Each distinct tile is stored once, whichever image uses it.
 
 V-blank
   Vertical blank: the 71 lines after the last visible line of a frame, when the screen isn't being

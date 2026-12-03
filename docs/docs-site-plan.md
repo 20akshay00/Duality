@@ -24,7 +24,8 @@ never heard of VRAM banks or OAM.
 | O-1 the machine at a glance | done 2026-12-03 (awaiting approval): `site/onboarding/machine.md`; rewritten as an essay after the owner's first read; `site/onboarding/index.md` in the same voice; widgets `ds-schematic.js` (clickable parts), `frame-time.js` (with a small screen drawn line by line), `memory-speed.js`, `fixed-point.js` (their styles in `kit.css`); glossary + clock, cycle, IPC FIFO (DSi mode corrected: duality's DS builds run in DSi mode on a DSi); example `examples/course/01-machine` (builds without warnings) |
 | O-2 two screens, two 2D engines | done 2026-12-03 (approved): `site/onboarding/screens.md` (linked from the course index); widget `two-engines.js` (the engines' layers and sprites wired to the screens; toggles swap the screens and put a sprite on both; styles in `kit.css`); example `examples/course/02-screens` (two Single scenes, 3D on the main engine, a Swap button; DS and PC build without warnings, PC host runs; not yet seen on screen); no new glossary terms |
 | O-3 VRAM | done 2026-12-03 (approved): `site/onboarding/vram.md` (linked from the course index), built on W-1's `vram-banks.js` (its texts freed of "X: phrase" wording); quotes the converter's real error for an Image layer under the "3D" recipe; no new glossary terms; example `examples/course/03-vram` (four top Single scenes, one per built-in recipe, Left/Right; a bottom report from `screen_plan::vram()` in debug text, since "3DAllVram" leaves the sub engine 32 KB and Labels need 48; DS and PC build without warnings; not yet run) |
-| O-4 .. O-11 chapters | not started |
+| O-4 backgrounds and tile maps | done 2026-12-03 (awaiting approval): `site/onboarding/backgrounds.md` (linked from the course index); widgets `tile-map.js` (a picture cut into tiles, repeats and mirrors merged, speckles, click a cell to light its tile's uses, count against 1023), `bg-scroll.js` (a layer moved, turned and scaled, drawn from the six registers' integers, which it shows), `bg-memory.js` (the screen plan's layout, the same rules as `layoutVram`, with the memory size as a choice; replaces screen-plan.html's copy, which lacked the size); styles in `kit.css`; glossary + display mode, extended layer, register, text layer, tile pool; numbers + rotation registers, map entry; example `examples/course/04-backgrounds` (Tiled map scrolling over a sky on top, a turning dial over a 768-tile painting below, tile counts read from the art; art from its `make_art.py`; DS and PC build without warnings, PC host ran 4 s under SDL's dummy driver without a panic; not yet seen on screen). The outline's "import settings of a background image" has nothing to cover (no background-only settings exist); the pool is 1023 for pictures (tile 0 blank) |
+| O-5 .. O-11 chapters | not started |
 | H-1 hosting | later (repo is private; local preview until then) |
 | X-1 the engine in the browser (WebAssembly) | later, optional |
 
@@ -240,6 +241,10 @@ Output: `build/site/` (beside the other build output, not committed).
     has no `delta`"), not in a section of its own; Godot habits that break are named head on
     (`delta`, `float`, allocating freely).
   - Caveats short and in brackets (a model, not a measurement). Contractions, "you" and "we".
+  - **Recall, don't reintroduce** (owner, 2026-12-03): before writing, grep the earlier chapters
+    for the chapter's terms, numbers and settings. What an earlier chapter already named, showed or
+    had the reader do is brought back as a memory ("Remember the screen plan from chapter 3's
+    error?"), not defined again as new; the new chapter adds what was deferred to it.
   - **No "X: short phrase" sentences** (owner, 2026-12-03: an AI-ism). Not "The work fits: a new
     picture every frame", but "The work fits in one frame, so the screen gets a new picture 59.83
     times a second." Join with "so", "because", "and", or make two sentences. A colon only

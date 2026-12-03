@@ -1,0 +1,7 @@
+// The backgrounds example's input actions (core/input/input.h).
+{
+  "scroll_left": ["Left"],
+  "scroll_right": ["Right"],
+  "zoom_in": ["Up"],
+  "zoom_out": ["Down"]
+}

@@ -186,3 +186,13 @@ body[data-theme="dark"] .dsw {
 .dsw-yes::before { content: "✓ "; color: var(--dsw-good); font-weight: 700; }
 .dsw-no::before { content: "✕ "; color: var(--dsw-bad); font-weight: 700; }
 .dsw-noscript { color: var(--dsw-muted); font-style: italic; }
+
+/* bg-memory, tile-map, bg-scroll (chapter 4). */
+.dsw-bgm-pickers { display: grid; gap: 0.35rem; }
+.dsw-bgs-sliders { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; }
+.dsw-bgs-views { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); align-items: start; }
+.dsw-bgs-views figure { margin: 0; }
+.dsw-bgs-views figcaption { margin-top: 0.3rem; }
+.dsw canvas.dsw-bgs-map { width: 100%; max-width: 20rem; height: auto; border: 1px solid var(--dsw-line); }
+.dsw-bgs-regs { font-variant-numeric: tabular-nums; }
+
