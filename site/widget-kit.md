@@ -38,6 +38,16 @@ widget follows the reader's light or dark choice; canvases read them with `dsw.c
 through `dsw.onTheme`. Text keeps the text colour; a coloured mark beside it says which thing it
 is, and a limit passed says so in words as well as in red.
 
+## A box that doesn't change height
+
+A widget's box must keep its height while the reader plays with it, so the page below never
+jumps. The kit does most of this. It never lets a box get shorter (it keeps the tallest height
+the box has had at the current width, and measures again when the width changes). `kit.css` also
+gives every element marked `aria-live` room for three lines. So give text that changes
+(captions, messages, results) an `aria-live` attribute, `"polite"` for text a screen reader
+should announce and `"off"` for text that changes every frame. Things that appear and disappear
+belong in space that's already reserved: hide them with `visibility`, not `display`.
+
 ## The parts
 
 <div data-widget="kit-demo">This demonstration needs JavaScript.</div>

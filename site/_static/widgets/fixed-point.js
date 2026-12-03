@@ -21,7 +21,7 @@
       { value: "12", label: "fx12 (12 bits after the point)" }, { value: "8", label: "fx8 (8 bits)" }],
       onChange: v => { bits = Number(v); update(); } });
     const facts = h("div", { class: "dsw-card dsw-fx-facts" });
-    const sum = h("p", { class: "dsw-small" });
+    const sum = h("p", { class: "dsw-small", "aria-live": "polite" });
     const repeat = dsw.slider({ label: "Add it up", min: 2, max: 1000, value: times,
       format: v => v + " times", onInput: v => { times = v; update(); } });
 

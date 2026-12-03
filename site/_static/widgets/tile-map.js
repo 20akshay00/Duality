@@ -109,7 +109,7 @@
       holder.replaceChildren(canvas);
     }
     const tiles = dsw.counter({ label: "Distinct tiles", limit: POOL });
-    const memory = h("p", { class: "dsw-small" });
+    const memory = h("p", { class: "dsw-small", "aria-live": "polite" });
     const caption = h("p", { class: "dsw-te-caption", "aria-live": "polite" });
 
     function rebuild() {

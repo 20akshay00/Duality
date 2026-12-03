@@ -1,0 +1,9 @@
+// The sprite comb's input actions (core/input/input.h).
+{
+  "more_16": ["Up"],
+  "fewer_16": ["Down"],
+  "more_1": ["Right"],
+  "fewer_1": ["Left"],
+  "next_width": ["A"],
+  "mirror": ["B"]
+}

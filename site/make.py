@@ -99,12 +99,15 @@ def main():
     if code or args.command == "reference":
         return code
     html = OUT / "html"
+    # -a: write every page each time. The sidebar is baked into each page's HTML, so a page Sphinx
+    # didn't rewrite would keep an old sidebar without the chapters added since. Sources are still
+    # read only when they change, so this costs little.
     if args.command == "build":
-        return run([sys.executable, "-m", "sphinx", "-b", "html", "-q", "--keep-going", SITE, html])
+        return run([sys.executable, "-m", "sphinx", "-b", "html", "-a", "-q", "--keep-going", SITE, html])
     # serve: rebuilds on a change to the site's pages or to the engine's headers (the
     # reference is remade first; its own files are ignored so writing them doesn't loop).
     pre = f'"{sys.executable}" "{__file__}" reference' + (f' --registry "{args.registry}"' if args.registry else "")
-    return run([sys.executable, "-m", "sphinx_autobuild", SITE, html, "-q", "--port", args.port,
+    return run([sys.executable, "-m", "sphinx_autobuild", SITE, html, "-a", "-q", "--port", args.port,
                 "--watch", REPO / "duality", "--ignore", SITE / "reference", "--ignore", VENV,
                 "--pre-build", pre])
 

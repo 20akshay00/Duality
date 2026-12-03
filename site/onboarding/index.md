@@ -17,7 +17,8 @@ real thing (or in an emulator). You don't need to know anything about graphics h
    costs 2D.
 4. [Backgrounds and tile maps](backgrounds.md): why DS pictures are built from 8x8 tiles, the
    four layers each screen has, and why scrolling costs nothing.
-5. Sprites
+5. [Sprites](sprites.md): the table of 128, the 32 rotation settings, the twelve shapes, and why
+   too many sprites on one line go missing.
 6. Colour and palettes
 7. Layering, transparency and windows
 8. 3D
@@ -36,6 +37,7 @@ machine
 screens
 vram
 backgrounds
+sprites
 numbers
 glossary
 ```

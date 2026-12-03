@@ -33,6 +33,10 @@ bank
 bitmap
   A picture stored as one value per pixel (a palette index or a colour), instead of as tiles.
 
+bitmap sprite
+  A sprite whose image is colours (15 bits each, plus a bit for transparency) instead of palette
+  numbers. It can be see-through at its own level; it takes 2 bytes a pixel.
+
 bpp
   Bits per pixel. 4bpp: 16 colours a pixel can choose from; 8bpp: 256.
 
@@ -69,6 +73,11 @@ display mode
   A 2D engine's setting, 0 to 6, that decides which kind each of its four background layers is
   (text, affine, extended). duality uses mode 5 on both engines.
 
+double size
+  An affine sprite drawn in a box twice as wide and tall as its image, so its corners aren't cut off
+  when it turns. duality turns it on for every turned or scaled sprite. The engine spends drawing
+  time on the whole box, so the sprite costs more of each line's time.
+
 DTCM
   Data tightly coupled memory: 16 KB of ARM9 memory that is always as fast as the cache. duality keeps
   the stack there. See {term}`TCM`.
@@ -85,6 +94,10 @@ extended layer
 fixed point
   Numbers with fractions stored as whole numbers: duality's `fx12` keeps 12 bits after the binary
   point, so it counts in steps of 1/4096. Used because the DS has no {term}`FPU`.
+
+fragmentation
+  Free memory broken into gaps between things still in use, so that a large piece may not fit
+  although enough memory is free in total.
 
 FPU
   Floating-point unit: the hardware that does arithmetic on `float` and `double`. The DS has none, so

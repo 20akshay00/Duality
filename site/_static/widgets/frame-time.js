@@ -67,8 +67,8 @@
     const LEFT = 64, TOP = 24, ROW = 30, GAP = 16, BOTTOM = 6;
     const HEIGHT = TOP + ROW + GAP + ROW + BOTTOM;
 
-    const nowText = h("p", { class: "dsw-small dsw-ft-now" });
-    const result = h("p", { class: "dsw-ft-result" });
+    const nowText = h("p", { class: "dsw-small dsw-ft-now", "aria-live": "off" });
+    const result = h("p", { class: "dsw-ft-result", "aria-live": "polite" });
 
     const c = name => dsw.colour(host, name);
     const pictureColour = p => c(p % 2 ? "--dsw-series-1" : "--dsw-series-7");

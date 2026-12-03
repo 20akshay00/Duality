@@ -25,7 +25,8 @@ never heard of VRAM banks or OAM.
 | O-2 two screens, two 2D engines | done 2026-12-03 (approved): `site/onboarding/screens.md` (linked from the course index); widget `two-engines.js` (the engines' layers and sprites wired to the screens; toggles swap the screens and put a sprite on both; styles in `kit.css`); example `examples/course/02-screens` (two Single scenes, 3D on the main engine, a Swap button; DS and PC build without warnings, PC host runs; not yet seen on screen); no new glossary terms |
 | O-3 VRAM | done 2026-12-03 (approved): `site/onboarding/vram.md` (linked from the course index), built on W-1's `vram-banks.js` (its texts freed of "X: phrase" wording); quotes the converter's real error for an Image layer under the "3D" recipe; no new glossary terms; example `examples/course/03-vram` (four top Single scenes, one per built-in recipe, Left/Right; a bottom report from `screen_plan::vram()` in debug text, since "3DAllVram" leaves the sub engine 32 KB and Labels need 48; DS and PC build without warnings; not yet run) |
 | O-4 backgrounds and tile maps | done 2026-12-03 (awaiting approval): `site/onboarding/backgrounds.md` (linked from the course index); widgets `tile-map.js` (a picture cut into tiles, repeats and mirrors merged, speckles, click a cell to light its tile's uses, count against 1023), `bg-scroll.js` (a layer moved, turned and scaled, drawn from the six registers' integers, which it shows), `bg-memory.js` (the screen plan's layout, the same rules as `layoutVram`, with the memory size as a choice; replaces screen-plan.html's copy, which lacked the size); styles in `kit.css`; glossary + display mode, extended layer, register, text layer, tile pool; numbers + rotation registers, map entry; example `examples/course/04-backgrounds` (Tiled map scrolling over a sky on top, a turning dial over a 768-tile painting below, tile counts read from the art; art from its `make_art.py`; DS and PC build without warnings, PC host ran 4 s under SDL's dummy driver without a panic; not yet seen on screen). The outline's "import settings of a background image" has nothing to cover (no background-only settings exist); the pool is 1023 for pictures (tile 0 blank) |
-| O-5 .. O-11 chapters | not started |
+| O-5 sprites | done 2026-12-03 (approved; **the per-line count is still to be measured on a DSi**, the chapter says "measurement pending" and the README has a table to fill in): `site/onboarding/sprites.md` (linked from the course index); widgets `rotation-settings.js` (a turret firing in 8, 16, 32 directions or any angle; bullets share settings, past 32 the oldest are drawn upright; replaced a 128-entry counter that added nothing to the text), `sprite-memory.js` (from ds-video.html section 3: images copied once per screen, first fit, the 16 KB fragmentation case with the engine's real panic text), `line-budget.js` (a game screen drawn line by line in table order until each line's time runs out, with a per-line graph; spinning enemies make the boss lose strips; GBA figures from GBATEK until measured, `data-budget` takes the DS figure). Owner's rule after the first draft: a widget must show a consequence the text can't (a picture going wrong), not a counter filling; `sprite-sizes.js` and a 128-entry table widget were dropped for that; styles in `kit.css`; glossary + bitmap sprite, double size, fragmentation; numbers: the GBA's line budget added to the per-line row; example `examples/course/05-sprites` (a comb of up to 144 sprites on the same lines, sprite i's 2-pixel bar at x = 2i, width 8-64 and mirrored as controls, the renderer's counts and the GBA's prediction on the bottom; textures procedural; DS and PC build without warnings, PC host ran 4 s under SDL's dummy driver without a panic; not yet seen on screen). Found on the way: duality draws a mirrored sprite (negative scale) through a rotation matrix with double size, never the OAM flip bits, so flips cost a matrix and 4x the line time |
+| O-6 .. O-11 chapters | not started |
 | H-1 hosting | later (repo is private; local preview until then) |
 | X-1 the engine in the browser (WebAssembly) | later, optional |
 
@@ -111,6 +112,12 @@ Made in O-0 (2026-12-03):
 - Two numbers are not documented anywhere and are measured on a DSi before their chapter is
   approved: sprites per line (O-5) and 3D work per line (O-8).
 - Example projects go in `examples/course/NN-name/`.
+
+Made in O-5 (2026-12-03):
+- A number still to be measured: the chapter says "(measurement pending)" where it goes, the widget
+  uses the nearest documented figure (for sprites per line, the Game Boy Advance's), says whose it
+  is, and takes the measured one through a `data-` option; the example's README has a table for
+  the measurement.
 
 Made in W-1 (2026-12-03):
 - A page embeds a widget as a plain HTML line in its Markdown, `<div data-widget="NAME" data-...>`
@@ -254,6 +261,14 @@ Output: `build/site/` (beside the other build output, not committed).
     next chapter.
   - Draw whatever has a layout or a sequence (the machine's parts, a frame in time), and make it
     clickable or draggable when that teaches something.
+  - **A widget earns its place by showing a consequence the text can't** (owner, 2026-12-03, on
+    O-5's first draft): a picture going wrong the way it would on the DS (bullets pointing the wrong
+    way, strips missing from a sprite, an image refused with memory free). A slider driving a
+    counter or a lookup the paragraph already states is not a widget; leave it as text.
+  - **A widget's box never changes height while the reader uses it** (owner, 2026-12-03): text that
+    rewraps must not move the page. `kit.js` (`holdHeight`) never lets a box shrink at a given
+    width, and `kit.css` reserves three lines for `aria-live` text; widgets mark changing text
+    `aria-live` and hide things with `visibility`, not `display` (site/widget-kit.md).
 - Plain; no analogies that take a paragraph. Numbers over adjectives ("128 sprites per
   screen", not "a limited number").
 - Every number comes with its source (a GBATEK section, or a measurement on hardware) in O-0's

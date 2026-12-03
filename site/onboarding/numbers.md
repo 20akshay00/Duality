@@ -87,7 +87,7 @@ Sizes: 1 KB = 1024 bytes, 1 MB = 1024 KB.
 | Sizes | 12: 8x8, 16x16, 32x32, 64x64; 16x8, 32x8, 32x16, 64x32; 8x16, 8x32, 16x32, 32x64 | [LCD OBJ - OAM Attributes](https://problemkaputt.de/gbatek.htm#lcdobjoamattributes) |
 | Sprite image memory | main up to 256 KB, sub up to 128 KB | [DS Video OBJs](https://problemkaputt.de/gbatek.htm#dsvideoobjs) |
 | Bitmap sprites | 15-bit colour per pixel, with a transparency bit | as above |
-| Sprites one line can draw | *not documented* for the DS (GBATEK's figure is the Game Boy Advance's); to be measured on a DSi | [LCD OBJ - Overview](https://problemkaputt.de/gbatek.htm#lcdobjoverview) |
+| Sprites one line can draw | *not documented* for the DS; to be measured on a DSi. The Game Boy Advance's, which GBATEK gives: 1210 cycles a line, a sprite costing its width, or 10 + 2 x its double-size width when affine | [LCD OBJ - Overview](https://problemkaputt.de/gbatek.htm#lcdobjoverview) |
 
 ## Colour and compositing
 

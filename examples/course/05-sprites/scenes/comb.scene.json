@@ -1,0 +1,19 @@
+{
+  // The comb (source/comb.h): up to 144 sprites on the same lines, sprite i showing a bar at
+  // x = 2i. The marks below it count sprites: bars reaching up to the "48" mark are 48 sprites.
+  "layout": "Single",
+  "screen": "Top",
+  "screenPlan": { "BG0": "Off", "BG1": "Labels", "BG2": "Off", "BG3": "Off" },
+  "nodes": [
+    { "name": "Comb", "type": "Comb" },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "Sprites on one line", "position": [128, 8], "align": "Center", "color": "#ffe070" } },
+    { "name": "Mark16", "type": "Label", "parent": ".", "props": { "text": "16", "position": [32, 120], "align": "Center" } },
+    { "name": "Mark32", "type": "Label", "parent": ".", "props": { "text": "32", "position": [64, 120], "align": "Center" } },
+    { "name": "Mark48", "type": "Label", "parent": ".", "props": { "text": "48", "position": [96, 120], "align": "Center" } },
+    { "name": "Mark64", "type": "Label", "parent": ".", "props": { "text": "64", "position": [128, 120], "align": "Center" } },
+    { "name": "Mark80", "type": "Label", "parent": ".", "props": { "text": "80", "position": [160, 120], "align": "Center" } },
+    { "name": "Mark96", "type": "Label", "parent": ".", "props": { "text": "96", "position": [192, 120], "align": "Center" } },
+    { "name": "Mark112", "type": "Label", "parent": ".", "props": { "text": "112", "position": [224, 120], "align": "Center" } }
+  ]
+}

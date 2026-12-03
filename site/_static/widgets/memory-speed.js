@@ -37,7 +37,7 @@
       { where: "main", order: "jumping", label: "Main RAM, jumping", swatch: "--dsw-series-2" },
     ];
     const chart = h("div", { class: "dsw-memspeed", role: "group", "aria-label": "Cycles for each place" });
-    const note = h("p", { class: "dsw-small" });
+    const note = h("p", { class: "dsw-small", "aria-live": "polite" });
 
     function update() {
       chart.textContent = "";

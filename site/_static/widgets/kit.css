@@ -74,6 +74,12 @@ body[data-theme="dark"] .dsw {
 .dsw-card h4 { margin: 0 0 0.4rem; font-size: 0.875rem; }
 .dsw pre { margin: 0.35rem 0 0; font-size: 0.78rem; white-space: pre-wrap; word-break: break-word; }
 
+/* Text that changes as the reader plays (captions, messages: anything aria-live) keeps room for
+   three lines, so a caption that wraps differently doesn't change the box's height. kit.js also
+   stops the box from shrinking (holdHeight). Widgets mark their changing text aria-live. */
+.dsw [aria-live] { min-height: calc(3 * 1.45em); }
+.dsw { box-sizing: border-box; }
+
 /* Controls: buttons, a row of choices, sliders, toggles. */
 .dsw-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; }
 .dsw button {
@@ -196,3 +202,5 @@ body[data-theme="dark"] .dsw {
 .dsw canvas.dsw-bgs-map { width: 100%; max-width: 20rem; height: auto; border: 1px solid var(--dsw-line); }
 .dsw-bgs-regs { font-variant-numeric: tabular-nums; }
 
+/* rotation-settings, sprite-memory, line-budget (chapter 5). */
+.dsw-sm-message { margin-top: 0.5rem; }

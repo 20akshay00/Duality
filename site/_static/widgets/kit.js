@@ -43,6 +43,28 @@
       el.textContent = "This demonstration failed to start: " + e.message;
       console.error(e);
     }
+    holdHeight(el);
+  }
+
+  // A widget's box never gets shorter while the reader uses it, so text that changes and wraps to
+  // fewer lines doesn't make the page below jump. The box keeps the tallest height it has had at
+  // the current width; when the width changes (window resized, sidebar toggled) it measures again.
+  // kit.css also reserves room for changing text ([aria-live]), so the box rarely grows either.
+  function holdHeight(el) {
+    let width = 0, tallest = 0;
+    new ResizeObserver(() => {
+      const w = el.clientWidth;
+      if (w !== width) { // a new width: wrapping changed, so forget the old height
+        width = w;
+        el.style.minHeight = "";
+        tallest = 0;
+      }
+      const height = el.getBoundingClientRect().height;
+      if (height > tallest) {
+        tallest = height;
+        el.style.minHeight = height + "px";
+      }
+    }).observe(el);
   }
 
   function mountAll() {
