@@ -1,0 +1,20 @@
+{
+  // The machine: one screen. The labels are filled in by the Machine node (source/machine.h).
+  "layout": "Single",
+  "screen": "Top",
+  "nodes": [
+    { "name": "Machine", "type": "Machine",
+      "props": { "ball": "Ball", "console": "Console", "work": "Work", "cycles": "Cycles", "repeated": "Repeated" } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "THE MACHINE", "position": [128, 8], "align": "Center", "color": "#ffe070" } },
+    { "name": "Console", "type": "Label", "parent": ".",
+      "props": { "text": "", "position": [128, 40], "align": "Center", "color": "#a0c8ff" } },
+    { "name": "Work", "type": "Label", "parent": ".", "props": { "text": "", "position": [128, 72], "align": "Center" } },
+    { "name": "Cycles", "type": "Label", "parent": ".", "props": { "text": "", "position": [128, 92], "align": "Center" } },
+    { "name": "Repeated", "type": "Label", "parent": ".", "props": { "text": "", "position": [128, 112], "align": "Center" } },
+    { "name": "Ball", "type": "Sprite2D", "parent": ".", "props": { "texture": "ball", "position": [0, 144] } },
+    { "name": "Help", "type": "Label", "parent": ".",
+      "props": { "text": "Up: more work   Down: less", "position": [128, 172], "align": "Center", "font": "ark10",
+                 "color": "#a0c8ff" } }
+  ]
+}

@@ -1,0 +1,5 @@
+// The machine's input actions (core/input/input.h).
+{
+  "more_work": ["Up"],
+  "less_work": ["Down"]
+}

@@ -44,6 +44,14 @@ cache
   A small fast memory in the ARM9 that keeps copies of recently used main RAM. Reading data that is in
   the cache costs one cycle; reading data that isn't costs dozens.
 
+clock
+  The signal that steps a processor or a bus: 67 MHz means 67 million {term}`cycles <cycle>` a
+  second.
+
+cycle
+  One step of a {term}`clock`. A simple ARM9 instruction takes one ARM9 cycle; the course gives
+  times in ARM9 cycles unless it says otherwise.
+
 DMA
   Direct memory access: a hardware unit that copies memory without the processor, either at once or
   timed to the display (each H-blank, each V-blank). Short for direct memory access.
@@ -53,8 +61,9 @@ display capture
   other screen.
 
 DSi mode
-  A DSi running a program as a DSi program: four times the RAM and twice the ARM9's speed. The same
-  program on a DS, or a DS program on a DSi, runs in DS mode.
+  A DSi running a program as a DSi program: four times the RAM and twice the ARM9's speed. A program
+  built for both (duality's default) runs in DSi mode on a DSi and in DS mode on a DS; a program
+  built for the DS alone runs in DS mode everywhere.
 
 DTCM
   Data tightly coupled memory: 16 KB of ARM9 memory that is always as fast as the cache. duality keeps
@@ -82,6 +91,10 @@ GBATEK
 H-blank
   Horizontal blank: the pause after each line is drawn, before the next. Registers changed here take
   effect on the next line.
+
+IPC FIFO
+  The queue through which the ARM9 and the ARM7 send each other short messages. IPC: interprocess
+  communication; FIFO: first in, first out.
 
 ITCM
   Instruction tightly coupled memory: 32 KB of ARM9 memory for code that must run fast. See

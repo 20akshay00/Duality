@@ -1,16 +1,35 @@
 # The DS for game developers
 
-A course on the Nintendo DS hardware for developers who know an engine like Godot but not the DS:
-what each part of the machine does, its limits, what duality chooses for you by default, and the
-setting to change when the default isn't enough. Each chapter has interactive demonstrations and a
-small example project.
+If you've made a game in Godot, you already know most of what making a DS game takes: scenes,
+nodes, scripts, signals. duality works the same way on purpose. What you probably haven't met is
+the machine underneath, a handheld from 2004 with two screens, 4 MB of memory and a 67 MHz
+processor, and that's where the surprises are.
 
-The chapters are written in pieces O-1 to O-11 of the docs plan. Every number they use is on
-[Numbers and sources](numbers.md), and every hardware term is in the [Glossary](glossary.md).
+None of it is hard once you've seen it. Each chapter takes one part of the DS, shows you how it
+works with things you can poke at right on the page, and ends with a small project to run on the
+real thing (or in an emulator). You don't need to know anything about graphics hardware to start.
+
+1. [The machine at a glance](machine.md): the two processors, memory, and how much time you get
+   for a frame.
+2. Two screens, two 2D engines
+3. VRAM
+4. Backgrounds and tile maps
+5. Sprites
+6. Colour and palettes
+7. Layering, transparency and windows
+8. 3D
+9. Sound
+10. Time and memory
+11. Input and saves
+
+Chapters without a link aren't written yet. If you meet a word you don't know, it's in the
+[glossary](glossary.md); every number the course uses, and where it comes from, is on
+[Numbers and sources](numbers.md).
 
 ```{toctree}
 :hidden:
 
+machine
 numbers
 glossary
 ```

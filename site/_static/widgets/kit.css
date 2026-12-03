@@ -123,6 +123,52 @@ body[data-theme="dark"] .dsw {
 /* A pixel canvas: DS pixels drawn at a whole-number scale, never smoothed. */
 .dsw-pixels { display: block; image-rendering: pixelated; image-rendering: crisp-edges; border: 1px solid var(--dsw-line); background: #000; }
 
+/* Canvases a widget sizes itself (frame-time, fixed-point). */
+.dsw canvas:not(.dsw-pixels) { display: block; max-width: 100%; }
+
+/* ds-schematic: an SVG of boxes; each part a button, its outline in its colour. */
+.dsw-sch { margin-top: 0.75rem; }
+.dsw-sch svg { display: block; width: 100%; height: auto; font-family: inherit; }
+.dsw-sch .wire { fill: none; stroke: var(--dsw-muted); stroke-width: 1.5; }
+.dsw-sch .group { fill: none; stroke: var(--dsw-line); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.dsw-sch .note { fill: var(--dsw-muted); font-size: 12px; }
+.dsw-sch .part { cursor: pointer; outline: none; }
+.dsw-sch .part rect { fill: var(--dsw-surface); stroke: var(--swatch); stroke-width: 1.5; }
+.dsw-sch .part.main > rect { fill: color-mix(in srgb, var(--swatch) 10%, var(--dsw-surface)); }
+.dsw-sch .part:hover rect, .dsw-sch .part:focus-visible rect { stroke-width: 2.5; }
+.dsw-sch .part.selected rect { stroke-width: 3; fill: color-mix(in srgb, var(--swatch) 22%, var(--dsw-surface)); }
+.dsw-sch .title { fill: var(--dsw-ink); font-size: 14px; font-weight: 600; }
+.dsw-sch .part.main .title { font-size: 17px; }
+.dsw-sch .sub { fill: var(--dsw-muted); font-size: 11.5px; }
+.dsw-sch-info { margin-top: 0.6rem; min-height: 5.5rem; }
+.dsw-sch-info p { margin: 0; }
+
+/* frame-time: controls, then a small screen beside the timeline (stacked when narrow). */
+.dsw-ft-controls { display: grid; gap: 0.5rem; margin-bottom: 0.6rem; }
+.dsw-ft-controls .dsw-slider input { width: 16rem; }
+.dsw-ft-body { display: flex; flex-wrap: wrap; gap: 1rem 1.25rem; align-items: flex-start; margin-top: 0.9rem; }
+.dsw-ft-screenbox { flex: 0 0 auto; width: 128px; }
+.dsw-ft-screen { border-radius: 3px; border: 1px solid var(--dsw-line); }
+.dsw-ft-now { margin: 0.35rem 0 0; line-height: 1.3; height: 2.6em; overflow: hidden; } /* two lines, always */
+.dsw-ft-timebox { flex: 1 1 0; min-width: 18rem; }
+.dsw-ft-result { margin: 0.75rem 0 0; }
+.dsw-ft-result.over { color: var(--dsw-bad); }
+
+/* memory-speed: one bar per place, on a log scale. */
+.dsw-memspeed { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 0.75rem; margin-top: 0.75rem; align-items: center; }
+.dsw-memspeed-row { display: contents; }
+.dsw-memspeed-label { white-space: nowrap; }
+.dsw-memspeed-label i { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 2px; margin-right: 0.35rem; vertical-align: -0.1rem; background: var(--swatch); }
+.dsw-memspeed-track { position: relative; height: 1.1rem; background: var(--dsw-empty); border-radius: 3px; overflow: hidden; }
+.dsw-memspeed-bar { position: absolute; inset: 0 auto 0 0; background: var(--swatch); border-radius: 3px; transition: width 0.15s; }
+.dsw-memspeed-value { grid-column: 2; margin-top: -0.2rem; font-variant-numeric: tabular-nums; color: var(--dsw-muted); font-size: 0.8rem; }
+.dsw-memspeed-scale { display: flex; justify-content: space-between; color: var(--dsw-muted); }
+
+/* fixed-point. */
+.dsw-fx-input { font: inherit; font-variant-numeric: tabular-nums; padding: 0.2rem 0.4rem; border: 1px solid var(--dsw-line); border-radius: 5px; background: var(--dsw-surface); color: var(--dsw-ink); }
+.dsw-fx-facts { display: grid; gap: 0.2rem; margin-top: 0.5rem; }
+.dsw-fx-name { display: inline-block; min-width: 8.5rem; color: var(--dsw-muted); }
+
 /* Messages. */
 .dsw-refused { margin-top: 0.5rem; padding: 0.4rem 0.6rem; border-left: 3px solid var(--dsw-bad); background: var(--dsw-surface); border-radius: 0 4px 4px 0; }
 .dsw-refused::before { content: "✕ Refused: "; font-weight: 600; color: var(--dsw-bad); }

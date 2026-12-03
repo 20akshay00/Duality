@@ -1,0 +1,175 @@
+# The machine at a glance
+
+When you press Play in Godot, your game runs on a computer that, for most purposes, is infinitely
+fast. You multiply by `delta`, use floats for everything, create objects whenever you like, and the
+frame is finished long before the screen asks for it.
+
+The DS isn't like that. Its main processor ticks 67 million times a second where a laptop's ticks
+a few billion, the whole machine has 4 MB of memory, and it can't do arithmetic on `float` at all.
+Thousands of games fit inside those limits, and yours will too, but it's much easier when you
+know where the walls are before you walk into them.
+
+So let's look inside. Here's everything a game has to deal with, roughly where it sits:
+
+<div data-widget="ds-schematic">This demonstration needs JavaScript.</div>
+
+Click around if you like. We'll go through it piece by piece, starting with the fact that there
+are two processors, and only one of them is yours.
+
+## Two processors
+
+Your game runs on the {term}`ARM9`, at 67 MHz. Next to it sits a smaller, slower one, the
+{term}`ARM7`, at 33 MHz, and it does the chores: it plays the sound, reads the touch screen, the X
+and Y buttons and the lid, listens to the microphone and talks to Wi-Fi. That hardware is wired
+only to the ARM7, so when your game plays a sound, the ARM9 doesn't play it. It drops a short
+message into a queue between the two, the {term}`IPC FIFO`, and the ARM7 picks it up.
+
+You'll never write code for the ARM7. duality runs a ready-made program there (from BlocksDS, the
+toolkit duality is built on), and the engine's sound and input functions send it messages for you.
+From here on, "the processor" means the ARM9.
+
+A word on units before we go on. 67 MHz means the ARM9's {term}`clock` ticks 67 million times a
+second. Each tick is a {term}`cycle`, and a simple instruction, like adding two numbers, takes one.
+Cycles are the money of this course: everything your game does costs some, and you get a fixed
+amount of them for every picture you put on the screen. How many? For that we need to look at how
+the screen is drawn.
+
+## Sixty pictures a second
+
+The screen isn't drawn all at once. The hardware paints it one line at a time, top to bottom: 192
+lines, the {term}`scanlines <scanline>`. Then it pauses for a while, as long as it would take to
+draw another 71 lines, before starting again at the top. That pause is the {term}`V-blank`. It's
+the moment to change what's on screen, because nothing is being drawn and a change can't show up
+halfway down the picture.
+
+192 lines plus 71 of pause makes 263, and the whole thing repeats 59.83 times a second. One round
+is a {term}`frame`. Divide the ARM9's clock by the frame rate and you get the number this course
+keeps coming back to:
+
+**1,120,380 cycles per frame.**
+
+That's your budget. Reading the buttons, every node's `process()`, physics, animation, getting the
+next picture ready: all of it has to fit in there, 60 times a second.
+
+duality starts a frame's work the moment the V-blank begins, and hands the finished picture to the
+hardware at the next V-blank. So what happens when the work isn't done in time? Drag the work past
+the end of the frame and watch:
+
+<div data-widget="frame-time">This demonstration needs JavaScript.</div>
+
+The new picture isn't ready, so the screen simply shows the old one again. Nothing tears and
+nothing crashes; the game runs at half speed, or a third. It slows down instead of skipping ahead.
+
+That's also why duality has no `delta`. In Godot, `delta` keeps motion steady when frames take
+different amounts of time, because on a PC they do. On the DS every frame is the same length, so
+speeds are just pixels per frame. A game that doesn't fit its frame shows up as slow motion right
+away, and the fix is to do less work, not to stretch time.
+
+## Where the cycles go
+
+A million cycles sounds like plenty, and for a lot of game logic it is. The catch is that a cycle
+only buys you an instruction when the data it needs is close at hand, and on the DS, most memory
+isn't.
+
+The big memory, where your code, your nodes and all your game's data live, is the
+{term}`main RAM`: 4 MB of it. It sits outside the processor, and fetching from it is slow. So the
+ARM9 keeps two small, fast memories right next to itself:
+
+- the {term}`caches <cache>`, 8 KB for code and 4 KB for data, which hold copies of whatever was
+  read from main RAM recently;
+- the {term}`TCM`, 32 KB for code and 16 KB for data, which isn't a copy of anything: it's just
+  memory that's always fast.
+
+Reading from either takes one cycle. Reading from main RAM when the value isn't in the cache, a
+*cache miss*, takes 46. And when that happens, the cache doesn't fetch just the one value. It
+fetches the whole 32 bytes around it, a cache line, so the next seven values are already there and
+cost one cycle each.
+
+Which means it matters a lot *how* you read memory. Go through an array in order and you pay for a
+miss once every eight values. Jump around, say by following pointers from one object to another,
+and nearly every read is a miss. Try it:
+
+<div data-widget="memory-speed">This demonstration needs JavaScript.</div>
+
+(These are counted from the published timings rather than measured, and they leave out the loop's
+own instructions. The real cache is a little cleverer about what it keeps, but not by much.)
+
+GBATEK, the reference that DS programmers and emulator authors work from, puts it bluntly: running
+from main RAM with cache misses, the 67 MHz ARM9 manages "barely about 8..16 MHz". duality takes
+that seriously in the few places that run hundreds of times a frame, like the code that runs once
+for every line of the screen: it lives in the fast code memory, where it never waits. Your game
+code runs from main RAM through the cache, and for game logic that's fine. Just remember that a
+loop over a thousand scattered objects is a very different thing from a loop over a thousand
+numbers in a row.
+
+There's one more thing about main RAM: there's only 4 MB of it, and nothing to fall back on. So
+duality never asks for memory one object at a time while the game is running. When a scene loads,
+its nodes are laid out one after another in a fixed block, the scene memory, and when the scene
+ends, the whole block is wiped in one go. Nothing gets freed piece by piece, so memory can't
+fragment, and how much a scene uses is an exact number. If a block fills up, the game stops with a
+message saying which one, instead of failing somewhere strange ten minutes later.
+
+## No floats
+
+Here's the one that surprises people. Neither processor has a {term}`floating-point unit <FPU>`,
+the hardware that does arithmetic on `float` and `double`. You *can* still write `float` in C++:
+the compiler turns each operation into a call to library code that does it with many integer
+instructions for every one. Use floats freely and your frame is gone.
+
+DS games use {term}`fixed point` instead. The idea is simple: store a number with a fraction as a
+whole number, scaled up. duality's {doc}`fx12 <../reference/fx12>` scales by 4096, so 1.0 is stored
+as 4096, 0.5 as 2048, and the smallest step is 1/4096, about 0.00024. Adding two fx12 numbers is
+an ordinary integer addition, one cycle. Multiplying is an integer multiplication and a shift.
+
+The price is that most decimals can't be stored exactly. Type a few in:
+
+<div data-widget="fixed-point">This demonstration needs JavaScript.</div>
+
+0.1 becomes 410/4096, a tiny bit too big. For a position that's invisible; add it to itself a
+thousand times and it starts to show. In practice you rarely notice, and you get something floats
+don't give you: the same inputs produce exactly the same results, on the DS and on your PC.
+
+duality's maths is all fx12: positions, speeds, scales, angles. When you write a decimal in your
+code, `fx12 speed = 1.5;`, it's converted while compiling, so it costs nothing at run time. A
+`double` calculated while the game runs won't compile at all, so a slow float can't sneak in by
+accident.
+
+Division needs one more trick: the ARM9 has no divide instruction either. The DS adds a small
+hardware divider next to it (36 cycles for a 32-bit division) and a square-root unit (26 cycles),
+and duality's maths uses both.
+
+## DS or DSi
+
+The DSi, the later model, has more of everything that matters here. When a program runs in
+{term}`DSi mode`, the ARM9 runs at 134 MHz, twice as fast, so the budget doubles to 2,240,760
+cycles a frame, and there's 16 MB of main RAM instead of 4. Everything else in this course (the
+screens, the video memory, the sprites, 3D, sound) is the same on both. A 3DS runs DS and DSi
+games the way a DSi does.
+
+By default, duality builds a game for the DS, and it runs on all three. On a DSi it runs in DSi
+mode, and duality turns the clock up to 134 MHz there. But a game built for the DS still has to
+fit a DS: its frame, and its 4 MB (the build refuses a program over 3.5 MB). The DSi's speed is
+headroom, not something to count on.
+
+If your game genuinely needs more, set **Console** to **DSi** in the editor's Project settings
+(`"console": "DSi"` in `project.json`). The game then gets up to 15.5 MB and always runs at 134
+MHz, but it only starts on a DSi or a 3DS. On an original DS it stops at once with "This game needs
+a Nintendo DSi (or a 3DS)." That's a real trade: you give up everyone with an original DS. Most
+games don't need to make it.
+
+Whichever you choose, time your game on the console it's meant for. The PC host runs the same game
+thousands of times faster, so it can't tell you whether a frame fits; melonDS in DS mode, or a
+real DS, can. When frames repeat on the DS, duality writes a line to the log once a second saying
+which parts of the frame took the time.
+
+## Try it
+
+Open `examples/course/01-machine` in the editor and run it in melonDS. It shows how many of the
+1,120,380 cycles the last frame used, and a ball that moves 2 pixels every frame. Press Up to add
+work, ten thousand fx12 multiplications at a time, and watch the cycles climb. When they pass the
+budget, frames start repeating and the ball slows down, exactly as in the timeline above. Count
+how many presses fit, then switch melonDS to DSi mode and count again.
+
+Every number in this chapter, with where it comes from, is on [Numbers and sources](numbers.md).
+
+Next, the two screens, and the two engines that draw them.
