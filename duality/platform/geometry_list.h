@@ -12,9 +12,18 @@
 // MatrixPush, MatrixIdentity), the list adds one zero word after it, which the hardware
 // takes as that parameter (were it read as a command word instead, it would be four NOPs).
 //
-// Memory: the words are the caller's (the stage's buffer, DL_GEOMETRY_WORDS; a test's array).
-// A full list panics with the counts. clear() starts the next frame's; finish() ends one with
-// SWAP_BUFFERS, after which nothing more may be added.
+// Calls (3D-9b): a mesh's commands are not copied in. callPacked() records a reference (where
+// in the list, which words) and the list goes out as segments in order: its own words up to the
+// first call, the called words, its own words up to the next call, ... (segment()). The DS sends
+// each segment by its own DMA from where it is; the PC's geometry engine runs them in order. The
+// called words must stay put until the frame is sent (ROM data does), and on the DS lie in main
+// RAM (not DTCM: the DS send panics otherwise), flushed from the cache (DC_FlushRange) if the
+// CPU wrote them at run time. Built-in and converted meshes are ROM data, never written.
+//
+// Memory: the words and the call table are the caller's (the stage's buffers, DL_GEOMETRY_WORDS
+// and DL_GEOMETRY_CALLS; a test's arrays). A full list or table panics with the counts.
+// clear() starts the next frame's; finish() ends one with SWAP_BUFFERS, after which nothing more
+// may be added.
 //
 // The counters (polygons, vertices) are as submitted: before the hardware culls back faces
 // and clips to the view, so an upper bound on the 2048 polygons and 6144 vertices a frame may
@@ -35,10 +44,29 @@
 constexpr int GX_MAX_POLYGONS = 2048; // a frame's polygon RAM
 constexpr int GX_MAX_VERTICES = 6144; // a frame's vertex RAM
 
+// A block of commands the list sends from where it is (callPacked).
+struct GeometryCall
+{
+    int ownWordsBefore;     // the list's own words sent before it
+    const uint32_t *words;  // a closed block (packed_command_writer.h)
+    int wordCount;
+};
+
+// What one DMA sends: a run of the list's own words, or a called block. May be empty.
+struct GeometrySegment
+{
+    const uint32_t *words;
+    int wordCount;
+};
+
 class GeometryList
 {
 public:
-    GeometryList(uint32_t *words, int capacity) : words_(words), capacity_(capacity) {}
+    // `calls` may be null (callCapacity 0) for a list that only copies blocks in (appendPacked).
+    GeometryList(uint32_t *words, int capacity, GeometryCall *calls = nullptr, int callCapacity = 0)
+        : words_(words), capacity_(capacity), calls_(calls), callCapacity_(callCapacity)
+    {
+    }
     GeometryList(const GeometryList &) = delete;
     GeometryList &operator=(const GeometryList &) = delete;
 
@@ -100,14 +128,25 @@ public:
     // polygons and vertices it holds. It must be closed (its primitives ended, its last group's
     // dummy parameter included); none may be open here.
     void appendPacked(const uint32_t *words, int count, int polygons, int vertices);
+    // The same block sent from where it is, not copied (a call: see the top). Same rules; the
+    // words must outlive the frame's send. Panics when the call table is full.
+    void callPacked(const uint32_t *words, int count, int polygons, int vertices);
 
     // Ends the frame's list: SWAP_BUFFERS. Panics if a primitive is unclosed.
     void finish(const GxSwap &swap);
 
     // --- Reading ---
+    // The list's own words (without the called blocks: send it by segments).
     const uint32_t *words() const { return words_; }
     int wordCount() const { return count_; }
     int capacity() const { return capacity_; }
+    // What goes to the hardware, in order: 2 x callCount() + 1 segments (own words, a call, own
+    // words, ..., own words ending with SWAP_BUFFERS), some possibly empty.
+    int segmentCount() const { return 2 * callCount_ + 1; }
+    GeometrySegment segment(int index) const;
+    int callCount() const { return callCount_; }
+    int callCapacity() const { return callCapacity_; }
+    int wordsSent() const { return count_ + calledWords_; } // own and called
     bool empty() const { return count_ == 0; }
     bool finished() const { return finished_; }
     int polygons() const { return polygons_ + gxPolygons(primitive_, primitiveVertices_); }
@@ -120,8 +159,14 @@ private:
     void push(uint32_t word);
     void closePrimitive(); // counts it, checks it was complete
 
+    void closeGroupForBlock(); // before a block: the open group's dummy parameter
+
     uint32_t *words_;
     int capacity_;
+    GeometryCall *calls_;
+    int callCapacity_;
+    int callCount_ = 0;
+    int calledWords_ = 0;
     int count_ = 0;
     int header_ = -1;      // the open group's command word, or -1
     int slot_ = 4;         // commands in the open group (4: none open)

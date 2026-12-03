@@ -35,11 +35,14 @@ public:
         uint32_t slowestMicros = 0;                     // its stages added up
         int frames = 0;                                 // frames presented
         int dropped = 0;                                // VBlanks that showed an old picture
+        uint32_t geometrySendMicros = 0;                // the 3D list's send, on average (DS)
+        uint32_t slowestGeometrySendMicros = 0;         // and its longest
     };
 
-    // After each frame: the platform's VBlank count after present, the frame's stages (ticks)
-    // and the renderer's figures. True when a second has ended: lastSecond() is new.
-    bool frame(uint32_t vblanks, const FrameTimes &times, const RenderStats &render);
+    // After each frame: the platform's VBlank count after present, the frame's stages (ticks),
+    // the renderer's figures and the last 3D send (platform::geometrySendTicks). True when a
+    // second has ended: lastSecond() is new.
+    bool frame(uint32_t vblanks, const FrameTimes &times, const RenderStats &render, uint32_t geometrySendTicks = 0);
 
     uint32_t dropped() const { return dropped_; } // since the first frame
     const Second &lastSecond() const { return last_; }
@@ -57,6 +60,8 @@ private:
     uint32_t slowestTicks_ = 0;
     FrameTimes slowest_;
     uint32_t slowestLineMicros_ = 0;
+    uint64_t geometrySendTicks_ = 0;
+    uint32_t slowestGeometrySendTicks_ = 0;
     int frames_ = 0, droppedNow_ = 0;
     Second last_;
 };

@@ -12,6 +12,7 @@ void GeometryList::clear()
     inPrimitive_ = false;
     primitiveVertices_ = 0;
     polygons_ = vertices_ = commands_ = 0;
+    callCount_ = calledWords_ = 0;
 }
 
 void GeometryList::push(uint32_t word)
@@ -96,12 +97,43 @@ void GeometryList::vertex(const Vector3 &v)
     add(GxCommand::Vertex16, p);
 }
 
-void GeometryList::appendPacked(const uint32_t *words, int count, int polygons, int vertices)
+void GeometryList::closeGroupForBlock()
 {
     DL_ASSERT(!finished_, "3D command list: a mesh after finish() (SWAP_BUFFERS ends the frame's list)");
     DL_ASSERT(!inPrimitive_, "3D command list: a mesh added between Begin and End");
     if (!lastHasParameters_)
         push(0); // the open group ended on a command without parameters: its dummy parameter
+    slot_ = 4; // the next command starts a group of its own
+    lastHasParameters_ = true;
+}
+
+void GeometryList::callPacked(const uint32_t *words, int count, int polygons, int vertices)
+{
+    closeGroupForBlock();
+    DL_ASSERT(callCount_ < callCapacity_,
+              "3D command list: %d meshes drawn this frame, the call table's limit (%d polygons, %d vertices so far); "
+              "raise DL_GEOMETRY_CALLS in the game's Makefile",
+              callCapacity_, polygons_, vertices_);
+    calls_[callCount_++] = GeometryCall{count_, words, count};
+    calledWords_ += count;
+    polygons_ += polygons;
+    vertices_ += vertices;
+}
+
+GeometrySegment GeometryList::segment(int index) const
+{
+    DL_ASSERT(index >= 0 && index < segmentCount(), "GeometryList::segment(%d): there are %d", index, segmentCount());
+    const int call = index / 2;
+    if (index % 2 == 1)
+        return {calls_[call].words, calls_[call].wordCount};
+    const int from = call == 0 ? 0 : calls_[call - 1].ownWordsBefore;
+    const int to = call < callCount_ ? calls_[call].ownWordsBefore : count_;
+    return {words_ + from, to - from};
+}
+
+void GeometryList::appendPacked(const uint32_t *words, int count, int polygons, int vertices)
+{
+    closeGroupForBlock();
     DL_ASSERT(count_ + count <= capacity_,
               "3D command list full: %d words, a mesh of %d more (%d polygons, %d vertices so far); raise "
               "DL_GEOMETRY_WORDS in the game's Makefile",
@@ -109,8 +141,6 @@ void GeometryList::appendPacked(const uint32_t *words, int count, int polygons, 
     for (int i = 0; i < count; i++)
         words_[count_ + i] = words[i];
     count_ += count;
-    slot_ = 4; // the next command starts a group of its own
-    lastHasParameters_ = true;
     polygons_ += polygons;
     vertices_ += vertices;
 }

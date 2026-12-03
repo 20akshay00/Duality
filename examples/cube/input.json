@@ -8,5 +8,6 @@
   "back_faces": ["B"],
   "wireframe": ["X"],
   "pause_spin": ["Y"],
-  "next_scene": ["Start"]
+  "next_scene": ["Start"],
+  "frame_times": ["Select"]
 }

@@ -171,6 +171,15 @@ void GeometryEngine::run(const uint32_t *words, int count)
     }
 }
 
+void GeometryEngine::run(const GeometryList &list)
+{
+    for (int i = 0; i < list.segmentCount(); i++)
+    {
+        const GeometrySegment s = list.segment(i);
+        run(s.words, s.wordCount); // each segment is whole groups: run() keeps nothing between calls
+    }
+}
+
 void GeometryEngine::execute(GxCommand command, const uint32_t *p)
 {
     switch (command)

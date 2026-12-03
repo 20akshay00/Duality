@@ -295,6 +295,7 @@ int frameTimePercent() { return 0; }
 uint32_t vblankCount() { return host_platform::counters().vblanks; }
 uint32_t ticks() { return 0; }
 uint32_t ticksToMicros(uint32_t t) { return t; }
+uint32_t geometrySendTicks() { return 0; }
 void present(const DisplayState &) {}
 
 void readSettings(os::Settings &out) { out = host_platform::console().settings; }

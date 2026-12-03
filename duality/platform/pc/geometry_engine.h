@@ -42,6 +42,7 @@
 #pragma once
 
 #include "duality/core/math/gx_matrix.h"
+#include "duality/platform/geometry_list.h"
 #include "duality/platform/gx_command.h"
 #include "duality/platform/pc/polygon_clipper.h"
 #include "duality/platform/pc/polygon_list.h"
@@ -60,6 +61,9 @@ public:
     // Runs a packed list (GeometryList's words). A SWAP_BUFFERS in it ends the frame: its polygons
     // become polygons() and the RAM starts empty for the next.
     void run(const uint32_t *words, int count);
+    // A whole list as the DS sends it: its segments in order, the called meshes from where they are
+    // (geometry_list.h).
+    void run(const GeometryList &list);
     // One command with its gxParameterCount() parameter words (codes that aren't commands are
     // ignored, as the hardware does).
     void execute(GxCommand command, const uint32_t *parameters = nullptr);

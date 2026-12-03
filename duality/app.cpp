@@ -26,7 +26,7 @@ FrameWatch watch_;
 bool showTimes_ = false, shownTimes_ = false;
 
 // The overlay (showFrameTimes): rows 0.. of the debug layer.
-constexpr int OVERLAY_ROWS = FRAME_STAGE_COUNT + 4;
+constexpr int OVERLAY_ROWS = FRAME_STAGE_COUNT + 5;
 
 void drawFrameTimes(const FrameWatch::Second &s)
 {
@@ -37,6 +37,9 @@ void drawFrameTimes(const FrameWatch::Second &s)
     debug::printAt(row++, 0, " render: img %u spr %u      ", unsigned(s.imageMicros), unsigned(s.spriteMicros));
     debug::printAt(row++, 0, "         txt %u lin %u      ", unsigned(s.textMicros), unsigned(s.lineMicros));
     debug::printAt(row++, 0, "slowest %6u               ", unsigned(s.slowestMicros));
+    // The 3D list's send: the hardware's time while the CPU waits for VBlank (platform.h).
+    debug::printAt(row++, 0, "3d send %u max %u          ", unsigned(s.geometrySendMicros),
+                   unsigned(s.slowestGeometrySendMicros));
 }
 
 void clearFrameTimes()
@@ -116,7 +119,7 @@ void start()
         clock.lap(FrameStage::SceneChange);
         frameTimes_ = times;
         frames_++;
-        if (watch_.frame(vblanks, times, renderer_.stats()))
+        if (watch_.frame(vblanks, times, renderer_.stats(), platform::geometrySendTicks()))
         {
             char line[200];
             if (watch_.describe(line, sizeof line) > 0)

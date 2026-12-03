@@ -229,7 +229,7 @@ TEST(quads_written_back_to_front_with_their_own_ids_when_translucent)
     scene.list.finish(swap);
     CHECK(scene.list.polygons() == 2);
     static GeometryEngine engine;
-    engine.run(scene.list.words(), scene.list.wordCount());
+    engine.run(scene.list);
     const PolygonList &kept = engine.polygons();
     CHECK(kept.polygonCount == 2);
     CHECK((kept.polygons[0].attributes >> 24) != (kept.polygons[1].attributes >> 24));
@@ -251,7 +251,7 @@ TEST(a_tinted_sprite_drawn_as_a_quad_shows_its_texels_times_the_tint)
     scene.renderer.emitQuads(scene.list);
     scene.list.finish(GxSwap{});
     static GeometryEngine geometry;
-    geometry.run(scene.list.words(), scene.list.wordCount());
+    geometry.run(scene.list);
     // The texture memory as written (the test platform keeps the bytes).
     static std::vector<uint8_t> texels(512 * 1024);
     static std::vector<uint16_t> palettes(96 * 1024 / 2);
@@ -323,7 +323,7 @@ TEST(an_overbright_quad_adds_its_brightening)
     scene.renderer.emitQuads(scene.list);
     scene.list.finish(GxSwap{});
     static GeometryEngine geometry;
-    geometry.run(scene.list.words(), scene.list.wordCount());
+    geometry.run(scene.list);
     static std::vector<uint8_t> texels(512 * 1024);
     static std::vector<uint16_t> palettes(96 * 1024 / 2);
     for (const auto &[offset, value] : host_platform::counters().textureBytes)

@@ -1,8 +1,10 @@
 // The camera's pivot (scenes/cube.scene.json): the D-pad turns it, and the Camera3D, its child a
-// few metres back, swings round the shapes with it. Start: the next scene (nextScene).
+// few metres back, swings round the shapes with it. Start: the next scene (nextScene). Select:
+// the DS's own frame times on the bottom screen, the 3D list's send among them (app::showFrameTimes).
 
 #pragma once
 
+#include "duality/app.h"
 #include "duality/core/input/input.h"
 #include "duality/nodes/3d/node3d.h"
 #include "duality/nodes/tree/scene_tree.h"
@@ -26,6 +28,8 @@ public:
     {
         if (input::pressed("next_scene"))
             tree()->changeScene(nextScene);
+        if (input::pressed("frame_times"))
+            app::showFrameTimes(showingTimes = !showingTimes);
         const int yaw = (input::held("turn_left") ? turnSpeed : 0) - (input::held("turn_right") ? turnSpeed : 0);
         // Up raises the camera over the shapes: a negative pitch brings the back (+z, where the camera
         // is) up.
@@ -37,4 +41,7 @@ public:
         x = x > maxTilt ? maxTilt : x < -maxTilt ? -maxTilt : x;
         rotation.x = x & 0x7FFF;
     }
+
+private:
+    inline static bool showingTimes = false; // shared by the scenes' turntables
 };

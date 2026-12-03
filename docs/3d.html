@@ -466,14 +466,35 @@ the buttons to build a list and watch the words.</p>
 for it first (normally it finished long before). On the DSi the new DMA (NDMA) has four more channels; the 3D list could
 move there in DSi mode if channel 3 ever becomes a bottleneck.</p>
 
+<h3>Call lists: meshes sent from where they are</h3>
+<p>A mesh is already a packed list in the ROM data. Copying it into the frame's list every frame costs CPU time and room:
+a sphere is over 2000 words, and the list holds 8192. libnds's <code>glCallList</code> avoids the copy, and so do we. The
+frame's list holds only its <b>own</b> words (matrices, materials, sprites drawn as quads). For each mesh it records a
+<b>call</b> in a small table (<code>DL_GEOMETRY_CALLS</code>, 256 meshes a frame): how many of its own words come before the
+mesh, and where the mesh's words are. The list then goes out in <b>segments</b>, in order:</p>
+<pre>own words  |  sphere's words (ROM data)  |  own words  |  box's words  |  own words ... SWAP_BUFFERS</pre>
+<p>A mesh starts and ends on a whole group (section 4b's packing), so the hardware reads the segments as one list.
+On the DS, each segment is one geometry-FIFO DMA on channel 3. The DMA raises an interrupt when it ends, and the handler
+starts the next segment, so the CPU keeps sleeping in its VBlank wait. (The other choice was a CPU loop that starts each
+segment and only then waits for VBlank. It is simpler, but when the send runs past the start of VBlank, the CPU misses
+that VBlank and the 2D side loses a frame as well.) A copy into VRAM waits for the whole send, not just the current DMA.
+The rules for the called words: they must stay where they are until the frame is sent, lie in main RAM (DMA can't read
+DTCM, the stack), and be flushed from the data cache if the CPU wrote them. ROM data meets all three. The PC's geometry
+engine runs the same segments in order.</p>
+<p>The frame-time overlay (<code>app::showFrameTimes</code>; Select in the cube example) shows <b>3d send</b>: the time from
+the first segment's start to the last one's end, averaged over a second, with the longest. It is the 3D hardware's time,
+not the CPU's. The DMA only feeds the FIFO as fast as the geometry engine empties it, so this is roughly how long the
+geometry engine needs for the frame's commands.</p>
+
 <h3>Counters and safety</h3>
 <p>The list counts what it is given: <b>vertices</b>, and <b>polygons</b> from each <code>Begin</code>'s primitive type
 (triangles 3 vertices each, quads 4, strips 3 or 4 and then 1 or 2 per polygon). These are counted <em>as submitted</em>,
 before the hardware leaves out back faces and polygons off screen, so they are an upper bound on the 2048 polygons and 6144
 vertices a frame may hold; the monitor shows the counts <em>kept</em>, from the PC's geometry engine (section 5d). The PC host's resource monitor (F4)
-shows the kept counts, with the list's own size (<code>DL_GEOMETRY_WORDS</code>, 8192 words by default). A primitive left unclosed
+shows the kept counts, with the list's own size (<code>DL_GEOMETRY_WORDS</code>, 8192 words by default), the words sent
+with the called meshes, and the meshes called. A primitive left unclosed
 (five vertices of triangles) panics: GBATEK warns that swapping with one locks the 3D hardware until power-off. So does a
-vertex outside &plusmn;8 (4.12 can't hold it), a full list, and a command after the swap.</p>
+vertex outside &plusmn;8 (4.12 can't hold it), a full list or call table, and a command after the swap.</p>
 <p><b>Where 3D sits among the 2D layers</b>: BG0 priority 3, behind everything 2D, sprites included (until 3D-8 places it by
 z). The clear colour is transparent black by default, so the backdrop and any layer behind show through.</p>
 
@@ -654,8 +675,10 @@ hiding either kind hides everything below it.</p>
 
 <h3>Meshes</h3>
 <p>A <code>Mesh</code> (<code>render/mesh.h</code>) is a display list: the geometry commands of the model (<code>Begin</code>,
-normals, vertices, <code>End</code>), packed beforehand and kept in the ROM. Drawing it is a matrix load, a scale, and one copy
-of its words into the frame's list (<code>GeometryList::appendPacked</code>). The four built-in ones are written by the compiler
+normals, vertices, <code>End</code>), packed beforehand and kept in the ROM. Drawing it is a matrix load, a scale, and a
+<b>call</b>: the frame's list notes where the mesh's words are, and they are sent from there (<code>GeometryList::callPacked</code>;
+section 5c, "Call lists"). The sphere and the cylinder's side are quad strips, so neighbouring quads share their edge's
+two vertices (the sphere has 300 vertices instead of 480). The four built-in ones are written by the compiler
 itself: <code>constexpr</code> functions run a <code>PackedCommandWriter</code> at build time, once with room to spare to learn
 the size and again with the exact size, so the ROM holds only the words. Sizes and axes are Godot's defaults; the node's scale
 sizes them. Models from glTF (3D-11) will be meshes of the same kind, from the converter.</p>
@@ -1217,7 +1240,7 @@ capture trick (3D-16).</li>
 // ---- pipeline ----
 const STAGES = [
   { id: 'cpu', name: 'CPU: the command list', sub: 'GeometryList, built per frame',
-    text: '<p>The engine walks the tree and writes geometry commands (matrix loads, material, vertices) into a packed list in its own buffer (<code>DL_GEOMETRY_WORDS</code>): four 8-bit command codes in one word, then their parameters (section 5c). A model\'s mesh is such a list already, built by the converter; drawing it is a matrix load and one copy.</p><p>Piece: 3D-4 (list, Gx: built), 3D-7 (tree walk, built-in meshes: built), 3D-11 (meshes from models). PC: the same list.</p>' },
+    text: '<p>The engine walks the tree and writes geometry commands (matrix loads, material, vertices) into a packed list in its own buffer (<code>DL_GEOMETRY_WORDS</code>): four 8-bit command codes in one word, then their parameters (section 5c). A model\'s mesh is such a list already, built by the converter; drawing it is a matrix load and a call: its words are sent from where they are, not copied.</p><p>Piece: 3D-4 (list, Gx: built), 3D-7 (tree walk, built-in meshes: built), 3D-9b (calls: built), 3D-11 (meshes from models). PC: the same list.</p>' },
   { id: 'fifo', name: 'DMA to the FIFO', sub: '256-entry command FIFO',
     text: '<p>A DMA channel in "geometry FIFO" mode feeds the list while the FIFO has room, without the CPU: 112 words whenever it is less than half full. Channel 3, shared with the copies into VRAM: the list is sent from just before VBlank, while the CPU waits, and every copy waits for it first (section 5c).</p><p>Piece: 3D-4 (built). PC: commands consumed in order; no timing.</p>' },
   { id: 'geo', name: 'Geometry engine', sub: 'matrices, lighting, clipping',

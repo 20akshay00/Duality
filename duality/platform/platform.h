@@ -176,6 +176,12 @@ uint32_t vblankCount();
 uint32_t ticks();
 uint32_t ticksToMicros(uint32_t ticks);
 
+// How long the last finished frame's 3D command list took to reach the geometry engine, in
+// ticks: from its first DMA's start to its last's end (the DS; 0 on the PC). The send runs while
+// the CPU waits for VBlank, so this is the 3D hardware's time, not the CPU's. A send still going
+// when VBlank starts shows its picture a frame late.
+uint32_t geometrySendTicks();
+
 // The game's name (the Makefile's NAME), from a file the build generates for each
 // game (build/game_name.cpp): engine objects are shared between games, so it can't
 // be a compiler flag. Save folders and the PC host's window title use it.

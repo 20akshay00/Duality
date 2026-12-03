@@ -51,10 +51,15 @@
 #include <optional>
 
 // Words of the frame's 3D command list (GeometryList); a game can override it
-// (-DDL_GEOMETRY_WORDS=...). 8192 words (32 KB) hold about 800 triangles with a
-// colour per vertex (about 10 words each).
+// (-DDL_GEOMETRY_WORDS=...). Meshes don't take room in it: they are sent from where they are
+// (calls); it holds their matrices and materials (about 40 words a mesh), sprites drawn as quads
+// and raw commands. 8192 words (32 KB) hold about 800 raw triangles with a colour per vertex.
 #ifndef DL_GEOMETRY_WORDS
 #define DL_GEOMETRY_WORDS 8192
+#endif
+// Meshes drawn in one frame (the list's call table, 12 bytes each); a game can override it.
+#ifndef DL_GEOMETRY_CALLS
+#define DL_GEOMETRY_CALLS 256
 #endif
 
 class SceneStage
@@ -184,7 +189,8 @@ private:
     // Its own memory, not frame memory: it must last from process() until present() (the DS's DMA
     // reads it while the CPU waits for VBlank).
     uint32_t geometryWords_[DL_GEOMETRY_WORDS];
-    GeometryList geometry_{geometryWords_, DL_GEOMETRY_WORDS};
+    GeometryCall geometryCalls_[DL_GEOMETRY_CALLS];
+    GeometryList geometry_{geometryWords_, DL_GEOMETRY_WORDS, geometryCalls_, DL_GEOMETRY_CALLS};
     renderer_3d::Frame3D frame3D_; // what the 3D renderer found for the list being built
 
     bool mainOnBottom_ = false;

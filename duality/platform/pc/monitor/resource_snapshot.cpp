@@ -120,8 +120,15 @@ CounterInfo COUNTER_INFO[COUNTER_COUNT] = {
      "the screen shows it; a line crowded with many large polygons can run out of time and show wrong, "
      "which the PC doesn't copy. The limit depends on the polygons' sizes: check crowded scenes on a DS."},
     {"3D command list", DL_GEOMETRY_WORDS * 4, "B", false,
-     "The frame's 3D commands, built during process() and sent to the hardware at the end of the frame. Its "
-     "size is DL_GEOMETRY_WORDS (words of 4 bytes)."},
+     "The frame's own 3D commands (matrices, materials, sprites drawn as quads), built during process() and "
+     "sent to the hardware at the end of the frame. Its size is DL_GEOMETRY_WORDS (words of 4 bytes). Meshes "
+     "don't take room in it: they are sent from where they are."},
+    {"3D sent", 0, "B", false,
+     "Everything sent to the 3D hardware this frame: the list's own commands and the meshes'. Sending takes "
+     "time while the CPU waits for VBlank; app::showFrameTimes(true) shows how long on a DS."},
+    {"3D meshes", DL_GEOMETRY_CALLS, "", false,
+     "Meshes drawn this frame, each sent from where it is (a call in the 3D command list), of "
+     "DL_GEOMETRY_CALLS."},
     {"Sprites as quads", 0, "", false,
      "Sprites the 3D engine draws as textured squares on the screen showing 3D, instead of hardware sprites: "
      "tinted, see-through, larger than 64 pixels, past 128 or past 32 rotations (drawAs: Auto), or asked to "
@@ -283,6 +290,8 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
     set(out, Counter::Vertices3D, size_t(kept.vertexCount));
     set(out, Counter::BusiestLine3D, size_t(display.rendering().busiestLinePolygons()));
     set(out, Counter::GeometryWords, size_t(geometry.wordCount()) * 4);
+    set(out, Counter::GeometryWordsSent, size_t(geometry.wordsSent()) * 4);
+    set(out, Counter::GeometryCalls, size_t(geometry.callCount()));
     const RenderStats &quads = app::renderer().stats();
     set(out, Counter::QuadSprites, size_t(quads.quads));
     set(out, Counter::QuadsOutOfOrder, size_t(quads.quadsOutOfOrder));

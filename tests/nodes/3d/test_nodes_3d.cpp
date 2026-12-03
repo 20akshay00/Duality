@@ -2,6 +2,7 @@
 // properties, and the 3D renderer's command list, run through the PC's model of the geometry engine
 // (which polygons it keeps shows the meshes' winding and the camera-relative matrices).
 
+#include "duality/core/math/projection.h"
 #include "duality/nodes/2d/node2d.h"
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/directional_light3d.h"
@@ -31,7 +32,8 @@ bool near(Vector3 a, Vector3 b, int raw = 2) { return near(a.x, b.x, raw) && nea
 struct Drawn
 {
     uint32_t words[8192];
-    GeometryList list{words, 8192};
+    GeometryCall calls[64];
+    GeometryList list{words, 8192, calls, 64};
     GeometryEngine engine;
     ThreeDState registers;
 
@@ -40,7 +42,7 @@ struct Drawn
         list.clear();
         renderer_3d::build(root, list, registers);
         list.finish(GxSwap{});
-        engine.run(list.words(), list.wordCount());
+        engine.run(list);
         return engine.polygons();
     }
 };
@@ -182,6 +184,57 @@ TEST(geometry_list_append_packed_closes_the_open_group)
     CHECK(list.polygons() == 1 && list.vertices() == 4);
     list.color(0x7FFF); // a new group after the block
     CHECK(list.wordCount() == 2 + plane.wordCount + 2);
+}
+
+TEST(a_called_mesh_draws_as_a_copied_one)
+{
+    // The same frame twice: meshes copied into the list, then sent from where they are. The
+    // geometry engine must keep the same polygons (it sees the same commands, by segments).
+    static uint32_t copiedWords[8192], calledWords[512];
+    GeometryCall calls[8];
+    GeometryList copied(copiedWords, 8192), called(calledWords, 512, calls, 8);
+    static GeometryEngine copiedEngine, calledEngine;
+    const char *const NAMES[] = {"SphereMesh", "CylinderMesh", "BoxMesh"};
+    for (GeometryList *list : {&copied, &called})
+    {
+        list->matrixMode(GxMatrixMode::Projection);
+        list->matrixLoad(Projection::createPerspective(QUARTER_TURN / 2, fx12(4) / 3, fx12(1) / 10, fx12(50)).toGx());
+        list->matrixMode(GxMatrixMode::PositionVector);
+        list->polygonAttributes({}); // front faces (latched at each Begin)
+        for (int i = 0; i < 3; i++)
+        {
+            const Mesh &mesh = *Mesh::find(NAMES[i]);
+            list->matrixIdentity();
+            list->matrixTranslate(Vector3{i - 1, 0, -3});
+            list->color(uint16_t(0x1F << (5 * i)));
+            if (list == &copied)
+                list->appendPacked(mesh.words, mesh.wordCount, mesh.polygons, mesh.vertices);
+            else
+                list->callPacked(mesh.words, mesh.wordCount, mesh.polygons, mesh.vertices);
+        }
+        list->finish(GxSwap{});
+    }
+    CHECK(called.callCount() == 3 && called.wordsSent() == copied.wordCount());
+    CHECK(called.polygons() == copied.polygons() && called.vertices() == copied.vertices());
+    copiedEngine.run(copied);
+    calledEngine.run(called);
+    const PolygonList &a = copiedEngine.polygons(), &b = calledEngine.polygons();
+    CHECK(a.polygonCount > 50 && a.polygonCount == b.polygonCount && a.vertexCount == b.vertexCount);
+    bool same = true;
+    for (int i = 0; i < a.vertexCount; i++)
+        same = same && a.vertices[i] == b.vertices[i];
+    for (int i = 0; i < a.polygonCount; i++)
+        same = same && a.polygons[i].vertexCount == b.polygons[i].vertexCount &&
+               a.polygons[i].attributes == b.polygons[i].attributes;
+    CHECK(same);
+}
+
+TEST(round_built_in_meshes_are_strips)
+{
+    // Quad strips share each band's vertices: 16 segments, 8 rings (2 caps of triangles).
+    const Mesh &sphere = *Mesh::find("SphereMesh"), &cylinder = *Mesh::find("CylinderMesh");
+    CHECK(sphere.polygons == 128 && sphere.vertices == 2 * 16 * 3 + 6 * 34);
+    CHECK(cylinder.polygons == 48 && cylinder.vertices == 34 + 2 * 16 * 3);
 }
 
 // --- The 3D renderer ---------------------------------------------------------------------------

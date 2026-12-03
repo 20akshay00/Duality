@@ -1,8 +1,8 @@
 // PackedCommandWriter: packs geometry commands into words at compile time, by the same rules as
 // GeometryList (platform/geometry_list.h: up to four command codes per word, then their
 // parameters; a group ending on a command without parameters gets one zero word). What it makes
-// is a self-contained block: a mesh's command list (render/mesh.h), built into the ROM and copied
-// into the frame's list whole by GeometryList::appendPacked().
+// is a self-contained block: a mesh's command list (render/mesh.h), built into the ROM and sent
+// from there as one segment of the frame's list (GeometryList::callPacked()).
 //
 // Capacity is a template parameter so the writer can live in a constexpr function. Make it once
 // with a generous capacity to learn the size, then again with the exact one (render/

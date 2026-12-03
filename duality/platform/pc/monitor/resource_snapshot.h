@@ -65,7 +65,9 @@ enum class Counter : uint8_t
     Polygons3D,                          // polygons the 3D hardware keeps, of 2048 (GeometryEngine)
     Vertices3D,                          // vertices it keeps, of 6144
     BusiestLine3D,                       // the most polygons on one line of the 3D picture (RenderingEngine)
-    GeometryWords,                       // words of the 3D command list, of DL_GEOMETRY_WORDS
+    GeometryWords,                       // the 3D command list's own words, of DL_GEOMETRY_WORDS
+    GeometryWordsSent,                   // words sent to the 3D hardware: own and the meshes' (calls)
+    GeometryCalls,                       // meshes sent from where they are, of DL_GEOMETRY_CALLS
     QuadSprites,                         // sprites drawn as quads (2D through 3D)
     QuadsOutOfOrder,                     // drawn in the wrong order around quads
     QuadsOverBudget,                     // wanted as quads, drawn as hardware sprites: the 3D list was full

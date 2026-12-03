@@ -2553,8 +2553,21 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   fog (begin / end in metres -> `render/fog_table.h`: offset, shift, densities filled by distance), edgeMarking +
   edgeColor, antialiasing, alphaScissorThreshold (ALPHA_TEST_REF), wBuffer, toon bands, highlight ramp.
   `ThreeDState` gained FOG_COLOR / FOG_OFFSET / FOG_TABLE / EDGE_COLOR (written at VBlank on the DS); the PC rendering
-  engine draws fog (`applyFog`); edges and AA wait for 3D-10. `examples/cube` scene `garden`. Meshes are copied into
-  the frame's list, and the sphere is now 2284 words: the cube example sets `DL_GEOMETRY_WORDS=16384`.
+  engine draws fog (`applyFog`); edges and AA wait for 3D-10. `examples/cube` scene `garden`. Meshes were copied
+  into the frame's list (the sphere 2284 words), so the cube example set `DL_GEOMETRY_WORDS=16384` until 3D-9b.
+- **Built (3D-9b, 2026-12-03): call lists** (docs/3d.html, section 5c; 3d-plan.md "Made in 3D-9b"). A mesh is no
+  longer copied: `GeometryList::callPacked` records a `GeometryCall` (own words before it, the mesh's words, count)
+  in a call table (`DL_GEOMETRY_CALLS`, 256, in `SceneStage` beside the words), and the list goes out as
+  `GeometrySegment`s in order (own words, a mesh, own words, ...; `segment(i)`, some empty). **DS** (owner: the
+  interrupt, not a CPU loop, so a send past VBlank doesn't make the 2D miss it too): one geometry-FIFO DMA per
+  segment on channel 3 with `DMA_IRQ_REQ`; the IRQ_DMA3 handler starts the next and clears `geometrySending` after
+  the last; `waitForGeometryDma` waits for that flag, then the channel. Empty segments are skipped (a count of 0
+  is 2^21 words). Called words must be in main RAM (asserted: no DTCM) and flushed if the CPU wrote them (ROM data
+  isn't). `platform::geometrySendTicks()`: first DMA's start to last's end, averaged in `FrameWatch` and shown in
+  `app::showFrameTimes` ("3d send"). **PC**: `GeometryEngine::run(const GeometryList &)` runs the segments.
+  `appendPacked` (copy) stays for raw users. Counters: `wordCount()` (own, of DL_GEOMETRY_WORDS), `wordsSent()`,
+  `callCount()`; the monitor shows all three. Built-in sphere and cylinder are quad strips (sphere 480 -> 300
+  vertices); the cube example's raised list size is gone, and Select there shows the frame times.
 
 ## Rules that keep a 3DS port possible
 

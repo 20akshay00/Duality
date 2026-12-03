@@ -194,7 +194,7 @@ void DisplayEmulator::runGeometry(const ThreeDState &threeD)
     if (!threeDShown_)
         return;
     if (threeD.geometry)
-        geometry_.run(threeD.geometry->words(), threeD.geometry->wordCount());
+        geometry_.run(*threeD.geometry);
     rendering_.render(geometry_.polygons(), threeD, textureMemory_.data(), texturePalettes_.data());
 }
 

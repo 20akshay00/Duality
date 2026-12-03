@@ -15,7 +15,7 @@ void millis(char *out, int size, uint32_t micros)
 
 } // namespace
 
-bool FrameWatch::frame(uint32_t vblanks, const FrameTimes &times, const RenderStats &render)
+bool FrameWatch::frame(uint32_t vblanks, const FrameTimes &times, const RenderStats &render, uint32_t geometrySendTicks)
 {
     if (!started_)
     {
@@ -41,6 +41,9 @@ bool FrameWatch::frame(uint32_t vblanks, const FrameTimes &times, const RenderSt
     spriteMicros_ += uint32_t(render.spriteMicros);
     textMicros_ += uint32_t(render.textMicros);
     lineMicros_ += uint32_t(render.lineMicros);
+    geometrySendTicks_ += geometrySendTicks;
+    if (geometrySendTicks > slowestGeometrySendTicks_)
+        slowestGeometrySendTicks_ = geometrySendTicks;
     if (total >= slowestTicks_)
     {
         slowestTicks_ = total;
@@ -66,6 +69,8 @@ bool FrameWatch::frame(uint32_t vblanks, const FrameTimes &times, const RenderSt
     s.textMicros = textMicros_ / n;
     s.lineMicros = lineMicros_ / n;
     s.slowestLineMicros = slowestLineMicros_;
+    s.geometrySendMicros = platform::ticksToMicros(uint32_t(geometrySendTicks_ / n));
+    s.slowestGeometrySendMicros = platform::ticksToMicros(slowestGeometrySendTicks_);
     last_ = s;
 
     secondStart_ = vblanks;
@@ -75,6 +80,8 @@ bool FrameWatch::frame(uint32_t vblanks, const FrameTimes &times, const RenderSt
     slowestTicks_ = 0;
     slowest_ = {};
     slowestLineMicros_ = 0;
+    geometrySendTicks_ = 0;
+    slowestGeometrySendTicks_ = 0;
     frames_ = droppedNow_ = 0;
     return true;
 }

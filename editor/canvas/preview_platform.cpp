@@ -138,6 +138,7 @@ uint32_t ticks()
     return uint32_t(duration_cast<nanoseconds>(steady_clock::now().time_since_epoch()).count());
 }
 uint32_t ticksToMicros(uint32_t t) { return t / 1000u; }
+uint32_t geometrySendTicks() { return 0; }
 
 // The preview draws on demand (preview_scene.h), never through present().
 void present(const DisplayState &) {}

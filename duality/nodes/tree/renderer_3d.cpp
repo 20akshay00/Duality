@@ -136,7 +136,7 @@ void addMeshes(const Node &node, const Walk &walk)
                     list.textureImage(0);
                 list.matrixLoad(matrix.loaded.toGx());
                 list.matrixScale(matrix.scale);
-                list.appendPacked(mesh->words, mesh->wordCount, mesh->polygons, mesh->vertices);
+                list.callPacked(mesh->words, mesh->wordCount, mesh->polygons, mesh->vertices); // sent from the ROM data
             }
         }
     }

@@ -6,6 +6,11 @@
 // Every polygon is counter-clockwise seen from outside (its front), so (v1 - v0) x (v2 - v0)
 // points away from the shape; normals are per face for flat sides, per vertex for round ones.
 //
+// Strips: the round surfaces are quad strips, each new pair of vertices sharing the last pair
+// (about half the vertices of separate quads, so fewer words and fewer of the 6144). The
+// hardware joins a strip's vertices 0-1-3-2, 2-3-5-4, ... (GBATEK), so each pair goes in as
+// (lower, upper), in the direction round the shape that keeps each quad counter-clockwise.
+//
 // Texture coordinates are Godot's 0..1 (u right, v down the image), stored x 4096 (UV below);
 // the renderer's texture matrix scales them to the texture (renderer_3d.h). Each box face and
 // the plane show the whole image; the sphere and the cylinder's side wrap it once around (u)
@@ -113,16 +118,16 @@ constexpr PackedCommandWriter<Capacity> writeSphere()
         corner(SPHERE_RINGS, s);
     }
     w.end();
-    w.begin(GxPrimitive::Quads);
-    for (int r = 1; r < SPHERE_RINGS - 1; r++)
-        for (int s = 0; s < ROUND_SEGMENTS; s++)
+    for (int r = 1; r < SPHERE_RINGS - 1; r++) // the bands between: a quad strip each
+    {
+        w.begin(GxPrimitive::QuadStrip);
+        for (int s = 0; s <= ROUND_SEGMENTS; s++)
         {
+            corner(r + 1, s); // (see the strips note at the top)
             corner(r, s);
-            corner(r, s + 1);
-            corner(r + 1, s + 1);
-            corner(r + 1, s);
         }
-    w.end();
+        w.end();
+    }
     w.close();
     return w;
 }
@@ -145,13 +150,11 @@ constexpr PackedCommandWriter<Capacity> writeCylinder()
         w.texCoord(UV / 2 + p.x.raw(), UV / 2 + p.z.raw());
         w.vertex(p);
     };
-    w.begin(GxPrimitive::Quads);
-    for (int s = 0; s < ROUND_SEGMENTS; s++)
+    w.begin(GxPrimitive::QuadStrip); // the side, round once
+    for (int s = 0; s <= ROUND_SEGMENTS; s++)
     {
+        side(s, -1); // (see the strips note at the top)
         side(s, 1);
-        side(s + 1, 1);
-        side(s + 1, -1);
-        side(s, -1);
     }
     w.end();
     w.begin(GxPrimitive::Triangles);

@@ -257,7 +257,8 @@ namespace {
 struct Drawn3D
 {
     uint32_t words[8192];
-    GeometryList list{words, 8192};
+    GeometryCall calls[64];
+    GeometryList list{words, 8192, calls, 64};
     GeometryEngine engine;
     ThreeDState registers;
     renderer_3d::Frame3D frame;
@@ -267,7 +268,7 @@ struct Drawn3D
         list.clear();
         frame = renderer_3d::build(root, list, registers);
         list.finish(GxSwap{});
-        engine.run(list.words(), list.wordCount());
+        engine.run(list);
         return engine.polygons();
     }
 };

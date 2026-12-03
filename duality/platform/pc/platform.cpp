@@ -496,6 +496,7 @@ void writeTexturePalette(int32_t offset, const uint16_t *colors, int count)
 uint32_t ticks() { return uint32_t(SDL_GetTicksNS()); } // nanoseconds, low 32 bits
 
 uint32_t ticksToMicros(uint32_t t) { return t / 1000u; }
+uint32_t geometrySendTicks() { return 0; } // the PC runs the list at once (display_emulator)
 
 int frameTimePercent()
 {

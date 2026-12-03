@@ -240,11 +240,55 @@ SpriteSize spriteSize(int width, int height)
 // waits for VBlank (the CPU is idle then) until it is sent, normally before VBlank; present()
 // waits for it before returning, and every other user of channel 3 waits for it first, so the
 // two never meet.
+//
+// The list goes out in segments (geometry_list.h: its own words, a mesh's words from the ROM
+// data, ...), one DMA each. Each DMA raises the DMA 3 interrupt when it ends, and the handler
+// starts the next segment, so the CPU sleeps through the send in its VBlank wait. Between two
+// segments the channel is idle for a moment: `geometrySending` (not dmaBusy) says when the whole
+// list is out.
 constexpr uint8_t GEOMETRY_DMA = 3;
+// Volatile: shared with the interrupt handler, so the compiler may not move them past the DMA's
+// register writes.
+const GeometryList *volatile sendingList = nullptr;
+volatile int nextSegment = 0;
+volatile bool geometrySending = false;
+volatile uint32_t sendStart = 0;        // cpuGetTiming() at the first segment
+volatile uint32_t lastSendTicks = 0;    // the last finished send (platform::geometrySendTicks)
+
 void waitForGeometryDma()
 {
+    while (geometrySending) // the interrupt starts the remaining segments meanwhile
+        ;
     while (dmaBusy(GEOMETRY_DMA))
         ;
+}
+
+// Starts the next segment that has words (a count of 0 would make the DMA send 2^21 words).
+// False when none is left.
+bool startNextSegment()
+{
+    const GeometryList &list = *sendingList;
+    while (nextSegment < list.segmentCount())
+    {
+        const int index = nextSegment;
+        nextSegment = index + 1; // (no ++ on a volatile: deprecated in C++20)
+        const GeometrySegment s = list.segment(index);
+        if (s.wordCount == 0)
+            continue;
+        dmaSetParams(GEOMETRY_DMA, s.words, const_cast<uint32_t *>(&GFX_FIFO),
+                     DMA_FIFO | DMA_IRQ_REQ | uint32_t(s.wordCount));
+        return true;
+    }
+    return false;
+}
+
+// IRQ_DMA3: a segment has gone into the FIFO.
+void geometrySegmentSent()
+{
+    if (!geometrySending || startNextSegment())
+        return;
+    lastSendTicks = cpuGetTiming() - sendStart;
+    geometrySending = false;
 }
 
 // The one way the engine copies CPU-written data into VRAM. DMA reads RAM
@@ -483,11 +527,24 @@ void setThreeD(bool on)
 
 // The frame's 3D command list into the geometry FIFO: a DMA in "geometry FIFO" mode sends 112
 // words whenever the FIFO is less than half full, until the list (SWAP_BUFFERS last) is sent.
+// One segment at a time (waitForGeometryDma above); the interrupt starts the rest.
 void sendGeometry(const GeometryList &list)
 {
     waitForGeometryDma(); // (present waited already: nothing to wait for)
     DC_FlushRange(list.words(), uint32_t(list.wordCount()) * 4); // written by the CPU: DMA reads RAM
-    dmaSetParams(GEOMETRY_DMA, list.words(), const_cast<uint32_t *>(&GFX_FIFO), DMA_FIFO | uint32_t(list.wordCount()));
+    for (int i = 1; i < list.segmentCount(); i += 2) // the called meshes: DMA can't read DTCM or ITCM
+    {
+        const GeometrySegment s = list.segment(i);
+        DL_ASSERT(memBufferIsInMainRam(s.words, size_t(s.wordCount) * 4),
+                  "3D command list: a mesh's words at %p are not in main RAM (DMA can't read DTCM: no mesh on the stack)",
+                  static_cast<const void *>(s.words));
+    }
+    sendingList = &list;
+    nextSegment = 0;
+    sendStart = cpuGetTiming();
+    geometrySending = true;
+    if (!startNextSegment()) // (never: SWAP_BUFFERS is in the last)
+        geometrySending = false;
 }
 
 // A copy into 3D memory: each bank it touches lent to the CPU, copied, given back.
@@ -655,6 +712,8 @@ void init()
     bgExtPaletteEnable();
     bgExtPaletteEnableSub();
     irqSet(IRQ_VBLANK, vblankLines); // arms the line DMAs every frame (vblankLines)
+    irqSet(IRQ_DMA3, geometrySegmentSent); // the 3D list's next segment (sendGeometry)
+    irqEnable(IRQ_DMA3);
 
     // Windows 0 and 1 span all lines; their edges change per line (the line table), their
     // rules per frame (writeWindows). Off until a frame asks for them.
@@ -788,6 +847,7 @@ void setBgExtPalette(Engine screen, int palette, int first, const uint16_t *colo
 uint32_t ticks() { return cpuGetTiming(); } // timers 2+3 cascaded, at the bus clock (init)
 
 uint32_t ticksToMicros(uint32_t t) { return uint32_t(uint64_t(t) * 1000000u / BUS_CLOCK); }
+uint32_t geometrySendTicks() { return lastSendTicks; }
 
 uint32_t vblankCount() { return vblanks; }
 

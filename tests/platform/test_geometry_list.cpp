@@ -155,6 +155,65 @@ TEST(geometry_list_panics_when_full)
     CHECK_PANICS(list.color(0));
 }
 
+// --- Calls: blocks sent from where they are ---------------------------------------------------
+
+namespace {
+// A closed block: one group, Color and its parameter.
+const uint32_t RED_BLOCK[2] = {uint32_t(GxCommand::Color), 0x001F};
+} // namespace
+
+TEST(geometry_list_calls_split_the_list_into_segments)
+{
+    uint32_t words[64];
+    GeometryCall calls[4];
+    GeometryList list(words, 64, calls, 4);
+    list.matrixIdentity();                  // a group ending without parameters: its dummy before the call
+    list.callPacked(RED_BLOCK, 2, 1, 3);    // (counts as the block says)
+    list.color(0x7FFF);
+    list.callPacked(RED_BLOCK, 2, 1, 3);
+    list.finish({});
+    CHECK(list.segmentCount() == 5 && list.callCount() == 2);
+    GeometrySegment s = list.segment(0);
+    CHECK(s.words == words && s.wordCount == 2 && words[1] == 0); // MatrixIdentity, its dummy
+    s = list.segment(1);
+    CHECK(s.words == RED_BLOCK && s.wordCount == 2);
+    s = list.segment(2);
+    CHECK(s.words == words + 2 && s.wordCount == 2); // Color, white
+    CHECK(list.segment(3).words == RED_BLOCK);
+    s = list.segment(4);
+    CHECK(s.words == words + 4 && s.wordCount == 2 && (words[4] & 0xFF) == uint32_t(GxCommand::SwapBuffers));
+    // Counters: the list's own words, and what is sent.
+    CHECK(list.wordCount() == 6 && list.wordsSent() == 10);
+    CHECK(list.polygons() == 2 && list.vertices() == 6);
+    CHECK_PANICS(list.segment(5));
+    list.clear();
+    CHECK(list.callCount() == 0 && list.segmentCount() == 1 && list.wordsSent() == 0);
+}
+
+TEST(geometry_list_call_at_the_start_leaves_an_empty_segment)
+{
+    uint32_t words[16];
+    GeometryCall calls[2];
+    GeometryList list(words, 16, calls, 2);
+    list.callPacked(RED_BLOCK, 2, 0, 0);
+    list.finish({});
+    CHECK(list.segment(0).wordCount == 0); // the DS skips it (a DMA of 0 words would send 2^21)
+    CHECK(list.segment(1).wordCount == 2 && list.segment(2).wordCount == 2);
+}
+
+TEST(geometry_list_call_table_full_panics)
+{
+    uint32_t words[16];
+    GeometryCall calls[1];
+    GeometryList list(words, 16, calls, 1);
+    list.callPacked(RED_BLOCK, 2, 0, 0);
+    CHECK_PANICS(list.callPacked(RED_BLOCK, 2, 0, 0));
+    GeometryList noTable(words, 16); // copies only
+    CHECK_PANICS(noTable.callPacked(RED_BLOCK, 2, 0, 0));
+    noTable.begin(GxPrimitive::Triangles);
+    CHECK_PANICS(noTable.appendPacked(RED_BLOCK, 2, 0, 0)); // inside Begin .. End
+}
+
 TEST(vram_home_finds_3d_memory_in_its_banks)
 {
     // R1: texture slot 0 is bank A; palettes in G (16 KB).

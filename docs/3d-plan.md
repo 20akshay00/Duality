@@ -21,6 +21,7 @@ new decisions here and in architecture.md, and waits for the owner's approval to
 | 3D-7 nodes | built 2026-12-01 (merged after 3D-6; DS check by the owner pending): nodes/3d (`Node3D`, `Camera3D`, `MeshInstance3D`), render/mesh.h + primitive_meshes.cpp (built-in meshes at compile time, platform/packed_command_writer.h), nodes/tree/renderer_3d.h, PropType Vector3 / EulerAngles / Mesh, scene format 7, examples/cube scenes `cube` + `raw`; docs/3d.html 5f |
 | 3D-8 2D through 3D | committed ec660a1 (2026-12-02): render/sprite_quads.h (`SpriteQuads`), quad form on `Texture` (textures_3d::uploadSpriteTiles), `DrawAs` on Sprite2D / TextureButton / TextureProgressBar, renderer's Auto rule and `ThreeDState::priority`, overbright `Color::boost` + highlight / toon table (DS and PC), monitor quad counters and list, showcase `swarm` vignette; docs/3d.html 5g |
 | 3D-9 lights, materials, environment | done 2026-12-03 (the owner checked it): render/standard_material_3d.h (`StandardMaterial3D`, named `MaterialEntry`s), duality/tools/material_converter.h (materials/*.material.json -> generated materials.cpp; `RuntimeMaterials` in dlscene and the editor), PropType Material (scene format 8), nodes/3d/directional_light3d.h, `MeshInstance3D.materialOverride` / `layers`, ScreenEnvironment's 3D group, renderer_3d (lights, `meshLook`, toon table owner, registers), render/fog_table.h, `textures_3d::solidColour`, texture coordinates on the built-in meshes, ThreeDState fog / edge registers (DS writes them), PC fog; examples/cube `garden`; docs/3d.html 5h |
+| 3D-9b call lists | built 2026-12-03, awaiting the owner's DS check: `GeometryList::callPacked` + call table (`DL_GEOMETRY_CALLS`) + segments; DS sends one DMA per segment, chained by the DMA 3 interrupt (owner's choice); `GeometryEngine::run(list)`; `platform::geometrySendTicks` in the frame-time overlay (cube example: Select); monitor "3D sent" / "3D meshes"; sphere and cylinder as quad strips; cube example back to the default list; docs/3d.html 5c "Call lists" |
 | (all others) | not started |
 
 ## Decisions
@@ -245,6 +246,15 @@ Made in 3D-9 (2026-12-03; the first four by the owner, the rest in the piece, fo
   - **The command list fills fast**: texture coordinates grew the built-in meshes (sphere 2284 words for 128 polygons,
     cylinder 647); meshes are copied into the frame's list, so a few round meshes outgrow the default 8192 words. The cube
     example asks for 16384 until **3D-9b** (owner, 2026-12-03): call lists, meshes sent by DMA from where they are.
+
+Made in 3D-9b (2026-12-03):
+  - **The DS chains the segments by interrupt** (owner): each DMA has `DMA_IRQ_REQ`; the IRQ_DMA3 handler starts the
+    next, so the CPU still sleeps in its VBlank wait, and a send past VBlank leaves the 2D on time.
+  - Every mesh is a call (no "copy small meshes" threshold); `appendPacked` stays for raw users. Measure on the DS
+    whether tiny meshes (a box: about 100 words) would be cheaper copied.
+  - The call table is the caller's memory, like the words: 256 calls (3 KB) in SceneStage.
+  - Sphere caps stay separate triangles (each pole vertex has its own texture coordinate); bands and the cylinder's
+    side are quad strips. The box stays quads (normals per face).
 
 ## Research (2026-11-29)
 

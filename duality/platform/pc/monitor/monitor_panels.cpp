@@ -369,6 +369,7 @@ void overview(const MonitorPanelInput &in)
     {
         heading(in, "3D");
         sharedTable(in, "3d", {Counter::Polygons3D, Counter::Vertices3D, Counter::BusiestLine3D, Counter::GeometryWords,
+                               Counter::GeometryWordsSent, Counter::GeometryCalls,
                                Counter::QuadSprites, Counter::QuadsOutOfOrder, Counter::QuadsOverBudget,
                                Counter::OverbrightLeftOut});
         if (!in.snapshot.quads.empty() && ImGui::TreeNode("quads", "Sprites as quads (%d)", int(in.snapshot.quads.size())))
