@@ -19,7 +19,7 @@ are two processors, and only one of them is yours.
 ## Two processors
 
 Your game runs on the {term}`ARM9`, at 67 MHz. Next to it sits a smaller, slower one, the
-{term}`ARM7`, at 33 MHz, and it does the chores: it plays the sound, reads the touch screen, the X
+{term}`ARM7`, at 33 MHz, and it does the chores. It plays the sound, reads the touch screen, the X
 and Y buttons and the lid, listens to the microphone and talks to Wi-Fi. That hardware is wired
 only to the ARM7, so when your game plays a sound, the ARM9 doesn't play it. It drops a short
 message into a queue between the two, the {term}`IPC FIFO`, and the ARM7 picks it up.
@@ -30,14 +30,14 @@ From here on, "the processor" means the ARM9.
 
 A word on units before we go on. 67 MHz means the ARM9's {term}`clock` ticks 67 million times a
 second. Each tick is a {term}`cycle`, and a simple instruction, like adding two numbers, takes one.
-Cycles are the money of this course: everything your game does costs some, and you get a fixed
-amount of them for every picture you put on the screen. How many? For that we need to look at how
+Everything your game does costs cycles, and you get a fixed amount of them for every picture you
+put on the screen. How many? For that we need to look at how
 the screen is drawn.
 
 ## Sixty pictures a second
 
-The screen isn't drawn all at once. The hardware paints it one line at a time, top to bottom: 192
-lines, the {term}`scanlines <scanline>`. Then it pauses for a while, as long as it would take to
+The screen isn't drawn all at once. The hardware paints it one line at a time, from the top down,
+and there are 192 of these {term}`scanlines <scanline>`. Then it pauses for a while, as long as it would take to
 draw another 71 lines, before starting again at the top. That pause is the {term}`V-blank`. It's
 the moment to change what's on screen, because nothing is being drawn and a change can't show up
 halfway down the picture.
@@ -48,8 +48,8 @@ keeps coming back to:
 
 **1,120,380 cycles per frame.**
 
-That's your budget. Reading the buttons, every node's `process()`, physics, animation, getting the
-next picture ready: all of it has to fit in there, 60 times a second.
+That's your budget. Reading the buttons, running every node's `process()`, physics, animation and
+getting the next picture ready all have to fit in there, 60 times a second.
 
 duality starts a frame's work the moment the V-blank begins, and hands the finished picture to the
 hardware at the next V-blank. So what happens when the work isn't done in time? Drag the work past
@@ -72,12 +72,12 @@ only buys you an instruction when the data it needs is close at hand, and on the
 isn't.
 
 The big memory, where your code, your nodes and all your game's data live, is the
-{term}`main RAM`: 4 MB of it. It sits outside the processor, and fetching from it is slow. So the
+{term}`main RAM`, and there are 4 MB of it. It sits outside the processor, and fetching from it is slow. So the
 ARM9 keeps two small, fast memories right next to itself:
 
 - the {term}`caches <cache>`, 8 KB for code and 4 KB for data, which hold copies of whatever was
   read from main RAM recently;
-- the {term}`TCM`, 32 KB for code and 16 KB for data, which isn't a copy of anything: it's just
+- the {term}`TCM`, 32 KB for code and 16 KB for data, which isn't a copy of anything. It's just
   memory that's always fast.
 
 Reading from either takes one cycle. Reading from main RAM when the value isn't in the cache, a
@@ -94,15 +94,16 @@ and nearly every read is a miss. Try it:
 (These are counted from the published timings rather than measured, and they leave out the loop's
 own instructions. The real cache is a little cleverer about what it keeps, but not by much.)
 
-GBATEK, the reference that DS programmers and emulator authors work from, puts it bluntly: running
-from main RAM with cache misses, the 67 MHz ARM9 manages "barely about 8..16 MHz". duality takes
-that seriously in the few places that run hundreds of times a frame, like the code that runs once
-for every line of the screen: it lives in the fast code memory, where it never waits. Your game
+GBATEK, the reference that DS programmers and emulator authors work from, says that when the
+67 MHz ARM9 runs from main RAM and keeps missing the cache, it manages "barely about 8..16 MHz".
+duality takes that seriously in the few places that run hundreds of times a frame. The code that
+runs once for every line of the screen, for example, lives in the fast code memory, where it
+never waits. Your game
 code runs from main RAM through the cache, and for game logic that's fine. Just remember that a
 loop over a thousand scattered objects is a very different thing from a loop over a thousand
 numbers in a row.
 
-There's one more thing about main RAM: there's only 4 MB of it, and nothing to fall back on. So
+There's also only 4 MB of main RAM, and nothing to fall back on when it runs out. So
 duality never asks for memory one object at a time while the game is running. When a scene loads,
 its nodes are laid out one after another in a fixed block, the scene memory, and when the scene
 ends, the whole block is wiped in one go. Nothing gets freed piece by piece, so memory can't
@@ -111,13 +112,13 @@ message saying which one, instead of failing somewhere strange ten minutes later
 
 ## No floats
 
-Here's the one that surprises people. Neither processor has a {term}`floating-point unit <FPU>`,
-the hardware that does arithmetic on `float` and `double`. You *can* still write `float` in C++:
-the compiler turns each operation into a call to library code that does it with many integer
-instructions for every one. Use floats freely and your frame is gone.
+Most people don't expect this one. Neither processor has a {term}`floating-point unit <FPU>`,
+the hardware that does arithmetic on `float` and `double`. You *can* still write `float` in C++,
+and the compiler turns each operation into a call to library code that does it with many integer
+instructions. Use floats freely and your frame is gone.
 
-DS games use {term}`fixed point` instead. The idea is simple: store a number with a fraction as a
-whole number, scaled up. duality's {doc}`fx12 <../reference/fx12>` scales by 4096, so 1.0 is stored
+DS games use {term}`fixed point` instead. A number with a fraction is stored as a whole number,
+scaled up. duality's {doc}`fx12 <../reference/fx12>` scales by 4096, so 1.0 is stored
 as 4096, 0.5 as 2048, and the smallest step is 1/4096, about 0.00024. Adding two fx12 numbers is
 an ordinary integer addition, one cycle. Multiplying is an integer multiplication and a shift.
 
@@ -126,15 +127,15 @@ The price is that most decimals can't be stored exactly. Type a few in:
 <div data-widget="fixed-point">This demonstration needs JavaScript.</div>
 
 0.1 becomes 410/4096, a tiny bit too big. For a position that's invisible; add it to itself a
-thousand times and it starts to show. In practice you rarely notice, and you get something floats
-don't give you: the same inputs produce exactly the same results, on the DS and on your PC.
+thousand times and it starts to show. In practice you rarely notice. In exchange, the same inputs
+always give exactly the same results, on the DS and on your PC, which floats can't promise.
 
-duality's maths is all fx12: positions, speeds, scales, angles. When you write a decimal in your
+All of duality's maths uses fx12, including positions, speeds, scales and angles. When you write a decimal in your
 code, `fx12 speed = 1.5;`, it's converted while compiling, so it costs nothing at run time. A
 `double` calculated while the game runs won't compile at all, so a slow float can't sneak in by
 accident.
 
-Division needs one more trick: the ARM9 has no divide instruction either. The DS adds a small
+Division needs one more trick, because the ARM9 has no divide instruction either. The DS adds a small
 hardware divider next to it (36 cycles for a 32-bit division) and a square-root unit (26 cycles),
 and duality's maths uses both.
 
@@ -148,14 +149,14 @@ games the way a DSi does.
 
 By default, duality builds a game for the DS, and it runs on all three. On a DSi it runs in DSi
 mode, and duality turns the clock up to 134 MHz there. But a game built for the DS still has to
-fit a DS: its frame, and its 4 MB (the build refuses a program over 3.5 MB). The DSi's speed is
+fit a DS's frame and its 4 MB (the build refuses a program over 3.5 MB). The DSi's speed is
 headroom, not something to count on.
 
 If your game genuinely needs more, set **Console** to **DSi** in the editor's Project settings
 (`"console": "DSi"` in `project.json`). The game then gets up to 15.5 MB and always runs at 134
 MHz, but it only starts on a DSi or a 3DS. On an original DS it stops at once with "This game needs
-a Nintendo DSi (or a 3DS)." That's a real trade: you give up everyone with an original DS. Most
-games don't need to make it.
+a Nintendo DSi (or a 3DS)." You'd be giving up everyone who owns an original DS, and most games
+don't need to.
 
 Whichever you choose, time your game on the console it's meant for. The PC host runs the same game
 thousands of times faster, so it can't tell you whether a frame fits; melonDS in DS mode, or a

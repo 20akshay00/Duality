@@ -22,7 +22,7 @@
       onChange: v => { bits = Number(v); update(); } });
     const facts = h("div", { class: "dsw-card dsw-fx-facts" });
     const sum = h("p", { class: "dsw-small" });
-    const repeat = dsw.slider({ label: "Add it to itself", min: 2, max: 1000, value: times,
+    const repeat = dsw.slider({ label: "Add it up", min: 2, max: 1000, value: times,
       format: v => v + " times", onInput: v => { times = v; update(); } });
 
     const canvas = h("canvas", { role: "img", "aria-label": "The steps of the fixed-point type around the number" });
@@ -87,7 +87,7 @@
       if (n > INT_MAX || n < INT_MIN) {
         stored = null;
         facts.append(h("span", { class: "dsw-no",
-          text: "Too large: fx" + bits + " holds about -" + (2 ** (31 - bits)).toLocaleString("en-US") +
+          text: "That's too large. An fx" + bits + " holds about -" + (2 ** (31 - bits)).toLocaleString("en-US") +
                 " to +" + (2 ** (31 - bits)).toLocaleString("en-US") + "." }));
         sum.textContent = ""; draw(); return;
       }
@@ -96,12 +96,14 @@
       facts.append(
         row("Stored integer", n.toLocaleString("en-US") + "  (" + short(v) + " x " + scale + ", rounded)"),
         row("Stands for", exact(n)),
-        row("Error", err === 0 ? "0: exact" : (err > 0 ? "+" : "") + err.toPrecision(3)),
+        row("Error", err === 0 ? "none, it's exact" : (err > 0 ? "+" : "") + err.toPrecision(3)),
         row("Step", "1/" + scale + " = " + short(1 / scale)));
       const total = n * times, exactTotal = v * times;
-      sum.textContent = "Added to itself " + times + " times: " + short(total / scale) + " instead of " +
-        short(exactTotal) + (total / scale === exactTotal ? " (exact)." : ", off by " +
-        Math.abs(total / scale - exactTotal).toPrecision(3) + ": the error is repeated with each addition.");
+      sum.textContent = total / scale === exactTotal
+        ? "Added up " + times + " times, it gives exactly " + short(exactTotal) + "."
+        : "Added up " + times + " times, it gives " + short(total / scale) + " instead of " + short(exactTotal) +
+          ". The small error comes back with every addition, so it grows to " +
+          Math.abs(total / scale - exactTotal).toPrecision(3) + ".";
       draw();
     }
 

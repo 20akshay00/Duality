@@ -1,7 +1,7 @@
 # The DS for game developers
 
-If you've made a game in Godot, you already know most of what making a DS game takes: scenes,
-nodes, scripts, signals. duality works the same way on purpose. What you probably haven't met is
+If you've made a game in Godot, you already know most of what making a DS game takes, like
+scenes, nodes, scripts and signals. duality works the same way on purpose. What you probably haven't met is
 the machine underneath, a handheld from 2004 with two screens, 4 MB of memory and a 67 MHz
 processor, and that's where the surprises are.
 

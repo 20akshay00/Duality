@@ -21,7 +21,8 @@ never heard of VRAM banks or OAM.
 | R-1 longer type descriptions | done 2026-12-03 (approved): all 42 type blocks, 2.4 -> 10 sentences on average; site builds without warnings. Walkthrough errors found on the way (not fixed here): art.html shows `setFrame(3)` (Sprite2D has a `frame` field) and its section 8 says image layers can't rotate or scale; sound.html section 7 says every effect may be cut short (only `audio::play`'s are; a node's aren't) |
 | O-0 onboarding plan in detail (numbers, sources, widgets) | done 2026-12-03 (awaiting approval): `docs/onboarding-outline.md` (sections, widgets, defaults, settings, examples per chapter), `site/onboarding/numbers.md` (every number with its GBATEK section), `site/onboarding/glossary.md`; draft table below corrected |
 | W-1 widget kit | done 2026-12-03 (awaiting approval): `site/_static/widgets/` (`kit.js`, `kit.css`, `vram-banks.js` for O-3, `kit-demo.js`), `site/widget-kit.md` (orphan page: how to embed and write a widget, both demos); loaded from `conf.py` |
-| O-1 .. O-11 chapters | not started |
+| O-1 the machine at a glance | done 2026-12-03 (awaiting approval): `site/onboarding/machine.md`; rewritten as an essay after the owner's first read; `site/onboarding/index.md` in the same voice; widgets `ds-schematic.js` (clickable parts), `frame-time.js` (with a small screen drawn line by line), `memory-speed.js`, `fixed-point.js` (their styles in `kit.css`); glossary + clock, cycle, IPC FIFO (DSi mode corrected: duality's DS builds run in DSi mode on a DSi); example `examples/course/01-machine` (builds without warnings) |
+| O-2 .. O-11 chapters | not started |
 | H-1 hosting | later (repo is private; local preview until then) |
 | X-1 the engine in the browser (WebAssembly) | later, optional |
 
@@ -213,7 +214,39 @@ Output: `build/site/` (beside the other build output, not committed).
 - Every hardware term is defined where it first appears and is in the glossary (O-0 starts it):
   VRAM, bank, OAM, tile, palette, scanline, H-blank, V-blank, DMA, affine, fixed point, ...
   Acronyms are spelled out on first use.
-- Direct and plain; no analogies that take a paragraph. Numbers over adjectives ("128 sprites per
+- **Tone (owner, 2026-12-03): a blog post or lecture note, not a manual** (model:
+  ciechanow.ski/bicycle). Casual, "you" and "we", one idea leading to the next; few headings;
+  each widget placed where its idea comes up, with a line inviting the reader to try it. No
+  summary of the page at its top, no "this chapter covers"; it ends by pointing to the next
+  chapter, not by summing up. The five parts below are what a chapter covers, woven into the
+  prose, never headings.
+- **How O-1 does it** (owner approved the flow, 2026-12-03; `site/onboarding/machine.md` is the
+  model to reread before writing a chapter):
+  - Open from what the reader already knows (Godot) and where the DS differs; never announce
+    what the page contains.
+  - Sentence rhythm: mostly medium sentences, a short one now and then for weight ("That's your
+    budget."), a long one rarely; no runs of same-length sentences. Paragraphs of 2-5 sentences,
+    one idea each.
+  - Each section ends on a question or a consequence that leads into the next ("How many? For
+    that we need to look at how the screen is drawn.").
+  - The idea first in plain words, then its name ({term} link); the chapter's one headline
+    number on a line of its own, in bold, once.
+  - A widget is introduced by an action ("Drag the work past the end of the frame and watch:"),
+    and the paragraph after it says what the reader just saw.
+  - What duality does follows from the hardware in the same paragraph ("That's also why duality
+    has no `delta`"), not in a section of its own; Godot habits that break are named head on
+    (`delta`, `float`, allocating freely).
+  - Caveats short and in brackets (a model, not a measurement). Contractions, "you" and "we".
+  - **No "X: short phrase" sentences** (owner, 2026-12-03: an AI-ism). Not "The work fits: a new
+    picture every frame", but "The work fits in one frame, so the screen gets a new picture 59.83
+    times a second." Join with "so", "because", "and", or make two sentences. A colon only
+    before a list, a widget, or a number set on its own line. Same in widget text and titles;
+    titles are plain names ("Inside the DS"), not "Topic: instruction".
+  - Ends with "Try it" (the example project, what to do and what to watch) and one line to the
+    next chapter.
+  - Draw whatever has a layout or a sequence (the machine's parts, a frame in time), and make it
+    clickable or draggable when that teaches something.
+- Plain; no analogies that take a paragraph. Numbers over adjectives ("128 sprites per
   screen", not "a limited number").
 - Every number comes with its source (a GBATEK section, or a measurement on hardware) in O-0's
   table; chapters link to it.
@@ -324,7 +357,7 @@ Read: the widgets in two walkthroughs (how they are written today).
 
 ### O-1 .. O-11 Chapters (one per session)
 
-Each chapter follows the same five parts:
+Each chapter covers the same five things, in the prose and not as headings (see *Writing rules*):
 1. **What the hardware has**, from nothing, terms defined.
 2. **The budget**: the numbers, each linked to its source.
 3. **Interactive demonstration(s)** showing the limit reached.

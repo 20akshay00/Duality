@@ -109,7 +109,7 @@
       else { sctx.fillStyle = "rgba(0,0,0,0.35)"; sctx.fillRect(0, 0, SW, SH); sctx.fillStyle = "#fff"; sctx.fillText("V-blank", SW / 2, SH - 14); }
       nowText.textContent = l < DRAWN
         ? "Frame " + (f + 1) + ", drawing line " + l
-        : "Frame " + (f + 1) + ", line " + l + ": V-blank";
+        : "Frame " + (f + 1) + ", line " + l + ", in the V-blank";
     }
 
     function drawTimeline(s) {
@@ -188,11 +188,12 @@
     function update() {
       meter.set(work, budget());
       const { framesPerPicture } = schedule();
+      const speed = ["", "", "half", "a third of its", "a quarter of its"][framesPerPicture] || "1/" + framesPerPicture + " of its";
       result.textContent = framesPerPicture === 1
-        ? "The work fits: a new picture every frame, " + FPS.toFixed(2) + " a second."
-        : "The work takes " + framesPerPicture + " frames, so each picture is drawn " + framesPerPicture +
-          " times: " + (FPS / framesPerPicture).toFixed(2) + " new pictures a second, and the game runs at 1/" +
-          framesPerPicture + " speed.";
+        ? "The work fits in one frame, so the screen gets a new picture " + FPS.toFixed(2) + " times a second."
+        : "The work takes " + framesPerPicture + " frames, so every picture stays on the screen for " +
+          framesPerPicture + " frames. The game now runs at " + speed + " speed, with " +
+          (FPS / framesPerPicture).toFixed(2) + " new pictures a second.";
       result.classList.toggle("over", framesPerPicture > 1);
       draw();
     }
@@ -213,7 +214,14 @@
     const mode = dsw.choice({ label: "Console", value: consoleMode, options: [
       { value: "DS", label: "DS (67 MHz)" }, { value: "DSi", label: "DSi mode (134 MHz)" }],
       onChange: v => { consoleMode = v; update(); } });
-    const play = dsw.toggle({ label: "Move the line", checked: playing, onChange: v => { playing = v; } });
+    // Pause / play the drawing (90 times slower than the DS: one frame every 1.5 seconds).
+    const play = h("button", { type: "button", class: "dsw-ft-play" });
+    const showPlay = () => {
+      play.textContent = playing ? "⏸ Pause" : "▶ Play";
+      play.setAttribute("aria-label", playing ? "Pause the drawing" : "Play the drawing");
+    };
+    play.addEventListener("click", () => { playing = !playing; showPlay(); });
+    showPlay();
     const legend = dsw.legend([
       { label: "Drawing a picture", swatch: "var(--dsw-series-1)" },
       { label: "Drawing the last picture again", swatch: "var(--dsw-bad)" },
@@ -221,11 +229,11 @@
       { label: "The game's work", swatch: "var(--dsw-series-2)" }]);
 
     host.append(
-      h("p", { class: "dsw-title", text: "Four frames of the screen, and the game's work" }),
-      h("div", { class: "dsw-ft-controls" }, slider, h("div", { class: "dsw-row" }, mode, play)),
+      h("p", { class: "dsw-title", text: "Drawing the screen while the game works" }),
+      h("div", { class: "dsw-ft-controls" }, slider, mode),
       meter,
       h("div", { class: "dsw-ft-body" },
-        h("div", { class: "dsw-ft-screenbox" }, screen, nowText),
+        h("div", { class: "dsw-ft-screenbox" }, screen, nowText, play),
         h("div", { class: "dsw-ft-timebox" }, canvas, legend)),
       result);
     new ResizeObserver(draw).observe(host);

@@ -12,12 +12,12 @@
   const PARTS = {
     arm9: { box: [20, 20, 300, 190], swatch: "--dsw-series-1", title: "ARM9",
       sub: dsi => (dsi ? "134" : "67") + " MHz · runs your game", main: true,
-      text: dsi => "The processor your game runs on: scripts, nodes, physics, getting the next picture ready. " +
+      text: dsi => "The processor your game runs on. Your scripts, the nodes, physics and getting the next picture ready all happen here. " +
         "At " + (dsi ? "134" : "67") + " MHz it has " + (dsi ? "2,240,760" : "1,120,380") + " cycles for each frame." },
     itcm: { box: [36, 84, 132, 46], swatch: "--dsw-series-3", title: "ITCM", sub: () => "32 KB · code",
       text: () => "Instruction memory right beside the processor. Code here never waits for memory. duality puts the few functions that run for every line of the screen here." },
     dtcm: { box: [176, 84, 132, 46], swatch: "--dsw-series-3", title: "DTCM", sub: () => "16 KB · data",
-      text: () => "Data memory right beside the processor: every read takes one cycle. duality keeps the stack here." },
+      text: () => "Data memory right beside the processor, where every read takes one cycle. duality keeps the stack here." },
     icache: { box: [36, 140, 132, 46], swatch: "--dsw-series-4", title: "Code cache", sub: () => "8 KB",
       text: () => "Copies of the code that ran most recently from main RAM, so a loop doesn't fetch its own instructions from main RAM every time round." },
     dcache: { box: [176, 140, 132, 46], swatch: "--dsw-series-4", title: "Data cache", sub: () => "4 KB · 32-byte lines",
@@ -35,7 +35,7 @@
     touch: { box: [548, 160, 88, 48], swatch: "--dsw-series-2", title: "Touch", sub: () => "bottom screen",
       text: () => "The touch screen is the bottom one only. The ARM7 reads it and passes the position on. Chapter 11." },
     keys: { box: [644, 160, 88, 48], swatch: "--dsw-series-2", title: "X, Y, lid", sub: () => "buttons",
-      text: () => "The X and Y buttons and the lid are wired to the ARM7; the other buttons the ARM9 reads itself. duality hides the difference: input is input." },
+      text: () => "The X and Y buttons and the lid are wired to the ARM7; the other buttons the ARM9 reads itself. duality hides the difference, so your game never has to care which is which." },
     mic: { box: [452, 220, 88, 48], swatch: "--dsw-series-2", title: "Microphone", sub: () => "",
       text: () => "Read by the ARM7. duality gives your game its level, as a kind of input." },
     wifi: { box: [548, 220, 88, 48], swatch: "--dsw-series-2", title: "Wi-Fi", sub: () => "",
@@ -44,8 +44,8 @@
       text: () => "The real-time clock, and the owner's settings (name, birthday, language), read through the ARM7." },
     ram: { box: [20, 330, 720, 52], swatch: "--dsw-series-8", title: "Main RAM",
       sub: dsi => (dsi ? "16" : "4") + " MB · shared by both processors · 46 cycles when a value isn't in the cache", main: true,
-      text: dsi => "The big memory: your code, your nodes and all the game's data live here, " + (dsi ? "16" : "4") +
-        " MB of it. It's outside the processors and slow to reach, which is why the caches and TCM exist." },
+      text: dsi => "The big memory, " + (dsi ? "16" : "4") +
+        " MB of it. Your code, your nodes and all the game's data live here. It's outside the processors and slow to reach, which is why the caches and TCM exist." },
   };
 
   // Connections, drawn under the boxes.
@@ -104,7 +104,7 @@
       { value: "DS", label: "DS" }, { value: "DSi", label: "DSi in DSi mode" }],
       onChange: v => { dsi = v === "DSi"; render(); } });
 
-    host.append(h("p", { class: "dsw-title", text: "Inside the DS: click a part" }), mode, svgBox, info);
+    host.append(h("p", { class: "dsw-title", text: "Inside the DS" }), mode, svgBox, info);
     render();
   });
 })();

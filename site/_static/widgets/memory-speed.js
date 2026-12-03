@@ -49,7 +49,7 @@
         const v = values[i];
         const width = v === null ? 0 : Math.max(1, Math.log10(Math.max(v, 1)) / Math.log10(top) * 100);
         const text = v === null
-          ? "doesn't fit: DTCM is 16 KB"
+          ? "doesn't fit, DTCM is only 16 KB"
           : Math.round(v).toLocaleString("en-US") + " cycles, " + (v / reads).toFixed(1) + " a read, " +
             (v / FRAME * 100).toFixed(v / FRAME < 0.1 ? 2 : 0) + " % of a frame";
         chart.append(h("div", { class: "dsw-memspeed-row" },
@@ -62,8 +62,8 @@
         h("span", { class: "dsw-memspeed-scale" }, h("span", { text: "1" }), h("span", { text: top.toLocaleString("en-US") + " cycles" })),
         h("span")));
       note.textContent = bytes <= CACHE
-        ? "The data fits the 4 KB data cache: after the first pass, main RAM reads come from the cache at one cycle each."
-        : "The data is larger than the 4 KB data cache: each pass loads it from main RAM again.";
+        ? "The data fits in the 4 KB data cache, so after the first pass every read from main RAM comes from the cache and costs one cycle."
+        : "The data is larger than the 4 KB data cache, so each pass has to load it from main RAM all over again.";
     }
 
     const size = dsw.choice({ label: "Data", value: bytes, options: [1, 4, 16, 64].map(k =>
@@ -71,7 +71,7 @@
     const times = dsw.choice({ label: "Passes", value: passes, options: [1, 10, 60].map(n =>
       ({ value: n, label: String(n) })), onChange: v => { passes = Number(v); update(); } });
 
-    host.append(h("p", { class: "dsw-title", text: "Reading a block of data: cycles by where it is" }),
+    host.append(h("p", { class: "dsw-title", text: "What it costs to read a block of data" }),
       h("div", { class: "dsw-row" }, size, times), chart, note);
     update();
   });
