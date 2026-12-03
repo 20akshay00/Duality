@@ -231,13 +231,23 @@ class Site:
             return f"[{name}](enums.md#{label('enums', name)})"
         return name
 
+    @staticmethod
+    def in_struct(type_name, entry):
+        """Whether a code entry is a struct declared in the type, or one of its members
+        (KinematicCollision2D::collider), rather than a member of the type itself."""
+        if entry["kind"] in ("class", "variable"):
+            return True
+        qualified = entry.get("qualified") or ""
+        return "::" in qualified and qualified.rsplit("::", 1)[0] != type_name
+
     def link_code(self, page, text):
         """`name` in a doc's text becomes a link when it names a type, an enum, or a member
         of this page or of its bases; anything else stays as written."""
         members = {}
         for owner in [page] + self.chain(page) if page in self.types else [page]:
             for m in self.types.get(owner, {}).get("members", []) + self.types.get(owner, {}).get("code", []):
-                members.setdefault(m["name"], owner)
+                if not self.in_struct(owner, m):  # `position` means the type's, not a struct field's
+                    members.setdefault(m["name"], owner)
 
         def replace(match):
             word = match.group(1)
@@ -293,14 +303,17 @@ class Site:
         if t.get("details"):
             lines += ["## Description", "", self.link_code(name, t["details"]), ""]
 
+        # Godot's sections: every function a script calls or overrides is a method, registered
+        # (DL_METHOD: a scene file can connect a signal to it) or not; virtual ones say so in
+        # their signature. Structs the methods take or return, with their fields, come last.
         members = t.get("members", [])
         props = [m for m in members if m["kind"] == "property"]
         signals = [m for m in members if m["kind"] == "signal"]
-        methods = [m for m in members if m["kind"] == "method"]
         code = t.get("code", [])
-        overrides = [c for c in code if c.get("virtual")]
-        others = [c for c in code if not c.get("virtual")]
-        everything = props + signals + methods + overrides + others
+        methods = [m for m in members if m["kind"] == "method"] + \
+                  [c for c in code if not self.in_struct(name, c)]
+        structs = [c for c in code if self.in_struct(name, c)]
+        everything = props + signals + methods + structs
         targets = dict(zip(map(id, everything), unique_labels(name, [e["name"] for e in everything])))
 
         # The tables: one line per member, linking to its detail below.
@@ -312,24 +325,18 @@ class Site:
                 lines.append(f"| {self.type_link(kind) if kind else ''} | "
                              f"[{name_text(p['name'])}](#{targets[id(p)]}) | {cell(code_span(default_text(r)) if default_text(r) else '')} |")
             lines.append("")
-        for title, entries in (("Signals", signals), ("Methods", methods),
-                               ("Overrides", overrides), ("Code", others)):
+        for title, entries in (("Signals", signals), ("Methods", methods), ("Structs", structs)):
             if not entries:
                 continue
-            lines += [f"## {title}", ""]
-            if title == "Overrides":
-                lines += ["Virtual functions a script's class overrides.", ""]
-            elif title == "Code":
-                lines += ["Members only code uses; the editor doesn't show them.", ""]
-            lines += ["| Name | Description |", "|---|---|"]
+            lines += [f"## {title}", "", "| Name | Description |", "|---|---|"]
             for e in entries:
-                lines.append(f"| [{name_text(e['name'])}](#{targets[id(e)]}) | {self.first_sentence(name, e)} |")
+                shown = e.get("qualified") if e["kind"] == "variable" else e["name"]
+                lines.append(f"| [{name_text(shown or e['name'])}](#{targets[id(e)]}) | {self.first_sentence(name, e)} |")
             lines.append("")
 
-        # The details.
-        for title, entries in (("Property details", props), ("Signal details", signals),
-                               ("Method details", methods), ("Override details", overrides),
-                               ("Code details", others)):
+        # The details, under Godot's section names.
+        for title, entries in (("Property descriptions", props), ("Signal descriptions", signals),
+                               ("Method descriptions", methods), ("Struct descriptions", structs)):
             if not entries:
                 continue
             lines += [f"## {title}", ""]
@@ -357,6 +364,8 @@ class Site:
                                  + (f", in steps of {number(rng[2])}." if len(rng) > 2 else "."))
                 if r.get("type") == "enum":
                     facts.append(f"Values: {self.type_link(r['enum'])}.")
+                if e["kind"] == "method":
+                    facts.append("A scene file can connect a signal to it.")
                 if facts:
                     lines += ["{.dl-facts}", " ".join(facts), ""]
                 lines += [self.doc_text(name, e), ""]
@@ -373,7 +382,7 @@ class Site:
             lines += ["## Contents", "", "| Name | Description |", "|---|---|"]
             for e, target in zip(entries, targets):
                 lines.append(f"| [{name_text(e['qualified'])}](#{target}) | {self.first_sentence(name, e)} |")
-            lines += ["", "## Details", ""]
+            lines += ["", "## Descriptions", ""]
             for e, target in zip(entries, targets):
                 sig = e.get("signature")
                 head = self.signature(sig, e["name"]) if sig else f"**{md_escape(e['qualified'])}**"
@@ -539,8 +548,19 @@ def run_tests():
             self.assertEqual(name_text("operator[]"), "`operator[]`")
             self.assertEqual(name_text("save::load"), "save::load")
 
-        def test_overrides(self):
-            self.assertIn("## Overrides", self.files["node.md"])
+        def test_methods_and_structs(self):
+            # A virtual function is a method like any other, marked by its signature.
+            page = self.files["node.md"]
+            self.assertIn("## Methods\n\n| Name | Description |\n|---|---|\n| [ready](#ref-node-ready) | Runs once. |", page)
+            self.assertIn("[virtual]{.dl-kw} [void]{.dl-type} **ready**", page)
+            self.assertNotIn("## Overrides", page)
+            # A struct and its members go to Structs, whatever their kind.
+            self.assertTrue(Site.in_struct("Body", {"kind": "class", "name": "Hit"}))
+            self.assertTrue(Site.in_struct("Body", {"kind": "variable", "name": "x", "qualified": "Hit::x"}))
+            self.assertTrue(Site.in_struct("Body", {"kind": "function", "name": "operator bool",
+                                                    "qualified": "Hit::operator bool"}))
+            self.assertFalse(Site.in_struct("Body", {"kind": "function", "name": "move", "qualified": "Body::move"}))
+            self.assertFalse(Site.in_struct("Body", {"kind": "method", "name": "play"}))
 
         def test_function_page(self):
             page = self.files["save-data.md"]

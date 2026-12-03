@@ -124,11 +124,17 @@ article h1::after {
   margin-top: 0.6rem;
   background: linear-gradient(90deg, var(--color-brand-primary) 50%, var(--color-brand-content) 50%);
 }
-/* Sections open with a line, as in the editor's walkthrough pages. */
+/* Heading sizes closer to the editor's pages (Furo's h2 is nearly a title): 2.25 / 1.6 / 1.2 em. */
+article h1 { font-size: 2.25em; }
+article h2 { font-size: 1.6em; }
+article h3 { font-size: 1.2em; }
+/* Sections open with a line, as in the editor's walkthrough pages: heavier and with more air
+   than the thin line between reference entries, so a new section (Properties, Method
+   descriptions ...) reads as a new part of the page, as Godot's section rules do. */
 article h2 {
-  margin-top: 2.5rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--color-background-border);
+  margin-top: 3.5rem;
+  padding-top: 1rem;
+  border-top: 2px solid var(--color-foreground-border);
 }
 /* Links underlined in a soft step of their colour, solid on hover. */
 body {
@@ -204,16 +210,14 @@ ul.dl-accessors {
 .dl-sig .dl-num {
   color: var(--dl-code-num);
 }
-/* Each entry opens with a line and some air; the first under a section heading doesn't. */
+/* Every entry, the first under a section heading too, opens with a thin line and some air. */
 p.dl-sig {
   margin: 2rem 0 0.5rem;
   padding: 1.25rem 0.5rem 0.25rem;
   border-top: 1px solid var(--color-background-border);
 }
 h2 + p.dl-sig {
-  margin-top: 0.75rem;
-  border-top: none;
-  padding-top: 0.25rem;
+  margin-top: 1rem;
 }
 p.dl-sig:target {
   background: var(--color-highlight-on-target);

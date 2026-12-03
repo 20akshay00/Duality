@@ -16,7 +16,7 @@ never heard of VRAM banks or OAM.
 | S-1 site scaffold | done 2026-12-03 (approved): `site/` (conf.py, requirements.txt, index.md, placeholder sections), `site/make.py` (setup / serve / build / reference), Python 3.14 venv in `site/.venv` |
 | S-2 class reference generator | done 2026-12-03 (approved): `tools/make_reference.py` (+ `--test`, 14 tests); 42 types, 9 function pages, enums; build has no warnings and all 6234 reference links resolve |
 | S-3 walkthrough pages in the site | not started |
-| S-4 look and theme | done 2026-12-03 (approved): editor colours, system fonts, logo and favicon in `site/conf.py` (`site/_static/logo.svg`, `lockup-light.svg`, `lockup-dark.svg` from `docs/media/make_banner.py`; `site/_templates/sidebar/brand.html`); IBM Plex web fonts; code colours in `site/_ext/duality_pygments.py`; family badges and node icons in `tools/make_reference.py` (16 tests), reference index as tables; `site/_static/site.css` |
+| S-4 look and theme | done 2026-12-03 (approved): editor colours, logo and favicon in `site/conf.py` (`site/_static/logo.svg`, `lockup-light.svg`, `lockup-dark.svg` from `docs/media/make_banner.py`; `site/_templates/sidebar/brand.html`); IBM Plex web fonts; code colours in `site/_ext/duality_pygments.py`; family badges and node icons in `tools/make_reference.py` (17 tests), reference index as tables; `site/_static/site.css` |
 | S-5 getting-started guide | not started |
 | O-0 onboarding plan in detail (numbers, sources, widgets) | done 2026-12-03 (awaiting approval): `docs/onboarding-outline.md` (sections, widgets, defaults, settings, examples per chapter), `site/onboarding/numbers.md` (every number with its GBATEK section), `site/onboarding/glossary.md`; draft table below corrected |
 | W-1 widget kit | done 2026-12-03 (awaiting approval): `site/_static/widgets/` (`kit.js`, `kit.css`, `vram-banks.js` for O-3, `kit-demo.js`), `site/widget-kit.md` (orphan page: how to embed and write a widget, both demos); loaded from `conf.py` |
@@ -150,8 +150,15 @@ Made in S-4 (2026-12-03):
   Each member in the details is a signature line instead of a heading (the link target; code
   font, types cyan and linked, keywords pink, name bold, `= default` for a property), then a
   property's setter and getter as bullets (the setter's declaration read from the type's
-  header, since docs.json only names it), the editor's facts (range, values), then the text;
-  a line separates entries. MyST's attrs_block / attrs_inline carry the classes.
+  header, since docs.json only names it), the editor's facts (range, values), then the text.
+  A thin line opens every entry (the first under a heading too); each section heading (h2,
+  1.6em: Furo's was nearly a title) has a heavier line and more air, so sections read as parts of the page as in Godot. (A bar
+  behind each signature was tried and judged too distracting.)
+  Sections use Godot's names and kinds: Properties, Signals, Methods (every function a script
+  calls or overrides, registered with DL_METHOD or not; virtual ones say so in their signature;
+  the DL_METHOD ones note that a scene file can connect a signal to them), Structs (structs
+  declared in the type and their fields), then "... descriptions" for each. MyST's attrs_block /
+  attrs_inline carry the classes.
 - Icons are Markdown images naming `editor/icons/nodes/`; Sphinx copies them (no copy step).
 - The reference index shows a table per group (icon, name, first sentence); its toctrees are
   hidden and only feed the sidebar.
