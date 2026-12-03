@@ -44,6 +44,28 @@ struct SoundEntry;
 ///
 /// Tap a key, or move with the d-pad and press A; B deletes (cancels when empty), Start submits, L is
 /// Shift.
+///
+/// Use it wherever the player types: a name for a save or a high score, a password. The DS has no
+/// physical keyboard, so text is typed on the touch screen with the stylus, or key by key with the
+/// d-pad for players who don't use the stylus. It has three pages: lower case, upper case and
+/// symbols. Shift once gives one capital, twice caps lock, a third time lower case again.
+///
+/// The keyboard holds the text; `text()` reads it and `setText()` fills it in beforehand. Point
+/// `label` at a Label to show the text with a cursor as it is typed (without one the player can't
+/// see what they type). `maxLength` caps the text at up to 46 characters. Connect `submitted` (OK or
+/// Start) and `cancelled` (B with no text); `textChanged` is emitted whenever the player changes the
+/// text (`setText()` emits nothing):
+///
+///     keyboard->setText(progress.name);
+///     keyboard->submitted.connect<&NameEntry::onSubmitted>(this);
+///
+/// It is drawn as one background image, not as sprites, on an Image layer of its screen (`layer`,
+/// Front by default), where it is shown instead of a Background2D. Its scene belongs on the bottom
+/// screen: on the top one it shows but can't be tapped. The look is generated when it enters the
+/// tree from `font` and the colours `keyColor`, `textColor` and `backColor`: the default took 9 ms
+/// in melonDS (a DS emulator), once, usually while a transition covers the screen. The default uses
+/// 240 of the screen's 1023 image tiles (8x8-pixel pieces of background graphics), which other
+/// images on that screen share.
 class Keyboard : public Control
 {
     DL_NODE(Keyboard, Control)

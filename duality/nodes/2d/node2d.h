@@ -30,7 +30,28 @@
 ///
 /// The base of everything that has a place on the screens. Its children move, turn and scale with it.
 /// Positions are in world pixels: x to the right, y down; the top screen shows y 0 to 192 and the
-/// bottom one 256 to 448 unless a Camera2D moves the view.
+/// bottom one 256 to 448 unless a `Camera2D` moves the view.
+///
+/// Use a plain `Node2D` to group things that move together (a ship and its turrets), or as the base of a
+/// script that needs a place in the world. Positions and scales are `fx12` fixed-point numbers, as the DS
+/// has no floating-point hardware; `rotation` is in binary radians in code (32768 is a full turn).
+///
+/// `visible` hides a node and its children but they still run `process()` and collide. `modulate` tints
+/// and fades a subtree; `zIndex` and `ySortEnabled` set the draw order. Animate them with a tween rather
+/// than a counter:
+///
+///     createTween().tweenProperty(*this, "position", Vector2{128, 96}, 30);  // over 30 frames
+///
+/// `globalPosition()` is updated once per frame, after every `process()`: inside `process()` it is where
+/// the node was at the end of the previous frame.
+///
+/// A sprite (a small image the hardware draws) that is rotated or scaled takes one of its screen's 32
+/// rotation matrices; sprites with the same rotation and scale share one, and past
+/// 32 the rest are drawn unrotated (on the screen showing 3D, a `Sprite2D`'s `drawAs` may draw them as quads
+/// instead). A tint gives a sprite or a layer (a screen-sized background the hardware draws) its own copy
+/// of its palette, its table of colours: 16 copies per kind per screen, and past that it is drawn
+/// untinted. See-through sprites take more sprite memory, and all see-through layers on a screen share
+/// one opacity. `mosaic` has one block size per screen for sprites and one for layers.
 class Node2D : public Node
 {
     DL_NODE(Node2D, Node)

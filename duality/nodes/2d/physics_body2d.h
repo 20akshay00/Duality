@@ -51,6 +51,24 @@ struct KinematicCollision2D
 };
 
 /// The base of bodies: they block each other, and code moves them. Nothing falls or bounces by itself.
+///
+/// There is no physics simulation: no gravity, mass, friction or pushing. A body moves only when its code
+/// moves it, and stops at what it runs into. Use a `StaticBody2D` for what stays put (walls, floors,
+/// bricks) and a `CharacterBody2D` for what code steers (a player, an enemy, a ball); an `Area2D` detects
+/// without blocking.
+///
+/// `moveAndCollide()` moves the body by a motion in pixels until it touches a body or tile on its `mask`,
+/// and returns a `KinematicCollision2D` describing the contact (empty if it hit nothing). A bouncing ball
+/// reflects its velocity off the surface it hit:
+///
+///     if (KinematicCollision2D c = moveAndCollide(velocity))
+///         velocity = velocity.bounce(c.normal);
+///
+/// Bodies start on layer 1 with `mask` 1, so they block each other until the layers say otherwise; the
+/// tiles of a `TileMapLayer` block them too. Units are pixels, and speeds pixels per frame (about 60
+/// frames a second). One move must be under 512 pixels; the whole path is tested, so a fast body can't
+/// pass through a thin wall between frames, and it ends at the contact or just short of it, never inside.
+/// A moving body stops at another instead of shoving it.
 class PhysicsBody2D : public CollisionObject2D
 {
     DL_NODE(PhysicsBody2D, CollisionObject2D)

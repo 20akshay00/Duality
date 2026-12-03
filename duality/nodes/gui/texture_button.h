@@ -18,6 +18,24 @@
 #include "duality/nodes/gui/button.h"
 
 /// A button drawn from one texture whose frames are its states: normal, pressed, focused, disabled.
+///
+/// Use it instead of `Button` when the button is a picture, such as an icon or a framed panel drawn
+/// in the art program. It is pressed, focused and disabled as a `Button` is, and has the same
+/// `pressed` signal; only its look comes from its own texture rather than from child nodes.
+///
+/// Draw the states as frames of one image: by default frame 0 normal, 1 pressed, 2 focused and 3
+/// disabled (`frameNormal`, `framePressed`, `frameFocused`, `frameDisabled` change the order). A frame
+/// the texture lacks shows frame 0, so a one-frame texture makes a plain image button. With no `size`
+/// set, the box is the texture's size.
+///
+///     { "name": "Play", "type": "TextureButton", "parent": ".",
+///       "props": { "position": [128, 300], "texture": "ui/play_button" } }
+///
+/// It is drawn as a hardware sprite (a small image the DS draws over the backgrounds, 128 per
+/// screen), so the texture must be a sprite size: 8 to 64 pixels a side. It is uploaded once to the
+/// VRAM of each screen in `screens` (by default the bottom one, where the stylus is), and a change of
+/// state only changes the frame shown. On the screen showing 3D, `drawAs` chooses between a sprite and
+/// a quad drawn by the 3D engine.
 class TextureButton : public Button
 {
     DL_NODE(TextureButton, Button)

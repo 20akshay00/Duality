@@ -9,7 +9,27 @@
 
 /// A body moved by its code with a velocity, sliding along what it touches (a player, an enemy).
 ///
-/// moveAndSlide() moves it by velocity; isOnFloor(), isOnWall() and isOnCeiling() say what it touched.
+/// The node for anything code steers that must not pass through walls: the player, enemies, a ball. Each
+/// frame the code sets `velocity` and calls `moveAndSlide()`, which moves the body and slides it along
+/// what it touches instead of stopping dead. For a body that bounces, or must know exactly what it hit,
+/// `moveAndCollide()` moves it once and returns the contact.
+///
+///     velocity.x = input::axis("left", "right") * runSpeed;
+///     velocity.y = isOnFloor() ? gravity : velocity.y + gravity;
+///     if (isOnFloor() && input::pressed("jump"))
+///         velocity.y = -jumpSpeed;
+///     moveAndSlide();
+///
+/// After the move, `isOnFloor()`, `isOnWall()` and `isOnCeiling()` say what it touched, `floorNormal()`
+/// the floor's slope and `slideCollision()` each contact. `upDirection` says which way is up (a top-down
+/// game sets it to zero, so everything is a wall), and `floorMaxAngle` the steepest slope still counted
+/// as floor (45 degrees). `floorStopOnSlope` keeps a standing character from sliding down a slope, and
+/// `floorSnapLength` keeps a running one on the ground as it goes down slopes and steps.
+///
+/// Nothing pulls on it: the game adds gravity to `velocity` itself, in pixels per frame (about 60 frames
+/// a second). It is blocked by bodies and tiles on its `mask` (layer 1 by default). One frame's move
+/// slides along at most 4 surfaces and must be under 512 pixels; it stops at other bodies rather than
+/// pushing them.
 class CharacterBody2D : public PhysicsBody2D
 {
     DL_NODE(CharacterBody2D, PhysicsBody2D)

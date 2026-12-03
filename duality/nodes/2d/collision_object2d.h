@@ -69,7 +69,24 @@ class PhysicsBody2D;
 
 /// The base of everything that collides: a shape, the layers it is on and the layers it detects.
 ///
-/// Area2D detects, physics bodies block. A detects B when A's mask shares a bit with B's layer.
+/// A game places one of its kinds: an `Area2D` detects what overlaps it and blocks nothing, a
+/// `PhysicsBody2D` (`StaticBody2D`, `CharacterBody2D`) blocks and is blocked. Both take their shape and
+/// layers from here.
+///
+/// The shape is centred on the node and turns and scales with it: a circle of `radius`, a rectangle of
+/// `halfSize`, a capsule of `radius` and `height`, a convex polygon of up to 8 points (`polygonPoints`,
+/// or `setPolygon()` in code), or a world boundary, an endless line with everything beyond it solid.
+/// `oneWay` makes a platform that can be jumped through from below and landed on.
+///
+/// Layers are bits, named in the project's settings: `layer` says which layers the object is on, `mask`
+/// which layers it detects or is blocked by. A detects B when A's `mask` shares a bit with B's `layer`;
+/// each side decides for itself, so a coin can detect the player without the player detecting the coin.
+/// `mask` starts at 0 here (an area detects nothing until it is set), and at 1 on bodies. `overlaps()`
+/// asks directly whether two objects touch now, whatever their layers.
+///
+/// Every frame each area is tested against every other collision object, and each query looks at every
+/// object: fine for the tens of objects a DS scene has. At most 128 pairs can overlap at once (raise it
+/// with `-DDL_OVERLAPS=...` in the Makefile); radii must stay under 256 pixels.
 class CollisionObject2D : public Node2D
 {
     DL_NODE(CollisionObject2D, Node2D)

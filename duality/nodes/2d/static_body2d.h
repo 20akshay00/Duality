@@ -6,6 +6,20 @@
 #include "duality/nodes/2d/physics_body2d.h"
 
 /// A body that doesn't move by itself: walls, floors, platforms.
+///
+/// It blocks every body whose `mask` includes its `layer`: a level's solid parts, a door, the bricks of a
+/// breakout game. It adds nothing to `PhysicsBody2D` but its purpose. Ground drawn with a `TileMapLayer`
+/// needs no static bodies, since the layer's tiles block bodies themselves.
+///
+/// Give it a shape in the scene: `shape`, then `radius`, `halfSize` or the polygon's points. A world
+/// boundary makes an endless floor or wall, and `oneWay` a platform to jump up through.
+///
+///     { "name": "WallLeft", "type": "StaticBody2D",
+///       "props": { "shape": "Rect", "halfSize": [8, 240], "position": [-8, 224] } }
+///
+/// Code may still move it by setting `position` (a door sliding open); it doesn't push the bodies it
+/// moves into. Each static body is one more object that every query and every area looks at, so a large
+/// level is cheaper as tiles than as hundreds of bodies.
 class StaticBody2D : public PhysicsBody2D
 {
     DL_NODE(StaticBody2D, PhysicsBody2D)

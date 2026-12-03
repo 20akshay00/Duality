@@ -14,6 +14,19 @@
 /// game; code finds it by name.
 ///
 /// A map's Tiled objects without a class become Marker2Ds.
+///
+/// Use it to keep a position in the scene rather than in code, where a designer can move it: where the
+/// player starts, where enemies appear, the corners of a patrol. A plain `Node2D` would do the same; a
+/// marker says what it is for, and the editor draws it as a cross `gizmoExtents` pixels each way.
+///
+/// Place it in the scene file or the editor, or in Tiled as an object with no class: the marker goes at
+/// the point, or the middle of the object's box. Code reads its `globalPosition()`, usually through
+/// a `NodeRef`:
+///
+///     NodeRef<Marker2D> muzzle;                   // set in the scene file: "Gun/Muzzle"
+///     shot->position = muzzle->globalPosition();  // where the shot leaves the gun
+///
+/// It draws nothing and takes no sprite or video memory; it costs only its share of the scene memory.
 class Marker2D : public Node2D
 {
     DL_NODE(Marker2D, Node2D)

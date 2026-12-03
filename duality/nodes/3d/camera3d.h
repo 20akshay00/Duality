@@ -28,8 +28,24 @@ DL_ENUM(CameraProjection,
 
 /// The point of view the 3D world is drawn from: it looks along its own -z, its up is its y.
 ///
-/// The current camera of the top screen's scene draws the 3D picture (one per scene; the 3D layer must be
-/// in the screen plan). The picture fills the screen, 256 x 192 pixels.
+/// A scene that shows 3D needs one: without a camera nothing 3D is drawn. With several, the one made
+/// current is used (`setCurrent()`; in a scene file the last one marked wins), else the first in the
+/// tree, so switching to a cut-scene's view is `cutsceneCamera->setCurrent(true)`. To follow something,
+/// make the camera a child of it, or of a pivot `Node3D` the game turns.
+///
+/// `projection` chooses Perspective, where `fov` sets how much is seen from the bottom of the screen to
+/// the top (75 degrees by default), or Orthogonal, where `size` sets it in metres. `zNear` and `zFar` cut
+/// away what is nearer or further. The depth buffer (one distance per pixel, deciding which surface is
+/// in front) spreads its precision between them: keep `zNear` as large and `zFar` as small as the game
+/// allows, so that surfaces close together don't flicker through each other.
+///
+///     { "name": "Camera", "type": "Camera3D", "parent": "Pivot",
+///       "props": { "position": [0, 0, 7], "zNear": 0.25, "zFar": 40, "current": true } }
+///
+/// The DS has one 3D engine, attached to the main 2D engine, so 3D shows on the main engine's screen only:
+/// the top one unless the game has swapped the screens. The current camera of that screen's scene draws
+/// the picture, which fills the screen (256 x 192 pixels) as one background layer; the screen plan must
+/// give that layer (BG0) to 3D. Sprites and other layers can be in front of the picture or behind it.
 class Camera3D : public Node3D
 {
     DL_NODE(Camera3D, Node3D)

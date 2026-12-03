@@ -54,7 +54,36 @@ struct LayerLine
 /// A line effect on one background layer: changes where the layer is, and how opaque, line by line
 /// (waves, perspective floors, fog). The child of the Background2D, TileMapLayer or Label it changes.
 ///
-/// Make your own by deriving from it and overriding line(); WaveEffect and PerspectiveEffect are built in.
+/// The DS draws each screen one line (one row of pixels; a screen has 192) at a time, and its display
+/// settings can change between two lines. A background layer is one of the full-screen planes the
+/// hardware draws behind the sprites: a `Background2D` or `TileMapLayer` shows an image layer, and every
+/// `Label` on a screen shares the text layer. A layer effect changes one layer's settings line by line, the
+/// closest the DS has to a shader. For the whole screen's backdrop colour and fade use a `ScreenEffect`; for
+/// any display register, a `RawLineEffect`.
+///
+/// A script's subclass overrides `line()`, which receives the line's number and a `LayerLine`: its
+/// `placement` (where the layer is on that line, in 1/256 pixels) and its `opacity` (0 to 16). Work every
+/// line shares (a sine of an angle, a clamped setting) goes in `beginLines()`, called once a frame just
+/// before the lines. An effect that places the whole image itself, as a floor does, returns true from
+/// `placesLayer()`.
+///
+///     class Ripple : public LayerEffect        // the child of a Background2D
+///     {
+///         DL_NODE(Ripple, LayerEffect)
+///     public:
+///         void line(Engine, int y, LayerLine &l) const override
+///         {
+///             l.placement.refX += (sinFx(y * 1024 + phase) * 6).raw() >> 4; // fx12 -> 1/256 pixel
+///         }
+///         void process() override { phase = (phase + 400) & 0x7FFF; }
+///         int phase = 0;
+///     };
+///
+/// `line()` runs 192 times a frame for each screen, before the frame is drawn, so keep it to a few
+/// operations. It can't change anything within a line, read pixels or move sprites. The hardware has one
+/// opacity level per line, the frontmost see-through layer's, and a see-through layer turns that line's fade
+/// off. A layer's effects run in tree order, each starting from what the one before left; hidden ones don't
+/// run. Built in: `WaveEffect`, `PerspectiveEffect`.
 class LayerEffect : public Node2D
 {
     DL_NODE(LayerEffect, Node2D)

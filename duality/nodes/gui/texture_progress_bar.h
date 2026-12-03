@@ -21,6 +21,27 @@
 
 /// A bar showing its value as one of its texture's frames: frame 0 at minValue, the last at maxValue.
 /// Make the frames from one image of the full bar with an import setting (progressFrames).
+///
+/// Use it for health, energy, timers and loading bars: a `Range` the player sees but doesn't move.
+/// It takes no focus or touches; for a value the player sets, use `HSlider` or `VSlider`.
+///
+/// Draw the full bar as one image and put an import settings file beside it: the art converter cuts
+/// the image into levels, frame 0 empty and the last full, filling LeftToRight, RightToLeft,
+/// TopToBottom or BottomToTop. A texture with hand-drawn levels works the same. The bar shows the
+/// frame nearest its value: with 17 levels, a value of 75 between 0 and 100 shows frame 12. A frame
+/// or background around the bar is a child Sprite2D.
+///
+///     art/ui/health.png            the full bar
+///     art/ui/health.import.json    { "progressFrames": 17, "fill": "LeftToRight" }
+///
+///     health->setValue(player.hp); // the bar shows the nearest level
+///
+/// It is drawn as a hardware sprite (a small image the DS draws over the backgrounds, 128 per
+/// screen), so the texture must be a sprite size, 8 to 64 pixels a side. Its levels are uploaded to
+/// VRAM once and shared by every bar using that texture (a 64x8 bar with 17 levels takes 4.3 KB), and a
+/// change of value only changes the frame shown, with no drawing. `screens` defaults to the top
+/// screen; on the screen showing 3D, `drawAs` chooses between a sprite and a quad drawn by the 3D
+/// engine.
 class TextureProgressBar : public Range
 {
     DL_NODE(TextureProgressBar, Range)

@@ -20,6 +20,24 @@ struct SoundEntry;
 
 /// A range the player sets with the stylus or the d-pad: the base of HSlider and VSlider. A child named
 /// "Grabber" is moved along its box to the value.
+///
+/// A `Slider` is not placed in scenes itself: use `HSlider` for a row or `VSlider` for a column. Use
+/// one for a setting the player chooses within limits, such as a volume or a speed; to only show a
+/// value, use `TextureProgressBar`.
+///
+/// Like `Button`, it draws nothing itself. Set `size` to the length of the track, give it a Sprite2D
+/// child for the track and one named "Grabber" for the knob; the Grabber is moved along the box to
+/// the value. Then connect `valueChanged`:
+///
+///     { "name": "Volume", "type": "HSlider", "parent": ".",
+///       "props": { "position": [128, 300], "size": [96, 16], "maxValue": 31, "value": 20 } },
+///     { "name": "Grabber", "type": "Sprite2D", "parent": "Volume", "props": { "texture": "ui/knob" } }
+///
+/// The stylus sets the value where it touches the box, and dragging keeps setting it, also outside
+/// the box, until the stylus lifts. While it has the focus, each d-pad press along the slider moves
+/// the value one `step`; the other two directions move the focus on, as for any control. When
+/// `editable` is false the player can't change the value, but the slider still takes the focus.
+/// `moveSound` plays when the player changes the value.
 class Slider : public Range
 {
     DL_NODE(Slider, Range)

@@ -15,6 +15,24 @@
 
 /// A travelling sine wave across the lines of its parent's layer: each line moves sideways (or up and down)
 /// by a little more or less than the one above. Water, heat haze, dreams.
+///
+/// The DS draws each screen one line (one row of pixels; a screen has 192) at a time, and can move a
+/// background layer differently on each line. This effect shifts each line of its parent's layer by a sine
+/// wave that travels along the lines, so a still picture ripples without any extra frames of art. With
+/// `vertical` the lines move up and down instead, stretching and squeezing the picture like a reflection.
+/// For a movement a sine can't make, write your own `LayerEffect`.
+///
+/// Make it the child of the `Background2D`, `TileMapLayer` or `Label` it waves. Line y moves by
+/// `amplitude` pixels x sin(phase + y / `wavelength` turns), and the phase advances by `speed` 1/256 of a
+/// wave each frame; only lines from `top` to `bottom` move, so a lake can ripple below the shore. Its
+/// properties can be tweened, to calm the water for example:
+///
+///     createTween().tweenProperty(*getNode<WaveEffect>("Lake/Ripple"), "amplitude", 0, 60);
+///
+/// Under a `Label`, every Label on that screen waves: they share one layer. Where the wave brings in what
+/// lies beyond the picture's edges, the picture repeats if the parent's `repeat` is on; otherwise one copy
+/// shows. Its cost is that of any line effect: a few operations per line, 192 lines a
+/// frame per screen.
 class WaveEffect : public LayerEffect
 {
     DL_NODE(WaveEffect, LayerEffect)

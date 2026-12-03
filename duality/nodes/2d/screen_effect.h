@@ -37,7 +37,29 @@ struct ScreenLine
 /// A line effect on a whole screen: the backdrop colour and the fade, line by line (sky gradients, a fade
 /// down the screen). The child of a ScreenEnvironment: its screens.
 ///
-/// Make your own by deriving from it and overriding line(); GradientEffect is built in.
+/// The DS draws each screen one line (one row of pixels; a screen has 192) at a time, and some display
+/// settings can change between two lines. A screen effect changes two of them: the backdrop (the colour
+/// where no layer or sprite draws) and the fade (towards black or white). Choose it for the whole screen;
+/// to move or fade one background layer use a `LayerEffect`, and for any display register a
+/// `RawLineEffect`.
+///
+/// Make it the child of a `ScreenEnvironment`; it applies to that node's screens. A script's subclass
+/// overrides `line()`, which receives the line's number and a `ScreenLine` holding that line's `backdrop`
+/// and `fade` (-16 black to 16 white), and changes them:
+///
+///     class Scanlines : public ScreenEffect
+///     {
+///         DL_NODE(Scanlines, ScreenEffect)
+///     public:
+///         void line(Engine, int y, ScreenLine &l) const override { if (y & 1) l.fade = -3; }
+///     };
+///
+/// `line()` runs 192 times a frame for each screen, before the frame is drawn, so keep it to a few
+/// operations. Screen effects run after the layer effects, in tree order. A backdrop that changes from line
+/// to line takes another DMA channel (the hardware unit that copies each line's settings), and only one
+/// screen at a time can have one: if both ask, the main engine's (the top screen, unless the screens are
+/// swapped); the resource monitor counts the other.
+/// Built in: `GradientEffect`.
 class ScreenEffect : public Node2D
 {
     DL_NODE(ScreenEffect, Node2D)

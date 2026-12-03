@@ -13,6 +13,25 @@
 #include "duality/nodes/object/signal.h"
 
 /// A control with a value between minValue and maxValue, in steps: the base of HSlider and VSlider.
+///
+/// A `Range` is not placed in scenes itself: its kinds are. `HSlider` and `VSlider` let the player set
+/// the value; `TextureProgressBar` only shows it. What they share is described here.
+///
+/// The value is kept between `minValue` and `maxValue` and on a `step` from `minValue` (a step of 0
+/// allows any value). All are fixed point, like the engine's other gameplay values. `setValue()`
+/// fits what it is given to the limits and the step; `ratio()` and `setRatio()` work in 0 to 1
+/// instead. A scene may set the value before the limits: it is checked when the node enters the
+/// tree.
+///
+/// `valueChanged` is emitted with the new value whenever it changes in the tree, by the player or by
+/// code:
+///
+///     volume->valueChanged.connect<&Options::onVolume>(this); // void onVolume(fx12 value)
+///     health->setValue(health->value() - 10);
+///
+/// The step also sets how far one d-pad press moves a slider; with a step of 0, a press moves a
+/// sixteenth of the range. Choose a step that gives the d-pad player a sensible number of presses
+/// from end to end.
 class Range : public Control
 {
     DL_NODE(Range, Control)

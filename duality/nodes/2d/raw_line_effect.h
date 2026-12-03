@@ -27,7 +27,32 @@
 /// A line effect that sets the display registers directly, line by line, for what the other line
 /// effects don't cover.
 ///
-/// Make your own by deriving from it and overriding line().
+/// The DS draws each screen one line (one row of pixels; a screen has 192) at a time, and between two
+/// lines the hardware copies new values into the display registers (the settings that say how layers are
+/// placed, where the windows are, how colours blend). This effect hands a script those registers for each
+/// line, as the hardware takes them. Reach for it only for what `LayerEffect` (one layer's place and
+/// opacity) and `ScreenEffect` (the backdrop and fade) don't offer: window edges and rules, mosaic sizes,
+/// the blending control and levels.
+///
+/// It can be placed anywhere in the tree; `screens` says which screens it applies to. A script's subclass
+/// overrides `line()`, which receives the line's number and a `LineState` holding every register of that
+/// line, and changes them:
+///
+///     class Venetian : public RawLineEffect
+///     {
+///         DL_NODE(Venetian, RawLineEffect)
+///     public:
+///         void line(Engine, int y, LineState &r) const override
+///         {
+///             if ((y / 8) & 1) r.windowOut = 0; // every other band: outside the windows, nothing
+///         }
+///     };
+///
+/// `line()` runs 192 times a frame for each screen it applies to, before the frame is drawn, so keep it to a
+/// few operations. Raw effects run after the layer and screen effects, in tree order; a transition's mask
+/// (iris, wipe, slide) comes after them and takes the windows while it runs. Each line copies 12 words of
+/// registers when only placement and window edges vary, 17 when window rules, mosaic or blending vary too.
+/// The PC host reads the same registers, so it shows what the DS would.
 class RawLineEffect : public Node2D
 {
     DL_NODE(RawLineEffect, Node2D)

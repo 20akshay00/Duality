@@ -23,6 +23,26 @@
 
 /// How a whole screen looks: brightness, a fade towards black or white, a tint over all its colours, a
 /// mosaic, the backdrop colour and the echo (trails). One per screen.
+///
+/// Use it for a look that covers the whole screen: night (a blue `tint`), a dimmed playfield under a
+/// pause menu (`fade`), a hit flash (`brightness`), a pixelated dream (`mosaic`). `brightness` fades
+/// everything, text included; `fade` fades the images, sprites and backdrop (the colour where nothing is
+/// drawn) but leaves Labels readable unless `fadeLabels` is on, and a `ScreenWindow` can keep a region out
+/// of it. Its children can be `ScreenEffect`s, which vary the backdrop and fade line by line. On the screen
+/// that shows 3D, its 3D group sets that picture's ambient light, fog, outlines and toon and highlight
+/// colours.
+///
+/// Add one to a scene and set `screens`; its properties are applied every frame while it is in the tree, so
+/// they can be tweened, and when it leaves the tree its screens go back to normal:
+///
+///     createTween().tweenProperty(*getNode<ScreenEnvironment>("Look"), "fade", -10, 20);
+///
+/// One per screen: a second on the same screen overrides the first, and a scene transition's fade and
+/// mosaic go on top. Everything but the tint costs nothing per frame on the DS; changing the tint uploads
+/// the screen's palettes again (a few KB). The echo uses display capture (copying the finished picture back
+/// into video memory), which only the main engine has: it works on the top screen, or the bottom one while
+/// the screens are swapped, and while it is on that screen's sprites have 64 KB of video memory instead of
+/// 128. The echo's picture is one frame late.
 class ScreenEnvironment : public Node
 {
     DL_NODE(ScreenEnvironment, Node)

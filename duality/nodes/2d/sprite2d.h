@@ -45,6 +45,27 @@ DL_ENUM(DrawAs,
 /// At most 128 sprites show per screen. Its texture's frames are uploaded to the sprite
 /// memory of each screen in `screens` while the sprite is in the tree. A rotated or scaled sprite takes
 /// one of 32 rotation matrices per screen.
+///
+/// The node for characters, pickups and shots: anything small that moves. It is drawn as a hardware
+/// sprite, an image the DS draws by itself from a table of 128 entries per screen (OAM, object
+/// attribute memory), 8 to 64 pixels a side. Art larger than that is a `Background2D`; a sprite that plays animations is an
+/// `AnimatedSprite2D`.
+///
+/// The scene file names the texture (its path under `art/` without the extension). Code picks the frame,
+/// flips the image with a negative scale, or swaps the texture:
+///
+///     player->frame = 2;                                      // the texture's third frame
+///     player->scale.x = -1;                                   // mirrored: facing left
+///     player->setTexture(Texture::find("characters/robot"));
+///
+/// Video memory (VRAM) is paid per texture, the 128 entries per sprite. All of a texture's frames are in
+/// VRAM together while a sprite uses it, so changing `frame` copies nothing, and a hundred sprites of one
+/// texture hold its memory once. The texture is uploaded only to the screens in `screens()`: a sprite
+/// that moves between the screens needs Both. Past 128 sprites on a 2D screen, the rest are not drawn.
+///
+/// On the screen showing 3D, `drawAs` lets the 3D engine draw the sprite as a textured square (a quad).
+/// With Auto it does so when a hardware sprite would need a workaround: a tint, its own alpha, more than
+/// 64 pixels, all 32 rotation matrices taken, more than 128 sprites, or behind another quad.
 class Sprite2D : public Node2D
 {
     DL_NODE(Sprite2D, Node2D)

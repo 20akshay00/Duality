@@ -17,7 +17,21 @@
 
 /// Light from far away with parallel rays, like the sun, shining along the node's forward (-z) axis.
 ///
-/// Turn the node to aim it; its position doesn't matter. Up to 4 lights per screen: more are left out.
+/// The only kind of light the DS's 3D hardware has: there are no point lights or spotlights. Use one as
+/// the sun, and perhaps a second, dimmer one from another side as fill; a light made a child of the
+/// camera stays fixed to the view. Without lights, lit meshes show only the screen's ambient light
+/// (`ScreenEnvironment`).
+///
+/// Turn the node to aim it; its position doesn't matter. `lightColor` is its colour and `lightEnergy`
+/// scales it from 0 (off) to 1: the DS can't make a light brighter than its colour. `lightCullMask` picks
+/// the meshes it lights: those whose `layers` share a bit with it.
+///
+///     { "name": "Sun", "type": "DirectionalLight3D",
+///       "props": { "rotation": [-50, 30, 0], "lightColor": "#fff0d0" } }
+///
+/// The hardware has four light slots. The first four visible lights in tree order take them, and a
+/// fifth is left out, so there are up to 4 lights per screen. Light colours have 32 steps a channel.
+/// Lighting replaces a vertex's colour, so a lit material can't also use vertex colours.
 class DirectionalLight3D : public Node3D
 {
     DL_NODE(DirectionalLight3D, Node3D)

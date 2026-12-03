@@ -20,8 +20,25 @@
 
 /// A node with a position, rotation and scale in the 3D world, relative to its parent.
 ///
-/// The base of everything 3D: cameras and meshes. Its children move, turn and scale with it. Units are
-/// metres: x to the right, y up, -z forward (where an unturned camera looks).
+/// The base of everything 3D: cameras, meshes and lights. Its children move, turn and scale with it, so
+/// a plain Node3D groups things that move together, or serves as a pivot: a camera placed as its child a
+/// few metres back swings round it when it turns. Units are metres: x to the right, y up, -z forward
+/// (where an unturned camera looks).
+///
+/// `position` is in metres from the parent, `scale` stretches along the node's own axes, and `rotation`
+/// is in degrees in scene files and the editor (in code, binary radians: 32768 is a full turn; applied z
+/// first, then x, then y). `lookAt()` turns the node to face a point. To spin something, change its
+/// angle each frame:
+///
+///     rotation.y = (rotation.y + 256) & 0x7FFF;   // 256 is about 2.8 degrees a frame
+///
+/// `globalTransform()` and `globalPosition()` give the node's place in the world. They are updated once a
+/// frame after `process()`, so inside `process()` they are where the node was at the end of the previous
+/// frame. Hiding a node (`visible`) hides everything below it, 2D or 3D; a 2D node under a 3D one is
+/// placed as if the 3D node weren't there.
+///
+/// The DS has no floating point: positions and scales are fixed point (`fx12`, steps of 1/4096 metre),
+/// and rotations are good to about 0.1 %.
 class Node3D : public Node
 {
     DL_NODE(Node3D, Node)

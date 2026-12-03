@@ -22,6 +22,29 @@
 
 /// Its parent's image layer as a floor seen in perspective ("mode 7"): the node is a camera standing on the
 /// image (position: where, in the image's pixels; rotation: which way it looks). Racing games, world maps.
+///
+/// The DS draws each screen one line (one row of pixels; a screen has 192) at a time, and can move and
+/// scale a background layer differently on each line. This effect uses that to lay its parent's image flat:
+/// below the `horizon` line, each line shows one row of the floor, at distance `focal` x `height` /
+/// (y - `horizon`), so rows near the horizon are farther away and wider. Above the horizon the layer shows
+/// nothing.
+///
+/// Make it the child of the `Background2D` or `TileMapLayer` that becomes the floor, and move it like a
+/// camera. A rotation of 0 looks up the image (towards smaller y); rotation is in binary radians (32768 a
+/// turn). To ride behind a car:
+///
+///     auto *camera = getNode<PerspectiveEffect>("Floor/Driver");
+///     const Vector2 forward{sinFx(heading), -cosFx(heading)};  // the way the car faces
+///     camera->position = carPosition - forward * 40;            // 40 pixels behind it
+///     camera->rotation = heading;
+///
+/// `fog` fades the floor into the backdrop with distance, thickest at `drawDistance`; a `GradientEffect`
+/// behind it makes a sky.
+///
+/// The parent's image is loaded whole, at most 512 x 512 pixels. Without the parent's `repeat` the floor
+/// ends at `drawDistance`; with it, the image repeats to fill 512 x 512 and wraps forever (sizes that divide
+/// 512 tile seamlessly), but then nothing hides the lines above the horizon: cover them with a sky on the
+/// front layer or a `ScreenWindow`.
 class PerspectiveEffect : public LayerEffect
 {
     DL_NODE(PerspectiveEffect, LayerEffect)

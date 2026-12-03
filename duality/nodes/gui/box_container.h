@@ -36,6 +36,26 @@ DL_ENUM(BoxAlignment,
         DL_ENUM_VALUE(BoxAlignment, End))
 
 /// Lays out its child controls in a row or a column: the base of HBoxContainer and VBoxContainer.
+///
+/// A `BoxContainer` is not placed in scenes itself: use `HBoxContainer` for a row or `VBoxContainer`
+/// for a column. Use one so a menu's buttons needn't be placed by hand, and so a hidden or added entry
+/// moves the others up.
+///
+/// It places its visible child controls in tree order, each by its `size`, `separation` pixels
+/// apart, centred across the row or column. With no `size` of its own, the row is centred on the
+/// container; with one, `alignment` puts it at the start, centre or end of the box. Children that are
+/// not controls, such as a Sprite2D background, stay where they are. Children don't stretch to fill
+/// the box.
+///
+///     { "name": "Menu", "type": "VBoxContainer", "parent": ".",
+///       "props": { "position": [128, 320], "separation": 6 } },
+///     { "name": "Play", "type": "Button", "parent": "Menu", "props": { "size": [96, 18] } }
+///
+/// Layout costs nothing per frame. It runs when the container enters the tree and when a child is
+/// added or removed; after changing a child's size or visibility in code, call `queueSort()`:
+///
+///     menu->getNode<Button>("Continue")->visible = false;
+///     menu->queueSort();
 class BoxContainer : public Control
 {
     DL_NODE(BoxContainer, Control)

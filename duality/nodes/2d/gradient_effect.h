@@ -15,6 +15,22 @@
 
 /// The backdrop fading from one colour to another down the screen, a colour per line: skies, sunsets, the
 /// deep sea. The child of a ScreenEnvironment.
+///
+/// The backdrop is the colour the DS shows where no layer or sprite draws a pixel. This effect gives each
+/// line (one row of pixels; a screen has 192) its own backdrop colour, so the empty parts of a screen
+/// become a gradient without using tiles, palettes or a background layer. For one plain colour use the
+/// `ScreenEnvironment`'s `backdrop` instead; for anything else per line, write a `ScreenEffect`.
+///
+/// Make it the child of a `ScreenEnvironment`; it applies to that node's screens. Above line `top` the
+/// backdrop is `from`, below line `bottom` it is `to`, and between them it blends evenly. The colours are
+/// properties, so a tween can turn a day sky into dusk:
+///
+///     createTween().tweenProperty(*getNode<GradientEffect>("Look/Sky"), "to", Color::rgb(4, 4, 12), 120);
+///
+/// Only one screen at a time can have a backdrop that changes per line: if both ask, the main engine's
+/// (the top screen, unless the screens are swapped) gets it and the resource monitor counts the other.
+/// It shows only where nothing else is drawn, and behind a `PerspectiveEffect` floor's `fog`, which fades
+/// the floor into it with distance.
 class GradientEffect : public ScreenEffect
 {
     DL_NODE(GradientEffect, ScreenEffect)

@@ -53,9 +53,35 @@ struct InheritedState
 
 /// The base of everything in the scene tree: a name, a parent and children.
 ///
-/// A node does nothing by itself; its type decides what it is. Game code derives from a node type and
-/// overrides ready() (once, after its children are ready), process() (every frame), onEnterTree() and
-/// onExitTree(). A node's name is its path segment: "hud/score" is the child "score" of "hud".
+/// A node does nothing by itself; its type decides what it is. A plain `Node` has no position, so it
+/// suits what only organises or manages: a group of nodes, a game's rules. Anything with a place on the
+/// screens is a `Node2D` or a `Node3D`, which derive from it.
+///
+/// Game code is a script: a class in one header in `source/` that derives from a node type and has
+/// `DL_NODE` in its body. Its public fields become properties set in the scene file or the editor; a
+/// `NodeRef` field holds a path to another node. It overrides `ready()` (once, after its children are
+/// ready), `process()` (every frame, 60 per second), `onEnterTree()` and `onExitTree()`. A node's name is
+/// its path segment: "Hud/Score" is the child "Score" of "Hud", found with `getNode()`.
+///
+///     class Rules : public Node
+///     {
+///         DL_NODE(Rules, Node)
+///     public:
+///         int lives = 3;              // a property
+///         NodeRef<Label> livesLabel;  // set in the scene file: "Hud/Lives"
+///         void ready() override { livesLabel->format("Lives %d", lives); }
+///         void process() override
+///         {
+///             if (input::pressed("pause"))
+///                 tree()->changeScene("menu");
+///         }
+///     };
+///
+/// Scene nodes live in the scene memory, 64 KB shared by both screens' trees (a game raises it with
+/// `-DDL_SCENE_MEMORY=...`); a scene that doesn't fit stops with a message as it loads. `queueFree()`
+/// removes a node at the end of the frame. Signal connections and tweens come from fixed pools (by
+/// default 256 connections and 32 tweens). When the lid closes, every node gets `onPaused()`, and
+/// `onResumed()` when it opens.
 class Node
 {
     friend struct DlTypeDef_Node; // Node's registry entry (node.cpp); subclasses use DL_NODE

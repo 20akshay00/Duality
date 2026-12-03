@@ -41,8 +41,27 @@ DL_ENUM(WindowShape,
 /// A region of the screen with its own rules: which layers show inside it and outside it, and where the
 /// colour effects (dim, brighten, alpha) apply. Spotlights, fog banks, a lens, a split view.
 ///
-/// Each screen has two shaped windows and one made of sprites; the first ScreenWindow on a screen sets
-/// what shows outside all of them.
+/// A window is a hardware region of a screen with its own rules for what is drawn there. Each region
+/// (inside each window, and outside all of them) chooses which layers show (the text layer of the
+/// `Label`s, the front and back image layers, the sprites) and whether the colour effects apply: the dim
+/// or brighten of the `ScreenEnvironment`'s `fade`, and alpha blending (translucency). A lantern in a dark
+/// cave is an ellipse window whose inside is not dimmed, under a ScreenEnvironment that darkens the rest.
+///
+/// Place it like any node: it follows its parent and the camera, centred on the node, upright (rotation
+/// and scale are ignored), `size` in screen pixels. `shape` is `Rect`, `Ellipse`, or `Sprites`, whose shape
+/// is the opaque pixels of the sprites drawn as windows (`Sprite2D`'s `asWindow`). The Inside properties
+/// (`insideLabels` to `insideEffects`) set its own region; the Outside properties of the first ScreenWindow
+/// on a screen set what shows outside all of them. Its size can change every frame, to make a light
+/// flicker:
+///
+///     auto *lantern = getNode<ScreenWindow>("Wanderer/Lantern");
+///     lantern->size = Vector2{96, 72} * keep;   // keep: an fx12, 1 = full light
+///
+/// Each screen has two shaped windows and one made of sprites. They go to the ScreenWindows on a screen in
+/// tree order: `Rect` and `Ellipse` take window 0, then window 1; `Sprites` takes the sprite window; more
+/// are left out, and the resource monitor counts them. Where windows overlap, window 0 wins, then 1, then
+/// the sprite window. A window is at most 255 pixels wide (a full-width rectangle leaves the last column
+/// out), and a transition's mask (iris, wipe, slide) takes the windows while it runs.
 class ScreenWindow : public Node2D
 {
     DL_NODE(ScreenWindow, Node2D)

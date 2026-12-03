@@ -37,6 +37,24 @@
 /// Make it a child of what it follows (the player). With screens Both, the two screens are one tall
 /// window with the 64 pixel gap, the camera at the middle of the top screen. The last enabled camera to
 /// enter the tree is used.
+///
+/// Without a camera each screen shows a fixed part of the world. Use one to scroll a level larger than the
+/// screens. What must stay put goes under a `CanvasLayer` (a HUD, menus), far scenery under a
+/// `Parallax2D`, and `Label`s never scroll. There is no zoom.
+///
+/// Put the camera under the player and set `limitLeft`, `limitTop`, `limitRight` and `limitBottom` to the
+/// level's edges. Each frame it takes its global position, then applies the drag margins (the player
+/// moves within a box before the view follows), smoothing, `offset` and the limits. A shake:
+///
+///     camera->offset = Vector2{3, 0};                                     // on a hit
+///     createTween().tweenProperty(*camera, "offset", Vector2{0, 0}, 12);  // settles over 12 frames
+///
+/// Call `resetSmoothing()` after a teleport, so the view jumps instead of gliding there.
+///
+/// With `screens` Both, the two screens are one window 256 pixels wide, with the 64-pixel gap between
+/// them counted as world that isn't shown; the camera sits at the middle of the top screen, and an
+/// `offset` of (0, 256) follows on the bottom one instead. With Top and Bottom, each screen can have its
+/// own camera, or none. The view moves in whole pixels.
 class Camera2D : public Node2D
 {
     DL_NODE(Camera2D, Node2D)

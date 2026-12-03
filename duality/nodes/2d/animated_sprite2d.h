@@ -31,6 +31,24 @@
 ///
 /// Each frame is shown as long as the art file says (in 1/60 s), times 1 / speed. A non-looping
 /// animation stops on its last frame and emits `finished`.
+///
+/// Choose it over a `Sprite2D` whose `frame` you set by hand when the art file already says which frames
+/// form an animation and how long each is shown. The animations come from the file: one per tag; without
+/// tags, one per top-level layer; or, with a single layer, one over all frames. Durations are rounded to
+/// whole frames at 60 per second.
+///
+/// Set `animation` in the scene file; in code, switch with `play()` and react to the end of a non-looping
+/// one through `finished`:
+///
+///     robot->play("Jump");                               // from its first frame, unless already playing
+///     robot->finished.connect<&Player::onLanded>(this);  // in ready(): Player::onLanded(AnimatedSprite2D &)
+///
+/// A name the texture doesn't have stops the game with a message listing its animations. The frame
+/// advances before the node's `process()`, so a script derived from it may override `process()` without
+/// calling this class's.
+///
+/// The costs are a `Sprite2D`'s. All of the texture's frames are in video memory together, so a long
+/// animation takes more of it, but stepping from frame to frame copies nothing.
 class AnimatedSprite2D : public Sprite2D
 {
     DL_NODE(AnimatedSprite2D, Sprite2D)

@@ -45,6 +45,24 @@ DL_ENUM(Align,
 /// (y 0 to 192 the top screen, 256 to 448 the bottom one). The position is the top of the line.
 /// Rotation and scale are ignored. Keep labels an 8x8 cell apart: where two share a cell, the later one
 /// wins it.
+///
+/// Use it for all game text: scores, dialogue, menus. Its glyphs are drawn into tiles of a background
+/// layer kept for text, in front of the sprites and image layers, so text takes no sprites. The font has
+/// variable-width characters and may have an outline or a shadow; the engine has `ark12` (the default),
+/// `ark12_shadow` and `ark10`, and a game can add its own.
+///
+/// Set the text, colours and `align` in the scene file; in code, change the text:
+///
+///     score->format("Score %d", points);  // printf-style
+///     banner->setText("GAME OVER");        // as is: '%' is just a character
+///
+/// Text is one line of at most 47 characters and 256 pixels, cut beyond that, clipped at the screen edge
+/// and never wrapped. The glyphs are redrawn only when the text, the font or the position within an 8x8
+/// cell changes; setting the same text again, or a new colour, redraws nothing.
+///
+/// Per screen, text has 1023 tiles of its own (a full 256 by 16 pixel line takes 2 KB of their 32 KB), and
+/// each distinct pair of `color` and `outlineColor` takes one of 15 text palettes (tables of colours); one
+/// more stops the game with a message. Labels never scroll with a `Camera2D`.
 class Label : public Node2D
 {
     DL_NODE(Label, Node2D)

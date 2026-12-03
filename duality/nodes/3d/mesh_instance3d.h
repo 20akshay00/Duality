@@ -16,8 +16,23 @@ class Texture;
 
 /// Draws a 3D shape where the node is.
 ///
-/// Every drawn mesh counts towards the 3D hardware's limits per frame: 2048 polygons and 6144 vertices
-/// (the resource monitor shows them).
+/// The visible part of a 3D scene: choose a `mesh`, size it with the node's `scale` and turn it with its
+/// `rotation`. The built-in meshes are BoxMesh, PlaneMesh, SphereMesh and CylinderMesh. `materialOverride`
+/// names a material from materials/ for colour, texture and shading (none: plain white, lit), and
+/// `layers` chooses which `DirectionalLight3D`s light it.
+///
+///     { "name": "Ball", "type": "MeshInstance3D",
+///       "props": { "mesh": "SphereMesh", "materialOverride": "toon", "scale": [1.6, 1.6, 1.6] } }
+///
+/// Materials are shared: changing one in code changes every mesh that uses it, so a script that wants
+/// its own look points `materialOverride` at a material of its own. A material or texture changed by a
+/// script shows from the next frame.
+///
+/// The 3D hardware draws at most 2048 polygons (a quad counts as one) and 6144 vertices (corner points)
+/// a frame; past that it drops the rest. Every drawn mesh counts: a box is 6 quads, a sphere 128
+/// polygons and 480 vertices. The resource monitor shows the totals. A material's texture is held in 3D
+/// texture memory while the node is in the tree, and how much of that there is depends on the VRAM
+/// recipe (up to 512 KB).
 class MeshInstance3D : public Node3D
 {
     DL_NODE(MeshInstance3D, Node3D)

@@ -53,8 +53,25 @@ DL_ENUM(FocusMode,
 /// The base of GUI nodes: a box that takes the focus and touches. It draws nothing; its children (a
 /// Label, a Sprite2D) are its look.
 ///
-/// A child named "Focus" is shown only while the control has the focus. Put controls under a
-/// CanvasLayer on a screen with a camera: touches are in screen pixels.
+/// Use a plain `Control` for a box that only needs to be tapped or focused; for menus, pick one of its
+/// kinds: `Button` to be pressed, `HSlider` or `VSlider` to set a value, `Keyboard` to type text, and
+/// `HBoxContainer` or `VBoxContainer` to line them up. The DS has two inputs for a menu: the stylus on
+/// the touch screen (the bottom one) and the d-pad with the face buttons. A control serves both.
+///
+/// `size` is the box, centred on the node's position. One control in the tree has the focus, or none:
+/// a tap gives it to the topmost control under the stylus (the last in tree order) and emits
+/// `touched`; `ui_up`, `ui_down`, `ui_left` and `ui_right` move it to the nearest control in that
+/// direction; `grabFocus()` takes it from code. `focusMode` says which of these may focus it, and
+/// `autofocus` takes the focus on entering the tree. A child named "Focus" is shown only while the
+/// control has the focus, so a highlight or an arrow needs no code:
+///
+///     play->grabFocus();
+///     play->focusEntered.connect<&Title::onPlayFocused>(this);
+///
+/// Touches come from the bottom screen only: a control on the top screen can take the focus by the
+/// d-pad but can't be tapped. Put controls under a CanvasLayer on a screen with a camera: touches are
+/// in screen pixels. Hidden controls take no touches or focus, and the GUI takes no input during a
+/// transition's "out", so a menu can't start two scene changes.
 class Control : public Node2D
 {
     DL_NODE(Control, Node2D)

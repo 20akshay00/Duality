@@ -36,6 +36,23 @@ DL_ENUM(ImageLayer,
 ///
 /// Rotation and scale turn and scale the image about that corner. A layer shows one image per screen: if
 /// two on the same layer overlap a screen, the later one in the tree is shown.
+///
+/// Use it for a picture too large for a sprite: a sky, a title screen, a painted backdrop. An image layer
+/// is one of the screen's hardware backgrounds, a grid of 8x8-pixel tiles drawn under, between or over
+/// the sprites; the standard screen plan has two per screen, Front and Back. A level built from a tile
+/// set in Tiled is a `TileMapLayer` instead, on the same layers.
+///
+/// The scene file names the texture and the `layer`. The image may be any size and moving the node
+/// scrolls it, clipped at the screen edges; put it under a `Parallax2D` to scroll it slower than the
+/// camera, or move it in code:
+///
+///     clouds->position.x -= 0.25_fx;  // in process(): drift left a quarter pixel a frame
+///
+/// The converter stores each distinct 8x8 tile once (mirrored copies included), and they must fit in the
+/// screen's pool of 1023 image tiles, shared by both layers; it reports how many an image needs. Each
+/// image has its own palette of up to 255 colours. A still image costs nothing per frame. Zoomed far
+/// out, an image is clipped at 512x512 pixels. A sprite's `zIndex` against this node's puts the sprite in
+/// front of, between or behind the layers.
 class Background2D : public Node2D
 {
     DL_NODE(Background2D, Node2D)

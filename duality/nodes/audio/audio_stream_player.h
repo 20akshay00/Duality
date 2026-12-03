@@ -34,8 +34,26 @@
 /// A sound the game controls: music, a jingle, or an effect to start and stop. (One-off effects need no
 /// node: audio::play.)
 ///
-/// Music fades in over `fade` frames and out when stopped; a jingle plays over the music, which is
-/// lowered meanwhile. Leaving the tree stops it.
+/// Use one for music, a loop the game stops later (an engine hum), or a jingle whose end it waits for;
+/// a click or a hit is simpler as `audio::play("ui/click")`, which fires and forgets. What `stream` names decides how it plays: a recording
+/// or chip sound as an effect, a module as music, or as a jingle with `jingle` set.
+///
+/// `autoplay` starts it when the node enters the tree; otherwise the game calls `play()`, which restarts
+/// an effect that is already playing. `finished` is emitted when the sound ends by itself, not on
+/// `stop()`:
+///
+///     gameOverJingle->play();
+///     gameOverJingle->finished.connect<&Catcher::showScore>(this);
+///
+/// Music fades in over `fade` frames and out when stopped. Leaving the tree stops the sound, but a new
+/// scene whose player asks for the same song keeps it playing, so music carries across scenes. `pitch`
+/// applies to effects only; `loop` and `fade` to music only.
+///
+/// The DS has 16 hardware sound channels, each playing one sound at a time. Music takes as many as its
+/// song has and effects take free ones; a node's effect is not cut short when they run out, while an
+/// `audio::play` effect may be. There is one music player, so starting another song replaces the one
+/// playing: songs fade out and in but don't cross-fade. A jingle is a module of at most 4 channels,
+/// played over the music, which is lowered meanwhile.
 class AudioStreamPlayer : public Node
 {
     DL_NODE(AudioStreamPlayer, Node)

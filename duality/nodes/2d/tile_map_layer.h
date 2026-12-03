@@ -39,6 +39,25 @@ struct MapCell
 ///
 /// The map may be any size: the screen shows the part the camera looks at. Its tiles' collision shapes
 /// block bodies. Rotation and scale turn and scale the drawing (about the corner), not the collision.
+///
+/// The node for levels. Maps are made in Tiled and saved under `maps/`; the build turns each map into a
+/// scene with one TileMapLayer per tile layer and a node per object, so `tree()->changeScene("level1")`
+/// starts a level. It draws on an image layer, one of the screen's hardware backgrounds (a grid of 8x8-pixel
+/// tiles), as a `Background2D` does; choose that one for a single picture rather than a map.
+///
+/// Code reads the map: the cell under a point, and the custom data set on its tile in Tiled.
+///
+///     const TileData tile = ground->cellTileData(ground->worldToMap(walker->globalPosition()));
+///     const char *kind = tile.valid() ? tile.customString("kind") : "air";
+///
+/// Collision comes from Tiled's tile collision editor (rectangles, convex polygons of up to 8 points,
+/// circles; one-way with a `oneWay` property). A moving body tests only the cells under its path, so
+/// hundreds of solid tiles cost a few cells' tests. `Area2D`s don't detect tiles.
+///
+/// Tiles may be 8, 16 or 32 pixels. The converter stores each distinct 8x8 tile once, and a screen's two
+/// image layers share one pool of 1023 of them with `Background2D`s; a tile set has up to 256 colours.
+/// Flipped tiles cost nothing extra. The standard screen plan has two image layers, Front and Back:
+/// sprites can be drawn in front of both, between them or behind both, by their `zIndex`.
 class TileMapLayer : public Node2D
 {
     DL_NODE(TileMapLayer, Node2D)

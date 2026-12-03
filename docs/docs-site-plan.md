@@ -18,6 +18,7 @@ never heard of VRAM banks or OAM.
 | S-3 walkthrough pages in the site | not started |
 | S-4 look and theme | done 2026-12-03 (approved): editor colours, logo and favicon in `site/conf.py` (`site/_static/logo.svg`, `lockup-light.svg`, `lockup-dark.svg` from `docs/media/make_banner.py`; `site/_templates/sidebar/brand.html`); IBM Plex web fonts; code colours in `site/_ext/duality_pygments.py`; family badges and node icons in `tools/make_reference.py` (17 tests), reference index as tables; `site/_static/site.css` |
 | S-5 getting-started guide | not started |
+| R-1 longer type descriptions | done 2026-12-03 (approved): all 42 type blocks, 2.4 -> 10 sentences on average; site builds without warnings. Walkthrough errors found on the way (not fixed here): art.html shows `setFrame(3)` (Sprite2D has a `frame` field) and its section 8 says image layers can't rotate or scale; sound.html section 7 says every effect may be cut short (only `audio::play`'s are; a node's aren't) |
 | O-0 onboarding plan in detail (numbers, sources, widgets) | done 2026-12-03 (awaiting approval): `docs/onboarding-outline.md` (sections, widgets, defaults, settings, examples per chapter), `site/onboarding/numbers.md` (every number with its GBATEK section), `site/onboarding/glossary.md`; draft table below corrected |
 | W-1 widget kit | done 2026-12-03 (awaiting approval): `site/_static/widgets/` (`kit.js`, `kit.css`, `vram-banks.js` for O-3, `kit-demo.js`), `site/widget-kit.md` (orphan page: how to embed and write a widget, both demos); loaded from `conf.py` |
 | O-1 .. O-11 chapters | not started |
@@ -164,11 +165,6 @@ Made in S-4 (2026-12-03):
   hidden and only feed the sidebar.
 
 Open (decided in the piece named):
-- Longer type descriptions, like Godot's (proposed after S-4): members already match Godot's
-  length (1.3 sentences on average, Godot 1-2), but type descriptions average 2.4 sentences
-  against Godot's several paragraphs. A piece of its own: write the `///` blocks of each type
-  (what it's for, how it's used, limits, links to its walkthrough and onboarding chapter);
-  the editor's Docs panel gains the same text.
 - Whether walkthrough pages are restyled to the site's look or embedded as they are (S-3).
 - Host: Read the Docs (versions per release, translations, previews of pull requests) or GitHub
   Pages (simpler; one version) (H-1). Read the Docs wins once there are releases to keep apart.
@@ -276,6 +272,28 @@ Read: `docs/editor-identity.html` (the editor's colours and the node family colo
 - System font stack for text, a monospace one for code; no web fonts unless the owner asks.
 - Nothing decorative: no gradients, hero banners or card grids.
 - Done when: the owner approves the look on a reference page, an onboarding page and the front page.
+
+### R-1 Longer type descriptions
+
+Why: members already match Godot's length (1.3 sentences on average; Godot 1-2), but type
+descriptions averaged 2.4 sentences against Godot's several paragraphs. The text goes in each
+type's `///` block (above `class X`), so the editor's Docs panel and the site gain it together.
+
+Rules for each block:
+- The first line stays the one-line summary (tables and tooltips show it); change it only if wrong.
+- Then 3-5 short paragraphs, about 6-12 sentences: what the type is for and when to pick it over
+  its neighbours; how it's used (scene set-up, then a short C++ example with the engine's real API:
+  actions, tweens, signals); the DS limits and costs a game can act on (counts, per screen, memory),
+  with numbers only where the code or a walkthrough states them; related types.
+- Names in backticks (`moveAndSlide()`, `Camera2D`) become links on the site. An example is lines
+  indented four spaces after `///`. Paragraphs are separated by a bare `///`.
+- CLAUDE.md's doc rules hold: what it does, units, limits the user can act on; no internals; no
+  mention of Godot. Plain wording, British spelling as elsewhere. A DS term is explained where it
+  first appears (the reader knows an engine, not the DS).
+- Every function or property named must exist (checked against the header); every claim against
+  the code or the type's walkthrough page.
+- Done when: every type has its block, the site builds without warnings, the editor's Docs panel
+  shows them, and the owner has read a sample from each group.
 
 ### S-5 Getting-started guide
 

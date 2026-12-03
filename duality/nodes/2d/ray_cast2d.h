@@ -14,8 +14,22 @@
 
 /// A ray from the node to targetPosition, reporting the first thing it hits.
 ///
-/// Asked once per frame when read (isColliding(), collider(), collisionPoint()); it turns and scales
-/// with the node.
+/// Use it to ask what lies in a direction from a fixed place on a node: the ground ahead of an enemy's
+/// feet, a line of sight, an aiming guide. It hits bodies and tile layers by default, and areas with
+/// `collideWithAreas`; `mask` picks the layers, and `excludeParent` keeps a player's ray from seeing the
+/// player. To move a shape and stop at what it hits, use a body's `moveAndCollide()` instead.
+///
+/// `targetPosition` is in the node's own space, so the ray turns and scales with the node. Read the
+/// answer with `isColliding()`, `collider()`, `collisionPoint()`, `collisionNormal()`, and
+/// `colliderMapCell()` for a tile:
+///
+///     if (!floorAhead->isColliding())   // no ground in front of the feet
+///         velocity.x = -velocity.x;     // turn round at the ledge
+///
+/// The answer is worked out the first time it is read in a frame and kept for the rest of that frame,
+/// so reading it several times costs one cast. After moving the ray or changing its settings within the
+/// frame, `forceRaycastUpdate()` casts again. Each cast looks at every collision object in the scene,
+/// but only at the tiles along its path.
 class RayCast2D : public Node2D
 {
     DL_NODE(RayCast2D, Node2D)
