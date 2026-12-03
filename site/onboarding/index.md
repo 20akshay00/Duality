@@ -13,7 +13,8 @@ real thing (or in an emulator). You don't need to know anything about graphics h
    for a frame.
 2. [Two screens, two 2D engines](screens.md): why each screen has its own drawing hardware, and
    what that means for your scenes.
-3. VRAM
+3. [VRAM](vram.md): the 656 KB the display draws from, the nine banks it comes in, and what 3D
+   costs 2D.
 4. Backgrounds and tile maps
 5. Sprites
 6. Colour and palettes
@@ -32,6 +33,7 @@ Chapters without a link aren't written yet. If you meet a word you don't know, i
 
 machine
 screens
+vram
 numbers
 glossary
 ```

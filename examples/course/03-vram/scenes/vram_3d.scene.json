@@ -1,0 +1,21 @@
+{
+  // The "3D" VRAM recipe: one 128 KB texture bank; the main engine keeps
+  // 128 KB of backgrounds but has 64 KB of sprites and no Image layers.
+  // A box turns on the 3D layer (BG0). Left / Right: the other recipes.
+  "layout": "Single",
+  "screen": "Top",
+  "screenPlan": { "BG0": "3D", "BG1": "Labels", "BG2": "Off", "BG3": "Off" },
+  "vramRecipe": "3D",
+  "nodes": [
+    { "name": "Tour", "type": "RecipeTour", "props": { "previousScene": "vram_2d", "nextScene": "vram_big_textures" } },
+    { "name": "Camera", "type": "Camera3D", "parent": ".",
+      "props": { "position": [0, 0.6, 4], "rotation": [-8, 0, 0], "current": true } },
+    { "name": "Light", "type": "DirectionalLight3D", "parent": ".", "props": { "rotation": [-40, -30, 0] } },
+    { "name": "Box", "type": "Spinner", "parent": ".", "props": { "mesh": "BoxMesh", "rotation": [20, 0, 0] } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "\"3D\"", "position": [128, 8], "align": "Center", "color": "#ffe070" } },
+    { "name": "Note", "type": "Label", "parent": ".",
+      "props": { "text": "3D, with 2D's sprites halved.", "position": [128, 172], "align": "Center" } },
+    { "name": "Ball", "type": "Sprite2D", "parent": ".", "props": { "texture": "ball", "position": [32, 96] } }
+  ]
+}

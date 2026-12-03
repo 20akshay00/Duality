@@ -1,0 +1,8 @@
+{
+  "name": "vram",
+  "title": "Duality course: VRAM",
+  "subtitle": "Chapter 3",
+  "author": "github.com/20akshay00",
+  "startScene": "vram_2d",
+  "startSceneOther": "report"
+}

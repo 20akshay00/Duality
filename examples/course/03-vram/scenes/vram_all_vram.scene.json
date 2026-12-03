@@ -1,0 +1,17 @@
+{
+  // The "3DAllVram" VRAM recipe: all four texture banks (512 KB); the main
+  // engine keeps 16 KB of backgrounds, too little for Labels (48 KB), so this screen has no text.
+  // A box turns on the 3D layer (BG0). Left / Right: the other recipes.
+  "layout": "Single",
+  "screen": "Top",
+  "screenPlan": { "BG0": "3D", "BG1": "Off", "BG2": "Off", "BG3": "Off" },
+  "vramRecipe": "3DAllVram",
+  "nodes": [
+    { "name": "Tour", "type": "RecipeTour", "props": { "previousScene": "vram_big_textures", "nextScene": "vram_2d" } },
+    { "name": "Camera", "type": "Camera3D", "parent": ".",
+      "props": { "position": [0, 0.6, 4], "rotation": [-8, 0, 0], "current": true } },
+    { "name": "Light", "type": "DirectionalLight3D", "parent": ".", "props": { "rotation": [-40, -30, 0] } },
+    { "name": "Box", "type": "Spinner", "parent": ".", "props": { "mesh": "BoxMesh", "rotation": [20, 0, 0] } },
+    { "name": "Ball", "type": "Sprite2D", "parent": ".", "props": { "texture": "ball", "position": [32, 96] } }
+  ]
+}

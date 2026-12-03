@@ -1,0 +1,18 @@
+{
+  // The "2D" recipe (the default): no 3D, and 128 KB each of sprites and backgrounds for both
+  // engines. The top screen shows sprites and labels. Left / Right: the other recipes.
+  "layout": "Single",
+  "screen": "Top",
+  "screenPlan": { "BG0": "Off", "BG1": "Labels", "BG2": "Off", "BG3": "Off" },
+  "vramRecipe": "2D",
+  "nodes": [
+    { "name": "Tour", "type": "RecipeTour", "props": { "previousScene": "vram_all_vram", "nextScene": "vram_3d" } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "\"2D\"", "position": [128, 8], "align": "Center", "color": "#ffe070" } },
+    { "name": "Note", "type": "Label", "parent": ".",
+      "props": { "text": "No 3D. Every bank goes to 2D.", "position": [128, 40], "align": "Center" } },
+    { "name": "Ball1", "type": "Sprite2D", "parent": ".", "props": { "texture": "ball", "position": [64, 112] } },
+    { "name": "Ball2", "type": "Sprite2D", "parent": ".", "props": { "texture": "ball", "position": [128, 112] } },
+    { "name": "Ball3", "type": "Sprite2D", "parent": ".", "props": { "texture": "ball", "position": [192, 112] } }
+  ]
+}

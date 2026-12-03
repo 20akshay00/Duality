@@ -90,7 +90,7 @@
       const s = recipe[b], max = maxOffset(b, s.use);
       if (max === undefined)
         return `bank ${LETTERS[b]} can't be ${s.use} (it can be ${allowedUses(b).join(", ")})`;
-      if (s.offset > max) return `bank ${LETTERS[b]}: ${s.use} takes offset 0-${max}, not ${s.offset}`;
+      if (s.offset > max) return `bank ${LETTERS[b]} takes offsets 0-${max} for ${s.use}, not ${s.offset}`;
     }
     for (let a = 0; a < 9; a++)
       for (let b = a + 1; b < 9; b++) {
@@ -103,7 +103,7 @@
       return "3D textures need a bank for 3D texture palettes (E, F or G); give one that use first";
     for (const u of ["MainBg", "MainSprites", "SubBg", "SubSprites"])
       if (has(recipe, u) && contiguous(recipe, u) === 0)
-        return `${USES[u].text.toLowerCase()} must start at offset 0: the hardware counts tiles from there`;
+        return `${USES[u].text.toLowerCase()} must start at offset 0, because the hardware counts tiles from there`;
     return null;
   }
 
@@ -195,7 +195,7 @@
     function renderBank() {
       const s = recipe[selected], b = selected;
       bankPanel.textContent = "";
-      bankPanel.append(h("h4", { text: `Bank ${LETTERS[b]}, ${size(BANK_BYTES[b])}: ${USES[s.use].text}` }));
+      bankPanel.append(h("h4", { text: `Bank ${LETTERS[b]}, ${size(BANK_BYTES[b])}` }));
       bankPanel.append(dsw.choice({ label: "Use:", value: s.use,
         options: allowedUses(b).map(use => ({ value: use, label: USES[use].text, title: use })),
         onChange: use => attempt(use) }));
@@ -219,8 +219,10 @@
       const sprites = dsw.counter({ label: "Sprites", limit: 128 * KB, format: size });
       bg.set(e.bg); sprites.set(e.sprites);
       return h("div", { class: "dsw-card" }, h("h4", { text: title }), bg, sprites,
-        yesNo(e.bgExt, "256-colour palettes per layer (Image layers): " + layers(e.bgExt)),
-        yesNo(e.spriteExt, "256-colour sprites with their own palettes"));
+        yesNo(e.bgExt, e.bgExt ? "Image layers (their own 256-colour palettes) on " + layers(e.bgExt)
+          : "No Image layers (no bank for their palettes)"),
+        yesNo(e.spriteExt, e.spriteExt ? "256-colour sprites with their own palettes"
+          : "No 256-colour sprites with their own palettes"));
     }
 
     function render() {
@@ -251,10 +253,11 @@
       gets.textContent = "";
       gets.append(engineCard("Main engine", a.main), engineCard("Sub engine", a.sub),
         h("div", { class: "dsw-card" }, h("h4", { text: "3D engine (draws through the main engine)" }), tex, pal,
-          a.textureSlots.length ? h("div", { class: "dsw-small", text: "Texture slots: " + a.textureSlots.join(", ") +
-            (a.textureSlots.includes(1) && (a.textureSlots.includes(0) || a.textureSlots.includes(2))
-              ? ". Compressed 4x4 textures possible (they need slot 1 and slot 0 or 2)." : ". No compressed 4x4 textures (they need slot 1 and slot 0 or 2).") })
-            : yesNo(false, "No 3D: no bank holds textures"),
+          a.textureSlots.length ? h("div", { class: "dsw-small", text: (a.textureSlots.length > 1 ? "Texture slots " : "Texture slot ") +
+            a.textureSlots.join(", ") + (a.textureSlots.includes(1) && (a.textureSlots.includes(0) || a.textureSlots.includes(2))
+              ? ", so compressed 4x4 textures are possible (they need slot 1 and slot 0 or 2)."
+              : ", so no compressed 4x4 textures (they need slot 1 and slot 0 or 2).") })
+            : yesNo(false, "No 3D, because no bank holds textures"),
           a.unused ? h("div", { class: "dsw-small", text: size(a.unused) + " of VRAM unused (banks set to Off)" }) : null));
       setting.textContent = settingText(recipe);
     }

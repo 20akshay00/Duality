@@ -1,0 +1,5 @@
+// The VRAM tour's input actions (core/input/input.h).
+{
+  "next_recipe": ["Right"],
+  "previous_recipe": ["Left"]
+}
