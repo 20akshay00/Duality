@@ -31,6 +31,23 @@ GROUPS = [
     ("Audio", ("audio",)),
 ]
 
+# The node icons (editor/icons/nodes/TYPE.png; the build copies them to _static/icons/nodes/) and the
+# family each is drawn in (docs/editor-identity.html, section 3). A type without an icon uses its
+# nearest base's, as the editor does, and so shows that base's family. A test checks that every
+# icon file is listed here.
+REPO = Path(__file__).resolve().parent.parent
+ICON_DIR = REPO / "editor" / "icons" / "nodes"
+FAMILIES = {  # family -> (its name on the badge, icons drawn in it)
+    "2d": ("2D", {"AnimatedSprite2D", "Background2D", "Camera2D", "Marker2D", "Node2D", "Parallax2D",
+                  "Sprite2D", "TileMapLayer"}),
+    "3d": ("3D", {"Camera3D", "DirectionalLight3D", "MeshInstance3D", "Node3D"}),
+    "physics": ("Physics", {"Area2D", "CharacterBody2D", "CollisionObject2D", "PhysicsBody2D", "RayCast2D",
+                            "StaticBody2D"}),
+    "gui": ("GUI", {"Button", "CanvasLayer", "Control", "Keyboard", "Label"}),
+    "audio": ("Audio", {"AudioStreamPlayer"}),
+    "plain": ("Node", {"Node", "Instance"}),
+}
+
 
 def slug(name):
     """A file or label name: 'Save data' -> 'save-data'."""
@@ -70,6 +87,22 @@ def code_span(text):
     return f"{fence}{pad}{text}{pad}{fence}"
 
 
+def md_escape(text):
+    """Text that Markdown shows as written (CommonMark lets any ASCII punctuation be escaped)."""
+    return re.sub(r"([\\`*_{}\[\]<>()#+\-.!|&~^=:;,\"'%$@?/])", r"\\\1", text)
+
+
+# Words a signature colours as types though they have no page (C++'s and the engine's value
+# types), and C++ keywords it marks.
+VALUE_TYPES = {"void", "bool", "char", "int", "unsigned", "float", "double", "size_t", "int8_t", "int16_t",
+               "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t", "fx12", "angle",
+               "Vector2", "Vector3", "Vector2i", "Rect2", "Color", "EulerAngles", "String", "NodePath",
+               "Signal", "Texture", "Font", "Material", "Mesh", "Sound", "SoundEntry", "TileMap",
+               "PointList", "Engine", "Screen"}
+KEYWORDS = {"const", "constexpr", "virtual", "static", "inline", "struct", "class", "enum", "override",
+            "nullptr", "true", "false", "operator", "explicit", "noexcept"}
+
+
 def number(v, places=3):
     """A default as a person writes it: 0.5000 -> 0.5. Fixed point stores most decimals
     inexactly, so a few places are shown; an angle is kept in units of about 0.01 degree,
@@ -97,7 +130,9 @@ def default_text(prop):
 class Site:
     """docs.json and registry.json merged, with what every page needs to link."""
 
-    def __init__(self, docs, registry):
+    def __init__(self, docs, registry, icons=None):
+        self.icons = icons if icons is not None else {p.stem for p in ICON_DIR.glob("*.png")}
+        self.headers = {}  # path -> text, for setter_signature
         self.types = {t["name"]: t for t in docs["types"]}
         self.enums = {e["name"]: e for e in docs["enums"]}
         self.pages = {p["name"]: p for p in docs["pages"]}
@@ -130,6 +165,62 @@ class Site:
             if folder in folders:
                 return title
         return "Core"
+
+    def icon(self, name):
+        """The icon the editor shows for the type: its own, or its nearest base's; None if neither."""
+        return next((n for n in [name, *self.chain(name)] if n in self.icons), None)
+
+    def family(self, name):
+        """The family key ("2d", "3d" ...) of the type's icon."""
+        icon = self.icon(name)
+        return next((key for key, (_, icons) in FAMILIES.items() if icon in icons), "plain")
+
+    def icon_md(self, name):
+        """The type's icon as an inline image, for a page in site/reference/ (Sphinx copies the file
+        from editor/icons/nodes/ into the built site)."""
+        icon = self.icon(name)
+        return f"![](../../editor/icons/nodes/{icon}.png){{.dl-icon}}" if icon else ""
+
+    # Signatures ------------------------------------------------------------------------
+
+    def signature(self, sig, name):
+        """A C++ declaration as one line of Markdown, Godot's way: types coloured (and linked when
+        they have a page), keywords marked, the declared name in bold, the rest as written.
+        The page styles the line (class dl-sig) in the code font."""
+        out, named = [], False
+        for tok in re.findall(r"[A-Za-z_][A-Za-z0-9_]*|\d[\w.]*|\s+|.", sig):
+            if tok == name and not named:
+                out.append(f"**{md_escape(tok)}**")
+                named = True
+            elif tok in self.types or tok in self.enums:
+                out.append(self.type_link(tok))  # a link; the page colours links in signatures as types
+            elif tok in VALUE_TYPES:
+                out.append(f"[{md_escape(tok)}]{{.dl-type}}")
+            elif tok in KEYWORDS:
+                out.append(f"[{tok}]{{.dl-kw}}")
+            elif tok[0].isdigit():
+                out.append(f"[{md_escape(tok)}]{{.dl-num}}")
+            else:
+                out.append(md_escape(tok))
+        return "".join(out)
+
+    def setter_signature(self, t, setter):
+        """A property's setter as declared in the type's header (docs.json names the setter but
+        doesn't hold its declaration); `void setX(...)` when the header can't be read."""
+        path = REPO / t.get("file", "")
+        if path not in self.headers:
+            self.headers[path] = path.read_text(encoding="utf-8") if path.is_file() else ""
+        m = re.search(rf"\bvoid\s+{re.escape(setter)}\s*\([^)]*\)", self.headers[path])
+        return re.sub(r"\s+", " ", m.group(0)) if m else f"void {setter}(...)"
+
+    def property_line(self, prop, reg):
+        """A property as Godot heads it: type, name, default."""
+        kind = reg.get("enum") if reg.get("type") == "enum" else reg.get("type")
+        if not kind:
+            return self.signature(prop.get("signature", ""), prop["name"])
+        text = f"{self.signature(kind, None)} **{md_escape(prop['name'])}**"
+        default = default_text(reg)
+        return text + (f" = {code_span(default)}" if default else "")
 
     # Links ----------------------------------------------------------------------------
 
@@ -182,17 +273,25 @@ class Site:
         reg = self.registry.get(name, {})
         reg_props = {p["name"]: p for p in reg.get("properties", [])}
         reg_signals = {s["name"]: s for s in reg.get("signals", [])}
-        lines = [f"({label(name)})=", f"# {name}", ""]
-
+        # Godot's head: title (with the editor's icon), family and inheritance, one-line summary,
+        # then the longer description under its own heading.
+        icon = self.icon_md(name)
+        lines = [f"({label(name)})=", f"# {icon} {name}" if icon else f"# {name}", ""]
+        fam = self.family(name)
+        head = f"[{FAMILIES[fam][0]}]{{.dl-family .dl-family-{fam}}}"
         chain = self.chain(name)
         if chain:
-            lines += ["**Inherits:** " + " < ".join(self.type_link(b) for b in chain), ""]
+            head += " **Inherits:** " + " < ".join(self.type_link(b) for b in chain)
+        lines += ["{.dl-type-line}", head, ""]
         kids = self.children(name)
         if kids:
             lines += ["**Inherited by:** " + ", ".join(self.type_link(k) for k in kids), ""]
-        lines += [self.doc_text(name, t), ""]
+        if t.get("summary"):
+            lines += [self.link_code(name, t["summary"]), ""]
         if reg and not reg.get("constructible", True):
             lines += ["A base type: it isn't placed in a scene itself, only its descendants are.", ""]
+        if t.get("details"):
+            lines += ["## Description", "", self.link_code(name, t["details"]), ""]
 
         members = t.get("members", [])
         props = [m for m in members if m["kind"] == "property"]
@@ -234,26 +333,32 @@ class Site:
             if not entries:
                 continue
             lines += [f"## {title}", ""]
+            # Each entry as Godot's: a signature line (the link target), the accessors of a
+            # property that has them, the facts the editor enforces, then the text.
             for e in entries:
-                lines += [f"({targets[id(e)]})=", f"### {name_text(e['name'])}", ""]
-                sig = e.get("signature", "")
-                if e["kind"] == "signal":
-                    args = reg_signals.get(e["name"], {}).get("args", "")
-                    sig = f"{e['name']}{args}" if args else sig
-                if sig:
-                    lines += ["```cpp", sig, "```", ""]
-                facts = []
+                r = reg_props.get(e["name"], {})
+                if e["kind"] == "property":
+                    head = self.property_line(e, r)
+                else:
+                    sig = e.get("signature", "")
+                    if not sig and e["kind"] == "signal":
+                        sig = e["name"] + reg_signals.get(e["name"], {}).get("args", "")
+                    head = self.signature(sig, e["name"]) if sig else f"**{md_escape(e['name'])}**"
+                lines += [f"({targets[id(e)]})=", "{.dl-sig}", head, ""]
                 if e.get("setter"):
-                    facts.append(f"Set with {code_span(e['setter'] + '()')}.")
+                    setter = self.setter_signature(t, e["setter"])
+                    lines += ["{.dl-accessors}",
+                              f"- {self.signature(setter, e['setter'])}",
+                              f"- {self.signature(e.get('signature', ''), e['name'])}", ""]
+                facts = []
                 rng = (e.get("hints") or {}).get("range")
                 if rng:
                     facts.append(f"Range {number(rng[0])} to {number(rng[1])}"
                                  + (f", in steps of {number(rng[2])}." if len(rng) > 2 else "."))
-                r = reg_props.get(e["name"], {})
                 if r.get("type") == "enum":
                     facts.append(f"Values: {self.type_link(r['enum'])}.")
                 if facts:
-                    lines += [" ".join(facts), ""]
+                    lines += ["{.dl-facts}", " ".join(facts), ""]
                 lines += [self.doc_text(name, e), ""]
 
         lines += ["---", "", f"Declared in {code_span(t.get('file', ''))}, line {t.get('line', '?')}.", ""]
@@ -270,10 +375,9 @@ class Site:
                 lines.append(f"| [{name_text(e['qualified'])}](#{target}) | {self.first_sentence(name, e)} |")
             lines += ["", "## Details", ""]
             for e, target in zip(entries, targets):
-                lines += [f"({target})=", f"### {name_text(e['qualified'])}", ""]
-                if e.get("signature"):
-                    lines += ["```cpp", e["signature"], "```", ""]
-                lines += [self.doc_text(name, e), ""]
+                sig = e.get("signature")
+                head = self.signature(sig, e["name"]) if sig else f"**{md_escape(e['qualified'])}**"
+                lines += [f"({target})=", "{.dl-sig}", head, "", self.doc_text(name, e), ""]
         lines += ["---", "", f"Declared in {code_span(p.get('file', ''))}.", ""]
         return "\n".join(lines)
 
@@ -296,13 +400,23 @@ class Site:
         lines = ["# Reference", "",
                  "Every node type, function and enum of the engine, generated from the comments in its "
                  "headers: the same text the editor's Docs panel and tooltips show.", ""]
+        # Each group: a hidden toctree for the sidebar, and a table the page shows (icon, name, summary).
         for title, _ in GROUPS:
             names = sorted(n for n in self.types if self.group(n) == title)
             if names:
-                lines += ["```{toctree}", f":caption: {title}", ":maxdepth: 1", "",
-                          *[slug(n) for n in names], "```", ""]
-        lines += ["```{toctree}", ":caption: Functions and values", ":maxdepth: 1", "",
-                  *[slug(n) for n in sorted(self.pages, key=str.lower)], "enums", "```", ""]
+                lines += ["```{toctree}", f":caption: {title}", ":hidden:", "",
+                          *[slug(n) for n in names], "```", "",
+                          f"## {title}", "", '<div class="dl-type-index">', "",
+                          "| | Type | Description |", "|---|---|---|"]
+                lines += [f"| {self.icon_md(n)} | [{n}]({slug(n)}.md) | "
+                          f"{cell(self.first_sentence(n, self.types[n]).replace('](#', f']({slug(n)}.md#'))} |" for n in names]
+                lines += ["", "</div>", ""]
+        page_names = sorted(self.pages, key=str.lower)
+        lines += ["```{toctree}", ":caption: Functions and values", ":hidden:", "",
+                  *[slug(n) for n in page_names], "enums", "```", "",
+                  "## Functions and values", "", "| Page | Description |", "|---|---|"]
+        lines += [f"| [{n}]({slug(n)}.md) | {cell(self.first_sentence(n, self.pages[n]).replace('](#', f']({slug(n)}.md#'))} |" for n in page_names]
+        lines += ["| [Enums](enums.md) | Every enum's values, with what each does. |", ""]
         return "\n".join(lines)
 
     def files(self):
@@ -372,7 +486,7 @@ def run_tests():
 
     class Tests(unittest.TestCase):
         def setUp(self):
-            self.site = Site(docs, registry)
+            self.site = Site(docs, registry, icons={"Node", "Sprite2D"})
             self.files = self.site.files()
 
         def test_one_page_each(self):
@@ -401,10 +515,23 @@ def run_tests():
 
         def test_details(self):
             page = self.files["sprite2d.md"]
-            self.assertIn("Set with `setScreens()`. Values: [Screens](enums.md#ref-enums-screens).", page)
+            # Godot's entry: the signature line is the target; a property's accessors follow it.
+            self.assertIn("(ref-sprite2d-frame)=\n{.dl-sig}\n[int]{.dl-type} **frame** = `0`\n", page)
+            self.assertIn("(ref-sprite2d-screens)=\n{.dl-sig}\n[Screens](enums.md#ref-enums-screens) **screens** = `Top`\n", page)
+            self.assertIn("{.dl-accessors}\n- [void]{.dl-type} **setScreens**\\([Screens](enums.md#ref-enums-screens) screens\\)\n"
+                          "- [Screens](enums.md#ref-enums-screens) **screens**\\(\\) [const]{.dl-kw}\n", page)
+            self.assertIn("{.dl-facts}\nValues: [Screens](enums.md#ref-enums-screens).", page)
             self.assertIn("Range 0 to 4, in steps of 0.5.", page)
-            self.assertIn("```cpp\nfinished(Sprite2D&)\n```", page)
+            self.assertIn("{.dl-sig}\n**finished**\\([Sprite2D](sprite2d.md)\\&\\)\n", page)
             self.assertIn("Declared in `duality/nodes/2d/sprite2d.h`, line 9.", page)
+
+        def test_signature(self):
+            sig = self.site.signature("virtual void line(Engine engine, int y, LayerLine &line) const", "line")
+            self.assertEqual(sig, "[virtual]{.dl-kw} [void]{.dl-type} **line**\\([Engine]{.dl-type} engine\\, "
+                                  "[int]{.dl-type} y\\, LayerLine \\&line\\) [const]{.dl-kw}")
+            self.assertEqual(self.site.signature("int opacity = 16", "opacity"),
+                             "[int]{.dl-type} **opacity** \\= [16]{.dl-num}")
+            self.assertEqual(md_escape("a*b_<c>"), "a\\*b\\_\\<c\\>")
 
         def test_overloads_get_their_own_targets(self):
             self.assertEqual(unique_labels("Vector2", ["operator+", "operator-", "length"]),
@@ -418,7 +545,7 @@ def run_tests():
         def test_function_page(self):
             page = self.files["save-data.md"]
             self.assertIn("[save::load](#ref-save-data-save-load)", page)
-            self.assertIn("```cpp\nbool load()\n```", page)
+            self.assertIn("(ref-save-data-save-load)=\n{.dl-sig}\n[bool]{.dl-type} **load**\\(\\)\n", page)
 
         def test_enum_numbers(self):
             self.assertIn("| `Top` (0) | The top one. |", self.files["enums.md"])
@@ -428,6 +555,22 @@ def run_tests():
             self.assertIn(":caption: Core", index)
             self.assertIn(":caption: 2D", index)
             self.assertLess(index.index("node\n"), index.index("sprite2d\n"))
+            self.assertIn("| [Sprite2D](sprite2d.md) | An image. |", index)
+            self.assertIn("| [Save data](save-data.md) | Saving. |", index)
+
+        def test_icons_and_families(self):
+            self.assertIn("# ![](../../editor/icons/nodes/Sprite2D.png){.dl-icon} Sprite2D", self.files["sprite2d.md"])
+            self.assertIn("[2D]{.dl-family .dl-family-2d} **Inherits:**", self.files["sprite2d.md"])
+            self.assertIn("[Node]{.dl-family .dl-family-plain}\n", self.files["node.md"])
+            # Without its own icon a type shows its base's, and the base's family.
+            site = Site(docs, registry, icons={"Node"})
+            self.assertEqual(site.icon("Sprite2D"), "Node")
+            self.assertEqual(site.family("Sprite2D"), "plain")
+            self.assertEqual(Site(docs, registry, icons=set()).icon_md("Sprite2D"), "")
+
+        def test_every_icon_has_a_family(self):
+            listed = set().union(*(icons for _, icons in FAMILIES.values()))
+            self.assertEqual({p.stem for p in ICON_DIR.glob("*.png")} - listed, set())
 
         def test_defaults(self):
             self.assertEqual(default_text({"type": "angle", "default": 75.003662109375}), "75")

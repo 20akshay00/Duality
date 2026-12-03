@@ -16,7 +16,7 @@ never heard of VRAM banks or OAM.
 | S-1 site scaffold | done 2026-12-03 (approved): `site/` (conf.py, requirements.txt, index.md, placeholder sections), `site/make.py` (setup / serve / build / reference), Python 3.14 venv in `site/.venv` |
 | S-2 class reference generator | done 2026-12-03 (approved): `tools/make_reference.py` (+ `--test`, 14 tests); 42 types, 9 function pages, enums; build has no warnings and all 6234 reference links resolve |
 | S-3 walkthrough pages in the site | not started |
-| S-4 look and theme | not started |
+| S-4 look and theme | done 2026-12-03 (approved): editor colours, system fonts, logo and favicon in `site/conf.py` (`site/_static/logo.svg`, `lockup-light.svg`, `lockup-dark.svg` from `docs/media/make_banner.py`; `site/_templates/sidebar/brand.html`); IBM Plex web fonts; code colours in `site/_ext/duality_pygments.py`; family badges and node icons in `tools/make_reference.py` (16 tests), reference index as tables; `site/_static/site.css` |
 | S-5 getting-started guide | not started |
 | O-0 onboarding plan in detail (numbers, sources, widgets) | done 2026-12-03 (awaiting approval): `docs/onboarding-outline.md` (sections, widgets, defaults, settings, examples per chapter), `site/onboarding/numbers.md` (every number with its GBATEK section), `site/onboarding/glossary.md`; draft table below corrected |
 | W-1 widget kit | done 2026-12-03 (awaiting approval): `site/_static/widgets/` (`kit.js`, `kit.css`, `vram-banks.js` for O-3, `kit-demo.js`), `site/widget-kit.md` (orphan page: how to embed and write a widget, both demos); loaded from `conf.py` |
@@ -121,7 +121,47 @@ Made in W-1 (2026-12-03):
 - The kit's own page, `site/widget-kit.md`, is an orphan (built, not in the menus): it is for
   chapter authors.
 
+Made in S-4 (2026-12-03):
+- Pink (the top screen) marks where you are: Furo's brand colour, the sidebar's current page.
+  Cyan (the bottom screen) marks links. On light pages both are darkened until text in them
+  reaches 4.5:1 (`#be2a6f`, `#087a8c`); dark pages use the editor's own (`#ff74b0`, `#57d4e5`).
+  Surfaces and inks are the editor's (docs/editor-identity.html).
+- IBM Plex Sans and Mono, the editor's type, chosen by the owner from a trial of seven (system,
+  Plex, Plex with Silkscreen titles, Atkinson Hyperlegible, Inter, Space Grotesk, Geist). The web
+  fonts are IBM's own (`third_party/ibm-plex/web/`, from the releases already vendored), copied
+  into the built site with OFL.txt; headings in semibold.
+- Code colours from the palette (`site/_ext/duality_pygments.py`): keywords pink, types cyan,
+  strings green, numbers coral, preprocessor lavender, constants yellow, comments muted; each
+  4.5:1 or more on the code background (light `#f3f1f6`, dark `#1b1a20`).
+- The sidebar's brand is one pixel-art image, logo and wordmark side by side (`make_banner.py
+  --lockup light|dark`: the README banner's glyphs, so the Silkscreen look without a web font),
+  through `site/_templates/sidebar/brand.html`; the logo alone (`--logo`) is the favicon.
+- After the first look (owner, 2026-12-03: sidebar too loose, too bland): editor-tight sidebar
+  rows, top-level entries in ink with only the current page pink (with the focused-tab bar),
+  a pink-and-cyan bar under each title (the two screens), a line above each section, soft
+  link underlines, code with the editor's line.
+- A type's family is the family of the icon the editor shows for it (its own or its nearest
+  base's), from a table in make_reference.py that a test keeps complete against
+  `editor/icons/nodes/`. Family colours mark (a bar on the badge), never colour text.
+- The node icons are copied from `editor/icons/nodes/` into `_static/icons/nodes/` when the
+  build finishes (conf.py), not committed twice.
+- Type pages follow Godot's class pages (owner, 2026-12-03): the editor's icon in the title;
+  family badge and Inherits on one line; the summary, then `## Description` with the details.
+  Each member in the details is a signature line instead of a heading (the link target; code
+  font, types cyan and linked, keywords pink, name bold, `= default` for a property), then a
+  property's setter and getter as bullets (the setter's declaration read from the type's
+  header, since docs.json only names it), the editor's facts (range, values), then the text;
+  a line separates entries. MyST's attrs_block / attrs_inline carry the classes.
+- Icons are Markdown images naming `editor/icons/nodes/`; Sphinx copies them (no copy step).
+- The reference index shows a table per group (icon, name, first sentence); its toctrees are
+  hidden and only feed the sidebar.
+
 Open (decided in the piece named):
+- Longer type descriptions, like Godot's (proposed after S-4): members already match Godot's
+  length (1.3 sentences on average, Godot 1-2), but type descriptions average 2.4 sentences
+  against Godot's several paragraphs. A piece of its own: write the `///` blocks of each type
+  (what it's for, how it's used, limits, links to its walkthrough and onboarding chapter);
+  the editor's Docs panel gains the same text.
 - Whether walkthrough pages are restyled to the site's look or embedded as they are (S-3).
 - Host: Read the Docs (versions per release, translations, previews of pull requests) or GitHub
   Pages (simpler; one version) (H-1). Read the Docs wins once there are releases to keep apart.

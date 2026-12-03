@@ -1,1 +1,275 @@
-/* Theme overrides for the docs site (piece S-4 of docs/docs-site-plan.md fills this in). */
+/* The docs site's look (piece S-4 of docs/docs-site-plan.md). Colours and fonts are Furo
+   variables set in conf.py; this file holds what variables can't reach: the node family
+   colours (docs/editor-identity.html, section 3), node icons, and a few spacing fixes.
+   Nothing decorative: no gradients, banners or cards. */
+
+/* IBM Plex, the editor's type (third_party/ibm-plex/web/, copied to _static/fonts/ by conf.py;
+   SIL OFL 1.1, fonts/OFL.txt). conf.py puts the families first in Furo's font stacks. */
+@font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("fonts/IBMPlexSans-Regular.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-style: italic; font-weight: 400; font-display: swap;
+  src: url("fonts/IBMPlexSans-Italic.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 600; font-display: swap;
+  src: url("fonts/IBMPlexSans-SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 700; font-display: swap;
+  src: url("fonts/IBMPlexSans-Bold.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-style: italic; font-weight: 700; font-display: swap;
+  src: url("fonts/IBMPlexSans-BoldItalic.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("fonts/IBMPlexMono-Regular.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: italic; font-weight: 400; font-display: swap;
+  src: url("fonts/IBMPlexMono-Italic.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 700; font-display: swap;
+  src: url("fonts/IBMPlexMono-Bold.woff2") format("woff2"); }
+
+/* Headings in Plex's semibold, as the editor's pages set them (Furo's bold is heavy in Plex). */
+article h1, article h2, article h3, article h4 {
+  font-weight: 600;
+}
+
+/* The node families, as the editor draws them. Dark steps are the editor's own; light steps
+   are its light theme's. Used for marks beside text, never for the text itself. */
+body {
+  --dl-family-2d: #0b8a9e;
+  --dl-family-3d: #c4501c;
+  --dl-family-physics: #4f8a1d;
+  --dl-family-gui: #b07800;
+  --dl-family-audio: #7b4fc9;
+  --dl-family-plain: #6a6575;
+}
+body[data-theme="dark"] {
+  --dl-family-2d: #57d4e5;
+  --dl-family-3d: #ff8f5c;
+  --dl-family-physics: #a7e06a;
+  --dl-family-gui: #f2c55c;
+  --dl-family-audio: #b99cff;
+  --dl-family-plain: #a29dae;
+}
+@media (prefers-color-scheme: dark) {
+  body:not([data-theme="light"]) {
+    --dl-family-2d: #57d4e5;
+    --dl-family-3d: #ff8f5c;
+    --dl-family-physics: #a7e06a;
+    --dl-family-gui: #f2c55c;
+    --dl-family-audio: #b99cff;
+    --dl-family-plain: #a29dae;
+  }
+}
+
+/* The logo and the node icons are pixel art: whole pixels, never smoothed. */
+.sidebar-logo,
+img.dl-icon {
+  image-rendering: pixelated;
+}
+
+/* Sidebar ---------------------------------------------------------------------------------- */
+
+/* Rows as tight as the editor's panels. */
+body {
+  --sidebar-item-spacing-vertical: 0.35rem;
+  --sidebar-tree-space-above: 0.75rem;
+  --sidebar-caption-space-above: 1.25rem;
+  --color-sidebar-link-text--top-level: var(--color-foreground-primary);
+}
+/* Furo centres the page and pushes its 15em sidebar to the right of the grey column, with no
+   inner margin on that side: the search box's lines and the expand arrows ran into the border.
+   An inner margin on the right, so the column's contents stop short of the border as the right
+   table of contents does. */
+.sidebar-container {
+  padding-right: 0.75rem;
+}
+.sidebar-search-container {
+  border-radius: 4px;
+  border: 1px solid var(--color-sidebar-search-border);
+  margin-left: 0.5rem;
+}
+.sidebar-search {
+  border: none;
+  padding-left: calc(1rem + var(--sidebar-search-icon-size));
+}
+/* The magnifier lines up with the rows' text below (1rem from the column's edge). */
+.sidebar-search-container::before {
+  left: 0.5rem;
+}
+/* The lockup (logo and wordmark) at its own size, aligned with the rows below it. */
+.sidebar-brand {
+  padding: 1.25rem var(--sidebar-item-spacing-horizontal) 0.75rem;
+}
+.sidebar-logo-container {
+  margin: 0;
+}
+.sidebar-logo {
+  margin: 0;
+  width: 156px;
+  max-width: 100%;
+}
+/* Where you are: pink, with the bar the editor puts on a focused tab. */
+.sidebar-tree .current-page > .reference {
+  color: var(--color-brand-primary);
+  box-shadow: inset 2px 0 0 var(--color-brand-primary);
+}
+.sidebar-tree .caption,
+.sidebar-tree :not(.caption) > .caption-text {
+  letter-spacing: 0.06em;
+}
+
+/* Page text -------------------------------------------------------------------------------- */
+
+/* Under a page's title, the two screens: a pink block over a cyan one, side by side. */
+article h1::after {
+  content: "";
+  display: block;
+  width: 3rem;
+  height: 4px;
+  margin-top: 0.6rem;
+  background: linear-gradient(90deg, var(--color-brand-primary) 50%, var(--color-brand-content) 50%);
+}
+/* Sections open with a line, as in the editor's walkthrough pages. */
+article h2 {
+  margin-top: 2.5rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--color-background-border);
+}
+/* Links underlined in a soft step of their colour, solid on hover. */
+body {
+  --color-link-underline: color-mix(in srgb, var(--color-brand-content) 35%, transparent);
+  --color-link-underline--hover: var(--color-brand-content);
+}
+/* Code on the editor's sunk surface, with its line. */
+article code.literal {
+  border: 1px solid var(--color-background-border);
+  padding: 0.05em 0.3em;
+}
+article div.highlight {
+  border: 1px solid var(--color-background-border);
+  border-radius: 4px;
+}
+
+/* Reference -------------------------------------------------------------------------------- */
+
+/* A node icon: 1x in tables, 2x (32 px) in a type's title, before its name. */
+img.dl-icon {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+article h1 img.dl-icon {
+  width: 32px;
+  height: 32px;
+  vertical-align: -2px;
+  margin-right: 0.15em;
+}
+/* Under the title: family badge, then the inheritance chain. */
+p.dl-type-line {
+  margin-top: 0.25rem;
+}
+p.dl-type-line .dl-family {
+  margin-right: 0.6rem;
+}
+
+/* Signature lines (Godot's member heads), in the code font and the code colours
+   (site/_ext/duality_pygments.py): types cyan, keywords pink, numbers coral, the name bold. */
+body {
+  --dl-code-type: #076f80;
+  --dl-code-kw: #b8286b;
+  --dl-code-num: #a8461a;
+}
+body[data-theme="dark"] {
+  --dl-code-type: #57d4e5;
+  --dl-code-kw: #ff74b0;
+  --dl-code-num: #ff8f5c;
+}
+@media (prefers-color-scheme: dark) {
+  body:not([data-theme="light"]) {
+    --dl-code-type: #57d4e5;
+    --dl-code-kw: #ff74b0;
+    --dl-code-num: #ff8f5c;
+  }
+}
+p.dl-sig,
+ul.dl-accessors {
+  font-family: var(--font-stack--monospace);
+  font-size: 0.875rem;
+}
+.dl-sig .dl-type,
+.dl-accessors .dl-type,
+.dl-sig a.reference,
+.dl-accessors a.reference {
+  color: var(--dl-code-type);
+}
+.dl-sig .dl-kw,
+.dl-accessors .dl-kw {
+  color: var(--dl-code-kw);
+}
+.dl-sig .dl-num {
+  color: var(--dl-code-num);
+}
+/* Each entry opens with a line and some air; the first under a section heading doesn't. */
+p.dl-sig {
+  margin: 2rem 0 0.5rem;
+  padding: 1.25rem 0.5rem 0.25rem;
+  border-top: 1px solid var(--color-background-border);
+}
+h2 + p.dl-sig {
+  margin-top: 0.75rem;
+  border-top: none;
+  padding-top: 0.25rem;
+}
+p.dl-sig:target {
+  background: var(--color-highlight-on-target);
+}
+/* A property's setter and getter, and the editor's facts, quieter than the text. */
+ul.dl-accessors {
+  margin: 0 0 0.5rem;
+  color: var(--color-foreground-secondary);
+}
+ul.dl-accessors > li {
+  margin: 0;
+}
+p.dl-facts {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+  color: var(--color-foreground-secondary);
+}
+
+/* The family badge: the family's colour as a bar, its name in the page's ink. */
+.dl-family {
+  font-size: 0.8125rem;
+  color: var(--color-foreground-secondary);
+  border-left: 3px solid var(--dl-family-plain);
+  padding: 0.05rem 0.45rem;
+  background: var(--color-background-secondary);
+  border-radius: 0 3px 3px 0;
+}
+.dl-family-2d { border-left-color: var(--dl-family-2d); }
+.dl-family-3d { border-left-color: var(--dl-family-3d); }
+.dl-family-physics { border-left-color: var(--dl-family-physics); }
+.dl-family-gui { border-left-color: var(--dl-family-gui); }
+.dl-family-audio { border-left-color: var(--dl-family-audio); }
+
+/* The reference index's tables: icon column as narrow as the icon, names never wrapped. */
+.dl-type-index table.docutils {
+  width: 100%;
+}
+.dl-type-index table.docutils td:first-child,
+.dl-type-index table.docutils th:first-child {
+  width: 1px;
+  padding-right: 0;
+}
+.dl-type-index table.docutils td:nth-child(2) {
+  white-space: nowrap;
+}
+
+/* Tables: the editor's quieter lines instead of Furo's boxed cells and shadow. */
+table.docutils {
+  box-shadow: none;
+  border: 1px solid var(--color-background-border);
+  border-radius: 0;
+}
+table.docutils th {
+  background: var(--color-background-secondary);
+  border-color: var(--color-background-border);
+}
+table.docutils td {
+  border-color: var(--color-background-border);
+}

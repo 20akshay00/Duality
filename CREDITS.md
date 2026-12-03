@@ -23,7 +23,7 @@ PC-only code: the converters, the editor and the resource monitor. None of it is
 | Project | Author | Used for | Licence |
 |---|---|---|---|
 | [Dear ImGui](https://github.com/ocornut/imgui) | Omar Cornut and contributors | The editor and the resource monitor (`third_party/imgui/`, v1.93.0 docking) | MIT |
-| [IBM Plex](https://github.com/IBM/plex) Sans and Mono | IBM | The tools' interface type (`third_party/ibm-plex/`, Sans 1.1.0, Mono 2.5.0) | SIL OFL 1.1 |
+| [IBM Plex](https://github.com/IBM/plex) Sans and Mono | IBM | The tools' interface type and the docs site's text and code (`third_party/ibm-plex/`, Sans 1.1.0, Mono 2.5.0) | SIL OFL 1.1 |
 | [nlohmann/json](https://github.com/nlohmann/json) | Niels Lohmann | Reading scene files (`third_party/nlohmann/`, v3.11.3) | MIT |
 | [cute_aseprite](https://github.com/RandyGaul/cute_headers) | Randy Gaul | Reading Aseprite files in the art converter (`third_party/cute_aseprite/`, v1.04) | zlib or public domain |
 | [LodePNG](https://github.com/lvandeve/lodepng) | Lode Vandevenne | Reading and writing PNG images (`third_party/lodepng/`, 20261102) | zlib |

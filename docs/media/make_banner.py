@@ -33,6 +33,12 @@ end = rects((PINK, CYAN), 0, 0)
 print("wordmark ends at", end, file=sys.stderr)
 
 import math
+# The docs site's images (site/_static/), in pixels at the size they are shown:
+#   python make_banner.py --logo logo.svg               the logo alone, 32 x 32 (the favicon)
+#   python make_banner.py --lockup light|dark out.svg   logo and wordmark side by side (the sidebar's)
+SITE = sys.argv[1] if sys.argv[1] in ("--logo", "--lockup") else None
+if SITE == "--logo": sys.argv.pop(1)
+if SITE == "--lockup": THEME = sys.argv[2]; del sys.argv[1:3]
 N = int(sys.argv[2]) if len(sys.argv) > 2 else 32
 def inside_square(x, y):
     ax, ay = abs(x-32), abs(y-32)
@@ -63,6 +69,51 @@ for layer in ("shadow", "face"):
             logo_px.append(f'<rect x="{lx+q*cell+d:g}" y="{ly+r*cell+d:g}" width="{cell:g}" height="{cell:g}" fill="{col}"/>')
 logo = '<g shape-rendering="crispEdges">' + chr(10).join(logo_px) + '</g>'
 
+def svg_of(pixels, w, h, label):
+    """pixels: {(x, y): colour}. One rect per run of a colour along a row."""
+    px = []
+    for y in range(h):
+        x = 0
+        while x < w:
+            c = pixels.get((x, y)); e = x
+            while e < w and pixels.get((e, y)) == c: e += 1
+            if c: px.append(f'<rect x="{x}" y="{y}" width="{e-x}" height="1" fill="{c}"/>')
+            x = e
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" '
+            f'role="img" aria-label="{label}">\n<g shape-rendering="crispEdges">\n' + "\n".join(px) + '\n</g>\n</svg>\n')
+
+def logo_pixels(n, cell, dx=0, dy=0):
+    out = {}
+    for r in range(n):
+        for q in range(n):
+            x, y = (q+0.5)*64/n, (r+0.5)*64/n
+            if inside_square(x, y):
+                for i in range(cell):
+                    for j in range(cell):
+                        out[(dx+q*cell+i, dy+r*cell+j)] = PINK if pink_at(x, y) else CYAN
+    return out
+
+if SITE == "--logo":
+    open(sys.argv[1], "w", newline="\n").write(svg_of(logo_pixels(N, 1), N, N, "duality"))
+    sys.exit(0)
+if SITE == "--lockup":
+    # The logo 24 cells of 2 px (48 px); the wordmark in 3 px pixels, its letters above the
+    # baseline (7 rows, 21 px) centred on the logo. Light pages get the editor's light-theme
+    # pink and cyan for the letters.
+    pk, cy = (PINK, CYAN) if THEME == "dark" else ("#d42f7c", "#0b8a9e")
+    pixels = logo_pixels(24, 2)
+    P3, x, top = 3, 48 + 12, 24 - 21 // 2
+    for k, ch in enumerate(word):
+        g = G[ch]
+        for r, row in enumerate(g):
+            for c, v in enumerate(row):
+                if v == '#':
+                    for i in range(P3):
+                        for j in range(P3):
+                            pixels[(x + c*P3 + i, top + r*P3 + j)] = pk if k < 4 else cy
+        x += (len(g[0]) + 1) * P3
+    open(sys.argv[1], "w", newline="\n").write(svg_of(pixels, x - P3, 48, "duality"))
+    sys.exit(0)
 
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="duality: a general purpose game engine for the Nintendo DS">
 <defs>
