@@ -1,0 +1,19 @@
+{
+  // The stage: one screen (the top one to begin with), drawn by the main engine, the only one with
+  // 3D. A box turns on the 3D layer (BG0, the project's screen plan); the labels say which engine
+  // and which screen (source/screen_card.h).
+  "layout": "Single",
+  "screen": "Top",
+  "nodes": [
+    { "name": "Card", "type": "ScreenCard", "props": { "where": "Where", "clock": "Clock" } },
+    { "name": "World", "type": "Node3D", "parent": "." },
+    { "name": "Camera", "type": "Camera3D", "parent": "World", "props": { "position": [0, 0.6, 4], "rotation": [-8, 0, 0], "current": true } },
+    { "name": "Light", "type": "DirectionalLight3D", "parent": "World", "props": { "rotation": [-37, -40, 0] } },
+    { "name": "Box", "type": "Spinner", "parent": "World", "props": { "mesh": "BoxMesh", "rotation": [20, 0, 0] } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "THE STAGE", "position": [128, 8], "align": "Center", "color": "#ffe070" } },
+    { "name": "Where", "type": "Label", "parent": ".", "props": { "text": "", "position": [128, 152], "align": "Center" } },
+    { "name": "Clock", "type": "Label", "parent": ".",
+      "props": { "text": "", "position": [128, 172], "align": "Center", "font": "ark10", "color": "#a0c8ff" } }
+  ]
+}

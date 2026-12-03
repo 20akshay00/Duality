@@ -22,7 +22,8 @@ never heard of VRAM banks or OAM.
 | O-0 onboarding plan in detail (numbers, sources, widgets) | done 2026-12-03 (awaiting approval): `docs/onboarding-outline.md` (sections, widgets, defaults, settings, examples per chapter), `site/onboarding/numbers.md` (every number with its GBATEK section), `site/onboarding/glossary.md`; draft table below corrected |
 | W-1 widget kit | done 2026-12-03 (awaiting approval): `site/_static/widgets/` (`kit.js`, `kit.css`, `vram-banks.js` for O-3, `kit-demo.js`), `site/widget-kit.md` (orphan page: how to embed and write a widget, both demos); loaded from `conf.py` |
 | O-1 the machine at a glance | done 2026-12-03 (awaiting approval): `site/onboarding/machine.md`; rewritten as an essay after the owner's first read; `site/onboarding/index.md` in the same voice; widgets `ds-schematic.js` (clickable parts), `frame-time.js` (with a small screen drawn line by line), `memory-speed.js`, `fixed-point.js` (their styles in `kit.css`); glossary + clock, cycle, IPC FIFO (DSi mode corrected: duality's DS builds run in DSi mode on a DSi); example `examples/course/01-machine` (builds without warnings) |
-| O-2 .. O-11 chapters | not started |
+| O-2 two screens, two 2D engines | done 2026-12-03 (approved): `site/onboarding/screens.md` (linked from the course index); widget `two-engines.js` (the engines' layers and sprites wired to the screens; toggles swap the screens and put a sprite on both; styles in `kit.css`); example `examples/course/02-screens` (two Single scenes, 3D on the main engine, a Swap button; DS and PC build without warnings, PC host runs; not yet seen on screen); no new glossary terms |
+| O-3 .. O-11 chapters | not started |
 | H-1 hosting | later (repo is private; local preview until then) |
 | X-1 the engine in the browser (WebAssembly) | later, optional |
 
@@ -224,9 +225,10 @@ Output: `build/site/` (beside the other build output, not committed).
   model to reread before writing a chapter):
   - Open from what the reader already knows (Godot) and where the DS differs; never announce
     what the page contains.
-  - Sentence rhythm: mostly medium sentences, a short one now and then for weight ("That's your
-    budget."), a long one rarely; no runs of same-length sentences. Paragraphs of 2-5 sentences,
-    one idea each.
+  - Sentence rhythm: mostly medium sentences, a long one rarely; no runs of same-length sentences.
+    Paragraphs of 2-5 sentences, one idea each. **Very short sentences ("Either one.", "They
+    aren't.", "Nothing moves.") at most once a chapter** (owner, 2026-12-03: O-2's first draft
+    overused them); join the point to its neighbour with a colon, "but" or "because" instead.
   - Each section ends on a question or a consequence that leads into the next ("How many? For
     that we need to look at how the screen is drawn.").
   - The idea first in plain words, then its name ({term} link); the chapter's one headline

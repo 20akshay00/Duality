@@ -1,0 +1,26 @@
+{
+  // The panel: one screen (the bottom one to begin with), drawn by the sub engine. Its button swaps
+  // the screens: tap it, or press A (it has the focus).
+  "layout": "Single",
+  "screen": "Bottom",
+  "nodes": [
+    { "name": "Card", "type": "ScreenCard", "props": { "where": "Where", "clock": "Clock" } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "THE PANEL", "position": [128, 8], "align": "Center", "color": "#ffe070" } },
+    { "name": "Swap", "type": "Button", "parent": ".",
+      "props": { "position": [128, 72], "size": [120, 20], "autofocus": true } },
+    { "name": "Text", "type": "Label", "parent": "Swap",
+      "props": { "text": "Swap screens", "position": [0, -7], "align": "Center" } },
+    { "name": "Focus", "type": "Node2D", "parent": "Swap" },
+    { "name": "Left", "type": "Sprite2D", "parent": "Swap/Focus", "props": { "texture": "dot", "position": [-68, 0] } },
+    { "name": "Right", "type": "Sprite2D", "parent": "Swap/Focus", "props": { "texture": "dot", "position": [68, 0] } },
+    { "name": "Hint", "type": "Label", "parent": ".",
+      "props": { "text": "Tap it, or press A", "position": [128, 92], "align": "Center", "font": "ark10", "color": "#a0c8ff" } },
+    { "name": "Where", "type": "Label", "parent": ".", "props": { "text": "", "position": [128, 152], "align": "Center" } },
+    { "name": "Clock", "type": "Label", "parent": ".",
+      "props": { "text": "", "position": [128, 172], "align": "Center", "font": "ark10", "color": "#a0c8ff" } }
+  ],
+  "connections": [
+    { "from": "Swap", "signal": "pressed", "to": ".", "method": "onSwap" }
+  ]
+}

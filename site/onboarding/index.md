@@ -11,7 +11,8 @@ real thing (or in an emulator). You don't need to know anything about graphics h
 
 1. [The machine at a glance](machine.md): the two processors, memory, and how much time you get
    for a frame.
-2. Two screens, two 2D engines
+2. [Two screens, two 2D engines](screens.md): why each screen has its own drawing hardware, and
+   what that means for your scenes.
 3. VRAM
 4. Backgrounds and tile maps
 5. Sprites
@@ -30,6 +31,7 @@ Chapters without a link aren't written yet. If you meet a word you don't know, i
 :hidden:
 
 machine
+screens
 numbers
 glossary
 ```
