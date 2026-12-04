@@ -1,0 +1,10 @@
+// The layers example's input actions (core/input/input.h).
+{
+  "left": ["Left"],
+  "right": ["Right"],
+  "up": ["Up"],
+  "down": ["Down"],
+  "night": ["A"],
+  "ghost": ["B"],
+  "lantern": ["Y"]
+}

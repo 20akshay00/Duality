@@ -219,3 +219,7 @@ body[data-theme="dark"] .dsw {
 .dsw-ps-slot small { min-width: 1.1rem; color: var(--dsw-muted); font-variant-numeric: tabular-nums; }
 .dsw-ps-strip { display: inline-flex; }
 .dsw-ps-strip i { width: 0.6rem; height: 0.9rem; background: var(--swatch); }
+
+/* layer-order, translucency, cave-windows, line-effects (chapter 7). */
+.dsw-le-stack { display: grid; }
+.dsw-le-stack > * { grid-area: 1 / 1; }

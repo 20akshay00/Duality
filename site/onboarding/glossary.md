@@ -14,6 +14,10 @@ affine
   A layer or sprite drawn through a 2x2 matrix, so it can be rotated, scaled and sheared. From the
   mathematical term for a linear map plus a shift.
 
+alpha blending
+  Mixing a see-through pixel with the one under it: a number of sixteenths of each. On the DS the
+  level is one setting per screen, and only two pixels are ever mixed.
+
 ARM7
   The DS's second processor, at 33 MHz. It alone reaches the sound hardware, the touch screen, the X
   and Y buttons, the lid, the microphone, Wi-Fi and the clock. duality runs a ready-made program on it
@@ -21,6 +25,10 @@ ARM7
 
 ARM9
   The DS's main processor, at 67 MHz (134 MHz on a DSi in DSi mode). The game runs on it.
+
+backdrop
+  The colour a screen shows where no layer or sprite draws a pixel: entry 0 of the background
+  palette.
 
 background layer
   One of a 2D engine's four full-screen pictures, BG0 to BG3, built from tiles or a bitmap. Also
@@ -130,6 +138,11 @@ ITCM
   Instruction tightly coupled memory: 32 KB of ARM9 memory for code that must run fast. See
   {term}`TCM`.
 
+line effect
+  duality's term: a node that changes a screen's display settings line by line (a layer's position,
+  its opacity, the backdrop colour), copied into the registers in each H-blank. WaveEffect,
+  PerspectiveEffect and GradientEffect are line effects.
+
 main RAM
   The DS's general memory: 4 MB on a DS, 16 MB on a DSi. Code, the node tree and all game data live
   here. It is far slower than the cache.
@@ -139,6 +152,10 @@ map
 
 master brightness
   A per-screen setting that fades the whole finished picture towards white or black.
+
+mosaic
+  Drawing a layer or a sprite in blocks of 1 to 16 pixels, each the colour of its top-left pixel.
+  One block size per screen for layers and one for sprites.
 
 OAM
   Object attribute memory: the table of 128 sprites per engine (position, size, image, palette,
@@ -185,6 +202,10 @@ screen plan
 sprite
   A small picture the hardware draws at any position, over or between the background layers. Up to
   128 per engine.
+
+sprite window
+  A window whose shape is the opaque pixels of every sprite marked as a window; those sprites aren't
+  drawn themselves. One per screen, beside the two rectangular windows.
 
 TCM
   Tightly coupled memory: small memories inside the ARM9 that are always fast, unlike main RAM. The

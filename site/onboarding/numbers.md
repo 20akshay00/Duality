@@ -41,6 +41,7 @@ Sizes: 1 KB = 1024 bytes, 1 MB = 1024 KB.
 | Which engine drives which screen | swappable by one bit (POWCNT1 bit 15) | [DS Power Control](https://problemkaputt.de/gbatek.htm#dspowercontrol) |
 | Lines per frame | 263: 192 drawn, 71 of V-blank | [DS Video Stuff](https://problemkaputt.de/gbatek.htm#dsvideostuff) |
 | Pixels per line | 355: 256 drawn, 99 of H-blank | [DS Video Stuff](https://problemkaputt.de/gbatek.htm#dsvideostuff) |
+| Registers changed per line | a DMA channel can copy to the display registers in every H-blank of the 192 drawn lines (not during V-blank) | [DS DMA Transfers](https://problemkaputt.de/gbatek.htm#dsdmatransfers) |
 | Frame rate | 59.8261 frames a second | [DS Video Stuff](https://problemkaputt.de/gbatek.htm#dsvideostuff) |
 | ARM9 cycles per frame | 1,120,380 (DSi mode: 2,240,760) | computed: 6 bus cycles a pixel x 355 x 263, times 2 |
 | Writes of single bytes to VRAM, palettes, OAM | ignored; write 16 or 32 bits | [DS Memory Control - VRAM](https://problemkaputt.de/gbatek.htm#dsmemorycontrolvram) |
@@ -99,6 +100,7 @@ Sizes: 1 KB = 1024 bytes, 1 MB = 1024 KB.
 | Transparency | colour 0 of every palette | as above |
 | Priorities | 0 (front) to 3, for layers and sprites | [LCD I/O BG Control](https://problemkaputt.de/gbatek.htm#lcdiobgcontrol) |
 | Blending | one effect per engine: blend a first-target set over a second-target set, or fade the first towards white or black; 17 steps | [LCD I/O Color Special Effects](https://problemkaputt.de/gbatek.htm#lcdiocolorspecialeffects) |
+| Sprites in blending | all sprites are one layer to the colour effect, so a see-through sprite blends with the layer under it, never with another sprite | [LCD I/O Color Special Effects](https://problemkaputt.de/gbatek.htm#lcdiocolorspecialeffects) |
 | Master brightness | the whole screen towards white or black, 17 steps, per engine | [DS Video Stuff](https://problemkaputt.de/gbatek.htm#dsvideostuff) |
 | Windows | 2 rectangles and a sprite-shaped window, each up to 255 pixels wide | [LCD I/O Window Feature](https://problemkaputt.de/gbatek.htm#lcdiowindowfeature) |
 | Mosaic | blocks of 1 to 16 pixels | [LCD I/O Mosaic Function](https://problemkaputt.de/gbatek.htm#lcdiomosaicfunction) |

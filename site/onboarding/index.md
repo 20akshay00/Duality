@@ -21,7 +21,8 @@ real thing (or in an emulator). You don't need to know anything about graphics h
    too many sprites on one line go missing.
 6. [Colour and palettes](colour.md): 32 levels where your art program has 256, pixels that are
    numbers into a palette, and why a tint on the DS uses up memory.
-7. Layering, transparency and windows
+7. [Layering, transparency and windows](layers.md): four priorities for everything on a screen,
+   one blend level per screen, windows, and a different setting on every line.
 8. 3D
 9. Sound
 10. Time and memory
@@ -40,6 +41,7 @@ vram
 backgrounds
 sprites
 colour
+layers
 numbers
 glossary
 ```

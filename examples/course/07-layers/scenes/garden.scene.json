@@ -1,0 +1,35 @@
+{
+  // The garden (source/garden.h): the ground and the trunk on the Back layer, the tree's crown on
+  // the Front layer, the sprites between them (zIndex 4 to 6 against the layers' 0 and 10). The
+  // first ScreenWindow, on the walker, sets what shows outside all windows: everything, dimmed by
+  // the ScreenEnvironment's fade. The lanterns on the ground are hidden until Y shows them.
+  "layout": "Single",
+  "screen": "Top",
+  "nodes": [
+    { "name": "Garden", "type": "Garden" },
+    { "name": "Ground", "type": "Background2D", "parent": ".",
+      "props": { "texture": "backgrounds/garden", "layer": "Back", "repeat": true } },
+    { "name": "River", "type": "WaveEffect", "parent": "Ground",
+      "props": { "amplitude": 2, "wavelength": 24, "speed": 3, "top": 164, "bottom": 192 } },
+    { "name": "Crown", "type": "Background2D", "parent": ".",
+      "props": { "texture": "backgrounds/treetop", "layer": "Front", "position": [50, 0], "zIndex": 10 } },
+    { "name": "Walker", "type": "Sprite2D", "parent": ".", "props": { "texture": "walker", "position": [60, 120], "zIndex": 5 } },
+    { "name": "Light", "type": "ScreenWindow", "parent": "Walker",
+      "props": { "shape": "Ellipse", "size": [80, 64], "insideEffects": false } },
+    { "name": "Coin1", "type": "Sprite2D", "parent": ".", "props": { "texture": "coin", "position": [148, 136], "zIndex": 4 } },
+    { "name": "Coin2", "type": "Sprite2D", "parent": ".", "props": { "texture": "coin", "position": [164, 136], "zIndex": 4 } },
+    { "name": "Coin3", "type": "Sprite2D", "parent": ".", "props": { "texture": "coin", "position": [180, 136], "zIndex": 4 } },
+    { "name": "Coin4", "type": "Sprite2D", "parent": ".", "props": { "texture": "coin", "position": [196, 136], "zIndex": 4 } },
+    { "name": "Coin5", "type": "Sprite2D", "parent": ".", "props": { "texture": "coin", "position": [212, 136], "zIndex": 4 } },
+    { "name": "Ghost", "type": "Sprite2D", "parent": ".", "props": { "texture": "ghost", "position": [132, 136], "zIndex": 6 } },
+    { "name": "Lantern2", "type": "Node2D", "parent": ".", "props": { "position": [196, 92], "visible": false } },
+    { "name": "Lamp", "type": "Sprite2D", "parent": "Lantern2", "props": { "texture": "lamp", "zIndex": 5 } },
+    { "name": "Light", "type": "ScreenWindow", "parent": "Lantern2",
+      "props": { "shape": "Ellipse", "size": [56, 44], "insideEffects": false } },
+    { "name": "Lantern3", "type": "Node2D", "parent": ".", "props": { "position": [32, 150], "visible": false } },
+    { "name": "Lamp", "type": "Sprite2D", "parent": "Lantern3", "props": { "texture": "lamp", "zIndex": 5 } },
+    { "name": "Light", "type": "ScreenWindow", "parent": "Lantern3",
+      "props": { "shape": "Ellipse", "size": [56, 44], "insideEffects": false } },
+    { "name": "Night", "type": "ScreenEnvironment", "parent": "." }
+  ]
+}
