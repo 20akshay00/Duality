@@ -204,3 +204,18 @@ body[data-theme="dark"] .dsw {
 
 /* rotation-settings, sprite-memory, line-budget (chapter 5). */
 .dsw-sm-message { margin-top: 0.5rem; }
+
+/* palette-recolour, colour-depth, palette-slots (chapter 6). */
+.dsw-pr-strip { display: flex; flex-wrap: wrap; gap: 3px; margin: 0.3rem 0 0.2rem; }
+.dsw button.dsw-pr-entry { width: 2rem; height: 2rem; padding: 0; position: relative; background: var(--swatch, var(--dsw-surface)); }
+.dsw-pr-entry small { position: absolute; left: 2px; bottom: 0; font-size: 0.65rem; color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+.dsw button.dsw-pr-entry.clear { background: repeating-conic-gradient(#bbb 0 25%, #eee 0 50%) 0 0 / 8px 8px; }
+.dsw button.dsw-pr-entry.unused { background: var(--dsw-empty); }
+.dsw-pr-picker { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.dsw-cd-labels { justify-content: space-between; max-width: 46rem; margin-top: 0.25rem; }
+.dsw-ps-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 3px; margin-top: 0.3rem; }
+.dsw-ps-slot { display: flex; align-items: center; gap: 0.35rem; padding: 0.15rem 0.35rem; border: 1px solid var(--dsw-line); border-radius: 4px; background: var(--dsw-surface); font-size: 0.78rem; white-space: nowrap; overflow: hidden; }
+.dsw-ps-slot.free { background: transparent; color: var(--dsw-muted); }
+.dsw-ps-slot small { min-width: 1.1rem; color: var(--dsw-muted); font-variant-numeric: tabular-nums; }
+.dsw-ps-strip { display: inline-flex; }
+.dsw-ps-strip i { width: 0.6rem; height: 0.9rem; background: var(--swatch); }

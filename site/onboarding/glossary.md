@@ -26,6 +26,10 @@ background layer
   One of a 2D engine's four full-screen pictures, BG0 to BG3, built from tiles or a bitmap. Also
   called a background or BG.
 
+banding
+  Visible stripes where a smooth gradient has too few colours to change smoothly, as when 8-bit
+  channels are rounded to the DS's 5 bits.
+
 bank
   One of the nine pieces of VRAM, A to I. Each is given one use at a time, and each allows only some
   uses.
@@ -55,6 +59,10 @@ clock
 cycle
   One step of a {term}`clock`. A simple ARM9 instruction takes one ARM9 cycle; the course gives
   times in ARM9 cycles unless it says otherwise.
+
+dither
+  Mixing pixels of two colours in a pattern so that, from a distance, they look like a colour in
+  between. duality's art import doesn't do it; an art program can.
 
 DMA
   Direct memory access: a hardware unit that copies memory without the processor, either at once or
@@ -139,6 +147,15 @@ OAM
 palette
   A list of colours that pixels refer to by number. Changing a palette entry recolours every pixel
   using it, without touching the pixels.
+
+palette cycle
+  An animation made by passing colours along a run of palette entries every few frames, so the
+  picture seems to move (water, lights) without a pixel being redrawn. Set in an image's import
+  settings.
+
+palette slot
+  duality's term: one of a screen's 16 palettes of a kind (16-colour sprites, 256-colour sprites,
+  Image layers), held by an image while it's shown there, or by a tinted copy of its palette.
 
 PCM
   Pulse-code modulation: sound stored as one number per sample. IMA-ADPCM is a compressed form at 4

@@ -1,0 +1,24 @@
+{
+  // The creatures (source/creatures.h): one image shown as drawn, in two teams' tints, and as a
+  // second image whose import settings cycle its belly. Up adds creatures in new tints below.
+  "layout": "Single",
+  "screen": "Top",
+  "screenPlan": { "BG0": "Off", "BG1": "Labels", "BG2": "Off", "BG3": "Off" },
+  "nodes": [
+    { "name": "Creatures", "type": "Creatures" },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "One image, four ways", "position": [128, 8], "align": "Center", "color": "#ffe070" } },
+    { "name": "Plain", "type": "Sprite2D", "parent": ".", "props": { "texture": "creature", "position": [36, 52] } },
+    { "name": "Red1", "type": "Sprite2D", "parent": ".", "props": { "texture": "creature", "position": [84, 52], "modulate": "#ff7060" } },
+    { "name": "Red2", "type": "Sprite2D", "parent": ".", "props": { "texture": "creature", "position": [104, 52], "modulate": "#ff7060" } },
+    { "name": "Blue1", "type": "Sprite2D", "parent": ".", "props": { "texture": "creature", "position": [152, 52], "modulate": "#7090ff" } },
+    { "name": "Blue2", "type": "Sprite2D", "parent": ".", "props": { "texture": "creature", "position": [172, 52], "modulate": "#7090ff" } },
+    { "name": "Glow", "type": "Sprite2D", "parent": ".", "props": { "texture": "creature_glow", "position": [220, 52] } },
+    { "name": "DrawnText", "type": "Label", "parent": ".", "props": { "text": "drawn", "position": [36, 68], "align": "Center" } },
+    { "name": "RedText", "type": "Label", "parent": ".", "props": { "text": "red", "position": [94, 68], "align": "Center" } },
+    { "name": "BlueText", "type": "Label", "parent": ".", "props": { "text": "blue", "position": [162, 68], "align": "Center" } },
+    { "name": "CycleText", "type": "Label", "parent": ".", "props": { "text": "cycle", "position": [220, 68], "align": "Center" } },
+    { "name": "MoreText", "type": "Label", "parent": ".",
+      "props": { "text": "Up: one more tint", "position": [128, 92], "align": "Center", "color": "#a0a0b0" } }
+  ]
+}

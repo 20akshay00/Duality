@@ -1,0 +1,6 @@
+// The palette example's input actions (core/input/input.h).
+{
+  "flash": ["A"],
+  "more": ["Up"],
+  "fewer": ["Down"]
+}
