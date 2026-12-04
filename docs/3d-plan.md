@@ -23,6 +23,7 @@ new decisions here and in architecture.md, and waits for the owner's approval to
 | 3D-9 lights, materials, environment | done 2026-12-03 (the owner checked it): render/standard_material_3d.h (`StandardMaterial3D`, named `MaterialEntry`s), duality/tools/material_converter.h (materials/*.material.json -> generated materials.cpp; `RuntimeMaterials` in dlscene and the editor), PropType Material (scene format 8), nodes/3d/directional_light3d.h, `MeshInstance3D.materialOverride` / `layers`, ScreenEnvironment's 3D group, renderer_3d (lights, `meshLook`, toon table owner, registers), render/fog_table.h, `textures_3d::solidColour`, texture coordinates on the built-in meshes, ThreeDState fog / edge registers (DS writes them), PC fog; examples/cube `garden`; docs/3d.html 5h |
 | 3D-9b call lists | built 2026-12-03, awaiting the owner's DS check: `GeometryList::callPacked` + call table (`DL_GEOMETRY_CALLS`) + segments; DS sends one DMA per segment, chained by the DMA 3 interrupt (owner's choice); `GeometryEngine::run(list)`; `platform::geometrySendTicks` in the frame-time overlay (cube example: Select); monitor "3D sent" / "3D meshes"; sphere and cylinder as quad strips; cube example back to the default list; docs/3d.html 5c "Call lists" |
 | 3D-10 special passes | built 2026-12-05, awaiting the owner's approval: platform/pc/rendering_engine (rear plane bitmap + `ThreeDState::rearPlaneOffset`, edge flags and `markEdges`, coverage + second layer and `smoothEdges`, shadow mask / shadow with a stencil; order edge marking, fog, AA), `SceneTree::rawThreeD()` (`RawThreeDRegisters`), `textures_3d::reserveRearPlane` / `writeRearPlane`, examples/cube `cube_edges` / `cube_smooth` / `cube_shadow` / `cube_rear` against melonDS screenshots (87.27 / 86.50 / 94.18 / 97.61 %); docs/3d.html 5i |
+| 3D-11 model converter | built 2026-12-05, awaiting the owner's DS check: cgltf + meshoptimizer vendored; duality/tools/model_converter (glTF -> meshes as triangle strips, materials, 3D textures, an instanceable scene, a cost line) + runtime_models (dlscene's scene run, the editor); `Mesh` has surfaces (`MeshSurface`, `MeshEntry` registry), `MeshInstance3D` resolves a material and holds a texture per surface; dlscene `--models-out` / `--model-root`, duality.mk `MODELDIR` + models.cpp (DS, PC); PC host makes model scenes like maps; examples/cube `models` scene with models/props.glb (made by a Blender script) and a replacing material; docs/3d.html 5j |
 | (all others) | not started |
 
 ## Decisions
@@ -285,6 +286,44 @@ Made in 3D-10 (2026-12-05; the first three by the owner, the rest in the piece, 
     and draw as translucent polygons (fog flag ANDed).
   - The rear-plane scene has no Labels: `3DAllVram` leaves too little background memory; its plan turns BG1 off.
   - `ScreenEnvironment.antialiasing`'s doc no longer says the PC doesn't show it.
+
+Made in 3D-11 (2026-12-05; the first four by the owner, the rest in the piece, for the owner to confirm):
+  - **Surfaces in one Mesh** (Godot's ArrayMesh): `Mesh` holds `MeshSurface`s (commands, counts, a material id);
+    built-ins have one without a material; `materialOverride` replaces all. At most 8 surfaces (the converter refuses
+    more): `MeshInstance3D` keeps a resolved material and a held texture per surface.
+  - **Textures taken from the model**: PNG images (in the .glb, beside a .gltf, or data: URIs) baked as 3D-only textures
+    "MODEL/IMAGE" into models.cpp; JPEG refused with a reason. (The "point a material at an art/ texture" setting
+    wasn't needed: a replacing material file names any texture.)
+  - **Strips via meshoptimizer** (vendored, MIT, stripifier only): its strips are read back as triangles and joined
+    again by the DS's rule, so no strip carries a degenerate triangle; triangles no strip takes go in one list.
+  - **Model materials imported, a file of the same name replaces them**: "MODEL/MATERIAL" StandardMaterial3Ds,
+    generated into materials.cpp (the materials run reads the models' JSON), a materials/MODEL/MATERIAL.material.json
+    wins.
+  - (Made in the piece:)
+  - **A model is a scene like a map**: models/NAME.glb -> scene NAME (root Node3D named after the file in PascalCase,
+    a node per glTF node, names cleaned to letters/digits/_ and made unique); models in subfolders give meshes but no
+    scene (scene names are identifiers). Meshes "MODEL/MESH", textures "MODEL/IMAGE".
+  - **Surfaces find their material by id** (`MeshSurface::materialId`, a name hash): a material's texture is found by
+    name on first `find`, so `MeshInstance3D` resolves its surfaces' materials when it enters the tree (and when a
+    script changes `mesh`), not per frame.
+  - **Vertex colours only with unlit materials**: a NORMAL command replaces the vertex colour, so a surface sends
+    colours (and no normals) only if its glTF material is unlit; otherwise colours are dropped with a warning.
+  - **Only changed state is sent**: NORMAL / TEXCOORD / COLOR only when they differ from the last vertex's.
+  - **The import scale is baked** into vertices and positions (exact; an fx12 0.01 isn't). Z-up turns root nodes a
+    quarter about x. glTF matrices are split into position / YXZ degrees / scale (a mirror becomes a negative x scale,
+    with a warning).
+  - **Colours linear -> sRGB** (glTF's factors are linear; the engine stores sRGB). Metal/roughness dropped; alpha kept
+    only for BLEND; MASK's cutoff ignored (warning); KHR_texture_transform -> uv1Scale/uv1Offset (rotation ignored).
+  - **Textures resampled to powers of two** (area average, alpha-weighted), at most `maxTextureSize` (default 256):
+    coordinates are 0..1 over the image, so no padding shows when it repeats.
+  - **Limits**: a surface or mesh past 2048 polygons / 6144 vertices is an error (one draw can't fit a frame); a model
+    past them a warning; texture coordinates beyond +-8 an error (1.11.4 storage x 4096).
+  - **Not converted yet** (warned): cameras, lights, skins (rest pose drawn), animations (3D-14), points and lines.
+  - The cost line ("models/props.glb: 984 polygons, ...") is printed by the build when models.cpp changes.
+  - The editor's `mapScene(s)` became `convertedScene(s)` (maps' and models' scenes). Model files in the FileSystem
+    panel and drop-import of .glb/.gltf are left for 3D-13 (a .gltf brings its .bin and images).
+  - examples/cube: garden -> models -> raw; models/props.glb made by a Blender script (Suzanne smooth, a two-material
+    hut with a 64x64 PNG), materials/props/Clay.material.json replaces the model's Clay.
 
 ## Research (2026-11-29)
 

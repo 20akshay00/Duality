@@ -1,0 +1,4 @@
+{
+  // Replaces the material 'Clay' inside models/props.glb (a file of the model's material's name wins).
+  "albedoColor": "#e05040", "specular": "#606060"
+}

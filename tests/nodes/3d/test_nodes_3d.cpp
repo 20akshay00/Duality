@@ -178,7 +178,7 @@ TEST(geometry_list_append_packed_closes_the_open_group)
     uint32_t words[64];
     GeometryList list(words, 64);
     list.matrixIdentity();
-    const Mesh &plane = *Mesh::find("PlaneMesh");
+    const MeshSurface &plane = Mesh::find("PlaneMesh")->surfaces[0];
     list.appendPacked(plane.words, plane.wordCount, plane.polygons, plane.vertices);
     CHECK(list.wordCount() == 2 + plane.wordCount && words[1] == 0);
     CHECK(list.polygons() == 1 && list.vertices() == 4);
@@ -203,7 +203,7 @@ TEST(a_called_mesh_draws_as_a_copied_one)
         list->polygonAttributes({}); // front faces (latched at each Begin)
         for (int i = 0; i < 3; i++)
         {
-            const Mesh &mesh = *Mesh::find(NAMES[i]);
+            const MeshSurface &mesh = Mesh::find(NAMES[i])->surfaces[0];
             list->matrixIdentity();
             list->matrixTranslate(Vector3{i - 1, 0, -3});
             list->color(uint16_t(0x1F << (5 * i)));

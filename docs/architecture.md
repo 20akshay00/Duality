@@ -2586,6 +2586,21 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   `antialiasing`, `shadowVolume`, `rearPlane`, the commands in `source/raw_cube_scene.h` (shared with the test),
   scenes `cube_edges`, `cube_smooth`, `cube_shadow`, `cube_rear`, each compared with a melonDS screenshot in
   tests/data/3d/ (85 %: measured 87.27 / 86.50 / 94.18 / 97.61 %).
+- **Built (3D-11, 2026-12-05): models from glTF** (docs/3d.html, section 5j; 3d-plan.md "Made in 3D-11").
+  `duality/tools/model_converter` reads `models/NAME.glb|gltf` with cgltf (third_party/cgltf) and makes, like the map
+  converter: a scene NAME (a Node3D, then a Node3D / MeshInstance3D per glTF node with its position, YXZ rotation and
+  scale), meshes "NAME/MESH", materials "NAME/MATERIAL" and 3D-only textures "NAME/IMAGE" (PNG, resampled to powers
+  of two). A `Mesh` is now a list of `MeshSurface`s (one per material: commands, counts, `materialId`), found by name
+  through the built-ins and the `MeshEntry` list; `MeshInstance3D` resolves each surface's material when it enters the
+  tree and holds one texture per surface (at most `Mesh::MAX_SURFACES`, 8); the renderer sends the matrix once and
+  each surface's material and call. Triangles become strips (meshoptimizer's stripifier, regrouped by the DS's strip
+  rule so no degenerate triangle is sent), the rest one triangle list; NORMAL / TEXCOORD / COLOR only when they change;
+  vertex colours only on unlit surfaces. Build: dlscene `--models-out` writes models.cpp (meshes, textures; a cost
+  line per model when it changes), the materials run merges the models' materials (a material file of the same name
+  wins), the scene run registers the meshes by name (`ModelParts::Names`: only the glTF's JSON) and adds the models'
+  scenes; duality.mk `MODELDIR` (default models). PC only: `RuntimeModels` (the editor's `ProjectAssets`), the PC
+  host's scene_files makes model scenes like map scenes. `examples/cube` scene `models` (models/props.glb, made by a
+  Blender script).
 
 ## Rules that keep a 3DS port possible
 

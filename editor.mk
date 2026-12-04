@@ -49,8 +49,14 @@ IMGUI_OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(IMGUI_SRCS))
 # ptexconv (C), the 3D texture converter's encoder (third_party/ptexconv/README.md).
 PTEXCONV_ROOT := .
 include third_party/ptexconv/ptexconv.mk
+# cgltf (C) and meshoptimizer (C++), the model converter's glTF reader and strips (their READMEs).
+CGLTF_ROOT := .
+include third_party/cgltf/cgltf.mk
+MESHOPT_ROOT := .
+include third_party/meshoptimizer/meshoptimizer.mk
 HOST_CC       ?= gcc
-OBJS          += $(patsubst %.c,$(OUT)/obj/%.c.o,$(PTEXCONV_SRCS))
+OBJS          += $(patsubst %.c,$(OUT)/obj/%.c.o,$(PTEXCONV_SRCS) $(CGLTF_SRCS)) \
+                 $(patsubst %.cpp,$(OUT)/obj/%.o,$(MESHOPT_SRCS))
 
 # Windows: the logo as the exe's icon (for Explorer and pinned taskbar shortcuts; the window's own
 # icon is set at run time), written by tools/logo_icon from editor/app/editor_logo; and SDL3.dll
@@ -93,6 +99,12 @@ $(OUT)/obj/$(IMGUI_DIR)/%.o: $(IMGUI_DIR)/%.cpp
 	@echo "  CXX     [imgui] $*.cpp"
 	@mkdir -p $(@D)
 	@$(HOST_CXX) $(IMGUI_CXXFLAGS) -MMD -MP -c -o $@ $<
+
+# (More specific than the rule below: vendored C++ without the warnings and UBSan.)
+$(OUT)/obj/third_party/meshoptimizer/%.o: third_party/meshoptimizer/%.cpp
+	@echo "  CXX     [meshoptimizer] $*.cpp"
+	@mkdir -p $(@D)
+	@$(HOST_CXX) $(MESHOPT_CXXFLAGS) -MMD -MP -c -o $@ $<
 
 $(OUT)/obj/%.o: %.cpp
 	@echo "  CXX     $<"

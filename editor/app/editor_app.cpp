@@ -319,7 +319,7 @@ std::optional<std::string> EditorApp::sceneText(const std::string &name)
         text << in.rdbuf();
         return text.str();
     }
-    return assets_.mapScene(name);
+    return assets_.convertedScene(name);
 }
 
 void EditorApp::refreshChoices()
@@ -332,7 +332,7 @@ void EditorApp::refreshChoices()
     std::sort(c.fonts.begin(), c.fonts.end());
     c.sounds = assets_.soundNames();
     c.scenes = project_.sceneNames();
-    for (const std::string &m : assets_.mapSceneNames())
+    for (const std::string &m : assets_.convertedSceneNames())
         c.scenes.push_back(m);
     c.tileMaps = assets_.mapLayerNames();
     for (int i = 0; i < Mesh::count(); i++)
@@ -381,7 +381,7 @@ void EditorApp::syncPreview()
 
     auto sources = [this](const std::string &name) { return sceneText(name); };
     std::vector<std::string> names = project_.sceneNames();
-    for (const std::string &m : assets_.mapSceneNames())
+    for (const std::string &m : assets_.convertedSceneNames())
         names.push_back(m);
     std::vector<std::string> problems;
     preview_->rebuild(doc->sceneName(), doc->text(), assets_, names, sources, problems);
@@ -443,7 +443,7 @@ std::string EditorApp::newSceneProblem(const std::string &name) const
         if (!std::isalnum(static_cast<unsigned char>(ch)) && ch != '_')
             return "letters, digits and _ only";
     const std::vector<std::string> &scenes = project_.sceneNames();
-    const std::vector<std::string> maps = assets_.mapSceneNames();
+    const std::vector<std::string> maps = assets_.convertedSceneNames();
     if (std::find(scenes.begin(), scenes.end(), name) != scenes.end() ||
         std::find(maps.begin(), maps.end(), name) != maps.end())
         return "there is a scene called '" + name + "'";
@@ -563,7 +563,7 @@ void EditorApp::drawNodeDialogs()
             attachDialog_.draw([this](const AttachScriptChoice &c) { return attachProblem(c); }))
         attachScript(*choice);
     const std::string open = doc ? doc->sceneName() : "";
-    if (std::optional<std::string> scene = instanceDialog_.draw(project_.sceneNames(), assets_.mapSceneNames(), open))
+    if (std::optional<std::string> scene = instanceDialog_.draw(project_.sceneNames(), assets_.convertedSceneNames(), open))
         if (doc && doc->nodeCount() > 0)
             doc->execute(std::make_unique<AddNodeCommand>(std::max(doc->selected, 0),
                                                           OrderedJson{{"name", assetNodeName(*scene)}, {"instance", *scene}}));
@@ -1287,7 +1287,7 @@ void EditorApp::frame()
     if (project_.isOpen())
     {
         std::vector<std::string> startScenes = project_.sceneNames();
-        for (const std::string &m : assets_.mapSceneNames())
+        for (const std::string &m : assets_.convertedSceneNames())
             startScenes.push_back(m);
         std::sort(startScenes.begin(), startScenes.end());
         if (projectSettings_.draw(startScenes, alongsideChoice_.choices, log_))

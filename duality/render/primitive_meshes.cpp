@@ -182,32 +182,60 @@ constexpr auto PLANE = writePlane<writePlane<SPARE>().count>();
 constexpr auto SPHERE = writeSphere<writeSphere<SPARE>().count>();
 constexpr auto CYLINDER = writeCylinder<writeCylinder<SPARE>().count>();
 
+// One surface each, without a material (MeshInstance3D's default or its override).
 template <class Writer>
-constexpr Mesh meshOf(const char *name, const Writer &w, AABB bounds)
+constexpr MeshSurface surfaceOf(const Writer &w)
 {
-    return Mesh{name, core::hashName(name), w.words.data(), w.count, w.polygons, w.vertices, 0, bounds};
+    return MeshSurface{w.words.data(), w.count, w.polygons, w.vertices, 0};
+}
+
+constexpr MeshSurface SURFACES[] = {surfaceOf(BOX), surfaceOf(PLANE), surfaceOf(SPHERE), surfaceOf(CYLINDER)};
+
+constexpr Mesh meshOf(const char *name, const MeshSurface &s, AABB bounds)
+{
+    return Mesh{name, core::hashName(name), &s, 1, s.polygons, s.vertices, 0, bounds};
 }
 
 constexpr fx12 HALF = fx12(1) / 2;
 constexpr Mesh MESHES[] = {
-    meshOf("BoxMesh", BOX, AABB{{-HALF, -HALF, -HALF}, {1, 1, 1}}),
-    meshOf("PlaneMesh", PLANE, AABB{{-1, 0, -1}, {2, 0, 2}}),
-    meshOf("SphereMesh", SPHERE, AABB{{-HALF, -HALF, -HALF}, {1, 1, 1}}),
-    meshOf("CylinderMesh", CYLINDER, AABB{{-HALF, -1, -HALF}, {1, 2, 1}}),
+    meshOf("BoxMesh", SURFACES[0], AABB{{-HALF, -HALF, -HALF}, {1, 1, 1}}),
+    meshOf("PlaneMesh", SURFACES[1], AABB{{-1, 0, -1}, {2, 0, 2}}),
+    meshOf("SphereMesh", SURFACES[2], AABB{{-HALF, -HALF, -HALF}, {1, 1, 1}}),
+    meshOf("CylinderMesh", SURFACES[3], AABB{{-HALF, -1, -HALF}, {1, 2, 1}}),
 };
-constexpr int MESH_COUNT = int(sizeof(MESHES) / sizeof(MESHES[0]));
+constexpr int BUILT_IN_COUNT = int(sizeof(MESHES) / sizeof(MESHES[0]));
 
 static_assert(BOX.polygons == 6 && PLANE.polygons == 1);
 static_assert(SPHERE.polygons == ROUND_SEGMENTS * SPHERE_RINGS);
 static_assert(CYLINDER.polygons == 3 * ROUND_SEGMENTS);
 
+// The registered meshes. constinit: valid before any entry's constructor runs.
+constinit MeshEntry *meshList = nullptr;
+
 } // namespace
+
+MeshEntry::MeshEntry(const Mesh &mesh) : mesh_(&mesh), next_(meshList) { meshList = this; }
+
+MeshEntry::~MeshEntry()
+{
+    for (MeshEntry **link = &meshList; *link; link = &(*link)->next_)
+        if (*link == this)
+        {
+            *link = next_;
+            break;
+        }
+}
+
+MeshEntry *MeshEntry::first() { return meshList; }
 
 const Mesh *Mesh::find(uint32_t id)
 {
     for (const Mesh &m : MESHES)
         if (m.id == id)
             return &m;
+    for (const MeshEntry *e = meshList; e; e = e->next())
+        if (e->mesh().id == id)
+            return &e->mesh();
     return nullptr;
 }
 
@@ -216,13 +244,27 @@ const Mesh *Mesh::find(const char *name)
     for (const Mesh &m : MESHES)
         if (std::strcmp(m.name, name) == 0)
             return &m;
+    for (const MeshEntry *e = meshList; e; e = e->next())
+        if (std::strcmp(e->mesh().name, name) == 0)
+            return &e->mesh();
     return nullptr;
 }
 
-int Mesh::count() { return MESH_COUNT; }
+int Mesh::count()
+{
+    int n = BUILT_IN_COUNT;
+    for (const MeshEntry *e = meshList; e; e = e->next())
+        n++;
+    return n;
+}
 
 const Mesh &Mesh::at(int index)
 {
-    DL_ASSERT(index >= 0 && index < MESH_COUNT, "Mesh::at(%d): there are %d meshes", index, MESH_COUNT);
-    return MESHES[index];
+    DL_ASSERT(index >= 0 && index < count(), "Mesh::at(%d): there are %d meshes", index, count());
+    if (index < BUILT_IN_COUNT)
+        return MESHES[index];
+    const MeshEntry *e = meshList;
+    for (int i = BUILT_IN_COUNT; i < index; i++)
+        e = e->next();
+    return e->mesh();
 }

@@ -26,6 +26,7 @@ bool readText(const std::string &path, std::string &out)
 
 void ProjectAssets::clear()
 {
+    models_.reset(); // its materials name its textures
     maps_.reset(); // before the art and fonts: nothing else refers to them, but keep the order tidy
     materials_.clear();
     placeholders_.clear();
@@ -104,6 +105,8 @@ void ProjectAssets::load(const std::string &projectFolder, const std::string &en
     maps_ = std::make_unique<RuntimeMaps>();
     maps_->load(projectFolder + "/maps", messages, warnings);
     materials_.load(projectFolder + "/materials", {}, messages); // texture names checked by the build
+    models_ = std::make_unique<RuntimeModels>();
+    models_->load(projectFolder + "/models", ModelParts::All, messages, warnings);
 
     for (const auto &[name, size] : gameTextures)
     {
@@ -138,6 +141,15 @@ std::vector<std::string> ProjectAssets::fileMessages(const std::string &path) co
     return out;
 }
 
+std::vector<std::string> ProjectAssets::materialNames() const
+{
+    std::vector<std::string> out = materials_.names();
+    if (models_)
+        for (const std::string &n : models_->materialNames())
+            out.push_back(n);
+    return out;
+}
+
 std::vector<std::string> ProjectAssets::fontNames() const
 {
     std::vector<std::string> out;
@@ -146,21 +158,29 @@ std::vector<std::string> ProjectAssets::fontNames() const
     return out;
 }
 
-std::optional<std::string> ProjectAssets::mapScene(const std::string &name) const
+std::optional<std::string> ProjectAssets::convertedScene(const std::string &name) const
 {
     if (maps_)
         for (const auto &[n, json] : maps_->scenes())
             if (n == name)
                 return json;
+    if (models_)
+        for (const auto &[n, json] : models_->scenes())
+            if (n == name)
+                return json;
     return std::nullopt;
 }
 
-std::vector<std::string> ProjectAssets::mapSceneNames() const
+std::vector<std::string> ProjectAssets::convertedSceneNames() const
 {
     std::vector<std::string> out;
     if (maps_)
         for (const auto &s : maps_->scenes())
             out.push_back(s.first);
+    if (models_)
+        for (const auto &s : models_->scenes())
+            if (s.first.find('/') == std::string::npos) // a model in a subfolder gives meshes, not a scene
+                out.push_back(s.first);
     return out;
 }
 

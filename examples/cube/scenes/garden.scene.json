@@ -2,14 +2,14 @@
   // Lights, materials and the 3D environment (3D-9, docs/3d.html section 5h): a warm sun and a cool
   // fill light, a checker floor (a texture repeated), a lit clay box with a little shine, a toon ball
   // outlined by edge marking, a see-through glass block, an unshaded lamp, and two rows of posts
-  // fading into the fog. The D-pad turns the camera; Start: the raw commands scene.
+  // fading into the fog. The D-pad turns the camera; Start: the models scene.
   "nodes": [
     { "name": "Garden", "type": "Node3D" },
     { "name": "Environment", "type": "ScreenEnvironment", "parent": ".",
       "props": { "ambientLightColor": "#303848", "clearColor": "#a0b0c8", "fogEnabled": true,
                  "fogLightColor": "#a0b0c8", "fogDepthBegin": 6, "fogDepthEnd": 28, "edgeMarking": true,
                  "edgeColor": "#202028" } },
-    { "name": "Pivot", "type": "Turntable", "parent": ".", "props": { "rotation": [-15, 0, 0], "nextScene": "raw" } },
+    { "name": "Pivot", "type": "Turntable", "parent": ".", "props": { "rotation": [-15, 0, 0], "nextScene": "models" } },
     { "name": "Camera", "type": "Camera3D", "parent": "Pivot",
       "props": { "position": [0, 0, 7], "zNear": 0.25, "zFar": 40, "current": true } },
     { "name": "Sun", "type": "DirectionalLight3D", "parent": ".",
@@ -47,6 +47,6 @@
     { "name": "Help", "type": "Label", "parent": ".",
       "props": { "text": "D-pad: turn the camera", "position": [6, 290] } },
     { "name": "SceneHelp", "type": "Label", "parent": ".",
-      "props": { "text": "Start: the raw commands scene", "position": [6, 306] } }
+      "props": { "text": "Start: a model from Blender", "position": [6, 306] } }
   ]
 }

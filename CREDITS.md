@@ -28,6 +28,8 @@ PC-only code: the converters, the editor and the resource monitor. None of it is
 | [cute_aseprite](https://github.com/RandyGaul/cute_headers) | Randy Gaul | Reading Aseprite files in the art converter (`third_party/cute_aseprite/`, v1.04) | zlib or public domain |
 | [LodePNG](https://github.com/lvandeve/lodepng) | Lode Vandevenne | Reading and writing PNG images (`third_party/lodepng/`, 20261102) | zlib |
 | [ptexconv](https://github.com/Garhoogin/ptexconv) | Garhoogin | Colour reduction and 4x4-compressed texture encoding in the 3D texture converter (`third_party/ptexconv/`, 1.7.2.0, conversion core only) | BSD 2-Clause |
+| [cgltf](https://github.com/jkuhlmann/cgltf) | Johannes Kuhlmann | Reading glTF models in the model converter (`third_party/cgltf/`, v1.15) | MIT |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) | Arseny Kapoulkine | Triangle strips for models in the model converter (`third_party/meshoptimizer/`, v1.3, stripifier only) | MIT |
 | [stb_vorbis](https://github.com/nothings/stb) | Sean Barrett | Decoding OGG files in the sound converter (`third_party/stb_vorbis/`, v1.25) | MIT or public domain |
 | [dr_wav](https://github.com/mackron/dr_libs) | David Reid | Reading and writing WAV files in the sound converter (`third_party/dr_wav/`, v0.14.7) | Public domain or MIT-0 |
 | [dr_mp3](https://github.com/mackron/dr_libs) | David Reid, core from minimp3 by lieff | Reading MP3 files in the sound converter (`third_party/dr_mp3/`, v0.7.5) | Public domain or MIT-0 |

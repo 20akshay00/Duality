@@ -1,0 +1,427 @@
+// Tests for the model converter (duality/tools/model_converter.h): glTF files made here in memory
+// (their buffers as data: URIs) -> strips that keep every triangle and its winding, surfaces per
+// material, the scale shift, materials, PNG textures, the scene (names, rotations, the converter
+// accepts it), the errors with reasons, the import settings and models.cpp.
+
+#include "duality/core/hash.h"
+#include "duality/render/mesh.h"
+#include "duality/tools/model_converter.h"
+#include "duality/tools/scene_converter.h"
+#include "tests/check.h"
+
+#include "third_party/lodepng/lodepng.h"
+#include "third_party/nlohmann/json.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace {
+
+using json = nlohmann::json;
+
+std::string base64(const std::vector<uint8_t> &bytes)
+{
+    static const char *const DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    for (size_t i = 0; i < bytes.size(); i += 3)
+    {
+        const uint32_t n = uint32_t(bytes[i]) << 16 | (i + 1 < bytes.size() ? uint32_t(bytes[i + 1]) << 8 : 0) |
+                           (i + 2 < bytes.size() ? uint32_t(bytes[i + 2]) : 0);
+        out += DIGITS[(n >> 18) & 63];
+        out += DIGITS[(n >> 12) & 63];
+        out += i + 1 < bytes.size() ? DIGITS[(n >> 6) & 63] : '=';
+        out += i + 2 < bytes.size() ? DIGITS[n & 63] : '=';
+    }
+    return out;
+}
+
+// A glTF file being made: primitives' data go into one buffer.
+struct Gltf
+{
+    json doc = json{{"asset", {{"version", "2.0"}}}, {"scenes", json::array({json{{"nodes", json::array()}}})},
+                    {"scene", 0}, {"nodes", json::array()}, {"meshes", json::array()},
+                    {"accessors", json::array()}, {"bufferViews", json::array()}};
+    std::vector<uint8_t> buffer;
+
+    int addFloats(const std::vector<float> &values, int components)
+    {
+        const size_t offset = buffer.size();
+        buffer.resize(offset + values.size() * 4);
+        std::memcpy(buffer.data() + offset, values.data(), values.size() * 4);
+        doc["bufferViews"].push_back({{"buffer", 0}, {"byteOffset", offset}, {"byteLength", values.size() * 4}});
+        static const char *const TYPES[] = {"", "SCALAR", "VEC2", "VEC3", "VEC4"};
+        json accessor = {{"bufferView", doc["bufferViews"].size() - 1}, {"componentType", 5126},
+                         {"count", values.size() / components}, {"type", TYPES[components]}};
+        if (components == 3) // positions need their bounds
+        {
+            std::vector<float> lo(3, 1e30f), hi(3, -1e30f);
+            for (size_t i = 0; i < values.size(); i++)
+            {
+                lo[i % 3] = std::min(lo[i % 3], values[i]);
+                hi[i % 3] = std::max(hi[i % 3], values[i]);
+            }
+            accessor["min"] = lo;
+            accessor["max"] = hi;
+        }
+        doc["accessors"].push_back(accessor);
+        return int(doc["accessors"].size() - 1);
+    }
+    int addIndices(const std::vector<uint16_t> &indices)
+    {
+        const size_t offset = buffer.size();
+        buffer.resize(offset + (indices.size() * 2 + 3) / 4 * 4);
+        std::memcpy(buffer.data() + offset, indices.data(), indices.size() * 2);
+        doc["bufferViews"].push_back({{"buffer", 0}, {"byteOffset", offset}, {"byteLength", indices.size() * 2}});
+        doc["accessors"].push_back({{"bufferView", doc["bufferViews"].size() - 1}, {"componentType", 5123},
+                                    {"count", indices.size()}, {"type", "SCALAR"}});
+        return int(doc["accessors"].size() - 1);
+    }
+    // A primitive: positions (x, y, z each), triangles, optional normals / UVs, a material index (-1: none).
+    json primitive(const std::vector<float> &positions, const std::vector<uint16_t> &indices, int material = -1,
+                   const std::vector<float> &normals = {}, const std::vector<float> &uvs = {})
+    {
+        json p = {{"attributes", {{"POSITION", addFloats(positions, 3)}}}, {"indices", addIndices(indices)}};
+        if (!normals.empty())
+            p["attributes"]["NORMAL"] = addFloats(normals, 3);
+        if (!uvs.empty())
+            p["attributes"]["TEXCOORD_0"] = addFloats(uvs, 2);
+        if (material >= 0)
+            p["material"] = material;
+        return p;
+    }
+    int mesh(const std::string &name, const json &primitives)
+    {
+        doc["meshes"].push_back({{"name", name}, {"primitives", primitives}});
+        return int(doc["meshes"].size() - 1);
+    }
+    int node(json n, int parent = -1)
+    {
+        doc["nodes"].push_back(n);
+        const int index = int(doc["nodes"].size() - 1);
+        if (parent < 0)
+            doc["scenes"][0]["nodes"].push_back(index);
+        else
+            doc["nodes"][parent]["children"].push_back(index);
+        return index;
+    }
+    std::string text()
+    {
+        json d = doc;
+        d["buffers"] = json::array({{{"byteLength", buffer.size()},
+                                     {"uri", "data:application/octet-stream;base64," + base64(buffer)}}});
+        return d.dump();
+    }
+};
+
+struct Result
+{
+    bool ok = false;
+    ConvertedModel model;
+    std::vector<std::string> errors, warnings;
+};
+
+Result convert(Gltf &g, const ModelImportSettings &settings = {}, ModelParts parts = ModelParts::All)
+{
+    Result r;
+    const std::string text = g.text();
+    r.ok = convertModel(text.data(), text.size(), "m", "models/m.gltf", settings, parts, r.model, r.errors, r.warnings);
+    return r;
+}
+
+bool mentions(const std::vector<std::string> &messages, const std::string &part)
+{
+    for (const std::string &m : messages)
+        if (m.find(part) != std::string::npos)
+            return true;
+    return false;
+}
+
+// A unit square in the xy plane, facing +z: two triangles sharing an edge.
+const std::vector<float> SQUARE = {0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0};
+const std::vector<uint16_t> SQUARE_TRIANGLES = {0, 1, 2, 0, 2, 3};
+
+// A grid of n x n squares (n + 1 squared vertices), counter-clockwise from +z.
+void grid(int n, std::vector<float> &positions, std::vector<uint32_t> &triangles)
+{
+    for (int y = 0; y <= n; y++)
+        for (int x = 0; x <= n; x++)
+            positions.insert(positions.end(), {float(x), float(y), 0});
+    for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+        {
+            const uint32_t a = uint32_t(y * (n + 1) + x), b = a + 1, c = a + uint32_t(n) + 2, d = a + uint32_t(n) + 1;
+            triangles.insert(triangles.end(), {a, b, c, a, c, d});
+        }
+}
+
+// A triangle turned so its smallest index comes first (same winding, comparable).
+std::array<uint32_t, 3> canonical(uint32_t a, uint32_t b, uint32_t c)
+{
+    if (b < a && b < c)
+        return {b, c, a};
+    if (c < a && c < b)
+        return {c, a, b};
+    return {a, b, c};
+}
+
+} // namespace
+
+TEST(model_strips_keep_every_triangle_and_its_winding)
+{
+    std::vector<float> positions;
+    std::vector<uint32_t> triangles;
+    grid(6, positions, triangles);
+    const StripRuns runs = makeStrips(triangles, positions.size() / 3);
+
+    std::multiset<std::array<uint32_t, 3>> want, got;
+    for (size_t i = 0; i < triangles.size(); i += 3)
+        want.insert(canonical(triangles[i], triangles[i + 1], triangles[i + 2]));
+    size_t sent = runs.triangles.size();
+    for (const auto &s : runs.strips) // read the DS's way: 0-1-2, 2-1-3, 2-3-4, ...
+    {
+        sent += s.size();
+        for (size_t k = 0; k + 2 < s.size(); k++)
+            got.insert(k % 2 == 0 ? canonical(s[k], s[k + 1], s[k + 2]) : canonical(s[k + 1], s[k], s[k + 2]));
+    }
+    for (size_t i = 0; i < runs.triangles.size(); i += 3)
+        got.insert(canonical(runs.triangles[i], runs.triangles[i + 1], runs.triangles[i + 2]));
+    CHECK(got == want);
+    CHECK(sent < triangles.size() * 2 / 3); // well under three vertices a triangle
+}
+
+TEST(model_square_becomes_one_strip_in_a_scene)
+{
+    Gltf g;
+    const int mesh = g.mesh("Quad.001", json::array({g.primitive(SQUARE, SQUARE_TRIANGLES)}));
+    g.node({{"name", "Body"}, {"mesh", mesh}, {"translation", {1, 2, 3}}});
+    Result r = convert(g);
+    CHECK(r.ok && r.errors.empty());
+    CHECK(r.model.meshes.size() == 1);
+    const ConvertedMesh &m = r.model.meshes[0];
+    CHECK(m.name == "m/Quad_001" && m.surfaces.size() == 1 && m.scaleShift == 0);
+    const ConvertedSurface &s = m.surfaces[0];
+    CHECK(s.polygons == 2 && s.vertices == 4 && s.strips == 1 && s.listTriangles == 0);
+    CHECK(s.material.empty());
+    // One normal (+z, shared), four vertices, Begin and End: two group headers, Begin's and the
+    // normal's parameter, 4 x Vertex16's two, and the closing dummy word (End has none).
+    CHECK(s.words.size() == 2 + 1 + 1 + 4 * 2 + 1);
+    CHECK(m.boundsMin[0] == 0 && m.boundsMax[1] == 1);
+
+    json scene = json::parse(r.model.sceneJson, nullptr, true, true);
+    CHECK(scene["nodes"].size() == 2);
+    CHECK(scene["nodes"][0]["name"] == "M" && scene["nodes"][0]["type"] == "Node3D");
+    CHECK(scene["nodes"][1]["name"] == "Body" && scene["nodes"][1]["type"] == "MeshInstance3D");
+    CHECK(scene["nodes"][1]["parent"] == "." && scene["nodes"][1]["props"]["mesh"] == "m/Quad_001");
+    CHECK(scene["nodes"][1]["props"]["position"] == json::array({1.0, 2.0, 3.0}));
+    CHECK(r.model.report.polygons == 2 && r.model.report.vertices == 4);
+
+    // The scene converter takes it once the mesh is registered.
+    MeshSurface surface{s.words.data(), int(s.words.size()), s.polygons, s.vertices, 0};
+    Mesh registered{m.name.c_str(), core::hashName(m.name.c_str()), &surface, 1, 2, 4, 0, AABB{}};
+    MeshEntry entry(registered);
+    CHECK(Mesh::find("m/Quad_001") == &registered);
+    CHECK(convertScene(r.model.sceneJson).ok());
+}
+
+TEST(model_surfaces_per_material_and_materials_converted)
+{
+    Gltf g;
+    g.doc["materials"] = json::array(
+        {{{"name", "Paint"}, {"pbrMetallicRoughness", {{"baseColorFactor", {0.5, 1, 0, 0.5}}}}, {"doubleSided", true},
+          {"alphaMode", "BLEND"}},
+         {{"name", "Glow"}, {"extensions", {{"KHR_materials_unlit", json::object()}}}, {"emissiveFactor", {1, 0, 0}}}});
+    const std::vector<float> other = {0, 0, 1, 1, 0, 1, 1, 1, 1};
+    const int mesh = g.mesh("Car", json::array({g.primitive(SQUARE, SQUARE_TRIANGLES, 0), g.primitive(other, {0, 1, 2}, 1)}));
+    g.node({{"name", "Car"}, {"mesh", mesh}});
+    g.node({{"name", "Car"}, {"mesh", mesh}}); // the same mesh twice: one Mesh, two nodes
+    Result r = convert(g);
+    CHECK(r.ok);
+    CHECK(r.model.meshes.size() == 1 && r.model.meshes[0].surfaces.size() == 2);
+    CHECK(r.model.meshes[0].surfaces[0].material == "m/Paint" && r.model.meshes[0].surfaces[1].material == "m/Glow");
+    CHECK(r.model.materials.size() == 2);
+    const StandardMaterial3D &paint = r.model.materials[0].material, &glow = r.model.materials[1].material;
+    CHECK(paint.cullMode == CullMode::Disabled && paint.shadingMode == ShadingMode::Lambert);
+    CHECK(paint.albedoColor.alpha == 128);
+    CHECK(paint.albedoColor.red() == 23 && paint.albedoColor.green() == 31 && paint.albedoColor.blue() == 0); // 0.5 -> 188
+    CHECK(glow.shadingMode == ShadingMode::Unshaded && glow.cullMode == CullMode::Back);
+    CHECK(glow.emission.red() == 31 && glow.emission.green() == 0);
+    CHECK(r.model.report.polygons == 6); // both nodes
+
+    json scene = json::parse(r.model.sceneJson, nullptr, true, true);
+    CHECK(scene["nodes"][1]["name"] == "Car" && scene["nodes"][2]["name"] == "Car_2");
+
+    // A material file of the same name replaces the model's.
+    ConvertedMaterial file;
+    file.name = "m/Paint";
+    file.material.shadingMode = ShadingMode::Toon;
+    const std::vector<ConvertedMaterial> merged = mergeMaterials({file}, {r.model});
+    CHECK(merged.size() == 2 && merged[0].material.shadingMode == ShadingMode::Toon && merged[1].name == "m/Glow");
+}
+
+TEST(model_large_meshes_are_shifted_and_names_only_skips_buffers)
+{
+    Gltf g;
+    std::vector<float> big = SQUARE;
+    for (float &v : big)
+        v *= 20; // 20 units: / 4 fits under 8
+    const int mesh = g.mesh("Hall", json::array({g.primitive(big, SQUARE_TRIANGLES)}));
+    g.node({{"name", "Hall"}, {"mesh", mesh}});
+    Result r = convert(g);
+    CHECK(r.ok && r.model.meshes[0].scaleShift == 2);
+    // A vertex at 20 is stored as 5.0 (1.3.12): the last vertex word holds 20 * 4096 / 4.
+    ModelImportSettings half;
+    half.scale = 0.5;
+    Result s = convert(g, half);
+    CHECK(s.ok && s.model.meshes[0].scaleShift == 1 && s.model.meshes[0].boundsMax[0] == 10);
+
+    Result names = convert(g, {}, ModelParts::Names);
+    CHECK(names.ok && names.model.meshes.empty() && names.model.meshNames == std::vector<std::string>{"m/Hall"});
+    CHECK(names.model.sceneJson.find("\"m/Hall\"") != std::string::npos);
+}
+
+TEST(model_rotations_become_yxz_degrees)
+{
+    // Ry(30) Rx(20) Rz(10) multiplied out, then read back.
+    const double d = 3.14159265358979323846 / 180;
+    const double x = 20 * d, y = 30 * d, z = 10 * d;
+    const double ry[3][3] = {{std::cos(y), 0, std::sin(y)}, {0, 1, 0}, {-std::sin(y), 0, std::cos(y)}};
+    const double rx[3][3] = {{1, 0, 0}, {0, std::cos(x), -std::sin(x)}, {0, std::sin(x), std::cos(x)}};
+    const double rz[3][3] = {{std::cos(z), -std::sin(z), 0}, {std::sin(z), std::cos(z), 0}, {0, 0, 1}};
+    double t[3][3] = {}, r[3][3] = {};
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++)
+            for (int k = 0; k < 3; k++)
+                t[i][j] += rx[i][k] * rz[k][j];
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++)
+            for (int k = 0; k < 3; k++)
+                r[i][j] += ry[i][k] * t[k][j];
+    const std::array<double, 3> e = eulerYxzDegrees(r);
+    CHECK(std::abs(e[0] - 20) < 1e-9 && std::abs(e[1] - 30) < 1e-9 && std::abs(e[2] - 10) < 1e-9);
+
+    // A glTF quaternion: 90 degrees about y.
+    Gltf g;
+    g.node({{"name", "Turned"}, {"rotation", {0, std::sqrt(0.5), 0, std::sqrt(0.5)}}});
+    Result res = convert(g);
+    json scene = json::parse(res.model.sceneJson, nullptr, true, true);
+    CHECK(scene["nodes"][1]["type"] == "Node3D" && scene["nodes"][1]["props"]["rotation"] == json::array({0.0, 90.0, 0.0}));
+
+    // Z up: a root node turned a quarter about x.
+    ModelImportSettings zUp;
+    zUp.zUp = true;
+    Gltf h;
+    h.node({{"name", "Lying"}, {"translation", {0, 0, 5}}});
+    Result lying = convert(h, zUp);
+    scene = json::parse(lying.model.sceneJson, nullptr, true, true);
+    CHECK(scene["nodes"][1]["props"]["position"] == json::array({0.0, 5.0, 0.0}));
+    CHECK(scene["nodes"][1]["props"]["rotation"] == json::array({-90.0, 0.0, 0.0}));
+}
+
+TEST(model_png_textures_resampled_and_jpeg_refused)
+{
+    std::vector<unsigned char> pixels(20 * 12 * 4, 255), png;
+    CHECK(lodepng::encode(png, pixels, 20, 12) == 0);
+    Gltf g;
+    g.doc["images"] = json::array({{{"name", "Wood Grain"}, {"uri", "data:image/png;base64," + base64(png)}}});
+    g.doc["textures"] = json::array({{{"source", 0}}});
+    g.doc["materials"] = json::array({{{"name", "Wood"}, {"pbrMetallicRoughness", {{"baseColorTexture", {{"index", 0}}}}}}});
+    const std::vector<float> uvs = {0, 1, 1, 1, 1, 0, 0, 0};
+    const int mesh = g.mesh("Crate", json::array({g.primitive(SQUARE, SQUARE_TRIANGLES, 0, {}, uvs)}));
+    g.node({{"name", "Crate"}, {"mesh", mesh}});
+    Result r = convert(g);
+    CHECK(r.ok);
+    CHECK(r.model.textures.size() == 1 && r.model.textureNames == std::vector<std::string>{"m/Wood_Grain"});
+    const BakedArt &t = r.model.textures[0];
+    CHECK(t.name == "m/Wood_Grain" && !t.has2D && t.texture3D && t.texture3D->width == 16 && t.texture3D->height == 8);
+    CHECK(r.model.materials[0].albedoTexture == "m/Wood_Grain");
+    CHECK(mentions(r.warnings, "20x12 resampled to 16x8"));
+    CHECK(r.model.report.textureBytes > 0);
+
+    g.doc["images"][0]["uri"] = "data:image/jpeg;base64," + base64({0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0});
+    Result jpeg = convert(g);
+    CHECK(!jpeg.ok && mentions(jpeg.errors, "is a JPEG: export textures as PNG"));
+}
+
+TEST(model_errors_say_what_to_do)
+{
+    Gltf g; // nine materials on one mesh
+    json primitives = json::array();
+    for (int i = 0; i < 9; i++)
+    {
+        g.doc["materials"].push_back({{"name", "M" + std::to_string(i)}});
+        primitives.push_back(g.primitive(SQUARE, SQUARE_TRIANGLES, i));
+    }
+    g.node({{"name", "Many"}, {"mesh", g.mesh("Many", primitives)}});
+    Result r = convert(g);
+    CHECK(!r.ok && mentions(r.errors, "uses 9 materials; a mesh may use 8"));
+
+    Gltf h; // texture coordinates far past the edge
+    const std::vector<float> uvs = {0, 0, 10, 0, 10, 1, 0, 1};
+    h.node({{"name", "Tiled"}, {"mesh", h.mesh("Tiled", json::array({h.primitive(SQUARE, SQUARE_TRIANGLES, -1, {}, uvs)}))}});
+    Result tiled = convert(h);
+    CHECK(!tiled.ok && mentions(tiled.errors, "texture coordinates beyond -8 .. 8"));
+
+    std::vector<std::string> errors;
+    const std::string garbage = "not gltf";
+    ConvertedModel out;
+    std::vector<std::string> warnings;
+    CHECK(!convertModel(garbage.data(), garbage.size(), "m", "models/m.glb", {}, ModelParts::All, out, errors, warnings));
+    CHECK(mentions(errors, "models/m.glb: error: not a glTF 2.0 file"));
+}
+
+TEST(model_import_settings_and_excluded_nodes)
+{
+    ModelImportSettings s;
+    std::vector<std::string> errors;
+    CHECK(parseModelImportSettings(R"({ "scale": 0.01, "upAxis": "Z", "normals": "flat", // cm
+                                        "exclude": ["Camera"], "maxTextureSize": 64, "vertexColors": false })",
+                                   "m.import.json", s, errors));
+    CHECK(s.scale == 0.01 && s.zUp && s.normals == ModelImportSettings::Normals::Flat && s.maxTextureSize == 64 &&
+          !s.vertexColors && s.exclude == std::vector<std::string>{"Camera"});
+    CHECK(!parseModelImportSettings(R"({ "size": 2, "maxTextureSize": 2000 })", "m.import.json", s, errors));
+    CHECK(mentions(errors, "unknown key 'size'") && mentions(errors, "'maxTextureSize': a whole number 8..1024"));
+    CHECK(modelImportSettingsPath("models/ship.glb") == "models/ship.import.json");
+
+    Gltf g;
+    const int keep = g.node({{"name", "Keep"}});
+    g.node({{"name", "Camera"}}, keep);
+    ModelImportSettings exclude;
+    exclude.exclude = {"Camera"};
+    Result r = convert(g, exclude);
+    json scene = json::parse(r.model.sceneJson, nullptr, true, true);
+    CHECK(scene["nodes"].size() == 2 && scene["nodes"][1]["name"] == "Keep");
+}
+
+TEST(model_flat_normals_split_vertices)
+{
+    // A tent: two faces meeting at the ridge (vertices 2 and 3), triangulated so one strip can run
+    // through all four triangles. Smooth shares the ridge's vertices; flat gives each face its own.
+    const std::vector<float> tent = {0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 2, 0, 0, 2, 0, 1};
+    const std::vector<uint16_t> faces = {0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5};
+    auto vertices = [&](ModelImportSettings::Normals normals) {
+        Gltf g;
+        g.node({{"name", "Tent"}, {"mesh", g.mesh("Tent", json::array({g.primitive(tent, faces)}))}});
+        ModelImportSettings s;
+        s.normals = normals;
+        Result r = convert(g, s);
+        return r.ok ? r.model.meshes[0].surfaces[0].vertices : -1;
+    };
+    CHECK(vertices(ModelImportSettings::Normals::Smooth) == 6); // one strip through all four triangles
+    CHECK(vertices(ModelImportSettings::Normals::Flat) > 6);
+}
+
+TEST(models_cpp_defines_meshes_and_textures)
+{
+    Gltf g;
+    g.node({{"name", "Quad"}, {"mesh", g.mesh("Quad", json::array({g.primitive(SQUARE, SQUARE_TRIANGLES)}))}});
+    Result r = convert(g);
+    const std::string cpp = modelsToCpp({r.model});
+    CHECK(cpp.find("const Mesh dlModelMesh0{\"m/Quad\"") != std::string::npos);
+    CHECK(cpp.find("MeshEntry dlModelEntry0(dlModelMesh0);") != std::string::npos);
+    CHECK(modelReportLine(r.model).find("models/m.gltf: 2 polygons, 4 vertices") == 0);
+    CHECK(linearToSrgb8(0) == 0 && linearToSrgb8(1) == 255 && linearToSrgb8(0.5) == 188);
+}

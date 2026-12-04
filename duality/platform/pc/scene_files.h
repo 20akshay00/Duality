@@ -31,9 +31,9 @@
 
 namespace scene_files {
 
-// Read and convert every scene file in `dir`, and every map in `mapDir`. Prints
-// problems; returns how many.
-int loadAll(const std::string &dir, const std::string &mapDir = "maps");
+// Read and convert every scene file in `dir`, every map in `mapDir` and every model directly
+// in `modelDir` (their scenes). Prints problems; returns how many.
+int loadAll(const std::string &dir, const std::string &mapDir = "maps", const std::string &modelDir = "models");
 
 std::vector<std::string> names(); // scenes that converted at least once
 bool hasErrors(const std::string &name);

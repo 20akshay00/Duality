@@ -134,6 +134,29 @@ std::list<MaterialEntry> entries_;  // each points into held_
 Held &h = held_.emplace_back(Held{name, material});
 entries_.emplace_back(h.name.c_str(), h.material, textureId); // h's address never changes`,
     where: ["duality/tools/material_converter.h"] },
+  { name: "std::unique_ptr with a deleter: freeing a C library's object", since: "C++11", cat: "Memory",
+    summary: "A unique_ptr's second template argument says how to free what it owns. A C library such as cgltf hands out objects that must go back through its own function (cgltf_free), not delete; giving that function as the deleter frees the object on every return path, error returns included. PC only (the model converter).",
+    code: `cgltf_data *data = nullptr;
+cgltf_parse(&options, bytes, size, &data);
+std::unique_ptr<cgltf_data, void (*)(cgltf_data *)> owned(data, cgltf_free);
+if (cgltf_load_buffers(&options, data, path) != cgltf_result_success)
+    return false; // cgltf_free(data) runs here`,
+    julia: "Like a finalizer, but run at a known point: when owned goes out of scope.",
+    where: ["duality/tools/model_converter.cpp"] },
+  { name: "std::find_if, std::any_of: searching with a lambda", since: "C++98 / C++11", cat: "Library",
+    summary: "find_if returns an iterator to the first element for which the lambda returns true (end() if none); any_of just answers whether there is one. They replace a hand-written loop with a flag. PC only (the model converter, dlscene).",
+    code: `auto surface = std::find_if(surfaces.begin(), surfaces.end(),
+                            [&](const SurfaceBuild &s) { return s.material == p.material; });
+if (surface == surfaces.end()) { /* none yet: add one */ }
+bool clash = std::any_of(maps.begin(), maps.end(), [&](const auto &m) { return m.first == name; });`,
+    julia: "findfirst(pred, xs) and any(pred, xs).",
+    where: ["duality/tools/model_converter.cpp", "tools/dlscene/main.cpp"] },
+  { name: "std::multiset: a sorted collection that keeps duplicates", since: "C++98", cat: "Library",
+    summary: "Like std::set (sorted, compared with <), but equal elements are all kept, so two multisets are equal only when each element appears the same number of times. The strip test compares the triangles a mesh had with the triangles its strips draw this way: order doesn't matter, but a triangle drawn twice or missing does. Tests only.",
+    code: `std::multiset<std::array<uint32_t, 3>> want, got;
+want.insert(canonical(a, b, c));   // std::array compares element by element
+CHECK(got == want);`,
+    where: ["tests/tools/test_model_converter.cpp"] },
   { name: "__attribute__((section, long_call, target(\"arm\"))): code in ITCM, as ARM", since: "GCC extension", cat: "Attributes",
     summary: "section(\".itcm\") puts a function's code in a named section, which the DS's linker script places in ITCM (32 KB of instruction memory beside the ARM9, read without waiting). target(\"arm\") compiles that one function as 32-bit ARM code while the rest is Thumb. long_call makes callers load its address instead of using a branch, which can't reach ITCM from main RAM. duality wraps the three in DL_HOT (empty on the PC) for the few loops that dominate a frame.",
     code: `#if defined(__NDS__)

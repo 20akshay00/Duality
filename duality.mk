@@ -167,6 +167,7 @@ FONTS       := $(sort $(wildcard $(DUALITY)/fonts/*.font.json)) $(sort $(wildcar
 ARTDIR      ?= art
 MAPDIR      ?= maps
 MATERIALDIR ?= materials
+MODELDIR    ?= models
 SOUNDDIR    ?= sounds
 INPUTFILE   ?= input.json
 
@@ -187,9 +188,16 @@ HOST_ENGINE_DIR  := $(call engineDir,host,$(HOST_CXX) $(HOST_CXXFLAGS))
 # converter and the PC host, never in the ROM.
 PTEXCONV_ROOT    := $(DUALITY)
 include $(DUALITY)/third_party/ptexconv/ptexconv.mk
+# cgltf (C) and meshoptimizer's stripifier (C++), the model converter's glTF reader and strips
+# (third_party/cgltf/README.md, third_party/meshoptimizer/README.md); likewise PC only.
+CGLTF_ROOT       := $(DUALITY)
+include $(DUALITY)/third_party/cgltf/cgltf.mk
+MESHOPT_ROOT     := $(DUALITY)
+include $(DUALITY)/third_party/meshoptimizer/meshoptimizer.mk
 HOST_OBJS        := $(patsubst %.cpp,$(HOSTDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_SRCS)) \
                     $(patsubst $(DUALITY)/%.cpp,$(HOST_ENGINE_DIR)/%.cpp.o,$(HOST_ENGINE_SRCS)) \
-                    $(patsubst $(DUALITY)/%.c,$(HOST_ENGINE_DIR)/%.c.o,$(PTEXCONV_SRCS))
+                    $(patsubst $(DUALITY)/%.c,$(HOST_ENGINE_DIR)/%.c.o,$(PTEXCONV_SRCS) $(CGLTF_SRCS)) \
+                    $(patsubst $(DUALITY)/%.cpp,$(HOST_ENGINE_DIR)/%.cpp.o,$(MESHOPT_SRCS))
 DLSCENE          := $(HOSTDIR)/dlscene.exe
 
 DOCS_JSON  := $(BUILDDIR)/docs.json
@@ -207,6 +215,8 @@ MAPS_CPP   := $(BUILDDIR)/maps.cpp
 MAPS_OBJ   := $(BUILDDIR)/maps$(DSI_DATA).cpp.o
 MATERIALS_CPP := $(BUILDDIR)/materials.cpp
 MATERIALS_OBJ := $(BUILDDIR)/materials.cpp.o
+MODELS_CPP := $(BUILDDIR)/models.cpp
+MODELS_OBJ := $(BUILDDIR)/models$(DSI_DATA).cpp.o
 NAME_CPP   := $(BUILDDIR)/game_name.cpp
 NAME_OBJ   := $(BUILDDIR)/game_name.cpp.o
 
@@ -231,7 +241,7 @@ DS_ENGINE_DIR := $(call engineDir,ds,$(CXX) $(CXXFLAGS))
 ENGINE_OBJS   := $(patsubst $(DUALITY)/%.cpp,$(DS_ENGINE_DIR)/%.cpp.o,$(ENGINE_SRCS))
 
 OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(MAPS_OBJ) \
-        $(MATERIALS_OBJ) $(NAME_OBJ)
+        $(MATERIALS_OBJ) $(MODELS_OBJ) $(NAME_OBJ)
 DEPS := $(OBJS:.o=.d) $(HOST_OBJS:.o=.d)
 
 LDFLAGS := $(ARCH) $(foreach path,$(LIBDIRS),-L$(path)/lib) -Wl,-Map,$(MAP) $(DEFINES) \
@@ -322,6 +332,12 @@ $(HOST_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) -MMD -MP -c -o $@ $<
 
+# (More specific than the rule above: vendored C++ without the engine's flags.)
+$(HOST_ENGINE_DIR)/third_party/meshoptimizer/%.cpp.o: $(DUALITY)/third_party/meshoptimizer/%.cpp
+	@echo "  HOSTCXX [meshoptimizer] $*.cpp"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CXX) $(MESHOPT_CXXFLAGS) -MMD -MP -c -o $@ $<
+
 $(HOST_ENGINE_DIR)/%.c.o: $(DUALITY)/%.c
 	@echo "  HOSTCC  [duality] $*.c"
 	@mkdir -p $(@D)
@@ -342,7 +358,7 @@ $(DLSCENE): $(HOST_OBJS) $(GAME_SRCS_LIST)
 $(SCENES_CPP): $(DLSCENE) $(GEN_SRCS) FORCE
 	@echo "  DLSCENE $(SCENES)"
 	$(V)$(DLSCENE) --out $@ --registry $(BUILDDIR)/registry.json --art-root "$(ARTDIR)" --sound-root "$(SOUNDDIR)" \
-	    --map-root "$(MAPDIR)" --material-root "$(MATERIALDIR)" \
+	    --map-root "$(MAPDIR)" --material-root "$(MATERIALDIR)" --model-root "$(MODELDIR)" \
 	    $(if $(strip $(START_SCENE)),--start $(START_SCENE)) \
 	    $(if $(strip $(START_SCENE_OTHER)),--start-other $(START_SCENE_OTHER)) $(SCENES) $(FONTS)
 
@@ -426,12 +442,23 @@ $(MAPS_OBJ): $(MAPS_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 
-# Materials: every MATERIALDIR/NAME.material.json as a StandardMaterial3D (docs/3d.html, section 5h).
+# Materials: every MATERIALDIR/NAME.material.json as a StandardMaterial3D (docs/3d.html, section 5h),
+# and the models' own materials that no file replaces (section 5j).
 $(MATERIALS_CPP): $(DLSCENE) FORCE
 	@echo "  DLMAT   $(MATERIALDIR)/"
-	$(V)$(DLSCENE) --materials-out $@ --material-root "$(MATERIALDIR)" --art-root "$(ARTDIR)"
+	$(V)$(DLSCENE) --materials-out $@ --material-root "$(MATERIALDIR)" --art-root "$(ARTDIR)" --model-root "$(MODELDIR)"
 
 $(MATERIALS_OBJ): $(MATERIALS_CPP)
+	@echo "  CXX     $<"
+	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+
+# Models: every glTF model under MODELDIR (meshes and their 3D textures) in one generated .cpp
+# (docs/3d.html, section 5j); their scenes go into the scene run, their materials into materials.cpp.
+$(MODELS_CPP): $(DLSCENE) FORCE
+	@echo "  DLMODEL $(MODELDIR)/"
+	$(V)$(DLSCENE) --models-out $@ --model-root "$(MODELDIR)" --art-root "$(ARTDIR)"
+
+$(MODELS_OBJ): $(MODELS_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 
@@ -483,6 +510,7 @@ PC_SOUND_CPP   := $(PCDIR)/sound.cpp
 PC_INPUT_CPP   := $(PCDIR)/input.cpp
 PC_MAPS_CPP    := $(PCDIR)/maps.cpp
 PC_MATERIALS_CPP := $(PCDIR)/materials.cpp
+PC_MODELS_CPP  := $(PCDIR)/models.cpp
 PC_NAME_CPP    := $(PCDIR)/game_name.cpp
 # Maxmod's headless player (C), the PC host's sound (third_party/maxmod/README.md).
 HOST_CC        ?= gcc
@@ -516,10 +544,11 @@ ifeq ($(MAKECMDGOALS),pc)
 endif
 PC_GAME_OBJS   := $(patsubst %.cpp,$(PCDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_SRCS)) \
                   $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o $(PC_INPUT_CPP).o \
-                  $(PC_MAPS_CPP).o $(PC_MATERIALS_CPP).o $(PC_NAME_CPP).o
+                  $(PC_MAPS_CPP).o $(PC_MATERIALS_CPP).o $(PC_MODELS_CPP).o $(PC_NAME_CPP).o
 PC_ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(PC_ENGINE_SRCS)) \
                   $(patsubst $(DUALITY)/%.c,$(PC_ENGINE_DIR)/%.c.o,$(MAXMOD_SRCS)) \
-                  $(patsubst $(DUALITY)/%.c,$(PC_ENGINE_DIR)/%.c.o,$(PTEXCONV_SRCS)) \
+                  $(patsubst $(DUALITY)/%.c,$(PC_ENGINE_DIR)/%.c.o,$(PTEXCONV_SRCS) $(CGLTF_SRCS)) \
+                  $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(MESHOPT_SRCS)) \
                   $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(IMGUI_SRCS))
 PC_OBJS        := $(PC_GAME_OBJS) $(PC_ENGINE_OBJS)
 
@@ -545,6 +574,16 @@ $(PC_ENGINE_DIR)/third_party/imgui/%.cpp.o: $(IMGUI_DIR)/%.cpp
 	@echo "  PCCXX   [imgui] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(IMGUI_CXXFLAGS) -MMD -MP -c -o $@ $<
+
+$(PC_ENGINE_DIR)/third_party/meshoptimizer/%.cpp.o: $(DUALITY)/third_party/meshoptimizer/%.cpp
+	@echo "  PCCXX   [meshoptimizer] $*.cpp"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CXX) $(MESHOPT_CXXFLAGS) -MMD -MP -c -o $@ $<
+
+$(PC_ENGINE_DIR)/third_party/cgltf/%.c.o: $(DUALITY)/third_party/cgltf/%.c
+	@echo "  PCCC    [cgltf] $*.c"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CC) $(CGLTF_CFLAGS) -MMD -MP -c -o $@ $<
 
 $(PC_ENGINE_DIR)/third_party/ptexconv/%.c.o: $(DUALITY)/third_party/ptexconv/%.c
 	@echo "  PCCC    [ptexconv] $*.c"
@@ -620,9 +659,20 @@ $(PC_MAPS_CPP).o: $(PC_MAPS_CPP)
 $(PC_MATERIALS_CPP): $(DLSCENE) FORCE
 	@echo "  DLMAT   $(MATERIALDIR)/"
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --materials-out $@ --material-root "$(MATERIALDIR)" --art-root "$(ARTDIR)"
+	$(V)$(DLSCENE) --materials-out $@ --material-root "$(MATERIALDIR)" --art-root "$(ARTDIR)" --model-root "$(MODELDIR)"
 
 $(PC_MATERIALS_CPP).o: $(PC_MATERIALS_CPP)
+	@echo "  PCCXX   $<"
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+
+# The models, as for the DS: compiled in (a change needs a rebuild; the PC host makes their
+# scenes itself, like the maps').
+$(PC_MODELS_CPP): $(DLSCENE) FORCE
+	@echo "  DLMODEL $(MODELDIR)/"
+	@mkdir -p $(@D)
+	$(V)$(DLSCENE) --models-out $@ --model-root "$(MODELDIR)" --art-root "$(ARTDIR)"
+
+$(PC_MODELS_CPP).o: $(PC_MODELS_CPP)
 	@echo "  PCCXX   $<"
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
 

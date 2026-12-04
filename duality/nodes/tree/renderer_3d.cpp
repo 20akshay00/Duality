@@ -57,11 +57,12 @@ void survey(const Node &node, Scene3D &scene)
         if (scene.lightCount < DirectionalLight3D::MAX_LIGHTS)
             scene.lights[scene.lightCount++] = light;
     if (const MeshInstance3D *mesh = node.as<MeshInstance3D>(); mesh && mesh->mesh)
-    {
-        const ShadingMode mode = mesh->material().shadingMode;
-        scene.toon = scene.toon || mode == ShadingMode::Toon;
-        scene.highlight = scene.highlight || mode == ShadingMode::Highlight;
-    }
+        for (int i = 0; i < mesh->mesh->surfaceCount; i++)
+        {
+            const ShadingMode mode = mesh->material(i).shadingMode;
+            scene.toon = scene.toon || mode == ShadingMode::Toon;
+            scene.highlight = scene.highlight || mode == ShadingMode::Highlight;
+        }
     for (const Node &child : node.children())
         survey(child, scene);
 }
@@ -96,6 +97,42 @@ struct Walk
     GeometryList &list;
 };
 
+// One surface of a mesh: its material's state, the mesh's matrix before the first, then the call.
+void addSurface(const MeshSurface &surface, const StandardMaterial3D &material, uint8_t lights,
+                const MeshMatrix &matrix, bool &matrixSent, const Walk &walk)
+{
+    AlbedoTexture solid;
+    const bool tableMode = material.shadingMode == ShadingMode::Toon || material.shadingMode == ShadingMode::Highlight;
+    if (tableMode && !material.albedoTexture)
+        solid.ready = textures_3d::solidColour(material.albedoColor.value, solid.imageParameter,
+                                               solid.paletteParameter);
+    const MeshLook look =
+        meshLook(material, lights, walk.table, walk.ambient, albedoOf(material.albedoTexture), solid);
+    if (!look.drawn)
+        return;
+    GeometryList &list = walk.list;
+    list.polygonAttributes(look.attributes);
+    list.diffuseAmbient(look.diffuse, look.ambient, look.diffuseAsColor);
+    list.specularEmission(look.specular, look.emission);
+    if (look.textured)
+    {
+        list.textureImage(look.imageParameter);
+        list.paletteBase(look.paletteParameter);
+        list.matrixMode(GxMatrixMode::Texture);
+        list.matrixLoad(look.textureMatrix);
+        list.matrixMode(GxMatrixMode::PositionVector);
+    }
+    else
+        list.textureImage(0);
+    if (!matrixSent) // once per mesh: the texture matrix loads leave the position matrix alone
+    {
+        list.matrixLoad(matrix.loaded.toGx());
+        list.matrixScale(matrix.scale);
+        matrixSent = true;
+    }
+    list.callPacked(surface.words, surface.wordCount, surface.polygons, surface.vertices); // from the ROM data
+}
+
 void addMeshes(const Node &node, const Walk &walk)
 {
     if (const Node3D *n3 = node.as<Node3D>(); n3 && !n3->isVisibleInTree())
@@ -106,38 +143,13 @@ void addMeshes(const Node &node, const Walk &walk)
         if (const Mesh *mesh = instance->mesh;
             mesh && meshMatrix(walk.view, instance->globalTransform(), mesh->scaleShift, matrix))
         {
-            const StandardMaterial3D &material = instance->material();
             uint8_t lights = 0;
             for (int i = 0; i < walk.scene.lightCount; i++)
                 if (walk.scene.lights[i]->lightCullMask & instance->layers)
                     lights = uint8_t(lights | 1u << i);
-            AlbedoTexture solid;
-            const bool tableMode = material.shadingMode == ShadingMode::Toon || material.shadingMode == ShadingMode::Highlight;
-            if (tableMode && !material.albedoTexture)
-                solid.ready = textures_3d::solidColour(material.albedoColor.value, solid.imageParameter,
-                                                       solid.paletteParameter);
-            const MeshLook look =
-                meshLook(material, lights, walk.table, walk.ambient, albedoOf(material.albedoTexture), solid);
-            if (look.drawn)
-            {
-                GeometryList &list = walk.list;
-                list.polygonAttributes(look.attributes);
-                list.diffuseAmbient(look.diffuse, look.ambient, look.diffuseAsColor);
-                list.specularEmission(look.specular, look.emission);
-                if (look.textured)
-                {
-                    list.textureImage(look.imageParameter);
-                    list.paletteBase(look.paletteParameter);
-                    list.matrixMode(GxMatrixMode::Texture);
-                    list.matrixLoad(look.textureMatrix);
-                    list.matrixMode(GxMatrixMode::PositionVector);
-                }
-                else
-                    list.textureImage(0);
-                list.matrixLoad(matrix.loaded.toGx());
-                list.matrixScale(matrix.scale);
-                list.callPacked(mesh->words, mesh->wordCount, mesh->polygons, mesh->vertices); // sent from the ROM data
-            }
+            bool matrixSent = false;
+            for (int s = 0; s < mesh->surfaceCount; s++)
+                addSurface(mesh->surfaces[s], instance->material(s), lights, matrix, matrixSent, walk);
         }
     }
     for (const Node &child : node.children())

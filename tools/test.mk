@@ -34,8 +34,14 @@ OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
 # ptexconv (C), the 3D texture converter's encoder (third_party/ptexconv/README.md).
 PTEXCONV_ROOT := .
 include third_party/ptexconv/ptexconv.mk
+# cgltf (C) and meshoptimizer (C++), the model converter's glTF reader and strips (their READMEs).
+CGLTF_ROOT := .
+include third_party/cgltf/cgltf.mk
+MESHOPT_ROOT := .
+include third_party/meshoptimizer/meshoptimizer.mk
 HOST_CC ?= gcc
-OBJS    += $(patsubst %.c,$(OUT)/obj/%.c.o,$(PTEXCONV_SRCS))
+OBJS    += $(patsubst %.c,$(OUT)/obj/%.c.o,$(PTEXCONV_SRCS) $(CGLTF_SRCS)) \
+           $(patsubst %.cpp,$(OUT)/obj/%.o,$(MESHOPT_SRCS))
 
 # The docs reader's tests (tests/dldoc) are a second program: they link libclang, a DLL,
 # which the static test program can't. Built only where libclang is installed.
@@ -57,6 +63,12 @@ $(OUT)/host_tests.exe: $(OBJS)
 $(OUT)/dldoc_tests.exe: $(DLDOC_TEST_OBJS)
 	@echo "  LD      $@"
 	@$(HOST_CXX) -o $@ $(DLDOC_TEST_OBJS) -lclang -static-libgcc -static-libstdc++
+
+# (More specific than the rule below: vendored C++ without the warnings and UBSan.)
+$(OUT)/obj/third_party/meshoptimizer/%.o: third_party/meshoptimizer/%.cpp
+	@echo "  CXX     [meshoptimizer] $*.cpp"
+	@mkdir -p $(@D)
+	@$(HOST_CXX) $(MESHOPT_CXXFLAGS) -MMD -MP -c -o $@ $<
 
 $(OUT)/obj/%.o: %.cpp
 	@echo "  CXX     $<"

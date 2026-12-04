@@ -5,6 +5,10 @@
 #include "duality/core/color.h"
 #include "duality/tools/runtime_font.h"
 #include "duality/tools/runtime_maps.h"
+#include "duality/tools/runtime_models.h"
+#include "duality/core/hash.h"
+#include "duality/render/mesh.h"
+#include "duality/render/standard_material_3d.h"
 #include "duality/tools/runtime_texture.h"
 #include "duality/tools/texture_pixels.h"
 #include "tests/check.h"
@@ -79,4 +83,24 @@ TEST(runtime_fonts_and_text_pixels)
     const auto white = std::count(text.pixels.begin(), text.pixels.end(), 0xFFFFFFFFu);
     const auto black = std::count(text.pixels.begin(), text.pixels.end(), 0xFF000000u);
     CHECK(white > 0 && black > 0); // ink and outline
+}
+
+TEST(runtime_models_make_the_cube_examples_model)
+{
+    std::vector<std::string> errors, warnings;
+    {
+        RuntimeModels models;
+        models.load("examples/cube/models", ModelParts::All, errors, warnings);
+        CHECK(errors.empty());
+        CHECK(models.scenes().size() == 1 && models.scenes()[0].first == "props");
+        const Mesh *suzanne = Mesh::find("props/Suzanne"), *hut = Mesh::find("props/Hut");
+        CHECK(suzanne && suzanne->surfaceCount == 1 && suzanne->surfaces[0].wordCount > 0);
+        CHECK(suzanne && suzanne->surfaces[0].materialId == core::hashName("props/Clay"));
+        CHECK(hut && hut->surfaceCount == 2 && hut->polygons == hut->surfaces[0].polygons + hut->surfaces[1].polygons);
+        CHECK(StandardMaterial3D::find("props/Slate") && StandardMaterial3D::find("props/Planks"));
+        const Texture *planks = Texture::find("props/planks");
+        CHECK(planks && planks->texture3D());
+        CHECK(StandardMaterial3D::find("props/Planks")->albedoTexture == planks); // found by name
+    }
+    CHECK(!Mesh::find("props/Suzanne") && !StandardMaterial3D::find("props/Clay")); // gone with it
 }

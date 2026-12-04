@@ -129,7 +129,7 @@ with the first cube on the DS, the PC's geometry engine, the 3D nodes, and 2D dr
 <p class="lead">New to 3D? Read section 0 first. Every term with a <span class="term">dotted underline</span> shows its
 meaning on hover and links to the <a href="#glossary">glossary</a> at the end.</p>
 <nav class="toc"><a href="#basics">0. 3D rendering in brief</a><a href="#shape">1. The shape</a><a href="#pipe">2. The pipeline</a><a href="#limits">3. Limits and units</a><a href="#maths">3b. The maths types</a>
-<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#geometry">5d. The geometry engine</a><a href="#rendering">5e. The rendering engine</a><a href="#nodes">5f. The 3D nodes</a><a href="#quads">5g. 2D drawn through 3D</a><a href="#materials">5h. Lights, materials, environment</a><a href="#passes">5i. The special passes</a><a href="#dual">6. Both screens by capture</a>
+<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#geometry">5d. The geometry engine</a><a href="#rendering">5e. The rendering engine</a><a href="#nodes">5f. The 3D nodes</a><a href="#quads">5g. 2D drawn through 3D</a><a href="#materials">5h. Lights, materials, environment</a><a href="#passes">5i. The special passes</a><a href="#models">5j. Models from Blender</a><a href="#dual">6. Both screens by capture</a>
 <a href="#layers">7. Who owns what</a><a href="#pc">8. The PC renderer</a><a href="#open">9. For the owner to decide</a><a href="#glossary">Glossary</a></nav>
 
 <h2 id="basics">0. 3D rendering in brief</h2>
@@ -1094,6 +1094,107 @@ same ID, and on the further side; antialiasing on a slanted edge and on a shared
 hidden, not on the caster's ID, and marks used once; the rear-plane bitmap's colour, alpha, depth and scroll; the five
 melonDS comparisons.</p>
 
+<h2 id="models">5j. Models from Blender (3D-11)</h2>
+<p>A box and a sphere only get a game so far. Real objects are made in a modelling program, and the usual way out of Blender
+is <span class="term">glTF</span>: a JSON description of the scene (objects, their positions, their materials) plus binary
+buffers of vertices and triangles, all in one <code>.glb</code> file or a <code>.gltf</code> with its files beside it. The model
+converter (<code>duality/tools/model_converter.cpp</code>) reads one with cgltf and turns it into what the DS draws.</p>
+<p>A model works like a Tiled map. <code>models/ship.glb</code> becomes a scene called <code>ship</code>, which another scene
+places as an instance. Each object in it becomes a node, so <code>MeshInstance3D</code>s keep the positions, rotations and
+parent-child links they had in Blender. Its meshes get names like <code>ship/Hull</code>, its materials <code>ship/Paint</code>
+and its images <code>ship/hull_diffuse</code>, so a script or scene can use them too.</p>
+<pre>models/props.glb          made in Blender, File &gt; Export &gt; glTF 2.0
+  scene "props"           Props (Node3D) &gt; Monkey (MeshInstance3D), Hut (MeshInstance3D)
+  meshes                  props/Suzanne (1 surface), props/Hut (2 surfaces: planks, slate)
+  materials               props/Clay, props/Planks, props/Slate      (in materials.cpp)
+  textures                props/planks (64 x 64, Palette4, 1 KB)     (in models.cpp)
+scenes/models.scene.json  { "name": "Props", "instance": "props", "parent": "." }</pre>
+
+<h3>Surfaces: one mesh, several materials</h3>
+<p>The hut above is one object in Blender with two materials, planks on the walls and slate on the roof. The DS sets a
+material once and then draws polygons with it, so the converter splits each mesh by material. Each part is a
+<span class="term">surface</span> with its own block of commands and its own material, as in Godot's ArrayMesh. Drawing the
+hut sets its matrix once, then the planks material and the walls' commands, then the slate material and the roof's. A
+<code>materialOverride</code> replaces every surface's material. A mesh may have up to eight surfaces, because a
+<code>MeshInstance3D</code> holds one texture per surface in texture memory while it's in the tree.</p>
+
+<h3>Strips</h3>
+<p>Blender exports triangles: three corners each, 968 of them for the monkey. Sent like that, the monkey would take 2904 of the
+6144 vertices the DS draws in a frame. But neighbouring triangles share two corners. In a <span class="term">strip</span>, each
+new vertex makes a triangle with the two before it, so a run of <i>n</i> triangles costs <i>n</i> + 2 vertices instead of
+3<i>n</i>.</p>
+<p>meshoptimizer's stripifier puts the triangles in an order that makes long strips. The converter then reads those strips back
+as triangles and joins them again by the DS's rule: triangle <i>k</i> of a strip is (v<sub>k</sub>, v<sub>k+1</sub>,
+v<sub>k+2</sub>) for even <i>k</i> and (v<sub>k+1</sub>, v<sub>k</sub>, v<sub>k+2</sub>) for odd <i>k</i>. Swapping the first two on
+odd triangles keeps every triangle's <span class="term">winding</span>, the order of its corners seen from the front. The DS
+uses winding to decide which side faces the camera. meshoptimizer sometimes repeats a vertex to fix the winding, which makes a
+zero-area triangle. The DS would still count that triangle against its 2048, so the converter starts a new strip there
+instead. Triangles that share no edge with a neighbour, like a flat-shaded roof, go into one plain triangle list. The monkey
+comes out at 1610 vertices.</p>
+<p>Two vertices can be shared only if <i>everything</i> about them is equal: position, normal and texture coordinate. That's
+why flat shading costs more. A flat-shaded face's corners carry the face's own <span class="term">normal</span>, so the
+same corner on the next face is a different vertex, and the strip breaks at every edge.</p>
+
+<h3>Try it: a frame's vertices</h3>
+<p>A dome of triangles (a grid bent into a hill), drawn as many times as you like. The DS draws 6144 vertices a frame and
+drops the polygons after that. Watch the copies that don't fit disappear as you change how the dome is packed.</p>
+<div class="maths-grid">
+<canvas id="stripCanvas" width="384" height="256"></canvas>
+<div>
+<p><label>Grid <input type="range" id="stripGrid" min="2" max="16" value="8"> <span id="stripGridValue"></span></label><br>
+<label>Copies <input type="range" id="stripCopies" min="1" max="40" value="16"> <span id="stripCopiesValue"></span></label></p>
+<p><label><input type="radio" name="stripMode" value="triangles"> separate triangles</label><br>
+<label><input type="radio" name="stripMode" value="strips" checked> strips, smooth normals</label><br>
+<label><input type="radio" name="stripMode" value="flat"> strips, flat normals</label></p>
+<div id="stripInfo" class="detail small"></div>
+</div>
+</div>
+
+<h3>What a vertex sends</h3>
+<p>The commands set state that stays until it changes: a normal lights the vertices after it, and a texture coordinate is
+used by every vertex until the next one. So the converter sends a <code>NORMAL</code> or <code>TEXCOORD</code> only when it
+differs from the last vertex's. Positions are <code>VTX_16</code>, three 4.12 numbers (&plusmn;8 units in steps of 1/4096). A
+mesh bigger than 8 units is stored halved until it fits, and its <code>scaleShift</code> scales it back up in the matrix (5f).
+A cathedral 60 units across is stored at 1/8 size and loses three bits of precision: steps of 2 mm.</p>
+<p><b>Vertex colours</b> are a catch. On the DS a <code>NORMAL</code> command <i>replaces</i> the vertex colour with the lit
+colour. A mesh can't send both, so colours painted in Blender are kept only on surfaces whose material is unlit (Blender's
+emission shader, or the glTF unlit extension). There the converter sends colours instead of normals.</p>
+
+<h3>Materials and textures</h3>
+<p>Each glTF material becomes a <code>StandardMaterial3D</code> (5h): base colour, base-colour texture, emission, double-sided
+(culling off), see-through only with alpha mode BLEND, unlit as Unshaded, and the texture's repeat or clamp. glTF stores
+colours as <span class="term">linear</span> light values. The engine stores the sRGB numbers a paint program shows, so 0.5
+becomes 188, not 128. Metal and roughness have nothing to map to on the DS and are dropped.</p>
+<p>To change a model's material without going back to Blender, write <code>materials/props/Clay.material.json</code>. A file
+with the model's material's name replaces it everywhere, with all of 5h's options: toon shading, fog, polygon IDs. The cube
+example does this for the monkey.</p>
+<p>Images must be PNG; JPEG is refused with a note on how to export PNG. Each image is resampled to powers of two, at most
+<code>maxTextureSize</code> (256 by default). Texture coordinates run 0 to 1 across the whole image, so a resample doesn't move
+them, and no padding shows on a repeating texture. Then the 3D texture converter (5b) picks a format. A 1024 x 1024
+photo texture would need 1 MB as Palette256, twice all of texture memory. At 128 x 128 it takes 16 KB.</p>
+
+<h3>Import settings</h3>
+<p><code>models/NAME.import.json</code> beside the model; every key is optional:</p>
+<pre>{ "scale": 0.01,            <span class="c">// a model made in centimetres</span>
+  "upAxis": "Z",            <span class="c">// for exporters that didn't turn Z-up into glTF's Y-up (Blender does)</span>
+  "normals": "flat",        <span class="c">// "file" (the default), "smooth" or "flat"</span>
+  "exclude": ["Camera"],    <span class="c">// objects left out, with their children</span>
+  "maxTextureSize": 128,
+  "vertexColors": false }</pre>
+<p>The scale goes into the vertices and the positions, not into a node's scale. That keeps it exact, where an fx12 scale of
+0.01 would be 0.010009.</p>
+
+<h3>Costs and limits</h3>
+<p>The build prints one line per model when it changes:</p>
+<pre>models/props.glb: 984 polygons, 1646 vertices a draw (the DS: 2048, 6144 a frame); 31.7 KB of commands; textures 1.0 KB + 6 B palettes</pre>
+<p>A single mesh past 2048 polygons or 6144 vertices is an error (Blender's Decimate modifier fixes it). A whole model past
+them is a warning, since the scene may never show all of it at once. Cameras, lights, skins and animations aren't converted
+yet, and the build names them. Skins and animation come in 3D-14.</p>
+<p class="small">Tests: <code>tests/tools/test_model_converter.cpp</code> (glTF files made in the test): strips keep every
+triangle and its winding; a square is one strip of 4 vertices; surfaces and materials per glTF material; the scale shift;
+YXZ angles and Z-up; PNG resampling and JPEG refused; errors with reasons; import settings; flat normals cost vertices;
+models.cpp. <code>tests/tools/test_runtime_assets.cpp</code> loads the cube example's model as the editor does.</p>
+
 <h2 id="dual">6. Both screens by capture</h2>
 <p>The 3D engine draws one picture a frame, on the main engine's screen. For 3D on both screens, the console alternates:
 on even frames the main engine is on the top screen and draws the top scene, on odd frames on the bottom drawing the bottom
@@ -1937,7 +2038,10 @@ const GLOSSARY = [
   ['viewvolume', 'View volume', ['view volume'], 'The part of space the camera sees: a box in clip space (a truncated pyramid in the world) bounded by six planes: left, right, bottom, top, near, far.'],
   ['cull', 'Culling', ['culled', 'culling'], 'Leaving out polygons that face away from the camera (back faces), decided by the order their corners turn on screen.'],
   ['clipping', 'Clipping', ['clipped', 'clipping'], 'Cutting a polygon at the edges of the view volume, so only the visible part is drawn; corners beyond an edge become new corners on it.'],
-  ['strip', 'Strip', ['triangle strips', 'quad strips', 'strips'], 'Polygons that share an edge with the one before: each new triangle needs one more vertex, each new quad two, which saves vertex RAM.'],
+  ['strip', 'Strip', ['triangle strips', 'quad strips', 'strips', 'strip'], 'Polygons that share an edge with the one before: each new triangle needs one more vertex, each new quad two, which saves vertex RAM.'],
+  ['surface', 'Surface (of a mesh)', ['surfaces', 'surface'], 'The part of a mesh drawn with one material: its own block of commands. A model\'s mesh has one surface per material it uses.'],
+  ['winding', 'Winding', ['winding'], 'The order of a polygon\'s corners as seen from the camera, clockwise or counter-clockwise. The DS uses it to tell a front face from a back face; ours are counter-clockwise from the front.'],
+  ['linear', 'Linear vs sRGB colour', ['linear'], 'Linear values are proportional to light (glTF stores colours this way); sRGB values are the numbers a paint program shows, spaced for the eye. Linear 0.5 is sRGB 188 of 255.'],
   ['pcentre', 'Pixel centre, fill rule', ['pixel centres', 'pixel centre', 'fill rule'], 'Where a pixel is tested for coverage: its middle, half a pixel in from its corner. The fill rule decides the pixels exactly on an edge, so two polygons sharing that edge draw each pixel once: here the top and left edges are inside, the bottom and right outside.'],
   ['interp', 'Interpolation, perspective-correct', ['perspective-correct', 'interpolation'], 'Blending the values given at a polygon\'s corners (colour, texture coordinates, depth) for every pixel in between. Plain blending across the screen makes textures bend and swim on polygons seen at an angle; perspective-correct blending weights each corner by 1 / w (nearer corners count more), which is how the 3D surface really maps to the screen.'],
   ['modulation', 'Modulation, decal', ['modulation', 'decal'], 'How a texel and the vertex colour combine: modulation multiplies them (a white vertex shows the texture as it is, a red one tints it); decal lays the texel over the vertex colour by the texel\'s alpha.'],
@@ -2289,6 +2393,74 @@ document.getElementById('dualRecipes').addEventListener('click', () => reannotat
   });
   cv.addEventListener('pointerup', () => { drag = -1; });
   for (const id of ['passEdges', 'passAA', 'passIds', 'passBeneath']) $(id).addEventListener('input', draw);
+  draw();
+})();
+
+// ---- 5j: a frame's 6144 vertices, spent on copies of a dome packed three ways ----
+(function stripBudget() {
+  const cv = $('stripCanvas'), ctx = cv.getContext('2d');
+  const MAX_VERTICES = 6144, MAX_POLYGONS = 2048, COLS = 8, ROWS = 5;
+  // The vertices each triangle adds, in the order sent: separate triangles 3 each; a strip per grid
+  // row 3 for its first triangle, then 1; flat normals: each (planar) quad its own short strip, 3 + 1.
+  function costs(n, mode) {
+    const out = [];
+    for (let row = 0; row < n; row++)
+      for (let t = 0; t < 2 * n; t++)
+        out.push(mode === 'triangles' ? 3 : mode === 'strips' ? (t === 0 ? 3 : 1) : (t % 2 === 0 ? 3 : 1));
+    return out;
+  }
+  function draw() {
+    const n = +$('stripGrid').value, copies = +$('stripCopies').value;
+    const mode = document.querySelector('input[name=stripMode]:checked').value;
+    $('stripGridValue').textContent = n + ' x ' + n;
+    $('stripCopiesValue').textContent = copies;
+    const cost = costs(n, mode), perCopy = cost.reduce((a, b) => a + b, 0), polygons = cost.length;
+    const style = getComputedStyle(document.documentElement);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    const cw = cv.width / COLS, ch = cv.height / ROWS, pad = 4;
+    let vertices = 0, drawnPolygons = 0, whole = 0, partial = -1, lost = 0;
+    for (let c = 0; c < copies; c++) {
+      const ox = (c % COLS) * cw + pad, oy = Math.floor(c / COLS) * ch + pad, w = cw - 2 * pad, h = ch - 2 * pad;
+      let drawnHere = 0;
+      for (let i = 0; i < cost.length; i++) {
+        const fits = vertices + cost[i] <= MAX_VERTICES && drawnPolygons < MAX_POLYGONS;
+        const row = Math.floor(i / (2 * n)), t = i % (2 * n), col = Math.floor(t / 2), upper = t % 2 === 1;
+        const x0 = ox + col * w / n, x1 = ox + (col + 1) * w / n, y0 = oy + row * h / n, y1 = oy + (row + 1) * h / n;
+        ctx.beginPath();
+        if (upper) { ctx.moveTo(x1, y0); ctx.lineTo(x0, y1); ctx.lineTo(x1, y1); }
+        else { ctx.moveTo(x0, y0); ctx.lineTo(x1, y0); ctx.lineTo(x0, y1); }
+        ctx.closePath();
+        if (fits) {
+          vertices += cost[i]; drawnPolygons++; drawnHere++;
+          // the dome's height as brightness; strips alternate hue by row so each strip shows
+          const u = (col + 0.5) / n - 0.5, v = (row + 0.5) / n - 0.5, height = Math.max(0, 1 - 3 * (u * u + v * v));
+          const hue = mode === 'triangles' ? 25 : (mode === 'strips' ? (row % 2 ? 200 : 25) : ((row + col) % 2 ? 200 : 25));
+          ctx.fillStyle = 'hsl(' + hue + ',70%,' + (35 + 30 * height) + '%)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = style.getPropertyValue('--muted') || '#999';
+          ctx.setLineDash([2, 3]); ctx.stroke(); ctx.setLineDash([]);
+        }
+      }
+      if (drawnHere === cost.length) whole++;
+      else if (drawnHere > 0) { partial = c + 1; lost = cost.length - drawnHere; }
+    }
+    const notes = [];
+    notes.push('One dome: <b>' + perCopy + ' vertices</b>, ' + polygons + ' triangles' +
+      (mode === 'triangles' ? ' (3 a triangle: nothing shared)' : mode === 'strips' ? ' (one strip per row: ' + 2 * (n + 1) + ' vertices for ' + 2 * n + ' triangles)'
+        : ' (each quad its own strip: its corners carry the quad\'s normal, so neighbours can\'t share them)') + '.');
+    notes.push('A frame holds ' + Math.min(Math.floor(MAX_VERTICES / perCopy), Math.floor(MAX_POLYGONS / polygons)) + ' whole domes. Sent: ' +
+      vertices + ' of 6144 vertices, ' + drawnPolygons + ' of 2048 polygons.');
+    if (whole < copies)
+      notes.push('<span class="bad">' + (copies - whole) + ' of ' + copies + ' drawn incompletely or not at all</span>' +
+        (partial > 0 ? ': dome ' + partial + ' loses its last ' + lost + ' triangles' : '') +
+        '. The DS doesn\'t refuse the frame; it just stops drawing.');
+    $('stripInfo').innerHTML = notes.map(x => '<p>' + x + '</p>').join('');
+  }
+  for (const id of ['stripGrid', 'stripCopies']) $(id).addEventListener('input', draw);
+  for (const r of document.querySelectorAll('input[name=stripMode]')) r.addEventListener('input', draw);
   draw();
 })();
 

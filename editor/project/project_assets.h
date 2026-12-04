@@ -7,6 +7,7 @@
 //   art          art/, converted in memory (RuntimeTexture)
 //   maps         maps/: tile sets, layers and the maps' scenes (RuntimeMaps)
 //   materials    materials/*.material.json (RuntimeMaterials), for MeshInstance3D.materialOverride
+//   models       models/: meshes, their textures and materials, and the models' scenes (RuntimeModels)
 //   placeholders a stand-in for each texture registry.json lists that none of the above
 //                made: textures drawn by game code, which the editor doesn't run
 //   names        scenes and sounds, to check scene values against
@@ -21,6 +22,7 @@
 #include "duality/tools/material_converter.h"
 #include "duality/tools/runtime_font.h"
 #include "duality/tools/runtime_maps.h"
+#include "duality/tools/runtime_models.h"
 #include "duality/tools/runtime_texture.h"
 
 #include <memory>
@@ -59,10 +61,11 @@ public:
     std::vector<std::string> fontNames() const;
     const std::vector<std::string> &soundNames() const { return soundNames_; }
     std::vector<std::string> mapLayerNames() const { return maps_ ? maps_->layerNames() : std::vector<std::string>{}; }
-    // A map's scene (its JSON) by name, for instances; nullopt if there is no such map.
-    std::optional<std::string> mapScene(const std::string &name) const;
-    std::vector<std::string> mapSceneNames() const;
-    std::vector<std::string> materialNames() const { return materials_.names(); }
+    // A scene the converters make (a map's or a model's: its JSON) by name, for instances; nullopt
+    // if there is none.
+    std::optional<std::string> convertedScene(const std::string &name) const;
+    std::vector<std::string> convertedSceneNames() const;
+    std::vector<std::string> materialNames() const; // the files' and the models' own
 
 private:
     // registry.json and docs.json into gameTypes_ and catalog_; returns the textures game
@@ -80,4 +83,5 @@ private:
     std::vector<std::unique_ptr<RuntimeTexture>> placeholders_;
     std::unique_ptr<RuntimeMaps> maps_;
     RuntimeMaterials materials_; // materials/ (after the art: they name textures)
+    std::unique_ptr<RuntimeModels> models_; // models/ (after the materials: a file replaces a model's)
 };

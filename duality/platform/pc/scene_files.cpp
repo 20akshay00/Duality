@@ -3,6 +3,7 @@
 #include "duality/app.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/tools/map_converter.h"
+#include "duality/tools/model_converter.h"
 #include "duality/tools/scene_converter.h"
 
 #include <cstdio>
@@ -36,6 +37,7 @@ struct SceneFile
     fs::path path;
     std::string name;
     bool map = false;     // a Tiled map (.tmj): its scene is made by the map converter
+    bool model = false;   // a glTF model (.glb, .gltf): its scene is made by the model converter
     FileStamp stamp;          // as of the last conversion
     FileStamp seen;           // as of the last check
     bool pending = false; // changed; waiting for it to stop changing
@@ -45,7 +47,7 @@ struct SceneFile
     std::vector<std::string> errors;
 };
 
-std::string folder, mapFolder;
+std::string folder, mapFolder, modelFolder;
 std::deque<SceneFile> files;               // deque: elements never move (the registry points at them)
 std::vector<std::vector<uint8_t>> retired; // earlier versions' bytes; see scene_files.h
 int frame = 0;
@@ -68,11 +70,24 @@ bool isSceneFile(const fs::path &p)
 }
 
 bool isMapFile(const fs::path &p) { return p.extension() == ".tmj"; }
+bool isModelFile(const fs::path &p) { return p.extension() == ".glb" || p.extension() == ".gltf"; }
 
-// A scene's source (JSON): the file's text, or the map's scene. Map problems go
-// to `errors` ("path: error: ...").
+// A scene's source (JSON): the file's text, or the map's or model's scene. Map and model
+// problems go to `errors` ("path: error: ...").
 std::optional<std::string> sourceOf(const SceneFile &f, std::vector<std::string> *errors = nullptr)
 {
+    if (f.model) // only its JSON is read: the meshes are compiled in (models.cpp)
+    {
+        std::vector<std::string> modelErrors, warnings;
+        ConvertedModel m;
+        if (!convertModelFile(modelFolder, f.path.generic_string(), ModelParts::Names, m, modelErrors, warnings))
+        {
+            if (errors)
+                *errors = modelErrors;
+            return std::nullopt;
+        }
+        return m.sceneJson;
+    }
     if (f.map)
     {
         std::vector<MapTileSet> sets;
@@ -179,8 +194,9 @@ SceneFile &add(const fs::path &path)
     SceneFile &f = files.emplace_back();
     f.path = path;
     f.map = isMapFile(path);
+    f.model = isModelFile(path);
     std::string file = path.filename().string();
-    f.name = f.map ? path.stem().string() : file.substr(0, file.size() - SUFFIX.size());
+    f.name = f.map || f.model ? path.stem().string() : file.substr(0, file.size() - SUFFIX.size());
     f.stamp = f.seen = stampOf(path);
     return f;
 }
@@ -193,7 +209,8 @@ void convertOthers(const SceneFile &changed)
             convert(f);
 }
 
-// The files to watch: scene files in the scenes folder, maps in the maps folder.
+// The files to watch: scene files in the scenes folder, maps in the maps folder, models directly
+// in the models folder (one in a subfolder gives meshes, not a scene).
 std::vector<fs::path> watched()
 {
     std::vector<fs::path> paths;
@@ -205,12 +222,16 @@ std::vector<fs::path> watched()
         for (const fs::directory_entry &entry : fs::directory_iterator(mapFolder, ec))
             if (isMapFile(entry.path()))
                 paths.push_back(entry.path());
+    if (!modelFolder.empty() && fs::is_directory(modelFolder, ec))
+        for (const fs::directory_entry &entry : fs::directory_iterator(modelFolder, ec))
+            if (isModelFile(entry.path()))
+                paths.push_back(entry.path());
     return paths;
 }
 
 } // namespace
 
-int loadAll(const std::string &dir, const std::string &mapDir)
+int loadAll(const std::string &dir, const std::string &mapDir, const std::string &modelDir)
 {
     // The scenes' default screen plan: project.json's, in the game folder (the current one).
     std::vector<std::string> planErrors;
@@ -219,6 +240,7 @@ int loadAll(const std::string &dir, const std::string &mapDir)
             std::fprintf(stderr, "%s\n", e.c_str());
     folder = dir;
     mapFolder = mapDir;
+    modelFolder = modelDir;
     if (!fs::is_directory(dir))
     {
         std::fprintf(stderr, "%s: error: no such folder (run from the game's folder, or pass --scenes DIR)\n",
