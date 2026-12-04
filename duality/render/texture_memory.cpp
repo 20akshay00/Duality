@@ -86,6 +86,14 @@ int32_t TextureMemory::allocateCompressed4x4(int32_t texelBytes, int32_t indexBy
     return -1;
 }
 
+TextureAllocation TextureMemory::allocateSlot(int slot)
+{
+    TextureAllocation out;
+    if (slot >= 0 && slot < TEXTURE_SLOT_COUNT && slotMapped(slot) && texels_.allocateAt(slot * SLOT, SLOT))
+        out.texelOffset = slot * SLOT;
+    return out;
+}
+
 void TextureMemory::freeTexels(const TextureAllocation &allocation)
 {
     // (A start in an unmapped slot would be that slot's own span: never freed.)

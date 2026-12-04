@@ -1,7 +1,8 @@
 // Tests for RenderingEngine (platform/pc/rendering_engine.h): polygon lists made by hand (screen
 // vertices, as the geometry engine leaves them) drawn into the 3D picture, one rule per test:
-// clearing, coverage, depth, interpolation, translucency and order, wireframe, textures. Then
-// the whole path through DisplayEmulator, and the cube against a melonDS screenshot.
+// clearing, coverage, depth, interpolation, translucency and order, wireframe, the special passes
+// (edge marking, antialiasing, shadow volumes, the rear plane bitmap), textures. Then the whole
+// path through DisplayEmulator, and examples/cube's still scenes against melonDS screenshots.
 
 #include "duality/core/color.h"
 #include "duality/core/math/projection.h"
@@ -10,6 +11,7 @@
 #include "duality/platform/pc/display_emulator.h"
 #include "duality/platform/pc/rendering_engine.h"
 #include "duality/render/texel_format.h"
+#include "examples/cube/source/raw_cube_scene.h" // the still scenes' commands, shared with the DS
 #include "tests/check.h"
 #include "third_party/lodepng/lodepng.h"
 
@@ -365,13 +367,162 @@ TEST(rendering_engine_wireframe_draws_only_the_edges)
     CHECK(r.engine.pixel(20, 15).alpha == 31 && r.engine.pixel(15, 20).alpha == 31);
 }
 
-TEST(rendering_engine_shadow_polygons_wait_for_3d_10)
+// --- The special passes (3D-10) -----------------------------------------------------------
+
+namespace {
+
+GxPolygonAttributes withId(int id)
 {
-    Rendered r;
+    GxPolygonAttributes a;
+    a.id = uint8_t(id);
+    return a;
+}
+
+GxPolygonAttributes shadowPolygon(int id, int alpha = 16)
+{
     GxPolygonAttributes a;
     a.mode = GxPolygonMode::Shadow;
-    rectangle(*r.list, 0, 0, 8, 8, 63, 0, 0, 0x100000, a);
-    CHECK(r.draw(4, 4).alpha == 0);
+    a.alpha = uint8_t(alpha);
+    a.id = uint8_t(id);
+    return a;
+}
+
+constexpr uint16_t YELLOW = rgb15(31, 31, 0);
+
+} // namespace
+
+TEST(rendering_engine_edge_marking_outlines_against_another_id)
+{
+    Rendered r;
+    r.settings.control = gx_control::DEFAULT | gx_control::EDGE_MARKING;
+    r.settings.edgeColors[1] = YELLOW;
+    rectangle(*r.list, 10, 10, 20, 20, 0, 0, 63, 0x100000, withId(8)); // EDGE_COLOR 1; the rear plane is ID 0
+    r.draw();
+    auto yellow = [&](int x, int y) {
+        const ThreeDPixel &p = r.engine.pixel(x, y);
+        return p.r == 63 && p.g == 63 && p.b == 0;
+    };
+    CHECK(yellow(10, 15) && yellow(19, 15) && yellow(15, 10) && yellow(15, 19)); // its outer pixels
+    CHECK(!yellow(11, 15) && r.engine.pixel(15, 15).b == 63);                     // inside: its own colour
+    CHECK(r.engine.pixel(9, 15).alpha == 0);                                      // nothing drawn outside
+}
+
+TEST(rendering_engine_edge_marking_skips_the_same_id_and_the_further_side)
+{
+    Rendered r;
+    r.settings.control = gx_control::DEFAULT | gx_control::EDGE_MARKING;
+    r.settings.clearColor = gxClearColor(0, 0, 8); // the rear plane has the same ID as the left square
+    r.settings.edgeColors[1] = YELLOW;
+    r.settings.edgeColors[2] = rgb15(0, 31, 0);
+    rectangle(*r.list, 10, 10, 20, 20, 0, 0, 63, 0x100000, withId(8));  // near
+    rectangle(*r.list, 20, 10, 30, 20, 63, 0, 0, 0x200000, withId(16)); // further, touching on the right
+    r.draw();
+    CHECK(r.engine.pixel(10, 15).b == 63 && r.engine.pixel(10, 15).r == 0); // against the rear plane's ID 8: none
+    CHECK(r.engine.pixel(19, 15).r == 63 && r.engine.pixel(19, 15).g == 63); // nearer than its neighbour: marked
+    CHECK(r.engine.pixel(20, 15).r == 63 && r.engine.pixel(20, 15).g == 0);  // further than its neighbour: not
+    CHECK(r.engine.pixel(29, 15).g == 63 && r.engine.pixel(29, 15).r == 0);  // against the rear plane: marked
+}
+
+TEST(rendering_engine_antialiasing_softens_a_slanted_edge)
+{
+    Rendered r;
+    r.settings.control = gx_control::DEFAULT | gx_control::ANTIALIASING;
+    // A right triangle: its slanted side runs from (10, 10) to (40, 40).
+    add(*r.list, {{10, 10}, {10, 40}, {40, 40}});
+    r.draw();
+    CHECK(r.engine.pixel(12, 30).alpha == 31);                                       // inside
+    const ThreeDPixel &edge = r.engine.pixel(25, 25);                                // the slant crosses it corner to corner
+    CHECK(edge.alpha > 10 && edge.alpha < 22 && edge.coverage > 10 && edge.coverage < 22);
+    CHECK(r.engine.pixel(26, 24).alpha == 0);                                        // outside
+    Rendered plain;                                                                  // without: whole pixels only
+    add(*plain.list, {{10, 10}, {10, 40}, {40, 40}});
+    plain.draw();
+    const int alpha = plain.engine.pixel(25, 25).alpha;
+    CHECK(alpha == 0 || alpha == 31);
+}
+
+TEST(rendering_engine_antialiasing_fills_a_shared_edge_from_both_polygons)
+{
+    Rendered r;
+    r.settings.control = gx_control::DEFAULT | gx_control::ANTIALIASING;
+    // A square from two triangles meeting on its diagonal, red below it, blue above.
+    add(*r.list, {{10, 10, 0x100000, ONE, 63, 0, 0}, {10, 40, 0x100000, ONE, 63, 0, 0}, {40, 40, 0x100000, ONE, 63, 0, 0}});
+    add(*r.list, {{10, 10, 0x100000, ONE, 0, 0, 63}, {40, 40, 0x100000, ONE, 0, 0, 63}, {40, 10, 0x100000, ONE, 0, 0, 63}});
+    r.draw();
+    for (int i = 10; i < 40; i++) // no see-through seam along the diagonal: each pixel mixes the two
+    {
+        const ThreeDPixel &p = r.engine.pixel(i, i);
+        CHECK(p.alpha == 31 && p.r > 15 && p.b > 15);
+    }
+}
+
+TEST(rendering_engine_shadow_falls_where_the_mask_is_hidden)
+{
+    Rendered r;
+    r.list->swap.manualSort = true;
+    rectangle(*r.list, 0, 0, 64, 64, 63, 63, 63, 0x400000, withId(2));                       // the floor
+    rectangle(*r.list, 20, 20, 40, 40, 0, 0, 0, 0x500000, shadowPolygon(0));                  // mask: behind it
+    rectangle(*r.list, 40, 20, 50, 40, 0, 0, 0, 0x300000, shadowPolygon(0));                  // mask: in front
+    rectangle(*r.list, 10, 10, 60, 60, 0, 0, 0, 0x300000, shadowPolygon(1));                  // the shadow
+    r.draw();
+    CHECK(r.engine.pixel(30, 30).r < 63 && r.engine.pixel(30, 30).alpha == 31); // marked: darkened
+    CHECK(r.engine.pixel(45, 30).r == 63);                                       // the mask in front marks nothing
+    CHECK(r.engine.pixel(15, 15).r == 63);                                       // outside the mask
+}
+
+TEST(rendering_engine_shadow_skips_its_own_polygon_id)
+{
+    Rendered r;
+    r.list->swap.manualSort = true;
+    rectangle(*r.list, 0, 0, 64, 64, 63, 63, 63, 0x400000, withId(1)); // the caster's ID
+    rectangle(*r.list, 20, 20, 40, 40, 0, 0, 0, 0x500000, shadowPolygon(0));
+    rectangle(*r.list, 10, 10, 60, 60, 0, 0, 0, 0x300000, shadowPolygon(1));
+    r.draw();
+    CHECK(r.engine.pixel(30, 30).r == 63);
+}
+
+TEST(rendering_engine_shadow_marks_last_for_one_shadow)
+{
+    Rendered r;
+    r.list->swap.manualSort = true;
+    rectangle(*r.list, 0, 0, 64, 64, 63, 63, 63, 0x400000, withId(2));
+    rectangle(*r.list, 20, 20, 40, 40, 0, 0, 0, 0x500000, shadowPolygon(0));
+    rectangle(*r.list, 10, 10, 60, 60, 0, 0, 0, 0x300000, shadowPolygon(1));
+    rectangle(*r.list, 10, 10, 60, 60, 0, 0, 0, 0x300000, shadowPolygon(3)); // a second shadow: the marks are used up
+    r.draw();
+    Rendered once;
+    once.list->swap.manualSort = true;
+    rectangle(*once.list, 0, 0, 64, 64, 63, 63, 63, 0x400000, withId(2));
+    rectangle(*once.list, 20, 20, 40, 40, 0, 0, 0, 0x500000, shadowPolygon(0));
+    rectangle(*once.list, 10, 10, 60, 60, 0, 0, 0, 0x300000, shadowPolygon(1));
+    once.draw();
+    CHECK(r.engine.pixel(30, 30).r == once.engine.pixel(30, 30).r);
+}
+
+TEST(rendering_engine_rear_plane_bitmap_colour_alpha_depth_and_scroll)
+{
+    Rendered r;
+    r.settings.control = gx_control::DEFAULT | gx_control::REAR_PLANE_BITMAP;
+    r.settings.clearColor = gxClearColor(0, 31, 5); // only its ID counts
+    r.settings.rearPlaneOffset = 4;                  // 4 to the left
+    auto set = [&](int slot, int x, int y, uint16_t value) {
+        const size_t at = size_t(slot * 128 * 1024 + (y * 256 + x) * 2);
+        r.texels[at] = uint8_t(value);
+        r.texels[at + 1] = uint8_t(value >> 8);
+    };
+    for (int y = 0; y < 256; y++)
+        for (int x = 0; x < 256; x++)
+        {
+            set(2, x, y, x < 128 ? uint16_t(0x8000 | rgb15(31, 0, 0)) : uint16_t(0)); // opaque red, then transparent
+            set(3, x, y, uint16_t(x < 64 ? 0x400 : 0x7FFF));                         // near (24 bits: 0x80000), then far
+        }
+    rectangle(*r.list, 50, 0, 70, 8, 0, 63, 0, 0x100000); // behind "near", in front of "far"
+    r.draw();
+    CHECK(r.engine.pixel(0, 0).r == 63 && r.engine.pixel(0, 0).alpha == 31 && r.engine.pixel(0, 0).opaqueId == 5);
+    CHECK(r.engine.pixel(130, 0).alpha == 0);                       // bitmap x 134: transparent
+    CHECK(r.engine.pixel(252, 0).alpha == 31);                      // bitmap x 0 again: it wraps
+    CHECK(r.engine.pixel(55, 0).r == 63);                           // bitmap x 59 is near: the polygon is hidden
+    CHECK(r.engine.pixel(65, 0).g == 63);                           // bitmap x 69 is far: drawn
 }
 
 // --- Textures ------------------------------------------------------------------------------
@@ -456,55 +607,61 @@ struct RenderedScreens
     std::vector<uint32_t> top = std::vector<uint32_t>(W * H), bottom = std::vector<uint32_t>(W * H);
 };
 
-// The cube of examples/cube, as scenes/cube_still.scene.json holds it: turned startTurnX = 2731
-// (30 degrees) about x and startTurnY = 4096 (45 degrees) about y, textured, front faces only.
-// The same commands as RawCube::draw(), the checker at the start of texture and palette memory.
-void cubeList(GeometryList &gx, DisplayEmulator &d)
+// The still scenes of examples/cube (source/raw_cube.h, raw_cube_scene.h): the cube turned
+// startTurnX = 2731 (30 degrees) about x and startTurnY = 4096 (45 degrees) about y, textured, with
+// the scene's switch (scenes/cube_still, cube_edges, cube_smooth, cube_shadow, cube_rear). The
+// checker lands at the start of texture and palette memory, as on the DS; the rear plane bitmap
+// in slots 2 and 3. `registers` gets what RawCube::setRegisters sets.
+enum class CubeScene
+{
+    Still,
+    Edges,
+    Smooth,
+    Shadow,
+    Rear,
+};
+
+void cubeList(GeometryList &gx, DisplayEmulator &d, CubeScene scene, ThreeDState &registers)
 {
     static const uint8_t CHECKER_TEXELS[16] = {0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA,
                                                0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55};
     static const uint16_t CHECKER_COLOURS[4] = {0, rgb15(31, 31, 31), rgb15(18, 18, 20), 0};
     d.writeTextureMemory(0, CHECKER_TEXELS, 16);
     d.writeTexturePalette(0, CHECKER_COLOURS, 4);
-    struct Face
-    {
-        uint16_t colour;
-        int8_t corners[4][3];
-    };
-    static const Face FACES[6] = {
-        {rgb15(31, 8, 8), {{-1, -1, 1}, {1, -1, 1}, {1, 1, 1}, {-1, 1, 1}}},
-        {rgb15(8, 31, 8), {{1, -1, -1}, {-1, -1, -1}, {-1, 1, -1}, {1, 1, -1}}},
-        {rgb15(8, 8, 31), {{1, -1, 1}, {1, -1, -1}, {1, 1, -1}, {1, 1, 1}}},
-        {rgb15(31, 31, 8), {{-1, -1, -1}, {-1, -1, 1}, {-1, 1, 1}, {-1, 1, -1}}},
-        {rgb15(8, 31, 31), {{-1, 1, 1}, {1, 1, 1}, {1, 1, -1}, {-1, 1, -1}}},
-        {rgb15(31, 8, 31), {{-1, -1, -1}, {1, -1, -1}, {1, -1, 1}, {-1, -1, 1}}},
-    };
-    static const int TEXELS[4][2] = {{0, 0}, {16, 0}, {16, 16}, {0, 16}};
-    gx.viewport(0, 0, 255, 191);
-    gx.matrixMode(GxMatrixMode::Projection);
-    gx.matrixLoad(Projection::createPerspective(6372, fx12(4) / 3, 0.25_fx, 32_fx).toGx());
-    gx.matrixMode(GxMatrixMode::PositionVector);
-    Transform3D model;
-    model.basis = Basis::fromEuler(EulerAngles{2731, 4096, 0});
-    model.origin = Vector3{0, 0, -4};
-    gx.matrixLoad(model.toGx());
-    gx.polygonAttributes(GxPolygonAttributes{});
+    RawCubeLook look;
+    look.angles = EulerAngles{2731, 4096, 0};
     GxTextureImage image;
     image.format = uint8_t(TexelFormat::Palette4);
-    gx.textureImage(gxTextureImage(image));
-    gx.paletteBase(gxPaletteBase(0, uint8_t(TexelFormat::Palette4)));
-    gx.begin(GxPrimitive::Quads);
-    for (const Face &face : FACES)
+    look.imageParameter = gxTextureImage(image);
+    look.paletteParameter = gxPaletteBase(0, uint8_t(TexelFormat::Palette4));
+    look.polygonId = scene == CubeScene::Edges ? 8 : 0;
+    look.shadowVolume = scene == CubeScene::Shadow;
+    registers.control = gx_control::DEFAULT;
+    if (scene == CubeScene::Edges)
+        registers.control |= gx_control::EDGE_MARKING;
+    if (scene == CubeScene::Smooth)
+        registers.control |= gx_control::ANTIALIASING;
+    registers.edgeColors[1] = rgb15(31, 31, 0);
+    if (scene == CubeScene::Rear)
     {
-        gx.color(face.colour);
-        for (int i = 0; i < 4; i++)
+        registers.control |= gx_control::REAR_PLANE_BITMAP;
+        registers.rearPlaneOffset = REAR_PLANE_SCROLL;
+        std::vector<uint16_t> colours(256), depths(256);
+        for (int y = 0; y < 256; y++)
         {
-            gx.texCoord(TEXELS[i][0] * 16, TEXELS[i][1] * 16);
-            gx.vertex(Vector3{face.corners[i][0], face.corners[i][1], face.corners[i][2]});
+            for (int x = 0; x < 256; x++)
+            {
+                colours[size_t(x)] = rearPlaneColour(x, y);
+                depths[size_t(x)] = rearPlaneDepth(x, y);
+            }
+            d.writeTextureMemory(2 * 128 * 1024 + y * 512, colours.data(), 512);
+            d.writeTextureMemory(3 * 128 * 1024 + y * 512, depths.data(), 512);
         }
     }
-    gx.end();
-    gx.finish(GxSwap{});
+    drawRawCube(gx, look);
+    GxSwap swap;
+    swap.manualSort = scene == CubeScene::Shadow;
+    gx.finish(swap);
 }
 
 } // namespace
@@ -558,29 +715,34 @@ TEST(display_emulator_without_the_3d_role_shows_no_3d)
     delete d;
 }
 
-// The cube against melonDS (3D-6's "done when"): tests/data/3d/cube_still_melonds.png is a
-// screenshot of `run cube_still` in melonDS, the top screen (256 x 192) or both (256 x 384), or
-// either at a whole multiple of that size (the saved one was taken from melonDS 1.0 RC by
-// sampling each DS pixel's centre in a capture of its window). Only the cube's pixels count
-// (those either side draws; the background is black in both): 85 % of them must be within 3
-// five-bit steps per channel. The rest differ along polygon edges (the DS's edge rules) and
-// checker boundaries (interpolation rounding): docs/3d.html 5d, "Known differences". Measured
-// 2026-11-30: 87.85 %, colours exact where pixels agree. Skipped, with a note, while the
-// screenshot is missing. Writes build/tests/cube_still_pc.png either way, for a look by eye.
-TEST(rendering_engine_cube_matches_melonds_within_tolerance)
+namespace {
+
+// The cube against melonDS (3D-6's "done when", and 3D-10's per pass): tests/data/3d/NAME_melonds.png
+// is a screenshot of `run NAME` in melonDS, the top screen (256 x 192) or both (256 x 384), or
+// either at a whole multiple of that size (taken from melonDS 1.0 RC by sampling each DS pixel's
+// centre in a capture of its window). Only the pixels either side draws count (the background is
+// black in both): `percent` of them must be within 3 five-bit steps per channel. The rest differ
+// along polygon edges (the DS's edge rules) and checker boundaries (interpolation rounding):
+// docs/3d.html 5d, "Known differences". Skipped, with a note, while the screenshot is missing.
+// Writes build/tests/NAME_pc.png either way, for a look by eye.
+void compareWithMelonDs(const char *name, CubeScene scene, int percent)
 {
     DisplayEmulator *d = threeDDisplay();
+    if (scene == CubeScene::Rear)
+        d->setRecipe(VramRecipe::allVram3D());
     d->setBackdrop(Engine::Main, 0);
-    std::vector<uint32_t> words(1024);
+    std::vector<uint32_t> words(2048);
     GeometryList gx(words.data(), int(words.size()));
-    cubeList(gx, *d);
     ThreeDState threeD;
+    cubeList(gx, *d, scene, threeD);
     threeD.geometry = &gx;
     d->runGeometry(threeD);
     DisplayState state;
+    state.threeD = threeD;
     RenderedScreens s;
     d->render(state, s.top.data(), s.bottom.data());
-    CHECK(d->geometry().polygons().polygonCount == 3); // three faces face the camera
+    if (scene == CubeScene::Still)
+        CHECK(d->geometry().polygons().polygonCount == 3); // three faces face the camera
 
     std::vector<uint8_t> rgba(size_t(W * H * 4));
     for (int i = 0; i < W * H; i++)
@@ -590,19 +752,22 @@ TEST(rendering_engine_cube_matches_melonds_within_tolerance)
         rgba[size_t(i * 4 + 2)] = uint8_t(s.top[size_t(i)]);
         rgba[size_t(i * 4 + 3)] = 255;
     }
-    lodepng::encode("build/tests/cube_still_pc.png", rgba, W, H);
+    char path[96];
+    std::snprintf(path, sizeof path, "build/tests/%s_pc.png", name);
+    lodepng::encode(path, rgba, W, H);
 
     std::vector<uint8_t> reference;
     unsigned rw = 0, rh = 0;
-    if (lodepng::decode(reference, rw, rh, "tests/data/3d/cube_still_melonds.png") != 0)
+    std::snprintf(path, sizeof path, "tests/data/3d/%s_melonds.png", name);
+    if (lodepng::decode(reference, rw, rh, path) != 0)
     {
-        std::printf("  (skipped: tests/data/3d/cube_still_melonds.png missing; see docs/3d.html 5e)\n");
+        std::printf("  (skipped: %s missing; see docs/3d.html 5e)\n", path);
         delete d;
         return;
     }
     const unsigned scale = rw / W;
     CHECK(scale >= 1 && rw == W * scale && (rh == H * scale || rh == 2 * H * scale));
-    int cube = 0, close = 0;
+    int drawn = 0, close = 0;
     for (int y = 0; y < H; y++)
         for (int x = 0; x < W; x++)
         {
@@ -612,10 +777,19 @@ TEST(rendering_engine_cube_matches_melonds_within_tolerance)
             const int ours[3] = {int((pc >> 19) & 31), int((pc >> 11) & 31), int((pc >> 3) & 31)};
             if (ds[0] + ds[1] + ds[2] <= 2 && ours[0] + ours[1] + ours[2] <= 2)
                 continue; // background on both
-            cube++;
+            drawn++;
             close += std::abs(ds[0] - ours[0]) <= 3 && std::abs(ds[1] - ours[1]) <= 3 && std::abs(ds[2] - ours[2]) <= 3;
         }
-    std::printf("  cube vs melonDS: %.2f %% of the cube's %d pixels within tolerance\n", 100.0 * close / cube, cube);
-    CHECK(cube > 0 && close * 100 >= cube * 85);
+    std::printf("  %s vs melonDS: %.2f %% of %d pixels within tolerance\n", name, 100.0 * close / drawn, drawn);
+    CHECK(drawn > 0 && close * 100 >= drawn * percent);
     delete d;
 }
+
+} // namespace
+
+// Measured 2026-11-30: 87.85 %, colours exact where pixels agree.
+TEST(rendering_engine_cube_matches_melonds_within_tolerance) { compareWithMelonDs("cube_still", CubeScene::Still, 85); }
+TEST(rendering_engine_edge_marking_matches_melonds) { compareWithMelonDs("cube_edges", CubeScene::Edges, 85); }
+TEST(rendering_engine_antialiasing_matches_melonds) { compareWithMelonDs("cube_smooth", CubeScene::Smooth, 85); }
+TEST(rendering_engine_shadow_volume_matches_melonds) { compareWithMelonDs("cube_shadow", CubeScene::Shadow, 85); }
+TEST(rendering_engine_rear_plane_matches_melonds) { compareWithMelonDs("cube_rear", CubeScene::Rear, 85); }

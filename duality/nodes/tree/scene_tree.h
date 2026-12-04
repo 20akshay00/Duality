@@ -37,6 +37,7 @@
 #include "duality/nodes/io/scene_loader.h"
 #include "duality/nodes/tree/transition.h"
 #include "duality/platform/geometry_list.h"
+#include "duality/nodes/tree/raw_three_d_registers.h"
 
 #include <cstddef>
 #include <memory>
@@ -224,6 +225,12 @@ public:
     ///
     ///     if (GeometryList *gx = tree()->geometry()) { gx->begin(GxPrimitive::Triangles); ... }
     GeometryList *geometry();
+    /// The 3D registers as the hardware takes them, beneath ScreenEnvironment's 3D group
+    /// (docs/3d.html, section 5i): asked for during process(), they replace this frame's (the
+    /// environment's are not set). nullptr where geometry() is.
+    ///
+    ///     if (RawThreeDRegisters *raw = tree()->rawThreeD()) raw->swap.manualSort = true;
+    RawThreeDRegisters *rawThreeD();
 
 private:
     friend class Node;          // queueFree

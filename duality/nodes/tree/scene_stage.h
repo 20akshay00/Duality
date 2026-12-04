@@ -148,6 +148,12 @@ public:
     // emptied by process(), finished by render() and handed to the display.
     GeometryList &geometry() { return geometry_; }
     const GeometryList &geometry() const { return geometry_; }
+    // The raw 3D registers (SceneTree::rawThreeD): asking marks them used for this frame.
+    RawThreeDRegisters &rawThreeD()
+    {
+        rawThreeDUsed_ = true;
+        return rawThreeD_;
+    }
 
     // A move's or swap's transition: running, and closing (both scenes' input muted).
     bool transitioning() const { return transition_.active(); }
@@ -192,6 +198,8 @@ private:
     GeometryCall geometryCalls_[DL_GEOMETRY_CALLS];
     GeometryList geometry_{geometryWords_, DL_GEOMETRY_WORDS, geometryCalls_, DL_GEOMETRY_CALLS};
     renderer_3d::Frame3D frame3D_; // what the 3D renderer found for the list being built
+    RawThreeDRegisters rawThreeD_; // the main engine's scene's raw 3D registers
+    bool rawThreeDUsed_ = false;   // asked for this frame
 
     bool mainOnBottom_ = false;
     EngineSwap pendingSwap_;       // at the end of this frame

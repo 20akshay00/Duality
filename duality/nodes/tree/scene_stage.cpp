@@ -188,6 +188,7 @@ void SceneStage::updateGui(const ScreenLayout &base)
 void SceneStage::process()
 {
     geometry_.clear(); // the 3D nodes and raw users add this frame's commands
+    rawThreeDUsed_ = false; // and ask for the raw registers again
     withInputOf([](SceneTree &t) { t.process(); });
 }
 
@@ -236,6 +237,15 @@ void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplaySta
         for (SceneTree &t : trees_)
             if (t.root() && t.geometry() == &geometry_) // the main engine's tree: its 3D nodes, after any raw commands
                 frame3D_ = renderer_3d::build(*t.root(), geometry_, display.threeD);
+        if (rawThreeDUsed_) // the scene's raw registers instead of its environment's (docs/3d.html 5i)
+        {
+            const ThreeDState &raw = rawThreeD_.registers;
+            const GeometryList *list = display.threeD.geometry;
+            const uint8_t priority = display.threeD.priority;
+            display.threeD = raw;
+            display.threeD.geometry = list;
+            display.threeD.priority = priority;
+        }
     }
     renderer.setGeometry(&geometry_); // sprites may become quads, written after the meshes (docs/3d.html 5g)
     // Toon / Highlight meshes have the toon table: overbright quads can't brighten (docs/3d.html 5h).
@@ -272,6 +282,11 @@ void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplaySta
         GxSwap swap;
         swap.manualSort = renderer.quads().count() > 0;
         swap.wBuffer = frame3D_.wBuffer;
+        if (rawThreeDUsed_)
+        {
+            swap.manualSort = swap.manualSort || rawThreeD_.swap.manualSort;
+            swap.wBuffer = rawThreeD_.swap.wBuffer;
+        }
         geometry_.finish(swap);
     }
     display.threeD.geometry = &geometry_; // drawn if the main engine's plan has a 3D layer
@@ -290,6 +305,8 @@ void SceneStage::applyChanges()
             else
                 screen::reset(t.engine());
             makeRoomFor(t, *incoming);
+            if (t.engine() == Engine::Main)
+                rawThreeD_ = RawThreeDRegisters{}; // the new scene starts from the hardware defaults
             t.applySceneChange();
             if (isDual(*incoming))
                 mainOnBottom_ = false; // a Dual scene arrives the right way up

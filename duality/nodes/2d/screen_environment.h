@@ -101,7 +101,7 @@ public:
     /// @group 3D
     /// @showIf edgeMarking true
     Color edgeColor = Color(0);
-    /// Smooths the 3D shapes' edges (not their outlines). Not shown by the PC host yet.
+    /// Smooths the 3D shapes' edges: solid shapes only (not see-through ones, lines or outlines).
     /// @group 3D
     bool antialiasing = false;
     /// Texture pixels this see-through or more are not drawn at all (0: off). One value for the whole

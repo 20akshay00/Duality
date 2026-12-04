@@ -2478,8 +2478,8 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   written to ALPHA_TEST_REF on the DS); translucent blending, same-ID refusal, optional depth write. The display
   emulator runs it in `runGeometry` (while the main plan gives BG0 the 3D role) and composes the picture as BG0 at
   THREE_D_PRIORITY, alpha below 31 blended with a second target at its own alpha like a bitmap sprite. The monitor
-  gains "3D busiest line" (most polygons on one line: the per-line limit counted, not emulated). Not yet (3D-10):
-  toon / highlight (drawn as modulation), shadow polygons (skipped), edge marking, fog, AA, rear-plane bitmap.
+  gains "3D busiest line" (most polygons on one line: the per-line limit counted, not emulated). Added later:
+  toon / highlight (3D-8, 3D-9), fog (3D-9), shadow polygons, edge marking, AA and the rear-plane bitmap (3D-10).
   `examples/cube` gains `startTurnX` / `startTurnY` and `scenes/cube_still.scene.json`, the pose
   tests/platform/test_rendering_engine.cpp compares with a melonDS screenshot (tests/data/3d/cube_still_melonds.png;
   skipped while missing). Tests: test_rendering_engine.cpp, test_texture_sampler.cpp.
@@ -2553,7 +2553,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   fog (begin / end in metres -> `render/fog_table.h`: offset, shift, densities filled by distance), edgeMarking +
   edgeColor, antialiasing, alphaScissorThreshold (ALPHA_TEST_REF), wBuffer, toon bands, highlight ramp.
   `ThreeDState` gained FOG_COLOR / FOG_OFFSET / FOG_TABLE / EDGE_COLOR (written at VBlank on the DS); the PC rendering
-  engine draws fog (`applyFog`); edges and AA wait for 3D-10. `examples/cube` scene `garden`. Meshes were copied
+  engine draws fog (`applyFog`); edges and AA came with 3D-10. `examples/cube` scene `garden`. Meshes were copied
   into the frame's list (the sphere 2284 words), so the cube example set `DL_GEOMETRY_WORDS=16384` until 3D-9b.
 - **Built (3D-9b, 2026-12-03): call lists** (docs/3d.html, section 5c; 3d-plan.md "Made in 3D-9b"). A mesh is no
   longer copied: `GeometryList::callPacked` records a `GeometryCall` (own words before it, the mesh's words, count)
@@ -2568,6 +2568,24 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   `appendPacked` (copy) stays for raw users. Counters: `wordCount()` (own, of DL_GEOMETRY_WORDS), `wordsSent()`,
   `callCount()`; the monitor shows all three. Built-in sphere and cylinder are quad strips (sphere 480 -> 300
   vertices); the cube example's raised list size is gone, and Select there shows the frame times.
+- **Built (3D-10, 2026-12-05): the special passes on the PC** (docs/3d.html, section 5i; 3d-plan.md "Made in
+  3D-10"). `RenderingEngine` keeps, per pixel, an edge flag and a coverage, plus a second layer beneath
+  (`beneath_`) and a stencil (`shadowMarks_`). The rear plane is CLEAR_COLOR / CLEAR_DEPTH or, with
+  `gx_control::REAR_PLANE_BITMAP`, slots 2 (colour, bit 15 opaque) and 3 (depth, bit 15 fog), scrolled by
+  `ThreeDState::rearPlaneOffset` (CLRIMAGE_OFFSET, written on the DS). After the polygons, in melonDS's order:
+  edge marking (`markEdges`: a flagged pixel takes EDGE_COLOR[id / 8] when a side neighbour, or the rear plane
+  off screen, has another ID and is further), fog on both layers, antialiasing (`smoothEdges`: partly covered
+  pixels mixed with the layer beneath). Antialiased opaque polygons draw every pixel they touch with its area
+  covered, and a pixel hidden behind a partly covered one may become its layer beneath, so shared edges have no
+  seam. Shadow polygons: the mask (ID 0) marks where it is hidden (melonDS's reading, confirmed by its
+  screenshot); others draw translucent on marked pixels of another opaque ID, clearing the marks. Raw access:
+  `SceneTree::rawThreeD()` hands out `RawThreeDRegisters` (nodes/tree/raw_three_d_registers.h: a `ThreeDState`
+  and a `GxSwap`), which replace the environment's for the frames they're asked for in (reset with the main
+  engine's scene). `TextureMemory::allocateSlot` + `textures_3d::reserveRearPlane` / `writeRearPlane` (rows) /
+  `releaseRearPlane` hold the bitmap (the `3DAllVram` recipe). `examples/cube`: RawCube switches `edgeMarking`,
+  `antialiasing`, `shadowVolume`, `rearPlane`, the commands in `source/raw_cube_scene.h` (shared with the test),
+  scenes `cube_edges`, `cube_smooth`, `cube_shadow`, `cube_rear`, each compared with a melonDS screenshot in
+  tests/data/3d/ (85 %: measured 87.27 / 86.50 / 94.18 / 97.61 %).
 
 ## Rules that keep a 3DS port possible
 

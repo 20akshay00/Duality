@@ -2,14 +2,18 @@
 
 #include "duality/platform/pc/texture_sampler.h"
 #include "duality/render/texel_format.h"
+#include "duality/render/texture_memory.h" // TEXTURE_SLOT_BYTES: the rear plane bitmap's slots
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
 namespace {
 
 constexpr uint32_t DEPTH_MAX = 0xFFFFFF;
 constexpr int64_t ONE = 1 << 16; // the weights' and x positions' fraction: 16 bits
+constexpr int FULL = 31;         // a pixel's whole area (ThreeDPixel::coverage)
+constexpr int EDGE_MARKED_COVERAGE = 16; // GBATEK: antialiasing makes edge-marked pixels "alpha=16 or so"
 
 // POLYGON_ATTR's bits the rendering engine reads (gx_command.h, gxPolygonAttributes).
 constexpr uint32_t TRANSLUCENT_DEPTH = 1u << 11, DEPTH_EQUAL = 1u << 14, FOG = 1u << 15;
@@ -17,6 +21,14 @@ int polygonMode(uint32_t attributes) { return int(attributes >> 4) & 3; }
 
 // 5-bit colour -> 6 bits, as the DS expands it: 0 stays 0, else 2c + 1.
 int expand(int c) { return c ? c * 2 + 1 : 0; }
+
+// A 15-bit depth (CLEAR_DEPTH, the rear plane bitmap) widened to 24 bits as the DS does: the far
+// value 0x7FFF becomes 0xFFFFFF.
+uint32_t widenDepth(uint32_t d)
+{
+    d &= 0x7FFF;
+    return d * 0x200 + ((d + 1) >> 15) * 0x1FF;
+}
 
 // The weight of b (0 .. ONE) at `position` of `length` from a to b, perspective-correct: the
 // screen-space fraction f becomes f wa / ((1 - f) wb + f wa). The w's are first reduced to 16
@@ -53,6 +65,56 @@ bool isTranslucent(const GxScreenPolygon &p, uint16_t control)
            (textured && (format == TexelFormat::A3I5 || format == TexelFormat::A5I3));
 }
 
+// --- Antialiasing's coverage: the area of a pixel inside a convex polygon ---------------------
+
+struct Point
+{
+    double x, y;
+};
+
+// The part of `in` (n points) on the side of the line x = c (axis 0) or y = c (axis 1) where the
+// coordinate is >= c (keepAbove) or <= c; written to `out`, its count returned.
+int clipToLine(const Point *in, int n, Point *out, int axis, double c, bool keepAbove)
+{
+    auto value = [axis](const Point &p) { return axis == 0 ? p.x : p.y; };
+    auto inside = [&](const Point &p) { return keepAbove ? value(p) >= c : value(p) <= c; };
+    int m = 0;
+    for (int i = 0; i < n; i++)
+    {
+        const Point &a = in[i], &b = in[(i + 1) % n];
+        if (inside(a))
+            out[m++] = a;
+        if (inside(a) != inside(b))
+        {
+            const double t = (c - value(a)) / (value(b) - value(a));
+            out[m++] = {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t};
+        }
+    }
+    return m;
+}
+
+double area(const Point *p, int n)
+{
+    double twice = 0;
+    for (int i = 0; i < n; i++)
+        twice += p[i].x * p[(i + 1) % n].y - p[(i + 1) % n].x * p[i].y;
+    return std::abs(twice) / 2;
+}
+
+// Up to the polygon's 10 corners, each clip adds at most one.
+constexpr int MAX_CLIPPED = GX_MAX_POLYGON_VERTICES + 8;
+
+// The polygon `p` (n points) cut to the rectangle [x0, x1] x [y0, y1]; its count.
+int clipToRectangle(const Point *p, int n, double x0, double y0, double x1, double y1, Point *out)
+{
+    Point a[MAX_CLIPPED], b[MAX_CLIPPED];
+    n = clipToLine(p, n, a, 0, x0, true);
+    n = clipToLine(a, n, b, 0, x1, false);
+    n = clipToLine(b, n, a, 1, y0, true);
+    n = clipToLine(a, n, out, 1, y1, false);
+    return n;
+}
+
 } // namespace
 
 RenderingEngine::Fragment RenderingEngine::interpolate(const GxScreenVertex &a, const GxScreenVertex &b,
@@ -68,6 +130,7 @@ RenderingEngine::Fragment RenderingEngine::interpolate(const Fragment &a, const 
 {
     if (length <= 0)
         return a;
+    position = std::clamp<int64_t>(position, 0, length); // antialiased pixels just outside: the edge's values
     const int64_t linear = position * ONE / length; // z / w is linear on the screen
     const int64_t weight = perspectiveWeight(a.w, b.w, position, length);
     auto mix = [weight](int64_t x, int64_t y) { return x + (((y - x) * weight) >> 16); };
@@ -92,20 +155,7 @@ void RenderingEngine::render(const PolygonList &list, const ThreeDState &setting
     wBuffer_ = list.swap.wBuffer;
     textureMemory_ = textureMemory;
     texturePalettes_ = texturePalettes;
-
-    // CLEAR_COLOR and CLEAR_DEPTH (15 bits, widened to 24 as the DS does: the far value 0x7FFF
-    // becomes 0xFFFFFF).
-    const uint32_t c = settings.clearColor;
-    const uint32_t d = settings.clearDepth & 0x7FFF;
-    ThreeDPixel clear;
-    clear.r = uint8_t(expand(int(c & 31)));
-    clear.g = uint8_t(expand(int((c >> 5) & 31)));
-    clear.b = uint8_t(expand(int((c >> 10) & 31)));
-    clear.fog = (c >> 15) & 1;
-    clear.alpha = uint8_t((c >> 16) & 31);
-    clear.opaqueId = uint8_t((c >> 24) & 63);
-    clear.depth = d * 0x200 + ((d + 1) >> 15) * 0x1FF;
-    std::fill(picture_.begin(), picture_.end(), clear);
+    clear(settings);
 
     // The order: opaque polygons, then translucent ones; each group by its lowest point on the
     // screen, then its highest (translucent ones in list order when sorting is manual).
@@ -141,14 +191,94 @@ void RenderingEngine::render(const PolygonList &list, const ThreeDState &setting
     });
     for (int i = 0; i < list.polygonCount; i++)
         drawPolygon(list, list.polygons[order[i].index]);
+
+    // The special passes, in melonDS's order (GBATEK gives none).
+    if (control_ & gx_control::EDGE_MARKING)
+        markEdges(settings);
     if (control_ & gx_control::FOG)
         applyFog(settings);
+    if (control_ & gx_control::ANTIALIASING)
+        smoothEdges();
+}
+
+// The rear plane: CLEAR_COLOR and CLEAR_DEPTH, or the bitmaps in texture slots 2 (colour) and 3
+// (depth and fog), 256 x 256 halfwords each, scrolled by CLRIMAGE_OFFSET and wrapping. The polygon
+// ID is CLEAR_COLOR's either way.
+void RenderingEngine::clear(const ThreeDState &settings)
+{
+    const uint32_t c = settings.clearColor;
+    ThreeDPixel clear;
+    clear.r = uint8_t(expand(int(c & 31)));
+    clear.g = uint8_t(expand(int((c >> 5) & 31)));
+    clear.b = uint8_t(expand(int((c >> 10) & 31)));
+    clear.fog = (c >> 15) & 1;
+    clear.alpha = uint8_t((c >> 16) & 31);
+    clear.opaqueId = uint8_t((c >> 24) & 63);
+    clear.depth = widenDepth(settings.clearDepth);
+    clearPixel_ = clear;
+    std::fill(picture_.begin(), picture_.end(), clear);
+    if ((control_ & gx_control::REAR_PLANE_BITMAP) && textureMemory_)
+    {
+        const uint8_t *colours = textureMemory_ + 2 * TEXTURE_SLOT_BYTES;
+        const uint8_t *depths = textureMemory_ + 3 * TEXTURE_SLOT_BYTES;
+        const int offsetX = settings.rearPlaneOffset & 0xFF, offsetY = (settings.rearPlaneOffset >> 8) & 0xFF;
+        for (int y = 0; y < HEIGHT; y++)
+            for (int x = 0; x < WIDTH; x++)
+            {
+                const size_t at = size_t(((y + offsetY) & 255) * 256 + ((x + offsetX) & 255)) * 2;
+                const int colour = colours[at] | colours[at + 1] << 8;
+                const int depth = depths[at] | depths[at + 1] << 8;
+                ThreeDPixel &p = picture_[size_t(y * WIDTH + x)];
+                p.r = uint8_t(expand(colour & 31));
+                p.g = uint8_t(expand((colour >> 5) & 31));
+                p.b = uint8_t(expand((colour >> 10) & 31));
+                p.alpha = colour & 0x8000 ? 31 : 0; // one bit of alpha
+                p.depth = widenDepth(uint32_t(depth));
+                p.fog = depth & 0x8000;
+            }
+    }
+    std::copy(picture_.begin(), picture_.end(), beneath_.begin());
+    std::fill(shadowMarks_.begin(), shadowMarks_.end(), uint8_t(0));
+    lastWasMask_ = false;
+}
+
+// Edge marking (GBATEK "DS 3D Toon, Edge, Fog, Alpha-Blending, Anti-Aliasing"): a pixel on an opaque
+// polygon's edge takes EDGE_COLOR[id / 8] when one of its four side neighbours has another opaque
+// polygon ID and is further away (off the screen: the rear plane's ID and depth). Drawn as is, over
+// any translucent pixel there. With antialiasing, a marked pixel is half covered.
+void RenderingEngine::markEdges(const ThreeDState &settings)
+{
+    const bool smoothing = control_ & gx_control::ANTIALIASING;
+    for (int y = 0; y < HEIGHT; y++)
+        for (int x = 0; x < WIDTH; x++)
+        {
+            ThreeDPixel &p = picture_[size_t(y * WIDTH + x)];
+            if (!p.edge)
+                continue;
+            bool marked = false;
+            const int around[4][2] = {{x - 1, y}, {x + 1, y}, {x, y - 1}, {x, y + 1}};
+            for (const auto &n : around)
+            {
+                const bool onScreen = n[0] >= 0 && n[0] < WIDTH && n[1] >= 0 && n[1] < HEIGHT;
+                const ThreeDPixel &other = onScreen ? picture_[size_t(n[1] * WIDTH + n[0])] : clearPixel_;
+                marked = marked || (other.opaqueId != p.opaqueId && p.depth < other.depth);
+            }
+            if (!marked)
+                continue;
+            const uint16_t colour = settings.edgeColors[(p.opaqueId >> 3) & 7];
+            p.r = uint8_t(expand(colour & 31));
+            p.g = uint8_t(expand((colour >> 5) & 31));
+            p.b = uint8_t(expand((colour >> 10) & 31));
+            if (smoothing)
+                p.coverage = EDGE_MARKED_COVERAGE;
+        }
 }
 
 // Fog (GBATEK "DS 3D Toon, Edge, Fog, Alpha-Blending, Anti-Aliasing"): pixels whose fog flag is
 // set move towards FOG_COLOR by a density looked up from their depth's top 15 bits. Boundary n
 // is FOG_OFFSET + FOG_STEP (n + 1), FOG_STEP = 0x400 >> shift; densities are interpolated
-// between boundaries, held before the first and past the last; 127 counts as 128.
+// between boundaries, held before the first and past the last; 127 counts as 128. Both layers
+// (antialiasing mixes them afterwards).
 // (Not modelled: the glitch GBATEK notes, fog alpha taken as 31 before the first boundary.)
 void RenderingEngine::applyFog(const ThreeDState &settings)
 {
@@ -160,10 +290,9 @@ void RenderingEngine::applyFog(const ThreeDState &settings)
     const int fa = int((c >> 16) & 31);
     const bool alphaOnly = control_ & gx_control::FOG_ALPHA_ONLY;
     auto density = [&](int i) { int d = settings.fogTable[i] & 127; return d == 127 ? 128 : d; };
-    for (ThreeDPixel &p : picture_)
-    {
+    auto fogPixel = [&](ThreeDPixel &p) {
         if (!p.fog)
-            continue;
+            return;
         const int32_t depth = int32_t(p.depth >> 9);
         int d;
         if (step == 0 || depth < offset + step)
@@ -183,6 +312,30 @@ void RenderingEngine::applyFog(const ThreeDState &settings)
             p.b = uint8_t((fb * d + p.b * (128 - d)) >> 7);
         }
         p.alpha = uint8_t((fa * d + p.alpha * (128 - d)) >> 7);
+    };
+    for (ThreeDPixel &p : picture_)
+        fogPixel(p);
+    if (control_ & gx_control::ANTIALIASING)
+        for (ThreeDPixel &p : beneath_)
+            fogPixel(p);
+}
+
+// Antialiasing's last step: each partly covered pixel mixed with what lies beneath it by the area
+// covered (colour and alpha: an edge over the transparent rear plane becomes see-through).
+void RenderingEngine::smoothEdges()
+{
+    for (size_t i = 0; i < picture_.size(); i++)
+    {
+        ThreeDPixel &p = picture_[i];
+        if (p.coverage >= FULL)
+            continue;
+        const ThreeDPixel &b = beneath_[i];
+        const int c = p.coverage;
+        auto mix = [c](int top, int under) { return uint8_t((top * c + under * (FULL - c)) / FULL); };
+        p.r = mix(p.r, b.r);
+        p.g = mix(p.g, b.g);
+        p.b = mix(p.b, b.b);
+        p.alpha = mix(p.alpha, b.alpha);
     }
 }
 
@@ -195,25 +348,34 @@ void RenderingEngine::drawPolygon(const PolygonList &list, const GxScreenPolygon
     style.alpha = int(polygon.attributes >> 16) & 31;
     style.id = int(polygon.attributes >> 24) & 63;
     style.textured = (control_ & gx_control::TEXTURES) && ((polygon.textureImage >> 26) & 7) != 0;
-    if (polygonMode(polygon.attributes) == 3)
-        return; // shadow polygons: 3D-10
+    style.translucent = isTranslucent(polygon, control_);
+    style.shadow = polygonMode(polygon.attributes) == 3;
+    style.smooth = (control_ & gx_control::ANTIALIASING) && !style.translucent && !style.shadow;
+    // A shadow mask starts on clear marks unless it follows another mask (one volume's parts).
+    const bool mask = style.shadow && style.id == 0;
+    if (mask && !lastWasMask_)
+        std::fill(shadowMarks_.begin(), shadowMarks_.end(), uint8_t(0));
+    lastWasMask_ = mask;
 
     const int n = polygon.vertexCount;
     const GxScreenVertex *v[GX_MAX_POLYGON_VERTICES];
-    int64_t area = 0; // twice the signed area (shoelace)
+    int64_t twiceArea = 0; // shoelace
     for (int k = 0; k < n; k++)
         v[k] = &list.vertices[polygon.vertices[k]];
     for (int k = 0; k < n; k++)
     {
         const GxScreenVertex &a = *v[k], &b = *v[(k + 1) % n];
-        area += int64_t(a.x) * b.y - int64_t(b.x) * a.y;
+        twiceArea += int64_t(a.x) * b.y - int64_t(b.x) * a.y;
     }
     // Wireframe (alpha 0) and polygons with no area (GBATEK: lines "are rendered always"): the
     // edges, solid.
-    if (style.alpha == 0 || area == 0 || n < 3)
+    if (style.alpha == 0 || twiceArea == 0 || n < 3)
     {
+        if (style.shadow)
+            return;
         if (style.alpha == 0)
             style.alpha = 31;
+        style.smooth = false;
         for (int k = 0; k < n; k++)
             drawLine(*v[k], *v[(k + 1) % n], style);
         return;
@@ -225,13 +387,9 @@ void RenderingEngine::drawPolygon(const PolygonList &list, const GxScreenPolygon
         top = std::min(top, int(v[k]->y));
         bottom = std::max(bottom, int(v[k]->y));
     }
-    for (int y = std::max(top, 0); y < std::min(bottom, HEIGHT); y++)
-    {
-        // Where the line through the pixel centres (y + 1/2, in half pixels 2y + 1) crosses the
-        // edges: the leftmost and rightmost crossing bound the span (convex polygons have two).
-        const int64_t centre2 = 2 * int64_t(y) + 1;
-        int64_t leftX = 0, rightX = 0;
-        Fragment left, right;
+    // Where the line y = centre2 / 2 (in half pixels) crosses the edges: the leftmost and rightmost
+    // crossing bound a line of the polygon (convex polygons have two).
+    auto cross = [&](int64_t centre2, Span &span) {
         int crossings = 0;
         for (int k = 0; k < n; k++)
         {
@@ -246,25 +404,86 @@ void RenderingEngine::drawPolygon(const PolygonList &list, const GxScreenPolygon
             }
             const int64_t x = int64_t(a.x) * ONE + (int64_t(b.x) - a.x) * ONE * position / length;
             const Fragment f = interpolate(a, b, position, length);
-            if (crossings == 0 || x < leftX)
+            if (crossings == 0 || x < span.leftX)
             {
-                leftX = x;
-                left = f;
+                span.leftX = x;
+                span.left = f;
             }
-            if (crossings == 0 || x > rightX)
+            if (crossings == 0 || x > span.rightX)
             {
-                rightX = x;
-                right = f;
+                span.rightX = x;
+                span.right = f;
             }
             crossings++;
         }
-        if (crossings < 2 || rightX <= leftX)
+        return crossings >= 2;
+    };
+
+    // Each line's pixels. Without antialiasing: those whose centre is inside (x + 1/2 in
+    // [leftX, rightX)). With it: those the polygon covers any part of, values taken at the centre
+    // line (moved inside on the top and bottom lines).
+    static Span spans[HEIGHT];
+    static uint8_t coverage[HEIGHT][WIDTH];
+    const int firstLine = std::max(top, 0), endLine = std::min(bottom, HEIGHT);
+    Point corners[GX_MAX_POLYGON_VERTICES];
+    for (int k = 0; k < n; k++)
+        corners[k] = {double(v[k]->x), double(v[k]->y)};
+    for (int y = firstLine; y < endLine; y++)
+    {
+        Span &span = spans[y];
+        span = Span{};
+        if (!style.smooth)
+        {
+            if (!cross(2 * int64_t(y) + 1, span) || span.rightX <= span.leftX)
+                continue;
+            span.first = std::max(0, int((span.leftX - ONE / 2 + ONE - 1) >> 16));
+            span.end = std::min(WIDTH, int((span.rightX - ONE / 2 + ONE - 1) >> 16));
             continue;
-        // Pixels whose centre x + 1/2 lies in [leftX, rightX).
-        const int first = std::max(0, int((leftX - ONE / 2 + ONE - 1) >> 16));
-        const int end = std::min(WIDTH, int((rightX - ONE / 2 + ONE - 1) >> 16));
-        for (int x = first; x < end; x++)
-            plot(x, y, interpolate(left, right, int64_t(x) * ONE + ONE / 2 - leftX, rightX - leftX), style);
+        }
+        const int64_t centre2 = std::clamp<int64_t>(2 * int64_t(y) + 1, 2 * int64_t(top) + 1, 2 * int64_t(bottom) - 1);
+        if (!cross(centre2, span))
+            continue;
+        Point band[MAX_CLIPPED];
+        const int m = clipToRectangle(corners, n, -1e9, y, 1e9, y + 1, band);
+        if (m < 3)
+            continue;
+        double minX = band[0].x, maxX = band[0].x;
+        for (int k = 1; k < m; k++)
+        {
+            minX = std::min(minX, band[k].x);
+            maxX = std::max(maxX, band[k].x);
+        }
+        span.first = std::max(0, int(std::floor(minX)));
+        span.end = std::min(WIDTH, int(std::ceil(maxX)));
+        for (int x = span.first; x < span.end; x++)
+        {
+            Point inPixel[MAX_CLIPPED];
+            const int pieces = clipToRectangle(band, m, x, y, x + 1, y + 1, inPixel);
+            const double covered = pieces >= 3 ? area(inPixel, pieces) : 0;
+            coverage[y][x] = uint8_t(std::lround(std::min(covered, 1.0) * FULL));
+        }
+    }
+    // A pixel is on the polygon's edge when a side neighbour isn't drawn by it.
+    auto drawn = [&](int x, int y) {
+        if (y < firstLine || y >= endLine || x < spans[y].first || x >= spans[y].end)
+            return false;
+        return !style.smooth || coverage[y][x] > 0;
+    };
+    for (int y = firstLine; y < endLine; y++)
+    {
+        const Span &span = spans[y];
+        for (int x = span.first; x < span.end; x++)
+        {
+            const int covered = style.smooth ? coverage[y][x] : FULL;
+            if (covered == 0)
+                continue;
+            const bool edge = !style.translucent && !style.shadow &&
+                              (!drawn(x - 1, y) || !drawn(x + 1, y) || !drawn(x, y - 1) || !drawn(x, y + 1));
+            const int64_t length = span.rightX - span.leftX;
+            const Fragment f = length > 0 ? interpolate(span.left, span.right, int64_t(x) * ONE + ONE / 2 - span.leftX, length)
+                                          : span.left;
+            plot(x, y, f, style, covered, edge);
+        }
     }
 }
 
@@ -278,19 +497,42 @@ void RenderingEngine::drawLine(const GxScreenVertex &a, const GxScreenVertex &b,
     {
         const int x = steps ? a.x + nearest(dx * i, steps) : a.x;
         const int y = steps ? a.y + nearest(dy * i, steps) : a.y;
-        plot(inside(x, WIDTH), inside(y, HEIGHT), interpolate(a, b, i, steps), style);
+        plot(inside(x, WIDTH), inside(y, HEIGHT), interpolate(a, b, i, steps), style, FULL, !style.translucent);
     }
 }
 
-void RenderingEngine::plot(int x, int y, const Fragment &f, const PolygonStyle &style)
+void RenderingEngine::plot(int x, int y, const Fragment &f, const PolygonStyle &style, int coverage, bool edge)
 {
     if (x < 0 || y < 0 || x >= WIDTH || y >= HEIGHT)
         return;
-    ThreeDPixel &p = picture_[size_t(y * WIDTH + x)];
+    const size_t at = size_t(y * WIDTH + x);
+    ThreeDPixel &p = picture_[at];
 
     // Depth test: "less", or "equal" within 0x200 (the hardware's margin is not documented).
     const uint32_t depth = uint32_t(std::clamp<int64_t>(wBuffer_ ? f.w : f.depth, 0, DEPTH_MAX));
-    if (style.attributes & DEPTH_EQUAL ? std::abs(int64_t(depth) - int64_t(p.depth)) > 0x200 : depth >= p.depth)
+    auto passes = [&](uint32_t old) {
+        return style.attributes & DEPTH_EQUAL ? std::abs(int64_t(depth) - int64_t(old)) <= 0x200 : depth < old;
+    };
+    const bool inFront = passes(p.depth);
+
+    // Shadow volumes: the mask (ID 0) marks where it is hidden and draws nothing; a shadow polygon
+    // draws only on marked pixels (clearing the mark), not on its own polygon ID.
+    if (style.shadow)
+    {
+        if (style.id == 0)
+        {
+            if (!inFront)
+                shadowMarks_[at] = 1;
+            return;
+        }
+        const bool marked = shadowMarks_[at];
+        shadowMarks_[at] = 0;
+        if (!marked || p.opaqueId == style.id)
+            return;
+    }
+
+    // An opaque polygon hidden by a partly covered (antialiased) pixel may still be the one beneath it.
+    if (!inFront && !(style.smooth && p.coverage < FULL && passes(beneath_[at].depth)))
         return;
 
     // Colour: the vertex colour, with the texel by the polygon's mode.
@@ -325,7 +567,7 @@ void RenderingEngine::plot(int x, int y, const Fragment &f, const PolygonStyle &
             g = (tg * ta + vg * (31 - ta)) >> 5;
             b = (tb * ta + vb * (31 - ta)) >> 5;
         }
-        else // modulation (toon and highlight with the colours chosen above)
+        else // modulation (toon, highlight and shadow with the colours chosen above)
         {
             r = ((tr + 1) * (vr + 1) - 1) >> 6;
             g = ((tg + 1) * (vg + 1) - 1) >> 6;
@@ -342,34 +584,48 @@ void RenderingEngine::plot(int x, int y, const Fragment &f, const PolygonStyle &
     const bool fog = style.attributes & FOG;
     if (alpha == 31)
     {
-        p.r = uint8_t(r);
-        p.g = uint8_t(g);
-        p.b = uint8_t(b);
-        p.alpha = 31;
-        p.depth = depth;
-        p.opaqueId = uint8_t(style.id);
-        p.translucentId = 0xFF;
-        p.fog = fog;
+        ThreeDPixel drawn;
+        drawn.r = uint8_t(r);
+        drawn.g = uint8_t(g);
+        drawn.b = uint8_t(b);
+        drawn.alpha = 31;
+        drawn.depth = depth;
+        drawn.opaqueId = uint8_t(style.id);
+        drawn.fog = fog;
+        if (!inFront) // beneath the antialiased pixel in front
+        {
+            beneath_[at] = drawn;
+            return;
+        }
+        drawn.coverage = uint8_t(style.smooth ? coverage : FULL);
+        drawn.edge = edge;
+        beneath_[at] = p; // what it covers, for antialiasing
+        p = drawn;
         return;
     }
-    if (p.translucentId == style.id) // one translucent polygon ID covers a pixel once
+    if (!inFront || p.translucentId == style.id) // one translucent polygon ID covers a pixel once
         return;
-    if ((control_ & gx_control::ALPHA_BLENDING) && p.alpha > 0)
-    {
-        p.r = uint8_t((r * (alpha + 1) + p.r * (31 - alpha)) >> 5);
-        p.g = uint8_t((g * (alpha + 1) + p.g * (31 - alpha)) >> 5);
-        p.b = uint8_t((b * (alpha + 1) + p.b * (31 - alpha)) >> 5);
-        p.alpha = uint8_t(std::max(alpha, int(p.alpha)));
-    }
-    else
-    {
-        p.r = uint8_t(r);
-        p.g = uint8_t(g);
-        p.b = uint8_t(b);
-        p.alpha = uint8_t(alpha);
-    }
-    if (style.attributes & TRANSLUCENT_DEPTH)
-        p.depth = depth;
+    auto blend = [&](ThreeDPixel &q) {
+        if ((control_ & gx_control::ALPHA_BLENDING) && q.alpha > 0)
+        {
+            q.r = uint8_t((r * (alpha + 1) + q.r * (31 - alpha)) >> 5);
+            q.g = uint8_t((g * (alpha + 1) + q.g * (31 - alpha)) >> 5);
+            q.b = uint8_t((b * (alpha + 1) + q.b * (31 - alpha)) >> 5);
+            q.alpha = uint8_t(std::max(alpha, int(q.alpha)));
+        }
+        else
+        {
+            q.r = uint8_t(r);
+            q.g = uint8_t(g);
+            q.b = uint8_t(b);
+            q.alpha = uint8_t(alpha);
+        }
+        if (style.attributes & TRANSLUCENT_DEPTH)
+            q.depth = depth;
+        q.fog = q.fog && fog;
+    };
+    blend(p);
+    if (p.coverage < FULL) // over an antialiased edge: over both of the colours it mixes
+        blend(beneath_[at]);
     p.translucentId = uint8_t(style.id);
-    p.fog = p.fog && fog;
 }

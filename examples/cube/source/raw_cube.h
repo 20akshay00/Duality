@@ -2,8 +2,8 @@
 // beneath the 3D nodes (docs/3d.html, section 4b; the nodes: scenes/cube.scene.json). Each frame process() adds to the
 // frame's command list (tree()->geometry()): the viewport, a perspective projection, the cube's
 // matrix, its polygon attributes and texture, then six quads with a colour and texture coordinates
-// per corner. The engine ends the list (SWAP_BUFFERS) and the DS sends it to the hardware at the
-// end of the frame. A small checker texture is uploaded into 3D texture memory at ready().
+// per corner (source/raw_cube_scene.h). The engine ends the list (SWAP_BUFFERS) and the DS sends it
+// to the hardware at the end of the frame. A small checker texture is uploaded into 3D texture memory at ready().
 //
 // The project's VRAM recipe is "3D" (a texture bank) and its screen plan gives the top screen's
 // BG0 the 3D picture. The scene has no Camera3D, so the 3D renderer adds nothing after these
@@ -11,16 +11,19 @@
 // (docs/3d.html, 5d and 5e); its resource monitor (F4) counts the polygons kept. Start: the node
 // scene. scenes/cube_still.scene.json holds the cube still at 30 and 45 degrees: the pose
 // tests/platform/test_rendering_engine.cpp compares with a melonDS screenshot.
+//
+// The special passes (docs/3d.html, section 5i) are set through the raw registers
+// (tree()->rawThreeD()): scenes/cube_edges (edge marking), cube_smooth (antialiasing),
+// cube_shadow (a shadow volume on a floor) and cube_rear (the rear plane bitmap, with the
+// "3DAllVram" recipe: it takes texture slots 2 and 3) hold the same pose for their screenshots.
 
 #pragma once
 
-#include "duality/core/color.h"
 #include "duality/core/input/input.h"
-#include "duality/core/math/projection.h"
-#include "duality/core/math/transform3d.h"
 #include "duality/nodes/2d/node2d.h"
 #include "duality/nodes/tree/scene_tree.h" // tree()->geometry(): the frame's GeometryList
 #include "duality/render/textures_3d.h"
+#include "raw_cube_scene.h"
 
 // An 8x8 checker in Palette4: 2 bits a texel, the leftmost in the low bits; squares of 4x4 texels
 // in colours 1 and 2.
@@ -28,23 +31,6 @@ inline constexpr uint8_t CHECKER_TEXELS[16] = {0x55, 0xAA, 0x55, 0xAA, 0x55, 0xA
                                                0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55};
 inline constexpr uint16_t CHECKER_COLOURS[4] = {0, rgb15(31, 31, 31), rgb15(18, 18, 20), 0};
 inline const Texture3DData CHECKER{TexelFormat::Palette4, 8, 8, 8, 8, false, 4, CHECKER_COLOURS, CHECKER_TEXELS, nullptr};
-
-// A face: its colour and its corners, counter-clockwise seen from outside (the front side).
-struct CubeFace
-{
-    uint16_t colour;
-    int8_t corners[4][3];
-};
-inline constexpr CubeFace CUBE_FACES[6] = {
-    {rgb15(31, 8, 8), {{-1, -1, 1}, {1, -1, 1}, {1, 1, 1}, {-1, 1, 1}}},       // +z: red
-    {rgb15(8, 31, 8), {{1, -1, -1}, {-1, -1, -1}, {-1, 1, -1}, {1, 1, -1}}},   // -z: green
-    {rgb15(8, 8, 31), {{1, -1, 1}, {1, -1, -1}, {1, 1, -1}, {1, 1, 1}}},       // +x: blue
-    {rgb15(31, 31, 8), {{-1, -1, -1}, {-1, -1, 1}, {-1, 1, 1}, {-1, 1, -1}}},  // -x: yellow
-    {rgb15(8, 31, 31), {{-1, 1, 1}, {1, 1, 1}, {1, 1, -1}, {-1, 1, -1}}},      // +y: cyan
-    {rgb15(31, 8, 31), {{-1, -1, -1}, {1, -1, -1}, {1, -1, 1}, {-1, -1, 1}}},  // -y: magenta
-};
-// Each face's texture coordinates, in texels: the 8x8 checker twice across.
-inline constexpr int FACE_TEXELS[4][2] = {{0, 0}, {16, 0}, {16, 16}, {0, 16}};
 
 /// Spins a cube drawn with the raw 3D commands.
 class RawCube : public Node2D
@@ -58,17 +44,30 @@ public:
     int startTurnX = 0;
     /// The cube's turn about the vertical axis at the start, in binary radians (32768 = one turn).
     int startTurnY = 0;
+    /// Outlines the cube in yellow where it meets the background (edge marking).
+    bool edgeMarking = false;
+    /// Smooths the cube's edges (antialiasing).
+    bool antialiasing = false;
+    /// Puts a floor under the cube with the cube's shadow on it (a shadow volume).
+    bool shadowVolume = false;
+    /// Draws a striped sky behind the cube whose middle band is nearer than the cube's back
+    /// (the rear plane bitmap). Needs the "3DAllVram" VRAM recipe.
+    bool rearPlane = false;
 
     void ready() override
     {
         angles_.x = startTurnX & 0x7FFF;
         angles_.y = startTurnY & 0x7FFF;
+        if (rearPlane) // first: it takes slots 2 and 3 whole, before a texture lands there
+            uploadRearPlane();
         checker_ = textures_3d::upload(CHECKER);
-        // 70 degrees high (6372 binary radians), the DS's 4:3, drawn from 0.25 to 32 units away.
-        projection_ = Projection::createPerspective(6372, fx12(4) / 3, 0.25_fx, 32_fx).toGx();
     }
 
-    void onExitTree() override { textures_3d::release(checker_); }
+    void onExitTree() override
+    {
+        textures_3d::release(checker_);
+        textures_3d::releaseRearPlane(rearPlane_);
+    }
 
     void process() override
     {
@@ -96,47 +95,60 @@ public:
     }
 
 private:
+    void uploadRearPlane()
+    {
+        rearPlane_ = textures_3d::reserveRearPlane();
+        uint16_t colours[REAR_PLANE_SIDE], depths[REAR_PLANE_SIDE];
+        for (int y = 0; y < REAR_PLANE_SIDE; y++)
+        {
+            for (int x = 0; x < REAR_PLANE_SIDE; x++)
+            {
+                colours[x] = rearPlaneColour(x, y);
+                depths[x] = rearPlaneDepth(x, y);
+            }
+            textures_3d::writeRearPlane(rearPlane_, y, colours, depths);
+        }
+    }
+
     void draw()
     {
         GeometryList *gx = tree()->geometry();
         if (!gx)
             return; // not on the main engine's tree (or the editor's preview)
-        gx->viewport(0, 0, 255, 191);
-        gx->matrixMode(GxMatrixMode::Projection);
-        gx->matrixLoad(projection_);
-        gx->matrixMode(GxMatrixMode::PositionVector); // the camera at the origin, looking down -z
-        Transform3D model;
-        model.basis = Basis::fromEuler(angles_);
-        model.origin = Vector3{0, 0, -4};
-        gx->matrixLoad(model.toGx());
-
-        GxPolygonAttributes attributes;
-        attributes.back = backFaces_;
-        attributes.alpha = wireframe_ ? 0 : 31;
-        gx->polygonAttributes(attributes);
+        if (edgeMarking || antialiasing || shadowVolume || rearPlane)
+            if (RawThreeDRegisters *raw = tree()->rawThreeD())
+                setRegisters(*raw);
+        RawCubeLook look;
+        look.angles = angles_;
         if (textured_ && checker_.current())
         {
-            gx->textureImage(checker_.imageParameter);
-            gx->paletteBase(checker_.paletteParameter);
+            look.imageParameter = checker_.imageParameter;
+            look.paletteParameter = checker_.paletteParameter;
         }
-        else
-            gx->textureImage(0); // format 0: no texture, the colours alone
+        look.backFaces = backFaces_;
+        look.wireframe = wireframe_;
+        look.polygonId = edgeMarking ? 8 : 0; // EDGE_COLOR 1
+        look.shadowVolume = shadowVolume;
+        drawRawCube(*gx, look);
+    }
 
-        gx->begin(GxPrimitive::Quads);
-        for (const CubeFace &face : CUBE_FACES)
-        {
-            gx->color(face.colour);
-            for (int i = 0; i < 4; i++)
-            {
-                gx->texCoord(FACE_TEXELS[i][0] * 16, FACE_TEXELS[i][1] * 16);
-                gx->vertex(Vector3{face.corners[i][0], face.corners[i][1], face.corners[i][2]});
-            }
-        }
-        gx->end();
+    void setRegisters(RawThreeDRegisters &raw)
+    {
+        uint16_t control = gx_control::DEFAULT;
+        if (edgeMarking)
+            control |= gx_control::EDGE_MARKING;
+        if (antialiasing)
+            control |= gx_control::ANTIALIASING;
+        if (rearPlane)
+            control |= gx_control::REAR_PLANE_BITMAP;
+        raw.registers.control = control;
+        raw.registers.edgeColors[1] = rgb15(31, 31, 0);
+        raw.registers.rearPlaneOffset = REAR_PLANE_SCROLL;
+        raw.swap.manualSort = shadowVolume; // the mask before the shadow
     }
 
     EulerAngles angles_;
-    GxMatrix4x4 projection_;
     UploadedTexture3D checker_;
+    UploadedRearPlane rearPlane_;
     bool textured_ = true, backFaces_ = false, wireframe_ = false, spinning_ = true;
 };

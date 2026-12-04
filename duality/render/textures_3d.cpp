@@ -226,4 +226,38 @@ void release(UploadedTexture3D &texture)
     texture = UploadedTexture3D{};
 }
 
+UploadedRearPlane reserveRearPlane()
+{
+    TextureMemory &m = memory();
+    UploadedRearPlane out;
+    UploadedTexture3D *parts[2] = {&out.colours, &out.depths};
+    for (int i = 0; i < 2; i++)
+    {
+        const int slot = 2 + i;
+        parts[i]->recipeGeneration = screen_plan::recipeGeneration();
+        parts[i]->texels = m.allocateSlot(slot);
+        DL_ASSERT(parts[i]->texels.valid(),
+                  "rear plane bitmap: texture slot %d is %s (it needs slots 2 and 3 whole: the \"3DAllVram\" recipe)",
+                  slot, (m.slotMask() >> slot) & 1 ? "partly taken by textures" : "not mapped by the VRAM recipe");
+    }
+    return out;
+}
+
+void writeRearPlane(const UploadedRearPlane &plane, int firstRow, const uint16_t *colours, const uint16_t *depths,
+                    int rows)
+{
+    if (!plane.colours.current() || !plane.depths.current() || firstRow < 0 || rows <= 0 ||
+        firstRow + rows > REAR_PLANE_SIDE)
+        return;
+    const int32_t at = firstRow * REAR_PLANE_SIDE * 2, bytes = rows * REAR_PLANE_SIDE * 2;
+    platform::writeTextureMemory(plane.colours.texels.texelOffset + at, colours, bytes);
+    platform::writeTextureMemory(plane.depths.texels.texelOffset + at, depths, bytes);
+}
+
+void releaseRearPlane(UploadedRearPlane &plane)
+{
+    release(plane.colours);
+    release(plane.depths);
+}
+
 } // namespace textures_3d

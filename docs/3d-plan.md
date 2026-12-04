@@ -22,6 +22,7 @@ new decisions here and in architecture.md, and waits for the owner's approval to
 | 3D-8 2D through 3D | committed ec660a1 (2026-12-02): render/sprite_quads.h (`SpriteQuads`), quad form on `Texture` (textures_3d::uploadSpriteTiles), `DrawAs` on Sprite2D / TextureButton / TextureProgressBar, renderer's Auto rule and `ThreeDState::priority`, overbright `Color::boost` + highlight / toon table (DS and PC), monitor quad counters and list, showcase `swarm` vignette; docs/3d.html 5g |
 | 3D-9 lights, materials, environment | done 2026-12-03 (the owner checked it): render/standard_material_3d.h (`StandardMaterial3D`, named `MaterialEntry`s), duality/tools/material_converter.h (materials/*.material.json -> generated materials.cpp; `RuntimeMaterials` in dlscene and the editor), PropType Material (scene format 8), nodes/3d/directional_light3d.h, `MeshInstance3D.materialOverride` / `layers`, ScreenEnvironment's 3D group, renderer_3d (lights, `meshLook`, toon table owner, registers), render/fog_table.h, `textures_3d::solidColour`, texture coordinates on the built-in meshes, ThreeDState fog / edge registers (DS writes them), PC fog; examples/cube `garden`; docs/3d.html 5h |
 | 3D-9b call lists | built 2026-12-03, awaiting the owner's DS check: `GeometryList::callPacked` + call table (`DL_GEOMETRY_CALLS`) + segments; DS sends one DMA per segment, chained by the DMA 3 interrupt (owner's choice); `GeometryEngine::run(list)`; `platform::geometrySendTicks` in the frame-time overlay (cube example: Select); monitor "3D sent" / "3D meshes"; sphere and cylinder as quad strips; cube example back to the default list; docs/3d.html 5c "Call lists" |
+| 3D-10 special passes | built 2026-12-05, awaiting the owner's approval: platform/pc/rendering_engine (rear plane bitmap + `ThreeDState::rearPlaneOffset`, edge flags and `markEdges`, coverage + second layer and `smoothEdges`, shadow mask / shadow with a stencil; order edge marking, fog, AA), `SceneTree::rawThreeD()` (`RawThreeDRegisters`), `textures_3d::reserveRearPlane` / `writeRearPlane`, examples/cube `cube_edges` / `cube_smooth` / `cube_shadow` / `cube_rear` against melonDS screenshots (87.27 / 86.50 / 94.18 / 97.61 %); docs/3d.html 5i |
 | (all others) | not started |
 
 ## Decisions
@@ -255,6 +256,35 @@ Made in 3D-9b (2026-12-03):
   - The call table is the caller's memory, like the words: 256 calls (3 KB) in SceneStage.
   - Sphere caps stay separate triangles (each pole vertex has its own texture coordinate); bands and the cylinder's
     side are quad strips. The box stays quads (normals per face).
+
+Made in 3D-10 (2026-12-05; the first three by the owner, the rest in the piece, for the owner to confirm):
+  - **Rear plane bitmap: the PC renderer and the raw level only.** `ThreeDState::rearPlaneOffset` (CLRIMAGE_OFFSET,
+    written on the DS), `textures_3d::reserveRearPlane` (slots 2 and 3 whole, so `3DAllVram`; reserve before textures:
+    the allocator tries slot 3 first) and `writeRearPlane` (rows: 1 KB of RAM, not 256 KB). No node property or recipe:
+    with the capture pieces (3D-15/16) and R4 (3D-18).
+  - **Shadow volumes: the PC renderer and the raw level only**; nodes or a material mode in 3D-18.
+  - **melonDS references captured by me** (scratchpad script: melonDS muted and OSD off for the run, config restored;
+    shown without activation, PrintWindow; the client area is the bitmap's top-left, menu 39 px). The method reproduced
+    cube_still_melonds.png in 49140 of 49152 pixels.
+  - **The raw registers** (`SceneTree::rawThreeD()` -> `RawThreeDRegisters`: a `ThreeDState` and a `GxSwap`): asked
+    for during process(), they replace the environment's for that frame; values kept between frames, reset with the
+    main engine's scene; `priority` stays the 2D renderer's; manual sorting is also on while quads are drawn.
+  - **Order of the passes**: edge marking, fog, antialiasing (melonDS's; GBATEK gives none). Fog covers both layers.
+  - **Edge flags**: a pixel of an opaque polygon (or wireframe) with a side neighbour not drawn by it. Marked when a
+    side neighbour (off screen: the rear plane's ID and depth) has another ID and is further; drawn over translucent
+    pixels. With AA a marked pixel is half covered (16 of 31).
+  - **Antialiasing, approximate**: opaque polygons draw every pixel they touch with its covered area (the pixel square
+    cut against the polygon, 5 bits); the covered pixel moves to a second layer; a pixel hidden by a partly covered one
+    is tested against the layer beneath; the last pass mixes by coverage. Lines and wireframes not smoothed (the DS's
+    missing-pixel glitch not modelled); translucent polygons not smoothed but blended into both layers. Only 166 of
+    ~470 changed pixels coincide with melonDS (edge pixels sit a pixel apart), but both smooth outlines from outside
+    and leave inner edges alone.
+  - **Shadows**: the mask (ID 0) marks where it fails the depth test (melonDS's reading; GBATEK's wording suggests the
+    opposite; the melonDS screenshot agrees with ours: 914 of 919 shadow pixels in place). Marks cleared when a mask
+    follows another polygon, and per pixel when a shadow polygon reads them. Shadow polygons skip their own opaque ID
+    and draw as translucent polygons (fog flag ANDed).
+  - The rear-plane scene has no Labels: `3DAllVram` leaves too little background memory; its plan turns BG1 off.
+  - `ScreenEnvironment.antialiasing`'s doc no longer says the PC doesn't show it.
 
 ## Research (2026-11-29)
 

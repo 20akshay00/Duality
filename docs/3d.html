@@ -129,7 +129,7 @@ with the first cube on the DS, the PC's geometry engine, the 3D nodes, and 2D dr
 <p class="lead">New to 3D? Read section 0 first. Every term with a <span class="term">dotted underline</span> shows its
 meaning on hover and links to the <a href="#glossary">glossary</a> at the end.</p>
 <nav class="toc"><a href="#basics">0. 3D rendering in brief</a><a href="#shape">1. The shape</a><a href="#pipe">2. The pipeline</a><a href="#limits">3. Limits and units</a><a href="#maths">3b. The maths types</a>
-<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#geometry">5d. The geometry engine</a><a href="#rendering">5e. The rendering engine</a><a href="#nodes">5f. The 3D nodes</a><a href="#quads">5g. 2D drawn through 3D</a><a href="#materials">5h. Lights, materials, environment</a><a href="#dual">6. Both screens by capture</a>
+<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#geometry">5d. The geometry engine</a><a href="#rendering">5e. The rendering engine</a><a href="#nodes">5f. The 3D nodes</a><a href="#quads">5g. 2D drawn through 3D</a><a href="#materials">5h. Lights, materials, environment</a><a href="#passes">5i. The special passes</a><a href="#dual">6. Both screens by capture</a>
 <a href="#layers">7. Who owns what</a><a href="#pc">8. The PC renderer</a><a href="#open">9. For the owner to decide</a><a href="#glossary">Glossary</a></nav>
 
 <h2 id="basics">0. 3D rendering in brief</h2>
@@ -637,7 +637,7 @@ some right-edge pixels) differ along edges by a pixel here and there.</td></tr>
 <tr><td>Depth "equal" margin</td><td>0x200 in both buffers.</td></tr>
 <tr><td>Sort key</td><td>Lowest screen point, then highest.</td></tr>
 <tr><td>Per-line limit</td><td>Not emulated: the monitor's "3D busiest line" shows the most polygons on one line; crowded scenes need a check on a DS.</td></tr>
-<tr><td>Later (3D-10)</td><td>Toon and highlight (mode 2 is drawn as modulation), shadow polygons (not drawn), edge marking, fog, antialiasing, the rear-plane bitmap.</td></tr>
+<tr><td>Added later</td><td>Toon and highlight (3D-8, 3D-9), fog (3D-9); edge marking, antialiasing, shadow polygons and the rear-plane bitmap (3D-10, section 5i).</td></tr>
 </table></div>
 
 <h3>The melonDS comparison</h3>
@@ -942,7 +942,7 @@ plane show the whole image, the sphere and cylinder wrap it once round, the cyli
 <tr><td><code>wBuffer</code></td><td>SWAP_BUFFERS bit 1: depth by w (distance) instead of z</td></tr>
 <tr><td><code>toon...</code>, <code>highlight...</code></td><td>TOON_TABLE (when a Toon or Highlight mesh has it)</td></tr>
 </table></div>
-<p>The PC host draws fog now; edge marking and antialiasing are sent on the DS but drawn on the PC in 3D-10.</p>
+<p>The PC host draws all of them: fog from 3D-9, edge marking and antialiasing from 3D-10 (section 5i).</p>
 
 <h3>Fog: metres into a depth table</h3>
 <p>The hardware fogs a pixel by its depth's top 15 bits: boundary n is FOG_OFFSET + FOG_STEP (n + 1) with FOG_STEP = 0x400
@@ -973,6 +973,126 @@ default 8192-word list (the cube example asks for 16384). Lighting costs nothing
 <p class="small">Example: <code>examples/cube</code>, the <code>garden</code> scene (Start from the cube scene): a sun and a
 fill light, a checker floor repeated, a clay box with a little shine, a toon ball, a glass block, an unshaded lamp, and two
 rows of posts fading into the fog.</p>
+
+<h2 id="passes">5i. The special passes (3D-10)</h2>
+<p>After the last polygon, the DS's rendering engine goes over the whole picture once more and changes pixels that depend
+on their neighbours or on what lies behind them. These are its <b>special passes</b>: edge marking, fog and antialiasing.
+Two more features change how polygons are drawn in the first place: shadow volumes and the rear-plane bitmap. 3D-9 added fog
+to the PC renderer. 3D-10 adds the rest (<code>platform/pc/rendering_engine.cpp</code>), so the PC host and the editor show
+what the DS shows.</p>
+<p>The DS keeps more per pixel than a colour and a depth. Each pixel also has the <span class="term">polygon ID</span> of the
+opaque polygon there, a fog flag, an "on an edge" flag, the <span class="term">coverage</span> of that polygon, and one
+<span class="term">stencil</span> bit for shadows. The passes read those.</p>
+
+<h3>Order</h3>
+<p>GBATEK gives no order for the passes. It says only that edge marking comes after every polygon, translucent ones included.
+We follow melonDS: <b>edge marking, then fog, then antialiasing</b>. So an outline is fogged like the surface it sits on, and
+antialiasing smooths a fogged edge. The melonDS screenshots (below) check the result.</p>
+
+<h3>The rear plane</h3>
+<p>Every frame starts from the <span class="term">rear plane</span>: either one colour and depth (CLEAR_COLOR, CLEAR_DEPTH), or,
+with DISP3DCNT bit 14, two 256 &times; 256 bitmaps of halfwords: colours in texture slot 2 (bit 15: opaque or transparent) and
+depths in slot 3 (bit 15: fog). CLRIMAGE_OFFSET scrolls them (x in its low byte, y in its high byte), wrapping at the edges. The
+polygon ID is CLEAR_COLOR's either way. Because each pixel has its own depth, a polygon can disappear behind part of the
+background: a painted backdrop with depth, as in pre-rendered games.</p>
+<p>It takes two whole slots, so only the <code>3DAllVram</code> recipe has room (R4 is meant for it, with 3D-18). The raw level
+for now: <code>textures_3d::reserveRearPlane()</code> takes slots 2 and 3, and <code>writeRearPlane</code> fills rows.
+Reserve it before uploading textures, because the texture allocator uses slot 3 first. The
+<code>RawThreeDRegisters</code> (below) set the bit and the scroll.</p>
+
+<h3>Edge marking</h3>
+<p>While drawing, the DS flags the pixels on each opaque polygon's outer ring. Afterwards a flagged pixel takes
+EDGE_COLOR[ID / 8] when one of its four side neighbours has <b>another</b> polygon ID <b>and is further away</b>. Off the screen,
+the neighbour is the rear plane's ID and depth. So a mesh whose polygons share one ID is outlined only where it meets
+something else, and of two overlapping meshes only the nearer one gets the line. The outline overwrites translucent pixels
+drawn there. We flag a pixel when a side neighbour isn't drawn by the same polygon. The DS's exact edge pixels follow its
+own edge walking, so outlines may differ by a pixel.</p>
+
+<h3>Antialiasing</h3>
+<p>Without it, a pixel is either drawn or not, so slanted edges show steps. With DISP3DCNT bit 4, the DS gives an opaque
+polygon's edge pixels a coverage and mixes them with what was behind. GBATEK doesn't give the formula, so ours is approximate
+but follows the idea:</p>
+<ul>
+<li>An opaque polygon draws every pixel it covers any part of, each with the area covered (5 bits), worked out by cutting the
+pixel's square against the polygon.</li>
+<li>When it covers a pixel, the old pixel moves to a <b>second layer</b> beneath. A pixel that fails the depth test against a
+partly covered one is tested against that second layer instead. So two polygons sharing an edge both land in the edge's
+pixels, one on top and one beneath.</li>
+<li>The last pass mixes each partly covered pixel with its second layer by the coverage. A mesh's inner edges therefore mix its
+own two polygons (invisible), and only its outline mixes with the background.</li>
+<li>Edge-marked pixels count as half covered (GBATEK: "alpha=16 or so"). Lines and wireframes aren't smoothed; the DS's
+glitch there (missing pixels) isn't modelled. Translucent polygons aren't smoothed, but are blended into both layers.</li>
+</ul>
+
+<h3>Try it: the last passes on a small picture</h3>
+<p>Twenty-four by sixteen DS pixels: an orange quad made of two triangles, in front of a grey square. Drag the quad's
+corners. Turn the passes on and off, give the two triangles different polygon IDs, or drop the second layer to see why
+antialiasing needs it.</p>
+<div class="maths-grid">
+<canvas id="passCanvas" width="384" height="256" style="touch-action:none"></canvas>
+<div>
+<p><label><input type="checkbox" id="passEdges" checked> edge marking</label><br>
+<label><input type="checkbox" id="passAA"> antialiasing</label><br>
+<label><input type="checkbox" id="passIds"> the two triangles have different polygon IDs</label><br>
+<label><input type="checkbox" id="passBeneath" checked> keep the pixel beneath (the second layer)</label></p>
+<div id="passInfo" class="detail small"></div>
+</div>
+</div>
+
+<h3>Shadow volumes</h3>
+<p>The DS can't cast shadows by itself. A game describes the shadowed region as a closed shape, a
+<span class="term">shadow volume</span>, and sends it twice in polygon mode 3 (GBATEK "DS 3D Shadow Polygons"):</p>
+<ol>
+<li><b>The mask</b>, polygon ID 0, back faces only. It draws nothing. Where it is <i>hidden</i> (it fails the depth test), it sets
+the pixel's stencil bit: the volume's far side is behind the surface there, so the surface may be inside the volume.</li>
+<li><b>The shadow</b>, another ID, front faces. It draws only on marked pixels (clearing the mark) where it passes the depth test
+and the pixel's opaque polygon ID differs from its own. It is a translucent polygon, usually black: its alpha is the shadow's
+strength.</li>
+</ol>
+<p>Both are translucent, so they come after the opaque polygons. The mask must come before the shadow, so the frame sorts
+translucent polygons by hand. Giving the caster the shadow's ID keeps the shadow off the caster itself. Marks are cleared
+when a mask follows other polygons. GBATEK's wording ("only if the Stencil Buffer bits are zero") seems to say the opposite of
+step 2. We follow melonDS's reading, and the melonDS screenshot agrees (below). Nodes for shadows come in 3D-18. For now
+the raw commands do it (<code>examples/cube</code>, <code>cube_shadow</code>).</p>
+
+<h3>The raw registers</h3>
+<p><code>ScreenEnvironment</code> has properties for edge marking, antialiasing and fog. For the rest, a script asks its tree
+for the registers as the hardware takes them. If it asks during <code>process()</code>, they replace the environment's for that
+frame:</p>
+<pre>if (RawThreeDRegisters *raw = tree()-&gt;rawThreeD())
+{
+    raw-&gt;registers.control = gx_control::DEFAULT | gx_control::REAR_PLANE_BITMAP | gx_control::EDGE_MARKING;
+    raw-&gt;registers.edgeColors[1] = rgb15(31, 31, 0); // polygon IDs 8-15
+    raw-&gt;registers.rearPlaneOffset = 32;              // CLRIMAGE_OFFSET
+    raw-&gt;swap.manualSort = true;                      // shadow volumes: the mask before the shadow
+}</pre>
+<p>They keep their values between frames and start again from the hardware's defaults with a new scene on the main engine.
+<code>priority</code> stays the 2D renderer's, and manual sorting is also on while sprites are drawn as quads.</p>
+
+<h3>The melonDS comparisons</h3>
+<p><code>examples/cube</code> has a still scene per pass, the cube of <code>cube_still</code> with one switch on:
+<code>cube_edges</code> (a yellow outline, polygon ID 8), <code>cube_smooth</code> (antialiasing), <code>cube_shadow</code> (a
+floor and the cube's shadow volume) and <code>cube_rear</code> (a striped sky whose middle band is nearer than the cube's back,
+scrolled 32 pixels). The commands are in <code>source/raw_cube_scene.h</code>, which the test also uses. Each gets a
+screenshot in <code>tests/data/3d/</code> and a pixel test like 5e's.</p>
+<p id="passResults">Measured 2026-12-05 (melonDS 1.0 RC, captured as in 5e) as the share of drawn pixels within 3 steps:
+<b>edges 87.27 %, smooth 86.50 %, shadow 94.18 %, rear 97.61 %</b> (the still cube 87.85 %), each test asking for 85 %. Counted
+pass by pass:</p>
+<div class="tbl-wrap"><table>
+<tr><th>Pass</th><th>PC</th><th>melonDS</th><th>What it says</th></tr>
+<tr><td>Edge marking: outline pixels</td><td>315</td><td>315</td><td>121 in the same place, 143 more one pixel away: the outline follows
+each side's edge pixels, which differ by a pixel (5e's coverage rule).</td></tr>
+<tr><td>Shadow: darkened floor pixels</td><td>919</td><td>1002</td><td>914 in the same place. The mask marks where it is <i>hidden</i>:
+melonDS's reading holds, not GBATEK's wording.</td></tr>
+<tr><td>Antialiasing: pixels it changes</td><td>488</td><td>454</td><td>Both soften the outline from outside with mixed pixels and leave
+inner edges alone; only 166 are the same pixels, since edge pixels sit one pixel apart on the two sides. Approximate, as planned.</td></tr>
+<tr><td>Rear plane: sky pixels</td><td>33774</td><td>33694</td><td>33580 in the same place: colours, the transparent band, the scroll and
+the near band cutting the cube agree.</td></tr>
+</table></div>
+<p class="small">Tests: <code>tests/platform/test_rendering_engine.cpp</code>: edge marking against another ID, against the
+same ID, and on the further side; antialiasing on a slanted edge and on a shared edge (no seam); shadows where the mask is
+hidden, not on the caster's ID, and marks used once; the rear-plane bitmap's colour, alpha, depth and scroll; the five
+melonDS comparisons.</p>
 
 <h2 id="dual">6. Both screens by capture</h2>
 <p>The 3D engine draws one picture a frame, on the main engine's screen. For 3D on both screens, the console alternates:
@@ -1800,6 +1920,8 @@ const GLOSSARY = [
   ['rear', 'Rear plane', ['rear plane', 'rear-plane'], 'What is behind every polygon: a clear colour, or a 256 x 256 bitmap with its own depth (in texture slots 2 and 3).'],
   ['clear', 'Clear colour', ['clear colour', 'clear alpha'], 'The colour (and alpha) of pixels no polygon covers. With alpha 0 the 2D layers behind BG0 show through.'],
   ['shadow', 'Shadow volume', ['shadow volumes', 'shadow volume'], 'An invisible shape marking the region in shadow; polygons inside it are drawn darker.'],
+  ['stencil', 'Stencil', ['stencil', 'shadow marks'], 'One bit per pixel that one pass sets and a later pass reads: "draw here, not there". On the DS only shadow volumes use it.'],
+  ['coverage', 'Coverage', ['coverage', 'covered'], 'How much of a pixel\'s square a polygon covers, 0 to 1 (the DS keeps 5 bits). Antialiasing mixes an edge pixel with what lies behind by it.'],
   ['boxtest', 'Box / position / vector test', ['box test', 'box-test', 'position test', 'vector test', 'tests'], 'Questions the geometry engine answers: is this box in view? where does this point land on the screen? Used for culling and picking.'],
   ['culling', 'Culling', ['culling'], 'Not sending objects the camera can\'t see.'],
   ['picking', 'Picking', ['picking'], 'Finding which object is under a point on the screen, e.g. the stylus.'],
@@ -2052,6 +2174,121 @@ document.getElementById('dualRecipes').addEventListener('click', () => reannotat
   });
   cv.addEventListener('pointerup', () => { drag = -1; });
   for (const id of ['coverTexture', 'coverPerspective', 'coverW']) $(id).addEventListener('input', draw);
+  draw();
+})();
+
+// ---- 5i: edge marking and antialiasing, as rendering_engine.cpp does them ----
+(function passesDemo() {
+  const cv = $('passCanvas'), ctx = cv.getContext('2d');
+  const P = 16, COLS = 24, ROWS = 16;
+  const quad = [[3, 3], [17, 1], [20, 12], [5, 14]];
+  let drag = -1;
+  const BACK = [0.10, 0.12, 0.20], GREY = [0.55, 0.56, 0.62], ORANGE = [0.96, 0.56, 0.20], EDGE = [1.0, 0.92, 0.10];
+  // The part of polygon `p` inside the square [x, x+1] x [y, y+1], and its area (Sutherland-Hodgman).
+  function clip(p, axis, c, above) {
+    const out = [];
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i], b = p[(i + 1) % p.length];
+      const ia = above ? a[axis] >= c : a[axis] <= c, ib = above ? b[axis] >= c : b[axis] <= c;
+      if (ia) out.push(a);
+      if (ia !== ib) { const t = (c - a[axis]) / (b[axis] - a[axis]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+    }
+    return out;
+  }
+  function covered(poly, x, y) {
+    let p = clip(poly, 0, x, true); p = clip(p, 0, x + 1, false); p = clip(p, 1, y, true); p = clip(p, 1, y + 1, false);
+    let a = 0;
+    for (let i = 0; i < p.length; i++) a += p[i][0] * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * p[i][1];
+    return Math.abs(a) / 2;
+  }
+  function draw() {
+    const cs = getComputedStyle(document.documentElement);
+    const ink = cs.getPropertyValue('--ink').trim(), line = cs.getPropertyValue('--line').trim();
+    const edges = $('passEdges').checked, aa = $('passAA').checked, ids = $('passIds').checked, beneath = $('passBeneath').checked;
+    const clear = { c: BACK, depth: 9, id: 0, cov: 1, edge: false };
+    const top = [], under = [];
+    for (let i = 0; i < COLS * ROWS; i++) { top.push({ ...clear }); under.push({ ...clear }); }
+    const polygons = [
+      { pts: [[11, 6], [24, 6], [24, 16], [11, 16]], c: GREY, depth: 2, id: 16 },
+      { pts: [quad[0], quad[1], quad[2]], c: ORANGE, depth: 1, id: 8 },
+      { pts: [quad[0], quad[2], quad[3]], c: ORANGE, depth: 1, id: ids ? 9 : 8 },
+    ];
+    for (const poly of polygons) {
+      const cov = [];
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+        const a = covered(poly.pts, x, y);
+        cov.push(aa ? Math.round(a * 31) : (a >= 0.5 ? 31 : 0));
+      }
+      const drawn = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS && cov[y * COLS + x] > 0;
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+        const i = y * COLS + x, c = cov[i];
+        if (!c) continue;
+        const edge = !drawn(x - 1, y) || !drawn(x + 1, y) || !drawn(x, y - 1) || !drawn(x, y + 1);
+        const px = { c: poly.c, depth: poly.depth, id: poly.id, cov: c / 31, edge };
+        if (poly.depth < top[i].depth) { if (beneath) under[i] = top[i]; top[i] = px; }
+        else if (aa && beneath && top[i].cov < 1 && poly.depth < under[i].depth) under[i] = px;
+      }
+    }
+    let marked = 0, partial = 0, seams = 0;
+    if (edges) {
+      const ids0 = top.map(p => p.id), depths = top.map(p => p.depth);
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+        const p = top[y * COLS + x];
+        if (!p.edge) continue;
+        const near = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].some(([nx, ny]) => {
+          const on = nx >= 0 && ny >= 0 && nx < COLS && ny < ROWS;
+          const id = on ? ids0[ny * COLS + nx] : 0, depth = on ? depths[ny * COLS + nx] : 9;
+          return id !== p.id && p.depth < depth;
+        });
+        if (near) { top[y * COLS + x] = { ...p, c: EDGE, cov: aa ? 16 / 31 : 1 }; marked++; }
+      }
+    }
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      const i = y * COLS + x, p = top[i], b = under[i];
+      let c = p.c;
+      if (aa && p.cov < 1) {
+        partial++;
+        c = p.c.map((v, k) => v * p.cov + b.c[k] * (1 - p.cov));
+        // A seam: both triangles together cover the pixel, yet the mix took the background.
+        const both = covered(polygons[1].pts, x, y) + covered(polygons[2].pts, x, y);
+        if (both > 0.97 && b.id === 0 && p.id !== 0) seams++;
+      }
+      ctx.fillStyle = 'rgb(' + c.map(v => Math.round(v * 255)).join(',') + ')';
+      ctx.fillRect(x * P, y * P, P, P);
+    }
+    ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.globalAlpha = 0.35;
+    for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(x * P + 0.5, 0); ctx.lineTo(x * P + 0.5, ROWS * P); ctx.stroke(); }
+    for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(0, y * P + 0.5); ctx.lineTo(COLS * P, y * P + 0.5); ctx.stroke(); }
+    ctx.globalAlpha = 1; ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath(); quad.forEach((p, i) => i ? ctx.lineTo(p[0] * P, p[1] * P) : ctx.moveTo(p[0] * P, p[1] * P)); ctx.closePath();
+    ctx.moveTo(quad[0][0] * P, quad[0][1] * P); ctx.lineTo(quad[2][0] * P, quad[2][1] * P); ctx.stroke();
+    ctx.setLineDash([]);
+    for (const p of quad) { ctx.beginPath(); ctx.arc(p[0] * P, p[1] * P, 5, 0, 7); ctx.fill(); }
+    const notes = [];
+    if (edges) notes.push(marked + ' pixels edge-marked' + (ids ? ': the diagonal too, since the two triangles now differ.' :
+      '. None on the diagonal (same ID) or where the grey square meets the quad on its far side.'));
+    if (aa) notes.push(partial + ' pixels partly covered, mixed with what lies beneath.');
+    if (aa && !beneath) notes.push('<b>' + seams + ' pixels on the diagonal mix with the background</b>: without the second layer each triangle only sees ' +
+      'the background behind its half of the pixel, so the seam shows through.');
+    if (!edges && !aa) notes.push('Plain: each pixel drawn whole or not at all, so the slanted edges show steps.');
+    $('passInfo').innerHTML = notes.map(n => '<p>' + n + '</p>').join('');
+  }
+  const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width / P, (e.clientY - r.top) * cv.height / r.height / P]; };
+  cv.addEventListener('pointerdown', e => {
+    const [x, y] = at(e);
+    drag = quad.findIndex(p => Math.hypot(p[0] - x, p[1] - y) < 0.8);
+    if (drag >= 0) cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', e => {
+    if (drag < 0) return;
+    const [x, y] = at(e);
+    quad[drag] = [Math.max(0, Math.min(COLS, Math.round(x))), Math.max(0, Math.min(ROWS, Math.round(y)))];
+    draw();
+  });
+  cv.addEventListener('pointerup', () => { drag = -1; });
+  for (const id of ['passEdges', 'passAA', 'passIds', 'passBeneath']) $(id).addEventListener('input', draw);
   draw();
 })();
 

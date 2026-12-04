@@ -1036,6 +1036,7 @@ void present(const DisplayState &state)
         GFX_CONTROL = threeD.control;
         GFX_CLEAR_COLOR = threeD.clearColor;
         GFX_CLEAR_DEPTH = threeD.clearDepth;
+        GFX_CLRIMAGE_OFFSET = threeD.rearPlaneOffset; // the rear plane bitmap's scroll
         GFX_ALPHA_TEST = threeD.alphaTestReference & 31;
         bgSetPriority(bgIds[int(Engine::Main)][0], threeD.priority & 3); // where sprites drawn as quads put it
         for (int i = 0; i < 32; i++) // 32 halfwords (never 8-bit writes)

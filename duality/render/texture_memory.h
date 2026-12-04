@@ -47,6 +47,9 @@ public:
     // Room for `frames` frames of a width x height texture in `format` (frames one after
     // another, as Texture3DData holds them). Invalid if there's none.
     TextureAllocation allocateTexels(TexelFormat format, int width, int height, int frames = 1);
+    // A whole slot (the rear plane bitmap takes slots 2 and 3): invalid if it isn't mapped or any
+    // of it is taken. Freed with freeTexels.
+    TextureAllocation allocateSlot(int slot);
     void freeTexels(const TextureAllocation &allocation);
 
     // Room for a palette of `colours` entries; its byte offset in palette memory, or -1.

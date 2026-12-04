@@ -504,6 +504,9 @@ struct ThreeDState
     uint16_t control = 0x0009;     // gx_control::DEFAULT: textures, alpha blending
     uint32_t clearColor = 0;       // black, transparent: the 2D layers behind show through
     uint16_t clearDepth = 0x7FFF;  // GX_CLEAR_DEPTH_FAR
+    // CLRIMAGE_OFFSET (with gx_control::REAR_PLANE_BITMAP): the rear plane bitmap's scroll, x in
+    // bits 0-7, y in bits 8-15; the 256 x 256 bitmaps (texture slots 2 and 3) wrap.
+    uint16_t rearPlaneOffset = 0;
     uint8_t alphaTestReference = 0; // ALPHA_TEST_REF: with gx_control::ALPHA_TEST, pixels of alpha <= this aren't drawn
     // BG0's priority (0..3) among the 2D layers: THREE_D_PRIORITY (behind all 2D) unless sprites are
     // drawn as quads, which place it by their z as a sprite is placed (the renderer).

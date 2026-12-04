@@ -1,0 +1,11 @@
+{
+  // The still cube of cube_still with edge marking: a yellow outline (3D-10, docs/3d.html section
+  // 5i), set through the raw 3D registers (source/raw_cube.h). `run cube_edges`: the pose the PC
+  // renderer's test compares with a melonDS screenshot (tests/platform/test_rendering_engine.cpp).
+  "nodes": [
+    { "name": "RawCube", "type": "RawCube",
+      "props": { "spin": 0, "startTurnX": 2731, "startTurnY": 4096, "edgeMarking": true } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "duality: cube (edges, still)", "position": [6, 262], "color": "#ffe070" } }
+  ]
+}

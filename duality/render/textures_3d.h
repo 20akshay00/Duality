@@ -29,6 +29,13 @@ struct UploadedTexture3D
     bool current() const; // valid, and the recipe hasn't changed since
 };
 
+// The rear plane bitmap's two slots (textures_3d::reserveRearPlane): each bitmap REAR_PLANE_SIDE square.
+constexpr int REAR_PLANE_SIDE = 256;
+struct UploadedRearPlane
+{
+    UploadedTexture3D colours, depths;
+};
+
 namespace textures_3d {
 
 // The books, for the current recipe (emptied when it changes).
@@ -66,5 +73,19 @@ bool solidColour(uint16_t rgb, uint32_t &imageParameter, uint32_t &paletteParame
 void untile(const uint8_t *tiles, int width, int height, bool bpp4, uint8_t *texels);
 // Its memory back to the books (nothing if it is stale: the books were emptied).
 void release(UploadedTexture3D &texture);
+
+// The rear plane bitmap (docs/3d.html, section 5i; shown with gx_control::REAR_PLANE_BITMAP): two
+// 256 x 256 bitmaps of halfwords, the colours (rgb15, bit 15 opaque) in texture slot 2 and the
+// depths (CLEAR_DEPTH's 15 bits, bit 15 fog) in slot 3. reserveRearPlane takes both slots whole,
+// so the recipe must map them (3DAllVram); it panics with a reason when they aren't free.
+// writeRearPlane copies `rows` rows of each from `firstRow` on (a row at a time keeps 1 KB of RAM
+// busy, not 256 KB). Released with releaseRearPlane.
+//
+//     UploadedRearPlane plane = textures_3d::reserveRearPlane();
+//     for (int y = 0; y < REAR_PLANE_SIDE; y++) { fill(colours, depths, y); textures_3d::writeRearPlane(plane, y, colours, depths); }
+UploadedRearPlane reserveRearPlane();
+void writeRearPlane(const UploadedRearPlane &plane, int firstRow, const uint16_t *colours, const uint16_t *depths,
+                    int rows = 1);
+void releaseRearPlane(UploadedRearPlane &plane);
 
 } // namespace textures_3d
