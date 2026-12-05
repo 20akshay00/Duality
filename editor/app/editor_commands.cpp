@@ -298,15 +298,11 @@ void EditorApp::registerCommands()
     commands_.add({"play.stop", "Stop the game", ImGuiKey_F8, true,
                    [this] {
                        pendingPlay_.reset();
-                       // The game keeps running on the DSi (no Quit message yet, D9); the editor stops
-                       // listening to it, so Output and the DSi panel go quiet.
+                       // On the DSi: the game is asked to quit (back to dlrun, D9).
                        if (runner_.target() == PlayTarget::DsiWifi && runner_.state() == GameRunner::State::Running)
-                       {
-                           dsiWatch_.stop(log_);
-                           log_.info("Play: stopped watching; the game keeps running on the DSi "
-                                     "(L+R+START+SELECT there quits it)");
-                       }
-                       runner_.stop();
+                           runner_.quitOnDsi();
+                       else
+                           runner_.stop();
                    },
                    [this] { return runner_.state() != GameRunner::State::Idle || pendingPlay_.has_value(); }});
     commands_.add({"play.onPc", "Play on the PC host", ImGuiKey_None, false,

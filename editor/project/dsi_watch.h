@@ -22,9 +22,12 @@ class DsiWatch
 public:
     bool watching() const { return watcher_.running(); }
     void toggle(OutputLog &log);
-    void stop(OutputLog &log); // if watching (Play's Stop on the DSi target)
     // Play sent a build to the DSi `mac`: watch it, unless something is watched already.
     void ensureWatching(const std::string &mac, OutputLog &log);
+    // The program that announced itself since the last call (Program: "dlrun" or a game), once.
+    std::optional<std::string> takeProgramStarted();
+    // dlrun, not a game, is what the DSi runs (its frames aren't kept).
+    bool receiverRunning() const;
     // The last minute of Frames reports (updated by poll).
     const remote::FramesHistory &frames() const { return frames_; }
 
@@ -39,4 +42,6 @@ private:
     std::mutex mutex_;
     std::vector<remote::WatchEvent> pending_; // written by the watcher's thread
     remote::FramesHistory frames_;
+    std::string program_;                       // the last Program announced
+    std::optional<std::string> programStarted_; // not yet taken
 };

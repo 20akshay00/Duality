@@ -21,6 +21,7 @@ struct LinkServerHooks
 {
     void (*note)(const char *line) = nullptr; // an event worth a line on a screen ("Wi-Fi: ...")
     void (*beforeReceiving)() = nullptr;      // a build is about to arrive (stop the sound)
+    bool quittable = false; // a game (Quit is answered "ok"); dlrun: false, Quit is refused
 };
 
 class LinkServer
@@ -40,6 +41,13 @@ public:
     void queue(WatchKind kind, const void *payload, u32 bytes) { queue_.push(kind, payload, bytes); }
 
     bool buildSaved() const { return buildSaved_; } // run.nds is a new build: start it
+    // The PC sent Quit (and was told "ok"); true once per Quit.
+    bool takeQuitAsked()
+    {
+        const bool asked = quitAsked_;
+        quitAsked_ = false;
+        return asked;
+    }
     bool watched() const { return watcher_ >= 0; }
     const RomReceiver &rom() const { return rom_; } // the build arriving (its stage, bytes)
 
@@ -74,6 +82,7 @@ private:
     bool wifiOn_ = false;  // Wifi_InitDefault succeeded; stop() turns it off
     bool socketsOpen_ = false;
     bool buildSaved_ = false;
+    bool quitAsked_ = false;
     int wifiStatus_ = -1;
     long retryAt_ = 0, lastSent_ = 0; // time() seconds
     u32 pairingCode_ = 0, buildsReceived_ = 0;

@@ -203,6 +203,27 @@ std::string sendRom(const std::string &address, uint32_t pairingCode,
     return line.rfind("error ", 0) == 0 ? line.substr(6) : "unexpected answer: " + line;
 }
 
+std::string sendQuit(const std::string &address, uint32_t pairingCode)
+{
+    if (!startWinsock())
+        return "Winsock didn't start";
+    SocketHandle tcp(socket(AF_INET, SOCK_STREAM, IPPROTO_TCP));
+    if (tcp.id == INVALID_SOCKET)
+        return lastSocketError("socket");
+    if (std::string problem = connectWithTimeout(tcp.id, address, LINK_TCP_PORT, 3000); !problem.empty())
+        return problem;
+    const ConnectionHeader header = {QUIT_MAGIC, LINK_VERSION, pairingCode, 0, 0};
+    if (send(tcp.id, reinterpret_cast<const char *>(&header), sizeof header, 0) != sizeof header)
+        return lastSocketError("send");
+    std::string line;
+    setReceiveTimeout(tcp.id, 5000);
+    if (!receiveLine(tcp.id, line))
+        return "the DSi didn't answer";
+    if (line == "ok")
+        return "";
+    return line.rfind("error ", 0) == 0 ? line.substr(6) : "unexpected answer: " + line;
+}
+
 uint32_t loadPairingCode(const std::string &mac)
 {
     auto codes = readPairingCodes();

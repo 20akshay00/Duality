@@ -194,6 +194,24 @@ void quitToMenu()
     remote::startThroughResidentLoader(nullptr, nullptr); // doesn't return
 }
 
+#if !defined(DL_RECEIVER)
+// The PC's Quit (the editor's Stop): back to dlrun, as L+R+START+SELECT does; with no dlrun to
+// return to, where the loader points (the menu). Returns only when it can't.
+void quitToReturnPath()
+{
+    const char *to = returnPath[0] ? returnPath : nullptr;
+    // Point the loader first (it can refuse), so a refusal leaves the game and the link running.
+    if (const char *problem = remote::pointResidentLoaderAt(to, nullptr))
+    {
+        say("Can't quit: %s", problem);
+        return;
+    }
+    say("Quitting (asked by the PC)...");
+    sayGoodbye();
+    remote::startThroughResidentLoader(to, nullptr); // doesn't return
+}
+#endif
+
 // The DSi's IPv4 address (network order: the first number in the lowest byte) as text.
 void formatAddress(uint32_t address, char *out, size_t size)
 {
@@ -261,6 +279,10 @@ void pollLink()
     linkTicks += platform::ticks() - before;
     polledFrames++;
     inLink = false;
+#if !defined(DL_RECEIVER)
+    if (server.takeQuitAsked())
+        quitToReturnPath();
+#endif
     // Each build received is started once (a refusal isn't retried every frame).
     if (server.buildSaved() && server.buildsReceived() != triedBuild)
     {
@@ -323,6 +345,9 @@ void start()
     remote::LinkServerHooks hooks;
     hooks.note = dsi_link::addEvent; // the server's events, for a status screen
     hooks.beforeReceiving = stopSound;
+#if !defined(DL_RECEIVER)
+    hooks.quittable = true;
+#endif
     if (!server.start(platform::gameName, hooks))
     {
         say("Wi-Fi: %s", server.problem());

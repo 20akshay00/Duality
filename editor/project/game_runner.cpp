@@ -353,6 +353,55 @@ std::string GameRunner::playStage() const
     }
 }
 
+bool GameRunner::dsiGameEnded()
+{
+    if (target_ != PlayTarget::DsiWifi || state_ != State::Running)
+        return false;
+    // dlrun keeps its link up for half a second after a send, before the game starts: a watch
+    // connecting then hears dlrun, though the game is on its way.
+    if (SDL_GetTicks() - sentMillis_ < 5000)
+        return false;
+    state_ = State::Idle;
+    return true;
+}
+
+void GameRunner::quitOnDsi()
+{
+    std::string mac;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        mac = runningOnDsi_;
+    }
+    stop();
+    join();
+    stopping_ = false;
+    state_ = State::Idle;
+    worker_ = std::thread([this, mac] {
+#ifdef _WIN32
+        addLine(LogLevel::Info, "Play: asking the game on the DSi to quit...");
+        std::string error;
+        const std::vector<remote::FoundDsi> found = remote::findDsis(1000, error);
+        const remote::FoundDsi *dsi = nullptr;
+        for (const remote::FoundDsi &each : found)
+            if (each.mac == mac)
+                dsi = &each;
+        if (!dsi)
+        {
+            addLine(LogLevel::Warning, "Play: the DSi didn't answer; the game may still run there "
+                                       "(L+R+START+SELECT quits it)");
+            return;
+        }
+        const std::string problem = remote::sendQuit(dsi->address, remote::loadPairingCode(mac));
+        if (problem.empty())
+            addLine(LogLevel::Info, "Play: the game on the DSi is quitting (back to dlrun)");
+        else
+            addLine(LogLevel::Warning, "Play: the DSi didn't quit: " + problem);
+#else
+        (void)mac;
+#endif
+    });
+}
+
 bool GameRunner::ask(const DsiQuestion &question, std::string &mac, uint32_t &pairingCode)
 {
     {
@@ -473,7 +522,9 @@ void GameRunner::sendToDsi(const PlayRequest &r)
             {
                 std::lock_guard<std::mutex> lock(mutex_);
                 sentDsi_ = mac;
+                runningOnDsi_ = mac;
             }
+            sentMillis_ = SDL_GetTicks();
             state_ = State::Running;
             addLine(LogLevel::Info, "Play: running on " + who + ", sent" + timing +
                                         (r.scene.empty() ? "" : "; scene " + r.scene) +

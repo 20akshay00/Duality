@@ -14,10 +14,16 @@ void DsiWatch::toggle(OutputLog &log)
     start("");
 }
 
-void DsiWatch::stop(OutputLog &log)
+std::optional<std::string> DsiWatch::takeProgramStarted()
 {
-    if (watcher_.running())
-        toggle(log);
+    std::optional<std::string> out;
+    out.swap(programStarted_);
+    return out;
+}
+
+bool DsiWatch::receiverRunning() const
+{
+    return program_ == remote::RECEIVER_PROGRAM;
 }
 
 void DsiWatch::ensureWatching(const std::string &mac, OutputLog &log)
@@ -54,7 +60,8 @@ std::optional<std::vector<BuildProblem>> DsiWatch::poll(OutputLog &log)
         const remote::WatchMessage &message = event.message;
         if (message.kind == remote::WatchKind::Frames)
         {
-            frames_.add(message.frames);
+            if (!receiverRunning()) // dlrun's own frames say nothing about the game
+                frames_.add(message.frames);
             continue;
         }
         const std::string line = remote::describeWatchMessage(message);
@@ -74,6 +81,8 @@ std::optional<std::vector<BuildProblem>> DsiWatch::poll(OutputLog &log)
         {
             problems = std::vector<BuildProblem>{}; // a new run: the last panic is history
             frames_.clear();                        // and so are the last one's figures
+            program_ = message.text;
+            programStarted_ = message.text;
         }
         if (message.kind == remote::WatchKind::Dropped)
             log.warning("DSi: " + line);

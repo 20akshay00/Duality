@@ -30,6 +30,10 @@ std::string sendRom(const std::string &address, uint32_t pairingCode,
                     const std::vector<uint8_t> &rom,
                     const std::function<void(uint32_t, uint32_t)> &progress);
 
+// Asks the game running on the DSi at `address` to quit (back to dlrun). Returns "" when the DSi
+// said yes, else why not (the DSi's own words: dlrun has nothing to quit).
+std::string sendQuit(const std::string &address, uint32_t pairingCode);
+
 // The pairing codes typed so far, one per DSi (by MAC), in %APPDATA%\duality\paired-dsi.txt.
 // loadPairingCode returns 0 when the DSi has never been paired.
 uint32_t loadPairingCode(const std::string &mac);

@@ -41,13 +41,14 @@ void secondTooltip(const remote::FramesReport &r, int secondsAgo)
 
 } // namespace
 
-void DsiPanel::draw(const remote::FramesHistory &frames, bool watching)
+void DsiPanel::draw(const remote::FramesHistory &frames, bool watching, bool receiver)
 {
     ImGui::Begin(WINDOW_ID);
     const int n = frames.count();
     if (n == 0)
     {
-        ImGui::TextDisabled(watching ? "Waiting for the DSi's figures (once a second, from a debug build)."
+        ImGui::TextDisabled(watching && receiver ? "dlrun is running: no game. Play sends one."
+                            : watching           ? "Waiting for the DSi's figures (once a second, from a debug build)."
                                      : "Play with the target DSi (Wi-Fi), or Project > Watch the DSi.");
         ImGui::End();
         return;

@@ -164,7 +164,7 @@ void LinkServer::acceptConnection()
     const char *refused = nullptr;
     if (!receiveExactly(client, &header, sizeof header, HEADER_TIMEOUT_SECONDS))
         refused = "no header";
-    else if (header.magic != ROM_MAGIC && header.magic != WATCH_MAGIC)
+    else if (header.magic != ROM_MAGIC && header.magic != WATCH_MAGIC && header.magic != QUIT_MAGIC)
         refused = "not a duality link";
     else if (header.version != LINK_VERSION)
         refused = "link version differs; update dlrun.nds";
@@ -182,6 +182,17 @@ void LinkServer::acceptConnection()
     if (header.magic == WATCH_MAGIC)
     {
         startWatching(client);
+        return;
+    }
+    if (header.magic == QUIT_MAGIC)
+    {
+        sendText(client, hooks_.quittable ? "ok\n" : "error no game to quit (dlrun is running)\n");
+        closesocket(client);
+        if (hooks_.quittable)
+        {
+            quitAsked_ = true;
+            note("The PC asked the game to quit.");
+        }
         return;
     }
 

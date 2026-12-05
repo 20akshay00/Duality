@@ -197,6 +197,7 @@ without touching the DSi.</p>
   <tr><td>Log</td><td>DSi → PC</td><td>One <code>debug::log</code> line. Queued on the DSi (8 KB) until a PC watches, so the PC that connects late still sees the start. Lines that don't fit are counted and reported (Dropped).</td></tr>
   <tr><td>Panic</td><td>DSi → PC</td><td>Message, file, line. An error in Output and an entry in Problems. The game stays on its crash screen with the link running: the next Play replaces it. (Registers would come from a CPU exception, which halts everything; those show on the DSi's screen only.)</td></tr>
   <tr><td>Frames</td><td>DSi → PC, once a second</td><td>Frames shown and dropped; CPU time per frame, mean and slowest; the link's own share; 3D polygon and vertex counts. <code>dlsend --watch --frames</code> prints them; the editor shows only the seconds with dropped frames (they arrive as log lines).</td></tr>
+  <tr><td>Quit</td><td>PC → DSi (TCP)</td><td>Pairing code; a game answers <code>ok</code> and quits back to dlrun (as L+R+START+SELECT does); dlrun answers an error (no game to quit). The editor's Stop sends it. Link version 3.</td></tr>
   <tr><td>Shot</td><td>PC → DSi, answered DSi → PC</td><td>The display capture unit copies a screen into a VRAM bank (256 × 192 × 2 bytes = 96 KB) and sends it</td></tr>
 </table>
 <p>The pairing code is four digits the receiver makes once and keeps in
@@ -300,8 +301,11 @@ still read) and <code>dsiByProject</code> (the last DSi per project); the questi
   for each stage (looking, connecting, every quarter sent, "the DSi is saving it ... and checking it"),
   and the target shows the stage ("Finding DSi", "DSi connecting", "DSi 45 %", "DSi saving"). A DSi never paired asks for its code first.</li>
   <li>The game starts on the DSi; Output gets its lines, and the <b>DSi</b> tab beside Output its
-  frame figures (hover a bar). F5 again replaces it. Stop (F8) stops watching but leaves it running
-  there; the combo quits it.</li>
+  frame figures (hover a bar). F5 again replaces it. Stop (F8) asks the game to quit (Quit): it goes
+  back to dlrun, as with the combo.</li>
+  <li>However the game ends (Stop, the combo, the power button), dlrun announces itself on the watch;
+  the editor then ends Play ("the game on the DSi ended") and the DSi panel stops taking figures
+  (dlrun's own say nothing about the game).</li>
 </ol>
 
 <h2 id="costs">Costs</h2>
@@ -345,11 +349,11 @@ first probe did exactly that). The engine's frame wait must yield in debug build
   <tr><td>D2</td><td>Which network?</td><td class="rec">Windows Mobile Hotspot with the PC on eduroam's 2.4 GHz band; phone hotspot as the fallback.</td></tr>
   <tr><td>D3</td><td>Relaunch automatically?</td><td class="rec">Yes (owner agreed). Through the loader TWiLight leaves in RAM, not a copied one: that loader is GPL-2.0+ (decided 2026-12-05).</td></tr>
   <tr><td>D4</td><td>Link in which builds?</td><td class="rec">Debug only; a compile-time switch, so release code has no Wi-Fi at all. The switch is <code>DEBUG=1</code>, as for the PC host; on the DS it stays -O2 (decided 2026-12-05).</td></tr>
-  <tr><td>D5</td><td>Screenshots when the game uses every VRAM bank?</td><td>Open. Options: borrow a bank for one frame (the picture glitches for that frame), or capture a strip at a time.</td></tr>
+  <tr><td>D5</td><td>Screenshots when the game uses every VRAM bank?</td><td>Not needed: R4 is dropped (2026-12-05). Options were: borrow a bank for one frame (the picture glitches for that frame), or refuse.</td></tr>
   <tr><td>D6</td><td>How does a debug build quit?</td><td class="rec">The power button, plus L+R+START+SELECT held (decided 2026-12-05). The stock BlocksDS ARM7 program already quits on that combo in every build; the ARM9 only had to survive it (<code>exit_in_interrupt.cpp</code>: libnds calls <code>exit</code> inside the FIFO interrupt, which crashed with "Using TLS from IRQ").</td></tr>
   <tr><td>D7</td><td>Where does the DSi's end live?</td><td class="rec">In the engine, <code>duality/platform/nds/remote/</code>, built only with <code>DL_LINK</code>; dlrun compiles the same files (decided 2026-12-05).</td></tr>
   <tr><td>D8</td><td>Where do the DSi's logs show in R3?</td><td class="rec">In the editor's Output already (Project → Watch the DSi), and in <code>dlsend --watch</code>; Play's DSi target stays R5 (decided 2026-12-05).</td></tr>
-  <tr><td>D9</td><td>What does Stop do while the game runs on the DSi?</td><td class="rec">Ends a build or send in progress, stops Play's "running" state and stops watching (Output and the DSi panel go quiet; owner's report 2026-12-05); the game keeps running on the DSi (quit there with L+R+START+SELECT). A Quit message would need a new link version, changing dlrun while R3b rebuilds it; it can come after R3b.</td></tr>
+  <tr><td>D9</td><td>What does Stop do while the game runs on the DSi?</td><td class="rec">Ends a build or send in progress; with a game running, sends Quit and the game goes back to dlrun, as with L+R+START+SELECT (link version 3, after R3b; decided 2026-12-05). The watch stays on: it hears dlrun come back.</td></tr>
   <tr><td>D10</td><td>Which DSi, when several answer?</td><td class="rec">The one this project last sent to (its MAC in the editor's settings), else the only paired one, else ask once with a list.</td></tr>
   <tr><td>D11</td><td>Does R5 change the link (protocol.h, dlrun)?</td><td class="rec">No. R5 is the editor's side only, so it runs alongside R3b (dlrun's new face) without either waiting for the other.</td></tr>
   <tr><td>D12</td><td>How does dlrun, as a duality project, become the receiver?</td><td class="rec">project.json's <code>"link": "receiver"</code>: every build has the link and <code>DL_RECEIVER</code> (its own path from argv[0] for builds to return to; the loader pointed at the menu at start). Its script reads <code>duality/platform/dsi_link.h</code>, which the link writes once a frame and the PC host fills with made-up values (decided 2026-12-05).</td></tr>
@@ -365,7 +369,7 @@ first probe did exactly that). The engine's frame wait must yield in debug build
   <tr><td>R2</td><td>Relaunch through the loader TWiLight leaves in RAM</td><td>The sent build starts by itself. <b>Done 2026-12-05</b> on the owner's DSi: SELECT in dlrun started the showcase (the start right after a send uses the same code, not yet seen)</td></tr>
   <tr><td>R3</td><td>Link in debug builds (<code>DEBUG=1</code>): Watch with Log, Panic, Frames; receives the next Rom. <b>Quit returns to dlrun</b>: dlrun passes its own path to the build (argv), and a debug build points the loader back at dlrun when it starts (RAM only, like R2). The editor's Output shows the DSi's lines (Project → Watch the DSi). <b>Works on the DSi 2026-12-05</b> (send, Output, replace, quit to dlrun; see the known limitations)</td><td>A second send replaces the running game; its logs in the editor; the power button or L+R+START+SELECT in a debug build shows dlrun</td></tr>
   <tr><td>R3b</td><td>dlrun gets a proper face: rebuilt as a duality project (a scene with the logo, status panels, pairing code), using the engine's own link from R3. Look inspired by the DSi's system menus, drawn by us (no Nintendo art). D12-D14. <b>Works on the DSi 2026-12-05</b> (a build sent from the editor's DSi (Wi-Fi) Play arrives with the live bar and starts; see "Trying it (R3b)"). The first try halted with "Maxmod not initialized": dlrun has no sounds, and the link stopped the sound before receiving; the stops now wait for Maxmod to be started</td><td>dlrun looks like a finished app</td></tr>
-  <tr><td>R4</td><td>Shot (after D5)</td><td>A DSi screenshot appears on the PC</td></tr>
+  <tr><td>R4</td><td>Shot (after D5). <b>Dropped</b> (owner, 2026-12-05): not needed for now. Notes kept: the capture unit sees only the main engine's picture, and needs a free VRAM bank (A-D)</td><td>A DSi screenshot appears on the PC</td></tr>
   <tr><td>R5</td><td>Editor: Play target "DSi (Wi-Fi)" (a debug build, sent, watched), pairing in the editor, the Frames figures in a DSi panel (see "Play on the DSi"; D9-D11). PC-side only, independent of R3b. <b>Works on the DSi 2026-12-05</b> (with R3b's dlrun; owner's feedback added stage lines in Output, "Building N s" in the target's label, and Stop ending the watch)</td><td>F5 on the DSi from the editor</td></tr>
 </table>
 </main>

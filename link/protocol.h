@@ -11,7 +11,7 @@
 //   network hears it.
 //
 // TCP (port LINK_TCP_PORT): the PC connects and sends a ConnectionHeader. Its magic says which of
-// two things it wants, and the DSi answers with a line either way:
+// three things it wants, and the DSi answers with a line either way:
 //
 //   Rom    "go\n"            send the bytes
 //          "error <why>\n"   and the DSi closes (wrong pairing code, too big, SD card not writable)
@@ -24,6 +24,9 @@
 //          One watcher at a time: a second Watch takes over, and the first gets Replaced.
 //          Something goes out at least once a second (Alive when there's nothing else), so the
 //          PC knows the DSi is gone when a few seconds pass in silence.
+//
+//   Quit   "ok\n"            the game quits, as L+R+START+SELECT does (back to dlrun), and closes
+//          "error <why>\n"   (dlrun itself: nothing to quit)
 
 #pragma once
 
@@ -34,23 +37,26 @@ namespace remote {
 
 constexpr uint16_t LINK_UDP_PORT = 21100;
 constexpr uint16_t LINK_TCP_PORT = 21101;
-constexpr uint32_t LINK_VERSION = 2; // 2: Watch (R3)
+constexpr uint32_t LINK_VERSION = 3; // 2: Watch (R3); 3: Quit (R5)
 
 constexpr char FIND_PREFIX[] = "duality-find";
 constexpr char HELLO_PREFIX[] = "duality-hello";
 
 constexpr uint32_t ROM_MAGIC = 0x4D524C44;   // "DLRM" in memory (little-endian)
 constexpr uint32_t WATCH_MAGIC = 0x54574C44; // "DLWT"
+constexpr uint32_t QUIT_MAGIC = 0x54514C44;  // "DLQT"
+// The receiver's Program name (link/receiver/project.json "name"): no game is running.
+constexpr char RECEIVER_PROGRAM[] = "dlrun";
 constexpr uint32_t MAX_ROM_BYTES = 32u * 1024 * 1024;
 
 // Every field little-endian, as both the DS and x86 PCs store them.
 struct ConnectionHeader
 {
-    uint32_t magic;       // ROM_MAGIC or WATCH_MAGIC
+    uint32_t magic;       // ROM_MAGIC, WATCH_MAGIC or QUIT_MAGIC
     uint32_t version;     // LINK_VERSION
     uint32_t pairingCode; // the 4-digit number the DSi shows
-    uint32_t romSize;     // Rom: bytes of the .nds file that follow; Watch: 0
-    uint32_t romCrc32;    // Rom: of those bytes (core::crc32); Watch: 0
+    uint32_t romSize;     // Rom: bytes of the .nds file that follow; otherwise 0
+    uint32_t romCrc32;    // Rom: of those bytes (core::crc32); otherwise 0
 };
 static_assert(sizeof(ConnectionHeader) == 20);
 

@@ -13,5 +13,6 @@ class DsiPanel
 public:
     static constexpr const char *WINDOW_ID = "DSi###DsiPanel";
 
-    void draw(const remote::FramesHistory &frames, bool watching);
+    // `receiver`: dlrun is running, no game.
+    void draw(const remote::FramesHistory &frames, bool watching, bool receiver);
 };

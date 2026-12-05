@@ -1065,6 +1065,9 @@ void EditorApp::play(bool thisScene)
         if (scenes_.at(i).isDirty())
             saveScene(scenes_.at(i));
     const PlayRequest request = playRequest(thisScene);
+    // Output to the front: the build's lines and Play's stages show there (a failed build later
+    // brings Problems forward instead).
+    ImGui::SetWindowFocus("Output");
     if (registry_.running())
     {
         pendingPlay_ = request;
@@ -1235,7 +1238,12 @@ void EditorApp::updateSceneWarnings(SceneDocument *active, const SceneTextSource
 
 void EditorApp::drawProblems()
 {
-    if (std::optional<std::vector<BuildProblem>> fromDsi = dsiWatch_.poll(log_))
+    std::optional<std::vector<BuildProblem>> fromDsi = dsiWatch_.poll(log_);
+    // Back in dlrun (the game quit: Stop, the combo, the power button): Play is over.
+    if (std::optional<std::string> program = dsiWatch_.takeProgramStarted();
+        program && *program == remote::RECEIVER_PROGRAM && runner_.dsiGameEnded())
+        log_.info("Play: the game on the DSi ended (dlrun is back)");
+    if (fromDsi)
     {
         const bool panicked = !fromDsi->empty();
         problemsPanel_.set("DSi", std::move(*fromDsi));
@@ -1258,7 +1266,7 @@ void EditorApp::drawProblems()
     {
         if (const ImGuiWindow *output = ImGui::FindWindowByName("Output"); output && output->DockId)
             ImGui::SetNextWindowDockID(output->DockId, ImGuiCond_FirstUseEver);
-        dsiPanel_.draw(dsiWatch_.frames(), dsiWatch_.watching());
+        dsiPanel_.draw(dsiWatch_.frames(), dsiWatch_.watching(), dsiWatch_.receiverRunning());
     }
     drawDsiQuestion();
 }

@@ -6,7 +6,8 @@
 //   DSi       `build DEBUG=1 [START_SCENE=SCENE]`, then build/ds-debug/NAME.nds sent over Wi-Fi
 //             (docs/remote-run.html, step R5): Find, choose the DSi (link/dsi_choice.h), ask
 //             for its pairing code if it has none saved, send. The game then runs on the DSi
-//             and the app watches it (DsiWatch); Stop leaves it running there (decision D9).
+//             and the app watches it (DsiWatch). Stop asks the game to quit (back to dlrun,
+//             quitOnDsi); when dlrun speaks up again, the app ends Play (dsiGameEnded).
 //   export    `build`, then NAME.nds copied into a chosen folder (Project > Export ROM)
 //
 // All write into the Output panel as they go: the build's lines (errors and warnings
@@ -79,6 +80,11 @@ public:
     std::optional<DsiQuestion> dsiQuestion();
     // The answer: the DSi's MAC and its pairing code; "" to give up (Play ends).
     void answerDsi(const std::string &mac, uint32_t pairingCode);
+    // Stop on the DSi target: asks the game to quit (link Quit), on the worker; Play is over at
+    // once, the answer arrives in Output.
+    void quitOnDsi();
+    // The DSi is back in dlrun (its watch said so): Play's "running" ends. True if it was running.
+    bool dsiGameEnded();
     // The MAC of the DSi a build was just sent to, once (the app remembers it and watches it).
     std::optional<std::string> takeSentDsi();
     // What Play is doing, for the target's label: "Building 12 s" (any target), then for the
@@ -110,6 +116,8 @@ private:
     std::optional<DsiQuestion> question_;                         // asked, not yet answered
     std::optional<std::pair<std::string, uint32_t>> answer_;      // MAC, code
     std::optional<std::string> sentDsi_;
+    std::string runningOnDsi_; // the MAC the game runs on (worker writes before Running; read after)
+    std::atomic<uint64_t> sentMillis_{0}; // SDL_GetTicks when the last build was sent
     enum class DsiStage : unsigned char { None, Finding, Connecting, Sending, Saving };
     std::atomic<DsiStage> dsiStage_{DsiStage::None};
     std::atomic<uint64_t> buildStartMillis_{0}; // SDL_GetTicks when the build started; 0: none
