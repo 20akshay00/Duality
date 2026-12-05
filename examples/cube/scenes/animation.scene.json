@@ -1,0 +1,27 @@
+{
+  // Skeletal animation (3D-14, docs/3d.html section 5m): models/walker.glb, a box figure on a
+  // nine-bone armature made by models/walker_blender.py. Its scene "walker" holds a Skeleton3D
+  // with the skinned body and an AnimationPlayer; each instance here plays one of its actions.
+  // The D-pad turns the camera; Start: the raw commands scene.
+  "nodes": [
+    { "name": "Walkers", "type": "Node3D" },
+    { "name": "Environment", "type": "ScreenEnvironment", "parent": ".",
+      "props": { "ambientLightColor": "#303848", "clearColor": "#a0b0c8" } },
+    { "name": "Pivot", "type": "Turntable", "parent": ".",
+      "props": { "position": [0, 0.9, 0], "rotation": [-10, 0, 0], "nextScene": "raw" } },
+    { "name": "Camera", "type": "Camera3D", "parent": "Pivot",
+      "props": { "position": [0, 0, 4], "zNear": 0.25, "zFar": 40, "current": true } },
+    { "name": "Sun", "type": "DirectionalLight3D", "parent": ".",
+      "props": { "rotation": [-40, 30, 0], "lightColor": "#fff0d0" } },
+    { "name": "Walker", "instance": "walker", "parent": ".", "props": { "position": [-0.6, 0, 0] },
+      "overrides": { "AnimationPlayer": { "autoplay": "Walk" } } },
+    { "name": "Idler", "instance": "walker", "parent": ".", "props": { "position": [0.6, 0, 0] },
+      "overrides": { "AnimationPlayer": { "autoplay": "Idle" } } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "duality: skeletal animation", "position": [6, 262], "color": "#ffe070" } },
+    { "name": "Help", "type": "Label", "parent": ".",
+      "props": { "text": "D-pad: turn the camera", "position": [6, 290] } },
+    { "name": "SceneHelp", "type": "Label", "parent": ".",
+      "props": { "text": "Start: the raw commands scene", "position": [6, 306] } }
+  ]
+}

@@ -1,10 +1,22 @@
 // Tests for the model converter (duality/tools/model_converter.h): glTF files made here in memory
 // (their buffers as data: URIs) -> strips that keep every triangle and its winding, surfaces per
 // material, the scale shift, materials, PNG textures, the scene (names, rotations, the converter
-// accepts it), the errors with reasons, the import settings and models.cpp.
+// accepts it), the errors with reasons, the import settings and models.cpp; skins and animations
+// (3D-14), down to a skinned bar bending on the PC's geometry engine under an AnimationPlayer.
 
 #include "duality/core/hash.h"
+#include "duality/nodes/3d/animation_player.h"
+#include "duality/nodes/3d/camera3d.h"
+#include "duality/nodes/3d/mesh_instance3d.h"
+#include "duality/nodes/3d/skeleton3d.h"
+#include "duality/nodes/tree/renderer_3d.h"
+#include "duality/nodes/tree/scene_tree.h"
+#include "duality/platform/display_state.h"
+#include "duality/platform/geometry_list.h"
+#include "duality/platform/pc/geometry_engine.h"
+#include "duality/render/animation_data.h"
 #include "duality/render/mesh.h"
+#include "duality/render/skeleton_data.h"
 #include "duality/tools/model_converter.h"
 #include "duality/tools/scene_converter.h"
 #include "tests/check.h"
@@ -55,19 +67,31 @@ struct Gltf
         doc["bufferViews"].push_back({{"buffer", 0}, {"byteOffset", offset}, {"byteLength", values.size() * 4}});
         static const char *const TYPES[] = {"", "SCALAR", "VEC2", "VEC3", "VEC4"};
         json accessor = {{"bufferView", doc["bufferViews"].size() - 1}, {"componentType", 5126},
-                         {"count", values.size() / components}, {"type", TYPES[components]}};
-        if (components == 3) // positions need their bounds
+                         {"count", values.size() / components}, {"type", components == 16 ? "MAT4" : TYPES[components]}};
+        if (components == 3 || components == 1) // positions and animation times need their bounds
         {
-            std::vector<float> lo(3, 1e30f), hi(3, -1e30f);
+            const size_t n = size_t(components);
+            std::vector<float> lo(n, 1e30f), hi(n, -1e30f);
             for (size_t i = 0; i < values.size(); i++)
             {
-                lo[i % 3] = std::min(lo[i % 3], values[i]);
-                hi[i % 3] = std::max(hi[i % 3], values[i]);
+                lo[i % n] = std::min(lo[i % n], values[i]);
+                hi[i % n] = std::max(hi[i % n], values[i]);
             }
             accessor["min"] = lo;
             accessor["max"] = hi;
         }
         doc["accessors"].push_back(accessor);
+        return int(doc["accessors"].size() - 1);
+    }
+    // Four unsigned shorts a vertex: JOINTS_0.
+    int addJoints(const std::vector<uint16_t> &joints)
+    {
+        const size_t offset = buffer.size();
+        buffer.resize(offset + joints.size() * 2);
+        std::memcpy(buffer.data() + offset, joints.data(), joints.size() * 2);
+        doc["bufferViews"].push_back({{"buffer", 0}, {"byteOffset", offset}, {"byteLength", joints.size() * 2}});
+        doc["accessors"].push_back({{"bufferView", doc["bufferViews"].size() - 1}, {"componentType", 5123},
+                                    {"count", joints.size() / 4}, {"type", "VEC4"}});
         return int(doc["accessors"].size() - 1);
     }
     int addIndices(const std::vector<uint16_t> &indices)
@@ -424,4 +448,197 @@ TEST(models_cpp_defines_meshes_and_textures)
     CHECK(cpp.find("MeshEntry dlModelEntry0(dlModelMesh0);") != std::string::npos);
     CHECK(modelReportLine(r.model).find("models/m.gltf: 2 polygons, 4 vertices") == 0);
     CHECK(linearToSrgb8(0) == 0 && linearToSrgb8(1) == 255 && linearToSrgb8(0.5) == 188);
+}
+
+// --- Skins and animations (3D-14) ---
+
+namespace {
+
+// A bar two metres tall on a two-bone armature: Root at the origin holds the bottom corners, Upper
+// one metre up holds the top ones; the animation "Bend" turns Upper a quarter turn about z in a
+// second. Blender's layout: an Armature node holding the bones and the skinned mesh.
+Gltf skinnedBar()
+{
+    Gltf g;
+    const std::vector<float> bar = {-0.5f, 0, 0, 0.5f, 0, 0, 0.5f, 2, 0, -0.5f, 2, 0};
+    json p = g.primitive(bar, SQUARE_TRIANGLES);
+    p["attributes"]["JOINTS_0"] = g.addJoints({0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0});
+    p["attributes"]["WEIGHTS_0"] = g.addFloats({1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0.9f, 0.1f, 0, 0}, 4);
+    const int mesh = g.mesh("Bar", json::array({p}));
+    const int armature = g.node({{"name", "Armature"}});
+    const int root = g.node({{"name", "Root"}}, armature);
+    const int upper = g.node({{"name", "Upper"}, {"translation", {0, 1, 0}}}, root);
+    const int ibm = g.addFloats({1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,   // Root: at the origin
+                                 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -1, 0, 1}, // Upper: one metre up
+                                16);
+    g.doc["skins"] = json::array({{{"name", "Armature"}, {"joints", {root, upper}}, {"inverseBindMatrices", ibm}}});
+    g.node({{"name", "Bar"}, {"mesh", mesh}, {"skin", 0}}, armature);
+    const float s = std::sqrt(0.5f);
+    const int times = g.addFloats({0, 1}, 1);
+    const int turns = g.addFloats({0, 0, 0, 1, 0, 0, s, s}, 4);
+    g.doc["animations"] = json::array({{{"name", "Bend"},
+                                        {"samplers", {{{"input", times}, {"output", turns}, {"interpolation", "LINEAR"}}}},
+                                        {"channels", {{{"sampler", 0}, {"target", {{"node", upper}, {"path", "rotation"}}}}}}}});
+    return g;
+}
+
+// The converted bar, registered as models.cpp would.
+struct RegisteredBar
+{
+    explicit RegisteredBar(const ConvertedModel &m)
+        : model(m), surface{model.meshes[0].surfaces[0].words.data(), int(model.meshes[0].surfaces[0].words.size()),
+                            model.meshes[0].surfaces[0].polygons, model.meshes[0].surfaces[0].vertices, 0},
+          mesh{"m/Bar", core::hashName("m/Bar"), &surface, 1, surface.polygons, surface.vertices, 0, AABB{}, 2},
+          names{"Root", "Upper"}, parents{-1, 0},
+          skeleton{"m/Armature", core::hashName("m/Armature"), 2, names, parents, model.skeletons[0].rest.data(), 0},
+          animation{"m/Bend", core::hashName("m/Bend"), core::hashName("m/Armature"), 2,
+                    model.animations[0].frameCount, model.animations[0].fps, model.animations[0].loop,
+                    model.animations[0].poses.data()},
+          meshEntry(mesh), skeletonEntry(skeleton), animationEntry(animation)
+    {
+    }
+    ConvertedModel model;
+    MeshSurface surface;
+    Mesh mesh;
+    const char *names[2];
+    int8_t parents[2];
+    SkeletonData skeleton;
+    AnimationData animation;
+    MeshEntry meshEntry;
+    SkeletonEntry skeletonEntry;
+    AnimationEntry animationEntry;
+};
+
+// The bar's corners on the screen, drawn through the PC's geometry engine.
+struct BarPicture
+{
+    uint32_t words[4096];
+    GeometryCall calls[16];
+    GeometryList list{words, 4096, calls, 16};
+    GeometryEngine engine;
+    ThreeDState registers;
+
+    int leftmost(Node &root) // the smallest x of the kept vertices (-1: nothing kept)
+    {
+        list.clear();
+        renderer_3d::build(root, list, registers);
+        list.finish(GxSwap{});
+        engine.run(list);
+        const PolygonList &kept = engine.polygons();
+        if (kept.polygonCount == 0)
+            return -1;
+        int x = 256;
+        for (int i = 0; i < kept.vertexCount; i++)
+            x = std::min(x, int(kept.vertices[i].x));
+        return x;
+    }
+};
+
+struct FinishCounter : Node
+{
+    int count = 0;
+    void onFinished(AnimationPlayer &) { count++; }
+};
+
+} // namespace
+
+TEST(model_skin_becomes_a_skeleton_with_vertices_in_bone_space)
+{
+    Gltf g = skinnedBar();
+    Result r = convert(g);
+    CHECK(r.ok && r.errors.empty());
+    CHECK(mentions(r.warnings, "1 vertices follow several bones")); // the 0.9 / 0.1 corner
+
+    CHECK(r.model.skeletons.size() == 1);
+    const ConvertedSkeleton &s = r.model.skeletons[0];
+    CHECK(s.name == "m/Armature" && s.boneNames == std::vector<std::string>({"Root", "Upper"}));
+    CHECK(s.parents == std::vector<int>({-1, 0}) && s.scaleShift == 0);
+    CHECK(s.rest[1].position[0] == 0 && s.rest[1].position[1] == 4096 && s.rest[1].rotation[3] == 4096);
+
+    CHECK(r.model.meshes.size() == 1 && r.model.meshes[0].boneCount == 2);
+    CHECK(r.model.meshes[0].boundsMax[1] == 2); // bounds in the rest pose, in the model's space
+
+    // A looping animation: 15 samples a second, the last blending back into the first.
+    CHECK(r.model.animations.size() == 1);
+    const ConvertedAnimation &a = r.model.animations[0];
+    CHECK(a.name == "m/Bend" && a.loop && a.fps == 15 && a.frameCount == 15 && a.boneCount == 2);
+    const BonePose &halfway = a.poses[7 * 2 + 1]; // Upper at 7/15 s: about 42 degrees
+    const double halfTurn = 0.5 * (7.0 / 15) * (3.14159265358979 / 2); // a quaternion holds half the angle
+    CHECK(std::abs(halfway.rotation[2] - int(std::lround(std::sin(halfTurn) * 4096))) <= 2);
+
+    // The scene: the skeleton holds the skinned mesh, the player beside it; the armature and the
+    // bones are no nodes.
+    json scene = json::parse(r.model.sceneJson, nullptr, true, true);
+    CHECK(scene["nodes"].size() == 4);
+    CHECK(scene["nodes"][1]["type"] == "Skeleton3D" && scene["nodes"][1]["props"]["bones"] == "m/Armature");
+    CHECK(scene["nodes"][2]["type"] == "MeshInstance3D" && scene["nodes"][2]["parent"] == "Skeleton3D");
+    CHECK(scene["nodes"][3]["type"] == "AnimationPlayer" && scene["nodes"][3]["props"]["library"] == "m");
+    CHECK(scene["nodes"][3]["props"]["skeleton"] == "../Skeleton3D");
+
+    const std::string cpp = modelsToCpp({r.model});
+    CHECK(cpp.find("const SkeletonData dlSkeleton0{\"m/Armature\"") != std::string::npos);
+    CHECK(cpp.find("AnimationEntry dlAnimationEntry0(dlAnimation0);") != std::string::npos);
+    CHECK(modelReportLine(r.model).find("; 2 bones, 1 animation") != std::string::npos);
+
+    // Played once: one more sample, ending on the quarter turn.
+    ModelImportSettings once;
+    once.playOnce = {"Bend"};
+    Result r2 = convert(g, once);
+    const ConvertedAnimation &b = r2.model.animations[0];
+    CHECK(!b.loop && b.frameCount == 16);
+    CHECK(std::abs(b.poses[15 * 2 + 1].rotation[2] - 2896) <= 1 && std::abs(b.poses[15 * 2 + 1].rotation[3] - 2896) <= 1);
+}
+
+TEST(model_skinned_bar_bends_on_the_geometry_engine)
+{
+    Gltf g = skinnedBar();
+    ModelImportSettings once;
+    once.playOnce = {"Bend"};
+    Result r = convert(g, once);
+    CHECK(r.ok);
+    RegisteredBar bar(r.model);
+
+    // The camera at the origin looks down -z; the bar stands 4 m away, its middle at eye height.
+    Node root;
+    Camera3D camera;
+    Skeleton3D skeleton;
+    MeshInstance3D body;
+    AnimationPlayer player;
+    skeleton.setName("Skeleton3D");
+    player.setName("AnimationPlayer");
+    skeleton.bones = "m/Armature";
+    skeleton.position = {0, -1, -4};
+    body.mesh = Mesh::find("m/Bar");
+    player.library = "m";
+    player.autoplay = "Bend";
+    player.skeleton.setPath("../Skeleton3D");
+    root.addChild(camera);
+    root.addChild(skeleton);
+    skeleton.addChild(body);
+    root.addChild(player);
+    player.skeleton.resolve(player);
+    SceneTree tree;
+    tree.setRoot(root);
+    tree.propagate();
+    static BarPicture picture;
+
+    // At rest the bar is half a metre either side of the centre.
+    const int rest = picture.leftmost(root);
+    CHECK(rest > 0 && rest < 128);
+    // Without its skeleton a skinned mesh isn't drawn.
+    skeleton.bones = "nothing";
+    CHECK(picture.leftmost(root) == -1);
+    skeleton.bones = "m/Armature";
+
+    // A second at 60 frames: the upper half turns a quarter left, its corners a metre left of centre.
+    FinishCounter finished;
+    player.animationFinished.connect<&FinishCounter::onFinished>(&finished);
+    for (int frame = 0; frame < 59; frame++)
+        tree.process();
+    CHECK(player.isPlaying() && finished.count == 0);
+    tree.process();
+    CHECK(!player.isPlaying() && finished.count == 1);
+    CHECK(std::string(player.currentAnimation()) == "Bend" && player.currentAnimationPosition() == 1);
+    const int bent = picture.leftmost(root);
+    CHECK(bent > 0 && rest - bent > (128 - rest) * 3 / 4); // twice as far left of centre, within a margin
 }

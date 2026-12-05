@@ -12,6 +12,8 @@ void RuntimeModels::clear()
     for (HeldMesh &m : meshes_)
         m.entry.reset(); // leave the list first
     meshes_.clear();
+    animations_.clear(); // each entry leaves its list as it goes
+    skeletons_.clear();
     textures_.clear();
     textureNames_.clear();
     scenes_.clear();
@@ -59,8 +61,31 @@ void RuntimeModels::load(const std::string &root, ModelParts parts, std::vector<
                           converted.polygons(),
                           converted.vertices(),
                           converted.scaleShift,
-                          AABB{{fx(lo[0]), fx(lo[1]), fx(lo[2])}, {fx(hi[0] - lo[0]), fx(hi[1] - lo[1]), fx(hi[2] - lo[2])}}};
+                          AABB{{fx(lo[0]), fx(lo[1]), fx(lo[2])}, {fx(hi[0] - lo[0]), fx(hi[1] - lo[1]), fx(hi[2] - lo[2])}},
+                          converted.boneCount};
             h.entry = std::make_unique<MeshEntry>(h.mesh);
+        }
+        for (ConvertedSkeleton &converted : model.skeletons)
+        {
+            HeldSkeleton &h = skeletons_.emplace_back();
+            h.converted = std::move(converted);
+            const ConvertedSkeleton &c = h.converted;
+            for (const std::string &bone : c.boneNames)
+                h.boneNames.push_back(bone.c_str());
+            for (int parent : c.parents)
+                h.parents.push_back(int8_t(parent));
+            h.skeleton = SkeletonData{c.name.c_str(), core::hashName(c.name.c_str()), int(c.boneNames.size()),
+                                      h.boneNames.data(), h.parents.data(), c.rest.data(), c.scaleShift};
+            h.entry = std::make_unique<SkeletonEntry>(h.skeleton);
+        }
+        for (ConvertedAnimation &converted : model.animations)
+        {
+            HeldAnimation &h = animations_.emplace_back();
+            h.converted = std::move(converted);
+            const ConvertedAnimation &c = h.converted;
+            h.animation = AnimationData{c.name.c_str(), core::hashName(c.name.c_str()), core::hashName(c.skeleton.c_str()),
+                                        c.boneCount, c.frameCount, c.fps, c.loop, c.poses.data()};
+            h.entry = std::make_unique<AnimationEntry>(h.animation);
         }
     }
 }

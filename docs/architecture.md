@@ -2657,6 +2657,22 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   on the sub engine, unloaded when the Inspector stops showing it; `PreviewScene::rebuild` with an engine now resets
   only that engine's screen effects), `CanvasTextures::view3D` slots. File import: .glb / .gltf go to models/, a
   .gltf's buffers and images come along (tested).
+- **Built (3D-14 part 1, 2026-12-05): skeletal animation** (3d-plan.md "Made in 3D-14"). The owner chose: our own
+  player with DSMA's method rather than DSMA's runtime (which writes the geometry registers itself, out of order
+  with the GeometryList and invisible to the PC host and editor); Godot's node layout; 15 samples a second by
+  default; one bone per vertex, the heaviest. Data: `BonePose` (render/bone_pose.h: 16-bit model-space position
+  and quaternion, `blendPoses`, `gxMatrix`), `SkeletonData` / `AnimationData` with entries like `MeshEntry`
+  (render/skeleton_data.h, animation_data.h), `Mesh::boneCount`. Nodes: `Skeleton3D` (names its skeleton, shows
+  the rest pose or an animation's frame), `AnimationPlayer` (a Node: skeleton path, library, autoplay,
+  speedScale, play / pause / stop, `animationFinished`). The renderer gives a skinned MeshInstance3D whose parent
+  is a Skeleton3D with its bones: load + scale the mesh matrix, store it in slot 30 - n, then per bone restore,
+  multiply 4x3, store in slot 31 - n + k; the surfaces' packed words restore a bone's slot before its vertices,
+  with the normal sent again after each restore (the DS lights at NORMAL). Converter: one skin per model (at most
+  30 bones), vertices = bone scale x inverse bind x position (normals likewise), the skeleton's one scaleShift
+  covering vertices and every pose; animations sampled from glTF's step / linear / cubic channels, rotations kept
+  on one hemisphere; import settings `animationFps`, `playOnce`; the scene gets a Skeleton3D (skinned meshes
+  under it) and an AnimationPlayer, bones and bare armatures are no nodes. examples/cube `animation` scene,
+  models/walker.glb from models/walker_blender.py. Part 2: crossfade, BoneAttachment3D, the editor, docs 5m.
 
 ## Rules that keep a 3DS port possible
 

@@ -42,13 +42,23 @@
 //       "normals": "file",        // "file" (smooth if missing), "smooth" or "flat"
 //       "exclude": ["Camera"],    // glTF nodes left out, with their children
 //       "maxTextureSize": 128,    // 8 .. 1024
-//       "vertexColors": true }    // false: no vertex colours, no warning
+//       "vertexColors": true,     // false: no vertex colours, no warning
+//       "animationFps": 15,       // animation samples a second, 1 .. 60
+//       "playOnce": ["Jump"] }    // animations that don't loop (the others do)
 //
-// Cameras, lights, skins and animations aren't converted yet (3D-14 brings skins and animation):
-// a warning names them.
+// Skins and animations (3D-14, render/bone_pose.h): a model's one glTF skin becomes a skeleton
+// "NAME/ARMATURE" (at most 30 bones), and its scene a Skeleton3D holding the skinned meshes, with
+// an AnimationPlayer beside it when there are animations ("NAME/ACTION", sampled at animationFps,
+// every bone's pose in the model's space). Each vertex follows its heaviest bone (one warning
+// counts those that had several) and is stored in that bone's space; a bone's scale is the rest
+// pose's (animated scale is left out, with a warning). Bones aren't nodes: objects parented to
+// bones are left out for now, with a warning. Morph targets aren't converted.
+//
+// Cameras and lights aren't converted: a warning names them.
 
 #pragma once
 
+#include "duality/render/bone_pose.h"
 #include "duality/tools/art_converter.h"
 #include "duality/tools/material_converter.h"
 
@@ -66,6 +76,8 @@ struct ModelImportSettings
     std::vector<std::string> exclude;
     int maxTextureSize = 256;
     bool vertexColors = true;
+    int animationFps = 15;
+    std::vector<std::string> playOnce; // animations that don't loop
 };
 
 // models/NAME.import.json beside a model.
@@ -87,9 +99,28 @@ struct ConvertedMesh
     std::vector<ConvertedSurface> surfaces;
     int scaleShift = 0;
     double boundsMin[3] = {0, 0, 0}, boundsMax[3] = {0, 0, 0}; // after the import scale
+    int boneCount = 0; // skinned: its skeleton's bones (render/mesh.h)
     int polygons() const;
     int vertices() const;
     int words() const;
+};
+
+struct ConvertedSkeleton
+{
+    std::string name; // "walker/Armature"
+    std::vector<std::string> boneNames;
+    std::vector<int> parents; // -1: a root
+    std::vector<BonePose> rest;
+    int scaleShift = 0;
+};
+
+struct ConvertedAnimation
+{
+    std::string name;     // "walker/Walk"
+    std::string skeleton; // the ConvertedSkeleton's name
+    int boneCount = 0, frameCount = 0, fps = 0;
+    bool loop = true;
+    std::vector<BonePose> poses; // frameCount x boneCount
 };
 
 struct ModelReport
@@ -97,6 +128,7 @@ struct ModelReport
     int polygons = 0, vertices = 0; // one draw of the whole scene (every mesh node)
     int commandBytes = 0;           // every mesh's words
     int textureBytes = 0, paletteBytes = 0;
+    int bones = 0, animations = 0, animationBytes = 0;
 };
 
 struct ConvertedModel
@@ -107,6 +139,8 @@ struct ConvertedModel
     std::vector<ConvertedMaterial> materials;     // named "NAME/MATERIAL"
     std::vector<std::string> meshNames, textureNames;
     std::vector<BakedArt> textures;               // empty unless converted with textures (3D only)
+    std::vector<ConvertedSkeleton> skeletons;     // empty unless converted with meshes; at most one
+    std::vector<ConvertedAnimation> animations;   // likewise
     std::string sceneJson;                        // the model's scene, as a scene file's text
     ModelReport report;
 };

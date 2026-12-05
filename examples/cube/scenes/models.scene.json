@@ -2,12 +2,12 @@
   // A model from Blender (3D-11, docs/3d.html section 5j): models/props.glb, made by a script in
   // Blender and exported as glTF. Its scene "props" is placed here as an instance: a smooth monkey
   // (strips) and a hut whose one mesh has two materials (textured planks, a slate roof). The D-pad
-  // turns the camera; Start: the raw commands scene.
+  // turns the camera; Start: the animation scene.
   "nodes": [
     { "name": "Models", "type": "Node3D" },
     { "name": "Environment", "type": "ScreenEnvironment", "parent": ".",
       "props": { "ambientLightColor": "#303848", "clearColor": "#a0b0c8" } },
-    { "name": "Pivot", "type": "Turntable", "parent": ".", "props": { "rotation": [-15, 0, 0], "nextScene": "raw" } },
+    { "name": "Pivot", "type": "Turntable", "parent": ".", "props": { "rotation": [-15, 0, 0], "nextScene": "animation" } },
     { "name": "Camera", "type": "Camera3D", "parent": "Pivot",
       "props": { "position": [0, 0, 5], "zNear": 0.25, "zFar": 40, "current": true } },
     { "name": "Sun", "type": "DirectionalLight3D", "parent": ".",
@@ -18,6 +18,6 @@
     { "name": "Help", "type": "Label", "parent": ".",
       "props": { "text": "D-pad: turn the camera", "position": [6, 290] } },
     { "name": "SceneHelp", "type": "Label", "parent": ".",
-      "props": { "text": "Start: the raw commands scene", "position": [6, 306] } }
+      "props": { "text": "Start: the animation scene", "position": [6, 306] } }
   ]
 }

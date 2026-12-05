@@ -5,6 +5,7 @@
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/directional_light3d.h"
 #include "duality/nodes/3d/mesh_instance3d.h"
+#include "duality/nodes/3d/skeleton3d.h"
 #include "duality/platform/display_state.h"
 #include "duality/platform/geometry_list.h"
 #include "duality/render/fog_table.h"
@@ -137,6 +138,34 @@ void addSurface(const Node &owner, const MeshSurface &surface, const StandardMat
     list.callPacked(surface.words, surface.wordCount, surface.polygons, surface.vertices); // from the ROM data
 }
 
+// A skinned mesh's skeleton: its parent, if that's a Skeleton3D with the mesh's bones (else it isn't
+// drawn: its stack slots would hold nothing meaningful).
+const Skeleton3D *skeletonFor(const MeshInstance3D &instance, const Mesh &mesh)
+{
+    const Skeleton3D *skeleton = instance.parent() ? instance.parent()->as<Skeleton3D>() : nullptr;
+    const SkeletonData *data = skeleton ? skeleton->data() : nullptr;
+    return data && data->boneCount == mesh.boneCount && data->scaleShift == mesh.scaleShift ? skeleton : nullptr;
+}
+
+// The bones' matrices into their stack slots (bone_pose.h): the mesh's matrix kept in the slot below
+// the first bone's, then for each bone that matrix times the bone's pose. The surfaces' own commands
+// restore the slots. The current matrix is left as the last bone's.
+void addBoneMatrices(const Skeleton3D &skeleton, const MeshMatrix &matrix, GeometryList &list)
+{
+    const SkeletonData &data = *skeleton.data();
+    const int first = data.firstSlot();
+    list.matrixLoad(matrix.loaded.toGx());
+    list.matrixScale(matrix.scale);
+    list.matrixStore(first - 1);
+    for (int bone = 0; bone < data.boneCount; bone++)
+    {
+        if (bone > 0)
+            list.matrixRestore(first - 1);
+        list.matrixMultiply(skeleton.bonePose(bone).gxMatrix());
+        list.matrixStore(first + bone);
+    }
+}
+
 void addMeshes(const Node &node, const Walk &walk)
 {
     if (const Node3D *n3 = node.as<Node3D>(); n3 && !n3->isVisibleInTree())
@@ -144,14 +173,21 @@ void addMeshes(const Node &node, const Walk &walk)
     if (const MeshInstance3D *instance = node.as<MeshInstance3D>())
     {
         MeshMatrix matrix;
+        const Skeleton3D *skeleton = nullptr;
         if (const Mesh *mesh = instance->mesh;
-            mesh && meshMatrix(walk.view, instance->globalTransform(), mesh->scaleShift, matrix))
+            mesh && (mesh->boneCount == 0 || (skeleton = skeletonFor(*instance, *mesh))) &&
+            meshMatrix(walk.view, instance->globalTransform(), mesh->scaleShift, matrix))
         {
             uint8_t lights = 0;
             for (int i = 0; i < walk.scene.lightCount; i++)
                 if (walk.scene.lights[i]->lightCullMask & instance->layers)
                     lights = uint8_t(lights | 1u << i);
             bool matrixSent = false;
+            if (skeleton)
+            {
+                addBoneMatrices(*skeleton, matrix, walk.list);
+                matrixSent = true; // the surfaces restore their bones' slots
+            }
             for (int s = 0; s < mesh->surfaceCount; s++)
                 addSurface(*instance, mesh->surfaces[s], instance->material(s), lights, matrix, matrixSent, walk);
         }

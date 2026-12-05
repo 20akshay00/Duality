@@ -3,7 +3,8 @@
 // check scenes), the editor (whole meshes and textures), like RuntimeMaps (runtime_maps.h).
 //
 // For every model under the folder it makes what models.cpp and materials.cpp would define: its
-// meshes (MeshEntry: Mesh::find finds them), its textures (RuntimeTexture), and its materials that
+// meshes (MeshEntry: Mesh::find finds them), its skeleton and animations (SkeletonEntry,
+// AnimationEntry), its textures (RuntimeTexture), and its materials that
 // no material file replaces (load the files' RuntimeMaterials first). It also keeps each model's
 // scene (its JSON), for scenes that place a model as an instance.
 //
@@ -14,7 +15,9 @@
 
 #pragma once
 
+#include "duality/render/animation_data.h"
 #include "duality/render/mesh.h"
+#include "duality/render/skeleton_data.h"
 #include "duality/tools/model_converter.h"
 #include "duality/tools/runtime_texture.h"
 
@@ -51,6 +54,22 @@ private:
         std::unique_ptr<MeshEntry> entry;
     };
     std::list<HeldMesh> meshes_; // stable addresses: the entries point into them
+    struct HeldSkeleton
+    {
+        ConvertedSkeleton converted;
+        std::vector<const char *> boneNames;
+        std::vector<int8_t> parents;
+        SkeletonData skeleton{};
+        std::unique_ptr<SkeletonEntry> entry;
+    };
+    std::list<HeldSkeleton> skeletons_;
+    struct HeldAnimation
+    {
+        ConvertedAnimation converted;
+        AnimationData animation{};
+        std::unique_ptr<AnimationEntry> entry;
+    };
+    std::list<HeldAnimation> animations_;
     std::vector<std::unique_ptr<RuntimeTexture>> textures_;
     std::vector<std::string> textureNames_;
     RuntimeMaterials materials_;

@@ -18,14 +18,15 @@ new decisions here and in architecture.md, and waits for the owner's approval to
 | 3D-4 geometry command lists | done 2026-11-30 (cube checked on melonDS by the owner): platform/gx_command.h, GeometryList (own buffer, `tree()->geometry()`), DMA channel 3 shared, `DisplayState::threeD`, 3D power + BG0 priority 3, render/textures_3d.h (upload), monitor counters, examples/cube; docs/3d.html 5c |
 | 3D-5 PC geometry engine | done 2026-11-30: platform/pc/geometry_engine.h (`GeometryEngine`), polygon_clipper.h, polygon_list.h (`PolygonList`, what 3D-6 draws); `DisplayEmulator::runGeometry`; monitor counts as kept; docs/3d.html 5d |
 | 3D-6 PC rendering engine | done 2026-11-30 (approved): platform/pc/rendering_engine.h (`RenderingEngine`, `ThreeDPixel`), texture_sampler.h (7 formats); BG0 in the display emulator; `ThreeDState::alphaTestReference`; monitor "3D busiest line"; examples/cube `cube_still` scene; docs/3d.html 5e. melonDS comparison: 87.85 % of the cube's pixels within tolerance, colours exact; differences on edges and texel boundaries noted in 5d |
-| 3D-7 nodes | built 2026-12-01 (merged after 3D-6; DS check by the owner pending): nodes/3d (`Node3D`, `Camera3D`, `MeshInstance3D`), render/mesh.h + primitive_meshes.cpp (built-in meshes at compile time, platform/packed_command_writer.h), nodes/tree/renderer_3d.h, PropType Vector3 / EulerAngles / Mesh, scene format 7, examples/cube scenes `cube` + `raw`; docs/3d.html 5f |
+| 3D-7 nodes | done 2026-12-01 (merged after 3D-6; DS checked by the owner 2026-12-05): nodes/3d (`Node3D`, `Camera3D`, `MeshInstance3D`), render/mesh.h + primitive_meshes.cpp (built-in meshes at compile time, platform/packed_command_writer.h), nodes/tree/renderer_3d.h, PropType Vector3 / EulerAngles / Mesh, scene format 7, examples/cube scenes `cube` + `raw`; docs/3d.html 5f |
 | 3D-8 2D through 3D | committed ec660a1 (2026-12-02): render/sprite_quads.h (`SpriteQuads`), quad form on `Texture` (textures_3d::uploadSpriteTiles), `DrawAs` on Sprite2D / TextureButton / TextureProgressBar, renderer's Auto rule and `ThreeDState::priority`, overbright `Color::boost` + highlight / toon table (DS and PC), monitor quad counters and list, showcase `swarm` vignette; docs/3d.html 5g |
 | 3D-9 lights, materials, environment | done 2026-12-03 (the owner checked it): render/standard_material_3d.h (`StandardMaterial3D`, named `MaterialEntry`s), duality/tools/material_converter.h (materials/*.material.json -> generated materials.cpp; `RuntimeMaterials` in dlscene and the editor), PropType Material (scene format 8), nodes/3d/directional_light3d.h, `MeshInstance3D.materialOverride` / `layers`, ScreenEnvironment's 3D group, renderer_3d (lights, `meshLook`, toon table owner, registers), render/fog_table.h, `textures_3d::solidColour`, texture coordinates on the built-in meshes, ThreeDState fog / edge registers (DS writes them), PC fog; examples/cube `garden`; docs/3d.html 5h |
-| 3D-9b call lists | built 2026-12-03, awaiting the owner's DS check: `GeometryList::callPacked` + call table (`DL_GEOMETRY_CALLS`) + segments; DS sends one DMA per segment, chained by the DMA 3 interrupt (owner's choice); `GeometryEngine::run(list)`; `platform::geometrySendTicks` in the frame-time overlay (cube example: Select); monitor "3D sent" / "3D meshes"; sphere and cylinder as quad strips; cube example back to the default list; docs/3d.html 5c "Call lists" |
-| 3D-10 special passes | built 2026-12-05, awaiting the owner's approval: platform/pc/rendering_engine (rear plane bitmap + `ThreeDState::rearPlaneOffset`, edge flags and `markEdges`, coverage + second layer and `smoothEdges`, shadow mask / shadow with a stencil; order edge marking, fog, AA), `SceneTree::rawThreeD()` (`RawThreeDRegisters`), `textures_3d::reserveRearPlane` / `writeRearPlane`, examples/cube `cube_edges` / `cube_smooth` / `cube_shadow` / `cube_rear` against melonDS screenshots (87.27 / 86.50 / 94.18 / 97.61 %); docs/3d.html 5i |
-| 3D-11 model converter | built 2026-12-05, awaiting the owner's DS check: cgltf + meshoptimizer vendored; duality/tools/model_converter (glTF -> meshes as triangle strips, materials, 3D textures, an instanceable scene, a cost line) + runtime_models (dlscene's scene run, the editor); `Mesh` has surfaces (`MeshSurface`, `MeshEntry` registry), `MeshInstance3D` resolves a material and holds a texture per surface; dlscene `--models-out` / `--model-root`, duality.mk `MODELDIR` + models.cpp (DS, PC); PC host makes model scenes like maps; examples/cube `models` scene with models/props.glb (made by a Blender script) and a replacing material; docs/3d.html 5j |
-| 3D-12 editor 3D viewport | built 2026-12-05, awaiting the owner's on-screen check (owner chose: scaled DS pipeline, Godot navigation, owner-buffer picking, a third canvas mode): `GeometryEngine::setScreenSize` + `RenderingEngine::setSize` (DS size unchanged: melonDS figures identical), `GxScreenPolygon::source` / `ThreeDPixel::source`, `renderer_3d::build` with `ViewPoint` + `CallOwners`; editor/canvas `orbit_camera`, `view_3d_renderer`, `viewport_3d`, canvas mode 3D + Camera toggle; the Screens view now draws 3D (PreviewScene had no list) and picks meshes; docs/3d.html 5k |
+| 3D-9b call lists | done 2026-12-03 (DS checked by the owner 2026-12-05): `GeometryList::callPacked` + call table (`DL_GEOMETRY_CALLS`) + segments; DS sends one DMA per segment, chained by the DMA 3 interrupt (owner's choice); `GeometryEngine::run(list)`; `platform::geometrySendTicks` in the frame-time overlay (cube example: Select); monitor "3D sent" / "3D meshes"; sphere and cylinder as quad strips; cube example back to the default list; docs/3d.html 5c "Call lists" |
+| 3D-10 special passes | done 2026-12-05 (approved): platform/pc/rendering_engine (rear plane bitmap + `ThreeDState::rearPlaneOffset`, edge flags and `markEdges`, coverage + second layer and `smoothEdges`, shadow mask / shadow with a stencil; order edge marking, fog, AA), `SceneTree::rawThreeD()` (`RawThreeDRegisters`), `textures_3d::reserveRearPlane` / `writeRearPlane`, examples/cube `cube_edges` / `cube_smooth` / `cube_shadow` / `cube_rear` against melonDS screenshots (87.27 / 86.50 / 94.18 / 97.61 %); docs/3d.html 5i |
+| 3D-11 model converter | done 2026-12-05 (DS checked by the owner): cgltf + meshoptimizer vendored; duality/tools/model_converter (glTF -> meshes as triangle strips, materials, 3D textures, an instanceable scene, a cost line) + runtime_models (dlscene's scene run, the editor); `Mesh` has surfaces (`MeshSurface`, `MeshEntry` registry), `MeshInstance3D` resolves a material and holds a texture per surface; dlscene `--models-out` / `--model-root`, duality.mk `MODELDIR` + models.cpp (DS, PC); PC host makes model scenes like maps; examples/cube `models` scene with models/props.glb (made by a Blender script) and a replacing material; docs/3d.html 5j |
+| 3D-12 editor 3D viewport | done 2026-12-05 (checked by the owner; owner chose: scaled DS pipeline, Godot navigation, owner-buffer picking, a third canvas mode): `GeometryEngine::setScreenSize` + `RenderingEngine::setSize` (DS size unchanged: melonDS figures identical), `GxScreenPolygon::source` / `ThreeDPixel::source`, `renderer_3d::build` with `ViewPoint` + `CallOwners`; editor/canvas `orbit_camera`, `view_3d_renderer`, `viewport_3d`, canvas mode 3D + Camera toggle; the Screens view now draws 3D (PreviewScene had no list) and picks meshes; docs/3d.html 5k |
 | 3D-13 editor 3D editing | done 2026-12-05 (the owner checked it on screen; owner chose: Godot-like handles per tool, Godot's snap steps, drop on the surface under the cursor, a turning preview in the Inspector): editor/canvas `transform_gizmo_3d` (tested), `OrbitCamera::ray` / `metresPerPixel`, handles + drag + `dropPoint` in `viewport_3d`, 3D toolbar (Local / T, Snap, steps) and drops in `canvas_panel`, `model_preview`; `ProjectFileKind::Model` + icon + `asset_drag::MODEL`, `modelReport`, .glb / .gltf import with buffers and images; docs/3d.html 5l |
+| 3D-14 skeletal animation | part 1 built 2026-12-05, awaiting the owner's check (PC host and DS): render/bone_pose.h, skeleton_data.h, animation_data.h (+ skeletal_animation.cpp), `Mesh::boneCount`; nodes/3d `Skeleton3D`, `AnimationPlayer`; renderer_3d bone matrices into stack slots; converter skins + animations (`animationFps`, `playOnce`), runtime_models registers them; tests (pose maths, converter, a bar bending on the geometry engine); examples/cube `animation` scene, models/walker.glb + walker_blender.py; DSMA in CREDITS "Referenced". Part 2 next |
 | (all others) | not started |
 
 ## Decisions
@@ -62,8 +63,23 @@ Made (2026-11-29):
   (about +-8 units per model before its scale) and how meshes are scaled to fit.
 - **3D physics: our own fixed-point bodies**, like phase 12 (no float library).
 - Left to the pieces, the owner consulted only if something surprising comes up: skeletal animation
-  (3D-14: vendor DSMA's runtime, MIT; our own glTF -> DSM/DSA writer); the 4x4 texture encoder
+  (3D-14: DSMA's method, see below); the 4x4 texture encoder
   (3D-3: vendor one if its licence allows, check ptexconv; else our own).
+
+Made in 3D-14 (2026-12-05, the owner chose each):
+- **Skeletal animation: our own player with DSMA's method, not DSMA's runtime.** DSMA writes the
+  geometry registers from the CPU and calls its list itself; ours puts everything in the GeometryList
+  (which the DS sends by DMA and the PC host and editor emulate), so its commands would arrive out of
+  order and the PC would never see them. The method kept: a skinned surface is a packed block whose
+  vertex groups each start with a matrix restore from stack slot 31-n+k; each frame the renderer
+  writes, per bone, restore(mesh) + multiply 4x3 (bone, interpolated) + store(slot). Bone poses are
+  model-space (no hierarchy walk on the DS), positions and quaternions blended linearly (nlerp,
+  unnormalised, as DSMA). At most 30 bones per skeleton. DSMA is credited under "Referenced".
+- **Godot's node layout**: model root > `Skeleton3D` > skinned `MeshInstance3D`s, `AnimationPlayer`
+  beside the skeleton; `BoneAttachment3D` under the skeleton follows one bone.
+- **Animations resampled at 15 fps** by default (import setting `animationFps`), 16-bit values,
+  interpolated at run time.
+- **One bone per vertex**: the heaviest weight is kept; one warning per model with a count.
 
 Made in 3D-0 (2026-11-29, approved by the owner "for now": recipes are cheap to change later):
 - **A recipe is data; switching recipes is the work.** A fixed recipe is nine bank settings (mode + offset);
@@ -514,9 +530,17 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
 - Done when: a small level built in the editor without hand JSON.
 
 ### 3D-14 Skeletal animation
-- Depends: 3D-11. Build: vendor DSMA (third_party/dsma); converter writes DSM/DSA from glTF skins and
-  animations; `AnimationPlayer` subset (play, blend two, speed, loop, signals) on an imported model;
-  bone attachment (`BoneAttachment3D`).
+- Depends: 3D-11. Read: DSMA (github.com/AntonioND/dsma-library, library/dsma.c: the method, not
+  copied; see Decisions).
+- Part 1: data (`Skin` on a Mesh: bone names, slots; `Animation`: frames of model-space bone poses),
+  pose maths (core/math, tested), `Skeleton3D` (pose, bone matrices into the list), `AnimationPlayer`
+  (play, stop, speed, loop), renderer draws skinned surfaces; converter: glTF skins (inverse bind
+  applied per vertex, vertices grouped by bone with restores) and animations (resampled); the
+  model's scene gets the Skeleton3D and AnimationPlayer; a walking character made by a Blender
+  script, examples/cube `walker` scene. Done when: it walks on the PC host (owner: DS).
+- Part 2: crossfade (play with a blend time, two animations blended), `animationFinished` /
+  `animationStarted` signals, `BoneAttachment3D`; editor: animations listed in the inspector,
+  preview in the 3D view; docs/3d.html section, cpp-reference, architecture.md.
 - Done when: an animated character walks on DS and PC.
 
 ### 3D-15 Dual-screen 3D by capture

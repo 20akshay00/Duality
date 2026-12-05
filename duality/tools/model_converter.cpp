@@ -3,6 +3,7 @@
 #include "duality/core/hash.h"
 #include "duality/platform/packed_command_writer.h"
 #include "duality/render/mesh.h"
+#include "duality/render/skeleton_data.h"
 #include "duality/tools/texture_3d_converter.h"
 
 #include "third_party/cgltf/cgltf.h"
@@ -88,6 +89,138 @@ fx12 fxOf(double v) { return fx12::fromRaw(int32_t(std::lround(v * 4096))); }
 // To `perUnit` steps a unit (1e5: five decimals); dividing keeps whole numbers whole (1, not 1.0000000000000002).
 double roundTo(double v, double perUnit) { return std::round(v * perUnit) / perUnit; }
 
+// --- Matrices for skins: 4x4, column-major like glTF's ---
+
+using Mat4 = std::array<double, 16>;
+
+Mat4 identity4() { return {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}; }
+
+Mat4 mat4Of(const float m[16])
+{
+    Mat4 out;
+    for (int i = 0; i < 16; i++)
+        out[i] = m[i];
+    return out;
+}
+
+Mat4 multiply(const Mat4 &a, const Mat4 &b)
+{
+    Mat4 out{};
+    for (int c = 0; c < 4; c++)
+        for (int r = 0; r < 4; r++)
+            for (int k = 0; k < 4; k++)
+                out[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
+    return out;
+}
+
+Vec3 transformPoint(const Mat4 &m, const Vec3 &v)
+{
+    return {m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12], m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + m[13],
+            m[2] * v[0] + m[6] * v[1] + m[10] * v[2] + m[14]};
+}
+
+Vec3 transformDirection(const Mat4 &m, const Vec3 &v)
+{
+    return {m[0] * v[0] + m[4] * v[1] + m[8] * v[2], m[1] * v[0] + m[5] * v[1] + m[9] * v[2],
+            m[2] * v[0] + m[6] * v[1] + m[10] * v[2]};
+}
+
+// The model's frame from glTF's: Z up turned to Y up if asked, then the import scale.
+Mat4 modelFrame(const ModelImportSettings &s)
+{
+    Mat4 m = identity4();
+    if (s.zUp) // (x, y, z) -> (x, z, -y)
+        m = {1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1};
+    for (int i = 0; i < 12; i++)
+        m[i] *= s.scale;
+    return m;
+}
+
+// A bone in the model's space, before it's stored (BonePose): where, how turned (x, y, z, w), and
+// the scale its matrix had (folded into the vertices).
+struct BonePlace
+{
+    Vec3 position{};
+    double rotation[4] = {0, 0, 0, 1};
+    double scale = 1;
+};
+
+// A matrix's rotation, scale and translation (the scale taken as uniform: the columns' mean length).
+BonePlace bonePlaceOf(const Mat4 &m)
+{
+    BonePlace b;
+    b.position = {m[12], m[13], m[14]};
+    double r[3][3];
+    double lengths[3];
+    for (int c = 0; c < 3; c++)
+        lengths[c] = length({m[c * 4], m[c * 4 + 1], m[c * 4 + 2]});
+    b.scale = (lengths[0] + lengths[1] + lengths[2]) / 3;
+    for (int c = 0; c < 3; c++)
+        for (int row = 0; row < 3; row++)
+            r[row][c] = lengths[c] > 0 ? m[c * 4 + row] / lengths[c] : (row == c ? 1 : 0);
+    // The quaternion of a rotation matrix, from its largest diagonal term (Shepperd's method).
+    double *q = b.rotation;
+    const double trace = r[0][0] + r[1][1] + r[2][2];
+    if (trace > 0)
+    {
+        const double s = std::sqrt(trace + 1) * 2;
+        q[3] = s / 4;
+        q[0] = (r[2][1] - r[1][2]) / s;
+        q[1] = (r[0][2] - r[2][0]) / s;
+        q[2] = (r[1][0] - r[0][1]) / s;
+    }
+    else if (r[0][0] > r[1][1] && r[0][0] > r[2][2])
+    {
+        const double s = std::sqrt(1 + r[0][0] - r[1][1] - r[2][2]) * 2;
+        q[3] = (r[2][1] - r[1][2]) / s;
+        q[0] = s / 4;
+        q[1] = (r[0][1] + r[1][0]) / s;
+        q[2] = (r[0][2] + r[2][0]) / s;
+    }
+    else if (r[1][1] > r[2][2])
+    {
+        const double s = std::sqrt(1 + r[1][1] - r[0][0] - r[2][2]) * 2;
+        q[3] = (r[0][2] - r[2][0]) / s;
+        q[0] = (r[0][1] + r[1][0]) / s;
+        q[1] = s / 4;
+        q[2] = (r[1][2] + r[2][1]) / s;
+    }
+    else
+    {
+        const double s = std::sqrt(1 + r[2][2] - r[0][0] - r[1][1]) * 2;
+        q[3] = (r[1][0] - r[0][1]) / s;
+        q[0] = (r[0][2] + r[2][0]) / s;
+        q[1] = (r[1][2] + r[2][1]) / s;
+        q[2] = s / 4;
+    }
+    const double n = std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+    for (int i = 0; i < 4; i++)
+        q[i] /= n;
+    return b;
+}
+
+// The bone's matrix without its scale (what the DS multiplies in), as a Mat4.
+Mat4 boneMatrixOf(const BonePlace &b)
+{
+    const double x = b.rotation[0], y = b.rotation[1], z = b.rotation[2], w = b.rotation[3];
+    return {1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y), 0,
+            2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x), 0,
+            2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y), 0,
+            b.position[0], b.position[1], b.position[2], 1};
+}
+
+// Stored as the DS reads it: positions divided by 2^shift, 4.12, 16 bits.
+BonePose storedPose(const BonePlace &b, int shift)
+{
+    BonePose p{};
+    const double toRaw = 4096.0 / double(1 << shift);
+    for (int a = 0; a < 3; a++)
+        p.position[a] = int16_t(std::clamp<long>(std::lround(b.position[a] * toRaw), -32768, 32767));
+    for (int a = 0; a < 4; a++)
+        p.rotation[a] = int16_t(std::clamp<long>(std::lround(b.rotation[a] * 4096), -32768, 32767));
+    return p;
+}
+
 // --- What the converter gathers before packing ---
 
 struct Corner // one corner of one triangle, as read
@@ -97,10 +230,12 @@ struct Corner // one corner of one triangle, as read
     double uv[2] = {0, 0};
     double rgba[4] = {1, 1, 1, 1};
     bool hasNormal = false;
+    int bone = 0; // skinned: the skin's joint it follows (its position and normal are in its space)
 };
 
 struct SurfaceBuild
 {
+    const cgltf_mesh *mesh = nullptr;
     const cgltf_material *material = nullptr;
     std::vector<Corner> corners; // three per triangle
     bool hasUv = false, hasColour = false;
@@ -113,6 +248,7 @@ struct PackedVertex
     uint32_t normal; // NORMAL's word
     int32_t uv[2];   // TEXCOORD's 1.11.4 values
     uint32_t colour; // rgb15
+    int32_t bone;    // skinned: its bone (0 for a rigid mesh)
 };
 
 uint16_t rgb15Of(const double rgba[4])
@@ -205,11 +341,33 @@ private:
                  std::set<std::string> &siblings);
     bool isUnlit(const cgltf_material *m) const { return m && m->unlit; }
 
+    // Skins and animations (3D-14).
+    bool isSkinned(const cgltf_mesh *mesh) const { return skin_ && skinnedMeshes_.count(mesh); }
+    bool leftOut(const cgltf_node &node) const; // from the node walk: bones, skinned meshes, bare armatures
+    bool affectsBones(const cgltf_node *node) const;
+    bool prepareSkin(ConvertedModel &out);
+    void toBoneSpace(std::vector<SurfaceBuild> &surfaces) const;
+    void sampleAnimations(std::vector<std::vector<std::vector<BonePlace>>> &frames, ConvertedModel &out);
+    std::vector<BonePlace> placeBones();
+    void addSkeletonNodes(json &nodes, std::set<std::string> &siblings, bool animated);
+
     std::string name_, path_;
     const ModelImportSettings &settings_;
     std::vector<std::string> &errors_, &warnings_;
     std::set<std::string> warned_;
     const cgltf_data *data_ = nullptr;
+    cgltf_data *sampled_ = nullptr; // the same, its nodes' transforms set while animations are sampled
+
+    const cgltf_skin *skin_ = nullptr;
+    std::string skeletonName_;
+    std::map<const cgltf_node *, int> jointIndex_;
+    std::set<const cgltf_mesh *> skinnedMeshes_;
+    std::vector<const cgltf_node *> skinnedNodes_; // in the order met
+    std::vector<Mat4> vertexToBone_;               // per bone: mesh space -> the bone's stored space
+    std::vector<BonePlace> rest_;
+    int skeletonShift_ = 0;
+    std::map<const cgltf_mesh *, std::vector<SurfaceBuild>> skinnedBuilds_;
+    int multiBoneVertices_ = 0;
 
     // What the included nodes use, in the order first met.
     std::vector<const cgltf_mesh *> meshes_;
@@ -236,8 +394,21 @@ void Converter::collect(const cgltf_node &node)
         warnOnce("cameras aren't converted (add a Camera3D in the scene)");
     if (node.light)
         warnOnce("lights aren't converted (add a DirectionalLight3D in the scene)");
-    if (node.skin)
-        warnOnce("skins aren't converted yet: the mesh is drawn in its rest pose");
+    if (node.skin && node.mesh)
+    {
+        if (!skin_)
+            skin_ = node.skin;
+        if (node.skin == skin_)
+        {
+            skinnedMeshes_.insert(node.mesh);
+            skinnedNodes_.push_back(&node);
+        }
+        else
+            warnOnce("only one skin (armature) per model is converted: mesh node '" +
+                     std::string(node.name ? node.name : "") + "' is left out");
+    }
+    if (node.mesh && node.mesh->weights_count)
+        warnOnce("morph targets (shape keys) aren't converted: the mesh is drawn in its base shape");
     if (const cgltf_mesh *mesh = node.mesh; mesh && !meshNames_.count(mesh))
     {
         meshes_.push_back(mesh);
@@ -326,7 +497,8 @@ void Converter::convertMaterial(const cgltf_material &g, ConvertedModel &out)
 // Every triangle of the mesh's primitives, one surface per material.
 void Converter::gather(const cgltf_mesh &mesh, std::vector<SurfaceBuild> &surfaces)
 {
-    const double k = settings_.scale;
+    const bool skinned = isSkinned(&mesh);
+    const double k = skinned ? 1.0 : settings_.scale; // a skinned mesh's scale is in its bones (toBoneSpace)
     for (size_t pi = 0; pi < mesh.primitives_count; pi++)
     {
         const cgltf_primitive &p = mesh.primitives[pi];
@@ -340,20 +512,42 @@ void Converter::gather(const cgltf_mesh &mesh, std::vector<SurfaceBuild> &surfac
                                     [&](const SurfaceBuild &s) { return s.material == p.material; });
         if (surface == surfaces.end())
         {
-            surfaces.push_back(SurfaceBuild{p.material, {}, false, false});
+            surfaces.push_back(SurfaceBuild{&mesh, p.material, {}, false, false});
             surface = surfaces.end() - 1;
         }
         const cgltf_accessor *normals = attribute(p, cgltf_attribute_type_normal);
         const cgltf_accessor *uvs = attribute(p, cgltf_attribute_type_texcoord);
         const cgltf_accessor *colours = attribute(p, cgltf_attribute_type_color);
+        const cgltf_accessor *joints = skinned ? attribute(p, cgltf_attribute_type_joints) : nullptr;
+        const cgltf_accessor *weights = skinned ? attribute(p, cgltf_attribute_type_weights) : nullptr;
         surface->hasUv = surface->hasUv || uvs;
         surface->hasColour = surface->hasColour || colours;
+        std::set<uint32_t> counted; // vertices already counted as following several bones
         for (uint32_t index : tris)
         {
             Corner c;
             float v[4] = {0, 0, 0, 1};
             cgltf_accessor_read_float(positions, index, v, 3);
             c.position = {v[0] * k, v[1] * k, v[2] * k};
+            if (joints && weights)
+            {
+                // The heaviest bone (the DS moves a vertex with one).
+                cgltf_uint j[4] = {0, 0, 0, 0};
+                float w[4] = {0, 0, 0, 0};
+                cgltf_accessor_read_uint(joints, index, j, 4);
+                cgltf_accessor_read_float(weights, index, w, 4);
+                int heaviest = 0, used = 0;
+                for (int i = 0; i < 4; i++)
+                {
+                    if (w[i] > w[heaviest])
+                        heaviest = i;
+                    if (w[i] > 0.01f)
+                        used++;
+                }
+                c.bone = int(j[heaviest]) < int(skin_->joints_count) ? int(j[heaviest]) : 0;
+                if (used > 1 && counted.insert(index).second)
+                    multiBoneVertices_++;
+            }
             if (normals && settings_.normals == ModelImportSettings::Normals::File)
             {
                 cgltf_accessor_read_float(normals, index, v, 3);
@@ -424,6 +618,7 @@ bool Converter::pack(const SurfaceBuild &build, int shift, ConvertedSurface &out
     {
         const Corner &c = build.corners[i];
         PackedVertex &v = corners[i];
+        v.bone = c.bone;
         for (int a = 0; a < 3; a++)
             v.position[a] = int32_t(std::llround(c.position[a] * toRaw));
         if (colours)
@@ -468,11 +663,18 @@ bool Converter::pack(const SurfaceBuild &build, int shift, ConvertedSurface &out
     PackedCommandWriter<WRITER_CAPACITY> &w = *writer;
     bool first = true;
     PackedVertex last{};
+    const bool skinned = isSkinned(build.mesh);
+    const int firstSlot = skinned ? 31 - int(skin_->joints_count) : 0;
     auto vertex = [&](uint32_t index) {
         const PackedVertex &v = vertices[index];
+        // Skinned: the bone's matrix before its vertices. The DS lights a vertex when its normal
+        // arrives, with the matrix then current: after a restore the normal is sent again.
+        const bool newBone = skinned && (first || v.bone != last.bone);
+        if (newBone)
+            w.add(GxCommand::MatrixRestore, {uint32_t(firstSlot + v.bone)});
         if (colours && (first || v.colour != last.colour))
             w.add(GxCommand::Color, {v.colour});
-        if (!colours && (first || v.normal != last.normal))
+        if (!colours && (first || newBone || v.normal != last.normal))
             w.add(GxCommand::Normal, {v.normal});
         if (build.hasUv && (first || v.uv[0] != last.uv[0] || v.uv[1] != last.uv[1]))
             w.texCoord(v.uv[0], v.uv[1]);
@@ -507,8 +709,12 @@ bool Converter::pack(const SurfaceBuild &build, int shift, ConvertedSurface &out
 bool Converter::convertMesh(const cgltf_mesh &mesh, ConvertedMesh &out)
 {
     out.name = meshNames_[&mesh];
+    const bool skinned = isSkinned(&mesh);
     std::vector<SurfaceBuild> surfaces;
-    gather(mesh, surfaces);
+    if (skinned)
+        surfaces = skinnedBuilds_[&mesh]; // gathered, given normals and moved to bone space by prepareSkin
+    else
+        gather(mesh, surfaces);
     if (surfaces.empty())
     {
         warning("mesh '" + out.name + "' has no triangles: its nodes are plain Node3Ds");
@@ -520,7 +726,8 @@ bool Converter::convertMesh(const cgltf_mesh &mesh, ConvertedMesh &out)
               std::to_string(Mesh::MAX_SURFACES) + " (join materials in Blender, or split the object)");
         return false;
     }
-    makeNormals(surfaces);
+    if (!skinned)
+        makeNormals(surfaces);
 
     double extent = 0;
     for (int a = 0; a < 3; a++)
@@ -528,16 +735,28 @@ bool Converter::convertMesh(const cgltf_mesh &mesh, ConvertedMesh &out)
         out.boundsMin[a] = INFINITY;
         out.boundsMax[a] = -INFINITY;
     }
+    std::vector<Mat4> restBones;
+    for (const BonePlace &b : rest_)
+        restBones.push_back(boneMatrixOf(b));
     for (const SurfaceBuild &s : surfaces)
         for (const Corner &c : s.corners)
+        {
+            const Vec3 placed = skinned ? transformPoint(restBones[c.bone], c.position) : c.position; // bounds: rest pose
             for (int a = 0; a < 3; a++)
             {
                 extent = std::max(extent, std::abs(c.position[a]));
-                out.boundsMin[a] = std::min(out.boundsMin[a], c.position[a]);
-                out.boundsMax[a] = std::max(out.boundsMax[a], c.position[a]);
+                out.boundsMin[a] = std::min(out.boundsMin[a], placed[a]);
+                out.boundsMax[a] = std::max(out.boundsMax[a], placed[a]);
             }
-    while (extent / double(1 << out.scaleShift) > VERTEX_LIMIT)
-        out.scaleShift++;
+        }
+    if (skinned)
+    {
+        out.scaleShift = skeletonShift_; // the skeleton's: its poses are stored at the same scale
+        out.boneCount = int(skin_->joints_count);
+    }
+    else
+        while (extent / double(1 << out.scaleShift) > VERTEX_LIMIT)
+            out.scaleShift++;
 
     for (const SurfaceBuild &s : surfaces)
     {
@@ -558,6 +777,312 @@ bool Converter::convertMesh(const cgltf_mesh &mesh, ConvertedMesh &out)
 }
 
 // The image's file bytes: inside the .glb, a data: URI, or a file beside the model.
+// --- Skins and animations (3D-14) ---
+
+// Left out of the node walk: bones (they're the Skeleton3D's), skinned meshes (they go under it),
+// and a node holding nothing else (Blender's armature object).
+bool Converter::leftOut(const cgltf_node &node) const
+{
+    if (!skin_)
+        return false;
+    if (jointIndex_.count(&node) || node.skin)
+        return true;
+    if (node.mesh || node.children_count == 0)
+        return false;
+    for (size_t i = 0; i < node.children_count; i++)
+        if (!leftOut(*node.children[i]))
+            return false;
+    return true;
+}
+
+// A bone or an ancestor of one: animating it moves the bones.
+bool Converter::affectsBones(const cgltf_node *node) const
+{
+    if (!skin_)
+        return false;
+    for (size_t i = 0; i < skin_->joints_count; i++)
+        for (const cgltf_node *n = skin_->joints[i]; n; n = n->parent)
+            if (n == node)
+                return true;
+    return false;
+}
+
+// Every bone in the model's space, as the nodes' transforms place them now.
+std::vector<BonePlace> Converter::placeBones()
+{
+    const Mat4 frame = modelFrame(settings_);
+    std::vector<BonePlace> out;
+    for (size_t i = 0; i < skin_->joints_count; i++)
+    {
+        float world[16];
+        cgltf_node_transform_world(skin_->joints[i], world);
+        out.push_back(bonePlaceOf(multiply(frame, mat4Of(world))));
+    }
+    return out;
+}
+
+// The rest pose, each bone's vertex transform, and the skinned meshes gathered in their bones'
+// spaces. A vertex is stored as scale x inverse bind x its position, so that the bone's matrix
+// without scale (rotation and position: all a BonePose holds) puts it back in the model.
+bool Converter::prepareSkin(ConvertedModel &out)
+{
+    (void)out;
+    const int bones = int(skin_->joints_count);
+    if (bones > SkeletonData::MAX_BONES)
+    {
+        error("the armature has " + std::to_string(bones) + " bones; the DS poses at most " +
+              std::to_string(SkeletonData::MAX_BONES) + " (one matrix stack slot each): remove or merge bones in Blender");
+        return false;
+    }
+    rest_ = placeBones();
+    vertexToBone_.clear();
+    for (int i = 0; i < bones; i++)
+    {
+        Mat4 m = identity4();
+        if (skin_->inverse_bind_matrices)
+        {
+            float ibm[16];
+            cgltf_accessor_read_float(skin_->inverse_bind_matrices, size_t(i), ibm, 16);
+            m = mat4Of(ibm);
+        }
+        for (int c = 0; c < 4; c++)
+            for (int r = 0; r < 3; r++)
+                m[c * 4 + r] *= rest_[i].scale;
+        vertexToBone_.push_back(m);
+    }
+    for (const cgltf_mesh *mesh : meshes_)
+        if (isSkinned(mesh))
+        {
+            std::vector<SurfaceBuild> &surfaces = skinnedBuilds_[mesh];
+            gather(*mesh, surfaces);
+            makeNormals(surfaces); // in the mesh's own space, where the triangles meet
+            toBoneSpace(surfaces);
+        }
+    if (multiBoneVertices_ > 0)
+        warning(std::to_string(multiBoneVertices_) + " vertices follow several bones; each keeps its heaviest (the "
+                "DS moves a vertex with one bone), so joints crease instead of bending smoothly");
+    return true;
+}
+
+void Converter::toBoneSpace(std::vector<SurfaceBuild> &surfaces) const
+{
+    for (SurfaceBuild &s : surfaces)
+        for (Corner &c : s.corners)
+        {
+            const Mat4 &m = vertexToBone_[c.bone];
+            c.position = transformPoint(m, c.position);
+            c.normal = normalised(transformDirection(m, c.normal));
+        }
+}
+
+namespace {
+
+// One channel's value at time t (glTF's step, linear or cubic spline), into out (3 or 4 numbers).
+void sampleChannel(const cgltf_animation_channel &channel, double t, float out[4])
+{
+    const cgltf_animation_sampler &s = *channel.sampler;
+    const int components = channel.target_path == cgltf_animation_path_type_rotation ? 4 : 3;
+    const bool cubic = s.interpolation == cgltf_interpolation_type_cubic_spline;
+    auto time = [&](size_t i) {
+        float v = 0;
+        cgltf_accessor_read_float(s.input, i, &v, 1);
+        return double(v);
+    };
+    auto read = [&](size_t key, int part, float *v) { // part: 0 in-tangent, 1 value, 2 out-tangent (cubic)
+        cgltf_accessor_read_float(s.output, cubic ? key * 3 + size_t(part) : key, v, size_t(components));
+    };
+    const size_t count = s.input->count;
+    size_t k = 0;
+    while (k + 1 < count && time(k + 1) <= t)
+        k++;
+    if (count == 1 || k + 1 >= count || t <= time(0) || s.interpolation == cgltf_interpolation_type_step)
+    {
+        read(t <= time(0) ? 0 : k, 1, out);
+        return;
+    }
+    const double t0 = time(k), t1 = time(k + 1), dt = t1 - t0;
+    const double u = dt > 0 ? (t - t0) / dt : 0;
+    float a[4] = {0, 0, 0, 0}, b[4] = {0, 0, 0, 0};
+    read(k, 1, a);
+    read(k + 1, 1, b);
+    if (cubic)
+    {
+        float outTangent[4] = {0, 0, 0, 0}, inTangent[4] = {0, 0, 0, 0};
+        read(k, 2, outTangent);
+        read(k + 1, 0, inTangent);
+        const double u2 = u * u, u3 = u2 * u;
+        const double h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+        for (int i = 0; i < components; i++)
+            out[i] = float(h00 * a[i] + h10 * dt * outTangent[i] + h01 * b[i] + h11 * dt * inTangent[i]);
+    }
+    else if (components == 4) // rotations: spherical, the shorter way
+    {
+        double dot = 0;
+        for (int i = 0; i < 4; i++)
+            dot += double(a[i]) * b[i];
+        const double sign = dot < 0 ? -1 : 1;
+        dot = std::abs(dot);
+        double wa = 1 - u, wb = u;
+        if (dot < 0.9995)
+        {
+            const double angle = std::acos(dot), sine = std::sin(angle);
+            wa = std::sin((1 - u) * angle) / sine;
+            wb = std::sin(u * angle) / sine;
+        }
+        for (int i = 0; i < 4; i++)
+            out[i] = float(wa * a[i] + wb * sign * b[i]);
+    }
+    else
+        for (int i = 0; i < components; i++)
+            out[i] = float(a[i] + (b[i] - a[i]) * u);
+    if (components == 4)
+    {
+        const double n = std::sqrt(double(out[0]) * out[0] + double(out[1]) * out[1] + double(out[2]) * out[2] +
+                                   double(out[3]) * out[3]);
+        for (int i = 0; i < 4 && n > 0; i++)
+            out[i] = float(out[i] / n);
+    }
+}
+
+} // namespace
+
+// Every animation that moves the bones, sampled at animationFps: frames[a][f] is animation a's
+// bones at sample f. The animations' entries (without poses: stored once the scale is known) go to out.
+void Converter::sampleAnimations(std::vector<std::vector<std::vector<BonePlace>>> &frames, ConvertedModel &out)
+{
+    struct SavedTransform
+    {
+        float translation[3], rotation[4], scale[3];
+        cgltf_bool hasTranslation, hasRotation, hasScale;
+    };
+    std::vector<SavedTransform> saved(sampled_->nodes_count);
+    for (size_t i = 0; i < sampled_->nodes_count; i++)
+    {
+        const cgltf_node &n = sampled_->nodes[i];
+        SavedTransform &s = saved[i];
+        std::memcpy(s.translation, n.translation, sizeof s.translation);
+        std::memcpy(s.rotation, n.rotation, sizeof s.rotation);
+        std::memcpy(s.scale, n.scale, sizeof s.scale);
+        s.hasTranslation = n.has_translation;
+        s.hasRotation = n.has_rotation;
+        s.hasScale = n.has_scale;
+    }
+    auto restore = [&] {
+        for (size_t i = 0; i < sampled_->nodes_count; i++)
+        {
+            cgltf_node &n = sampled_->nodes[i];
+            const SavedTransform &s = saved[i];
+            std::memcpy(n.translation, s.translation, sizeof s.translation);
+            std::memcpy(n.rotation, s.rotation, sizeof s.rotation);
+            std::memcpy(n.scale, s.scale, sizeof s.scale);
+            n.has_translation = s.hasTranslation;
+            n.has_rotation = s.hasRotation;
+            n.has_scale = s.hasScale;
+        }
+    };
+
+    std::set<std::string> taken;
+    const int fps = settings_.animationFps;
+    for (size_t ai = 0; ai < sampled_->animations_count; ai++)
+    {
+        const cgltf_animation &animation = sampled_->animations[ai];
+        std::vector<const cgltf_animation_channel *> channels;
+        double duration = 0;
+        for (size_t ci = 0; ci < animation.channels_count; ci++)
+        {
+            const cgltf_animation_channel &ch = animation.channels[ci];
+            if (!ch.target_node || !ch.sampler || !ch.sampler->input || !ch.sampler->input->count)
+                continue;
+            if (ch.target_path == cgltf_animation_path_type_weights)
+            {
+                warnOnce("shape key (morph target) animation isn't converted");
+                continue;
+            }
+            if (!affectsBones(ch.target_node))
+            {
+                warnOnce("animations of objects that aren't bones aren't converted ('" +
+                         std::string(ch.target_node->name ? ch.target_node->name : "") + "')");
+                continue;
+            }
+            channels.push_back(&ch);
+            float last = 0;
+            cgltf_accessor_read_float(ch.sampler->input, ch.sampler->input->count - 1, &last, 1);
+            duration = std::max(duration, double(last));
+        }
+        if (channels.empty())
+            continue;
+
+        ConvertedAnimation converted;
+        const std::string base = cleanName(animation.name, "animation_" + std::to_string(ai + 1));
+        converted.name = name_ + "/" + uniqueName(taken, base);
+        converted.skeleton = skeletonName_;
+        converted.boneCount = int(skin_->joints_count);
+        converted.fps = fps;
+        const auto &once = settings_.playOnce;
+        converted.loop = std::find(once.begin(), once.end(), base) == once.end() &&
+                         !(animation.name && std::find(once.begin(), once.end(), animation.name) != once.end());
+        const long samples = std::lround(duration * fps);
+        converted.frameCount = int(converted.loop ? std::max(1L, samples) : samples + 1);
+
+        std::vector<std::vector<BonePlace>> &sampled = frames.emplace_back();
+        for (int f = 0; f < converted.frameCount; f++)
+        {
+            const double t = std::min(double(f) / fps, duration);
+            restore();
+            for (const cgltf_animation_channel *ch : channels)
+            {
+                float v[4] = {0, 0, 0, 1};
+                sampleChannel(*ch, t, v);
+                cgltf_node &n = *ch->target_node;
+                if (ch->target_path == cgltf_animation_path_type_translation)
+                {
+                    std::memcpy(n.translation, v, sizeof n.translation);
+                    n.has_translation = 1;
+                }
+                else if (ch->target_path == cgltf_animation_path_type_rotation)
+                {
+                    std::memcpy(n.rotation, v, sizeof n.rotation);
+                    n.has_rotation = 1;
+                }
+                else if (ch->target_path == cgltf_animation_path_type_scale)
+                {
+                    std::memcpy(n.scale, v, sizeof n.scale);
+                    n.has_scale = 1;
+                }
+            }
+            sampled.push_back(placeBones());
+            for (size_t b = 0; b < rest_.size(); b++)
+                if (std::abs(sampled.back()[b].scale - rest_[b].scale) > 0.01 * rest_[b].scale)
+                    warnOnce("animation '" + base + "' scales bones: bone scale isn't animated on the DS (the rest "
+                             "pose's is kept)");
+        }
+        out.animations.push_back(std::move(converted));
+    }
+    restore();
+}
+
+void Converter::addSkeletonNodes(json &nodes, std::set<std::string> &siblings, bool animated)
+{
+    const std::string skeleton = uniqueName(siblings, "Skeleton3D");
+    nodes.push_back(json{{"name", skeleton}, {"type", "Skeleton3D"}, {"parent", "."},
+                         {"props", json{{"bones", skeletonName_}}}});
+    std::set<std::string> children;
+    for (const cgltf_node *node : skinnedNodes_)
+    {
+        if (!included(*node))
+            continue;
+        const bool hasMesh = meshPolygons_.count(node->mesh) && meshPolygons_[node->mesh] >= 0;
+        json entry = json{{"name", uniqueName(children, cleanName(node->name, "Mesh"))},
+                          {"type", hasMesh ? "MeshInstance3D" : "Node3D"}, {"parent", skeleton}};
+        if (hasMesh)
+            entry["props"] = json{{"mesh", meshNames_[node->mesh]}};
+        nodes.push_back(entry);
+    }
+    if (animated)
+        nodes.push_back(json{{"name", uniqueName(siblings, "AnimationPlayer")}, {"type", "AnimationPlayer"},
+                             {"parent", "."}, {"props", json{{"skeleton", "../" + skeleton}, {"library", name_}}}});
+}
+
 bool Converter::imageBytes(const cgltf_image &image, std::vector<uint8_t> &out)
 {
     if (image.buffer_view)
@@ -715,6 +1240,18 @@ void Converter::addNode(const cgltf_node &node, const std::string &parentPath, b
 {
     if (!included(node))
         return;
+    if (leftOut(node))
+    {
+        if (jointIndex_.count(&node))
+            for (size_t i = 0; i < node.children_count; i++)
+                if (!jointIndex_.count(node.children[i]) && included(*node.children[i]))
+                    warnOnce("objects parented to bones aren't converted yet ('" +
+                             std::string(node.children[i]->name ? node.children[i]->name : "") + "')");
+        for (size_t i = 0; i < node.children_count; i++) // an armature: its bones' children, as above
+            if (!jointIndex_.count(&node))
+                addNode(*node.children[i], parentPath, atRoot, nodes, siblings);
+        return;
+    }
     float local[16];
     cgltf_node_transform_local(&node, local);
     double m[16];
@@ -779,6 +1316,7 @@ bool Converter::run(const void *bytes, size_t size, ModelParts parts, ConvertedM
     }
     std::unique_ptr<cgltf_data, void (*)(cgltf_data *)> owned(data, cgltf_free);
     data_ = data;
+    sampled_ = data;
     if (parts != ModelParts::Names)
     {
         r = cgltf_load_buffers(&options, data, path_.c_str());
@@ -793,9 +1331,6 @@ bool Converter::run(const void *bytes, size_t size, ModelParts parts, ConvertedM
             return false;
         }
     }
-    if (data->animations_count)
-        warnOnce("animations aren't converted yet");
-
     const cgltf_scene *scene = data->scene ? data->scene : data->scenes_count ? &data->scenes[0] : nullptr;
     std::vector<const cgltf_node *> roots;
     if (scene)
@@ -808,6 +1343,23 @@ bool Converter::run(const void *bytes, size_t size, ModelParts parts, ConvertedM
     for (const cgltf_node *n : roots)
         collect(*n);
 
+    // The skin's skeleton, and whether any animation moves it (the scene needs both, even for names).
+    bool animated = false;
+    if (skin_)
+    {
+        const char *armature = skin_->name ? skin_->name
+                               : skin_->joints_count && skin_->joints[0]->parent ? skin_->joints[0]->parent->name
+                                                                               : nullptr;
+        skeletonName_ = name_ + "/" + cleanName(armature, "Skeleton");
+        for (size_t i = 0; i < skin_->joints_count; i++)
+            jointIndex_[skin_->joints[i]] = int(i);
+        for (size_t a = 0; a < data->animations_count; a++)
+            for (size_t c = 0; c < data->animations[a].channels_count; c++)
+                animated = animated || affectsBones(data->animations[a].channels[c].target_node);
+    }
+    else if (data->animations_count)
+        warnOnce("animations are converted only for a skinned mesh (an armature); object animation isn't");
+
     // Materials and textures named in first-use order, so names don't depend on the parts made.
     for (const cgltf_material *m : materials_)
         convertMaterial(*m, out);
@@ -817,6 +1369,71 @@ bool Converter::run(const void *bytes, size_t size, ModelParts parts, ConvertedM
         out.meshNames.push_back(meshNames_[mesh]);
 
     const size_t errorsBefore = errors_.size();
+    if (parts != ModelParts::Names && skin_)
+    {
+        if (!prepareSkin(out))
+            return false;
+        std::vector<std::vector<std::vector<BonePlace>>> frames;
+        sampleAnimations(frames, out);
+        // One scale for the skeleton and its meshes: every vertex (in its bone's space) and every
+        // bone position, in every frame, within 1.3.12 once divided by 2^shift.
+        double extent = 0;
+        for (const auto &[mesh, surfaces] : skinnedBuilds_)
+            for (const SurfaceBuild &s : surfaces)
+                for (const Corner &c : s.corners)
+                    for (double v : c.position)
+                        extent = std::max(extent, std::abs(v));
+        auto measure = [&](const std::vector<BonePlace> &bones) {
+            for (const BonePlace &b : bones)
+                for (double v : b.position)
+                    extent = std::max(extent, std::abs(v));
+        };
+        measure(rest_);
+        for (const auto &animation : frames)
+            for (const auto &bones : animation)
+                measure(bones);
+        while (extent / double(1 << skeletonShift_) > VERTEX_LIMIT)
+            skeletonShift_++;
+
+        ConvertedSkeleton skeleton;
+        skeleton.name = skeletonName_;
+        skeleton.scaleShift = skeletonShift_;
+        for (size_t i = 0; i < skin_->joints_count; i++)
+        {
+            const cgltf_node *joint = skin_->joints[i];
+            skeleton.boneNames.push_back(joint->name ? joint->name : "Bone" + std::to_string(i));
+            const cgltf_node *p = joint->parent;
+            while (p && !jointIndex_.count(p))
+                p = p->parent;
+            skeleton.parents.push_back(p ? jointIndex_[p] : -1);
+            skeleton.rest.push_back(storedPose(rest_[i], skeletonShift_));
+        }
+        out.skeletons.push_back(std::move(skeleton));
+        for (size_t a = 0; a < frames.size(); a++)
+        {
+            ConvertedAnimation &animation = out.animations[a];
+            for (size_t f = 0; f < frames[a].size(); f++)
+                for (size_t b = 0; b < frames[a][f].size(); b++)
+                {
+                    BonePlace place = frames[a][f][b];
+                    if (f > 0) // each rotation on the same side as the sample before (q and -q are one turn)
+                    {
+                        const double *before = frames[a][f - 1][b].rotation;
+                        double dot = 0;
+                        for (int i = 0; i < 4; i++)
+                            dot += before[i] * place.rotation[i];
+                        if (dot < 0)
+                            for (double &q : frames[a][f][b].rotation)
+                                q = -q;
+                        place = frames[a][f][b];
+                    }
+                    animation.poses.push_back(storedPose(place, skeletonShift_));
+                }
+            out.report.animationBytes += int(animation.poses.size() * sizeof(BonePose));
+        }
+        out.report.bones = int(skin_->joints_count);
+        out.report.animations = int(out.animations.size());
+    }
     if (parts != ModelParts::Names)
     {
         for (const cgltf_mesh *mesh : meshes_)
@@ -861,6 +1478,8 @@ bool Converter::run(const void *bytes, size_t size, ModelParts parts, ConvertedM
     std::set<std::string> siblings;
     for (const cgltf_node *n : roots)
         addNode(*n, ".", true, nodes, siblings);
+    if (skin_)
+        addSkeletonNodes(nodes, siblings, animated);
     std::function<void(const cgltf_node &)> count = [&](const cgltf_node &n) {
         if (!included(n))
             return;
@@ -1110,8 +1729,28 @@ bool parseModelImportSettings(const std::string &text, const std::string &path, 
             else
                 out.vertexColors = v.get<bool>();
         }
+        else if (key == "animationFps")
+        {
+            if (!v.is_number_integer() || v.get<int>() < 1 || v.get<int>() > 60)
+                error("'animationFps': a whole number 1..60");
+            else
+                out.animationFps = v.get<int>();
+        }
+        else if (key == "playOnce")
+        {
+            out.playOnce.clear();
+            if (!v.is_array())
+                error("'playOnce': a list of animation names");
+            else
+                for (const auto &n : v)
+                    if (n.is_string())
+                        out.playOnce.push_back(n.get<std::string>());
+                    else
+                        error("'playOnce': a list of animation names");
+        }
         else
-            error("unknown key '" + key + "' (scale, upAxis, normals, exclude, maxTextureSize, vertexColors)");
+            error("unknown key '" + key + "' (scale, upAxis, normals, exclude, maxTextureSize, vertexColors, "
+                  "animationFps, playOnce)");
     }
     return errors.size() == before;
 }
@@ -1192,7 +1831,8 @@ std::string modelsToCpp(const std::vector<ConvertedModel> &models)
          "models.\n\n";
     if (!textures.empty())
         o << artToCpp(textures) << "\n";
-    o << "#include \"duality/render/mesh.h\"\n\n#include <cstdint>\n\nnamespace {\n";
+    o << "#include \"duality/render/animation_data.h\"\n#include \"duality/render/mesh.h\"\n"
+         "#include \"duality/render/skeleton_data.h\"\n\n#include <cstdint>\n\nnamespace {\n";
     int index = 0;
     for (const ConvertedModel &model : models)
         for (const ConvertedMesh &mesh : model.meshes)
@@ -1224,8 +1864,66 @@ std::string modelsToCpp(const std::vector<ConvertedModel> &models)
               << mesh.vertices() << ", " << mesh.scaleShift << ",\n    AABB{{" << raw(mesh.boundsMin[0]) << ", "
               << raw(mesh.boundsMin[1]) << ", " << raw(mesh.boundsMin[2]) << "}, {"
               << raw(mesh.boundsMax[0] - mesh.boundsMin[0]) << ", " << raw(mesh.boundsMax[1] - mesh.boundsMin[1])
-              << ", " << raw(mesh.boundsMax[2] - mesh.boundsMin[2]) << "}}};\n";
+              << ", " << raw(mesh.boundsMax[2] - mesh.boundsMin[2]) << "}}, " << mesh.boneCount << "};\n";
             o << "MeshEntry dlModelEntry" << id << "(dlModelMesh" << id << ");\n";
+        }
+
+    // Skeletons and animations (3D-14).
+    auto quoted = [](const std::string &s) {
+        std::string q = "\"";
+        for (char c : s)
+        {
+            if (c == '"' || c == '\\')
+                q += '\\';
+            q += c;
+        }
+        return q + "\"";
+    };
+    auto poses = [&](const std::vector<BonePose> &list) {
+        std::string text;
+        for (size_t i = 0; i < list.size(); i++)
+        {
+            const BonePose &p = list[i];
+            text += (i % 2 == 0 ? "\n    " : " ");
+            text += "{{" + std::to_string(p.position[0]) + ", " + std::to_string(p.position[1]) + ", " +
+                    std::to_string(p.position[2]) + "}, {" + std::to_string(p.rotation[0]) + ", " +
+                    std::to_string(p.rotation[1]) + ", " + std::to_string(p.rotation[2]) + ", " +
+                    std::to_string(p.rotation[3]) + "}},";
+        }
+        return text;
+    };
+    index = 0;
+    for (const ConvertedModel &model : models)
+        for (const ConvertedSkeleton &s : model.skeletons)
+        {
+            const std::string id = std::to_string(index++);
+            const int bones = int(s.boneNames.size());
+            o << "\n// skeleton \"" << s.name << "\": " << bones << " bones, scaleShift " << s.scaleShift << "\n";
+            o << "const char *const dlSkeletonBoneNames" << id << "[] = {";
+            for (int i = 0; i < bones; i++)
+                o << (i % 6 == 0 ? "\n    " : " ") << quoted(s.boneNames[i]) << ",";
+            o << "\n};\nconst int8_t dlSkeletonParents" << id << "[] = {";
+            for (int i = 0; i < bones; i++)
+                o << (i ? ", " : "") << s.parents[i];
+            o << "};\nconst BonePose dlSkeletonRest" << id << "[] = {" << poses(s.rest) << "\n};\n";
+            o << "const SkeletonData dlSkeleton" << id << "{" << quoted(s.name) << ", "
+              << hex32(core::hashName(s.name.c_str())) << ", " << bones << ", dlSkeletonBoneNames" << id
+              << ", dlSkeletonParents" << id << ", dlSkeletonRest" << id << ", " << s.scaleShift << "};\n";
+            o << "SkeletonEntry dlSkeletonEntry" << id << "(dlSkeleton" << id << ");\n";
+        }
+    index = 0;
+    for (const ConvertedModel &model : models)
+        for (const ConvertedAnimation &a : model.animations)
+        {
+            const std::string id = std::to_string(index++);
+            o << "\n// animation \"" << a.name << "\": " << a.frameCount << " samples at " << a.fps << " a second, "
+              << (a.loop ? "looping" : "played once") << ", " << a.poses.size() * sizeof(BonePose) << " bytes\n";
+            o << "const BonePose dlAnimationPoses" << id << "[] = {" << poses(a.poses) << "\n};\n";
+            o << "const AnimationData dlAnimation" << id << "{" << quoted(a.name) << ", "
+              << hex32(core::hashName(a.name.c_str())) << ", " << hex32(core::hashName(a.skeleton.c_str())) << ", "
+              << a.boneCount << ", " << a.frameCount << ", " << a.fps << ", " << (a.loop ? "true" : "false")
+              << ", dlAnimationPoses" << id << "};\n";
+            o << "AnimationEntry dlAnimationEntry" << id << "(dlAnimation" << id << ");\n";
         }
     o << "\n} // namespace\n";
     return o.str();
@@ -1240,7 +1938,14 @@ std::string modelReportLine(const ConvertedModel &model)
                   "textures %.1f KB + %d B palettes",
                   model.source.c_str(), r.polygons, r.vertices, r.commandBytes / 1024.0, r.textureBytes / 1024.0,
                   r.paletteBytes);
-    return text;
+    std::string line = text;
+    if (r.bones > 0)
+    {
+        std::snprintf(text, sizeof text, "; %d bones, %d animation%s (%.1f KB)", r.bones, r.animations,
+                      r.animations == 1 ? "" : "s", r.animationBytes / 1024.0);
+        line += text;
+    }
+    return line;
 }
 
 std::vector<ConvertedMaterial> mergeMaterials(const std::vector<ConvertedMaterial> &files,

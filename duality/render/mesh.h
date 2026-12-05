@@ -14,7 +14,7 @@
 //
 // What a surface carries: primitives, normals, texture coordinates (Godot's 0..1, stored x 4096,
 // scaled by the texture matrix: renderer_3d.h), vertex colours (converted models that have
-// them) and vertices.
+// them) and vertices; a skinned mesh's also matrix restores (bone_pose.h).
 
 #pragma once
 
@@ -41,6 +41,10 @@ struct Mesh
     int polygons, vertices; // every surface's together
     int scaleShift;         // stored vertices are the model's divided by 2^scaleShift
     AABB bounds;            // the model's box, in its own units (after scaling back)
+    // Skinned (3D-14): the bones of the skeleton it was converted for (skeleton_data.h), 0 for a
+    // rigid mesh. A skinned mesh's vertices are in their bones' spaces and its commands restore
+    // the bones' matrix stack slots: it's drawn only under a Skeleton3D with that many bones.
+    int boneCount = 0;
 
     // A mesh by name: the built-in primitives (BoxMesh, PlaneMesh, SphereMesh, CylinderMesh), then
     // the registered ones (MeshEntry: converted models). nullptr if there's none.
