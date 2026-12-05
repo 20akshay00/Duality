@@ -17,6 +17,7 @@ inline constexpr const char *TEXTURE = "DL_TEXTURE"; // art/
 inline constexpr const char *SCENE = "DL_SCENE";     // scenes/, and a map's scene
 inline constexpr const char *SOUND = "DL_SOUND";     // sounds/
 inline constexpr const char *FONT = "DL_FONT";       // fonts/
+inline constexpr const char *MODEL = "DL_MODEL";     // models/: the model's scene (3D: the 3D view takes it)
 
 // Starts the drag of `name` as `type` from the last item (call after it); shows `label`.
 inline void source(const char *type, const std::string &name, const std::string &label)

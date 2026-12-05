@@ -8,12 +8,15 @@
 //   backgrounds  distinct tiles of the 1024 per screen, their VRAM
 //   effects      length, the rate it's converted to, its size in the ROM
 //   music        a tracker module, its size
+//   models       one draw's polygons and vertices of the DS's 2048 / 6144 a frame, meshes and
+//                surfaces, the commands' size in the ROM, texture memory and palettes
 //
 // Plain C++ (no SDL, no ImGui), tested in tests/editor/project/.
 
 #pragma once
 
 #include "duality/tools/art_converter.h"
+#include "duality/tools/model_converter.h"
 #include "duality/tools/sound_converter.h"
 
 #include <cstdint>
@@ -43,3 +46,5 @@ AssetReport effectReport(const Pcm &source, const Pcm &converted);
 AssetReport streamReport(double seconds, int sourceRate, int rate, int channels);
 // A tracker module: its file's size.
 AssetReport musicReport(uint64_t fileBytes);
+// A glTF model, converted with its meshes and textures (model_converter.h).
+AssetReport modelReport(const ConvertedModel &model);

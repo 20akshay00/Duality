@@ -8,7 +8,7 @@ folder when it starts (`editor/app/editor_icons`); a new file needs no code chan
 |---|---|---|
 | `nodes/` | One per node type, named after it: `Sprite2D.png`. A type without a file uses its nearest base's; a game type its engine base's. `Instance.png` marks an instanced scene. | Drawn as they are: the family's colour, plus the ink at 55 % (`#ebe8f1`, alpha 140) for the second tone. |
 | `ui/` | Buttons and marks: `script.png`, `eye.png` ... | Masks: white is drawn in the caller's colour (muted, cyan on hover, faint when disabled), 50 % grey as a darker shade of it. |
-| `files/` | The FileSystem panel's kinds of file: `folder.png`, `folder_open.png`, `scene.png`, `script.png`, `art.png`, `map.png`, `tileset.png`, `sound.png`, `music.png`, `font.png`, `project.png`, `input.png`, `text.png`, `file.png` (anything else). | Drawn as they are, in the colour of what the file makes: art cyan (2D), maps green, sounds lavender, fonts and scripts yellow, scenes pink, the rest grey or ink. |
+| `files/` | The FileSystem panel's kinds of file: `folder.png`, `folder_open.png`, `scene.png`, `script.png`, `art.png`, `map.png`, `tileset.png`, `model.png` (a copy of `nodes/MeshInstance3D.png`), `sound.png`, `music.png`, `font.png`, `project.png`, `input.png`, `text.png`, `file.png` (anything else). | Drawn as they are, in the colour of what the file makes: art cyan (2D), maps green, models coral (3D), sounds lavender, fonts and scripts yellow, scenes pink, the rest grey or ink. |
 
 The families (docs/editor-identity.html, section 3), dark theme:
 

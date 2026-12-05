@@ -118,3 +118,25 @@ TEST(asset_report_of_a_3d_texture)
     CHECK(fact(reduced, "3D palette").find("reduced from 900 colours") != std::string::npos);
     CHECK(warns(reduced, "were reduced"));
 }
+
+TEST(asset_report_of_a_model)
+{
+    ConvertedModel model;
+    model.name = "props";
+    model.report.polygons = 1100;
+    model.report.vertices = 2100;
+    model.report.commandBytes = 20480;
+    model.report.textureBytes = 8192;
+    model.report.paletteBytes = 64;
+    model.meshes.resize(2);
+    model.meshes[0].surfaces.resize(2);
+    model.meshes[1].surfaces.resize(1);
+    model.textureNames = {"props/Planks"};
+    model.materials.resize(3);
+    const AssetReport r = modelReport(model);
+    CHECK(fact(r, "Polygons") == "1100 in one draw of its scene, 53.7 % of the DS's 2048 a frame");
+    CHECK(fact(r, "Vertices") == "2100, 34.2 % of the 6144 a frame");
+    CHECK(fact(r, "Meshes") == "2 meshes, 3 surfaces (a surface per material)");
+    CHECK(fact(r, "Textures") == "1, 8 KB of texture memory (6.2 % of a 128 KB slot) and 64 B of palettes while it is shown");
+    CHECK(r.warnings.size() == 1); // over half a frame's polygons
+}

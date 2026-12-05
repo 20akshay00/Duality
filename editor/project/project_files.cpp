@@ -103,6 +103,8 @@ ProjectFileKind projectFileKind(const std::string &path)
         return ProjectFileKind::Map;
     if (ext == ".tsj")
         return ProjectFileKind::TileSet;
+    if (ext == ".glb" || ext == ".gltf")
+        return ProjectFileKind::Model;
     if (ext == ".wav" || ext == ".ogg" || ext == ".mp3")
         return ProjectFileKind::Sound;
     if (ext == ".xm" || ext == ".it" || ext == ".s3m" || ext == ".mod")
@@ -119,6 +121,12 @@ std::string projectAssetName(const std::string &path, ProjectFileKind kind)
     {
     case ProjectFileKind::Art: return under(path, "art/", ext);
     case ProjectFileKind::Map: return under(path, "maps/", ext);
+    case ProjectFileKind::Model:
+    {
+        // models/NAME.glb names the model's scene; one in a subfolder gives meshes but no scene.
+        const std::string name = under(path, "models/", ext);
+        return name.find('/') == std::string::npos ? name : "";
+    }
     case ProjectFileKind::Sound:
         return under(path, "sounds/", endsWith(lower(path), ".sfx.json") ? ".sfx.json" : ext);
     case ProjectFileKind::Music: return under(path, "sounds/", ext);

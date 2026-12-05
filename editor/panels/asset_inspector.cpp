@@ -4,6 +4,7 @@
 #include "editor/app/editor_icons.h"
 #include "editor/app/pixel_sampling.h"
 #include "editor/canvas/canvas_textures.h"
+#include "editor/canvas/model_preview.h"
 #include "editor/project/project_assets.h"
 #include "duality/platform/pc/monitor/monitor_style.h"
 #include "duality/render/font.h"
@@ -49,6 +50,7 @@ const char *kindName(ProjectFileKind kind)
     case ProjectFileKind::Art: return "Art";
     case ProjectFileKind::Map: return "Map (Tiled)";
     case ProjectFileKind::TileSet: return "Tile set (Tiled)";
+    case ProjectFileKind::Model: return "Model (glTF)";
     case ProjectFileKind::Sound: return "Sound effect";
     case ProjectFileKind::Music: return "Music";
     case ProjectFileKind::Font: return "Font";
@@ -87,6 +89,7 @@ std::optional<FileSystemAction> AssetInspector::draw(const ProjectFileEntry &fil
     case ProjectFileKind::Art: icon = "art"; break;
     case ProjectFileKind::Map: icon = "map"; break;
     case ProjectFileKind::TileSet: icon = "tileset"; break;
+    case ProjectFileKind::Model: icon = "model"; break;
     case ProjectFileKind::Sound: icon = "sound"; break;
     case ProjectFileKind::Music: icon = "music"; break;
     case ProjectFileKind::Font: icon = "font"; break;
@@ -134,6 +137,7 @@ std::optional<FileSystemAction> AssetInspector::draw(const ProjectFileEntry &fil
     case ProjectFileKind::Art: drawArt(file, assets, textures); break;
     case ProjectFileKind::Map: drawMap(file, assets, textures); break;
     case ProjectFileKind::Font: drawFont(file, textures); break;
+    case ProjectFileKind::Model: drawModel(file, absolutePath, textures); break;
     case ProjectFileKind::Sound:
         if (isChipSoundFile(file.path))
             chipSound_.draw(absolutePath, audio);
@@ -348,6 +352,44 @@ void AssetInspector::drawEffect(const std::string &absolutePath, AssetAudio &aud
     if (!playError_.empty())
         ImGui::TextColored(colour(monitor_style::ERR), "Can't play: %s", playError_.c_str());
     drawReport(e.report, {});
+}
+
+void AssetInspector::drawModel(const ProjectFileEntry &file, const std::string &absolutePath, CanvasTextures &textures)
+{
+    if (file.path.rfind("models/", 0) != 0)
+    {
+        ImGui::TextColored(colour(monitor_style::WARN), "Outside models/: the build doesn't read it.");
+        return;
+    }
+    if (file.assetName.empty())
+        ImGui::TextColored(colour(monitor_style::FAINT), "In a subfolder of models/: its meshes are \"%s/MESH\"; "
+                                                         "only a model directly in models/ is a scene.",
+                           file.path.substr(7, file.path.rfind('.') - 7).c_str());
+    else if (modelPreview_)
+    {
+        modelPreview_->draw(file.assetName, textures, ImGui::GetContentRegionAvail().x);
+        ImGui::TextColored(colour(monitor_style::FAINT), "Drag it into the 3D view to place it.");
+    }
+    // The cost, as the build converts it: again when the file changes.
+    namespace fs = std::filesystem;
+    const fs::path path(std::u8string(absolutePath.begin(), absolutePath.end()));
+    std::error_code ec;
+    const fs::file_time_type written = fs::last_write_time(path, ec);
+    auto it = models_.find(absolutePath);
+    if (it == models_.end() || it->second.written != written)
+    {
+        ModelFacts facts;
+        facts.written = written;
+        const size_t cut = absolutePath.size() - file.path.size();
+        const std::string root = absolutePath.substr(0, cut) + "models";
+        ConvertedModel model;
+        std::vector<std::string> warnings;
+        if (convertModelFile(root, absolutePath, ModelParts::All, model, facts.messages, warnings))
+            facts.report = modelReport(model);
+        facts.messages.insert(facts.messages.end(), warnings.begin(), warnings.end());
+        it = models_.insert_or_assign(absolutePath, std::move(facts)).first;
+    }
+    drawReport(it->second.report, it->second.messages);
 }
 
 void AssetInspector::drawReport(const AssetReport &report, const std::vector<std::string> &messages)

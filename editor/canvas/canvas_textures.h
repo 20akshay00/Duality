@@ -30,9 +30,10 @@ public:
     SDL_Texture *text(const Font &font, const char *text, uint16_t ink, uint16_t edge, int &width, int &height);
     // A streaming texture of WIDTH x HEIGHT updated from `pixels` (the screens view).
     SDL_Texture *screen(int index, const uint32_t *pixels, int width, int height);
-    // The 3D view's picture (view_3d_renderer.h), see-through where nothing was drawn; remade when its
-    // size changes. `update`: copy `pixels` in (they changed).
-    SDL_Texture *view3D(const uint32_t *pixels, int width, int height, bool update);
+    // A 3D picture (view_3d_renderer.h), see-through where nothing was drawn; remade when its size
+    // changes. `update`: copy `pixels` in (they changed). Slots: VIEW_3D_CANVAS, VIEW_3D_MODEL_PREVIEW.
+    static constexpr int VIEW_3D_CANVAS = 0, VIEW_3D_MODEL_PREVIEW = 1;
+    SDL_Texture *view3D(int slot, const uint32_t *pixels, int width, int height, bool update);
 
     void endFrame(); // drops what hasn't been used for a while
     void clear();
@@ -50,7 +51,11 @@ private:
     SDL_Renderer *renderer_;
     std::map<std::string, Entry> entries_;
     SDL_Texture *screens_[2] = {};
-    SDL_Texture *view3D_ = nullptr;
-    int view3DWidth_ = 0, view3DHeight_ = 0;
+    struct View3DTexture
+    {
+        SDL_Texture *texture = nullptr;
+        int width = 0, height = 0;
+    };
+    View3DTexture views3D_[2];
     uint64_t frame_ = 0;
 };

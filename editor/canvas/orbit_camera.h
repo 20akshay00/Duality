@@ -90,4 +90,9 @@ public:
     void reset() { *this = OrbitCamera{}; }
     // Distance in front of the eye along the view direction (negative: behind it).
     float depthOf(Vec3f world) const;
+    // The ray through view pixel (x, y) of a `width` x `height` view: it starts at `from` (the eye,
+    // or on the eye's plane when orthogonal) and goes along the unit `direction`.
+    void ray(float x, float y, float width, float height, Vec3f &from, Vec3f &direction) const;
+    // How many metres a pixel spans at `world`'s distance in a view `height` pixels high.
+    float metresPerPixel(Vec3f world, float height) const;
 };

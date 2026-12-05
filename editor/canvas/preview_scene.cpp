@@ -91,7 +91,11 @@ void PreviewScene::rebuild(const std::string &sceneName, const std::string &scen
     }
     try
     {
-        screen::reset();
+        // A scene loaded beside another (on the engine asked for) resets only its own engine's effects.
+        if (engine)
+            screen::reset(wanted);
+        else
+            screen::reset();
         tree_->loadScene(data_);
         update();
     }

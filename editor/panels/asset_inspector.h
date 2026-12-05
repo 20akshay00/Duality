@@ -3,7 +3,8 @@
 //
 //   - a preview: art at whole-pixel zoom, its animation playing (a choice of animation);
 //     a map's layers; a font's sample text; a Play button for a sound effect (as the DS
-//     plays it, asset_audio.h); a chip sound's editor (chip_sound_panel.h);
+//     plays it, asset_audio.h); a chip sound's editor (chip_sound_panel.h); a model turning
+//     (model_preview.h);
 //   - what it costs the DS (asset_report.h): sizes, colours, VRAM, ROM, with warnings;
 //   - what the converter said about it (errors in red);
 //   - buttons to open it: a scene here, source in the code editor, anything in its program.
@@ -18,12 +19,15 @@
 #include "editor/project/project_files.h"
 #include "editor/panels/file_system_panel.h"
 
+#include <filesystem>
 #include <map>
 #include <optional>
 #include <string>
+#include <vector>
 
 class AssetAudio;
 class CanvasTextures;
+class ModelPreview;
 class ProjectAssets;
 
 class AssetInspector
@@ -32,8 +36,21 @@ public:
     // `file`: the selected file; `absolutePath`: where it is on disk.
     std::optional<FileSystemAction> draw(const ProjectFileEntry &file, const std::string &absolutePath,
                                          const ProjectAssets &assets, CanvasTextures &textures, AssetAudio &audio);
+    // Where a model is drawn turning (the app's; none: no preview).
+    void setModelPreview(ModelPreview *preview) { modelPreview_ = preview; }
 
 private:
+    // A model: turning, then its cost (converted once per change of the file).
+    void drawModel(const ProjectFileEntry &file, const std::string &absolutePath, CanvasTextures &textures);
+    struct ModelFacts
+    {
+        std::filesystem::file_time_type written;
+        AssetReport report;
+        std::vector<std::string> messages;
+    };
+    std::map<std::string, ModelFacts> models_;
+    ModelPreview *modelPreview_ = nullptr;
+
     void drawArt(const ProjectFileEntry &file, const ProjectAssets &assets, CanvasTextures &textures);
     void drawMap(const ProjectFileEntry &file, const ProjectAssets &assets, CanvasTextures &textures);
     void drawFont(const ProjectFileEntry &file, CanvasTextures &textures);

@@ -28,6 +28,7 @@ enum class ProjectFileKind
     Art,
     Map,
     TileSet,
+    Model, // a glTF model (.glb, .gltf): directly in models/, also a scene
     Sound,
     Music,
     Font,

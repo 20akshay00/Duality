@@ -106,6 +106,33 @@ renderer_3d::ViewPoint OrbitCamera::viewPoint(int width, int height) const
 
 float OrbitCamera::depthOf(Vec3f world) const { return -dot(world - eye(), axes().back); }
 
+void OrbitCamera::ray(float x, float y, float width, float height, Vec3f &from, Vec3f &direction) const
+{
+    const OrbitAxes a = axes();
+    // project()'s formula backwards: the pixel's offsets from the centre, as fractions of the half view.
+    const float nx = 2 * x / std::max(width, 1.0f) - 1, ny = 1 - 2 * y / std::max(height, 1.0f);
+    const float aspect = width / std::max(height, 1.0f);
+    if (orthogonal)
+    {
+        const float halfHeight = viewHeightAtPivot() / 2;
+        from = eye() + a.right * (nx * halfHeight * aspect) + a.up * (ny * halfHeight);
+        direction = a.back * -1.0f;
+        return;
+    }
+    const float t = halfFovTangent();
+    const Vec3f d = a.back * -1.0f + a.right * (nx * t * aspect) + a.up * (ny * t);
+    from = eye();
+    direction = d * (1.0f / std::sqrt(dot(d, d)));
+}
+
+float OrbitCamera::metresPerPixel(Vec3f world, float height) const
+{
+    const float h = std::max(height, 1.0f);
+    if (orthogonal)
+        return viewHeightAtPivot() / h;
+    return 2 * std::max(depthOf(world), zNear()) * halfFovTangent() / h;
+}
+
 bool OrbitCamera::project(Vec3f world, float width, float height, float &x, float &y) const
 {
     const OrbitAxes a = axes();

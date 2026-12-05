@@ -140,6 +140,22 @@ bool EditorApp::init()
         engineFolder_.pop_back();
     preview_ = std::make_unique<PreviewScene>();
     alongside_ = std::make_unique<PreviewScene>();
+    // A model selected in the FileSystem panel: its scene on the sub engine, beside the canvas's.
+    modelPreview_ = std::make_unique<ModelPreview>(
+        [this](PreviewScene &scene, const std::string &name, std::vector<std::string> &problems) {
+            const std::optional<std::string> text = sceneText(name);
+            if (!text)
+            {
+                problems.push_back("no scene \"" + name + "\" (the model didn't convert)");
+                return;
+            }
+            auto sources = [this](const std::string &n) { return sceneText(n); };
+            std::vector<std::string> names = project_.sceneNames();
+            for (const std::string &m : assets_.convertedSceneNames())
+                names.push_back(m);
+            scene.rebuild(name, *text, assets_, names, sources, problems, Engine::Sub);
+        });
+    assetInspector_.setModelPreview(modelPreview_.get());
     canvasTextures_ = std::make_unique<CanvasTextures>(renderer_);
 
     std::vector<std::string> messages;
@@ -198,6 +214,8 @@ void EditorApp::shutdown()
     settings_.save();
     // The preview's nodes use the assets' textures and maps: they go first.
     preview_.reset();
+    alongside_.reset();
+    modelPreview_.reset();
     assets_.clear();
     canvasTextures_.reset();
     ImGui_ImplSDLRenderer3_Shutdown();
@@ -242,6 +260,8 @@ void EditorApp::loadAssets()
     if (canvas_.dragging())
         canvas_.cancelDrag(*preview_);
     preview_->unload(); // its nodes use the old assets
+    alongside_->unload();
+    modelPreview_->unload();
     previewDoc_ = nullptr;
     canvasTextures_->clear();
     std::vector<std::string> messages;
@@ -257,6 +277,8 @@ void EditorApp::reloadTypes()
     if (canvas_.dragging())
         canvas_.cancelDrag(*preview_);
     preview_->unload(); // game types convert to their engine bases by the table being replaced
+    alongside_->unload();
+    modelPreview_->unload();
     previewDoc_ = nullptr;
     std::vector<std::string> messages;
     assets_.loadTypes(project_.folder(), engineFolder_, messages);
@@ -1300,6 +1322,7 @@ void EditorApp::frame()
     }
     syncPreview();
     drawSceneTabs(central ? central->ID : dockspace);
+    modelPreview_->endFrame(); // its scene goes when the Inspector stops showing it
     canvasTextures_->endFrame();
     if (!open.empty())
         openScene(open);

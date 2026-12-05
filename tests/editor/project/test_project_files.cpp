@@ -38,6 +38,10 @@ TEST(project_files_know_kinds_and_asset_names)
     CHECK(projectFileKind("maps/level1.tmj") == ProjectFileKind::Map);
     CHECK(projectAssetName("maps/level1.tmj", ProjectFileKind::Map) == "level1");
     CHECK(projectFileKind("maps/tiles.tsj") == ProjectFileKind::TileSet);
+    CHECK(projectFileKind("models/props.glb") == ProjectFileKind::Model);
+    CHECK(projectAssetName("models/props.glb", ProjectFileKind::Model) == "props");
+    CHECK(projectFileKind("models/trees/Oak.GLTF") == ProjectFileKind::Model);
+    CHECK(projectAssetName("models/trees/oak.gltf", ProjectFileKind::Model).empty()); // meshes, no scene
     CHECK(projectFileKind("sounds/fruit/catch.wav") == ProjectFileKind::Sound);
     CHECK(projectAssetName("sounds/fruit/catch.wav", ProjectFileKind::Sound) == "fruit/catch");
     CHECK(projectFileKind("sounds/theme.xm") == ProjectFileKind::Music);

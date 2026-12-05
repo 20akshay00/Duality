@@ -108,6 +108,25 @@ TEST(an_imported_map_brings_its_tile_sets_and_images)
     CHECK(mentions(r.notes, "../shared/props.png, outside its folder"));
 }
 
+TEST(an_imported_model_goes_to_models_and_brings_its_buffers_and_images)
+{
+    const ImportFolders f("dl_import_model");
+    CHECK(importFolder(ProjectFileKind::Model, "") == "models");
+    CHECK(importFolder(ProjectFileKind::Model, "models/props") == "models/props");
+    CHECK(importFileName("2 Trees.glb") == "_2_trees.glb"); // a model names a scene
+    write(f.outside / "Ship.gltf", R"({"buffers": [{"uri": "Ship.bin"}, {"uri": "data:application/octet-stream;base64,AAAA"}],
+                                        "images": [{"uri": "tex/hull%20paint.png"}]})");
+    write(f.outside / "Ship.bin", "bin");
+    write(f.outside / "tex/hull paint.png", "paint");
+    write(f.outside / "Crate.glb", "glb");
+    FileImportResult r = importFiles(f.project.generic_string(), {f.out("Ship.gltf"), f.out("Crate.glb")}, "");
+    CHECK(r.errors.empty() && r.copied.size() == 2);
+    CHECK(fs::exists(f.project / "models/ship.gltf"));
+    CHECK(read(f.project / "models/Ship.bin") == "bin");         // under the name the .gltf says
+    CHECK(read(f.project / "models/tex/hull paint.png") == "paint");
+    CHECK(read(f.project / "models/crate.glb") == "glb");
+}
+
 TEST(an_imported_folder_keeps_its_name_and_sorts_by_kind)
 {
     const ImportFolders f("dl_import_folder");

@@ -536,8 +536,11 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     - Materials (`materials/*.material.json`) are picked by name in the inspector but edited only
       as files (no material inspector yet). A mesh's `layers` is a plain number (no layer names,
       unlike collision layers).
-    - The 3D view (3D-12, docs/3d.html 5k) only views and selects: no move / rotate / scale handles,
-      snapping or drag-and-drop of models yet (3D-13). It draws on the CPU at the canvas's size,
+    - The 3D view's handles (3D-13, docs/3d.html 5l) move only the main selected node (2D moves the
+      others along; 3D doesn't yet), and arrow keys don't nudge 3D nodes. A scene (not a model)
+      dropped into the 3D view gets a 3D position even if its root is 2D (the converter then
+      reports it: undo). A camera's or light's own settings (fov, size) have no handles: use the
+      inspector. The 3D view draws on the CPU at the canvas's size,
       redrawn only when something changes; a very large canvas over a heavy scene may still lag
       while orbiting. 2D nodes don't show in it (use World or Screens), and a raw-commands scene
       (`tree()->geometry()` in `ready()`) shows nothing there, as no game code runs in the editor.
@@ -2628,6 +2631,21 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   10 ms at 1577 x 865): `RenderingEngine::setThreads` draws in bands of rows, one per core, identical to one thread
   (tested); editor.mk builds the PC 3D engines and the view renderer at -O2 without UBSan (the tests keep UBSan); grid
   lines are clipped to the picture and depth-tested in the buffer's own units.
+- **Built (3D-13, 2026-12-05): editing in 3D** (docs/3d.html, section 5l). The owner chose: Godot-like handles per
+  tool (W arrows + plane squares, E rings + a view ring, R axis boxes + a centre box; T world / local axes), Godot's
+  snapping steps (1 m, 15 degrees, 10 %; the Snap toggle shared with 2D, Ctrl inverts, steps editable), a dropped
+  model landing on the surface under the cursor (else the ground, else 5 m ahead), and a turning model preview in
+  the Inspector. Editor only: `TransformGizmo3D` (plain C++, floats, tested: handle shapes in view pixels, picking,
+  the drag by the ray's nearest point / plane hit / screen angle / distance ratio, snapping what the drag adds, the
+  parent's inverse, YXZ Euler angles back from a matrix, the file's rounding), `OrbitCamera::ray` and
+  `metresPerPixel`; `Viewport3D` changes the preview's live node while dragging and hands back one
+  `SetPropertiesCommand` at the end (Esc restores), `dropPoint` from the view renderer's depth; `CanvasPanel` maps the
+  tools, T, the 3D toolbar (Local, Snap, steps) and drops (`asset_drag::MODEL`, also accepted by scene tree rows).
+  Models in the FileSystem: `ProjectFileKind::Model` (models/NAME.glb names scene NAME; subfolders give meshes only),
+  a coral cube icon, `modelReport` (asset_report, tested), `ModelPreview` (the model's scene in a third PreviewScene
+  on the sub engine, unloaded when the Inspector stops showing it; `PreviewScene::rebuild` with an engine now resets
+  only that engine's screen effects), `CanvasTextures::view3D` slots. File import: .glb / .gltf go to models/, a
+  .gltf's buffers and images come along (tested).
 
 ## Rules that keep a 3DS port possible
 

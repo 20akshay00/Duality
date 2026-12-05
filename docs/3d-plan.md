@@ -25,6 +25,7 @@ new decisions here and in architecture.md, and waits for the owner's approval to
 | 3D-10 special passes | built 2026-12-05, awaiting the owner's approval: platform/pc/rendering_engine (rear plane bitmap + `ThreeDState::rearPlaneOffset`, edge flags and `markEdges`, coverage + second layer and `smoothEdges`, shadow mask / shadow with a stencil; order edge marking, fog, AA), `SceneTree::rawThreeD()` (`RawThreeDRegisters`), `textures_3d::reserveRearPlane` / `writeRearPlane`, examples/cube `cube_edges` / `cube_smooth` / `cube_shadow` / `cube_rear` against melonDS screenshots (87.27 / 86.50 / 94.18 / 97.61 %); docs/3d.html 5i |
 | 3D-11 model converter | built 2026-12-05, awaiting the owner's DS check: cgltf + meshoptimizer vendored; duality/tools/model_converter (glTF -> meshes as triangle strips, materials, 3D textures, an instanceable scene, a cost line) + runtime_models (dlscene's scene run, the editor); `Mesh` has surfaces (`MeshSurface`, `MeshEntry` registry), `MeshInstance3D` resolves a material and holds a texture per surface; dlscene `--models-out` / `--model-root`, duality.mk `MODELDIR` + models.cpp (DS, PC); PC host makes model scenes like maps; examples/cube `models` scene with models/props.glb (made by a Blender script) and a replacing material; docs/3d.html 5j |
 | 3D-12 editor 3D viewport | built 2026-12-05, awaiting the owner's on-screen check (owner chose: scaled DS pipeline, Godot navigation, owner-buffer picking, a third canvas mode): `GeometryEngine::setScreenSize` + `RenderingEngine::setSize` (DS size unchanged: melonDS figures identical), `GxScreenPolygon::source` / `ThreeDPixel::source`, `renderer_3d::build` with `ViewPoint` + `CallOwners`; editor/canvas `orbit_camera`, `view_3d_renderer`, `viewport_3d`, canvas mode 3D + Camera toggle; the Screens view now draws 3D (PreviewScene had no list) and picks meshes; docs/3d.html 5k |
+| 3D-13 editor 3D editing | done 2026-12-05 (the owner checked it on screen; owner chose: Godot-like handles per tool, Godot's snap steps, drop on the surface under the cursor, a turning preview in the Inspector): editor/canvas `transform_gizmo_3d` (tested), `OrbitCamera::ray` / `metresPerPixel`, handles + drag + `dropPoint` in `viewport_3d`, 3D toolbar (Local / T, Snap, steps) and drops in `canvas_panel`, `model_preview`; `ProjectFileKind::Model` + icon + `asset_drag::MODEL`, `modelReport`, .glb / .gltf import with buffers and images; docs/3d.html 5l |
 | (all others) | not started |
 
 ## Decisions
@@ -325,6 +326,21 @@ Made in 3D-11 (2026-12-05; the first four by the owner, the rest in the piece, f
     panel and drop-import of .glb/.gltf are left for 3D-13 (a .gltf brings its .bin and images).
   - examples/cube: garden -> models -> raw; models/props.glb made by a Blender script (Suzanne smooth, a two-material
     hut with a 64x64 PNG), materials/props/Clay.material.json replaces the model's Clay.
+
+Made in 3D-13 (2026-12-05; the owner chose all four recommendations):
+  - **Handles per tool, Godot-like**: W arrows + plane squares, E three rings + a view ring, R axis boxes + a centre
+    box; Q only selects. T (the Local button) switches move / rotate between world and own axes; scale always own.
+  - **Snapping: Godot's steps** (1 m, 15 degrees, 10 %), the Snap toggle shared with 2D, Ctrl inverts, steps
+    editable in the toolbar. What the drag adds is snapped, not the result (Godot's way).
+  - **A dropped model lands on the surface under the cursor** (the view's depth there), else on y = 0, else 5 m
+    ahead; x and z on the grid when snapping.
+  - **A turning preview in the Inspector** (the model's scene drawn by the view renderer) with the cost facts; the
+    tree keeps a 16x16 icon.
+  - (Made in the piece:) handles seen end on (an arrow under a fifth of its length on screen, a plane within about
+    11 degrees of edge on) are left out; values rounded as the file writes them (mm, 0.01 degree in -180..180, fx12
+    then 3 decimals); Euler angles back from a matrix take z = 0 at x = +-90; only the main selected node moves; the
+    preview's scene lives on the sub engine and is unloaded when not shown (its textures borrow texture memory only
+    then); drops under the selected 3D node (else the root), like 2D drops.
 
 ## Research (2026-11-29)
 

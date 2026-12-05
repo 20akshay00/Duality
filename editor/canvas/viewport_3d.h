@@ -18,11 +18,16 @@
 //
 // Navigation is Godot's (orbit_camera.h). A click picks the mesh under the cursor (the pixel's
 // owner) or a marker; CanvasPanel turns it into a selection (instances select as a whole).
+//
+// With the Move, Rotate or Scale tool the selected 3D node gets its handles (transform_gizmo_3d.h,
+// 3D-13): a drag changes the preview's live node as the mouse moves and, when it ends, hands back
+// the scene file's values for one undoable step. A click on a handle never picks.
 
 #pragma once
 
 #include "editor/canvas/canvas_view.h" // CanvasPoint
 #include "editor/canvas/orbit_camera.h"
+#include "editor/canvas/transform_gizmo_3d.h"
 #include "editor/canvas/view_3d_renderer.h"
 
 #include <optional>
@@ -31,16 +36,42 @@
 
 class CanvasTextures;
 class Node;
+class Node3D;
 class PreviewScene;
+
+// The canvas's tool as the 3D view uses it.
+struct View3DTools
+{
+    bool gizmo = false;      // a transform tool is chosen (not Select)
+    Gizmo3DTool tool = Gizmo3DTool::Move;
+    bool localAxes = false;  // move and rotate along the node's own axes
+    Snap3D snap;             // Ctrl while dragging already applied
+    bool editable = false;   // the selection may be changed (not locked)
+};
+
+// What a frame of the 3D view did.
+struct View3DResult
+{
+    std::optional<Node *> picked; // a click: the node picked (nullptr: empty space)
+    // A handle's drag ended: the scene file's values that changed (empty: none) and the step's name.
+    bool gizmoFinished = false;
+    OrderedJson changes;
+    std::string label;
+};
 
 class Viewport3D
 {
 public:
-    // Draws the view in the canvas rectangle and handles its navigation (the canvas's invisible
-    // button is the last item). A click: the node picked (nullptr: empty space); nullopt: no click.
-    // `throughCamera` is the view menu's Camera toggle.
-    std::optional<Node *> draw(OrbitCamera &camera, bool &throughCamera, PreviewScene &preview,
-                               const Node *selected, CanvasTextures &textures, CanvasPoint origin, CanvasPoint size);
+    // Draws the view in the canvas rectangle and handles its navigation and the selection's handles
+    // (the canvas's invisible button is the last item). `throughCamera` is the view menu's Camera toggle.
+    View3DResult draw(OrbitCamera &camera, bool &throughCamera, PreviewScene &preview, Node *selected,
+                      const View3DTools &tools, CanvasTextures &textures, CanvasPoint origin, CanvasPoint size);
+    // Where something dropped at `mouse` lands, in the world: on the surface drawn there, else on the
+    // ground (y = 0) in front, else 5 m ahead; x and z snapped to the step when `snap.on`.
+    Vec3f dropPoint(const OrbitCamera &camera, CanvasPoint origin, CanvasPoint size, CanvasPoint mouse,
+                    const Snap3D &snap) const;
+    bool dragging() const { return gizmo_.dragging(); }
+    void cancelDrag(PreviewScene &preview); // the node back as it was
     // Shows `node` (and what is under it) whole; the whole scene for nullptr.
     static void frame(OrbitCamera &camera, const PreviewScene &preview, const Node *node);
     // The view a scene opens with: from the front right, the whole scene framed.
@@ -63,9 +94,14 @@ private:
     // Markers for 3D nodes without a mesh; the one under `mouse` (within a few pixels) in `under`.
     void drawMarkers(const OrbitCamera &camera, const Node &root, const Node *selected, CanvasPoint origin,
                      CanvasPoint size, CanvasPoint mouse, Node *&under, float &underDistance);
-    void drawSelectedGizmo(const OrbitCamera &camera, const Node &selected, CanvasPoint origin, CanvasPoint size);
-    std::optional<Node *> drawFreeView(OrbitCamera &camera, PreviewScene &preview, const Node *selected,
-                                       CanvasTextures &textures, CanvasPoint origin, CanvasPoint size);
+    void drawSelectedGizmo(const OrbitCamera &camera, const Node &selected, CanvasPoint origin, CanvasPoint size,
+                           bool withAxes);
+    View3DResult drawFreeView(OrbitCamera &camera, PreviewScene &preview, Node *selected, const View3DTools &tools,
+                              CanvasTextures &textures, CanvasPoint origin, CanvasPoint size);
+    // The transform handles: drawn, hovered, dragged. True while the mouse is theirs (no picking).
+    bool handleGizmo(const OrbitCamera &camera, PreviewScene &preview, Node3D &node, const View3DTools &tools,
+                     CanvasPoint origin, CanvasPoint size, View3DResult &result);
+    void drawGizmoShapes(const std::vector<GizmoShape> &shapes, CanvasPoint origin, Gizmo3DHandle lit) const;
     std::optional<Node *> drawThroughCamera(PreviewScene &preview, CanvasTextures &textures, CanvasPoint origin,
                                             CanvasPoint size);
 
@@ -78,4 +114,10 @@ private:
     // half, a third, ... of its size, enlarged.
     static constexpr int64_t PIXEL_BUDGET = 1500000;
     int scale_ = 1;
+
+    TransformGizmo3D gizmo_;
+    Node3D *gizmoNode_ = nullptr; // the node being dragged (the preview's)
+    Transform3DValues gizmoValues_; // its values now
+    CanvasPoint gizmoFrom_;         // where the mouse went down
+    bool gizmoMoved_ = false;       // gone far enough to count as a drag
 };

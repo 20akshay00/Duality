@@ -278,7 +278,7 @@ void Viewport3D::drawMarkers(const OrbitCamera &camera, const Node &node, const 
 }
 
 void Viewport3D::drawSelectedGizmo(const OrbitCamera &camera, const Node &selected, CanvasPoint origin,
-                                   CanvasPoint size)
+                                   CanvasPoint size, bool withAxes)
 {
     const Node3D *n3 = selected.as<Node3D>();
     if (!n3)
@@ -333,7 +333,9 @@ void Viewport3D::drawSelectedGizmo(const OrbitCamera &camera, const Node &select
             }
         }
     }
-    // Its own axes, half a metre each.
+    // Its own axes, half a metre each (not under a tool's handles).
+    if (!withAxes)
+        return;
     const Basis &b = t.basis;
     auto unit = [](Vector3 v) {
         const Vec3f f = toVec(v);
@@ -374,20 +376,216 @@ std::optional<Node *> Viewport3D::drawThroughCamera(PreviewScene &preview, Canva
     return const_cast<Node *>(preview.callOwner(p.source));
 }
 
-std::optional<Node *> Viewport3D::draw(OrbitCamera &camera, bool &throughCamera, PreviewScene &preview,
-                                       const Node *selected, CanvasTextures &textures, CanvasPoint origin,
-                                       CanvasPoint size)
+View3DResult Viewport3D::draw(OrbitCamera &camera, bool &throughCamera, PreviewScene &preview, Node *selected,
+                              const View3DTools &tools, CanvasTextures &textures, CanvasPoint origin, CanvasPoint size)
 {
     // The canvas's own button is the last item until the menu's are drawn, last of all.
-    std::optional<Node *> picked = throughCamera ? (flying_ = false, drawThroughCamera(preview, textures, origin, size))
-                                                 : drawFreeView(camera, preview, selected, textures, origin, size);
+    View3DResult result;
+    if (throughCamera)
+    {
+        flying_ = false;
+        if (gizmo_.dragging())
+            cancelDrag(preview);
+        result.picked = drawThroughCamera(preview, textures, origin, size);
+    }
+    else
+        result = drawFreeView(camera, preview, selected, tools, textures, origin, size);
     drawViewMenu(camera, throughCamera, preview, selected, origin);
-    return picked;
+    return result;
 }
 
-std::optional<Node *> Viewport3D::drawFreeView(OrbitCamera &camera, PreviewScene &preview, const Node *selected,
-                                               CanvasTextures &textures, CanvasPoint origin, CanvasPoint size)
+namespace {
+
+Transform3DValues valuesOf(const Node3D &n)
 {
+    auto degrees = [](int binaryRadians) { return float(binaryRadians) * 360.0f / 32768.0f; };
+    Transform3DValues v;
+    v.position = toVec(n.position);
+    v.rotation = {degrees(n.rotation.x), degrees(n.rotation.y), degrees(n.rotation.z)};
+    v.scale = toVec(n.scale);
+    return v;
+}
+
+void setValues(Node3D &n, const Transform3DValues &v)
+{
+    auto fx = [](float f) { return fx12::fromRaw(int32_t(std::lround(double(f) * 4096.0))); };
+    auto turn = [](float d) { return int(std::lround(double(d) * 32768.0 / 360.0)); };
+    n.position = {fx(v.position.x), fx(v.position.y), fx(v.position.z)};
+    n.rotation = {turn(v.rotation.x), turn(v.rotation.y), turn(v.rotation.z)};
+    n.scale = {fx(v.scale.x), fx(v.scale.y), fx(v.scale.z)};
+}
+
+Affine3f affineOf(const Transform3D &t)
+{
+    return {Matrix3f::fromColumns(toVec(t.basis.x), toVec(t.basis.y), toVec(t.basis.z)), toVec(t.origin)};
+}
+
+const char *handleVerb(Gizmo3DHandle h)
+{
+    return h >= Gizmo3DHandle::ScaleX ? "Scale" : h >= Gizmo3DHandle::RotateX ? "Rotate" : "Move";
+}
+
+} // namespace
+
+void Viewport3D::cancelDrag(PreviewScene &preview)
+{
+    if (!gizmo_.dragging())
+        return;
+    if (gizmoNode_)
+        setValues(*gizmoNode_, gizmo_.startValues());
+    gizmo_.end();
+    gizmoNode_ = nullptr;
+    preview.update();
+}
+
+void Viewport3D::drawGizmoShapes(const std::vector<GizmoShape> &shapes, CanvasPoint origin, Gizmo3DHandle lit) const
+{
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    const ImU32 AXES[4] = {AXIS_X, AXIS_Y, AXIS_Z, rgb(0xd8d8d8)};
+    const float s = ImGui::GetFontSize() / 16.0f; // the UI scale
+    auto p = [&](CanvasPoint c) { return ImVec2{origin.x + c.x, origin.y + c.y}; };
+    for (const GizmoShape &shape : shapes)
+    {
+        const bool hot = shape.handle == lit;
+        const ImU32 colour = hot ? monitor_style::INK : AXES[shape.axis];
+        switch (shape.form)
+        {
+        case GizmoShape::Form::Arrow:
+        {
+            const ImVec2 a = p(shape.points[0]), b = p(shape.points[1]);
+            const float dx = b.x - a.x, dy = b.y - a.y, l = std::max(std::hypot(dx, dy), 1.0f);
+            const float ux = dx / l, uy = dy / l, head = 11 * s, half = 5 * s;
+            draw->AddLine(a, {b.x - ux * head * 0.5f, b.y - uy * head * 0.5f}, colour, (hot ? 3.5f : 2.5f) * s);
+            draw->AddTriangleFilled({b.x + ux * head * 0.3f, b.y + uy * head * 0.3f},
+                                    {b.x - ux * head * 0.7f - uy * half, b.y - uy * head * 0.7f + ux * half},
+                                    {b.x - ux * head * 0.7f + uy * half, b.y - uy * head * 0.7f - ux * half}, colour);
+            break;
+        }
+        case GizmoShape::Form::Square:
+        {
+            ImVec2 q[4];
+            for (int k = 0; k < 4; k++)
+                q[k] = p(shape.points[size_t(k)]);
+            draw->AddQuadFilled(q[0], q[1], q[2], q[3], withAlpha(colour, hot ? 170 : 90));
+            draw->AddQuad(q[0], q[1], q[2], q[3], colour, 1.5f * s);
+            break;
+        }
+        case GizmoShape::Form::Ring:
+        {
+            const size_t n = shape.points.size();
+            const bool view = shape.handle == Gizmo3DHandle::RotateView;
+            for (size_t k = 0; k < n; k++)
+            {
+                const size_t next = (k + 1) % n;
+                const bool front = shape.nearSide[k] && shape.nearSide[next];
+                const ImU32 c = front ? withAlpha(colour, view && !hot ? 150 : 255) : withAlpha(colour, hot ? 160 : 70);
+                draw->AddLine(p(shape.points[k]), p(shape.points[next]), c, (front ? (hot ? 3.5f : 2.5f) : 1.2f) * s);
+            }
+            break;
+        }
+        case GizmoShape::Form::ScaleArm:
+        {
+            const ImVec2 a = p(shape.points[0]), b = p(shape.points[1]);
+            const float half = 4.5f * s;
+            draw->AddLine(a, b, colour, (hot ? 3.5f : 2.5f) * s);
+            draw->AddRectFilled({b.x - half, b.y - half}, {b.x + half, b.y + half}, colour);
+            break;
+        }
+        case GizmoShape::Form::Centre:
+        {
+            const ImVec2 c = p(shape.points[0]);
+            const float half = 5.5f * s;
+            draw->AddRectFilled({c.x - half, c.y - half}, {c.x + half, c.y + half}, withAlpha(colour, hot ? 255 : 210));
+            draw->AddRect({c.x - half, c.y - half}, {c.x + half, c.y + half}, monitor_style::SUNK, 0, 0, 1.0f);
+            break;
+        }
+        }
+    }
+}
+
+bool Viewport3D::handleGizmo(const OrbitCamera &camera, PreviewScene &preview, Node3D &node, const View3DTools &tools,
+                             CanvasPoint origin, CanvasPoint size, View3DResult &result)
+{
+    const ImVec2 m = ImGui::GetIO().MousePos;
+    const CanvasPoint mouse{m.x - origin.x, m.y - origin.y};
+    const float arm = std::round(ImGui::GetFontSize() * 4.5f);
+    if (!gizmo_.dragging())
+        gizmo_.place(affineOf(node.parentTransform()), valuesOf(node));
+    const Gizmo3DTool tool = gizmo_.dragging() ? (gizmo_.handle() >= Gizmo3DHandle::ScaleX    ? Gizmo3DTool::Scale
+                                                  : gizmo_.handle() >= Gizmo3DHandle::RotateX ? Gizmo3DTool::Rotate
+                                                                                              : Gizmo3DTool::Move)
+                                               : tools.tool;
+    const std::vector<GizmoShape> shapes = gizmo_.shapes(tool, tools.localAxes, camera, size.x, size.y, arm);
+    const bool free = ImGui::IsItemHovered() && !flying_ && !panningWithSpace_ && !ImGui::IsKeyDown(ImGuiKey_Space);
+    const Gizmo3DHandle hovered = free && !gizmo_.dragging() ? TransformGizmo3D::pick(shapes, mouse) : Gizmo3DHandle::None;
+
+    if (!gizmo_.dragging() && hovered != Gizmo3DHandle::None && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+    {
+        gizmo_.begin(hovered, tools.localAxes, camera, size.x, size.y, mouse);
+        gizmoNode_ = &node;
+        gizmoValues_ = gizmo_.startValues();
+        gizmoFrom_ = mouse;
+        gizmoMoved_ = false;
+    }
+    if (gizmo_.dragging())
+    {
+        // A click is not a drag: nothing changes until the mouse has gone a few pixels.
+        if (!gizmoMoved_ && std::hypot(mouse.x - gizmoFrom_.x, mouse.y - gizmoFrom_.y) >= 3.0f)
+            gizmoMoved_ = true;
+        if (gizmoMoved_ && gizmoNode_ == &node)
+        {
+            gizmoValues_ = gizmo_.drag(camera, size.x, size.y, mouse, tools.snap);
+            setValues(node, gizmoValues_);
+            preview.update();
+        }
+        if (!ImGui::IsMouseDown(ImGuiMouseButton_Left))
+        {
+            result.gizmoFinished = true;
+            result.changes = gizmo_.changes(gizmoValues_, node.name(), result.label);
+            gizmo_.end();
+            gizmoNode_ = nullptr;
+        }
+    }
+    drawGizmoShapes(shapes, origin, gizmo_.dragging() ? gizmo_.handle() : hovered);
+    if (hovered != Gizmo3DHandle::None)
+        editor_tooltip::text("%s%s", handleVerb(hovered),
+                             tools.snap.on ? "" : "  (snapping off: Ctrl or the Snap button turns it on)");
+    return gizmo_.dragging() || hovered != Gizmo3DHandle::None || result.gizmoFinished;
+}
+
+Vec3f Viewport3D::dropPoint(const OrbitCamera &camera, CanvasPoint origin, CanvasPoint size, CanvasPoint mouse,
+                            const Snap3D &snap) const
+{
+    const float x = mouse.x - origin.x, y = mouse.y - origin.y;
+    Vec3f from, direction;
+    camera.ray(x, y, size.x, size.y, from, direction);
+    // The surface drawn under the cursor: its distance in front of the eye, along the ray.
+    const float depth = renderer_.depthAt(int(x) / scale_, int(y) / scale_);
+    const float forward = -dot(direction, camera.axes().back);
+    Vec3f at;
+    bool ground = false;
+    if (std::isfinite(depth) && forward > 1e-4f)
+        at = from + direction * (depth / forward);
+    else if (direction.y < -1e-4f && -from.y / direction.y < 1000.0f)
+    {
+        at = from + direction * (-from.y / direction.y);
+        ground = true;
+    }
+    else
+        at = from + direction * 5.0f;
+    auto step = [&](float v) { return snap.on && snap.metres > 0 ? std::round(v / snap.metres) * snap.metres : v; };
+    at.x = step(at.x);
+    at.z = step(at.z);
+    if (ground)
+        at.y = 0;
+    return at;
+}
+
+View3DResult Viewport3D::drawFreeView(OrbitCamera &camera, PreviewScene &preview, Node *selected,
+                                      const View3DTools &tools, CanvasTextures &textures, CanvasPoint origin,
+                                      CanvasPoint size)
+{
+    View3DResult result;
     ImDrawList *draw = ImGui::GetWindowDrawList();
     navigate(camera, size);
 
@@ -419,7 +617,7 @@ std::optional<Node *> Viewport3D::drawFreeView(OrbitCamera &camera, PreviewScene
         if (changed)
             renderMillis_ = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
         if (renderer_.width() == w && renderer_.height() == h)
-            if (SDL_Texture *t = textures.view3D(renderer_.pixels(), w, h, changed))
+            if (SDL_Texture *t = textures.view3D(CanvasTextures::VIEW_3D_CANVAS, renderer_.pixels(), w, h, changed))
                 draw->AddImage(ImTextureRef(ImTextureID(reinterpret_cast<intptr_t>(t))), {origin.x, origin.y},
                                {origin.x + float(w * scale), origin.y + float(h * scale)});
     }
@@ -427,30 +625,49 @@ std::optional<Node *> Viewport3D::drawFreeView(OrbitCamera &camera, PreviewScene
     const ImVec2 m = ImGui::GetIO().MousePos;
     Node *marker = nullptr;
     float markerDistance = FLT_MAX;
+    Node3D *handled = selected && tools.gizmo && tools.editable ? selected->as<Node3D>() : nullptr;
+    if (gizmo_.dragging() && gizmoNode_ != handled)
+        cancelDrag(preview); // the selection went away under the drag
+    bool gizmoBusy = false;
     if (const Node *root = preview.root())
     {
         if (selected)
-            drawSelectedGizmo(camera, *selected, origin, size);
+            drawSelectedGizmo(camera, *selected, origin, size, !handled);
         drawMarkers(camera, *root, selected, origin, size, {m.x, m.y}, marker, markerDistance);
+        if (handled)
+            gizmoBusy = handleGizmo(camera, preview, *handled, tools, origin, size, result);
     }
     const std::optional<OrbitView> compassView = drawCompass(camera, origin, size, {m.x, m.y});
 
-    if (flying_ || panningWithSpace_ || ImGui::IsKeyDown(ImGuiKey_Space) || !ImGui::IsItemHovered() ||
+    if (gizmoBusy || flying_ || panningWithSpace_ || ImGui::IsKeyDown(ImGuiKey_Space) || !ImGui::IsItemHovered() ||
         !ImGui::IsMouseClicked(ImGuiMouseButton_Left))
-        return std::nullopt;
+        return result;
     if (compassView)
     {
         camera.setView(*compassView); // the compass turns the view; the selection stays
-        return std::nullopt;
+        return result;
     }
     if (marker)
-        return marker;
-    return const_cast<Node *>(renderer_.ownerAt(int(m.x - origin.x) / scale, int(m.y - origin.y) / scale));
+        result.picked = marker;
+    else
+        result.picked = const_cast<Node *>(renderer_.ownerAt(int(m.x - origin.x) / scale, int(m.y - origin.y) / scale));
+    return result;
 }
 
 std::string Viewport3D::status(const OrbitCamera &camera, bool throughCamera) const
 {
     char line[160];
+    if (gizmo_.dragging())
+    {
+        // What the drag makes of the node, as the inspector will show it.
+        const Gizmo3DHandle h = gizmo_.handle();
+        const Vec3f v = h >= Gizmo3DHandle::ScaleX    ? gizmoValues_.scale
+                        : h >= Gizmo3DHandle::RotateX ? gizmoValues_.rotation
+                                                      : gizmoValues_.position;
+        std::snprintf(line, sizeof line, "%s   x %g   y %g   z %g%s", handleVerb(h), double(v.x), double(v.y),
+                      double(v.z), h >= Gizmo3DHandle::ScaleX ? "" : h >= Gizmo3DHandle::RotateX ? "  degrees" : "  m");
+        return line;
+    }
     if (throughCamera)
         std::snprintf(line, sizeof line, "the scene's Camera3D, as the DS shows it");
     else

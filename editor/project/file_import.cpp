@@ -74,6 +74,7 @@ std::string homeFolder(ProjectFileKind kind)
     case ProjectFileKind::Music: return "sounds/music";
     case ProjectFileKind::Map:
     case ProjectFileKind::TileSet: return "maps";
+    case ProjectFileKind::Model: return "models";
     case ProjectFileKind::Font: return "fonts";
     case ProjectFileKind::Scene: return "scenes";
     case ProjectFileKind::Script: return "source";
@@ -124,7 +125,7 @@ std::vector<std::string> references(const fs::path &file, const std::string &low
 {
     std::vector<std::string> refs;
     const std::string ext = fullExtension(lowerName);
-    if (ext != ".tmj" && ext != ".tsj" && ext != ".font.json")
+    if (ext != ".tmj" && ext != ".tsj" && ext != ".font.json" && ext != ".gltf")
         return refs;
     std::ifstream in(file, std::ios::binary);
     const json j = json::parse(in, nullptr, /*allow_exceptions=*/false);
@@ -144,6 +145,29 @@ std::vector<std::string> references(const fs::path &file, const std::string &low
         add(j, "image");
     if (ext == ".font.json")
         add(j, "source");
+    if (ext == ".gltf")
+        // A .gltf's buffers (.bin) and images, unless they are inside it (data: URIs). URIs escape
+        // characters as %XX ("my%20tex.png").
+        for (const char *list : {"buffers", "images"})
+            if (j.contains(list) && j[list].is_array())
+                for (const json &item : j[list])
+                    if (item.is_object() && item.contains("uri") && item["uri"].is_string())
+                    {
+                        const std::string uri = item["uri"].get<std::string>();
+                        if (uri.rfind("data:", 0) == 0)
+                            continue;
+                        std::string path;
+                        for (size_t i = 0; i < uri.size(); i++)
+                            if (uri[i] == '%' && i + 2 < uri.size() && std::isxdigit(uint8_t(uri[i + 1])) &&
+                                std::isxdigit(uint8_t(uri[i + 2])))
+                            {
+                                path += char(std::stoi(uri.substr(i + 1, 2), nullptr, 16));
+                                i += 2;
+                            }
+                            else
+                                path += uri[i];
+                        refs.push_back(path);
+                    }
     return refs;
 }
 
@@ -275,7 +299,8 @@ std::string importFileName(const std::string &name)
     const std::string ext = fullExtension(lower(name));
     std::string stem = safeStem(name.substr(0, name.size() - ext.size()));
     const ProjectFileKind kind = projectFileKind("x" + ext);
-    if ((kind == ProjectFileKind::Scene || kind == ProjectFileKind::Map) && !stem.empty() &&
+    if ((kind == ProjectFileKind::Scene || kind == ProjectFileKind::Map || kind == ProjectFileKind::Model) &&
+        !stem.empty() &&
         std::isdigit(static_cast<unsigned char>(stem[0])))
         stem = "_" + stem;
     return stem.empty() ? "" : stem + ext;

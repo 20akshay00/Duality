@@ -14,7 +14,9 @@
 //
 // Tools (transform_tool.h): Q select, W move, E rotate, R scale; arrows nudge by a pixel
 // (Shift: by the grid); F frames the selection; Esc cancels a drag. Snapping to the grid
-// (8 px, a DS tile) is on by default; Ctrl while dragging turns it off or on.
+// (8 px, a DS tile) is on by default; Ctrl while dragging turns it off or on. In the 3D view the
+// same tools give the selection 3D handles (transform_gizmo_3d.h); T switches move and rotate
+// between the world's axes and the node's own; snapping steps are 1 m, 15 degrees and 10 %.
 //
 // A click selects what is under the cursor, or the instance it belongs to (a coin, not
 // the coin's sprite); a body with only a shape is selected by clicking inside it. Changes
@@ -79,7 +81,7 @@ public:
     std::optional<std::string> takeAlongsideChoice() { return std::exchange(alongsideChoice_, std::nullopt); }
     void forget(const SceneDocument &doc) { views_.erase(&doc); }
 
-    bool dragging() const { return tool_.dragging() || gizmos_.dragging(); }
+    bool dragging() const { return tool_.dragging() || gizmos_.dragging() || view3D_.dragging(); }
     void cancelDrag(PreviewScene &preview);
 
 private:
@@ -113,6 +115,11 @@ private:
     // A texture, scene or map dragged from the FileSystem panel and dropped on the world view:
     // a Sprite2D or an instance where it was dropped, under the selected node.
     void dropAsset(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasPoint origin);
+    // A model or scene dropped on the 3D view: an instance where it lands (Viewport3D::dropPoint),
+    // under the selected 3D node (else the root), in its space.
+    void dropAsset3D(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasPoint origin, CanvasPoint size);
+    // The 3D view's part of the toolbar's right end: local axes, snapping and its steps.
+    void drawSnap3D();
     // Rulers along the top and left edges, in world pixels, with the cursor marked.
     void drawRulers(const CanvasView &view, CanvasPoint origin, CanvasPoint size);
     void drawStatus(const DocumentView &dv, const std::vector<std::string> &problems, CanvasPoint origin,
@@ -139,6 +146,9 @@ private:
     CanvasItems items_;
     bool snap_ = true;
     int grid_ = 8;
+    // The 3D view: move and rotate along the node's own axes (T), and the snapping steps (Godot's).
+    bool localAxes_ = false;
+    Snap3D snap3D_;
     bool panning_ = false;
     int dragOwner_ = -1;     // the document node the drag writes to
     std::string dragInner_;  // and the path inside it (an instance's insides)

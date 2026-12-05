@@ -5,6 +5,7 @@
 //   *.wav, *.ogg                   sounds/
 //   *.xm, *.it, *.s3m, *.mod       sounds/music/
 //   *.tmj, *.tsj                   maps/
+//   *.glb, *.gltf                  models/
 //   *.font.json, *.bdf             fonts/
 //   *.scene.json                   scenes/         (no subfolders: the build reads none)
 //   *.h, *.hpp, *.cpp              source/
@@ -15,12 +16,13 @@
 // its files, each by its kind, under a subfolder of the same name.
 //
 // Names are made safe for the build: lower case, spaces and dashes become '_', anything
-// but letters, digits and '_' goes ("Robot Walk-2.PNG" -> "robot_walk_2.png"); a scene or
-// map name can't start with a digit (it names a C++ identifier). A name already taken by
+// but letters, digits and '_' goes ("Robot Walk-2.PNG" -> "robot_walk_2.png"); a scene, map
+// or model name can't start with a digit (it names a C++ identifier). A name already taken by
 // a different file gets "_2", "_3"; the same file again isn't copied twice.
 //
 // What a file refers to comes along, under its old name next to it: a map's tile sets
-// and their images, a tile set's image, a font's .bdf. A reference that leaves the file's
+// and their images, a tile set's image, a font's .bdf, a .gltf's buffers (.bin) and images
+// (a .glb holds its own). A reference that leaves the file's
 // folder ("../tiles.png") isn't followed: a note says to copy it and fix the path.
 //
 // Formats the build can't read are refused with what to do instead (.tmx: export .tmj

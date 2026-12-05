@@ -537,6 +537,8 @@ void SceneTreePanel::dropTarget(SceneDocument &doc, int index)
                                           {"props", OrderedJson{{"texture", *texture}}}}};
     else if (std::optional<std::string> scene = asset_drag::accept(asset_drag::SCENE))
         pendingAdd_ = {index, OrderedJson{{"name", assetNodeName(*scene)}, {"instance", *scene}}};
+    else if (std::optional<std::string> model = asset_drag::accept(asset_drag::MODEL))
+        pendingAdd_ = {index, OrderedJson{{"name", assetNodeName(*model)}, {"instance", *model}}};
     const ImGuiPayload *payload =
         ImGui::AcceptDragDropPayload("DL_NODE", ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect);
     if (payload && payload->DataSize == sizeof(int))

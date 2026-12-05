@@ -129,7 +129,7 @@ with the first cube on the DS, the PC's geometry engine, the 3D nodes, and 2D dr
 <p class="lead">New to 3D? Read section 0 first. Every term with a <span class="term">dotted underline</span> shows its
 meaning on hover and links to the <a href="#glossary">glossary</a> at the end.</p>
 <nav class="toc"><a href="#basics">0. 3D rendering in brief</a><a href="#shape">1. The shape</a><a href="#pipe">2. The pipeline</a><a href="#limits">3. Limits and units</a><a href="#maths">3b. The maths types</a>
-<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#geometry">5d. The geometry engine</a><a href="#rendering">5e. The rendering engine</a><a href="#nodes">5f. The 3D nodes</a><a href="#quads">5g. 2D drawn through 3D</a><a href="#materials">5h. Lights, materials, environment</a><a href="#passes">5i. The special passes</a><a href="#models">5j. Models from Blender</a><a href="#viewport">5k. The editor's 3D view</a><a href="#dual">6. Both screens by capture</a>
+<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#geometry">5d. The geometry engine</a><a href="#rendering">5e. The rendering engine</a><a href="#nodes">5f. The 3D nodes</a><a href="#quads">5g. 2D drawn through 3D</a><a href="#materials">5h. Lights, materials, environment</a><a href="#passes">5i. The special passes</a><a href="#models">5j. Models from Blender</a><a href="#viewport">5k. The editor's 3D view</a><a href="#editing">5l. Editing in 3D</a><a href="#dual">6. Both screens by capture</a>
 <a href="#layers">7. Who owns what</a><a href="#pc">8. The PC renderer</a><a href="#open">9. For the owner to decide</a><a href="#glossary">Glossary</a></nav>
 
 <h2 id="basics">0. 3D rendering in brief</h2>
@@ -1269,12 +1269,90 @@ version drew the lines as a layer under the picture. Then a floor below the x ax
 everything drawn covered the layer, near or far. The depth buffer holds z / w in steps of 1/16384, so a line must be
 further than a surface by a few of those steps to be hidden behind it. A grid line lying exactly on a floor at y = 0 counts
 as behind it. The grid fades out with distance from the pivot. Over the picture, drawn with ImGui, go the markers, the selected camera's view (its frustum to 3 m, at the DS's 4:3), the selected light's direction, the
-selected node's own axes, and a compass in the corner. Moving nodes with handles comes in 3D-13.</p>
+selected node's own axes, and a compass in the corner. Moving nodes with handles came with 3D-13 (5l).</p>
 <p class="small">Code: <code>editor/canvas/orbit_camera.*</code> (the camera, tested), <code>view_3d_renderer.*</code> (the
 engines at the view's size, owners, outline, tested), <code>viewport_3d.*</code> (ImGui: navigation, grid, markers, picking),
 <code>preview_scene.cpp</code> (the Screens view now draws the 3D too). Tests:
 <code>tests/editor/canvas/test_orbit_camera.cpp</code>, <code>test_view_3d_renderer.cpp</code> (pixels traced to their meshes;
 twice the size covers four times the pixels; redrawn only on a change; the outline).</p>
+
+<h2 id="editing">5l. Editing in 3D (3D-13)</h2>
+<p>The canvas's tools work in the 3D view too. Q only selects. W, E and R give the selected node
+<span class="term">gizmo</span> handles, the way Godot draws them, one tool at a time. Move has an arrow along each axis
+and a square for each pair of axes: drag an arrow to slide along that axis, a square to slide across that plane. Rotate has a
+ring around each axis, plus an outer ring that turns about your line of sight. Scale has an arm with a box at the end for each
+of the node's own axes, and a box in the middle that scales all three together. The handles stay the same size on screen
+however far away the node is. T switches move and rotate between the world's axes and the node's own (the <b>Local</b>
+button). Scale always uses the node's own axes, because that is all a node's <code>scale</code> can stretch. While you drag,
+the preview's node follows the mouse and the status line shows its values. When you let go, the change becomes one undoable
+step in the scene file, just like a change in the inspector. Esc puts the node back.</p>
+
+<h3>From a mouse position to a distance</h3>
+<p>The mouse moves on a flat screen, and the node has to move in 3D. Each pixel stands for a <span class="term">ray</span>: the
+line from your eye through that pixel into the scene (<code>OrbitCamera::ray</code>, the projection run backwards). To drag
+along an axis, the gizmo finds the point of the axis nearest that ray. The node moves by however far that point has moved
+since the drag began. Across a plane it is simpler: the ray meets the plane at one point, and the node follows it. A ring
+works on the screen instead. The angle the cursor has turned around the gizmo's centre is the angle the node turns. It is
+counter-clockwise if the ring's axis points towards you, and clockwise if it points away. A scale arm takes the ratio of the
+nearest point's distance now to its distance at the start. Twice as far from the centre means twice the scale.</p>
+<p>The nearest-point rule has one weak spot. When an axis points almost straight at you, a pixel of mouse movement stands for a
+long stretch of the axis, and the node shoots off into the distance. The gizmo simply leaves out an arrow whose length on
+screen is less than a fifth of its full length, and a square seen almost edge on. Godot does the same. The widget below shows
+why.</p>
+
+<h3>Try it: an axis turning towards you</h3>
+<p>Seen from above: your eye at the bottom, the screen as a line in front of it, the node 6 m away, and the axis you are
+dragging along. Move the mouse along the screen line (the slider), then turn the axis towards the eye. At 0° a pixel moves the
+node a few centimetres. Near 90° one pixel throws it metres away, and the editor hides the arrow.</p>
+<div class="maths-grid">
+<canvas id="axisDragCanvas" width="420" height="300"></canvas>
+<div>
+<p><label>The axis, turned towards you <input type="range" id="axisDragAngle" min="0" max="89" value="30"> <span id="axisDragAngleValue"></span></label></p>
+<p><label>The mouse, across the screen <input type="range" id="axisDragMouse" min="-60" max="60" value="20"> <span id="axisDragMouseValue"></span></label></p>
+<div id="axisDragInfo" class="detail small"></div>
+</div>
+</div>
+
+<h3>Snapping, the parent, and what goes in the file</h3>
+<p>Snapping is on by default (the toolbar's Snap button; Ctrl while dragging gives the opposite). The steps are Godot's: 1 m,
+15° and 10 %. The small button beside Snap changes them. What gets snapped is the amount the drag adds, not the result. A crate
+half a metre off the grid stays half a metre off it, which is also how Godot behaves. A model dropped into the view lands
+on the grid, so a level built by dropping and dragging stays on it.</p>
+<p>A node's values are relative to its parent, so the drag works them out in the parent's space. A move is the world
+movement taken through the inverse of the parent's transform: under a parent turned a quarter and scaled 2, two metres along
+the world's x is one metre along the parent's z. A turn about a world axis becomes a turn about that axis as the parent sees
+it, applied before the node's own rotation. The result goes back to the three <span class="term">Euler angles</span> the file
+stores, in Godot's YXZ order. When x is ±90°, y and z turn about the same line and the split between them is a choice; we
+take z = 0. Values are rounded the way the file writes them: positions to the millimetre, angles to a hundredth of a degree
+(each in -180..180), and scales to the nearest fx12 step and three decimals. The maths is in floats, because this is the
+editor's arithmetic, not the DS's. The engine turns the file's numbers into fixed point when the scene loads, as it always
+has.</p>
+
+<h3>Models in the FileSystem panel</h3>
+<p>A <code>.glb</code> or <code>.gltf</code> in <code>models/</code> shows with a coral cube in the FileSystem panel. Selecting
+it shows the model turning in the Inspector, drawn by the same engines as the view, with its cost to the DS below: one draw's
+polygons and vertices against the 2048 and 6144 a frame allows, its meshes and surfaces, the size of its commands in the ROM,
+and its textures' memory. This is the same conversion the build does (<code>convertModelFile</code>), run again when the file
+changes. Its warnings show under the facts. The preview loads the model's own scene beside the open one, on the sub
+engine, and unloads it as soon as the Inspector stops showing it, so its textures only borrow texture memory for that time.</p>
+<p>Drag the model into the 3D view and it becomes an instance of its scene. It lands on the surface under the cursor (the
+depth the view drew there, turned back into a point along the ray), or on the ground (y = 0) if there is nothing there, or
+5 m ahead if the ray never reaches the ground. When snapping is on, x and z go to the grid. The instance becomes a child of the
+selected 3D node, or of the root, with its position in that node's space. Dropped on a row of the scene tree, it becomes
+that node's child at the origin. A model file dragged from the system's file manager onto the editor goes into
+<code>models/</code>. A <code>.gltf</code> brings its <code>.bin</code> buffers and its images along, with their paths kept
+as the file names them. A <code>.glb</code> holds its own.</p>
+<p>A small level, then, needs no hand-written JSON: New scene with a Node3D root, add a Camera3D, a DirectionalLight3D and a
+MeshInstance3D floor from the Add Node dialog, drop models in from the FileSystem panel, and place them with W, E and R.</p>
+<p class="small">Code: <code>editor/canvas/transform_gizmo_3d.*</code> (handles, picking, drag maths, rounding; tested),
+<code>orbit_camera.*</code> (<code>ray</code>, <code>metresPerPixel</code>), <code>viewport_3d.cpp</code> (drawing, the drag
+on the live node, <code>dropPoint</code>), <code>canvas_panel.cpp</code> (tools, T, snap steps, drops, the undoable step),
+<code>model_preview.*</code>, <code>editor/panels/asset_inspector.cpp</code>, <code>editor/project/asset_report.cpp</code>
+(<code>modelReport</code>), <code>project_files.cpp</code> (<code>ProjectFileKind::Model</code>), <code>file_import.cpp</code>.
+Tests: <code>tests/editor/canvas/test_transform_gizmo_3d.cpp</code> (Euler round trips and order; moves along an axis and
+across a plane, snapped and not; through a turned, scaled parent; rings and their sign; scales; handles seen end on; picking;
+the file's values), <code>test_file_import.cpp</code>, <code>test_project_files.cpp</code>,
+<code>test_asset_report.cpp</code>.</p>
 
 <h2 id="dual">6. Both screens by capture</h2>
 <p>The 3D engine draws one picture a frame, on the main engine's screen. For 3D on both screens, the console alternates:
@@ -2138,6 +2216,8 @@ const GLOSSARY = [
   ['densitytable', 'Fog density table', ['density table', 'FOG_TABLE'], 'The DS\'s 32 fog amounts (0 none .. 127 full) at evenly spaced depths from FOG_OFFSET; pixels between two entries get a blend of them.'],
   ['toontable', 'Toon table', ['toon table'], 'The DS\'s 32 colours, one per light level (the vertex red, 0..31), used by toon shading (replaces the colour) and highlight shading (added to it). One per screen.'],
   ['ambientlight', 'Ambient light', ['ambient light', 'ambientLightColor'], 'Light reaching every surface whatever way it faces (bounced light, sky). In Godot an environment setting; on the DS we add it into each mesh\'s emission.'],
+  ['gizmo', 'Gizmo, handle', ['gizmo'], 'An editor\'s on-screen controls for a selected object: arrows, rings and boxes you drag to move, turn and scale it. Not part of the game.'],
+  ['ray', 'Ray', ['ray'], 'A half-line from a start point in one direction. The ray through a pixel starts at the eye and goes through that pixel into the scene: everything on it is drawn at that pixel.'],
   // ours
   ['recipe', 'Recipe', ['recipes', 'recipe'], 'Our term: one whole-console assignment of the nine banks (which bank is textures, sprites, BG ...). The screen plan picks one.'],
   ['plan', 'Screen plan', ['screen plan'], 'Our per-screen description of what each BG layer is for and where things go in VRAM (docs/screen-plan.html). 3D-1 adds the recipe to it.'],
@@ -2660,6 +2740,75 @@ document.getElementById('dualRecipes').addEventListener('click', () => reannotat
   });
   $('viewTurn').addEventListener('input', draw);
   for (const r of document.querySelectorAll('input[name=viewMode]')) r.addEventListener('input', draw);
+  draw();
+})();
+
+// ---- 5l: dragging along an axis by the nearest point to the mouse's ray, seen from above ----
+(function axisDrag() {
+  const cv = $('axisDragCanvas'), ctx = cv.getContext('2d');
+  const css = getComputedStyle(document.documentElement), col = v => css.getPropertyValue(v).trim();
+  // Metres: the eye at the origin looking along +y; the node 6 m ahead. The screen is the line y = 1,
+  // 0.7 m either side (a 70 degree view), 200 pixels either side.
+  const NODE = 6, HALF = 0.7, PIXELS = 200, ARM_PIXELS = 80;
+  const SCALE = 38, EYE_X = cv.width / 2, EYE_Y = cv.height - 18;
+  const toCanvas = (x, y) => [EYE_X + x * SCALE, EYE_Y - y * SCALE];
+  const screenX = (x, y) => x / y * PIXELS / HALF; // a point's place on the screen, pixels from the centre
+  function line(a, b, colour, width, dash) {
+    ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(...toCanvas(...a)); ctx.lineTo(...toCanvas(...b)); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function dot(p, colour, filled) {
+    ctx.beginPath(); ctx.arc(...toCanvas(...p), 5, 0, 2 * Math.PI);
+    if (filled) { ctx.fillStyle = colour; ctx.fill(); } else { ctx.strokeStyle = colour; ctx.lineWidth = 2; ctx.stroke(); }
+  }
+  function draw() {
+    const angle = +$('axisDragAngle').value, mouse = +$('axisDragMouse').value;
+    $('axisDragAngleValue').textContent = angle + '°';
+    $('axisDragMouseValue').textContent = mouse + ' px';
+    const th = angle * Math.PI / 180, ax = [Math.cos(th), -Math.sin(th)]; // turned towards the eye
+    const s = mouse / PIXELS * HALF; // the mouse on the screen line, metres
+    // The ray (s, 1) t meets the axis (0, NODE) + k ax: t s = k ax0, t = NODE + k ax1.
+    const denominator = ax[0] - s * ax[1];
+    const k = Math.abs(denominator) > 1e-6 ? NODE * s / denominator : Infinity;
+    const t = NODE + k * ax[1];
+    const meets = isFinite(k) && t > 0;
+    const perPixel = Math.abs(NODE * ax[0] / (denominator * denominator)) * HALF / PIXELS; // dk / d(mouse pixel)
+    // The gizmo's arrow: 80 pixels long when the axis lies across the screen.
+    const arm = ARM_PIXELS / PIXELS * HALF * NODE;
+    const armPixels = Math.abs(screenX(arm * ax[0], NODE + arm * ax[1]));
+    const hidden = armPixels < ARM_PIXELS * 0.2;
+
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.font = '12px system-ui, sans-serif';
+    const faint = col('--line'), muted = col('--muted'), ink = col('--ink');
+    // What the eye sees, and the screen.
+    line([0, 0], [-HALF * 8, 8], faint, 1, [4, 4]);
+    line([0, 0], [HALF * 8, 8], faint, 1, [4, 4]);
+    line([-HALF, 1], [HALF, 1], col('--accent'), 3);
+    ctx.fillStyle = muted; ctx.fillText('the screen', ...toCanvas(HALF + 0.15, 0.95));
+    ctx.fillText('your eye', ...toCanvas(0.2, 0.1));
+    // The axis through the node, and the mouse's ray.
+    line([-12 * ax[0], NODE - 12 * ax[1]], [12 * ax[0], NODE + 12 * ax[1]], '#e5484d', 1.5);
+    line([0, 0], [s * 9, 9], ink, 1.2);
+    dot([s, 1], ink, true);
+    // The arrow handle, greyed when the editor leaves it out.
+    line([0, NODE], [arm * ax[0], NODE + arm * ax[1]], hidden ? faint : '#e5484d', 4);
+    dot([0, 0 + NODE], muted, false);
+    if (meets && Math.abs(k) < 40) dot([k * ax[0], NODE + k * ax[1]], '#e5484d', true);
+    const notes = [];
+    if (!meets)
+      notes.push('The ray never meets the axis in front of you: the node would be thrown to infinity.');
+    else
+      notes.push('The nearest point (filled) is <b>' + k.toFixed(2) + ' m</b> along the axis: the node moves that far for ' +
+        Math.abs(mouse) + ' pixels of mouse.');
+    notes.push('Here one more pixel moves it <b>' + (perPixel * 100).toFixed(perPixel < 0.1 ? 1 : 0) + ' cm</b>' +
+      (angle === 0 ? '' : ' (' + (perPixel / (NODE * HALF / PIXELS)).toFixed(1) + ' times as much as across the screen)') + '.');
+    notes.push('The arrow is <b>' + armPixels.toFixed(0) + ' px</b> long on screen (80 across it)' +
+      (hidden ? ': under a fifth of that, so the editor leaves it out.' : '.'));
+    $('axisDragInfo').innerHTML = notes.map(x => '<p>' + x + '</p>').join('');
+  }
+  $('axisDragAngle').addEventListener('input', draw);
+  $('axisDragMouse').addEventListener('input', draw);
   draw();
 })();
 

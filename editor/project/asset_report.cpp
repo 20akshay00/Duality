@@ -1,5 +1,7 @@
 #include "editor/project/asset_report.h"
 
+#include "duality/platform/geometry_list.h" // GX_MAX_POLYGONS, GX_MAX_VERTICES
+
 #include <cstdio>
 
 namespace {
@@ -179,5 +181,37 @@ AssetReport musicReport(uint64_t fileBytes)
     AssetReport r;
     r.facts.push_back({"Kind", "Music (a tracker module, played by Maxmod)"});
     r.facts.push_back({"ROM", byteSize(fileBytes)});
+    return r;
+}
+
+AssetReport modelReport(const ConvertedModel &model)
+{
+    AssetReport r;
+    const ModelReport &m = model.report;
+    r.facts.push_back({"Polygons", std::to_string(m.polygons) + " in one draw of its scene, " +
+                                       percent(m.polygons, GX_MAX_POLYGONS) + " of the DS's 2048 a frame"});
+    r.facts.push_back({"Vertices", std::to_string(m.vertices) + ", " + percent(m.vertices, GX_MAX_VERTICES) +
+                                       " of the 6144 a frame"});
+    size_t surfaces = 0;
+    for (const ConvertedMesh &mesh : model.meshes)
+        surfaces += mesh.surfaces.size();
+    r.facts.push_back({"Meshes", std::to_string(model.meshes.size()) + (model.meshes.size() == 1 ? " mesh, " : " meshes, ") +
+                                     std::to_string(surfaces) + (surfaces == 1 ? " surface" : " surfaces") +
+                                     " (a surface per material)"});
+    r.facts.push_back({"ROM", byteSize(uint64_t(m.commandBytes)) + " of geometry commands, sent from the ROM's copy "
+                                                                   "in main RAM each frame"});
+    if (!model.textureNames.empty() || m.textureBytes > 0)
+        r.facts.push_back({"Textures", std::to_string(model.textureNames.size()) + ", " +
+                                           byteSize(uint64_t(m.textureBytes)) + " of texture memory (" +
+                                           percent(m.textureBytes, TEXTURE_SLOT) + " of a 128 KB slot) and " +
+                                           byteSize(uint64_t(m.paletteBytes)) + " of palettes while it is shown"});
+    if (!model.materials.empty())
+        r.facts.push_back({"Materials", std::to_string(model.materials.size()) +
+                                            " (materials/" + model.name + "/NAME.material.json replaces one)"});
+    if (m.polygons > GX_MAX_POLYGONS / 2)
+        r.warnings.push_back("One draw takes over half the polygons the DS draws in a frame: lower the polygon "
+                             "count in the modelling program (Blender: the Decimate modifier)");
+    else if (m.vertices > GX_MAX_VERTICES / 2)
+        r.warnings.push_back("One draw takes over half the vertices the DS draws in a frame");
     return r;
 }

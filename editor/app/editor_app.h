@@ -15,6 +15,7 @@
 #include "editor/app/output_log.h"
 #include "editor/canvas/canvas_panel.h"
 #include "editor/canvas/canvas_textures.h"
+#include "editor/canvas/model_preview.h"
 #include "editor/canvas/preview_scene.h"
 #include "editor/document/open_scenes.h"
 #include "editor/panels/add_node_dialog.h"
@@ -181,6 +182,7 @@ private:
     const SceneDocument *previewDoc_ = nullptr; // what the preview holds
     uint64_t previewRevision_ = 0;
     std::unique_ptr<PreviewScene> alongside_;   // the scene beside it (a one-screen scene), or empty
+    std::unique_ptr<ModelPreview> modelPreview_; // a model selected in the FileSystem panel, turning
     CanvasAlongside alongsideChoice_;           // its name, the choices, and alongside_ once loaded
     std::vector<std::string> previewProblems_;
     InspectorChoices inspectorChoices_;

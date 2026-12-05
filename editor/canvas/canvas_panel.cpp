@@ -22,6 +22,7 @@
 #include "duality/nodes/2d/camera2d.h"
 #include "duality/nodes/2d/node2d.h"
 #include "duality/nodes/2d/sprite2d.h"
+#include "duality/nodes/3d/node3d.h"
 #include "duality/platform/platform.h"
 #include "duality/platform/pc/monitor/monitor_style.h"
 #include "duality/render/font.h"
@@ -135,6 +136,7 @@ void CanvasPanel::cancelDrag(PreviewScene &preview)
     boxing_ = false;
     tool_.cancel();
     gizmos_.cancel();
+    view3D_.cancelDrag(preview);
     preview.update();
 }
 
@@ -177,6 +179,8 @@ void CanvasPanel::draw(SceneDocument &doc, PreviewScene &preview, CanvasTextures
     ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY); // the wheel zooms instead of scrolling the window
     if (dv.mode == CanvasMode::World)
         dropAsset(dv, doc, preview, origin);
+    else if (dv.mode == CanvasMode::ThreeD && !dv.throughCamera)
+        dropAsset3D(dv, doc, preview, origin, size);
 
     ImDrawList *draw = ImGui::GetWindowDrawList();
     draw->PushClipRect(iv(origin), {origin.x + size.x, origin.y + size.y}, true);
@@ -193,11 +197,22 @@ void CanvasPanel::draw(SceneDocument &doc, PreviewScene &preview, CanvasTextures
             dv.orbitFramed = true;
             Viewport3D::frame(dv.orbit, preview, nullptr);
         }
-        const Node *selected = doc.selected >= 0 && preview.root() ? preview.find(doc.selectedPath()) : nullptr;
+        Node *selected = doc.selected >= 0 && preview.root() ? preview.find(doc.selectedPath()) : nullptr;
         hasCursor_ = false;
-        if (const std::optional<Node *> picked =
-                view3D_.draw(dv.orbit, dv.throughCamera, preview, selected, textures, origin, size))
-            selectFromCanvas(doc, preview, *picked);
+        View3DTools tools;
+        tools.gizmo = tool_.tool != CanvasTool::Select;
+        tools.tool = tool_.tool == CanvasTool::Rotate ? Gizmo3DTool::Rotate
+                     : tool_.tool == CanvasTool::Scale ? Gizmo3DTool::Scale
+                                                       : Gizmo3DTool::Move;
+        tools.localAxes = localAxes_;
+        tools.snap = snap3D_;
+        tools.snap.on = snap_ != ImGui::GetIO().KeyCtrl;
+        tools.editable = doc.selected >= 0 && !canvas_flags::locked(doc.file(), doc.selected);
+        const View3DResult r = view3D_.draw(dv.orbit, dv.throughCamera, preview, selected, tools, textures, origin, size);
+        if (r.picked)
+            selectFromCanvas(doc, preview, *r.picked);
+        if (r.gizmoFinished && !r.changes.empty() && doc.selected >= 0)
+            doc.execute(std::make_unique<SetPropertiesCommand>(doc.selected, doc.selectedInner, r.changes, r.label));
     }
     endPixelSampling(draw);
     if (dv.mode == CanvasMode::World)
@@ -239,6 +254,78 @@ void CanvasPanel::dropAsset(DocumentView &dv, SceneDocument &doc, PreviewScene &
     doc.execute(std::make_unique<AddNodeCommand>(parent, std::move(node)));
 }
 
+void CanvasPanel::dropAsset3D(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasPoint origin,
+                              CanvasPoint size)
+{
+    if (doc.nodeCount() == 0 || !ImGui::BeginDragDropTarget())
+        return;
+    std::optional<std::string> scene = asset_drag::accept(asset_drag::MODEL);
+    if (!scene)
+        scene = asset_drag::accept(asset_drag::SCENE);
+    ImGui::EndDragDropTarget();
+    if (!scene)
+        return;
+    Snap3D snap = snap3D_;
+    snap.on = snap_ != ImGui::GetIO().KeyCtrl;
+    const Vec3f world = view3D_.dropPoint(dv.orbit, origin, size, cp(ImGui::GetMousePos()), snap);
+    // Under the selected 3D node of this scene's own (else the root), in its space.
+    int parent = 0;
+    Vec3f local = world;
+    if (doc.selected >= 0 && doc.selectedInner.empty())
+        if (const Node *n = preview.find(doc.nodePath(doc.selected)); n && n->as<Node3D>())
+            parent = doc.selected;
+    if (const Node *n = preview.find(doc.nodePath(parent)))
+        if (const Node3D *n3 = n->as<Node3D>())
+        {
+            const Transform3D &t = n3->globalTransform();
+            auto f = [](Vector3 v) { return Vec3f{float(v.x.raw()) / 4096.0f, float(v.y.raw()) / 4096.0f, float(v.z.raw()) / 4096.0f}; };
+            local = Affine3f{Matrix3f::fromColumns(f(t.basis.x), f(t.basis.y), f(t.basis.z)), f(t.origin)}.inverseApply(world);
+        }
+    OrderedJson node{{"name", assetNodeName(*scene)},
+                     {"instance", *scene},
+                     {"props", OrderedJson{{"position", TransformGizmo3D::positionValue(local)}}}};
+    doc.execute(std::make_unique<AddNodeCommand>(parent, std::move(node)));
+}
+
+void CanvasPanel::drawSnap3D()
+{
+    const ImGuiStyle &style = ImGui::GetStyle();
+    bool clicked = false;
+    toggleButton("Local", localAxes_,
+                 "Move and rotate along the node's own axes (T); off: the world's. Scale always uses its own.", clicked);
+    if (clicked)
+        localAxes_ = !localAxes_;
+    ImGui::SameLine(0, TOOLBAR_GAP);
+    if (iconToggle("##snap", "snap", snap_,
+                   "Snap: moves, turns and scales in steps (Ctrl while dragging: the opposite). A dropped model "
+                   "lands on the grid."))
+        snap_ = !snap_;
+    ImGui::SameLine(0, TOOLBAR_GAP);
+    char steps[64];
+    std::snprintf(steps, sizeof steps, "%g m  %g\xC2\xB0  %g %%##snapSteps", double(snap3D_.metres),
+                  double(snap3D_.degrees), double(snap3D_.scalePercent));
+    if (ImGui::Button(steps))
+        ImGui::OpenPopup("##snapSteps3D");
+    if (ImGui::IsItemHovered())
+        editor_tooltip::text("The snapping steps: a move, a turn, a scale (click to change)");
+    if (ImGui::BeginPopup("##snapSteps3D"))
+    {
+        const float w = ImGui::GetFontSize() * 6 + style.FramePadding.x * 2;
+        ImGui::SetNextItemWidth(w);
+        if (ImGui::InputFloat("Move (m)", &snap3D_.metres, 0.25f, 1.0f, "%g"))
+            snap3D_.metres = std::clamp(snap3D_.metres, 0.001f, 100.0f);
+        ImGui::SetNextItemWidth(w);
+        if (ImGui::InputFloat("Rotate (degrees)", &snap3D_.degrees, 5.0f, 15.0f, "%g"))
+            snap3D_.degrees = std::clamp(snap3D_.degrees, 0.1f, 180.0f);
+        ImGui::SetNextItemWidth(w);
+        if (ImGui::InputFloat("Scale (%)", &snap3D_.scalePercent, 5.0f, 10.0f, "%g"))
+            snap3D_.scalePercent = std::clamp(snap3D_.scalePercent, 1.0f, 100.0f);
+        if (ImGui::Button("Godot's (1 m, 15, 10 %)"))
+            snap3D_ = Snap3D{};
+        ImGui::EndPopup();
+    }
+}
+
 void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const CanvasAlongside &alongside)
 {
     // Three groups: the tools on the left (icons), the views in the middle, snapping on the right.
@@ -256,9 +343,14 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const Canvas
                   "Select (Q): click to select, drag to move. Shift+click: add or remove; drag on empty space: a box; "
                   "Alt+click: the next thing under the cursor (what's covered)",
                   CanvasTool::Select},
-                 {"##move", "tool_move", "Move (W): drag the arrows", CanvasTool::Move},
-                 {"##rotate", "tool_rotate", "Rotate (E): drag the ring; Shift: 15 degree steps", CanvasTool::Rotate},
-                 {"##scale", "tool_scale", "Scale (R): drag the squares", CanvasTool::Scale}};
+                 {"##move", "tool_move", "Move (W): drag the arrows (3D: an arrow along its axis, a square across its plane)",
+                  CanvasTool::Move},
+                 {"##rotate", "tool_rotate",
+                  "Rotate (E): drag the ring; Shift: 15 degree steps (3D: a ring about its axis, the outer one about the "
+                  "line of sight)",
+                  CanvasTool::Rotate},
+                 {"##scale", "tool_scale", "Scale (R): drag the squares (3D: a box along its axis, the centre for all three)",
+                  CanvasTool::Scale}};
     for (const auto &t : TOOLS)
     {
         if (&t != &TOOLS[0])
@@ -327,9 +419,19 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const Canvas
     ImGui::SameLine(0, 0);
     const float viewsEnd = ImGui::GetCursorPosX();
 
-    // Snapping, against the right edge: the toggle and the grid's size.
+    // Snapping, against the right edge: the toggle and the grid's size (3D: local axes, the toggle, the steps).
     const float gridWidth = ImGui::GetFontSize() * 5;
     const float snapWidth = std::max(ImGui::GetFrameHeight(), iconSize() + 2 * style.FramePadding.y);
+    if (threeD)
+    {
+        char steps[64];
+        std::snprintf(steps, sizeof steps, "%g m  %g\xC2\xB0  %g %%", double(snap3D_.metres), double(snap3D_.degrees),
+                      double(snap3D_.scalePercent));
+        const float width = buttonWidth("Local") + TOOLBAR_GAP + snapWidth + TOOLBAR_GAP + buttonWidth(steps);
+        ImGui::SetCursorPosX(std::max(startX + avail - width, viewsEnd + 16));
+        drawSnap3D();
+        return;
+    }
     const float restX = std::max(startX + avail - (snapWidth + TOOLBAR_GAP + gridWidth), viewsEnd + 16);
     ImGui::SetCursorPosX(restX);
     if (iconToggle("##snap", "snap", snap_,
@@ -1134,7 +1236,7 @@ void CanvasPanel::handleKeys(DocumentView &dv, SceneDocument &doc, PreviewScene 
 {
     if (!panelHasFocus() || ImGui::GetIO().WantTextInput)
         return;
-    if (tool_.dragging() || gizmos_.dragging())
+    if (dragging())
     {
         if (ImGui::Shortcut(ImGuiKey_Escape))
             cancelDrag(preview);
@@ -1153,7 +1255,8 @@ void CanvasPanel::handleKeys(DocumentView &dv, SceneDocument &doc, PreviewScene 
         Viewport3D::handleViewKeys(dv.orbit, preview);
         if (ImGui::Shortcut(ImGuiKey_F))
             Viewport3D::frame(dv.orbit, preview, doc.selected >= 0 ? preview.find(doc.selectedPath()) : nullptr);
-        return; // moving nodes in 3D comes with 3D-13
+        if (ImGui::Shortcut(ImGuiKey_T))
+            localAxes_ = !localAxes_;
     }
     if (ImGui::Shortcut(ImGuiKey_Q))
         tool_.tool = CanvasTool::Select;

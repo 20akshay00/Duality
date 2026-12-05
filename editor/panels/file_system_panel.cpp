@@ -26,6 +26,7 @@ const char *iconName(ProjectFileKind kind, bool open)
     case ProjectFileKind::Art: return "art";
     case ProjectFileKind::Map: return "map";
     case ProjectFileKind::TileSet: return "tileset";
+    case ProjectFileKind::Model: return "model";
     case ProjectFileKind::Sound: return "sound";
     case ProjectFileKind::Music: return "music";
     case ProjectFileKind::Font: return "font";
@@ -46,6 +47,7 @@ std::string assetRole(const ProjectFileEntry &e)
     case ProjectFileKind::Art: return "Texture \"" + e.assetName + "\"";
     case ProjectFileKind::Scene: return "Scene \"" + e.assetName + "\"";
     case ProjectFileKind::Map: return "Map, its scene \"" + e.assetName + "\"";
+    case ProjectFileKind::Model: return "Model, its scene \"" + e.assetName + "\" (drag it into the 3D view)";
     case ProjectFileKind::Sound:
     case ProjectFileKind::Music: return "Sound \"" + e.assetName + "\"";
     case ProjectFileKind::Font: return "Font \"" + e.assetName + "\"";
@@ -63,6 +65,7 @@ const char *dragType(const ProjectFileEntry &e)
     case ProjectFileKind::Art: return asset_drag::TEXTURE;
     case ProjectFileKind::Scene:
     case ProjectFileKind::Map: return asset_drag::SCENE;
+    case ProjectFileKind::Model: return asset_drag::MODEL;
     case ProjectFileKind::Sound:
     case ProjectFileKind::Music: return asset_drag::SOUND;
     case ProjectFileKind::Font: return asset_drag::FONT;
@@ -274,7 +277,8 @@ void FileSystemPanel::dropTarget(const std::string &folder)
 {
     if (!ImGui::BeginDragDropTarget())
         return;
-    for (const char *type : {asset_drag::TEXTURE, asset_drag::SCENE, asset_drag::SOUND, asset_drag::FONT, "DL_FILE"})
+    for (const char *type :
+         {asset_drag::TEXTURE, asset_drag::SCENE, asset_drag::MODEL, asset_drag::SOUND, asset_drag::FONT, "DL_FILE"})
         if (const ImGuiPayload *p = ImGui::AcceptDragDropPayload(type); p && p->IsDelivery() && !dragged_.empty())
         {
             const size_t slash = dragged_.rfind('/');
