@@ -46,8 +46,10 @@ Emulators: `..\melonDS.exe`, `..\DeSmuME.exe`. From PowerShell run `.cmd` files 
   `save/` -> `nodes/` (`object/` Node, registry, signals; `tree/` SceneTree, renderer, tweens, transitions,
   SceneStage, `renderer_3d`; `io/` scene files; node types in `2d/`, `3d/`, `audio/`, `gui/`) -> the game. Tests mirror the folders.
   `duality/tools/` and `tools/` are PC-only (converters, `dlscene`), never in a ROM.
-- **Wi-Fi link to a DSi** (`link/`, docs/remote-run.html): `protocol.h` (messages), `receiver/` (dlrun.nds),
-  `sender.cpp` (PC side; `tools\dlsend GAME.nds`), `probe/` (R0).
+- **Wi-Fi link to a DSi** (docs/remote-run.html): the DSi's end in `duality/platform/nds/remote/` (built with
+  `DL_LINK`: `build DEBUG=1` -> `build/ds-debug/NAME.nds`, and dlrun); `link/`: `protocol.h` (messages),
+  `receiver/` (dlrun.nds), PC side `sender.cpp` + `dsi_watcher.cpp` (`tools\dlsend GAME.nds [--watch]`; the
+  editor's Project > Watch the DSi, `editor/project/dsi_watch`), `probe/` (R0).
 - **Editor** (`editor/`, above everything): `app/` (EditorApp: `editor_app.cpp` frame and life cycle,
   `editor_commands.cpp` every command, `editor_menu_bar.cpp` menus and Play), `document/` (plain C++, tested:
   the scene file, commands with undo, `canvas_flags`), `canvas/` (the scene in the real engine via

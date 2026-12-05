@@ -124,6 +124,11 @@ void start()
             char line[200];
             if (watch_.describe(line, sizeof line) > 0)
                 debug::log("%s", line);
+            const FrameWatch::Second &second = watch_.lastSecond();
+            uint32_t meanMicros = 0;
+            for (uint32_t stage : second.stageMicros)
+                meanMicros += stage;
+            platform::reportFrameSecond(second.frames, second.dropped, meanMicros, second.slowestMicros);
             if (showTimes_)
                 drawFrameTimes(watch_.lastSecond());
         }

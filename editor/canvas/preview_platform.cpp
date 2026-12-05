@@ -139,6 +139,7 @@ uint32_t ticks()
 }
 uint32_t ticksToMicros(uint32_t t) { return t / 1000u; }
 uint32_t geometrySendTicks() { return 0; }
+void reportFrameSecond(int, int, uint32_t, uint32_t) {}
 ThreeDLoad threeDLoad() { return {}; }
 
 // The preview draws on demand (preview_scene.h), never through present().

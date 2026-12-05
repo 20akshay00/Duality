@@ -8,6 +8,9 @@
 
 #include "duality/core/assert.h"
 #include "duality/core/memory/block_allocator.h"
+#if defined(DL_LINK)
+#include "duality/platform/nds/remote/debug_link.h"
+#endif
 
 #include <initializer_list>
 #include <nds.h>
@@ -738,6 +741,9 @@ void init()
     cpuStartTiming(2); // timers 2 and 3, cascaded into a 32-bit counter (platform::ticks)
     disableSleep();    // the engine sleeps when the lid closes, between frames (os.cpp)
     consoleDebugInit(DebugDevice_NOCASH); // stderr (debug::log) to the emulator's log
+#if defined(DL_LINK)
+    debug_link::start(); // debug builds: the Wi-Fi link to the PC (remote/debug_link.h)
+#endif
 }
 
 const ScreenLayout &screenLayout() { return LAYOUT; }
@@ -855,6 +861,15 @@ uint32_t ticks() { return cpuGetTiming(); } // timers 2+3 cascaded, at the bus c
 
 uint32_t ticksToMicros(uint32_t t) { return uint32_t(uint64_t(t) * 1000000u / BUS_CLOCK); }
 uint32_t geometrySendTicks() { return lastSendTicks; }
+
+void reportFrameSecond(int frames, int dropped, uint32_t meanMicros, uint32_t slowestMicros)
+{
+#if defined(DL_LINK)
+    debug_link::reportSecond(frames, dropped, meanMicros, slowestMicros, keptPolygons, keptVertices);
+#else
+    (void)frames, (void)dropped, (void)meanMicros, (void)slowestMicros;
+#endif
+}
 
 ThreeDLoad threeDLoad()
 {
@@ -1039,8 +1054,14 @@ void present(const DisplayState &state)
 
     // 3. Wait for VBlank (its interrupt has armed the line DMAs), then copy to the hardware
     // while nothing is being drawn: first the registers, then the copies (OAM, palettes,
-    // tiles), which may take most of VBlank.
+    // tiles), which may take most of VBlank. Debug builds do the link's work first, and wait
+    // in a way that lets the Wi-Fi thread run (remote/debug_link.h).
+#if defined(DL_LINK)
+    debug_link::beforeVBlank();
+    debug_link::waitForVBlank();
+#else
     swiWaitForVBlank();
+#endif
     static bool mainOnBottom = false;
     if (state.mainOnBottom != mainOnBottom) // the engines trade screens: one register bit
     {

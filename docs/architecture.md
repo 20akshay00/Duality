@@ -650,9 +650,18 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       builds only, `.part` + rename on the SD card, no NAND writes; steps R0 (Wi-Fi probe) to R5;
       R0 done; R1 done (`link/receiver` = dlrun.nds, `link/sender.cpp` + `tools/dlsend`, messages
       in `link/protocol.h`); R2 done (2026-12-05, works on the DSi): a received build starts through the loader TWiLight
-      leaves in RAM (`link/receiver/source/resident_loader.h`: its header is pointed at run.nds,
-      then exit). The usual loader, devkitPro's nds-bootloader, is GPL-2.0+ and duality is MIT, so
-      none is copied in; only its header layout is followed;
+      leaves in RAM (`duality/platform/nds/remote/resident_loader.h`: its header is pointed at
+      run.nds, then exit). The usual loader, devkitPro's nds-bootloader, is GPL-2.0+ and duality is
+      MIT, so none is copied in; only its header layout is followed. R3 works on the DSi
+      (2026-12-05): `build DEBUG=1` makes a DS debug build (`DL_LINK`, `build/ds-debug/`, ARM7
+      `arm7_dswifi_maxmod`) carrying the link; the DSi's end lives in the engine,
+      `duality/platform/nds/remote/` (dlrun compiles the same files), hooked in at
+      `platform::init`, the frame wait (yields to the Wi-Fi thread), `core::panic` and
+      `debug::setLineSink`; Watch streams Log/Panic/Frames to `link/dsi_watcher` (dlsend
+      `--watch`, the editor's Project > Watch the DSi into Output and Problems); quitting a debug
+      build returns to dlrun (`--return-to=` argument; L+R+START+SELECT, which the stock ARM7
+      program watches; `exit` from inside an interrupt is wrapped, `exit_in_interrupt.cpp`; the
+      power button doesn't reach a debug build yet, docs/remote-run.html "Known limitations");
     - dragging a scene or texture from an Assets panel (there is no Assets panel yet);
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.

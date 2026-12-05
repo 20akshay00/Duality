@@ -124,6 +124,19 @@ ELF      := $(BUILDDIR)/$(NAME).elf
 MAP      := $(BUILDDIR)/$(NAME).map
 ROM      := $(NAME).nds
 
+# DEBUG=1 on the DS: a debug build, with the Wi-Fi link to the PC (docs/remote-run.html; DL_LINK,
+# duality/platform/nds/remote/debug_link.h): logs, panics and frame timings go to the editor, and
+# the next build sent replaces it. Still -O2, so timings stay real. Its ROM, build/ds-debug/NAME.nds,
+# is never the release ROM. (On the PC, `build pc DEBUG=1` means -O0 for gdb.)
+DEBUG ?= 0
+ifeq ($(DEBUG),1)
+    DS_DEBUG_DIR := $(BUILDDIR)/ds-debug
+    ELF          := $(DS_DEBUG_DIR)/$(NAME).elf
+    MAP          := $(DS_DEBUG_DIR)/$(NAME).map
+    ROM          := $(DS_DEBUG_DIR)/$(NAME).nds
+    GAME_VARIANT := $(GAME_VARIANT)-debug
+endif
+
 # Scripts: a game class in one header (DL_NODE in its body) is registered by a generated
 # file, build/gen/HEADER.cpp, written by dlscript (duality/tools/script_scanner.h) and
 # compiled as one of the game's sources. Every header gets one (empty when it has no
@@ -228,12 +241,19 @@ SPECS    := $(BLOCKSDS)/sys/crts/$(if $(DSI_DATA),dsi,ds)_arm9.specs
 ARM7ELF  := $(BLOCKSDS)/sys/arm7/main_core/arm7_maxmod.elf
 LIBDIRS  := $(BLOCKSDS)/libs/maxmod $(BLOCKSDS)/libs/libnds
 LIBS     := -lmm9 -lnds9 -lstdc++ -lc
+# A debug build: the ARM7 program with Wi-Fi and Maxmod, and dswifi's ARM9 half.
+ifeq ($(DEBUG),1)
+    ARM7ELF    := $(BLOCKSDS)/sys/arm7/main_core/arm7_dswifi_maxmod.elf
+    LIBDIRS    += $(BLOCKSDS)/libs/dswifi
+    LIBS       := -ldswifi9 $(LIBS)
+    DS_DEFINES := -DDL_LINK
+endif
 
 # Includes: "duality/..." from the engine, game headers relative to the game folder.
 INCLUDEFLAGS := -I$(DUALITY) -I. $(foreach path,$(LIBDIRS),-I$(path)/include)
 WARNFLAGS    := -Wall -Wno-unused-but-set-variable -Wunused-result
 
-CXXFLAGS += -std=gnu++20 $(WARNFLAGS) $(INCLUDEFLAGS) $(DEFINES) $(ARCH) -O2 \
+CXXFLAGS += -std=gnu++20 $(WARNFLAGS) $(INCLUDEFLAGS) $(DEFINES) $(DS_DEFINES) $(ARCH) -O2 \
             -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti \
             -specs=$(SPECS)
 
@@ -244,7 +264,9 @@ OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUN
         $(MATERIALS_OBJ) $(MODELS_OBJ) $(NAME_OBJ)
 DEPS := $(OBJS:.o=.d) $(HOST_OBJS:.o=.d)
 
-LDFLAGS := $(ARCH) $(foreach path,$(LIBDIRS),-L$(path)/lib) -Wl,-Map,$(MAP) $(DEFINES) \
+# --wrap=exit: exit() from inside an interrupt skips the C library's clean-up
+# (duality/platform/nds/exit_in_interrupt.cpp).
+LDFLAGS := $(ARCH) $(foreach path,$(LIBDIRS),-L$(path)/lib) -Wl,-Map,$(MAP) $(DEFINES) -Wl,--wrap=exit \
            -Wl,--start-group $(LIBS) -Wl,--end-group -specs=$(SPECS)
 
 ifeq ($(VERBOSE),1)
@@ -308,6 +330,7 @@ $(ROM): $(ELF) FORCE
 
 $(ELF): $(OBJS) $(GAME_SRCS_LIST)
 	@echo "  LD      $@"
+	@mkdir -p $(@D)
 	$(V)$(CC) -o $@ $(OBJS) $(LDFLAGS)
 
 $(BUILDDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp

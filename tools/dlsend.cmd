@@ -1,6 +1,7 @@
 @echo off
-rem Send a build to a DSi running dlrun.nds over Wi-Fi (docs/remote-run.html, step R1).
-rem   dlsend GAME.nds [--code NNNN] [--to ADDRESS]
+rem Send a build to a DSi running dlrun.nds or a debug build over Wi-Fi (docs/remote-run.html).
+rem   dlsend GAME.nds [--code NNNN] [--to ADDRESS] [--watch [--frames]]
+rem   dlsend --watch [--frames]
 rem   dlsend --find
 rem Builds build\tools\dlsend.exe first when its sources changed.
 setlocal

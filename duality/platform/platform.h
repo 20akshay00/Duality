@@ -182,6 +182,10 @@ uint32_t ticksToMicros(uint32_t ticks);
 // when VBlank starts shows its picture a frame late.
 uint32_t geometrySendTicks();
 
+// One second's frame figures (frame_watch.h), once a second from app.cpp. A DS debug build sends
+// them to the PC over Wi-Fi (docs/remote-run.html); elsewhere nothing happens.
+void reportFrameSecond(int frames, int dropped, uint32_t meanMicros, uint32_t slowestMicros);
+
 // What the 3D hardware says about its load, for measuring how much 3D a frame and a line can
 // take (site/onboarding/3d.md). The DS reads its own registers: RAM_COUNT, RDLINES_COUNT and
 // DISP3DCNT's two flags. The PC host fills what its model knows and leaves the timing unknown.

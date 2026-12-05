@@ -30,6 +30,7 @@
 #include "editor/panels/problems_panel.h"
 #include "editor/panels/signals_panel.h"
 #include "editor/panels/project_settings_window.h"
+#include "editor/project/dsi_watch.h"
 #include "editor/project/game_runner.h"
 #include "editor/project/project_watcher.h"
 #include "editor/app/asset_audio.h"
@@ -197,6 +198,7 @@ private:
     std::optional<std::string> chosenFolder_;
 
     GameRunner runner_;
+    DsiWatch dsiWatch_; // Project > Watch the DSi (docs/remote-run.html)
     ProjectWatcher watcher_;
     void pollOutsideChanges(); // files changed outside the editor: reload what shows them
     std::optional<PlayRequest> pendingPlay_; // waits for a types update (one build at a time)

@@ -5,6 +5,12 @@
 
 namespace debug {
 
+namespace {
+LineSink lineSink = nullptr;
+}
+
+void setLineSink(LineSink sink) { lineSink = sink; }
+
 void log(const char *fmt, ...)
 {
     // One write per line: the DS's debug port shows each write as it arrives.
@@ -17,6 +23,8 @@ void log(const char *fmt, ...)
         return;
     if (n > int(sizeof line) - 2)
         n = int(sizeof line) - 2;
+    if (lineSink)
+        lineSink(line, n);
     line[n] = '\n';
     std::fwrite(line, 1, size_t(n) + 1, stderr);
 }

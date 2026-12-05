@@ -1,5 +1,5 @@
-// The loader TWiLight Menu++ leaves in RAM, used to start a received build (step R2 of
-// docs/remote-run.html).
+// The loader TWiLight Menu++ leaves in RAM, used to start a received build and to return to dlrun
+// (steps R2-R3 of docs/remote-run.html). Built with DL_LINK only (dlrun and debug builds).
 //
 // When TWiLight (or the homebrew menu) starts a homebrew program, it leaves two things in main RAM
 // so the program can return to the menu: a "bootstub" at 0x02FF4000 and the loader that starts .nds
@@ -9,6 +9,9 @@
 // sd:/BOOT.NDS, i.e. TWiLight itself.
 //
 // To start run.nds instead, we set that cluster and the argv in the loader's header, then exit.
+// The stub and the loader survive in RAM into the program the loader starts (TWiLight's loader
+// clears main RAM only below 0x02FF4000, bootloader_app/source/boot.c, resetMemory_ARM7), so a
+// debug build can point it again: back at dlrun, or at the next build it received.
 // Nothing is written to NAND or to the SD card; powering off forgets the change. Duality ships no
 // loader of its own (the loaders are GPL; this follows their header layout, copying no code).
 //
@@ -16,8 +19,8 @@
 //   TWiLight (universal/bootstub/bootstub.s): 2 arm9reboot, 3 arm7reboot, 4 loader address, 5 size
 //   devkitPro (nds-hb-menu, libnds's struct __bootstub): 2 arm9reboot, 3 arm7reboot, 4 size; the
 //   loader follows the stub's code.
-// The stub copies only `size` bytes of the loader, so argv is written right after the loader and
-// the size grows to cover it.
+// The stub copies only `size` bytes of the loader, so argv is written where the header's argStart
+// says and the size grows to cover it.
 //
 // Loader header layouts (word 0 is a branch, "b startUp", top byte 0xEA):
 //   word                TWiLight   devkitPro
@@ -63,27 +66,25 @@ struct ResidentLoaderReport
 // Reads the stub and the loader header. Writes nothing.
 ResidentLoaderReport inspectResidentLoader();
 
-// The loader's RAM lies under the ARM9's DTCM (BlocksDS maps it at 0x02FF4000), so the ARM9's own
-// writes can't reach it, but the ARM7 or DMA could. To be safe against that, the stub and loader
-// are copied away first thing in main, and only that copy is checked and changed; the launch
-// writes it back and exits at once (the stub moves the loader to VRAM straight away).
+// The loader's RAM lies under the ARM9's DTCM (BlocksDS maps it at 0x02FF4000; libnds reaches the
+// RAM through a mirror). The stub and loader are copied away first thing, and only that copy is
+// checked and changed; it is written back when the loader's target changes.
 // Returns false when there is no usable loader to keep.
 bool keepResidentLoader();
-
-struct LoaderDamageReport
-{
-    u32 changedWords = 0; // words that differ from the kept copy
-    u32 firstChanged = 0; // byte offsets from the stub's start
-    u32 lastChanged = 0;
-};
-// Compares the loader's RAM with the kept copy. Writes nothing.
-LoaderDamageReport compareWithKeptLoader();
 
 // The first FAT cluster of a file (BlocksDS's stat gives it as st_ino). 0 if the file is missing.
 u32 firstClusterOf(const char *path);
 
-// Writes the kept loader back, pointed at path, and exits into it. Returns only when that isn't
+// What the loader starts when this program quits:
+//   path        the .nds to start; nullptr = the menu (cluster 0x0FFFFFFF: TWiLight's BOOT.NDS)
+//   returnPath  nullptr, or a path given to the started program as "--return-to=<returnPath>"
+//               (link/protocol.h, RETURN_TO_ARGUMENT); argv[0] is always path itself.
+// Writes the kept copy back to RAM; nothing else changes until the program quits (exit, the
+// power button). Returns nullptr on success, else why not.
+const char *pointResidentLoaderAt(const char *path, const char *returnPath);
+
+// pointResidentLoaderAt, then quits into the loader at once. Returns only when that isn't
 // possible, with the reason. Shut Wi-Fi down first.
-const char *startThroughResidentLoader(const char *path);
+const char *startThroughResidentLoader(const char *path, const char *returnPath);
 
 } // namespace remote

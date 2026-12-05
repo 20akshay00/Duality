@@ -1,9 +1,14 @@
 // See resident_loader.h.
 
-#include "resident_loader.h"
+#if defined(DL_LINK)
+
+#include "duality/platform/nds/remote/resident_loader.h"
+
+#include "link/protocol.h"
 
 #include <nds.h>
 #include <sys/stat.h>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <unistd.h>
@@ -18,7 +23,8 @@ constexpr u32 STUB_ARM7_ADDRESS = 0x02FF4000;  // the stub as its own pointers s
 // keeps its own data from 0x02FFE000.
 constexpr u32 STUB_AREA_BYTES = 0x02FFE000 - STUB_ARM7_ADDRESS;
 constexpr u32 DEVKITPRO_SEARCH_BYTES = 4 * 1024; // how far after the stub's header to look
-constexpr u32 MAX_PATH_BYTES = 128;               // argv room needed after the loader
+constexpr u32 MAX_ARGV_BYTES = 320;               // argv room needed after the loader: two paths
+constexpr u32 MENU_CLUSTER = 0x0FFFFFFF;          // "none": the loader starts sd:/BOOT.NDS (TWiLight)
 
 struct LoaderLayout
 {
@@ -57,7 +63,7 @@ const char *loaderMismatch(const LoaderLayout &layout, u32 offset, u32 loaderSiz
     if (!isFlag(loader[layout.dsiMode]))
         return "dsiMode not 0/1";
     u32 argStart = loader[layout.argStart];
-    if (argStart < 64 || offset + argStart + MAX_PATH_BYTES > STUB_AREA_BYTES)
+    if (argStart < 64 || offset + argStart + MAX_ARGV_BYTES > STUB_AREA_BYTES)
         return "argStart out of range";
     if (loader[layout.argSize] > 1024)
         return "argSize out of range";
@@ -189,23 +195,6 @@ bool keepResidentLoader()
     return true;
 }
 
-LoaderDamageReport compareWithKeptLoader()
-{
-    LoaderDamageReport damage;
-    DC_FlushRange(__system_bootstub, STUB_AREA_BYTES);
-    volatile u32 *stub = stubWords();
-    for (u32 i = 0; i < keptBytes / 4; i++)
-    {
-        if (stub[i] == keptArea[i])
-            continue;
-        if (damage.changedWords == 0)
-            damage.firstChanged = i * 4;
-        damage.lastChanged = i * 4;
-        damage.changedWords++;
-    }
-    return damage;
-}
-
 u32 firstClusterOf(const char *path)
 {
     // BlocksDS's stat sets st_ino to the file's first FAT cluster (fno.fclust).
@@ -215,52 +204,79 @@ u32 firstClusterOf(const char *path)
     return u32(info.st_ino);
 }
 
-const char *startThroughResidentLoader(const char *path)
+const char *pointResidentLoaderAt(const char *path, const char *returnPath)
 {
     if (keptBytes == 0)
         return "no loader was kept at start";
     const FoundLoader &found = keptLoader;
     const LoaderLayout &layout = *found.layout;
-    u32 cluster = firstClusterOf(path);
-    if (cluster < 2)
-        return "run.nds not found on the SD card";
-
-    // argv: one string, the file's own path (BlocksDS reads NitroFS from it). Strings are packed
-    // one after another, each with its NUL; argSize counts every byte.
-    u32 pathBytes = u32(strlen(path)) + 1;
-    if (pathBytes > MAX_PATH_BYTES)
-        return "path too long";
     u32 *loader = keptArea + found.report.loaderOffset / 4;
+
+    // argv: the file's own path (BlocksDS reads NitroFS from it), then "--return-to=..." if
+    // asked. Strings are packed one after another, each with its NUL; argSize counts every byte.
+    // The menu gets no argv at all (argSize 0), as TWiLight left it.
+    char argv[MAX_ARGV_BYTES] = {};
+    u32 argBytes = 0;
+    u32 cluster = MENU_CLUSTER;
+    if (path)
+    {
+        cluster = firstClusterOf(path);
+        if (cluster < 2)
+            return "file to start not found on the SD card";
+        int written = snprintf(argv, sizeof argv, "%s", path);
+        argBytes = u32(written) + 1;
+        if (argBytes >= sizeof argv)
+            return "path too long for argv";
+        if (returnPath)
+        {
+            written = snprintf(argv + argBytes, sizeof argv - argBytes, "%s%s",
+                               remote::RETURN_TO_ARGUMENT, returnPath);
+            argBytes += u32(written) + 1;
+        }
+        if (argBytes > sizeof argv)
+            return "paths too long for argv";
+    }
     u32 argStart = (loader[layout.argStart] + 3) & ~3u;
-    u32 argWords = (pathBytes + 3) / 4;
+    u32 argWords = (argBytes + 3) / 4;
     u32 loaderEnd = argStart + argWords * 4;
     if (argStart < 64 || found.report.loaderOffset + loaderEnd > STUB_AREA_BYTES)
         return "no room for argv after the loader";
 
-    // Change the kept copy (never the live RAM, which is being overwritten).
-    u32 packed[MAX_PATH_BYTES / 4] = {};
-    memcpy(packed, path, pathBytes);
+    // Change the kept copy, then write all of it back (the live RAM may have been touched).
+    u32 packed[MAX_ARGV_BYTES / 4] = {};
+    memcpy(packed, argv, argBytes);
     for (u32 i = 0; i < argWords; i++)
         loader[argStart / 4 + i] = packed[i];
     loader[layout.argStart] = argStart;
-    loader[layout.argSize] = pathBytes;
+    loader[layout.argSize] = argBytes;
     loader[layout.fileCluster] = cluster;
     u32 newSize = loaderEnd > found.report.loaderSize ? loaderEnd : found.report.loaderSize;
     keptArea[found.sizeWord] = newSize;
     u32 writeBytes = found.report.loaderOffset + newSize;
+    keptBytes = writeBytes > keptBytes ? writeBytes : keptBytes;
 
-    // Write it all back and leave at once, with interrupts off so nothing runs in between. The
-    // ARM9 copies the loader to VRAM after switching its memory protection off: push the writes
-    // out of the cache first.
+    // With interrupts off, so nothing reads a half-written loader. The ARM9 later copies the
+    // loader to VRAM after switching its memory protection off: push the writes out of the cache.
+    const u32 interrupts = REG_IME;
     REG_IME = 0;
     volatile u32 *stub = stubWords();
     for (u32 i = 0; i < writeBytes / 4; i++)
         stub[i] = keptArea[i];
     DC_FlushRange(__system_bootstub, STUB_AREA_BYTES);
+    REG_IME = interrupts;
+    return nullptr;
+}
 
+const char *startThroughResidentLoader(const char *path, const char *returnPath)
+{
+    if (const char *problem = pointResidentLoaderAt(path, returnPath))
+        return problem;
     // _exit, not exit: no cleanup handlers, which might wait for interrupts. libnds's _exit jumps
     // into the stub's arm9reboot, which starts the loader, which starts path.
+    REG_IME = 0;
     _exit(0);
 }
 
 } // namespace remote
+
+#endif // DL_LINK

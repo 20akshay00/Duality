@@ -31,8 +31,14 @@ void printAt(int row, int col, const char *fmt, ...) __attribute__((format(print
 /// Writes one printf-style line to the developer's log (the newline is added; at most 255
 /// characters).
 ///
-/// The log is the PC host's terminal; on the DS, the emulator's log (melonDS, no$gba). It costs a
-/// formatted print: keep it out of every-frame code in builds you measure.
+/// The log is the PC host's terminal; on the DS, the emulator's log (melonDS, no$gba); on a DSi
+/// running a build sent over Wi-Fi, the editor's Output. It costs a formatted print: keep it out
+/// of every-frame code in builds you measure.
 void log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+
+// For the platform layer, not games: a function that also receives every log line (without its
+// newline), e.g. the DSi's Wi-Fi link in debug builds. nullptr removes it.
+using LineSink = void (*)(const char *line, int length);
+void setLineSink(LineSink sink);
 
 } // namespace debug

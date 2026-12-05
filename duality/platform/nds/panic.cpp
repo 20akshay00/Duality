@@ -1,6 +1,9 @@
 // DS crash screen: red top screen, message on the bottom screen, halt.
 
 #include "duality/core/assert.h"
+#if defined(DL_LINK)
+#include "duality/platform/nds/remote/debug_link.h"
+#endif
 
 #include <nds.h>
 
@@ -39,8 +42,14 @@ void panic(const char *file, int line, const char *fmt, ...)
     printf("\x1b[2J");                  // clear the console
     printf("PANIC\n\n%s\n\nat %s:%d\n", message, file, line);
 
+#if defined(DL_LINK)
+    // Debug builds: the PC is told, and the next build sent still replaces this one.
+    printf("\nThe next Play replaces it;\nL+R+START+SELECT quits.\n");
+    debug_link::afterPanic(message, file, line);
+#else
     while (true)
         swiWaitForVBlank();
+#endif
 }
 
 } // namespace core

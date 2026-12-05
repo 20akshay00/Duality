@@ -1,30 +1,63 @@
-// dlsend: send a build to a DSi running dlrun.nds (step R1 of docs/remote-run.html).
+// dlsend: send a build to a DSi running dlrun.nds or a debug build (docs/remote-run.html).
 //
 //   dlsend GAME.nds                  find the DSi and send; asks for the pairing code once
 //   dlsend GAME.nds --code 1234      the code the DSi shows (remembered per DSi afterwards)
 //   dlsend GAME.nds --to 192.168.137.36   when several DSis answer, or Find gets no answer
+//   dlsend GAME.nds --watch          send, then print what the DSi says (logs, panics) until
+//                                    Ctrl+C; --frames adds a line of frame figures each second
+//   dlsend --watch                   watch without sending
 //   dlsend --find                    list the DSis that answer
 //
 // Exit code 0 when the DSi confirmed the build (checksum matched, saved as sd:/duality/run.nds).
 
+#include "link/dsi_watcher.h"
 #include "link/protocol.h"
 #include "link/sender.h"
 
 #include <chrono>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
 
+volatile std::sig_atomic_t interrupted = 0;
+
 int usage()
 {
-    std::fprintf(stderr, "usage: dlsend GAME.nds [--code NNNN] [--to ADDRESS]\n"
+    std::fprintf(stderr, "usage: dlsend GAME.nds [--code NNNN] [--to ADDRESS] [--watch [--frames]]\n"
+                         "       dlsend --watch [--frames]\n"
                          "       dlsend --find\n");
     return 2;
+}
+
+// Prints what the DSi says until Ctrl+C (or another program takes the DSi over).
+int watch(const std::string &mac, bool frames)
+{
+    std::signal(SIGINT, [](int) { interrupted = 1; });
+    remote::DsiWatcher watcher;
+    watcher.start(mac, [frames](const remote::WatchEvent &event) {
+        if (!event.isMessage)
+        {
+            std::printf("[link] %s\n", event.status.c_str());
+        }
+        else if (event.message.kind != remote::WatchKind::Frames || frames)
+        {
+            std::string line = remote::describeWatchMessage(event.message);
+            if (!line.empty())
+                std::printf("%s%s\n", event.message.kind == remote::WatchKind::Log ? "" : "[dsi] ", line.c_str());
+        }
+        std::fflush(stdout);
+    });
+    while (!interrupted && watcher.running())
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    watcher.stop();
+    return 0;
 }
 
 std::vector<remote::FoundDsi> findWithRetry()
@@ -57,12 +90,16 @@ int main(int argc, char **argv)
 {
     std::string romPath, address;
     uint32_t code = 0;
-    bool findOnly = false;
+    bool findOnly = false, watchAfter = false, frames = false;
     for (int i = 1; i < argc; i++)
     {
         std::string argument = argv[i];
         if (argument == "--find")
             findOnly = true;
+        else if (argument == "--watch")
+            watchAfter = true;
+        else if (argument == "--frames")
+            frames = true;
         else if (argument == "--code" && i + 1 < argc)
             code = uint32_t(std::strtoul(argv[++i], nullptr, 10));
         else if (argument == "--to" && i + 1 < argc)
@@ -72,8 +109,10 @@ int main(int argc, char **argv)
         else
             return usage();
     }
-    if (!findOnly && romPath.empty())
+    if (!findOnly && romPath.empty() && !watchAfter)
         return usage();
+    if (romPath.empty() && watchAfter)
+        return watch("", frames);
 
     std::vector<remote::FoundDsi> found = findWithRetry();
     if (findOnly)
@@ -167,5 +206,7 @@ int main(int argc, char **argv)
         remote::savePairingCode(target->mac, code);
     std::printf("Saved on the DSi as sd:/duality/run.nds (%u KB in %.1f s, %.0f KB/s, checksum matched).\n",
                 unsigned(rom.size() / 1024), seconds, rom.size() / 1024.0 / seconds);
+    if (watchAfter)
+        return watch(target ? target->mac : "", frames);
     return 0;
 }

@@ -3,14 +3,9 @@
 #include "link/sender.h"
 
 #include "duality/core/hash.h"
+#include "link/pc_socket.h"
 #include "link/protocol.h"
 
-#ifndef _WIN32
-#error "link/sender.cpp uses Winsock; other systems aren't supported yet."
-#endif
-
-#include <winsock2.h>
-#include <ws2tcpip.h>
 #include <iphlpapi.h>
 
 #include <algorithm>
@@ -25,35 +20,6 @@
 namespace remote {
 
 namespace {
-
-// Winsock must be started once per program before any socket call.
-bool startWinsock()
-{
-    static bool started = [] {
-        WSADATA data;
-        return WSAStartup(MAKEWORD(2, 2), &data) == 0;
-    }();
-    return started;
-}
-
-// Closes a socket when it goes out of scope.
-struct SocketHandle
-{
-    SOCKET id = INVALID_SOCKET;
-    explicit SocketHandle(SOCKET socketId) : id(socketId) {}
-    ~SocketHandle()
-    {
-        if (id != INVALID_SOCKET)
-            closesocket(id);
-    }
-    SocketHandle(const SocketHandle &) = delete;
-    SocketHandle &operator=(const SocketHandle &) = delete;
-};
-
-std::string lastSocketError(const char *what)
-{
-    return std::string(what) + " failed (Winsock error " + std::to_string(WSAGetLastError()) + ")";
-}
 
 // The broadcast address of each IPv4 network the PC is on (address | ~mask), e.g. the Mobile
 // Hotspot's 192.168.137.255. One limited broadcast (255.255.255.255) would leave by one adapter
@@ -96,25 +62,6 @@ std::string addressText(const in_addr &address)
     char text[INET_ADDRSTRLEN] = {};
     inet_ntop(AF_INET, &address, text, sizeof text);
     return text;
-}
-
-// Reads up to and including '\n'. Returns false on timeout or a closed connection.
-bool receiveLine(SOCKET socketId, std::string &line)
-{
-    line.clear();
-    char character;
-    while (recv(socketId, &character, 1, 0) == 1)
-    {
-        if (character == '\n')
-            return true;
-        line += character;
-    }
-    return false;
-}
-
-void setReceiveTimeout(SOCKET socketId, DWORD millis)
-{
-    setsockopt(socketId, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char *>(&millis), sizeof millis);
 }
 
 std::filesystem::path pairingFile()
@@ -216,20 +163,15 @@ std::string sendRom(const std::string &address, uint32_t pairingCode,
     SocketHandle tcp(socket(AF_INET, SOCK_STREAM, IPPROTO_TCP));
     if (tcp.id == INVALID_SOCKET)
         return lastSocketError("socket");
-    sockaddr_in to = {};
-    to.sin_family = AF_INET;
-    to.sin_port = htons(LINK_TCP_PORT);
-    if (inet_pton(AF_INET, address.c_str(), &to.sin_addr) != 1)
-        return "not an IPv4 address: " + address;
-    if (connect(tcp.id, reinterpret_cast<sockaddr *>(&to), sizeof to) != 0)
-        return lastSocketError("connect");
+    if (std::string problem = connectWithTimeout(tcp.id, address, LINK_TCP_PORT, 3000); !problem.empty())
+        return problem;
 
-    RomHeader header;
+    ConnectionHeader header;
     header.magic = ROM_MAGIC;
     header.version = LINK_VERSION;
     header.pairingCode = pairingCode;
-    header.size = uint32_t(rom.size());
-    header.crc32 = core::crc32(rom.data(), header.size);
+    header.romSize = uint32_t(rom.size());
+    header.romCrc32 = core::crc32(rom.data(), header.romSize);
     if (send(tcp.id, reinterpret_cast<const char *>(&header), sizeof header, 0) != sizeof header)
         return lastSocketError("send");
 
@@ -241,15 +183,15 @@ std::string sendRom(const std::string &address, uint32_t pairingCode,
         return line.rfind("error ", 0) == 0 ? line.substr(6) : "unexpected answer: " + line;
 
     constexpr uint32_t CHUNK = 16 * 1024;
-    for (uint32_t sent = 0; sent < header.size;)
+    for (uint32_t sent = 0; sent < header.romSize;)
     {
-        int length = int(std::min(CHUNK, header.size - sent));
+        int length = int(std::min(CHUNK, header.romSize - sent));
         int put = send(tcp.id, reinterpret_cast<const char *>(rom.data() + sent), length, 0);
         if (put <= 0)
             return lastSocketError("send");
         sent += uint32_t(put);
         if (progress)
-            progress(sent, header.size);
+            progress(sent, header.romSize);
     }
 
     // The DSi reads the file back from its SD card before answering: allow for a slow card.

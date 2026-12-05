@@ -57,20 +57,7 @@ bool storageAvailable()
                 const bool ok = makeDir(dir_);
                 dir_[n - 1] = '/';
                 if (ok)
-                {
-                    state_ = 1;
-                    // The DSi's power button: the ARM7 asks the ARM9 to reset, and libnds
-                    // 1.25 calls exit(0) from inside the FIFO interrupt. exit() then runs
-                    // the C++ destructors and the C library's and file system's clean-up,
-                    // still in the interrupt, where libnds forbids thread-local data
-                    // (errno; the DSi's SD driver waiting on the ARM7): "Using TLS from
-                    // IRQ" and a crash. atexit handlers run newest first, so this one,
-                    // registered after the mount, goes straight to libnds's _exit (back
-                    // to the menu, or off). Nothing is lost: every store closes its files,
-                    // which writes them out. libnds's master branch (November 2026) runs
-                    // FIFO messages on a thread instead; drop this once a release has it.
-                    std::atexit([] { _exit(0); });
-                }
+                    state_ = 1; // the power button's exit: exit_in_interrupt.cpp
             }
         }
     }

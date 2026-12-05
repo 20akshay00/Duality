@@ -1148,6 +1148,13 @@ void EditorApp::updateSceneWarnings(SceneDocument *active, const SceneTextSource
 
 void EditorApp::drawProblems()
 {
+    if (std::optional<std::vector<BuildProblem>> fromDsi = dsiWatch_.poll(log_))
+    {
+        const bool panicked = !fromDsi->empty();
+        problemsPanel_.set("DSi", std::move(*fromDsi));
+        if (panicked)
+            ImGui::SetWindowFocus(ProblemsPanel::WINDOW_ID);
+    }
     if (std::optional<std::string> build = runner_.takeFinishedBuild())
     {
         problemsPanel_.set("Play", parseBuildProblems(*build));

@@ -25,8 +25,9 @@ ifneq ($(MAKECMDGOALS),clean)
     SDL_LIBS   := $(filter-out -mwindows,$(shell pkg-config --libs sdl3))
     # Windows: shell32 for the recycle bin (editor/app/recycle_bin.cpp), dwmapi for the dark
     # title bar (editor/app/window_frame.cpp).
+    # ws2_32 and iphlpapi for watching a DSi over Wi-Fi (link/dsi_watcher.h).
     ifeq ($(OS),Windows_NT)
-        SDL_LIBS += -lshell32 -ldwmapi
+        SDL_LIBS += -lshell32 -ldwmapi -lws2_32 -liphlpapi
     endif
     ifeq ($(strip $(SDL_LIBS)),)
         $(error editor.mk: SDL3 not found by pkg-config. Windows: pacman -S mingw-w64-ucrt-x86_64-sdl3; Linux: libsdl3-dev; macOS: brew install sdl3)
@@ -37,7 +38,9 @@ IMGUI_DIR  := third_party/imgui
 SRCS       := $(shell find editor -name '*.cpp') \
               $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' -not -path 'duality/platform/pc/*') \
               duality/platform/pc/display_emulator.cpp duality/platform/pc/geometry_engine.cpp duality/platform/pc/polygon_clipper.cpp duality/platform/pc/rendering_engine.cpp duality/platform/pc/texture_sampler.cpp \
-              duality/platform/pc/monitor/monitor_style.cpp
+              duality/platform/pc/monitor/monitor_style.cpp \
+              link/dsi_watcher.cpp link/watch_stream.cpp \
+              $(if $(filter Windows_NT,$(OS)),link/sender.cpp link/pc_socket.cpp)
 IMGUI_SRCS := $(addprefix $(IMGUI_DIR)/,imgui.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp \
                 backends/imgui_impl_sdl3.cpp backends/imgui_impl_sdlrenderer3.cpp)
 

@@ -763,6 +763,18 @@ v = static_cast<V>(get<int32_t>(in));       // back: the same value`,
     summary: "The function never returns (it halts or loops forever). The compiler can skip code after the call and won't warn about missing return values.",
     code: `[[noreturn]] void panic(const char *file, int line, const char *fmt, ...);`,
     where: ["duality/core/assert.h", "duality/app.h"] },
+  { name: "std::signal and volatile std::sig_atomic_t: noticing Ctrl+C", since: "C++98", cat: "Library",
+    summary: "std::signal installs a function the system calls when the program is interrupted (SIGINT is Ctrl+C), in the middle of whatever the program was doing. Such a handler may safely do almost nothing except set a flag of type volatile std::sig_atomic_t, which the main loop then checks. A lambda without captures converts to the plain function pointer std::signal wants. dlsend --watch stops this way: the flag ends its loop, which then stops the watcher's thread properly.",
+    code: `volatile std::sig_atomic_t interrupted = 0;
+std::signal(SIGINT, [](int) { interrupted = 1; });
+while (!interrupted && watcher.running()) sleep_for(100ms);`,
+    where: ["tools/dlsend/main.cpp"] },
+  { name: "#include of a .cpp file: compiling another folder's sources", since: "C++98", cat: "Types and syntax",
+    summary: "#include pastes a file's text in place, whatever its name, so a .cpp file that includes other .cpp files compiles them all as one. dlrun builds the engine's DSi link code this way, because BlocksDS's Makefile would place the objects of sources from ../../ outside build/. Each included file must stand alone (its own includes, no clashing names in anonymous namespaces at the same scope).",
+    code: `// link/receiver/source/link_sources.cpp
+#include "duality/platform/nds/remote/link_server.cpp"
+#include "duality/platform/nds/remote/resident_loader.cpp"`,
+    where: ["link/receiver/source/link_sources.cpp"] },
   { name: "[[unlikely]] / [[likely]]", since: "C++20", cat: "Attributes",
     summary: "A hint about which branch is rare. The compiler moves the rare code out of the fast path. It doesn't change behaviour.",
     code: `if (!(cond)) [[unlikely]]

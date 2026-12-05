@@ -240,6 +240,10 @@ void EditorApp::drawMenus()
         commands_.menuItem("project.settings");
         commands_.menuItem("project.export");
         ImGui::Separator();
+        // A DSi running dlrun or a debug build: its log lines in Output (docs/remote-run.html).
+        if (ImGui::MenuItem("Watch the DSi (Wi-Fi)", nullptr, dsiWatch_.watching()))
+            dsiWatch_.toggle(log_);
+        ImGui::Separator();
         commands_.menuItem("project.rescan");
         ImGui::EndMenu();
     }
