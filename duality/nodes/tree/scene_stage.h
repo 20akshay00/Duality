@@ -148,6 +148,9 @@ public:
     // emptied by process(), finished by render() and handed to the display.
     GeometryList &geometry() { return geometry_; }
     const GeometryList &geometry() const { return geometry_; }
+    // The engine whose tree draws this frame's 3D: the main engine's, or with the dual-screen VRAM
+    // recipe each engine's every other frame (decided by process(); docs/3d.html section 6).
+    Engine threeDEngine() const { return threeDEngine_; }
     // The raw 3D registers (SceneTree::rawThreeD): asking marks them used for this frame.
     RawThreeDRegisters &rawThreeD()
     {
@@ -200,6 +203,7 @@ private:
     renderer_3d::Frame3D frame3D_; // what the 3D renderer found for the list being built
     RawThreeDRegisters rawThreeD_; // the main engine's scene's raw 3D registers
     bool rawThreeDUsed_ = false;   // asked for this frame
+    Engine threeDEngine_ = Engine::Main;
 
     bool mainOnBottom_ = false;
     EngineSwap pendingSwap_;       // at the end of this frame

@@ -1,0 +1,21 @@
+{
+  // The bottom screen's scene: a camera and meshes of its own, drawn by the 3D engine on the frames
+  // between the top's. The sub engine shows the picture on BG2, a line at a time from the capture;
+  // its labels are its own 2D, redrawn every frame.
+  "layout": "Single",
+  "screen": "Bottom",
+  "screenPlan": { "BG0": "Off", "BG1": "Labels", "BG2": "3D", "BG3": "Off" },
+  "nodes": [
+    { "name": "World", "type": "Node3D" },
+    { "name": "Camera", "type": "Camera3D", "parent": ".",
+      "props": { "position": [0, 0, 4], "current": true } },
+    { "name": "Light", "type": "DirectionalLight3D", "parent": ".", "props": { "rotation": [-30, 40, 0] } },
+    { "name": "Ball", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "SphereMesh", "position": [-1.2, 0, 0] } },
+    { "name": "Post", "type": "Spinner", "parent": ".",
+      "props": { "mesh": "CylinderMesh", "position": [1.2, 0, 0], "rotation": [0, 0, 30], "turnFrames": 120 } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "Bottom: sub engine", "position": [6, 6], "color": "#70d0ff" } },
+    { "name": "Frames", "type": "FrameCounter", "parent": ".", "props": { "position": [6, 174] } }
+  ]
+}

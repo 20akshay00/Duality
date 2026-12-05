@@ -1,0 +1,20 @@
+{
+  // The top screen's scene: its own camera and meshes, drawn by the 3D engine every other frame
+  // (the main engine shows it live on BG0, and from the capture on BG2 in between). The labels
+  // are the main engine's own 2D, redrawn every frame (the counter).
+  "layout": "Single",
+  "screen": "Top",
+  "screenPlan": { "BG0": "3D", "BG1": "Labels", "BG2": "Off", "BG3": "Off" },
+  "nodes": [
+    { "name": "World", "type": "Node3D" },
+    { "name": "Camera", "type": "Camera3D", "parent": ".",
+      "props": { "position": [0, 1, 5], "rotation": [-12, 0, 0], "current": true } },
+    { "name": "Light", "type": "DirectionalLight3D", "parent": ".", "props": { "rotation": [-40, -35, 0] } },
+    { "name": "Floor", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "PlaneMesh", "position": [0, -1, 0], "scale": [3, 1, 1.5] } },
+    { "name": "Box", "type": "Spinner", "parent": ".", "props": { "mesh": "BoxMesh", "rotation": [25, 0, 0] } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "Top: main engine", "position": [6, 6], "color": "#ffe070" } },
+    { "name": "Frames", "type": "FrameCounter", "parent": ".", "props": { "position": [6, 174] } }
+  ]
+}

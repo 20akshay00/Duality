@@ -36,7 +36,9 @@ const char *const USE_NAMES[BANK_USE_COUNT] = {"Off",
                                                "MainBgExtPalettes",
                                                "MainSpriteExtPalettes",
                                                "SubBgExtPalettes",
-                                               "SubSpriteExtPalettes"};
+                                               "SubSpriteExtPalettes",
+                                               "MainCapture",
+                                               "SubCapture"};
 
 // What a bank allows (GBATEK, "DS Memory Control - VRAM"): the MST value of each use and the
 // largest offset; mst -1: not allowed.
@@ -50,6 +52,12 @@ UseRule ruleFor(int bank, BankUse use)
 {
     if (use == BankUse::Cpu)
         return {0, 0};
+    // Display capture writes only into A-D. Mapped as at rest: MainCapture as main background
+    // memory (the per-frame switch lends it to the CPU on the main engine's frames), SubCapture the CPU's.
+    if (use == BankUse::MainCapture)
+        return bank <= D ? UseRule{1, 3} : UseRule{};
+    if (use == BankUse::SubCapture)
+        return bank <= D ? UseRule{0, 0} : UseRule{};
     switch (bank)
     {
     case A:
@@ -126,6 +134,7 @@ Placement placementOf(int bank, const BankSetting &s)
     {
     case BankUse::MainBg:
         return bank <= D ? Placement{o * 128 * KB, 128 * KB} : bank == E ? Placement{0, 64 * KB} : Placement{small, 16 * KB};
+    case BankUse::MainCapture: return {o * 128 * KB, 128 * KB}; // in main background memory
     case BankUse::MainSprites:
         return bank <= B ? Placement{(o & 1) * 128 * KB, 128 * KB} : bank == E ? Placement{0, 64 * KB}
                                                                                 : Placement{small, 16 * KB};
@@ -216,12 +225,23 @@ VramRecipe VramRecipe::allVram3D()
              use(BankUse::SubBg), use(BankUse::SubSprites)}};
 }
 
+// Dual-screen 3D without swapping the engines' screens (3D-15; probes/dual3d proved it): B holds
+// the main engine's picture (main background memory at 128 KB, past E's 64 KB of layers), C the
+// sub engine's; the sub engine's background memory is H + I (48 KB: labels fit), its 3D line in it.
+VramRecipe VramRecipe::dual3D()
+{
+    return {{use(BankUse::Textures, 0), use(BankUse::MainCapture, 1), use(BankUse::SubCapture), use(BankUse::SubSprites),
+             use(BankUse::MainBg), use(BankUse::MainSprites), use(BankUse::TexturePalettes), use(BankUse::SubBg),
+             use(BankUse::SubBg)}};
+}
+
 const NamedRecipe *builtInRecipes()
 {
     static const NamedRecipe recipes[BUILT_IN_RECIPE_COUNT] = {{"2D", VramRecipe::twoD()},
                                                                {"3D", VramRecipe::threeD()},
                                                                {"3DBigTextures", VramRecipe::bigTextures3D()},
-                                                               {"3DAllVram", VramRecipe::allVram3D()}};
+                                                               {"3DAllVram", VramRecipe::allVram3D()},
+                                                               {"3DDual", VramRecipe::dual3D()}};
     return recipes;
 }
 
@@ -290,6 +310,31 @@ bool recipeProblem(const VramRecipe &r, char *why, int whySize)
                                                 "counts tiles from there", bankUseName(u));
             return true;
         }
+    int mainCaptures = 0, subCaptures = 0;
+    for (int b = 0; b < VRAM_BANK_COUNT; b++)
+    {
+        mainCaptures += r.banks[b].use == BankUse::MainCapture;
+        subCaptures += r.banks[b].use == BankUse::SubCapture;
+        if (r.banks[b].use != BankUse::MainCapture)
+            continue;
+        const Placement p = placementOf(b, r.banks[b]);
+        for (int o = 0; o < VRAM_BANK_COUNT; o++)
+            if (r.banks[o].use == BankUse::MainBg)
+            {
+                const Placement q = placementOf(o, r.banks[o]);
+                if (p.start < q.start + q.length && q.start < p.start + p.length)
+                {
+                    std::snprintf(why, size_t(whySize), "banks %c (MainCapture) and %c (MainBg) overlap in main "
+                                  "background memory (give %c another offset)", bankLetter(b), bankLetter(o), bankLetter(b));
+                    return true;
+                }
+            }
+    }
+    if (mainCaptures > 1 || subCaptures > 1 || mainCaptures != subCaptures)
+    {
+        std::snprintf(why, size_t(whySize), "dual-screen 3D takes one MainCapture bank and one SubCapture bank");
+        return true;
+    }
     return false;
 }
 
@@ -314,6 +359,20 @@ VramAssignment assignVram(const VramRecipe &r)
             out.textureSlots |= uint8_t(1u << s.offset);
     }
     out.texturePaletteBytes = contiguousBytes(r, BankUse::TexturePalettes, 96 * KB);
+    for (int b = 0; b < VRAM_BANK_COUNT; b++)
+        if (r.banks[b].use == BankUse::MainCapture)
+        {
+            out.dual.mainBank = int8_t(b);
+            out.dual.mainBitmapBase = uint8_t(placementOf(b, r.banks[b]).start / (16 * KB));
+        }
+        else if (r.banks[b].use == BankUse::SubCapture)
+            out.dual.subBank = int8_t(b);
+    if (out.dual.possible())
+    {
+        main.bg2ShowsCapture = true;
+        sub.bg2Draws3D = true;
+        sub.draws3D = true;
+    }
 
     // The echo: the main sprites in one 128 KB bank, and E free to stand in for it.
     int spriteBanks = 0, spriteBank = -1;

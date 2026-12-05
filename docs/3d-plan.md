@@ -33,6 +33,7 @@ docs/3d.html.
 | 3D-12 editor 3D viewport | done 2026-12-05, b7344b7; 3d.html 5k |
 | 3D-13 editor 3D editing | done 2026-12-05, 19171d9; 3d.html 5l |
 | 3D-14 skeletal animation | part 1 77787e4 (checked); part 2 e64397f, owner's PC / DS / editor check pending; 3d.html 5m |
+| 3D-15 dual-screen 3D | done 2026-12-05; melonDS, PC and DSi checked; 3d.html 6 |
 | (all others) | not started |
 
 ## Decisions

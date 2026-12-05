@@ -189,6 +189,10 @@ void SceneStage::process()
 {
     geometry_.clear(); // the 3D nodes and raw users add this frame's commands
     rawThreeDUsed_ = false; // and ask for the raw registers again
+    // Dual-screen 3D: the engines' trees take turns at the one 3D engine (the platform shows each
+    // picture on its own screen: its own frame live or line by line, the other from the capture).
+    const bool dual = screen_plan::vram().dual.possible();
+    threeDEngine_ = !dual ? Engine::Main : threeDEngine_ == Engine::Main ? Engine::Sub : Engine::Main;
     withInputOf([](SceneTree &t) { t.process(); });
 }
 
@@ -234,8 +238,9 @@ void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplaySta
     if (newList)
     {
         frame3D_ = renderer_3d::Frame3D{};
+        display.threeD.picture = threeDEngine_;
         for (SceneTree &t : trees_)
-            if (t.root() && t.geometry() == &geometry_) // the main engine's tree: its 3D nodes, after any raw commands
+            if (t.root() && t.geometry() == &geometry_) // the 3D engine's tree: its 3D nodes, after any raw commands
                 frame3D_ = renderer_3d::build(*t.root(), geometry_, display.threeD);
         if (rawThreeDUsed_) // the scene's raw registers instead of its environment's (docs/3d.html 5i)
         {
@@ -245,9 +250,12 @@ void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplaySta
             display.threeD = raw;
             display.threeD.geometry = list;
             display.threeD.priority = priority;
+            display.threeD.picture = threeDEngine_;
         }
     }
-    renderer.setGeometry(&geometry_); // sprites may become quads, written after the meshes (docs/3d.html 5g)
+    // Sprites may become quads, written after the meshes (docs/3d.html 5g); not with dual-screen 3D,
+    // whose main-engine pictures come every other frame (the sprites would blink).
+    renderer.setGeometry(screen_plan::vram().dual.possible() ? nullptr : &geometry_);
     // Toon / Highlight meshes have the toon table: overbright quads can't brighten (docs/3d.html 5h).
     renderer.setToonTableTaken(frame3D_.table != renderer_3d::ShadeTable::None);
     renderer.beginFrame();

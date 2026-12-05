@@ -2423,7 +2423,10 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   | R7 dual by HBlank DMA | tex 0 | tex 1 | cap / m.BG bmp | m.BG bmp / cap | m.spr 64K | m.spr ext | tex pal | s.BG 32K | s.BG 16K | sub sprites, a DMA channel (sub line table) |
   | R8 multipass (30 fps, 4096 polys) | tex 0 | m.BG | cap | cap | m.spr 64K | m.spr ext | tex pal | s.BG 32K | s.BG 16K | R1's + other screen's sprites |
 
-  R5-R7 follow Nitro Engine's three dual-screen modes (read, not copied); R8 StarDust-DS's multipass.
+  | R9 dual, no swap (`"3DDual"`, built 3D-15) | tex 0 | cap / m.BG2 bmp | cap (CPU) | s.spr | m.BG 64K | m.spr 16K | tex pal | s.BG 32K | s.BG 16K | main BG0 + BG2, sub BG2, ext palettes, the backdrop DMA |
+
+  R5-R7 follow Nitro Engine's three dual-screen modes (read, not copied); R8 StarDust-DS's multipass; R9 is R7's line copy
+  without the swap, chosen over R5 in 3D-15 (below).
   Approved 2026-11-29: 3D-1 builds R0-R3, R4 comes with 3D-18, R5-R8 with 3D-15/16; R6 only if 3D-15 finds a
   hardware reason.
 - **A recipe is data; switching is the work.** A fixed recipe is nine bank settings, so a game may define its own,
@@ -2721,6 +2724,22 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   keeps to its own children, `childrenInside`, `siblingsOf`; Add / Move commands take an inner place and the instance's
   own names there (`insideChildNames`); the tree draws added nodes under the inside rows and takes drops there.
   examples/cube `animation`: a lantern in Walker's right hand, A crossfades Walk / Idle (`AnimationSwitcher`).
+- **Built (3D-15, 2026-12-05): 3D on both screens** (docs/3d.html, section 6; 3d-plan.md "Made in 3D-15"). The owner
+  chose no swap over Nitro Engine's R5, after a raw probe (`probes/dual3d`) proved it in melonDS. Recipe `"3DDual"` (R9):
+  two new `BankUse`s, `MainCapture` (B at 128 KB of main BG memory) and `SubCapture` (C, the CPU's), validated (one of
+  each, MainCapture clear of MainBg); `assignVram` gives `DualCapture` and per engine `bg2ShowsCapture` (main: plan's BG2
+  must be Off) / `bg2Draws3D` (sub: the `3D` role on BG2; `layoutVram` places its 512-byte line,
+  `VramLayout::threeDLineOffset`: block 0's Image-map room, a free block, or the pool's last 8 tiles). `SceneStage`
+  alternates `threeDEngine()` each frame (`SceneTree::geometry()` / `rawThreeD()` follow it), sets
+  `ThreeDState::picture`, and turns sprites-as-quads off. DS (`platform.cpp`, `dualFrame` in the VBlank interrupt): a
+  queue of sent lists says which picture swaps in (one per VBlank: an older one, or the newest if all sent); per
+  frame the MainCapture bank's mapping, BG0 / BG2 shown, `DISPCAPCNT` (3D only, into B or C), and the line DMA on the
+  backdrop's channel (C + 512 into the line at each HBlank, line 0 by the CPU); BG2 placements forced (main identity,
+  sub PD 0 at the line's row) in the line tables too. PC (`DisplayEmulator`): each engine's capture kept as 15-bit +
+  alpha bit; the bottom shows its old capture on its own frames, as the DS does. A Single main scene arriving with a new
+  recipe and no scene on the other screen lays that screen out all Off if its old plan doesn't fit (the start).
+  examples/dual3d. Known limits: the raw 3D registers are shared by both trees; translucent 3D over 2D flickers on the
+  top (captured opaque); no backdrop gradients; the 3D layers don't slide.
 
 ## Rules that keep a 3DS port possible
 

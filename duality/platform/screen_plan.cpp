@@ -45,8 +45,15 @@ VramLayout layoutVram(const ScreenPlan &plan, const EngineVram &memory)
             return out.problem = "debug text and labels go on BG0 or BG1", out;
         if ((r == LayerRole::Image || r == LayerRole::Bitmap) && text)
             return out.problem = "Image and Bitmap layers go on BG2 or BG3 (text layers can't turn)", out;
-        if (r == LayerRole::ThreeD && bg != 0) // on an engine that doesn't draw 3D (the sub's), BG0 stays off
-            return out.problem = "the 3D picture goes on BG0", out;
+        // On an engine that doesn't draw 3D (the sub's), BG0 stays off; dual-screen 3D shows the sub's on BG2.
+        if (r == LayerRole::ThreeD && bg != 0 && !(bg == 2 && memory.bg2Draws3D))
+            return out.problem = memory.bg2Draws3D ? "the 3D picture goes on BG2 on this screen (dual-screen 3D)"
+                                                   : "the 3D picture goes on BG0",
+                   out;
+        if (bg == 2 && memory.bg2ShowsCapture && r != LayerRole::Off)
+            return out.problem = "with dual-screen 3D, BG2 shows this screen's 3D picture on every other frame: "
+                                 "set BG2 Off",
+                   out;
         if (r == LayerRole::Image && !(memory.bgExtPaletteSlots & (1u << bg)))
             return out.problem = "the VRAM recipe gives this screen no extended background palettes: no Image "
                                  "layers (use a Bitmap layer, or another recipe)",
@@ -151,6 +158,24 @@ VramLayout layoutVram(const ScreenPlan &plan, const EngineVram &memory)
         for (int bg = 2; bg < BG_COUNT; bg++)
             if (plan.roles[bg] == LayerRole::Image)
                 out.tileBase[bg] = lo;
+    }
+    // Dual-screen 3D on the sub engine: one 16-bit line of the picture (512 bytes), which BG2 shows
+    // on every screen line. Block 0's room for an Image layer's map (8 KB) if no map is there, else
+    // the start of a free block, else the tile pool's last 8 tiles.
+    if (plan.roles[2] == LayerRole::ThreeD && memory.bg2Draws3D)
+    {
+        if (debugCount + labelCount + imageCount > 0 && !block0Map)
+            out.threeDLineOffset = 8 * 1024;
+        for (int b = 0; b < blocks && out.threeDLineOffset < 0; b++)
+            if (!used[b])
+                out.threeDLineOffset = b * 16 * 1024;
+        if (out.threeDLineOffset < 0 && out.poolTiles > THREE_D_LINE_BYTES / 64)
+        {
+            out.poolTiles -= THREE_D_LINE_BYTES / 64;
+            out.threeDLineOffset = (out.poolBase * 256 + out.poolTiles) * 64;
+        }
+        if (out.threeDLineOffset < 0)
+            return out.problem = "no room for the 3D picture's line (512 bytes of background memory)", out;
     }
     return out;
 }

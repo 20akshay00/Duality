@@ -715,6 +715,70 @@ TEST(display_emulator_without_the_3d_role_shows_no_3d)
     delete d;
 }
 
+TEST(display_emulator_dual_3d_shows_each_engines_picture_on_its_screen)
+{
+    DisplayEmulator *d = new DisplayEmulator();
+    d->setRecipe(VramRecipe::dual3D());
+    ScreenPlan top;
+    top.roles[0] = LayerRole::ThreeD;
+    top.roles[1] = LayerRole::Off;
+    top.roles[2] = top.roles[3] = LayerRole::Off;
+    ScreenPlan bottom = top;
+    bottom.roles[0] = LayerRole::Off;
+    bottom.roles[2] = LayerRole::ThreeD;
+    d->setPlan(Engine::Main, top);
+    d->setPlan(Engine::Sub, bottom);
+    d->setBackdrop(Engine::Main, GREY);
+    d->setBackdrop(Engine::Sub, GREY);
+    // A quad over one half of the screen, in clip space (identity matrices), with an alpha.
+    auto half = [](GeometryList &gx, bool left, uint16_t colour, int alpha) {
+        GxPolygonAttributes a;
+        a.alpha = uint8_t(alpha);
+        gx.polygonAttributes(a);
+        gx.textureImage(0);
+        gx.color(colour);
+        gx.begin(GxPrimitive::Quads);
+        const fx12 x0 = left ? fx12(-1) : fx12(0), x1 = left ? fx12(0) : fx12(1);
+        for (Vector3 v : {Vector3{x0, -1, 0}, Vector3{x1, -1, 0}, Vector3{x1, 1, 0}, Vector3{x0, 1, 0}})
+            gx.vertex(v);
+        gx.end();
+        gx.finish(GxSwap{});
+    };
+    std::vector<uint32_t> mainWords(256), subWords(256);
+    GeometryList mainList(mainWords.data(), int(mainWords.size())), subList(subWords.data(), int(subWords.size()));
+    half(mainList, true, rgb15(31, 0, 0), 31);
+    half(subList, false, rgb15(0, 0, 31), 16); // translucent: captured opaque
+    DisplayState state;
+    RenderedScreens s;
+    const uint32_t red = DisplayEmulator::toArgb(rgb15(31, 0, 0)), blue = DisplayEmulator::toArgb(rgb15(0, 0, 31));
+    const uint32_t grey = DisplayEmulator::toArgb(GREY);
+    const size_t left = size_t(100 * W + 10), right = size_t(100 * W + 200);
+
+    ThreeDState threeD; // the main engine's frame: its picture live on BG0; the bottom has nothing yet
+    threeD.geometry = &mainList;
+    threeD.picture = Engine::Main;
+    d->runGeometry(threeD);
+    d->render(state, s.top.data(), s.bottom.data());
+    CHECK(s.top[left] == red && s.top[right] == grey);
+    CHECK(s.bottom[left] == grey && s.bottom[right] == grey);
+
+    // The sub engine's: the top keeps its picture (BG2); the bottom's lines are copied before the capture
+    // reaches them, so it still shows the last picture (none).
+    threeD.geometry = &subList;
+    threeD.picture = Engine::Sub;
+    d->runGeometry(threeD);
+    d->render(state, s.top.data(), s.bottom.data());
+    CHECK(s.top[left] == red && s.top[right] == grey);
+    CHECK(s.bottom[left] == grey && s.bottom[right] == grey);
+
+    threeD.geometry = &mainList; // the main engine's again: now the bottom shows its picture
+    threeD.picture = Engine::Main;
+    d->runGeometry(threeD);
+    d->render(state, s.top.data(), s.bottom.data());
+    CHECK(s.top[left] == red && s.bottom[right] == blue);
+    delete d;
+}
+
 namespace {
 
 // The cube against melonDS (3D-6's "done when", and 3D-10's per pass): tests/data/3d/NAME_melonds.png

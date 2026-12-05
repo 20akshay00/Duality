@@ -4,6 +4,23 @@ Moved out of 3d-plan.md on 2026-12-05 so a session does not read them by default
 (3D-14 first, then 3D-0 onward); grep for the piece or the name you build on. New decisions go in
 3d-plan.md under their piece; move them here when the piece is done.
 
+Made in 3D-15 (2026-12-05, owner; checked in melonDS, on the PC and the DSi):
+- **Dual-screen 3D without swapping the engines' screens** (instead of Nitro Engine's swap, R5-R7 as written;
+  recipe `"3DDual"`, R9): each 2D engine keeps its screen and its own 2D at 60 fps; the 3D engine renders top
+  and bottom scenes on alternate frames. Top: BG0 live on its frames (captured into bank B), BG2 shows that
+  capture on the other frames. Bottom: its frames are captured into bank C (the CPU's); an HBlank DMA copies
+  line n+1 of it into a one-line buffer in the sub's background memory at line n's HBlank, sub BG2 repeats that
+  row (PD = 0); line 0 copied in VBlank. Costs: main BG0 + BG2, sub BG2, the backdrop's DMA channel (2; line
+  effects stay on both screens, backdrop gradients go). Banks: A tex, B capture / main BG bitmap (0x06020000),
+  C capture, D sub sprites, E main BG 64K, F main sprites 16K, G tex palettes, H + I sub BG.
+- Proved first by a raw-libnds probe, `probes/dual3d/`. Found: libnds's `MODE_5_3D` includes BG0's enable bit,
+  so hiding BG0 needs `MODE_5_2D | ENABLE_3D`.
+- The bottom screen shows each picture on the two frames after it is drawn (the DMA reads line n + 1, not yet
+  captured on its own frames): exact lines over one frame less latency.
+- With the recipe: sprites aren't drawn as quads; the raw 3D registers are shared by both trees; the main
+  engine's plan must have its 3D layer (it powers the 3D engine). No visible shimmer on the DSi between the
+  top's 18-bit live and 15-bit captured frames.
+
 Made in 3D-14 (2026-12-05, the owner chose each):
 - **Skeletal animation: our own player with DSMA's method, not DSMA's runtime.** DSMA writes the
   geometry registers from the CPU and calls its list itself; ours puts everything in the GeometryList

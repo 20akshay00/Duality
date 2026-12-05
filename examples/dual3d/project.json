@@ -1,0 +1,12 @@
+{
+  "name": "dual3d",
+  "title": "Duality: dual 3D",
+  "subtitle": "Engine example (3D on both screens)",
+  "author": "github.com/20akshay00",
+  "startScene": "top",
+  "startSceneOther": "bottom",
+  // Dual-screen 3D (docs/3d.html section 6): the 3D engine draws the two screens' scenes by turns.
+  "vramRecipe": "3DDual",
+  // Each scene names its own plan; this default fits both screens under the recipe.
+  "screenPlan": { "BG0": "3D", "BG1": "Labels", "BG2": "Off", "BG3": "Off" }
+}

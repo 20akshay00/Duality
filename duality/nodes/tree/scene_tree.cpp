@@ -31,12 +31,12 @@ SceneTree::SceneTree(BumpAllocator &sceneMemory, BumpAllocator &frameMemory, Eng
 
 GeometryList *SceneTree::geometry()
 {
-    return stage_ && engine_ == Engine::Main ? &stage_->geometry() : nullptr;
+    return stage_ && engine_ == stage_->threeDEngine() ? &stage_->geometry() : nullptr;
 }
 
 RawThreeDRegisters *SceneTree::rawThreeD()
 {
-    return stage_ && engine_ == Engine::Main ? &stage_->rawThreeD() : nullptr;
+    return stage_ && engine_ == stage_->threeDEngine() ? &stage_->rawThreeD() : nullptr;
 }
 
 void SceneTree::setRoot(Node &root)
@@ -81,9 +81,22 @@ void SceneTree::loadScene(const SceneData &scene)
     single_ = settings.layout == SceneLayout::Single; // before entering: pinScreens
     // Its screens laid out for its plan before its nodes upload anything (render/screen_plan_change.h).
     // The main engine's scene decides the console's VRAM recipe (3D is drawn there).
+    // A Single scene keeps the other screen's plan. If no scene is there yet (the start) and that
+    // plan doesn't fit the new recipe (the dual-screen one has no Image layers on the sub engine),
+    // nothing is on it to keep: every layer Off until its own scene comes.
     if (engine_ == Engine::Main)
-        screen_plan::change(settings.recipe, settings.plan,
-                            single_ ? screen_plan::current(Engine::Sub) : settings.plan);
+    {
+        ScreenPlan other = settings.plan;
+        if (single_)
+        {
+            other = screen_plan::current(Engine::Sub);
+            const EngineVram subVram = assignVram(settings.recipe).engines[int(Engine::Sub)];
+            if (stage_ && !stage_->tree(Engine::Sub).root() && !layoutVram(other, subVram).ok())
+                for (LayerRole &role : other.roles)
+                    role = LayerRole::Off;
+        }
+        screen_plan::change(settings.recipe, settings.plan, other);
+    }
     else
         screen_plan::change(engine_, settings.plan);
     loaded_ = ::loadScene(scene, *sceneMemory_); // panics (with names) on bad data or no memory

@@ -7,7 +7,8 @@ const char *const ROLE_NAMES[LAYER_ROLE_COUNT] = {"Off", "Debug", "Labels", "Ima
 
 // The structural rules only (which BG takes which role): what fits depends on the VRAM recipe
 // and the screen, which the converter checks (scene_converter.cpp).
-constexpr EngineVram ANY_ENGINE{128 * 1024, 128 * 1024, 0x0F, true, true};
+// (3D on BG2 too: dual-screen 3D's sub engine; the recipe's own check comes later.)
+constexpr EngineVram ANY_ENGINE{128 * 1024, 128 * 1024, 0x0F, true, true, false, true};
 } // namespace
 
 const char *roleName(LayerRole role) { return ROLE_NAMES[int(role)]; }

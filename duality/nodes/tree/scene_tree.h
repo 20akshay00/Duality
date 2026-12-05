@@ -221,7 +221,8 @@ public:
     /// The frame's 3D commands, the raw level beneath the 3D nodes (docs/3d.html, section 4b):
     /// what is added during process() is drawn this frame. Emptied at the start of every frame.
     /// nullptr on a tree that doesn't draw with the main engine (only it shows 3D), or that has no
-    /// stage (the editor's preview).
+    /// stage (the editor's preview). With the dual-screen VRAM recipe ("3DDual") the two screens'
+    /// trees take turns: each gets the list every other frame (its 3D runs at 30 fps).
     ///
     ///     if (GeometryList *gx = tree()->geometry()) { gx->begin(GxPrimitive::Triangles); ... }
     GeometryList *geometry();

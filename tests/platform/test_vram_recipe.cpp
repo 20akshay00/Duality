@@ -143,3 +143,35 @@ TEST(bank_registers_match_the_values_the_2d_engine_wrote)
     CHECK(bankControl(E, BankSetting{BankUse::MainSprites, 0}) == 0x82); // the echo's stand-in
     CHECK(bankCpuAddress(A) == 0x06800000 && bankCpuAddress(I) == 0x068A0000);
 }
+
+TEST(the_dual_3d_recipe_gives_each_engine_a_capture_bank_and_keeps_2d)
+{
+    const VramAssignment v = assignVram(VramRecipe::dual3D());
+    CHECK(v.dual.possible() && v.dual.mainBank == B && v.dual.subBank == C);
+    CHECK(v.dual.mainBitmapBase == 8); // main background memory at 128 KB: past E's layers
+    CHECK(mainOf(v).bgBytes == 64 * KB && mainOf(v).spriteBytes == 16 * KB);
+    CHECK(subOf(v).bgBytes == 48 * KB && subOf(v).spriteBytes == 128 * KB);
+    CHECK(mainOf(v).bg2ShowsCapture && !mainOf(v).bg2Draws3D);
+    CHECK(subOf(v).bg2Draws3D && subOf(v).draws3D && !subOf(v).bg2ShowsCapture);
+    CHECK(v.textureSlots == 0x01 && v.texturePaletteBytes == 16 * KB);
+    CHECK(!v.echo.possible());
+    CHECK(!assignVram(VramRecipe::threeD()).dual.possible());
+    // At rest: MainCapture mapped as main background memory, SubCapture the CPU's.
+    const VramRecipe r = VramRecipe::dual3D();
+    CHECK(bankControl(B, r.banks[B]) == (0x80 | 1 | 1 << 3));
+    CHECK(bankControl(C, r.banks[C]) == 0x80);
+}
+
+TEST(dual_3d_capture_banks_are_checked)
+{
+    VramRecipe r = VramRecipe::dual3D();
+    r.banks[C] = BankSetting{BankUse::SubBg, 0};
+    r.banks[H] = r.banks[I] = BankSetting{};
+    CHECK(problemOf(r) == "dual-screen 3D takes one MainCapture bank and one SubCapture bank");
+    r = VramRecipe::dual3D();
+    r.banks[B].offset = 0; // over E's layers
+    CHECK(problemOf(r) == "banks B (MainCapture) and E (MainBg) overlap in main background memory (give B another offset)");
+    r = VramRecipe::dual3D();
+    r.banks[H] = BankSetting{BankUse::SubCapture, 0}; // capture writes only into A-D
+    CHECK(problemOf(r).rfind("bank H can't be SubCapture", 0) == 0);
+}

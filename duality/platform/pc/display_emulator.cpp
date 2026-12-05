@@ -162,8 +162,11 @@ void DisplayEmulator::setRecipe(const VramRecipe &recipe)
     if (recipeProblem(recipe, why, int(sizeof why)))
         DL_PANIC("VRAM recipe: %s", why);
     vram_ = assignVram(recipe);
+    threeDPicture_ = Engine::Main;
+    std::fill(previousSubCapture_.begin(), previousSubCapture_.end(), uint16_t(0));
     for (int s = 0; s < ENGINE_COUNT; s++)
     {
+        std::fill(captures_[s].begin(), captures_[s].end(), uint16_t(0)); // the DS clears both banks
         screens_[s].blocks = BlockAllocator<SPRITE_BLOCKS>{};
         screens_[s].blocks.setLimit(vram_.engines[s].spriteBytes / SPRITE_BLOCK_BYTES);
     }
@@ -196,6 +199,27 @@ void DisplayEmulator::runGeometry(const ThreeDState &threeD)
     if (threeD.geometry)
         geometry_.run(*threeD.geometry);
     rendering_.render(geometry_.polygons(), threeD, textureMemory_.data(), texturePalettes_.data());
+    if (!vram_.dual.possible())
+        return;
+    // Display capture of the 3D alone: the 6-bit channels cut to 5, alpha kept as one bit (a
+    // translucent pixel is captured opaque, unblended).
+    threeDPicture_ = threeD.picture;
+    if (threeD.picture == Engine::Sub) // the sub engine shows the bank's old lines while they are captured
+        previousSubCapture_ = captures_[int(Engine::Sub)];
+    const ThreeDPixel *picture = rendering_.picture();
+    std::vector<uint16_t> &capture = captures_[int(threeD.picture)];
+    for (int i = 0; i < WIDTH * HEIGHT; i++)
+    {
+        const ThreeDPixel &p = picture[i];
+        capture[i] = uint16_t((p.r >> 1) | (p.g >> 1) << 5 | (p.b >> 1) << 10 | (p.alpha > 0 ? 0x8000 : 0));
+    }
+}
+
+void DisplayEmulator::drawCapture(const std::vector<uint16_t> &capture, const RenderTarget &t) const
+{
+    for (int i = 0; i < WIDTH * HEIGHT; i++)
+        if (capture[i] & 0x8000)
+            t.write(i, toArgb(uint16_t(capture[i] & 0x7FFF)), fx_target::BG2);
 }
 
 void DisplayEmulator::drawThreeD(const RenderTarget &t) const
@@ -360,8 +384,16 @@ void DisplayEmulator::renderScreen(const ScreenState &state, const ScreenMemory 
                 else
                     drawBg(state.bg[layer], memory, layer, t);
             }
-        if (main && threeDShown_ && priority == threeDPriority_ && memory.plan.roles[0] == LayerRole::ThreeD)
-            drawThreeD(target); // BG0: in front of the image layers at its priority
+        if (threeDShown_ && priority == threeDPriority_)
+        {
+            const bool dual = vram_.dual.possible();
+            if (main && memory.plan.roles[0] == LayerRole::ThreeD && (!dual || threeDPicture_ == Engine::Main))
+                drawThreeD(target); // BG0: in front of the image layers at its priority
+            else if (dual && main)
+                drawCapture(captures_[int(Engine::Main)], target); // BG2: the main engine's last picture
+            else if (dual && memory.plan.roles[2] == LayerRole::ThreeD) // BG2: line by line from its capture,
+                drawCapture(threeDPicture_ == Engine::Sub ? previousSubCapture_ : captures_[int(Engine::Sub)], target);
+        }
         {
             // Front to back: sprite 0 is on top, so each pixel keeps the first
             // sprite that covers it.

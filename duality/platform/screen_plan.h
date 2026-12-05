@@ -20,7 +20,10 @@
 //   Bitmap   a picture with a colour index per pixel, turning and scaling (BG2 or BG3): a bitmap
 //            Background2D (art with more than 1023 distinct tiles, or a canvas). 256x256, 64 KB.
 //   3D       the 3D picture (BG0; costs no background memory). Only the main engine draws 3D: on
-//            the sub engine (the other screen of a Dual scene) BG0 then stays off.
+//            the sub engine (the other screen of a Dual scene) BG0 then stays off. With the
+//            dual-screen recipe ("3DDual") the sub engine's 3D goes on its BG2 (512 bytes: one
+//            line of the picture, rewritten before every screen line), and the main engine's
+//            BG2 must be Off (it shows the main engine's picture on the sub engine's frames).
 // Image and Bitmap layers have names; nodes say which layer they're on by name (`layer`).
 //
 // layoutVram() places everything in the engine's background memory (128 KB with the 2D
@@ -70,6 +73,7 @@ struct VramLayout
     int bitmapBase[BG_COUNT] = {-1, -1, -1, -1}; // 16 KB units: Bitmap layers
     int poolBase = -1;                           // 16 KB units: the tile pool (Image layers' tiles)
     int poolTiles = 0;                           // its size in 64-byte tiles (at most 1024)
+    int threeDLineOffset = -1;                   // bytes: dual-screen 3D's line on the sub engine (BG2)
     const char *problem = nullptr;               // why it doesn't fit; nullptr: it does
     bool ok() const { return problem == nullptr; }
 };
@@ -78,6 +82,7 @@ constexpr int VRAM_BLOCKS = 8;          // 16 KB blocks of a screen's 128 KB
 constexpr int LABEL_TILE_BLOCKS = 2;    // 32 KB: 1024 4bpp tiles
 constexpr int BITMAP_BLOCKS = 4;        // 64 KB: 256 x 256 at a byte per pixel
 constexpr int MAX_POOL_TILES = 1024;    // the tile number in a map entry has 10 bits
+constexpr int THREE_D_LINE_BYTES = 512; // one 256-pixel line of 16-bit colour
 
 // `memory`: what the VRAM recipe gives the engine the plan is for (assignVram).
 VramLayout layoutVram(const ScreenPlan &plan, const EngineVram &memory);

@@ -92,6 +92,10 @@ public:
     // Then draws the swapped polygons (rendering_engine.h) into the picture render() shows as the
     // main engine's BG0, behind all 2D (THREE_D_PRIORITY), blended with the 2D layers behind it
     // where its alpha is below 31, as the DS does.
+    // Dual-screen 3D (the recipe's DualCapture, docs/3d.html section 6): the picture is threeD.picture's,
+    // and kept as display capture keeps it (15-bit colour, alpha on or off). The main engine shows
+    // its own live on its frames and its capture on the sub engine's (BG2); the sub engine's BG2
+    // shows its capture.
     void runGeometry(const ThreeDState &threeD);
     const GeometryEngine &geometry() const { return geometry_; }
     const RenderingEngine &rendering() const { return rendering_; }
@@ -174,6 +178,7 @@ private:
                     const LineTable *lines) const;
     // The 3D picture as BG0: alpha 0 transparent, below 31 translucent (blended at its own alpha).
     void drawThreeD(const RenderTarget &t) const;
+    void drawCapture(const std::vector<uint16_t> &capture, const RenderTarget &t) const; // dual-screen 3D's BG2
     void drawSprite(const OamEntry &e, const AffineMatrix *m, const ScreenMemory &memory, const RenderTarget &t,
                     bool *covered) const;
     static void applyEffects(const ScreenEffects &e, const LineState *registers, const uint8_t *source,
@@ -190,6 +195,14 @@ private:
     RenderingEngine rendering_;
     bool threeDShown_ = false; // the 3D engine ran this frame: BG0 shows rendering_'s picture
     int threeDPriority_ = THREE_D_PRIORITY; // BG0's priority with it (ThreeDState::priority)
+    // Dual-screen 3D: whose picture the 3D engine drew this frame, and each engine's last one as
+    // display capture wrote it into its bank (rgb15, bit 15: alpha above 0).
+    Engine threeDPicture_ = Engine::Main;
+    std::vector<uint16_t> captures_[ENGINE_COUNT] = {std::vector<uint16_t>(WIDTH * HEIGHT, 0),
+                                                     std::vector<uint16_t>(WIDTH * HEIGHT, 0)};
+    // The sub engine's bank before this frame's capture: what its screen shows on its own frames
+    // (the DMA copies each line before the capture reaches it).
+    std::vector<uint16_t> previousSubCapture_ = std::vector<uint16_t>(WIDTH * HEIGHT, 0);
     std::vector<uint8_t> textureMemory_ = std::vector<uint8_t>(512 * 1024);
     std::vector<uint16_t> texturePalettes_ = std::vector<uint16_t>(96 * 1024 / 2);
 };

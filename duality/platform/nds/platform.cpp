@@ -377,11 +377,90 @@ volatile int armedSet = 0;     // the set the DMAs read this frame
 volatile int backdropScreen = -1; // the screen that has the backdrop DMA this frame, or -1
 volatile uint32_t vblanks = 0;    // VBlanks since start (vblankCount)
 
+// --- Dual-screen 3D (3D-15, docs/3d.html section 6; the recipe's DualCapture) ---------------------------
+//
+// The 3D engine draws the two engines' scenes on alternate frames; neither engine changes screens.
+// On a main-engine frame BG0 shows the 3D live and display capture copies it into the MainCapture
+// bank (lent to the CPU); on a sub-engine frame the main engine's BG2 shows that bank instead, and
+// the picture is captured into the SubCapture bank. The sub engine's BG2 is one 16-bit line (in
+// its background memory, VramLayout::threeDLineOffset) repeated on every screen line (PD 0): an
+// HBlank DMA copies line n + 1 of the SubCapture bank into it at line n's end, line 0 in VBlank.
+// On a sub-engine frame line n + 1 isn't captured yet, so the bottom screen still shows the last
+// picture: each sub-engine picture is shown on the two frames after it is drawn. The DMA
+// takes the backdrop's channel: no backdrop gradients with dual-screen 3D. Proved first by the
+// raw probe in probes/dual3d.
+constexpr uint8_t THREE_D_LINE_DMA = BACKDROP_DMA;
+bool threeDOn = false;                        // the 3D engine is powered and drawing (setThreeD)
+DualCapture dual;                             // the recipe's; !possible(): no dual-screen 3D
+volatile uint16_t *subLine = nullptr;         // the sub engine's 3D line (its BG2 bitmap's row)
+uint8_t subLineRow = 0;                       // which row of the BG2 bitmap it is
+// Which engine's picture the 3D engine draws now, and the lists sent but not yet swapped in
+// (oldest first): a list swaps in at the first VBlank after all of it is in the FIFO.
+volatile uint8_t shownPicture = uint8_t(Engine::Main);
+volatile uint8_t queuedPictures[2];
+volatile int queuedCount = 0;
+
+// Before VBlank: the list just sent draws `engine`'s picture.
+void queuePicture(Engine engine)
+{
+    if (queuedCount == 2) // (can't happen: a send waits for the last one; keep the newest)
+    {
+        queuedPictures[0] = queuedPictures[1];
+        queuedCount = 1;
+    }
+    queuedPictures[queuedCount] = uint8_t(engine);
+    queuedCount = queuedCount + 1;
+}
+
+// BG2's placement with dual-screen 3D, whatever the renderer gave it: the main engine shows its
+// capture as it is; the sub engine repeats its line.
+void placeDualBg2(Engine screen, ImagePlacement &p)
+{
+    p = screen == Engine::Main ? ImagePlacement{} : ImagePlacement{256, 0, 0, 0, 0, int32_t(subLineRow) << 8};
+}
+
+// In the VBlank interrupt: set up the frame about to be drawn for the picture it shows.
+void dualFrame()
+{
+    // At most one list swaps in at a VBlank: an older one still queued, else the newest if it is all
+    // sent. (Its last words may still be in the FIFO: they take microseconds; a list that ends just
+    // before VBlank can be judged swapped a frame early. docs/3d.html section 6.)
+    if (queuedCount == 2 || (queuedCount == 1 && !geometrySending))
+    {
+        shownPicture = queuedPictures[0];
+        queuedPictures[0] = queuedPictures[1];
+        queuedCount = queuedCount - 1;
+    }
+    const bool mainFrame = shownPicture == uint8_t(Engine::Main);
+    setBank(dual.mainBank, mainFrame ? BANK_CONTROL_CPU : bankControl(dual.mainBank, recipe.banks[dual.mainBank]));
+    uint32_t dispcnt = REG_DISPCNT & ~uint32_t(DISPLAY_BG0_ACTIVE | DISPLAY_BG2_ACTIVE);
+    if (mainFrame && hasRole(0, 0, LayerRole::ThreeD))
+        dispcnt |= DISPLAY_BG0_ACTIVE;
+    if (!mainFrame)
+        dispcnt |= DISPLAY_BG2_ACTIVE;
+    REG_DISPCNT = dispcnt;
+    REG_DISPCAPCNT = DCAP_ENABLE | DCAP_MODE(DCAP_MODE_A) | DCAP_SRC_A(DCAP_SRC_A_3DONLY) | DCAP_SIZE(DCAP_SIZE_256x192) |
+                     DCAP_BANK(unsigned(mainFrame ? dual.mainBank : dual.subBank)) | DCAP_OFFSET(0);
+    dmaStopSafe(THREE_D_LINE_DMA);
+    if (!subLine)
+        return;
+    const volatile uint16_t *captured = reinterpret_cast<const volatile uint16_t *>(bankCpuAddress(dual.subBank));
+    for (int i = 0; i < THREE_D_LINE_BYTES / 2; i++) // line 0: no HBlank comes before it
+        subLine[i] = captured[i];
+    dmaSetParams(THREE_D_LINE_DMA, const_cast<const uint16_t *>(captured) + THREE_D_LINE_BYTES / 2,
+                 const_cast<uint16_t *>(subLine),
+                 DMA_ENABLE | DMA_REPEAT | DMA_START_HBL | DMA_32_BIT | DMA_SRC_INC | DMA_DST_RESET |
+                     uint32_t(THREE_D_LINE_BYTES / 4));
+}
+
 void prepareLines(int set, Engine screen, const ScreenState &state)
 {
     StagedLines &st = staged[set][int(screen)];
     for (int layer = 0; layer < IMAGE_LAYERS; layer++)
         st.placements[layer] = state.images[layer].placement;
+    const bool dualBg2 = dual.possible() && (screen == Engine::Main || subLine);
+    if (dualBg2)
+        placeDualBg2(screen, st.placements[0]);
     if (!state.lines)
     {
         st.count = 0;
@@ -389,9 +468,15 @@ void prepareLines(int set, Engine screen, const ScreenState &state)
     }
     const LineTable &table = *state.lines;
     st.count = table.words;
-    std::memcpy(st.line0, &table.lines[0], sizeof st.line0);
     for (int y = 0; y < 193; y++)
-        std::memcpy(&st.words[y * st.count], &table.lines[y], size_t(st.count) * 4);
+    {
+        LineState line = table.lines[y];
+        if (dualBg2)
+            placeDualBg2(screen, line.images[0]);
+        if (y == 0)
+            std::memcpy(st.line0, &line, sizeof st.line0);
+        std::memcpy(&st.words[y * st.count], &line, size_t(st.count) * 4);
+    }
     st.hasBackdrop = table.hasBackdrop;
     if (st.hasBackdrop)
         std::memcpy(st.backdrop, table.backdrop, sizeof st.backdrop);
@@ -431,7 +516,7 @@ void vblankLines()
             continue;
         dmaSetParams(LINE_DMA[s], &st.words[st.count], const_cast<uint32_t *>(lineRegisters(screen)),
                      DMA_ENABLE | DMA_REPEAT | DMA_START_HBL | DMA_32_BIT | DMA_SRC_INC | DMA_DST_RESET | st.count);
-        if (st.hasBackdrop && backdrop < 0)
+        if (st.hasBackdrop && backdrop < 0 && !dual.possible()) // dual-screen 3D has its channel
         {
             backdrop = s;
             bgPaletteFor(screen)[0] = st.backdrop[0];
@@ -440,6 +525,8 @@ void vblankLines()
         }
     }
     backdropScreen = backdrop;
+    if (dual.possible() && threeDOn)
+        dualFrame();
 }
 
 // The windows: which are on (DISPCNT), and what each region shows (WININ: windows 0 and 1;
@@ -510,7 +597,6 @@ void clearVram(void *vram, int bytes)
 
 // The 3D engine (docs/3d.html, section 4): powered and shown on the main engine's BG0 while its
 // plan gives BG0 the 3D role (DISPCNT bit 3: BG0 shows the 3D picture), off otherwise.
-bool threeDOn = false;
 void setThreeD(bool on)
 {
     if (on == threeDOn)
@@ -626,6 +712,19 @@ void setScreenPlan(Engine screen, const ScreenPlan &plan)
     {
         const int bg = 2 + layer;
         const LayerRole role = plan.roles[bg];
+        if (role == LayerRole::ThreeD) // dual-screen 3D, the sub engine's: a 16-bit bitmap whose one row is the line
+        {
+            const int offset = layout.threeDLineOffset;
+            imageIds[s][layer] = init(bg, BgType_Bmp16, BgSize_B16_256x256, offset / (16 * 1024), 0);
+            bgSetPriority(imageIds[s][layer], THREE_D_PRIORITY);
+            subLineRow = uint8_t(offset % (16 * 1024) / THREE_D_LINE_BYTES);
+            subLine = reinterpret_cast<volatile uint16_t *>(0x06200000 + offset);
+            clearVram(const_cast<uint16_t *>(subLine), THREE_D_LINE_BYTES);
+            bgShow(imageIds[s][layer]);
+            continue;
+        }
+        if (!main && bg == 2)
+            subLine = nullptr;
         if (role == LayerRole::Bitmap)
             imageIds[s][layer] = init(bg, BgType_Bmp8, BgSize_B8_256x256, layout.bitmapBase[bg], 0);
         else
@@ -645,6 +744,12 @@ void setScreenPlan(Engine screen, const ScreenPlan &plan)
         else
             clearVram(bgGetGfxPtr(imageIds[s][layer]), BITMAP_BLOCKS * 16 * 1024);
         bgShow(imageIds[s][layer]);
+    }
+    if (main && dual.possible()) // BG2 (Off in the plan) shows the MainCapture bank on the sub engine's frames
+    {
+        imageIds[s][0] = init(2, BgType_Bmp16, BgSize_B16_256x256, dual.mainBitmapBase, 0);
+        bgSetPriority(imageIds[s][0], THREE_D_PRIORITY);
+        bgHide(imageIds[s][0]); // dualFrame shows it
     }
     if (main)
         setThreeD(threeD);
@@ -914,8 +1019,20 @@ void setVramRecipe(const VramRecipe &next)
     DL_ASSERT(!recipeProblem(next, why, int(sizeof why)), "VRAM recipe: %s", why);
     recipe = next;
     vram = assignVram(next);
+    dual = DualCapture{}; // (the VBlank interrupt reads it: off while the banks move)
     for (int b = 0; b < VRAM_BANK_COUNT; b++)
         setBank(b, bankControl(b, recipe.banks[b]));
+    if (vram.dual.possible()) // both pictures start empty (transparent)
+    {
+        for (int b : {int(vram.dual.mainBank), int(vram.dual.subBank)})
+        {
+            clearVram(const_cast<uint16_t *>(lendBank(b)), 256 * 192 * 2);
+            returnBank(b);
+        }
+        queuedCount = 0;
+        shownPicture = uint8_t(Engine::Main);
+        dual = vram.dual;
+    }
     for (int s = 0; s < ENGINE_COUNT; s++)
     {
         spriteVram[s] = BlockAllocator<SPRITE_BLOCKS>{};
@@ -1053,7 +1170,17 @@ void present(const DisplayState &state)
     // picture with the 2D state copied below.
     const ThreeDState &threeD = state.threeD;
     if (threeDOn && threeD.geometry && threeD.geometry->finished())
+    {
+        // With dual-screen 3D, dualFrame (the VBlank interrupt) learns whose picture is on its way: the
+        // queue and the send's start in one step, so the interrupt never sees one without the other.
+        waitForGeometryDma(); // (nothing to wait for; never with the interrupts off)
+        const uint32_t ime = REG_IME;
+        REG_IME = 0;
+        if (dual.possible())
+            queuePicture(threeD.picture);
         sendGeometry(*threeD.geometry);
+        REG_IME = ime;
+    }
 
     // 3. Wait for VBlank (its interrupt has armed the line DMAs), then copy to the hardware
     // while nothing is being drawn: first the registers, then the copies (OAM, palettes,

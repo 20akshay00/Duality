@@ -116,3 +116,27 @@ TEST(no_background_memory_allows_only_off_and_3d)
     CHECK(!layoutWith(plan(LayerRole::Debug, LayerRole::Off, LayerRole::Off, LayerRole::Off), r).ok());
     CHECK(layoutWith(plan(LayerRole::ThreeD, LayerRole::Off, LayerRole::Off, LayerRole::Off), r).ok());
 }
+
+TEST(dual_3d_reserves_bg2_and_places_the_sub_engines_line)
+{
+    const VramAssignment v = assignVram(VramRecipe::dual3D());
+    const EngineVram &main = v.engines[int(Engine::Main)], &sub = v.engines[int(Engine::Sub)];
+    // The main engine: 3D on BG0 as ever, BG2 Off (the capture shows there).
+    CHECK(layoutVram(plan(LayerRole::ThreeD, LayerRole::Labels, LayerRole::Off, LayerRole::Off), main).ok());
+    CHECK(std::strcmp(layoutVram(plan(LayerRole::ThreeD, LayerRole::Labels, LayerRole::Bitmap, LayerRole::Off), main)
+                          .problem,
+                      "with dual-screen 3D, BG2 shows this screen's 3D picture on every other frame: set BG2 Off") == 0);
+    // The sub engine: 3D on BG2; its line in block 0's room for an Image map (none: no extended palettes),
+    // or the first free block when block 0 holds nothing.
+    VramLayout l = layoutVram(plan(LayerRole::Debug, LayerRole::Labels, LayerRole::ThreeD, LayerRole::Off), sub);
+    CHECK(l.ok() && l.threeDLineOffset == 8 * 1024);
+    l = layoutVram(plan(LayerRole::Off, LayerRole::Off, LayerRole::ThreeD, LayerRole::Off), sub);
+    CHECK(l.ok() && l.threeDLineOffset == 0);
+    l = layoutVram(plan(LayerRole::Off, LayerRole::Off, LayerRole::ThreeD, LayerRole::Bitmap), sub);
+    CHECK(!l.ok()); // a 64 KB bitmap doesn't fit in 48 KB
+    // Without dual-screen 3D, BG2 can't be 3D.
+    CHECK(std::strcmp(layoutVram(plan(LayerRole::Off, LayerRole::Off, LayerRole::ThreeD, LayerRole::Off),
+                                 assignVram(VramRecipe::threeD()).engines[int(Engine::Sub)])
+                          .problem,
+                      "the 3D picture goes on BG0") == 0);
+}
