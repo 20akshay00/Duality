@@ -30,8 +30,18 @@ void EditorSettings::load()
         codeEditor_ = doc["codeEditor"];
     if (doc.is_object() && doc.contains("emulator") && doc["emulator"].is_string())
         emulator_ = doc["emulator"];
+    // "playTarget"; settings from before the DSi target kept a yes/no, "playOnDs".
     if (doc.is_object() && doc.contains("playOnDs") && doc["playOnDs"].is_boolean())
-        playOnDs_ = doc["playOnDs"];
+        playTarget_ = doc["playOnDs"].get<bool>() ? PlayTarget::MelonDs : PlayTarget::PcHost;
+    if (doc.is_object() && doc.contains("playTarget") && doc["playTarget"].is_string())
+    {
+        const std::string t = doc["playTarget"];
+        playTarget_ = t == "dsi" ? PlayTarget::DsiWifi : t == "emulator" ? PlayTarget::MelonDs : PlayTarget::PcHost;
+    }
+    if (doc.is_object() && doc.contains("dsiByProject") && doc["dsiByProject"].is_object())
+        for (auto p = doc["dsiByProject"].begin(); p != doc["dsiByProject"].end(); ++p)
+            if (p.value().is_string())
+                dsiByProject_[p.key()] = p.value().get<std::string>();
     if (doc.is_object() && doc.contains("playOptions") && doc["playOptions"].is_object())
     {
         const nlohmann::json &o = doc["playOptions"];
@@ -72,6 +82,12 @@ void EditorSettings::setAlongsideScene(const std::string &project, const std::st
         alongside_[project][scene] = other;
 }
 
+std::string EditorSettings::dsiMac(const std::string &project) const
+{
+    const auto p = dsiByProject_.find(project);
+    return p == dsiByProject_.end() ? "" : p->second;
+}
+
 void EditorSettings::save() const
 {
     if (folder_.empty())
@@ -82,7 +98,11 @@ void EditorSettings::save() const
         doc["codeEditor"] = codeEditor_;
     if (!emulator_.empty())
         doc["emulator"] = emulator_;
-    doc["playOnDs"] = playOnDs_;
+    doc["playTarget"] = playTarget_ == PlayTarget::DsiWifi   ? "dsi"
+                        : playTarget_ == PlayTarget::MelonDs ? "emulator"
+                                                             : "pc";
+    if (!dsiByProject_.empty())
+        doc["dsiByProject"] = dsiByProject_;
     doc["playOptions"] = {{"shapes", playOptions_.shapes},
                           {"paused", playOptions_.paused},
                           {"monitor", playOptions_.monitor},

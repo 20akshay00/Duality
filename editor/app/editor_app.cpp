@@ -1035,7 +1035,8 @@ void EditorApp::chooseExportFolder()
 PlayRequest EditorApp::playRequest(bool thisScene)
 {
     PlayRequest r;
-    r.target = settings_.playOnDs() ? PlayTarget::MelonDs : PlayTarget::PcHost;
+    r.target = settings_.playTarget();
+    r.dsiMac = settings_.dsiMac(project_.folder());
     r.projectFolder = project_.folder();
     r.romName = project_.settings().name;
     if (thisScene && scenes_.active())
@@ -1071,6 +1072,77 @@ void EditorApp::play(bool thisScene)
         return;
     }
     runner_.play(request);
+}
+
+// Play on the DSi asks which DSi (several answered) or its pairing code (never paired, or
+// refused); the runner waits for the answer (docs/remote-run.html, step R5).
+void EditorApp::drawDsiQuestion()
+{
+    const std::optional<DsiQuestion> question = runner_.dsiQuestion();
+    if (!question || question->choices.empty())
+    {
+        dsiQuestionShown_ = false;
+        return;
+    }
+    const char *id = "Play on the DSi###dsiQuestion";
+    if (!dsiQuestionShown_)
+    {
+        ImGui::OpenPopup(id);
+        dsiQuestionShown_ = true;
+        dsiChoice_ = 0;
+        dsiCode_[0] = 0;
+    }
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {0.5f, 0.5f});
+    bool open = true;
+    if (ImGui::BeginPopupModal(id, &open, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        if (!question->why.empty())
+            ImGui::TextColored(ImColor(monitor_style::ERR), "%s", question->why.c_str());
+        const std::vector<remote::FoundDsi> &choices = question->choices;
+        dsiChoice_ = std::clamp(dsiChoice_, 0, int(choices.size()) - 1);
+        if (choices.size() > 1)
+        {
+            ImGui::TextUnformatted("Several DSis answered. Send to:");
+            for (int i = 0; i < int(choices.size()); i++)
+            {
+                const std::string label = choices[i].ownerName + "'s DSi (" + choices[i].address + ", " +
+                                          choices[i].mac + ")##" + std::to_string(i);
+                if (ImGui::RadioButton(label.c_str(), dsiChoice_ == i))
+                    dsiChoice_ = i;
+            }
+        }
+        else
+            ImGui::Text("%s's DSi at %s", choices[0].ownerName.c_str(), choices[0].address.c_str());
+        const remote::FoundDsi &dsi = choices[dsiChoice_];
+        const uint32_t saved = remote::loadPairingCode(dsi.mac);
+        const bool needCode = question->askCode || saved == 0;
+        if (needCode)
+        {
+            ImGui::TextUnformatted("Type the pairing code dlrun shows on the DSi (four digits).");
+            if (ImGui::IsWindowAppearing())
+                ImGui::SetKeyboardFocusHere();
+            ImGui::SetNextItemWidth(ImGui::CalcTextSize("00000").x + ImGui::GetStyle().FramePadding.x * 2);
+            ImGui::InputText("##code", dsiCode_, 5, ImGuiInputTextFlags_CharsDecimal);
+        }
+        const uint32_t code = needCode ? uint32_t(std::atoi(dsiCode_)) : saved;
+        const bool ready = code != 0 && (!needCode || std::strlen(dsiCode_) == 4);
+        ImGui::BeginDisabled(!ready);
+        if (ImGui::Button("Send") || (ready && ImGui::IsKeyPressed(ImGuiKey_Enter)))
+        {
+            runner_.answerDsi(dsi.mac, code);
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        {
+            runner_.answerDsi("", 0);
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (!open)
+        runner_.answerDsi("", 0);
 }
 
 void EditorApp::pollOutsideChanges()
@@ -1181,6 +1253,14 @@ void EditorApp::drawProblems()
         ImGui::SetNextWindowDockID(output->DockId, ImGuiCond_FirstUseEver);
     if (std::optional<BuildProblem> p = problemsPanel_.draw())
         openProblem(*p);
+    // The DSi panel, beside Output, once there is a DSi to speak of.
+    if (dsiWatch_.watching() || dsiWatch_.frames().count() > 0 || settings_.playTarget() == PlayTarget::DsiWifi)
+    {
+        if (const ImGuiWindow *output = ImGui::FindWindowByName("Output"); output && output->DockId)
+            ImGui::SetNextWindowDockID(output->DockId, ImGuiCond_FirstUseEver);
+        dsiPanel_.draw(dsiWatch_.frames(), dsiWatch_.watching());
+    }
+    drawDsiQuestion();
 }
 
 void EditorApp::openProblem(const BuildProblem &problem)
@@ -1266,6 +1346,12 @@ void EditorApp::frame()
         pendingPlay_.reset();
     }
     runner_.poll(log_);
+    if (std::optional<std::string> mac = runner_.takeSentDsi())
+    {
+        settings_.setDsiMac(project_.folder(), *mac);
+        settings_.save();
+        dsiWatch_.ensureWatching(*mac, log_);
+    }
     if (project_.isOpen())
         pollOutsideChanges();
     for (const std::string &e : codeEditor_.poll())
@@ -1342,7 +1428,10 @@ void EditorApp::frame()
             refreshChoices(); // the collision layers' names
         }
     }
+    if (animationPreview_.takeResetRequest())
+        previewDoc_ = nullptr; // Stop: rebuilt below, as the scene shows it
     syncPreview();
+    animationPreview_.step(*preview_, ImGui::GetIO().DeltaTime);
     drawSceneTabs(central ? central->ID : dockspace);
     modelPreview_->endFrame(); // its scene goes when the Inspector stops showing it
     canvasTextures_->endFrame();
@@ -1428,10 +1517,7 @@ void EditorApp::drawSceneTabs(ImGuiID centralNode)
                 }
             }
             else
-    if (animationPreview_.takeResetRequest())
-        previewDoc_ = nullptr; // Stop: rebuilt below, as the scene shows it
                 ImGui::TextDisabled("Click to show this scene (the canvas shows one scene at a time).");
-    animationPreview_.step(*preview_, ImGui::GetIO().DeltaTime);
             outlineFocusedPanel();
         }
         ImGui::End();

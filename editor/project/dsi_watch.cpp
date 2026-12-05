@@ -11,7 +11,26 @@ void DsiWatch::toggle(OutputLog &log)
         return;
     }
     log.info("DSi: watching (Project > Watch the DSi turns it off)");
-    watcher_.start("", [this](const remote::WatchEvent &event) {
+    start("");
+}
+
+void DsiWatch::stop(OutputLog &log)
+{
+    if (watcher_.running())
+        toggle(log);
+}
+
+void DsiWatch::ensureWatching(const std::string &mac, OutputLog &log)
+{
+    if (watcher_.running())
+        return;
+    log.info("DSi: watching (Project > Watch the DSi turns it off)");
+    start(mac);
+}
+
+void DsiWatch::start(const std::string &mac)
+{
+    watcher_.start(mac, [this](const remote::WatchEvent &event) {
         std::lock_guard lock(mutex_);
         pending_.push_back(event);
     });
@@ -34,7 +53,10 @@ std::optional<std::vector<BuildProblem>> DsiWatch::poll(OutputLog &log)
         }
         const remote::WatchMessage &message = event.message;
         if (message.kind == remote::WatchKind::Frames)
+        {
+            frames_.add(message.frames);
             continue;
+        }
         const std::string line = remote::describeWatchMessage(message);
         if (line.empty())
             continue;
@@ -49,7 +71,10 @@ std::optional<std::vector<BuildProblem>> DsiWatch::poll(OutputLog &log)
             continue;
         }
         if (message.kind == remote::WatchKind::Program)
+        {
             problems = std::vector<BuildProblem>{}; // a new run: the last panic is history
+            frames_.clear();                        // and so are the last one's figures
+        }
         if (message.kind == remote::WatchKind::Dropped)
             log.warning("DSi: " + line);
         else

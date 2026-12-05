@@ -58,10 +58,18 @@ void EditorApp::drawPlayButtons()
     const ImGuiStyle &style = ImGui::GetStyle();
     const GameRunner::State state = runner_.state();
     const bool busy = state != GameRunner::State::Idle || pendingPlay_.has_value();
-    const char *targetName = settings_.playOnDs() ? "Emulator" : "PC host";
+    const PlayTarget target = settings_.playTarget();
+    // While Play builds (or sends to the DSi), the stage in place of the name: never silent.
+    const std::string stage = runner_.playStage();
+    const char *targetName = !stage.empty()                  ? stage.c_str()
+                             : target == PlayTarget::DsiWifi ? "DSi (Wi-Fi)"
+                             : target == PlayTarget::MelonDs ? "Emulator"
+                                                             : "PC host";
     const float arrow = std::round(ImGui::GetFontSize() * 0.45f); // a small chevron, not a square button
-    const float comboWidth = std::max(ImGui::CalcTextSize("PC host").x, ImGui::CalcTextSize("Emulator").x) + arrow +
-                             style.FramePadding.x * 3;
+    const float comboWidth = std::max({ImGui::CalcTextSize("PC host").x, ImGui::CalcTextSize("Emulator").x,
+                                       ImGui::CalcTextSize("DSi connecting").x,
+                                       ImGui::CalcTextSize("Building 000 s").x}) + // the longest stages
+                             arrow + style.FramePadding.x * 3;
     const float width = 3 * (s + style.ItemSpacing.x) + comboWidth;
     // Inside the bar with a little room above and below, not down to the tabs under it.
     const ImRect bar = ImGui::GetCurrentWindow()->MenuBarRect();
@@ -114,17 +122,21 @@ void EditorApp::drawPlayButtons()
         ImGui::SetNextWindowPos({at.x + comboWidth, at.y + h}, ImGuiCond_Always, {1, 0}); // right-aligned: on screen
     }
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-        editor_tooltip::text("Where Play runs the game.\nEmulator: %s", emulatorPath().c_str());
+        editor_tooltip::text("Where Play runs the game.\nEmulator: %s\nDSi (Wi-Fi): a debug build, sent to a DSi "
+                             "running dlrun (docs/remote-run.html)",
+                             emulatorPath().c_str());
     if (ImGui::BeginPopup("##target"))
     {
         // Compact rows: the checkboxes take a frame's height, roomy for a menu.
         const float px = ImGui::GetStyle().FontScaleDpi;
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {ImGui::GetStyle().ItemSpacing.x, std::round(2 * px)});
         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {ImGui::GetStyle().FramePadding.x, std::round(1 * px)});
-        if (ImGui::Selectable("PC host", !settings_.playOnDs()))
+        if (ImGui::Selectable("PC host", target == PlayTarget::PcHost))
             commands_.run("play.onPc");
-        if (ImGui::Selectable("Emulator", settings_.playOnDs()))
+        if (ImGui::Selectable("Emulator", target == PlayTarget::MelonDs))
             commands_.run("play.onDs");
+        if (ImGui::Selectable("DSi (Wi-Fi)", target == PlayTarget::DsiWifi))
+            commands_.run("play.onDsi");
         ImGui::Separator();
         if (ImGui::Selectable("Emulator path..."))
             commands_.run("play.emulator");

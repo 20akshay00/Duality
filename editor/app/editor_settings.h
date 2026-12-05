@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "editor/project/play_target.h"
+
 #include <map>
 #include <string>
 #include <vector>
@@ -42,9 +44,12 @@ public:
     // melonDS's path, for Play on DS; "" for the default (melonDS.exe beside the duality folder).
     const std::string &emulatorPath() const { return emulator_; }
     void setEmulatorPath(const std::string &path) { emulator_ = path; }
-    // Where Play runs the game: false the PC host, true melonDS.
-    bool playOnDs() const { return playOnDs_; }
-    void setPlayOnDs(bool ds) { playOnDs_ = ds; }
+    // Where Play runs the game.
+    PlayTarget playTarget() const { return playTarget_; }
+    void setPlayTarget(PlayTarget target) { playTarget_ = target; }
+    // The DSi (its MAC) a project's Play sent to last, "" for none (docs/remote-run.html, D10).
+    std::string dsiMac(const std::string &project) const;
+    void setDsiMac(const std::string &project, const std::string &mac) { dsiByProject_[project] = mac; }
 
     const PlayOptions &playOptions() const { return playOptions_; }
     void setPlayOptions(const PlayOptions &options) { playOptions_ = options; }
@@ -70,7 +75,8 @@ private:
     std::vector<std::string> recent_;
     std::string codeEditor_;
     std::string emulator_;
-    bool playOnDs_ = false;
+    PlayTarget playTarget_ = PlayTarget::PcHost;
+    std::map<std::string, std::string> dsiByProject_; // project folder -> MAC
     PlayOptions playOptions_;
     float uiScale_ = 1.1f;
     float layoutScale_ = 0;

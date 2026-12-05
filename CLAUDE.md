@@ -49,7 +49,8 @@ Emulators: `..\melonDS.exe`, `..\DeSmuME.exe`. From PowerShell run `.cmd` files 
 - **Wi-Fi link to a DSi** (docs/remote-run.html): the DSi's end in `duality/platform/nds/remote/` (built with
   `DL_LINK`: `build DEBUG=1` -> `build/ds-debug/NAME.nds`, and dlrun); `link/`: `protocol.h` (messages),
   `receiver/` (dlrun.nds), PC side `sender.cpp` + `dsi_watcher.cpp` (`tools\dlsend GAME.nds [--watch]`; the
-  editor's Project > Watch the DSi, `editor/project/dsi_watch`), `probe/` (R0).
+  editor's Project > Watch the DSi, `editor/project/dsi_watch`), `probe/` (R0). The editor's Play target
+  "DSi (Wi-Fi)" (R5): `game_runner` + `link/dsi_choice`, panel `editor/panels/dsi_panel`.
 - **Editor** (`editor/`, above everything): `app/` (EditorApp: `editor_app.cpp` frame and life cycle,
   `editor_commands.cpp` every command, `editor_menu_bar.cpp` menus and Play), `document/` (plain C++, tested:
   the scene file, commands with undo, `canvas_flags`), `canvas/` (the scene in the real engine via

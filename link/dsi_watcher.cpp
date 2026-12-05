@@ -95,7 +95,7 @@ void DsiWatcher::work(std::string mac, Handler handler)
                 statusOnce("The DSi runs an older link (version " + std::to_string(found[0].linkVersion) +
                            "): copy the new dlrun.nds to its SD card");
             else if (!found.empty())
-                statusOnce("Found a DSi with no saved pairing code: send it a build once with tools\\dlsend --code");
+                statusOnce("Found a DSi with no saved pairing code: Play on it once from the editor (target DSi), or tools\\dlsend --code");
             else
                 statusOnce("Looking for the DSi (dlrun or a debug build, on the same network)...");
             wait(1000);

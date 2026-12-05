@@ -39,7 +39,7 @@ SRCS       := $(shell find editor -name '*.cpp') \
               $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' -not -path 'duality/platform/pc/*') \
               duality/platform/pc/display_emulator.cpp duality/platform/pc/geometry_engine.cpp duality/platform/pc/polygon_clipper.cpp duality/platform/pc/rendering_engine.cpp duality/platform/pc/texture_sampler.cpp \
               duality/platform/pc/monitor/monitor_style.cpp \
-              link/dsi_watcher.cpp link/watch_stream.cpp \
+              link/dsi_watcher.cpp link/watch_stream.cpp link/dsi_choice.cpp link/frames_history.cpp \
               $(if $(filter Windows_NT,$(OS)),link/sender.cpp link/pc_socket.cpp)
 IMGUI_SRCS := $(addprefix $(IMGUI_DIR)/,imgui.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp \
                 backends/imgui_impl_sdl3.cpp backends/imgui_impl_sdlrenderer3.cpp)

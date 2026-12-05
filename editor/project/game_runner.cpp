@@ -1,12 +1,16 @@
 #include "editor/project/game_runner.h"
 
 #include "editor/document/utf8_path.h"
+#include "link/dsi_choice.h"
 
 #include <SDL3/SDL.h>
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 
 namespace {
 
@@ -62,6 +66,9 @@ void GameRunner::play(const PlayRequest &request)
 void GameRunner::stop()
 {
     stopping_ = true;
+    // A game sent to the DSi has no process here: Stop only ends Play's "running" (D9).
+    if (target_ == PlayTarget::DsiWifi && state_ == State::Running)
+        state_ = State::Idle;
     std::lock_guard<std::mutex> lock(mutex_);
     if (!process_)
         return;
@@ -190,7 +197,8 @@ void GameRunner::work(PlayRequest r)
         r.scene.clear();                // the start scene
     }
     const bool pc = r.target == PlayTarget::PcHost;
-    // The build, as `build pc` / `build START_SCENE=...` in the game's folder.
+    const bool dsi = r.target == PlayTarget::DsiWifi;
+    // The build, as `build pc` / `build [DEBUG=1] START_SCENE=...` in the game's folder.
 #ifdef _WIN32
     std::vector<std::string> build = {"cmd.exe", "/c", windowsPath(r.projectFolder + "/build.cmd")};
 #else
@@ -198,17 +206,28 @@ void GameRunner::work(PlayRequest r)
 #endif
     if (pc)
         build.push_back("pc");
-    else if (!r.scene.empty())
+    if (dsi)
+        build.push_back("DEBUG=1"); // the link to the DSi is in debug builds only (D4)
+    if (!pc && !r.scene.empty())
     {
         build.push_back("START_SCENE=" + r.scene);
         build.push_back("START_SCENE_OTHER="); // this scene alone
     }
-    std::string shown = pc ? "build pc" : "build";
+    std::string shown = pc ? "build pc" : dsi ? "build DEBUG=1" : "build";
     if (!pc && !r.scene.empty())
         shown += " START_SCENE=" + r.scene;
     addLine(LogLevel::Info, std::string(exporting ? "Export: " : "Play: ") + shown);
     std::string transcript;
+    const uint64_t buildStart = SDL_GetTicks();
+    buildStartMillis_ = buildStart;
     const int built = run(build, r.projectFolder, &transcript);
+    buildStartMillis_ = 0;
+    if (!stopping_ && built == 0)
+    {
+        char took[48];
+        snprintf(took, sizeof took, "built in %.1f s", double(SDL_GetTicks() - buildStart) / 1000.0);
+        addLine(LogLevel::Info, std::string(exporting ? "Export: " : "Play: ") + took);
+    }
     if (!stopping_)
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -243,6 +262,11 @@ void GameRunner::work(PlayRequest r)
                                         std::to_string((bytes + 1023) / 1024) + " KB)");
         }
         state_ = State::Idle;
+        return;
+    }
+    if (dsi)
+    {
+        sendToDsi(r);
         return;
     }
 
@@ -283,3 +307,197 @@ void GameRunner::work(PlayRequest r)
                 "Play: the game ended" + (code == 0 ? std::string() : " with exit code " + std::to_string(code)));
     state_ = State::Idle;
 }
+
+// --- The DSi target (docs/remote-run.html, step R5) ----------------------------------------------
+
+std::optional<DsiQuestion> GameRunner::dsiQuestion()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return question_;
+}
+
+void GameRunner::answerDsi(const std::string &mac, uint32_t pairingCode)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    question_.reset();
+    answer_ = std::make_pair(mac, pairingCode);
+}
+
+std::optional<std::string> GameRunner::takeSentDsi()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::optional<std::string> out;
+    out.swap(sentDsi_);
+    return out;
+}
+
+std::string GameRunner::playStage() const
+{
+    if (const uint64_t start = buildStartMillis_; start != 0)
+        return "Building " + std::to_string((SDL_GetTicks() - start) / 1000) + " s";
+    switch (dsiStage_.load())
+    {
+    case DsiStage::Finding:
+        return "Finding DSi";
+    case DsiStage::Connecting:
+        return "DSi connecting";
+    case DsiStage::Sending:
+    {
+        const uint32_t total = sendBytes_;
+        return "DSi " + std::to_string(total ? uint64_t(sentBytes_) * 100 / total : 0) + " %";
+    }
+    case DsiStage::Saving:
+        return "DSi saving";
+    default:
+        return "";
+    }
+}
+
+bool GameRunner::ask(const DsiQuestion &question, std::string &mac, uint32_t &pairingCode)
+{
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        answer_.reset();
+        question_ = question;
+    }
+    for (;;)
+    {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (stopping_)
+            {
+                question_.reset();
+                return false;
+            }
+            if (answer_)
+            {
+                mac = answer_->first;
+                pairingCode = answer_->second;
+                answer_.reset();
+                return !mac.empty() && pairingCode != 0;
+            }
+        }
+        SDL_Delay(30);
+    }
+}
+
+#ifdef _WIN32
+
+void GameRunner::sendToDsi(const PlayRequest &r)
+{
+    auto fail = [&](const std::string &text) {
+        dsiStage_ = DsiStage::None;
+        addLine(LogLevel::Error, "Play: " + text);
+        state_ = State::Idle;
+    };
+    const std::string romPath = r.projectFolder + "/build/ds-debug/" + r.romName + ".nds";
+    std::ifstream file(utf8Path(romPath), std::ios::binary);
+    const std::vector<uint8_t> rom((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    if (rom.empty())
+        return fail("the build wrote no " + romPath);
+
+    std::string error;
+    addLine(LogLevel::Info, "Play: looking for the DSi on the network...");
+    dsiStage_ = DsiStage::Finding;
+    const std::vector<remote::FoundDsi> found = remote::findDsis(1000, error);
+    dsiStage_ = DsiStage::None;
+    if (!error.empty())
+        return fail("can't look for the DSi: " + error);
+    if (stopping_)
+        return fail("stopped");
+    const remote::DsiChoice choice = remote::chooseDsi(found, r.dsiMac, remote::loadPairingCode);
+    if (choice.kind == remote::DsiChoiceKind::NoneFound)
+        return fail("no DSi answered. Is the PC's hotspot on, and dlrun (or a debug build) running on the DSi?");
+    if (choice.kind == remote::DsiChoiceKind::OldLink)
+        return fail("the DSi runs an older link (version " + std::to_string(choice.candidates.front().linkVersion) +
+                    "): copy the new link/receiver/dlrun.nds to its SD card and start it");
+
+    std::string mac = choice.chosen.mac;
+    uint32_t code = choice.pairingCode;
+    bool typed = false;
+    DsiQuestion question;
+    question.choices = choice.kind == remote::DsiChoiceKind::Several ? choice.candidates
+                                                                     : std::vector<remote::FoundDsi>{choice.chosen};
+    if (choice.kind != remote::DsiChoiceKind::Chosen)
+    {
+        if (!ask(question, mac, code))
+            return fail("no DSi chosen; nothing sent");
+        typed = remote::loadPairingCode(mac) != code;
+    }
+
+    for (;;)
+    {
+        const remote::FoundDsi *target = nullptr;
+        for (const remote::FoundDsi &dsi : question.choices)
+            if (dsi.mac == mac)
+                target = &dsi;
+        if (!target)
+            return fail("no DSi chosen; nothing sent");
+        const std::string who = target->ownerName + "'s DSi (" + target->address + ")";
+        addLine(LogLevel::Info, "Play: connecting to " + who + "...");
+        sentBytes_ = 0;
+        sendBytes_ = uint32_t(rom.size());
+        dsiStage_ = DsiStage::Connecting;
+        const uint64_t start = SDL_GetTicks();
+        int quartersShown = 0;
+        // Output gets a line at the start, every quarter, and when all is sent: the DSi then
+        // saves the build and reads it back from its SD card before it answers (seconds).
+        auto progress = [&](uint32_t sent, uint32_t total) {
+            if (dsiStage_ == DsiStage::Connecting)
+            {
+                dsiStage_ = DsiStage::Sending;
+                addLine(LogLevel::Info, "Play: sending " + std::to_string((total + 1023) / 1024) + " KB...");
+            }
+            sentBytes_ = sent;
+            const int quarters = int(uint64_t(sent) * 4 / total);
+            if (quarters > quartersShown && quarters < 4)
+                addLine(LogLevel::Info, "Play: " + std::to_string(quarters * 25) + " % sent");
+            quartersShown = quarters;
+            if (sent == total)
+            {
+                dsiStage_ = DsiStage::Saving;
+                addLine(LogLevel::Info, "Play: all sent; the DSi is saving it to its SD card and checking it...");
+            }
+        };
+        const std::string problem = remote::sendRom(target->address, code, rom, progress);
+        dsiStage_ = DsiStage::None;
+        sendBytes_ = 0;
+        if (problem.empty())
+        {
+            const double seconds = double(SDL_GetTicks() - start) / 1000.0;
+            char timing[64];
+            snprintf(timing, sizeof timing, " in %.1f s (%.0f KB/s)", seconds,
+                     seconds > 0 ? double(rom.size()) / 1024.0 / seconds : 0.0);
+            if (typed)
+                remote::savePairingCode(mac, code);
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                sentDsi_ = mac;
+            }
+            state_ = State::Running;
+            addLine(LogLevel::Info, "Play: running on " + who + ", sent" + timing +
+                                        (r.scene.empty() ? "" : "; scene " + r.scene) +
+                                        ". L+R+START+SELECT on the DSi quits it");
+            return;
+        }
+        // The DSi says "wrong pairing code" (link_server.cpp): ask for the one it shows.
+        if (problem.find("pairing code") == std::string::npos || stopping_)
+            return fail("couldn't send to " + who + ": " + problem);
+        question.choices = {*target};
+        question.askCode = true;
+        question.why = "The DSi refused code " + std::to_string(code) + ".";
+        if (!ask(question, mac, code))
+            return fail("nothing sent");
+        typed = true;
+    }
+}
+
+#else
+
+void GameRunner::sendToDsi(const PlayRequest &)
+{
+    addLine(LogLevel::Error, "Play: sending to a DSi works on Windows only, for now");
+    state_ = State::Idle;
+}
+
+#endif

@@ -2,7 +2,7 @@
 // the DSi turns it on: it finds the paired DSi (dlrun, or a debug build sent with tools\dlsend)
 // and writes what it says into Output, "DSi: ..." lines: debug::log lines, the link's own events.
 // A panic is an error line and an entry in Problems (source "DSi"); a new program starting
-// clears it. Frame figures aren't shown: seconds with dropped frames already arrive as log lines.
+// clears it. The Frames reports go into a minute's history, for the DSi panel (step R5).
 //
 // The watching runs on a thread (link/dsi_watcher.h); the app polls every frame for what arrived.
 
@@ -11,6 +11,7 @@
 #include "editor/app/output_log.h"
 #include "editor/project/build_problems.h"
 #include "link/dsi_watcher.h"
+#include "link/frames_history.h"
 
 #include <mutex>
 #include <optional>
@@ -21,13 +22,21 @@ class DsiWatch
 public:
     bool watching() const { return watcher_.running(); }
     void toggle(OutputLog &log);
+    void stop(OutputLog &log); // if watching (Play's Stop on the DSi target)
+    // Play sent a build to the DSi `mac`: watch it, unless something is watched already.
+    void ensureWatching(const std::string &mac, OutputLog &log);
+    // The last minute of Frames reports (updated by poll).
+    const remote::FramesHistory &frames() const { return frames_; }
 
     // Into `log`, what arrived since the last call. Returns the Problems entries for "DSi" when
     // they changed (a panic, or a new program clearing it).
     std::optional<std::vector<BuildProblem>> poll(OutputLog &log);
 
 private:
+    void start(const std::string &mac); // "" for the first paired DSi found
+
     remote::DsiWatcher watcher_;
     std::mutex mutex_;
     std::vector<remote::WatchEvent> pending_; // written by the watcher's thread
+    remote::FramesHistory frames_;
 };

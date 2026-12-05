@@ -20,6 +20,7 @@
 #include "editor/canvas/preview_scene.h"
 #include "editor/document/open_scenes.h"
 #include "editor/panels/add_node_dialog.h"
+#include "editor/panels/dsi_panel.h"
 #include "editor/panels/attach_script_dialog.h"
 #include "editor/panels/quick_open_dialog.h"
 #include "editor/panels/inspector_panel.h"
@@ -83,10 +84,10 @@ private:
     // Node commands on the active scene's selection (the tree panel's menu, shortcuts).
     SceneDocument *editableSelection(); // the active scene, if its selection is one of its own nodes
     void drawNodeDialogs();
-    void drawSaveBranchDialog(); // Save branch as scene: the new scene's name
     // The names the instance `node`'s scene gives the children at `inner` inside it (none if it isn't
     // an instance): a node added there is named otherwise.
     std::vector<std::string> insideNamesAt(const SceneDocument &doc, int node, const std::string &inner);
+    void drawSaveBranchDialog(); // Save branch as scene: the new scene's name
     bool saveBranchOpening_ = false;
     std::string saveBranchName_;
     // Scripts (section 5.4) and the code editor (5.10).
@@ -204,6 +205,12 @@ private:
 
     GameRunner runner_;
     DsiWatch dsiWatch_; // Project > Watch the DSi (docs/remote-run.html)
+    DsiPanel dsiPanel_; // its frame figures
+    // Play's question for the DSi target (which DSi, its pairing code), while the runner waits.
+    void drawDsiQuestion();
+    int dsiChoice_ = 0;
+    char dsiCode_[8] = "";
+    bool dsiQuestionShown_ = false;
     ProjectWatcher watcher_;
     void pollOutsideChanges(); // files changed outside the editor: reload what shows them
     std::optional<PlayRequest> pendingPlay_; // waits for a types update (one build at a time)

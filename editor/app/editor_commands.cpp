@@ -298,18 +298,32 @@ void EditorApp::registerCommands()
     commands_.add({"play.stop", "Stop the game", ImGuiKey_F8, true,
                    [this] {
                        pendingPlay_.reset();
+                       // The game keeps running on the DSi (no Quit message yet, D9); the editor stops
+                       // listening to it, so Output and the DSi panel go quiet.
+                       if (runner_.target() == PlayTarget::DsiWifi && runner_.state() == GameRunner::State::Running)
+                       {
+                           dsiWatch_.stop(log_);
+                           log_.info("Play: stopped watching; the game keeps running on the DSi "
+                                     "(L+R+START+SELECT there quits it)");
+                       }
                        runner_.stop();
                    },
                    [this] { return runner_.state() != GameRunner::State::Idle || pendingPlay_.has_value(); }});
     commands_.add({"play.onPc", "Play on the PC host", ImGuiKey_None, false,
                    [this] {
-                       settings_.setPlayOnDs(false);
+                       settings_.setPlayTarget(PlayTarget::PcHost);
                        settings_.save();
                    },
                    {}});
     commands_.add({"play.onDs", "Play in the emulator", ImGuiKey_None, false,
                    [this] {
-                       settings_.setPlayOnDs(true);
+                       settings_.setPlayTarget(PlayTarget::MelonDs);
+                       settings_.save();
+                   },
+                   {}});
+    commands_.add({"play.onDsi", "Play on the DSi (Wi-Fi)", ImGuiKey_None, false,
+                   [this] {
+                       settings_.setPlayTarget(PlayTarget::DsiWifi);
                        settings_.save();
                    },
                    {}});

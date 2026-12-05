@@ -35,6 +35,20 @@ uint32_t shownBuilds = ~0u; // buildsReceived when lastBuildSaved was last looke
 uint32_t linkTicks = 0;     // in poll() since the last report
 uint32_t polledFrames = 0;
 
+// The late-wake check (docs/remote-run.html, "Costs"). The Wi-Fi thread runs while the main
+// thread waits for VBlank; threads switch only when one yields, so a busy Wi-Fi thread can hold
+// the game past the start of VBlank (line 192), eating the time its copies to the hardware need.
+// Neither linkMicros nor the frame's CPU time sees that. So: the line the main thread wakes on,
+// counted over 10 s and logged, with the raw values, when a frame woke late. Measured on the
+// owner's DSi 2026-12-05 (cube, watched and not): never more than 3 lines (190 us) late.
+constexpr int VBLANK_LINE = 192;
+constexpr int LINES = 263;      // per frame, visible and VBlank
+constexpr int LINE_NANOS = 63556; // one line: 355 dots at 5.59 MHz
+constexpr int LATE_LINES = 3;   // more than the VBlank interrupt's own work should take
+constexpr int WAKE_SECONDS = 10;
+uint32_t wakeFrames = 0, wakeLinesSum = 0, wakeLinesMax = 0, wakesLate = 0, wakeSeconds = 0;
+uint32_t wakeLatestLine = VBLANK_LINE; // the raw VCOUNT of the latest wake
+
 void queueLogLine(const char *line, int length)
 {
     server.queue(remote::WatchKind::Log, line, uint32_t(length));
@@ -334,6 +348,18 @@ void beforeVBlank()
 void waitForVBlank()
 {
     cothread_yield_irq(IRQ_VBLANK);
+    // Lines since VBlank began; a wake past the end of VBlank wraps into the next frame's lines.
+    const uint32_t line = REG_VCOUNT;
+    const uint32_t late = (line + LINES - VBLANK_LINE) % LINES;
+    wakeFrames++;
+    wakeLinesSum += late;
+    if (late > wakeLinesMax)
+    {
+        wakeLinesMax = late;
+        wakeLatestLine = line;
+    }
+    if (late > LATE_LINES)
+        wakesLate++;
 }
 
 void reportSecond(int frames, int dropped, uint32_t meanMicros, uint32_t slowestMicros, int polygons,
@@ -349,6 +375,22 @@ void reportSecond(int frames, int dropped, uint32_t meanMicros, uint32_t slowest
     report.vertices = uint16_t(vertices);
     linkTicks = polledFrames = 0;
     server.queue(remote::WatchKind::Frames, &report, sizeof report);
+
+    if (++wakeSeconds >= WAKE_SECONDS && wakeFrames > 0)
+    {
+        if (wakesLate > 0)
+        {
+            const uint32_t meanTenths = wakeLinesSum * 10 / wakeFrames;
+            debug::log("link: VBlank wake, last %d s: %lu frames, mean %lu.%lu lines after line %d, "
+                       "latest %lu lines (VCOUNT %lu, %lu us); %lu frames over %d lines late",
+                       WAKE_SECONDS, (unsigned long)wakeFrames, (unsigned long)(meanTenths / 10),
+                       (unsigned long)(meanTenths % 10), VBLANK_LINE, (unsigned long)wakeLinesMax,
+                       (unsigned long)wakeLatestLine, (unsigned long)(wakeLinesMax * LINE_NANOS / 1000),
+                       (unsigned long)wakesLate, LATE_LINES);
+        }
+        wakeFrames = wakeLinesSum = wakeLinesMax = wakesLate = wakeSeconds = 0;
+        wakeLatestLine = VBLANK_LINE;
+    }
 }
 
 void afterPanic(const char *message, const char *file, int line)

@@ -1,11 +1,15 @@
 // GameRunner: Play (docs/editor-plan.md, section 5.13). Builds the game in the background,
-// then runs it beside the editor, on one of two targets:
+// then runs it beside the editor, on one of three targets:
 //
 //   PC host   `build pc`, then build/pc/NAME.exe [--scene SCENE]
 //   melonDS   `build [START_SCENE=SCENE]`, then the emulator on NAME.nds
+//   DSi       `build DEBUG=1 [START_SCENE=SCENE]`, then build/ds-debug/NAME.nds sent over Wi-Fi
+//             (docs/remote-run.html, step R5): Find, choose the DSi (link/dsi_choice.h), ask
+//             for its pairing code if it has none saved, send. The game then runs on the DSi
+//             and the app watches it (DsiWatch); Stop leaves it running there (decision D9).
 //   export    `build`, then NAME.nds copied into a chosen folder (Project > Export ROM)
 //
-// Both write into the Output panel as they go: the build's lines (errors and warnings
+// All write into the Output panel as they go: the build's lines (errors and warnings
 // coloured), then the game's (the PC host's log; melonDS's, which includes the game's
 // debug::log lines). Play while a game runs stops it first (the PC host's exe can't be
 // rebuilt while it runs); Stop ends the build or the game.
@@ -15,8 +19,11 @@
 #pragma once
 
 #include "editor/app/output_log.h"
+#include "editor/project/play_target.h"
+#include "link/sender.h"
 
 #include <atomic>
+#include <cstdint>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -24,12 +31,6 @@
 #include <vector>
 
 struct SDL_Process;
-
-enum class PlayTarget : unsigned char
-{
-    PcHost,
-    MelonDs,
-};
 
 struct PlayRequest
 {
@@ -39,7 +40,17 @@ struct PlayRequest
     std::string scene;         // "" for the start scene
     std::string emulator;      // melonDS's path (MelonDs only)
     std::vector<std::string> hostArgs; // the PC host's debug options ("--shapes" ...; PcHost only)
+    std::string dsiMac;        // the DSi this project sent to last, "" for none (DsiWifi only)
     std::string exportFolder;  // not "": build the ROM (the start scene) and copy it there, no run
+};
+
+// What Play needs from the user before it can send to a DSi: which one (several answered), or
+// the pairing code its screen shows (one never paired, or a code the DSi refused).
+struct DsiQuestion
+{
+    std::vector<remote::FoundDsi> choices; // one or more; the first is preselected
+    std::string why;                       // "", or why it asks again ("The DSi refused code 1234")
+    bool askCode = false;                  // ask for a code even when one is saved
 };
 
 class GameRunner
@@ -64,8 +75,22 @@ public:
     // A build's whole output once it has ended (for the Problems panel), else nullopt.
     std::optional<std::string> takeFinishedBuild();
 
+    // DSi target. The question Play waits on, if any (the app shows it as a window).
+    std::optional<DsiQuestion> dsiQuestion();
+    // The answer: the DSi's MAC and its pairing code; "" to give up (Play ends).
+    void answerDsi(const std::string &mac, uint32_t pairingCode);
+    // The MAC of the DSi a build was just sent to, once (the app remembers it and watches it).
+    std::optional<std::string> takeSentDsi();
+    // What Play is doing, for the target's label: "Building 12 s" (any target), then for the
+    // DSi "Finding DSi", "DSi connecting", "DSi 45 %", "DSi saving" (writing and checking it on
+    // its SD card); "" when none of these.
+    std::string playStage() const;
+
 private:
     void work(PlayRequest request);
+    void sendToDsi(const PlayRequest &request); // after the build, on the worker
+    // Asks the app, and waits for the answer; false when stopped or given up.
+    bool ask(const DsiQuestion &question, std::string &mac, uint32_t &pairingCode);
     // Runs a program to its end, its output line by line into the pending lines; the exit
     // code, or -1 if it couldn't start (or was stopped).
     int run(const std::vector<std::string> &args, const std::string &folder, std::string *transcript = nullptr);
@@ -78,10 +103,17 @@ private:
     std::atomic<PlayTarget> target_{PlayTarget::PcHost};
     std::atomic<bool> stopping_{false};
 
-    std::mutex mutex_; // guards the two below
+    std::mutex mutex_; // guards the members below it, except the atomics
     std::vector<LogLine> pending_;
     SDL_Process *process_ = nullptr; // the build or game running, for Stop
     std::optional<std::string> finishedBuild_;
+    std::optional<DsiQuestion> question_;                         // asked, not yet answered
+    std::optional<std::pair<std::string, uint32_t>> answer_;      // MAC, code
+    std::optional<std::string> sentDsi_;
+    enum class DsiStage : unsigned char { None, Finding, Connecting, Sending, Saving };
+    std::atomic<DsiStage> dsiStage_{DsiStage::None};
+    std::atomic<uint64_t> buildStartMillis_{0}; // SDL_GetTicks when the build started; 0: none
+    std::atomic<uint32_t> sentBytes_{0}, sendBytes_{0};
 };
 
 // The level a build or game line is shown at: errors (and panics) red, warnings yellow.

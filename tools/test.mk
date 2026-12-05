@@ -29,7 +29,7 @@ SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
         editor/canvas/canvas_view.cpp editor/canvas/orbit_camera.cpp editor/canvas/transform_gizmo_3d.cpp editor/canvas/view_3d_renderer.cpp editor/canvas/view_grid.cpp editor/canvas/gizmos/shape_geometry.cpp editor/canvas/json_tokens.cpp \
         editor/project/type_catalog.cpp editor/project/script_template.cpp editor/project/property_label.cpp \
         editor/project/project_files.cpp editor/project/asset_report.cpp editor/project/file_import.cpp editor/project/build_problems.cpp editor/project/signal_connections.cpp editor/project/project_watcher.cpp editor/project/file_operations.cpp \
-        link/watch_stream.cpp \
+        link/watch_stream.cpp link/dsi_choice.cpp link/frames_history.cpp \
         $(shell find tests -name '*.cpp' -not -path 'tests/dldoc/*')
 OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
 # ptexconv (C), the 3D texture converter's encoder (third_party/ptexconv/README.md).
