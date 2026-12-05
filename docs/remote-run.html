@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play on the DSi over Wi-Fi</title>
+<style>
+:root {
+  --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1f24; --muted: #5d6270; --line: #d9d7cf;
+  --accent: #2f5bd3; --warn: #b3261e; --ok: #1f7a3f; --code-bg: #f0efe9;
+  --top: #d6336c; --bottom: #1098ad; --read: #2f5bd3; --write: #b86e00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171c; --panel: #1d2027; --ink: #e8e9ec; --muted: #9aa0ad; --line: #30343e;
+    --accent: #7da2ff; --warn: #ff7b72; --ok: #5fd08a; --code-bg: #252932;
+    --top: #f06595; --bottom: #3bc9db; --read: #7da2ff; --write: #f0a646;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 80px; }
+h1 { font-size: 26px; margin: 8px 0 4px; }
+h2 { font-size: 19px; margin: 40px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3 { font-size: 15px; margin: 16px 0 6px; }
+p { margin: 6px 0 10px; max-width: 80ch; }
+code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; background: var(--code-bg); padding: 1px 4px; border-radius: 3px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 8px 0; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; margin: 10px 0 0; }
+nav.toc a { color: var(--accent); text-decoration: none; }
+.small { font-size: 13px; color: var(--muted); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+.rec { color: var(--ok); font-weight: 600; }
+.bad { color: var(--warn); font-weight: 600; }
+dl.gloss { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 14px; }
+dl.gloss dt { font-weight: 600; }
+dl.gloss dd { margin: 0; }
+button { font: inherit; font-size: 13px; padding: 3px 8px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.on { border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.btns { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 8px 0; align-items: center; }
+svg text { font: 12px system-ui, sans-serif; fill: var(--ink); }
+svg .lbl { font-size: 11px; fill: var(--muted); }
+.verdict { font-size: 14px; padding: 6px 10px; border-radius: 6px; background: var(--code-bg); margin-top: 6px; }
+.mem { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.mem .panel { margin: 0; }
+.mem h4 { margin: 0 0 6px; font-size: 14px; }
+.cell { font-size: 13px; padding: 4px 6px; margin: 3px 0; border-radius: 4px; border: 1px solid var(--line); transition: background .2s; }
+.cell.r { background: color-mix(in srgb, var(--read) 22%, transparent); border-color: var(--read); }
+.cell.w { background: color-mix(in srgb, var(--write) 28%, transparent); border-color: var(--write); }
+.cell.gone { opacity: .35; text-decoration: line-through; }
+.cell.broken { background: color-mix(in srgb, var(--warn) 22%, transparent); border-color: var(--warn); }
+.counter { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+@media (max-width: 760px) { .mem { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Play on the DSi over Wi-Fi</h1>
+<p class="small">Design, 2026-12-05. Rest of step 3h. Nothing built yet.</p>
+<nav class="toc">
+  <a href="#primer">Primer</a><a href="#gloss">Glossary</a><a href="#network">The network</a>
+  <a href="#safe">Your DSi stays as it is</a><a href="#relaunch">Starting the new build</a>
+  <a href="#link">The link</a><a href="#costs">Costs</a><a href="#decisions">Decisions</a><a href="#steps">Steps</a>
+</nav>
+
+<h2 id="primer">Primer</h2>
+<p>Today a build reaches the DSi by copying the <code>.nds</code> file to the SD card by hand, or it
+runs in melonDS. Both are slow. Neither tells the PC what happened on the real console: logs,
+crashes and frame times stay on the DSi.</p>
+<p>The plan is to press Play in the editor with the target "DSi (Wi-Fi)". The editor builds the ROM,
+sends it to the DSi over Wi-Fi, and the DSi starts it. While the game runs, the DSi sends back what
+<code>debug::log</code> prints, panic reports, frame times and, when asked, a screenshot. Release
+builds contain none of this.</p>
+
+<h2 id="gloss">Glossary</h2>
+<dl class="gloss">
+  <dt>2.4 GHz / 5 GHz</dt><dd>The two radio bands Wi-Fi uses. The DSi's radio only knows 2.4 GHz (802.11b and 802.11g).</dd>
+  <dt>WPA2-Personal</dt><dd>Wi-Fi protected by one shared password (PSK, pre-shared key). Home routers and phone hotspots. The DSi supports it in DSi mode.</dd>
+  <dt>WPA2-Enterprise</dt><dd>Wi-Fi where each person logs in with their own account through a login server (802.1X). eduroam. The DSi doesn't support it.</dd>
+  <dt>Client isolation</dt><dd>A rule on public and campus networks: devices on it may reach the internet but not each other.</dd>
+  <dt>Hotspot</dt><dd>A device (PC or phone) acting as a small Wi-Fi network of its own.</dd>
+  <dt>IP address, port</dt><dd>A device's number on the network, and a numbered door on that device a program listens at.</dd>
+  <dt>TCP / UDP</dt><dd>TCP (Transmission Control Protocol): a reliable, ordered connection, like a file download. UDP (User Datagram Protocol): single loose messages, used here only to find the DSi.</dd>
+  <dt>dswifi, lwIP, Mbed TLS</dt><dd>The Wi-Fi driver that ships with BlocksDS (2.x: DS mode and DSi mode); the small TCP/IP stack inside it; the cryptography library it uses for the WPA2 handshake.</dd>
+  <dt>DSi mode</dt><dd>The DSi running software with its own extras on: 134 MHz, 16 MB RAM, SD slot, WPA2 Wi-Fi. Our ROMs run in DSi mode on a DSi.</dd>
+  <dt>NAND</dt><dd>The DSi's internal flash memory: system menu, settings, Unlaunch. Damaging it is what "bricking" means.</dd>
+  <dt>SD card</dt><dd>The removable card: TWiLight Menu++, your games, our files.</dd>
+  <dt>RAM</dt><dd>Working memory. Erased when the power goes off.</dd>
+  <dt>Bootloader (here)</dt><dd>A few kilobytes of code that one running program copies into RAM to load another <code>.nds</code> file and jump to it. TWiLight does this each time you pick a game. Not the DSi's own startup chain.</dd>
+</dl>
+
+<h2 id="network">The network</h2>
+<p>The PC and the DSi must be on the same network, and that network must let them talk to each
+other. Pick a setup to see whether a build reaches the DSi.</p>
+<div class="panel">
+  <div class="btns" id="netBtns"></div>
+  <svg id="netSvg" viewBox="0 0 640 170" width="100%" style="max-width:640px"></svg>
+  <div class="verdict" id="netVerdict"></div>
+</div>
+<p>To put the PC on 2.4 GHz, connect it to eduroam's 2.4 GHz network directly; the Mobile Hotspot
+follows it. Then save the hotspot's name and password on the DSi: System Settings → Internet →
+Connection Settings → Advanced Setup (slots 4–6 are the WPA2 slots; only DSi-mode software reads
+them). The DSi's own connection test may fail at the last step, because Nintendo's servers are gone.
+The settings are still saved, and step R0 below tests them properly.</p>
+
+<h2 id="safe">Your DSi stays as it is</h2>
+<p>The three memories of the DSi, and what a development session reads and writes in each. Step
+through a session. The NAND write counter is the one that matters for bricking.</p>
+<div class="panel">
+  <div class="btns" id="stepBtns"></div>
+  <div class="mem">
+    <div class="panel"><h4>NAND (internal)</h4>
+      <div class="cell" id="n-sys">System menu, Unlaunch</div>
+      <div class="cell" id="n-wifi">Wi-Fi settings (slots 4–6)</div>
+      <div class="cell" id="n-chip">Wi-Fi chip firmware file</div>
+      <p class="counter">NAND writes: <span id="nandWrites">0</span></p>
+    </div>
+    <div class="panel"><h4>SD card</h4>
+      <div class="cell" id="s-tw">TWiLight Menu++, your games, saves</div>
+      <div class="cell" id="s-rx">sd:/duality/dlrun.nds (receiver)</div>
+      <div class="cell" id="s-tmp">sd:/duality/run.nds.part</div>
+      <div class="cell" id="s-run">sd:/duality/run.nds</div>
+    </div>
+    <div class="panel"><h4>RAM (erased at power-off)</h4>
+      <div class="cell" id="r-rx">Receiver program</div>
+      <div class="cell" id="r-boot">Bootloader copy</div>
+      <div class="cell" id="r-game">Your game + link client</div>
+      <div class="cell" id="r-radio">Wi-Fi chip's own RAM (firmware loaded)</div>
+    </div>
+  </div>
+  <div class="verdict" id="stepText"></div>
+</div>
+<p>What could go wrong, and what we do about it:</p>
+<table>
+  <tr><th>Risk</th><th>How likely</th><th>Defence</th></tr>
+  <tr><td>Bricking (NAND damage)</td><td>No path: no code of ours writes NAND</td><td>The link never opens NAND for writing; dswifi only reads the settings and the chip firmware file.</td></tr>
+  <tr><td>Wi-Fi chip damage</td><td>No path</td><td>The firmware goes into the chip's RAM at each start, as the DSi menu does. Its flash isn't written.</td></tr>
+  <tr><td>Corrupt file when the battery dies mid-write</td><td>Low</td><td>Write to <code>run.nds.part</code>, rename when complete. The old build stays intact. Keep an SD backup anyway (good practice with homebrew).</td></tr>
+  <tr><td>Someone else sends a ROM</td><td>Only on a shared network</td><td>Your own hotspot has a password. A pairing code shown on the DSi screen must be typed once in the editor.</td></tr>
+  <tr><td>Battery drain</td><td>Certain</td><td>Wi-Fi is on only in the receiver and in debug builds.</td></tr>
+</table>
+
+<h2 id="relaunch">Starting the new build</h2>
+<p>libnds can't replace the running program with another <code>.nds</code> file. To start a received
+build, the program copies a small bootloader into a corner of RAM and jumps to it. The bootloader
+reads <code>run.nds</code> from the SD card into RAM and jumps to its start, exactly as TWiLight
+starts a game you pick. It's the same mechanism, so it carries the same (absent) risk. We copy one
+that TWiLight Menu++ and nds-hb-menu already use, and credit it, instead of writing our own.</p>
+<p>The power button still works throughout. Power off and on, and the DSi starts Unlaunch and
+TWiLight as always.</p>
+
+<h2 id="link">The link</h2>
+<p>Two halves we write: the <b>sender</b> in the editor (and a <code>tools/dlsend</code> command line),
+and the <b>receiver</b> on the DSi. The receiver exists twice: as <code>dlrun.nds</code>, which you
+start once from TWiLight, and inside every debug build, so the next Play replaces the running game
+without touching the DSi.</p>
+<table>
+  <tr><th>Message</th><th>Direction</th><th>Content</th></tr>
+  <tr><td>Hello</td><td>DSi → PC (UDP broadcast, every second while idle)</td><td>Name, link version, pairing code</td></tr>
+  <tr><td>Rom</td><td>PC → DSi (TCP)</td><td>Size, checksum, bytes. Answered by Ok or Error after the checksum test.</td></tr>
+  <tr><td>Log</td><td>DSi → PC</td><td>One <code>debug::log</code> line</td></tr>
+  <tr><td>Panic</td><td>DSi → PC</td><td>Message, file:line, registers. Shown in Problems.</td></tr>
+  <tr><td>Frames</td><td>DSi → PC, once a second</td><td>CPU time per frame (min, mean, max), 3D polygon and vertex counts</td></tr>
+  <tr><td>Shot</td><td>PC → DSi, answered DSi → PC</td><td>The display capture unit copies a screen into a VRAM bank (256 × 192 × 2 bytes = 96 KB) and sends it</td></tr>
+</table>
+<p>The screenshot needs a free VRAM bank for a frame. Which bank, and what to do when the game uses
+all of them, is open (decision D5).</p>
+
+<h2 id="costs">Costs</h2>
+<p>Debug builds only (<code>DEBUG=1</code>, which Play uses). dswifi with lwIP and Mbed TLS takes a
+share of RAM and some CPU per frame for the radio. Release builds and Export ROM are unchanged.</p>
+<p>Measured by the R0 probe on the owner's DSi (DSi mode, laptop hotspot, 2026-12-05):</p>
+<table>
+  <tr><th>What</th><th>Value</th><th>Note</th></tr>
+  <tr><td>Heap taken by Wi-Fi</td><td>53 KB</td><td>Of 16 MB on a DSi.</td></tr>
+  <tr><td>CPU while connected and idle</td><td>≤ 27 %</td><td>An upper bound: the probe yields thousands of times a frame and each yield switches to the Wi-Fi thread. A game yields once a frame; R3 measures that case.</td></tr>
+  <tr><td>UDP round trip</td><td>5 ms min, 53 ms mean, 259 ms max</td><td>Spikes are likely the radio's power saving.</td></tr>
+  <tr><td>TCP into the DSi</td><td>114 KB/s (1 MB in 9 s)</td><td>The probe read the socket once a frame; the receiver will read continuously, which should be faster.</td></tr>
+</table>
+<p>Two facts that shape the design. <b>The address changes</b> at every connection (.36, .140,
+.225 in one evening), so the editor finds the DSi by its Hello broadcast, never by a typed address.
+<b>The IP stack runs in a cooperative thread</b> on the ARM9 (libnds cothreads): it runs only while
+the main thread yields. A loop that never yields starves it, and TCP connections time out (the
+first probe did exactly that). The engine's frame wait must yield in debug builds.</p>
+
+<h2 id="decisions">Decisions</h2>
+<table class="dec">
+  <tr><th>#</th><th>Question</th><th>Recommendation</th></tr>
+  <tr><td>D1</td><td>Our own link or devkitPro's dslink?</td><td class="rec">Our own. dslink sends one way and stops; logs, panics, timings and screenshots need the return path.</td></tr>
+  <tr><td>D2</td><td>Which network?</td><td class="rec">Windows Mobile Hotspot with the PC on eduroam's 2.4 GHz band; phone hotspot as the fallback.</td></tr>
+  <tr><td>D3</td><td>Relaunch automatically?</td><td class="rec">Yes (owner agreed), with a bootloader copied from TWiLight / nds-hb-menu, license checked before copying.</td></tr>
+  <tr><td>D4</td><td>Link in which builds?</td><td class="rec">Debug only; a compile-time switch, so release code has no Wi-Fi at all.</td></tr>
+  <tr><td>D5</td><td>Screenshots when the game uses every VRAM bank?</td><td>Open. Options: borrow a bank for one frame (the picture glitches for that frame), or capture a strip at a time.</td></tr>
+</table>
+
+<h2 id="steps">Steps</h2>
+<table>
+  <tr><th>Step</th><th>What</th><th>Done when</th></tr>
+  <tr><td>R0</td><td>Wi-Fi probe: a tiny ROM joins the saved network, shows its IP address and answers a ping from the PC. Measures RAM and CPU cost.</td><td>You see the address on the DSi and the PC gets an answer</td></tr>
+  <tr><td>R1</td><td><code>dlrun.nds</code> + <code>dlsend</code>: Hello, Rom, save via <code>.part</code> + rename</td><td>A build sent from the PC is on the SD card, checksum matching</td></tr>
+  <tr><td>R2</td><td>Relaunch through the copied bootloader</td><td>The sent build starts by itself</td></tr>
+  <tr><td>R3</td><td>Link client in debug builds: Log, Panic, Frames; receives the next Rom</td><td>Second Play replaces the running game; logs in the editor</td></tr>
+  <tr><td>R4</td><td>Shot (after D5)</td><td>A DSi screenshot appears on the PC</td></tr>
+  <tr><td>R5</td><td>Editor: Play target "DSi (Wi-Fi)", pairing, Output/Problems wiring</td><td>F5 on the DSi from the editor</td></tr>
+</table>
+</main>
+
+<script>
+// ---- network widget ----
+const nets = [
+  { name: "eduroam", ok: false, ap: "eduroam (WPA2-Enterprise)",
+    pc: true, dsi: false, why: "The DSi can't log in to WPA2-Enterprise, and eduroam isolates clients, so even a device that could join couldn't reach the PC." },
+  { name: "Hotspot, PC on 5 GHz", ok: false, ap: "PC hotspot on 5 GHz",
+    pc: true, dsi: false, why: "The hotspot shares the radio with eduroam, so it uses eduroam's band, 5 GHz. The DSi's radio never sees it." },
+  { name: "Hotspot, PC on 2.4 GHz", ok: true, ap: "PC hotspot on 2.4 GHz (WPA2-Personal)",
+    pc: true, dsi: true, why: "Recommended. The DSi joins the PC's own network; the PC is the other end, so nothing in between can block it. The PC keeps eduroam for internet." },
+  { name: "Phone hotspot", ok: true, ap: "Phone hotspot, 2.4 GHz",
+    pc: true, dsi: true, why: "Works when the phone lets its clients reach each other (most do). The PC leaves eduroam meanwhile and uses the phone's data." },
+];
+const netBtns = document.getElementById("netBtns");
+function drawNet(i) {
+  const n = nets[i];
+  [...netBtns.children].forEach((b, j) => b.classList.toggle("on", i === j));
+  const col = ok => ok ? "var(--ok)" : "var(--warn)";
+  const line = (x1, x2, ok) => `<line x1="${x1}" y1="85" x2="${x2}" y2="85" stroke="${col(ok)}" stroke-width="3" ${ok ? "" : 'stroke-dasharray="6 5"'}/>`;
+  const box = (x, label, sub, c) => `<rect x="${x}" y="55" width="150" height="60" rx="8" fill="var(--panel)" stroke="${c}" stroke-width="2"/>
+    <text x="${x + 75}" y="82" text-anchor="middle">${label}</text><text class="lbl" x="${x + 75}" y="100" text-anchor="middle">${sub}</text>`;
+  document.getElementById("netSvg").innerHTML =
+    line(160, 245, n.pc) + line(395, 480, n.dsi) +
+    box(10, "PC (editor)", "sender", "var(--line)") +
+    box(245, "Network", n.ap.length > 24 ? n.ap.slice(0, 24) + "…" : n.ap, "var(--line)") +
+    box(480, "DSi", "receiver", "var(--line)") +
+    `<text x="320" y="150" text-anchor="middle" fill="${col(n.ok)}">${n.ok ? "Build reaches the DSi" : "Build never arrives"}</text>` +
+    `<text class="lbl" x="320" y="30" text-anchor="middle">${n.ap}</text>`;
+  document.getElementById("netVerdict").textContent = n.why;
+}
+nets.forEach((n, i) => { const b = document.createElement("button"); b.textContent = n.name; b.onclick = () => drawNet(i); netBtns.appendChild(b); });
+drawNet(0);
+
+// ---- memory widget ----
+// each step: {label, text, r: [ids read], w: [ids written], gone: [ids], broken: [ids], nand: writes added}
+const steps = [
+  { label: "1. Start dlrun from TWiLight", r: ["n-sys", "s-tw", "s-rx"], w: ["r-rx"],
+    text: "Unlaunch and TWiLight start as always. TWiLight reads dlrun.nds from the SD card into RAM. Nothing is written except RAM." },
+  { label: "2. Join the hotspot", r: ["n-wifi", "n-chip"], w: ["r-radio"],
+    text: "dswifi reads the saved Wi-Fi settings and the chip's firmware file from NAND (read only) and loads the firmware into the Wi-Fi chip's own RAM, as the DSi menu does at every start." },
+  { label: "3. Receive a build", r: [], w: ["s-tmp"],
+    text: "The ROM arrives over TCP and is written to run.nds.part. If the battery dies now, only this temporary file is incomplete." },
+  { label: "4. Checksum OK, rename", r: ["s-tmp"], w: ["s-run"], gone: ["s-tmp"],
+    text: "The checksum matches; run.nds.part is renamed to run.nds. The previous run.nds is replaced only at this instant." },
+  { label: "5. Relaunch", r: ["s-run"], w: ["r-boot", "r-game"], gone: ["r-rx"],
+    text: "The receiver copies the bootloader into RAM and jumps to it; the bootloader loads run.nds into RAM and starts it. The same thing TWiLight does when you pick a game." },
+  { label: "6. Play, logs flow back", r: [], w: [], keep: true,
+    text: "The game runs with its link client. Log lines, frame times and screenshots go to the PC. The next Play repeats steps 3-5 from inside the game." },
+  { label: "7. Power off", r: [], w: [], gone: ["r-rx", "r-boot", "r-game", "r-radio"],
+    text: "RAM is erased. On the next power-on the DSi starts Unlaunch and TWiLight exactly as before. NAND writes: still 0." },
+  { label: "What if: battery dies in step 3", r: [], w: [], broken: ["s-tmp"], gone: ["r-rx", "r-radio"],
+    text: "run.nds.part is incomplete; run.nds (the previous build) and everything else are untouched. The next transfer overwrites the .part file. NAND writes: 0." },
+];
+const stepBtns = document.getElementById("stepBtns");
+const allCells = [...document.querySelectorAll(".cell")];
+function showStep(i) {
+  [...stepBtns.children].forEach((b, j) => b.classList.toggle("on", i === j));
+  allCells.forEach(c => c.classList.remove("r", "w", "gone", "broken"));
+  // state before this step: which cells exist
+  const exists = new Set(["n-sys", "n-wifi", "n-chip", "s-tw", "s-rx"]);
+  const upto = i <= 6 ? i : 2; // the what-if branches off during step 3
+  for (let k = 0; k <= upto; k++) { steps[k].w.forEach(id => exists.add(id)); (steps[k].gone || []).forEach(id => exists.delete(id)); }
+  const s = steps[i];
+  if (i === 7) { exists.add("s-tmp"); s.gone.forEach(id => exists.delete(id)); }
+  allCells.forEach(c => { if (!exists.has(c.id)) c.classList.add("gone"); });
+  s.r.forEach(id => document.getElementById(id).classList.add("r"));
+  s.w.forEach(id => { const c = document.getElementById(id); c.classList.remove("gone"); c.classList.add("w"); });
+  (s.broken || []).forEach(id => { const c = document.getElementById(id); c.classList.remove("gone"); c.classList.add("broken"); });
+  document.getElementById("nandWrites").textContent = "0";
+  document.getElementById("stepText").innerHTML = s.text +
+    ' <span class="small">(blue = read, amber = written, red = damaged, struck = not present)</span>';
+}
+steps.forEach((s, i) => { const b = document.createElement("button"); b.textContent = s.label; b.onclick = () => showStep(i); stepBtns.appendChild(b); });
+showStep(0);
+</script>
+</body>
+</html>

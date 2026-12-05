@@ -635,7 +635,12 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     - At UI scales whose display scale isn't whole (125 % on a 175 % display), icons are drawn
       at the nearest whole pixel multiple, so they are a little small or large next to the text.
   - *Not built yet (editor-plan.md lists them as v1):*
-    - Play on hardware (DSi over Wi-Fi), the rest of step 3h;
+    - Play on hardware (DSi over Wi-Fi), the rest of step 3h. Design 2026-12-05 in
+      docs/remote-run.html: our own link (dslink is one way), DSi mode WPA2-Personal via dswifi 2.x
+      (eduroam is WPA2-Enterprise: use the PC's Mobile Hotspot with the PC on eduroam's 2.4 GHz
+      network, which the hotspot then shares), debug
+      builds only, `.part` + rename on the SD card, relaunch through a bootloader copied from
+      TWiLight / nds-hb-menu (licence to check), no NAND writes; steps R0 (Wi-Fi probe) to R5;
     - dragging a scene or texture from an Assets panel (there is no Assets panel yet);
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.
