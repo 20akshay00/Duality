@@ -42,6 +42,11 @@ Storage storage_;
 
 Counters &counters() { return counters_; }
 Storage &storage() { return storage_; }
+Card &card()
+{
+    static Card c;
+    return c;
+}
 Console &console()
 {
     static Console c;
@@ -360,6 +365,43 @@ bool renameFile(const char *from, const char *to)
     s.files[to] = std::move(s.files[from]);
     s.files.erase(from);
     return true;
+}
+
+int readCardFile(const char *path, uint32_t offset, uint8_t *out, int capacity)
+{
+    host_platform::Card &c = host_platform::card();
+    auto it = c.files.find(path);
+    if (!c.present || it == c.files.end())
+        return -1;
+    const size_t size = it->second.size();
+    int n = 0;
+    for (size_t i = offset; i < size && n < capacity; i++)
+        out[n++] = it->second[i];
+    return n;
+}
+
+bool listCardFolder(const char *path, CardEntryFunction each, void *context)
+{
+    host_platform::Card &c = host_platform::card();
+    if (!c.present)
+        return false;
+    const std::string prefix = path[0] ? std::string(path) + "/" : std::string();
+    std::string last; // a folder is listed once, however many files are in it
+    bool found = prefix.empty();
+    for (const auto &[name, bytes] : c.files)
+    {
+        if (name.compare(0, prefix.size(), prefix) != 0)
+            continue;
+        found = true;
+        const std::string rest = name.substr(prefix.size());
+        const size_t slash = rest.find('/');
+        const std::string entry = rest.substr(0, slash);
+        if (entry == last)
+            continue;
+        last = entry;
+        each(entry.c_str(), slash != std::string::npos, context);
+    }
+    return found;
 }
 
 bool removeFile(const char *name)

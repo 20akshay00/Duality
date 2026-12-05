@@ -225,6 +225,16 @@ bool writeFile(const char *name, const uint8_t *data, int size);
 bool renameFile(const char *from, const char *to); // `to` must not exist (FAT's rule)
 bool removeFile(const char *name);                 // true if it's gone, or never was
 
+// Files anywhere on the card (save/card.h), read only. `path` is from the card's root
+// ("roms/nds/game.nds"; "" is the root). DSi / DS: the drive storageAvailable mounts
+// ("sd:/" or "fat:/"); PC: the folder DUALITY_CARD_DIR names (the host's --card), else none.
+// Reads at most `capacity` bytes from byte `offset`; how many, or -1 (no such file, or no card).
+int readCardFile(const char *path, uint32_t offset, uint8_t *out, int capacity);
+// Calls `each` once per entry of the folder (not "." or ".."), in the card's order; false if
+// there's no such folder.
+using CardEntryFunction = void (*)(const char *name, bool isFolder, void *context);
+bool listCardFolder(const char *path, CardEntryFunction each, void *context);
+
 // The console (os.h). readSettings fills what it knows (DS: the firmware's user
 // settings, waiting the frame or two the ARM7 takes to read them; PC: the account's
 // name and the locale) and leaves the rest. localTime is the clock now.

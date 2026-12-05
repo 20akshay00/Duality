@@ -1825,6 +1825,23 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     Workaround: after mounting, `atexit(_exit)` (newest handler first) ends at once; stores
     close their files, so nothing is lost. libnds master (Nov 2026) runs FIFO messages on a
     thread; remove the workaround when a BlocksDS release has it.
+- **Built 2026-12-05: card files and image textures** (for the owner's home-screen launcher, a private
+  project that reads ROM banners):
+  - `save/card.h`: `card::read(path, offset, out, capacity)` and `card::listFolder(path, each)`,
+    read only, paths from the card's root so one path works on `sd:/` and `fat:/`. Platform calls
+    `readCardFile` / `listCardFolder` (a function pointer and a context; the template wraps a lambda,
+    no heap). DS: the drive the save storage mounts, `opendir` / `readdir`. PC host: the folder
+    `DUALITY_CARD_DIR` names (`--card DIR` sets it), wide paths on Windows; none: the calls fail and
+    the host says so once. Writing anywhere on the card is left out until a game needs it.
+  - `render/image_texture.h`: `ImageTexture` / `ImageTextureOf<W, H>`, a 4bpp one-frame sprite
+    texture whose tiles and 16 colours the game sets (Godot's ImageTexture; storage in the object,
+    like `CanvasTextureOf`). `Texture::image` gives it an exclusive palette slot
+    (`sprite_palettes::acquireExclusive`), so `set()` -> `Texture::imageChanged()` rewrites its
+    tiles in place (`writeSpriteBlocks`) and refreshes its slot; a shared slot would change
+    other textures' colours. Limit: a node tinted through `palette_tints` keeps the colours it copied.
+    `Texture::isLegalSize` is now `constexpr` (checked at compile time by `ImageTextureOf`).
+  - 7 tests (`tests/save/test_card.cpp`, `tests/render/test_image_texture.cpp`); the tests' fake
+    card is `host_platform::card()`.
 
 ## Phase 10: on-screen keyboard
 
@@ -2686,12 +2703,6 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   on one hemisphere; import settings `animationFps`, `playOnce`; the scene gets a Skeleton3D (skinned meshes
   under it) and an AnimationPlayer, bones and bare armatures are no nodes. examples/cube `animation` scene,
   models/walker.glb from models/walker_blender.py. Part 2: crossfade, BoneAttachment3D, the editor, docs 5m.
-
-## Rules that keep a 3DS port possible
-
-1. Nodes describe what to draw; the renderer decides how.
-2. Screen layout is configuration, not constants.
-3. Everything below `nodes/` can be replaced. A 3DS port adds `render/ctr` (sprites as
 - **Built (3D-14 part 2, 2026-12-05): crossfades, attachments, the editor** (3d-plan.md "Made in 3D-14 part 2"; the
   owner chose all four recommendations, then to build adding nodes inside an instance in this piece). `AnimationPlayer`:
   `play(name, blendTime)` + `defaultBlendTime` (the old animation keeps advancing, the weight moves linearly; mid-fade,
@@ -2710,6 +2721,12 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   keeps to its own children, `childrenInside`, `siblingsOf`; Add / Move commands take an inner place and the instance's
   own names there (`insideChildNames`); the tree draws added nodes under the inside rows and takes drops there.
   examples/cube `animation`: a lantern in Walker's right hand, A crossfades Walk / Idle (`AnimationSwitcher`).
+
+## Rules that keep a 3DS port possible
+
+1. Nodes describe what to draw; the renderer decides how.
+2. Screen layout is configuration, not constants.
+3. Everything below `nodes/` can be replaced. A 3DS port adds `render/ctr` (sprites as
    GPU-drawn rectangles via citro2d) and `platform/ctr`; core, scenes, editor and game code
    are reused.
 

@@ -16,6 +16,8 @@
 //                art/ files into pixels, a palette of their own and frames, in a
 //                generated art.cpp. Each texture is 4bpp or 8bpp, and takes a
 //                palette slot (render/sprite_palettes.h) on each screen it's shown on.
+//   image        pixels and palette the game fills at run time (ImageTexture,
+//                render/image_texture.h): an icon read from a file, say.
 //
 // Sprite textures have legal hardware sprite sizes: 8x8, 16x16, 32x32, 64x64,
 // 16x8, 32x8, 32x16, 64x32, 8x16, 8x32, 16x32, 32x64. Art larger than 64x64 becomes
@@ -120,6 +122,14 @@ public:
         return Texture(name, data.width, data.height, nullptr, &data);
     }
 
+    // A sprite image filled at run time (ImageTexture, render/image_texture.h): like fromData, but
+    // `data` is the caller's to change (then imageChanged()), and its palette takes a slot of its
+    // own on each screen, never shared with a texture of the same colours.
+    static Texture image(const char *name, const TextureData &data)
+    {
+        return Texture(name, data);
+    }
+
     // A bitmap drawn at run time (CanvasTexture, render/canvas_texture.h): `pixels` (width x
     // height, at most 256 x 256) are bitmap palette entries (render/bitmap_palette.h), the
     // canvas's to change; it marks the rows it changed (markDrawn).
@@ -181,6 +191,9 @@ public:
     // After a VRAM recipe change emptied the screen's sprite memory: every sprite texture in use
     // there uploads its tiles again (its palette slot stays).
     static void reuploadSprites(Engine engine);
+    // An image texture's pixels or colours changed (Texture::image): wherever it's in use, its tiles
+    // are written again in place and its palette slot uploaded again (its quad form too).
+    void imageChanged();
 
     // The quad form (2D drawn through 3D, docs/3d.html section 5g): the texture's frames in 3D
     // texture memory, for the main engine's sprites drawn as quads. A sprite texture acquired on the
@@ -210,7 +223,17 @@ public:
     // extended background palette.
     int paletteSlot(Engine engine) const { return paletteSlot_[int(engine)]; }
 
-    static bool isLegalSize(int width, int height);
+    static constexpr bool isLegalSize(int width, int height)
+    {
+        switch ((width << 8) | height)
+        {
+        case (8 << 8) | 8:   case (16 << 8) | 16: case (32 << 8) | 32: case (64 << 8) | 64:
+        case (16 << 8) | 8:  case (32 << 8) | 8:  case (32 << 8) | 16: case (64 << 8) | 32:
+        case (8 << 8) | 16:  case (8 << 8) | 32:  case (16 << 8) | 32: case (32 << 8) | 64:
+            return true;
+        }
+        return false;
+    }
 
     // Rearrange row-by-row pixels into the hardware's tile order: 8x8 tiles,
     // left to right and top to bottom, each tile's 64 pixels row by row.
@@ -226,6 +249,11 @@ private:
         bitmapPixels_ = canvasPixels;
         canvas_ = true;
     }
+    Texture(const char *name, const TextureData &imageData) // an image texture
+        : Texture(name, imageData.width, imageData.height, nullptr, &imageData)
+    {
+        ownPalette_ = true;
+    }
 
     const char *name_;
     uint32_t id_;
@@ -239,6 +267,7 @@ private:
     // Bitmaps.
     uint8_t *bitmapPixels_ = nullptr; // a canvas's, or an imported one's remapped copy
     bool canvas_ = false;
+    bool ownPalette_ = false; // an image texture's: an exclusive palette slot (Texture::image)
     uint32_t bitmapVersion_ = 1;
     int16_t changedTop_ = 0, changedBottom_ = 0;  // the rows of the current version's change
     int16_t drawnTop_ = 0, drawnBottom_ = 0;      // drawn since commitDrawn

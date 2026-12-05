@@ -318,6 +318,12 @@ saving on the power button itself would need code on the ARM7 (catalogue, "later
 <li><b>Closing the lid</b> puts the console to sleep (libnds's default). Sleeping in the middle of a store is harmless
 with the scheme of section 6, but the lid design (TODO in <code>architecture.md</code>) should hold off sleep while a store
 runs.</li>
+<li><b>Other files on the card</b> (2026-12-05). A launcher, or a game that reads pictures or levels the player put on
+the card, uses <code>card::read(path, offset, out, capacity)</code> and <code>card::listFolder(path, each)</code>
+(<code>save/card.h</code>). They read only. Paths start at the card's root, so <code>"roms/nds/game.nds"</code> is
+the same file on a DSi (<code>sd:/</code>) and a flashcart (<code>fat:/</code>). On the PC host the card is a folder,
+given with <code>--card FOLDER</code> or <code>DUALITY_CARD_DIR</code>. Like a store, each call blocks while it reads,
+so read at a scene's start, not every frame.</li>
 </ul>
 
 <h2 id="decisions">8. Decisions, layers and steps</h2>

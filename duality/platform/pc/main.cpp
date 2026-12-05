@@ -1,12 +1,13 @@
 // The PC host's entry point.
 //
-//   node_tree.exe [--scene NAME] [--scenes DIR] [--shapes] [--paused] [--monitor] [--scale N] [--mute]
+//   node_tree.exe [--scene NAME] [--scenes DIR] [--shapes] [--paused] [--monitor] [--scale N] [--mute] [--card DIR]
 //
 // Unlike the DS, the PC reads the scene files themselves (no dlscene step) and
 // keeps watching them (scene_files.h): saving a scene file reloads it while the
 // game runs. It starts in --scene, or the Makefile's START_SCENE, or the only
 // scene there is. The last four are debug options (host_options.h), which the editor's
-// Play passes; --mute plays no sound (SDL's dummy audio driver).
+// Play passes; --mute plays no sound (SDL's dummy audio driver); --card names a folder standing
+// in for the SD card (save/card.h; or DUALITY_CARD_DIR).
 
 #include "duality/app.h"
 #include "duality/platform/pc/host_options.h"
@@ -59,10 +60,18 @@ int main(int argc, char **argv)
             hostOptions().scale = std::atoi(argv[++i]);
         else if (std::strcmp(argv[i], "--mute") == 0)
             SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); // before the platform starts SDL's audio
+        else if (std::strcmp(argv[i], "--card") == 0 && i + 1 < argc)
+        {
+#ifdef _WIN32
+            _putenv_s("DUALITY_CARD_DIR", argv[++i]); // the C library's environment, which getenv reads
+#else
+            setenv("DUALITY_CARD_DIR", argv[++i], 1);
+#endif
+        }
         else
             fail(std::string("unknown argument '") + argv[i] +
                  "'\nusage: [--scene NAME] [--scene-other NAME] [--scenes DIR] [--shapes] [--paused] [--monitor] "
-                 "[--scale N] [--mute]");
+                 "[--scale N] [--mute] [--card DIR]");
     }
 
     // Errors in other scenes don't stop the game: they're shown over it until fixed.

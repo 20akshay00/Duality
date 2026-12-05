@@ -6,7 +6,8 @@
 // Saves go to <drive>/data/NAME/ (NAME: the Makefile's, platform::gameName).
 // Mounting happens on the first call (a game's first save::load), once; it costs
 // about 20 KB of RAM for the cache. Without a card it fails, and so does every
-// file call afterwards: the game runs without saving.
+// file call afterwards: the game runs without saving. readCardFile and listCardFolder
+// read anywhere on the same drive (save/card.h).
 
 #include "duality/platform/platform.h"
 
@@ -15,6 +16,8 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <dirent.h>
 #include <sys/stat.h>
 #include <unistd.h> // _exit
 
@@ -22,6 +25,7 @@ namespace platform {
 
 namespace {
 char dir_[64];  // "sd:/data/catcher/"
+char drive_[8]; // "sd:/": the card's root
 int state_ = 0; // 0: not mounted yet; 1: available; -1: unavailable
 
 // A folder that may already exist.
@@ -48,6 +52,7 @@ bool storageAvailable()
         if (fatInitDefault())
         {
             const char *drive = fatGetDefaultDrive(); // "sd:/" (DSi) or "fat:/" (DS)
+            std::snprintf(drive_, sizeof drive_, "%s", drive);
             char data[24];
             std::snprintf(data, sizeof data, "%sdata", drive);
             int n = std::snprintf(dir_, sizeof dir_, "%sdata/%s/", drive, gameName);
@@ -101,6 +106,49 @@ bool removeFile(const char *name)
         return false;
     errno = 0;
     return std::remove(pathOf(name).text) == 0 || errno == ENOENT;
+}
+
+// Files anywhere on the card: paths from its root. A path too long for the buffer fails.
+namespace {
+bool cardPath(const char *path, char (&out)[256])
+{
+    const int n = std::snprintf(out, sizeof out, "%s%s", drive_, path);
+    return n > 0 && n < int(sizeof out);
+}
+} // namespace
+
+int readCardFile(const char *path, uint32_t offset, uint8_t *out, int capacity)
+{
+    char full[256];
+    if (!storageAvailable() || !cardPath(path, full))
+        return -1;
+    std::FILE *f = std::fopen(full, "rb");
+    if (!f)
+        return -1;
+    size_t n = 0;
+    bool failed = std::fseek(f, long(offset), SEEK_SET) != 0;
+    if (!failed && capacity > 0)
+    {
+        n = std::fread(out, 1, size_t(capacity), f);
+        failed = std::ferror(f);
+    }
+    std::fclose(f);
+    return failed ? -1 : int(n);
+}
+
+bool listCardFolder(const char *path, CardEntryFunction each, void *context)
+{
+    char full[256];
+    if (!storageAvailable() || !cardPath(path, full))
+        return false;
+    DIR *dir = opendir(full);
+    if (!dir)
+        return false;
+    while (dirent *e = readdir(dir))
+        if (std::strcmp(e->d_name, ".") != 0 && std::strcmp(e->d_name, "..") != 0)
+            each(e->d_name, e->d_type == DT_DIR, context);
+    closedir(dir);
+    return true;
 }
 
 } // namespace platform

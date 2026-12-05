@@ -1,6 +1,6 @@
 // Save storage for the PC host (platform.h; docs/save-data.html): files in
 // SDL's preference folder for the game (Windows: %APPDATA%\duality\NAME\), or in
-// DUALITY_SAVE_DIR if it is set.
+// DUALITY_SAVE_DIR if it is set. The card (readCardFile, listCardFolder): DUALITY_CARD_DIR.
 
 #include "duality/platform/platform.h"
 
@@ -83,6 +83,64 @@ bool removeFile(const char *name)
         return false;
     errno = 0;
     return std::remove(pathOf(name).c_str()) == 0 || errno == ENOENT;
+}
+
+// Files anywhere on the card: a folder standing in for it, DUALITY_CARD_DIR (the host's --card).
+// Paths are UTF-8, as FatFs gives them on the DS.
+namespace {
+bool cardPath(const char *path, std::filesystem::path &out)
+{
+    static int said = 0; // say once where the card is, or that there's none
+    const char *root = std::getenv("DUALITY_CARD_DIR");
+    if (!root || !root[0])
+    {
+        if (!said++)
+            std::fprintf(stderr, "duality: no card (run with --card FOLDER to read files on one)\n");
+        return false;
+    }
+    if (!said++)
+        std::fprintf(stderr, "duality: card in %s\n", root);
+    const auto utf8 = [](const char *s) { return std::filesystem::path(reinterpret_cast<const char8_t *>(s)); };
+    out = utf8(root) / utf8(path);
+    return true;
+}
+} // namespace
+
+int readCardFile(const char *path, uint32_t offset, uint8_t *out, int capacity)
+{
+    std::filesystem::path full;
+    if (!cardPath(path, full))
+        return -1;
+#ifdef _WIN32
+    std::FILE *f = _wfopen(full.c_str(), L"rb"); // the wide path: names beyond the ANSI code page
+#else
+    std::FILE *f = std::fopen(full.c_str(), "rb");
+#endif
+    if (!f)
+        return -1;
+    size_t n = 0;
+    bool failed = std::fseek(f, long(offset), SEEK_SET) != 0;
+    if (!failed && capacity > 0)
+    {
+        n = std::fread(out, 1, size_t(capacity), f);
+        failed = std::ferror(f);
+    }
+    std::fclose(f);
+    return failed ? -1 : int(n);
+}
+
+bool listCardFolder(const char *path, CardEntryFunction each, void *context)
+{
+    std::filesystem::path full;
+    std::error_code ec;
+    if (!cardPath(path, full) || !std::filesystem::is_directory(full, ec))
+        return false;
+    for (const auto &e : std::filesystem::directory_iterator(full, ec))
+    {
+        const std::u8string name = e.path().filename().u8string();
+        each(reinterpret_cast<const char *>(name.c_str()), e.is_directory(ec), context);
+    }
+    return true;
 }
 
 } // namespace platform

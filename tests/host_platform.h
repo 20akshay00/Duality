@@ -74,6 +74,15 @@ struct Storage
 };
 Storage &storage();
 
+// The fake card (save/card.h): files by path from its root ("roms/a.nds"); a folder is any
+// prefix of a path that ends before a '/'.
+struct Card
+{
+    bool present = true;
+    std::map<std::string, std::vector<uint8_t>> files;
+};
+Card &card();
+
 // The fake console: the settings readSettings reports, the clock, and how often
 // the engine asked to sleep.
 struct Console

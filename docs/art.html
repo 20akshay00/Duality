@@ -197,6 +197,12 @@ leaves, the slot is free again. Each screen has 16 slots of each kind. Add sprit
   <div class="slots" id="slots8"></div>
   <p class="small" id="vram"></p>
 </div>
+<p><b>Pictures made at run time</b> (2026-12-05). An <code>ImageTexture</code> (<code>render/image_texture.h</code>)
+is a 4bpp sprite texture whose 16 colours and pixels the game sets while it runs, for example a game's icon read
+from its ROM's banner, which the DS stores as exactly that: 32&times;32, 4bpp, in tile order, with its own 16
+colours. Such a texture never shares its slot. Two icons with the same colours would share one, and changing one
+icon would then recolour the other. With a slot of its own, <code>set()</code> rewrites the texture's tiles where they
+already are in VRAM and uploads its colours again. The nodes showing it carry on without noticing.</p>
 
 <h2 id="anim">6. Animation (step 6b)</h2>
 <p>Aseprite stores a duration per frame, and art can say which frames form an animation in two ways: <b>tags</b>

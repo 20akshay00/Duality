@@ -192,7 +192,7 @@ class CanvasTextureOf : private CanvasStorage<W, H>, public CanvasTexture   // s
 public:
     explicit CanvasTextureOf(const char *name) : CanvasTexture(name, W, H, this->storage) {}
 };`,
-    where: ["duality/render/canvas_texture.h"] },
+    where: ["duality/render/canvas_texture.h", "duality/render/image_texture.h"] },
   // --- Compile time ---------------------------------------------------------
   { name: "constexpr", since: "C++11", cat: "Compile time",
     summary: "The function or variable MAY be evaluated by the compiler when all inputs are known at build time; otherwise it runs normally at run time. It allows compile-time evaluation, it doesn't require it.",
@@ -296,6 +296,13 @@ sceneMemory.make<Bow>(1.5_fx, 3);   // Args = {fx12, int}`,
     summary: "In a template, `Args&&` accepts any kind of argument; `std::forward<Args>(args)...` passes each one on exactly as it was given (copy or move). Together called \"perfect forwarding\": make<T>(...) hands its arguments to T's constructor untouched.",
     code: `return new (memory) T(std::forward<Args>(args)...);`,
     where: ["duality/core/memory/bump_allocator.h"] },
+  { name: "std::remove_reference_t: the type behind a forwarding reference", since: "C++14", cat: "Templates",
+    summary: "With `Each &&each`, passing a named lambda makes `Each` itself a reference type (`Lambda &`), and a pointer to a reference is not a type. `std::remove_reference_t<Each>` is the lambda's own type either way, so the address of `each` can travel as a `void *` and be cast back.",
+    code: `template <class Each> bool listFolder(const char *path, Each &&each) {
+    using Function = std::remove_reference_t<Each>;
+    return listCardFolder(path, [](const char *n, bool f, void *c) { (*static_cast<Function *>(c))(n, f); },
+                          const_cast<void *>(static_cast<const void *>(&each))); }`,
+    where: ["duality/save/card.h"] },
 
   // --- Classes --------------------------------------------------------------
   { name: "= default / = delete", since: "C++11", cat: "Classes",

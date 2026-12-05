@@ -66,18 +66,6 @@ const TextureAnimation *Texture::findAnimation(const char *name) const
     return nullptr;
 }
 
-bool Texture::isLegalSize(int width, int height)
-{
-    switch ((width << 8) | height)
-    {
-    case (8 << 8) | 8:   case (16 << 8) | 16: case (32 << 8) | 32: case (64 << 8) | 64:
-    case (16 << 8) | 8:  case (32 << 8) | 8:  case (32 << 8) | 16: case (64 << 8) | 32:
-    case (8 << 8) | 16:  case (8 << 8) | 32:  case (16 << 8) | 32: case (32 << 8) | 64:
-        return true;
-    }
-    return false;
-}
-
 void Texture::toTiles(const uint8_t *rows, uint8_t *tiles, int width, int height)
 {
     int tilesPerRow = width / 8;
@@ -115,9 +103,18 @@ void Texture::acquire(Engine screen)
     DL_ASSERT(isLegalSize(width_, height_), "texture '%s': %dx%d is not a hardware sprite size",
               name_, width_, height_);
     uploadSprite(screen);
-    paletteSlot_[s] = data_ ? uint8_t(sprite_palettes::acquire(screen, data_->format, data_->palette,
-                                                               data_->colourCount, data_->cycles, data_->cycleCount))
-                            : uint8_t(sprite_palettes::SHARED_SLOT);
+    if (ownPalette_)
+    {
+        const int slot = sprite_palettes::acquireExclusive(screen, data_->format, data_->palette, data_->colourCount);
+        DL_ASSERT(slot >= 0, "image texture '%s': no free %s sprite palette on the %s screen", name_,
+                  data_->format == SpriteFormat::Bpp4 ? "4bpp" : "8bpp", screen == Engine::Main ? "main" : "sub");
+        paletteSlot_[s] = uint8_t(slot);
+    }
+    else
+        paletteSlot_[s] = data_ ? uint8_t(sprite_palettes::acquire(screen, data_->format, data_->palette,
+                                                                   data_->colourCount, data_->cycles,
+                                                                   data_->cycleCount))
+                                : uint8_t(sprite_palettes::SHARED_SLOT);
     if (screen == Engine::Main)
         acquireQuad(); // drawn as quads there when the renderer chooses (with 3D texture memory)
 }
@@ -185,6 +182,20 @@ void Texture::uploadSprite(Engine screen)
     generate_(canvas);
     toTiles(rowBuffer, tileBuffer, width_, height_);
     tiles_[s] = platform::uploadTiles(screen, tileBuffer, width_, height_, SpriteFormat::Bpp8, 1);
+}
+
+void Texture::imageChanged()
+{
+    DL_ASSERT(ownPalette_, "texture '%s': only an image texture (Texture::image) changes after it's made", name_);
+    const int bytes = spriteBytes(width_, height_, data_->format) * data_->frameCount;
+    for (int s = 0; s < ENGINE_COUNT; s++)
+        if (users_[s] > 0)
+        {
+            platform::writeSpriteBlocks(Engine(s), tiles_[s], data_->tiles, bytes);
+            sprite_palettes::refresh(Engine(s), data_->format, paletteSlot_[s]);
+        }
+    if (quadUsers_ > 0)
+        uploadQuad();
 }
 
 void Texture::reuploadSprites(Engine screen)
