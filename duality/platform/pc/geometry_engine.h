@@ -38,6 +38,11 @@
 //     >> 17, mode 3: >> 20), masked to 16 bits; mode 2 uses the normal before the directional
 //     matrix (GBATEK's pseudocode order);
 //   - box test: the six faces clipped to the view volume; true if any part is left.
+//
+// Tooling beyond the DS (the editor's 3D view, 3D-12): setScreenSize renders a larger picture,
+// the viewport's 256 x 192 stretched over it (at 256 x 192 the formula above, exactly); each
+// polygon carries the call it came from (GxScreenPolygon::source), so a picture's pixels can be
+// traced back to meshes.
 
 #pragma once
 
@@ -57,6 +62,14 @@ public:
 
     // Power-on: identity matrices, empty stacks, white vertex colour, whole-screen viewport.
     void reset();
+
+    // The picture the viewport maps onto (default the DS's 256 x 192; the editor's view is larger).
+    static constexpr int SCREEN_WIDTH = 256, SCREEN_HEIGHT = 192;
+    void setScreenSize(int width, int height)
+    {
+        screenWidth_ = width;
+        screenHeight_ = height;
+    }
 
     // Runs a packed list (GeometryList's words). A SWAP_BUFFERS in it ends the frame: its polygons
     // become polygons() and the RAM starts empty for the next.
@@ -158,6 +171,8 @@ private:
     Light lights_[4];
 
     int viewport_[4] = {0, 0, 255, 191}; // x1, y1, x2, y2 (y from the bottom)
+    int screenWidth_ = SCREEN_WIDTH, screenHeight_ = SCREEN_HEIGHT;
+    uint16_t source_ = GX_NO_SOURCE; // the list's call being run (run(list)), for polygons' source
     uint16_t oneDotDepth_ = 0x7FFF;
 
     // The primitive being assembled.

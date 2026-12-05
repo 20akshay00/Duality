@@ -7,6 +7,9 @@
 //                         views drawn as frames (pink: top, cyan: bottom)
 //   Screens view (Tab)    exactly what the DS shows, both screens and the gap, through
 //                         the engine's renderer and the display emulator; click to select
+//   3D                    the scene's 3D nodes from the editor's own camera (viewport_3d.h); its
+//                         Camera toggle shows the scene's Camera3D's picture as the DS draws it.
+//                         A scene with 3D nodes opens here; Tab goes to Screens and back
 //   Text                  the text Save writes (read only)
 //
 // Tools (transform_tool.h): Q select, W move, E rotate, R scale; arrows nudge by a pixel
@@ -36,6 +39,7 @@
 #include "editor/canvas/canvas_view.h"
 #include "editor/canvas/gizmos/gizmo_set.h"
 #include "editor/canvas/transform_tool.h"
+#include "editor/canvas/viewport_3d.h"
 
 #include "imgui.h"
 
@@ -52,6 +56,7 @@ enum class CanvasMode
 {
     World,
     Screens,
+    ThreeD, // the 3D view (viewport_3d.h)
     Text,
 };
 
@@ -86,7 +91,13 @@ private:
         // (the wheel zooms by whole steps, toward the mouse; the middle button pans; F fits).
         int screensScale = 0;
         CanvasPoint screensPan{0, 0};
+        // The 3D view: the editor's camera (framed on the scene the first time), or the scene's own.
+        OrbitCamera orbit;
+        bool orbitFramed = false;
+        bool throughCamera = false;
+        bool modeChosen = false; // a scene with 3D nodes opens in the 3D view
     };
+    Viewport3D view3D_;
 
     void drawToolbar(DocumentView &dv, SceneDocument &doc, const CanvasAlongside &alongside);
     // The layout menu, and with a one-screen scene, the menu of the scene alongside.

@@ -26,7 +26,7 @@ SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
         duality/platform/pc/display_emulator.cpp duality/platform/pc/geometry_engine.cpp duality/platform/pc/polygon_clipper.cpp duality/platform/pc/rendering_engine.cpp duality/platform/pc/texture_sampler.cpp \
         $(shell find editor/document -name '*.cpp') \
         editor/app/editor_logo.cpp editor/app/log_highlight.cpp \
-        editor/canvas/canvas_view.cpp editor/canvas/gizmos/shape_geometry.cpp editor/canvas/json_tokens.cpp \
+        editor/canvas/canvas_view.cpp editor/canvas/orbit_camera.cpp editor/canvas/view_3d_renderer.cpp editor/canvas/view_grid.cpp editor/canvas/gizmos/shape_geometry.cpp editor/canvas/json_tokens.cpp \
         editor/project/type_catalog.cpp editor/project/script_template.cpp editor/project/property_label.cpp \
         editor/project/project_files.cpp editor/project/asset_report.cpp editor/project/file_import.cpp editor/project/build_problems.cpp editor/project/signal_connections.cpp editor/project/project_watcher.cpp editor/project/file_operations.cpp \
         $(shell find tests -name '*.cpp' -not -path 'tests/dldoc/*')

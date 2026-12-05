@@ -68,12 +68,24 @@ struct ThreeDPixel
     uint8_t coverage = 31;         // antialiasing: how much of the pixel the opaque polygon covers, 0..31
     bool fog = false;
     bool edge = false;             // on an opaque polygon's edge (edge marking and antialiasing look here)
+    uint16_t source = GX_NO_SOURCE; // tooling: the list call whose polygon drew here last (picking)
 };
 
 class RenderingEngine
 {
 public:
-    static constexpr int WIDTH = 256, HEIGHT = 192;
+    static constexpr int WIDTH = 256, HEIGHT = 192; // the DS's picture, the default size
+
+    // Tooling (the editor's 3D view, 3D-12): a larger picture, drawn the same way. The geometry
+    // engine must have the same screen size (GeometryEngine::setScreenSize). The rear plane
+    // bitmap is stretched over it.
+    void setSize(int width, int height);
+    int width() const { return width_; }
+    int height() const { return height_; }
+    // Tooling: draws with this many threads, each a band of rows. Each band draws every polygon in
+    // the same order into its own rows (with scratch of its own), so the picture is exactly the one
+    // a single thread draws. Default 1 (the PC host and the tests at the DS's size).
+    void setThreads(int threads) { threads_ = threads < 1 ? 1 : threads; }
 
     // Draws the frame's polygons over the rear plane, with DISP3DCNT's switches
     // (ThreeDState::control) and the special passes, from the given texture memory (512 KB, the
@@ -81,7 +93,7 @@ public:
     void render(const PolygonList &list, const ThreeDState &settings, const uint8_t *textureMemory,
                 const uint16_t *texturePalettes);
 
-    const ThreeDPixel &pixel(int x, int y) const { return picture_[size_t(y * WIDTH + x)]; }
+    const ThreeDPixel &pixel(int x, int y) const { return picture_[size_t(y * width_ + x)]; }
     const ThreeDPixel *picture() const { return picture_.data(); }
     // The most polygons that touched one line in the last frame (the DS draws line by line and
     // can run out of time on a crowded line; the monitor warns, the PC draws them all).
@@ -102,6 +114,7 @@ private:
         int alpha = 31;
         bool textured = false, translucent = false, shadow = false, smooth = false;
         int id = 0;
+        uint16_t source = GX_NO_SOURCE;
     };
     // One line of a polygon: the pixels [first, end) it draws, and the fragments at its left and
     // right crossing of the line through the pixel centres (at leftX / rightX, 16 fraction bits).
@@ -112,22 +125,39 @@ private:
         Fragment left, right;
     };
 
-    void clear(const ThreeDState &settings);
-    void drawPolygon(const PolygonList &list, const GxScreenPolygon &polygon);
-    // The passes after every polygon, over the whole picture.
-    void markEdges(const ThreeDState &settings);
-    void applyFog(const ThreeDState &settings);
-    void smoothEdges();
-    void drawLine(const GxScreenVertex &a, const GxScreenVertex &b, const PolygonStyle &style);
+    // The rows [first, end) one thread draws, and its scratch: drawPolygon's spans and (antialiasing)
+    // each pixel's coverage for rows first - 1 .. end (a pixel's edge flag looks one row up and down).
+    struct Band
+    {
+        int first = 0, end = 0;
+        std::vector<Span> spans;
+        std::vector<uint8_t> coverage;
+        bool lastWasMask = false;
+        int scratchRow(int y) const { return y - (first - 1); }
+    };
+
+    // Each runs on the band's rows only.
+    void clear(const ThreeDState &settings, int first, int end);
+    void drawPolygon(const PolygonList &list, const GxScreenPolygon &polygon, Band &band);
+    // The passes after every polygon (every band has drawn: edge marking reads its neighbours).
+    void markEdges(const ThreeDState &settings, int first, int end);
+    void applyFog(const ThreeDState &settings, int first, int end);
+    void smoothEdges(int first, int end);
+    void drawLine(const GxScreenVertex &a, const GxScreenVertex &b, const PolygonStyle &style, const Band &band);
+    // `work` for every band, on threads_ threads, returning when all are done.
+    template <typename Work> void eachBand(Work work);
     void plot(int x, int y, const Fragment &f, const PolygonStyle &style, int coverage = 31, bool edge = false);
     static Fragment interpolate(const GxScreenVertex &a, const GxScreenVertex &b, int64_t position,
                                 int64_t length);
     static Fragment interpolate(const Fragment &a, const Fragment &b, int64_t position, int64_t length);
 
+    int width_ = WIDTH, height_ = HEIGHT;
     std::vector<ThreeDPixel> picture_ = std::vector<ThreeDPixel>(WIDTH * HEIGHT);
     std::vector<ThreeDPixel> beneath_ = std::vector<ThreeDPixel>(WIDTH * HEIGHT); // antialiasing's second layer
     std::vector<uint8_t> shadowMarks_ = std::vector<uint8_t>(WIDTH * HEIGHT);       // the shadow mask's stencil
-    bool lastWasMask_ = false;
+    std::vector<Band> bands_;
+    int threads_ = 1;
+    std::vector<int> lineCounts_ = std::vector<int>(HEIGHT);
     ThreeDPixel clearPixel_;  // the rear plane's (register) pixel; the bitmap's ID and depth vary
     int busiestLine_ = 0;
     // The frame's settings while drawing.

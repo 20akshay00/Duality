@@ -129,7 +129,7 @@ with the first cube on the DS, the PC's geometry engine, the 3D nodes, and 2D dr
 <p class="lead">New to 3D? Read section 0 first. Every term with a <span class="term">dotted underline</span> shows its
 meaning on hover and links to the <a href="#glossary">glossary</a> at the end.</p>
 <nav class="toc"><a href="#basics">0. 3D rendering in brief</a><a href="#shape">1. The shape</a><a href="#pipe">2. The pipeline</a><a href="#limits">3. Limits and units</a><a href="#maths">3b. The maths types</a>
-<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#geometry">5d. The geometry engine</a><a href="#rendering">5e. The rendering engine</a><a href="#nodes">5f. The 3D nodes</a><a href="#quads">5g. 2D drawn through 3D</a><a href="#materials">5h. Lights, materials, environment</a><a href="#passes">5i. The special passes</a><a href="#models">5j. Models from Blender</a><a href="#dual">6. Both screens by capture</a>
+<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#geometry">5d. The geometry engine</a><a href="#rendering">5e. The rendering engine</a><a href="#nodes">5f. The 3D nodes</a><a href="#quads">5g. 2D drawn through 3D</a><a href="#materials">5h. Lights, materials, environment</a><a href="#passes">5i. The special passes</a><a href="#models">5j. Models from Blender</a><a href="#viewport">5k. The editor's 3D view</a><a href="#dual">6. Both screens by capture</a>
 <a href="#layers">7. Who owns what</a><a href="#pc">8. The PC renderer</a><a href="#open">9. For the owner to decide</a><a href="#glossary">Glossary</a></nav>
 
 <h2 id="basics">0. 3D rendering in brief</h2>
@@ -1194,6 +1194,87 @@ yet, and the build names them. Skins and animation come in 3D-14.</p>
 triangle and its winding; a square is one strip of 4 vertices; surfaces and materials per glTF material; the scale shift;
 YXZ angles and Z-up; PNG resampling and JPEG refused; errors with reasons; import settings; flat normals cost vertices;
 models.cpp. <code>tests/tools/test_runtime_assets.cpp</code> loads the cube example's model as the editor does.</p>
+
+<h2 id="viewport">5k. The editor's 3D view (3D-12)</h2>
+<p>A scene with 3D nodes opens in the canvas's <b>3D</b> view. It shows the scene from the editor's own camera, not the
+game's. That camera circles a <span class="term">pivot</span> point, the way Godot's does. Middle-drag orbits around the pivot,
+Shift+middle-drag (or Space+drag, as in the 2D view) pans, and the wheel zooms. Clicking a dot of the axis compass in the
+corner looks along that axis. Holding the right button turns the view around your eye, and W A S D Q E then fly
+through the scene. F frames the selection. Numpad 1, 3 and 7 look from the front, the right and the top (Ctrl gives the
+opposite side), 5 switches to an orthogonal view, and Home resets the view. The same are in the menu in the view's top-left
+corner. Beside it, the <b>Camera</b> button shows the main screen as the DS draws it, through the scene's current
+<code>Camera3D</code>.</p>
+
+<h3>The DS's engines, at the view's size</h3>
+<p>The editor doesn't have a second renderer. It draws with the PC's models of the geometry and rendering engines (5d, 5e), so
+lighting, texture formats, translucency, fog, toon and edge marking look the way the DS draws them. The DS picture is
+256 x 192, though, and a canvas is often 1500 pixels wide. Stretched that far, every pixel becomes a six-pixel block. So the
+two engines take a picture size. <code>GeometryEngine::setScreenSize</code> stretches the viewport's 256 x 192 over the larger
+picture: GBATEK's viewport formula, multiplied by width / 256 and height / 192. At 256 x 192 the result is exactly what it
+was. <code>RenderingEngine::setSize</code> gives the pixel buffers that size. The coverage rule, the depth test and the passes
+are unchanged; they just run on more pixels. The game and the PC host keep the DS size. The melonDS comparisons (5e, 5i) check
+that nothing changed there.</p>
+<p>The view builds its own command list from the scene, looking through the editor's camera
+(<code>renderer_3d::build</code> with a <code>ViewPoint</code>). Two things differ from the DS picture on purpose. The clear
+colour is see-through and the rear-plane bitmap is off, so the editor's grid shows behind the scene. Sprites drawn as quads
+(5g) are left out, because they belong to the screen, not the world. The picture is drawn again only when the list, the
+registers, the size or the selection changed. Moving the camera changes the matrices in the list, so that alone redraws it.</p>
+<p>All of this runs on the CPU, one pixel at a time. A 1577 x 865 view is 1.4 million pixels, against the DS's 49 152, and
+took 40 to 70 ms a frame at first, which felt sluggish when orbiting. Four changes brought it down to about 10 ms. The
+engines' files are compiled at -O2 in the editor build. The tests keep the slower, checked build. The second pixel layer is
+only copied when antialiasing is on, because nothing else reads it. Lines are cut to the picture before they are drawn: a grid
+line clipped at the near plane can end thousands of pixels off screen. And the picture is drawn by every processor core at
+once (<code>RenderingEngine::setThreads</code>), each in its own band of rows.</p>
+<p>The bands give exactly the picture one thread draws, which a test checks with edge marking, antialiasing and fog on. Each
+band draws every polygon in the same order, but only into its own rows, so no pixel is touched by two threads. The scratch a
+polygon needs (each line's span, each pixel's coverage) is the band's own, with one extra row above and below. A pixel's
+edge flag looks at the rows next to it. The passes wait until every band has drawn, because edge marking reads its
+neighbours' polygon IDs and depths. No pass changes those, so bands can run the passes side by side. The DS-size picture (the
+PC host, the tests) stays on one thread.</p>
+<p>Threads help less than the pixel count hurts: here 16 cores drew about 2-3 times faster than one, and a 4K laptop's
+canvas has four times the pixels. So the view has a budget of 1.5 million pixels. A bigger canvas is drawn at half (or a
+third) of its size and enlarged pixel for pixel. The fraction depends only on the canvas's size, so it never changes while
+you orbit. A first try drew a half-size picture while the view moved, but the jump to full
+size when it stopped was jarring.</p>
+
+<h3>Picking: which mesh drew this pixel?</h3>
+<p>Each polygon remembers which call of the list it came from. Since 3D-9b each mesh surface is one call
+(<code>GxScreenPolygon::source</code>). The rendering engine writes that number into every pixel it draws
+(<code>ThreeDPixel::source</code>). While building the list, the 3D renderer records which node each call belongs to
+(<code>renderer_3d::CallOwners</code>). A click looks up the pixel under the cursor, then its call, then the node. You get
+exactly what you see: the front-most surface, after clipping, depth and alpha test. A pixel left see-through by a texture's
+alpha belongs to whatever is behind it. The same buffer outlines the selection: a selected mesh's pixels that border a pixel
+of another owner turn orange. In the Screens view and through the Camera button, a click on the DS's own picture picks a mesh
+the same way. Nodes without a mesh (cameras, lights, pivots) are drawn as markers, and a click on a marker selects it.</p>
+
+<h3>Try it: an enlarged DS picture against one drawn at the view's size</h3>
+<p>The canvas stands for a view six times the DS's width. Hover over the shapes to see which one owns the pixel under the
+cursor, and click to select. Then switch to the enlarged DS picture. The outline steps in blocks, and a click near an edge
+picks whatever the block's centre hit, even if the cursor is over something else.</p>
+<div class="maths-grid">
+<canvas id="viewCanvas" width="384" height="288"></canvas>
+<div>
+<p><label><input type="radio" name="viewMode" value="ds"> the DS picture (64 x 48 here), enlarged</label><br>
+<label><input type="radio" name="viewMode" value="sized" checked> drawn at the view's size (384 x 288)</label></p>
+<p><label>Orbit <input type="range" id="viewTurn" min="-180" max="180" value="30"> <span id="viewTurnValue"></span></label></p>
+<div id="viewInfo" class="detail small"></div>
+</div>
+</div>
+
+<h3>The grid, and what goes over the picture</h3>
+<p>The ground grid and the axes (x red, y green, z blue) are worked out in floats from the same camera
+(<code>OrbitCamera::projectLine</code>). The view renderer then draws them into the picture, antialiased, wherever nothing
+nearer was drawn. For that test it turns each pixel's depth back into a distance in metres (<code>depthAt</code>). A first
+version drew the lines as a layer under the picture. Then a floor below the x axis still covered the axis, because
+everything drawn covered the layer, near or far. The depth buffer holds z / w in steps of 1/16384, so a line must be
+further than a surface by a few of those steps to be hidden behind it. A grid line lying exactly on a floor at y = 0 counts
+as behind it. The grid fades out with distance from the pivot. Over the picture, drawn with ImGui, go the markers, the selected camera's view (its frustum to 3 m, at the DS's 4:3), the selected light's direction, the
+selected node's own axes, and a compass in the corner. Moving nodes with handles comes in 3D-13.</p>
+<p class="small">Code: <code>editor/canvas/orbit_camera.*</code> (the camera, tested), <code>view_3d_renderer.*</code> (the
+engines at the view's size, owners, outline, tested), <code>viewport_3d.*</code> (ImGui: navigation, grid, markers, picking),
+<code>preview_scene.cpp</code> (the Screens view now draws the 3D too). Tests:
+<code>tests/editor/canvas/test_orbit_camera.cpp</code>, <code>test_view_3d_renderer.cpp</code> (pixels traced to their meshes;
+twice the size covers four times the pixels; redrawn only on a change; the outline).</p>
 
 <h2 id="dual">6. Both screens by capture</h2>
 <p>The 3D engine draws one picture a frame, on the main engine's screen. For 3D on both screens, the console alternates:
@@ -2461,6 +2542,124 @@ document.getElementById('dualRecipes').addEventListener('click', () => reannotat
   }
   for (const id of ['stripGrid', 'stripCopies']) $(id).addEventListener('input', draw);
   for (const r of document.querySelectorAll('input[name=stripMode]')) r.addEventListener('input', draw);
+  draw();
+})();
+
+// ---- 5k: the editor's view, an enlarged DS picture or one drawn at the view's size; picking by pixel owner ----
+(function editorView() {
+  const cv = $('viewCanvas'), ctx = cv.getContext('2d');
+  const VIEW_W = cv.width, VIEW_H = cv.height;
+  // Two meshes as triangle lists in the world (y up), each with a name.
+  function box(cx, cy, cz, s) {
+    const v = [];
+    for (let k = 0; k < 8; k++) v.push([cx + (k & 1 ? s : -s), cy + (k & 2 ? s : -s), cz + (k & 4 ? s : -s)]);
+    const quads = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]];
+    const t = [];
+    for (const q of quads) { t.push([v[q[0]], v[q[1]], v[q[2]]]); t.push([v[q[0]], v[q[2]], v[q[3]]]); }
+    return t;
+  }
+  function pyramid(cx, cy, cz, s) {
+    const top = [cx, cy + 1.6 * s, cz], b = [[cx - s, cy, cz - s], [cx + s, cy, cz - s], [cx + s, cy, cz + s], [cx - s, cy, cz + s]];
+    const t = [[b[0], b[2], b[1]], [b[0], b[3], b[2]]];
+    for (let i = 0; i < 4; i++) t.push([b[i], b[(i + 1) % 4], top]);
+    return t;
+  }
+  const meshes = [
+    { name: 'Crate', hue: 25, tris: box(-0.75, 0.5, 0, 0.5) },
+    { name: 'Tower', hue: 200, tris: pyramid(0.8, 0, 0.2, 0.55) },
+  ];
+  let selected = 0, mouse = null;
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+  // Rasterises every triangle into w x h pixels (centres inside, nearest wins) with an owner per pixel.
+  function render(w, h) {
+    const yaw = +$('viewTurn').value * Math.PI / 180, pitch = -0.38, dist = 2.8;
+    const back = [Math.cos(pitch) * Math.sin(yaw), -Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)];
+    const right = [Math.cos(yaw), 0, -Math.sin(yaw)], up = cross(back, right);
+    const eye = [back[0] * dist, 0.4 + back[1] * dist, back[2] * dist];
+    const f = 1 / Math.tan(35 * Math.PI / 180);
+    const colour = new Uint8ClampedArray(w * h * 4), depth = new Float32Array(w * h).fill(Infinity), owner = new Int8Array(w * h).fill(-1);
+    const light = [0.4, 0.8, 0.45];
+    meshes.forEach((m, id) => {
+      for (const t of m.tris) {
+        const p = t.map(v => {
+          const d = sub(v, eye), z = -dot(d, back);
+          return [(dot(d, right) * f / (z * w / h) + 1) * w / 2, (1 - dot(d, up) * f / z) * h / 2, z];
+        });
+        const area = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1]);
+        if (area === 0 || p.some(q => q[2] < 0.1)) continue; // edge-on, or behind the eye
+        const n = cross(sub(t[1], t[0]), sub(t[2], t[0])), len = Math.hypot(...n);
+        // Lit on whichever side faces the eye (no culling: the depth test hides the far side).
+        const facing = dot(n, sub(eye, t[0])) >= 0 ? 1 : -1;
+        const shade = 0.35 + 0.65 * Math.max(0, facing * dot(n, light) / len / Math.hypot(...light));
+        const x0 = Math.max(0, Math.floor(Math.min(p[0][0], p[1][0], p[2][0]))), x1 = Math.min(w - 1, Math.ceil(Math.max(p[0][0], p[1][0], p[2][0])));
+        const y0 = Math.max(0, Math.floor(Math.min(p[0][1], p[1][1], p[2][1]))), y1 = Math.min(h - 1, Math.ceil(Math.max(p[0][1], p[1][1], p[2][1])));
+        for (let y = y0; y <= y1; y++)
+          for (let x = x0; x <= x1; x++) {
+            const cx = x + 0.5, cy = y + 0.5;
+            const w0 = ((p[1][0] - cx) * (p[2][1] - cy) - (p[2][0] - cx) * (p[1][1] - cy)) / area;
+            const w1 = ((p[2][0] - cx) * (p[0][1] - cy) - (p[0][0] - cx) * (p[2][1] - cy)) / area;
+            const w2 = 1 - w0 - w1;
+            if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+            const z = w0 * p[0][2] + w1 * p[1][2] + w2 * p[2][2], i = y * w + x;
+            if (z >= depth[i]) continue;
+            depth[i] = z; owner[i] = id;
+            const [r, g, b] = hsl(m.hue, 0.6, 0.22 + 0.42 * shade);
+            colour.set([r, g, b, 255], i * 4);
+          }
+      }
+    });
+    // The selection's outline: its pixels next to another owner's.
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (owner[i] !== selected) continue;
+        const other = (xx, yy) => xx < 0 || yy < 0 || xx >= w || yy >= h || owner[yy * w + xx] !== selected;
+        if (other(x - 1, y) || other(x + 1, y) || other(x, y - 1) || other(x, y + 1)) colour.set([255, 143, 92, 255], i * 4);
+      }
+    return { w, h, colour, owner };
+  }
+  function hsl(hue, s, l) {
+    const a = s * Math.min(l, 1 - l), k = n => (n + hue / 30) % 12;
+    const c = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+    return [c(0), c(8), c(4)];
+  }
+  const off = document.createElement('canvas');
+  let picture = null;
+  function draw() {
+    const ds = document.querySelector('input[name=viewMode]:checked').value === 'ds';
+    $('viewTurnValue').textContent = $('viewTurn').value + '°';
+    picture = ds ? render(64, 48) : render(VIEW_W, VIEW_H);
+    off.width = picture.w; off.height = picture.h;
+    off.getContext('2d').putImageData(new ImageData(picture.colour, picture.w, picture.h), 0, 0);
+    const style = getComputedStyle(document.documentElement);
+    ctx.fillStyle = style.getPropertyValue('--code-bg') || '#222';
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(off, 0, 0, VIEW_W, VIEW_H);
+    const notes = [];
+    if (mouse) {
+      const scale = VIEW_W / picture.w, px = Math.floor(mouse[0] / scale), py = Math.floor(mouse[1] / scale);
+      const id = picture.owner[py * picture.w + px];
+      if (ds) { ctx.strokeStyle = '#fff'; ctx.strokeRect(px * scale + 0.5, py * scale + 0.5, scale - 1, scale - 1); }
+      notes.push('Under the cursor: <b>' + (id >= 0 ? meshes[id].name : 'nothing') + '</b>, pixel (' + px + ', ' + py + ') of ' +
+        picture.w + ' x ' + picture.h + (ds ? ': one pixel is a ' + scale + ' x ' + scale + ' block here, decided at its centre' : '') + '.');
+    } else notes.push('Hover over the view; click to select.');
+    notes.push('Selected: <b>' + (selected >= 0 ? meshes[selected].name : 'nothing') + '</b>, outlined where its pixels meet another owner\'s.');
+    $('viewInfo').innerHTML = notes.map(x => '<p>' + x + '</p>').join('');
+  }
+  cv.addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(); mouse = [(e.clientX - r.left) * VIEW_W / r.width, (e.clientY - r.top) * VIEW_H / r.height]; draw(); });
+  cv.addEventListener('mouseleave', () => { mouse = null; draw(); });
+  cv.addEventListener('click', () => {
+    if (!mouse || !picture) return;
+    const scale = VIEW_W / picture.w;
+    selected = picture.owner[Math.floor(mouse[1] / scale) * picture.w + Math.floor(mouse[0] / scale)];
+    draw();
+  });
+  $('viewTurn').addEventListener('input', draw);
+  for (const r of document.querySelectorAll('input[name=viewMode]')) r.addEventListener('input', draw);
   draw();
 })();
 

@@ -34,6 +34,7 @@ struct GxScreenVertex
 };
 
 constexpr int GX_MAX_POLYGON_VERTICES = 10; // a quad clipped by all six planes
+constexpr uint16_t GX_NO_SOURCE = 0xFFFF;     // a polygon from the list's own words, not a call
 
 struct GxScreenPolygon
 {
@@ -43,6 +44,7 @@ struct GxScreenPolygon
     uint32_t attributes = 0;    // POLYGON_ATTR as latched at BEGIN_VTXS (gxPolygonAttributes)
     uint32_t textureImage = 0;  // TEXIMAGE_PARAM when the polygon was completed
     uint32_t paletteBase = 0;   // PLTT_BASE when the polygon was completed
+    uint16_t source = GX_NO_SOURCE; // tooling: the GeometryList call it came from (geometry_engine.h)
 };
 
 struct PolygonList

@@ -142,6 +142,12 @@ void CanvasPanel::draw(SceneDocument &doc, PreviewScene &preview, CanvasTextures
                        const std::vector<std::string> &problems, ImFont *mono, const CanvasAlongside &alongside)
 {
     DocumentView &dv = views_[&doc];
+    if (!dv.modeChosen && preview.root())
+    {
+        dv.modeChosen = true;
+        if (preview.hasThreeD())
+            dv.mode = CanvasMode::ThreeD;
+    }
     ImGui::PushItemFlag(ImGuiItemFlags_NoTabStop, true);
     drawToolbar(dv, doc, alongside);
 
@@ -161,7 +167,10 @@ void CanvasPanel::draw(SceneDocument &doc, PreviewScene &preview, CanvasTextures
     const CanvasPoint size{avail.x, avail.y};
 
     // One item over the whole canvas takes the mouse (all buttons), so dragging here
-    // never moves the window, and the canvas counts as hovered / active.
+    // never moves the window, and the canvas counts as hovered / active. (The 3D view's menu
+    // buttons sit over it: they take the mouse where they are.)
+    if (dv.mode == CanvasMode::ThreeD)
+        ImGui::SetNextItemAllowOverlap();
     ImGui::InvisibleButton("##canvas", avail,
                            ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight |
                                ImGuiButtonFlags_MouseButtonMiddle);
@@ -175,8 +184,21 @@ void CanvasPanel::draw(SceneDocument &doc, PreviewScene &preview, CanvasTextures
     beginPixelSampling(draw); // the game's pixels stay sharp when zoomed
     if (dv.mode == CanvasMode::World)
         drawWorld(dv, doc, preview, textures, origin, size);
-    else
+    else if (dv.mode == CanvasMode::Screens)
         drawScreens(dv, doc, preview, textures, origin, size, alongside);
+    else
+    {
+        if (!dv.orbitFramed && preview.root())
+        {
+            dv.orbitFramed = true;
+            Viewport3D::frame(dv.orbit, preview, nullptr);
+        }
+        const Node *selected = doc.selected >= 0 && preview.root() ? preview.find(doc.selectedPath()) : nullptr;
+        hasCursor_ = false;
+        if (const std::optional<Node *> picked =
+                view3D_.draw(dv.orbit, dv.throughCamera, preview, selected, textures, origin, size))
+            selectFromCanvas(doc, preview, *picked);
+    }
     endPixelSampling(draw);
     if (dv.mode == CanvasMode::World)
         drawRulers(dv.view, origin, size);
@@ -275,8 +297,9 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const Canvas
     const float toolsEnd = ImGui::GetCursorPosX();
 
     // The views, centred (pushed right if the tools need the room).
-    const float viewsWidth =
-        buttonWidth("World") + buttonWidth("Screens") + buttonWidth("Source") + 4 + TOOLBAR_GAP + layoutMenusWidth(doc);
+    const bool threeD = dv.mode == CanvasMode::ThreeD;
+    const float viewsWidth = buttonWidth("World") + buttonWidth("Screens") + buttonWidth("3D") + buttonWidth("Source") +
+                             6 + TOOLBAR_GAP + layoutMenusWidth(doc);
     const float viewsX = std::max(startX + (avail - viewsWidth) / 2, toolsEnd + 16);
     ImGui::SetCursorPosX(viewsX);
     toggleButton("World", dv.mode == CanvasMode::World, "The whole scene (Tab: Screens)", clicked);
@@ -287,6 +310,14 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const Canvas
                  clicked);
     if (clicked)
         dv.mode = CanvasMode::Screens;
+    ImGui::SameLine(0, 2);
+    toggleButton("3D", threeD,
+                 "The 3D nodes from the editor's camera, drawn as the DS draws them. Middle drag: orbit "
+                 "(Shift, or Space + drag: pan); wheel: zoom; right drag + W A S D Q E: fly; F: frame; Home: reset; numpad 1 / 3 / 7: front, "
+                 "right, top (Ctrl: the other side); 5: orthogonal",
+                 clicked);
+    if (clicked)
+        dv.mode = CanvasMode::ThreeD;
     ImGui::SameLine(0, 2);
     toggleButton("Source", dv.mode == CanvasMode::Text, "The scene file, as Save writes it", clicked);
     if (clicked)
@@ -1110,7 +1141,20 @@ void CanvasPanel::handleKeys(DocumentView &dv, SceneDocument &doc, PreviewScene 
         return;
     }
     if (tabPressed())
-        dv.mode = dv.mode == CanvasMode::World ? CanvasMode::Screens : CanvasMode::World;
+    {
+        // Between the scene's own view (3D for a 3D scene, else World) and Screens.
+        const CanvasMode own = preview.hasThreeD() ? CanvasMode::ThreeD : CanvasMode::World;
+        dv.mode = dv.mode == CanvasMode::Screens ? own : CanvasMode::Screens;
+    }
+    if (dv.mode == CanvasMode::ThreeD)
+    {
+        if (view3D_.flying())
+            return; // W A S D Q E fly the camera
+        Viewport3D::handleViewKeys(dv.orbit, preview);
+        if (ImGui::Shortcut(ImGuiKey_F))
+            Viewport3D::frame(dv.orbit, preview, doc.selected >= 0 ? preview.find(doc.selectedPath()) : nullptr);
+        return; // moving nodes in 3D comes with 3D-13
+    }
     if (ImGui::Shortcut(ImGuiKey_Q))
         tool_.tool = CanvasTool::Select;
     if (ImGui::Shortcut(ImGuiKey_W))
@@ -1182,6 +1226,8 @@ void CanvasPanel::drawStatus(const DocumentView &dv, const std::vector<std::stri
     }
     if (dv.mode == CanvasMode::World)
         std::snprintf(line + n, sizeof line - size_t(n), "zoom %d%%", int(std::lround(dv.view.zoom() * 100)));
+    else if (dv.mode == CanvasMode::ThreeD)
+        std::snprintf(line + n, sizeof line - size_t(n), "%s", view3D_.status(dv.orbit, dv.throughCamera).c_str());
     else
         std::snprintf(line + n, sizeof line - size_t(n), "as the DS shows it");
     draw->AddText({a.x + 8, a.y + 3}, monitor_style::MUTED, line);

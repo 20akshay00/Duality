@@ -45,6 +45,16 @@ CXXFLAGS       := -std=c++20 $(OPT) $(UBSAN) -Wall -Wextra -I. -I$(IMGUI_DIR) $(
 IMGUI_CXXFLAGS := -std=c++20 $(OPT) -I$(IMGUI_DIR) $(SDL_CFLAGS)
 
 OBJS       := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
+
+# The 3D view's per-pixel code (the PC's 3D engines, editor/canvas/view_3d_renderer.h) at -O2
+# without UBSan: about twice as fast as -O1 with it. The tests still build it with UBSan.
+# (DEBUG=1 keeps -O0 for everything.)
+HOT_3D_OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,duality/platform/pc/geometry_engine.cpp \
+                 duality/platform/pc/rendering_engine.cpp duality/platform/pc/texture_sampler.cpp \
+                 duality/platform/pc/polygon_clipper.cpp editor/canvas/view_3d_renderer.cpp)
+ifneq ($(DEBUG),1)
+$(HOT_3D_OBJS): CXXFLAGS := -std=c++20 -O2 -g -Wall -Wextra -I. -I$(IMGUI_DIR) $(SDL_CFLAGS)
+endif
 IMGUI_OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(IMGUI_SRCS))
 # ptexconv (C), the 3D texture converter's encoder (third_party/ptexconv/README.md).
 PTEXCONV_ROOT := .

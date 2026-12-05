@@ -534,8 +534,13 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - **The editor's known limitations (kept current; remove an entry when it is fixed):**
   - *Behaviour:*
     - Materials (`materials/*.material.json`) are picked by name in the inspector but edited only
-      as files (no material inspector yet); the canvas doesn't draw 3D, so they don't show there.
-      A mesh's `layers` is a plain number (no layer names, unlike collision layers).
+      as files (no material inspector yet). A mesh's `layers` is a plain number (no layer names,
+      unlike collision layers).
+    - The 3D view (3D-12, docs/3d.html 5k) only views and selects: no move / rotate / scale handles,
+      snapping or drag-and-drop of models yet (3D-13). It draws on the CPU at the canvas's size,
+      redrawn only when something changes; a very large canvas over a heavy scene may still lag
+      while orbiting. 2D nodes don't show in it (use World or Screens), and a raw-commands scene
+      (`tree()->geometry()` in `ready()`) shows nothing there, as no game code runs in the editor.
     - The scene shown beside a one-screen scene (Screens view) is loaded when the tab becomes
       active or the layout or choice changes: edits to it in another tab show after switching
       back. The World view shows a one-screen scene alone (the two scenes are separate worlds).
@@ -2608,6 +2613,21 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   scenes; duality.mk `MODELDIR` (default models). PC only: `RuntimeModels` (the editor's `ProjectAssets`), the PC
   host's scene_files makes model scenes like map scenes. `examples/cube` scene `models` (models/props.glb, made by a
   Blender script).
+- **Built (3D-12, 2026-12-05): the editor's 3D view** (docs/3d.html, section 5k). The owner chose: the DS's own
+  engines at the view's size (no second renderer), Godot's navigation, picking from a per-pixel owner, and a third
+  canvas mode (3D) that 3D scenes open in. Engine side, tooling only (the DS gains nothing, the PC host and game keep
+  256 x 192): `GeometryEngine::setScreenSize` stretches the viewport's 256 x 192 over a larger picture (identical at
+  the DS size), `RenderingEngine::setSize`; each polygon keeps the list call it came from (`GxScreenPolygon::source`)
+  and each pixel the last drawn polygon's (`ThreeDPixel::source`); `renderer_3d::build` takes an optional `ViewPoint`
+  (a point of view instead of the scene's camera) and `CallOwners` (the node per call). Editor: `OrbitCamera`
+  (floats, tested), `View3DRenderer` (its own list and engines, clear colour see-through, rear bitmap off, sprite
+  quads left out, redrawn only when list / registers / size / outline change; tested), `Viewport3D` (ImGui: grid and
+  axes under the picture, markers for mesh-less 3D nodes, the selected camera's frustum and light's direction, a
+  compass; a Camera toggle shows the DS picture through the scene's Camera3D). `PreviewScene` gained a GeometryList,
+  so the Screens view draws 3D (it drew none before) and a click on a 3D pixel selects the mesh. Speed (CPU, about
+  10 ms at 1577 x 865): `RenderingEngine::setThreads` draws in bands of rows, one per core, identical to one thread
+  (tested); editor.mk builds the PC 3D engines and the view renderer at -O2 without UBSan (the tests keep UBSan); grid
+  lines are clipped to the picture and depth-tested in the buffer's own units.
 
 ## Rules that keep a 3DS port possible
 

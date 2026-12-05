@@ -17,11 +17,18 @@
 // main one for the top screen, the sub one for the bottom, as the game starts), in its own
 // world (SceneTree::layoutFor). The screens view can show a second PreviewScene, the scene
 // chosen to go alongside it, dimmed on the other screen: for reference only.
+//
+// 3D (3D-12): the main engine's tree's 3D nodes go into the preview's own GeometryList, as the
+// game's stage does (SceneStage::render): the screens view shows the DS's 3D picture. Which node
+// each of the list's calls draws is kept (callOwner), so a click on a 3D pixel selects its mesh.
+// The editor's free 3D view (view_3d_renderer.h) builds its own list from the same tree.
 
 #pragma once
 
 #include "editor/document/instance_paths.h"
 #include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/tree/renderer_3d.h"
+#include "duality/platform/geometry_list.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/platform/pc/display_emulator.h"
@@ -70,9 +77,20 @@ public:
     void renderScreens(uint32_t *top, uint32_t *bottom, const PreviewScene *alongside = nullptr);
     const OamOwners &owners() const { return owners_; }
     const DisplayState &display() const { return display_; }
+    // The node a call of the last screens frame's 3D list drew (nullptr: none, or not a mesh).
+    const Node *callOwner(int call) const;
+    // Whether the scene has any 3D node (it opens in the 3D view).
+    bool hasThreeD() const;
 
 private:
     std::unique_ptr<SceneTree> tree_; // remade when the scene's engine changes
+    // The main engine's 3D picture into geometry_ (renderScreens).
+    renderer_3d::Frame3D buildThreeD(const Node &root);
+    std::vector<uint32_t> geometryWords_;
+    std::vector<GeometryCall> geometryCalls_;
+    std::unique_ptr<GeometryList> geometry_;
+    std::vector<const Node *> callOwners_;
+
     Renderer renderer_;
     DisplayState display_;
     OamOwners owners_;

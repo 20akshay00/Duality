@@ -176,8 +176,10 @@ void GeometryEngine::run(const GeometryList &list)
     for (int i = 0; i < list.segmentCount(); i++)
     {
         const GeometrySegment s = list.segment(i);
+        source_ = i % 2 ? uint16_t((i - 1) / 2) : GX_NO_SOURCE; // odd segments are calls
         run(s.words, s.wordCount); // each segment is whole groups: run() keeps nothing between calls
     }
+    source_ = GX_NO_SOURCE;
 }
 
 void GeometryEngine::execute(GxCommand command, const uint32_t *p)
@@ -698,6 +700,7 @@ void GeometryEngine::polygon(PrimitiveVertex *const *vertices, int count, bool s
     polygon.attributes = a;
     polygon.textureImage = textureImage_;
     polygon.paletteBase = paletteBase_;
+    polygon.source = source_;
 
     // A clipped strip polygon becomes a separate one (GBATEK): its neighbour shares nothing.
     for (int i = 0; i < count; i++)
@@ -709,8 +712,11 @@ GxScreenVertex GeometryEngine::toScreen(const GxClipVertex &v) const
     const int64_t w = v.w > 0 ? v.w : 1; // inside the volume w >= |x|, |y|, |z|; 0 only at a point
     const int64_t width = viewport_[2] - viewport_[0] + 1, height = viewport_[3] - viewport_[1] + 1;
     GxScreenVertex s;
-    s.x = int32_t(viewport_[0] + (int64_t(v.x) + w) * width / (2 * w));
-    s.y = int32_t(192 - (viewport_[1] + (int64_t(v.y) + w) * height / (2 * w)));
+    // GBATEK's formula, stretched from 256 x 192 to the screen size (the same at 256 x 192: the
+    // viewport's corner is a whole pixel).
+    s.x = int32_t((int64_t(viewport_[0]) * 2 * w + (int64_t(v.x) + w) * width) * screenWidth_ / (2 * w * SCREEN_WIDTH));
+    s.y = int32_t(screenHeight_ -
+                  (int64_t(viewport_[1]) * 2 * w + (int64_t(v.y) + w) * height) * screenHeight_ / (2 * w * SCREEN_HEIGHT));
     int64_t depth = ((int64_t(v.z) * 0x4000) / w + 0x3FFF) * 0x200;
     s.depth = uint32_t(depth < 0 ? 0 : depth > 0xFFFFFF ? 0xFFFFFF : depth);
     s.w = v.w;

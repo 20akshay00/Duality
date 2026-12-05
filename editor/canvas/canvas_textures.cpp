@@ -94,6 +94,29 @@ SDL_Texture *CanvasTextures::screen(int index, const uint32_t *pixels, int width
     return t;
 }
 
+SDL_Texture *CanvasTextures::view3D(const uint32_t *pixels, int width, int height, bool update)
+{
+    if (view3D_ && (width != view3DWidth_ || height != view3DHeight_))
+    {
+        SDL_DestroyTexture(view3D_);
+        view3D_ = nullptr;
+    }
+    if (!view3D_)
+    {
+        view3D_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, width, height);
+        if (!view3D_)
+            return nullptr;
+        SDL_SetTextureScaleMode(view3D_, SDL_SCALEMODE_NEAREST);
+        SDL_SetTextureBlendMode(view3D_, SDL_BLENDMODE_BLEND);
+        view3DWidth_ = width;
+        view3DHeight_ = height;
+        update = true;
+    }
+    if (update)
+        SDL_UpdateTexture(view3D_, nullptr, pixels, width * 4);
+    return view3D_;
+}
+
 void CanvasTextures::endFrame()
 {
     frame_++;
@@ -120,4 +143,9 @@ void CanvasTextures::clear()
             SDL_DestroyTexture(t);
             t = nullptr;
         }
+    if (view3D_)
+    {
+        SDL_DestroyTexture(view3D_);
+        view3D_ = nullptr;
+    }
 }

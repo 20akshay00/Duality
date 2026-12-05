@@ -2,14 +2,47 @@
 
 #include "editor/canvas/preview_platform.h"
 #include "editor/project/project_assets.h"
+#include "duality/nodes/3d/node3d.h"
+#include "duality/nodes/tree/scene_stage.h" // DL_GEOMETRY_WORDS, DL_GEOMETRY_CALLS
 #include "duality/platform/platform.h"
 #include "duality/render/screen_effects.h"
 #include "duality/tools/scene_converter.h"
 
-PreviewScene::PreviewScene() : tree_(std::make_unique<SceneTree>())
+PreviewScene::PreviewScene()
+    : tree_(std::make_unique<SceneTree>()), geometryWords_(DL_GEOMETRY_WORDS), geometryCalls_(DL_GEOMETRY_CALLS),
+      geometry_(std::make_unique<GeometryList>(geometryWords_.data(), int(geometryWords_.size()), geometryCalls_.data(),
+                                               int(geometryCalls_.size()))),
+      callOwners_(DL_GEOMETRY_CALLS, nullptr)
 {
     tree_->setEditorMode(true);
     renderer_.recordOwners(&owners_);
+}
+
+const Node *PreviewScene::callOwner(int call) const
+{
+    return call >= 0 && call < geometry_->callCount() && call < int(callOwners_.size()) ? callOwners_[size_t(call)]
+                                                                                       : nullptr;
+}
+
+namespace {
+bool anyThreeD(const Node &node)
+{
+    if (node.as<Node3D>())
+        return true;
+    for (const Node &child : node.children())
+        if (anyThreeD(child))
+            return true;
+    return false;
+}
+} // namespace
+
+bool PreviewScene::hasThreeD() const { return root() && anyThreeD(*root()); }
+
+renderer_3d::Frame3D PreviewScene::buildThreeD(const Node &root)
+{
+    std::fill(callOwners_.begin(), callOwners_.end(), nullptr);
+    return renderer_3d::build(root, *geometry_, display_.threeD, nullptr,
+                              renderer_3d::CallOwners{callOwners_.data(), int(callOwners_.size())});
 }
 
 ScreenLayout PreviewScene::layout() const { return tree_->layoutFor(platform::screenLayout()); }
@@ -105,6 +138,17 @@ void PreviewScene::renderScreens(uint32_t *top, uint32_t *bottom, const PreviewS
     {
         // As the game's stage draws: each tree its engines, nothing where none draws.
         const ScreenLayout &base = platform::screenLayout();
+        // 3D first, as the stage does: the main engine's tree's (this one's, or the scene's beside it).
+        geometry_->clear();
+        display_.threeD = ThreeDState{};
+        renderer_3d::Frame3D frame3D;
+        const PreviewScene *threeD = tree_->engine() == Engine::Main ? this
+                                     : alongside && alongside->tree().engine() == Engine::Main ? alongside
+                                                                                               : nullptr;
+        if (threeD && threeD->root())
+            frame3D = buildThreeD(*threeD->root());
+        renderer_.setGeometry(geometry_.get()); // sprites may become quads (docs/3d.html 5g)
+        renderer_.setToonTableTaken(frame3D.table != renderer_3d::ShadeTable::None);
         renderer_.beginFrame();
         Screens drawn = Screens::None, dimmed = Screens::None;
         if (Node *root = tree_->root())
@@ -129,6 +173,12 @@ void PreviewScene::renderScreens(uint32_t *top, uint32_t *bottom, const PreviewS
             if (includes(dimmed, Engine(e)))
                 display_.screens[e].effects.brightness = -9; // the hardware's own dimming: for reference
         }
+        renderer_.emitQuads(*geometry_);
+        GxSwap swap;
+        swap.manualSort = renderer_.quads().count() > 0;
+        swap.wBuffer = frame3D.wBuffer;
+        geometry_->finish(swap);
+        display_.threeD.geometry = geometry_.get();
     }
     catch (const EnginePanic &)
     {
@@ -141,6 +191,14 @@ void PreviewScene::renderScreens(uint32_t *top, uint32_t *bottom, const PreviewS
         const BgTileUpload &u = display_[s].labelTiles;
         if (u.count > 0)
             emulator.uploadBgTiles(s, BgLayer::Labels, u.first, u.source, u.count);
+    }
+    try
+    {
+        emulator.runGeometry(display_.threeD); // drawn if the main engine's plan gives BG0 to 3D
+    }
+    catch (const EnginePanic &)
+    {
+        display_.threeD = ThreeDState{};
     }
     emulator.render(display_, top, bottom);
 }

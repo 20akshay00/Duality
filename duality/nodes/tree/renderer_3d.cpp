@@ -95,10 +95,11 @@ struct Walk
     ShadeTable table;
     uint16_t ambient;
     GeometryList &list;
+    CallOwners owners;
 };
 
 // One surface of a mesh: its material's state, the mesh's matrix before the first, then the call.
-void addSurface(const MeshSurface &surface, const StandardMaterial3D &material, uint8_t lights,
+void addSurface(const Node &owner, const MeshSurface &surface, const StandardMaterial3D &material, uint8_t lights,
                 const MeshMatrix &matrix, bool &matrixSent, const Walk &walk)
 {
     AlbedoTexture solid;
@@ -130,6 +131,9 @@ void addSurface(const MeshSurface &surface, const StandardMaterial3D &material, 
         list.matrixScale(matrix.scale);
         matrixSent = true;
     }
+    const int call = list.callCount();
+    if (call < walk.owners.capacity)
+        walk.owners.nodes[call] = &owner;
     list.callPacked(surface.words, surface.wordCount, surface.polygons, surface.vertices); // from the ROM data
 }
 
@@ -149,7 +153,7 @@ void addMeshes(const Node &node, const Walk &walk)
                     lights = uint8_t(lights | 1u << i);
             bool matrixSent = false;
             for (int s = 0; s < mesh->surfaceCount; s++)
-                addSurface(mesh->surfaces[s], instance->material(s), lights, matrix, matrixSent, walk);
+                addSurface(*instance, mesh->surfaces[s], instance->material(s), lights, matrix, matrixSent, walk);
         }
     }
     for (const Node &child : node.children())
@@ -157,7 +161,7 @@ void addMeshes(const Node &node, const Walk &walk)
 }
 
 // The screen's registers from its environment (or the defaults).
-void setRegisters(const ScreenEnvironment &env, const Camera3D &camera, ShadeTable table, ThreeDState &out)
+void setRegisters(const ScreenEnvironment &env, const ViewPoint &camera, ShadeTable table, ThreeDState &out)
 {
     uint16_t control = gx_control::DEFAULT;
     const int clearAlpha = alpha5(env.clearColor);
@@ -166,7 +170,7 @@ void setRegisters(const ScreenEnvironment &env, const Camera3D &camera, ShadeTab
     {
         DepthRange range;
         range.wBuffer = env.wBuffer;
-        range.orthographic = camera.projection == CameraProjection::Orthogonal;
+        range.orthographic = camera.orthographic;
         range.zNear = camera.zNear;
         range.zFar = camera.zFar;
         const FogRegisters fog = fog_table::fogFor(env.fogDepthBegin, env.fogDepthEnd, range);
@@ -335,17 +339,28 @@ MeshLook meshLook(const StandardMaterial3D &m, uint8_t lights, ShadeTable table,
     return look;
 }
 
-Frame3D build(const Node &root, GeometryList &list, ThreeDState &out)
+Frame3D build(const Node &root, GeometryList &list, ThreeDState &out, const ViewPoint *view, CallOwners owners)
 {
     Frame3D frame;
-    const Camera3D *camera = Camera3D::currentIn(root);
+    ViewPoint seen;
+    if (view)
+        seen = *view;
+    else if (const Camera3D *camera = Camera3D::currentIn(root))
+    {
+        seen.transform = camera->globalTransform();
+        seen.projection = camera->cameraProjection();
+        seen.orthographic = camera->projection == CameraProjection::Orthogonal;
+        seen.zNear = camera->zNear;
+        seen.zFar = camera->zFar;
+        view = &seen;
+    }
     Scene3D scene;
     survey(root, scene);
     static const ScreenEnvironment defaults; // an environment's defaults where the scene has none
     const ScreenEnvironment &env = scene.environment ? *scene.environment : defaults;
     frame.table = scene.toon ? ShadeTable::Toon : scene.highlight ? ShadeTable::Highlight : ShadeTable::None;
     frame.wBuffer = env.wBuffer;
-    if (!camera)
+    if (!view)
     {
         frame.table = ShadeTable::None;
         out.control = gx_control::DEFAULT;
@@ -353,20 +368,20 @@ Frame3D build(const Node &root, GeometryList &list, ThreeDState &out)
         return frame;
     }
     frame.hasCamera = true;
-    setRegisters(env, *camera, frame.table, out);
+    setRegisters(env, *view, frame.table, out);
 
-    const CameraView view = cameraView(camera->globalTransform());
+    const CameraView cv = cameraView(view->transform);
     list.viewport(0, 0, 255, 191);
     list.matrixMode(GxMatrixMode::Projection);
-    list.matrixLoad(camera->cameraProjection().toGx());
+    list.matrixLoad(view->projection.toGx());
     list.matrixMode(GxMatrixMode::PositionVector);
     list.matrixIdentity(); // the lights' directions are in the camera's view already
     for (int i = 0; i < scene.lightCount; i++)
     {
-        list.lightVector(i, view.inverseRotation * scene.lights[i]->direction());
+        list.lightVector(i, cv.inverseRotation * scene.lights[i]->direction());
         list.lightColor(i, scene.lights[i]->hardwareColor());
     }
-    addMeshes(root, Walk{view, scene, frame.table, uint16_t(env.ambientLightColor.value & 0x7FFF), list});
+    addMeshes(root, Walk{cv, scene, frame.table, uint16_t(env.ambientLightColor.value & 0x7FFF), list, owners});
     return frame;
 }
 

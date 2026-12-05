@@ -38,6 +38,7 @@
 #pragma once
 
 #include "duality/core/math/gx_matrix.h"
+#include "duality/core/math/projection.h"
 #include "duality/core/math/transform3d.h"
 #include "duality/core/math/vector2.h"
 #include "duality/platform/gx_command.h"
@@ -122,8 +123,25 @@ struct Frame3D
     bool wBuffer = false; // SWAP_BUFFERS' depth mode
 };
 
-// Adds the tree's 3D picture to `list` (nothing without a Camera3D) and sets the 3D registers in
-// `out` (all but the list, the priority and, when `table` is None, the toon table).
-Frame3D build(const Node &root, GeometryList &list, ThreeDState &out);
+// Tooling (the editor's 3D view, 3D-12): a point of view instead of the tree's camera.
+struct ViewPoint
+{
+    Transform3D transform;   // global; looks along its -z
+    Projection projection;
+    bool orthographic = false;
+    fx12 zNear = fx12(1) / 10, zFar = 100; // for fog's depth range
+};
+// Tooling: which node each of the list's calls (meshes' surfaces) draws, by call index.
+struct CallOwners
+{
+    const Node **nodes = nullptr;
+    int capacity = 0;
+};
+
+// Adds the tree's 3D picture to `list` (nothing without a Camera3D, unless `view` is given) and
+// sets the 3D registers in `out` (all but the list, the priority and, when `table` is None, the
+// toon table). `view` and `owners` are for tools; the game passes neither.
+Frame3D build(const Node &root, GeometryList &list, ThreeDState &out, const ViewPoint *view = nullptr,
+              CallOwners owners = {});
 
 } // namespace renderer_3d
