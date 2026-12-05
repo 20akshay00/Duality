@@ -2,20 +2,40 @@
 // editor's exe (editor.mk builds it into the program with windres, so Explorer and a pinned
 // taskbar shortcut show the logo). The sizes Windows asks for, each a PNG inside the .ico.
 //
+// With --png, one size as a PNG (dlrun's art: link/receiver/make_art.py).
+//
 //     logo_icon OUT.ico
+//     logo_icon --png SIZE OUT.png
 
 #include "editor/app/editor_logo.h"
 #include "third_party/lodepng/lodepng.h"
 
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <string>
 #include <vector>
 
 int main(int argc, char **argv)
 {
+    if (argc == 4 && std::string(argv[1]) == "--png")
+    {
+        const int size = std::atoi(argv[2]);
+        if (size <= 0)
+        {
+            std::fprintf(stderr, "logo_icon: SIZE is a number of pixels\n");
+            return 2;
+        }
+        if (const unsigned error = lodepng::encode(argv[3], editor_logo::render(size), unsigned(size), unsigned(size)))
+        {
+            std::fprintf(stderr, "logo_icon: %s\n", lodepng_error_text(error));
+            return 1;
+        }
+        return 0;
+    }
     if (argc != 2)
     {
-        std::fprintf(stderr, "usage: logo_icon OUT.ico\n");
+        std::fprintf(stderr, "usage: logo_icon OUT.ico | logo_icon --png SIZE OUT.png\n");
         return 2;
     }
     const int sizes[] = {16, 20, 24, 32, 40, 48, 64, 256};

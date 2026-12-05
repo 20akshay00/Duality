@@ -1,0 +1,7 @@
+// dlrun's input actions (core/input/input.h). A presses the focused button; START and SELECT are
+// the old shortcuts (so ui_accept is A only: by default START presses too).
+{
+  "ui_accept": ["A"],
+  "run": ["Select"],
+  "quit": ["Start"]
+}

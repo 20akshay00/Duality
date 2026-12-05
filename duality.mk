@@ -15,8 +15,9 @@
 #   GAME_TITLE    := My Game          # shown in the DS menu
 #   GAME_SUBTITLE := A subtitle       # optional
 #   GAME_AUTHOR   := someone          # optional
-#   GAME_ICON     := icon.bmp         # optional, 32x32 BMP; defaults to duality's icon
+#   GAME_ICON     := icon.bmp         # optional, 32x32 BMP or PNG (16 colours); defaults to duality's icon
 #   CONSOLE       := DS               # DS (default: runs on a DS and a DSi) or DSi (DSi only)
+#   LINK          := receiver         # dlrun only: every build has the Wi-Fi link and receives builds
 #   SOURCEDIRS    := source           # game code, searched recursively (default: source)
 #   START_SCENE   := level1           # the scene the game starts in (optional with one scene)
 #   START_SCENE_OTHER := inventory    # a one-screen scene on the other screen at start (optional)
@@ -91,6 +92,7 @@ GAME_AUTHOR   ?=
 GAME_ICON     ?= $(DUALITY)/tools/icon.bmp
 SOURCEDIRS    ?= source
 CONSOLE       ?= DS
+LINK          ?=
 
 # The console. DS: the ROM runs on a DS and a DSi (in DSi mode there, at 134 MHz), and the
 # program fits the DS's 4 MB (the linker says when it doesn't). DSi: DSi only; the program
@@ -135,6 +137,12 @@ ifeq ($(DEBUG),1)
     MAP          := $(DS_DEBUG_DIR)/$(NAME).map
     ROM          := $(DS_DEBUG_DIR)/$(NAME).nds
     GAME_VARIANT := $(GAME_VARIANT)-debug
+endif
+# LINK=receiver: dlrun (project.json's "link"); its objects apart, as they're built with DL_RECEIVER.
+ifeq ($(LINK),receiver)
+    GAME_VARIANT := $(GAME_VARIANT)-receiver
+else ifneq ($(LINK),)
+    $(error duality.mk: LINK is receiver or empty, not '$(LINK)')
 endif
 
 # Scripts: a game class in one header (DL_NODE in its body) is registered by a generated
@@ -241,12 +249,17 @@ SPECS    := $(BLOCKSDS)/sys/crts/$(if $(DSI_DATA),dsi,ds)_arm9.specs
 ARM7ELF  := $(BLOCKSDS)/sys/arm7/main_core/arm7_maxmod.elf
 LIBDIRS  := $(BLOCKSDS)/libs/maxmod $(BLOCKSDS)/libs/libnds
 LIBS     := -lmm9 -lnds9 -lstdc++ -lc
-# A debug build: the ARM7 program with Wi-Fi and Maxmod, and dswifi's ARM9 half.
-ifeq ($(DEBUG),1)
+# A debug build: the ARM7 program with Wi-Fi and Maxmod, and dswifi's ARM9 half. LINK=receiver
+# (dlrun's project.json, "link"): every build is like that, and the link acts as the receiver
+# (DL_RECEIVER: duality/platform/nds/remote/debug_link.h; docs/remote-run.html, R3b).
+ifneq ($(filter 1,$(DEBUG))$(filter receiver,$(LINK)),)
     ARM7ELF    := $(BLOCKSDS)/sys/arm7/main_core/arm7_dswifi_maxmod.elf
     LIBDIRS    += $(BLOCKSDS)/libs/dswifi
     LIBS       := -ldswifi9 $(LIBS)
     DS_DEFINES := -DDL_LINK
+endif
+ifeq ($(LINK),receiver)
+    DS_DEFINES += -DDL_RECEIVER
 endif
 
 # Includes: "duality/..." from the engine, game headers relative to the game folder.

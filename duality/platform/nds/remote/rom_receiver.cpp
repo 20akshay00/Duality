@@ -6,9 +6,12 @@
 
 #include "duality/core/hash.h"
 #include "duality/platform/nds/remote/socket_io.h"
+#include "duality/platform/platform.h"
 
 #include <nds.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -26,26 +29,6 @@ bool fileExists(const char *path)
 {
     struct stat info;
     return stat(path, &info) == 0;
-}
-
-u32 crcOfFile(const char *path, u32 expectedSize, bool &sizeMatches)
-{
-    sizeMatches = false;
-    FILE *file = fopen(path, "rb");
-    if (!file)
-        return 0;
-    u32 crc = 0, total = 0;
-    for (;;)
-    {
-        size_t got = fread(buffer, 1, sizeof buffer, file);
-        if (got == 0)
-            break;
-        crc = core::crc32(buffer, u32(got), crc);
-        total += u32(got);
-    }
-    fclose(file);
-    sizeMatches = total == expectedSize;
-    return crc;
 }
 
 // "error <why>\n" to the PC, and why for the caller.
@@ -90,65 +73,136 @@ u32 loadOrMakePairingCode()
     return code;
 }
 
-const char *receiveRom(int socketId, const ConnectionHeader &header, u32 pairingCode, RomProgress progress)
+const char *RomReceiver::begin(int socketId, const ConnectionHeader &header, u32 pairingCode)
 {
+    socket_ = socketId;
+    failure_ = nullptr;
     if (header.pairingCode != pairingCode)
         return refuse(socketId, "wrong pairing code");
     if (header.romSize == 0 || header.romSize > MAX_ROM_BYTES)
         return refuse(socketId, "size out of range");
-    FILE *part = fopen(PART_PATH, "wb");
-    if (!part)
+    file_ = fopen(PART_PATH, "wb");
+    if (!file_)
         return refuse(socketId, "can't write the SD card");
     sendText(socketId, "go\n");
+    total_ = header.romSize;
+    expectedCrc_ = header.romCrc32;
+    have_ = fill_ = checked_ = crc_ = 0;
+    written_ = true;
+    lastByteAt_ = long(time(nullptr));
+    stage_ = Stage::Receiving;
+    return nullptr;
+}
 
-    u32 have = 0, crc = 0;
-    bool written = true;
-    while (have < header.romSize)
+bool RomReceiver::step(u32 budgetMicros)
+{
+    const u32 startTicks = platform::ticks();
+    if (stage_ == Stage::Receiving)
+        stepReceiving(startTicks, budgetMicros);
+    if (stage_ == Stage::Checking)
+        stepChecking(startTicks, budgetMicros);
+    return stage_ == Stage::Idle;
+}
+
+void RomReceiver::stepReceiving(u32 startTicks, u32 budgetMicros)
+{
+    while (stage_ == Stage::Receiving)
     {
-        u32 chunk = header.romSize - have;
+        if (budgetMicros && platform::ticksToMicros(platform::ticks() - startTicks) >= budgetMicros)
+            return;
+        u32 chunk = total_ - have_;
         if (chunk > BUFFER_BYTES)
             chunk = BUFFER_BYTES;
-        if (!receiveExactly(socketId, buffer, chunk, DATA_TIMEOUT_SECONDS))
-            break;
-        crc = core::crc32(buffer, chunk, crc);
-        if (fwrite(buffer, 1, chunk, part) != chunk)
+        int got = recv(socket_, buffer + fill_, chunk - fill_, 0);
+        if (got > 0)
         {
-            written = false;
-            break;
+            fill_ += u32(got);
+            lastByteAt_ = long(time(nullptr));
+            if (fill_ < chunk)
+                continue;
+            // A whole chunk: into the CRC and onto the card.
+            crc_ = core::crc32(buffer, chunk, crc_);
+            if (fwrite(buffer, 1, chunk, file_) != chunk)
+            {
+                written_ = false;
+                finishReceiving();
+                return;
+            }
+            have_ += chunk;
+            fill_ = 0;
+            if (have_ == total_)
+                finishReceiving();
+            continue;
         }
-        have += chunk;
-        if (progress)
-            progress(have, header.romSize);
+        if (got == 0 || (errno != EWOULDBLOCK && errno != EAGAIN) ||
+            long(time(nullptr)) > lastByteAt_ + DATA_TIMEOUT_SECONDS)
+        {
+            finishReceiving(); // closed by the PC, a network error, or silence
+            return;
+        }
+        cothread_yield(); // the IP stack runs in its own thread (socket_io.h)
     }
-    if (fclose(part) != 0)
-        written = false;
+}
 
-    const char *failure = nullptr;
-    if (have < header.romSize)
-        failure = written ? "transfer cut off" : "SD card full or failing";
-    else if (crc != header.romCrc32)
-        failure = "checksum differs (network)";
-    else
-    {
-        bool sizeMatches = false;
-        u32 crcOnCard = crcOfFile(PART_PATH, header.romSize, sizeMatches);
-        if (!sizeMatches || crcOnCard != header.romCrc32)
-            failure = "checksum differs (SD card)";
-    }
-    if (failure)
-    {
-        remove(PART_PATH);
-        return refuse(socketId, failure);
-    }
+void RomReceiver::finishReceiving()
+{
+    if (fclose(file_) != 0)
+        written_ = false;
+    file_ = nullptr;
+    if (have_ < total_)
+        return fail(written_ ? "transfer cut off" : "SD card full or failing");
+    if (crc_ != expectedCrc_)
+        return fail("checksum differs (network)");
+    // Read it back: the card must hold what arrived.
+    file_ = fopen(PART_PATH, "rb");
+    if (!file_)
+        return fail("checksum differs (SD card)");
+    crc_ = 0;
+    stage_ = Stage::Checking;
+}
 
-    // The swap (rom_receiver.h).
+void RomReceiver::stepChecking(u32 startTicks, u32 budgetMicros)
+{
+    while (stage_ == Stage::Checking)
+    {
+        if (budgetMicros && platform::ticksToMicros(platform::ticks() - startTicks) >= budgetMicros)
+            return;
+        size_t got = fread(buffer, 1, sizeof buffer, file_);
+        if (got == 0)
+        {
+            finishChecking();
+            return;
+        }
+        crc_ = core::crc32(buffer, u32(got), crc_);
+        checked_ += u32(got);
+    }
+}
+
+void RomReceiver::finishChecking()
+{
+    fclose(file_);
+    file_ = nullptr;
+    if (checked_ != total_ || crc_ != expectedCrc_)
+        return fail("checksum differs (SD card)");
+
+    // The swap (the comment at the top of rom_receiver.h).
     remove(OLD_PATH);
     bool hadRom = fileExists(ROM_PATH);
     if ((hadRom && rename(ROM_PATH, OLD_PATH) != 0) || rename(PART_PATH, ROM_PATH) != 0)
-        return refuse(socketId, "can't rename on the SD card");
+        return fail("can't rename on the SD card");
     remove(OLD_PATH);
-    sendText(socketId, "ok\n");
-    return nullptr;
+    sendText(socket_, "ok\n");
+    stage_ = Stage::Idle;
+}
+
+void RomReceiver::fail(const char *why)
+{
+    if (file_)
+        fclose(file_);
+    file_ = nullptr;
+    remove(PART_PATH);
+    failure_ = refuse(socket_, why);
+    stage_ = Stage::Idle;
 }
 
 } // namespace remote

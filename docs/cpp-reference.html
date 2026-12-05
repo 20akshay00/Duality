@@ -769,12 +769,6 @@ v = static_cast<V>(get<int32_t>(in));       // back: the same value`,
 std::signal(SIGINT, [](int) { interrupted = 1; });
 while (!interrupted && watcher.running()) sleep_for(100ms);`,
     where: ["tools/dlsend/main.cpp"] },
-  { name: "#include of a .cpp file: compiling another folder's sources", since: "C++98", cat: "Types and syntax",
-    summary: "#include pastes a file's text in place, whatever its name, so a .cpp file that includes other .cpp files compiles them all as one. dlrun builds the engine's DSi link code this way, because BlocksDS's Makefile would place the objects of sources from ../../ outside build/. Each included file must stand alone (its own includes, no clashing names in anonymous namespaces at the same scope).",
-    code: `// link/receiver/source/link_sources.cpp
-#include "duality/platform/nds/remote/link_server.cpp"
-#include "duality/platform/nds/remote/resident_loader.cpp"`,
-    where: ["link/receiver/source/link_sources.cpp"] },
   { name: "[[unlikely]] / [[likely]]", since: "C++20", cat: "Attributes",
     summary: "A hint about which branch is rare. The compiler moves the rare code out of the fast path. It doesn't change behaviour.",
     code: `if (!(cond)) [[unlikely]]

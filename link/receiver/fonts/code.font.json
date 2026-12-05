@@ -1,0 +1,2 @@
+// The pairing code's digits: 5x7 cells drawn 4 pixels to a cell (make_art.py writes code.bdf).
+{ "source": "code.bdf", "style": "shadow" }

@@ -28,12 +28,18 @@ bool musicLoaded[MAX_IDS];
 // two reserved (not checked), sample 0's offset (never read), no names dictionary.
 alignas(4) mm_word oneSampleBank[5] = {1, 0, 0, 0, 0xFFFFFFFF};
 
+// Maxmod halts the program ("Maxmod not initialized") if it's called before mmInit. A game with no
+// sounds never starts it, yet the Wi-Fi link stops the sound before a build arrives (dlrun has
+// none): the stops below do nothing until initAudio.
+bool maxmodStarted = false;
+
 } // namespace
 
 namespace platform {
 
 void initAudio(const uint8_t *bank, uint32_t size)
 {
+    maxmodStarted = true;
     if (size == 0) // only streamed music or recordings: Maxmod still runs them
         mmInitDefaultMem(oneSampleBank);
     else
@@ -41,7 +47,7 @@ void initAudio(const uint8_t *bank, uint32_t size)
 }
 
 // The PCM stream: Maxmod plays it on hardware channels of its own and asks for samples
-// from its timer interrupt (timer 0; timers 2-3 are platform::ticks).
+// from its timer interrupt (timer 0; timers 1-2 are platform::ticks, timer 3 is dswifi's in link builds).
 namespace {
 
 PcmFill pcmFill = nullptr;
@@ -162,7 +168,11 @@ void startMusic(int id, bool loop)
     mmStart(mm_word(id), loop ? MM_PLAY_LOOP : MM_PLAY_ONCE);
 }
 
-void stopMusic() { mmStop(); }
+void stopMusic()
+{
+    if (maxmodStarted)
+        mmStop();
+}
 
 void setMusicVolume(int volume) { mmSetModuleVolume(mm_word(volume)); }
 
@@ -179,7 +189,11 @@ void startJingle(int id)
     mmJingleStart(mm_word(id), MM_PLAY_ONCE);
 }
 
-void stopJingle() { mmJingleStop(); }
+void stopJingle()
+{
+    if (maxmodStarted)
+        mmJingleStop();
+}
 
 bool jinglePlaying() { return mmJingleActive(); }
 

@@ -188,8 +188,25 @@ void LinkServer::acceptConnection()
     note("Receiving %lu KB...", static_cast<unsigned long>(header.romSize / 1024));
     if (hooks_.beforeReceiving)
         hooks_.beforeReceiving();
-    const char *failure = receiveRom(client, header, pairingCode_, hooks_.progress);
-    closesocket(client);
+    if (const char *refusedRom = rom_.begin(client, header, pairingCode_))
+    {
+        closesocket(client);
+        snprintf(lastResult_, sizeof lastResult_, "%s", refusedRom);
+        note("Build: %s.", refusedRom);
+        return;
+    }
+    romClient_ = client;
+    expectedCrc_ = header.romCrc32;
+    continueReceiving();
+}
+
+void LinkServer::continueReceiving()
+{
+    if (!rom_.step(receiveBudgetMicros_))
+        return; // more next frame
+    closesocket(romClient_);
+    romClient_ = -1;
+    const char *failure = rom_.failure();
     snprintf(lastResult_, sizeof lastResult_, "%s", failure ? failure : "saved run.nds");
     if (failure)
     {
@@ -197,7 +214,7 @@ void LinkServer::acceptConnection()
         return;
     }
     buildsReceived_++;
-    note("Saved run.nds (CRC %08lX).", static_cast<unsigned long>(header.romCrc32));
+    note("Saved run.nds (CRC %08lX).", static_cast<unsigned long>(expectedCrc_));
     buildSaved_ = true;
 }
 
@@ -240,8 +257,13 @@ void LinkServer::poll()
     }
     if (!socketsOpen_)
         return;
-    answerFind();
-    acceptConnection();
+    if (romClient_ >= 0)
+        continueReceiving(); // one build at a time: no Find answered, nothing accepted meanwhile
+    else
+    {
+        answerFind();
+        acceptConnection();
+    }
     if (watcher_ < 0)
         return;
     long now = long(time(nullptr));
@@ -260,6 +282,9 @@ void LinkServer::poll()
 
 void LinkServer::stop()
 {
+    if (romClient_ >= 0)
+        closesocket(romClient_);
+    romClient_ = -1;
     if (watcher_ >= 0)
         closesocket(watcher_);
     if (tcpListen_ >= 0)

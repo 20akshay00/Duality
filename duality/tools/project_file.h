@@ -9,10 +9,11 @@
 //       "author": "someone",                // optional
 //       "startScene": "world",              // optional with one scene
 //       "startSceneOther": "inventory",     // optional: a one-screen scene on the other screen
-//       "icon": "icon.bmp",                 // optional: 32x32 BMP; default duality's
+//       "icon": "icon.bmp",                 // optional: 32x32 BMP or PNG, 16 colours; default duality's
 //       "collisionLayers": ["world", "player", "coins"], // optional: names of layer bits 1, 2, ... (at most 32)
 //       "screenPlan": { "BG2": "Image Sky" }, // optional: the scenes' screen plan (tools/screen_plan_file.h)
-//       "vramRecipe": "3D"                    // optional: the scenes' VRAM recipe (tools/vram_recipe_file.h)
+//       "vramRecipe": "3D",                   // optional: the scenes' VRAM recipe (tools/vram_recipe_file.h)
+//       "link": "receiver"                    // optional: dlrun only (docs/remote-run.html, R3b)
 //     }
 //
 // Comments are allowed; those before the opening brace are kept when the editor writes
@@ -37,6 +38,10 @@ struct ProjectFile
     // "console": "DS" (the default: runs on a DS and a DSi, sized for the DS's 4 MB) or "DSi"
     // (DSi only: the program and its data may use the DSi's 16 MB).
     std::string console = "DS";
+    // "link": "" (the default: the Wi-Fi link only in debug builds, DEBUG=1) or "receiver" (every
+    // build has the link and acts as dlrun, the program that receives builds and starts them;
+    // docs/remote-run.html, R3b). Not shown in the editor: only dlrun's project sets it.
+    std::string link;
     bool hasScreenPlan = false;               // "screenPlan": the scenes' default plan
     ScreenPlanSpec screenPlan;
     bool hasVramRecipe = false;               // "vramRecipe": the scenes' default recipe (else 2D)

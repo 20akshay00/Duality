@@ -23,6 +23,7 @@
 #include "duality/core/assert.h"
 #include "duality/platform/pc/scene_files.h"
 #include "duality/platform/pc/display_emulator.h"
+#include "duality/platform/pc/dsi_link_stand_in.h"
 #include "duality/platform/pc/pc_console.h"
 #include "duality/platform/pc/pc_audio.h"
 #include "duality/platform/pc/monitor/monitor_window.h"
@@ -295,6 +296,7 @@ namespace platform {
 void init()
 {
     HostState &h = host();
+    pc_host::startDsiLinkStandIn();
     DL_ASSERT(SDL_Init(SDL_INIT_VIDEO), "SDL_Init failed: %s", SDL_GetError());
     const std::string title = std::string(gameName) + " (duality PC host)";
     h.showShapes = hostOptions().showShapes;
@@ -571,6 +573,7 @@ int setBacklight(int level)
 void present(const DisplayState &state)
 {
     presents++;
+    pc_host::stepDsiLinkStandIn();
     HostState &h = host();
     for (Engine s : {Engine::Main, Engine::Sub})
     {

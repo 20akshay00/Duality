@@ -111,6 +111,24 @@ TEST(project_file_names_its_console)
     CHECK(hasError(errors, "\"console\""));
 }
 
+TEST(project_file_marks_the_receiver)
+{
+    const std::string text = "{\n  \"name\": \"dlrun\",\n  \"title\": \"dlrun\",\n  \"link\": \"receiver\"\n}\n";
+    ProjectFile p;
+    std::vector<std::string> errors;
+    CHECK(readProjectFile(text, p, errors) && p.link == "receiver");
+    CHECK(writeProjectFile(p) == text);
+    CHECK(projectMakefile(p).find("LINK := receiver\n") != std::string::npos);
+
+    // Left out by default (not written, no LINK line); anything else is an error.
+    p.link = "";
+    CHECK(writeProjectFile(p).find("link") == std::string::npos);
+    CHECK(projectMakefile(p).find("LINK") == std::string::npos);
+    p.link = "sender";
+    checkProjectFile(p, errors);
+    CHECK(hasError(errors, "\"link\""));
+}
+
 TEST(project_file_names_its_vram_recipe)
 {
     const std::string text = "{\n  \"name\": \"cube\",\n  \"title\": \"Cube\",\n"

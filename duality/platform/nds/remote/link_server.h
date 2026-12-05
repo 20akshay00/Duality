@@ -4,8 +4,9 @@
 // that asks for them (watch_queue.h). Messages: link/protocol.h.
 //
 // Nothing here waits for the network: start() returns at once, and poll(), called once a frame,
-// does whatever has become possible. Receiving a build is the exception: it takes seconds, and
-// poll() returns once it's saved (buildSaved()) or refused.
+// does whatever has become possible. Receiving a build takes seconds: by default poll() returns
+// once it's saved (buildSaved()) or refused; with setReceiveBudget() it goes on over many frames,
+// that long each (dlrun: a live progress bar).
 
 #pragma once
 
@@ -19,7 +20,6 @@ namespace remote {
 struct LinkServerHooks
 {
     void (*note)(const char *line) = nullptr; // an event worth a line on a screen ("Wi-Fi: ...")
-    RomProgress progress = nullptr;           // while a build arrives
     void (*beforeReceiving)() = nullptr;      // a build is about to arrive (stop the sound)
 };
 
@@ -33,12 +33,15 @@ public:
     void poll();
     // Closes the sockets and turns Wi-Fi off; give the PC its last answer first (a few frames).
     void stop();
+    // How long each poll() may spend on an arriving build, in microseconds (0: until it's done).
+    void setReceiveBudget(u32 micros) { receiveBudgetMicros_ = micros; }
 
     // Queues a Watch message for the PC (watch_queue.h). Safe before Wi-Fi has connected.
     void queue(WatchKind kind, const void *payload, u32 bytes) { queue_.push(kind, payload, bytes); }
 
     bool buildSaved() const { return buildSaved_; } // run.nds is a new build: start it
     bool watched() const { return watcher_ >= 0; }
+    const RomReceiver &rom() const { return rom_; } // the build arriving (its stage, bytes)
 
     // For a status screen.
     int wifiStatus() const { return wifiStatus_; } // ASSOCSTATUS_*, negative before the first
@@ -55,12 +58,17 @@ private:
     bool openSockets();
     void answerFind();
     void acceptConnection();
+    void continueReceiving();
     void startWatching(int client);
     void readOwnerName();
 
     LinkServerHooks hooks_;
     const char *programName_ = "";
     WatchQueue queue_;
+    RomReceiver rom_;
+    int romClient_ = -1; // the connection a build arrives on, while it does
+    u32 receiveBudgetMicros_ = 0;
+    u32 expectedCrc_ = 0; // of the build arriving, for its "saved" line
     int udp_ = -1, tcpListen_ = -1, watcher_ = -1;
     bool started_ = false; // poll() has work to do
     bool wifiOn_ = false;  // Wifi_InitDefault succeeded; stop() turns it off

@@ -669,6 +669,12 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       build returns to dlrun (`--return-to=` argument; L+R+START+SELECT, which the stock ARM7
       program watches; `exit` from inside an interrupt is wrapped, `exit_in_interrupt.cpp`; the
       power button doesn't reach a debug build yet, docs/remote-run.html "Known limitations");
+      R3b works on the DSi (2026-12-05): dlrun is a duality project (`link/receiver`,
+      a scene and a script, art from `make_art.py`); its project.json's `"link": "receiver"` gives
+      every build the link plus `DL_RECEIVER` (own path from argv[0], loader pointed at the menu);
+      the script reads `platform/dsi_link.h` (written by the link once a frame; made-up values on
+      the PC host) and asks it to run or quit; a build arrives over many frames (12 ms each in
+      dlrun, `RomReceiver::step`), debug games still take it in one go;
     - dragging a scene or texture from an Assets panel (there is no Assets panel yet);
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.
@@ -1204,7 +1210,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     `setRoot`, `loadScene`), so `ready()` sees the right position.
   - PC hot reload: saving any scene file restarts the running scene (it may instance it).
   - `platform::ticks()` / `ticksToMicros()`: a high-resolution clock for measuring code
-    (DS: timers 2+3 cascaded at 33.5 MHz; PC: SDL nanoseconds).
+    (DS: timers 1+2 cascaded at 33.5 MHz, timer 3 being dswifi's in link builds; PC: SDL nanoseconds).
 - **Built in 4b** (`nodes/object/signal.*`, registry, format version 2):
   - `SignalBase` holds the list; `Signal<Args...>` adds typed `connect<&T::method>(node)`,
     `connect<&function>()`, `disconnect`, `isConnected`, `emit`. A record stores the handler as

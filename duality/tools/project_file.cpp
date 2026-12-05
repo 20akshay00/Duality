@@ -13,7 +13,7 @@ using json = nlohmann::ordered_json;
 
 const std::vector<std::string> KEYS{"name",       "title",           "subtitle", "author",         "startScene",
                                     "startSceneOther", "icon", "console", "collisionLayers", "screenPlan",
-                                    "vramRecipe"};
+                                    "vramRecipe", "link"};
 
 // A name for files and folders: lower-case letters, digits, '_' and '-'.
 bool isFileName(const std::string &s)
@@ -86,6 +86,7 @@ bool readProjectFile(const std::string &text, ProjectFile &out, std::vector<std:
     text_("startSceneOther", out.startSceneOther, false);
     text_("icon", out.icon, false);
     text_("console", out.console, false);
+    text_("link", out.link, false);
     // The values' checks, but not again for a missing name or title (reported above).
     std::vector<std::string> checks;
     checkProjectFile(out, checks);
@@ -154,6 +155,8 @@ void checkProjectFile(const ProjectFile &p, std::vector<std::string> &errors)
         errors.push_back("\"title\" is empty");
     if (p.console != "DS" && p.console != "DSi")
         errors.push_back("\"console\" '" + p.console + "': \"DS\" (runs on both) or \"DSi\" (DSi only)");
+    if (!p.link.empty() && p.link != "receiver")
+        errors.push_back("\"link\" '" + p.link + "': \"receiver\" (dlrun) or left out");
 }
 
 std::string writeProjectFile(const ProjectFile &p)
@@ -185,6 +188,7 @@ std::string writeProjectFile(const ProjectFile &p)
         out += ",\n  \"screenPlan\": " + screenPlanJson(p.screenPlan).dump(-1, ' ', false);
     if (p.hasVramRecipe) // a name, or nine short entries on one line
         out += ",\n  \"vramRecipe\": " + vramRecipeJson(p.vramRecipe).dump(-1, ' ', false);
+    optional("link", p.link);
     return out + "\n}\n";
 }
 
@@ -203,5 +207,6 @@ std::string projectMakefile(const ProjectFile &p)
     line("START_SCENE_OTHER", p.startSceneOther);
     line("GAME_ICON", p.icon);
     line("CONSOLE", p.console);
+    line("LINK", p.link);
     return out;
 }

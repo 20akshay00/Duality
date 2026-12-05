@@ -1,0 +1,12 @@
+// dlrun, the receiver (docs/remote-run.html, R3b): a duality project whose builds always carry the
+// Wi-Fi link, acting as the receiver ("link": "receiver"). Build with build.cmd here; copy dlrun.nds
+// to the SD card and start it from TWiLight Menu++.
+{
+  "name": "dlrun",
+  "title": "duality receiver",
+  "subtitle": "Builds over Wi-Fi",
+  "author": "duality",
+  "startScene": "receiver",
+  "icon": "icon.png",
+  "link": "receiver"
+}

@@ -5,11 +5,14 @@
 #include "duality/platform/nds/remote/debug_link.h"
 
 #include "duality/core/debug.h"
+#include "duality/platform/dsi_link.h"
 #include "duality/platform/nds/remote/link_server.h"
 #include "duality/platform/nds/remote/resident_loader.h"
 #include "duality/platform/platform.h"
 
 #include <nds.h>
+#include <sys/stat.h>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -19,12 +22,16 @@ namespace debug_link {
 namespace {
 
 constexpr int GOODBYE_FRAMES = 30; // half a second for the Wi-Fi thread to deliver the last words
+// dlrun's share of a frame for an arriving build: most of it (60 fps is 16.7 ms), the rest for
+// drawing the progress. Debug games take a build in one go (0).
+constexpr uint32_t RECEIVER_BUDGET_MICROS = 12000;
 
 remote::LinkServer server;
 bool started = false;
 bool inLink = false;        // inside the server: a panic there must not re-enter it
-bool launchFailed = false;  // a received build couldn't be started: don't retry every frame
-char returnPath[160] = {};  // dlrun's path, from "--return-to=", else ""
+uint32_t triedBuild = 0;    // buildsReceived when a received build was last started (or tried)
+char returnPath[160] = {};  // dlrun's path, from "--return-to=" (dlrun itself: its own), else ""
+uint32_t shownBuilds = ~0u; // buildsReceived when lastBuildSaved was last looked up
 uint32_t linkTicks = 0;     // in poll() since the last report
 uint32_t polledFrames = 0;
 
@@ -33,6 +40,81 @@ void queueLogLine(const char *line, int length)
     server.queue(remote::WatchKind::Log, line, uint32_t(length));
 }
 
+// A line for the log (and a watching PC) and for a status screen's events (dsi_link.h).
+void say(const char *format, ...) __attribute__((format(printf, 1, 2)));
+void say(const char *format, ...)
+{
+    char line[96];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(line, sizeof line, format, args);
+    va_end(args);
+    debug::log("%s", line);
+    dsi_link::addEvent(line);
+}
+
+bool fileExists(const char *path)
+{
+    struct stat info;
+    return stat(path, &info) == 0;
+}
+
+#if defined(DL_RECEIVER)
+// dlrun's own path, from argv[0] as TWiLight gave it, for the builds it starts to come back to.
+// TWiLight may write it as "fat:/...", which on a DSi BlocksDS reads as the slot-1 card, not the
+// SD card: then "sd:/..." is tried too.
+void findOwnPath()
+{
+    const char *given = (__system_argv->argvMagic == ARGV_MAGIC && __system_argv->argc > 0 && __system_argv->argv)
+                            ? __system_argv->argv[0]
+                            : nullptr;
+    if (!given || !given[0])
+    {
+        debug::log("dlrun: no argv[0]");
+        return;
+    }
+    if (fileExists(given))
+    {
+        snprintf(returnPath, sizeof returnPath, "%s", given);
+        return;
+    }
+    if (strncmp(given, "fat:", 4) == 0)
+    {
+        char onSd[sizeof returnPath];
+        snprintf(onSd, sizeof onSd, "sd:%s", given + 4);
+        if (fileExists(onSd))
+        {
+            snprintf(returnPath, sizeof returnPath, "%s", onSd);
+            return;
+        }
+    }
+    debug::log("dlrun: argv[0] '%s' not found on the SD card", given);
+}
+
+// What TWiLight left in RAM, for a watching PC (reads only; R2's diagnosis, kept for the next one).
+void logResidentLoader()
+{
+    const remote::ResidentLoaderReport r = remote::inspectResidentLoader();
+    debug::log("loader: %s; stub %s, words %08lX %08lX %08lX %08lX", r.problem ? r.problem : "ready",
+               r.stubFound ? r.stubLayout : "none", static_cast<unsigned long>(r.stubWords[0]),
+               static_cast<unsigned long>(r.stubWords[1]), static_cast<unsigned long>(r.stubWords[2]),
+               static_cast<unsigned long>(r.stubWords[3]));
+    if (r.loaderOffset == 0)
+        return;
+    debug::log("loader: +%lu, %lu bytes, %s layout, header %08lX %08lX %08lX %08lX %08lX %08lX %08lX %08lX %08lX",
+               static_cast<unsigned long>(r.loaderOffset), static_cast<unsigned long>(r.loaderSize),
+               r.loaderLayout[0] ? r.loaderLayout : "unrecognised", static_cast<unsigned long>(r.header[0]),
+               static_cast<unsigned long>(r.header[1]), static_cast<unsigned long>(r.header[2]),
+               static_cast<unsigned long>(r.header[3]), static_cast<unsigned long>(r.header[4]),
+               static_cast<unsigned long>(r.header[5]), static_cast<unsigned long>(r.header[6]),
+               static_cast<unsigned long>(r.header[7]), static_cast<unsigned long>(r.header[8]));
+    if (r.twilightMismatch)
+        debug::log("loader: fails: %s; at dldiOffset %08lX %08lX", r.twilightMismatch,
+                   static_cast<unsigned long>(r.atDldiOffset[0]), static_cast<unsigned long>(r.atDldiOffset[1]));
+}
+#endif
+
+#if !defined(DL_RECEIVER)
 // The argument dlrun gave, if any. The engine's main() takes no arguments, so they are read
 // where libnds keeps them for main: __system_argv's argc and argv (what main(argc, argv) gets).
 void readReturnPath()
@@ -47,6 +129,7 @@ void readReturnPath()
             snprintf(returnPath, sizeof returnPath, "%s", argument + prefix);
     }
 }
+#endif
 
 void stopSound()
 {
@@ -58,6 +141,8 @@ void stopSound()
 // A few frames of the link only, so the PC gets what was queued last.
 void sayGoodbye()
 {
+    if (!started)
+        return;
     for (int frame = 0; frame < GOODBYE_FRAMES; frame++)
     {
         server.poll();
@@ -66,20 +151,91 @@ void sayGoodbye()
     server.stop();
 }
 
-// A build arrived and is saved: start it, keeping the way back to dlrun.
-void startReceivedBuild()
+// Start run.nds (just received, or asked for), keeping the way back to dlrun. Returns only when it
+// can't, having said why.
+void startSavedBuild()
 {
     const char *returnTo = returnPath[0] ? returnPath : nullptr;
     // Point the loader first (it can refuse), so a refusal leaves the game and the link running.
     if (const char *problem = remote::pointResidentLoaderAt(remote::ROM_PATH, returnTo))
     {
-        debug::log("link: can't start the new build: %s", problem);
-        launchFailed = true;
+        say("Can't start run.nds: %s", problem);
         return;
     }
-    debug::log("link: starting the new build");
+    say("Starting run.nds...");
     sayGoodbye();
     remote::startThroughResidentLoader(remote::ROM_PATH, returnTo); // doesn't return
+}
+
+// Quit to the menu (the loader's "no file": TWiLight Menu++). Returns only when it can't.
+void quitToMenu()
+{
+    if (const char *problem = remote::pointResidentLoaderAt(nullptr, nullptr))
+    {
+        say("Can't quit to the menu: %s", problem);
+        return;
+    }
+    say("Quitting to the menu...");
+    sayGoodbye();
+    remote::startThroughResidentLoader(nullptr, nullptr); // doesn't return
+}
+
+// The DSi's IPv4 address (network order: the first number in the lowest byte) as text.
+void formatAddress(uint32_t address, char *out, size_t size)
+{
+    if (address == 0)
+        snprintf(out, size, "-");
+    else
+        snprintf(out, size, "%lu.%lu.%lu.%lu", static_cast<unsigned long>(address & 0xFF),
+                 static_cast<unsigned long>((address >> 8) & 0xFF),
+                 static_cast<unsigned long>((address >> 16) & 0xFF), static_cast<unsigned long>(address >> 24));
+}
+
+// What a status screen shows (dsi_link.h), once a frame.
+void updateStatus()
+{
+    dsi_link::Status &s = dsi_link::writableStatus();
+    s.present = true;
+    const uint32_t address = server.address();
+    s.connected = address != 0;
+    snprintf(s.wifiText, sizeof s.wifiText, "%s", started ? server.wifiStatusText() : "no link");
+    formatAddress(address, s.addressText, sizeof s.addressText);
+    snprintf(s.ownerName, sizeof s.ownerName, "%s", server.ownerName());
+    snprintf(s.pairingCodeText, sizeof s.pairingCodeText, "%04lu",
+             static_cast<unsigned long>(server.pairingCode() % 10000));
+    s.watched = server.watched();
+    s.buildsReceived = server.buildsReceived();
+    snprintf(s.lastResult, sizeof s.lastResult, "%s", server.lastResult());
+    const remote::RomReceiver &rom = server.rom();
+    s.receiving = rom.stage() == remote::RomReceiver::Stage::Receiving;
+    s.checking = rom.stage() == remote::RomReceiver::Stage::Checking;
+    s.receivedBytes = rom.have();
+    s.checkedBytes = rom.checked();
+    s.totalBytes = rom.total();
+    // The SD card only when a build may have changed it, not every frame.
+    if (shownBuilds != s.buildsReceived && platform::storageAvailable())
+    {
+        shownBuilds = s.buildsReceived;
+        s.lastBuildSaved = fileExists(remote::ROM_PATH);
+    }
+}
+
+void actOnRequest()
+{
+    switch (dsi_link::takeRequest())
+    {
+    case dsi_link::Request::None:
+        break;
+    case dsi_link::Request::RunLastBuild:
+        if (!dsi_link::status().lastBuildSaved)
+            say("No build on the SD card yet.");
+        else
+            startSavedBuild();
+        break;
+    case dsi_link::Request::QuitToMenu:
+        quitToMenu();
+        break;
+    }
 }
 
 // The link's share of a frame: the network, then what it asks for.
@@ -91,8 +247,12 @@ void pollLink()
     linkTicks += platform::ticks() - before;
     polledFrames++;
     inLink = false;
-    if (server.buildSaved() && !launchFailed)
-        startReceivedBuild();
+    // Each build received is started once (a refusal isn't retried every frame).
+    if (server.buildSaved() && server.buildsReceived() != triedBuild)
+    {
+        triedBuild = server.buildsReceived();
+        startSavedBuild();
+    }
 }
 
 } // namespace
@@ -104,8 +264,25 @@ void start()
     // First, before anything can touch the loader's RAM (resident_loader.h).
     const bool loaderKept = remote::keepResidentLoader();
     debug::setLineSink(queueLogLine);
-    readReturnPath();
+    dsi_link::writableStatus().present = true;
+    snprintf(dsi_link::writableStatus().wifiText, sizeof dsi_link::Status::wifiText, "starting");
 
+#if defined(DL_RECEIVER)
+    // dlrun: the builds it starts come back to it, and quitting dlrun itself (the power button,
+    // L+R+START+SELECT) goes to the menu, even when a debug build had pointed the loader here.
+    if (platform::storageAvailable())
+    {
+        findOwnPath();
+        logResidentLoader();
+    }
+    if (!loaderKept)
+        say("No loader in RAM: start dlrun from TWiLight Menu++.");
+    else if (const char *problem = remote::pointResidentLoaderAt(nullptr, nullptr))
+        say("Can't point the loader at the menu: %s", problem);
+    if (loaderKept && !returnPath[0])
+        say("Own path unknown: a build won't return here.");
+#else
+    readReturnPath();
     if (!loaderKept)
         debug::log("link: no loader in RAM (not started from TWiLight or dlrun): a sent build is saved but won't start");
     else if (returnPath[0])
@@ -121,26 +298,37 @@ void start()
     else
         debug::log("link: started without --return-to (argc %d): quit goes where it did before",
                    __system_argv->argvMagic == ARGV_MAGIC ? __system_argv->argc : -1);
+#endif
 
     if (!platform::storageAvailable())
     {
-        debug::log("link: no SD card: no Wi-Fi link");
+        say("No SD card: no Wi-Fi link.");
+        snprintf(dsi_link::writableStatus().wifiText, sizeof dsi_link::Status::wifiText, "no SD card");
         return;
     }
     remote::LinkServerHooks hooks;
+    hooks.note = dsi_link::addEvent; // the server's events, for a status screen
     hooks.beforeReceiving = stopSound;
     if (!server.start(platform::gameName, hooks))
     {
-        debug::log("link: %s", server.problem());
+        say("Wi-Fi: %s", server.problem());
+        snprintf(dsi_link::writableStatus().wifiText, sizeof dsi_link::Status::wifiText, "failed");
         return;
     }
+#if defined(DL_RECEIVER)
+    server.setReceiveBudget(RECEIVER_BUDGET_MICROS);
+#endif
     started = true;
 }
 
 void beforeVBlank()
 {
     if (started)
+    {
         pollLink();
+        updateStatus();
+    }
+    actOnRequest();
 }
 
 void waitForVBlank()

@@ -738,8 +738,11 @@ void init()
     oamInit(&oamMain, SpriteMapping_Bmp_1D_128, true);
     oamInit(&oamSub, SpriteMapping_Bmp_1D_128, true);
     lcdMainOnTop();
-    cpuStartTiming(2); // timers 2 and 3, cascaded into a 32-bit counter (platform::ticks)
-    disableSleep();    // the engine sleeps when the lid closes, between frames (os.cpp)
+    // Timers 1 and 2, cascaded into a 32-bit counter (platform::ticks). Not 3: dswifi takes timer 3
+    // for its own clock in builds with the link (sys_init: timerStart(3, ...)), which broke the
+    // cascade and made frame times nonsense; timer 0 is Maxmod's stream (audio.cpp).
+    cpuStartTiming(1);
+    disableSleep();   // the engine sleeps when the lid closes, between frames (os.cpp)
     consoleDebugInit(DebugDevice_NOCASH); // stderr (debug::log) to the emulator's log
 #if defined(DL_LINK)
     debug_link::start(); // debug builds: the Wi-Fi link to the PC (remote/debug_link.h)
@@ -857,7 +860,7 @@ void setBgExtPalette(Engine screen, int palette, int first, const uint16_t *colo
     bgExtDirty[int(screen)] |= uint16_t(1u << (palette & 15));
 }
 
-uint32_t ticks() { return cpuGetTiming(); } // timers 2+3 cascaded, at the bus clock (init)
+uint32_t ticks() { return cpuGetTiming(); } // timers 1+2 cascaded, at the bus clock (init)
 
 uint32_t ticksToMicros(uint32_t t) { return uint32_t(uint64_t(t) * 1000000u / BUS_CLOCK); }
 uint32_t geometrySendTicks() { return lastSendTicks; }
