@@ -641,6 +641,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       network, which the hotspot then shares), debug
       builds only, `.part` + rename on the SD card, relaunch through a bootloader copied from
       TWiLight / nds-hb-menu (licence to check), no NAND writes; steps R0 (Wi-Fi probe) to R5;
+      R0 done; R1 done (`link/receiver` = dlrun.nds, `link/sender.cpp` + `tools/dlsend`, messages
+      in `link/protocol.h`);
     - dragging a scene or texture from an Assets panel (there is no Assets panel yet);
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.

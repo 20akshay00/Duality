@@ -1,0 +1,171 @@
+// dlsend: send a build to a DSi running dlrun.nds (step R1 of docs/remote-run.html).
+//
+//   dlsend GAME.nds                  find the DSi and send; asks for the pairing code once
+//   dlsend GAME.nds --code 1234      the code the DSi shows (remembered per DSi afterwards)
+//   dlsend GAME.nds --to 192.168.137.36   when several DSis answer, or Find gets no answer
+//   dlsend --find                    list the DSis that answer
+//
+// Exit code 0 when the DSi confirmed the build (checksum matched, saved as sd:/duality/run.nds).
+
+#include "link/protocol.h"
+#include "link/sender.h"
+
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <vector>
+
+namespace {
+
+int usage()
+{
+    std::fprintf(stderr, "usage: dlsend GAME.nds [--code NNNN] [--to ADDRESS]\n"
+                         "       dlsend --find\n");
+    return 2;
+}
+
+std::vector<remote::FoundDsi> findWithRetry()
+{
+    // Two tries: the DSi's radio may be dozing (round trips of 250 ms were measured).
+    for (int attempt = 0; attempt < 2; attempt++)
+    {
+        std::string error;
+        auto found = remote::findDsis(1500, error);
+        if (!error.empty())
+        {
+            std::fprintf(stderr, "Find: %s\n", error.c_str());
+            return {};
+        }
+        if (!found.empty())
+            return found;
+    }
+    return {};
+}
+
+void printDsi(const remote::FoundDsi &dsi)
+{
+    std::printf("  %-15s  %s  %s%s\n", dsi.address.c_str(), dsi.mac.c_str(), dsi.ownerName.c_str(),
+                dsi.linkVersion == remote::LINK_VERSION ? "" : "  (other link version: update dlrun.nds)");
+}
+
+} // namespace
+
+int main(int argc, char **argv)
+{
+    std::string romPath, address;
+    uint32_t code = 0;
+    bool findOnly = false;
+    for (int i = 1; i < argc; i++)
+    {
+        std::string argument = argv[i];
+        if (argument == "--find")
+            findOnly = true;
+        else if (argument == "--code" && i + 1 < argc)
+            code = uint32_t(std::strtoul(argv[++i], nullptr, 10));
+        else if (argument == "--to" && i + 1 < argc)
+            address = argv[++i];
+        else if (!argument.empty() && argument[0] != '-' && romPath.empty())
+            romPath = argument;
+        else
+            return usage();
+    }
+    if (!findOnly && romPath.empty())
+        return usage();
+
+    std::vector<remote::FoundDsi> found = findWithRetry();
+    if (findOnly)
+    {
+        if (found.empty())
+        {
+            std::printf("No DSi answered. Is dlrun.nds running and on the same network as the PC?\n");
+            return 1;
+        }
+        for (const auto &dsi : found)
+            printDsi(dsi);
+        return 0;
+    }
+
+    // Which DSi.
+    const remote::FoundDsi *target = nullptr;
+    int matches = 0;
+    for (const auto &dsi : found)
+        if (address.empty() || dsi.address == address)
+        {
+            target = &dsi;
+            matches++;
+        }
+    if (matches > 1)
+        target = nullptr; // ambiguous
+    if (!target && address.empty())
+    {
+        if (found.empty())
+            std::fprintf(stderr, "No DSi answered. Is dlrun.nds running and on the same network as the PC?\n");
+        else
+        {
+            std::fprintf(stderr, "Several DSis answered; pick one with --to:\n");
+            for (const auto &dsi : found)
+                printDsi(dsi);
+        }
+        return 1;
+    }
+    if (target)
+    {
+        address = target->address;
+        std::printf("DSi %s (%s) at %s\n", target->ownerName.c_str(), target->mac.c_str(), address.c_str());
+        if (target->linkVersion != remote::LINK_VERSION)
+        {
+            std::fprintf(stderr, "Its dlrun.nds speaks link version %u, this dlsend %u: copy the new dlrun.nds.\n",
+                         unsigned(target->linkVersion), unsigned(remote::LINK_VERSION));
+            return 1;
+        }
+    }
+
+    // The pairing code: typed, or remembered for this DSi.
+    bool typedCode = code != 0;
+    if (!typedCode && target)
+        code = remote::loadPairingCode(target->mac);
+    if (code == 0)
+    {
+        std::fprintf(stderr, "Not paired yet: add --code with the 4-digit code dlrun shows on the DSi.\n");
+        return 1;
+    }
+
+    std::ifstream file(romPath, std::ios::binary);
+    if (!file)
+    {
+        std::fprintf(stderr, "Can't open %s\n", romPath.c_str());
+        return 1;
+    }
+    std::vector<uint8_t> rom((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+
+    auto start = std::chrono::steady_clock::now();
+    int lastPercent = -1;
+    std::string failure = remote::sendRom(address, code, rom, [&](uint32_t sent, uint32_t total) {
+        int percent = int(uint64_t(sent) * 100 / total);
+        if (percent != lastPercent)
+        {
+            std::printf("\r  sending %3d %%  (%u / %u KB)", percent, unsigned(sent / 1024), unsigned(total / 1024));
+            std::fflush(stdout);
+            lastPercent = percent;
+        }
+    });
+    double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    if (lastPercent >= 0)
+        std::printf("\n");
+
+    if (!failure.empty())
+    {
+        std::fprintf(stderr, "Failed: %s\n", failure.c_str());
+        if (failure == "wrong pairing code")
+            std::fprintf(stderr, "Give the code the DSi shows with --code.\n");
+        return 1;
+    }
+    if (typedCode && target)
+        remote::savePairingCode(target->mac, code);
+    std::printf("Saved on the DSi as sd:/duality/run.nds (%u KB in %.1f s, %.0f KB/s, checksum matched).\n",
+                unsigned(rom.size() / 1024), seconds, rom.size() / 1024.0 / seconds);
+    return 0;
+}
