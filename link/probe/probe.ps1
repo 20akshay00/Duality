@@ -1,11 +1,12 @@
 # PC side of the Wi-Fi probe (step R0 of docs/remote-run.html).
 #
 #   .\probe.ps1 192.168.137.36          # the address the DSi shows on its top screen
-#   .\probe.ps1 -Discover               # wait for the DSi's hello broadcast instead
+#   .\probe.ps1 -Discover               # find the DSi instead of typing its address
 #
 # 1. UDP: 20 pings, round-trip times.
 # 2. TCP: sends 1 MB, the DSi counts it and answers; transfer speed.
-# -Discover listens on UDP 21100; Windows Firewall may ask whether PowerShell may do that.
+# -Discover first asks (a broadcast the DSi answers; works without a firewall rule), then also
+# listens for the DSi's own hello (needs an inbound firewall rule; without one it hears nothing).
 
 param(
     [string]$Address,
@@ -19,7 +20,27 @@ $udpPort = 21100
 $tcpPort = 21101
 
 if ($Discover) {
-    Write-Host "Waiting up to 5 s for the DSi's hello on UDP $udpPort..."
+    # 1. Ask: broadcast "ping 0" on the hotspot; the DSi answers "pong 0" to us directly. Windows
+    #    Firewall lets a unicast answer to our own broadcast in for 3 s, so this needs no rule.
+    Write-Host "Asking on the hotspot (broadcast to 192.168.137.255:$udpPort)..."
+    $asker = New-Object System.Net.Sockets.UdpClient
+    $asker.EnableBroadcast = $true
+    $asker.Client.ReceiveTimeout = 2000
+    $question = [System.Text.Encoding]::ASCII.GetBytes("ping 0")
+    [void]$asker.Send($question, $question.Length, "192.168.137.255", $udpPort)
+    try {
+        $from = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, 0)
+        $text = [System.Text.Encoding]::ASCII.GetString($asker.Receive([ref]$from))
+        Write-Host "  Answer: '$text' from $($from.Address)"
+        if (-not $Address) { $Address = $from.Address.ToString() }
+    } catch {
+        Write-Host "  No answer."
+    } finally {
+        $asker.Close()
+    }
+
+    # 2. Listen for the DSi's own hello broadcast (needs an inbound firewall rule).
+    Write-Host "Listening up to 5 s for the DSi's hello on UDP $udpPort..."
     $listener = New-Object System.Net.Sockets.UdpClient($udpPort)
     $listener.Client.ReceiveTimeout = 5000
     try {

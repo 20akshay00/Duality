@@ -159,7 +159,7 @@ start once from TWiLight, and inside every debug build, so the next Play replace
 without touching the DSi.</p>
 <table>
   <tr><th>Message</th><th>Direction</th><th>Content</th></tr>
-  <tr><td>Hello</td><td>DSi → PC (UDP broadcast, every second while idle)</td><td>Name, link version, pairing code</td></tr>
+  <tr><td>Find / Hello</td><td>PC → everyone (UDP broadcast to 192.168.137.255), answered DSi → PC</td><td>The DSi answers with its name, link version and pairing code. The PC asks, rather than listening for the DSi: Windows Firewall lets a direct answer to the PC's own broadcast in for 3 s, so no firewall rule is needed (measured: asking works, listening for the DSi's broadcast doesn't).</td></tr>
   <tr><td>Rom</td><td>PC → DSi (TCP)</td><td>Size, checksum, bytes. Answered by Ok or Error after the checksum test.</td></tr>
   <tr><td>Log</td><td>DSi → PC</td><td>One <code>debug::log</code> line</td></tr>
   <tr><td>Panic</td><td>DSi → PC</td><td>Message, file:line, registers. Shown in Problems.</td></tr>
@@ -181,7 +181,8 @@ share of RAM and some CPU per frame for the radio. Release builds and Export ROM
   <tr><td>TCP into the DSi</td><td>114 KB/s (1 MB in 9 s)</td><td>The probe read the socket once a frame; the receiver will read continuously, which should be faster.</td></tr>
 </table>
 <p>Two facts that shape the design. <b>The address changes</b> at every connection (.36, .140,
-.225 in one evening), so the editor finds the DSi by its Hello broadcast, never by a typed address.
+.225 in one evening), so the editor finds the DSi by broadcasting Find and taking the address of
+the answer, never by a typed address.
 <b>The IP stack runs in a cooperative thread</b> on the ARM9 (libnds cothreads): it runs only while
 the main thread yields. A loop that never yields starves it, and TCP connections time out (the
 first probe did exactly that). The engine's frame wait must yield in debug builds.</p>
