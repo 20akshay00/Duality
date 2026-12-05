@@ -294,6 +294,8 @@ constexpr uint16_t ANTIALIASING = 1 << 4;
 constexpr uint16_t EDGE_MARKING = 1 << 5;
 constexpr uint16_t FOG_ALPHA_ONLY = 1 << 6;
 constexpr uint16_t FOG = 1 << 7;
+constexpr uint16_t LINE_UNDERFLOW = 1 << 12; // read: a line wasn't ready in time; write 1: acknowledge
+constexpr uint16_t RAM_OVERFLOW = 1 << 13;   // read: polygon or vertex RAM ran full; write 1: acknowledge
 constexpr uint16_t REAR_PLANE_BITMAP = 1 << 14;
 constexpr uint16_t DEFAULT = TEXTURES | ALPHA_BLENDING;
 } // namespace gx_control

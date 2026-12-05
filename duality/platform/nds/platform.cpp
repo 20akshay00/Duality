@@ -254,6 +254,11 @@ volatile int nextSegment = 0;
 volatile bool geometrySending = false;
 volatile uint32_t sendStart = 0;        // cpuGetTiming() at the first segment
 volatile uint32_t lastSendTicks = 0;    // the last finished send (platform::geometrySendTicks)
+// platform::threeDLoad's readings: RAM_COUNT when a send ends (the counters reset just after the
+// next VBlank, too soon to read there), RDLINES_COUNT and DISP3DCNT's flags in VBlank.
+volatile uint16_t keptPolygons = 0, keptVertices = 0;
+uint8_t bufferedLines = 46;
+uint16_t loadFlags = 0; // gx_control::LINE_UNDERFLOW | RAM_OVERFLOW seen since threeDLoad
 
 void waitForGeometryDma()
 {
@@ -288,6 +293,8 @@ void geometrySegmentSent()
     if (!geometrySending || startNextSegment())
         return;
     lastSendTicks = cpuGetTiming() - sendStart;
+    keptPolygons = GFX_POLYGON_RAM_USAGE;
+    keptVertices = GFX_VERTEX_RAM_USAGE;
     geometrySending = false;
 }
 
@@ -849,6 +856,18 @@ uint32_t ticks() { return cpuGetTiming(); } // timers 2+3 cascaded, at the bus c
 uint32_t ticksToMicros(uint32_t t) { return uint32_t(uint64_t(t) * 1000000u / BUS_CLOCK); }
 uint32_t geometrySendTicks() { return lastSendTicks; }
 
+ThreeDLoad threeDLoad()
+{
+    ThreeDLoad load;
+    load.polygons = keptPolygons;
+    load.vertices = keptVertices;
+    load.bufferedLines = bufferedLines;
+    load.lineUnderflow = loadFlags & gx_control::LINE_UNDERFLOW;
+    load.ramOverflow = loadFlags & gx_control::RAM_OVERFLOW;
+    loadFlags = 0;
+    return load;
+}
+
 uint32_t vblankCount() { return vblanks; }
 
 int frameTimePercent()
@@ -1033,7 +1052,11 @@ void present(const DisplayState &state)
     }
     if (threeDOn) // the rendering engine's registers, for the picture swapped in at this VBlank
     {
-        GFX_CONTROL = threeD.control;
+        // The last frame's load: the flags are kept until written back as 1s (acknowledged).
+        const uint16_t flags = GFX_CONTROL & (gx_control::LINE_UNDERFLOW | gx_control::RAM_OVERFLOW);
+        loadFlags |= flags;
+        bufferedLines = uint8_t(GFX_RDLINES_COUNT & 63);
+        GFX_CONTROL = threeD.control | flags;
         GFX_CLEAR_COLOR = threeD.clearColor;
         GFX_CLEAR_DEPTH = threeD.clearDepth;
         GFX_CLRIMAGE_OFFSET = threeD.rearPlaneOffset; // the rear plane bitmap's scroll

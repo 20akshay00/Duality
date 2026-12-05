@@ -498,6 +498,20 @@ uint32_t ticks() { return uint32_t(SDL_GetTicksNS()); } // nanoseconds, low 32 b
 uint32_t ticksToMicros(uint32_t t) { return t / 1000u; }
 uint32_t geometrySendTicks() { return 0; } // the PC runs the list at once (display_emulator)
 
+ThreeDLoad threeDLoad()
+{
+    // The last frame's picture as the PC's model of the 3D engines saw it; no timing, so no
+    // buffered lines and never an underflow.
+    const DisplayEmulator &engine = host().engine;
+    const PolygonList &kept = engine.geometry().polygons();
+    ThreeDLoad load;
+    load.polygons = kept.polygonCount;
+    load.vertices = kept.vertexCount;
+    load.busiestLine = engine.rendering().busiestLinePolygons();
+    load.ramOverflow = kept.overflow;
+    return load;
+}
+
 int frameTimePercent()
 {
     // PC time, not DS time: says nothing about performance on the DS.

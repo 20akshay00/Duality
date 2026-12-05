@@ -23,7 +23,8 @@ real thing (or in an emulator). You don't need to know anything about graphics h
    numbers into a palette, and why a tint on the DS uses up memory.
 7. [Layering, transparency and windows](layers.md): four priorities for everything on a screen,
    one blend level per screen, windows, and a different setting on every line.
-8. 3D
+8. [3D](3d.md): one 3D engine whose picture is one more layer, 2048 polygons a frame, a picture
+   drawn a line at a time, and textures in the recipe's slots.
 9. Sound
 10. Time and memory
 11. Input and saves
@@ -42,6 +43,7 @@ backgrounds
 sprites
 colour
 layers
+3d
 numbers
 glossary
 ```

@@ -1,0 +1,10 @@
+// The 3D example's input actions (core/input/input.h).
+{
+  "more": ["Up"],
+  "fewer": ["Down"],
+  "many_more": ["R"],
+  "many_fewer": ["L"],
+  "wider": ["Right"],
+  "narrower": ["Left"],
+  "taller": ["A"]
+}

@@ -1,0 +1,17 @@
+{
+  // The top screen: a ball turning on the 3D layer (BG0), lit from the upper left, with a stack of
+  // quads over the same lines in front of it (source/quad_stack.h) and a Label over both (BG1:
+  // 2D still goes over the 3D picture). The "3D" VRAM recipe leaves this screen no Image layers.
+  "layout": "Single",
+  "screen": "Top",
+  "screenPlan": { "BG0": "3D", "BG1": "Labels", "BG2": "Off", "BG3": "Off" },
+  "nodes": [
+    { "name": "World", "type": "Node3D" },
+    { "name": "Stack", "type": "QuadStack", "parent": "." },
+    { "name": "Camera", "type": "Camera3D", "parent": ".", "props": { "position": [0, 0, 3.2], "current": true } },
+    { "name": "Sun", "type": "DirectionalLight3D", "parent": ".", "props": { "rotation": [-40, -35, 0] } },
+    { "name": "Ball", "type": "Spinner", "parent": ".", "props": { "mesh": "SphereMesh", "position": [0, 0.45, 0] } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "One 3D engine, one layer", "position": [6, 4], "color": "#ffe070" } }
+  ]
+}

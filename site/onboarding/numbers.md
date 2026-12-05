@@ -112,6 +112,9 @@ Sizes: 1 KB = 1024 bytes, 1 MB = 1024 KB.
 | 3D engines | 1, on the main engine | [DS 3D Final 2D Output](https://problemkaputt.de/gbatek.htm#ds3dfinal2doutput) |
 | Polygons and vertices per frame | 2048 and 6144 | [DS 3D Status](https://problemkaputt.de/gbatek.htm#ds3dstatus) |
 | Work per line | limited; a frame with too much on some lines draws them wrong. No polygon count is documented; to be measured on a DSi | [DS 3D Overview](https://problemkaputt.de/gbatek.htm#ds3doverview) |
+| Line cache | 48 lines; drawing starts at line 214, 49 line times before the screen's line 0; RDLINES_COUNT gives the fewest lines held in the last frame (0-46), DISP3DCNT bit 12 a late line | [DS 3D Status](https://problemkaputt.de/gbatek.htm#ds3dstatus), [DS 3D Display Control](https://problemkaputt.de/gbatek.htm#ds3ddisplaycontrol) |
+| Line time | 2130 bus cycles (355 pixels of 6), about 63.5 microseconds | computed from [DS Video Stuff](https://problemkaputt.de/gbatek.htm#dsvideostuff) |
+| Vertex range | within 8 units of the mesh's origin, in steps of 1/4096 (VTX_16) | [DS 3D Polygon Definitions by Vertices](https://problemkaputt.de/gbatek.htm#ds3dpolygondefinitionsbyvertices) |
 | Texture memory | up to 512 KB (banks A-D); texture palettes up to 96 KB (E, F, G) | [DS Memory Control - VRAM](https://problemkaputt.de/gbatek.htm#dsmemorycontrolvram) |
 | Texture formats | 7: 4, 16 and 256 colours, 4x4 compressed, two with transparency levels (A3I5, A5I3), direct colour | [DS 3D Texture Formats](https://problemkaputt.de/gbatek.htm#ds3dtextureformats) |
 | Texture sizes | 8 to 1024 pixels per side, powers of two | [DS 3D Texture Attributes](https://problemkaputt.de/gbatek.htm#ds3dtextureattributes) |

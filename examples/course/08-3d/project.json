@@ -1,0 +1,10 @@
+{
+  "name": "threed",
+  "title": "Duality course: 3D",
+  "subtitle": "Chapter 8",
+  "author": "github.com/20akshay00",
+  "startScene": "stage",
+  "startSceneOther": "report",
+  "vramRecipe": "3D",
+  "screenPlan": { "BG0": "3D", "BG2": "Off", "BG3": "Off" }
+}

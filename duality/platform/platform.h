@@ -182,6 +182,27 @@ uint32_t ticksToMicros(uint32_t ticks);
 // when VBlank starts shows its picture a frame late.
 uint32_t geometrySendTicks();
 
+// What the 3D hardware says about its load, for measuring how much 3D a frame and a line can
+// take (site/onboarding/3d.md). The DS reads its own registers: RAM_COUNT, RDLINES_COUNT and
+// DISP3DCNT's two flags. The PC host fills what its model knows and leaves the timing unknown.
+struct ThreeDLoad
+{
+    int polygons = 0; // polygons the hardware kept from the last list sent, of 2048 (the DS reads
+                      // them when the last DMA ends, with up to 256 words still in the FIFO)
+    int vertices = 0; // vertices kept, of 6144
+    // The fewest lines the 3D engine's 48-line cache held ahead of the screen during the last
+    // frame, 0-46 (RDLINES_COUNT). Near 0, more work on the busiest lines may draw them wrong.
+    // -1 on the PC, which doesn't model the 3D engine's timing.
+    int bufferedLines = -1;
+    int busiestLine = 0; // the most polygons on one line of the last picture (the PC; 0 on the DS)
+    // Since the last call: a line wasn't ready when the screen needed it (DISP3DCNT bit 12; never
+    // on the PC), and polygons were dropped because polygon or vertex RAM was full (bit 13).
+    bool lineUnderflow = false;
+    bool ramOverflow = false;
+};
+// Reading clears the two flags.
+ThreeDLoad threeDLoad();
+
 // The game's name (the Makefile's NAME), from a file the build generates for each
 // game (build/game_name.cpp): engine objects are shared between games, so it can't
 // be a compiler flag. Save folders and the PC host's window title use it.

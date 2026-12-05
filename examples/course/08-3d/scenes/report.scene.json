@@ -1,0 +1,10 @@
+{
+  // The report: the bottom screen, showing what the 3D hardware says about the top screen's load
+  // (source/load_report.h).
+  "layout": "Single",
+  "screen": "Bottom",
+  "screenPlan": { "BG0": "Debug", "BG1": "Off", "BG2": "Off", "BG3": "Off" },
+  "nodes": [
+    { "name": "Report", "type": "LoadReport" }
+  ]
+}
