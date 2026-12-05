@@ -6,32 +6,39 @@ never heard of VRAM banks or OAM.
 
 **One piece per session.** To catch up, a session reads: this file's *Status*, *Decisions* and
 *Catching up*, its own piece, and only the files the piece names. At the end it updates *Status*
-(one line), records new decisions here, and waits for the owner's approval to commit. The 3D plan
+(one line: date, commit, pending checks; file lists belong in the commit), records new decisions here
+(ones only its own piece needs go to docs-site-decisions-done.md), gives memory one line at most, and
+waits for the owner's approval to commit. The 3D plan
 (docs/3d-plan.md) runs alongside: the two don't share files, so their sessions can alternate.
 
 ## Status
 
+One line per piece: when, commit, pending checks. What a piece built: its commit and its pages.
+
 | Piece | State |
 |---|---|
-| S-1 site scaffold | done 2026-12-03 (approved): `site/` (conf.py, requirements.txt, index.md, placeholder sections), `site/make.py` (setup / serve / build / reference), Python 3.14 venv in `site/.venv` |
-| S-2 class reference generator | done 2026-12-03 (approved): `tools/make_reference.py` (+ `--test`, 14 tests); 42 types, 9 function pages, enums; build has no warnings and all 6234 reference links resolve |
+| S-1 site scaffold, S-2 class reference generator | done 2026-12-03, 3e887a3 |
 | S-3 walkthrough pages in the site | not started |
-| S-4 look and theme | done 2026-12-03 (approved): editor colours, logo and favicon in `site/conf.py` (`site/_static/logo.svg`, `lockup-light.svg`, `lockup-dark.svg` from `docs/media/make_banner.py`; `site/_templates/sidebar/brand.html`); IBM Plex web fonts; code colours in `site/_ext/duality_pygments.py`; family badges and node icons in `tools/make_reference.py` (17 tests), reference index as tables; `site/_static/site.css` |
+| S-4 look and theme | done 2026-12-03, 4454a52 + 9f0ed6e |
 | S-5 getting-started guide | not started |
-| R-1 longer type descriptions | done 2026-12-03 (approved): all 42 type blocks, 2.4 -> 10 sentences on average; site builds without warnings. Walkthrough errors found on the way (not fixed here): art.html shows `setFrame(3)` (Sprite2D has a `frame` field) and its section 8 says image layers can't rotate or scale; sound.html section 7 says every effect may be cut short (only `audio::play`'s are; a node's aren't) |
-| O-0 onboarding plan in detail (numbers, sources, widgets) | done 2026-12-03 (awaiting approval): `docs/onboarding-outline.md` (sections, widgets, defaults, settings, examples per chapter), `site/onboarding/numbers.md` (every number with its GBATEK section), `site/onboarding/glossary.md`; draft table below corrected |
-| W-1 widget kit | done 2026-12-03 (awaiting approval): `site/_static/widgets/` (`kit.js`, `kit.css`, `vram-banks.js` for O-3, `kit-demo.js`), `site/widget-kit.md` (orphan page: how to embed and write a widget, both demos); loaded from `conf.py` |
-| O-1 the machine at a glance | done 2026-12-03 (awaiting approval): `site/onboarding/machine.md`; rewritten as an essay after the owner's first read; `site/onboarding/index.md` in the same voice; widgets `ds-schematic.js` (clickable parts), `frame-time.js` (with a small screen drawn line by line), `memory-speed.js`, `fixed-point.js` (their styles in `kit.css`); glossary + clock, cycle, IPC FIFO (DSi mode corrected: duality's DS builds run in DSi mode on a DSi); example `examples/course/01-machine` (builds without warnings) |
-| O-2 two screens, two 2D engines | done 2026-12-03 (approved): `site/onboarding/screens.md` (linked from the course index); widget `two-engines.js` (the engines' layers and sprites wired to the screens; toggles swap the screens and put a sprite on both; styles in `kit.css`); example `examples/course/02-screens` (two Single scenes, 3D on the main engine, a Swap button; DS and PC build without warnings, PC host runs; not yet seen on screen); no new glossary terms |
-| O-3 VRAM | done 2026-12-03 (approved): `site/onboarding/vram.md` (linked from the course index), built on W-1's `vram-banks.js` (its texts freed of "X: phrase" wording); quotes the converter's real error for an Image layer under the "3D" recipe; no new glossary terms; example `examples/course/03-vram` (four top Single scenes, one per built-in recipe, Left/Right; a bottom report from `screen_plan::vram()` in debug text, since "3DAllVram" leaves the sub engine 32 KB and Labels need 48; DS and PC build without warnings; not yet run) |
-| O-4 backgrounds and tile maps | done 2026-12-03 (awaiting approval): `site/onboarding/backgrounds.md` (linked from the course index); widgets `tile-map.js` (a picture cut into tiles, repeats and mirrors merged, speckles, click a cell to light its tile's uses, count against 1023), `bg-scroll.js` (a layer moved, turned and scaled, drawn from the six registers' integers, which it shows), `bg-memory.js` (the screen plan's layout, the same rules as `layoutVram`, with the memory size as a choice; replaces screen-plan.html's copy, which lacked the size); styles in `kit.css`; glossary + display mode, extended layer, register, text layer, tile pool; numbers + rotation registers, map entry; example `examples/course/04-backgrounds` (Tiled map scrolling over a sky on top, a turning dial over a 768-tile painting below, tile counts read from the art; art from its `make_art.py`; DS and PC build without warnings, PC host ran 4 s under SDL's dummy driver without a panic; not yet seen on screen). The outline's "import settings of a background image" has nothing to cover (no background-only settings exist); the pool is 1023 for pictures (tile 0 blank) |
-| O-5 sprites | done 2026-12-03 (approved; **the per-line count is still to be measured on a DSi**, the chapter says "measurement pending" and the README has a table to fill in): `site/onboarding/sprites.md` (linked from the course index); widgets `rotation-settings.js` (a turret firing in 8, 16, 32 directions or any angle; bullets share settings, past 32 the oldest are drawn upright; replaced a 128-entry counter that added nothing to the text), `sprite-memory.js` (from ds-video.html section 3: images copied once per screen, first fit, the 16 KB fragmentation case with the engine's real panic text), `line-budget.js` (a game screen drawn line by line in table order until each line's time runs out, with a per-line graph; spinning enemies make the boss lose strips; GBA figures from GBATEK until measured, `data-budget` takes the DS figure). Owner's rule after the first draft: a widget must show a consequence the text can't (a picture going wrong), not a counter filling; `sprite-sizes.js` and a 128-entry table widget were dropped for that; styles in `kit.css`; glossary + bitmap sprite, double size, fragmentation; numbers: the GBA's line budget added to the per-line row; example `examples/course/05-sprites` (a comb of up to 144 sprites on the same lines, sprite i's 2-pixel bar at x = 2i, width 8-64 and mirrored as controls, the renderer's counts and the GBA's prediction on the bottom; textures procedural; DS and PC build without warnings, PC host ran 4 s under SDL's dummy driver without a panic; not yet seen on screen). Found on the way: duality draws a mirrored sprite (negative scale) through a rotation matrix with double size, never the OAM flip bits, so flips cost a matrix and 4x the line time |
-| O-6 colour and palettes | done 2026-12-04 (approved): `site/onboarding/colour.md` (linked from the course index); widgets `colour-depth.js` (a night sky and a shaded ball as drawn and rounded to 15 bits, as the converter rounds; banding and merged shades), `palette-recolour.js` (from ds-video.html section 4: four enemies from one 16-colour palette, click an entry to recolour, flash / team colours / a belly cycle, and a toggle giving the right two a copy), `palette-slots.js` (a screen's 16 palettes for 16-colour sprites filled by images and tinted copies; past 16 a tinted enemy is drawn untinted and a new image stops the game with the engine's real panic text; two shared team tints need two copies); styles in `kit.css`; glossary + banding, dither, palette cycle, palette slot; example `examples/course/06-palettes` (one creature four ways: drawn, two team tints, a cycling copy; A flashes one red through a tween, Up adds creatures in new tints until they come out untinted; bottom screen counts slots, copies and untinted; art from `make_art.py`; DS and PC build without warnings, PC host ran 4 s under SDL's dummy driver without a panic; not yet seen on screen). The outline's "import settings (colours, bpp)" don't exist: the colour count alone picks 16 or 256 colours, and the chapter says so |
-| O-7 layering, transparency and windows | done 2026-12-04 (approved): `site/onboarding/layers.md` (linked from the course index); widgets `layer-order.js` (a top-down path past two trees: a whole layer has one priority, so the character is drawn over a trunk it stands behind; trunks as y-sorted sprites fix it), `translucency.js` (a ghost, coins and a lake by the DS's rules beside Godot's: coins under a see-through ghost vanish, the lake takes the ghost's level, a dim makes the lake solid and leaves the ghost undimmed), `cave-windows.js` (lanterns as windows in a dimmed cave: the third shaped one stays dark; the sprite window lights any number), `line-effects.js` (from compositor.html section 5: a WaveEffect lake whose boat doesn't ripple, a PerspectiveEffect floor whose flag doesn't move; per-line readout; animates only while on screen); all four driven through every control in a Node smoke test without errors, not yet seen in a browser; style `.dsw-le-stack` in `kit.css`; glossary + alpha blending, backdrop, line effect, mosaic, sprite window; numbers + sprites in blending, registers changed per line; example `examples/course/07-layers` (a garden: ground and trunk on Back, crown on Front, walker, ghost over coins, an Ellipse window on the walker, night by a tween on `fade`, a WaveEffect river, Y adds lanterns until one is left out; counts on the bottom in debug text; DS and PC build without warnings, PC host ran 5 s under SDL's dummy driver without a panic; not yet seen on screen) |
-| O-8 3D | done 2026-12-05 (awaiting approval; **the per-line limit is still to be measured on a DSi**, the chapter says "measurement pending" and the example's README has the table): `site/onboarding/3d.md` (linked from the course index); widgets `polygon-budget.js` (balls on a floor through a model of the polygon and vertex memories: past 2048 / 6144 the balls sent last lose faces and vanish wherever they stand, and flicker as the camera turns; strip sharing as the PC's polygon_list), `line-cache.js` (a band of quads over the same lines drawn through the 48-line cache: a tall band drains it and the lines below come out late, hatched since the symptom is unmeasured; GBATEK's cache and line time, placeholder costs taken from `data-polygon-cycles` / `data-pixel-cycles`), `texture-memory.js` (textures entering and leaving a scene, placed by a copy of texture_memory.cpp's rules per recipe, refused with the engine's real panic text, including the compressed sky under "3D" with 128 KB free and fragmentation), `capture-frames.js` (both screens by capture stepped a frame at a time; not built in duality yet, 3D-15); all four driven in a Node smoke test, not yet seen in a browser; glossary + back face, depth buffer, edge marking, fog, geometry engine, line cache, mesh, rendering engine, texel, texture slot, toon shading; numbers + line cache, line time, vertex range. Engine: `platform::threeDLoad()` (platform.h; DS reads RAM_COUNT when the send ends, RDLINES_COUNT and DISP3DCNT bits 12-13 in VBlank, acknowledging them; PC fills counts, busiest line and overflow; `gx_control::LINE_UNDERFLOW`, `RAM_OVERFLOW`); 745 tests pass. Example `examples/course/08-3d` (a turning ball, a Label over it, a `QuadStack` of raw quads over the same lines: Up/Down 4, R/L 256, Left/Right width, A height; bottom screen reports polygons, vertices, lines ahead, late frames, frames over 2048; DS and PC build without warnings, PC host ran 5 s with 2200 quads under SDL's dummy driver without a panic; not yet seen on screen) |
+| R-1 longer type descriptions | done 2026-12-03, 433a7ee |
+| O-0 onboarding plan in detail | done 2026-12-03, a460267 (docs/onboarding-outline.md, numbers.md, glossary.md) |
+| W-1 widget kit | done 2026-12-03, a7665c6 (site/_static/widgets/, site/widget-kit.md) |
+| O-1 the machine at a glance | done 2026-12-03, 0e7ffdc + 857d375 |
+| O-2 two screens, two 2D engines | done 2026-12-03, 04dbd78 |
+| O-3 VRAM | done 2026-12-03, 90f0f86 |
+| O-4 backgrounds and tile maps | done 2026-12-03, 8c2114a |
+| O-5 sprites | done 2026-12-03, 553f51a; **sprites per line to be measured on a DSi** (chapter says "measurement pending"; table in the example's README) |
+| O-6 colour and palettes | done 2026-12-04, 8faf295 |
+| O-7 layering, transparency and windows | done 2026-12-04, 0e1574c |
+| O-8 3D | done 2026-12-05, 6a63b82; approval waits on **the per-line limit measured on a DSi** (same pattern as O-5) |
 | O-9 .. O-11 chapters | not started |
 | H-1 hosting | later (repo is private; local preview until then) |
 | X-1 the engine in the browser (WebAssembly) | later, optional |
+
+Walkthrough errors found in R-1, not fixed yet: art.html shows `setFrame(3)` (Sprite2D has a `frame`
+field) and its section 8 says image layers can't rotate or scale; sound.html section 7 says every effect
+may be cut short (only `audio::play`'s are; a node's aren't).
 
 ## Catching up
 
@@ -41,7 +48,7 @@ never heard of VRAM banks or OAM.
 4. To preview the site (once S-1 exists): the command S-1 records under *Commands* below.
 5. The audience rules for every page a reader sees are under *Writing rules*. They differ from
    the engine walkthroughs in `docs/`.
-6. End of session: one line in *Status* (date, what was built, where), new decisions here, then
+6. End of session: one line in *Status* (date, commit, pending checks), new decisions here, then
    ask the owner to look and approve before committing.
 
 ## Commands
@@ -87,22 +94,7 @@ Made (2026-12-02):
   the real engine compiled to WebAssembly is a later, optional step (X-1).
 - **Each onboarding chapter has a small example project** the reader can open in the editor.
 
-Made in S-1 / S-2 (2026-12-03):
-- The site's source is `site/` at the repo root; output in `build/site/`.
-- Windows Python (3.14, through the `py` launcher) with a venv in `site/.venv`, not MSYS2's: the
-  site needs nothing from MSYS2 except dldoc's DLLs.
-- The class pages merge docs.json (text) with a game's registry.json (bases, property types,
-  defaults, signal arguments), as the editor's Docs panel does; game types are dropped because
-  only types in the engine-only docs.json get pages. No change to dldoc was needed.
-- Godot's page layout: Inherits / Inherited by, description, tables (Properties: type, name,
-  default; Signals, Methods, Overrides, Code: name, summary), then each member in detail with its
-  signature, setter, range and enum. Enums share one page; `@page` headers are "Functions and
-  values". Index grouped by the folder under `duality/nodes/` (Core, 2D, 3D, GUI, Audio).
-- `` `name` `` in a doc becomes a link when it names a type, an enum, or a member of the page or
-  its bases; examples (indented four spaces) are never linked. Overloads get `-2`, `-3` targets;
-  text links reach the first.
-- Defaults: three decimals at most (fixed point stores most decimals inexactly), angles one
-  (75.0037 shows as 75).
+The scaffold, generator and theme decisions (S-1, S-2, S-4): docs-site-decisions-done.md.
 
 Made in O-0 (2026-12-03):
 - The detailed outline is its own file, `docs/onboarding-outline.md` (a planning document, not a
@@ -140,48 +132,6 @@ Made in W-1 (2026-12-03):
   (`vram-banks.js` copies `vram_recipe.cpp`'s ruleFor, placementOf, recipeProblem, assignVram).
 - The kit's own page, `site/widget-kit.md`, is an orphan (built, not in the menus): it is for
   chapter authors.
-
-Made in S-4 (2026-12-03):
-- Pink (the top screen) marks where you are: Furo's brand colour, the sidebar's current page.
-  Cyan (the bottom screen) marks links. On light pages both are darkened until text in them
-  reaches 4.5:1 (`#be2a6f`, `#087a8c`); dark pages use the editor's own (`#ff74b0`, `#57d4e5`).
-  Surfaces and inks are the editor's (docs/editor-identity.html).
-- IBM Plex Sans and Mono, the editor's type, chosen by the owner from a trial of seven (system,
-  Plex, Plex with Silkscreen titles, Atkinson Hyperlegible, Inter, Space Grotesk, Geist). The web
-  fonts are IBM's own (`third_party/ibm-plex/web/`, from the releases already vendored), copied
-  into the built site with OFL.txt; headings in semibold.
-- Code colours from the palette (`site/_ext/duality_pygments.py`): keywords pink, types cyan,
-  strings green, numbers coral, preprocessor lavender, constants yellow, comments muted; each
-  4.5:1 or more on the code background (light `#f3f1f6`, dark `#1b1a20`).
-- The sidebar's brand is one pixel-art image, logo and wordmark side by side (`make_banner.py
-  --lockup light|dark`: the README banner's glyphs, so the Silkscreen look without a web font),
-  through `site/_templates/sidebar/brand.html`; the logo alone (`--logo`) is the favicon.
-- After the first look (owner, 2026-12-03: sidebar too loose, too bland): editor-tight sidebar
-  rows, top-level entries in ink with only the current page pink (with the focused-tab bar),
-  a pink-and-cyan bar under each title (the two screens), a line above each section, soft
-  link underlines, code with the editor's line.
-- A type's family is the family of the icon the editor shows for it (its own or its nearest
-  base's), from a table in make_reference.py that a test keeps complete against
-  `editor/icons/nodes/`. Family colours mark (a bar on the badge), never colour text.
-- The node icons are copied from `editor/icons/nodes/` into `_static/icons/nodes/` when the
-  build finishes (conf.py), not committed twice.
-- Type pages follow Godot's class pages (owner, 2026-12-03): the editor's icon in the title;
-  family badge and Inherits on one line; the summary, then `## Description` with the details.
-  Each member in the details is a signature line instead of a heading (the link target; code
-  font, types cyan and linked, keywords pink, name bold, `= default` for a property), then a
-  property's setter and getter as bullets (the setter's declaration read from the type's
-  header, since docs.json only names it), the editor's facts (range, values), then the text.
-  A thin line opens every entry (the first under a heading too); each section heading (h2,
-  1.6em: Furo's was nearly a title) has a heavier line and more air, so sections read as parts of the page as in Godot. (A bar
-  behind each signature was tried and judged too distracting.)
-  Sections use Godot's names and kinds: Properties, Signals, Methods (every function a script
-  calls or overrides, registered with DL_METHOD or not; virtual ones say so in their signature;
-  the DL_METHOD ones note that a scene file can connect a signal to them), Structs (structs
-  declared in the type and their fields), then "... descriptions" for each. MyST's attrs_block /
-  attrs_inline carry the classes.
-- Icons are Markdown images naming `editor/icons/nodes/`; Sphinx copies them (no copy step).
-- The reference index shows a table per group (icon, name, first sentence); its toctrees are
-  hidden and only feed the sidebar.
 
 Made in O-8 (2026-12-05, owner):
 - A number to measure is measured by the chapter's own example: the engine exposes what the
