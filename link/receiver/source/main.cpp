@@ -1,4 +1,4 @@
-// dlrun: the receiver (step R1 of docs/remote-run.html). Start it once from TWiLight Menu++.
+// dlrun: the receiver (steps R1-R2 of docs/remote-run.html). Start it once from TWiLight Menu++.
 //
 // Joins the access point saved in the DSi's Wi-Fi settings, answers the PC's Find, and saves a
 // build the PC sends (tools/dlsend, later the editor) as sd:/duality/run.nds. Messages are in
@@ -11,7 +11,9 @@
 // At start, a run.nds.old with no run.nds means step 2 was cut short: it is renamed back.
 // (FAT can't rename over an existing file, so the swap needs the .old step.)
 //
-// Top screen: status. Bottom screen: events, scrolling. START quits.
+// A saved build then starts by itself, through the loader TWiLight left in RAM (resident_loader.h).
+//
+// Top screen: status. Bottom screen: events, scrolling. START quits, SELECT starts run.nds.
 
 #include <nds.h>
 #include <dswifi9.h>
@@ -30,6 +32,7 @@
 
 #include "duality/core/hash.h"
 #include "link/protocol.h"
+#include "resident_loader.h"
 
 namespace {
 
@@ -49,6 +52,7 @@ struct ReceiverState
     char macText[13] = {};
     char lastResult[33] = "none yet";
     u32 buildsReceived = 0;
+    bool startRunNds = false; // set when a build was saved; the main loop then starts it
 };
 
 void logLine(const char *format, ...) __attribute__((format(printf, 1, 2)));
@@ -281,6 +285,7 @@ const char *receiveRom(int client, ReceiverState &state)
     sendText(client, "ok\n");
     state.buildsReceived++;
     logLine("Saved run.nds, CRC %08lX.", static_cast<unsigned long>(crc));
+    state.startRunNds = true;
     return "saved run.nds";
 }
 
@@ -363,12 +368,72 @@ void readOwnerName(ReceiverState &state)
         strcpy(state.ownerName, "DSi");
 }
 
+// The loader's RAM lies under the ARM9's DTCM (0x02FF4000, 16 KB): the ARM9's own writes go to the
+// DTCM, but the ARM7 and DMA write the RAM itself. A watch for R3, where every debug build keeps
+// this loader: logs the first stage after which the RAM differs from the copy kept at start, and
+// again whenever the number of changed words grows. (None seen so far.)
+void noteLoaderDamage(const char *stage)
+{
+    static u32 changedSoFar = 0;
+    remote::LoaderDamageReport damage = remote::compareWithKeptLoader();
+    if (damage.changedWords <= changedSoFar)
+        return;
+    changedSoFar = damage.changedWords;
+    logLine("Loader RAM hit (%s):", stage);
+    logLine(" %lu words, +%lX..+%lX", static_cast<unsigned long>(damage.changedWords),
+            static_cast<unsigned long>(damage.firstChanged),
+            static_cast<unsigned long>(damage.lastChanged));
+}
+
+// What TWiLight left in RAM, on the bottom screen. Reads only.
+void logResidentLoader()
+{
+    remote::ResidentLoaderReport report = remote::inspectResidentLoader();
+    logLine("Loader: %s", report.problem ? report.problem : "ready");
+    if (!report.stubFound)
+        return;
+    // Every line fits the 32 columns, so nothing wraps.
+    logLine(" stub (%s layout):", report.stubLayout);
+    logLine(" %08lX %08lX", static_cast<unsigned long>(report.stubWords[0]),
+            static_cast<unsigned long>(report.stubWords[1]));
+    logLine(" %08lX %08lX", static_cast<unsigned long>(report.stubWords[2]),
+            static_cast<unsigned long>(report.stubWords[3]));
+    logLine(" loader +%lu, %lu bytes", static_cast<unsigned long>(report.loaderOffset),
+            static_cast<unsigned long>(report.loaderSize));
+    if (report.loaderOffset == 0)
+        return;
+    for (int row = 0; row < 9; row += 3)
+        logLine(" %08lX %08lX %08lX", static_cast<unsigned long>(report.header[row]),
+                static_cast<unsigned long>(report.header[row + 1]),
+                static_cast<unsigned long>(report.header[row + 2]));
+    if (report.twilightMismatch)
+    {
+        logLine(" fails: %s", report.twilightMismatch);
+        logLine(" at dldiOffset: %08lX %08lX", static_cast<unsigned long>(report.atDldiOffset[0]),
+                static_cast<unsigned long>(report.atDldiOffset[1]));
+    }
+    if (report.loaderLayout[0] == 0)
+        return;
+    logLine(" header: %s layout", report.loaderLayout);
+    if (report.fileCluster >= 0x0FFFFFF0)
+        logLine(" quit goes to: sd:/BOOT.NDS");
+    else
+        logLine(" quit goes to: cluster %lu", static_cast<unsigned long>(report.fileCluster));
+    u32 runCluster = remote::firstClusterOf(remote::ROM_PATH);
+    if (runCluster == 0)
+        logLine(" run.nds: none yet");
+    else
+        logLine(" run.nds: cluster %lu", static_cast<unsigned long>(runCluster));
+}
+
 } // namespace
 
 int main()
 {
     // A crash shows the registers (pc = the crashing instruction), not only "data abort".
     defaultExceptionHandler();
+    // First of all, before the SD card or Wi-Fi can touch it (see noteLoaderDamage).
+    bool loaderKept = remote::keepResidentLoader();
 
     videoSetMode(MODE_0_2D);
     videoSetModeSub(MODE_0_2D);
@@ -377,20 +442,28 @@ int main()
     consoleInit(&topConsole, 0, BgType_Text4bpp, BgSize_T_256x256, 31, 0, true, true);
     consoleInit(&bottomConsole, 0, BgType_Text4bpp, BgSize_T_256x256, 31, 0, false, true);
     consoleSelect(&topConsole);
+    logLine(loaderKept ? "Loader kept at start." : "No loader kept at start.");
+    noteLoaderDamage("screens");
 
     if (!fatInitDefault())
         stopWith("No SD card (fatInitDefault failed).");
+    noteLoaderDamage("SD init");
     mkdir(remote::DIRECTORY, 0777);
     recoverInterruptedSwap();
+    noteLoaderDamage("SD files");
+    logResidentLoader();
 
     ReceiverState state;
     state.pairingCode = loadOrMakePairingCode();
     readOwnerName(state);
+    noteLoaderDamage("pairing");
 
     logLine("Starting Wi-Fi...");
     if (!Wifi_InitDefault(WIFI_ATTEMPT_DSI_MODE | INIT_ONLY))
         stopWith("Wifi_InitDefault failed.");
+    noteLoaderDamage("Wi-Fi init");
     Wifi_AutoConnect();
+    time_t nextDamageCheck = 0;
 
     Sockets sockets;
     bool socketsOpen = false;
@@ -401,6 +474,10 @@ int main()
     {
         scanKeys();
         if (keysDown() & KEY_START)
+            break;
+        if ((keysDown() & KEY_SELECT) && fileExists(remote::ROM_PATH))
+            state.startRunNds = true;
+        if (state.startRunNds)
             break;
 
         int status = Wifi_AssocStatus();
@@ -434,29 +511,57 @@ int main()
             answerFind(sockets, state);
             serveRom(sockets, state);
         }
+        if (time(nullptr) >= nextDamageCheck)
+        {
+            noteLoaderDamage(status == ASSOCSTATUS_ASSOCIATED ? "connected" : "joining");
+            nextDamageCheck = time(nullptr) + 1;
+        }
 
         // Wifi_GetIP, not Wifi_GetIPInfo: that one writes through all four pointers unchecked,
         // so nullptr arguments write to address 0 (a data abort).
         in_addr ip = {Wifi_GetIP()};
-        printf("\x1b[0;0Hdlrun: duality receiver (R1)\n\n");
+        printf("\x1b[0;0Hdlrun: duality receiver (R2)\n\n");
         printf("Owner     %-22s\n", state.ownerName);
         printf("Wi-Fi     %-22s\n", ASSOCSTATUS_STRINGS[status]);
         printf("Address   %-22s\n", status == ASSOCSTATUS_ASSOCIATED ? inet_ntoa(ip) : "-");
         printf("\nPairing code   %04lu\n", static_cast<unsigned long>(state.pairingCode));
         printf("\nBuilds received  %lu\n", static_cast<unsigned long>(state.buildsReceived));
         printf("Last: %-26s\n", state.lastResult);
-        printf("\x1b[22;0HSTART: quit\n");
+        // At most 32 characters and no newline: on the last rows either one scrolls the screen.
+        printf("\x1b[22;0HSTART quit, SELECT run.nds");
 
         // Wait for the next frame while letting the Wi-Fi thread run. Not swiWaitForVBlank: it
         // halts the CPU without switching threads, so the IP stack would never run.
         cothread_yield_irq(IRQ_VBLANK);
     }
 
+    if (state.startRunNds)
+    {
+        // Half a second for the Wi-Fi thread to deliver the last "ok" to the PC.
+        logLine("Starting run.nds...");
+        for (int frame = 0; frame < 30; frame++)
+            cothread_yield_irq(IRQ_VBLANK);
+    }
     if (sockets.tcpListen >= 0)
         closesocket(sockets.tcpListen);
     if (sockets.udp >= 0)
         closesocket(sockets.udp);
     Wifi_DisconnectAP();
     Wifi_Deinit();
+    if (state.startRunNds)
+    {
+        remote::LoaderDamageReport damage = remote::compareWithKeptLoader();
+        if (damage.changedWords != 0)
+        {
+            // Shown for three seconds: which part of the loader's RAM was overwritten meanwhile.
+            // The launch writes the kept copy back, so this is for finding the cause.
+            logLine("Loader RAM overwritten: %lu words", static_cast<unsigned long>(damage.changedWords));
+            logLine(" at +%lX .. +%lX", static_cast<unsigned long>(damage.firstChanged),
+                    static_cast<unsigned long>(damage.lastChanged));
+            for (int frame = 0; frame < 180; frame++)
+                swiWaitForVBlank(); // Wi-Fi is off now: nothing needs to run meanwhile
+        }
+        stopWith(remote::startThroughResidentLoader(remote::ROM_PATH)); // returns only on failure
+    }
     return 0;
 }

@@ -45,6 +45,7 @@ its architecture.
 | [Nitro Engine](https://github.com/AntonioND/nitro-engine) by Antonio Niño Díaz | Its three ways of showing 3D on both screens (dual 3D, framebuffer, HBlank DMA) are the model for the dual-screen VRAM bank recipes R5-R7 ([docs/3d.html](docs/3d.html)), recast as data in duality's recipe tables |
 | [StarDust-DS](https://github.com/Yackerw/StarDust-DS) by Yackerw | Its multipass rendering is the idea behind bank recipe R8 (more polygons at 30 fps) |
 | [GBATEK](https://problemkaputt.de/gbatek.htm) by Martin Korth | The hardware reference behind the platform layer and the PC host's model of the DS |
+| [nds-bootloader](https://github.com/devkitPro/nds-bootloader) and [nds-hb-menu](https://github.com/devkitPro/nds-hb-menu) by Michael Chisholm (Chishm), Dave Murphy (WinterMute) and others | The loader's header layout (file cluster, argv, DSi flags) and the bootstub's copy size, so dlrun can point the loader TWiLight Menu++ left in RAM at a received build ([link/receiver/source/resident_loader.h](link/receiver/source/resident_loader.h)). No loader code is included |
 | [melonDS](https://melonds.kuribo64.net) | Reference screenshots that the PC host's 3D renderer is tested against |
 
 ## Assets

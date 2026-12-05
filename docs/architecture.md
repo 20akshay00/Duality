@@ -647,10 +647,12 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       docs/remote-run.html: our own link (dslink is one way), DSi mode WPA2-Personal via dswifi 2.x
       (eduroam is WPA2-Enterprise: use the PC's Mobile Hotspot with the PC on eduroam's 2.4 GHz
       network, which the hotspot then shares), debug
-      builds only, `.part` + rename on the SD card, relaunch through a bootloader copied from
-      TWiLight / nds-hb-menu (licence to check), no NAND writes; steps R0 (Wi-Fi probe) to R5;
+      builds only, `.part` + rename on the SD card, no NAND writes; steps R0 (Wi-Fi probe) to R5;
       R0 done; R1 done (`link/receiver` = dlrun.nds, `link/sender.cpp` + `tools/dlsend`, messages
-      in `link/protocol.h`);
+      in `link/protocol.h`); R2 done (2026-12-05, works on the DSi): a received build starts through the loader TWiLight
+      leaves in RAM (`link/receiver/source/resident_loader.h`: its header is pointed at run.nds,
+      then exit). The usual loader, devkitPro's nds-bootloader, is GPL-2.0+ and duality is MIT, so
+      none is copied in; only its header layout is followed;
     - dragging a scene or texture from an Assets panel (there is no Assets panel yet);
   - *Docs:* the examples' game types other than the platformer's have no `///` docs. Their
     builds print one summary warning.

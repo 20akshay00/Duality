@@ -144,11 +144,26 @@ through a session. The NAND write counter is the one that matters for bricking.<
 </table>
 
 <h2 id="relaunch">Starting the new build</h2>
-<p>libnds can't replace the running program with another <code>.nds</code> file. To start a received
-build, the program copies a small bootloader into a corner of RAM and jumps to it. The bootloader
-reads <code>run.nds</code> from the SD card into RAM and jumps to its start, exactly as TWiLight
-starts a game you pick. It's the same mechanism, so it carries the same (absent) risk. We copy one
-that TWiLight Menu++ and nds-hb-menu already use, and credit it, instead of writing our own.</p>
+<p>libnds can't replace the running program with another <code>.nds</code> file. A small loader
+has to do it: it resets the DS, reads the file from the SD card into RAM and jumps to its start.</p>
+<p>We don't bring our own. When TWiLight Menu++ starts a homebrew program, it leaves its loader at
+the top of main RAM, behind a "bootstub", so the program can quit back to the menu. The loader's
+header names the file to start (by its first FAT cluster) and its arguments. dlrun changes those
+two to <code>run.nds</code> and quits; the loader then starts the build instead of the menu. It
+is TWiLight's own mechanism, run once more, so it carries the same (absent) risk.</p>
+<p>Why not copy a loader in: the usual one (devkitPro's nds-bootloader, which TWiLight's is based
+on) is GPL-2.0+, and duality is MIT. Following its header layout copies no code
+(<code>link/receiver/source/resident_loader.h</code>). TWiLight's stub and loader header each
+have more words than devkitPro's (measured on the owner's DSi, then read in TWiLight's source);
+dlrun knows both layouts, checks the one it finds before changing anything (a branch at word 0,
+flags 0 or 1, the DLDI marker where the header says) and refuses anything else. On the owner's DSi
+the header reads <code>EA00000C 0FFFFFFF 1 0 00003590 0 0 1 1</code>: no file chosen yet
+(<code>0FFFFFFF</code> means BOOT.NDS, i.e. TWiLight), and no DLDI area (offset 0), because
+TWiLight's DSi loader reads the SD card itself. The loader lies under the ARM9's DTCM (BlocksDS
+maps it at 0x02FF4000), so dlrun copies it first thing and changes only the copy.</p>
+<p>Two consequences. dlrun must be started from TWiLight (or the homebrew menu); from Unlaunch
+directly there is no loader in RAM, and dlrun says so. And the change lasts until power-off, so
+quitting <code>run.nds</code> starts <code>run.nds</code> again instead of the menu.</p>
 <p>The power button still works throughout. Power off and on, and the DSi starts Unlaunch and
 TWiLight as always.</p>
 
@@ -176,7 +191,8 @@ in <code>%APPDATA%\duality\paired-dsi.txt</code>, by MAC address.</p>
   <li>Turn on the Mobile Hotspot, start dlrun from TWiLight. It shows its address and pairing code.</li>
   <li>On the PC: <code>tools\dlsend --find</code> lists the DSi; <code>tools\dlsend GAME.nds --code 1234</code>
   sends a build (later sends need no <code>--code</code>).</li>
-  <li>The DSi saves it as <code>sd:/duality/run.nds</code>. R1 stops there; R2 starts it.</li>
+  <li>The DSi saves it as <code>sd:/duality/run.nds</code> and starts it (R2). SELECT in dlrun
+  starts the saved one without a send.</li>
 </ol>
 <p>The swap on the SD card: FAT can't rename over an existing file, so a build takes three moves:
 <code>run.nds.part</code> is complete and checked; <code>run.nds</code> becomes <code>run.nds.old</code>
@@ -210,7 +226,7 @@ first probe did exactly that). The engine's frame wait must yield in debug build
   <tr><th>#</th><th>Question</th><th>Recommendation</th></tr>
   <tr><td>D1</td><td>Our own link or devkitPro's dslink?</td><td class="rec">Our own. dslink sends one way and stops; logs, panics, timings and screenshots need the return path.</td></tr>
   <tr><td>D2</td><td>Which network?</td><td class="rec">Windows Mobile Hotspot with the PC on eduroam's 2.4 GHz band; phone hotspot as the fallback.</td></tr>
-  <tr><td>D3</td><td>Relaunch automatically?</td><td class="rec">Yes (owner agreed), with a bootloader copied from TWiLight / nds-hb-menu, license checked before copying.</td></tr>
+  <tr><td>D3</td><td>Relaunch automatically?</td><td class="rec">Yes (owner agreed). Through the loader TWiLight leaves in RAM, not a copied one: that loader is GPL-2.0+ (decided 2026-12-05).</td></tr>
   <tr><td>D4</td><td>Link in which builds?</td><td class="rec">Debug only; a compile-time switch, so release code has no Wi-Fi at all.</td></tr>
   <tr><td>D5</td><td>Screenshots when the game uses every VRAM bank?</td><td>Open. Options: borrow a bank for one frame (the picture glitches for that frame), or capture a strip at a time.</td></tr>
 </table>
@@ -220,7 +236,7 @@ first probe did exactly that). The engine's frame wait must yield in debug build
   <tr><th>Step</th><th>What</th><th>Done when</th></tr>
   <tr><td>R0</td><td>Wi-Fi probe: a tiny ROM joins the saved network, shows its IP address and answers a ping from the PC. Measures RAM and CPU cost.</td><td>You see the address on the DSi and the PC gets an answer</td></tr>
   <tr><td>R1</td><td><code>dlrun.nds</code> + <code>dlsend</code>: Hello, Rom, save via <code>.part</code> + rename</td><td>A build sent from the PC is on the SD card, checksum matching. <b>Done 2026-12-05</b> on the owner's DSi: the showcase (1.3 MB) in 6.6 s, 202 KB/s, both checksums matching</td></tr>
-  <tr><td>R2</td><td>Relaunch through the copied bootloader</td><td>The sent build starts by itself</td></tr>
+  <tr><td>R2</td><td>Relaunch through the loader TWiLight leaves in RAM</td><td>The sent build starts by itself. <b>Done 2026-12-05</b> on the owner's DSi: SELECT in dlrun started the showcase (the start right after a send uses the same code, not yet seen)</td></tr>
   <tr><td>R3</td><td>Link client in debug builds: Log, Panic, Frames; receives the next Rom</td><td>Second Play replaces the running game; logs in the editor</td></tr>
   <tr><td>R4</td><td>Shot (after D5)</td><td>A DSi screenshot appears on the PC</td></tr>
   <tr><td>R5</td><td>Editor: Play target "DSi (Wi-Fi)", pairing, Output/Problems wiring</td><td>F5 on the DSi from the editor</td></tr>
