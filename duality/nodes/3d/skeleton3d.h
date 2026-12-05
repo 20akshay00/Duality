@@ -41,17 +41,29 @@ public:
     int findBone(const char *name) const;
 
     /// Shows the model as it was exported (no animation).
-    void showRest() { animation_ = nullptr; }
+    void showRest() { animation_ = nullptr; fading_ = false; }
     /// Shows `animation` at `frame` (in its samples; fractions blend two samples). An AnimationPlayer
     /// calls it every frame.
     void showAnimation(const AnimationData &animation, fx12 frame);
+    /// Shows two animations blended: `from` at `fromFrame` (nullptr: the rest pose) with weight
+    /// 1 - `weight`, `to` at `toFrame` with `weight` (0 to 1). An AnimationPlayer calls it while it
+    /// crossfades.
+    void showBlend(const AnimationData *from, fx12 fromFrame, const AnimationData &to, fx12 toFrame, fx12 weight);
 
     // Bone `bone`'s pose now, in the model's stored space (bone_pose.h).
     BonePose bonePose(int bone) const;
+    // Bone `bone`'s place now, in this node's space (metres): what a BoneAttachment3D follows.
+    Transform3D boneTransform(int bone) const;
 
 private:
     mutable const char *resolvedName_ = nullptr; // the `bones` text data_ was found for
     mutable const SkeletonData *data_ = nullptr;
     const AnimationData *animation_ = nullptr;
     fx12 frame_ = 0;
+    // While crossfading: the animation fading out (nullptr: the rest pose), its frame, and the weight
+    // of animation_ (0 to 1).
+    bool fading_ = false;
+    const AnimationData *fadeFrom_ = nullptr;
+    fx12 fadeFromFrame_ = 0;
+    fx12 fadeWeight_ = 0;
 };

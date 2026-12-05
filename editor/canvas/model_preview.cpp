@@ -1,9 +1,11 @@
 #include "editor/canvas/model_preview.h"
 
+#include "editor/canvas/animation_preview.h"
 #include "editor/canvas/canvas_textures.h"
 #include "editor/canvas/preview_platform.h"
 #include "editor/canvas/preview_scene.h"
 #include "editor/canvas/viewport_3d.h"
+#include "duality/nodes/3d/animation_player.h"
 #include "duality/platform/pc/monitor/monitor_style.h"
 
 #include "imgui.h"
@@ -32,6 +34,65 @@ void ModelPreview::endFrame()
     drawn_ = false;
 }
 
+// The model's AnimationPlayer: the first in its scene (nullptr if it has none).
+AnimationPlayer *ModelPreview::player() const
+{
+    if (!scene_ || !scene_->root())
+        return nullptr;
+    for (Node &n : scene_->root()->children())
+        if (AnimationPlayer *p = n.as<AnimationPlayer>())
+            return p;
+    return nullptr;
+}
+
+void ModelPreview::animationChooser(float width)
+{
+    AnimationPlayer *p = player();
+    if (!p)
+        return;
+    const std::vector<const AnimationData *> animations = animationsOf(p->library);
+    if (animations.empty())
+        return;
+    ImGui::SetNextItemWidth(width);
+    if (ImGui::BeginCombo("##animation", animation_.empty() ? "(rest pose)" : animation_.c_str()))
+    {
+        if (ImGui::Selectable("(rest pose)", animation_.empty()))
+        {
+            animation_.clear();
+            if (p->skeleton)
+                p->skeleton->showRest();
+            p->stop();
+        }
+        for (const AnimationData *a : animations)
+        {
+            const std::string name = animationShortName(*a);
+            if (ImGui::Selectable(name.c_str(), name == animation_))
+            {
+                animation_ = name;
+                try
+                {
+                    p->stop();
+                    p->play(name.c_str(), 0);
+                }
+                catch (const EnginePanic &e)
+                {
+                    problems_.push_back(std::string("engine: ") + e.what());
+                    animation_.clear();
+                }
+            }
+        }
+        ImGui::EndCombo();
+    }
+    // Played by the editor's clock; one that doesn't loop starts again from its end.
+    if (!animation_.empty())
+    {
+        if (!p->isPlaying())
+            p->play();
+        p->advance(fx12::fromRaw(int32_t(std::lround(std::min(double(ImGui::GetIO().DeltaTime), 0.25) * 4096))));
+        scene_->update();
+    }
+}
+
 void ModelPreview::draw(const std::string &sceneName, CanvasTextures &textures, float width)
 {
     drawn_ = true;
@@ -42,6 +103,7 @@ void ModelPreview::draw(const std::string &sceneName, CanvasTextures &textures, 
         unload();
         load_(*scene_, sceneName, problems_);
         loaded_ = sceneName;
+        animation_.clear();
         camera_.reset();
         camera_.pitch = -0.4f;
         Viewport3D::frame(camera_, *scene_, nullptr);
@@ -72,6 +134,7 @@ void ModelPreview::draw(const std::string &sceneName, CanvasTextures &textures, 
     }
     draw->AddRect(at, {at.x + float(w), at.y + float(h)}, monitor_style::FAINT);
     ImGui::Dummy({float(w), float(h)});
+    animationChooser(float(w));
     for (const std::string &p : problems_)
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::WARN), "%s", p.c_str());
 }

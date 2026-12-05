@@ -21,7 +21,8 @@ void DeleteNodeCommand::change(SceneFile &file)
                               : std::to_string(paths.size()) + " nodes";
     for (const std::string &p : paths)
         deleteOne(file, scene_paths::find(file, p));
-    selectAfter_ = parentPath == "." ? 0 : scene_paths::find(file, parentPath);
+    std::string inner; // a parent inside an instance: the instance is selected
+    selectAfter_ = parentPath == "." ? 0 : scene_paths::owner(file, parentPath, inner);
 }
 
 void DeleteNodeCommand::deleteOne(SceneFile &file, int node)

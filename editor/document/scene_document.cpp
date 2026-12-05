@@ -192,16 +192,43 @@ int SceneDocument::parentOf(int index) const
     for (int i = 1; i < nodeCount(); i++)
         if (i != index && nodePath(i) == parent)
             return i;
-    return -1;
+    // Inside an instance: that instance.
+    std::string inner;
+    const int owner = scene_paths::owner(file_, parent, inner);
+    return owner != index ? owner : -1;
+}
+
+std::string SceneDocument::innerParentOf(int index) const
+{
+    if (index <= 0)
+        return "";
+    const OrderedJson &n = node(index);
+    const std::string parent = n.contains("parent") && n["parent"].is_string() ? n["parent"].get<std::string>() : ".";
+    if (parent == "." || nodeAtPath(parent) >= 0)
+        return "";
+    std::string inner;
+    scene_paths::owner(file_, parent, inner);
+    return inner;
 }
 
 std::vector<int> SceneDocument::childrenOf(int index) const
 {
     std::vector<int> out;
     for (int i = 1; i < nodeCount(); i++)
-        if (parentOf(i) == index)
+        if (parentOf(i) == index && innerParentOf(i).empty())
             out.push_back(i);
     return out;
+}
+
+std::vector<int> SceneDocument::childrenInside(int instance, const std::string &inner) const
+{
+    return scene_paths::childrenAt(file_, scene_paths::placePath(file_, instance, inner));
+}
+
+std::vector<int> SceneDocument::siblingsOf(int index) const
+{
+    const int parent = parentOf(index);
+    return parent < 0 ? std::vector<int>{} : childrenInside(parent, innerParentOf(index));
 }
 
 std::string SceneDocument::renameProblem(int index, const std::string &name) const
@@ -211,7 +238,7 @@ std::string SceneDocument::renameProblem(int index, const std::string &name) con
     if (name == "." || name == ".." || name.find('/') != std::string::npos)
         return "'.', '..' and '/' are path syntax";
     if (index > 0)
-        for (int sibling : childrenOf(parentOf(index)))
+        for (int sibling : siblingsOf(index))
             if (sibling != index && nodeName(sibling) == name)
                 return "a sibling is already called '" + name + "'";
     return "";

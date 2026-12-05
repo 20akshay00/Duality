@@ -34,6 +34,8 @@ struct InspectorChoices
     std::vector<std::string> textures, fonts, sounds, scenes, tileMaps, meshes, materials;
     std::vector<std::string> layerNames; // the project's collision layers (bit 1 first)
     std::vector<std::string> screenLayers; // the scene's screen plan's Image and Bitmap layers (@screenLayer)
+    std::vector<std::string> animations;   // the selected AnimationPlayer's model's animations (@animation)
+    std::vector<std::string> bones;        // the selected node's parent Skeleton3D's bones (@bone)
     std::vector<std::pair<std::string, std::string>> nodes; // NodePath: (shown name, path from the node)
 };
 

@@ -3,16 +3,24 @@
 // counted without it; -1: last). Paths that name it or anything inside it follow
 // (descendants' "parent", connections); NodeRef values don't yet. A name taken by a
 // new sibling is made unique. Not the root, and not into itself. The node stays selected.
+// `inner` (with `innerNames`) is a place inside the instance `newParent` is, as AddNodeCommand's.
 
 #pragma once
 
 #include "editor/document/tree_edit_command.h"
 
+#include <string>
+#include <vector>
+
 class MoveNodeCommand : public TreeEditCommand
 {
 public:
-    MoveNodeCommand(int node, int newParent, int position = -1)
-        : node_(node), newParent_(newParent), position_(position) {}
+    MoveNodeCommand(int node, int newParent, int position = -1, std::string inner = "",
+                    std::vector<std::string> innerNames = {})
+        : node_(node), newParent_(newParent), position_(position), inner_(std::move(inner)),
+          innerNames_(std::move(innerNames))
+    {
+    }
     std::string label() const override { return "Move " + name_; }
 
 protected:
@@ -20,5 +28,7 @@ protected:
 
 private:
     int node_, newParent_, position_;
+    std::string inner_;
+    std::vector<std::string> innerNames_;
     std::string name_ = "node";
 };

@@ -447,7 +447,11 @@ after <code>queue_free</code>. Data that must survive a scene change (score, set
 scene's nodes in, and the loader sees ordinary nodes. The instance's root takes this node's name and place,
 keeps its scene's type and properties, and this node's <code>props</code> go over them; its other nodes follow under
 it (<code>Coin1/Sprite</code>); its connections come along with their paths moved. Later nodes, NodeRefs and
-connections may name nodes inside an instance by path, and nodes may be added under them. The first node may
+connections may name nodes inside an instance by path, and nodes may be added under them
+(<code>{ "name": "RightHand", "type": "BoneAttachment3D", "parent": "Walker/Skeleton3D" }</code>; a name the
+instance already has there is an error). In the editor that is Godot's <b>Editable children</b>: select a node inside
+the instance and add a node there (Add Node, Instance Scene, or a drop on its row); the tree shows the added node, which
+is this file's own, under the instance's node. The first node may
 be an instance too: the scene then extends that one (Godot's inherited scenes). A scene can't contain itself,
 directly or through others: the converter names the chain.</p>
 <p><b>A script on an instance.</b> An instance may also have a <code>"type"</code>: a type derived from its scene

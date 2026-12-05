@@ -82,6 +82,8 @@ public:
 protected:
     InheritedState propagate(InheritedState fromParent) override;
     InheritedState passedToChildren() const override;
+    // For a node placed by something else (BoneAttachment3D), in its propagate() after this one's.
+    void replaceGlobalTransform(const Transform3D &global) { globalTransform_ = global; }
 
 private:
     Transform3D globalTransform_;

@@ -32,6 +32,7 @@ struct WarningNode
     std::vector<std::string> childTypes;      // its children's types
     bool childrenKnown = true;                // false for an instance: its children are in its scene
     std::vector<std::string> childNames;      // its children's names, in the order of childTypes
+    std::string parentType;                   // its parent's type ("" for a scene's root)
 };
 
 // Is `type` `base` or derived from it?

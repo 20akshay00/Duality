@@ -183,6 +183,11 @@ TEST(instance_errors)
     CHECK(hasError(convert(R"({ "nodes": [ { "name": "r", "type": "Node2D" },
         { "name": "x", "instance": "pickup", "parent": ".", "props": { "valeu": 3 } } ] })"),
                    "x: Pickup has no property 'valeu' (did you mean 'value'?)"));
+    // A node added inside an instance can't take the name of one of the instance's own nodes there.
+    CHECK(hasError(convert(R"({ "nodes": [ { "name": "r", "type": "Node2D" },
+        { "name": "x", "instance": "pickup", "parent": "." },
+        { "name": "shine", "type": "Node2D", "parent": "x/glow" } ] })"),
+                   "two nodes have this path"));
     // Without sources (no game around it), instances aren't available.
     CHECK(hasError(convertScene(R"({ "nodes": [ { "name": "x", "instance": "pickup" } ] })"),
                    "instances aren't available here"));

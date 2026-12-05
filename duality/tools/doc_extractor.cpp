@@ -395,7 +395,7 @@ bool parseHint(const std::string &line, std::map<std::string, std::string> &hint
             return false;
         }
     }
-    else if (tag == "multiline" || tag == "screenLayer")
+    else if (tag == "multiline" || tag == "screenLayer" || tag == "animation" || tag == "bone")
     {
         if (!rest.empty())
         {
@@ -415,7 +415,7 @@ bool parseHint(const std::string &line, std::map<std::string, std::string> &hint
     }
     else
     {
-        problem = "unknown hint @" + tag + " (@range, @flags, @group, @multiline, @screenLayer, @showIf)";
+        problem = "unknown hint @" + tag + " (@range, @flags, @group, @multiline, @screenLayer, @animation, @bone, @showIf)";
         return false;
     }
     hints[tag] = rest;
@@ -724,6 +724,10 @@ std::string docsJson(const DocSet &docs)
                         hints["multiline"] = true;
                     else if (tag == "screenLayer")
                         hints["screenLayer"] = true;
+                    else if (tag == "animation")
+                        hints["animation"] = true;
+                    else if (tag == "bone")
+                        hints["bone"] = true;
                     else if (tag == "showIf")
                     {
                         std::istringstream words(value);

@@ -23,6 +23,8 @@
 
 #include <string>
 
+class AnimationPreview;
+
 class InspectorPanel
 {
 public:
@@ -32,8 +34,11 @@ public:
     bool openScript = false; // set when its "Open script" button is clicked (the app runs the command)
     std::vector<std::string> warnings; // the selected node's configuration warnings, shown under its header
     bool updating = false; // the game's types are being rebuilt (registry_refresh.h): said at the top
+    AnimationPreview *animationPreview = nullptr; // an AnimationPlayer's Play buttons play in the canvas
 
 private:
+    // An AnimationPlayer's model's animations, each with Play / Stop (animation_preview.h).
+    void animationSection(const std::string &playerPath, const std::string &library);
     void row(SceneDocument &doc, const CatalogMember &m, const OrderedJson &own, const OrderedJson &inherited,
              const std::string &instanceOf, const TypeCatalog &catalog, const InspectorChoices &choices, ImFont *bold);
     void commit(SceneDocument &doc, const std::string &property, const OrderedJson &value);

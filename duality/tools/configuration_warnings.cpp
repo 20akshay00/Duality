@@ -52,5 +52,14 @@ std::vector<std::string> configurationWarnings(const WarningNode &n, const IsA &
     if (isA(n.type, "RayCast2D") && p.contains("targetPosition") && p["targetPosition"].is_array() &&
         p["targetPosition"].size() == 2 && p["targetPosition"][0] == 0 && p["targetPosition"][1] == 0)
         out.push_back("Its target is (0, 0): it hits nothing.");
+    if (isA(n.type, "BoneAttachment3D"))
+    {
+        if (!n.parentType.empty() && !isA(n.parentType, "Skeleton3D"))
+            out.push_back("Isn't a child of a Skeleton3D: it follows no bone.");
+        else if (!isSet(p, "boneName"))
+            out.push_back("Has no bone name: it follows no bone.");
+    }
+    if (isA(n.type, "AnimationPlayer") && (!isSet(p, "skeleton") || !isSet(p, "library")))
+        out.push_back("Has no skeleton or no library: it plays nothing.");
     return out;
 }

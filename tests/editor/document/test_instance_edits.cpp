@@ -1,9 +1,14 @@
 // Tests for editing what a scene's instances contain (editor/document/): finding which
 // node of the file a path in the running scene belongs to, the instance roots, what an
-// instance contains (as the tree lists it), and
-// SetPropertiesCommand writing a node's props or an instance's overrides.
+// instance contains (as the tree lists it),
+// SetPropertiesCommand writing a node's props or an instance's overrides, and nodes this
+// file adds inside an instance (Godot's editable children).
 
+#include "editor/document/add_node_command.h"
+#include "editor/document/delete_node_command.h"
 #include "editor/document/instance_insides.h"
+#include "editor/document/move_node_command.h"
+#include "editor/document/rename_node_command.h"
 #include "editor/document/instance_paths.h"
 #include "editor/document/node_values.h"
 #include "editor/document/scene_document.h"
@@ -147,4 +152,47 @@ TEST(instance_insides_list_the_scene_below_its_root_through_nested_instances)
     SceneDocument doc = world();
     CHECK(resolveNodeValues(doc.file(), 1, coin.children[0].path, sources).type == "Sprite2D");
     CHECK(instanceInsides("missing", sources).empty());
+}
+
+TEST(nodes_added_inside_an_instance_hang_from_its_insides)
+{
+    SceneDocument doc = world();
+    const std::vector<InstanceInside> insides = instanceInsides("level1", sources);
+    CHECK(insideChildNames(insides, "objects") == std::vector<std::string>({"coin1"}));
+    CHECK(insideChildNames(insides, "") == std::vector<std::string>({"objects"}));
+    CHECK(findInside(insides, "objects/coin1/sprite") && !findInside(insides, "objects/coin9"));
+
+    // Added under "objects" inside the instance: its parent is a path into it; a name the
+    // instance's own nodes have there is made unique.
+    doc.execute(std::make_unique<AddNodeCommand>(1, OrderedJson{{"name", "coin1"}, {"type", "Node2D"}}, "objects",
+                                                 insideChildNames(insides, "objects")));
+    const int flag = doc.selected;
+    CHECK(doc.nodeName(flag) == "coin2" && doc.node(flag)["parent"] == "level/objects");
+    CHECK(flag == 2); // right after the instance
+    CHECK(doc.parentOf(flag) == 1 && doc.innerParentOf(flag) == "objects");
+    CHECK(doc.childrenOf(1).empty() && doc.childrenInside(1, "objects") == std::vector<int>({flag}));
+    CHECK(doc.siblingsOf(flag) == std::vector<int>({flag}));
+    std::string inner;
+    CHECK(doc.ownerOf("level/objects/coin2", inner) == flag && inner.empty()); // the canvas picks it
+    CHECK(doc.ownerOf("level/objects", inner) == 1 && inner == "objects");
+    CHECK(doc.renameProblem(flag, "x").empty());
+
+    // A child of the added node is an ordinary child.
+    doc.execute(std::make_unique<AddNodeCommand>(flag, OrderedJson{{"name", "Shine"}, {"type", "Node2D"}}));
+    const int shine = doc.selected;
+    CHECK(doc.parentOf(shine) == flag && doc.innerParentOf(shine).empty());
+
+    // Renaming the instance carries them; moving the added node out and back in.
+    doc.execute(std::make_unique<RenameNodeCommand>(1, "stage"));
+    CHECK(doc.node(flag)["parent"] == "stage/objects" && doc.node(shine)["parent"] == "stage/objects/coin2");
+    doc.execute(std::make_unique<MoveNodeCommand>(flag, 0));
+    CHECK(doc.nodePath(doc.selected) == "coin2" && doc.innerParentOf(doc.selected).empty());
+    doc.execute(std::make_unique<MoveNodeCommand>(doc.selected, 1, -1, "objects", insideChildNames(insides, "objects")));
+    CHECK(doc.nodePath(doc.selected) == "stage/objects/coin2" && doc.innerParentOf(doc.selected) == "objects");
+    CHECK(doc.nodeAtPath("stage/objects/coin2/Shine") >= 0);
+
+    // Deleting the instance deletes what was added inside it.
+    doc.execute(std::make_unique<DeleteNodeCommand>(1));
+    CHECK(doc.nodeAtPath("stage/objects/coin2") < 0 && doc.nodeAtPath("stage/objects/coin2/Shine") < 0);
+    CHECK(doc.nodeCount() == 3); // world, hud, hint
 }

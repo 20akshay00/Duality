@@ -106,9 +106,11 @@ std::string SceneTreePanel::draw(SceneDocument *doc, OutputLog &log, AppCommandL
     ImGui::EndChild();
     ImGui::PopStyleColor();
     if (pendingMove_.node > 0)
-        doc->execute(std::make_unique<MoveNodeCommand>(pendingMove_.node, pendingMove_.parent, pendingMove_.position));
+        doc->execute(std::make_unique<MoveNodeCommand>(pendingMove_.node, pendingMove_.parent, pendingMove_.position,
+                                                       pendingMove_.inner, pendingMove_.innerNames));
     if (pendingAdd_.parent >= 0)
-        doc->execute(std::make_unique<AddNodeCommand>(pendingAdd_.parent, pendingAdd_.node));
+        doc->execute(std::make_unique<AddNodeCommand>(pendingAdd_.parent, pendingAdd_.node, pendingAdd_.inner,
+                                                      pendingAdd_.innerNames));
     outlineFocusedPanel();
     ImGui::End();
     return toOpen_;
@@ -184,8 +186,8 @@ bool SceneTreePanel::nodeShows(const SceneDocument &doc, int index)
         for (const InstanceInside &inside : insidesOf(entry["instance"].get<std::string>()))
             if (insideShows(inside))
                 return true;
-    for (int child : doc.childrenOf(index))
-        if (nodeShows(doc, child))
+    for (int i = 1; i < doc.nodeCount(); i++) // its children, and the nodes added inside it
+        if (doc.parentOf(i) == index && nodeShows(doc, i))
             return true;
     return false;
 }
@@ -322,7 +324,12 @@ void SceneTreePanel::drawNode(SceneDocument &doc, int index, int depth, OutputLo
     // An instance shows its insides only with "Editable children" (Godot's way); the root
     // as an instance (an inherited scene) too.
     const bool editable = !instance.empty() && entry.value("editable", false);
-    const std::vector<InstanceInside> *insides = editable ? &insidesOf(instance) : nullptr;
+    // Nodes this file added inside it keep its insides shown (they hang from them).
+    bool addedInside = false;
+    if (!instance.empty())
+        for (int i = index + 1; i < doc.nodeCount() && !addedInside; i++)
+            addedInside = doc.parentOf(i) == index && !doc.innerParentOf(i).empty();
+    const std::vector<InstanceInside> *insides = editable || addedInside ? &insidesOf(instance) : nullptr;
     const std::string path = doc.nodePath(index);
 
     RowLook look;
@@ -464,7 +471,7 @@ void SceneTreePanel::drawNode(SceneDocument &doc, int index, int depth, OutputLo
         if (insides)
             for (const InstanceInside &inside : *insides)
                 if (!filtered() || insideShows(inside))
-                    drawInside(doc, index, inside, depth + 1, commands);
+                    drawInside(doc, index, inside, depth + 1, log, commands);
         for (int child : children)
             if (!filtered() || nodeShows(doc, child))
                 drawNode(doc, child, depth + 1, log, commands);
@@ -472,9 +479,11 @@ void SceneTreePanel::drawNode(SceneDocument &doc, int index, int depth, OutputLo
     ImGui::PopID();
 }
 
-void SceneTreePanel::drawInside(SceneDocument &doc, int owner, const InstanceInside &inside, int depth,
+void SceneTreePanel::drawInside(SceneDocument &doc, int owner, const InstanceInside &inside, int depth, OutputLog &log,
                                 AppCommandList &commands)
 {
+    // The nodes this file added here (Godot's editable children): drawn as its own, under the inside.
+    const std::vector<int> added = inside.instanceOf.empty() ? doc.childrenInside(owner, inside.path) : std::vector<int>{};
     const std::string ownerPath = doc.nodePath(owner);
     const std::string path = ownerPath.empty() ? inside.path : ownerPath + "/" + inside.path;
 
@@ -483,12 +492,14 @@ void SceneTreePanel::drawInside(SceneDocument &doc, int owner, const InstanceIns
     look.type = inside.type;
     look.depth = depth;
     look.inside = true;
-    look.hasChildren = inside.instanceOf.empty() && !inside.children.empty(); // a nested instance is one node
+    look.hasChildren = inside.instanceOf.empty() && (!inside.children.empty() || !added.empty()); // a nested instance is one node
     if (filtered() && look.hasChildren)
     {
         look.hasChildren = false;
         for (const InstanceInside &child : inside.children)
             look.hasChildren |= insideShows(child);
+        for (int a : added)
+            look.hasChildren |= nodeShows(doc, a);
     }
     look.defaultOpen = inside.instanceOf.empty();
     look.forceOpen = revealing_ && above(path, reveal_);
@@ -512,6 +523,8 @@ void SceneTreePanel::drawInside(SceneDocument &doc, int owner, const InstanceIns
             ImGui::EndPopup();
         }
     }
+    if (inside.instanceOf.empty())
+        dropTarget(doc, owner, inside.path);
     const RowEvents ev = rowEnd(look, {});
     if (ev.select || ev.openScript)
         doc.select(owner, inside.path);
@@ -520,25 +533,41 @@ void SceneTreePanel::drawInside(SceneDocument &doc, int owner, const InstanceIns
     if (ev.openScene)
         toOpen_ = inside.instanceOf;
     if (ev.open && look.hasChildren)
+    {
         for (const InstanceInside &child : inside.children)
             if (!filtered() || insideShows(child))
-                drawInside(doc, owner, child, depth + 1, commands);
+                drawInside(doc, owner, child, depth + 1, log, commands);
+        for (int a : added)
+            if (!filtered() || nodeShows(doc, a))
+                drawNode(doc, a, depth + 1, log, commands);
+    }
     ImGui::PopID();
 }
 
-void SceneTreePanel::dropTarget(SceneDocument &doc, int index)
+std::vector<std::string> SceneTreePanel::insideNames(const SceneDocument &doc, int index, const std::string &inner)
+{
+    const OrderedJson &entry = doc.node(index);
+    if (!entry.contains("instance") || !entry["instance"].is_string())
+        return {};
+    return insideChildNames(insidesOf(entry["instance"].get<std::string>()), inner);
+}
+
+void SceneTreePanel::dropTarget(SceneDocument &doc, int index, const std::string &inner)
 {
     if (!ImGui::BeginDragDropTarget())
         return;
     // An asset from the FileSystem panel: a Sprite2D or an instance, as this node's child.
+    std::optional<OrderedJson> asset;
     if (std::optional<std::string> texture = asset_drag::accept(asset_drag::TEXTURE))
-        pendingAdd_ = {index, OrderedJson{{"name", assetNodeName(*texture)},
-                                          {"type", "Sprite2D"},
-                                          {"props", OrderedJson{{"texture", *texture}}}}};
+        asset = OrderedJson{{"name", assetNodeName(*texture)},
+                            {"type", "Sprite2D"},
+                            {"props", OrderedJson{{"texture", *texture}}}};
     else if (std::optional<std::string> scene = asset_drag::accept(asset_drag::SCENE))
-        pendingAdd_ = {index, OrderedJson{{"name", assetNodeName(*scene)}, {"instance", *scene}}};
+        asset = OrderedJson{{"name", assetNodeName(*scene)}, {"instance", *scene}};
     else if (std::optional<std::string> model = asset_drag::accept(asset_drag::MODEL))
-        pendingAdd_ = {index, OrderedJson{{"name", assetNodeName(*model)}, {"instance", *model}}};
+        asset = OrderedJson{{"name", assetNodeName(*model)}, {"instance", *model}};
+    if (asset)
+        pendingAdd_ = {index, *asset, inner, insideNames(doc, index, inner)};
     const ImGuiPayload *payload =
         ImGui::AcceptDragDropPayload("DL_NODE", ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect);
     if (payload && payload->DataSize == sizeof(int))
@@ -548,10 +577,11 @@ void SceneTreePanel::dropTarget(SceneDocument &doc, int index)
         const ImVec2 min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
         const float y = (ImGui::GetMousePos().y - min.y) / std::max(1.0f, max.y - min.y);
         enum class Zone { Before, Inside, After } zone = y < 0.25f ? Zone::Before : y > 0.75f ? Zone::After : Zone::Inside;
-        if (index == 0)
-            zone = Zone::Inside; // nothing goes beside the root
-        const bool intoItself = scene_paths::isInside(doc.nodePath(index), doc.nodePath(dragged));
-        if (dragged != index && !intoItself)
+        if (index == 0 || !inner.empty())
+            zone = Zone::Inside; // nothing goes beside the root, nor beside an instance's own nodes
+        const std::string targetPath = inner.empty() ? doc.nodePath(index) : doc.nodePath(index) + "/" + inner;
+        const bool intoItself = scene_paths::isInside(targetPath, doc.nodePath(dragged));
+        if ((dragged != index || !inner.empty()) && !intoItself)
         {
             ImDrawList *draw = ImGui::GetWindowDrawList();
             if (zone == Zone::Inside)
@@ -564,14 +594,16 @@ void SceneTreePanel::dropTarget(SceneDocument &doc, int index)
             if (payload->IsDelivery())
             {
                 if (zone == Zone::Inside)
-                    pendingMove_ = {dragged, index, -1};
+                    pendingMove_ = {dragged, index, -1, inner, insideNames(doc, index, inner)};
                 else
                 {
                     const int parent = doc.parentOf(index);
-                    std::vector<int> siblings = doc.childrenOf(parent);
+                    const std::string parentInner = doc.innerParentOf(index);
+                    std::vector<int> siblings = doc.siblingsOf(index);
                     siblings.erase(std::remove(siblings.begin(), siblings.end(), dragged), siblings.end());
                     const int at = int(std::find(siblings.begin(), siblings.end(), index) - siblings.begin());
-                    pendingMove_ = {dragged, parent, zone == Zone::Before ? at : at + 1};
+                    pendingMove_ = {dragged, parent, zone == Zone::Before ? at : at + 1, parentInner,
+                                    insideNames(doc, parent, parentInner)};
                 }
             }
         }

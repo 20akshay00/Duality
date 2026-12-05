@@ -56,3 +56,31 @@ std::vector<InstanceInside> instanceInsides(const std::string &sceneName, const 
 {
     return insidesOf(sceneName, "", sources, 0);
 }
+
+std::vector<std::string> insideChildNames(const std::vector<InstanceInside> &insides, const std::string &inner)
+{
+    const std::vector<InstanceInside> *level = &insides;
+    if (!inner.empty())
+    {
+        const InstanceInside *at = findInside(insides, inner);
+        if (!at)
+            return {};
+        level = &at->children;
+    }
+    std::vector<std::string> out;
+    for (const InstanceInside &i : *level)
+        out.push_back(i.name);
+    return out;
+}
+
+const InstanceInside *findInside(const std::vector<InstanceInside> &insides, const std::string &path)
+{
+    for (const InstanceInside &i : insides)
+    {
+        if (i.path == path)
+            return &i;
+        if (path.size() > i.path.size() && path.compare(0, i.path.size(), i.path) == 0 && path[i.path.size()] == '/')
+            return findInside(i.children, path);
+    }
+    return nullptr;
+}

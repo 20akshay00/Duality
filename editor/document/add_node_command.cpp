@@ -4,11 +4,13 @@
 
 void AddNodeCommand::change(SceneFile &file)
 {
+    const std::string parentPath = scene_paths::placePath(file, parent_, inner_);
     // The canonical writer puts the keys in its own order.
     OrderedJson entry = node_;
-    entry["name"] = scene_paths::uniqueChildName(file, parent_, node_.value("name", std::string("Node")));
-    entry["parent"] = parent_ == 0 ? "." : scene_paths::pathOf(file, parent_);
-    const int at = scene_paths::insertionIndex(file, parent_);
+    entry["name"] = scene_paths::uniqueChildNameAt(file, parentPath, node_.value("name", std::string("Node")), -1,
+                                                   innerNames_);
+    entry["parent"] = parentPath.empty() ? "." : parentPath;
+    const int at = scene_paths::insertionIndexAt(file, parentPath);
     SceneFileEntry e;
     e.value = entry;
     file.nodes.insert(file.nodes.begin() + at, e);

@@ -167,7 +167,7 @@ void EditorApp::registerCommands()
         const SceneDocument *doc = editableSelection();
         if (!doc || doc->selected <= 0 || !doc->alsoSelected.empty())
             return -1;
-        const std::vector<int> siblings = doc->childrenOf(doc->parentOf(doc->selected));
+        const std::vector<int> siblings = doc->siblingsOf(doc->selected);
         const auto at = std::find(siblings.begin(), siblings.end(), doc->selected);
         const int place = at == siblings.end() ? -1 : int(at - siblings.begin()) + step;
         return place >= 0 && place < int(siblings.size()) ? place : -1;
@@ -176,14 +176,16 @@ void EditorApp::registerCommands()
                    [this, siblingPlace] {
                        SceneDocument *doc = editableSelection();
                        doc->execute(std::make_unique<MoveNodeCommand>(doc->selected, doc->parentOf(doc->selected),
-                                                                      siblingPlace(-1)));
+                                                                      siblingPlace(-1),
+                                                                      doc->innerParentOf(doc->selected)));
                    },
                    [siblingPlace] { return siblingPlace(-1) >= 0; }});
     commands_.add({"node.moveDown", "Move down", ImGuiMod_Ctrl | ImGuiKey_DownArrow, false,
                    [this, siblingPlace] {
                        SceneDocument *doc = editableSelection();
                        doc->execute(std::make_unique<MoveNodeCommand>(doc->selected, doc->parentOf(doc->selected),
-                                                                      siblingPlace(1)));
+                                                                      siblingPlace(1),
+                                                                      doc->innerParentOf(doc->selected)));
                    },
                    [siblingPlace] { return siblingPlace(1) >= 0; }});
     // Its path as scene files and NodeRef properties name it ("Ship/Hull"; "." for the root).

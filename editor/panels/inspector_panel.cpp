@@ -1,6 +1,8 @@
 #include "editor/document/set_screen_plan_command.h"
 #include "editor/app/editor_tooltip.h"
 #include "editor/panels/inspector_panel.h"
+#include "editor/canvas/animation_preview.h"
+#include "duality/render/animation_data.h"
 
 #include "editor/document/set_scene_settings_command.h"
 #include "editor/document/command_group.h"
@@ -232,6 +234,32 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
             if (!own->names[bg].empty())
                 choices.screenLayers.push_back(own->names[bg]);
     }
+    // A text value as set here, else by the instanced scene, else "".
+    const auto textOf = [](const NodeValues &v, const char *property) {
+        for (const OrderedJson *props : {&v.own, &v.inherited})
+            if (props->is_object() && props->contains(property) && (*props)[property].is_string())
+                return (*props)[property].get<std::string>();
+        return std::string();
+    };
+    // @animation: the player's model's animations; @bone: the parent skeleton's bones.
+    const bool isPlayer = catalog.isA(values.type, "AnimationPlayer");
+    if (isPlayer)
+        for (const AnimationData *a : animationsOf(textOf(values, "library")))
+            choices.animations.push_back(animationShortName(*a));
+    if (catalog.isA(values.type, "BoneAttachment3D"))
+    {
+        // Its parent: inside the same instance, or a node of this file, or (added inside an
+        // instance) the node there.
+        const std::string &inner = doc->selectedInner;
+        const int owner = inner.empty() ? doc->parentOf(doc->selected) : doc->selected;
+        const std::string parentInner = !inner.empty()
+                                            ? (inner.rfind('/') == std::string::npos ? "" : inner.substr(0, inner.rfind('/')))
+                                            : doc->innerParentOf(doc->selected);
+        const NodeValues parent = owner >= 0 ? resolveNodeValues(doc->file(), owner, parentInner, sources) : NodeValues{};
+        if (catalog.isA(parent.type, "Skeleton3D"))
+            choices.bones = boneNamesOf(textOf(parent, "bones"));
+    }
+
     if (doc->selectedInner.empty())
         for (int i = 0; i < doc->nodeCount(); i++)
         {
@@ -365,7 +393,60 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
     }
     if (chain.empty() && others.empty())
         ImGui::TextDisabled("%s", values.type.empty() ? "Its scene can't be read." : "The type isn't known (build the game once).");
+    if (isPlayer)
+        animationSection(path, textOf(values, "library"));
 
     outlineFocusedPanel();
     ImGui::End();
+}
+
+void InspectorPanel::animationSection(const std::string &playerPath, const std::string &library)
+{
+    if (!ImGui::CollapsingHeader("Animations", ImGuiTreeNodeFlags_DefaultOpen))
+        return;
+    const std::vector<const AnimationData *> animations = animationsOf(library);
+    if (animations.empty())
+    {
+        if (library.empty())
+            ImGui::TextDisabled("No library: set the model's name.");
+        else
+            ImGui::TextDisabled("Model '%s' has no animations.", library.c_str());
+        return;
+    }
+    if (!ImGui::BeginTable("animations", 3, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg))
+        return;
+    ImGui::TableSetupColumn("name", ImGuiTableColumnFlags_WidthStretch, 1.4f);
+    ImGui::TableSetupColumn("length", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+    ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("Stop").x * 2.2f);
+    for (const AnimationData *a : animations)
+    {
+        const std::string name = animationShortName(*a);
+        ImGui::PushID(name.c_str());
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(name.c_str());
+        ImGui::TableNextColumn();
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(colour(monitor_style::MUTED), "%.2f s%s", double(a->length()) / a->fps,
+                           a->loop ? ", loops" : "");
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+            editor_tooltip::text("%d samples at %d a second, %d bones: %d bytes of ROM", a->frameCount, a->fps,
+                                 a->boneCount, a->frameCount * a->boneCount * int(sizeof(BonePose)));
+        ImGui::TableNextColumn();
+        const bool playing = animationPreview && animationPreview->playing(playerPath, name);
+        ImGui::BeginDisabled(!animationPreview);
+        if (ImGui::Button(playing ? "Stop" : "Play", {-1, 0}))
+        {
+            if (playing)
+                animationPreview->stop();
+            else
+                animationPreview->play(playerPath, name);
+        }
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered())
+            editor_tooltip::text(playing ? "Back to the scene as it is" : "Plays it in the canvas (not saved)");
+        ImGui::PopID();
+    }
+    ImGui::EndTable();
 }

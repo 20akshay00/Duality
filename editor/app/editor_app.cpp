@@ -1,5 +1,6 @@
 #include "editor/app/editor_checkbox.h"
 #include "editor/app/editor_app.h"
+#include "editor/document/instance_insides.h"
 
 #include "editor/app/editor_icons.h"
 #include "editor/app/editor_logo.h"
@@ -156,6 +157,7 @@ bool EditorApp::init()
             scene.rebuild(name, *text, assets_, names, sources, problems, Engine::Sub);
         });
     assetInspector_.setModelPreview(modelPreview_.get());
+    inspector_.animationPreview = &animationPreview_;
     canvasTextures_ = std::make_unique<CanvasTextures>(renderer_);
 
     std::vector<std::string> messages;
@@ -400,6 +402,7 @@ void EditorApp::syncPreview()
         return;
     }
     previewRevision_ = doc->revision();
+    animationPreview_.sceneRebuilt();
 
     auto sources = [this](const std::string &name) { return sceneText(name); };
     std::vector<std::string> names = project_.sceneNames();
@@ -577,9 +580,11 @@ void EditorApp::drawNodeDialogs()
         else if (!choice->sceneName.empty())
             createScene(choice->sceneName, choice->type);
         else if (doc && doc->nodeCount() > 0)
-            // Under the selection (an instance's insides: under the instance), named after its type.
+            // Under the selection (a node inside an instance: there, Godot's editable children),
+            // named after its type.
             doc->execute(std::make_unique<AddNodeCommand>(
-                std::max(doc->selected, 0), OrderedJson{{"name", choice->type}, {"type", choice->type}}));
+                std::max(doc->selected, 0), OrderedJson{{"name", choice->type}, {"type", choice->type}},
+                doc->selectedInner, insideNamesAt(*doc, std::max(doc->selected, 0), doc->selectedInner)));
     }
     if (std::optional<AttachScriptChoice> choice =
             attachDialog_.draw([this](const AttachScriptChoice &c) { return attachProblem(c); }))
@@ -587,8 +592,18 @@ void EditorApp::drawNodeDialogs()
     const std::string open = doc ? doc->sceneName() : "";
     if (std::optional<std::string> scene = instanceDialog_.draw(project_.sceneNames(), assets_.convertedSceneNames(), open))
         if (doc && doc->nodeCount() > 0)
-            doc->execute(std::make_unique<AddNodeCommand>(std::max(doc->selected, 0),
-                                                          OrderedJson{{"name", assetNodeName(*scene)}, {"instance", *scene}}));
+            doc->execute(std::make_unique<AddNodeCommand>(
+                std::max(doc->selected, 0), OrderedJson{{"name", assetNodeName(*scene)}, {"instance", *scene}},
+                doc->selectedInner, insideNamesAt(*doc, std::max(doc->selected, 0), doc->selectedInner)));
+}
+
+std::vector<std::string> EditorApp::insideNamesAt(const SceneDocument &doc, int node, const std::string &inner)
+{
+    const OrderedJson &entry = doc.node(node);
+    if (!entry.contains("instance") || !entry["instance"].is_string())
+        return {};
+    const SceneTextSource sources = [this](const std::string &name) { return sceneText(name); };
+    return insideChildNames(instanceInsides(entry["instance"].get<std::string>(), sources), inner);
 }
 
 // --- Scripts and the code editor ------------------------------------------------------------------
@@ -1413,7 +1428,10 @@ void EditorApp::drawSceneTabs(ImGuiID centralNode)
                 }
             }
             else
+    if (animationPreview_.takeResetRequest())
+        previewDoc_ = nullptr; // Stop: rebuilt below, as the scene shows it
                 ImGui::TextDisabled("Click to show this scene (the canvas shows one scene at a time).");
+    animationPreview_.step(*preview_, ImGui::GetIO().DeltaTime);
             outlineFocusedPanel();
         }
         ImGui::End();

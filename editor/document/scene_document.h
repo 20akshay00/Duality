@@ -50,8 +50,16 @@ public:
     std::string nodeName(int index) const;
     std::string nodeType(int index) const; // its "type", or "instance: NAME"
     std::string nodePath(int index) const; // from the root: "" for the root, "a/b"
-    int parentOf(int index) const;         // -1 for the root, or if the parent is missing
-    std::vector<int> childrenOf(int index) const;
+    // -1 for the root, or if the parent is missing. A node added inside an instance (its
+    // "parent" a path into it, Godot's editable children): that instance, and innerParentOf
+    // the node there ("walker/Skeleton3D" -> the instance walker, inner "Skeleton3D").
+    int parentOf(int index) const;
+    std::string innerParentOf(int index) const; // "" unless the parent is inside an instance
+    std::vector<int> childrenOf(int index) const; // its own children (not those added inside it)
+    // The nodes added at `inner` inside the instance `instance` ("": its own children).
+    std::vector<int> childrenInside(int instance, const std::string &inner) const;
+    // The node's siblings, itself included: the children at its parent's place, in file order.
+    std::vector<int> siblingsOf(int index) const;
     // Can node `index` be called `name`? Empty if so, else why not.
     std::string renameProblem(int index, const std::string &name) const;
     // The node at a path from the root ("" is the root); -1 if none.

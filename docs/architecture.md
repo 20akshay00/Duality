@@ -549,6 +549,13 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       back. The World view shows a one-screen scene alone (the two scenes are separate worlds).
     - NodeRef values (a World's `walker: "Level/Objects/Walker"`) don't follow a rename or a move
       of the node they name. The converter reports a broken one when the game builds.
+    - Nodes added inside an instance (3D-14 part 2): Paste and the canvas's drops put a node under
+      the instance itself, not under the selected node inside it (Add Node, Instance Scene and the
+      tree's drops do place it there). Only a node of the instance's own scene can take added
+      nodes, not one inside an instance nested in it. If the instanced scene later gets a node of
+      the same name at that place, the converter reports the clash.
+    - Animations play in the canvas only from the Inspector's Play button (one player at a time);
+      `autoplay` doesn't animate the editor's view.
     - The colour picker's popup writes on every change, so dragging through colours makes one undo
       step per distinct DS colour. The inline fields make one step per drag.
     - A scene changed outside the editor reloads in its tab only if the tab has no unsaved changes
@@ -2679,6 +2686,24 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
 1. Nodes describe what to draw; the renderer decides how.
 2. Screen layout is configuration, not constants.
 3. Everything below `nodes/` can be replaced. A 3DS port adds `render/ctr` (sprites as
+- **Built (3D-14 part 2, 2026-12-05): crossfades, attachments, the editor** (3d-plan.md "Made in 3D-14 part 2"; the
+  owner chose all four recommendations, then to build adding nodes inside an instance in this piece). `AnimationPlayer`:
+  `play(name, blendTime)` + `defaultBlendTime` (the old animation keeps advancing, the weight moves linearly; mid-fade,
+  from whichever weighs more), `animationStarted`, public `advance(seconds)`, `currentAnimationLength`;
+  `Skeleton3D::showBlend` / `boneTransform`. `BoneAttachment3D` (`boneName`) is placed in its own `propagate()` (the
+  transform pass after every process(), so never a frame late), global = skeleton x bone exactly
+  (`Node3D::replaceGlobalTransform`), position / rotation overwritten. Configuration warnings get the parent's type
+  (`WarningNode::parentType`): an attachment away from a Skeleton3D, a player without skeleton or library. Inspector
+  hint tags `@animation` and `@bone` (doc_extractor, TypeCatalog, PropertyEditor lists). Editor: an AnimationPlayer's
+  Inspector lists its animations with Play / Stop (`editor/canvas/animation_preview`: the preview tree's player advanced
+  by the editor's clock, ended by any rebuild, Stop rebuilds), the model preview plays a chosen animation, icons
+  Skeleton3D / BoneAttachment3D / AnimationPlayer (3D coral). **Nodes added inside an instance** (Godot's editable
+  children): the converter always accepted a parent path into an instance; the editor now does too.
+  `scene_paths::childrenAt` / `placePath` / `uniqueChildNameAt` / `insertionIndexAt` work on a parent path;
+  `SceneDocument::parentOf` gives the owning instance for such a node and `innerParentOf` the place, `childrenOf`
+  keeps to its own children, `childrenInside`, `siblingsOf`; Add / Move commands take an inner place and the instance's
+  own names there (`insideChildNames`); the tree draws added nodes under the inside rows and takes drops there.
+  examples/cube `animation`: a lantern in Walker's right hand, A crossfades Walk / Idle (`AnimationSwitcher`).
    GPU-drawn rectangles via citro2d) and `platform/ctr`; core, scenes, editor and game code
    are reused.
 

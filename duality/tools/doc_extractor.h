@@ -28,6 +28,8 @@
 //     /// @group Floor         shown under a folding heading
 //     /// @multiline           a text box of several lines
 //     /// @screenLayer         a layer's name in the screen plan: a list of the plan's layers
+//     /// @animation           an animation's name: a list of the AnimationPlayer's model's animations
+//     /// @bone                a bone's name: a list of the parent Skeleton3D's bones
 //     /// @showIf shape Capsule shown only while `shape` is one of the values given
 //
 // What is documented:

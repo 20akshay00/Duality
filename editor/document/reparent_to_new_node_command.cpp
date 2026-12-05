@@ -15,8 +15,8 @@ void ReparentToNewNodeCommand::change(SceneFile &file)
     const std::string firstPath = scene_paths::pathOf(file, nodes[0]);
     const size_t slash = firstPath.rfind('/');
     const std::string parentPath = slash == std::string::npos ? "" : firstPath.substr(0, slash);
-    const int parent = scene_paths::find(file, parentPath);
-    const std::vector<int> siblings = scene_paths::children(file, parent);
+    // (By path: the parent may be a node inside an instance, where this file added the node.)
+    const std::vector<int> siblings = scene_paths::childrenAt(file, parentPath);
     const int place = int(std::find(siblings.begin(), siblings.end(), nodes[0]) - siblings.begin());
 
     // The nodes by path: indices change as the tree does.
@@ -25,12 +25,12 @@ void ReparentToNewNodeCommand::change(SceneFile &file)
         paths.push_back(scene_paths::pathOf(file, n));
 
     OrderedJson entry = node_;
-    const std::string name = scene_paths::uniqueChildName(file, parent, node_.value("name", std::string("Node")));
+    const std::string name = scene_paths::uniqueChildNameAt(file, parentPath, node_.value("name", std::string("Node")));
     entry["name"] = name;
     entry["parent"] = parentPath.empty() ? "." : parentPath;
     SceneFileEntry e;
     e.value = entry;
-    file.nodes.insert(file.nodes.begin() + scene_paths::insertionIndex(file, parent, place), e);
+    file.nodes.insert(file.nodes.begin() + scene_paths::insertionIndexAt(file, parentPath, place), e);
     const std::string newPath = parentPath.empty() ? name : parentPath + "/" + name;
 
     for (const std::string &path : paths)

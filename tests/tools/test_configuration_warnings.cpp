@@ -53,3 +53,16 @@ TEST(configuration_warnings_check_children_and_shapes)
     CHECK(warnings("RayCast2D", R"({ "targetPosition": [0, 0] })").size() == 1);
     CHECK(warnings("RayCast2D", "{}").empty());
 }
+
+TEST(configuration_warnings_check_skeletal_animation_nodes)
+{
+    const auto attachment = [](const char *parent, const char *props) {
+        return configurationWarnings({"BoneAttachment3D", nlohmann::ordered_json::parse(props), {}, true, {}, parent},
+                                     isA);
+    };
+    CHECK(attachment("Node3D", R"({ "boneName": "Hand" })").size() == 1);
+    CHECK(attachment("Skeleton3D", "{}").size() == 1);
+    CHECK(attachment("Skeleton3D", R"({ "boneName": "Hand" })").empty());
+    CHECK(warnings("AnimationPlayer", R"({ "library": "walker" })").size() == 1);
+    CHECK(warnings("AnimationPlayer", R"({ "library": "walker", "skeleton": "../Skeleton3D" })").empty());
+}

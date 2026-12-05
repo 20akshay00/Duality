@@ -8,8 +8,8 @@ void MoveNodeCommand::change(SceneFile &file)
     if (node_ <= 0 || node_ >= count || newParent_ < 0 || newParent_ >= count)
         return;
     const std::string from = scene_paths::pathOf(file, node_);
-    const std::string parentPath = newParent_ == 0 ? "" : scene_paths::pathOf(file, newParent_);
-    if (newParent_ != 0 && scene_paths::isInside(parentPath, from))
+    const std::string parentPath = scene_paths::placePath(file, newParent_, inner_);
+    if (!parentPath.empty() && scene_paths::isInside(parentPath, from))
         return; // into itself
     name_ = scene_paths::nameOf(file, node_);
 
@@ -22,8 +22,7 @@ void MoveNodeCommand::change(SceneFile &file)
         file.nodes.erase(file.nodes.begin() + *it);
 
     // Its name and path under the new parent; what named the old ones follows.
-    const int parent = newParent_ == 0 ? 0 : scene_paths::find(file, parentPath);
-    const std::string name = scene_paths::uniqueChildName(file, parent, name_);
+    const std::string name = scene_paths::uniqueChildNameAt(file, parentPath, name_, -1, innerNames_);
     const std::string to = parentPath.empty() ? name : parentPath + "/" + name;
     taken[0].value["name"] = name;
     taken[0].value["parent"] = parentPath.empty() ? "." : parentPath;
@@ -31,7 +30,7 @@ void MoveNodeCommand::change(SceneFile &file)
         taken[k].value["parent"] = scene_paths::moved(taken[k].value.value("parent", std::string(".")), from, to);
     scene_paths::movePaths(file, from, to);
 
-    const int at = scene_paths::insertionIndex(file, parent, position_);
+    const int at = scene_paths::insertionIndexAt(file, parentPath, position_);
     file.nodes.insert(file.nodes.begin() + at, taken.begin(), taken.end());
     selectAfter_ = at;
 }

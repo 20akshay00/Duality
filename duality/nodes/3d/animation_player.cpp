@@ -10,7 +10,24 @@ DL_TYPE(AnimationPlayer,
         DL_FIELD(library),
         DL_FIELD(autoplay),
         DL_FIELD(speedScale),
+        DL_FIELD(defaultBlendTime),
+        DL_SIGNAL(animationStarted),
         DL_SIGNAL(animationFinished));
+
+namespace {
+
+// `frame` kept within `animation`: round again if it loops, held at its end if not.
+fx12 wrapOrHold(const AnimationData &animation, fx12 frame)
+{
+    const fx12 length = fx12(animation.length());
+    if (!animation.loop)
+        return frame < length ? frame : length;
+    while (frame >= length)
+        frame -= length;
+    return frame;
+}
+
+} // namespace
 
 const AnimationData &AnimationPlayer::find(const char *animation) const
 {
@@ -33,30 +50,61 @@ const AnimationData &AnimationPlayer::find(const char *animation) const
              names[0] ? names : "none");
 }
 
-void AnimationPlayer::play(const char *animation)
+void AnimationPlayer::play(const char *animation, fx12 blendTime)
 {
+    bool started = false;
     if (animation && *animation)
     {
         const AnimationData &a = find(animation);
         if (&a != animation_)
         {
+            const fx12 blend = blendTime < 0 ? defaultBlendTime : blendTime;
+            if (blend > 0)
+            {
+                // Fade from what shows now: the animation (or the rest pose), or, mid-fade, the one
+                // that weighs more.
+                if (!fading_ || fadeDone_ * 2 >= fadeLength_)
+                {
+                    fadeFrom_ = animation_;
+                    fadeFromFrame_ = frame_;
+                }
+                fading_ = true;
+                fadeDone_ = 0;
+                fadeLength_ = blend * a.fps;
+            }
+            else
+                fading_ = false;
             animation_ = &a;
             frame_ = 0;
+            started = true;
         }
     }
     if (!animation_)
         return;
-    if (!playing_ && !animation_->loop && frame_ >= animation_->length())
-        frame_ = 0; // a finished one plays again from the start
+    if (!playing_ && (stopped_ || (!animation_->loop && frame_ >= animation_->length())))
+    {
+        frame_ = 0; // a stopped or finished one plays again from the start
+        started = true;
+    }
     playing_ = true;
-    DL_ASSERT(skeleton, "'%s': no skeleton to play on (set its `skeleton` path)", name());
-    skeleton->showAnimation(*animation_, frame_);
+    stopped_ = false;
+    show();
+    if (started)
+        animationStarted.emit(*this);
 }
 
 void AnimationPlayer::stop()
 {
     playing_ = false;
     frame_ = 0;
+    fading_ = false;
+    stopped_ = true;
+}
+
+void AnimationPlayer::advance(fx12 seconds)
+{
+    if (animation_)
+        advanceFrames(fx12(animation_->fps) * speedScale * seconds);
 }
 
 const char *AnimationPlayer::currentAnimation() const
@@ -72,30 +120,53 @@ fx12 AnimationPlayer::currentAnimationPosition() const
     return animation_ ? frame_ / animation_->fps : fx12(0);
 }
 
+fx12 AnimationPlayer::currentAnimationLength() const
+{
+    return animation_ ? fx12(animation_->length()) / animation_->fps : fx12(0);
+}
+
+void AnimationPlayer::show()
+{
+    DL_ASSERT(skeleton, "'%s': no skeleton to play on (set its `skeleton` path)", name());
+    if (fading_)
+        skeleton->showBlend(fadeFrom_, fadeFromFrame_, *animation_, frame_, fadeDone_ / fadeLength_);
+    else
+        skeleton->showAnimation(*animation_, frame_);
+}
+
+void AnimationPlayer::advanceFrames(fx12 frames)
+{
+    if (fading_)
+    {
+        if (fadeFrom_)
+            fadeFromFrame_ = wrapOrHold(*fadeFrom_, fadeFromFrame_ + frames * fadeFrom_->fps / animation_->fps);
+        fadeDone_ += frames;
+        if (fadeDone_ >= fadeLength_)
+            fading_ = false;
+    }
+    frame_ += frames;
+    if (!animation_->loop && frame_ >= fx12(animation_->length()))
+    {
+        frame_ = animation_->length();
+        const bool wasPlaying = playing_;
+        playing_ = false;
+        show();
+        if (wasPlaying)
+            animationFinished.emit(*this);
+        return;
+    }
+    frame_ = wrapOrHold(*animation_, frame_);
+    show();
+}
+
 void AnimationPlayer::engineProcess()
 {
     if (!autoplayDone_)
     {
         autoplayDone_ = true;
         if (autoplay && *autoplay)
-            play(autoplay);
+            play(autoplay, 0);
     }
-    if (!playing_ || !animation_)
-        return;
-    frame_ += fx12(animation_->fps) * speedScale / 60;
-    const fx12 length = fx12(animation_->length());
-    if (animation_->loop)
-    {
-        while (frame_ >= length)
-            frame_ -= length;
-    }
-    else if (frame_ >= length)
-    {
-        frame_ = length;
-        playing_ = false;
-        skeleton->showAnimation(*animation_, frame_);
-        animationFinished.emit(*this);
-        return;
-    }
-    skeleton->showAnimation(*animation_, frame_);
+    if (playing_ && animation_)
+        advanceFrames(fx12(animation_->fps) * speedScale / 60);
 }

@@ -21,8 +21,8 @@ int DuplicateNodeCommand::duplicateOne(SceneFile &file, int node)
     name_ = scene_paths::nameOf(file, node);
     const std::string from = scene_paths::pathOf(file, node);
     const std::string parentPath = file.nodes[size_t(node)].value.value("parent", std::string("."));
-    const int parent = parentPath == "." ? 0 : scene_paths::find(file, parentPath);
-    const std::string copyName = scene_paths::uniqueChildName(file, parent, name_);
+    // (A node added inside an instance has its parent there: the names are this file's at that place.)
+    const std::string copyName = scene_paths::uniqueChildNameAt(file, parentPath == "." ? "" : parentPath, name_);
     const std::string to = parentPath == "." ? copyName : parentPath + "/" + copyName;
 
     // The branch's entries, moved into the copy's path.

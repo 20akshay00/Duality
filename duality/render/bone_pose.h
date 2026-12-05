@@ -9,8 +9,9 @@
 //
 // A pose is the bone's place in the model's space, not relative to its parent: no walk down the
 // bone hierarchy on the DS. Two poses blend linearly, the rotation too (a normalised straight
-// blend without the normalising, as DSMA: close poses stay close to unit length; the small loss of
-// length shrinks the bone a little between frames far apart).
+// blend without the normalising, as DSMA: close poses stay close to unit length; between poses far
+// apart the bone turns a little short of halfway, and the joint, its position blended in a straight
+// line, cuts inside its arc: docs/3d.html 5m shows how much).
 
 #pragma once
 

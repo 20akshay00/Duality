@@ -13,6 +13,7 @@
 #include "editor/app/command_palette.h"
 #include "editor/app/editor_settings.h"
 #include "editor/app/output_log.h"
+#include "editor/canvas/animation_preview.h"
 #include "editor/canvas/canvas_panel.h"
 #include "editor/canvas/canvas_textures.h"
 #include "editor/canvas/model_preview.h"
@@ -83,6 +84,9 @@ private:
     SceneDocument *editableSelection(); // the active scene, if its selection is one of its own nodes
     void drawNodeDialogs();
     void drawSaveBranchDialog(); // Save branch as scene: the new scene's name
+    // The names the instance `node`'s scene gives the children at `inner` inside it (none if it isn't
+    // an instance): a node added there is named otherwise.
+    std::vector<std::string> insideNamesAt(const SceneDocument &doc, int node, const std::string &inner);
     bool saveBranchOpening_ = false;
     std::string saveBranchName_;
     // Scripts (section 5.4) and the code editor (5.10).
@@ -182,7 +186,8 @@ private:
     CanvasPanel canvas_;
     const SceneDocument *previewDoc_ = nullptr; // what the preview holds
     uint64_t previewRevision_ = 0;
-    std::unique_ptr<PreviewScene> alongside_;   // the scene beside it (a one-screen scene), or empty
+    AnimationPreview animationPreview_;         // an animation the Inspector plays in the preview
+    std::unique_ptr<PreviewScene> alongside_;  // the scene beside it (a one-screen scene), or empty
     std::unique_ptr<ModelPreview> modelPreview_; // a model selected in the FileSystem panel, turning
     CanvasAlongside alongsideChoice_;           // its name, the choices, and alongside_ once loaded
     std::vector<std::string> previewProblems_;

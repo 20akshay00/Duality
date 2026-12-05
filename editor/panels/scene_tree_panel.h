@@ -86,8 +86,14 @@ private:
     bool insideShows(const InstanceInside &inside) const;
 
     void drawNode(SceneDocument &doc, int index, int depth, OutputLog &log, AppCommandList &commands);
-    void drawInside(SceneDocument &doc, int owner, const InstanceInside &inside, int depth, AppCommandList &commands);
-    void dropTarget(SceneDocument &doc, int index);
+    void drawInside(SceneDocument &doc, int owner, const InstanceInside &inside, int depth, OutputLog &log,
+                    AppCommandList &commands);
+    // Drops on a row: node `index`, or (with `inner`) the node at that path inside the instance
+    // `index`, where a dropped node or asset is added (Godot's editable children).
+    void dropTarget(SceneDocument &doc, int index, const std::string &inner = "");
+    // The names the instanced scene gives the children at `inner` inside instance `index` (none if
+    // it isn't one).
+    std::vector<std::string> insideNames(const SceneDocument &doc, int index, const std::string &inner);
     void openMenuItem(const std::string &name);
     bool canOpen(const std::string &name) const;
     void startRename(SceneDocument &doc, int index);
@@ -103,12 +109,16 @@ private:
     struct Move
     {
         int node = -1, parent = -1, position = -1;
+        std::string inner;              // a place inside the instance `parent` ("" its own children)
+        std::vector<std::string> innerNames;
     } pendingMove_;
     // An asset dropped on a row: a node to add under it, once the tree is drawn.
     struct Add
     {
         int parent = -1;
         OrderedJson node;
+        std::string inner;
+        std::vector<std::string> innerNames;
     } pendingAdd_;
 
     // Instances' insides by scene name, read again when the scene changes.

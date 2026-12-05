@@ -26,7 +26,7 @@ new decisions here and in architecture.md, and waits for the owner's approval to
 | 3D-11 model converter | done 2026-12-05 (DS checked by the owner): cgltf + meshoptimizer vendored; duality/tools/model_converter (glTF -> meshes as triangle strips, materials, 3D textures, an instanceable scene, a cost line) + runtime_models (dlscene's scene run, the editor); `Mesh` has surfaces (`MeshSurface`, `MeshEntry` registry), `MeshInstance3D` resolves a material and holds a texture per surface; dlscene `--models-out` / `--model-root`, duality.mk `MODELDIR` + models.cpp (DS, PC); PC host makes model scenes like maps; examples/cube `models` scene with models/props.glb (made by a Blender script) and a replacing material; docs/3d.html 5j |
 | 3D-12 editor 3D viewport | done 2026-12-05 (checked by the owner; owner chose: scaled DS pipeline, Godot navigation, owner-buffer picking, a third canvas mode): `GeometryEngine::setScreenSize` + `RenderingEngine::setSize` (DS size unchanged: melonDS figures identical), `GxScreenPolygon::source` / `ThreeDPixel::source`, `renderer_3d::build` with `ViewPoint` + `CallOwners`; editor/canvas `orbit_camera`, `view_3d_renderer`, `viewport_3d`, canvas mode 3D + Camera toggle; the Screens view now draws 3D (PreviewScene had no list) and picks meshes; docs/3d.html 5k |
 | 3D-13 editor 3D editing | done 2026-12-05 (the owner checked it on screen; owner chose: Godot-like handles per tool, Godot's snap steps, drop on the surface under the cursor, a turning preview in the Inspector): editor/canvas `transform_gizmo_3d` (tested), `OrbitCamera::ray` / `metresPerPixel`, handles + drag + `dropPoint` in `viewport_3d`, 3D toolbar (Local / T, Snap, steps) and drops in `canvas_panel`, `model_preview`; `ProjectFileKind::Model` + icon + `asset_drag::MODEL`, `modelReport`, .glb / .gltf import with buffers and images; docs/3d.html 5l |
-| 3D-14 skeletal animation | part 1 built 2026-12-05, awaiting the owner's check (PC host and DS): render/bone_pose.h, skeleton_data.h, animation_data.h (+ skeletal_animation.cpp), `Mesh::boneCount`; nodes/3d `Skeleton3D`, `AnimationPlayer`; renderer_3d bone matrices into stack slots; converter skins + animations (`animationFps`, `playOnce`), runtime_models registers them; tests (pose maths, converter, a bar bending on the geometry engine); examples/cube `animation` scene, models/walker.glb + walker_blender.py; DSMA in CREDITS "Referenced". Part 2 next |
+| 3D-14 skeletal animation | part 1 done 2026-12-05 (77787e4, checked by the owner): render/bone_pose.h, skeleton_data.h, animation_data.h (+ skeletal_animation.cpp), `Mesh::boneCount`; nodes/3d `Skeleton3D`, `AnimationPlayer`; renderer_3d bone matrices into stack slots; converter skins + animations (`animationFps`, `playOnce`), runtime_models registers them; tests (pose maths, converter, a bar bending on the geometry engine); examples/cube `animation` scene, models/walker.glb + walker_blender.py; DSMA in CREDITS "Referenced". Part 2 built 2026-12-05, awaiting the owner's check (PC host, DS, editor): crossfade (`play(name, blendTime)`, `defaultBlendTime`), `animationStarted`, `advance`; `BoneAttachment3D`; editor Animations list with Play / Stop, `@animation` / `@bone` lists, model preview animations, three icons; nodes added inside an instance in the editor; examples/cube `animation` lantern + A crossfade; docs/3d.html 5m |
 | (all others) | not started |
 
 ## Decisions
@@ -80,6 +80,20 @@ Made in 3D-14 (2026-12-05, the owner chose each):
 - **Animations resampled at 15 fps** by default (import setting `animationFps`), 16-bit values,
   interpolated at run time.
 - **One bone per vertex**: the heaviest weight is kept; one warning per model with a count.
+
+Made in 3D-14 part 2 (2026-12-05, the owner chose all four recommendations):
+- **Crossfade, Godot's way**: `play(name, blendTime)` (and `defaultBlendTime`) blends from the old animation,
+  which keeps advancing, into the new one with a weight moving linearly; two pose blends per bone while fading.
+- **BoneAttachment3D is placed by its skeleton's pose, never a frame late**, whatever the tree order; its
+  position and rotation are overwritten (built as: the tree's transform pass, after every process(), places it
+  from the skeleton's current pose).
+- **Previews by a button**: an AnimationPlayer's Inspector lists its model's animations with Play / Stop,
+  playing in the canvas (not saved, stopped by an edit); `autoplay` a drop-down; the model file's preview plays a
+  chosen animation. `AnimationPlayer::advance(seconds)` is public, as Godot's.
+- **Icons**: Skeleton3D, BoneAttachment3D and AnimationPlayer in the 3D family's coral.
+- **Nodes added inside an instance, built now** (the owner's choice over a hand-written example or a converter
+  option): an attachment's place is under the Skeleton3D of an instanced model. The converter already accepted a parent
+  path into an instance; the editor now adds, moves, draws and names such nodes (Godot's editable children).
 
 Made in 3D-0 (2026-11-29, approved by the owner "for now": recipes are cheap to change later):
 - **A recipe is data; switching recipes is the work.** A fixed recipe is nine bank settings (mode + offset);

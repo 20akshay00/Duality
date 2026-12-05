@@ -224,6 +224,8 @@ TEST(doc_extractor_reads_hints_and_rejects_bad_ones)
     CHECK(parseHint("@range 0 90 5", hints, problem) && hints["range"] == "0 90 5");
     CHECK(parseHint("@flags layers", hints, problem) && parseHint("@group Floor", hints, problem) &&
           parseHint("@multiline", hints, problem) && hints["group"] == "Floor" && hints.count("multiline"));
+    CHECK(parseHint("@animation", hints, problem) && parseHint("@bone", hints, problem) && hints.count("bone"));
+    CHECK(!parseHint("@bone Hand", hints, problem));
     CHECK(!parseHint("@range 9 1", hints, problem) && problem.find("MIN below MAX") != std::string::npos);
     CHECK(!parseHint("@flags colours", hints, problem));
     CHECK(!parseHint("@colour red", hints, problem) && problem.find("unknown hint @colour") != std::string::npos);

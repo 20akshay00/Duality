@@ -92,7 +92,8 @@ TEST(runtime_models_make_the_cube_examples_model)
         RuntimeModels models;
         models.load("examples/cube/models", ModelParts::All, errors, warnings);
         CHECK(errors.empty());
-        CHECK(models.scenes().size() == 1 && models.scenes()[0].first == "props");
+        CHECK(models.scenes().size() == 2); // props and walker (3D-14)
+        CHECK(std::any_of(models.scenes().begin(), models.scenes().end(), [](const auto &s) { return s.first == "props"; }));
         const Mesh *suzanne = Mesh::find("props/Suzanne"), *hut = Mesh::find("props/Hut");
         CHECK(suzanne && suzanne->surfaceCount == 1 && suzanne->surfaces[0].wordCount > 0);
         CHECK(suzanne && suzanne->surfaces[0].materialId == core::hashName("props/Clay"));

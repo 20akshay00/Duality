@@ -82,6 +82,10 @@ std::optional<OrderedJson> PropertyEditor::draw(const CatalogMember &m, const Or
         return pick(value, choices.materials, choices.materials, true);
     if (t == "String" && m.screenLayer && !choices.screenLayers.empty())
         return pick(value, choices.screenLayers, choices.screenLayers, false);
+    if (t == "String" && m.animation && !choices.animations.empty())
+        return pick(value, choices.animations, choices.animations, true);
+    if (t == "String" && m.bone && !choices.bones.empty())
+        return pick(value, choices.bones, choices.bones, false);
     if (t == "String")
         return text(value, m.multiline);
     if (t == "Color")

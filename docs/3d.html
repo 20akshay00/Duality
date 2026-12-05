@@ -129,7 +129,7 @@ with the first cube on the DS, the PC's geometry engine, the 3D nodes, and 2D dr
 <p class="lead">New to 3D? Read section 0 first. Every term with a <span class="term">dotted underline</span> shows its
 meaning on hover and links to the <a href="#glossary">glossary</a> at the end.</p>
 <nav class="toc"><a href="#basics">0. 3D rendering in brief</a><a href="#shape">1. The shape</a><a href="#pipe">2. The pipeline</a><a href="#limits">3. Limits and units</a><a href="#maths">3b. The maths types</a>
-<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#geometry">5d. The geometry engine</a><a href="#rendering">5e. The rendering engine</a><a href="#nodes">5f. The 3D nodes</a><a href="#quads">5g. 2D drawn through 3D</a><a href="#materials">5h. Lights, materials, environment</a><a href="#passes">5i. The special passes</a><a href="#models">5j. Models from Blender</a><a href="#viewport">5k. The editor's 3D view</a><a href="#editing">5l. Editing in 3D</a><a href="#dual">6. Both screens by capture</a>
+<a href="#banks">4. The banks</a><a href="#recipes">5. Recipes</a><a href="#textures">5b. Textures</a><a href="#commands">5c. The command list</a><a href="#geometry">5d. The geometry engine</a><a href="#rendering">5e. The rendering engine</a><a href="#nodes">5f. The 3D nodes</a><a href="#quads">5g. 2D drawn through 3D</a><a href="#materials">5h. Lights, materials, environment</a><a href="#passes">5i. The special passes</a><a href="#models">5j. Models from Blender</a><a href="#viewport">5k. The editor's 3D view</a><a href="#editing">5l. Editing in 3D</a><a href="#animation">5m. Skeletal animation</a><a href="#dual">6. Both screens by capture</a>
 <a href="#layers">7. Who owns what</a><a href="#pc">8. The PC renderer</a><a href="#open">9. For the owner to decide</a><a href="#glossary">Glossary</a></nav>
 
 <h2 id="basics">0. 3D rendering in brief</h2>
@@ -1188,8 +1188,8 @@ photo texture would need 1 MB as Palette256, twice all of texture memory. At 128
 <p>The build prints one line per model when it changes:</p>
 <pre>models/props.glb: 984 polygons, 1646 vertices a draw (the DS: 2048, 6144 a frame); 31.7 KB of commands; textures 1.0 KB + 6 B palettes</pre>
 <p>A single mesh past 2048 polygons or 6144 vertices is an error (Blender's Decimate modifier fixes it). A whole model past
-them is a warning, since the scene may never show all of it at once. Cameras, lights, skins and animations aren't converted
-yet, and the build names them. Skins and animation come in 3D-14.</p>
+them is a warning, since the scene may never show all of it at once. Cameras and lights aren't converted
+yet, and the build names them. Skins and animations: section 5m.</p>
 <p class="small">Tests: <code>tests/tools/test_model_converter.cpp</code> (glTF files made in the test): strips keep every
 triangle and its winding; a square is one strip of 4 vertices; surfaces and materials per glTF material; the scale shift;
 YXZ angles and Z-up; PNG resampling and JPEG refused; errors with reasons; import settings; flat normals cost vertices;
@@ -1353,6 +1353,124 @@ Tests: <code>tests/editor/canvas/test_transform_gizmo_3d.cpp</code> (Euler round
 across a plane, snapped and not; through a turned, scaled parent; rings and their sign; scales; handles seen end on; picking;
 the file's values), <code>test_file_import.cpp</code>, <code>test_project_files.cpp</code>,
 <code>test_asset_report.cpp</code>.</p>
+
+<h2 id="animation">5m. Skeletal animation (3D-14)</h2>
+<p>A model made in Blender with an armature imports with its bones. The walker in the cube example (<code>models/walker.glb</code>,
+made by <code>models/walker_blender.py</code>) is a box figure on nine bones with two actions, Walk and Idle. Its scene is
+Godot's layout: the model's root holds a <code>Skeleton3D</code>, the <span class="term">skinned</span> meshes are the
+skeleton's children, and an <code>AnimationPlayer</code> sits beside it. Place the scene as an instance, name an animation in
+the player's <code>autoplay</code>, and it walks.</p>
+<pre>{ "name": "Walker", "instance": "walker", "parent": ".",
+  "overrides": { "AnimationPlayer": { "autoplay": "Walk" } } }</pre>
+
+<h3>One matrix per bone, and the hardware does the rest</h3>
+<p>The DS has no skinning hardware, but its geometry engine has a <span class="term">matrix stack</span> with 31 slots, and
+a list can restore any slot as the current matrix between vertices. The method is DSMA's (DS Model Animation, by Antonio Niño
+Díaz). We read it and wrote our own, credited in CREDITS.md. The converter stores each vertex in its bone's own space: it
+applies the bone's <span class="term">inverse bind matrix</span>, which undoes where the bone stood when the model was
+skinned. It sorts the vertices into groups by bone, and puts a <code>MTX_RESTORE</code> of that bone's slot before each
+group. Each frame, before a skinned mesh is drawn, the renderer writes one matrix per bone into the stack:
+<code>restore(the mesh's own matrix)</code>, <code>multiply(the bone's pose)</code>, <code>store(slot 31 - bones +
+k)</code>. The mesh's commands then pick up the right matrix group by group. The CPU works out one small matrix per bone,
+and the hardware transforms every vertex. A vertex costs no more than a still model's.</p>
+<p>Two limits come from this. A skeleton has at most 30 bones, because one slot holds the mesh's matrix. And each vertex
+follows one bone. glTF allows four bones per vertex with weights, and the converter keeps the heaviest one. It warns once per
+model with a count, since a shoulder blended between two bones becomes a hard crease. The DS's own games did the same.</p>
+<p>Everything goes into the frame's <code>GeometryList</code>, like every other mesh. DSMA's runtime instead writes the
+geometry registers from the CPU and calls its list itself. In our engine those commands would arrive out of order with the
+list the DS sends by DMA, and the PC host and the editor, which emulate that list, would never see them. Keeping the method
+and writing the commands into the list means the walker walks on the PC host and in the editor too.</p>
+
+<h3>Poses in the model's space, sampled</h3>
+<p>A bone's pose is stored as where it is in the model's space: a position and a <span class="term">quaternion</span>, 16
+bits each (4.12). It is not stored relative to its parent bone. That costs a little ROM, and saves the DS from walking the
+bone hierarchy every frame: each bone's matrix comes straight from its pose. The converter <span class="term">samples</span>
+each Blender action 15 times a second (the import setting <code>animationFps</code>). Whatever Blender's curves are (steps,
+straight lines, smooth curves), the samples are what the DS plays. A frame between two samples blends them: positions in a
+straight line, and quaternions in a straight line too, the shorter way round, without normalising them afterwards (DSMA's
+choice: cheap, and close samples barely differ). A looping animation's last sample blends back into its first. One that
+doesn't loop (the import setting <code>playOnce</code> lists them) ends on its last sample, holds it, and emits
+<code>animationFinished</code>.</p>
+<p>The straight blend has one weak spot. Each pose is in model space, so blending two that are far apart moves a joint
+(the elbow, the forearm's head) along the straight line between its two places instead of round the arc the shoulder would
+swing it on. The limb folds inwards and the hand misses. The unnormalised quaternion adds a little: each bone turns slightly
+less than halfway, though it hardly shrinks. Between two samples of a walk a bone turns perhaps 10 to 20 degrees, and the error
+is a few millimetres. Between the two ends of a crossfade (arm down to arm raised) it is not. The widget shows a two-bone arm
+blended the DS's way (solid) against each joint turned part of the way (dashed).</p>
+
+<h3>Try it: blending two poses in model space</h3>
+<div class="maths-grid">
+<canvas id="boneBlendCanvas" width="420" height="300"></canvas>
+<div>
+<p><label>How far apart the two poses are <input type="range" id="boneBlendApart" min="0" max="180" value="120"> <span id="boneBlendApartValue"></span></label></p>
+<p><label>The blend, from the first to the second <input type="range" id="boneBlendWeight" min="0" max="100" value="50"> <span id="boneBlendWeightValue"></span></label></p>
+<div id="boneBlendInfo" class="detail small"></div>
+</div>
+</div>
+<p>At 20 degrees apart (a sample to the next) the solid arm sits on the dashed one, half a centimetre off. At 120 degrees and
+halfway, the elbow has cut across inside its arc and the hand misses by 15 cm. That is the middle of a crossfade between very
+different poses, gone in a fifth of a second. A game that needs better can fade through a pose in between.</p>
+
+<h3>Crossfades</h3>
+<p><code>play("Run", 0.3)</code> blends from what shows now into Run over 0.3 seconds. <code>defaultBlendTime</code> is used
+when no time is given, and it is 0 by default: a cut. The old animation keeps playing during the blend, so a walk turning into
+a run stays in step (Godot's way). The weight moves in a straight line from the old animation to the new. While fading, each
+bone's pose is two lookups and three blends instead of one lookup and one blend. A <code>play()</code> in the middle of a
+fade fades from whichever of the two weighs more at that moment. Godot keeps a list of every animation still fading out; we
+keep two. <code>animationStarted</code> is emitted when an animation starts from its beginning (<code>play()</code> with a
+new name, after <code>stop()</code>, or after one that doesn't loop finished). It is not emitted when a paused one resumes or
+a looping one goes round.</p>
+<p><code>advance(seconds)</code> moves the animation on by hand, paused or not. The game calls it every frame (1/60 s times
+<code>speedScale</code>), and the editor calls it with its own clock. Time is counted in the animation's samples, as fx12.
+At 15 samples a second a frame is exactly a quarter of a sample, so a looping walk never drifts.</p>
+
+<h3>Something in the hand: BoneAttachment3D</h3>
+<p>A <code>BoneAttachment3D</code> under a <code>Skeleton3D</code> follows one bone, named as in Blender
+(<code>boneName</code>; the Inspector lists the skeleton's bones). Its children (a lantern, a sword, a camera) move with that
+bone. It is placed in the tree's transform pass, which runs after every node's <code>process()</code>. Whatever the
+AnimationPlayer chose this frame is where it goes, whichever of the two comes first in the tree, so it is never a frame
+late. Its global transform is the skeleton's times the bone's pose, with the pose's position scaled back up by the
+skeleton's stored scale. Its own <code>position</code> and <code>rotation</code> are overwritten with the bone's, so a script
+can read them, and its <code>scale</code> isn't used. A bone's place at rest is its head (where it starts), and a child at
+(0, length, 0) sits at its tail, because a bone points along its own y.</p>
+<p>The skeleton lives inside the model's scene, so the attachment is a node added <em>inside an instance</em>. A scene file
+writes that as a parent path that goes into the instance, which the converter has always accepted (it flattens instances
+before it looks parents up):</p>
+<pre>{ "name": "RightHand", "type": "BoneAttachment3D", "parent": "Walker/Skeleton3D",
+  "props": { "boneName": "Arm.R" } },
+{ "name": "Lantern", "type": "MeshInstance3D", "parent": "Walker/Skeleton3D/RightHand",
+  "props": { "position": [0, 0.5, 0], "scale": [0.12, 0.12, 0.12], "mesh": "SphereMesh" } }</pre>
+<p>The editor now does it Godot's way. Select a node inside an instance (turn on <b>Editable children</b> in its menu) and
+use Add Node, Instance Scene, or drop a node or a file on that row. The new node is this file's own: drawn in the tree under
+the instance's node like any other, and saved with that path. A name the instance already uses there gets a number. An
+instance holding added nodes keeps its insides shown in the tree. Renaming, moving or deleting the instance carries them.</p>
+
+<h3>In the editor</h3>
+<p>The editor runs no <code>process()</code>, so nothing animates there by itself. An AnimationPlayer's Inspector lists its
+model's animations: each one's length, whether it loops, and (in the tooltip) its samples and ROM bytes. Each has a Play
+button, which plays that animation in the canvas by the editor's clock. Nothing is saved. Any change to the scene rebuilds the
+preview and stops it, and Stop puts the scene back as it is. <code>autoplay</code> is a drop-down of the same names. A model
+file selected in the FileSystem panel has its animations in a list under its turning preview.</p>
+
+<h3>Costs</h3>
+<p>ROM: samples x bones x 14 bytes per animation (the walker's one-second Walk: 15 x 9 x 14 = 1.9 KB). CPU per frame: for each
+skinned mesh drawn, one pose and one 4x3 matrix per bone (two poses while crossfading). The list: per bone, a restore, a
+4x3 multiply and a store (15 words). Vertices: the same as a still model's, plus one restore and one normal per bone group
+(the DS lights at the NORMAL command, so the normal is sent again after a restore).</p>
+<p class="small">Code: <code>duality/render/bone_pose.h</code> (<code>BonePose</code>, <code>blendPoses</code>),
+<code>skeleton_data.h</code>, <code>animation_data.h</code>, <code>skeletal_animation.cpp</code>;
+<code>duality/nodes/3d/skeleton3d.*</code> (<code>showAnimation</code>, <code>showBlend</code>, <code>boneTransform</code>),
+<code>animation_player.*</code>, <code>bone_attachment3d.*</code>; <code>nodes/tree/renderer_3d.cpp</code>
+(<code>addBoneMatrices</code>); <code>duality/tools/model_converter.cpp</code> (skins, sampling); the editor's
+<code>editor/canvas/animation_preview.*</code>, <code>model_preview.cpp</code>, <code>editor/panels/inspector_panel.cpp</code>
+(the Animations list, <code>@animation</code> / <code>@bone</code> lists); adding inside an instance:
+<code>editor/document/scene_paths.*</code> (<code>childrenAt</code>, <code>placePath</code>), <code>scene_document.*</code>
+(<code>innerParentOf</code>, <code>childrenInside</code>), <code>add_node_command.*</code>, <code>move_node_command.*</code>,
+<code>editor/panels/scene_tree_panel.cpp</code>. Tests: <code>tests/render/test_skeletal_animation.cpp</code>,
+<code>tests/nodes/3d/test_skeleton3d.cpp</code> (crossfade, signals, advance, an attachment in the same frame),
+<code>tests/tools/test_model_converter.cpp</code> (skins, sampling, a bar bending on the geometry engine),
+<code>tests/editor/document/test_instance_edits.cpp</code> (nodes added inside an instance),
+<code>tests/tools/test_instances.cpp</code>.</p>
 
 <h2 id="dual">6. Both screens by capture</h2>
 <p>The 3D engine draws one picture a frame, on the main engine's screen. For 3D on both screens, the console alternates:
@@ -2218,6 +2336,11 @@ const GLOSSARY = [
   ['ambientlight', 'Ambient light', ['ambient light', 'ambientLightColor'], 'Light reaching every surface whatever way it faces (bounced light, sky). In Godot an environment setting; on the DS we add it into each mesh\'s emission.'],
   ['gizmo', 'Gizmo, handle', ['gizmo'], 'An editor\'s on-screen controls for a selected object: arrows, rings and boxes you drag to move, turn and scale it. Not part of the game.'],
   ['ray', 'Ray', ['ray'], 'A half-line from a start point in one direction. The ray through a pixel starts at the eye and goes through that pixel into the scene: everything on it is drawn at that pixel.'],
+  ['skin', 'Skinning, skinned mesh', ['skinned', 'skinning', 'skins', 'skin'], 'A mesh whose vertices follow the bones of a skeleton, so the model bends as the bones move. Here each vertex follows one bone.'],
+  ['bone', 'Skeleton, bone', ['skeleton', 'bones', 'bone'], 'A model\'s bones form a skeleton (Blender: an armature); each bone has a place and a turn, and moving it moves the vertices that follow it.'],
+  ['bindmatrix', 'Bind pose, inverse bind matrix', ['inverse bind matrix', 'bind pose'], 'Where each bone stood when the mesh was attached to the skeleton. Its inverse takes a vertex from the model into the bone\'s own space, so the bone\'s pose can put it back wherever the bone is now.'],
+  ['sample', 'Sample (of an animation)', ['samples'], 'The pose of every bone at one moment: the converter takes 15 a second from Blender\'s curves, and frames between two are blended.'],
+  ['crossfade', 'Crossfade', ['crossfade', 'crossfades', 'crossfading'], 'Blending from one animation into another over a short time instead of cutting, both playing while the weight moves from the old to the new.'],
   // ours
   ['recipe', 'Recipe', ['recipes', 'recipe'], 'Our term: one whole-console assignment of the nine banks (which bank is textures, sprites, BG ...). The screen plan picks one.'],
   ['plan', 'Screen plan', ['screen plan'], 'Our per-screen description of what each BG layer is for and where things go in VRAM (docs/screen-plan.html). 3D-1 adds the recipe to it.'],
@@ -2740,6 +2863,98 @@ document.getElementById('dualRecipes').addEventListener('click', () => reannotat
   });
   $('viewTurn').addEventListener('input', draw);
   for (const r of document.querySelectorAll('input[name=viewMode]')) r.addEventListener('input', draw);
+  draw();
+})();
+
+// ---- 5m: two bone poses blended in model space, the DS's way, against turning the joints ----
+(function boneBlend() {
+  const cv = $('boneBlendCanvas'), ctx = cv.getContext('2d');
+  const css = getComputedStyle(document.documentElement), col = v => css.getPropertyValue(v).trim();
+  // Metres, y up: the shoulder at the origin, two bones of 30 cm. Each bone points along its own +x
+  // here (Blender's point along +y; the maths is the same).
+  const L = 0.3, HALF_WIDTH = 0.035, SCALE = 250, OX = cv.width / 2 - 20, OY = 120;
+  const toCanvas = (x, y) => [OX + x * SCALE, OY - y * SCALE];
+  const rad = d => d * Math.PI / 180;
+  // A pose in model space: the bone's head and its turn as a quaternion about z (s = sin(a/2), c = cos(a/2)).
+  const pose = (x, y, angle) => ({ x, y, s: Math.sin(angle / 2), c: Math.cos(angle / 2) });
+  // Both bones' model-space poses for a shoulder turn a1 and an elbow bend a2 (relative).
+  function arm(a1, a2) {
+    const ex = L * Math.cos(a1), ey = L * Math.sin(a1);
+    return [pose(0, 0, a1), pose(ex, ey, a1 + a2)];
+  }
+  // blendPoses (bone_pose.h): every number in a straight line, the quaternion the short way, not normalised.
+  function blend(a, b, w) {
+    const sign = a.s * b.s + a.c * b.c < 0 ? -1 : 1;
+    const lerp = (p, q) => p + (q - p) * w;
+    return { x: lerp(a.x, b.x), y: lerp(a.y, b.y), s: lerp(a.s, sign * b.s), c: lerp(a.c, sign * b.c) };
+  }
+  // Basis::fromQuaternion for a turn about z, as the DS gets it (an unnormalised one turns short and shrinks).
+  const apply = (p, vx, vy) => {
+    const zz = 2 * p.s * p.s, wz = 2 * p.c * p.s;
+    return [p.x + (1 - zz) * vx - wz * vy, p.y + wz * vx + (1 - zz) * vy];
+  };
+  function boneShape(p, fill, stroke, dash) {
+    const corners = [[0, -HALF_WIDTH], [L, -HALF_WIDTH], [L, HALF_WIDTH], [0, HALF_WIDTH]].map(([x, y]) => toCanvas(...apply(p, x, y)));
+    ctx.beginPath(); corners.forEach((c, i) => i ? ctx.lineTo(...c) : ctx.moveTo(...c)); ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function dot(x, y, colour, r) {
+    ctx.fillStyle = colour; ctx.beginPath(); ctx.arc(...toCanvas(x, y), r, 0, 2 * Math.PI); ctx.fill();
+  }
+  function path(points, colour, dash) {
+    ctx.strokeStyle = colour; ctx.lineWidth = 1.5; ctx.setLineDash(dash || []);
+    ctx.beginPath(); points.forEach((p, i) => i ? ctx.lineTo(...toCanvas(...p)) : ctx.moveTo(...toCanvas(...p))); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  function draw() {
+    const apart = +$('boneBlendApart').value, w = +$('boneBlendWeight').value / 100;
+    $('boneBlendApartValue').textContent = apart + '°';
+    $('boneBlendWeightValue').textContent = Math.round(w * 100) + ' %';
+    // The first pose: the arm hanging, the elbow a little bent; the second: swung forward by `apart`.
+    const a1 = rad(-90), bend = rad(20), b1 = a1 + rad(apart);
+    const A = arm(a1, bend), B = arm(b1, bend);
+    const ds = [blend(A[0], B[0], w), blend(A[1], B[1], w)];
+    const t1 = a1 + (b1 - a1) * w, truth = arm(t1, bend); // each joint turned part way (unit quaternions)
+    const ink = col('--ink'), muted = col('--muted'), faint = col('--line'), accent = col('--accent'), warn = col('--warn');
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    // The hand's path as the blend goes from 0 to 1: an arc when the joints turn, the DS's straighter one.
+    const hand = (P) => apply(P[1], L, 0);
+    const arc = [], chord = [];
+    for (let k = 0; k <= 40; k++) {
+      const u = k / 40;
+      arc.push(hand(arm(a1 + (b1 - a1) * u, bend)));
+      chord.push(hand([blend(A[0], B[0], u), blend(A[1], B[1], u)]));
+    }
+    path(arc, faint, [4, 4]);
+    path(chord, accent);
+    // The two poses blended from, faintly; the true turn; the DS's blend.
+    for (const P of [A, B]) for (const p of P) boneShape(p, null, faint, [2, 3]);
+    for (const p of truth) boneShape(p, null, muted, [5, 3]);
+    for (const p of ds) boneShape(p, accent + '33', accent);
+    dot(0, 0, ink, 4);
+    dot(...apply(ds[0], L, 0), accent, 3); // where the upper arm's tip is drawn
+    dot(ds[1].x, ds[1].y, accent, 3);      // the forearm's head: its position blended in a straight line
+    const h = hand(ds), ht = hand(truth);
+    dot(...h, accent, 4); dot(...ht, muted, 4);
+    ctx.fillStyle = muted; ctx.font = '12px system-ui, sans-serif';
+    ctx.fillText('shoulder', ...toCanvas(0.02, 0.03));
+    ctx.fillText('dashed: each joint turned; solid: the DS’s blend', 10, cv.height - 10);
+    // How wrong: the elbow cut inside its arc, the forearm's turn and length, the hand's miss.
+    const tip = apply(ds[1], L, 0), len = Math.hypot(tip[0] - ds[1].x, tip[1] - ds[1].y);
+    const elbow = Math.hypot(ds[1].x - truth[1].x, ds[1].y - truth[1].y) * 100;
+    const miss = Math.hypot(h[0] - ht[0], h[1] - ht[1]) * 100;
+    const turned = Math.atan2(tip[1] - ds[1].y, tip[0] - ds[1].x) - rad(-90) - bend, meant = (b1 - a1) * w;
+    $('boneBlendInfo').innerHTML =
+      'The elbow is <b>' + elbow.toFixed(1) + ' cm</b> inside its arc; the forearm has turned ' +
+      (turned * 180 / Math.PI).toFixed(1) + '° of ' + (meant * 180 / Math.PI).toFixed(1) + '°, at ' +
+      (len / L * 100).toFixed(1) + ' % of its length. The hand misses by <b>' + miss.toFixed(1) + ' cm</b> (bones of 30 cm).<br>' +
+      (apart <= 25 ? 'This is a sample to the next in a walk at 15 a second: nothing to see.'
+       : apart <= 70 ? 'A fast swing between two samples, or a short crossfade: a small error.'
+       : '<span style="color:' + warn + '">The middle of a crossfade between very different poses: the arm shrinks for a moment.</span>');
+  }
+  $('boneBlendApart').addEventListener('input', draw);
+  $('boneBlendWeight').addEventListener('input', draw);
   draw();
 })();
 

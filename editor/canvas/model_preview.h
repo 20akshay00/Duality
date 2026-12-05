@@ -7,6 +7,9 @@
 // ProjectAssets like every scene's, and its textures share the 3D texture memory with the open
 // scene's while it is shown. It is unloaded as soon as a frame doesn't draw it (endFrame), and
 // before the assets reload (unload).
+//
+// A model with animations (3D-14) gets a list under the picture: the chosen one plays by the
+// editor's clock.
 
 #pragma once
 
@@ -18,6 +21,7 @@
 #include <string>
 #include <vector>
 
+class AnimationPlayer;
 class CanvasTextures;
 class PreviewScene;
 
@@ -37,7 +41,12 @@ public:
     void unload();
 
 private:
+    AnimationPlayer *player() const;
+    // Under the picture: the model's animations to play (models without any show nothing).
+    void animationChooser(float width);
+
     SceneLoader load_;
+    std::string animation_; // the one playing ("" for the rest pose)
     std::unique_ptr<PreviewScene> scene_;
     std::string loaded_; // the scene in scene_ ("" for none)
     std::vector<std::string> problems_;

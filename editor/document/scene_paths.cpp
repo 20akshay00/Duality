@@ -79,15 +79,27 @@ std::string moved(const std::string &path, const std::string &from, const std::s
 
 std::vector<int> children(const SceneFile &file, int node)
 {
+    return childrenAt(file, node <= 0 ? "" : pathOf(file, node));
+}
+
+std::vector<int> childrenAt(const SceneFile &file, const std::string &parentPath)
+{
     std::vector<int> out;
-    const std::string path = pathOf(file, node);
     for (int i = 1; i < int(file.nodes.size()); i++)
     {
         const std::string parent = text(file.nodes[size_t(i)].value, "parent", ".");
-        if ((node == 0 && parent == ".") || (node > 0 && parent == path))
+        if (parent == (parentPath.empty() ? "." : parentPath))
             out.push_back(i);
     }
     return out;
+}
+
+std::string placePath(const SceneFile &file, int node, const std::string &inner)
+{
+    const std::string path = node <= 0 ? "" : pathOf(file, node);
+    if (inner.empty())
+        return path;
+    return path.empty() ? inner : path + "/" + inner;
 }
 
 std::vector<int> subtree(const SceneFile &file, int node)
@@ -109,8 +121,14 @@ std::vector<int> subtree(const SceneFile &file, int node)
 
 std::string uniqueChildName(const SceneFile &file, int parent, const std::string &base, int except)
 {
-    std::vector<std::string> taken;
-    for (int c : children(file, parent))
+    return uniqueChildNameAt(file, parent <= 0 ? "" : pathOf(file, parent), base, except);
+}
+
+std::string uniqueChildNameAt(const SceneFile &file, const std::string &parentPath, const std::string &base, int except,
+                              const std::vector<std::string> &alsoTaken)
+{
+    std::vector<std::string> taken = alsoTaken;
+    for (int c : childrenAt(file, parentPath))
         if (c != except)
             taken.push_back(nameOf(file, c));
     auto free = [&](const std::string &n) { return std::find(taken.begin(), taken.end(), n) == taken.end(); };
@@ -141,11 +159,21 @@ void movePaths(SceneFile &file, const std::string &from, const std::string &to, 
 
 int insertionIndex(const SceneFile &file, int parent, int position)
 {
-    const std::vector<int> kids = children(file, parent);
+    return insertionIndexAt(file, parent <= 0 ? "" : pathOf(file, parent), position);
+}
+
+int insertionIndexAt(const SceneFile &file, const std::string &parentPath, int position)
+{
+    const std::vector<int> kids = childrenAt(file, parentPath);
     if (position < 0 || position > int(kids.size()))
         position = int(kids.size());
     if (position == 0)
-        return parent + 1; // right after the parent: its first child
+    {
+        // Right after the parent: its first child (inside an instance: after the instance).
+        std::string inner;
+        const int parent = parentPath.empty() ? 0 : owner(file, parentPath, inner);
+        return std::max(parent, 0) + 1;
+    }
     // After the whole subtree of the child before it.
     const std::vector<int> before = subtree(file, kids[size_t(position - 1)]);
     return *std::max_element(before.begin(), before.end()) + 1;
