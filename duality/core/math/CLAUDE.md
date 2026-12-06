@@ -10,7 +10,7 @@ be; compile-time checks live in `duality/core/tests.cpp`, run-time sweeps in `te
 - `linalg/`: vectors and maps. `vector2/3/4`, `basis` (3x3), `quaternion`, `euler_angles` (YXZ, ints),
   `transform` (2D), `transform3d`, `projection` (4x4), `gx_matrix` (the hardware's matrix word order).
 - `geometry/`: shapes and queries built on linalg. `aabb`, `plane`, `frustum`, `convex_polygon`,
-  `point_cast` (the physics primitive), `geometry.h` (integer circle helpers).
+  `point_cast` (the physics primitive), `circle` (the pixels a circle covers, in integers).
 
 An operation that involves a shape lives with the shape: `Transform3D * Plane` in `plane.h`,
 `Transform3D * AABB` in `aabb.h`, `Frustum::fromCamera(projection, transform)` in `frustum.h`.

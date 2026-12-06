@@ -1,8 +1,7 @@
 # Reorganisation plan
 
 Folders split by subsystem, includes pointing one way, a short CLAUDE.md per large folder. Rules:
-CLAUDE.md "Keeping it navigable"; enforcement: `tools/check_layers.py`. One step per session: start a session
-with "continue the reorg" and do the first step not marked done.
+CLAUDE.md "Keeping it navigable"; enforcement: `tools/check_layers.py`. Done: the steps below are the record.
 
 ## Status
 
@@ -18,7 +17,7 @@ with "continue the reorg" and do the first step not marked done.
 | 7 | `editor/document` -> `scene_queries/`, `undo/`, `tree_edits/`, `value_edits/`, `open_scenes/` | a231223 |
 | 8 | `editor/app`, `editor/panels` -> new `widgets/`, `output_log/`; `panels/scene/`, `assets/`, `output/`; editor `ORDERS` | d688889 |
 | 9 | `editor/project` -> `game_folder/`, `node_types/`, `builds/`; `editor/canvas` -> `preview/`, `source_tab/`, `view_2d/`, `view_3d/` | f110da5 |
-| 10 | Wrap-up | |
+| 10 | Wrap-up: `geometry.h` -> `circle.h`; tests for unused API; folder limit fails | (this commit) |
 
 ## Steps
 
@@ -49,3 +48,19 @@ with "continue the reorg" and do the first step not marked done.
 4. Update `ORDERS` / `ALLOWED` in `tools/check_layers.py`, the CLAUDE.md map, and docs paths.
 5. Tests, one DS and one PC build, the editor build. The owner's launcher (`../launcher`, its own repo)
    includes engine headers: rewrite its paths too and build it (it is private: never copy from it into duality). Write the folder's CLAUDE.md. Commit; mark it here.
+
+## Step 10 findings
+
+- `ALLOWED` was already empty; no folder over the limit (largest: `nodes/gui`, 24). The size limit is now
+  a failure, not a warning.
+- No merges: each small header with one user (`core/preprocessor.h`, `nodes/tree/raw_three_d_registers.h`,
+  `audio/recording.h`, `core/math/geometry/plane.h`) has a specific name and a documented idea.
+- Unused public API, kept and now tested: `AABB::intersects`, `grow`; `Plane::fromPoints`,
+  `fromNormalAndPoint`; `Transform3D::translatedLocal`; `TileData::customFx12`; `sprite_palettes::screenTint`.
+- Unused internal functions, kept on the owner's choice:
+  `isRecordingFile` (asset_pipeline/sound), `Range::moveSteps` (Slider repeats its logic),
+  `Keyboard::highlightedKey`, `imageTileCount`, `LinkServer::wifiStatus`,
+  `GeometryEngine::projectionMatrix` (PC model), `ScreenPlan::layerWith`, `TileSet::customDataAt`,
+  `OutputLog::errorsSince`, `ProblemsPanel::clearAll`, `ProjectAssets::hasGameTypes` (its member is written,
+  never read). Found by a script: names declared in a header that occur only at their declaration and
+  definition.

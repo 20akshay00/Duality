@@ -1,7 +1,9 @@
 // Run-time tests for the 3D maths (core/math: Vector3 .. Projection): accuracy sweeps against double
 // precision, and the panics. The exact cases are compile-time tests in duality/core/tests.cpp.
 
+#include "duality/core/math/geometry/aabb.h"
 #include "duality/core/math/geometry/frustum.h"
+#include "duality/core/math/geometry/plane.h"
 #include "duality/core/math/linalg/basis.h"
 #include "duality/core/math/linalg/projection.h"
 #include "duality/core/math/linalg/quaternion.h"
@@ -253,6 +255,47 @@ TEST(box_culling_never_drops_a_visible_box)
         CHECK(!frustum.isPointInside(box.getCenter()));
     }
     CHECK(culled > 500);
+}
+
+TEST(boxes_that_only_touch_do_not_intersect)
+{
+    const AABB box{{0, 0, 0}, {2, 2, 2}};
+    CHECK(box.intersects({{1, 1, 1}, {2, 2, 2}}));
+    CHECK(box.intersects({{-1, -1, -1}, {4, 4, 4}})); // holds it
+    CHECK(!box.intersects({{2, 0, 0}, {1, 1, 1}}));   // shares a face
+    CHECK(!box.intersects({{1, 1, 3}, {1, 1, 1}}));   // overlaps on x and y only
+    CHECK((box.grow(0.5_fx) == AABB{{-0.5_fx, -0.5_fx, -0.5_fx}, {3, 3, 3}}));
+    CHECK(box.grow(0.5_fx).intersects({{2, 0, 0}, {1, 1, 1}}));
+}
+
+TEST(planes_from_points_hold_the_points)
+{
+    // Godot's winding: seen from above, (0,2,0) -> (1,2,0) -> (0,2,1) is clockwise, so the normal is +y.
+    CHECK((Plane::fromPoints({0, 2, 0}, {1, 2, 0}, {0, 2, 1}) == Plane{{0, 1, 0}, 2}));
+    const Plane p = Plane::fromNormalAndPoint({0, 0, 1}, {3, 4, 5});
+    CHECK(p.d == 5 && p.distanceTo({0, 0, 7}) == 2);
+    Lcg rng;
+    double worst = 0;
+    for (int i = 0; i < 1000; i++)
+    {
+        const Vector3 a = rng.vector(10), b = rng.vector(10), c = rng.vector(10);
+        if ((a - c).cross(a - b).lengthSquared() < 1)
+            continue; // nearly in a line: no well-defined plane
+        const Plane q = Plane::fromPoints(a, b, c);
+        for (Vector3 v : {a, b, c})
+            worst = std::max(worst, std::abs(toDouble(q.distanceTo(v))));
+    }
+    CHECK(worst < 0.02); // the unit normal's rounding times the points' distance from the origin
+}
+
+TEST(translated_local_moves_along_the_transforms_own_axes)
+{
+    const Transform3D t = Transform3D::fromPositionEulerScale({3, -2, 7}, {0, 8192, 0}, {2, 2, 2}); // a quarter turn
+    const Vector3 offset{1, 0, 0};
+    const Transform3D moved = t.translatedLocal(offset);
+    CHECK(moved.basis == t.basis && moved.origin == t * offset);
+    CHECK(t.translated(offset).origin == t.origin + offset); // the parent's axes, for contrast
+    CHECK(vectorError(moved.origin - t.origin, offset) > 1);   // the turn sent +x elsewhere
 }
 
 TEST(matrix_words_are_in_the_hardware_order)

@@ -163,15 +163,17 @@ namespace {
 // Tile 0 shows tile 0 for 2 frames, then tile 1 for 3 (a period of 5).
 const TileAnimationFrame BLINK[] = {{0, 2}, {1, 3}};
 const TileAnimation ANIMATIONS[] = {{0, 2, 5, BLINK}};
-// Custom data: "damage" (int) and "kind" (string) for the two tiles.
+// Custom data for the two tiles: "damage" (int), "kind" (string), "solid" (bool), "speed" (fx12, raw).
 const int32_t DAMAGE[] = {0, 3};
 const char *const KIND[] = {"grass", "spikes"};
 const int32_t SOLID[] = {1, 0};
+const int32_t SPEED[] = {4096, 6144};
 const TileCustomDataLayer CUSTOM[] = {{"damage", core::hashName("damage"), CustomDataType::Int, DAMAGE, nullptr},
                                  {"kind", core::hashName("kind"), CustomDataType::String, nullptr, KIND},
-                                 {"solid", core::hashName("solid"), CustomDataType::Bool, SOLID, nullptr}};
+                                 {"solid", core::hashName("solid"), CustomDataType::Bool, SOLID, nullptr},
+                                 {"speed", core::hashName("speed"), CustomDataType::Fx12, SPEED, nullptr}};
 TileSet animatedSet("test/animated", tsImage, 16, 2, 2,
-                    TileSetTables{.animations = ANIMATIONS, .animationCount = 1, .customData = CUSTOM, .customDataCount = 3});
+                    TileSetTables{.animations = ANIMATIONS, .animationCount = 1, .customData = CUSTOM, .customDataCount = 4});
 const uint16_t ONE_CELL[] = {make(0), make(1)};
 TileMapData animatedMap("test/animated_map", animatedSet, 2, 1, ONE_CELL);
 
@@ -215,6 +217,7 @@ TEST(tile_data_reads_custom_data)
     CHECK(grass.valid() && grass.tile() == 0 && spikes.tile() == 1);
     CHECK(grass.customInt("damage") == 0 && spikes.customInt("damage") == 3);
     CHECK(std::string(spikes.customString("kind")) == "spikes" && grass.customBool("solid") && !spikes.customBool("solid"));
+    CHECK(grass.customFx12("speed") == 1 && spikes.customFx12("speed") == 1.5_fx);
     CHECK(spikes.hasCustomData("kind") && !spikes.hasCustomData("colour"));
     // Outside the map: invalid, and every value 0.
     TileData none = layer.cellTileData({5, 5});
@@ -222,4 +225,5 @@ TEST(tile_data_reads_custom_data)
     // A missing layer, or the wrong type, panics.
     CHECK_PANICS(spikes.customInt("damge"));
     CHECK_PANICS(spikes.customInt("kind"));
+    CHECK_PANICS(spikes.customFx12("damage"));
 }

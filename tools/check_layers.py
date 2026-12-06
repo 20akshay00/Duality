@@ -10,7 +10,7 @@ Rules (edit the tables below; CLAUDE.md "Keeping it navigable" explains them):
 - LAYERS: a file may include its own layer or a lower one, never a higher one. Layers on one rank are
   siblings: they may not include each other.
 - ORDERS: inside a folder, its subfolders' order; a subfolder includes only itself and earlier ones.
-- A folder holding more than FOLDER_LIMIT code files directly gets a warning (split it by subsystem).
+- A folder holding more than FOLDER_LIMIT code files directly fails the check (split it by subsystem).
 Tests, examples and third-party code are not checked (they may include anything).
 """
 
@@ -167,11 +167,12 @@ def main(argv):
     for src, line, dst, why in errors:
         print(f"{src}:{line}: includes {dst}: {why}")
     sizes = Counter(os.path.dirname(p) for p in code_files())
-    for folder, n in sorted(sizes.items()):
-        if n > FOLDER_LIMIT:
-            print(f"warning: {folder} holds {n} code files (limit {FOLDER_LIMIT}): split it by subsystem")
+    too_big = [(folder, n) for folder, n in sorted(sizes.items()) if n > FOLDER_LIMIT]
+    for folder, n in too_big:
+        print(f"{folder}: holds {n} code files (limit {FOLDER_LIMIT}): split it by subsystem (CLAUDE.md)")
     if errors:
         print(f"check_layers: {len(errors)} include(s) against the layers (tools/check_layers.py)")
+    if errors or too_big:
         return 1
     print("check_layers: includes follow the layers")
     return 0

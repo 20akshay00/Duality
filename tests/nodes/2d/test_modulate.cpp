@@ -234,3 +234,12 @@ TEST(without_vram_for_a_bitmap_a_sprite_takes_the_screens_alpha)
     CHECK(scene.renderer.stats().alphaMismatches[0] == 1);
     host_platform::counters().spriteBlocksFree = -1;
 }
+
+TEST(the_screen_tint_is_kept_per_engine)
+{
+    sprite_palettes::setScreenTint(Engine::Main, RED);
+    CHECK(sprite_palettes::screenTint(Engine::Main) == RED);
+    CHECK(sprite_palettes::screenTint(Engine::Sub) == Color::white());
+    sprite_palettes::setScreenTint(Engine::Main, Color::white()); // the next test's scene starts untinted
+    CHECK(sprite_palettes::screenTint(Engine::Main) == Color::white());
+}

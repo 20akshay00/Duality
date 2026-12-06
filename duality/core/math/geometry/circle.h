@@ -1,4 +1,4 @@
-// Integer geometry helpers.
+// Which pixels a circle covers, in integers.
 
 #pragma once
 
