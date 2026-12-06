@@ -62,7 +62,7 @@ bool storageAvailable()
                 const bool ok = makeDir(dir_);
                 dir_[n - 1] = '/';
                 if (ok)
-                    state_ = 1; // the power button's exit: exit_in_interrupt.cpp
+                    state_ = 1; // the power button's exit: libnds's FIFO thread calls exit()
             }
         }
     }

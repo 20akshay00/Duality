@@ -432,7 +432,7 @@ void afterPanic(const char *message, const char *file, int line)
     server.queue(remote::WatchKind::Panic, payload, uint32_t(length));
     for (;;)
     {
-        pollLink(); // the next build still arrives (quitting is the ARM7's: exit_in_interrupt.cpp)
+        pollLink(); // the next build still arrives (quitting is the ARM7's, through libnds's FIFO thread)
         cothread_yield_irq(IRQ_VBLANK);
     }
 }

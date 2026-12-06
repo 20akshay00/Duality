@@ -5,7 +5,7 @@
 //   - the next build the PC sends replaces the running game (saved, then started through the
 //     loader TWiLight left in RAM, like dlrun does);
 //   - quitting (the power button, or L+R+START+SELECT, which the stock ARM7 program watches;
-//     exit_in_interrupt.cpp) returns to dlrun when dlrun
+//     libnds's FIFO thread calls exit()) returns to dlrun when dlrun
 //     started this build: dlrun passes "--return-to=<its path>" and the loader is pointed back at
 //     it at start (RAM only; nothing is written to NAND or the SD card for it).
 
