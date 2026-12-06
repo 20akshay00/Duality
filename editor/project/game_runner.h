@@ -19,7 +19,7 @@
 
 #pragma once
 
-#include "editor/app/output_log.h"
+#include "editor/output_log/output_log.h"
 #include "editor/project/play_target.h"
 #include "link/sender.h"
 

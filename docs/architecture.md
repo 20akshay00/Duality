@@ -751,7 +751,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     converted again; project.json is read again.
   - **File operations** in the FileSystem panel: New folder (menu; right-click the empty space for
     the project folder), Rename (F2), Delete (Del; to the Recycle Bin on Windows,
-    `editor/app/recycle_bin`), and drag a row onto a folder row (or the empty space) to move it.
+    `editor/project/recycle_bin`), and drag a row onto a folder row (or the empty space) to move it.
     A rename or move updates the scene files that name the assets it renames, as Godot does
     (`editor/project/file_operations`, tested): Texture, Sound, Font, Scene and TileMap properties
     in props and overrides, and instances. Game code is not edited; Output lists the source files
@@ -810,7 +810,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     (`editor/project/scene_warnings`) and shows them as a yellow mark on the tree row (its
     tooltip lists them), at the top of the inspector, and in Problems.
 - **Step 3f, part 3: the Signals panel (2026-11-28):** section 5.7 of the plan, a tab beside the
-  Inspector as Godot's Node dock (`editor/panels/signals_panel`). For the selected node: each
+  Inspector as Godot's Node dock (`editor/panels/scene/signals_panel`). For the selected node: each
   signal of its type and bases, with its arguments, and under it its connections in this scene
   (target and method; **x** disconnects, **code** opens the target class's file); then
   **Incoming**, the connections that call its methods. **Connect** opens a dialog: the target
@@ -821,7 +821,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   `disconnect_signal_command`), so they undo; the model is `editor/project/signal_connections`
   (tested). An instance's type is its scene root's, as for the inspector.
 - **Step 3h, part 2: Problems, debug options, export (2026-11-28):**
-  - **Problems** (`editor/panels/problems_panel`, a tab beside Output; the parser
+  - **Problems** (`editor/panels/output/problems_panel`, a tab beside Output; the parser
     `editor/project/build_problems`, tested): the errors and warnings of Play's last build and of
     the last types update, each replacing its own list. GCC's `file:line:col: error:` and the
     converters' `file: error:`; notes and make's own lines left out; repeats kept once. A click
@@ -873,11 +873,11 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - **Step 3g, part 2: a file in the inspector (2026-11-27):** as Godot shows a resource. A click on
   a file in the FileSystem panel shows it in the Inspector until a node is selected again
   (`SceneDocument::selections` counts every select(), so a click on the node already selected
-  counts too). `editor/panels/asset_inspector`:
+  counts too). `editor/panels/assets/asset_inspector`:
   - **Previews:** art at a whole-pixel zoom with its animation playing (a choice of animation,
     each frame for its own time); a map's tile layers fitted to the panel; a font's sample line;
     a sound effect's **Play** button, playing it as the build converts it (mono, at most 22050 Hz:
-    `editor/app/asset_audio`, SDL audio started on first use).
+    `editor/panels/assets/asset_audio`, SDL audio started on first use).
   - **DS costs** (`editor/project/asset_report`, tested): a sprite's hardware size and the image's,
     colours and 4bpp / 8bpp, frames and animations, VRAM of a screen's 128 KB (all frames are in
     VRAM); a background's distinct tiles of a screen's 1024; an effect's length, rate and ROM; a
@@ -886,7 +886,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - **Converter messages** for the file (ProjectAssets keeps the art converter's, by path), errors
     in red; buttons to open it (scene, code editor, its program) and show it in its folder.
   - Fixed on the way: ImGui's SDL backend samples every image smoothly unless told otherwise, so
-    zoomed pixel art blurred (the canvas too); `editor/app/pixel_sampling.h` asks for nearest
+    zoomed pixel art blurred (the canvas too); `editor/widgets/pixel_sampling.h` asks for nearest
     sampling around the game's pixels.
   - Done-check: in the editor on the gallery, robot_anim.aseprite showed Idle playing, "32 x 32
     sprite", "7, 4bpp", "31; animations: Idle (2), Walk (10), Jump (19)", "15.5 KB (31 frames of
@@ -894,18 +894,18 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     sound.
 - **Step 3g, part 1: the FileSystem panel (2026-11-27):** section 5.8 of the plan.
   - Replaces the Scenes list: the game folder as a tree, as Godot's FileSystem dock
-    (`editor/panels/file_system_panel`; the model `editor/project/project_files`, tested): folders
+    (`editor/panels/assets/file_system_panel`; the model `editor/project/project_files`, tested): folders
     first, an icon per kind of file (`editor/icons/files/`), folded at first, a filter. build/,
     dot files, ROMs and saves are left out. Read again every 2 s, so files changed outside show up.
   - Double-click or Enter: a scene opens in a tab, a source or text file in the code editor, other
     files in the system's program for them (`SDL_OpenURL`); the menu also shows a file in the
     file manager and copies its path or its name in scenes ("characters/robot").
-  - **Drag and drop** (`editor/panels/asset_drag.h`: the payload is the asset's name): a texture
+  - **Drag and drop** (`editor/widgets/asset_drag.h`: the payload is the asset's name): a texture
     onto the canvas makes a Sprite2D there, a scene or a map an instance (under the selected node,
     at the drop in its space, whole pixels); onto a scene tree row, the same as its child; onto an
     inspector field of its kind (Texture, Scene, Sound, Font), it sets it. New nodes are named
     after the asset (`assetNodeName`: "characters/robot" -> "Robot").
-  - The scene tree's rows became a shared `TreeRow` (`editor/panels/tree_row`), so both trees
+  - The scene tree's rows became a shared `TreeRow` (`editor/widgets/tree_row`), so both trees
     look and behave the same. The default layout has a version (`EditorApp::LAYOUT_VERSION`): a
     saved layout of an older one is rebuilt once.
   - Done-check, in the editor on the gallery: unfolded art/characters, dragged robot.aseprite onto
@@ -919,7 +919,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   `hud.h` (and `colours.h`, the palette). Done-check in the editor: Attach script on the Label
   `Hint` wrote `source/hint.h`; adding `int brightness` and `float notAProperty` to it showed
   Brightness in the inspector after the registry build, and not the float.
-  - Also: tooltips have their own, smaller padding (`editor/app/editor_tooltip.h`); the default
+  - Also: tooltips have their own, smaller padding (`editor/widgets/editor_tooltip.h`); the default
     UI scale is 125 %; TileMapLayer has its own icon; node names in the examples (and the
     Button's `Focus` child) start with a capital, as do the editor's new instances and scene
     roots (`level1` -> `Level1`); the doc extractor no longer takes `input::Button` (an enum)
@@ -927,15 +927,15 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - **Polish, round 2 (2026-11-27):** from the owner's review against Godot.
   - **Icons are files:** `editor/icons/` (`nodes/TYPE.png` in the family's colours, `ui/NAME.png`
     as tinted masks; its README), 16x16 PNG read at start-up
-    (`editor/app/editor_icons`) and drawn at whole pixel multiples. A new icon needs no code.
+    (`editor/widgets/editor_icons`) and drawn at whole pixel multiples. A new icon needs no code.
   - **Window:** the logo as the window's icon (since 2026-11-28 drawn from its shape at any size;
     since 2026-12-02 as pixel art on a grid of up to 32 x 32 cells, matching the README banner's wordmark;
-    no longer repeated in the menu bar under the title bar's, `editor/app/editor_logo`, and built into the exe as its Windows icon by
+    no longer repeated in the menu bar under the title bar's, `editor/widgets/editor_logo`, and built into the exe as its Windows icon by
     `tools/logo_icon`; `SDL3.dll` is copied beside the exe, so a pinned shortcut starts it; a dark title bar,
     `editor/app/window_frame`, in the theme's colours on Windows 11); the window opens maximized;
     the project's title no longer cut off. **View > UI scale** (100-200 %, default 125 %, per user):
     sizes and fonts follow; the panel layout, kept in pixels, is rebuilt when the scale changes.
-  - **Menus** have more room (`editor/app/menu_spacing.h`).
+  - **Menus** have more room (`editor/widgets/menu_spacing.h`).
   - **Instances, Godot's way:** an instance is one row; **Editable children** (its menu) lists its
     insides and lets the canvas pick them, saved as `"editable": true` on the instance (the
     converter checks it is a bool; the game ignores it). Otherwise a click on the canvas selects
@@ -963,7 +963,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     button) and fits again (F). The Text tab is **Source**: the file with line numbers and colours
     (`editor/canvas/json_tokens`, `source_view`), and a Copy button.
   - **Dialogs:** Up / Down in a list dialog no longer move ImGui's focus too
-    (`editor/app/list_keys.h`); dialog widths follow the UI scale. **Quick open** (Ctrl+Shift+O):
+    (`editor/widgets/list_keys.h`); dialog widths follow the UI scale. **Quick open** (Ctrl+Shift+O):
     scenes and source files by name; a scene opens here, a source file in the code editor.
 - **Polish: the scene tree (2026-11-27):** rows drawn by the panel rather than ImGui's tree
   nodes: indent guides, a pixel fold arrow, the type's pixel icon from the identity
@@ -1056,7 +1056,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - A NodePath inside an instance offers that instance's nodes, as paths from the node.
   - The insides are read again when this scene changes. An edit to the instanced scene in
     another tab shows once this scene changes or is reopened, the same rule as the preview.
-- **Step 3d, part 2: the inspector (done 2026-11-26):** `editor/panels/inspector_panel` and
+- **Step 3d, part 2: the inspector (done 2026-11-26):** `editor/panels/scene/inspector_panel` and
   `property_editor`, driven by the `TypeCatalog`:
   - Properties grouped by the class that declares them, base first (Godot's order); the game's
     class marked #. A value shows what this file sets (bold, with x to remove it), else what the
@@ -2344,7 +2344,7 @@ Furnace music, then peripherals.
   headless Maxmod's mix at the level a full-scale effect has there (>> 11: measured from its mixer's
   divisor). Checked with `DUALITY_AUDIO_DUMP`: the showcase's select sound at 660 Hz, then a fifth up, 13
   frames, peak 8 of 127 as computed.
-- **The editor** (`editor/panels/chip_sound_panel`): a `.sfx.json` selected in the FileSystem shows sfxr's
+- **The editor** (`editor/panels/assets/chip_sound_panel`): a `.sfx.json` selected in the FileSystem shows sfxr's
   controls in the Inspector: a button per kind (Pickup, Laser, Explosion, Power-up, Hit, Jump, Blip, Random:
   `duality/asset_pipeline/sound/chip_sound_presets.h`, at random within ranges), Mutate, Square / Noise, a slider per number
   (tooltips name the file's key); each change writes the file and plays it. FileSystem: New chip sound...

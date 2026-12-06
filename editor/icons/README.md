@@ -2,7 +2,7 @@
 
 Pixel icons, 16x16 PNG, drawn by the editor at whole multiples of a pixel (1x, 2x ...) and
 never smoothed: draw them like a game's sprites (Aseprite works well). The editor reads this
-folder when it starts (`editor/app/editor_icons`); a new file needs no code change.
+folder when it starts (`editor/widgets/editor_icons`); a new file needs no code change.
 
 | Folder | What | Colours |
 |---|---|---|

@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "editor/app/output_log.h"
+#include "editor/output_log/output_log.h"
 #include "editor/project/build_problems.h"
 #include "link/dsi_watcher.h"
 #include "link/frames_history.h"

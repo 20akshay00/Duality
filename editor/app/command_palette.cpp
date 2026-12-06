@@ -1,8 +1,8 @@
 #include "editor/app/command_palette.h"
 
 #include "duality/pc_tools/monitor/monitor_style.h"
-#include "editor/app/list_keys.h"
-#include "editor/app/text_input.h"
+#include "editor/widgets/list_keys.h"
+#include "editor/widgets/text_input.h"
 
 #include <algorithm>
 #include <cctype>

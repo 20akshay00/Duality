@@ -23,7 +23,7 @@ ifneq ($(MAKECMDGOALS),clean)
     SDL_CFLAGS := $(shell pkg-config --cflags sdl3)
     # -mwindows would hide the console, where the editor also writes its messages.
     SDL_LIBS   := $(filter-out -mwindows,$(shell pkg-config --libs sdl3))
-    # Windows: shell32 for the recycle bin (editor/app/recycle_bin.cpp), dwmapi for the dark
+    # Windows: shell32 for the recycle bin (editor/project/recycle_bin.cpp), dwmapi for the dark
     # title bar (editor/app/window_frame.cpp).
     # ws2_32 and iphlpapi for watching a DSi over Wi-Fi (link/dsi_watcher.h).
     ifeq ($(OS),Windows_NT)
@@ -72,7 +72,7 @@ OBJS          += $(patsubst %.c,$(OUT)/obj/%.c.o,$(PTEXCONV_SRCS) $(CGLTF_SRCS))
                  $(patsubst %.cpp,$(OUT)/obj/%.o,$(MESHOPT_SRCS))
 
 # Windows: the logo as the exe's icon (for Explorer and pinned taskbar shortcuts; the window's own
-# icon is set at run time), written by tools/logo_icon from editor/app/editor_logo; and its MSYS2
+# icon is set at run time), written by tools/logo_icon from editor/widgets/editor_logo; and its MSYS2
 # DLLs beside the exe (SDL3, the threads runtime), so it starts without MSYS2 on PATH (a pinned
 # shortcut runs the exe directly) and never picks up another program's copy from PATH.
 ifeq ($(OS),Windows_NT)
@@ -88,10 +88,10 @@ $(EXE): $(OBJS) $(IMGUI_OBJS) $(ICON_RES)
 	@echo "  LD      $@"
 	@$(HOST_CXX) -o $@ $^ $(SDL_LIBS) -static-libgcc -static-libstdc++
 
-$(ICON_TOOL): tools/logo_icon/main.cpp editor/app/editor_logo.cpp editor/app/editor_logo.h
+$(ICON_TOOL): tools/logo_icon/main.cpp editor/widgets/editor_logo.cpp editor/widgets/editor_logo.h
 	@echo "  HOSTCXX $@"
 	@mkdir -p $(@D)
-	@$(HOST_CXX) -std=c++20 -O1 -I. -o $@ tools/logo_icon/main.cpp editor/app/editor_logo.cpp 		third_party/lodepng/lodepng.cpp -static-libgcc -static-libstdc++
+	@$(HOST_CXX) -std=c++20 -O1 -I. -o $@ tools/logo_icon/main.cpp editor/widgets/editor_logo.cpp 		third_party/lodepng/lodepng.cpp -static-libgcc -static-libstdc++
 
 $(OUT)/logo.ico: $(ICON_TOOL)
 	@echo "  ICON    $@"

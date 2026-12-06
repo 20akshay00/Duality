@@ -4,7 +4,7 @@
 
 #pragma once
 
-#include "editor/app/app_command_list.h"
+#include "editor/widgets/app_command_list.h"
 
 #include <string>
 

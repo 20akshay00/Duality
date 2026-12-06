@@ -1,4 +1,4 @@
-# Writes the README banner: the logo as pixel art (32 x 32 cells, as editor/app/editor_logo.cpp) and a
+# Writes the README banner: the logo as pixel art (32 x 32 cells, as editor/widgets/editor_logo.cpp) and a
 # pixel wordmark. No packages.   python make_banner.py banner.svg
 import sys
 G = {

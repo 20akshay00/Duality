@@ -18,7 +18,7 @@
 
 #include "duality/asset_pipeline/project/input_map_file.h"
 #include "duality/asset_pipeline/project/project_file.h"
-#include "editor/app/output_log.h"
+#include "editor/output_log/output_log.h"
 
 #include <string>
 #include <vector>

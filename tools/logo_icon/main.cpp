@@ -1,4 +1,4 @@
-// logo_icon: writes the duality logo (editor/app/editor_logo.h) as a Windows icon file, for the
+// logo_icon: writes the duality logo (editor/widgets/editor_logo.h) as a Windows icon file, for the
 // editor's exe (editor.mk builds it into the program with windres, so Explorer and a pinned
 // taskbar shortcut show the logo). The sizes Windows asks for, each a PNG inside the .ico.
 //
@@ -7,7 +7,7 @@
 //     logo_icon OUT.ico
 //     logo_icon --png SIZE OUT.png
 
-#include "editor/app/editor_logo.h"
+#include "editor/widgets/editor_logo.h"
 #include "third_party/lodepng/lodepng.h"
 
 #include <cstdint>

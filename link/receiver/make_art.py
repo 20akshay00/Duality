@@ -7,7 +7,7 @@ shared with scenes/receiver.scene.json: change both together.
     art/top.png, art/bottom.png       the screens' backgrounds (Background2D, 256x192)
     art/bar_left|middle|right.png     a third of the progress bar each (TextureProgressBar)
     art/focus.png                     half of the ring round the focused button (mirrored for the other)
-    art/logo.png                      the duality logo, 32x32, from tools/logo_icon (editor/app/editor_logo)
+    art/logo.png                      the duality logo, 32x32, from tools/logo_icon (editor/widgets/editor_logo)
     icon.png                          the same, as the ROM's icon in the DSi's menu (project.json)
     fonts/code.bdf                    large digits for the pairing code (fonts/code.font.json)
 

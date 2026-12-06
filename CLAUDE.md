@@ -78,14 +78,15 @@ The reorganisation in progress: docs/reorg-plan.md (its Status says the next ste
   `START_PROGRAMS := 1`, for `os::startProgram`); `link/`: `protocol.h` (messages),
   `receiver/` (dlrun.nds), PC side `sender.cpp` + `dsi_watcher.cpp` (`tools\dlsend GAME.nds [--watch]`; the
   editor's Project > Watch the DSi, `editor/project/dsi_watch`), `probe/` (R0). The editor's Play target
-  "DSi (Wi-Fi)" (R5): `game_runner` + `link/dsi_choice`, panel `editor/panels/dsi_panel`.
-- **Editor** (`editor/`, above everything): `app/` (EditorApp: `editor_app.cpp` frame and life cycle,
-  `editor_commands.cpp` every command, `editor_menu_bar.cpp` menus and Play), `document/` (plain C++, tested:
-  `scene_queries/` -> `undo/` -> `tree_edits/`, `value_edits/` -> `open_scenes/`; its CLAUDE.md), `canvas/` (the scene in the real engine via
-  `preview_platform.cpp`; gizmos in `canvas/gizmos/`), `panels/` (scene tree, inspector, FileSystem, Output,
-  Docs, Signals, project settings), `project/` (assets, types, Play and export in `game_runner`), `icons/`
-  (16x16 pixel PNGs, README). Panels and the canvas change scenes only through commands. Its known
-  limitations: architecture.md, "The editor's known limitations".
+  "DSi (Wi-Fi)" (R5): `game_runner` + `link/dsi_choice`, panel `editor/panels/output/dsi_panel`.
+- **Editor** (`editor/`, above everything; its CLAUDE.md): `document/` (plain C++, tested:
+  `scene_queries/` -> `undo/` -> `tree_edits/`, `value_edits/` -> `open_scenes/`; its CLAUDE.md) ->
+  `output_log/` -> `project/` (assets, types, Play and export in `game_runner`) -> `widgets/` (ImGui pieces
+  drawn the editor's way, the command list) -> `canvas/` (the scene in the real engine via
+  `preview_platform.cpp`; gizmos in `canvas/gizmos/`) -> `panels/` (`scene/`, `assets/`, `output/`; Docs,
+  project settings) -> `app/` (EditorApp: `editor_app.cpp` frame and life cycle, `editor_commands.cpp` every
+  command, `editor_menu_bar.cpp` menus and Play). `icons/`: 16x16 pixel PNGs, README. Panels and the canvas
+  change scenes only through commands. Its known limitations: architecture.md, "The editor's known limitations".
 - **Games**: node types + art + `scenes/*.scene.json` (+ `materials/*.material.json` for 3D), no `main()`. A script is one header in `source/`
   (`DL_NODE`, code in the class, globals `inline`; the build writes its `DL_TYPE`). `project.json` (title,
   start scenes, console DS/DSi, collision layers, screen plan), `input.json` (actions). Showcase:

@@ -1,8 +1,8 @@
-#include "editor/panels/screen_plan_editor.h"
+#include "editor/widgets/screen_plan_editor.h"
 #include "editor/panels/project_settings_window.h"
 
-#include "editor/app/editor_tooltip.h"
-#include "editor/app/text_input.h"
+#include "editor/widgets/editor_tooltip.h"
+#include "editor/widgets/text_input.h"
 #include "duality/asset_pipeline/project/utf8_path.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
 #include "imgui_internal.h" // GetActiveID: a name field being typed in keeps its text

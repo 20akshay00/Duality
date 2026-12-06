@@ -50,6 +50,10 @@ ORDERS = {
     "duality/asset_pipeline": ["project", "source_code", "art", "sound", "fonts", "maps", "models", "scenes"],
     # tree_edits and value_edits don't include each other; their order here is arbitrary.
     "editor/document": ["scene_queries", "undo", "tree_edits", "value_edits", "open_scenes"],
+    # The log sits below project/ (its builds write to it); widgets above it (icons read the type catalog).
+    "editor": ["document", "output_log", "project", "widgets", "canvas", "panels", "app"],
+    # scene, assets and output don't include each other; their order here is arbitrary.
+    "editor/panels": ["scene", "assets", "output"],
 }
 
 # Known exceptions: (from-prefix, to-prefix, why). Keep this short; each entry is a debt.

@@ -1,8 +1,8 @@
 #include "editor/panels/docs_panel.h"
 
-#include "editor/app/editor_icons.h"
-#include "editor/app/text_input.h"
-#include "editor/panels/panel_focus.h"
+#include "editor/widgets/editor_icons.h"
+#include "editor/widgets/text_input.h"
+#include "editor/widgets/panel_focus.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
 
 #include <algorithm>

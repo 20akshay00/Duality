@@ -1,6 +1,6 @@
 #include "editor/canvas/viewport_3d.h"
 
-#include "editor/app/editor_tooltip.h"
+#include "editor/widgets/editor_tooltip.h"
 
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/directional_light3d.h"

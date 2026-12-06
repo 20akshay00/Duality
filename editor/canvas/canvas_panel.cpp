@@ -6,9 +6,6 @@
 #include "duality/pc_tools/monitor/monitor_style.h"
 #include "duality/platform/platform.h"
 #include "duality/render/text/font.h"
-#include "editor/app/editor_icons.h"
-#include "editor/app/editor_tooltip.h"
-#include "editor/app/pixel_sampling.h"
 #include "editor/canvas/canvas_panel.h"
 #include "editor/canvas/canvas_textures.h"
 #include "editor/canvas/preview_platform.h"
@@ -23,10 +20,13 @@
 #include "editor/document/value_edits/set_properties_command.h"
 #include "editor/document/value_edits/set_scene_settings_command.h"
 #include "editor/document/value_edits/set_screen_plan_command.h"
-#include "editor/panels/asset_drag.h"
-#include "editor/panels/panel_focus.h"
-#include "editor/panels/screen_plan_editor.h"
 #include "editor/project/script_template.h"
+#include "editor/widgets/asset_drag.h"
+#include "editor/widgets/editor_icons.h"
+#include "editor/widgets/editor_tooltip.h"
+#include "editor/widgets/panel_focus.h"
+#include "editor/widgets/pixel_sampling.h"
+#include "editor/widgets/screen_plan_editor.h"
 
 #include <algorithm>
 #include <cfloat>

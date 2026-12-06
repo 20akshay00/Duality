@@ -11,7 +11,7 @@
 # are SDL-free on purpose, so their results can be tested sample by sample and pixel by pixel.
 # duality/pc_tools/ (the PC host's monitor, scene reloading) is left out like platform/pc. Also the
 # editor's document layer (editor/document: no SDL, no ImGui) and the canvas's view maths
-# (editor/canvas/canvas_view.cpp), the logo (editor/app/editor_logo.cpp), the Output panel's highlighting (editor/app/log_highlight.cpp), shape geometry (editor/canvas/gizmos/shape_geometry.cpp), the
+# (editor/canvas/canvas_view.cpp), the logo (editor/widgets/editor_logo.cpp), the Output panel's highlighting (editor/output_log/log_highlight.cpp), shape geometry (editor/canvas/gizmos/shape_geometry.cpp), the
 # type catalog and the script templates (editor/project/), tested in tests/editor/.
 
 HOST_CXX ?= g++
@@ -25,7 +25,7 @@ SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
                                             -not -path 'duality/platform/pc/*' -not -path 'duality/pc_tools/*') \
         $(wildcard duality/platform/pc/ds_display/*.cpp duality/platform/pc/ds_sound/*.cpp) \
         $(shell find editor/document -name '*.cpp') \
-        editor/app/editor_logo.cpp editor/app/log_highlight.cpp \
+        editor/widgets/editor_logo.cpp editor/output_log/log_highlight.cpp \
         editor/canvas/canvas_view.cpp editor/canvas/orbit_camera.cpp editor/canvas/transform_gizmo_3d.cpp editor/canvas/view_3d_renderer.cpp editor/canvas/view_grid.cpp editor/canvas/gizmos/shape_geometry.cpp editor/canvas/json_tokens.cpp \
         editor/project/type_catalog.cpp editor/project/script_template.cpp editor/project/property_label.cpp \
         editor/project/project_files.cpp editor/project/asset_report.cpp editor/project/file_import.cpp editor/project/build_problems.cpp editor/project/signal_connections.cpp editor/project/project_watcher.cpp editor/project/file_operations.cpp \

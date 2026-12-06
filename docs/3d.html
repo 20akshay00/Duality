@@ -1347,7 +1347,7 @@ MeshInstance3D floor from the Add Node dialog, drop models in from the FileSyste
 <p class="small">Code: <code>editor/canvas/transform_gizmo_3d.*</code> (handles, picking, drag maths, rounding; tested),
 <code>orbit_camera.*</code> (<code>ray</code>, <code>metresPerPixel</code>), <code>viewport_3d.cpp</code> (drawing, the drag
 on the live node, <code>dropPoint</code>), <code>canvas_panel.cpp</code> (tools, T, snap steps, drops, the undoable step),
-<code>model_preview.*</code>, <code>editor/panels/asset_inspector.cpp</code>, <code>editor/project/asset_report.cpp</code>
+<code>model_preview.*</code>, <code>editor/panels/assets/asset_inspector.cpp</code>, <code>editor/project/asset_report.cpp</code>
 (<code>modelReport</code>), <code>project_files.cpp</code> (<code>ProjectFileKind::Model</code>), <code>file_import.cpp</code>.
 Tests: <code>tests/editor/canvas/test_transform_gizmo_3d.cpp</code> (Euler round trips and order; moves along an axis and
 across a plane, snapped and not; through a turned, scaled parent; rings and their sign; scales; handles seen end on; picking;
@@ -1462,11 +1462,11 @@ skinned mesh drawn, one pose and one 4x3 matrix per bone (two poses while crossf
 <code>duality/nodes/3d/skeleton3d.*</code> (<code>showAnimation</code>, <code>showBlend</code>, <code>boneTransform</code>),
 <code>animation_player.*</code>, <code>bone_attachment3d.*</code>; <code>nodes/tree/renderer_3d.cpp</code>
 (<code>addBoneMatrices</code>); <code>duality/asset_pipeline/models/model_converter.cpp</code> (skins, sampling); the editor's
-<code>editor/canvas/animation_preview.*</code>, <code>model_preview.cpp</code>, <code>editor/panels/inspector_panel.cpp</code>
+<code>editor/canvas/animation_preview.*</code>, <code>model_preview.cpp</code>, <code>editor/panels/scene/inspector_panel.cpp</code>
 (the Animations list, <code>@animation</code> / <code>@bone</code> lists); adding inside an instance:
 <code>editor/document/scene_queries/scene_paths.*</code> (<code>childrenAt</code>, <code>placePath</code>), <code>scene_document.*</code>
 (<code>innerParentOf</code>, <code>childrenInside</code>), <code>add_node_command.*</code>, <code>move_node_command.*</code>,
-<code>editor/panels/scene_tree_panel.cpp</code>. Tests: <code>tests/render/test_skeletal_animation.cpp</code>,
+<code>editor/panels/scene/scene_tree_panel.cpp</code>. Tests: <code>tests/render/test_skeletal_animation.cpp</code>,
 <code>tests/nodes/3d/test_skeleton3d.cpp</code> (crossfade, signals, advance, an attachment in the same frame),
 <code>tests/asset_pipeline/test_model_converter.cpp</code> (skins, sampling, a bar bending on the geometry engine),
 <code>tests/editor/document/test_instance_edits.cpp</code> (nodes added inside an instance),
