@@ -1,8 +1,10 @@
 #include "duality/asset_pipeline/project/input_converter.h"
 
 #include "duality/asset_pipeline/project/input_map_file.h"
+#include "duality/asset_pipeline/project/text_file.h"
 
 #include <cstdio>
+#include <filesystem>
 
 namespace {
 
@@ -57,4 +59,17 @@ bool convertInputMap(const std::string &path, const std::string &text, std::stri
     }
     cpp = out;
     return true;
+}
+
+GeneratedCpp makeInputCpp(const std::string &path)
+{
+    GeneratedCpp out;
+    std::string text;
+    if (path.empty() || !std::filesystem::exists(path))
+        out.cpp = emptyInputMap();
+    else if (!readTextFile(path, text))
+        out.errors.push_back(path + ": error: can't read it");
+    else
+        convertInputMap(path, text, out.cpp, out.errors);
+    return out;
 }

@@ -765,3 +765,30 @@ std::string artToCpp(const std::vector<BakedArt> &art)
     }
     return o.str();
 }
+
+GeneratedCpp makeArtCpp(const std::string &root)
+{
+    GeneratedCpp out;
+    std::vector<BakedArt> art;
+    for (const std::string &file : findArtFiles(root))
+    {
+        BakedArt baked;
+        std::vector<std::string> errors;
+        if (convertArtFile(root, file, baked, errors, out.warnings))
+        {
+            for (const BakedArt &other : art)
+                if (other.name == baked.name)
+                    errors.push_back(file + ": error: another file is also named '" + baked.name +
+                                     "' (only the extension differs)");
+            const Texture *t = Texture::find(baked.name.c_str());
+            if (t && baked.name == t->name())
+                errors.push_back(file + ": error: the game's code already makes a texture named '" + baked.name + "'");
+            if (errors.empty())
+                art.push_back(std::move(baked));
+        }
+        out.errors.insert(out.errors.end(), errors.begin(), errors.end());
+    }
+    if (out.ok())
+        out.cpp = artToCpp(art);
+    return out;
+}

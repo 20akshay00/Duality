@@ -1,0 +1,227 @@
+#include "duality/asset_pipeline/scenes/scene_folder.h"
+
+#include "duality/asset_pipeline/art/art_converter.h"
+#include "duality/asset_pipeline/fonts/font_converter.h"
+#include "duality/asset_pipeline/maps/map_converter.h"
+#include "duality/asset_pipeline/models/material_converter.h"
+#include "duality/asset_pipeline/models/model_converter.h"
+#include "duality/asset_pipeline/project/text_file.h"
+#include "duality/asset_pipeline/scenes/scene_converter.h"
+#include "duality/asset_pipeline/sound/sound_converter.h"
+#include "duality/core/hash.h"
+#include "duality/render/3d/mesh.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <list>
+#include <map>
+#include <memory>
+#include <optional>
+
+namespace {
+
+bool isIdentifier(const std::string &s)
+{
+    if (s.empty() || !(std::isalpha(uint8_t(s[0])) || s[0] == '_'))
+        return false;
+    for (char c : s)
+        if (!(std::isalnum(uint8_t(c)) || c == '_'))
+            return false;
+    return true;
+}
+
+// The scene's binary as a C array and its DL_SCENE line.
+std::string sceneToCpp(const std::string &source, const std::string &name, const std::vector<uint8_t> &bytes)
+{
+    std::string cpp = "\n// " + source + " (" + std::to_string(bytes.size()) + " bytes)\n";
+    cpp += "static const uint8_t " + name + "_bytes[] = {";
+    for (size_t i = 0; i < bytes.size(); i++)
+    {
+        char hex[8];
+        std::snprintf(hex, sizeof hex, "0x%02x,", bytes[i]);
+        cpp += (i % 16 == 0 ? "\n    " : " ") + std::string(hex);
+    }
+    return cpp + "\n};\nDL_SCENE(" + name + ", " + name + "_bytes);\n";
+}
+
+// START_SCENE (or the only scene) and START_SCENE_OTHER must name scenes that converted.
+void checkStartScenes(const std::vector<std::string> &names, std::string &start, const std::string &startOther,
+                      std::vector<std::string> &errors)
+{
+    if (start.empty() && names.size() == 1)
+        start = names[0];
+    const auto known = [&](const std::string &n) { return std::find(names.begin(), names.end(), n) != names.end(); };
+    if (start.empty())
+        errors.push_back("dlscene: error: several scenes; set START_SCENE in the Makefile (or: build START_SCENE=name)");
+    else if (!known(start))
+    {
+        std::string list;
+        for (const std::string &n : names)
+            list += " " + n;
+        errors.push_back("dlscene: error: START_SCENE '" + start + "' is not a scene (scenes:" + list + ")");
+    }
+    if (!startOther.empty() && !known(startOther))
+        errors.push_back("dlscene: error: START_SCENE_OTHER '" + startOther + "' is not a scene");
+}
+
+} // namespace
+
+std::string sceneName(const std::string &path)
+{
+    size_t slash = path.find_last_of("/\\");
+    std::string file = slash == std::string::npos ? path : path.substr(slash + 1);
+    const std::string suffix = ".scene.json";
+    if (file.size() > suffix.size() && file.compare(file.size() - suffix.size(), suffix.size(), suffix) == 0)
+        return file.substr(0, file.size() - suffix.size());
+    return "";
+}
+
+GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp)
+{
+    GeneratedCpp out;
+    std::vector<std::string> &errors = out.errors;
+
+    // The models' names, materials, textures' names and scenes (only the glTF's JSON is read):
+    // scenes name their meshes and instance their scenes, material files may name their
+    // textures or replace their materials. The model run reports their problems.
+    std::vector<std::string> modelProblems, modelWarnings;
+    const std::vector<ConvertedModel> models =
+        in.modelRoot.empty() ? std::vector<ConvertedModel>{}
+                             : convertModelFolder(in.modelRoot, ModelParts::Names, modelProblems, modelWarnings);
+    std::vector<std::unique_ptr<MeshEntry>> modelMeshes; // names only: enough to check scenes
+    std::list<Mesh> modelMeshData;
+    for (const ConvertedModel &m : models)
+        for (const std::string &name : m.meshNames)
+        {
+            const Mesh &mesh = modelMeshData.emplace_back(
+                Mesh{name.c_str(), core::hashName(name.c_str()), nullptr, 0, 0, 0, 0, AABB{}});
+            modelMeshes.push_back(std::make_unique<MeshEntry>(mesh));
+        }
+
+    // The game's imported textures and sounds, by name: scenes may name them.
+    std::vector<std::string> artNames, soundNames;
+    if (!in.artRoot.empty())
+        for (const std::string &file : findArtFiles(in.artRoot))
+            artNames.push_back(artName(in.artRoot, file));
+    if (!in.soundRoot.empty())
+        for (const SoundFile &f : findSoundFiles(in.soundRoot))
+            soundNames.push_back(f.name);
+
+    // Materials (the files', then the models' own where no file replaces them), registered while
+    // this runs so the scenes can name them.
+    RuntimeMaterials materials;
+    materials.load(in.materialRoot, materialTextureNames(in.artRoot, models), errors);
+    for (const ConvertedModel &m : models)
+        for (const ConvertedMaterial &c : m.materials)
+            if (!StandardMaterial3D::find(c.name.c_str()))
+                materials.add(c);
+
+    // Fonts first: scenes name them.
+    std::vector<std::string> fontNames;
+    GeneratedCpp fonts = makeFontsCpp(in.fontFiles, fontNames);
+    errors.insert(errors.end(), fonts.errors.begin(), fonts.errors.end());
+    fontsCpp = std::move(fonts.cpp);
+
+    // Every scene's name, so Scene properties ("fruitScene": "fruit") can be checked;
+    // the maps are scenes too, and their layers' names. Every scene's source, for
+    // instances (docs/scenes.html, section 8): the files, and the maps' scenes.
+    std::vector<std::string> allNames, mapLayers;
+    std::map<std::string, std::string> sourceFiles;        // scene name -> file
+    std::vector<std::pair<std::string, std::string>> maps; // map name -> its scene (JSON)
+    for (const std::string &file : in.sceneFiles)
+    {
+        allNames.push_back(sceneName(file));
+        sourceFiles[sceneName(file)] = file;
+    }
+    if (!in.mapRoot.empty())
+    {
+        std::vector<std::string> mapErrors; // the map run reports them
+        maps = mapScenes(in.mapRoot);
+        for (const auto &[name, json] : maps)
+        {
+            if (sourceFiles.count(name))
+                errors.push_back(in.mapRoot + ": error: map '" + name + "' and scene file '" + sourceFiles[name] +
+                                 "' have the same name");
+            allNames.push_back(name);
+        }
+        mapLayers = mapLayerNames(in.mapRoot, mapErrors);
+    }
+    // The models' scenes (model_converter.h): a model directly in the folder, named like a scene
+    // file, is a scene of that name; one in a subfolder gives only its meshes.
+    std::vector<const ConvertedModel *> modelScenes;
+    for (const ConvertedModel &m : models)
+    {
+        if (!isIdentifier(m.name))
+            continue;
+        const bool clash = sourceFiles.count(m.name) ||
+                           std::any_of(maps.begin(), maps.end(), [&](const auto &map) { return map.first == m.name; });
+        if (clash)
+        {
+            errors.push_back(m.source + ": error: a scene or map named '" + m.name + "' exists already");
+            continue;
+        }
+        modelScenes.push_back(&m);
+        allNames.push_back(m.name);
+    }
+    const SceneSource sources = [&](const std::string &name) -> std::optional<std::string> {
+        auto file = sourceFiles.find(name);
+        std::string text;
+        if (file != sourceFiles.end() && readTextFile(file->second, text))
+            return text;
+        for (const auto &[mapScene, json] : maps)
+            if (mapScene == name)
+                return json;
+        for (const ConvertedModel *m : modelScenes)
+            if (m->name == name)
+                return m->sceneJson;
+        return std::nullopt;
+    };
+
+    // The scene files, then the maps' and the models' scenes.
+    out.cpp = "// Generated by dlscene from the scene files. Do not edit; edit the .scene.json files.\n\n"
+              "#include \"duality/nodes/io/scene_data.h\"\n\n#include <cstdint>\n";
+    std::vector<std::pair<std::string, std::string>> toConvert; // (where, scene name)
+    for (const std::string &file : in.sceneFiles)
+        toConvert.push_back({file, sceneName(file)});
+    for (const auto &[name, json] : maps)
+        toConvert.push_back({in.mapRoot + "/" + name + ".tmj", name});
+    for (const ConvertedModel *m : modelScenes)
+        toConvert.push_back({m->source, m->name});
+    std::vector<std::string> converted;
+    for (const auto &[where, name] : toConvert)
+    {
+        if (!isIdentifier(name))
+        {
+            errors.push_back(where + ": error: scene files are named NAME.scene.json, NAME being letters, digits and _");
+            continue;
+        }
+        std::optional<std::string> text = sources(name);
+        if (!text)
+        {
+            errors.push_back(where + ": error: can't read the file");
+            continue;
+        }
+        ConvertResult r = convertScene(*text, allNames, fontNames, artNames, soundNames, mapLayers, sources);
+        for (const std::string &e : r.errors)
+            errors.push_back(where + ": error: " + e);
+        if (!r.ok())
+            continue;
+        converted.push_back(name);
+        out.cpp += sceneToCpp(where, name, r.bytes);
+    }
+
+    std::string start = in.start;
+    if (errors.empty())
+        checkStartScenes(converted, start, in.startOther, errors);
+    if (!errors.empty())
+    {
+        out.cpp.clear();
+        return out;
+    }
+    out.cpp += "\n// The scene the game starts in (START_SCENE); read by the engine's main().\n";
+    out.cpp += "extern const char *const dlStartScene = \"" + start + "\";\n";
+    out.cpp += "// A one-screen scene on the other screen at start (START_SCENE_OTHER; \"\": none).\n";
+    out.cpp += "extern const char *const dlStartSceneOther = \"" + in.startOther + "\";\n";
+    return out;
+}

@@ -42,6 +42,7 @@
 #pragma once
 
 #include "duality/asset_pipeline/art/art_converter.h"
+#include "duality/asset_pipeline/project/generated_cpp.h"
 #include "duality/render/2d/tile_map_data.h"
 
 #include <array>
@@ -126,3 +127,8 @@ std::vector<std::string> mapLayerNames(const std::string &root, std::vector<std:
 // C++ source defining the tile set images, the TileSets and the TileMapData (the
 // generated maps.cpp).
 std::string mapsToCpp(const std::vector<MapTileSet> &tileSets, const std::vector<ConvertedMap> &maps);
+
+// The map run: every map under `root` into the generated maps.cpp (its tile sets' images, TileSets
+// and TileMapData). The maps' scenes are not in it: the scene run compiles them with the scene files,
+// whose objects may be instances of them.
+GeneratedCpp makeMapsCpp(const std::string &root);

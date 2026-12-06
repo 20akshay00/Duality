@@ -38,6 +38,7 @@
 
 #include "duality/asset_pipeline/art/art_image.h"
 #include "duality/asset_pipeline/art/texture_3d_converter.h"
+#include "duality/asset_pipeline/project/generated_cpp.h"
 #include "duality/platform/display_state.h"
 #include "duality/render/textures/texture.h"
 
@@ -113,3 +114,7 @@ bool convertArtFile(const std::string &root, const std::string &path, BakedArt &
 
 // C++ source defining the textures (the generated art.cpp).
 std::string artToCpp(const std::vector<BakedArt> &art);
+
+// The art run: every image under `root` into the generated art.cpp. A name another file or the
+// game's own code already gives a texture is an error.
+GeneratedCpp makeArtCpp(const std::string &root);

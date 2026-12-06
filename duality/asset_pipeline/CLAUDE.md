@@ -9,7 +9,8 @@ PC only: `duality.mk` leaves the folder out of every ROM. Its users: `tools/dlsc
 ## Layers, lowest first (`ORDERS` in `tools/check_layers.py`)
 
 - `project/`: project.json (`project_file.h`, start here), its screen plan and VRAM recipe, input.json
-  and its converter, and `color_text.h` (colors as every file here writes them).
+  and its converter, `color_text.h` (colors as every file here writes them), `generated_cpp.h` and
+  `text_file.h` (shared by the folder runs below).
 - `source_code/`: reads a game's C++ headers: `script_scanner.h` (what a class registers, for dlscript
   and the editor), `doc_extractor.h` (`///` comments -> docs.json).
 - `art/`: Aseprite and PNG -> 2D textures (`art_converter.h`) and 3D ones (`texture_3d_converter.h`).
@@ -21,6 +22,14 @@ PC only: `duality.mk` leaves the folder out of every ROM. Its users: `tools/dlsc
   registry; `scene_file.h`, the canonical scene text; configuration warnings.
 
 `sound/`, `fonts/`, `maps/` and `models/` don't include each other.
+
+## The build's runs
+
+dlscene runs once per kind of asset; each run is one `make...Cpp` function here that finds the files,
+converts them, checks names across them and returns a `GeneratedCpp` (the .cpp text or the errors).
+dlscene only parses flags, prints and writes, so a run's checks are tested by calling it. Most runs sit
+in their converter; the sound run (`sound/sound_folder.h`) and the scene run (`scenes/scene_folder.h`:
+scenes, fonts, START_SCENE) have files of their own.
 
 ## Invariants
 

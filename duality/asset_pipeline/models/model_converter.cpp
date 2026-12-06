@@ -5,6 +5,7 @@
 #include "duality/platform/packed_command_writer.h"
 #include "duality/render/3d/mesh.h"
 #include "duality/render/3d/skeleton_data.h"
+#include "duality/render/textures/texture.h"
 
 #include "third_party/cgltf/cgltf.h"
 #include "third_party/lodepng/lodepng.h"
@@ -1960,4 +1961,56 @@ std::vector<ConvertedMaterial> mergeMaterials(const std::vector<ConvertedMateria
             if (names.insert(m.name).second)
                 merged.push_back(m);
     return merged;
+}
+
+std::vector<std::string> materialTextureNames(const std::string &artRoot, const std::vector<ConvertedModel> &models)
+{
+    std::vector<std::string> names;
+    if (!artRoot.empty())
+        for (const std::string &file : findArtFiles(artRoot))
+            names.push_back(artName(artRoot, file));
+    for (const Texture *t = Texture::first(); t; t = t->next())
+        names.push_back(t->name());
+    for (const ConvertedModel &m : models)
+        names.insert(names.end(), m.textureNames.begin(), m.textureNames.end());
+    return names;
+}
+
+GeneratedCpp makeModelsCpp(const std::string &root, const std::string &artRoot)
+{
+    GeneratedCpp out;
+    const std::vector<ConvertedModel> models = convertModelFolder(root, ModelParts::All, out.errors, out.warnings);
+    std::set<std::string> artNames;
+    if (!artRoot.empty())
+        for (const std::string &file : findArtFiles(artRoot))
+            artNames.insert(artName(artRoot, file));
+    for (const ConvertedModel &m : models)
+        for (const std::string &t : m.textureNames)
+            if (artNames.count(t) || Texture::find(t.c_str()))
+                out.errors.push_back(m.source + ": error: a texture named '" + t + "' exists already (in " +
+                                     artRoot + "/ or the game's code)");
+    if (!out.ok())
+        return out;
+    out.cpp = modelsToCpp(models);
+    for (const ConvertedModel &m : models)
+        out.report.push_back("  " + modelReportLine(m));
+    return out;
+}
+
+GeneratedCpp makeMaterialsCpp(const std::string &materialRoot, const std::string &artRoot,
+                              const std::string &modelRoot)
+{
+    GeneratedCpp out;
+    std::vector<std::string> modelErrors, modelWarnings; // the model run reports them
+    const std::vector<ConvertedModel> models =
+        modelRoot.empty() ? std::vector<ConvertedModel>{}
+                          : convertModelFolder(modelRoot, ModelParts::Names, modelErrors, modelWarnings);
+    const std::vector<std::string> textureNames = materialTextureNames(artRoot, models);
+    std::vector<ConvertedMaterial> converted;
+    for (const std::string &file : findMaterialFiles(materialRoot))
+        if (ConvertedMaterial m; convertMaterialFile(materialRoot, file, textureNames, m, out.errors))
+            converted.push_back(m);
+    if (out.ok())
+        out.cpp = materialsToCpp(mergeMaterials(converted, models));
+    return out;
 }

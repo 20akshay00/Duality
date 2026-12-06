@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include "duality/asset_pipeline/project/generated_cpp.h"
 #include "duality/render/text/font.h"
 
 #include <string>
@@ -66,3 +67,7 @@ bool convertFontFile(const std::string &fontJsonPath, BakedFont &out, std::vecto
 
 // C++ source defining the font as a global Font (for the generated fonts.cpp).
 std::string fontToCpp(const BakedFont &font);
+
+// The font run: the .font.json files into the generated fonts.cpp, one global Font each; the
+// fonts' names go into `names`, for the scenes. Two fonts of one name are an error.
+GeneratedCpp makeFontsCpp(const std::vector<std::string> &fontJsonPaths, std::vector<std::string> &names);

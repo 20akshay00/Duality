@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include "duality/asset_pipeline/project/generated_cpp.h"
+
 #include <string>
 #include <vector>
 
@@ -20,3 +22,7 @@ bool convertInputMap(const std::string &path, const std::string &json, std::stri
 
 // The output when a game has no input.json: binds nothing.
 std::string emptyInputMap();
+
+// The input run: the game's input.json into the generated input.cpp; no file (an empty `path`, or
+// one that doesn't exist) binds nothing.
+GeneratedCpp makeInputCpp(const std::string &path);

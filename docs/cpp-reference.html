@@ -150,7 +150,7 @@ if (cgltf_load_buffers(&options, data, path) != cgltf_result_success)
 if (surface == surfaces.end()) { /* none yet: add one */ }
 bool clash = std::any_of(maps.begin(), maps.end(), [&](const auto &m) { return m.first == name; });`,
     julia: "findfirst(pred, xs) and any(pred, xs).",
-    where: ["duality/asset_pipeline/models/model_converter.cpp", "tools/dlscene/main.cpp"] },
+    where: ["duality/asset_pipeline/models/model_converter.cpp", "duality/asset_pipeline/scenes/scene_folder.cpp"] },
   { name: "std::multiset: a sorted collection that keeps duplicates", since: "C++98", cat: "Library",
     summary: "Like std::set (sorted, compared with <), but equal elements are all kept, so two multisets are equal only when each element appears the same number of times. The strip test compares the triangles a mesh had with the triangles its strips draw this way: order doesn't matter, but a triangle drawn twice or missing does. Tests only.",
     code: `std::multiset<std::array<uint32_t, 3>> want, got;
@@ -611,7 +611,7 @@ std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator
 extern const char *const dlStartScene = "node_tree";
 // duality/platform/nds/main.cpp
 extern const char *const dlStartScene;   // declared here, defined elsewhere`,
-    where: ["duality/platform/nds/main.cpp", "tools/dlscene/main.cpp"] },
+    where: ["duality/platform/nds/main.cpp", "duality/asset_pipeline/scenes/scene_folder.cpp"] },
   { name: "Using C libraries (extern \"C\")", since: "C++98", cat: "Types and syntax",
     summary: "C++ encodes a function's parameter types into its symbol name (name mangling, so overloads can coexist); C doesn't. A C library's functions, compiled by a C compiler, have plain names, so C++ code must declare them extern \"C\" or the linker looks for mangled names that don't exist. C headers meant for both languages wrap their declarations in #ifdef __cplusplus / extern \"C\" { ... }. The PC host compiles Maxmod's headless player as C (gcc) and calls it from C++ through its headers, which do exactly this.",
     code: `// maxmod_common.h (a C header usable from C++)
@@ -630,7 +630,7 @@ void mmStart(mm_word module_ID, mm_pmode mode);
 command = "\"" + command + "\"";   // cmd.exe strips the outer pair
 #endif
 if (std::system(command.c_str()) != 0) { /* report mmutil's log */ }`,
-    where: ["tools/dlscene/main.cpp"] },
+    where: ["duality/asset_pipeline/sound/sound_folder.cpp"] },
   { name: "explicit operator bool", since: "C++11", cat: "Classes",
     summary: "Lets an object be tested in a condition (if (ref), !ref, ref && ...) like a pointer, but 'explicit' stops it from silently converting to bool elsewhere (int n = ref; would otherwise compile). NodeRef uses it: 'is this reference set?'. operator-> and operator* make it usable like a pointer too.",
     code: `explicit operator bool() const { return node_ != nullptr; }
@@ -753,7 +753,7 @@ into.children.insert(into.children.end(), std::make_move_iterator(files.begin())
 std::optional<std::string> text = sources(name);
 if (!text) return error(where, "unknown scene '" + name + "'");
 json inner = json::parse(*text);`,
-    where: ["duality/asset_pipeline/scenes/scene_converter.h", "tools/dlscene/main.cpp", "duality/pc_tools/scene_files.cpp"] },
+    where: ["duality/asset_pipeline/scenes/scene_converter.h", "duality/asset_pipeline/scenes/scene_folder.cpp", "duality/pc_tools/scene_files.cpp"] },
   { name: "std::endian", since: "C++20", cat: "Memory",
     summary: "From <bit>: std::endian::native equals std::endian::little or big, the byte order of the machine being compiled for. A static_assert on it turns 'this file format assumes little-endian' from a comment into a build error on any machine where it isn't true. The DS (ARM) and the PC (x86) are both little-endian.",
     code: `static_assert(std::endian::native == std::endian::little,

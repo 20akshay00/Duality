@@ -1,0 +1,93 @@
+// The scene run (scene_folder.h): the checks across a game's scene files that no single scene's
+// conversion can make, such as which scene the game starts in.
+
+#include "duality/asset_pipeline/project/input_converter.h"
+#include "duality/asset_pipeline/scenes/scene_folder.h"
+#include "tests/check.h"
+
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
+
+namespace {
+
+namespace fs = std::filesystem;
+
+// A folder of minimal scene files, one per name.
+std::vector<std::string> sceneFiles(const std::string &folder, const std::vector<std::string> &fileNames)
+{
+    const fs::path dir = fs::temp_directory_path() / folder;
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    std::vector<std::string> paths;
+    for (const std::string &name : fileNames)
+    {
+        const fs::path p = dir / name;
+        std::ofstream(p, std::ios::binary) << R"({ "nodes": [ { "name": "Root", "type": "Node" } ] })";
+        paths.push_back(p.generic_string());
+    }
+    return paths;
+}
+
+bool hasError(const GeneratedCpp &run, const std::string &part)
+{
+    for (const std::string &e : run.errors)
+        if (e.find(part) != std::string::npos)
+            return true;
+    return false;
+}
+
+} // namespace
+
+TEST(scene_run_starts_in_the_only_scene)
+{
+    SceneRunInputs in;
+    in.sceneFiles = sceneFiles("duality_scene_run_one", {"level1.scene.json"});
+    std::string fontsCpp;
+    const GeneratedCpp run = makeScenesCpp(in, fontsCpp);
+    CHECK(run.ok());
+    CHECK(run.cpp.find("DL_SCENE(level1, level1_bytes);") != std::string::npos);
+    CHECK(run.cpp.find("dlStartScene = \"level1\"") != std::string::npos);
+    CHECK(run.cpp.find("dlStartSceneOther = \"\"") != std::string::npos);
+}
+
+TEST(scene_run_needs_a_start_scene_among_several)
+{
+    SceneRunInputs in;
+    in.sceneFiles = sceneFiles("duality_scene_run_two", {"a.scene.json", "b.scene.json"});
+    std::string fontsCpp;
+    GeneratedCpp run = makeScenesCpp(in, fontsCpp);
+    CHECK(hasError(run, "several scenes; set START_SCENE"));
+    CHECK(run.cpp.empty()); // nothing to write when the build fails
+
+    in.start = "c";
+    run = makeScenesCpp(in, fontsCpp);
+    CHECK(hasError(run, "START_SCENE 'c' is not a scene (scenes: a b)"));
+
+    in.start = "b";
+    in.startOther = "d";
+    run = makeScenesCpp(in, fontsCpp);
+    CHECK(run.errors.size() == 1 && hasError(run, "START_SCENE_OTHER 'd' is not a scene"));
+
+    in.startOther = "a";
+    run = makeScenesCpp(in, fontsCpp);
+    CHECK(run.ok() && run.cpp.find("dlStartSceneOther = \"a\"") != std::string::npos);
+}
+
+TEST(scene_run_rejects_a_file_name_that_is_no_identifier)
+{
+    SceneRunInputs in;
+    in.sceneFiles = sceneFiles("duality_scene_run_names", {"level1.scene.json", "my level.scene.json"});
+    in.start = "level1";
+    std::string fontsCpp;
+    const GeneratedCpp run = makeScenesCpp(in, fontsCpp);
+    CHECK(run.errors.size() == 1 && hasError(run, "my level.scene.json: error: scene files are named NAME.scene.json"));
+}
+
+TEST(input_run_without_a_file_binds_nothing)
+{
+    const GeneratedCpp run = makeInputCpp("");
+    CHECK(run.ok() && run.cpp == emptyInputMap());
+    CHECK(makeInputCpp("no_such_folder/input.json").cpp == emptyInputMap());
+}

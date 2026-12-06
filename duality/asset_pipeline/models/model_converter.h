@@ -60,6 +60,7 @@
 
 #include "duality/asset_pipeline/art/art_converter.h"
 #include "duality/asset_pipeline/models/material_converter.h"
+#include "duality/asset_pipeline/project/generated_cpp.h"
 #include "duality/render/3d/bone_pose.h"
 
 #include <array>
@@ -174,6 +175,18 @@ std::string modelReportLine(const ConvertedModel &model);
 // The materials a build uses: the files' (materials/), and the models' that no file replaces.
 std::vector<ConvertedMaterial> mergeMaterials(const std::vector<ConvertedMaterial> &files,
                                               const std::vector<ConvertedModel> &models);
+// The textures a material may name: the art folder's (none for an empty `artRoot`), the game's own
+// (procedural) ones and the models'.
+std::vector<std::string> materialTextureNames(const std::string &artRoot, const std::vector<ConvertedModel> &models);
+
+// The model run: every model under `root` into the generated models.cpp (meshes and their 3D
+// textures). A texture name the art folder or the game's code already uses is an error. Each model's
+// DS cost goes into `report`.
+GeneratedCpp makeModelsCpp(const std::string &root, const std::string &artRoot);
+// The material run: the files under `materialRoot` and the models' own materials (mergeMaterials) into
+// the generated materials.cpp. The models' problems are the model run's to report.
+GeneratedCpp makeMaterialsCpp(const std::string &materialRoot, const std::string &artRoot,
+                              const std::string &modelRoot);
 
 // --- Parts, exposed for the tests ---
 
