@@ -188,3 +188,12 @@ settings, Paths), and names the full zip as the other way.
   - Left for piece 3: the warning when BlocksDS's `version.txt` differs from `toolchain.lock`, since the
     lock's format is made there.
   - Not yet seen in the GUI: the settings section.
+- **Piece 3 built 2026-12-06; not yet released.** `tools/toolchain/` installs the toolchain (Windows: a
+  private MSYS2 with Wonderful; Linux and macOS: Wonderful's bootstrap and package files), writes
+  `toolchain.lock` and makes D6's cuts. The workflow builds the full zips for tags, by hand and on
+  `full-zip/*` branches. The editor warns when BlocksDS differs from the lock's version. Run 47645900101
+  (branch `full-zip/toolchain`, `f1b7cd2`) passed every job. On Windows the showcase built for the DS
+  and the PC from a second unzipped copy. Full zips: Windows 399 MB, Linux 208 MB, macOS 151 MB.
+  - Left: the GPL source archives (D4). Until they exist, the full zips stay out of the release.
+  - `wf-config` no longer knows the repository name `blocks`, so both installers write
+    `etc/pacman.d/10-blocksds.conf` themselves, as the spike did.
