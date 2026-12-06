@@ -52,3 +52,18 @@ None of it blocks 3D. Remove an entry when it's done.
 
 - Its known limitations are kept in architecture.md, "The editor's known limitations". Left from the
   smaller-v1 list: change node type, script on an instance, multi/box select.
+
+## Apps (engine stays a game engine; these help games too)
+
+Rule: an app feature enters the engine only when a real program needs it, as a node or a reachable
+lower-level call.
+
+- **Scrolling list + D-pad focus**: scroll container, item list, focus moved by the D-pad. Needed by
+  the launcher's library picker.
+- **Unicode text** beyond Latin (banner titles are UTF-16, often Japanese); joins multi-line wrapping
+  above. Needed by the launcher.
+- **Card reads that don't stall the frame**: spread over frames or in the background. Needed by
+  folder paging and image streaming.
+- **Idle frame mode**: run logic only on input or a timer, to save battery. Needed by the launcher.
+- Later, on demand only: text editing (cursor, selection), drag-scroll and long press, PNG/WAV/MP3
+  decoded from the card, INI/JSON helpers. Out of scope: HTTP/TLS, undo/clipboard, document formats.
