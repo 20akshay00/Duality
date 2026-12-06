@@ -134,12 +134,13 @@ const char *startProgram(const char *path);
 
 // --- Engine-internal -----------------------------------------------------------
 
-constexpr int NAME_MAX = 10;
+// The owner's name in the console settings, in characters (not NAME_MAX: macOS defines that macro).
+constexpr int OWNER_NAME_MAX = 10;
 
 // What the platform reads from the console's settings.
 struct Settings
 {
-    char name[NAME_MAX + 1] = ""; // already ASCII (see asciiFromUtf16 / asciiFromUtf8)
+    char name[OWNER_NAME_MAX + 1] = ""; // already ASCII (see asciiFromUtf16 / asciiFromUtf8)
     Language language = Language::English;
     uint8_t theme = 11; // 0-15; 11 is blue
     Birthday birthday;

@@ -67,7 +67,7 @@ void init()
 {
     settings_ = Settings{};
     platform::readSettings(settings_);
-    settings_.name[NAME_MAX] = '\0';
+    settings_.name[OWNER_NAME_MAX] = '\0';
     sleepOnLid_ = true;
 }
 

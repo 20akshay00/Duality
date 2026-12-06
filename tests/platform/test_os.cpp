@@ -12,7 +12,7 @@ bool same(const char *a, const char *b) { return std::strcmp(a, b) == 0; }
 
 TEST(utf16_names_become_ascii)
 {
-    char out[os::NAME_MAX + 1];
+    char out[os::OWNER_NAME_MAX + 1];
     const uint16_t plain[] = {'A', 'k', 'i'};
     CHECK(os::asciiFromUtf16(plain, 3, out, sizeof out) && same(out, "Aki"));
 
@@ -31,7 +31,7 @@ TEST(utf16_names_become_ascii)
 
 TEST(utf8_names_become_ascii)
 {
-    char out[os::NAME_MAX + 1];
+    char out[os::OWNER_NAME_MAX + 1];
     CHECK(os::asciiFromUtf8("sam", out, sizeof out) && same(out, "sam"));
     CHECK(os::asciiFromUtf8("Jos\xC3\xA9", out, sizeof out) && same(out, "Jose"));     // José
     CHECK(!os::asciiFromUtf8("\xE3\x81\x82", out, sizeof out) && same(out, ""));      // あ
