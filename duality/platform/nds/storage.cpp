@@ -136,6 +136,33 @@ int readCardFile(const char *path, uint32_t offset, uint8_t *out, int capacity)
     return failed ? -1 : int(n);
 }
 
+const char *cardRoot() { return storageAvailable() ? drive_ : ""; }
+
+bool writeCardFile(const char *path, const uint8_t *data, int size)
+{
+    char full[256], fresh[256];
+    if (!storageAvailable() || !cardPath(path, full))
+        return false;
+    const int n = std::snprintf(fresh, sizeof fresh, "%s.new", full);
+    if (n <= 0 || n >= int(sizeof fresh))
+        return false;
+    std::FILE *f = std::fopen(fresh, "wb");
+    if (!f)
+        return false;
+    bool ok = std::fwrite(data, 1, size_t(size), f) == size_t(size);
+    ok &= std::fflush(f) == 0;
+    ok &= std::fclose(f) == 0;
+    if (!ok)
+    {
+        std::remove(fresh);
+        return false;
+    }
+    errno = 0;
+    if (std::remove(full) != 0 && errno != ENOENT) // FAT's rename won't replace a file
+        return false;
+    return std::rename(fresh, full) == 0;
+}
+
 bool listCardFolder(const char *path, CardEntryFunction each, void *context)
 {
     char full[256];

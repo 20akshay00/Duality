@@ -1,6 +1,6 @@
 // See resident_loader.h.
 
-#if defined(DL_LINK)
+#if defined(DL_LINK) || defined(DL_START_PROGRAMS)
 
 #include "duality/platform/nds/remote/resident_loader.h"
 
@@ -274,9 +274,12 @@ const char *startThroughResidentLoader(const char *path, const char *returnPath)
     // _exit, not exit: no cleanup handlers, which might wait for interrupts. libnds's _exit jumps
     // into the stub's arm9reboot, which starts the loader, which starts path.
     REG_IME = 0;
+    // Whatever the program wrote to RAM for the next one (TWiLight's flags at 0x02000000, say)
+    // must leave the cache: the loader resets the ARM9 without writing it back.
+    DC_FlushAll();
     _exit(0);
 }
 
 } // namespace remote
 
-#endif // DL_LINK
+#endif // DL_LINK || DL_START_PROGRAMS

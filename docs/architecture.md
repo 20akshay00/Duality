@@ -1833,6 +1833,19 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     no heap). DS: the drive the save storage mounts, `opendir` / `readdir`. PC host: the folder
     `DUALITY_CARD_DIR` names (`--card DIR` sets it), wide paths on Windows; none: the calls fail and
     the host says so once. Writing anywhere on the card is left out until a game needs it.
+- **Built 2026-12-05: writing card files, starting programs** (the launcher's L3: it hands launches to
+  TWiLight Menu++ by editing its settings.ini and starting its `main.srldr`):
+  - `card::write(path, data, size)`: the whole file to `<path>.new`, then remove + rename (FAT's
+    rename won't replace), so a failed write leaves the old file. `card::root()`: `"sd:/"` / `"fat:/"`
+    for paths handed to other programs (PC host `"sd:/"`). Platform: `writeCardFile`, `cardRoot`.
+  - `os::startProgram(path)` (`platform::startProgram`; DS in `nds/programs.cpp`): points the loader
+    TWiLight left in RAM at the file and quits into it, dlrun's mechanism (`remote/resident_loader.*`,
+    now built with `DL_LINK` or `DL_START_PROGRAMS`). Opt-in, `START_PROGRAMS := 1` in a game's
+    Makefile, because the loader must be copied at start-up (`platform::init`; a 40 KB array). The
+    whole data cache is written back before the jump, so RAM a program leaves for the next one
+    (TWiLight's flags at 0x02000000) arrives. The loader stays pointed at the program: one that just
+    quits restarts, unless it re-points the loader (TWiLight's programs install a fresh one). PC host:
+    prints the path and quits.
   - `render/image_texture.h`: `ImageTexture` / `ImageTextureOf<W, H>`, a 4bpp one-frame sprite
     texture whose tiles and 16 colours the game sets (Godot's ImageTexture; storage in the object,
     like `CanvasTextureOf`). `Texture::image` gives it an exclusive palette slot

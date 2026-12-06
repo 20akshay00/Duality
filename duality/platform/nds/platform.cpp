@@ -10,6 +10,9 @@
 #include "duality/core/memory/block_allocator.h"
 #if defined(DL_LINK)
 #include "duality/platform/nds/remote/debug_link.h"
+#elif defined(DL_START_PROGRAMS)
+#include "duality/core/debug.h"
+#include "duality/platform/nds/remote/resident_loader.h"
 #endif
 
 #include <initializer_list>
@@ -851,6 +854,11 @@ void init()
     consoleDebugInit(DebugDevice_NOCASH); // stderr (debug::log) to the emulator's log
 #if defined(DL_LINK)
     debug_link::start(); // debug builds: the Wi-Fi link to the PC (remote/debug_link.h)
+#elif defined(DL_START_PROGRAMS)
+    // os::startProgram reuses the loader TWiLight left in RAM: copy it before anything can
+    // overwrite it (remote/resident_loader.h). Started some other way, there is none to keep.
+    if (!remote::keepResidentLoader())
+        debug::log("startProgram: no loader in RAM (not started from TWiLight Menu++)");
 #endif
 }
 

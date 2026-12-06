@@ -261,6 +261,12 @@ endif
 ifeq ($(LINK),receiver)
     DS_DEFINES += -DDL_RECEIVER
 endif
+# START_PROGRAMS := 1 (the game's Makefile): os::startProgram can start another .nds, through the
+# loader TWiLight Menu++ leaves in RAM (duality/platform/nds/remote/resident_loader.h). It keeps a
+# copy of that loader from start-up, up to 40 KB of RAM. Debug builds have it anyway (DL_LINK).
+ifeq ($(START_PROGRAMS),1)
+    DS_DEFINES += -DDL_START_PROGRAMS
+endif
 
 # Includes: "duality/..." from the engine, game headers relative to the game folder.
 INCLUDEFLAGS := -I$(DUALITY) -I. $(foreach path,$(LIBDIRS),-I$(path)/include)

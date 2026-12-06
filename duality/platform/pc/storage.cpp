@@ -129,6 +129,43 @@ int readCardFile(const char *path, uint32_t offset, uint8_t *out, int capacity)
     return failed ? -1 : int(n);
 }
 
+const char *cardRoot()
+{
+    std::filesystem::path unused;
+    return cardPath("", unused) ? "sd:/" : "";
+}
+
+bool writeCardFile(const char *path, const uint8_t *data, int size)
+{
+    std::filesystem::path full;
+    if (!cardPath(path, full))
+        return false;
+    std::filesystem::path fresh = full;
+    fresh += ".new";
+#ifdef _WIN32
+    std::FILE *f = _wfopen(fresh.c_str(), L"wb");
+#else
+    std::FILE *f = std::fopen(fresh.c_str(), "wb");
+#endif
+    if (!f)
+        return false;
+    bool ok = std::fwrite(data, 1, size_t(size), f) == size_t(size);
+    ok &= std::fflush(f) == 0;
+    ok &= std::fclose(f) == 0;
+    std::error_code ec;
+    if (!ok)
+    {
+        std::filesystem::remove(fresh, ec);
+        return false;
+    }
+    // As on the DS: remove, then rename (FAT's rename won't replace a file).
+    std::filesystem::remove(full, ec);
+    if (ec)
+        return false;
+    std::filesystem::rename(fresh, full, ec);
+    return !ec;
+}
+
 bool listCardFolder(const char *path, CardEntryFunction each, void *context)
 {
     std::filesystem::path full;

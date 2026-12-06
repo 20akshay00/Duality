@@ -61,6 +61,8 @@ Battery battery()
 
 int setBacklight(int level) { return platform::setBacklight(level); }
 
+const char *startProgram(const char *path) { return platform::startProgram(path); }
+
 void init()
 {
     settings_ = Settings{};

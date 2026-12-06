@@ -380,6 +380,23 @@ int readCardFile(const char *path, uint32_t offset, uint8_t *out, int capacity)
     return n;
 }
 
+bool writeCardFile(const char *path, const uint8_t *data, int size)
+{
+    host_platform::Card &c = host_platform::card();
+    if (!c.present || c.failWrites)
+        return false;
+    c.files[path] = std::vector<uint8_t>(data, data + size);
+    return true;
+}
+
+const char *cardRoot() { return host_platform::card().present ? "sd:/" : ""; }
+
+const char *startProgram(const char *path)
+{
+    host_platform::card().startedProgram = path;
+    return "the test platform starts nothing";
+}
+
 bool listCardFolder(const char *path, CardEntryFunction each, void *context)
 {
     host_platform::Card &c = host_platform::card();

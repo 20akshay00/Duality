@@ -92,6 +92,9 @@ bool storageAvailable() { return false; }
 int readFile(const char *, uint8_t *, int) { return -1; }
 int readCardFile(const char *, uint32_t, uint8_t *, int) { return -1; }
 bool listCardFolder(const char *, CardEntryFunction, void *) { return false; }
+bool writeCardFile(const char *, const uint8_t *, int) { return false; }
+const char *cardRoot() { return ""; }
+const char *startProgram(const char *) { return "no programs here"; }
 bool writeFile(const char *, const uint8_t *, int) { return false; }
 bool renameFile(const char *, const char *) { return false; }
 bool removeFile(const char *) { return true; }

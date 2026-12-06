@@ -234,6 +234,20 @@ int readCardFile(const char *path, uint32_t offset, uint8_t *out, int capacity);
 // there's no such folder.
 using CardEntryFunction = void (*)(const char *name, bool isFolder, void *context);
 bool listCardFolder(const char *path, CardEntryFunction each, void *context);
+// Creates or replaces the file at `path` (its folder must exist): all of it goes to "<path>.new"
+// first, then the old file is removed and the new one renamed into place. True once it is there.
+// A failed write leaves the old file as it was, and a power cut between the last two steps leaves
+// "<path>.new" with the whole new content.
+bool writeCardFile(const char *path, const uint8_t *data, int size);
+// The card's root as other programs name it: "sd:/" (a DSi's SD card) or "fat:/" (a flashcart).
+// PC host: "sd:/". "" when there's no card.
+const char *cardRoot();
+
+// Starts the .nds file at `path` (from the card's root) and quits (os.h, os::startProgram).
+// Returns only when it can't, with the reason. DS / DSi: through the loader TWiLight Menu++ left
+// in RAM (nds/remote/resident_loader.h), in builds with START_PROGRAMS=1. PC host: says which
+// program it would start, then quits.
+const char *startProgram(const char *path);
 
 // The console (os.h). readSettings fills what it knows (DS: the firmware's user
 // settings, waiting the frame or two the ARM7 takes to read them; PC: the account's

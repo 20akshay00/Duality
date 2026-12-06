@@ -47,7 +47,8 @@ Emulators: `..\melonDS.exe`, `..\DeSmuME.exe`. From PowerShell run `.cmd` files 
   SceneStage, `renderer_3d`; `io/` scene files; node types in `2d/`, `3d/`, `audio/`, `gui/`) -> the game. Tests mirror the folders.
   `duality/tools/` and `tools/` are PC-only (converters, `dlscene`), never in a ROM.
 - **Wi-Fi link to a DSi** (docs/remote-run.html): the DSi's end in `duality/platform/nds/remote/` (built with
-  `DL_LINK`: `build DEBUG=1` -> `build/ds-debug/NAME.nds`, and dlrun); `link/`: `protocol.h` (messages),
+  `DL_LINK`: `build DEBUG=1` -> `build/ds-debug/NAME.nds`, and dlrun; `resident_loader` also with
+  `START_PROGRAMS := 1`, for `os::startProgram`); `link/`: `protocol.h` (messages),
   `receiver/` (dlrun.nds), PC side `sender.cpp` + `dsi_watcher.cpp` (`tools\dlsend GAME.nds [--watch]`; the
   editor's Project > Watch the DSi, `editor/project/dsi_watch`), `probe/` (R0). The editor's Play target
   "DSi (Wi-Fi)" (R5): `game_runner` + `link/dsi_choice`, panel `editor/panels/dsi_panel`.

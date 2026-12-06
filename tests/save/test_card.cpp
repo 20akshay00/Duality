@@ -55,6 +55,15 @@ TEST(card_list_folder_gives_files_and_folders_once)
     CHECK(!found);
 }
 
+TEST(card_root_names_the_drive_or_nothing)
+{
+    fillCard();
+    CHECK(std::string(card::root()) == "sd:/");
+    host_platform::card().present = false;
+    CHECK(std::string(card::root()).empty());
+    host_platform::card() = {};
+}
+
 TEST(card_without_a_card_fails)
 {
     fillCard();
@@ -63,5 +72,30 @@ TEST(card_without_a_card_fails)
     bool found = true;
     CHECK(card::read("boot.nds", 0, out, 1) == -1);
     CHECK(listing("", &found).empty() && !found);
+    host_platform::card() = {};
+}
+
+TEST(card_write_replaces_a_whole_file)
+{
+    fillCard();
+    const uint8_t text[] = {'a', '=', '1'};
+    CHECK(card::write("roms/nds/RPG/a.nds", text, 3)); // replaces: no old bytes left over
+    uint8_t out[8] = {};
+    CHECK(card::read("roms/nds/RPG/a.nds", 0, out, 8) == 3);
+    CHECK(out[0] == 'a' && out[2] == '1');
+    CHECK(card::write("new.ini", text, 3)); // creates
+    CHECK(card::read("new.ini", 0, out, 8) == 3);
+    host_platform::card() = {};
+}
+
+TEST(card_write_that_fails_says_so)
+{
+    fillCard();
+    host_platform::card().failWrites = true;
+    const uint8_t text[] = {'x'};
+    CHECK(!card::write("boot.nds", text, 1));
+    host_platform::card().present = false;
+    host_platform::card().failWrites = false;
+    CHECK(!card::write("boot.nds", text, 1));
     host_platform::card() = {};
 }

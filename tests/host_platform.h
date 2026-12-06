@@ -79,7 +79,9 @@ Storage &storage();
 struct Card
 {
     bool present = true;
+    bool failWrites = false;           // writeCardFile fails (a full or locked card)
     std::map<std::string, std::vector<uint8_t>> files;
+    std::string startedProgram;        // the last path given to startProgram
 };
 Card &card();
 

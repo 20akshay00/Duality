@@ -293,6 +293,14 @@ const KeyMap KEYS[] = {
 
 namespace platform {
 
+// The PC host has no other programs to start: it says which one, as the DS would start it, and quits.
+const char *startProgram(const char *path)
+{
+    std::printf("duality: start program sd:/%s (the PC host quits instead)\n", path);
+    std::fflush(stdout);
+    quit();
+}
+
 void init()
 {
     HostState &h = host();

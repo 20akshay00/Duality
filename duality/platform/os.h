@@ -22,7 +22,7 @@
 
 /// @page OS
 /// The console itself: the date and time, its owner's settings, the battery, the backlight,
-/// and sleeping when the lid closes.
+/// sleeping when the lid closes, and starting another program.
 ///
 ///     os::DateTime t = os::now();                   // t.hour, t.weekday, ...
 ///     if (!*progress.name) copy(os::userName());    // the owner's name, from the console's settings
@@ -120,6 +120,17 @@ Battery battery();
 /// off). A DSi keeps the setting after it is switched off, as its own menu does. PC host: dims
 /// the window.
 int setBacklight(int level);
+
+/// Starts another program, the .nds file at `path` (from the card's root, as card::read takes
+/// it), and quits this one. Returns only when it can't, with the reason.
+///
+/// Save first: nothing runs after the call. The program gets its own path as its one argument.
+/// DS / DSi: needs `START_PROGRAMS := 1` in the game's Makefile, and the game must have been
+/// started by TWiLight Menu++, whose loader it reuses (it stays in RAM after a launch). That
+/// loader keeps pointing at the program: if the program just quits, it starts again, unless it
+/// is one of TWiLight's own, which point the loader back at the menu. PC host: prints which
+/// program it would start, then quits.
+const char *startProgram(const char *path);
 
 // --- Engine-internal -----------------------------------------------------------
 
