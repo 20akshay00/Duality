@@ -69,6 +69,10 @@ cache
   A small fast memory in the ARM9 that keeps copies of recently used main RAM. Reading data that is in
   the cache costs one cycle; reading data that isn't costs dozens.
 
+calibration
+  The two touches a player makes in System Settings, kept in the console's firmware. libnds uses them
+  to turn the touch screen's readings into pixels, so a careless calibration moves every touch.
+
 clock
   The signal that steps a processor or a bus: 67 MHz means 67 million {term}`cycles <cycle>` a
   second.
@@ -84,6 +88,10 @@ depth buffer
 dither
   Mixing pixels of two colours in a pattern so that, from a distance, they look like a colour in
   between. duality's art import doesn't do it; an art program can.
+
+DLDI
+  Dynamically Linked Device Interface: a small driver that each flashcart supplies and that is patched
+  into a homebrew program when it starts, so the program can read and write the flashcart's SD card.
 
 DMA
   Direct memory access: a hardware unit that copies memory without the processor, either at once or
@@ -128,9 +136,17 @@ extended layer
   and given palettes, or a bitmap instead of tiles. duality's image layers (Front and Back) are
   extended layers.
 
+FAT
+  The file system of SD cards (File Allocation Table). BlocksDS provides it, so a homebrew program
+  saves with ordinary files.
+
 fixed point
   Numbers with fractions stored as whole numbers: duality's `fx12` keeps 12 bits after the binary
   point, so it counts in steps of 1/4096. Used because the DS has no {term}`FPU`.
+
+flashcart
+  A cartridge with an SD card slot, for running homebrew on a DS. It is not a Nintendo product; each
+  kind has its own {term}`DLDI` driver.
 
 fog
   3D surfaces fading into one colour with distance, by a table of 32 steps. One fog per 3D picture.

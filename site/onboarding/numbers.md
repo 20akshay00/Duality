@@ -132,6 +132,9 @@ Sizes: 1 KB = 1024 bytes, 1 MB = 1024 KB.
 | Who can play sound | the ARM7 only | as above |
 | Output | 32,768 samples a second, 10 bits | [DS Sound Control Registers](https://problemkaputt.de/gbatek.htm#dssoundcontrolregisters) |
 | Microphone | 12 bits, read by the ARM7 through the touch screen controller | [DS Touch Screen Controller (TSC)](https://problemkaputt.de/gbatek.htm#dstouchscreencontrollertsc) |
-| Buttons | 10 (the + pad's four, A, B, X, Y, L, R, Start, Select), plus pen down and the lid | [DS Keypad](https://problemkaputt.de/gbatek.htm#dskeypad) |
+| Buttons | 12 (the + pad's four, A, B, X, Y, L, R, Start, Select), plus pen down and the lid | [DS Keypad](https://problemkaputt.de/gbatek.htm#dskeypad) |
 | Who reads X, Y, pen and lid | the ARM7 only | as above |
+| Touch screen | the bottom screen only, one point at a time, as two 12-bit readings | [DS Touch Screen Controller (TSC)](https://problemkaputt.de/gbatek.htm#dstouchscreencontrollertsc) |
+| Touch calibration | two taps from System Settings, each kept as a reading and its pixel in the firmware | [DS Firmware User Settings](https://problemkaputt.de/gbatek.htm#dsfirmwareusersettings) |
 | Cartridge save chips | EEPROM 0.5, 8, 64, 128 KB; FRAM 8, 32 KB; flash 256 KB to 8 MB | [DS Cartridge Backup](https://problemkaputt.de/gbatek.htm#dscartridgebackup) |
+| A store of save data (duality: write, rename, rename, remove) | 2.5 ms for 42 bytes in melonDS with an SD card image; a DSi's card: measurement pending | measured, `examples/course/11-input-save` README |

@@ -1,0 +1,5 @@
+// Input and saves' actions (core/input/input.h). The Keyboard uses the built-in ui_ actions.
+{
+  "save": ["R"],
+  "rebind": ["Select"]
+}

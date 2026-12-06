@@ -1,0 +1,28 @@
+{
+  // Input and saves: the top screen shows what was saved and what the input reads, the bottom one
+  // holds the Keyboard. The labels are filled in by the InputSave node (source/input_save.h).
+  "nodes": [
+    { "name": "InputSave", "type": "InputSave",
+      "props": { "keyboard": "Keyboard", "saved": "Saved", "status": "Status", "binding": "Binding",
+                 "touchInfo": "Touch", "lidInfo": "Lid" } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "INPUT AND SAVES", "position": [128, 8], "align": "Center", "color": "#ffe070" } },
+    { "name": "Saved", "type": "Label", "parent": ".", "props": { "text": "", "position": [128, 32], "align": "Center" } },
+    { "name": "Status", "type": "Label", "parent": ".",
+      "props": { "text": "", "position": [128, 48], "align": "Center", "color": "#a0c8ff" } },
+    { "name": "Binding", "type": "Label", "parent": ".", "props": { "text": "", "position": [128, 72], "align": "Center" } },
+    { "name": "Touch", "type": "Label", "parent": ".", "props": { "text": "", "position": [128, 88], "align": "Center" } },
+    { "name": "Lid", "type": "Label", "parent": ".", "props": { "text": "", "position": [128, 104], "align": "Center" } },
+    { "name": "Typed", "type": "Label", "parent": ".",
+      "props": { "text": "", "position": [128, 136], "align": "Center", "color": "#ffe070" } },
+    { "name": "Help", "type": "Label", "parent": ".",
+      "props": { "text": "Start: keep the name  Select: move Save", "position": [128, 180], "align": "Center",
+                 "font": "ark10", "color": "#a0c8ff" } },
+
+    { "name": "Keyboard", "type": "Keyboard", "parent": ".",
+      "props": { "position": [128, 392], "maxLength": 12, "label": "../Typed", "autofocus": true } }
+  ],
+  "connections": [
+    { "from": "Keyboard", "signal": "submitted", "to": ".", "method": "onSubmitted" }
+  ]
+}

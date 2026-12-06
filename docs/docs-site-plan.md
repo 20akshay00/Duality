@@ -34,7 +34,7 @@ One line per piece: when, commit, pending checks. What a piece built: its commit
 | O-8 3D | done 2026-12-05, 6a63b82; approval waits on **the per-line limit measured on a DSi** (same pattern as O-5) |
 | O-9 sound | done 2026-12-06, f908280 (facts lists for O-10, O-11: 5440f9a); owner to check the three widgets and `09-sound` on melonDS / a DS |
 | O-10 time and memory | done 2026-12-06, b23e25a; owner to check `heap-vs-pool`, `unaligned-load` and `10-budget` on melonDS / a DS |
-| O-11 chapter | not started |
+| O-11 input and saves | done 2026-12-06; owner to check `touch-calibration`, `save-versions` and `11-input-save` on melonDS / a DS; **a store's time on a DSi** to measure (table in the example's README) |
 | H-1 hosting | later (repo is private; local preview until then) |
 | X-1 the engine in the browser (WebAssembly) | later, optional |
 

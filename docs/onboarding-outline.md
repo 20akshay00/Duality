@@ -343,4 +343,8 @@ Facts (collected 2026-12-06 from architecture.md and the code; a chapter session
   `save::available()` false and the game runs, never a panic; a store took 2.5 ms in melonDS; mounting
   (~20 KB cache) on the first save call. PC host: SDL's preference folder or `DUALITY_SAVE_DIR`
   (architecture.md, *Phase 9*).
-- Open: touch calibration (libnds from the firmware? check `platform/nds`); a store's time on a real DSi.
+- Open: a store's time on a real DSi (the example measures it).
+- Found in O-11: touch calibration is libnds's `touchRead` (`platform/nds/platform.cpp`), from the two
+  calibration points in the firmware's user settings (`calX1`.. in libnds's `system.h`). The DS has 12
+  buttons, not 10 (numbers.md fixed); the ARM9 reads 10, X and Y come through the ARM7. Renaming the
+  `DL_SAVE` struct makes old saves Corrupt (its type id is in the header) unless `DL_SAVE_AS`.

@@ -29,9 +29,10 @@ real thing (or in an emulator). You don't need to know anything about graphics h
    numbers, and why DS music is mostly not a recording.
 10. [Time and memory](budget.md): where a frame's time goes and how to measure it on the DS, memory
     without a heap, and what the PC host can't tell you.
-11. Input and saves
+11. [Input and saves](input.md): 12 buttons, a touch screen that reports what the player
+    calibrated, a keyboard drawn as one picture, and saves as files on an SD card.
 
-Chapters without a link aren't written yet. If you meet a word you don't know, it's in the
+If you meet a word you don't know, it's in the
 [glossary](glossary.md); every number the course uses, and where it comes from, is on
 [Numbers and sources](numbers.md).
 
@@ -48,6 +49,7 @@ layers
 3d
 sound
 budget
+input
 numbers
 glossary
 ```
