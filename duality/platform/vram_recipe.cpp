@@ -225,7 +225,7 @@ VramRecipe VramRecipe::allVram3D()
              use(BankUse::SubBg), use(BankUse::SubSprites)}};
 }
 
-// Dual-screen 3D without swapping the engines' screens (3D-15; probes/dual3d proved it): B holds
+// Dual-screen 3D without swapping the engines' screens (3D-15; hardware_probes/dual_3d proved it): B holds
 // the main engine's picture (main background memory at 128 KB, past E's 64 KB of layers), C the
 // sub engine's; the sub engine's background memory is H + I (48 KB: labels fit), its 3D line in it.
 VramRecipe VramRecipe::dual3D()

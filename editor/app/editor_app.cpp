@@ -1003,7 +1003,8 @@ std::string EditorApp::emulatorPath() const
     if (!settings_.emulatorPath().empty())
         return settings_.emulatorPath();
     // Beside the duality folder, as tools/run.cmd expects it.
-    std::string path = utf8Text((utf8Path(engineFolder_) / ".." / "melonDS.exe").lexically_normal());
+    std::string path =
+        utf8Text((utf8Path(engineFolder_) / ".." / "emulators" / "melonDS" / "melonDS.exe").lexically_normal());
     std::replace(path.begin(), path.end(), '\\', '/');
     return path;
 }

@@ -1,6 +1,6 @@
-// FramesHistory (link/frames_history.h): the last minute of a DSi's Frames reports.
+// FramesHistory (remote_run/frames_history.h): the last minute of a DSi's Frames reports.
 
-#include "link/frames_history.h"
+#include "remote_run/frames_history.h"
 #include "tests/check.h"
 
 namespace {

@@ -1491,7 +1491,7 @@ drawn.</li>
 <p>That last copy has a catch. On the bottom's own frames, line n + 1 isn't captured yet when it is copied (the copy runs
 at the end of line n). So the bottom still shows its previous picture on those frames, and each bottom picture appears on
 the two frames after it was drawn, one frame behind the top. The whole picture is always from one frame: no tearing.
-Reading line n instead would be fresh but drawn one line low; <code>probes/dual3d</code> switches between the two with A.</p>
+Reading line n instead would be fresh but drawn one line low; <code>hardware_probes/dual_3d</code> switches between the two with A.</p>
 <p>Step through the frames, recipe by recipe:</p>
 <div class="recipes" id="dualRecipes"></div>
 <p id="dualNote" class="small"></p>
@@ -1932,7 +1932,7 @@ const R = [
     gets: '128 KB textures, 16 KB palettes, shared by both screens\' scenes',
     keeps: 'Both engines\' own 2D at 60 fps: top BG 64 KB + 16 KB sprites, bottom BG 48 KB + 128 KB sprites (labels on both).',
     loses: 'Main BG0 + BG2, sub BG2; extended palettes; the backdrop gradient\'s DMA; sprites as 3D quads; the echo.',
-    notes: 'R7\'s line copy without the swap (3D-15; proved by probes/dual3d). The bottom shows each picture one frame after the top would.' },
+    notes: 'R7\'s line copy without the swap (3D-15; proved by hardware_probes/dual_3d). The bottom shows each picture one frame after the top would.' },
 ];
 let cur = 'R1';
 // Section 5b: where a texture goes in the texture slots, by the rule of platform/texture_memory.cpp.

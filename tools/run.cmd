@@ -5,13 +5,13 @@ rem   run level3       start in scene "level3" instead
 rem   run desmume      DeSmuME (has VRAM / OAM / memory viewers for debugging)
 rem   run pc           the PC host (SDL window; see docs/pc-host.html)
 rem   run pc level3    the PC host, starting in "level3" (no rebuild needed)
-rem Emulators are expected next to the duality folder (dsbrew\melonDS.exe,
-rem dsbrew\DeSmuME.exe); set MELONDS / DESMUME to override.
+rem Emulators are expected beside the duality folder (dsbrew\emulators\melonDS\melonDS.exe,
+rem dsbrew\emulators\desmume\DeSmuME.exe); set MELONDS / DESMUME to override.
 rem Projects call this through their own run.cmd.
 
 setlocal
-if not defined MELONDS set "MELONDS=%~dp0..\..\melonDS.exe"
-if not defined DESMUME set "DESMUME=%~dp0..\..\DeSmuME.exe"
+if not defined MELONDS set "MELONDS=%~dp0..\..\emulators\melonDS\melonDS.exe"
+if not defined DESMUME set "DESMUME=%~dp0..\..\emulators\desmume\DeSmuME.exe"
 
 set "EMULATOR=%MELONDS%"
 set "TARGET=ds"

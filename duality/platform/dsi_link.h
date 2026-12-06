@@ -1,5 +1,5 @@
 // What the Wi-Fi link to the PC is doing, for a screen that shows it (docs/remote-run.html):
-// dlrun's (link/receiver), and any debug build that wants to. Plain data, on every platform:
+// dlrun's (remote_run/receiver), and any debug build that wants to. Plain data, on every platform:
 //
 //   - DS / DSi: the link (platform/nds/remote/debug_link.cpp) writes it once a frame, in builds
 //     that have the link (DEBUG=1, and dlrun); in others it stays "not present";

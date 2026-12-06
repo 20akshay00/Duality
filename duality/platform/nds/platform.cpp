@@ -391,7 +391,7 @@ volatile uint32_t vblanks = 0;    // VBlanks since start (vblankCount)
 // On a sub-engine frame line n + 1 isn't captured yet, so the bottom screen still shows the last
 // picture: each sub-engine picture is shown on the two frames after it is drawn. The DMA
 // takes the backdrop's channel: no backdrop gradients with dual-screen 3D. Proved first by the
-// raw probe in probes/dual3d.
+// raw probe in hardware_probes/dual_3d.
 constexpr uint8_t THREE_D_LINE_DMA = BACKDROP_DMA;
 bool threeDOn = false;                        // the 3D engine is powered and drawing (setThreeD)
 DualCapture dual;                             // the recipe's; !possible(): no dual-screen 3D

@@ -1,4 +1,4 @@
-// DsiWatcher: listens to a DSi running dlrun or a debug build (link/protocol.h, "Watch"), on a
+// DsiWatcher: listens to a DSi running dlrun or a debug build (remote_run/protocol.h, "Watch"), on a
 // thread of its own: log lines, panics, frame figures. Used by `tools/dlsend --watch` and by the
 // editor's Output (docs/remote-run.html, step R3). Windows only for now (Winsock).
 //
@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "link/watch_stream.h"
+#include "remote_run/watch_stream.h"
 
 #include <atomic>
 #include <functional>

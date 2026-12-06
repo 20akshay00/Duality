@@ -79,7 +79,7 @@ u32 firstClusterOf(const char *path);
 // What the loader starts when this program quits:
 //   path        the .nds to start; nullptr = the menu (cluster 0x0FFFFFFF: TWiLight's BOOT.NDS)
 //   returnPath  nullptr, or a path given to the started program as "--return-to=<returnPath>"
-//               (link/protocol.h, RETURN_TO_ARGUMENT); argv[0] is always path itself.
+//               (remote_run/protocol.h, RETURN_TO_ARGUMENT); argv[0] is always path itself.
 // Writes the kept copy back to RAM; nothing else changes until the program quits (exit, the
 // power button). Returns nullptr on success, else why not.
 const char *pointResidentLoaderAt(const char *path, const char *returnPath);

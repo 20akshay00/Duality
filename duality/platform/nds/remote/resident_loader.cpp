@@ -4,7 +4,7 @@
 
 #include "duality/platform/nds/remote/resident_loader.h"
 
-#include "link/protocol.h"
+#include "remote_run/protocol.h"
 
 #include <nds.h>
 #include <sys/stat.h>

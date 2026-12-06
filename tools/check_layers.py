@@ -24,14 +24,14 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 # Top layers by rank, lowest first. A path's layer is the longest prefix listed here.
 LAYERS = {
     "duality/core": 0,
-    "link/protocol.h": 0,  # the Wi-Fi link's message format: plain data both ends include
+    "remote_run/protocol.h": 0,  # the Wi-Fi link's message format: plain data both ends include
     "duality/platform": 1,
     "duality/render": 2,
     "duality/audio": 2,
     "duality/save": 2,
     "duality/nodes": 3,
     "duality": 4,  # files directly in duality/: app (the main loop), frame_watch
-    "link": 4,
+    "remote_run": 4,
     "duality/asset_pipeline": 5,
     "duality/pc_tools": 6,  # the PC host's monitor and scene reloading; platform/pc calls it through hooks
     "editor": 7,
@@ -65,7 +65,7 @@ ORDERS = {
 ALLOWED = []
 
 FOLDER_LIMIT = 25
-SCANNED = ["duality", "editor", "link"]
+SCANNED = ["duality", "editor", "remote_run"]
 SKIPPED = ["duality/third_party", "duality/build"]
 CODE = (".h", ".hpp", ".cpp", ".c")
 INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.M)

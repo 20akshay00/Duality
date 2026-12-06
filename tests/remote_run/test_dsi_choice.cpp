@@ -1,7 +1,7 @@
-// chooseDsi (link/dsi_choice.h): which DSi Play sends to, from Find's answers.
+// chooseDsi (remote_run/dsi_choice.h): which DSi Play sends to, from Find's answers.
 
-#include "link/dsi_choice.h"
-#include "link/protocol.h"
+#include "remote_run/dsi_choice.h"
+#include "remote_run/protocol.h"
 #include "tests/check.h"
 
 #include <map>

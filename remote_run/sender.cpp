@@ -1,10 +1,10 @@
 // The PC side of the link: see sender.h.
 
-#include "link/sender.h"
+#include "remote_run/sender.h"
 
 #include "duality/core/hash.h"
-#include "link/pc_socket.h"
-#include "link/protocol.h"
+#include "remote_run/pc_socket.h"
+#include "remote_run/protocol.h"
 
 #include <iphlpapi.h>
 

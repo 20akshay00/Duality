@@ -4,14 +4,14 @@
 // A panic is an error line and an entry in Problems (source "DSi"); a new program starting
 // clears it. The Frames reports go into a minute's history, for the DSi panel (step R5).
 //
-// The watching runs on a thread (link/dsi_watcher.h); the app polls every frame for what arrived.
+// The watching runs on a thread (remote_run/dsi_watcher.h); the app polls every frame for what arrived.
 
 #pragma once
 
 #include "editor/output_log/output_log.h"
 #include "editor/project/builds/build_problems.h"
-#include "link/dsi_watcher.h"
-#include "link/frames_history.h"
+#include "remote_run/dsi_watcher.h"
+#include "remote_run/frames_history.h"
 
 #include <mutex>
 #include <optional>

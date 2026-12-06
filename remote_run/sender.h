@@ -1,6 +1,6 @@
 // The PC side of the link (docs/remote-run.html): find DSis running the receiver, and send them a
 // build. Used by tools/dlsend now and by the editor's Play target later (step R5). Windows only
-// for now (Winsock). Messages are in link/protocol.h.
+// for now (Winsock). Messages are in remote_run/protocol.h.
 
 #pragma once
 

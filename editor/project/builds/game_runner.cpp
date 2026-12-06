@@ -1,7 +1,7 @@
 #include "editor/project/builds/game_runner.h"
 
 #include "duality/asset_pipeline/project/utf8_path.h"
-#include "link/dsi_choice.h"
+#include "remote_run/dsi_choice.h"
 
 #include <SDL3/SDL.h>
 
@@ -459,7 +459,7 @@ void GameRunner::sendToDsi(const PlayRequest &r)
         return fail("no DSi answered. Is the PC's hotspot on, and dlrun (or a debug build) running on the DSi?");
     if (choice.kind == remote::DsiChoiceKind::OldLink)
         return fail("the DSi runs an older link (version " + std::to_string(choice.candidates.front().linkVersion) +
-                    "): copy the new link/receiver/dlrun.nds to its SD card and start it");
+                    "): copy the new remote_run/receiver/dlrun.nds to its SD card and start it");
 
     std::string mac = choice.chosen.mac;
     uint32_t code = choice.pairingCode;

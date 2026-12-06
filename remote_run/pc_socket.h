@@ -1,4 +1,4 @@
-// Winsock helpers for the PC side of the link (link/sender.cpp, link/dsi_watcher.cpp).
+// Winsock helpers for the PC side of the link (remote_run/sender.cpp, remote_run/dsi_watcher.cpp).
 
 #pragma once
 

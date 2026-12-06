@@ -27,7 +27,8 @@ Toolchain: BlocksDS via MSYS2 + Wonderful at `C:\msys64` (`tools/build.cmd` sets
 with SDL3 (from bash: `PATH=/c/msys64/ucrt64/bin:$PATH`). Never a bare `g++` (an old GCC 9 may come first).
 `tools/dldoc` (docs.json, the editor's reference) uses libclang (UCRT64 `clang` package; `C:\MinGW64` has an old
 LLVM that must not come first on PATH); its tests are a second program, `build/tests/dldoc_tests.exe`.
-Emulators: `..\melonDS.exe`, `..\DeSmuME.exe`. From PowerShell run `.cmd` files as
+Emulators: `..\emulators\melonDS\melonDS.exe`, `..\emulators\desmume\DeSmuME.exe` (portable: each keeps its
+settings and saves beside it). From PowerShell run `.cmd` files as
 `& "$env:SystemRoot\System32\cmd.exe" /c ".\build.cmd"` (a MinGW `cmd` may shadow it).
 
 ## Working here
@@ -75,10 +76,12 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   `platform/pc`).
 - **Wi-Fi link to a DSi** (docs/remote-run.html): the DSi's end in `duality/platform/nds/remote/` (built with
   `DL_LINK`: `build DEBUG=1` -> `build/ds-debug/NAME.nds`, and dlrun; `resident_loader` also with
-  `START_PROGRAMS := 1`, for `os::startProgram`); `link/`: `protocol.h` (messages),
+  `START_PROGRAMS := 1`, for `os::startProgram`); `remote_run/`: `protocol.h` (messages),
   `receiver/` (dlrun.nds), PC side `sender.cpp` + `dsi_watcher.cpp` (`tools\dlsend GAME.nds [--watch]`; the
-  editor's Project > Watch the DSi, `editor/project/builds/dsi_watch`), `probe/` (R0). The editor's Play target
-  "DSi (Wi-Fi)" (R5): `game_runner` + `link/dsi_choice`, panel `editor/panels/output/dsi_panel`.
+  editor's Project > Watch the DSi, `editor/project/builds/dsi_watch`). The editor's Play target
+  "DSi (Wi-Fi)" (R5): `game_runner` + `remote_run/dsi_choice`, panel `editor/panels/output/dsi_panel`.
+- **`hardware_probes/`**: throwaway raw-libnds ROMs, each answering one hardware question (`wifi/`: R0's
+  round trips and speed; `dual_3d/`: 3D on both screens). Not part of the engine; outside the layer check.
 - **Editor** (`editor/`, above everything; its CLAUDE.md): `document/` (plain C++, tested:
   `scene_queries/` -> `undo/` -> `tree_edits/`, `value_edits/` -> `open_scenes/`; its CLAUDE.md) ->
   `output_log/` -> `project/` (`game_folder/`, `node_types/`, `builds/`: Play and export) -> `widgets/` (ImGui pieces

@@ -659,8 +659,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       (eduroam is WPA2-Enterprise: use the PC's Mobile Hotspot with the PC on eduroam's 2.4 GHz
       network, which the hotspot then shares), debug
       builds only, `.part` + rename on the SD card, no NAND writes; steps R0 (Wi-Fi probe) to R5;
-      R0 done; R1 done (`link/receiver` = dlrun.nds, `link/sender.cpp` + `tools/dlsend`, messages
-      in `link/protocol.h`); R2 done (2026-12-05, works on the DSi): a received build starts through the loader TWiLight
+      R0 done; R1 done (`remote_run/receiver` = dlrun.nds, `remote_run/sender.cpp` + `tools/dlsend`, messages
+      in `remote_run/protocol.h`); R2 done (2026-12-05, works on the DSi): a received build starts through the loader TWiLight
       leaves in RAM (`duality/platform/nds/remote/resident_loader.h`: its header is pointed at
       run.nds, then exit). The usual loader, devkitPro's nds-bootloader, is GPL-2.0+ and duality is
       MIT, so none is copied in; only its header layout is followed. R3 works on the DSi
@@ -668,12 +668,12 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       `arm7_dswifi_maxmod`) carrying the link; the DSi's end lives in the engine,
       `duality/platform/nds/remote/` (dlrun compiles the same files), hooked in at
       `platform::init`, the frame wait (yields to the Wi-Fi thread), `core::panic` and
-      `debug::setLineSink`; Watch streams Log/Panic/Frames to `link/dsi_watcher` (dlsend
+      `debug::setLineSink`; Watch streams Log/Panic/Frames to `remote_run/dsi_watcher` (dlsend
       `--watch`, the editor's Project > Watch the DSi into Output and Problems); quitting a debug
       build returns to dlrun (`--return-to=` argument; L+R+START+SELECT, which the stock ARM7
       program watches; `exit` from inside an interrupt is wrapped, `exit_in_interrupt.cpp`; the
       power button doesn't reach a debug build yet, docs/remote-run.html "Known limitations");
-      R3b works on the DSi (2026-12-05): dlrun is a duality project (`link/receiver`,
+      R3b works on the DSi (2026-12-05): dlrun is a duality project (`remote_run/receiver`,
       a scene and a script, art from `make_art.py`); its project.json's `"link": "receiver"` gives
       every build the link plus `DL_RECEIVER` (own path from argv[0], loader pointed at the menu);
       the script reads `platform/dsi_link.h` (written by the link once a frame; made-up values on
@@ -2742,7 +2742,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   own names there (`insideChildNames`); the tree draws added nodes under the inside rows and takes drops there.
   examples/cube `animation`: a lantern in Walker's right hand, A crossfades Walk / Idle (`AnimationSwitcher`).
 - **Built (3D-15, 2026-12-05): 3D on both screens** (docs/3d.html, section 6; 3d-plan.md "Made in 3D-15"). The owner
-  chose no swap over Nitro Engine's R5, after a raw probe (`probes/dual3d`) proved it in melonDS. Recipe `"3DDual"` (R9):
+  chose no swap over Nitro Engine's R5, after a raw probe (`hardware_probes/dual_3d`) proved it in melonDS. Recipe `"3DDual"` (R9):
   two new `BankUse`s, `MainCapture` (B at 128 KB of main BG memory) and `SubCapture` (C, the CPU's), validated (one of
   each, MainCapture clear of MainBg); `assignVram` gives `DualCapture` and per engine `bg2ShowsCapture` (main: plan's BG2
   must be Off) / `bg2Draws3D` (sub: the `3D` role on BG2; `layoutVram` places its 512-byte line,

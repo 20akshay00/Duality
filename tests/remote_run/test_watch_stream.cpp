@@ -1,7 +1,7 @@
-// WatchStream (link/watch_stream.h): messages from a watched DSi, cut out of a TCP byte stream
+// WatchStream (remote_run/watch_stream.h): messages from a watched DSi, cut out of a TCP byte stream
 // that may split them anywhere or join several in one read.
 
-#include "link/watch_stream.h"
+#include "remote_run/watch_stream.h"
 #include "tests/check.h"
 
 #include <cstring>

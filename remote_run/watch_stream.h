@@ -1,10 +1,10 @@
-// WatchStream: cuts the bytes a watched DSi sends (link/protocol.h, "Watch messages") into
+// WatchStream: cuts the bytes a watched DSi sends (remote_run/protocol.h, "Watch messages") into
 // messages. TCP delivers a byte stream, not packets: one read may hold half a message or
-// several, so bytes are kept until a whole message has arrived. Plain C++ (tested in tests/link).
+// several, so bytes are kept until a whole message has arrived. Plain C++ (tested in tests/remote_run).
 
 #pragma once
 
-#include "link/protocol.h"
+#include "remote_run/protocol.h"
 
 #include <cstdint>
 #include <string>

@@ -1,12 +1,12 @@
 // See dsi_watcher.h.
 
-#include "link/dsi_watcher.h"
+#include "remote_run/dsi_watcher.h"
 
 #include <chrono>
 
 #ifndef _WIN32
 
-// Other systems: no Winsock code yet (link/pc_socket.h), so the watcher only says so.
+// Other systems: no Winsock code yet (remote_run/pc_socket.h), so the watcher only says so.
 namespace remote {
 
 void DsiWatcher::start(const std::string &, Handler handler)
@@ -22,8 +22,8 @@ void DsiWatcher::stop() {}
 
 #else
 
-#include "link/pc_socket.h"
-#include "link/sender.h"
+#include "remote_run/pc_socket.h"
+#include "remote_run/sender.h"
 
 namespace remote {
 

@@ -25,7 +25,7 @@ ifneq ($(MAKECMDGOALS),clean)
     SDL_LIBS   := $(filter-out -mwindows,$(shell pkg-config --libs sdl3))
     # Windows: shell32 for the recycle bin (editor/project/game_folder/recycle_bin.cpp), dwmapi for the dark
     # title bar (editor/app/window_frame.cpp).
-    # ws2_32 and iphlpapi for watching a DSi over Wi-Fi (link/dsi_watcher.h).
+    # ws2_32 and iphlpapi for watching a DSi over Wi-Fi (remote_run/dsi_watcher.h).
     ifeq ($(OS),Windows_NT)
         SDL_LIBS += -lshell32 -ldwmapi -lws2_32 -liphlpapi
     endif
@@ -39,8 +39,8 @@ SRCS       := $(shell find editor -name '*.cpp') \
               $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' -not -path 'duality/platform/pc/*' -not -path 'duality/pc_tools/*') \
               $(wildcard duality/platform/pc/ds_display/*.cpp duality/platform/pc/ds_sound/*.cpp) \
               duality/pc_tools/monitor/monitor_style.cpp \
-              link/dsi_watcher.cpp link/watch_stream.cpp link/dsi_choice.cpp link/frames_history.cpp \
-              $(if $(filter Windows_NT,$(OS)),link/sender.cpp link/pc_socket.cpp)
+              remote_run/dsi_watcher.cpp remote_run/watch_stream.cpp remote_run/dsi_choice.cpp remote_run/frames_history.cpp \
+              $(if $(filter Windows_NT,$(OS)),remote_run/sender.cpp remote_run/pc_socket.cpp)
 IMGUI_SRCS := $(addprefix $(IMGUI_DIR)/,imgui.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp \
                 backends/imgui_impl_sdl3.cpp backends/imgui_impl_sdlrenderer3.cpp)
 

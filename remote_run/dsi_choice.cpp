@@ -1,8 +1,8 @@
 // See dsi_choice.h.
 
-#include "link/dsi_choice.h"
+#include "remote_run/dsi_choice.h"
 
-#include "link/protocol.h"
+#include "remote_run/protocol.h"
 
 namespace remote {
 

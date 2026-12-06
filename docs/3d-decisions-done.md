@@ -13,7 +13,7 @@ Made in 3D-15 (2026-12-05, owner; checked in melonDS, on the PC and the DSi):
   row (PD = 0); line 0 copied in VBlank. Costs: main BG0 + BG2, sub BG2, the backdrop's DMA channel (2; line
   effects stay on both screens, backdrop gradients go). Banks: A tex, B capture / main BG bitmap (0x06020000),
   C capture, D sub sprites, E main BG 64K, F main sprites 16K, G tex palettes, H + I sub BG.
-- Proved first by a raw-libnds probe, `probes/dual3d/`. Found: libnds's `MODE_5_3D` includes BG0's enable bit,
+- Proved first by a raw-libnds probe, `hardware_probes/dual_3d/`. Found: libnds's `MODE_5_3D` includes BG0's enable bit,
   so hiding BG0 needs `MODE_5_2D | ENABLE_3D`.
 - The bottom screen shows each picture on the two frames after it is drawn (the DMA reads line n + 1, not yet
   captured on its own frames): exact lines over one frame less latency.

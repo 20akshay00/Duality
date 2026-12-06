@@ -1,4 +1,4 @@
-// Receiving a build onto the SD card (link/protocol.h, "Rom"). Built with DL_LINK only.
+// Receiving a build onto the SD card (remote_run/protocol.h, "Rom"). Built with DL_LINK only.
 //
 // A build is saved in three moves so a battery dying at any instant leaves a whole build behind:
 //   1. receive into run.nds.part, then read it back and check its CRC-32;
@@ -14,7 +14,7 @@
 
 #pragma once
 
-#include "link/protocol.h"
+#include "remote_run/protocol.h"
 
 #include <nds/ndstypes.h>
 

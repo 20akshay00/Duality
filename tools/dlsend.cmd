@@ -8,7 +8,7 @@ setlocal
 set MSYSTEM=UCRT64
 set CHERE_INVOKING=1
 pushd "%~dp0.."
-C:\msys64\usr\bin\bash.exe -lc "make -s -f link/dlsend.mk"
+C:\msys64\usr\bin\bash.exe -lc "make -s -f remote_run/dlsend.mk"
 if errorlevel 1 (popd & exit /b 1)
 popd
 "%~dp0..\build\tools\dlsend.exe" %*

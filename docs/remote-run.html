@@ -191,7 +191,7 @@ without touching the DSi.</p>
 <table>
   <tr><th>Message</th><th>Direction</th><th>Content</th></tr>
   <tr><td>Find / Hello</td><td>PC → everyone (UDP broadcast on each of the PC's networks, e.g. 192.168.137.255), answered DSi → PC</td><td>The DSi answers with its link version, its MAC address (which never changes, unlike its IP address) and its owner's name. Not the pairing code: everyone on the network hears the answer. The PC asks, rather than listening for the DSi: Windows Firewall lets a direct answer to the PC's own broadcast in for 3 s, so no firewall rule is needed (measured: asking works, listening for the DSi's broadcast doesn't).</td></tr>
-  <tr><td>Rom</td><td>PC → DSi (TCP)</td><td>Pairing code, size, CRC-32. The DSi answers <code>go</code> or an error (wrong code, too big, SD card not writable); then the bytes. The DSi checks the CRC of what arrived and of what it reads back from the SD card, then answers <code>ok</code> or an error. Formats: <code>link/protocol.h</code>.</td></tr>
+  <tr><td>Rom</td><td>PC → DSi (TCP)</td><td>Pairing code, size, CRC-32. The DSi answers <code>go</code> or an error (wrong code, too big, SD card not writable); then the bytes. The DSi checks the CRC of what arrived and of what it reads back from the SD card, then answers <code>ok</code> or an error. Formats: <code>remote_run/protocol.h</code>.</td></tr>
   <tr><td>Watch</td><td>PC → DSi (TCP), then DSi → PC until either side closes</td><td>Pairing code; the DSi answers <code>watching</code>, then sends messages, each a 4-byte header (kind, length) and its payload. The kinds follow. One watcher at a time: a second takes over and the first is told (Replaced) and doesn't come back. Something goes out every second (Alive), so the PC notices a DSi that went away within 5 s, finds it again and reconnects.</td></tr>
   <tr><td>Program</td><td>DSi → PC, first</td><td>Who is talking: <code>dlrun</code> or the game's name. A new one clears the last panic from Problems.</td></tr>
   <tr><td>Log</td><td>DSi → PC</td><td>One <code>debug::log</code> line. Queued on the DSi (8 KB) until a PC watches, so the PC that connects late still sees the start. Lines that don't fit are counted and reported (Dropped).</td></tr>
@@ -205,7 +205,7 @@ without touching the DSi.</p>
 in <code>%APPDATA%\duality\paired-dsi.txt</code>, by MAC address.</p>
 <h3>Trying it (R1)</h3>
 <ol>
-  <li>Build <code>link/receiver</code> (<code>build</code> in that folder) and copy <code>dlrun.nds</code>
+  <li>Build <code>remote_run/receiver</code> (<code>build</code> in that folder) and copy <code>dlrun.nds</code>
   to the SD card, anywhere TWiLight Menu++ lists it.</li>
   <li>Turn on the Mobile Hotspot, start dlrun from TWiLight. It shows its address and pairing code.</li>
   <li>On the PC: <code>tools\dlsend --find</code> lists the DSi; <code>tools\dlsend GAME.nds --code 1234</code>
@@ -215,7 +215,7 @@ in <code>%APPDATA%\duality\paired-dsi.txt</code>, by MAC address.</p>
 </ol>
 <h3>Trying it (R3)</h3>
 <ol>
-  <li>Copy the new <code>link/receiver/dlrun.nds</code> to the SD card (link version 2: the old dlrun
+  <li>Copy the new <code>remote_run/receiver/dlrun.nds</code> to the SD card (link version 2: the old dlrun
   refuses the new dlsend, and the other way round). Start it from TWiLight. Its bottom screen
   shows <code>argv[0]</code>, the path it will tell builds to return to.</li>
   <li>Build a debug ROM: <code>build DEBUG=1</code> in the game's folder writes
@@ -232,10 +232,10 @@ in <code>%APPDATA%\duality\paired-dsi.txt</code>, by MAC address.</p>
 </ol>
 <h3>Trying it (R3b)</h3>
 <ol>
-  <li>On the PC first: <code>run pc</code> in <code>link/receiver</code> shows both screens with
+  <li>On the PC first: <code>run pc</code> in <code>remote_run/receiver</code> shows both screens with
   made-up values. "Run last build" (or SELECT) plays a pretend build arriving: three seconds of
   progress, then the check.</li>
-  <li><code>build</code> in <code>link/receiver</code> writes <code>dlrun.nds</code> (a duality
+  <li><code>build</code> in <code>remote_run/receiver</code> writes <code>dlrun.nds</code> (a duality
   project now: <code>project.json</code>, <code>scenes/receiver.scene.json</code>,
   <code>source/receiver.h</code>; <code>python make_art.py</code> redraws its art). Copy it over
   the old one on the SD card. The link version is unchanged: builds and dlsend from R3 still
@@ -256,7 +256,7 @@ in <code>%APPDATA%\duality\paired-dsi.txt</code>, by MAC address.</p>
 <p>The pieces: <code>duality/platform/nds/remote/</code> holds the DSi's end, shared by dlrun and
 debug builds (<code>link_server</code>: Wi-Fi, Find, connections; <code>rom_receiver</code>: the SD
 card; <code>watch_queue</code>: messages waiting for the PC; <code>resident_loader</code>;
-<code>debug_link</code>: what a debug build does with it). The PC's end is <code>link/</code>
+<code>debug_link</code>: what a debug build does with it). The PC's end is <code>remote_run/</code>
 (<code>sender</code>, <code>dsi_watcher</code>, <code>watch_stream</code>), used by
 <code>tools/dlsend</code> and <code>editor/project/builds/dsi_watch</code>.</p>
 <p>The swap on the SD card: FAT can't rename over an existing file, so a build takes three moves:
@@ -287,11 +287,11 @@ vertices), the bar for a second with dropped frames in red, the figures for the 
 mouse. Where a scene spends its frame on the hardware is the one thing melonDS can't tell
 (it doesn't count cycles exactly).</p>
 <p>Code: <code>PlayTarget::DsiWifi</code> and its stages in <code>editor/project/builds/game_runner</code>;
-the choice of DSi in <code>link/dsi_choice</code>; the editor's setting <code>playTarget</code>
+the choice of DSi in <code>remote_run/dsi_choice</code>; the editor's setting <code>playTarget</code>
 (<code>pc</code>, <code>emulator</code>, <code>dsi</code>; the older yes/no <code>playOnDs</code> is
 still read) and <code>dsiByProject</code> (the last DSi per project); the question window in
 <code>EditorApp::drawDsiQuestion</code>; the panel in <code>editor/panels/output/dsi_panel</code>, fed by
-<code>DsiWatch</code> through <code>link/frames_history</code>. Tests: <code>tests/link</code>
+<code>DsiWatch</code> through <code>remote_run/frames_history</code>. Tests: <code>tests/remote_run</code>
 (the choice of DSi, the history).</p>
 <h3>Trying it (R5)</h3>
 <ol>

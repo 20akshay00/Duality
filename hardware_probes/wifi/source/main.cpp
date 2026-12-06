@@ -1,7 +1,7 @@
 // Wi-Fi probe (step R0 of docs/remote-run.html).
 //
 // Joins the access point saved in the console's Wi-Fi settings, shows its address, and answers
-// the PC over UDP and TCP so link/probe/probe.ps1 can measure round trips and transfer speed.
+// the PC over UDP and TCP so hardware_probes/wifi/probe.ps1 can measure round trips and transfer speed.
 // It also measures what the Wi-Fi library costs: heap bytes and the share of CPU time its
 // interrupts take. It writes nothing to the SD card or to NAND.
 //

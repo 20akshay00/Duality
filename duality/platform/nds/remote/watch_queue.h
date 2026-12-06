@@ -1,4 +1,4 @@
-// WatchQueue: the messages waiting for the PC that watches this DSi (link/protocol.h, "Watch").
+// WatchQueue: the messages waiting for the PC that watches this DSi (remote_run/protocol.h, "Watch").
 // Built with DL_LINK only.
 //
 // Messages are queued as they happen (a debug::log line can come at any point of a frame) and sent
@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "link/protocol.h"
+#include "remote_run/protocol.h"
 
 #include <nds/ndstypes.h>
 

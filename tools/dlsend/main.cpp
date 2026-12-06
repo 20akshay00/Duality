@@ -10,9 +10,9 @@
 //
 // Exit code 0 when the DSi confirmed the build (checksum matched, saved as sd:/duality/run.nds).
 
-#include "link/dsi_watcher.h"
-#include "link/protocol.h"
-#include "link/sender.h"
+#include "remote_run/dsi_watcher.h"
+#include "remote_run/protocol.h"
+#include "remote_run/sender.h"
 
 #include <chrono>
 #include <csignal>

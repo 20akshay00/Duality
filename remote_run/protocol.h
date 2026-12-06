@@ -1,6 +1,6 @@
 // The link between the PC and a DSi over Wi-Fi (docs/remote-run.html, "The link").
 // Shared by the DSi side (duality/platform/nds/remote/: dlrun and every debug build) and the PC
-// side (link/sender.cpp, link/dsi_watcher.cpp).
+// side (remote_run/sender.cpp, remote_run/dsi_watcher.cpp).
 //
 // Find (UDP, port LINK_UDP_PORT):
 //   PC broadcasts  "duality-find 2"
@@ -45,7 +45,7 @@ constexpr char HELLO_PREFIX[] = "duality-hello";
 constexpr uint32_t ROM_MAGIC = 0x4D524C44;   // "DLRM" in memory (little-endian)
 constexpr uint32_t WATCH_MAGIC = 0x54574C44; // "DLWT"
 constexpr uint32_t QUIT_MAGIC = 0x54514C44;  // "DLQT"
-// The receiver's Program name (link/receiver/project.json "name"): no game is running.
+// The receiver's Program name (remote_run/receiver/project.json "name"): no game is running.
 constexpr char RECEIVER_PROGRAM[] = "dlrun";
 constexpr uint32_t MAX_ROM_BYTES = 32u * 1024 * 1024;
 

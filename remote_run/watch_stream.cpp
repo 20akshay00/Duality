@@ -1,6 +1,6 @@
 // See watch_stream.h.
 
-#include "link/watch_stream.h"
+#include "remote_run/watch_stream.h"
 
 #include <cstdio>
 #include <cstdlib>
