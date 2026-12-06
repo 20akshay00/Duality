@@ -42,11 +42,13 @@
 #include "duality/core/math/linalg/transform3d.h"
 #include "duality/core/math/linalg/vector2.h"
 #include "duality/platform/gx_command.h"
+#include "duality/platform/vram_recipe.h"
 
 #include <cstdint>
 
 class GeometryList;
 class Node;
+class SubViewport;
 struct StandardMaterial3D;
 struct ThreeDState;
 
@@ -130,7 +132,24 @@ struct ViewPoint
     Projection projection;
     bool orthographic = false;
     fx12 zNear = fx12(1) / 10, zFar = 100; // for fog's depth range
+    // 0: the whole screen. Else a SubViewport's picture: a square of this many pixels at the screen's top
+    // left (where display capture takes it from), cleared opaque (a transparent texel would show through).
+    int size = 0;
 };
+
+// Render-to-texture (3D-16, docs/learning/3d.html section 6b): the tree's SubViewports in tree order, the
+// index being the picture's place in the ViewportCapture bank, and the texture slot that bank is.
+struct ViewportTextures
+{
+    SubViewport *viewports[VIEWPORT_COUNT] = {};
+    int count = 0;
+    int textureSlot = -1; // -1: the recipe has no ViewportCapture bank (nothing drawn, materials untextured)
+};
+// The SubViewports under `root`, in tree order (past VIEWPORT_COUNT, left out).
+ViewportTextures collectViewports(Node &root, int textureSlot);
+// The texture of picture `index` in the ViewportCapture bank on texture slot `textureSlot`: Direct
+// colour (captured rgb15 with its alpha bit), VIEWPORT_SIZE square.
+AlbedoTexture viewportTexture(int textureSlot, int index);
 // Tooling: which node each of the list's calls (meshes' surfaces) draws, by call index.
 struct CallOwners
 {
@@ -140,8 +159,9 @@ struct CallOwners
 
 // Adds the tree's 3D picture to `list` (nothing without a Camera3D, unless `view` is given) and
 // sets the 3D registers in `out` (all but the list, the priority and, when `table` is None, the
-// toon table). `view` and `owners` are for tools; the game passes neither.
+// toon table). `view` and `owners` are for tools; the game passes neither, but a SubViewport's frame
+// passes its camera as `view`. `viewports`: what materials naming a SubViewport show (nullptr: untextured).
 Frame3D build(const Node &root, GeometryList &list, ThreeDState &out, const ViewPoint *view = nullptr,
-              CallOwners owners = {});
+              CallOwners owners = {}, const ViewportTextures *viewports = nullptr);
 
 } // namespace renderer_3d

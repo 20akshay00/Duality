@@ -124,6 +124,24 @@ TEST(material_names_and_generated_cpp)
     m.albedoTexture = "checker";
     const std::string cpp = materialsToCpp({m});
     CHECK(cpp.find("MaterialEntry material_walls_stone_entry(\"walls/stone\"") != std::string::npos);
+    CHECK(cpp.find("\"Tv\"") == std::string::npos);
+}
+
+TEST(a_material_may_show_a_sub_viewports_picture)
+{
+    ConvertedMaterial m;
+    std::vector<std::string> errors;
+    CHECK(parseMaterial("screen.material.json", R"({ "albedoViewport": "Tv", "shadingMode": "Unshaded" })", {}, m,
+                        errors));
+    CHECK(m.albedoViewport == "Tv" && !m.material.albedoViewport); // named in the generated code
+    m.name = "screen";
+    CHECK(materialsToCpp({m}).find(", 0, \"Tv\"};") != std::string::npos); // after polygonId
+    CHECK(!parseMaterial("bad.material.json", R"({ "albedoViewport": 3 })", {}, m, errors));
+    RuntimeMaterials materials; // the editor's and the PC host's: the name kept alive with the material
+    m.albedoViewport = "Tv";
+    materials.add(m);
+    const StandardMaterial3D *found = StandardMaterial3D::find("screen");
+    CHECK(found && found->albedoViewport && std::string(found->albedoViewport) == "Tv");
 }
 
 TEST(runtime_materials_are_found_by_name_while_they_live)

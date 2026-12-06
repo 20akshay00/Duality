@@ -76,6 +76,7 @@ public:
 
     /// The camera's projection: what turns a point in front of it into a place on the screen.
     Projection cameraProjection() const;
+    Projection cameraProjection(fx12 aspect) const; // width / height (a SubViewport's: 1)
 
     // The camera drawn from in the tree under `root`: the first marked current, else the first
     // Camera3D (tree order); nullptr without one.

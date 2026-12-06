@@ -147,15 +147,15 @@ TEST(bank_registers_match_the_values_the_2d_engine_wrote)
 TEST(the_dual_3d_recipe_gives_each_engine_a_capture_bank_and_keeps_2d)
 {
     const VramAssignment v = assignVram(VramRecipe::dual3D());
-    CHECK(v.dual.possible() && v.dual.mainBank == B && v.dual.subBank == C);
-    CHECK(v.dual.mainBitmapBase == 8); // main background memory at 128 KB: past E's layers
+    CHECK(v.capture.dualScreen() && v.capture.mainBank == B && v.capture.subBank == C);
+    CHECK(v.capture.mainBitmapBase == 8); // main background memory at 128 KB: past E's layers
     CHECK(mainOf(v).bgBytes == 64 * KB && mainOf(v).spriteBytes == 16 * KB);
     CHECK(subOf(v).bgBytes == 48 * KB && subOf(v).spriteBytes == 128 * KB);
     CHECK(mainOf(v).bg2ShowsCapture && !mainOf(v).bg2Draws3D);
     CHECK(subOf(v).bg2Draws3D && subOf(v).draws3D && !subOf(v).bg2ShowsCapture);
     CHECK(v.textureSlots == 0x01 && v.texturePaletteBytes == 16 * KB);
     CHECK(!v.echo.possible());
-    CHECK(!assignVram(VramRecipe::threeD()).dual.possible());
+    CHECK(!assignVram(VramRecipe::threeD()).capture.dualScreen());
     // At rest: MainCapture mapped as main background memory, SubCapture the CPU's.
     const VramRecipe r = VramRecipe::dual3D();
     CHECK(bankControl(B, r.banks[B]) == (0x80 | 1 | 1 << 3));
@@ -174,4 +174,43 @@ TEST(dual_3d_capture_banks_are_checked)
     r = VramRecipe::dual3D();
     r.banks[H] = BankSetting{BankUse::SubCapture, 0}; // capture writes only into A-D
     CHECK(problemOf(r).rfind("bank H can't be SubCapture", 0) == 0);
+}
+
+TEST(the_viewport_recipe_captures_the_scene_and_the_viewports)
+{
+    const VramAssignment v = assignVram(VramRecipe::viewport3D());
+    CHECK(v.capture.viewports() && !v.capture.dualScreen());
+    CHECK(v.capture.mainBank == B && v.capture.viewportBank == C && v.capture.viewportSlot == 1);
+    CHECK(v.textureSlots == 0x01); // slot 1 is the viewports': no texture is uploaded there
+    CHECK(mainOf(v).bg2ShowsCapture && !subOf(v).bg2Draws3D && !subOf(v).draws3D);
+    CHECK(subOf(v).bgBytes == 48 * KB && subOf(v).spriteBytes == 128 * KB);
+    // At rest: ViewportCapture mapped as its texture slot.
+    CHECK(bankControl(C, VramRecipe::viewport3D().banks[C]) == (0x80 | 3 | 1 << 3));
+}
+
+TEST(viewport_capture_banks_are_checked)
+{
+    VramRecipe r = VramRecipe::viewport3D();
+    r.banks[C].offset = 0; // bank A's texture slot
+    CHECK(problemOf(r) == "banks C (ViewportCapture) and A (Textures) are both texture slot 0 (give one another offset)");
+    r = VramRecipe::viewport3D();
+    r.banks[B] = BankSetting{BankUse::Textures, 2}; // no MainCapture: the scene couldn't be shown on its frames
+    CHECK(problemOf(r).rfind("SubViewports take one ViewportCapture bank and one MainCapture bank", 0) == 0);
+    r = VramRecipe::viewport3D();
+    r.banks[D] = BankSetting{BankUse::SubCapture, 0}; // and dual-screen 3D
+    CHECK(problemOf(r).rfind("dual-screen 3D (SubCapture) and SubViewports (ViewportCapture) can't", 0) == 0);
+    r = VramRecipe::viewport3D();
+    r.banks[E] = BankSetting{BankUse::ViewportCapture, 2}; // capture writes only into A-D
+    CHECK(problemOf(r).rfind("bank E can't be ViewportCapture", 0) == 0);
+}
+
+TEST(the_echo_takes_a_spare_bank_with_3d)
+{
+    const VramAssignment v = assignVram(VramRecipe::echo3D());
+    CHECK(v.echo.possible() && v.echo.captureBank == D && v.echo.standInBank == -1);
+    CHECK(v.textureSlots == 0x01 && subOf(v).spriteBytes == 16 * KB && !subOf(v).spriteExtPalettes);
+    CHECK(mainOf(v).spriteBytes == 64 * KB && mainOf(v).bgBytes == 128 * KB);
+    CHECK(!assignVram(VramRecipe::threeD()).echo.possible());
+    const VramAssignment twoD = assignVram(VramRecipe::twoD()); // still the sprite bank's loan
+    CHECK(twoD.echo.captureBank == A && twoD.echo.standInBank == E);
 }

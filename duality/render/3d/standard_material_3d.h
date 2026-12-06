@@ -17,6 +17,7 @@
 //   albedoColor     the diffuse colour (lit) or the vertex colour (Unshaded); its alpha the
 //                   polygon's (31 levels; 0 is invisible, not wireframe: see `wireframe`)
 //   albedoTexture   the texture's 3D form (Texture::acquireQuad), multiplied by the colour
+//   albedoViewport  a SubViewport's name: its 128 x 128 picture instead of albedoTexture (3DViewport recipe)
 //   shadingMode     Lambert: lit by the screen's DirectionalLight3Ds (up to 4) + the environment's
 //                   ambient light; Unshaded: no lights; Toon: the light level picks a colour band
 //                   from the ScreenEnvironment's toon colours; Highlight: lit, plus the
@@ -72,6 +73,9 @@ struct StandardMaterial3D
     bool depthDrawTranslucent = false;   // see-through pixels write depth too
     bool wireframe = false;              // edges only
     uint8_t polygonId = 0;               // 0..63
+    // Render-to-texture (3D-16): the name of the SubViewport whose picture is the albedo instead of
+    // albedoTexture; nullptr: none.
+    const char *albedoViewport = nullptr;
 
     // Whether the lights shade it.
     bool lit() const { return shadingMode != ShadingMode::Unshaded; }

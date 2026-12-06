@@ -6,11 +6,15 @@
 #include "duality/nodes/3d/directional_light3d.h"
 #include "duality/nodes/3d/mesh_instance3d.h"
 #include "duality/nodes/3d/skeleton3d.h"
+#include "duality/nodes/3d/sub_viewport.h"
 #include "duality/platform/display_state.h"
 #include "duality/platform/geometry_list.h"
+#include "duality/platform/texel_format.h"
 #include "duality/render/3d/fog_table.h"
 #include "duality/render/textures/texture.h"
 #include "duality/render/textures/textures_3d.h"
+
+#include <cstring>
 
 namespace renderer_3d {
 
@@ -97,7 +101,26 @@ struct Walk
     uint16_t ambient;
     GeometryList &list;
     CallOwners owners;
+    const ViewportTextures *viewports;
 };
+
+// The picture of the SubViewport a material names; not ready without one of that name.
+AlbedoTexture albedoOfViewport(const char *name, const ViewportTextures *viewports)
+{
+    if (viewports && viewports->textureSlot >= 0)
+        for (int i = 0; i < viewports->count; i++)
+            if (std::strcmp(viewports->viewports[i]->name(), name) == 0)
+                return viewportTexture(viewports->textureSlot, i);
+    return {};
+}
+
+void collect(Node &node, ViewportTextures &out)
+{
+    if (SubViewport *v = node.as<SubViewport>(); v && out.count < VIEWPORT_COUNT)
+        out.viewports[out.count++] = v;
+    for (Node &child : node.children())
+        collect(child, out);
+}
 
 // One surface of a mesh: its material's state, the mesh's matrix before the first, then the call.
 void addSurface(const Node &owner, const MeshSurface &surface, const StandardMaterial3D &material, uint8_t lights,
@@ -105,11 +128,13 @@ void addSurface(const Node &owner, const MeshSurface &surface, const StandardMat
 {
     AlbedoTexture solid;
     const bool tableMode = material.shadingMode == ShadingMode::Toon || material.shadingMode == ShadingMode::Highlight;
-    if (tableMode && !material.albedoTexture)
+    const AlbedoTexture albedo = material.albedoViewport ? albedoOfViewport(material.albedoViewport, walk.viewports)
+                                                         : albedoOf(material.albedoTexture);
+    if (tableMode && !material.albedoTexture && !material.albedoViewport)
         solid.ready = textures_3d::solidColour(material.albedoColor.value, solid.imageParameter,
                                                solid.paletteParameter);
     const MeshLook look =
-        meshLook(material, lights, walk.table, walk.ambient, albedoOf(material.albedoTexture), solid);
+        meshLook(material, lights, walk.table, walk.ambient, albedo, solid);
     if (!look.drawn)
         return;
     GeometryList &list = walk.list;
@@ -375,7 +400,29 @@ MeshLook meshLook(const StandardMaterial3D &m, uint8_t lights, ShadeTable table,
     return look;
 }
 
-Frame3D build(const Node &root, GeometryList &list, ThreeDState &out, const ViewPoint *view, CallOwners owners)
+ViewportTextures collectViewports(Node &root, int textureSlot)
+{
+    ViewportTextures out;
+    out.textureSlot = textureSlot;
+    collect(root, out);
+    return out;
+}
+
+AlbedoTexture viewportTexture(int textureSlot, int index)
+{
+    GxTextureImage image;
+    image.offset = textureSlot * 128 * 1024 + index * VIEWPORT_BYTES;
+    image.width = image.height = VIEWPORT_SIZE;
+    image.format = uint8_t(TexelFormat::Direct);
+    AlbedoTexture a;
+    a.ready = true;
+    a.imageParameter = gxTextureImage(image);
+    a.width = a.height = VIEWPORT_SIZE;
+    return a;
+}
+
+Frame3D build(const Node &root, GeometryList &list, ThreeDState &out, const ViewPoint *view, CallOwners owners,
+              const ViewportTextures *viewports)
 {
     Frame3D frame;
     ViewPoint seen;
@@ -405,9 +452,30 @@ Frame3D build(const Node &root, GeometryList &list, ThreeDState &out, const View
     }
     frame.hasCamera = true;
     setRegisters(env, *view, frame.table, out);
+    if (view->size > 0) // a SubViewport's picture: opaque, in the top left square (VIEWPORT counts y from the bottom)
+    {
+        out.clearColor |= 31u << 16;
+        list.viewport(0, 192 - view->size, view->size - 1, 191);
+        // Its background is also a solid quad at the back, in the list itself: a transparent pixel would be a
+        // see-through texel, and with the clear colour alone the DS showed the TV's white body through its screen
+        // (3D-16; why not yet measured). Identity matrices: the quad is in clip space, just inside the far plane.
+        list.matrixMode(GxMatrixMode::Projection);
+        list.matrixIdentity();
+        list.matrixMode(GxMatrixMode::PositionVector);
+        list.matrixIdentity();
+        list.polygonAttributes(GxPolygonAttributes{});
+        list.textureImage(0);
+        list.color(uint16_t(out.clearColor & 0x7FFF));
+        list.begin(GxPrimitive::Quads);
+        const fx12 back = fx12::fromRaw(4095); // 4095 / 4096: in front of the far plane, behind everything else
+        for (Vector3 v : {Vector3{-1, -1, back}, Vector3{1, -1, back}, Vector3{1, 1, back}, Vector3{-1, 1, back}})
+            list.vertex(v);
+        list.end();
+    }
+    else
+        list.viewport(0, 0, 255, 191);
 
     const CameraView cv = cameraView(view->transform);
-    list.viewport(0, 0, 255, 191);
     list.matrixMode(GxMatrixMode::Projection);
     list.matrixLoad(view->projection.toGx());
     list.matrixMode(GxMatrixMode::PositionVector);
@@ -417,7 +485,7 @@ Frame3D build(const Node &root, GeometryList &list, ThreeDState &out, const View
         list.lightVector(i, cv.inverseRotation * scene.lights[i]->direction());
         list.lightColor(i, scene.lights[i]->hardwareColor());
     }
-    addMeshes(root, Walk{cv, scene, frame.table, uint16_t(env.ambientLightColor.value & 0x7FFF), list, owners});
+    addMeshes(root, Walk{cv, scene, frame.table, uint16_t(env.ambientLightColor.value & 0x7FFF), list, owners, viewports});
     return frame;
 }
 

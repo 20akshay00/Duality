@@ -118,6 +118,7 @@ bool parseMaterial(const std::string &path, const std::string &text, const std::
     StandardMaterial3D &m = out.material;
     m = StandardMaterial3D{};
     out.albedoTexture.clear();
+    out.albedoViewport.clear();
     for (const auto &[key, v] : doc.items())
     {
         auto colour = [&](Color &target) {
@@ -148,6 +149,15 @@ bool parseMaterial(const std::string &path, const std::string &text, const std::
                 error("'albedoTexture': unknown texture \"" + v.get<std::string>() + "\" (textures are images under art/)");
             else
                 out.albedoTexture = v.get<std::string>();
+        }
+        else if (key == "albedoViewport")
+        {
+            if (v.is_null())
+                continue;
+            if (!v.is_string() || v.get<std::string>().empty())
+                error("'albedoViewport': a SubViewport's name (its picture is the texture)");
+            else
+                out.albedoViewport = v.get<std::string>();
         }
         else if (key == "shadingMode")
         {
@@ -186,7 +196,7 @@ bool parseMaterial(const std::string &path, const std::string &text, const std::
         }
         else
             error("unknown key '" + key +
-                  "' (albedoColor, albedoTexture, shadingMode, specular, emission, cullMode, uv1Scale, uv1Offset, "
+                  "' (albedoColor, albedoTexture, albedoViewport, shadingMode, specular, emission, cullMode, uv1Scale, uv1Offset, "
                   "textureRepeat, fog, depthTestEqual, depthDrawTranslucent, wireframe, polygonId)");
     }
     return errors.size() == errorsBefore;
@@ -225,7 +235,8 @@ std::string materialsToCpp(const std::vector<ConvertedMaterial> &materials)
                fxCpp(m.uv1Offset.y) + "},\n";
         auto b = [](bool v) { return v ? std::string("true") : std::string("false"); };
         cpp += "    " + b(m.textureRepeat) + ", " + b(m.fog) + ", " + b(m.depthTestEqual) + ", " +
-               b(m.depthDrawTranslucent) + ", " + b(m.wireframe) + ", " + std::to_string(m.polygonId) + "};\n";
+               b(m.depthDrawTranslucent) + ", " + b(m.wireframe) + ", " + std::to_string(m.polygonId) +
+               (c.albedoViewport.empty() ? std::string() : ", \"" + c.albedoViewport + "\"") + "};\n";
         char hash[16];
         std::snprintf(hash, sizeof hash, "0x%08lxu",
                       (unsigned long)(c.albedoTexture.empty() ? 0 : core::hashName(c.albedoTexture.c_str())));
@@ -248,7 +259,8 @@ void RuntimeMaterials::load(const std::string &root, const std::vector<std::stri
 
 void RuntimeMaterials::add(const ConvertedMaterial &converted)
 {
-    Held &h = held_.emplace_back(Held{converted.name, converted.material});
+    Held &h = held_.emplace_back(Held{converted.name, converted.material, converted.albedoViewport});
+    h.material.albedoViewport = h.albedoViewport.empty() ? nullptr : h.albedoViewport.c_str();
     const uint32_t texture = converted.albedoTexture.empty() ? 0 : core::hashName(converted.albedoTexture.c_str());
     entries_.emplace_back(h.name.c_str(), h.material, texture);
 }

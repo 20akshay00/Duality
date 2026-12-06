@@ -38,7 +38,8 @@ const char *const USE_NAMES[BANK_USE_COUNT] = {"Off",
                                                "SubBgExtPalettes",
                                                "SubSpriteExtPalettes",
                                                "MainCapture",
-                                               "SubCapture"};
+                                               "SubCapture",
+                                               "ViewportCapture"};
 
 // What a bank allows (GBATEK, "DS Memory Control - VRAM"): the MST value of each use and the
 // largest offset; mst -1: not allowed.
@@ -58,6 +59,8 @@ UseRule ruleFor(int bank, BankUse use)
         return bank <= D ? UseRule{1, 3} : UseRule{};
     if (use == BankUse::SubCapture)
         return bank <= D ? UseRule{0, 0} : UseRule{};
+    if (use == BankUse::ViewportCapture) // at rest a texture slot; the CPU's on the viewports' frames
+        return bank <= D ? UseRule{3, 3} : UseRule{};
     switch (bank)
     {
     case A:
@@ -235,13 +238,32 @@ VramRecipe VramRecipe::dual3D()
              use(BankUse::SubBg)}};
 }
 
+// SubViewports (3D-16): dual3D's 2D memory, with C holding the viewports' pictures (texture slot 1 on the scene's
+// frames) instead of the sub engine's.
+VramRecipe VramRecipe::viewport3D()
+{
+    return {{use(BankUse::Textures, 0), use(BankUse::MainCapture, 1), use(BankUse::ViewportCapture, 1),
+             use(BankUse::SubSprites), use(BankUse::MainBg), use(BankUse::MainSprites), use(BankUse::TexturePalettes),
+             use(BankUse::SubBg), use(BankUse::SubBg)}};
+}
+
+// 3D with the echo (3D-16): R1 with D spare for the echo's capture; the sub engine's sprites move to I (16 KB).
+VramRecipe VramRecipe::echo3D()
+{
+    return {{use(BankUse::Textures, 0), use(BankUse::MainBg), use(BankUse::SubBg), use(BankUse::Cpu),
+             use(BankUse::MainSprites), use(BankUse::MainSpriteExtPalettes), use(BankUse::TexturePalettes),
+             use(BankUse::SubBgExtPalettes), use(BankUse::SubSprites)}};
+}
+
 const NamedRecipe *builtInRecipes()
 {
     static const NamedRecipe recipes[BUILT_IN_RECIPE_COUNT] = {{"2D", VramRecipe::twoD()},
                                                                {"3D", VramRecipe::threeD()},
                                                                {"3DBigTextures", VramRecipe::bigTextures3D()},
                                                                {"3DAllVram", VramRecipe::allVram3D()},
-                                                               {"3DDual", VramRecipe::dual3D()}};
+                                                               {"3DDual", VramRecipe::dual3D()},
+                                                               {"3DViewport", VramRecipe::viewport3D()},
+                                                               {"3DEcho", VramRecipe::echo3D()}};
     return recipes;
 }
 
@@ -310,11 +332,20 @@ bool recipeProblem(const VramRecipe &r, char *why, int whySize)
                                                 "counts tiles from there", bankUseName(u));
             return true;
         }
-    int mainCaptures = 0, subCaptures = 0;
+    int mainCaptures = 0, subCaptures = 0, viewportCaptures = 0;
     for (int b = 0; b < VRAM_BANK_COUNT; b++)
     {
         mainCaptures += r.banks[b].use == BankUse::MainCapture;
         subCaptures += r.banks[b].use == BankUse::SubCapture;
+        viewportCaptures += r.banks[b].use == BankUse::ViewportCapture;
+        if (r.banks[b].use == BankUse::ViewportCapture)
+            for (int o = 0; o < VRAM_BANK_COUNT; o++)
+                if (r.banks[o].use == BankUse::Textures && r.banks[o].offset == r.banks[b].offset)
+                {
+                    std::snprintf(why, size_t(whySize), "banks %c (ViewportCapture) and %c (Textures) are both texture "
+                                  "slot %d (give one another offset)", bankLetter(b), bankLetter(o), r.banks[b].offset);
+                    return true;
+                }
         if (r.banks[b].use != BankUse::MainCapture)
             continue;
         const Placement p = placementOf(b, r.banks[b]);
@@ -330,9 +361,22 @@ bool recipeProblem(const VramRecipe &r, char *why, int whySize)
                 }
             }
     }
-    if (mainCaptures > 1 || subCaptures > 1 || mainCaptures != subCaptures)
+    if (subCaptures > 0 && viewportCaptures > 0)
     {
-        std::snprintf(why, size_t(whySize), "dual-screen 3D takes one MainCapture bank and one SubCapture bank");
+        std::snprintf(why, size_t(whySize), "dual-screen 3D (SubCapture) and SubViewports (ViewportCapture) can't "
+                                            "share the 3D engine: it would draw three pictures by turns");
+        return true;
+    }
+    if (mainCaptures > 1 || subCaptures > 1 || mainCaptures != subCaptures)
+        if (viewportCaptures == 0)
+        {
+            std::snprintf(why, size_t(whySize), "dual-screen 3D takes one MainCapture bank and one SubCapture bank");
+            return true;
+        }
+    if (viewportCaptures > 1 || (viewportCaptures == 1 && mainCaptures != 1))
+    {
+        std::snprintf(why, size_t(whySize), "SubViewports take one ViewportCapture bank and one MainCapture bank "
+                                            "(the scene's picture, shown while a viewport is drawn)");
         return true;
     }
     return false;
@@ -362,19 +406,30 @@ VramAssignment assignVram(const VramRecipe &r)
     for (int b = 0; b < VRAM_BANK_COUNT; b++)
         if (r.banks[b].use == BankUse::MainCapture)
         {
-            out.dual.mainBank = int8_t(b);
-            out.dual.mainBitmapBase = uint8_t(placementOf(b, r.banks[b]).start / (16 * KB));
+            out.capture.mainBank = int8_t(b);
+            out.capture.mainBitmapBase = uint8_t(placementOf(b, r.banks[b]).start / (16 * KB));
         }
         else if (r.banks[b].use == BankUse::SubCapture)
-            out.dual.subBank = int8_t(b);
-    if (out.dual.possible())
+            out.capture.subBank = int8_t(b);
+        else if (r.banks[b].use == BankUse::ViewportCapture)
+        {
+            out.capture.viewportBank = int8_t(b);
+            out.capture.viewportSlot = r.banks[b].offset;
+        }
+    main.bg2ShowsCapture = out.capture.mainBank >= 0;
+    if (out.capture.dualScreen())
     {
-        main.bg2ShowsCapture = true;
         sub.bg2Draws3D = true;
         sub.draws3D = true;
     }
 
-    // The echo: the main sprites in one 128 KB bank, and E free to stand in for it.
+    // The echo: a spare A-D bank; else the main sprites in one 128 KB bank, and E free to stand in for it.
+    for (int b = A; b <= D; b++)
+        if (r.banks[b].use == BankUse::Cpu)
+        {
+            out.echo = EchoLoan{int8_t(b), -1};
+            return out;
+        }
     int spriteBanks = 0, spriteBank = -1;
     for (int b = 0; b < VRAM_BANK_COUNT; b++)
         if (r.banks[b].use == BankUse::MainSprites)

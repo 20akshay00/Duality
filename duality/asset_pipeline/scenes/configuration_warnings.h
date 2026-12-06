@@ -11,6 +11,7 @@
 //   AudioStreamPlayer        no stream          plays nothing
 //   Keyboard                 no label           the player can't see what they type
 //   Button                   no Label child     shows no text (a button's text is a Label child)
+//   SubViewport              no Camera3D child  draws no picture
 //   CollisionObject2D        polygon < 3 points  (shape Polygon) collides with nothing
 //   RayCast2D                target (0, 0)      hits nothing
 //

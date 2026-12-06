@@ -92,10 +92,12 @@ public:
     // Then draws the swapped polygons (rendering_engine.h) into the picture render() shows as the
     // main engine's BG0, behind all 2D (THREE_D_PRIORITY), blended with the 2D layers behind it
     // where its alpha is below 31, as the DS does.
-    // Dual-screen 3D (the recipe's DualCapture, docs/learning/3d.html section 6): the picture is threeD.picture's,
+    // Dual-screen 3D (the recipe's CaptureBanks, docs/learning/3d.html section 6): the picture is threeD.picture's,
     // and kept as display capture keeps it (15-bit colour, alpha on or off). The main engine shows
     // its own live on its frames and its capture on the sub engine's (BG2); the sub engine's BG2
-    // shows its capture.
+    // shows its capture. Render-to-texture (CaptureBanks::viewports): a SubViewport's picture (threeD.viewport)
+    // goes into texture memory at its place in the ViewportCapture bank, and the main engine shows its capture.
+    // (On the DS that bank isn't a texture on those frames; here the texture keeps its last picture.)
     void runGeometry(const ThreeDState &threeD);
     const GeometryEngine &geometry() const { return geometry_; }
     const RenderingEngine &rendering() const { return rendering_; }
@@ -198,6 +200,7 @@ private:
     // Dual-screen 3D: whose picture the 3D engine drew this frame, and each engine's last one as
     // display capture wrote it into its bank (rgb15, bit 15: alpha above 0).
     Engine threeDPicture_ = Engine::Main;
+    bool mainLive_ = true; // the main engine shows the 3D live (else its capture: another picture is drawn)
     std::vector<uint16_t> captures_[ENGINE_COUNT] = {std::vector<uint16_t>(WIDTH * HEIGHT, 0),
                                                      std::vector<uint16_t>(WIDTH * HEIGHT, 0)};
     // The sub engine's bank before this frame's capture: what its screen shows on its own frames

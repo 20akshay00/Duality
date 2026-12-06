@@ -502,8 +502,12 @@ struct ThreeDState
 {
     const GeometryList *geometry = nullptr;
     // Whose picture the list draws: the main engine's, or with dual-screen 3D (vram_recipe.h,
-    // DualCapture) either engine's, by turns. The platform shows it on that engine's screen.
+    // CaptureBanks) either engine's, by turns. The platform shows it on that engine's screen.
     Engine picture = Engine::Main;
+    // Render-to-texture (vram_recipe.h, CaptureBanks::viewports): 0..VIEWPORT_COUNT - 1: the list draws that
+    // SubViewport's picture into the top left VIEWPORT_SIZE square, captured into its place in the
+    // ViewportCapture bank and not shown (the main engine shows its last picture); -1: the scene's.
+    int8_t viewport = -1;
     uint16_t control = 0x0009;     // gx_control::DEFAULT: textures, alpha blending
     uint32_t clearColor = 0;       // black, transparent: the 2D layers behind show through
     uint16_t clearDepth = 0x7FFF;  // GX_CLEAR_DEPTH_FAR

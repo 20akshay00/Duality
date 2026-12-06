@@ -857,3 +857,56 @@ TEST(rendering_engine_edge_marking_matches_melonds) { compareWithMelonDs("cube_e
 TEST(rendering_engine_antialiasing_matches_melonds) { compareWithMelonDs("cube_smooth", CubeScene::Smooth, 85); }
 TEST(rendering_engine_shadow_volume_matches_melonds) { compareWithMelonDs("cube_shadow", CubeScene::Shadow, 85); }
 TEST(rendering_engine_rear_plane_matches_melonds) { compareWithMelonDs("cube_rear", CubeScene::Rear, 85); }
+
+TEST(display_emulator_captures_a_viewports_picture_into_texture_memory)
+{
+    DisplayEmulator *d = new DisplayEmulator();
+    d->setRecipe(VramRecipe::viewport3D());
+    ScreenPlan top;
+    top.roles[0] = LayerRole::ThreeD;
+    top.roles[1] = LayerRole::Off;
+    top.roles[2] = top.roles[3] = LayerRole::Off;
+    d->setPlan(Engine::Main, top);
+    d->setBackdrop(Engine::Main, GREY);
+    // A quad over the whole viewport (identity matrices): red in the scene's list, blue in the viewport's.
+    auto fill = [](GeometryList &gx, uint16_t colour, bool viewport) {
+        if (viewport)
+            gx.viewport(0, 64, 127, 191); // the top left 128 x 128
+        GxPolygonAttributes a;
+        gx.polygonAttributes(a);
+        gx.textureImage(0);
+        gx.color(colour);
+        gx.begin(GxPrimitive::Quads);
+        for (Vector3 v : {Vector3{-1, -1, 0}, Vector3{1, -1, 0}, Vector3{1, 1, 0}, Vector3{-1, 1, 0}})
+            gx.vertex(v);
+        gx.end();
+        gx.finish(GxSwap{});
+    };
+    std::vector<uint32_t> sceneWords(256), viewportWords(256);
+    GeometryList sceneList(sceneWords.data(), int(sceneWords.size()));
+    GeometryList viewportList(viewportWords.data(), int(viewportWords.size()));
+    fill(sceneList, rgb15(31, 0, 0), false);
+    fill(viewportList, rgb15(0, 0, 31), true);
+    DisplayState state;
+    RenderedScreens s;
+    const uint32_t red = DisplayEmulator::toArgb(rgb15(31, 0, 0));
+    const size_t inside = size_t(10 * W + 10), outside = size_t(150 * W + 200); // in and out of the square
+
+    ThreeDState threeD; // the scene's frame: live, and captured for the next
+    threeD.geometry = &sceneList;
+    d->runGeometry(threeD);
+    d->render(state, s.top.data(), s.bottom.data());
+    CHECK(s.top[inside] == red && s.top[outside] == red);
+
+    threeD.geometry = &viewportList; // the viewport's: the screen shows the scene's capture, not the blue square
+    threeD.viewport = 2;
+    d->runGeometry(threeD);
+    d->render(state, s.top.data(), s.bottom.data());
+    CHECK(s.top[inside] == red && s.top[outside] == red);
+    // Its picture is texture slot 1's third 32 KB: 128 texels a row, opaque blue (alpha bit set).
+    const uint8_t *texels = d->textureMemory().data() + 128 * 1024 + 2 * 32 * 1024;
+    auto texel = [&](int x, int y) { return uint16_t(texels[(y * 128 + x) * 2] | texels[(y * 128 + x) * 2 + 1] << 8); };
+    CHECK(texel(0, 0) == (0x8000 | rgb15(0, 0, 31)) && texel(127, 127) == (0x8000 | rgb15(0, 0, 31)));
+    CHECK(d->textureMemory()[128 * 1024 + 32 * 1024] == 0); // the second picture untouched
+    delete d;
+}

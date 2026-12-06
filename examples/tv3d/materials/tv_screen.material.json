@@ -1,0 +1,5 @@
+{
+  // The TV's screen: the TvView SubViewport's picture, unlit so it glows.
+  "albedoViewport": "TvView",
+  "shadingMode": "Unshaded"
+}

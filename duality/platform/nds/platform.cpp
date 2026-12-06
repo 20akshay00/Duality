@@ -380,7 +380,7 @@ volatile int armedSet = 0;     // the set the DMAs read this frame
 volatile int backdropScreen = -1; // the screen that has the backdrop DMA this frame, or -1
 volatile uint32_t vblanks = 0;    // VBlanks since start (vblankCount)
 
-// --- Dual-screen 3D (3D-15, docs/learning/3d.html section 6; the recipe's DualCapture) ---------------------------
+// --- Dual-screen 3D (3D-15, docs/learning/3d.html section 6; the recipe's CaptureBanks) ---------------------------
 //
 // The 3D engine draws the two engines' scenes on alternate frames; neither engine changes screens.
 // On a main-engine frame BG0 shows the 3D live and display capture copies it into the MainCapture
@@ -392,26 +392,34 @@ volatile uint32_t vblanks = 0;    // VBlanks since start (vblankCount)
 // picture: each sub-engine picture is shown on the two frames after it is drawn. The DMA
 // takes the backdrop's channel: no backdrop gradients with dual-screen 3D. Proved first by the
 // raw probe in hardware_probes/dual_3d.
+//
+// Render-to-texture (3D-16, docs/learning/3d.html section 6b; the recipe's ViewportCapture) works the same way
+// on the main side: on a SubViewport's frame the main engine shows its last picture on BG2, the 3D
+// engine draws the viewport in the screen's top left 128 x 128, and display capture copies that square
+// into the viewport's 32 KB in the ViewportCapture bank (the CPU's on those frames, a texture slot on
+// the others: a bank being written can't be read as a texture).
 constexpr uint8_t THREE_D_LINE_DMA = BACKDROP_DMA;
 bool threeDOn = false;                        // the 3D engine is powered and drawing (setThreeD)
-DualCapture dual;                             // the recipe's; !possible(): no dual-screen 3D
+CaptureBanks captures;                        // the recipe's; mainBank -1: no capture each frame
 volatile uint16_t *subLine = nullptr;         // the sub engine's 3D line (its BG2 bitmap's row)
 uint8_t subLineRow = 0;                       // which row of the BG2 bitmap it is
-// Which engine's picture the 3D engine draws now, and the lists sent but not yet swapped in
-// (oldest first): a list swaps in at the first VBlank after all of it is in the FIFO.
+// Whose picture the 3D engine draws now (Engine::Main or Sub, or VIEWPORT_PICTURE + a SubViewport's
+// place), and the lists sent but not yet swapped in (oldest first): a list swaps in at the first
+// VBlank after all of it is in the FIFO.
+constexpr uint8_t VIEWPORT_PICTURE = 2;
 volatile uint8_t shownPicture = uint8_t(Engine::Main);
 volatile uint8_t queuedPictures[2];
 volatile int queuedCount = 0;
 
-// Before VBlank: the list just sent draws `engine`'s picture.
-void queuePicture(Engine engine)
+// Before VBlank: the list just sent draws `picture`.
+void queuePicture(uint8_t picture)
 {
     if (queuedCount == 2) // (can't happen: a send waits for the last one; keep the newest)
     {
         queuedPictures[0] = queuedPictures[1];
         queuedCount = 1;
     }
-    queuedPictures[queuedCount] = uint8_t(engine);
+    queuedPictures[queuedCount] = picture;
     queuedCount = queuedCount + 1;
 }
 
@@ -423,7 +431,7 @@ void placeDualBg2(Engine screen, ImagePlacement &p)
 }
 
 // In the VBlank interrupt: set up the frame about to be drawn for the picture it shows.
-void dualFrame()
+void captureFrame()
 {
     // At most one list swaps in at a VBlank: an older one still queued, else the newest if it is all
     // sent. (Its last words may still be in the FIFO: they take microseconds; a list that ends just
@@ -434,20 +442,27 @@ void dualFrame()
         queuedPictures[0] = queuedPictures[1];
         queuedCount = queuedCount - 1;
     }
-    const bool mainFrame = shownPicture == uint8_t(Engine::Main);
-    setBank(dual.mainBank, mainFrame ? BANK_CONTROL_CPU : bankControl(dual.mainBank, recipe.banks[dual.mainBank]));
+    const uint8_t shown = shownPicture;
+    const bool mainFrame = shown == uint8_t(Engine::Main);
+    const bool viewportFrame = shown >= VIEWPORT_PICTURE;
+    setBank(captures.mainBank, mainFrame ? BANK_CONTROL_CPU : bankControl(captures.mainBank, recipe.banks[captures.mainBank]));
+    if (captures.viewportBank >= 0)
+        setBank(captures.viewportBank, viewportFrame ? BANK_CONTROL_CPU
+                                                     : bankControl(captures.viewportBank, recipe.banks[captures.viewportBank]));
     uint32_t dispcnt = REG_DISPCNT & ~uint32_t(DISPLAY_BG0_ACTIVE | DISPLAY_BG2_ACTIVE);
     if (mainFrame && hasRole(0, 0, LayerRole::ThreeD))
         dispcnt |= DISPLAY_BG0_ACTIVE;
     if (!mainFrame)
         dispcnt |= DISPLAY_BG2_ACTIVE;
     REG_DISPCNT = dispcnt;
-    REG_DISPCAPCNT = DCAP_ENABLE | DCAP_MODE(DCAP_MODE_A) | DCAP_SRC_A(DCAP_SRC_A_3DONLY) | DCAP_SIZE(DCAP_SIZE_256x192) |
-                     DCAP_BANK(unsigned(mainFrame ? dual.mainBank : dual.subBank)) | DCAP_OFFSET(0);
+    const int bank = mainFrame ? captures.mainBank : viewportFrame ? captures.viewportBank : captures.subBank;
+    REG_DISPCAPCNT = DCAP_ENABLE | DCAP_MODE(DCAP_MODE_A) | DCAP_SRC_A(DCAP_SRC_A_3DONLY) |
+                     DCAP_SIZE(viewportFrame ? DCAP_SIZE_128x128 : DCAP_SIZE_256x192) | DCAP_BANK(unsigned(bank)) |
+                     DCAP_OFFSET(viewportFrame ? unsigned(shown - VIEWPORT_PICTURE) : 0u); // 32 KB steps
     dmaStopSafe(THREE_D_LINE_DMA);
     if (!subLine)
         return;
-    const volatile uint16_t *captured = reinterpret_cast<const volatile uint16_t *>(bankCpuAddress(dual.subBank));
+    const volatile uint16_t *captured = reinterpret_cast<const volatile uint16_t *>(bankCpuAddress(captures.subBank));
     for (int i = 0; i < THREE_D_LINE_BYTES / 2; i++) // line 0: no HBlank comes before it
         subLine[i] = captured[i];
     dmaSetParams(THREE_D_LINE_DMA, const_cast<const uint16_t *>(captured) + THREE_D_LINE_BYTES / 2,
@@ -461,7 +476,7 @@ void prepareLines(int set, Engine screen, const ScreenState &state)
     StagedLines &st = staged[set][int(screen)];
     for (int layer = 0; layer < IMAGE_LAYERS; layer++)
         st.placements[layer] = state.images[layer].placement;
-    const bool dualBg2 = dual.possible() && (screen == Engine::Main || subLine);
+    const bool dualBg2 = captures.dualScreen() && (screen == Engine::Main || subLine);
     if (dualBg2)
         placeDualBg2(screen, st.placements[0]);
     if (!state.lines)
@@ -519,7 +534,7 @@ void vblankLines()
             continue;
         dmaSetParams(LINE_DMA[s], &st.words[st.count], const_cast<uint32_t *>(lineRegisters(screen)),
                      DMA_ENABLE | DMA_REPEAT | DMA_START_HBL | DMA_32_BIT | DMA_SRC_INC | DMA_DST_RESET | st.count);
-        if (st.hasBackdrop && backdrop < 0 && !dual.possible()) // dual-screen 3D has its channel
+        if (st.hasBackdrop && backdrop < 0 && !captures.dualScreen()) // dual-screen 3D has its channel
         {
             backdrop = s;
             bgPaletteFor(screen)[0] = st.backdrop[0];
@@ -528,8 +543,8 @@ void vblankLines()
         }
     }
     backdropScreen = backdrop;
-    if (dual.possible() && threeDOn)
-        dualFrame();
+    if (captures.mainBank >= 0 && threeDOn)
+        captureFrame();
 }
 
 // The windows: which are on (DISPCNT), and what each region shows (WININ: windows 0 and 1;
@@ -748,11 +763,11 @@ void setScreenPlan(Engine screen, const ScreenPlan &plan)
             clearVram(bgGetGfxPtr(imageIds[s][layer]), BITMAP_BLOCKS * 16 * 1024);
         bgShow(imageIds[s][layer]);
     }
-    if (main && dual.possible()) // BG2 (Off in the plan) shows the MainCapture bank on the sub engine's frames
+    if (main && captures.mainBank >= 0) // BG2 (Off in the plan) shows the MainCapture bank on the others' frames
     {
-        imageIds[s][0] = init(2, BgType_Bmp16, BgSize_B16_256x256, dual.mainBitmapBase, 0);
+        imageIds[s][0] = init(2, BgType_Bmp16, BgSize_B16_256x256, captures.mainBitmapBase, 0);
         bgSetPriority(imageIds[s][0], THREE_D_PRIORITY);
-        bgHide(imageIds[s][0]); // dualFrame shows it
+        bgHide(imageIds[s][0]); // captureFrame shows it
     }
     if (main)
         setThreeD(threeD);
@@ -1027,19 +1042,20 @@ void setVramRecipe(const VramRecipe &next)
     DL_ASSERT(!recipeProblem(next, why, int(sizeof why)), "VRAM recipe: %s", why);
     recipe = next;
     vram = assignVram(next);
-    dual = DualCapture{}; // (the VBlank interrupt reads it: off while the banks move)
+    captures = CaptureBanks{}; // (the VBlank interrupt reads it: off while the banks move)
     for (int b = 0; b < VRAM_BANK_COUNT; b++)
         setBank(b, bankControl(b, recipe.banks[b]));
-    if (vram.dual.possible()) // both pictures start empty (transparent)
+    if (vram.capture.mainBank >= 0) // the pictures start empty (transparent)
     {
-        for (int b : {int(vram.dual.mainBank), int(vram.dual.subBank)})
-        {
-            clearVram(const_cast<uint16_t *>(lendBank(b)), 256 * 192 * 2);
-            returnBank(b);
-        }
+        for (int b : {int(vram.capture.mainBank), int(vram.capture.subBank), int(vram.capture.viewportBank)})
+            if (b >= 0)
+            {
+                clearVram(const_cast<uint16_t *>(lendBank(b)), b == vram.capture.viewportBank ? 128 * 1024 : 256 * 192 * 2);
+                returnBank(b);
+            }
         queuedCount = 0;
         shownPicture = uint8_t(Engine::Main);
-        dual = vram.dual;
+        captures = vram.capture;
     }
     for (int s = 0; s < ENGINE_COUNT; s++)
     {
@@ -1050,45 +1066,58 @@ void setVramRecipe(const VramRecipe &next)
 }
 
 // The echo (ScreenEffects::echo): display capture blends the main engine's picture with the
-// last capture into the recipe's capture bank (the 2D recipe's: A, the main sprites' bank),
-// and the screen shows that bank (display mode 2). Turning it on lends the bank: the main
-// sprites move to the stand-in bank (E, 64 KB; what is uploaded below 64 KB is copied over),
-// and back when it turns off. Called in VBlank.
+// last capture into the recipe's capture bank (the 2D recipe's: A, the main sprites' bank; the
+// 3DEcho recipe's spare D), and the screen shows that bank (display mode 2). In the 2D recipe
+// turning it on lends the bank: the main sprites move to the stand-in bank (E, 64 KB; what is
+// uploaded below 64 KB is copied over), and back when it turns off. Called in VBlank.
 void writeEcho(int echo)
 {
     const EchoLoan loan = vram.echo;
     if ((echo > 0) != echoOn)
     {
         echoOn = echo > 0;
-        DL_ASSERT(loan.possible(), "echo: the VRAM recipe has no bank to spare for it (only the 2D recipe has)");
-        const int half = spriteLimit(0) / 2;
+        DL_ASSERT(loan.possible(), "echo: the VRAM recipe has no bank to spare for it (the 2D and 3DEcho recipes have)");
         volatile uint16_t *captured = reinterpret_cast<volatile uint16_t *>(bankCpuAddress(loan.captureBank));
-        volatile uint16_t *standIn = reinterpret_cast<volatile uint16_t *>(bankCpuAddress(loan.standInBank));
-        const BankSetting sprites{BankUse::MainSprites, 0};
-        waitForGeometryDma(); // the copies below take channel 3
-        if (echoOn)
+        if (loan.standInBank < 0) // a spare bank, the CPU's already: nothing to lend
         {
-            const bool fits = spriteVram[0].setLimit(half);
-            DL_ASSERT(fits, "echo: the main engine's sprites use more than %d KB of VRAM (the echo lends half of it)",
-                      half * SPRITE_BLOCK_BYTES / 1024);
-            setBank(loan.standInBank, BANK_CONTROL_CPU);
-            setBank(loan.captureBank, BANK_CONTROL_CPU);
-            dmaCopyWords(3, (const void *)captured, (void *)standIn, uint32_t(half * SPRITE_BLOCK_BYTES)); // the sprites
-            setBank(loan.standInBank, bankControl(loan.standInBank, sprites));
-            for (int i = 0; i < 256 * 192; i++) // no old picture to blend with yet
-                captured[i] = 0;
-            REG_DISPCNT = (REG_DISPCNT & ~(0xFu << 16)) | (2u << 16) | // display mode 2: VRAM, the capture bank
-                          (unsigned(loan.captureBank) << 18);
+            if (echoOn)
+                for (int i = 0; i < 256 * 192; i++) // no old picture to blend with yet
+                    captured[i] = 0;
+            else
+                REG_DISPCAPCNT = 0;
+            REG_DISPCNT = (REG_DISPCNT & ~(0xFu << 16)) | // display mode 2 (VRAM: the capture bank) or 1
+                          (echoOn ? (2u << 16) | (unsigned(loan.captureBank) << 18) : (1u << 16));
         }
         else
         {
-            REG_DISPCAPCNT = 0;
-            REG_DISPCNT = (REG_DISPCNT & ~(0xFu << 16)) | (1u << 16); // display mode 1: the engine's picture
-            setBank(loan.standInBank, BANK_CONTROL_CPU);
-            dmaCopyWords(3, (const void *)standIn, (void *)captured, uint32_t(half * SPRITE_BLOCK_BYTES));
-            returnBank(loan.captureBank);
-            returnBank(loan.standInBank);
-            spriteVram[0].setLimit(spriteLimit(0));
+            const int half = spriteLimit(0) / 2;
+            volatile uint16_t *standIn = reinterpret_cast<volatile uint16_t *>(bankCpuAddress(loan.standInBank));
+            const BankSetting sprites{BankUse::MainSprites, 0};
+            waitForGeometryDma(); // the copies below take channel 3
+            if (echoOn)
+            {
+                const bool fits = spriteVram[0].setLimit(half);
+                DL_ASSERT(fits, "echo: the main engine's sprites use more than %d KB of VRAM (the echo lends half of it)",
+                          half * SPRITE_BLOCK_BYTES / 1024);
+                setBank(loan.standInBank, BANK_CONTROL_CPU);
+                setBank(loan.captureBank, BANK_CONTROL_CPU);
+                dmaCopyWords(3, (const void *)captured, (void *)standIn, uint32_t(half * SPRITE_BLOCK_BYTES)); // the sprites
+                setBank(loan.standInBank, bankControl(loan.standInBank, sprites));
+                for (int i = 0; i < 256 * 192; i++) // no old picture to blend with yet
+                    captured[i] = 0;
+                REG_DISPCNT = (REG_DISPCNT & ~(0xFu << 16)) | (2u << 16) | // display mode 2: VRAM, the capture bank
+                              (unsigned(loan.captureBank) << 18);
+            }
+            else
+            {
+                REG_DISPCAPCNT = 0;
+                REG_DISPCNT = (REG_DISPCNT & ~(0xFu << 16)) | (1u << 16); // display mode 1: the engine's picture
+                setBank(loan.standInBank, BANK_CONTROL_CPU);
+                dmaCopyWords(3, (const void *)standIn, (void *)captured, uint32_t(half * SPRITE_BLOCK_BYTES));
+                returnBank(loan.captureBank);
+                returnBank(loan.standInBank);
+                spriteVram[0].setLimit(spriteLimit(0));
+            }
         }
     }
     if (echoOn) // capture this frame: (picture * (16 - echo) + capture bank * echo) / 16, back into it
@@ -1179,13 +1208,13 @@ void present(const DisplayState &state)
     const ThreeDState &threeD = state.threeD;
     if (threeDOn && threeD.geometry && threeD.geometry->finished())
     {
-        // With dual-screen 3D, dualFrame (the VBlank interrupt) learns whose picture is on its way: the
+        // With a capture each frame, captureFrame (the VBlank interrupt) learns whose picture is on its way: the
         // queue and the send's start in one step, so the interrupt never sees one without the other.
         waitForGeometryDma(); // (nothing to wait for; never with the interrupts off)
         const uint32_t ime = REG_IME;
         REG_IME = 0;
-        if (dual.possible())
-            queuePicture(threeD.picture);
+        if (captures.mainBank >= 0)
+            queuePicture(threeD.viewport >= 0 ? uint8_t(VIEWPORT_PICTURE + threeD.viewport) : uint8_t(threeD.picture));
         sendGeometry(*threeD.geometry);
         REG_IME = ime;
     }

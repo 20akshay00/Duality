@@ -42,7 +42,8 @@
 /// the screen's palettes again (a few KB). The echo uses display capture (copying the finished picture back
 /// into video memory), which only the main engine has: it works on the top screen, or the bottom one while
 /// the screens are swapped, and while it is on that screen's sprites have 64 KB of video memory instead of
-/// 128. The echo's picture is one frame late.
+/// 128. The echo's picture is one frame late. With 3D it blurs the moving 3D picture too (motion blur):
+/// that needs the VRAM recipe "3DEcho", which keeps a bank free for it.
 class ScreenEnvironment : public Node
 {
     DL_NODE(ScreenEnvironment, Node)
@@ -68,6 +69,7 @@ public:
     Color backdrop = Color(0, 0);
     /// Trails: how much of the last picture stays each frame, in sixteenths (0: off, 15: long trails).
     /// Top screen only (the bottom one while the screens are swapped); its sprites then have 64 KB, not 128.
+    /// With 3D (motion blur) it needs the VRAM recipe "3DEcho".
     /// @range 0 15
     int echo = 0;
 

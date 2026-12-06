@@ -41,8 +41,12 @@ enum class BankUse : uint8_t
                            // shown as its BG2 on the others (main background memory; offset: where)
     SubCapture,            // the sub engine's picture: captured into on its frames, always the CPU's;
                            // each line copied to the sub engine's BG2 in the HBlank before it is drawn
+    // Render-to-texture (3D-16, docs/learning/3d.html section 6b): SubViewports' pictures, four 128 x 128 in the
+    // bank, captured into on their frames (the CPU's then), a texture slot on the others (offset: which).
+    // The main engine's picture goes into a MainCapture bank as with dual-screen 3D.
+    ViewportCapture,
 };
-constexpr int BANK_USE_COUNT = 14;
+constexpr int BANK_USE_COUNT = 15;
 
 // One bank's setting: its use and the offset that says where in that use's memory it sits
 // (0-3; what it means depends on the bank: GBATEK's "OFS").
@@ -67,15 +71,20 @@ struct VramRecipe
     static VramRecipe allVram3D();     // R3: four texture banks; nearly no 2D left
     static VramRecipe dual3D();        // R7 (no swap): 3D on both screens at 30 fps each, 2D at 60; one texture
                                        //      bank; main BG2 and sub BG2 show the 3D, no ext palettes
+    static VramRecipe viewport3D();    // R10: SubViewports drawn into textures (bank C); main BG2 shows the
+                                       //      scene on their frames; dual3D's 2D memory
+    static VramRecipe echo3D();        // R11: 3D (R1) with the echo: bank D is the echo's, the sub engine
+                                       //      keeps 16 KB of sprites and no ext sprite palettes
 };
 
-// The built-in recipes by the names files use ("2D", "3D", "3DBigTextures", "3DAllVram", "3DDual").
+// The built-in recipes by the names files use ("2D", "3D", "3DBigTextures", "3DAllVram", "3DDual",
+// "3DViewport", "3DEcho").
 struct NamedRecipe
 {
     const char *name;
     VramRecipe recipe;
 };
-constexpr int BUILT_IN_RECIPE_COUNT = 5;
+constexpr int BUILT_IN_RECIPE_COUNT = 7;
 const NamedRecipe *builtInRecipes(); // BUILT_IN_RECIPE_COUNT of them
 const char *builtInRecipeName(const VramRecipe &recipe); // nullptr: not a built-in one
 
@@ -86,8 +95,9 @@ const char *bankUseName(BankUse use); // "MainSprites", ...
 // Why a recipe can't be used (the hardware's rules), written into `why`; false if it can.
 // Checks: each bank's use and offset are ones that bank allows; no two banks overlap in the
 // same memory; texture banks come with a texture palette bank; background memory starts at
-// the start of its engine's address space (the layers count from there); dual-screen 3D has
-// one MainCapture and one SubCapture bank or neither, the MainCapture clear of main BG memory.
+// the start of its engine's address space (the layers count from there); a MainCapture bank
+// comes with one SubCapture (dual-screen 3D) or one ViewportCapture (render-to-texture), not
+// both, and lies clear of main BG memory; a ViewportCapture slot is clear of the texture banks.
 bool recipeProblem(const VramRecipe &recipe, char *why, int whySize);
 
 // --- What a recipe gives (assignVram) ----------------------------------------------------------
@@ -100,25 +110,32 @@ struct EngineVram
     uint8_t bgExtPaletteSlots = 0;  // extended background palettes: bit n for slot n (BGn's)
     bool spriteExtPalettes = false; // the 16 extended sprite palettes (8bpp sprites)
     bool draws3D = false;           // its BG0 may show the 3D picture (the main engine only)
-    // Dual-screen 3D (DualCapture below): the main engine's BG2 shows its 3D picture on the sub
-    // engine's frames, so its plan leaves BG2 Off; the sub engine's 3D layer is its BG2.
+    // A MainCapture bank (CaptureBanks below): the main engine's BG2 shows its 3D picture on the
+    // frames the 3D engine draws something else, so its plan leaves BG2 Off. With dual-screen 3D
+    // the sub engine's 3D layer is its BG2.
     bool bg2ShowsCapture = false;   // the main engine's
     bool bg2Draws3D = false;        // the sub engine's
 };
 
-// Dual-screen 3D: the recipe's two capture banks; -1: none (no dual-screen 3D).
-struct DualCapture
+// The recipe's display capture banks; -1: none.
+struct CaptureBanks
 {
     int8_t mainBank = -1;           // MainCapture
     int8_t subBank = -1;            // SubCapture
+    int8_t viewportBank = -1;       // ViewportCapture
     uint8_t mainBitmapBase = 0;     // where the MainCapture bank sits in main background memory,
                                     // in 16 KB units (BG2's bitmap base)
-    bool possible() const { return mainBank >= 0 && subBank >= 0; }
+    uint8_t viewportSlot = 0;       // the texture slot the ViewportCapture bank is on the scene's frames
+    bool dualScreen() const { return mainBank >= 0 && subBank >= 0; }
+    bool viewports() const { return mainBank >= 0 && viewportBank >= 0; }
 };
+constexpr int VIEWPORT_SIZE = 128;         // a SubViewport's picture, square (display capture's 128 x 128)
+constexpr int VIEWPORT_COUNT = 4;          // in the ViewportCapture bank, 32 KB each
+constexpr int VIEWPORT_BYTES = 32 * 1024;
 
-// Where the echo (ScreenEffects::echo) gets its bank: it captures into the main engine's
-// sprite bank, in the CPU's hands, while a free 64 KB bank stands in for the sprites. -1: no
-// echo with this recipe.
+// Where the echo (ScreenEffects::echo) gets its bank: it captures into a bank in the CPU's
+// hands. The 2D recipe lends the main engine's sprite bank while a free 64 KB bank stands in for
+// the sprites; a recipe with a spare A-D bank (use Cpu) gives that, with no stand-in. -1: none.
 struct EchoLoan
 {
     int8_t captureBank = -1;
@@ -129,10 +146,10 @@ struct EchoLoan
 struct VramAssignment
 {
     EngineVram engines[ENGINE_COUNT];
-    uint8_t textureSlots = 0;     // 128 KB texture slots: bit n for slot n
+    uint8_t textureSlots = 0;     // 128 KB texture slots: bit n for slot n (not the ViewportCapture's)
     int texturePaletteBytes = 0;  // texture palette memory, contiguous from its start
     EchoLoan echo;
-    DualCapture dual;
+    CaptureBanks capture;
 };
 
 VramAssignment assignVram(const VramRecipe &recipe);

@@ -34,6 +34,7 @@ docs/learning/3d.html.
 | 3D-13 editor 3D editing | done 2026-12-05, 19171d9; 3d.html 5l |
 | 3D-14 skeletal animation | part 1 77787e4 (checked); part 2 e64397f, owner's PC / DS / editor check pending; 3d.html 5m |
 | 3D-15 dual-screen 3D | done 2026-12-05; melonDS, PC and DSi checked; 3d.html 6 |
+| 3D-16 capture tricks | part 1 (render-to-texture, echo with 3D) 2026-12-06; PC and DS checked; 3d.html 6b. Part 2 (multipass) not started |
 | (all others) | not started |
 
 ## Decisions
@@ -288,6 +289,18 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
   frame captured into a bank, used as a texture next frame), multipass (twice the polygons at 30 fps),
   motion blur via capture blend; their bank costs in the plan.
 - Done when: a TV-screen-in-the-scene demo and a multipass demo.
+
+Made in 3D-16 (2026-12-06, owner):
+- **Two parts.** Part 1: render-to-texture (`SubViewport` + `ViewportTexture`, the TV demo) and motion blur.
+  Part 2: multipass, after a raw-libnds probe in hardware_probes/ settles how the two half-pictures join
+  (capturing the whole screen takes the HUD with it; blending the 3D layer with the old picture adds the two;
+  the rear plane leaves stale pixels).
+- **SubViewport update modes: Always and Once.** Always: the viewport's camera takes every other frame (scene
+  and texture 30 fps each; the scene's screen shows its last picture from a capture on the viewport's
+  frames). Once: one frame, then the texture stays; the game asks again to refresh it.
+- **Motion blur is the echo** (`ScreenEffects.echo`) made to work with 3D: the whole screen, HUD included,
+  one capture bank. No new property.
+- A viewport and dual-screen 3D (`"3DDual"`) both need banks B and C: refused together, with a reason.
 
 ### 3D-17 Tests, culling, picking
 - Depends: 3D-7. Build: hardware box-test culling per MeshInstance3D (automatic), position test,

@@ -2453,9 +2453,17 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   | R8 multipass (30 fps, 4096 polys) | tex 0 | m.BG | cap | cap | m.spr 64K | m.spr ext | tex pal | s.BG 32K | s.BG 16K | R1's + other screen's sprites |
 
   | R9 dual, no swap (`"3DDual"`, built 3D-15) | tex 0 | cap / m.BG2 bmp | cap (CPU) | s.spr | m.BG 64K | m.spr 16K | tex pal | s.BG 32K | s.BG 16K | main BG0 + BG2, sub BG2, ext palettes, the backdrop DMA |
+  | R10 SubViewports (`"3DViewport"`, built 3D-16) | tex 0 | cap / m.BG2 bmp | viewports (CPU) / tex 1 | s.spr | m.BG 64K | m.spr 16K | tex pal | s.BG 32K | s.BG 16K | main BG2, ext palettes; not with R9 |
+  | R11 3D + echo (`"3DEcho"`, built 3D-16) | tex 0 | m.BG | s.BG | echo (CPU) | m.spr 64K | m.spr ext | tex pal | s.BG ext | s.spr 16K | R1's + sub sprites to 16 KB, no ext sprite palettes |
 
   R5-R7 follow Nitro Engine's three dual-screen modes (read, not copied); R8 StarDust-DS's multipass; R9 is R7's line copy
   without the swap, chosen over R5 in 3D-15 (below).
+  3D-16 (2026-12-06, owner; docs/learning/3d.html 6b): render-to-texture is R10. A `SubViewport` (its first
+  `Camera3D` child) takes the frame after each scene frame (`updateMode` Always) or one frame (Once, then Disabled);
+  `SceneStage::build3D` schedules, `ThreeDState::viewport` tells the platform, which captures the top left 128 x 128
+  into the viewport's 32 KB of the `ViewportCapture` bank (a texture slot on the scene's frames, so the texture is
+  a frame old; four viewports per bank). Materials name the viewport (`albedoViewport`). Motion blur is the echo
+  with R11's spare bank (`EchoLoan` with no stand-in). Multipass (R8) is part 2, after a probe.
   Approved 2026-11-29: 3D-1 builds R0-R3, R4 comes with 3D-18, R5-R8 with 3D-15/16; R6 only if 3D-15 finds a
   hardware reason.
 - **A recipe is data; switching is the work.** A fixed recipe is nine bank settings, so a game may define its own,

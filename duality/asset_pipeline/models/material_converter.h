@@ -24,6 +24,7 @@ struct ConvertedMaterial
     std::string name;
     StandardMaterial3D material; // albedoTexture left null: named below
     std::string albedoTexture;   // a texture's name, or empty
+    std::string albedoViewport;  // a SubViewport's name, or empty (material.albedoViewport left null)
 };
 
 // Every NAME.material.json under `root`, recursively, sorted (with '/' separators).
@@ -59,6 +60,7 @@ private:
     {
         std::string name;
         StandardMaterial3D material;
+        std::string albedoViewport; // material.albedoViewport points into it
     };
     std::list<Held> held_; // stable addresses: the entries point into them
     std::list<MaterialEntry> entries_;

@@ -2,6 +2,8 @@
 
 #include "duality/core/assert.h"
 #include "duality/core/input/input.h"
+#include "duality/nodes/3d/camera3d.h"
+#include "duality/nodes/3d/sub_viewport.h"
 #include "duality/nodes/tree/renderer_3d.h"
 #include "duality/render/2d/screen_effects.h"
 #include "duality/render/textures/screen_plan_change.h"
@@ -191,7 +193,7 @@ void SceneStage::process()
     rawThreeDUsed_ = false; // and ask for the raw registers again
     // Dual-screen 3D: the engines' trees take turns at the one 3D engine (the platform shows each
     // picture on its own screen: its own frame live or line by line, the other from the capture).
-    const bool dual = screen_plan::vram().dual.possible();
+    const bool dual = screen_plan::vram().capture.dualScreen();
     threeDEngine_ = !dual ? Engine::Main : threeDEngine_ == Engine::Main ? Engine::Sub : Engine::Main;
     withInputOf([](SceneTree &t) { t.process(); });
 }
@@ -231,6 +233,37 @@ void SceneStage::applyFrees()
         t.applyFrees();
 }
 
+renderer_3d::Frame3D SceneStage::build3D(Node &root, ThreeDState &out)
+{
+    const CaptureBanks &capture = screen_plan::vram().capture;
+    const renderer_3d::ViewportTextures viewports =
+        renderer_3d::collectViewports(root, capture.viewports() ? capture.viewportSlot : -1);
+    int chosen = -1;
+    if (capture.viewports() && !viewportFrame_ && viewports.count > 0)
+        for (int k = 0; k < viewports.count && chosen < 0; k++)
+        {
+            const int i = (nextViewport_ + k) % viewports.count;
+            if (viewports.viewports[i]->wantsPicture() && viewports.viewports[i]->camera())
+                chosen = i;
+        }
+    viewportFrame_ = chosen >= 0;
+    if (chosen < 0)
+        return renderer_3d::build(root, geometry_, out, nullptr, {}, &viewports);
+    nextViewport_ = chosen + 1;
+    SubViewport &viewport = *viewports.viewports[chosen];
+    const Camera3D &camera = *viewport.camera();
+    renderer_3d::ViewPoint view;
+    view.transform = camera.globalTransform();
+    view.projection = camera.cameraProjection(fx12(1));
+    view.orthographic = camera.projection == CameraProjection::Orthogonal;
+    view.zNear = camera.zNear;
+    view.zFar = camera.zFar;
+    view.size = VIEWPORT_SIZE;
+    viewport.pictureDrawn();
+    out.viewport = int8_t(chosen);
+    return renderer_3d::build(root, geometry_, out, &view, {}, &viewports);
+}
+
 void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplayState &display)
 {
     display.mainOnBottom = mainOnBottom_; // first: a slide across the hinge depends on it
@@ -239,9 +272,10 @@ void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplaySta
     {
         frame3D_ = renderer_3d::Frame3D{};
         display.threeD.picture = threeDEngine_;
+        display.threeD.viewport = -1;
         for (SceneTree &t : trees_)
             if (t.root() && t.geometry() == &geometry_) // the 3D engine's tree: its 3D nodes, after any raw commands
-                frame3D_ = renderer_3d::build(*t.root(), geometry_, display.threeD);
+                frame3D_ = build3D(*t.root(), display.threeD);
         if (rawThreeDUsed_) // the scene's raw registers instead of its environment's (docs/learning/3d.html 5i)
         {
             const ThreeDState &raw = rawThreeD_.registers;
@@ -249,13 +283,15 @@ void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplaySta
             const uint8_t priority = display.threeD.priority;
             display.threeD = raw;
             display.threeD.geometry = list;
+            const int8_t viewport = display.threeD.viewport;
             display.threeD.priority = priority;
             display.threeD.picture = threeDEngine_;
+            display.threeD.viewport = viewport;
         }
     }
-    // Sprites may become quads, written after the meshes (docs/learning/3d.html 5g); not with dual-screen 3D,
-    // whose main-engine pictures come every other frame (the sprites would blink).
-    renderer.setGeometry(screen_plan::vram().dual.possible() ? nullptr : &geometry_);
+    // Sprites may become quads, written after the meshes (docs/learning/3d.html 5g); not with dual-screen 3D
+    // or SubViewports, whose main-engine pictures may come every other frame (the sprites would blink).
+    renderer.setGeometry(screen_plan::vram().capture.mainBank >= 0 ? nullptr : &geometry_);
     // Toon / Highlight meshes have the toon table: overbright quads can't brighten (docs/learning/3d.html 5h).
     renderer.setToonTableTaken(frame3D_.table != renderer_3d::ShadeTable::None);
     renderer.beginFrame();

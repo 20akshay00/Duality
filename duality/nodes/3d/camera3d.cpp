@@ -1,5 +1,6 @@
 #include "duality/nodes/3d/camera3d.h"
 
+#include "duality/nodes/3d/sub_viewport.h"
 #include "duality/nodes/tree/scene_tree.h"
 
 DL_TYPE(Camera3D,
@@ -14,8 +15,8 @@ namespace {
 
 constexpr fx12 DS_ASPECT = fx12(4) / 3; // 256 x 192
 
-// Every Camera3D under `node`, in tree order, until `visit` returns false. (NodeType: Node or
-// const Node, giving Camera3D & or const Camera3D &.)
+// Every Camera3D under `node`, in tree order, until `visit` returns false; not those under a
+// SubViewport (its own point of view). (NodeType: Node or const Node, giving Camera3D & or const Camera3D &.)
 template <class NodeType, class Visit>
 bool forEachCamera(NodeType &node, Visit &&visit)
 {
@@ -23,7 +24,7 @@ bool forEachCamera(NodeType &node, Visit &&visit)
         if (!visit(*camera))
             return false;
     for (Node &child : node.children())
-        if (!forEachCamera(child, visit))
+        if (!child.template as<SubViewport>() && !forEachCamera(child, visit))
             return false;
     return true;
 }
@@ -55,11 +56,13 @@ void Camera3D::clearOthers()
     });
 }
 
-Projection Camera3D::cameraProjection() const
+Projection Camera3D::cameraProjection() const { return cameraProjection(DS_ASPECT); }
+
+Projection Camera3D::cameraProjection(fx12 aspect) const
 {
     if (projection == CameraProjection::Orthogonal)
-        return Projection::createOrthogonalAspect(size, DS_ASPECT, zNear, zFar);
-    return Projection::createPerspective(fov, DS_ASPECT, zNear, zFar);
+        return Projection::createOrthogonalAspect(size, aspect, zNear, zFar);
+    return Projection::createPerspective(fov, aspect, zNear, zFar);
 }
 
 const Camera3D *Camera3D::currentIn(const Node &root)

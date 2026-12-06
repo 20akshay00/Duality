@@ -1514,6 +1514,43 @@ flickers. Translucent 3D over other 3D is fine (blended before the capture).</p>
 <p><b>On the DSi</b> (checked 2026-12-05): no visible shimmer where the top's 18-bit live frames alternate with its 15-bit
 captured ones (the capture drops each channel's lowest bit), and the bottom's line copy shows clean.</p>
 
+<h2 id="capture-tricks">6b. Pictures in textures (3D-16)</h2>
+<p>Banks A to D are the only banks display capture can write into, and they are also the only banks that can hold 3D
+textures. A bank captured into on one frame can therefore be mapped as a texture slot on the next, and the 3D engine
+draws with the picture it made a frame ago. That is render-to-texture: a TV in the room showing what a second camera
+sees, a security monitor, a mirror.</p>
+<p>The catch is the same as on two screens: one 3D engine, one picture a frame. A <code>SubViewport</code> with a
+<code>Camera3D</code> inside it takes the frame after each scene frame. On that frame the 3D engine draws the viewport's
+camera into the screen's top left 128 &times; 128 pixels (the <code>VIEWPORT</code> command; capture's smallest size
+starts at the top left), and capture copies that square into the viewport's 32 KB of bank C. Meanwhile the main engine
+shows the scene's last picture on BG2 from bank B, exactly as the top screen does in section 6. On the scene's frames
+C is texture slot 1, and any material whose <code>albedoViewport</code> names the viewport reads it there as a
+128 &times; 128 Direct-colour texture. C can't be both at once: a bank lent to the CPU (LCDC) for capture can't be read
+as a texture, so the texture always shows the picture from one frame back.</p>
+<ul>
+<li><b>Always</b>: the viewport takes every other frame. The scene and the TV each change 30 times a second; 2D stays at 60.</li>
+<li><b>Once</b>: the viewport takes one frame, then turns itself to Disabled and the scene has every frame again. A
+game sets Once again whenever the picture should change (a photo, a map, a picture-in-picture that rarely moves).</li>
+</ul>
+<p>Bank C holds four 128 &times; 128 pictures (each 32 KB of 16-bit texels), so a scene may have up to four viewports.
+With several asking at once they take the free frames in turn. The viewport's frame clears to opaque, because a capture
+keeps one bit of alpha and a transparent texel would let the TV's body show through.</p>
+<p><b>In a game.</b> Set <code>"vramRecipe": "3DViewport"</code>; the main screen's plan leaves BG2 Off. Add a
+<code>SubViewport</code> with a <code>Camera3D</code> child, and a material
+<code>{ "albedoViewport": "TvView", "shadingMode": "Unshaded" }</code> on the screen's mesh
+(<code>examples/tv3d</code>). Cameras under a SubViewport are never the scene's camera.</p>
+<p><b>What it costs.</b> The same 2D memory as <code>"3DDual"</code> (R10 is R9 with C holding the viewports instead
+of the bottom screen's picture), so the two can't be on together: the 3D engine would have to draw three pictures by
+turns. Sprites aren't drawn as 3D quads while the recipe is on.</p>
+<p><b>Motion blur</b> is the echo (<code>ScreenEnvironment.echo</code>, compositor.html section 4) on a 3D screen: each
+frame capture blends the finished picture with the last one and the screen shows the blend. The 2D recipe lends the
+main engine's sprite bank for it; no 3D recipe has a 128 KB bank to lend, so <code>"3DEcho"</code> (R11) is R1 with bank
+D left spare for the echo, and the sub engine's sprites move to I (16 KB, no 8-bit sprite palettes). The whole screen
+blurs, HUD included.</p>
+<p><b>Multipass</b> (twice the polygons at 30 fps, by drawing half the scene on each of two frames) is the next part. The
+two halves have to be joined without the HUD in the capture, without adding the old picture to the new, and without
+stale pixels where nothing is drawn; a raw probe in <code>hardware_probes/</code> decides how first.</p>
+
 <h2 id="layers">7. Who owns what</h2>
 <p>The same principle as 2D: nodes describe, a plan assigns, and every level can be reached and overridden.</p>
 <div class="tbl-wrap"><table>

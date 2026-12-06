@@ -40,6 +40,8 @@ TEST(configuration_warnings_check_children_and_shapes)
 {
     CHECK(warnings("Button", "{}", {"Sprite2D"}).size() == 1);
     CHECK(warnings("Button", "{}", {"Label", "Sprite2D"}).empty());
+    CHECK(warnings("SubViewport", "{}", {"Node3D"}).size() == 1);
+    CHECK(warnings("SubViewport", "{}", {"Camera3D"}).empty());
     CHECK(warnings("Button", "{}", {}, false).empty()); // an instance: its children are elsewhere
     // A slider shows its value by a child named Grabber.
     const auto slider = [](std::vector<std::string> names) {

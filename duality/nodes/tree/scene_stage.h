@@ -181,6 +181,9 @@ private:
         VramRecipe recipe;
     };
     void applyRecipeChange();
+    // The 3D engine's tree's picture this frame: its scene's, or with SubViewports (the 3DViewport
+    // recipe) a viewport's on the frame after each scene frame, the viewports wanting one in turn.
+    renderer_3d::Frame3D build3D(Node &root, ThreeDState &out);
 
     // Before `tree` loads `incoming`: empty the other tree if either is a Dual scene.
     void makeRoomFor(SceneTree &tree, const SceneData &incoming);
@@ -204,6 +207,8 @@ private:
     RawThreeDRegisters rawThreeD_; // the main engine's scene's raw 3D registers
     bool rawThreeDUsed_ = false;   // asked for this frame
     Engine threeDEngine_ = Engine::Main;
+    bool viewportFrame_ = false; // the last list drew a SubViewport's picture
+    int nextViewport_ = 0;       // the one asked first next time
 
     bool mainOnBottom_ = false;
     EngineSwap pendingSwap_;       // at the end of this frame
