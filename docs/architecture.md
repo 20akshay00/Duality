@@ -2840,6 +2840,16 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   which is exact. Skinned meshes aren't tested. Translucent meshes (alpha 1..30, or an A3I5 / A5I3 texture) are
   added after the walk, farthest first by their origin's view depth (up to 64; past that in tree order), and the
   frame swaps with manual sorting. Tests: tests/nodes/3d/test_culling_3d.cpp.
+- **Built (3D-18 part 1, 2026-12-06): shadow volumes.** The raw level is a material flag,
+  `StandardMaterial3D::shadowVolume`: the renderer sends each surface twice, its back faces as the mask (shadow
+  mode, ID 0) and then its front faces as the shadow (shadow mode, the material's polygonId, 0 counting as 1,
+  alpha at most 30, unlit, untextured). A mesh with such a material is deferred like a translucent one, and
+  shadow volumes come first among the deferred meshes, so they darken only solid surfaces, each mask right
+  before its shadow, with manual sorting. The node is `ShadowVolume3D` (nodes/3d): `mesh` (none: the built-in
+  cylinder) and `shadowColor`. It builds its material on each call, taking the ID of its parent
+  MeshInstance3D's first material, so the caster isn't darkened (owner's choice over an explicit ID). It is
+  box-tested like a mesh. examples/cube `walk`: a volume under the player, 2 m down. Tests:
+  tests/nodes/3d/test_shadow_volume3d.cpp (one renders a whole frame through the PC model).
 
 ## Rules that keep a 3DS port possible
 

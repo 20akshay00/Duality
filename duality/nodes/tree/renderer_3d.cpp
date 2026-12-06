@@ -5,6 +5,7 @@
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/directional_light3d.h"
 #include "duality/nodes/3d/mesh_instance3d.h"
+#include "duality/nodes/3d/shadow_volume3d.h"
 #include "duality/nodes/3d/skeleton3d.h"
 #include "duality/nodes/3d/sub_viewport.h"
 #include "duality/platform/display_state.h"
@@ -112,9 +113,11 @@ struct Walk
 // stack, which is in the DS's small DTCM).
 struct DeferredMesh
 {
-    const MeshInstance3D *instance;
+    const MeshInstance3D *instance; // or:
+    const ShadowVolume3D *volume;
     const Skeleton3D *skeleton;
-    fx12 depth; // its origin's z in the camera's view (more negative: farther)
+    fx12 depth;  // its origin's z in the camera's view (more negative: farther)
+    bool shadow; // a shadow volume (or a mesh with a shadowVolume material): drawn before the see-through meshes
 };
 struct Later
 {
@@ -157,29 +160,44 @@ void addSurface(const Node &owner, const MeshSurface &surface, const StandardMat
     if (!look.drawn)
         return;
     GeometryList &list = walk.list;
-    list.polygonAttributes(look.attributes);
-    list.diffuseAmbient(look.diffuse, look.ambient, look.diffuseAsColor);
-    list.specularEmission(look.specular, look.emission);
-    if (look.textured)
+    auto send = [&](const GxPolygonAttributes &attributes) {
+        list.polygonAttributes(attributes); // takes effect at the surface's first BEGIN_VTXS
+        list.diffuseAmbient(look.diffuse, look.ambient, look.diffuseAsColor);
+        list.specularEmission(look.specular, look.emission);
+        if (look.textured)
+        {
+            list.textureImage(look.imageParameter);
+            list.paletteBase(look.paletteParameter);
+            list.matrixMode(GxMatrixMode::Texture);
+            list.matrixLoad(look.textureMatrix);
+            list.matrixMode(GxMatrixMode::PositionVector);
+        }
+        else
+            list.textureImage(0);
+        if (!matrixSent) // once per mesh: the texture matrix loads leave the position matrix alone
+        {
+            list.matrixLoad(matrix.loaded.toGx());
+            list.matrixScale(matrix.scale);
+            matrixSent = true;
+        }
+        const int call = list.callCount();
+        if (call < walk.owners.capacity)
+            walk.owners.nodes[call] = &owner;
+        list.callPacked(surface.words, surface.wordCount, surface.polygons, surface.vertices); // from the ROM data
+    };
+    if (material.shadowVolume)
     {
-        list.textureImage(look.imageParameter);
-        list.paletteBase(look.paletteParameter);
-        list.matrixMode(GxMatrixMode::Texture);
-        list.matrixLoad(look.textureMatrix);
-        list.matrixMode(GxMatrixMode::PositionVector);
+        // A shadow volume is sent twice (GBATEK "DS 3D Shadow Polygons"): first its back faces as the mask,
+        // ID 0, which marks the pixels where a solid surface is in front of them (inside or beyond the
+        // volume); then (look.attributes) its front faces as the shadow, drawn on the marked pixels they are
+        // in front of, so where a surface lies inside the volume. The two must stay in this order, together.
+        GxPolygonAttributes mask = look.attributes;
+        mask.id = 0;
+        mask.front = false;
+        mask.back = true;
+        send(mask);
     }
-    else
-        list.textureImage(0);
-    if (!matrixSent) // once per mesh: the texture matrix loads leave the position matrix alone
-    {
-        list.matrixLoad(matrix.loaded.toGx());
-        list.matrixScale(matrix.scale);
-        matrixSent = true;
-    }
-    const int call = list.callCount();
-    if (call < walk.owners.capacity)
-        walk.owners.nodes[call] = &owner;
-    list.callPacked(surface.words, surface.wordCount, surface.polygons, surface.vertices); // from the ROM data
+    send(look.attributes);
 }
 
 // A skinned mesh's skeleton: its parent, if that's a Skeleton3D with the mesh's bones (else it isn't
@@ -241,6 +259,14 @@ void drawInstance(const MeshInstance3D &instance, const Skeleton3D *skeleton, co
         addSurface(instance, mesh.surfaces[s], instance.material(s), lights, matrix, matrixSent, walk);
 }
 
+void drawVolume(const ShadowVolume3D &volume, const MeshMatrix &matrix, const Walk &walk)
+{
+    const Mesh &mesh = *volume.volumeMesh();
+    bool matrixSent = false;
+    for (int s = 0; s < mesh.surfaceCount; s++)
+        addSurface(volume, mesh.surfaces[s], volume.material(), 0, matrix, matrixSent, walk);
+}
+
 void addMeshes(const Node &node, const Walk &walk)
 {
     if (const Node3D *n3 = node.as<Node3D>(); n3 && !n3->isVisibleInTree())
@@ -253,23 +279,51 @@ void addMeshes(const Node &node, const Walk &walk)
             mesh && (mesh->boneCount == 0 || (skeleton = skeletonFor(*instance, *mesh))) &&
             meshMatrix(walk.view, instance->globalTransform(), mesh->scaleShift, matrix))
         {
-            bool translucent = false;
-            for (int s = 0; s < mesh->surfaceCount && !translucent; s++)
-                translucent = translucentMaterial(instance->material(s));
+            bool translucent = false, shadow = false;
+            for (int s = 0; s < mesh->surfaceCount; s++)
+            {
+                translucent = translucent || translucentMaterial(instance->material(s));
+                shadow = shadow || instance->material(s).shadowVolume;
+            }
             Later &later = *walk.later;
             if (walk.culling && !skeleton && !meshInView(mesh->bounds, mesh->scaleShift, matrix, walk.viewDepth))
                 later.culled++;
-            else if (translucent && later.count < MAX_SORTED_TRANSLUCENT)
-                later.meshes[later.count++] = DeferredMesh{instance, skeleton, matrix.loaded.origin.z};
+            else if ((translucent || shadow) && later.count < MAX_SORTED_TRANSLUCENT)
+                later.meshes[later.count++] =
+                    DeferredMesh{instance, nullptr, skeleton, matrix.loaded.origin.z, shadow};
             else
                 drawInstance(*instance, skeleton, matrix, walk);
+        }
+    }
+    else if (const ShadowVolume3D *volume = node.as<ShadowVolume3D>())
+    {
+        MeshMatrix matrix;
+        Later &later = *walk.later;
+        if (const Mesh *mesh = volume->volumeMesh();
+            mesh && meshMatrix(walk.view, volume->globalTransform(), mesh->scaleShift, matrix))
+        {
+            if (walk.culling && !meshInView(mesh->bounds, mesh->scaleShift, matrix, walk.viewDepth))
+                later.culled++;
+            else if (later.count < MAX_SORTED_TRANSLUCENT)
+                later.meshes[later.count++] = DeferredMesh{nullptr, volume, nullptr, matrix.loaded.origin.z, true};
+            // (past the limit it's left out: drawn among the solid meshes it would darken the wrong ones)
         }
     }
     for (const Node &child : node.children())
         addMeshes(child, walk);
 }
 
-// The translucent meshes, farthest first (an insertion sort: stable, and few of them).
+// Whether `a` is drawn after `b`: shadow volumes first (each darkens the solid surfaces only), then
+// farthest first.
+bool drawnAfter(const DeferredMesh &a, const DeferredMesh &b)
+{
+    if (a.shadow != b.shadow)
+        return b.shadow;
+    return a.depth > b.depth;
+}
+
+// The shadow volumes, then the translucent meshes farthest first (an insertion sort: stable, and few of
+// them).
 void addTranslucent(const Walk &walk)
 {
     Later &later = *walk.later;
@@ -277,7 +331,7 @@ void addTranslucent(const Walk &walk)
     {
         const DeferredMesh m = later.meshes[i];
         int j = i;
-        for (; j > 0 && later.meshes[j - 1].depth > m.depth; j--)
+        for (; j > 0 && drawnAfter(later.meshes[j - 1], m); j--)
             later.meshes[j] = later.meshes[j - 1];
         later.meshes[j] = m;
     }
@@ -285,7 +339,12 @@ void addTranslucent(const Walk &walk)
     {
         const DeferredMesh &m = later.meshes[i];
         MeshMatrix matrix;
-        if (meshMatrix(walk.view, m.instance->globalTransform(), m.instance->mesh->scaleShift, matrix))
+        if (m.volume)
+        {
+            if (meshMatrix(walk.view, m.volume->globalTransform(), m.volume->volumeMesh()->scaleShift, matrix))
+                drawVolume(*m.volume, matrix, walk);
+        }
+        else if (meshMatrix(walk.view, m.instance->globalTransform(), m.instance->mesh->scaleShift, matrix))
             drawInstance(*m.instance, m.skeleton, matrix, walk);
     }
 }
@@ -466,6 +525,21 @@ MeshLook meshLook(const StandardMaterial3D &m, uint8_t lights, ShadeTable table,
     const bool usesTable = (m.shadingMode == ShadingMode::Toon && table == ShadeTable::Toon) ||
                            (m.shadingMode == ShadingMode::Highlight && table == ShadeTable::Highlight);
     const uint16_t albedo = uint16_t(m.albedoColor.value & 0x7FFF);
+    if (m.shadowVolume)
+    {
+        // The shadow pass's attributes; addSurface sends the mask first (ID 0, back faces). A shadow polygon
+        // must be see-through (31 would put it among the solid ones, before the surfaces it darkens).
+        a.mode = GxPolygonMode::Shadow;
+        a.alpha = uint8_t(alpha > 30 ? 30 : alpha);
+        a.id = uint8_t(a.id == 0 ? 1 : a.id);
+        a.front = true;
+        a.back = false;
+        a.lights = 0;
+        look.diffuse = albedo;
+        look.diffuseAsColor = true;
+        look.emission = albedo; // after a NORMAL in the mesh's commands
+        return look;            // untextured
+    }
     if (m.shadingMode == ShadingMode::Unshaded)
     {
         a.lights = 0;

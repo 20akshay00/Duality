@@ -94,7 +94,8 @@ TEST(material_file_reads_every_key)
         "albedoColor": "#ff000080", "albedoTexture": "checker", "shadingMode": "Toon",
         "specular": "#404040", "emission": "#000010", "cullMode": "Disabled",
         "uv1Scale": [4, 2], "uv1Offset": [0.5, 0], "textureRepeat": false, "fog": false,
-        "depthTestEqual": true, "depthDrawTranslucent": true, "wireframe": true, "polygonId": 9 })";
+        "depthTestEqual": true, "depthDrawTranslucent": true, "wireframe": true, "polygonId": 9,
+        "shadowVolume": true })";
     CHECK(parseMaterial("stone.material.json", text, {"checker"}, m, errors));
     CHECK(errors.empty());
     CHECK(m.material.albedoColor.value == rgb15(31, 0, 0) && m.material.albedoColor.alpha == 0x80);
@@ -103,6 +104,9 @@ TEST(material_file_reads_every_key)
     CHECK(m.material.uv1Scale == (Vector2{4, 2}) && m.material.uv1Offset == (Vector2{fx12(1) / 2, 0}));
     CHECK(!m.material.textureRepeat && !m.material.fog && m.material.depthTestEqual);
     CHECK(m.material.depthDrawTranslucent && m.material.wireframe && m.material.polygonId == 9);
+    CHECK(m.material.shadowVolume);
+    m.name = "shadow";
+    CHECK(materialsToCpp({m}).find(", 9, nullptr, true};") != std::string::npos); // after albedoViewport
 }
 
 TEST(material_file_reports_mistakes)
