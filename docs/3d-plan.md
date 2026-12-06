@@ -36,7 +36,7 @@ docs/learning/3d.html.
 | 3D-15 dual-screen 3D | done 2026-12-05; melonDS, PC and DSi checked; 3d.html 6 |
 | 3D-16 capture tricks | done 2026-12-06: part 1 (render-to-texture, echo with 3D) PC and DS checked; part 2 (multipass) 686d198, examples/multipass3d checked in melonDS, PC and DSi; 3d.html 6b; known issue below |
 | 3D-19 3D collision and bodies | part 1 (casts, shapes, Area3D, StaticBody3D, RayCast3D, PhysicsServer3D) 2026-12-06, 8a212b9, PC tests only; part 2: CharacterBody3D and mesh shapes (converter, grid) done (PC tests, DS builds); editor drawing of shapes and the walking demo (examples/cube "walk") done 2026-12-06, owner checked; decisions in 3d-decisions-done.md |
-| 3D-17 tests, culling, picking | part 1 (box-test culling, translucent order) 2026-12-06, 392a21e, PC tests; part 2 (rays, pickMesh, monitor culled row, DS overflow log, examples/cube "pick") 2026-12-06, c085d3e, PC tests; owner's checks pending for both: pick demo on PC / melonDS / DSi, culling and translucent order on DS |
+| 3D-17 tests, culling, picking | part 1 (box-test culling, translucent order) 2026-12-06, 392a21e, PC tests; part 2 (rays, pickMesh, monitor culled row, DS overflow log, examples/cube "pick") 2026-12-06, c085d3e, pick demo checked by the owner; pending: part 1 on melonDS and the DSi (examples/cube: nothing vanishing at the screen edges while turning, the garden's glass box drawn right from every side) |
 | (all others) | not started |
 
 Known issues, to fix before the release:
