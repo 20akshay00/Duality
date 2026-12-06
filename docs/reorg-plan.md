@@ -32,7 +32,8 @@ with "continue the reorg" and do the first step not marked done.
 7. **editor/document** (56). Plain C++, tested: the scene file, commands.
 8.-9. **The rest of the editor**, two folders per session.
 10. **Wrap-up**: rename `core/math/geometry/geometry.h` (generic name); look for merges across the tree;
-    `ALLOWED` should be empty; decide whether the folder-size warning becomes a failure.
+    a dead-code sweep (unused functions, files, types); `ALLOWED` should be empty; decide whether the
+    folder-size warning becomes a failure.
 
 ## Each step
 

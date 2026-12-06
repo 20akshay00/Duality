@@ -53,7 +53,8 @@ The reorganisation in progress: docs/reorg-plan.md (its Status says the next ste
   (the check warns). The other way: **merge a file or folder that has no users of its own, no separate
   test and no layer boundary to protect**; a small file with a specific name is fine.
 - **A large subsystem has a short `CLAUDE.md`** (20-40 lines): its layers, where to start reading,
-  invariants, gotchas. Intent only, no file listings that go stale. Update it in the same change.
+  invariants, gotchas. Intent only, no file listings that go stale. Update it in the same change
+  (`tools/check_notes.py`, run by the tests, fails on a backticked path that no longer exists).
 - **Comments in code say why and what a reader must not break**, at the place it applies. Narrative that
   spans files belongs in the folder's CLAUDE.md or its docs/ page, not repeated in each header.
 
@@ -120,7 +121,7 @@ The reorganisation in progress: docs/reorg-plan.md (its Status says the next ste
 - Scene files have one canonical layout (`dlscene --format`, `duality/tools/scene_file.h`); node names are
   PascalCase. The editor's own node flags (`editable`, `locked`, `grouped`) are checked by the converter
   and ignored by the game.
-- New engine logic gets tests (`tests/`, or `duality/core/tests.cpp` for compile-time ones). One class per file.
+- New engine logic and every bug fix get a test (one that fails without the fix; `tests/`, or `duality/core/tests.cpp` for compile-time ones). One class per file.
 - Every C++ feature used has an entry in docs/cpp-reference.html (`ENTRIES`).
 - Complex hardware or architecture gets an interactive walkthrough page in `docs/`, kept in sync.
 - Engine macros use `DL_`; includes are `"duality/..."`.

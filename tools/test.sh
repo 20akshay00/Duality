@@ -18,6 +18,7 @@ MAKE="make"
 
 # Includes follow the layers; folders past the size limit are listed (CLAUDE.md "Keeping it navigable").
 python3 tools/check_layers.py
+python3 tools/check_notes.py
 
 "$MAKE" -f tools/test.mk -j"$(nproc)" HOST_CXX="$HOST_CXX"
 ./build/tests/host_tests.exe
