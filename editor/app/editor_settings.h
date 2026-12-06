@@ -1,11 +1,12 @@
 // EditorSettings: what the editor remembers per user (not per game): recent
-// projects, the code editor's command, the emulator, the UI scale. Kept in the OS's folder for an application's settings
+// projects, the paths of the code editor and the emulators (EditorSettingsWindow), the UI scale. Kept in the OS's folder for an application's settings
 // (SDL_GetPrefPath: %APPDATA%\duality\editor on Windows, ~/.local/share/... on
 // Linux, ~/Library/Application Support/... on macOS), with the panel layout
 // (ImGui's layout.ini) beside it.
 
 #pragma once
 
+#include "editor/project/builds/emulator_command.h"
 #include "editor/project/builds/play_target.h"
 
 #include <map>
@@ -41,9 +42,15 @@ public:
     const std::string &codeEditorCommand() const { return codeEditor_; }
     void setCodeEditorCommand(const std::string &command) { codeEditor_ = command; }
 
-    // melonDS's path, for Play on DS; "" for the default (melonDS.exe beside the duality folder).
-    const std::string &emulatorPath() const { return emulator_; }
-    void setEmulatorPath(const std::string &path) { emulator_ = path; }
+    // The emulators Play can use, in the Play menu's order. Settings without a list (new, or
+    // from before it) give melonDS and DeSmuME with the paths set then, or "" where none was:
+    // the editor fills those in (needsDefaultEmulatorPaths).
+    const std::vector<EmulatorEntry> &emulators() const { return emulators_; }
+    void setEmulators(const std::vector<EmulatorEntry> &emulators) { emulators_ = emulators; }
+    bool needsDefaultEmulatorPaths() const { return needsDefaultEmulatorPaths_; }
+    // The emulator Play's Emulator target uses, by name (findEmulator falls back to the first).
+    const std::string &playEmulator() const { return playEmulator_; }
+    void setPlayEmulator(const std::string &name) { playEmulator_ = name; }
     // Where Play runs the game.
     PlayTarget playTarget() const { return playTarget_; }
     void setPlayTarget(PlayTarget target) { playTarget_ = target; }
@@ -74,7 +81,9 @@ private:
     std::string folder_;
     std::vector<std::string> recent_;
     std::string codeEditor_;
-    std::string emulator_;
+    std::vector<EmulatorEntry> emulators_;
+    bool needsDefaultEmulatorPaths_ = false;
+    std::string playEmulator_;
     PlayTarget playTarget_ = PlayTarget::PcHost;
     std::map<std::string, std::string> dsiByProject_; // project folder -> MAC
     PlayOptions playOptions_;

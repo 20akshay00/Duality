@@ -61,14 +61,18 @@ void EditorApp::drawPlayButtons()
     const PlayTarget target = settings_.playTarget();
     // While Play builds (or sends to the DSi), the stage in place of the name: never silent.
     const std::string stage = runner_.playStage();
-    const char *targetName = !stage.empty()                  ? stage.c_str()
-                             : target == PlayTarget::DsiWifi ? "DSi (Wi-Fi)"
-                             : target == PlayTarget::MelonDs ? "Emulator"
-                                                             : "PC host";
+    const std::vector<EmulatorEntry> &emulators = settings_.emulators();
+    const EmulatorEntry *emulator = findEmulator(emulators, settings_.playEmulator());
+    const char *targetName = !stage.empty()                   ? stage.c_str()
+                             : target == PlayTarget::DsiWifi  ? "DSi (Wi-Fi)"
+                             : target == PlayTarget::Emulator ? (emulator ? emulator->name.c_str() : "No emulator")
+                                                              : "PC host";
     const float arrow = std::round(ImGui::GetFontSize() * 0.45f); // a small chevron, not a square button
-    const float comboWidth = std::max({ImGui::CalcTextSize("PC host").x, ImGui::CalcTextSize("Emulator").x,
+    // As wide as the longest stage, or the chosen emulator's name up to 12 em (a longer one is clipped).
+    const float nameWidth = std::min(ImGui::CalcTextSize(targetName).x, ImGui::GetFontSize() * 12);
+    const float comboWidth = std::max({ImGui::CalcTextSize("PC host").x, ImGui::CalcTextSize("DSi (Wi-Fi)").x,
                                        ImGui::CalcTextSize("DSi connecting").x,
-                                       ImGui::CalcTextSize("Building 000 s").x}) + // the longest stages
+                                       ImGui::CalcTextSize("Building 000 s").x, nameWidth}) +
                              arrow + style.FramePadding.x * 3;
     const float width = 3 * (s + style.ItemSpacing.x) + comboWidth;
     // Inside the bar with a little room above and below, not down to the tabs under it.
@@ -122,9 +126,9 @@ void EditorApp::drawPlayButtons()
         ImGui::SetNextWindowPos({at.x + comboWidth, at.y + h}, ImGuiCond_Always, {1, 0}); // right-aligned: on screen
     }
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-        editor_tooltip::text("Where Play runs the game.\nEmulator: %s\nDSi (Wi-Fi): a debug build, sent to a DSi "
-                             "running dlrun (docs/learning/remote-run.html)",
-                             emulatorPath().c_str());
+        editor_tooltip::text("Where Play runs the game.\nEmulator %s: %s\nDSi (Wi-Fi): a debug build, sent "
+                             "to a DSi running dlrun (docs/learning/remote-run.html)",
+                             emulator ? emulator->name.c_str() : "none", emulator ? emulator->path.c_str() : "");
     if (ImGui::BeginPopup("##target"))
     {
         // Compact rows: the checkboxes take a frame's height, roomy for a menu.
@@ -133,13 +137,23 @@ void EditorApp::drawPlayButtons()
         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {ImGui::GetStyle().FramePadding.x, std::round(1 * px)});
         if (ImGui::Selectable("PC host", target == PlayTarget::PcHost))
             commands_.run("play.onPc");
-        if (ImGui::Selectable("Emulator", target == PlayTarget::MelonDs))
-            commands_.run("play.onDs");
+        // The user's emulators, by name: a list they edit, so not fixed commands.
+        for (size_t i = 0; i < emulators.size(); i++)
+        {
+            ImGui::PushID(int(i));
+            if (ImGui::Selectable(emulators[i].name.c_str(), target == PlayTarget::Emulator && emulator == &emulators[i]))
+            {
+                settings_.setPlayTarget(PlayTarget::Emulator);
+                settings_.setPlayEmulator(emulators[i].name);
+                settings_.save();
+            }
+            ImGui::PopID();
+        }
         if (ImGui::Selectable("DSi (Wi-Fi)", target == PlayTarget::DsiWifi))
             commands_.run("play.onDsi");
         ImGui::Separator();
-        if (ImGui::Selectable("Emulator path..."))
-            commands_.run("play.emulator");
+        if (ImGui::Selectable("Emulators..."))
+            commands_.run("edit.editorSettings");
         // The PC host's debug options: kept open while they're ticked.
         ImGui::Separator();
         ImGui::TextDisabled("On the PC host");
@@ -206,7 +220,7 @@ void EditorApp::drawMenus()
         if (ImGui::MenuItem(redoLabel.c_str(), "Ctrl+Shift+Z", false, redo != nullptr))
             commands_.run("edit.redo");
         ImGui::Separator();
-        commands_.menuItem("edit.codeEditor");
+        commands_.menuItem("edit.editorSettings");
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Scene"))

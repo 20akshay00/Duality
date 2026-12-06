@@ -2,7 +2,7 @@
 // then runs it beside the editor, on one of three targets:
 //
 //   PC host   `build pc`, then build/pc/NAME.exe [--scene SCENE]
-//   melonDS   `build [START_SCENE=SCENE]`, then the emulator on NAME.nds
+//   emulator  `build [START_SCENE=SCENE]`, then one of the user's emulators on NAME.nds
 //   DSi       `build DEBUG=1 [START_SCENE=SCENE]`, then build/ds-debug/NAME.nds sent over Wi-Fi
 //             (docs/learning/remote-run.html, step R5): Find, choose the DSi (remote_run/dsi_choice.h), ask
 //             for its pairing code if it has none saved, send. The game then runs on the DSi
@@ -20,6 +20,7 @@
 #pragma once
 
 #include "editor/output_log/output_log.h"
+#include "editor/project/builds/emulator_command.h"
 #include "editor/project/builds/play_target.h"
 #include "remote_run/sender.h"
 
@@ -40,7 +41,7 @@ struct PlayRequest
     std::string engineFolder;  // the duality folder the build uses (DUALITY=), same form
     std::string romName;       // project.json's "name": NAME.nds, build/pc/NAME.exe
     std::string scene;         // "" for the start scene
-    std::string emulator;      // melonDS's path (MelonDs only)
+    EmulatorEntry emulator;    // Emulator only
     std::vector<std::string> hostArgs; // the PC host's debug options ("--shapes" ...; PcHost only)
     std::string dsiMac;        // the DSi this project sent to last, "" for none (DsiWifi only)
     std::string exportFolder;  // not "": build the ROM (the start scene) and copy it there, no run

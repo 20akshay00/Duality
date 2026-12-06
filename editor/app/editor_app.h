@@ -12,6 +12,7 @@
 #include "editor/app/code_editor.h"
 #include "editor/app/command_palette.h"
 #include "editor/app/editor_settings.h"
+#include "editor/app/editor_settings_window.h"
 #include "editor/output_log/output_log.h"
 #include "editor/canvas/preview/animation_preview.h"
 #include "editor/canvas/canvas_panel.h"
@@ -97,7 +98,6 @@ private:
     void attachScript(const AttachScriptChoice &choice);
     std::string projectPath(const std::string &path) const; // a path from the project folder, made whole
     std::string codeEditorCommand() const;
-    void drawCodeEditorDialog();
     void openQuickOpen(); // the scenes and source files, into the quick open dialog
     // What the FileSystem panel asked for; a scene to open goes to `openScene`.
     void fileAction(const FileSystemAction &action, std::string &openScene);
@@ -108,8 +108,8 @@ private:
     // Play (section 5.13): save the open scenes, build, run on the chosen target.
     void play(bool thisScene);
     PlayRequest playRequest(bool thisScene);
-    std::string emulatorPath() const; // the setting, or melonDS.exe beside the duality folder
-    void chooseEmulator();            // the OS's file dialog; the answer arrives later (pollDialogs)
+    // Settings without an emulator list: melonDS's and DeSmuME's default paths filled in.
+    void fillDefaultEmulatorPaths();
     void chooseExportFolder();        // the OS's folder dialog, then the export (pollDialogs)
     void drawPlayButtons();           // in the menu bar
     void drawProblems();              // the panel, fed by Play's build and the types update
@@ -153,13 +153,12 @@ private:
     AttachScriptDialog attachDialog_;
     QuickOpenDialog quickOpen_;
     CodeEditor codeEditor_;
-    bool codeEditorDialogOpening_ = false;
-    std::string codeEditorDraft_;
     SceneTreePanel treePanel_;
     InspectorPanel inspector_;
     RegistryRefresh registry_;
     FileSystemPanel fileSystem_;
     ProjectSettingsWindow projectSettings_;
+    EditorSettingsWindow editorSettings_;
     AssetInspector assetInspector_;
     AssetAudio assetAudio_;
     // The inspector shows the file selected in the FileSystem panel, until a node is selected
@@ -214,7 +213,6 @@ private:
     ProjectWatcher watcher_;
     void pollOutsideChanges(); // files changed outside the editor: reload what shows them
     std::optional<PlayRequest> pendingPlay_; // waits for a types update (one build at a time)
-    std::optional<std::string> chosenEmulator_;     // guarded by dialogMutex_
     std::optional<std::string> chosenExportFolder_; // guarded by dialogMutex_
 
     // A drop from the file manager: its files, and where on the window it ended.

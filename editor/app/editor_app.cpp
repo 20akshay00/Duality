@@ -140,6 +140,7 @@ bool EditorApp::init()
     std::replace(engineFolder_.begin(), engineFolder_.end(), '\\', '/');
     while (engineFolder_.size() > 1 && engineFolder_.back() == '/')
         engineFolder_.pop_back();
+    fillDefaultEmulatorPaths(); // needs the engine folder: the defaults sit beside it
     preview_ = std::make_unique<PreviewScene>();
     alongside_ = std::make_unique<PreviewScene>();
     // A model selected in the FileSystem panel: its scene on the sub engine, beside the canvas's.
@@ -913,42 +914,6 @@ void EditorApp::openQuickOpen()
     quickOpen_.open(std::move(entries));
 }
 
-void EditorApp::drawCodeEditorDialog()
-{
-    const char *POPUP = "Code editor command";
-    if (codeEditorDialogOpening_)
-    {
-        ImGui::OpenPopup(POPUP);
-        codeEditorDialogOpening_ = false;
-    }
-    const ImGuiViewport *vp = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos({vp->WorkPos.x + vp->WorkSize.x * 0.5f, vp->WorkPos.y + vp->WorkSize.y * 0.15f},
-                            ImGuiCond_Always, {0.5f, 0.0f});
-    ImGui::SetNextWindowSize({std::min(ImGui::GetFontSize() * 43, vp->WorkSize.x * 0.8f), 0});
-    if (!ImGui::BeginPopupModal(POPUP, nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize))
-        return;
-    const ImVec4 muted = ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED);
-    ImGui::TextWrapped("The command that opens a source file at a line: {file} and {line} are filled in.");
-    if (ImGui::IsWindowAppearing())
-        ImGui::SetKeyboardFocusHere();
-    ImGui::SetNextItemWidth(-1);
-    textInput("##command", codeEditorDraft_, ImGuiInputTextFlags_AutoSelectAll, CodeEditor::DEFAULT_COMMAND);
-    ImGui::TextColored(muted, "VS Code: %s", CodeEditor::DEFAULT_COMMAND);
-    ImGui::TextColored(muted, "Sublime Text: subl {file}:{line}    Notepad++: notepad++ -n{line} {file}");
-    bool done = false;
-    if (ImGui::Button("Save") || ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter))
-    {
-        // Empty, or the default: the default (so a later change of default reaches it).
-        settings_.setCodeEditorCommand(codeEditorDraft_ == CodeEditor::DEFAULT_COMMAND ? "" : codeEditorDraft_);
-        settings_.save();
-        done = true;
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape) || done)
-        ImGui::CloseCurrentPopup();
-    ImGui::EndPopup();
-}
-
 void EditorApp::chooseProjectFolder()
 {
     auto answer = [](void *self, const char *const *files, int) {
@@ -970,11 +935,6 @@ void EditorApp::pollDialogs()
     }
     if (folder)
         openProject(*folder);
-    std::optional<std::string> emulator;
-    {
-        std::lock_guard<std::mutex> lock(dialogMutex_);
-        emulator.swap(chosenEmulator_);
-    }
     std::optional<std::string> exportFolder;
     {
         std::lock_guard<std::mutex> lock(dialogMutex_);
@@ -989,23 +949,20 @@ void EditorApp::pollDialogs()
         request.exportFolder = *exportFolder;
         runner_.play(request);
     }
-    if (emulator)
-    {
-        settings_.setEmulatorPath(*emulator);
-        settings_.save();
-        log_.info("Play in the emulator uses " + *emulator);
-    }
 }
 
 // --- Play ----------------------------------------------------------------------------------------
 
-std::string EditorApp::emulatorPath() const
+namespace {
+
+// Where an emulator is when the settings don't say: on Linux and macOS first where its packages put
+// it (the app bundle, or a program on PATH); else beside the duality folder, as tools/run.cmd expects.
+// `name`: the app bundle's and the Windows program's name; `program`: the one on PATH.
+std::string defaultEmulator(const std::string &engineFolder, const char *folder, const char *name,
+                            const char *program)
 {
-    if (!settings_.emulatorPath().empty())
-        return settings_.emulatorPath();
 #ifndef _WIN32
-    // Linux and macOS: melonDS where its packages put it (the app bundle, or a program on PATH).
-    std::vector<std::filesystem::path> candidates = {"/Applications/melonDS.app/Contents/MacOS/melonDS"};
+    std::vector<std::filesystem::path> candidates = {std::string("/Applications/") + name + ".app/Contents/MacOS/" + name};
     if (const char *pathVariable = std::getenv("PATH"))
     {
         std::string folders = pathVariable;
@@ -1013,31 +970,34 @@ std::string EditorApp::emulatorPath() const
         {
             end = std::min(folders.find(':', start), folders.size());
             if (end > start)
-                candidates.push_back(std::filesystem::path(folders.substr(start, end - start)) / "melonDS");
+                candidates.push_back(std::filesystem::path(folders.substr(start, end - start)) / program);
         }
     }
     for (const std::filesystem::path &candidate : candidates)
         if (std::error_code ignored; std::filesystem::is_regular_file(candidate, ignored))
             return candidate.string();
+#else
+    (void)program;
 #endif
-    // Beside the duality folder, as tools/run.cmd expects it.
-    std::string path =
-        utf8Text((utf8Path(engineFolder_) / ".." / "emulators" / "melonDS" / "melonDS.exe").lexically_normal());
+    std::string path = utf8Text(
+        (utf8Path(engineFolder) / ".." / "emulators" / folder / (std::string(name) + ".exe")).lexically_normal());
     std::replace(path.begin(), path.end(), '\\', '/');
     return path;
 }
 
-void EditorApp::chooseEmulator()
+} // namespace
+
+void EditorApp::fillDefaultEmulatorPaths()
 {
-    auto answer = [](void *self, const char *const *files, int) {
-        auto *app = static_cast<EditorApp *>(self);
-        std::lock_guard<std::mutex> lock(app->dialogMutex_);
-        if (files && files[0])
-            app->chosenEmulator_ = files[0];
-    };
-    static const SDL_DialogFileFilter filters[] = {{"Programs", "exe"}, {"All files", "*"}};
-    const std::string start = emulatorPath();
-    SDL_ShowOpenFileDialog(answer, this, window_, filters, 2, start.c_str(), false);
+    if (!settings_.needsDefaultEmulatorPaths())
+        return;
+    std::vector<EmulatorEntry> emulators = settings_.emulators();
+    for (EmulatorEntry &e : emulators)
+        if (e.path.empty())
+            e.path = e.name == "DeSmuME" ? defaultEmulator(engineFolder_, "desmume", "DeSmuME", "desmume")
+                                         : defaultEmulator(engineFolder_, "melonDS", "melonDS", "melonDS");
+    settings_.setEmulators(emulators);
+    settings_.save();
 }
 
 void EditorApp::chooseExportFolder()
@@ -1061,7 +1021,8 @@ PlayRequest EditorApp::playRequest(bool thisScene)
     r.romName = project_.settings().name;
     if (thisScene && scenes_.active())
         r.scene = scenes_.active()->sceneName();
-    r.emulator = emulatorPath();
+    if (const EmulatorEntry *e = findEmulator(settings_.emulators(), settings_.playEmulator()))
+        r.emulator = *e;
     const PlayOptions &o = settings_.playOptions();
     if (o.shapes)
         r.hostArgs.push_back("--shapes");
@@ -1468,7 +1429,7 @@ void EditorApp::frame()
 
     palette_.draw(commands_);
     drawNodeDialogs();
-    drawCodeEditorDialog();
+    editorSettings_.draw(settings_, window_);
     if (std::optional<QuickOpenEntry> chosen = quickOpen_.draw())
     {
         if (chosen->script)

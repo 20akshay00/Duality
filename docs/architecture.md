@@ -858,6 +858,17 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   `writeProjectFile`, and the new `input_map_file` reads and writes input.json for both the
   editor and the build's converter (`input_converter` now uses it; tested, including that the
   built-in actions match the engine's). Comments before a file's opening brace are kept.
+- **Editor Settings (2026-12-06):** Edit > Editor settings (`editor/app/editor_settings_window`),
+  beside Project Settings and split from it by where a value belongs: project.json goes into the
+  game's repository, so it holds what the game is; paths depend on the machine, so they go in the
+  per-user settings.json. One tab, **Paths**: the code editor's command, and the **emulators**: a
+  list the user names, adds to and removes from, each a program and its arguments (`{rom}` for
+  the ROM's path, the default), plain C++ in `editor/project/builds/emulator_command` (tested).
+  Play's targets are PC host, each emulator by name, DSi; the choice is kept by name and falls
+  back to the first emulator when that one is gone. Settings without a list start with melonDS and
+  DeSmuME at their places beside the duality folder (or the single paths set before the list).
+  It replaced the separate code editor popup and the Play menu's emulator picker. The toolchain's
+  folders join this tab when the build stops assuming `C:\msys64` (docs/toolchain-plan.md, which planned a separate Edit > Toolchain).
 - **Step 3g, part 3a: files dropped from the file manager (2026-11-27):** drag files or folders
   from Explorer onto the editor and they are copied where the build reads them
   (`editor/project/game_folder/file_import`, tested): art to `art/`, effects to `sounds/`, modules to
@@ -993,7 +1004,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     the new files and builds the registry; meanwhile the type is known by name and base
     (`ProjectAssets::addPendingType`), so the canvas and inspector show the node as its base.
   - **The code editor** (`editor/app/code_editor`): a command with `{file}` and `{line}`, VS
-    Code's by default (`code -r -g {file}:{line}`), set in Edit > Code editor command and kept
+    Code's by default (`code -r -g {file}:{line}`), set in Edit > Editor settings (Paths) and kept
     in the user's settings. On Windows it runs through `cmd.exe /d /s /c "..."` (`code` is a
     batch file; the exact line is passed with SDL's CMDLINE property), with the file quoted. It
     runs on a thread; a failing command (not on PATH) is reported in Output.

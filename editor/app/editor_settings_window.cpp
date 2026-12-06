@@ -1,0 +1,216 @@
+#include "editor/app/editor_settings_window.h"
+
+#include "editor/app/code_editor.h"
+#include "editor/widgets/editor_tooltip.h"
+#include "editor/widgets/text_input.h"
+#include "duality/asset_pipeline/project/utf8_path.h"
+#include "duality/pc_tools/monitor/monitor_style.h"
+
+#include <SDL3/SDL.h>
+#include <imgui.h>
+
+#include <algorithm>
+#include <filesystem>
+
+namespace {
+
+ImVec4 colour(ImU32 c) { return ImGui::ColorConvertU32ToFloat4(c); }
+
+void errorLine(const std::string &text)
+{
+    ImGui::PushStyleColor(ImGuiCol_Text, colour(monitor_style::ERR));
+    ImGui::TextWrapped("%s", text.c_str());
+    ImGui::PopStyleColor();
+}
+
+void hoverHelp(const char *help)
+{
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+        editor_tooltip::text("%s", help);
+}
+
+std::string forwardSlashes(std::string path)
+{
+    std::replace(path.begin(), path.end(), '\\', '/');
+    return path;
+}
+
+} // namespace
+
+void EditorSettingsWindow::open(const EditorSettings &settings)
+{
+    open_ = true;
+    codeEditor_ = settings.codeEditorCommand();
+    emulators_ = settings.emulators();
+    savedNames_.clear();
+    for (const EmulatorEntry &e : emulators_)
+        savedNames_.push_back(e.name);
+    nameProblem_.clear();
+    ImGui::SetWindowFocus("Editor Settings");
+}
+
+void EditorSettingsWindow::saveEmulators(EditorSettings &settings)
+{
+    nameProblem_.clear();
+    for (size_t i = 0; i < emulators_.size() && nameProblem_.empty(); i++)
+        nameProblem_ = emulatorNameProblem(emulators_, i, emulators_[i].name);
+    if (!nameProblem_.empty())
+        return;
+    // A renamed emulator stays the Play target if it was.
+    for (size_t i = 0; i < savedNames_.size() && i < emulators_.size(); i++)
+        if (savedNames_[i] == settings.playEmulator() && emulators_[i].name != savedNames_[i])
+        {
+            settings.setPlayEmulator(emulators_[i].name);
+            break;
+        }
+    settings.setEmulators(emulators_);
+    settings.save();
+    savedNames_.clear();
+    for (const EmulatorEntry &e : emulators_)
+        savedNames_.push_back(e.name);
+}
+
+void EditorSettingsWindow::draw(EditorSettings &settings, SDL_Window *window)
+{
+    {
+        std::lock_guard<std::mutex> lock(chosenMutex_);
+        if (chosen_)
+        {
+            if (chosen_->first < emulators_.size()) // not removed while the dialog was open
+            {
+                emulators_[chosen_->first].path = forwardSlashes(chosen_->second);
+                saveEmulators(settings);
+            }
+            chosen_.reset();
+        }
+    }
+    if (!open_)
+        return;
+    const ImGuiViewport *vp = ImGui::GetMainViewport();
+    const float font = ImGui::GetFontSize();
+    ImGui::SetNextWindowSize({std::min(font * 60, vp->WorkSize.x * 0.9f), 0}, ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowPos({vp->WorkPos.x + vp->WorkSize.x * 0.5f, vp->WorkPos.y + vp->WorkSize.y * 0.3f},
+                            ImGuiCond_FirstUseEver, {0.5f, 0.5f});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, ImGui::GetStyle().PopupBorderSize); // floating: an edge
+    const bool shown = ImGui::Begin("Editor Settings", &open_, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoDocking);
+    ImGui::PopStyleVar();
+    if (shown && ImGui::BeginTabBar("##tabs"))
+    {
+        if (ImGui::BeginTabItem("Paths"))
+        {
+            drawPaths(settings, window);
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
+    }
+    ImGui::End();
+}
+
+void EditorSettingsWindow::drawPaths(EditorSettings &settings, SDL_Window *window)
+{
+    const ImVec4 muted = colour(monitor_style::MUTED);
+    ImGui::SeparatorText("Code editor");
+    ImGui::SetNextItemWidth(-1);
+    textInput("##codeEditor", codeEditor_, 0, CodeEditor::DEFAULT_COMMAND);
+    hoverHelp("The command that opens a source file at a line: {file} and {line} are filled in.");
+    if (ImGui::IsItemDeactivatedAfterEdit())
+    {
+        // Empty, or the default: the default (so a later change of default reaches it).
+        settings.setCodeEditorCommand(codeEditor_ == CodeEditor::DEFAULT_COMMAND ? "" : codeEditor_);
+        settings.save();
+    }
+    ImGui::TextColored(muted, "Sublime Text: subl {file}:{line}    Notepad++: notepad++ -n{line} {file}");
+
+    ImGui::Spacing();
+    ImGui::SeparatorText("Emulators");
+    drawEmulators(settings, window);
+}
+
+void EditorSettingsWindow::drawEmulators(EditorSettings &settings, SDL_Window *window)
+{
+    const ImVec4 muted = colour(monitor_style::MUTED);
+    ImGui::TextColored(muted, "Play's targets, in this order. Arguments: {rom} is the ROM's path.");
+    std::optional<size_t> removed;
+    if (ImGui::BeginTable("##emulators", 5, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_PadOuterX))
+    {
+        const float font = ImGui::GetFontSize();
+        ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthFixed, font * 9);
+        ImGui::TableSetupColumn("Program", ImGuiTableColumnFlags_WidthStretch, 3);
+        ImGui::TableSetupColumn("Arguments", ImGuiTableColumnFlags_WidthStretch, 1);
+        ImGui::TableSetupColumn("##browse", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("##remove", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableHeadersRow();
+        for (size_t i = 0; i < emulators_.size(); i++)
+        {
+            EmulatorEntry &e = emulators_[i];
+            ImGui::PushID(int(i));
+            ImGui::TableNextRow();
+            bool edited = false;
+            ImGui::TableNextColumn();
+            ImGui::SetNextItemWidth(-1);
+            textInput("##name", e.name);
+            edited |= ImGui::IsItemDeactivatedAfterEdit();
+            ImGui::TableNextColumn();
+            ImGui::SetNextItemWidth(-1);
+            textInput("##path", e.path);
+            if (ImGui::IsItemDeactivatedAfterEdit())
+            {
+                e.path = forwardSlashes(e.path);
+                edited = true;
+            }
+            ImGui::TableNextColumn();
+            ImGui::SetNextItemWidth(-1);
+            textInput("##arguments", e.arguments, 0, DEFAULT_EMULATOR_ARGUMENTS);
+            edited |= ImGui::IsItemDeactivatedAfterEdit();
+            ImGui::TableNextColumn();
+            if (ImGui::Button("Browse..."))
+                browse(i, e.path, window);
+            ImGui::TableNextColumn();
+            if (ImGui::Button("Remove"))
+                removed = i;
+            if (edited)
+                saveEmulators(settings);
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+    }
+    if (removed)
+    {
+        emulators_.erase(emulators_.begin() + std::ptrdiff_t(*removed));
+        if (*removed < savedNames_.size())
+            savedNames_.erase(savedNames_.begin() + std::ptrdiff_t(*removed));
+        saveEmulators(settings);
+    }
+    if (ImGui::Button("Add emulator"))
+    {
+        std::string name = "Emulator";
+        for (int n = 2; !emulatorNameProblem(emulators_, emulators_.size(), name).empty(); n++)
+            name = "Emulator " + std::to_string(n);
+        emulators_.push_back({name, "", ""});
+        savedNames_.push_back(name);
+        saveEmulators(settings);
+    }
+    if (!nameProblem_.empty())
+        errorLine(nameProblem_ + " Not saved until it is fixed.");
+    for (const EmulatorEntry &e : emulators_)
+        if (std::error_code ignored; e.path.empty() || !std::filesystem::is_regular_file(utf8Path(e.path), ignored))
+            errorLine(e.name + ": " + (e.path.empty() ? "no program chosen" : "no file at " + e.path));
+}
+
+void EditorSettingsWindow::browse(size_t emulator, const std::string &start, SDL_Window *window)
+{
+    // One dialog at a time (SDL's are modal to the window): the answer is for the last row asked.
+    {
+        std::lock_guard<std::mutex> lock(chosenMutex_);
+        asked_ = emulator;
+    }
+    // The window lives as long as the editor, so the callback's pointer stays good.
+    auto answer = [](void *self, const char *const *files, int) {
+        auto *w = static_cast<EditorSettingsWindow *>(self);
+        std::lock_guard<std::mutex> lock(w->chosenMutex_);
+        if (files && files[0])
+            w->chosen_ = {w->asked_, files[0]};
+    };
+    static const SDL_DialogFileFilter filters[] = {{"Programs", "exe"}, {"All files", "*"}};
+    SDL_ShowOpenFileDialog(answer, this, window, filters, 2, start.empty() ? nullptr : start.c_str(), false);
+}

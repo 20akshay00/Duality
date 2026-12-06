@@ -195,7 +195,7 @@ void GameRunner::work(PlayRequest r)
     const bool exporting = !r.exportFolder.empty();
     if (exporting)
     {
-        r.target = PlayTarget::MelonDs; // the DS build
+        r.target = PlayTarget::Emulator; // the DS build
         r.scene.clear();                // the start scene
     }
     const bool pc = r.target == PlayTarget::PcHost;
@@ -283,20 +283,21 @@ void GameRunner::work(PlayRequest r)
     }
     else
     {
-        if (!std::filesystem::exists(utf8Path(r.emulator)))
+        if (r.emulator.path.empty() || !std::filesystem::exists(utf8Path(r.emulator.path)))
         {
-            addLine(LogLevel::Error, "Play: there is no melonDS at " + r.emulator +
-                                         " (Edit > Emulator path)");
+            addLine(LogLevel::Error, "Play: there is no " + (r.emulator.name.empty() ? "emulator" : r.emulator.name) +
+                                         " at \"" + r.emulator.path + "\" (Edit > Editor settings, Paths)");
             state_ = State::Idle;
             return;
         }
-        game = {r.emulator, r.projectFolder + "/" + r.romName + ".nds"};
+        std::string rom = r.projectFolder + "/" + r.romName + ".nds";
 #ifdef _WIN32
-        game.back() = windowsPath(game.back());
+        rom = windowsPath(rom);
 #endif
+        game = emulatorCommand(r.emulator, rom);
     }
     state_ = State::Running;
-    addLine(LogLevel::Info, std::string("Play: running ") + (pc ? "on the PC host" : "in the emulator") +
+    addLine(LogLevel::Info, std::string("Play: running ") + (pc ? "on the PC host" : "in " + r.emulator.name) +
                                 (r.scene.empty() ? "" : ", scene " + r.scene));
     const int code = run(game, r.projectFolder);
     if (stopping_)

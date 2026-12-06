@@ -29,7 +29,7 @@ default it falls into. One piece per session.
 
 The download is the last resort. The editor checks, in order, and stops at the first that builds:
 
-1. The paths set in Edit > Toolchain: BlocksDS's folder, the ARM GCC folder (Wonderful), and on
+1. The paths set in Edit > Editor settings, Paths: BlocksDS's folder, the ARM GCC folder (Wonderful), and on
    Windows the MSYS2 folder. Each can be left empty to be found automatically.
 2. The environment: `BLOCKSDS`, `WONDERFUL_TOOLCHAIN` (what duality.mk already reads).
 3. The usual places: `/opt/wonderful`, `/opt/blocksds/core`; on Windows an MSYS2 at `C:\msys64` (or
@@ -42,7 +42,7 @@ there. A Wonderful install without BlocksDS gets an offer to add that one packag
 is a different library.
 
 When nothing works, the editor says what is missing and offers two equal choices: "Set paths..."
-(opens Edit > Toolchain) and "Download into duality's folder...". It never downloads on its own, and
+(opens Edit > Editor settings, Paths) and "Download into duality's folder...". It never downloads on its own, and
 the paths stay editable afterwards, so a missed install never forces a duplicate.
 
 ## Design (recommendations; owner to confirm)

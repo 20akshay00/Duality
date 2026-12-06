@@ -89,7 +89,8 @@ public:
 
 duality builds on Windows, Linux and macOS. Every system needs [BlocksDS](https://blocksds.skylyrac.net)
 for the ROMs and a C++20 compiler with [SDL3](https://libsdl.org) for the editor and the PC host. The
-editor's Play button runs [melonDS](https://melonds.kuribo64.net); set its path under Edit > Emulator path.
+editor's Play button runs the game in an emulator, [melonDS](https://melonds.kuribo64.net) and
+[DeSmuME](https://desmume.org) to start with; add others or change their paths under Edit > Editor settings.
 
 On Windows, install [MSYS2](https://www.msys2.org) at `C:\msys64`, then the
 [Wonderful toolchain](https://wonderful.asie.pl/docs/getting-started/) inside it, BlocksDS with

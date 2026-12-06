@@ -28,15 +28,31 @@ void EditorSettings::load()
                 recent_.push_back(p);
     if (doc.is_object() && doc.contains("codeEditor") && doc["codeEditor"].is_string())
         codeEditor_ = doc["codeEditor"];
-    if (doc.is_object() && doc.contains("emulator") && doc["emulator"].is_string())
-        emulator_ = doc["emulator"];
+    if (doc.is_object() && doc.contains("emulators") && doc["emulators"].is_array())
+    {
+        for (const nlohmann::json &e : doc["emulators"])
+            if (e.is_object() && e.value("name", std::string()) != "")
+                emulators_.push_back({e.value("name", std::string()), e.value("path", std::string()),
+                                      e.value("arguments", std::string())});
+    }
+    else
+    {
+        // No list yet: melonDS and DeSmuME, with the single paths settings kept before the list.
+        const auto old = [&](const char *key) {
+            return doc.is_object() && doc.contains(key) && doc[key].is_string() ? doc[key].get<std::string>() : "";
+        };
+        emulators_ = {{"melonDS", old("emulator"), ""}, {"DeSmuME", old("desmume"), ""}};
+        needsDefaultEmulatorPaths_ = true;
+    }
+    if (doc.is_object() && doc.contains("playEmulator") && doc["playEmulator"].is_string())
+        playEmulator_ = doc["playEmulator"];
     // "playTarget"; settings from before the DSi target kept a yes/no, "playOnDs".
     if (doc.is_object() && doc.contains("playOnDs") && doc["playOnDs"].is_boolean())
-        playTarget_ = doc["playOnDs"].get<bool>() ? PlayTarget::MelonDs : PlayTarget::PcHost;
+        playTarget_ = doc["playOnDs"].get<bool>() ? PlayTarget::Emulator : PlayTarget::PcHost;
     if (doc.is_object() && doc.contains("playTarget") && doc["playTarget"].is_string())
     {
         const std::string t = doc["playTarget"];
-        playTarget_ = t == "dsi" ? PlayTarget::DsiWifi : t == "emulator" ? PlayTarget::MelonDs : PlayTarget::PcHost;
+        playTarget_ = t == "dsi" ? PlayTarget::DsiWifi : t == "emulator" ? PlayTarget::Emulator : PlayTarget::PcHost;
     }
     if (doc.is_object() && doc.contains("dsiByProject") && doc["dsiByProject"].is_object())
         for (auto p = doc["dsiByProject"].begin(); p != doc["dsiByProject"].end(); ++p)
@@ -96,10 +112,18 @@ void EditorSettings::save() const
     doc["recentProjects"] = recent_;
     if (!codeEditor_.empty())
         doc["codeEditor"] = codeEditor_;
-    if (!emulator_.empty())
-        doc["emulator"] = emulator_;
+    doc["emulators"] = nlohmann::json::array();
+    for (const EmulatorEntry &e : emulators_)
+    {
+        nlohmann::json entry = {{"name", e.name}, {"path", e.path}};
+        if (!e.arguments.empty())
+            entry["arguments"] = e.arguments;
+        doc["emulators"].push_back(entry);
+    }
+    if (!playEmulator_.empty())
+        doc["playEmulator"] = playEmulator_;
     doc["playTarget"] = playTarget_ == PlayTarget::DsiWifi   ? "dsi"
-                        : playTarget_ == PlayTarget::MelonDs ? "emulator"
+                        : playTarget_ == PlayTarget::Emulator ? "emulator"
                                                              : "pc";
     if (!dsiByProject_.empty())
         doc["dsiByProject"] = dsiByProject_;
