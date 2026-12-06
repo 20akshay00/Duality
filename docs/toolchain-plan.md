@@ -71,7 +71,23 @@ settings, Paths), and names the full zip as the other way.
 - **D5, sizes.** From piece 1: Windows' toolchain is 1.3 GB installed (without package caches),
   probably 400-500 MB zipped; Linux's and macOS's package files are about 150 MB. GitHub allows 2 GB
   per release file.
-- **D6, what still drifts.** On Linux and macOS the PC host uses the system's compiler and SDL3, and a
+- **D6, nothing the user doesn't need (owner's rule).** Before zipping, CI deletes from the toolchain
+  what no build uses, then builds the showcase for the DS and the PC from the stripped tree; a cut
+  stays only if both builds pass. Measured in the Windows tree (1.55 GB):
+
+  | Cut | Size |
+  |---|---|
+  | Package caches (`var/cache/pacman`, `opt/wonderful/pacman/cache`) | 242 MB |
+  | Translations (`share/locale`) | 83 MB |
+  | Manuals and docs (`share/man`, `share/doc`, GCC's `share/`) | ~38 MB |
+  | GCC libraries for CPUs a DS lacks (`mpcore`, `thumb/mpcore`, `thumb/armv6-m`) | ~80-110 MB |
+  | `cc1obj.exe` (the Objective-C compiler) | 33 MB |
+
+  That leaves about 1.05 GB. `lto1.exe` (31 MB) goes only if no build uses link-time optimisation.
+  The PC compiler's headers and libraries (`ucrt64/include` and `ucrt64/lib`, about 420 MB) stay,
+  because Play on PC needs them and thinning them is fiddly. On Linux and macOS the first-run install
+  makes the same cuts after `wf-pacman -U`.
+- **D7, what still drifts.** On Linux and macOS the PC host uses the system's compiler and SDL3, and a
   future OS version can change the rules (macOS code signing, for example). The zips depend on GitHub
   keeping the repository's releases.
 
@@ -83,7 +99,7 @@ settings, Paths), and names the full zip as the other way.
    path contains a space: make can't build there, and "C:\Users\First Last\Downloads" is a likely
    place to unzip a release.
 3. The release workflow builds the full zips: the toolchain installed from upstream on the day,
-   `toolchain.lock`, and the GPL source archives. It confirms the Windows toolchain builds the
+   `toolchain.lock`, and the GPL source archives, with D6's cuts. It confirms the Windows toolchain builds the
    showcase after unzipping into a second folder. Needs the engine ported to BlocksDS 2.0 first.
 4. The first-run install on Linux and macOS (D2); Remove and Reinstall; README "Getting started"
    shrinks to "unzip, open, press Play".
@@ -127,8 +143,8 @@ settings, Paths), and names the full zip as the other way.
     2024, so a version can't be pinned upstream. D3 now ships each release's tested toolchain in its full zip.
     Porting to 2.0 is a prerequisite of piece 3. Ported 2026-12-06: the exit wrap (`--wrap=exit` and
     its source file) is removed, since libnds 2.0.1's `fifosystem.c` has a FIFO thread; every example
-    and course chapter builds against 2.0.1. Quitting to a loader is not yet tried; C:\msys64 is
-    still on 1.25.0.
+    and course chapter builds against 2.0.1. Quitting to a loader is not yet tried. The owner's C:\msys64
+    is on 2.0.1 too.
   - duality.mk's `HAS_LIBCLANG` counts an existing `dldoc.exe` as proof, so a dldoc built against
     another MSYS2 fails the build (missing DLLs, error 127) instead of skipping the docs. Piece 2
     should test that dldoc runs.
