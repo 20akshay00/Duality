@@ -1,4 +1,4 @@
-DUALITY := ../..
+DUALITY ?= ../..
 # Art is in art/ (the default ARTDIR), in subfolders: art/characters/robot.aseprite
 # is the texture "characters/robot".
 

@@ -93,7 +93,8 @@ Games live in their own repositories next to this one (e.g. `dsbrew/crossfire` b
   "icon": "icon.bmp", "collisionLayers": ["world", "player"] }
 ```
 
-and its Makefile is two lines (`DUALITY := ../duality`, `include $(DUALITY)/duality.mk`).
+and its Makefile is two lines (`DUALITY ?= ../duality`, `include $(DUALITY)/duality.mk`; the editor
+overrides DUALITY with its own engine folder, `editor/project/builds/build_command.h`, so a game folder can live anywhere).
 `dlproject` (`tools/dlproject/`, built once into `duality/build/tools/`) turns `project.json` into
 `build/project.mk`, which `duality.mk` includes; make rebuilds it when `project.json` changes and
 starts again. Settings on make's command line still win (`build START_SCENE=level3`). A Makefile

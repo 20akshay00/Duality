@@ -3,8 +3,11 @@
 # A game keeps its settings in project.json (duality/asset_pipeline/project/project_file.h): name,
 # title, subtitle, author, start scene, icon. Its Makefile is then two lines:
 #
-#   DUALITY := ../duality
+#   DUALITY ?= ../duality
 #   include $(DUALITY)/duality.mk
+#
+# `?=`: the path is only the command line's default. The editor passes DUALITY= the engine it
+# belongs to (editor/project/builds/build_command.h), so a game folder can live anywhere.
 #
 # dlproject (tools/dlproject/, built once into duality/build/tools/) turns
 # project.json into build/project.mk, which is included below; make rebuilds it
@@ -55,7 +58,8 @@
 
 # --- Toolchain ------------------------------------------------------------------
 
-BLOCKSDS            ?= /opt/blocksds/core
+# BlocksDS's own install, else the Wonderful toolchain's (what tools/build.cmd sets on Windows).
+BLOCKSDS            ?= $(firstword $(wildcard /opt/blocksds/core /opt/wonderful/thirdparty/blocksds/core) /opt/blocksds/core)
 WONDERFUL_TOOLCHAIN ?= /opt/wonderful
 ARM_NONE_EABI_PATH  ?= $(WONDERFUL_TOOLCHAIN)/toolchain/gcc-arm-none-eabi/bin/
 
@@ -178,6 +182,9 @@ engineDir = $(ENGINE_ROOT)/$(1)-$(shell printf '%s' '$(subst ','\'',$(2))' | md5
 
 # The PC compiler: g++ from the environment (on Windows: MSYS2 UCRT64, set up by build.cmd).
 HOST_CXX    ?= g++
+# -static on Windows only: the tools then run without MSYS2's DLLs on PATH. macOS cannot link a
+# fully static program, and Linux finds its libraries on the system path.
+HOST_STATIC := $(if $(filter Windows_NT,$(OS)),-static,)
 SCENEDIR    ?= scenes
 START_SCENE ?=
 # A one-screen scene for the other screen at start (project.json's startSceneOther).
@@ -333,7 +340,7 @@ $(DLPROJECT): $(DUALITY)/tools/dlproject/main.cpp $(DUALITY)/duality/asset_pipel
               $(DUALITY)/duality/asset_pipeline/project/vram_recipe_file.h $(DUALITY)/duality/platform/vram_recipe.h
 	@echo "  HOSTLD  [duality] $(notdir $@)"
 	@mkdir -p $(@D)
-	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) -static -o $@ $(filter %.cpp,$^)
+	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) $(HOST_STATIC) -o $@ $(filter %.cpp,$^)
 
 # A script header's registration (see GEN_SRCS). The game's .cpp files are read too: a class
 # registered there by hand is left out. dlscript rewrites the file only when it changes.
@@ -344,7 +351,7 @@ $(DLSCRIPT): $(DUALITY)/tools/dlscript/main.cpp $(DUALITY)/duality/asset_pipelin
              $(DUALITY)/duality/asset_pipeline/source_code/script_scanner.h
 	@echo "  HOSTLD  [duality] $(notdir $@)"
 	@mkdir -p $(@D)
-	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) -static -o $@ $(filter %.cpp,$^)
+	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) $(HOST_STATIC) -o $@ $(filter %.cpp,$^)
 
 $(ROM): $(ELF) FORCE
 	@echo "  NDSTOOL $@"
@@ -392,7 +399,7 @@ $(HOST_ENGINE_DIR)/%.c.o: $(DUALITY)/%.c
 # -static: the converter runs without the PC compiler's DLLs on PATH.
 $(DLSCENE): $(HOST_OBJS) $(GAME_SRCS_LIST)
 	@echo "  HOSTLD  $@"
-	$(V)$(HOST_CXX) -static -o $@ $(HOST_OBJS)
+	$(V)$(HOST_CXX) $(HOST_STATIC) -o $@ $(HOST_OBJS)
 
 # Runs on every build (it takes a moment): it rewrites scenes.cpp only when the
 # result changes, so edited scenes or a different START_SCENE recompile it and

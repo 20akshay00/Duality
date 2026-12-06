@@ -1,0 +1,176 @@
+# Builds and tests duality on Linux, Windows and macOS, and builds the DS ROMs (dlrun.nds, the
+# examples) on Linux. Each system's job packs a release zip (tools/package_release.sh); a tag v*
+# puts them and dlrun.nds in a draft GitHub release.
+#
+#   Linux    Arch container (current GCC and SDL3), with BlocksDS from the Wonderful toolchain as
+#            on Windows: tests, editor, PC hosts, every DS ROM.
+#   Windows  MSYS2 UCRT64, as tools/*.cmd use it: tests, editor (with its DLLs), dlsend, a PC host.
+#   macOS    Homebrew SDL3 and GNU make, Apple clang: tests, editor, a PC host. Not yet built
+#            anywhere else, so its failures don't fail the run.
+#
+# The PC hosts on Windows and macOS use examples/node_tree, which has no sounds: converting sound
+# needs BlocksDS's mmutil, installed only on Linux here.
+
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    env:
+      BLOCKSDS: /opt/wonderful/thirdparty/blocksds/core
+      BLOCKSDSEXT: /opt/wonderful/thirdparty/blocksds/external
+      WONDERFUL_TOOLCHAIN: /opt/wonderful
+    steps:
+      - name: System packages
+        run: pacman -Syu --noconfirm --needed base-devel git python clang sdl3 pkgconf wget zip
+      - uses: actions/checkout@v4
+      - name: Cache the Wonderful toolchain
+        id: wonderful-cache
+        uses: actions/cache@v4
+        with:
+          path: /opt/wonderful
+          key: wonderful-blocksds-${{ runner.os }}-v1
+      - name: Install BlocksDS (Wonderful)
+        if: steps.wonderful-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /opt/wonderful
+          cd /opt/wonderful
+          wget -q https://wonderful.asie.pl/bootstrap/wf-bootstrap-x86_64.tar.gz
+          tar xzf wf-bootstrap-x86_64.tar.gz
+          rm wf-bootstrap-x86_64.tar.gz
+          export PATH=/opt/wonderful/bin:$PATH
+          wf-pacman -Syu --noconfirm wf-tools
+          wf-config repo enable blocks
+          wf-pacman -Syu --noconfirm
+          wf-pacman -S --noconfirm blocksds-toolchain
+      - name: Tests
+        run: bash tools/test.sh
+      - name: Editor and dlsend
+        run: |
+          make -f editor.mk -j"$(nproc)"
+          make -f remote_run/dlsend.mk
+      - name: DS ROMs (dlrun and the examples)
+        run: |
+          export PATH=/opt/wonderful/bin:$PATH
+          make -C remote_run/receiver -j"$(nproc)"
+          for d in examples/*/; do
+            [ -f "$d/Makefile" ] && make -C "$d" -j"$(nproc)"
+          done
+      - name: PC hosts (node_tree, showcase)
+        run: |
+          make -C examples/node_tree pc -j"$(nproc)"
+          make -C examples/showcase pc -j"$(nproc)"
+      - name: Package
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          bash tools/package_release.sh "${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}-linux"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: dist/*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dlrun
+          path: remote_run/receiver/dlrun.nds
+      - uses: actions/upload-artifact@v4
+        with:
+          name: example-roms
+          path: examples/*/*.nds
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make
+            python
+            git
+            zip
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-sdl3
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-clang
+      - name: Tests
+        run: bash tools/test.sh
+      - name: Editor and dlsend
+        run: |
+          make -f editor.mk -j"$(nproc)"
+          make -f remote_run/dlsend.mk
+      - name: PC host (node_tree)
+        run: make -C examples/node_tree pc -j"$(nproc)"
+      - name: Package
+        run: bash tools/package_release.sh "${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}-windows"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: dist/*.zip
+
+  macos:
+    runs-on: macos-latest
+    continue-on-error: true
+    env:
+      HOST_CXX: clang++
+      HOST_CC: clang
+    steps:
+      - uses: actions/checkout@v4
+      - name: Homebrew packages
+        # GNU make (macOS ships 3.81, too old for -O) and coreutils (md5sum) first on PATH.
+        run: |
+          brew install sdl3 pkgconf make coreutils
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+      - name: Tests
+        run: bash tools/test.sh
+      - name: Editor and dlsend
+        run: |
+          make -f editor.mk -j"$(sysctl -n hw.ncpu)"
+          make -f remote_run/dlsend.mk
+      - name: PC host (node_tree)
+        run: make -C examples/node_tree pc -j"$(sysctl -n hw.ncpu)"
+      - name: Package
+        run: bash tools/package_release.sh "${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}-macos"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: dist/*.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: dlrun
+          path: dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            dist/dlrun.nds
+          draft: true

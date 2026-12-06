@@ -20,7 +20,7 @@ MAKE="make"
 python3 tools/check_layers.py
 python3 tools/check_notes.py
 
-"$MAKE" -f tools/test.mk -j"$(nproc)" HOST_CXX="$HOST_CXX"
+"$MAKE" -f tools/test.mk -j"$(getconf _NPROCESSORS_ONLN)" HOST_CXX="$HOST_CXX"
 ./build/tests/host_tests.exe
 # The docs reader's tests (tests/dldoc), where libclang is installed (tools/test.mk).
 if [ -f ./build/tests/dldoc_tests.exe ]; then

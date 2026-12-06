@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Packs a release as dist/duality-NAME.zip: the repository's committed files plus the built editor
+# (with its DLLs on Windows) and dlsend. The editor finds the engine two folders above itself
+# (build/editor/), so the zip keeps the repository's layout: unzip it anywhere and start
+# build/editor/duality-editor.
+#
+# Usage, from any folder after building the editor and dlsend: bash tools/package_release.sh NAME
+set -e
+cd "$(dirname "$0")/.."
+[ -n "$1" ] || { echo "usage: tools/package_release.sh NAME" >&2; exit 1; }
+name="duality-$1"
+rm -rf "dist/$name" "dist/$name.zip"
+mkdir -p "dist/$name/build/editor" "dist/$name/build/tools"
+git archive HEAD | tar -x -C "dist/$name"
+
+shopt -s nullglob
+# (Checked by the .exe name first: on Windows "duality-editor" also finds duality-editor.exe.)
+exe=""
+[ -f build/editor/duality-editor.exe ] && exe=".exe"
+[ -f "build/editor/duality-editor$exe" ] || { echo "build the editor first (make -f editor.mk)" >&2; exit 1; }
+cp "build/editor/duality-editor$exe" build/editor/*.dll "dist/$name/build/editor/"
+if [ -f "build/tools/dlsend$exe" ]; then
+    cp "build/tools/dlsend$exe" "dist/$name/build/tools/"
+fi
+
+(cd dist && zip -qr "$name.zip" "$name")
+echo "dist/$name.zip"

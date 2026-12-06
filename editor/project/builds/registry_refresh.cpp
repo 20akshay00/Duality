@@ -1,5 +1,7 @@
 #include "editor/project/builds/registry_refresh.h"
 
+#include "editor/project/builds/build_command.h"
+
 #include "duality/asset_pipeline/project/utf8_path.h"
 #include "editor/project/builds/run_process.h"
 
@@ -39,9 +41,11 @@ std::string RegistryRefresh::command()
 #endif
 }
 
-void RegistryRefresh::watch(const std::string &projectFolder, fs::file_time_type engineBuiltAt)
+void RegistryRefresh::watch(const std::string &projectFolder, const std::string &engineFolder,
+                            fs::file_time_type engineBuiltAt)
 {
     folder_ = projectFolder;
+    engine_ = engineFolder;
     stamps_.clear();
     pending_ = false;
     forEngine_ = false;
@@ -78,18 +82,8 @@ void RegistryRefresh::start()
     running_ = true;
     finished_ = false;
     const std::string folder = folder_;
-    worker_ = std::thread([this, folder] {
-#ifdef _WIN32
-        // The script by its full path, with Windows separators (cmd.exe doesn't take '/'); it
-        // changes to its own folder itself.
-        std::string script = folder + "/build.cmd";
-        for (char &ch : script)
-            if (ch == '/')
-                ch = '\\';
-        const std::vector<std::string> args = {"cmd.exe", "/c", script, "registry"};
-#else
-        const std::vector<std::string> args = {"make", "registry"};
-#endif
+    const std::vector<std::string> args = gameBuildCommand(engine_, {"registry"});
+    worker_ = std::thread([this, folder, args] {
         ProcessResult run = runProcess(args, "", folder);
         std::string output = run.started ? std::move(run.output) : "couldn't run " + command() + ": " + run.output;
         const int code = run.exitCode;

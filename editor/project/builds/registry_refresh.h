@@ -32,7 +32,8 @@ public:
     // count as built, unless build/registry.json is missing or older than `engineBuiltAt`
     // (the editor's executable, rebuilt with every engine change): then the engine has types
     // the game's list lacks (a new node type), and a build starts at once.
-    void watch(const std::string &projectFolder,
+    // `engineFolder` is the duality folder the build uses (build_command.h).
+    void watch(const std::string &projectFolder, const std::string &engineFolder,
                std::filesystem::file_time_type engineBuiltAt = std::filesystem::file_time_type::min());
     // Why the last build started: the game's sources changed, or the engine is newer.
     bool startedForEngine() const { return forEngine_; }
@@ -56,6 +57,7 @@ private:
     void join();
 
     std::string folder_;
+    std::string engine_;
     std::map<std::string, std::filesystem::file_time_type> stamps_;
     std::chrono::steady_clock::time_point lastScan_{}, changedAt_{};
     bool pending_ = false; // a change not built yet

@@ -42,6 +42,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cctype>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -250,7 +251,7 @@ void EditorApp::openProject(const std::string &folder)
     settings_.save();
     log_.info("Opened " + project_.settings().title + " (" + project_.folder() + ")");
     loadAssets();
-    registry_.watch(project_.folder(), editorBuiltAt());
+    registry_.watch(project_.folder(), engineFolder_, editorBuiltAt());
     watcher_.watch(project_.folder());
     if (!project_.settings().startScene.empty())
         openScene(project_.settings().startScene);
@@ -1002,6 +1003,23 @@ std::string EditorApp::emulatorPath() const
 {
     if (!settings_.emulatorPath().empty())
         return settings_.emulatorPath();
+#ifndef _WIN32
+    // Linux and macOS: melonDS where its packages put it (the app bundle, or a program on PATH).
+    std::vector<std::filesystem::path> candidates = {"/Applications/melonDS.app/Contents/MacOS/melonDS"};
+    if (const char *pathVariable = std::getenv("PATH"))
+    {
+        std::string folders = pathVariable;
+        for (size_t start = 0, end; start <= folders.size(); start = end + 1)
+        {
+            end = std::min(folders.find(':', start), folders.size());
+            if (end > start)
+                candidates.push_back(std::filesystem::path(folders.substr(start, end - start)) / "melonDS");
+        }
+    }
+    for (const std::filesystem::path &candidate : candidates)
+        if (std::error_code ignored; std::filesystem::is_regular_file(candidate, ignored))
+            return candidate.string();
+#endif
     // Beside the duality folder, as tools/run.cmd expects it.
     std::string path =
         utf8Text((utf8Path(engineFolder_) / ".." / "emulators" / "melonDS" / "melonDS.exe").lexically_normal());
@@ -1039,6 +1057,7 @@ PlayRequest EditorApp::playRequest(bool thisScene)
     r.target = settings_.playTarget();
     r.dsiMac = settings_.dsiMac(project_.folder());
     r.projectFolder = project_.folder();
+    r.engineFolder = engineFolder_;
     r.romName = project_.settings().name;
     if (thisScene && scenes_.active())
         r.scene = scenes_.active()->sceneName();

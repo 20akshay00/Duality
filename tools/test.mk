@@ -28,7 +28,7 @@ SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
         editor/widgets/editor_logo.cpp editor/output_log/log_highlight.cpp \
         editor/canvas/view_2d/canvas_view.cpp editor/canvas/view_3d/orbit_camera.cpp editor/canvas/view_3d/transform_gizmo_3d.cpp editor/canvas/view_3d/view_3d_renderer.cpp editor/canvas/view_3d/view_grid.cpp editor/canvas/view_2d/gizmos/shape_geometry.cpp editor/canvas/source_tab/json_tokens.cpp \
         editor/project/node_types/type_catalog.cpp editor/project/node_types/script_template.cpp editor/project/node_types/property_label.cpp \
-        editor/project/game_folder/project_files.cpp editor/project/game_folder/asset_report.cpp editor/project/game_folder/file_import.cpp editor/project/builds/build_problems.cpp editor/project/node_types/signal_connections.cpp editor/project/game_folder/project_watcher.cpp editor/project/game_folder/file_operations.cpp \
+        editor/project/game_folder/project_files.cpp editor/project/game_folder/asset_report.cpp editor/project/game_folder/file_import.cpp editor/project/builds/build_problems.cpp editor/project/builds/build_command.cpp editor/project/node_types/signal_connections.cpp editor/project/game_folder/project_watcher.cpp editor/project/game_folder/file_operations.cpp \
         remote_run/watch_stream.cpp remote_run/dsi_choice.cpp remote_run/frames_history.cpp \
         $(shell find tests -name '*.cpp' -not -path 'tests/dldoc/*')
 OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
@@ -55,11 +55,11 @@ CXXFLAGS := -std=c++20 -O1 -g -Wall -Wextra -I. $(UBSAN)
 
 all: $(OUT)/host_tests.exe $(if $(HAS_LIBCLANG),$(OUT)/dldoc_tests.exe)
 
-# -static: the test program carries its own C++ runtime, so it runs without
+# -static (Windows only; macOS cannot link it): the test program carries its own C++ runtime, so it runs without
 # the compiler's DLLs on PATH.
 $(OUT)/host_tests.exe: $(OBJS)
 	@echo "  LD      $@"
-	@$(HOST_CXX) -static -o $@ $(OBJS)
+	@$(HOST_CXX) $(if $(filter Windows_NT,$(OS)),-static,) -o $@ $(OBJS)
 
 $(OUT)/dldoc_tests.exe: $(DLDOC_TEST_OBJS)
 	@echo "  LD      $@"

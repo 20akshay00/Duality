@@ -1,5 +1,7 @@
 #include "editor/project/builds/game_runner.h"
 
+#include "editor/project/builds/build_command.h"
+
 #include "duality/asset_pipeline/project/utf8_path.h"
 #include "remote_run/dsi_choice.h"
 
@@ -199,20 +201,17 @@ void GameRunner::work(PlayRequest r)
     const bool pc = r.target == PlayTarget::PcHost;
     const bool dsi = r.target == PlayTarget::DsiWifi;
     // The build, as `build pc` / `build [DEBUG=1] START_SCENE=...` in the game's folder.
-#ifdef _WIN32
-    std::vector<std::string> build = {"cmd.exe", "/c", windowsPath(r.projectFolder + "/build.cmd")};
-#else
-    std::vector<std::string> build = {"make"};
-#endif
+    std::vector<std::string> makeArguments;
     if (pc)
-        build.push_back("pc");
+        makeArguments.push_back("pc");
     if (dsi)
-        build.push_back("DEBUG=1"); // the link to the DSi is in debug builds only (D4)
+        makeArguments.push_back("DEBUG=1"); // the link to the DSi is in debug builds only (D4)
     if (!pc && !r.scene.empty())
     {
-        build.push_back("START_SCENE=" + r.scene);
-        build.push_back("START_SCENE_OTHER="); // this scene alone
+        makeArguments.push_back("START_SCENE=" + r.scene);
+        makeArguments.push_back("START_SCENE_OTHER="); // this scene alone
     }
+    const std::vector<std::string> build = gameBuildCommand(r.engineFolder, makeArguments);
     std::string shown = pc ? "build pc" : dsi ? "build DEBUG=1" : "build";
     if (!pc && !r.scene.empty())
         shown += " START_SCENE=" + r.scene;
@@ -377,7 +376,6 @@ void GameRunner::quitOnDsi()
     stopping_ = false;
     state_ = State::Idle;
     worker_ = std::thread([this, mac] {
-#ifdef _WIN32
         addLine(LogLevel::Info, "Play: asking the game on the DSi to quit...");
         std::string error;
         const std::vector<remote::FoundDsi> found = remote::findDsis(1000, error);
@@ -396,9 +394,6 @@ void GameRunner::quitOnDsi()
             addLine(LogLevel::Info, "Play: the game on the DSi is quitting (back to dlrun)");
         else
             addLine(LogLevel::Warning, "Play: the DSi didn't quit: " + problem);
-#else
-        (void)mac;
-#endif
     });
 }
 
@@ -429,8 +424,6 @@ bool GameRunner::ask(const DsiQuestion &question, std::string &mac, uint32_t &pa
         SDL_Delay(30);
     }
 }
-
-#ifdef _WIN32
 
 void GameRunner::sendToDsi(const PlayRequest &r)
 {
@@ -542,13 +535,3 @@ void GameRunner::sendToDsi(const PlayRequest &r)
         typed = true;
     }
 }
-
-#else
-
-void GameRunner::sendToDsi(const PlayRequest &)
-{
-    addLine(LogLevel::Error, "Play: sending to a DSi works on Windows only, for now");
-    state_ = State::Idle;
-}
-
-#endif

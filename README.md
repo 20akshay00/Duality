@@ -87,20 +87,42 @@ public:
 
 <img src="docs/media/section-start.svg" alt="Getting started" width="100%">
 
-Requires Windows with [MSYS2](https://www.msys2.org) at `C:\msys64`, the
-[Wonderful toolchain](https://wonderful.asie.pl) and [BlocksDS](https://blocksds.skylyrac.net)
-(`wf-pacman -S blocksds-toolchain`), plus UCRT64's `gcc` and `sdl3` for the PC host.
+duality builds on Windows, Linux and macOS. Every system needs [BlocksDS](https://blocksds.skylyrac.net)
+for the ROMs and a C++20 compiler with [SDL3](https://libsdl.org) for the editor and the PC host. The
+editor's Play button runs [melonDS](https://melonds.kuribo64.net); set its path under Edit > Emulator path.
+
+On Windows, install [MSYS2](https://www.msys2.org) at `C:\msys64`, then the
+[Wonderful toolchain](https://wonderful.asie.pl/docs/getting-started/) inside it, BlocksDS with
+`wf-pacman -S blocksds-toolchain`, and the UCRT64 packages `gcc`, `sdl3` and `pkgconf` (`clang` too,
+for the editor's reference docs). The scripts in `tools/` start MSYS2 for you:
 
 ```sh
-tools\editor.cmd examples\showcase   # open a project in the editor
+tools\editor.cmd examples\showcase   # build and open the editor on a project
 cd examples\showcase
 build                                # build the ROM
 run                                  # build and open in melonDS; run pc for the PC host
+tools\test.cmd                       # the tests, from the repository folder
 ```
 
-A game lives in its own folder next to this repository, with a `project.json`, a two-line Makefile
-(`DUALITY := ../duality` and `include $(DUALITY)/duality.mk`), scripts in `source/` and scenes in
-`scenes/`. Copy an example to start.
+On Linux and macOS, install Wonderful and BlocksDS the same way, under `/opt/wonderful`, plus
+`g++` (or clang), GNU make, `pkg-config` and SDL3 from your package manager (on macOS:
+`brew install sdl3 pkgconf make coreutils`, then use `gmake` or put Homebrew's `gnubin` first on
+`PATH`). Then call make directly:
+
+```sh
+make -f editor.mk && build/editor/duality-editor examples/showcase
+cd examples/showcase
+make                                 # build the ROM, showcase.nds
+make pc && ./build/pc/showcase       # the PC host
+bash tools/test.sh                   # the tests, from the repository folder
+```
+
+Linux and macOS builds are checked by CI but have seen little use so far; please report what breaks.
+
+A game is a folder with a `project.json`, scripts in `source/`, scenes in `scenes/` and a two-line
+Makefile (`DUALITY ?= ../duality` and `include $(DUALITY)/duality.mk`). The folder can live anywhere:
+the editor tells the build where duality is, and the path in the Makefile only matters when you run
+`make` yourself (or pass `DUALITY=/path/to/duality`). Copy an example to start.
 
 <br>
 

@@ -37,6 +37,7 @@ struct PlayRequest
 {
     PlayTarget target = PlayTarget::PcHost;
     std::string projectFolder; // UTF-8, '/' separators
+    std::string engineFolder;  // the duality folder the build uses (DUALITY=), same form
     std::string romName;       // project.json's "name": NAME.nds, build/pc/NAME.exe
     std::string scene;         // "" for the start scene
     std::string emulator;      // melonDS's path (MelonDs only)
