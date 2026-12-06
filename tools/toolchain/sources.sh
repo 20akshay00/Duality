@@ -43,13 +43,15 @@ recipe_version() (
     echo "${epoch:+$epoch:}$pkgver-$pkgrel"
 )
 
-# recipe_sources FOLDER ...: the recipe's source entries, one per line.
+# recipe_sources FOLDER ...: the recipe's source entries, one per line, each with its SHA-256 (SKIP
+# when the recipe checks none).
 recipe_sources() (
     set +eu
     cd "$1"
     export WF_PKG_BASE="$2" WF_HOST_OS="$3" CARCH=x86_64
     source ./PKGBUILD > /dev/null 2>&1 || true
-    printf '%s\n' "${source[@]}"
+    local i
+    for i in "${!source[@]}"; do echo "${source[$i]} ${sha256sums[$i]:-SKIP}"; done
 )
 
 # match REPO_DIR RECIPE_DIR SYSTEM VERSION: checks out, into $work/recipe, the newest commit whose
@@ -76,10 +78,18 @@ recipe_folder() {
     grep -l "^package_$1()" "$work"/wp/packages/*/PKGBUILD | head -1 | sed "s|^$work/wp/||; s|/PKGBUILD$||"
 }
 
-# fetch ENTRY VERSION: one source entry (NAME::URL or URL) into upstream/. A git entry is packed at the
+# download URL FILE: GitHub's runners can't reach gmplib.org, so GMP falls back to GNU's mirror.
+download() {
+    local mirror=""
+    case "$1" in *//gmplib.org/*) mirror="https://ftpmirror.gnu.org/gnu/gmp/${1##*/}" ;; esac
+    curl -fsSL --retry 3 --connect-timeout 30 -o "$2" "$1" ||
+        { [ -n "$mirror" ] && curl -fsSL --retry 3 --connect-timeout 30 -o "$2" "$mirror"; }
+}
+
+# fetch ENTRY SHA256 VERSION: one source entry (NAME::URL or URL) into upstream/. A git entry is packed at the
 # commit the version names (".r123.abcdef0"), else at its #commit, #tag or #branch.
 fetch() {
-    local entry=$1 version=$2 url ref name commit
+    local entry=$1 sum=$2 version=$3 url ref name commit
     url=${entry#*::}
     case "$url" in
     git+*)
@@ -112,8 +122,13 @@ fetch() {
     http://*|https://*|ftp://*)
         name=${url##*/}
         [ $list = yes ] && { echo "  url $url"; return; }
-        [ -e "$work/wonderful/upstream/$name" ] ||
-            curl -fsSL -o "$work/wonderful/upstream/$name" "$url"
+        [ -e "$work/wonderful/upstream/$name" ] && return
+        download "$url" "$work/wonderful/upstream/$name"
+        # The recipe's checksum proves a mirror's file is the one the package was built from.
+        if [ "$sum" != SKIP ] &&
+            [ "$(sha256sum "$work/wonderful/upstream/$name" | cut -d' ' -f1)" != "$sum" ]; then
+            echo "$url: SHA-256 differs from the recipe's" >&2; return 1
+        fi
         ;;
     *) ;; # A file of the recipe's own folder: in the bundle.
     esac
@@ -126,7 +141,7 @@ while read -r sys name version; do
     [ -n "$dir" ] || { echo "no recipe for $name" >&2; exit 1; }
     commit=$(match "$work/wp" "$dir" "$sys" "$version")
     echo "$sys $name $version wonderful-packages $dir $commit" | tee -a "$manifest"
-    recipe_sources "$work/recipe/$dir" "$work/recipe" "$sys" | while read -r e; do fetch "$e" "$version"; done
+    recipe_sources "$work/recipe/$dir" "$work/recipe" "$sys" | while read -r e sum; do fetch "$e" "$sum" "$version"; done
 done < <(echo "$lines" | awk '$1 == "wonderful" { print $2, $3, $4 }')
 
 # BlocksDS: the recipe clones the SDK at its tag with submodules (the GPL tools are submodules) and,
