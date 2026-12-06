@@ -17,7 +17,7 @@ CLAUDE.md "Keeping it navigable"; enforcement: `tools/check_layers.py`. Done: th
 | 7 | `editor/document` -> `scene_queries/`, `undo/`, `tree_edits/`, `value_edits/`, `open_scenes/` | a231223 |
 | 8 | `editor/app`, `editor/panels` -> new `widgets/`, `output_log/`; `panels/scene/`, `assets/`, `output/`; editor `ORDERS` | d688889 |
 | 9 | `editor/project` -> `game_folder/`, `node_types/`, `builds/`; `editor/canvas` -> `preview/`, `source_tab/`, `view_2d/`, `view_3d/` | f110da5 |
-| 10 | Wrap-up: `geometry.h` -> `circle.h`; tests for unused API; folder limit fails | (this commit) |
+| 10 | Wrap-up: `geometry.h` -> `circle.h`; tests for unused API; folder limit fails | 2d4665e |
 
 ## Steps
 
