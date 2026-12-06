@@ -13,8 +13,8 @@
 #
 # The full zips (docs/toolchain-plan.md) are each system's zip plus toolchain/, made by
 # tools/toolchain/. They are built for tags, by hand (Run workflow) and on branches named full-zip/*,
-# not on every push to main. They stay out of the release until it also holds the GPL source
-# archives (D4).
+# not on every push to main. The sources job packs their GPL and LGPL programs' source (D4), which
+# goes in the release with them.
 
 name: build
 
@@ -190,8 +190,13 @@ jobs:
         run: |
           mkdir -p dist
           cat "$RUNNER_TEMP/rel/$NAME/toolchain/toolchain.lock"
+          mkdir -p lists && cp "$RUNNER_TEMP/rel/$NAME/toolchain/SOURCES.txt" lists/SOURCES-windows.txt
           cd "$RUNNER_TEMP/rel" && 7z a -tzip -mx=7 "$GITHUB_WORKSPACE/dist/$NAME-full.zip" "$NAME" > /dev/null
           ls -l "$GITHUB_WORKSPACE/dist"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sources-list-windows
+          path: lists
       # In a second folder, as someone who unzips it: the cuts stay only if both builds pass (D6), and
       # the private MSYS2 must run where it was unzipped (D1).
       - name: Unzip the full zip elsewhere
@@ -237,8 +242,13 @@ jobs:
           unzip -q "slim/$NAME.zip" -d "$RUNNER_TEMP/rel"
           bash "$RUNNER_TEMP/rel/$NAME/tools/toolchain/unix.sh" "$RUNNER_TEMP/scratch"
           cat "$RUNNER_TEMP/rel/$NAME/toolchain/toolchain.lock"
+          mkdir -p lists && cp "$RUNNER_TEMP/rel/$NAME/toolchain/SOURCES.txt" "lists/SOURCES-${{ matrix.system }}.txt"
           (cd "$RUNNER_TEMP/rel" && zip -qr "$GITHUB_WORKSPACE/dist/$NAME-full.zip" "$NAME")
           ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sources-list-${{ matrix.system }}
+          path: lists
       - uses: actions/upload-artifact@v4
         with:
           name: full-${{ matrix.system }}
@@ -246,9 +256,32 @@ jobs:
           compression-level: 0
           retention-days: 3
 
+  # The source of the full zips' GPL and LGPL programs (D4): two files that go in the release with them.
+  sources:
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'full-zip/')
+    needs: [windows-full, unix-full]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sources-list-*
+          path: lists
+          merge-multiple: true
+      - name: Gather the sources
+        run: |
+          bash tools/toolchain/sources.sh "$RUNNER_TEMP/sources"             "duality-${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}" lists/*.txt
+          mkdir -p dist && mv "$RUNNER_TEMP"/sources/*.tar dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sources
+          path: dist/*.tar
+          compression-level: 0
+          retention-days: 3
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, windows, macos]
+    needs: [linux, windows, macos, windows-full, unix-full, sources]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -260,11 +293,21 @@ jobs:
           merge-multiple: true
       - uses: actions/download-artifact@v4
         with:
+          pattern: full-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: sources
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
           name: dlrun
           path: dist
       - uses: softprops/action-gh-release@v2
         with:
           files: |
             dist/*.zip
+            dist/*.tar
             dist/dlrun.nds
           draft: true

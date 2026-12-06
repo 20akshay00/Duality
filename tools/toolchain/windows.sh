@@ -34,6 +34,19 @@ cd "$here"
     pacman -Q | lock_packages msys2 /var/cache/pacman/pkg
     wf-pacman -Q | lock_packages wonderful /opt/wonderful/pacman/cache
 } > "$tc/toolchain.lock"
+# MSYS2 publishes sources per package base (one source builds several packages), which pacman -Q
+# doesn't show, so the installed packages' records are read directly.
+{
+    sources_header
+    for d in /var/lib/pacman/local/*/; do
+        awk 'BEGIN { RS = ""; FS = "\n" }
+             $1 == "%NAME%" { n = $2 } $1 == "%BASE%" { b = $2 } $1 == "%VERSION%" { v = $2 }
+             $1 == "%LICENSE%" { for (i = 2; i <= NF; i++) l = l " " $i }
+             END { if (tolower(l) ~ /gpl/)
+                       print "msys2", (n ~ /^mingw-w64-/ ? "mingw" : "msys"), (b != "" ? b : n), v }' "$d/desc"
+    done | sort -u
+    sources_wonderful windows /opt/wonderful
+} > "$tc/SOURCES.txt"
 rm "$tc/msys2-base.sfx.exe" "/opt/wonderful/$bootstrap"
 
 # D6's cuts. Licences (share/licenses) stay.

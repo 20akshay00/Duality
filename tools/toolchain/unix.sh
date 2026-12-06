@@ -43,4 +43,5 @@ rm -f toolchain/packages/*.sig
     echo "archive $bootstrap $(sha256 "toolchain/packages/$bootstrap")"
     wf-pacman -Q | lock_packages wonderful toolchain/packages
 } > toolchain/toolchain.lock
+{ sources_header; sources_wonderful "$platform" "$w"; } > toolchain/SOURCES.txt
 echo "toolchain: $(du -sm toolchain | cut -f1) MB"

@@ -22,6 +22,25 @@ lock_packages() {
     done
 }
 
+# SOURCES.txt (D4): one line per GPL or LGPL program in the toolchain, read by sources.sh in the release
+# workflow, which packs each one's source into the release.
+sources_header() {
+    echo "# The GPL and LGPL programs in this toolchain (docs/toolchain-plan.md, D4). Their source code is in"
+    echo "# the files sources-msys2 and sources-wonderful of the release this zip came from."
+    echo "# msys2 REPOSITORY BASE VERSION; wonderful SYSTEM NAME VERSION; blocksds SYSTEM TAG"
+    echo "# runtime-gcc-libs is left out: it copies the build machine's GCC runtime libraries, which GCC's"
+    echo "# runtime library exception lets anyone pass on."
+}
+
+# sources_wonderful SYSTEM ROOT: Wonderful's packages by licence. blocksds-toolchain's licence reads
+# "complex"; its GPL tools (ndstool, grit, dlditool) are covered by the blocksds line.
+sources_wonderful() {
+    wf-pacman -Qi | awk -v sys="$1" '
+        /^Name /{ n = $3 } /^Version /{ v = $3 }
+        /^Licenses / && tolower($0) ~ /gpl/ && n != "runtime-gcc-libs" { print "wonderful", sys, n, v }'
+    echo "blocksds $1 $(sed 's/-dirty$//' "$2/thirdparty/blocksds/core/version.txt")"
+}
+
 # trim_wonderful ROOT: D6's cuts in an installed Wonderful tree. Licences stay.
 trim_wonderful() {
     local gcc="$1/toolchain/gcc-arm-none-eabi"
