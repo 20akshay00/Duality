@@ -1,0 +1,30 @@
+# nodes/2d
+
+The 2D node types a scene is made of, Godot-shaped. They describe what to show; the Renderer
+(`nodes/tree/renderer.cpp`) and the PhysicsServer (`nodes/tree/physics_server.h`) walk the tree once per
+frame and do the work. Below them, `render/` holds the plain data drawn (textures, tile maps, text).
+
+## Layers, lowest first (`ORDERS` in `tools/check_layers.py`)
+
+- `drawn/`: `Node2D` (start here: transform, visibility, modulate, z order), then what puts something on a
+  screen (sprites, backgrounds, tile map layers, labels) and what places the view (`Camera2D`,
+  `CanvasLayer`, `Parallax2D`, `Marker2D`). The `Screens` enum lives in `drawn/sprite2d.h`.
+  Walkthroughs: docs/art.html, docs/tilemaps.html, docs/text.html.
+- `physics/`: `CollisionObject2D` (start here: shapes, layer, mask), areas, bodies, ray casts. No
+  simulation: code moves bodies. Bodies include `drawn/tile_map_layer.h` for tile collision.
+  docs/physics.html.
+- `compositor/`: per-screen looks (`ScreenEnvironment`), hardware windows (`ScreenWindow`) and line
+  effects (`LayerEffect` on one layer, `ScreenEffect` on a whole screen, `RawLineEffect` on the raw
+  registers). docs/compositor.html.
+
+`physics/` and `compositor/` don't include each other.
+
+## Invariants
+
+- Textures are reference counted per screen: set a sprite's texture and screens through its functions,
+  never the fields, or VRAM uploads go wrong.
+- Line effects run once per frame before the screen is drawn, for all 192 lines; the HBlank DMA copies
+  the results. `line()` runs 192 times a frame: keep it cheap, and do per-frame work in `process()`.
+- Hardware limits are counted, not panicked on: a third shaped window, a second screen's backdrop
+  effect. The resource monitor (F4 in the PC host) shows what was left out.
+- One class per file; every registered property has a `///` doc (the editor's tooltips).

@@ -5,7 +5,7 @@
 #include "colours.h"
 
 #include "duality/core/input/input.h"
-#include "duality/nodes/2d/character_body2d.h"
+#include "duality/nodes/2d/physics/character_body2d.h"
 #include "duality/render/textures/texture.h"
 
 #include <algorithm>

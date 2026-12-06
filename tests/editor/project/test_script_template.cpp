@@ -1,9 +1,9 @@
 // Tests for "Attach script"'s files (editor/project/script_template.h): class and file
 // names, the checks on name and folder, the base's #include, and the texts.
 
+#include "duality/tools/script_scanner.h"
 #include "editor/project/script_template.h"
 #include "editor/project/type_catalog.h"
-#include "duality/tools/script_scanner.h"
 #include "tests/check.h"
 
 namespace {
@@ -19,9 +19,9 @@ TypeCatalog catalog()
         { "name": "Walker", "base": "Node2D", "constructible": true },
         { "name": "Coin", "base": "Node2D", "constructible": true } ] })";
     const char *DOCS = R"({ "types": [
-        { "name": "Sprite2D", "file": "C:/games/duality/duality/nodes/2d/sprite2d.h", "line": 30 },
-        { "name": "Label", "file": "../../duality/nodes/2d/label.h", "line": 20 },
-        { "name": "Camera2D", "file": "duality/nodes/2d/camera2d.h", "line": 20 },
+        { "name": "Sprite2D", "file": "C:/games/duality/duality/nodes/2d/drawn/sprite2d.h", "line": 30 },
+        { "name": "Label", "file": "../../duality/nodes/2d/drawn/label.h", "line": 20 },
+        { "name": "Camera2D", "file": "duality/nodes/2d/drawn/camera2d.h", "line": 20 },
         { "name": "Walker", "file": "source/actors/walker.h", "line": 8 },
         { "name": "Coin", "file": "source/platformer.cpp", "line": 99 } ] })";
     TypeCatalog c;
@@ -63,9 +63,9 @@ TEST(script_base_is_included_as_game_code_includes_it)
 {
     const TypeCatalog c = catalog();
     std::string problem;
-    CHECK(scriptBaseInclude(*c.find("Sprite2D"), "source", problem) == "duality/nodes/2d/sprite2d.h");
-    CHECK(scriptBaseInclude(*c.find("Label"), "source", problem) == "duality/nodes/2d/label.h");
-    CHECK(scriptBaseInclude(*c.find("Camera2D"), "source", problem) == "duality/nodes/2d/camera2d.h");
+    CHECK(scriptBaseInclude(*c.find("Sprite2D"), "source", problem) == "duality/nodes/2d/drawn/sprite2d.h");
+    CHECK(scriptBaseInclude(*c.find("Label"), "source", problem) == "duality/nodes/2d/drawn/label.h");
+    CHECK(scriptBaseInclude(*c.find("Camera2D"), "source", problem) == "duality/nodes/2d/drawn/camera2d.h");
     CHECK(scriptBaseInclude(*c.find("Walker"), "source", problem) == "actors/walker.h");
     CHECK(scriptBaseInclude(*c.find("Walker"), "source/actors", problem) == "walker.h" && problem.empty());
     CHECK(scriptBaseInclude(*c.find("Walker"), "source/items", problem) == "../actors/walker.h");
@@ -76,9 +76,9 @@ TEST(script_base_is_included_as_game_code_includes_it)
 
 TEST(script_files_hold_one_class_in_one_header)
 {
-    const ScriptFiles f = scriptFiles("PlayerShip", "Sprite2D", "duality/nodes/2d/sprite2d.h", "source/");
+    const ScriptFiles f = scriptFiles("PlayerShip", "Sprite2D", "duality/nodes/2d/drawn/sprite2d.h", "source/");
     CHECK(f.headerPath == "source/player_ship.h");
-    CHECK(f.header.find("#include \"duality/nodes/2d/sprite2d.h\"") != std::string::npos);
+    CHECK(f.header.find("#include \"duality/nodes/2d/drawn/sprite2d.h\"") != std::string::npos);
     CHECK(f.header.find("    DL_NODE(PlayerShip, Sprite2D)") != std::string::npos);
     CHECK(f.header.find("DL_TYPE") == std::string::npos); // the build registers it
     CHECK(f.header.find("{Class}") == std::string::npos && f.header.find("{Base}") == std::string::npos);
@@ -96,7 +96,7 @@ TEST(script_files_hold_one_class_in_one_header)
 TEST(script_template_registers_as_a_script)
 {
     // What the build would register for a new script: nothing yet (no public members).
-    const ScriptFiles f = scriptFiles("PlayerShip", "Sprite2D", "duality/nodes/2d/sprite2d.h", "source/");
+    const ScriptFiles f = scriptFiles("PlayerShip", "Sprite2D", "duality/nodes/2d/drawn/sprite2d.h", "source/");
     const ScriptScan scan = scanScripts(f.header);
     CHECK(scan.classes.size() == 1 && scan.classes[0].name == "PlayerShip" && scan.classes[0].members.empty());
     CHECK(scriptRegistration(scan.classes, "player_ship.h", {}).find("DL_TYPE(PlayerShip);") != std::string::npos);

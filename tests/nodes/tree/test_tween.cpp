@@ -1,11 +1,11 @@
 // Tweens (step 8d, docs/transitions.html section 8): easing curves, steps in
 // sequence and in parallel, loops, callbacks and methods, owners and targets.
 
+#include "duality/nodes/2d/drawn/label.h"
+#include "duality/nodes/2d/drawn/node2d.h"
+#include "duality/nodes/2d/drawn/sprite2d.h"
 #include "duality/nodes/audio/audio_stream_player.h"
-#include "duality/nodes/2d/label.h"
-#include "duality/nodes/2d/node2d.h"
 #include "duality/nodes/tree/scene_tree.h"
-#include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/tree/tween.h"
 #include "tests/check.h"
 

@@ -11,8 +11,8 @@
 
 #include "duality/core/input/input.h"
 #include "duality/core/math/scalar/trig.h"
-#include "duality/nodes/2d/label.h"
-#include "duality/nodes/2d/perspective_effect.h"
+#include "duality/nodes/2d/compositor/perspective_effect.h"
+#include "duality/nodes/2d/drawn/label.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/render/textures/canvas_texture.h"
 

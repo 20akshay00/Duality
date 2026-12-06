@@ -1,12 +1,12 @@
 #include "editor/canvas/gizmos/gizmo_set.h"
 
+#include "duality/nodes/2d/drawn/node2d.h"
 #include "editor/canvas/gizmos/camera_gizmo.h"
 #include "editor/canvas/gizmos/collision_shape_gizmo.h"
 #include "editor/canvas/gizmos/control_gizmo.h"
 #include "editor/canvas/gizmos/parallax_gizmo.h"
 #include "editor/canvas/gizmos/ray_cast_gizmo.h"
 #include "editor/canvas/gizmos/tile_map_gizmo.h"
-#include "duality/nodes/2d/node2d.h"
 
 #include <functional>
 

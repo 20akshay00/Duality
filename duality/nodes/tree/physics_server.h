@@ -1,4 +1,4 @@
-// PhysicsServer: every CollisionObject2D in the tree (nodes/2d/area2d.h), and what
+// PhysicsServer: every CollisionObject2D in the tree (nodes/2d/physics/area2d.h), and what
 // can be asked of them (Godot's PhysicsServer2D and its space queries, without
 // RIDs: one thread, one backend, nodes in pools). Walkthroughs:
 // docs/spawning-signals-collision.html, section 4; docs/physics.html.
@@ -23,8 +23,8 @@
 
 #pragma once
 
-#include "duality/nodes/2d/collision_object2d.h"
-#include "duality/nodes/2d/tile_map_layer.h"
+#include "duality/nodes/2d/drawn/tile_map_layer.h"
+#include "duality/nodes/2d/physics/collision_object2d.h"
 
 #include <cstdint>
 

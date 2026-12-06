@@ -3,7 +3,7 @@
 // taps, the d-pad, pages, typing, the highlight, its Label and signals.
 
 #include "duality/core/input/input.h"
-#include "duality/nodes/2d/label.h"
+#include "duality/nodes/2d/drawn/label.h"
 #include "duality/nodes/gui/keyboard.h"
 #include "duality/nodes/tree/gui_input.h"
 #include "duality/nodes/tree/scene_stage.h"

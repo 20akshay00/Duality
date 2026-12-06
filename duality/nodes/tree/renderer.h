@@ -37,7 +37,7 @@
 #include "duality/core/math/linalg/transform.h"
 #include "duality/core/math/linalg/vector2.h"
 #include "duality/core/math/scalar/intrinsics.h" // DL_HOT
-#include "duality/nodes/2d/sprite2d.h" // DrawAs
+#include "duality/nodes/2d/drawn/sprite2d.h" // DrawAs
 #include "duality/platform/display_state.h"
 #include "duality/platform/screen_plan.h"
 #include "duality/render/2d/bitmap_sprites.h"

@@ -2,7 +2,7 @@
 // enter/exit events, layers and masks, leaving the tree, and a scene-file
 // connection from an area's signal to its own handler.
 
-#include "duality/nodes/2d/area2d.h"
+#include "duality/nodes/2d/physics/area2d.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/tools/scene_converter.h"

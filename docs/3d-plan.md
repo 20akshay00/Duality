@@ -193,7 +193,7 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
   reference); editor canvas still works.
 
 ### 3D-7 Nodes: Node3D, Camera3D, MeshInstance3D
-- Depends: 3D-6. Read: nodes/object (registry, DL_TYPE), nodes/2d/node2d.*, nodes/tree/renderer,
+- Depends: 3D-6. Read: nodes/object (registry, DL_TYPE), nodes/2d/drawn/node2d.*, nodes/tree/renderer,
   docs/scenes.html.
 - Rule (3D-2): camera-relative rendering, R^-1 (p - c) (Decisions); bases rebuilt from position /
   rotation / scale, never accumulated.
@@ -302,7 +302,7 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
 - Done when: a character casting a shadow volume on DS and PC.
 
 ### 3D-19 3D collision and bodies (two sessions)
-- Depends: 3D-2, 3D-7. Read: architecture.md "Phase 12", nodes/2d physics, core/math/sweep.*.
+- Depends: 3D-2, 3D-7. Read: architecture.md "Phase 12", nodes/2d/physics, core/math/sweep.*.
 - Build: fixed-point shapes (sphere, box, capsule, convex, mesh from a model), `Area3D`,
   `StaticBody3D`, `CharacterBody3D` (moveAndSlide, floor), `RayCast3D`, queries in PhysicsServer.
 - Done when: tests; a character walking on an imported level.

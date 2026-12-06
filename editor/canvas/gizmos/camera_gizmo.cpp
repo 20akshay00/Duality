@@ -1,6 +1,6 @@
 #include "editor/canvas/gizmos/camera_gizmo.h"
 
-#include "duality/nodes/2d/camera2d.h"
+#include "duality/nodes/2d/drawn/camera2d.h"
 
 #include <algorithm>
 #include <cmath>

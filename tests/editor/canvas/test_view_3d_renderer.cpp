@@ -2,7 +2,7 @@
 // another size (GeometryEngine::setScreenSize, RenderingEngine::setSize), pixels traced back to the
 // meshes that drew them, outlines, and drawing again only when something changed.
 
-#include "duality/nodes/2d/screen_environment.h"
+#include "duality/nodes/2d/compositor/screen_environment.h"
 #include "duality/nodes/3d/mesh_instance3d.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/3d/mesh.h"

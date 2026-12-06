@@ -1,5 +1,5 @@
 // The geometry of collision shapes as the canvas draws and edits them (docs/editor-plan.md,
-// section 5.6; the engine's shapes: nodes/2d/collision_object2d.h). Plain maths in floats,
+// section 5.6; the engine's shapes: nodes/2d/physics/collision_object2d.h). Plain maths in floats,
 // no ImGui: tested in tests/editor/canvas/.
 //
 // A shape, in its node's own space, is a convex polygon grown by a radius, as in the
@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "duality/nodes/2d/collision_object2d.h"
+#include "duality/nodes/2d/physics/collision_object2d.h"
 #include "duality/tools/scene_file.h"
 #include "editor/canvas/canvas_view.h"
 

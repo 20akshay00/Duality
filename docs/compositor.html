@@ -192,7 +192,7 @@ the table for the line under the mouse is on the right.</p>
 <tr><th>Piece</th><th>Layer</th><th>File</th></tr>
 <tr><td>LineState, LineTable, WindowState, ImagePlacement</td><td>platform (data)</td><td><code>platform/display_state.h</code></td></tr>
 <tr><td>Composing the table: baseline, windows, programs, transition mask</td><td>nodes/tree</td><td><code>Renderer::composeLines</code></td></tr>
-<tr><td>ScreenWindow, LayerEffect, ScreenEffect, RawLineEffect, WaveEffect, PerspectiveEffect, GradientEffect, ScreenEnvironment (the echo)</td><td>nodes/2d</td><td><code>nodes/2d/</code></td></tr>
+<tr><td>ScreenWindow, LayerEffect, ScreenEffect, RawLineEffect, WaveEffect, PerspectiveEffect, GradientEffect, ScreenEnvironment (the echo)</td><td>nodes/2d/compositor</td><td><code>nodes/2d/compositor/</code></td></tr>
 <tr><td>The register encoders (BLDCNT, WININ, MOSAIC ...), <code>lineRegisters</code></td><td>platform (data)</td><td><code>platform/display_state.h</code></td></tr>
 <tr><td>The echo's state</td><td>render</td><td><code>screen::setEcho</code> (engine-internal)</td></tr>
 <tr><td>Registers, HBlank DMA (channels 0 and 1; 2 for a backdrop per line), bank loan</td><td>platform/nds</td><td><code>prepareLines</code> (staged before VBlank, two sets in turn), <code>vblankLines</code> (the VBlank interrupt arms the DMAs every frame, so a late frame repeats the last tables), <code>writeWindows</code>, <code>writeEcho</code></td></tr>

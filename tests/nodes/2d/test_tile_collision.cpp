@@ -2,12 +2,12 @@
 // one-way shapes, CharacterBody2D on slopes (stop on slope, floor snap), and
 // collision with a TileMapLayer's tiles (shapes per tile, flips, one-way planks).
 
-#include "duality/nodes/2d/area2d.h"
-#include "duality/nodes/2d/physics_body2d.h"
-#include "duality/nodes/2d/character_body2d.h"
-#include "duality/nodes/2d/static_body2d.h"
-#include "duality/nodes/2d/ray_cast2d.h"
-#include "duality/nodes/2d/tile_map_layer.h"
+#include "duality/nodes/2d/drawn/tile_map_layer.h"
+#include "duality/nodes/2d/physics/area2d.h"
+#include "duality/nodes/2d/physics/character_body2d.h"
+#include "duality/nodes/2d/physics/physics_body2d.h"
+#include "duality/nodes/2d/physics/ray_cast2d.h"
+#include "duality/nodes/2d/physics/static_body2d.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"

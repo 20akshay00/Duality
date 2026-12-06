@@ -12,9 +12,9 @@
 
 #include "duality/core/color.h"
 #include "duality/core/input/input.h"
-#include "duality/nodes/2d/node2d.h"
-#include "duality/nodes/2d/screen_environment.h"
-#include "duality/nodes/2d/sprite2d.h"
+#include "duality/nodes/2d/compositor/screen_environment.h"
+#include "duality/nodes/2d/drawn/node2d.h"
+#include "duality/nodes/2d/drawn/sprite2d.h"
 #include "duality/nodes/tree/tween.h"
 
 // How many lanterns stand on the ground, for the report on the other screen.

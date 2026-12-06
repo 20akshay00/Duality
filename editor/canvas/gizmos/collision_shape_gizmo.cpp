@@ -1,7 +1,7 @@
 #include "editor/canvas/gizmos/collision_shape_gizmo.h"
 
 #include "duality/core/math/geometry/convex_polygon.h"
-#include "duality/nodes/2d/collision_object2d.h"
+#include "duality/nodes/2d/physics/collision_object2d.h"
 
 #include <algorithm>
 #include <cmath>

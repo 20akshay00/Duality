@@ -2,7 +2,7 @@
 // line by line, each line from its own copy of the layer's placement, as duality's line table and
 // the H-blank DMA give it. Two programs: a WaveEffect on a lake (each line shifted by a sine), and a
 // PerspectiveEffect floor (each line one row of the floor, at distance focal * height / (y - horizon),
-// nodes/2d/perspective_effect.h). The sprites on them come from the sprite table, which isn't
+// nodes/2d/compositor/perspective_effect.h). The sprites on them come from the sprite table, which isn't
 // rewritten per line, so the boat doesn't ripple and the flag doesn't move with the floor.
 //
 //     <div data-widget="line-effects"></div>

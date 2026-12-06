@@ -3,7 +3,7 @@
 // (animations, custom data), layer data and a scene (tile layers, objects); and the
 // errors for what the DS can't show.
 
-#include "duality/nodes/2d/node2d.h"
+#include "duality/nodes/2d/drawn/node2d.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/scene_tree.h"

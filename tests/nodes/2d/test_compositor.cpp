@@ -2,14 +2,14 @@
 // table, line effects (layer, screen and raw: WaveEffect, PerspectiveEffect, GradientEffect),
 // sprites drawn as the object window, and the PC host drawing each line's registers.
 
-#include "duality/nodes/2d/background2d.h"
-#include "duality/nodes/2d/gradient_effect.h"
-#include "duality/nodes/2d/perspective_effect.h"
-#include "duality/nodes/2d/raw_line_effect.h"
-#include "duality/nodes/2d/screen_environment.h"
-#include "duality/nodes/2d/screen_window.h"
-#include "duality/nodes/2d/sprite2d.h"
-#include "duality/nodes/2d/wave_effect.h"
+#include "duality/nodes/2d/compositor/gradient_effect.h"
+#include "duality/nodes/2d/compositor/perspective_effect.h"
+#include "duality/nodes/2d/compositor/raw_line_effect.h"
+#include "duality/nodes/2d/compositor/screen_environment.h"
+#include "duality/nodes/2d/compositor/screen_window.h"
+#include "duality/nodes/2d/compositor/wave_effect.h"
+#include "duality/nodes/2d/drawn/background2d.h"
+#include "duality/nodes/2d/drawn/sprite2d.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"

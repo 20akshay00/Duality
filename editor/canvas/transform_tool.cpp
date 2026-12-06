@@ -1,6 +1,6 @@
 #include "editor/canvas/transform_tool.h"
 
-#include "duality/nodes/2d/node2d.h"
+#include "duality/nodes/2d/drawn/node2d.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
 
 #include <cmath>

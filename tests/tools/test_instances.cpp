@@ -2,7 +2,7 @@
 // "instance" is replaced by the instanced scene's nodes in the converter; the
 // loader sees ordinary nodes.
 
-#include "duality/nodes/2d/node2d.h"
+#include "duality/nodes/2d/drawn/node2d.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/object/signal.h"

@@ -466,7 +466,7 @@ def run_tests():
                                       "signature": "virtual void ready()", "summary": "Runs once.", "details": "",
                                       "virtual": True}]},
             {"name": "Sprite2D", "summary": "An image.", "details": "See `frame` and `Node`; `nothing` stays.\n\n    `frame` in code",
-             "file": "duality/nodes/2d/sprite2d.h", "line": 9,
+             "file": "duality/nodes/2d/drawn/sprite2d.h", "line": 9,
              "members": [
                  {"name": "frame", "kind": "property", "summary": "Which frame.", "details": "",
                   "signature": "int frame = 0", "hints": {"range": [0.0, 4.0, 0.5]}},
@@ -532,7 +532,7 @@ def run_tests():
             self.assertIn("{.dl-facts}\nValues: [Screens](enums.md#ref-enums-screens).", page)
             self.assertIn("Range 0 to 4, in steps of 0.5.", page)
             self.assertIn("{.dl-sig}\n**finished**\\([Sprite2D](sprite2d.md)\\&\\)\n", page)
-            self.assertIn("Declared in `duality/nodes/2d/sprite2d.h`, line 9.", page)
+            self.assertIn("Declared in `duality/nodes/2d/drawn/sprite2d.h`, line 9.", page)
 
         def test_signature(self):
             sig = self.site.signature("virtual void line(Engine engine, int y, LayerLine &line) const", "line")

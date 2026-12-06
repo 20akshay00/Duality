@@ -1,7 +1,7 @@
 #include "editor/canvas/gizmos/ray_cast_gizmo.h"
 
+#include "duality/nodes/2d/physics/ray_cast2d.h"
 #include "editor/canvas/gizmos/shape_geometry.h"
-#include "duality/nodes/2d/ray_cast2d.h"
 
 #include <cmath>
 

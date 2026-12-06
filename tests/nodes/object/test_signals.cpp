@@ -2,10 +2,10 @@
 // end destroyed), changes during an emit, the record pool, and connections in
 // scene files (registry, converter, loader).
 
-#include "duality/nodes/2d/node2d.h"
+#include "duality/nodes/2d/drawn/node2d.h"
 #include "duality/nodes/io/scene_data.h"
-#include "duality/nodes/tree/scene_tree.h"
 #include "duality/nodes/object/signal.h"
+#include "duality/nodes/tree/scene_tree.h"
 #include "duality/tools/scene_converter.h"
 #include "duality/tools/scene_writer.h"
 #include "tests/check.h"

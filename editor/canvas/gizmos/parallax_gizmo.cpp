@@ -1,6 +1,6 @@
 #include "editor/canvas/gizmos/parallax_gizmo.h"
 
-#include "duality/nodes/2d/parallax2d.h"
+#include "duality/nodes/2d/drawn/parallax2d.h"
 
 #include <cstdio>
 

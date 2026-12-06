@@ -1,7 +1,7 @@
 #include "duality/nodes/gui/slider.h"
 
 #include "duality/audio/audio.h"
-#include "duality/nodes/2d/node2d.h"
+#include "duality/nodes/2d/drawn/node2d.h"
 
 #include <cstdint>
 

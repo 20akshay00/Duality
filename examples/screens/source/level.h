@@ -6,8 +6,8 @@
 
 #include "look.h"
 
-#include "duality/nodes/2d/label.h"
-#include "duality/nodes/2d/sprite2d.h"
+#include "duality/nodes/2d/drawn/label.h"
+#include "duality/nodes/2d/drawn/sprite2d.h"
 #include "duality/nodes/object/node_ref.h"
 
 #include <cstdint>

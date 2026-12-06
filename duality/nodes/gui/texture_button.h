@@ -14,7 +14,7 @@
 
 #pragma once
 
-#include "duality/nodes/2d/sprite_texture.h"
+#include "duality/nodes/2d/drawn/sprite_texture.h"
 #include "duality/nodes/gui/button.h"
 
 /// A button drawn from one texture whose frames are its states: normal, pressed, focused, disabled.

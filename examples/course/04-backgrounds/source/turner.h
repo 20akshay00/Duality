@@ -5,7 +5,7 @@
 #pragma once
 
 #include "duality/core/input/input.h"
-#include "duality/nodes/2d/node2d.h"
+#include "duality/nodes/2d/drawn/node2d.h"
 #include "duality/nodes/tree/tween.h"
 
 /// Turns about its own position, one turn every `turnFrames`; Up / Down: larger / smaller.

@@ -67,7 +67,7 @@ The reorganisation in progress: docs/reorg-plan.md (its Status says the next ste
   `texture_memory.h`: 3D texture formats and memory books) -> `render/` (`text/` -> `textures/` -> `2d/`,
   `3d/`), `audio/`,
   `save/` -> `nodes/` (`object/` Node, registry, signals; `tree/` SceneTree, renderer, tweens, transitions,
-  SceneStage, `renderer_3d`; `io/` scene files; node types in `2d/`, `3d/`, `audio/`, `gui/`) -> the game. Tests mirror the folders.
+  SceneStage, `renderer_3d`; `io/` scene files; node types in `2d/` (`drawn/` -> `physics/`, `compositor/`), `3d/`, `audio/`, `gui/`) -> the game. Tests mirror the folders.
   `duality/tools/` and `tools/` are PC-only (converters, `dlscene`), never in a ROM; so is
   `duality/pc_tools/` (the PC host's resource monitor and scene reloading, above tools/, hooked into
   `platform/pc`).

@@ -1153,7 +1153,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     a text field; Ctrl+Z / Ctrl+Shift+Z there undo the typing (the field's own undo), elsewhere
     the scene's.
 - **Step 3a, engine work for the editor (done 2026-11-26):**
-  - `Marker2D` (`nodes/2d/marker2d.h`): a named point; the map converter makes one for each
+  - `Marker2D` (`nodes/2d/drawn/marker2d.h`): a named point; the map converter makes one for each
     object without a class.
   - **Point lists:** `PropType::PointList` (a `PointList` view, `core/math/linalg/vector2.h`), up to 31
     points, stored inline (a count byte, 8 bytes a point: the scene format's size byte allows
@@ -1230,7 +1230,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     pass 1 checks names and signatures, the loader connects after resolving NodeRefs. The
     converter reports unknown signals/methods with suggestions and mismatched arguments as
     `signal fired(int) and method onTouched(Emitter&) must take the same arguments`.
-- **Built in 4c** (`nodes/2d/area2d.*`):
+- **Built in 4c** (`nodes/2d/physics/area2d.*`):
   - `CollisionObject2D` (enum `CollisionShape` Circle/Rect, `radius`, `halfSize`, `layer`,
     `mask`) and `Area2D` (`areaEntered` / `areaExited`, `Signal<Area2D &>`). Scale = the product
     of the node's and its Node2D ancestors' scales (absolute); rotation ignored.
@@ -1432,7 +1432,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - `Sprite2D.frame` (a property; out of range shows frame 0); the renderer picks the frame's
     tiles: block `first + frame * spriteBlocks(...)`.
   - `Node::engineProcess`, called by the tree just before `process()`.
-  - `AnimatedSprite2D` (`nodes/2d/animated_sprite2d.*`):
+  - `AnimatedSprite2D` (`nodes/2d/drawn/animated_sprite2d.*`):
     - properties `animation` (a name; "" is the texture's first animation, or all frames),
       `playing`, `loop` and `speed` (fx12), and the signal `finished`;
     - `play(name)`, `stop()`;
@@ -1447,7 +1447,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     shared by both layers; maps 64×32 at 4 KB and 8 KB. Extended background palettes in bank G
     (top, slots 2-3) and H (bottom); each image palette is written to both slots, so an image
     may be on either layer. Palette changes are copied in VBlank, like the sprites'.
-  - `Background2D` (`nodes/2d/background2d.*`): `texture`, `layer`, `screens`; position = top-left
+  - `Background2D` (`nodes/2d/drawn/background2d.*`): `texture`, `layer`, `screens`; position = top-left
     corner; rotation and scale ignored. One image per layer and screen (one fine scroll per
     layer); a second overlapping one hides the first (`RenderStats::hiddenBackgrounds`).
     A sprite texture on a `Background2D`, or a background texture on a `Sprite2D`, panics.
@@ -1964,7 +1964,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   Each query visits every object, with a bounding-box reject first. Queries see objects where
   the last pass left them, except bodies moved since by `moveAndCollide`, whose server shape is
   updated at once. `step()` counts passes.
-- **Bodies** (`nodes/2d/physics_body2d.*`):
+- **Bodies** (`nodes/2d/physics/physics_body2d.*`):
   - `PhysicsBody2D` has mask 1 by default, as in Godot, and
     `moveAndCollide(motion, testOnly) -> KinematicCollision2D` (collider, position, normal,
     travel, remainder).
@@ -1980,7 +1980,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   position is changed at once by a move, and its `globalTransform()` follows at propagate
   (decision D3). The current position is `parentTransform() * position`, with
   `Node2D::parentTransform()` added for this.
-- **`RayCast2D`** (`nodes/2d/ray_cast2d.*`): `targetPosition` in its own space, `mask`,
+- **`RayCast2D`** (`nodes/2d/physics/ray_cast2d.*`): `targetPosition` in its own space, `mask`,
   `enabled`, `collideWithBodies` / `collideWithAreas`, `hitFromInside` and `excludeParent`.
   Its answer is computed when first asked in a frame and kept for the rest of it;
   `forceRaycastUpdate()` recomputes it now.
@@ -2050,7 +2050,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     puts front priorities first (priority is monotonic in z), so the PC's software renderer
     draws each priority's sprites at that level and gets the same picture.
 - **Built 13b:**
-  - `Camera2D` (`nodes/2d/camera2d.*`) registers with the `SceneTree`.
+  - `Camera2D` (`nodes/2d/drawn/camera2d.*`) registers with the `SceneTree`.
     `SceneTree::updateCameras(layout)` runs after propagate, so the view follows this
     frame's positions. The order is drag margins, smoothing (a fraction per frame), offset,
     limits (64-bit, so ±100000 defaults work), then whole pixels.
@@ -2069,7 +2069,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - `render/2d/tile_set.*`, `render/2d/tile_map_data.*`: `TileSet` (a background texture of square tiles, 8/16/32 px; a tile
     is a block of its cells) and `TileMapData` (cells as `tile_cell`: tile + 1, flip x/y bits
     14/15), both found by name. A new property type `TileMap` names one in scenes.
-  - `TileMapLayer` (`nodes/2d/tile_map_layer.*`): an image layer like Background2D (the
+  - `TileMapLayer` (`nodes/2d/drawn/tile_map_layer.*`): an image layer like Background2D (the
     later in the tree wins the layer); its window is filled cell by cell, with flipped tiles
     reversing their cells' order and flipping each. Queries: `localToMap`, `mapToLocal`,
     `worldToMap`, `cellTile` / flips.
@@ -2139,7 +2139,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - Platformer: the walker is a `CharacterBody2D` (circle r 7, snap 4, run, variable jump),
     coins are `Area2D`s it collects; the level has 45-degree slopes (flipped going down) and
     one-way planks. Checked on DS and PC. 297 PC tests.
-- **Files split by class** (after 13d): `nodes/2d/area2d.*` -> `collision_object2d.*` (the base,
+- **Files split by class** (after 13d): `nodes/2d/physics/area2d.*` -> `collision_object2d.*` (the base,
   shapes) + `area2d.*`; `camera2d.*` -> `camera2d.*`, `canvas_layer.*`, `parallax2d.*`;
   `physics_body2d.*` -> `physics_body2d.*` (base, `KinematicCollision2D`), `static_body2d.*`,
   `character_body2d.*`; `render/tile_map.*` -> `tile_set.*` + `tile_map_data.*`;

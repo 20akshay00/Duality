@@ -5,7 +5,7 @@
 
 #include "look.h"
 
-#include "duality/nodes/2d/sprite2d.h"
+#include "duality/nodes/2d/drawn/sprite2d.h"
 
 /// A sprite that drifts at a steady velocity and wraps around the screen's edges.
 class Spark : public Sprite2D

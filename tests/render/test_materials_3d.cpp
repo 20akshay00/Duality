@@ -3,7 +3,7 @@
 // table, solid-colour textures, and the renderer's lights and registers through the PC's
 // geometry engine.
 
-#include "duality/nodes/2d/screen_environment.h"
+#include "duality/nodes/2d/compositor/screen_environment.h"
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/directional_light3d.h"
 #include "duality/nodes/3d/mesh_instance3d.h"

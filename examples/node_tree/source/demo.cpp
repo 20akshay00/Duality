@@ -28,7 +28,7 @@
 #include "duality/core/color.h"
 #include "duality/core/debug.h"
 #include "duality/core/input/input.h"
-#include "duality/nodes/2d/sprite2d.h"
+#include "duality/nodes/2d/drawn/sprite2d.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/render/textures/texture.h"

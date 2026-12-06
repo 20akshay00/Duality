@@ -1,6 +1,6 @@
 // Tests for the type registry (nodes/object/registry.h), as<T>, names and getNode.
 
-#include "duality/nodes/2d/sprite2d.h"
+#include "duality/nodes/2d/drawn/sprite2d.h"
 #include "duality/nodes/object/registry.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/textures/texture.h"

@@ -1,8 +1,8 @@
 // Tests for ScreenEnvironment: its properties become the screen's effects every frame, the
 // tint reaches every palette on the screen, and leaving the tree puts the screen back.
 
-#include "duality/nodes/2d/screen_environment.h"
-#include "duality/nodes/2d/sprite2d.h"
+#include "duality/nodes/2d/compositor/screen_environment.h"
+#include "duality/nodes/2d/drawn/sprite2d.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/2d/screen_effects.h"

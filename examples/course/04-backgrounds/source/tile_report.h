@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include "duality/nodes/2d/background2d.h"
-#include "duality/nodes/2d/label.h"
-#include "duality/nodes/2d/tile_map_layer.h"
+#include "duality/nodes/2d/drawn/background2d.h"
+#include "duality/nodes/2d/drawn/label.h"
+#include "duality/nodes/2d/drawn/tile_map_layer.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/render/2d/tile_map_data.h"
 #include "duality/render/2d/tile_set.h"

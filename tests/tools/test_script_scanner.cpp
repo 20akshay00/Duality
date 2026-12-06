@@ -9,7 +9,7 @@ namespace {
 const char *PLAYER = R"(
 // Player: the walker. "class Fake : public Node { DL_NODE(Fake, Node) };" in a comment
 #pragma once
-#include "duality/nodes/2d/character_body2d.h"
+#include "duality/nodes/2d/physics/character_body2d.h"
 
 /* class Hidden : public Node { DL_NODE(Hidden, Node) }; */
 const char *TEXT = "class Quoted : public Node { DL_NODE(Quoted, Node) };";

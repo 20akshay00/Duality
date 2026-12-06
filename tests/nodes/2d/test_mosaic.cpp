@@ -1,8 +1,8 @@
 // Tests for Node2D::mosaic: inherited as the largest, one size per screen for sprites and
 // one for layers, only what asked for it pixelated, and a transition's mosaic over all.
 
-#include "duality/nodes/2d/background2d.h"
-#include "duality/nodes/2d/sprite2d.h"
+#include "duality/nodes/2d/drawn/background2d.h"
+#include "duality/nodes/2d/drawn/sprite2d.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/textures/texture.h"

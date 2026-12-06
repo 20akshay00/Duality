@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "duality/nodes/2d/label.h"
+#include "duality/nodes/2d/drawn/label.h"
 
 /// Shows how many frames have passed since the scene started.
 class FrameCounter : public Label

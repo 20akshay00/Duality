@@ -2,10 +2,10 @@
 // worked out by hand, slopes as floors or walls, rays, overlaps, and its rules.
 
 #include "duality/core/math/geometry/point_cast.h"
-#include "duality/nodes/2d/area2d.h"
-#include "duality/nodes/2d/character_body2d.h"
-#include "duality/nodes/2d/physics_body2d.h"
-#include "duality/nodes/2d/static_body2d.h"
+#include "duality/nodes/2d/physics/area2d.h"
+#include "duality/nodes/2d/physics/character_body2d.h"
+#include "duality/nodes/2d/physics/physics_body2d.h"
+#include "duality/nodes/2d/physics/static_body2d.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "tests/check.h"
 

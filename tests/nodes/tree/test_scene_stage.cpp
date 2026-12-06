@@ -4,7 +4,7 @@
 // the trees share one block of scene memory.
 
 #include "duality/core/input/input.h"
-#include "duality/nodes/2d/camera2d.h"
+#include "duality/nodes/2d/drawn/camera2d.h"
 #include "duality/nodes/gui/button.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_stage.h"

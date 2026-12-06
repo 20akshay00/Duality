@@ -1,6 +1,6 @@
 // TileMapData: a grid of cells, each showing a tile of a TileSet (tile_set.h),
 // perhaps flipped. Read-only (in ROM); made by the map converter from Tiled maps
-// (13c), or in code (tests). What a TileMapLayer (nodes/2d/tile_map_layer.h)
+// (13c), or in code (tests). What a TileMapLayer (nodes/2d/drawn/tile_map_layer.h)
 // draws. Found by name, like textures: scene files name a map's layers
 // ("level1/Ground"), the loader looks them up. docs/tilemaps.html, section 4.
 

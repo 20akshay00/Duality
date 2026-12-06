@@ -5,8 +5,8 @@
 #include "colours.h"
 #include "walker.h"
 
-#include "duality/nodes/2d/area2d.h"
-#include "duality/nodes/2d/sprite2d.h"
+#include "duality/nodes/2d/drawn/sprite2d.h"
+#include "duality/nodes/2d/physics/area2d.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/render/textures/texture.h"
 

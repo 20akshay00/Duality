@@ -27,7 +27,7 @@
 #pragma once
 
 #include "duality/core/color.h"
-#include "duality/nodes/2d/background2d.h" // ImageLayer's names
+#include "duality/nodes/2d/drawn/background2d.h" // ImageLayer's names
 #include "duality/nodes/gui/control.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/object/signal.h"

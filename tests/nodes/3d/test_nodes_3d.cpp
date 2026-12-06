@@ -3,7 +3,7 @@
 // (which polygons it keeps shows the meshes' winding and the camera-relative matrices).
 
 #include "duality/core/math/linalg/projection.h"
-#include "duality/nodes/2d/node2d.h"
+#include "duality/nodes/2d/drawn/node2d.h"
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/directional_light3d.h"
 #include "duality/nodes/3d/mesh_instance3d.h"

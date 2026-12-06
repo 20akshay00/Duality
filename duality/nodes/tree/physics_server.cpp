@@ -2,8 +2,8 @@
 
 #include "duality/core/assert.h"
 #include "duality/core/math/geometry/point_cast.h"
-#include "duality/nodes/2d/area2d.h"
-#include "duality/nodes/2d/physics_body2d.h"
+#include "duality/nodes/2d/physics/area2d.h"
+#include "duality/nodes/2d/physics/physics_body2d.h"
 
 #include <algorithm>
 #include <cstdint>

@@ -250,7 +250,7 @@ frames of an animated texture sit in one run). A 4bpp texture takes half the cel
   </div>
 </div>
 <p class="small">The real code: <code>Sprite2D::onEnterTree</code> &rarr; <code>Texture::acquire(screen)</code> for each screen in
-<code>screens()</code> (<code>duality/nodes/2d/sprite2d.cpp</code>, <code>duality/render/textures/texture.cpp</code>). Only the first user on a
+<code>screens()</code> (<code>duality/nodes/2d/drawn/sprite2d.cpp</code>, <code>duality/render/textures/texture.cpp</code>). Only the first user on a
 screen generates and uploads; only the last one frees. If a bank is full the engine stops with a clear
 "sprite VRAM full" panic instead of corrupting memory.</p>
 

@@ -6,7 +6,7 @@
 #pragma once
 
 #include "duality/core/input/input.h"
-#include "duality/nodes/2d/node2d.h"
+#include "duality/nodes/2d/drawn/node2d.h"
 
 /// Moves sideways while Left or Right is held, within the map.
 class Scroller : public Node2D

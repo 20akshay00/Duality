@@ -117,7 +117,7 @@ std::string scriptBaseInclude(const CatalogType &base, const std::string &folder
     }
     if (!base.game)
     {
-        // The engine's: from its folder named duality ("duality/nodes/2d/sprite2d.h").
+        // The engine's: from its folder named duality ("duality/nodes/2d/drawn/sprite2d.h").
         file = "/" + file; // a path that starts at that folder: "duality/nodes/..."
         const size_t at = file.rfind("/duality/");
         if (at == std::string::npos)
