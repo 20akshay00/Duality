@@ -42,4 +42,5 @@ with "continue the reorg" and do the first step not marked done.
 3. `git mv`, rewrite paths over `git grep -l`, re-sort include blocks, fix the includes that relied on
    another header pulling them in.
 4. Update `ORDERS` / `ALLOWED` in `tools/check_layers.py`, the CLAUDE.md map, and docs paths.
-5. Tests, one DS and one PC build, the editor build. Write the folder's CLAUDE.md. Commit; mark it here.
+5. Tests, one DS and one PC build, the editor build. The owner's launcher (`../launcher`, its own repo)
+   includes engine headers: rewrite its paths too and build it (it is private: never copy from it into duality). Write the folder's CLAUDE.md. Commit; mark it here.
