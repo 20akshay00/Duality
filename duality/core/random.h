@@ -60,7 +60,8 @@ public:
     constexpr int range(int lo, int hi)
     {
         DL_ASSERT(hi > lo, "Random::range(%d, %d): empty range", lo, hi);
-        return lo + int(below(uint32_t(int64_t(hi) - lo)));
+        // Added as unsigned: lo + an offset past INT_MAX would overflow as int, though the sum fits.
+        return int(uint32_t(lo) + below(uint32_t(int64_t(hi) - lo)));
     }
 
     // Uniform in [lo, hi), at fx12 resolution (1/4096).
