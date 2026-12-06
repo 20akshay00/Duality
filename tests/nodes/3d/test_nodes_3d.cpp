@@ -13,7 +13,7 @@
 #include "duality/platform/display_state.h"
 #include "duality/platform/geometry_list.h"
 #include "duality/platform/pc/ds_display/geometry_engine.h"
-#include "duality/render/mesh.h"
+#include "duality/render/3d/mesh.h"
 #include "duality/tools/scene_writer.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"

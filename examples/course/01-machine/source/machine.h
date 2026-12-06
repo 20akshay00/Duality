@@ -16,7 +16,7 @@
 #include "duality/nodes/tree/renderer.h"
 #include "duality/platform/os.h"
 #include "duality/platform/platform.h" // ticksToMicros
-#include "duality/render/texture.h"
+#include "duality/render/textures/texture.h"
 
 #include <cstdint>
 

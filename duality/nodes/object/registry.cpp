@@ -1,7 +1,7 @@
 #include "duality/nodes/object/registry.h"
 
 #include "duality/core/assert.h"
-#include "duality/render/texture.h"
+#include "duality/render/textures/texture.h"
 
 #include <cstring>
 

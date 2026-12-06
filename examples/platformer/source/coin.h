@@ -8,7 +8,7 @@
 #include "duality/nodes/2d/area2d.h"
 #include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/object/node_ref.h"
-#include "duality/render/texture.h"
+#include "duality/render/textures/texture.h"
 
 inline void drawCoin(Canvas &c) // a 10x12 coin in 16x16, with a rim and a shine
 {

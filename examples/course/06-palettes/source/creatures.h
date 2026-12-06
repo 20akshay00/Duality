@@ -17,7 +17,7 @@
 #include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/tween.h"
-#include "duality/render/texture.h"
+#include "duality/render/textures/texture.h"
 
 // How many extra creatures are shown, for the report on the other screen.
 inline int extraCreatures = 0;

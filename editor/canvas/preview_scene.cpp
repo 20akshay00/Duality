@@ -1,12 +1,12 @@
 #include "editor/canvas/preview_scene.h"
 
-#include "editor/canvas/preview_platform.h"
-#include "editor/project/project_assets.h"
 #include "duality/nodes/3d/node3d.h"
 #include "duality/nodes/tree/scene_stage.h" // DL_GEOMETRY_WORDS, DL_GEOMETRY_CALLS
 #include "duality/platform/platform.h"
-#include "duality/render/screen_effects.h"
+#include "duality/render/2d/screen_effects.h"
 #include "duality/tools/scene_converter.h"
+#include "editor/canvas/preview_platform.h"
+#include "editor/project/project_assets.h"
 
 PreviewScene::PreviewScene()
     : tree_(std::make_unique<SceneTree>()), geometryWords_(DL_GEOMETRY_WORDS), geometryCalls_(DL_GEOMETRY_CALLS),

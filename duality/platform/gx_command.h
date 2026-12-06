@@ -234,7 +234,7 @@ constexpr uint32_t gxPolygonAttributes(const GxPolygonAttributes &a)
            uint32_t(a.id & 63) << 24;
 }
 
-// TEXIMAGE_PARAM. `format` is a TexelFormat's value (render/texel_format.h: 1..7; 0 no texture),
+// TEXIMAGE_PARAM. `format` is a TexelFormat's value (platform/texel_format.h: 1..7; 0 no texture),
 // sides 8..1024 (powers of two), the offset in bytes into texture memory (a multiple of 8).
 enum class GxTexCoordSource : uint8_t
 {

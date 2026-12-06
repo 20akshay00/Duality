@@ -3,8 +3,8 @@
 #include "duality/core/assert.h"
 #include "duality/core/input/input.h"
 #include "duality/nodes/tree/renderer_3d.h"
-#include "duality/render/screen_effects.h"
-#include "duality/render/screen_plan_change.h"
+#include "duality/render/2d/screen_effects.h"
+#include "duality/render/textures/screen_plan_change.h"
 
 namespace {
 

@@ -9,9 +9,9 @@
 #include "duality/nodes/2d/label.h"
 #include "duality/nodes/2d/tile_map_layer.h"
 #include "duality/nodes/object/node_ref.h"
-#include "duality/render/texture.h"
-#include "duality/render/tile_map_data.h"
-#include "duality/render/tile_set.h"
+#include "duality/render/2d/tile_map_data.h"
+#include "duality/render/2d/tile_set.h"
+#include "duality/render/textures/texture.h"
 
 /// Shows how many tiles two image layers' nodes use, and how full the screen's tile pool is.
 class TileReport : public Node

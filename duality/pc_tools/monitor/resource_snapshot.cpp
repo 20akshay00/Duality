@@ -12,9 +12,9 @@
 #include "duality/nodes/tree/tween.h"
 #include "duality/pc_tools/pc_tools.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"
-#include "duality/render/label_text.h"
-#include "duality/render/sprite_palettes.h"
-#include "duality/render/texture.h"
+#include "duality/render/text/label_text.h"
+#include "duality/render/textures/sprite_palettes.h"
+#include "duality/render/textures/texture.h"
 
 #include <algorithm>
 #include <cstdio>

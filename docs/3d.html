@@ -392,7 +392,7 @@ sorted, entry 0 first (with transparent texels entry 0 is the transparent one). 
 (a palette colour, a blend of the first two, or transparent). The hardware finds the index from the texels' own address:
 texels at slot&nbsp;0&nbsp;+&nbsp;n have their indices at slot&nbsp;1&nbsp;+&nbsp;n/2; texels at slot&nbsp;2&nbsp;+&nbsp;n at slot&nbsp;1&nbsp;+&nbsp;64&nbsp;KB&nbsp;+&nbsp;n/2. So the
 format works only with slot 1 and slot 0 or 2 mapped (recipes <code>3DBigTextures</code>, <code>3DAllVram</code>), and the
-allocator (<code>render/texture_memory.h</code>) places both halves at once. Other textures go to slot 3, then 2, then 0
+allocator (<code>platform/texture_memory.h</code>) places both halves at once. Other textures go to slot 3, then 2, then 0
 before slot 1, to leave room for indices.</p>
 <div class="calc" id="texCalc">
 <label>Format <select id="tFormat"></select></label>
@@ -407,7 +407,7 @@ before slot 1, to leave room for indices.</p>
 </div>
 <p class="small">The slots are drawn in address order. Grey slots are not mapped by the recipe. "Textures already placed" adds
 that many 16 KB Palette256 textures first, placed by the same rule, so you can watch the search move.</p>
-<p><b>Upload (3D-4)</b>: <code>textures_3d::upload(data)</code> (<code>render/textures_3d.h</code>) asks the one
+<p><b>Upload (3D-4)</b>: <code>textures_3d::upload(data)</code> (<code>render/textures/textures_3d.h</code>) asks the one
 <code>TextureMemory</code> for room, copies texels and palette into the banks (each lent to the CPU for the copy, so
 upload while loading), and returns the two parameters the commands take: <code>TEXIMAGE_PARAM</code> (where, size,
 format, repeat) and <code>PLTT_BASE</code>. A recipe change empties the books; an upload made before it says
@@ -674,7 +674,7 @@ one (or the reverse) passes the other kind's transform through, as a plain <code
 hiding either kind hides everything below it.</p>
 
 <h3>Meshes</h3>
-<p>A <code>Mesh</code> (<code>render/mesh.h</code>) is a display list: the geometry commands of the model (<code>Begin</code>,
+<p>A <code>Mesh</code> (<code>render/3d/mesh.h</code>) is a display list: the geometry commands of the model (<code>Begin</code>,
 normals, vertices, <code>End</code>), packed beforehand and kept in the ROM. Drawing it is a matrix load, a scale, and a
 <b>call</b>: the frame's list notes where the mesh's words are, and they are sent from there (<code>GeometryList::callPacked</code>;
 section 5c, "Call lists"). The sphere and the cylinder's side are quad strips, so neighbouring quads share their edge's
@@ -775,13 +775,13 @@ palette copies for tints and bitmap sprites for alpha.</p>
 into rows (<code>untile</code>) keeping the same palette indices: 4-bit tiles become a Palette16 texture (two texels a byte,
 the left one in the low nibble, as in 2D), 8-bit tiles a Palette256 one. They are uploaded into 3D texture memory
 (<code>textures_3d::uploadSpriteTiles</code>) when the sprite texture is acquired on the main engine and the recipe gives
-3D texture memory (R1, "3D"; <code>render/texture.h</code>, <code>acquireQuad</code>). These procedural textures share one
+3D texture memory (R1, "3D"; <code>render/textures/texture.h</code>, <code>acquireQuad</code>). These procedural textures share one
 3D copy of the shared sprite palette (<code>sharedPaletteParameter</code>), kept in step by <code>render::setPalette</code>.
 Palette cycles do not make a sprite a quad (a limitation). Images imported with a stored 3D form (<code>"use": "both"</code>
 or <code>"3d"</code>, e.g. larger than 64 px) use that form, and are always quads.</p>
 
 <h3>The view</h3>
-<p>Quads use their own orthographic projection (<code>render/sprite_quads.h</code>, <code>SpriteQuads</code>): no
+<p>Quads use their own orthographic projection (<code>render/3d/sprite_quads.h</code>, <code>SpriteQuads</code>): no
 perspective, 1 unit = 128 pixels. Vertices are 4.12 fixed point within &minus;8..8, so a corner can lie up to 1024 px either
 side of the screen, at 1/32 px steps. With x and y in units from the screen's top-left (y downward):</p>
 <pre>clip x = x &minus; 1
@@ -948,7 +948,7 @@ plane show the whole image, the sphere and cylinder wrap it once round, the cyli
 <p>The hardware fogs a pixel by its depth's top 15 bits: boundary n is FOG_OFFSET + FOG_STEP (n + 1) with FOG_STEP = 0x400
 &gt;&gt; shift; below the first boundary density[0], past the last density[31], in between blended; 127 counts as full
 (GBATEK). With the Z-buffer, depth is z / w, which is far from linear: most of its range lies close to the camera. So
-<code>render/fog_table.h</code> picks the finest step whose 32 boundaries span <code>begin</code> to <code>end</code>, turns
+<code>render/3d/fog_table.h</code> picks the finest step whose 32 boundaries span <code>begin</code> to <code>end</code>, turns
 each boundary's depth back into metres, and fills its density by how far that distance lies between begin and end. Fog then
 grows evenly in metres with either depth mode. All integer maths; worked out per frame (cheap) from the camera's zNear / zFar.</p>
 <div class="calc">
@@ -1457,7 +1457,7 @@ file selected in the FileSystem panel has its animations in a list under its tur
 skinned mesh drawn, one pose and one 4x3 matrix per bone (two poses while crossfading). The list: per bone, a restore, a
 4x3 multiply and a store (15 words). Vertices: the same as a still model's, plus one restore and one normal per bone group
 (the DS lights at the NORMAL command, so the normal is sent again after a restore).</p>
-<p class="small">Code: <code>duality/render/bone_pose.h</code> (<code>BonePose</code>, <code>blendPoses</code>),
+<p class="small">Code: <code>duality/render/3d/bone_pose.h</code> (<code>BonePose</code>, <code>blendPoses</code>),
 <code>skeleton_data.h</code>, <code>animation_data.h</code>, <code>skeletal_animation.cpp</code>;
 <code>duality/nodes/3d/skeleton3d.*</code> (<code>showAnimation</code>, <code>showBlend</code>, <code>boneTransform</code>),
 <code>animation_player.*</code>, <code>bone_attachment3d.*</code>; <code>nodes/tree/renderer_3d.cpp</code>
@@ -1519,7 +1519,7 @@ captured ones (the capture drops each channel's lowest bit), and the bottom's li
 <div class="tbl-wrap"><table>
 <tr><th>Level</th><th>What</th><th>Pieces</th></tr>
 <tr><td>Nodes</td><td><code>Node3D</code>, <code>Camera3D</code>, <code>MeshInstance3D</code>, lights, materials; 3D look on <code>ScreenEnvironment</code>; 2D drawn through 3D (automatic, <code>drawAs</code> to override)</td><td>3D-7, 8, 9</td></tr>
-<tr><td>Plan</td><td>The screen plan: BG0's role <code>3D</code> and the recipe (<code>platform/vram_recipe.h</code>, applied by <code>render/screen_plan_change.h</code>); the bank assignment derived from it; a game may set its own</td><td>3D-1 (done)</td></tr>
+<tr><td>Plan</td><td>The screen plan: BG0's role <code>3D</code> and the recipe (<code>platform/vram_recipe.h</code>, applied by <code>render/textures/screen_plan_change.h</code>); the bank assignment derived from it; a game may set its own</td><td>3D-1 (done)</td></tr>
 <tr><td>Resources</td><td>Meshes (packed display lists from glTF), 3D textures and palettes in the banks the recipe gave</td><td>3D-3, 11</td></tr>
 <tr><td>Raw</td><td><code>GeometryList</code> (<code>platform/geometry_list.h</code>: packed commands in the stage's own buffer, <code>tree()-&gt;geometry()</code>) over the <code>Gx</code> level (<code>platform/gx_command.h</code>: codes, parameter counts, encodings); <code>DisplayState::threeD</code>: the list and the 3D registers; <code>textures_3d::upload</code></td><td>3D-4 (done)</td></tr>
 <tr><td>Platform</td><td>DS: DMA channel 3 into the geometry FIFO, the registers in VBlank, texture memory written with its banks lent. PC: texture memory kept for 3D-6; the same list into our own geometry and rendering engine</td><td>3D-4 (DS done), 5, 6, 10</td></tr>
@@ -1557,7 +1557,7 @@ capture trick (3D-16).</li>
 <script>
 // ---- a frame's budget (5f) ----
 (function frameBudget() {
-  // Each built-in mesh (render/primitive_meshes.cpp) and what a MeshInstance3D adds around it:
+  // Each built-in mesh (render/3d/primitive_meshes.cpp) and what a MeshInstance3D adds around it:
   // MTX_LOAD_4x3 and MTX_SCALE with their command word, about 17 words.
   const MESHES = [
     // Words as of 3D-9 (texture coordinates added).
@@ -1705,7 +1705,7 @@ capture trick (3D-16).</li>
   draw();
 })();
 
-// ---- fog (5h): render/fog_table.cpp's sums, in floating point for the page ----
+// ---- fog (5h): render/3d/fog_table.cpp's sums, in floating point for the page ----
 (function fogTable() {
   const $ = id => document.getElementById(id);
   const clampDepth = d => Math.max(0, Math.min(0x7FFF, Math.round(d)));
@@ -1935,7 +1935,7 @@ const R = [
     notes: 'R7\'s line copy without the swap (3D-15; proved by probes/dual3d). The bottom shows each picture one frame after the top would.' },
 ];
 let cur = 'R1';
-// Section 5b: where a texture goes in the texture slots, by the rule of render/texture_memory.cpp.
+// Section 5b: where a texture goes in the texture slots, by the rule of platform/texture_memory.cpp.
 (function textureDemo() {
   const $ = id => document.getElementById(id);
   const KB = 1024, SLOT = 128 * KB;

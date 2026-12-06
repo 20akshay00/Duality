@@ -8,9 +8,9 @@
 #include "duality/nodes/3d/skeleton3d.h"
 #include "duality/platform/display_state.h"
 #include "duality/platform/geometry_list.h"
-#include "duality/render/fog_table.h"
-#include "duality/render/texture.h"
-#include "duality/render/textures_3d.h"
+#include "duality/render/3d/fog_table.h"
+#include "duality/render/textures/texture.h"
+#include "duality/render/textures/textures_3d.h"
 
 namespace renderer_3d {
 

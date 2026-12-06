@@ -35,7 +35,7 @@
 
 #include "duality/core/math/linalg/vector2.h"
 #include "duality/platform/display_state.h"
-#include "duality/render/window_mask.h"
+#include "duality/render/2d/window_mask.h"
 
 #include <cstdint>
 

@@ -55,7 +55,7 @@ select, input, button { font: inherit; font-size: 13px; padding: 3px 6px; border
 <h1>The screen plan</h1>
 <p class="lead">What each of a screen's four background layers is for, chosen by the game instead of fixed by the engine,
 and the video memory layout that follows from it. Built 2026-11-28 (<code>platform/screen_plan.h</code>,
-<code>render/screen_plan_change.h</code>).</p>
+<code>render/textures/screen_plan_change.h</code>).</p>
 <nav class="toc"><a href="#why">1. Why</a><a href="#roles">2. Roles</a><a href="#where">3. Where it's set</a>
 <a href="#try">4. Try it</a><a href="#change">5. Changing it mid-scene</a><a href="#own">6. Who owns what</a><a href="#limits">7. Limits</a></nav>
 
@@ -117,7 +117,7 @@ brings that scene's own plan.</p>
 <tr><th>Piece</th><th>Layer</th><th>File</th></tr>
 <tr><td>ScreenPlan, LayerRole, layoutVram</td><td>platform (data)</td><td><code>platform/screen_plan.h</code></td></tr>
 <tr><td>Applying a plan to the hardware</td><td>platform/nds, platform/pc</td><td><code>platform::setScreenPlan</code>; <code>DisplayEmulator::setPlan</code></td></tr>
-<tr><td>A screen's current plan, re-uploading</td><td>render</td><td><code>render/screen_plan_change.h</code></td></tr>
+<tr><td>A screen's current plan, re-uploading</td><td>render</td><td><code>render/textures/screen_plan_change.h</code></td></tr>
 <tr><td>Applying a scene's plan, mid-scene changes</td><td>nodes/tree</td><td><code>SceneTree::loadScene</code>, <code>setScreenPlan</code></td></tr>
 <tr><td>Layer names to BG2 / BG3</td><td>nodes/tree</td><td><code>Renderer::imageLayerOf</code></td></tr>
 <tr><td>The plan as JSON</td><td>tools (PC)</td><td><code>tools/screen_plan_file.h</code>; project.json, scene files</td></tr>

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "duality/render/texture.h"
+#include "duality/render/textures/texture.h"
 
 #include <cstdint>
 #include <string>

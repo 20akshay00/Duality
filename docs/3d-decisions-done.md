@@ -108,7 +108,7 @@ Made in 3D-4 (2026-11-30, owner):
 - **3D behind all 2D** (BG0 priority 3) until 3D-8.
 - (Made in the piece, for the owner to confirm:) the list is ended by the stage's render() with SWAP_BUFFERS (auto
   sort, Z-buffer; no API to change them yet: 3D-9's environment); the clear colour is transparent black; an unclosed
-  primitive panics rather than reach the hardware; the textures' owner is `render/textures_3d.h` (books re-set by the
+  primitive panics rather than reach the hardware; the textures' owner is `render/textures/textures_3d.h` (books re-set by the
   recipe generation); the cube's faces are counter-clockwise from outside (confirmed: the cube draws right).
 
 Made in 3D-5 (2026-11-30; the owner accepted small differences from the DS: they are noted, not chased):

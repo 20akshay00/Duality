@@ -192,7 +192,7 @@ class CanvasTextureOf : private CanvasStorage<W, H>, public CanvasTexture   // s
 public:
     explicit CanvasTextureOf(const char *name) : CanvasTexture(name, W, H, this->storage) {}
 };`,
-    where: ["duality/render/canvas_texture.h", "duality/render/image_texture.h"] },
+    where: ["duality/render/textures/canvas_texture.h", "duality/render/textures/image_texture.h"] },
   // --- Compile time ---------------------------------------------------------
   { name: "constexpr", since: "C++11", cat: "Compile time",
     summary: "The function or variable MAY be evaluated by the compiler when all inputs are known at build time; otherwise it runs normally at run time. It allows compile-time evaluation, it doesn't require it.",
@@ -338,7 +338,7 @@ Transform2D::make({10, 20}, 0, 1, {1, 1});`,
     code: `void changeScene(const char *name, const Transition &transition = {}); // scene_tree.h
 tree.changeScene("catcher");                       // transition = Transition{}: a cut
 tree.changeScene("catcher", Transition::fade(20));`,
-    where: ["duality/nodes/tree/scene_tree.h", "duality/render/screen_effects.h"] },
+    where: ["duality/nodes/tree/scene_tree.h", "duality/render/2d/screen_effects.h"] },
   { name: "Friend operators defined in the class", since: "C++98", cat: "Classes",
     summary: "An idiom, not a new feature: writing binary operators as `friend` functions inside the class makes them symmetric (both `x * 2` and `2 * x` work) and keeps them next to the type.",
     code: `friend constexpr Fixed operator*(Fixed a, int k) { return a *= k; }
@@ -367,7 +367,7 @@ label_text::update(label.textBox(), label.strip, layout, out); // allowed: strip
     return Texture(name, w, h, g);   // built directly in the caller's variable
 }
 Texture arrow = Texture::procedural("arrow", 32, 32, drawArrow);   // Texture is non-copyable`,
-    where: ["duality/render/texture.h", "examples/node_tree/source/demo.cpp", "duality/tools/runtime_texture.cpp (new Texture(Texture::fromData(...)): the prvalue initialises the heap object directly)"] },
+    where: ["duality/render/textures/texture.h", "examples/node_tree/source/demo.cpp", "duality/tools/runtime_texture.cpp (new Texture(Texture::fromData(...)): the prvalue initialises the heap object directly)"] },
   { name: "Virtual calls in constructors and destructors", since: "C++98", cat: "Classes",
     summary: "A gotcha: while a base class's constructor or destructor runs, the object counts as the base type, so virtual calls go to the base version, not the subclass's override (that part doesn't exist yet, or is already destroyed). So ~Node can't run Sprite2D::onExitTree(); Sprite2D releases its texture in its own destructor instead.",
     code: `~Sprite2D() override { releaseTexture(); }   // runs before ~Node unlinks the node`,
@@ -737,7 +737,7 @@ r[i * 4 + j] = int32_t(int64_t(sum >> 12));        // wrapped to 32 bits like th
     code: `struct TileSetTables { const TileAnimation *animations = nullptr; int animationCount = 0; /* ... */
                        const TileCollisionShape *shapes = nullptr; const uint16_t *firstShape = nullptr; };
 TileSet set("tiles", image, 16, 4, 12, TileSetTables{.shapes = SHAPES, .firstShape = FIRST_SHAPE});`,
-    where: ["duality/render/tile_set.h", "duality/tools/map_converter.cpp", "tests/nodes/2d/test_tile_collision.cpp"] },
+    where: ["duality/render/2d/tile_set.h", "duality/tools/map_converter.cpp", "tests/nodes/2d/test_tile_collision.cpp"] },
   { name: "std::make_move_iterator", since: "C++11", cat: "Memory",
     summary: "Wraps an iterator so that reading through it moves the element instead of copying it. Passed to insert(), it moves a whole range from one vector into another: the strings and child vectors inside each element change owner, nothing is copied. The source elements are left empty, so only use it on a vector that is about to go away.",
     julia: "Like append!(a, b) when b is never used again, except C++ makes the 'never used again' explicit.",
@@ -851,7 +851,7 @@ static constexpr auto signals = pick<SignalInfo, signalCount>(members);  // std:
 constexpr PackedCommandWriter<Capacity> writeBox() { /* begin, normals, vertices, end */ }
 
 constexpr auto BOX = writeBox<writeBox<4096>().count>();  // exact size`,
-    where: ["duality/render/primitive_meshes.cpp", "duality/platform/packed_command_writer.h"] },
+    where: ["duality/render/3d/primitive_meshes.cpp", "duality/platform/packed_command_writer.h"] },
   { name: "RAII: a scope that undoes itself", since: "C++98", cat: "Memory",
     summary: "An object whose constructor does something and whose destructor undoes it, made as a local variable: whatever way the block is left (the end, a return, an exception), the undo runs. lock_guard is one for a mutex. The editor uses one for ImGui's style: MenuSpacing pushes a menu's roomier spacing in its constructor and pops it in its destructor, so a menu's spacing can't leak into the rows drawn after it. Copying such an object would undo twice, so its copy constructor is deleted.",
     julia: "Like a do-block that cleans up: open(f) do io ... end closes io however the block ends.",

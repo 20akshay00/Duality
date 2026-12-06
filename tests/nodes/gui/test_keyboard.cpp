@@ -1,5 +1,5 @@
 // The on-screen keyboard (step 10a, docs/keyboard.html): the default layout, the
-// tile plan and the generated tiles (render/keyboard_art), and the Keyboard node:
+// tile plan and the generated tiles (render/text/keyboard_art), and the Keyboard node:
 // taps, the d-pad, pages, typing, the highlight, its Label and signals.
 
 #include "duality/core/input/input.h"
@@ -9,8 +9,8 @@
 #include "duality/nodes/tree/scene_stage.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/display_state.h"
-#include "duality/render/font.h"
-#include "duality/render/keyboard_art.h"
+#include "duality/render/text/font.h"
+#include "duality/render/text/keyboard_art.h"
 #include "duality/tools/font_converter.h"
 #include "duality/tools/scene_writer.h"
 #include "tests/check.h"

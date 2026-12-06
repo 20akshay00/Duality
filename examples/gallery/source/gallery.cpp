@@ -16,14 +16,14 @@
 
 #include "duality/core/color.h"
 #include "duality/core/input/input.h"
-#include "duality/nodes/tree/renderer.h"
-#include "duality/render/sprite_palettes.h"
-#include "duality/render/texture.h"
 #include "duality/nodes/2d/animated_sprite2d.h"
 #include "duality/nodes/2d/background2d.h"
 #include "duality/nodes/2d/label.h"
-#include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/2d/sprite2d.h"
+#include "duality/nodes/object/node_ref.h"
+#include "duality/nodes/tree/renderer.h"
+#include "duality/render/textures/sprite_palettes.h"
+#include "duality/render/textures/texture.h"
 
 #include <algorithm>
 

@@ -9,7 +9,7 @@
 
 #include "duality/core/debug.h"
 #include "duality/nodes/object/node.h"
-#include "duality/render/screen_plan_change.h"
+#include "duality/render/textures/screen_plan_change.h"
 
 #include <cstdint>
 

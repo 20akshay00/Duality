@@ -1,7 +1,7 @@
 #include "duality/nodes/2d/label.h"
 
-#include "duality/render/font.h"
-#include "duality/render/label_text.h"
+#include "duality/render/text/font.h"
+#include "duality/render/text/label_text.h"
 
 #include <cstdarg>
 #include <cstdio>

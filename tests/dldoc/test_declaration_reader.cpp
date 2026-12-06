@@ -14,7 +14,7 @@ namespace {
 
 const char *HEADER = R"(#include "duality/nodes/2d/node2d.h"
 #include "duality/nodes/object/signal.h"
-#include "duality/render/texture.h"
+#include "duality/render/textures/texture.h"
 
 // A pedagogical comment: ignored.
 /// A thing that waits. It waits for a number of frames.

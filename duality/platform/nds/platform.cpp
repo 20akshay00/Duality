@@ -1,8 +1,8 @@
 // DS implementation of the platform interface.
 
-#include "duality/platform/platform.h"
 #include "duality/platform/geometry_list.h"
 #include "duality/platform/gx_command.h"
+#include "duality/platform/platform.h"
 #include "duality/platform/screen_plan.h"
 #include "duality/platform/vram_recipe.h"
 
@@ -668,7 +668,7 @@ void writeThreeDMemory(BankUse use, int32_t offset, const uint8_t *data, int32_t
 
 // A screen's layers as `plan` says (platform/screen_plan.h): each BG set up for its role at
 // the bases layoutVram gives, the others hidden; the tile pool emptied (its users upload
-// again: Texture::relayout and the others, render/screen_plan_change.h). VRAM isn't cleared
+// again: Texture::relayout and the others, render/textures/screen_plan_change.h). VRAM isn't cleared
 // at power-on or by another plan: each map starts empty and each tile 0 blank.
 void setScreenPlan(Engine screen, const ScreenPlan &plan)
 {

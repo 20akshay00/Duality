@@ -1,16 +1,16 @@
 #include "editor/panels/asset_inspector.h"
 
+#include "duality/pc_tools/monitor/monitor_style.h"
+#include "duality/render/2d/tile_map_data.h"
+#include "duality/render/text/font.h"
+#include "duality/tools/chip_sound_file.h"
+#include "duality/tools/sound_import_settings.h"
 #include "editor/app/asset_audio.h"
 #include "editor/app/editor_icons.h"
 #include "editor/app/pixel_sampling.h"
 #include "editor/canvas/canvas_textures.h"
 #include "editor/canvas/model_preview.h"
 #include "editor/project/project_assets.h"
-#include "duality/pc_tools/monitor/monitor_style.h"
-#include "duality/render/font.h"
-#include "duality/render/tile_map_data.h"
-#include "duality/tools/chip_sound_file.h"
-#include "duality/tools/sound_import_settings.h"
 
 #include <algorithm>
 #include <cmath>

@@ -89,13 +89,13 @@ enum class PropType : uint8_t
     Color,    // a Color (rgb15), written "#rrggbb" in scene files
     Font,     // a const Font*, written by font name in scene files
     Sound,    // a const SoundEntry* (duality/audio/audio.h), written by sound name in scene files
-    TileMap,  // a const TileMapData* (render/tile_map_data.h), written by name ("level1/Ground")
+    TileMap,  // a const TileMapData* (render/2d/tile_map_data.h), written by name ("level1/Ground")
     PointList, // up to MAX_PROPERTY_POINTS points, through a getter / setter taking a PointList
                // (core/math/linalg/vector2.h); written [[x, y], ...] in scene files
     Vector3,     // a Vector3, written [x, y, z] in scene files
     EulerAngles, // an EulerAngles (binary radians per axis); scene files write degrees [x, y, z]
-    Mesh,        // a const Mesh* (render/mesh.h), written by mesh name ("BoxMesh")
-    Material,    // a StandardMaterial3D* (render/standard_material_3d.h), written by material name
+    Mesh,        // a const Mesh* (render/3d/mesh.h), written by mesh name ("BoxMesh")
+    Material,    // a StandardMaterial3D* (render/3d/standard_material_3d.h), written by material name
 };
 
 // The most points a PointList property holds (the scene format's size byte: 1 + 8 per point).

@@ -9,9 +9,9 @@
 
 #pragma once
 
-#include "duality/render/font.h"
-#include "duality/render/texture.h"
-#include "duality/render/tile_map_data.h"
+#include "duality/render/2d/tile_map_data.h"
+#include "duality/render/text/font.h"
+#include "duality/render/textures/texture.h"
 
 #include <cstdint>
 #include <vector>

@@ -4,7 +4,7 @@
 #include "duality/core/color.h"
 #include "duality/platform/gx_command.h"
 #include "duality/platform/pc/ds_display/texture_sampler.h"
-#include "duality/render/texel_format.h"
+#include "duality/platform/texel_format.h"
 #include "tests/check.h"
 
 #include <vector>

@@ -5,7 +5,7 @@
 
 #include "duality/core/color.h"
 #include "duality/nodes/tree/renderer.h"
-#include "duality/render/texture.h"
+#include "duality/render/textures/texture.h"
 
 #include <cstdint>
 #include <iterator>

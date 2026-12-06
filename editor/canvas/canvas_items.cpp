@@ -7,8 +7,8 @@
 #include "duality/nodes/2d/tile_map_layer.h"
 #include "duality/nodes/gui/texture_button.h"
 #include "duality/nodes/gui/texture_progress_bar.h"
-#include "duality/render/font.h"
-#include "duality/render/tile_map_data.h"
+#include "duality/render/2d/tile_map_data.h"
+#include "duality/render/text/font.h"
 
 #include <algorithm>
 #include <climits>

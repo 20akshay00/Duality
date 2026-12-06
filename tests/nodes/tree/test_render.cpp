@@ -1,10 +1,10 @@
 // Tests for render/: texture tiling and reference counting, and the
 // renderer's decisions (placement, matrices, screens, ordering, limits).
 
-#include "duality/nodes/tree/renderer.h"
-#include "duality/render/texture.h"
-#include "duality/nodes/tree/scene_tree.h"
 #include "duality/nodes/2d/sprite2d.h"
+#include "duality/nodes/tree/renderer.h"
+#include "duality/nodes/tree/scene_tree.h"
+#include "duality/render/textures/texture.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 

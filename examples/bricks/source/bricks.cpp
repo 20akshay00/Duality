@@ -15,18 +15,18 @@
 #include "duality/app.h"
 #include "duality/core/color.h"
 #include "duality/core/input/input.h"
+#include "duality/nodes/2d/character_body2d.h"
 #include "duality/nodes/2d/label.h"
 #include "duality/nodes/2d/physics_body2d.h"
-#include "duality/nodes/2d/character_body2d.h"
-#include "duality/nodes/2d/static_body2d.h"
 #include "duality/nodes/2d/ray_cast2d.h"
 #include "duality/nodes/2d/sprite2d.h"
+#include "duality/nodes/2d/static_body2d.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/object/signal.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_pool.h"
 #include "duality/nodes/tree/transition.h"
-#include "duality/render/texture.h"
+#include "duality/render/textures/texture.h"
 
 constexpr int WORLD_BOTTOM = 448; // the bottom screen's lower edge
 constexpr int COLUMNS = 14, ROWS = 5;

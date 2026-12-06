@@ -1,0 +1,27 @@
+# render
+
+What the DS draws, as plain data: it knows no nodes. The Renderer (`nodes/tree/`) reads the tree and
+hands this layer what to draw (a Label passes a TextBox, a Sprite2D a texture and position). Below it,
+`platform/` owns the hardware: registers, VRAM banks (`vram_recipe.h`), the 3D command list, and the
+3D texture formats and texture-memory books (`texel_format.h`, `texture_memory.h`).
+
+## Layers, lowest first (`ORDERS` in `tools/check_layers.py`)
+
+- `text/`: fonts, label text drawn into BG1, debug text on BG0, the keyboard's picture.
+  Walkthrough: docs/text.html.
+- `textures/`: `Texture` (start here), its 3D form, sprite palette slots, the bitmap palette, run-time
+  textures (image, canvas), and `screen_plan_change` (docs/screen-plan.html).
+- `2d/`: bitmap sprites, tinted palettes, tile sets and maps, screen effects, window masks.
+- `3d/`: meshes, skeletons and animation, materials, fog, sprites drawn as 3D quads. docs/3d.html.
+
+`2d/` and `3d/` don't include each other.
+
+## Invariants
+
+- A screen plan or VRAM recipe change lays video memory out again: everything in it is uploaded again
+  by its owner, so a new kind of VRAM resident must hook into `screen_plan_change`. That is why
+  `textures/` sits above `text/`.
+- Palettes are shared: every sprite of a texture uses the texture's palette slot on that screen. A tint
+  (`modulate`) uses a copy (`2d/palette_tints.h`), never edits the shared palette.
+- The bitmap palette shares the background palette with text: label palettes and the debug text own
+  fixed entries (see `textures/bitmap_palette.h`).

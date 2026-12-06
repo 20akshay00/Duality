@@ -19,7 +19,7 @@
 // triangles share edges (meshoptimizer's stripifier, then split so every strip keeps its
 // triangles' winding), the triangles left over as one list. A vertex sends only what changed:
 // its normal, texture coordinate, then its position (Vertex16, 1.3.12). A mesh larger than 8
-// units is stored divided by 2^scaleShift (render/mesh.h). One draw must fit what the DS draws
+// units is stored divided by 2^scaleShift (render/3d/mesh.h). One draw must fit what the DS draws
 // in a frame (2048 polygons, 6144 vertices), and a mesh has at most 8 surfaces.
 //
 // Vertex colours (COLOR_0) are kept only on a surface whose material is unlit (Blender:
@@ -46,7 +46,7 @@
 //       "animationFps": 15,       // animation samples a second, 1 .. 60
 //       "playOnce": ["Jump"] }    // animations that don't loop (the others do)
 //
-// Skins and animations (3D-14, render/bone_pose.h): a model's one glTF skin becomes a skeleton
+// Skins and animations (3D-14, render/3d/bone_pose.h): a model's one glTF skin becomes a skeleton
 // "NAME/ARMATURE" (at most 30 bones), and its scene a Skeleton3D holding the skinned meshes, with
 // an AnimationPlayer beside it when there are animations ("NAME/ACTION", sampled at animationFps,
 // every bone's pose in the model's space). Each vertex follows its heaviest bone (one warning
@@ -58,7 +58,7 @@
 
 #pragma once
 
-#include "duality/render/bone_pose.h"
+#include "duality/render/3d/bone_pose.h"
 #include "duality/tools/art_converter.h"
 #include "duality/tools/material_converter.h"
 
@@ -99,7 +99,7 @@ struct ConvertedMesh
     std::vector<ConvertedSurface> surfaces;
     int scaleShift = 0;
     double boundsMin[3] = {0, 0, 0}, boundsMax[3] = {0, 0, 0}; // after the import scale
-    int boneCount = 0; // skinned: its skeleton's bones (render/mesh.h)
+    int boneCount = 0; // skinned: its skeleton's bones (render/3d/mesh.h)
     int polygons() const;
     int vertices() const;
     int words() const;

@@ -3,12 +3,12 @@
 // (texture_pixels.h).
 
 #include "duality/core/color.h"
+#include "duality/core/hash.h"
+#include "duality/render/3d/mesh.h"
+#include "duality/render/3d/standard_material_3d.h"
 #include "duality/tools/runtime_font.h"
 #include "duality/tools/runtime_maps.h"
 #include "duality/tools/runtime_models.h"
-#include "duality/core/hash.h"
-#include "duality/render/mesh.h"
-#include "duality/render/standard_material_3d.h"
 #include "duality/tools/runtime_texture.h"
 #include "duality/tools/texture_pixels.h"
 #include "tests/check.h"

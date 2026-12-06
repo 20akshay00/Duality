@@ -5,7 +5,7 @@
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"
-#include "duality/render/screen_effects.h"
+#include "duality/render/2d/screen_effects.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 

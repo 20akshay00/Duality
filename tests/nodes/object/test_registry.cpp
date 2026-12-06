@@ -1,9 +1,9 @@
 // Tests for the type registry (nodes/object/registry.h), as<T>, names and getNode.
 
-#include "duality/render/texture.h"
+#include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/object/registry.h"
 #include "duality/nodes/tree/scene_tree.h"
-#include "duality/nodes/2d/sprite2d.h"
+#include "duality/render/textures/texture.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 

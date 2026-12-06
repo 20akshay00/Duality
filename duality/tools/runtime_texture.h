@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "duality/render/texture.h"
+#include "duality/render/textures/texture.h"
 #include "duality/tools/art_converter.h"
 
 #include <memory>

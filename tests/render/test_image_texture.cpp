@@ -1,8 +1,8 @@
-// ImageTexture (render/image_texture.h): a 4bpp sprite image set at run time, with a palette
+// ImageTexture (render/textures/image_texture.h): a 4bpp sprite image set at run time, with a palette
 // slot of its own; set() rewrites its tiles and colours in place wherever it's in use.
 
-#include "duality/render/image_texture.h"
-#include "duality/render/sprite_palettes.h"
+#include "duality/render/textures/image_texture.h"
+#include "duality/render/textures/sprite_palettes.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 

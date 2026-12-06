@@ -1,5 +1,5 @@
 // The 3D texture converter: an image as read by the art converter (art_converter.h) -> its 3D
-// form (render/texture_3d_data.h), written into art.cpp beside the 2D one. PC only.
+// form (render/textures/texture_3d_data.h), written into art.cpp beside the 2D one. PC only.
 // docs/3d.html, section 5b; docs/3d-plan.md, 3D-3.
 //
 // Baking (bakeTexture3D):
@@ -26,8 +26,8 @@
 
 #pragma once
 
-#include "duality/render/texel_format.h"
-#include "duality/render/texture_3d_data.h"
+#include "duality/platform/texel_format.h"
+#include "duality/render/textures/texture_3d_data.h"
 #include "duality/tools/art_image.h"
 
 #include <cstdint>

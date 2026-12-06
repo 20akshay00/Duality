@@ -8,8 +8,8 @@
 #pragma once
 
 #include "duality/nodes/3d/node3d.h"
-#include "duality/render/animation_data.h"
-#include "duality/render/skeleton_data.h"
+#include "duality/render/3d/animation_data.h"
+#include "duality/render/3d/skeleton_data.h"
 
 /// The bones of an animated model; the skinned meshes under it follow them.
 ///

@@ -12,7 +12,7 @@
 #include "duality/core/debug.h"
 #include "duality/nodes/object/node.h"
 #include "duality/nodes/tree/renderer.h"
-#include "duality/render/sprite_palettes.h"
+#include "duality/render/textures/sprite_palettes.h"
 
 /// Prints the top screen's palette counts.
 class PaletteReport : public Node

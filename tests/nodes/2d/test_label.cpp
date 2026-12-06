@@ -1,14 +1,14 @@
 // Tests for text (docs/text.html): BDF parsing and style baking
 // (duality/tools/font_converter), Font, Label drawing into tile strips
-// (render/label_text), and the String / Color / Font property types.
+// (render/text/label_text), and the String / Color / Font property types.
 
-#include "duality/render/font.h"
-#include "duality/render/label_text.h"
-#include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/2d/label.h"
 #include "duality/nodes/2d/wave_effect.h"
 #include "duality/nodes/io/scene_data.h"
+#include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
+#include "duality/render/text/font.h"
+#include "duality/render/text/label_text.h"
 #include "duality/tools/font_converter.h"
 #include "duality/tools/scene_converter.h"
 #include "tests/check.h"

@@ -1,11 +1,11 @@
-#include "editor/document/set_screen_plan_command.h"
+#include "duality/render/3d/animation_data.h"
 #include "editor/app/editor_tooltip.h"
-#include "editor/panels/inspector_panel.h"
 #include "editor/canvas/animation_preview.h"
-#include "duality/render/animation_data.h"
+#include "editor/document/set_screen_plan_command.h"
+#include "editor/panels/inspector_panel.h"
 
-#include "editor/document/set_scene_settings_command.h"
 #include "editor/document/command_group.h"
+#include "editor/document/set_scene_settings_command.h"
 
 #include "editor/document/instance_insides.h"
 #include "editor/document/node_values.h"

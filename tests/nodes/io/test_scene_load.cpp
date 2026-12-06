@@ -1,12 +1,12 @@
 // Tests for scenes from data: the binary format (via SceneWriter), the loader,
 // NodeRef, scene memory, unloading and deferred scene changes.
 
-#include "duality/render/texture.h"
-#include "duality/nodes/object/node_ref.h"
-#include "duality/nodes/io/scene_data.h"
-#include "duality/nodes/tree/scene_tree.h"
 #include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/2d/static_body2d.h"
+#include "duality/nodes/io/scene_data.h"
+#include "duality/nodes/object/node_ref.h"
+#include "duality/nodes/tree/scene_tree.h"
+#include "duality/render/textures/texture.h"
 #include "duality/tools/scene_writer.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"

@@ -1,9 +1,9 @@
-// Tests for debug text (render/debug_text.h): font8x8 as background tiles, and
+// Tests for debug text (render/text/debug_text.h): font8x8 as background tiles, and
 // debug::printAt writing map entries.
 
 #include "duality/core/debug.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"
-#include "duality/render/debug_text.h"
+#include "duality/render/text/debug_text.h"
 #include "tests/check.h"
 
 #include <vector>

@@ -1,4 +1,4 @@
-// MeshInstance3D: draws a mesh (render/mesh.h) where the node is (docs/3d.html, sections 5f and
+// MeshInstance3D: draws a mesh (render/3d/mesh.h) where the node is (docs/3d.html, sections 5f and
 // 5h). The 3D renderer (nodes/tree/renderer_3d.h) visits each visible one in the main engine's tree
 // and adds its material, its matrix and its mesh's commands to the frame's list.
 //
@@ -9,8 +9,8 @@
 #pragma once
 
 #include "duality/nodes/3d/node3d.h"
-#include "duality/render/mesh.h"
-#include "duality/render/standard_material_3d.h"
+#include "duality/render/3d/mesh.h"
+#include "duality/render/3d/standard_material_3d.h"
 
 class Texture;
 

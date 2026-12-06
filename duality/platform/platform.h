@@ -9,8 +9,8 @@
 
 #include "duality/core/input/input.h"
 #include "duality/platform/display_state.h"
-#include "duality/platform/screen_plan.h"
 #include "duality/platform/os.h"
+#include "duality/platform/screen_plan.h"
 
 #include <cstdint>
 
@@ -59,13 +59,13 @@ void setBgPalette(Engine engine, int palette, int first, const uint16_t *colors,
 
 // The screen plan (platform/screen_plan.h): lay a screen's background VRAM out again for
 // `plan`, at once. Everything on it in VRAM is gone (the layers' maps, the tile pool, the
-// labels' and debug text's tiles): their owners upload again (render/screen_plan_change.h).
+// labels' and debug text's tiles): their owners upload again (render/textures/screen_plan_change.h).
 // Panics if the plan doesn't fit what the VRAM recipe gives the engine.
 void setScreenPlan(Engine engine, const ScreenPlan &plan);
 // The VRAM recipe (platform/vram_recipe.h): map the nine banks anew, at once. Both engines'
 // sprite memory is emptied and sized as the recipe gives it; the extended palettes are copied
 // into their new banks at the next present(). The caller lays both screens out again after
-// (setScreenPlan) and the sprites' owners upload again (render/screen_plan_change.h).
+// (setScreenPlan) and the sprites' owners upload again (render/textures/screen_plan_change.h).
 void setVramRecipe(const VramRecipe &recipe);
 
 // Image layers (display_state.h): `count` 8bpp tiles (64 bytes each, row by row)
@@ -81,7 +81,7 @@ void freeImageTiles(Engine engine, int first);
 // both image layers. Takes effect at the next present() (copied during VBlank).
 void setBgExtPalette(Engine engine, int palette, int first, const uint16_t *colors, int count);
 
-// 3D texture memory (docs/3d.html, section 5b; render/textures_3d.h hands out the offsets):
+// 3D texture memory (docs/3d.html, section 5b; render/textures/textures_3d.h hands out the offsets):
 // `bytes` bytes (even) at byte `offset` of texture memory (the four slots' 512 KB address
 // space), or `count` colours at byte `offset` of texture palette memory. Copied at once, the
 // banks lent to the CPU for the copy, so the 3D picture may glitch for a frame: call while

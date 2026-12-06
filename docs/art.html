@@ -197,7 +197,7 @@ leaves, the slot is free again. Each screen has 16 slots of each kind. Add sprit
   <div class="slots" id="slots8"></div>
   <p class="small" id="vram"></p>
 </div>
-<p><b>Pictures made at run time</b> (2026-12-05). An <code>ImageTexture</code> (<code>render/image_texture.h</code>)
+<p><b>Pictures made at run time</b> (2026-12-05). An <code>ImageTexture</code> (<code>render/textures/image_texture.h</code>)
 is a 4bpp sprite texture whose 16 colours and pixels the game sets while it runs, for example a game's icon read
 from its ROM's banner, which the DS stores as exactly that: 32&times;32, 4bpp, in tile order, with its own 16
 colours. Such a texture never shares its slot. Two icons with the same colours would share one, and changing one
@@ -307,7 +307,7 @@ share their position modulo 8. The position is the image's top-left corner (a sp
 <tr><td><code>third_party/</code></td><td>cute_aseprite (zlib or public domain) and LodePNG (zlib), with licences and READMEs</td></tr>
 <tr><td><code>duality/tools/art_converter.*</code></td><td>The pipeline of section 3; tested on small generated images</td></tr>
 <tr><td><code>tools/dlscene</code>, <code>duality.mk</code></td><td><code>--art-out art.cpp</code>; <code>ARTDIR</code>, found recursively; texture names checked in scenes</td></tr>
-<tr><td><code>render/texture.*</code></td><td><code>Texture::fromData</code>: 4/8bpp, palette, frames; palette slot per screen</td></tr>
+<tr><td><code>render/textures/texture.*</code></td><td><code>Texture::fromData</code>: 4/8bpp, palette, frames; palette slot per screen</td></tr>
 <tr><td><code>platform/*</code></td><td>4bpp sprites; extended palettes on (banks F and I); palette slot uploads in VBlank</td></tr>
 <tr><td><code>platform/pc</code></td><td>The software sprite engine learns 4bpp and both palette kinds, with pixel tests</td></tr>
 <tr><td><code>scene/</code> (6b)</td><td><code>Sprite2D.frame</code>, <code>AnimatedSprite2D</code></td></tr>

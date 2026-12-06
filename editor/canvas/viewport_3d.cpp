@@ -2,15 +2,15 @@
 
 #include "editor/app/editor_tooltip.h"
 
-#include "editor/canvas/canvas_textures.h"
-#include "editor/canvas/preview_platform.h"
-#include "editor/canvas/preview_scene.h"
-#include "editor/canvas/view_grid.h"
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/directional_light3d.h"
 #include "duality/nodes/3d/mesh_instance3d.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
-#include "duality/render/mesh.h"
+#include "duality/render/3d/mesh.h"
+#include "editor/canvas/canvas_textures.h"
+#include "editor/canvas/preview_platform.h"
+#include "editor/canvas/preview_scene.h"
+#include "editor/canvas/view_grid.h"
 
 #include "imgui.h"
 

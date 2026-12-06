@@ -25,7 +25,7 @@
 //
 // Tile sets: tile animations (frame durations rounded to 1/60 s) and tile
 // properties (custom data layers, one per property name: int, bool, float, string;
-// render/tile_set.h) are kept. So are tile collision shapes (13d; Tiled's tile
+// render/2d/tile_set.h) are kept. So are tile collision shapes (13d; Tiled's tile
 // collision editor): rectangles, convex polygons of up to 8 points, and circles
 // (ellipses as wide as high); unrotated. A shape is one-way when it has a bool
 // property "oneWay", or its tile has one (a platform to jump through).
@@ -41,7 +41,7 @@
 
 #pragma once
 
-#include "duality/render/tile_map_data.h"
+#include "duality/render/2d/tile_map_data.h"
 #include "duality/tools/art_converter.h"
 
 #include <array>
@@ -88,7 +88,7 @@ struct MapLayer
     std::string node; // the TileMapLayer node's name
     int tileSet = -1; // index into the tile sets
     int width = 0, height = 0;
-    std::vector<uint16_t> cells; // tile_cell values (render/tile_map_data.h)
+    std::vector<uint16_t> cells; // tile_cell values (render/2d/tile_map_data.h)
     bool front = false;          // the Front image layer (else Back)
     int zIndex = 0;
     std::string screens = "Both";

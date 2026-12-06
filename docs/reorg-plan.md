@@ -11,7 +11,7 @@ with "continue the reorg" and do the first step not marked done.
 | 1 | `core/math` -> `scalar/`, `linalg/`, `geometry/` | f4e1fd4 |
 | 2 | `tools/check_layers.py`, rules in CLAUDE.md | 3c5bc90 |
 | 3 | `platform/pc` -> `ds_display/`, `ds_sound/`; new layer `pc_tools/` | b4dc5a4 |
-| 4 | `render/` | |
+| 4 | `render/` -> `text/`, `textures/`, `2d/`, `3d/`; texture formats to `platform/` | (this commit) |
 | 5 | `nodes/2d` | |
 | 6 | `duality/tools` | |
 | 7 | `editor/document` | |

@@ -7,7 +7,7 @@
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/scene_tree.h"
-#include "duality/render/tile_map_data.h"
+#include "duality/render/2d/tile_map_data.h"
 #include "duality/tools/map_converter.h"
 #include "duality/tools/scene_converter.h"
 #include "tests/check.h"

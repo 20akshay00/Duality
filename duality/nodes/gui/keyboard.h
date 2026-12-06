@@ -1,6 +1,6 @@
 // Keyboard: text entry on the touch screen (docs/keyboard.html). A Control drawn
 // as one image on an image layer: the engine generates the picture when it enters the
-// tree (render/keyboard_art.h), from its colours and font. It draws with its scene's
+// tree (render/text/keyboard_art.h), from its colours and font. It draws with its scene's
 // engine: the sub engine (a Dual scene's bottom half) or a Single scene's own, so it
 // follows its scene through swaps and moves. Its scene belongs on the bottom (touch)
 // screen: on the top one it shows but can't be tapped.
@@ -31,7 +31,7 @@
 #include "duality/nodes/gui/control.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/object/signal.h"
-#include "duality/render/keyboard_art.h"
+#include "duality/render/text/keyboard_art.h"
 
 #include <cstdint>
 

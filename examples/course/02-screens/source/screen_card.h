@@ -11,7 +11,7 @@
 #include "duality/nodes/2d/label.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/renderer.h"
-#include "duality/render/texture.h"
+#include "duality/render/textures/texture.h"
 
 #include <cstdint>
 

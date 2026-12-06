@@ -9,9 +9,9 @@
 #include "duality/platform/pc/ds_display/geometry_engine.h"
 #include "duality/platform/pc/ds_display/rendering_engine.h"
 #include "duality/platform/vram_recipe.h"
-#include "duality/render/screen_plan_change.h"
-#include "duality/render/sprite_quads.h"
-#include "duality/render/texture.h"
+#include "duality/render/3d/sprite_quads.h"
+#include "duality/render/textures/screen_plan_change.h"
+#include "duality/render/textures/texture.h"
 #include "duality/tools/scene_converter.h" // parseColor, colorText
 #include "tests/check.h"
 #include "tests/host_platform.h"

@@ -3,12 +3,12 @@
 #include "duality/audio/audio.h"
 #include "duality/core/assert.h"
 #include "duality/core/hash.h"
-#include "duality/render/font.h"
-#include "duality/render/mesh.h"
-#include "duality/render/standard_material_3d.h"
-#include "duality/render/texture.h"
-#include "duality/render/tile_map_data.h"
 #include "duality/nodes/io/scene_format.h"
+#include "duality/render/2d/tile_map_data.h"
+#include "duality/render/3d/mesh.h"
+#include "duality/render/3d/standard_material_3d.h"
+#include "duality/render/text/font.h"
+#include "duality/render/textures/texture.h"
 
 #include <bit>
 #include <cstring>

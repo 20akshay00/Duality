@@ -1,12 +1,12 @@
-// VRAM recipes at run time (platform/vram_recipe.h, render/screen_plan_change.h): scene files
+// VRAM recipes at run time (platform/vram_recipe.h, render/textures/screen_plan_change.h): scene files
 // carry their recipe (or the project's); the main engine's scene decides it; a change maps the
 // banks anew and every sprite texture in use uploads again; SceneStage::setVramRecipe changes it
 // for a while.
 
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/tree/scene_stage.h"
-#include "duality/render/screen_plan_change.h"
-#include "duality/render/texture.h"
+#include "duality/render/textures/screen_plan_change.h"
+#include "duality/render/textures/texture.h"
 #include "duality/tools/scene_converter.h"
 #include "duality/tools/scene_writer.h"
 #include "tests/check.h"

@@ -1,8 +1,8 @@
 #include "duality/core/hash.h"
 #include "duality/nodes/tree/renderer.h"
-#include "duality/render/bitmap_palette.h"
-#include "duality/render/screen_plan_change.h"
-#include "duality/render/sprite_palettes.h"
+#include "duality/render/textures/bitmap_palette.h"
+#include "duality/render/textures/screen_plan_change.h"
+#include "duality/render/textures/sprite_palettes.h"
 
 #include "duality/core/assert.h"
 #include "duality/core/math/scalar/intrinsics.h"
@@ -24,10 +24,10 @@
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/geometry_list.h"
 #include "duality/platform/platform.h"
-#include "duality/render/debug_text.h"
-#include "duality/render/label_text.h"
-#include "duality/render/screen_effects.h"
-#include "duality/render/tile_map_data.h"
+#include "duality/render/2d/screen_effects.h"
+#include "duality/render/2d/tile_map_data.h"
+#include "duality/render/text/debug_text.h"
+#include "duality/render/text/label_text.h"
 
 #include <initializer_list>
 #include <algorithm>
@@ -67,7 +67,7 @@ bool hardwareMatrix(const Transform2D &global, AffineMatrix &out)
 void Renderer::beginFrame()
 {
     animationClock_++;
-    sprite_palettes::animate(animationClock_); // palette cycles (render/texture.h)
+    sprite_palettes::animate(animationClock_); // palette cycles (render/textures/texture.h)
     stats_ = {};
     quads_.clear();
     quadBand_ = 0;
@@ -734,7 +734,7 @@ int Renderer::layerOf(Engine screen, const char *name, LayerRole role)
 
 // A Bitmap layer: the last Background2D in the tree on it (a bitmap texture: a canvas, or
 // imported) that the screen sees, placed as an image is (its top-left at the node, turned and
-// scaled with it); the rows changed since the version the layer shows (render/texture.h).
+// scaled with it); the rows changed since the version the layer shows (render/textures/texture.h).
 void Renderer::buildBitmap(Engine screen, const ScreenLayout &layout, int layer, ImageLayerState &state)
 {
     const int s = int(screen);
@@ -1390,7 +1390,7 @@ void Renderer::fillTiles(const TileMapData &data, uint16_t add, int col0, int ro
 
 namespace render {
 
-// The shared palette is extended palette 0 (render/sprite_palettes.h): with
+// The shared palette is extended palette 0 (render/textures/sprite_palettes.h): with
 // extended palettes on, 8bpp sprites take their colours from there. A copy stays
 // (sprite_palettes::shared): tinted procedural sprites are drawn with tinted copies of it.
 void setPalette(int first, const uint16_t *colors, int count) { sprite_palettes::setShared(first, colors, count); }

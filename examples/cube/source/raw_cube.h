@@ -22,7 +22,7 @@
 #include "duality/core/input/input.h"
 #include "duality/nodes/2d/node2d.h"
 #include "duality/nodes/tree/scene_tree.h" // tree()->geometry(): the frame's GeometryList
-#include "duality/render/textures_3d.h"
+#include "duality/render/textures/textures_3d.h"
 #include "raw_cube_scene.h"
 
 // An 8x8 checker in Palette4: 2 bits a texel, the leftmost in the low bits; squares of 4x4 texels

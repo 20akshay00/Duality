@@ -23,9 +23,9 @@
 
 #pragma once
 
-#include "duality/render/texture.h"
 #include "duality/nodes/2d/node2d.h"
 #include "duality/nodes/2d/sprite2d.h" // Screens
+#include "duality/render/textures/texture.h"
 
 DL_ENUM(ImageLayer,
         DL_ENUM_VALUE(ImageLayer, Front),

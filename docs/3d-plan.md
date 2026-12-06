@@ -133,7 +133,7 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
 
 ### 3D-1 The console's VRAM plan
 - Depends: 3D-0. Read: platform/screen_plan.h/.cpp, platform/nds/platform.cpp (bank setup),
-  render/screen_plan_change.*, platform/pc/ds_display/display_emulator.h.
+  render/textures/screen_plan_change.*, platform/pc/ds_display/display_emulator.h.
 - Build: the screen plan grows a whole-console part: a `3D` role for main BG0, the chosen recipe,
   bank assignments (A-I) derived from it; layoutVram per engine from the banks it got; the DS applies
   it; DisplayState/the emulator know where things live. Nothing names a bank any more: every user
@@ -161,7 +161,7 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
 - Done when: tests incl. compile-time ones; no float.
 
 ### 3D-3 Textures for 3D
-- Depends: 3D-1. Read: render/texture.h, duality/tools art converter (dlscene --art-out), Nitro
+- Depends: 3D-1. Read: render/textures/texture.h, duality/tools art converter (dlscene --art-out), Nitro
   Engine's NEAlloc.c / NETexture.c as reference only.
 - Build: a texture/palette VRAM allocator over the banks the plan gives (fixed pool, 4x4 rule:
   index data in slot 1); the art converter emits 3D formats (A3I5/A5I3 for translucency, 4/16/256
@@ -204,8 +204,8 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
 - Done when: the cube scene on DS and PC; tests for transforms and tree walk.
 
 ### 3D-8 2D drawn through 3D
-- Depends: 3D-6 (3D-7 not needed). Read: nodes/tree/renderer, render/palette_tints.h,
-  render/bitmap_sprites.h, architecture.md "Phase 15".
+- Depends: 3D-6 (3D-7 not needed). Read: nodes/tree/renderer, render/2d/palette_tints.h,
+  render/2d/bitmap_sprites.h, architecture.md "Phase 15".
 - Build: on a screen with the 3D role, drawn 2D nodes may become quads (automatic when OAM can't do
   it: tint, own alpha, size >64, own rotation, more than 128; per-node `drawAs`: Auto / Sprite /
   Quad); real `modulate` incl. overbright via vertex colour/highlight; z-order rules (3D is one BG

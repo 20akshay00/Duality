@@ -4,8 +4,8 @@
 
 #include "duality/core/memory/block_allocator.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"
-#include "duality/render/sprite_palettes.h"
-#include "duality/render/texture.h"
+#include "duality/render/textures/sprite_palettes.h"
+#include "duality/render/textures/texture.h"
 #include "duality/tools/art_converter.h"
 #include "duality/tools/runtime_texture.h"
 #include "tests/check.h"

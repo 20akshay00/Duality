@@ -14,7 +14,7 @@
 #include "duality/nodes/2d/label.h"
 #include "duality/nodes/2d/perspective_effect.h"
 #include "duality/nodes/object/node_ref.h"
-#include "duality/render/canvas_texture.h"
+#include "duality/render/textures/canvas_texture.h"
 
 #include <algorithm>
 

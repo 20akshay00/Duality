@@ -1,5 +1,5 @@
 #include "duality/nodes/tree/scene_tree.h"
-#include "duality/render/screen_plan_change.h"
+#include "duality/render/textures/screen_plan_change.h"
 
 #include "duality/nodes/2d/camera2d.h"
 
@@ -79,7 +79,7 @@ void SceneTree::loadScene(const SceneData &scene)
     unload();
     const SceneSettings settings = sceneSettings(scene);
     single_ = settings.layout == SceneLayout::Single; // before entering: pinScreens
-    // Its screens laid out for its plan before its nodes upload anything (render/screen_plan_change.h).
+    // Its screens laid out for its plan before its nodes upload anything (render/textures/screen_plan_change.h).
     // The main engine's scene decides the console's VRAM recipe (3D is drawn there).
     // A Single scene keeps the other screen's plan. If no scene is there yet (the start) and that
     // plan doesn't fit the new recipe (the dual-screen one has no Image layers on the sub engine),

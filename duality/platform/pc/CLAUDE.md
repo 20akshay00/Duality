@@ -27,5 +27,3 @@ behaves like a DS. Walkthrough: docs/pc-host.html. Only this folder includes SDL
 ## Gotchas
 
 - `quit()` must unload the scene while the platform is still alive (the `quitting` hook does this).
-- `ds_display/rendering_engine.cpp` and `texture_sampler.cpp` still read `render/texel_format.h` and
-  `texture_memory` (an `ALLOWED` debt, for the render/ reorg).

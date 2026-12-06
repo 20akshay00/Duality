@@ -8,7 +8,7 @@
 //
 // The text is drawn into background layer BG1, in front of sprites, with a
 // variable-width font: each label owns a strip of the layer's tiles, and its
-// glyphs are drawn into them when something about it changes (render/label_text.h).
+// glyphs are drawn into them when something about it changes (render/text/label_text.h).
 //
 //   position      world pixels, like every node: the screen is the one its global y
 //                 falls on (in the gap between screens it isn't shown); pixel-exact.
@@ -26,14 +26,14 @@
 #pragma once
 
 #include "duality/core/color.h"
-#include "duality/render/label_text.h"
 #include "duality/nodes/2d/node2d.h"
+#include "duality/render/text/label_text.h"
 
 #include <cstdint>
 
 class Font;
 
-// Align is render/label_text.h's; its names for scene files:
+// Align is render/text/label_text.h's; its names for scene files:
 DL_ENUM(Align,
         DL_ENUM_VALUE(Align, Left),
         DL_ENUM_VALUE(Align, Center),
@@ -96,11 +96,11 @@ public:
     Color outlineColor() const { return outlineColor_; }
     void setOutlineColor(Color color);
 
-    // What the renderer draws (render/label_text.h): text, font, colours and the
+    // What the renderer draws (render/text/label_text.h): text, font, colours and the
     // global position, as of the last propagation.
     label_text::TextBox textBox() const;
 
-    // How this label is currently drawn, kept by render/label_text.cpp. `mutable`:
+    // How this label is currently drawn, kept by render/text/label_text.cpp. `mutable`:
     // the renderer works on a const tree, and this is a cache of its own output,
     // not part of the label's value.
     mutable label_text::TileStrip strip;

@@ -3,15 +3,15 @@
 #include "duality/audio/audio.h"
 #include "duality/core/assert.h"
 #include "duality/core/debug.h"
-#include "duality/frame_watch.h"
 #include "duality/core/input/input.h"
+#include "duality/frame_watch.h"
+#include "duality/nodes/io/scene_data.h"
+#include "duality/nodes/object/registry.h"
+#include "duality/nodes/tree/tween.h"
 #include "duality/platform/os.h"
 #include "duality/platform/platform.h"
-#include "duality/render/debug_text.h"
-#include "duality/render/screen_effects.h"
-#include "duality/nodes/object/registry.h"
-#include "duality/nodes/io/scene_data.h"
-#include "duality/nodes/tree/tween.h"
+#include "duality/render/2d/screen_effects.h"
+#include "duality/render/text/debug_text.h"
 
 namespace app {
 

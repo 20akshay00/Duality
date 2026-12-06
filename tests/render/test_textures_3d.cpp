@@ -1,10 +1,10 @@
-// The 3D textures in video memory (render/textures_3d.h): the books follow the VRAM recipe, an
+// The 3D textures in video memory (render/textures/textures_3d.h): the books follow the VRAM recipe, an
 // upload copies texels and palette where the books say and encodes the parameters the commands
 // take, and a recipe change makes earlier uploads stale.
 
 #include "duality/platform/gx_command.h"
-#include "duality/render/screen_plan_change.h"
-#include "duality/render/textures_3d.h"
+#include "duality/render/textures/screen_plan_change.h"
+#include "duality/render/textures/textures_3d.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 

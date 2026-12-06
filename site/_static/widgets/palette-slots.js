@@ -1,5 +1,5 @@
 // Palette slots (onboarding chapter 6): one screen's 16 palettes for 16-colour sprites, filled the
-// way duality fills them (render/sprite_palettes.h, render/palette_tints.h). Each image with its own
+// way duality fills them (render/textures/sprite_palettes.h, render/2d/palette_tints.h). Each image with its own
 // colours takes a slot when its first sprite appears; images with identical colours would share
 // one. A tinted sprite (modulate) can't change its image's shared palette, so it gets a tinted copy
 // in a slot of its own, shared by sprites with the same image and tint. When no slot is free, a

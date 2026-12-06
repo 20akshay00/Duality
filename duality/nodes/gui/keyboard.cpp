@@ -1,6 +1,6 @@
 #include "duality/nodes/gui/keyboard.h"
 
-#include "duality/render/screen_plan_change.h"
+#include "duality/render/textures/screen_plan_change.h"
 
 #include "duality/audio/audio.h"
 #include "duality/core/assert.h"
@@ -8,8 +8,8 @@
 #include "duality/nodes/2d/label.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/platform.h"
-#include "duality/render/font.h"
-#include "duality/render/sprite_palettes.h"
+#include "duality/render/text/font.h"
+#include "duality/render/textures/sprite_palettes.h"
 
 #include <cstring>
 
@@ -246,7 +246,7 @@ bool Keyboard::engineNavigate(Vector2 direction)
 }
 
 // Its picture's tiles into a run of the screen's tile pool (again after a screen plan change
-// emptied it: render/screen_plan_change.h).
+// emptied it: render/textures/screen_plan_change.h).
 void Keyboard::uploadTiles()
 {
     generation_ = screen_plan::generation(engine_);

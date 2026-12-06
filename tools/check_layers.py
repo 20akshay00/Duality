@@ -42,15 +42,12 @@ LAYERS = {
 # Subfolder order inside a folder, lowest first.
 ORDERS = {
     "duality/core/math": ["scalar", "linalg", "geometry"],
+    # 2d and 3d don't include each other; their order here is arbitrary.
+    "duality/render": ["text", "textures", "2d", "3d"],
 }
 
 # Known exceptions: (from-prefix, to-prefix, why). Keep this short; each entry is a debt.
-ALLOWED = [
-    # To clear in the render/ reorg: hardware texture formats and texture memory books, used by the PC's
-    # model of the 3D engine, probably belong in platform/.
-    ("duality/platform/pc/ds_display/rendering_engine.cpp", "duality/render/", "texel_format, texture_memory"),
-    ("duality/platform/pc/ds_display/texture_sampler.cpp", "duality/render/texel_format.h", "texel_format"),
-]
+ALLOWED = []
 
 FOLDER_LIMIT = 25
 SCANNED = ["duality", "editor", "link"]

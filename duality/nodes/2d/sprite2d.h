@@ -10,8 +10,8 @@
 
 #pragma once
 
-#include "duality/render/texture.h"
 #include "duality/nodes/2d/node2d.h"
+#include "duality/render/textures/texture.h"
 
 #include <cstdint>
 

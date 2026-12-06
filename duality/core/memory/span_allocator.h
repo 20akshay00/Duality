@@ -1,7 +1,7 @@
 // SpanAllocator: byte ranges ("spans") in a region of `capacity` bytes, kept as a sorted table of
 // at most MaxSpans taken spans. Books only: it never touches the memory it describes.
 //
-// Used for 3D texture memory and texture palette memory (render/texture_memory.h), where a
+// Used for 3D texture memory and texture palette memory (platform/texture_memory.h), where a
 // block-per-bit allocator (block_allocator.h) would cost too much RAM: 512 KB of textures in
 // 8-byte steps is 65536 blocks, while a table of 256 spans is 2 KB. Allocation walks the gaps
 // between taken spans, so its cost grows with the spans taken, not with the bytes.

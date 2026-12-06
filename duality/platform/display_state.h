@@ -65,7 +65,7 @@ constexpr int MAX_MATRICES = 32; // affine matrices per screen
 //           colours come from one of the 16 palettes of 16 in the normal sprite palette.
 //   Bitmap: a bitmap sprite: two bytes per pixel, rgb15 with bit 15 set where it is
 //           opaque; row by row, not in tiles. No palette; its own alpha (OamEntry). The
-//           renderer makes these from Bpp4/Bpp8 textures (render/bitmap_sprites.h).
+//           renderer makes these from Bpp4/Bpp8 textures (render/2d/bitmap_sprites.h).
 // Index 0 is transparent in Bpp4 and Bpp8.
 enum class SpriteFormat : uint8_t
 {
@@ -520,7 +520,7 @@ struct ThreeDState
     uint16_t toonTable[32] = {};
     // Fog (with gx_control::FOG; the shift is DISP3DCNT bits 8-11, in `control`): FOG_COLOR
     // (rgb15, alpha in bits 16-20), FOG_OFFSET (15 bits), FOG_TABLE (32 densities, 0..127).
-    // render/fog_table.h works them out from metres.
+    // render/3d/fog_table.h works them out from metres.
     uint32_t fogColor = 0;
     uint16_t fogOffset = 0;
     uint8_t fogTable[32] = {};

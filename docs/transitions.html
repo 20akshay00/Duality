@@ -295,14 +295,14 @@ property) on Sprite2D, AnimatedSprite2D, Background2D and TileMapLayer uses alph
 is a first target, and everything but the debug text and the backdrop is a second target. The hardware has one
 level per engine, so everything translucent on a screen shares one: the frontmost translucent sprite's, else the
 front layer's. A sprite at another level is drawn as a <em>bitmap sprite</em> (OAM mode 3: a colour per pixel,
-tinted into it, and its own alpha, blended at (alpha + 1) / 16; <code>render/bitmap_sprites.h</code>), which costs
+tinted into it, and its own alpha, blended at (alpha + 1) / 16; <code>render/2d/bitmap_sprites.h</code>), which costs
 2 bytes a pixel of sprite VRAM; without room for one it takes the screen's level. Layers and labels at another
 level are counted by the resource monitor ("Drawn at another opacity"). Labels share BG1: it is translucent only
 when every label shown on the screen is. One colour-effect mode per
 engine: while a dim or brighten is on, translucent layers draw opaque, but translucent sprites still blend (the
 hardware blends them in any mode). An iris or wipe turns translucency off outside its mask while it runs.
 An alpha that rounds to level 0 isn't drawn at all. Modulate's colour tints: a tinted sprite or layer is drawn with a tinted copy of its palette
-(<code>render/palette_tints.h</code>), sprites with the same art and tint sharing it; a tint that changes every
+(<code>render/2d/palette_tints.h</code>), sprites with the same art and tint sharing it; a tint that changes every
 frame keeps its copy, tinted again in place. Labels take the tint into their ink and outline colours (a palette
 too: nothing is redrawn).</p>
 
@@ -311,7 +311,7 @@ too: nothing is redrawn).</p>
 <table>
 <tr><th>Piece</th><th>Owns</th></tr>
 <tr><td><code>DisplayState</code> (<code>platform/display_state.h</code>)</td><td>A new <code>ScreenEffects</code> per screen: brightness (&minus;16..16), the colour effect (mode, targets, level), mosaic size, and an optional window mask (<code>WindowMask</code>, two windows: a pointer to a 192-line table plus a version, like the image layers' window).</td></tr>
-<tr><td><code>screen::</code> (<code>render/screen_effects.*</code>)</td><td>The scene's settings: brightness, dim, mosaic. Reset by <code>SceneTree</code> on a scene change.</td></tr>
+<tr><td><code>screen::</code> (<code>render/2d/screen_effects.*</code>)</td><td>The scene's settings: brightness, dim, mosaic. Reset by <code>SceneTree</code> on a scene change.</td></tr>
 <tr><td><code>SceneTree</code></td><td>The transition: its phase, frame count and pending scene. It mutes input during "out", fades the music, and calls <code>loadScene</code> once the screen is covered. It reports its effect as a <code>ScreenEffects</code> overlay.</td></tr>
 <tr><td><code>Renderer</code></td><td>Combines the two each frame: the transition's values win for the stages it uses. Fades use master brightness only, so a dim stays on during a fade. An iris or wipe needs the colour-effect unit, so it lifts the dim while it runs. Sets the mosaic bit on every sprite and image layer while mosaic is on.</td></tr>
 <tr><td><code>platform::present</code></td><td>DS: writes the registers in VBlank and arms the HBlank DMA for a window mask. PC host: the display emulator applies the same stages per pixel.</td></tr>

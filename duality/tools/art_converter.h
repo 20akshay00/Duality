@@ -37,7 +37,7 @@
 #pragma once
 
 #include "duality/platform/display_state.h"
-#include "duality/render/texture.h"
+#include "duality/render/textures/texture.h"
 #include "duality/tools/art_image.h"
 #include "duality/tools/texture_3d_converter.h"
 
@@ -52,7 +52,7 @@ bool readAsepriteMemory(const void *data, int size, const std::string &path, Art
                         std::vector<std::string> &errors);
 bool readPng(const std::string &path, ArtImage &out, std::vector<std::string> &errors);
 
-// A palette cycle as palette entries (render/texture.h, PaletteCycle).
+// A palette cycle as palette entries (render/textures/texture.h, PaletteCycle).
 struct BakedCycle
 {
     std::vector<uint8_t> entries; // 1-based, in the order the colours travel

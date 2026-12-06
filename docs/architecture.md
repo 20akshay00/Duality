@@ -32,8 +32,11 @@ duality/                   (repository)
       memory/              BumpAllocator, BlockAllocator
       input/               buttons and stylus, platform-neutral queries; input actions (ui_*, input.json)
     platform/              (below)
-    render/                knows no nodes: Texture, Font, sprite palettes, label text (a TextBox ->
-                           tiles), debug text, screen effects, covers (iris / wipe tables)   per console
+    render/                knows no nodes; per console. Subfolders, lowest first:
+      text/                Font, label text (a TextBox -> tiles), debug text, keyboard art
+      textures/            Texture and its 3D form, sprite and bitmap palettes, screen plan changes
+      2d/                  bitmap sprites, tints, tile sets and maps, screen effects, window masks
+      3d/                  Mesh, skeletons and animation, materials, fog, sprite quads
     audio/                 audio:: (effects, music, jingles) over the platform's Maxmod
     nodes/                 everything built on Node: one layer (its parts refer to each other)
       object/              what a node is: Node, the registry (DL_TYPE ...), Signal, NodeRef
@@ -375,7 +378,7 @@ docs/scenes.html, section 5, "Scripts".
 
 ## Resources
 
-- A `Texture` is a name, a legal sprite size and a **pixel source** (`render/texture.h`). It is
+- A `Texture` is a name, a legal sprite size and a **pixel source** (`render/textures/texture.h`). It is
   the one resource type sprites and the renderer see; the source only decides how pixels are
   produced on first upload. Each source has a named constructor (the plain constructor is
   private):
@@ -395,7 +398,7 @@ docs/scenes.html, section 5, "Scripts".
   is therefore where uploads happen, with no separate preload list. `setTexture` / `setScreens`
   move the references while in the tree.
 - Colour (Phase 6): an imported texture has a palette of its own and takes a palette slot per
-  screen while shown (`render/sprite_palettes.h`, reference-counted, equal palettes shared):
+  screen while shown (`render/textures/sprite_palettes.h`, reference-counted, equal palettes shared):
   4bpp textures one of the 16 palettes of 16 in palette RAM, 8bpp textures one of the extended
   palettes 1-15. Procedural textures use the shared palette, extended palette 0, which the game
   fills with `render::setPalette`; colours are `rgb15(r, g, b)`. Index 0 is transparent.
@@ -1287,7 +1290,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - **Built in 5a:**
   - `DisplayState`: per screen `BgMap bg[2]` (32x24 entries; `bgEntry(tile, palette, flipX,
     flipY)`), with `BG_PRIORITY` and `SPRITE_PRIORITY` shared by both platforms.
-  - `render/debug_text.*`: the font as 4bpp tiles (`buildFontTiles`), uploaded by
+  - `render/text/debug_text.*`: the font as 4bpp tiles (`buildFontTiles`), uploaded by
     `debug_text::init()` (called by `app::run` after `platform::init`), and `debug::printAt`
     writing map entries (wraps at the right edge, `\n` starts a row, unprintable characters
     become `?`). The renderer copies that map into the bottom screen's BG0 each frame.
@@ -1313,7 +1316,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     26,000-glyph files.
   - `Label`: `text` / `setText`, `format(fmt, ...)` (printf-style; a separate name, so a '%' in
     plain text is never read as a format), `align`, `font`, `color`, `outlineColor`.
-    `render/label_text.*` does the rest from the renderer: screen from global y, layout from
+    `render/text/label_text.*` does the rest from the renderer: screen from global y, layout from
     the glyphs' pixel extent, palette slot per (ink, outline) pair, a first-fit strip of tiles
     (grown when needed), drawing into a RAM copy of the tiles, and the map entries. Drawn tiles
     go to `DisplayState::labelTiles` (one span per screen) and are copied in VBlank before the maps.
@@ -1664,7 +1667,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - **Built in 8a:**
   - `ScreenEffects` in `DisplayState` (`platform/display_state.h`): brightness, colour effect
     (`ColorEffect`, `fx_target` bits = BLDCNT's first targets, level), mosaic.
-  - `screen::` (`render/screen_effects.*`): `setBrightness`, `dim` / `brighten` (default
+  - `screen::` (`render/2d/screen_effects.*`): `setBrightness`, `dim` / `brighten` (default
     `Layers::Game`: images, sprites, backdrop; not Labels), `setMosaic`. Reset by the app loop
     before a scene change is applied; the renderer copies them into each frame.
   - DS: `writeEffects` in VBlank (MASTER_BRIGHT, BLDCNT, BLDY, MOSAIC, main and sub). Mosaic is
@@ -1696,7 +1699,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     `ScreenEffects::mask` points at one (named `CoverTable` / `cover::` until 2026-11-26).
   - `Transition::iris(frames, centre, Fade)` (a world point; default between the screens) and
     `wipe(frames, Side, Fade)` (Left, Right, or Top / Bottom across both screens in world
-    space). `window_mask::iris` / `window_mask::wipe` (render/window_mask.h) compute a screen's table (radius from the farthest
+    space). `window_mask::iris` / `window_mask::wipe` (render/2d/window_mask.h) compute a screen's table (radius from the farthest
     corner of either screen to 0, `hw::sqrt64`); `apply(DisplayState, ScreenLayout)` fills two
     buffers in turn and takes the colour effect (backdrop, level 16).
   - DS: libnds functions now where they exist (`setBrightness`, `bgSetMosaic` / `oamSetMosaic`,
@@ -1847,7 +1850,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     (TWiLight's flags at 0x02000000) arrives. The loader stays pointed at the program: one that just
     quits restarts, unless it re-points the loader (TWiLight's programs install a fresh one). PC host:
     prints the path and quits.
-  - `render/image_texture.h`: `ImageTexture` / `ImageTextureOf<W, H>`, a 4bpp one-frame sprite
+  - `render/textures/image_texture.h`: `ImageTexture` / `ImageTextureOf<W, H>`, a 4bpp one-frame sprite
     texture whose tiles and 16 colours the game sets (Godot's ImageTexture; storage in the object,
     like `CanvasTextureOf`). `Texture::image` gives it an exclusive palette slot
     (`sprite_palettes::acquireExclusive`), so `set()` -> `Texture::imageChanged()` rewrites its
@@ -1866,7 +1869,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - **One image** on an image layer of the bottom screen; keys on the 8x8 grid, so border pieces are
   shared tiles; pages are maps; the highlighted key's cells use a second, brighter extended
   palette. A tap is a cell lookup.
-- **Default generated at run time** (`render/keyboard_art.*`): a layout table (43 keys, 3 pages),
+- **Default generated at run time** (`render/text/keyboard_art.*`): a layout table (43 keys, 3 pages),
   a font, three colours. `plan` counts the tiles from glyph boxes (labels repeated across pages
   share tiles: 240 for the default); `draw` makes them a key at a time into the image tile pool
   (`platform::uploadImageTiles(screen, nullptr, n)` reserves, `writeImageTiles` fills).
@@ -2063,7 +2066,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     layer at z 5 that the walker (z 1) passes behind. Checked on DS (melonDS) and PC.
   - 270 PC tests.
 - **Built 13c, parts 1-2:**
-  - `render/tile_set.*`, `render/tile_map_data.*`: `TileSet` (a background texture of square tiles, 8/16/32 px; a tile
+  - `render/2d/tile_set.*`, `render/2d/tile_map_data.*`: `TileSet` (a background texture of square tiles, 8/16/32 px; a tile
     is a block of its cells) and `TileMapData` (cells as `tile_cell`: tile + 1, flip x/y bits
     14/15), both found by name. A new property type `TileMap` names one in scenes.
   - `TileMapLayer` (`nodes/2d/tile_map_layer.*`): an image layer like Background2D (the
@@ -2184,12 +2187,12 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   abstraction bottoms out in a reachable level (nodes, the screen plan, `LineState` / `DisplayState`
   raw and emulated on the PC, libnds).
 - **`modulate` / `selfModulate`** (Node2D, Godot's): a `Color` with an alpha (scene format 4: Color is 3
-  bytes), inherited. Its colour is a tinted copy of the node's palette (`render/palette_tints.h`, 16 slots
+  bytes), inherited. Its colour is a tinted copy of the node's palette (`render/2d/palette_tints.h`, 16 slots
   per kind per screen; a tint being tweened is tinted again in place); its alpha replaced `opacity`.
   No brightening past white on hardware sprites (15-bit colours have no headroom); overbright came with 3D-8 for quads. The DS's normal palettes are now copied in
   VBlank like the extended ones.
 - **Translucency per sprite.** Sprites at another alpha than the screen's level become bitmap sprites
-  (OAM mode 3, `render/bitmap_sprites.h`: 2 bytes a pixel, tinted into the pixels, their own alpha;
+  (OAM mode 3, `render/2d/bitmap_sprites.h`: 2 bytes a pixel, tinted into the pixels, their own alpha;
   OAM mapping `SpriteMapping_Bmp_1D_128`). Labels may be translucent when all on the screen are.
 - **`mosaic`** on Node2D, inherited as the largest: one size per screen for sprites, one for layers
   (`mosaicSizes`); a transition's screen-wide mosaic over it.
@@ -2208,12 +2211,12 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - **The screen plan** (`platform/screen_plan.h`, docs/screen-plan.html): per screen, BG0 Off/Debug, BG1
   Off/Labels, BG2-BG3 Off/Image NAME/Bitmap NAME; `layoutVram` lays out the 128 KB; project.json's
   `"screenPlan"`, a scene's own (scene format 5: the plan in the header; the converter bakes the project's
-  into scenes without one), or `setScreenPlan` mid-scene under a transition (`render/screen_plan_change.h`:
+  into scenes without one), or `setScreenPlan` mid-scene under a transition (`render/textures/screen_plan_change.h`:
   everything re-uploaded). Nodes name their `layer`; the editor edits plans (Project settings; the canvas
   toolbar's Plan) and lists the layer names (`@screenLayer`).
 - **Bitmaps**: Bitmap layers (8bpp, 256x256, the normal background palette). Art with more than 1023
   distinct tiles becomes a bitmap (at most 256x256, 224 colours); `CanvasTexture` is drawn at run time.
-  All bitmaps share 224 colours, the entries text leaves free (`render/bitmap_palette.h`), the same on both
+  All bitmaps share 224 colours, the entries text leaves free (`render/textures/bitmap_palette.h`), the same on both
   screens. Only changed rows are copied, in VBlank.
 - **Not done:** 16-bit (direct colour) bitmaps (need more than a bank), the main engine's extra banks,
   maps larger than 512x512.
@@ -2482,11 +2485,11 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   with the divider's 64/64 mode (`hw::div64by64`), accurate down to scales of 0.1, entries up to about 180. Inverse
   trig: `atan2Fx` (compile-time table, within one binary radian), `asinFx`, `acosFx`; `sqrtFx`. Tests: exact cases
   in `core/tests.cpp`, sweeps in `tests/core/test_math3d.cpp`.
-- **Built (3D-3, 2026-11-29): textures for 3D** (docs/3d.html, section 5b). `render/texel_format.h`: the seven
-  `TexelFormat`s with the hardware's values and their sizes. `render/texture_3d_data.h`: `Texture3DData`, the
+- **Built (3D-3, 2026-11-29): textures for 3D** (docs/3d.html, section 5b). `platform/texel_format.h`: the seven
+  `TexelFormat`s with the hardware's values and their sizes. `render/textures/texture_3d_data.h`: `Texture3DData`, the
   hardware's layout ready to copy (texels frame after frame, Compressed4x4's block indices, the palette entry 0 first);
   `TextureData::texture3D` carries it, so one `Texture` name serves sprites and models; `TextureKind::Only3D` has no
-  2D form (`Texture::acquire` panics with the reason; the editor shows it as an error). `render/texture_memory.h`:
+  2D form (`Texture::acquire` panics with the reason; the editor shows it as an error). `platform/texture_memory.h`:
   `TextureMemory`, the books over the recipe's texture slots and palette bytes, on `core/memory/span_allocator.h` (a
   sorted table of 256 spans, 2 KB, instead of a bit per 8-byte block). Unmapped slots are never handed out;
   Compressed4x4 is placed as a tied pair (texels in slot 0 or 2, indices at slot 1 + n/2 or slot 1 + 64 KB + n/2);
@@ -2515,7 +2518,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   before it waits for VBlank, so the swap at that VBlank shows the 3D with the 2D presented beside it; it waits for
   the DMA before returning, and every other channel-3 user (`copyToVram`, the echo) waits first. The DS powers the 3D
   engine and sets DISPCNT's 3D bit while the main plan gives BG0 the 3D role (`setThreeD`), BG0 at priority 3
-  (`THREE_D_PRIORITY`, behind all 2D; owner, until 3D-8). **Textures**: `render/textures_3d.h` holds the one
+  (`THREE_D_PRIORITY`, behind all 2D; owner, until 3D-8). **Textures**: `render/textures/textures_3d.h` holds the one
   `TextureMemory` (re-set when `screen_plan::recipeGeneration()` moves) and `upload()`s a `Texture3DData` through
   `platform::writeTextureMemory` / `writeTexturePalette` (the DS lends each bank to the CPU, finding it with
   `vramHome`); an `UploadedTexture3D` from before a recipe change is stale (`current()`), its holder uploads again.
@@ -2562,10 +2565,10 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   visibility shared with 2D; `lookAt`), `Camera3D` (Perspective / Orthogonal, `fov` 75, `size`, `zNear` 0.1, `zFar`
   100, `current`: setting it clears the other cameras already in the tree, so a file's last marked wins; none marked:
   the first in tree order; `cameraProjection()`, 4:3), `MeshInstance3D` (`mesh`). **Meshes are resources**
-  (owner, 2026-11-30): `render/mesh.h` `Mesh` = a closed block of packed commands in the ROM + polygons, vertices,
+  (owner, 2026-11-30): `render/3d/mesh.h` `Mesh` = a closed block of packed commands in the ROM + polygons, vertices,
   `scaleShift`, bounds; `Mesh::find` by name. The built-ins (BoxMesh 1 m, PlaneMesh 2 x 2 facing +y, SphereMesh 1 m
   across 16 x 8, CylinderMesh 1 x 2 m 16 segments; Godot's sizes, sized by scale; normals, no texture coordinates
-  yet) are generated by the compiler: `render/primitive_meshes.cpp` runs `platform/packed_command_writer.h`
+  yet) are generated by the compiler: `render/3d/primitive_meshes.cpp` runs `platform/packed_command_writer.h`
   (`PackedCommandWriter<N>`, GeometryList's packing rules in constexpr) twice, the second time at the exact size.
   `GeometryList::appendPacked` copies a block in (closing the open group first) and counts it; light and material
   commands got typed methods and encodings. **The 3D renderer** (`nodes/tree/renderer_3d.h`): `SceneStage::render`
@@ -2592,7 +2595,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   reference-counted, uploaded again on a recipe change) made at run time by `textures_3d::uploadSpriteTiles` (tiles
   untiled into rows, same indices: 4bpp -> Palette16, 8bpp -> Palette256); procedural ones share one 3D copy of the
   shared palette (`textures_3d::sharedPaletteParameter`, kept in step by `render::setPalette`); a Sprite2D may name a
-  texture with only a stored 3D form (always a quad). **`render/sprite_quads.h`**: `SpriteQuads` keeps the frame's
+  texture with only a stored 3D form (always a quad). **`render/3d/sprite_quads.h`**: `SpriteQuads` keeps the frame's
   quads (corners in 1/32 px from the 2D transform) and writes them back to front after the meshes: orthographic
   projection, 1 unit = 128 px, y offset 4097/4096 (truncation would drop an edge row), z from -4000/4096 one step a
   quad (in front of meshes), both faces, alpha and polygon IDs 1..63 for translucent quads, SWAP_BUFFERS with manual
@@ -2611,7 +2614,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   3d-plan.md "Made in 3D-9"). **`DirectionalLight3D`** (`lightColor`, `lightEnergy` 0..1, `lightCullMask`): the first
   four visible ones take the hardware's slots, directions turned into the camera's view on the CPU; a mesh's `layers`
   & a light's mask -> POLYGON_ATTR light bits. No default light any more. **`StandardMaterial3D`**
-  (`render/standard_material_3d.h`, a subset: albedo colour / texture, shading Unshaded / Lambert / Toon / Highlight,
+  (`render/3d/standard_material_3d.h`, a subset: albedo colour / texture, shading Unshaded / Lambert / Toon / Highlight,
   specular, emission, cull mode, uv1Scale / uv1Offset, repeat, fog, depth test equal, depth write when translucent,
   wireframe, polygon ID) is a resource: `materials/NAME.material.json` -> dlscene `--materials-out` -> generated
   materials.cpp (DS and PC host), `MaterialEntry` list, `StandardMaterial3D::find`; dlscene's scene runs and the
@@ -2623,7 +2626,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   solid-colour texture (`textures_3d::solidColour`); one toon table per screen (`ShadeTable`: Toon, else Highlight;
   `Renderer::setToonTableTaken` stops overbright quads). Built-in meshes carry 0..1 texture coordinates (x 4096)
   scaled by a texture matrix per textured mesh. **`ScreenEnvironment`'s 3D group**: ambientLightColor, clearColor,
-  fog (begin / end in metres -> `render/fog_table.h`: offset, shift, densities filled by distance), edgeMarking +
+  fog (begin / end in metres -> `render/3d/fog_table.h`: offset, shift, densities filled by distance), edgeMarking +
   edgeColor, antialiasing, alphaScissorThreshold (ALPHA_TEST_REF), wBuffer, toon bands, highlight ramp.
   `ThreeDState` gained FOG_COLOR / FOG_OFFSET / FOG_TABLE / EDGE_COLOR (written at VBlank on the DS); the PC rendering
   engine draws fog (`applyFog`); edges and AA came with 3D-10. `examples/cube` scene `garden`. Meshes were copied
@@ -2707,9 +2710,9 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
 - **Built (3D-14 part 1, 2026-12-05): skeletal animation** (3d-plan.md "Made in 3D-14"). The owner chose: our own
   player with DSMA's method rather than DSMA's runtime (which writes the geometry registers itself, out of order
   with the GeometryList and invisible to the PC host and editor); Godot's node layout; 15 samples a second by
-  default; one bone per vertex, the heaviest. Data: `BonePose` (render/bone_pose.h: 16-bit model-space position
+  default; one bone per vertex, the heaviest. Data: `BonePose` (render/3d/bone_pose.h: 16-bit model-space position
   and quaternion, `blendPoses`, `gxMatrix`), `SkeletonData` / `AnimationData` with entries like `MeshEntry`
-  (render/skeleton_data.h, animation_data.h), `Mesh::boneCount`. Nodes: `Skeleton3D` (names its skeleton, shows
+  (render/3d/skeleton_data.h, animation_data.h), `Mesh::boneCount`. Nodes: `Skeleton3D` (names its skeleton, shows
   the rest pose or an animation's frame), `AnimationPlayer` (a Node: skeleton path, library, autoplay,
   speedScale, play / pause / stop, `animationFinished`). The renderer gives a skinned MeshInstance3D whose parent
   is a Skeleton3D with its bones: load + scale the mesh matrix, store it in slot 30 - n, then per bone restore,

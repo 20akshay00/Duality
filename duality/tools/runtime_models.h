@@ -15,9 +15,9 @@
 
 #pragma once
 
-#include "duality/render/animation_data.h"
-#include "duality/render/mesh.h"
-#include "duality/render/skeleton_data.h"
+#include "duality/render/3d/animation_data.h"
+#include "duality/render/3d/mesh.h"
+#include "duality/render/3d/skeleton_data.h"
 #include "duality/tools/model_converter.h"
 #include "duality/tools/runtime_texture.h"
 

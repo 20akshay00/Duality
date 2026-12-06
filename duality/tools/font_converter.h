@@ -20,7 +20,7 @@
 
 #pragma once
 
-#include "duality/render/font.h"
+#include "duality/render/text/font.h"
 
 #include <string>
 #include <vector>

@@ -2,7 +2,7 @@
 
 #include "duality/core/assert.h"
 #include "duality/nodes/tree/scene_tree.h"
-#include "duality/render/screen_effects.h"
+#include "duality/render/2d/screen_effects.h"
 
 #include <algorithm>
 

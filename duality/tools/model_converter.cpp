@@ -2,8 +2,8 @@
 
 #include "duality/core/hash.h"
 #include "duality/platform/packed_command_writer.h"
-#include "duality/render/mesh.h"
-#include "duality/render/skeleton_data.h"
+#include "duality/render/3d/mesh.h"
+#include "duality/render/3d/skeleton_data.h"
 #include "duality/tools/texture_3d_converter.h"
 
 #include "third_party/cgltf/cgltf.h"
@@ -1831,8 +1831,8 @@ std::string modelsToCpp(const std::vector<ConvertedModel> &models)
          "models.\n\n";
     if (!textures.empty())
         o << artToCpp(textures) << "\n";
-    o << "#include \"duality/render/animation_data.h\"\n#include \"duality/render/mesh.h\"\n"
-         "#include \"duality/render/skeleton_data.h\"\n\n#include <cstdint>\n\nnamespace {\n";
+    o << "#include \"duality/render/3d/animation_data.h\"\n#include \"duality/render/3d/mesh.h\"\n"
+         "#include \"duality/render/3d/skeleton_data.h\"\n\n#include <cstdint>\n\nnamespace {\n";
     int index = 0;
     for (const ConvertedModel &model : models)
         for (const ConvertedMesh &mesh : model.meshes)

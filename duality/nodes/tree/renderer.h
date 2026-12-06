@@ -40,9 +40,9 @@
 #include "duality/nodes/2d/sprite2d.h" // DrawAs
 #include "duality/platform/display_state.h"
 #include "duality/platform/screen_plan.h"
-#include "duality/render/bitmap_sprites.h"
-#include "duality/render/palette_tints.h"
-#include "duality/render/sprite_quads.h"
+#include "duality/render/2d/bitmap_sprites.h"
+#include "duality/render/2d/palette_tints.h"
+#include "duality/render/3d/sprite_quads.h"
 
 #include <cstdint>
 

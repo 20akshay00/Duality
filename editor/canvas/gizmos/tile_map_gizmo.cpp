@@ -1,8 +1,8 @@
 #include "editor/canvas/gizmos/tile_map_gizmo.h"
 
 #include "duality/nodes/2d/tile_map_layer.h"
-#include "duality/render/tile_map_data.h"
-#include "duality/render/tile_set.h"
+#include "duality/render/2d/tile_map_data.h"
+#include "duality/render/2d/tile_set.h"
 
 void TileMapGizmo::draw(const GizmoCanvas &canvas, const Node &node, bool selected, int) const
 {
