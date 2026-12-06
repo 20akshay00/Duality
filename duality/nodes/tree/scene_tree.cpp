@@ -83,7 +83,8 @@ void SceneTree::loadScene(const SceneData &scene)
     // The main engine's scene decides the console's VRAM recipe (3D is drawn there).
     // A Single scene keeps the other screen's plan. If no scene is there yet (the start) and that
     // plan doesn't fit the new recipe (the dual-screen one has no Image layers on the sub engine),
-    // nothing is on it to keep: every layer Off until its own scene comes.
+    // nothing is on it to keep: every layer Off until its own scene comes. A tree without a stage
+    // (the editor's preview) has no other scene either.
     if (engine_ == Engine::Main)
     {
         ScreenPlan other = settings.plan;
@@ -91,7 +92,7 @@ void SceneTree::loadScene(const SceneData &scene)
         {
             other = screen_plan::current(Engine::Sub);
             const EngineVram subVram = assignVram(settings.recipe).engines[int(Engine::Sub)];
-            if (stage_ && !stage_->tree(Engine::Sub).root() && !layoutVram(other, subVram).ok())
+            if ((!stage_ || !stage_->tree(Engine::Sub).root()) && !layoutVram(other, subVram).ok())
                 for (LayerRole &role : other.roles)
                     role = LayerRole::Off;
         }

@@ -165,3 +165,19 @@ TEST(a_viewports_picture_has_a_solid_background_in_its_list)
     engine.run(list);
     CHECK(engine.polygons().polygonCount == 0);
 }
+
+TEST(a_lone_tree_lays_out_the_empty_other_screen_for_the_viewport_recipe)
+{
+    // The editor's preview: a tree without a stage. The sub engine's standard plan has Image layers,
+    // which the recipe can't give it; nothing is there, so every layer goes Off instead of a panic.
+    host_platform::reset();
+    restore2D();
+    {
+        SceneTree tree(Engine::Main);
+        tree.loadScene(always.data);
+        for (LayerRole role : screen_plan::current(Engine::Sub).roles)
+            CHECK(role == LayerRole::Off);
+        tree.unload();
+    }
+    restore2D();
+}
