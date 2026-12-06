@@ -41,8 +41,15 @@ Emulators: `..\melonDS.exe`, `..\DeSmuME.exe`. From PowerShell run `.cmd` files 
 ## Keeping it navigable
 
 - **Includes point down the layers only** (core -> platform -> render/audio/save -> nodes -> editor; inside
-  a folder, the order its CLAUDE.md gives). An operation joining two concepts lives with the higher one.
-- **A folder past ~25 files is split by subsystem** (2d / 3d / text / physics), not by kind of file.
+  a folder, its order). An operation joining two concepts lives with the higher one. **Enforced** by
+  `tools/check_layers.py` (run by `tools/test.cmd`): its `LAYERS` / `ORDERS` tables are the truth; a new
+  subfolder with an order goes into `ORDERS`; `ALLOWED` lists known debts (never add to it to pass a test
+  without the owner's say).
+- **Survey with the script, not by reading files**: `python3 tools/check_layers.py --graph [FOLDER]`
+  (includes between a folder's parts, what it uses, who uses it), `--why A B` (the include lines).
+- **A folder past ~25 code files is split by subsystem** (2d / 3d / text / physics), not by kind of file
+  (the check warns). The other way: **merge a file or folder that has no users of its own, no separate
+  test and no layer boundary to protect**; a small file with a specific name is fine.
 - **A large subsystem has a short `CLAUDE.md`** (20-40 lines): its layers, where to start reading,
   invariants, gotchas. Intent only, no file listings that go stale. Update it in the same change.
 - **Comments in code say why and what a reader must not break**, at the place it applies. Narrative that

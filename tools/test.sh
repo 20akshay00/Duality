@@ -16,6 +16,9 @@ HOST_CXX="${HOST_CXX:-g++}"
 MAKE="make"
 [ -x /c/msys64/usr/bin/make.exe ] && MAKE=/c/msys64/usr/bin/make.exe
 
+# Includes follow the layers; folders past the size limit are listed (CLAUDE.md "Keeping it navigable").
+python3 tools/check_layers.py
+
 "$MAKE" -f tools/test.mk -j"$(nproc)" HOST_CXX="$HOST_CXX"
 ./build/tests/host_tests.exe
 # The docs reader's tests (tests/dldoc), where libclang is installed (tools/test.mk).
