@@ -1,18 +1,22 @@
-# Toolchain download from the editor
+# Toolchain packaged with the editor
 
-Goal: someone who has never set up DS homebrew unzips a release, opens the editor and presses Play.
-The user's own paths come first; fetching the compilers is one option the editor offers, never the
-default it falls into. One piece per session.
+Goal: someone who has never set up DS homebrew unzips a release, opens the editor and presses Play,
+also years from now with nobody maintaining duality. Each release therefore comes in two zips per
+platform, and the larger one carries the toolchain the release was tested with. One piece per session.
+
+| Zip | Contents | For |
+|---|---|---|
+| `duality-<version>-<os>.zip` | the editor and the engine | people with their own toolchain |
+| `duality-<version>-<os>-full.zip` | the same plus `toolchain/` | everyone else; works offline |
 
 ## Hygiene rules (the owner's condition)
 
-- Everything goes in one folder beside the engine, `toolchain/` (next to `build/`, ignored by git).
-  Removing that folder removes all of it.
+- The toolchain lives in one folder beside the engine, `toolchain/` (next to `build/`, ignored by
+  git). Removing that folder removes all of it.
 - Nothing outside it: no PATH or registry changes, no Start Menu entries, no files in the home
   folder, no administrator rights. A toolchain the user installed (C:\msys64, /opt/wonderful) is used
   when present and never touched.
-- Never silent: a dialog says what will be downloaded, roughly how large, and where, with Cancel. The
-  editor's menu has Remove toolchain and Update toolchain.
+- Nothing is downloaded. The editor's menu has Remove toolchain and Reinstall toolchain.
 
 ## What is known (2026-12-06, from wonderful.asie.pl's getting-started pages)
 
@@ -20,69 +24,78 @@ default it falls into. One piece per session.
   Silicon only. Intel Macs and older macOS are not supported.
 - Windows: Wonderful lives at `/opt/wonderful` inside an MSYS2 root ("other installation locations
   are not supported"). Bootstrap: `wf-bootstrap-windows-x86_64.tar.gz`, then `wf-pacman -Syu wf-tools`.
-- Linux and macOS: `wf-installer.sh`. The page does not say where it installs or whether the folder
-  can move.
-- No sizes are published. BlocksDS's own setup page was unreachable, so whether it ships prebuilt
-  binaries outside Wonderful is unchecked.
+- Linux and macOS: `wf-installer.sh` installs to `/opt/wonderful` and edits shell profiles, so
+  duality uses the bootstrap archive instead (piece 1).
+- BlocksDS's package server keeps only its latest package, and Wonderful's dated snapshots stop in
+  2024, so upstream versions can't be pinned.
 
 ## Finding an existing install first
 
-The download is the last resort. The editor checks, in order, and stops at the first that builds:
+The editor checks, in order, and stops at the first that builds:
 
 1. The paths set in Edit > Editor settings, Paths: BlocksDS's folder, the ARM GCC folder (Wonderful), and on
    Windows the MSYS2 folder. Each can be left empty to be found automatically.
 2. The environment: `BLOCKSDS`, `WONDERFUL_TOOLCHAIN` (what duality.mk already reads).
 3. The usual places: `/opt/wonderful`, `/opt/blocksds/core`; on Windows an MSYS2 at `C:\msys64` (or
    one found from its uninstall entry) with Wonderful inside it.
-4. duality's own `toolchain/`.
+4. duality's own `toolchain/` (the full zip).
 
 "Found" means it works, not that a folder exists: ARM GCC runs and BlocksDS's libnds and ndstool are
-there. A Wonderful install without BlocksDS gets an offer to add that one package to it (its own
-`wf-pacman`, with consent) rather than a second copy. devkitPro's devkitARM doesn't count: its libnds
-is a different library.
+there. devkitPro's devkitARM doesn't count: its libnds is a different library. A toolchain the user
+installed has whatever BlocksDS version it has; the editor reads BlocksDS's `version.txt` and warns
+when it differs from the one in `toolchain/toolchain.lock`.
 
-When nothing works, the editor says what is missing and offers two equal choices: "Set paths..."
-(opens Edit > Editor settings, Paths) and "Download into duality's folder...". It never downloads on its own, and
-the paths stay editable afterwards, so a missed install never forces a duplicate.
+When nothing works, the editor says what is missing and offers "Set paths..." (opens Edit > Editor
+settings, Paths), and names the full zip as the other way.
 
-## Design (recommendations; owner to confirm)
+## Design (owner's decisions, 2026-12-06)
 
-- **D1, Windows.** A private MSYS2 in `toolchain/msys64` (the msys2-base archive), with Wonderful at
-  its own `/opt/wonderful` and UCRT64's `make`, `gcc` and `sdl3`. That satisfies Wonderful's fixed path
-  without touching C:\. `tools/build.cmd` uses `toolchain/msys64` when present, else `C:\msys64`.
-- **D2, Linux and macOS.** Wonderful's bootstrap unpacked into `toolchain/wonderful`, if the spike
-  shows it runs from there (WONDERFUL_TOOLCHAIN and BLOCKSDS are already variables in duality.mk). The
-  PC host uses the system's compiler and SDL3; the editor names the one package command to run
-  instead of installing system packages itself.
-- **D3, size.** Two parts, fetched when first needed: the DS part (ARM GCC, BlocksDS) on the first
-  build, the PC part (Windows only: UCRT64 gcc, SDL3) on the first Play on PC. Packages come from
-  the projects' own servers, so duality redistributes no GPL binaries.
-- **D4, versions.** Latest packages at download time, written to `toolchain/versions.txt` and shown
-  in the editor; Update toolchain is explicit, never automatic.
-- **D5, failure.** Download into `toolchain/.partial/` and rename when complete, so an interrupted
-  download never leaves a half toolchain that looks usable.
+- **D1, Windows.** A private MSYS2 in `toolchain/msys64` with Wonderful at its own `/opt/wonderful`
+  and UCRT64's `make`, `gcc`, `sdl3`, `pkgconf` and `diffutils`. CI installs it and the zip carries it
+  installed. MSYS2 holds no absolute paths, so it runs wherever it is unzipped (piece 3 confirms
+  this). `tools/build.cmd` uses `toolchain/msys64` when present, else `C:\msys64`.
+- **D2, Linux and macOS.** The zip carries Wonderful's bootstrap and the package files, not an
+  installed tree, because installed binaries hold absolute paths (piece 1). The first build installs
+  them offline into `toolchain/wonderful` with `wf-pacman -U`, which writes the real folder into the
+  Linux binaries; on macOS the same step then rewrites the paths and signs the files again (piece 1's
+  step A2). The PC host uses the system's compiler and SDL3; the editor names the one package command
+  to run instead of installing system packages itself.
+- **D3, versions.** A release keeps the toolchain it was tested with forever. `toolchain/toolchain.lock`
+  lists each package's name, version and SHA-256. Reinstall toolchain repeats D2's first-run step
+  from the files in the zip (it repairs an install and one whose folder moved); there is no Update.
+  Moving to a newer toolchain is maintainer work. The maintainer ports the engine, and the release
+  workflow picks up what upstream serves that day. Nothing is scheduled.
+- **D4, licence.** The full zips make duality a distributor of GPL binaries (GCC, binutils), so each
+  release also holds their source archives (GPLv3 section 6). Piece 3 works out where each package's
+  source comes from.
+- **D5, sizes.** From piece 1: Windows' toolchain is 1.3 GB installed (without package caches),
+  probably 400-500 MB zipped; Linux's and macOS's package files are about 150 MB. GitHub allows 2 GB
+  per release file.
+- **D6, what still drifts.** On Linux and macOS the PC host uses the system's compiler and SDL3, and a
+  future OS version can change the rules (macOS code signing, for example). The zips depend on GitHub
+  keeping the repository's releases.
 
 ## Pieces
 
-1. **Spike (measure, no editor code).** On Windows: msys2-base unpacked into a test folder, Wonderful
-   and BlocksDS installed inside it, a game built with it. Record download and installed sizes of
-   each part. On Linux (CI container): does Wonderful's bootstrap run from a folder other than
-   `/opt/wonderful`? On macOS 26 (CI): the same.
+1. **Spike (measure, no editor code).** Done; results in Status.
 2. The detection: which toolchain the build would use, shown in the editor (Help > Toolchain), and a
    clear message instead of make's error when none is found. Also a warning when the engine or game
    path contains a space: make can't build there, and "C:\Users\First Last\Downloads" is a likely
    place to unzip a release.
-3. The download dialog and installer for the platform the spike settles first (Windows).
-4. Linux and macOS installers; Remove and Update; README "Getting started" shrinks to "unzip, open,
-   press Play".
+3. The release workflow builds the full zips: the toolchain installed from upstream on the day,
+   `toolchain.lock`, and the GPL source archives. It confirms the Windows toolchain builds the
+   showcase after unzipping into a second folder. Needs the engine ported to BlocksDS 2.0 first.
+4. The first-run install on Linux and macOS (D2); Remove and Reinstall; README "Getting started"
+   shrinks to "unzip, open, press Play".
 
 ## Status
 
 - The prerequisite is done: games' Makefiles take `DUALITY ?=` and the editor passes its
   own engine folder (`editor/project/builds/build_command.h`), so game folders can live anywhere.
-- **Piece 1, Windows half done 2026-12-06.** A private MSYS2 in `toolchain/msys64` works, so D1
-  holds. The showcase compiles for the DS and builds and links for the PC with it alone. Linux and macOS
-  (CI) remain.
+- **Piece 1 done 2026-12-06.** On Windows a private MSYS2 in `toolchain/msys64` works, so D1
+  holds. The showcase compiles for the DS and builds and links for the PC with it alone. On Linux and
+  macOS (CI, branch `spike/toolchain-relocate`) a Wonderful install in a project folder builds a
+  minimal libnds ROM, so D2 holds. The Linux and macOS results follow the Windows ones below.
 
   | Part | Download | Installed |
   |---|---|---|
@@ -111,10 +124,39 @@ the paths stay editable afterwards, so a missed install never forces a duplicate
     ARM GCC is the same build). `platform/nds/exit_in_interrupt.cpp` reads libnds's
     `irq_nesting_level`, gone in 2.0. Its comment expected this (libnds moved FIFO messages to a
     thread). BlocksDS's server keeps only the latest package and Wonderful's dated snapshots stop in
-    2024, so a version can't be pinned. D4 has to change. The engine follows the latest BlocksDS, and CI
-    builds against it so a break shows before users hit it. Porting to 2.0 is a prerequisite of piece 3.
+    2024, so a version can't be pinned upstream. D3 now ships each release's tested toolchain in its full zip.
+    Porting to 2.0 is a prerequisite of piece 3. Ported 2026-12-06: the exit wrap (`--wrap=exit` and
+    its source file) is removed, since libnds 2.0.1's `fifosystem.c` has a FIFO thread; every example
+    and course chapter builds against 2.0.1. Quitting to a loader is not yet tried; C:\msys64 is
+    still on 1.25.0.
   - duality.mk's `HAS_LIBCLANG` counts an existing `dldoc.exe` as proof, so a dldoc built against
     another MSYS2 fails the build (missing DLLs, error 127) instead of skipping the docs. Piece 2
     should test that dldoc runs.
   - The spike's test build is in the scratchpad (showcase copy, `ENGINE_ROOT` overridden so the shared
     engine objects weren't mixed); `toolchain/` keeps the private MSYS2 for piece 3's testing.
+
+  Linux (Ubuntu runner) and macOS 26 (Apple Silicon runner), Wonderful in a folder beside the checkout:
+
+  | | Linux x86-64 | macOS arm64 |
+  |---|---|---|
+  | blocksds-toolchain download | 152 MB | 138 MB |
+  | Installed, with bootstrap and wf-tools | 733 MB | 744 MB |
+  | `wf-pacman` from the folder | works | works |
+  | Minimal libnds ROM | builds | builds after the rewrite below |
+
+  - `wf-pacman` finds its root from its own location. The `wf-config` script does not, because its first
+    line names `/opt/wonderful/bin/wf-lua`. The installer writes `etc/pacman.d/10-blocksds.conf` (a
+    `[blocksds]` section with the `rolling/<platform>/$arch/` server) instead of running it.
+  - On Linux `wf-pacman` rewrites each installed binary's loader and RUNPATH to the folder it installs
+    into (`readelf` shows `<folder>/lib/ld-musl-x86_64.so.1`). The paths are absolute, so moving
+    duality's folder breaks the toolchain. Piece 2's detection runs ARM GCC, which catches that, and
+    offers a reinstall.
+  - On macOS `wf-pacman` leaves `/opt/wonderful/lib/...` in the binaries, and `cc1` fails to load
+    `libzstd.1.dylib`. After every install or update the installer rewrites those paths with
+    `install_name_tool -change` (30 files) and signs each changed file again with `codesign -f -s -`,
+    because arm64 macOS refuses unsigned code. It also rewrites the `#!/opt/wonderful` line of the
+    nine `wf-*` scripts. The spike's step A2 is the reference.
+  - Unpacking the package files directly, without `wf-pacman`, gives Linux binaries that still name
+    `/opt/wonderful` as their loader, so that route needs the same rewrite plus `patchelf`. It has no
+    advantage over running `wf-pacman`.
+  - Delete the branch `spike/toolchain-relocate` once piece 3's release workflow builds the full zips.
