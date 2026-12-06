@@ -35,12 +35,14 @@ jobs:
       - name: System packages
         run: pacman -Syu --noconfirm --needed base-devel git python clang sdl3 pkgconf wget zip
       - uses: actions/checkout@v4
+      # The key names the BlocksDS release the engine targets: raise it when porting to a new one,
+      # or the cache keeps serving the old toolchain.
       - name: Cache the Wonderful toolchain
         id: wonderful-cache
         uses: actions/cache@v4
         with:
           path: /opt/wonderful
-          key: wonderful-blocksds-${{ runner.os }}-v1
+          key: wonderful-blocksds-${{ runner.os }}-2.0.1
       - name: Install BlocksDS (Wonderful)
         if: steps.wonderful-cache.outputs.cache-hit != 'true'
         run: |
