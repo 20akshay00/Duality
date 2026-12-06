@@ -4,6 +4,7 @@
 #include "editor/widgets/panel_focus.h"
 
 #include <cstdio>
+#include <string>
 
 namespace {
 
@@ -38,6 +39,20 @@ void drawLine(const LogLine &line)
         ImGui::TextUnformatted("");
 }
 
+// A line as the clipboard gets it: its time (if any) and its text.
+std::string lineText(const LogLine &line)
+{
+    std::string text;
+    if (line.secondsOfDay >= 0)
+    {
+        const int t = line.secondsOfDay;
+        char time[16];
+        std::snprintf(time, sizeof time, "%02d:%02d:%02d ", t / 3600, t / 60 % 60, t % 60);
+        text = time;
+    }
+    return text + line.text;
+}
+
 } // namespace
 
 void OutputPanel::draw(OutputLog &log)
@@ -66,6 +81,24 @@ void OutputPanel::draw(OutputLog &log)
                     ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1,
                                            withAlpha(line.level == LogLevel::Error ? monitor_style::ERR : monitor_style::WARN, 28));
                 ImGui::TableNextColumn();
+                // The whole row: right-click copies it, or every line.
+                ImGui::PushID(i);
+                ImGui::Selectable("##row", false, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap);
+                if (ImGui::BeginPopupContextItem("##copy"))
+                {
+                    if (ImGui::MenuItem("Copy line"))
+                        ImGui::SetClipboardText(lineText(line).c_str());
+                    if (ImGui::MenuItem("Copy all"))
+                    {
+                        std::string all;
+                        for (const LogLine &l : lines)
+                            all += lineText(l) + "\n";
+                        ImGui::SetClipboardText(all.c_str());
+                    }
+                    ImGui::EndPopup();
+                }
+                ImGui::PopID();
+                ImGui::SameLine(0, 0);
                 if (line.secondsOfDay >= 0)
                 {
                     const int t = line.secondsOfDay;

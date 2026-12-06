@@ -75,6 +75,23 @@ std::optional<BuildProblem> ProblemsPanel::draw()
                 if (ImGui::Selectable("##row", false, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap) &&
                     !p.file.empty())
                     clicked = p;
+                auto problemText = [](const BuildProblem &q, const std::string &from) {
+                    return std::string(q.error ? "error: " : "warning: ") + q.message + "  " + location(q) + "  " + from;
+                };
+                if (ImGui::BeginPopupContextItem("##copy")) // right-click: copy it, or every problem
+                {
+                    if (ImGui::MenuItem("Copy problem"))
+                        ImGui::SetClipboardText(problemText(p, source).c_str());
+                    if (ImGui::MenuItem("Copy all"))
+                    {
+                        std::string all;
+                        for (const auto &[from, list] : sources_)
+                            for (const BuildProblem &q : list)
+                                all += problemText(q, from) + "\n";
+                        ImGui::SetClipboardText(all.c_str());
+                    }
+                    ImGui::EndPopup();
+                }
                 if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
                     editor_tooltip::text("%s\n%s%s", p.message.c_str(), location(p).c_str(),
                                          p.file.empty() ? "" : "\nClick to open it there.");
