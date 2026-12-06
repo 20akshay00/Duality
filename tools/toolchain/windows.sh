@@ -20,7 +20,9 @@ export PATH=/opt/wonderful/bin:$PATH
 # The first run upgrades wf-pacman alone and asks to be run again.
 wf-pacman -Syu --noconfirm wf-tools || true
 wf-pacman -Syu --noconfirm wf-tools
-wf-config repo enable blocks
+# wf-config no longer knows the repository's old name "blocks", so its file is written directly.
+printf '[blocksds]\nServer = https://blocksds.skylyrac.net/packages/rolling/windows/$arch/\n' \
+    > /opt/wonderful/etc/pacman.d/10-blocksds.conf
 wf-pacman -Syu --noconfirm
 wf-pacman -S --noconfirm blocksds-toolchain
 cd "$here"

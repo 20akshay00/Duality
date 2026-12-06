@@ -58,7 +58,9 @@ jobs:
           rm wf-bootstrap-x86_64.tar.gz
           export PATH=/opt/wonderful/bin:$PATH
           wf-pacman -Syu --noconfirm wf-tools
-          wf-config repo enable blocks
+          # wf-config no longer knows the repository's old name "blocks", so its file is written directly.
+          printf '[blocksds]\nServer = https://blocksds.skylyrac.net/packages/rolling/linux/$arch/\n' \
+            > /opt/wonderful/etc/pacman.d/10-blocksds.conf
           wf-pacman -Syu --noconfirm
           wf-pacman -S --noconfirm blocksds-toolchain
       - name: Tests
