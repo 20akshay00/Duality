@@ -2778,6 +2778,24 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   recipe and no scene on the other screen lays that screen out all Off if its old plan doesn't fit (the start).
   examples/dual3d. Known limits: the raw 3D registers are shared by both trees; translucent 3D over 2D flickers on the
   top (captured opaque); no backdrop gradients; the 3D layers don't slide.
+- **Designed (3D-19, 2026-12-06): 3D collision and bodies** (3d-plan.md "Made in 3D-19"; the owner chose each
+  recommendation). Moving shapes are spheres and capsules (moving boxes later); fixed shapes any of sphere, box,
+  capsule, convex hull, mesh triangles, world boundary. One primitive, as Phase 12: a shape is a convex core grown by
+  a radius, and a moving point or segment is cast against the other's core grown by both radii, feature by feature
+  (faces linear, edges and corners quadratic), in integers. Mesh collision from glTF nodes named `-col` / `-colonly`,
+  with an X/Z cell grid built by the converter. The shape is the object's property, as in 2D; a separate
+  `PhysicsServer3D` (`SceneTree::physics3d()`); nodes in `nodes/3d/physics/`; metres in fx12.
+- **Built (3D-19 part 1, 2026-12-06): casts and nodes.** `core/math/geometry/rounded_core.*`: `ConvexCore` (corners,
+  face normals, a `CoreTopology`: point, segment, triangle, box), `castPointCore` / `castSegmentCore` /
+  `castPointPlane`, `coreDistance` / `coreSegmentDistance`, `coresOverlap` (separating axes, for two boxes). A
+  contact counts only if the motion goes into the surface by more than about 1 mm per step (grazing contacts, such as
+  a mesh's inner edges, are ignored); on a tie the surface run into less wins. Motions over 4 m are cast in pieces;
+  each hit also returns `travel` (the motion before contact, rounded towards zero), finer than `motion * t` on long
+  rays. Nodes in `nodes/3d/physics/`: `CollisionObject3D` (`shape` Sphere / Box / Capsule / WorldBoundary,
+  `radius`, `halfSize`, `height`, `layer`, `mask`; no one-way in 3D, as in Godot), `Area3D`, `PhysicsBody3D`
+  (`moveAndCollide`, `KinematicCollision3D`), `StaticBody3D`, `RayCast3D` (default target (0, -1, 0)).
+  `PhysicsServer3D` (`nodes/tree/physics_server3d.*`) copies PhysicsServer's overlap bookkeeping (a shared template
+  would remove the copy). Convex hulls come with mesh shapes in part 2 (Godot's `-convcol` hint).
 
 ## Rules that keep a 3DS port possible
 

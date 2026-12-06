@@ -32,6 +32,7 @@
 #include "duality/core/memory/bump_allocator.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/tree/physics_server.h"
+#include "duality/nodes/tree/physics_server3d.h"
 #include "duality/nodes/tree/gui_input.h"
 #include "duality/nodes/object/node.h"
 #include "duality/nodes/io/scene_loader.h"
@@ -196,11 +197,14 @@ public:
     // after propagate().
     /// This tree's collision world: the bodies and areas of its scene, and queries on them.
     PhysicsServer &physics() { return physics_; }
+    /// This tree's 3D collision world: the 3D bodies and areas of its scene, and queries on them.
+    PhysicsServer3D &physics3d() { return physics3d_; }
 
     // The GUI pass (gui_input.h); the app loop runs gui().update() before process().
     GuiInput &gui() { return gui_; }
     const GuiInput &gui() const { return gui_; }
     const PhysicsServer &physics() const { return physics_; }
+    const PhysicsServer3D &physics3d() const { return physics3d_; }
 
     // Cameras (camera2d.h): registered while in the tree; the app loop runs
     // updateCameras() after propagate(). The camera covering a screen: the last
@@ -252,6 +256,7 @@ private:
     int freeCount_ = 0;
     ScenePoolBase *pools_ = nullptr; // every initialised ScenePool (a linked list through the pools)
     PhysicsServer physics_;
+    PhysicsServer3D physics3d_;
     GuiInput gui_;
     static constexpr int MAX_CAMERAS = 8;
     Camera2D *cameras_[MAX_CAMERAS] = {};

@@ -35,6 +35,7 @@ docs/learning/3d.html.
 | 3D-14 skeletal animation | part 1 77787e4 (checked); part 2 e64397f, owner's PC / DS / editor check pending; 3d.html 5m |
 | 3D-15 dual-screen 3D | done 2026-12-05; melonDS, PC and DSi checked; 3d.html 6 |
 | 3D-16 capture tricks | part 1 (render-to-texture, echo with 3D) 2026-12-06; PC and DS checked; 3d.html 6b. Part 2 (multipass) not started |
+| 3D-19 3D collision and bodies | part 1 (casts, shapes, Area3D, StaticBody3D, RayCast3D, PhysicsServer3D) 2026-12-06, PC tests only; part 2 not started |
 | (all others) | not started |
 
 ## Decisions
@@ -319,6 +320,27 @@ Made in 3D-16 (2026-12-06, owner):
 - Build: fixed-point shapes (sphere, box, capsule, convex, mesh from a model), `Area3D`,
   `StaticBody3D`, `CharacterBody3D` (moveAndSlide, floor), `RayCast3D`, queries in PhysicsServer.
 - Done when: tests; a character walking on an imported level.
+
+Made in 3D-19 (2026-12-06, owner chose each recommendation):
+- **Moving shapes are spheres and capsules**; fixed shapes are any: sphere, box (turned with the node),
+  capsule, convex hull, mesh triangles, world boundary (a plane). **Note:** Godot lets any shape move;
+  moving boxes (and convex hulls) are left for later. They need vertex-face and edge-edge contacts
+  between two polytopes, which the D2 primitive does not cover yet. A body whose shape can't move
+  refuses `moveAndCollide` with a clear error.
+- **One primitive, as in 2D**: every shape is a convex core grown by a radius (sphere = point + r,
+  capsule = segment + r, box = 8 corners, triangle = 3 corners). Moving A against B is A's core (a point
+  or a segment) against B's core grown by r_A + r_B, tested feature by feature: faces (offset planes,
+  linear), edges (cylinders, quadratic), corners (spheres, quadratic); a segment adds axis-against-edge
+  (linear) and corner-against-side (quadratic). Integer, deterministic, limits asserted. Not GJK.
+- **Mesh collision from a model**: Godot's import hints, a glTF node named `...-col` (drawn and
+  collides) or `...-colonly` (collides only). The converter builds an X/Z grid of cells listing
+  triangles, PC-side, stored in the ROM; a query tests only the cells under its path.
+- **Structure like 2D**: the shape is a property of the collision object (no CollisionShape3D child);
+  a separate `PhysicsServer3D` (`SceneTree::physics3d()`) with the overlap pass for `Area3D`,
+  `raycast`, `castShape`; nodes in `nodes/3d/physics/`, casts in `core/math/geometry/`; metres in fx12.
+- **Two sessions.** 1: casts + tests, shapes but meshes, CollisionObject3D, Area3D, StaticBody3D,
+  RayCast3D, PhysicsServer3D. 2: CharacterBody3D (moveAndSlide, floor), mesh shapes (converter + grid),
+  editor drawing of shapes, the walking demo.
 
 ### 3D-20 Showcase and a small 3D game
 - Depends: most. Build: 3D vignettes in examples/showcase (one per trick) and a small game.

@@ -224,7 +224,10 @@ void SceneStage::propagate(const ScreenLayout &base)
 void SceneStage::updatePhysics()
 {
     for (SceneTree &t : trees_)
+    {
         t.physics().update();
+        t.physics3d().update();
+    }
 }
 
 void SceneStage::applyFrees()

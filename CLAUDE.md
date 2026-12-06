@@ -70,7 +70,7 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   `texture_memory.h`: 3D texture formats and memory books) -> `render/` (`text/` -> `textures/` -> `2d/`,
   `3d/`), `audio/`,
   `save/` -> `nodes/` (`object/` Node, registry, signals; `tree/` SceneTree, renderer, tweens, transitions,
-  SceneStage, `renderer_3d`; `io/` scene files; node types in `2d/` (`canvas/` -> `physics/`, `effects/`), `3d/`, `audio/`, `gui/`) -> the game. Tests mirror the folders.
+  SceneStage, `renderer_3d`; `io/` scene files; node types in `2d/` (`canvas/` -> `physics/`, `effects/`), `3d/` (with `physics/`), `audio/`, `gui/`) -> the game. Tests mirror the folders.
   `duality/asset_pipeline/` (the files a person edits and their converters: `project/` -> `art/` ->
   `sound/`, `fonts/`, `maps/`, `models/` -> `scenes/`; `source_code/`) and `tools/` (the programs, `dlscene`)
   are PC-only, never in a ROM; so is
@@ -83,7 +83,7 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   editor's Project > Watch the DSi, `editor/project/builds/dsi_watch`). The editor's Play target
   "DSi (Wi-Fi)" (R5): `game_runner` + `remote_run/dsi_choice`, panel `editor/panels/output/dsi_panel`.
 - **`hardware_probes/`**: throwaway raw-libnds ROMs, each answering one hardware question (`wifi/`: R0's
-  round trips and speed; `dual_3d/`: 3D on both screens). Not part of the engine; outside the layer check.
+  round trips and speed; `dual_3d/`: 3D on both screens; `multipass/`: one picture in two halves). Not part of the engine; outside the layer check.
 - **Editor** (`editor/`, above everything; its CLAUDE.md): `document/` (plain C++, tested:
   `scene_queries/` -> `undo/` -> `tree_edits/`, `value_edits/` -> `open_scenes/`; its CLAUDE.md) ->
   `output_log/` -> `project/` (`game_folder/`, `node_types/`, `builds/`: Play and export) -> `widgets/` (ImGui pieces

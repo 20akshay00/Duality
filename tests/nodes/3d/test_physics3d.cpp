@@ -1,0 +1,211 @@
+// Tests for 3D collision nodes: moveAndCollide against boxes, spheres and a world boundary, capsules,
+// raycasts and RayCast3D, Area3D's signals, layers.
+
+#include "duality/nodes/3d/physics/area3d.h"
+#include "duality/nodes/3d/physics/physics_body3d.h"
+#include "duality/nodes/3d/physics/ray_cast3d.h"
+#include "duality/nodes/3d/physics/static_body3d.h"
+#include "duality/nodes/tree/scene_tree.h"
+#include "tests/check.h"
+
+#include <string>
+
+namespace {
+
+bool near(fx12 a, fx12 b, int tolerance) { return (a - b).raw() <= tolerance && (b - a).raw() <= tolerance; }
+bool near(Vector3 a, Vector3 b, int tolerance)
+{
+    return near(a.x, b.x, tolerance) && near(a.y, b.y, tolerance) && near(a.z, b.z, tolerance);
+}
+constexpr int MM = 4096 / 500; // positions: within 2 mm
+constexpr int N = 4096 / 100;  // normals: within 0.01
+
+void box(CollisionObject3D &o, Vector3 at, Vector3 half)
+{
+    o.shape = CollisionShape3D::Box;
+    o.position = at;
+    o.halfSize = half;
+}
+
+void ball(CollisionObject3D &o, Vector3 at, fx12 radius)
+{
+    o.shape = CollisionShape3D::Sphere;
+    o.position = at;
+    o.radius = radius;
+}
+
+} // namespace
+
+TEST(move_and_collide_3d_stops_at_a_box)
+{
+    Node3D root;
+    PhysicsBody3D b;
+    StaticBody3D wall;
+    ball(b, {0, 0, 0}, 0.5);
+    box(wall, {3, 0, 0}, {0.5, 2, 2}); // its face at x = 2.5
+    root.addChild(b);
+    root.addChild(wall);
+    SceneTree tree;
+    tree.setRoot(root);
+
+    KinematicCollision3D c = b.moveAndCollide({4, 0, 0});
+    CHECK(c && c.collider == &wall);
+    CHECK(near(c.normal, Vector3{-1, 0, 0}, N));
+    CHECK(near(b.position, {2, 0, 0}, MM));
+    CHECK(near(c.travel + c.remainder, {4, 0, 0}, 1));
+    CHECK(near(c.position, {2.5, 0, 0}, MM));
+    // Touching it now: moving away or along is free.
+    CHECK(!b.moveAndCollide({-1, 0, 0}, true));
+    CHECK(!b.moveAndCollide({0, 1, 1}, true));
+    CHECK(b.moveAndCollide({1, 0, 0}, true));
+}
+
+TEST(move_and_collide_3d_follows_a_turned_box)
+{
+    // A box turned 45 degrees about y: its corner edge points at the ball along x, at x = 3 - 0.7071.
+    Node3D root;
+    PhysicsBody3D b;
+    StaticBody3D crate;
+    ball(b, {0, 0, 0}, 0.5);
+    box(crate, {3, 0, 0}, {0.5, 0.5, 0.5});
+    crate.rotation = EulerAngles{0, 4096, 0}; // an eighth of a turn
+    root.addChild(b);
+    root.addChild(crate);
+    SceneTree tree;
+    tree.setRoot(root);
+    KinematicCollision3D c = b.moveAndCollide({4, 0, 0});
+    CHECK(c && c.collider == &crate);
+    CHECK(near(b.position, {fx12(3 - 0.70711 - 0.5), 0, 0}, MM));
+    CHECK(near(c.normal, Vector3{-1, 0, 0}, N)); // straight back off the edge
+}
+
+TEST(capsule_lands_on_a_world_boundary_and_slides)
+{
+    Node3D root;
+    PhysicsBody3D player;
+    StaticBody3D floor;
+    player.shape = CollisionShape3D::Capsule;
+    player.radius = 0.5;
+    player.height = 2; // its lowest point 1 m under its centre
+    player.position = {0, 3, 0};
+    floor.shape = CollisionShape3D::WorldBoundary;
+    root.addChild(player);
+    root.addChild(floor);
+    SceneTree tree;
+    tree.setRoot(root);
+
+    KinematicCollision3D c = player.moveAndCollide({0, -4, 0});
+    CHECK(c && c.collider == &floor && near(c.normal, Vector3::UP, N));
+    CHECK(near(player.position, {0, 1, 0}, MM));
+    CHECK(near(c.position, {0, 0, 0}, MM));
+    CHECK(!player.moveAndCollide({2, 0, -1})); // walking along the floor
+    CHECK(near(player.position, {2, 1, -1}, MM));
+}
+
+TEST(capsule_meets_a_sphere_with_its_side)
+{
+    // A capsule standing at the origin (axis from y = -0.5 to 0.5, radius 0.5) moving along x towards a
+    // ball of 0.5 at (3, 0.2, 0): side against ball, centres 1 m apart at the contact: x = 2.
+    Node3D root;
+    PhysicsBody3D player;
+    StaticBody3D rock;
+    player.shape = CollisionShape3D::Capsule;
+    ball(rock, {3, 0.2, 0}, 0.5);
+    root.addChild(player);
+    root.addChild(rock);
+    SceneTree tree;
+    tree.setRoot(root);
+    KinematicCollision3D c = player.moveAndCollide({3, 0, 0});
+    CHECK(c && c.collider == &rock && near(c.normal, Vector3{-1, 0, 0}, N));
+    CHECK(near(player.position, {2, 0, 0}, MM));
+}
+
+TEST(raycast_3d_and_ray_cast_node)
+{
+    Node3D root;
+    StaticBody3D floor;
+    Area3D zone;
+    RayCast3D ray;
+    box(floor, {0, -0.5, 0}, {8, 0.5, 8}); // top at y = 0
+    ball(zone, {0, 2, 0}, 0.5);
+    ray.position = {0, 5, 0};
+    ray.targetPosition = {0, -10, 0};
+    root.addChild(floor);
+    root.addChild(zone);
+    root.addChild(ray);
+    SceneTree tree;
+    tree.setRoot(root);
+
+    CHECK(ray.isColliding() && ray.collider() == &floor); // areas aren't hit unless asked
+    CHECK(near(ray.collisionPoint(), {0, 0, 0}, MM));
+    CHECK(near(ray.collisionNormal(), Vector3::UP, N));
+
+    ray.collideWithAreas = true;
+    ray.forceRaycastUpdate();
+    CHECK(ray.collider() == &zone);
+    CHECK(near(ray.collisionPoint(), {0, 2.5, 0}, MM));
+
+    RayQuery3D q;
+    q.from = {0, 0, 0}; // starting inside nothing: on the floor's top, heading up
+    q.to = {0, 10, 0};
+    CHECK(!tree.physics3d().raycast(q));
+    q.mask = 2; // the floor is on layer 1 only
+    q.from = {0, 5, 0};
+    q.to = {0, -5, 0};
+    CHECK(!tree.physics3d().raycast(q));
+}
+
+namespace {
+std::string events3d;
+void onBodyIn3d(PhysicsBody3D &) { events3d += "in "; }
+void onBodyOut3d(PhysicsBody3D &) { events3d += "out "; }
+} // namespace
+
+TEST(area_3d_reports_bodies)
+{
+    events3d.clear();
+    Node3D root;
+    Area3D zone;
+    PhysicsBody3D b;
+    box(zone, {0, 0, 0}, {1, 1, 1});
+    zone.mask = 1;
+    ball(b, {4, 0, 0}, 0.5);
+    root.addChild(zone);
+    root.addChild(b);
+    SceneTree tree;
+    tree.setRoot(root);
+    zone.bodyEntered.connect<&onBodyIn3d>();
+    zone.bodyExited.connect<&onBodyOut3d>();
+
+    tree.propagate();
+    tree.physics3d().update();
+    CHECK(events3d.empty());
+    b.moveAndCollide({-3, 0, 0}); // 1 m from the zone's centre: the ball reaches into it
+    tree.propagate();
+    tree.physics3d().update();
+    CHECK(events3d == "in ");
+    b.moveAndCollide({3, 0, 0});
+    tree.propagate();
+    tree.physics3d().update();
+    CHECK(events3d == "in out ");
+}
+
+TEST(collision_objects_3d_overlap_tests)
+{
+    Node3D root;
+    Area3D a, b, c, d;
+    box(a, {0, 0, 0}, {0.5, 0.5, 0.5});
+    box(b, {0.9, 0, 0}, {0.5, 0.5, 0.5});   // boxes overlapping by 0.1
+    ball(c, {0, 0.9, 0}, 0.5);              // a ball 0.1 into a's top
+    ball(d, {0, 0, 1.0}, 0.5);              // touching a's face only
+    root.addChild(a);
+    root.addChild(b);
+    root.addChild(c);
+    root.addChild(d);
+    SceneTree tree;
+    tree.setRoot(root);
+    CHECK(a.overlaps(b));
+    CHECK(a.overlaps(c));
+    CHECK(!a.overlaps(d));
+    CHECK(!c.overlaps(d));
+}
