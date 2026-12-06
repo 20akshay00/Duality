@@ -269,6 +269,8 @@ volatile uint16_t keptPolygons = 0, keptVertices = 0;
 uint8_t bufferedLines = 46;
 uint16_t loggedFlags = 0; // the same, since the last reportFrameSecond (its log line; threeDLoad's are the game's)
 uint16_t loadFlags = 0; // gx_control::LINE_UNDERFLOW | RAM_OVERFLOW seen since threeDLoad
+// runGeometryTests' waits since the last reportFrameSecond, logged there when one was slow.
+uint32_t testCalls = 0, slowTests = 0, slowestTestTicks = 0;
 
 void waitForGeometryDma()
 {
@@ -1061,6 +1063,10 @@ void reportFrameSecond(int frames, int dropped, uint32_t meanMicros, uint32_t sl
     // The 3D budget's two failures, at most one line a second (3D-17): the hardware's own flags.
     const uint16_t flags = loggedFlags;
     loggedFlags = 0;
+    if (slowTests > 0) // a test list waited behind the last list's swap (up to a frame)
+        debug::log("3D tests: %lu of %lu runs waited over 1 ms, slowest %lu us", (unsigned long)slowTests,
+                   (unsigned long)testCalls, (unsigned long)ticksToMicros(slowestTestTicks));
+    testCalls = slowTests = slowestTestTicks = 0;
     if (flags & gx_control::RAM_OVERFLOW)
         debug::log("3D: polygons dropped this second, polygon or vertex memory full (last list kept %d of 2048 "
                    "polygons, %d of 6144 vertices)", int(keptPolygons), int(keptVertices));
@@ -1095,10 +1101,21 @@ GxTestResults runGeometryTests(const uint32_t *words, int count)
     GxTestResults r;
     if (!threeDOn || geometrySending || swapWaiting)
         return r;
+    const uint32_t start = cpuGetTiming();
+    const uint32_t statusBefore = GFX_STATUS;
     for (int i = 0; i < count; i++)
         GFX_FIFO = words[i];
     while (GFX_STATUS & (GFX_STATUS_BUSY | GFX_STATUS_TEST_BUSY))
-        ;
+        DL_ASSERT(cpuGetTiming() - start < BUS_CLOCK / 20,
+                  "3D tests: the geometry engine still busy after 50 ms. GXSTAT before 0x%08lx, now 0x%08lx; "
+                  "%d words; vblanks %d",
+                  (unsigned long)statusBefore, (unsigned long)GFX_STATUS, count, int(vblanks));
+    const uint32_t waited = cpuGetTiming() - start;
+    testCalls = testCalls + 1;
+    if (waited > slowestTestTicks)
+        slowestTestTicks = waited;
+    if (waited > BUS_CLOCK / 1000)
+        slowTests = slowTests + 1;
     r.ran = true;
     r.boxInside = GFX_STATUS & GFX_STATUS_TEST_INSIDE;
     for (int i = 0; i < 4; i++)
