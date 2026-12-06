@@ -20,7 +20,7 @@ One line per piece: when, commit, pending checks. What a piece built: its commit
 | S-1 site scaffold, S-2 class reference generator | done 2026-12-03, 3e887a3 |
 | S-3 internals pages (site/internals/) | outline only (2026-12-06) |
 | S-4 look and theme | done 2026-12-03, 4454a52 + 9f0ed6e |
-| S-5 getting-started guide | not started |
+| S-5 getting-started guide | done 2026-12-06 (site/getting-started/index.md, one page); owner to try the first-project and first-script steps in the editor |
 | R-1 longer type descriptions | done 2026-12-03, 433a7ee |
 | O-0 onboarding plan in detail | done 2026-12-03, a460267 (docs/onboarding-outline.md, numbers.md, glossary.md) |
 | W-1 widget kit | done 2026-12-03, a7665c6 (site/_static/widgets/, site/widget-kit.md) |
