@@ -78,12 +78,18 @@ recipe_folder() {
     grep -l "^package_$1()" "$work"/wp/packages/*/PKGBUILD | head -1 | sed "s|^$work/wp/||; s|/PKGBUILD$||"
 }
 
-# download URL FILE: GitHub's runners can't reach gmplib.org, so GMP falls back to GNU's mirror.
+# download URL FILE, with a second place for sites that fail: GitHub's runners can't reach gmplib.org,
+# and zlib.net keeps only the latest release (older ones lose their signature).
 download() {
-    local mirror=""
-    case "$1" in *//gmplib.org/*) mirror="https://ftpmirror.gnu.org/gnu/gmp/${1##*/}" ;; esac
+    local mirror="" f=${1##*/} v
+    case "$1" in
+        *//gmplib.org/*) mirror="https://ftpmirror.gnu.org/gnu/gmp/$f" ;;
+        *//zlib.net/*) v=${f#zlib-}; v=${v%%.tar*}
+            mirror="https://github.com/madler/zlib/releases/download/v$v/$f" ;;
+    esac
     curl -fsSL --retry 3 --connect-timeout 30 -o "$2" "$1" ||
-        { [ -n "$mirror" ] && curl -fsSL --retry 3 --connect-timeout 30 -o "$2" "$mirror"; }
+        { [ -n "$mirror" ] && curl -fsSL --retry 3 --connect-timeout 30 -o "$2" "$mirror"; } ||
+        { echo "can't download $1" >&2; return 1; }
 }
 
 # fetch ENTRY SHA256 VERSION: one source entry (NAME::URL or URL) into upstream/. A git entry is packed at the
