@@ -28,7 +28,10 @@ with "continue the reorg" and do the first step not marked done.
 4. **render/** (51). 2D / 3D / text. Whether `texel_format` and `texture_memory` belong in `platform/`
    (clears the last `ALLOWED` entries).
 5. **nodes/2d** (50). Physics bodies and shapes; screen effects.
-6. **duality/tools** (61). The converters and `dlscene`, PC-only.
+6. **duality/tools** (61). The converters and `dlscene`, PC-only. Its name clashes with the repo's `tools/`
+   (programs and scripts): give it a specific one (it is the conversion library the programs, the editor
+   and the tests share). `tools/dlscene/main.cpp` is 914 lines: move its logic into the library, where it
+   can be tested, leaving a thin entry point like the other programs'.
 7. **editor/document** (56). Plain C++, tested: the scene file, commands.
 8.-9. **The rest of the editor**, two folders per session.
 10. **Wrap-up**: rename `core/math/geometry/geometry.h` (generic name); look for merges across the tree;
