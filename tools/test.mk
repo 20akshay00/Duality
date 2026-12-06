@@ -11,7 +11,7 @@
 # are SDL-free on purpose, so their results can be tested sample by sample and pixel by pixel.
 # duality/pc_tools/ (the PC host's monitor, scene reloading) is left out like platform/pc. Also the
 # editor's document layer (editor/document: no SDL, no ImGui) and the canvas's view maths
-# (editor/canvas/canvas_view.cpp), the logo (editor/widgets/editor_logo.cpp), the Output panel's highlighting (editor/output_log/log_highlight.cpp), shape geometry (editor/canvas/gizmos/shape_geometry.cpp), the
+# (editor/canvas/view_2d/canvas_view.cpp), the logo (editor/widgets/editor_logo.cpp), the Output panel's highlighting (editor/output_log/log_highlight.cpp), shape geometry (editor/canvas/view_2d/gizmos/shape_geometry.cpp), the
 # type catalog and the script templates (editor/project/), tested in tests/editor/.
 
 HOST_CXX ?= g++
@@ -26,9 +26,9 @@ SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
         $(wildcard duality/platform/pc/ds_display/*.cpp duality/platform/pc/ds_sound/*.cpp) \
         $(shell find editor/document -name '*.cpp') \
         editor/widgets/editor_logo.cpp editor/output_log/log_highlight.cpp \
-        editor/canvas/canvas_view.cpp editor/canvas/orbit_camera.cpp editor/canvas/transform_gizmo_3d.cpp editor/canvas/view_3d_renderer.cpp editor/canvas/view_grid.cpp editor/canvas/gizmos/shape_geometry.cpp editor/canvas/json_tokens.cpp \
-        editor/project/type_catalog.cpp editor/project/script_template.cpp editor/project/property_label.cpp \
-        editor/project/project_files.cpp editor/project/asset_report.cpp editor/project/file_import.cpp editor/project/build_problems.cpp editor/project/signal_connections.cpp editor/project/project_watcher.cpp editor/project/file_operations.cpp \
+        editor/canvas/view_2d/canvas_view.cpp editor/canvas/view_3d/orbit_camera.cpp editor/canvas/view_3d/transform_gizmo_3d.cpp editor/canvas/view_3d/view_3d_renderer.cpp editor/canvas/view_3d/view_grid.cpp editor/canvas/view_2d/gizmos/shape_geometry.cpp editor/canvas/source_tab/json_tokens.cpp \
+        editor/project/node_types/type_catalog.cpp editor/project/node_types/script_template.cpp editor/project/node_types/property_label.cpp \
+        editor/project/game_folder/project_files.cpp editor/project/game_folder/asset_report.cpp editor/project/game_folder/file_import.cpp editor/project/builds/build_problems.cpp editor/project/node_types/signal_connections.cpp editor/project/game_folder/project_watcher.cpp editor/project/game_folder/file_operations.cpp \
         link/watch_stream.cpp link/dsi_choice.cpp link/frames_history.cpp \
         $(shell find tests -name '*.cpp' -not -path 'tests/dldoc/*')
 OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))

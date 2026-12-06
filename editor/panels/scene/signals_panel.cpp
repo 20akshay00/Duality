@@ -6,7 +6,7 @@
 #include "editor/document/value_edits/disconnect_signal_command.h"
 #include "editor/document/scene_queries/node_values.h"
 #include "editor/widgets/panel_focus.h"
-#include "editor/project/signal_connections.h"
+#include "editor/project/node_types/signal_connections.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
 
 #include <algorithm>

@@ -1,7 +1,7 @@
 #include "editor/widgets/editor_icons.h"
 
 #include "duality/asset_pipeline/project/utf8_path.h"
-#include "editor/project/type_catalog.h"
+#include "editor/project/node_types/type_catalog.h"
 #include "third_party/lodepng/lodepng.h"
 
 #include <algorithm>

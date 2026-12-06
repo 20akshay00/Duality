@@ -1,7 +1,7 @@
-// Tests for ProjectWatcher (editor/project/project_watcher.h): which outside changes it
+// Tests for ProjectWatcher (editor/project/game_folder/project_watcher.h): which outside changes it
 // reports, and that it reports each once.
 
-#include "editor/project/project_watcher.h"
+#include "editor/project/game_folder/project_watcher.h"
 #include "tests/check.h"
 
 #include <fstream>

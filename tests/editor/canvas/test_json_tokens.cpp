@@ -1,6 +1,6 @@
-// Tests for the Source view's tokens (editor/canvas/json_tokens.h).
+// Tests for the Source view's tokens (editor/canvas/source_tab/json_tokens.h).
 
-#include "editor/canvas/json_tokens.h"
+#include "editor/canvas/source_tab/json_tokens.h"
 #include "tests/check.h"
 
 namespace {

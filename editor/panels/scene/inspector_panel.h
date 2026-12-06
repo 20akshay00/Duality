@@ -17,7 +17,7 @@
 #include "editor/document/scene_queries/instance_paths.h"
 #include "editor/output_log/output_log.h"
 #include "editor/panels/scene/property_editor.h"
-#include "editor/project/type_catalog.h"
+#include "editor/project/node_types/type_catalog.h"
 
 #include "imgui.h"
 

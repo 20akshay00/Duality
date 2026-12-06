@@ -19,7 +19,7 @@
 
 #include "duality/asset_pipeline/scenes/scene_file.h"
 #include "duality/core/color.h"
-#include "editor/project/type_catalog.h"
+#include "editor/project/node_types/type_catalog.h"
 
 #include "imgui.h"
 

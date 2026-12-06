@@ -13,7 +13,7 @@
 
 #pragma once
 
-#include "editor/project/type_catalog.h"
+#include "editor/project/node_types/type_catalog.h"
 
 #include "imgui.h"
 

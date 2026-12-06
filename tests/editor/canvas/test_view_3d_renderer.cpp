@@ -1,4 +1,4 @@
-// Tests for the editor's free 3D view (editor/canvas/view_3d_renderer.h): the DS's 3D engines at
+// Tests for the editor's free 3D view (editor/canvas/view_3d/view_3d_renderer.h): the DS's 3D engines at
 // another size (GeometryEngine::setScreenSize, RenderingEngine::setSize), pixels traced back to the
 // meshes that drew them, outlines, and drawing again only when something changed.
 
@@ -6,8 +6,8 @@
 #include "duality/nodes/3d/mesh_instance3d.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/3d/mesh.h"
-#include "editor/canvas/orbit_camera.h"
-#include "editor/canvas/view_3d_renderer.h"
+#include "editor/canvas/view_3d/orbit_camera.h"
+#include "editor/canvas/view_3d/view_3d_renderer.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 

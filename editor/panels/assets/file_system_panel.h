@@ -1,5 +1,5 @@
 // FileSystemPanel: the game folder as a tree, as Godot's FileSystem dock (docs/editor-plan.md,
-// section 5.8; the model is editor/project/project_files.h). Rows are drawn like the scene
+// section 5.8; the model is editor/project/game_folder/project_files.h). Rows are drawn like the scene
 // tree's (tree_row.h), with an icon per kind of file (editor/icons/files/). Folders start
 // folded; the filter keeps the files whose name contains the text, and their folders.
 //
@@ -11,14 +11,14 @@
 // Files: New folder (in the menu, also on the empty space below the rows), Rename (F2),
 // Delete (Del; to the Recycle Bin on Windows, after a question), and drag a row onto a
 // folder row (or the empty space: the project folder) to move it. The app carries them
-// out and updates the scenes that name a renamed asset (editor/project/file_operations.h).
+// out and updates the scenes that name a renamed asset (editor/project/game_folder/file_operations.h).
 //
 // Drag an asset elsewhere (dragged as its name, asset_drag.h): onto the canvas (a
 // texture makes a Sprite2D, a scene or a map an instance, where it's dropped), onto a
 // scene tree row (the same, as that node's child), onto an inspector field of its kind.
 //
 // Files dragged in from the system's file manager are copied into the project
-// (editor/project/file_import.h): dropped on a folder row, into that folder if it suits
+// (editor/project/game_folder/file_import.h): dropped on a folder row, into that folder if it suits
 // their kind; the folder they'll land in is outlined while they're dragged over it.
 //
 // The folder is read again every two seconds while the panel is drawn: files added,
@@ -26,8 +26,8 @@
 
 #pragma once
 
-#include "editor/project/editor_project.h"
-#include "editor/project/project_files.h"
+#include "editor/project/game_folder/editor_project.h"
+#include "editor/project/game_folder/project_files.h"
 #include "editor/widgets/tree_row.h"
 
 #include <optional>

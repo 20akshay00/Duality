@@ -23,7 +23,7 @@ ifneq ($(MAKECMDGOALS),clean)
     SDL_CFLAGS := $(shell pkg-config --cflags sdl3)
     # -mwindows would hide the console, where the editor also writes its messages.
     SDL_LIBS   := $(filter-out -mwindows,$(shell pkg-config --libs sdl3))
-    # Windows: shell32 for the recycle bin (editor/project/recycle_bin.cpp), dwmapi for the dark
+    # Windows: shell32 for the recycle bin (editor/project/game_folder/recycle_bin.cpp), dwmapi for the dark
     # title bar (editor/app/window_frame.cpp).
     # ws2_32 and iphlpapi for watching a DSi over Wi-Fi (link/dsi_watcher.h).
     ifeq ($(OS),Windows_NT)
@@ -49,12 +49,12 @@ IMGUI_CXXFLAGS := -std=c++20 $(OPT) -I$(IMGUI_DIR) $(SDL_CFLAGS)
 
 OBJS       := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
 
-# The 3D view's per-pixel code (the PC's 3D engines, editor/canvas/view_3d_renderer.h) at -O2
+# The 3D view's per-pixel code (the PC's 3D engines, editor/canvas/view_3d/view_3d_renderer.h) at -O2
 # without UBSan: about twice as fast as -O1 with it. The tests still build it with UBSan.
 # (DEBUG=1 keeps -O0 for everything.)
 HOT_3D_OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,duality/platform/pc/ds_display/geometry_engine.cpp \
                  duality/platform/pc/ds_display/rendering_engine.cpp duality/platform/pc/ds_display/texture_sampler.cpp \
-                 duality/platform/pc/ds_display/polygon_clipper.cpp editor/canvas/view_3d_renderer.cpp)
+                 duality/platform/pc/ds_display/polygon_clipper.cpp editor/canvas/view_3d/view_3d_renderer.cpp)
 ifneq ($(DEBUG),1)
 $(HOT_3D_OBJS): CXXFLAGS := -std=c++20 -O2 -g -Wall -Wextra -I. -I$(IMGUI_DIR) $(SDL_CFLAGS)
 endif

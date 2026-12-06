@@ -1,7 +1,7 @@
-// Tests for the TypeCatalog's scripting reference (editor/project/type_catalog.h): code
+// Tests for the TypeCatalog's scripting reference (editor/project/node_types/type_catalog.h): code
 // members and reference pages read from docs.json.
 
-#include "editor/project/type_catalog.h"
+#include "editor/project/node_types/type_catalog.h"
 #include "tests/check.h"
 
 namespace {

@@ -37,11 +37,11 @@
 #pragma once
 
 #include "duality/asset_pipeline/project/screen_plan_file.h"
-#include "editor/canvas/canvas_items.h"
-#include "editor/canvas/canvas_view.h"
-#include "editor/canvas/gizmos/gizmo_set.h"
-#include "editor/canvas/transform_tool.h"
-#include "editor/canvas/viewport_3d.h"
+#include "editor/canvas/view_2d/canvas_items.h"
+#include "editor/canvas/view_2d/canvas_view.h"
+#include "editor/canvas/view_2d/gizmos/gizmo_set.h"
+#include "editor/canvas/view_2d/transform_tool.h"
+#include "editor/canvas/view_3d/viewport_3d.h"
 
 #include "imgui.h"
 

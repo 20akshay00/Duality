@@ -263,7 +263,7 @@ Attaching one means making that class and changing the node's type to it.
   - one-way shown with an arrow.
 
   The F2 outlines the PC host already draws, as editable gizmos.
-- **v1:** **Gizmos**: editor-side drawing and handles per node type, in `editor/canvas/gizmos/`.
+- **v1:** **Gizmos**: editor-side drawing and handles per node type, in `editor/canvas/view_2d/gizmos/`.
   - There is one gizmo class per engine type that needs one, chosen by type name, falling back
     along the base chain. A game type uses its base's gizmo, since the editor runs no game code.
   - Each gizmo draws (in world view, never in the game) and may offer handles that edit

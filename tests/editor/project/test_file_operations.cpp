@@ -1,7 +1,7 @@
-// Tests for the FileSystem panel's operations (editor/project/file_operations.h): names,
+// Tests for the FileSystem panel's operations (editor/project/game_folder/file_operations.h): names,
 // rename and move on disk, and the scene references that follow.
 
-#include "editor/project/file_operations.h"
+#include "editor/project/game_folder/file_operations.h"
 #include "tests/check.h"
 
 #include <algorithm>

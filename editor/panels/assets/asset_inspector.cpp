@@ -5,10 +5,10 @@
 #include "duality/pc_tools/monitor/monitor_style.h"
 #include "duality/render/2d/tile_map_data.h"
 #include "duality/render/text/font.h"
-#include "editor/canvas/canvas_textures.h"
-#include "editor/canvas/model_preview.h"
+#include "editor/canvas/preview/canvas_textures.h"
+#include "editor/canvas/view_3d/model_preview.h"
 #include "editor/panels/assets/asset_audio.h"
-#include "editor/project/project_assets.h"
+#include "editor/project/node_types/project_assets.h"
 #include "editor/widgets/editor_icons.h"
 #include "editor/widgets/pixel_sampling.h"
 

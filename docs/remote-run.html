@@ -258,7 +258,7 @@ debug builds (<code>link_server</code>: Wi-Fi, Find, connections; <code>rom_rece
 card; <code>watch_queue</code>: messages waiting for the PC; <code>resident_loader</code>;
 <code>debug_link</code>: what a debug build does with it). The PC's end is <code>link/</code>
 (<code>sender</code>, <code>dsi_watcher</code>, <code>watch_stream</code>), used by
-<code>tools/dlsend</code> and <code>editor/project/dsi_watch</code>.</p>
+<code>tools/dlsend</code> and <code>editor/project/builds/dsi_watch</code>.</p>
 <p>The swap on the SD card: FAT can't rename over an existing file, so a build takes three moves:
 <code>run.nds.part</code> is complete and checked; <code>run.nds</code> becomes <code>run.nds.old</code>
 and <code>run.nds.part</code> becomes <code>run.nds</code>; <code>run.nds.old</code> is deleted. If
@@ -286,7 +286,7 @@ a strip (frames shown and dropped, CPU per frame mean and slowest, the link's sh
 vertices), the bar for a second with dropped frames in red, the figures for the second under the
 mouse. Where a scene spends its frame on the hardware is the one thing melonDS can't tell
 (it doesn't count cycles exactly).</p>
-<p>Code: <code>PlayTarget::DsiWifi</code> and its stages in <code>editor/project/game_runner</code>;
+<p>Code: <code>PlayTarget::DsiWifi</code> and its stages in <code>editor/project/builds/game_runner</code>;
 the choice of DSi in <code>link/dsi_choice</code>; the editor's setting <code>playTarget</code>
 (<code>pc</code>, <code>emulator</code>, <code>dsi</code>; the older yes/no <code>playOnDs</code> is
 still read) and <code>dsiByProject</code> (the last DSi per project); the question window in

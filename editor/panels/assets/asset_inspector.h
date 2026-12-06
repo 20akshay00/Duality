@@ -15,8 +15,8 @@
 #pragma once
 
 #include "editor/panels/assets/chip_sound_panel.h"
-#include "editor/project/asset_report.h"
-#include "editor/project/project_files.h"
+#include "editor/project/game_folder/asset_report.h"
+#include "editor/project/game_folder/project_files.h"
 #include "editor/panels/assets/file_system_panel.h"
 
 #include <filesystem>

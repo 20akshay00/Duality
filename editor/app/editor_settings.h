@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "editor/project/play_target.h"
+#include "editor/project/builds/play_target.h"
 
 #include <map>
 #include <string>

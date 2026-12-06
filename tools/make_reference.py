@@ -3,7 +3,7 @@
     python tools/make_reference.py --docs build/site/docs.json --registry REGISTRY.json --out site/reference
     python tools/make_reference.py --test
 
-Two inputs, the same pair the editor's Docs panel merges (editor/project/type_catalog.h):
+Two inputs, the same pair the editor's Docs panel merges (editor/project/node_types/type_catalog.h):
 - docs.json (tools/dldoc, engine only): every type's, member's, enum's and page's text.
 - registry.json (dlscene, from any game's build): base classes, property types and
   defaults, signal and method arguments. A game's registry also holds its own types; only

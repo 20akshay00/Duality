@@ -1,6 +1,6 @@
-// Tests for the 3D view's move / rotate / scale handles (editor/canvas/transform_gizmo_3d.h).
+// Tests for the 3D view's move / rotate / scale handles (editor/canvas/view_3d/transform_gizmo_3d.h).
 
-#include "editor/canvas/transform_gizmo_3d.h"
+#include "editor/canvas/view_3d/transform_gizmo_3d.h"
 #include "tests/check.h"
 
 #include <algorithm>

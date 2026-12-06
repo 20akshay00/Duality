@@ -1,0 +1,554 @@
+#include "editor/project/builds/game_runner.h"
+
+#include "duality/asset_pipeline/project/utf8_path.h"
+#include "link/dsi_choice.h"
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+
+namespace {
+
+std::string lower(std::string s)
+{
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    return s;
+}
+
+#ifdef _WIN32
+std::string windowsPath(std::string path)
+{
+    std::replace(path.begin(), path.end(), '/', '\\');
+    return path;
+}
+#endif
+
+} // namespace
+
+LogLevel playLineLevel(const std::string &line)
+{
+    const std::string l = lower(line);
+    if (l.find("error") != std::string::npos || l.find("panic") != std::string::npos ||
+        l.find("undefined reference") != std::string::npos)
+        return LogLevel::Error;
+    if (l.find("warning") != std::string::npos)
+        return LogLevel::Warning;
+    return LogLevel::Info;
+}
+
+GameRunner::~GameRunner()
+{
+    stop();
+    join();
+}
+
+void GameRunner::join()
+{
+    if (worker_.joinable())
+        worker_.join();
+}
+
+void GameRunner::play(const PlayRequest &request)
+{
+    stop();
+    join();
+    stopping_ = false;
+    target_ = request.target;
+    state_ = State::Building;
+    worker_ = std::thread([this, request] { work(request); });
+}
+
+void GameRunner::stop()
+{
+    stopping_ = true;
+    // A game sent to the DSi has no process here: Stop only ends Play's "running" (D9).
+    if (target_ == PlayTarget::DsiWifi && state_ == State::Running)
+        state_ = State::Idle;
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!process_)
+        return;
+#ifdef _WIN32
+    // The build is cmd.exe -> bash -> make -> compilers: ending cmd.exe alone would leave
+    // make running. taskkill ends the whole tree.
+    const Sint64 pid = SDL_GetNumberProperty(SDL_GetProcessProperties(process_), SDL_PROP_PROCESS_PID_NUMBER, 0);
+    if (pid > 0)
+    {
+        const std::string pidText = std::to_string(pid);
+        const char *args[] = {"taskkill.exe", "/T", "/F", "/PID", pidText.c_str(), nullptr};
+        if (SDL_Process *kill = SDL_CreateProcess(args, false))
+        {
+            SDL_WaitProcess(kill, true, nullptr);
+            SDL_DestroyProcess(kill);
+        }
+    }
+#endif
+    SDL_KillProcess(process_, true);
+}
+
+void GameRunner::poll(OutputLog &log)
+{
+    std::vector<LogLine> lines;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        lines.swap(pending_);
+    }
+    for (const LogLine &l : lines)
+        log.add(l.level, l.text);
+}
+
+void GameRunner::addLine(LogLevel level, const std::string &text)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    pending_.push_back({level, text});
+}
+
+std::optional<std::string> GameRunner::takeFinishedBuild()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::optional<std::string> out;
+    out.swap(finishedBuild_);
+    return out;
+}
+
+void GameRunner::addOutput(const char *bytes, size_t n, std::string &partial, std::string *transcript)
+{
+    if (transcript)
+        transcript->append(bytes, n);
+    partial.append(bytes, n);
+    size_t start = 0;
+    for (size_t nl; (nl = partial.find('\n', start)) != std::string::npos; start = nl + 1)
+    {
+        std::string line = partial.substr(start, nl - start);
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        if (!line.empty())
+            addLine(playLineLevel(line), line);
+    }
+    partial.erase(0, start);
+}
+
+int GameRunner::run(const std::vector<std::string> &args, const std::string &folder, std::string *transcript)
+{
+    std::vector<const char *> argv;
+    for (const std::string &a : args)
+        argv.push_back(a.c_str());
+    argv.push_back(nullptr);
+    SDL_PropertiesID props = SDL_CreateProperties();
+    SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, (void *)argv.data());
+    SDL_SetStringProperty(props, SDL_PROP_PROCESS_CREATE_WORKING_DIRECTORY_STRING, folder.c_str());
+    SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
+    SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN, true);
+    SDL_Process *process = SDL_CreateProcessWithProperties(props);
+    SDL_DestroyProperties(props);
+    if (!process)
+    {
+        addLine(LogLevel::Error, "Couldn't run " + args.front() + ": " + SDL_GetError());
+        return -1;
+    }
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        process_ = process;
+    }
+    if (stopping_)
+        SDL_KillProcess(process, true); // Stop came while it started
+
+    // Read until the process itself has ended (as runProcess: a helper it started can keep
+    // the pipe open after it is over).
+    SDL_IOStream *out = SDL_GetProcessOutput(process);
+    std::string partial;
+    char buffer[4096];
+    int exitCode = -1;
+    bool ended = false;
+    while (true)
+    {
+        const size_t n = out ? SDL_ReadIO(out, buffer, sizeof buffer) : 0;
+        if (n > 0)
+        {
+            addOutput(buffer, n, partial, transcript);
+            continue;
+        }
+        if (ended)
+            break;
+        ended = SDL_WaitProcess(process, false, &exitCode);
+        if (!ended)
+            SDL_Delay(15);
+    }
+    if (!partial.empty())
+        addLine(playLineLevel(partial), partial);
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        process_ = nullptr;
+    }
+    SDL_DestroyProcess(process);
+    return stopping_ ? -1 : exitCode;
+}
+
+void GameRunner::work(PlayRequest r)
+{
+    const bool exporting = !r.exportFolder.empty();
+    if (exporting)
+    {
+        r.target = PlayTarget::MelonDs; // the DS build
+        r.scene.clear();                // the start scene
+    }
+    const bool pc = r.target == PlayTarget::PcHost;
+    const bool dsi = r.target == PlayTarget::DsiWifi;
+    // The build, as `build pc` / `build [DEBUG=1] START_SCENE=...` in the game's folder.
+#ifdef _WIN32
+    std::vector<std::string> build = {"cmd.exe", "/c", windowsPath(r.projectFolder + "/build.cmd")};
+#else
+    std::vector<std::string> build = {"make"};
+#endif
+    if (pc)
+        build.push_back("pc");
+    if (dsi)
+        build.push_back("DEBUG=1"); // the link to the DSi is in debug builds only (D4)
+    if (!pc && !r.scene.empty())
+    {
+        build.push_back("START_SCENE=" + r.scene);
+        build.push_back("START_SCENE_OTHER="); // this scene alone
+    }
+    std::string shown = pc ? "build pc" : dsi ? "build DEBUG=1" : "build";
+    if (!pc && !r.scene.empty())
+        shown += " START_SCENE=" + r.scene;
+    addLine(LogLevel::Info, std::string(exporting ? "Export: " : "Play: ") + shown);
+    std::string transcript;
+    const uint64_t buildStart = SDL_GetTicks();
+    buildStartMillis_ = buildStart;
+    const int built = run(build, r.projectFolder, &transcript);
+    buildStartMillis_ = 0;
+    if (!stopping_ && built == 0)
+    {
+        char took[48];
+        snprintf(took, sizeof took, "built in %.1f s", double(SDL_GetTicks() - buildStart) / 1000.0);
+        addLine(LogLevel::Info, std::string(exporting ? "Export: " : "Play: ") + took);
+    }
+    if (!stopping_)
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        finishedBuild_ = std::move(transcript);
+    }
+    if (stopping_)
+    {
+        addLine(LogLevel::Info, "Play stopped");
+        state_ = State::Idle;
+        return;
+    }
+    if (built != 0)
+    {
+        addLine(LogLevel::Error, std::string(exporting ? "Export" : "Play") + ": the build failed (see Problems)");
+        state_ = State::Idle;
+        return;
+    }
+    if (exporting)
+    {
+        namespace fs = std::filesystem;
+        const fs::path rom = utf8Path(r.projectFolder + "/" + r.romName + ".nds");
+        const fs::path to = utf8Path(r.exportFolder) / (r.romName + ".nds");
+        std::error_code ec;
+        const bool replaced = fs::exists(to, ec);
+        fs::copy_file(rom, to, fs::copy_options::overwrite_existing, ec);
+        if (ec)
+            addLine(LogLevel::Error, "Export: couldn't copy the ROM to " + utf8Text(to) + ": " + ec.message());
+        else
+        {
+            const auto bytes = fs::file_size(to, ec);
+            addLine(LogLevel::Info, std::string("Export: ") + (replaced ? "replaced " : "wrote ") + utf8Text(to) + " (" +
+                                        std::to_string((bytes + 1023) / 1024) + " KB)");
+        }
+        state_ = State::Idle;
+        return;
+    }
+    if (dsi)
+    {
+        sendToDsi(r);
+        return;
+    }
+
+    std::vector<std::string> game;
+    if (pc)
+    {
+#ifdef _WIN32
+        game.push_back(windowsPath(r.projectFolder + "/build/pc/" + r.romName + ".exe"));
+#else
+        game.push_back(r.projectFolder + "/build/pc/" + r.romName);
+#endif
+        if (!r.scene.empty())
+            game.insert(game.end(), {"--scene", r.scene});
+        game.insert(game.end(), r.hostArgs.begin(), r.hostArgs.end());
+    }
+    else
+    {
+        if (!std::filesystem::exists(utf8Path(r.emulator)))
+        {
+            addLine(LogLevel::Error, "Play: there is no melonDS at " + r.emulator +
+                                         " (Edit > Emulator path)");
+            state_ = State::Idle;
+            return;
+        }
+        game = {r.emulator, r.projectFolder + "/" + r.romName + ".nds"};
+#ifdef _WIN32
+        game.back() = windowsPath(game.back());
+#endif
+    }
+    state_ = State::Running;
+    addLine(LogLevel::Info, std::string("Play: running ") + (pc ? "on the PC host" : "in the emulator") +
+                                (r.scene.empty() ? "" : ", scene " + r.scene));
+    const int code = run(game, r.projectFolder);
+    if (stopping_)
+        addLine(LogLevel::Info, "Play stopped");
+    else
+        addLine(code == 0 ? LogLevel::Info : LogLevel::Error,
+                "Play: the game ended" + (code == 0 ? std::string() : " with exit code " + std::to_string(code)));
+    state_ = State::Idle;
+}
+
+// --- The DSi target (docs/remote-run.html, step R5) ----------------------------------------------
+
+std::optional<DsiQuestion> GameRunner::dsiQuestion()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return question_;
+}
+
+void GameRunner::answerDsi(const std::string &mac, uint32_t pairingCode)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    question_.reset();
+    answer_ = std::make_pair(mac, pairingCode);
+}
+
+std::optional<std::string> GameRunner::takeSentDsi()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::optional<std::string> out;
+    out.swap(sentDsi_);
+    return out;
+}
+
+std::string GameRunner::playStage() const
+{
+    if (const uint64_t start = buildStartMillis_; start != 0)
+        return "Building " + std::to_string((SDL_GetTicks() - start) / 1000) + " s";
+    switch (dsiStage_.load())
+    {
+    case DsiStage::Finding:
+        return "Finding DSi";
+    case DsiStage::Connecting:
+        return "DSi connecting";
+    case DsiStage::Sending:
+    {
+        const uint32_t total = sendBytes_;
+        return "DSi " + std::to_string(total ? uint64_t(sentBytes_) * 100 / total : 0) + " %";
+    }
+    case DsiStage::Saving:
+        return "DSi saving";
+    default:
+        return "";
+    }
+}
+
+bool GameRunner::dsiGameEnded()
+{
+    if (target_ != PlayTarget::DsiWifi || state_ != State::Running)
+        return false;
+    // dlrun keeps its link up for half a second after a send, before the game starts: a watch
+    // connecting then hears dlrun, though the game is on its way.
+    if (SDL_GetTicks() - sentMillis_ < 5000)
+        return false;
+    state_ = State::Idle;
+    return true;
+}
+
+void GameRunner::quitOnDsi()
+{
+    std::string mac;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        mac = runningOnDsi_;
+    }
+    stop();
+    join();
+    stopping_ = false;
+    state_ = State::Idle;
+    worker_ = std::thread([this, mac] {
+#ifdef _WIN32
+        addLine(LogLevel::Info, "Play: asking the game on the DSi to quit...");
+        std::string error;
+        const std::vector<remote::FoundDsi> found = remote::findDsis(1000, error);
+        const remote::FoundDsi *dsi = nullptr;
+        for (const remote::FoundDsi &each : found)
+            if (each.mac == mac)
+                dsi = &each;
+        if (!dsi)
+        {
+            addLine(LogLevel::Warning, "Play: the DSi didn't answer; the game may still run there "
+                                       "(L+R+START+SELECT quits it)");
+            return;
+        }
+        const std::string problem = remote::sendQuit(dsi->address, remote::loadPairingCode(mac));
+        if (problem.empty())
+            addLine(LogLevel::Info, "Play: the game on the DSi is quitting (back to dlrun)");
+        else
+            addLine(LogLevel::Warning, "Play: the DSi didn't quit: " + problem);
+#else
+        (void)mac;
+#endif
+    });
+}
+
+bool GameRunner::ask(const DsiQuestion &question, std::string &mac, uint32_t &pairingCode)
+{
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        answer_.reset();
+        question_ = question;
+    }
+    for (;;)
+    {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (stopping_)
+            {
+                question_.reset();
+                return false;
+            }
+            if (answer_)
+            {
+                mac = answer_->first;
+                pairingCode = answer_->second;
+                answer_.reset();
+                return !mac.empty() && pairingCode != 0;
+            }
+        }
+        SDL_Delay(30);
+    }
+}
+
+#ifdef _WIN32
+
+void GameRunner::sendToDsi(const PlayRequest &r)
+{
+    auto fail = [&](const std::string &text) {
+        dsiStage_ = DsiStage::None;
+        addLine(LogLevel::Error, "Play: " + text);
+        state_ = State::Idle;
+    };
+    const std::string romPath = r.projectFolder + "/build/ds-debug/" + r.romName + ".nds";
+    std::ifstream file(utf8Path(romPath), std::ios::binary);
+    const std::vector<uint8_t> rom((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    if (rom.empty())
+        return fail("the build wrote no " + romPath);
+
+    std::string error;
+    addLine(LogLevel::Info, "Play: looking for the DSi on the network...");
+    dsiStage_ = DsiStage::Finding;
+    const std::vector<remote::FoundDsi> found = remote::findDsis(1000, error);
+    dsiStage_ = DsiStage::None;
+    if (!error.empty())
+        return fail("can't look for the DSi: " + error);
+    if (stopping_)
+        return fail("stopped");
+    const remote::DsiChoice choice = remote::chooseDsi(found, r.dsiMac, remote::loadPairingCode);
+    if (choice.kind == remote::DsiChoiceKind::NoneFound)
+        return fail("no DSi answered. Is the PC's hotspot on, and dlrun (or a debug build) running on the DSi?");
+    if (choice.kind == remote::DsiChoiceKind::OldLink)
+        return fail("the DSi runs an older link (version " + std::to_string(choice.candidates.front().linkVersion) +
+                    "): copy the new link/receiver/dlrun.nds to its SD card and start it");
+
+    std::string mac = choice.chosen.mac;
+    uint32_t code = choice.pairingCode;
+    bool typed = false;
+    DsiQuestion question;
+    question.choices = choice.kind == remote::DsiChoiceKind::Several ? choice.candidates
+                                                                     : std::vector<remote::FoundDsi>{choice.chosen};
+    if (choice.kind != remote::DsiChoiceKind::Chosen)
+    {
+        if (!ask(question, mac, code))
+            return fail("no DSi chosen; nothing sent");
+        typed = remote::loadPairingCode(mac) != code;
+    }
+
+    for (;;)
+    {
+        const remote::FoundDsi *target = nullptr;
+        for (const remote::FoundDsi &dsi : question.choices)
+            if (dsi.mac == mac)
+                target = &dsi;
+        if (!target)
+            return fail("no DSi chosen; nothing sent");
+        const std::string who = target->ownerName + "'s DSi (" + target->address + ")";
+        addLine(LogLevel::Info, "Play: connecting to " + who + "...");
+        sentBytes_ = 0;
+        sendBytes_ = uint32_t(rom.size());
+        dsiStage_ = DsiStage::Connecting;
+        const uint64_t start = SDL_GetTicks();
+        int quartersShown = 0;
+        // Output gets a line at the start, every quarter, and when all is sent: the DSi then
+        // saves the build and reads it back from its SD card before it answers (seconds).
+        auto progress = [&](uint32_t sent, uint32_t total) {
+            if (dsiStage_ == DsiStage::Connecting)
+            {
+                dsiStage_ = DsiStage::Sending;
+                addLine(LogLevel::Info, "Play: sending " + std::to_string((total + 1023) / 1024) + " KB...");
+            }
+            sentBytes_ = sent;
+            const int quarters = int(uint64_t(sent) * 4 / total);
+            if (quarters > quartersShown && quarters < 4)
+                addLine(LogLevel::Info, "Play: " + std::to_string(quarters * 25) + " % sent");
+            quartersShown = quarters;
+            if (sent == total)
+            {
+                dsiStage_ = DsiStage::Saving;
+                addLine(LogLevel::Info, "Play: all sent; the DSi is saving it to its SD card and checking it...");
+            }
+        };
+        const std::string problem = remote::sendRom(target->address, code, rom, progress);
+        dsiStage_ = DsiStage::None;
+        sendBytes_ = 0;
+        if (problem.empty())
+        {
+            const double seconds = double(SDL_GetTicks() - start) / 1000.0;
+            char timing[64];
+            snprintf(timing, sizeof timing, " in %.1f s (%.0f KB/s)", seconds,
+                     seconds > 0 ? double(rom.size()) / 1024.0 / seconds : 0.0);
+            if (typed)
+                remote::savePairingCode(mac, code);
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                sentDsi_ = mac;
+                runningOnDsi_ = mac;
+            }
+            sentMillis_ = SDL_GetTicks();
+            state_ = State::Running;
+            addLine(LogLevel::Info, "Play: running on " + who + ", sent" + timing +
+                                        (r.scene.empty() ? "" : "; scene " + r.scene) +
+                                        ". L+R+START+SELECT on the DSi quits it");
+            return;
+        }
+        // The DSi says "wrong pairing code" (link_server.cpp): ask for the one it shows.
+        if (problem.find("pairing code") == std::string::npos || stopping_)
+            return fail("couldn't send to " + who + ": " + problem);
+        question.choices = {*target};
+        question.askCode = true;
+        question.why = "The DSi refused code " + std::to_string(code) + ".";
+        if (!ask(question, mac, code))
+            return fail("nothing sent");
+        typed = true;
+    }
+}
+
+#else
+
+void GameRunner::sendToDsi(const PlayRequest &)
+{
+    addLine(LogLevel::Error, "Play: sending to a DSi works on Windows only, for now");
+    state_ = State::Idle;
+}
+
+#endif

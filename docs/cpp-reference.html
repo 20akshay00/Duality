@@ -745,7 +745,7 @@ TileSet set("tiles", image, 16, 4, 12, TileSetTables{.shapes = SHAPES, .firstSha
 into.children = std::move(folders);
 into.children.insert(into.children.end(), std::make_move_iterator(files.begin()),
                      std::make_move_iterator(files.end()));`,
-    where: ["editor/project/project_files.cpp"] },
+    where: ["editor/project/game_folder/project_files.cpp"] },
   { name: "std::optional", since: "C++17", cat: "Types and syntax",
     summary: "From <optional>: a value or nothing, without a pointer or a sentinel. std::nullopt is the nothing; `if (x)` asks whether there is a value, `*x` takes it. Used where 'not found' is a normal answer, such as looking up another scene's source by name. (PC tools only: the DS code uses pointers or result enums.)",
     julia: "Like Union{T, Nothing}: `something(x)` / `x === nothing` are has_value() / !x.",
@@ -878,7 +878,7 @@ std::atomic<bool> finished_{false};
 worker_ = std::thread([this] { /* run the build */ finished_ = true; });
 // main loop, each frame:
 if (finished_) { worker_.join(); /* read the result */ }`,
-    where: ["editor/project/registry_refresh.cpp"] },
+    where: ["editor/project/builds/registry_refresh.cpp"] },
   { name: "char8_t and std::u8string", since: "C++20", cat: "Types and syntax",
     summary: "A character type for UTF-8 text, distinct from char. std::filesystem::path built from a u8string reads it as UTF-8 on every OS, while one built from a plain std::string is read in Windows' local code page there (a name with an accent would be mangled). The editor keeps paths as UTF-8 std::strings and converts at the edge with two small helpers.",
     code: `std::filesystem::path utf8Path(const std::string &t) { return std::u8string(t.begin(), t.end()); }
@@ -891,13 +891,13 @@ std::string utf8Text(const std::filesystem::path &p) { auto s = p.u8string(); re
     using std::runtime_error::runtime_error; // EnginePanic("message") works
 };
 try { tree.loadScene(data); } catch (const EnginePanic &e) { problems.push_back(e.what()); }`,
-    where: ["editor/canvas/preview_platform.h", "editor/canvas/preview_scene.cpp"] },
+    where: ["editor/canvas/preview/preview_platform.h", "editor/canvas/preview/preview_scene.cpp"] },
   { name: "std::chrono::steady_clock", since: "C++11", cat: "Library",
     summary: "A clock that only moves forward (unlike the wall clock, which can be set back), for measuring intervals. now().time_since_epoch() counted in nanoseconds gives a plain number. The editor's platform layer implements platform::ticks() with it, without SDL.",
     julia: "Like time_ns().",
     code: `using namespace std::chrono;
 uint32_t ticks() { return uint32_t(duration_cast<nanoseconds>(steady_clock::now().time_since_epoch()).count()); }`,
-    where: ["editor/canvas/preview_platform.cpp"] },
+    where: ["editor/canvas/preview/preview_platform.cpp"] },
   { name: "std::string::starts_with / ends_with", since: "C++20", cat: "Library",
     summary: "Whether a string begins or ends with another; replaces the compare(size - n, n, suffix) idiom.",
     julia: "Like startswith / endswith.",

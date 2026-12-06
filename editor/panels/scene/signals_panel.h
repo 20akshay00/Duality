@@ -11,13 +11,13 @@
 // class (the editor doesn't edit source files: editor-plan.md, 5.7). Disconnect (x) and
 // Connect are commands, so they undo. "code" opens the target class's file.
 //
-// The model is editor/project/signal_connections.h.
+// The model is editor/project/node_types/signal_connections.h.
 
 #pragma once
 
 #include "editor/document/open_scenes/scene_document.h"
 #include "editor/document/scene_queries/instance_paths.h"
-#include "editor/project/type_catalog.h"
+#include "editor/project/node_types/type_catalog.h"
 
 #include <optional>
 #include <string>

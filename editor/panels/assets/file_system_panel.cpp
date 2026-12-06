@@ -6,8 +6,8 @@
 #include "editor/widgets/text_input.h"
 #include "editor/widgets/asset_drag.h"
 #include "editor/widgets/panel_focus.h"
-#include "editor/project/recycle_bin.h"
-#include "editor/project/file_operations.h"
+#include "editor/project/game_folder/recycle_bin.h"
+#include "editor/project/game_folder/file_operations.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
 
 #include <cmath>

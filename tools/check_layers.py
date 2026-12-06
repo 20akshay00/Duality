@@ -52,6 +52,11 @@ ORDERS = {
     "editor/document": ["scene_queries", "undo", "tree_edits", "value_edits", "open_scenes"],
     # The log sits below project/ (its builds write to it); widgets above it (icons read the type catalog).
     "editor": ["document", "output_log", "project", "widgets", "canvas", "panels", "app"],
+    # game_folder, node_types and builds don't include each other; their order here is arbitrary.
+    "editor/project": ["game_folder", "node_types", "builds"],
+    # source_tab and view_2d don't include each other; view_3d reuses view_2d's CanvasPoint.
+    # canvas_panel.h, loose at the top, puts the tabs together.
+    "editor/canvas": ["preview", "source_tab", "view_2d", "view_3d"],
     # scene, assets and output don't include each other; their order here is arbitrary.
     "editor/panels": ["scene", "assets", "output"],
 }

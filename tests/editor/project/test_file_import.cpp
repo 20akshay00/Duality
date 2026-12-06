@@ -1,7 +1,7 @@
-// Tests for importing files dropped from the file manager (editor/project/file_import.h):
+// Tests for importing files dropped from the file manager (editor/project/game_folder/file_import.h):
 // names, where each kind goes, clashes, what a map brings along, refusals.
 
-#include "editor/project/file_import.h"
+#include "editor/project/game_folder/file_import.h"
 #include "tests/check.h"
 
 #include <filesystem>

@@ -1,7 +1,7 @@
-// Tests for the FileSystem panel's model (editor/project/project_files.h): kinds, asset
+// Tests for the FileSystem panel's model (editor/project/game_folder/project_files.h): kinds, asset
 // names, the scan's order and what it leaves out.
 
-#include "editor/project/project_files.h"
+#include "editor/project/game_folder/project_files.h"
 #include "tests/check.h"
 
 #include <filesystem>

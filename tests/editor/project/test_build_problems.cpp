@@ -1,7 +1,7 @@
-// Tests for the Problems panel's parser (editor/project/build_problems.h): the shapes the
+// Tests for the Problems panel's parser (editor/project/builds/build_problems.h): the shapes the
 // compiler and the converters write, what is left out, duplicates, paths.
 
-#include "editor/project/build_problems.h"
+#include "editor/project/builds/build_problems.h"
 #include "tests/check.h"
 
 TEST(build_problems_read_gcc_lines)

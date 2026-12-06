@@ -9,13 +9,19 @@ plain-C++ parts are tested by `tools/test.mk` (`tests/editor/`).
 - `document/`: the open scene as data and undoable commands, no ImGui (its own CLAUDE.md).
 - `output_log/`: the Output panel's messages and their colouring. It sits low because `project/`'s builds
   write to it.
-- `project/`: the open game: its files, types (`type_catalog.h`), Play and export (`game_runner.h`), file
-  operations. Mostly plain C++ and tested.
+- `project/`: the open game, mostly plain C++ and tested. `game_folder/`: its files and the FileSystem
+  panel's operations on them; `node_types/`: the type catalog and what reads it (script templates, signal
+  connections, configuration warnings, the preview's assets); `builds/`: Play and export
+  (`game_runner.h`), the registry build, the build's problems, the DSi watch. The three don't include
+  each other.
 - `widgets/`: ImGui pieces drawn the editor's way, holding no editor state: the slim checkbox, tight
   tooltips, `text_input`, pixel icons and logo, `tree_row` (both trees' rows), the focus border, drag
   payloads, the screen plan's fields, and `AppCommandList` (named commands with shortcuts, drawn as menu
   items). Above `project/` because the icons read the type catalog.
-- `canvas/`: the scene drawn by the real engine (`preview_platform.cpp`), gizmos, the 3D view.
+- `canvas/`: `preview/` (the scene in the real engine, `preview_platform.cpp`; textures made from its art)
+  -> `source_tab/` (the scene file read-only), `view_2d/` (the world view, transform tools, `gizmos/`) ->
+  `view_3d/` (the free 3D view drawn by the PC's models of the DS 3D engines; it reuses view_2d's
+  `CanvasPoint`). `canvas_panel.h`, loose at the top, puts the tabs together.
 - `panels/`: `scene/` (scene tree, inspector, signals and the dialogs that act on nodes), `assets/`
   (FileSystem, asset inspector, chip sounds, quick open), `output/` (Output, Problems, DSi); Docs and
   project settings at the top. The three don't include each other.

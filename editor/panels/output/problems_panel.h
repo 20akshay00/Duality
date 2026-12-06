@@ -4,11 +4,11 @@
 // file is saved). A click on a problem opens its file at its line: a scene in its tab,
 // anything else in the code editor. The tab's title counts them ("Problems (3)").
 //
-// The lines come from editor/project/build_problems.h.
+// The lines come from editor/project/builds/build_problems.h.
 
 #pragma once
 
-#include "editor/project/build_problems.h"
+#include "editor/project/builds/build_problems.h"
 
 #include <optional>
 #include <string>

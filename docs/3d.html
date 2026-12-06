@@ -1270,7 +1270,7 @@ everything drawn covered the layer, near or far. The depth buffer holds z / w in
 further than a surface by a few of those steps to be hidden behind it. A grid line lying exactly on a floor at y = 0 counts
 as behind it. The grid fades out with distance from the pivot. Over the picture, drawn with ImGui, go the markers, the selected camera's view (its frustum to 3 m, at the DS's 4:3), the selected light's direction, the
 selected node's own axes, and a compass in the corner. Moving nodes with handles came with 3D-13 (5l).</p>
-<p class="small">Code: <code>editor/canvas/orbit_camera.*</code> (the camera, tested), <code>view_3d_renderer.*</code> (the
+<p class="small">Code: <code>editor/canvas/view_3d/orbit_camera.*</code> (the camera, tested), <code>view_3d_renderer.*</code> (the
 engines at the view's size, owners, outline, tested), <code>viewport_3d.*</code> (ImGui: navigation, grid, markers, picking),
 <code>preview_scene.cpp</code> (the Screens view now draws the 3D too). Tests:
 <code>tests/editor/canvas/test_orbit_camera.cpp</code>, <code>test_view_3d_renderer.cpp</code> (pixels traced to their meshes;
@@ -1344,10 +1344,10 @@ that node's child at the origin. A model file dragged from the system's file man
 as the file names them. A <code>.glb</code> holds its own.</p>
 <p>A small level, then, needs no hand-written JSON: New scene with a Node3D root, add a Camera3D, a DirectionalLight3D and a
 MeshInstance3D floor from the Add Node dialog, drop models in from the FileSystem panel, and place them with W, E and R.</p>
-<p class="small">Code: <code>editor/canvas/transform_gizmo_3d.*</code> (handles, picking, drag maths, rounding; tested),
+<p class="small">Code: <code>editor/canvas/view_3d/transform_gizmo_3d.*</code> (handles, picking, drag maths, rounding; tested),
 <code>orbit_camera.*</code> (<code>ray</code>, <code>metresPerPixel</code>), <code>viewport_3d.cpp</code> (drawing, the drag
 on the live node, <code>dropPoint</code>), <code>canvas_panel.cpp</code> (tools, T, snap steps, drops, the undoable step),
-<code>model_preview.*</code>, <code>editor/panels/assets/asset_inspector.cpp</code>, <code>editor/project/asset_report.cpp</code>
+<code>model_preview.*</code>, <code>editor/panels/assets/asset_inspector.cpp</code>, <code>editor/project/game_folder/asset_report.cpp</code>
 (<code>modelReport</code>), <code>project_files.cpp</code> (<code>ProjectFileKind::Model</code>), <code>file_import.cpp</code>.
 Tests: <code>tests/editor/canvas/test_transform_gizmo_3d.cpp</code> (Euler round trips and order; moves along an axis and
 across a plane, snapped and not; through a turned, scaled parent; rings and their sign; scales; handles seen end on; picking;
@@ -1462,7 +1462,7 @@ skinned mesh drawn, one pose and one 4x3 matrix per bone (two poses while crossf
 <code>duality/nodes/3d/skeleton3d.*</code> (<code>showAnimation</code>, <code>showBlend</code>, <code>boneTransform</code>),
 <code>animation_player.*</code>, <code>bone_attachment3d.*</code>; <code>nodes/tree/renderer_3d.cpp</code>
 (<code>addBoneMatrices</code>); <code>duality/asset_pipeline/models/model_converter.cpp</code> (skins, sampling); the editor's
-<code>editor/canvas/animation_preview.*</code>, <code>model_preview.cpp</code>, <code>editor/panels/scene/inspector_panel.cpp</code>
+<code>editor/canvas/preview/animation_preview.*</code>, <code>model_preview.cpp</code>, <code>editor/panels/scene/inspector_panel.cpp</code>
 (the Animations list, <code>@animation</code> / <code>@bone</code> lists); adding inside an instance:
 <code>editor/document/scene_queries/scene_paths.*</code> (<code>childrenAt</code>, <code>placePath</code>), <code>scene_document.*</code>
 (<code>innerParentOf</code>, <code>childrenInside</code>), <code>add_node_command.*</code>, <code>move_node_command.*</code>,

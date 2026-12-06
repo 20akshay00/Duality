@@ -1,6 +1,6 @@
-// Tests for the inspector's property labels (editor/project/property_label.h).
+// Tests for the inspector's property labels (editor/project/node_types/property_label.h).
 
-#include "editor/project/property_label.h"
+#include "editor/project/node_types/property_label.h"
 #include "tests/check.h"
 
 TEST(property_labels_are_words_with_capitals)

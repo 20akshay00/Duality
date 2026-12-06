@@ -1,7 +1,7 @@
 #include "editor/panels/scene/attach_script_dialog.h"
 
 #include "editor/widgets/text_input.h"
-#include "editor/project/script_template.h"
+#include "editor/project/node_types/script_template.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
 
 #include "imgui.h"

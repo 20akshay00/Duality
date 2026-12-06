@@ -1,6 +1,6 @@
-// Tests for the editor's 3D view camera (editor/canvas/orbit_camera.h).
+// Tests for the editor's 3D view camera (editor/canvas/view_3d/orbit_camera.h).
 
-#include "editor/canvas/orbit_camera.h"
+#include "editor/canvas/view_3d/orbit_camera.h"
 #include "tests/check.h"
 
 #include <cmath>

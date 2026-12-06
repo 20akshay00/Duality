@@ -1,8 +1,8 @@
-// Tests for the canvas's collision shape geometry (editor/canvas/gizmos/shape_geometry.h):
+// Tests for the canvas's collision shape geometry (editor/canvas/view_2d/gizmos/shape_geometry.h):
 // shapes in node space as the engine builds them, hit tests, the engine's polygon rules,
 // where a new point goes, and values as scene files write them.
 
-#include "editor/canvas/gizmos/shape_geometry.h"
+#include "editor/canvas/view_2d/gizmos/shape_geometry.h"
 #include "tests/check.h"
 
 TEST(shape_geometry_builds_shapes_as_the_engine_does)

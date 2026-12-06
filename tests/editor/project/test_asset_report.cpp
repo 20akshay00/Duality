@@ -1,7 +1,7 @@
-// Tests for the inspector's asset reports (editor/project/asset_report.h): the DS costs
+// Tests for the inspector's asset reports (editor/project/game_folder/asset_report.h): the DS costs
 // of art and sound, and the warnings.
 
-#include "editor/project/asset_report.h"
+#include "editor/project/game_folder/asset_report.h"
 #include "tests/check.h"
 
 namespace {

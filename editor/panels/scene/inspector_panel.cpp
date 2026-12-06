@@ -1,5 +1,5 @@
 #include "duality/render/3d/animation_data.h"
-#include "editor/canvas/animation_preview.h"
+#include "editor/canvas/preview/animation_preview.h"
 #include "editor/document/value_edits/set_screen_plan_command.h"
 #include "editor/panels/scene/inspector_panel.h"
 #include "editor/widgets/editor_tooltip.h"
@@ -10,7 +10,7 @@
 #include "editor/document/scene_queries/instance_insides.h"
 #include "editor/document/scene_queries/node_values.h"
 #include "editor/document/value_edits/set_properties_command.h"
-#include "editor/project/property_label.h"
+#include "editor/project/node_types/property_label.h"
 #include "editor/widgets/panel_focus.h"
 
 #include "imgui_internal.h" // RenderTextEllipsis

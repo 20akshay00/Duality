@@ -1,9 +1,9 @@
-// Tests for the Signals panel's model (editor/project/signal_connections.h) and its two
+// Tests for the Signals panel's model (editor/project/node_types/signal_connections.h) and its two
 // commands (connect, disconnect, with undo).
 
 #include "editor/document/value_edits/connect_signal_command.h"
 #include "editor/document/value_edits/disconnect_signal_command.h"
-#include "editor/project/signal_connections.h"
+#include "editor/project/node_types/signal_connections.h"
 #include "tests/check.h"
 
 namespace {

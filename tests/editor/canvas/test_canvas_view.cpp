@@ -1,6 +1,6 @@
-// Tests for the canvas's view maths and snapping (editor/canvas/canvas_view.h).
+// Tests for the canvas's view maths and snapping (editor/canvas/view_2d/canvas_view.h).
 
-#include "editor/canvas/canvas_view.h"
+#include "editor/canvas/view_2d/canvas_view.h"
 #include "tests/check.h"
 
 #include <cmath>

@@ -744,16 +744,16 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     such as KinematicCollision2D, ScreenLine) are code of the first type declared there.
     The panel draws a class entry's members under it, indented.
 - **The smaller v1 features, part 1: files (2026-11-28):**
-  - **Outside changes** (`editor/project/project_watcher`, tested): once a second the editor compares
+  - **Outside changes** (`editor/project/game_folder/project_watcher`, tested): once a second the editor compares
     the times of `scenes/`, `art/`, `maps/`, `fonts/`, `sounds/` and `project.json`. A changed scene
     reloads in its tab if it has no unsaved changes (its own saves are recognised by their text),
     and the preview is built again (an instanced scene may have changed); changed assets are
     converted again; project.json is read again.
   - **File operations** in the FileSystem panel: New folder (menu; right-click the empty space for
     the project folder), Rename (F2), Delete (Del; to the Recycle Bin on Windows,
-    `editor/project/recycle_bin`), and drag a row onto a folder row (or the empty space) to move it.
+    `editor/project/game_folder/recycle_bin`), and drag a row onto a folder row (or the empty space) to move it.
     A rename or move updates the scene files that name the assets it renames, as Godot does
-    (`editor/project/file_operations`, tested): Texture, Sound, Font, Scene and TileMap properties
+    (`editor/project/game_folder/file_operations`, tested): Texture, Sound, Font, Scene and TileMap properties
     in props and overrides, and instances. Game code is not edited; Output lists the source files
     that quote an old name.
 - **The smaller v1 features, part 5: canvas (2026-11-28):**
@@ -807,7 +807,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     (Sprite2D, Background2D), no map (TileMapLayer), no stream (AudioStreamPlayer), no label
     (Keyboard), no Label child (Button), a polygon of fewer than 3 points, a RayCast2D aimed at
     (0, 0). The editor works them out for the active scene when it or the types change
-    (`editor/project/scene_warnings`) and shows them as a yellow mark on the tree row (its
+    (`editor/project/node_types/scene_warnings`) and shows them as a yellow mark on the tree row (its
     tooltip lists them), at the top of the inspector, and in Problems.
 - **Step 3f, part 3: the Signals panel (2026-11-28):** section 5.7 of the plan, a tab beside the
   Inspector as Godot's Node dock (`editor/panels/scene/signals_panel`). For the selected node: each
@@ -818,11 +818,11 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   target's type whose arguments are exactly the signal's (as the converter requires), or a new
   name (`on` + the signal by default), with a stub to copy and a button to open the class's
   file. Connect and Disconnect are scene commands (`editor/document/value_edits/connect_signal_command`,
-  `disconnect_signal_command`), so they undo; the model is `editor/project/signal_connections`
+  `disconnect_signal_command`), so they undo; the model is `editor/project/node_types/signal_connections`
   (tested). An instance's type is its scene root's, as for the inspector.
 - **Step 3h, part 2: Problems, debug options, export (2026-11-28):**
   - **Problems** (`editor/panels/output/problems_panel`, a tab beside Output; the parser
-    `editor/project/build_problems`, tested): the errors and warnings of Play's last build and of
+    `editor/project/builds/build_problems`, tested): the errors and warnings of Play's last build and of
     the last types update, each replacing its own list. GCC's `file:line:col: error:` and the
     converters' `file: error:`; notes and make's own lines left out; repeats kept once. A click
     opens the file at the line in the code editor (a scene in its tab). A failed Play build
@@ -838,7 +838,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   **Play** (F5, the start scene), **Play this scene** (F6, the active tab's) and **Stop** (F8), and
   the target beside them: the **PC host** or **melonDS** (remembered per user, with the
   emulator's path; default `melonDS.exe` beside the duality folder, as `tools/run.cmd`).
-  Play saves the open scenes (the build reads the files), then `editor/project/game_runner` builds
+  Play saves the open scenes (the build reads the files), then `editor/project/builds/game_runner` builds
   in the background (`build pc`, or `build START_SCENE=...` for the DS) and runs the game beside
   the editor (`build/pc/NAME.exe --scene ...`, or melonDS on `NAME.nds`). The build's lines and
   then the game's (the PC host's `debug::log` goes to stderr, unbuffered; melonDS's log includes
@@ -859,7 +859,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   built-in actions match the engine's). Comments before a file's opening brace are kept.
 - **Step 3g, part 3a: files dropped from the file manager (2026-11-27):** drag files or folders
   from Explorer onto the editor and they are copied where the build reads them
-  (`editor/project/file_import`, tested): art to `art/`, effects to `sounds/`, modules to
+  (`editor/project/game_folder/file_import`, tested): art to `art/`, effects to `sounds/`, modules to
   `sounds/music/`, maps and tile sets to `maps/`, fonts to `fonts/`, scenes to `scenes/`,
   sources to `source/`; dropped on a FileSystem folder row, into that folder if it is under the
   kind's home (outlined in cyan while dragged over; SDL's `SDL_EVENT_DROP_POSITION`, since no
@@ -878,7 +878,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     each frame for its own time); a map's tile layers fitted to the panel; a font's sample line;
     a sound effect's **Play** button, playing it as the build converts it (mono, at most 22050 Hz:
     `editor/panels/assets/asset_audio`, SDL audio started on first use).
-  - **DS costs** (`editor/project/asset_report`, tested): a sprite's hardware size and the image's,
+  - **DS costs** (`editor/project/game_folder/asset_report`, tested): a sprite's hardware size and the image's,
     colours and 4bpp / 8bpp, frames and animations, VRAM of a screen's 128 KB (all frames are in
     VRAM); a background's distinct tiles of a screen's 1024; an effect's length, rate and ROM; a
     module's size. **Warnings**: 8bpp (16+ colours: twice the VRAM), mostly padding,
@@ -894,7 +894,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     sound.
 - **Step 3g, part 1: the FileSystem panel (2026-11-27):** section 5.8 of the plan.
   - Replaces the Scenes list: the game folder as a tree, as Godot's FileSystem dock
-    (`editor/panels/assets/file_system_panel`; the model `editor/project/project_files`, tested): folders
+    (`editor/panels/assets/file_system_panel`; the model `editor/project/game_folder/project_files`, tested): folders
     first, an icon per kind of file (`editor/icons/files/`), folded at first, a filter. build/,
     dot files, ROMs and saves are left out. Read again every 2 s, so files changed outside show up.
   - Double-click or Enter: a scene opens in a tab, a source or text file in the code editor, other
@@ -954,14 +954,14 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     the old root its last child with the rest of the tree. Paths and connections follow; `NodeRef`
     property values don't yet (as with any move).
   - **Inspector:** names in words with capitals (`runSpeed` -> "Run Speed",
-    `editor/project/property_label`), cut with "..." when the column is narrow; the tooltip as
+    `editor/project/node_types/property_label`), cut with "..." when the column is narrow; the tooltip as
     Godot's: "Property runSpeed: fx12 = 2", then the summary only. A doc tag `@showIf PROPERTY
     VALUE ...` shows a property only for some values of another: a shape lists only its kind's
     fields (radius for Circle and Capsule, halfSize for Rect, height for Capsule, polygon for
     Polygon).
   - **Canvas:** the Screens view zooms (the wheel, whole steps, toward the mouse), pans (middle
     button) and fits again (F). The Text tab is **Source**: the file with line numbers and colours
-    (`editor/canvas/json_tokens`, `source_view`), and a Copy button.
+    (`editor/canvas/source_tab/json_tokens`, `source_view`), and a Copy button.
   - **Dialogs:** Up / Down in a list dialog no longer move ImGui's focus too
     (`editor/widgets/list_keys.h`); dialog widths follow the UI scale. **Quick open** (Ctrl+Shift+O):
     scenes and source files by name; a scene opens here, a source file in the code editor.
@@ -987,7 +987,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     must be it or inside it), and says why it can't when it can't (a taken or invalid name, an
     abstract base, a base declared in a `.cpp`, files that exist). It writes `NAME.h` and
     `NAME.cpp` (snake_case: `HudHint` -> `hud_hint`) from a template with `ready()`,
-    `process()` and `DL_TYPE` (`editor/project/script_template`, tested), sets the node's type
+    `process()` and `DL_TYPE` (`editor/project/node_types/script_template`, tested), sets the node's type
     (`SetNodeTypeCommand`, one undo step) and opens both files. The source watcher (part 1) sees
     the new files and builds the registry; meanwhile the type is known by name and base
     (`ProjectAssets::addPendingType`), so the canvas and inspector show the node as its base.
@@ -996,7 +996,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     in the user's settings. On Windows it runs through `cmd.exe /d /s /c "..."` (`code` is a
     batch file; the exact line is passed with SDL's CMDLINE property), with the file quoted. It
     runs on a thread; a failing command (not on PATH) is reported in Output.
-  - `runProcess` (`editor/project/run_process`) now runs both this and the registry build.
+  - `runProcess` (`editor/project/builds/run_process`) now runs both this and the registry build.
   - Fixed on the way: a command chosen in the palette runs on the next frame, so a dialog it
     opens no longer takes the same Enter as its own (the add-node dialog added its first type).
   - Done-check, in the editor on the platformer's world scene: Open script on `world` opened
@@ -1022,7 +1022,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     (`/// @range 0 3`) was added to Walker in `platformer.cpp` and saved; within seconds the
     inspector showed it as a slider under Walker #, it was set to 2 and saved, and the game
     built with it.
-- **Step 3e: gizmos and collision shapes (done 2026-11-26):** `editor/canvas/gizmos/`:
+- **Step 3e: gizmos and collision shapes (done 2026-11-26):** `editor/canvas/view_2d/gizmos/`:
   - `Gizmo` (draw, hit test, bounds, handles, drag, finish / cancel, Ctrl+click and right-click
     edits), one per engine type that needs one, found by type name along the base chain
     (`GizmoSet`), so a game type uses its engine base's. Drawn in the world view only.
@@ -2732,7 +2732,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   (`Node3D::replaceGlobalTransform`), position / rotation overwritten. Configuration warnings get the parent's type
   (`WarningNode::parentType`): an attachment away from a Skeleton3D, a player without skeleton or library. Inspector
   hint tags `@animation` and `@bone` (doc_extractor, TypeCatalog, PropertyEditor lists). Editor: an AnimationPlayer's
-  Inspector lists its animations with Play / Stop (`editor/canvas/animation_preview`: the preview tree's player advanced
+  Inspector lists its animations with Play / Stop (`editor/canvas/preview/animation_preview`: the preview tree's player advanced
   by the editor's clock, ended by any rebuild, Stop rebuilds), the model preview plays a chosen animation, icons
   Skeleton3D / BoneAttachment3D / AnimationPlayer (3D coral). **Nodes added inside an instance** (Godot's editable
   children): the converter always accepted a parent path into an instance; the editor now does too.
