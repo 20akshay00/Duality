@@ -5,4 +5,4 @@ site/.venv/
 site/reference/
 __pycache__/
 dist/
-toolchain/
+/toolchain/

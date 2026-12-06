@@ -10,12 +10,17 @@
 #
 # The PC hosts on Windows and macOS use examples/node_tree, which has no sounds: converting sound
 # needs BlocksDS's mmutil, installed only on Linux here.
+#
+# The full zips (docs/toolchain-plan.md) are each system's zip plus toolchain/, made by
+# tools/toolchain/. They are built for tags, by hand (Run workflow) and on branches named full-zip/*,
+# not on every push to main. They stay out of the release until it also holds the GPL source
+# archives (D4).
 
 name: build
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'full-zip/**']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -153,6 +158,84 @@ jobs:
         with:
           name: release-macos
           path: dist/*.zip
+
+  windows-full:
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'full-zip/')
+    needs: windows
+    runs-on: windows-latest
+    env:
+      NAME: duality-${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}-windows
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-windows
+          path: slim
+      - name: Unzip the zip
+        shell: bash
+        run: 7z x -y -o"$RUNNER_TEMP/rel" "slim/$NAME.zip" > /dev/null
+      - name: Toolchain (install, lock, cuts)
+        shell: cmd
+        run: call "%RUNNER_TEMP%\rel\%NAME%\tools\toolchain\windows.cmd"
+      - name: Full zip
+        shell: bash
+        run: |
+          mkdir -p dist
+          cat "$RUNNER_TEMP/rel/$NAME/toolchain/toolchain.lock"
+          cd "$RUNNER_TEMP/rel" && 7z a -tzip -mx=7 "$GITHUB_WORKSPACE/dist/$NAME-full.zip" "$NAME" > /dev/null
+          ls -l "$GITHUB_WORKSPACE/dist"
+      # In a second folder, as someone who unzips it: the cuts stay only if both builds pass (D6), and
+      # the private MSYS2 must run where it was unzipped (D1).
+      - name: Unzip the full zip elsewhere
+        shell: bash
+        run: 7z x -y -o"$RUNNER_TEMP/check" "dist/$NAME-full.zip" > /dev/null
+      - name: The showcase builds for the DS and the PC from it
+        shell: cmd
+        run: |
+          cd /d "%RUNNER_TEMP%\check\%NAME%\examples\showcase"
+          call build.cmd || exit /b 1
+          call build.cmd pc || exit /b 1
+          dir showcase.nds
+      - uses: actions/upload-artifact@v4
+        with:
+          name: full-windows
+          path: dist/*.zip
+          compression-level: 0
+          retention-days: 3
+
+  unix-full:
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'full-zip/')
+    needs: [linux, macos]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            system: linux
+          # Wonderful runs on macOS 26 and later only.
+          - os: macos-26
+            system: macos
+    runs-on: ${{ matrix.os }}
+    env:
+      NAME: duality-${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}-${{ matrix.system }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-${{ matrix.system }}
+          path: slim
+      - name: Toolchain files and full zip
+        run: |
+          mkdir -p "$RUNNER_TEMP/rel" dist
+          unzip -q "slim/$NAME.zip" -d "$RUNNER_TEMP/rel"
+          bash "$RUNNER_TEMP/rel/$NAME/tools/toolchain/unix.sh" "$RUNNER_TEMP/scratch"
+          cat "$RUNNER_TEMP/rel/$NAME/toolchain/toolchain.lock"
+          (cd "$RUNNER_TEMP/rel" && zip -qr "$GITHUB_WORKSPACE/dist/$NAME-full.zip" "$NAME")
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: full-${{ matrix.system }}
+          path: dist/*.zip
+          compression-level: 0
+          retention-days: 3
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
