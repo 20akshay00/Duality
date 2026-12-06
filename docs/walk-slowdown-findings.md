@@ -85,3 +85,18 @@ Committed: suggestions 1 and 2 (the rejections, the face shortcut, the deferred 
 (60 fps), from 15.3. A cast written for triangles only (`castCapsuleTriangle`, on the local branch
 `scratch/lean-cast` with the measuring code) cut the casts 4-5 times again, standing and walking; not yet
 committed. Its own cost per triangle (about 68 µs standing, no distance test run) is still unexplained.
+
+## Next: step 2, the triangle cast (agreed 2026-12-07)
+
+1. Find and fix the lean cast's worst miss (1.2 cm against brute force: `test_lean_cast_scratch.cpp` on
+   `scratch/lean-cast`), with a test that fails without the fix.
+2. Port `castCapsuleTriangle` to main without the measuring code; `castMesh` uses it for capsules against
+   triangles; `castSegmentCore` stays for boxes.
+3. The random comparison becomes a kept test (hit/miss and contact within a tolerance, a cap on cases that
+   differ); the existing collision and walking tests run on the new path.
+4. One melonDS measurement, standing and on the scripted walk, for the commit message.
+5. `core/math/CLAUDE.md`: which cast serves which shape; this page and 3d-plan.md's status.
+
+The general cast's own misses (as often as the lean one's; once 4.8 cm) are recorded here, not fixed in
+step 2: after it, the general cast serves boxes only. Then step 3 (one DSi run: frame rate, the freeze),
+step 4 (cycle calibration: why a triangle still costs about 4 500 cycles).
