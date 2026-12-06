@@ -14,7 +14,7 @@ with "continue the reorg" and do the first step not marked done.
 | 4 | `render/` -> `text/`, `textures/`, `2d/`, `3d/`; texture formats to `platform/` | 35d7750 |
 | 5 | `nodes/2d` -> `canvas/`, `physics/`, `effects/` | 8bef75a |
 | 6 | `duality/tools` -> `asset_pipeline/` (`project/`, `source_code/`, `art/`, `sound/`, `fonts/`, `maps/`, `models/`, `scenes/`) | 99e9f85 |
-| 6b | Thin `tools/dlscene/main.cpp` (its logic into `asset_pipeline/`, one `make...Cpp` per run) | (commit) |
+| 6b | Thin `tools/dlscene/main.cpp` (its logic into `asset_pipeline/`, one `make...Cpp` per run) | 2167fa6 |
 | 7 | `editor/document` | |
 | 8 | `editor/app`, `editor/panels` | |
 | 9 | `editor/project`, `editor/canvas` | |
