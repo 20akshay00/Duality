@@ -3,7 +3,7 @@
 // plan changed mid-scene, with everything uploaded again.
 
 #include "duality/core/hash.h"
-#include "duality/nodes/2d/drawn/background2d.h"
+#include "duality/nodes/2d/canvas/background2d.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"

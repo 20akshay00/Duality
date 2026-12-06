@@ -4,7 +4,7 @@
 #pragma once
 
 #include "duality/core/input/input.h"
-#include "duality/nodes/2d/drawn/label.h"
+#include "duality/nodes/2d/canvas/label.h"
 #include "duality/nodes/3d/animation_player.h"
 
 #include <cstring>

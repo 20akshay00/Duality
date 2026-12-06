@@ -16,7 +16,7 @@
 
 #pragma once
 
-#include "duality/nodes/2d/drawn/sprite_texture.h"
+#include "duality/nodes/2d/canvas/sprite_texture.h"
 #include "duality/nodes/gui/range.h"
 
 /// A bar showing its value as one of its texture's frames: frame 0 at minValue, the last at maxValue.

@@ -1,7 +1,7 @@
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/textures/screen_plan_change.h"
 
-#include "duality/nodes/2d/drawn/camera2d.h"
+#include "duality/nodes/2d/canvas/camera2d.h"
 
 #include "duality/audio/audio.h"
 #include "duality/core/assert.h"

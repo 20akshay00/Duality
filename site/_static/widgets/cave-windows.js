@@ -1,6 +1,6 @@
 // Lanterns in a cave (onboarding chapter 7): a screen dimmed by a ScreenEnvironment's fade, with
 // each lantern's light a window whose inside isn't dimmed, filled the way duality fills a screen's
-// windows (nodes/2d/compositor/screen_window.h): Rect and Ellipse ScreenWindows take window 0, then window 1, in
+// windows (nodes/2d/effects/screen_window.h): Rect and Ellipse ScreenWindows take window 0, then window 1, in
 // tree order, and more are left out (counted by the resource monitor); a ScreenWindow of shape
 // Sprites is the sprite window, the opaque pixels of every sprite drawn as a window, so any number
 // of lights can share it, each a sprite's shape (at most 64 x 64).

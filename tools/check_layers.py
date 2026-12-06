@@ -44,8 +44,8 @@ ORDERS = {
     "duality/core/math": ["scalar", "linalg", "geometry"],
     # 2d and 3d don't include each other; their order here is arbitrary.
     "duality/render": ["text", "textures", "2d", "3d"],
-    # physics and compositor don't include each other; their order here is arbitrary.
-    "duality/nodes/2d": ["drawn", "physics", "compositor"],
+    # physics and effects don't include each other; their order here is arbitrary.
+    "duality/nodes/2d": ["canvas", "physics", "effects"],
 }
 
 # Known exceptions: (from-prefix, to-prefix, why). Keep this short; each entry is a debt.

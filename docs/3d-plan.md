@@ -193,7 +193,7 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
   reference); editor canvas still works.
 
 ### 3D-7 Nodes: Node3D, Camera3D, MeshInstance3D
-- Depends: 3D-6. Read: nodes/object (registry, DL_TYPE), nodes/2d/drawn/node2d.*, nodes/tree/renderer,
+- Depends: 3D-6. Read: nodes/object (registry, DL_TYPE), nodes/2d/canvas/node2d.*, nodes/tree/renderer,
   docs/scenes.html.
 - Rule (3D-2): camera-relative rendering, R^-1 (p - c) (Decisions); bases rebuilt from position /
   rotation / scale, never accumulated.

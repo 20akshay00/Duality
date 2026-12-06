@@ -1,6 +1,6 @@
 #include "editor/canvas/gizmos/tile_map_gizmo.h"
 
-#include "duality/nodes/2d/drawn/tile_map_layer.h"
+#include "duality/nodes/2d/canvas/tile_map_layer.h"
 #include "duality/render/2d/tile_map_data.h"
 #include "duality/render/2d/tile_set.h"
 

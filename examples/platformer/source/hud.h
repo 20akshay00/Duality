@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "duality/nodes/2d/drawn/canvas_layer.h"
+#include "duality/nodes/2d/canvas/canvas_layer.h"
 
 /// The HUD: the line of text over the level.
 class Hud : public CanvasLayer

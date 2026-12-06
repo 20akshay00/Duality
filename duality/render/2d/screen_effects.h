@@ -1,6 +1,6 @@
 // Engine effects per screen: brightness, dim, mosaic, echo, tint, backdrop
 // (docs/transitions.html, sections 2 and 6). Engine-internal: games set them with a
-// ScreenEnvironment node (nodes/2d/compositor/screen_environment.h), which writes them here
+// ScreenEnvironment node (nodes/2d/effects/screen_environment.h), which writes them here
 // every frame; transitions add theirs on top. They reset when a screen's scene
 // changes.
 //

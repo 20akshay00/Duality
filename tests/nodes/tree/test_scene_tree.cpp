@@ -1,7 +1,7 @@
 // Tests for scene/scene_tree: the process pass (including tree edits during
 // it) and the propagation pass (transforms and visibility).
 
-#include "duality/nodes/2d/drawn/node2d.h"
+#include "duality/nodes/2d/canvas/node2d.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "tests/check.h"
 

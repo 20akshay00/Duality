@@ -1153,7 +1153,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     a text field; Ctrl+Z / Ctrl+Shift+Z there undo the typing (the field's own undo), elsewhere
     the scene's.
 - **Step 3a, engine work for the editor (done 2026-11-26):**
-  - `Marker2D` (`nodes/2d/drawn/marker2d.h`): a named point; the map converter makes one for each
+  - `Marker2D` (`nodes/2d/canvas/marker2d.h`): a named point; the map converter makes one for each
     object without a class.
   - **Point lists:** `PropType::PointList` (a `PointList` view, `core/math/linalg/vector2.h`), up to 31
     points, stored inline (a count byte, 8 bytes a point: the scene format's size byte allows
@@ -1432,7 +1432,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - `Sprite2D.frame` (a property; out of range shows frame 0); the renderer picks the frame's
     tiles: block `first + frame * spriteBlocks(...)`.
   - `Node::engineProcess`, called by the tree just before `process()`.
-  - `AnimatedSprite2D` (`nodes/2d/drawn/animated_sprite2d.*`):
+  - `AnimatedSprite2D` (`nodes/2d/canvas/animated_sprite2d.*`):
     - properties `animation` (a name; "" is the texture's first animation, or all frames),
       `playing`, `loop` and `speed` (fx12), and the signal `finished`;
     - `play(name)`, `stop()`;
@@ -1447,7 +1447,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     shared by both layers; maps 64×32 at 4 KB and 8 KB. Extended background palettes in bank G
     (top, slots 2-3) and H (bottom); each image palette is written to both slots, so an image
     may be on either layer. Palette changes are copied in VBlank, like the sprites'.
-  - `Background2D` (`nodes/2d/drawn/background2d.*`): `texture`, `layer`, `screens`; position = top-left
+  - `Background2D` (`nodes/2d/canvas/background2d.*`): `texture`, `layer`, `screens`; position = top-left
     corner; rotation and scale ignored. One image per layer and screen (one fine scroll per
     layer); a second overlapping one hides the first (`RenderStats::hiddenBackgrounds`).
     A sprite texture on a `Background2D`, or a background texture on a `Sprite2D`, panics.
@@ -2050,7 +2050,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     puts front priorities first (priority is monotonic in z), so the PC's software renderer
     draws each priority's sprites at that level and gets the same picture.
 - **Built 13b:**
-  - `Camera2D` (`nodes/2d/drawn/camera2d.*`) registers with the `SceneTree`.
+  - `Camera2D` (`nodes/2d/canvas/camera2d.*`) registers with the `SceneTree`.
     `SceneTree::updateCameras(layout)` runs after propagate, so the view follows this
     frame's positions. The order is drag margins, smoothing (a fraction per frame), offset,
     limits (64-bit, so ±100000 defaults work), then whole pixels.
@@ -2069,7 +2069,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - `render/2d/tile_set.*`, `render/2d/tile_map_data.*`: `TileSet` (a background texture of square tiles, 8/16/32 px; a tile
     is a block of its cells) and `TileMapData` (cells as `tile_cell`: tile + 1, flip x/y bits
     14/15), both found by name. A new property type `TileMap` names one in scenes.
-  - `TileMapLayer` (`nodes/2d/drawn/tile_map_layer.*`): an image layer like Background2D (the
+  - `TileMapLayer` (`nodes/2d/canvas/tile_map_layer.*`): an image layer like Background2D (the
     later in the tree wins the layer); its window is filled cell by cell, with flipped tiles
     reversing their cells' order and flipping each. Queries: `localToMap`, `mapToLocal`,
     `worldToMap`, `cellTile` / flips.

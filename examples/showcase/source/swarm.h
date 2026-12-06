@@ -11,7 +11,7 @@
 
 #include "duality/core/input/input.h"
 #include "duality/core/math/scalar/trig.h"
-#include "duality/nodes/2d/drawn/sprite2d.h"
+#include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/3d/mesh_instance3d.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/tween.h"

@@ -37,7 +37,7 @@ enum class Screen : uint8_t
 
 // The engines' world halves, as a mask (a node's `screens` property, a tree's drawn
 // engines): Top is the main engine's half (the top screen until a swap), Bottom the sub
-// engine's. Registered for scene files in nodes/2d/drawn/sprite2d.h.
+// engine's. Registered for scene files in nodes/2d/canvas/sprite2d.h.
 /// Which of the two screens something appears on. It also decides which screens' memory holds its
 /// graphics, so Both costs VRAM on each.
 enum class Screens : uint8_t

@@ -14,8 +14,8 @@
 #include "colours.h"
 #include "walker.h"
 
-#include "duality/nodes/2d/drawn/label.h"
-#include "duality/nodes/2d/drawn/tile_map_layer.h"
+#include "duality/nodes/2d/canvas/label.h"
+#include "duality/nodes/2d/canvas/tile_map_layer.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/renderer.h"
 

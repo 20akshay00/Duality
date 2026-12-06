@@ -12,7 +12,7 @@ with "continue the reorg" and do the first step not marked done.
 | 2 | `tools/check_layers.py`, rules in CLAUDE.md | 3c5bc90 |
 | 3 | `platform/pc` -> `ds_display/`, `ds_sound/`; new layer `pc_tools/` | b4dc5a4 |
 | 4 | `render/` -> `text/`, `textures/`, `2d/`, `3d/`; texture formats to `platform/` | 35d7750 |
-| 5 | `nodes/2d` -> `drawn/`, `physics/`, `compositor/` | 8bef75a |
+| 5 | `nodes/2d` -> `canvas/`, `physics/`, `effects/` | 8bef75a |
 | 6 | `duality/tools` | |
 | 7 | `editor/document` | |
 | 8 | `editor/app`, `editor/panels` | |

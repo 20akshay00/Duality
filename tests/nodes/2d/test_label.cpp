@@ -2,8 +2,8 @@
 // (duality/tools/font_converter), Font, Label drawing into tile strips
 // (render/text/label_text), and the String / Color / Font property types.
 
-#include "duality/nodes/2d/compositor/wave_effect.h"
-#include "duality/nodes/2d/drawn/label.h"
+#include "duality/nodes/2d/canvas/label.h"
+#include "duality/nodes/2d/effects/wave_effect.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"

@@ -1,7 +1,7 @@
 // Tests for AnimatedSprite2D (step 6b) and Sprite2D.frame: frame timing, the three
 // directions, looping and `finished`, speed, names; and the renderer showing the frame.
 
-#include "duality/nodes/2d/drawn/animated_sprite2d.h"
+#include "duality/nodes/2d/canvas/animated_sprite2d.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/textures/texture.h"

@@ -2,7 +2,7 @@
 // queueFree and its end-of-frame application, and global transforms of nodes
 // that enter the tree mid-frame.
 
-#include "duality/nodes/2d/drawn/node2d.h"
+#include "duality/nodes/2d/canvas/node2d.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/tree/scene_pool.h"
 #include "duality/nodes/tree/scene_tree.h"

@@ -10,7 +10,7 @@
 
 #include "duality/core/input/input.h"
 #include "duality/core/math/scalar/trig.h"
-#include "duality/nodes/2d/drawn/sprite2d.h"
+#include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/object/node_ref.h"
 
 /// The lake: sails the boat (left / right) and keeps its reflection under it.

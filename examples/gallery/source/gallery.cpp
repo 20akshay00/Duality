@@ -16,10 +16,10 @@
 
 #include "duality/core/color.h"
 #include "duality/core/input/input.h"
-#include "duality/nodes/2d/drawn/animated_sprite2d.h"
-#include "duality/nodes/2d/drawn/background2d.h"
-#include "duality/nodes/2d/drawn/label.h"
-#include "duality/nodes/2d/drawn/sprite2d.h"
+#include "duality/nodes/2d/canvas/animated_sprite2d.h"
+#include "duality/nodes/2d/canvas/background2d.h"
+#include "duality/nodes/2d/canvas/label.h"
+#include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/render/textures/sprite_palettes.h"
@@ -95,7 +95,7 @@ DL_TYPE(Gallery, DL_FIELD(spinner), DL_FIELD(walker), DL_FIELD(animLabel), DL_FI
 // screens. Start switches the camera between both screens and the top one.
 // ---------------------------------------------------------------------------
 
-#include "duality/nodes/2d/drawn/camera2d.h"
+#include "duality/nodes/2d/canvas/camera2d.h"
 
 class Roamer : public Node2D
 {

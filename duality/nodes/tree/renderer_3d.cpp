@@ -1,7 +1,7 @@
 #include "duality/nodes/tree/renderer_3d.h"
 
 #include "duality/core/color.h"
-#include "duality/nodes/2d/compositor/screen_environment.h"
+#include "duality/nodes/2d/effects/screen_environment.h"
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/directional_light3d.h"
 #include "duality/nodes/3d/mesh_instance3d.h"

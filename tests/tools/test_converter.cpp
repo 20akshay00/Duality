@@ -1,7 +1,7 @@
 // Tests for the scene converter (duality/tools/scene_converter): JSON in,
 // checked against the registry, binary out; and the registry export.
 
-#include "duality/nodes/2d/drawn/sprite2d.h"
+#include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/2d/physics/static_body2d.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/scene_tree.h"

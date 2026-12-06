@@ -28,7 +28,7 @@
 
 #pragma once
 
-#include "duality/nodes/2d/drawn/tile_map_layer.h"
+#include "duality/nodes/2d/canvas/tile_map_layer.h"
 #include "duality/nodes/2d/physics/collision_object2d.h"
 
 /// What a move ran into: false (empty) if it ran into nothing.

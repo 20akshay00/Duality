@@ -11,10 +11,10 @@
 
 #include "duality/core/input/input.h"
 #include "duality/core/math/scalar/trig.h"
-#include "duality/nodes/2d/compositor/perspective_effect.h"
-#include "duality/nodes/2d/compositor/screen_environment.h"
-#include "duality/nodes/2d/drawn/label.h"
-#include "duality/nodes/2d/drawn/sprite2d.h"
+#include "duality/nodes/2d/canvas/label.h"
+#include "duality/nodes/2d/canvas/sprite2d.h"
+#include "duality/nodes/2d/effects/perspective_effect.h"
+#include "duality/nodes/2d/effects/screen_environment.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/scene_tree.h"
 

@@ -1,9 +1,9 @@
 // Tests for Camera2D (following, both screens or one, limits, drag margins,
 // smoothing, offset), CanvasLayer and Parallax2D, through the renderer.
 
-#include "duality/nodes/2d/drawn/camera2d.h"
-#include "duality/nodes/2d/drawn/canvas_layer.h"
-#include "duality/nodes/2d/drawn/parallax2d.h"
+#include "duality/nodes/2d/canvas/camera2d.h"
+#include "duality/nodes/2d/canvas/canvas_layer.h"
+#include "duality/nodes/2d/canvas/parallax2d.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/textures/texture.h"

@@ -8,7 +8,7 @@
 #include "look.h"
 
 #include "duality/core/math/scalar/trig.h"
-#include "duality/nodes/2d/compositor/perspective_effect.h"
+#include "duality/nodes/2d/effects/perspective_effect.h"
 #include "duality/nodes/object/node_ref.h"
 
 /// The title screen: flies the camera over the floor.

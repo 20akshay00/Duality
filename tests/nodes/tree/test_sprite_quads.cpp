@@ -2,7 +2,7 @@
 // in screen space, the renderer's choice between a hardware sprite and a quad (drawAs, Auto's
 // reasons, the 3D layer's priority), and a quad drawn by the PC's models of the 3D engines.
 
-#include "duality/nodes/2d/drawn/sprite2d.h"
+#include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/geometry_list.h"

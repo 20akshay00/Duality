@@ -5,7 +5,7 @@
 #include "duality/audio/audio.h"
 #include "duality/core/assert.h"
 #include "duality/core/input/input.h"
-#include "duality/nodes/2d/drawn/label.h"
+#include "duality/nodes/2d/canvas/label.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/platform.h"
 #include "duality/render/text/font.h"

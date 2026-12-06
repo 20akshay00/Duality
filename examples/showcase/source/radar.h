@@ -8,8 +8,8 @@
 #include "look.h"
 #include "track.h"
 
-#include "duality/nodes/2d/drawn/background2d.h"
-#include "duality/nodes/2d/drawn/label.h"
+#include "duality/nodes/2d/canvas/background2d.h"
+#include "duality/nodes/2d/canvas/label.h"
 #include "duality/nodes/object/node_ref.h"
 
 /// The radar: keeps the map under the car, the car's heading up.

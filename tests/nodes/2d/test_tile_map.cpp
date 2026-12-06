@@ -2,7 +2,7 @@
 // renderer puts in an image layer's window (tiles of 2 x 2 cells, flips), scrolling,
 // map coordinates, which node gets a layer, and scene files.
 
-#include "duality/nodes/2d/drawn/tile_map_layer.h"
+#include "duality/nodes/2d/canvas/tile_map_layer.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"

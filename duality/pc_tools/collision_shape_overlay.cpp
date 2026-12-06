@@ -1,7 +1,7 @@
 #include "duality/pc_tools/collision_shape_overlay.h"
 
 #include "duality/app.h"
-#include "duality/nodes/2d/drawn/camera2d.h"
+#include "duality/nodes/2d/canvas/camera2d.h"
 #include "duality/nodes/2d/physics/area2d.h"
 #include "duality/nodes/tree/scene_stage.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"

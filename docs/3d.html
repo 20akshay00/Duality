@@ -753,7 +753,7 @@ does instead:</p>
 <h3>The rule</h3>
 <p>Quads exist only on the main engine's screen, and only when its screen plan gives BG0 the <code>3D</code> role. Every
 <code>Sprite2D</code>, <code>TextureButton</code> and <code>TextureProgressBar</code> has <code>drawAs</code>
-(<code>nodes/2d/drawn/sprite2d.h</code>, <code>DrawAs</code>): <code>Auto</code> (the default), <code>Sprite</code> or
+(<code>nodes/2d/canvas/sprite2d.h</code>, <code>DrawAs</code>): <code>Auto</code> (the default), <code>Sprite</code> or
 <code>Quad</code>. The renderer (<code>wantsQuad</code> in <code>nodes/tree/renderer.cpp</code>) makes a quad when the first
 of these holds, and records it as the reason:</p>
 <div class="tbl-wrap"><table>

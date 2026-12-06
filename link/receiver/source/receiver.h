@@ -10,8 +10,8 @@
 #pragma once
 
 #include "duality/core/input/input.h"
-#include "duality/nodes/2d/drawn/label.h"
-#include "duality/nodes/2d/drawn/node2d.h"
+#include "duality/nodes/2d/canvas/label.h"
+#include "duality/nodes/2d/canvas/node2d.h"
 #include "duality/nodes/gui/button.h"
 #include "duality/nodes/gui/texture_progress_bar.h"
 #include "duality/nodes/object/node_ref.h"

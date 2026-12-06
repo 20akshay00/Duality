@@ -20,7 +20,7 @@
 #pragma once
 
 #include "duality/core/input/input.h"
-#include "duality/nodes/2d/drawn/node2d.h"
+#include "duality/nodes/2d/canvas/node2d.h"
 #include "duality/nodes/tree/scene_tree.h" // tree()->geometry(): the frame's GeometryList
 #include "duality/render/textures/textures_3d.h"
 #include "raw_cube_scene.h"

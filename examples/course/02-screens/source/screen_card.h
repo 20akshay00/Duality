@@ -8,7 +8,7 @@
 
 #include "duality/app.h"
 #include "duality/core/color.h"
-#include "duality/nodes/2d/drawn/label.h"
+#include "duality/nodes/2d/canvas/label.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/render/textures/texture.h"

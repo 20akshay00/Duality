@@ -2,7 +2,7 @@
 // (scene_converter.h: convertSceneForEditor; game_type_table.h; SceneTree::setEditorMode):
 // game types as their engine bases, problems reported instead of failing, no game code run.
 
-#include "duality/nodes/2d/drawn/sprite2d.h"
+#include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/2d/physics/character_body2d.h"
 #include "duality/nodes/object/registry.h"
 #include "duality/nodes/tree/scene_tree.h"

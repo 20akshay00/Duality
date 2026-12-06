@@ -12,7 +12,7 @@
 
 namespace {
 
-const char *HEADER = R"(#include "duality/nodes/2d/drawn/node2d.h"
+const char *HEADER = R"(#include "duality/nodes/2d/canvas/node2d.h"
 #include "duality/nodes/object/signal.h"
 #include "duality/render/textures/texture.h"
 

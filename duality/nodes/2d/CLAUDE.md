@@ -6,18 +6,18 @@ frame and do the work. Below them, `render/` holds the plain data drawn (texture
 
 ## Layers, lowest first (`ORDERS` in `tools/check_layers.py`)
 
-- `drawn/`: `Node2D` (start here: transform, visibility, modulate, z order), then what puts something on a
+- `canvas/`: `Node2D` (start here: transform, visibility, modulate, z order), then what puts something on a
   screen (sprites, backgrounds, tile map layers, labels) and what places the view (`Camera2D`,
-  `CanvasLayer`, `Parallax2D`, `Marker2D`). The `Screens` enum lives in `drawn/sprite2d.h`.
+  `CanvasLayer`, `Parallax2D`, `Marker2D`). The `Screens` enum lives in `canvas/sprite2d.h`.
   Walkthroughs: docs/art.html, docs/tilemaps.html, docs/text.html.
 - `physics/`: `CollisionObject2D` (start here: shapes, layer, mask), areas, bodies, ray casts. No
-  simulation: code moves bodies. Bodies include `drawn/tile_map_layer.h` for tile collision.
+  simulation: code moves bodies. Bodies include `canvas/tile_map_layer.h` for tile collision.
   docs/physics.html.
-- `compositor/`: per-screen looks (`ScreenEnvironment`), hardware windows (`ScreenWindow`) and line
+- `effects/`: per-screen looks (`ScreenEnvironment`), hardware windows (`ScreenWindow`) and line
   effects (`LayerEffect` on one layer, `ScreenEffect` on a whole screen, `RawLineEffect` on the raw
   registers). docs/compositor.html.
 
-`physics/` and `compositor/` don't include each other.
+`physics/` and `effects/` don't include each other.
 
 ## Invariants
 

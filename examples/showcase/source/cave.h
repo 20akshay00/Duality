@@ -16,9 +16,9 @@
 
 #include "duality/audio/audio.h"
 #include "duality/core/input/input.h"
-#include "duality/nodes/2d/compositor/screen_window.h"
-#include "duality/nodes/2d/drawn/label.h"
-#include "duality/nodes/2d/drawn/sprite2d.h"
+#include "duality/nodes/2d/canvas/label.h"
+#include "duality/nodes/2d/canvas/sprite2d.h"
+#include "duality/nodes/2d/effects/screen_window.h"
 #include "duality/nodes/object/node_ref.h"
 
 /// The cave: walks the wanderer (d-pad, or tap the bottom screen to walk there).

@@ -264,7 +264,7 @@ line), one `build/docs.json` (e.g. `examples/showcase/build/docs.json`) for the 
   - title; "Inherits: Node2D < Node" with links; summary; details;
   - tables: properties (type, name, default), methods (signature), signals, enums;
   - then each member in detail (summary + details, setter named for accessors);
-  - "Defined in: `nodes/2d/drawn/sprite2d.h:34`" (a GitHub link once H-1 decides the host);
+  - "Defined in: `nodes/2d/canvas/sprite2d.h:34`" (a GitHub link once H-1 decides the host);
   - cross-links: a type's name in a signature or in backticks becomes a link.
 - An index page grouped like the editor's add-node dialog (2D, 3D, GUI, audio, ...), and the
   `@page` pages under "Functions".

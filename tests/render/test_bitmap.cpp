@@ -3,7 +3,7 @@
 // with too many tiles.
 
 #include "duality/core/hash.h"
-#include "duality/nodes/2d/drawn/background2d.h"
+#include "duality/nodes/2d/canvas/background2d.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"
