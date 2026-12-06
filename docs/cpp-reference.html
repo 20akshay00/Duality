@@ -133,7 +133,7 @@ const ENTRIES = [
 std::list<MaterialEntry> entries_;  // each points into held_
 Held &h = held_.emplace_back(Held{name, material});
 entries_.emplace_back(h.name.c_str(), h.material, textureId); // h's address never changes`,
-    where: ["duality/tools/material_converter.h"] },
+    where: ["duality/asset_pipeline/models/material_converter.h"] },
   { name: "std::unique_ptr with a deleter: freeing a C library's object", since: "C++11", cat: "Memory",
     summary: "A unique_ptr's second template argument says how to free what it owns. A C library such as cgltf hands out objects that must go back through its own function (cgltf_free), not delete; giving that function as the deleter frees the object on every return path, error returns included. PC only (the model converter).",
     code: `cgltf_data *data = nullptr;
@@ -142,7 +142,7 @@ std::unique_ptr<cgltf_data, void (*)(cgltf_data *)> owned(data, cgltf_free);
 if (cgltf_load_buffers(&options, data, path) != cgltf_result_success)
     return false; // cgltf_free(data) runs here`,
     julia: "Like a finalizer, but run at a known point: when owned goes out of scope.",
-    where: ["duality/tools/model_converter.cpp"] },
+    where: ["duality/asset_pipeline/models/model_converter.cpp"] },
   { name: "std::find_if, std::any_of: searching with a lambda", since: "C++98 / C++11", cat: "Library",
     summary: "find_if returns an iterator to the first element for which the lambda returns true (end() if none); any_of just answers whether there is one. They replace a hand-written loop with a flag. PC only (the model converter, dlscene).",
     code: `auto surface = std::find_if(surfaces.begin(), surfaces.end(),
@@ -150,13 +150,13 @@ if (cgltf_load_buffers(&options, data, path) != cgltf_result_success)
 if (surface == surfaces.end()) { /* none yet: add one */ }
 bool clash = std::any_of(maps.begin(), maps.end(), [&](const auto &m) { return m.first == name; });`,
     julia: "findfirst(pred, xs) and any(pred, xs).",
-    where: ["duality/tools/model_converter.cpp", "tools/dlscene/main.cpp"] },
+    where: ["duality/asset_pipeline/models/model_converter.cpp", "tools/dlscene/main.cpp"] },
   { name: "std::multiset: a sorted collection that keeps duplicates", since: "C++98", cat: "Library",
     summary: "Like std::set (sorted, compared with <), but equal elements are all kept, so two multisets are equal only when each element appears the same number of times. The strip test compares the triangles a mesh had with the triangles its strips draw this way: order doesn't matter, but a triangle drawn twice or missing does. Tests only.",
     code: `std::multiset<std::array<uint32_t, 3>> want, got;
 want.insert(canonical(a, b, c));   // std::array compares element by element
 CHECK(got == want);`,
-    where: ["tests/tools/test_model_converter.cpp"] },
+    where: ["tests/asset_pipeline/test_model_converter.cpp"] },
   { name: "__attribute__((section, long_call, target(\"arm\"))): code in ITCM, as ARM", since: "GCC extension", cat: "Attributes",
     summary: "section(\".itcm\") puts a function's code in a named section, which the DS's linker script places in ITCM (32 KB of instruction memory beside the ARM9, read without waiting). target(\"arm\") compiles that one function as 32-bit ARM code while the rest is Thumb. long_call makes callers load its address instead of using a branch, which can't reach ITCM from main RAM. duality wraps the three in DL_HOT (empty on the PC) for the few loops that dominate a frame.",
     code: `#if defined(__NDS__)
@@ -367,7 +367,7 @@ label_text::update(label.textBox(), label.strip, layout, out); // allowed: strip
     return Texture(name, w, h, g);   // built directly in the caller's variable
 }
 Texture arrow = Texture::procedural("arrow", 32, 32, drawArrow);   // Texture is non-copyable`,
-    where: ["duality/render/textures/texture.h", "examples/node_tree/source/demo.cpp", "duality/tools/runtime_texture.cpp (new Texture(Texture::fromData(...)): the prvalue initialises the heap object directly)"] },
+    where: ["duality/render/textures/texture.h", "examples/node_tree/source/demo.cpp", "duality/asset_pipeline/art/runtime_texture.cpp (new Texture(Texture::fromData(...)): the prvalue initialises the heap object directly)"] },
   { name: "Virtual calls in constructors and destructors", since: "C++98", cat: "Classes",
     summary: "A gotcha: while a base class's constructor or destructor runs, the object counts as the base type, so virtual calls go to the base version, not the subclass's override (that part doesn't exist yet, or is already destroyed). So ~Node can't run Sprite2D::onExitTree(); Sprite2D releases its texture in its own destructor instead.",
     code: `~Sprite2D() override { releaseTexture(); }   // runs before ~Node unlinks the node`,
@@ -482,7 +482,7 @@ sun.scale.x = std::clamp(sun.scale.x, 0.25_fx, 2_fx);`,
     code: `std::sort(palette.begin(), palette.end());
 palette.erase(std::unique(palette.begin(), palette.end()), palette.end()); // sorted, no duplicates
 std::stable_sort(cels.begin(), cels.end(), [](auto *a, auto *b) { return a->layer < b->layer; });`,
-    where: ["duality/tools/art_converter.cpp"] },
+    where: ["duality/asset_pipeline/art/art_converter.cpp"] },
   { name: "std::none_of / any_of / all_of", since: "C++11", cat: "Types and syntax",
     summary: "Ask a question of every element of a range with a predicate: none_of is true if no element passes, any_of if one does, all_of if all do (true for an empty range, as in logic). They stop at the first element that decides the answer. The editor keeps a node from a multi-node edit when it lies inside another node already taken.",
     julia: "none(f, v), any(f, v), all(f, v).",
@@ -497,7 +497,7 @@ std::map<CellPixels, int> seen;               // tile -> its number
 auto it = seen.find(flipped(cell, true, false));
 if (it == seen.end())
     seen[cell] = int(seen.size()) + 1;  // a new distinct tile`,
-    where: ["duality/tools/art_converter.cpp"] },
+    where: ["duality/asset_pipeline/art/art_converter.cpp"] },
   { name: "References to arrays (const T (&a)[R][C])", since: "C++98", cat: "Types and syntax",
     summary: "A built-in array decays to a pointer when passed to a function, losing its size. A reference to an array keeps the type, size included: the parentheses make it 'a reference to an array of R x C', not 'an array of references'. A test helper takes an image layer's 25 x 33 cells this way and can loop over them with range-based for.",
     code: `bool blank(const uint16_t (&cells)[IMAGE_ROWS][IMAGE_COLS])
@@ -516,7 +516,7 @@ catch (const test::Panic &) { panicked = true; }
 #define CUTE_ASEPRITE_ASSERT(x) do { if (!(x)) throw std::runtime_error("failed check: " #x); } while (0)
 try { ase = cute_aseprite_load_from_memory(data, size, nullptr); }
 catch (const std::exception &e) { errors.push_back(path + ": error: " + e.what()); }`,
-    where: ["tests/check.h", "tests/host_platform.cpp", "duality/tools/art_libraries.cpp", "duality/tools/art_converter.cpp"] },
+    where: ["tests/check.h", "tests/host_platform.cpp", "duality/asset_pipeline/art/art_libraries.cpp", "duality/asset_pipeline/art/art_converter.cpp"] },
   { name: "Function-local static", since: "C++98", cat: "Types and syntax",
     summary: "Refresher. A `static` variable inside a function is created the first time the function runs and then lives for the whole program. Useful when other static objects need it during startup, since it exists as soon as anyone asks for it.",
     code: `std::vector<TestCase> &registry() {
@@ -533,7 +533,7 @@ catch (const std::exception &e) { errors.push_back(path + ": error: " + e.what()
 bow.*p = 3;                       // same as bow.arrows = 3
 void (Sprite2D::*set)(Texture*) = &Sprite2D::setTexture;
 (sprite.*set)(&arrow);`,
-    where: ["duality/nodes/object/registry.h", "duality/tools/game_type_table.cpp (a pointer to a data member picks which list to search)"] },
+    where: ["duality/nodes/object/registry.h", "duality/asset_pipeline/scenes/game_type_table.cpp (a pointer to a data member picks which list to search)"] },
   { name: "Digit separators 1'000'000", since: "C++14", cat: "Types and syntax",
     summary: "An apostrophe inside a number literal is ignored by the compiler; it only groups digits for the reader.",
     julia: "Like 1_000_000.",
@@ -556,10 +556,10 @@ for (const fs::directory_entry &e : fs::recursive_directory_iterator(root))   //
 fs::path rel = fs::path(path).lexically_relative(root);  // "art/characters/robot.aseprite" -> "characters/robot.aseprite"
 rel.replace_extension();                                 // -> "characters/robot"
 std::string name = rel.generic_string();`,
-    where: ["duality/platform/pc/main.cpp", "duality/tools/art_converter.cpp"] },
+    where: ["duality/platform/pc/main.cpp", "duality/asset_pipeline/art/art_converter.cpp"] },
   { name: "Single-header libraries (#define ..._IMPLEMENTATION)", since: "C / C++", cat: "Macros",
     summary: "A common way to ship a small C/C++ library as one header: included normally it only declares; in exactly one .cpp you #define NAME_IMPLEMENTATION before including it, and that file also compiles the function bodies. Before the include you can #define the library's configuration macros (its assert, allocator, warning hook) to plug it into your program. cute_aseprite works this way; LodePNG is a .h/.cpp pair, and its .cpp is #included into the same file, so both third-party libraries compile in one place with their warnings silenced.",
-    code: `// duality/tools/art_libraries.cpp
+    code: `// duality/asset_pipeline/art/art_libraries.cpp
 #define CUTE_ASEPRITE_ASSERT(x) do { if (!(x)) throw std::runtime_error("failed check: " #x); } while (0)
 #define CUTE_ASEPRITE_IMPLEMENTATION
 #include "third_party/cute_aseprite/cute_aseprite.h"   // declarations + bodies
@@ -567,13 +567,13 @@ std::string name = rel.generic_string();`,
 
 // everywhere else: declarations only
 #include "third_party/cute_aseprite/cute_aseprite.h"`,
-    where: ["duality/tools/art_libraries.cpp", "duality/tools/art_converter.cpp"] },
+    where: ["duality/asset_pipeline/art/art_libraries.cpp", "duality/asset_pipeline/art/art_converter.cpp"] },
   { name: "Reading a whole file (std::istreambuf_iterator)", since: "C++98", cat: "Types and syntax",
     summary: "An iterator that reads characters from a stream's buffer; a string built from a pair of them holds the whole file, bytes unchanged (open the file with std::ios::binary so Windows doesn't translate line ends). The extra parentheses around the first argument stop C++ from reading the line as a function declaration (the 'most vexing parse').",
     julia: "Like read(path) (bytes) or read(path, String).",
     code: `std::ifstream in(path, std::ios::binary);
 std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());`,
-    where: ["duality/tools/art_converter.cpp"] },
+    where: ["duality/asset_pipeline/art/art_converter.cpp"] },
   { name: "std::erase_if", since: "C++20", cat: "Types and syntax",
     summary: "Removes every element for which a test is true from a container, in one call. Before C++20 this was the 'erase-remove idiom': std::remove_if moves the kept elements to the front and returns where they end, then erase cuts off the rest. Project Settings uses it to leave actions without buttons out of input.json.",
     julia: "Like filter!(a -> !isempty(a.buttons), actions), with the test inverted (erase_if removes what matches).",
@@ -598,13 +598,13 @@ std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator
     summary: "A string in which backslashes and quotes are ordinary characters, ending at )\". Handy for embedding JSON in tests without escaping every quote. When the text itself contains )\" (JSON such as \"args\": \"(Area2D&)\"), a delimiter of your choosing goes between the quote and the parenthesis: R\"json( ... )json\" ends only at )json\".",
     julia: "Like raw\"...\" strings.",
     code: `const char *DEMO = R"({ "nodes": [ { "name": "r", "type": "Node" } ] })";`,
-    where: ["tests/tools/test_converter.cpp"] },
+    where: ["tests/asset_pipeline/test_converter.cpp"] },
   { name: "Structured bindings (auto [a, b])", since: "C++17", cat: "Types and syntax",
     summary: "Unpacks a pair, tuple or simple struct into named variables. Iterating a std::map gives key/value pairs, so the loop can name both.",
     julia: "Like destructuring: for (path, index) in pairs(dict).",
     code: `for (auto &[path, index] : paths_)   // each map entry: key, value
     if (!path.empty()) known.push_back(path);`,
-    where: ["duality/tools/scene_converter.cpp"] },
+    where: ["duality/asset_pipeline/scenes/scene_converter.cpp"] },
   { name: "extern const (linkage of constants)", since: "C++98", cat: "Types and syntax",
     summary: "A const global is private to its .cpp file by default. 'extern' makes it visible to other files: the generated scenes.cpp defines the start scene's name, and the engine's main() (another file) declares and reads it. The linker connects the two.",
     code: `// build/scenes.cpp (generated)
@@ -737,7 +737,7 @@ r[i * 4 + j] = int32_t(int64_t(sum >> 12));        // wrapped to 32 bits like th
     code: `struct TileSetTables { const TileAnimation *animations = nullptr; int animationCount = 0; /* ... */
                        const TileCollisionShape *shapes = nullptr; const uint16_t *firstShape = nullptr; };
 TileSet set("tiles", image, 16, 4, 12, TileSetTables{.shapes = SHAPES, .firstShape = FIRST_SHAPE});`,
-    where: ["duality/render/2d/tile_set.h", "duality/tools/map_converter.cpp", "tests/nodes/2d/test_tile_collision.cpp"] },
+    where: ["duality/render/2d/tile_set.h", "duality/asset_pipeline/maps/map_converter.cpp", "tests/nodes/2d/test_tile_collision.cpp"] },
   { name: "std::make_move_iterator", since: "C++11", cat: "Memory",
     summary: "Wraps an iterator so that reading through it moves the element instead of copying it. Passed to insert(), it moves a whole range from one vector into another: the strings and child vectors inside each element change owner, nothing is copied. The source elements are left empty, so only use it on a vector that is about to go away.",
     julia: "Like append!(a, b) when b is never used again, except C++ makes the 'never used again' explicit.",
@@ -753,7 +753,7 @@ into.children.insert(into.children.end(), std::make_move_iterator(files.begin())
 std::optional<std::string> text = sources(name);
 if (!text) return error(where, "unknown scene '" + name + "'");
 json inner = json::parse(*text);`,
-    where: ["duality/tools/scene_converter.h", "tools/dlscene/main.cpp", "duality/pc_tools/scene_files.cpp"] },
+    where: ["duality/asset_pipeline/scenes/scene_converter.h", "tools/dlscene/main.cpp", "duality/pc_tools/scene_files.cpp"] },
   { name: "std::endian", since: "C++20", cat: "Memory",
     summary: "From <bit>: std::endian::native equals std::endian::little or big, the byte order of the machine being compiled for. A static_assert on it turns 'this file format assumes little-endian' from a comment into a build error on any machine where it isn't true. The DS (ARM) and the PC (x86) are both little-endian.",
     code: `static_assert(std::endian::native == std::endian::little,
@@ -902,7 +902,7 @@ uint32_t ticks() { return uint32_t(duration_cast<nanoseconds>(steady_clock::now(
     summary: "Whether a string begins or ends with another; replaces the compare(size - n, n, suffix) idiom.",
     julia: "Like startswith / endswith.",
     code: `if (file.ends_with(".font.json")) paths.push_back(path);`,
-    where: ["duality/tools/runtime_font.cpp"] },
+    where: ["duality/asset_pipeline/fonts/runtime_font.cpp"] },
   { name: "std::set", since: "C++98", cat: "Library",
     summary: "A sorted collection of distinct values with fast lookup (a balanced tree). The canvas keeps the paths of a scene's instance roots in one, to find which instance a clicked node belongs to; comparing two sets with == compares their contents.",
     julia: "Like a sorted Set.",
@@ -931,7 +931,7 @@ reinterpret_cast<Call>(c->call)(c->target, args...);              // call`,
     code: `template <class... Args>
 const char *signatureName() { return __PRETTY_FUNCTION__; }
 // "const char* ...signatureName() [with Args = {Emitter&}]"`,
-    where: ["duality/nodes/object/signal.h", "duality/tools/scene_converter.cpp"] },
+    where: ["duality/nodes/object/signal.h", "duality/asset_pipeline/scenes/scene_converter.cpp"] },
   { name: "C variadic functions (... and va_list)", since: "C++98", cat: "Types and syntax",
     summary: "The printf style of taking any number of arguments: `...` in the parameter list, then <cstdarg>'s va_list / va_start / va_end to pass them on to vsnprintf. Unlike variadic templates there is no type checking by the language; `__attribute__((format(printf, ...)))` restores it for printf-like functions. Used for panics, debug text and Catcher's padded text rows.",
     code: `void line(int row, const char *fmt, ...)
@@ -973,7 +973,7 @@ a + 1;                 // UB: signed overflow (not guaranteed to wrap)
 unsigned u = UINT_MAX;
 u + 1;                 // defined: 0
 1 << 32;               // UB: shift by >= the width of int`,
-    where: ["examples/node_tree/source/demo.cpp", "duality/tools/scene_converter.cpp"] },
+    where: ["examples/node_tree/source/demo.cpp", "duality/asset_pipeline/scenes/scene_converter.cpp"] },
   { name: "-fsanitize=undefined (UBSan)", since: "GCC", cat: "Debugging",
     summary: "Makes the compiler insert a run-time check before each operation that could be undefined behaviour. In trap mode (`-fsanitize-undefined-trap-on-error`) a failed check executes an illegal instruction: the program stops on the faulty line under a debugger (signal SIGILL), and needs no extra library. On in the PC host and the tests, never in the ROM (it costs speed and size).",
     code: `# duality.mk / tools/test.mk

@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "duality/tools/texture_pixels.h"
+#include "duality/asset_pipeline/art/texture_pixels.h"
 
 #include <SDL3/SDL.h>
 

@@ -3,13 +3,13 @@
 // flip the engines' screens without reloading; transitions mute only their own scene;
 // the trees share one block of scene memory.
 
+#include "duality/asset_pipeline/scenes/scene_converter.h"
+#include "duality/asset_pipeline/scenes/scene_writer.h"
 #include "duality/core/input/input.h"
 #include "duality/nodes/2d/canvas/camera2d.h"
 #include "duality/nodes/gui/button.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_stage.h"
-#include "duality/tools/scene_converter.h"
-#include "duality/tools/scene_writer.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 

@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "duality/tools/sound_converter.h"
+#include "duality/asset_pipeline/sound/sound_converter.h"
 
 #include <SDL3/SDL.h>
 

@@ -3,12 +3,12 @@
 // banks anew and every sprite texture in use uploads again; SceneStage::setVramRecipe changes it
 // for a while.
 
+#include "duality/asset_pipeline/scenes/scene_converter.h"
+#include "duality/asset_pipeline/scenes/scene_writer.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/tree/scene_stage.h"
 #include "duality/render/textures/screen_plan_change.h"
 #include "duality/render/textures/texture.h"
-#include "duality/tools/scene_converter.h"
-#include "duality/tools/scene_writer.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 

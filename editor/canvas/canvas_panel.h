@@ -36,7 +36,7 @@
 
 #pragma once
 
-#include "duality/tools/screen_plan_file.h"
+#include "duality/asset_pipeline/project/screen_plan_file.h"
 #include "editor/canvas/canvas_items.h"
 #include "editor/canvas/canvas_view.h"
 #include "editor/canvas/gizmos/gizmo_set.h"

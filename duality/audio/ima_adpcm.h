@@ -7,7 +7,7 @@
 // The DS's sound channels can play IMA-ADPCM themselves, but not as a stream (a ring buffer
 // loops back to a point whose decoder state it can't know); recorded music is decoded here,
 // on the ARM9, into a 16-bit stream (audio/music_stream.h). The converter encodes with the
-// same state updates (duality/tools/stream_encoder.h), so the two agree bit for bit.
+// same state updates (duality/asset_pipeline/sound/stream_encoder.h), so the two agree bit for bit.
 
 #pragma once
 

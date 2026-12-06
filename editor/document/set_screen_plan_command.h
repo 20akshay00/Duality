@@ -6,7 +6,7 @@
 
 #include "editor/document/scene_command.h"
 
-#include "duality/tools/screen_plan_file.h"
+#include "duality/asset_pipeline/project/screen_plan_file.h"
 
 #include <optional>
 

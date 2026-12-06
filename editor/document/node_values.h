@@ -12,8 +12,8 @@
 
 #pragma once
 
+#include "duality/asset_pipeline/scenes/scene_file.h"
 #include "editor/document/instance_paths.h"
-#include "duality/tools/scene_file.h"
 
 #include <string>
 

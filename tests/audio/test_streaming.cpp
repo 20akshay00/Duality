@@ -2,13 +2,13 @@
 // the main loop and the interrupt (against ROM files and a PCM stream in the fake
 // platform), loops, gaps; the converter's choice of stream or effect and its settings.
 
+#include "duality/asset_pipeline/sound/sound_converter.h"
+#include "duality/asset_pipeline/sound/sound_import_settings.h"
+#include "duality/asset_pipeline/sound/stream_encoder.h"
 #include "duality/audio/audio.h"
 #include "duality/audio/ima_adpcm.h"
 #include "duality/audio/music_stream.h"
 #include "duality/audio/stream_format.h"
-#include "duality/tools/sound_converter.h"
-#include "duality/tools/sound_import_settings.h"
-#include "duality/tools/stream_encoder.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 

@@ -27,9 +27,9 @@
 
 #pragma once
 
+#include "duality/asset_pipeline/scenes/scene_file.h"  // OrderedJson
 #include "editor/canvas/canvas_view.h" // CanvasPoint
 #include "editor/canvas/orbit_camera.h"
-#include "duality/tools/scene_file.h"  // OrderedJson
 
 #include <string>
 #include <vector>

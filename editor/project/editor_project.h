@@ -4,7 +4,7 @@
 
 #pragma once
 
-#include "duality/tools/project_file.h"
+#include "duality/asset_pipeline/project/project_file.h"
 
 #include <string>
 #include <vector>

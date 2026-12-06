@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "duality/tools/scene_file.h"
+#include "duality/asset_pipeline/scenes/scene_file.h"
 
 #include <string>
 #include <vector>

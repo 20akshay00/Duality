@@ -11,8 +11,8 @@
 
 #pragma once
 
+#include "duality/asset_pipeline/scenes/scene_file.h"
 #include "editor/document/undo_history.h"
-#include "duality/tools/scene_file.h"
 
 #include <cstdint>
 #include <memory>

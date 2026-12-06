@@ -4,7 +4,7 @@
 // (GeometryList::callPacked): they are sent to the hardware from where they are, not copied.
 //
 // A mesh is one or more surfaces, each with its own commands and material (Godot's ArrayMesh): a
-// model converted from glTF has one surface per material it uses (duality/tools/
+// model converted from glTF has one surface per material it uses (duality/asset_pipeline/
 // model_converter.h); the built-in primitives have one, without a material. A MeshInstance3D's
 // materialOverride replaces every surface's material.
 //

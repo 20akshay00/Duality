@@ -2,6 +2,7 @@
 // properties, and the 3D renderer's command list, run through the PC's model of the geometry engine
 // (which polygons it keeps shows the meshes' winding and the camera-relative matrices).
 
+#include "duality/asset_pipeline/scenes/scene_writer.h"
 #include "duality/core/math/linalg/projection.h"
 #include "duality/nodes/2d/canvas/node2d.h"
 #include "duality/nodes/3d/camera3d.h"
@@ -14,7 +15,6 @@
 #include "duality/platform/geometry_list.h"
 #include "duality/platform/pc/ds_display/geometry_engine.h"
 #include "duality/render/3d/mesh.h"
-#include "duality/tools/scene_writer.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 

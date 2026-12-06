@@ -1,5 +1,5 @@
 // The file of a streamed recording (docs/streaming.html): written by the sound converter
-// (duality/tools/stream_encoder.h) into the ROM's files (build/nitrofs/sounds/NAME.dls),
+// (duality/asset_pipeline/sound/stream_encoder.h) into the ROM's files (build/nitrofs/sounds/NAME.dls),
 // read by audio/music_stream.h.
 //
 //   header   32 bytes (StreamHeader)

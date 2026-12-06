@@ -2,6 +2,7 @@
 // plan from its file (or the project's), applied when it loads; nodes on named layers; a
 // plan changed mid-scene, with everything uploaded again.
 
+#include "duality/asset_pipeline/scenes/scene_converter.h"
 #include "duality/core/hash.h"
 #include "duality/nodes/2d/canvas/background2d.h"
 #include "duality/nodes/io/scene_data.h"
@@ -9,7 +10,6 @@
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/textures/screen_plan_change.h"
 #include "duality/render/textures/texture.h"
-#include "duality/tools/scene_converter.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 

@@ -2,7 +2,7 @@
 
 The PC host's tooling that reads the game: the resource monitor (F4), scene files watched and reloaded
 (F5), collision shapes (F2), the monitor's selection outlined in the game. PC only: the DS build, the
-converter and the tests leave this folder out. Layer: above `duality/tools/` (scene files go through the
+converter and the tests leave this folder out. Layer: above `duality/asset_pipeline/` (scene files go through the
 converters), below `editor/`.
 
 ## How it is wired

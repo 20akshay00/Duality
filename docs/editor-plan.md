@@ -485,7 +485,7 @@ when the build finishes.
 - **The editor never runs game code** in v1 (section 1). It links:
   - the engine (for its own node types, the loader, the renderer);
   - `platform/pc`'s display emulator;
-  - `duality/tools`' converters.
+  - `duality/asset_pipeline`' converters.
 - **A game's art, maps and fonts are converted in memory by the editor** with those converters,
   as the PC host already does for scenes. That needs the converters to produce Textures at run
   time, not only generated `.cpp` (a small engine item).

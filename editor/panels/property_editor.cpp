@@ -4,7 +4,7 @@
 #include "editor/app/text_input.h"
 #include "editor/panels/asset_drag.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
-#include "duality/tools/scene_converter.h" // parseColor, colorText
+#include "duality/asset_pipeline/project/color_text.h"
 
 #include "imgui_internal.h" // GetActiveID
 

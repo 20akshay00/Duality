@@ -2,6 +2,7 @@
 // in screen space, the renderer's choice between a hardware sprite and a quad (drawAs, Auto's
 // reasons, the 3D layer's priority), and a quad drawn by the PC's models of the 3D engines.
 
+#include "duality/asset_pipeline/project/color_text.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
@@ -12,7 +13,6 @@
 #include "duality/render/3d/sprite_quads.h"
 #include "duality/render/textures/screen_plan_change.h"
 #include "duality/render/textures/texture.h"
-#include "duality/tools/scene_converter.h" // parseColor, colorText
 #include "tests/check.h"
 #include "tests/host_platform.h"
 

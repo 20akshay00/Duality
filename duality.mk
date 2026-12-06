@@ -1,6 +1,6 @@
 # duality.mk: the complete build for a DS game (or example) using duality.
 #
-# A game keeps its settings in project.json (duality/tools/project_file.h): name,
+# A game keeps its settings in project.json (duality/asset_pipeline/project/project_file.h): name,
 # title, subtitle, author, start scene, icon. Its Makefile is then two lines:
 #
 #   DUALITY := ../duality
@@ -146,7 +146,7 @@ else ifneq ($(LINK),)
 endif
 
 # Scripts: a game class in one header (DL_NODE in its body) is registered by a generated
-# file, build/gen/HEADER.cpp, written by dlscript (duality/tools/script_scanner.h) and
+# file, build/gen/HEADER.cpp, written by dlscript (duality/asset_pipeline/source_code/script_scanner.h) and
 # compiled as one of the game's sources. Every header gets one (empty when it has no
 # scripts), so the list is known before anything runs.
 GAME_CPP    := $(shell find -L $(SOURCEDIRS) -name "*.cpp")
@@ -160,9 +160,9 @@ GAME_SRCS_LIST := $(BUILDDIR)/game_sources.list
 $(shell mkdir -p $(BUILDDIR); echo "$(sort $(GAME_SRCS))" > $(GAME_SRCS_LIST).new; \
         cmp -s $(GAME_SRCS_LIST).new $(GAME_SRCS_LIST) || cp $(GAME_SRCS_LIST).new $(GAME_SRCS_LIST); \
         rm -f $(GAME_SRCS_LIST).new)
-# Each platform/X/ folder is compiled only for platform X; duality/tools/ (scene writer, converter)
+# Each platform/X/ folder is compiled only for platform X; duality/asset_pipeline/ (scene writer, converter)
 # and duality/pc_tools/ (the PC host's monitor, scene reloading) are PC-only: none is in the ROM.
-ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/duality/tools/*" \
+ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/duality/asset_pipeline/*" \
                                                        -not -path "*/duality/pc_tools/*" \
                                                        -not -path "*/platform/pc/*")
 
@@ -326,11 +326,11 @@ $(PROJECT_MK): $(PROJECT_FILE) $(DLPROJECT)
 $(ROM): $(PROJECT_MK) # the title and icon
 endif
 
-$(DLPROJECT): $(DUALITY)/tools/dlproject/main.cpp $(DUALITY)/duality/tools/project_file.cpp \
-              $(DUALITY)/duality/tools/screen_plan_file.cpp $(DUALITY)/duality/platform/screen_plan.cpp \
-              $(DUALITY)/duality/tools/vram_recipe_file.cpp $(DUALITY)/duality/platform/vram_recipe.cpp \
-              $(DUALITY)/duality/tools/project_file.h $(DUALITY)/duality/tools/screen_plan_file.h \
-              $(DUALITY)/duality/tools/vram_recipe_file.h $(DUALITY)/duality/platform/vram_recipe.h
+$(DLPROJECT): $(DUALITY)/tools/dlproject/main.cpp $(DUALITY)/duality/asset_pipeline/project/project_file.cpp \
+              $(DUALITY)/duality/asset_pipeline/project/screen_plan_file.cpp $(DUALITY)/duality/platform/screen_plan.cpp \
+              $(DUALITY)/duality/asset_pipeline/project/vram_recipe_file.cpp $(DUALITY)/duality/platform/vram_recipe.cpp \
+              $(DUALITY)/duality/asset_pipeline/project/project_file.h $(DUALITY)/duality/asset_pipeline/project/screen_plan_file.h \
+              $(DUALITY)/duality/asset_pipeline/project/vram_recipe_file.h $(DUALITY)/duality/platform/vram_recipe.h
 	@echo "  HOSTLD  [duality] $(notdir $@)"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) -static -o $@ $(filter %.cpp,$^)
@@ -340,8 +340,8 @@ $(DLPROJECT): $(DUALITY)/tools/dlproject/main.cpp $(DUALITY)/duality/tools/proje
 $(GEN_DIR)/%.cpp: % $(DLSCRIPT) $(GAME_CPP)
 	$(V)$(DLSCRIPT) $< $@ $(GAME_CPP)
 
-$(DLSCRIPT): $(DUALITY)/tools/dlscript/main.cpp $(DUALITY)/duality/tools/script_scanner.cpp \
-             $(DUALITY)/duality/tools/script_scanner.h
+$(DLSCRIPT): $(DUALITY)/tools/dlscript/main.cpp $(DUALITY)/duality/asset_pipeline/source_code/script_scanner.cpp \
+             $(DUALITY)/duality/asset_pipeline/source_code/script_scanner.h
 	@echo "  HOSTLD  [duality] $(notdir $@)"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) -static -o $@ $(filter %.cpp,$^)
@@ -439,8 +439,8 @@ endif
 # Built once for all games, like dlproject; it loads LLVM's DLLs (the UCRT64 environment
 # build.cmd starts puts them first on PATH).
 $(DLDOC): $(DUALITY)/tools/dldoc/main.cpp $(DUALITY)/tools/dldoc/declaration_reader.cpp \
-          $(DUALITY)/tools/dldoc/declaration_reader.h $(DUALITY)/duality/tools/doc_extractor.cpp \
-          $(DUALITY)/duality/tools/doc_extractor.h
+          $(DUALITY)/tools/dldoc/declaration_reader.h $(DUALITY)/duality/asset_pipeline/source_code/doc_extractor.cpp \
+          $(DUALITY)/duality/asset_pipeline/source_code/doc_extractor.h
 	@echo "  HOSTLD  [duality] $(notdir $@)"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) -o $@ $(filter %.cpp,$^) -lclang -static-libgcc -static-libstdc++

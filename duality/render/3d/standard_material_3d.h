@@ -2,7 +2,7 @@
 // texture, how light shades it, which faces are drawn, see-through or not, fog or not.
 //
 // Materials are resources, like fonts: materials/NAME.material.json files, converted by dlscene
-// into the generated materials.cpp (duality/tools/material_converter.h), each a global the scene
+// into the generated materials.cpp (duality/asset_pipeline/models/material_converter.h), each a global the scene
 // files name:
 //
 //     { "albedoColor": "#c08040", "albedoTexture": "checker", "shadingMode": "Toon" }

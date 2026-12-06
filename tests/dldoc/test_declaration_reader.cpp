@@ -2,7 +2,7 @@
 // engine's docs: every type, property, signal, method and enum value the engine registers
 // has a doc. A program of its own (build/tests/dldoc_tests.exe): it links libclang.
 
-#include "duality/tools/doc_extractor.h"
+#include "duality/asset_pipeline/source_code/doc_extractor.h"
 #include "tests/check.h"
 #include "tools/dldoc/declaration_reader.h"
 
@@ -108,7 +108,7 @@ DocSet engineDocs(std::vector<std::string> &errors)
     std::vector<std::string> files = findSourceFiles("duality"), parsed;
     for (const std::string &f : files)
         if (f.find("/platform/nds/") == std::string::npos && f.find("/platform/pc/") == std::string::npos &&
-            f.find("duality/tools/") != 0 && f.find("duality/pc_tools/") != 0)
+            f.find("duality/asset_pipeline/") != 0 && f.find("duality/pc_tools/") != 0)
             parsed.push_back(f);
     return extractDocs(files, readDeclarations(parsed, {REPO}, errors), errors);
 }

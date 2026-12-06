@@ -2,6 +2,7 @@
 // copying only changed rows, the PC host drawing them, and the converter making one from art
 // with too many tiles.
 
+#include "duality/asset_pipeline/art/art_converter.h"
 #include "duality/core/hash.h"
 #include "duality/nodes/2d/canvas/background2d.h"
 #include "duality/nodes/tree/renderer.h"
@@ -10,7 +11,6 @@
 #include "duality/render/textures/bitmap_palette.h"
 #include "duality/render/textures/canvas_texture.h"
 #include "duality/render/textures/screen_plan_change.h"
-#include "duality/tools/art_converter.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 

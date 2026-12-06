@@ -1,4 +1,4 @@
-// sceneWarnings: the configuration warnings (duality/tools/configuration_warnings.h) of
+// sceneWarnings: the configuration warnings (duality/asset_pipeline/scenes/configuration_warnings.h) of
 // every node of an open scene, for the tree's warning marks, the inspector and Problems.
 // A node's values are what the inspector shows (its instanced scenes' and this file's);
 // an instance's children are in its scene, so the rules about children skip it.

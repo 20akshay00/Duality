@@ -15,9 +15,9 @@
 
 #pragma once
 
-#include "duality/tools/art_converter.h"
-#include "duality/tools/model_converter.h"
-#include "duality/tools/sound_converter.h"
+#include "duality/asset_pipeline/art/art_converter.h"
+#include "duality/asset_pipeline/models/model_converter.h"
+#include "duality/asset_pipeline/sound/sound_converter.h"
 
 #include <cstdint>
 #include <string>

@@ -25,18 +25,18 @@
 //     DL_SCENE(level1, level1_bytes);
 //     extern const char *const dlStartScene = "level1";   // used by the engine's main()
 //
-// Fonts (*.font.json, duality/tools/font_converter.h) are baked into a second
+// Fonts (*.font.json, duality/asset_pipeline/fonts/font_converter.h) are baked into a second
 // generated .cpp, one global Font each; Font properties in the scenes are
 // checked against them. The PC host, which reads scene files itself, runs
 // dlscene with fonts only (--fonts-out without --out).
 //
-// Art (duality/tools/art_converter.h): with --art-out, every .aseprite / .ase /
+// Art (duality/asset_pipeline/art/art_converter.h): with --art-out, every .aseprite / .ase /
 // .png under --art-root is converted into a third generated .cpp, one Texture
 // each, named by its path there ("characters/robot"); nothing else is done in
 // that run. With --out, --art-root only gives the names, so scenes may name
 // those textures.
 //
-// Sounds (duality/tools/sound_converter.h): with --sound-out, every effect and
+// Sounds (duality/asset_pipeline/sound/sound_converter.h): with --sound-out, every effect and
 // module under --sound-root is prepared in --sound-work and packed by mmutil
 // (Maxmod's utility, from BlocksDS) into a soundbank for the DS (--sound-target ds)
 // or for the PC host's headless Maxmod (pc); the bank and a name -> ID table go
@@ -44,7 +44,7 @@
 // (the ROM's files: build/nitrofs), as sounds/NAME.dls, re-encoded only when their
 // file or import settings changed. Nothing else is done in that run.
 //
-// Maps (duality/tools/map_converter.h): with --maps-out, every Tiled map under
+// Maps (duality/asset_pipeline/maps/map_converter.h): with --maps-out, every Tiled map under
 // --map-root gives its tile sets' images, TileSets and TileMapData, in one more
 // generated .cpp (the DS and the PC host both compile it in). With --out,
 // --map-root adds the maps' scenes to the scene run (compiled into scenes.cpp with
@@ -55,30 +55,30 @@
 // Reference docs (docs.json, beside registry.json) are dldoc's (tools/dldoc), not
 // dlscene's: they need libclang, which a ROM build doesn't.
 //
-// Input map (duality/tools/input_converter.h): with --input-out, the game's
+// Input map (duality/asset_pipeline/project/input_converter.h): with --input-out, the game's
 // input.json (if --input names one that exists) becomes a generated .cpp that
 // binds its actions at start-up. Nothing else is done in that run.
 //
 // The outputs are only rewritten when their contents change, so an unchanged
 // scene doesn't trigger a rebuild of the ROM.
 
+#include "duality/asset_pipeline/art/art_converter.h"
+#include "duality/asset_pipeline/art/art_import_settings.h"
+#include "duality/asset_pipeline/fonts/font_converter.h"
+#include "duality/asset_pipeline/maps/map_converter.h"
+#include "duality/asset_pipeline/models/material_converter.h"
+#include "duality/asset_pipeline/models/model_converter.h"
+#include "duality/asset_pipeline/project/input_converter.h"
+#include "duality/asset_pipeline/scenes/scene_converter.h"
+#include "duality/asset_pipeline/scenes/scene_file.h"
+#include "duality/asset_pipeline/sound/chip_sound_file.h"
+#include "duality/asset_pipeline/sound/sound_converter.h"
+#include "duality/asset_pipeline/sound/sound_import_settings.h"
+#include "duality/asset_pipeline/sound/stream_encoder.h"
 #include "duality/core/hash.h"
 #include "duality/nodes/object/registry.h"
 #include "duality/render/3d/mesh.h"
 #include "duality/render/textures/texture.h"
-#include "duality/tools/art_converter.h"
-#include "duality/tools/art_import_settings.h"
-#include "duality/tools/chip_sound_file.h"
-#include "duality/tools/font_converter.h"
-#include "duality/tools/input_converter.h"
-#include "duality/tools/map_converter.h"
-#include "duality/tools/material_converter.h"
-#include "duality/tools/model_converter.h"
-#include "duality/tools/scene_converter.h"
-#include "duality/tools/scene_file.h"
-#include "duality/tools/sound_converter.h"
-#include "duality/tools/sound_import_settings.h"
-#include "duality/tools/stream_encoder.h"
 
 #include <cctype>
 #include <cstdio>
@@ -683,7 +683,7 @@ int main(int argc, char **argv)
         for (const SoundFile &f : findSoundFiles(soundRoot))
             soundNames.push_back(f.name);
 
-    // Materials (duality/tools/material_converter.h): written into their own .cpp, or registered
+    // Materials (duality/asset_pipeline/models/material_converter.h): written into their own .cpp, or registered
     // for this run so the scenes can name them.
     RuntimeMaterials materials;
     int materialErrors = 0;

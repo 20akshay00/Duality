@@ -2,15 +2,15 @@
 // per-frame stepping (envelope, slide, arpeggio, repeat), the emulated channel, the channel
 // allocation through audio::, the .sfx.json file, the converter and the presets.
 
+#include "duality/asset_pipeline/sound/chip_sound_file.h"
+#include "duality/asset_pipeline/sound/chip_sound_presets.h"
+#include "duality/asset_pipeline/sound/sound_converter.h"
 #include "duality/audio/audio.h"
 #include "duality/audio/chip_channels.h"
 #include "duality/audio/chip_voice.h"
 #include "duality/nodes/audio/audio_stream_player.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/pc/ds_sound/psg_channel.h"
-#include "duality/tools/chip_sound_file.h"
-#include "duality/tools/chip_sound_presets.h"
-#include "duality/tools/sound_converter.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 

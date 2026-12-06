@@ -149,7 +149,7 @@ and turned into live nodes by a loader at run time. The missing piece that makes
 <b>type registry</b>: a table that lets the engine construct a node from its name and set its fields by name.</p>
 <div class="banner"><b>Status: implemented (steps 1d-1 to 1d-3).</b> The node_tree example is now
 <code>examples/node_tree/scenes/node_tree.scene.json</code> plus a <code>Demo</code> node type. The JavaScript
-converter on this page mirrors <code>duality/tools/scene_converter.cpp</code> (same format and checks; its
+converter on this page mirrors <code>duality/asset_pipeline/scenes/scene_converter.cpp</code> (same format and checks; its
 messages are worded slightly differently). The decisions are listed at the end. The simulations use the real DS sizes measured from
 the current code (<code>Node</code> 40 B, <code>Node2D</code> 92 B, <code>Sprite2D</code> 104 B on the DS, after step 4b added
 each node's list of incoming signal connections).</div>
@@ -351,7 +351,7 @@ collide with a game's <code>main</code>.</p>
 <p>A <b>script</b> is a game class with <code>DL_NODE</code> in its body, written in one header in
 <code>source/</code>, method bodies inside the class (as in C# or GDScript). Nothing else is written by hand:
 before compiling, the build runs <code>dlscript</code> on each header, which reads the class
-(<code>duality/tools/script_scanner.h</code>, a text scanner, no compiler) and writes
+(<code>duality/asset_pipeline/source_code/script_scanner.h</code>, a text scanner, no compiler) and writes
 <code>build/gen/source/NAME.h.cpp</code>: an <code>#include</code> of the header and its <code>DL_TYPE</code>.
 That file is compiled like any other game source, so the DS gets exactly the code a hand-written
 <code>DL_TYPE</code> would give.</p>

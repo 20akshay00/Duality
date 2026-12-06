@@ -1,5 +1,5 @@
 // SkeletonData: a model's bones, as the converter made them from a glTF skin (docs/3d.html, section
-// 5m; duality/tools/model_converter.h). A Skeleton3D poses one; the skinned meshes under it were
+// 5m; duality/asset_pipeline/models/model_converter.h). A Skeleton3D poses one; the skinned meshes under it were
 // converted for it (Mesh::boneCount, their stored scale is its scaleShift).
 //
 // Bone k's matrix goes in matrix stack slot firstSlot() + k; the slot below the first holds the

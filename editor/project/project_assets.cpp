@@ -2,9 +2,9 @@
 
 #include "editor/document/utf8_path.h"
 #include "duality/nodes/object/registry.h"
-#include "duality/tools/doc_extractor.h"
-#include "duality/tools/scene_converter.h"
-#include "duality/tools/sound_converter.h"
+#include "duality/asset_pipeline/source_code/doc_extractor.h"
+#include "duality/asset_pipeline/scenes/scene_converter.h"
+#include "duality/asset_pipeline/sound/sound_converter.h"
 
 #include "third_party/nlohmann/json.hpp"
 

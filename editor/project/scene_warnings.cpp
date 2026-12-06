@@ -1,7 +1,7 @@
 #include "editor/project/scene_warnings.h"
 
+#include "duality/asset_pipeline/scenes/configuration_warnings.h"
 #include "editor/document/node_values.h"
-#include "duality/tools/configuration_warnings.h"
 
 std::vector<std::vector<std::string>> sceneWarnings(const SceneDocument &doc, const TypeCatalog &catalog,
                                                     const SceneTextSource &sources)

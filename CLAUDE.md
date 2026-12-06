@@ -68,8 +68,10 @@ The reorganisation in progress: docs/reorg-plan.md (its Status says the next ste
   `3d/`), `audio/`,
   `save/` -> `nodes/` (`object/` Node, registry, signals; `tree/` SceneTree, renderer, tweens, transitions,
   SceneStage, `renderer_3d`; `io/` scene files; node types in `2d/` (`canvas/` -> `physics/`, `effects/`), `3d/`, `audio/`, `gui/`) -> the game. Tests mirror the folders.
-  `duality/tools/` and `tools/` are PC-only (converters, `dlscene`), never in a ROM; so is
-  `duality/pc_tools/` (the PC host's resource monitor and scene reloading, above tools/, hooked into
+  `duality/asset_pipeline/` (the files a person edits and their converters: `project/` -> `art/` ->
+  `sound/`, `fonts/`, `maps/`, `models/` -> `scenes/`; `source_code/`) and `tools/` (the programs, `dlscene`)
+  are PC-only, never in a ROM; so is
+  `duality/pc_tools/` (the PC host's resource monitor and scene reloading, above asset_pipeline/, hooked into
   `platform/pc`).
 - **Wi-Fi link to a DSi** (docs/remote-run.html): the DSi's end in `duality/platform/nds/remote/` (built with
   `DL_LINK`: `build DEBUG=1` -> `build/ds-debug/NAME.nds`, and dlrun; `resident_loader` also with
@@ -120,7 +122,7 @@ The reorganisation in progress: docs/reorg-plan.md (its Status says the next ste
 - **Game code, Godot's way**: animate with tweens (`createTween().tweenProperty(...)`), not counters; draw
   order is `zIndex` (+ `ySortEnabled`); scrolling is a `Camera2D`, HUDs a `CanvasLayer`; text is `Label`s
   (`debug::printAt` is for development); solid things are physics bodies; save data is a `DL_SAVE` struct.
-- Scene files have one canonical layout (`dlscene --format`, `duality/tools/scene_file.h`); node names are
+- Scene files have one canonical layout (`dlscene --format`, `duality/asset_pipeline/scenes/scene_file.h`); node names are
   PascalCase. The editor's own node flags (`editable`, `locked`, `grouped`) are checked by the converter
   and ignored by the game.
 - New engine logic and every bug fix get a test (one that fails without the fix; `tests/`, or `duality/core/tests.cpp` for compile-time ones). One class per file.

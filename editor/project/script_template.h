@@ -1,7 +1,7 @@
 // Script templates: the file "Attach script" writes (docs/editor-plan.md, section 5.4).
 //
 // In duality a script is a C++ class derived from a node type, written in one header:
-// the build registers it (dlscript, duality/tools/script_scanner.h). Attaching one to a
+// the build registers it (dlscript, duality/asset_pipeline/source_code/script_scanner.h). Attaching one to a
 // node writes `source/NAME.h` (NAME in snake_case: PlayerShip -> player_ship), with
 // empty ready() and process(), then sets the node's type to it. The base's header is
 // included the way game code includes it: an engine type's as "duality/nodes/...", a

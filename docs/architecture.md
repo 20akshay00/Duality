@@ -116,7 +116,7 @@ PC compiler) and runs it on every build: it checks and converts every scene into
 and writes `build/registry.json` for the editor. The shared engine is deliberately not a static
 library (`.a`) but object files: the linker drops unreferenced object files from static libraries, which would silently
 remove self-registering code such as node types in the registry. Each project has small
-`build.cmd` / `run.cmd` files that call `duality/tools/`.
+`build.cmd` / `run.cmd` files that call `duality/asset_pipeline/`.
 
 A git submodule (pinning an engine version per game) is possible later, once versioning matters
 more than editing engine and game together.
@@ -274,7 +274,7 @@ the converter (validation). One source of truth.
 **Scripts (2026-11-27): a game's classes are registered by the build.** A game class is written in
 one header in `source/` with `DL_NODE` in its body; before compiling, `dlscript`
 (`tools/dlscript/`, built once like dlproject) reads each header with a text scanner
-(`duality/tools/script_scanner`, tested) and writes `build/gen/source/NAME.h.cpp`: the header's
+(`duality/asset_pipeline/source_code/script_scanner`, tested) and writes `build/gen/source/NAME.h.cpp`: the header's
 `#include` and its `DL_TYPE`. Public fields become `DL_AUTO_FIELD` (a property if the type can be
 one; otherwise, or when `const`, the compiler leaves it out: `registry::detail::canBeProperty`),
 public `Signal`s `DL_SIGNAL`, a public `T name() const` with `void setName(T)` `DL_AUTO_ACCESSOR`,
@@ -708,7 +708,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     2 the catalog and the panel; 3 `///` on the node classes' user API; 4 the pages
     (`SceneTree`, `Tween`, `input`, `os`, `debug`, save, `fx12` / `Vector2`).
   - *Status:* step 1 done (2026-11-29). `tools/dldoc` (`declaration_reader`: libclang;
-    `main`); `duality/tools/doc_extractor` takes its `DeclarationDoc`s and adds `code` per
+    `main`); `duality/asset_pipeline/source_code/doc_extractor` takes its `DeclarationDoc`s and adds `code` per
     type and `pages` to docs.json; duality.mk runs dldoc only when a header or source
     changes (also for `build registry`); dlscene no longer writes docs. Output identical to
     the old scanner's for every registered member. Tests: the join, pages and doc text in
@@ -802,7 +802,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     the walkthrough page about it (`docs/*.html` in the browser; a type without one uses its
     nearest base's), and its properties (type, default, doc), signals and methods. The text is
     the `///` docs from `docs.json`, the same as the tooltips.
-  - **Configuration warnings** (`duality/tools/configuration_warnings`, tested): a table of rules
+  - **Configuration warnings** (`duality/asset_pipeline/scenes/configuration_warnings`, tested): a table of rules
     over a node's data, not code in the node classes, so the DS pays nothing. No texture
     (Sprite2D, Background2D), no map (TileMapLayer), no stream (AudioStreamPlayer), no label
     (Keyboard), no Label child (Button), a polygon of fewer than 3 points, a RayCast2D aimed at
@@ -853,7 +853,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   add, rename, remove; the built-in `ui_*` actions listed with their default buttons, rebound by
   toggling, Reset back to the default, which removes the entry). Saved as edited, as Godot does
   (a field when left, a button at once); a value the build would refuse isn't saved, its problem
-  shown. The files are data in `duality/tools/`: `project_file` gained `checkProjectFile` and
+  shown. The files are data in `duality/asset_pipeline/`: `project_file` gained `checkProjectFile` and
   `writeProjectFile`, and the new `input_map_file` reads and writes input.json for both the
   editor and the build's converter (`input_converter` now uses it; tested, including that the
   built-in actions match the engine's). Comments before a file's opening brace are kept.
@@ -1094,7 +1094,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     change); adding with one selected adds under the instance.
 - **Step 3a'', reference docs (done 2026-11-26):** registered types and members are documented
   with `///` blocks on their declarations (headers, or a game's .cpp): the first sentence is the
-  summary (tooltips, lists), the rest the details (units, range). `duality/tools/doc_extractor`
+  summary (tooltips, lists), the rest the details (units, range). `duality/asset_pipeline/source_code/doc_extractor`
   reads them, taking what counts from the `DL_TYPE` lists themselves (an accessor's doc is on its
   getter) and `DL_ENUM` values (`///<` trailing works too). `dlscene --docs` writes
   `build/docs.json` beside `registry.json`; a game's undocumented types and members are one
@@ -1111,7 +1111,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     sound; `core::panic` throws `EnginePanic`, shown as a problem instead of closing the editor).
   - **The game's assets without building it** (`editor/project/ProjectAssets`): game types from
     `build/registry.json`, fonts (`RuntimeFont`), art (`RuntimeTexture`), maps (`RuntimeMaps`:
-    tile sets, layers, the maps' scenes), all converted in memory (`duality/tools/`). A texture
+    tile sets, layers, the maps' scenes), all converted in memory (`duality/asset_pipeline/`). A texture
     drawn by game code (procedural), which the editor can't run, gets a placeholder of its size
     (`placeholderArt`, sizes from registry.json): a pink striped frame. The converter's editor mode
     now also checks Scene and Sound values without setting them (no scenes registered, no sound).
@@ -1158,13 +1158,13 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - **Point lists:** `PropType::PointList` (a `PointList` view, `core/math/linalg/vector2.h`), up to 31
     points, stored inline (a count byte, 8 bytes a point: the scene format's size byte allows
     variable sizes; `scene_format::sizeFits`). `CollisionObject2D`'s `"polygon"` uses it.
-  - **Canonical scene files** (`duality/tools/scene_file.h`): read with comments (each block of
+  - **Canonical scene files** (`duality/asset_pipeline/scenes/scene_file.h`): read with comments (each block of
     `//` lines stays with the node below it; blank lines between nodes kept), written in one
     layout (a node per line, wrapped before `props` past 120 columns). Properties keep their
     order (decided: file order; comments kept). `dlscene --format FILE...` rewrites files.
-  - **`project.json`** (`duality/tools/project_file.h`, `dlproject`), above; `"console"`: see
+  - **`project.json`** (`duality/asset_pipeline/project/project_file.h`, `dlproject`), above; `"console"`: see
     "The console: DS or DSi" under phase 15.
-  - **Runtime textures** (`duality/tools/runtime_texture.h`): art converted in memory becomes a
+  - **Runtime textures** (`duality/asset_pipeline/art/runtime_texture.h`): art converted in memory becomes a
     `Texture` that `Texture::find` sees, as compiled art does; `loadArtFolder(root)`.
   - **Editor mode:** `convertSceneForEditor` (scene_converter.h) with a `GameTypeTable` read from
     `registry.json`: game types become their nearest engine base, their own properties stay in
@@ -1388,9 +1388,9 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   later, for large games.
 - **Built in 6a:**
   - `third_party/cute_aseprite` and `third_party/lodepng`, compiled once in
-    `duality/tools/art_libraries.cpp`. cute_aseprite's assertions throw, and the converter
+    `duality/asset_pipeline/art/art_libraries.cpp`. cute_aseprite's assertions throw, and the converter
     reports them as an error for that file.
-  - `duality/tools/art_converter.*`:
+  - `duality/asset_pipeline/art/art_converter.*`:
     - reading, with our own flattening (visible layers, no reference layers, linked cels,
       layer and cel opacity) and the per-file animation rules;
     - baking (alpha, rgb15, sorted palette, 4/8bpp, padding, tiles, frame ticks);
@@ -1530,7 +1530,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     audio stream, under the stream's lock. 30 mixing channels, not 32: headless Maxmod v1.25
     builds its channel mask as `(1U << n) - 1`, undefined for n = 32 (0 on x86: silence).
     `DUALITY_AUDIO_DUMP=file` writes the mix to a raw file, for checking.
-  - Converter (`duality/tools/sound_converter.*`, dr_wav and stb_vorbis vendored): finds
+  - Converter (`duality/asset_pipeline/sound/sound_converter.*`, dr_wav and stb_vorbis vendored): finds
     `SOUNDDIR` (default `sounds`), decodes WAV/OGG, mono, resamples to ≤ 22,050 Hz, writes 16-bit
     WAVs under generated names (`s0001.wav`, `m0000.xm`); dlscene `--sound-out` runs mmutil
     (path via `cygpath` on Windows) and reads the IDs from its header, because effect IDs are
@@ -1638,7 +1638,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   per-bar fill drawn at run time (a 64x8 bar with 17 levels: 4.3 KB shared by every bar, no
   CPU per change). The levels are generated by the art converter from one image of the full
   bar, by an **import settings** file beside it (`NAME.import.json`, Godot's `.import`):
-  `{ "progressFrames": 17, "fill": "LeftToRight" }` (`duality/tools/art_import_settings`;
+  `{ "progressFrames": 17, "fill": "LeftToRight" }` (`duality/asset_pipeline/art/art_import_settings`;
   docs/art.html, section 11). It draws through the renderer like TextureButton; the texture
   upload both share is `nodes/2d/sprite_texture` (Sprite2D keeps its own). Tested, also
   end to end through dlscene.
@@ -1743,7 +1743,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     name panics with the name.
   - `input.json` (optional, beside the Makefile; `INPUTFILE`): dlscene's `--input-out` writes
     `build/input.cpp` (DS) and `build/pc/input.cpp`, one `input::ActionRegistration` per action;
-    every mistake reported with the file and action (`duality/tools/input_converter.*`).
+    every mistake reported with the file and action (`duality/asset_pipeline/project/input_converter.*`).
   - `Control : Node2D` (`nodes/gui/control.*`): `size` (centred on the position, like an Area2D's
     rect), `focusMode` (None, Touch, All), `autofocus`; `focusEntered`, `focusExited`,
     `touched`; `grabFocus`, `releaseFocus`, `hasFocus`. A child named `Focus` is shown only while
@@ -2267,7 +2267,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   The old `NITROFSDIR` Makefile variable is gone.
 - **Recorded music streams.** A recording (`.wav`, `.ogg`, now `.mp3` through dr_mp3) longer than 10 s is music
   (`SoundKind::Stream`), unless `sounds/NAME.import.json` says `"stream": false`; `"stream": true` streams a short
-  one; also `"loopStart"` (seconds), `"rate"`, `"mono"` (`duality/tools/sound_import_settings.h`). Effects and
+  one; also `"loopStart"` (seconds), `"rate"`, `"mono"` (`duality/asset_pipeline/sound/sound_import_settings.h`). Effects and
   modules stay in RAM (decided: they must start at once, overlap, repeat; a module needs all its instruments).
 - **Format** (`audio/stream_format.h`): IMA-ADPCM (`audio/ima_adpcm.h`, shared by encoder and player), 1 KB blocks
   each with the decoder's state, so a loop jumps to the block holding its start and skips frames. At most 32,768 Hz;
@@ -2322,7 +2322,7 @@ Furnace music, then peripherals.
 
 - **The hardware.** Channels 8-13 generate a square wave (8 steps a period, high for 1 to 7: the duty), 14-15
   noise (a 15-bit shift register). Three numbers a channel: rate, volume, duty. No samples.
-- **The file** is `sounds/NAME.sfx.json` (`duality/tools/chip_sound_file.h`): wave, volume, frequency, slide,
+- **The file** is `sounds/NAME.sfx.json` (`duality/asset_pipeline/sound/chip_sound_file.h`): wave, volume, frequency, slide,
   slide change, vibrato, arpeggio, repeat, duty and duty sweep, attack / sustain / punch / decay, in seconds,
   Hz and semitones. An effect like any other: `audio::play("ui/select")`, `AudioStreamPlayer`
   (`SoundKind::Chip`, `audio::isEffect`). dlscene compiles it into a `ChipSound` (`audio/chip_sound.h`,
@@ -2346,7 +2346,7 @@ Furnace music, then peripherals.
   frames, peak 8 of 127 as computed.
 - **The editor** (`editor/panels/chip_sound_panel`): a `.sfx.json` selected in the FileSystem shows sfxr's
   controls in the Inspector: a button per kind (Pickup, Laser, Explosion, Power-up, Hit, Jump, Blip, Random:
-  `duality/tools/chip_sound_presets.h`, at random within ranges), Mutate, Square / Noise, a slider per number
+  `duality/asset_pipeline/sound/chip_sound_presets.h`, at random within ranges), Mutate, Square / Noise, a slider per number
   (tooltips name the file's key); each change writes the file and plays it. FileSystem: New chip sound...
 - **Showcase**: the menu's buttons blip when the focus moves and play a two-note chime when chosen
   (`sounds/ui/move.sfx.json`, `select.sfx.json`).
@@ -2495,14 +2495,14 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   Compressed4x4 is placed as a tied pair (texels in slot 0 or 2, indices at slot 1 + n/2 or slot 1 + 64 KB + n/2);
   other textures fill slot 3, 2, 0 before 1; palettes in 8-byte (Palette4) or 16-byte steps. No owner instance yet:
   3D-4 adds the upload and decides who holds it. Converter: import settings `"use"` (`2d` / `3d` / `both`) and
-  `"format3d"`; `duality/tools/texture_3d_converter.h` pads to powers of two (transparent, top-left, art size kept),
+  `"format3d"`; `duality/asset_pipeline/art/texture_3d_converter.h` pads to powers of two (transparent, top-left, art size kept),
   chooses the format (translucent texels: A5I3 / A3I5; otherwise Palette4 / 16 / 256 by colour count; Compressed4x4
   and Direct only when named, since the default recipe has no slot 1), packs fitting colours exactly (sorted
   palette, our code) and hands reduction and Compressed4x4 to **ptexconv** (vendored, BSD-2, built as C by
   `third_party/ptexconv/ptexconv.mk` in all four PC programs), frames stacked to at most 1024 texels.
   `decodeTexture3D` reads every format the hardware's way (tests; editor previews of 3D-only images). The asset
   report adds the 3D format, size, palette and VRAM, with warnings (slot 1 needed, colours reduced, padding).
-  `Rgba`/`ArtImage` moved to `duality/tools/art_image.h` (shared by both converters).
+  `Rgba`/`ArtImage` moved to `duality/asset_pipeline/art/art_image.h` (shared by both converters).
 - **Built (3D-4, 2026-11-30): the command list on the DS** (docs/3d.html, section 5c). `platform/gx_command.h`: the
   geometry commands (`GxCommand`, GBATEK's codes), `gxParameterCount`, and constexpr encodings (VTX_16, normal,
   texcoord, viewport, `GxPolygonAttributes`, `GxTextureImage`, PLTT_BASE, `GxSwap`, `gx_control` = DISP3DCNT,
@@ -2618,7 +2618,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   specular, emission, cull mode, uv1Scale / uv1Offset, repeat, fog, depth test equal, depth write when translucent,
   wireframe, polygon ID) is a resource: `materials/NAME.material.json` -> dlscene `--materials-out` -> generated
   materials.cpp (DS and PC host), `MaterialEntry` list, `StandardMaterial3D::find`; dlscene's scene runs and the
-  editor register them at run time (`RuntimeMaterials`, duality/tools/material_converter.h). PropType `Material`
+  editor register them at run time (`RuntimeMaterials`, duality/asset_pipeline/models/material_converter.h). PropType `Material`
   (scene format 8). `MeshInstance3D.materialOverride` holds its texture's quad form while in the tree.
   **`renderer_3d`**: a survey walk (environment, lights, which shading modes are drawn) then the mesh walk;
   `meshLook` turns a material into POLYGON_ATTR / DIF_AMB / SPE_EMI / texture image and matrix; ambient light folded
@@ -2663,7 +2663,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   scenes `cube_edges`, `cube_smooth`, `cube_shadow`, `cube_rear`, each compared with a melonDS screenshot in
   tests/data/3d/ (85 %: measured 87.27 / 86.50 / 94.18 / 97.61 %).
 - **Built (3D-11, 2026-12-05): models from glTF** (docs/3d.html, section 5j; 3d-plan.md "Made in 3D-11").
-  `duality/tools/model_converter` reads `models/NAME.glb|gltf` with cgltf (third_party/cgltf) and makes, like the map
+  `duality/asset_pipeline/models/model_converter` reads `models/NAME.glb|gltf` with cgltf (third_party/cgltf) and makes, like the map
   converter: a scene NAME (a Node3D, then a Node3D / MeshInstance3D per glTF node with its position, YXZ rotation and
   scale), meshes "NAME/MESH", materials "NAME/MATERIAL" and 3D-only textures "NAME/IMAGE" (PNG, resampled to powers
   of two). A `Mesh` is now a list of `MeshSurface`s (one per material: commands, counts, `materialId`), found by name

@@ -3,15 +3,15 @@
 // test bank, against the recording fake platform (effects, music, fades, jingles);
 // AudioStreamPlayer and Sound properties in scene files.
 
+#include "duality/asset_pipeline/scenes/scene_converter.h"
+#include "duality/asset_pipeline/sound/sound_converter.h"
+#include "duality/asset_pipeline/sound/stream_encoder.h"
 #include "duality/audio/audio.h"
 #include "duality/audio/music_stream.h"
 #include "duality/core/hash.h"
 #include "duality/nodes/audio/audio_stream_player.h"
 #include "duality/nodes/object/registry.h"
 #include "duality/nodes/tree/scene_tree.h"
-#include "duality/tools/scene_converter.h"
-#include "duality/tools/sound_converter.h"
-#include "duality/tools/stream_encoder.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 

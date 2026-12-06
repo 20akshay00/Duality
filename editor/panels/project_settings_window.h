@@ -16,8 +16,8 @@
 
 #pragma once
 
-#include "duality/tools/input_map_file.h"
-#include "duality/tools/project_file.h"
+#include "duality/asset_pipeline/project/input_map_file.h"
+#include "duality/asset_pipeline/project/project_file.h"
 #include "editor/app/output_log.h"
 
 #include <string>

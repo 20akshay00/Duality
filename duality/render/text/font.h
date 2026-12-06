@@ -1,7 +1,7 @@
 // Font: a bitmap font for Labels (docs/text.html, section 6).
 //
 // Fonts are converted at build time from BDF files by dlscene
-// (duality/tools/font_converter.h), with the style (plain, drop shadow or
+// (duality/asset_pipeline/fonts/font_converter.h), with the style (plain, drop shadow or
 // 1-pixel outline) baked into the glyph images, and compiled into the game as
 // globals in the generated fonts.cpp. Scene files and code find them by name:
 //

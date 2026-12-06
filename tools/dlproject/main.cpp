@@ -4,9 +4,9 @@
 //
 // A PC program built once for all games (duality/build/tools/), from the engine's
 // tools only: no game code, so it can run before anything else is built. The
-// settings it reads and checks are in duality/tools/project_file.h.
+// settings it reads and checks are in duality/asset_pipeline/project/project_file.h.
 
-#include "duality/tools/project_file.h"
+#include "duality/asset_pipeline/project/project_file.h"
 
 #include <cstdio>
 #include <fstream>

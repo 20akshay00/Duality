@@ -1,10 +1,10 @@
 #include "editor/panels/asset_inspector.h"
 
+#include "duality/asset_pipeline/sound/chip_sound_file.h"
+#include "duality/asset_pipeline/sound/sound_import_settings.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
 #include "duality/render/2d/tile_map_data.h"
 #include "duality/render/text/font.h"
-#include "duality/tools/chip_sound_file.h"
-#include "duality/tools/sound_import_settings.h"
 #include "editor/app/asset_audio.h"
 #include "editor/app/editor_icons.h"
 #include "editor/app/pixel_sampling.h"

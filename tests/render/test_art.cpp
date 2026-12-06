@@ -1,13 +1,13 @@
-// Tests for imported art (docs/art.html): the converter (duality/tools/art_converter.h),
+// Tests for imported art (docs/art.html): the converter (duality/asset_pipeline/art/art_converter.h),
 // VRAM blocks, sprite palette slots, Texture::fromData, and the PC host's drawing of
 // 4bpp sprites and extended palettes.
 
+#include "duality/asset_pipeline/art/art_converter.h"
+#include "duality/asset_pipeline/art/runtime_texture.h"
 #include "duality/core/memory/block_allocator.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"
 #include "duality/render/textures/sprite_palettes.h"
 #include "duality/render/textures/texture.h"
-#include "duality/tools/art_converter.h"
-#include "duality/tools/runtime_texture.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 #include "third_party/lodepng/lodepng.h"
@@ -440,7 +440,7 @@ TEST(soft_frames_start_on_their_own_blocks)
     CHECK(top[0] == DisplayEmulator::toArgb(31 << 10));
 }
 
-// --- Textures made at run time (duality/tools/runtime_texture.h) ------------------------------------
+// --- Textures made at run time (duality/asset_pipeline/art/runtime_texture.h) ------------------------------------
 
 TEST(runtime_textures_come_from_an_art_folder_and_behave_like_compiled_ones)
 {

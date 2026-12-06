@@ -1,3 +1,4 @@
+#include "duality/asset_pipeline/scenes/scene_converter.h" // projectVramRecipe
 #include "duality/nodes/2d/canvas/camera2d.h"
 #include "duality/nodes/2d/canvas/node2d.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
@@ -5,7 +6,6 @@
 #include "duality/pc_tools/monitor/monitor_style.h"
 #include "duality/platform/platform.h"
 #include "duality/render/text/font.h"
-#include "duality/tools/scene_converter.h" // projectVramRecipe
 #include "editor/app/editor_icons.h"
 #include "editor/app/editor_tooltip.h"
 #include "editor/app/pixel_sampling.h"

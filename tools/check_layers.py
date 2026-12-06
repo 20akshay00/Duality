@@ -32,7 +32,7 @@ LAYERS = {
     "duality/nodes": 3,
     "duality": 4,  # files directly in duality/: app (the main loop), frame_watch
     "link": 4,
-    "duality/tools": 5,
+    "duality/asset_pipeline": 5,
     "duality/pc_tools": 6,  # the PC host's monitor and scene reloading; platform/pc calls it through hooks
     "editor": 7,
     "duality/platform/nds/main.cpp": 8,  # program entry points start the app: the top
@@ -46,6 +46,8 @@ ORDERS = {
     "duality/render": ["text", "textures", "2d", "3d"],
     # physics and effects don't include each other; their order here is arbitrary.
     "duality/nodes/2d": ["canvas", "physics", "effects"],
+    # sound, fonts, maps and models don't include each other; their order here is arbitrary.
+    "duality/asset_pipeline": ["project", "source_code", "art", "sound", "fonts", "maps", "models", "scenes"],
 }
 
 # Known exceptions: (from-prefix, to-prefix, why). Keep this short; each entry is a debt.

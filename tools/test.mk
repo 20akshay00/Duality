@@ -46,7 +46,7 @@ OBJS    += $(patsubst %.c,$(OUT)/obj/%.c.o,$(PTEXCONV_SRCS) $(CGLTF_SRCS)) \
 
 # The docs reader's tests (tests/dldoc) are a second program: they link libclang, a DLL,
 # which the static test program can't. Built only where libclang is installed.
-DLDOC_TEST_SRCS := tests/main.cpp duality/tools/doc_extractor.cpp tools/dldoc/declaration_reader.cpp \
+DLDOC_TEST_SRCS := tests/main.cpp duality/asset_pipeline/source_code/doc_extractor.cpp tools/dldoc/declaration_reader.cpp \
                    $(shell find tests/dldoc -name '*.cpp')
 DLDOC_TEST_OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(DLDOC_TEST_SRCS))
 HAS_LIBCLANG    := $(shell $(HOST_CXX) -std=c++20 -fsyntax-only tools/dldoc/has_libclang.cpp 2>/dev/null && echo 1)

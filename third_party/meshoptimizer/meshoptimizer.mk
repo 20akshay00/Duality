@@ -1,5 +1,5 @@
 # meshoptimizer (README.md), the model converter's triangle stripifier, built as C++ by every
-# program that links duality/tools: the tests (tools/test.mk), the editor (editor.mk), dlscene
+# program that links duality/asset_pipeline: the tests (tools/test.mk), the editor (editor.mk), dlscene
 # and the PC host (duality.mk). Each includes this file with MESHOPT_ROOT set to the duality
 # folder ("." or $(DUALITY)) and compiles MESHOPT_SRCS with MESHOPT_CXXFLAGS.
 #

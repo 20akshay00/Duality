@@ -17,9 +17,9 @@
 
 #pragma once
 
+#include "duality/asset_pipeline/scenes/scene_file.h"
 #include "duality/core/color.h"
 #include "editor/project/type_catalog.h"
-#include "duality/tools/scene_file.h"
 
 #include "imgui.h"
 

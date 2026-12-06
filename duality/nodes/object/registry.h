@@ -576,7 +576,7 @@ private:                                                               \
     ::registry::detail::accessor<Self, &Self::getter, &Self::setter>(#name)
 #define DL_SIGNAL(member) ::registry::detail::signal<Self, &Self::member>(#member)
 #define DL_METHOD(name) ::registry::detail::method<Self, &Self::name>(#name)
-// Written by dlscript (duality/tools/script_scanner.h), not by hand: a property only if its
+// Written by dlscript (duality/asset_pipeline/source_code/script_scanner.h), not by hand: a property only if its
 // type can be one.
 #define DL_AUTO_FIELD(member) ::registry::detail::autoField<Self, &Self::member>(#member)
 #define DL_AUTO_ACCESSOR(name, getter, setter) \

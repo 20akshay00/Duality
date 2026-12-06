@@ -161,7 +161,7 @@ How Godot does it:
 
 What duality already has:
 - `tools/dldoc` (libclang) reads the `///` comments and writes `build/docs.json`; the format and
-  conventions are in `duality/tools/doc_extractor.h` (types, members with kind / summary / details /
+  conventions are in `duality/asset_pipeline/source_code/doc_extractor.h` (types, members with kind / summary / details /
   signature / setter, `@page` pages for free functions, inspector hints like `@range`).
 - `editor/panels/docs_panel.cpp` shows it in the editor.
 - Walkthrough pages in `docs/*.html`, each standalone with its own inline styles and widgets.
@@ -257,7 +257,7 @@ Read: this file; `README.md` (for the front page's facts).
 
 ### S-2 Class reference generator
 
-Read: `duality/tools/doc_extractor.h` (the docs.json format), `tools/dldoc/main.cpp` (its command
+Read: `duality/asset_pipeline/source_code/doc_extractor.h` (the docs.json format), `tools/dldoc/main.cpp` (its command
 line), one `build/docs.json` (e.g. `examples/showcase/build/docs.json`) for the real shape.
 - Run `dldoc` with only `--engine-root` to get the engine's docs.json (into `build/site/`).
 - `tools/make_reference.py`: one Markdown page per type and per `@page`, Godot's layout:

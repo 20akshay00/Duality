@@ -1,7 +1,7 @@
 // Tests for "Attach script"'s files (editor/project/script_template.h): class and file
 // names, the checks on name and folder, the base's #include, and the texts.
 
-#include "duality/tools/script_scanner.h"
+#include "duality/asset_pipeline/source_code/script_scanner.h"
 #include "editor/project/script_template.h"
 #include "editor/project/type_catalog.h"
 #include "tests/check.h"

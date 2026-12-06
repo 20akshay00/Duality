@@ -1,10 +1,10 @@
 #include "duality/pc_tools/scene_files.h"
 
 #include "duality/app.h"
+#include "duality/asset_pipeline/maps/map_converter.h"
+#include "duality/asset_pipeline/models/model_converter.h"
+#include "duality/asset_pipeline/scenes/scene_converter.h"
 #include "duality/nodes/io/scene_data.h"
-#include "duality/tools/map_converter.h"
-#include "duality/tools/model_converter.h"
-#include "duality/tools/scene_converter.h"
 
 #include <cstdio>
 #include <deque>

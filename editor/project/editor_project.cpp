@@ -1,6 +1,6 @@
 #include "editor/project/editor_project.h"
 
-#include "duality/tools/scene_converter.h" // setProjectScreenPlan
+#include "duality/asset_pipeline/scenes/scene_converter.h" // setProjectScreenPlan
 #include "editor/document/utf8_path.h"
 
 #include <algorithm>

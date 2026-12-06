@@ -2,7 +2,7 @@
 // "Chip sounds"), in the manner of sfxr: buttons that make a sound of a kind at random (pickup,
 // laser, explosion ...), "Mutate" for a variation, and a slider for each number. Every change
 // is written to the file at once and played, as the DS plays it (the engine's own stepping into
-// an emulated channel: duality/tools/chip_sound_file.h's renderChipSound). The file is the
+// an emulated channel: duality/asset_pipeline/sound/chip_sound_file.h's renderChipSound). The file is the
 // truth: changed outside, it's read again.
 //
 // Undo / Redo (the buttons, or Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y while the Inspector has the focus,
@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "duality/tools/chip_sound_file.h"
+#include "duality/asset_pipeline/sound/chip_sound_file.h"
 
 #include <filesystem>
 #include <string>

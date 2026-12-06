@@ -89,7 +89,7 @@ ProjectFileKind projectFileKind(const std::string &path)
         return ProjectFileKind::Scene;
     if (endsWith(name, ".font.json") || ext == ".bdf")
         return ProjectFileKind::Font;
-    if (endsWith(name, ".sfx.json")) // a chip sound: an effect (duality/tools/chip_sound_file.h)
+    if (endsWith(name, ".sfx.json")) // a chip sound: an effect (duality/asset_pipeline/sound/chip_sound_file.h)
         return ProjectFileKind::Sound;
     if (path == "project.json")
         return ProjectFileKind::Project;

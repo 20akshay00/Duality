@@ -1,6 +1,6 @@
 // Colour depth (onboarding chapter 6): a picture as drawn (8 bits a channel, as an art program
 // saves it) beside the same picture on the DS (5 bits a channel, rounded the way the art converter
-// rounds, duality/tools/art_converter.cpp toRgb15). A dark sky gradient turns into bands; a ball
+// rounds, duality/asset_pipeline/art/art_converter.cpp toRgb15). A dark sky gradient turns into bands; a ball
 // shaded with close shades loses shades, because neighbours round to the same DS colour. The
 // contrast slider spreads the colours apart. Numbers: site/onboarding/numbers.md, "Colour and
 // compositing".

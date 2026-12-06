@@ -13,8 +13,8 @@
 
 #pragma once
 
+#include "duality/asset_pipeline/scenes/scene_file.h"
 #include "editor/project/type_catalog.h"
-#include "duality/tools/scene_file.h"
 
 #include <string>
 #include <vector>

@@ -7,13 +7,13 @@
 // source files, it doesn't link them, so it needs no game code. It uses libclang
 // (tools/dldoc/declaration_reader.h) and so loads LLVM's DLLs, which is why it is apart
 // from dlscene: a ROM build doesn't need it. The registrations (DL_TYPE lists), pages and
-// the JSON are duality/tools/doc_extractor.h's.
+// the JSON are duality/asset_pipeline/source_code/doc_extractor.h's.
 //
 // The engine's headers are read but those of platform/nds (libnds), platform/pc and the
 // tools: they hold no game-facing API. A game type or member without a doc is one warning
 // line; the engine's are a failing test (tests/dldoc).
 
-#include "duality/tools/doc_extractor.h"
+#include "duality/asset_pipeline/source_code/doc_extractor.h"
 #include "tools/dldoc/declaration_reader.h"
 
 #include <cstdio>

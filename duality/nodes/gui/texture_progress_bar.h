@@ -9,7 +9,7 @@
 //       "props": { "position": [40, 12], "texture": "ui/health", "value": 75 } }
 //
 // The art converter cuts the image into the levels (frame 0 empty, the last full;
-// duality/tools/art_import_settings.h), and the bar shows the frame nearest its value: with
+// duality/asset_pipeline/art/art_import_settings.h), and the bar shows the frame nearest its value: with
 // 17 levels, 75 of 0..100 shows frame 12. A texture with hand-drawn levels works the same.
 // A frame or background behind or over the bar is a child Sprite2D. It doesn't take the
 // focus or touches (a Range the player doesn't move).

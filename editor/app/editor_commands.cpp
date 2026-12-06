@@ -4,8 +4,8 @@
 #include "editor/app/editor_app.h"
 #include "editor/app/editor_checkbox.h"
 
+#include "duality/asset_pipeline/sound/chip_sound_presets.h"
 #include "duality/render/textures/texture.h"
-#include "duality/tools/chip_sound_presets.h"
 #include "editor/app/editor_executable.h"
 #include "editor/app/editor_icons.h"
 #include "editor/app/editor_logo.h"

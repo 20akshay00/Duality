@@ -1,10 +1,10 @@
 #include "editor/canvas/preview_scene.h"
 
+#include "duality/asset_pipeline/scenes/scene_converter.h"
 #include "duality/nodes/3d/node3d.h"
 #include "duality/nodes/tree/scene_stage.h" // DL_GEOMETRY_WORDS, DL_GEOMETRY_CALLS
 #include "duality/platform/platform.h"
 #include "duality/render/2d/screen_effects.h"
-#include "duality/tools/scene_converter.h"
 #include "editor/canvas/preview_platform.h"
 #include "editor/project/project_assets.h"
 

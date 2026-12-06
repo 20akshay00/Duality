@@ -14,7 +14,7 @@ Mesh optimisation library by Arseny Kapoulkine, https://github.com/zeux/meshopti
   - `src/meshoptimizer.h`: e3688ef553f603391747895a5c221ef1528574cc7f8173782417a96cb531f61b
   - `src/stripifier.cpp`: e653e6be3a9b821016a1f6a90b756b971422f1246ebd03e60b478251a288bfd4
   - `src/vcacheoptimizer.cpp`: 618429ef4db8ab9b16fde4e73dcf425d89452acbf103085478bc8b1761fa6689
-- Used by: the model converter (`duality/tools/model_converter.cpp`) to turn a model's triangles
+- Used by: the model converter (`duality/asset_pipeline/models/model_converter.cpp`) to turn a model's triangles
   into triangle strips for the DS (docs/3d-plan.md, 3D-11). PC tools only, never in the ROM.
 - Built with `meshoptimizer.mk` (included by duality.mk, editor.mk and tools/test.mk).
 

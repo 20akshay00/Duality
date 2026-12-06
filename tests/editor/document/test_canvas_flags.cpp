@@ -2,10 +2,10 @@
 // node's first line, undone, inherited by what's under a locked node, and what a canvas click
 // on a node inside a group selects.
 
+#include "duality/asset_pipeline/scenes/scene_converter.h"
 #include "editor/document/canvas_flags.h"
 #include "editor/document/scene_document.h"
 #include "editor/document/set_canvas_flag_command.h"
-#include "duality/tools/scene_converter.h"
 #include "tests/check.h"
 
 namespace {

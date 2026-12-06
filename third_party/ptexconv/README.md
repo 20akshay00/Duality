@@ -17,7 +17,7 @@ Nintendo DS texture converter by Garhoogin, https://github.com/Garhoogin/ptexcon
   - `src/texconv.h`: 213e2a6e2e3b5937f11fdec88376c53bdf85d6c42049bbdb9c58e90aed382517
   - `src/texture.c`: 52c564c4fa1061525fdbcede06b82c0a5d709b4ff1b0a87f9aefb6e1d6c041a9
   - `src/texture.h`: 5cc0a727e32d8389b79f57b51a52065892bb95d7690bdd4a72e38d42486dfaf8
-- Used by: the 3D texture converter (`duality/tools/texture_3d_converter.cpp`) for 4x4-compressed
+- Used by: the 3D texture converter (`duality/asset_pipeline/art/texture_3d_converter.cpp`) for 4x4-compressed
   textures and for reducing colours when an image has more than its format holds (docs/3d-plan.md,
   3D-3). Our own code packs every format whose colours fit, so that output is exact. PC tools only,
   never in the ROM.

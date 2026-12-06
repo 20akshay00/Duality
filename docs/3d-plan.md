@@ -161,7 +161,7 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
 - Done when: tests incl. compile-time ones; no float.
 
 ### 3D-3 Textures for 3D
-- Depends: 3D-1. Read: render/textures/texture.h, duality/tools art converter (dlscene --art-out), Nitro
+- Depends: 3D-1. Read: render/textures/texture.h, duality/asset_pipeline art converter (dlscene --art-out), Nitro
   Engine's NEAlloc.c / NETexture.c as reference only.
 - Build: a texture/palette VRAM allocator over the banks the plan gives (fixed pool, 4x4 rule:
   index data in slot 1); the art converter emits 3D formats (A3I5/A5I3 for translucency, 4/16/256

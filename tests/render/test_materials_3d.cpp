@@ -3,6 +3,7 @@
 // table, solid-colour textures, and the renderer's lights and registers through the PC's
 // geometry engine.
 
+#include "duality/asset_pipeline/models/material_converter.h"
 #include "duality/nodes/2d/effects/screen_environment.h"
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/directional_light3d.h"
@@ -15,7 +16,6 @@
 #include "duality/render/3d/fog_table.h"
 #include "duality/render/textures/screen_plan_change.h"
 #include "duality/render/textures/textures_3d.h"
-#include "duality/tools/material_converter.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 

@@ -10,13 +10,13 @@
 
 #pragma once
 
-#include "duality/tools/doc_extractor.h"
+#include "duality/asset_pipeline/source_code/doc_extractor.h"
 
 #include <string>
 #include <vector>
 
 // Every class and enum definition in `files` and every other declaration with a `///` doc
-// (duality/tools/doc_extractor.h), in file order. `includeDirs` are the -I folders (the
+// (duality/asset_pipeline/source_code/doc_extractor.h), in file order. `includeDirs` are the -I folders (the
 // engine's root, so "duality/..." resolves). What doesn't parse is reported in `errors`
 // (the first few per file) and the rest is still read.
 std::vector<DeclarationDoc> readDeclarations(const std::vector<std::string> &files,

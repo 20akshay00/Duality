@@ -17,13 +17,13 @@
 
 #pragma once
 
+#include "duality/asset_pipeline/art/runtime_texture.h"
+#include "duality/asset_pipeline/fonts/runtime_font.h"
+#include "duality/asset_pipeline/maps/runtime_maps.h"
+#include "duality/asset_pipeline/models/material_converter.h"
+#include "duality/asset_pipeline/models/runtime_models.h"
+#include "duality/asset_pipeline/scenes/game_type_table.h"
 #include "editor/project/type_catalog.h"
-#include "duality/tools/game_type_table.h"
-#include "duality/tools/material_converter.h"
-#include "duality/tools/runtime_font.h"
-#include "duality/tools/runtime_maps.h"
-#include "duality/tools/runtime_models.h"
-#include "duality/tools/runtime_texture.h"
 
 #include <memory>
 #include <optional>

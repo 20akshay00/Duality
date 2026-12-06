@@ -2,6 +2,7 @@
 // background baking (distinct tiles, flips, the map), Background2D and its
 // texture's VRAM, the renderer's window of cells, and the PC host's image layers.
 
+#include "duality/asset_pipeline/art/art_converter.h"
 #include "duality/nodes/2d/canvas/background2d.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/tree/renderer.h"
@@ -9,7 +10,6 @@
 #include "duality/platform/pc/ds_display/display_emulator.h"
 #include "duality/render/textures/sprite_palettes.h"
 #include "duality/render/textures/texture.h"
-#include "duality/tools/art_converter.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 

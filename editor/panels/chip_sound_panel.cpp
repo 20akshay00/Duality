@@ -4,7 +4,7 @@
 #include "editor/app/editor_checkbox.h"
 #include "editor/app/editor_tooltip.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
-#include "duality/tools/chip_sound_presets.h"
+#include "duality/asset_pipeline/sound/chip_sound_presets.h"
 
 #include "imgui.h"
 

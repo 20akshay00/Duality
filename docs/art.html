@@ -305,7 +305,7 @@ share their position modulo 8. The position is the image's top-left corner (a sp
 <table>
 <tr><th>Where</th><th>Change</th></tr>
 <tr><td><code>third_party/</code></td><td>cute_aseprite (zlib or public domain) and LodePNG (zlib), with licences and READMEs</td></tr>
-<tr><td><code>duality/tools/art_converter.*</code></td><td>The pipeline of section 3; tested on small generated images</td></tr>
+<tr><td><code>duality/asset_pipeline/art/art_converter.*</code></td><td>The pipeline of section 3; tested on small generated images</td></tr>
 <tr><td><code>tools/dlscene</code>, <code>duality.mk</code></td><td><code>--art-out art.cpp</code>; <code>ARTDIR</code>, found recursively; texture names checked in scenes</td></tr>
 <tr><td><code>render/textures/texture.*</code></td><td><code>Texture::fromData</code>: 4/8bpp, palette, frames; palette slot per screen</td></tr>
 <tr><td><code>platform/*</code></td><td>4bpp sprites; extended palettes on (banks F and I); palette slot uploads in VBlank</td></tr>
@@ -343,7 +343,7 @@ when the image crosses a cell (25 or 33 cells instead of 825; today a crossing c
 
 <h2 id="import">11. Import settings (2026-11-28)</h2>
 <p>Per-image options go in a file beside the image with the same name and <code>.import.json</code>, like Godot's
-<code>.import</code> files (<code>duality/tools/art_import_settings.h</code>). A missing file means no options; an
+<code>.import</code> files (<code>duality/asset_pipeline/art/art_import_settings.h</code>). A missing file means no options; an
 unknown key is an error, so a typo is caught.</p>
 <div class="tree">art/ui/
   health.png                 the full bar, one image

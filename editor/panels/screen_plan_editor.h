@@ -5,8 +5,8 @@
 
 #pragma once
 
-#include "duality/tools/screen_plan_file.h"
-#include "duality/tools/vram_recipe_file.h"
+#include "duality/asset_pipeline/project/screen_plan_file.h"
+#include "duality/asset_pipeline/project/vram_recipe_file.h"
 
 #include <string>
 

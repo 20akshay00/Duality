@@ -2,6 +2,8 @@
 // tile plan and the generated tiles (render/text/keyboard_art), and the Keyboard node:
 // taps, the d-pad, pages, typing, the highlight, its Label and signals.
 
+#include "duality/asset_pipeline/fonts/font_converter.h"
+#include "duality/asset_pipeline/scenes/scene_writer.h"
 #include "duality/core/input/input.h"
 #include "duality/nodes/2d/canvas/label.h"
 #include "duality/nodes/gui/keyboard.h"
@@ -11,8 +13,6 @@
 #include "duality/platform/display_state.h"
 #include "duality/render/text/font.h"
 #include "duality/render/text/keyboard_art.h"
-#include "duality/tools/font_converter.h"
-#include "duality/tools/scene_writer.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 

@@ -1098,7 +1098,7 @@ melonDS comparisons.</p>
 <p>A box and a sphere only get a game so far. Real objects are made in a modelling program, and the usual way out of Blender
 is <span class="term">glTF</span>: a JSON description of the scene (objects, their positions, their materials) plus binary
 buffers of vertices and triangles, all in one <code>.glb</code> file or a <code>.gltf</code> with its files beside it. The model
-converter (<code>duality/tools/model_converter.cpp</code>) reads one with cgltf and turns it into what the DS draws.</p>
+converter (<code>duality/asset_pipeline/models/model_converter.cpp</code>) reads one with cgltf and turns it into what the DS draws.</p>
 <p>A model works like a Tiled map. <code>models/ship.glb</code> becomes a scene called <code>ship</code>, which another scene
 places as an instance. Each object in it becomes a node, so <code>MeshInstance3D</code>s keep the positions, rotations and
 parent-child links they had in Blender. Its meshes get names like <code>ship/Hull</code>, its materials <code>ship/Paint</code>
@@ -1190,10 +1190,10 @@ photo texture would need 1 MB as Palette256, twice all of texture memory. At 128
 <p>A single mesh past 2048 polygons or 6144 vertices is an error (Blender's Decimate modifier fixes it). A whole model past
 them is a warning, since the scene may never show all of it at once. Cameras and lights aren't converted
 yet, and the build names them. Skins and animations: section 5m.</p>
-<p class="small">Tests: <code>tests/tools/test_model_converter.cpp</code> (glTF files made in the test): strips keep every
+<p class="small">Tests: <code>tests/asset_pipeline/test_model_converter.cpp</code> (glTF files made in the test): strips keep every
 triangle and its winding; a square is one strip of 4 vertices; surfaces and materials per glTF material; the scale shift;
 YXZ angles and Z-up; PNG resampling and JPEG refused; errors with reasons; import settings; flat normals cost vertices;
-models.cpp. <code>tests/tools/test_runtime_assets.cpp</code> loads the cube example's model as the editor does.</p>
+models.cpp. <code>tests/asset_pipeline/test_runtime_assets.cpp</code> loads the cube example's model as the editor does.</p>
 
 <h2 id="viewport">5k. The editor's 3D view (3D-12)</h2>
 <p>A scene with 3D nodes opens in the canvas's <b>3D</b> view. It shows the scene from the editor's own camera, not the
@@ -1461,16 +1461,16 @@ skinned mesh drawn, one pose and one 4x3 matrix per bone (two poses while crossf
 <code>skeleton_data.h</code>, <code>animation_data.h</code>, <code>skeletal_animation.cpp</code>;
 <code>duality/nodes/3d/skeleton3d.*</code> (<code>showAnimation</code>, <code>showBlend</code>, <code>boneTransform</code>),
 <code>animation_player.*</code>, <code>bone_attachment3d.*</code>; <code>nodes/tree/renderer_3d.cpp</code>
-(<code>addBoneMatrices</code>); <code>duality/tools/model_converter.cpp</code> (skins, sampling); the editor's
+(<code>addBoneMatrices</code>); <code>duality/asset_pipeline/models/model_converter.cpp</code> (skins, sampling); the editor's
 <code>editor/canvas/animation_preview.*</code>, <code>model_preview.cpp</code>, <code>editor/panels/inspector_panel.cpp</code>
 (the Animations list, <code>@animation</code> / <code>@bone</code> lists); adding inside an instance:
 <code>editor/document/scene_paths.*</code> (<code>childrenAt</code>, <code>placePath</code>), <code>scene_document.*</code>
 (<code>innerParentOf</code>, <code>childrenInside</code>), <code>add_node_command.*</code>, <code>move_node_command.*</code>,
 <code>editor/panels/scene_tree_panel.cpp</code>. Tests: <code>tests/render/test_skeletal_animation.cpp</code>,
 <code>tests/nodes/3d/test_skeleton3d.cpp</code> (crossfade, signals, advance, an attachment in the same frame),
-<code>tests/tools/test_model_converter.cpp</code> (skins, sampling, a bar bending on the geometry engine),
+<code>tests/asset_pipeline/test_model_converter.cpp</code> (skins, sampling, a bar bending on the geometry engine),
 <code>tests/editor/document/test_instance_edits.cpp</code> (nodes added inside an instance),
-<code>tests/tools/test_instances.cpp</code>.</p>
+<code>tests/asset_pipeline/test_instances.cpp</code>.</p>
 
 <h2 id="dual">6. Both screens by capture (3D-15)</h2>
 <p>The 3D engine draws one picture a frame, and only the main engine can show it. For 3D on both screens the 3D engine

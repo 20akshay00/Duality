@@ -6,7 +6,7 @@
 # Windows: tools\editor.cmd builds and runs it (`editor [GAME_FOLDER]`, `editor build`).
 # Linux / macOS: make -f editor.mk, with g++ or clang (C++20, #embed) and SDL3 from the system.
 #
-# Sources: editor/ (the program), the engine's PC tools it uses (duality/tools: scene
+# Sources: editor/ (the program), the engine's PC tools it uses (duality/asset_pipeline: scene
 # files, project files), the tools' visual identity (pc_tools/monitor/monitor_style),
 # and Dear ImGui. Editor code is compiled with UBSan like the PC host; ImGui with its
 # own flags (no UBSan, no warnings), as for the PC host.

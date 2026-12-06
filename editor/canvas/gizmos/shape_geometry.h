@@ -17,8 +17,8 @@
 
 #pragma once
 
+#include "duality/asset_pipeline/scenes/scene_file.h"
 #include "duality/nodes/2d/physics/collision_object2d.h"
-#include "duality/tools/scene_file.h"
 #include "editor/canvas/canvas_view.h"
 
 #include <string>

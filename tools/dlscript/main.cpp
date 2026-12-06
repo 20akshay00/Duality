@@ -4,7 +4,7 @@
 //
 // A script is a game class written in one header with DL_NODE in its body; its public
 // fields, signals, getter / setter pairs and void methods are what the editor sets and
-// connects (duality/tools/script_scanner.h). The output includes the header and lists
+// connects (duality/asset_pipeline/source_code/script_scanner.h). The output includes the header and lists
 // them; duality.mk compiles it as one of the game's sources. A class that already has a
 // DL_TYPE (in the header or one of OTHER_SOURCES, the game's .cpp files) is left to it.
 //
@@ -12,7 +12,7 @@
 // only: it runs before any game code is compiled. The output is written only when it
 // changes, so an edit that changes no member list recompiles nothing more.
 
-#include "duality/tools/script_scanner.h"
+#include "duality/asset_pipeline/source_code/script_scanner.h"
 
 #include <cstdio>
 #include <filesystem>
