@@ -134,7 +134,8 @@ void GameRunner::addOutput(const char *bytes, size_t n, std::string &partial, st
     partial.erase(0, start);
 }
 
-int GameRunner::run(const std::vector<std::string> &args, const std::string &folder, std::string *transcript)
+int GameRunner::run(const std::vector<std::string> &args, const std::string &folder, std::string *transcript,
+                    const EnvironmentChanges &environment)
 {
     std::vector<const char *> argv;
     for (const std::string &a : args)
@@ -145,8 +146,13 @@ int GameRunner::run(const std::vector<std::string> &args, const std::string &fol
     SDL_SetStringProperty(props, SDL_PROP_PROCESS_CREATE_WORKING_DIRECTORY_STRING, folder.c_str());
     SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
     SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN, true);
+    SDL_Environment *childEnvironment = createChildEnvironment(environment);
+    if (childEnvironment)
+        SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, childEnvironment);
     SDL_Process *process = SDL_CreateProcessWithProperties(props);
     SDL_DestroyProperties(props);
+    if (childEnvironment)
+        SDL_DestroyEnvironment(childEnvironment);
     if (!process)
     {
         addLine(LogLevel::Error, "Couldn't run " + args.front() + ": " + SDL_GetError());
@@ -219,7 +225,7 @@ void GameRunner::work(PlayRequest r)
     std::string transcript;
     const uint64_t buildStart = SDL_GetTicks();
     buildStartMillis_ = buildStart;
-    const int built = run(build, r.projectFolder, &transcript);
+    const int built = run(build, r.projectFolder, &transcript, r.buildEnvironment);
     buildStartMillis_ = 0;
     if (!stopping_ && built == 0)
     {

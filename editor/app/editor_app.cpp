@@ -1,4 +1,5 @@
 #include "editor/app/editor_app.h"
+#include "editor/project/builds/toolchain_here.h"
 #include "editor/document/scene_queries/instance_insides.h"
 #include "editor/widgets/editor_checkbox.h"
 
@@ -141,6 +142,7 @@ bool EditorApp::init()
     while (engineFolder_.size() > 1 && engineFolder_.back() == '/')
         engineFolder_.pop_back();
     fillDefaultEmulatorPaths(); // needs the engine folder: the defaults sit beside it
+    findToolchain();
     preview_ = std::make_unique<PreviewScene>();
     alongside_ = std::make_unique<PreviewScene>();
     // A model selected in the FileSystem panel: its scene on the sub engine, beside the canvas's.
@@ -947,7 +949,8 @@ void EditorApp::pollDialogs()
                 saveScene(scenes_.at(i));
         PlayRequest request = playRequest(false);
         request.exportFolder = *exportFolder;
-        runner_.play(request);
+        if (toolchainReady())
+            runner_.play(request);
     }
 }
 
@@ -1018,6 +1021,8 @@ PlayRequest EditorApp::playRequest(bool thisScene)
     r.dsiMac = settings_.dsiMac(project_.folder());
     r.projectFolder = project_.folder();
     r.engineFolder = engineFolder_;
+    if (const ToolchainCandidate *c = toolchain_.chosen())
+        r.buildEnvironment = toolchainEnvironment(c->paths, engineFolder_);
     r.romName = project_.settings().name;
     if (thisScene && scenes_.active())
         r.scene = scenes_.active()->sceneName();
@@ -1037,9 +1042,30 @@ PlayRequest EditorApp::playRequest(bool thisScene)
     return r;
 }
 
+void EditorApp::findToolchain()
+{
+    toolchain_ = findToolchainHere(engineFolder_, settings_.toolchainPaths());
+    const ToolchainCandidate *c = toolchain_.chosen();
+    registry_.setBuildEnvironment(c ? toolchainEnvironment(c->paths, engineFolder_) : EnvironmentChanges{});
+    if (!c)
+        log_.error(noToolchainMessage(toolchain_));
+}
+
+bool EditorApp::toolchainReady()
+{
+    for (const std::string &problem : {folderSpaceProblem("duality", engineFolder_),
+                                       folderSpaceProblem("The game", project_.folder())})
+        if (!problem.empty())
+            log_.warning(problem);
+    if (toolchain_.chosen())
+        return true;
+    log_.error(noToolchainMessage(toolchain_));
+    return false;
+}
+
 void EditorApp::play(bool thisScene)
 {
-    if (!project_.isOpen())
+    if (!project_.isOpen() || !toolchainReady())
         return;
     // The build reads the scene files: what is open is saved first, as Godot does.
     for (int i = 0; i < scenes_.count(); i++)
@@ -1429,7 +1455,9 @@ void EditorApp::frame()
 
     palette_.draw(commands_);
     drawNodeDialogs();
-    editorSettings_.draw(settings_, window_);
+    editorSettings_.draw(settings_, window_, toolchain_, engineFolder_);
+    if (editorSettings_.takeToolchainChanged())
+        findToolchain();
     if (std::optional<QuickOpenEntry> chosen = quickOpen_.draw())
     {
         if (chosen->script)

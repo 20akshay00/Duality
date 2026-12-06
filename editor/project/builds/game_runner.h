@@ -22,6 +22,7 @@
 #include "editor/output_log/output_log.h"
 #include "editor/project/builds/emulator_command.h"
 #include "editor/project/builds/play_target.h"
+#include "editor/project/builds/run_process.h"
 #include "remote_run/sender.h"
 
 #include <atomic>
@@ -39,6 +40,7 @@ struct PlayRequest
     PlayTarget target = PlayTarget::PcHost;
     std::string projectFolder; // UTF-8, '/' separators
     std::string engineFolder;  // the duality folder the build uses (DUALITY=), same form
+    EnvironmentChanges buildEnvironment; // the toolchain the build uses (toolchainEnvironment)
     std::string romName;       // project.json's "name": NAME.nds, build/pc/NAME.exe
     std::string scene;         // "" for the start scene
     EmulatorEntry emulator;    // Emulator only
@@ -101,7 +103,8 @@ private:
     bool ask(const DsiQuestion &question, std::string &mac, uint32_t &pairingCode);
     // Runs a program to its end, its output line by line into the pending lines; the exit
     // code, or -1 if it couldn't start (or was stopped).
-    int run(const std::vector<std::string> &args, const std::string &folder, std::string *transcript = nullptr);
+    int run(const std::vector<std::string> &args, const std::string &folder, std::string *transcript = nullptr,
+            const EnvironmentChanges &environment = {});
     void addLine(LogLevel level, const std::string &text);
     void addOutput(const char *bytes, size_t n, std::string &partial, std::string *transcript);
     void join();

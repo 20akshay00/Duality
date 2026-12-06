@@ -44,6 +44,14 @@ void EditorSettings::load()
         emulators_ = {{"melonDS", old("emulator"), ""}, {"DeSmuME", old("desmume"), ""}};
         needsDefaultEmulatorPaths_ = true;
     }
+    if (doc.is_object() && doc.contains("toolchain") && doc["toolchain"].is_object())
+    {
+        const nlohmann::json &t = doc["toolchain"];
+        for (auto [key, field] : {std::pair{"msys2", &toolchain_.msys2}, std::pair{"wonderful", &toolchain_.wonderful},
+                                  std::pair{"blocksds", &toolchain_.blocksds}})
+            if (t.contains(key) && t[key].is_string())
+                *field = t[key];
+    }
     if (doc.is_object() && doc.contains("playEmulator") && doc["playEmulator"].is_string())
         playEmulator_ = doc["playEmulator"];
     // "playTarget"; settings from before the DSi target kept a yes/no, "playOnDs".
@@ -122,6 +130,8 @@ void EditorSettings::save() const
     }
     if (!playEmulator_.empty())
         doc["playEmulator"] = playEmulator_;
+    if (!toolchain_.empty())
+        doc["toolchain"] = {{"msys2", toolchain_.msys2}, {"wonderful", toolchain_.wonderful}, {"blocksds", toolchain_.blocksds}};
     doc["playTarget"] = playTarget_ == PlayTarget::DsiWifi   ? "dsi"
                         : playTarget_ == PlayTarget::Emulator ? "emulator"
                                                              : "pc";

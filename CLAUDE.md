@@ -24,7 +24,8 @@ docs/docs-site-plan.md (same one-piece-per-session rule; read its *Catching up*)
 | Debug the PC host | VS Code in `duality`, F5 (`build pc DEBUG=1`, gdb; stops at panics and UBSan traps) |
 | Log / measure | `debug::log("x %d", x)` (PC terminal; melonDS's log); `platform::ticks()` / `ticksToMicros` |
 
-Toolchain: BlocksDS via MSYS2 + Wonderful at `C:\msys64` (`tools/build.cmd` sets it up); PC code uses UCRT64 GCC 16
+Toolchain: BlocksDS via MSYS2 + Wonderful at `C:\msys64` (`tools/build.cmd` sets it up; the editor finds one
+with `editor/project/builds/toolchain_finder.h`, docs/toolchain-plan.md); PC code uses UCRT64 GCC 16
 with SDL3 (from bash: `PATH=/c/msys64/ucrt64/bin:$PATH`). Never a bare `g++` (an old GCC 9 may come first).
 `tools/dldoc` (docs.json, the editor's reference) uses libclang (UCRT64 `clang` package; `C:\MinGW64` has an old
 LLVM that must not come first on PATH); its tests are a second program, `build/tests/dldoc_tests.exe`.

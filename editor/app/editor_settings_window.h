@@ -3,7 +3,9 @@
 // this window holds what depends on the machine, such as where its programs are.
 //
 //   Paths   the code editor's command; the emulators Play can use, each named by the user, with
-//           its program and arguments ({rom}: the ROM's path), added and removed here
+//           its program and arguments ({rom}: the ROM's path), added and removed here; the
+//           toolchain's folders (toolchain_finder.h), each empty to be found automatically, and
+//           the toolchain builds use, with why each place tried before it didn't work
 //
 // Changes are saved when a field is left (or on Enter), as in Project Settings. While a name is
 // empty or taken, its problem shows and the list isn't saved.
@@ -26,13 +28,23 @@ public:
     void open(const EditorSettings &settings); // the fields from the settings, and the window shown
     bool isOpen() const { return open_; }
 
-    // Draws it while open. Changes go into `settings` and are saved at once.
-    void draw(EditorSettings &settings, SDL_Window *window);
+    // Draws it while open. Changes go into `settings` and are saved at once. `toolchain` is what
+    // the editor found; `engineFolder` is duality's folder (a space in it stops make).
+    void draw(EditorSettings &settings, SDL_Window *window, const ToolchainReport &toolchain,
+              const std::string &engineFolder);
+    // True once after the toolchain's folders changed or Check again was pressed: the editor looks
+    // for the toolchain again.
+    bool takeToolchainChanged() { return std::exchange(toolchainChanged_, false); }
 
 private:
-    void drawPaths(EditorSettings &settings, SDL_Window *window);
+    void drawPaths(EditorSettings &settings, SDL_Window *window, const ToolchainReport &toolchain,
+                   const std::string &engineFolder);
     void drawEmulators(EditorSettings &settings, SDL_Window *window);
     void browse(size_t emulator, const std::string &start, SDL_Window *window);
+    void drawToolchain(EditorSettings &settings, SDL_Window *window, const ToolchainReport &toolchain,
+                       const std::string &engineFolder);
+    void browseFolder(int field, const std::string &start, SDL_Window *window);
+    void saveToolchain(EditorSettings &settings);
     // The list as edited into the settings and saved, unless a name has a problem.
     void saveEmulators(EditorSettings &settings);
 
@@ -41,9 +53,13 @@ private:
     std::vector<EmulatorEntry> emulators_; // as edited
     std::vector<std::string> savedNames_;  // as saved, by row: a rename moves the Play target with it
     std::string nameProblem_;
+    ToolchainPaths toolchain_; // as edited
+    bool toolchainChanged_ = false;
 
     // The OS's file dialog answers on another thread; draw() takes the answer.
     std::mutex chosenMutex_;
     size_t asked_ = 0;                                     // the row whose Browse opened it; guarded
     std::optional<std::pair<size_t, std::string>> chosen_; // guarded by chosenMutex_
+    int askedFolder_ = 0;                                   // the toolchain field whose Browse opened it
+    std::optional<std::pair<int, std::string>> chosenFolder_; // guarded by chosenMutex_
 };

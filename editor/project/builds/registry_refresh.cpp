@@ -83,8 +83,9 @@ void RegistryRefresh::start()
     finished_ = false;
     const std::string folder = folder_;
     const std::vector<std::string> args = gameBuildCommand(engine_, {"registry"});
-    worker_ = std::thread([this, folder, args] {
-        ProcessResult run = runProcess(args, "", folder);
+    const EnvironmentChanges environment = environment_;
+    worker_ = std::thread([this, folder, args, environment] {
+        ProcessResult run = runProcess(args, "", folder, environment);
         std::string output = run.started ? std::move(run.output) : "couldn't run " + command() + ": " + run.output;
         const int code = run.exitCode;
         {

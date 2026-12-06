@@ -4,8 +4,24 @@
 
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
+
+struct SDL_Environment;
+
+// A change to the environment a child process gets: `value` replaces the variable, or none
+// removes it. The editor's own environment is left as it is.
+struct EnvironmentChange
+{
+    std::string name;
+    std::optional<std::string> value;
+};
+using EnvironmentChanges = std::vector<EnvironmentChange>;
+
+// The editor's environment with `changes` made, for SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER;
+// nullptr when there are none (the child inherits ours). The caller frees it with SDL_DestroyEnvironment.
+SDL_Environment *createChildEnvironment(const EnvironmentChanges &changes);
 
 struct ProcessResult
 {
@@ -18,4 +34,4 @@ struct ProcessResult
 // line Windows' CreateProcess gets instead of one made from `args` (cmd.exe's quoting
 // isn't the usual one); ignored elsewhere. `folder`: the working directory ("" for ours).
 ProcessResult runProcess(const std::vector<std::string> &args, const std::string &windowsCommandLine,
-                         const std::string &folder);
+                         const std::string &folder, const EnvironmentChanges &environment = {});

@@ -94,7 +94,7 @@ settings, Paths), and names the full zip as the other way.
 ## Pieces
 
 1. **Spike (measure, no editor code).** Done; results in Status.
-2. The detection: which toolchain the build would use, shown in the editor (Help > Toolchain), and a
+2. The detection: which toolchain the build would use, shown in the editor (Edit > Editor settings, Paths), and a
    clear message instead of make's error when none is found. Also a warning when the engine or game
    path contains a space: make can't build there, and "C:\Users\First Last\Downloads" is a likely
    place to unzip a release.
@@ -176,3 +176,15 @@ settings, Paths), and names the full zip as the other way.
     `/opt/wonderful` as their loader, so that route needs the same rewrite plus `patchelf`. It has no
     advantage over running `wf-pacman`.
   - Delete the branch `spike/toolchain-relocate` once piece 3's release workflow builds the full zips.
+- **Piece 2 done 2026-12-06.** `editor/project/builds/toolchain_finder.h` tries the four places in
+  order (tested with a fake probe); `toolchain_here.cpp` looks on the real machine, MSYS2's uninstall
+  entries included. Builds get the result in their environment (`DL_MSYS2`, `WONDERFUL_TOOLCHAIN`,
+  `BLOCKSDS`; no `HOME` for the bundled MSYS2). Edit > Editor settings, Paths has a Toolchain section:
+  the folders, the choice and why earlier places failed, and Check again; Play and Export stop with the message
+  when nothing works and warn about a space in a folder. duality.mk counts dldoc only if it runs. Built
+  the showcase's registry through `build.cmd` with both C:\msys64 and `toolchain/msys64`.
+  - Changed from D1: from the command line, `build.cmd` prefers C:\msys64 (when Wonderful is in it)
+    to `toolchain/msys64`, the editor's order, so both build with the same toolchain.
+  - Left for piece 3: the warning when BlocksDS's `version.txt` differs from `toolchain.lock`, since the
+    lock's format is made there.
+  - Not yet seen in the GUI: the settings section.

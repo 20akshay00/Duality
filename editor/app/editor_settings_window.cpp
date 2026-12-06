@@ -46,6 +46,7 @@ void EditorSettingsWindow::open(const EditorSettings &settings)
     for (const EmulatorEntry &e : emulators_)
         savedNames_.push_back(e.name);
     nameProblem_.clear();
+    toolchain_ = settings.toolchainPaths();
     ImGui::SetWindowFocus("Editor Settings");
 }
 
@@ -70,7 +71,8 @@ void EditorSettingsWindow::saveEmulators(EditorSettings &settings)
         savedNames_.push_back(e.name);
 }
 
-void EditorSettingsWindow::draw(EditorSettings &settings, SDL_Window *window)
+void EditorSettingsWindow::draw(EditorSettings &settings, SDL_Window *window, const ToolchainReport &toolchain,
+                                const std::string &engineFolder)
 {
     {
         std::lock_guard<std::mutex> lock(chosenMutex_);
@@ -82,6 +84,13 @@ void EditorSettingsWindow::draw(EditorSettings &settings, SDL_Window *window)
                 saveEmulators(settings);
             }
             chosen_.reset();
+        }
+        if (chosenFolder_)
+        {
+            std::string *fields[] = {&toolchain_.msys2, &toolchain_.wonderful, &toolchain_.blocksds};
+            *fields[chosenFolder_->first] = forwardSlashes(chosenFolder_->second);
+            saveToolchain(settings);
+            chosenFolder_.reset();
         }
     }
     if (!open_)
@@ -98,7 +107,7 @@ void EditorSettingsWindow::draw(EditorSettings &settings, SDL_Window *window)
     {
         if (ImGui::BeginTabItem("Paths"))
         {
-            drawPaths(settings, window);
+            drawPaths(settings, window, toolchain, engineFolder);
             ImGui::EndTabItem();
         }
         ImGui::EndTabBar();
@@ -106,7 +115,8 @@ void EditorSettingsWindow::draw(EditorSettings &settings, SDL_Window *window)
     ImGui::End();
 }
 
-void EditorSettingsWindow::drawPaths(EditorSettings &settings, SDL_Window *window)
+void EditorSettingsWindow::drawPaths(EditorSettings &settings, SDL_Window *window, const ToolchainReport &toolchain,
+                                     const std::string &engineFolder)
 {
     const ImVec4 muted = colour(monitor_style::MUTED);
     ImGui::SeparatorText("Code editor");
@@ -124,6 +134,102 @@ void EditorSettingsWindow::drawPaths(EditorSettings &settings, SDL_Window *windo
     ImGui::Spacing();
     ImGui::SeparatorText("Emulators");
     drawEmulators(settings, window);
+
+    ImGui::Spacing();
+    ImGui::SeparatorText("Toolchain");
+    drawToolchain(settings, window, toolchain, engineFolder);
+}
+
+void EditorSettingsWindow::saveToolchain(EditorSettings &settings)
+{
+    settings.setToolchainPaths(toolchain_);
+    settings.save();
+    toolchainChanged_ = true;
+}
+
+void EditorSettingsWindow::drawToolchain(EditorSettings &settings, SDL_Window *window,
+                                         const ToolchainReport &toolchain, const std::string &engineFolder)
+{
+    const ImVec4 muted = colour(monitor_style::MUTED);
+    ImGui::TextColored(muted, "Leave a folder empty to have it found.");
+    struct Field
+    {
+        const char *label;
+        std::string *text;
+        const char *help;
+    };
+    const Field fields[] = {
+        {"MSYS2", &toolchain_.msys2, "MSYS2's folder (C:/msys64), whose make runs the build. Wonderful is in its /opt/wonderful."},
+        {"ARM GCC (Wonderful)", &toolchain_.wonderful,
+         "Wonderful's folder, with the DS compiler in toolchain/gcc-arm-none-eabi/bin."},
+        {"BlocksDS", &toolchain_.blocksds, "BlocksDS's core folder, with libs/libnds and tools/ndstool. devkitPro's libnds is a different library."},
+    };
+#ifdef _WIN32
+    const int first = 0;
+#else
+    const int first = 1; // MSYS2 is Windows' alone
+#endif
+    if (ImGui::BeginTable("##toolchain", 3, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_PadOuterX))
+    {
+        ImGui::TableSetupColumn("##label", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 9);
+        ImGui::TableSetupColumn("##path", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("##browse", ImGuiTableColumnFlags_WidthFixed);
+        for (int i = first; i < 3; i++)
+        {
+            ImGui::PushID(i);
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(fields[i].label);
+            hoverHelp(fields[i].help);
+            ImGui::TableNextColumn();
+            ImGui::SetNextItemWidth(-1);
+            textInput("##path", *fields[i].text, 0, "found automatically");
+            if (ImGui::IsItemDeactivatedAfterEdit())
+            {
+                *fields[i].text = forwardSlashes(*fields[i].text);
+                saveToolchain(settings);
+            }
+            ImGui::TableNextColumn();
+            if (ImGui::Button("Browse..."))
+                browseFolder(i, *fields[i].text, window);
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+    }
+
+    // What the search found: the toolchain builds use, and why each place before it didn't work.
+    if (const ToolchainCandidate *c = toolchain.chosen())
+    {
+        const std::string where = c->paths.msys2.empty() ? c->paths.wonderful : c->paths.msys2;
+        ImGui::Text("Builds use: %s (%s, BlocksDS %s)", where.c_str(), toolchainSourceName(c->source),
+                    c->blocksdsVersion.empty() ? "version unknown" : c->blocksdsVersion.c_str());
+        for (size_t i = 0; i + 1 < toolchain.tried.size(); i++)
+            ImGui::TextColored(muted, "Not used: %s: %s", toolchainSourceName(toolchain.tried[i].source),
+                               toolchain.tried[i].problem.c_str());
+    }
+    else
+        errorLine(noToolchainMessage(toolchain));
+    if (const std::string problem = folderSpaceProblem("duality", engineFolder); !problem.empty())
+        errorLine(problem);
+    if (ImGui::Button("Check again"))
+        toolchainChanged_ = true;
+    hoverHelp("Look for the toolchain again, after installing or moving one.");
+}
+
+void EditorSettingsWindow::browseFolder(int field, const std::string &start, SDL_Window *window)
+{
+    {
+        std::lock_guard<std::mutex> lock(chosenMutex_);
+        askedFolder_ = field;
+    }
+    auto answer = [](void *self, const char *const *files, int) {
+        auto *w = static_cast<EditorSettingsWindow *>(self);
+        std::lock_guard<std::mutex> lock(w->chosenMutex_);
+        if (files && files[0])
+            w->chosenFolder_ = {w->askedFolder_, files[0]};
+    };
+    SDL_ShowOpenFolderDialog(answer, this, window, start.empty() ? nullptr : start.c_str(), false);
 }
 
 void EditorSettingsWindow::drawEmulators(EditorSettings &settings, SDL_Window *window)

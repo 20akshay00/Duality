@@ -425,8 +425,11 @@ registry: $(DLSCENE) $(GEN_SRCS) $(DOCS_JSON)
 # Reference docs for the editor (tools/dldoc; docs/architecture.md, step 3j): the `///`
 # docs of the engine and the game, rewritten when a header or source changes. dldoc
 # uses libclang; without it (MSYS2: pacman -S mingw-w64-ucrt-x86_64-clang) the docs are
-# skipped and the editor shows what it had.
-HAS_LIBCLANG := $(if $(wildcard $(DLDOC)),1,$(shell $(HOST_CXX) -std=c++20 -fsyntax-only \
+# skipped and the editor shows what it had. A dldoc already built counts only if it runs (with no
+# arguments it prints its usage and exits with 2): one built against another MSYS2 lacks its DLLs
+# here and exits with 127, and then the docs are skipped instead of failing the build.
+HAS_LIBCLANG := $(if $(wildcard $(DLDOC)),$(shell "$(DLDOC)" >/dev/null 2>&1; test $$? -eq 2 && echo 1),\
+                    $(shell $(HOST_CXX) -std=c++20 -fsyntax-only \
                     $(DUALITY)/tools/dldoc/has_libclang.cpp 2>/dev/null && echo 1))
 ifeq ($(HAS_LIBCLANG),1)
 DOC_INPUTS := $(shell find -L $(DUALITY)/duality $(SOURCEDIRS) -name '*.h' -o -name '*.cpp' 2>/dev/null)

@@ -8,6 +8,7 @@
 
 #include "editor/project/builds/emulator_command.h"
 #include "editor/project/builds/play_target.h"
+#include "editor/project/builds/toolchain_finder.h"
 
 #include <map>
 #include <string>
@@ -58,6 +59,10 @@ public:
     std::string dsiMac(const std::string &project) const;
     void setDsiMac(const std::string &project, const std::string &mac) { dsiByProject_[project] = mac; }
 
+    // The toolchain's folders set by hand (Paths); an empty one is found automatically.
+    const ToolchainPaths &toolchainPaths() const { return toolchain_; }
+    void setToolchainPaths(const ToolchainPaths &paths) { toolchain_ = paths; }
+
     const PlayOptions &playOptions() const { return playOptions_; }
     void setPlayOptions(const PlayOptions &options) { playOptions_ = options; }
 
@@ -87,6 +92,7 @@ private:
     PlayTarget playTarget_ = PlayTarget::PcHost;
     std::map<std::string, std::string> dsiByProject_; // project folder -> MAC
     PlayOptions playOptions_;
+    ToolchainPaths toolchain_;
     float uiScale_ = 1.1f;
     float layoutScale_ = 0;
     int layoutVersion_ = 0;

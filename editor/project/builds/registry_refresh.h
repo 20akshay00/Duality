@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include "editor/project/builds/run_process.h"
+
 #include <atomic>
 #include <chrono>
 #include <filesystem>
@@ -35,6 +37,8 @@ public:
     // `engineFolder` is the duality folder the build uses (build_command.h).
     void watch(const std::string &projectFolder, const std::string &engineFolder,
                std::filesystem::file_time_type engineBuiltAt = std::filesystem::file_time_type::min());
+    // The toolchain the builds use (toolchainEnvironment); the next build takes it.
+    void setBuildEnvironment(const EnvironmentChanges &environment) { environment_ = environment; }
     // Why the last build started: the game's sources changed, or the engine is newer.
     bool startedForEngine() const { return forEngine_; }
 
@@ -58,6 +62,7 @@ private:
 
     std::string folder_;
     std::string engine_;
+    EnvironmentChanges environment_;
     std::map<std::string, std::filesystem::file_time_type> stamps_;
     std::chrono::steady_clock::time_point lastScan_{}, changedAt_{};
     bool pending_ = false; // a change not built yet

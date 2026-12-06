@@ -2,8 +2,23 @@
 
 #include <SDL3/SDL.h>
 
+SDL_Environment *createChildEnvironment(const EnvironmentChanges &changes)
+{
+    if (changes.empty())
+        return nullptr;
+    SDL_Environment *environment = SDL_CreateEnvironment(true); // a copy of ours
+    if (!environment)
+        return nullptr;
+    for (const EnvironmentChange &c : changes)
+        if (c.value)
+            SDL_SetEnvironmentVariable(environment, c.name.c_str(), c.value->c_str(), true);
+        else
+            SDL_UnsetEnvironmentVariable(environment, c.name.c_str());
+    return environment;
+}
+
 ProcessResult runProcess(const std::vector<std::string> &args, const std::string &windowsCommandLine,
-                         const std::string &folder)
+                         const std::string &folder, const EnvironmentChanges &environmentChanges)
 {
     ProcessResult result;
     std::vector<const char *> argv;
@@ -20,6 +35,9 @@ ProcessResult runProcess(const std::vector<std::string> &args, const std::string
     SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
     SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN, true);
     SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, false);
+    SDL_Environment *environment = createChildEnvironment(environmentChanges);
+    if (environment)
+        SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, environment);
     if (SDL_Process *process = SDL_CreateProcessWithProperties(props))
     {
         result.started = true;
@@ -46,5 +64,7 @@ ProcessResult runProcess(const std::vector<std::string> &args, const std::string
     else
         result.output = SDL_GetError();
     SDL_DestroyProperties(props);
+    if (environment)
+        SDL_DestroyEnvironment(environment);
     return result;
 }

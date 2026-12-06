@@ -159,6 +159,7 @@ private:
     FileSystemPanel fileSystem_;
     ProjectSettingsWindow projectSettings_;
     EditorSettingsWindow editorSettings_;
+    ToolchainReport toolchain_; // the toolchain builds use (toolchain_finder.h)
     AssetInspector assetInspector_;
     AssetAudio assetAudio_;
     // The inspector shows the file selected in the FileSystem panel, until a node is selected
@@ -171,6 +172,9 @@ private:
     SignalsPanel signalsPanel_;
     DocsPanel docsPanel_;
     void showDocs(); // F1: the Docs panel at the selected node's type
+    void findToolchain(); // looks again, and gives the builds what it found
+    // False, with the reason in the log, when no toolchain works; a space in a folder is a warning.
+    bool toolchainReady();
     // The active scene's configuration warnings, worked out again when it or the types change.
     std::vector<std::vector<std::string>> sceneWarnings_;
     const SceneDocument *warningsDoc_ = nullptr;
