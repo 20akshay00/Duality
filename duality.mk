@@ -588,8 +588,17 @@ PC_ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(PC_ENGI
                   $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(IMGUI_SRCS))
 PC_OBJS        := $(PC_GAME_OBJS) $(PC_ENGINE_OBJS)
 
+# Windows: the MSYS2 DLLs the PC host needs (SDL3, the threads runtime) beside it, so it starts
+# however it is started (the editor's Play from a pinned shortcut, Explorer), without MSYS2 on PATH.
+PC_DLLS := $(if $(filter Windows_NT,$(OS)),$(patsubst /ucrt64/bin/%,$(PCDIR)/%,$(wildcard /ucrt64/bin/SDL3.dll /ucrt64/bin/libwinpthread-1.dll)))
+
 .PHONY: pc
-pc: $(PC_EXE)
+pc: $(PC_EXE) $(PC_DLLS)
+
+$(PCDIR)/%.dll: /ucrt64/bin/%.dll
+	@echo "  COPY    $@"
+	@mkdir -p $(@D)
+	@cp $< $@
 
 $(PC_EXE): $(PC_OBJS) $(GAME_SRCS_LIST)
 	@echo "  PCLD    $@"

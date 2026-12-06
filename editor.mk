@@ -72,17 +72,17 @@ OBJS          += $(patsubst %.c,$(OUT)/obj/%.c.o,$(PTEXCONV_SRCS) $(CGLTF_SRCS))
                  $(patsubst %.cpp,$(OUT)/obj/%.o,$(MESHOPT_SRCS))
 
 # Windows: the logo as the exe's icon (for Explorer and pinned taskbar shortcuts; the window's own
-# icon is set at run time), written by tools/logo_icon from editor/app/editor_logo; and SDL3.dll
-# beside the exe, so it starts without MSYS2 on PATH (a pinned shortcut runs the exe directly).
+# icon is set at run time), written by tools/logo_icon from editor/app/editor_logo; and its MSYS2
+# DLLs beside the exe (SDL3, the threads runtime), so it starts without MSYS2 on PATH (a pinned
+# shortcut runs the exe directly) and never picks up another program's copy from PATH.
 ifeq ($(OS),Windows_NT)
     ICON_TOOL := $(OUT)/logo_icon.exe
     ICON_RES  := $(OUT)/obj/editor_icon.o
-    SDL_DLL_SOURCE := $(wildcard /ucrt64/bin/SDL3.dll)
-    SDL_DLL   := $(if $(SDL_DLL_SOURCE),$(OUT)/SDL3.dll)
+    EDITOR_DLLS := $(patsubst /ucrt64/bin/%,$(OUT)/%,$(wildcard /ucrt64/bin/SDL3.dll /ucrt64/bin/libwinpthread-1.dll))
 endif
 
 .PHONY: all clean
-all: $(EXE) $(SDL_DLL)
+all: $(EXE) $(EDITOR_DLLS)
 
 $(EXE): $(OBJS) $(IMGUI_OBJS) $(ICON_RES)
 	@echo "  LD      $@"
@@ -103,7 +103,7 @@ $(ICON_RES): $(OUT)/logo.ico
 	@echo '1 ICON "logo.ico"' > $(OUT)/editor_icon.rc
 	@windres -I $(OUT) -i $(OUT)/editor_icon.rc -o $@
 
-$(SDL_DLL): $(SDL_DLL_SOURCE)
+$(OUT)/%.dll: /ucrt64/bin/%.dll
 	@echo "  COPY    $@"
 	@mkdir -p $(@D)
 	@cp $< $@
