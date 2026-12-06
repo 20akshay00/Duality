@@ -13,7 +13,8 @@ with "continue the reorg" and do the first step not marked done.
 | 3 | `platform/pc` -> `ds_display/`, `ds_sound/`; new layer `pc_tools/` | b4dc5a4 |
 | 4 | `render/` -> `text/`, `textures/`, `2d/`, `3d/`; texture formats to `platform/` | 35d7750 |
 | 5 | `nodes/2d` -> `canvas/`, `physics/`, `effects/` | 8bef75a |
-| 6 | `duality/tools` | |
+| 6 | `duality/tools` -> `asset_pipeline/` (`project/`, `source_code/`, `art/`, `sound/`, `fonts/`, `maps/`, `models/`, `scenes/`) | 99e9f85 |
+| 6b | Thin `tools/dlscene/main.cpp` (its logic into `asset_pipeline/`) | |
 | 7 | `editor/document` | |
 | 8 | `editor/app`, `editor/panels` | |
 | 9 | `editor/project`, `editor/canvas` | |
@@ -31,7 +32,8 @@ with "continue the reorg" and do the first step not marked done.
 6. **duality/tools** (61). The converters and `dlscene`, PC-only. Its name clashes with the repo's `tools/`
    (programs and scripts): give it a specific one (it is the conversion library the programs, the editor
    and the tests share). `tools/dlscene/main.cpp` is 914 lines: move its logic into the library, where it
-   can be tested, leaving a thin entry point like the other programs'.
+   can be tested, leaving a thin entry point like the other programs'. Split off as 6b (owner's
+   choice: one session each).
 7. **editor/document** (56). Plain C++, tested: the scene file, commands.
 8.-9. **The rest of the editor**, two folders per session.
 10. **Wrap-up**: rename `core/math/geometry/geometry.h` (generic name); look for merges across the tree;
