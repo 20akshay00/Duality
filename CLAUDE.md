@@ -40,6 +40,8 @@ Emulators: `..\melonDS.exe`, `..\DeSmuME.exe`. From PowerShell run `.cmd` files 
 
 ## Keeping it navigable
 
+The reorganisation in progress: docs/reorg-plan.md (its Status says the next step).
+
 - **Includes point down the layers only** (core -> platform -> render/audio/save -> nodes -> editor; inside
   a folder, its order). An operation joining two concepts lives with the higher one. **Enforced** by
   `tools/check_layers.py` (run by `tools/test.cmd`): its `LAYERS` / `ORDERS` tables are the truth; a new

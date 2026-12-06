@@ -1,0 +1,44 @@
+# Reorganisation plan
+
+Folders split by subsystem, includes pointing one way, a short CLAUDE.md per large folder. Rules:
+CLAUDE.md "Keeping it navigable"; enforcement: `tools/check_layers.py`. One step per session: start a session
+with "continue the reorg" and do the first step not marked done.
+
+## Status
+
+| Step | Folder | Done |
+|---|---|---|
+| 1 | `core/math` -> `scalar/`, `linalg/`, `geometry/` | f4e1fd4 |
+| 2 | `tools/check_layers.py`, rules in CLAUDE.md | 3c5bc90 |
+| 3 | `platform/pc` | |
+| 4 | `render/` | |
+| 5 | `nodes/2d` | |
+| 6 | `duality/tools` | |
+| 7 | `editor/document` | |
+| 8 | `editor/app`, `editor/panels` | |
+| 9 | `editor/project`, `editor/canvas` | |
+| 10 | Wrap-up | |
+
+## Steps
+
+3. **platform/pc** (26 files). Clears most of `ALLOWED`: the PC host's tooling (`monitor/`, `scene_files`,
+   F2/F5 in `platform.cpp`, the mixer's use of `audio/`) reads layers above platform. Likely a host layer
+   above nodes; the platform's model of the DS 3D engines (geometry/rendering engine, clipper, sampler,
+   display emulator) a subfolder of its own.
+4. **render/** (51). 2D / 3D / text. Whether `texel_format` and `texture_memory` belong in `platform/`
+   (clears the last `ALLOWED` entries).
+5. **nodes/2d** (50). Physics bodies and shapes; screen effects.
+6. **duality/tools** (61). The converters and `dlscene`, PC-only.
+7. **editor/document** (56). Plain C++, tested: the scene file, commands.
+8.-9. **The rest of the editor**, two folders per session.
+10. **Wrap-up**: rename `core/math/geometry/geometry.h` (generic name); look for merges across the tree;
+    `ALLOWED` should be empty; decide whether the folder-size warning becomes a failure.
+
+## Each step
+
+1. `python3 tools/check_layers.py --graph FOLDER` and the headers' top comments; no broad reading.
+2. Propose the split (and any merges) to the owner before moving anything.
+3. `git mv`, rewrite paths over `git grep -l`, re-sort include blocks, fix the includes that relied on
+   another header pulling them in.
+4. Update `ORDERS` / `ALLOWED` in `tools/check_layers.py`, the CLAUDE.md map, and docs paths.
+5. Tests, one DS and one PC build, the editor build. Write the folder's CLAUDE.md. Commit; mark it here.
