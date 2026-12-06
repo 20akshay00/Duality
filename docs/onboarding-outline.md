@@ -294,8 +294,10 @@ Facts (collected 2026-12-06 from architecture.md and the code; a chapter session
 - PC vs DS: the ARM9 silently misreads unaligned 32-bit loads (architecture.md, line ~239); melonDS
   emulates neither the cache nor DMA's view of it, and DMA can't read DTCM (the stack) (CLAUDE.md
   *Rules*; the Keyboard's blank tiles, architecture.md *Phase 10*).
-- Open: what "the scene's load check on the DS" above means (grep before writing); the monitor's rows
-  (`pc_tools/monitor/resource_snapshot.h`); whether `Pool<T, N>` still exists beside `ScenePool<T>`.
+- Found in O-10: the load check is `loadScene`'s pass 1 ("scene '%s': needs %lu bytes of %s memory,
+  only %lu of %lu free", `nodes/io/scene_loader.cpp`); it compares with `capacity() - used()`, not
+  `available()`, so it ignores the other screen's share (reported to the owner). `Pool<T, N>` no
+  longer exists, only `ScenePool<T>`. The monitor's memory rows: `resource_snapshot.cpp`'s table.
 
 ## O-11 Input and saves
 

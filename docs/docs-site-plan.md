@@ -33,7 +33,8 @@ One line per piece: when, commit, pending checks. What a piece built: its commit
 | O-7 layering, transparency and windows | done 2026-12-04, 0e1574c |
 | O-8 3D | done 2026-12-05, 6a63b82; approval waits on **the per-line limit measured on a DSi** (same pattern as O-5) |
 | O-9 sound | done 2026-12-06, f908280 (facts lists for O-10, O-11: 5440f9a); owner to check the three widgets and `09-sound` on melonDS / a DS |
-| O-10 .. O-11 chapters | not started |
+| O-10 time and memory | done 2026-12-06, (commit pending); owner to check `heap-vs-pool`, `unaligned-load` and `10-budget` on melonDS / a DS |
+| O-11 chapter | not started |
 | H-1 hosting | later (repo is private; local preview until then) |
 | X-1 the engine in the browser (WebAssembly) | later, optional |
 
@@ -143,6 +144,11 @@ Made in O-8 (2026-12-05, owner):
   paragraph and widget in the chapter, saying plainly that duality doesn't do it yet.
 - What happens when an undocumented limit is passed isn't drawn as a guess: the widget marks the
   place (hatched lines) and says the look is unmeasured.
+
+Made in O-10 (2026-12-06):
+- The outline's "still of the monitor" widget was dropped: a labelled picture shows no consequence,
+  so the monitor's rows are prose. Its place went to `unaligned-load` (the DS misplacing an enemy
+  read from a misaligned address), which does.
 
 Open (decided in the piece named):
 - Host: Read the Docs (versions per release, translations, previews of pull requests) or GitHub

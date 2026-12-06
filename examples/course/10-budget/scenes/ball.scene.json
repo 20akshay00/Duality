@@ -1,0 +1,7 @@
+{
+  // One ball, instanced by the Budget node's ScenePool (source/budget.h).
+  "nodes": [
+    { "name": "Ball", "type": "Ball" },
+    { "name": "Sprite", "type": "Sprite2D", "parent": ".", "props": { "texture": "drop" } }
+  ]
+}

@@ -371,7 +371,8 @@ docs/learning/scenes.html, section 5, "Scripts".
   change. No fragmentation, nothing to leak. Done in 1d-2. The game's two trees (one per
   screen) share the block from its two ends (2026-11-28); a tree on its own (tests, the
   editor) takes its own from the heap once.
-- **Pools:** `Pool<T, N>` for objects spawned at runtime (`spawn()`, `queueFree()`).
+- **Pools:** `ScenePool<T>` (`nodes/tree/scene_pool.h`) for scene instances spawned at runtime
+  (`spawn()`, `queueFree()`), its slots taken from scene memory in the owner's `ready()`.
 - **Frame memory** (a `BumpAllocator`): scratch memory, reset every frame.
 - **Exhaustion** stops with a clear message (budget, usage, scene name), never silent corruption.
 - **References:** plain pointers for now. Generation-checked handles once pools make dangling

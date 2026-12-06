@@ -1,0 +1,6 @@
+// Time and memory's input actions (core/input/input.h).
+{
+  "drop": ["A"],
+  "pour": ["B"],
+  "heavy": ["X"]
+}

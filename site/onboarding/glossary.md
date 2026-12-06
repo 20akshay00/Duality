@@ -57,6 +57,10 @@ bitmap sprite
 bpp
   Bits per pixel. 4bpp: 16 colours a pixel can choose from; 8bpp: 256.
 
+bump allocator
+  Memory handed out by moving a marker forward through one block, never freed piece by piece; the
+  whole block is emptied at once. duality's scene memory is one.
+
 bus clock
   The 33.5 MHz clock that memory and the hardware run at. GBATEK counts most timings in it; one bus
   cycle is two ARM9 cycles.
@@ -155,6 +159,10 @@ H-blank
   Horizontal blank: the pause after each line is drawn, before the next. Registers changed here take
   effect on the next line.
 
+heap
+  The memory a program asks for one object at a time (`new`, `malloc`) and gives back in any order.
+  duality doesn't use one during gameplay.
+
 IMA-ADPCM
   A way to store sound in 4 bits a sample: each sample is the change from the one before, in steps
   that grow while the sound changes fast. A quarter of 16-bit {term}`PCM`'s size; the sound channels
@@ -217,6 +225,10 @@ PCM
 
 polygon
   A triangle or a four-sided shape (quad) drawn by the 3D engine.
+
+pool
+  A fixed number of same-sized slots for objects that come and go; a freed slot always fits the
+  next object. duality's `ScenePool` holds instances of a scene.
 
 priority
   A number from 0 (front) to 3 (back) on each layer and sprite that decides what is drawn in front.

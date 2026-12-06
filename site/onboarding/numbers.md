@@ -32,6 +32,7 @@ Sizes: 1 KB = 1024 bytes, 1 MB = 1024 KB.
 | ARM7's own RAM; RAM shared by both | 64 KB; 32 KB (split 32/0, 16/16 or 0/32) | [DS Memory Control - WRAM](https://problemkaputt.de/gbatek.htm#dsmemorycontrolwram) |
 | DMA channels | 4 per processor | [DS DMA Transfers](https://problemkaputt.de/gbatek.htm#dsdmatransfers) |
 | DMA and the cache | DMA can't read TCM; a copy from main RAM needs the data cache flushed first | [DS DMA Transfers](https://problemkaputt.de/gbatek.htm#dsdmatransfers) |
+| A 32-bit read from an address that isn't a multiple of 4 | reads the word at the address rounded down, rotated right by 8 bits per byte of difference; no error | [ARM CPU Memory Alignments](https://problemkaputt.de/gbatek.htm#armcpumemoryalignments) |
 
 ## The display and the frame
 

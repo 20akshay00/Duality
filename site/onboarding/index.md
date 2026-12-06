@@ -27,7 +27,8 @@ real thing (or in an emulator). You don't need to know anything about graphics h
    drawn a line at a time, and textures in the recipe's slots.
 9. [Sound](sound.md): 16 hardware channels shared by music and effects, chip sounds made from a few
    numbers, and why DS music is mostly not a recording.
-10. Time and memory
+10. [Time and memory](budget.md): where a frame's time goes and how to measure it on the DS, memory
+    without a heap, and what the PC host can't tell you.
 11. Input and saves
 
 Chapters without a link aren't written yet. If you meet a word you don't know, it's in the
@@ -46,6 +47,7 @@ colour
 layers
 3d
 sound
+budget
 numbers
 glossary
 ```
