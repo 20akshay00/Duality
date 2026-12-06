@@ -1,0 +1,35 @@
+{
+  // Picking (3D-17): tap a mesh on the touch screen to highlight it, tap it again to take the highlight
+  // off. The camera (TouchPicker, source/touch_picker.h) calls Camera3D::pickMesh, which tests each mesh's
+  // bounding box on the geometry engine through a few pixels around the stylus and returns the nearest.
+  // A one-screen scene: it moves itself to the bottom screen, so the 3D picture is under the stylus.
+  // Start: the cube scene.
+  "layout": "Single",
+  "screen": "Top",
+  "nodes": [
+    { "name": "Pick", "type": "Node3D" },
+    { "name": "Environment", "type": "ScreenEnvironment", "parent": ".",
+      "props": { "ambientLightColor": "#303848", "clearColor": "#a0b0c8" } },
+    { "name": "Sun", "type": "DirectionalLight3D", "parent": ".",
+      "props": { "rotation": [-40, 30, 0], "lightColor": "#fff0d0" } },
+    { "name": "Camera", "type": "TouchPicker", "parent": ".",
+      "props": { "position": [0, 2.5, 6], "rotation": [-20, 0, 0], "zNear": 0.25, "zFar": 40, "current": true,
+                 "highlight": "lamp", "report": "../Report" } },
+    { "name": "Floor", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "PlaneMesh", "scale": [3, 1, 2] } },
+    { "name": "Box", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "BoxMesh", "position": [-2, 0.5, 0] } },
+    { "name": "Ball", "type": "Spinner", "parent": ".",
+      "props": { "mesh": "SphereMesh", "position": [0, 0.6, -1], "scale": [1.2, 1.2, 1.2] } },
+    { "name": "Pillar", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "CylinderMesh", "position": [2, 1, 0.5], "scale": [0.6, 1, 0.6] } },
+    { "name": "NearBox", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "BoxMesh", "position": [0.4, 0.3, 2], "scale": [0.6, 0.6, 0.6] } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "duality: picking (tap a mesh)", "position": [6, 4], "color": "#ffe070" } },
+    { "name": "Report", "type": "Label", "parent": ".",
+      "props": { "text": "Picked: nothing", "position": [6, 160] } },
+    { "name": "SceneHelp", "type": "Label", "parent": ".",
+      "props": { "text": "Start: the cube scene", "position": [6, 176] } }
+  ]
+}

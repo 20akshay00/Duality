@@ -2840,6 +2840,17 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   which is exact. Skinned meshes aren't tested. Translucent meshes (alpha 1..30, or an A3I5 / A5I3 texture) are
   added after the walk, farthest first by their origin's view depth (up to 64; past that in tree order), and the
   frame swaps with manual sorting. Tests: tests/nodes/3d/test_culling_3d.cpp.
+- **Built (3D-17 part 2, 2026-12-06): rays, picking, budget warnings.** `Camera3D.projectRayOrigin/Normal`
+  (Godot's) through `Projection::pointAtDepth`, the camera-space point under a screen position at a depth.
+  `Camera3D::pickMesh(point, layers)` (`renderer_3d::pick`): the camera's projection narrowed to 5 x 5 pixels
+  around the point (`pickProjection`, x' = s (x - c w) as gluPickMatrix), then per visible mesh one test
+  list: BOX_TEST of its bounds and POS_TEST of the box's centre; the nearest by clip z wins. A box enclosing
+  the whole pick line (the camera inside it, found by the same fallback point, now on the pick line) counts
+  as behind every other hit, so a room never hides what stands in it. Boxes, not triangles; skinned meshes
+  by their rest box; nullptr when the engine wasn't free. Budget: the monitor shows meshes culled; the DS
+  logs one line a second when DISP3DCNT says polygons were dropped or a line came out late (its own copy of
+  the flags; `threeDLoad`'s stay the game's). No per-line threshold until the DSi measurement (O-8).
+  Demo: examples/cube `run pc pick` (a Single scene that moves itself to the touch screen).
 
 ## Rules that keep a 3DS port possible
 

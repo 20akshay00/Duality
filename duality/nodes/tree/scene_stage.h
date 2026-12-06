@@ -148,6 +148,8 @@ public:
     // emptied by process(), finished by render() and handed to the display.
     GeometryList &geometry() { return geometry_; }
     const GeometryList &geometry() const { return geometry_; }
+    // What the 3D renderer found for the last list built (the monitor reads `culled`).
+    const renderer_3d::Frame3D &frame3D() const { return frame3D_; }
     // The engine whose tree draws this frame's 3D: the main engine's, or with the dual-screen VRAM
     // recipe each engine's every other frame (decided by process(); docs/learning/3d.html section 6).
     Engine threeDEngine() const { return threeDEngine_; }

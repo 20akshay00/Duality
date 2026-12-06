@@ -1,6 +1,7 @@
 #include "duality/nodes/3d/camera3d.h"
 
 #include "duality/nodes/3d/sub_viewport.h"
+#include "duality/nodes/tree/renderer_3d.h"
 #include "duality/nodes/tree/scene_tree.h"
 
 DL_TYPE(Camera3D,
@@ -63,6 +64,38 @@ Projection Camera3D::cameraProjection(fx12 aspect) const
     if (projection == CameraProjection::Orthogonal)
         return Projection::createOrthogonalAspect(size, aspect, zNear, zFar);
     return Projection::createPerspective(fov, aspect, zNear, zFar);
+}
+
+Vector3 Camera3D::projectRayOrigin(Vector2 screenPoint) const
+{
+    const Transform3D t = globalTransform();
+    if (projection != CameraProjection::Orthogonal)
+        return t.origin;
+    const Vector2 ndc = renderer_3d::screenToNdc(screenPoint);
+    return t * cameraProjection().pointAtDepth(ndc.x, ndc.y, zNear);
+}
+
+Vector3 Camera3D::projectRayNormal(Vector2 screenPoint) const
+{
+    const Basis basis = globalTransform().basis.orthonormalized(); // (a scaled camera doesn't bend the ray)
+    if (projection == CameraProjection::Orthogonal)
+        return basis * Vector3{0, 0, -1};
+    const Vector2 ndc = renderer_3d::screenToNdc(screenPoint);
+    return (basis * cameraProjection().pointAtDepth(ndc.x, ndc.y, 1)).normalized();
+}
+
+MeshInstance3D *Camera3D::pickMesh(Vector2 screenPoint, int layers) const
+{
+    Node *root = isInsideTree() ? tree()->root() : nullptr;
+    if (!root)
+        return nullptr;
+    renderer_3d::ViewPoint view;
+    view.transform = globalTransform();
+    view.projection = cameraProjection();
+    view.orthographic = projection == CameraProjection::Orthogonal;
+    view.zNear = zNear;
+    view.zFar = zFar;
+    return renderer_3d::pick(*root, view, screenPoint, layers);
 }
 
 const Camera3D *Camera3D::currentIn(const Node &root)

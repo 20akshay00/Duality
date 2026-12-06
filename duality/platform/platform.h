@@ -184,7 +184,8 @@ uint32_t ticksToMicros(uint32_t ticks);
 uint32_t geometrySendTicks();
 
 // One second's frame figures (frame_watch.h), once a second from app.cpp. A DS debug build sends
-// them to the PC over Wi-Fi (docs/learning/remote-run.html); elsewhere nothing happens.
+// them to the PC over Wi-Fi (docs/learning/remote-run.html). The DS also logs a line when the 3D hardware
+// dropped polygons or drew a line late during the second (3D-17); the PC host shows those in its monitor.
 void reportFrameSecond(int frames, int dropped, uint32_t meanMicros, uint32_t slowestMicros);
 
 // What the 3D hardware says about its load, for measuring how much 3D a frame and a line can

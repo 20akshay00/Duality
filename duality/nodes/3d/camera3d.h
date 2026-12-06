@@ -13,6 +13,8 @@
 
 #include <cstdint>
 
+class MeshInstance3D;
+
 /// How a Camera3D maps the world onto the screen.
 enum class CameraProjection : uint8_t
 {
@@ -77,6 +79,28 @@ public:
     /// The camera's projection: what turns a point in front of it into a place on the screen.
     Projection cameraProjection() const;
     Projection cameraProjection(fx12 aspect) const; // width / height (a SubViewport's: 1)
+
+    /// Where the line through a point of the screen starts, in global coordinates: the camera's position
+    /// (Perspective), or the point on the near plane under it (Orthogonal). `screenPoint` is in pixels of
+    /// the screen the 3D picture is on (0..256, 0..192, y down), so a touch on the bottom screen maps
+    /// directly when 3D is shown there. With projectRayNormal: the line a touch points along, for a raycast.
+    Vector3 projectRayOrigin(Vector2 screenPoint) const;
+    /// The direction (length 1, global) of the line through a point of the screen, away from the camera.
+    /// See projectRayOrigin.
+    Vector3 projectRayNormal(Vector2 screenPoint) const;
+    /// The nearest visible MeshInstance3D under a point of the screen (pixels, as projectRayOrigin), among
+    /// those whose `layers` share a bit with `layers`; nullptr if none.
+    ///
+    /// Tested on the DS's geometry engine by the mesh's bounding box, a few pixels around the point:
+    /// quick, but a mesh's empty corners count as hits. For an exact hit on a shape, cast a ray from
+    /// projectRayOrigin along projectRayNormal (PhysicsServer3D). Works from process(); nullptr when the
+    /// geometry engine is busy, which happens only in the middle of the frame's drawing.
+    ///
+    ///     const input::Touch &t = input::touch();
+    ///     if (t.pressed)
+    ///         if (MeshInstance3D *hit = camera->pickMesh(Vector2{t.x, t.y}))
+    ///             hit->visible = false;
+    MeshInstance3D *pickMesh(Vector2 screenPoint, int layers = -1) const;
 
     // The camera drawn from in the tree under `root`: the first marked current, else the first
     // Camera3D (tree order); nullptr without one.

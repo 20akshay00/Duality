@@ -7,11 +7,11 @@
 #include "duality/platform/vram_recipe.h"
 
 #include "duality/core/assert.h"
+#include "duality/core/debug.h"
 #include "duality/core/memory/block_allocator.h"
 #if defined(DL_LINK)
 #include "duality/platform/nds/remote/debug_link.h"
 #elif defined(DL_START_PROGRAMS)
-#include "duality/core/debug.h"
 #include "duality/platform/nds/remote/resident_loader.h"
 #endif
 
@@ -267,6 +267,7 @@ volatile bool swapWaiting = false;
 // next VBlank, too soon to read there), RDLINES_COUNT and DISP3DCNT's flags in VBlank.
 volatile uint16_t keptPolygons = 0, keptVertices = 0;
 uint8_t bufferedLines = 46;
+uint16_t loggedFlags = 0; // the same, since the last reportFrameSecond (its log line; threeDLoad's are the game's)
 uint16_t loadFlags = 0; // gx_control::LINE_UNDERFLOW | RAM_OVERFLOW seen since threeDLoad
 
 void waitForGeometryDma()
@@ -1057,6 +1058,15 @@ uint32_t geometrySendTicks() { return lastSendTicks; }
 
 void reportFrameSecond(int frames, int dropped, uint32_t meanMicros, uint32_t slowestMicros)
 {
+    // The 3D budget's two failures, at most one line a second (3D-17): the hardware's own flags.
+    const uint16_t flags = loggedFlags;
+    loggedFlags = 0;
+    if (flags & gx_control::RAM_OVERFLOW)
+        debug::log("3D: polygons dropped this second, polygon or vertex memory full (last list kept %d of 2048 "
+                   "polygons, %d of 6144 vertices)", int(keptPolygons), int(keptVertices));
+    if (flags & gx_control::LINE_UNDERFLOW)
+        debug::log("3D: a line was drawn late this second (too much on one line); fewest lines ahead %d of 46",
+                   int(bufferedLines));
 #if defined(DL_LINK)
     debug_link::reportSecond(frames, dropped, meanMicros, slowestMicros, keptPolygons, keptVertices);
 #else
@@ -1330,6 +1340,7 @@ void present(const DisplayState &state)
         // The last frame's load: the flags are kept until written back as 1s (acknowledged).
         const uint16_t flags = GFX_CONTROL & (gx_control::LINE_UNDERFLOW | gx_control::RAM_OVERFLOW);
         loadFlags |= flags;
+        loggedFlags |= flags;
         bufferedLines = uint8_t(GFX_RDLINES_COUNT & 63);
         GFX_CONTROL = threeD.control | flags;
         GFX_CLEAR_COLOR = threeD.clearColor;

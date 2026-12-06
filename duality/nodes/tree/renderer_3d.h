@@ -49,6 +49,7 @@
 #include <cstdint>
 
 class GeometryList;
+class MeshInstance3D;
 class Node;
 class SubViewport;
 struct StandardMaterial3D;
@@ -86,11 +87,28 @@ bool meshMatrix(const CameraView &view, const Transform3D &mesh, int scaleShift,
 //
 // Loads the projection and GBATEK's box test setup; false: no tests this frame.
 bool prepareCulling(const Projection &projection);
-// After prepareCulling: whether a mesh's box (`bounds`, in the model's units) is in view. `viewDepth`:
-// the distance along the camera's axis to the point above, (zNear + zFar) / 2.
-bool meshInView(const AABB &bounds, int scaleShift, const MeshMatrix &matrix, fx12 viewDepth);
-// The point test alone: whether the camera-axis point at `viewDepth` lies in the box.
-bool viewPointInBox(const AABB &bounds, int scaleShift, const MeshMatrix &matrix, fx12 viewDepth);
+// After prepareCulling: whether a mesh's box (`bounds`, in the model's units) is in view. `viewPoint`: a
+// point inside the view volume, in the camera's view (culling: (0, 0, -(zNear + zFar) / 2)).
+bool meshInView(const AABB &bounds, int scaleShift, const MeshMatrix &matrix, Vector3 viewPoint);
+// The point test alone: whether `viewPoint` (in the camera's view) lies in the box.
+bool viewPointInBox(const AABB &bounds, int scaleShift, const MeshMatrix &matrix, Vector3 viewPoint);
+
+// Picking (3D-17 part 2, architecture.md "3D-17"): the same box test through a pick projection, which
+// makes a few pixels around the touched point fill the view, so a box "in view" is one under the point.
+// The hits are ordered by a position test of each box's centre (clip z grows with distance); a box
+// enclosing the whole pick line (the camera inside it) counts as behind every other hit. Boxes, not
+// triangles: a mesh's empty corners pick too (precise picking: a 3D-19 raycast).
+constexpr int PICK_PIXELS = 5; // the square around the point: stylus slack
+struct ViewPoint;
+// `projection` narrowed to the `width` x `height` pixels centred on `screenPoint` (pixels of the 256 x 192
+// screen, y down): x' = s (x - c w), as gluPickMatrix.
+Projection pickProjection(const Projection &projection, Vector2 screenPoint, int width, int height);
+// `screenPoint` as -1..1 across the screen, y up.
+Vector2 screenToNdc(Vector2 screenPoint);
+// The nearest visible MeshInstance3D (with a mesh, `layers & layers` nonzero) whose box is under
+// `screenPoint`, seen from `view`; nullptr if none, or if the geometry engine wasn't free (tests didn't run).
+// Skinned meshes are tested by their rest pose's box.
+MeshInstance3D *pick(Node &root, const ViewPoint &view, Vector2 screenPoint, int layers);
 
 // Translucent meshes (a material's alpha below 255, or an A3I5 / A5I3 texture) are added after the
 // opaque ones, farthest first (by their origin's depth from the camera), and the frame swaps with manual

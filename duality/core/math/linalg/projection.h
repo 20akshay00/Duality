@@ -104,6 +104,15 @@ struct Projection
         return {clip.x / clip.w, clip.y / clip.w, clip.z / clip.w};
     }
 
+    // The way back from the screen: the point in the camera's space that projects to (ndcX, ndcY) (each -1..1
+    // across the screen, y up) and lies `depth` in front of the camera (z = -depth). Perspective points
+    // spread with depth, orthogonal ones don't. For the projections built above (no z in x' or y').
+    constexpr Vector3 pointAtDepth(fx12 ndcX, fx12 ndcY, fx12 depth) const
+    {
+        const fx12 clipW = z.w * -depth + w.w; // depth (perspective) or 1 (orthogonal)
+        return {(ndcX * clipW - w.x) / x.x, (ndcY * clipW - w.y) / y.y, -depth};
+    }
+
     // The view volume as six planes: Frustum::fromCamera (geometry/frustum.h).
 
     // --- To the hardware ------------------------------------------------------------

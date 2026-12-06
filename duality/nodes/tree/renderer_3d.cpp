@@ -104,7 +104,7 @@ struct Walk
     CallOwners owners;
     const ViewportTextures *viewports;
     bool culling;     // prepareCulling worked: box-test each mesh
-    fx12 viewDepth;   // meshInView's point
+    Vector3 viewPoint; // meshInView's point
     struct Later *later; // translucent meshes, drawn after the walk
 };
 
@@ -257,7 +257,7 @@ void addMeshes(const Node &node, const Walk &walk)
             for (int s = 0; s < mesh->surfaceCount && !translucent; s++)
                 translucent = translucentMaterial(instance->material(s));
             Later &later = *walk.later;
-            if (walk.culling && !skeleton && !meshInView(mesh->bounds, mesh->scaleShift, matrix, walk.viewDepth))
+            if (walk.culling && !skeleton && !meshInView(mesh->bounds, mesh->scaleShift, matrix, walk.viewPoint))
                 later.culled++;
             else if (translucent && later.count < MAX_SORTED_TRANSLUCENT)
                 later.meshes[later.count++] = DeferredMesh{instance, skeleton, matrix.loaded.origin.z};
@@ -375,7 +375,11 @@ bool prepareCulling(const Projection &projection)
     return platform::runGeometryTests(tests.words(), tests.wordCount()).ran;
 }
 
-bool meshInView(const AABB &bounds, int scaleShift, const MeshMatrix &matrix, fx12 viewDepth)
+namespace {
+
+// A mesh's box through the box test, after prepareCulling; with `centre`, its centre through the position
+// test too (results.position).
+GxTestResults testBox(const AABB &bounds, int scaleShift, const MeshMatrix &matrix, bool centre)
 {
     // The box in the stored vertices' units (the model's >> scaleShift), then a quarter of that with the
     // scale four times larger: a mesh may fill -8 .. 8, and corner + size must stay within 16 bits.
@@ -385,20 +389,93 @@ bool meshInView(const AABB &bounds, int scaleShift, const MeshMatrix &matrix, fx
     const auto high = [shift](fx12 v) { return -(-v.raw() >> shift); };
     const Vector3 e = bounds.end();
     const int32_t x = low(bounds.position.x), y = low(bounds.position.y), z = low(bounds.position.z);
+    const int32_t w = high(e.x) - x, h = high(e.y) - y, d = high(e.z) - z;
     uint32_t words[48];
     GeometryList tests(words, 48);
     tests.matrixLoad(matrix.loaded.toGx());
     tests.matrixScale(matrix.scale * 4);
-    tests.boxTest(x, y, z, high(e.x) - x, high(e.y) - y, high(e.z) - z);
-    const GxTestResults r = platform::runGeometryTests(tests.words(), tests.wordCount());
-    return !r.ran || r.boxInside || viewPointInBox(bounds, scaleShift, matrix, viewDepth);
+    tests.boxTest(x, y, z, w, h, d);
+    if (centre)
+        tests.positionTest({fx12::fromRaw(x + w / 2), fx12::fromRaw(y + h / 2), fx12::fromRaw(z + d / 2)});
+    return platform::runGeometryTests(tests.words(), tests.wordCount());
 }
 
-bool viewPointInBox(const AABB &bounds, int scaleShift, const MeshMatrix &matrix, fx12 viewDepth)
+struct PickHit
 {
-    // The point (0, 0, -viewDepth) in the camera's view, taken back through the mesh's matrix: R^-1
-    // (q - t), divided by the node's own scale (matrix.scale is it times 2^scaleShift).
-    const Vector3 d = matrix.loaded.basis.transposed() * (Vector3{0, 0, -viewDepth} - matrix.loaded.origin);
+    MeshInstance3D *instance = nullptr;
+    bool around = false; // the box encloses the pick line: behind every other hit
+    int32_t depth = 0;   // its centre's clip z
+};
+
+bool nearer(const PickHit &a, const PickHit &b)
+{
+    return a.around != b.around ? !a.around : a.depth < b.depth;
+}
+
+void pickMeshes(Node &node, const CameraView &view, Vector3 viewPoint, int layers, PickHit &best, bool &ran)
+{
+    if (const Node3D *n3 = node.as<Node3D>(); n3 && !n3->isVisibleInTree())
+        return;
+    if (MeshInstance3D *instance = node.as<MeshInstance3D>(); instance && (instance->layers & layers))
+    {
+        MeshMatrix matrix;
+        if (const Mesh *mesh = instance->mesh; mesh && meshMatrix(view, instance->globalTransform(), mesh->scaleShift, matrix))
+        {
+            const GxTestResults r = testBox(mesh->bounds, mesh->scaleShift, matrix, true);
+            ran = ran && r.ran;
+            PickHit hit{instance, !r.boxInside, r.position[2]};
+            if (r.ran && (r.boxInside || viewPointInBox(mesh->bounds, mesh->scaleShift, matrix, viewPoint)) &&
+                (!best.instance || nearer(hit, best)))
+                best = hit;
+        }
+    }
+    for (Node &child : node.children())
+        pickMeshes(child, view, viewPoint, layers, best, ran);
+}
+
+} // namespace
+
+bool meshInView(const AABB &bounds, int scaleShift, const MeshMatrix &matrix, Vector3 viewPoint)
+{
+    const GxTestResults r = testBox(bounds, scaleShift, matrix, false);
+    return !r.ran || r.boxInside || viewPointInBox(bounds, scaleShift, matrix, viewPoint);
+}
+
+Vector2 screenToNdc(Vector2 screenPoint)
+{
+    return {screenPoint.x * 2 / 256 - 1, 1 - screenPoint.y * 2 / 192};
+}
+
+Projection pickProjection(const Projection &projection, Vector2 screenPoint, int width, int height)
+{
+    const Vector2 c = screenToNdc(screenPoint);
+    const fx12 sx = fx12(256) / width, sy = fx12(192) / height;
+    Projection p = projection;
+    for (Vector4 *column : {&p.x, &p.y, &p.z, &p.w})
+    {
+        column->x = sx * (column->x - c.x * column->w);
+        column->y = sy * (column->y - c.y * column->w);
+    }
+    return p;
+}
+
+MeshInstance3D *pick(Node &root, const ViewPoint &view, Vector2 screenPoint, int layers)
+{
+    if (!prepareCulling(pickProjection(view.projection, screenPoint, PICK_PIXELS, PICK_PIXELS)))
+        return nullptr;
+    const Vector2 ndc = screenToNdc(screenPoint);
+    const Vector3 middle = view.projection.pointAtDepth(ndc.x, ndc.y, (view.zNear + view.zFar) / 2);
+    PickHit best;
+    bool ran = true;
+    pickMeshes(root, cameraView(view.transform), middle, layers, best, ran);
+    return ran ? best.instance : nullptr;
+}
+
+bool viewPointInBox(const AABB &bounds, int scaleShift, const MeshMatrix &matrix, Vector3 viewPoint)
+{
+    // The point in the camera's view, taken back through the mesh's matrix: R^-1 (q - t), divided by the
+    // node's own scale (matrix.scale is it times 2^scaleShift).
+    const Vector3 d = matrix.loaded.basis.transposed() * (viewPoint - matrix.loaded.origin);
     const Vector3 model{d.x * (1 << scaleShift) / matrix.scale.x, d.y * (1 << scaleShift) / matrix.scale.y,
                         d.z * (1 << scaleShift) / matrix.scale.z};
     return bounds.hasPoint(model);
@@ -597,7 +674,7 @@ Frame3D build(const Node &root, GeometryList &list, ThreeDState &out, const View
     Later later;
     const Walk walk{cv,       scene,     frame.table, uint16_t(env.ambientLightColor.value & 0x7FFF),
                     list,     owners,    viewports,   prepareCulling(view->projection),
-                    (view->zNear + view->zFar) / 2, &later};
+                    Vector3{0, 0, -(view->zNear + view->zFar) / 2}, &later};
     addMeshes(root, walk);
     addTranslucent(walk);
     frame.translucent = later.count > 0;
