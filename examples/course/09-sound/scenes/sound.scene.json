@@ -1,0 +1,14 @@
+{
+  // The sound example: one screen of text (source/sound_lab.h) and three players. Music plays the
+  // song; Steady plays an effect the game controls, which is never cut short.
+  "layout": "Single",
+  "screen": "Top",
+  "screenPlan": { "BG0": "Debug", "BG1": "Off", "BG2": "Off", "BG3": "Off" },
+  "nodes": [
+    { "name": "Lab", "type": "SoundLab", "props": { "music": "Music", "steady": "Steady" } },
+    { "name": "Music", "type": "AudioStreamPlayer", "parent": ".",
+      "props": { "stream": "music/dark", "autoplay": true, "fade": 30 } },
+    { "name": "Steady", "type": "AudioStreamPlayer", "parent": ".",
+      "props": { "stream": "fruit/miss", "pitch": 0.5 } }
+  ]
+}

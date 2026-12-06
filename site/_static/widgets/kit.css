@@ -223,3 +223,14 @@ body[data-theme="dark"] .dsw {
 /* layer-order, translucency, cave-windows, line-effects (chapter 7). */
 .dsw-le-stack { display: grid; }
 .dsw-le-stack > * { grid-area: 1 / 1; }
+
+/* sound-channels, chip-sounds, music-memory (chapter 9). */
+.dsw-sc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 3px; margin-top: 0.6rem; }
+.dsw-sc-slot { position: relative; display: flex; align-items: center; gap: 0.35rem; height: 1.8rem; padding: 0 0.4rem 0 0.7rem;
+  border: 1px solid var(--dsw-line); border-radius: 4px; background: var(--dsw-surface); font-size: 0.78rem; white-space: nowrap; overflow: hidden; }
+.dsw-sc-slot::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 0.35rem; background: var(--swatch); }
+.dsw-sc-slot.free { background: transparent; color: var(--dsw-muted); }
+.dsw-sc-slot.cut { border-color: var(--dsw-bad); color: var(--dsw-bad); font-weight: 600; }
+.dsw-sc-slot small { min-width: 1.1rem; color: var(--dsw-muted); font-variant-numeric: tabular-nums; }
+.dsw-sc-bar { position: absolute; left: 0.35rem; bottom: 0; height: 3px; background: var(--swatch); opacity: 0.6; }
+.dsw canvas.dsw-cs-plot { display: block; width: 100%; height: 120px; margin-top: 0.6rem; border: 1px solid var(--dsw-line); border-radius: 4px; }

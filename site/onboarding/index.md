@@ -25,7 +25,8 @@ real thing (or in an emulator). You don't need to know anything about graphics h
    one blend level per screen, windows, and a different setting on every line.
 8. [3D](3d.md): one 3D engine whose picture is one more layer, 2048 polygons a frame, a picture
    drawn a line at a time, and textures in the recipe's slots.
-9. Sound
+9. [Sound](sound.md): 16 hardware channels shared by music and effects, chip sounds made from a few
+   numbers, and why DS music is mostly not a recording.
 10. Time and memory
 11. Input and saves
 
@@ -44,6 +45,7 @@ sprites
 colour
 layers
 3d
+sound
 numbers
 glossary
 ```

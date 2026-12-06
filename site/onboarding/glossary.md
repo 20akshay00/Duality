@@ -107,6 +107,10 @@ DTCM
   Data tightly coupled memory: 16 KB of ARM9 memory that is always as fast as the cache. duality keeps
   the stack there. See {term}`TCM`.
 
+duty cycle
+  How much of each wave a square-wave channel spends high, 1 to 7 eighths. It changes the tone from
+  thin to round.
+
 edge marking
   The rendering engine's outline pass: a one-pixel line in one of 8 colours where a 3D shape meets
   something further away with another polygon ID.
@@ -150,6 +154,11 @@ geometry engine
 H-blank
   Horizontal blank: the pause after each line is drawn, before the next. Registers changed here take
   effect on the next line.
+
+IMA-ADPCM
+  A way to store sound in 4 bits a sample: each sample is the change from the one before, in steps
+  that grow while the sound changes fast. A quarter of 16-bit {term}`PCM`'s size; the sound channels
+  can play it.
 
 IPC FIFO
   The queue through which the ARM9 and the ARM7 send each other short messages. IPC: interprocess
@@ -224,12 +233,24 @@ rendering engine
   The second half of the DS's 3D hardware: it draws the stored polygons a line at a time, with their
   textures, depth and see-through levels, and hands each line to the main engine as BG0.
 
+sample
+  One number in a recording, how far the speaker is pushed at one moment. A sound is many of them in
+  a row.
+
+sample rate
+  How many samples a second a recording has, or a channel plays. The DS's output runs at 32,768;
+  duality keeps effects at up to 22,050.
+
 scanline
   One horizontal line of the screen. The hardware draws a screen one line at a time, 192 a frame.
 
 screen plan
   duality's term: what each of a screen's four background layers is used for (text, an image, a
   bitmap, 3D, nothing).
+
+sound channel
+  One of the DS's 16 hardware voices. Each plays one sound at a time, with its own rate, volume and
+  place between the speakers, and the hardware adds them together. Played by the {term}`ARM7` only.
 
 sprite
   A small picture the hardware draws at any position, over or between the background layers. Up to
@@ -238,6 +259,10 @@ sprite
 sprite window
   A window whose shape is the opaque pixels of every sprite marked as a window; those sprites aren't
   drawn themselves. One per screen, beside the two rectangular windows.
+
+streaming
+  Playing a recording from a file a little at a time, refilling a small buffer while a channel plays
+  from it, so the whole recording never has to be in RAM. duality streams music from the ROM's files.
 
 TCM
   Tightly coupled memory: small memories inside the ARM9 that are always fast, unlike main RAM. The
@@ -267,6 +292,11 @@ tile pool
 toon shading
   Lighting in flat bands instead of a smooth gradient: a surface's light level picks a colour from a
   32-entry table the whole 3D picture shares.
+
+tracker module
+  Music stored as short instrument samples plus the notes that play them (`.xm`, `.it`, `.s3m`,
+  `.mod` files), so its size doesn't grow with its length. Made with trackers such as OpenMPT,
+  MilkyTracker or Furnace.
 
 V-blank
   Vertical blank: the 71 lines after the last visible line of a frame, when the screen isn't being

@@ -1,0 +1,9 @@
+{
+    "wave": "noise",
+    "volume": 0.5,
+    "frequency": 900,
+    "slide": -50,
+    "sustain": 0.05,
+    "punch": 0.4,
+    "decay": 0.15
+}

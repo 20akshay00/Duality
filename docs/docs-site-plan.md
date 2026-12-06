@@ -32,13 +32,15 @@ One line per piece: when, commit, pending checks. What a piece built: its commit
 | O-6 colour and palettes | done 2026-12-04, 8faf295 |
 | O-7 layering, transparency and windows | done 2026-12-04, 0e1574c |
 | O-8 3D | done 2026-12-05, 6a63b82; approval waits on **the per-line limit measured on a DSi** (same pattern as O-5) |
-| O-9 .. O-11 chapters | not started |
+| O-9 sound | written 2026-12-06, not committed; owner to check the three widgets and `09-sound` on melonDS / a DS |
+| O-10 .. O-11 chapters | not started |
 | H-1 hosting | later (repo is private; local preview until then) |
 | X-1 the engine in the browser (WebAssembly) | later, optional |
 
 Walkthrough errors found in R-1, not fixed yet: art.html shows `setFrame(3)` (Sprite2D has a `frame`
 field) and its section 8 says image layers can't rotate or scale; sound.html section 7 says every effect
-may be cut short (only `audio::play`'s are; a node's aren't).
+may be cut short (only `audio::play`'s are; a node's aren't), and its widget cuts the effect nearest its
+end (Maxmod's mmAllocChannel takes the lowest-numbered released one, as O-9's `sound-channels.js` does).
 
 ## Catching up
 

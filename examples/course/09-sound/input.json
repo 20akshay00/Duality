@@ -1,0 +1,9 @@
+// The sound example's input actions (core/input/input.h).
+{
+  "catch": ["A"],
+  "chip": ["B"],
+  "noise": ["X"],
+  "burst": ["Y"],
+  "steady": ["R"],
+  "music": ["Select"]
+}
