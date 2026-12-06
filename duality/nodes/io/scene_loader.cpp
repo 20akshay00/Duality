@@ -480,7 +480,7 @@ LoadedScene loadScene(const SceneData &scene, BumpAllocator &memory, const Scene
 {
     // --- 1. Check everything and add up the memory --------------------------------
     size_t need = checked ? checked->memory : checkScene(scene).memory;
-    size_t available = memory.capacity() - memory.used();
+    size_t available = memory.available(); // less what the other screen's scene uses (shareBlock)
     DL_ASSERT(need <= available, "scene '%s': needs %lu bytes of %s memory, only %lu of %lu free",
               scene.name, (unsigned long)need, memory.name(), (unsigned long)available,
               (unsigned long)memory.capacity());

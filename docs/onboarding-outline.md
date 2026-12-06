@@ -295,8 +295,8 @@ Facts (collected 2026-12-06 from architecture.md and the code; a chapter session
   emulates neither the cache nor DMA's view of it, and DMA can't read DTCM (the stack) (CLAUDE.md
   *Rules*; the Keyboard's blank tiles, architecture.md *Phase 10*).
 - Found in O-10: the load check is `loadScene`'s pass 1 ("scene '%s': needs %lu bytes of %s memory,
-  only %lu of %lu free", `nodes/io/scene_loader.cpp`); it compares with `capacity() - used()`, not
-  `available()`, so it ignores the other screen's share (reported to the owner). `Pool<T, N>` no
+  only %lu of %lu free", `nodes/io/scene_loader.cpp`); it ignored the other screen's share of
+  the block until O-10 fixed it (`available()`). `Pool<T, N>` no
   longer exists, only `ScenePool<T>`. The monitor's memory rows: `resource_snapshot.cpp`'s table.
 
 ## O-11 Input and saves

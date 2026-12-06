@@ -5,6 +5,7 @@
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/2d/physics/static_body2d.h"
 #include "duality/nodes/io/scene_data.h"
+#include "duality/nodes/io/scene_loader.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/textures/texture.h"
@@ -316,4 +317,28 @@ TEST(scene_too_big_for_scene_memory_is_rejected_up_front)
     CHECK(contains(message, "scene 'big': needs"));
     CHECK(contains(message, "of scene memory"));
     CHECK(tree.sceneMemory().used() == 0); // nothing was built
+}
+
+// The two screens' trees share one block (scene_stage.h): the check counts what the other end
+// already uses, so a scene that fits the block but not what's left is still refused up front.
+TEST(scene_too_big_for_what_the_other_screen_left_is_rejected_up_front)
+{
+    SceneWriter w;
+    int root = w.addNode("Node2D", "root");
+    for (int i = 0; i < 8; i++)
+        w.addNode("Sprite2D", "s", root);
+    TestScene small("small", w);
+    const size_t need = checkScene(small.data).memory;
+
+    alignas(std::max_align_t) static uint8_t block[16 * 1024];
+    BumpAllocator top("scene (top)", block, sizeof block), bottom("scene (bottom)", block, sizeof block);
+    BumpAllocator::shareBlock(top, bottom);
+    bottom.alloc(sizeof block - need / 2, 1); // the other screen's scene leaves half of what it needs
+    CHECK(need < sizeof block && top.available() < need);
+
+    std::string message;
+    try { loadScene(small.data, top); }
+    catch (const test::Panic &p) { message = p.message; }
+    CHECK(contains(message, "scene 'small': needs"));
+    CHECK(top.used() == 0); // nothing was built
 }
