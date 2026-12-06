@@ -56,6 +56,19 @@
 # Adapted from the BlocksDS ARM9 template (CC0, Antonio Nino Diaz), reduced to
 # what duality uses: C++20, no asset conversion, NitroFS for the build's own files.
 
+# One spelling of the engine's path, whoever calls (`../..` from a terminal, /c/... from the editor): the
+# shared engine folders are named by a hash of flags that include it, so both kinds of build share them.
+override DUALITY := $(abspath $(DUALITY))
+
+# GCC on Windows is a native program: MSYS hands it /c/... paths as C:/..., and it writes its dependency
+# files (-MMD) that way. MSYS's make reads "C:" in them as a target of its own, so a changed header would
+# rebuild nothing. Each compile rewrites its .d file into the /c/ form (GNU sed: \l lowercases the drive).
+# (Found by uname, not $(OS): a login shell may not pass OS on. No '#' in the expression: make would read
+# the rest of the line as a comment.)
+ifneq ($(filter MINGW% MSYS%,$(shell uname -s 2>/dev/null)),)
+    FIX_DEPS = @sed -i -E 's,(^|[ ])([A-Za-z]):/,\1/\l\2/,g' $(@:.o=.d)
+endif
+
 # --- Toolchain ------------------------------------------------------------------
 
 # BlocksDS's own install, else the Wonderful toolchain's (what tools/build.cmd sets on Windows).
@@ -368,11 +381,13 @@ $(BUILDDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp
 	@echo "  CXX     $<"
 	@mkdir -p $(@D)
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 $(DS_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	@echo "  CXX     [duality] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # --- Scenes ---------------------------------------------------------------------------
 
@@ -380,22 +395,26 @@ $(HOSTDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp
 	@echo "  HOSTCXX $<"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 $(HOST_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	@echo "  HOSTCXX [duality] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # (More specific than the rule above: vendored C++ without the engine's flags.)
 $(HOST_ENGINE_DIR)/third_party/meshoptimizer/%.cpp.o: $(DUALITY)/third_party/meshoptimizer/%.cpp
 	@echo "  HOSTCXX [meshoptimizer] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(MESHOPT_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 $(HOST_ENGINE_DIR)/%.c.o: $(DUALITY)/%.c
 	@echo "  HOSTCC  [duality] $*.c"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CC) $(PTEXCONV_CFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # -static: the converter runs without the PC compiler's DLLs on PATH.
 $(DLSCENE): $(HOST_OBJS) $(GAME_SRCS_LIST)
@@ -459,6 +478,7 @@ $(DLDOC): $(DUALITY)/tools/dldoc/main.cpp $(DUALITY)/tools/dldoc/declaration_rea
 $(SCENES_OBJ): $(SCENES_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # Fonts: BDF files baked into one generated .cpp, rewritten only when it changes.
 $(FONTS_CPP): $(DLSCENE) FORCE
@@ -468,6 +488,7 @@ $(FONTS_CPP): $(DLSCENE) FORCE
 $(FONTS_OBJ): $(FONTS_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # Art: every image under ARTDIR baked into one generated .cpp, rewritten only when it
 # changes. dlscene finds the files itself (folders may be nested, names may have spaces).
@@ -478,6 +499,7 @@ $(ART_CPP): $(DLSCENE) FORCE
 $(ART_OBJ): $(ART_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # Sounds: every file under SOUNDDIR, prepared in build/sounds-ds/ and packed by mmutil
 # (DS format) into one generated .cpp, rewritten only when it changes.
@@ -489,6 +511,7 @@ $(SOUND_CPP): $(DLSCENE) FORCE
 $(SOUND_OBJ): $(SOUND_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # Maps: every Tiled map under MAPDIR (scenes, tile sets, layer data) in one generated .cpp.
 $(MAPS_CPP): $(DLSCENE) FORCE
@@ -498,6 +521,7 @@ $(MAPS_CPP): $(DLSCENE) FORCE
 $(MAPS_OBJ): $(MAPS_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # Materials: every MATERIALDIR/NAME.material.json as a StandardMaterial3D (docs/learning/3d.html, section 5h),
 # and the models' own materials that no file replaces (section 5j).
@@ -508,6 +532,7 @@ $(MATERIALS_CPP): $(DLSCENE) FORCE
 $(MATERIALS_OBJ): $(MATERIALS_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # Models: every glTF model under MODELDIR (meshes and their 3D textures) in one generated .cpp
 # (docs/learning/3d.html, section 5j); their scenes go into the scene run, their materials into materials.cpp.
@@ -518,6 +543,7 @@ $(MODELS_CPP): $(DLSCENE) FORCE
 $(MODELS_OBJ): $(MODELS_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # The game's name (platform::gameName), rewritten only when it changes.
 $(NAME_CPP): FORCE
@@ -535,6 +561,7 @@ $(INPUT_CPP): $(DLSCENE) FORCE
 $(INPUT_OBJ): $(INPUT_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 .PHONY: FORCE
 FORCE:
@@ -629,37 +656,44 @@ $(PCDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp
 	@echo "  PCCXX   $<"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 $(PC_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	@echo "  PCCXX   [duality] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # (More specific than the rule above, so make picks it for ImGui's files.)
 $(PC_ENGINE_DIR)/third_party/imgui/%.cpp.o: $(IMGUI_DIR)/%.cpp
 	@echo "  PCCXX   [imgui] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(IMGUI_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 $(PC_ENGINE_DIR)/third_party/meshoptimizer/%.cpp.o: $(DUALITY)/third_party/meshoptimizer/%.cpp
 	@echo "  PCCXX   [meshoptimizer] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(MESHOPT_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 $(PC_ENGINE_DIR)/third_party/cgltf/%.c.o: $(DUALITY)/third_party/cgltf/%.c
 	@echo "  PCCC    [cgltf] $*.c"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CC) $(CGLTF_CFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 $(PC_ENGINE_DIR)/third_party/ptexconv/%.c.o: $(DUALITY)/third_party/ptexconv/%.c
 	@echo "  PCCC    [ptexconv] $*.c"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CC) $(PTEXCONV_CFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 $(PC_ENGINE_DIR)/%.c.o: $(DUALITY)/%.c
 	@echo "  PCCC    [duality] $*.c"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CC) $(MAXMOD_CFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # START_SCENE as a symbol, like the DS's generated scenes.cpp; rewritten only when it changes.
 $(PC_START_CPP): FORCE
@@ -670,6 +704,7 @@ $(PC_START_CPP): FORCE
 
 $(PC_START_CPP).o: $(PC_START_CPP)
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # The game's name, as for the DS.
 $(PC_NAME_CPP): FORCE
@@ -679,6 +714,7 @@ $(PC_NAME_CPP): FORCE
 
 $(PC_NAME_CPP).o: $(PC_NAME_CPP)
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # The fonts, as for the DS (the PC host reads scene files itself, but fonts are compiled in).
 $(PC_FONTS_CPP): $(DLSCENE) FORCE
@@ -689,6 +725,7 @@ $(PC_FONTS_CPP): $(DLSCENE) FORCE
 $(PC_FONTS_CPP).o: $(PC_FONTS_CPP)
 	@echo "  PCCXX   $<"
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # The art, as for the DS (compiled in; art changes need a rebuild, unlike scenes).
 $(PC_ART_CPP): $(DLSCENE) FORCE
@@ -699,6 +736,7 @@ $(PC_ART_CPP): $(DLSCENE) FORCE
 $(PC_ART_CPP).o: $(PC_ART_CPP)
 	@echo "  PCCXX   $<"
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # The sounds, packed in the PC format (mmutil without -d: what headless Maxmod reads).
 $(PC_SOUND_CPP): $(DLSCENE) FORCE
@@ -710,6 +748,7 @@ $(PC_SOUND_CPP): $(DLSCENE) FORCE
 $(PC_SOUND_CPP).o: $(PC_SOUND_CPP)
 	@echo "  PCCXX   $<"
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # The maps, as for the DS: compiled in (the PC host doesn't reload them yet).
 $(PC_MAPS_CPP): $(DLSCENE) FORCE
@@ -720,6 +759,7 @@ $(PC_MAPS_CPP): $(DLSCENE) FORCE
 $(PC_MAPS_CPP).o: $(PC_MAPS_CPP)
 	@echo "  PCCXX   $<"
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # The materials, as for the DS: compiled in (a change needs a rebuild).
 $(PC_MATERIALS_CPP): $(DLSCENE) FORCE
@@ -730,6 +770,7 @@ $(PC_MATERIALS_CPP): $(DLSCENE) FORCE
 $(PC_MATERIALS_CPP).o: $(PC_MATERIALS_CPP)
 	@echo "  PCCXX   $<"
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # The models, as for the DS: compiled in (a change needs a rebuild; the PC host makes their
 # scenes itself, like the maps').
@@ -741,6 +782,7 @@ $(PC_MODELS_CPP): $(DLSCENE) FORCE
 $(PC_MODELS_CPP).o: $(PC_MODELS_CPP)
 	@echo "  PCCXX   $<"
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # The input actions, as for the DS.
 $(PC_INPUT_CPP): $(DLSCENE) FORCE
@@ -750,6 +792,7 @@ $(PC_INPUT_CPP): $(DLSCENE) FORCE
 $(PC_INPUT_CPP).o: $(PC_INPUT_CPP)
 	@echo "  PCCXX   $<"
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 
 # make rebuilds when files change, not when flags do. The flags are written to a file
 # (rewritten only when they differ) that the game's objects depend on, so switching
