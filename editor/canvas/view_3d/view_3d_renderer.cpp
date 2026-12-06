@@ -160,15 +160,21 @@ float View3DRenderer::bufferDepth(float distance) const
 // One pixel of a line: blended over the picture where nothing drawn there is nearer. The depth
 // buffer holds z / w in 14 bits' steps (0x200 here): a line counts as in front of a surface only
 // when it is nearer by more than a few of those steps (coplanar lines, like the grid on a floor at
-// y = 0, are hidden). `alpha` 0..256. Integer maths: this runs for every pixel of every line.
-void View3DRenderer::plotLine(int x, int y, int64_t depth, int64_t tolerance, uint32_t rgb, int alpha, int rowFirst,
-                              int rowEnd)
+// y = 0, are hidden; a negative tolerance shows them). A hidden pixel is drawn at the line's
+// `behindAlpha`. `alpha` 0..256. Integer maths: this runs for every pixel of every line.
+void View3DRenderer::plotLine(int x, int y, int64_t depth, int64_t tolerance, const ViewLine &line, int alpha,
+                              int rowFirst, int rowEnd)
 {
     if (x < 0 || y < rowFirst || x >= width_ || y >= rowEnd || alpha <= 0)
         return;
     const ThreeDPixel &p = rendering_.pixel(x, y);
     if (p.alpha != 0 && depth >= int64_t(p.depth) - tolerance)
-        return;
+    {
+        alpha = int(float(alpha) * line.behindAlpha);
+        if (alpha <= 0)
+            return;
+    }
+    const uint32_t rgb = line.rgb;
     uint32_t &dst = pixels_[size_t(y) * size_t(width_) + size_t(x)];
     const uint32_t ws = uint32_t(alpha) * 255, wd = (dst >> 24) * uint32_t(256 - alpha); // weights, x 256
     const uint32_t w = ws + wd;
@@ -215,7 +221,7 @@ void View3DRenderer::drawLine(const ViewLine &l, int rowFirst, int rowEnd)
         const float buffer = wDepth ? 4096.0f / (1.0f / l.depth0 + (1.0f / l.depth1 - 1.0f / l.depth0) * t)
                                     : b0 + (b1 - b0) * t;
         const int64_t depth = int64_t(buffer);
-        const int64_t tolerance = wDepth ? int64_t(buffer / 500) : 4 * 0x200;
+        const int64_t tolerance = (wDepth ? int64_t(buffer / 500) : 4 * 0x200) * (l.onSurfaces ? -1 : 1);
         const int alpha = int((l.alpha0 + (l.alpha1 - l.alpha0) * t) * 256.0f);
         const float across = (steep ? x : y) - 0.5f, along = (steep ? y : x) - 0.5f;
         const float base = std::floor(across), frac = across - base;
@@ -223,13 +229,13 @@ void View3DRenderer::drawLine(const ViewLine &l, int rowFirst, int rowEnd)
         const int near = int(float(alpha) * (1 - frac)), far = alpha - near;
         if (steep)
         {
-            plotLine(b, a, depth, tolerance, l.rgb, near, rowFirst, rowEnd);
-            plotLine(b + 1, a, depth, tolerance, l.rgb, far, rowFirst, rowEnd);
+            plotLine(b, a, depth, tolerance, l, near, rowFirst, rowEnd);
+            plotLine(b + 1, a, depth, tolerance, l, far, rowFirst, rowEnd);
         }
         else
         {
-            plotLine(a, b, depth, tolerance, l.rgb, near, rowFirst, rowEnd);
-            plotLine(a, b + 1, depth, tolerance, l.rgb, far, rowFirst, rowEnd);
+            plotLine(a, b, depth, tolerance, l, near, rowFirst, rowEnd);
+            plotLine(a, b + 1, depth, tolerance, l, far, rowFirst, rowEnd);
         }
     }
 }

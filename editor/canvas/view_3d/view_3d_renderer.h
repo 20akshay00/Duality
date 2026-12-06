@@ -30,12 +30,16 @@ class Node;
 
 // A line of the editor's own (the grid, the axes) drawn into the picture behind what is nearer:
 // its ends in view pixels, their distances in front of the eye (metres), a colour (0xRRGGBB) and
-// an opacity at each end (0..1).
+// an opacity at each end (0..1). Where something nearer hides it, it is drawn at `behindAlpha` of
+// that (0: not at all); `onSurfaces` counts a line lying on a surface as in front of it (a
+// collision mesh's edges on the floor it was made from), where the grid's is hidden.
 struct ViewLine
 {
     float x0 = 0, y0 = 0, depth0 = 0, x1 = 0, y1 = 0, depth1 = 0;
     uint32_t rgb = 0;
     float alpha0 = 1, alpha1 = 1;
+    float behindAlpha = 0;
+    bool onSurfaces = false;
     bool operator==(const ViewLine &) const = default;
 };
 
@@ -71,7 +75,8 @@ public:
 private:
     // Rows [rowFirst, rowEnd) only: each thread draws every line into its own band.
     void drawLine(const ViewLine &line, int rowFirst, int rowEnd);
-    void plotLine(int x, int y, int64_t depth, int64_t tolerance, uint32_t rgb, int alpha, int rowFirst, int rowEnd);
+    void plotLine(int x, int y, int64_t depth, int64_t tolerance, const ViewLine &line, int alpha, int rowFirst,
+                  int rowEnd);
     float bufferDepth(float distance) const;
 
     renderer_3d::ViewPoint view_;

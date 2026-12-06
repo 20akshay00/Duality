@@ -1,0 +1,28 @@
+{
+  // 3D collision (3D-19): a character walking over an imported level. models/level.glb (made by
+  // models/level_blender.py) has one mesh named "Ground-col", so it is drawn and is also a collision
+  // mesh: its scene "level" holds the MeshInstance3D Ground with a StaticBody3D under it. The player
+  // is a CharacterBody3D (a capsule) with the walker model and the camera as children. Left / Right
+  // turn, Up / Down walk, A jumps; Start: the raw commands scene.
+  "nodes": [
+    { "name": "Walk", "type": "Node3D" },
+    { "name": "Environment", "type": "ScreenEnvironment", "parent": ".",
+      "props": { "ambientLightColor": "#404858", "clearColor": "#a0b0c8", "fogEnabled": true,
+                 "fogLightColor": "#a0b0c8", "fogDepthBegin": 10, "fogDepthEnd": 30 } },
+    { "name": "Sun", "type": "DirectionalLight3D", "parent": ".",
+      "props": { "rotation": [-50, 30, 0], "lightColor": "#fff0d0" } },
+    { "name": "Level", "instance": "level", "parent": "." },
+    { "name": "Player", "type": "WalkingPlayer", "parent": ".",
+      "props": { "position": [0, 1, 2], "radius": 0.35, "height": 1.8, "player": "Walker/AnimationPlayer" } },
+    { "name": "Walker", "instance": "walker", "parent": "Player",
+      "props": { "position": [0, -0.9, 0], "rotation": [0, 180, 0] } },
+    { "name": "Camera", "type": "Camera3D", "parent": "Player",
+      "props": { "position": [0, 1.4, 4], "rotation": [-15, 0, 0], "zNear": 0.25, "zFar": 40, "current": true } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "duality: walking (3D collision)", "position": [6, 262], "color": "#ffe070" } },
+    { "name": "Help", "type": "Label", "parent": ".",
+      "props": { "text": "Left/Right: turn  Up/Down: walk  A: jump", "position": [6, 290] } },
+    { "name": "SceneHelp", "type": "Label", "parent": ".",
+      "props": { "text": "Start: the raw commands scene", "position": [6, 306] } }
+  ]
+}

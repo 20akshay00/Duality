@@ -4,7 +4,8 @@
 //
 //   in the picture      a grid on the ground (1 m, or 10 m from far away), fading with distance, and
 //                       the axes through the origin (x red, y green, z blue): drawn by the renderer
-//                       behind what is nearer (its depth buffer), so the scene hides them properly
+//                       behind what is nearer (its depth buffer), so the scene hides them properly;
+//                       every collision shape's lines (collision_shape_lines.h)
 //   over it             the selection's meshes outlined; a marker for each 3D node without a mesh
 //                       (cameras, lights, pivots) that a click selects; the selected camera's view
 //                       (its frustum to 3 m) and the selected light's direction; an axis compass in

@@ -4,13 +4,13 @@
   // with the skinned body and an AnimationPlayer; each instance here plays one of its actions.
   // Walker carries a lantern in its right hand: a BoneAttachment3D added inside the instance, under
   // its Skeleton3D (3D-14 part 2). A crossfades Walker between Walk and Idle (AnimationSwitcher).
-  // The D-pad turns the camera; Start: the raw commands scene.
+  // The D-pad turns the camera; Start: the walking scene.
   "nodes": [
     { "name": "Walkers", "type": "Node3D" },
     { "name": "Environment", "type": "ScreenEnvironment", "parent": ".",
       "props": { "ambientLightColor": "#303848", "clearColor": "#a0b0c8" } },
     { "name": "Pivot", "type": "Turntable", "parent": ".",
-      "props": { "position": [0, 0.9, 0], "rotation": [-10, 0, 0], "nextScene": "raw" } },
+      "props": { "position": [0, 0.9, 0], "rotation": [-10, 0, 0], "nextScene": "walk" } },
     { "name": "Camera", "type": "Camera3D", "parent": "Pivot",
       "props": { "position": [0, 0, 4], "zNear": 0.25, "zFar": 40, "current": true } },
     { "name": "Sun", "type": "DirectionalLight3D", "parent": ".",
@@ -31,7 +31,7 @@
     { "name": "Help", "type": "Label", "parent": ".",
       "props": { "text": "D-pad: turn the camera", "position": [6, 290] } },
     { "name": "SceneHelp", "type": "Label", "parent": ".",
-      "props": { "text": "Start: the raw commands scene", "position": [6, 306] } },
+      "props": { "text": "Start: the walking scene", "position": [6, 306] } },
     { "name": "SwitchHelp", "type": "Label", "parent": ".",
       "props": { "text": "A: stand (walking)", "position": [6, 322] } }
   ]

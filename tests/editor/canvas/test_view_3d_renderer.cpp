@@ -159,6 +159,44 @@ TEST(view_3d_renderer_draws_lines_behind_what_is_nearer)
     CHECK(((view.pixels()[y * 400 + x] >> 8) & 0xFF) > 0x80 || ((view.pixels()[(y + 1) * 400 + x] >> 8) & 0xFF) > 0x80);
 }
 
+TEST(view_3d_renderer_draws_lines_on_surfaces_and_faint_behind_them)
+{
+    // A line on the left box's front face (z = 0.5) is hidden like the grid on a floor, unless it is
+    // `onSurfaces`; a line behind the box shows at its `behindAlpha`.
+    Boxes boxes;
+    View3DRenderer view;
+    auto across = [&](float z) {
+        ViewLine l;
+        boxes.camera.projectLine({-2, 0, z}, {0, 0, z}, 400, 300, l.x0, l.y0, l.x1, l.y1, &l.depth0, &l.depth1);
+        l.rgb = 0x00FF00;
+        return l;
+    };
+    int x, y;
+    boxes.at({-1, 0, 0.5f}, 400, 300, x, y);
+    auto green = [&] { // how much greener than red the rows around the line are (it may straddle two)
+        int most = -255;
+        for (int row = y - 1; row <= y + 1; row++)
+        {
+            const uint32_t p = view.pixels()[row * 400 + x];
+            most = std::max(most, int((p >> 8) & 0xFF) - int((p >> 16) & 0xFF));
+        }
+        return most;
+    };
+    boxes.render(view, 400, 300);
+    const int none = green();
+    boxes.render(view, 400, 300, {}, {across(0.5f)});
+    CHECK(green() == none);
+    ViewLine on = across(0.5f);
+    on.onSurfaces = true;
+    boxes.render(view, 400, 300, {}, {on});
+    const int onSurface = green();
+    CHECK(onSurface > none + 0x60);
+    ViewLine behind = across(-1);
+    behind.behindAlpha = 0.25f;
+    boxes.render(view, 400, 300, {}, {behind});
+    CHECK(green() > none + 0x08 && green() < onSurface / 2);
+}
+
 TEST(view_3d_renderer_draws_the_same_picture_on_any_number_of_threads)
 {
     // Bands of rows on several threads: every pixel exactly as one thread draws it, with the passes

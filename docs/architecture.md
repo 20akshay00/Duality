@@ -2812,6 +2812,14 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   16 m, drops slivers and picks the smallest cell (0.5 to 8 m) averaging 8 triangles. A glTF node `X-col` becomes
   MeshInstance3D `X` with a StaticBody3D child; `X-colonly` a StaticBody3D `X` whose mesh isn't drawn. Convex
   hulls (`-convcol`) are not built.
+- **Built (3D-19 part 2, 2026-12-06): shapes in the editor, the walking demo.** The 3D view draws every
+  CollisionObject3D's shape as lines (`editor/canvas/view_3d/collision_shape_lines.*`, the 2D shape green; the
+  selected one bright): depth-tested like the grid, but a hidden part shows at a quarter (`ViewLine::behindAlpha`)
+  and a line lying on a surface counts as in front (`ViewLine::onSurfaces`), so a `-col` mesh's edges show on
+  the floor drawn from it. The scene run registers the models' collision mesh names as it does their meshes'
+  (it read only the JSON, so a scene naming "level/Ground" failed). examples/cube's "walk" scene: a
+  CharacterBody3D (`WalkingPlayer`) with the walker model and a following camera, on `models/level.glb`
+  (made by `models/level_blender.py`: ramp, platform, a too-steep slope, walls, pillars).
 
 ## Rules that keep a 3DS port possible
 
