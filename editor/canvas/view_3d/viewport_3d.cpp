@@ -10,6 +10,7 @@
 #include "editor/canvas/preview/canvas_textures.h"
 #include "editor/canvas/preview/preview_platform.h"
 #include "editor/canvas/preview/preview_scene.h"
+#include "editor/canvas/view_3d/collision_shape_lines.h"
 #include "editor/canvas/view_3d/view_grid.h"
 
 #include "imgui.h"
@@ -606,9 +607,11 @@ View3DResult Viewport3D::drawFreeView(OrbitCamera &camera, PreviewScene &preview
         const auto start = std::chrono::steady_clock::now();
         try
         {
+            std::vector<ViewLine> lines = viewGridLines(camera, float(w), float(h));
+            const std::vector<ViewLine> shapes = collisionShapeLines(*root, selected, camera, float(w), float(h));
+            lines.insert(lines.end(), shapes.begin(), shapes.end());
             changed = renderer_.render(*root, camera.viewPoint(w, h), w, h, emu.textureMemory().data(),
-                                       emu.texturePalettes().data(), outlined, OUTLINE_ARGB,
-                                       viewGridLines(camera, float(w), float(h)));
+                                       emu.texturePalettes().data(), outlined, OUTLINE_ARGB, lines);
         }
         catch (const EnginePanic &)
         {

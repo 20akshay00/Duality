@@ -9,6 +9,7 @@
 #include "duality/asset_pipeline/scenes/scene_converter.h"
 #include "duality/asset_pipeline/sound/sound_converter.h"
 #include "duality/core/hash.h"
+#include "duality/core/math/geometry/collision_mesh.h"
 #include "duality/render/3d/mesh.h"
 
 #include <algorithm>
@@ -97,6 +98,16 @@ GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp)
             const Mesh &mesh = modelMeshData.emplace_back(
                 Mesh{name.c_str(), core::hashName(name.c_str()), nullptr, 0, 0, 0, 0, AABB{}});
             modelMeshes.push_back(std::make_unique<MeshEntry>(mesh));
+        }
+    std::vector<std::unique_ptr<CollisionMeshEntry>> collisionMeshes; // also names only ("level/Ground")
+    std::list<CollisionMesh> collisionMeshData;
+    for (const ConvertedModel &m : models)
+        for (const std::string &name : m.collisionMeshNames)
+        {
+            CollisionMesh &mesh = collisionMeshData.emplace_back();
+            mesh.name = name.c_str();
+            mesh.id = core::hashName(name.c_str());
+            collisionMeshes.push_back(std::make_unique<CollisionMeshEntry>(mesh));
         }
 
     // The game's imported textures and sounds, by name: scenes may name them.

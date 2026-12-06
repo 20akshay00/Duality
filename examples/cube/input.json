@@ -10,5 +10,6 @@
   "pause_spin": ["Y"],
   "next_scene": ["Start"],
   "frame_times": ["Select"],
-  "switch_animation": ["A"]
+  "switch_animation": ["A"],
+  "jump": ["A"]
 }

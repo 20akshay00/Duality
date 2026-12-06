@@ -9,6 +9,7 @@
 #include "duality/asset_pipeline/models/runtime_models.h"
 #include "duality/core/color.h"
 #include "duality/core/hash.h"
+#include "duality/core/math/geometry/collision_mesh.h"
 #include "duality/render/3d/mesh.h"
 #include "duality/render/3d/standard_material_3d.h"
 #include "tests/check.h"
@@ -92,7 +93,9 @@ TEST(runtime_models_make_the_cube_examples_model)
         RuntimeModels models;
         models.load("examples/cube/models", ModelParts::All, errors, warnings);
         CHECK(errors.empty());
-        CHECK(models.scenes().size() == 2); // props and walker (3D-14)
+        CHECK(models.scenes().size() == 3); // props, walker (3D-14) and level (3D-19)
+        const CollisionMesh *ground = CollisionMesh::find("level/Ground"); // made, not only named
+        CHECK(ground && ground->triangleCount > 100 && ground->cellStarts);
         CHECK(std::any_of(models.scenes().begin(), models.scenes().end(), [](const auto &s) { return s.first == "props"; }));
         const Mesh *suzanne = Mesh::find("props/Suzanne"), *hut = Mesh::find("props/Hut");
         CHECK(suzanne && suzanne->surfaceCount == 1 && suzanne->surfaces[0].wordCount > 0);

@@ -85,6 +85,22 @@ TEST(scene_run_rejects_a_file_name_that_is_no_identifier)
     CHECK(run.errors.size() == 1 && hasError(run, "my level.scene.json: error: scene files are named NAME.scene.json"));
 }
 
+TEST(scene_run_knows_the_models_collision_meshes)
+{
+    // examples/cube/models/level.glb has a "Ground-col" node: its model scene names the collision mesh
+    // "level/Ground", which the run must know though it reads only the models' JSON.
+    SceneRunInputs in;
+    in.sceneFiles = sceneFiles("duality_scene_run_collision", {"walk.scene.json"});
+    in.artRoot = "examples/cube/art";
+    in.materialRoot = "examples/cube/materials";
+    in.modelRoot = "examples/cube/models";
+    in.start = "walk"; // the models' scenes are scenes too
+    std::string fontsCpp;
+    const GeneratedCpp run = makeScenesCpp(in, fontsCpp);
+    CHECK(!hasError(run, "collision mesh"));
+    CHECK(run.ok());
+}
+
 TEST(input_run_without_a_file_binds_nothing)
 {
     const GeneratedCpp run = makeInputCpp("");

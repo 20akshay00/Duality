@@ -4,6 +4,32 @@ Moved out of 3d-plan.md on 2026-12-05 so a session does not read them by default
 (3D-14 first, then 3D-0 onward); grep for the piece or the name you build on. New decisions go in
 3d-plan.md under their piece; move them here when the piece is done.
 
+Made in 3D-19 (2026-12-06, owner chose each recommendation):
+- **Moving shapes are spheres and capsules**; fixed shapes are any: sphere, box (turned with the node),
+  capsule, convex hull, mesh triangles, world boundary (a plane). **Note:** Godot lets any shape move;
+  moving boxes (and convex hulls) are left for later. They need vertex-face and edge-edge contacts
+  between two polytopes, which the D2 primitive does not cover yet. A body whose shape can't move
+  refuses `moveAndCollide` with a clear error.
+- **One primitive, as in 2D**: every shape is a convex core grown by a radius (sphere = point + r,
+  capsule = segment + r, box = 8 corners, triangle = 3 corners). Moving A against B is A's core (a point
+  or a segment) against B's core grown by r_A + r_B, tested feature by feature: faces (offset planes,
+  linear), edges (cylinders, quadratic), corners (spheres, quadratic); a segment adds axis-against-edge
+  (linear) and corner-against-side (quadratic). Integer, deterministic, limits asserted. Not GJK.
+- **Mesh collision from a model**: Godot's import hints, a glTF node named `...-col` (drawn and
+  collides) or `...-colonly` (collides only). The converter builds an X/Z grid of cells listing
+  triangles, PC-side, stored in the ROM; a query tests only the cells under its path.
+- **Structure like 2D**: the shape is a property of the collision object (no CollisionShape3D child);
+  a separate `PhysicsServer3D` (`SceneTree::physics3d()`) with the overlap pass for `Area3D`,
+  `raycast`, `castShape`; nodes in `nodes/3d/physics/`, casts in `core/math/geometry/`; metres in fx12.
+- **Two sessions.** 1: casts + tests, shapes but meshes, CollisionObject3D, Area3D, StaticBody3D,
+  RayCast3D, PhysicsServer3D. 2: CharacterBody3D (moveAndSlide, floor), mesh shapes (converter + grid),
+  editor drawing of shapes, the walking demo.
+- **Mesh shapes, agreed in session 2**: a `CollisionShape3D::Mesh` value plus a `collisionMesh` property
+  (a resource generated into the game's models.cpp, named like `mesh`: "level/Ground"). An imported
+  `-col` node gives a MeshInstance3D with a StaticBody3D child of shape Mesh; `-colonly` gives only
+  the StaticBody3D. The converter picks the grid's cell size (a power of two, 0.5 to 8 m, aiming at
+  about 8 triangles a cell) and reports it.
+
 Made in 3D-15 (2026-12-05, owner; checked in melonDS, on the PC and the DSi):
 - **Dual-screen 3D without swapping the engines' screens** (instead of Nitro Engine's swap, R5-R7 as written;
   recipe `"3DDual"`, R9): each 2D engine keeps its screen and its own 2D at 60 fps; the 3D engine renders top
