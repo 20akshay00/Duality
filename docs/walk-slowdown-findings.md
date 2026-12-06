@@ -77,3 +77,11 @@ steep slope, walls and pillars at most 1.2 ms and 4 slides. Every loop in the ca
   counters in `castSegmentCore`; the face shortcut, deferred normals and hoisted axis (suggestion 1).
 - `tests/nodes/3d/test_walk_level_scratch.cpp`: the PC walk.
 - Scratch capture script: `C:\Users\saksh\AppData\Local\Temp\claude\s\897308819803\scratchpad\melon_capture.ps1`.
+
+## Outcome (2026-12-06, later)
+
+Committed: suggestions 1 and 2 (the rejections, the face shortcut, the deferred normals; `DL_ARM_FILE` for
+`rounded_core.cpp` and `collision_mesh.cpp`), with tests. Standing, moveAndSlide 3.4 ms a frame in melonDS
+(60 fps), from 15.3. A cast written for triangles only (`castCapsuleTriangle`, on the local branch
+`scratch/lean-cast` with the measuring code) cut the casts 4-5 times again, standing and walking; not yet
+committed. Its own cost per triangle (about 68 µs standing, no distance test run) is still unexplained.

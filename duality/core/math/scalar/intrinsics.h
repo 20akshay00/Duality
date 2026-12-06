@@ -27,6 +27,16 @@
 #define DL_HOT
 #endif
 
+// DL_ARM_FILE at the top of a .cpp file, before its other includes: on the DS, everything after it in
+// that file is 32-bit ARM code, not Thumb. Thumb has no 64-bit multiply instruction, so code heavy in
+// 64-bit products (the 3D collision casts) runs about 1.5 times slower as Thumb (measured in melonDS).
+// Unlike DL_HOT the code stays in main RAM: for whole files too large for ITCM. Elsewhere nothing.
+#if defined(__NDS__)
+#define DL_ARM_FILE _Pragma("GCC target(\"arm\")")
+#else
+#define DL_ARM_FILE
+#endif
+
 namespace hw {
 
 // floor(sqrt(n)) by the bitwise method.

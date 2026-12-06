@@ -51,6 +51,10 @@ Known issues, to fix before the release:
   level's mesh, on the slope (walking onto the incline froze it). Next: a PC test walking a capsule up that
   slope (moveAndSlide's loop ending, fixed-point steps that never shrink); log what process() does just before the freeze (the phase of moveAndSlide, triangles
   tested), melonDS first.
+  **Slowness (2026-12-06, docs/walk-slowdown-findings.md):** mesh casts now skip triangles by box and plane,
+  stop at a face the capsule lands on, and compile as ARM; standing, moveAndSlide went from 15.3 to 3.4
+  ms in melonDS (60 fps). Not yet seen on the DSi; whether the freeze remains is not known. Next: a cast
+  written for triangles (branch `scratch/lean-cast`: casts 4-5x cheaper again), then a DSi run.
 - **Multipass seam line (3D-16 part 2).** In examples/multipass3d, melonDS, the PC and the DSi show a dark line at x = 128
   for a moment as the spheres turn edge-on. PC captures (2026-12-06): column 128 darker than both neighbours on
   the shaded faces, the right half's colours well below the left's at the seam (row 57: 29,17,7 | 16,9,3).

@@ -2952,7 +2952,7 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
 | Network | Local wireless, DS to DS, up to 16 players (DSWiFi) | No | Later, its own phase (a big design: lockstep or host-authoritative) |
 | Network | Internet Wi-Fi (DSi: WPA2), TLS (Mbed TLS, libcurl) | No | Not planned (leaderboards at most) |
 | Camera | DSi cameras (`cameraInit`, 640x480, YUV) | No | Later, DSi only (TODO below) |
-| Speed | ITCM / DTCM placement, ARM instead of Thumb for hot code (`ITCM_FUNC`, `ARM_CODE`), `cpuStartTiming` | Built 2026-11-29: `DL_HOT` (core/math/scalar/intrinsics.h) puts the line tables' loops, the built-in line effects and the music decoder in ITCM as ARM code | Label drawing's loops, if profiling asks |
+| Speed | ITCM / DTCM placement, ARM instead of Thumb for hot code (`ITCM_FUNC`, `ARM_CODE`), `cpuStartTiming` | Built 2026-11-29: `DL_HOT` (core/math/scalar/intrinsics.h) puts the line tables' loops, the built-in line effects and the music decoder in ITCM as ARM code; `DL_ARM_FILE` (2026-12-06) compiles a whole file as ARM in main RAM (the 3D collision casts, 1.5x faster than Thumb) | Label drawing's loops, if profiling asks |
 | Debug | `fprintf(stderr)` to melonDS / no$gba (`consoleDebugInit`) | 11: `debug::log` | Built |
 
 ### TODO: not yet designed

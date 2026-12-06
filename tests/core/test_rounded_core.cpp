@@ -96,6 +96,33 @@ TEST(sphere_meets_a_triangle_from_either_side)
     CHECK(!castPointCore({-0.5, 0.25, 0}, {1, 0, 0}, tri, 0.25, hit));
 }
 
+TEST(capsule_lands_on_a_triangle_face_or_meets_its_edge_first)
+{
+    // Radius 0.25. Upright (half axis 0.5) from 2 m over: the lower end stops 0.25 over the face after
+    // 1.25 m of the 2.
+    const Vector3 corners[3] = {{-1, 0, -1}, {1, 0, -1}, {0, 0, 1}};
+    Vector3 normals[2];
+    coreNormals(corners, TRIANGLE_TOPOLOGY, {}, normals);
+    const ConvexCore tri{corners, normals, 3, &TRIANGLE_TOPOLOGY};
+    CastHit3D hit;
+    CHECK(castSegmentCore({0, 2, 0}, {0, 0.5, 0}, {0, -2, 0}, tri, 0.25, hit));
+    CHECK(near(hit.t, 0.625, T) && near(hit.normal, Vector3::UP, N));
+    // Tilted (half axis (0.3, 0.4, 0)): the lower end (-0.3, 1.6, 0) is over the face; 1.35 m of 2.
+    CHECK(castSegmentCore({0, 2, 0}, {0.3, 0.4, 0}, {0, -2, 0}, tri, 0.25, hit));
+    CHECK(near(hit.t, 0.675, T) && near(hit.normal, Vector3::UP, N));
+
+    // A triangle with an edge along x at z = 0. The capsule (half axis (0, 0.4, 0.3), centre z = -0.1)
+    // hangs its lower end at z = -0.4, off the triangle, so reaching the face's height doesn't count;
+    // its side meets the edge first. The axis crosses z = 0 at y = 2.1333 and the lines' common normal
+    // is (0, 0.6, -0.8): 1.28 apart, closing at 0.6 per metre down, so 0.25 after 1.71667 m of 3.
+    const Vector3 right[3] = {{0, 0, 0}, {2, 0, 0}, {0, 0, 2}};
+    Vector3 rightNormals[2];
+    coreNormals(right, TRIANGLE_TOPOLOGY, {}, rightNormals);
+    const ConvexCore edge{right, rightNormals, 3, &TRIANGLE_TOPOLOGY};
+    CHECK(castSegmentCore({1, 2, -0.1}, {0, 0.4, 0.3}, {0, -3, 0}, edge, 0.25, hit));
+    CHECK(near(hit.t, 0.57222, T) && near(hit.normal, Vector3{0, 0.6, -0.8}, N));
+}
+
 TEST(capsule_lying_flat_lands_on_a_smaller_box)
 {
     // A capsule 4 m long along x (ends overhanging the 1 m box) falls flat on its top face: the axis

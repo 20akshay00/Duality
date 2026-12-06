@@ -1,3 +1,6 @@
+#include "duality/core/math/scalar/intrinsics.h"
+DL_ARM_FILE // the per-triangle loop: transforms, normals, rejections
+
 #include "duality/core/math/geometry/collision_mesh.h"
 
 #include "duality/core/assert.h"
@@ -65,6 +68,8 @@ namespace {
 
 Vector3 absolute(Vector3 v) { return {abs(v.x), abs(v.y), abs(v.z)}; }
 
+constexpr int64_t PLANE_MARGIN = 4; // fx12 raw: castMesh's plane rejection keeps triangles this much farther
+
 // Calls visit(triangle index) for every triangle listed in the cells under the world box from `lo` to
 // `hi` (taken into the mesh's space); stops early when visit returns true. True if it stopped.
 template <class Visit>
@@ -86,8 +91,20 @@ bool forTrianglesNear(const CollisionMesh &m, const Transform3D &place, Vector3 
         {
             const int i = r * m.columns + col;
             for (uint32_t k = m.cellStarts[i]; k < m.cellStarts[i + 1]; k++)
-                if (visit(m.cellTriangles[k]))
+            {
+                // A cell lists every triangle reaching into it, and a long wall or a big floor tile reaches
+                // into many: skip those whose own box misses the query's before the exact test, which costs
+                // tenths of a millisecond a triangle on the DS.
+                const int t = m.cellTriangles[k];
+                const Vector3 &a = m.vertices[m.triangles[t][0]], &b = m.vertices[m.triangles[t][1]],
+                              &v = m.vertices[m.triangles[t][2]];
+                if (std::max({a.x, b.x, v.x}) < boxLo.x || std::min({a.x, b.x, v.x}) > boxHi.x ||
+                    std::max({a.y, b.y, v.y}) < boxLo.y || std::min({a.y, b.y, v.y}) > boxHi.y ||
+                    std::max({a.z, b.z, v.z}) < boxLo.z || std::min({a.z, b.z, v.z}) > boxHi.z)
+                    continue;
+                if (visit(t))
                     return true;
+            }
         }
     return false;
 }
@@ -118,6 +135,17 @@ bool castMesh(const CollisionMesh &mesh, const Transform3D &place, Vector3 centr
     bool found = false;
     forTrianglesNear(mesh, place, lo, hi, [&](int t) {
         const WorldTriangle tri(mesh, place, t);
+        // Over the whole motion the moving core's heights over the triangle's plane span at most the
+        // centre's, plus the half axis's, plus the motion's. All farther than the radius on one side: it
+        // can't touch. Three dot products against the exact test's hundreds of wide products; the margin
+        // (about 1 mm) covers the heights' rounding.
+        const Vector3 n = tri.normals[0];
+        const int64_t height = n.rawDot(centre - tri.corners[0]) >> 12, axis = n.rawDot(halfAxis) >> 12,
+                      rise = n.rawDot(motion) >> 12;
+        const int64_t span = (axis < 0 ? -axis : axis) + PLANE_MARGIN;
+        const int64_t low = height - span + std::min<int64_t>(rise, 0), high = height + span + std::max<int64_t>(rise, 0);
+        if (low > radius.raw() || high < -int64_t(radius.raw()))
+            return false;
         CastHit3D h;
         const bool touched = segment ? castSegmentCore(centre, halfAxis, motion, tri.core(), radius, h, start)
                                      : castPointCore(centre, motion, tri.core(), radius, h, start);

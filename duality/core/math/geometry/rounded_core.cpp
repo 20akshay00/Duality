@@ -1,7 +1,9 @@
+#include "duality/core/math/scalar/intrinsics.h"
+DL_ARM_FILE // 64-bit products throughout
+
 #include "duality/core/math/geometry/rounded_core.h"
 
 #include "duality/core/assert.h"
-#include "duality/core/math/scalar/intrinsics.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -317,6 +319,27 @@ void castPointFeatures(Vector3 from, Vector3 motion, const ConvexCore &core, fx1
 // The segment a..b moving by `motion` (outside the grown core): what its ends don't cover.
 void castSegmentFeatures(Vector3 a, Vector3 b, Vector3 motion, const ConvexCore &core, fx12 radius, Earliest &best)
 {
+    // A face first. Every point of the grown core lies within the radius of each face's plane, so if the
+    // lower end reaches that height and is over the face then, nothing can be touched sooner: the other
+    // tests are skipped. A capsule over a floor is nearly always this case, and the full search costs
+    // about 0.25 ms a triangle on the DS (melonDS).
+    for (int f = 0; f < core.topology->faceCount; f++)
+    {
+        const FaceCorners face = faceOf(*core.topology, f);
+        const Vector3 n = core.normals[f], c0 = core.corners[face.index[0]];
+        const int64_t ha = along(n, a - c0), hb = along(n, b - c0), rate = along(n, motion);
+        if (absv(ha - hb) <= FLAT_TOLERANCE)
+            continue; // lying flat: the full search's face test clips it
+        const int64_t gap = std::min(ha, hb) - radius.raw();
+        if (gap < 0 || rate >= -INTO_TOLERANCE || gap > -rate)
+            continue;
+        const int32_t t = int32_t(hw::div64by64(gap * ONE, -rate));
+        if (overFace(core, face, n, (ha < hb ? a : b) + scaledTowardZero(motion, t) - n * radius))
+        {
+            best.offer(t, n, motion);
+            return;
+        }
+    }
     castPointFeatures(a, motion, core, radius, best);
     castPointFeatures(b, motion, core, radius, best);
     const CoreTopology &topo = *core.topology;
@@ -325,10 +348,11 @@ void castSegmentFeatures(Vector3 a, Vector3 b, Vector3 motion, const ConvexCore 
         return;
 
     // The axis against an edge: the lines' distance along their common normal is linear in time.
+    const Vector3 axis = unitOf(w);
     for (int k = 0; k < topo.edgeCount; k++)
     {
         const Vector3 c = core.corners[topo.edges[k][0]], d = core.corners[topo.edges[k][1]];
-        if (maxAbs(unitOf(w).cross(unitOf(d - c))) < 16)
+        if (maxAbs(axis.cross(unitOf(d - c))) < 16)
             continue; // (nearly) parallel: the ends and corners meet first
         const Vector3 n = narrowed(wideCross(w, d - c), 20); // the common normal, exact in direction
         const int64_t len = int64_t(n.length().raw());
@@ -475,14 +499,17 @@ fx12 coreDistance(const ConvexCore &core, Vector3 p, Vector3 &nearest, Vector3 &
             return fx12::fromRaw(int32_t(most));
         }
     }
+    // The normal is worked out once, for the nearest point: a unit vector costs a square root and three
+    // divisions.
     fx12 best = -1;
+    Vector3 flatNormal;
     auto consider = [&](Vector3 q, Vector3 n) {
         const fx12 d = (p - q).length();
         if (best < 0 || d < best)
         {
             best = d;
             nearest = q;
-            normal = d > 0 ? unitOf(p - q) : n;
+            flatNormal = n;
         }
     };
     for (int f = 0; f < topo.faceCount; f++)
@@ -500,6 +527,8 @@ fx12 coreDistance(const ConvexCore &core, Vector3 p, Vector3 &nearest, Vector3 &
     if (topo.edgeCount == 0)
         for (int k = 0; k < core.cornerCount; k++)
             consider(core.corners[k], Vector3::UP);
+    if (best >= 0)
+        normal = best > 0 ? unitOf(p - nearest) : flatNormal;
     return best;
 }
 
@@ -513,6 +542,8 @@ fx12 coreSegmentDistance(const ConvexCore &core, Vector3 a, Vector3 b, Vector3 &
         best = db, normal = n;
     if (best <= 0 && topo.solid)
         return best; // an end inside a solid
+    Vector3 edgeGap; // the nearest edge's onSegment - onEdge, made a unit vector once, after the loop
+    bool edgeNearest = false;
     for (int k = 0; k < topo.edgeCount; k++)
     {
         Vector3 onSegment, onEdge;
@@ -521,9 +552,12 @@ fx12 coreSegmentDistance(const ConvexCore &core, Vector3 a, Vector3 b, Vector3 &
         if (d < best)
         {
             best = d;
-            normal = d > 0 ? unitOf(onSegment - onEdge) : normal;
+            if (d > 0) // at 0 the normal stays the one before (the ends', or an earlier edge's)
+                edgeGap = onSegment - onEdge, edgeNearest = true;
         }
     }
+    if (edgeNearest)
+        normal = unitOf(edgeGap);
     // Passing through a face.
     for (int f = 0; f < topo.faceCount && best > 0; f++)
     {

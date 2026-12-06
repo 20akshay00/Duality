@@ -594,6 +594,13 @@ std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator
 #include "third_party/font8x8/font8x8_basic.h"
 #pragma GCC diagnostic pop`,
     where: ["duality/platform/pc/ds_display/display_emulator.cpp"] },
+  { name: "_Pragma(\"...\"): a #pragma from inside a macro", since: "C++11", cat: "Macros",
+    summary: "A #pragma line can't be produced by a macro; the _Pragma operator, given the pragma's text as a string, can. GCC's target(\"arm\") pragma then makes every function after it in the file 32-bit ARM code instead of Thumb, so one macro switches a whole file on the DS and does nothing on the PC.",
+    code: `#define DL_ARM_FILE _Pragma("GCC target(\\"arm\\")")
+
+#include "duality/core/math/scalar/intrinsics.h"
+DL_ARM_FILE // 64-bit products throughout`,
+    where: ["duality/core/math/scalar/intrinsics.h", "duality/core/math/geometry/rounded_core.cpp"] },
   { name: "Raw string literals R\"(...)\"", since: "C++11", cat: "Types and syntax",
     summary: "A string in which backslashes and quotes are ordinary characters, ending at )\". Handy for embedding JSON in tests without escaping every quote. When the text itself contains )\" (JSON such as \"args\": \"(Area2D&)\"), a delimiter of your choosing goes between the quote and the parenthesis: R\"json( ... )json\" ends only at )json\".",
     julia: "Like raw\"...\" strings.",
