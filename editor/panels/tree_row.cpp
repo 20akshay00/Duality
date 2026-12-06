@@ -2,7 +2,7 @@
 
 #include "editor/app/editor_icons.h"
 #include "editor/app/editor_tooltip.h"
-#include "duality/platform/pc/monitor/monitor_style.h"
+#include "duality/pc_tools/monitor/monitor_style.h"
 
 #include "imgui_internal.h" // RenderTextEllipsis
 

@@ -10,7 +10,7 @@ Immediate-mode GUI library by Omar Cornut and contributors, https://github.com/o
 - Files: the library's sources and headers from the archive's root, and two backends in
   `backends/`: `imgui_impl_sdl3` (window, input) and `imgui_impl_sdlrenderer3` (drawing with
   SDL_Renderer). The demo, examples, docs, other backends and `misc/` are left out.
-- Used by: the PC host's resource monitor (F4, `duality/platform/pc/monitor/`), and later the
+- Used by: the PC host's resource monitor (F4, `duality/pc_tools/monitor/`), and later the
   editor (docs/editor-plan.md, section 7). PC only, never in a ROM. Compiled by `duality.mk`
   with its own flags (no UBSan, no warnings), like other vendored code.
 

@@ -3,7 +3,7 @@
 // 4bpp sprites and extended palettes.
 
 #include "duality/core/memory/block_allocator.h"
-#include "duality/platform/pc/display_emulator.h"
+#include "duality/platform/pc/ds_display/display_emulator.h"
 #include "duality/render/sprite_palettes.h"
 #include "duality/render/texture.h"
 #include "duality/tools/art_converter.h"

@@ -23,8 +23,8 @@
 #include "duality/nodes/2d/node2d.h"
 #include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/3d/node3d.h"
+#include "duality/pc_tools/monitor/monitor_style.h"
 #include "duality/platform/platform.h"
-#include "duality/platform/pc/monitor/monitor_style.h"
 #include "duality/render/font.h"
 #include "duality/tools/scene_converter.h" // projectVramRecipe
 

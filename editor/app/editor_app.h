@@ -40,7 +40,7 @@
 #include "editor/project/editor_project.h"
 #include "editor/project/project_assets.h"
 #include "editor/project/registry_refresh.h"
-#include "duality/platform/pc/monitor/monitor_style.h"
+#include "duality/pc_tools/monitor/monitor_style.h"
 
 #include <SDL3/SDL.h>
 

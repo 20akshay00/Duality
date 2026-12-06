@@ -5,32 +5,24 @@
 //             256x192 images exactly as the DS sprite hardware would; SDL shows them
 //   input     keyboard -> buttons, left mouse button on the bottom screen -> stylus
 //   timing    one frame per 1/59.83 s from a high-resolution clock (the DS's VBlank rate)
-//   scenes    scene files are watched and reloaded (scene_files.h); F5 restarts the
-//             running scene; problems are drawn over the top screen
-//   shapes    F2 shows collision shapes (green; yellow while overlapping)
 //   lid       F3 closes and opens a simulated lid (os.h: onPaused, sleep, onResumed)
-//   monitor   F4 opens the resource monitor beside the game (monitor/monitor_window.h)
+//   pause     F6 pauses, F7 steps one frame
+//   tools     the resource monitor (F4), scene-file reloading (F5) and collision shapes (F2)
+//             live in duality/pc_tools, above the node tree; this file calls them through
+//             pc_tool_hooks.h
 //
 // Only platform/pc includes SDL; the DS build, the tests and the converter skip
-// this folder.
+// this folder (except ds_display/ and ds_sound/, which are SDL-free).
 
 #include "duality/platform/platform.h"
 
-#include "duality/app.h"
-#include "duality/nodes/2d/area2d.h"
-#include "duality/nodes/2d/camera2d.h"
-
 #include "duality/core/assert.h"
-#include "duality/platform/pc/scene_files.h"
-#include "duality/platform/pc/display_emulator.h"
+#include "duality/platform/pc/ds_display/display_emulator.h"
 #include "duality/platform/pc/dsi_link_stand_in.h"
-#include "duality/platform/pc/pc_console.h"
-#include "duality/platform/pc/pc_audio.h"
-#include "duality/platform/pc/monitor/monitor_window.h"
-#include "duality/nodes/tree/scene_stage.h"
-#include "duality/nodes/2d/sprite2d.h"
-
 #include "duality/platform/pc/host_options.h"
+#include "duality/platform/pc/pc_audio.h"
+#include "duality/platform/pc/pc_console.h"
+#include "duality/platform/pc/pc_tool_hooks.h"
 
 #include <SDL3/SDL.h>
 
@@ -46,6 +38,12 @@ HostOptions &hostOptions()
 {
     static HostOptions options;
     return options;
+}
+
+PcToolHooks &pcToolHooks()
+{
+    static PcToolHooks hooks;
+    return hooks;
 }
 
 namespace {
@@ -66,11 +64,9 @@ struct HostState
                                        std::vector<uint32_t>(SCREEN_W * SCREEN_H)};
     uint64_t nextFrame = 0;  // when the next frame is due (ns)
     uint64_t frameStart = 0; // when this frame's work began (ns)
-    bool showShapes = false; // F2
     bool paused = false;     // F6 (F7 steps one frame)
     bool pauseAfterFrame = false; // --paused: pause once the first frame is shown
     bool lidClosed = false;  // F3
-    MonitorWindow monitor;   // F4
     bool mainOnBottom = false; // the last frame's DisplayState::mainOnBottom
 };
 
@@ -108,170 +104,14 @@ void drawWindow()
 
 [[noreturn]] void quit()
 {
-    // Unload the scene first, while the platform is alive: sprites release their
-    // textures into the sprite engine. Left to std::exit, the scene tree (a global
-    // created before main) would be destroyed after the host (a function-local
-    // static created later), and the releases would reach a destroyed engine.
-    app::stage().unload();
-    host().monitor.shutdown(); // ImGui and its window, while SDL is still up
+    // The scene is unloaded there (pc_tools.cpp), while the platform is alive.
+    if (pcToolHooks().quitting)
+        pcToolHooks().quitting();
     SDL_Quit();
     std::exit(0);
 }
 
 void setScale(int scale) { SDL_SetWindowSize(host().window, SCREEN_W * scale, VIEW_H * scale); }
-
-// PC-only messages over the top screen: scene-file errors (until fixed) and a
-// short "reloaded ..." notice.
-void drawOverlay(uint32_t *top)
-{
-    constexpr uint32_t WHITE = 0xFFFFFFFFu, RED = 0xFF8C1C1Cu, GREEN = 0xFF1C6E2Eu;
-    constexpr int COLS = DisplayEmulator::TEXT_COLS, ROWS = DisplayEmulator::TEXT_ROWS;
-
-    std::vector<std::string> errors = scene_files::errors();
-    if (!errors.empty())
-    {
-        int row = 0;
-        DisplayEmulator::drawText(top, row++, 0, "SCENE FILE ERRORS - fix & save   ", WHITE, RED);
-        for (const std::string &e : errors)
-            for (size_t i = 0; i < e.size() && row < ROWS; i += COLS) // wrap long messages
-            {
-                std::string line = e.substr(i, COLS);
-                line.resize(COLS, ' ');
-                DisplayEmulator::drawText(top, row++, 0, line.c_str(), WHITE, RED);
-            }
-        return;
-    }
-    std::string notice = scene_files::notice();
-    if (!notice.empty())
-        DisplayEmulator::drawText(top, 0, 0, (" " + notice + " ").c_str(), WHITE, GREEN);
-}
-
-// F2: collision shapes over the game, in screen pixels (PC only, like the overlay):
-// every collision object, and the tile collision shapes of tile map layers.
-void drawShapesOf(const SceneTree &tree, uint32_t *screens[2])
-{
-    constexpr uint32_t CLEAR_COLOUR = 0xFF40E070u, OVERLAP_COLOUR = 0xFFFFE040u, TILE_COLOUR = 0xFF40C0FFu;
-    const PhysicsServer &world = tree.physics();
-    const ScreenLayout layout = tree.layoutFor(LAYOUT); // a Single scene's world is its own
-    for (int s = 0; s < 2; s++)
-    {
-        if (!includes(tree.drawnScreens(), Engine(s)))
-            continue;
-        // The screen's view: its camera's, or the fixed layout's.
-        const Camera2D *camera = tree.cameraFor(Engine(s));
-        const Vector2 origin = camera ? camera->viewOrigin(Engine(s), layout) : Vector2{0, layout.worldTop[s]};
-        const int left = origin.x.roundToInt(), top = origin.y.roundToInt();
-        uint32_t colour = CLEAR_COLOUR;
-        auto plot = [&](int x, int y) {
-            x -= left;
-            y -= top;
-            if (x >= 0 && x < SCREEN_W && y >= 0 && y < SCREEN_H)
-                screens[s][y * SCREEN_W + x] = colour;
-        };
-        auto circle = [&](int cx, int cy, int r) {
-            // Midpoint circle: one octant computed, mirrored eight ways.
-            int x = r, y = 0, err = 1 - r;
-            while (x >= y)
-            {
-                for (int sx : {-1, 1})
-                    for (int sy : {-1, 1})
-                    {
-                        plot(cx + sx * x, cy + sy * y);
-                        plot(cx + sx * y, cy + sy * x);
-                    }
-                y++;
-                err += err < 0 ? 2 * y + 1 : 2 * (y - --x) + 1;
-            }
-        };
-        auto line = [&](Vector2 a, Vector2 b) {
-            const int x0 = a.x.roundToInt(), y0 = a.y.roundToInt(), x1 = b.x.roundToInt(), y1 = b.y.roundToInt();
-            const int steps = std::max(std::abs(x1 - x0), std::abs(y1 - y0));
-            for (int k = 0; k <= steps; k++)
-                plot(x0 + (steps ? (x1 - x0) * k / steps : 0), y0 + (steps ? (y1 - y0) * k / steps : 0));
-        };
-        // A convex outline grown by a radius: its edges (pushed out by the radius
-        // for capsules: drawn as the edges and a circle at each point).
-        auto outline = [&](const Vector2 *points, int count, fx12 radius) {
-            if (count == 1)
-                return circle(points[0].x.roundToInt(), points[0].y.roundToInt(), radius.roundToInt());
-            for (int i = 0; i < count; i++)
-                line(points[i], points[(i + 1) % count]);
-            if (radius > 0)
-                for (int i = 0; i < count; i++)
-                    circle(points[i].x.roundToInt(), points[i].y.roundToInt(), radius.roundToInt());
-        };
-
-        for (const CollisionObject2D *o = world.first(); o; o = o->nextInWorld())
-        {
-            const CollisionObject2D::WorldShape &w = o->worldShape();
-            colour = world.isOverlapping(*o) ? OVERLAP_COLOUR : CLEAR_COLOUR;
-            const int cx = w.centre.x.raw() >> 12, cy = w.centre.y.raw() >> 12;
-            if (o->shape == CollisionShape::WorldBoundary)
-            {
-                // The line across the screens, and a short tick along its normal.
-                const fx12 nx = w.up.x, ny = w.up.y;
-                for (int k = -600; k <= 600; k++)
-                    plot(cx + (fx12(k) * -ny).roundToInt(), cy + (fx12(k) * nx).roundToInt());
-                for (int k = 1; k <= 8; k++)
-                    plot(cx + (fx12(k) * nx).roundToInt(), cy + (fx12(k) * ny).roundToInt());
-                continue;
-            }
-            Vector2 points[MAX_POLYGON_POINTS];
-            fx12 radius;
-            const int n = CollisionObject2D::outline(w, o->shape, points, radius);
-            if (o->shape == CollisionShape::Rect && !w.pointCount)
-                for (Vector2 &p : points) // edges on the last pixel inside, as before
-                    p = {p.x > w.centre.x ? p.x - 1 : p.x, p.y > w.centre.y ? p.y - 1 : p.y};
-            outline(points, n, radius);
-        }
-
-        // Tile collision shapes in view.
-        colour = TILE_COLOUR;
-        for (int i = 0; i < world.tileLayerCount(); i++)
-            world.forEachTileShape(*world.tileLayer(i), origin, Vector2{SCREEN_W, SCREEN_H},
-                                   [&](const Vector2 *points, int count, fx12 radius) { outline(points, count, radius); });
-    }
-}
-
-void drawShapes(uint32_t *screens[2])
-{
-    for (int i = 0; i < ENGINE_COUNT; i++) // each tree its own world
-        drawShapesOf(app::stage().tree(Engine(i)), screens);
-}
-
-// The sprites the resource monitor has selected (a node, or every sprite using a
-// texture), outlined in the monitor's selection colour. Only pointers the
-// renderer handed out this frame are dereferenced.
-void drawSelection(uint32_t *screens[2], const DisplayState &state, const OamOwners &owners,
-                   const MonitorSelection &selection)
-{
-    if (selection.empty())
-        return;
-    constexpr uint32_t PINK = 0xFFFF74B0u; // the identity's selection colour (top-screen pink)
-    for (int s = 0; s < 2; s++)
-        for (int i = 0; i < state[Engine(s)].spriteCount; i++)
-        {
-            const OamOwner &owner = owners.entries[s][i];
-            if (!owner.node || (owner.node != selection.node && owner.texture != selection.owner))
-                continue;
-            const OamEntry &e = state[Engine(s)].sprites[i];
-            const int w = e.doubleSize ? 2 * e.width : e.width, h = e.doubleSize ? 2 * e.height : e.height;
-            auto plot = [&](int x, int y) {
-                if (x >= 0 && x < SCREEN_W && y >= 0 && y < SCREEN_H)
-                    screens[s][y * SCREEN_W + x] = PINK;
-            };
-            for (int x = e.x - 1; x <= e.x + w; x++)
-            {
-                plot(x, e.y - 1);
-                plot(x, e.y + h);
-            }
-            for (int y = e.y - 1; y <= e.y + h; y++)
-            {
-                plot(e.x - 1, y);
-                plot(e.x + w, y);
-            }
-        }
-}
 
 // Keyboard layout of common DS emulators.
 struct KeyMap
@@ -307,7 +147,6 @@ void init()
     pc_host::startDsiLinkStandIn();
     DL_ASSERT(SDL_Init(SDL_INIT_VIDEO), "SDL_Init failed: %s", SDL_GetError());
     const std::string title = std::string(gameName) + " (duality PC host)";
-    h.showShapes = hostOptions().showShapes;
     h.pauseAfterFrame = hostOptions().startPaused;
     DL_ASSERT(SDL_CreateWindowAndRenderer(title.c_str(), SCREEN_W * startScale(),
                                           VIEW_H * startScale(), SDL_WINDOW_RESIZABLE, &h.window, &h.renderer),
@@ -321,8 +160,8 @@ void init()
         DL_ASSERT(t, "SDL_CreateTexture failed: %s", SDL_GetError());
         SDL_SetTextureScaleMode(t, SDL_SCALEMODE_NEAREST); // sharp pixels
     }
-    if (hostOptions().openMonitor)
-        h.monitor.toggle(h.window); // beside the game window, as F4 opens it
+    if (pcToolHooks().started)
+        pcToolHooks().started(h.window);
     h.nextFrame = h.frameStart = SDL_GetTicksNS();
 }
 
@@ -350,12 +189,7 @@ static void waitWhilePaused()
         }
         if (event.type == SDL_EVENT_QUIT)
             quit();
-        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && event.key.scancode == SDL_SCANCODE_F4)
-        {
-            h.monitor.toggle(h.window);
-            continue;
-        }
-        if (h.monitor.handleEvent(event))
+        if (pcToolHooks().handleEvent && pcToolHooks().handleEvent(event, true))
             continue;
         if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
             quit();
@@ -368,8 +202,6 @@ static void waitWhilePaused()
                 h.paused = false;
             if (key == SDL_SCANCODE_F7)
                 step = true;
-            if (key == SDL_SCANCODE_F2)
-                h.showShapes = !h.showShapes; // drawn from the next frame
             if (key >= SDL_SCANCODE_1 && key <= SDL_SCANCODE_4)
                 setScale(1 + int(key - SDL_SCANCODE_1));
         }
@@ -387,13 +219,8 @@ void pollInput(input::RawInput &raw)
     {
         if (event.type == SDL_EVENT_QUIT)
             quit();
-        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && event.key.scancode == SDL_SCANCODE_F4)
-        {
-            h.monitor.toggle(h.window); // from either window
-            continue;
-        }
-        if (h.monitor.handleEvent(event))
-            continue; // the monitor's window: not the game's input
+        if (pcToolHooks().handleEvent && pcToolHooks().handleEvent(event, false))
+            continue; // the monitor's window, F4: not the game's input
         if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
             quit(); // the game's window (the monitor's alone would leave SDL_EVENT_QUIT unsent)
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
@@ -402,10 +229,6 @@ void pollInput(input::RawInput &raw)
                 quit();
             if (event.key.scancode >= SDL_SCANCODE_1 && event.key.scancode <= SDL_SCANCODE_4)
                 setScale(1 + int(event.key.scancode - SDL_SCANCODE_1));
-            if (event.key.scancode == SDL_SCANCODE_F5)
-                scene_files::reloadCurrent(); // restart the running scene (re-reading its file)
-            if (event.key.scancode == SDL_SCANCODE_F2)
-                h.showShapes = !h.showShapes;
             if (event.key.scancode == SDL_SCANCODE_F3)
                 h.lidClosed = !h.lidClosed;
             if (event.key.scancode == SDL_SCANCODE_F6 || event.key.scancode == SDL_SCANCODE_F7)
@@ -414,7 +237,8 @@ void pollInput(input::RawInput &raw)
     }
     if (h.paused)
         waitWhilePaused(); // returns on F6 (resumed) or F7 (one frame, then paused again)
-    scene_files::poll(); // saved scene files reload (at the end of this frame)
+    if (pcToolHooks().pollFiles)
+        pcToolHooks().pollFiles(); // saved scene files reload (at the end of this frame)
 
     // Buttons and the stylus only while the game's window has the keyboard / mouse
     // (not while typing or clicking in the monitor).
@@ -596,10 +420,8 @@ void present(const DisplayState &state)
     h.mainOnBottom = state.mainOnBottom;
     const uint32_t displayMicros = uint32_t((SDL_GetTicksNS() - displayStart) / 1000);
     uint32_t *screens[2] = {h.pixels[0].data(), h.pixels[1].data()};
-    if (h.showShapes)
-        drawShapes(screens);
-    drawSelection(screens, state, h.monitor.oamOwners(), h.monitor.selection());
-    drawOverlay(h.pixels[0].data());
+    if (pcToolHooks().drawOver)
+        pcToolHooks().drawOver(screens, state);
     for (int i = 0; i < 2; i++)
         SDL_UpdateTexture(h.screens[i], nullptr, h.pixels[i].data(), SCREEN_W * int(sizeof(uint32_t)));
 
@@ -609,7 +431,8 @@ void present(const DisplayState &state)
         h.pauseAfterFrame = false;
         h.paused = true; // the next pollInput waits
     }
-    h.monitor.frame(h.engine, state, displayMicros); // counters every frame; panels while open
+    if (pcToolHooks().frameShown)
+        pcToolHooks().frameShown(h.engine, state, displayMicros);
 
     // Wait for the next frame, like waiting for VBlank. If we've fallen far
     // behind (a breakpoint, a dragged window), start counting again rather than

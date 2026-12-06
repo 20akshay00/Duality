@@ -19,8 +19,8 @@
 
 #include "duality/nodes/tree/renderer_3d.h"
 #include "duality/platform/geometry_list.h"
-#include "duality/platform/pc/geometry_engine.h"
-#include "duality/platform/pc/rendering_engine.h"
+#include "duality/platform/pc/ds_display/geometry_engine.h"
+#include "duality/platform/pc/ds_display/rendering_engine.h"
 
 #include <cstdint>
 #include <memory>

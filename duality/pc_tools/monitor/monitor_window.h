@@ -14,11 +14,11 @@
 #pragma once
 
 #include "duality/nodes/tree/renderer.h"
-#include "duality/platform/pc/monitor/counter_marks.h"
-#include "duality/platform/pc/monitor/frame_history.h"
-#include "duality/platform/pc/monitor/monitor_panels.h"
-#include "duality/platform/pc/monitor/monitor_style.h"
-#include "duality/platform/pc/monitor/resource_snapshot.h"
+#include "duality/pc_tools/monitor/counter_marks.h"
+#include "duality/pc_tools/monitor/frame_history.h"
+#include "duality/pc_tools/monitor/monitor_panels.h"
+#include "duality/pc_tools/monitor/monitor_style.h"
+#include "duality/pc_tools/monitor/resource_snapshot.h"
 
 #include <SDL3/SDL.h>
 

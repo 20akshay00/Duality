@@ -9,7 +9,7 @@
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/directional_light3d.h"
 #include "duality/nodes/3d/mesh_instance3d.h"
-#include "duality/platform/pc/monitor/monitor_style.h"
+#include "duality/pc_tools/monitor/monitor_style.h"
 #include "duality/render/mesh.h"
 
 #include "imgui.h"

@@ -1,4 +1,4 @@
-#include "duality/platform/pc/polygon_clipper.h"
+#include "duality/platform/pc/ds_display/polygon_clipper.h"
 
 namespace polygon_clipper {
 namespace {

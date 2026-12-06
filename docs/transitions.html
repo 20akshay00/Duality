@@ -423,7 +423,7 @@ action map lives in one place.</li>
 </ul>
 
 <h2 id="pc">10. The PC host</h2>
-<p>The display emulator (<code>platform/pc/display_emulator.cpp</code>) already composes the layers per pixel. It gets the
+<p>The display emulator (<code>platform/pc/ds_display/display_emulator.cpp</code>) already composes the layers per pixel. It gets the
 same four stages, with the DS's formulas on 5- and 6-bit intensities, so the PC shows what the DS shows to the colour step.
 Per-line window edges come straight from the table (there's no DMA to emulate). Pixel tests check each stage, and the
 renderer's combination of scene effects and transition is tested on <code>DisplayState</code> alone, like the rest of

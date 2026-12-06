@@ -19,8 +19,8 @@
 
 #pragma once
 
+#include "duality/pc_tools/monitor/effect_log.h"
 #include "duality/platform/display_state.h"
-#include "duality/platform/pc/monitor/effect_log.h"
 
 #include <cstddef>
 #include <cstdint>

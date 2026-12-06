@@ -1,7 +1,7 @@
 // One blend per screen (onboarding chapter 7): a ghost, a coin and a lake, drawn the way a 2D
 // engine and duality draw them (docs/transitions.html, "Translucency"), beside the way Godot would.
 //
-// The DS's rules, as the PC host models them (platform/pc/display_emulator.cpp, applyEffects):
+// The DS's rules, as the PC host models them (platform/pc/ds_display/display_emulator.cpp, applyEffects):
 // - A see-through pixel blends with the pixel of the layer under it: min(31, (A * EVA + B * EVB) / 16)
 //   per 5-bit channel, EVA the level in sixteenths and EVB 16 - EVA. Sprites are merged into one
 //   layer before that, so a see-through sprite never blends with a sprite under it.

@@ -1,8 +1,8 @@
-// Tests for the PC host's effect log (platform/pc/monitor/effect_log.h): what the
+// Tests for the PC host's effect log (pc_tools/monitor/effect_log.h): what the
 // resource monitor lists as playing.
 
 #include "duality/audio/audio.h"
-#include "duality/platform/pc/monitor/effect_log.h"
+#include "duality/pc_tools/monitor/effect_log.h"
 #include "tests/check.h"
 
 namespace {

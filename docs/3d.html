@@ -500,9 +500,9 @@ z). The clear colour is transparent black by default, so the backdrop and any la
 
 <h2 id="geometry">5d. The geometry engine on the PC (3D-5)</h2>
 <p>The PC host can't send the list to a chip, so it runs a model of the DS <b>geometry engine</b>:
-<code>GeometryEngine</code> (<code>platform/pc/geometry_engine.h</code>) reads the same packed words the DS's DMA sends
+<code>GeometryEngine</code> (<code>platform/pc/ds_display/geometry_engine.h</code>) reads the same packed words the DS's DMA sends
 and does what the hardware does with them, in the hardware's fixed point. Its output, at <code>SWAP_BUFFERS</code>, is a
-<code>PolygonList</code> (<code>platform/pc/polygon_list.h</code>): the frame's vertex RAM and polygon RAM, what the rendering
+<code>PolygonList</code> (<code>platform/pc/ds_display/polygon_list.h</code>): the frame's vertex RAM and polygon RAM, what the rendering
 engine will fill pixels from (3D-6). The resource monitor's 3D polygon and vertex counts now come from it: polygons
 <em>kept</em>, as the DS's own RAM_COUNT register would read them, not as sent.</p>
 
@@ -577,7 +577,7 @@ tilted faces: the DS's interpolation rounding, which isn't documented. Colours a
 <h2 id="rendering">5e. The rendering engine on the PC (3D-6)</h2>
 <p>The second half of the 3D pipeline: <b>rasterizing</b>, deciding which pixels each polygon of the
 <code>PolygonList</code> covers and what colour they get. On the DS the rendering engine does this a scanline at a time while
-the screen is shown; the PC's <code>RenderingEngine</code> (<code>platform/pc/rendering_engine.h</code>) draws the whole
+the screen is shown; the PC's <code>RenderingEngine</code> (<code>platform/pc/ds_display/rendering_engine.h</code>) draws the whole
 256 &times; 192 picture at once after the geometry engine has run. The display emulator then shows that picture as the main
 engine's BG0, behind all 2D (BG0 priority 3), where the DS puts it.</p>
 <p>Each pixel of the picture holds what the DS keeps per pixel: a colour (6 bits per channel), an <b>alpha</b> (5 bits:
@@ -837,7 +837,7 @@ about 32 different brightenings per frame.</p>
 <p><b>Open question.</b> GBATEK gives highlight as R = ((Rt + 1)(Rs + 1) &minus; 1) / 64 + Rs, with Rt the texel and Rs the
 toon entry: the entry both multiplies and is added, and the vertex green and blue are unused. melonDS's renderer (as
 remembered, not re-read) multiplies by the vertex red and adds the entry. The PC renderer
-(<code>platform/pc/rendering_engine.cpp</code>) follows the melonDS reading. The DS or melonDS must settle it: the showcase's
+(<code>platform/pc/ds_display/rendering_engine.cpp</code>) follows the melonDS reading. The DS or melonDS must settle it: the showcase's
 Swarm vignette, press A to flash. Toon-shaded meshes (3D-9) on the same screen would compete for the table.</p>
 <div class="calc">
 <label>texel <input type="color" id="obTexel" value="#c08040"></label>
@@ -978,7 +978,7 @@ rows of posts fading into the fog.</p>
 <p>After the last polygon, the DS's rendering engine goes over the whole picture once more and changes pixels that depend
 on their neighbours or on what lies behind them. These are its <b>special passes</b>: edge marking, fog and antialiasing.
 Two more features change how polygons are drawn in the first place: shadow volumes and the rear-plane bitmap. 3D-9 added fog
-to the PC renderer. 3D-10 adds the rest (<code>platform/pc/rendering_engine.cpp</code>), so the PC host and the editor show
+to the PC renderer. 3D-10 adds the rest (<code>platform/pc/ds_display/rendering_engine.cpp</code>), so the PC host and the editor show
 what the DS shows.</p>
 <p>The DS keeps more per pixel than a colour and a depth. Each pixel also has the <span class="term">polygon ID</span> of the
 opaque polygon there, a fog flag, an "on an edge" flag, the <span class="term">coverage</span> of that polygon, and one

@@ -7,7 +7,7 @@
 // lock held; game-thread calls into Maxmod take the same lock, so the two never
 // run at once. Without an audio device the host runs silently.
 //
-// Chip sounds (audio/chip_sound.h): the DS's tone and noise channels emulated (audio/
+// Chip sounds (audio/chip_sound.h): the DS's tone and noise channels emulated (ds_sound/
 // psg_channel.h) and added to Maxmod's mix at the level a recorded effect of the same volume
 // has there (one hardware channel each on the DS).
 //
@@ -17,10 +17,10 @@
 
 #include "duality/platform/platform.h"
 
-#include "duality/audio/audio.h"
-#include "duality/audio/psg_channel.h"
 #include "duality/core/assert.h"
+#include "duality/platform/pc/ds_sound/psg_channel.h"
 #include "duality/platform/pc/pc_audio.h"
+#include "duality/platform/pc/pc_tool_hooks.h"
 
 #include <SDL3/SDL.h>
 #include <maxmod_headless.h>
@@ -42,25 +42,12 @@ SDL_AudioStream *stream = nullptr;
 std::vector<int8_t> mixBuffer;
 std::FILE *dump = nullptr; // DUALITY_AUDIO_DUMP
 bool maxmodReady = false;  // false when the game has only streamed music (no soundbank)
-EffectLog effectLog_;       // for the resource monitor
 
-// Records an effect in the log: its sound entry (by Maxmod's ID) and its length at
-// this rate (1024: as recorded; higher: faster, so shorter).
+// Tells the resource monitor (pc_tools) of an effect asked for.
 void logEffect(int id, int rate, int handle)
 {
-    const SoundBankData *bank = audio::bank();
-    if (!bank)
-        return;
-    for (int i = 0; i < bank->count; i++)
-    {
-        const SoundEntry &e = bank->entries[i];
-        if (e.kind == SoundKind::Effect && e.id == id)
-        {
-            const int frames = int((int64_t(e.frames) * 1024 + rate - 1) / rate);
-            effectLog_.record(e, frames, handle, audio::frame());
-            return;
-        }
-    }
+    if (pcToolHooks().effectStarted)
+        pcToolHooks().effectStarted(id, rate, handle);
 }
 
 // The PCM stream (recorded music), mixed over Maxmod's output: its frames taken at its own
@@ -196,8 +183,6 @@ struct AudioStreamLock
 
 namespace pc_audio {
 
-const EffectLog &effectLog() { return effectLog_; }
-
 void setPaused(bool paused)
 {
     if (!stream)
@@ -288,7 +273,8 @@ void stopEffect(int handle)
             p.handle = 0;
         return;
     }
-    effectLog_.stop(handle);
+    if (pcToolHooks().effectStopped)
+        pcToolHooks().effectStopped(handle);
     if (!stream)
         return;
     AudioStreamLock lock;
@@ -354,7 +340,7 @@ void startChipChannel(int channel, bool noise, int rate, int volume, int duty)
     if (!stream)
         return;
     AudioStreamLock lock;
-    chipChannels[channel].start(noise ? ChipWave::Noise : ChipWave::Square, rate, volume, duty);
+    chipChannels[channel].start(noise, rate, volume, duty);
 }
 
 void setChipChannel(int channel, int rate, int volume, int duty)

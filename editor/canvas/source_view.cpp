@@ -1,7 +1,7 @@
 #include "editor/canvas/source_view.h"
 
 #include "editor/canvas/json_tokens.h"
-#include "duality/platform/pc/monitor/monitor_style.h"
+#include "duality/pc_tools/monitor/monitor_style.h"
 
 #include <cmath>
 #include <vector>

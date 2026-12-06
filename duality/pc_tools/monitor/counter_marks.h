@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "duality/platform/pc/monitor/resource_snapshot.h"
+#include "duality/pc_tools/monitor/resource_snapshot.h"
 
 #include <algorithm>
 

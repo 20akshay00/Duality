@@ -1,10 +1,10 @@
-#include "duality/platform/pc/monitor/monitor_panels.h"
+#include "duality/pc_tools/monitor/monitor_panels.h"
 
 #include "duality/audio/audio.h"
 #include "duality/core/color.h"
 #include "duality/core/input/input.h"
-#include "duality/platform/pc/pc_console.h"
 #include "duality/nodes/object/registry.h"
+#include "duality/platform/pc/pc_console.h"
 
 #include <algorithm>
 #include <cstdio>

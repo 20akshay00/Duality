@@ -1,4 +1,4 @@
-#include "duality/platform/pc/monitor/monitor_style.h"
+#include "duality/pc_tools/monitor/monitor_style.h"
 
 #include <cstdio>
 
@@ -7,13 +7,13 @@ namespace {
 // The fonts, compiled into the program (third_party/ibm-plex). #embed (C23, and a
 // GCC/Clang extension in C++) expands to the file's bytes as a list of integers.
 const unsigned char PLEX_SANS[] = {
-#embed "../../../../third_party/ibm-plex/IBMPlexSans-Regular.ttf"
+#embed "../../../third_party/ibm-plex/IBMPlexSans-Regular.ttf"
 };
 const unsigned char PLEX_SANS_BOLD[] = {
-#embed "../../../../third_party/ibm-plex/IBMPlexSans-SemiBold.ttf"
+#embed "../../../third_party/ibm-plex/IBMPlexSans-SemiBold.ttf"
 };
 const unsigned char PLEX_MONO[] = {
-#embed "../../../../third_party/ibm-plex/IBMPlexMono-Regular.ttf"
+#embed "../../../third_party/ibm-plex/IBMPlexMono-Regular.ttf"
 };
 
 constexpr float FONT_SIZE = 15.0f; // logical pixels

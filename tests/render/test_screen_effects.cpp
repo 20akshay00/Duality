@@ -1,11 +1,11 @@
 // Engine effects (step 8a, docs/transitions.html): the screen:: API, the renderer
 // passing it on, and the PC host's display emulator applying it with the DS's formulas.
 
-#include "duality/platform/pc/display_emulator.h"
-#include "duality/nodes/tree/renderer.h"
-#include "duality/render/screen_effects.h"
 #include "duality/nodes/2d/node2d.h"
+#include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
+#include "duality/platform/pc/ds_display/display_emulator.h"
+#include "duality/render/screen_effects.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 

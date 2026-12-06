@@ -33,9 +33,10 @@ LAYERS = {
     "duality": 4,  # files directly in duality/: app (the main loop), frame_watch
     "link": 4,
     "duality/tools": 5,
-    "editor": 6,
-    "duality/platform/nds/main.cpp": 7,  # program entry points start the app: the top
-    "duality/platform/pc/main.cpp": 7,
+    "duality/pc_tools": 6,  # the PC host's monitor and scene reloading; platform/pc calls it through hooks
+    "editor": 7,
+    "duality/platform/nds/main.cpp": 8,  # program entry points start the app: the top
+    "duality/platform/pc/main.cpp": 8,
 }
 
 # Subfolder order inside a folder, lowest first.
@@ -45,16 +46,10 @@ ORDERS = {
 
 # Known exceptions: (from-prefix, to-prefix, why). Keep this short; each entry is a debt.
 ALLOWED = [
-    # Found 2026-12-06; to clear in the platform/pc reorg. The PC host's tooling sits in platform/pc but
-    # reads the node tree: it belongs in a layer above nodes.
-    ("duality/platform/pc/monitor/", "duality/", "resource monitor reads nodes, render, audio"),
-    ("duality/platform/pc/scene_files.cpp", "duality/", "hot-loads scenes through nodes/io and tools"),
-    ("duality/platform/pc/platform.cpp", "duality/", "F5 restart, F2 shape overlay: app::stage, nodes"),
-    ("duality/platform/pc/audio.cpp", "duality/audio/", "PC mixer reads audio::bank and PsgChannel"),
     # To clear in the render/ reorg: hardware texture formats and texture memory books, used by the PC's
     # model of the 3D engine, probably belong in platform/.
-    ("duality/platform/pc/rendering_engine.cpp", "duality/render/", "texel_format, texture_memory"),
-    ("duality/platform/pc/texture_sampler.cpp", "duality/render/texel_format.h", "texel_format"),
+    ("duality/platform/pc/ds_display/rendering_engine.cpp", "duality/render/", "texel_format, texture_memory"),
+    ("duality/platform/pc/ds_display/texture_sampler.cpp", "duality/render/texel_format.h", "texel_format"),
 ]
 
 FOLDER_LIMIT = 25

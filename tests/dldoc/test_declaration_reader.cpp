@@ -108,7 +108,7 @@ DocSet engineDocs(std::vector<std::string> &errors)
     std::vector<std::string> files = findSourceFiles("duality"), parsed;
     for (const std::string &f : files)
         if (f.find("/platform/nds/") == std::string::npos && f.find("/platform/pc/") == std::string::npos &&
-            f.find("duality/tools/") != 0)
+            f.find("duality/tools/") != 0 && f.find("duality/pc_tools/") != 0)
             parsed.push_back(f);
     return extractDocs(files, readDeclarations(parsed, {REPO}, errors), errors);
 }

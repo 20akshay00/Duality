@@ -31,7 +31,7 @@ int usage()
 
 bool engineApi(const std::string &path)
 {
-    for (const char *skip : {"/platform/nds/", "/platform/pc/", "/tools/"})
+    for (const char *skip : {"/platform/nds/", "/platform/pc/", "/pc_tools/", "/tools/"})
         if (path.find(skip) != std::string::npos)
             return false;
     return true;

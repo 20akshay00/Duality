@@ -26,12 +26,12 @@
 #pragma once
 
 #include "editor/document/instance_paths.h"
+#include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/renderer_3d.h"
-#include "duality/platform/geometry_list.h"
 #include "duality/nodes/tree/scene_tree.h"
-#include "duality/nodes/io/scene_data.h"
-#include "duality/platform/pc/display_emulator.h"
+#include "duality/platform/geometry_list.h"
+#include "duality/platform/pc/ds_display/display_emulator.h"
 
 #include <cstdint>
 #include <memory>

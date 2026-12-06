@@ -13,7 +13,7 @@
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/display_state.h"
 #include "duality/platform/geometry_list.h"
-#include "duality/platform/pc/geometry_engine.h"
+#include "duality/platform/pc/ds_display/geometry_engine.h"
 #include "duality/render/animation_data.h"
 #include "duality/render/mesh.h"
 #include "duality/render/skeleton_data.h"

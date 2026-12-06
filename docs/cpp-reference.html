@@ -586,14 +586,14 @@ std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator
 #embed "../../../../third_party/ibm-plex/IBMPlexSans-Regular.ttf"
 };
 // sizeof PLEX_SANS == the file's size in bytes`,
-    where: ["duality/platform/pc/monitor/monitor_style.cpp"] },
+    where: ["duality/pc_tools/monitor/monitor_style.cpp"] },
   { name: "#pragma GCC diagnostic push / ignored / pop", since: "GCC", cat: "Macros",
     summary: "Turns one compiler warning (or error) off for a stretch of code only, then restores the previous settings. Used to include a vendored C header unmodified: C allows 0xFF in a char table, C++ calls it 'narrowing'. Clang understands the same pragmas.",
     code: `#pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wnarrowing"
 #include "third_party/font8x8/font8x8_basic.h"
 #pragma GCC diagnostic pop`,
-    where: ["duality/platform/pc/display_emulator.cpp"] },
+    where: ["duality/platform/pc/ds_display/display_emulator.cpp"] },
   { name: "Raw string literals R\"(...)\"", since: "C++11", cat: "Types and syntax",
     summary: "A string in which backslashes and quotes are ordinary characters, ending at )\". Handy for embedding JSON in tests without escaping every quote. When the text itself contains )\" (JSON such as \"args\": \"(Area2D&)\"), a delimiter of your choosing goes between the quote and the parenthesis: R\"json( ... )json\" ends only at )json\".",
     julia: "Like raw\"...\" strings.",
@@ -730,7 +730,7 @@ __int128 sum = 0;
 for (int k = 0; k < 4; k++)
     sum += int64_t(m[i * 4 + k]) * c[k * 4 + j];   // each product fits int64_t, the sum may not
 r[i * 4 + j] = int32_t(int64_t(sum >> 12));        // wrapped to 32 bits like the hardware's register`,
-    where: ["duality/platform/pc/geometry_engine.cpp", "duality/platform/pc/polygon_clipper.cpp"] },
+    where: ["duality/platform/pc/ds_display/geometry_engine.cpp", "duality/platform/pc/ds_display/polygon_clipper.cpp"] },
   { name: "Designated initializers", since: "C++20", cat: "Types and syntax",
     summary: "Initialize a plain struct by naming its members: TileSetTables{.shapes = s, .firstShape = f}. Members left out keep their defaults; those named must come in declaration order. Used where a struct has several optional parts and a caller sets only some, instead of a constructor with a long list of positional arguments.",
     julia: "Like keyword arguments to a constructor: TileSetTables(; shapes = s, firstShape = f).",
@@ -753,7 +753,7 @@ into.children.insert(into.children.end(), std::make_move_iterator(files.begin())
 std::optional<std::string> text = sources(name);
 if (!text) return error(where, "unknown scene '" + name + "'");
 json inner = json::parse(*text);`,
-    where: ["duality/tools/scene_converter.h", "tools/dlscene/main.cpp", "duality/platform/pc/scene_files.cpp"] },
+    where: ["duality/tools/scene_converter.h", "tools/dlscene/main.cpp", "duality/pc_tools/scene_files.cpp"] },
   { name: "std::endian", since: "C++20", cat: "Memory",
     summary: "From <bit>: std::endian::native equals std::endian::little or big, the byte order of the machine being compiled for. A static_assert on it turns 'this file format assumes little-endian' from a comment into a build error on any machine where it isn't true. The DS (ARM) and the PC (x86) are both little-endian.",
     code: `static_assert(std::endian::native == std::endian::little,

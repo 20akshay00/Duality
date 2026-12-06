@@ -28,6 +28,6 @@ Name "Plex": a modified version may not use it.
 - `OFL.txt`: the licence file from the archives (identical in both).
 - Used by: the tools' interface (the editor's visual identity, docs/editor-identity.html): the
   PC host's resource monitor compiles the three files into the program with `#embed`
-  (`duality/platform/pc/monitor/monitor_style.cpp`). PC only, never in a ROM.
+  (`duality/pc_tools/monitor/monitor_style.cpp`). PC only, never in a ROM.
 - And by the docs site's text and code (`web/`): `site/conf.py` copies the folder into the built
   site's `_static/fonts/` with `OFL.txt` beside it; `site/_static/site.css` declares the faces.

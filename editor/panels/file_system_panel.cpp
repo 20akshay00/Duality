@@ -8,7 +8,7 @@
 #include "editor/panels/panel_focus.h"
 #include "editor/app/recycle_bin.h"
 #include "editor/project/file_operations.h"
-#include "duality/platform/pc/monitor/monitor_style.h"
+#include "duality/pc_tools/monitor/monitor_style.h"
 
 #include <cmath>
 

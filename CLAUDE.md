@@ -62,10 +62,12 @@ The reorganisation in progress: docs/reorg-plan.md (its Status says the next ste
 - **Engine layers** (`duality/`, top-level folders are layers, subfolders roles): `core/` (`math/` with
   `scalar/` -> `linalg/` -> `geometry/`, `memory/`,
   `input/`) -> `platform/` (`nds/`, `pc/`, `os.h`, `display_state.h`, `screen_plan.h`, `vram_recipe.h`: the only
-  place that names VRAM banks; `gx_command.h` + `geometry_list.h`: 3D commands; `pc/geometry_engine.h` + `pc/rendering_engine.h`: the PC's models of the DS 3D engines) -> `render/`, `audio/`,
+  place that names VRAM banks; `gx_command.h` + `geometry_list.h`: 3D commands; `pc/ds_display/`, `pc/ds_sound/`: the PC's SDL-free models of the DS hardware) -> `render/`, `audio/`,
   `save/` -> `nodes/` (`object/` Node, registry, signals; `tree/` SceneTree, renderer, tweens, transitions,
   SceneStage, `renderer_3d`; `io/` scene files; node types in `2d/`, `3d/`, `audio/`, `gui/`) -> the game. Tests mirror the folders.
-  `duality/tools/` and `tools/` are PC-only (converters, `dlscene`), never in a ROM.
+  `duality/tools/` and `tools/` are PC-only (converters, `dlscene`), never in a ROM; so is
+  `duality/pc_tools/` (the PC host's resource monitor and scene reloading, above tools/, hooked into
+  `platform/pc`).
 - **Wi-Fi link to a DSi** (docs/remote-run.html): the DSi's end in `duality/platform/nds/remote/` (built with
   `DL_LINK`: `build DEBUG=1` -> `build/ds-debug/NAME.nds`, and dlrun; `resident_loader` also with
   `START_PROGRAMS := 1`, for `os::startProgram`); `link/`: `protocol.h` (messages),

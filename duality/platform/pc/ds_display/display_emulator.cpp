@@ -1,4 +1,4 @@
-#include "duality/platform/pc/display_emulator.h"
+#include "duality/platform/pc/ds_display/display_emulator.h"
 
 #include "duality/platform/geometry_list.h"
 

@@ -1,4 +1,4 @@
-#include "duality/platform/pc/scene_files.h"
+#include "duality/pc_tools/scene_files.h"
 
 #include "duality/app.h"
 #include "duality/nodes/io/scene_data.h"

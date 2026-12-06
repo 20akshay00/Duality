@@ -1,4 +1,4 @@
-#include "duality/platform/pc/monitor/resource_snapshot.h"
+#include "duality/pc_tools/monitor/resource_snapshot.h"
 
 #include "duality/app.h"
 #include "duality/audio/audio.h"
@@ -10,8 +10,8 @@
 #include "duality/nodes/object/signal.h"
 #include "duality/nodes/tree/scene_pool.h"
 #include "duality/nodes/tree/tween.h"
-#include "duality/platform/pc/display_emulator.h"
-#include "duality/platform/pc/pc_audio.h"
+#include "duality/pc_tools/pc_tools.h"
+#include "duality/platform/pc/ds_display/display_emulator.h"
 #include "duality/render/label_text.h"
 #include "duality/render/sprite_palettes.h"
 #include "duality/render/texture.h"
@@ -282,7 +282,7 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
     set(out, Counter::Tweens, size_t(tweens::running()));
     set(out, Counter::TweenSteps, size_t(tweens::stepsUsed()));
     PlayingEffect playing[EFFECT_CHANNELS];
-    set(out, Counter::Effects, size_t(pc_audio::effectLog().playing(audio::frame(), playing, EFFECT_CHANNELS)));
+    set(out, Counter::Effects, size_t(pc_tools::effectLog().playing(audio::frame(), playing, EFFECT_CHANNELS)));
     set(out, Counter::StreamGaps, music_stream::gaps());
     const GeometryList &geometry = stage.geometry();
     const PolygonList &kept = display.geometry().polygons(); // as the DS's RAM_COUNT reads
@@ -433,7 +433,7 @@ void collectDetails(const DisplayEmulator &display, const DisplayState &state, c
 
     // --- Audio ---
     PlayingEffect playing[EFFECT_CHANNELS];
-    const int n = pc_audio::effectLog().playing(audio::frame(), playing, EFFECT_CHANNELS);
+    const int n = pc_tools::effectLog().playing(audio::frame(), playing, EFFECT_CHANNELS);
     out.effects.assign(playing, playing + n);
     out.music = audio::music();
     out.jingle = audio::jingle();

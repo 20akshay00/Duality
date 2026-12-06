@@ -5,7 +5,7 @@
 // full, every polygon after is dropped. So the balls sent last get holes, then vanish, and as the
 // camera turns the number kept changes, so they flicker.
 //
-// The sharing rule follows duality's PC geometry engine (platform/pc/polygon_list.h): a polygon of
+// The sharing rule follows duality's PC geometry engine (platform/pc/ds_display/polygon_list.h): a polygon of
 // a strip that follows a kept polygon of the same strip stores two new vertices; any other quad
 // stores four and a triangle three. Spheres are built like render/primitive_meshes.cpp's
 // SphereMesh: triangles at the poles, quad strips between, one strip per ring.

@@ -6,7 +6,7 @@
 #include "editor/canvas/preview_scene.h"
 #include "editor/canvas/viewport_3d.h"
 #include "duality/nodes/3d/animation_player.h"
-#include "duality/platform/pc/monitor/monitor_style.h"
+#include "duality/pc_tools/monitor/monitor_style.h"
 
 #include "imgui.h"
 

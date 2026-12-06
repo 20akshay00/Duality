@@ -3,7 +3,7 @@
 #include "editor/app/editor_icons.h"
 #include "editor/app/list_keys.h"
 #include "editor/app/text_input.h"
-#include "duality/platform/pc/monitor/monitor_style.h"
+#include "duality/pc_tools/monitor/monitor_style.h"
 
 #include "imgui.h"
 

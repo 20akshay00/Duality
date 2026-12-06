@@ -11,15 +11,14 @@
 
 #pragma once
 
-#include "duality/audio/chip_sound.h"
-
 #include <cstdint>
 
 class PsgChannel
 {
 public:
-    // Starts the wave from its first step (noise: the register reset).
-    void start(ChipWave wave, int rate, int volume, int duty);
+    // Starts the wave from its first step: a square wave (channels 8-13) or noise (14-15; the
+    // register reset).
+    void start(bool noise, int rate, int volume, int duty);
     // A playing channel's new values (as the DS's soundSetFreq / Volume / WaveDuty).
     void set(int rate, int volume, int duty);
     void stop() { active_ = false; }
@@ -30,7 +29,7 @@ public:
     int next(int outputRate);
 
 private:
-    ChipWave wave_ = ChipWave::Square;
+    bool isNoise_ = false;
     bool active_ = false;
     int rate_ = 0, volume_ = 0, duty_ = 3;
     uint32_t fraction_ = 0; // progress to the next step, in rate units of outputRate

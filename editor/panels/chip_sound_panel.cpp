@@ -3,7 +3,7 @@
 #include "editor/app/asset_audio.h"
 #include "editor/app/editor_checkbox.h"
 #include "editor/app/editor_tooltip.h"
-#include "duality/platform/pc/monitor/monitor_style.h"
+#include "duality/pc_tools/monitor/monitor_style.h"
 #include "duality/tools/chip_sound_presets.h"
 
 #include "imgui.h"

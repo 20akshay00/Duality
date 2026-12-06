@@ -76,8 +76,9 @@ Renderer in nodes/tree/ reads the tree and hands render/ plain data: a Label pas
 in `nodes/`, what a node is (object/), running the tree (tree/), scene files (io/), and the node
 types by domain (2d/, audio/, gui/). "Scene" means a scene file, as in Godot. General-purpose
 maths goes in `core/math/`, never in the file that first needs it. Game code never includes
-`platform/`; the PC host (`platform/pc/`) is the program itself and may read the tree (scene
-files, F2 shapes). Engine macros use the `DL_` prefix.
+`platform/`. The PC host's tooling that reads the tree (resource monitor, scene-file reloading, F2
+shapes) lives in `pc_tools/`, above the nodes; `platform/pc/` calls it through
+`pc_tool_hooks.h`, which the PC `main.cpp` fills in. Engine macros use the `DL_` prefix.
 
 ## Using duality from a game
 
@@ -489,7 +490,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - A budget overlay you can toggle: CPU %, sprites n/128 and matrices n/32 per screen, VRAM used,
   scene memory used, drop counters.
 - **The resource monitor (PC host, F4; step 3a', done 2026-11-26):** a second window, drawn with
-  Dear ImGui in the editor's identity (`platform/pc/monitor/`). Panels: Overview (first what needs
+  Dear ImGui in the editor's identity (`pc_tools/monitor/`). Panels: Overview (first what needs
   attention: anything that failed, is full or past three quarters at its highest, each a link to
   its tab; then every counter, the two screens side by side, now and highest against capacity),
   Sprites (each screen's OAM entries and the node each came from; a click outlines it in the
@@ -505,7 +506,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   **Tooling costs the DS nothing (decided 2026-11-26):** what only the tools need is recorded on
   the PC side. The renderer writes OAM owners only into an `OamOwners` record the monitor hands it
   (`Renderer::recordOwners`; on the DS a null pointer); effects are logged by the PC host's audio
-  (`platform/pc/monitor/effect_log.h`); the new accessors are inline or dropped by the DS linker
+  (`pc_tools/monitor/effect_log.h`); the new accessors are inline or dropped by the DS linker
   (`--gc-sections`). Frame-stage times (`app::frameTimes()`, 40 bytes, 11 timer reads a frame) are
   kept in raw ticks, converted only by a reader, and stay for a DS overlay.
 - Assertions in development builds; a crash screen with message, file and line.
@@ -2336,7 +2337,7 @@ Furnace music, then peripherals.
   `soundPlayNoiseChannel`, `soundSetFreq` / `Volume` / `WaveDuty`, `soundKill`), which BlocksDS' ARM7
   program with Maxmod also handles (checked in its disassembly: `installSoundFIFO` in `main`). Only what
   changed is sent. The rate is passed as steps a second (8 x the tone).
-- **The PC host** emulates the channels (`audio/psg_channel.h`, GBATEK's square and noise) and adds them to
+- **The PC host** emulates the channels (`platform/pc/ds_sound/psg_channel.h`, GBATEK's square and noise) and adds them to
   headless Maxmod's mix at the level a full-scale effect has there (>> 11: measured from its mixer's
   divisor). Checked with `DUALITY_AUDIO_DUMP`: the showcase's select sound at 660 Hz, then a fifth up, 13
   frames, peak 8 of 127 as computed.
@@ -2521,7 +2522,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   The PC keeps texture memory in `DisplayEmulator` for 3D-6. Monitor: 3D polygons, vertices and list bytes (the
   Overview's "3D" table once a scene draws 3D). `examples/cube`: a spinning cube by raw commands, a code-made
   checker texture. Not yet: the PC draws no 3D (3D-5, 3D-6); the DS's own RAM_COUNT isn't read.
-- **Built (3D-5, 2026-11-30): the geometry engine on the PC** (docs/3d.html, section 5d). `platform/pc/geometry_engine.h`:
+- **Built (3D-5, 2026-11-30): the geometry engine on the PC** (docs/3d.html, section 5d). `platform/pc/ds_display/geometry_engine.h`:
   `GeometryEngine` reads the packed list (the dummy word after a group ending without parameters, as GeometryList
   writes it) and models the DS from GBATEK in the hardware's fixed point: matrix modes (mode 2 = position and
   vector, except MatrixScale; mode 1 pushes both stacks), stacks (31 position slots, slot 31 and pointers past it set
@@ -2529,8 +2530,8 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   VTX_16/10/XY/XZ/YZ/DIFF on the last given vertex (POS_TEST overwrites it); lighting at NORMAL with the light bits
   latched at BEGIN, the half vector, the shininess table, DIF_AMB's "set vertex colour"; texture-coordinate modes
   0-3; primitives (strips: odd triangles turned, quads 0 1 3 2); culling; the far-plane rule; clipping
-  (`platform/pc/polygon_clipper.h`, Sutherland-Hodgman, at most 10 vertices); the viewport; 1-dot polygons behind
-  DISP_1DOT_DEPTH; box, position and vector tests. Output: `platform/pc/polygon_list.h` `PolygonList` (vertex RAM:
+  (`platform/pc/ds_display/polygon_clipper.h`, Sutherland-Hodgman, at most 10 vertices); the viewport; 1-dot polygons behind
+  DISP_1DOT_DEPTH; box, position and vector tests. Output: `platform/pc/ds_display/polygon_list.h` `PolygonList` (vertex RAM:
   whole-pixel x/y from the top, 24-bit depth, w, 6-bit colour, 1.11.4 texture coordinates; polygon RAM: vertex
   indices, facing, POLYGON_ATTR, TEXIMAGE_PARAM, PLTT_BASE; overflow; the swap's sort and depth mode), double-buffered
   like the hardware, state kept across frames. `DisplayEmulator::runGeometry` runs the frame's list while the main
@@ -2539,13 +2540,13 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   geometry_engine.h and docs/3d-plan.md "Made in 3D-5"): product rounding, the facing test, plane order and
   interpolation, viewport width, the depth formula, strip vertex sharing, lighting precision, texture-coordinate
   shifts, the box test. Small differences from the DS are accepted (owner): noted in docs/3d.html 5d, not chased. Tests: tests/platform/test_geometry_engine.cpp (hand-worked results; the cube's own list).
-- **Built (3D-6, 2026-11-30): the rendering engine on the PC** (docs/3d.html, section 5e). `platform/pc/rendering_engine.h`:
+- **Built (3D-6, 2026-11-30): the rendering engine on the PC** (docs/3d.html, section 5e). `platform/pc/ds_display/rendering_engine.h`:
   `RenderingEngine` draws the swapped `PolygonList` into a 256 x 192 picture of `ThreeDPixel`s (6-bit colour, 5-bit
   alpha, 24-bit depth, opaque and translucent polygon IDs, fog flag) over CLEAR_COLOR / CLEAR_DEPTH: opaque polygons
   then translucent ones (alpha 1-30 or an A3I5 / A5I3 texture), each sorted by lowest then highest screen y (translucent
   in list order with manual sorting); coverage by pixel centres, top-left rule; wireframe and zero-area polygons as
   lines; colour, texture coordinates and w perspective-correct (w reduced to 16 bits), Z linear; depth less / equal
-  (0x200), Z- or W-buffer; textures from `platform/pc/texture_sampler.h` (all seven formats straight from texture
+  (0x200), Z- or W-buffer; textures from `platform/pc/ds_display/texture_sampler.h` (all seven formats straight from texture
   memory, repeat / flip / clamp, nearest); modulation and decal; alpha test (`ThreeDState::alphaTestReference`, new,
   written to ALPHA_TEST_REF on the DS); translucent blending, same-ID refusal, optional depth write. The display
   emulator runs it in `runGeometry` (while the main plan gives BG0 the 3D role) and composes the picture as BG0 at
@@ -2929,7 +2930,7 @@ discussion before it's built.
   Separately, C++ code hot reload on the PC host would shorten iteration without changing the
   DS side.
 - **Scene file watching: polling vs. OS notifications** (decided 2026-11-23: keep polling for now).
-  The PC host checks scene files' time and size every 15 frames (`platform/pc/scene_files.cpp`);
+  The PC host checks scene files' time and size every 15 frames (`pc_tools/scene_files.cpp`);
   measured 0.38 ms per check of one file on Windows, about 0.15% of a core, growing with the
   number of files. Event-driven alternatives: per-OS APIs (`ReadDirectoryChangesW`, `inotify`,
   `FSEvents`) or a small library (dmon, efsw); they still need the same "wait until it settles"

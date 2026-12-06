@@ -5,9 +5,9 @@
 #include "duality/audio/audio.h"
 #include "duality/audio/chip_channels.h"
 #include "duality/audio/chip_voice.h"
-#include "duality/audio/psg_channel.h"
 #include "duality/nodes/audio/audio_stream_player.h"
 #include "duality/nodes/tree/scene_tree.h"
+#include "duality/platform/pc/ds_sound/psg_channel.h"
 #include "duality/tools/chip_sound_file.h"
 #include "duality/tools/chip_sound_presets.h"
 #include "duality/tools/sound_converter.h"
@@ -143,7 +143,7 @@ TEST(chip_voice_duty_sweeps_within_its_range)
 TEST(psg_square_is_high_for_duty_plus_one_eighths)
 {
     PsgChannel c;
-    c.start(ChipWave::Square, 8, 127, 1); // one step a sample; 2 of 8 high
+    c.start(false, 8, 127, 1); // one step a sample; 2 of 8 high
     std::vector<int> out;
     for (int i = 0; i < 16; i++)
         out.push_back(c.next(8));
@@ -158,7 +158,7 @@ TEST(psg_square_is_high_for_duty_plus_one_eighths)
 TEST(psg_noise_repeats_every_32767_steps)
 {
     PsgChannel c;
-    c.start(ChipWave::Noise, 1, 127, 0);
+    c.start(true, 1, 127, 0);
     std::vector<int> first;
     for (int i = 0; i < 32767; i++)
         first.push_back(c.next(1));

@@ -3,8 +3,8 @@
 // a mask like windows 0 and 1 with WININ / WINOUT.
 
 #include "duality/nodes/tree/renderer.h"
-#include "duality/platform/pc/display_emulator.h"
 #include "duality/nodes/tree/transition.h"
+#include "duality/platform/pc/ds_display/display_emulator.h"
 #include "tests/check.h"
 
 #include <vector>

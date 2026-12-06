@@ -1,0 +1,31 @@
+# platform/pc
+
+The PC host's half of the platform interface (`platform/platform.h`, `os.h`): an SDL3 window that
+behaves like a DS. Walkthrough: docs/pc-host.html. Only this folder includes SDL.
+
+## Parts
+
+- Files at the top: the platform itself. `platform.cpp` (window, events, frame timing, pause and lid
+  keys), `audio.cpp` (Maxmod's headless player and the chip-sound mixer), `microphone.cpp`, `storage.cpp`,
+  `os.cpp`, `panic.cpp`, `rom_files.cpp`, `dsi_link_stand_in`, `host_options.h` (the command line).
+- `ds_display/`: the PC's model of the DS display hardware. `DisplayEmulator` (2D engines, compositing)
+  owns the 3D `GeometryEngine` -> `PolygonList` -> `RenderingEngine` chain. SDL-free.
+- `ds_sound/`: `PsgChannel`, the DS's tone and noise channels. SDL-free.
+- `main.cpp`: the program's entry point (the top layer, like `platform/nds/main.cpp`).
+
+## Invariants
+
+- `ds_display/` and `ds_sound/` stay SDL-free: the tests, the editor and (for `ds_sound/`) the converter
+  compile them on their own (`tools/test.mk`, `editor.mk`, `duality.mk`). The rest of this folder is
+  only in `build pc`.
+- The platform never includes the layers above it. The PC's tooling (resource monitor, scene-file
+  reloading, F2 shapes) lives in `duality/pc_tools/` and is called through `pc_tool_hooks.h`;
+  `main.cpp` fills the hooks in (`pc_tools::install`). A new tool key or per-frame tool goes there.
+- The models work in the hardware's fixed point; their tests (`tests/platform/`) include pixel
+  comparisons with melonDS captures.
+
+## Gotchas
+
+- `quit()` must unload the scene while the platform is still alive (the `quitting` hook does this).
+- `ds_display/rendering_engine.cpp` and `texture_sampler.cpp` still read `render/texel_format.h` and
+  `texture_memory` (an `ALLOWED` debt, for the render/ reorg).

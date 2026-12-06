@@ -1,4 +1,4 @@
-#include "duality/platform/pc/monitor/monitor_window.h"
+#include "duality/pc_tools/monitor/monitor_window.h"
 
 #include "duality/app.h"
 #include "duality/core/assert.h"

@@ -6,7 +6,7 @@
 #include "duality/nodes/2d/background2d.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
-#include "duality/platform/pc/display_emulator.h"
+#include "duality/platform/pc/ds_display/display_emulator.h"
 #include "duality/render/bitmap_palette.h"
 #include "duality/render/canvas_texture.h"
 #include "duality/render/screen_plan_change.h"

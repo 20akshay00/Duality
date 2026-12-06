@@ -6,10 +6,10 @@
 # doubles as a tripwire: engine code outside platform/ that includes DS-only
 # headers breaks this build.
 #
-# One exception: the PC host's DisplayEmulator (platform/pc/display_emulator.cpp) and its 3D
-# geometry and rendering engines (geometry_engine.cpp, polygon_clipper.cpp, rendering_engine.cpp,
-# texture_sampler.cpp) are SDL-free on purpose, so their
-# results can be tested pixel by pixel. Also the
+# The exceptions: the PC's models of the DS hardware (platform/pc/ds_display/: the display
+# emulator and the 3D geometry and rendering engines; platform/pc/ds_sound/: the tone channels)
+# are SDL-free on purpose, so their results can be tested sample by sample and pixel by pixel.
+# duality/pc_tools/ (the PC host's monitor, scene reloading) is left out like platform/pc. Also the
 # editor's document layer (editor/document: no SDL, no ImGui) and the canvas's view maths
 # (editor/canvas/canvas_view.cpp), the logo (editor/app/editor_logo.cpp), the Output panel's highlighting (editor/app/log_highlight.cpp), shape geometry (editor/canvas/gizmos/shape_geometry.cpp), the
 # type catalog and the script templates (editor/project/), tested in tests/editor/.
@@ -22,8 +22,8 @@ UBSAN    := -fsanitize=undefined -fsanitize-undefined-trap-on-error
 OUT      := build/tests
 
 SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
-                                            -not -path 'duality/platform/pc/*') \
-        duality/platform/pc/display_emulator.cpp duality/platform/pc/geometry_engine.cpp duality/platform/pc/polygon_clipper.cpp duality/platform/pc/rendering_engine.cpp duality/platform/pc/texture_sampler.cpp \
+                                            -not -path 'duality/platform/pc/*' -not -path 'duality/pc_tools/*') \
+        $(wildcard duality/platform/pc/ds_display/*.cpp duality/platform/pc/ds_sound/*.cpp) \
         $(shell find editor/document -name '*.cpp') \
         editor/app/editor_logo.cpp editor/app/log_highlight.cpp \
         editor/canvas/canvas_view.cpp editor/canvas/orbit_camera.cpp editor/canvas/transform_gizmo_3d.cpp editor/canvas/view_3d_renderer.cpp editor/canvas/view_grid.cpp editor/canvas/gizmos/shape_geometry.cpp editor/canvas/json_tokens.cpp \

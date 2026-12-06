@@ -29,10 +29,10 @@
 #pragma once
 
 #include "duality/core/memory/block_allocator.h"
-#include "duality/platform/screen_plan.h"
 #include "duality/platform/display_state.h"
-#include "duality/platform/pc/geometry_engine.h"
-#include "duality/platform/pc/rendering_engine.h"
+#include "duality/platform/pc/ds_display/geometry_engine.h"
+#include "duality/platform/pc/ds_display/rendering_engine.h"
+#include "duality/platform/screen_plan.h"
 #include "duality/platform/vram_recipe.h"
 
 #include <cstdint>

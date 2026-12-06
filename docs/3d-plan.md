@@ -133,7 +133,7 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
 
 ### 3D-1 The console's VRAM plan
 - Depends: 3D-0. Read: platform/screen_plan.h/.cpp, platform/nds/platform.cpp (bank setup),
-  render/screen_plan_change.*, platform/pc/display_emulator.h.
+  render/screen_plan_change.*, platform/pc/ds_display/display_emulator.h.
 - Build: the screen plan grows a whole-console part: a `3D` role for main BG0, the chosen recipe,
   bank assignments (A-I) derived from it; layoutVram per engine from the banks it got; the DS applies
   it; DisplayState/the emulator know where things live. Nothing names a bank any more: every user
@@ -178,7 +178,7 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
 - Done when: the cube in melonDS (owner checks); counters in the monitor; DMA channel use documented.
 
 ### 3D-5 PC renderer 1: the geometry engine (large: may take two sessions)
-- Depends: 3D-4. Read: platform/pc/display_emulator.*, GBATEK 3D sections.
+- Depends: 3D-4. Read: platform/pc/ds_display/display_emulator.*, GBATEK 3D sections.
 - Build: the PC consumes the same command list, modelled exactly (fixed point, the hardware's
   precision): matrix stacks, transforms, clipping, lighting, texture coordinate transforms,
   box/position tests -> the polygon list the renderer will fill; the same counts as the DS.
@@ -225,7 +225,7 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
   2284 words, so the 8192-word list holds about a quarter of the hardware's 6144 vertices, and the copy costs CPU time
   every frame. The usual DS way (libnds's `glCallList`) sends a prepared list by DMA straight from its own memory.
 - Depends: 3D-9. Read: platform/geometry_list.h, platform/nds/platform.cpp (sendGeometry, DMA channel 3),
-  platform/pc/geometry_engine.h, platform/pc/display_emulator.cpp (runGeometry), the monitor's list counters.
+  platform/pc/ds_display/geometry_engine.h, platform/pc/ds_display/display_emulator.cpp (runGeometry), the monitor's list counters.
 - Build: the list records a mesh as a reference (address, word count, its polygons / vertices), not a copy; the frame
   goes out as segments in order (own words, a mesh's words, own words, ...): on the DS one FIFO DMA per segment on
   channel 3, the CPU starting each when the last ends (it already waits during the send); on the PC the geometry

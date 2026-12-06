@@ -10,8 +10,9 @@
 // in for the SD card (save/card.h; or DUALITY_CARD_DIR).
 
 #include "duality/app.h"
+#include "duality/pc_tools/pc_tools.h"
+#include "duality/pc_tools/scene_files.h"
 #include "duality/platform/pc/host_options.h"
-#include "duality/platform/pc/scene_files.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h> // lets SDL adapt main() where a platform needs it
@@ -73,6 +74,8 @@ int main(int argc, char **argv)
                  "'\nusage: [--scene NAME] [--scene-other NAME] [--scenes DIR] [--shapes] [--paused] [--monitor] "
                  "[--scale N] [--mute] [--card DIR]");
     }
+
+    pc_tools::install(); // the resource monitor, scene-file reloading, overlays
 
     // Errors in other scenes don't stop the game: they're shown over it until fixed.
     scene_files::loadAll(dir);

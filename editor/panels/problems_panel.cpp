@@ -2,7 +2,7 @@
 
 #include "editor/app/editor_tooltip.h"
 #include "editor/panels/panel_focus.h"
-#include "duality/platform/pc/monitor/monitor_style.h"
+#include "duality/pc_tools/monitor/monitor_style.h"
 
 #include "imgui.h"
 

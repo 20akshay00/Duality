@@ -11,7 +11,7 @@
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/display_state.h"
 #include "duality/platform/geometry_list.h"
-#include "duality/platform/pc/geometry_engine.h"
+#include "duality/platform/pc/ds_display/geometry_engine.h"
 #include "duality/render/fog_table.h"
 #include "duality/render/screen_plan_change.h"
 #include "duality/render/textures_3d.h"

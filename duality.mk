@@ -160,9 +160,10 @@ GAME_SRCS_LIST := $(BUILDDIR)/game_sources.list
 $(shell mkdir -p $(BUILDDIR); echo "$(sort $(GAME_SRCS))" > $(GAME_SRCS_LIST).new; \
         cmp -s $(GAME_SRCS_LIST).new $(GAME_SRCS_LIST) || cp $(GAME_SRCS_LIST).new $(GAME_SRCS_LIST); \
         rm -f $(GAME_SRCS_LIST).new)
-# Each platform/X/ folder is compiled only for platform X; duality/tools/ is PC-only code
-# (scene writer, converter): neither is part of the ROM.
+# Each platform/X/ folder is compiled only for platform X; duality/tools/ (scene writer, converter)
+# and duality/pc_tools/ (the PC host's monitor, scene reloading) are PC-only: none is in the ROM.
 ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/duality/tools/*" \
+                                                       -not -path "*/duality/pc_tools/*" \
                                                        -not -path "*/platform/pc/*")
 
 # Game sources build into build/game/...; engine sources into the shared folder
@@ -198,10 +199,13 @@ ifeq ($(strip $(SCENES)),)
 endif
 endif
 
-# The converter: the engine minus platform/nds, the game's sources, tools/dlscene.
+# The converter: the engine minus platform/nds, platform/pc (but its SDL-free model of the DS's
+# tone channels, for chip sounds) and pc_tools, the game's sources, tools/dlscene.
 HOSTDIR          := $(BUILDDIR)/host
 HOST_ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/platform/nds/*" \
-                                                            -not -path "*/platform/pc/*") \
+                                                            -not -path "*/platform/pc/*" \
+                                                            -not -path "*/duality/pc_tools/*") \
+                    $(wildcard $(DUALITY)/duality/platform/pc/ds_sound/*.cpp) \
                     $(wildcard $(DUALITY)/tools/dlscene/*.cpp)
 HOST_CXXFLAGS    := -std=c++20 -O1 -I$(DUALITY) -I. $(DEFINES)
 HOST_ENGINE_DIR  := $(call engineDir,host,$(HOST_CXX) $(HOST_CXXFLAGS))
@@ -558,7 +562,7 @@ PC_NAME_CPP    := $(PCDIR)/game_name.cpp
 HOST_CC        ?= gcc
 MAXMOD_SRCS    := $(wildcard $(DUALITY)/third_party/maxmod/source/*/*.c)
 # Dear ImGui (third_party/imgui/README.md): the resource monitor's window (F4,
-# platform/pc/monitor/), with its SDL3 and SDL_Renderer backends.
+# pc_tools/monitor/), with its SDL3 and SDL_Renderer backends.
 IMGUI_DIR      := $(DUALITY)/third_party/imgui
 IMGUI_SRCS     := $(addprefix $(IMGUI_DIR)/,imgui.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp \
                     backends/imgui_impl_sdl3.cpp backends/imgui_impl_sdlrenderer3.cpp)

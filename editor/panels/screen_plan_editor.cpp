@@ -1,6 +1,6 @@
 #include "editor/panels/screen_plan_editor.h"
 
-#include "duality/platform/pc/monitor/monitor_style.h"
+#include "duality/pc_tools/monitor/monitor_style.h"
 #include "editor/app/editor_tooltip.h"
 
 #include "imgui.h"

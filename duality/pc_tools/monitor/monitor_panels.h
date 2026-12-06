@@ -16,10 +16,10 @@
 
 #pragma once
 
-#include "duality/platform/pc/monitor/counter_marks.h"
-#include "duality/platform/pc/monitor/frame_history.h"
-#include "duality/platform/pc/monitor/monitor_style.h"
-#include "duality/platform/pc/monitor/resource_snapshot.h"
+#include "duality/pc_tools/monitor/counter_marks.h"
+#include "duality/pc_tools/monitor/frame_history.h"
+#include "duality/pc_tools/monitor/monitor_style.h"
+#include "duality/pc_tools/monitor/resource_snapshot.h"
 
 // What is selected in the monitor: a sprite node, or what owns a VRAM run (a
 // texture, keyboard or label). Pointers only to compare with; never dereferenced.

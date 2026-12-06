@@ -92,8 +92,8 @@ a DS. Purpose: a fast edit-and-see loop (scene files reload while the game runs)
 crash checking, without the build-flash-emulator round trip. melonDS stays the reference for how the game
 really behaves on the hardware.</p>
 <div class="banner"><b>Status: phase 2 done (2a, 2b, 2c).</b> <code>build pc</code> / <code>run pc</code> run the demo in a window, drawn by
-<code>duality/platform/pc/display_emulator.cpp</code> (8 pixel tests). Saving a scene file reloads it within
-about half a second (<code>platform/pc/scene_files.cpp</code>); errors appear over the top screen; F5 restarts the
+<code>duality/platform/pc/ds_display/display_emulator.cpp</code> (8 pixel tests). Saving a scene file reloads it within
+about half a second (<code>pc_tools/scene_files.cpp</code>); errors appear over the top screen; F5 restarts the
 running scene. F5 <i>in VS Code</i> builds a debug version and starts it under gdb; UBSan checks are compiled into
 every PC build. Decisions at the end.
 Principle: <b>cross-platform wherever possible</b>: standard C++ plus SDL3, built with make and found through

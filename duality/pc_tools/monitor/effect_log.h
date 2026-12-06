@@ -1,6 +1,6 @@
 // EffectLog: the sound effects started recently and when each ends, for the resource
-// monitor's Audio panel. PC only: the PC host's audio (platform/pc/audio.cpp) records
-// every effect it is asked to play, so the DS build carries none of this.
+// monitor's Audio panel. PC only: the PC host's audio (platform/pc/audio.cpp) reports every
+// effect it is asked to play, and pc_tools.cpp records it here, so the DS build carries none of this.
 //
 // "Playing" is by the engine's clock (audio::frame()): an effect counts until its
 // length at its pitch has passed. It can't see an effect Maxmod cut short for want

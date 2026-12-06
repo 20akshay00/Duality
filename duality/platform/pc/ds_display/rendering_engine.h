@@ -53,7 +53,7 @@
 #pragma once
 
 #include "duality/platform/display_state.h" // ThreeDState
-#include "duality/platform/pc/polygon_list.h"
+#include "duality/platform/pc/ds_display/polygon_list.h"
 
 #include <cstdint>
 #include <vector>

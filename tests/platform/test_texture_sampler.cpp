@@ -1,9 +1,9 @@
-// Tests for sampleTexture (platform/pc/texture_sampler.h): one texel of each of the seven formats,
+// Tests for sampleTexture (platform/pc/ds_display/texture_sampler.h): one texel of each of the seven formats,
 // read from texture memory as GBATEK lays them out, and repeat / flip / clamp.
 
 #include "duality/core/color.h"
 #include "duality/platform/gx_command.h"
-#include "duality/platform/pc/texture_sampler.h"
+#include "duality/platform/pc/ds_display/texture_sampler.h"
 #include "duality/render/texel_format.h"
 #include "tests/check.h"
 

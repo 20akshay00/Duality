@@ -49,8 +49,8 @@
 #include "duality/core/math/linalg/gx_matrix.h"
 #include "duality/platform/geometry_list.h"
 #include "duality/platform/gx_command.h"
-#include "duality/platform/pc/polygon_clipper.h"
-#include "duality/platform/pc/polygon_list.h"
+#include "duality/platform/pc/ds_display/polygon_clipper.h"
+#include "duality/platform/pc/ds_display/polygon_list.h"
 
 #include <cstdint>
 #include <vector>

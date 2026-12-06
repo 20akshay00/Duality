@@ -324,7 +324,7 @@ effects. Both busy: the sound that started first is cut off</td></tr>
 <tr><td>Cost</td><td>44 bytes a sound (<code>ChipSound</code>, compiled into the program); no RAM for samples. A few FIFO
 messages a frame while one plays (only what changed is sent)</td></tr>
 <tr><td>Same everywhere</td><td>One integer-only stepper (<code>audio/chip_voice.h</code>) for the DS, the PC host, the
-editor's preview and the tests; the PC emulates the channel (<code>audio/psg_channel.h</code>)</td></tr>
+editor's preview and the tests; the PC emulates the channel (<code>platform/pc/ds_sound/psg_channel.h</code>)</td></tr>
 </table>
 <h3>The flow</h3>
 <div class="flow">

@@ -1,7 +1,7 @@
 // Tests for DisplayEmulator (platform/pc): the PC host's copy of the DS
 // sprite engine. Each test pins down one hardware rule.
 
-#include "duality/platform/pc/display_emulator.h"
+#include "duality/platform/pc/ds_display/display_emulator.h"
 #include "tests/check.h"
 
 #include <vector>

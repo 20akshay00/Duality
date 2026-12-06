@@ -1,7 +1,7 @@
 #include "duality/tools/chip_sound_file.h"
 
 #include "duality/audio/chip_voice.h"
-#include "duality/audio/psg_channel.h"
+#include "duality/platform/pc/ds_sound/psg_channel.h"
 
 #include "third_party/nlohmann/json.hpp"
 
@@ -182,7 +182,7 @@ Pcm renderChipSound(const ChipSound &sound, int rate)
         if (!f.playing)
             break;
         if (frame == 0)
-            channel.start(sound.wave, f.rate, f.volume, f.duty);
+            channel.start(sound.wave == ChipWave::Noise, f.rate, f.volume, f.duty);
         else
             channel.set(f.rate, f.volume, f.duty);
         const int64_t from = int64_t(frame) * rate / 60, to = int64_t(frame + 1) * rate / 60;

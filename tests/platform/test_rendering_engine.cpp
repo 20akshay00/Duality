@@ -1,4 +1,4 @@
-// Tests for RenderingEngine (platform/pc/rendering_engine.h): polygon lists made by hand (screen
+// Tests for RenderingEngine (platform/pc/ds_display/rendering_engine.h): polygon lists made by hand (screen
 // vertices, as the geometry engine leaves them) drawn into the 3D picture, one rule per test:
 // clearing, coverage, depth, interpolation, translucency and order, wireframe, the special passes
 // (edge marking, antialiasing, shadow volumes, the rear plane bitmap), textures. Then the whole
@@ -8,8 +8,8 @@
 #include "duality/core/math/linalg/projection.h"
 #include "duality/core/math/linalg/transform3d.h"
 #include "duality/platform/geometry_list.h"
-#include "duality/platform/pc/display_emulator.h"
-#include "duality/platform/pc/rendering_engine.h"
+#include "duality/platform/pc/ds_display/display_emulator.h"
+#include "duality/platform/pc/ds_display/rendering_engine.h"
 #include "duality/render/texel_format.h"
 #include "examples/cube/source/raw_cube_scene.h" // the still scenes' commands, shared with the DS
 #include "tests/check.h"

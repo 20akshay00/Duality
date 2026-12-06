@@ -7,7 +7,7 @@
 # Linux / macOS: make -f editor.mk, with g++ or clang (C++20, #embed) and SDL3 from the system.
 #
 # Sources: editor/ (the program), the engine's PC tools it uses (duality/tools: scene
-# files, project files), the tools' visual identity (platform/pc/monitor/monitor_style),
+# files, project files), the tools' visual identity (pc_tools/monitor/monitor_style),
 # and Dear ImGui. Editor code is compiled with UBSan like the PC host; ImGui with its
 # own flags (no UBSan, no warnings), as for the PC host.
 
@@ -36,9 +36,9 @@ endif
 
 IMGUI_DIR  := third_party/imgui
 SRCS       := $(shell find editor -name '*.cpp') \
-              $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' -not -path 'duality/platform/pc/*') \
-              duality/platform/pc/display_emulator.cpp duality/platform/pc/geometry_engine.cpp duality/platform/pc/polygon_clipper.cpp duality/platform/pc/rendering_engine.cpp duality/platform/pc/texture_sampler.cpp \
-              duality/platform/pc/monitor/monitor_style.cpp \
+              $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' -not -path 'duality/platform/pc/*' -not -path 'duality/pc_tools/*') \
+              $(wildcard duality/platform/pc/ds_display/*.cpp duality/platform/pc/ds_sound/*.cpp) \
+              duality/pc_tools/monitor/monitor_style.cpp \
               link/dsi_watcher.cpp link/watch_stream.cpp link/dsi_choice.cpp link/frames_history.cpp \
               $(if $(filter Windows_NT,$(OS)),link/sender.cpp link/pc_socket.cpp)
 IMGUI_SRCS := $(addprefix $(IMGUI_DIR)/,imgui.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp \
@@ -52,9 +52,9 @@ OBJS       := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
 # The 3D view's per-pixel code (the PC's 3D engines, editor/canvas/view_3d_renderer.h) at -O2
 # without UBSan: about twice as fast as -O1 with it. The tests still build it with UBSan.
 # (DEBUG=1 keeps -O0 for everything.)
-HOT_3D_OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,duality/platform/pc/geometry_engine.cpp \
-                 duality/platform/pc/rendering_engine.cpp duality/platform/pc/texture_sampler.cpp \
-                 duality/platform/pc/polygon_clipper.cpp editor/canvas/view_3d_renderer.cpp)
+HOT_3D_OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,duality/platform/pc/ds_display/geometry_engine.cpp \
+                 duality/platform/pc/ds_display/rendering_engine.cpp duality/platform/pc/ds_display/texture_sampler.cpp \
+                 duality/platform/pc/ds_display/polygon_clipper.cpp editor/canvas/view_3d_renderer.cpp)
 ifneq ($(DEBUG),1)
 $(HOT_3D_OBJS): CXXFLAGS := -std=c++20 -O2 -g -Wall -Wextra -I. -I$(IMGUI_DIR) $(SDL_CFLAGS)
 endif

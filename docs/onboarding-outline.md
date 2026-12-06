@@ -250,7 +250,7 @@ Example: `09-sound`: music, an effect on a button, a chip sound on another.
 
 Numbers: *Processors and memory*, *The display and the frame*.
 Read: `docs/pc-host.html` section 6, `duality/core/memory/bump_allocator.h`,
-`duality/platform/pc/monitor/resource_snapshot.h` (the monitor's rows).
+`duality/pc_tools/monitor/resource_snapshot.h` (the monitor's rows).
 
 1. The frame budget in practice: what takes time (main RAM access, divisions, copies).
 2. Measuring: `platform::ticks()`, on the DS, never the PC (the PC is thousands of times faster).

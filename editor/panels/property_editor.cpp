@@ -3,7 +3,7 @@
 
 #include "editor/app/text_input.h"
 #include "editor/panels/asset_drag.h"
-#include "duality/platform/pc/monitor/monitor_style.h"
+#include "duality/pc_tools/monitor/monitor_style.h"
 #include "duality/tools/scene_converter.h" // parseColor, colorText
 
 #include "imgui_internal.h" // GetActiveID

@@ -1,8 +1,8 @@
-#include "duality/audio/psg_channel.h"
+#include "duality/platform/pc/ds_sound/psg_channel.h"
 
-void PsgChannel::start(ChipWave wave, int rate, int volume, int duty)
+void PsgChannel::start(bool noise, int rate, int volume, int duty)
 {
-    wave_ = wave;
+    isNoise_ = noise;
     active_ = true;
     fraction_ = 0;
     step_ = 0;
@@ -23,7 +23,7 @@ int PsgChannel::next(int outputRate)
     if (!active_ || outputRate <= 0)
         return 0;
     int high;
-    if (wave_ == ChipWave::Square)
+    if (!isNoise_)
         high = step_ <= duty_; // high for duty + 1 of the 8 steps
     else
         high = noiseHigh_;
@@ -34,7 +34,7 @@ int PsgChannel::next(int outputRate)
     while (fraction_ >= uint32_t(outputRate))
     {
         fraction_ -= uint32_t(outputRate);
-        if (wave_ == ChipWave::Square)
+        if (!isNoise_)
             step_ = (step_ + 1) & 7;
         else
         {

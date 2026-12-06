@@ -2,7 +2,7 @@
 // debug::printAt writing map entries.
 
 #include "duality/core/debug.h"
-#include "duality/platform/pc/display_emulator.h"
+#include "duality/platform/pc/ds_display/display_emulator.h"
 #include "duality/render/debug_text.h"
 #include "tests/check.h"
 

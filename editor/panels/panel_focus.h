@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "duality/platform/pc/monitor/monitor_style.h"
+#include "duality/pc_tools/monitor/monitor_style.h"
 
 #include "imgui.h"
 #include "imgui_internal.h" // the docked window's tab
