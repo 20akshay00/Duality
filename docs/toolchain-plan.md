@@ -1,7 +1,8 @@
 # Toolchain download from the editor
 
 Goal: someone who has never set up DS homebrew unzips a release, opens the editor and presses Play.
-When the compilers are missing, the editor offers to fetch them. One piece per session.
+The user's own paths come first; fetching the compilers is one option the editor offers, never the
+default it falls into. One piece per session.
 
 ## Hygiene rules (the owner's condition)
 
@@ -23,6 +24,26 @@ When the compilers are missing, the editor offers to fetch them. One piece per s
   can move.
 - No sizes are published. BlocksDS's own setup page was unreachable, so whether it ships prebuilt
   binaries outside Wonderful is unchecked.
+
+## Finding an existing install first
+
+The download is the last resort. The editor checks, in order, and stops at the first that builds:
+
+1. The paths set in Edit > Toolchain: BlocksDS's folder, the ARM GCC folder (Wonderful), and on
+   Windows the MSYS2 folder. Each can be left empty to be found automatically.
+2. The environment: `BLOCKSDS`, `WONDERFUL_TOOLCHAIN` (what duality.mk already reads).
+3. The usual places: `/opt/wonderful`, `/opt/blocksds/core`; on Windows an MSYS2 at `C:\msys64` (or
+   one found from its uninstall entry) with Wonderful inside it.
+4. duality's own `toolchain/`.
+
+"Found" means it works, not that a folder exists: ARM GCC runs and BlocksDS's libnds and ndstool are
+there. A Wonderful install without BlocksDS gets an offer to add that one package to it (its own
+`wf-pacman`, with consent) rather than a second copy. devkitPro's devkitARM doesn't count: its libnds
+is a different library.
+
+When nothing works, the editor says what is missing and offers two equal choices: "Set paths..."
+(opens Edit > Toolchain) and "Download into duality's folder...". It never downloads on its own, and
+the paths stay editable afterwards, so a missed install never forces a duplicate.
 
 ## Design (recommendations; owner to confirm)
 
