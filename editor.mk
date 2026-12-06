@@ -40,7 +40,7 @@ SRCS       := $(shell find editor -name '*.cpp') \
               $(wildcard duality/platform/pc/ds_display/*.cpp duality/platform/pc/ds_sound/*.cpp) \
               duality/pc_tools/monitor/monitor_style.cpp \
               remote_run/dsi_watcher.cpp remote_run/watch_stream.cpp remote_run/dsi_choice.cpp remote_run/frames_history.cpp \
-              $(if $(filter Windows_NT,$(OS)),remote_run/sender.cpp remote_run/pc_socket.cpp)
+              remote_run/sender.cpp remote_run/pc_socket.cpp
 IMGUI_SRCS := $(addprefix $(IMGUI_DIR)/,imgui.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp \
                 backends/imgui_impl_sdl3.cpp backends/imgui_impl_sdlrenderer3.cpp)
 

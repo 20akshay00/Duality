@@ -1,11 +1,19 @@
-# tools/dlsend (the PC side of the link, docs/remote-run.html), built by tools/dlsend.cmd from the
-# repository root in the UCRT64 environment. Static, so it runs without MSYS2's DLLs.
+# tools/dlsend (the PC side of the link, docs/remote-run.html), built from the repository root:
+# `make -f remote_run/dlsend.mk` (on Windows tools/dlsend.cmd does it in the UCRT64 environment).
+# On Windows static, so it runs without MSYS2's DLLs; macOS can't link a static program.
 
-DLSEND := build/tools/dlsend.exe
+HOST_CXX ?= g++
+ifeq ($(OS),Windows_NT)
+    DLSEND      := build/tools/dlsend.exe
+    DLSEND_LIBS := -static -lws2_32 -liphlpapi
+else
+    DLSEND      := build/tools/dlsend
+    DLSEND_LIBS :=
+endif
 LINK_PC_SRCS := remote_run/sender.cpp remote_run/pc_socket.cpp remote_run/dsi_watcher.cpp remote_run/watch_stream.cpp
 
 $(DLSEND): tools/dlsend/main.cpp $(LINK_PC_SRCS) remote_run/sender.h remote_run/pc_socket.h remote_run/dsi_watcher.h \
            remote_run/watch_stream.h remote_run/protocol.h duality/core/hash.h
 	@echo "  HOSTLD  $(notdir $@)"
 	@mkdir -p $(@D)
-	g++ -std=c++20 -O1 -Wall -Wextra -I. -static -o $@ $(filter %.cpp,$^) -lws2_32 -liphlpapi
+	$(HOST_CXX) -std=c++20 -O1 -Wall -Wextra -I. -o $@ $(filter %.cpp,$^) $(DLSEND_LIBS) -pthread

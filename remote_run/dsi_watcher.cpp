@@ -4,24 +4,6 @@
 
 #include <chrono>
 
-#ifndef _WIN32
-
-// Other systems: no Winsock code yet (remote_run/pc_socket.h), so the watcher only says so.
-namespace remote {
-
-void DsiWatcher::start(const std::string &, Handler handler)
-{
-    WatchEvent event;
-    event.status = "Watching a DSi works on Windows only, for now";
-    handler(event);
-}
-
-void DsiWatcher::stop() {}
-
-} // namespace remote
-
-#else
-
 #include "remote_run/pc_socket.h"
 #include "remote_run/sender.h"
 
@@ -119,19 +101,19 @@ bool DsiWatcher::watchOnce(const std::string &address, uint32_t pairingCode, con
         event.status = text;
         handler(event);
     };
-    if (!startWinsock())
+    if (!startSockets())
     {
-        status("Winsock didn't start");
+        status("The network sockets didn't start");
         return false;
     }
-    SocketHandle tcp(socket(AF_INET, SOCK_STREAM, IPPROTO_TCP));
-    if (tcp.id == INVALID_SOCKET)
+    SocketHandle tcp(openSocket(SOCK_STREAM, IPPROTO_TCP));
+    if (tcp.id == NO_SOCKET)
         return true;
     if (!connectWithTimeout(tcp.id, address, LINK_TCP_PORT, 3000).empty())
         return true;
 
     ConnectionHeader header = {WATCH_MAGIC, LINK_VERSION, pairingCode, 0, 0};
-    if (send(tcp.id, reinterpret_cast<const char *>(&header), sizeof header, 0) != sizeof header)
+    if (sendBytes(tcp.id, &header, sizeof header) != int(sizeof header))
         return true;
     std::string line;
     setReceiveTimeout(tcp.id, 5000);
@@ -155,7 +137,7 @@ bool DsiWatcher::watchOnce(const std::string &address, uint32_t pairingCode, con
             return true; // the DSi closed the connection
         if (got < 0)
         {
-            if (WSAGetLastError() != WSAETIMEDOUT)
+            if (!receiveTimedOut())
                 return true;
             silentMillis += int(READ_SLICE_MILLIS);
             if (silentMillis >= SILENCE_MILLIS)
@@ -187,5 +169,3 @@ bool DsiWatcher::watchOnce(const std::string &address, uint32_t pairingCode, con
 }
 
 } // namespace remote
-
-#endif // _WIN32

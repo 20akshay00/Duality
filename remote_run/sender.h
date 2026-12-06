@@ -1,6 +1,6 @@
 // The PC side of the link (docs/remote-run.html): find DSis running the receiver, and send them a
-// build. Used by tools/dlsend now and by the editor's Play target later (step R5). Windows only
-// for now (Winsock). Messages are in remote_run/protocol.h.
+// build. Used by tools/dlsend and the editor's Play target (step R5), on
+// Windows, Linux and macOS (remote_run/pc_socket.h). Messages are in remote_run/protocol.h.
 
 #pragma once
 
@@ -34,7 +34,8 @@ std::string sendRom(const std::string &address, uint32_t pairingCode,
 // said yes, else why not (the DSi's own words: dlrun has nothing to quit).
 std::string sendQuit(const std::string &address, uint32_t pairingCode);
 
-// The pairing codes typed so far, one per DSi (by MAC), in %APPDATA%\duality\paired-dsi.txt.
+// The pairing codes typed so far, one per DSi (by MAC), in duality/paired-dsi.txt beside the editor's settings
+// (%APPDATA% on Windows, ~/.local/share on Linux, ~/Library/Application Support on macOS).
 // loadPairingCode returns 0 when the DSi has never been paired.
 uint32_t loadPairingCode(const std::string &mac);
 void savePairingCode(const std::string &mac, uint32_t code);

@@ -6,9 +6,8 @@
 #include "remote_run/pc_socket.h"
 #include "remote_run/protocol.h"
 
-#include <iphlpapi.h>
-
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -21,42 +20,6 @@ namespace remote {
 
 namespace {
 
-// The broadcast address of each IPv4 network the PC is on (address | ~mask), e.g. the Mobile
-// Hotspot's 192.168.137.255. One limited broadcast (255.255.255.255) would leave by one adapter
-// only, which may not be the hotspot's.
-std::vector<in_addr> broadcastAddresses()
-{
-    std::vector<in_addr> result;
-    ULONG size = 16 * 1024;
-    std::vector<uint8_t> buffer(size);
-    auto *adapters = reinterpret_cast<IP_ADAPTER_ADDRESSES *>(buffer.data());
-    ULONG flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
-    if (GetAdaptersAddresses(AF_INET, flags, nullptr, adapters, &size) == ERROR_BUFFER_OVERFLOW)
-    {
-        buffer.resize(size);
-        adapters = reinterpret_cast<IP_ADAPTER_ADDRESSES *>(buffer.data());
-        if (GetAdaptersAddresses(AF_INET, flags, nullptr, adapters, &size) != NO_ERROR)
-            return result;
-    }
-    for (auto *adapter = adapters; adapter; adapter = adapter->Next)
-    {
-        if (adapter->OperStatus != IfOperStatusUp || adapter->IfType == IF_TYPE_SOFTWARE_LOOPBACK)
-            continue;
-        for (auto *unicast = adapter->FirstUnicastAddress; unicast; unicast = unicast->Next)
-        {
-            auto *ipv4 = reinterpret_cast<sockaddr_in *>(unicast->Address.lpSockaddr);
-            uint8_t prefix = unicast->OnLinkPrefixLength;
-            if (prefix == 0 || prefix >= 31)
-                continue;
-            uint32_t mask = htonl(~0u << (32 - prefix));
-            in_addr broadcast;
-            broadcast.s_addr = ipv4->sin_addr.s_addr | ~mask;
-            result.push_back(broadcast);
-        }
-    }
-    return result;
-}
-
 std::string addressText(const in_addr &address)
 {
     char text[INET_ADDRSTRLEN] = {};
@@ -66,8 +29,19 @@ std::string addressText(const in_addr &address)
 
 std::filesystem::path pairingFile()
 {
-    const char *appData = std::getenv("APPDATA");
-    return std::filesystem::path(appData ? appData : ".") / "duality" / "paired-dsi.txt";
+    // Beside the editor's settings (SDL_GetPrefPath's folders), so one folder holds duality's files.
+    namespace fs = std::filesystem;
+    auto fromEnvironment = [](const char *name) { const char *v = std::getenv(name); return v && *v ? fs::path(v) : fs::path(); };
+#if defined(_WIN32)
+    fs::path base = fromEnvironment("APPDATA");
+#elif defined(__APPLE__)
+    fs::path base = fromEnvironment("HOME") / "Library" / "Application Support";
+#else
+    fs::path base = fromEnvironment("XDG_DATA_HOME");
+    if (base.empty())
+        base = fromEnvironment("HOME") / ".local" / "share";
+#endif
+    return (base.empty() ? fs::path(".") : base) / "duality" / "paired-dsi.txt";
 }
 
 std::map<std::string, uint32_t> readPairingCodes()
@@ -86,18 +60,18 @@ std::map<std::string, uint32_t> readPairingCodes()
 std::vector<FoundDsi> findDsis(int waitMillis, std::string &error)
 {
     std::vector<FoundDsi> found;
-    if (!startWinsock())
+    if (!startSockets())
     {
-        error = "Winsock didn't start";
+        error = "the network sockets didn't start";
         return found;
     }
-    SocketHandle udp(socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP));
-    if (udp.id == INVALID_SOCKET)
+    SocketHandle udp(openSocket(SOCK_DGRAM, IPPROTO_UDP));
+    if (udp.id == NO_SOCKET)
     {
         error = lastSocketError("socket");
         return found;
     }
-    BOOL yes = TRUE;
+    int yes = 1;
     setsockopt(udp.id, SOL_SOCKET, SO_BROADCAST, reinterpret_cast<const char *>(&yes), sizeof yes);
 
     std::string question = std::string(FIND_PREFIX) + " " + std::to_string(LINK_VERSION);
@@ -118,16 +92,17 @@ std::vector<FoundDsi> findDsis(int waitMillis, std::string &error)
     }
 
     // Collect answers until the time is up; a DSi may answer twice if two networks reach it.
-    ULONGLONG deadline = GetTickCount64() + ULONGLONG(waitMillis);
+    using Clock = std::chrono::steady_clock;
+    const Clock::time_point deadline = Clock::now() + std::chrono::milliseconds(waitMillis);
     for (;;)
     {
-        ULONGLONG now = GetTickCount64();
-        if (now >= deadline)
+        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - Clock::now()).count();
+        if (left <= 0)
             break;
-        setReceiveTimeout(udp.id, DWORD(deadline - now));
+        setReceiveTimeout(udp.id, (unsigned long)left);
         char buffer[128];
         sockaddr_in from = {};
-        int fromLength = sizeof from;
+        socklen_t fromLength = sizeof from;
         int received = recvfrom(udp.id, buffer, sizeof buffer - 1, 0,
                                 reinterpret_cast<sockaddr *>(&from), &fromLength);
         if (received <= 0)
@@ -155,13 +130,13 @@ std::string sendRom(const std::string &address, uint32_t pairingCode,
                     const std::vector<uint8_t> &rom,
                     const std::function<void(uint32_t, uint32_t)> &progress)
 {
-    if (!startWinsock())
-        return "Winsock didn't start";
+    if (!startSockets())
+        return "the network sockets didn't start";
     if (rom.empty() || rom.size() > MAX_ROM_BYTES)
         return "the ROM is empty or larger than 32 MB";
 
-    SocketHandle tcp(socket(AF_INET, SOCK_STREAM, IPPROTO_TCP));
-    if (tcp.id == INVALID_SOCKET)
+    SocketHandle tcp(openSocket(SOCK_STREAM, IPPROTO_TCP));
+    if (tcp.id == NO_SOCKET)
         return lastSocketError("socket");
     if (std::string problem = connectWithTimeout(tcp.id, address, LINK_TCP_PORT, 3000); !problem.empty())
         return problem;
@@ -172,7 +147,7 @@ std::string sendRom(const std::string &address, uint32_t pairingCode,
     header.pairingCode = pairingCode;
     header.romSize = uint32_t(rom.size());
     header.romCrc32 = core::crc32(rom.data(), header.romSize);
-    if (send(tcp.id, reinterpret_cast<const char *>(&header), sizeof header, 0) != sizeof header)
+    if (sendBytes(tcp.id, &header, sizeof header) != int(sizeof header))
         return lastSocketError("send");
 
     std::string line;
@@ -186,7 +161,7 @@ std::string sendRom(const std::string &address, uint32_t pairingCode,
     for (uint32_t sent = 0; sent < header.romSize;)
     {
         int length = int(std::min(CHUNK, header.romSize - sent));
-        int put = send(tcp.id, reinterpret_cast<const char *>(rom.data() + sent), length, 0);
+        int put = sendBytes(tcp.id, rom.data() + sent, length);
         if (put <= 0)
             return lastSocketError("send");
         sent += uint32_t(put);
@@ -205,15 +180,15 @@ std::string sendRom(const std::string &address, uint32_t pairingCode,
 
 std::string sendQuit(const std::string &address, uint32_t pairingCode)
 {
-    if (!startWinsock())
-        return "Winsock didn't start";
-    SocketHandle tcp(socket(AF_INET, SOCK_STREAM, IPPROTO_TCP));
-    if (tcp.id == INVALID_SOCKET)
+    if (!startSockets())
+        return "the network sockets didn't start";
+    SocketHandle tcp(openSocket(SOCK_STREAM, IPPROTO_TCP));
+    if (tcp.id == NO_SOCKET)
         return lastSocketError("socket");
     if (std::string problem = connectWithTimeout(tcp.id, address, LINK_TCP_PORT, 3000); !problem.empty())
         return problem;
     const ConnectionHeader header = {QUIT_MAGIC, LINK_VERSION, pairingCode, 0, 0};
-    if (send(tcp.id, reinterpret_cast<const char *>(&header), sizeof header, 0) != sizeof header)
+    if (sendBytes(tcp.id, &header, sizeof header) != int(sizeof header))
         return lastSocketError("send");
     std::string line;
     setReceiveTimeout(tcp.id, 5000);
