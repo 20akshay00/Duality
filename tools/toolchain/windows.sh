@@ -40,8 +40,9 @@ rm "$tc/msys2-base.sfx.exe" "/opt/wonderful/$bootstrap"
 rm -rf /var/cache/pacman/pkg/* /opt/wonderful/pacman/cache/*
 for d in /usr/share /ucrt64/share; do rm -rf "$d"/{locale,man,doc,info,gtk-doc}; done
 trim_wonderful /opt/wonderful
-# The keyring's private key was made on the release machine and would be the same in every copy;
-# MSYS2's first start makes a new one if pacman is ever used. Home and temp files are the
-# release machine's too.
-rm -rf /etc/pacman.d/gnupg /home/* /tmp/*
+# The keyring's private key was made on the release machine and would be the same in every copy.
+# Without it MSYS2's first start would make a new one and refresh the keys over the network (the
+# hygiene rule: nothing is downloaded), so that step goes too; pacman then says the keyring isn't
+# set up if someone runs it. Home and temp files are the release machine's.
+rm -rf /etc/pacman.d/gnupg /etc/post-install/07-pacman-key.post /home/* /tmp/*
 echo "toolchain: $(du -sm "$tc" | cut -f1) MB"

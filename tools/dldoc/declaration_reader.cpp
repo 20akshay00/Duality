@@ -17,6 +17,8 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#else
+#include <dlfcn.h>
 #endif
 
 namespace fs = std::filesystem;
@@ -32,20 +34,28 @@ std::string str(CXString s)
 }
 
 // libclang needs Clang's own headers (stddef.h, the intrinsics): the resource folder
-// beside the library, lib/clang/VERSION, which it doesn't find by itself when another
-// program loads it.
+// lib/clang/VERSION beside the library, which it doesn't always find by itself when another
+// program loads it (MSYS2's; Arch's since Clang 23 looks in /../lib/clang). The library is in
+// bin/ on Windows and in lib/ elsewhere.
 std::string resourceDir()
 {
+    fs::path lib;
 #ifdef _WIN32
-    HMODULE lib = GetModuleHandleA("libclang.dll");
+    HMODULE module = GetModuleHandleA("libclang.dll");
     char path[MAX_PATH];
-    if (!lib || !GetModuleFileNameA(lib, path, MAX_PATH))
+    if (!module || !GetModuleFileNameA(module, path, MAX_PATH))
         return "";
-    std::error_code ec;
-    for (const fs::directory_entry &e : fs::directory_iterator(fs::path(path).parent_path().parent_path() / "lib" / "clang", ec))
-        if (e.is_directory())
-            return e.path().generic_string();
+    lib = fs::path(path).parent_path().parent_path() / "lib";
+#else
+    Dl_info info;
+    if (!dladdr(reinterpret_cast<void *>(&clang_parseTranslationUnit), &info) || !info.dli_fname)
+        return "";
+    lib = fs::path(info.dli_fname).parent_path();
 #endif
+    std::error_code ec;
+    for (const fs::directory_entry &e : fs::directory_iterator(lib / "clang", ec))
+        if (e.is_directory(ec) && fs::exists(e.path() / "include" / "stddef.h", ec))
+            return e.path().generic_string();
     return "";
 }
 
