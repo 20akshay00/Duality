@@ -89,7 +89,8 @@ constexpr int valueSize(PropType type)
     case PropType::Sound:
     case PropType::TileMap:
     case PropType::Mesh:
-    case PropType::Material: return 4; // core::hashName of the name
+    case PropType::Material:
+    case PropType::CollisionMesh: return 4; // core::hashName of the name
     case PropType::PointList: return -1; // variable: see sizeFits
     }
     return 0;

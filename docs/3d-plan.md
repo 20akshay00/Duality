@@ -35,7 +35,7 @@ docs/learning/3d.html.
 | 3D-14 skeletal animation | part 1 77787e4 (checked); part 2 e64397f, owner's PC / DS / editor check pending; 3d.html 5m |
 | 3D-15 dual-screen 3D | done 2026-12-05; melonDS, PC and DSi checked; 3d.html 6 |
 | 3D-16 capture tricks | part 1 (render-to-texture, echo with 3D) 2026-12-06; PC and DS checked; 3d.html 6b. Part 2 (multipass): probe and design done 2026-12-06, build not started |
-| 3D-19 3D collision and bodies | part 1 (casts, shapes, Area3D, StaticBody3D, RayCast3D, PhysicsServer3D) 2026-12-06, 8a212b9, PC tests only; part 2: CharacterBody3D done (PC tests), mesh shapes, editor drawing and demo not started |
+| 3D-19 3D collision and bodies | part 1 (casts, shapes, Area3D, StaticBody3D, RayCast3D, PhysicsServer3D) 2026-12-06, 8a212b9, PC tests only; part 2: CharacterBody3D and mesh shapes (converter, grid) done (PC tests, DS builds); editor drawing of shapes and the walking demo not started |
 | (all others) | not started |
 
 ## Decisions

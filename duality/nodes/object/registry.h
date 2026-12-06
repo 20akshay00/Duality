@@ -69,6 +69,7 @@ struct SceneData;
 struct SoundEntry;
 struct Mesh;
 struct StandardMaterial3D;
+struct CollisionMesh;
 
 // ---------------------------------------------------------------------------
 // Properties
@@ -96,6 +97,7 @@ enum class PropType : uint8_t
     EulerAngles, // an EulerAngles (binary radians per axis); scene files write degrees [x, y, z]
     Mesh,        // a const Mesh* (render/3d/mesh.h), written by mesh name ("BoxMesh")
     Material,    // a StandardMaterial3D* (render/3d/standard_material_3d.h), written by material name
+    CollisionMesh, // a const CollisionMesh* (core/math/geometry/collision_mesh.h), written by name
 };
 
 // The most points a PointList property holds (the scene format's size byte: 1 + 8 per point).
@@ -139,7 +141,7 @@ struct EnumInfo
 //     Font: const Font*            Sound: const SoundEntry*      TileMap: const TileMapData*
 //     PointList: PointList (valid only during the call: a setter copies the points)
 //     Vector3: Vector3             EulerAngles: EulerAngles      Mesh: const Mesh*
-//     Material: StandardMaterial3D*
+//     Material: StandardMaterial3D*  CollisionMesh: const CollisionMesh*
 // `set` receives a pointer to such a value; `get` writes one to `out`.
 struct Property
 {
@@ -249,7 +251,8 @@ constexpr bool canBeProperty()
                std::is_same_v<V, const char *> || std::is_same_v<V, Color> || std::is_same_v<V, const Font *> ||
                std::is_same_v<V, const SoundEntry *> || std::is_same_v<V, const TileMapData *> ||
                std::is_same_v<V, PointList> || std::is_same_v<V, Vector3> || std::is_same_v<V, EulerAngles> ||
-               std::is_same_v<V, const Mesh *> || std::is_same_v<V, StandardMaterial3D *>;
+               std::is_same_v<V, const Mesh *> || std::is_same_v<V, StandardMaterial3D *> ||
+               std::is_same_v<V, const CollisionMesh *>;
 }
 
 template <class V>
@@ -291,6 +294,8 @@ constexpr PropType propTypeOf()
         return PropType::Mesh;
     else if constexpr (std::is_same_v<V, StandardMaterial3D *>)
         return PropType::Material;
+    else if constexpr (std::is_same_v<V, const CollisionMesh *>)
+        return PropType::CollisionMesh;
     else
         static_assert(alwaysFalse<V>, "this member type can't be a property (yet)");
 }

@@ -59,6 +59,7 @@
 #pragma once
 
 #include "duality/asset_pipeline/art/art_converter.h"
+#include "duality/asset_pipeline/models/collision_mesh_builder.h"
 #include "duality/asset_pipeline/models/material_converter.h"
 #include "duality/asset_pipeline/project/generated_cpp.h"
 #include "duality/render/3d/bone_pose.h"
@@ -130,6 +131,7 @@ struct ModelReport
     int commandBytes = 0;           // every mesh's words
     int textureBytes = 0, paletteBytes = 0;
     int bones = 0, animations = 0, animationBytes = 0;
+    int collisionBytes = 0; // every collision mesh's data
 };
 
 struct ConvertedModel
@@ -142,6 +144,8 @@ struct ConvertedModel
     std::vector<BakedArt> textures;               // empty unless converted with textures (3D only)
     std::vector<ConvertedSkeleton> skeletons;     // empty unless converted with meshes; at most one
     std::vector<ConvertedAnimation> animations;   // likewise
+    std::vector<ConvertedCollisionMesh> collisionMeshes; // "...-col" / "...-colonly" nodes'; with meshes
+    std::vector<std::string> collisionMeshNames;         // always
     std::string sceneJson;                        // the model's scene, as a scene file's text
     ModelReport report;
 };

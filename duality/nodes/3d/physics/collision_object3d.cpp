@@ -8,6 +8,7 @@
 
 DL_TYPE(CollisionObject3D,
         DL_FIELD(shape),
+        DL_FIELD(collisionMesh),
         DL_FIELD(radius),
         DL_FIELD(halfSize),
         DL_FIELD(height),
@@ -51,6 +52,18 @@ CollisionObject3D::WorldShape CollisionObject3D::computeWorldShape() const
         break;
     case CollisionShape3D::WorldBoundary:
         break;
+    case CollisionShape3D::Mesh:
+    {
+        // Its world bounds as two corners about their middle (boundsHalf reads them); radius 0.
+        w.mesh = collisionMesh;
+        w.place = global;
+        const AABB box = collisionMesh ? global * collisionMesh->bounds : AABB{global.origin, {}};
+        w.corners[0] = box.position;
+        w.corners[1] = box.end();
+        w.centre = box.getCenter();
+        w.cornerCount = 2;
+        break;
+    }
     }
     return w;
 }
@@ -71,6 +84,7 @@ fx12 CollisionObject3D::extentAlong(const WorldShape &w, CollisionShape3D kind, 
         return most;
     }
     case CollisionShape3D::WorldBoundary:
+    case CollisionShape3D::Mesh:
         break;
     }
     return 0;
@@ -84,12 +98,23 @@ Vector3 CollisionObject3D::boundsHalf(const WorldShape &w, CollisionShape3D kind
         const Vector3 d = w.corners[i] - w.centre;
         h = {std::max(h.x, abs(d.x)), std::max(h.y, abs(d.y)), std::max(h.z, abs(d.z))};
     }
-    return kind == CollisionShape3D::Box ? h : h + Vector3{w.radius, w.radius, w.radius};
+    return kind == CollisionShape3D::Box || kind == CollisionShape3D::Mesh ? h : h + Vector3{w.radius, w.radius, w.radius};
 }
 
 bool CollisionObject3D::test(const WorldShape &a, CollisionShape3D shapeA, const WorldShape &b, CollisionShape3D shapeB)
 {
-    constexpr CollisionShape3D Box = CollisionShape3D::Box, WorldBoundary = CollisionShape3D::WorldBoundary;
+    constexpr CollisionShape3D Box = CollisionShape3D::Box, WorldBoundary = CollisionShape3D::WorldBoundary,
+                               Mesh = CollisionShape3D::Mesh;
+    if (shapeA == Mesh || shapeB == Mesh)
+    {
+        // Only a sphere or a capsule against a mesh: boxes, boundaries and meshes don't see one.
+        const WorldShape &mesh = shapeA == Mesh ? a : b;
+        const WorldShape &other = shapeA == Mesh ? b : a;
+        const CollisionShape3D kind = shapeA == Mesh ? shapeB : shapeA;
+        if (!mesh.mesh || (kind != CollisionShape3D::Sphere && kind != CollisionShape3D::Capsule))
+            return false;
+        return meshNear(*mesh.mesh, mesh.place, other.corners[0], other.corners[other.cornerCount - 1], other.radius);
+    }
     if (shapeA == WorldBoundary || shapeB == WorldBoundary)
     {
         if (shapeA == shapeB)

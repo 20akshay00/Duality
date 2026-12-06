@@ -70,6 +70,13 @@ private:
         std::unique_ptr<AnimationEntry> entry;
     };
     std::list<HeldAnimation> animations_;
+    struct HeldCollisionMesh
+    {
+        ConvertedCollisionMesh converted; // empty when loaded with names only
+        CollisionMesh mesh{};
+        std::unique_ptr<CollisionMeshEntry> entry;
+    };
+    std::list<HeldCollisionMesh> collisionMeshes_;
     std::vector<std::unique_ptr<RuntimeTexture>> textures_;
     std::vector<std::string> textureNames_;
     RuntimeMaterials materials_;

@@ -370,6 +370,14 @@ private:
     std::map<const cgltf_mesh *, std::vector<SurfaceBuild>> skinnedBuilds_;
     int multiBoneVertices_ = 0;
 
+    // Collision (3D-19): Godot's import hints, a node named "...-col" (drawn and collides) or
+    // "...-colonly" (collides only, its mesh not drawn).
+    enum class CollisionHint { None, Col, ColOnly };
+    static CollisionHint collisionHint(const cgltf_node &node);
+    static std::string withoutHint(const cgltf_node &node); // the node's name without the suffix
+    const std::string &meshName(const cgltf_mesh *mesh);   // named on first use, drawn or not
+    std::vector<const cgltf_mesh *> collisionMeshes_;       // in the order first met
+
     // What the included nodes use, in the order first met.
     std::vector<const cgltf_mesh *> meshes_;
     std::vector<const cgltf_material *> materials_;
@@ -380,6 +388,38 @@ private:
     std::set<std::string> takenMeshNames_, takenMaterialNames_, takenImageNames_;
     std::map<const cgltf_mesh *, int> meshPolygons_, meshVertices_;
 };
+
+Converter::CollisionHint Converter::collisionHint(const cgltf_node &node)
+{
+    const std::string name = node.name ? node.name : "";
+    auto endsWith = [&](const std::string &suffix) {
+        return name.size() > suffix.size() && name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0;
+    };
+    return endsWith("-colonly") ? CollisionHint::ColOnly : endsWith("-col") ? CollisionHint::Col : CollisionHint::None;
+}
+
+std::string Converter::withoutHint(const cgltf_node &node)
+{
+    const std::string name = node.name ? node.name : "";
+    switch (collisionHint(node))
+    {
+    case CollisionHint::ColOnly: return name.substr(0, name.size() - 8);
+    case CollisionHint::Col: return name.substr(0, name.size() - 4);
+    case CollisionHint::None: break;
+    }
+    return name;
+}
+
+const std::string &Converter::meshName(const cgltf_mesh *mesh)
+{
+    auto it = meshNames_.find(mesh);
+    if (it == meshNames_.end())
+    {
+        const std::string base = cleanName(mesh->name, "mesh_" + std::to_string(meshNames_.size() + 1));
+        it = meshNames_.emplace(mesh, name_ + "/" + uniqueName(takenMeshNames_, base)).first;
+    }
+    return it->second;
+}
 
 bool Converter::included(const cgltf_node &node) const
 {
@@ -410,11 +450,22 @@ void Converter::collect(const cgltf_node &node)
     }
     if (node.mesh && node.mesh->weights_count)
         warnOnce("morph targets (shape keys) aren't converted: the mesh is drawn in its base shape");
-    if (const cgltf_mesh *mesh = node.mesh; mesh && !meshNames_.count(mesh))
+    const CollisionHint hint = collisionHint(node);
+    if (node.mesh && hint != CollisionHint::None)
+    {
+        if (node.skin)
+            warnOnce("collision node '" + std::string(node.name) + "' is skinned: collision meshes don't bend, left out");
+        else if (std::find(collisionMeshes_.begin(), collisionMeshes_.end(), node.mesh) == collisionMeshes_.end())
+        {
+            collisionMeshes_.push_back(node.mesh);
+            meshName(node.mesh);
+        }
+    }
+    if (const cgltf_mesh *mesh = node.mesh;
+        mesh && hint != CollisionHint::ColOnly && std::find(meshes_.begin(), meshes_.end(), mesh) == meshes_.end())
     {
         meshes_.push_back(mesh);
-        const std::string base = cleanName(mesh->name, "mesh_" + std::to_string(meshes_.size()));
-        meshNames_[mesh] = name_ + "/" + uniqueName(takenMeshNames_, base);
+        meshName(mesh);
         for (size_t i = 0; i < mesh->primitives_count; i++)
         {
             const cgltf_primitive &p = mesh->primitives[i];
@@ -1278,13 +1329,20 @@ void Converter::addNode(const cgltf_node &node, const std::string &parentPath, b
         warnOnce("node '" + std::string(node.name ? node.name : "") + "' is mirrored (a negative scale): its faces "
                  "turn inside out on the DS unless its material draws both sides");
 
-    const std::string name = uniqueName(siblings, cleanName(node.name, "Node"));
-    const bool hasMesh = node.mesh && meshPolygons_.count(node.mesh) && meshPolygons_[node.mesh] >= 0;
+    const std::string bareName = withoutHint(node);
+    const std::string name = uniqueName(siblings, cleanName(bareName.empty() ? nullptr : bareName.c_str(), "Node"));
+    const CollisionHint hint = node.mesh && std::find(collisionMeshes_.begin(), collisionMeshes_.end(), node.mesh) !=
+                                                 collisionMeshes_.end()
+                                   ? collisionHint(node)
+                                   : CollisionHint::None;
+    const bool hasMesh = hint != CollisionHint::ColOnly && node.mesh && meshPolygons_.count(node.mesh) &&
+                         meshPolygons_[node.mesh] >= 0;
+    const json collisionProps = json{{"shape", "Mesh"}, {"collisionMesh", hint != CollisionHint::None ? meshNames_[node.mesh] : ""}};
     json entry = json::object();
     entry["name"] = name;
-    entry["type"] = hasMesh ? "MeshInstance3D" : "Node3D";
+    entry["type"] = hint == CollisionHint::ColOnly ? "StaticBody3D" : hasMesh ? "MeshInstance3D" : "Node3D";
     entry["parent"] = parentPath;
-    json props = json::object();
+    json props = hint == CollisionHint::ColOnly ? collisionProps : json::object();
     if (hasMesh)
         props["mesh"] = meshNames_[node.mesh];
     if (roundTo(t.position[0], 1e5) != 0 || roundTo(t.position[1], 1e5) != 0 || roundTo(t.position[2], 1e5) != 0)
@@ -1299,6 +1357,11 @@ void Converter::addNode(const cgltf_node &node, const std::string &parentPath, b
 
     const std::string path = parentPath == "." ? name : parentPath + "/" + name;
     std::set<std::string> children;
+    if (hint == CollisionHint::Col) // drawn and collides: a StaticBody3D child in the same place
+        nodes.push_back(json{{"name", uniqueName(children, "StaticBody3D")},
+                             {"type", "StaticBody3D"},
+                             {"parent", path},
+                             {"props", collisionProps}});
     for (size_t i = 0; i < node.children_count; i++)
         addNode(*node.children[i], path, false, nodes, children);
 }
@@ -1368,6 +1431,8 @@ bool Converter::run(const void *bytes, size_t size, ModelParts parts, ConvertedM
         out.textureNames.push_back(textureName(image));
     for (const cgltf_mesh *mesh : meshes_)
         out.meshNames.push_back(meshNames_[mesh]);
+    for (const cgltf_mesh *mesh : collisionMeshes_)
+        out.collisionMeshNames.push_back(meshNames_[mesh]);
 
     const size_t errorsBefore = errors_.size();
     if (parts != ModelParts::Names && skin_)
@@ -1450,6 +1515,25 @@ bool Converter::run(const void *bytes, size_t size, ModelParts parts, ConvertedM
             else
                 meshPolygons_[mesh] = -1; // drawn as a Node3D
         }
+        for (const cgltf_mesh *mesh : collisionMeshes_)
+        {
+            // The triangles' corners in the mesh's metres (import scale applied), whatever the material.
+            std::vector<SurfaceBuild> surfaces;
+            gather(*mesh, surfaces);
+            std::vector<std::array<double, 3>> corners;
+            for (const SurfaceBuild &s : surfaces)
+                for (const Corner &c : s.corners)
+                    corners.push_back(c.position);
+            ConvertedCollisionMesh converted;
+            std::string problem;
+            if (buildCollisionMesh(meshNames_[mesh], corners, converted, problem))
+            {
+                out.report.collisionBytes += converted.bytes();
+                out.collisionMeshes.push_back(std::move(converted));
+            }
+            else
+                error(problem);
+        }
         if (parts == ModelParts::All)
             for (const cgltf_image *image : images_)
             {
@@ -1484,7 +1568,8 @@ bool Converter::run(const void *bytes, size_t size, ModelParts parts, ConvertedM
     std::function<void(const cgltf_node &)> count = [&](const cgltf_node &n) {
         if (!included(n))
             return;
-        if (n.mesh && meshPolygons_.count(n.mesh) && meshPolygons_[n.mesh] > 0)
+        if (n.mesh && collisionHint(n) != CollisionHint::ColOnly && meshPolygons_.count(n.mesh) &&
+            meshPolygons_[n.mesh] > 0)
         {
             out.report.polygons += meshPolygons_[n.mesh];
             out.report.vertices += meshVertices_[n.mesh];
@@ -1832,7 +1917,8 @@ std::string modelsToCpp(const std::vector<ConvertedModel> &models)
          "models.\n\n";
     if (!textures.empty())
         o << artToCpp(textures) << "\n";
-    o << "#include \"duality/render/3d/animation_data.h\"\n#include \"duality/render/3d/mesh.h\"\n"
+    o << "#include \"duality/core/math/geometry/collision_mesh.h\"\n"
+         "#include \"duality/render/3d/animation_data.h\"\n#include \"duality/render/3d/mesh.h\"\n"
          "#include \"duality/render/3d/skeleton_data.h\"\n\n#include <cstdint>\n\nnamespace {\n";
     int index = 0;
     for (const ConvertedModel &model : models)
@@ -1926,6 +2012,10 @@ std::string modelsToCpp(const std::vector<ConvertedModel> &models)
               << ", dlAnimationPoses" << id << "};\n";
             o << "AnimationEntry dlAnimationEntry" << id << "(dlAnimation" << id << ");\n";
         }
+    index = 0;
+    for (const ConvertedModel &model : models)
+        for (const ConvertedCollisionMesh &c : model.collisionMeshes)
+            o << collisionMeshToCpp(c, std::to_string(index++));
     o << "\n} // namespace\n";
     return o.str();
 }
@@ -1944,6 +2034,12 @@ std::string modelReportLine(const ConvertedModel &model)
     {
         std::snprintf(text, sizeof text, "; %d bones, %d animation%s (%.1f KB)", r.bones, r.animations,
                       r.animations == 1 ? "" : "s", r.animationBytes / 1024.0);
+        line += text;
+    }
+    for (const ConvertedCollisionMesh &c : model.collisionMeshes)
+    {
+        std::snprintf(text, sizeof text, "; collision \"%s\": %d triangles, %.1f m cells, %.1f KB", c.name.c_str(),
+                      c.triangleCount(), (1 << c.cellShift) / 4096.0, c.bytes() / 1024.0);
         line += text;
     }
     return line;

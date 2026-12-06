@@ -5,6 +5,7 @@
 #include "duality/core/hash.h"
 #include "duality/nodes/io/scene_format.h"
 #include "duality/render/2d/tile_map_data.h"
+#include "duality/core/math/geometry/collision_mesh.h"
 #include "duality/render/3d/mesh.h"
 #include "duality/render/3d/standard_material_3d.h"
 #include "duality/render/text/font.h"
@@ -225,6 +226,13 @@ void checkValue(Reader &r, const SceneData &scene, const SceneHeader &h, const N
                   (unsigned long)id);
         break;
     }
+    case PropType::CollisionMesh:
+    {
+        uint32_t id = r.u32();
+        DL_ASSERT(CollisionMesh::find(id), "scene '%s': node '%s': unknown collision mesh ID %08lx", scene.name,
+                  rec.name, (unsigned long)id);
+        break;
+    }
     case PropType::Material:
     {
         uint32_t id = r.u32();
@@ -346,6 +354,12 @@ void setValue(Reader &r, const SceneHeader &h, Node &node, const Property &p)
     case PropType::Mesh:
     {
         const Mesh *v = Mesh::find(r.u32());
+        p.set(node, &v);
+        break;
+    }
+    case PropType::CollisionMesh:
+    {
+        const CollisionMesh *v = CollisionMesh::find(r.u32());
         p.set(node, &v);
         break;
     }

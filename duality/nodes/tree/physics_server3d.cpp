@@ -177,6 +177,14 @@ bool castAgainst(Vector3 from, Vector3 motion, const WorldShape &target, Collisi
         const fx12 reach = mover ? CollisionObject3D::extentAlong(*mover, moverKind, -target.up) : fx12(0);
         return castPointPlane(from, motion, reach, target.centre, target.up, hit, start);
     }
+    if (targetKind == CollisionShape3D::Mesh)
+    {
+        if (!target.mesh)
+            return false;
+        const bool segment = mover && moverKind == CollisionShape3D::Capsule;
+        return castMesh(*target.mesh, target.place, from, segment ? mover->halfAxis : Vector3{}, segment, motion,
+                        mover ? mover->radius : fx12(0), hit, start);
+    }
     const ConvexCore core = CollisionObject3D::core(target);
     const fx12 radius = target.radius + (mover ? mover->radius : fx12(0));
     if (mover && moverKind == CollisionShape3D::Capsule)

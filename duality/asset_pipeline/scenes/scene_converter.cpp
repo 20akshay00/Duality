@@ -6,6 +6,7 @@
 #include "duality/asset_pipeline/scenes/game_type_table.h"
 #include "duality/asset_pipeline/scenes/scene_writer.h"
 #include "duality/audio/audio.h"
+#include "duality/core/math/geometry/collision_mesh.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/object/node.h"
 #include "duality/nodes/object/registry.h"
@@ -151,6 +152,14 @@ std::vector<std::string> meshNames()
     std::vector<std::string> names;
     for (int i = 0; i < Mesh::count(); i++)
         names.push_back(Mesh::at(i).name);
+    return names;
+}
+
+std::vector<std::string> collisionMeshNames()
+{
+    std::vector<std::string> names;
+    for (int i = 0; i < CollisionMesh::count(); i++)
+        names.push_back(CollisionMesh::at(i).name);
     return names;
 }
 
@@ -891,6 +900,16 @@ private:
             writer_.setMesh(node, p.name, name.c_str()); // the same bytes: the name's hash
             return;
         }
+        case PropType::CollisionMesh:
+        {
+            const std::string name = v.is_string() ? v.get<std::string>() : "";
+            if (!v.is_string() || !CollisionMesh::find(name.c_str()))
+                return error(at, "unknown collision mesh " + v.dump() +
+                                     " (a model's node named \"...-col\" or \"...-colonly\" makes one)" +
+                                     (v.is_string() ? suggest(name, collisionMeshNames()) : ""));
+            writer_.setMesh(node, p.name, name.c_str()); // the same bytes: the name's hash
+            return;
+        }
         }
     }
 
@@ -1147,6 +1166,12 @@ json defaultValue(const Property &p, const Node &node)
     case PropType::Mesh:
     {
         const Mesh *v;
+        p.get(node, &v);
+        return v ? json(v->name) : json(nullptr);
+    }
+    case PropType::CollisionMesh:
+    {
+        const CollisionMesh *v;
         p.get(node, &v);
         return v ? json(v->name) : json(nullptr);
     }

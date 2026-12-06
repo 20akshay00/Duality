@@ -642,3 +642,40 @@ TEST(model_skinned_bar_bends_on_the_geometry_engine)
     const int bent = picture.leftmost(root);
     CHECK(bent > 0 && rest - bent > (128 - rest) * 3 / 4); // twice as far left of centre, within a margin
 }
+
+TEST(model_collision_hints_make_static_bodies)
+{
+    // "Floor-col": drawn, with a StaticBody3D child; "Wall-colonly": a StaticBody3D, its mesh not drawn.
+    Gltf g;
+    const int floor = g.mesh("Floor", json::array({g.primitive(SQUARE, SQUARE_TRIANGLES)}));
+    const int wall = g.mesh("Wall", json::array({g.primitive(SQUARE, SQUARE_TRIANGLES)}));
+    g.node({{"name", "Floor-col"}, {"mesh", floor}});
+    g.node({{"name", "Wall-colonly"}, {"mesh", wall}, {"translation", {0, 0, 2}}});
+    Result r = convert(g);
+    CHECK(r.ok && r.errors.empty());
+    CHECK(r.model.meshes.size() == 1 && r.model.meshes[0].name == "m/Floor");
+    CHECK(r.model.collisionMeshNames == (std::vector<std::string>{"m/Floor", "m/Wall"}));
+    CHECK(r.model.collisionMeshes.size() == 2 && r.model.collisionMeshes[1].triangleCount() == 2);
+    CHECK(r.model.report.polygons == 2); // the wall isn't drawn
+
+    json scene = json::parse(r.model.sceneJson, nullptr, true, true);
+    CHECK(scene["nodes"].size() == 4);
+    CHECK(scene["nodes"][1]["name"] == "Floor" && scene["nodes"][1]["type"] == "MeshInstance3D");
+    CHECK(scene["nodes"][2]["name"] == "StaticBody3D" && scene["nodes"][2]["parent"] == "Floor");
+    CHECK(scene["nodes"][2]["props"]["shape"] == "Mesh" && scene["nodes"][2]["props"]["collisionMesh"] == "m/Floor");
+    CHECK(scene["nodes"][3]["name"] == "Wall" && scene["nodes"][3]["type"] == "StaticBody3D");
+    CHECK(scene["nodes"][3]["props"]["collisionMesh"] == "m/Wall" && !scene["nodes"][3]["props"].contains("mesh"));
+
+    // The scene converter takes it once the meshes are registered; models.cpp registers them.
+    const ConvertedMesh &m = r.model.meshes[0];
+    const ConvertedSurface &s = m.surfaces[0];
+    MeshSurface surface{s.words.data(), int(s.words.size()), s.polygons, s.vertices, 0};
+    Mesh registered{m.name.c_str(), core::hashName(m.name.c_str()), &surface, 1, 2, 4, 0, AABB{}};
+    MeshEntry entry(registered);
+    const CollisionMesh floorView = collisionMeshView(r.model.collisionMeshes[0]);
+    const CollisionMesh wallView = collisionMeshView(r.model.collisionMeshes[1]);
+    CollisionMeshEntry floorEntry(floorView), wallEntry(wallView);
+    CHECK(convertScene(r.model.sceneJson).ok());
+    const std::string cpp = modelsToCpp({r.model});
+    CHECK(cpp.find("CollisionMeshEntry dlCollisionEntry1(dlCollisionMesh1);") != std::string::npos);
+}

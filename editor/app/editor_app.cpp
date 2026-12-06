@@ -5,6 +5,7 @@
 
 #include "duality/asset_pipeline/project/utf8_path.h"
 #include "duality/asset_pipeline/sound/chip_sound_presets.h"
+#include "duality/core/math/geometry/collision_mesh.h"
 #include "duality/render/3d/mesh.h"
 #include "duality/render/textures/texture.h"
 #include "editor/app/editor_executable.h"
@@ -365,6 +366,9 @@ void EditorApp::refreshChoices()
     c.tileMaps = assets_.mapLayerNames();
     for (int i = 0; i < Mesh::count(); i++)
         c.meshes.push_back(Mesh::at(i).name);
+    for (int i = 0; i < CollisionMesh::count(); i++)
+        c.collisionMeshes.push_back(CollisionMesh::at(i).name);
+    std::sort(c.collisionMeshes.begin(), c.collisionMeshes.end());
     c.materials = assets_.materialNames();
     std::sort(c.materials.begin(), c.materials.end());
     c.layerNames = project_.settings().collisionLayers;

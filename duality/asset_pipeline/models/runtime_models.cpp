@@ -13,6 +13,7 @@ void RuntimeModels::clear()
         m.entry.reset(); // leave the list first
     meshes_.clear();
     animations_.clear(); // each entry leaves its list as it goes
+    collisionMeshes_.clear();
     skeletons_.clear();
     textures_.clear();
     textureNames_.clear();
@@ -86,6 +87,21 @@ void RuntimeModels::load(const std::string &root, ModelParts parts, std::vector<
             h.animation = AnimationData{c.name.c_str(), core::hashName(c.name.c_str()), core::hashName(c.skeleton.c_str()),
                                         c.boneCount, c.frameCount, c.fps, c.loop, c.poses.data()};
             h.entry = std::make_unique<AnimationEntry>(h.animation);
+        }
+        if (parts == ModelParts::Names)
+            for (const std::string &name : model.collisionMeshNames)
+            {
+                HeldCollisionMesh &h = collisionMeshes_.emplace_back();
+                h.converted.name = name; // no triangles: enough for the names to be found
+                h.mesh = collisionMeshView(h.converted);
+                h.entry = std::make_unique<CollisionMeshEntry>(h.mesh);
+            }
+        for (ConvertedCollisionMesh &converted : model.collisionMeshes)
+        {
+            HeldCollisionMesh &h = collisionMeshes_.emplace_back();
+            h.converted = std::move(converted);
+            h.mesh = collisionMeshView(h.converted);
+            h.entry = std::make_unique<CollisionMeshEntry>(h.mesh);
         }
     }
 }

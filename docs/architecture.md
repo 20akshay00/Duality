@@ -2802,6 +2802,16 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   (`moveAndCollide`, `KinematicCollision3D`), `StaticBody3D`, `RayCast3D` (default target (0, -1, 0)).
   `PhysicsServer3D` (`nodes/tree/physics_server3d.*`) copies PhysicsServer's overlap bookkeeping (a shared template
   would remove the copy). Convex hulls come with mesh shapes in part 2 (Godot's `-convcol` hint).
+- **Built (3D-19 part 2, 2026-12-06): characters and mesh shapes.** `CharacterBody3D` is CharacterBody2D's
+  `moveAndSlide` in 3D (metres per frame; floor snap 0.1 m). `CollisionShape3D::Mesh` + `collisionMesh`
+  (`PropType::CollisionMesh`, written by name): a `CollisionMesh` (`core/math/geometry/collision_mesh.*`: vertices
+  in fx12, uint16 triangles, an X/Z grid of cells listing triangles; `CollisionMeshEntry` registers it) placed by
+  the body's global transform. Queries take their path's box into the mesh's space and cast against the triangles
+  in the cells under it (a triangle in two cells is tested twice). Sphere and capsule areas detect a mesh; box
+  areas and meshes don't. The converter (`asset_pipeline/models/collision_mesh_builder.*`) splits edges over
+  16 m, drops slivers and picks the smallest cell (0.5 to 8 m) averaging 8 triangles. A glTF node `X-col` becomes
+  MeshInstance3D `X` with a StaticBody3D child; `X-colonly` a StaticBody3D `X` whose mesh isn't drawn. Convex
+  hulls (`-convcol`) are not built.
 
 ## Rules that keep a 3DS port possible
 

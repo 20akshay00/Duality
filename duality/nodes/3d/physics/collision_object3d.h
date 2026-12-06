@@ -16,10 +16,12 @@
 //   Box            8 corners, `halfSize` each way, turned and stretched with the node
 //   Capsule        a segment along the node's y grown by `radius`; `height` from end to end (Godot's)
 //   WorldBoundary  the endless plane through the node across its y axis, everything below it solid
+//   Mesh           a model's triangles (core/math/geometry/collision_mesh.h), each a 3-corner core
 // Only spheres and capsules can move (3d-plan.md, "Made in 3D-19").
 
 #pragma once
 
+#include "duality/core/math/geometry/collision_mesh.h"
 #include "duality/core/math/geometry/rounded_core.h"
 #include "duality/nodes/3d/node3d.h"
 #include "duality/nodes/object/signal.h"
@@ -38,13 +40,16 @@ enum class CollisionShape3D : uint8_t
     /// An endless plane through the node, everything below it (against its y axis) solid: a floor as
     /// it is, a wall or a slope when turned.
     WorldBoundary,
+    /// A model's triangles (`collisionMesh`): a level's floors and walls. Stays put; doesn't detect.
+    Mesh,
 };
 
 DL_ENUM(CollisionShape3D,
         DL_ENUM_VALUE(CollisionShape3D, Sphere),
         DL_ENUM_VALUE(CollisionShape3D, Box),
         DL_ENUM_VALUE(CollisionShape3D, Capsule),
-        DL_ENUM_VALUE(CollisionShape3D, WorldBoundary))
+        DL_ENUM_VALUE(CollisionShape3D, WorldBoundary),
+        DL_ENUM_VALUE(CollisionShape3D, Mesh))
 
 class PhysicsServer3D;
 
@@ -54,9 +59,11 @@ class PhysicsServer3D;
 /// `PhysicsBody3D` (`StaticBody3D`) blocks and is blocked. Both take their shape and layers from here.
 ///
 /// The shape is centred on the node and turns and scales with it: a sphere of `radius`, a box of
-/// `halfSize`, a capsule of `radius` and `height` standing along the node's y axis, or a world boundary,
-/// an endless plane with everything below it solid. Only spheres and capsules can be moved with
-/// `moveAndCollide()`; boxes and boundaries are for what stays put.
+/// `halfSize`, a capsule of `radius` and `height` standing along the node's y axis, a world boundary
+/// (an endless plane with everything below it solid), or a model's triangles (`collisionMesh`, made from
+/// a glTF node named "...-col" or "...-colonly"). Only spheres and capsules can be moved with
+/// `moveAndCollide()`; boxes, boundaries and meshes are for what stays put. A mesh blocks bodies and
+/// rays and is detected by spherical and capsule areas; box areas and other meshes don't see it.
 ///
 /// Layers are bits, named in the project's settings: `layer` says which layers the object is on, `mask`
 /// which layers it detects or is blocked by. A detects B when A's `mask` shares a bit with B's `layer`.
@@ -72,9 +79,13 @@ class CollisionObject3D : public Node3D
 public:
     ~CollisionObject3D() override; // destroyed while registered: unregisters, telling no one
 
-    /// The shape's kind: Sphere, Box, Capsule or WorldBoundary.
+    /// The shape's kind: Sphere, Box, Capsule, WorldBoundary or Mesh.
     /// @group Shape
     CollisionShape3D shape = CollisionShape3D::Sphere;
+    /// A Mesh shape's triangles: a model's collision mesh ("level/Ground-col"); none collides with nothing.
+    /// @group Shape
+    /// @showIf shape Mesh
+    const CollisionMesh *collisionMesh = nullptr;
     /// A sphere's or capsule's radius, in metres.
     /// @range 0 4 0.01
     /// @group Shape
@@ -111,7 +122,9 @@ public:
         fx12 radius;      // Sphere, Capsule
         Vector3 halfAxis; // Capsule: centre to each end of its segment
         Vector3 up;       // WorldBoundary: the plane's normal (the node's y)
-        Vector3 corners[8]; // the core: Sphere 1, Capsule 2, Box 8
+        Vector3 corners[8]; // the core: Sphere 1, Capsule 2, Box 8; Mesh: its world bounds' two corners
+        const CollisionMesh *mesh = nullptr; // Mesh
+        Transform3D place;                   // Mesh: the node's global transform
         Vector3 normals[6]; // Box: each face's outward normal
         uint8_t cornerCount = 0;
         const CoreTopology *topology = &POINT_TOPOLOGY;
