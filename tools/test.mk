@@ -15,6 +15,9 @@
 # type catalog and the script templates (editor/project/), tested in tests/editor/.
 
 HOST_CXX ?= g++
+# The C++ runtime linked in, so a program runs without the compiler's DLLs; Apple's clang has no
+# such option (macOS has one C++ runtime).
+STATIC_RUNTIME := $(if $(filter Darwin,$(shell uname -s 2>/dev/null)),,-static-libgcc -static-libstdc++)
 
 # Undefined-behaviour checks (UBSan) compiled in, trap mode: a failed check executes an
 # illegal instruction at the faulty line (no runtime library needed; gdb shows where).
@@ -63,7 +66,7 @@ $(OUT)/host_tests.exe: $(OBJS)
 
 $(OUT)/dldoc_tests.exe: $(DLDOC_TEST_OBJS)
 	@echo "  LD      $@"
-	@$(HOST_CXX) -o $@ $(DLDOC_TEST_OBJS) -lclang -static-libgcc -static-libstdc++
+	@$(HOST_CXX) -o $@ $(DLDOC_TEST_OBJS) -lclang $(STATIC_RUNTIME)
 
 # (More specific than the rule below: vendored C++ without the warnings and UBSan.)
 $(OUT)/obj/third_party/meshoptimizer/%.o: third_party/meshoptimizer/%.cpp

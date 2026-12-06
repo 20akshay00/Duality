@@ -12,6 +12,9 @@
 # own flags (no UBSan, no warnings), as for the PC host.
 
 HOST_CXX   ?= g++
+# The C++ runtime linked in, so a program runs without the compiler's DLLs; Apple's clang has no
+# such option (macOS has one C++ runtime).
+STATIC_RUNTIME := $(if $(filter Darwin,$(shell uname -s 2>/dev/null)),,-static-libgcc -static-libstdc++)
 OUT        := build/editor
 EXE_SUFFIX := $(if $(filter Windows_NT,$(OS)),.exe,)
 EXE        := $(OUT)/duality-editor$(EXE_SUFFIX)
@@ -86,12 +89,12 @@ all: $(EXE) $(EDITOR_DLLS)
 
 $(EXE): $(OBJS) $(IMGUI_OBJS) $(ICON_RES)
 	@echo "  LD      $@"
-	@$(HOST_CXX) -o $@ $^ $(SDL_LIBS) -static-libgcc -static-libstdc++
+	@$(HOST_CXX) -o $@ $^ $(SDL_LIBS) $(STATIC_RUNTIME)
 
 $(ICON_TOOL): tools/logo_icon/main.cpp editor/widgets/editor_logo.cpp editor/widgets/editor_logo.h
 	@echo "  HOSTCXX $@"
 	@mkdir -p $(@D)
-	@$(HOST_CXX) -std=c++20 -O1 -I. -o $@ tools/logo_icon/main.cpp editor/widgets/editor_logo.cpp 		third_party/lodepng/lodepng.cpp -static-libgcc -static-libstdc++
+	@$(HOST_CXX) -std=c++20 -O1 -I. -o $@ tools/logo_icon/main.cpp editor/widgets/editor_logo.cpp 		third_party/lodepng/lodepng.cpp $(STATIC_RUNTIME)
 
 $(OUT)/logo.ico: $(ICON_TOOL)
 	@echo "  ICON    $@"

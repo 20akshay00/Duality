@@ -123,12 +123,18 @@ std::vector<std::string> methodNames(const TypeInfo &type)
 // GCC "... [with Args = {Fruit&}]", Clang "... [Args = <Fruit &>]".
 std::string argumentsText(const SignatureInfo &signature)
 {
-    std::string f = signature.name();
-    size_t start = f.find("Args = ");
-    size_t end = f.rfind(']');
+    // GCC writes "[with Args = {Fruit&, int}]", Clang "[Args = <Fruit &, int>]".
+    const std::string f = signature.name();
+    const size_t start = f.find("Args = ");
+    const size_t end = f.rfind(']');
     if (start == std::string::npos || end == std::string::npos || end < start + 9)
         return "(?)";
-    return "(" + f.substr(start + 8, end - start - 9) + ")";
+    const std::string list = f.substr(start + 8, end - start - 9);
+    std::string text;
+    for (size_t i = 0; i < list.size(); i++)
+        if (!(list[i] == ' ' && i + 1 < list.size() && (list[i + 1] == '&' || list[i + 1] == '*')))
+            text += list[i];
+    return "(" + text + ")";
 }
 
 std::vector<std::string> textureNames()

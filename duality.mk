@@ -182,6 +182,9 @@ engineDir = $(ENGINE_ROOT)/$(1)-$(shell printf '%s' '$(subst ','\'',$(2))' | md5
 
 # The PC compiler: g++ from the environment (on Windows: MSYS2 UCRT64, set up by build.cmd).
 HOST_CXX    ?= g++
+# The C++ runtime linked in, so a program runs without the compiler's DLLs; Apple's clang has no
+# such option (macOS has one C++ runtime).
+STATIC_RUNTIME := $(if $(filter Darwin,$(shell uname -s 2>/dev/null)),,-static-libgcc -static-libstdc++)
 # -static on Windows only: the tools then run without MSYS2's DLLs on PATH. macOS cannot link a
 # fully static program, and Linux finds its libraries on the system path.
 HOST_STATIC := $(if $(filter Windows_NT,$(OS)),-static,)
@@ -451,7 +454,7 @@ $(DLDOC): $(DUALITY)/tools/dldoc/main.cpp $(DUALITY)/tools/dldoc/declaration_rea
           $(DUALITY)/duality/asset_pipeline/source_code/doc_extractor.h
 	@echo "  HOSTLD  [duality] $(notdir $@)"
 	@mkdir -p $(@D)
-	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) -o $@ $(filter %.cpp,$^) -lclang -static-libgcc -static-libstdc++
+	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) -o $@ $(filter %.cpp,$^) -lclang $(STATIC_RUNTIME)
 
 $(SCENES_OBJ): $(SCENES_CPP)
 	@echo "  CXX     $<"
@@ -620,7 +623,7 @@ $(PCDIR)/%.dll: /ucrt64/bin/%.dll
 
 $(PC_EXE): $(PC_OBJS) $(GAME_SRCS_LIST)
 	@echo "  PCLD    $@"
-	$(V)$(HOST_CXX) -o $@ $(PC_OBJS) $(SDL_LIBS) -static-libgcc -static-libstdc++
+	$(V)$(HOST_CXX) -o $@ $(PC_OBJS) $(SDL_LIBS) $(STATIC_RUNTIME)
 
 $(PCDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp
 	@echo "  PCCXX   $<"
