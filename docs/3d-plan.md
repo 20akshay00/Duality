@@ -34,7 +34,7 @@ docs/learning/3d.html.
 | 3D-13 editor 3D editing | done 2026-12-05, 19171d9; 3d.html 5l |
 | 3D-14 skeletal animation | part 1 77787e4 (checked); part 2 e64397f, owner's PC / DS / editor check pending; 3d.html 5m |
 | 3D-15 dual-screen 3D | done 2026-12-05; melonDS, PC and DSi checked; 3d.html 6 |
-| 3D-16 capture tricks | part 1 (render-to-texture, echo with 3D) 2026-12-06; PC and DS checked; 3d.html 6b. Part 2 (multipass) not started |
+| 3D-16 capture tricks | part 1 (render-to-texture, echo with 3D) 2026-12-06; PC and DS checked; 3d.html 6b. Part 2 (multipass): probe and design done 2026-12-06, build not started |
 | 3D-19 3D collision and bodies | part 1 (casts, shapes, Area3D, StaticBody3D, RayCast3D, PhysicsServer3D) 2026-12-06, 8a212b9, PC tests only; part 2 not started |
 | (all others) | not started |
 
@@ -302,6 +302,28 @@ Made in 3D-16 (2026-12-06, owner):
 - **Motion blur is the echo** (`ScreenEffects.echo`) made to work with 3D: the whole screen, HUD included,
   one capture bank. No new property.
 - A viewport and dual-screen 3D (`"3DDual"`) both need banks B and C: refused together, with a reason.
+
+Made in 3D-16 part 2 (2026-12-06, owner; probe `hardware_probes/multipass/`, DSi and melonDS):
+- **The probe's findings.** StarDust-DS's join works: left half (viewport 0..127, capture the 3D alone),
+  then right half (viewport 128..255, capture blends the 3D with the same bank at 16/16); the halves don't
+  overlap, so the sum is the picture, and the HUD is never captured. Each half took 1281 of 2561 polygons
+  (one pass: over 2048, rows dropped; the counter reads past 2048). Measured: the left pass also draws
+  x = 128 (DSi and melonDS both read B90E, both halves added), so the CPU clears column 128 of the left
+  capture in VBlank (192 writes). Remaining: edges crossing the middle bend by about 1 px (the clip vertex at
+  the seam lands on a whole pixel); accepted, documented as a limit. melonDS matches the DSi here.
+- **Switched on by the recipe `"3DMultipass"` alone** (R8), like `"3DDual"`: no node, no property.
+- **Banks R8:** A textures, B main BG, C and D capture banks taking turns as main BG2 (0x06020000), E main
+  sprites, F their extended palettes, G texture palettes, H + I sub BG. Refused with `"3DDual"`,
+  `"3DViewport"` and the echo, with a reason.
+- **One 3D picture per two frames from one state:** the frame's command list is built once and sent twice,
+  each half's projection derived from the `Camera3D`'s (clip x' = 2x + w or 2x - w: exact in fixed point).
+  Game code and the HUD stay at 60 fps; the 3D picture shows about 2 frames later than one pass.
+- **CPU cost:** every polygon is sent and transformed twice; skipping objects inside one half waits for
+  3D-17's box-test culling. Until then multipass doubles the budget, not the send speed.
+- **PC and editor:** the PC display model learns capture blending, so `run pc` runs both passes; the
+  editor's 3D viewport draws one pass.
+- **Done when:** a multipass demo with more than 2048 polygons on screen, checked in melonDS and the PC
+  host first, then once by the owner on the DSi.
 
 ### 3D-17 Tests, culling, picking
 - Depends: 3D-7. Build: hardware box-test culling per MeshInstance3D (automatic), position test,

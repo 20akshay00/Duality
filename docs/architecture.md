@@ -2464,7 +2464,13 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   `SceneStage::build3D` schedules, `ThreeDState::viewport` tells the platform, which captures the top left 128 x 128
   into the viewport's 32 KB of the `ViewportCapture` bank (a texture slot on the scene's frames, so the texture is
   a frame old; four viewports per bank). Materials name the viewport (`albedoViewport`). Motion blur is the echo
-  with R11's spare bank (`EchoLoan` with no stand-in). Multipass (R8) is part 2, after a probe.
+  with R11's spare bank (`EchoLoan` with no stand-in). Multipass (R8) is part 2, designed
+  after a probe (`hardware_probes/multipass/`, 2026-12-06, owner): the recipe `"3DMultipass"` turns it on;
+  the left half (viewport 0..127) is captured, the right half (128..255) blended onto it at 16/16 (no overlap,
+  so the sum is the picture; the HUD is never captured); C and D take turns as capture bank and main BG2.
+  The left pass also draws x = 128, so the CPU clears that column before the blend; edges crossing the
+  middle bend by about 1 px (accepted). One command list sent twice, each half's projection derived exactly
+  from the camera's; 3D at 30 fps, about 2 frames later; refused with 3DDual, 3DViewport and the echo.
   Approved 2026-11-29: 3D-1 builds R0-R3, R4 comes with 3D-18, R5-R8 with 3D-15/16; R6 only if 3D-15 finds a
   hardware reason.
 - **A recipe is data; switching is the work.** A fixed recipe is nine bank settings, so a game may define its own,
