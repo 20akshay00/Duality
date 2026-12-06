@@ -1049,6 +1049,8 @@ void EditorApp::findToolchain()
     registry_.setBuildEnvironment(c ? toolchainEnvironment(c->paths, engineFolder_) : EnvironmentChanges{});
     if (!c)
         log_.error(noToolchainMessage(toolchain_));
+    else if (const std::string warning = versionWarning(toolchain_); !warning.empty())
+        log_.warning(warning);
 }
 
 bool EditorApp::toolchainReady()

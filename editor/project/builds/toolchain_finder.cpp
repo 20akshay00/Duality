@@ -168,6 +168,7 @@ ToolchainReport findToolchain(const ToolchainSearch &search, ToolchainProbe &pro
         places.push_back({ToolchainSource::Bundled, {"", bundled + "/wonderful", bundled + "/wonderful/thirdparty/blocksds/core"}});
 
     ToolchainReport report;
+    report.testedVersion = lockedBlocksdsVersion(probe.readFile(bundled + "/toolchain.lock"));
     for (const auto &[source, given] : places)
     {
         const ToolchainPaths paths = completed(given, search, probe);
@@ -193,6 +194,32 @@ std::string noToolchainMessage(const ToolchainReport &report)
     text += "\nSet its folders in Edit > Editor settings, Paths, or use the release's full zip "
             "(its name ends in -full.zip), which carries a toolchain that needs no setup.";
     return text;
+}
+
+std::string versionWarning(const ToolchainReport &report)
+{
+    const ToolchainCandidate *c = report.chosen();
+    if (!c || c->blocksdsVersion.empty() || report.testedVersion.empty() || c->blocksdsVersion == report.testedVersion)
+        return "";
+    return "Builds use BlocksDS " + c->blocksdsVersion + ", but this release was tested with " +
+           report.testedVersion + " (the one in duality's toolchain folder). If a build fails, set "
+           "that one in Edit > Editor settings, Paths.";
+}
+
+std::string lockedBlocksdsVersion(const std::string &lockText)
+{
+    size_t at = 0;
+    while (at < lockText.size())
+    {
+        size_t end = lockText.find('\n', at);
+        if (end == std::string::npos)
+            end = lockText.size();
+        const std::string line = lockText.substr(at, end - at);
+        if (line.rfind("blocksds ", 0) == 0)
+            return trimmed(line.substr(9));
+        at = end + 1;
+    }
+    return "";
 }
 
 EnvironmentChanges toolchainEnvironment(const ToolchainPaths &paths, const std::string &engineFolder, BuildHost host)

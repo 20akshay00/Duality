@@ -207,6 +207,8 @@ void EditorSettingsWindow::drawToolchain(EditorSettings &settings, SDL_Window *w
         for (size_t i = 0; i + 1 < toolchain.tried.size(); i++)
             ImGui::TextColored(muted, "Not used: %s: %s", toolchainSourceName(toolchain.tried[i].source),
                                toolchain.tried[i].problem.c_str());
+        if (const std::string warning = versionWarning(toolchain); !warning.empty())
+            errorLine(warning);
     }
     else
         errorLine(noToolchainMessage(toolchain));

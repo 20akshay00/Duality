@@ -4,6 +4,7 @@
 #include "editor/project/builds/toolchain_finder.h"
 #include "tests/check.h"
 
+#include <map>
 #include <set>
 
 namespace
@@ -15,7 +16,13 @@ struct FakeProbe : ToolchainProbe
     std::set<std::string> files;
     std::set<std::string> running;
     bool isFile(const std::string &path) override { return files.count(path) > 0; }
-    std::string readFile(const std::string &path) override { return files.count(path) ? "v2.0.1\n" : ""; }
+    std::map<std::string, std::string> contents; // files whose text isn't "v2.0.1"
+    std::string readFile(const std::string &path) override
+    {
+        if (contents.count(path))
+            return contents.at(path);
+        return files.count(path) ? "v2.0.1\n" : "";
+    }
     bool runs(const std::string &program, const std::string &, std::string &why) override
     {
         why = running.count(program) ? "" : "cannot open shared object file";
@@ -147,4 +154,21 @@ TEST(toolchain_folder_with_a_space_is_reported)
 {
     CHECK(folderSpaceProblem("The game", "C:/games/walker").empty());
     CHECK(!folderSpaceProblem("duality", "C:/Users/First Last/Downloads/duality").empty());
+}
+
+TEST(toolchain_version_differing_from_the_lock_is_warned_about)
+{
+    FakeProbe probe;
+    probe.install("C:/msys64/opt/wonderful", "C:/msys64");
+    const std::string lock = "D:/duality/toolchain/toolchain.lock";
+    probe.contents[lock] = "# comment\narchive msys2-base abc\nblocksds v2.0.1\npackage msys2 make 4.4 -\n";
+    CHECK(lockedBlocksdsVersion(probe.contents[lock]) == "v2.0.1");
+    CHECK(versionWarning(findToolchain(windowsSearch(), probe)).empty());
+
+    probe.contents[lock] = "blocksds v2.1.0\n";
+    const std::string warning = versionWarning(findToolchain(windowsSearch(), probe));
+    CHECK(warning.find("v2.0.1") != std::string::npos && warning.find("v2.1.0") != std::string::npos);
+
+    probe.contents.erase(lock); // a release without the toolchain: nothing to compare with
+    CHECK(versionWarning(findToolchain(windowsSearch(), probe)).empty());
 }

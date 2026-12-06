@@ -54,6 +54,7 @@ struct ToolchainCandidate
 struct ToolchainReport
 {
     std::vector<ToolchainCandidate> tried; // in order; the last one tried works, or none does
+    std::string testedVersion; // the BlocksDS version in toolchain/toolchain.lock (full zips); "" if none
     const ToolchainCandidate *chosen() const;
 };
 
@@ -81,6 +82,12 @@ ToolchainReport findToolchain(const ToolchainSearch &search, ToolchainProbe &pro
 
 // What to tell someone when nothing works: what is missing, and the two ways out.
 std::string noToolchainMessage(const ToolchainReport &report);
+
+// When the chosen toolchain's BlocksDS isn't the one the release was tested with: the warning, else "".
+std::string versionWarning(const ToolchainReport &report);
+
+// toolchain.lock's "blocksds VERSION" line (tools/toolchain/common.sh writes it): VERSION, or "".
+std::string lockedBlocksdsVersion(const std::string &lockText);
 
 // The environment a build gets so make uses `paths` (BLOCKSDS, WONDERFUL_TOOLCHAIN, and on Windows
 // DL_MSYS2 for tools/build.cmd). The bundled MSYS2 also gets no HOME, so its shell keeps its home
