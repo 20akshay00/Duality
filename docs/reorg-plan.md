@@ -15,7 +15,7 @@ with "continue the reorg" and do the first step not marked done.
 | 5 | `nodes/2d` -> `canvas/`, `physics/`, `effects/` | 8bef75a |
 | 6 | `duality/tools` -> `asset_pipeline/` (`project/`, `source_code/`, `art/`, `sound/`, `fonts/`, `maps/`, `models/`, `scenes/`) | 99e9f85 |
 | 6b | Thin `tools/dlscene/main.cpp` (its logic into `asset_pipeline/`, one `make...Cpp` per run) | 2167fa6 |
-| 7 | `editor/document` | |
+| 7 | `editor/document` -> `scene_queries/`, `undo/`, `tree_edits/`, `value_edits/`, `open_scenes/` | a231223 |
 | 8 | `editor/app`, `editor/panels` | |
 | 9 | `editor/project`, `editor/canvas` | |
 | 10 | Wrap-up | |
