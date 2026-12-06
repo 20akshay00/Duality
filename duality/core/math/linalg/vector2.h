@@ -5,9 +5,9 @@
 #pragma once
 
 #include "duality/core/assert.h"
-#include "duality/core/math/fixed.h"
-#include "duality/core/math/intrinsics.h"
-#include "duality/core/math/trig.h"
+#include "duality/core/math/scalar/fixed.h"
+#include "duality/core/math/scalar/intrinsics.h"
+#include "duality/core/math/scalar/trig.h"
 
 #include <cstdint>
 

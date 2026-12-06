@@ -21,8 +21,8 @@
 
 #pragma once
 
-#include "duality/core/math/convex_polygon.h"
-#include "duality/core/math/vector2.h"
+#include "duality/core/math/geometry/convex_polygon.h"
+#include "duality/core/math/linalg/vector2.h"
 
 struct RoundedBox
 {

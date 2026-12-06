@@ -1,11 +1,12 @@
 // Run-time tests for the 3D maths (core/math: Vector3 .. Projection): accuracy sweeps against double
 // precision, and the panics. The exact cases are compile-time tests in duality/core/tests.cpp.
 
-#include "duality/core/math/basis.h"
-#include "duality/core/math/projection.h"
-#include "duality/core/math/quaternion.h"
-#include "duality/core/math/transform3d.h"
-#include "duality/core/math/trig.h"
+#include "duality/core/math/geometry/frustum.h"
+#include "duality/core/math/linalg/basis.h"
+#include "duality/core/math/linalg/projection.h"
+#include "duality/core/math/linalg/quaternion.h"
+#include "duality/core/math/linalg/transform3d.h"
+#include "duality/core/math/scalar/trig.h"
 #include "tests/check.h"
 
 #include <algorithm>
@@ -211,7 +212,7 @@ TEST(frustum_planes_agree_with_projecting)
     // -1..1 on every axis. Points within 1 % of an edge are skipped (both sides round).
     const Transform3D camera = Transform3D::lookingAtFrom({5, 2, 8}, {});
     const Projection p = Projection::createPerspective(6372, fx12::fromRaw(4096 * 4 / 3), 0.5_fx, 40);
-    const Frustum frustum = p.getProjectionPlanes(camera);
+    const Frustum frustum = Frustum::fromCamera(p, camera);
     const Projection clip = p * Projection::fromTransform3D(camera.inverse());
     Lcg rng;
     int checked = 0, disagreed = 0, inside = 0;
@@ -236,7 +237,7 @@ TEST(frustum_planes_agree_with_projecting)
 TEST(box_culling_never_drops_a_visible_box)
 {
     const Transform3D camera = Transform3D::lookingAtFrom({0, 3, 10}, {0, 0, 0});
-    const Frustum frustum = Projection::createPerspective(6372, fx12::fromRaw(5461), 0.5_fx, 30).getProjectionPlanes(camera);
+    const Frustum frustum = Frustum::fromCamera(Projection::createPerspective(6372, fx12::fromRaw(5461), 0.5_fx, 30), camera);
     Lcg rng;
     int culled = 0;
     for (int i = 0; i < 2000; i++)

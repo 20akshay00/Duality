@@ -46,7 +46,7 @@
 
 #pragma once
 
-#include "duality/core/math/gx_matrix.h"
+#include "duality/core/math/linalg/gx_matrix.h"
 #include "duality/platform/geometry_list.h"
 #include "duality/platform/gx_command.h"
 #include "duality/platform/pc/polygon_clipper.h"

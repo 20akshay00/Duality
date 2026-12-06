@@ -4,7 +4,7 @@
 
 #include "third_party/nlohmann/json.hpp"
 
-#include "duality/core/math/point_cast.h"
+#include "duality/core/math/geometry/point_cast.h"
 #include "duality/nodes/object/registry.h"
 
 #include <algorithm>

@@ -5,8 +5,8 @@
 
 #pragma once
 
+#include "duality/core/math/linalg/vector2.h"
 #include "editor/canvas/gizmos/gizmo.h"
-#include "duality/core/math/vector2.h"
 
 class ControlGizmo : public Gizmo
 {

@@ -9,7 +9,7 @@
 #include "look.h"
 
 #include "duality/core/input/input.h"
-#include "duality/core/math/trig.h"
+#include "duality/core/math/scalar/trig.h"
 #include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/object/node_ref.h"
 

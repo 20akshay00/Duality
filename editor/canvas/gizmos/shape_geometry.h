@@ -3,7 +3,7 @@
 // no ImGui: tested in tests/editor/canvas/.
 //
 // A shape, in its node's own space, is a convex polygon grown by a radius, as in the
-// engine (core/math/convex_polygon.h):
+// engine (core/math/geometry/convex_polygon.h):
 //
 //   Circle      one point (the centre), grown by the radius
 //   Rect        its four corners, ±halfSize
@@ -17,9 +17,9 @@
 
 #pragma once
 
-#include "editor/canvas/canvas_view.h"
 #include "duality/nodes/2d/collision_object2d.h"
 #include "duality/tools/scene_file.h"
+#include "editor/canvas/canvas_view.h"
 
 #include <string>
 #include <vector>

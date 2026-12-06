@@ -6,15 +6,11 @@
 
 #pragma once
 
-#include "duality/core/math/aabb.h"
-#include "duality/core/math/basis.h"
-#include "duality/core/math/euler_angles.h"
-#include "duality/core/math/gx_matrix.h"
-#include "duality/core/math/plane.h"
-#include "duality/core/math/quaternion.h"
-#include "duality/core/math/vector3.h"
-
-#include <algorithm>
+#include "duality/core/math/linalg/basis.h"
+#include "duality/core/math/linalg/euler_angles.h"
+#include "duality/core/math/linalg/gx_matrix.h"
+#include "duality/core/math/linalg/quaternion.h"
+#include "duality/core/math/linalg/vector3.h"
 
 struct Transform3D
 {
@@ -46,31 +42,7 @@ struct Transform3D
     // (P * L)(p) = P(L(p)).
     constexpr Transform3D operator*(const Transform3D &l) const { return {basis * l.basis, *this * l.origin}; }
 
-    // A plane carried along: a point on it is transformed, the normal by the inverse transpose
-    // (which keeps it perpendicular when the scale is uneven).
-    constexpr Plane operator*(const Plane &plane) const
-    {
-        const Vector3 point = *this * (plane.normal * plane.d);
-        const Vector3 n = (basis.inverse().transposed() * plane.normal).normalized();
-        return {n, n.dot(point)};
-    }
-
-    // The box holding the transformed box (Arvo's method: per axis, add each column's smaller and
-    // larger contribution).
-    constexpr AABB operator*(const AABB &box) const
-    {
-        const Vector3 lo = box.position, hi = box.end();
-        Vector3 newLo = origin, newHi = origin;
-        const Vector3 columns[3] = {basis.x, basis.y, basis.z};
-        const fx12 lows[3] = {lo.x, lo.y, lo.z}, highs[3] = {hi.x, hi.y, hi.z};
-        for (int j = 0; j < 3; j++)
-        {
-            const Vector3 a = columns[j] * lows[j], b = columns[j] * highs[j];
-            newLo += Vector3{std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z)};
-            newHi += Vector3{std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z)};
-        }
-        return {newLo, newHi - newLo};
-    }
+    // Transform3D * Plane and Transform3D * AABB live with those shapes (geometry/plane.h, aabb.h).
 
     // --- Inverses -------------------------------------------------------------
 

@@ -1,6 +1,6 @@
 #include "duality/nodes/2d/perspective_effect.h"
 
-#include "duality/core/math/trig.h"
+#include "duality/core/math/scalar/trig.h"
 
 #include <algorithm>
 

@@ -15,7 +15,7 @@
 
 #pragma once
 
-#include "duality/core/math/transform3d.h"
+#include "duality/core/math/linalg/transform3d.h"
 #include "duality/nodes/object/node.h"
 
 /// A node with a position, rotation and scale in the 3D world, relative to its parent.

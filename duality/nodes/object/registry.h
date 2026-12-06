@@ -50,9 +50,9 @@
 
 #include "duality/core/color.h"
 #include "duality/core/hash.h"
-#include "duality/core/math/euler_angles.h"
-#include "duality/core/math/vector2.h"
-#include "duality/core/math/vector3.h"
+#include "duality/core/math/linalg/euler_angles.h"
+#include "duality/core/math/linalg/vector2.h"
+#include "duality/core/math/linalg/vector3.h"
 #include "duality/nodes/object/signal.h"
 
 #include <array>
@@ -91,7 +91,7 @@ enum class PropType : uint8_t
     Sound,    // a const SoundEntry* (duality/audio/audio.h), written by sound name in scene files
     TileMap,  // a const TileMapData* (render/tile_map_data.h), written by name ("level1/Ground")
     PointList, // up to MAX_PROPERTY_POINTS points, through a getter / setter taking a PointList
-               // (core/math/vector2.h); written [[x, y], ...] in scene files
+               // (core/math/linalg/vector2.h); written [[x, y], ...] in scene files
     Vector3,     // a Vector3, written [x, y, z] in scene files
     EulerAngles, // an EulerAngles (binary radians per axis); scene files write degrees [x, y, z]
     Mesh,        // a const Mesh* (render/mesh.h), written by mesh name ("BoxMesh")

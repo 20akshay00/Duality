@@ -7,8 +7,8 @@
 #pragma once
 
 #include "duality/core/color.h"
-#include "duality/core/math/projection.h"
-#include "duality/core/math/transform3d.h"
+#include "duality/core/math/linalg/projection.h"
+#include "duality/core/math/linalg/transform3d.h"
 #include "duality/platform/geometry_list.h"
 
 #include <cstdint>

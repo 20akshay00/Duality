@@ -31,8 +31,8 @@
 
 #pragma once
 
+#include "duality/core/math/scalar/intrinsics.h" // DL_HOT
 #include "duality/nodes/2d/node2d.h"
-#include "duality/core/math/intrinsics.h" // DL_HOT
 #include "duality/platform/display_state.h"
 
 /// One line of the background layer a LayerEffect is attached to.

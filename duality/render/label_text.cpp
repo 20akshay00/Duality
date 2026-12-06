@@ -1,7 +1,7 @@
 #include "duality/render/label_text.h"
 
-#include "duality/core/math/scalar.h"
 #include "duality/core/assert.h"
+#include "duality/core/math/scalar/scalar.h"
 #include "duality/platform/platform.h"
 #include "duality/render/font.h"
 

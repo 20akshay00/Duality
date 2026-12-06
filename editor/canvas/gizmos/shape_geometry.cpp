@@ -1,6 +1,6 @@
 #include "editor/canvas/gizmos/shape_geometry.h"
 
-#include "duality/core/math/convex_polygon.h"
+#include "duality/core/math/geometry/convex_polygon.h"
 
 #include <algorithm>
 #include <cmath>

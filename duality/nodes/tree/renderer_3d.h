@@ -37,10 +37,10 @@
 
 #pragma once
 
-#include "duality/core/math/gx_matrix.h"
-#include "duality/core/math/projection.h"
-#include "duality/core/math/transform3d.h"
-#include "duality/core/math/vector2.h"
+#include "duality/core/math/linalg/gx_matrix.h"
+#include "duality/core/math/linalg/projection.h"
+#include "duality/core/math/linalg/transform3d.h"
+#include "duality/core/math/linalg/vector2.h"
 #include "duality/platform/gx_command.h"
 
 #include <cstdint>

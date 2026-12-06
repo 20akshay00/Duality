@@ -18,7 +18,7 @@
 
 #pragma once
 
-#include "duality/core/math/aabb.h"
+#include "duality/core/math/geometry/aabb.h"
 
 #include <cstdint>
 

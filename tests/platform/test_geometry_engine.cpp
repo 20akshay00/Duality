@@ -2,8 +2,8 @@
 // test pins down one rule, against results worked by hand from GBATEK's formulas (and, where
 // GBATEK is silent, the choices listed in geometry_engine.h).
 
-#include "duality/core/math/projection.h"
-#include "duality/core/math/transform3d.h"
+#include "duality/core/math/linalg/projection.h"
+#include "duality/core/math/linalg/transform3d.h"
 #include "duality/platform/geometry_list.h"
 #include "duality/platform/pc/geometry_engine.h"
 #include "duality/platform/pc/polygon_clipper.h"

@@ -1,7 +1,7 @@
 // Tests for core/math/point_cast: a moving point against rounded boxes, with answers
 // worked out by hand.
 
-#include "duality/core/math/point_cast.h"
+#include "duality/core/math/geometry/point_cast.h"
 #include "tests/check.h"
 
 namespace {

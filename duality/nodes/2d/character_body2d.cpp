@@ -1,7 +1,7 @@
 #include "duality/nodes/2d/character_body2d.h"
 
 #include "duality/core/assert.h"
-#include "duality/core/math/trig.h"
+#include "duality/core/math/scalar/trig.h"
 
 DL_TYPE(CharacterBody2D,
         DL_FIELD(velocity),

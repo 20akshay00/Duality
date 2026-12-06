@@ -291,7 +291,7 @@ minus the camera's position (exact, an addition) and only then rotated, R<sup>-1
 small. (This was first expected to stop jitter far from the world's origin; checking it in 3D-7 showed that rotating first,
 R<sup>-1</sup>p - R<sup>-1</sup>c, differs only by a truncated step per product, since the same matrix's error cancels: section 5f.) Inverse trig (<code>atan2Fx</code>, <code>asinFx</code>,
 <code>acosFx</code>) uses a compile-time table, within 0.011&deg; of the exact angle.</p>
-<p>The view volume (<code>Projection::getProjectionPlanes</code>, the Gribb and Hartmann method) gives six planes whose
+<p>The view volume (<code>Frustum::fromCamera</code>, the Gribb and Hartmann method) gives six planes whose
 normals point out; <code>Frustum::isBoxOutside</code> is true only when a box lies wholly over one plane. A box near a corner of
 the volume may pass while being out of view: it is then drawn and clipped by the hardware, which is correct, only slower.</p>
 

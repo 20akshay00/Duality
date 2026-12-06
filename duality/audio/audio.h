@@ -43,7 +43,7 @@
 
 #include "duality/audio/chip_sound.h"
 #include "duality/audio/recording.h"
-#include "duality/core/math/fixed.h"
+#include "duality/core/math/scalar/fixed.h"
 
 #include <cstdint>
 

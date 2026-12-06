@@ -12,13 +12,13 @@
 #pragma once
 
 #include "duality/core/assert.h"
-#include "duality/core/math/euler_angles.h"
-#include "duality/core/math/fixed.h"
-#include "duality/core/math/intrinsics.h"
-#include "duality/core/math/quaternion.h"
-#include "duality/core/math/scalar.h"
-#include "duality/core/math/trig.h"
-#include "duality/core/math/vector3.h"
+#include "duality/core/math/linalg/euler_angles.h"
+#include "duality/core/math/linalg/quaternion.h"
+#include "duality/core/math/linalg/vector3.h"
+#include "duality/core/math/scalar/fixed.h"
+#include "duality/core/math/scalar/intrinsics.h"
+#include "duality/core/math/scalar/scalar.h"
+#include "duality/core/math/scalar/trig.h"
 
 #include <cstdint>
 

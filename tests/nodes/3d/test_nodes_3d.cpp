@@ -2,7 +2,7 @@
 // properties, and the 3D renderer's command list, run through the PC's model of the geometry engine
 // (which polygons it keeps shows the meshes' winding and the camera-relative matrices).
 
-#include "duality/core/math/projection.h"
+#include "duality/core/math/linalg/projection.h"
 #include "duality/nodes/2d/node2d.h"
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/directional_light3d.h"

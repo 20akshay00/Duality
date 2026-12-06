@@ -1,7 +1,7 @@
 // Run-time tests for core/math: things too big or too float-y for static_assert.
 
-#include "duality/core/math/transform.h"
-#include "duality/core/math/trig.h"
+#include "duality/core/math/linalg/transform.h"
+#include "duality/core/math/scalar/trig.h"
 #include "tests/check.h"
 
 #include <cmath>

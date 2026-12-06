@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "duality/core/math/projection.h"
+#include "duality/core/math/linalg/projection.h"
 #include "duality/nodes/3d/node3d.h"
 
 #include <cstdint>

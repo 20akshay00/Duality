@@ -2,8 +2,8 @@
 
 #pragma once
 
-#include "duality/core/math/intrinsics.h"
-#include "duality/core/math/scalar.h"
+#include "duality/core/math/scalar/intrinsics.h"
+#include "duality/core/math/scalar/scalar.h"
 
 #include <cstdint>
 #include <initializer_list>

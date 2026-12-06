@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "duality/core/math/fixed.h"
-#include "duality/core/math/vector3.h"
+#include "duality/core/math/linalg/vector3.h"
+#include "duality/core/math/scalar/fixed.h"
 
 #include <cstdint>
 

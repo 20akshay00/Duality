@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "duality/core/math/fixed.h"
+#include "duality/core/math/scalar/fixed.h"
 #include "duality/render/texture.h"
 
 #include <cstdint>
@@ -57,7 +57,7 @@ struct TileCustomDataLayer
 };
 
 // One collision shape of a tile, in 1/16 px from the tile's top-left corner: a convex
-// polygon of 1 to 8 points in the positive sense (core/math/point_cast.h) grown by
+// polygon of 1 to 8 points in the positive sense (core/math/geometry/point_cast.h) grown by
 // `radius` (a rectangle: 4 points; a circle: 1 point and its radius).
 struct TileCollisionShape
 {

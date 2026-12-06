@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "duality/core/math/fixed.h"
+#include "duality/core/math/scalar/fixed.h"
 
 #include <cstdint>
 

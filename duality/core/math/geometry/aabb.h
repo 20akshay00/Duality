@@ -3,8 +3,9 @@
 
 #pragma once
 
-#include "duality/core/math/fixed.h"
-#include "duality/core/math/vector3.h"
+#include "duality/core/math/linalg/transform3d.h"
+#include "duality/core/math/linalg/vector3.h"
+#include "duality/core/math/scalar/fixed.h"
 
 #include <algorithm>
 
@@ -50,3 +51,20 @@ struct AABB
     // Grown by `by` on every side.
     constexpr AABB grow(fx12 by) const { return {position - Vector3{by, by, by}, size + Vector3{by, by, by} * 2}; }
 };
+
+// The box holding the transformed box (Arvo's method: per axis, add each column's smaller and
+// larger contribution).
+constexpr AABB operator*(const Transform3D &t, const AABB &box)
+{
+    const Vector3 lo = box.position, hi = box.end();
+    Vector3 newLo = t.origin, newHi = t.origin;
+    const Vector3 columns[3] = {t.basis.x, t.basis.y, t.basis.z};
+    const fx12 lows[3] = {lo.x, lo.y, lo.z}, highs[3] = {hi.x, hi.y, hi.z};
+    for (int j = 0; j < 3; j++)
+    {
+        const Vector3 a = columns[j] * lows[j], b = columns[j] * highs[j];
+        newLo += Vector3{std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z)};
+        newHi += Vector3{std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z)};
+    }
+    return {newLo, newHi - newLo};
+}

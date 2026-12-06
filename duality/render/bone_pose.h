@@ -15,9 +15,9 @@
 
 #pragma once
 
-#include "duality/core/math/basis.h"
-#include "duality/core/math/gx_matrix.h"
-#include "duality/core/math/transform3d.h"
+#include "duality/core/math/linalg/basis.h"
+#include "duality/core/math/linalg/gx_matrix.h"
+#include "duality/core/math/linalg/transform3d.h"
 
 #include <cstdint>
 

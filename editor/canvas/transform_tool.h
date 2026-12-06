@@ -14,9 +14,9 @@
 
 #pragma once
 
-#include "editor/canvas/canvas_items.h"
-#include "duality/core/math/vector2.h"
+#include "duality/core/math/linalg/vector2.h"
 #include "duality/tools/scene_file.h"
+#include "editor/canvas/canvas_items.h"
 
 #include "imgui.h"
 

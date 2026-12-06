@@ -1,7 +1,7 @@
-#include "duality/core/math/point_cast.h"
+#include "duality/core/math/geometry/point_cast.h"
 
 #include "duality/core/assert.h"
-#include "duality/core/math/intrinsics.h"
+#include "duality/core/math/scalar/intrinsics.h"
 
 #include <cstdint>
 

@@ -6,14 +6,15 @@
 // tested this way. Run-time tests come with the PC host.
 
 #include "duality/core/hash.h"
-#include "duality/core/math/basis.h"
-#include "duality/core/math/fixed.h"
-#include "duality/core/math/projection.h"
-#include "duality/core/math/scalar.h"
-#include "duality/core/math/transform3d.h"
-#include "duality/core/math/transform.h"
-#include "duality/core/math/trig.h"
-#include "duality/core/math/vector2.h"
+#include "duality/core/math/geometry/frustum.h"
+#include "duality/core/math/linalg/basis.h"
+#include "duality/core/math/linalg/projection.h"
+#include "duality/core/math/linalg/transform.h"
+#include "duality/core/math/linalg/transform3d.h"
+#include "duality/core/math/linalg/vector2.h"
+#include "duality/core/math/scalar/fixed.h"
+#include "duality/core/math/scalar/scalar.h"
+#include "duality/core/math/scalar/trig.h"
 
 // --- Scalar helpers -----------------------------------------------------------
 
@@ -124,7 +125,7 @@ static_assert((Transform3D{Basis::fromEuler({0, 8192, 0}), {}} * AABB{{0, 0, 0},
 namespace {
 // 90 degrees (cot 45 = 1 exactly), square, near 1, far 3.
 constexpr Projection rightAnglePerspective = Projection::createPerspective(8192, 1, 1, 3);
-constexpr Frustum rightAngleFrustum = rightAnglePerspective.getProjectionPlanes(Transform3D{});
+constexpr Frustum rightAngleFrustum = Frustum::fromCamera(rightAnglePerspective, Transform3D{});
 } // namespace
 
 static_assert(rightAnglePerspective.projectPoint({0, 0, -1}) == Vector3{0, 0, -1}); // the near plane maps to z = -1
@@ -145,8 +146,8 @@ static_assert(rightAngleFrustum.isBoxOutside(AABB{{10, 10, 10}, {1, 1, 1}}));
 static_assert(!rightAngleFrustum.isBoxOutside(AABB{{-1, -1, -3}, {2, 2, 2}}));
 static_assert(!rightAngleFrustum.isBoxOutside(AABB{{1.5_fx, 0, -2}, {1, 1, 1}})); // straddles the right plane
 // The same camera moved to x = 10: planes follow it into world space.
-static_assert(rightAnglePerspective.getProjectionPlanes(Transform3D{{}, {10, 0, 0}}).isPointInside({10, 0, -2}));
-static_assert(!rightAnglePerspective.getProjectionPlanes(Transform3D{{}, {10, 0, 0}}).isPointInside({0, 0, -2}));
+static_assert(Frustum::fromCamera(rightAnglePerspective, Transform3D{{}, {10, 0, 0}}).isPointInside({10, 0, -2}));
+static_assert(!Frustum::fromCamera(rightAnglePerspective, Transform3D{{}, {10, 0, 0}}).isPointInside({0, 0, -2}));
 
 // --- Name hashing (FNV-1a, reference values) ---------------------------------------
 static_assert(core::hashName("") == 0x811c9dc5u);  // empty string: the offset basis

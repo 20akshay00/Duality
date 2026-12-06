@@ -28,7 +28,7 @@
 
 #pragma once
 
-#include "duality/core/math/vector2.h"
+#include "duality/core/math/linalg/vector2.h"
 #include "duality/nodes/2d/node2d.h"
 #include "duality/nodes/object/signal.h"
 

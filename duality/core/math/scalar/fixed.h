@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "duality/core/math/intrinsics.h" // hw::div64 / hw::div32
+#include "duality/core/math/scalar/intrinsics.h" // hw::div64 / hw::div32
 
 #include <compare>
 #include <cstdint>

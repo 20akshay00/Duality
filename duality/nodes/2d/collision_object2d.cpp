@@ -1,8 +1,8 @@
 #include "duality/nodes/2d/collision_object2d.h"
 
 #include "duality/core/assert.h"
-#include "duality/core/math/scalar.h"
-#include "duality/core/math/point_cast.h"
+#include "duality/core/math/geometry/point_cast.h"
+#include "duality/core/math/scalar/scalar.h"
 #include "duality/nodes/tree/physics_server.h"
 #include "duality/nodes/tree/scene_tree.h"
 

@@ -10,13 +10,12 @@
 #pragma once
 
 #include "duality/core/assert.h"
-#include "duality/core/math/fixed.h"
-#include "duality/core/math/frustum.h"
-#include "duality/core/math/gx_matrix.h"
-#include "duality/core/math/transform3d.h"
-#include "duality/core/math/trig.h"
-#include "duality/core/math/vector3.h"
-#include "duality/core/math/vector4.h"
+#include "duality/core/math/linalg/gx_matrix.h"
+#include "duality/core/math/linalg/transform3d.h"
+#include "duality/core/math/linalg/vector3.h"
+#include "duality/core/math/linalg/vector4.h"
+#include "duality/core/math/scalar/fixed.h"
+#include "duality/core/math/scalar/trig.h"
 
 #include <cstdint>
 
@@ -105,24 +104,7 @@ struct Projection
         return {clip.x / clip.w, clip.y / clip.w, clip.z / clip.w};
     }
 
-    // --- The view volume -----------------------------------------------------------
-
-    // The six planes of what the camera sees, in the space `cameraTransform` maps into (pass the
-    // camera's global transform for world-space planes). Normals point out. Method (Gribb and
-    // Hartmann): a point is inside the left plane when x >= -w, i.e. (row 3 + row 0) . (p, 1) >= 0;
-    // likewise for each side.
-    constexpr Frustum getProjectionPlanes(const Transform3D &cameraTransform) const
-    {
-        const Vector4 r0 = row(0), r1 = row(1), r2 = row(2), r3 = row(3);
-        Frustum f;
-        f.planes[Frustum::NEAR_SIDE] = cameraTransform * planeOutside(r3 + r2);
-        f.planes[Frustum::FAR_SIDE] = cameraTransform * planeOutside(r3 - r2);
-        f.planes[Frustum::LEFT_SIDE] = cameraTransform * planeOutside(r3 + r0);
-        f.planes[Frustum::TOP_SIDE] = cameraTransform * planeOutside(r3 - r1);
-        f.planes[Frustum::RIGHT_SIDE] = cameraTransform * planeOutside(r3 - r0);
-        f.planes[Frustum::BOTTOM_SIDE] = cameraTransform * planeOutside(r3 + r1);
-        return f;
-    }
+    // The view volume as six planes: Frustum::fromCamera (geometry/frustum.h).
 
     // --- To the hardware ------------------------------------------------------------
 
@@ -135,8 +117,4 @@ struct Projection
 
 private:
     static constexpr fx12 shifted(int64_t raw24) { return fx12::fromProductSum(raw24); }
-
-    // Coefficients (a, b, c, e) with a x + b y + c z + e >= 0 inside, as a plane whose normal points
-    // out: normal = -(a, b, c), d = e (so normal . p > d exactly when outside), normalized.
-    static constexpr Plane planeOutside(Vector4 inside) { return Plane{-inside.xyz(), inside.w}.normalized(); }
 };

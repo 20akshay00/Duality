@@ -1,6 +1,6 @@
 #include "duality/audio/chip_voice.h"
 
-#include "duality/core/math/trig.h"
+#include "duality/core/math/scalar/trig.h"
 
 #include <algorithm>
 

@@ -34,15 +34,15 @@
 
 #pragma once
 
-#include "duality/core/math/intrinsics.h" // DL_HOT
-#include "duality/core/math/transform.h"
-#include "duality/core/math/vector2.h"
+#include "duality/core/math/linalg/transform.h"
+#include "duality/core/math/linalg/vector2.h"
+#include "duality/core/math/scalar/intrinsics.h" // DL_HOT
+#include "duality/nodes/2d/sprite2d.h" // DrawAs
 #include "duality/platform/display_state.h"
+#include "duality/platform/screen_plan.h"
 #include "duality/render/bitmap_sprites.h"
 #include "duality/render/palette_tints.h"
 #include "duality/render/sprite_quads.h"
-#include "duality/nodes/2d/sprite2d.h" // DrawAs
-#include "duality/platform/screen_plan.h"
 
 #include <cstdint>
 

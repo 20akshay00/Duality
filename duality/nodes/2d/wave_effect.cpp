@@ -1,6 +1,6 @@
 #include "duality/nodes/2d/wave_effect.h"
 
-#include "duality/core/math/trig.h"
+#include "duality/core/math/scalar/trig.h"
 
 DL_TYPE(WaveEffect,
         DL_FIELD(amplitude),

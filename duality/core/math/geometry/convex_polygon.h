@@ -15,7 +15,7 @@
 
 #pragma once
 
-#include "duality/core/math/vector2.h"
+#include "duality/core/math/linalg/vector2.h"
 
 #include <cstdint>
 

@@ -10,13 +10,13 @@
 #include "track.h"
 
 #include "duality/core/input/input.h"
-#include "duality/core/math/trig.h"
+#include "duality/core/math/scalar/trig.h"
 #include "duality/nodes/2d/label.h"
 #include "duality/nodes/2d/perspective_effect.h"
+#include "duality/nodes/2d/screen_environment.h"
 #include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/scene_tree.h"
-#include "duality/nodes/2d/screen_environment.h"
 
 /// The driver: the car's handling, the camera, the laps.
 class Driver : public Node2D

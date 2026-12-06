@@ -6,7 +6,7 @@
 
 #include "look.h"
 
-#include "duality/core/math/trig.h"
+#include "duality/core/math/scalar/trig.h"
 
 /// Circles its home point, slowly, a little differently from every other firefly.
 class Firefly : public Node2D

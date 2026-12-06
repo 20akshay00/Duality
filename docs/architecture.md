@@ -131,7 +131,7 @@ Two layers:
 
 **The tripwire:** the PC test build compiles every engine source except `duality/platform/nds/`.
 So engine code outside `platform/` must never include `<nds.h>` (or any libnds header); if it
-does, the test build fails. `core/math/intrinsics.h` is the one exception inside `core/`: it picks
+does, the test build fails. `core/math/scalar/intrinsics.h` is the one exception inside `core/`: it picks
 the DS hardware divider and square root unit with `#if defined(__NDS__)`, and plain C++ otherwise.
 
 Because all gameplay maths is integer maths, and sine/cosine come from our own compile-time table
@@ -160,7 +160,7 @@ bug shipped to a DSi before it was caught.
 
 - `Fixed<F>`: value x stored as the int32 round(x * 2^F). Aliases `fx12` (20.12, general use)
   and `fx8` (24.8, affine matrix entries). All gameplay maths is integer maths, so it is
-  deterministic and bit-identical across platforms. Done: `duality/core/math/fixed.h`.
+  deterministic and bit-identical across platforms. Done: `duality/core/math/scalar/fixed.h`.
 - `Vector2`: two `fx12` with the usual operators; lengths via the hardware square root unit.
 - Angles: `int` binary radians, 32768 = one full turn (wrapping is free). `sinFx` / `cosFx`
   from our own 257-entry quarter-wave table built at compile time (linear interpolation; within
@@ -1151,7 +1151,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - **Step 3a, engine work for the editor (done 2026-11-26):**
   - `Marker2D` (`nodes/2d/marker2d.h`): a named point; the map converter makes one for each
     object without a class.
-  - **Point lists:** `PropType::PointList` (a `PointList` view, `core/math/vector2.h`), up to 31
+  - **Point lists:** `PropType::PointList` (a `PointList` view, `core/math/linalg/vector2.h`), up to 31
     points, stored inline (a count byte, 8 bytes a point: the scene format's size byte allows
     variable sizes; `scene_format::sizeFits`). `CollisionObject2D`'s `"polygon"` uses it.
   - **Canonical scene files** (`duality/tools/scene_file.h`): read with comments (each block of
@@ -2844,7 +2844,7 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
 | Network | Local wireless, DS to DS, up to 16 players (DSWiFi) | No | Later, its own phase (a big design: lockstep or host-authoritative) |
 | Network | Internet Wi-Fi (DSi: WPA2), TLS (Mbed TLS, libcurl) | No | Not planned (leaderboards at most) |
 | Camera | DSi cameras (`cameraInit`, 640x480, YUV) | No | Later, DSi only (TODO below) |
-| Speed | ITCM / DTCM placement, ARM instead of Thumb for hot code (`ITCM_FUNC`, `ARM_CODE`), `cpuStartTiming` | Built 2026-11-29: `DL_HOT` (core/math/intrinsics.h) puts the line tables' loops, the built-in line effects and the music decoder in ITCM as ARM code | Label drawing's loops, if profiling asks |
+| Speed | ITCM / DTCM placement, ARM instead of Thumb for hot code (`ITCM_FUNC`, `ARM_CODE`), `cpuStartTiming` | Built 2026-11-29: `DL_HOT` (core/math/scalar/intrinsics.h) puts the line tables' loops, the built-in line effects and the music decoder in ITCM as ARM code | Label drawing's loops, if profiling asks |
 | Debug | `fprintf(stderr)` to melonDS / no$gba (`consoleDebugInit`) | 11: `debug::log` | Built |
 
 ### TODO: not yet designed

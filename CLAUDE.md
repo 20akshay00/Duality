@@ -36,11 +36,22 @@ Emulators: `..\melonDS.exe`, `..\DeSmuME.exe`. From PowerShell run `.cmd` files 
 - Commit only when the owner approves; messages end with the `Co-Authored-By` line.
 - The owner runs melonDS, DeSmuME and a DSi and reports; launch GUIs muted, with few screenshots, never
   stealing focus. Never claim a visual result without it being seen.
-- Where things are, before searching: the map below.
+- Where things are, before searching: the map below, then the folder's own `CLAUDE.md` where it has one.
+
+## Keeping it navigable
+
+- **Includes point down the layers only** (core -> platform -> render/audio/save -> nodes -> editor; inside
+  a folder, the order its CLAUDE.md gives). An operation joining two concepts lives with the higher one.
+- **A folder past ~25 files is split by subsystem** (2d / 3d / text / physics), not by kind of file.
+- **A large subsystem has a short `CLAUDE.md`** (20-40 lines): its layers, where to start reading,
+  invariants, gotchas. Intent only, no file listings that go stale. Update it in the same change.
+- **Comments in code say why and what a reader must not break**, at the place it applies. Narrative that
+  spans files belongs in the folder's CLAUDE.md or its docs/ page, not repeated in each header.
 
 ## Map
 
-- **Engine layers** (`duality/`, top-level folders are layers, subfolders roles): `core/` (`math/`, `memory/`,
+- **Engine layers** (`duality/`, top-level folders are layers, subfolders roles): `core/` (`math/` with
+  `scalar/` -> `linalg/` -> `geometry/`, `memory/`,
   `input/`) -> `platform/` (`nds/`, `pc/`, `os.h`, `display_state.h`, `screen_plan.h`, `vram_recipe.h`: the only
   place that names VRAM banks; `gx_command.h` + `geometry_list.h`: 3D commands; `pc/geometry_engine.h` + `pc/rendering_engine.h`: the PC's models of the DS 3D engines) -> `render/`, `audio/`,
   `save/` -> `nodes/` (`object/` Node, registry, signals; `tree/` SceneTree, renderer, tweens, transitions,
@@ -72,7 +83,7 @@ Emulators: `..\melonDS.exe`, `..\DeSmuME.exe`. From PowerShell run `.cmd` files 
 ## Rules
 
 - **No libnds outside `duality/platform/nds/`**; `core/` and `nodes/` compile on the PC (the test build
-  enforces it). `core/math/intrinsics.h` is the single `#if defined(__NDS__)` switch.
+  enforces it). `core/math/scalar/intrinsics.h` is the single `#if defined(__NDS__)` switch.
 - **`Engine` (Main, Sub) vs `Screen` (Top, Bottom)**: everything below `SceneStage` is per engine; only the
   stage's API, scene files' `"screen"` and the stylus speak of physical screens.
 - **DMA from CPU-written memory needs `DC_FlushRange` first**; the ARM7 writes main RAM behind the ARM9's

@@ -165,7 +165,7 @@ CHECK(got == want);`,
 #define DL_HOT
 #endif
 DL_HOT void line(Engine engine, int y, LayerLine &line) const override;`,
-    where: ["duality/core/math/intrinsics.h", "duality/nodes/tree/renderer.h", "duality/nodes/2d/wave_effect.h"] },
+    where: ["duality/core/math/scalar/intrinsics.h", "duality/nodes/tree/renderer.h", "duality/nodes/2d/wave_effect.h"] },
   { name: "std::memory_order: acquire and release", since: "C++11", cat: "Memory",
     summary: "An atomic store with memory_order_release makes every write before it visible to whoever later loads that value with memory_order_acquire. That is how one side hands data to another without a lock: fill the slot, then publish a counter (release); the reader loads the counter (acquire) and may then read the slot. memory_order_relaxed only promises the value itself. The music stream's ring is shared this way by the main loop and an interrupt (on the PC, the audio thread); each counter has one writer, so a plain load and store replace read-modify-write operations, which the ARM9 lacks.",
     code: `// main loop: the block is in the slot, then the count says so
@@ -199,7 +199,7 @@ public:
     julia: "Like constant folding (`f() = 2.0 * 3.0` compiles to `6.0`), but explicit and guaranteed to be possible.",
     code: `constexpr fx12 half = 1_fx / 2;      // computed by the compiler
 fx12 speed = half * input;            // same operators, at run time`,
-    where: ["duality/core/math/fixed.h", "duality/core/math/vector2.h"] },
+    where: ["duality/core/math/scalar/fixed.h", "duality/core/math/linalg/vector2.h"] },
   { name: "consteval", since: "C++20", cat: "Compile time",
     summary: "The function MUST be evaluated at compile time. Calling it with a run-time value is a build error. Used so a double can only become an fx12 during the build, so no floating point code can reach the DS.",
     code: `consteval Fixed(double value) : raw_(...) {}
@@ -212,14 +212,14 @@ struct Action { consteval Action(const char *n) : name(n), id(core::hashName(n))
 bool pressed(Action a);
 input::pressed("jump");                       // Action{"jump", 0x...} built by the compiler
 input::pressed(Action::named(runtimeText));   // a run-time name: an ordinary constexpr function`,
-    where: ["duality/core/math/fixed.h", "duality/core/input/input.h"] },
+    where: ["duality/core/math/scalar/fixed.h", "duality/core/input/input.h"] },
   { name: "if constexpr", since: "C++17", cat: "Compile time",
     summary: "An if whose condition is evaluated at compile time; the branch not taken isn't compiled at all (so it may contain code that would be invalid for this case).",
     code: `if constexpr (OtherFrac > Frac)
     raw_ = other.raw() >> (OtherFrac - Frac);
 else
     raw_ = other.raw() << (Frac - OtherFrac);`,
-    where: ["duality/core/math/fixed.h"] },
+    where: ["duality/core/math/scalar/fixed.h"] },
   { name: "std::is_constant_evaluated()", since: "C++20", cat: "Compile time",
     summary: "Returns true while the compiler is evaluating the code (constexpr evaluation), false in the running program. Lets one function use plain C++ at compile time and DS hardware at run time. In the compiled program it's a constant, so the unused branch disappears. Lives in <type_traits>.",
     code: `constexpr uint32_t sqrt64(uint64_t n) {
@@ -229,7 +229,7 @@ else
 #endif
     return isqrt64(n);          // in the compiler, or on the PC
 }`,
-    where: ["duality/core/math/intrinsics.h"] },
+    where: ["duality/core/math/scalar/intrinsics.h"] },
   { name: "volatile", since: "C++98", cat: "Memory",
     summary: "Every read and write through a volatile pointer must really happen, in program order, with the access size written. Without it, the optimiser may merge, drop or widen memory accesses, or turn a clearing loop into a memset call, which may write single bytes, and DS VRAM ignores 8-bit writes. Used for hardware memory written by the CPU.",
     code: `volatile uint16_t *p = static_cast<volatile uint16_t *>(vram);
@@ -239,7 +239,7 @@ for (int i = 0; i < bytes / 2; i++)
   { name: "inline variables", since: "C++17", cat: "Compile time",
     summary: "A variable defined in a header with `inline` exists once in the whole program, even though every .cpp that includes the header sees the definition. Combined with constexpr: a table computed by the compiler and stored once in ROM.",
     code: `inline constexpr SinTable SIN_TABLE = makeSinTable();   // built at compile time`,
-    where: ["duality/core/math/trig.h"] },
+    where: ["duality/core/math/scalar/trig.h"] },
   { name: "Constants of a class's own type (Vector3::UP)", since: "C++17", cat: "Compile time",
     summary: "A class can't define a constexpr constant of its own type inside its braces: the type is still incomplete there, so the compiler doesn't yet know its size or constructor. The way round: declare the member `static const` inside the class, then define it after the closing brace as `inline constexpr`. Users write `Vector3::UP` as in Godot, and it is still a compile-time constant (usable in static_assert). `inline` gives one definition across every file that includes the header.",
     julia: "Like a const defined right after a struct, `const UP = Vector3(0, 1, 0)`, but reached through the type's own name.",
@@ -249,7 +249,7 @@ for (int i = 0; i < bytes / 2; i++)
 };
 inline constexpr Vector3 Vector3::UP{0, 1, 0};   // defined: now it is complete
 inline constexpr Vector3 Vector3::FORWARD{0, 0, -1};`,
-    where: ["duality/core/math/vector3.h"] },
+    where: ["duality/core/math/linalg/vector3.h"] },
   { name: "inline variables in a script header", since: "C++17", cat: "Compile time",
     summary: "A script is one header, so a global it needs (a procedural texture, a counter that outlives scenes) is defined there with `inline`: one object, however many files include the header, initialised once. Without inline, two files including the header would each define it and the link would fail with 'multiple definition'. Functions defined in a header, and methods written inside the class, are inline the same way (one copy kept by the linker); it doesn't force the compiler to paste the code at each call.",
     julia: "Like a const global in a module: loading the module twice doesn't make a second one.",
@@ -270,7 +270,7 @@ inline int coinsCollected = 0; // over the whole run`,
     summary: "Define a suffix for number literals. `1.5_fx` calls `operator\"\"_fx(1.5)`.",
     code: `consteval fx12 operator""_fx(long double v) { return fx12(double(v)); }
 fx12 speed = 1.5_fx;`,
-    where: ["duality/core/math/fixed.h"] },
+    where: ["duality/core/math/scalar/fixed.h"] },
 
   // --- Templates ------------------------------------------------------------
   { name: "Non-type template parameters", since: "C++98", cat: "Templates",
@@ -279,12 +279,12 @@ fx12 speed = 1.5_fx;`,
     code: `template <int Frac> class Fixed { ... };
 using fx12 = Fixed<12>;
 StaticBumpAllocator<16 * 1024> demoMemory{"demo"};`,
-    where: ["duality/core/math/fixed.h", "duality/core/memory/bump_allocator.h"] },
+    where: ["duality/core/math/scalar/fixed.h", "duality/core/memory/bump_allocator.h"] },
   { name: "using (alias declaration)", since: "C++11", cat: "Templates",
     summary: "Gives a type a second name. The modern replacement for typedef; also works for templates.",
     code: `using fx12 = Fixed<12>;
 using input::Button;          // (different use: bring one name into scope)`,
-    where: ["duality/core/math/fixed.h", "examples/node_tree/source/demo.cpp"] },
+    where: ["duality/core/math/scalar/fixed.h", "examples/node_tree/source/demo.cpp"] },
   { name: "Variadic templates", since: "C++11", cat: "Templates",
     summary: "A template that accepts any number of type parameters (a \"parameter pack\", written `class... Args`) and any number of arguments (`args...`).",
     julia: "Like <b>f(args...)</b> with splatting, but resolved at compile time.",
@@ -310,7 +310,7 @@ sceneMemory.make<Bow>(1.5_fx, 3);   // Args = {fx12, int}`,
     code: `constexpr Fixed() = default;            // zero-initialised by member defaults
 BumpAllocator(const BumpAllocator &) = delete;   // can't be copied
 virtual ~Game() = default;`,
-    where: ["duality/core/math/fixed.h", "duality/core/memory/bump_allocator.h", "duality/app.h"] },
+    where: ["duality/core/math/scalar/fixed.h", "duality/core/memory/bump_allocator.h", "duality/app.h"] },
   { name: "override", since: "C++11", cat: "Classes",
     summary: "Marks a function as overriding a virtual in the base class. If it doesn't actually override anything (typo, wrong signature) the build fails, instead of silently creating a new function.",
     code: `void update() override;`,
@@ -319,20 +319,20 @@ virtual ~Game() = default;`,
     summary: "The constructor can't be used for implicit conversions; you must write the type out. Used where a conversion can lose information.",
     code: `explicit constexpr Fixed(Fixed<OtherFrac> other);
 fx8 m = fx8(someFx12);   // must be written explicitly`,
-    where: ["duality/core/math/fixed.h"] },
+    where: ["duality/core/math/scalar/fixed.h"] },
   { name: "Default member initializers", since: "C++11", cat: "Classes",
     summary: "Give a data member a default value where it is declared. Every constructor that doesn't set it uses this value.",
     code: `struct Transform2D {
     fx12 a = 1, b = 0, c = 0, d = 1;
     Vector2 origin;
 };`,
-    where: ["duality/core/math/transform.h", "duality/core/math/fixed.h"] },
+    where: ["duality/core/math/linalg/transform.h", "duality/core/math/scalar/fixed.h"] },
   { name: "Brace initialization", since: "C++11", cat: "Classes",
     summary: "Initialize with `{...}`. For simple structs (aggregates) the values fill the members in order. Also works in return statements and arguments.",
     code: `Vector2 p{1, 2};
 return {x * c - y * s, x * s + y * c};
 Transform2D::make({10, 20}, 0, 1, {1, 1});`,
-    where: ["duality/core/math/vector2.h", "duality/core/math/transform.h"] },
+    where: ["duality/core/math/linalg/vector2.h", "duality/core/math/linalg/transform.h"] },
   { name: "Default arguments", since: "C++98", cat: "Classes",
     summary: "A parameter with `= value` may be left out by the caller. Written once, in the declaration (the header), not again in the definition. `= {}` means a value-initialized object: here a default `Transition`, which is a cut. Default arguments must come last.",
     code: `void changeScene(const char *name, const Transition &transition = {}); // scene_tree.h
@@ -343,11 +343,11 @@ tree.changeScene("catcher", Transition::fade(20));`,
     summary: "An idiom, not a new feature: writing binary operators as `friend` functions inside the class makes them symmetric (both `x * 2` and `2 * x` work) and keeps them next to the type.",
     code: `friend constexpr Fixed operator*(Fixed a, int k) { return a *= k; }
 friend constexpr Fixed operator*(int k, Fixed a) { return a *= k; }`,
-    where: ["duality/core/math/fixed.h", "duality/core/math/vector2.h"] },
+    where: ["duality/core/math/scalar/fixed.h", "duality/core/math/linalg/vector2.h"] },
   { name: "operator<=> (spaceship)", since: "C++20", cat: "Classes",
     summary: "Three-way comparison. Defaulting it generates ==, !=, <, <=, >, >= by comparing members in order. That's why std::clamp works on Fixed.",
     code: `constexpr auto operator<=>(const Fixed &) const = default;`,
-    where: ["duality/core/math/fixed.h"] },
+    where: ["duality/core/math/scalar/fixed.h"] },
   { name: "mutable", since: "C++98", cat: "Classes",
     summary: "A member that may be changed even through a const reference or in a const member function. Meant for caches and bookkeeping that aren't part of the object's value. Label keeps how it was last drawn (its tiles, palette, offset) in a mutable member, because the renderer walks the tree through const references.",
     code: `mutable label_text::TileStrip strip;   // in Label: its tiles, palette, offset
@@ -358,7 +358,7 @@ label_text::update(label.textBox(), label.strip, layout, out); // allowed: strip
   { name: "Defaulted operator==", since: "C++20", cat: "Classes",
     summary: "Member-by-member equality generated by the compiler (also gives !=).",
     code: `constexpr bool operator==(const Vector2 &) const = default;`,
-    where: ["duality/core/math/vector2.h", "duality/core/math/transform.h"] },
+    where: ["duality/core/math/linalg/vector2.h", "duality/core/math/linalg/transform.h"] },
   { name: "Named constructors and guaranteed copy elision", since: "C++17", cat: "Classes",
     summary: "A static member function that builds and returns an object, used instead of a public constructor so the call site says which kind of object it means (Texture::procedural vs. a future Texture::fromData). The real constructor is private. Returning a non-copyable type by value works because since C++17 a returned temporary (prvalue) is constructed directly in the caller's variable: no copy or move happens, so none needs to exist.",
     julia: "Like an outer constructor function with a descriptive name: procedural_texture(name, w, h, f) that calls the inner constructor.",
@@ -433,7 +433,7 @@ for (const Sprite2D *s : {&sun, &moon, &cursor})   // braced list
     code: `namespace {            // only visible in this file
 uint32_t held_ = 0;
 }`,
-    where: ["duality/core/input/input.cpp", "duality/core/math/vector2.h"] },
+    where: ["duality/core/input/input.cpp", "duality/core/math/linalg/vector2.h"] },
   { name: "static_cast / reinterpret_cast", since: "C++98", cat: "Types and syntax",
     summary: "Refresher. static_cast: a checked, ordinary conversion. reinterpret_cast: treat the bits as another type (here: a pointer as an integer address). `int32_t(x)` is a functional-style cast, equivalent to a C cast.",
     code: `uintptr_t base = reinterpret_cast<uintptr_t>(memory_);
@@ -447,7 +447,7 @@ dmaSetParams(channel, &table[1], const_cast<uint32_t *>(edges), control); // tak
   { name: "#pragma once", since: "GCC", cat: "Types and syntax",
     summary: "Include guard: the header is processed at most once per .cpp file. Not in the standard, but supported by every major compiler.",
     code: `#pragma once`,
-    where: ["duality/core/math/fixed.h"] },
+    where: ["duality/core/math/scalar/fixed.h"] },
   { name: "Lambda init-capture ([x = std::move(v)])", since: "C++14", cat: "Types and syntax",
     summary: "A capture with its own initialiser: [files = std::move(files)] makes a member of the lambda called files, moved from the local variable. Used when a lambda outlives the function that made it (on a thread) and should own what it uses, without copying it. The editor's code-editor launcher hands its list of files to its thread this way.",
     julia: "Like a let block around a closure: let files = files; () -> open(files) end.",
@@ -707,7 +707,7 @@ alloc(sizeof(T), alignof(T));`,
     summary: "int32_t, uint16_t, int64_t, ...: integers with an exact number of bits, from <cstdint>. Used wherever the hardware or the fixed-point maths depends on the width.",
     code: `int32_t raw_;
 int64_t product = int64_t(a) * b;   // widen before multiplying`,
-    where: ["duality/core/math/fixed.h"] },
+    where: ["duality/core/math/scalar/fixed.h"] },
   { name: "std::memcpy for bytes", since: "C++98", cat: "Memory",
     summary: "Copies a value's bytes into a byte buffer, or bytes into a value. It is the defined way to read an int32_t from a file buffer at any alignment: casting the pointer (*(int32_t*)p) breaks the aliasing rules and, on the DS's ARM9, misaligned loads return rotated garbage. Compilers turn a fixed-size memcpy into one or two load/store instructions.",
     julia: "Like reinterpret(Int32, bytes[1:4]), or unsafe_load on a pointer, but without the alignment requirement.",
@@ -816,7 +816,7 @@ void Label::format(const char *fmt, ...) __attribute__((format(printf, 2, 3)));`
     code: `#if defined(__NDS__)
 #include <nds/arm9/math.h>
 #endif`,
-    where: ["duality/core/math/intrinsics.h"] },
+    where: ["duality/core/math/scalar/intrinsics.h"] },
 
   { name: "Typed template over an untyped base", since: "C++98", cat: "Templates",
     summary: "An idiom: the real work lives in an ordinary class that handles `Node*`, and a thin class template adds the types on top (here only casts, checked once). The code is compiled once, not once per T as a full template would be, which matters for ROM size; users still get `Fruit*` back without casting.",

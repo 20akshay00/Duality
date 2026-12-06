@@ -1,8 +1,8 @@
 #include "duality/audio/music_stream.h"
 
 #include "duality/audio/ima_adpcm.h"
-#include "duality/core/math/intrinsics.h" // DL_HOT
 #include "duality/core/assert.h"
+#include "duality/core/math/scalar/intrinsics.h" // DL_HOT
 #include "duality/platform/platform.h"
 
 #include <atomic>

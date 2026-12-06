@@ -3,8 +3,9 @@
 
 #pragma once
 
-#include "duality/core/math/fixed.h"
-#include "duality/core/math/vector3.h"
+#include "duality/core/math/linalg/transform3d.h"
+#include "duality/core/math/linalg/vector3.h"
+#include "duality/core/math/scalar/fixed.h"
 
 struct Plane
 {
@@ -40,3 +41,12 @@ struct Plane
         return len == 0 ? Plane{{}, 0} : Plane{normal / len, d / len};
     }
 };
+
+// A plane carried along: a point on it is transformed, the normal by the inverse transpose
+// (which keeps it perpendicular when the scale is uneven).
+constexpr Plane operator*(const Transform3D &t, const Plane &plane)
+{
+    const Vector3 point = t * (plane.normal * plane.d);
+    const Vector3 n = (t.basis.inverse().transposed() * plane.normal).normalized();
+    return {n, n.dot(point)};
+}

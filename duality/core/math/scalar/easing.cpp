@@ -1,7 +1,7 @@
-#include "duality/core/math/easing.h"
+#include "duality/core/math/scalar/easing.h"
 
-#include "duality/core/math/scalar.h"
-#include "duality/core/math/trig.h"
+#include "duality/core/math/scalar/scalar.h"
+#include "duality/core/math/scalar/trig.h"
 
 namespace {
 

@@ -37,8 +37,8 @@
 #pragma once
 
 #include "duality/core/color.h"
-#include "duality/core/math/easing.h"
-#include "duality/core/math/vector2.h"
+#include "duality/core/math/linalg/vector2.h"
+#include "duality/core/math/scalar/easing.h"
 #include "duality/nodes/object/node.h"
 #include "duality/nodes/object/signal.h"
 

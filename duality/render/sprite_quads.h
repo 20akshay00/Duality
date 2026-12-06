@@ -24,8 +24,8 @@
 
 #pragma once
 
-#include "duality/core/math/projection.h"
-#include "duality/core/math/transform.h"
+#include "duality/core/math/linalg/projection.h"
+#include "duality/core/math/linalg/transform.h"
 
 #include <cstdint>
 

@@ -35,8 +35,8 @@
 
 #pragma once
 
-#include "duality/core/math/gx_matrix.h"
-#include "duality/core/math/vector3.h"
+#include "duality/core/math/linalg/gx_matrix.h"
+#include "duality/core/math/linalg/vector3.h"
 #include "duality/platform/gx_command.h"
 
 #include <cstdint>

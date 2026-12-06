@@ -1,7 +1,7 @@
 #include "duality/nodes/tree/physics_server.h"
 
 #include "duality/core/assert.h"
-#include "duality/core/math/point_cast.h"
+#include "duality/core/math/geometry/point_cast.h"
 #include "duality/nodes/2d/area2d.h"
 #include "duality/nodes/2d/physics_body2d.h"
 

@@ -35,8 +35,8 @@
 #pragma once
 
 #include "duality/core/hash.h"
-#include "duality/core/math/fixed.h"
-#include "duality/core/math/vector2.h"
+#include "duality/core/math/linalg/vector2.h"
+#include "duality/core/math/scalar/fixed.h"
 
 #include <cstdint>
 #include <initializer_list>

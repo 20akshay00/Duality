@@ -32,7 +32,7 @@
 #pragma once
 
 #include "duality/core/color.h"
-#include "duality/core/math/transform.h"
+#include "duality/core/math/linalg/transform.h"
 #include "duality/nodes/object/registry.h"
 
 class SceneTree; // forward declaration: we only need the name here, not the definition

@@ -1,7 +1,7 @@
 // Tests for core/math/convex_polygon: orientation and convexity, Minkowski sums
 // (worked by hand).
 
-#include "duality/core/math/convex_polygon.h"
+#include "duality/core/math/geometry/convex_polygon.h"
 #include "tests/check.h"
 
 namespace {

@@ -1,6 +1,6 @@
 #include "duality/render/window_mask.h"
 
-#include "duality/core/math/geometry.h"
+#include "duality/core/math/geometry/geometry.h"
 
 #include <algorithm>
 

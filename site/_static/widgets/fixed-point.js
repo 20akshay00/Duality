@@ -1,6 +1,6 @@
 // Fixed point (onboarding chapter 1). The reader types a number; the widget shows what fx12 (or
 // fx8) stores: the 32-bit integer round(x * 2^F), the value it stands for, and the error, with
-// a number line of the steps around it. As duality/core/math/fixed.h: a decimal in the code
+// a number line of the steps around it. As duality/core/math/scalar/fixed.h: a decimal in the code
 // is rounded to the nearest step; the integer must fit 32 bits. A second line adds the number
 // to itself n times, to show that an error repeats with each addition.
 //

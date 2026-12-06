@@ -11,7 +11,7 @@
 
 #pragma once
 
-#include "duality/core/math/vector3.h"
+#include "duality/core/math/linalg/vector3.h"
 #include "duality/platform/gx_command.h"
 
 #include <array>

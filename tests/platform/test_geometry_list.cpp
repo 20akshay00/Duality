@@ -3,7 +3,7 @@
 // ending on a command without parameters, the counters, and the checks that keep a list from
 // locking the 3D hardware up.
 
-#include "duality/core/math/transform3d.h"
+#include "duality/core/math/linalg/transform3d.h"
 #include "duality/platform/geometry_list.h"
 #include "duality/platform/gx_command.h"
 #include "duality/platform/vram_recipe.h"

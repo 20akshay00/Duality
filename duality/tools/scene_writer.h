@@ -18,10 +18,10 @@
 #pragma once
 
 #include "duality/core/color.h"
+#include "duality/core/math/linalg/euler_angles.h"
+#include "duality/core/math/linalg/vector2.h"
+#include "duality/core/math/linalg/vector3.h"
 #include "duality/nodes/io/scene_data.h"
-#include "duality/core/math/euler_angles.h"
-#include "duality/core/math/vector2.h"
-#include "duality/core/math/vector3.h"
 
 #include <cstdint>
 #include <string>

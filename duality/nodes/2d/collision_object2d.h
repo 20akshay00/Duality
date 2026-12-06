@@ -24,7 +24,7 @@
 //                  turned by its global rotation: a floor as it is, a left wall
 //                  turned 90 degrees, a slope in between. Two boundaries never
 //                  collide, and a body whose shape is one can't be moved.
-// All but the boundary are convex polygons grown by a radius inside (core/math/point_cast.h).
+// All but the boundary are convex polygons grown by a radius inside (core/math/geometry/point_cast.h).
 //
 // One-way (Godot's one_way_collision): `oneWay` blocks only motions that arrive
 // against the side facing the node's "up" from outside: a platform to jump through
@@ -35,7 +35,7 @@
 
 #pragma once
 
-#include "duality/core/math/point_cast.h"
+#include "duality/core/math/geometry/point_cast.h"
 #include "duality/nodes/2d/node2d.h"
 #include "duality/nodes/object/signal.h"
 

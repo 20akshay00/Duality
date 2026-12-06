@@ -1,4 +1,4 @@
-#include "duality/core/math/convex_polygon.h"
+#include "duality/core/math/geometry/convex_polygon.h"
 
 namespace {
 

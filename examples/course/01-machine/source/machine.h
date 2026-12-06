@@ -9,7 +9,7 @@
 #include "duality/app.h"
 #include "duality/core/color.h"
 #include "duality/core/input/input.h"
-#include "duality/core/math/fixed.h"
+#include "duality/core/math/scalar/fixed.h"
 #include "duality/nodes/2d/label.h"
 #include "duality/nodes/2d/sprite2d.h"
 #include "duality/nodes/object/node_ref.h"
