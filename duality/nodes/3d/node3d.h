@@ -1,4 +1,4 @@
-// Node3D: a node with a position, rotation and scale in the 3D world (docs/3d.html, section 5f).
+// Node3D: a node with a position, rotation and scale in the 3D world (docs/learning/3d.html, section 5f).
 //
 // The local transform (position / rotation / scale) is relative to the nearest Node3D ancestor;
 // the scene tree combines them once per frame, after process(), parents first:

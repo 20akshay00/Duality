@@ -1,4 +1,4 @@
-// TexelFormat: the seven ways the DS's 3D hardware stores a texture's pixels (docs/3d.html,
+// TexelFormat: the seven ways the DS's 3D hardware stores a texture's pixels (docs/learning/3d.html,
 // section 5b; GBATEK "DS 3D Texture Formats"). The values are the hardware's own (TEXIMAGE_PARAM
 // bits 26-28), so a format goes into the register as it is.
 //

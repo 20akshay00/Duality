@@ -8,11 +8,11 @@ hands this layer what to draw (a Label passes a TextBox, a Sprite2D a texture an
 ## Layers, lowest first (`ORDERS` in `tools/check_layers.py`)
 
 - `text/`: fonts, label text drawn into BG1, debug text on BG0, the keyboard's picture.
-  Walkthrough: docs/text.html.
+  Walkthrough: docs/learning/text.html.
 - `textures/`: `Texture` (start here), its 3D form, sprite palette slots, the bitmap palette, run-time
-  textures (image, canvas), and `screen_plan_change` (docs/screen-plan.html).
+  textures (image, canvas), and `screen_plan_change` (docs/learning/screen-plan.html).
 - `2d/`: bitmap sprites, tinted palettes, tile sets and maps, screen effects, window masks.
-- `3d/`: meshes, skeletons and animation, materials, fog, sprites drawn as 3D quads. docs/3d.html.
+- `3d/`: meshes, skeletons and animation, materials, fog, sprites drawn as 3D quads. docs/learning/3d.html.
 
 `2d/` and `3d/` don't include each other.
 

@@ -1,6 +1,6 @@
 // DsiWatcher: listens to a DSi running dlrun or a debug build (remote_run/protocol.h, "Watch"), on a
 // thread of its own: log lines, panics, frame figures. Used by `tools/dlsend --watch` and by the
-// editor's Output (docs/remote-run.html, step R3). Windows, Linux and macOS
+// editor's Output (docs/learning/remote-run.html, step R3). Windows, Linux and macOS
 // (remote_run/pc_socket.h).
 //
 // It finds the DSi by asking (Find), connects, and when the connection ends (the DSi starts a new

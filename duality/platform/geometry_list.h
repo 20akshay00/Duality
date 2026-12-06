@@ -1,5 +1,5 @@
 // GeometryList: one frame's geometry commands for the 3D engine, packed as the hardware reads
-// them (docs/3d.html, section 4b), built by the CPU and sent whole: the DS feeds it to the
+// them (docs/learning/3d.html, section 4b), built by the CPU and sent whole: the DS feeds it to the
 // geometry command FIFO by DMA, the PC host reads the same words (3D-5).
 //
 // Packed: up to four command codes in one word (the first in the low byte), then the

@@ -10,4 +10,4 @@ All CC0 (public domain). Credited although CC0 doesn't require it.
 | `jingles/game_over.ogg` | Kenney, "Music Jingles" pack (https://kenney.nl/assets/music-jingles) | `8-Bit jingles/jingles_NES00.ogg` |
 
 The build converts the OGG effects to mono 22,050 Hz 16-bit and packs everything with mmutil
-(docs/sound.html).
+(docs/learning/sound.html).

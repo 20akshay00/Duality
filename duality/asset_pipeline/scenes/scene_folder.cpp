@@ -125,7 +125,7 @@ GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp)
 
     // Every scene's name, so Scene properties ("fruitScene": "fruit") can be checked;
     // the maps are scenes too, and their layers' names. Every scene's source, for
-    // instances (docs/scenes.html, section 8): the files, and the maps' scenes.
+    // instances (docs/learning/scenes.html, section 8): the files, and the maps' scenes.
     std::vector<std::string> allNames, mapLayers;
     std::map<std::string, std::string> sourceFiles;        // scene name -> file
     std::vector<std::pair<std::string, std::string>> maps; // map name -> its scene (JSON)

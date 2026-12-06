@@ -1,4 +1,4 @@
-// A setting per line (onboarding chapter 7, from docs/compositor.html section 5): a screen drawn
+// A setting per line (onboarding chapter 7, from docs/learning/compositor.html section 5): a screen drawn
 // line by line, each line from its own copy of the layer's placement, as duality's line table and
 // the H-blank DMA give it. Two programs: a WaveEffect on a lake (each line shifted by a sine), and a
 // PerspectiveEffect floor (each line one row of the floor, at distance focal * height / (y - horizon),

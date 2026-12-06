@@ -1,4 +1,4 @@
-// Mesh: a model's shape, ready for the 3D hardware (docs/3d.html, sections 5f and 5j). Its
+// Mesh: a model's shape, ready for the 3D hardware (docs/learning/3d.html, sections 5f and 5j). Its
 // geometry commands are packed beforehand (PackedCommandWriter) and kept in the ROM data; drawing
 // it puts the node's matrix in the frame's command list and a call to these words after it
 // (GeometryList::callPacked): they are sent to the hardware from where they are, not copied.

@@ -1,0 +1,25 @@
+# Internals
+
+duality is built in layers, and each layer includes only the ones below it. The core holds maths,
+memory and input. The platform layer hides the differences between the DS and the PC. Rendering,
+audio and save data sit on top of it, and the node tree sits on top of those. The editor and the
+asset pipeline run only on the PC and never end up in a ROM.
+
+These pages describe the design as it stands, the reasons behind it, and the alternatives that were
+rejected. They are written for people changing the engine. People writing games should start with
+the [getting started](../getting-started/index.md) guide instead.
+
+Planned pages, in writing order:
+
+1. Layers and include rules, and how `tools/check_layers.py` enforces them
+2. Nodes, the type registry, properties and signals
+3. Scenes, scene files, instances and the scene stage
+4. The asset pipeline and memory, from source files to what the ROM holds
+5. The frame, from input through `process()` and physics to V-blank
+6. 2D rendering: the screen plan, VRAM recipes, sprites, backgrounds and the compositor
+7. 3D rendering
+8. Sound and streamed music
+9. The PC host and its models of the DS hardware
+10. The editor: the document, commands and the live preview
+11. Testing, measuring and the hardware rules
+12. Decisions that span several subsystems

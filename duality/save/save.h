@@ -1,5 +1,5 @@
 // Save data: a plain struct kept in a file on the SD card (the DSi's own slot,
-// a flashcart's card on a DS, a folder on the PC). Design: docs/save-data.html.
+// a flashcart's card on a DS, a folder on the PC). Design: docs/learning/save-data.html.
 //
 //     struct Progress { int best = 0; bool musicOn = true; char name[12] = "PLAYER"; };
 //     DL_SAVE(Progress, best, musicOn, name)       // in the header, after the struct

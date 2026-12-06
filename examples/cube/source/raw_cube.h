@@ -1,5 +1,5 @@
 // The raw cube (scenes/raw.scene.json): a spinning cube drawn with the raw 3D commands, the level
-// beneath the 3D nodes (docs/3d.html, section 4b; the nodes: scenes/cube.scene.json). Each frame process() adds to the
+// beneath the 3D nodes (docs/learning/3d.html, section 4b; the nodes: scenes/cube.scene.json). Each frame process() adds to the
 // frame's command list (tree()->geometry()): the viewport, a perspective projection, the cube's
 // matrix, its polygon attributes and texture, then six quads with a colour and texture coordinates
 // per corner (source/raw_cube_scene.h). The engine ends the list (SWAP_BUFFERS) and the DS sends it
@@ -8,11 +8,11 @@
 // The project's VRAM recipe is "3D" (a texture bank) and its screen plan gives the top screen's
 // BG0 the 3D picture. The scene has no Camera3D, so the 3D renderer adds nothing after these
 // commands. The PC host runs the list through its models of the geometry and rendering engines
-// (docs/3d.html, 5d and 5e); its resource monitor (F4) counts the polygons kept. Start: the node
+// (docs/learning/3d.html, 5d and 5e); its resource monitor (F4) counts the polygons kept. Start: the node
 // scene. scenes/cube_still.scene.json holds the cube still at 30 and 45 degrees: the pose
 // tests/platform/test_rendering_engine.cpp compares with a melonDS screenshot.
 //
-// The special passes (docs/3d.html, section 5i) are set through the raw registers
+// The special passes (docs/learning/3d.html, section 5i) are set through the raw registers
 // (tree()->rawThreeD()): scenes/cube_edges (edge marking), cube_smooth (antialiasing),
 // cube_shadow (a shadow volume on a floor) and cube_rear (the rear plane bitmap, with the
 // "3DAllVram" recipe: it takes texture slots 2 and 3) hold the same pose for their screenshots.

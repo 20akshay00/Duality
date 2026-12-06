@@ -2,7 +2,7 @@
 
 sounds/music/hub.ogg: a short original tune, synthesised here (a soft pad, a plucked
 arpeggio, a bass), two bars of intro and then an eight-bar loop. It's a recording longer
-than 10 seconds, so the build streams it from the ROM's files (docs/streaming.html);
+than 10 seconds, so the build streams it from the ROM's files (docs/learning/streaming.html);
 sounds/music/hub.import.json sets the loop point after the intro. (Ogg, not MP3: an MP3
 starts with a few dozen milliseconds of the encoder's padding, which would move the loop.)
 """

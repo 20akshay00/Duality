@@ -1,4 +1,4 @@
-# Wi-Fi probe (step R0 of docs/remote-run.html): BlocksDS's default ARM9 ROM Makefile with the
+# Wi-Fi probe (step R0 of docs/learning/remote-run.html): BlocksDS's default ARM9 ROM Makefile with the
 # Wi-Fi ARM7 core and library. Build with build.cmd in this folder.
 
 NAME          := duality-wifi-probe

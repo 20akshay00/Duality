@@ -1,5 +1,5 @@
 {
-  // Bricks: duality's physics test (docs/physics.html). The field spans both
+  // Bricks: duality's physics test (docs/learning/physics.html). The field spans both
   // screens (world y 0..448; the gap between them, 192..256, is unseen): bricks
   // on the top screen, the paddle on the bottom one. Walls, bricks and the paddle
   // are bodies on layer 1; the ball (layer 2) moves against layer 1 and bounces.

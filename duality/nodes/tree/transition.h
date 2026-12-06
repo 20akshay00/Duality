@@ -1,4 +1,4 @@
-// Scene transitions (step 8b; docs/transitions.html, sections 4 and 6).
+// Scene transitions (step 8b; docs/learning/transitions.html, sections 4 and 6).
 //
 //     tree().changeScene("catcher", Transition::fade(20));            // to black and back
 //     tree().changeScene("credits", Transition::fade(20, Fade::White));

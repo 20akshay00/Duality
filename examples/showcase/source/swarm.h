@@ -1,5 +1,5 @@
 // Swarm (scenes/swarm.scene.json, the top screen on the 3D recipe): 2D drawn through 3D
-// (docs/3d.html, section 5g). 300 motes circle a turning box, each with a tint, an alpha and a turn
+// (docs/learning/3d.html, section 5g). 300 motes circle a turning box, each with a tint, an alpha and a turn
 // of its own: as hardware sprites that would take 300 palette copies (there are 16), 300 alphas
 // (one per screen, plus bitmap sprites), 300 rotation matrices (there are 32) and 300 of 128 sprites.
 // Their drawAs is Auto, so the engine draws them as quads; X forces hardware sprites to compare.

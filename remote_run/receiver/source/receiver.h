@@ -1,4 +1,4 @@
-// dlrun's screens (scenes/receiver.scene.json; docs/remote-run.html, R3b). The link itself is the
+// dlrun's screens (scenes/receiver.scene.json; docs/learning/remote-run.html, R3b). The link itself is the
 // engine's, in every dlrun build ("link": "receiver" in project.json): it joins the access point
 // saved in the DSi's Wi-Fi settings, answers the PC, saves a build the PC sends as
 // sd:/duality/run.nds and starts it, so that quitting it comes back here. This script only shows

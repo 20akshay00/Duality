@@ -1,5 +1,5 @@
 {
-  // Skeletal animation (3D-14, docs/3d.html section 5m): models/walker.glb, a box figure on a
+  // Skeletal animation (3D-14, docs/learning/3d.html section 5m): models/walker.glb, a box figure on a
   // nine-bone armature made by models/walker_blender.py. Its scene "walker" holds a Skeleton3D
   // with the skinned body and an AnimationPlayer; each instance here plays one of its actions.
   // Walker carries a lantern in its right hand: a BoneAttachment3D added inside the instance, under

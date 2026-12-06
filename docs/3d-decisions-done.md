@@ -57,7 +57,7 @@ Made in 3D-0 (2026-11-29, approved by the owner "for now": recipes are cheap to 
   own fixed recipe, validated against the hardware's rules (what each bank may be, overlapping addresses,
   textures without a palette bank) with a reason when it fails. The dual-screen recipes (R5-R7) remap banks
   every frame: built-in behaviour, not data, so not customisable as a table.
-- **The bank recipes** R0-R8 (table in architecture.md "Phase 19", drawn in docs/3d.html section 5). R1 (3D one
+- **The bank recipes** R0-R8 (table in architecture.md "Phase 19", drawn in docs/learning/3d.html section 5). R1 (3D one
   screen: A textures, E main sprites 64 KB, G texture palettes; the 3D screen loses Image layers and half its
   sprites) is the default 3D recipe; R5 (other screen from capture) the default dual one. 3D-1 builds R0-R3; R4 with
   3D-18; R5-R8 with 3D-15/16; R6 only if 3D-15 finds a hardware reason for it.
@@ -114,7 +114,7 @@ Made in 3D-4 (2026-11-30, owner):
 Made in 3D-5 (2026-11-30; the owner accepted small differences from the DS: they are noted, not chased):
 - **GBATEK is silent on several precision points**, so "the geometry engine exactly" means GBATEK's rules plus these
   documented choices. Where melonDS later shows a difference (3D-6's pixel comparison; RAM_COUNT read on the DS if
-  counts are ever in doubt), it goes into docs/3d.html 5d's "Known differences" list rather than being chased: matrix products = 64-bit sums shifted right by 12 (toward minus infinity); facing = sign
+  counts are ever in doubt), it goes into docs/learning/3d.html 5d's "Known differences" list rather than being chased: matrix products = 64-bit sums shifted right by 12 (toward minus infinity); facing = sign
   of the (x, y, w) determinant of the first three vertices, zero area always drawn; planes near, far, left, right,
   bottom, top, new vertices linear in clip space and set on the plane; viewport width x2 - x1 + 1 (edges one past the
   last pixel), y counted from the top as 192 - y; depth (z * 0x4000 / w + 0x3FFF) * 0x200 clamped to 24 bits; a

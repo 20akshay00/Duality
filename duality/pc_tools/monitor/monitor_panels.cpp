@@ -374,7 +374,7 @@ void overview(const MonitorPanelInput &in)
                                Counter::OverbrightLeftOut});
         if (!in.snapshot.quads.empty() && ImGui::TreeNode("quads", "Sprites as quads (%d)", int(in.snapshot.quads.size())))
         {
-            note("Front to back: each sprite the 3D engine draws as a quad, and why (docs/3d.html, 5g).");
+            note("Front to back: each sprite the 3D engine draws as a quad, and why (docs/learning/3d.html, 5g).");
             const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
                                           ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_ScrollY;
             if (ImGui::BeginTable("quadrows", 3, flags, ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * 12)))

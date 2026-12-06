@@ -3,7 +3,7 @@
 // cross `gizmoExtents` pixels from the centre each way. Code finds it by name and
 // reads its globalPosition().
 //
-// The map converter (docs/tilemaps.html) makes one for each Tiled object that has
+// The map converter (docs/learning/tilemaps.html) makes one for each Tiled object that has
 // no class: a point, or a shape's centre.
 
 #pragma once

@@ -1,4 +1,4 @@
-// Socket helpers for the DSi side of the link (docs/remote-run.html). Built with DL_LINK only.
+// Socket helpers for the DSi side of the link (docs/learning/remote-run.html). Built with DL_LINK only.
 //
 // Every socket is non-blocking. dswifi runs its IP stack (lwIP) in a cooperative thread on the
 // ARM9, which runs only while this thread yields: so when a socket has nothing to give or no room

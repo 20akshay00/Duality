@@ -1,5 +1,5 @@
 // PolygonList: what the DS geometry engine leaves for the rendering engine at SWAP_BUFFERS
-// (docs/3d.html, section 5d): the frame's vertex RAM and polygon RAM, after transforming,
+// (docs/learning/3d.html, section 5d): the frame's vertex RAM and polygon RAM, after transforming,
 // lighting, culling, clipping and the viewport. The PC host's GeometryEngine (geometry_engine.h)
 // fills it; the PC renderer (3D-6) draws it. PC only, SDL-free.
 //

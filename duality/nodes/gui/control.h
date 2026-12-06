@@ -1,6 +1,6 @@
 // Control: the base of the GUI nodes (Godot's Control, much reduced). It draws
 // nothing itself: its children (Labels, Sprite2Ds) are its look. What it adds is
-// a box that takes focus and touches. Walkthrough: docs/transitions.html, section 9.
+// a box that takes focus and touches. Walkthrough: docs/learning/transitions.html, section 9.
 //
 //     { "name": "Play", "type": "Button", "parent": "Menu",
 //       "props": { "position": [128, 320], "size": [96, 18], "autofocus": true } },

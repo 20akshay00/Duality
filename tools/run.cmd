@@ -3,7 +3,7 @@ rem Build the project in the current directory and run it.
 rem   run              DS build in melonDS (accurate; use day to day), starting in START_SCENE
 rem   run level3       start in scene "level3" instead
 rem   run desmume      DeSmuME (has VRAM / OAM / memory viewers for debugging)
-rem   run pc           the PC host (SDL window; see docs/pc-host.html)
+rem   run pc           the PC host (SDL window; see docs/learning/pc-host.html)
 rem   run pc level3    the PC host, starting in "level3" (no rebuild needed)
 rem Emulators are expected beside the duality folder (dsbrew\emulators\melonDS\melonDS.exe,
 rem dsbrew\emulators\desmume\DeSmuME.exe); set MELONDS / DESMUME to override.

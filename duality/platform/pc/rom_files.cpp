@@ -1,4 +1,4 @@
-// Files in the ROM on the PC host (platform.h; docs/streaming.html): the folder the build
+// Files in the ROM on the PC host (platform.h; docs/learning/streaming.html): the folder the build
 // packs into the DS's ROM, build/nitrofs/, read from the game's folder (the host's current
 // one), so both platforms read the same bytes.
 

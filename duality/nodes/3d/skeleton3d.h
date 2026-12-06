@@ -1,4 +1,4 @@
-// Skeleton3D: a model's bones, posed (docs/3d.html, section 5m; Godot's Skeleton3D). The skinned
+// Skeleton3D: a model's bones, posed (docs/learning/3d.html, section 5m; Godot's Skeleton3D). The skinned
 // MeshInstance3Ds that are its children follow its bones: the 3D renderer puts the bones' matrices
 // in the matrix stack before drawing them (renderer_3d.cpp, bone_pose.h).
 //

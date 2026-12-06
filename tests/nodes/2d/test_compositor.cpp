@@ -1,4 +1,4 @@
-// The compositor (docs/compositor.html): ScreenWindows onto the hardware's windows, the line
+// The compositor (docs/learning/compositor.html): ScreenWindows onto the hardware's windows, the line
 // table, line effects (layer, screen and raw: WaveEffect, PerspectiveEffect, GradientEffect),
 // sprites drawn as the object window, and the PC host drawing each line's registers.
 

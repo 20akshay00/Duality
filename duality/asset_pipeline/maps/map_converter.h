@@ -1,5 +1,5 @@
 // The map converter: Tiled maps -> scenes, tile sets and map data compiled into the
-// game. PC only. Design: docs/tilemaps.html, section 4. Run by dlscene.
+// game. PC only. Design: docs/learning/tilemaps.html, section 4. Run by dlscene.
 //
 // A game's maps live under one folder (MAPDIR, default maps/), searched
 // recursively, saved from Tiled as JSON (.tmj). A map's name is its path there
@@ -16,7 +16,7 @@
 // "MAP/TILESETNAME". An external tile set used by several maps is converted once.
 //
 // Layers: tile layers, bottom to top: the first is the Back image layer (BG3), the
-// second the Front one (BG2); more than two is an error (docs/tilemaps.html,
+// second the Front one (BG2); more than two is an error (docs/learning/tilemaps.html,
 // section 1). Each layer uses tiles of one tile set. Flipped tiles keep their
 // flips; rotated ones (Tiled's diagonal flip) are an error: the hardware can't
 // rotate a tile. Layer properties (Tiled's custom properties): "zIndex" (int),

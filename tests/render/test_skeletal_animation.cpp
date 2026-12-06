@@ -1,4 +1,4 @@
-// Tests for skeletal animation's data (3D-14, docs/3d.html section 5m): blending two bone poses,
+// Tests for skeletal animation's data (3D-14, docs/learning/3d.html section 5m): blending two bone poses,
 // an animation's frames between samples (looping and not), and a pose's matrix.
 
 #include "duality/render/3d/animation_data.h"

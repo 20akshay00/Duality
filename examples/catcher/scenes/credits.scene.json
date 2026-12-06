@@ -2,7 +2,7 @@
   // Credits (step 8e): who made the sounds and the font (sounds/README.md,
   // third_party/ark-pixel-font). Back (focused at once), B or a tap on Back
   // returns to the title. Lines are 16 px apart: two Labels must not share a row
-  // of 8x8 cells (docs/text.html).
+  // of 8x8 cells (docs/learning/text.html).
   "nodes": [
     { "name": "Credits", "type": "Credits", "props": { "back": "Back" } },
 

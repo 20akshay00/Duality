@@ -1,4 +1,4 @@
-// Save storage for the PC host (platform.h; docs/save-data.html): files in
+// Save storage for the PC host (platform.h; docs/learning/save-data.html): files in
 // SDL's preference folder for the game (Windows: %APPDATA%\duality\NAME\), or in
 // DUALITY_SAVE_DIR if it is set. The card (readCardFile, listCardFolder): DUALITY_CARD_DIR.
 

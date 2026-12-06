@@ -1,5 +1,5 @@
 // CharacterBody2D: a body moved by code with a velocity, sliding along what it
-// touches (Godot's; physics_body2d.h, docs/physics.html sections 5 and 9):
+// touches (Godot's; physics_body2d.h, docs/learning/physics.html sections 5 and 9):
 // floors, walls and ceilings by upDirection and floorMaxAngle; stops on slopes
 // (floorStopOnSlope) and follows them down (floorSnapLength).
 

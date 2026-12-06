@@ -307,7 +307,7 @@ void GameRunner::work(PlayRequest r)
     state_ = State::Idle;
 }
 
-// --- The DSi target (docs/remote-run.html, step R5) ----------------------------------------------
+// --- The DSi target (docs/learning/remote-run.html, step R5) ----------------------------------------------
 
 std::optional<DsiQuestion> GameRunner::dsiQuestion()
 {

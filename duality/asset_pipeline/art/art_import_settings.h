@@ -1,5 +1,5 @@
 // Import settings: per-image options for the art converter, in a file beside the image
-// with the same name and ".import.json" (Godot's .import files). PC only. docs/art.html,
+// with the same name and ".import.json" (Godot's .import files). PC only. docs/learning/art.html,
 // section 11.
 //
 //     art/ui/health.png
@@ -16,7 +16,7 @@
 //                  Every pixel of the first colour shows the second's, and so on (the last the
 //                  first's), stepping `fps` times a second: water flowing, lights running. The
 //                  colours must be in the image (compared at the DS's 5 bits a channel).
-// use              which forms the build makes (docs/3d.html, section 5b): "2d" (default),
+// use              which forms the build makes (docs/learning/3d.html, section 5b): "2d" (default),
 //                  "3d" (a 3D texture only), "both".
 // format3d         the 3D texture's format (platform/texel_format.h): A3I5, A5I3, Palette4,
 //                  Palette16, Palette256, Compressed4x4, Direct; without it the converter

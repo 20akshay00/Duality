@@ -1,5 +1,5 @@
 // StaticBody2D: a body that never moves by itself: walls, floors, bricks
-// (physics_body2d.h; docs/physics.html).
+// (physics_body2d.h; docs/learning/physics.html).
 
 #pragma once
 

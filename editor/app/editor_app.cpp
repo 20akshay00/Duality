@@ -1098,7 +1098,7 @@ void EditorApp::play(bool thisScene)
 }
 
 // Play on the DSi asks which DSi (several answered) or its pairing code (never paired, or
-// refused); the runner waits for the answer (docs/remote-run.html, step R5).
+// refused); the runner waits for the answer (docs/learning/remote-run.html, step R5).
 void EditorApp::drawDsiQuestion()
 {
     const std::optional<DsiQuestion> question = runner_.dsiQuestion();
@@ -1441,7 +1441,7 @@ void EditorApp::frame()
     outputPanel_.draw(log_);
     drawProblems();
     if (std::optional<std::string> page = docsPanel_.draw(assets_.catalog(), central ? central->ID : dockspace))
-        openExternally(engineFolder_ + "/docs/" + *page);
+        openExternally(engineFolder_ + "/docs/learning/" + *page);
     if (project_.isOpen())
     {
         std::vector<std::string> startScenes = project_.sceneNames();

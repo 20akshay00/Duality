@@ -1,5 +1,5 @@
 // What the raw cube draws (source/raw_cube.h), as plain functions: the commands for the cube and,
-// for the special passes' still scenes (docs/3d.html, section 5i), a floor with a shadow volume and
+// for the special passes' still scenes (docs/learning/3d.html, section 5i), a floor with a shadow volume and
 // the rear plane bitmap. tests/platform/test_rendering_engine.cpp draws the same frames on the PC
 // renderer and compares them with melonDS screenshots of `run cube_edges` etc., so both sides
 // share this file.
@@ -129,7 +129,7 @@ inline void drawRawCube(GeometryList &gx, const RawCubeLook &look)
     addBox(gx, low, high);
 }
 
-// The rear plane bitmap's pixels (256 x 256; docs/3d.html 5i): colour (rgb15, bit 15 opaque) and
+// The rear plane bitmap's pixels (256 x 256; docs/learning/3d.html 5i): colour (rgb15, bit 15 opaque) and
 // depth (CLEAR_DEPTH's 15 bits, bit 15 fog). A blue sky with lighter stripes every 16 rows,
 // transparent from row 160 down (the 2D backdrop shows); columns 96..159 are near (depth 30900, as
 // far as the cube's middle: they cut through it), the rest far. The scene scrolls it 32 left.

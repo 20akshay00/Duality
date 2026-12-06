@@ -13,7 +13,7 @@
 //       "collisionLayers": ["world", "player", "coins"], // optional: names of layer bits 1, 2, ... (at most 32)
 //       "screenPlan": { "BG2": "Image Sky" }, // optional: the scenes' screen plan (tools/screen_plan_file.h)
 //       "vramRecipe": "3D",                   // optional: the scenes' VRAM recipe (tools/vram_recipe_file.h)
-//       "link": "receiver"                    // optional: dlrun only (docs/remote-run.html, R3b)
+//       "link": "receiver"                    // optional: dlrun only (docs/learning/remote-run.html, R3b)
 //     }
 //
 // Comments are allowed; those before the opening brace are kept when the editor writes
@@ -40,7 +40,7 @@ struct ProjectFile
     std::string console = "DS";
     // "link": "" (the default: the Wi-Fi link only in debug builds, DEBUG=1) or "receiver" (every
     // build has the link and acts as dlrun, the program that receives builds and starts them;
-    // docs/remote-run.html, R3b). Not shown in the editor: only dlrun's project sets it.
+    // docs/learning/remote-run.html, R3b). Not shown in the editor: only dlrun's project sets it.
     std::string link;
     bool hasScreenPlan = false;               // "screenPlan": the scenes' default plan
     ScreenPlanSpec screenPlan;

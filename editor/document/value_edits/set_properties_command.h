@@ -4,7 +4,7 @@
 // The node is one of the file's (its "props"), or a node inside an instance (Godot's
 // way of editing an instanced scene's insides): the values then go into the instance
 // node's "overrides" under the inner path, and the instanced scene's own file is left
-// alone (docs/scenes.html, section 8):
+// alone (docs/learning/scenes.html, section 8):
 //
 //     { "name": "Level", "instance": "level1", "parent": ".",
 //       "overrides": { "Objects/Coin3": { "position": [120, 64] } } }

@@ -1,5 +1,5 @@
 // The on-screen keyboard's picture: its layout and the tiles that draw it
-// (docs/keyboard.html, section 2). Used by the Keyboard node (nodes/gui/keyboard.h);
+// (docs/learning/keyboard.html, section 2). Used by the Keyboard node (nodes/gui/keyboard.h);
 // knows no nodes.
 //
 // A layout places keys on the 8x8 cell grid of an image (the default: 32 x 12 cells,

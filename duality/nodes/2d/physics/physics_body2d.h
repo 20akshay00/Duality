@@ -1,4 +1,4 @@
-// Physics bodies, as in Godot (walkthrough: docs/physics.html). No simulation:
+// Physics bodies, as in Godot (walkthrough: docs/learning/physics.html). No simulation:
 // bodies don't fall, bounce or push by themselves. A body blocks others and is
 // blocked; code moves it.
 //

@@ -1,5 +1,5 @@
 // SceneStage: the game's two scene trees, one per 2D engine, and which physical screen
-// each engine drives. Decided 2026-11-28; walkthrough: docs/scenes.html, section 10.
+// each engine drives. Decided 2026-11-28; walkthrough: docs/learning/scenes.html, section 10.
 //
 //     { "layout": "Single", "screen": "Bottom", "nodes": [ ... ] }    scenes/inventory.scene.json
 //
@@ -149,7 +149,7 @@ public:
     GeometryList &geometry() { return geometry_; }
     const GeometryList &geometry() const { return geometry_; }
     // The engine whose tree draws this frame's 3D: the main engine's, or with the dual-screen VRAM
-    // recipe each engine's every other frame (decided by process(); docs/3d.html section 6).
+    // recipe each engine's every other frame (decided by process(); docs/learning/3d.html section 6).
     Engine threeDEngine() const { return threeDEngine_; }
     // The raw 3D registers (SceneTree::rawThreeD): asking marks them used for this frame.
     RawThreeDRegisters &rawThreeD()

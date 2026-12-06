@@ -11,4 +11,4 @@ https://github.com/blocksds/maxmod, **ISC licence** (`LICENSE`).
   CMake build compiles for the headless library), and `COPYING` as `LICENSE`. Unmodified.
 - Used by: the PC host only (`duality/platform/pc/audio.cpp`), compiled as C with `__HEADLESS__`
   defined: the same player as on the DS, with a software mixer, fed into an SDL3 audio stream.
-  The DS build uses BlocksDS' prebuilt `libmm9` and ARM7 program instead (docs/sound.html).
+  The DS build uses BlocksDS' prebuilt `libmm9` and ARM7 program instead (docs/learning/sound.html).

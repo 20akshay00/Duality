@@ -1,4 +1,4 @@
-// OrbitCamera: the editor's own point of view in the 3D view (docs/3d.html, section 5k), Godot's way:
+// OrbitCamera: the editor's own point of view in the 3D view (docs/learning/3d.html, section 5k), Godot's way:
 // it circles a pivot point at a distance, turned by a yaw (around the world's y) and a pitch (up and
 // down). Plain maths in floats, no ImGui: tested in tests/editor/canvas/.
 //

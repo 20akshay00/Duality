@@ -1,5 +1,5 @@
 // WaveEffect: the lines of its parent's layer shifted sideways (or up and down) by a
-// travelling sine wave (docs/compositor.html, section 3): water, heat haze, a dream, a
+// travelling sine wave (docs/learning/compositor.html, section 3): water, heat haze, a dream, a
 // wobbling title. A LayerEffect: the child of the Background2D, TileMapLayer or Label it
 // waves (under a Label, every Label on that screen waves: they share one layer).
 //

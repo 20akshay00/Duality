@@ -1,4 +1,4 @@
-// The model converter (docs/3d.html, section 5j; docs/3d-plan.md, 3D-11): glTF 2.0 models (.glb or
+// The model converter (docs/learning/3d.html, section 5j; docs/3d-plan.md, 3D-11): glTF 2.0 models (.glb or
 // .gltf, as Blender exports them) -> meshes, materials, 3D textures and a scene. PC only, run by
 // dlscene; read with cgltf, strips made with meshoptimizer (third_party/).
 //

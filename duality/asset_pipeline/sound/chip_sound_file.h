@@ -1,4 +1,4 @@
-// A chip sound's file, sounds/NAME.sfx.json (docs/sound.html, "Chip sounds"): the numbers a
+// A chip sound's file, sounds/NAME.sfx.json (docs/learning/sound.html, "Chip sounds"): the numbers a
 // person edits, in seconds, Hz and semitones; compiled by the build into the per-frame
 // ChipSound the engine plays (audio/chip_sound.h). PC only (the converter, the editor, tests).
 //

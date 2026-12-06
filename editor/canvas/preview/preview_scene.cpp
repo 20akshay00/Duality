@@ -151,7 +151,7 @@ void PreviewScene::renderScreens(uint32_t *top, uint32_t *bottom, const PreviewS
                                                                                                : nullptr;
         if (threeD && threeD->root())
             frame3D = buildThreeD(*threeD->root());
-        renderer_.setGeometry(geometry_.get()); // sprites may become quads (docs/3d.html 5g)
+        renderer_.setGeometry(geometry_.get()); // sprites may become quads (docs/learning/3d.html 5g)
         renderer_.setToonTableTaken(frame3D.table != renderer_3d::ShadeTable::None);
         renderer_.beginFrame();
         Screens drawn = Screens::None, dimmed = Screens::None;

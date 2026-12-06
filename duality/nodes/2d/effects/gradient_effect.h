@@ -1,5 +1,5 @@
 // GradientEffect: the backdrop (where nothing is drawn) fading from one colour to another down
-// the screen, a colour per line (docs/compositor.html, section 3): skies, sunsets, the deep sea.
+// the screen, a colour per line (docs/learning/compositor.html, section 3): skies, sunsets, the deep sea.
 // A ScreenEffect: the child of a ScreenEnvironment (its screens).
 //
 //     { "name": "Sky", "type": "GradientEffect", "parent": "Look",

@@ -1,6 +1,6 @@
 // The 3D texture converter: an image as read by the art converter (art_converter.h) -> its 3D
 // form (render/textures/texture_3d_data.h), written into art.cpp beside the 2D one. PC only.
-// docs/3d.html, section 5b; docs/3d-plan.md, 3D-3.
+// docs/learning/3d.html, section 5b; docs/3d-plan.md, 3D-3.
 //
 // Baking (bakeTexture3D):
 //   1. Size: each side padded to a power of two, 8..1024, with transparent texels; the image

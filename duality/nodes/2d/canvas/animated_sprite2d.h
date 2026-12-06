@@ -1,4 +1,4 @@
-// AnimatedSprite2D: a Sprite2D that plays its texture's animations (docs/art.html,
+// AnimatedSprite2D: a Sprite2D that plays its texture's animations (docs/learning/art.html,
 // section 6; Godot's AnimatedSprite2D).
 //
 //     { "name": "Robot", "type": "AnimatedSprite2D",

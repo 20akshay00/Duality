@@ -1,4 +1,4 @@
-// Sprites drawn through 3D (docs/3d.html, section 5g): the renderer turns some of the main
+// Sprites drawn through 3D (docs/learning/3d.html, section 5g): the renderer turns some of the main
 // engine's sprites into textured squares ("quads") for the 3D engine, when the screen shows 3D.
 // This holds the frame's quads, in screen space, and writes them into the geometry command list.
 //

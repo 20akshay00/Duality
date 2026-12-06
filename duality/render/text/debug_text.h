@@ -1,6 +1,6 @@
 // Debug text: debug::printAt (core/debug.h) on background layer BG0 of the
 // bottom screen, drawn with font8x8 (third_party/font8x8, public domain).
-// Design: docs/text.html, "Ways to draw text", option C1.
+// Design: docs/learning/text.html, "Ways to draw text", option C1.
 //
 // The font's printable characters are loaded once as fixed tiles, and each
 // character printed is one map entry: tile = character - 32 (so a space is

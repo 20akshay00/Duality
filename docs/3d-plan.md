@@ -13,11 +13,11 @@ line at most, and waits for the owner's approval to commit.
 ## Status
 
 One line per piece: when, commit, walkthrough section. What each piece built: its commit and its section of
-docs/3d.html.
+docs/learning/3d.html.
 
 | Piece | State |
 |---|---|
-| 3D-0 design + walkthrough | done 2026-11-29, c6b0b1a; docs/3d.html, architecture.md "Phase 19" |
+| 3D-0 design + walkthrough | done 2026-11-29, c6b0b1a; docs/learning/3d.html, architecture.md "Phase 19" |
 | 3D-1 VRAM plan | done 2026-11-29, ccce477; platform/vram_recipe.h |
 | 3D-2 fixed-point 3D maths | done 2026-11-29, e1228b4; 3d.html 3b |
 | 3D-3 textures for 3D | done 2026-11-29, 8ec9315; 3d.html 5b |
@@ -88,7 +88,7 @@ Conventions later pieces rely on (each piece's full decisions, with their reason
   before VBlank; copies wait for it); the list has its own buffer (`DL_GEOMETRY_WORDS`) in SceneStage;
   meshes go by call lists, one DMA per segment chained by the DMA 3 interrupt.
 - **PC renderer** (3D-5, 3D-6, 3D-10): lives in platform/pc/ beside the display emulator, SDL-free;
-  checked against melonDS screenshots with a tolerance; known differences listed in docs/3d.html 5d.
+  checked against melonDS screenshots with a tolerance; known differences listed in docs/learning/3d.html 5d.
 
 ## Research (2026-11-29)
 
@@ -103,7 +103,7 @@ Conventions later pieces rely on (each piece's full decisions, with their reason
   hardware box-test culling, position-test sorting of translucent models.
 - No permissive DS-accurate software 3D renderer is known.
 
-## The hardware in brief (3D-0 writes the full page, docs/3d.html)
+## The hardware in brief (3D-0 writes the full page, docs/learning/3d.html)
 
 - Geometry engine: matrix stacks (projection, position/vector with 31 slots, texture), 4 lights,
   commands written to a FIFO (DMA-able, packed 4 per word). Limits per frame: 2048 polygons, 6144
@@ -123,8 +123,8 @@ Conventions later pieces rely on (each piece's full decisions, with their reason
 Each: goal, depends on, read first, build, done when. Sizes are one session unless noted.
 
 ### 3D-0 Design and walkthrough (no engine code)
-- Read: this file; docs/screen-plan.html; architecture.md "Phase 15" (screen plan, bitmaps).
-- Build: docs/3d.html (interactive: geometry pipeline, VRAM banks per recipe, capture alternation
+- Read: this file; docs/learning/screen-plan.html; architecture.md "Phase 15" (screen plan, bitmaps).
+- Build: docs/learning/3d.html (interactive: geometry pipeline, VRAM banks per recipe, capture alternation
   timeline, limits); architecture.md "Phase 19: 3D" with this file's decisions (and a one-line
   statement of what the PC host is for: faithful enough to decide on, not exact); the bank
   recipes table (2D only = today; 3D one screen; 3D both screens by capture, NE's three variants;
@@ -194,7 +194,7 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
 
 ### 3D-7 Nodes: Node3D, Camera3D, MeshInstance3D
 - Depends: 3D-6. Read: nodes/object (registry, DL_TYPE), nodes/2d/canvas/node2d.*, nodes/tree/renderer,
-  docs/scenes.html.
+  docs/learning/scenes.html.
 - Rule (3D-2): camera-relative rendering, R^-1 (p - c) (Decisions); bases rebuilt from position /
   rotation / scale, never accumulated.
 - Build: registry property types (Vector3, Basis/rotation, Transform3D); `Node3D` (transform,
@@ -272,7 +272,7 @@ Each: goal, depends on, read first, build, done when. Sizes are one session unle
   script, examples/cube `walker` scene. Done when: it walks on the PC host (owner: DS).
 - Part 2: crossfade (play with a blend time, two animations blended), `animationFinished` /
   `animationStarted` signals, `BoneAttachment3D`; editor: animations listed in the inspector,
-  preview in the 3D view; docs/3d.html section, cpp-reference, architecture.md.
+  preview in the 3D view; docs/learning/3d.html section, cpp-reference, architecture.md.
 - Done when: an animated character walks on DS and PC.
 
 ### 3D-15 Dual-screen 3D by capture

@@ -62,7 +62,7 @@ and the video memory layout that follows from it. Built 2026-11-28 (<code>platfo
 <h2 id="why">1. Why</h2>
 <p>Each 2D engine draws its screen from four background layers, BG0 to BG3, out of its background VRAM: 128 KB with the
 2D VRAM recipe (bank B for the main engine, C for the sub engine), less with some 3D recipes, which give banks to textures
-(<a href="3d.html#recipes">docs/3d.html, section 5</a>). The plan lays out whatever its engine got. The engine used to decide once what each layer did: debug text, labels, two
+(<a href="3d.html#recipes">docs/learning/3d.html, section 5</a>). The plan lays out whatever its engine got. The engine used to decide once what each layer did: debug text, labels, two
 images. That rules out uses the hardware allows: no debug layer in a release, a big picture instead of tiles, more tiles
 for images when there's no text. A plan makes the assignment data, which a game can change per scene or for a while.
 The standard plan is the old layout, so nothing changes until a game asks.</p>
@@ -75,7 +75,7 @@ The standard plan is the old layout, so nothing changes until a game asks.</p>
 <tr><td>Labels</td><td>BG1</td><td>every Label on the screen</td><td>32 KB of tiles and a 2 KB map</td></tr>
 <tr><td>Image NAME</td><td>BG2, BG3</td><td>Background2D, TileMapLayer, Keyboard: 8x8 tiles, 256 colours from an extended palette; turn and scale. Only where the VRAM recipe gives the screen extended background palettes (not the 3D screen with the 3D recipes)</td><td>an 8 KB map; tiles from the screen's pool (up to 1024)</td></tr>
 <tr><td>Bitmap NAME</td><td>BG2, BG3</td><td>a picture with a colour per pixel: 256 x 256, colours from the normal background palette; turn and scale</td><td>64 KB</td></tr>
-<tr><td>3D</td><td>BG0</td><td>the 3D picture, behind all 2D (priority 3; commands: docs/3d.html, section 5c). Only the main engine draws 3D: on the other screen of a Dual scene BG0 stays off</td><td>none</td></tr>
+<tr><td>3D</td><td>BG0</td><td>the 3D picture, behind all 2D (priority 3; commands: docs/learning/3d.html, section 5c). Only the main engine draws 3D: on the other screen of a Dual scene BG0 stays off</td><td>none</td></tr>
 </table></div>
 <p>Nodes name the layer they're on (<code>"layer": "Sky"</code>); on a screen whose plan has no such layer they aren't shown
 (the resource monitor counts them: "Not on a planned layer"). Debug text stays on BG0 and labels on BG1: their scroll

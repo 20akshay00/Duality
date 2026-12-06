@@ -1,4 +1,4 @@
-// The sound run (docs/sound.html): every sound under a game's sounds/ folder into the generated
+// The sound run (docs/learning/sound.html): every sound under a game's sounds/ folder into the generated
 // sound.cpp. Effects and modules are prepared in a work folder and packed by mmutil (Maxmod's utility,
 // from BlocksDS) into one soundbank, for the DS or for the PC host's headless Maxmod; chip sounds are
 // compiled in; streamed recordings are written as STREAM_OUT/sounds/NAME.dls (re-encoded only when the

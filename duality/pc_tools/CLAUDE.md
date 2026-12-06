@@ -14,7 +14,7 @@ converters), below `editor/`.
 - `monitor/`: `MonitorWindow` (a second SDL window, Dear ImGui), `ResourceSnapshot` (counters read from
   the engine's own books), the panels, `effect_log.h`. Design: docs/editor-plan.md, section 5.14.
   `monitor_style` is also the editor's visual identity (the editor compiles it).
-- `scene_files`: converts every scene file at start-up and polls for saves. Design: docs/pc-host.html,
+- `scene_files`: converts every scene file at start-up and polls for saves. Design: docs/learning/pc-host.html,
   section 4.
 - `collision_shape_overlay`: F2.
 

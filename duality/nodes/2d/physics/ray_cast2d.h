@@ -1,6 +1,6 @@
 // RayCast2D: a ray from the node to targetPosition (in its own space, so it turns
 // and scales with it), asking the PhysicsServer what it hits (Godot's RayCast2D).
-// Walkthrough: docs/physics.html.
+// Walkthrough: docs/learning/physics.html.
 //
 //     if (ray->isColliding()) aim->position = ray->collisionPoint();
 //

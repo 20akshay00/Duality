@@ -1,4 +1,4 @@
-// ScreenWindow: a region of a screen with its own rules for what shows (docs/compositor.html,
+// ScreenWindow: a region of a screen with its own rules for what shows (docs/learning/compositor.html,
 // section 2): one of the hardware's windows. Each screen has two shaped windows (WIN0, WIN1:
 // rectangles, ellipses, any shape a line at a time) and the object window, whose shape is the
 // opaque pixels of the sprites drawn as windows (Sprite2D::asWindow). Each region (inside each

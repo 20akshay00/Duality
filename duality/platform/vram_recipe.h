@@ -1,4 +1,4 @@
-// The VRAM recipe (docs/3d.html, section 5; architecture.md "Phase 19"): what each of the
+// The VRAM recipe (docs/learning/3d.html, section 5; architecture.md "Phase 19"): what each of the
 // console's nine VRAM banks (A-I) is for, and what that gives each user of video memory.
 //
 // The DS has 656 KB of VRAM in nine banks; each is mapped to one use at a time (main or sub
@@ -35,7 +35,7 @@ enum class BankUse : uint8_t
     MainSpriteExtPalettes, // the main engine's extended sprite palettes (8bpp sprites)
     SubBgExtPalettes,      // the sub engine's
     SubSpriteExtPalettes,  // the sub engine's
-    // Dual-screen 3D (3D-15, docs/3d.html section 6): the 3D engine draws the two engines' scenes on
+    // Dual-screen 3D (3D-15, docs/learning/3d.html section 6): the 3D engine draws the two engines' scenes on
     // alternate frames, each picture captured into its own bank.
     MainCapture,           // the main engine's picture: captured into on its frames (the CPU's then),
                            // shown as its BG2 on the others (main background memory; offset: where)
@@ -58,7 +58,7 @@ struct VramRecipe
     BankSetting banks[VRAM_BANK_COUNT];
     bool operator==(const VramRecipe &) const = default;
 
-    // The built-in recipes (docs/3d.html, section 5).
+    // The built-in recipes (docs/learning/3d.html, section 5).
     static VramRecipe twoD();          // R0: 2D only; both engines get 128 KB of sprites and of backgrounds
     static VramRecipe threeD();        // R1: 3D on the main engine: one texture bank; its screen loses
                                        //     Image layers and half its sprites

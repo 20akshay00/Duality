@@ -22,7 +22,7 @@ static_assert(rgb15(31, 0, 0) == 0x001F && rgb15(0, 0, 31) == 0x7C00);
 // Overbright: a tint may go past white, up to 2 per channel (scene files: "#ffffff+808080", the
 // part above 1 after the +). `value` holds the part up to 1, `boost` the part above (rgb15, 31 =
 // +1). Hardware sprites can't brighten (the boost is ignored there); a sprite drawn as a quad on
-// the 3D screen adds the boost as a flat colour (docs/3d.html, section 5g).
+// the 3D screen adds the boost as a flat colour (docs/learning/3d.html, section 5g).
 struct Color
 {
     uint16_t value = 0;  // rgb15

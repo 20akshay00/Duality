@@ -1,5 +1,5 @@
 // CanvasTexture: a picture drawn at run time, shown by a Background2D on a Bitmap layer (the
-// screen plan, docs/screen-plan.html): painting with the stylus, a map revealed as you go,
+// screen plan, docs/learning/screen-plan.html): painting with the stylus, a map revealed as you go,
 // trails, a graph. It is a texture like any other: a Background2D names it, on either screen
 // or both, and it turns and scales with its node (or a PerspectiveEffect lays it flat).
 //

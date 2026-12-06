@@ -1,5 +1,5 @@
 // Button: a Control that is pressed (Godot's Button, without its own drawing: a
-// Label child is its text). Walkthrough: docs/transitions.html, section 9.
+// Label child is its text). Walkthrough: docs/learning/transitions.html, section 9.
 //
 //     { "name": "Play", "type": "Button", "parent": ".",
 //       "props": { "position": [128, 320], "size": [96, 18], "autofocus": true,

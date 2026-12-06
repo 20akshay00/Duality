@@ -1,4 +1,4 @@
-// DsiWatch: the editor's ear on a DSi over Wi-Fi (docs/remote-run.html, step R3). Project > Watch
+// DsiWatch: the editor's ear on a DSi over Wi-Fi (docs/learning/remote-run.html, step R3). Project > Watch
 // the DSi turns it on: it finds the paired DSi (dlrun, or a debug build sent with tools\dlsend)
 // and writes what it says into Output, "DSi: ..." lines: debug::log lines, the link's own events.
 // A panic is an error line and an entry in Problems (source "DSi"); a new program starting

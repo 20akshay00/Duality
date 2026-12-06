@@ -1,4 +1,4 @@
-// Tests for text (docs/text.html): BDF parsing and style baking
+// Tests for text (docs/learning/text.html): BDF parsing and style baking
 // (duality/asset_pipeline/fonts/font_converter), Font, Label drawing into tile strips
 // (render/text/label_text), and the String / Color / Font property types.
 

@@ -5,7 +5,7 @@
 // frame at a time or played (slowed down if wanted), show where each screen's picture comes from
 // and how the motion goes in double steps.
 //
-// The scheme is docs/3d.html section 6's (display capture: GBATEK "DS Video Capture and Main
+// The scheme is docs/learning/3d.html section 6's (display capture: GBATEK "DS Video Capture and Main
 // Memory Display Mode"); duality doesn't do it yet (docs/3d-plan.md, 3D-15).
 //
 //     <div data-widget="capture-frames"></div>

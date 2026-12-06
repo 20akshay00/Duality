@@ -123,7 +123,7 @@ void EditorApp::drawPlayButtons()
     }
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
         editor_tooltip::text("Where Play runs the game.\nEmulator: %s\nDSi (Wi-Fi): a debug build, sent to a DSi "
-                             "running dlrun (docs/remote-run.html)",
+                             "running dlrun (docs/learning/remote-run.html)",
                              emulatorPath().c_str());
     if (ImGui::BeginPopup("##target"))
     {
@@ -252,7 +252,7 @@ void EditorApp::drawMenus()
         commands_.menuItem("project.settings");
         commands_.menuItem("project.export");
         ImGui::Separator();
-        // A DSi running dlrun or a debug build: its log lines in Output (docs/remote-run.html).
+        // A DSi running dlrun or a debug build: its log lines in Output (docs/learning/remote-run.html).
         if (ImGui::MenuItem("Watch the DSi (Wi-Fi)", nullptr, dsiWatch_.watching()))
             dsiWatch_.toggle(log_);
         ImGui::Separator();

@@ -36,10 +36,10 @@
 # `build START_SCENE=level3` overrides the start scene for one build.
 # Art: every .aseprite / .ase / .png under ARTDIR (any depth) becomes a texture
 # named by its path there ("characters/robot"), converted by dlscene into
-# build/art.cpp (docs/art.html).
+# build/art.cpp (docs/learning/art.html).
 # Sounds: every .wav / .ogg (effects) and .xm / .it / .s3m / .mod (music) under
 # SOUNDDIR becomes a sound named by its path there ("fruit/catch"), packed by
-# dlscene and mmutil into a soundbank in build/sound.cpp (docs/sound.html).
+# dlscene and mmutil into a soundbank in build/sound.cpp (docs/learning/sound.html).
 # Input actions: INPUTFILE, if it exists, names the game's actions and their
 # buttons; dlscene turns it into build/input.cpp (core/input/input.h).
 # The engine provides main(); games don't write one.
@@ -130,7 +130,7 @@ ELF      := $(BUILDDIR)/$(NAME).elf
 MAP      := $(BUILDDIR)/$(NAME).map
 ROM      := $(NAME).nds
 
-# DEBUG=1 on the DS: a debug build, with the Wi-Fi link to the PC (docs/remote-run.html; DL_LINK,
+# DEBUG=1 on the DS: a debug build, with the Wi-Fi link to the PC (docs/learning/remote-run.html; DL_LINK,
 # duality/platform/nds/remote/debug_link.h): logs, panics and frame timings go to the editor, and
 # the next build sent replaces it. Still -O2, so timings stay real. Its ROM, build/ds-debug/NAME.nds,
 # is never the release ROM. (On the PC, `build pc DEBUG=1` means -O0 for gdb.)
@@ -190,7 +190,7 @@ START_SCENE ?=
 # A one-screen scene for the other screen at start (project.json's startSceneOther).
 START_SCENE_OTHER ?=
 SCENES      := $(sort $(wildcard $(SCENEDIR)/*.scene.json))
-# Fonts: the engine's (fonts/ in duality) and the game's own (FONTDIR), docs/text.html.
+# Fonts: the engine's (fonts/ in duality) and the game's own (FONTDIR), docs/learning/text.html.
 FONTDIR     ?= fonts
 FONTS       := $(sort $(wildcard $(DUALITY)/fonts/*.font.json)) $(sort $(wildcard $(FONTDIR)/*.font.json))
 ARTDIR      ?= art
@@ -262,7 +262,7 @@ LIBDIRS  := $(BLOCKSDS)/libs/maxmod $(BLOCKSDS)/libs/libnds
 LIBS     := -lmm9 -lnds9 -lstdc++ -lc
 # A debug build: the ARM7 program with Wi-Fi and Maxmod, and dswifi's ARM9 half. LINK=receiver
 # (dlrun's project.json, "link"): every build is like that, and the link acts as the receiver
-# (DL_RECEIVER: duality/platform/nds/remote/debug_link.h; docs/remote-run.html, R3b).
+# (DL_RECEIVER: duality/platform/nds/remote/debug_link.h; docs/learning/remote-run.html, R3b).
 ifneq ($(filter 1,$(DEBUG))$(filter receiver,$(LINK)),)
     ARM7ELF    := $(BLOCKSDS)/sys/arm7/main_core/arm7_dswifi_maxmod.elf
     LIBDIRS    += $(BLOCKSDS)/libs/dswifi
@@ -317,7 +317,7 @@ else
     GAME_FULL_TITLE := $(GAME_TITLE);$(GAME_SUBTITLE);$(GAME_AUTHOR)
 endif
 
-# The ROM's files (NitroFS, docs/streaming.html): build/nitrofs/, written by the sound run
+# The ROM's files (NitroFS, docs/learning/streaming.html): build/nitrofs/, written by the sound run
 # (streamed recordings, sounds/NAME.dls). ndstool packs the folder after the program when it
 # has any files; the ROM is packed on every build, so a changed file always gets in (it
 # takes a moment). The PC host reads the same folder.
@@ -495,7 +495,7 @@ $(MAPS_OBJ): $(MAPS_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 
-# Materials: every MATERIALDIR/NAME.material.json as a StandardMaterial3D (docs/3d.html, section 5h),
+# Materials: every MATERIALDIR/NAME.material.json as a StandardMaterial3D (docs/learning/3d.html, section 5h),
 # and the models' own materials that no file replaces (section 5j).
 $(MATERIALS_CPP): $(DLSCENE) FORCE
 	@echo "  DLMAT   $(MATERIALDIR)/"
@@ -506,7 +506,7 @@ $(MATERIALS_OBJ): $(MATERIALS_CPP)
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 
 # Models: every glTF model under MODELDIR (meshes and their 3D textures) in one generated .cpp
-# (docs/3d.html, section 5j); their scenes go into the scene run, their materials into materials.cpp.
+# (docs/learning/3d.html, section 5j); their scenes go into the scene run, their materials into materials.cpp.
 $(MODELS_CPP): $(DLSCENE) FORCE
 	@echo "  DLMODEL $(MODELDIR)/"
 	$(V)$(DLSCENE) --models-out $@ --model-root "$(MODELDIR)" --art-root "$(ARTDIR)"

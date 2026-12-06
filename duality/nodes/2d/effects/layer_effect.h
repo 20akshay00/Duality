@@ -1,4 +1,4 @@
-// LayerEffect: a line effect on one background layer (docs/compositor.html, section 3): the
+// LayerEffect: a line effect on one background layer (docs/learning/compositor.html, section 3): the
 // child of the node that shows the layer (a Background2D, a TileMapLayer, or a Label, whose
 // layer is the text of every Label on its screen). Once per frame, before the screen is drawn,
 // the engine calls line() for each of the screen's 192 lines with that layer's settings on the

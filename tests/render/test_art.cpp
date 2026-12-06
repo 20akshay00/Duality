@@ -1,4 +1,4 @@
-// Tests for imported art (docs/art.html): the converter (duality/asset_pipeline/art/art_converter.h),
+// Tests for imported art (docs/learning/art.html): the converter (duality/asset_pipeline/art/art_converter.h),
 // VRAM blocks, sprite palette slots, Texture::fromData, and the PC host's drawing of
 // 4bpp sprites and extended palettes.
 

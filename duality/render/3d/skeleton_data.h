@@ -1,4 +1,4 @@
-// SkeletonData: a model's bones, as the converter made them from a glTF skin (docs/3d.html, section
+// SkeletonData: a model's bones, as the converter made them from a glTF skin (docs/learning/3d.html, section
 // 5m; duality/asset_pipeline/models/model_converter.h). A Skeleton3D poses one; the skinned meshes under it were
 // converted for it (Mesh::boneCount, their stored scale is its scaleShift).
 //

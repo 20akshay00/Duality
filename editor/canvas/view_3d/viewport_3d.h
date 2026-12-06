@@ -1,4 +1,4 @@
-// Viewport3D: the canvas's 3D view (3D-12, docs/3d.html section 5k): the scene's 3D nodes seen
+// Viewport3D: the canvas's 3D view (3D-12, docs/learning/3d.html section 5k): the scene's 3D nodes seen
 // from the editor's own camera (orbit_camera.h), drawn by the DS's 3D engines at the view's size
 // (view_3d_renderer.h), with the editor's lines over and under it.
 //

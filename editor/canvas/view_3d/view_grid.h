@@ -1,4 +1,4 @@
-// The 3D view's ground grid and axes (docs/3d.html, section 5k), as lines for View3DRenderer to draw
+// The 3D view's ground grid and axes (docs/learning/3d.html, section 5k), as lines for View3DRenderer to draw
 // behind what is nearer: 1 m squares (10 m from far away) on y = 0 around the pivot, fading out with
 // distance, every tenth line brighter; the axes through the origin, x red, y green, z blue. Plain
 // C++, tested in tests/editor/canvas/.

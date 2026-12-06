@@ -1,4 +1,4 @@
-// AnimationPlayer: plays a model's animations on its Skeleton3D (docs/3d.html, section 5m; Godot's
+// AnimationPlayer: plays a model's animations on its Skeleton3D (docs/learning/3d.html, section 5m; Godot's
 // AnimationPlayer, the part an imported model needs).
 //
 //     { "name": "AnimationPlayer", "type": "AnimationPlayer",

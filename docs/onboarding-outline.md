@@ -25,7 +25,7 @@ needs them is approved (each has a "measure" line below):
 ## O-1 The machine at a glance
 
 Numbers: *Processors and memory*, *The display and the frame*.
-Read: `docs/pc-host.html` (section 6), `duality/platform/nds/platform.cpp` (`init`, `requireDSi`),
+Read: `docs/learning/pc-host.html` (section 6), `duality/platform/nds/platform.cpp` (`init`, `requireDSi`),
 `duality/core/memory/bump_allocator.h`, CLAUDE.md's *Rules*.
 
 1. Two processors: the ARM9 runs the game, the ARM7 runs sound, touch, X/Y, the lid, Wi-Fi.
@@ -58,7 +58,7 @@ that adds work until frames repeat.
 
 Numbers: *The display and the frame* (screens, swap bit), *Video memory* (most each engine can be
 given).
-Read: `docs/scenes.html` (Dual/Single layout, per-screen scenes), `docs/screen-plan.html` sections
+Read: `docs/learning/scenes.html` (Dual/Single layout, per-screen scenes), `docs/learning/screen-plan.html` sections
 1-2, `duality/nodes/tree/scene_stage.h` (`swapScreens`).
 
 1. Each screen is drawn by its own 2D engine; they share nothing on screen: a picture shown on both is
@@ -82,7 +82,7 @@ Example: `02-screens`: two Single scenes, one per screen, and a button that swap
 ## O-3 VRAM
 
 Numbers: *Video memory*.
-Read: `docs/ds-video.html` section 2, `docs/3d.html` sections 4-5, `duality/platform/vram_recipe.h`.
+Read: `docs/learning/ds-video.html` section 2, `docs/learning/3d.html` sections 4-5, `duality/platform/vram_recipe.h`.
 
 1. What VRAM is and why it is separate from main RAM; the nine banks and their sizes.
 2. A bank has one use at a time, and each bank allows only some uses (the table in *Numbers*).
@@ -106,7 +106,7 @@ Example: `03-vram`: one scene per recipe, each showing what it still allows.
 ## O-4 Backgrounds and tile maps
 
 Numbers: *Backgrounds*.
-Read: `docs/tilemaps.html` section 1, `docs/screen-plan.html`, `docs/compositor.html` section 1
+Read: `docs/learning/tilemaps.html` section 1, `docs/learning/screen-plan.html`, `docs/learning/compositor.html` section 1
 (the layers as matrices).
 
 1. A background is a map of tiles; why tiles (a 256x192 screen of unique 8x8 tiles is 768 tiles;
@@ -130,7 +130,7 @@ shown.
 ## O-5 Sprites
 
 Numbers: *Sprites*.
-Read: `docs/ds-video.html` sections 3-6, `docs/art.html` sections 2-6, `docs/3d.html` section 5g.
+Read: `docs/learning/ds-video.html` sections 3-6, `docs/learning/art.html` sections 2-6, `docs/learning/3d.html` section 5g.
 
 1. OAM: 128 entries per engine; what an entry holds; the 12 sizes, so a 40x40 picture is a 64x64
    sprite (or two).
@@ -155,7 +155,7 @@ Example: `05-sprites`: a button adds 16 sprites at a time on one line, with OAM 
 ## O-6 Colour and palettes
 
 Numbers: *Colour and compositing* (colour, palettes, extended palettes, transparency).
-Read: `docs/art.html` sections 2, 3, 5, 11; `docs/ds-video.html` section 4 (palette widget).
+Read: `docs/learning/art.html` sections 2, 3, 5, 11; `docs/learning/ds-video.html` section 4 (palette widget).
 
 1. 15-bit colour: 32 levels per channel; what happens to a 24-bit image (banding).
 2. Palettes: pixels are numbers; 16-colour and 256-colour images; colour 0 is transparent.
@@ -178,7 +178,7 @@ Example: `06-palettes`: one sprite recoloured four ways by palette alone.
 
 Numbers: *Colour and compositing* (priorities, blending, master brightness, windows, mosaic),
 *The display and the frame* (H-blank).
-Read: `docs/compositor.html`, `docs/transitions.html` sections 2-3 and 6.
+Read: `docs/learning/compositor.html`, `docs/learning/transitions.html` sections 2-3 and 6.
 
 1. Priorities: 0-3 on layers and sprites; ties.
 2. Blending: one effect per engine; first and second targets; why "transparency between any two
@@ -202,7 +202,7 @@ Example: `07-layers`: a sprite behind a tree trunk and in front of the leaves, a
 ## O-8 3D
 
 Numbers: *3D*, *Video memory* (texture banks).
-Read: `docs/3d.html` sections 0-6 (its Glossary), the 3D node headers it names.
+Read: `docs/learning/3d.html` sections 0-6 (its Glossary), the 3D node headers it names.
 
 1. Briefly, how 3D is drawn: vertices transformed, polygons filled (3d.html section 0 in the reader's
    terms).
@@ -229,7 +229,7 @@ Example: `08-3d`: a turning mesh over a 2D background, with the budget shown.
 ## O-9 Sound
 
 Numbers: *Sound, input and saves* (sound rows).
-Read: `docs/sound.html` sections 2, 7, 11, 12; `docs/streaming.html` sections 1, 6.
+Read: `docs/learning/sound.html` sections 2, 7, 11, 12; `docs/learning/streaming.html` sections 1, 6.
 
 1. 16 channels played by the ARM7; formats; square-wave and noise channels.
 2. Music as modules (patterns playing samples) rather than recordings, and why (memory).
@@ -249,7 +249,7 @@ Example: `09-sound`: music, an effect on a button, a chip sound on another.
 ## O-10 Time and memory
 
 Numbers: *Processors and memory*, *The display and the frame*.
-Read: `docs/pc-host.html` section 6, `duality/core/memory/bump_allocator.h`,
+Read: `docs/learning/pc-host.html` section 6, `duality/core/memory/bump_allocator.h`,
 `duality/pc_tools/monitor/resource_snapshot.h` (the monitor's rows).
 
 1. The frame budget in practice: what takes time (main RAM access, divisions, copies).
@@ -270,8 +270,8 @@ Example: `10-budget`: a scene that fills a pool until it panics, and one that ru
 ## O-11 Input and saves
 
 Numbers: *Sound, input and saves* (buttons, touch, save chips).
-Read: `docs/keyboard.html` sections 1-4, `docs/save-data.html` sections 2-7,
-`docs/transitions.html` section 9 (input actions).
+Read: `docs/learning/keyboard.html` sections 1-4, `docs/learning/save-data.html` sections 2-7,
+`docs/learning/transitions.html` section 9 (input actions).
 
 1. Buttons, the touch screen (bottom only; calibrated), the lid; X, Y, touch and lid come through the
    ARM7.

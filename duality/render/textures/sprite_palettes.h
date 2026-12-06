@@ -1,4 +1,4 @@
-// Sprite palette slots (docs/art.html, section 5).
+// Sprite palette slots (docs/learning/art.html, section 5).
 //
 // Each imported texture has its own palette. While a texture is shown on a
 // screen, its palette occupies one of that screen's slots:

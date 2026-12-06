@@ -15,12 +15,12 @@
 // render() turns a DisplayState into two 256x192 images, following the 2D
 // engine's rules (GBATEK): OAM order decides who is on top, x wraps at 512 and
 // y at 256, and affine sprites are drawn backwards, from screen pixel to
-// texture pixel, with the fx8 matrix (walkthrough: docs/pc-host.html, section 2).
+// texture pixel, with the fx8 matrix (walkthrough: docs/learning/pc-host.html, section 2).
 // Background layers and sprites are composed by priority (display_state.h).
 // Engine effects (ScreenEffects, step 8a) as on the DS: mosaic when the layers
 // read their pixels (screen-aligned blocks, BG1-3 and sprites), then the colour
 // effect on the pixels whose top layer is a target, then master brightness on
-// 6-bit intensities (docs/transitions.html, section 2). A window mask (iris, wipe):
+// 6-bit intensities (docs/learning/transitions.html, section 2). A window mask (iris, wipe):
 // per line two spans where only the backdrop shows and the colour effect applies.
 //
 // Keep this file free of SDL: platform.cpp puts the images in a window, and the
@@ -92,7 +92,7 @@ public:
     // Then draws the swapped polygons (rendering_engine.h) into the picture render() shows as the
     // main engine's BG0, behind all 2D (THREE_D_PRIORITY), blended with the 2D layers behind it
     // where its alpha is below 31, as the DS does.
-    // Dual-screen 3D (the recipe's DualCapture, docs/3d.html section 6): the picture is threeD.picture's,
+    // Dual-screen 3D (the recipe's DualCapture, docs/learning/3d.html section 6): the picture is threeD.picture's,
     // and kept as display capture keeps it (15-bit colour, alpha on or off). The main engine shows
     // its own live on its frames and its capture on the sub engine's (BG2); the sub engine's BG2
     // shows its capture.

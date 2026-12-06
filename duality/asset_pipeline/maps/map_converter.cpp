@@ -679,7 +679,7 @@ std::string mapsToCpp(const std::vector<MapTileSet> &tileSets, const std::vector
         images.push_back(t.image);
     std::ostringstream o;
     o << artToCpp(images); // dlArt0.. are the tile sets' images, in order
-    o << "\n// Tile sets and map layers (docs/tilemaps.html), from the maps folder.\n"
+    o << "\n// Tile sets and map layers (docs/learning/tilemaps.html), from the maps folder.\n"
          "#include \"duality/core/hash.h\"\n#include \"duality/render/2d/tile_map_data.h\"\n";
     for (size_t i = 0; i < tileSets.size(); i++)
     {

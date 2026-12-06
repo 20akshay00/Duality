@@ -1,5 +1,5 @@
 // Engine effects per screen: brightness, dim, mosaic, echo, tint, backdrop
-// (docs/transitions.html, sections 2 and 6). Engine-internal: games set them with a
+// (docs/learning/transitions.html, sections 2 and 6). Engine-internal: games set them with a
 // ScreenEnvironment node (nodes/2d/effects/screen_environment.h), which writes them here
 // every frame; transitions add theirs on top. They reset when a screen's scene
 // changes.
@@ -37,7 +37,7 @@ void brighten(Engine engine, int level, uint8_t layers = Layers::Game);
 // Pixelate the screen into blocks of size x size pixels, 1..16 (1: off).
 void setMosaic(Engine engine, int size);
 
-// The echo (display capture, docs/compositor.html section 4): each frame shows the new
+// The echo (display capture, docs/learning/compositor.html section 4): each frame shows the new
 // picture blended with the last one, `strength` sixteenths of the old, 0..15 (0: off).
 // Moving things leave fading trails. The main engine only (on whichever screen it drives);
 // while it is on, that engine's sprites must fit in 64 KB of VRAM (half: the capture

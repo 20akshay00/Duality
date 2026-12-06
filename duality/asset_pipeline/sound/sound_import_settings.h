@@ -1,5 +1,5 @@
 // Import settings for a sound: per-file options for the sound converter, in a file beside
-// it with the same name and ".import.json", as art has (docs/sound.html). PC only.
+// it with the same name and ".import.json", as art has (docs/learning/sound.html). PC only.
 //
 //     sounds/music/title.mp3
 //     sounds/music/title.import.json    { "loopStart": 12.5 }

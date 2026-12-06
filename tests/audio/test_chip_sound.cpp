@@ -1,4 +1,4 @@
-// Chip sounds (audio/chip_sound.h, docs/sound.html "Chip sounds"): the pitch table, the
+// Chip sounds (audio/chip_sound.h, docs/learning/sound.html "Chip sounds"): the pitch table, the
 // per-frame stepping (envelope, slide, arpeggio, repeat), the emulated channel, the channel
 // allocation through audio::, the .sfx.json file, the converter and the presets.
 

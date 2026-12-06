@@ -1,5 +1,5 @@
 // DirectionalLight3D: light from far away, all rays parallel (the sun), shining along the node's
-// forward axis (-z), docs/3d.html, section 5h.
+// forward axis (-z), docs/learning/3d.html, section 5h.
 //
 // The DS has four light slots per frame. The 3D renderer (nodes/tree/renderer_3d.cpp) gives them
 // to the first four visible DirectionalLight3Ds in tree order; a fifth is left out (no warning

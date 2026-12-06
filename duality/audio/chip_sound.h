@@ -1,5 +1,5 @@
 // A chip sound: a sound effect made by the DS's own tone and noise generators from a few
-// numbers, not a recording (docs/sound.html, "Chip sounds"). A file sounds/NAME.sfx.json
+// numbers, not a recording (docs/learning/sound.html, "Chip sounds"). A file sounds/NAME.sfx.json
 // (duality/asset_pipeline/sound/chip_sound_file.h: wave, pitch, slide, envelope ... in seconds, Hz and
 // semitones), compiled by the build into this struct: the same values per frame (60 a second),
 // in fixed point, so that the DS and the PC step them identically (audio/chip_voice.h).

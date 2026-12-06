@@ -9,13 +9,14 @@ a model of the DS hardware, for debugging.
   do and what it costs: video memory, sprites, palettes, layers, 3D and sound.
 - **Looking something up?** The [Reference](reference/index.md) lists every node type, property,
   signal and function.
-- **How the engine works inside:** the [walkthroughs](walkthroughs/index.md).
+- **Working on the engine itself?** The [internals](internals/index.md) describe how it is built
+  and why.
 
 ```{toctree}
 :hidden:
 
 getting-started/index
 onboarding/index
-walkthroughs/index
+internals/index
 reference/index
 ```

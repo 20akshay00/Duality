@@ -1,4 +1,4 @@
-// RenderingEngine: the PC host's model of the DS rendering engine (docs/3d.html, section 5e): it
+// RenderingEngine: the PC host's model of the DS rendering engine (docs/learning/3d.html, section 5e): it
 // turns the geometry engine's PolygonList (polygon_list.h) into the 256 x 192 picture the main
 // engine shows as BG0. Per pixel it keeps what the DS keeps: a colour (6 bits per channel), an
 // alpha (5 bits; 0 lets the 2D layers behind show through), a depth, the polygon IDs and the fog
@@ -22,12 +22,12 @@
 //   - texture blending: modulation ((a + 1) * (b + 1) - 1) / 64 per channel, decal mixes by the
 //     texel's alpha; toon (mode 2) takes the toon table's entry at the vertex red as the vertex
 //     colour; highlight (mode 2 with gx_control::HIGHLIGHT, from 3D-8) multiplies by the vertex red
-//     and adds that entry (melonDS's reading, not GBATEK's: docs/3d.html 5g);
+//     and adds that entry (melonDS's reading, not GBATEK's: docs/learning/3d.html 5g);
 //   - translucent pixels: not drawn over a translucent pixel of the same polygon ID; blended
 //     (ALPHA_BLENDING) as (new * (a + 1) + old * (31 - a)) / 32, alpha the larger of the two;
 //     write depth only when POLYGON_ATTR asks; fog where both are fogged;
 //   - the per-line limit is counted (busiestLinePolygons), not emulated.
-// The special passes (3D-10; docs/3d.html 5i), after every polygon, in melonDS's order (GBATEK
+// The special passes (3D-10; docs/learning/3d.html 5i), after every polygon, in melonDS's order (GBATEK
 // gives none): edge marking, fog, antialiasing.
 //   - rear plane: CLEAR_COLOR / CLEAR_DEPTH, or with gx_control::REAR_PLANE_BITMAP two 256 x 256
 //     bitmaps in texture slots 2 (colour, bit 15 alpha) and 3 (depth, bit 15 fog), scrolled by
@@ -46,7 +46,7 @@
 //     (the DS's glitch there is not modelled);
 //   - shadow polygons (mode 3): ID 0, the mask, draws nothing but marks the pixels where it fails
 //     the depth test (melonDS's reading, which its screenshot confirms; GBATEK's words suggest the
-//     opposite: docs/3d.html 5i);
+//     opposite: docs/learning/3d.html 5i);
 //     the marks are cleared when a mask follows other polygons. Other IDs draw as translucent
 //     polygons only on marked pixels (clearing the mark) whose opaque polygon ID differs.
 

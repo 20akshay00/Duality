@@ -1,4 +1,4 @@
-// Bricks: duality's physics test game (phase 12; docs/physics.html).
+// Bricks: duality's physics test game (phase 12; docs/learning/physics.html).
 //
 //   Ball     a CharacterBody2D: moveAndCollide, then bounce off what it hit
 //            (velocity.bounce(normal)); off the paddle, the angle depends on where

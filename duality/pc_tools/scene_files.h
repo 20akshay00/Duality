@@ -1,5 +1,5 @@
 // The PC host's scene files: read at start-up, watched while the game runs.
-// Design: docs/pc-host.html, section 4.
+// Design: docs/learning/pc-host.html, section 4.
 //
 // Every DIR/NAME.scene.json is converted with the same code as dlscene and
 // registered as scene NAME (like DL_SCENE does on the DS). While the game

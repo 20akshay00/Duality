@@ -23,7 +23,7 @@
     { "name": "B6", "type": "Sprite2D", "parent": "Sun/Ring", "props": { "texture": "block", "position": [0, -30] } },
     { "name": "B7", "type": "Sprite2D", "parent": "Sun/Ring", "props": { "texture": "block", "position": [21.213, -21.213] } },
 
-    // Labels (docs/text.html): text on a background layer, in front of the sprites.
+    // Labels (docs/learning/text.html): text on a background layer, in front of the sprites.
     // Fonts: "ark12" (outline, the default), "ark12_shadow", "ark10" (outline).
     { "name": "Title", "type": "Label", "parent": ".",
       "props": { "text": "duality: node tree", "position": [6, 4], "color": "#ffe070" } },

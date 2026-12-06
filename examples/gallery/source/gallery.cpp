@@ -1,4 +1,4 @@
-// Gallery: imported art (phase 6, docs/art.html).
+// Gallery: imported art (phase 6, docs/learning/art.html).
 //
 // The textures come from art/ (Aseprite files, in subfolders), converted
 // at build time; scenes/gallery.scene.json places them. Small sprites with few

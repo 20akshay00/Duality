@@ -1,4 +1,4 @@
-// TransformGizmo3D: the 3D view's move, rotate and scale handles (3D-13, docs/3d.html section 5l),
+// TransformGizmo3D: the 3D view's move, rotate and scale handles (3D-13, docs/learning/3d.html section 5l),
 // Godot's way, one tool at a time (the canvas's W / E / R):
 //
 //   Move (W)    an arrow along each axis (drag: along it only) and a square for each pair of axes

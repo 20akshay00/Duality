@@ -25,7 +25,7 @@
 // instances are destroyed first. Pools belong to nodes of the scene itself:
 // a pool inside a pool instance is not supported (yet) and panics.
 //
-// Walkthrough: docs/spawning-signals-collision.html, section 2.
+// Walkthrough: docs/learning/spawning-signals-collision.html, section 2.
 
 #pragma once
 

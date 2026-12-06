@@ -1,4 +1,4 @@
-// RawLineEffect: a line effect on the raw registers (docs/compositor.html, section 3): every
+// RawLineEffect: a line effect on the raw registers (docs/learning/compositor.html, section 3): every
 // register the line table holds (display_state.h, LineState: the text layer's scroll, both
 // rotation layers' matrix and reference point, the windows' edges and rules, the mosaic
 // sizes, the blend control, levels and fade), as the hardware takes them. For what the

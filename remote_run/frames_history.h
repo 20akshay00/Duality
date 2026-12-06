@@ -1,5 +1,5 @@
 // FramesHistory: the last minute of a watched DSi's Frames reports (remote_run/protocol.h, one a
-// second), for the editor's DSi panel (docs/remote-run.html, step R5). Plain C++ (tests/remote_run).
+// second), for the editor's DSi panel (docs/learning/remote-run.html, step R5). Plain C++ (tests/remote_run).
 
 #pragma once
 

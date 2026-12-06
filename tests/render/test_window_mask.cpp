@@ -1,4 +1,4 @@
-// Window masks: iris and wipe (step 8c, docs/transitions.html section 5): the window
+// Window masks: iris and wipe (step 8c, docs/learning/transitions.html section 5): the window
 // runs per line, the tables a transition computes, and the PC host's display emulator drawing
 // a mask like windows 0 and 1 with WININ / WINOUT.
 

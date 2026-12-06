@@ -1,5 +1,5 @@
 // The binary scene format: what the converter writes and the loader reads.
-// Walkthrough with a live example: docs/scenes.html, section 3.
+// Walkthrough with a live example: docs/learning/scenes.html, section 3.
 //
 //   header (48 bytes)
 //     char[4] magic        "DLSC"
@@ -31,7 +31,7 @@
 // All integers are little-endian. Fields are packed (no padding), so they are
 // read with memcpy: on the ARM9 a 32-bit load through a pointer from an address
 // that isn't a multiple of 4 doesn't fault, it silently returns rotated bytes.
-// Instances (docs/scenes.html, section 8) don't appear here: the converter has
+// Instances (docs/learning/scenes.html, section 8) don't appear here: the converter has
 // copied their nodes in.
 //
 // Values, by property type:

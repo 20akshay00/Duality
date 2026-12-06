@@ -1,4 +1,4 @@
-// LinkServer: the DSi's end of the link (docs/remote-run.html, "The link"), shared by dlrun and
+// LinkServer: the DSi's end of the link (docs/learning/remote-run.html, "The link"), shared by dlrun and
 // every debug build (DL_LINK). It joins the access point saved in the DSi's Wi-Fi settings,
 // answers the PC's Find, takes in builds (rom_receiver.h) and streams Watch messages to the PC
 // that asks for them (watch_queue.h). Messages: remote_run/protocol.h.

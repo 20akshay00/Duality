@@ -12,7 +12,7 @@
 // The result is a detached tree: the caller (SceneTree) makes the root the
 // tree's root, which is when onEnterTree() and ready() run.
 //
-// Walkthrough: docs/scenes.html, section 4.
+// Walkthrough: docs/learning/scenes.html, section 4.
 
 #pragma once
 

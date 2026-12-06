@@ -1,4 +1,4 @@
-// GeometryEngine: the PC host's model of the DS geometry engine (docs/3d.html, section 5d).
+// GeometryEngine: the PC host's model of the DS geometry engine (docs/learning/3d.html, section 5d).
 // It reads the same packed command list the DS sends to its FIFO (platform/geometry_list.h)
 // and does what the hardware does with it, in the hardware's fixed point: the matrix modes and
 // stacks, vertices through the clip matrix, lighting at NORMAL, the texture-coordinate modes,
@@ -12,7 +12,7 @@
 //
 // Written from GBATEK. Where GBATEK is silent we chose, and say so here (docs/3d-plan.md, "Made
 // in 3D-5"). Small differences from the DS are accepted: those a melonDS comparison finds are
-// noted in docs/3d.html, section 5d ("Known differences"), not chased:
+// noted in docs/learning/3d.html, section 5d ("Known differences"), not chased:
 //   - matrix products: 64-bit sums of the products, then an arithmetic shift right by 12
 //     (truncation toward minus infinity); vertices likewise; the clip matrix is recomputed at
 //     once whenever the position or projection matrix changes;

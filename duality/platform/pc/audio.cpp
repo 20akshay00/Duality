@@ -1,6 +1,6 @@
 // Sound in the PC host: Maxmod's headless build (third_party/maxmod, compiled as C),
 // the same player as on the DS with a software mixer, fed into an SDL3 audio
-// stream (docs/sound.html, section 9). It plays the PC version of the soundbank
+// stream (docs/learning/sound.html, section 9). It plays the PC version of the soundbank
 // (mmutil without -d), whose IDs the generated sound.cpp gives.
 //
 // SDL asks for audio on its own thread (the callback below) with the stream's

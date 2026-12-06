@@ -1,5 +1,5 @@
 // The loader TWiLight Menu++ leaves in RAM, used to start a received build and to return to dlrun
-// (steps R2-R3 of docs/remote-run.html), and by os::startProgram (nds/programs.cpp). Built with
+// (steps R2-R3 of docs/learning/remote-run.html), and by os::startProgram (nds/programs.cpp). Built with
 // DL_LINK (dlrun and debug builds) or DL_START_PROGRAMS (a game's START_PROGRAMS := 1).
 //
 // When TWiLight (or the homebrew menu) starts a homebrew program, it leaves two things in main RAM

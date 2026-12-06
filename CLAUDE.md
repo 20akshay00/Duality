@@ -6,8 +6,9 @@ take part in architecture decisions: present real decisions with a recommendatio
 they first appear in code, and build in small, runnable steps.
 
 **docs/architecture.md** holds the layout, the decisions and the roadmap (200 KB: search it, read slices).
-Read the relevant section before changing a design, and update it in the same change. Each subsystem also
-has a walkthrough page in `docs/` (named below); feature detail lives there, not here.
+Read the relevant section before changing a design, and update it in the same change. Most subsystems also
+have a study walkthrough in `docs/learning/` (named below); these are learning notes, not kept in sync, so
+check them against the code.
 **docs/3d-plan.md** is the current work: one piece per session (read its Status, Decisions and your piece
 only). What 2D still lacks: docs/2d-todo.md. The online docs site and DS onboarding course:
 docs/docs-site-plan.md (same one-piece-per-session rule; read its *Catching up*).
@@ -74,7 +75,7 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   are PC-only, never in a ROM; so is
   `duality/pc_tools/` (the PC host's resource monitor and scene reloading, above asset_pipeline/, hooked into
   `platform/pc`).
-- **Wi-Fi link to a DSi** (docs/remote-run.html): the DSi's end in `duality/platform/nds/remote/` (built with
+- **Wi-Fi link to a DSi** (docs/learning/remote-run.html): the DSi's end in `duality/platform/nds/remote/` (built with
   `DL_LINK`: `build DEBUG=1` -> `build/ds-debug/NAME.nds`, and dlrun; `resident_loader` also with
   `START_PROGRAMS := 1`, for `os::startProgram`); `remote_run/`: `protocol.h` (messages),
   `receiver/` (dlrun.nds), PC side `sender.cpp` + `dsi_watcher.cpp` (`tools\dlsend GAME.nds [--watch]`; the
@@ -94,7 +95,7 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   (`DL_NODE`, code in the class, globals `inline`; the build writes its `DL_TYPE`). `project.json` (title,
   start scenes, console DS/DSi, collision layers, screen plan), `input.json` (actions). Showcase:
   `examples/showcase`.
-- **Subsystems and their pages**: scenes, instances, scripts, Dual/Single layout (docs/scenes.html); art
+- **Subsystems and their walkthroughs** (in `docs/learning/`): scenes, instances, scripts, Dual/Single layout (scenes.html); art
   (art.html); maps (tilemaps.html); sound, chip sounds, microphone (sound.html); streamed music
   (streaming.html); compositor, windows, line effects (compositor.html); screen plan (screen-plan.html);
   ScreenEnvironment, modulate, slides (transitions.html); 3D hardware and bank recipes (3d.html); physics (physics.html); save data (save-data.html);
@@ -131,7 +132,8 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   and ignored by the game.
 - New engine logic and every bug fix get a test (one that fails without the fix; `tests/`, or `duality/core/tests.cpp` for compile-time ones). One class per file.
 - Every C++ feature used has an entry in docs/cpp-reference.html (`ENTRIES`).
-- Complex hardware or architecture gets an interactive walkthrough page in `docs/`, kept in sync.
+- Every page a person reads (docs, README, commit messages) follows docs/writing-guide.md. An interactive
+  walkthrough in `docs/learning/` is optional, made when the owner wants to study a piece.
 - Engine macros use `DL_`; includes are `"duality/..."`.
 - Third-party code goes in `third_party/<name>/` with its licence and a README (version, source, hash, local
   changes), credited in CREDITS.md. Projects only read for ideas are never copied from: write our own code

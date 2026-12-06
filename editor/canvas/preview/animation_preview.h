@@ -1,5 +1,5 @@
 // AnimationPreview: an AnimationPlayer's animation played in the canvas, from the Inspector's Play
-// button (3D-14 part 2, docs/3d.html section 5m).
+// button (3D-14 part 2, docs/learning/3d.html section 5m).
 //
 // The preview tree runs no process(), so nothing animates by itself; while a preview plays, the
 // editor advances that one player by its own clock each frame (AnimationPlayer::advance) and

@@ -17,7 +17,7 @@
 //
 // It is compiled per game, on the PC, from the engine's platform-neutral code
 // plus the game's own sources, so it knows the game's node types, properties
-// and textures (docs/scenes.html, section 6). For each scene file it reports
+// and textures (docs/learning/scenes.html, section 6). For each scene file it reports
 // every problem as "file: node: message" and fails the build, or writes the
 // binaries into one generated .cpp:
 //
@@ -49,7 +49,7 @@
 // generated .cpp (the DS and the PC host both compile it in). With --out,
 // --map-root adds the maps' scenes to the scene run (compiled into scenes.cpp with
 // the scene files: their objects may be instances of scene files, and scene files
-// may instance maps; docs/scenes.html, section 8), and their layers' names for
+// may instance maps; docs/learning/scenes.html, section 8), and their layers' names for
 // TileMap properties.
 //
 // Reference docs (docs.json, beside registry.json) are dldoc's (tools/dldoc), not

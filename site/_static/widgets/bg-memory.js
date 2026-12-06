@@ -1,7 +1,7 @@
 // A screen's background memory (onboarding chapter 4): pick what each of BG0..BG3 is for and see
 // where everything lands in the engine's background memory, in 16 KB blocks. The same rules as
 // duality's layoutVram (duality/platform/screen_plan.cpp), with the size the VRAM recipe gives
-// the screen as a choice. Rewritten from docs/screen-plan.html section 4.
+// the screen as a choice. Rewritten from docs/learning/screen-plan.html section 4.
 //
 //     <div data-widget="bg-memory"></div>
 

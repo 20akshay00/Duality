@@ -787,7 +787,7 @@ namespace {
 // centre in a capture of its window). Only the pixels either side draws count (the background is
 // black in both): `percent` of them must be within 3 five-bit steps per channel. The rest differ
 // along polygon edges (the DS's edge rules) and checker boundaries (interpolation rounding):
-// docs/3d.html 5d, "Known differences". Skipped, with a note, while the screenshot is missing.
+// docs/learning/3d.html 5d, "Known differences". Skipped, with a note, while the screenshot is missing.
 // Writes build/tests/NAME_pc.png either way, for a look by eye.
 void compareWithMelonDs(const char *name, CubeScene scene, int percent)
 {
@@ -825,7 +825,7 @@ void compareWithMelonDs(const char *name, CubeScene scene, int percent)
     std::snprintf(path, sizeof path, "tests/data/3d/%s_melonds.png", name);
     if (lodepng::decode(reference, rw, rh, path) != 0)
     {
-        std::printf("  (skipped: %s missing; see docs/3d.html 5e)\n", path);
+        std::printf("  (skipped: %s missing; see docs/learning/3d.html 5e)\n", path);
         delete d;
         return;
     }

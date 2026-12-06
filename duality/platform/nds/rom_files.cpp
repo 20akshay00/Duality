@@ -1,4 +1,4 @@
-// Files in the ROM on the DS (platform.h; docs/streaming.html): NitroFS, BlocksDS's reader of
+// Files in the ROM on the DS (platform.h; docs/learning/streaming.html): NitroFS, BlocksDS's reader of
 // the file system ndstool packs after the program. Mounted on first use: nitroFSInit finds
 // the ROM itself (a cartridge's card reads, or the .nds file on an SD card through the
 // path the loader passed in argv[0]). Paths become "nitro:/PATH"; reads go through stdio.

@@ -141,9 +141,9 @@ the editor tells the build where duality is, and the path in the Makefile only m
 
 <img src="docs/media/section-docs.svg" alt="Documentation" width="100%">
 
-[docs/architecture.md](docs/architecture.md) holds the design and roadmap. Each subsystem has an
-interactive page in [docs/](docs), starting with [how the DS draws](docs/ds-video.html) and
-[scenes](docs/scenes.html).
+[docs/architecture.md](docs/architecture.md) holds the design and roadmap. [docs/learning/](docs/learning) has
+interactive study pages written while the engine was built, starting with [how the DS draws](docs/learning/ds-video.html) and
+[scenes](docs/learning/scenes.html).
 
 **Status:** 2D is mostly complete; 3D is in development and APIs still change. Tested on melonDS,
 DeSmuME and a DSi.

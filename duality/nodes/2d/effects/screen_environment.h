@@ -12,7 +12,7 @@
 // overrides the first. A transition's fade and mosaic go on top of these.
 //
 // Costs nothing per frame on the DS but the tint: changing it uploads the screen's palettes
-// again (a few KB). The echo is the main engine's only (docs/compositor.html, section 4):
+// again (a few KB). The echo is the main engine's only (docs/learning/compositor.html, section 4):
 // while it's on, that engine's sprites have 64 KB of VRAM.
 
 #pragma once
@@ -71,7 +71,7 @@ public:
     /// @range 0 15
     int echo = 0;
 
-    // --- The 3D picture (the screen that has the 3D layer; docs/3d.html, section 5h) ---
+    // --- The 3D picture (the screen that has the 3D layer; docs/learning/3d.html, section 5h) ---
     /// Light that reaches every lit 3D surface whatever way it faces, added to the DirectionalLight3Ds'.
     /// @group 3D
     Color ambientLightColor = Color::rgb(8, 8, 8);

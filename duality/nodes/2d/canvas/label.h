@@ -1,4 +1,4 @@
-// Label: a line of text on a screen (docs/text.html, section 5).
+// Label: a line of text on a screen (docs/learning/text.html, section 5).
 //
 //     { "name": "Score", "type": "Label",
 //       "props": { "position": [6, 4], "text": "Score 0", "color": "#ffe070" } }

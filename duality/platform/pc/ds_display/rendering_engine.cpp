@@ -606,7 +606,7 @@ void RenderingEngine::plot(int x, int y, const Fragment &f, const PolygonStyle &
     int vr = std::clamp(f.r, 0, 63), vg = std::clamp(f.g, 0, 63), vb = std::clamp(f.b, 0, 63);
     // Toon / highlight (mode 2): the vertex red picks a toon table entry. Toon: the entry replaces the
     // vertex colour. Highlight: the vertex red multiplies all three channels and the entry is added
-    // after (melonDS's reading; GBATEK says the entry multiplies too: docs/3d.html 5g, to check on a DS).
+    // after (melonDS's reading; GBATEK says the entry multiplies too: docs/learning/3d.html 5g, to check on a DS).
     int addR = 0, addG = 0, addB = 0;
     if (polygonMode(style.attributes) == 2)
     {

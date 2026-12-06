@@ -1,6 +1,6 @@
 // Parallax2D: its descendants scroll at scrollScale times the camera's scroll
 // (camera2d.h): 0.5 is half as fast, far away; 0 doesn't scroll at all
-// (docs/tilemaps.html, section 3).
+// (docs/learning/tilemaps.html, section 3).
 
 #pragma once
 

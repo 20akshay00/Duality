@@ -1,7 +1,7 @@
 // GuiInput: the GUI pass over the tree's Controls (nodes/gui/control.h), run by
 // the app loop once per frame after input::update() and before process(), so a
 // Button's `pressed` reaches the game in the same frame as the input.
-// Walkthrough: docs/transitions.html, section 9.
+// Walkthrough: docs/learning/transitions.html, section 9.
 //
 // It keeps no list of controls: a tap or a d-pad press (a few per second at most)
 // walks the tree in order, which also gives "topmost" for free (the last control

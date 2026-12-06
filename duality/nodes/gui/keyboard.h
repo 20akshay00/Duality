@@ -1,4 +1,4 @@
-// Keyboard: text entry on the touch screen (docs/keyboard.html). A Control drawn
+// Keyboard: text entry on the touch screen (docs/learning/keyboard.html). A Control drawn
 // as one image on an image layer: the engine generates the picture when it enters the
 // tree (render/text/keyboard_art.h), from its colours and font. It draws with its scene's
 // engine: the sub engine (a Dual scene's bottom half) or a Single scene's own, so it

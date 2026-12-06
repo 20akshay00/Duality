@@ -10,7 +10,7 @@
 //
 // The work goes in steps, each given a time budget (step()), so a program can keep drawing frames
 // while a build arrives: dlrun gives each frame's step most of the frame and shows a live progress
-// bar (docs/remote-run.html, R3b). A budget of 0 means "until done", as debug games receive.
+// bar (docs/learning/remote-run.html, R3b). A budget of 0 means "until done", as debug games receive.
 
 #pragma once
 

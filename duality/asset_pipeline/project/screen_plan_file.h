@@ -1,5 +1,5 @@
 // A screen plan as written in project.json and scene files (platform/screen_plan.h,
-// docs/screen-plan.html). PC only.
+// docs/learning/screen-plan.html). PC only.
 //
 //     "screenPlan": { "BG0": "Off", "BG1": "Labels", "BG2": "Bitmap Paint", "BG3": "Image Ground" }
 //

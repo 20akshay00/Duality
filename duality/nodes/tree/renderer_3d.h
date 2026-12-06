@@ -1,5 +1,5 @@
 // The 3D renderer: walks a tree once per frame and adds its 3D nodes to the frame's geometry
-// command list (docs/3d.html, sections 5f and 5h). SceneStage::render() runs it for the main
+// command list (docs/learning/3d.html, sections 5f and 5h). SceneStage::render() runs it for the main
 // engine's tree, after process() and propagation and after any raw commands the game added
 // (tree()->geometry()), before the 2D renderer (which may add sprites as quads after it).
 //
@@ -18,7 +18,7 @@
 // Camera-relative (the 3D-2 rule): the translation is R^-1 (p - c), the camera's inverse rotation
 // applied to the difference of the two global origins (exact), so every value the hardware sees
 // stays the size of the distance from the camera. (R^-1 p - R^-1 c would differ only by a truncated
-// step per product: the same matrix's error cancels. docs/3d.html, section 5f.)
+// step per product: the same matrix's error cancels. docs/learning/3d.html, section 5f.)
 //
 // Materials on the DS (StandardMaterial3D):
 //   Lambert     diffuse = albedo; the hardware's ambient term is multiplied by each light's

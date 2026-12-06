@@ -1,4 +1,4 @@
-// ScreenEffect: a line effect on a whole screen's settings (docs/compositor.html, section 3):
+// ScreenEffect: a line effect on a whole screen's settings (docs/learning/compositor.html, section 3):
 // the child of the ScreenEnvironment whose screens it changes. Once per frame, before the
 // screen is drawn, the engine calls line() for each of the 192 lines with that line's
 // backdrop colour and fade; an HBlank DMA copies them into the hardware just before the line

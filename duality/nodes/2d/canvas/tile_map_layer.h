@@ -1,5 +1,5 @@
 // TileMapLayer: a grid of tiles on one of the screens' image layers (BG2 / BG3),
-// as Godot's TileMapLayer (docs/tilemaps.html, section 4).
+// as Godot's TileMapLayer (docs/learning/tilemaps.html, section 4).
 //
 //     { "name": "Ground", "type": "TileMapLayer",
 //       "props": { "map": "level1/Ground", "layer": "Back", "screens": "Top" } }

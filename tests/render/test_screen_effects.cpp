@@ -1,4 +1,4 @@
-// Engine effects (step 8a, docs/transitions.html): the screen:: API, the renderer
+// Engine effects (step 8a, docs/learning/transitions.html): the screen:: API, the renderer
 // passing it on, and the PC host's display emulator applying it with the DS's formulas.
 
 #include "duality/nodes/2d/canvas/node2d.h"

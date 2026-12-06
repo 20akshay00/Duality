@@ -1,5 +1,5 @@
 // AudioStreamPlayer: a sound a game controls (Godot's AudioStreamPlayer;
-// docs/sound.html, section 8). One-off effects don't need one: audio::play.
+// docs/learning/sound.html, section 8). One-off effects don't need one: audio::play.
 //
 //     { "name": "Music", "type": "AudioStreamPlayer",
 //       "props": { "stream": "music/dark", "autoplay": true, "fade": 30 } }

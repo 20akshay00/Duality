@@ -1,5 +1,5 @@
 // Background2D: a large image on one of the screens' image layers (BG2, BG3),
-// behind all sprites (docs/art.html, section 8).
+// behind all sprites (docs/learning/art.html, section 8).
 //
 //     { "name": "Sky", "type": "Background2D",
 //       "props": { "texture": "scenes/sky", "layer": "Back", "screens": "Both" } }

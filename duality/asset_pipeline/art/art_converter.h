@@ -1,5 +1,5 @@
 // The art converter: Aseprite and PNG images -> textures compiled into the game. PC only.
-// Design: docs/art.html. Run by dlscene during the build.
+// Design: docs/learning/art.html. Run by dlscene during the build.
 //
 // A game's art lives under one folder (ARTDIR, default art/), searched recursively.
 // A texture's name is its path there without the extension:

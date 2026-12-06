@@ -11,7 +11,7 @@
 // what a node is drawn with is its ancestors' modulates times its own, times its
 // selfModulate (which its children don't inherit).
 //
-// Draw order (docs/tilemaps.html, section 2): zIndex, added to the parent's when
+// Draw order (docs/learning/tilemaps.html, section 2): zIndex, added to the parent's when
 // zAsRelative (Godot's z_index / z_as_relative). Higher is in front. A sprite's z
 // against the two world layers' (BG2 / BG3) picks its hardware priority: in front
 // of both, between them, or behind both. Equal z: later in the tree in front, or,

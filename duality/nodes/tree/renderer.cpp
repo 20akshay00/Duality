@@ -879,7 +879,7 @@ int Renderer::addQuad(const CollectedSprite &item, int shiftX, int shiftY, QuadR
     return 1;
 }
 
-// Overbright (docs/3d.html, section 5g): highlight mode multiplies the texels by the vertex red
+// Overbright (docs/learning/3d.html, section 5g): highlight mode multiplies the texels by the vertex red
 // (all three channels: the tint below 1 becomes grey, its largest channel) and adds the toon table's
 // entry at that red. So the red picks the entry: the tint's level, or a step or two either side when
 // another brightening has it (a change of brightness no one sees).
@@ -933,7 +933,7 @@ void Renderer::buildScreen(Engine screen, const ScreenLayout &layout, ScreenStat
         const bool belowBack = layerUsed_[s][int(ImageLayer::Back)] && item.z < layerZ_[s][int(ImageLayer::Back)];
         const uint8_t priority = belowBack ? 3 : belowFront ? 2 : 1;
 
-        // 2D through 3D: a quad instead of a hardware sprite (docs/3d.html, section 5g).
+        // 2D through 3D: a quad instead of a hardware sprite (docs/learning/3d.html, section 5g).
         QuadReason reason;
         if (quadScreen && wantsQuad(item, priority, out, reason))
         {

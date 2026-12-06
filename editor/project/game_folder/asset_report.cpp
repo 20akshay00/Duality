@@ -6,7 +6,7 @@
 
 namespace {
 
-constexpr int SPRITE_VRAM = 128 * 1024; // sprite tiles per screen (docs/art.html)
+constexpr int SPRITE_VRAM = 128 * 1024; // sprite tiles per screen (docs/learning/art.html)
 constexpr int BACKGROUND_TILES = 1024;          // background tiles per screen, 8bpp, 64 B each
 constexpr double LONG_EFFECT = 3.0;     // seconds: past this, music is usually smaller
 

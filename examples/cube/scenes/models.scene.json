@@ -1,5 +1,5 @@
 {
-  // A model from Blender (3D-11, docs/3d.html section 5j): models/props.glb, made by a script in
+  // A model from Blender (3D-11, docs/learning/3d.html section 5j): models/props.glb, made by a script in
   // Blender and exported as glTF. Its scene "props" is placed here as an instance: a smooth monkey
   // (strips) and a hut whose one mesh has two materials (textured planks, a slate roof). The D-pad
   // turns the camera; Start: the animation scene.

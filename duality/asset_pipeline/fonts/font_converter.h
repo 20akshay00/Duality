@@ -1,5 +1,5 @@
 // The font converter: BDF bitmap fonts -> Font data compiled into the game. PC only.
-// Design: docs/text.html, section 6. Run by dlscene (tools/dlscene) during the build.
+// Design: docs/learning/text.html, section 6. Run by dlscene (tools/dlscene) during the build.
 //
 // A font is declared by a small JSON file; its name is the file's name:
 //

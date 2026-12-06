@@ -1,5 +1,5 @@
 {
-  // Camera test (phase 13b, docs/tilemaps.html section 3). The 1200x700 image on
+  // Camera test (phase 13b, docs/learning/tilemaps.html section 3). The 1200x700 image on
   // the back layer of both screens; scattered robots in the world; a row of enemies
   // in a Parallax2D (half speed); a crosshair in a CanvasLayer (fixed). The walker
   // carries the camera (screens Both, smoothing, limits at the image's edges).

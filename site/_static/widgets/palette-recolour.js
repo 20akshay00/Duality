@@ -1,4 +1,4 @@
-// Palette recolouring (onboarding chapter 6; rewritten from docs/ds-video.html, section 4): four
+// Palette recolouring (onboarding chapter 6; rewritten from docs/learning/ds-video.html, section 4): four
 // enemies drawn from one 16-colour image. Their pixels hold palette entry numbers, never colours,
 // so changing an entry recolours every pixel holding that number, on every enemy that uses the
 // palette, without touching a pixel: one 2-byte write per entry. The buttons are the classic tricks

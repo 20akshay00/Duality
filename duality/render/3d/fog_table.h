@@ -1,4 +1,4 @@
-// Fog in metres -> the DS's fog registers (docs/3d.html, section 5h).
+// Fog in metres -> the DS's fog registers (docs/learning/3d.html, section 5h).
 //
 // The hardware fogs each pixel by its depth (15 bits: the 24-bit depth buffer's top bits; z or w
 // by the frame's depth mode), not its distance. GBATEK:

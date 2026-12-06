@@ -1,4 +1,4 @@
-// IMA-ADPCM: 4 bits a sample instead of 16 (docs/streaming.html). Each sample is stored as
+// IMA-ADPCM: 4 bits a sample instead of 16 (docs/learning/streaming.html). Each sample is stored as
 // the change from the previous one, in units of a step size that grows while the sound
 // changes fast and shrinks while it changes slowly: the 4 bits pick the change (3 bits of
 // size, 1 of sign) and the next step size. The decoder needs only the previous sample

@@ -1,4 +1,4 @@
-// Lights, materials and the 3D environment (3D-9, docs/3d.html section 5h): the fog table from
+// Lights, materials and the 3D environment (3D-9, docs/learning/3d.html section 5h): the fog table from
 // metres, the material converter, what one material sends (renderer_3d::meshLook), the toon
 // table, solid-colour textures, and the renderer's lights and registers through the PC's
 // geometry engine.

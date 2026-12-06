@@ -1,4 +1,4 @@
-// Platformer: duality's tile map test game (phase 13; docs/tilemaps.html). Its
+// Platformer: duality's tile map test game (phase 13; docs/learning/tilemaps.html). Its
 // level is maps/level1.tmj, made in Tiled: two tile layers (with collision shapes
 // per tile: boxes, slopes, one-way planks), and an object layer that places the
 // walker (scenes/walker.scene.json) and coins (scenes/coin.scene.json). The walker
@@ -6,7 +6,7 @@
 // higher). The HUD shows the coins and the kind of tile underfoot.
 //
 // Each node type of the game is a script: one header in source/ (walker.h, coin.h,
-// world.h, hud.h), registered by the build (docs/scenes.html, "Scripts").
+// world.h, hud.h), registered by the build (docs/learning/scenes.html, "Scripts").
 
 #pragma once
 

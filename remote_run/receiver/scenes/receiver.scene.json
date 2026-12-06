@@ -1,5 +1,5 @@
 {
-  // dlrun's two screens (docs/remote-run.html, R3b). Top: who and where this DSi is, and the pairing
+  // dlrun's two screens (docs/learning/remote-run.html, R3b). Top: who and where this DSi is, and the pairing
   // code the editor asks for once. Bottom: the build arriving (or the last one), the newest events,
   // and two buttons. The cards, track and button faces are the backgrounds (make_art.py, which
   // shares these numbers); the texts are Labels kept a cell apart (8x8 cells: label.h).

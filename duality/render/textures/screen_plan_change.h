@@ -1,5 +1,5 @@
-// Changing a screen's plan (platform/screen_plan.h, docs/screen-plan.html) or the console's VRAM
-// recipe (platform/vram_recipe.h, docs/3d.html): video memory is laid out again, so everything
+// Changing a screen's plan (platform/screen_plan.h, docs/learning/screen-plan.html) or the console's VRAM
+// recipe (platform/vram_recipe.h, docs/learning/3d.html): video memory is laid out again, so everything
 // in it is uploaded again by its owner.
 //
 //     screen_plan::change(Engine::Main, plan);             // the SceneTree calls it, the screen covered

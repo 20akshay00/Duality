@@ -4,7 +4,7 @@
 //   PC host   `build pc`, then build/pc/NAME.exe [--scene SCENE]
 //   melonDS   `build [START_SCENE=SCENE]`, then the emulator on NAME.nds
 //   DSi       `build DEBUG=1 [START_SCENE=SCENE]`, then build/ds-debug/NAME.nds sent over Wi-Fi
-//             (docs/remote-run.html, step R5): Find, choose the DSi (remote_run/dsi_choice.h), ask
+//             (docs/learning/remote-run.html, step R5): Find, choose the DSi (remote_run/dsi_choice.h), ask
 //             for its pairing code if it has none saved, send. The game then runs on the DSi
 //             and the app watches it (DsiWatch). Stop asks the game to quit (back to dlrun,
 //             quitOnDsi); when dlrun speaks up again, the app ends Play (dsiGameEnded).

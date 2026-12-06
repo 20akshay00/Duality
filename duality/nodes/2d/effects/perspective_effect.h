@@ -1,5 +1,5 @@
 // PerspectiveEffect: its parent's image layer as a floor seen in perspective, the "mode 7" of
-// racing games and world maps (docs/compositor.html, section 3). A LayerEffect: the child of
+// racing games and world maps (docs/learning/compositor.html, section 3). A LayerEffect: the child of
 // the Background2D or TileMapLayer that becomes the floor. The node is the camera standing on
 // the image: its position (relative to its parent: in the image's pixels) is where, its
 // rotation where it looks (0: up the image, towards smaller y). Below the horizon line each

@@ -47,7 +47,7 @@ public:
     // Where Play runs the game.
     PlayTarget playTarget() const { return playTarget_; }
     void setPlayTarget(PlayTarget target) { playTarget_ = target; }
-    // The DSi (its MAC) a project's Play sent to last, "" for none (docs/remote-run.html, D10).
+    // The DSi (its MAC) a project's Play sent to last, "" for none (docs/learning/remote-run.html, D10).
     std::string dsiMac(const std::string &project) const;
     void setDsiMac(const std::string &project, const std::string &mac) { dsiByProject_[project] = mac; }
 

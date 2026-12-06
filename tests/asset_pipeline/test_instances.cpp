@@ -1,4 +1,4 @@
-// Tests for scene instances (13c, docs/scenes.html section 8): a node with
+// Tests for scene instances (13c, docs/learning/scenes.html section 8): a node with
 // "instance" is replaced by the instanced scene's nodes in the converter; the
 // loader sees ordinary nodes.
 

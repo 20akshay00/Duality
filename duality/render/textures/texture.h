@@ -12,7 +12,7 @@
 //                into the shared sprite palette (render::setPalette):
 //                    void drawArrow(Canvas &c) { ... c.set(x, y, colourIndex) ... }
 //                    Texture arrow = Texture::procedural("arrow", 32, 32, drawArrow);
-//   fromData     imported art (docs/art.html): the art converter turns the game's
+//   fromData     imported art (docs/learning/art.html): the art converter turns the game's
 //                art/ files into pixels, a palette of their own and frames, in a
 //                generated art.cpp. Each texture is 4bpp or 8bpp, and takes a
 //                palette slot (render/textures/sprite_palettes.h) on each screen it's shown on.
@@ -54,7 +54,7 @@ enum class AnimationDirection : uint8_t
     PingPong, // forward, then back, without repeating the end frames
 };
 
-// A named run of a texture's frames (docs/art.html, section 6).
+// A named run of a texture's frames (docs/learning/art.html, section 6).
 struct TextureAnimation
 {
     const char *name;
@@ -70,7 +70,7 @@ enum class TextureKind : uint8_t
     Only3D,     // no 2D form: the image's import settings say "use": "3d" (texture3D holds it)
 };
 
-// Palette animation (docs/art.html, section 11; an image's import settings, "cycles"): a
+// Palette animation (docs/learning/art.html, section 11; an image's import settings, "cycles"): a
 // run of palette entries whose colours turn round, every `ticks` frames each entry showing
 // the colour of the one after it in `entries` (the last the first's). Water flowing, lights
 // running, without redrawing a pixel: only the palette changes.
@@ -195,7 +195,7 @@ public:
     // are written again in place and its palette slot uploaded again (its quad form too).
     void imageChanged();
 
-    // The quad form (2D drawn through 3D, docs/3d.html section 5g): the texture's frames in 3D
+    // The quad form (2D drawn through 3D, docs/learning/3d.html section 5g): the texture's frames in 3D
     // texture memory, for the main engine's sprites drawn as quads. A sprite texture acquired on the
     // main engine holds it too (made from its 2D tiles); acquireQuad alone is for images that have
     // only a 3D form or are larger than a sprite (hasOamForm false). Uploaded only while the VRAM

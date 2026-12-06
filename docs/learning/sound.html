@@ -158,7 +158,7 @@ stores short instrument samples and the notes that play them, like a score with 
 <p>Trackers (MilkyTracker, OpenMPT, Furnace) are free; many jam musicians use them, and module archives have
 thousands of songs. <b>Recorded music</b> (built 2026-11-28): a recording longer than 10 seconds is streamed from
 the ROM's files instead of held in RAM, 32 KB a second of ROM and 32 KB of RAM while it plays; <code>playMusic</code>
-takes it like a module. See <a href="streaming.html">docs/streaming.html</a>.</p>
+takes it like a module. See <a href="streaming.html">docs/learning/streaming.html</a>.</p>
 
 <h2 id="build">5. The build</h2>
 <p>As with art, everything expensive happens at build time. Sounds live under <code>sounds/</code>, searched
@@ -181,7 +181,7 @@ recursively; a sound's name is its path without the extension.</p>
 <p>Modules go to <code>mmutil</code> unchanged. dlscene checks sound names in scene files, as it does for textures and
 fonts. A recording longer than 10 seconds (or with <code>"stream": true</code> in <code>sounds/NAME.import.json</code>)
 skips this path: it's encoded as IMA-ADPCM into <code>build/nitrofs/sounds/NAME.dls</code>, the ROM's files
-(<a href="streaming.html">docs/streaming.html</a>). The same import settings set an effect's <code>"rate"</code>.</p>
+(<a href="streaming.html">docs/learning/streaming.html</a>). The same import settings set an effect's <code>"rate"</code>.</p>
 
 <h2 id="listen">6. Listen: what the DS would store</h2>
 <p>Effects are stored as they will be played: mono, at a lower rate, 16 or 8 bits. Pick a sound and a setting, and
@@ -300,7 +300,7 @@ VRAM.</p>
 <ul class="tight">
 <li><code>AudioStreamPlayer2D</code>: panning (and volume) from the screen position.</li>
 <li>The soundbank in NitroFS, loaded per scene, so only a scene's sounds use RAM. (Streaming recorded music: built,
-docs/streaming.html.)</li>
+docs/learning/streaming.html.)</li>
 <li>More per-file settings for effects (8-bit, IMA-ADPCM for 4&times; smaller effects); <code>rate</code> exists.</li>
 <li>Song events (<code>EFx</code>/<code>SFx</code> markers in a module) as a signal, for music-synchronised gameplay.</li>
 <li>Rebuilding sounds while the PC host runs (like scene hot reload).</li>

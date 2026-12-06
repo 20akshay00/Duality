@@ -1,5 +1,5 @@
 // A VRAM recipe as written in project.json and scene files (platform/vram_recipe.h,
-// docs/3d.html section 5). PC only.
+// docs/learning/3d.html section 5). PC only.
 //
 //     "vramRecipe": "3D"                                   a built-in one: 2D, 3D, 3DBigTextures, 3DAllVram
 //     "vramRecipe": { "A": "Textures 0", "B": "MainBg", "C": "SubBg", "D": "SubSprites",

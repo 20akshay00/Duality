@@ -1,7 +1,7 @@
 // PhysicsServer: every CollisionObject2D in the tree (nodes/2d/physics/area2d.h), and what
 // can be asked of them (Godot's PhysicsServer2D and its space queries, without
 // RIDs: one thread, one backend, nodes in pools). Walkthroughs:
-// docs/spawning-signals-collision.html, section 4; docs/physics.html.
+// docs/learning/spawning-signals-collision.html, section 4; docs/learning/physics.html.
 //
 // The overlap pass, once per frame after propagate(): every detecting object
 // (Area2D) against every other; it keeps the overlapping pairs and emits the

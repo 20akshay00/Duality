@@ -58,7 +58,7 @@ constexpr Screens operator|(Screens a, Screens b) { return Screens(uint8_t(a) | 
 constexpr int MAX_SPRITES = 128; // OAM entries per screen
 constexpr int MAX_MATRICES = 32; // affine matrices per screen
 
-// How a sprite's pixels are stored (docs/art.html, section 2):
+// How a sprite's pixels are stored (docs/learning/art.html, section 2):
 //   Bpp8:   one byte per pixel, a palette index 0-255; the colours come from one of
 //           the screen's 16 extended palettes of 256 colours.
 //   Bpp4:   two pixels per byte (the left one in the low nibble), indices 0-15; the
@@ -129,7 +129,7 @@ struct AffineMatrix
     bool operator==(const AffineMatrix &) const = default;
 };
 
-// Background layers (docs/text.html). Each screen has tiled layers: 8x8 tiles
+// Background layers (docs/learning/text.html). Each screen has tiled layers: 8x8 tiles
 // at 4 bits per pixel (32 bytes each, pixel value 0 = transparent), and a map
 // with one 16-bit entry per 8x8 cell of the screen:
 //     bits 0-9 tile number, bit 10 horizontal flip, bit 11 vertical flip,
@@ -175,7 +175,7 @@ struct BgTileUpload
     uint16_t first = 0, count = 0;
 };
 
-// Image layers (step 6c, docs/art.html section 8): BG2 and BG3 show Background2D
+// Image layers (step 6c, docs/learning/art.html section 8): BG2 and BG3 show Background2D
 // images, behind all sprites. Their tiles are 8x8 at 8 bits per pixel (64 bytes),
 // from one pool per screen that both layers share: 1024 tiles, of which tile 0
 // stays blank (an empty cell). Colours come from the 16 extended background
@@ -242,7 +242,7 @@ struct ImageLayerState
     bool fresh = false;
 };
 
-// Engine effects (step 8a, docs/transitions.html section 2): the last stages of
+// Engine effects (step 8a, docs/learning/transitions.html section 2): the last stages of
 // the 2D engine, set once per frame.
 //
 //   brightness  master brightness, the whole picture: -16 black .. 0 .. 16 white
@@ -278,7 +278,7 @@ constexpr int MAX_BRIGHTNESS = 16;
 constexpr int MAX_EFFECT_LEVEL = 16;
 constexpr int MAX_MOSAIC = 16;
 
-// A window mask (step 8c: iris and wipe, docs/transitions.html section 5): per line,
+// A window mask (step 8c: iris and wipe, docs/learning/transitions.html section 5): per line,
 // the two spans of pixels that windows 0 and 1 hide, as the registers hold them:
 // WIN0H in the low 16 bits, WIN1H in the high 16 (adjacent registers, so the DMA
 // copies one word per line). Each is (X1 << 8) | X2 for the pixels X1 <= x < X2,
@@ -333,7 +333,7 @@ struct ScreenEffects
     bool operator==(const ScreenEffects &) const = default;
 };
 
-// The compositor's windows (docs/compositor.html): window 0, window 1 and the object
+// The compositor's windows (docs/learning/compositor.html): window 0, window 1 and the object
 // window (the opaque pixels of sprites drawn as a window, OamEntry::window) each choose
 // what shows inside them; everything else is "outside". Where they overlap, window 0
 // wins, then window 1, then the object window. A region's rule is WININ / WINOUT's
@@ -489,7 +489,7 @@ inline LineState lineRegisters(const ScreenState &s, int y)
     return l;
 }
 
-// The 3D engine this frame (docs/3d.html, section 4): the command list and the registers the
+// The 3D engine this frame (docs/learning/3d.html, section 4): the command list and the registers the
 // rendering engine reads for the whole picture. Only the main engine shows 3D (its BG0, when its
 // screen plan gives BG0 the 3D role); without that role the list is ignored.
 //   geometry     the frame's commands, finished (SWAP_BUFFERS last); nullptr: no 3D this frame

@@ -3,7 +3,7 @@
 // are registered with the tree's PhysicsServer
 // (nodes/tree/physics_server.h), which runs the overlap pass once per frame and
 // answers queries (raycasts, moving shapes). Walkthroughs:
-// docs/spawning-signals-collision.html, section 4; docs/physics.html.
+// docs/learning/spawning-signals-collision.html, section 4; docs/learning/physics.html.
 //
 //   Node2D
 //    '- CollisionObject2D   shape, layer, mask; registered with the server

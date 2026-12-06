@@ -1,4 +1,4 @@
-// Tests for the skeletal animation nodes' timing (3D-14 part 2, docs/3d.html section 5m): an
+// Tests for the skeletal animation nodes' timing (3D-14 part 2, docs/learning/3d.html section 5m): an
 // AnimationPlayer crossfading between two animations, its signals and advance(), and a
 // BoneAttachment3D following a bone. The data is made by hand: a two-bone skeleton whose second
 // bone ("Hand") stands still in one animation and a metre along x in the other.

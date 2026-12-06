@@ -1,4 +1,4 @@
-// Streamed recordings (docs/streaming.html): IMA-ADPCM, the stream file, the ring between
+// Streamed recordings (docs/learning/streaming.html): IMA-ADPCM, the stream file, the ring between
 // the main loop and the interrupt (against ROM files and a PCM stream in the fake
 // platform), loops, gaps; the converter's choice of stream or effect and its settings.
 

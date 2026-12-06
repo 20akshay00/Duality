@@ -1,4 +1,4 @@
-// Tests for background images (step 6c, docs/art.html section 8): the converter's
+// Tests for background images (step 6c, docs/learning/art.html section 8): the converter's
 // background baking (distinct tiles, flips, the map), Background2D and its
 // texture's VRAM, the renderer's window of cells, and the PC host's image layers.
 

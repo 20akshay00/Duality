@@ -1,7 +1,7 @@
 # Gallery art
 
 Pixel art by the owner of duality, from earlier game jams (not drawn with the DS in mind), under
-the repository's MIT licence. Used to test the art converter (docs/art.html):
+the repository's MIT licence. Used to test the art converter (docs/learning/art.html):
 
 | File | Size | Colours | On the DS |
 |---|---|---|---|

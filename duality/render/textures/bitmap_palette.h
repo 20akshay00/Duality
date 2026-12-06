@@ -1,5 +1,5 @@
 // The bitmap palette: the colours of 256-colour bitmaps (a Bitmap layer: screen plan, bitmap
-// Background2D, CanvasTexture; docs/screen-plan.html). A bitmap layer's pixels are entries of
+// Background2D, CanvasTexture; docs/learning/screen-plan.html). A bitmap layer's pixels are entries of
 // the screen's normal background palette, which the text also uses: each label palette p
 // (0..14) its entries 16p+2 and 16p+3 (outline, ink), the debug text 241, and entry 0 is the
 // backdrop. The other 224 entries are the bitmaps', shared by every bitmap on both screens:

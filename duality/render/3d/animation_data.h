@@ -1,4 +1,4 @@
-// AnimationData: one of a model's animations, for one skeleton (docs/3d.html, section 5m). The
+// AnimationData: one of a model's animations, for one skeleton (docs/learning/3d.html, section 5m). The
 // converter samples a glTF animation at a fixed rate (import setting "animationFps", 15 by default)
 // and stores every bone's model-space pose at each sample; a frame between two samples is the two
 // blended (blendPoses), so a lower rate costs less ROM and moves as smoothly, only fast snaps lose

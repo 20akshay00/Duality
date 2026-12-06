@@ -1,4 +1,4 @@
-// dlrun, the receiver (docs/remote-run.html, R3b): a duality project whose builds always carry the
+// dlrun, the receiver (docs/learning/remote-run.html, R3b): a duality project whose builds always carry the
 // Wi-Fi link, acting as the receiver ("link": "receiver"). Build with build.cmd here; copy dlrun.nds
 // to the SD card and start it from TWiLight Menu++.
 {

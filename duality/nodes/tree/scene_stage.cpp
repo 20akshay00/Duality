@@ -242,7 +242,7 @@ void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplaySta
         for (SceneTree &t : trees_)
             if (t.root() && t.geometry() == &geometry_) // the 3D engine's tree: its 3D nodes, after any raw commands
                 frame3D_ = renderer_3d::build(*t.root(), geometry_, display.threeD);
-        if (rawThreeDUsed_) // the scene's raw registers instead of its environment's (docs/3d.html 5i)
+        if (rawThreeDUsed_) // the scene's raw registers instead of its environment's (docs/learning/3d.html 5i)
         {
             const ThreeDState &raw = rawThreeD_.registers;
             const GeometryList *list = display.threeD.geometry;
@@ -253,10 +253,10 @@ void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplaySta
             display.threeD.picture = threeDEngine_;
         }
     }
-    // Sprites may become quads, written after the meshes (docs/3d.html 5g); not with dual-screen 3D,
+    // Sprites may become quads, written after the meshes (docs/learning/3d.html 5g); not with dual-screen 3D,
     // whose main-engine pictures come every other frame (the sprites would blink).
     renderer.setGeometry(screen_plan::vram().dual.possible() ? nullptr : &geometry_);
-    // Toon / Highlight meshes have the toon table: overbright quads can't brighten (docs/3d.html 5h).
+    // Toon / Highlight meshes have the toon table: overbright quads can't brighten (docs/learning/3d.html 5h).
     renderer.setToonTableTaken(frame3D_.table != renderer_3d::ShadeTable::None);
     renderer.beginFrame();
     Screens drawn = Screens::None;

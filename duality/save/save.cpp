@@ -7,7 +7,7 @@
 #include <cstring>
 #include <initializer_list>
 
-// The file (docs/save-data.html, section 4), little-endian:
+// The file (docs/learning/save-data.html, section 4), little-endian:
 //   header (20 bytes)
 //     char[4] magic        "DLSV"
 //     u16     version      FORMAT_VERSION

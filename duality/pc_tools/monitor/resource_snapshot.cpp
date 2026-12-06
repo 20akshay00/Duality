@@ -46,7 +46,7 @@ const char *const MISSING_HELP = "Backgrounds and tile maps not shown because th
 const char *const WINDOWS_HELP = "ScreenWindows left out: a screen has two shaped windows (rectangles, ellipses) "
                                  "and one made of sprites. The first ones in the tree get them.";
 const char *const SPRITE_VRAM_HELP = "Video memory for sprite textures: 128 KB per screen with the 2D VRAM recipe, "
-                                     "less with some 3D ones (docs/3d.html). A texture is stored "
+                                     "less with some 3D ones (docs/learning/3d.html). A texture is stored "
                                      "once however many sprites show it, once on each screen that shows it.";
 const char *const IMAGE_TILES_HELP = "Tiles of background images (Background2D, tile maps): 1024 per screen. "
                                      "Identical tiles are stored once.";
@@ -108,7 +108,7 @@ CounterInfo COUNTER_INFO[COUNTER_COUNT] = {
      "Effects playing at once. The DS has 16 sound channels, shared with the music."},
     {"Music stream gaps", 0, "", true,
      "Times a streamed recording ran out and paused since it started: a frame (a scene load) took longer "
-     "than the stream's buffer lasts, about a second (docs/streaming.html)."},
+     "than the stream's buffer lasts, about a second (docs/learning/streaming.html)."},
     {"3D polygons", GX_MAX_POLYGONS, "", false,
      "Polygons the 3D hardware keeps this frame, of the 2048 it holds (it drops the rest): back faces and "
      "polygons wholly off screen don't count, polygons cut at the screen's edges do."},
@@ -132,7 +132,7 @@ CounterInfo COUNTER_INFO[COUNTER_COUNT] = {
     {"Sprites as quads", 0, "", false,
      "Sprites the 3D engine draws as textured squares on the screen showing 3D, instead of hardware sprites: "
      "tinted, see-through, larger than 64 pixels, past 128 or past 32 rotations (drawAs: Auto), or asked to "
-     "(drawAs: Quad). Each is a polygon of the 2048 (docs/3d.html, 5g)."},
+     "(drawAs: Quad). Each is a polygon of the 2048 (docs/learning/3d.html, 5g)."},
     {"Out of order around quads", 0, "", true,
      "Sprites drawn in the wrong order: quads all share the 3D layer's place among the image layers (the "
      "frontmost quad's), and a hardware sprite (drawAs: Sprite) behind a quad still shows in front of it."},

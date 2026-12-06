@@ -1,5 +1,5 @@
 {
-  // Imported art (docs/art.html). Textures are named by their path under art/.
+  // Imported art (docs/learning/art.html). Textures are named by their path under art/.
   // Top screen: 4bpp textures (15 colours or fewer), each with a 16-colour palette.
   // Bottom screen (world y 256..447): 8bpp textures with extended palettes, and a
   // procedural texture in the shared palette (extended palette 0).

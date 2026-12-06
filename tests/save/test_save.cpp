@@ -1,4 +1,4 @@
-// Save data (step 9a, docs/save-data.html): every field type round trips; changed
+// Save data (step 9a, docs/learning/save-data.html): every field type round trips; changed
 // structs load older files by the version rules; damaged and foreign files are
 // refused; a power cut after any step of a store leaves the old or the new save.
 

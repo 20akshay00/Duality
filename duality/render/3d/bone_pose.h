@@ -1,4 +1,4 @@
-// BonePose: one bone of a skeleton, posed (docs/3d.html, section 5m; docs/3d-plan.md, 3D-14). The
+// BonePose: one bone of a skeleton, posed (docs/learning/3d.html, section 5m; docs/3d-plan.md, 3D-14). The
 // method is DSMA's (DS Model Animation, Antonio Nino Diaz; credited in CREDITS.md, "Referenced"):
 //
 // A skinned mesh's vertices are stored in their bone's own space (the converter applies the bone's
@@ -11,7 +11,7 @@
 // bone hierarchy on the DS. Two poses blend linearly, the rotation too (a normalised straight
 // blend without the normalising, as DSMA: close poses stay close to unit length; between poses far
 // apart the bone turns a little short of halfway, and the joint, its position blended in a straight
-// line, cuts inside its arc: docs/3d.html 5m shows how much).
+// line, cuts inside its arc: docs/learning/3d.html 5m shows how much).
 
 #pragma once
 

@@ -1,4 +1,4 @@
-// Catcher: duality's first game (phase 4; design in docs/spawning-signals-collision.html).
+// Catcher: duality's first game (phase 4; design in docs/learning/spawning-signals-collision.html).
 //
 // Fruit spawns at a random x above the top screen and falls through the gap onto
 // the bottom screen; the paddle catches it. A catch scores; a miss costs a life;
@@ -12,12 +12,12 @@
 //                spawns one; the fruit's own areaEntered -> onTouch is in the scene file
 //   Area2D       fruit (layer 2, detects layer 1) and paddle (layer 1)
 //   Random       spawn positions and speeds
-//   Label        score, best, lives and the game-over lines (phase 5, docs/text.html)
+//   Label        score, best, lives and the game-over lines (phase 5, docs/learning/text.html)
 //   Sound        AudioStreamPlayer nodes for the music and the game-over jingle (in the
-//                scene file); audio::play for catch and miss (phase 7, docs/sound.html;
+//                scene file); audio::play for catch and miss (phase 7, docs/learning/sound.html;
 //                the files are in sounds/, CC0)
 //   Engine fx    at game over, both screens dim over a third of a second while the
-//                text stays bright (phase 8, docs/transitions.html); a restart
+//                text stays bright (phase 8, docs/learning/transitions.html); a restart
 //                resets them, like every scene change
 //   Tweens       the dim (a method tween) and the game-over lines dropping in with a
 //                bounce (a property tween), in parallel

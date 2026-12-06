@@ -1,4 +1,4 @@
-// Font: a bitmap font for Labels (docs/text.html, section 6).
+// Font: a bitmap font for Labels (docs/learning/text.html, section 6).
 //
 // Fonts are converted at build time from BDF files by dlscene
 // (duality/asset_pipeline/fonts/font_converter.h), with the style (plain, drop shadow or

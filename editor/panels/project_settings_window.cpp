@@ -317,7 +317,7 @@ bool ProjectSettingsWindow::drawScreenPlan(OutputLog &log)
     if (ImGui::IsItemHovered())
         editor_tooltip::text("Which video memory bank is for what, for every scene unless a scene names its own:\n"
                              "2D (all of it for 2D), 3D (one texture bank; the 3D screen loses Image layers and half\n"
-                             "its sprites), 3DBigTextures, 3DAllVram. The main engine's scene decides (docs/3d.html).");
+                             "its sprites), 3DBigTextures, 3DAllVram. The main engine's scene decides (docs/learning/3d.html).");
     if (!builtInRecipeName(project_.vramRecipe))
         ImGui::TextDisabled("A recipe of the game's own (project.json's \"vramRecipe\").");
     bool ownPlan = ImGui::Checkbox("A plan of the project's own (else the standard: debug text, labels, Front, Back)",

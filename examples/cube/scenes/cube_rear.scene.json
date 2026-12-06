@@ -1,5 +1,5 @@
 {
-  // The still cube of cube_still with the rear plane bitmap (3D-10, docs/3d.html section 5i), set
+  // The still cube of cube_still with the rear plane bitmap (3D-10, docs/learning/3d.html section 5i), set
   // through the raw 3D registers (source/raw_cube.h). `run cube_rear`: the pose the PC renderer's
   // test compares with a melonDS screenshot (tests/platform/test_rendering_engine.cpp). The bitmap
   // takes texture slots 2 and 3, so the scene asks for the "3DAllVram" recipe, which leaves too

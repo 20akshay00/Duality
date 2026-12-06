@@ -150,7 +150,7 @@ ScriptFiles scriptFiles(const std::string &className, const std::string &baseNam
     std::string text = R"(// {Class}: a node type of the game (a script), derived from {Base}.
 // One file: the build registers it. Its public fields are properties (the editor shows
 // them, scenes set them), its public Signals are signals, and its public void methods
-// can be connected to signals (docs/scenes.html, "Scripts").
+// can be connected to signals (docs/learning/scenes.html, "Scripts").
 
 #pragma once
 

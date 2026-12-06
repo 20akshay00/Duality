@@ -1,4 +1,4 @@
-// The link inside a debug build (DEBUG=1 sets DL_LINK; docs/remote-run.html, step R3). The DS
+// The link inside a debug build (DEBUG=1 sets DL_LINK; docs/learning/remote-run.html, step R3). The DS
 // platform layer calls these; release builds have none of it (no Wi-Fi code, no cost).
 //
 //   - debug::log lines, panics and once-a-second frame figures go to the PC that watches;

@@ -1,7 +1,7 @@
 {
   // Catcher: the game node spawns fruit (scenes/fruit.scene.json) into the
   // "Fruits" container; the paddle (layer 1) catches them on the bottom screen,
-  // which starts at world y = 256. The text is Labels (docs/text.html), in front
+  // which starts at world y = 256. The text is Labels (docs/learning/text.html), in front
   // of the sprites; the game-over lines stay hidden until the game ends.
   "nodes": [
     { "name": "Game", "type": "Catcher",
@@ -12,7 +12,7 @@
     // Both screens' look: its fade dims the playfield at game over (the text stays bright).
     { "name": "Look", "type": "ScreenEnvironment", "parent": "." },
 
-    // Sound (docs/sound.html): the music fades in with the scene; on a restart the old
+    // Sound (docs/learning/sound.html): the music fades in with the scene; on a restart the old
     // scene's player fades it out and the new one's takes it back, so it carries on.
     { "name": "Music", "type": "AudioStreamPlayer", "parent": ".",
       "props": { "stream": "music/dark", "autoplay": true, "fade": 30 } },

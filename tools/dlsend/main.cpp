@@ -1,4 +1,4 @@
-// dlsend: send a build to a DSi running dlrun.nds or a debug build (docs/remote-run.html).
+// dlsend: send a build to a DSi running dlrun.nds or a debug build (docs/learning/remote-run.html).
 //
 //   dlsend GAME.nds                  find the DSi and send; asks for the pairing code once
 //   dlsend GAME.nds --code 1234      the code the DSi shows (remembered per DSi afterwards)

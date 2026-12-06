@@ -1,5 +1,5 @@
 // ModelPreview: a model shown turning in the Inspector when its file is selected in the FileSystem
-// panel (3D-13, docs/3d.html section 5l), drawn as the DS draws it (view_3d_renderer.h) at the
+// panel (3D-13, docs/learning/3d.html section 5l), drawn as the DS draws it (view_3d_renderer.h) at the
 // Inspector's width, framed whole, half a turn every five seconds.
 //
 // The model's scene (the one a scene instances: models/NAME.glb -> "NAME") is loaded into a

@@ -1,4 +1,4 @@
-// Sound on the DS: Maxmod (docs/sound.html). The ARM7 program (BlocksDS'
+// Sound on the DS: Maxmod (docs/learning/sound.html). The ARM7 program (BlocksDS'
 // arm7_maxmod.elf, chosen in duality.mk) plays modules and effects on the 16
 // hardware channels; libmm9, here on the ARM9, sends it commands through the FIFO.
 // The soundbank is in main RAM (compiled into the program), so "loading" a sound

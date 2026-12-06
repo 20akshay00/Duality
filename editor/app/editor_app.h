@@ -204,7 +204,7 @@ private:
     std::optional<std::string> chosenFolder_;
 
     GameRunner runner_;
-    DsiWatch dsiWatch_; // Project > Watch the DSi (docs/remote-run.html)
+    DsiWatch dsiWatch_; // Project > Watch the DSi (docs/learning/remote-run.html)
     DsiPanel dsiPanel_; // its frame figures
     // Play's question for the DSi target (which DSi, its pairing code), while the runner waits.
     void drawDsiQuestion();

@@ -1,5 +1,5 @@
 // PC implementation of the platform interface: an SDL3 window imitating the DS.
-// Design and walkthrough: docs/pc-host.html.
+// Design and walkthrough: docs/learning/pc-host.html.
 //
 //   drawing   DisplayEmulator (display_emulator.h) turns each DisplayState into two
 //             256x192 images exactly as the DS sprite hardware would; SDL shows them

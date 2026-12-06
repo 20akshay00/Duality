@@ -35,7 +35,7 @@ uint32_t shownBuilds = ~0u; // buildsReceived when lastBuildSaved was last looke
 uint32_t linkTicks = 0;     // in poll() since the last report
 uint32_t polledFrames = 0;
 
-// The late-wake check (docs/remote-run.html, "Costs"). The Wi-Fi thread runs while the main
+// The late-wake check (docs/learning/remote-run.html, "Costs"). The Wi-Fi thread runs while the main
 // thread waits for VBlank; threads switch only when one yields, so a busy Wi-Fi thread can hold
 // the game past the start of VBlank (line 192), eating the time its copies to the hardware need.
 // Neither linkMicros nor the frame's CPU time sees that. So: the line the main thread wakes on,

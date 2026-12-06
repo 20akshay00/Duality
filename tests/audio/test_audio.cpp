@@ -1,4 +1,4 @@
-// Tests for sound (steps 7a and 7c, docs/sound.html): the converter's decoding,
+// Tests for sound (steps 7a and 7c, docs/learning/sound.html): the converter's decoding,
 // mono and resampling, mmutil's header, the generated sound.cpp; audio::, with a
 // test bank, against the recording fake platform (effects, music, fades, jingles);
 // AudioStreamPlayer and Sound properties in scene files.

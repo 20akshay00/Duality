@@ -1,4 +1,4 @@
-// Camera2D: what part of the world each screen shows (docs/tilemaps.html,
+// Camera2D: what part of the world each screen shows (docs/learning/tilemaps.html,
 // section 3). What doesn't scroll, or scrolls slower: CanvasLayer
 // (canvas_layer.h) and Parallax2D (parallax2d.h).
 //

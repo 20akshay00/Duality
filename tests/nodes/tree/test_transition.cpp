@@ -1,4 +1,4 @@
-// Scene transitions (step 8b, docs/transitions.html section 4): the player's
+// Scene transitions (step 8b, docs/learning/transitions.html section 4): the player's
 // timing and effects, input muting, and SceneTree swapping scenes while covered.
 
 #include "duality/asset_pipeline/scenes/scene_writer.h"

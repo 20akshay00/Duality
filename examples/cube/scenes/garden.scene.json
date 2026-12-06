@@ -1,5 +1,5 @@
 {
-  // Lights, materials and the 3D environment (3D-9, docs/3d.html section 5h): a warm sun and a cool
+  // Lights, materials and the 3D environment (3D-9, docs/learning/3d.html section 5h): a warm sun and a cool
   // fill light, a checker floor (a texture repeated), a lit clay box with a little shine, a toon ball
   // outlined by edge marking, a see-through glass block, an unshaded lamp, and two rows of posts
   // fading into the fog. The D-pad turns the camera; Start: the models scene.

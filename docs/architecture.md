@@ -221,7 +221,7 @@ class Background2D : public Node2D { ImageLayer layer; setTexture(Texture*); set
 
 ## Type registry and properties
 
-> **Step 1d design (agreed 2026-11-23; 1d-1, 1d-2 and 1d-3 done):** [scenes.html](scenes.html) walks through
+> **Step 1d design (agreed 2026-11-23; 1d-1, 1d-2 and 1d-3 done):** [scenes.html](learning/scenes.html) walks through
 > the registry, the scene file and binary formats, the loader and scene memory, `getNode<T>`, the
 > build, and scene changes. Decisions:
 >
@@ -285,7 +285,7 @@ so the DS code is what a hand-written `DL_TYPE` gives: no cost. Engine types kee
 `DL_TYPE`. Rejected: C++ for scripts in two files (the owner found .h + .cpp + a member list
 "horrid"); a scripting language (Lua: ~100x slower per node; Nim, on its branch, stays the
 fallback if C++ still feels heavy); C++26 reflection (the DS compiler doesn't have it).
-docs/scenes.html, section 5, "Scripts".
+docs/learning/scenes.html, section 5, "Scripts".
 
 ## Scenes
 
@@ -323,7 +323,7 @@ docs/scenes.html, section 5, "Scripts".
   fails the build. `START_SCENE` must name an existing scene.
 - Budget check at load time (not build time), because `sizeof` differs between DS and PC.
 - Later: scenes nested inside other scenes (instancing).
-- **A scene per screen (decided and built 2026-11-28; `nodes/tree/scene_stage.h`, docs/scenes.html
+- **A scene per screen (decided and built 2026-11-28; `nodes/tree/scene_stage.h`, docs/learning/scenes.html
   section 10).** A scene file's `"layout"` is `"Dual"` (the default: both screens, one world) or
   `"Single"` (one screen, its own world from (0, 0); `"screen"` gives its default screen). The
   game has a `SceneStage` of two `SceneTree`s, one per 2D engine, each with its own physics,
@@ -360,7 +360,7 @@ docs/scenes.html, section 5, "Scripts".
   Project settings), a one-screen scene loaded on the screen `startScene` leaves free;
   F6 (this scene) starts the scene alone. **Slides** (2026-11-28): `Transition::slide(frames)`
   across the hinge for moves and swaps, `slide(frames, side)` for scene changes; the renderer draws
-  shifted, BG1 scrolls, a mask that only hides covers the uncovered strip (docs/transitions.html,
+  shifted, BG1 scrolls, a mask that only hides covers the uncovered strip (docs/learning/transitions.html,
   section 6). A continuous slide by display capture isn't built. A Keyboard draws with its scene's engine (a Dual scene's: the sub engine), so it
   follows its scene; on the top screen it shows but can't be tapped.
 
@@ -468,7 +468,7 @@ function that flushes the data cache before DMA (see Hardware rules).
 The implementation is chosen at link time; there are no virtual calls. `present` converts the
 `DisplayState` into libnds' RAM copy of OAM (`oamSet`), and `oamUpdate` copies that 1 KB into the
 real OAM during VBlank. (Writing OAM directly from `DisplayState` would save one small copy per
-frame; not worth it yet.) See [ds-video.html](ds-video.html) for a visual walkthrough.
+frame; not worth it yet.) See [ds-video.html](learning/ds-video.html) for a visual walkthrough.
 
 ## World space
 
@@ -477,7 +477,7 @@ G = 64 by default; bottom screen [192 + G, 384 + G). x in [0, 256) on both.
 Screen sizes and positions come from `platform::screenLayout()` (`ScreenLayout`) and are never hard-coded.
 `touchWorld()` converts stylus coordinates. Later: a `Camera2D` per screen.
 A Single scene (one screen) has its own world instead: its screen at y 0, x in [0, 256)
-(`SceneTree::layoutFor`; docs/scenes.html, section 10).
+(`SceneTree::layoutFor`; docs/learning/scenes.html, section 10).
 
 ## Frame pipeline
 
@@ -518,7 +518,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 
 ## Phase 2 and 3: PC host and editor
 
-> **Phase 2 design (agreed 2026-11-23; cross-platform: SDL3 via pkg-config, MSYS2 GCC 16 on Windows):** [pc-host.html](pc-host.html): platform/pc with SDL3,
+> **Phase 2 design (agreed 2026-11-23; cross-platform: SDL3 via pkg-config, MSYS2 GCC 16 on Windows):** [pc-host.html](learning/pc-host.html): platform/pc with SDL3,
 > software imitation of the sprite engine (interactive), input mapping, scene hot reload, build
 > targets, what the host does not imitate, and decisions. Note: our MinGW GCC has no
 > AddressSanitizer (no libasan); UBSan in trap mode works and is on in every PC build and the tests.
@@ -541,7 +541,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     - Materials (`materials/*.material.json`) are picked by name in the inspector but edited only
       as files (no material inspector yet). A mesh's `layers` is a plain number (no layer names,
       unlike collision layers).
-    - The 3D view's handles (3D-13, docs/3d.html 5l) move only the main selected node (2D moves the
+    - The 3D view's handles (3D-13, docs/learning/3d.html 5l) move only the main selected node (2D moves the
       others along; 3D doesn't yet), and arrow keys don't nudge 3D nodes. A scene (not a model)
       dropped into the 3D view gets a 3D position even if its root is 2D (the converter then
       reports it: undo). A camera's or light's own settings (fov, size) have no handles: use the
@@ -656,7 +656,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       at the nearest whole pixel multiple, so they are a little small or large next to the text.
   - *Not built yet (editor-plan.md lists them as v1):*
     - Play on hardware (DSi over Wi-Fi), the rest of step 3h. Design 2026-12-05 in
-      docs/remote-run.html: our own link (dslink is one way), DSi mode WPA2-Personal via dswifi 2.x
+      docs/learning/remote-run.html: our own link (dslink is one way), DSi mode WPA2-Personal via dswifi 2.x
       (eduroam is WPA2-Enterprise: use the PC's Mobile Hotspot with the PC on eduroam's 2.4 GHz
       network, which the hotspot then shares), debug
       builds only, `.part` + rename on the SD card, no NAND writes; steps R0 (Wi-Fi probe) to R5;
@@ -673,7 +673,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       `--watch`, the editor's Project > Watch the DSi into Output and Problems); quitting a debug
       build returns to dlrun (`--return-to=` argument; L+R+START+SELECT, which the stock ARM7
       program watches; `exit` from inside an interrupt is wrapped, `exit_in_interrupt.cpp`; the
-      power button doesn't reach a debug build yet, docs/remote-run.html "Known limitations");
+      power button doesn't reach a debug build yet, docs/learning/remote-run.html "Known limitations");
       R3b works on the DSi (2026-12-05): dlrun is a duality project (`remote_run/receiver`,
       a scene and a script, art from `make_art.py`); its project.json's `"link": "receiver"` gives
       every build the link plus `DL_RECEIVER` (own path from argv[0], loader pointed at the menu);
@@ -780,7 +780,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     dialog; its property values stay (ones the new type lacks are listed under "Not in the type").
     Not for instances.
   - **A script on an instance**: an instance may have a `"type"` derived from its scene root's
-    (docs/scenes.html, section 8; the converter checks the derivation, tested). Attach script
+    (docs/learning/scenes.html, section 8; the converter checks the derivation, tested). Attach script
     works on instances and derives from the root's type; **Detach script** removes it (an
     instance) or gives the node its script's base type.
 - **The smaller v1 features, part 2: nodes (2026-11-28):**
@@ -1181,7 +1181,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 
 ## Phase 4: spawning, signals, collision (first game)
 
-> **Design (agreed 2026-11-24):** [spawning-signals-collision.html](spawning-signals-collision.html),
+> **Design (agreed 2026-11-24):** [spawning-signals-collision.html](learning/spawning-signals-collision.html),
 > with interactive pool, signal and overlap simulations. The game is **Catcher** (`examples/catcher`).
 
 - **Spawning:** reusable objects are scene files, instanced by `ScenePool<T>` with the normal
@@ -1253,7 +1253,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 
 ## Phase 5: text (the first of the gaps before the editor; done)
 
-> **Design (agreed 2026-11-24, revised the same day for variable-width text):** [text.html](text.html),
+> **Design (agreed 2026-11-24, revised the same day for variable-width text):** [text.html](learning/text.html),
 > with a font comparison and a simulation of labels drawn into tiles. Decided 2026-11-24: fill the
 > gaps (text, imported art, sound, title scene and tweens, save data) before the editor, each
 > with its own design.
@@ -1342,7 +1342,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 
 ## Phase 6: imported art
 
-> **Design (agreed 2026-11-24):** [art.html](art.html), with a simulation of the conversion,
+> **Design (agreed 2026-11-24):** [art.html](learning/art.html), with a simulation of the conversion,
 > palette slots and animations, using the owner's own sprites (MIT). Based on a survey of 86
 > `.aseprite` files from earlier jams:
 > - almost all are RGBA;
@@ -1442,7 +1442,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - The gallery's `robot_anim` plays Walk; A switches between its layers Idle, Walk and Jump.
     Seen on the DS (melonDS, two poses a second apart) and the PC host (Jump).
   - 151 PC tests.
-- **Built in 6c** (design: [art.html](art.html) section 8, with a simulation of the window):
+- **Built in 6c** (design: [art.html](learning/art.html) section 8, with a simulation of the window):
   - Image layers BG2 (`Front`) and BG3 (`Back`): 8bpp tiled, priorities 2 and 3, behind all
     sprites. Per screen one pool of 1024 tiles (64 KB at 64 KB in banks B / C, tile 0 blank),
     shared by both layers; maps 64×32 at 4 KB and 8 KB. Extended background palettes in bank G
@@ -1480,7 +1480,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 
 ## Phase 7: sound and music
 
-> **Design (proposed 2026-11-24):** [sound.html](sound.html): the DS's sound hardware, Maxmod,
+> **Design (proposed 2026-11-24):** [sound.html](learning/sound.html): the DS's sound hardware, Maxmod,
 > modules versus recordings, the build, a listening test of the conversion (CC0 sounds by
 > Kenney), channels at run time, the API and the PC host. Test material: Kenney's CC0 packs
 > (Interface Sounds, Impact Sounds, Digital Audio, Music Jingles; all OGG) and sauer2's CC0 XM
@@ -1575,7 +1575,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 
 ## Phase 8: screen effects, transitions, tweens, buttons
 
-> **Design (proposed 2026-11-25):** [transitions.html](transitions.html): the DS's screen effects
+> **Design (proposed 2026-11-25):** [transitions.html](learning/transitions.html): the DS's screen effects
 > (master brightness, colour effects, windows, mosaic) with a simulation of their registers, a
 > scene change frame by frame, an iris across both screens, the API, ownership, tweens, buttons.
 > A title screen is an ordinary scene; it needs these three pieces.
@@ -1640,7 +1640,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   CPU per change). The levels are generated by the art converter from one image of the full
   bar, by an **import settings** file beside it (`NAME.import.json`, Godot's `.import`):
   `{ "progressFrames": 17, "fill": "LeftToRight" }` (`duality/asset_pipeline/art/art_import_settings`;
-  docs/art.html, section 11). It draws through the renderer like TextureButton; the texture
+  docs/learning/art.html, section 11). It draws through the renderer like TextureButton; the texture
   upload both share is `nodes/2d/sprite_texture` (Sprite2D keeps its own). Tested, also
   end to end through dlscene.
 - **`BoxContainer : Control`, `HBoxContainer`, `VBoxContainer` (2026-11-28, Godot's):** lay
@@ -1771,7 +1771,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 ## Phase 9: save data
 
 > Designed 2026-11-25 (the user targets the DSi with its own SD slot); walkthrough with an encoder,
-> version rules and a power-cut simulation: [docs/save-data.html](save-data.html).
+> version rules and a power-cut simulation: [docs/learning/save-data.html](learning/save-data.html).
 
 - **Files on the SD card** through BlocksDS's FAT (`fatInitDefault()`): on a DSi (the target; the
   ROM header is "DS or DSi") the console's slot, `sd:/`; on a DS a flashcart's card through DLDI,
@@ -1865,7 +1865,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 
 > Designed 2026-11-25 (the user asked why not libnds's: ours costs the same, one background image,
 > and fits the engine's layers, the PC host and the GUI); walkthrough with a working keyboard and the
-> requirements for custom art: [docs/keyboard.html](keyboard.html).
+> requirements for custom art: [docs/learning/keyboard.html](learning/keyboard.html).
 
 - **One image** on an image layer of the bottom screen; keys on the 8x8 grid, so border pieces are
   shared tiles; pages are maps; the highlighted key's cells use a second, brighter extended
@@ -1939,7 +1939,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 > vendored) and a Godot-like server with RIDs. Decided: no engine. Write our own kinematic
 > bodies on top of the existing collision code, with no `RigidBody2D`, in fixed point. Rename
 > `CollisionWorld` to `PhysicsServer` (the user's choice of name), with no RID layer. The test
-> game is a brick-breaker. Walkthrough with an interactive sweep: [docs/physics.html](physics.html).
+> game is a brick-breaker. Walkthrough with an interactive sweep: [docs/learning/physics.html](learning/physics.html).
 
 - **Why no vendored engine.** Box2D and Chipmunk use floats; the DS has no FPU, and our PC tests
   only predict the DS bit for bit in fixed point. Their core, a constraint solver (stacking,
@@ -2005,7 +2005,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 > Designed 2026-11-25, the last engine phase before the editor (phase 3). Agreed with the
 > user: Tiled as the map editor (closest to Godot's TileSet: per-tile collision, properties,
 > animation; LDtk was the alternative); two tile layers per screen, with sprites between
-> them; cameras over one screen or both. Walkthrough: [docs/tilemaps.html](tilemaps.html).
+> them; cameras over one screen or both. Walkthrough: [docs/learning/tilemaps.html](learning/tilemaps.html).
 
 - **Hardware layers after this phase:**
   - BG0 debug text and BG1 Labels, both at priority 0;
@@ -2088,7 +2088,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - `examples/platformer`: `maps/level1.tmj` (64x24 tiles of 16 px, with a script-drawn tile
     set) under a walker with a camera. Checked on DS (melonDS) and PC. 278 PC tests.
 - **Built 13c, part 3:**
-  - **Scene instances** (docs/scenes.html, section 8): a node with `"instance": "coin"` (and
+  - **Scene instances** (docs/learning/scenes.html, section 8): a node with `"instance": "coin"` (and
     `props` for its root, `overrides` by path for its other nodes) is replaced by that scene's
     nodes in the converter; the binary format and the loader don't change. The first node may
     be an instance (an inherited scene); cycles are errors. `convertScene` takes a
@@ -2116,7 +2116,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - Platformer: `world` instances `level1`, whose object layer places the `walker` scene
     (with the camera) and `coin` scenes (a `value` per coin from Tiled); the water animates;
     the HUD shows the `kind` of the tile under the walker. Checked on DS and PC. 283 PC tests.
-- **Built 13d** (docs/physics.html, section 9):
+- **Built 13d** (docs/learning/physics.html, section 9):
   - `core/math/point_cast`: convex polygons grown by a radius (1-8 points; circle, capsule,
     polygon): `orientPolygon`, `minkowskiSum` (edge merge), `castPointPolygon` (Cyrus-Beck
     clipping against the grown faces, corners as circles, exact fraction times; ties go to the
@@ -2151,7 +2151,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 
 ## Phase 14: the compositor (2026-11-28)
 
-> Walkthrough with a line-program simulation: [docs/compositor.html](compositor.html). Showcase:
+> Walkthrough with a line-program simulation: [docs/learning/compositor.html](learning/compositor.html). Showcase:
 > `examples/showcase` (Hinge).
 
 - **Rotation layers.** Display mode 5: BG2 and BG3 are extended rotation layers (512x512 maps,
@@ -2178,7 +2178,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 ## Phase 15: finishing 2D (2026-11-28)
 
 > The look of a node, a screen and a line, and a plan for the hardware's layers. Walkthroughs:
-> [docs/compositor.html](compositor.html) (line effects), [docs/screen-plan.html](screen-plan.html).
+> [docs/learning/compositor.html](learning/compositor.html) (line effects), [docs/learning/screen-plan.html](learning/screen-plan.html).
 > Showcase: `examples/showcase` (Paint, and the others moved to the new nodes).
 
 - **The principle.** A look is set on a node (properties, inherited), on the screen (one
@@ -2209,7 +2209,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   `display_state.h`'s functions the DS also uses; the PC emulator reads every register back per line.
 - **Palette cycles**: an image's import settings, `"cycles": [{ "colors": [...], "fps": 8 }]` (named
   colours: palettes are sorted, so not index ranges); turned in the one palette upload path.
-- **The screen plan** (`platform/screen_plan.h`, docs/screen-plan.html): per screen, BG0 Off/Debug, BG1
+- **The screen plan** (`platform/screen_plan.h`, docs/learning/screen-plan.html): per screen, BG0 Off/Debug, BG1
   Off/Labels, BG2-BG3 Off/Image NAME/Bitmap NAME; `layoutVram` lays out the 128 KB; project.json's
   `"screenPlan"`, a scene's own (scene format 5: the plan in the header; the converter bakes the project's
   into scenes without one), or `setScreenPlan` mid-scene under a transition (`render/textures/screen_plan_change.h`:
@@ -2258,7 +2258,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 
 ## Phase 16: the ROM's files and streamed music (2026-11-28)
 
-> Walkthrough: [docs/streaming.html](streaming.html). Showcase: the hub's tune (`sounds/music/hub.ogg`, from
+> Walkthrough: [docs/learning/streaming.html](learning/streaming.html). Showcase: the hub's tune (`sounds/music/hub.ogg`, from
 > `make_sounds.py`).
 
 - **The ROM's files (NitroFS).** The build writes `build/nitrofs/`; ndstool packs it after the program when it has
@@ -2318,7 +2318,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 ## Phase 17: chip sounds (2026-11-29)
 
 Sound effects made by the DS's tone and noise channels from a few numbers, in the manner of sfxr
-(docs/sound.html, section 11). First of the three sound steps agreed after phase 16: chip sounds, then
+(docs/learning/sound.html, section 11). First of the three sound steps agreed after phase 16: chip sounds, then
 Furnace music, then peripherals.
 
 - **The hardware.** Channels 8-13 generate a square wave (8 steps a period, high for 1 to 7: the duty), 14-15
@@ -2404,7 +2404,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
 
 ## Phase 19: 3D (design 2026-11-29)
 
-> The plan, one piece per session: [docs/3d-plan.md](3d-plan.md). Walkthrough: [docs/3d.html](3d.html) (pipeline,
+> The plan, one piece per session: [docs/3d-plan.md](3d-plan.md). Walkthrough: [docs/learning/3d.html](learning/3d.html) (pipeline,
 > limits, banks, recipes, capture timeline). 3D-0 (this section) is design only.
 
 - **Scope.** Full 3D games beside 2D (2D unchanged). Every hardware trick gets a node or property with a raw level
@@ -2424,7 +2424,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   exponent; drawing it starts with that scale in its matrix (exact; precision per mesh in the cost report).
 - **One 3D engine, on the main engine's BG0.** The 3D screen is the main engine's (top or bottom by the layout). The
   other screen gets 3D only by display capture on alternate frames (30 fps each).
-- **The bank recipes** (proposed, for the owner's approval; drawn in docs/3d.html). Textures need A-D, texture
+- **The bank recipes** (proposed, for the owner's approval; drawn in docs/learning/3d.html). Textures need A-D, texture
   palettes E/F/G, 4x4 textures two banks (slot 0 or 2 + slot 1), the rear-plane bitmap two (slots 2, 3), capture an
   A-D bank in LCDC. The main engine then has six uses for five banks (A, B, E, F, G), so every 3D recipe gives 2D
   something up:
@@ -2482,11 +2482,11 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   rebuild their basis from position, rotation and scale rather than accumulate turns, and drawing is
   **camera-relative**: R^-1 (p - c), the subtraction first (exact), so the values the hardware sees stay the size of the
   distance from the camera (3D-7; its expected precision gain turned out small: R^-1 p - R^-1 c differs only by a
-  truncated step per product, the same matrix's error cancelling, docs/3d.html 5f). `Basis::inverse` works at 2^24
+  truncated step per product, the same matrix's error cancelling, docs/learning/3d.html 5f). `Basis::inverse` works at 2^24
   with the divider's 64/64 mode (`hw::div64by64`), accurate down to scales of 0.1, entries up to about 180. Inverse
   trig: `atan2Fx` (compile-time table, within one binary radian), `asinFx`, `acosFx`; `sqrtFx`. Tests: exact cases
   in `core/tests.cpp`, sweeps in `tests/core/test_math3d.cpp`.
-- **Built (3D-3, 2026-11-29): textures for 3D** (docs/3d.html, section 5b). `platform/texel_format.h`: the seven
+- **Built (3D-3, 2026-11-29): textures for 3D** (docs/learning/3d.html, section 5b). `platform/texel_format.h`: the seven
   `TexelFormat`s with the hardware's values and their sizes. `render/textures/texture_3d_data.h`: `Texture3DData`, the
   hardware's layout ready to copy (texels frame after frame, Compressed4x4's block indices, the palette entry 0 first);
   `TextureData::texture3D` carries it, so one `Texture` name serves sprites and models; `TextureKind::Only3D` has no
@@ -2504,7 +2504,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   `decodeTexture3D` reads every format the hardware's way (tests; editor previews of 3D-only images). The asset
   report adds the 3D format, size, palette and VRAM, with warnings (slot 1 needed, colours reduced, padding).
   `Rgba`/`ArtImage` moved to `duality/asset_pipeline/art/art_image.h` (shared by both converters).
-- **Built (3D-4, 2026-11-30): the command list on the DS** (docs/3d.html, section 5c). `platform/gx_command.h`: the
+- **Built (3D-4, 2026-11-30): the command list on the DS** (docs/learning/3d.html, section 5c). `platform/gx_command.h`: the
   geometry commands (`GxCommand`, GBATEK's codes), `gxParameterCount`, and constexpr encodings (VTX_16, normal,
   texcoord, viewport, `GxPolygonAttributes`, `GxTextureImage`, PLTT_BASE, `GxSwap`, `gx_control` = DISP3DCNT,
   CLEAR_COLOR). `platform/geometry_list.h`: `GeometryList`, packed four codes to a word; a group ending on a command
@@ -2526,7 +2526,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   The PC keeps texture memory in `DisplayEmulator` for 3D-6. Monitor: 3D polygons, vertices and list bytes (the
   Overview's "3D" table once a scene draws 3D). `examples/cube`: a spinning cube by raw commands, a code-made
   checker texture. Not yet: the PC draws no 3D (3D-5, 3D-6); the DS's own RAM_COUNT isn't read.
-- **Built (3D-5, 2026-11-30): the geometry engine on the PC** (docs/3d.html, section 5d). `platform/pc/ds_display/geometry_engine.h`:
+- **Built (3D-5, 2026-11-30): the geometry engine on the PC** (docs/learning/3d.html, section 5d). `platform/pc/ds_display/geometry_engine.h`:
   `GeometryEngine` reads the packed list (the dummy word after a group ending without parameters, as GeometryList
   writes it) and models the DS from GBATEK in the hardware's fixed point: matrix modes (mode 2 = position and
   vector, except MatrixScale; mode 1 pushes both stacks), stacks (31 position slots, slot 31 and pointers past it set
@@ -2543,8 +2543,8 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   the kept counts (RAM_COUNT's), the list bytes as before. **Where GBATEK is silent, our choices** (listed in
   geometry_engine.h and docs/3d-plan.md "Made in 3D-5"): product rounding, the facing test, plane order and
   interpolation, viewport width, the depth formula, strip vertex sharing, lighting precision, texture-coordinate
-  shifts, the box test. Small differences from the DS are accepted (owner): noted in docs/3d.html 5d, not chased. Tests: tests/platform/test_geometry_engine.cpp (hand-worked results; the cube's own list).
-- **Built (3D-6, 2026-11-30): the rendering engine on the PC** (docs/3d.html, section 5e). `platform/pc/ds_display/rendering_engine.h`:
+  shifts, the box test. Small differences from the DS are accepted (owner): noted in docs/learning/3d.html 5d, not chased. Tests: tests/platform/test_geometry_engine.cpp (hand-worked results; the cube's own list).
+- **Built (3D-6, 2026-11-30): the rendering engine on the PC** (docs/learning/3d.html, section 5e). `platform/pc/ds_display/rendering_engine.h`:
   `RenderingEngine` draws the swapped `PolygonList` into a 256 x 192 picture of `ThreeDPixel`s (6-bit colour, 5-bit
   alpha, 24-bit depth, opaque and translucent polygon IDs, fog flag) over CLEAR_COLOR / CLEAR_DEPTH: opaque polygons
   then translucent ones (alpha 1-30 or an A3I5 / A5I3 texture), each sorted by lowest then highest screen y (translucent
@@ -2560,7 +2560,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   `examples/cube` gains `startTurnX` / `startTurnY` and `scenes/cube_still.scene.json`, the pose
   tests/platform/test_rendering_engine.cpp compares with a melonDS screenshot (tests/data/3d/cube_still_melonds.png;
   skipped while missing). Tests: test_rendering_engine.cpp, test_texture_sampler.cpp.
-- **Built (3D-7, 2026-12-01): the 3D nodes** (docs/3d.html, section 5f). `nodes/3d/`: `Node3D` (position, rotation as
+- **Built (3D-7, 2026-12-01): the 3D nodes** (docs/learning/3d.html, section 5f). `nodes/3d/`: `Node3D` (position, rotation as
   `EulerAngles`, scale, visible; global = nearest Node3D ancestor's global x local, found by walking up in
   `propagate()` since parents propagate first: `InheritedState` is unchanged, 2D state passes through 3D nodes and back;
   visibility shared with 2D; `lookAt`), `Camera3D` (Perspective / Orthogonal, `fov` 75, `size`, `zNear` 0.1, `zFar`
@@ -2586,7 +2586,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   tests/nodes/3d/test_nodes_3d.cpp (transforms, current camera, meshes, the camera-relative matrix, scene files, and
   the renderer's list through the PC's geometry engine: kept faces show the winding). Not yet: texture coordinates in
   meshes (3D-9 / 3D-11).
-- **Built (3D-8, 2026-12-02): 2D drawn through 3D** (docs/3d.html, section 5g; decisions in 3d-plan.md "Made in 3D-8").
+- **Built (3D-8, 2026-12-02): 2D drawn through 3D** (docs/learning/3d.html, section 5g; decisions in 3d-plan.md "Made in 3D-8").
   On the main engine, while its plan gives BG0 the 3D role, the renderer may draw a sprite (Sprite2D, TextureButton,
   TextureProgressBar) as a textured quad for the 3D engine. **`drawAs`** (`DrawAs` Auto / Sprite / Quad); Auto picks
   a quad, in this order of reasons (`QuadReason`): asked, larger than a sprite (a stored 3D form only), behind a quad
@@ -2611,7 +2611,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   `examples/showcase` scene `swarm`: 300 tinted, turning, translucent motes around a box (X: hardware sprites, A:
   flash). Tests: tests/nodes/tree/test_sprite_quads.cpp (untiling, placement, the Auto rule, IDs, pixels through the
   PC's engines, overbright).
-- **Built (3D-9, 2026-12-03): lights, materials and the 3D environment** (docs/3d.html, section 5h; decisions in
+- **Built (3D-9, 2026-12-03): lights, materials and the 3D environment** (docs/learning/3d.html, section 5h; decisions in
   3d-plan.md "Made in 3D-9"). **`DirectionalLight3D`** (`lightColor`, `lightEnergy` 0..1, `lightCullMask`): the first
   four visible ones take the hardware's slots, directions turned into the camera's view on the CPU; a mesh's `layers`
   & a light's mask -> POLYGON_ATTR light bits. No default light any more. **`StandardMaterial3D`**
@@ -2632,7 +2632,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   `ThreeDState` gained FOG_COLOR / FOG_OFFSET / FOG_TABLE / EDGE_COLOR (written at VBlank on the DS); the PC rendering
   engine draws fog (`applyFog`); edges and AA came with 3D-10. `examples/cube` scene `garden`. Meshes were copied
   into the frame's list (the sphere 2284 words), so the cube example set `DL_GEOMETRY_WORDS=16384` until 3D-9b.
-- **Built (3D-9b, 2026-12-03): call lists** (docs/3d.html, section 5c; 3d-plan.md "Made in 3D-9b"). A mesh is no
+- **Built (3D-9b, 2026-12-03): call lists** (docs/learning/3d.html, section 5c; 3d-plan.md "Made in 3D-9b"). A mesh is no
   longer copied: `GeometryList::callPacked` records a `GeometryCall` (own words before it, the mesh's words, count)
   in a call table (`DL_GEOMETRY_CALLS`, 256, in `SceneStage` beside the words), and the list goes out as
   `GeometrySegment`s in order (own words, a mesh, own words, ...; `segment(i)`, some empty). **DS** (owner: the
@@ -2645,7 +2645,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   `appendPacked` (copy) stays for raw users. Counters: `wordCount()` (own, of DL_GEOMETRY_WORDS), `wordsSent()`,
   `callCount()`; the monitor shows all three. Built-in sphere and cylinder are quad strips (sphere 480 -> 300
   vertices); the cube example's raised list size is gone, and Select there shows the frame times.
-- **Built (3D-10, 2026-12-05): the special passes on the PC** (docs/3d.html, section 5i; 3d-plan.md "Made in
+- **Built (3D-10, 2026-12-05): the special passes on the PC** (docs/learning/3d.html, section 5i; 3d-plan.md "Made in
   3D-10"). `RenderingEngine` keeps, per pixel, an edge flag and a coverage, plus a second layer beneath
   (`beneath_`) and a stencil (`shadowMarks_`). The rear plane is CLEAR_COLOR / CLEAR_DEPTH or, with
   `gx_control::REAR_PLANE_BITMAP`, slots 2 (colour, bit 15 opaque) and 3 (depth, bit 15 fog), scrolled by
@@ -2663,7 +2663,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   `antialiasing`, `shadowVolume`, `rearPlane`, the commands in `source/raw_cube_scene.h` (shared with the test),
   scenes `cube_edges`, `cube_smooth`, `cube_shadow`, `cube_rear`, each compared with a melonDS screenshot in
   tests/data/3d/ (85 %: measured 87.27 / 86.50 / 94.18 / 97.61 %).
-- **Built (3D-11, 2026-12-05): models from glTF** (docs/3d.html, section 5j; 3d-plan.md "Made in 3D-11").
+- **Built (3D-11, 2026-12-05): models from glTF** (docs/learning/3d.html, section 5j; 3d-plan.md "Made in 3D-11").
   `duality/asset_pipeline/models/model_converter` reads `models/NAME.glb|gltf` with cgltf (third_party/cgltf) and makes, like the map
   converter: a scene NAME (a Node3D, then a Node3D / MeshInstance3D per glTF node with its position, YXZ rotation and
   scale), meshes "NAME/MESH", materials "NAME/MATERIAL" and 3D-only textures "NAME/IMAGE" (PNG, resampled to powers
@@ -2678,7 +2678,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   scenes; duality.mk `MODELDIR` (default models). PC only: `RuntimeModels` (the editor's `ProjectAssets`), the PC
   host's scene_files makes model scenes like map scenes. `examples/cube` scene `models` (models/props.glb, made by a
   Blender script).
-- **Built (3D-12, 2026-12-05): the editor's 3D view** (docs/3d.html, section 5k). The owner chose: the DS's own
+- **Built (3D-12, 2026-12-05): the editor's 3D view** (docs/learning/3d.html, section 5k). The owner chose: the DS's own
   engines at the view's size (no second renderer), Godot's navigation, picking from a per-pixel owner, and a third
   canvas mode (3D) that 3D scenes open in. Engine side, tooling only (the DS gains nothing, the PC host and game keep
   256 x 192): `GeometryEngine::setScreenSize` stretches the viewport's 256 x 192 over a larger picture (identical at
@@ -2693,7 +2693,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   10 ms at 1577 x 865): `RenderingEngine::setThreads` draws in bands of rows, one per core, identical to one thread
   (tested); editor.mk builds the PC 3D engines and the view renderer at -O2 without UBSan (the tests keep UBSan); grid
   lines are clipped to the picture and depth-tested in the buffer's own units.
-- **Built (3D-13, 2026-12-05): editing in 3D** (docs/3d.html, section 5l). The owner chose: Godot-like handles per
+- **Built (3D-13, 2026-12-05): editing in 3D** (docs/learning/3d.html, section 5l). The owner chose: Godot-like handles per
   tool (W arrows + plane squares, E rings + a view ring, R axis boxes + a centre box; T world / local axes), Godot's
   snapping steps (1 m, 15 degrees, 10 %; the Snap toggle shared with 2D, Ctrl inverts, steps editable), a dropped
   model landing on the surface under the cursor (else the ground, else 5 m ahead), and a turning model preview in
@@ -2742,7 +2742,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   keeps to its own children, `childrenInside`, `siblingsOf`; Add / Move commands take an inner place and the instance's
   own names there (`insideChildNames`); the tree draws added nodes under the inside rows and takes drops there.
   examples/cube `animation`: a lantern in Walker's right hand, A crossfades Walk / Idle (`AnimationSwitcher`).
-- **Built (3D-15, 2026-12-05): 3D on both screens** (docs/3d.html, section 6; 3d-plan.md "Made in 3D-15"). The owner
+- **Built (3D-15, 2026-12-05): 3D on both screens** (docs/learning/3d.html, section 6; 3d-plan.md "Made in 3D-15"). The owner
   chose no swap over Nitro Engine's R5, after a raw probe (`hardware_probes/dual_3d`) proved it in melonDS. Recipe `"3DDual"` (R9):
   two new `BankUse`s, `MainCapture` (B at 128 KB of main BG memory) and `SubCapture` (C, the CPU's), validated (one of
   each, MainCapture clear of MainBg); `assignVram` gives `DualCapture` and per engine `bg2ShowsCapture` (main: plan's BG2
@@ -2827,17 +2827,17 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
 | Input | Lid (`KEY_LID`; libnds sleeps a few frames after closing) | 11: `onPaused` / `onResumed`, `input::lidClosed` | Built: the engine sleeps between frames (`os::setSleepOnLid`) |
 | Input | Microphone (`soundMicRecord`; 12-bit DS, 16-bit DSi) | Built 2026-11-29 (phase 18): `input::micLevel`, the `Mic` button in actions, `audio::` recordings | Pitch detection; 12-bit samples |
 | Input | DSi power button (`setPowerButtonCB`, ARM7 only; default: soft reset) | No | Later: a last chance to store a save; needs ARM7 code |
-| Input | Software keyboard (`keyboardDemoInit`, BG3 of the sub screen) | 10a: `Keyboard` | **Built (10a; 10b: custom art): our own `Keyboard` node**, [docs/keyboard.html](keyboard.html): one background image (keys on the tile grid; pages as maps; highlight as a palette swap), a default generated at run time, custom art as Aseprite with a slice per key. Same cost as libnds's, PC host too, a `Control` |
+| Input | Software keyboard (`keyboardDemoInit`, BG3 of the sub screen) | 10a: `Keyboard` | **Built (10a; 10b: custom art): our own `Keyboard` node**, [docs/learning/keyboard.html](learning/keyboard.html): one background image (keys on the tile grid; pages as maps; highlight as a palette swap), a default generated at run time, custom art as Aseprite with a slice per key. Same cost as libnds's, PC host too, a `Control` |
 | System | Clock (`time()`, `localtime`; RTC on the ARM7) | 11: `os::now()` | Built |
 | System | Firmware settings (`readUserSettings`: name, birthday, language, favourite colour) | 11: `os::userName()` etc. | Built (Catcher's default name) |
 | System | Battery level (`getBatteryLevel`; DSi 15 levels), backlight (`systemSetBacklightLevel`) | Built 2026-11-29 (phase 18): `os::battery`, `os::setBacklight` | A battery icon node, if a game wants one |
 | System | DSi's 16 MB RAM and 134 MHz CPU (`isDSiMode`, `setCpuClock`, `*.twl*` sections) | Built 2026-11-28: project.json `"console": "DSi"`, `os::isDSi()` (phase 15) | Larger default pools for DSi games, if games want them |
 | Video 2D | Sprites (4/8bpp, affine, double size, extended palettes) | Done | — |
 | Video 2D | Tiled and image backgrounds, extended palettes | Done (BG1 text, BG2/3 images) | — |
-| Video 2D | Affine backgrounds: rotate / scale a layer (`bgRotate`, `bgSetScale`) | Built 2026-11-28: display mode 5, the image layers are extended rotation layers; Background2D / TileMapLayer turn and scale with their node | Per-line: line programs (docs/compositor.html) |
+| Video 2D | Affine backgrounds: rotate / scale a layer (`bgRotate`, `bgSetScale`) | Built 2026-11-28: display mode 5, the image layers are extended rotation layers; Background2D / TileMapLayer turn and scale with their node | Per-line: line programs (docs/learning/compositor.html) |
 | Video 2D | Large maps: scrolling past 512x512 by streaming the map | No | Later, with `Camera2D` and a `TileMap` node |
 | Video 2D | Brightness, colour effects, windows, mosaic, HBlank DMA | Done (phase 8); windows and per-line registers for games 2026-11-28 (the compositor) | — |
-| Video 2D | Alpha blending of sprites and layers (`BLDALPHA`, `SpriteMode_Blended`) | Built 2026-11-28: `modulate`'s alpha (Node2D, inherited; it replaced `opacity`) on Sprite2D, Background2D, TileMapLayer; its colour tints through palette copies | One level per screen (the frontmost's); layers opaque while a dim is on; Labels not translucent (docs/transitions.html, section 6) |
+| Video 2D | Alpha blending of sprites and layers (`BLDALPHA`, `SpriteMode_Blended`) | Built 2026-11-28: `modulate`'s alpha (Node2D, inherited; it replaced `opacity`) on Sprite2D, Background2D, TileMapLayer; its colour tints through palette copies | One level per screen (the frontmost's); layers opaque while a dim is on; Labels not translucent (docs/learning/transitions.html, section 6) |
 | Video 2D | Object window (sprite-shaped window: spotlights, masks) | Built 2026-11-28: `Sprite2D.asWindow`, `ScreenWindow` shape Sprites | — |
 | Video 3D | The 3D engine (main screen; 2048 triangles / frame; lights, fog, toon, outlines) | No | Later, its own phase: e.g. a 3D layer behind 2D, or GL2D for more than 128 sprites |
 | Video 3D | Video capture, render to texture, motion blur, dual-screen 3D at 30 fps | The echo (motion blur, 2D) built 2026-11-28: `ScreenEnvironment.echo` (bank A lent, main sprites in bank E) | One picture across both screens, render to texture: not built (no free bank the sub engine can read) |

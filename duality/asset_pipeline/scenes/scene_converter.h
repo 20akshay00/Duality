@@ -4,7 +4,7 @@
 // (the game's own build of the engine + game code, see tools/dlscene), so it
 // knows exactly the game's node types, properties, enums and textures. Every
 // problem is reported, each with the node it concerns and, for misspellings,
-// the closest valid name. Walkthrough: docs/scenes.html, sections 3 and 6.
+// the closest valid name. Walkthrough: docs/learning/scenes.html, sections 3 and 6.
 //
 // Scene file format (Godot's .tscn shape in JSON syntax; // comments allowed):
 //
@@ -20,7 +20,7 @@
 // Connections: paths from the root ("." is the root); the signal (DL_SIGNAL)
 // and the method (DL_METHOD) must take exactly the same argument types.
 //
-// Instances (Godot's instanced scenes; docs/scenes.html, section 8): a node with
+// Instances (Godot's instanced scenes; docs/learning/scenes.html, section 8): a node with
 // "instance" instead of "type" is another scene, placed here:
 //
 //     { "name": "Coin1", "instance": "coin", "parent": ".",

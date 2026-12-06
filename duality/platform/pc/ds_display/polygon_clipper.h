@@ -1,5 +1,5 @@
 // Clipping a polygon to the view volume, as the DS geometry engine does before it stores the
-// polygon (docs/3d.html, section 5d; GBATEK "DS 3D Polygon Definitions by Vertices", Clipping).
+// polygon (docs/learning/3d.html, section 5d; GBATEK "DS 3D Polygon Definitions by Vertices", Clipping).
 // PC only (GeometryEngine).
 //
 // The view volume in clip space is -w <= x, y, z <= w. Each plane in turn cuts the polygon

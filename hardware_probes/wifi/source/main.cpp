@@ -1,4 +1,4 @@
-// Wi-Fi probe (step R0 of docs/remote-run.html).
+// Wi-Fi probe (step R0 of docs/learning/remote-run.html).
 //
 // Joins the access point saved in the console's Wi-Fi settings, shows its address, and answers
 // the PC over UDP and TCP so hardware_probes/wifi/probe.ps1 can measure round trips and transfer speed.

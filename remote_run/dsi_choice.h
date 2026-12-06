@@ -1,4 +1,4 @@
-// Which DSi Play sends to (docs/remote-run.html, step R5, decision D10), from the answers to a
+// Which DSi Play sends to (docs/learning/remote-run.html, step R5, decision D10), from the answers to a
 // Find. Plain C++ (tested in tests/remote_run): the network and the pairing file stay with the caller.
 //
 //   1. Only DSis that speak this link (LINK_VERSION) count.

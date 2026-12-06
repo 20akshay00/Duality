@@ -1,4 +1,4 @@
-// The GUI (step 8e, docs/transitions.html section 9): focus by autofocus, the
+// The GUI (step 8e, docs/learning/transitions.html section 9): focus by autofocus, the
 // d-pad and taps; Button presses by ui_accept and by lifting the stylus; what
 // hidden, disabled and departing controls do.
 

@@ -1,7 +1,7 @@
 // TileSet: an image of square tiles (8, 16 or 32 pixels), as a background texture
 // (its distinct 8x8 hardware tiles once each, and a map of cells); a tile is a block
 // of cells in that map. What a TileMapData (tile_map_data.h) refers to by number.
-// docs/tilemaps.html, section 4.
+// docs/learning/tilemaps.html, section 4.
 //
 // A tile set may also have (from Tiled's tile set editor), in its TileSetTables:
 //   animations   a tile shows other tiles in turn, each for some frames. Every

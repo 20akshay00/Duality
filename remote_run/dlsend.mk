@@ -1,4 +1,4 @@
-# tools/dlsend (the PC side of the link, docs/remote-run.html), built from the repository root:
+# tools/dlsend (the PC side of the link, docs/learning/remote-run.html), built from the repository root:
 # `make -f remote_run/dlsend.mk` (on Windows tools/dlsend.cmd does it in the UCRT64 environment).
 # On Windows static, so it runs without MSYS2's DLLs; macOS can't link a static program.
 

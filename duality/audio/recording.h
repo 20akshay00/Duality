@@ -1,4 +1,4 @@
-// A recording from the microphone (docs/sound.html, "The microphone"): 8-bit samples at
+// A recording from the microphone (docs/learning/sound.html, "The microphone"): 8-bit samples at
 // platform::MIC_RATE (8192 a second), in a buffer the game owns, so RAM goes to recording only
 // in a game that records, and only as much as it asks for:
 //

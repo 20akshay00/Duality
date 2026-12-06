@@ -1,5 +1,5 @@
 // Texture3DData: a texture's 3D form, made at build time by the art converter when the image's
-// import settings say "use": "3d" or "both" (docs/3d.html, section 5b). A Texture carries it beside
+// import settings say "use": "3d" or "both" (docs/learning/3d.html, section 5b). A Texture carries it beside
 // (or instead of) its 2D form; the same name serves sprites and models.
 //
 // It is the hardware's own layout (platform/texel_format.h), ready to be copied into texture

@@ -1,4 +1,4 @@
-# PC side of the Wi-Fi probe (step R0 of docs/remote-run.html).
+# PC side of the Wi-Fi probe (step R0 of docs/learning/remote-run.html).
 #
 #   .\probe.ps1 192.168.137.36          # the address the DSi shows on its top screen
 #   .\probe.ps1 -Discover               # find the DSi instead of typing its address

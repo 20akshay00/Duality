@@ -1,4 +1,4 @@
-// Label text: drawing a line of text into background layer BG1 (docs/text.html,
+// Label text: drawing a line of text into background layer BG1 (docs/learning/text.html,
 // sections 5, 7 and 8). It knows no nodes: the renderer passes each Label's text,
 // font, colours and position as a TextBox, and the Label keeps the TileStrip (how it
 // is drawn now) for it.

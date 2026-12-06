@@ -1,4 +1,4 @@
-// The 3D textures in video memory (docs/3d.html, section 5b): the one TextureMemory (the books of
+// The 3D textures in video memory (docs/learning/3d.html, section 5b): the one TextureMemory (the books of
 // texture and texture palette memory, platform/texture_memory.h) and the upload of a texture's 3D
 // form into the banks the VRAM recipe gives to 3D.
 //
@@ -49,7 +49,7 @@ UploadedTexture3D upload(const Texture3DData &data, int frames = 1, bool repeat 
 uint32_t frameParameter(const UploadedTexture3D &texture, const Texture3DData &data, int frame);
 uint32_t frameParameter(const UploadedTexture3D &texture, int frameBytes, int frame); // frameBytes: one frame's texels
 
-// A 2D sprite's frames as a 3D texture (2D drawn through 3D, docs/3d.html section 5g): the same
+// A 2D sprite's frames as a 3D texture (2D drawn through 3D, docs/learning/3d.html section 5g): the same
 // palette indices, rearranged from the 2D tiles (8x8, tile after tile) into rows, frame by frame:
 // 4bpp tiles become Palette16 (two texels a byte, the left one in the low half, as in 2D), 8bpp
 // become Palette256. `palette` holds entries 1..colours (entry 0 is transparent in both forms).
@@ -63,7 +63,7 @@ void sharedPaletteChanged(); // render::setPalette changed sprite_palettes::shar
 // uploadSpriteTiles with `palette` nullptr allocates no palette (paletteParameter left 0: the
 // caller sets one, e.g. sharedPaletteParameter()).
 // A plain colour as a texture, for Toon and Highlight materials without one (their vertex colour
-// is the light level, so the colour must come from a texture; docs/3d.html, section 5h). One 8x8
+// is the light level, so the colour must come from a texture; docs/learning/3d.html, section 5h). One 8x8
 // Palette4 texel block (all entry 0) shared by every colour, each colour its own 4-entry palette
 // (8 bytes). Kept for the recipe (emptied with the books); up to MAX_SOLID_COLOURS colours: false
 // past that, or without 3D texture memory.
@@ -74,7 +74,7 @@ void untile(const uint8_t *tiles, int width, int height, bool bpp4, uint8_t *tex
 // Its memory back to the books (nothing if it is stale: the books were emptied).
 void release(UploadedTexture3D &texture);
 
-// The rear plane bitmap (docs/3d.html, section 5i; shown with gx_control::REAR_PLANE_BITMAP): two
+// The rear plane bitmap (docs/learning/3d.html, section 5i; shown with gx_control::REAR_PLANE_BITMAP): two
 // 256 x 256 bitmaps of halfwords, the colours (rgb15, bit 15 opaque) in texture slot 2 and the
 // depths (CLEAR_DEPTH's 15 bits, bit 15 fog) in slot 3. reserveRearPlane takes both slots whole,
 // so the recipe must map them (3DAllVram); it panics with a reason when they aren't free.

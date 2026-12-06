@@ -1,4 +1,4 @@
-// BoneAttachment3D: a node that follows one bone of its parent Skeleton3D (docs/3d.html, section
+// BoneAttachment3D: a node that follows one bone of its parent Skeleton3D (docs/learning/3d.html, section
 // 5m; Godot's BoneAttachment3D). Its children (a sword's mesh, a light, a camera) move with the bone.
 //
 // It is placed in the tree's transform pass (propagate), which runs after every node's process():

@@ -1,4 +1,4 @@
-// Recorded music, streamed from the ROM's files (docs/streaming.html). Engine-internal:
+// Recorded music, streamed from the ROM's files (docs/learning/streaming.html). Engine-internal:
 // games call audio::playMusic, which uses this for a recording (SoundKind::Stream).
 //
 // Two buffers between the cartridge and the speaker:

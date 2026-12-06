@@ -5,7 +5,7 @@
 // registers a TypeInfo: its name, base class, size, how to construct it, and
 // its properties (fields the scene file / editor may set). The loader, the PC
 // converter and (later) the editor all read the same table.
-// Walkthrough: docs/scenes.html.
+// Walkthrough: docs/learning/scenes.html.
 //
 // Declaring a node type takes two lines:
 //

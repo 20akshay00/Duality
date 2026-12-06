@@ -240,7 +240,7 @@ SpriteSize spriteSize(int width, int height)
     DL_PANIC("%dx%d is not a hardware sprite size", width, height);
 }
 
-// The DMA channels (docs/3d.html, section 4b): 0 and 1 the line tables (HBlank, one per
+// The DMA channels (docs/learning/3d.html, section 4b): 0 and 1 the line tables (HBlank, one per
 // engine), 2 the backdrop per line, 3 shared by the copies into VRAM (libnds' dmaCopy, the echo)
 // and the 3D command list. The list's DMA runs at the end of a frame, from just before present()
 // waits for VBlank (the CPU is idle then) until it is sent, normally before VBlank; present()
@@ -342,13 +342,13 @@ volatile uint32_t *lineRegisters(Engine screen)
     return reinterpret_cast<volatile uint32_t *>(screen == Engine::Main ? 0x04000014u : 0x04001014u);
 }
 
-// The per-line registers (docs/compositor.html): line 0's are written in VBlank, all 17
+// The per-line registers (docs/learning/compositor.html): line 0's are written in VBlank, all 17
 // words; an HBlank DMA writes each next line's at the end of the line before, from the table,
 // into the same registers each time (the destination reloads): 12 words (scroll, placement,
 // window edges) or all 17 (the window rules, mosaic and blending too: table.words). The DMA
 // is stopped and armed again every frame, so its source starts at line 1 again. Not stated by
 // GBATEK for the DS: that a write in HBlank takes effect on the next line (as on the GBA);
-// docs/transitions.html, section 5. Without a table, the image layers' placement is written
+// docs/learning/transitions.html, section 5. Without a table, the image layers' placement is written
 // once (and the text layer's scroll by bgUpdate).
 //
 // The DMAs are armed by the VBlank interrupt itself (vblankLines), every frame, from the
@@ -380,7 +380,7 @@ volatile int armedSet = 0;     // the set the DMAs read this frame
 volatile int backdropScreen = -1; // the screen that has the backdrop DMA this frame, or -1
 volatile uint32_t vblanks = 0;    // VBlanks since start (vblankCount)
 
-// --- Dual-screen 3D (3D-15, docs/3d.html section 6; the recipe's DualCapture) ---------------------------
+// --- Dual-screen 3D (3D-15, docs/learning/3d.html section 6; the recipe's DualCapture) ---------------------------
 //
 // The 3D engine draws the two engines' scenes on alternate frames; neither engine changes screens.
 // On a main-engine frame BG0 shows the 3D live and display capture copies it into the MainCapture
@@ -427,7 +427,7 @@ void dualFrame()
 {
     // At most one list swaps in at a VBlank: an older one still queued, else the newest if it is all
     // sent. (Its last words may still be in the FIFO: they take microseconds; a list that ends just
-    // before VBlank can be judged swapped a frame early. docs/3d.html section 6.)
+    // before VBlank can be judged swapped a frame early. docs/learning/3d.html section 6.)
     if (queuedCount == 2 || (queuedCount == 1 && !geometrySending))
     {
         shownPicture = queuedPictures[0];
@@ -598,7 +598,7 @@ void clearVram(void *vram, int bytes)
         p[i] = 0;
 }
 
-// The 3D engine (docs/3d.html, section 4): powered and shown on the main engine's BG0 while its
+// The 3D engine (docs/learning/3d.html, section 4): powered and shown on the main engine's BG0 while its
 // plan gives BG0 the 3D role (DISPCNT bit 3: BG0 shows the 3D picture), off otherwise.
 void setThreeD(bool on)
 {

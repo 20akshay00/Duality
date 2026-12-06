@@ -1,5 +1,5 @@
 // The sound converter: a game's sounds/ folder -> one soundbank compiled into the
-// game. PC only. Design: docs/sound.html, section 5. Run by dlscene during the build.
+// game. PC only. Design: docs/learning/sound.html, section 5. Run by dlscene during the build.
 //
 // Sounds live under one folder (SOUNDDIR, default sounds/), searched recursively;
 // a sound's name is its path there without the extension ("fruit/catch").

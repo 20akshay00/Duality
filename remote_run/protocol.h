@@ -1,4 +1,4 @@
-// The link between the PC and a DSi over Wi-Fi (docs/remote-run.html, "The link").
+// The link between the PC and a DSi over Wi-Fi (docs/learning/remote-run.html, "The link").
 // Shared by the DSi side (duality/platform/nds/remote/: dlrun and every debug build) and the PC
 // side (remote_run/sender.cpp, remote_run/dsi_watcher.cpp).
 //

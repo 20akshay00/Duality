@@ -15,10 +15,10 @@ PC only: `duality.mk` leaves the folder out of every ROM. Its users: `tools/dlsc
 - `source_code/`: reads a game's C++ headers: `script_scanner.h` (what a class registers, for dlscript
   and the editor), `doc_extractor.h` (`///` comments -> docs.json).
 - `art/`: Aseprite and PNG -> 2D textures (`art_converter.h`) and 3D ones (`texture_3d_converter.h`).
-  docs/art.html.
-- `sound/`: the soundbank, streams (IMA-ADPCM), chip sounds and their presets. docs/sound.html.
-- `fonts/` (docs/text.html), `maps/` (Tiled; docs/tilemaps.html), `models/` (glTF and materials;
-  docs/3d.html).
+  docs/learning/art.html.
+- `sound/`: the soundbank, streams (IMA-ADPCM), chip sounds and their presets. docs/learning/sound.html.
+- `fonts/` (docs/learning/text.html), `maps/` (Tiled; docs/learning/tilemaps.html), `models/` (glTF and materials;
+  docs/learning/3d.html).
 - `scenes/`: scene JSON -> the binary the DS loads (`scene_converter.h`), checked against the
   registry; `scene_file.h`, the canonical scene text; configuration warnings.
 

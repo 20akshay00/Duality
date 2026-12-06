@@ -1,4 +1,4 @@
-// StandardMaterial3D: how a mesh's surface looks (docs/3d.html, section 5h): its colour and
+// StandardMaterial3D: how a mesh's surface looks (docs/learning/3d.html, section 5h): its colour and
 // texture, how light shades it, which faces are drawn, see-through or not, fog or not.
 //
 // Materials are resources, like fonts: materials/NAME.material.json files, converted by dlscene

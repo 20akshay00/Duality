@@ -2,7 +2,7 @@
 // perhaps flipped. Read-only (in ROM); made by the map converter from Tiled maps
 // (13c), or in code (tests). What a TileMapLayer (nodes/2d/canvas/tile_map_layer.h)
 // draws. Found by name, like textures: scene files name a map's layers
-// ("level1/Ground"), the loader looks them up. docs/tilemaps.html, section 4.
+// ("level1/Ground"), the loader looks them up. docs/learning/tilemaps.html, section 4.
 
 #pragma once
 

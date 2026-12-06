@@ -1,4 +1,4 @@
-// Tweens (step 8d, docs/transitions.html section 8): easing curves, steps in
+// Tweens (step 8d, docs/learning/transitions.html section 8): easing curves, steps in
 // sequence and in parallel, loops, callbacks and methods, owners and targets.
 
 #include "duality/nodes/2d/canvas/label.h"

@@ -1,6 +1,6 @@
 // DocsPanel: the built-in docs (docs/editor-plan.md, section 5.12). Every node type, the
 // engine's and the game's, as a tree by base class with a filter; the chosen type's page:
-// its summary and details, its bases (links), the walkthrough page about it (docs/*.html,
+// its summary and details, its bases (links), the walkthrough page about it (docs/learning/*.html,
 // opened in the browser), then its properties (type, default, doc), signals and methods,
 // then what game code uses beyond those: "Override" (its virtual members, `process`) and
 // "Code" (`getNode`, `queueFree`). Under the tree, "Scripting": the reference pages, APIs
@@ -45,5 +45,5 @@ private:
     std::optional<std::string> walkthrough_;
 };
 
-// The walkthrough page (docs/NAME.html) about a type or its nearest base that has one; "" if none.
+// The walkthrough page (docs/learning/NAME.html) about a type or its nearest base that has one; "" if none.
 std::string walkthroughFor(const TypeCatalog &catalog, const std::string &type);

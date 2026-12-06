@@ -81,7 +81,7 @@ void freeImageTiles(Engine engine, int first);
 // both image layers. Takes effect at the next present() (copied during VBlank).
 void setBgExtPalette(Engine engine, int palette, int first, const uint16_t *colors, int count);
 
-// 3D texture memory (docs/3d.html, section 5b; render/textures/textures_3d.h hands out the offsets):
+// 3D texture memory (docs/learning/3d.html, section 5b; render/textures/textures_3d.h hands out the offsets):
 // `bytes` bytes (even) at byte `offset` of texture memory (the four slots' 512 KB address
 // space), or `count` colours at byte `offset` of texture palette memory. Copied at once, the
 // banks lent to the CPU for the copy, so the 3D picture may glitch for a frame: call while
@@ -89,7 +89,7 @@ void setBgExtPalette(Engine engine, int palette, int first, const uint16_t *colo
 void writeTextureMemory(int32_t offset, const void *data, int32_t bytes);
 void writeTexturePalette(int32_t offset, const uint16_t *colors, int count);
 
-// Sound (Maxmod; docs/sound.html). `bank` is mmutil's soundbank for this platform
+// Sound (Maxmod; docs/learning/sound.html). `bank` is mmutil's soundbank for this platform
 // and must stay valid. IDs are the bank's: effects are sample IDs, music module IDs.
 void initAudio(const uint8_t *bank, uint32_t size);
 // An effect: volume 0-255 (255 = as recorded), rate in 1/1024 (1024 = as
@@ -153,7 +153,7 @@ int batteryLevel();
 // (DSi: 1-5; DS Lite: 2-5; DS: on or off) and this returns that. On a DSi it stays after power off.
 int setBacklight(int level);
 
-// Files in the ROM (NitroFS: read on demand, never loaded whole; docs/streaming.html). The
+// Files in the ROM (NitroFS: read on demand, never loaded whole; docs/learning/streaming.html). The
 // build packs build/nitrofs/ into the ROM; the PC host reads that folder (from the game's
 // folder). `path` is relative to it ("sounds/theme.dls"). Read-only. A few files may be
 // open at once (ROM_FILES); open returns -1 if there's no such file (or no free slot).
@@ -183,7 +183,7 @@ uint32_t ticksToMicros(uint32_t ticks);
 uint32_t geometrySendTicks();
 
 // One second's frame figures (frame_watch.h), once a second from app.cpp. A DS debug build sends
-// them to the PC over Wi-Fi (docs/remote-run.html); elsewhere nothing happens.
+// them to the PC over Wi-Fi (docs/learning/remote-run.html); elsewhere nothing happens.
 void reportFrameSecond(int frames, int dropped, uint32_t meanMicros, uint32_t slowestMicros);
 
 // What the 3D hardware says about its load, for measuring how much 3D a frame and a line can
@@ -212,7 +212,7 @@ ThreeDLoad threeDLoad();
 // be a compiler flag. Save folders and the PC host's window title use it.
 extern const char *const gameName;
 
-// Storage for save data (docs/save-data.html): files in the game's own save
+// Storage for save data (docs/learning/save-data.html): files in the game's own save
 // folder (DSi / DS: <drive>/data/NAME/; PC: SDL's preference folder, or
 // DUALITY_SAVE_DIR), named plainly ("save.sav"). The first call mounts the
 // storage; without any (no SD card), it returns false and the file calls fail.

@@ -1,4 +1,4 @@
-// Window masks for the iris and wipe transitions (docs/transitions.html, section 5):
+// Window masks for the iris and wipe transitions (docs/learning/transitions.html, section 5):
 // per line, the spans that windows 0 and 1 hide, computed from a shape in world
 // space. Display maths only: the transition (nodes/tree/transition.h) decides how far
 // it has closed, these say which pixels that is.

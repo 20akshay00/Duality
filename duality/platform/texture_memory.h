@@ -1,5 +1,5 @@
 // TextureMemory: the books of the 3D engine's texture memory and texture palette memory
-// (docs/3d.html, section 5b): where each texture's texels and palette go in the VRAM the
+// (docs/learning/3d.html, section 5b): where each texture's texels and palette go in the VRAM the
 // recipe gives to 3D (platform/vram_recipe.h: assignVram's textureSlots and texturePaletteBytes).
 // Books only: copying into VRAM is the upload's job (3D-4).
 //

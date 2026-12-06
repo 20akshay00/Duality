@@ -1,4 +1,4 @@
-// Sound and music (docs/sound.html).
+// Sound and music (docs/learning/sound.html).
 //
 // A game's sounds are the files under its sounds/ folder, converted at build
 // time; a sound's name is its path there without the extension:
@@ -11,7 +11,7 @@
 // Effects and modules go into one soundbank (Maxmod's format) compiled into the
 // program. A recording longer than 10 seconds (or one whose sounds/NAME.import.json
 // says "stream": true) is music: it stays in the ROM's files and plays as a stream
-// (audio/music_stream.h, docs/streaming.html). playMusic takes either kind of music.
+// (audio/music_stream.h, docs/learning/streaming.html). playMusic takes either kind of music.
 //
 //     audio::play("fruit/catch");                 // an effect: fire and forget
 //     audio::play("fruit/catch", 0.5_fx, 1.5_fx); // half volume, 1.5x the pitch

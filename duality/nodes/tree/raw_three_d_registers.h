@@ -1,4 +1,4 @@
-// RawThreeDRegisters: the raw level beneath ScreenEnvironment's 3D group (docs/3d.html, section 5i):
+// RawThreeDRegisters: the raw level beneath ScreenEnvironment's 3D group (docs/learning/3d.html, section 5i):
 // the rendering engine's registers and SWAP_BUFFERS' switches as the hardware takes them, for what
 // the environment has no property for yet (the rear plane bitmap, shadow volumes' manual sorting,
 // edge colours per group of polygon IDs). A tree hands them out in process() (SceneTree::rawThreeD);

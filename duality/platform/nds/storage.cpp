@@ -1,4 +1,4 @@
-// Save storage on the DSi and DS (platform.h; docs/save-data.html, section 2).
+// Save storage on the DSi and DS (platform.h; docs/learning/save-data.html, section 2).
 //
 // BlocksDS's FAT file system (FatFs) behind the C library: fatInitDefault()
 // mounts the DSi's own SD slot ("sd:/") in DSi mode, or a flashcart's card

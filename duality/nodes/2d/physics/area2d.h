@@ -5,7 +5,7 @@
 //     areaEntered / areaExited (Area2D &)     bodyEntered / bodyExited (PhysicsBody2D &)
 //
 // Its shape, layer and mask: collision_object2d.h. Walkthroughs:
-// docs/spawning-signals-collision.html, section 4; docs/physics.html.
+// docs/learning/spawning-signals-collision.html, section 4; docs/learning/physics.html.
 
 #pragma once
 

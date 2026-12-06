@@ -1,5 +1,5 @@
 @echo off
-rem Send a build to a DSi running dlrun.nds or a debug build over Wi-Fi (docs/remote-run.html).
+rem Send a build to a DSi running dlrun.nds or a debug build over Wi-Fi (docs/learning/remote-run.html).
 rem   dlsend GAME.nds [--code NNNN] [--to ADDRESS] [--watch [--frames]]
 rem   dlsend --watch [--frames]
 rem   dlsend --find

@@ -1,5 +1,5 @@
 // sampleTexture: one texel of a 3D texture, read straight from texture memory and texture palette
-// memory as the DS's rendering engine reads it (docs/3d.html, section 5e; GBATEK "DS 3D Texture
+// memory as the DS's rendering engine reads it (docs/learning/3d.html, section 5e; GBATEK "DS 3D Texture
 // Formats" and "DS 3D Texture Attributes"). All seven formats (platform/texel_format.h), repeat,
 // flip and clamp. The DS has no filtering: the texel under the coordinate is taken (nearest).
 // PC only, SDL-free (the tests compile it).

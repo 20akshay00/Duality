@@ -13,7 +13,7 @@
 // data (loadScene / changeScene), whose nodes live in the tree's scene memory.
 // Loading a scene first unloads the current one: its nodes leave the tree
 // (onExitTree: textures are released), are destroyed, and scene memory is
-// reset in one step. Walkthrough: docs/scenes.html, sections 4 and 7.
+// reset in one step. Walkthrough: docs/learning/scenes.html, sections 4 and 7.
 //
 // One tree per screen. The game has two, one per 2D engine, in a SceneStage
 // (scene_stage.h), which decides everything that concerns both: which tree a scene goes
@@ -218,7 +218,7 @@ public:
     const BumpAllocator &sceneMemory() const { return *sceneMemory_; }
     const ScenePoolBase *firstPool() const { return pools_; } // walk with nextPool()
 
-    /// The frame's 3D commands, the raw level beneath the 3D nodes (docs/3d.html, section 4b):
+    /// The frame's 3D commands, the raw level beneath the 3D nodes (docs/learning/3d.html, section 4b):
     /// what is added during process() is drawn this frame. Emptied at the start of every frame.
     /// nullptr on a tree that doesn't draw with the main engine (only it shows 3D), or that has no
     /// stage (the editor's preview). With the dual-screen VRAM recipe ("3DDual") the two screens'
@@ -227,7 +227,7 @@ public:
     ///     if (GeometryList *gx = tree()->geometry()) { gx->begin(GxPrimitive::Triangles); ... }
     GeometryList *geometry();
     /// The 3D registers as the hardware takes them, beneath ScreenEnvironment's 3D group
-    /// (docs/3d.html, section 5i): asked for during process(), they replace this frame's (the
+    /// (docs/learning/3d.html, section 5i): asked for during process(), they replace this frame's (the
     /// environment's are not set). nullptr where geometry() is.
     ///
     ///     if (RawThreeDRegisters *raw = tree()->rawThreeD()) raw->swap.manualSort = true;

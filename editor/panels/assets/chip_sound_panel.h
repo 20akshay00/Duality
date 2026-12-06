@@ -1,4 +1,4 @@
-// ChipSoundPanel: the Inspector's editor for a chip sound (sounds/NAME.sfx.json; docs/sound.html,
+// ChipSoundPanel: the Inspector's editor for a chip sound (sounds/NAME.sfx.json; docs/learning/sound.html,
 // "Chip sounds"), in the manner of sfxr: buttons that make a sound of a kind at random (pickup,
 // laser, explosion ...), "Mutate" for a variation, and a slider for each number. Every change
 // is written to the file at once and played, as the DS plays it (the engine's own stepping into

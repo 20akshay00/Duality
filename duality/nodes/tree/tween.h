@@ -1,5 +1,5 @@
 // Tweens: properties animated over frames along an easing curve (Godot's Tween,
-// with its names in camelCase; step 8d, docs/transitions.html section 8).
+// with its names in camelCase; step 8d, docs/learning/transitions.html section 8).
 //
 //     // in Title::ready(): the logo drops in, the menu slides up with it, then a callback
 //     Tween &t = createTween();                                   // owned by this node

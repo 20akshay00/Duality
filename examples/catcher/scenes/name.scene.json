@@ -1,6 +1,6 @@
 {
   // The name kept with the best score (NameEntry, source/menus.cpp): the engine's
-  // on-screen keyboard (docs/keyboard.html), its colours matched to Catcher's sky.
+  // on-screen keyboard (docs/learning/keyboard.html), its colours matched to Catcher's sky.
   // OK or Start keeps the name; B on an empty name leaves without changing it.
   "nodes": [
     { "name": "Entry", "type": "NameEntry", "props": { "keyboard": "Keyboard" } },

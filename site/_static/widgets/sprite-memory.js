@@ -1,4 +1,4 @@
-// Sprite memory (onboarding chapter 5; rewritten from docs/ds-video.html, section 3): one screen's
+// Sprite memory (onboarding chapter 5; rewritten from docs/learning/ds-video.html, section 3): one screen's
 // sprite memory as 128-byte blocks, and sprites entering and leaving the scene. An image is copied
 // in when the first sprite using it arrives and freed when the last one leaves, so a hundred
 // bullets cost one image; all of an animation's frames go in together, in one run of blocks, the

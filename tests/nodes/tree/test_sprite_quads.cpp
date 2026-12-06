@@ -1,4 +1,4 @@
-// Tests for 2D drawn through 3D (docs/3d.html, section 5g): sprite tiles as 3D texels, quads placed
+// Tests for 2D drawn through 3D (docs/learning/3d.html, section 5g): sprite tiles as 3D texels, quads placed
 // in screen space, the renderer's choice between a hardware sprite and a quad (drawAs, Auto's
 // reasons, the 3D layer's priority), and a quad drawn by the PC's models of the 3D engines.
 

@@ -1,7 +1,7 @@
 # platform/pc
 
 The PC host's half of the platform interface (`platform/platform.h`, `os.h`): an SDL3 window that
-behaves like a DS. Walkthrough: docs/pc-host.html. Only this folder includes SDL.
+behaves like a DS. Walkthrough: docs/learning/pc-host.html. Only this folder includes SDL.
 
 ## Parts
 

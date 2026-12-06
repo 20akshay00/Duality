@@ -75,7 +75,7 @@ public:
 DL_TYPE(Title, DL_FIELD(logo), DL_FIELD(apple), DL_FIELD(play), DL_FIELD(record), DL_METHOD(onPlay),
         DL_METHOD(onCredits), DL_METHOD(onName));
 
-// The name kept with the best score, typed on the on-screen keyboard (docs/keyboard.html).
+// The name kept with the best score, typed on the on-screen keyboard (docs/learning/keyboard.html).
 class NameEntry : public Node2D
 {
     DL_NODE(NameEntry, Node2D)

@@ -1,5 +1,5 @@
 // View3DRenderer: the editor's free 3D view drawn by the PC's models of the DS 3D engines (3D-12,
-// docs/3d.html section 5k), at the view's size instead of 256 x 192. The scene's 3D nodes go into a
+// docs/learning/3d.html section 5k), at the view's size instead of 256 x 192. The scene's 3D nodes go into a
 // list of the editor's own (renderer_3d::build from a ViewPoint, not the scene's camera); the
 // geometry engine and the rendering engine run it with GeometryEngine::setScreenSize /
 // RenderingEngine::setSize, so what shows is the DS's look (its lighting, texture formats,

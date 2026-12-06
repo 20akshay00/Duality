@@ -1,4 +1,4 @@
-// The PC side of the link (docs/remote-run.html): find DSis running the receiver, and send them a
+// The PC side of the link (docs/learning/remote-run.html): find DSis running the receiver, and send them a
 // build. Used by tools/dlsend and the editor's Play target (step R5), on
 // Windows, Linux and macOS (remote_run/pc_socket.h). Messages are in remote_run/protocol.h.
 

@@ -1,4 +1,4 @@
-// The material converter (docs/3d.html, section 5h): materials/NAME.material.json files into
+// The material converter (docs/learning/3d.html, section 5h): materials/NAME.material.json files into
 // StandardMaterial3Ds (render/3d/standard_material_3d.h). PC only: dlscene writes the generated
 // materials.cpp from them (one global each); the converter itself, the editor and the PC host's
 // scene loading register them while they run (RuntimeMaterials) so scenes can name them.

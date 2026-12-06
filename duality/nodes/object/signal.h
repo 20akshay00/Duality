@@ -1,5 +1,5 @@
 // Signals: a node announces something; whoever connected to it reacts
-// (Godot's signals, typed). Walkthrough: docs/spawning-signals-collision.html, section 3.
+// (Godot's signals, typed). Walkthrough: docs/learning/spawning-signals-collision.html, section 3.
 //
 //     class Fruit : public Node2D {
 //     public:

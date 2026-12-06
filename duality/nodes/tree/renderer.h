@@ -69,7 +69,7 @@ struct OamOwners
     OamOwner entries[ENGINE_COUNT][MAX_SPRITES] = {};
 };
 
-// Why a sprite was drawn as a quad (2D through 3D, docs/3d.html section 5g), in the order checked.
+// Why a sprite was drawn as a quad (2D through 3D, docs/learning/3d.html section 5g), in the order checked.
 enum class QuadReason : uint8_t
 {
     Asked,    // drawAs Quad
@@ -151,7 +151,7 @@ public:
     // The frame's last step, after every tree is built and the transitions applied: each
     // screen's windows and, where anything changes from line to line, its line table
     // (display_state.h, LineTable): the layers' placement, then a transition's mask,
-    // which takes the windows while it runs (docs/compositor.html).
+    // which takes the windows while it runs (docs/learning/compositor.html).
     void composeLines(DisplayState &out);
 
     // A frame from several trees (SceneStage): beginFrame, then each tree's screens, and

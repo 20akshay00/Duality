@@ -1,4 +1,4 @@
-// The screen plan (docs/screen-plan.html): what each of a screen's four background layers is
+// The screen plan (docs/learning/screen-plan.html): what each of a screen's four background layers is
 // for, and the video memory layout that follows from it.
 //
 // Each 2D engine has four background layers, BG0..BG3, drawn from 128 KB of background VRAM

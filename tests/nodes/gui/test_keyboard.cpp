@@ -1,4 +1,4 @@
-// The on-screen keyboard (step 10a, docs/keyboard.html): the default layout, the
+// The on-screen keyboard (step 10a, docs/learning/keyboard.html): the default layout, the
 // tile plan and the generated tiles (render/text/keyboard_art), and the Keyboard node:
 // taps, the d-pad, pages, typing, the highlight, its Label and signals.
 
