@@ -195,5 +195,45 @@ settings, Paths), and names the full zip as the other way.
   (branch `full-zip/toolchain`, `f1b7cd2`) passed every job. On Windows the showcase built for the DS
   and the PC from a second unzipped copy. Full zips: Windows 399 MB, Linux 208 MB, macOS 151 MB.
   - Left: the GPL source archives (D4). Until they exist, the full zips stay out of the release.
+    Where each source comes from (checked 2026-12-06):
+    - MSYS2 (Windows zip only): 62 of its 108 packages are GPL or LGPL. Every one has a signed
+      archive at `repo.msys2.org/{msys,mingw}/sources/<base>-<version>.src.tar.zst`, named by the
+      package base, not the package name. Together 698 MB. Largest: msys2-runtime 122 MB, gcc and
+      mingw-w64-gcc 102 MB each, libargp 82 MB. The server keeps old versions (gcc's go back to 14.2).
+    - Wonderful (all three zips): no source archives. Recipes are in Codeberg's
+      `WonderfulToolchain/wonderful-packages` (`packages/<name>/PKGBUILD`, `packages/templates/`).
+      GCC is its fork `WonderfulToolchain/gcc` at the commit in the version (`be93d9d35bf`), plus gmp,
+      mpfr, mpc and isl tarballs. Codeberg's archive download of that commit times out (504), so CI
+      fetches the commit with git and runs `git archive`. binutils is GNU's `binutils-2.47.tar.xz`
+      plus one patch from `wonderful-packages`. Recipes move on `main`, so CI takes the recipe commit
+      of the build day and checks each recipe's version against the lock.
+    - BlocksDS: the libraries are zlib, MIT and CC0, but ndstool (GPLv3), grit (GPLv2) and dlditool
+      are GPL, and the install has no source for them. Source: Codeberg `blocksds/sdk` tag `v2.0.1`
+      with its submodules (the tools are submodules). `version.txt` reads `v2.0.1-dirty`, so the
+      package was built with local changes that the tag lacks.
+    - Wonderful builds each system's packages at different times, so versions differ between the
+      locks: binutils is `2.47-2` on Windows and `2.47-1` on Linux and macOS; wf-pacman `7.1.0-3` and
+      `-5`; the wf-lua packages are at different commits. The recipes on `main` match only some of
+      them. Linux adds GPL packages that the others lack: `runtime-gcc-libs 0.3.24` and `wf-patchelf`.
+      On Windows `runtime-gcc-libs` only copies MSYS2's UCRT64 DLLs, so MSYS2's gcc source covers it.
+
+    The owner's decisions (2026-12-06): two release files, `sources-msys2` and `sources-wonderful`
+    (with BlocksDS); CI rebuilds ndstool, grit and dlditool from the `v2.0.1` tag and replaces
+    BlocksDS's binaries with them, so the source shipped is exact. The Windows zip's package list is
+    not trimmed for now.
+
+    The work, in order:
+    1. `windows.sh` and `unix.sh` also write `toolchain/SOURCES.txt`: each GPL or LGPL package, its
+       version and the release file that holds its source. MSYS2 lines need the package base, which
+       is in `/var/lib/pacman/local/*/desc` (`%BASE%`), not in `pacman -Q`.
+    2. `tools/toolchain/sources.sh` (a Linux job after the three full-zip jobs, reading their
+       SOURCES.txt): fetches the MSYS2 archives; clones `wonderful-packages` with full history and, for
+       each GPL package of each system, finds the recipe commit whose version matches the lock and
+       packs that commit's recipe folder and `templates/`; fetches each recipe's `source=` entries
+       (`git+` entries by the commit in the version, with `git archive`); packs `blocksds/sdk` `v2.0.1`
+       with its submodules. A version it can't match fails the job.
+    3. Rebuild the three BlocksDS tools in each full-zip job. Linux's must run on older distributions,
+       so it is built statically or in an old container; Wonderful's own builds use musl.
+    4. The `release` job attaches the full zips and the two source files.
   - `wf-config` no longer knows the repository name `blocks`, so both installers write
     `etc/pacman.d/10-blocksds.conf` themselves, as the spike did.
