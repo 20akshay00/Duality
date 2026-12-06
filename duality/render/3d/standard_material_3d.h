@@ -26,6 +26,13 @@
 //   cullMode        Back (draw front faces), Front (back faces), Disabled (both)
 //   polygonId       0..63: the edge colour (polygonId / 8, ScreenEnvironment.edgeColors); two
 //                   see-through polygons with the same ID don't blend over each other
+//   shadowVolume    the mesh is a shadow volume (docs/learning/3d.html, section 5i): sent twice, its
+//                   back faces as the mask (ID 0: marks where a solid surface hides them), then its
+//                   front faces as the shadow, in albedoColor, on the marked pixels whose solid surface
+//                   has another ID than polygonId (so the caster, with the same ID, stays lit; ID 0
+//                   counts as 1, as 0 would be a mask). The mesh must be closed and convex enough that
+//                   a line of sight crosses it at most twice. Opacity at most 30 of 31: a shadow
+//                   polygon must be see-through, drawn after the solid ones.
 //
 // Limits the DS sets: a screen has one toon table, so Toon and Highlight materials and
 // overbright sprites can't share a screen (Toon wins, then Highlight; the others draw plain);
@@ -76,6 +83,9 @@ struct StandardMaterial3D
     // Render-to-texture (3D-16): the name of the SubViewport whose picture is the albedo instead of
     // albedoTexture; nullptr: none.
     const char *albedoViewport = nullptr;
+    // Shadow volume (3D-18): the mesh isn't drawn but darkens, in albedoColor, the solid surfaces inside it.
+    // Last, so the generated materials' positional initialisers keep working.
+    bool shadowVolume = false;
 
     // Whether the lights shade it.
     bool lit() const { return shadingMode != ShadingMode::Unshaded; }

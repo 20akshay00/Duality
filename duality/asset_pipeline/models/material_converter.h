@@ -7,7 +7,8 @@
 //     { "albedoColor": "#c0a080", "albedoTexture": "checker", "shadingMode": "Lambert",
 //       "specular": "#404040", "emission": "#000000", "cullMode": "Back",
 //       "uv1Scale": [4, 4], "uv1Offset": [0, 0], "textureRepeat": true, "fog": true,
-//       "depthTestEqual": false, "depthDrawTranslucent": false, "wireframe": false, "polygonId": 0 }
+//       "depthTestEqual": false, "depthDrawTranslucent": false, "wireframe": false, "polygonId": 0,
+//       "shadowVolume": false }
 //
 // A material's name is its path under the folder without ".material.json" ("walls/stone").
 
