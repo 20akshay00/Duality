@@ -17,7 +17,7 @@ with "continue the reorg" and do the first step not marked done.
 | 6b | Thin `tools/dlscene/main.cpp` (its logic into `asset_pipeline/`, one `make...Cpp` per run) | 2167fa6 |
 | 7 | `editor/document` -> `scene_queries/`, `undo/`, `tree_edits/`, `value_edits/`, `open_scenes/` | a231223 |
 | 8 | `editor/app`, `editor/panels` -> new `widgets/`, `output_log/`; `panels/scene/`, `assets/`, `output/`; editor `ORDERS` | d688889 |
-| 9 | `editor/project`, `editor/canvas` | |
+| 9 | `editor/project` -> `game_folder/`, `node_types/`, `builds/`; `editor/canvas` -> `preview/`, `source_tab/`, `view_2d/`, `view_3d/` | f110da5 |
 | 10 | Wrap-up | |
 
 ## Steps
