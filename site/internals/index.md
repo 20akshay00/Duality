@@ -11,7 +11,7 @@ the [getting started](../getting-started/index.md) guide instead.
 
 Planned pages, in writing order:
 
-1. Layers and include rules, and how `tools/check_layers.py` enforces them
+1. [Layers and include rules](layers.md), and how `tools/check_layers.py` enforces them
 2. Nodes, the type registry, properties and signals
 3. Scenes, scene files, instances and the scene stage
 4. The asset pipeline and memory, from source files to what the ROM holds
@@ -23,3 +23,9 @@ Planned pages, in writing order:
 10. The editor: the document, commands and the live preview
 11. Testing, measuring and the hardware rules
 12. Decisions that span several subsystems
+
+```{toctree}
+:hidden:
+
+layers
+```
