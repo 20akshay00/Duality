@@ -35,7 +35,7 @@ docs/learning/3d.html.
 | 3D-14 skeletal animation | part 1 77787e4 (checked); part 2 e64397f, owner's PC / DS / editor check pending; 3d.html 5m |
 | 3D-15 dual-screen 3D | done 2026-12-05; melonDS, PC and DSi checked; 3d.html 6 |
 | 3D-16 capture tricks | part 1 (render-to-texture, echo with 3D) 2026-12-06; PC and DS checked; 3d.html 6b. Part 2 (multipass): probe and design done 2026-12-06, build not started |
-| 3D-19 3D collision and bodies | part 1 (casts, shapes, Area3D, StaticBody3D, RayCast3D, PhysicsServer3D) 2026-12-06, 8a212b9, PC tests only; part 2 not started |
+| 3D-19 3D collision and bodies | part 1 (casts, shapes, Area3D, StaticBody3D, RayCast3D, PhysicsServer3D) 2026-12-06, 8a212b9, PC tests only; part 2: CharacterBody3D done (PC tests), mesh shapes, editor drawing and demo not started |
 | (all others) | not started |
 
 ## Decisions
@@ -363,6 +363,11 @@ Made in 3D-19 (2026-12-06, owner chose each recommendation):
 - **Two sessions.** 1: casts + tests, shapes but meshes, CollisionObject3D, Area3D, StaticBody3D,
   RayCast3D, PhysicsServer3D. 2: CharacterBody3D (moveAndSlide, floor), mesh shapes (converter + grid),
   editor drawing of shapes, the walking demo.
+- **Mesh shapes, agreed in session 2**: a `CollisionShape3D::Mesh` value plus a `collisionMesh` property
+  (a resource generated into the game's models.cpp, named like `mesh`: "level/Ground"). An imported
+  `-col` node gives a MeshInstance3D with a StaticBody3D child of shape Mesh; `-colonly` gives only
+  the StaticBody3D. The converter picks the grid's cell size (a power of two, 0.5 to 8 m, aiming at
+  about 8 triangles a cell) and reports it.
 
 ### 3D-20 Showcase and a small 3D game
 - Depends: most. Build: 3D vignettes in examples/showcase (one per trick) and a small game.

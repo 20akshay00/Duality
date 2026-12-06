@@ -2,6 +2,7 @@
 // raycasts and RayCast3D, Area3D's signals, layers.
 
 #include "duality/nodes/3d/physics/area3d.h"
+#include "duality/nodes/3d/physics/character_body3d.h"
 #include "duality/nodes/3d/physics/physics_body3d.h"
 #include "duality/nodes/3d/physics/ray_cast3d.h"
 #include "duality/nodes/3d/physics/static_body3d.h"
@@ -118,6 +119,86 @@ TEST(capsule_meets_a_sphere_with_its_side)
     KinematicCollision3D c = player.moveAndCollide({3, 0, 0});
     CHECK(c && c.collider == &rock && near(c.normal, Vector3{-1, 0, 0}, N));
     CHECK(near(player.position, {2, 0, 0}, MM));
+}
+
+TEST(character_3d_lands_runs_and_slides_along_a_wall)
+{
+    // A capsule (radius 0.5, height 2) over a floor, a wall whose face is at x = 2.
+    Node3D root;
+    CharacterBody3D player;
+    StaticBody3D floor, wall;
+    player.position = {0, 1.5, 0};
+    player.height = 2;
+    floor.shape = CollisionShape3D::WorldBoundary;
+    box(wall, {3, 0, 0}, {1, 4, 4});
+    root.addChild(player);
+    root.addChild(floor);
+    root.addChild(wall);
+    SceneTree tree;
+    tree.setRoot(root);
+
+    player.velocity = {0, -1, 0};
+    CHECK(player.moveAndSlide());
+    CHECK(player.isOnFloor() && !player.isOnWall() && !player.isOnCeiling());
+    CHECK(near(player.floorNormal(), Vector3::UP, N));
+    CHECK(player.velocity == Vector3{}); // straight down: stopped
+    CHECK(near(player.position, {0, 1, 0}, MM));
+
+    // Running diagonally into the wall: blocked in x, slides on in z.
+    player.velocity = {2, 0, 1};
+    CHECK(player.moveAndSlide());
+    CHECK(player.isOnWall() && player.slideCollisionCount() == 1);
+    CHECK(player.slideCollision(0).collider == &wall);
+    CHECK(near(player.position, {1.5, 1, 1}, MM));
+    CHECK(near(player.velocity, {0, 0, 1}, N));
+}
+
+TEST(character_3d_stands_on_a_slope_and_snaps_down_a_step)
+{
+    // A slab tilted 30 degrees about z (floor: under 45), and a step of 0.05 m.
+    Node3D root;
+    CharacterBody3D player;
+    StaticBody3D ramp;
+    ball(player, {0, 2, 0}, 0.5);
+    box(ramp, {0, -1, 0}, {4, 1, 4});
+    ramp.rotation = EulerAngles{0, 0, 2731}; // 30 degrees
+    root.addChild(player);
+    root.addChild(ramp);
+    SceneTree tree;
+    tree.setRoot(root);
+
+    player.velocity = {0, -3, 0};
+    player.moveAndSlide();
+    CHECK(player.isOnFloor() && player.velocity == Vector3{});
+    const Vector3 resting = player.position;
+    player.velocity = {0, -0.01, 0}; // gravity alone: stays put
+    player.moveAndSlide();
+    CHECK(player.isOnFloor() && near(player.position, resting, MM));
+
+    // Off the slope: with floorStopOnSlope off it slides down along the surface.
+    player.floorStopOnSlope = false;
+    player.velocity = {0, -0.5, 0};
+    player.moveAndSlide();
+    CHECK(player.position.y < resting.y && player.position.x != resting.x);
+
+    // Snap: a flat floor 0.05 below a character walking off it.
+    Node3D root2;
+    CharacterBody3D walker;
+    StaticBody3D top, low;
+    ball(walker, {0, 0.5, 0}, 0.5);
+    box(top, {-2, -1, 0}, {2, 1, 2});    // top at y = 0, ends at x = 0
+    box(low, {2.5, -1.05, 0}, {2, 1, 2}); // top at y = -0.05
+    root2.addChild(walker);
+    root2.addChild(top);
+    root2.addChild(low);
+    SceneTree tree2;
+    tree2.setRoot(root2);
+    walker.velocity = {0, -0.01, 0};
+    walker.moveAndSlide();
+    CHECK(walker.isOnFloor());
+    walker.velocity = {1, 0, 0}; // off the edge, horizontally
+    walker.moveAndSlide();
+    CHECK(walker.isOnFloor() && near(walker.position, {1, 0.45, 0}, MM));
 }
 
 TEST(raycast_3d_and_ray_cast_node)

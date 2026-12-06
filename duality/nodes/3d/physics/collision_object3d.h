@@ -7,7 +7,8 @@
 //    '- CollisionObject3D   shape, layer, mask; registered with the server
 //        |- Area3D          detects: areaEntered / areaExited, bodyEntered / bodyExited
 //        '- PhysicsBody3D   blocks and is blocked: moveAndCollide
-//            '- StaticBody3D       floors, walls, crates
+//            |- StaticBody3D       floors, walls, crates
+//            '- CharacterBody3D    moveAndSlide: players, enemies
 //
 // Shapes, centred on the node (its global transform applies), each a convex core grown by a radius
 // (core/math/geometry/rounded_core.h):

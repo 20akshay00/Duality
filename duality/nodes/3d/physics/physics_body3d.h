@@ -2,7 +2,8 @@
 // bounce or push by themselves; a body blocks others and is blocked, and code moves it.
 //
 //   PhysicsBody3D      moveAndCollide(motion): move until touching a body, report it
-//    '- StaticBody3D       floors, walls: never moves by itself (static_body3d.h)
+//    |- StaticBody3D       floors, walls: never moves by itself (static_body3d.h)
+//    '- CharacterBody3D    moveAndSlide: slides along what it touches (character_body3d.h)
 //
 // Units: metres per call (the engine steps once per frame). Only spheres and capsules move.
 // moveAndCollide moves the node at once (position changes, and the server sees it there), but
