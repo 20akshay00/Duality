@@ -672,7 +672,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       `debug::setLineSink`; Watch streams Log/Panic/Frames to `remote_run/dsi_watcher` (dlsend
       `--watch`, the editor's Project > Watch the DSi into Output and Problems); quitting a debug
       build returns to dlrun (`--return-to=` argument; L+R+START+SELECT, which the stock ARM7
-      program watches; `exit` from inside an interrupt is wrapped, `exit_in_interrupt.cpp`; the
+      program watches; libnds 2.0 answers the ARM7's reset request on its FIFO thread; the
       power button doesn't reach a debug build yet, docs/learning/remote-run.html "Known limitations");
       R3b works on the DSi (2026-12-05): dlrun is a duality project (`remote_run/receiver`,
       a scene and a script, art from `make_art.py`); its project.json's `"link": "receiver"` gives

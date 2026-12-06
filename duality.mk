@@ -294,9 +294,7 @@ OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUN
         $(MATERIALS_OBJ) $(MODELS_OBJ) $(NAME_OBJ)
 DEPS := $(OBJS:.o=.d) $(HOST_OBJS:.o=.d)
 
-# --wrap=exit: exit() from inside an interrupt skips the C library's clean-up
-# (duality/platform/nds/exit_in_interrupt.cpp).
-LDFLAGS := $(ARCH) $(foreach path,$(LIBDIRS),-L$(path)/lib) -Wl,-Map,$(MAP) $(DEFINES) -Wl,--wrap=exit \
+LDFLAGS := $(ARCH) $(foreach path,$(LIBDIRS),-L$(path)/lib) -Wl,-Map,$(MAP) $(DEFINES) \
            -Wl,--start-group $(LIBS) -Wl,--end-group -specs=$(SPECS)
 
 ifeq ($(VERBOSE),1)
