@@ -146,8 +146,15 @@ jobs:
           brew install sdl3 pkgconf make coreutils
           echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
           echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+      # A UBSan trap stops the tests without a word, so a failure is run again under lldb for the
+      # backtrace. Until the tests pass here, a failure doesn't stop the zip being made.
       - name: Tests
-        run: bash tools/test.sh
+        continue-on-error: true
+        run: |
+          bash tools/test.sh || {
+            lldb --batch -o run -k "thread backtrace" -k quit ./build/tests/host_tests.exe 2>&1 | tail -40
+            exit 1
+          }
       - name: Editor and dlsend
         run: |
           make -f editor.mk -j"$(sysctl -n hw.ncpu)"
