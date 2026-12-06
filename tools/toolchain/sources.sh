@@ -100,11 +100,8 @@ fetch() {
         [ $list = yes ] && { echo "  git $url at $at"; return; }
         file="$work/wonderful/upstream/$name-$at.tar.xz"
         [ -e "$file" ] && return
-        case "$ref" in
-            tag=*) want=refs/tags/${ref#tag=} ;;
-            branch=*) want=refs/heads/${ref#branch=} ;;
-            *) want=$at ;;
-        esac
+        # A bare name, as makepkg uses it: wf-pacman's recipe asks for the tag "wonderful", which is a branch.
+        want=$at
         if [ -n "$commit" ]; then
             # Servers fetch a commit by its full hash only; a clone of the commits alone (no files,
             # 94 MB and two minutes for GCC) expands the short one.
