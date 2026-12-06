@@ -42,12 +42,13 @@ docs/learning/3d.html.
 Known issues, to fix before the release:
 - **examples/cube "walk" slows down and freezes on the DSi (found 2026-12-06, in 3D-17's check).** The picture
   freezes, with no panic, after a minute or less of turning and walking; the Wi-Fi log stops with it. Likely not
-  3D-17: with the geometry tests switched off (its log: 0 test runs) the log stopped and the link was lost the
-  same way after about 20 s (the screen not confirmed). The log
+  3D-17: with the geometry tests switched off (its log: 0 test runs) it froze the same way (owner: frozen when
+  the player reached the incline; the log stopped after about 20 s). The log
   (`build DEBUG=1 START_SCENE=walk`, `tools\dlsend build\ds-debug\cube.nds --watch`): `process` takes 13-15 ms
   standing still and 21-40 ms while moving (30 frames dropped a second), `render` 2.2 ms, about 200-230
   polygons, no 3D overflow, 46 lines ahead. Suspect (not measured inside): 3D-19's moveAndSlide against the
-  level's mesh. Next: log what process() does just before the freeze (the phase of moveAndSlide, triangles
+  level's mesh, on the slope (walking onto the incline froze it). Next: a PC test walking a capsule up that
+  slope (moveAndSlide's loop ending, fixed-point steps that never shrink); log what process() does just before the freeze (the phase of moveAndSlide, triangles
   tested), melonDS first.
 - **Multipass seam line (3D-16 part 2).** In examples/multipass3d, melonDS, the PC and the DSi show a dark line at x = 128
   for a moment as the spheres turn edge-on. PC captures (2026-12-06): column 128 darker than both neighbours on
