@@ -9,6 +9,7 @@
 #include "duality/nodes/3d/sub_viewport.h"
 #include "duality/platform/display_state.h"
 #include "duality/platform/geometry_list.h"
+#include "duality/platform/platform.h"
 #include "duality/platform/texel_format.h"
 #include "duality/render/3d/fog_table.h"
 #include "duality/render/textures/texture.h"
@@ -102,6 +103,24 @@ struct Walk
     GeometryList &list;
     CallOwners owners;
     const ViewportTextures *viewports;
+    bool culling;     // prepareCulling worked: box-test each mesh
+    fx12 viewDepth;   // meshInView's point
+    struct Later *later; // translucent meshes, drawn after the walk
+};
+
+// A translucent mesh kept for the end of the frame. Its matrix is worked out again then (few bytes on the
+// stack, which is in the DS's small DTCM).
+struct DeferredMesh
+{
+    const MeshInstance3D *instance;
+    const Skeleton3D *skeleton;
+    fx12 depth; // its origin's z in the camera's view (more negative: farther)
+};
+struct Later
+{
+    DeferredMesh meshes[MAX_SORTED_TRANSLUCENT];
+    int count = 0;
+    int culled = 0;
 };
 
 // The picture of the SubViewport a material names; not ready without one of that name.
@@ -191,6 +210,37 @@ void addBoneMatrices(const Skeleton3D &skeleton, const MeshMatrix &matrix, Geome
     }
 }
 
+// Whether a material shows the scene behind it: alpha 1..30 on the DS, or a texture with per-texel alpha.
+bool translucentMaterial(const StandardMaterial3D &m)
+{
+    const int alpha = alpha5(m.albedoColor);
+    if (alpha > 0 && alpha < 31)
+        return true;
+    if (!m.albedoTexture)
+        return false;
+    const AlbedoTexture a = albedoOf(m.albedoTexture);
+    const uint32_t format = a.imageParameter >> 26 & 7;
+    return a.ready && (format == uint32_t(TexelFormat::A3I5) || format == uint32_t(TexelFormat::A5I3));
+}
+
+void drawInstance(const MeshInstance3D &instance, const Skeleton3D *skeleton, const MeshMatrix &matrix,
+                  const Walk &walk)
+{
+    const Mesh &mesh = *instance.mesh;
+    uint8_t lights = 0;
+    for (int i = 0; i < walk.scene.lightCount; i++)
+        if (walk.scene.lights[i]->lightCullMask & instance.layers)
+            lights = uint8_t(lights | 1u << i);
+    bool matrixSent = false;
+    if (skeleton)
+    {
+        addBoneMatrices(*skeleton, matrix, walk.list);
+        matrixSent = true; // the surfaces restore their bones' slots
+    }
+    for (int s = 0; s < mesh.surfaceCount; s++)
+        addSurface(instance, mesh.surfaces[s], instance.material(s), lights, matrix, matrixSent, walk);
+}
+
 void addMeshes(const Node &node, const Walk &walk)
 {
     if (const Node3D *n3 = node.as<Node3D>(); n3 && !n3->isVisibleInTree())
@@ -203,22 +253,41 @@ void addMeshes(const Node &node, const Walk &walk)
             mesh && (mesh->boneCount == 0 || (skeleton = skeletonFor(*instance, *mesh))) &&
             meshMatrix(walk.view, instance->globalTransform(), mesh->scaleShift, matrix))
         {
-            uint8_t lights = 0;
-            for (int i = 0; i < walk.scene.lightCount; i++)
-                if (walk.scene.lights[i]->lightCullMask & instance->layers)
-                    lights = uint8_t(lights | 1u << i);
-            bool matrixSent = false;
-            if (skeleton)
-            {
-                addBoneMatrices(*skeleton, matrix, walk.list);
-                matrixSent = true; // the surfaces restore their bones' slots
-            }
-            for (int s = 0; s < mesh->surfaceCount; s++)
-                addSurface(*instance, mesh->surfaces[s], instance->material(s), lights, matrix, matrixSent, walk);
+            bool translucent = false;
+            for (int s = 0; s < mesh->surfaceCount && !translucent; s++)
+                translucent = translucentMaterial(instance->material(s));
+            Later &later = *walk.later;
+            if (walk.culling && !skeleton && !meshInView(mesh->bounds, mesh->scaleShift, matrix, walk.viewDepth))
+                later.culled++;
+            else if (translucent && later.count < MAX_SORTED_TRANSLUCENT)
+                later.meshes[later.count++] = DeferredMesh{instance, skeleton, matrix.loaded.origin.z};
+            else
+                drawInstance(*instance, skeleton, matrix, walk);
         }
     }
     for (const Node &child : node.children())
         addMeshes(child, walk);
+}
+
+// The translucent meshes, farthest first (an insertion sort: stable, and few of them).
+void addTranslucent(const Walk &walk)
+{
+    Later &later = *walk.later;
+    for (int i = 1; i < later.count; i++)
+    {
+        const DeferredMesh m = later.meshes[i];
+        int j = i;
+        for (; j > 0 && later.meshes[j - 1].depth > m.depth; j--)
+            later.meshes[j] = later.meshes[j - 1];
+        later.meshes[j] = m;
+    }
+    for (int i = 0; i < later.count; i++)
+    {
+        const DeferredMesh &m = later.meshes[i];
+        MeshMatrix matrix;
+        if (meshMatrix(walk.view, m.instance->globalTransform(), m.instance->mesh->scaleShift, matrix))
+            drawInstance(*m.instance, m.skeleton, matrix, walk);
+    }
 }
 
 // The screen's registers from its environment (or the defaults).
@@ -293,6 +362,46 @@ bool meshMatrix(const CameraView &view, const Transform3D &mesh, int scaleShift,
     out.loaded = {view.inverseRotation * rotation, view.inverseRotation * (mesh.origin - view.origin)};
     out.scale *= 1 << scaleShift;
     return true;
+}
+
+bool prepareCulling(const Projection &projection)
+{
+    uint32_t words[48];
+    GeometryList tests(words, 48);
+    tests.prepareBoxTests();
+    tests.matrixMode(GxMatrixMode::Projection);
+    tests.matrixLoad(projection.toGx());
+    tests.matrixMode(GxMatrixMode::Position); // meshInView loads only the position matrix
+    return platform::runGeometryTests(tests.words(), tests.wordCount()).ran;
+}
+
+bool meshInView(const AABB &bounds, int scaleShift, const MeshMatrix &matrix, fx12 viewDepth)
+{
+    // The box in the stored vertices' units (the model's >> scaleShift), then a quarter of that with the
+    // scale four times larger: a mesh may fill -8 .. 8, and corner + size must stay within 16 bits.
+    // Rounded outward, so the box never shrinks.
+    const int shift = scaleShift + 2;
+    const auto low = [shift](fx12 v) { return v.raw() >> shift; };
+    const auto high = [shift](fx12 v) { return -(-v.raw() >> shift); };
+    const Vector3 e = bounds.end();
+    const int32_t x = low(bounds.position.x), y = low(bounds.position.y), z = low(bounds.position.z);
+    uint32_t words[48];
+    GeometryList tests(words, 48);
+    tests.matrixLoad(matrix.loaded.toGx());
+    tests.matrixScale(matrix.scale * 4);
+    tests.boxTest(x, y, z, high(e.x) - x, high(e.y) - y, high(e.z) - z);
+    const GxTestResults r = platform::runGeometryTests(tests.words(), tests.wordCount());
+    return !r.ran || r.boxInside || viewPointInBox(bounds, scaleShift, matrix, viewDepth);
+}
+
+bool viewPointInBox(const AABB &bounds, int scaleShift, const MeshMatrix &matrix, fx12 viewDepth)
+{
+    // The point (0, 0, -viewDepth) in the camera's view, taken back through the mesh's matrix: R^-1
+    // (q - t), divided by the node's own scale (matrix.scale is it times 2^scaleShift).
+    const Vector3 d = matrix.loaded.basis.transposed() * (Vector3{0, 0, -viewDepth} - matrix.loaded.origin);
+    const Vector3 model{d.x * (1 << scaleShift) / matrix.scale.x, d.y * (1 << scaleShift) / matrix.scale.y,
+                        d.z * (1 << scaleShift) / matrix.scale.z};
+    return bounds.hasPoint(model);
 }
 
 GxMatrix4x4 textureMatrix(int width, int height, Vector2 scale, Vector2 offset)
@@ -485,7 +594,14 @@ Frame3D build(const Node &root, GeometryList &list, ThreeDState &out, const View
         list.lightVector(i, cv.inverseRotation * scene.lights[i]->direction());
         list.lightColor(i, scene.lights[i]->hardwareColor());
     }
-    addMeshes(root, Walk{cv, scene, frame.table, uint16_t(env.ambientLightColor.value & 0x7FFF), list, owners, viewports});
+    Later later;
+    const Walk walk{cv,       scene,     frame.table, uint16_t(env.ambientLightColor.value & 0x7FFF),
+                    list,     owners,    viewports,   prepareCulling(view->projection),
+                    (view->zNear + view->zFar) / 2, &later};
+    addMeshes(root, walk);
+    addTranslucent(walk);
+    frame.translucent = later.count > 0;
+    frame.culled = later.culled;
     return frame;
 }
 

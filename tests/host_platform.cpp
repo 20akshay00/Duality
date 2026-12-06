@@ -8,6 +8,7 @@
 #include "tests/host_platform.h"
 
 #include "duality/core/assert.h"
+#include "duality/platform/pc/ds_display/geometry_engine.h"
 #include "duality/platform/platform.h"
 #include "tests/check.h"
 
@@ -303,6 +304,14 @@ uint32_t ticksToMicros(uint32_t t) { return t; }
 uint32_t geometrySendTicks() { return 0; }
 void reportFrameSecond(int, int, uint32_t, uint32_t) {}
 ThreeDLoad threeDLoad() { return {}; }
+
+// Tests on a geometry engine of their own: the display's runs the frame's list at present, and the tests
+// load the matrices they need (platform.h).
+GxTestResults runGeometryTests(const uint32_t *words, int count)
+{
+    static GeometryEngine tester;
+    return tester.runTests(words, count);
+}
 void present(const DisplayState &) {}
 
 void readSettings(os::Settings &out) { out = host_platform::console().settings; }

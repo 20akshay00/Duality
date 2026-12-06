@@ -260,6 +260,9 @@ volatile int nextSegment = 0;
 volatile bool geometrySending = false;
 volatile uint32_t sendStart = 0;        // cpuGetTiming() at the first segment
 volatile uint32_t lastSendTicks = 0;    // the last finished send (platform::geometrySendTicks)
+// A sent list's SWAP_BUFFERS holds the geometry engine until the next VBlank: tests sent meanwhile would
+// wait behind it (runGeometryTests). Set when a send ends, cleared by VBlank.
+volatile bool swapWaiting = false;
 // platform::threeDLoad's readings: RAM_COUNT when a send ends (the counters reset just after the
 // next VBlank, too soon to read there), RDLINES_COUNT and DISP3DCNT's flags in VBlank.
 volatile uint16_t keptPolygons = 0, keptVertices = 0;
@@ -301,6 +304,7 @@ void geometrySegmentSent()
     lastSendTicks = cpuGetTiming() - sendStart;
     keptPolygons = GFX_POLYGON_RAM_USAGE;
     keptVertices = GFX_VERTEX_RAM_USAGE;
+    swapWaiting = true;
     geometrySending = false;
 }
 
@@ -574,6 +578,7 @@ void writeLine0(Engine screen, const StagedLines &st)
 void vblankLines()
 {
     vblanks = vblanks + 1; // (one writer: no read-modify-write on volatile, deprecated in C++20)
+    swapWaiting = false;   // the swap happens now
     const int set = publishedSet;
     armedSet = set;
     dmaStopSafe(BACKDROP_DMA);
@@ -1072,6 +1077,26 @@ ThreeDLoad threeDLoad()
 }
 
 uint32_t vblankCount() { return vblanks; }
+
+// The CPU writes the packed words to the FIFO itself (the list's DMA is done: geometrySending is false),
+// waits until every command has run (bit 27) and the tests are done (bit 0), and reads the results.
+GxTestResults runGeometryTests(const uint32_t *words, int count)
+{
+    GxTestResults r;
+    if (!threeDOn || geometrySending || swapWaiting)
+        return r;
+    for (int i = 0; i < count; i++)
+        GFX_FIFO = words[i];
+    while (GFX_STATUS & (GFX_STATUS_BUSY | GFX_STATUS_TEST_BUSY))
+        ;
+    r.ran = true;
+    r.boxInside = GFX_STATUS & GFX_STATUS_TEST_INSIDE;
+    for (int i = 0; i < 4; i++)
+        r.position[i] = GFX_POS_RESULT[i];
+    for (int i = 0; i < 3; i++)
+        r.vector[i] = GFX_VEC_RESULT[i];
+    return r;
+}
 
 int frameTimePercent()
 {

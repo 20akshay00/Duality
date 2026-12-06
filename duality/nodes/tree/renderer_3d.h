@@ -7,7 +7,8 @@
 //   VIEWPORT (the whole screen), the camera's projection (MTX_MODE 0, MTX_LOAD_4x4);
 //   the lights: the first four visible DirectionalLight3Ds, their directions turned into the
 //     camera's view on the CPU and sent with the identity matrix (so they stay fixed in the world);
-//   then per visible MeshInstance3D with a mesh, its material (meshLook below):
+//   then per visible MeshInstance3D with a mesh in view (culling below; translucent ones last, farthest
+//   first), its material (meshLook below):
 //     POLYGON_ATTR, DIF_AMB / SPE_EMI, TEXIMAGE_PARAM / PLTT_BASE and the texture matrix,
 //     MTX_LOAD_4x3 [rotation | translation] relative to the camera (position and vector matrices),
 //     MTX_SCALE    its scale times 2^scaleShift (the position matrix alone: normals keep length 1),
@@ -37,6 +38,7 @@
 
 #pragma once
 
+#include "duality/core/math/geometry/aabb.h"
 #include "duality/core/math/linalg/gx_matrix.h"
 #include "duality/core/math/linalg/projection.h"
 #include "duality/core/math/linalg/transform3d.h"
@@ -74,6 +76,26 @@ struct MeshMatrix
     Vector3 scale;
 };
 bool meshMatrix(const CameraView &view, const Transform3D &mesh, int scaleShift, MeshMatrix &out);
+
+// Culling (3D-17, architecture.md "3D-17"): each mesh's box goes through the geometry engine's
+// box test before its commands are added; a mesh wholly outside the view isn't sent. The test sees only
+// the box's faces, so a box enclosing the whole view volume (the camera inside a room) tests outside:
+// then one point of the view volume, on the camera's axis halfway between near and far, decides (inside
+// the box: drawn). Skinned meshes aren't tested (their pose may leave the box). Without a free engine
+// (platform::runGeometryTests ran false) everything is drawn.
+//
+// Loads the projection and GBATEK's box test setup; false: no tests this frame.
+bool prepareCulling(const Projection &projection);
+// After prepareCulling: whether a mesh's box (`bounds`, in the model's units) is in view. `viewDepth`:
+// the distance along the camera's axis to the point above, (zNear + zFar) / 2.
+bool meshInView(const AABB &bounds, int scaleShift, const MeshMatrix &matrix, fx12 viewDepth);
+// The point test alone: whether the camera-axis point at `viewDepth` lies in the box.
+bool viewPointInBox(const AABB &bounds, int scaleShift, const MeshMatrix &matrix, fx12 viewDepth);
+
+// Translucent meshes (a material's alpha below 255, or an A3I5 / A5I3 texture) are added after the
+// opaque ones, farthest first (by their origin's depth from the camera), and the frame swaps with manual
+// sorting so the hardware keeps that order. Past this many in a frame, the rest are added unsorted.
+constexpr int MAX_SORTED_TRANSLUCENT = 64;
 
 // Who has the screen's toon table this frame.
 enum class ShadeTable : uint8_t
@@ -123,6 +145,8 @@ struct Frame3D
     bool hasCamera = false;
     ShadeTable table = ShadeTable::None;
     bool wBuffer = false; // SWAP_BUFFERS' depth mode
+    bool translucent = false; // translucent meshes were added: swap with manual sorting
+    int culled = 0;           // meshes left out by the box test
 };
 
 // Tooling (the editor's 3D view, 3D-12): a point of view instead of the tree's camera.

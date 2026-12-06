@@ -728,6 +728,19 @@ GxScreenVertex GeometryEngine::toScreen(const GxClipVertex &v) const
     return s;
 }
 
+GxTestResults GeometryEngine::runTests(const uint32_t *words, int count)
+{
+    run(words, count);
+    GxTestResults r;
+    r.ran = true;
+    r.boxInside = boxResult_;
+    for (int i = 0; i < 4; i++)
+        r.position[i] = positionResult_[i];
+    for (int i = 0; i < 3; i++)
+        r.vector[i] = vectorResult_[i];
+    return r;
+}
+
 void GeometryEngine::boxTest(const uint32_t *p)
 {
     const int32_t x = int16_t(p[0] & 0xFFFF), y = int16_t(p[0] >> 16), z = int16_t(p[1] & 0xFFFF);

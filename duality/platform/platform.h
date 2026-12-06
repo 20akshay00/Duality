@@ -9,6 +9,7 @@
 
 #include "duality/core/input/input.h"
 #include "duality/platform/display_state.h"
+#include "duality/platform/gx_command.h"
 #include "duality/platform/os.h"
 #include "duality/platform/screen_plan.h"
 
@@ -206,6 +207,14 @@ struct ThreeDLoad
 };
 // Reading clears the two flags.
 ThreeDLoad threeDLoad();
+
+// Box, position and vector tests (3D-17, architecture.md "3D-17"), for culling and picking: runs
+// `words` (packed like a GeometryList: matrix commands and tests, no vertices, no SWAP_BUFFERS) on the
+// geometry engine at once and returns the last tests' results. The DS runs them on the real engine while
+// it is idle, between VBlank and the frame's send; the engine keeps its matrices between calls, and the
+// frame's list loads its own. ran false: the engine wasn't free (no 3D, or the last list's swap still
+// waiting for VBlank): treat everything as visible. The PC hosts run a geometry engine model of their own.
+GxTestResults runGeometryTests(const uint32_t *words, int count);
 
 // The game's name (the Makefile's NAME), from a file the build generates for each
 // game (build/game_name.cpp): engine objects are shared between games, so it can't

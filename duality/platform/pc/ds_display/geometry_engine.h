@@ -89,6 +89,9 @@ public:
     // further than this w (12.3) are hidden when their POLYGON_ATTR asks for it.
     void setOneDotDepth(uint16_t w) { oneDotDepth_ = w & 0x7FFF; }
 
+    // platform::runGeometryTests on a PC: runs a test list (no vertices, no swap) and reads the results.
+    GxTestResults runTests(const uint32_t *words, int count);
+
     // --- What the CPU can read back (GXSTAT, *_RESULT registers) ---
     bool boxTestResult() const { return boxResult_; }                // GXSTAT bit 1
     const int32_t *positionTestResult() const { return positionResult_; } // POS_RESULT x y z w (20.12)

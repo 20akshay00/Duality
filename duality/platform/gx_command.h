@@ -291,6 +291,26 @@ struct GxSwap
 };
 constexpr uint32_t gxSwap(const GxSwap &s) { return uint32_t(s.manualSort) | uint32_t(s.wBuffer) << 1; }
 
+// --- Tests (3D-17, architecture.md "3D-17") --------------------------------------------------
+// BOX_TEST: a box from corner (x, y, z) with sizes (w, h, d), raw 1.3.12 through the current clip matrix;
+// each corner plus size must stay within 16 bits (GBATEK). The result says whether any of the box's six
+// faces is in the view volume, so a box enclosing the whole view volume tests outside.
+// GBATEK: polygons crossing the far plane and 1-dot polygons must be enabled first (POLYGON_ATTR bits 12
+// and 13, applied by an empty BEGIN / END), and no test inside a BEGIN / END.
+constexpr uint32_t gxBoxTestXY(int32_t x, int32_t y) { return gxVertex16XY(x, y); }
+constexpr uint32_t gxBoxTestZW(int32_t z, int32_t w) { return gxVertex16XY(z, w); }
+constexpr uint32_t gxBoxTestHD(int32_t h, int32_t d) { return gxVertex16XY(h, d); }
+// POS_TEST takes a VTX_16's two words (and overwrites the last vertex, as VTX_16 would).
+
+// What the CPU reads back after tests (GXSTAT bit 1, POS_RESULT, VEC_RESULT).
+struct GxTestResults
+{
+    bool ran = false;           // false: the geometry engine wasn't free, nothing ran (results unknown)
+    bool boxInside = false;     // the last BOX_TEST: a face of the box is in the view volume
+    int32_t position[4] = {};   // the last POS_TEST: clip x, y, z, w (20.12)
+    int16_t vector[3] = {};     // the last VEC_TEST: x, y, z (4.12)
+};
+
 // --- Registers outside the command list (written in VBlank) --------------------------------
 
 // DISP3DCNT: what the rendering engine does with the whole picture.

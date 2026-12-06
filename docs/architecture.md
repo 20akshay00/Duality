@@ -2828,6 +2828,18 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   (it read only the JSON, so a scene naming "level/Ground" failed). examples/cube's "walk" scene: a
   CharacterBody3D (`WalkingPlayer`) with the walker model and a following camera, on `models/level.glb`
   (made by `models/level_blender.py`: ramp, platform, a too-steep slope, walls, pillars).
+- **Built (3D-17 part 1, 2026-12-06): culling and translucent order.** `platform::runGeometryTests` runs a short
+  packed list of matrix commands and BOX_TEST / POS_TEST / VEC_TEST on the geometry engine and returns the
+  results (`GxTestResults`). The DS writes the words to the FIFO itself between VBlank and the frame's send (the
+  engine is idle then); while a sent list's SWAP_BUFFERS still waits for VBlank (`swapWaiting`) or 3D is off it
+  runs nothing and says so, and the renderer draws everything. The PC hosts run a `GeometryEngine` of their own;
+  dlscene runs nothing. The renderer (`renderer_3d`) loads the projection and GBATEK's setup once per frame
+  (`prepareCulling`), then box-tests each MeshInstance3D's bounds (scaled to a quarter so corner + size fits 16
+  bits) before adding it. GBATEK: the test sees only the box's faces, so a box around the whole view volume
+  tests outside; then the point on the camera's axis halfway between near and far decides (`viewPointInBox`),
+  which is exact. Skinned meshes aren't tested. Translucent meshes (alpha 1..30, or an A3I5 / A5I3 texture) are
+  added after the walk, farthest first by their origin's view depth (up to 64; past that in tree order), and the
+  frame swaps with manual sorting. Tests: tests/nodes/3d/test_culling_3d.cpp.
 
 ## Rules that keep a 3DS port possible
 

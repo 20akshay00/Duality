@@ -36,6 +36,7 @@ docs/learning/3d.html.
 | 3D-15 dual-screen 3D | done 2026-12-05; melonDS, PC and DSi checked; 3d.html 6 |
 | 3D-16 capture tricks | done 2026-12-06: part 1 (render-to-texture, echo with 3D) PC and DS checked; part 2 (multipass) 686d198, examples/multipass3d checked in melonDS, PC and DSi; 3d.html 6b; known issue below |
 | 3D-19 3D collision and bodies | part 1 (casts, shapes, Area3D, StaticBody3D, RayCast3D, PhysicsServer3D) 2026-12-06, 8a212b9, PC tests only; part 2: CharacterBody3D and mesh shapes (converter, grid) done (PC tests, DS builds); editor drawing of shapes and the walking demo (examples/cube "walk") done 2026-12-06, owner checked; decisions in 3d-decisions-done.md |
+| 3D-17 tests, culling, picking | part 1 (box-test culling, translucent order) 2026-12-06, PC tests; DS and picture checks pending; part 2 (rays, picking, warnings, demo) not started |
 | (all others) | not started |
 
 Known issues, to fix before the release:
@@ -338,6 +339,13 @@ Made in 3D-16 part 2 (2026-12-06, owner; probe `hardware_probes/multipass/`, DSi
   translucent models; budget warnings (polygons, vertices, per-line limit) in the monitor and the
   configuration warnings.
 - Done when: tests (PC side) and a picking demo.
+- Agreed 2026-12-06: the CPU sends box and position tests straight to the geometry engine during the
+  frame (it is idle between VBlank and the list's send); one platform call runs a short test list, the PC
+  host through its geometry engine model. Picking: `projectRayOrigin/Normal` + a pick call that box-tests
+  meshes' bounds with a pick matrix and orders hits by a position test; precise picking is a 3D-19
+  raycast. Not the counters method (it needs the CPU feeding the FIFO in step, and costs a frame).
+  Translucent meshes after opaque ones, back to front, manual sorting on while any are drawn.
+  Part 1: the test call, culling, translucent sort, tests. Part 2: rays, picking, budget warnings, demo.
 
 ### 3D-18 Shadow volumes and special effects nodes
 - Depends: 3D-10. Build: shadow volume support (a node or a material flag + polygon ID rules), edge

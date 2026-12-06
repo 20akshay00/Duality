@@ -334,7 +334,7 @@ void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplaySta
     {
         renderer.emitQuads(geometry_); // in front of every mesh; translucent ones blended in 2D order
         GxSwap swap;
-        swap.manualSort = renderer.quads().count() > 0;
+        swap.manualSort = renderer.quads().count() > 0 || frame3D_.translucent; // keep the order given
         swap.wBuffer = frame3D_.wBuffer;
         if (rawThreeDUsed_)
         {

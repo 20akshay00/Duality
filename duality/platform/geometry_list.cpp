@@ -126,6 +126,34 @@ void GeometryList::vertex(const Vector3 &v)
     add(GxCommand::Vertex16, p);
 }
 
+void GeometryList::prepareBoxTests()
+{
+    GxPolygonAttributes a;
+    a.farPlaneClipped = true;
+    a.oneDotShown = true;
+    polygonAttributes(a);
+    begin(GxPrimitive::Triangles);
+    end();
+}
+
+void GeometryList::boxTest(int32_t x, int32_t y, int32_t z, int32_t width, int32_t height, int32_t depth)
+{
+    DL_ASSERT(gxVertex16Fits(x) && gxVertex16Fits(y) && gxVertex16Fits(z) && gxVertex16Fits(x + width) &&
+                  gxVertex16Fits(y + height) && gxVertex16Fits(z + depth),
+              "3D box test from (%d, %d, %d) by (%d, %d, %d) /4096 leaves -8 .. 8", int(x), int(y), int(z), int(width),
+              int(height), int(depth));
+    const uint32_t p[3] = {gxBoxTestXY(x, y), gxBoxTestZW(z, width), gxBoxTestHD(height, depth)};
+    add(GxCommand::BoxTest, p);
+}
+
+void GeometryList::positionTest(const Vector3 &v)
+{
+    DL_ASSERT(gxVertex16Fits(v.x.raw()) && gxVertex16Fits(v.y.raw()) && gxVertex16Fits(v.z.raw()),
+              "3D position test at (%d, %d, %d)/4096 outside -8 .. 8", int(v.x.raw()), int(v.y.raw()), int(v.z.raw()));
+    const uint32_t p[2] = {gxVertex16XY(v.x.raw(), v.y.raw()), gxVertex16Z(v.z.raw())};
+    add(GxCommand::PositionTest, p);
+}
+
 void GeometryList::closeGroupForBlock()
 {
     DL_ASSERT(!finished_, "3D command list: a mesh after finish() (SWAP_BUFFERS ends the frame's list)");

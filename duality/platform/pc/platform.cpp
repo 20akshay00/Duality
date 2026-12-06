@@ -347,6 +347,14 @@ ThreeDLoad threeDLoad()
     return load;
 }
 
+// Tests on a geometry engine of their own: the display's runs the frame's list at present, and the tests
+// load the matrices they need (platform.h).
+GxTestResults runGeometryTests(const uint32_t *words, int count)
+{
+    static GeometryEngine tester;
+    return tester.runTests(words, count);
+}
+
 int frameTimePercent()
 {
     // PC time, not DS time: says nothing about performance on the DS.

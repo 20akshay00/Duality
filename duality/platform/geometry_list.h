@@ -121,6 +121,15 @@ public:
     // A list without a screenView (raw commands only) is left as it is.
     void drawHalf(ScreenHalf half);
 
+    // --- Tests (platform::runGeometryTests) ---
+    // What GBATEK asks before box tests: polygons crossing the far plane and 1-dot polygons enabled,
+    // applied by an empty BEGIN / END.
+    void prepareBoxTests();
+    // BOX_TEST, raw 1.3.12 (corner + size within 16 bits; panics outside).
+    void boxTest(int32_t x, int32_t y, int32_t z, int32_t width, int32_t height, int32_t depth);
+    // POS_TEST: a point within -8 .. 8 (panics outside).
+    void positionTest(const Vector3 &p);
+
     // --- Lights and materials (gx_command.h's encodings) ---
     void lightVector(int light, const Vector3 &d) { add1(GxCommand::LightVector, gxLightVector(light, d.x.raw(), d.y.raw(), d.z.raw())); }
     void lightColor(int light, uint16_t rgb) { add1(GxCommand::LightColor, gxLightColor(light, rgb)); }
