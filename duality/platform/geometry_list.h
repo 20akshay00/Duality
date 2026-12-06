@@ -111,6 +111,15 @@ public:
     void textureImage(uint32_t encoded) { add1(GxCommand::TextureImage, encoded); } // gxTextureImage()
     void paletteBase(uint32_t encoded) { add1(GxCommand::PaletteBase, encoded); }   // gxPaletteBase()
     void viewport(int x1, int y1, int x2, int y2) { add1(GxCommand::Viewport, gxViewport(x1, y1, x2, y2)); }
+    // The whole screen's view: VIEWPORT 0..255 x 0..191, then `projection` loaded (the matrix mode left
+    // at Projection). Remembered, so drawHalf can rewrite both words in place; once per list.
+    void screenView(const GxMatrix4x4 &projection);
+    // Multipass (3D-16): the list, finished or not, now draws `half` of what screenView set up: the
+    // viewport x 0..127 or 128..255, and the projection's clip x made 2x + w (left) or 2x - w (right),
+    // which stretches that half of the view over the half viewport. Doubling and adding w are exact, so
+    // the halves keep the whole projection's rounding and meet without a step. Whole: as it was.
+    // A list without a screenView (raw commands only) is left as it is.
+    void drawHalf(ScreenHalf half);
 
     // --- Lights and materials (gx_command.h's encodings) ---
     void lightVector(int light, const Vector3 &d) { add1(GxCommand::LightVector, gxLightVector(light, d.x.raw(), d.y.raw(), d.z.raw())); }
@@ -173,6 +182,9 @@ private:
     bool lastHasParameters_ = true;
     bool finished_ = false;
     bool inPrimitive_ = false;
+    int viewportWord_ = -1;      // screenView's VIEWPORT parameter, or -1
+    int projectionWord_ = -1;    // its matrix's first word
+    GxMatrix4x4 projection_;     // the whole screen's, as given
     GxPrimitive primitive_ = GxPrimitive::Triangles;
     int primitiveVertices_ = 0;
     int polygons_ = 0, vertices_ = 0, commands_ = 0;

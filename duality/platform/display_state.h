@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include "duality/platform/gx_command.h"
+
 #include <cstdint>
 
 // The DS's two 2D engines. Each has its own sprites (OAM), VRAM, palettes, background
@@ -508,6 +510,10 @@ struct ThreeDState
     // SubViewport's picture into the top left VIEWPORT_SIZE square, captured into its place in the
     // ViewportCapture bank and not shown (the main engine shows its last picture); -1: the scene's.
     int8_t viewport = -1;
+    // Multipass (vram_recipe.h, CaptureBanks::multipass): the half of the picture the list draws, Left on
+    // one frame and Right (the same list, GeometryList::drawHalf) on the next. The platform captures the
+    // left half, adds the right half to it, and shows the whole picture while the next one is drawn.
+    ScreenHalf half = ScreenHalf::Whole;
     uint16_t control = 0x0009;     // gx_control::DEFAULT: textures, alpha blending
     uint32_t clearColor = 0;       // black, transparent: the 2D layers behind show through
     uint16_t clearDepth = 0x7FFF;  // GX_CLEAR_DEPTH_FAR

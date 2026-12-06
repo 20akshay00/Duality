@@ -189,11 +189,18 @@ void SceneStage::updateGui(const ScreenLayout &base)
 
 void SceneStage::process()
 {
-    geometry_.clear(); // the 3D nodes and raw users add this frame's commands
-    rawThreeDUsed_ = false; // and ask for the raw registers again
+    // Multipass: a list draws the left half on one frame and, unchanged, the right half on the next (the
+    // platform joins them); the 3D nodes and raw users see only the first frame of a pair.
+    const CaptureBanks &capture = screen_plan::vram().capture;
+    half_ = !capture.multipass() ? ScreenHalf::Whole : half_ == ScreenHalf::Left ? ScreenHalf::Right : ScreenHalf::Left;
+    if (half_ != ScreenHalf::Right)
+    {
+        geometry_.clear(); // the 3D nodes and raw users add this frame's commands
+        rawThreeDUsed_ = false; // and ask for the raw registers again
+    }
     // Dual-screen 3D: the engines' trees take turns at the one 3D engine (the platform shows each
     // picture on its own screen: its own frame live or line by line, the other from the capture).
-    const bool dual = screen_plan::vram().capture.dualScreen();
+    const bool dual = capture.dualScreen();
     threeDEngine_ = !dual ? Engine::Main : threeDEngine_ == Engine::Main ? Engine::Sub : Engine::Main;
     withInputOf([](SceneTree &t) { t.process(); });
 }
@@ -336,6 +343,9 @@ void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplaySta
         }
         geometry_.finish(swap);
     }
+    if (half_ != ScreenHalf::Whole)
+        geometry_.drawHalf(half_);
+    display.threeD.half = half_;
     display.threeD.geometry = &geometry_; // drawn if the main engine's plan has a 3D layer
 }
 

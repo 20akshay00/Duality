@@ -45,8 +45,13 @@ enum class BankUse : uint8_t
     // bank, captured into on their frames (the CPU's then), a texture slot on the others (offset: which).
     // The main engine's picture goes into a MainCapture bank as with dual-screen 3D.
     ViewportCapture,
+    // Multipass (3D-16, docs/learning/3d.html section 6b): one picture drawn in two halves on two frames,
+    // captured into a bank while the other bank shows the last whole picture; the two banks swap at
+    // each new picture. The MainCapture bank is one, this the other: the CPU's at rest, and in the
+    // MainCapture bank's place in main background memory while it shows the picture.
+    MultipassCapture,
 };
-constexpr int BANK_USE_COUNT = 15;
+constexpr int BANK_USE_COUNT = 16;
 
 // One bank's setting: its use and the offset that says where in that use's memory it sits
 // (0-3; what it means depends on the bank: GBATEK's "OFS").
@@ -75,16 +80,18 @@ struct VramRecipe
                                        //      scene on their frames; dual3D's 2D memory
     static VramRecipe echo3D();        // R11: 3D (R1) with the echo: bank D is the echo's, the sub engine
                                        //      keeps 16 KB of sprites and no ext sprite palettes
+    static VramRecipe multipass3D();   // R8: one 3D picture in two halves (4096 polygons at 30 fps); C and
+                                       //      D take turns as main BG2; the sub engine has no sprites
 };
 
 // The built-in recipes by the names files use ("2D", "3D", "3DBigTextures", "3DAllVram", "3DDual",
-// "3DViewport", "3DEcho").
+// "3DViewport", "3DEcho", "3DMultipass").
 struct NamedRecipe
 {
     const char *name;
     VramRecipe recipe;
 };
-constexpr int BUILT_IN_RECIPE_COUNT = 7;
+constexpr int BUILT_IN_RECIPE_COUNT = 8;
 const NamedRecipe *builtInRecipes(); // BUILT_IN_RECIPE_COUNT of them
 const char *builtInRecipeName(const VramRecipe &recipe); // nullptr: not a built-in one
 
@@ -96,8 +103,9 @@ const char *bankUseName(BankUse use); // "MainSprites", ...
 // Checks: each bank's use and offset are ones that bank allows; no two banks overlap in the
 // same memory; texture banks come with a texture palette bank; background memory starts at
 // the start of its engine's address space (the layers count from there); a MainCapture bank
-// comes with one SubCapture (dual-screen 3D) or one ViewportCapture (render-to-texture), not
-// both, and lies clear of main BG memory; a ViewportCapture slot is clear of the texture banks.
+// comes with one SubCapture (dual-screen 3D), one ViewportCapture (render-to-texture) or one
+// MultipassCapture (multipass), no two of them, and lies clear of main BG memory; a ViewportCapture
+// slot is clear of the texture banks.
 bool recipeProblem(const VramRecipe &recipe, char *why, int whySize);
 
 // --- What a recipe gives (assignVram) ----------------------------------------------------------
@@ -123,11 +131,13 @@ struct CaptureBanks
     int8_t mainBank = -1;           // MainCapture
     int8_t subBank = -1;            // SubCapture
     int8_t viewportBank = -1;       // ViewportCapture
+    int8_t multipassBank = -1;      // MultipassCapture
     uint8_t mainBitmapBase = 0;     // where the MainCapture bank sits in main background memory,
                                     // in 16 KB units (BG2's bitmap base)
     uint8_t viewportSlot = 0;       // the texture slot the ViewportCapture bank is on the scene's frames
     bool dualScreen() const { return mainBank >= 0 && subBank >= 0; }
     bool viewports() const { return mainBank >= 0 && viewportBank >= 0; }
+    bool multipass() const { return mainBank >= 0 && multipassBank >= 0; }
 };
 constexpr int VIEWPORT_SIZE = 128;         // a SubViewport's picture, square (display capture's 128 x 128)
 constexpr int VIEWPORT_COUNT = 4;          // in the ViewportCapture bank, 32 KB each

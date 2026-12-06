@@ -204,6 +204,15 @@ constexpr uint32_t gxViewport(int x1, int y1, int x2, int y2)
     return uint32_t(x1 & 0xFF) | uint32_t(y1 & 0xFF) << 8 | uint32_t(x2 & 0xFF) << 16 | uint32_t(y2 & 0xFF) << 24;
 }
 
+// Multipass (3D-16, docs/learning/3d.html section 6b): which part of the screen a list draws. Whole: all
+// of it; Left / Right: x 0..127 or 128..255, each with its half of the view stretched over it.
+enum class ScreenHalf : uint8_t
+{
+    Whole,
+    Left,
+    Right
+};
+
 // POLYGON_ATTR (takes effect at the next Begin).
 enum class GxPolygonMode : uint8_t
 {

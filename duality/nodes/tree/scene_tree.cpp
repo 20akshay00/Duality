@@ -31,12 +31,12 @@ SceneTree::SceneTree(BumpAllocator &sceneMemory, BumpAllocator &frameMemory, Eng
 
 GeometryList *SceneTree::geometry()
 {
-    return stage_ && engine_ == stage_->threeDEngine() ? &stage_->geometry() : nullptr;
+    return stage_ && engine_ == stage_->threeDEngine() && !stage_->drawsSecondHalf() ? &stage_->geometry() : nullptr;
 }
 
 RawThreeDRegisters *SceneTree::rawThreeD()
 {
-    return stage_ && engine_ == stage_->threeDEngine() ? &stage_->rawThreeD() : nullptr;
+    return stage_ && engine_ == stage_->threeDEngine() && !stage_->drawsSecondHalf() ? &stage_->rawThreeD() : nullptr;
 }
 
 void SceneTree::setRoot(Node &root)

@@ -39,7 +39,8 @@ const char *const USE_NAMES[BANK_USE_COUNT] = {"Off",
                                                "SubSpriteExtPalettes",
                                                "MainCapture",
                                                "SubCapture",
-                                               "ViewportCapture"};
+                                               "ViewportCapture",
+                                               "MultipassCapture"};
 
 // What a bank allows (GBATEK, "DS Memory Control - VRAM"): the MST value of each use and the
 // largest offset; mst -1: not allowed.
@@ -57,7 +58,7 @@ UseRule ruleFor(int bank, BankUse use)
     // memory (the per-frame switch lends it to the CPU on the main engine's frames), SubCapture the CPU's.
     if (use == BankUse::MainCapture)
         return bank <= D ? UseRule{1, 3} : UseRule{};
-    if (use == BankUse::SubCapture)
+    if (use == BankUse::SubCapture || use == BankUse::MultipassCapture)
         return bank <= D ? UseRule{0, 0} : UseRule{};
     if (use == BankUse::ViewportCapture) // at rest a texture slot; the CPU's on the viewports' frames
         return bank <= D ? UseRule{3, 3} : UseRule{};
@@ -255,6 +256,16 @@ VramRecipe VramRecipe::echo3D()
              use(BankUse::SubBgExtPalettes), use(BankUse::SubSprites)}};
 }
 
+// Multipass (3D-16; hardware_probes/multipass proved it): C and D take turns at main background memory's
+// 128 KB as BG2's bitmap, the picture being captured in the other; B gives the main engine 128 KB of layers
+// below them, E 64 KB of sprites; the sub engine keeps dual3D's 48 KB of background and no sprites.
+VramRecipe VramRecipe::multipass3D()
+{
+    return {{use(BankUse::Textures, 0), use(BankUse::MainBg), use(BankUse::MainCapture, 1),
+             use(BankUse::MultipassCapture), use(BankUse::MainSprites), use(BankUse::MainSpriteExtPalettes),
+             use(BankUse::TexturePalettes), use(BankUse::SubBg), use(BankUse::SubBg)}};
+}
+
 const NamedRecipe *builtInRecipes()
 {
     static const NamedRecipe recipes[BUILT_IN_RECIPE_COUNT] = {{"2D", VramRecipe::twoD()},
@@ -263,7 +274,8 @@ const NamedRecipe *builtInRecipes()
                                                                {"3DAllVram", VramRecipe::allVram3D()},
                                                                {"3DDual", VramRecipe::dual3D()},
                                                                {"3DViewport", VramRecipe::viewport3D()},
-                                                               {"3DEcho", VramRecipe::echo3D()}};
+                                                               {"3DEcho", VramRecipe::echo3D()},
+                                                               {"3DMultipass", VramRecipe::multipass3D()}};
     return recipes;
 }
 
@@ -332,12 +344,13 @@ bool recipeProblem(const VramRecipe &r, char *why, int whySize)
                                                 "counts tiles from there", bankUseName(u));
             return true;
         }
-    int mainCaptures = 0, subCaptures = 0, viewportCaptures = 0;
+    int mainCaptures = 0, subCaptures = 0, viewportCaptures = 0, multipassCaptures = 0;
     for (int b = 0; b < VRAM_BANK_COUNT; b++)
     {
         mainCaptures += r.banks[b].use == BankUse::MainCapture;
         subCaptures += r.banks[b].use == BankUse::SubCapture;
         viewportCaptures += r.banks[b].use == BankUse::ViewportCapture;
+        multipassCaptures += r.banks[b].use == BankUse::MultipassCapture;
         if (r.banks[b].use == BankUse::ViewportCapture)
             for (int o = 0; o < VRAM_BANK_COUNT; o++)
                 if (r.banks[o].use == BankUse::Textures && r.banks[o].offset == r.banks[b].offset)
@@ -361,10 +374,19 @@ bool recipeProblem(const VramRecipe &r, char *why, int whySize)
                 }
             }
     }
-    if (subCaptures > 0 && viewportCaptures > 0)
+    if ((subCaptures > 0) + (viewportCaptures > 0) + (multipassCaptures > 0) > 1)
     {
-        std::snprintf(why, size_t(whySize), "dual-screen 3D (SubCapture) and SubViewports (ViewportCapture) can't "
-                                            "share the 3D engine: it would draw three pictures by turns");
+        std::snprintf(why, size_t(whySize), "dual-screen 3D (SubCapture), SubViewports (ViewportCapture) and "
+                                            "multipass (MultipassCapture) can't share the 3D engine: each takes "
+                                            "its turns at it; use one of them");
+        return true;
+    }
+    if (multipassCaptures > 0)
+    {
+        if (multipassCaptures == 1 && mainCaptures == 1)
+            return false;
+        std::snprintf(why, size_t(whySize), "multipass takes one MainCapture bank and one MultipassCapture bank "
+                                            "(they take turns showing the picture)");
         return true;
     }
     if (mainCaptures > 1 || subCaptures > 1 || mainCaptures != subCaptures)
@@ -416,6 +438,8 @@ VramAssignment assignVram(const VramRecipe &r)
             out.capture.viewportBank = int8_t(b);
             out.capture.viewportSlot = r.banks[b].offset;
         }
+        else if (r.banks[b].use == BankUse::MultipassCapture)
+            out.capture.multipassBank = int8_t(b);
     main.bg2ShowsCapture = out.capture.mainBank >= 0;
     if (out.capture.dualScreen())
     {

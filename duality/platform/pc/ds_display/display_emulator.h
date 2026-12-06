@@ -98,6 +98,9 @@ public:
     // shows its capture. Render-to-texture (CaptureBanks::viewports): a SubViewport's picture (threeD.viewport)
     // goes into texture memory at its place in the ViewportCapture bank, and the main engine shows its capture.
     // (On the DS that bank isn't a texture on those frames; here the texture keeps its last picture.)
+    // Multipass (CaptureBanks::multipass, threeD.half): the left half captured alone, the right half added
+    // to it at 16/16 (column 128 of the left cleared first, as the DS's VBlank does); the main engine shows
+    // the last whole picture, swapped in when a new left half starts.
     void runGeometry(const ThreeDState &threeD);
     const GeometryEngine &geometry() const { return geometry_; }
     const RenderingEngine &rendering() const { return rendering_; }
@@ -180,6 +183,7 @@ private:
                     const LineTable *lines) const;
     // The 3D picture as BG0: alpha 0 transparent, below 31 translucent (blended at its own alpha).
     void drawThreeD(const RenderTarget &t) const;
+    void captureHalf(ScreenHalf half, const ThreeDPixel *picture); // multipass (runGeometry)
     void drawCapture(const std::vector<uint16_t> &capture, const RenderTarget &t) const; // dual-screen 3D's BG2
     void drawSprite(const OamEntry &e, const AffineMatrix *m, const ScreenMemory &memory, const RenderTarget &t,
                     bool *covered) const;
@@ -206,6 +210,8 @@ private:
     // The sub engine's bank before this frame's capture: what its screen shows on its own frames
     // (the DMA copies each line before the capture reaches it).
     std::vector<uint16_t> previousSubCapture_ = std::vector<uint16_t>(WIDTH * HEIGHT, 0);
+    // Multipass: the bank the pair being drawn is captured into (captures_[Main] is the one shown).
+    std::vector<uint16_t> multipassCapture_ = std::vector<uint16_t>(WIDTH * HEIGHT, 0);
     std::vector<uint8_t> textureMemory_ = std::vector<uint8_t>(512 * 1024);
     std::vector<uint16_t> texturePalettes_ = std::vector<uint16_t>(96 * 1024 / 2);
 };

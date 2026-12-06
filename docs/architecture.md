@@ -2451,7 +2451,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   | R5 dual by capture (default dual) | tex 0 | tex 1 | cap / s.BG bmp | s.spr grid / cap | m.BG 64K | m.spr 16K | tex pal | - | - | sub engine's own 2D; each screen's 2D drawn by main at 30 fps |
   | R6 dual, both from capture | tex 0 | tex 1 | cap | cap | tex pal 64K | - | - | - | - | all 2D |
   | R7 dual by HBlank DMA | tex 0 | tex 1 | cap / m.BG bmp | m.BG bmp / cap | m.spr 64K | m.spr ext | tex pal | s.BG 32K | s.BG 16K | sub sprites, a DMA channel (sub line table) |
-  | R8 multipass (30 fps, 4096 polys) | tex 0 | m.BG | cap | cap | m.spr 64K | m.spr ext | tex pal | s.BG 32K | s.BG 16K | R1's + other screen's sprites |
+  | R8 multipass (`"3DMultipass"`, built 3D-16) | tex 0 | m.BG | cap / m.BG2 bmp | cap (CPU) / m.BG2 bmp | m.spr 64K | m.spr ext | tex pal | s.BG 32K | s.BG 16K | R1's + other screen's sprites |
 
   | R9 dual, no swap (`"3DDual"`, built 3D-15) | tex 0 | cap / m.BG2 bmp | cap (CPU) | s.spr | m.BG 64K | m.spr 16K | tex pal | s.BG 32K | s.BG 16K | main BG0 + BG2, sub BG2, ext palettes, the backdrop DMA |
   | R10 SubViewports (`"3DViewport"`, built 3D-16) | tex 0 | cap / m.BG2 bmp | viewports (CPU) / tex 1 | s.spr | m.BG 64K | m.spr 16K | tex pal | s.BG 32K | s.BG 16K | main BG2, ext palettes; not with R9 |
@@ -2471,6 +2471,14 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   The left pass also draws x = 128, so the CPU clears that column before the blend; edges crossing the
   middle bend by about 1 px (accepted). One command list sent twice, each half's projection derived exactly
   from the camera's; 3D at 30 fps, about 2 frames later; refused with 3DDual, 3DViewport and the echo.
+  Built (2026-12-06): bank D is `MultipassCapture` (the CPU's at rest, in C's place while it shows);
+  `CaptureBanks::multipass`. `GeometryList::screenView` remembers the list's viewport and projection words and
+  `drawHalf` rewrites them (clip x' = 2x + w or 2x - w); `SceneStage::process` builds the list on the left
+  frame only (`SceneTree::geometry` and `rawThreeD` are nullptr on the right one) and `ThreeDState::half`
+  tells the platform. The DS's `captureHalf` (VBlank) swaps the banks when a new left half swaps in, and
+  captures nothing when no new list swapped in (a half drawn again would add the right half twice). The PC
+  model blends as the DS does; the editor's preview draws the picture whole. Demo: `examples/multipass3d`
+  (24 spheres, both faces: 3072 polygons).
   Approved 2026-11-29: 3D-1 builds R0-R3, R4 comes with 3D-18, R5-R8 with 3D-15/16; R6 only if 3D-15 finds a
   hardware reason.
 - **A recipe is data; switching is the work.** A fixed recipe is nine bank settings, so a game may define its own,

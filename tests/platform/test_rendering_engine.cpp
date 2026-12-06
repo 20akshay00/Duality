@@ -779,6 +779,52 @@ TEST(display_emulator_dual_3d_shows_each_engines_picture_on_its_screen)
     delete d;
 }
 
+TEST(display_emulator_multipass_joins_two_halves_into_one_picture)
+{
+    DisplayEmulator *d = new DisplayEmulator();
+    d->setRecipe(VramRecipe::multipass3D());
+    ScreenPlan top;
+    top.roles[0] = LayerRole::ThreeD;
+    top.roles[1] = top.roles[2] = top.roles[3] = LayerRole::Off;
+    d->setPlan(Engine::Main, top);
+    d->setBackdrop(Engine::Main, GREY);
+    // One quad over the whole view, drawn by halves: the list is the same, its view rewritten.
+    std::vector<uint32_t> words(256);
+    GeometryList gx(words.data(), int(words.size()));
+    GxMatrix4x4 identity;
+    identity.words[0] = identity.words[5] = identity.words[10] = identity.words[15] = 4096;
+    gx.screenView(identity);
+    gx.matrixMode(GxMatrixMode::PositionVector);
+    gx.matrixIdentity();
+    gx.polygonAttributes(GxPolygonAttributes{});
+    gx.textureImage(0);
+    gx.color(rgb15(31, 0, 0));
+    gx.begin(GxPrimitive::Quads);
+    for (Vector3 v : {Vector3{-1, -1, 0}, Vector3{1, -1, 0}, Vector3{1, 1, 0}, Vector3{-1, 1, 0}})
+        gx.vertex(v);
+    gx.end();
+    gx.finish(GxSwap{});
+    DisplayState state;
+    RenderedScreens s;
+    const uint32_t red = DisplayEmulator::toArgb(rgb15(31, 0, 0)), grey = DisplayEmulator::toArgb(GREY);
+    const size_t left = size_t(100 * W + 10), seam = size_t(100 * W + 128), right = size_t(100 * W + 200);
+    ThreeDState threeD;
+    threeD.geometry = &gx;
+    auto frame = [&](ScreenHalf half) {
+        gx.drawHalf(half);
+        threeD.half = half;
+        d->runGeometry(threeD);
+        d->render(state, s.top.data(), s.bottom.data());
+    };
+    frame(ScreenHalf::Left); // the first pair is being drawn: the shown bank is still empty
+    CHECK(s.top[left] == grey && s.top[right] == grey);
+    frame(ScreenHalf::Right);
+    CHECK(s.top[left] == grey && s.top[right] == grey);
+    frame(ScreenHalf::Left); // a new pair: the first one's whole picture shows, the seam no brighter
+    CHECK(s.top[left] == red && s.top[seam] == red && s.top[right] == red);
+    delete d;
+}
+
 namespace {
 
 // The cube against melonDS (3D-6's "done when", and 3D-10's per pass): tests/data/3d/NAME_melonds.png

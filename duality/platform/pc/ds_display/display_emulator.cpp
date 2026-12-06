@@ -165,6 +165,7 @@ void DisplayEmulator::setRecipe(const VramRecipe &recipe)
     threeDPicture_ = Engine::Main;
     mainLive_ = true;
     std::fill(previousSubCapture_.begin(), previousSubCapture_.end(), uint16_t(0));
+    std::fill(multipassCapture_.begin(), multipassCapture_.end(), uint16_t(0));
     for (int s = 0; s < ENGINE_COUNT; s++)
     {
         std::fill(captures_[s].begin(), captures_[s].end(), uint16_t(0)); // the DS clears both banks
@@ -191,6 +192,15 @@ void DisplayEmulator::writeTexturePalette(int32_t offset, const uint16_t *colors
     std::memcpy(texturePalettes_.data() + offset / 2, colors, size_t(count) * 2);
 }
 
+namespace {
+// Display capture of the 3D alone: the 6-bit channels cut to 5, alpha kept as one bit (a translucent
+// pixel is captured opaque, unblended).
+uint16_t capturedPixel(const ThreeDPixel &p)
+{
+    return uint16_t((p.r >> 1) | (p.g >> 1) << 5 | (p.b >> 1) << 10 | (p.alpha > 0 ? 0x8000 : 0));
+}
+} // namespace
+
 void DisplayEmulator::runGeometry(const ThreeDState &threeD)
 {
     threeDShown_ = screens_[int(Engine::Main)].plan.roles[0] == LayerRole::ThreeD;
@@ -205,9 +215,13 @@ void DisplayEmulator::runGeometry(const ThreeDState &threeD)
     // Display capture of the 3D alone: the 6-bit channels cut to 5, alpha kept as one bit (a
     // translucent pixel is captured opaque, unblended).
     const ThreeDPixel *picture = rendering_.picture();
-    auto captured = [](const ThreeDPixel &p) {
-        return uint16_t((p.r >> 1) | (p.g >> 1) << 5 | (p.b >> 1) << 10 | (p.alpha > 0 ? 0x8000 : 0));
-    };
+    const auto captured = capturedPixel;
+    if (vram_.capture.multipass() && threeD.half != ScreenHalf::Whole) // (the editor's preview draws it whole, live)
+    {
+        mainLive_ = false;
+        captureHalf(threeD.half, picture);
+        return;
+    }
     mainLive_ = threeD.viewport < 0 && threeD.picture == Engine::Main;
     if (threeD.viewport >= 0) // a SubViewport's: the top left square into its place in the ViewportCapture bank
     {
@@ -229,6 +243,31 @@ void DisplayEmulator::runGeometry(const ThreeDState &threeD)
     std::vector<uint16_t> &capture = captures_[int(threeD.picture)];
     for (int i = 0; i < WIDTH * HEIGHT; i++)
         capture[i] = captured(picture[i]);
+}
+
+void DisplayEmulator::captureHalf(ScreenHalf half, const ThreeDPixel *picture)
+{
+    std::vector<uint16_t> &bank = multipassCapture_;
+    if (half == ScreenHalf::Left) // a new pair: the last one's picture is shown; capture A alone (DCAP mode A)
+    {
+        std::swap(captures_[int(Engine::Main)], bank);
+        for (int i = 0; i < WIDTH * HEIGHT; i++)
+            bank[i] = capturedPixel(picture[i]);
+        return;
+    }
+    if (half != ScreenHalf::Right)
+        return;
+    for (int y = 0; y < HEIGHT; y++) // the DS's left pass drew x = 128 too (cleared in VBlank)
+        bank[y * WIDTH + 128] = 0;
+    // DCAP blend at EVA = EVB = 16: each 5-bit channel the sum, capped at 31; alpha set if either has it.
+    for (int i = 0; i < WIDTH * HEIGHT; i++)
+    {
+        const uint16_t a = capturedPixel(picture[i]), b = bank[i];
+        uint16_t out = uint16_t((a | b) & 0x8000);
+        for (int shift : {0, 5, 10})
+            out = uint16_t(out | std::min(31, ((a >> shift) & 31) + ((b >> shift) & 31)) << shift);
+        bank[i] = out;
+    }
 }
 
 void DisplayEmulator::drawCapture(const std::vector<uint16_t> &capture, const RenderTarget &t) const

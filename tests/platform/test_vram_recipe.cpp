@@ -198,10 +198,37 @@ TEST(viewport_capture_banks_are_checked)
     CHECK(problemOf(r).rfind("SubViewports take one ViewportCapture bank and one MainCapture bank", 0) == 0);
     r = VramRecipe::viewport3D();
     r.banks[D] = BankSetting{BankUse::SubCapture, 0}; // and dual-screen 3D
-    CHECK(problemOf(r).rfind("dual-screen 3D (SubCapture) and SubViewports (ViewportCapture) can't", 0) == 0);
+    CHECK(problemOf(r).rfind("dual-screen 3D (SubCapture), SubViewports (ViewportCapture) and multipass", 0) == 0);
     r = VramRecipe::viewport3D();
     r.banks[E] = BankSetting{BankUse::ViewportCapture, 2}; // capture writes only into A-D
     CHECK(problemOf(r).rfind("bank E can't be ViewportCapture", 0) == 0);
+}
+
+TEST(the_multipass_recipe_takes_turns_with_two_capture_banks)
+{
+    const VramRecipe recipe = VramRecipe::multipass3D();
+    const VramAssignment v = assignVram(recipe);
+    CHECK(v.capture.multipass() && !v.capture.dualScreen() && !v.capture.viewports());
+    CHECK(v.capture.mainBank == C && v.capture.multipassBank == D && v.capture.mainBitmapBase == 8);
+    CHECK(mainOf(v).bg2ShowsCapture && mainOf(v).bgBytes == 128 * KB && mainOf(v).spriteBytes == 64 * KB);
+    CHECK(mainOf(v).spriteExtPalettes && subOf(v).bgBytes == 48 * KB && subOf(v).spriteBytes == 0);
+    CHECK(v.textureSlots == 0x01 && !v.echo.possible());
+    // At rest D is the CPU's (LCDC); shown, it takes C's setting: main background at 0x06020000.
+    CHECK(bankControl(D, recipe.banks[D]) == 0x80);
+    CHECK(bankControl(D, recipe.banks[C]) == (0x80 | 1 | 1 << 3));
+}
+
+TEST(multipass_capture_banks_are_checked)
+{
+    VramRecipe r = VramRecipe::multipass3D();
+    r.banks[C] = BankSetting{BankUse::Textures, 1}; // no MainCapture to take turns with
+    CHECK(problemOf(r).rfind("multipass takes one MainCapture bank and one MultipassCapture bank", 0) == 0);
+    r = VramRecipe::multipass3D();
+    r.banks[B] = BankSetting{BankUse::SubCapture, 0}; // and dual-screen 3D
+    CHECK(problemOf(r).rfind("dual-screen 3D (SubCapture), SubViewports (ViewportCapture) and multipass", 0) == 0);
+    r = VramRecipe::multipass3D();
+    r.banks[I] = BankSetting{BankUse::MultipassCapture, 0}; // capture writes only into A-D
+    CHECK(problemOf(r).rfind("bank I can't be MultipassCapture", 0) == 0);
 }
 
 TEST(the_echo_takes_a_spare_bank_with_3d)

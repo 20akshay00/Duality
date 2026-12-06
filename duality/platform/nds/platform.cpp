@@ -407,6 +407,10 @@ uint8_t subLineRow = 0;                       // which row of the BG2 bitmap it 
 // place), and the lists sent but not yet swapped in (oldest first): a list swaps in at the first
 // VBlank after all of it is in the FIFO.
 constexpr uint8_t VIEWPORT_PICTURE = 2;
+// Multipass (the recipe's MultipassCapture): the two halves of one picture, on two frames.
+constexpr uint8_t LEFT_HALF_PICTURE = VIEWPORT_PICTURE + VIEWPORT_COUNT;
+constexpr uint8_t RIGHT_HALF_PICTURE = LEFT_HALF_PICTURE + 1;
+bool captureIntoMainBank = false; // multipass: the pair being drawn goes into the MainCapture bank, else the other
 volatile uint8_t shownPicture = uint8_t(Engine::Main);
 volatile uint8_t queuedPictures[2];
 volatile int queuedCount = 0;
@@ -430,18 +434,69 @@ void placeDualBg2(Engine screen, ImagePlacement &p)
     p = screen == Engine::Main ? ImagePlacement{} : ImagePlacement{256, 0, 0, 0, 0, int32_t(subLineRow) << 8};
 }
 
-// In the VBlank interrupt: set up the frame about to be drawn for the picture it shows.
-void captureFrame()
+// In the VBlank interrupt: the list swapped in now, if one is. At most one list swaps in at a VBlank: an
+// older one still queued, else the newest if it is all sent. (Its last words may still be in the FIFO:
+// they take microseconds; a list that ends just before VBlank can be judged swapped a frame early.
+// docs/learning/3d.html section 6.) False: the 3D engine draws the last list again.
+bool swapInPicture()
 {
-    // At most one list swaps in at a VBlank: an older one still queued, else the newest if it is all
-    // sent. (Its last words may still be in the FIFO: they take microseconds; a list that ends just
-    // before VBlank can be judged swapped a frame early. docs/learning/3d.html section 6.)
     if (queuedCount == 2 || (queuedCount == 1 && !geometrySending))
     {
         shownPicture = queuedPictures[0];
         queuedPictures[0] = queuedPictures[1];
         queuedCount = queuedCount - 1;
+        return true;
     }
+    return false;
+}
+
+// Multipass, in the VBlank interrupt (hardware_probes/multipass, docs/learning/3d.html section 6b): the left
+// half is captured alone; the right half is captured blended at 16/16 with the bank itself, and the halves
+// don't overlap, so the sum is the picture. BG0 (the live 3D) stays off: BG2 shows the other bank, the last
+// whole picture, and the two banks swap when a new left half starts. The HUD is never captured.
+void captureHalf()
+{
+    const bool fresh = swapInPicture();
+    const uint8_t shown = shownPicture;
+    const int mainBank = captures.mainBank, otherBank = captures.multipassBank;
+    if (fresh && shown == LEFT_HALF_PICTURE)
+    {
+        captureIntoMainBank = !captureIntoMainBank;
+        const int capturing = captureIntoMainBank ? mainBank : otherBank;
+        const int showing = captureIntoMainBank ? otherBank : mainBank;
+        setBank(capturing, BANK_CONTROL_CPU); // first: never two banks at BG2's place
+        setBank(showing, bankControl(showing, recipe.banks[mainBank]));
+    }
+    const int bank = captureIntoMainBank ? mainBank : otherBank;
+    REG_DISPCNT = (REG_DISPCNT & ~uint32_t(DISPLAY_BG0_ACTIVE | DISPLAY_VRAM_BANK(3))) | DISPLAY_BG2_ACTIVE |
+                  DISPLAY_VRAM_BANK(unsigned(bank)); // the bank capture source B reads
+    // A half drawn again (no new list: the game took longer than a frame) is not captured: the right half
+    // would be added twice.
+    if (!fresh || (shown != LEFT_HALF_PICTURE && shown != RIGHT_HALF_PICTURE))
+    {
+        REG_DISPCAPCNT = 0;
+        return;
+    }
+    if (shown == LEFT_HALF_PICTURE)
+    {
+        REG_DISPCAPCNT = DCAP_ENABLE | DCAP_MODE(DCAP_MODE_A) | DCAP_SRC_A(DCAP_SRC_A_3DONLY) |
+                         DCAP_SIZE(DCAP_SIZE_256x192) | DCAP_BANK(unsigned(bank));
+        return;
+    }
+    // The left pass also drew x = 128 (measured on the DSi and in melonDS: both halves were added there).
+    // Its capture ended at line 191; clear the column before the blend reads it.
+    volatile uint16_t *left = reinterpret_cast<volatile uint16_t *>(bankCpuAddress(bank));
+    for (int y = 0; y < 192; y++)
+        left[y * 256 + 128] = 0;
+    REG_DISPCAPCNT = DCAP_ENABLE | DCAP_MODE(DCAP_MODE_BLEND) | DCAP_SRC_A(DCAP_SRC_A_3DONLY) |
+                     DCAP_SRC_B(DCAP_SRC_B_VRAM) | DCAP_A(16) | DCAP_B(16) | DCAP_SIZE(DCAP_SIZE_256x192) |
+                     DCAP_BANK(unsigned(bank));
+}
+
+// In the VBlank interrupt: set up the frame about to be drawn for the picture it shows.
+void captureFrame()
+{
+    swapInPicture();
     const uint8_t shown = shownPicture;
     const bool mainFrame = shown == uint8_t(Engine::Main);
     const bool viewportFrame = shown >= VIEWPORT_PICTURE;
@@ -543,7 +598,9 @@ void vblankLines()
         }
     }
     backdropScreen = backdrop;
-    if (captures.mainBank >= 0 && threeDOn)
+    if (captures.multipass() && threeDOn)
+        captureHalf();
+    else if (captures.mainBank >= 0 && threeDOn)
         captureFrame();
 }
 
@@ -1047,7 +1104,8 @@ void setVramRecipe(const VramRecipe &next)
         setBank(b, bankControl(b, recipe.banks[b]));
     if (vram.capture.mainBank >= 0) // the pictures start empty (transparent)
     {
-        for (int b : {int(vram.capture.mainBank), int(vram.capture.subBank), int(vram.capture.viewportBank)})
+        for (int b : {int(vram.capture.mainBank), int(vram.capture.subBank), int(vram.capture.viewportBank),
+                      int(vram.capture.multipassBank)})
             if (b >= 0)
             {
                 clearVram(const_cast<uint16_t *>(lendBank(b)), b == vram.capture.viewportBank ? 128 * 1024 : 256 * 192 * 2);
@@ -1055,6 +1113,7 @@ void setVramRecipe(const VramRecipe &next)
             }
         queuedCount = 0;
         shownPicture = uint8_t(Engine::Main);
+        captureIntoMainBank = false;
         captures = vram.capture;
     }
     for (int s = 0; s < ENGINE_COUNT; s++)
@@ -1214,7 +1273,10 @@ void present(const DisplayState &state)
         const uint32_t ime = REG_IME;
         REG_IME = 0;
         if (captures.mainBank >= 0)
-            queuePicture(threeD.viewport >= 0 ? uint8_t(VIEWPORT_PICTURE + threeD.viewport) : uint8_t(threeD.picture));
+            queuePicture(threeD.half == ScreenHalf::Left    ? LEFT_HALF_PICTURE
+                         : threeD.half == ScreenHalf::Right ? RIGHT_HALF_PICTURE
+                         : threeD.viewport >= 0             ? uint8_t(VIEWPORT_PICTURE + threeD.viewport)
+                                                            : uint8_t(threeD.picture));
         sendGeometry(*threeD.geometry);
         REG_IME = ime;
     }

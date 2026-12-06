@@ -471,13 +471,13 @@ Frame3D build(const Node &root, GeometryList &list, ThreeDState &out, const View
         for (Vector3 v : {Vector3{-1, -1, back}, Vector3{1, -1, back}, Vector3{1, 1, back}, Vector3{-1, 1, back}})
             list.vertex(v);
         list.end();
+        list.matrixMode(GxMatrixMode::Projection);
+        list.matrixLoad(view->projection.toGx());
     }
     else
-        list.viewport(0, 0, 255, 191);
+        list.screenView(view->projection.toGx()); // (multipass draws halves of it: GeometryList::drawHalf)
 
     const CameraView cv = cameraView(view->transform);
-    list.matrixMode(GxMatrixMode::Projection);
-    list.matrixLoad(view->projection.toGx());
     list.matrixMode(GxMatrixMode::PositionVector);
     list.matrixIdentity(); // the lights' directions are in the camera's view already
     for (int i = 0; i < scene.lightCount; i++)

@@ -231,3 +231,36 @@ TEST(vram_home_finds_3d_memory_in_its_banks)
     CHECK(vramHome(r3, BankUse::TexturePalettes, 60 * KB).bank == 4);
     CHECK(vramHome(VramRecipe::twoD(), BankUse::Textures, 0).bank == -1);
 }
+
+TEST(geometry_list_draws_either_half_of_its_screen_view)
+{
+    uint32_t words[64];
+    GeometryList list(words, 64);
+    GxMatrix4x4 projection;
+    for (int i = 0; i < GxMatrix4x4::WORD_COUNT; i++)
+        projection.words[i] = 100 * i + 7; // words 4i + 0 feed clip x, 4i + 3 clip w
+    list.screenView(projection);
+    list.matrixMode(GxMatrixMode::PositionVector);
+    list.finish(GxSwap{});
+    auto viewportWord = [&] {
+        for (int i = 0; i < list.wordCount(); i++)
+            if (words[i] == gxViewport(0, 0, 127, 191) || words[i] == gxViewport(128, 0, 255, 191) ||
+                words[i] == gxViewport(0, 0, 255, 191))
+                return words[i];
+        return 0u;
+    };
+    int matrixStart = -1; // word 1 (107) is never rewritten
+    for (int i = 1; i < list.wordCount() && matrixStart < 0; i++)
+        if (words[i] == 107)
+            matrixStart = i - 1;
+    auto matrixWord = [&](int i) { return int32_t(words[matrixStart + i]); };
+    CHECK(viewportWord() == gxViewport(0, 0, 255, 191) && matrixWord(4) == 407);
+    list.drawHalf(ScreenHalf::Left);
+    CHECK(viewportWord() == gxViewport(0, 0, 127, 191));
+    CHECK(matrixWord(4) == 2 * 407 + 707 && matrixWord(0) == 2 * 7 + 307 && matrixWord(5) == 507);
+    list.drawHalf(ScreenHalf::Right);
+    CHECK(viewportWord() == gxViewport(128, 0, 255, 191));
+    CHECK(matrixWord(4) == 2 * 407 - 707 && matrixWord(15) == 1507);
+    list.drawHalf(ScreenHalf::Whole);
+    CHECK(viewportWord() == gxViewport(0, 0, 255, 191) && matrixWord(4) == 407);
+}

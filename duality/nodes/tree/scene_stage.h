@@ -151,6 +151,9 @@ public:
     // The engine whose tree draws this frame's 3D: the main engine's, or with the dual-screen VRAM
     // recipe each engine's every other frame (decided by process(); docs/learning/3d.html section 6).
     Engine threeDEngine() const { return threeDEngine_; }
+    // Multipass (the 3DMultipass recipe): this frame draws the right half of the last frame's list, so
+    // the 3D nodes and raw users add nothing (SceneTree::geometry and rawThreeD are nullptr).
+    bool drawsSecondHalf() const { return half_ == ScreenHalf::Right; }
     // The raw 3D registers (SceneTree::rawThreeD): asking marks them used for this frame.
     RawThreeDRegisters &rawThreeD()
     {
@@ -207,6 +210,7 @@ private:
     RawThreeDRegisters rawThreeD_; // the main engine's scene's raw 3D registers
     bool rawThreeDUsed_ = false;   // asked for this frame
     Engine threeDEngine_ = Engine::Main;
+    ScreenHalf half_ = ScreenHalf::Whole; // with multipass, the half this frame draws (process())
     bool viewportFrame_ = false; // the last list drew a SubViewport's picture
     int nextViewport_ = 0;       // the one asked first next time
 
