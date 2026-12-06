@@ -48,6 +48,8 @@ ORDERS = {
     "duality/nodes/2d": ["canvas", "physics", "effects"],
     # sound, fonts, maps and models don't include each other; their order here is arbitrary.
     "duality/asset_pipeline": ["project", "source_code", "art", "sound", "fonts", "maps", "models", "scenes"],
+    # tree_edits and value_edits don't include each other; their order here is arbitrary.
+    "editor/document": ["scene_queries", "undo", "tree_edits", "value_edits", "open_scenes"],
 }
 
 # Known exceptions: (from-prefix, to-prefix, why). Keep this short; each entry is a debt.

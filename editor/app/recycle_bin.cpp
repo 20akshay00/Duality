@@ -1,6 +1,6 @@
 #include "editor/app/recycle_bin.h"
 
-#include "editor/document/utf8_path.h"
+#include "duality/asset_pipeline/project/utf8_path.h"
 
 #include <filesystem>
 

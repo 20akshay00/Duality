@@ -1,9 +1,9 @@
-// Reparent to new node and Make scene root (editor/document/reparent_to_new_node_command.h,
+// Reparent to new node and Make scene root (editor/document/tree_edits/reparent_to_new_node_command.h,
 // make_scene_root_command.h): the tree, paths and connections after each, and undo.
 
-#include "editor/document/make_scene_root_command.h"
-#include "editor/document/reparent_to_new_node_command.h"
-#include "editor/document/scene_document.h"
+#include "editor/document/open_scenes/scene_document.h"
+#include "editor/document/tree_edits/make_scene_root_command.h"
+#include "editor/document/tree_edits/reparent_to_new_node_command.h"
 #include "tests/check.h"
 
 namespace {

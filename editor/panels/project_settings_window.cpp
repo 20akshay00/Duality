@@ -3,7 +3,7 @@
 
 #include "editor/app/editor_tooltip.h"
 #include "editor/app/text_input.h"
-#include "editor/document/utf8_path.h"
+#include "duality/asset_pipeline/project/utf8_path.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
 #include "imgui_internal.h" // GetActiveID: a name field being typed in keeps its text
 

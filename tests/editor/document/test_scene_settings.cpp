@@ -1,8 +1,8 @@
-// SetSceneSettingsCommand (editor/document/set_scene_settings_command.h): a scene's layout
+// SetSceneSettingsCommand (editor/document/value_edits/set_scene_settings_command.h): a scene's layout
 // set from the canvas toolbar, written as the file's "layout" and "screen", undoable.
 
-#include "editor/document/scene_document.h"
-#include "editor/document/set_scene_settings_command.h"
+#include "editor/document/open_scenes/scene_document.h"
+#include "editor/document/value_edits/set_scene_settings_command.h"
 #include "tests/check.h"
 
 #include <memory>

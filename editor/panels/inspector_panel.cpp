@@ -1,15 +1,15 @@
 #include "duality/render/3d/animation_data.h"
 #include "editor/app/editor_tooltip.h"
 #include "editor/canvas/animation_preview.h"
-#include "editor/document/set_screen_plan_command.h"
+#include "editor/document/value_edits/set_screen_plan_command.h"
 #include "editor/panels/inspector_panel.h"
 
-#include "editor/document/command_group.h"
-#include "editor/document/set_scene_settings_command.h"
+#include "editor/document/undo/command_group.h"
+#include "editor/document/value_edits/set_scene_settings_command.h"
 
-#include "editor/document/instance_insides.h"
-#include "editor/document/node_values.h"
-#include "editor/document/set_properties_command.h"
+#include "editor/document/scene_queries/instance_insides.h"
+#include "editor/document/scene_queries/node_values.h"
+#include "editor/document/value_edits/set_properties_command.h"
 #include "editor/panels/panel_focus.h"
 #include "editor/project/property_label.h"
 

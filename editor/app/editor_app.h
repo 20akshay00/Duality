@@ -18,7 +18,7 @@
 #include "editor/canvas/canvas_textures.h"
 #include "editor/canvas/model_preview.h"
 #include "editor/canvas/preview_scene.h"
-#include "editor/document/open_scenes.h"
+#include "editor/document/open_scenes/open_scenes.h"
 #include "editor/panels/add_node_dialog.h"
 #include "editor/panels/dsi_panel.h"
 #include "editor/panels/attach_script_dialog.h"

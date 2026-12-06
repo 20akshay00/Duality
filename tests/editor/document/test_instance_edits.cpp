@@ -4,15 +4,15 @@
 // SetPropertiesCommand writing a node's props or an instance's overrides, and nodes this
 // file adds inside an instance (Godot's editable children).
 
-#include "editor/document/add_node_command.h"
-#include "editor/document/delete_node_command.h"
-#include "editor/document/instance_insides.h"
-#include "editor/document/move_node_command.h"
-#include "editor/document/rename_node_command.h"
-#include "editor/document/instance_paths.h"
-#include "editor/document/node_values.h"
-#include "editor/document/scene_document.h"
-#include "editor/document/set_properties_command.h"
+#include "editor/document/tree_edits/add_node_command.h"
+#include "editor/document/tree_edits/delete_node_command.h"
+#include "editor/document/scene_queries/instance_insides.h"
+#include "editor/document/tree_edits/move_node_command.h"
+#include "editor/document/tree_edits/rename_node_command.h"
+#include "editor/document/scene_queries/instance_paths.h"
+#include "editor/document/scene_queries/node_values.h"
+#include "editor/document/open_scenes/scene_document.h"
+#include "editor/document/value_edits/set_properties_command.h"
 #include "tests/check.h"
 
 namespace {

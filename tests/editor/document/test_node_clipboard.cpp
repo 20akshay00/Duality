@@ -1,8 +1,8 @@
-// Tests for copy and paste of nodes (editor/document/node_clipboard.h): a branch to text and
+// Tests for copy and paste of nodes (editor/document/tree_edits/node_clipboard.h): a branch to text and
 // back, pasted under another node, into another scene, with its inner connections.
 
-#include "editor/document/node_clipboard.h"
-#include "editor/document/scene_document.h"
+#include "editor/document/open_scenes/scene_document.h"
+#include "editor/document/tree_edits/node_clipboard.h"
 #include "tests/check.h"
 
 namespace {

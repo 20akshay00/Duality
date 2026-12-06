@@ -81,7 +81,7 @@ The reorganisation in progress: docs/reorg-plan.md (its Status says the next ste
   "DSi (Wi-Fi)" (R5): `game_runner` + `link/dsi_choice`, panel `editor/panels/dsi_panel`.
 - **Editor** (`editor/`, above everything): `app/` (EditorApp: `editor_app.cpp` frame and life cycle,
   `editor_commands.cpp` every command, `editor_menu_bar.cpp` menus and Play), `document/` (plain C++, tested:
-  the scene file, commands with undo, `canvas_flags`), `canvas/` (the scene in the real engine via
+  `scene_queries/` -> `undo/` -> `tree_edits/`, `value_edits/` -> `open_scenes/`; its CLAUDE.md), `canvas/` (the scene in the real engine via
   `preview_platform.cpp`; gizmos in `canvas/gizmos/`), `panels/` (scene tree, inspector, FileSystem, Output,
   Docs, Signals, project settings), `project/` (assets, types, Play and export in `game_runner`), `icons/`
   (16x16 pixel PNGs, README). Panels and the canvas change scenes only through commands. Its known

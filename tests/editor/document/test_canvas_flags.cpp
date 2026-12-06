@@ -1,11 +1,11 @@
-// Lock and group (editor/document/canvas_flags.h, set_canvas_flag_command.h): saved on the
+// Lock and group (editor/document/scene_queries/canvas_flags.h, set_canvas_flag_command.h): saved on the
 // node's first line, undone, inherited by what's under a locked node, and what a canvas click
 // on a node inside a group selects.
 
 #include "duality/asset_pipeline/scenes/scene_converter.h"
-#include "editor/document/canvas_flags.h"
-#include "editor/document/scene_document.h"
-#include "editor/document/set_canvas_flag_command.h"
+#include "editor/document/open_scenes/scene_document.h"
+#include "editor/document/scene_queries/canvas_flags.h"
+#include "editor/document/value_edits/set_canvas_flag_command.h"
 #include "tests/check.h"
 
 namespace {

@@ -25,7 +25,7 @@
 
 #pragma once
 
-#include "editor/document/instance_paths.h"
+#include "editor/document/scene_queries/instance_paths.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/renderer_3d.h"

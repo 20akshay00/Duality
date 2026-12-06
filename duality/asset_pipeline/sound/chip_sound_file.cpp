@@ -1,5 +1,6 @@
 #include "duality/asset_pipeline/sound/chip_sound_file.h"
 
+#include "duality/asset_pipeline/project/utf8_path.h"
 #include "duality/audio/chip_voice.h"
 #include "duality/platform/pc/ds_sound/psg_channel.h"
 
@@ -121,7 +122,7 @@ bool parseChipSound(const std::string &text, const std::string &path, ChipSoundS
 
 bool readChipSound(const std::string &path, ChipSoundSettings &out, std::vector<std::string> &errors)
 {
-    std::ifstream in(std::filesystem::path(std::u8string(path.begin(), path.end())), std::ios::binary);
+    std::ifstream in(utf8Path(path), std::ios::binary);
     if (!in)
     {
         out = {};

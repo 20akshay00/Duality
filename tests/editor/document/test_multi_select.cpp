@@ -1,13 +1,13 @@
 // Tests for selecting several nodes and the edits that take them all
-// (editor/document/scene_document.h, delete, duplicate, copy and paste, CommandGroup).
+// (editor/document/open_scenes/scene_document.h, delete, duplicate, copy and paste, CommandGroup).
 
-#include "editor/document/command_group.h"
-#include "editor/document/delete_node_command.h"
-#include "editor/document/duplicate_node_command.h"
-#include "editor/document/node_clipboard.h"
-#include "editor/document/scene_document.h"
-#include "editor/document/scene_paths.h"
-#include "editor/document/set_properties_command.h"
+#include "editor/document/open_scenes/scene_document.h"
+#include "editor/document/scene_queries/scene_paths.h"
+#include "editor/document/tree_edits/delete_node_command.h"
+#include "editor/document/tree_edits/duplicate_node_command.h"
+#include "editor/document/tree_edits/node_clipboard.h"
+#include "editor/document/undo/command_group.h"
+#include "editor/document/value_edits/set_properties_command.h"
 #include "tests/check.h"
 
 namespace {

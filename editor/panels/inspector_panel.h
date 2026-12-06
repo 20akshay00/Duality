@@ -14,8 +14,8 @@
 #pragma once
 
 #include "editor/app/output_log.h"
-#include "editor/document/instance_paths.h"
-#include "editor/document/scene_document.h"
+#include "editor/document/open_scenes/scene_document.h"
+#include "editor/document/scene_queries/instance_paths.h"
 #include "editor/panels/property_editor.h"
 #include "editor/project/type_catalog.h"
 

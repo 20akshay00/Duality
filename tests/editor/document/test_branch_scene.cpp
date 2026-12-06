@@ -1,7 +1,7 @@
-// Tests for Save branch as scene and Make local (editor/document/branch_scene.h).
+// Tests for Save branch as scene and Make local (editor/document/tree_edits/branch_scene.h).
 
-#include "editor/document/branch_scene.h"
-#include "editor/document/scene_document.h"
+#include "editor/document/open_scenes/scene_document.h"
+#include "editor/document/tree_edits/branch_scene.h"
 #include "tests/check.h"
 
 namespace {

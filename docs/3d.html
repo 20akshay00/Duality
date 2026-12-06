@@ -1464,7 +1464,7 @@ skinned mesh drawn, one pose and one 4x3 matrix per bone (two poses while crossf
 (<code>addBoneMatrices</code>); <code>duality/asset_pipeline/models/model_converter.cpp</code> (skins, sampling); the editor's
 <code>editor/canvas/animation_preview.*</code>, <code>model_preview.cpp</code>, <code>editor/panels/inspector_panel.cpp</code>
 (the Animations list, <code>@animation</code> / <code>@bone</code> lists); adding inside an instance:
-<code>editor/document/scene_paths.*</code> (<code>childrenAt</code>, <code>placePath</code>), <code>scene_document.*</code>
+<code>editor/document/scene_queries/scene_paths.*</code> (<code>childrenAt</code>, <code>placePath</code>), <code>scene_document.*</code>
 (<code>innerParentOf</code>, <code>childrenInside</code>), <code>add_node_command.*</code>, <code>move_node_command.*</code>,
 <code>editor/panels/scene_tree_panel.cpp</code>. Tests: <code>tests/render/test_skeletal_animation.cpp</code>,
 <code>tests/nodes/3d/test_skeleton3d.cpp</code> (crossfade, signals, advance, an attachment in the same frame),

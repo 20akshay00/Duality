@@ -1,6 +1,6 @@
 #include "editor/app/editor_settings.h"
 
-#include "editor/document/utf8_path.h"
+#include "duality/asset_pipeline/project/utf8_path.h"
 #include "third_party/nlohmann/json.hpp"
 
 #include <SDL3/SDL.h>

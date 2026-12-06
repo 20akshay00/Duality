@@ -7,8 +7,8 @@
 
 #pragma once
 
-#include "editor/document/instance_paths.h"
-#include "editor/document/scene_document.h"
+#include "editor/document/open_scenes/scene_document.h"
+#include "editor/document/scene_queries/instance_paths.h"
 #include "editor/project/type_catalog.h"
 
 #include <string>

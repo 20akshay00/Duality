@@ -1,7 +1,7 @@
 #include "editor/project/editor_project.h"
 
+#include "duality/asset_pipeline/project/utf8_path.h"
 #include "duality/asset_pipeline/scenes/scene_converter.h" // setProjectScreenPlan
-#include "editor/document/utf8_path.h"
 
 #include <algorithm>
 #include <filesystem>

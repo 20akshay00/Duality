@@ -488,7 +488,7 @@ std::stable_sort(cels.begin(), cels.end(), [](auto *a, auto *b) { return a->laye
     julia: "none(f, v), any(f, v), all(f, v).",
     code: `if (std::none_of(paths.begin(), paths.end(), [&](const std::string &q) { return isInside(p, q); }))
     out.push_back(n); // not inside one already taken`,
-    where: ["editor/document/scene_paths.cpp"] },
+    where: ["editor/document/scene_queries/scene_paths.cpp"] },
   { name: "std::array as a std::map key", since: "C++11", cat: "Types and syntax",
     summary: "std::array<T, N> is a fixed-size array that behaves like a value: it can be copied, returned and compared. Its operator< compares element by element (lexicographically, like strings), which is all std::map needs of a key. So a map can be keyed by a whole 8x8 tile's 64 bytes: the art converter finds whether it has seen a tile (or a flipped copy) before with one lookup.",
     julia: "Like a Dict keyed by an NTuple{64,UInt8} (or a static vector); tuples compare lexicographically too.",
@@ -883,7 +883,7 @@ if (finished_) { worker_.join(); /* read the result */ }`,
     summary: "A character type for UTF-8 text, distinct from char. std::filesystem::path built from a u8string reads it as UTF-8 on every OS, while one built from a plain std::string is read in Windows' local code page there (a name with an accent would be mangled). The editor keeps paths as UTF-8 std::strings and converts at the edge with two small helpers.",
     code: `std::filesystem::path utf8Path(const std::string &t) { return std::u8string(t.begin(), t.end()); }
 std::string utf8Text(const std::filesystem::path &p) { auto s = p.u8string(); return {s.begin(), s.end()}; }`,
-    where: ["editor/document/utf8_path.h"] },
+    where: ["duality/asset_pipeline/project/utf8_path.h"] },
   { name: "Inheriting constructors (using Base::Base)", since: "C++11", cat: "Classes",
     summary: "A derived class that adds nothing to construct can take over its base's constructors with one line instead of writing forwarding ones. The editor's EnginePanic is a std::runtime_error with its own type, so a catch can tell an engine panic from any other error.",
     code: `struct EnginePanic : std::runtime_error
@@ -908,7 +908,7 @@ uint32_t ticks() { return uint32_t(duration_cast<nanoseconds>(steady_clock::now(
     julia: "Like a sorted Set.",
     code: `std::set<std::string> roots = instanceRootPaths(file, sources);
 roots == std::set<std::string>{"level", "level/objects/coin1"}`,
-    where: ["editor/document/instance_paths.h"] },
+    where: ["editor/document/scene_queries/instance_paths.h"] },
   { name: "final", since: "C++11", cat: "Classes",
     summary: "On a virtual function: no derived class may override it again. On a class: no class may derive from it. The editor's TreeEditCommand implements apply() and revert() once (a snapshot of the scene, then change(); revert restores the snapshot) and marks them final, so a command built on it can only write change() and can't break undo by overriding the snapshot.",
     code: `class TreeEditCommand : public SceneCommand
@@ -919,7 +919,7 @@ public:
 protected:
     virtual void change(SceneFile &file) = 0; // what each command writes
 };`,
-    where: ["editor/document/tree_edit_command.h"] },
+    where: ["editor/document/undo/tree_edit_command.h"] },
   { name: "Function pointers and type erasure", since: "C++98", cat: "Types and syntax",
     summary: "A function pointer can be reinterpret_cast to another function pointer type and back; the round trip gives the original, which can then be called (calling it through the wrong type is undefined). A signal's records store every handler as `void (*)()`; Signal<Args...>::emit casts back to `void (*)(Node *, Args...)`, the type it was created with. This is how one non-template list holds handlers of any signature, without std::function or the heap.",
     code: `using Call = void (*)(Node *, Args...);

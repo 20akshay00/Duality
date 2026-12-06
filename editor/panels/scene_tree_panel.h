@@ -26,8 +26,8 @@
 
 #include "editor/app/app_command_list.h"
 #include "editor/app/output_log.h"
-#include "editor/document/instance_insides.h"
-#include "editor/document/scene_document.h"
+#include "editor/document/open_scenes/scene_document.h"
+#include "editor/document/scene_queries/instance_insides.h"
 #include "editor/panels/tree_row.h"
 
 #include <cstdint>

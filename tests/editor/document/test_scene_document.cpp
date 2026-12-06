@@ -1,11 +1,11 @@
 // Tests for the editor's scene document (editor/document/): the node tree read
 // from parent paths, commands with undo and redo, and saving only real changes.
 
-#include "editor/document/rename_node_command.h"
-#include "editor/document/scene_document.h"
-#include "editor/document/set_editable_children_command.h"
-#include "editor/document/set_node_type_command.h"
-#include "editor/document/set_property_command.h"
+#include "editor/document/open_scenes/scene_document.h"
+#include "editor/document/tree_edits/rename_node_command.h"
+#include "editor/document/value_edits/set_editable_children_command.h"
+#include "editor/document/value_edits/set_node_type_command.h"
+#include "editor/document/value_edits/set_property_command.h"
 #include "tests/check.h"
 
 #include <filesystem>

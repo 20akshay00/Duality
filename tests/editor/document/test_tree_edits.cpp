@@ -2,12 +2,12 @@
 // duplicate and move nodes, with their paths and connections kept consistent, unique
 // names, the selection, and undo back to the exact text.
 
-#include "editor/document/add_node_command.h"
-#include "editor/document/delete_node_command.h"
-#include "editor/document/duplicate_node_command.h"
-#include "editor/document/move_node_command.h"
-#include "editor/document/scene_document.h"
-#include "editor/document/scene_paths.h"
+#include "editor/document/open_scenes/scene_document.h"
+#include "editor/document/scene_queries/scene_paths.h"
+#include "editor/document/tree_edits/add_node_command.h"
+#include "editor/document/tree_edits/delete_node_command.h"
+#include "editor/document/tree_edits/duplicate_node_command.h"
+#include "editor/document/tree_edits/move_node_command.h"
 #include "tests/check.h"
 
 namespace {

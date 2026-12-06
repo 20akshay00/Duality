@@ -2,9 +2,9 @@
 
 #include "editor/app/editor_tooltip.h"
 #include "editor/app/text_input.h"
-#include "editor/document/connect_signal_command.h"
-#include "editor/document/disconnect_signal_command.h"
-#include "editor/document/node_values.h"
+#include "editor/document/value_edits/connect_signal_command.h"
+#include "editor/document/value_edits/disconnect_signal_command.h"
+#include "editor/document/scene_queries/node_values.h"
 #include "editor/panels/panel_focus.h"
 #include "editor/project/signal_connections.h"
 #include "duality/pc_tools/monitor/monitor_style.h"

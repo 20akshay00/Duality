@@ -1,6 +1,6 @@
 #include "editor/project/game_runner.h"
 
-#include "editor/document/utf8_path.h"
+#include "duality/asset_pipeline/project/utf8_path.h"
 #include "link/dsi_choice.h"
 
 #include <SDL3/SDL.h>

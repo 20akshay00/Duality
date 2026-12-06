@@ -1,6 +1,6 @@
 #include "editor/project/project_assets.h"
 
-#include "editor/document/utf8_path.h"
+#include "duality/asset_pipeline/project/utf8_path.h"
 #include "duality/nodes/object/registry.h"
 #include "duality/asset_pipeline/source_code/doc_extractor.h"
 #include "duality/asset_pipeline/scenes/scene_converter.h"

@@ -784,10 +784,10 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     instance) or gives the node its script's base type.
 - **The smaller v1 features, part 2: nodes (2026-11-28):**
   - **Copy, Cut, Paste** (Ctrl+C / X / V, the Scene menu and the tree's menu;
-    `editor/document/node_clipboard`, tested): the node and its descendants go to the system
+    `editor/document/tree_edits/node_clipboard`, tested): the node and its descendants go to the system
     clipboard as JSON, with the connections inside the branch (both ends), so they paste into
     another scene too. Paste puts them under the selected node, named uniquely.
-  - **Save branch as scene** and **Make local** (`editor/document/branch_scene`, tested), as
+  - **Save branch as scene** and **Make local** (`editor/document/tree_edits/branch_scene`, tested), as
     Godot's. Save branch writes `scenes/NAME.scene.json` from the node and its descendants (with
     their inner connections) and makes the node an instance of it; connections from the rest of
     the scene to the node itself stay, ones to nodes inside it are dropped (Output counts them).
@@ -817,7 +817,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   node (any node of the scene, indented as the tree; the root by default), then a method of the
   target's type whose arguments are exactly the signal's (as the converter requires), or a new
   name (`on` + the signal by default), with a stub to copy and a button to open the class's
-  file. Connect and Disconnect are scene commands (`editor/document/connect_signal_command`,
+  file. Connect and Disconnect are scene commands (`editor/document/value_edits/connect_signal_command`,
   `disconnect_signal_command`), so they undo; the model is `editor/project/signal_connections`
   (tested). An instance's type is its scene root's, as for the inspector.
 - **Step 3h, part 2: Problems, debug options, export (2026-11-28):**
@@ -940,7 +940,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     insides and lets the canvas pick them, saved as `"editable": true` on the instance (the
     converter checks it is a bool; the game ignores it). Otherwise a click on the canvas selects
     the whole instance. Instances nested in an instance are always one node.
-  - **Lock and group, Godot's way** (2026-11-29, `editor/document/canvas_flags`): **Lock** (Ctrl+L;
+  - **Lock and group, Godot's way** (2026-11-29, `editor/document/scene_queries/canvas_flags`): **Lock** (Ctrl+L;
     Ctrl+Shift+L unlocks) keeps the canvas from picking, box-selecting, dragging or nudging a node and
     everything under it (a click passes through to what's behind); the tree and the Inspector still
     edit it. **Group** (Ctrl+G; Ctrl+Shift+G) makes a canvas click on anything under a node select it
