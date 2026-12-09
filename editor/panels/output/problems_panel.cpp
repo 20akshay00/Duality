@@ -1,6 +1,5 @@
 #include "editor/panels/output/problems_panel.h"
 
-#include "editor/widgets/editor_tooltip.h"
 #include "editor/widgets/panel_focus.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
 
@@ -93,7 +92,7 @@ std::optional<BuildProblem> ProblemsPanel::draw()
                     ImGui::EndPopup();
                 }
                 if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-                    editor_tooltip::text("%s\n%s%s", p.message.c_str(), location(p).c_str(),
+                    ImGui::SetTooltip("%s\n%s%s", p.message.c_str(), location(p).c_str(),
                                          p.file.empty() ? "" : "\nClick to open it there.");
                 ImGui::TableNextColumn();
                 ImGui::TextUnformatted(p.message.c_str());

@@ -1,7 +1,6 @@
 #include "editor/app/editor_settings_window.h"
 
 #include "editor/app/code_editor.h"
-#include "editor/widgets/editor_tooltip.h"
 #include "editor/widgets/text_input.h"
 #include "duality/asset_pipeline/project/utf8_path.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
@@ -26,7 +25,7 @@ void errorLine(const std::string &text)
 void hoverHelp(const char *help)
 {
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-        editor_tooltip::text("%s", help);
+        ImGui::SetTooltip("%s", help);
 }
 
 std::string forwardSlashes(std::string path)

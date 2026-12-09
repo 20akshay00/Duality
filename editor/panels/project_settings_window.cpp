@@ -1,7 +1,6 @@
 #include "editor/widgets/screen_plan_editor.h"
 #include "editor/panels/project_settings_window.h"
 
-#include "editor/widgets/editor_tooltip.h"
 #include "editor/widgets/text_input.h"
 #include "duality/asset_pipeline/project/utf8_path.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
@@ -44,7 +43,7 @@ void label(const char *text, const char *help)
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(text);
     if (help && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-        editor_tooltip::text("%s", help);
+        ImGui::SetTooltip("%s", help);
     ImGui::TableNextColumn();
     ImGui::SetNextItemWidth(-1);
 }
@@ -315,7 +314,7 @@ bool ProjectSettingsWindow::drawScreenPlan(OutputLog &log)
         ImGui::EndCombo();
     }
     if (ImGui::IsItemHovered())
-        editor_tooltip::text("Which video memory bank is for what, for every scene unless a scene names its own:\n"
+        ImGui::SetTooltip("Which video memory bank is for what, for every scene unless a scene names its own:\n"
                              "2D (all of it for 2D), 3D (one texture bank; the 3D screen loses Image layers and half\n"
                              "its sprites), 3DBigTextures, 3DAllVram. The main engine's scene decides (docs/learning/3d.html).");
     if (!builtInRecipeName(project_.vramRecipe))
@@ -392,7 +391,7 @@ bool ProjectSettingsWindow::drawButtonToggles(std::vector<std::string> &buttons,
         }
         ImGui::PopStyleColor(bound ? 2 : 1);
         if (bound && !canEmpty && buttons.size() == 1 && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-            editor_tooltip::text("An action needs a button: bind another first.");
+            ImGui::SetTooltip("An action needs a button: bind another first.");
         ImGui::SameLine(0, std::round(2 * ImGui::GetStyle().FontScaleDpi));
     }
     ImGui::NewLine();
@@ -468,7 +467,7 @@ void ProjectSettingsWindow::drawInputMap(OutputLog &log)
             ImGui::AlignTextToFramePadding();
             ImGui::TextColored(colour(monitor_style::MUTED), "%s", b.name.c_str());
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-                editor_tooltip::text("Built in: menus (Button, Control) use it.");
+                ImGui::SetTooltip("Built in: menus (Button, Control) use it.");
             ImGui::TableNextColumn();
             std::vector<std::string> buttons = rebound ? it->buttons : b.buttons;
             if (drawButtonToggles(buttons, false))

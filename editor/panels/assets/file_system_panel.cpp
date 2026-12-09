@@ -1,7 +1,6 @@
 #include "editor/panels/assets/file_system_panel.h"
 
 #include "editor/widgets/editor_icons.h"
-#include "editor/widgets/editor_tooltip.h"
 #include "editor/widgets/menu_spacing.h"
 #include "editor/widgets/text_input.h"
 #include "editor/widgets/asset_drag.h"

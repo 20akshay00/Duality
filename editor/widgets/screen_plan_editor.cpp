@@ -1,7 +1,6 @@
 #include "editor/widgets/screen_plan_editor.h"
 
 #include "duality/pc_tools/monitor/monitor_style.h"
-#include "editor/widgets/editor_tooltip.h"
 
 #include "imgui.h"
 
@@ -64,7 +63,7 @@ bool drawScreenPlanEditor(ScreenPlanSpec &spec, const VramRecipe &recipe, std::s
                         changed = true;
                     }
                     if (ImGui::IsItemHovered())
-                        editor_tooltip::text("%s", roleHelp(roles[i]));
+                        ImGui::SetTooltip("%s", roleHelp(roles[i]));
                 }
                 ImGui::EndCombo();
             }
@@ -79,7 +78,7 @@ bool drawScreenPlanEditor(ScreenPlanSpec &spec, const VramRecipe &recipe, std::s
                     spec.names[bg] = name;
                 changed |= ImGui::IsItemDeactivatedAfterEdit();
                 if (ImGui::IsItemHovered())
-                    editor_tooltip::text("Nodes on this layer name it in their `layer`.");
+                    ImGui::SetTooltip("Nodes on this layer name it in their `layer`.");
             }
             ImGui::PopID();
         }
@@ -99,7 +98,7 @@ bool drawScreenPlanEditor(ScreenPlanSpec &spec, const VramRecipe &recipe, std::s
     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED), "VRAM recipe: %s",
                        vramRecipeLabel(recipe).c_str());
     if (ImGui::IsItemHovered())
-        editor_tooltip::text("Which video memory bank is for what (docs/learning/3d.html, section 5): the project's "
+        ImGui::SetTooltip("Which video memory bank is for what (docs/learning/3d.html, section 5): the project's "
                              "\"vramRecipe\", or a scene's own.");
     if (!problem.empty())
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::ERR), "Doesn't fit (%s)", problem.c_str());

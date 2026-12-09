@@ -29,7 +29,6 @@
 #include "editor/project/node_types/script_template.h"
 #include "editor/widgets/editor_icons.h"
 #include "editor/widgets/editor_logo.h"
-#include "editor/widgets/editor_tooltip.h"
 #include "editor/widgets/menu_spacing.h"
 #include "editor/widgets/panel_focus.h"
 #include "editor/widgets/text_input.h"
@@ -97,7 +96,7 @@ void EditorApp::drawPlayButtons()
         const ImU32 tint = !enabled ? monitor_style::FAINT : hovered ? monitor_style::BOTTOM : colour;
         drawIcon(ImGui::GetWindowDrawList(), {at.x, std::round(at.y + (h - s) / 2)}, editorIcons().ui(icon), tint);
         if (c && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-            editor_tooltip::text("%s (%s)", c->label.c_str(), ImGui::GetKeyChordName(c->shortcut));
+            ImGui::SetTooltip("%s (%s)", c->label.c_str(), ImGui::GetKeyChordName(c->shortcut));
     };
     const bool running = state == GameRunner::State::Running;
     button("##play", "play", "play.run", running ? monitor_style::TOP : monitor_style::MUTED);
@@ -126,7 +125,7 @@ void EditorApp::drawPlayButtons()
         ImGui::SetNextWindowPos({at.x + comboWidth, at.y + h}, ImGuiCond_Always, {1, 0}); // right-aligned: on screen
     }
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-        editor_tooltip::text("Where Play runs the game.\nEmulator %s: %s\nDSi (Wi-Fi): a debug build, sent "
+        ImGui::SetTooltip("Where Play runs the game.\nEmulator %s: %s\nDSi (Wi-Fi): a debug build, sent "
                              "to a DSi running dlrun (docs/learning/remote-run.html)",
                              emulator ? emulator->name.c_str() : "none", emulator ? emulator->path.c_str() : "");
     if (ImGui::BeginPopup("##target"))

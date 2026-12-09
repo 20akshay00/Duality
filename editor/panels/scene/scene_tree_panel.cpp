@@ -1,5 +1,4 @@
 #include "editor/panels/scene/scene_tree_panel.h"
-#include "editor/widgets/editor_tooltip.h"
 
 #include "editor/document/scene_queries/canvas_flags.h"
 #include "editor/document/value_edits/set_canvas_flag_command.h"
@@ -128,7 +127,7 @@ bool SceneTreePanel::iconButton(const char *id, const EditorIcon &icon, float wi
     const ImU32 colour = !enabled ? monitor_style::FAINT : hovered ? monitor_style::BOTTOM : monitor_style::INK;
     drawIcon(ImGui::GetWindowDrawList(), {(min.x + max.x - s) / 2, (min.y + max.y - s) / 2}, icon, colour);
     if (hovered && tooltip)
-        editor_tooltip::text("%s", tooltip);
+        ImGui::SetTooltip("%s", tooltip);
     return clicked && enabled;
 }
 
@@ -271,7 +270,7 @@ void SceneTreePanel::renameField(SceneDocument &doc, int index, OutputLog &log)
     const bool enter = textInput("##name", newName_, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
     const std::string problem = doc.renameProblem(index, newName_);
     if (!problem.empty() && ImGui::IsItemActive())
-        editor_tooltip::text("%s", problem.c_str());
+        ImGui::SetTooltip("%s", problem.c_str());
     if (enter || ImGui::IsItemDeactivatedAfterEdit())
     {
         if (newName_ != doc.nodeName(index))
@@ -311,7 +310,7 @@ void SceneTreePanel::openMenuItem(const std::string &name)
     {
         ImGui::MenuItem(("Open " + name).c_str(), nullptr, false, false);
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            editor_tooltip::text("A map's scene: it is made from its file in maps/ (edit it in Tiled).");
+            ImGui::SetTooltip("A map's scene: it is made from its file in maps/ (edit it in Tiled).");
     }
 }
 

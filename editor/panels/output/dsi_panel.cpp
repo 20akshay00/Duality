@@ -3,7 +3,6 @@
 #include "editor/panels/output/dsi_panel.h"
 
 #include "duality/pc_tools/monitor/monitor_style.h"
-#include "editor/widgets/editor_tooltip.h"
 #include "imgui.h"
 
 #include <algorithm>
@@ -18,7 +17,7 @@ float ms(uint32_t micros) { return float(micros) / 1000.0f; }
 
 void secondTooltip(const remote::FramesReport &r, int secondsAgo)
 {
-    if (!editor_tooltip::begin())
+    if (!ImGui::BeginTooltip())
         return;
     if (secondsAgo == 0)
         ImGui::TextUnformatted("The last second");

@@ -14,8 +14,7 @@ plain-C++ parts are tested by `tools/test.mk` (`tests/editor/`).
   connections, configuration warnings, the preview's assets); `builds/`: Play and export
   (`game_runner.h`), the registry build, the build's problems, the DSi watch. The three don't include
   each other.
-- `widgets/`: ImGui pieces drawn the editor's way, holding no editor state: the slim checkbox, tight
-  tooltips, `text_input`, pixel icons and logo, `tree_row` (both trees' rows), the focus border, drag
+- `widgets/`: ImGui pieces drawn the editor's way, holding no editor state: the slim checkbox, `text_input`, pixel icons and logo, `tree_row` (both trees' rows), the focus border, drag
   payloads, the screen plan's fields, and `AppCommandList` (named commands with shortcuts, drawn as menu
   items). Above `project/` because the icons read the type catalog.
 - `canvas/`: `preview/` (the scene in the real engine, `preview_platform.cpp`; textures made from its art)
@@ -36,4 +35,5 @@ plain-C++ parts are tested by `tools/test.mk` (`tests/editor/`).
   panel shows a command with `AppCommandList::menuItem`, never its own copy of the action.
 - A helper used by more than one panel or by the canvas goes in `widgets/`; one that knows the open game
   goes in `project/`.
-- Prefer `editor_checkbox.h` and `editor_tooltip.h` to ImGui's own, so rows line up and tooltips stay tight.
+- Prefer `editor_checkbox.h` to ImGui's checkbox, so rows line up. Tooltips are ImGui's own: their padding is
+  `style.TooltipPadding` (monitor_style), so none needs pushing.

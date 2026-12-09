@@ -932,7 +932,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   `hud.h` (and `colours.h`, the palette). Done-check in the editor: Attach script on the Label
   `Hint` wrote `source/hint.h`; adding `int brightness` and `float notAProperty` to it showed
   Brightness in the inspector after the registry build, and not the float.
-  - Also: tooltips have their own, smaller padding (`editor/widgets/editor_tooltip.h`); the default
+  - Also: tooltips have their own, smaller padding (`style.TooltipPadding`, a local change to ImGui); the default
     UI scale is 125 %; TileMapLayer has its own icon; node names in the examples (and the
     Button's `Focus` child) start with a capital, as do the editor's new instances and scene
     roots (`level1` -> `Level1`); the doc extractor no longer takes `input::Button` (an enum)

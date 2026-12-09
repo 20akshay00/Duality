@@ -2,7 +2,6 @@
 #include "editor/canvas/preview/animation_preview.h"
 #include "editor/document/value_edits/set_screen_plan_command.h"
 #include "editor/panels/scene/inspector_panel.h"
-#include "editor/widgets/editor_tooltip.h"
 
 #include "editor/document/undo/command_group.h"
 #include "editor/document/value_edits/set_scene_settings_command.h"
@@ -106,7 +105,7 @@ void InspectorPanel::row(SceneDocument &doc, const CatalogMember &m, const Order
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
     {
         // As Godot's: the property as code names it, its type and default; then what it's for.
-        editor_tooltip::begin();
+        ImGui::BeginTooltip();
         ImGui::PushTextWrapPos(ImGui::GetFontSize() * 30);
         ImGui::TextColored(colour(monitor_style::BOTTOM), "Property");
         ImGui::SameLine();
@@ -160,9 +159,9 @@ void InspectorPanel::row(SceneDocument &doc, const CatalogMember &m, const Order
         if (ImGui::IsItemHovered())
         {
             if (isInherited)
-                editor_tooltip::text("Back to what %s sets", instanceOf.c_str());
+                ImGui::SetTooltip("Back to what %s sets", instanceOf.c_str());
             else
-                editor_tooltip::text("Back to the default");
+                ImGui::SetTooltip("Back to the default");
         }
     }
     ImGui::PopID();
@@ -208,7 +207,7 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
         if (ImGui::SmallButton("Open script"))
             openScript = true;
         if (ImGui::IsItemHovered())
-            editor_tooltip::text("%s, line %d, in the code editor", type->file.c_str(), type->line);
+            ImGui::SetTooltip("%s, line %d, in the code editor", type->file.c_str(), type->line);
     }
     if (!path.empty())
         ImGui::TextColored(colour(monitor_style::MUTED), "path: %s", path.c_str());
@@ -431,7 +430,7 @@ void InspectorPanel::animationSection(const std::string &playerPath, const std::
         ImGui::TextColored(colour(monitor_style::MUTED), "%.2f s%s", double(a->length()) / a->fps,
                            a->loop ? ", loops" : "");
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-            editor_tooltip::text("%d samples at %d a second, %d bones: %d bytes of ROM", a->frameCount, a->fps,
+            ImGui::SetTooltip("%d samples at %d a second, %d bones: %d bytes of ROM", a->frameCount, a->fps,
                                  a->boneCount, a->frameCount * a->boneCount * int(sizeof(BonePose)));
         ImGui::TableNextColumn();
         const bool playing = animationPreview && animationPreview->playing(playerPath, name);
@@ -445,7 +444,7 @@ void InspectorPanel::animationSection(const std::string &playerPath, const std::
         }
         ImGui::EndDisabled();
         if (ImGui::IsItemHovered())
-            editor_tooltip::text(playing ? "Back to the scene as it is" : "Plays it in the canvas (not saved)");
+            ImGui::SetTooltip(playing ? "Back to the scene as it is" : "Plays it in the canvas (not saved)");
         ImGui::PopID();
     }
     ImGui::EndTable();

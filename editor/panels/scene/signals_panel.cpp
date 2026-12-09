@@ -1,6 +1,5 @@
 #include "editor/panels/scene/signals_panel.h"
 
-#include "editor/widgets/editor_tooltip.h"
 #include "editor/widgets/text_input.h"
 #include "editor/document/value_edits/connect_signal_command.h"
 #include "editor/document/value_edits/disconnect_signal_command.h"
@@ -82,7 +81,7 @@ std::optional<SignalsPanelOpen> SignalsPanel::draw(SceneDocument *doc, const Typ
         ImGui::SameLine(0, 0);
         ImGui::TextColored(colour(monitor_style::MUTED), "%s", s.type.c_str());
         if (!s.summary.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-            editor_tooltip::text("%s", s.summary.c_str());
+            ImGui::SetTooltip("%s", s.summary.c_str());
         ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::CalcTextSize("Connect").x - 2 * ImGui::GetStyle().FramePadding.x);
         if (ImGui::SmallButton("Connect"))
         {
@@ -108,13 +107,13 @@ std::optional<SignalsPanelOpen> SignalsPanel::draw(SceneDocument *doc, const Typ
                 open_ = SignalsPanelOpen{target->file, std::max(target->line, 1)};
             ImGui::EndDisabled();
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort | ImGuiHoveredFlags_AllowWhenDisabled))
-                editor_tooltip::text(target && !target->file.empty() ? "Open %s" : "%s has no source file of the game's",
+                ImGui::SetTooltip(target && !target->file.empty() ? "Open %s" : "%s has no source file of the game's",
                                      target ? target->file.c_str() : "The target");
             ImGui::SameLine();
             if (ImGui::SmallButton("x"))
                 disconnect = i;
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-                editor_tooltip::text("Disconnect");
+                ImGui::SetTooltip("Disconnect");
             ImGui::Unindent();
             ImGui::PopID();
         }

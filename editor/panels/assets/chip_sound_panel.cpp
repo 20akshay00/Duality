@@ -2,7 +2,6 @@
 
 #include "editor/panels/assets/asset_audio.h"
 #include "editor/widgets/editor_checkbox.h"
-#include "editor/widgets/editor_tooltip.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
 #include "duality/asset_pipeline/sound/chip_sound_presets.h"
 
@@ -154,7 +153,7 @@ void ChipSoundPanel::draw(const std::string &absolutePath, AssetAudio &audio)
             changed(audio);
         }
         if (ImGui::IsItemHovered())
-            editor_tooltip::text(k < CHIP_PRESET_COUNT ? "A new %s sound, made at random (again: another)"
+            ImGui::SetTooltip(k < CHIP_PRESET_COUNT ? "A new %s sound, made at random (again: another)"
                                                        : "%s: some of the numbers moved a little",
                                  label);
     }
@@ -185,7 +184,7 @@ void ChipSoundPanel::draw(const std::string &absolutePath, AssetAudio &audio)
             ImGui::AlignTextToFramePadding();
             ImGui::TextColored(colour(monitor_style::MUTED), "%s", p.label);
             if (ImGui::IsItemHovered())
-                editor_tooltip::text("%s\n\"%s\" in the file", p.help, p.key);
+                ImGui::SetTooltip("%s\n\"%s\" in the file", p.help, p.key);
             ImGui::TableNextColumn();
             ImGui::SetNextItemWidth(-1);
             ImGui::PushID(p.key);

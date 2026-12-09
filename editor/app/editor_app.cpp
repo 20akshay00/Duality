@@ -31,7 +31,6 @@
 #include "editor/project/node_types/script_template.h"
 #include "editor/widgets/editor_icons.h"
 #include "editor/widgets/editor_logo.h"
-#include "editor/widgets/editor_tooltip.h"
 #include "editor/widgets/menu_spacing.h"
 #include "editor/widgets/panel_focus.h"
 #include "editor/widgets/text_input.h"

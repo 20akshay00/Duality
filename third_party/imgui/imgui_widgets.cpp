@@ -933,16 +933,18 @@ bool ImGui::CloseButton(ImGuiID id, const ImVec2& pos)
     RenderNavCursor(bb, id, ImGuiNavRenderCursorFlags_Compact);
     const ImU32 cross_col = GetColorU32(ImGuiCol_Text);
     const ImVec2 cross_center = bb.GetCenter();
-    // duality: a pixel cross (blocks of FontSize/7, four per arm pair), smaller and bolder than
-    // the stock thin line, like the editor's pixel icons. (third_party/imgui/README.md)
-    const float cross_px = ImMax(1.0f, ImFloor(g.FontSize / 7.0f));
-    const ImVec2 cross_origin = ImFloor(cross_center);
-    for (int i = -2; i < 2; i++)
+    // duality: a pixel cross, 7 by 7 blocks, one block thick, like the editor's pixel icons. The
+    // size is odd so the two arms share one centre block. A block is FontSize/14 px (1 px at the
+    // usual size). (third_party/imgui/README.md)
+    const float cross_px = ImMax(1.0f, ImFloor(g.FontSize / 14.0f));
+    const ImVec2 cross_origin = ImFloor(cross_center - ImVec2(cross_px, cross_px) * 0.5f); // the centre block's corner
+    for (int i = -3; i <= 3; i++)
     {
         const float y = cross_origin.y + i * cross_px;
-        const float x1 = cross_origin.x + i * cross_px, x2 = cross_origin.x + (-1 - i) * cross_px;
+        const float x1 = cross_origin.x + i * cross_px, x2 = cross_origin.x - i * cross_px;
         window->DrawList->AddRectFilled(ImVec2(x1, y), ImVec2(x1 + cross_px, y + cross_px), cross_col);
-        window->DrawList->AddRectFilled(ImVec2(x2, y), ImVec2(x2 + cross_px, y + cross_px), cross_col);
+        if (i != 0)
+            window->DrawList->AddRectFilled(ImVec2(x2, y), ImVec2(x2 + cross_px, y + cross_px), cross_col);
     }
 
     return pressed;

@@ -23,7 +23,6 @@
 #include "editor/project/node_types/script_template.h"
 #include "editor/widgets/asset_drag.h"
 #include "editor/widgets/editor_icons.h"
-#include "editor/widgets/editor_tooltip.h"
 #include "editor/widgets/panel_focus.h"
 #include "editor/widgets/pixel_sampling.h"
 #include "editor/widgets/screen_plan_editor.h"
@@ -111,7 +110,7 @@ bool iconToggle(const char *id, const char *icon, bool on, const char *tip, bool
                                  : monitor_style::MUTED;
     drawIcon(draw, {std::round(at.x + (w - s) / 2), std::round(at.y + (h - s) / 2)}, editorIcons().ui(icon), tint);
     if (tip && hovered)
-        editor_tooltip::text("%s", tip);
+        ImGui::SetTooltip("%s", tip);
     return clicked;
 }
 
@@ -123,7 +122,7 @@ void toggleButton(const char *label, bool on, const char *tip, bool &clicked)
     if (on)
         ImGui::PopStyleColor();
     if (tip && ImGui::IsItemHovered())
-        editor_tooltip::text("%s", tip);
+        ImGui::SetTooltip("%s", tip);
 }
 
 } // namespace
@@ -307,7 +306,7 @@ void CanvasPanel::drawSnap3D()
     if (ImGui::Button(steps))
         ImGui::OpenPopup("##snapSteps3D");
     if (ImGui::IsItemHovered())
-        editor_tooltip::text("The snapping steps: a move, a turn, a scale (click to change)");
+        ImGui::SetTooltip("The snapping steps: a move, a turn, a scale (click to change)");
     if (ImGui::BeginPopup("##snapSteps3D"))
     {
         const float w = ImGui::GetFontSize() * 6 + style.FramePadding.x * 2;
@@ -442,7 +441,7 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const Canvas
     if (ImGui::InputInt("##grid", &grid_, 1, 8))
         grid_ = std::clamp(grid_, 1, 256);
     if (ImGui::IsItemHovered())
-        editor_tooltip::text("Grid size in pixels (8: a DS tile)");
+        ImGui::SetTooltip("Grid size in pixels (8: a DS tile)");
 }
 
 float CanvasPanel::layoutMenusWidth(const SceneDocument &doc)
@@ -464,7 +463,7 @@ void CanvasPanel::drawPlanMenu(SceneDocument &doc)
         ImGui::OpenPopup("##plan");
     }
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-        editor_tooltip::text("The screen plan: what each background layer (BG0-BG3) is for on this scene's\n"
+        ImGui::SetTooltip("The screen plan: what each background layer (BG0-BG3) is for on this scene's\n"
                              "screens. %s", own ? "This scene has its own (*)." : "The project's (Project settings).");
     if (!ImGui::BeginPopup("##plan"))
         return;
@@ -506,7 +505,7 @@ void CanvasPanel::drawLayoutMenus(SceneDocument &doc, const CanvasAlongside &alo
         ImGui::EndCombo();
     }
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-        editor_tooltip::text("How much of the DS this scene takes (its file's \"layout\"):\n"
+        ImGui::SetTooltip("How much of the DS this scene takes (its file's \"layout\"):\n"
                              "Both screens: one world over the two (the bottom screen at y 256).\n"
                              "One screen: its own world from (0, 0); the other screen's scene runs on.\n"
                              "The screen is where it goes when nothing else says (the start scene).");
@@ -530,7 +529,7 @@ void CanvasPanel::drawLayoutMenus(SceneDocument &doc, const CanvasAlongside &alo
         ImGui::EndCombo();
     }
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-        editor_tooltip::text("A one-screen scene to show on the other screen in the Screens view, dimmed: what\n"
+        ImGui::SetTooltip("A one-screen scene to show on the other screen in the Screens view, dimmed: what\n"
                              "the player sees beside this one. For reference only: it isn't saved in the scene.");
 }
 
@@ -1350,7 +1349,7 @@ void CanvasPanel::drawStatus(const DocumentView &dv, const std::vector<std::stri
         const ImVec2 m = ImGui::GetIO().MousePos;
         if (m.x >= p.x && m.x <= b.x && m.y >= a.y && m.y <= b.y)
         {
-            editor_tooltip::begin();
+            ImGui::BeginTooltip();
             for (const std::string &pr : problems)
                 ImGui::TextUnformatted(pr.c_str());
             ImGui::EndTooltip();

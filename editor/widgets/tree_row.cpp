@@ -1,7 +1,6 @@
 #include "editor/widgets/tree_row.h"
 
 #include "editor/widgets/editor_icons.h"
-#include "editor/widgets/editor_tooltip.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
 
 #include "imgui_internal.h" // RenderTextEllipsis
@@ -57,7 +56,7 @@ void TreeRow::begin(const TreeRowLook &look)
     clicked_ = ImGui::IsItemClicked(ImGuiMouseButton_Left) || ImGui::IsItemClicked(ImGuiMouseButton_Right);
     doubleClicked_ = hovered_ && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
     if (hovered_ && !look.tooltip.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
-        editor_tooltip::text("%s", look.tooltip.c_str());
+        ImGui::SetTooltip("%s", look.tooltip.c_str());
 }
 
 TreeRowEvents TreeRow::end(const TreeRowLook &look, const std::function<void()> &nameField)
@@ -125,7 +124,7 @@ TreeRowEvents TreeRow::end(const TreeRowLook &look, const std::function<void()> 
             drawIcon(draw, {right + (bw - s) / 2, std::round(midY - s / 2)}, *b.icon,
                      hovered ? monitor_style::BOTTOM : b.colour);
         if (hovered && !b.tooltip.empty())
-            editor_tooltip::text("%s", b.tooltip.c_str());
+            ImGui::SetTooltip("%s", b.tooltip.c_str());
     }
 
     // The name (or the field that renames it), ending in "..." before the buttons when it's cut.

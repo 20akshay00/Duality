@@ -53,6 +53,7 @@ Fonts apply(float displayScale)
     style = ImGuiStyle();
     // The identity's 4 px grid and small radii.
     style.WindowPadding = {12, 12};
+    style.TooltipPadding = {7, 5}; // every tooltip and drag preview: a line or two of text
     style.FramePadding = {8, 4};
     style.ItemSpacing = {8, 4};
     style.ItemInnerSpacing = {4, 4};

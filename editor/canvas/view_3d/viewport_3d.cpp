@@ -1,6 +1,5 @@
 #include "editor/canvas/view_3d/viewport_3d.h"
 
-#include "editor/widgets/editor_tooltip.h"
 
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/directional_light3d.h"
@@ -184,7 +183,7 @@ void Viewport3D::drawViewMenu(OrbitCamera &camera, bool &throughCamera, const Pr
     if (throughCamera)
         ImGui::PopStyleColor();
     if (ImGui::IsItemHovered())
-        editor_tooltip::text("Through the scene's Camera3D: the main screen as the DS shows it (click: select)");
+        ImGui::SetTooltip("Through the scene's Camera3D: the main screen as the DS shows it (click: select)");
 }
 
 // Godot's: an arm with a lettered dot for each positive axis, a plain dot for each negative one.
@@ -238,7 +237,7 @@ std::optional<OrbitView> Viewport3D::drawCompass(const OrbitCamera &camera, Canv
     if (!hovered)
         return std::nullopt;
     static const char *const NAMES[] = {"front", "back", "right", "left", "top", "bottom"};
-    editor_tooltip::text("Look from the %s", NAMES[int(hovered->view)]);
+    ImGui::SetTooltip("Look from the %s", NAMES[int(hovered->view)]);
     return hovered->view;
 }
 
@@ -549,7 +548,7 @@ bool Viewport3D::handleGizmo(const OrbitCamera &camera, PreviewScene &preview, N
     }
     drawGizmoShapes(shapes, origin, gizmo_.dragging() ? gizmo_.handle() : hovered);
     if (hovered != Gizmo3DHandle::None)
-        editor_tooltip::text("%s%s", handleVerb(hovered),
+        ImGui::SetTooltip("%s%s", handleVerb(hovered),
                              tools.snap.on ? "" : "  (snapping off: Ctrl or the Snap button turns it on)");
     return gizmo_.dragging() || hovered != Gizmo3DHandle::None || result.gizmoFinished;
 }
