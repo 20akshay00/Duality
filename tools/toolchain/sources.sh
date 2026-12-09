@@ -20,6 +20,18 @@ work="$out/work"
 rm -rf "$work"; mkdir -p "$work/msys2" "$work/wonderful/upstream"
 lines=$(cat "$@" | grep -v '^#' | sort -u)
 
+# retry COMMAND...: Codeberg sometimes answers 503 for a while, so each git download gets four tries, over three minutes.
+# A failed clone's folder (its last argument) is removed before the next.
+retry() {
+    local i
+    for i in 1 2 3 4; do
+        "$@" && return
+        [ "$2" = clone ] && rm -rf "${@: -1}"
+        [ $i = 4 ] || { echo "retrying in $((30 * i)) s: $*" >&2; sleep $((30 * i)); }
+    done
+    return 1
+}
+
 # --- MSYS2: one signed archive per package base.
 while read -r repo base version; do
     file="$base-$version.src.tar.zst"
@@ -30,8 +42,8 @@ while read -r repo base version; do
 done < <(echo "$lines" | awk '$1 == "msys2" { print $2, $3, $4 }')
 
 # --- The recipe repositories, with their whole history.
-git clone -q https://codeberg.org/WonderfulToolchain/wonderful-packages.git "$work/wp"
-git clone -q https://codeberg.org/blocksds/packages.git "$work/bp"
+retry git clone -q https://codeberg.org/WonderfulToolchain/wonderful-packages.git "$work/wp"
+retry git clone -q https://codeberg.org/blocksds/packages.git "$work/bp"
 
 # recipe_version FOLDER SYSTEM: the version a PKGBUILD in FOLDER builds, as pacman prints it.
 # Sourcing a recipe only sets variables; its build functions don't run.
@@ -114,11 +126,11 @@ fetch() {
             local branch=()
             [ "${ref%%=*}" = branch ] && branch=(--single-branch -b "${ref#branch=}")
             rm -rf "$work/commits"
-            git clone -q --bare --filter=tree:0 "${branch[@]}" "$url" "$work/commits"
+            retry git clone -q --bare --filter=tree:0 "${branch[@]}" "$url" "$work/commits"
             want=$(git -C "$work/commits" rev-parse "$commit^{commit}")
         fi
         rm -rf "$work/clone"; git init -q "$work/clone"
-        git -C "$work/clone" fetch -q --depth 1 "$url" "$want"
+        retry git -C "$work/clone" fetch -q --depth 1 "$url" "$want"
         git -C "$work/clone" checkout -q FETCH_HEAD
         tar cf - -C "$work" --exclude=.git --transform "s|^clone|$name-$at|" clone | xz -T0 > "$file"
         ;;
@@ -156,7 +168,7 @@ for tag in $(echo "$lines" | awk '$1 == "blocksds" { print $3 }' | sort -u); do
     echo "all blocksds-toolchain $v blocksds-packages blocksds-toolchain $commit" | tee -a "$manifest"
     [ $list = yes ] && { echo "  git https://codeberg.org/blocksds/sdk at $tag, with submodules"; continue; }
     rm -rf "$work/sdk"
-    git clone -q --depth 1 --recurse-submodules --shallow-submodules -b "$tag" \
+    retry git clone -q --depth 1 --recurse-submodules --shallow-submodules -b "$tag" \
         https://codeberg.org/blocksds/sdk "$work/sdk"
     (cd "$work" && tar cf - --exclude=.git "sdk") | xz -T0 > "$work/wonderful/upstream/blocksds-sdk-$tag.tar.xz"
 done
