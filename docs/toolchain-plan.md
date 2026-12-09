@@ -247,6 +247,9 @@ settings, Paths), and names the full zip as the other way.
     wf-pacman installed the repacked package on both. Its hooks rewrite the package's other binaries
     after install (Linux: loader paths, static ones skipped; macOS: signatures, every binary), so
     `-Qkk` always reports altered files; the job runs the three tools instead. Upstream BlocksDS is
-    now 2.0.2; that run's Windows full zip built the showcase with it.
+    now 2.0.2; that run's Windows full zip built the showcase with it. **Run 48419383421 (`d394b1e`,
+    2026-12-10) passed every job, sources included**: full zips Windows 401 MB, Linux 210 MB, macOS
+    151 MB; the two source files together 932 MB. So D4's work is done; the first tag will be the
+    first release with full zips (the `release` job runs only for tags, so it is still untried).
   - `wf-config` no longer knows the repository name `blocks`, so both installers write
     `etc/pacman.d/10-blocksds.conf` themselves, as the spike did.
