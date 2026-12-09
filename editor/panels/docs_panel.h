@@ -9,7 +9,9 @@
 // The text is the `///` docs the build extracts (docs.json), the same as the tooltips
 // (docs/architecture.md, step 3j).
 //
-// Help > Docs, or F1: opens at the selected node's type.
+// Under them, "Editor": the Toolbars page, every toolbar control's full help (widgets/toolbar_help.h).
+//
+// Help > Docs, or F1: opens at the hovered toolbar control's help, else at the selected node's type.
 
 #pragma once
 
@@ -26,6 +28,7 @@ public:
     static constexpr const char *WINDOW_ID = "Docs";
 
     void show(const std::string &type); // opens the panel at `type` ("" keeps the page)
+    void showToolbarHelp(const std::string &helpId); // opens the Toolbars page, scrolled to the control
     bool isOpen() const { return open_; }
 
     // Draws it while open, opening as a tab in `centralNode` (beside the scenes); a walkthrough page to
@@ -37,10 +40,20 @@ private:
     void drawPages(const TypeCatalog &catalog);
     void drawTypePage(const TypeCatalog &catalog);
     void drawScriptingPage(const TypeCatalog &catalog);
+    void drawEditorPages();
+    void drawToolbarsPage();
+
+    enum class PageKind
+    {
+        Type,
+        Scripting,
+        Toolbars,
+    };
 
     bool open_ = false, focus_ = false;
-    std::string page_ = "Node"; // a type's name, or a reference page's while `scriptingPage_`
-    bool scriptingPage_ = false;
+    std::string page_ = "Node"; // a type's name, or a reference page's while Scripting
+    PageKind kind_ = PageKind::Type;
+    std::string scrollToHelp_; // the toolbar control to scroll to, once
     std::string filter_;
     std::optional<std::string> walkthrough_;
 };

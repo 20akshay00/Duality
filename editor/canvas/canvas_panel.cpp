@@ -27,6 +27,7 @@
 #include "editor/widgets/panel_focus.h"
 #include "editor/widgets/pixel_sampling.h"
 #include "editor/widgets/screen_plan_editor.h"
+#include "editor/widgets/toolbar_tooltip.h"
 
 #include <algorithm>
 #include <cfloat>
@@ -91,7 +92,7 @@ int layoutIndex(const SceneSettings &s)
 
 // A square button with a UI icon (editor/icons/ui), lit while `on`; flat until hovered; faint
 // and inert while not enabled.
-bool iconToggle(const char *id, const char *icon, bool on, const char *tip, bool enabled = true)
+bool iconToggle(const char *id, const char *icon, bool on, const char *helpId, bool enabled = true)
 {
     const ImGuiStyle &style = ImGui::GetStyle();
     const float h = ImGui::GetFrameHeight(), s = iconSize();
@@ -108,20 +109,18 @@ bool iconToggle(const char *id, const char *icon, bool on, const char *tip, bool
                        : hovered ? monitor_style::BOTTOM
                                  : monitor_style::MUTED;
     drawIcon(draw, {std::round(at.x + (w - s) / 2), std::round(at.y + (h - s) / 2)}, editorIcons().ui(icon), tint);
-    if (tip && hovered)
-        ImGui::SetTooltip("%s", tip);
+    toolbarTooltip(helpId);
     return clicked;
 }
 
-void toggleButton(const char *label, bool on, const char *tip, bool &clicked)
+void toggleButton(const char *label, bool on, const char *helpId, bool &clicked)
 {
     if (on)
         ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
     clicked = ImGui::Button(label);
     if (on)
         ImGui::PopStyleColor();
-    if (tip && ImGui::IsItemHovered())
-        ImGui::SetTooltip("%s", tip);
+    toolbarTooltip(helpId);
 }
 
 } // namespace
@@ -291,14 +290,11 @@ void CanvasPanel::drawSnap3D()
 {
     const ImGuiStyle &style = ImGui::GetStyle();
     bool clicked = false;
-    toggleButton("Local", localAxes_,
-                 "Move and rotate along the node's own axes (T); off: the world's. Scale always uses its own.", clicked);
+    toggleButton("Local", localAxes_, "snap.local", clicked);
     if (clicked)
         localAxes_ = !localAxes_;
     ImGui::SameLine(0, editor_metrics::inGroup());
-    if (iconToggle("##snap", "snap", snap_,
-                   "Snap: moves, turns and scales in steps (Ctrl while dragging: the opposite). A dropped model "
-                   "lands on the grid."))
+    if (iconToggle("##snap", "snap", snap_, "snap.3d"))
         snap_ = !snap_;
     ImGui::SameLine(0, editor_metrics::inGroup());
     char steps[64];
@@ -306,8 +302,7 @@ void CanvasPanel::drawSnap3D()
                   double(snap3D_.degrees), double(snap3D_.scalePercent));
     if (ImGui::Button(steps))
         ImGui::OpenPopup("##snapSteps3D");
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("The snapping steps: a move, a turn, a scale (click to change)");
+    toolbarTooltip("snap.steps");
     if (ImGui::BeginPopup("##snapSteps3D"))
     {
         const float w = ImGui::GetFontSize() * 6 + style.FramePadding.x * 2;
@@ -330,16 +325,12 @@ void CanvasPanel::drawViewTabs(DocumentView &dv)
 {
     static const struct
     {
-        const char *label, *tip;
+        const char *label, *helpId;
         CanvasMode mode;
-    } VIEWS[] = {{"World", "The whole scene (Tab: Screens)", CanvasMode::World},
-                 {"Screens", "Both DS screens, as the DS shows them (Tab: World)", CanvasMode::Screens},
-                 {"3D",
-                  "The 3D nodes from the editor's camera, drawn as the DS draws them. Middle drag: orbit "
-                  "(Shift, or Space + drag: pan); wheel: zoom; right drag + W A S D Q E: fly; F: frame; Home: reset; "
-                  "numpad 1 / 3 / 7: front, right, top (Ctrl: the other side); 5: orthogonal",
-                  CanvasMode::ThreeD},
-                 {"Source", "The scene file, as Save writes it", CanvasMode::Text}};
+    } VIEWS[] = {{"World", "view.world", CanvasMode::World},
+                 {"Screens", "view.screens", CanvasMode::Screens},
+                 {"3D", "view.3d", CanvasMode::ThreeD},
+                 {"Source", "view.source", CanvasMode::Text}};
     if (!ImGui::BeginTabBar("##views", ImGuiTabBarFlags_FittingPolicyShrink))
         return;
     // A mode set elsewhere is asked for (SetSelected) until the bar shows it; meanwhile the bar's
@@ -350,8 +341,7 @@ void CanvasPanel::drawViewTabs(DocumentView &dv)
     {
         const ImGuiTabItemFlags flags = asking && v.mode == dv.mode ? ImGuiTabItemFlags_SetSelected : 0;
         const bool open = ImGui::BeginTabItem(v.label, nullptr, flags);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-            ImGui::SetTooltip("%s", v.tip);
+        toolbarTooltip(v.helpId, ImGuiHoveredFlags_DelayShort);
         if (open)
         {
             shown = v.mode;
@@ -420,27 +410,17 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const Canvas
     {
         static const struct
         {
-            const char *id, *icon, *tip;
+            const char *id, *icon, *helpId;
             CanvasTool tool;
-        } TOOLS[] = {{"##select", "tool_select",
-                      "Select (Q): click to select, drag to move. Shift+click: add or remove; drag on empty space: a "
-                      "box; Alt+click: the next thing under the cursor (what's covered)",
-                      CanvasTool::Select},
-                     {"##move", "tool_move",
-                      "Move (W): drag the arrows (3D: an arrow along its axis, a square across its plane)",
-                      CanvasTool::Move},
-                     {"##rotate", "tool_rotate",
-                      "Rotate (E): drag the ring; Shift: 15 degree steps (3D: a ring about its axis, the outer one "
-                      "about the line of sight)",
-                      CanvasTool::Rotate},
-                     {"##scale", "tool_scale",
-                      "Scale (R): drag the squares (3D: a box along its axis, the centre for all three)",
-                      CanvasTool::Scale}};
+        } TOOLS[] = {{"##select", "tool_select", "tool.select", CanvasTool::Select},
+                     {"##move", "tool_move", "tool.move", CanvasTool::Move},
+                     {"##rotate", "tool_rotate", "tool.rotate", CanvasTool::Rotate},
+                     {"##scale", "tool_scale", "tool.scale", CanvasTool::Scale}};
         for (const auto &t : TOOLS)
         {
             if (&t != &TOOLS[0])
                 ImGui::SameLine(0, editor_metrics::joined());
-            if (iconToggle(t.id, t.icon, tool_.tool == t.tool, t.tip))
+            if (iconToggle(t.id, t.icon, tool_.tool == t.tool, t.helpId))
                 tool_.tool = t.tool;
         }
         // A one-pixel line, the bar's height, between the tools and the flags.
@@ -456,12 +436,10 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const Canvas
         const std::vector<int> own = doc.selected >= 0 && doc.selectedInner.empty() ? doc.selection() : std::vector<int>();
         static const struct
         {
-            const char *id, *icon, *tip;
+            const char *id, *icon, *helpId;
             CanvasFlag flag;
-        } FLAGS[] = {{"##lock", "lock", "Lock (Ctrl+L): the canvas can't select or move it, nor what's under it",
-                      CanvasFlag::Locked},
-                     {"##group", "group", "Group (Ctrl+G): a click on its children in the canvas selects it",
-                      CanvasFlag::Grouped}};
+        } FLAGS[] = {{"##lock", "lock", "flag.lock", CanvasFlag::Locked},
+                     {"##group", "group", "flag.group", CanvasFlag::Grouped}};
         for (const auto &f : FLAGS)
         {
             bool all = !own.empty();
@@ -469,7 +447,7 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const Canvas
                 all = all && canvas_flags::has(doc.file(), n, f.flag);
             if (&f != &FLAGS[0])
                 ImGui::SameLine(0, editor_metrics::joined());
-            if (iconToggle(f.id, f.icon, all, f.tip, !own.empty()))
+            if (iconToggle(f.id, f.icon, all, f.helpId, !own.empty()))
             {
                 std::vector<int> change;
                 for (int n : own)
@@ -500,15 +478,13 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const Canvas
     // Snapping, against the right edge: the toggle and the grid's size.
     const float gridWidth = ImGui::GetFontSize() * 5;
     placeGroup(iconWidth + editor_metrics::inGroup() + gridWidth, true);
-    if (iconToggle("##snap", "snap", snap_,
-                   "Snap: move to the grid (Ctrl while dragging: the opposite). Always to whole pixels."))
+    if (iconToggle("##snap", "snap", snap_, "snap.2d"))
         snap_ = !snap_;
     ImGui::SameLine(0, editor_metrics::inGroup());
     ImGui::SetNextItemWidth(gridWidth);
     if (ImGui::InputInt("##grid", &grid_, 1, 8))
         grid_ = std::clamp(grid_, 1, 256);
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Grid size in pixels (8: a DS tile)");
+    toolbarTooltip("snap.grid");
 }
 
 // The scene's layout ("Both screens"): what the world view changes with. The plan in effect is
@@ -529,8 +505,7 @@ void CanvasPanel::drawSceneMenu(SceneDocument &doc, const ScreenPlanSpec &projec
         planDraft_ = own ? *own : projectPlan; // a new plan of its own starts as the project's
         ImGui::OpenPopup("##scenePopup");
     }
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-        ImGui::SetTooltip("This scene's layout and screen plan (click to change)");
+    toolbarTooltip("scene", ImGuiHoveredFlags_DelayShort);
     if (!ImGui::BeginPopup("##scenePopup"))
         return;
 
@@ -593,9 +568,7 @@ void CanvasPanel::drawBeside(SceneDocument &doc, const CanvasAlongside &alongsid
                 alongsideChoice_ = name;
         ImGui::EndCombo();
     }
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-        ImGui::SetTooltip("A one-screen scene to show on the other screen in the Screens view, dimmed: what\n"
-                          "the player sees beside this one. For reference only: it isn't saved in the scene.");
+    toolbarTooltip("beside", ImGuiHoveredFlags_DelayShort);
 }
 
 void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures,

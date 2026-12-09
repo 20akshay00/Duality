@@ -32,6 +32,7 @@
 #include "editor/widgets/editor_metrics.h"
 #include "editor/widgets/panel_focus.h"
 #include "editor/widgets/text_input.h"
+#include "editor/widgets/toolbar_tooltip.h"
 
 #include "backends/imgui_impl_sdl3.h"
 #include "backends/imgui_impl_sdlrenderer3.h"
@@ -124,10 +125,7 @@ void EditorApp::drawPlayButtons()
         draw->AddLine({cx, cy + arrow / 4}, {cx + arrow / 2, cy - arrow / 4}, ink, t);
         ImGui::SetNextWindowPos({at.x + comboWidth, at.y + h}, ImGuiCond_Always, {1, 0}); // right-aligned: on screen
     }
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-        ImGui::SetTooltip("Where Play runs the game.\nEmulator %s: %s\nDSi (Wi-Fi): a debug build, sent "
-                             "to a DSi running dlrun (docs/learning/remote-run.html)",
-                             emulator ? emulator->name.c_str() : "none", emulator ? emulator->path.c_str() : "");
+    toolbarTooltip("play.target", ImGuiHoveredFlags_DelayShort);
     if (ImGui::BeginPopup("##target"))
     {
         // Compact rows: the checkboxes take a frame's height, roomy for a menu; without the frames'

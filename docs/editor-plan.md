@@ -53,6 +53,9 @@ doesn't need.
   sentence of its documentation (section 5.12), its type, its default, and its shortcut.
 - The tooltip appears after a short delay. Holding `Alt` shows it at once.
 - `F1` opens the full documentation for whatever is hovered or selected.
+- A toolbar control's tooltip is two lines: its name and shortcut, then the first sentence of its help.
+  The whole help is on the Docs panel's Editor > Toolbars page (`editor/widgets/toolbar_help.h`), where
+  `F1` over the control opens it. A test keeps each line within 64 characters.
 
 ### 2.3 Undo
 
@@ -579,7 +582,7 @@ Each has a recommendation in the text:
 
 ## 10. Interface tidy-up (agreed 2026-12-09)
 
-One step per session. Status: U1 and U2 built, waiting to be seen in the editor; U3 done (seen 2026-12-09).
+One step per session. Status: U1, U2 and U4 built, waiting to be seen in the editor; U3 done (seen 2026-12-09).
 
 | Step | Contents | Done when |
 |---|---|---|

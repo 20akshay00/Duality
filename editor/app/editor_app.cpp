@@ -34,6 +34,7 @@
 #include "editor/widgets/editor_metrics.h"
 #include "editor/widgets/panel_focus.h"
 #include "editor/widgets/text_input.h"
+#include "editor/widgets/toolbar_tooltip.h"
 
 #include "backends/imgui_impl_sdl3.h"
 #include "backends/imgui_impl_sdlrenderer3.h"
@@ -1220,6 +1221,11 @@ void EditorApp::pollOutsideChanges()
 
 void EditorApp::showDocs()
 {
+    if (const char *help = hoveredToolbarHelp())
+    {
+        docsPanel_.showToolbarHelp(help);
+        return;
+    }
     std::string type;
     if (SceneDocument *doc = scenes_.active(); doc && doc->selected >= 0 && doc->selected < doc->nodeCount())
         type = resolveNodeValues(doc->file(), doc->selected, doc->selectedInner,

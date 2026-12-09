@@ -3,6 +3,7 @@
 #include "editor/widgets/editor_icons.h"
 #include "editor/widgets/text_input.h"
 #include "editor/widgets/panel_focus.h"
+#include "editor/widgets/toolbar_help.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
 
 #include <algorithm>
@@ -225,7 +226,7 @@ void DocsPanel::show(const std::string &type)
     if (!type.empty())
     {
         page_ = type;
-        scriptingPage_ = false;
+        kind_ = PageKind::Type;
     }
 }
 
@@ -254,18 +255,21 @@ std::optional<std::string> DocsPanel::draw(const TypeCatalog &catalog, ImGuiID c
             const std::string f = lower(filter_);
             for (const CatalogType &t : catalog.types())
                 if ((matches(t.name, f) || anyMatches(t.code, f)) &&
-                    ImGui::Selectable(t.name.c_str(), !scriptingPage_ && t.name == page_))
+                    ImGui::Selectable(t.name.c_str(), kind_ == PageKind::Type && t.name == page_))
                 {
                     page_ = t.name;
-                    scriptingPage_ = false;
+                    kind_ = PageKind::Type;
                 }
         }
         drawPages(catalog);
+        drawEditorPages();
         ImGui::EndChild();
         ImGui::SameLine();
         ImGui::BeginChild("##page");
-        if (scriptingPage_)
+        if (kind_ == PageKind::Scripting)
             drawScriptingPage(catalog);
+        else if (kind_ == PageKind::Toolbars)
+            drawToolbarsPage();
         else
             drawTypePage(catalog);
         ImGui::EndChild();
@@ -284,10 +288,10 @@ void DocsPanel::drawTree(const TypeCatalog &catalog, const std::string &type)
     ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
     if (children.empty())
         flags |= ImGuiTreeNodeFlags_Leaf;
-    if (!scriptingPage_ && type == page_)
+    if (kind_ == PageKind::Type && type == page_)
         flags |= ImGuiTreeNodeFlags_Selected;
     // The chosen page's bases stay open, so it can be seen.
-    const std::vector<const CatalogType *> chain = catalog.chain(scriptingPage_ ? "" : page_);
+    const std::vector<const CatalogType *> chain = catalog.chain(kind_ == PageKind::Type ? page_ : "");
     if (std::any_of(chain.begin(), chain.end(), [&](const CatalogType *c) { return c->name == type; }) && type != page_)
         ImGui::SetNextItemOpen(true, ImGuiCond_Appearing);
     const std::string label = t->game ? type + "  #" : type;
@@ -295,7 +299,7 @@ void DocsPanel::drawTree(const TypeCatalog &catalog, const std::string &type)
     if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen())
     {
         page_ = type;
-        scriptingPage_ = false;
+        kind_ = PageKind::Type;
     }
     if (open)
     {
@@ -316,14 +320,69 @@ void DocsPanel::drawPages(const TypeCatalog &catalog)
         if (!f.empty() && !matches(p.name, f) && !anyMatches(p.entries, f))
             continue;
         any = true;
-        if (ImGui::Selectable(p.name.c_str(), scriptingPage_ && p.name == page_))
+        if (ImGui::Selectable(p.name.c_str(), kind_ == PageKind::Scripting && p.name == page_))
         {
             page_ = p.name;
-            scriptingPage_ = true;
+            kind_ = PageKind::Scripting;
         }
     }
     if (!any)
         ImGui::TextDisabled(catalog.pages().empty() ? "(no pages yet)" : "(none match)");
+}
+
+void DocsPanel::showToolbarHelp(const std::string &helpId)
+{
+    open_ = true;
+    focus_ = true;
+    kind_ = PageKind::Toolbars;
+    scrollToHelp_ = helpId;
+}
+
+void DocsPanel::drawEditorPages()
+{
+    const std::string f = lower(filter_);
+    bool any = f.empty() || matches("Toolbars", f);
+    for (const ToolbarHelpEntry &e : toolbarHelpEntries())
+        any = any || matches(e.name, f) || matches(e.text, f);
+    if (!any)
+        return;
+    ImGui::Spacing();
+    ImGui::SeparatorText("Editor");
+    if (ImGui::Selectable("Toolbars", kind_ == PageKind::Toolbars))
+        kind_ = PageKind::Toolbars;
+}
+
+// Every toolbar control's help, bar by bar: the name, its shortcut, the whole text.
+void DocsPanel::drawToolbarsPage()
+{
+    ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.3f);
+    ImGui::TextUnformatted("Toolbars");
+    ImGui::PopFont();
+    const char *bar = "";
+    for (const ToolbarHelpEntry &e : toolbarHelpEntries())
+    {
+        if (std::string_view(bar) != e.bar)
+        {
+            bar = e.bar;
+            ImGui::Spacing();
+            ImGui::SeparatorText(bar);
+        }
+        ImGui::TextColored(colour(monitor_style::INK), "%s", e.name);
+        if (scrollToHelp_ == e.id)
+        {
+            ImGui::SetScrollHereY(0.0f);
+            scrollToHelp_.clear();
+        }
+        if (*e.shortcut)
+        {
+            ImGui::SameLine();
+            ImGui::TextColored(colour(monitor_style::MUTED), "%s", e.shortcut);
+        }
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextUnformatted(e.text);
+        ImGui::PopTextWrapPos();
+        ImGui::Spacing();
+    }
 }
 
 void DocsPanel::drawScriptingPage(const TypeCatalog &catalog)

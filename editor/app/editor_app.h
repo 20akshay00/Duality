@@ -171,7 +171,7 @@ private:
     ProblemsPanel problemsPanel_;
     SignalsPanel signalsPanel_;
     DocsPanel docsPanel_;
-    void showDocs(); // F1: the Docs panel at the selected node's type
+    void showDocs(); // F1: the Docs panel at the hovered toolbar control, else the selected node's type
     void findToolchain(); // looks again, and gives the builds what it found
     // False, with the reason in the log, when no toolchain works; a space in a folder is a warning.
     bool toolchainReady();
