@@ -18,7 +18,9 @@
 /// The DS's 3D hardware has no shadow maps; it draws shadows as volumes. This node is a shape, a
 /// cylinder unless `mesh` gives another: every solid surface that passes through it is darkened in
 /// `shadowColor`. Make it a child of the character's MeshInstance3D and stretch it down through the
-/// floor (the built-in cylinder is 1 metre across and 2 tall, centred on the node). Its shadow skips
+/// floor (the built-in cylinder is 1 metre across and 2 tall, centred on the node). Let its top reach
+/// above the feet as far as the ground can rise across it (half its width on a 45-degree slope), or the
+/// shadow is cut off on the uphill side. Its shadow skips
 /// surfaces with the parent material's `polygonId`, so the character itself stays lit: give the
 /// character's material a polygonId of 1 or more, and the floor another.
 ///
