@@ -18,7 +18,7 @@ One line per piece: when, commit, pending checks. What a piece built: its commit
 | Piece | State |
 |---|---|
 | S-1 site scaffold, S-2 class reference generator | done 2026-12-03, 3e887a3 |
-| S-3 internals pages (site/internals/) | 1/12: layers.md done 2026-12-06; architecture.md's *Layers* section is stale (lists `tools/` inside the engine), deleted when S-3 retires it |
+| S-3 internals pages (site/internals/) | 2/12: layers.md done 2026-12-06; nodes.md 2026-12-09, awaiting owner's review; architecture.md's *Layers* section is stale (lists `tools/` inside the engine), deleted when S-3 retires it |
 | S-4 look and theme | done 2026-12-03, 4454a52 + 9f0ed6e |
 | S-5 getting-started guide | done 2026-12-06 (site/getting-started/index.md, one page); owner to try the first-project and first-script steps in the editor |
 | R-1 longer type descriptions | done 2026-12-03, 433a7ee |

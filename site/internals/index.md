@@ -12,7 +12,7 @@ the [getting started](../getting-started/index.md) guide instead.
 Planned pages, in writing order:
 
 1. [Layers and include rules](layers.md), and how `tools/check_layers.py` enforces them
-2. Nodes, the type registry, properties and signals
+2. [Nodes, the type registry, properties and signals](nodes.md)
 3. Scenes, scene files, instances and the scene stage
 4. The asset pipeline and memory, from source files to what the ROM holds
 5. The frame, from input through `process()` and physics to V-blank
@@ -28,4 +28,5 @@ Planned pages, in writing order:
 :hidden:
 
 layers
+nodes
 ```
