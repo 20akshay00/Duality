@@ -1,0 +1,5 @@
+{
+  // Replaces the material 'Shirt' inside models/walker.glb: the same colour and two sides, with polygon
+  // ID 1, the walk scene's Shadow's, so the walker isn't darkened by its own shadow volume.
+  "albedoColor": "#6c95e1", "cullMode": "Disabled", "polygonId": 1
+}

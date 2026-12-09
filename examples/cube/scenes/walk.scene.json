@@ -3,8 +3,10 @@
   // models/level_blender.py) has one mesh named "Ground-col", so it is drawn and is also a collision
   // mesh: its scene "level" holds the MeshInstance3D Ground with a StaticBody3D under it. The player
   // is a CharacterBody3D (a capsule) with the walker model and the camera as children. Left / Right
-  // turn, Up / Down walk, A jumps; Start: the raw commands scene. Shadow (3D-18): a shadow volume from
-  // the feet 2 m down, so it reaches the ground on slopes and in a jump.
+  // turn, Up / Down walk, A jumps; Start: the raw commands scene. Shadow (3D-18): a shadow volume 0.8 m
+  // across, from 0.45 m above the feet (the ground uphill on a 45-degree slope) to 2 m below them (in a
+  // jump). It encloses the walker's legs: its polygon ID is 1 (no mesh parent), and materials/walker/
+  // gives the walker's materials ID 1 too, so the walker isn't darkened.
   "nodes": [
     { "name": "Walk", "type": "Node3D" },
     { "name": "Environment", "type": "ScreenEnvironment", "parent": ".",
@@ -18,7 +20,7 @@
     { "name": "Walker", "instance": "walker", "parent": "Player",
       "props": { "position": [0, -0.9, 0], "rotation": [0, 180, 0] } },
     { "name": "Shadow", "type": "ShadowVolume3D", "parent": "Player",
-      "props": { "position": [0, -1.9, 0], "scale": [0.8, 1.05, 0.8] } },
+      "props": { "position": [0, -1.675, 0], "scale": [0.8, 1.225, 0.8] } },
     { "name": "Camera", "type": "Camera3D", "parent": "Player",
       "props": { "position": [0, 1.4, 4], "rotation": [-15, 0, 0], "zNear": 0.25, "zFar": 40, "current": true } },
     { "name": "Title", "type": "Label", "parent": ".",
