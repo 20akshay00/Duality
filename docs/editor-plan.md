@@ -579,11 +579,11 @@ Each has a recommendation in the text:
 
 ## 10. Interface tidy-up (agreed 2026-12-09)
 
-One step per session. Status: U1 and U2 built, waiting to be seen in the editor.
+One step per session. Status: U1 and U2 built, waiting to be seen in the editor; U3 done (seen 2026-12-09).
 
 | Step | Contents | Done when |
 |---|---|---|
 | U1 | Tooltip padding as one setting: a marked change in vendored ImGui, `BeginTooltipEx` uses `style.TooltipPadding`, set in `applyScale`. Covers drag previews and ImGui's own tooltips. Same session: the close button's cross redrawn (an odd size, so the arms share a centre pixel; large enough to read) | Every tooltip, drag preview included, has the tight padding; `editor_tooltip.h` removed (ImGui's own calls everywhere) |
 | U2 | Spacing in one place: `editor/widgets/editor_metrics.h` (tooltip, popup and menu padding, gap inside a group, gap between groups), scaled with the UI, on the 4 px grid. A test fails on a bare number in `PushStyleVar(...Padding)` or `SameLine(0, N)` | No spacing number outside `editor_metrics.h`; 150% scale looks the same as 100%, only larger |
-| U3 | The canvas's top bar: World / Screens / 3D / Source as a tab strip; under it only what the view uses (tools, then Lock / Group after a separator, snapping on the right); "Beside" only in Screens; layout and plan in one **Scene** button labelled with what is in effect ("Both screens · project plan"), its popup offering "Use the project's plan" / "This scene's own plan" and showing the project's read-only | The bar fits at the editor's minimum canvas width; no control shows in a view it doesn't affect |
+| U3 | The canvas's top bar: World / Screens / 3D / Source as a tab strip; under it only what the view uses (tools, then Lock / Group after a separator, snapping on the right); Screens shows only "Beside" (no tools, Lock / Group or Scene); layout and plan in one **Scene** button labelled with the layout only ("Both screens"; the two joined read as clutter), shown in World and 3D (in 3D the layout picks the screen the 3D picture goes to), its popup offering "Use the project's plan" / "This scene's own plan" and showing the project's read-only | The bar fits at the editor's minimum canvas width; no control shows in a view it doesn't affect |
 | U4 | Short tooltips: the first sentence and the shortcut. Longer help moves to the docs F1 opens, the toolbar first | No toolbar tooltip longer than two lines |

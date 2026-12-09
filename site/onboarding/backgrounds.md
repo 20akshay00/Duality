@@ -163,7 +163,7 @@ plan**, which writes it into `project.json`:
 
 An image or bitmap layer gets a name, and a node says which layer it's on by that name, in its
 `layer` property (`"layer": "Sky"`). A node on a layer the screen's plan doesn't have isn't shown.
-A scene can have its own plan (the **Plan** button on the canvas toolbar), and code can change a
+A scene can have its own plan (the canvas toolbar's **Scene** button: "This scene's own plan"), and code can change a
 screen's plan for a while:
 
 ```cpp

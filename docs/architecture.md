@@ -351,10 +351,10 @@ docs/learning/scenes.html, section 5, "Scripts".
   screens (the stage's own `TransitionPlayer`; the engines trade screens on the covered
   frame); `changeScenes(top, bottom, transition)`. Example: `examples/screens` (a level on top,
   an inventory below whose buttons swap, move and reload; both keep their state). **The
-  editor's side (step 3):** the canvas toolbar's layout menu (Both screens / Top screen /
+  editor's side (step 3):** the canvas toolbar's **Scene** button (Both screens / Top screen /
   Bottom screen; `SetSceneSettingsCommand`, undoable); a one-screen scene previews on its
   screen's engine, in its own world (one frame in the World view); "Beside:" picks another
-  one-screen scene shown dimmed on the other screen in the Screens view (editor settings, per
+  one-screen scene shown dimmed on the other screen in the Screens view (shown only there; editor settings, per
   project and scene, never in the game); the inspector hides `screens` on its nodes. **A start
   scene per screen:** project.json's optional `startSceneOther` (`START_SCENE_OTHER`, set in
   Project settings), a one-screen scene loaded on the screen `startScene` leaves free;
@@ -2227,7 +2227,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   `"screenPlan"`, a scene's own (scene format 5: the plan in the header; the converter bakes the project's
   into scenes without one), or `setScreenPlan` mid-scene under a transition (`render/textures/screen_plan_change.h`:
   everything re-uploaded). Nodes name their `layer`; the editor edits plans (Project settings; the canvas
-  toolbar's Plan) and lists the layer names (`@screenLayer`).
+  toolbar's Scene button) and lists the layer names (`@screenLayer`).
 - **Bitmaps**: Bitmap layers (8bpp, 256x256, the normal background palette). Art with more than 1023
   distinct tiles becomes a bitmap (at most 256x256, 224 colours); `CanvasTexture` is drawn at run time.
   All bitmaps share 224 colours, the entries text leaves free (`render/textures/bitmap_palette.h`), the same on both

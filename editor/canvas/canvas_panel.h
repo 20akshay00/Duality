@@ -74,9 +74,11 @@ class CanvasPanel
 {
 public:
     // Inside the scene's tab window. `preview` holds this document's scene; `problems`:
-    // what went wrong building it.
+    // what went wrong building it. `projectPlan`: the project's screen plan, shown in the Scene
+    // menu for a scene without its own.
     void draw(SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures,
-              const std::vector<std::string> &problems, ImFont *mono, const CanvasAlongside &alongside);
+              const std::vector<std::string> &problems, ImFont *mono, const CanvasAlongside &alongside,
+              const ScreenPlanSpec &projectPlan);
     // Another scene chosen in the toolbar to go alongside ("" for none), once.
     std::optional<std::string> takeAlongsideChoice() { return std::exchange(alongsideChoice_, std::nullopt); }
     void forget(const SceneDocument &doc) { views_.erase(&doc); }
@@ -98,15 +100,22 @@ private:
         bool orbitFramed = false;
         bool throughCamera = false;
         bool modeChosen = false; // a scene with 3D nodes opens in the 3D view
+        // The view the tab strip showed last frame. ImGui's tab bar selects a tab a frame after
+        // it is asked to, so a mode set elsewhere (Tab, the 3D default) is asked for until shown.
+        CanvasMode tabShown = CanvasMode::World;
     };
     Viewport3D view3D_;
 
-    void drawToolbar(DocumentView &dv, SceneDocument &doc, const CanvasAlongside &alongside);
-    // The layout menu, and with a one-screen scene, the menu of the scene alongside.
-    void drawPlanMenu(SceneDocument &doc);
-    ScreenPlanSpec planDraft_; // the Plan popup's fields while it's open
-    void drawLayoutMenus(SceneDocument &doc, const CanvasAlongside &alongside);
-    static float layoutMenusWidth(const SceneDocument &doc);
+    // The views as a tab strip; under it, the bar of what the view uses (nothing in Source).
+    void drawViewTabs(DocumentView &dv);
+    void drawToolbar(DocumentView &dv, SceneDocument &doc, const CanvasAlongside &alongside,
+                     const ScreenPlanSpec &projectPlan);
+    // The Scene button: the layout and the screen plan in effect, both chosen in its popup.
+    void drawSceneMenu(SceneDocument &doc, const ScreenPlanSpec &projectPlan);
+    ScreenPlanSpec planDraft_; // the scene's own plan's fields while the popup is open
+    static std::string sceneMenuLabel(const SceneDocument &doc);
+    // With a one-screen scene in the Screens view: the scene shown on the other screen.
+    void drawBeside(SceneDocument &doc, const CanvasAlongside &alongside);
     void drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures,
                    CanvasPoint origin, CanvasPoint size);
     void drawScreens(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures,

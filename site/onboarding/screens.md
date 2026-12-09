@@ -97,7 +97,7 @@ A **Single** scene takes one screen and is a world of its own, from (0, 0) at it
 Single scenes, one per screen, run side by side as separate games: each has its own nodes, physics,
 cameras and memory, and one can change while the other carries on. That's how DS games usually
 work: the levels change on the top screen while the map below stays put. In the editor, set it with
-the layout menu on the canvas toolbar; the scene that starts on the other screen is **Other screen**
+the **Scene** button on the canvas toolbar; the scene that starts on the other screen is **Other screen**
 in Project settings (`"startSceneOther"` in `project.json`).
 
 A Single scene keeps its engine for as long as it's loaded, so moving scenes between screens is the

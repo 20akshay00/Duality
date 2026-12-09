@@ -1531,7 +1531,9 @@ void EditorApp::drawSceneTabs(ImGuiID centralNode)
         {
             if (&doc == previewDoc_)
             {
-                canvas_.draw(doc, *preview_, *canvasTextures_, previewProblems_, fonts_.mono, alongsideChoice_);
+                const ProjectFile &project = project_.settings();
+                canvas_.draw(doc, *preview_, *canvasTextures_, previewProblems_, fonts_.mono, alongsideChoice_,
+                             project.hasScreenPlan ? project.screenPlan : ScreenPlanSpec{});
                 if (std::optional<std::string> beside = canvas_.takeAlongsideChoice())
                 {
                     settings_.setAlongsideScene(project_.folder(), doc.sceneName(), *beside);
