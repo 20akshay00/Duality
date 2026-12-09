@@ -277,12 +277,18 @@ void DisplayEmulator::drawCapture(const std::vector<uint16_t> &capture, const Re
             t.write(i, toArgb(uint16_t(capture[i] & 0x7FFF)), fx_target::BG2);
 }
 
-void DisplayEmulator::drawThreeD(const RenderTarget &t) const
+// BG0HOFS moves the picture as if it were 512 pixels wide, its right half transparent: it doesn't wrap
+// (melonDS draws it so; to be confirmed on the DSi).
+void DisplayEmulator::drawThreeD(const RenderTarget &t, const LineTable *lines) const
 {
     const ThreeDPixel *picture = rendering_.picture();
     for (int i = 0; i < WIDTH * HEIGHT; i++)
     {
-        const ThreeDPixel &p = picture[i];
+        const int y = i / WIDTH;
+        const int x = (i % WIDTH + (lines ? lines->lines[y].threeDScrollX : 0)) & 0x1FF;
+        if (x >= WIDTH)
+            continue;
+        const ThreeDPixel &p = picture[y * WIDTH + x];
         if (p.alpha == 0)
             continue;
         // 6-bit channels to the 2D engine's 5 (it blends in 5 bits here).
@@ -445,7 +451,7 @@ void DisplayEmulator::renderScreen(const ScreenState &state, const ScreenMemory 
         {
             const bool dual = vram_.capture.dualScreen(), capturing = vram_.capture.mainBank >= 0;
             if (main && memory.plan.roles[0] == LayerRole::ThreeD && (!capturing || mainLive_))
-                drawThreeD(target); // BG0: in front of the image layers at its priority
+                drawThreeD(target, state.lines); // BG0: in front of the image layers at its priority
             else if (capturing && main)
                 drawCapture(captures_[int(Engine::Main)], target); // BG2: the main engine's last picture
             else if (dual && memory.plan.roles[2] == LayerRole::ThreeD) // BG2: line by line from its capture,

@@ -2216,8 +2216,9 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
 - **Line effects attached to what they change**: `LayerEffect` (child of a Background2D, TileMapLayer or
   Label; `LayerLine`: placement and opacity), `ScreenEffect` (child of a ScreenEnvironment; `ScreenLine`:
   backdrop and fade), `RawLineEffect` (every register). Built in: `WaveEffect`, `PerspectiveEffect`
-  (+ `fog`), `GradientEffect`. `LineEffect` is gone. The line table holds 0x14..0x57 (68 bytes; 12 words
-  copied when only placement and window edges vary, 17 when rules, mosaic or blending do) plus a backdrop
+  (+ `fog`), `GradientEffect`. `LineEffect` is gone. The line table holds 0x10..0x57 (72 bytes; 13 words
+  copied when only placement and window edges vary, 18 when rules, mosaic or blending do; BG0HOFS added
+  2026-12-10 for the 3D picture: a LayerEffect under the current Camera3D moves it sideways) plus a backdrop
   per line (DMA channel 2, one screen at a time). It's built from the frame's registers, encoded by
   `display_state.h`'s functions the DS also uses; the PC emulator reads every register back per line.
 - **Palette cycles**: an image's import settings, `"cycles": [{ "colors": [...], "fps": 8 }]` (named
@@ -2241,7 +2242,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     turning or scaling; four parallax layers in mode 5. Work: `IMAGE_LAYERS` (2) is assumed in the
     renderer, DisplayState, the line table and the emulator; text maps of 512 wide are 32x32
     screen blocks (not rows); the ext palette slots shared per pair; per-line effects work on BG1
-    but not BG0 (the line table starts at BG1HOFS, 0x14); the emulator draws text layers with
+    but not on the debug text on BG0 (the line table's BG0HOFS serves only the 3D picture); the emulator draws text layers with
     extended palettes; layoutVram finds room for up to four 8 KB maps.
   - *Large bitmap* (mode 6, main engine only): one 512x1024 8bpp bitmap on BG2, banks A-D (512 KB):
     the bottom screen loses its layers and the top its sprite bank. For one-screen games.

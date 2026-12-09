@@ -18,6 +18,7 @@
 #include "duality/nodes/2d/effects/screen_effect.h"
 #include "duality/nodes/2d/effects/screen_environment.h"
 #include "duality/nodes/2d/effects/screen_window.h"
+#include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/gui/keyboard.h"
 #include "duality/nodes/gui/texture_button.h"
 #include "duality/nodes/gui/texture_progress_bar.h"
@@ -207,7 +208,7 @@ void Renderer::runLayerEffects(int s, LineTable &table, const ScreenEffects &e)
 {
     if (layerEffectCountFor_[s] == 0)
         return;
-    for (int layer : {int(ImageLayer::Back), int(ImageLayer::Front), int(TEXT_LAYER)})
+    for (int layer : {int(ImageLayer::Back), int(ImageLayer::Front), int(TEXT_LAYER), int(THREE_D_LAYER)})
     {
         bool any = false;
         for (int i = 0; i < layerEffectCountFor_[s]; i++)
@@ -219,6 +220,20 @@ void Renderer::runLayerEffects(int s, LineTable &table, const ScreenEffects &e)
             if (layerEffectsFor_[s][i].layer == layer)
                 const_cast<LayerEffect *>(layerEffectsFor_[s][i].effect)->beginLines(Engine(s));
         const bool text = layer == TEXT_LAYER;
+        if (layer == THREE_D_LAYER) // the 3D picture: only its horizontal scroll (refX), no opacity
+        {
+            for (int y = 0; y < 192; y++)
+            {
+                LineState &r = table.lines[y];
+                LayerLine l;
+                l.placement.refX = int32_t(int16_t(r.threeDScrollX)) * 256;
+                for (int i = 0; i < layerEffectCountFor_[s]; i++)
+                    if (layerEffectsFor_[s][i].layer == layer)
+                        layerEffectsFor_[s][i].effect->line(Engine(s), y, l);
+                r.threeDScrollX = uint16_t((l.placement.refX >> 8) & 0x1FF); // BG0HOFS: 9 bits
+            }
+            continue;
+        }
         const uint8_t bit = text ? fx_target::BG1 : uint8_t(fx_target::BG2 << layer);
         const int frameOpacity = text ? (e.alphaTargets & fx_target::BG1 ? e.alpha : 16) : layerOpacity_[s][layer];
         for (int y = 0; y < 192; y++)
@@ -450,14 +465,20 @@ void Renderer::placeWindows(Engine screen, const ScreenLayout &layout)
             rawEffectsFor_[s][rawEffectCountFor_[s]++] = rawEffects_[i];
 }
 
-// The layer effects whose parent shows an image layer on this screen (buildImages chose it).
+// The layer effects whose parent shows an image layer on this screen (buildImages chose it), and
+// on the main engine with 3D on BG0, those under the current Camera3D: the 3D picture's.
 void Renderer::attachLayerEffects(Engine screen)
 {
     const int s = int(screen);
+    const bool threeD = screen == Engine::Main && screen_plan::current(screen).roles[0] == LayerRole::ThreeD;
     for (int i = 0; i < layerEffectCount_; i++)
+    {
         for (int layer = 0; layer < IMAGE_LAYERS; layer++)
             if (layerNode_[s][layer] && layerEffects_[i]->parent() == layerNode_[s][layer])
                 layerEffectsFor_[s][layerEffectCountFor_[s]++] = {layerEffects_[i], uint8_t(layer)};
+        if (const Camera3D *camera = layerEffects_[i]->parent()->as<Camera3D>(); threeD && camera && camera->isCurrent())
+            layerEffectsFor_[s][layerEffectCountFor_[s]++] = {layerEffects_[i], THREE_D_LAYER};
+    }
 }
 
 // The layer effects under Labels: the text layer of the screen their Label is on.

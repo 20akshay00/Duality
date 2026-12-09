@@ -10,9 +10,12 @@ DL_TYPE(LayerEffect);
 void LayerEffect::engineEnterTree()
 {
     const Node *p = parent();
-    DL_ASSERT(p && (p->as<Background2D>() || p->as<TileMapLayer>() || p->as<Label>()),
+    // A Camera3D shows the 3D picture (named through the registry: 2D nodes don't include 3D ones).
+    static const TypeInfo *camera3D = registry::find("Camera3D");
+    DL_ASSERT(p && (p->as<Background2D>() || p->as<TileMapLayer>() || p->as<Label>() ||
+                    (camera3D && p->type().inherits(*camera3D))),
               "'%s': a layer effect changes the layer its parent shows: make it the child of a Background2D, a "
-              "TileMapLayer or a Label (for the whole screen: a ScreenEffect under a ScreenEnvironment)",
+              "TileMapLayer, a Label or a Camera3D (for the whole screen: a ScreenEffect under a ScreenEnvironment)",
               name());
     Node2D::engineEnterTree();
 }

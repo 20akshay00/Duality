@@ -693,6 +693,38 @@ TEST(display_emulator_shows_3d_as_bg0_over_the_backdrop)
     delete d;
 }
 
+TEST(display_emulator_moves_each_line_of_the_3d_picture_by_bg0hofs)
+{
+    DisplayEmulator *d = threeDDisplay();
+    std::vector<uint32_t> words(256);
+    GeometryList gx(words.data(), int(words.size()));
+    gx.polygonAttributes(GxPolygonAttributes{});
+    gx.textureImage(0);
+    gx.color(rgb15(31, 0, 0));
+    gx.begin(GxPrimitive::Quads); // the left half red: x 0..127
+    for (Vector3 v : {Vector3{-1, -1, 0}, Vector3{0, -1, 0}, Vector3{0, 1, 0}, Vector3{-1, 1, 0}})
+        gx.vertex(v);
+    gx.end();
+    gx.finish(GxSwap{});
+    ThreeDState threeD;
+    threeD.geometry = &gx;
+    d->runGeometry(threeD);
+    static LineTable table; // (large: not on the stack)
+    table = LineTable{};
+    table.lines[100].threeDScrollX = 20;        // moved left: the red edge at x 108
+    table.lines[120].threeDScrollX = 512 - 20;  // moved right: 20 pixels of nothing first, no wrap
+    DisplayState state;
+    state[Engine::Main].lines = &table;
+    RenderedScreens s;
+    d->render(state, s.top.data(), s.bottom.data());
+    const uint32_t red = DisplayEmulator::toArgb(rgb15(31, 0, 0)), grey = DisplayEmulator::toArgb(GREY);
+    CHECK(s.top[size_t(100 * W + 100)] == red && s.top[size_t(100 * W + 110)] == grey);
+    CHECK(s.top[size_t(120 * W + 10)] == grey && s.top[size_t(120 * W + 30)] == red);
+    CHECK(s.top[size_t(120 * W + 140)] == red && s.top[size_t(120 * W + 150)] == grey);
+    CHECK(s.top[size_t(50 * W + 120)] == red); // a line without a scroll: as drawn
+    delete d;
+}
+
 TEST(display_emulator_without_the_3d_role_shows_no_3d)
 {
     DisplayEmulator *d = new DisplayEmulator();

@@ -317,12 +317,12 @@ private:
     PlacedWindow placedWindows_[ENGINE_COUNT][WINDOWS];
     uint8_t outsideRule_[ENGINE_COUNT] = {window_rule::ALL, window_rule::ALL};
     // Per screen, the line effects that apply to it (placeWindows, and the Labels' after their update):
-    // layer effects with the layer they change (TEXT_LAYER: the Labels').
-    static constexpr uint8_t TEXT_LAYER = IMAGE_LAYERS;
+    // layer effects with the layer they change (TEXT_LAYER: the Labels'; THREE_D_LAYER: the 3D picture on BG0).
+    static constexpr uint8_t TEXT_LAYER = IMAGE_LAYERS, THREE_D_LAYER = IMAGE_LAYERS + 1;
     struct AttachedLayerEffect
     {
         const LayerEffect *effect;
-        uint8_t layer; // ImageLayer, or TEXT_LAYER
+        uint8_t layer; // ImageLayer, TEXT_LAYER or THREE_D_LAYER
     };
     AttachedLayerEffect layerEffectsFor_[ENGINE_COUNT][MAX_LINE_EFFECTS];
     const ScreenEffect *screenEffectsFor_[ENGINE_COUNT][MAX_LINE_EFFECTS];

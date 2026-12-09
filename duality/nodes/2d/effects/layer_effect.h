@@ -1,6 +1,9 @@
 // LayerEffect: a line effect on one background layer (docs/learning/compositor.html, section 3): the
 // child of the node that shows the layer (a Background2D, a TileMapLayer, or a Label, whose
-// layer is the text of every Label on its screen). Once per frame, before the screen is drawn,
+// layer is the text of every Label on its screen; or the current Camera3D, whose layer is the 3D
+// picture on BG0: there only placement.refX counts, the hardware's BG0HOFS, with no vertical move,
+// no opacity, and only on the frames the main engine shows the picture live, not from a capture
+// (dual-screen 3D, multipass). Once per frame, before the screen is drawn,
 // the engine calls line() for each of the screen's 192 lines with that layer's settings on the
 // line; an HBlank DMA then copies each line's registers into the hardware just before the
 // line is drawn. Like a shader, but per line and per layer: it can't change things within a
@@ -53,6 +56,10 @@ struct LayerLine
 
 /// A line effect on one background layer: changes where the layer is, and how opaque, line by line
 /// (waves, perspective floors, fog). The child of the Background2D, TileMapLayer or Label it changes.
+///
+/// As the child of the current `Camera3D`, it moves the 3D picture: sideways only (`placement.refX`),
+/// at most 511 pixels; what moves past the edge leaves the backdrop showing. Opacity is ignored there.
+/// With dual-screen 3D or multipass the moved picture shows only on the frames drawn live.
 ///
 /// The DS draws each screen one line (one row of pixels; a screen has 192) at a time, and its display
 /// settings can change between two lines. A background layer is one of the full-screen planes the

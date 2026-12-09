@@ -360,16 +360,19 @@ struct WindowState
     bool operator==(const WindowState &) const = default;
 };
 
-// One line's registers, as the hardware lays them out from 0x04000014 (the sub engine's
-// from 0x04001014) to 0x04000057: every register the compositor uses but the master
+// One line's registers, as the hardware lays them out from 0x04000010 (the sub engine's
+// from 0x04001010) to 0x04000057: every register the compositor uses but the master
 // brightness and the layers' controls. What the HBlank DMA copies before each line is drawn,
 // when anything changes from line to line (a window's shape, a line effect, a transition's
-// mask): the first 48 bytes (12 words: scroll, placement, window edges) when only those
-// vary, all 68 (17 words) when the window rules, mosaic or blending vary too. Line 0's are
+// mask): the first 52 bytes (13 words: scroll, placement, window edges) when only those
+// vary, all 72 (18 words) when the window rules, mosaic or blending vary too. Line 0's are
 // written in VBlank. The renderer fills every field (from the frame's state, encoded by the
 // functions below, then the effects); the PC host reads them back line by line.
 struct LineState
 {
+    // BG0HOFS: with 3D on BG0, the 3D picture's horizontal scroll (the hardware has no vertical one for it;
+    // BG0VOFS stays 0, as the debug text layer on BG0 expects). 0 unless a line effect moves it.
+    uint16_t threeDScrollX = 0, bg0ScrollY = 0;
     uint16_t labelScrollX = 0, labelScrollY = 0; // BG1HOFS / VOFS: the text layer's scroll
     uint16_t textOnly[4] = {};                   // BG2/BG3 HOFS / VOFS: unused by rotation layers
     ImagePlacement images[IMAGE_LAYERS];         // BG2PA .. BG2Y, BG3PA .. BG3Y
@@ -383,8 +386,8 @@ struct LineState
     uint16_t blendFade = 0;                      // BLDY: the brighten / darken level
     uint16_t unused1 = 0;                        // 0x56: nothing there
 };
-static_assert(sizeof(LineState) == 68, "BG1HOFS .. BLDY");
-constexpr int LINE_SHORT_WORDS = 12, LINE_WORDS = 17; // BG1HOFS .. WIN1H; .. BLDY
+static_assert(sizeof(LineState) == 72, "BG0HOFS .. BLDY");
+constexpr int LINE_SHORT_WORDS = 13, LINE_WORDS = 18; // BG0HOFS .. WIN1H; .. BLDY
 struct LineTable
 {
     LineState lines[192 + 1]; // one more: the HBlank after the last line copies one too

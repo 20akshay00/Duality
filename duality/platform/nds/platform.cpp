@@ -343,16 +343,16 @@ constexpr uint8_t LINE_DMA[ENGINE_COUNT] = {0, 1};
 constexpr uint8_t BACKDROP_DMA = 2;
 static_assert(sizeof(LineState) == LINE_WORDS * 4);
 
-// Where a line's registers start: BG1HOFS (display_state.h, LineState).
+// Where a line's registers start: BG0HOFS (display_state.h, LineState).
 volatile uint32_t *lineRegisters(Engine screen)
 {
-    return reinterpret_cast<volatile uint32_t *>(screen == Engine::Main ? 0x04000014u : 0x04001014u);
+    return reinterpret_cast<volatile uint32_t *>(screen == Engine::Main ? 0x04000010u : 0x04001010u);
 }
 
-// The per-line registers (docs/learning/compositor.html): line 0's are written in VBlank, all 17
+// The per-line registers (docs/learning/compositor.html): line 0's are written in VBlank, all 18
 // words; an HBlank DMA writes each next line's at the end of the line before, from the table,
-// into the same registers each time (the destination reloads): 12 words (scroll, placement,
-// window edges) or all 17 (the window rules, mosaic and blending too: table.words). The DMA
+// into the same registers each time (the destination reloads): 13 words (scroll, placement,
+// window edges) or all 18 (the window rules, mosaic and blending too: table.words). The DMA
 // is stopped and armed again every frame, so its source starts at line 1 again. Not stated by
 // GBATEK for the DS: that a write in HBlank takes effect on the next line (as on the GBA);
 // docs/learning/transitions.html, section 5. Without a table, the image layers' placement is written
@@ -374,7 +374,7 @@ volatile uint32_t *lineRegisters(Engine screen)
 // the palette's again.
 struct StagedLines
 {
-    uint32_t line0[LINE_WORDS];       // line 0: all 17 words, written directly
+    uint32_t line0[LINE_WORDS];       // line 0: all 18 words, written directly
     uint32_t words[193 * LINE_WORDS]; // lines 0..192 packed, `count` words each
     uint16_t backdrop[193];
     ImagePlacement placements[IMAGE_LAYERS]; // without a table: the image layers' placement
@@ -566,13 +566,14 @@ void prepareLines(int set, Engine screen, const ScreenState &state)
 // Line 0's registers (or, without a table, the image layers' placement).
 void writeLine0(Engine screen, const StagedLines &st)
 {
+    volatile uint32_t *registers = lineRegisters(screen);
     if (st.count == 0)
     {
         for (int layer = 0; layer < IMAGE_LAYERS; layer++)
             writeImagePlacement(screen, layer, st.placements[layer]);
+        registers[0] = 0; // BG0HOFS / VOFS: a table's 3D scroll ends with it (nothing else writes them)
         return;
     }
-    volatile uint32_t *registers = lineRegisters(screen);
     for (int i = 0; i < LINE_WORDS; i++)
         registers[i] = st.line0[i];
 }

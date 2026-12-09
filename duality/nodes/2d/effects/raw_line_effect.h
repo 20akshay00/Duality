@@ -1,5 +1,5 @@
 // RawLineEffect: a line effect on the raw registers (docs/learning/compositor.html, section 3): every
-// register the line table holds (display_state.h, LineState: the text layer's scroll, both
+// register the line table holds (display_state.h, LineState: the 3D picture's and the text layer's scroll, both
 // rotation layers' matrix and reference point, the windows' edges and rules, the mosaic
 // sizes, the blend control, levels and fade), as the hardware takes them. For what the
 // friendlier LayerEffect and ScreenEffect don't offer; the PC host reads the same registers,
@@ -50,8 +50,8 @@
 ///
 /// `line()` runs 192 times a frame for each screen it applies to, before the frame is drawn, so keep it to a
 /// few operations. Raw effects run after the layer and screen effects, in tree order; a transition's mask
-/// (iris, wipe, slide) comes after them and takes the windows while it runs. Each line copies 12 words of
-/// registers when only placement and window edges vary, 17 when window rules, mosaic or blending vary too.
+/// (iris, wipe, slide) comes after them and takes the windows while it runs. Each line copies 13 words of
+/// registers when only placement and window edges vary, 18 when window rules, mosaic or blending vary too.
 /// The PC host reads the same registers, so it shows what the DS would.
 class RawLineEffect : public Node2D
 {

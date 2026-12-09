@@ -182,7 +182,8 @@ private:
     void drawBitmap(const ImageLayerState &layer, const ScreenMemory &memory, int index, const RenderTarget &t,
                     const LineTable *lines) const;
     // The 3D picture as BG0: alpha 0 transparent, below 31 translucent (blended at its own alpha).
-    void drawThreeD(const RenderTarget &t) const;
+    // The live 3D picture on BG0, each line moved by its BG0HOFS (the line table's, else 0).
+    void drawThreeD(const RenderTarget &t, const LineTable *lines) const;
     void captureHalf(ScreenHalf half, const ThreeDPixel *picture); // multipass (runGeometry)
     void drawCapture(const std::vector<uint16_t> &capture, const RenderTarget &t) const; // dual-screen 3D's BG2
     void drawSprite(const OamEntry &e, const AffineMatrix *m, const ScreenMemory &memory, const RenderTarget &t,

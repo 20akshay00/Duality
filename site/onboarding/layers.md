@@ -177,7 +177,7 @@ a line, and no effect can read pixels. What's left is still a lot. It's the clos
 shader, one small program per line where a graphics card would run one per pixel.
 
 The cost is small but real. Each effect's `line()` runs 192 times a frame per screen on the ARM9, so
-it should be a few operations, and the DMA copies 12 words a line (17 when blending or the window
+it should be a few operations, and the DMA copies 13 words a line (18 when blending or the window
 rules change by line too). Only one screen at a time can have a backdrop per line, because that needs
 one more DMA channel and only one is free; the other screen's gradient is left out and counted.
 (Whether the 17-word copy fits in an H-blank on a real DS is still to be checked; the 12-word one was

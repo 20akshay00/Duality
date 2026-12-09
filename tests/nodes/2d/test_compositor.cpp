@@ -10,6 +10,8 @@
 #include "duality/nodes/2d/effects/screen_environment.h"
 #include "duality/nodes/2d/effects/screen_window.h"
 #include "duality/nodes/2d/effects/wave_effect.h"
+#include "duality/nodes/3d/camera3d.h"
+#include "duality/render/textures/screen_plan_change.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"
@@ -172,8 +174,36 @@ TEST(wave_effect_moves_each_line_by_a_sine)
     CHECK(t.lines[16].images[b].refX == x0 - 8 * 256);    // a quarter wave: the crest
     CHECK(t.lines[48].images[b].refX == x0 + 8 * 256);    // three quarters: the trough
     CHECK(t.lines[16].images[f].refX == t.lines[5].images[f].refX); // the front layer: untouched
-    CHECK(t.words == LINE_SHORT_WORDS);                   // only placement varies: 12 words a line
+    CHECK(t.words == LINE_SHORT_WORDS);                   // only placement varies: 13 words a line
     CHECK(!scene.bottom().lines);                         // its layer isn't on the bottom screen
+}
+
+TEST(a_layer_effect_under_the_current_camera_moves_the_3d_picture)
+{
+    Scene scene;
+    const VramRecipe oldRecipe = screen_plan::recipe();
+    const ScreenPlan oldMain = screen_plan::current(Engine::Main), oldSub = screen_plan::current(Engine::Sub);
+    ScreenPlan plan;
+    plan.roles[0] = LayerRole::ThreeD;
+    plan.roles[2] = plan.roles[3] = LayerRole::Off;
+    screen_plan::change(VramRecipe::threeD(), plan, ScreenPlan::standard());
+    Camera3D camera, other;
+    scene.root.addChild(camera);
+    scene.root.addChild(other);
+    camera.setCurrent(true);
+    WaveEffect wave, ignored;
+    wave.amplitude = 8;
+    wave.wavelength = 64;
+    ignored.amplitude = 20;
+    camera.addChild(wave);
+    other.addChild(ignored); // not the current camera: its effect doesn't apply
+    scene.frame();
+    const LineTable &t = *scene.top().lines;
+    CHECK(t.lines[0].threeDScrollX == 0);
+    CHECK(t.lines[16].threeDScrollX == uint16_t(-8 & 0x1FF)); // a quarter wave: the crest, as for an image layer
+    CHECK(t.lines[48].threeDScrollX == 8);
+    CHECK(t.lines[16].labelScrollX == 0); // the text layer: untouched
+    screen_plan::change(oldRecipe, oldMain, oldSub); // as the other tests expect
 }
 
 TEST(perspective_effect_places_each_line_of_the_floor)
@@ -359,7 +389,7 @@ TEST(fog_makes_the_floor_see_through_line_by_line)
     CHECK((t.lines[50].blendAlpha & 31) == 4);                     // 409 of 512 away: 16 - 16 * 409 / 512
     CHECK((t.lines[190].blendControl & back) == 0);               // 27 away: opaque
     CHECK((t.lines[30].blendControl & back) == 0); // above the horizon: no floor, no fog
-    CHECK(t.words == LINE_WORDS);                  // the blending varies: 17 words a line
+    CHECK(t.words == LINE_WORDS);                  // the blending varies: 18 words a line
 }
 
 TEST(gradient_effect_gives_the_backdrop_a_colour_per_line)
