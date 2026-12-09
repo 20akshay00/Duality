@@ -37,6 +37,16 @@ inline ImVec2 menuPadding() { return scaled(12, 8); }
 inline float menuItemGap() { return scaled(8); }
 inline float popupRounding() { return scaled(4); }
 
+// The Docs panel: a reading page, roomier than the panels.
+inline ImVec2 docsPagePadding() { return scaled(24, 16); }
+inline ImVec2 docsSidebarPadding() { return scaled(8, 8); }
+inline ImVec2 docsCellPadding() { return scaled(8, 6); }
+inline float docsSectionGap() { return scaled(24); } // above a section's rule
+inline float docsEntryGap() { return scaled(16); }   // between two declarations or members
+inline float docsParagraphGap() { return scaled(4); }
+inline float docsIndent() { return scaled(16); }      // a class's members under it
+inline float docsChipPadding() { return scaled(4); }  // either side of inline code
+
 // MenuSpacing: while one lives, popups opened in its scope get the menu padding and their items
 // the menu gap. Construct it before BeginMainMenuBar / BeginPopupContextItem, so the popup window
 // takes the padding; it pops when it goes out of scope.

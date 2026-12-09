@@ -1,22 +1,59 @@
 #include "editor/panels/docs_panel.h"
 
 #include "editor/widgets/editor_icons.h"
+#include "editor/widgets/editor_metrics.h"
 #include "editor/widgets/text_input.h"
 #include "editor/widgets/panel_focus.h"
 #include "editor/widgets/toolbar_help.h"
-#include "duality/pc_tools/monitor/monitor_style.h"
 
 #include <algorithm>
 #include <cctype>
+#include <cfloat>
 
 namespace {
 
-ImVec4 colour(ImU32 c) { return ImGui::ColorConvertU32ToFloat4(c); }
+namespace em = editor_metrics;
+namespace ms = monitor_style;
+
+// The page is one reading column: text wraps at about 75 characters, however wide the panel.
+constexpr float COLUMN_EMS = 38.0f;
+constexpr float LEADING = 1.4f; // a wrapped paragraph's line height, in font sizes
+
+// Set at the top of DocsPanel::draw, for the helpers below: the editor's fonts, and the column's
+// right edge (screen x; FLT_MAX in the sidebar).
+ms::Fonts g_fonts;
+float g_right = FLT_MAX;
+
+ImFont *fontOr(ImFont *f) { return f ? f : ImGui::GetFont(); }
+float base() { return ImGui::GetStyle().FontSizeBase; }
+// Sizes for drawing text by hand (drawRuns, code blocks): the body font as drawn, with the display and UI
+// scale in it. PushFont takes base() sizes and scales them itself.
+float px() { return ImGui::GetFontSize(); }
+
+// Where text at the cursor wraps: the column's edge, or the table cell's if that's nearer.
+float rightEdge() { return std::min(g_right, ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x); }
 
 std::string lower(std::string s)
 {
     std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return char(std::tolower(c)); });
     return s;
+}
+
+std::string upper(std::string s)
+{
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return char(std::toupper(c)); });
+    return s;
+}
+
+// A header's file, without the machine's folders: "duality/core/debug.h", "source/player.h".
+std::string shortPath(std::string p)
+{
+    std::replace(p.begin(), p.end(), '\\', '/');
+    if (const size_t source = p.rfind("/source/"); source != std::string::npos)
+        return p.substr(source + 1);
+    if (const size_t engine = p.rfind("/duality/"); engine != std::string::npos)
+        return p.substr(engine + 1);
+    return p;
 }
 
 // Types and the walkthrough that explains them; a type without one uses its base's.
@@ -41,8 +78,90 @@ std::string valueText(const nlohmann::ordered_json &v)
     return v.dump();
 }
 
-// An example as a code block: its lines unwrapped, on a framed, darker box the width of
-// the column (or of its longest line).
+// A piece of a wrapped line: prose breaks at its spaces; inline code (a chip) never breaks.
+struct TextRun
+{
+    std::string text;
+    ImFont *font;
+    ImU32 colour;
+    bool chip = false; // inline code: mono on a raised box
+};
+
+// Lays the runs out word by word up to rightEdge(), mixing fonts on a line (ImGui's own wrapped
+// text can't), then reserves their height in the layout.
+void drawRuns(const std::vector<TextRun> &runs, float size)
+{
+    const ImVec2 start = ImGui::GetCursorScreenPos();
+    const float right = rightEdge(), line = std::round(size * LEADING), pad = em::docsChipPadding();
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    float x = start.x, y = start.y;
+    bool lineEmpty = true, spaceBefore = false;
+    auto place = [&](const TextRun &r, const char *b, const char *e) {
+        ImFont *f = fontOr(r.font);
+        const float space = spaceBefore && !lineEmpty ? fontOr(g_fonts.sans)->CalcTextSizeA(size, FLT_MAX, 0, " ").x : 0;
+        const float width = f->CalcTextSizeA(size, FLT_MAX, 0, b, e).x + (r.chip ? 2 * pad : 0);
+        if (!lineEmpty && x + space + width > right)
+        {
+            x = start.x;
+            y += line;
+        }
+        else
+            x += space;
+        const float top = y + std::floor((line - size) / 2);
+        if (r.chip)
+            draw->AddRectFilled({x, top - 1}, {x + width, top + size + 1}, ms::RAISED, em::scaled(3));
+        draw->AddText(f, size, {x + (r.chip ? pad : 0), top}, r.colour, b, e);
+        x += width;
+        lineEmpty = spaceBefore = false;
+    };
+    for (const TextRun &r : runs)
+    {
+        if (r.chip)
+        {
+            place(r, r.text.data(), r.text.data() + r.text.size());
+            continue;
+        }
+        const char *p = r.text.data(), *end = p + r.text.size();
+        while (p < end)
+        {
+            if (*p == ' ' || *p == '\n')
+            {
+                spaceBefore = true;
+                ++p;
+                continue;
+            }
+            const char *word = p;
+            while (p < end && *p != ' ' && *p != '\n')
+                ++p;
+            place(r, word, p);
+        }
+    }
+    if (lineEmpty)
+        return;
+    ImGui::SetCursorScreenPos(start);
+    ImGui::Dummy({0, y + line - start.y});
+}
+
+// Prose with `inline code`: the backticks become chips.
+void paragraph(const std::string &text, ImU32 colour, float scale = 1.0f)
+{
+    std::vector<TextRun> runs;
+    bool code = false;
+    for (size_t at = 0; at < text.size();)
+    {
+        size_t tick = text.find('`', at);
+        if (tick == std::string::npos)
+            tick = text.size();
+        if (tick > at)
+            runs.push_back(code ? TextRun{text.substr(at, tick - at), g_fonts.mono, ms::INK, true}
+                                : TextRun{text.substr(at, tick - at), g_fonts.sans, colour});
+        code = !code;
+        at = tick + 1;
+    }
+    drawRuns(runs, px() * scale);
+}
+
+// An example as a code block: mono on the sunk box, the column's width, wrapping inside it.
 void codeBlock(const std::string &block)
 {
     std::string code; // without the four spaces that mark each line as an example
@@ -57,23 +176,24 @@ void codeBlock(const std::string &block)
             code += '\n';
         at = end + 1;
     }
-    const ImGuiStyle &style = ImGui::GetStyle();
-    const ImVec2 pad = style.FramePadding, size = ImGui::CalcTextSize(code.c_str());
-    const ImVec2 at = ImGui::GetCursorScreenPos();
-    const ImVec2 corner(at.x + std::max(ImGui::GetContentRegionAvail().x, size.x + 2 * pad.x),
-                        at.y + size.y + 2 * pad.y);
+    ImGui::Dummy({0, em::docsParagraphGap()});
+    ImFont *mono = fontOr(g_fonts.mono);
+    const float size = px() * 0.95f;
+    const ImVec2 pad = em::scaled(12, 8), at = ImGui::GetCursorScreenPos();
+    const float width = rightEdge() - at.x;
+    const ImVec2 text = mono->CalcTextSizeA(size, FLT_MAX, width - 2 * pad.x, code.c_str());
+    const ImVec2 corner(at.x + width, at.y + text.y + 2 * pad.y);
     ImDrawList *draw = ImGui::GetWindowDrawList();
-    draw->AddRectFilled(at, corner, monitor_style::SUNK, style.FrameRounding);
-    draw->AddRect(at, corner, monitor_style::LINE, style.FrameRounding);
-    ImGui::SetCursorScreenPos(ImVec2(at.x + pad.x, at.y + pad.y));
-    ImGui::TextColored(colour(monitor_style::INK), "%s", code.c_str());
-    ImGui::SetCursorScreenPos(ImVec2(at.x, corner.y));
-    ImGui::Dummy(ImVec2(0, 0)); // the box's height counts in the layout
+    draw->AddRectFilled(at, corner, ms::SUNK, em::scaled(4));
+    draw->AddRect(at, corner, ms::LINE, em::scaled(4));
+    draw->AddText(mono, size, {at.x + pad.x, at.y + pad.y}, ms::INK, code.c_str(), nullptr, width - 2 * pad.x);
+    ImGui::Dummy({0, corner.y - at.y});
+    ImGui::Dummy({0, em::docsParagraphGap()});
 }
 
 // A doc's details: paragraphs wrap; an example (a block whose lines start with four
 // spaces, doc_extractor's joinDoc) is a code block.
-void details(const std::string &text)
+void details(const std::string &text, ImU32 colour)
 {
     for (size_t at = 0; at < text.size();)
     {
@@ -85,47 +205,130 @@ void details(const std::string &text)
             codeBlock(block);
         else
         {
-            ImGui::PushStyleColor(ImGuiCol_Text, colour(monitor_style::MUTED));
-            ImGui::TextWrapped("%s", block.c_str());
-            ImGui::PopStyleColor();
+            ImGui::Dummy({0, em::docsParagraphGap()});
+            paragraph(block, colour);
         }
         at = end + 2;
     }
 }
 
+// A member's doc: the summary in ink, the details as quieter side notes.
 void docText(const std::string &summary, const std::string &detailText)
 {
-    ImGui::TextWrapped("%s", summary.empty() ? "(no doc yet)" : summary.c_str());
-    details(detailText);
+    if (summary.empty())
+        paragraph("(no doc yet)", ms::FAINT);
+    else
+        paragraph(summary, ms::INK);
+    details(detailText, ms::MUTED);
+}
+
+// A page's title, and the muted mono line under it (its file; its bases).
+void pageTitle(const std::string &name)
+{
+    ImGui::PushFont(g_fonts.sansBold, base() * 1.6f);
+    ImGui::TextUnformatted(name.c_str());
+    ImGui::PopFont();
+}
+
+void pageSummary(const std::string &summary, const std::string &detailText)
+{
+    ImGui::Dummy({0, em::docsParagraphGap()});
+    paragraph(summary.empty() ? "(no doc yet)" : summary, summary.empty() ? ms::FAINT : ms::INK, 1.1f);
+    details(detailText, ms::INK);
+}
+
+// A section: room above, a rule the column's width, the name in small muted capitals.
+void section(const char *name, float above)
+{
+    ImGui::Dummy({0, above});
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    ImGui::GetWindowDrawList()->AddLine(at, {rightEdge(), at.y}, ms::LINE);
+    ImGui::Dummy({0, em::scaled(4)});
+    ImGui::PushFont(g_fonts.sansBold, base() * 0.8f);
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ms::MUTED), "%s", upper(name).c_str());
+    ImGui::PopFont();
+    ImGui::Dummy({0, em::scaled(4)});
+}
+
+// A type name as a link: mono, the bottom screen's colour, underlined under the mouse.
+bool typeLink(const std::string &name)
+{
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ms::BOTTOM), "%s", name.c_str());
+    const bool hovered = ImGui::IsItemHovered();
+    if (hovered)
+    {
+        ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+        const ImVec2 lo = ImGui::GetItemRectMin(), hi = ImGui::GetItemRectMax();
+        ImGui::GetWindowDrawList()->AddLine({lo.x, hi.y}, hi, ms::BOTTOM);
+    }
+    return hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+}
+
+// "Inherits  Node2D < Node": a label and links, wrapping at the column; the clicked one's name.
+std::string linkRow(const char *label, const std::vector<std::string> &names, const char *between)
+{
+    std::string clicked;
+    ImGui::PushFont(g_fonts.mono, base() * 0.9f);
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ms::FAINT), "%s", label);
+    for (size_t i = 0; i < names.size(); ++i)
+    {
+        const std::string next = names[i] + (i + 1 < names.size() ? between : "");
+        const float width = ImGui::CalcTextSize(next.c_str()).x;
+        if (ImGui::GetItemRectMax().x + em::betweenGroups() + width <= rightEdge())
+            ImGui::SameLine(0, i == 0 ? em::betweenGroups() : 0);
+        if (typeLink(names[i]))
+            clicked = names[i];
+        if (i + 1 < names.size())
+        {
+            ImGui::SameLine(0, 0);
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ms::FAINT), "%s", between);
+        }
+    }
+    ImGui::PopFont();
+    return clicked;
 }
 
 void members(const char *heading, const std::vector<CatalogMember> &list, bool properties)
 {
     if (list.empty())
         return;
-    ImGui::Spacing();
-    ImGui::SeparatorText(heading);
-    if (!ImGui::BeginTable(heading, properties ? 3 : 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
-        return;
-    for (const CatalogMember &m : list)
+    section(heading, em::docsSectionGap());
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, em::docsCellPadding());
+    const float width = rightEdge() - ImGui::GetCursorScreenPos().x;
+    if (ImGui::BeginTable(heading, properties ? 3 : 2, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp,
+                          {width, 0}))
     {
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
-        ImGui::TextColored(colour(monitor_style::BOTTOM), "%s", m.name.c_str());
-        if (!m.signature.empty())
-            ImGui::SetItemTooltip("%s", m.signature.c_str());
-        ImGui::TextColored(colour(monitor_style::MUTED), "%s", (m.enumName.empty() ? m.type : m.enumName).c_str());
+        ImGui::TableSetupColumn("name", ImGuiTableColumnFlags_WidthStretch, 1.0f);
         if (properties)
+            ImGui::TableSetupColumn("default", ImGuiTableColumnFlags_WidthStretch, 0.6f);
+        ImGui::TableSetupColumn("doc", ImGuiTableColumnFlags_WidthStretch, 2.6f);
+        for (const CatalogMember &m : list)
         {
+            ImGui::TableNextRow();
             ImGui::TableNextColumn();
-            ImGui::TextColored(colour(monitor_style::FAINT), "%s", valueText(m.defaultValue).c_str());
+            ImGui::PushFont(g_fonts.mono, 0.0f);
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ms::BOTTOM), "%s", m.name.c_str());
+            ImGui::PopFont();
+            if (!m.signature.empty())
+                ImGui::SetItemTooltip("%s", m.signature.c_str());
+            ImGui::PushFont(g_fonts.mono, base() * 0.85f);
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ms::FAINT), "%s",
+                               (m.enumName.empty() ? m.type : m.enumName).c_str());
+            ImGui::PopFont();
+            if (properties)
+            {
+                ImGui::TableNextColumn();
+                if (const std::string v = valueText(m.defaultValue); !v.empty())
+                    drawRuns({{v, g_fonts.mono, ms::INK, true}}, px() * 0.9f);
+            }
+            ImGui::TableNextColumn();
+            docText(m.summary, m.details);
+            if (!m.setter.empty())
+                paragraph("Set with `" + m.setter + "()`.", ms::FAINT);
         }
-        ImGui::TableNextColumn();
-        docText(m.summary, m.details);
-        if (!m.setter.empty())
-            ImGui::TextColored(colour(monitor_style::FAINT), "set with %s()", m.setter.c_str());
+        ImGui::EndTable();
     }
-    ImGui::EndTable();
+    ImGui::PopStyleVar();
 }
 
 // `member` is declared in the class entry `owner` (KinematicCollision2D::normal).
@@ -142,34 +345,43 @@ bool hasOwnerIn(const CatalogCode &c, const std::vector<CatalogCode> &all)
     return false;
 }
 
-// A declaration as written, its doc below it; an enum's values; a class's members after it.
+// A declaration as written, in mono: its name in the bottom screen's colour, the rest in ink.
+void declaration(const CatalogCode &c)
+{
+    const std::string s = c.signature.empty() ? c.name : c.signature;
+    size_t at = s.find(c.name + "(");
+    if (at == std::string::npos)
+        at = s.find(c.name);
+    std::vector<TextRun> runs;
+    if (at == std::string::npos)
+        runs.push_back({s, g_fonts.mono, ms::INK});
+    else
+    {
+        if (at > 0)
+            runs.push_back({s.substr(0, at), g_fonts.mono, ms::MUTED});
+        runs.push_back({c.name, g_fonts.mono, ms::BOTTOM});
+        runs.push_back({s.substr(at + c.name.size()), g_fonts.mono, ms::INK});
+    }
+    drawRuns(runs, px());
+}
+
+// A declaration, its doc below it; an enum's values; a class's members after it, indented.
 void codeEntry(const CatalogCode &c, const std::vector<CatalogCode> &all)
 {
-    ImGui::PushStyleColor(ImGuiCol_Text, colour(monitor_style::BOTTOM));
-    ImGui::TextWrapped("%s", (c.signature.empty() ? c.name : c.signature).c_str());
-    ImGui::PopStyleColor();
-    ImGui::Indent();
+    declaration(c);
     docText(c.summary, c.details);
+    if (!c.values.empty())
+        ImGui::Dummy({0, em::docsParagraphGap()});
     for (const auto &[value, summary] : c.values)
-    {
-        ImGui::TextColored(colour(monitor_style::BOTTOM), "%s", value.c_str());
-        if (!summary.empty())
-        {
-            ImGui::SameLine();
-            ImGui::PushStyleColor(ImGuiCol_Text, colour(monitor_style::MUTED));
-            ImGui::TextWrapped("%s", summary.c_str());
-            ImGui::PopStyleColor();
-        }
-    }
-    ImGui::Unindent();
-    ImGui::Spacing();
+        drawRuns({{value, g_fonts.mono, ms::BOTTOM, true}, {" " + summary, g_fonts.sans, ms::MUTED}}, px());
+    ImGui::Dummy({0, em::docsEntryGap()});
     if (c.kind == "class")
     {
-        ImGui::Indent();
+        ImGui::Indent(em::docsIndent());
         for (const CatalogCode &m : all)
             if (memberOf(m, c))
                 codeEntry(m, {}); // its own members aren't grouped again
-        ImGui::Unindent();
+        ImGui::Unindent(em::docsIndent());
     }
 }
 
@@ -182,8 +394,7 @@ void codeEntries(const char *heading, const std::vector<const CatalogCode *> &li
             shown.push_back(c);
     if (shown.empty())
         return;
-    ImGui::Spacing();
-    ImGui::SeparatorText(heading);
+    section(heading, em::docsSectionGap());
     for (const CatalogCode *c : shown)
         codeEntry(*c, all);
 }
@@ -230,11 +441,12 @@ void DocsPanel::show(const std::string &type)
     }
 }
 
-std::optional<std::string> DocsPanel::draw(const TypeCatalog &catalog, ImGuiID centralNode)
+std::optional<std::string> DocsPanel::draw(const TypeCatalog &catalog, ImGuiID centralNode, const ms::Fonts &fonts)
 {
     walkthrough_.reset();
     if (!open_)
         return std::nullopt;
+    g_fonts = fonts;
     // Each time it opens: a tab beside the scenes (dragged elsewhere, it stays there while open).
     ImGui::SetNextWindowDockID(centralNode, ImGuiCond_Appearing);
     if (focus_)
@@ -245,9 +457,13 @@ std::optional<std::string> DocsPanel::draw(const TypeCatalog &catalog, ImGuiID c
     if (ImGui::Begin(WINDOW_ID, &open_))
     {
         // The types, as a tree by base class, filtered.
+        g_right = FLT_MAX;
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, em::docsSidebarPadding());
         ImGui::BeginChild("##types", {ImGui::GetFontSize() * 14, 0}, ImGuiChildFlags_Borders | ImGuiChildFlags_ResizeX);
+        ImGui::PopStyleVar();
         ImGui::SetNextItemWidth(-1);
         textInput("##filter", filter_, 0, "Filter types and code");
+        section("Nodes", em::scaled(8));
         if (filter_.empty())
             drawTree(catalog, "Node");
         else
@@ -264,14 +480,18 @@ std::optional<std::string> DocsPanel::draw(const TypeCatalog &catalog, ImGuiID c
         drawPages(catalog);
         drawEditorPages();
         ImGui::EndChild();
-        ImGui::SameLine();
-        ImGui::BeginChild("##page");
+        ImGui::SameLine(0, 0);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, em::docsPagePadding());
+        ImGui::BeginChild("##page", {0, 0}, ImGuiChildFlags_AlwaysUseWindowPadding);
+        ImGui::PopStyleVar();
+        g_right = ImGui::GetCursorScreenPos().x + std::min(ImGui::GetContentRegionAvail().x, px() * COLUMN_EMS);
         if (kind_ == PageKind::Scripting)
             drawScriptingPage(catalog);
         else if (kind_ == PageKind::Toolbars)
             drawToolbarsPage();
         else
             drawTypePage(catalog);
+        ImGui::Dummy({0, em::docsSectionGap()}); // room after the last entry
         ImGui::EndChild();
     }
     outlineFocusedPanel();
@@ -311,8 +531,7 @@ void DocsPanel::drawTree(const TypeCatalog &catalog, const std::string &type)
 
 void DocsPanel::drawPages(const TypeCatalog &catalog)
 {
-    ImGui::Spacing();
-    ImGui::SeparatorText("Scripting");
+    section("Scripting", em::docsEntryGap());
     const std::string f = lower(filter_);
     bool any = false;
     for (const CatalogPage &p : catalog.pages())
@@ -346,8 +565,7 @@ void DocsPanel::drawEditorPages()
         any = any || matches(e.name, f) || matches(e.text, f);
     if (!any)
         return;
-    ImGui::Spacing();
-    ImGui::SeparatorText("Editor");
+    section("Editor", em::docsEntryGap());
     if (ImGui::Selectable("Toolbars", kind_ == PageKind::Toolbars))
         kind_ = PageKind::Toolbars;
 }
@@ -355,33 +573,26 @@ void DocsPanel::drawEditorPages()
 // Every toolbar control's help, bar by bar: the name, its shortcut, the whole text.
 void DocsPanel::drawToolbarsPage()
 {
-    ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.3f);
-    ImGui::TextUnformatted("Toolbars");
-    ImGui::PopFont();
+    pageTitle("Toolbars");
     const char *bar = "";
     for (const ToolbarHelpEntry &e : toolbarHelpEntries())
     {
         if (std::string_view(bar) != e.bar)
         {
             bar = e.bar;
-            ImGui::Spacing();
-            ImGui::SeparatorText(bar);
+            section(bar, em::docsSectionGap());
         }
-        ImGui::TextColored(colour(monitor_style::INK), "%s", e.name);
+        std::vector<TextRun> head = {{e.name, g_fonts.sansBold, ms::INK}};
+        if (*e.shortcut)
+            head.push_back({e.shortcut, g_fonts.mono, ms::MUTED, true});
+        drawRuns(head, px());
         if (scrollToHelp_ == e.id)
         {
             ImGui::SetScrollHereY(0.0f);
             scrollToHelp_.clear();
         }
-        if (*e.shortcut)
-        {
-            ImGui::SameLine();
-            ImGui::TextColored(colour(monitor_style::MUTED), "%s", e.shortcut);
-        }
-        ImGui::PushTextWrapPos(0.0f);
-        ImGui::TextUnformatted(e.text);
-        ImGui::PopTextWrapPos();
-        ImGui::Spacing();
+        paragraph(e.text, ms::INK);
+        ImGui::Dummy({0, em::docsEntryGap()});
     }
 }
 
@@ -393,16 +604,14 @@ void DocsPanel::drawScriptingPage(const TypeCatalog &catalog)
         ImGui::TextDisabled("No page %s.", page_.c_str());
         return;
     }
-    ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.3f);
-    ImGui::TextUnformatted(p->name.c_str());
-    ImGui::PopFont();
+    pageTitle(p->name);
     if (!p->file.empty())
     {
-        ImGui::SameLine();
-        ImGui::TextColored(colour(monitor_style::MUTED), "%s", p->file.c_str());
+        ImGui::PushFont(g_fonts.mono, base() * 0.9f);
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ms::FAINT), "%s", shortPath(p->file).c_str());
+        ImGui::PopFont();
     }
-    ImGui::Spacing();
-    docText(p->summary, p->details);
+    pageSummary(p->summary, p->details);
     auto ofKind = [](std::vector<std::string> kinds) {
         return [kinds](const CatalogCode &c) { return std::find(kinds.begin(), kinds.end(), c.kind) != kinds.end(); };
     };
@@ -419,51 +628,39 @@ void DocsPanel::drawTypePage(const TypeCatalog &catalog)
         ImGui::TextDisabled("No type %s.", page_.c_str());
         return;
     }
-    ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.3f);
-    ImGui::TextUnformatted(t->name.c_str());
-    ImGui::PopFont();
+    pageTitle(t->name);
     if (t->game)
     {
-        ImGui::SameLine();
-        ImGui::TextColored(colour(monitor_style::MUTED), "the game's (%s)", t->file.c_str());
+        ImGui::PushFont(g_fonts.mono, base() * 0.9f);
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ms::FAINT), "the game's: %s", shortPath(t->file).c_str());
+        ImGui::PopFont();
     }
 
-    // Inherits: links up the chain.
-    std::vector<const CatalogType *> chain = catalog.chain(page_);
-    if (chain.size() > 1)
-    {
-        ImGui::TextColored(colour(monitor_style::MUTED), "Inherits:");
-        for (auto it = chain.rbegin() + 1; it != chain.rend(); ++it)
-        {
-            ImGui::SameLine();
-            ImGui::PushStyleColor(ImGuiCol_Text, colour(monitor_style::BOTTOM));
-            if (ImGui::SmallButton((*it)->name.c_str()))
-                page_ = (*it)->name;
-            ImGui::PopStyleColor();
-        }
-    }
-    const std::vector<const CatalogType *> children = catalog.childrenOf(page_);
+    // Its bases, nearest first, and the types built on it: links.
+    std::string go;
+    std::vector<std::string> bases, children;
+    const std::vector<const CatalogType *> chain = catalog.chain(page_);
+    for (auto it = chain.rbegin() + 1; chain.size() > 1 && it != chain.rend(); ++it)
+        bases.push_back((*it)->name);
+    for (const CatalogType *c : catalog.childrenOf(page_))
+        children.push_back(c->name);
+    if (!bases.empty())
+        go = linkRow("Inherits", bases, " < ");
     if (!children.empty())
-    {
-        ImGui::TextColored(colour(monitor_style::MUTED), "Inherited by:");
-        for (const CatalogType *c : children)
-        {
-            ImGui::SameLine();
-            if (ImGui::SmallButton(c->name.c_str()))
-                page_ = c->name;
-        }
-    }
-    ImGui::Spacing();
-    docText(t->summary, t->details);
+        if (std::string clicked = linkRow("Inherited by", children, ", "); !clicked.empty())
+            go = clicked;
+    if (!go.empty())
+        page_ = go;
+
+    pageSummary(t->summary, t->details);
     if (const std::string page = walkthroughFor(catalog, page_); !page.empty())
     {
-        ImGui::Spacing();
+        ImGui::Dummy({0, em::docsParagraphGap()});
         if (ImGui::Button(("Walkthrough: " + page).c_str()))
             walkthrough_ = page;
     }
     // A page's own members; its bases' are on their pages (the links above).
-    std::vector<CatalogMember> properties = t->properties;
-    members("Properties", properties, true);
+    members("Properties", t->properties, true);
     members("Signals", t->signals, false);
     members("Methods", t->methods, false);
     // What only code uses: the virtual members a script overrides, then the rest.
