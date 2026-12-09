@@ -354,6 +354,13 @@ void SceneStage::applyChanges()
     // Scene changes: no node code is running. The old scene's screen effects go with it
     // (the new one's ready() may set its own): the engine it drew with, or both if a Dual
     // scene comes or goes.
+    // Both screens changing (changeScenes): the sub engine's leaving scene goes first. The main engine's
+    // arriving scene decides the VRAM recipe and keeps the other screen's plan, which must not be that of
+    // a scene leaving in the same frame (a 3DDual bottom plan under a one-screen recipe: a panic).
+    // A Dual scene is always the main engine's, so this leaves dualTree() as it was.
+    SceneTree &sub = tree(Engine::Sub);
+    if (tree(Engine::Main).pendingScene() && sub.pendingScene())
+        sub.unload();
     for (SceneTree &t : trees_)
         if (const SceneData *incoming = t.pendingScene())
         {

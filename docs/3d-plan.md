@@ -38,7 +38,7 @@ docs/learning/3d.html.
 | 3D-19 3D collision and bodies | part 1 (casts, shapes, Area3D, StaticBody3D, RayCast3D, PhysicsServer3D) 2026-12-06, 8a212b9, PC tests only; part 2: CharacterBody3D and mesh shapes (converter, grid) done (PC tests, DS builds); editor drawing of shapes and the walking demo (examples/cube "walk") done 2026-12-06, owner checked; decisions in 3d-decisions-done.md |
 | 3D-17 tests, culling, picking | part 1 (box-test culling, translucent order) 2026-12-06, 392a21e, PC tests; part 2 (rays, pickMesh, monitor culled row, DS overflow log, examples/cube "pick") 2026-12-06, c085d3e, pick demo checked by the owner; part 1 looked right on the DSi (owner); the walk scene's freeze found then is 3D-19's (known issues) |
 | 3D-18 shadow volumes, effects nodes | done 2026-12-10; part 1 (ShadowVolume3D, material flag) 2026-12-06, b077fbd, examples/cube `walk` looked right on the DSi (owner); part 2: outline colours 368f7c3 (not seen yet), RearPlane3D 68a96cf, demo examples/cube `backdrop` be3f425, looked right (owner, 2026-12-10); 3d.html 5i |
-| 3D-20 showcase | outline agreed 2026-12-09 (piece below); prerequisites 1 (fixed, PC) and 3 (needs a decision) checked 2026-12-09; no scene work yet |
+| 3D-20 showcase | outline agreed 2026-12-09 (piece below); prerequisites 1 (fixed) and 3 (built) 2026-12-10; examples/recipe_tour works in melonDS (owner, 2026-12-10), DSi not yet; no scene work yet |
 | (all others) | not started |
 
 Known issues, to fix before the release:
@@ -416,15 +416,16 @@ Targets are guesses, checked with the monitor (F4) and on the DS.
      `SceneStage::applyChanges` (the sub engine's leaving scene unloads first), test
      `both_screens_changing_leave_before_the_new_recipe_applies`. `examples/recipe_tour` fades through 3DDual,
      3DViewport, 3DMultipass, 3DEcho and 3D every 4 s, in a loop: a minute in the PC host without a panic;
-     melonDS and the DSi still to be seen by the owner.
+     works in melonDS (owner, 2026-12-10); DSi not yet.
      Also found, not fixed: dlscene checks a bottom Single scene's plan against the project's recipe, though the
      top scene decides it at run time (the tour's `dual_bottom` names `3DDual` only to pass).
   2. The multipass seam line (known issues above): act 4 shows it.
-  3. Line effects on the 3D layer. Checked 2026-12-09: not possible today. The line table (`LineState`,
-     display_state.h) starts at BG1HOFS, so no effect can reach BG0HOFS, the 3D layer's horizontal scroll
-     (GBATEK: the 3D layer takes horizontal scroll only). Needs an owner's decision: start the table at
-     BG0HOFS (one more word a line: 13 / 18 words, 192 more a frame per screen) and give the 3D layer a
-     LayerEffect parent (refX only). Until then act 5's shimmer is cut or drawn otherwise.
+  3. Line effects on the 3D layer. Built 2026-12-10 (owner approved), PC tests; works in melonDS (owner); DSi not yet seen.
+     The line table starts at BG0HOFS (13 / 18 words a line); a `LayerEffect` under the current `Camera3D`
+     moves the 3D picture sideways (refX only, no opacity; only on frames drawn live, not with dual or
+     multipass captures). The PC model draws the shifted picture without wrapping (past 256: transparent),
+     as melonDS does from memory: to confirm. Tests `a_layer_effect_under_the_current_camera_moves_the_3d_picture`,
+     `display_emulator_moves_each_line_of_the_3d_picture_by_bg0hofs`. Seen in `examples/recipe_tour`, step 5.
   4. 3D-18 part 2: act 2 needs the outline colours (built 2026-12-09, not yet seen on the DS) and `RearPlane3D`
      (not started).
 - **Later, a probe, not for this demo:** motion blur in a `3DDual` scene by blending each capture with the bank's

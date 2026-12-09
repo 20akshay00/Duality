@@ -1,0 +1,11 @@
+{
+  // The bottom screen while the top shows a one-screen recipe: the tour's caption, 2D only.
+  "layout": "Single",
+  "screen": "Bottom",
+  "screenPlan": { "BG0": "Off", "BG1": "Labels", "BG2": "Off", "BG3": "Off" },
+  "nodes": [
+    { "name": "Caption", "type": "Node2D" },
+    { "name": "Tour", "type": "Tour", "parent": ".", "props": { "position": [6, 6], "color": "#ffe070" } },
+    { "name": "Frames", "type": "FrameCounter", "parent": ".", "props": { "position": [6, 174] } }
+  ]
+}

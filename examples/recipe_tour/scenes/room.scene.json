@@ -1,0 +1,31 @@
+{
+  // A room with a spinning box, and a TV showing the box from a second camera above it. The 3D engine
+  // draws the room and the TV's picture by turns: each moves at 30 frames a second, the labels at 60.
+  "layout": "Single",
+  "screen": "Top",
+  "vramRecipe": "3DViewport",
+  "nodes": [
+    { "name": "Room", "type": "Node3D" },
+    { "name": "Camera", "type": "Camera3D", "parent": ".",
+      "props": { "position": [0, 1, 5], "rotation": [-10, 0, 0], "current": true } },
+    { "name": "Light", "type": "DirectionalLight3D", "parent": ".", "props": { "rotation": [-40, -35, 0] } },
+    { "name": "Floor", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "PlaneMesh", "position": [0, -1, 0], "scale": [4, 1, 2], "materialOverride": "floor" } },
+    { "name": "Box", "type": "Spinner", "parent": ".",
+      "props": { "mesh": "BoxMesh", "position": [-1.3, -0.4, 0], "scale": [0.8, 0.8, 0.8],
+                 "materialOverride": "box" } },
+    { "name": "Stand", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "BoxMesh", "position": [1.4, -0.6, -0.5], "scale": [0.3, 0.8, 0.3] } },
+    { "name": "Tv", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "BoxMesh", "position": [1.4, 0.5, -0.55], "scale": [1.5, 1.5, 0.15] } },
+    { "name": "Screen", "type": "MeshInstance3D", "parent": "Tv",
+      "props": { "mesh": "PlaneMesh", "position": [0, 0, 0.6], "rotation": [90, 0, 0], "scale": [0.45, 1, 0.45],
+                 "materialOverride": "tv_screen" } },
+    { "name": "TvView", "type": "SubViewport", "parent": ".", "props": { "updateMode": "Always" } },
+    { "name": "TvCamera", "type": "Camera3D", "parent": "TvView",
+      "props": { "position": [-1.3, 2, 1.5], "rotation": [-50, 0, 0] } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "SubViewport: the TV shows a second camera", "position": [6, 6], "color": "#ffe070" } },
+    { "name": "Frames", "type": "FrameCounter", "parent": ".", "props": { "position": [6, 174] } }
+  ]
+}

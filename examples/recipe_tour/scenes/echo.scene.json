@@ -1,0 +1,14 @@
+{
+  // The echo with 3D: each picture blended with the last, so the turning box leaves a trail.
+  "layout": "Single",
+  "screen": "Top",
+  "vramRecipe": "3DEcho",
+  "nodes": [
+    { "name": "World", "type": "Node3D" },
+    { "name": "Look", "type": "ScreenEnvironment", "parent": ".", "props": { "echo": 9 } },
+    { "name": "Camera", "type": "Camera3D", "parent": ".", "props": { "position": [0, 0, 4], "current": true } },
+    { "name": "Light", "type": "DirectionalLight3D", "parent": ".", "props": { "rotation": [-40, -35, 0] } },
+    { "name": "Box", "type": "Spinner", "parent": ".",
+      "props": { "mesh": "BoxMesh", "rotation": [25, 0, 0], "turnFrames": 60, "materialOverride": "box" } }
+  ]
+}

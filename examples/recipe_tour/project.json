@@ -1,0 +1,12 @@
+{
+  "name": "recipe_tour",
+  "title": "Duality: recipe tour",
+  "subtitle": "Engine example (each capture recipe in turn)",
+  "author": "github.com/20akshay00",
+  "startScene": "dual_top",
+  "startSceneOther": "dual_bottom",
+  // Every scene names its own VRAM recipe (docs/learning/3d.html sections 6 and 6b); the tour fades from one
+  // to the next, so each change of recipe happens while both screens are covered.
+  "vramRecipe": "3D",
+  "screenPlan": { "BG0": "3D", "BG1": "Labels", "BG2": "Off", "BG3": "Off" }
+}

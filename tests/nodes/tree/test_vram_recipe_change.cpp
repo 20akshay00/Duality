@@ -143,3 +143,37 @@ TEST(the_main_engines_scene_decides_the_recipe)
     }
     restore2D();
 }
+
+TEST(both_screens_changing_leave_before_the_new_recipe_applies)
+{
+    // A 3DDual pair (the bottom plan has the 3D picture on BG2), then a pair under a one-screen recipe in
+    // the same frame (changeScenes): the main engine's new scene must not keep the leaving bottom scene's
+    // plan, which the new recipe refuses (it panicked: "the 3D picture goes on BG0").
+    host_platform::reset();
+    restore2D();
+    ScreenPlan dualBottom;
+    dualBottom.roles[0] = dualBottom.roles[3] = LayerRole::Off;
+    dualBottom.roles[2] = LayerRole::ThreeD;
+    ScreenPlan labelsOnly;
+    labelsOnly.roles[0] = labelsOnly.roles[2] = labelsOnly.roles[3] = LayerRole::Off;
+    const RecipeScene dualTop("dual_top", {SceneLayout::Single, Screen::Top, threeDPlan(), VramRecipe::dual3D()});
+    const RecipeScene dualBottomScene("dual_bottom",
+                                      {SceneLayout::Single, Screen::Bottom, dualBottom, VramRecipe::dual3D()});
+    const RecipeScene room("room", {SceneLayout::Single, Screen::Top, threeDPlan(), VramRecipe::viewport3D()});
+    const RecipeScene caption("caption", {SceneLayout::Single, Screen::Bottom, labelsOnly, VramRecipe::viewport3D()});
+    {
+        SceneStage stage;
+        stage.loadScene(dualTop.data);
+        stage.loadScene(dualBottomScene.data);
+        CHECK(screen_plan::recipe() == VramRecipe::dual3D());
+
+        stage.changeScene(room.data, Screen::Top);
+        stage.changeScene(caption.data, Screen::Bottom);
+        stage.applyChanges();
+        CHECK(screen_plan::recipe() == VramRecipe::viewport3D());
+        CHECK(screen_plan::current(Engine::Sub) == labelsOnly);
+        CHECK(stage.tree(Engine::Sub).root() != nullptr);
+        stage.unload();
+    }
+    restore2D();
+}

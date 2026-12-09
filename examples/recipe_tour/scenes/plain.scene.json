@@ -1,0 +1,17 @@
+{
+  // The default 3D recipe: one screen of 3D, no capture. A WaveEffect under the camera waves the 3D picture line by line (BG0HOFS).
+  "layout": "Single",
+  "screen": "Top",
+  "vramRecipe": "3D",
+  "nodes": [
+    { "name": "World", "type": "Node3D" },
+    { "name": "Camera", "type": "Camera3D", "parent": ".",
+      "props": { "position": [0, 1, 5], "rotation": [-12, 0, 0], "current": true } },
+    { "name": "Shimmer", "type": "WaveEffect", "parent": "Camera",
+      "props": { "amplitude": 3, "wavelength": 24, "speed": 6 } },
+    { "name": "Light", "type": "DirectionalLight3D", "parent": ".", "props": { "rotation": [-40, -35, 0] } },
+    { "name": "Floor", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "PlaneMesh", "position": [0, -1, 0], "scale": [3, 1, 1.5], "materialOverride": "floor" } },
+    { "name": "Box", "type": "Spinner", "parent": ".", "props": { "mesh": "BoxMesh", "materialOverride": "box" } }
+  ]
+}
