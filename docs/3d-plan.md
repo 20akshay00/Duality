@@ -37,7 +37,7 @@ docs/learning/3d.html.
 | 3D-16 capture tricks | done 2026-12-06: part 1 (render-to-texture, echo with 3D) PC and DS checked; part 2 (multipass) 686d198, examples/multipass3d checked in melonDS, PC and DSi; 3d.html 6b; known issue below |
 | 3D-19 3D collision and bodies | part 1 (casts, shapes, Area3D, StaticBody3D, RayCast3D, PhysicsServer3D) 2026-12-06, 8a212b9, PC tests only; part 2: CharacterBody3D and mesh shapes (converter, grid) done (PC tests, DS builds); editor drawing of shapes and the walking demo (examples/cube "walk") done 2026-12-06, owner checked; decisions in 3d-decisions-done.md |
 | 3D-17 tests, culling, picking | part 1 (box-test culling, translucent order) 2026-12-06, 392a21e, PC tests; part 2 (rays, pickMesh, monitor culled row, DS overflow log, examples/cube "pick") 2026-12-06, c085d3e, pick demo checked by the owner; part 1 looked right on the DSi (owner); the walk scene's freeze found then is 3D-19's (known issues) |
-| 3D-18 shadow volumes, effects nodes | part 1 (ShadowVolume3D, material flag) 2026-12-06, PC tests; examples/cube `walk` to check on PC, melonDS, DSi; part 2 (edge colours, rear plane) not started |
+| 3D-18 shadow volumes, effects nodes | part 1 (ShadowVolume3D, material flag) 2026-12-06, PC tests; examples/cube `walk` looked right on the DSi (owner, 2026-12-09); part 2 (edge colours, rear plane) not started |
 | (all others) | not started |
 
 Known issues, to fix before the release:
