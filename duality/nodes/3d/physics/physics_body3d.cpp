@@ -15,7 +15,7 @@ KinematicCollision3D PhysicsBody3D::moveAndCollide(Vector3 motion, bool testOnly
     const Vector3 travel = hit ? hit.point - me.centre : motion; // rounded towards zero by the cast
 
     if (!testOnly)
-        moveBy(travel);
+        moveBy(travel, me);
 
     KinematicCollision3D c;
     if (!hit)
@@ -34,12 +34,17 @@ int PhysicsBody3D::piecesNear(Vector3 lo, Vector3 hi, NearPiece *out, int capaci
     return registeredIn_->piecesNear(lo, hi, mask, this, out, capacity);
 }
 
-void PhysicsBody3D::moveBy(Vector3 travel)
+void PhysicsBody3D::moveBy(Vector3 travel, const WorldShape &from)
 {
     if (travel == Vector3{})
         return;
     // The motion is in world metres; position is in the parent's space.
     const Transform3D &parent = parentTransform();
     position += parent.basis == Basis{} ? travel : parent.basis.inverse() * travel;
-    world_ = computeWorldShape(); // later queries this frame see it here
+    // Later queries this frame see it here. Only a sphere or a capsule moves: its centre and core's
+    // corners shift, nothing else changes (computing it again costs square roots).
+    world_ = from;
+    world_.centre += travel;
+    for (int i = 0; i < world_.cornerCount; i++)
+        world_.corners[i] += travel;
 }

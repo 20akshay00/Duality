@@ -1,3 +1,6 @@
+#include "duality/core/math/scalar/intrinsics.h"
+DL_ARM_FILE // the push-out loop: 64-bit dot products
+
 #include "duality/nodes/3d/physics/character_body3d.h"
 
 #include "duality/core/assert.h"
@@ -98,6 +101,10 @@ bool CharacterBody3D::moveAndSlide()
     // noted there. With floorStopOnSlope a floor lifts the body straight up, rather than pushing it along
     // its normal and so a little down the slope each frame.
     auto pushOutAll = [&](Vector3 &c, Vector3 *snapFloor) {
+        // A mesh's triangles share one segment taken into its metres, until the body moves.
+        const CollisionObject3D *meshOf = nullptr;
+        Vector3 meshAt;
+        MeshSegment inMesh{};
         for (int pass = 0; pass < PASSES; pass++)
         {
             bool moved = false;
@@ -105,8 +112,16 @@ bool CharacterBody3D::moveAndSlide()
             {
                 const CollisionObject3D &o = *pieces[i].object;
                 PushOut push;
-                if (!pushOut(o.worldShape(), o.shape, pieces[i].triangle, c - axis, c + axis, radius, push) ||
-                    push.depth <= 0)
+                bool hit;
+                if (o.shape == CollisionShape3D::Mesh)
+                {
+                    if (&o != meshOf || c != meshAt)
+                        inMesh = toMeshSpace(o.worldShape(), c - axis, c + axis, radius), meshOf = &o, meshAt = c;
+                    hit = pushOutOfMesh(o.worldShape(), pieces[i].triangle, inMesh, push);
+                }
+                else
+                    hit = pushOut(o.worldShape(), o.shape, pieces[i].triangle, c - axis, c + axis, radius, push);
+                if (!hit || push.depth <= 0)
                     continue;
                 const fx12 up = hasUp ? push.normal.dot(upDirection) : fx12(0);
                 const bool isFloor = hasUp && up >= floorCos;
@@ -148,7 +163,7 @@ bool CharacterBody3D::moveAndSlide()
             floorNormal_ = floorNormal;
         }
     }
-    moveBy(centre - start.centre);
+    moveBy(centre - start.centre, start);
     return slideCount_ > 0;
 }
 

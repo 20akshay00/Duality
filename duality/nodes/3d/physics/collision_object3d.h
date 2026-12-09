@@ -148,6 +148,15 @@ public:
     // be scaled evenly (panics otherwise).
     static bool pushOut(const WorldShape &w, CollisionShape3D kind, int triangle, Vector3 a, Vector3 b, fx12 radius,
                         PushOut &out);
+    // The same against a Mesh, in two halves: the segment taken into the mesh's metres once, then each
+    // triangle near it (the world -> mesh transform costs as much as a rejected triangle).
+    struct MeshSegment
+    {
+        Vector3 a, b;
+        fx12 radius;
+    };
+    static MeshSegment toMeshSpace(const WorldShape &w, Vector3 a, Vector3 b, fx12 radius);
+    static bool pushOutOfMesh(const WorldShape &w, int triangle, const MeshSegment &s, PushOut &out);
 
 protected:
     void engineEnterTree() override;

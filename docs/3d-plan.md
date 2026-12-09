@@ -56,7 +56,7 @@ Known issues, to fix before the release:
   ms in melonDS (60 fps). Not yet seen on the DSi; whether the freeze remains is not known. Next (decided
   2026-12-09): push-out collision for characters, under 1 ms a frame walking; plan in walk-slowdown-findings.md,
   "Decision"; the lean cast (`scratch/lean-cast`) is the fallback. Built 2026-12-09:
-  melonDS walking 0.65 ms average, worst frame 1.7 ms; next: the worst frame, then a DSi run.
+  melonDS walking 0.29 ms average, worst frame 0.57 ms (walk-slowdown-findings.md); next: a DSi run.
 - **Multipass seam line (3D-16 part 2).** In examples/multipass3d, melonDS, the PC and the DSi show a dark line at x = 128
   for a moment as the spheres turn edge-on. PC captures (2026-12-06): column 128 darker than both neighbours on
   the shaded faces, the right half's colours well below the left's at the seam (row 57: 29,17,7 | 16,9,3).

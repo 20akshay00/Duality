@@ -71,12 +71,11 @@ Vector3 absolute(Vector3 v) { return {abs(v.x), abs(v.y), abs(v.z)}; }
 constexpr int64_t PLANE_MARGIN = 4; // fx12 raw: castMesh's plane rejection keeps triangles this much farther
 
 // Calls visit(triangle index) for every triangle listed in the cells under the world box from `lo` to
-// `hi` (taken into the mesh's space); stops early when visit returns true. True if it stopped.
+// `hi` (taken into the mesh's space by `in`, the inverse of its placing); stops early when visit returns true. True if it stopped.
 template <class Visit>
-bool forTrianglesNear(const CollisionMesh &m, const Transform3D &place, Vector3 lo, Vector3 hi, Visit visit)
+bool forTrianglesNear(const CollisionMesh &m, const Transform3D &in, Vector3 lo, Vector3 hi, Visit visit)
 {
     // The world box in the mesh's space: its centre taken in, its half size through |inverse basis|.
-    const Transform3D in = place.affineInverse();
     const Vector3 c = in * ((lo + hi) / 2), e = (hi - lo) / 2;
     const Vector3 h = absolute(in.basis.x) * e.x + absolute(in.basis.y) * e.y + absolute(in.basis.z) * e.z;
     const Vector3 boxLo = c - h, boxHi = c + h;
@@ -133,7 +132,7 @@ bool castMesh(const CollisionMesh &mesh, const Transform3D &place, Vector3 centr
     const Vector3 lo = Vector3{std::min(centre.x, to.x), std::min(centre.y, to.y), std::min(centre.z, to.z)} - reach;
     const Vector3 hi = Vector3{std::max(centre.x, to.x), std::max(centre.y, to.y), std::max(centre.z, to.z)} + reach;
     bool found = false;
-    forTrianglesNear(mesh, place, lo, hi, [&](int t) {
+    forTrianglesNear(mesh, place.affineInverse(), lo, hi, [&](int t) {
         const WorldTriangle tri(mesh, place, t);
         // Over the whole motion the moving core's heights over the triangle's plane span at most the
         // centre's, plus the half axis's, plus the motion's. All farther than the radius on one side: it
@@ -164,7 +163,7 @@ bool meshNear(const CollisionMesh &mesh, const Transform3D &place, Vector3 a, Ve
     const Vector3 r{radius, radius, radius};
     const Vector3 lo = Vector3{std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z)} - r;
     const Vector3 hi = Vector3{std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z)} + r;
-    return forTrianglesNear(mesh, place, lo, hi, [&](int t) {
+    return forTrianglesNear(mesh, place.affineInverse(), lo, hi, [&](int t) {
         const WorldTriangle tri(mesh, place, t);
         Vector3 nearest, normal;
         const fx12 d = a == b ? coreDistance(tri.core(), a, nearest, normal)
@@ -173,12 +172,12 @@ bool meshNear(const CollisionMesh &mesh, const Transform3D &place, Vector3 a, Ve
     });
 }
 
-int trianglesNear(const CollisionMesh &mesh, const Transform3D &place, Vector3 lo, Vector3 hi, uint16_t *out,
+int trianglesNear(const CollisionMesh &mesh, const Transform3D &placeInverse, Vector3 lo, Vector3 hi, uint16_t *out,
                   int capacity)
 {
     DL_ASSERT(mesh.planes, "collision mesh '%s' has no triangle planes: convert it again", mesh.name);
     int count = 0;
-    forTrianglesNear(mesh, place, lo, hi, [&](int t) {
+    forTrianglesNear(mesh, placeInverse, lo, hi, [&](int t) {
         if (mesh.planes[t].normal == Vector3{})
             return false; // flattened by the converter's rounding: nothing to push against
         // A triangle crossing several cells is listed in each: keep the first.

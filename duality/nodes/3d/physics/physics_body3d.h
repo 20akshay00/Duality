@@ -66,6 +66,7 @@ protected:
     WorldShape currentShape() const { return computeWorldShape(); }
     // The bodies and mesh triangles on `mask` near the world box lo..hi (PhysicsServer3D::piecesNear).
     int piecesNear(Vector3 lo, Vector3 hi, NearPiece *out, int capacity) const;
-    // Moves the body by `travel` world metres at once (position, and where the server sees it).
-    void moveBy(Vector3 travel);
+    // Moves the body by `travel` world metres at once: its position, and where the server sees it, which
+    // is `from` (its shape at the start of the move) moved along, not computed again.
+    void moveBy(Vector3 travel, const WorldShape &from);
 };

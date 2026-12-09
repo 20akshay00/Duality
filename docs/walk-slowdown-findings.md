@@ -144,6 +144,21 @@ melonDS, release ROM, examples/cube `walk` (scratch timer, removed), 쨉s of move
 | Walking in a circle (average) | 654 | 1132 | 3206 |
 | Walking, worst single frame | 1719 | not measured | not measured |
 
-The average is within the 1 ms budget; the worst frame is not. Not yet known: what the worst frame does
-(pieces, passes, the snap's look below). Known limit: the push's direction is a few percent off when the
-capsule's axis comes within a few cm of an edge (rounding), which its steps avoid.
+The average is within the 1 ms budget; the worst frame is not. Known limit: the push's direction is a
+few percent off when the capsule's axis comes within a few cm of an edge (rounding), which its steps
+avoid.
+
+## The worst frame (2026-12-09)
+
+Counters in the worst frame of a 30 s circle walk (melonDS; the timers add a little to every figure):
+14 pieces, 28 push tests (2 passes), 823 탎 in them: 19 triangles rejected by their plane, 1 face case,
+8 edge cases (264 탎, about 33 탎 each); taking the capsule into the mesh's metres, once per triangle,
+262 탎. Finding the pieces 126 탎; the final move, computing the shape again, 68 탎.
+
+Changed, each from those figures: the capsule is taken into a mesh's metres once per mesh and position;
+a triangle whose box misses the capsule's (grown by the radius) is rejected before the edge tests;
+`collision_object3d.cpp` and `character_body3d.cpp` compile as ARM; the final move shifts the stored
+shape; finding pieces reuses the mesh's stored inverse transform.
+
+After (no counters, 2 220 walking frames): standing 204 탎, walking 285 탎 on average, worst frame
+574 탎, no frame over 1 ms. Next: a DSi run (frame rate, the freeze).

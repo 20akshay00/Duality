@@ -1,3 +1,6 @@
+#include "duality/core/math/scalar/intrinsics.h"
+DL_ARM_FILE // push-out's transforms: 64-bit products
+
 #include "duality/nodes/3d/physics/collision_object3d.h"
 
 #include "duality/core/assert.h"
@@ -172,22 +175,28 @@ bool CollisionObject3D::pushOut(const WorldShape &w, CollisionShape3D kind, int 
         return pushOutOfPlane(a, b, radius, w.centre, w.up, out);
     case CollisionShape3D::Mesh:
     {
-        if (!w.mesh)
-            return false;
-        DL_ASSERT(w.evenScale, "collision mesh '%s': a Mesh body must be scaled the same along x, y and z",
-                  w.mesh->name);
-        const bool scaled = w.placeScale != 1;
-        if (!pushOutOfMeshTriangle(*w.mesh, triangle, w.placeInverse * a, w.placeInverse * b,
-                                   scaled ? radius / w.placeScale : radius, out))
-            return false;
-        out.normal = w.place.basis * out.normal;
-        if (scaled)
-            out.normal /= w.placeScale, out.depth *= w.placeScale;
-        out.point = w.place * out.point;
-        return true;
+        return w.mesh && pushOutOfMesh(w, triangle, toMeshSpace(w, a, b, radius), out);
     }
     }
     return false;
+}
+
+CollisionObject3D::MeshSegment CollisionObject3D::toMeshSpace(const WorldShape &w, Vector3 a, Vector3 b, fx12 radius)
+{
+    DL_ASSERT(w.evenScale, "collision mesh '%s': a Mesh body must be scaled the same along x, y and z",
+              w.mesh ? w.mesh->name : "?");
+    return {w.placeInverse * a, w.placeInverse * b, w.placeScale != 1 ? radius / w.placeScale : radius};
+}
+
+bool CollisionObject3D::pushOutOfMesh(const WorldShape &w, int triangle, const MeshSegment &s, PushOut &out)
+{
+    if (!pushOutOfMeshTriangle(*w.mesh, triangle, s.a, s.b, s.radius, out))
+        return false;
+    out.normal = w.place.basis * out.normal;
+    if (w.placeScale != 1)
+        out.normal /= w.placeScale, out.depth *= w.placeScale;
+    out.point = w.place * out.point;
+    return true;
 }
 
 bool CollisionObject3D::overlaps(const CollisionObject3D &other) const

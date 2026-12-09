@@ -256,7 +256,7 @@ int PhysicsServer3D::piecesNear(Vector3 lo, Vector3 hi, int mask, const Collisio
             if (!o->world_.mesh)
                 continue;
             uint16_t triangles[DL_NEAR_PIECES];
-            const int n = trianglesNear(*o->world_.mesh, o->world_.place, lo, hi, triangles, capacity - count);
+            const int n = trianglesNear(*o->world_.mesh, o->world_.placeInverse, lo, hi, triangles, capacity - count);
             for (int i = 0; i < n; i++)
                 out[count++] = {o, triangles[i]};
             continue;

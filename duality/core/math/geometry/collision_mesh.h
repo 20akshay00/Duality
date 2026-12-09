@@ -85,9 +85,9 @@ private:
 bool castMesh(const CollisionMesh &mesh, const Transform3D &place, Vector3 centre, Vector3 halfAxis, bool segment,
               Vector3 motion, fx12 radius, CastHit3D &hit, StartInside start = StartInside::Block);
 
-// The triangles under the world box from lo to hi (the mesh placed by `place`), each once: writes their
-// indices to out and returns how many; panics past `capacity`.
-int trianglesNear(const CollisionMesh &mesh, const Transform3D &place, Vector3 lo, Vector3 hi, uint16_t *out,
+// The triangles under the world box from lo to hi, each once (`placeInverse`: world -> the mesh's metres,
+// the inverse of its placing): writes their indices to out and returns how many; panics past `capacity`.
+int trianglesNear(const CollisionMesh &mesh, const Transform3D &placeInverse, Vector3 lo, Vector3 hi, uint16_t *out,
                   int capacity);
 
 // The segment a-b grown by `radius`, in the mesh's own metres, against its triangle t (segment_push_out.h).
