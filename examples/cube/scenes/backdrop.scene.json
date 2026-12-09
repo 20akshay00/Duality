@@ -1,0 +1,21 @@
+{
+  // The rear plane as a node (3D-18, RearPlane3D): a picture behind the 3D with a depth per pixel, from
+  // art/backdrop.png and art/backdrop_depth.png (made by art/backdrop_make.py, for this camera's zNear and
+  // zFar). A cube swings 5.5 m away (source/swinging_cube.h): it passes behind the outer pillars (4 m) and in
+  // front of the middle one (8 m). `run backdrop`. The bitmap takes texture slots 2 and 3, so the scene asks
+  // for the "3DAllVram" recipe, which leaves too little background memory for Labels: no text, and the
+  // Labels layer off. Start: the cube scene.
+  "screenPlan": { "BG0": "3D", "BG1": "Off", "BG2": "Off", "BG3": "Off" },
+  "vramRecipe": "3DAllVram",
+  "nodes": [
+    { "name": "Backdrop", "type": "RearPlane3D",
+      "props": { "texture": "backdrop", "depthMap": "backdrop_depth" } },
+    { "name": "Camera", "type": "Camera3D", "parent": ".",
+      "props": { "zNear": 0.5, "zFar": 20, "current": true } },
+    { "name": "Light", "type": "DirectionalLight3D", "parent": ".",
+      "props": { "rotation": [-37, -40, 0] } },
+    { "name": "Cube", "type": "SwingingCube", "parent": ".",
+      "props": { "mesh": "BoxMesh", "materialOverride": "clay", "position": [0, 0, -5.5],
+                 "rotation": [25, 0, 0] } }
+  ]
+}

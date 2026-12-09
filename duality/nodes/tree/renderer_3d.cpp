@@ -5,6 +5,7 @@
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/directional_light3d.h"
 #include "duality/nodes/3d/mesh_instance3d.h"
+#include "duality/nodes/3d/rear_plane3d.h"
 #include "duality/nodes/3d/shadow_volume3d.h"
 #include "duality/nodes/3d/skeleton3d.h"
 #include "duality/nodes/3d/sub_viewport.h"
@@ -52,12 +53,15 @@ struct Scene3D
     const DirectionalLight3D *lights[DirectionalLight3D::MAX_LIGHTS] = {};
     int lightCount = 0;
     bool toon = false, highlight = false; // a visible mesh uses them
+    const RearPlane3D *rearPlane = nullptr; // the last in tree order
 };
 
 void survey(const Node &node, Scene3D &scene)
 {
     if (const ScreenEnvironment *env = node.as<ScreenEnvironment>(); env && env->appliesTo(Engine::Main))
         scene.environment = env; // the last in tree order wins, as for the 2D effects
+    if (const RearPlane3D *plane = node.as<RearPlane3D>())
+        scene.rearPlane = plane;
     if (const Node3D *n3 = node.as<Node3D>(); n3 && !n3->isVisibleInTree())
         return; // hidden: its subtree too
     if (const DirectionalLight3D *light = node.as<DirectionalLight3D>())
@@ -777,7 +781,19 @@ Frame3D build(const Node &root, GeometryList &list, ThreeDState &out, const View
         list.matrixLoad(view->projection.toGx());
     }
     else
+    {
         list.screenView(view->projection.toGx()); // (multipass draws halves of it: GeometryList::drawHalf)
+        DepthRange range;
+        range.wBuffer = env.wBuffer;
+        range.orthographic = view->orthographic;
+        range.zNear = view->zNear;
+        range.zFar = view->zFar;
+        if (scene.rearPlane && scene.rearPlane->write(range, env.fogEnabled))
+        {
+            out.control |= gx_control::REAR_PLANE_BITMAP;
+            out.rearPlaneOffset = scene.rearPlane->hardwareOffset();
+        }
+    }
 
     const CameraView cv = cameraView(view->transform);
     list.matrixMode(GxMatrixMode::PositionVector);

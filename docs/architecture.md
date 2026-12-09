@@ -2869,7 +2869,15 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   small polygonIds. Past 8 colours, or a clash with a plain material's group, the outlines share a colour and
   `Frame3D::outlinesLeftOut` counts it (the monitor's "3D outline colours wrong"). ShadowVolume3D copies its
   caster's outlineColor, so the shadow still skips the caster. Tests: tests/nodes/3d/test_outline_colors.cpp.
-  Next (agreed): `RearPlane3D`, a texture plus an optional greyscale depth image, recipe "3DAllVram".
+- **Built (3D-18 part 2, 2026-12-09): `RearPlane3D`** (nodes/3d), the rear plane bitmap as a node: `texture`
+  (a Direct 3D texture, up to 256 x 256, smaller ones repeat), `depthMap` (none: `depth`), `depth`,
+  `scrollX` / `scrollY` (CLRIMAGE_OFFSET). Depth is in metres from the camera (owner's choice over the raw
+  15-bit value): a grey level runs linearly from zNear (black) to zFar (white), through a 256-entry table of
+  `fog_table::depthAt`, so no pixel needs a division. Depth maps keep 256 levels with the import setting
+  `"depthMap": true` (`bakeDepthMap`: a Palette256 texture whose texel is the grey level; a Direct image
+  would keep 32). The renderer finds the last one in the tree and calls `write`, which rewrites slots 2 and
+  3 (256 KB) only when the textures, `depth`, zNear / zFar, the depth mode, fog or the VRAM recipe changed.
+  Needs "3DAllVram". Tests: tests/nodes/3d/test_rear_plane3d.cpp (a box in front of and behind it).
 
 ## Rules that keep a 3DS port possible
 

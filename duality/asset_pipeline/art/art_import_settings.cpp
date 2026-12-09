@@ -117,8 +117,23 @@ bool parseImportSettings(const std::string &text, const std::string &path, ArtIm
                 return error("\"format3d\" is A3I5, A5I3, Palette4, Palette16, Palette256, Compressed4x4 or Direct");
             out.format3D = format;
         }
+        else if (it.key() == "depthMap")
+        {
+            if (!it.value().is_boolean())
+                return error("\"depthMap\" is true or false");
+            out.depthMap = it.value().get<bool>();
+        }
         else
-            return error("unknown setting \"" + it.key() + "\" (known: progressFrames, fill, cycles, use, format3d)");
+            return error("unknown setting \"" + it.key() +
+                         "\" (known: progressFrames, fill, cycles, use, format3d, depthMap)");
+    }
+    if (out.depthMap)
+    {
+        if (j.contains("use") && out.use != ArtUse::ThreeD)
+            return error("a \"depthMap\" is 3D only: leave out \"use\" or make it \"3d\"");
+        if (out.format3D || out.progressFrames > 0 || !out.cycles.empty())
+            return error("\"depthMap\" goes with none of \"format3d\", \"progressFrames\" and \"cycles\"");
+        out.use = ArtUse::ThreeD;
     }
     if (j.contains("fill") && out.progressFrames == 0)
         return error("\"fill\" goes with \"progressFrames\"");

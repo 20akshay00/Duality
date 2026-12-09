@@ -237,6 +237,41 @@ bool bakeTexture3D(const ArtImage &image, std::optional<TexelFormat> format, con
     return packWithPtexconv(frames, anyHidden, path, out, errors);
 }
 
+bool bakeDepthMap(const ArtImage &image, const std::string &path, BakedTexture3D &out,
+                  std::vector<std::string> &errors)
+{
+    out = BakedTexture3D{};
+    if (image.frames.size() != 1)
+    {
+        errors.push_back(path + ": error: a depth map has one frame (it has " + std::to_string(image.frames.size()) +
+                         ")");
+        return false;
+    }
+    out.format = TexelFormat::Palette256;
+    out.artWidth = image.width;
+    out.artHeight = image.height;
+    out.width = textureSideFor(image.width);
+    out.height = textureSideFor(image.height);
+    out.frameCount = 1;
+    if (out.width == 0 || out.height == 0)
+    {
+        errors.push_back(path + ": error: " + std::to_string(image.width) + "x" + std::to_string(image.height) +
+                         " is larger than a 3D texture can be (1024 texels a side)");
+        return false;
+    }
+    out.texels.assign(size_t(out.width) * size_t(out.height), 255); // the padding: far
+    for (int y = 0; y < image.height; y++)
+        for (int x = 0; x < image.width; x++)
+        {
+            const Rgba c = image.frames[0][size_t(y) * size_t(image.width) + size_t(x)];
+            out.texels[size_t(y) * size_t(out.width) + size_t(x)] = uint8_t((c.r + c.g + c.b + 1) / 3);
+        }
+    for (int g = 0; g < 256; g++)
+        out.palette.push_back(uint16_t((g >> 3) * 0x421)); // rgb15 grey: the same 5 bits in each channel
+    out.sourceColours = 256;
+    return true;
+}
+
 // --- Decoding (GBATEK "DS 3D Texture Formats") ----------------------------------------------------
 
 namespace

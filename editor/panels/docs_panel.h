@@ -16,6 +16,7 @@
 #pragma once
 
 #include "editor/project/node_types/type_catalog.h"
+#include "duality/pc_tools/monitor/monitor_style.h"
 
 #include "imgui.h"
 
@@ -32,8 +33,9 @@ public:
     bool isOpen() const { return open_; }
 
     // Draws it while open, opening as a tab in `centralNode` (beside the scenes); a walkthrough page to
-    // open in the browser ("physics.html"), if one was clicked.
-    std::optional<std::string> draw(const TypeCatalog &catalog, ImGuiID centralNode);
+    // open in the browser ("physics.html"), if one was clicked. The page is set in the identity's fonts:
+    // Plex Sans for prose, Plex Mono for code, a reading column of about 75 characters.
+    std::optional<std::string> draw(const TypeCatalog &catalog, ImGuiID centralNode, const monitor_style::Fonts &fonts);
 
 private:
     void drawTree(const TypeCatalog &catalog, const std::string &type);

@@ -1439,7 +1439,7 @@ void EditorApp::frame()
         inspectFile_ = true;
     outputPanel_.draw(log_);
     drawProblems();
-    if (std::optional<std::string> page = docsPanel_.draw(assets_.catalog(), central ? central->ID : dockspace))
+    if (std::optional<std::string> page = docsPanel_.draw(assets_.catalog(), central ? central->ID : dockspace, fonts_))
         openExternally(engineFolder_ + "/docs/learning/" + *page);
     if (project_.isOpen())
     {

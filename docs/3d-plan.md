@@ -37,7 +37,8 @@ docs/learning/3d.html.
 | 3D-16 capture tricks | done 2026-12-06: part 1 (render-to-texture, echo with 3D) PC and DS checked; part 2 (multipass) 686d198, examples/multipass3d checked in melonDS, PC and DSi; 3d.html 6b; known issue below |
 | 3D-19 3D collision and bodies | part 1 (casts, shapes, Area3D, StaticBody3D, RayCast3D, PhysicsServer3D) 2026-12-06, 8a212b9, PC tests only; part 2: CharacterBody3D and mesh shapes (converter, grid) done (PC tests, DS builds); editor drawing of shapes and the walking demo (examples/cube "walk") done 2026-12-06, owner checked; decisions in 3d-decisions-done.md |
 | 3D-17 tests, culling, picking | part 1 (box-test culling, translucent order) 2026-12-06, 392a21e, PC tests; part 2 (rays, pickMesh, monitor culled row, DS overflow log, examples/cube "pick") 2026-12-06, c085d3e, pick demo checked by the owner; part 1 looked right on the DSi (owner); the walk scene's freeze found then is 3D-19's (known issues) |
-| 3D-18 shadow volumes, effects nodes | part 1 (ShadowVolume3D, material flag) 2026-12-06, PC tests; examples/cube `walk` looked right on the DSi (owner, 2026-12-09); part 2: outline colours on materials 2026-12-09, PC tests, DS builds (not seen yet); RearPlane3D not started |
+| 3D-18 shadow volumes, effects nodes | done 2026-12-10; part 1 (ShadowVolume3D, material flag) 2026-12-06, b077fbd, examples/cube `walk` looked right on the DSi (owner); part 2: outline colours 368f7c3 (not seen yet), RearPlane3D 68a96cf, demo examples/cube `backdrop` be3f425, looked right (owner, 2026-12-10); 3d.html 5i |
+| 3D-20 showcase | outline agreed 2026-12-09 (piece below); prerequisites 1 (fixed, PC) and 3 (needs a decision) checked 2026-12-09; no scene work yet |
 | (all others) | not started |
 
 Known issues, to fix before the release:
@@ -373,19 +374,7 @@ Made in 3D-16 part 2 (2026-12-06, owner; probe `hardware_probes/multipass/`, DSi
 - Depends: 3D-10. Build: shadow volume support (a node or a material flag + polygon ID rules), edge
   marking per ID, rear-plane bitmap/depth as a node; documented recipes.
 - Done when: a character casting a shadow volume on DS and PC.
-- Agreed 2026-12-06: two parts. Part 1: shadow volumes, a `ShadowVolume3D` node (cylinder unless given a mesh)
-  over a material flag `shadowVolume` (the raw level). The shadow's ID is the parent MeshInstance3D's first
-  material's polygonId (1 if that is 0 or there is no mesh parent). Part 2: edge colours per group of 8 IDs on
-  ScreenEnvironment and the rear-plane bitmap as a ScreenEnvironment property using recipe R4.
-- Made in 3D-18 part 2 (2026-12-09, owner), replacing the plan above:
-  - **Outline colours on the material**: `StandardMaterial3D::outlineColor` (alpha 0: the environment's
-    edgeColor, polygonId as it is). The renderer gives each colour in the frame a group of 8 IDs, from group 7
-    down; the ID is the group's with polygonId's low 3 bits; EDGE_COLOR is filled after the walk. Past 8
-    colours, or a plain polygonId in a group a colour took: counted ("3D outline colours wrong" in the
-    monitor). A ShadowVolume3D copies its caster's outlineColor so both get the same ID. Built, PC tests.
-  - **Rear plane as a node**: `RearPlane3D` with a texture (PNG, direct colour) and an optional greyscale
-    depth PNG (white far); without one, a constant depth property; scrollX / scrollY. Needs "3DAllVram"
-    (R4, already a built-in recipe). Not built yet.
+- Decisions: 3d-decisions-done.md, "Made in 3D-18".
 
 ### 3D-19 3D collision and bodies (two sessions)
 - Depends: 3D-2, 3D-7. Read: architecture.md "Phase 12", nodes/2d/physics, core/math/sweep.*.
@@ -396,6 +385,50 @@ Made in 3D-16 part 2 (2026-12-06, owner; probe `hardware_probes/multipass/`, DSi
 ### 3D-20 Showcase and a small 3D game
 - Depends: most. Build: 3D vignettes in examples/showcase (one per trick) and a small game.
 - Done when: played on DS by the owner.
+
+Agreed 2026-12-09 (owner):
+- **The headline is a film on rails, about 3 minutes: a clockwork observatory in five acts.** The vignettes
+  stay beside it, one small scene per trick, for the docs. Small touches the viewer may try (pick, microphone);
+  the bottom screen's caption names each act's trick and its cost (polygons, ms).
+- **One recipe per act, set in the scene.** The capture recipes refuse each other because the DS has one capture
+  per frame and four A-D banks; combining them would halve frame rates, so the acts are separate scenes.
+
+| Act | Picture | Recipe | Features | Polygon target |
+|---|---|---|---|---|
+| 1 The tower | camera rises through a clock tower spanning both screens, gear room below, dome above | `3DDual` | fog, streamed music | 1800 per screen |
+| 2 The automaton | a wind-up figure tends the mechanism; a swinging lantern casts its shadow; painted night sky behind | R4 (rear plane) | skeletal animation, toon, edge marking, `ShadowVolume3D` | 1500 (volumes counted) |
+| 3 The mirrors | two facing brass mirrors show each other, a tunnel of reflections; a telescope eyepiece shows the sky live | `3DViewport` | render-to-texture with feedback | 2048 per frame each |
+| 4 The great mechanism | the camera dives through thousands of interlocking gears; then they spin up and the camera whips round, blurred | `3DMultipass`, then `3DEcho` | multipass, culling, echo | 3000-3500 |
+| 5 The orrery | glass planets orbit on brass arms; heat shimmer over a boiler; tap a planet to visit it; blow for the whistle | R1 | translucent sort, line effects on the 3D layer, `pickMesh`, microphone | 1800 |
+
+Targets are guesses, checked with the monitor (F4) and on the DS.
+
+- **Models are generated by Blender scripts** (Blender 4.4, headless: `blender --background --python X.py`
+  exports `.glb`). Scripts and the exported `.glb` files are both committed (e.g. `examples/showcase/models_src/`),
+  so building the game never needs Blender. Flat colours, no textures (toon and edges give the look; texture
+  memory stays free for viewports). The automaton is rigid parts, each bound whole to one bone; its cycles are
+  keyframes from sine curves. The rear-plane sky (256 x 192) is generated too. Check with the first model: the
+  bone limit of 3D-14 (the matrix stack has 31 slots) and the export's scale against the +-8 unit range.
+- **Before scene work:**
+  1. A recipe change across a transition. Done 2026-12-09 on the PC, DS not yet seen. Every transition covers the screen
+     before the swap, so both pictures never show. Found: `changeScenes` from a `3DDual` pair to a one-screen
+     recipe panicked (the main scene's new recipe was checked against the leaving bottom scene's plan); fixed in
+     `SceneStage::applyChanges` (the sub engine's leaving scene unloads first), test
+     `both_screens_changing_leave_before_the_new_recipe_applies`. `examples/recipe_tour` fades through 3DDual,
+     3DViewport, 3DMultipass, 3DEcho and 3D every 4 s, in a loop: a minute in the PC host without a panic;
+     melonDS and the DSi still to be seen by the owner.
+     Also found, not fixed: dlscene checks a bottom Single scene's plan against the project's recipe, though the
+     top scene decides it at run time (the tour's `dual_bottom` names `3DDual` only to pass).
+  2. The multipass seam line (known issues above): act 4 shows it.
+  3. Line effects on the 3D layer. Checked 2026-12-09: not possible today. The line table (`LineState`,
+     display_state.h) starts at BG1HOFS, so no effect can reach BG0HOFS, the 3D layer's horizontal scroll
+     (GBATEK: the 3D layer takes horizontal scroll only). Needs an owner's decision: start the table at
+     BG0HOFS (one more word a line: 13 / 18 words, 192 more a frame per screen) and give the 3D layer a
+     LayerEffect parent (refX only). Until then act 5's shimmer is cut or drawn otherwise.
+  4. 3D-18 part 2: act 2 needs the outline colours (built 2026-12-09, not yet seen on the DS) and `RearPlane3D`
+     (not started).
+- **Later, a probe, not for this demo:** motion blur in a `3DDual` scene by blending each capture with the bank's
+  picture from two frames earlier, instead of a separate echo bank.
 
 ## Order
 
