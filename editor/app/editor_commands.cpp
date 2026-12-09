@@ -274,6 +274,21 @@ void EditorApp::registerCommands()
                    [this] { openScript(*selectedScript()); }, [this] { return selectedScript() != nullptr; }});
     commands_.add({"edit.editorSettings", "Editor settings...", ImGuiKey_None, false,
                    [this] { editorSettings_.open(settings_); }, {}});
+    // duality's own toolchain (docs/toolchain-plan.md, D3). Reinstall needs a Linux or macOS full
+    // zip's package files; Windows' full zip carries its toolchain installed.
+    commands_.add({"edit.reinstallToolchain", "Reinstall toolchain", ImGuiKey_None, false,
+                   [this] {
+                       log_.info("Installing duality's toolchain again from toolchain/packages");
+                       toolchainInstall_.install(engineFolder_);
+                   },
+                   [this] { return toolchain_.bundledInstallable && !toolchainInstall_.running(); }});
+    commands_.add({"edit.removeToolchain", "Remove toolchain...", ImGuiKey_None, false,
+                   [this] { removeToolchainAsked_ = true; },
+                   [this] {
+                       std::error_code error;
+                       return !toolchainInstall_.running() &&
+                              std::filesystem::exists(utf8Path(engineFolder_) / "toolchain", error);
+                   }});
     commands_.add({"view.commandPalette", "Command palette", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_P, true,
                    [this] { palette_.open(); }, {}});
     commands_.add({"view.resetLayout", "Reset panel layout", ImGuiKey_None, false, [this] { resetLayout_ = true; }, {}});

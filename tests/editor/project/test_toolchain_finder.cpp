@@ -172,3 +172,38 @@ TEST(toolchain_version_differing_from_the_lock_is_warned_about)
     probe.contents.erase(lock); // a release without the toolchain: nothing to compare with
     CHECK(versionWarning(findToolchain(windowsSearch(), probe)).empty());
 }
+
+TEST(toolchain_finder_sees_a_full_zip_whose_packages_are_not_installed_yet)
+{
+    FakeProbe probe;
+    ToolchainSearch s;
+    s.host = BuildHost::Posix;
+    s.engineFolder = "/e";
+    // A slim zip: no lock, nothing to install.
+    ToolchainReport r = findToolchain(s, probe);
+    CHECK(!r.bundledInstallable && !r.bundledInstalled);
+
+    const std::string lock = "/e/toolchain/toolchain.lock";
+    probe.contents[lock] = "blocksds v2.0.2\narchive wf-bootstrap-x86_64.tar.gz 1234\npackage wonderful a 1 5678\n";
+    CHECK(lockedBootstrap(probe.contents[lock]) == "wf-bootstrap-x86_64.tar.gz");
+    CHECK(lockedBootstrap("blocksds v2.0.2\n").empty());
+    CHECK(!findToolchain(s, probe).bundledInstallable); // the lock, but not the archive it names
+
+    probe.files.insert({lock, "/e/toolchain/packages/wf-bootstrap-x86_64.tar.gz"});
+    r = findToolchain(s, probe);
+    CHECK(r.bundledInstallable && !r.bundledInstalled && !r.chosen());
+
+    // Installed but broken (moved, or a failed install): the message names Reinstall.
+    probe.files.insert("/e/toolchain/wonderful/bin/wf-pacman");
+    r = findToolchain(s, probe);
+    CHECK(r.bundledInstalled && !r.chosen());
+    CHECK(noToolchainMessage(r).find("Reinstall toolchain") != std::string::npos);
+
+    probe.install("/e/toolchain/wonderful");
+    r = findToolchain(s, probe);
+    CHECK(r.chosen() && r.chosen()->source == ToolchainSource::Bundled);
+
+    s.host = BuildHost::Windows; // Windows' full zip carries an installed MSYS2 instead
+    s.msys2Installs = {"C:/msys64"};
+    CHECK(!findToolchain(s, probe).bundledInstallable);
+}

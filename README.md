@@ -92,7 +92,15 @@ for the ROMs and a C++20 compiler with [SDL3](https://libsdl.org) for the editor
 editor's Play button runs the game in an emulator, [melonDS](https://melonds.kuribo64.net) and
 [DeSmuME](https://desmume.org) to start with; add others or change their paths under Edit > Editor settings.
 
-On Windows, install [MSYS2](https://www.msys2.org) at `C:\msys64`, then the
+The easiest start is a release's full zip (its name ends in `-full.zip`), which carries the toolchain:
+unzip it into a folder whose path has no spaces, open `build/editor/duality-editor`, open
+`examples/showcase` and press Play. On Linux and macOS the editor installs the toolchain from the zip on
+its first start (about a minute, offline), and you still need `g++` (or clang), GNU make, `pkg-config`
+and SDL3 from your package manager, as below. The toolchain lives in duality's `toolchain/` folder and
+nowhere else; Edit > Remove toolchain deletes it. The smaller zip, without `-full`, is for people who
+have their own toolchain.
+
+To set up a toolchain yourself: on Windows, install [MSYS2](https://www.msys2.org) at `C:\msys64`, then the
 [Wonderful toolchain](https://wonderful.asie.pl/docs/getting-started/) inside it, BlocksDS with
 `wf-pacman -S blocksds-toolchain`, and the UCRT64 packages `gcc`, `sdl3` and `pkgconf` (`clang` too,
 for the editor's reference docs). The scripts in `tools/` start MSYS2 for you:

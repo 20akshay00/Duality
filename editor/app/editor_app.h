@@ -41,6 +41,7 @@
 #include "editor/project/game_folder/editor_project.h"
 #include "editor/project/node_types/project_assets.h"
 #include "editor/project/builds/registry_refresh.h"
+#include "editor/project/builds/toolchain_install.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
 
 #include <SDL3/SDL.h>
@@ -160,6 +161,10 @@ private:
     ProjectSettingsWindow projectSettings_;
     EditorSettingsWindow editorSettings_;
     ToolchainReport toolchain_; // the toolchain builds use (toolchain_finder.h)
+    ToolchainInstall toolchainInstall_; // installs or removes duality's own (toolchain_install.h)
+    bool removeToolchainAsked_ = false; // Remove toolchain's question is showing
+    void pollToolchainInstall();        // every frame: an install or removal that ended
+    void drawRemoveToolchainDialog();
     AssetInspector assetInspector_;
     AssetAudio assetAudio_;
     // The inspector shows the file selected in the FileSystem panel, until a node is selected

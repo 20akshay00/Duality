@@ -168,7 +168,14 @@ ToolchainReport findToolchain(const ToolchainSearch &search, ToolchainProbe &pro
         places.push_back({ToolchainSource::Bundled, {"", bundled + "/wonderful", bundled + "/wonderful/thirdparty/blocksds/core"}});
 
     ToolchainReport report;
-    report.testedVersion = lockedBlocksdsVersion(probe.readFile(bundled + "/toolchain.lock"));
+    const std::string lock = probe.readFile(bundled + "/toolchain.lock");
+    report.testedVersion = lockedBlocksdsVersion(lock);
+    if (!isWindows(search))
+    {
+        const std::string bootstrap = lockedBootstrap(lock);
+        report.bundledInstallable = !bootstrap.empty() && probe.isFile(bundled + "/packages/" + bootstrap);
+        report.bundledInstalled = probe.isFile(bundled + "/wonderful/bin/wf-pacman");
+    }
     for (const auto &[source, given] : places)
     {
         const ToolchainPaths paths = completed(given, search, probe);
@@ -191,7 +198,10 @@ std::string noToolchainMessage(const ToolchainReport &report)
     std::string text = "No toolchain for DS builds was found. Tried:";
     for (const ToolchainCandidate &c : report.tried)
         text += std::string("\n  ") + toolchainSourceName(c.source) + ": " + c.problem;
-    text += "\nSet its folders in Edit > Editor settings, Paths, or use the release's full zip "
+    if (report.bundledInstallable && report.bundledInstalled)
+        return text + "\nduality's own toolchain is installed but doesn't work: its install failed, or "
+                      "duality's folder moved. Edit > Reinstall toolchain installs it again.";
+    text +="\nSet its folders in Edit > Editor settings, Paths, or use the release's full zip "
             "(its name ends in -full.zip), which carries a toolchain that needs no setup.";
     return text;
 }
@@ -206,7 +216,11 @@ std::string versionWarning(const ToolchainReport &report)
            "that one in Edit > Editor settings, Paths.";
 }
 
-std::string lockedBlocksdsVersion(const std::string &lockText)
+namespace
+{
+
+// The rest of the first line of `lockText` that starts with `prefix`, trimmed; "" if none does.
+std::string lockLine(const std::string &lockText, const std::string &prefix)
 {
     size_t at = 0;
     while (at < lockText.size())
@@ -215,11 +229,24 @@ std::string lockedBlocksdsVersion(const std::string &lockText)
         if (end == std::string::npos)
             end = lockText.size();
         const std::string line = lockText.substr(at, end - at);
-        if (line.rfind("blocksds ", 0) == 0)
-            return trimmed(line.substr(9));
+        if (line.rfind(prefix, 0) == 0)
+            return trimmed(line.substr(prefix.size()));
         at = end + 1;
     }
     return "";
+}
+
+} // namespace
+
+std::string lockedBlocksdsVersion(const std::string &lockText)
+{
+    return lockLine(lockText, "blocksds ");
+}
+
+std::string lockedBootstrap(const std::string &lockText)
+{
+    const std::string archive = lockLine(lockText, "archive wf-bootstrap");
+    return archive.empty() ? "" : "wf-bootstrap" + archive.substr(0, archive.find(' '));
 }
 
 EnvironmentChanges toolchainEnvironment(const ToolchainPaths &paths, const std::string &engineFolder, BuildHost host)

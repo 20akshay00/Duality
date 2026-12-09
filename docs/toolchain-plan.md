@@ -253,3 +253,16 @@ settings, Paths), and names the full zip as the other way.
     first release with full zips (the `release` job runs only for tags, so it is still untried).
   - `wf-config` no longer knows the repository name `blocks`, so both installers write
     `etc/pacman.d/10-blocksds.conf` themselves, as the spike did.
+- **Piece 4 built 2026-12-10; Linux and macOS not yet run.** `tools/toolchain/install.sh` checks each
+  file in `toolchain/packages` against the lock, installs them offline into `toolchain/wonderful`
+  (`wf-pacman -U`), makes D6's cuts and on macOS does step A2's rewrite. The editor runs it on a start
+  where the bundled toolchain is needed and `toolchain/wonderful` doesn't exist yet (the finder's
+  `bundledInstallable` and `bundledInstalled`); a broken install isn't retried at every start, and the
+  message names Reinstall. Edit menu: Reinstall toolchain (Linux, macOS) and Remove toolchain, which
+  deletes all of `toolchain/` after asking, on every system (the hygiene rule; only the full zip brings it
+  back). README's Getting started leads with the full zip. CI unzips the Linux and macOS full zips
+  elsewhere, installs, builds the showcase for the DS with the system's compiler (Ubuntu's, not the Arch
+  container's) and lists anything written in the home folder.
+  - Not seen in the GUI: the two menu items and Remove's question.
+  - The `linux` job's Wonderful cache key still says 2.0.1, so its ROMs use 2.0.1 while the full zips
+    get the day's BlocksDS (2.0.2 now).

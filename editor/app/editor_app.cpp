@@ -1052,7 +1052,17 @@ void EditorApp::findToolchain()
     toolchain_ = findToolchainHere(engineFolder_, settings_.toolchainPaths());
     const ToolchainCandidate *c = toolchain_.chosen();
     registry_.setBuildEnvironment(c ? toolchainEnvironment(c->paths, engineFolder_) : EnvironmentChanges{});
-    if (!c)
+    if (!c && toolchain_.bundledInstallable && !toolchain_.bundledInstalled)
+    {
+        // A Linux or macOS full zip's first start: install its toolchain, then look again.
+        if (!toolchainInstall_.running())
+        {
+            log_.info("Installing duality's toolchain from toolchain/packages into toolchain/wonderful "
+                      "(about a minute, offline)");
+            toolchainInstall_.install(engineFolder_);
+        }
+    }
+    else if (!c)
         log_.error(noToolchainMessage(toolchain_));
     else if (const std::string warning = versionWarning(toolchain_); !warning.empty())
         log_.warning(warning);
@@ -1064,10 +1074,67 @@ bool EditorApp::toolchainReady()
                                        folderSpaceProblem("The game", project_.folder())})
         if (!problem.empty())
             log_.warning(problem);
+    if (toolchainInstall_.running())
+    {
+        log_.warning("duality's toolchain is being installed or removed; try again when it's done.");
+        return false;
+    }
     if (toolchain_.chosen())
         return true;
     log_.error(noToolchainMessage(toolchain_));
     return false;
+}
+
+void EditorApp::pollToolchainInstall()
+{
+    std::string output;
+    switch (toolchainInstall_.poll(output))
+    {
+    case ToolchainInstall::Event::None:
+        return;
+    case ToolchainInstall::Event::Installed:
+        log_.info(output);
+        break;
+    case ToolchainInstall::Event::Removed:
+        log_.info("Deleted duality's toolchain folder.");
+        break;
+    case ToolchainInstall::Event::Failed:
+        log_.error("duality's toolchain couldn't be installed or removed:\n" + output);
+        break;
+    }
+    findToolchain();
+}
+
+// Remove toolchain asks first: on Windows, and once toolchain/packages is gone, only the full zip
+// brings it back.
+void EditorApp::drawRemoveToolchainDialog()
+{
+    if (!removeToolchainAsked_)
+        return;
+    const char *POPUP = "Remove toolchain";
+    if (!ImGui::IsPopupOpen(POPUP))
+        ImGui::OpenPopup(POPUP);
+    if (!ImGui::BeginPopupModal(POPUP, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    ImGui::Text("Delete duality's toolchain folder (%s/toolchain)?", engineFolder_.c_str());
+    ImGui::TextUnformatted("Only unzipping the release's full zip again brings it back. A toolchain you\n"
+                           "installed yourself isn't touched.");
+    ImGui::Spacing();
+    bool close = false;
+    if (ImGui::Button("Delete"))
+    {
+        toolchainInstall_.remove(engineFolder_);
+        close = true;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        close = true;
+    if (close)
+    {
+        removeToolchainAsked_ = false;
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
 }
 
 void EditorApp::play(bool thisScene)
@@ -1363,6 +1430,7 @@ void EditorApp::frame()
     ImGui::NewFrame();
 
     commands_.handleShortcuts();
+    pollToolchainInstall();
     // One build at a time in the game's folder: the types update waits for Play's build,
     // and Play for a types update.
     if (project_.isOpen() && runner_.state() != GameRunner::State::Building)
@@ -1478,6 +1546,7 @@ void EditorApp::frame()
             openScene(chosen->path);
     }
     drawUnsavedDialog();
+    drawRemoveToolchainDialog();
     updateWindowTitle();
 
     ImGui::Render();

@@ -55,6 +55,11 @@ struct ToolchainReport
 {
     std::vector<ToolchainCandidate> tried; // in order; the last one tried works, or none does
     std::string testedVersion; // the BlocksDS version in toolchain/toolchain.lock (full zips); "" if none
+    // Linux and macOS full zips carry package files that tools/toolchain/install.sh installs into
+    // toolchain/wonderful (the plan's D2). Installable: the bootstrap archive the lock names is in
+    // toolchain/packages. Installed: toolchain/wonderful exists, whether or not it works.
+    bool bundledInstallable = false;
+    bool bundledInstalled = false;
     const ToolchainCandidate *chosen() const;
 };
 
@@ -88,6 +93,10 @@ std::string versionWarning(const ToolchainReport &report);
 
 // toolchain.lock's "blocksds VERSION" line (tools/toolchain/common.sh writes it): VERSION, or "".
 std::string lockedBlocksdsVersion(const std::string &lockText);
+
+// toolchain.lock's Wonderful bootstrap archive ("archive wf-bootstrap-x86_64.tar.gz SHA256"): its name,
+// or "".
+std::string lockedBootstrap(const std::string &lockText);
 
 // The environment a build gets so make uses `paths` (BLOCKSDS, WONDERFUL_TOOLCHAIN, and on Windows
 // DL_MSYS2 for tools/build.cmd). The bundled MSYS2 also gets no HOME, so its shell keeps its home

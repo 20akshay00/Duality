@@ -285,6 +285,21 @@ jobs:
           mkdir -p lists && cp "$RUNNER_TEMP/rel/$NAME/toolchain/SOURCES.txt" "lists/SOURCES-${{ matrix.system }}.txt"
           (cd "$RUNNER_TEMP/rel" && zip -qr "$GITHUB_WORKSPACE/dist/$NAME-full.zip" "$NAME")
           ls -l dist
+      # As someone who unzips it (D2): the first-run install, offline from the zip's files, then the
+      # showcase for the DS. The hygiene rule: nothing written outside duality's folder.
+      - name: Install from the full zip elsewhere, build the showcase
+        run: |
+          unzip -q "dist/$NAME-full.zip" -d "$RUNNER_TEMP/check"
+          d="$RUNNER_TEMP/check/$NAME"
+          touch "$RUNNER_TEMP/before"
+          bash "$d/tools/toolchain/install.sh"
+          w="$d/toolchain/wonderful"
+          WONDERFUL_TOOLCHAIN="$w" BLOCKSDS="$w/thirdparty/blocksds/core" \
+            make -C "$d/examples/showcase" -j"$(getconf _NPROCESSORS_ONLN)" > /dev/null
+          ls -l "$d/examples/showcase/showcase.nds"
+          echo "Written in the home folder since the install began (should be nothing):"
+          find "$HOME" -newer "$RUNNER_TEMP/before" -not -path "$HOME/work/*" -not -path "$HOME/work" \
+            -not -path "$HOME/.cache/act*" 2> /dev/null | head -20
       - uses: actions/upload-artifact@v4
         with:
           name: sources-list-${{ matrix.system }}

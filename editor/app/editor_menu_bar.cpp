@@ -218,6 +218,9 @@ void EditorApp::drawMenus()
             commands_.run("edit.redo");
         ImGui::Separator();
         commands_.menuItem("edit.editorSettings");
+        ImGui::Separator();
+        commands_.menuItem("edit.reinstallToolchain");
+        commands_.menuItem("edit.removeToolchain");
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Scene"))
