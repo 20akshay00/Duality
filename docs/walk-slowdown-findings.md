@@ -161,4 +161,5 @@ a triangle whose box misses the capsule's (grown by the radius) is rejected befo
 shape; finding pieces reuses the mesh's stored inverse transform.
 
 After (no counters, 2 220 walking frames): standing 204 탎, walking 285 탎 on average, worst frame
-574 탎, no frame over 1 ms. Next: a DSi run (frame rate, the freeze).
+574 탎, no frame over 1 ms. DSi (owner, 2026-12-09): the frame rate looks fine, and walking onto the
+incline no longer freezes it. Done.
