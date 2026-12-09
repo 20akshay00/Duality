@@ -243,7 +243,10 @@ settings, Paths), and names the full zip as the other way.
     `# ... rebuilt from blocksds/sdk TAG` line to the lock. Checked on Windows: the rebuilt tools need no
     DLLs; ndstool and dlditool give byte-identical ROMs to BlocksDS's builds, grit identical data (its
     header comment names the version); wf-pacman installs the repacked package and `-Qkk` finds no
-    altered file. Unchecked until CI: the Linux static build (glibc's iconv for ndstool) and whether
-    wf-pacman's path rewriting accepts static binaries (the job installs the repacked file to see).
+    altered file. Run 48376549678 (2026-12-09): all three built on Linux (static) and macOS, and
+    wf-pacman installed the repacked package on both. Its hooks rewrite the package's other binaries
+    after install (Linux: loader paths, static ones skipped; macOS: signatures, every binary), so
+    `-Qkk` always reports altered files; the job runs the three tools instead. Upstream BlocksDS is
+    now 2.0.2; that run's Windows full zip built the showcase with it.
   - `wf-config` no longer knows the repository name `blocks`, so both installers write
     `etc/pacman.d/10-blocksds.conf` themselves, as the spike did.

@@ -274,8 +274,11 @@ jobs:
           bash "$tools" repack "$tag" "$RUNNER_TEMP/blocksds-tools" "$rel/toolchain"
           w="$RUNNER_TEMP/scratch/wonderful"
           "$w/bin/wf-pacman" -U --noconfirm "$rel"/toolchain/packages/blocksds-toolchain-*.pkg.tar.*
-          "$w/bin/wf-pacman" -Qkk blocksds-toolchain
-          { "$w/thirdparty/blocksds/core/tools/ndstool/ndstool" || true; } | grep -F "($tag)"
+          # Not wf-pacman -Qkk: its hooks rewrite the package's other binaries (Linux: loader paths;
+          # macOS: signatures, these three included), so it always reports altered files.
+          for t in ndstool grit dlditool; do
+            { "$w/thirdparty/blocksds/core/tools/$t/$t" 2>&1 || true; } | grep -m1 -F "$tag"
+          done
       - name: Full zip
         run: |
           cat "$RUNNER_TEMP/rel/$NAME/toolchain/toolchain.lock"
