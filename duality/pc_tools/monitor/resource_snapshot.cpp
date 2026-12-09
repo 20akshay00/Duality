@@ -132,6 +132,11 @@ CounterInfo COUNTER_INFO[COUNTER_COUNT] = {
     {"3D meshes culled", 0, "", false,
      "Meshes left out this frame because their bounding box is wholly outside the camera's view (the "
      "geometry engine's box test): they cost nothing to send. Skinned meshes are always sent."},
+    {"3D outline colours wrong", 0, "", true,
+     "Materials' outline colours drawn in another colour this frame. The DS has 8 outline colours, one per "
+     "group of 8 polygon IDs: outline colours take groups from the last down, and a material without one "
+     "uses its polygonId's group. Past 8 colours, or when a plain polygonId falls in a group an outline "
+     "colour took (give those materials small polygonIds), the outlines share a colour."},
     {"Sprites as quads", 0, "", false,
      "Sprites the 3D engine draws as textured squares on the screen showing 3D, instead of hardware sprites: "
      "tinted, see-through, larger than 64 pixels, past 128 or past 32 rotations (drawAs: Auto), or asked to "
@@ -296,6 +301,7 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
     set(out, Counter::GeometryWordsSent, size_t(geometry.wordsSent()) * 4);
     set(out, Counter::GeometryCalls, size_t(geometry.callCount()));
     set(out, Counter::MeshesCulled3D, size_t(stage.frame3D().culled));
+    set(out, Counter::OutlinesLeftOut3D, size_t(stage.frame3D().outlinesLeftOut));
     const RenderStats &quads = app::renderer().stats();
     set(out, Counter::QuadSprites, size_t(quads.quads));
     set(out, Counter::QuadsOutOfOrder, size_t(quads.quadsOutOfOrder));

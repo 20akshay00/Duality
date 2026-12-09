@@ -99,7 +99,7 @@ public:
     /// Draws a one-pixel outline round 3D shapes where they meet something else (cartoon edges).
     /// @group 3D
     bool edgeMarking = false;
-    /// The outlines' colour (a script can give each group of 8 polygon IDs its own).
+    /// The outlines' colour, for materials without an outlineColor of their own.
     /// @group 3D
     /// @showIf edgeMarking true
     Color edgeColor = Color(0);

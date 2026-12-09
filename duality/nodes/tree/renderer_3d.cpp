@@ -95,6 +95,46 @@ AlbedoTexture albedoOf(const Texture *texture)
     return a;
 }
 
+// The frame's outline colours (materials' outlineColor): each takes a group of 8 polygon IDs, so one
+// EDGE_COLOR entry, from group 7 down; a material without one keeps its polygonId's group, in the
+// environment's edgeColor. Filled during the walk; build() writes the colours after it, since EDGE_COLOR
+// applies to the whole list.
+struct OutlineGroups
+{
+    uint16_t colours[8] = {};
+    uint8_t taken = 0;      // groups given to an outline colour (bit n: group n)
+    uint8_t plain = 0;      // groups that materials without one use
+    int count = 0;          // outline colours given a group: group 7 - count is next
+    int leftOut = 0;        // outline colours past 8, drawn in the last group's colour
+
+    // The polygon ID a material's polygons carry.
+    uint8_t idFor(const StandardMaterial3D &m)
+    {
+        if (m.outlineColor.alpha == 0)
+        {
+            plain = uint8_t(plain | 1u << (m.polygonId >> 3 & 7));
+            return uint8_t(m.polygonId & 63);
+        }
+        const uint16_t colour = uint16_t(m.outlineColor.value & 0x7FFF);
+        int group = -1;
+        for (int i = 0; i < count && group < 0; i++)
+            if (colours[7 - i] == colour)
+                group = 7 - i;
+        if (group < 0 && count < 8)
+        {
+            group = 7 - count++;
+            colours[group] = colour;
+            taken = uint8_t(taken | 1u << group);
+        }
+        else if (group < 0)
+        {
+            leftOut++;
+            group = 0;
+        }
+        return uint8_t(group << 3 | (m.polygonId & 7));
+    }
+};
+
 struct Walk
 {
     const CameraView &view;
@@ -107,6 +147,7 @@ struct Walk
     bool culling;     // prepareCulling worked: box-test each mesh
     Vector3 viewPoint; // meshInView's point
     struct Later *later; // translucent meshes, drawn after the walk
+    OutlineGroups *outlines;
 };
 
 // A translucent mesh kept for the end of the frame. Its matrix is worked out again then (few bytes on the
@@ -155,10 +196,11 @@ void addSurface(const Node &owner, const MeshSurface &surface, const StandardMat
     if (tableMode && !material.albedoTexture && !material.albedoViewport)
         solid.ready = textures_3d::solidColour(material.albedoColor.value, solid.imageParameter,
                                                solid.paletteParameter);
-    const MeshLook look =
-        meshLook(material, lights, walk.table, walk.ambient, albedo, solid);
+    MeshLook look = meshLook(material, lights, walk.table, walk.ambient, albedo, solid);
     if (!look.drawn)
         return;
+    const uint8_t id = walk.outlines->idFor(material);
+    look.attributes.id = uint8_t(material.shadowVolume && id == 0 ? 1 : id); // a shadow with ID 0 would be a mask
     GeometryList &list = walk.list;
     auto send = [&](const GxPolygonAttributes &attributes) {
         list.polygonAttributes(attributes); // takes effect at the surface's first BEGIN_VTXS
@@ -746,13 +788,21 @@ Frame3D build(const Node &root, GeometryList &list, ThreeDState &out, const View
         list.lightColor(i, scene.lights[i]->hardwareColor());
     }
     Later later;
+    OutlineGroups outlines;
     const Walk walk{cv,       scene,     frame.table, uint16_t(env.ambientLightColor.value & 0x7FFF),
                     list,     owners,    viewports,   prepareCulling(view->projection),
-                    Vector3{0, 0, -(view->zNear + view->zFar) / 2}, &later};
+                    Vector3{0, 0, -(view->zNear + view->zFar) / 2}, &later, &outlines};
     addMeshes(root, walk);
     addTranslucent(walk);
+    for (int g = 0; g < 8; g++)
+        if (outlines.taken >> g & 1)
+            out.edgeColors[g] = outlines.colours[g];
     frame.translucent = later.count > 0;
     frame.culled = later.culled;
+    // A group both an outline colour and a plain polygonId use shows the outline colour on both.
+    frame.outlinesLeftOut = outlines.leftOut;
+    for (int g = 0; g < 8; g++)
+        frame.outlinesLeftOut += (outlines.taken & outlines.plain) >> g & 1;
     return frame;
 }
 

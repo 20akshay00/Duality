@@ -4,7 +4,8 @@
 //
 // Its shadow's polygon ID is its parent's: a MeshInstance3D parent's first material's polygonId, so the
 // caster, which has that ID, is not darkened by its own shadow. A parent with ID 0, or no mesh parent,
-// gives ID 1 (0 is the mask's).
+// gives ID 1 (0 is the mask's). It copies the parent material's outlineColor too, so the renderer's
+// outline groups give the shadow and the caster the same ID.
 
 #pragma once
 

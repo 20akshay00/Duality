@@ -189,6 +189,8 @@ bool parseMaterial(const std::string &path, const std::string &text, const std::
             flag(m.wireframe);
         else if (key == "shadowVolume")
             flag(m.shadowVolume);
+        else if (key == "outlineColor")
+            colour(m.outlineColor);
         else if (key == "polygonId")
         {
             if (!v.is_number_integer() || v.get<int>() < 0 || v.get<int>() > 63)
@@ -199,7 +201,7 @@ bool parseMaterial(const std::string &path, const std::string &text, const std::
         else
             error("unknown key '" + key +
                   "' (albedoColor, albedoTexture, albedoViewport, shadingMode, specular, emission, cullMode, uv1Scale, uv1Offset, "
-                  "textureRepeat, fog, depthTestEqual, depthDrawTranslucent, wireframe, polygonId, shadowVolume)");
+                  "textureRepeat, fog, depthTestEqual, depthDrawTranslucent, wireframe, polygonId, shadowVolume, outlineColor)");
     }
     return errors.size() == errorsBefore;
 }
@@ -239,7 +241,9 @@ std::string materialsToCpp(const std::vector<ConvertedMaterial> &materials)
         cpp += "    " + b(m.textureRepeat) + ", " + b(m.fog) + ", " + b(m.depthTestEqual) + ", " +
                b(m.depthDrawTranslucent) + ", " + b(m.wireframe) + ", " + std::to_string(m.polygonId) +
                (c.albedoViewport.empty() ? std::string(", nullptr") : ", \"" + c.albedoViewport + "\"") +
-               (m.shadowVolume ? ", true" : "") + "};\n";
+               (m.outlineColor.alpha > 0 ? ", " + b(m.shadowVolume) + ", " + colourCpp(m.outlineColor)
+                                         : std::string(m.shadowVolume ? ", true" : "")) +
+               "};\n";
         char hash[16];
         std::snprintf(hash, sizeof hash, "0x%08lxu",
                       (unsigned long)(c.albedoTexture.empty() ? 0 : core::hashName(c.albedoTexture.c_str())));

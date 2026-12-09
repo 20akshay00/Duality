@@ -165,6 +165,8 @@ struct Frame3D
     bool wBuffer = false; // SWAP_BUFFERS' depth mode
     bool translucent = false; // translucent meshes were added: swap with manual sorting
     int culled = 0;           // meshes left out by the box test
+    // Outline colours drawn wrong: past the 8 groups, or in a group a plain polygonId also uses.
+    int outlinesLeftOut = 0;
 };
 
 // Tooling (the editor's 3D view, 3D-12): a point of view instead of the tree's camera.

@@ -109,6 +109,17 @@ TEST(material_file_reads_every_key)
     CHECK(materialsToCpp({m}).find(", 9, nullptr, true};") != std::string::npos); // after albedoViewport
 }
 
+TEST(material_file_reads_an_outline_colour)
+{
+    ConvertedMaterial m;
+    std::vector<std::string> errors;
+    CHECK(parseMaterial("ink.material.json", R"({ "outlineColor": "#0000ff" })", {}, m, errors));
+    CHECK(m.material.outlineColor.value == rgb15(0, 0, 31) && m.material.outlineColor.alpha == 255);
+    m.name = "ink";
+    CHECK(materialsToCpp({m}).find(", 0, nullptr, false, ") != std::string::npos); // shadowVolume written before it
+    CHECK(!parseMaterial("bad.material.json", R"({ "outlineColor": 3 })", {}, m, errors));
+}
+
 TEST(material_file_reports_mistakes)
 {
     ConvertedMaterial m;

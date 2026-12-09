@@ -2862,6 +2862,14 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   MeshInstance3D's first material, so the caster isn't darkened (owner's choice over an explicit ID). It is
   box-tested like a mesh. examples/cube `walk`: a volume under the player, 2 m down. Tests:
   tests/nodes/3d/test_shadow_volume3d.cpp (one renders a whole frame through the PC model).
+- **Built (3D-18 part 2, 2026-12-09): outline colours.** A material's `outlineColor` (alpha 0: none, the
+  ScreenEnvironment's `edgeColor` and its polygonId as it is). The DS has one edge colour per group of 8 polygon
+  IDs, so the renderer gives each outline colour in the frame a group, from 7 down, and the polygon ID becomes
+  the group's with polygonId's low 3 bits; it writes EDGE_COLOR after the walk. Plain materials should keep
+  small polygonIds. Past 8 colours, or a clash with a plain material's group, the outlines share a colour and
+  `Frame3D::outlinesLeftOut` counts it (the monitor's "3D outline colours wrong"). ShadowVolume3D copies its
+  caster's outlineColor, so the shadow still skips the caster. Tests: tests/nodes/3d/test_outline_colors.cpp.
+  Next (agreed): `RearPlane3D`, a texture plus an optional greyscale depth image, recipe "3DAllVram".
 
 ## Rules that keep a 3DS port possible
 

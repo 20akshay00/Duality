@@ -26,6 +26,9 @@
 //   cullMode        Back (draw front faces), Front (back faces), Disabled (both)
 //   polygonId       0..63: the edge colour (polygonId / 8, ScreenEnvironment.edgeColors); two
 //                   see-through polygons with the same ID don't blend over each other
+//   outlineColor    alpha 0: polygonId as it is, outlined in the environment's edgeColor. Otherwise the
+//                   renderer gives the colour a group of 8 IDs (EDGE_COLOR entry; from 7 down, one per
+//                   colour in the frame) and the ID is that group's, with polygonId's low 3 bits
 //   shadowVolume    the mesh is a shadow volume (docs/learning/3d.html, section 5i): sent twice, its
 //                   back faces as the mask (ID 0: marks where a solid surface hides them), then its
 //                   front faces as the shadow, in albedoColor, on the marked pixels whose solid surface
@@ -86,6 +89,8 @@ struct StandardMaterial3D
     // Shadow volume (3D-18): the mesh isn't drawn but darkens, in albedoColor, the solid surfaces inside it.
     // Last, so the generated materials' positional initialisers keep working.
     bool shadowVolume = false;
+    // Outline colour (3D-18): the edge marking's colour for this material; alpha 0: the environment's.
+    Color outlineColor = Color(0, 0);
 
     // Whether the lights shade it.
     bool lit() const { return shadingMode != ShadingMode::Unshaded; }

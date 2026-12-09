@@ -19,6 +19,8 @@ const StandardMaterial3D &ShadowVolume3D::material() const
     material_.albedoColor = shadowColor;
     material_.shadingMode = ShadingMode::Unshaded;
     material_.shadowVolume = true;
-    material_.polygonId = uint8_t(id == 0 ? 1 : id);
+    // The caster's outline colour too: the renderer turns both into the same polygon ID.
+    material_.outlineColor = caster ? caster->material(0).outlineColor : Color(0, 0);
+    material_.polygonId = uint8_t(id == 0 && material_.outlineColor.alpha == 0 ? 1 : id);
     return material_;
 }

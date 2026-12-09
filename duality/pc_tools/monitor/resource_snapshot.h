@@ -69,6 +69,7 @@ enum class Counter : uint8_t
     GeometryWordsSent,                   // words sent to the 3D hardware: own and the meshes' (calls)
     GeometryCalls,                       // meshes sent from where they are, of DL_GEOMETRY_CALLS
     MeshesCulled3D,                      // meshes left out by the box test (outside the view)
+    OutlinesLeftOut3D,                   // outline colours drawn in another's colour (Frame3D::outlinesLeftOut)
     QuadSprites,                         // sprites drawn as quads (2D through 3D)
     QuadsOutOfOrder,                     // drawn in the wrong order around quads
     QuadsOverBudget,                     // wanted as quads, drawn as hardware sprites: the 3D list was full
