@@ -29,7 +29,7 @@
 #include "editor/project/node_types/script_template.h"
 #include "editor/widgets/editor_icons.h"
 #include "editor/widgets/editor_logo.h"
-#include "editor/widgets/menu_spacing.h"
+#include "editor/widgets/editor_metrics.h"
 #include "editor/widgets/panel_focus.h"
 #include "editor/widgets/text_input.h"
 
@@ -130,10 +130,10 @@ void EditorApp::drawPlayButtons()
                              emulator ? emulator->name.c_str() : "none", emulator ? emulator->path.c_str() : "");
     if (ImGui::BeginPopup("##target"))
     {
-        // Compact rows: the checkboxes take a frame's height, roomy for a menu.
-        const float px = ImGui::GetStyle().FontScaleDpi;
-        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {ImGui::GetStyle().ItemSpacing.x, std::round(2 * px)});
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {ImGui::GetStyle().FramePadding.x, std::round(1 * px)});
+        // Compact rows: the checkboxes take a frame's height, roomy for a menu; without the frames'
+        // vertical padding the rows keep the menu's pitch.
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {ImGui::GetStyle().ItemSpacing.x, editor_metrics::inGroup()});
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {ImGui::GetStyle().FramePadding.x, 0});
         if (ImGui::Selectable("PC host", target == PlayTarget::PcHost))
             commands_.run("play.onPc");
         // The user's emulators, by name: a list they edit, so not fixed commands.
@@ -182,7 +182,7 @@ void EditorApp::drawPlayButtons()
 
 void EditorApp::drawMenus()
 {
-    const MenuSpacing spacing;
+    const editor_metrics::MenuSpacing spacing;
     if (!ImGui::BeginMainMenuBar())
         return;
     if (ImGui::BeginMenu("File"))

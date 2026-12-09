@@ -579,7 +579,7 @@ Each has a recommendation in the text:
 
 ## 10. Interface tidy-up (agreed 2026-12-09)
 
-One step per session. Status: U1 built, waiting to be seen in the editor.
+One step per session. Status: U1 and U2 built, waiting to be seen in the editor.
 
 | Step | Contents | Done when |
 |---|---|---|

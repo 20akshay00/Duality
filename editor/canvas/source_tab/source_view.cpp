@@ -1,6 +1,7 @@
 #include "editor/canvas/source_tab/source_view.h"
 
 #include "editor/canvas/source_tab/json_tokens.h"
+#include "editor/widgets/editor_metrics.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
 
 #include <cmath>
@@ -55,7 +56,7 @@ void drawSource(const std::string &text, const std::string &path, ImFont *mono)
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ImGui::ColorConvertU32ToFloat4(monitor_style::SUNK));
     ImGui::BeginChild("source", {0, 0}, ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
     ImGui::PushFont(mono, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0, ImGui::GetStyle().ItemSpacing.y * 0.5f});
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0, editor_metrics::joined()});
     const int digits = int(std::to_string(lines.size()).size());
     const float gutter = ImGui::CalcTextSize("0").x * float(digits + 2);
     ImGuiListClipper clipper;

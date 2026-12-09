@@ -1,6 +1,7 @@
 #include "editor/widgets/screen_plan_editor.h"
 #include "editor/panels/project_settings_window.h"
 
+#include "editor/widgets/editor_metrics.h"
 #include "editor/widgets/text_input.h"
 #include "duality/asset_pipeline/project/utf8_path.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
@@ -392,7 +393,7 @@ bool ProjectSettingsWindow::drawButtonToggles(std::vector<std::string> &buttons,
         ImGui::PopStyleColor(bound ? 2 : 1);
         if (bound && !canEmpty && buttons.size() == 1 && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
             ImGui::SetTooltip("An action needs a button: bind another first.");
-        ImGui::SameLine(0, std::round(2 * ImGui::GetStyle().FontScaleDpi));
+        ImGui::SameLine(0, editor_metrics::joined());
     }
     ImGui::NewLine();
     return changed;

@@ -31,7 +31,7 @@
 #include "editor/project/node_types/script_template.h"
 #include "editor/widgets/editor_icons.h"
 #include "editor/widgets/editor_logo.h"
-#include "editor/widgets/menu_spacing.h"
+#include "editor/widgets/editor_metrics.h"
 #include "editor/widgets/panel_focus.h"
 #include "editor/widgets/text_input.h"
 
@@ -182,6 +182,7 @@ void EditorApp::applyScale()
     ImGuiStyle &style = ImGui::GetStyle();
     style.Colors[ImGuiCol_Border] = ImGui::ColorConvertU32ToFloat4(monitor_style::rgb(0x4a4655));
     style.PopupBorderSize = std::max(1.0f, std::round(scale));
+    style.TooltipPadding = editor_metrics::tooltipPadding();
     style.WindowMinSize = {std::round(200 * scale), std::round(64 * scale)};
     // The layout's sizes are pixels: made at another scale, start from the default one. Also
     // when the default layout changed (a panel added or renamed: LAYOUT_VERSION).
@@ -1387,7 +1388,7 @@ void EditorApp::frame()
     // A gap between the menu bar and the panels' tabs: the menu bar took its height from the
     // viewport's work area (for the next frame); this takes a little more.
     static_cast<ImGuiViewportP *>(ImGui::GetMainViewport())->BuildWorkInsetMin.y +=
-        std::round(6 * ImGui::GetStyle().FontScaleDpi);
+        editor_metrics::betweenGroups();
     ImGui::DockSpaceOverViewport(dockspace, ImGui::GetMainViewport());
     const ImGuiDockNode *central = ImGui::DockBuilderGetCentralNode(dockspace);
 

@@ -948,7 +948,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     `editor/app/window_frame`, in the theme's colours on Windows 11); the window opens maximized;
     the project's title no longer cut off. **View > UI scale** (100-200 %, default 125 %, per user):
     sizes and fonts follow; the panel layout, kept in pixels, is rebuilt when the scale changes.
-  - **Menus** have more room (`editor/widgets/menu_spacing.h`).
+  - **Menus** have more room. Since 2026-12-09 every gap and padding the editor sets itself is in
+    `editor/widgets/editor_metrics.h`, scaled with the UI on the 4 px grid (`tools/check_spacing.py`).
   - **Instances, Godot's way:** an instance is one row; **Editable children** (its menu) lists its
     insides and lets the canvas pick them, saved as `"editable": true` on the instance (the
     converter checks it is a bool; the game ignores it). Otherwise a click on the canvas selects

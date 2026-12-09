@@ -13,7 +13,7 @@
 #include "editor/project/node_types/type_catalog.h"
 #include "editor/widgets/asset_drag.h"
 #include "editor/widgets/editor_icons.h"
-#include "editor/widgets/menu_spacing.h"
+#include "editor/widgets/editor_metrics.h"
 #include "editor/widgets/panel_focus.h"
 #include "editor/widgets/text_input.h"
 
@@ -22,8 +22,6 @@
 #include <cmath>
 
 namespace {
-float scale() { return ImGui::GetStyle().FontScaleDpi; }
-float px(float v) { return std::round(v * scale()); }
 
 std::string lower(std::string s)
 {
@@ -134,7 +132,7 @@ bool SceneTreePanel::iconButton(const char *id, const EditorIcon &icon, float wi
 void SceneTreePanel::toolbar(AppCommandList &commands)
 {
     // [+] [instance]  filter ...  [script]
-    const float w = iconSize() + px(10);
+    const float w = iconSize() + 2 * editor_metrics::iconButtonPadding();
     auto commandButton = [&](const char *id, const char *command, const EditorIcon &icon) {
         const AppCommand *c = commands.find(command);
         std::string tip = c ? c->label : command;
@@ -145,15 +143,15 @@ void SceneTreePanel::toolbar(AppCommandList &commands)
     };
     ImGui::PushStyleColor(ImGuiCol_Button, 0);
     commandButton("##add", "node.add", editorIcons().ui("add"));
-    ImGui::SameLine(0, px(2));
+    ImGui::SameLine(0, editor_metrics::joined());
     commandButton("##instance", "node.instance", editorIcons().ui("instance"));
-    ImGui::SameLine(0, px(6));
-    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - w - px(8));
+    ImGui::SameLine(0, editor_metrics::betweenGroups());
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - w - editor_metrics::betweenGroups());
     textInput("##filter", filter_, ImGuiInputTextFlags_None, "Filter nodes");
-    ImGui::SameLine(0, px(6));
+    ImGui::SameLine(0, editor_metrics::betweenGroups());
     commandButton("##script", "node.attachScript", editorIcons().ui("script"));
     ImGui::PopStyleColor();
-    ImGui::Dummy({0, px(2)});
+    ImGui::Dummy({0, editor_metrics::joined()});
 }
 
 // --- Filtering -----------------------------------------------------------------------------------
@@ -387,7 +385,7 @@ void SceneTreePanel::drawNode(SceneDocument &doc, int index, int depth, OutputLo
     }
     dropTarget(doc, index);
     {
-        const MenuSpacing spacing;
+        const editor_metrics::MenuSpacing spacing;
         if (ImGui::BeginPopupContextItem("node"))
         {
             commands.menuItem("node.add");
@@ -515,7 +513,7 @@ void SceneTreePanel::drawInside(SceneDocument &doc, int owner, const InstanceIns
     if (revealing_ && look.selected)
         ImGui::SetScrollHereY(0.5f);
     {
-        const MenuSpacing spacing;
+        const editor_metrics::MenuSpacing spacing;
         if (!inside.instanceOf.empty() && ImGui::BeginPopupContextItem("inside"))
         {
             openMenuItem(inside.instanceOf);

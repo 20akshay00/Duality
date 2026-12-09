@@ -1,7 +1,7 @@
 #include "editor/panels/assets/file_system_panel.h"
 
 #include "editor/widgets/editor_icons.h"
-#include "editor/widgets/menu_spacing.h"
+#include "editor/widgets/editor_metrics.h"
 #include "editor/widgets/text_input.h"
 #include "editor/widgets/asset_drag.h"
 #include "editor/widgets/panel_focus.h"
@@ -97,7 +97,7 @@ std::optional<FileSystemAction> FileSystemPanel::draw(const EditorProject &proje
 
     ImGui::SetNextItemWidth(-1);
     textInput("##filter", filter_, 0, "Filter files");
-    ImGui::Dummy({0, std::round(2 * ImGui::GetStyle().FontScaleDpi)});
+    ImGui::Dummy({0, editor_metrics::joined()}); // as the scene tree's
 
     // Files dragged in from the file manager: outline the folder they'd land in (from
     // last frame's rows; SDL sends no mouse moves during such a drag, so no hover).
@@ -186,7 +186,7 @@ void FileSystemPanel::drawEntry(const ProjectFileEntry &e, int depth, const Edit
     if (isFolder)
         dropTarget(e.path);
     {
-        const MenuSpacing spacing;
+        const editor_metrics::MenuSpacing spacing;
         if (ImGui::BeginPopupContextItem("file"))
         {
             if (const std::optional<FileSystemAction> open = openAction(e); open && !isFolder &&

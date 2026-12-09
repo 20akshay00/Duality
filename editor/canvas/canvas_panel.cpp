@@ -23,6 +23,7 @@
 #include "editor/project/node_types/script_template.h"
 #include "editor/widgets/asset_drag.h"
 #include "editor/widgets/editor_icons.h"
+#include "editor/widgets/editor_metrics.h"
 #include "editor/widgets/panel_focus.h"
 #include "editor/widgets/pixel_sampling.h"
 #include "editor/widgets/screen_plan_editor.h"
@@ -36,8 +37,6 @@ namespace {
 
 using monitor_style::BOTTOM;
 using monitor_style::TOP;
-
-constexpr float TOOLBAR_GAP = 4;
 
 ImVec2 iv(CanvasPoint p) { return {p.x, p.y}; }
 CanvasPoint cp(ImVec2 p) { return {p.x, p.y}; }
@@ -294,12 +293,12 @@ void CanvasPanel::drawSnap3D()
                  "Move and rotate along the node's own axes (T); off: the world's. Scale always uses its own.", clicked);
     if (clicked)
         localAxes_ = !localAxes_;
-    ImGui::SameLine(0, TOOLBAR_GAP);
+    ImGui::SameLine(0, editor_metrics::inGroup());
     if (iconToggle("##snap", "snap", snap_,
                    "Snap: moves, turns and scales in steps (Ctrl while dragging: the opposite). A dropped model "
                    "lands on the grid."))
         snap_ = !snap_;
-    ImGui::SameLine(0, TOOLBAR_GAP);
+    ImGui::SameLine(0, editor_metrics::inGroup());
     char steps[64];
     std::snprintf(steps, sizeof steps, "%g m  %g\xC2\xB0  %g %%##snapSteps", double(snap3D_.metres),
                   double(snap3D_.degrees), double(snap3D_.scalePercent));
@@ -353,7 +352,7 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const Canvas
     for (const auto &t : TOOLS)
     {
         if (&t != &TOOLS[0])
-            ImGui::SameLine(0, 2);
+            ImGui::SameLine(0, editor_metrics::joined());
         if (iconToggle(t.id, t.icon, tool_.tool == t.tool, t.tip))
             tool_.tool = t.tool;
     }
@@ -373,7 +372,7 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const Canvas
             bool all = !own.empty();
             for (int n : own)
                 all = all && canvas_flags::has(doc.file(), n, f.flag);
-            ImGui::SameLine(0, &f == &FLAGS[0] ? TOOLBAR_GAP * 3 : 2);
+            ImGui::SameLine(0, &f == &FLAGS[0] ? editor_metrics::betweenGroups() : editor_metrics::joined());
             if (iconToggle(f.id, f.icon, all, f.tip, !own.empty()))
             {
                 std::vector<int> change;
@@ -390,18 +389,18 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const Canvas
     // The views, centred (pushed right if the tools need the room).
     const bool threeD = dv.mode == CanvasMode::ThreeD;
     const float viewsWidth = buttonWidth("World") + buttonWidth("Screens") + buttonWidth("3D") + buttonWidth("Source") +
-                             6 + TOOLBAR_GAP + layoutMenusWidth(doc);
-    const float viewsX = std::max(startX + (avail - viewsWidth) / 2, toolsEnd + 16);
+                             3 * editor_metrics::joined() + editor_metrics::inGroup() + layoutMenusWidth(doc);
+    const float viewsX = std::max(startX + (avail - viewsWidth) / 2, toolsEnd + editor_metrics::betweenSections());
     ImGui::SetCursorPosX(viewsX);
     toggleButton("World", dv.mode == CanvasMode::World, "The whole scene (Tab: Screens)", clicked);
     if (clicked)
         dv.mode = CanvasMode::World;
-    ImGui::SameLine(0, 2);
+    ImGui::SameLine(0, editor_metrics::joined());
     toggleButton("Screens", dv.mode == CanvasMode::Screens, "Both DS screens, as the DS shows them (Tab: World)",
                  clicked);
     if (clicked)
         dv.mode = CanvasMode::Screens;
-    ImGui::SameLine(0, 2);
+    ImGui::SameLine(0, editor_metrics::joined());
     toggleButton("3D", threeD,
                  "The 3D nodes from the editor's camera, drawn as the DS draws them. Middle drag: orbit "
                  "(Shift, or Space + drag: pan); wheel: zoom; right drag + W A S D Q E: fly; F: frame; Home: reset; numpad 1 / 3 / 7: front, "
@@ -409,11 +408,11 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const Canvas
                  clicked);
     if (clicked)
         dv.mode = CanvasMode::ThreeD;
-    ImGui::SameLine(0, 2);
+    ImGui::SameLine(0, editor_metrics::joined());
     toggleButton("Source", dv.mode == CanvasMode::Text, "The scene file, as Save writes it", clicked);
     if (clicked)
         dv.mode = CanvasMode::Text;
-    ImGui::SameLine(0, TOOLBAR_GAP);
+    ImGui::SameLine(0, editor_metrics::inGroup());
     drawLayoutMenus(doc, alongside);
     ImGui::SameLine(0, 0);
     const float viewsEnd = ImGui::GetCursorPosX();
@@ -426,17 +425,17 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const Canvas
         char steps[64];
         std::snprintf(steps, sizeof steps, "%g m  %g\xC2\xB0  %g %%", double(snap3D_.metres), double(snap3D_.degrees),
                       double(snap3D_.scalePercent));
-        const float width = buttonWidth("Local") + TOOLBAR_GAP + snapWidth + TOOLBAR_GAP + buttonWidth(steps);
-        ImGui::SetCursorPosX(std::max(startX + avail - width, viewsEnd + 16));
+        const float width = buttonWidth("Local") + editor_metrics::inGroup() + snapWidth + editor_metrics::inGroup() + buttonWidth(steps);
+        ImGui::SetCursorPosX(std::max(startX + avail - width, viewsEnd + editor_metrics::betweenSections()));
         drawSnap3D();
         return;
     }
-    const float restX = std::max(startX + avail - (snapWidth + TOOLBAR_GAP + gridWidth), viewsEnd + 16);
+    const float restX = std::max(startX + avail - (snapWidth + editor_metrics::inGroup() + gridWidth), viewsEnd + editor_metrics::betweenSections());
     ImGui::SetCursorPosX(restX);
     if (iconToggle("##snap", "snap", snap_,
                    "Snap: move to the grid (Ctrl while dragging: the opposite). Always to whole pixels."))
         snap_ = !snap_;
-    ImGui::SameLine(0, TOOLBAR_GAP);
+    ImGui::SameLine(0, editor_metrics::inGroup());
     ImGui::SetNextItemWidth(gridWidth);
     if (ImGui::InputInt("##grid", &grid_, 1, 8))
         grid_ = std::clamp(grid_, 1, 256);
@@ -449,14 +448,14 @@ float CanvasPanel::layoutMenusWidth(const SceneDocument &doc)
     const float layout = ImGui::CalcTextSize("Bottom screen").x + ImGui::GetFrameHeight() * 1.6f;
     if (SetSceneSettingsCommand::read(doc.file()).layout == SceneLayout::Dual)
         return layout;
-    return layout + TOOLBAR_GAP + ImGui::CalcTextSize("Beside: ").x + ImGui::GetFontSize() * 7;
+    return layout + editor_metrics::inGroup() + ImGui::CalcTextSize("Beside: ").x + ImGui::GetFontSize() * 7;
 }
 
 // The scene's screen plan (platform/screen_plan.h): the project's, or one of its own, edited in a popup.
 void CanvasPanel::drawPlanMenu(SceneDocument &doc)
 {
     const std::optional<ScreenPlanSpec> own = SetScreenPlanCommand::read(doc.file());
-    ImGui::SameLine(0, 4);
+    ImGui::SameLine(0, editor_metrics::inGroup());
     if (ImGui::Button(own ? "Plan*" : "Plan"))
     {
         planDraft_ = own ? *own : ScreenPlanSpec{};
@@ -514,10 +513,10 @@ void CanvasPanel::drawLayoutMenus(SceneDocument &doc, const CanvasAlongside &alo
         return;
 
     // The scene shown on the other screen in the screens view, for reference.
-    ImGui::SameLine(0, TOOLBAR_GAP);
+    ImGui::SameLine(0, editor_metrics::inGroup());
     ImGui::AlignTextToFramePadding();
     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED), "Beside:");
-    ImGui::SameLine(0, 4);
+    ImGui::SameLine(0, editor_metrics::inGroup());
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7);
     if (ImGui::BeginCombo("##alongside", alongside.chosen.empty() ? "nothing" : alongside.chosen.c_str()))
     {

@@ -11,6 +11,7 @@
 #include "editor/canvas/preview/preview_scene.h"
 #include "editor/canvas/view_3d/collision_shape_lines.h"
 #include "editor/canvas/view_3d/view_grid.h"
+#include "editor/widgets/editor_metrics.h"
 
 #include "imgui.h"
 
@@ -175,7 +176,7 @@ void Viewport3D::drawViewMenu(OrbitCamera &camera, bool &throughCamera, const Pr
             resetView(camera, preview);
         ImGui::EndPopup();
     }
-    ImGui::SameLine(0, 4);
+    ImGui::SameLine(0, editor_metrics::inGroup());
     if (throughCamera)
         ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
     if (ImGui::Button("Camera##view3dCamera"))

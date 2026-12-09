@@ -866,7 +866,7 @@ constexpr auto BOX = writeBox<writeBox<4096>().count>();  // exact size`,
     const MenuSpacing spacing;              // pushes the style
     if (ImGui::BeginPopupContextItem("node")) { /* items */ ImGui::EndPopup(); }
 }                                           // popped here`,
-    where: ["editor/widgets/menu_spacing.h"] },
+    where: ["editor/widgets/editor_metrics.h"] },
   { name: "std::mutex and std::lock_guard", since: "C++11", cat: "Memory",
     summary: "A mutex lets only one thread at a time into a stretch of code; lock_guard locks it in its constructor and unlocks in its destructor, so every way out of the block unlocks (RAII). The editor needs one because the OS's folder dialog may answer on another thread: the answer is put down under the lock and picked up by the main loop under the same lock. The DS engine has one thread and needs none.",
     julia: "Like lock(l) do ... end with a ReentrantLock.",

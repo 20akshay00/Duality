@@ -36,4 +36,6 @@ plain-C++ parts are tested by `tools/test.mk` (`tests/editor/`).
 - A helper used by more than one panel or by the canvas goes in `widgets/`; one that knows the open game
   goes in `project/`.
 - Prefer `editor_checkbox.h` to ImGui's checkbox, so rows line up. Tooltips are ImGui's own: their padding is
-  `style.TooltipPadding` (monitor_style), so none needs pushing.
+  `style.TooltipPadding` (set in `applyScale`), so none needs pushing.
+- Every gap and padding the editor sets comes from `widgets/editor_metrics.h` (scaled, on the 4 px grid);
+  `tools/check_spacing.py` fails on a number in a `SameLine` gap or a pushed padding.

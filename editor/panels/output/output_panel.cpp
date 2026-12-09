@@ -1,6 +1,7 @@
 #include "editor/panels/output/output_panel.h"
 
 #include "editor/output_log/log_highlight.h"
+#include "editor/widgets/editor_metrics.h"
 #include "editor/widgets/panel_focus.h"
 
 #include <cstdio>
@@ -63,7 +64,7 @@ void OutputPanel::draw(OutputLog &log)
     ImGui::Separator();
     const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_ScrollX |
                                   ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_NoPadOuterX;
-    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, {ImGui::GetStyle().CellPadding.x, std::round(2 * ImGui::GetStyle().FontScaleDpi)});
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, {ImGui::GetStyle().CellPadding.x, editor_metrics::joined()});
     if (ImGui::BeginTable("lines", 2, flags))
     {
         ImGui::TableSetupColumn("time", ImGuiTableColumnFlags_WidthFixed);
