@@ -185,6 +185,26 @@ jobs:
       - name: Toolchain (install, lock, cuts)
         shell: cmd
         run: call "%RUNNER_TEMP%\rel\%NAME%\tools\toolchain\windows.cmd"
+      # BlocksDS's own ndstool, grit and dlditool were built from changes its tag lacks; these are
+      # built from the tag, whose source goes in the release (D4). The private MSYS2 has no git, so the
+      # runner's fetches the source, and a plain (not login) bash builds, leaving no home folder.
+      - name: BlocksDS's GPL tools from their tag
+        shell: bash
+        run: |
+          rel="$RUNNER_TEMP/rel/$NAME"
+          tag=$(awk '$1 == "blocksds" { print $3 }' "$rel/toolchain/SOURCES.txt")
+          sdk=$(cygpath -m "$RUNNER_TEMP/sdk")
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "SDK=$sdk" >> "$GITHUB_ENV"
+          bash "$rel/tools/toolchain/blocksds_tools.sh" fetch "$tag" "$sdk"
+      - name: Build them with the private MSYS2
+        shell: cmd
+        run: |
+          set HOME=
+          set "PATH=%SystemRoot%\System32"
+          cd /d "%RUNNER_TEMP%\rel\%NAME%"
+          toolchain\msys64\usr\bin\bash.exe -c "export PATH=/ucrt64/bin:/usr/bin; bash tools/toolchain/blocksds_tools.sh build $TAG $SDK toolchain/msys64/opt/wonderful/thirdparty/blocksds/core/tools" || exit /b 1
+          echo # ndstool, grit, dlditool: rebuilt from blocksds/sdk %TAG%>> toolchain\toolchain.lock
       - name: Full zip
         shell: bash
         run: |
@@ -236,11 +256,28 @@ jobs:
         with:
           name: release-${{ matrix.system }}
           path: slim
-      - name: Toolchain files and full zip
+      - name: Toolchain files
         run: |
           mkdir -p "$RUNNER_TEMP/rel" dist
           unzip -q "slim/$NAME.zip" -d "$RUNNER_TEMP/rel"
           bash "$RUNNER_TEMP/rel/$NAME/tools/toolchain/unix.sh" "$RUNNER_TEMP/scratch"
+      # As on Windows: ndstool, grit and dlditool built from BlocksDS's tag (D4), here put into the
+      # blocksds-toolchain package file. The check installs that file into unix.sh's scratch install,
+      # since wf-pacman rewrites installed binaries' paths and these are static.
+      - name: BlocksDS's GPL tools from their tag
+        run: |
+          rel="$RUNNER_TEMP/rel/$NAME"
+          tools="$rel/tools/toolchain/blocksds_tools.sh"
+          tag=$(awk '$1 == "blocksds" { print $3 }' "$rel/toolchain/SOURCES.txt")
+          bash "$tools" fetch "$tag" "$RUNNER_TEMP/sdk"
+          bash "$tools" build "$tag" "$RUNNER_TEMP/sdk" "$RUNNER_TEMP/blocksds-tools"
+          bash "$tools" repack "$tag" "$RUNNER_TEMP/blocksds-tools" "$rel/toolchain"
+          w="$RUNNER_TEMP/scratch/wonderful"
+          "$w/bin/wf-pacman" -U --noconfirm "$rel"/toolchain/packages/blocksds-toolchain-*.pkg.tar.*
+          "$w/bin/wf-pacman" -Qkk blocksds-toolchain
+          { "$w/thirdparty/blocksds/core/tools/ndstool/ndstool" || true; } | grep -F "($tag)"
+      - name: Full zip
+        run: |
           cat "$RUNNER_TEMP/rel/$NAME/toolchain/toolchain.lock"
           mkdir -p lists && cp "$RUNNER_TEMP/rel/$NAME/toolchain/SOURCES.txt" "lists/SOURCES-${{ matrix.system }}.txt"
           (cd "$RUNNER_TEMP/rel" && zip -qr "$GITHUB_WORKSPACE/dist/$NAME-full.zip" "$NAME")

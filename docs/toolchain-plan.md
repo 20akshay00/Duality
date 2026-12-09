@@ -235,5 +235,15 @@ settings, Paths), and names the full zip as the other way.
     3. Rebuild the three BlocksDS tools in each full-zip job. Linux's must run on older distributions,
        so it is built statically or in an old container; Wonderful's own builds use musl.
     4. The `release` job attaches the full zips and the two source files.
+    Progress: 1, 2 and 4 are done (the `sources` job). 3 is written, 2026-12-09, but not yet run in CI:
+    `tools/toolchain/blocksds_tools.sh` fetches the tag (only the tools' submodules), builds the three
+    tools (static on Windows and Linux) and, for Linux and macOS, `repack`s them into the
+    blocksds-toolchain package file with `repack_package.py` (which updates the package's `.MTREE`), then
+    rewrites the package's hash in `toolchain.lock`. Windows replaces the installed files. Both add a
+    `# ... rebuilt from blocksds/sdk TAG` line to the lock. Checked on Windows: the rebuilt tools need no
+    DLLs; ndstool and dlditool give byte-identical ROMs to BlocksDS's builds, grit identical data (its
+    header comment names the version); wf-pacman installs the repacked package and `-Qkk` finds no
+    altered file. Unchecked until CI: the Linux static build (glibc's iconv for ndstool) and whether
+    wf-pacman's path rewriting accepts static binaries (the job installs the repacked file to see).
   - `wf-config` no longer knows the repository name `blocks`, so both installers write
     `etc/pacman.d/10-blocksds.conf` themselves, as the spike did.
