@@ -1,0 +1,2 @@
+// The baked texture keeps its 512 x 512 texels, as Compressed4x4 (3 bits a texel, many colours).
+{ "maxTextureSize": 512, "format3d": "Compressed4x4" }

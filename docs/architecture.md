@@ -2429,7 +2429,8 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   the editor's 3D viewport, which no emulator can serve and whose accurate renderers are GPL). Geometry engine exact
   (fixed point: same counts, clipping, tests, picking); rasterizer correct in what a person notices; interpolation
   and AA approximate; the per-line limit warned, not emulated. Checked against melonDS screenshots with a tolerance.
-- **Models**: glTF 2.0 through cgltf (vendored); a model imports as an instanceable scene. **3D and 2D nodes in the
+- **Models**: glTF 2.0 through cgltf (vendored); a model imports as an instanceable scene; its import settings
+  `"format3d"` sets every texture's format (3D-20: Cycles-baked textures as Compressed4x4). **3D and 2D nodes in the
   same SceneTree**, one tree per screen as today. **The 3D look on `ScreenEnvironment`** (fog, edge colours, toon
   table, clear colour, rear plane): one 3D engine, one environment per screen. **3D physics**: our own fixed point.
 - **Units**: Godot's (right-handed, Y up, -Z forward, 1 unit = 1 m, degrees shown), the geometry engine's handedness.

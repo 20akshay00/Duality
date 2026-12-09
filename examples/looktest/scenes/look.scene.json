@@ -1,0 +1,13 @@
+{
+  // The look test (docs/3d-plan.md, 3D-20): the stone ruin (models/ruin_blender.py), its light baked into
+  // its texture, shown unlit, seen by a camera on a rig the D-pad turns (source/view_rig.h). The starting
+  // view is the one models/ruin_cycles.png shows, for comparing.
+  "nodes": [
+    { "name": "LookTest", "type": "Node3D" },
+    { "name": "Environment", "type": "ScreenEnvironment", "parent": ".", "props": { "clearColor": "#b8c8d8" } },
+    { "name": "Ruin", "instance": "ruin", "parent": "." },
+    { "name": "Rig", "type": "ViewRig", "parent": ".", "props": { "position": [0, 0.8, 0], "rotation": [-25, 30, 0] } },
+    { "name": "Camera", "type": "Camera3D", "parent": "Rig",
+      "props": { "position": [0, 0, 7.5], "fov": 50, "zNear": 0.25, "zFar": 24, "current": true } }
+  ]
+}

@@ -364,6 +364,15 @@ TEST(model_png_textures_resampled_and_jpeg_refused)
     CHECK(r.model.materials[0].albedoTexture == "m/Wood_Grain");
     CHECK(mentions(r.warnings, "20x12 resampled to 16x8"));
     CHECK(r.model.report.textureBytes > 0);
+    CHECK(t.texture3D->format == TexelFormat::Palette4); // one colour: chosen from the colours
+
+    // The import settings' format3d applies to every texture of the model.
+    ModelImportSettings compressed;
+    CHECK(parseModelImportSettings(R"({ "format3d": "Compressed4x4" })", "m.import.json", compressed, r.errors));
+    Result c = convert(g, compressed);
+    CHECK(c.ok && c.model.textures[0].texture3D->format == TexelFormat::Compressed4x4);
+    CHECK(!parseModelImportSettings(R"({ "format3d": "Jpeg" })", "m.import.json", compressed, c.errors));
+    CHECK(mentions(c.errors, "'format3d': A3I5"));
 
     g.doc["images"][0]["uri"] = "data:image/jpeg;base64," + base64({0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0});
     Result jpeg = convert(g);

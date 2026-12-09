@@ -1180,6 +1180,7 @@ photo texture would need 1 MB as Palette256, twice all of texture memory. At 128
   "normals": "flat",        <span class="c">// "file" (the default), "smooth" or "flat"</span>
   "exclude": ["Camera"],    <span class="c">// objects left out, with their children</span>
   "maxTextureSize": 128,
+  "format3d": "Compressed4x4", <span class="c">// every texture's format (default: chosen from its colours, 5b)</span>
   "vertexColors": false }</pre>
 <p>The scale goes into the vertices and the positions, not into a node's scale. That keeps it exact, where an fx12 scale of
 0.01 would be 0.010009.</p>

@@ -42,6 +42,9 @@
 //       "normals": "file",        // "file" (smooth if missing), "smooth" or "flat"
 //       "exclude": ["Camera"],    // glTF nodes left out, with their children
 //       "maxTextureSize": 128,    // 8 .. 1024
+//       "format3d": "Compressed4x4", // every texture's 3D format (as art's import settings; default: chosen
+//                                 // from its colours, texture_3d_converter.h); Compressed4x4 needs a
+//                                 // recipe with texture slot 1 (3DBigTextures, 3DAllVram)
 //       "vertexColors": true,     // false: no vertex colours, no warning
 //       "animationFps": 15,       // animation samples a second, 1 .. 60
 //       "playOnce": ["Jump"] }    // animations that don't loop (the others do)
@@ -62,10 +65,12 @@
 #include "duality/asset_pipeline/models/collision_mesh_builder.h"
 #include "duality/asset_pipeline/models/material_converter.h"
 #include "duality/asset_pipeline/project/generated_cpp.h"
+#include "duality/platform/texel_format.h"
 #include "duality/render/3d/bone_pose.h"
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -77,6 +82,7 @@ struct ModelImportSettings
     Normals normals = Normals::File;
     std::vector<std::string> exclude;
     int maxTextureSize = 256;
+    std::optional<TexelFormat> format3d; // every texture's; nullopt: chosen from its colours
     bool vertexColors = true;
     int animationFps = 15;
     std::vector<std::string> playOnce; // animations that don't loop

@@ -1,0 +1,10 @@
+// The look test's input actions (core/input/input.h).
+{
+  "turn_left": ["Left"],
+  "turn_right": ["Right"],
+  "turn_up": ["Up"],
+  "turn_down": ["Down"],
+  "closer": ["R"],
+  "further": ["L"],
+  "frame_times": ["Select"]
+}

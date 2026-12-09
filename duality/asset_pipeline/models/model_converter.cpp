@@ -1243,7 +1243,7 @@ bool Converter::bakeImage(const cgltf_image &image, const std::string &textureNa
     if (!bakeArtTiming(art, textureName, path_, out, errors_))
         return false;
     BakedTexture3D t3;
-    if (!bakeTexture3D(art, std::nullopt, path_ + " (" + textureName + ")", t3, errors_, warnings_))
+    if (!bakeTexture3D(art, settings_.format3d, path_ + " (" + textureName + ")", t3, errors_, warnings_))
         return false;
     out.has2D = false;
     out.texture3D = std::move(t3);
@@ -1808,6 +1808,14 @@ bool parseModelImportSettings(const std::string &text, const std::string &path, 
             else
                 out.maxTextureSize = v.get<int>();
         }
+        else if (key == "format3d")
+        {
+            TexelFormat format;
+            if (!v.is_string() || !texelFormatFromName(v.get<std::string>().c_str(), format))
+                error("'format3d': A3I5, A5I3, Palette4, Palette16, Palette256, Compressed4x4 or Direct");
+            else
+                out.format3d = format;
+        }
         else if (key == "vertexColors")
         {
             if (!v.is_boolean())
@@ -1835,7 +1843,7 @@ bool parseModelImportSettings(const std::string &text, const std::string &path, 
                         error("'playOnce': a list of animation names");
         }
         else
-            error("unknown key '" + key + "' (scale, upAxis, normals, exclude, maxTextureSize, vertexColors, "
+            error("unknown key '" + key + "' (scale, upAxis, normals, exclude, maxTextureSize, format3d, vertexColors, "
                   "animationFps, playOnce)");
     }
     return errors.size() == before;
