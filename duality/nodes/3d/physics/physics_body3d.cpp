@@ -14,13 +14,8 @@ KinematicCollision3D PhysicsBody3D::moveAndCollide(Vector3 motion, bool testOnly
     const PhysicsHit3D hit = registeredIn_->castShape(me, shape, motion, mask, this);
     const Vector3 travel = hit ? hit.point - me.centre : motion; // rounded towards zero by the cast
 
-    if (!testOnly && travel != Vector3{})
-    {
-        // The motion is in world metres; position is in the parent's space.
-        const Transform3D &parent = parentTransform();
-        position += parent.basis == Basis{} ? travel : parent.basis.inverse() * travel;
-        world_ = computeWorldShape(); // later queries this frame see it here
-    }
+    if (!testOnly)
+        moveBy(travel);
 
     KinematicCollision3D c;
     if (!hit)
@@ -31,4 +26,20 @@ KinematicCollision3D PhysicsBody3D::moveAndCollide(Vector3 motion, bool testOnly
     c.remainder = motion - travel;
     c.position = me.centre + travel - hit.normal * extentAlong(me, shape, -hit.normal);
     return c;
+}
+
+int PhysicsBody3D::piecesNear(Vector3 lo, Vector3 hi, NearPiece *out, int capacity) const
+{
+    DL_ASSERT(registeredIn_, "'%s': moveAndSlide outside the tree", name());
+    return registeredIn_->piecesNear(lo, hi, mask, this, out, capacity);
+}
+
+void PhysicsBody3D::moveBy(Vector3 travel)
+{
+    if (travel == Vector3{})
+        return;
+    // The motion is in world metres; position is in the parent's space.
+    const Transform3D &parent = parentTransform();
+    position += parent.basis == Basis{} ? travel : parent.basis.inverse() * travel;
+    world_ = computeWorldShape(); // later queries this frame see it here
 }

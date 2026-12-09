@@ -23,6 +23,7 @@ struct ConvertedCollisionMesh
     int columns = 0, rows = 0;
     std::vector<uint32_t> cellStarts; // columns * rows + 1
     std::vector<uint16_t> cellTriangles;
+    std::vector<TrianglePlane> planes; // one per triangle, from the fx12 corners
 
     int triangleCount() const { return int(triangles.size() / 3); }
     int bytes() const; // what it costs the ROM

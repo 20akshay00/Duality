@@ -172,3 +172,29 @@ bool meshNear(const CollisionMesh &mesh, const Transform3D &place, Vector3 a, Ve
         return d < radius;
     });
 }
+
+int trianglesNear(const CollisionMesh &mesh, const Transform3D &place, Vector3 lo, Vector3 hi, uint16_t *out,
+                  int capacity)
+{
+    DL_ASSERT(mesh.planes, "collision mesh '%s' has no triangle planes: convert it again", mesh.name);
+    int count = 0;
+    forTrianglesNear(mesh, place, lo, hi, [&](int t) {
+        if (mesh.planes[t].normal == Vector3{})
+            return false; // flattened by the converter's rounding: nothing to push against
+        // A triangle crossing several cells is listed in each: keep the first.
+        for (int i = 0; i < count; i++)
+            if (out[i] == t)
+                return false;
+        DL_ASSERT(count < capacity, "collision mesh '%s': more than %d triangles near one body", mesh.name, capacity);
+        out[count++] = uint16_t(t);
+        return false;
+    });
+    return count;
+}
+
+bool pushOutOfMeshTriangle(const CollisionMesh &mesh, int t, Vector3 a, Vector3 b, fx12 radius, PushOut &out)
+{
+    const Vector3 c[3] = {mesh.vertices[mesh.triangles[t][0]], mesh.vertices[mesh.triangles[t][1]],
+                          mesh.vertices[mesh.triangles[t][2]]};
+    return pushOutOfTriangle(a, b, radius, c, mesh.planes[t].normal, mesh.planes[t].offset, out);
+}

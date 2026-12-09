@@ -17,6 +17,11 @@
 #define DL_OVERLAPS 128
 #endif
 
+// How many bodies and mesh triangles one moveAndSlide can find near it.
+#ifndef DL_NEAR_PIECES
+#define DL_NEAR_PIECES 48
+#endif
+
 // What a query hit. `collider` is valid until the end of the frame.
 struct PhysicsHit3D
 {
@@ -46,6 +51,12 @@ public:
     // into it, so a body can slide along or leave one.
     PhysicsHit3D castShape(const CollisionObject3D::WorldShape &shape, CollisionShape3D kind, Vector3 motion, int mask,
                            const CollisionObject3D *exclude) const;
+
+    // The bodies on `mask` (not `exclude`) whose bounds reach the world box lo..hi, a Mesh body's
+    // triangles under the box each as a piece: writes them to out, returns how many; panics past
+    // `capacity` (at most DL_NEAR_PIECES).
+    int piecesNear(Vector3 lo, Vector3 hi, int mask, const CollisionObject3D *exclude, NearPiece *out,
+                   int capacity) const;
 
     void add(CollisionObject3D &object);
     // Tells the objects that detected it (unless `notify` is false: the object is being destroyed).

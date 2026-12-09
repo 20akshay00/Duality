@@ -201,6 +201,26 @@ TEST(character_3d_stands_on_a_slope_and_snaps_down_a_step)
     CHECK(walker.isOnFloor() && near(walker.position, {1, 0.45, 0}, MM));
 }
 
+TEST(character_3d_falls_fast_onto_a_thin_floor)
+{
+    // A ball of 0.5 falling 3 m a frame onto a slab 0.1 thick: moved in steps of at most 0.25, it lands
+    // on top instead of passing through between frames.
+    Node3D root;
+    CharacterBody3D player;
+    StaticBody3D slab;
+    ball(player, {0, 4, 0}, 0.5);
+    box(slab, {0, 0, 0}, {4, 0.05, 4});
+    root.addChild(player);
+    root.addChild(slab);
+    SceneTree tree;
+    tree.setRoot(root);
+    player.velocity = {0, -3, 0};
+    player.moveAndSlide();
+    player.velocity = {0, -3, 0};
+    player.moveAndSlide();
+    CHECK(player.isOnFloor() && near(player.position, {0, 0.55, 0}, MM));
+}
+
 TEST(raycast_3d_and_ray_cast_node)
 {
     Node3D root;

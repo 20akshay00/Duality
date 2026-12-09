@@ -1,6 +1,10 @@
 // CharacterBody3D: a body moved by code with a velocity, sliding along what it touches (Godot's;
 // the 3D twin of character_body2d.h): floors, walls and ceilings by upDirection and floorMaxAngle;
 // stops on slopes (floorStopOnSlope) and follows them down (floorSnapLength).
+//
+// Unlike Godot it doesn't cast ahead: moveAndSlide moves in short steps and pushes the body out of what
+// it overlaps (core/math/geometry/segment_push_out.h), several times cheaper on the DS
+// (docs/walk-slowdown-findings.md). moveAndCollide keeps the exact casts.
 
 #pragma once
 
@@ -27,8 +31,10 @@
 ///
 /// Nothing pulls on it: the game adds gravity to `velocity` itself, in metres per frame (about 60 frames
 /// a second, so 9.8 m/s/s is about 0.0027 per frame each frame). Its shape must be a Sphere or a Capsule.
-/// One frame's move slides along at most 4 surfaces and must be under 64 m; it stops at other bodies
-/// rather than pushing them.
+/// It moves in steps of at most half its radius and is pushed back out of whatever it overlaps, so a
+/// fast fall can't pass through a floor; a long move costs more steps. It reports at most 4 contacts a
+/// frame, and at most 48 bodies and mesh triangles may lie near one frame's path (more panics). It stops
+/// at other bodies rather than pushing them; a Mesh body it meets must be scaled the same along x, y and z.
 class CharacterBody3D : public PhysicsBody3D
 {
     DL_NODE(CharacterBody3D, PhysicsBody3D)

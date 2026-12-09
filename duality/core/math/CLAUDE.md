@@ -11,7 +11,9 @@ be; compile-time checks live in `duality/core/tests.cpp`, run-time sweeps in `te
   `transform` (2D), `transform3d`, `projection` (4x4), `gx_matrix` (the hardware's matrix word order).
 - `geometry/`: shapes and queries built on linalg. `aabb`, `plane`, `frustum`, `convex_polygon`,
   `point_cast` (the 2D physics primitive), `rounded_core` (the 3D one: spheres and capsules cast against
-  convex cores grown by a radius), `circle` (the pixels a circle covers, in integers).
+  convex cores grown by a radius; moveAndCollide, rays), `segment_push_out` (the cheap 3D one:
+  moveAndSlide's push out of triangles, segments, boxes, planes), `collision_mesh` (a level's triangles,
+  planes stored by the converter), `circle` (the pixels a circle covers, in integers).
 
 An operation that involves a shape lives with the shape: `Transform3D * Plane` in `plane.h`,
 `Transform3D * AABB` in `aabb.h`, `Frustum::fromCamera(projection, transform)` in `frustum.h`.

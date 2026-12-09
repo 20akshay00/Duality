@@ -77,7 +77,7 @@ std::string vectorText(Vector3 v) { return "{" + fxText(v.x) + ", " + fxText(v.y
 int ConvertedCollisionMesh::bytes() const
 {
     return int(vertices.size() * sizeof(Vector3) + triangles.size() * 2 + cellStarts.size() * 4 +
-               cellTriangles.size() * 2 + sizeof(CollisionMesh));
+               cellTriangles.size() * 2 + planes.size() * sizeof(TrianglePlane) + sizeof(CollisionMesh));
 }
 
 bool buildCollisionMesh(const std::string &name, const std::vector<std::array<double, 3>> &corners,
@@ -119,6 +119,22 @@ bool buildCollisionMesh(const std::string &name, const std::vector<std::array<do
                false;
     for (const Raw &r : raws)
         out.vertices.push_back({fx12::fromRaw(r[0]), fx12::fromRaw(r[1]), fx12::fromRaw(r[2])});
+    // Each triangle's plane from its stored corners, so the DS's tests see the same triangle.
+    for (size_t t = 0; t < out.triangles.size(); t += 3)
+    {
+        auto real = [&](int k) {
+            const Vector3 &v = out.vertices[out.triangles[t + k]];
+            return Point{v.x.raw() / 4096.0, v.y.raw() / 4096.0, v.z.raw() / 4096.0};
+        };
+        const Point a = real(0), b = real(1), c = real(2);
+        const Point u{b[0] - a[0], b[1] - a[1], b[2] - a[2]}, v{c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+        Point n{u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
+        const double length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+        for (double &x : n)
+            x = length > 0 ? x / length : 0; // flattened by rounding to fx12: never pushes
+        out.planes.push_back({{fx12::fromRaw(rawOf(n[0])), fx12::fromRaw(rawOf(n[1])), fx12::fromRaw(rawOf(n[2]))},
+                              fx12::fromRaw(rawOf(n[0] * a[0] + n[1] * a[1] + n[2] * a[2]))});
+    }
     Vector3 lo = out.vertices[0], hi = out.vertices[0];
     for (const Vector3 &v : out.vertices)
     {
@@ -191,7 +207,8 @@ CollisionMesh collisionMeshView(const ConvertedCollisionMesh &c)
             c.columns,
             c.rows,
             c.cellStarts.data(),
-            c.cellTriangles.data()};
+            c.cellTriangles.data(),
+            c.planes.data()};
 }
 
 std::string collisionMeshToCpp(const ConvertedCollisionMesh &c, const std::string &id)
@@ -213,12 +230,16 @@ std::string collisionMeshToCpp(const ConvertedCollisionMesh &c, const std::strin
     o << "\n};\nconst uint16_t dlCollisionCellTriangles" << id << "[] = {";
     for (size_t i = 0; i < c.cellTriangles.size(); i++)
         o << (i % 16 == 0 ? "\n    " : " ") << c.cellTriangles[i] << ",";
+    o << "\n};\nconst TrianglePlane dlCollisionPlanes" << id << "[] = {";
+    for (const TrianglePlane &p : c.planes)
+        o << "\n    {" << vectorText(p.normal) << ", " << fxText(p.offset) << "},";
     o << "\n};\n";
     o << "const CollisionMesh dlCollisionMesh" << id << "{\"" << c.name << "\", " << hex32(core::hashName(c.name.c_str()))
       << ", dlCollisionVertices" << id << ", " << c.vertices.size() << ", dlCollisionTriangles" << id << ", "
       << c.triangleCount() << ",\n    AABB{" << vectorText(c.bounds.position) << ", " << vectorText(c.bounds.size)
       << "},\n    " << fxText(c.gridX) << ", " << fxText(c.gridZ) << ", " << c.cellShift << ", " << c.columns << ", "
-      << c.rows << ", dlCollisionCellStarts" << id << ", dlCollisionCellTriangles" << id << "};\n";
+      << c.rows << ", dlCollisionCellStarts" << id << ", dlCollisionCellTriangles" << id << ",\n    dlCollisionPlanes"
+      << id << "};\n";
     o << "CollisionMeshEntry dlCollisionEntry" << id << "(dlCollisionMesh" << id << ");\n";
     return o.str();
 }

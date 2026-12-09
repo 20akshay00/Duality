@@ -60,4 +60,12 @@ public:
     /// it reports what it would touch but doesn't move. `position` changes at once; globalPosition()
     /// catches up at the next transform update.
     KinematicCollision3D moveAndCollide(Vector3 motion, bool testOnly = false);
+
+protected:
+    // For CharacterBody3D's push-out. The shape where the body is now.
+    WorldShape currentShape() const { return computeWorldShape(); }
+    // The bodies and mesh triangles on `mask` near the world box lo..hi (PhysicsServer3D::piecesNear).
+    int piecesNear(Vector3 lo, Vector3 hi, NearPiece *out, int capacity) const;
+    // Moves the body by `travel` world metres at once (position, and where the server sees it).
+    void moveBy(Vector3 travel);
 };

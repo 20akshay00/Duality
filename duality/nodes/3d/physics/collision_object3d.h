@@ -125,6 +125,9 @@ public:
         Vector3 corners[8]; // the core: Sphere 1, Capsule 2, Box 8; Mesh: its world bounds' two corners
         const CollisionMesh *mesh = nullptr; // Mesh
         Transform3D place;                   // Mesh: the node's global transform
+        Transform3D placeInverse;            // Mesh: world -> the mesh's metres, for push-out
+        fx12 placeScale = 1;                 // Mesh: its scale, when even (push-out needs it even)
+        bool evenScale = true;               // Mesh: scaled the same along x, y and z
         Vector3 normals[6]; // Box: each face's outward normal
         uint8_t cornerCount = 0;
         const CoreTopology *topology = &POINT_TOPOLOGY;
@@ -140,6 +143,11 @@ public:
     static Vector3 boundsHalf(const WorldShape &w, CollisionShape3D kind);
     // Do two shapes overlap (touching doesn't count)?
     static bool test(const WorldShape &a, CollisionShape3D shapeA, const WorldShape &b, CollisionShape3D shapeB);
+    // Push-out (core/math/geometry/segment_push_out.h): the world segment a-b grown by `radius` against
+    // the shape, or against a Mesh's triangle `triangle`; `out.point` on the shape's surface. A Mesh must
+    // be scaled evenly (panics otherwise).
+    static bool pushOut(const WorldShape &w, CollisionShape3D kind, int triangle, Vector3 a, Vector3 b, fx12 radius,
+                        PushOut &out);
 
 protected:
     void engineEnterTree() override;
@@ -156,4 +164,11 @@ private:
     CollisionObject3D *prev_ = nullptr, *next_ = nullptr; // the world's list, in registration order
     uint32_t serial_ = 0;                                  // registration order
     WorldShape world_{};
+};
+
+// A body near a moving one, for push-out: the whole body, or one triangle of a Mesh body.
+struct NearPiece
+{
+    CollisionObject3D *object;
+    int triangle; // a Mesh's triangle; -1 for other shapes
 };

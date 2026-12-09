@@ -72,6 +72,15 @@ TEST(collision_mesh_builder_splits_and_grids)
     for (uint16_t t : m.cellTriangles)
         listed[t] = true;
     CHECK(std::find(listed.begin(), listed.end(), false) == listed.end());
+    // Each triangle's plane: unit normal, through all three stored corners.
+    CHECK(int(m.planes.size()) == m.triangleCount());
+    for (int t = 0; t < m.triangleCount(); t++)
+    {
+        const TrianglePlane &p = m.planes[size_t(t)];
+        CHECK(near(p.normal.length(), 1, 2));
+        for (int k = 0; k < 3; k++)
+            CHECK(near(p.normal.dot(m.vertices[m.triangles[size_t(t) * 3 + k]]), p.offset, 2));
+    }
     CHECK(!buildCollisionMesh("test/Sliver", {{0, 0, 0}, {1, 0, 0}, {2, 0, 0}}, m, error));
     CHECK(error.find("no triangles") != std::string::npos);
     // The generated C++ names its arrays and registers the mesh.
@@ -79,6 +88,7 @@ TEST(collision_mesh_builder_splits_and_grids)
     const std::string cpp = collisionMeshToCpp(m, "0");
     CHECK(cpp.find("const CollisionMesh dlCollisionMesh0{\"test/Level\"") != std::string::npos);
     CHECK(cpp.find("CollisionMeshEntry dlCollisionEntry0(dlCollisionMesh0);") != std::string::npos);
+    CHECK(cpp.find("dlCollisionCellTriangles0,\n    dlCollisionPlanes0};") != std::string::npos);
 }
 
 TEST(character_3d_walks_up_a_mesh_ramp)
@@ -113,6 +123,41 @@ TEST(character_3d_walks_up_a_mesh_ramp)
     CHECK(player.position.x > 11 && player.position.x < 16);
     CHECK(player.isOnFloor() && near(player.position.y, 3, MM));
     CHECK(near(player.floorNormal().y, 1, 41));
+}
+
+TEST(character_3d_on_a_mesh_scaled_evenly_or_not)
+{
+    // Push-out works in the mesh's own metres: scaled by 2 the level's floor is still at y = 0 and its
+    // plateau at 4; scaled unevenly it can't be used.
+    MeshLevel level{::level()};
+    Node3D root;
+    CharacterBody3D player;
+    StaticBody3D ground;
+    player.position = {24, 6, 0};
+    ground.shape = CollisionShape3D::Mesh;
+    ground.collisionMesh = &level.mesh;
+    ground.scale = {2, 2, 2};
+    root.addChild(player);
+    root.addChild(ground);
+    SceneTree tree;
+    tree.setRoot(root);
+    player.velocity = {0, -2, 0};
+    player.moveAndSlide();
+    CHECK(player.isOnFloor() && near(player.position.y, 5, MM) && near(player.floorNormal().y, 1, 41));
+
+    Node3D root2;
+    CharacterBody3D player2;
+    StaticBody3D stretched;
+    player2.position = {0, 3, 0};
+    stretched.shape = CollisionShape3D::Mesh;
+    stretched.collisionMesh = &level.mesh;
+    stretched.scale = {1, 2, 1};
+    root2.addChild(player2);
+    root2.addChild(stretched);
+    SceneTree tree2;
+    tree2.setRoot(root2);
+    player2.velocity = {0, -2.5, 0};
+    CHECK_PANICS(player2.moveAndSlide());
 }
 
 TEST(mesh_casts_skip_only_triangles_they_cannot_touch)

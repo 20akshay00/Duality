@@ -57,6 +57,13 @@ CollisionObject3D::WorldShape CollisionObject3D::computeWorldShape() const
         // Its world bounds as two corners about their middle (boundsHalf reads them); radius 0.
         w.mesh = collisionMesh;
         w.place = global;
+        {
+            // Push-out works in the mesh's metres, with the radius scaled once: only for an even scale.
+            const fx12 sx = b.x.length(), sy = b.y.length(), sz = b.z.length();
+            w.evenScale = abs(sy - sx) <= sx / 64 && abs(sz - sx) <= sx / 64;
+            w.placeScale = sx;
+            w.placeInverse = global.affineInverse();
+        }
         const AABB box = collisionMesh ? global * collisionMesh->bounds : AABB{global.origin, {}};
         w.corners[0] = box.position;
         w.corners[1] = box.end();
@@ -134,6 +141,53 @@ bool CollisionObject3D::test(const WorldShape &a, CollisionShape3D shapeA, const
                        ? coreDistance(core(other), round.corners[0], nearest, normal)
                        : coreSegmentDistance(core(other), round.corners[0], round.corners[1], normal);
     return d < a.radius + b.radius;
+}
+
+bool CollisionObject3D::pushOut(const WorldShape &w, CollisionShape3D kind, int triangle, Vector3 a, Vector3 b,
+                                fx12 radius, PushOut &out)
+{
+    switch (kind)
+    {
+    case CollisionShape3D::Sphere:
+    case CollisionShape3D::Capsule:
+        if (!pushOutOfSegment(a, b, radius + w.radius, w.corners[0], w.corners[w.cornerCount - 1], out))
+            return false;
+        out.point += out.normal * w.radius;
+        return true;
+    case CollisionShape3D::Box:
+    {
+        // Corners 1, 2 and 4 are corner 0 moved along the box's x, y and z (boxCorners).
+        Vector3 axis[3];
+        fx12 half[3];
+        const int along[3] = {1, 2, 4};
+        for (int i = 0; i < 3; i++)
+        {
+            const Vector3 edge = (w.corners[along[i]] - w.corners[0]) / 2;
+            half[i] = edge.length();
+            axis[i] = half[i] > 0 ? edge / half[i] : Vector3{};
+        }
+        return pushOutOfBox(a, b, radius, w.centre, axis, half, out);
+    }
+    case CollisionShape3D::WorldBoundary:
+        return pushOutOfPlane(a, b, radius, w.centre, w.up, out);
+    case CollisionShape3D::Mesh:
+    {
+        if (!w.mesh)
+            return false;
+        DL_ASSERT(w.evenScale, "collision mesh '%s': a Mesh body must be scaled the same along x, y and z",
+                  w.mesh->name);
+        const bool scaled = w.placeScale != 1;
+        if (!pushOutOfMeshTriangle(*w.mesh, triangle, w.placeInverse * a, w.placeInverse * b,
+                                   scaled ? radius / w.placeScale : radius, out))
+            return false;
+        out.normal = w.place.basis * out.normal;
+        if (scaled)
+            out.normal /= w.placeScale, out.depth *= w.placeScale;
+        out.point = w.place * out.point;
+        return true;
+    }
+    }
+    return false;
 }
 
 bool CollisionObject3D::overlaps(const CollisionObject3D &other) const

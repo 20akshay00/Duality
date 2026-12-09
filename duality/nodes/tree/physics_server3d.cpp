@@ -238,3 +238,32 @@ PhysicsHit3D PhysicsServer3D::castShape(const WorldShape &shape, CollisionShape3
     }
     return best;
 }
+
+int PhysicsServer3D::piecesNear(Vector3 lo, Vector3 hi, int mask, const CollisionObject3D *exclude, NearPiece *out,
+                                int capacity) const
+{
+    DL_ASSERT(capacity <= DL_NEAR_PIECES, "piecesNear: capacity %d over DL_NEAR_PIECES", capacity);
+    const Vector3 centre = (lo + hi) / 2, half = (hi - lo) / 2;
+    int count = 0;
+    for (CollisionObject3D *o = first_; o; o = o->next_)
+    {
+        if (o == exclude || !(mask & o->layer) || !o->is<PhysicsBody3D>())
+            continue;
+        if (!mayReach(centre, {}, half, o->world_, o->shape))
+            continue;
+        if (o->shape == CollisionShape3D::Mesh)
+        {
+            if (!o->world_.mesh)
+                continue;
+            uint16_t triangles[DL_NEAR_PIECES];
+            const int n = trianglesNear(*o->world_.mesh, o->world_.place, lo, hi, triangles, capacity - count);
+            for (int i = 0; i < n; i++)
+                out[count++] = {o, triangles[i]};
+            continue;
+        }
+        DL_ASSERT(count < capacity, "more than %d bodies and triangles near one moving body (DL_NEAR_PIECES)",
+                  capacity);
+        out[count++] = {o, -1};
+    }
+    return count;
+}

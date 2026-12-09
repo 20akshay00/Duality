@@ -17,9 +17,18 @@
 
 #include "duality/core/math/geometry/aabb.h"
 #include "duality/core/math/geometry/rounded_core.h"
+#include "duality/core/math/geometry/segment_push_out.h"
 #include "duality/core/math/linalg/transform3d.h"
 
 #include <cstdint>
+
+// A triangle's plane, worked out by the converter so the DS never takes its square root: the unit normal
+// (following the corners' winding) and n . x = offset for x on it, in the mesh's metres.
+struct TrianglePlane
+{
+    Vector3 normal;
+    fx12 offset;
+};
 
 struct CollisionMesh
 {
@@ -42,6 +51,7 @@ struct CollisionMesh
     int columns, rows;
     const uint32_t *cellStarts; // columns * rows + 1
     const uint16_t *cellTriangles;
+    const TrianglePlane *planes = nullptr; // one per triangle (push-out needs them)
 
     // A registered mesh (CollisionMeshEntry) by name; nullptr if there's none.
     static const CollisionMesh *find(uint32_t id);
@@ -74,6 +84,14 @@ private:
 // castPointCore / castSegmentCore.
 bool castMesh(const CollisionMesh &mesh, const Transform3D &place, Vector3 centre, Vector3 halfAxis, bool segment,
               Vector3 motion, fx12 radius, CastHit3D &hit, StartInside start = StartInside::Block);
+
+// The triangles under the world box from lo to hi (the mesh placed by `place`), each once: writes their
+// indices to out and returns how many; panics past `capacity`.
+int trianglesNear(const CollisionMesh &mesh, const Transform3D &place, Vector3 lo, Vector3 hi, uint16_t *out,
+                  int capacity);
+
+// The segment a-b grown by `radius`, in the mesh's own metres, against its triangle t (segment_push_out.h).
+bool pushOutOfMeshTriangle(const CollisionMesh &mesh, int t, Vector3 a, Vector3 b, fx12 radius, PushOut &out);
 
 // Is the point a (a == b) or the segment from a to b closer than `radius` to the placed mesh?
 // Touching doesn't count.

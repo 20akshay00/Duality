@@ -32,7 +32,7 @@ docs/learning/3d.html.
 | 3D-11 model converter | done 2026-12-05, 6e47f85; DS checked; 3d.html 5j |
 | 3D-12 editor 3D viewport | done 2026-12-05, b7344b7; 3d.html 5k |
 | 3D-13 editor 3D editing | done 2026-12-05, 19171d9; 3d.html 5l |
-| 3D-14 skeletal animation | part 1 77787e4 (checked); part 2 e64397f, owner's PC / DS / editor check pending; 3d.html 5m |
+| 3D-14 skeletal animation | done: part 1 77787e4, part 2 e64397f; owner checked (2026-12-09); 3d.html 5m |
 | 3D-15 dual-screen 3D | done 2026-12-05; melonDS, PC and DSi checked; 3d.html 6 |
 | 3D-16 capture tricks | done 2026-12-06: part 1 (render-to-texture, echo with 3D) PC and DS checked; part 2 (multipass) 686d198, examples/multipass3d checked in melonDS, PC and DSi; 3d.html 6b; known issue below |
 | 3D-19 3D collision and bodies | part 1 (casts, shapes, Area3D, StaticBody3D, RayCast3D, PhysicsServer3D) 2026-12-06, 8a212b9, PC tests only; part 2: CharacterBody3D and mesh shapes (converter, grid) done (PC tests, DS builds); editor drawing of shapes and the walking demo (examples/cube "walk") done 2026-12-06, owner checked; decisions in 3d-decisions-done.md |
@@ -53,8 +53,10 @@ Known issues, to fix before the release:
   tested), melonDS first.
   **Slowness (2026-12-06, docs/walk-slowdown-findings.md):** mesh casts now skip triangles by box and plane,
   stop at a face the capsule lands on, and compile as ARM; standing, moveAndSlide went from 15.3 to 3.4
-  ms in melonDS (60 fps). Not yet seen on the DSi; whether the freeze remains is not known. Next: a cast
-  written for triangles (branch `scratch/lean-cast`: casts 4-5x cheaper again), then a DSi run.
+  ms in melonDS (60 fps). Not yet seen on the DSi; whether the freeze remains is not known. Next (decided
+  2026-12-09): push-out collision for characters, under 1 ms a frame walking; plan in walk-slowdown-findings.md,
+  "Decision"; the lean cast (`scratch/lean-cast`) is the fallback. Built 2026-12-09:
+  melonDS walking 0.65 ms average, worst frame 1.7 ms; next: the worst frame, then a DSi run.
 - **Multipass seam line (3D-16 part 2).** In examples/multipass3d, melonDS, the PC and the DSi show a dark line at x = 128
   for a moment as the spheres turn edge-on. PC captures (2026-12-06): column 128 darker than both neighbours on
   the shaded faces, the right half's colours well below the left's at the seam (row 57: 29,17,7 | 16,9,3).

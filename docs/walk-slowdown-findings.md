@@ -100,3 +100,50 @@ committed. Its own cost per triangle (about 68 µs standing, no distance test ru
 The general cast's own misses (as often as the lean one's; once 4.8 cm) are recorded here, not fixed in
 step 2: after it, the general cast serves boxes only. Then step 3 (one DSi run: frame rate, the freeze),
 step 4 (cycle calibration: why a triangle still costs about 4 500 cycles).
+
+## Decision (2026-12-09): push-out replaces the casts for characters
+
+The owner: the lag is unacceptable; the engine should use methods made for the DS. Suggestion 3 is chosen
+over finishing step 2 above. The lean cast stays on `scratch/lean-cast` as the fallback.
+
+1. **Baseline:** measure the lean cast walking in melonDS (the branch's scripted walk), standing and moving,
+   so the new path has a number to beat.
+2. **Push-out for CharacterBody3D (capsule) against meshes:** move, then push the capsule out of each nearby
+   triangle along the nearest point (at most one division per triangle), a few passes; one downward ray for
+   the floor and slopes. **Budget: under 1 ms a frame for one character walking, in melonDS.** Tests: walls,
+   corners, steps, the ramp, the steep slope (the walk-level test), and no tunnelling at the scene's speeds
+   (state the speed limit it relies on in the node's docs). Record the 3D-19 decision it changes in
+   3d-decisions-done.md and `core/math/CLAUDE.md`.
+3. One DSi run: frame rate, and whether the freeze is gone.
+
+If the budget or the slopes fail, fall back to the lean cast (steps 1-5 above).
+
+Step 1's baseline was already on `scratch/lean-cast` (melonDS, walking in a circle, µs per frame):
+moveAndSlide 1132 with the lean cast, 3206 with main's general cast; the lean casts themselves 493, building
+triangles 171.
+
+Choices for step 2 (owner, 2026-12-09):
+- **All shapes** by push-out inside moveAndSlide (triangles, spheres, capsules, boundaries, boxes);
+  moveAndCollide and castShape keep the exact casts.
+- **Triangle planes in ROM**: the converter stores each triangle's unit normal and offset; queries move the
+  capsule into the mesh's own space. A mesh body scaled unevenly panics.
+- **Substeps** of at most half the radius, so a fast body can't pass through a wall.
+
+## Step 2 result (2026-12-09)
+
+Built: `segment_push_out.h` (nearest points against triangles, segments, boxes, planes), triangle planes
+in the converter's output, `PhysicsServer3D::piecesNear`, and moveAndSlide by substeps and push-out. All
+889 tests pass (new: hand cases, 20 000 random triangles against `coreSegmentDistance`, a 3 m-a-frame fall
+onto a 0.1 m slab, an evenly and an unevenly scaled mesh).
+
+melonDS, release ROM, examples/cube `walk` (scratch timer, removed), µs of moveAndSlide:
+
+| Case | Push-out | Lean cast | Main's cast |
+|---|---|---|---|
+| Standing (average) | 313 | 1451 | 3735 |
+| Walking in a circle (average) | 654 | 1132 | 3206 |
+| Walking, worst single frame | 1719 | not measured | not measured |
+
+The average is within the 1 ms budget; the worst frame is not. Not yet known: what the worst frame does
+(pieces, passes, the snap's look below). Known limit: the push's direction is a few percent off when the
+capsule's axis comes within a few cm of an edge (rounding), which its steps avoid.
