@@ -37,7 +37,7 @@ docs/learning/3d.html.
 | 3D-16 capture tricks | done 2026-12-06: part 1 (render-to-texture, echo with 3D) PC and DS checked; part 2 (multipass) 686d198, examples/multipass3d checked in melonDS, PC and DSi; 3d.html 6b; known issue below |
 | 3D-19 3D collision and bodies | part 1 (casts, shapes, Area3D, StaticBody3D, RayCast3D, PhysicsServer3D) 2026-12-06, 8a212b9, PC tests only; part 2: CharacterBody3D and mesh shapes (converter, grid) done (PC tests, DS builds); editor drawing of shapes and the walking demo (examples/cube "walk") done 2026-12-06, owner checked; decisions in 3d-decisions-done.md |
 | 3D-17 tests, culling, picking | part 1 (box-test culling, translucent order) 2026-12-06, 392a21e, PC tests; part 2 (rays, pickMesh, monitor culled row, DS overflow log, examples/cube "pick") 2026-12-06, c085d3e, pick demo checked by the owner; part 1 looked right on the DSi (owner); the walk scene's freeze found then is 3D-19's (known issues) |
-| 3D-18 shadow volumes, effects nodes | part 1 (ShadowVolume3D, material flag) 2026-12-06, PC tests; examples/cube `walk` looked right on the DSi (owner, 2026-12-09); part 2: outline colours on materials 2026-12-09, PC tests, DS builds (not seen yet); RearPlane3D 2026-12-09, 68a96cf, PC tests; demo examples/cube `backdrop` (not seen yet) |
+| 3D-18 shadow volumes, effects nodes | done 2026-12-10; part 1 (ShadowVolume3D, material flag) 2026-12-06, b077fbd, examples/cube `walk` looked right on the DSi (owner); part 2: outline colours 368f7c3 (not seen yet), RearPlane3D 68a96cf, demo examples/cube `backdrop` be3f425, looked right (owner, 2026-12-10); 3d.html 5i |
 | 3D-20 showcase | outline agreed 2026-12-09 (piece below); prerequisites 1 (fixed, PC) and 3 (needs a decision) checked 2026-12-09; no scene work yet |
 | (all others) | not started |
 
@@ -374,22 +374,7 @@ Made in 3D-16 part 2 (2026-12-06, owner; probe `hardware_probes/multipass/`, DSi
 - Depends: 3D-10. Build: shadow volume support (a node or a material flag + polygon ID rules), edge
   marking per ID, rear-plane bitmap/depth as a node; documented recipes.
 - Done when: a character casting a shadow volume on DS and PC.
-- Agreed 2026-12-06: two parts. Part 1: shadow volumes, a `ShadowVolume3D` node (cylinder unless given a mesh)
-  over a material flag `shadowVolume` (the raw level). The shadow's ID is the parent MeshInstance3D's first
-  material's polygonId (1 if that is 0 or there is no mesh parent). Part 2: edge colours per group of 8 IDs on
-  ScreenEnvironment and the rear-plane bitmap as a ScreenEnvironment property using recipe R4.
-- Made in 3D-18 part 2 (2026-12-09, owner), replacing the plan above:
-  - **Outline colours on the material**: `StandardMaterial3D::outlineColor` (alpha 0: the environment's
-    edgeColor, polygonId as it is). The renderer gives each colour in the frame a group of 8 IDs, from group 7
-    down; the ID is the group's with polygonId's low 3 bits; EDGE_COLOR is filled after the walk. Past 8
-    colours, or a plain polygonId in a group a colour took: counted ("3D outline colours wrong" in the
-    monitor). A ShadowVolume3D copies its caster's outlineColor so both get the same ID. Built, PC tests.
-  - **Rear plane as a node**: `RearPlane3D` with a texture (PNG, direct colour) and an optional greyscale
-    depth PNG (white far); without one, a constant depth property; scrollX / scrollY. Needs "3DAllVram"
-    (R4, already a built-in recipe). Built 2026-12-09, PC tests. Depth in metres from the camera (owner):
-    grey runs linearly from zNear (black) to zFar (white), and `depth` is in metres; the node writes the
-    bitmaps again when zNear, zFar, the depth mode or fog changes. Depth maps take the import setting
-    `"depthMap": true` (256 grey levels).
+- Decisions: 3d-decisions-done.md, "Made in 3D-18".
 
 ### 3D-19 3D collision and bodies (two sessions)
 - Depends: 3D-2, 3D-7. Read: architecture.md "Phase 12", nodes/2d/physics, core/math/sweep.*.

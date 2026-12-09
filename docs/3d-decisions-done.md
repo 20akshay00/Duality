@@ -353,3 +353,21 @@ Made in 3D-13 (2026-12-05; the owner chose all four recommendations):
     preview's scene lives on the sub engine and is unloaded when not shown (its textures borrow texture memory only
     then); drops under the selected 3D node (else the root), like 2D drops.
 
+Made in 3D-18 (2026-12-06 to 2026-12-10; the owner agreed the parts, chose the polygon ID rule, outline colours
+on materials and depth in metres):
+- Agreed 2026-12-06: two parts. Part 1: shadow volumes, a `ShadowVolume3D` node (cylinder unless given a mesh)
+  over a material flag `shadowVolume` (the raw level). The shadow's ID is the parent MeshInstance3D's first
+  material's polygonId (1 if that is 0 or there is no mesh parent). Part 2: edge colours per group of 8 IDs on
+  ScreenEnvironment and the rear-plane bitmap as a ScreenEnvironment property using recipe R4.
+- Made in 3D-18 part 2 (2026-12-09, owner), replacing the plan above:
+  - **Outline colours on the material**: `StandardMaterial3D::outlineColor` (alpha 0: the environment's
+    edgeColor, polygonId as it is). The renderer gives each colour in the frame a group of 8 IDs, from group 7
+    down; the ID is the group's with polygonId's low 3 bits; EDGE_COLOR is filled after the walk. Past 8
+    colours, or a plain polygonId in a group a colour took: counted ("3D outline colours wrong" in the
+    monitor). A ShadowVolume3D copies its caster's outlineColor so both get the same ID. Built, PC tests.
+  - **Rear plane as a node**: `RearPlane3D` with a texture (PNG, direct colour) and an optional greyscale
+    depth PNG (white far); without one, a constant depth property; scrollX / scrollY. Needs "3DAllVram"
+    (R4, already a built-in recipe). Built 2026-12-09, PC tests. Depth in metres from the camera (owner):
+    grey runs linearly from zNear (black) to zFar (white), and `depth` is in metres; the node writes the
+    bitmaps again when zNear, zFar, the depth mode or fog changes. Depth maps take the import setting
+    `"depthMap": true` (256 grey levels).
