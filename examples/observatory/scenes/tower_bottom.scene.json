@@ -1,0 +1,15 @@
+{
+  // Act 1, the bottom screen: the same rig as the top screen's, its camera tilted down by half its field
+  // of view, so its picture continues the top one downwards.
+  "layout": "Single",
+  "screen": "Bottom",
+  "screenPlan": { "BG0": "Off", "BG1": "Labels", "BG2": "3D", "BG3": "Off" },
+  "vramRecipe": "3DDual",
+  "nodes": [
+    { "name": "Act1Bottom", "type": "Node3D" },
+    { "name": "World", "instance": "tower_world", "parent": "." },
+    { "name": "Rig", "type": "TowerRise", "parent": ".", "props": { "position": [0, 1.6, 0] } },
+    { "name": "Camera", "type": "Camera3D", "parent": "Rig",
+      "props": { "rotation": [-25, 0, 0], "fov": 50, "zNear": 0.25, "zFar": 16, "current": true } }
+  ]
+}

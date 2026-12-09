@@ -1,0 +1,12 @@
+{
+  "name": "observatory",
+  "title": "Duality: the clockwork observatory",
+  "subtitle": "Engine example (a film in five acts, one 3D trick each)",
+  "author": "github.com/20akshay00",
+  "startScene": "tower_top",
+  "startSceneOther": "tower_bottom",
+  // Each act names its own VRAM recipe (docs/learning/3d.html sections 6 and 6b). Act 1 shows 3D on
+  // both screens, the 3D engine drawing each screen every other frame.
+  "vramRecipe": "3DDual",
+  "screenPlan": { "BG0": "3D", "BG1": "Labels", "BG2": "Off", "BG3": "Off" }
+}

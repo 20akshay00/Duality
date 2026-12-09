@@ -1,0 +1,7 @@
+// The shaft of moonlight from the oculus: see-through, unlit, both sides drawn (the camera passes beside it).
+{
+  "albedoColor": "#d0dcff70",
+  "shadingMode": "Unshaded",
+  "cullMode": "Disabled",
+  "polygonId": 40
+}

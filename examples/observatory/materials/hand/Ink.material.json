@@ -1,0 +1,6 @@
+// The clock's hands: dark, outlined against the glowing dial.
+{
+  "albedoColor": "#140e0a",
+  "polygonId": 24,
+  "outlineColor": "#000000"
+}

@@ -1,0 +1,8 @@
+// The brass wheels: lit by the scene's lights (they turn, so their light can't be baked), with a warm
+// shine that slides over the teeth, and a dark outline (edge marking) against the walls.
+{
+  "albedoColor": "#c89040",
+  "specular": "#ffe0a0",
+  "polygonId": 8,
+  "outlineColor": "#2a1606"
+}
