@@ -653,7 +653,8 @@ bool convertArtFile(const std::string &root, const std::string &path, BakedArt &
     if (settings.has3D())
     {
         BakedTexture3D texture;
-        if (!bakeTexture3D(image, settings.format3D, path, texture, errors, warnings))
+        if (settings.depthMap ? !bakeDepthMap(image, path, texture, errors)
+                              : !bakeTexture3D(image, settings.format3D, path, texture, errors, warnings))
             return false;
         out.texture3D = std::move(texture);
     }

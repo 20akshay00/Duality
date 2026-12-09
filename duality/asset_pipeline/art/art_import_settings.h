@@ -21,6 +21,8 @@
 // format3d         the 3D texture's format (platform/texel_format.h): A3I5, A5I3, Palette4,
 //                  Palette16, Palette256, Compressed4x4, Direct; without it the converter
 //                  chooses (texture_3d_converter.h). Goes with "use": "3d" or "both".
+// depthMap         true: a greyscale depth image for RearPlane3D (white far), kept at 256 grey levels
+//                  (bakeDepthMap); 3D only, so it needs no "use".
 //
 // The levels are measured over the image's opaque part along the fill direction (padding
 // around the bar doesn't count). A missing file means no options; an unknown key is an
@@ -64,6 +66,7 @@ struct ArtImportSettings
     std::vector<ArtCycle> cycles;
     ArtUse use = ArtUse::TwoD;
     std::optional<TexelFormat> format3D; // nullopt: chosen by the converter
+    bool depthMap = false;               // bakeDepthMap instead of bakeTexture3D
     bool has2D() const { return use != ArtUse::ThreeD; }
     bool has3D() const { return use != ArtUse::TwoD; }
 };

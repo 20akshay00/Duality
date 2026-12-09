@@ -321,3 +321,30 @@ TEST(texture3d_only_images_write_a_texture_without_2d_pixels)
                    "dlArt3DPalette0, dlArt3DTexels0, nullptr};") != std::string::npos);
     CHECK(cpp.find("nullptr, 0, &dlArt3D0};") != std::string::npos);
 }
+
+TEST(texture3d_depth_map_keeps_256_grey_levels)
+{
+    ArtImage img = image(3, 2, Rgba{128, 128, 128, 255});
+    set(img, 0, 0, Rgba{0, 0, 0, 255});
+    set(img, 1, 0, Rgba{255, 255, 255, 255});
+    set(img, 2, 0, Rgba{7, 8, 9, 255}); // 8 levels that rgb15 would make one
+    BakedTexture3D t;
+    std::vector<std::string> errors;
+    CHECK(bakeDepthMap(img, "d.png", t, errors));
+    CHECK(t.format == TexelFormat::Palette256 && t.width == 8 && t.height == 8 && t.artWidth == 3); // 8 at least
+    CHECK(t.texels[0] == 0 && t.texels[1] == 255 && t.texels[2] == 8 && t.texels[3] == 255); // padding: far
+    CHECK(t.texels[8] == 128 && t.texels[10] == 128 && t.texels[11] == 255 && t.texels[63] == 255);
+    CHECK(t.palette.size() == 256 && t.palette[0] == 0 && t.palette[255] == WHITE15 && t.palette[8] == 0x0421);
+    CHECK(!bakeDepthMap(image(2, 2, WHITE, 2), "d.png", t, errors) && mentions(errors, "one frame"));
+}
+
+TEST(texture3d_import_settings_depth_map)
+{
+    ArtImportSettings s;
+    std::vector<std::string> errors;
+    CHECK(parseImportSettings(R"({ "depthMap": true })", "x", s, errors) && s.depthMap && s.use == ArtUse::ThreeD);
+    CHECK(parseImportSettings(R"({ "depthMap": true, "use": "3d" })", "x", s, errors) && s.depthMap);
+    CHECK(!parseImportSettings(R"({ "depthMap": true, "use": "both" })", "x", s, errors));
+    CHECK(!parseImportSettings(R"({ "depthMap": true, "use": "3d", "format3d": "Direct" })", "x", s, errors));
+    CHECK(!parseImportSettings(R"({ "depthMap": 1 })", "x", s, errors));
+}

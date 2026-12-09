@@ -63,6 +63,13 @@ struct BakedTexture3D
 bool bakeTexture3D(const ArtImage &image, std::optional<TexelFormat> format, const std::string &path,
                    BakedTexture3D &out, std::vector<std::string> &errors, std::vector<std::string> &warnings);
 
+// Bake a greyscale depth image (import settings "depthMap": true, for RearPlane3D) as a Palette256 texture
+// whose texel is the grey level itself, 0 black .. 255 white (the mean of red, green and blue), and whose
+// palette is the 256 greys in that order, so it still shows as the image. One frame; the padding to a power
+// of two is white (far).
+bool bakeDepthMap(const ArtImage &image, const std::string &path, BakedTexture3D &out,
+                  std::vector<std::string> &errors);
+
 // A frame of a baked texture as RGBA (width x height, row by row), decoded the way the hardware
 // reads the format (GBATEK "DS 3D Texture Formats"): tests check the encoders against it, and
 // tools preview with it. Alpha: transparent 0, opaque 255, translucent levels scaled to 0..255.
