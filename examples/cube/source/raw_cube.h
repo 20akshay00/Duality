@@ -80,7 +80,7 @@ public:
         if (input::pressed("pause_spin"))
             spinning_ = !spinning_;
         if (input::pressed("next_scene"))
-            tree()->changeScene("cube");
+            tree()->changeScene("sparks");
         const int turn = 256;
         angles_.y += (input::held("turn_right") ? turn : 0) - (input::held("turn_left") ? turn : 0);
         angles_.x += (input::held("turn_down") ? turn : 0) - (input::held("turn_up") ? turn : 0);

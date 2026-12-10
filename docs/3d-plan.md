@@ -39,7 +39,7 @@ docs/learning/3d.html.
 | 3D-17 tests, culling, picking | part 1 (box-test culling, translucent order) 2026-12-06, 392a21e, PC tests; part 2 (rays, pickMesh, monitor culled row, DS overflow log, examples/cube "pick") 2026-12-06, c085d3e, pick demo checked by the owner; part 1 looked right on the DSi (owner); the walk scene's freeze found then is 3D-19's (known issues) |
 | 3D-18 shadow volumes, effects nodes | done 2026-12-10; part 1 (ShadowVolume3D, material flag) 2026-12-06, b077fbd, examples/cube `walk` looked right on the DSi (owner); part 2: outline colours 368f7c3 (not seen yet), RearPlane3D 68a96cf, demo examples/cube `backdrop` be3f425, looked right (owner, 2026-12-10); 3d.html 5i |
 | 3D-20 showcase | outline agreed 2026-12-09 (piece below); prerequisites 1 (fixed) and 3 (built) 2026-12-10; examples/recipe_tour works in melonDS (owner, 2026-12-10), DSi not yet; act 1 of the film built 2026-12-10 (examples/observatory); film dropped 2026-12-10 for a 3D platformer with baked-texture 3D (piece below); look test built 2026-12-10 (examples/looktest, PC seen, not committed); next: the owner checks it in melonDS and on the DSi |
-| 3D-21 particles | decisions confirmed 2026-12-10 (with the two changes in "Made in 3D-21"); part 1 on branch `3d21-particles` (not committed): simulation (render/3d/particle_layer, particle_emitter, particle_pool) and drawing (particle_quads), PC tests only; next: part 2, the Particles3D node, the stage's pool, the renderer's translucent order, the effect converter, examples/cube `sparks` |
+| 3D-21 particles | decisions confirmed 2026-12-10 ("Made in 3D-21"); part 1 3143b06 (simulation, drawing); part 2 (Particles3D, the stage's pool, the renderer, effect files via dlscene `--effects-out`, monitor rows, examples/cube `sparks`, after `raw` in the Start cycle) works (owner, 2026-12-10); next: frame time and polygon counts on the DS (300 particles over the look test's ruin) |
 | (all others) | not started |
 
 Known issues, to fix before the release:
@@ -138,6 +138,12 @@ Conventions later pieces rely on (each piece's full decisions, with their reason
   tests: about 16 a particle with one ID, 17.5 with a range.
 - **A texture frame change needs no BEGIN** (the PC model latches TEXIMAGE_PARAM per polygon); not yet
   seen in melonDS or on the DSi.
+- **A one-shot runs steady rates for one lifetime** (the longest of its layers'), bursts at its start: a
+  one-frame one-shot left rate layers almost empty.
+- **A tint multiplies**, so it can't whiten a blue layer: effects meant to be recoloured are made pale
+  (water's droplets), and steam tints fire's light grey smoke rather than whitening droplets.
+- **One texture per effect file** (its frames are its layers' frames); a PNG is one frame, frames need an
+  Aseprite file.
 - **Vertices are sent divided by 16** under a scale-by-16 position matrix: VTX_16 holds -8..8, particles
   reach 120 m; precision 4 mm.
 

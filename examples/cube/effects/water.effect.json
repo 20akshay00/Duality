@@ -1,0 +1,10 @@
+{
+  // Water droplets in a burst, pale so a tint can colour them (a tint multiplies); steam takes them with
+  // fire's smoke (source/steam_burst.h).
+  "texture": "particle_glow",
+  "layers": [
+    { "name": "droplets", "burst": 30, "shape": "Sphere", "radius": 0.2, "spread": 60, "speed": 2,
+      "speedSpread": 0.6, "gravity": [0, -1, 0], "drag": 1, "lifetime": 1.4, "lifetimeSpread": 0.3,
+      "size": [[0, 0.2], [1, 0.6]], "colour": "#d0e8ff", "alpha": [[0, 0.9], [1, 0]], "polygonIds": [40, 47] }
+  ]
+}

@@ -46,12 +46,17 @@ struct ParticleCurve
             c.value[c.count] = k.value;
             c.count++;
         }
-        for (int i = 0; i + 1 < c.count; i++)
-        {
-            const uint32_t span = uint32_t(c.age[i + 1] - c.age[i]);
-            c.inverseSpan[i] = span == 0 ? 0 : uint32_t((uint64_t(1) << 32) / span);
-        }
+        c.computeSpans();
         return c;
+    }
+    // Works inverseSpan out from the keys (after setting count, age and value directly).
+    constexpr void computeSpans()
+    {
+        for (int i = 0; i + 1 < count; i++)
+        {
+            const uint32_t span = uint32_t(age[i + 1] - age[i]);
+            inverseSpan[i] = span == 0 ? 0 : uint32_t((uint64_t(1) << 32) / span);
+        }
     }
     static constexpr ParticleCurve constant(int32_t v) { return fromKeys({{0, v}}); }
 
@@ -127,7 +132,7 @@ enum class ParticleAlign : uint8_t
 
 struct ParticleLayerData
 {
-    const char *name = ""; // "fire/embers": the effect's name / the layer's
+    const char *name = ""; // the layer's name in its effect ("embers" of "fire/embers")
 
     // Emission: a steady `rate` per second, or `burst` particles at once when started (rate 0).
     fx12 rate = 0;

@@ -2,6 +2,7 @@
 
 #include "duality/core/math/scalar/intrinsics.h"
 #include "duality/platform/geometry_list.h"
+#include "duality/render/textures/texture.h"
 
 namespace particle_quads {
 
@@ -16,20 +17,28 @@ struct Writer
     const Transform3D &toView;
     const ParticleTexture &texture;
     GeometryList &list;
+    Writer(const ParticleEmitter &e, const ParticleLayerData &d, const Transform3D &v, const ParticleTexture &t,
+           GeometryList &l)
+        : emitter(e), data(d), toView(v), texture(t), list(l)
+    {
+    }
     GxPolygonAttributes attributes;
-    Vector3 axisA, axisB; // the square's sides in the view (Camera, Ground); Velocity works its own out
+    Vector3 axisA = Vector3::RIGHT, axisB = Vector3::UP; // the square's sides in the view (Camera, Ground); Velocity works its own out
     bool open = false;
     uint32_t sentAttributes = 0, sentImage = 0;
     ParticleQuadCounts counts;
 
+    int frameCount = 0; // 0: untextured
+    int width = 8, height = 8;
+
     uint32_t imageOf(const Particle &p) const
     {
-        if (!texture.frameImages || texture.frameCount == 0)
+        if (frameCount == 0)
             return 0;
         int f = data.firstFrame + emitter.frameOf(p);
-        if (f >= texture.frameCount)
-            f = texture.frameCount - 1;
-        return texture.frameImages[f];
+        if (f >= frameCount)
+            f = frameCount - 1;
+        return texture.texture->quadImage(f);
     }
 
     // One quad; false when it was left out.
@@ -80,8 +89,8 @@ struct Writer
 
         // Top left, top right, bottom right, bottom left (texture coordinates in 1/16 texel).
         const Vector3 corners[4] = {c - a + b, c + a + b, c + a - b, c - a - b};
-        const int32_t s[4] = {0, texture.width * 16, texture.width * 16, 0};
-        const int32_t t[4] = {0, 0, texture.height * 16, texture.height * 16};
+        const int32_t s[4] = {0, width * 16, width * 16, 0};
+        const int32_t t[4] = {0, 0, height * 16, height * 16};
         list.color(emitter.colourOf(p));
         for (int k = 0; k < 4; k++)
         {
@@ -105,10 +114,18 @@ ParticleQuadCounts write(ParticleEmitter &emitter, const Transform3D &toView, co
     const ParticleLayerData &d = *emitter.data();
     const int startWords = list.wordCount();
 
-    Writer w{emitter, d, toView, texture, list, {}, Vector3::RIGHT, Vector3::UP, false, 0, 0, {}};
+    Writer w(emitter, d, toView, texture, list);
     w.attributes.lights = 0;
     w.attributes.front = w.attributes.back = true;
     w.attributes.fog = fog;
+    if (const Texture *t = texture.texture; t && t->quadReady())
+    {
+        w.frameCount = t->frameCount();
+        const Texture3DData *stored = t->texture3D();
+        w.width = stored ? stored->artWidth : t->width();
+        w.height = stored ? stored->artHeight : t->height();
+        list.paletteBase(t->quadPalette());
+    }
     if (d.align == ParticleAlign::Ground)
     {
         w.axisA = toView.basis.x;

@@ -1,0 +1,23 @@
+{
+  // Particles (3D-21): a fire spray (effects/fire: embers stretched along their flight, a glow, smoke), a
+  // frost ring that repeats (effects/frost: a ring spreading along the ground, ice shards drawn Cutout), and a
+  // steam burst put together from water's droplets and fire's smoke in code (source/steam_burst.h). The
+  // resource monitor (F4 on the PC) shows the particles' room and how many are drawn. Start: the cube scene.
+  "nodes": [
+    { "name": "Sparks", "type": "Node3D" },
+    { "name": "Environment", "type": "ScreenEnvironment", "parent": ".",
+      "props": { "ambientLightColor": "#303848", "clearColor": "#182030" } },
+    { "name": "Camera", "type": "Camera3D", "parent": ".",
+      "props": { "position": [0, 1.6, 5], "rotation": [-14, 0, 0], "zNear": 0.25, "zFar": 30, "current": true } },
+    { "name": "Light", "type": "DirectionalLight3D", "parent": ".",
+      "props": { "rotation": [-50, 30, 0] } },
+    { "name": "Floor", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "PlaneMesh", "materialOverride": "ground", "position": [0, 0, -1], "scale": [6, 1, 6] } },
+    { "name": "Fire", "type": "Particles3D", "parent": ".",
+      "props": { "effect": "fire", "position": [-2, 0, 0] } },
+    { "name": "Frost", "type": "RepeatingParticles", "parent": ".",
+      "props": { "effect": "frost", "oneShot": true, "position": [0, 0.05, 0] } },
+    { "name": "Steam", "type": "SteamBurst", "parent": ".",
+      "props": { "oneShot": true, "position": [2, 0.3, 0] } }
+  ]
+}

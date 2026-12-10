@@ -24,15 +24,14 @@
 #include <cstdint>
 
 class GeometryList;
+class Texture;
 
-// The effects atlas as the drawing needs it: each frame's TEXIMAGE_PARAM (texture coordinates used as
-// they are, no texture matrix), the palette, and a frame's size in texels. No frames: untextured squares.
+// The effect's texture as the drawing needs it: its quad form (Texture::acquireQuad, held by the node),
+// whose frames are the layers' frames, used with texture coordinates as they are. Not ready: untextured
+// squares in the colour curve's colour.
 struct ParticleTexture
 {
-    const uint32_t *frameImages = nullptr;
-    int frameCount = 0;
-    uint32_t palette = 0;
-    uint16_t width = 8, height = 8;
+    const Texture *texture = nullptr;
 };
 
 struct ParticleQuadCounts

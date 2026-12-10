@@ -2880,6 +2880,25 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   would keep 32). The renderer finds the last one in the tree and calls `write`, which rewrites slots 2 and
   3 (256 KB) only when the textures, `depth`, zNear / zFar, the depth mode, fog or the VRAM recipe changed.
   Needs "3DAllVram". Tests: tests/nodes/3d/test_rear_plane3d.cpp (a box in front of and behind it).
+- **Built (3D-21, 2026-12-10): particles.** Layers are data (`render/3d/particle_layer.h`), written in
+  `effects/NAME.effect.json` and converted by dlscene into a generated effects.cpp (`--effects-out`,
+  `asset_pipeline/models/effect_converter.h`), one `ParticleEffect` each; a layer is named "EFFECT/LAYER".
+  A `ParticleEmitter` runs one layer with no division per particle (per-second rates become per-frame steps
+  by a multiply, ages are fractions of each particle's life in 1/65536). The stage holds one fixed pool
+  (`DL_PARTICLES`, default 384), handed out in blocks of 32; a layer short of room thins out (births replace
+  its oldest) rather than panicking. `Particles3D` (nodes/3d) holds up to 4 layers from an `effect` or from
+  code (`setLayer`, with tint, speed and emission scales), `emitting`, `oneShot` (bursts, and steady rates
+  for one lifetime), `localCoords`, the `finished` signal. Drawing (`render/3d/particle_quads.h`): the CPU
+  turns each centre into the camera's view and sends four corners under a scale-by-16 matrix (VTX_16 holds
+  -8..8; particles reach 120 m, at 4 mm). POLYGON_ATTR only takes effect at BEGIN, so the polygon ID range
+  picks the drawing: one ID, overlaps don't build up and alphas round to 8 levels (at most 8 BEGINs); a
+  range, overlaps blend and each particle has its own BEGIN. About 16 and 17.5 words a particle. Default IDs
+  48-63, away from sprite quads' cycle and materials. Layers with translucency go among the translucent
+  meshes by the node's origin; Cutout-only nodes draw at once. The monitor has "Particle room" and
+  "Particles drawn". Not yet: a `Particles2D` sharing the simulation; effects in the editor's preview (no pool
+  there, and effects aren't loaded at run time); texture frames need an Aseprite file (PNGs are one frame).
+  Tests: tests/render/test_particles.cpp, test_particle_quads.cpp, tests/nodes/3d/test_particles3d.cpp,
+  tests/asset_pipeline/test_effect_converter.cpp. Demo: examples/cube `sparks`.
 
 ## Rules that keep a 3DS port possible
 

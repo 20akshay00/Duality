@@ -17,7 +17,7 @@ PC only: `duality.mk` leaves the folder out of every ROM. Its users: `tools/dlsc
 - `art/`: Aseprite and PNG -> 2D textures (`art_converter.h`) and 3D ones (`texture_3d_converter.h`).
   docs/learning/art.html.
 - `sound/`: the soundbank, streams (IMA-ADPCM), chip sounds and their presets. docs/learning/sound.html.
-- `fonts/` (docs/learning/text.html), `maps/` (Tiled; docs/learning/tilemaps.html), `models/` (glTF and materials;
+- `fonts/` (docs/learning/text.html), `maps/` (Tiled; docs/learning/tilemaps.html), `models/` (glTF, materials and particle effects;
   docs/learning/3d.html).
 - `scenes/`: scene JSON -> the binary the DS loads (`scene_converter.h`), checked against the
   registry; `scene_file.h`, the canonical scene text; configuration warnings.

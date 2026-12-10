@@ -212,6 +212,7 @@ FONTS       := $(sort $(wildcard $(DUALITY)/fonts/*.font.json)) $(sort $(wildcar
 ARTDIR      ?= art
 MAPDIR      ?= maps
 MATERIALDIR ?= materials
+EFFECTDIR   ?= effects
 MODELDIR    ?= models
 SOUNDDIR    ?= sounds
 INPUTFILE   ?= input.json
@@ -263,6 +264,8 @@ MAPS_CPP   := $(BUILDDIR)/maps.cpp
 MAPS_OBJ   := $(BUILDDIR)/maps$(DSI_DATA).cpp.o
 MATERIALS_CPP := $(BUILDDIR)/materials.cpp
 MATERIALS_OBJ := $(BUILDDIR)/materials.cpp.o
+EFFECTS_CPP := $(BUILDDIR)/effects.cpp
+EFFECTS_OBJ := $(BUILDDIR)/effects.cpp.o
 MODELS_CPP := $(BUILDDIR)/models.cpp
 MODELS_OBJ := $(BUILDDIR)/models$(DSI_DATA).cpp.o
 NAME_CPP   := $(BUILDDIR)/game_name.cpp
@@ -307,7 +310,7 @@ DS_ENGINE_DIR := $(call engineDir,ds,$(CXX) $(CXXFLAGS))
 ENGINE_OBJS   := $(patsubst $(DUALITY)/%.cpp,$(DS_ENGINE_DIR)/%.cpp.o,$(ENGINE_SRCS))
 
 OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(MAPS_OBJ) \
-        $(MATERIALS_OBJ) $(MODELS_OBJ) $(NAME_OBJ)
+        $(MATERIALS_OBJ) $(EFFECTS_OBJ) $(MODELS_OBJ) $(NAME_OBJ)
 DEPS := $(OBJS:.o=.d) $(HOST_OBJS:.o=.d)
 
 LDFLAGS := $(ARCH) $(foreach path,$(LIBDIRS),-L$(path)/lib) -Wl,-Map,$(MAP) $(DEFINES) \
@@ -534,6 +537,16 @@ $(MATERIALS_OBJ): $(MATERIALS_CPP)
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)
 
+# Particle effects: every EFFECTDIR/NAME.effect.json as a ParticleEffect (3D-21).
+$(EFFECTS_CPP): $(DLSCENE) FORCE
+	@echo "  DLFX    $(EFFECTDIR)/"
+	$(V)$(DLSCENE) --effects-out $@ --effect-root "$(EFFECTDIR)" --art-root "$(ARTDIR)"
+
+$(EFFECTS_OBJ): $(EFFECTS_CPP)
+	@echo "  CXX     $<"
+	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
+
 # Models: every glTF model under MODELDIR (meshes and their 3D textures) in one generated .cpp
 # (docs/learning/3d.html, section 5j); their scenes go into the scene run, their materials into materials.cpp.
 $(MODELS_CPP): $(DLSCENE) FORCE
@@ -594,6 +607,7 @@ PC_SOUND_CPP   := $(PCDIR)/sound.cpp
 PC_INPUT_CPP   := $(PCDIR)/input.cpp
 PC_MAPS_CPP    := $(PCDIR)/maps.cpp
 PC_MATERIALS_CPP := $(PCDIR)/materials.cpp
+PC_EFFECTS_CPP := $(PCDIR)/effects.cpp
 PC_MODELS_CPP  := $(PCDIR)/models.cpp
 PC_NAME_CPP    := $(PCDIR)/game_name.cpp
 # Maxmod's headless player (C), the PC host's sound (third_party/maxmod/README.md).
@@ -628,7 +642,7 @@ ifeq ($(MAKECMDGOALS),pc)
 endif
 PC_GAME_OBJS   := $(patsubst %.cpp,$(PCDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_SRCS)) \
                   $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o $(PC_INPUT_CPP).o \
-                  $(PC_MAPS_CPP).o $(PC_MATERIALS_CPP).o $(PC_MODELS_CPP).o $(PC_NAME_CPP).o
+                  $(PC_MAPS_CPP).o $(PC_MATERIALS_CPP).o $(PC_EFFECTS_CPP).o $(PC_MODELS_CPP).o $(PC_NAME_CPP).o
 PC_ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(PC_ENGINE_SRCS)) \
                   $(patsubst $(DUALITY)/%.c,$(PC_ENGINE_DIR)/%.c.o,$(MAXMOD_SRCS)) \
                   $(patsubst $(DUALITY)/%.c,$(PC_ENGINE_DIR)/%.c.o,$(PTEXCONV_SRCS) $(CGLTF_SRCS)) \
@@ -768,6 +782,17 @@ $(PC_MATERIALS_CPP): $(DLSCENE) FORCE
 	$(V)$(DLSCENE) --materials-out $@ --material-root "$(MATERIALDIR)" --art-root "$(ARTDIR)" --model-root "$(MODELDIR)"
 
 $(PC_MATERIALS_CPP).o: $(PC_MATERIALS_CPP)
+	@echo "  PCCXX   $<"
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
+
+# The particle effects, as for the DS: compiled in.
+$(PC_EFFECTS_CPP): $(DLSCENE) FORCE
+	@echo "  DLFX    $(EFFECTDIR)/"
+	@mkdir -p $(@D)
+	$(V)$(DLSCENE) --effects-out $@ --effect-root "$(EFFECTDIR)" --art-root "$(ARTDIR)"
+
+$(PC_EFFECTS_CPP).o: $(PC_EFFECTS_CPP)
 	@echo "  PCCXX   $<"
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)

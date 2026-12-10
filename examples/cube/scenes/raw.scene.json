@@ -10,6 +10,6 @@
     { "name": "MoreHelp", "type": "Label", "parent": ".",
       "props": { "text": "X: wireframe   Y: stop spinning", "position": [6, 306] } },
     { "name": "SceneHelp", "type": "Label", "parent": ".",
-      "props": { "text": "Start: the 3D nodes scene", "position": [6, 322] } }
+      "props": { "text": "Start: the particles scene", "position": [6, 322] } }
   ]
 }
