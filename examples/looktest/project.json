@@ -3,7 +3,7 @@
   "title": "Duality: look test",
   "subtitle": "Engine example (baked 3D)",
   "author": "github.com/20akshay00",
-  "startScene": "look",
+  "startScene": "play",
   // Two texture banks: the ruin's one texture is Compressed4x4 (512 x 512, 96 KB of texels and
   // block indices), which needs texture slot 1 (docs/learning/3d.html section 5).
   "vramRecipe": "3DBigTextures",

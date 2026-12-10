@@ -1,4 +1,5 @@
-// The look test's input actions (core/input/input.h).
+// The look test's input actions (core/input/input.h). The look scene turns its view with the D-pad
+// (turn_*, closer, further); the play scene moves the wizard (move_*), jumps, casts and turns the camera.
 {
   "turn_left": ["Left"],
   "turn_right": ["Right"],
@@ -6,5 +7,13 @@
   "turn_down": ["Down"],
   "closer": ["R"],
   "further": ["L"],
+  "move_left": ["Left"],
+  "move_right": ["Right"],
+  "move_forward": ["Up"],
+  "move_back": ["Down"],
+  "jump": ["B"],
+  "cast": ["A"],
+  "camera_left": ["L"],
+  "camera_right": ["R"],
   "frame_times": ["Select"]
 }

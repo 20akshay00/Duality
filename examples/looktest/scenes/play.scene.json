@@ -1,0 +1,38 @@
+{
+  // The first playable slice (3D-20): the wizard in the ruin. The D-pad walks relative to the camera, B
+  // jumps, A held casts fire, L / R turn the camera. Brambles cover the foot of the steps; the ledge is
+  // 1.2 m high and a jump reaches about 0.7 m, so burning them is the way up to the arch. The wizard's
+  // model: models/wizard_blender.py.
+  "nodes": [
+    { "name": "Play", "type": "Node3D" },
+    { "name": "Environment", "type": "ScreenEnvironment", "parent": ".",
+      "props": { "ambientLightColor": "#505868", "clearColor": "#b8c8d8" } },
+    { "name": "Sun", "type": "DirectionalLight3D", "parent": ".",
+      "props": { "rotation": [-30, -110, 0], "lightColor": "#fff0d0" } },
+    { "name": "SkyHolder", "type": "SkyFollow", "parent": ".", "props": { "camera": "../CameraRig/Camera" } },
+    { "name": "Sky", "instance": "sky", "parent": "SkyHolder" },
+    { "name": "Ruin", "instance": "ruin", "parent": "." },
+    { "name": "Tufts", "instance": "tufts", "parent": "." },
+    { "name": "Thicket", "type": "Bramble", "parent": ".",
+      "props": { "position": [0.05, 0, 0.1], "look": "Look", "body": "Body", "flare": "Flare" } },
+    { "name": "Look", "type": "Node3D", "parent": "Thicket" },
+    { "name": "Front", "instance": "brambles", "parent": "Thicket/Look", "props": { "position": [0, 0, 0.3] } },
+    { "name": "OnStep", "instance": "brambles", "parent": "Thicket/Look",
+      "props": { "position": [0.1, 0.4, -0.35], "rotation": [0, 40, 0] } },
+    { "name": "Body", "type": "StaticBody3D", "parent": "Thicket",
+      "props": { "shape": "Box", "halfSize": [0.8, 0.9, 0.8], "position": [0, 0.9, 0] } },
+    { "name": "Flare", "type": "Particles3D", "parent": "Thicket",
+      "props": { "effect": "fire", "oneShot": true, "emitting": false, "position": [0, 0.3, 0] } },
+    { "name": "Wizard", "type": "WizardPlayer", "parent": ".",
+      "props": { "position": [2.2, 1, 2.6], "radius": 0.22, "height": 1.15, "cameraRig": "../CameraRig",
+                 "fire": "Fire", "player": "Model/AnimationPlayer" } },
+    { "name": "Model", "instance": "wizard", "parent": "Wizard",
+      "props": { "position": [0, -0.575, 0], "rotation": [0, 180, 0], "scale": [0.82, 0.82, 0.82] } },
+    { "name": "Fire", "type": "Particles3D", "parent": "Wizard",
+      "props": { "effect": "spell_fire", "emitting": false, "position": [0.14, 0.2, -0.85] } },
+    { "name": "CameraRig", "type": "CameraRig", "parent": ".", "props": { "target": "../Wizard", "rotation": [0, 20, 0] } },
+    { "name": "Camera", "type": "Camera3D", "parent": "CameraRig",
+      "props": { "position": [0, 1.4, 4], "rotation": [-18, 0, 0], "fov": 55, "zNear": 0.25, "zFar": 24,
+                 "current": true } }
+  ]
+}

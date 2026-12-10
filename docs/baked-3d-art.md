@@ -96,6 +96,56 @@ formats go in the 64 KB left in slot 1. A texture that doesn't fit stops the gam
 - Save a Cycles render from the game's starting view beside the model (`ruin_cycles.png`), to compare
   with the DS's picture by eye.
 
+## Collision
+
+- Never use the drawn mesh for collision. The engine takes at most 48 collision triangles near one
+  body and stops the game past that ("more than 48 triangles near one body"). The look test's bevelled
+  ruin passed it within one step.
+- Build a separate plain mesh beside the drawn one and export it as "NAME-colonly" (collision only,
+  never drawn; "-col" would draw it too). In `ruin_blender.py`: a box per block without bevels, one box
+  per column, the same ground grid, nothing for parts out of reach. 260 triangles against 1324 drawn.
+- Leave out faces nothing touches: bottoms of boxes on the ground, ground squares under a solid block.
+- Make a flight of steps one ramp (4 triangles). A body climbs slopes up to 45 degrees, and the walk up
+  is smooth.
+- The converter files triangles in columns on the ground plane, 0.5 to 8 m wide by its own choice (the
+  build prints it: the look test got 1.0 m). A body gets every triangle in the columns it touches, at
+  any height, so stacked geometry adds up. `most_triangles_near_a_body` in `ruin_blender.py` sweeps the
+  level at 0.5 and 1.0 m columns and stops the script past 48; the look test peaks at 45.
+
+## Characters
+
+`examples/looktest/models/wizard_blender.py` makes the player: 248 triangles, ten bones, four actions,
+one 128 x 128 texture.
+
+- Every part follows one bone with weight 1, as the DS draws a skinned mesh (examples/cube's
+  `walker_blender.py` set the pattern). Build each part as a few-sided ring of faces (4 to 8 sides) and
+  give it its bone; smooth shading hides the facets.
+- Light moves with a character, so bake only its colour and the shade a sky gives (ambient occlusion):
+  a white world of strength 1, no sun, bake type `DIFFUSE` with direct, indirect and colour. Export a
+  lit material (Principled with the texture as base colour) and light it in the scene with a
+  `DirectionalLight3D` from the baked sun's direction, so it walks into the level's shade.
+- Keep its texture out of Compressed4x4: slot 0 is full with the level's textures, and a 128 x 128
+  Palette256 (16 KB) goes in slot 1. A character has no `format3d` in its import settings.
+- Small things that read at DS size: the face as two dark eye texels and a blush in the skin's material,
+  stars and trim as bands and dots in the cloth's material. Hands as 4-sided points (4 triangles each).
+- Give a held prop its own bone (the staff, child of the hand's arm). Bound to the arm, it can't point
+  forwards while the hand does: raising the hand forwards swings the top of a staff held in it backwards.
+- For bones that point straight up or down with no roll, every pose rotation's x axis is Blender's +x:
+  turn(a) about x swings a hanging bone backwards for a > 0 and tips an upward bone forwards; z swings
+  a hanging arm sideways; y twists along the bone. `wizard_blender.py` prints the axes to confirm.
+- Render a contact sheet of every action's key poses (`wizard_poses.png`, side on, Workbench) and look
+  at it before building the game: wrong-way rotations show at once. Switch the armature's NLA tracks off
+  while rendering it (`animation_data.use_nla = False`), or they override the poses set by the script.
+- What makes a walk read as alive: a bounce twice a step, hips swaying towards the standing leg and
+  twisting with the stride, the body twisting against them, the knee bending as the leg swings through,
+  and loose parts (hat, robe) swinging a moment behind. In the game, ease the speed (a quarter of the way
+  to the wanted speed each frame) and turn towards the walking direction a few degrees a frame; instant
+  speed and facing look stiff whatever the animation.
+- A cast reads better with a wind-up played once (the staff swung up, then thrust) before the held
+  loop, and the effect starting at the thrust.
+- Budget: about 250 triangles for the player beside a 1300-triangle level leaves about 300 for
+  particles and anything else before the DS's 2048.
+
 ## Cut-out cards (grass tufts)
 
 - A tuft is two crossed vertical cards showing a small picture with see-through texels (64 x 64,

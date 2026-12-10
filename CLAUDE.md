@@ -10,7 +10,8 @@ Read the relevant section before changing a design, and update it in the same ch
 have a study walkthrough in `docs/learning/` (named below); these are learning notes, not kept in sync, so
 check them against the code.
 **docs/3d-plan.md** is the current work: one piece per session (read its Status, Decisions and your piece
-only). What 2D still lacks: docs/2d-todo.md. The online docs site and DS onboarding course:
+only). What 2D still lacks: docs/2d-todo.md. Engine gaps found building the 3D game: docs/engine-gaps-plan.md
+(one piece per session, same rule). The online docs site and DS onboarding course:
 docs/docs-site-plan.md (same one-piece-per-session rule; read its *Catching up*).
 
 ## Commands (Windows, from the repo or a project folder)

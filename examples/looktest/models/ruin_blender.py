@@ -273,8 +273,44 @@ def drop_hidden_bottom(bm, z):
     bmesh.ops.delete(bm, geom=hidden, context="FACES")
 
 
-def block(name, lo, hi, bevel=0.06, segments=1, rough=0.025, seed=0, turn=0.0, tilt=0.0, grounded=True):
-    """A bevelled stone box from corner lo to corner hi (x, y, z), turned about z by `turn` degrees."""
+# The collision mesh, kept apart from the drawn one: a plain box per block, the shafts as boxes, the same
+# ground grid, nothing for the arch's stones (out of reach). The drawn mesh's bevels put more triangles
+# near a body than the engine takes (48: "more than 48 triangles near one body"), and pushing out of a few
+# big faces is cheaper on the DS. Exported as "Ruin-colonly": collision only, never drawn.
+COLLISION = bmesh.new()
+
+
+def collide_faces(points, faces):
+    verts = [COLLISION.verts.new(p) for p in points]
+    for f in faces:
+        COLLISION.faces.new([verts[i] for i in f])
+
+
+def collide_box(lo, hi, turn=0.0, tilt=0.0, bottom=True):
+    """A plain box from lo to hi, turned like block(). Without its bottom when it stands on the ground."""
+    size = Vector(hi) - Vector(lo)
+    centre = (Vector(hi) + Vector(lo)) / 2
+    m = Matrix.Translation(centre) @ Matrix.Rotation(math.radians(turn), 4, "Z") @         Matrix.Rotation(math.radians(tilt), 4, "X")
+    points = [m @ Vector((((i & 1) - 0.5) * size.x, ((i >> 1 & 1) - 0.5) * size.y, ((i >> 2) - 0.5) * size.z))
+              for i in range(8)]
+    faces = [(4, 5, 7, 6), (0, 1, 5, 4), (1, 3, 7, 5), (3, 2, 6, 7), (2, 0, 4, 6)]   # top and sides, outwards
+    if bottom:
+        faces.append((0, 2, 3, 1))
+    collide_faces(points, faces)
+
+
+def collide_ramp(x0, x1, y0, y1, height):
+    """A slope rising from the ground at y0 to `height` at y1 (against a wall there): its top and two sides."""
+    points = [(x0, y0, 0), (x1, y0, 0), (x0, y1, 0), (x1, y1, 0), (x0, y1, height), (x1, y1, height)]
+    collide_faces(points, [(0, 1, 5, 4), (0, 4, 2), (1, 3, 5)])
+
+
+def block(name, lo, hi, bevel=0.06, segments=1, rough=0.025, seed=0, turn=0.0, tilt=0.0, grounded=True,
+          collide=True):
+    """A bevelled stone box from corner lo to corner hi (x, y, z), turned about z by `turn` degrees; also a
+    plain box in the collision mesh unless `collide` is off."""
+    if collide:
+        collide_box(lo, hi, turn, tilt, bottom=not grounded)
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     size = Vector(hi) - Vector(lo)
@@ -292,11 +328,13 @@ def block(name, lo, hi, bevel=0.06, segments=1, rough=0.025, seed=0, turn=0.0, t
 
 def column(name, x, y, z, height, radius=0.24, seed=0, broken=False):
     """A round shaft (10 sides) on a square base, with a capital unless broken (then a jagged top)."""
-    block(name + "Base", (x - 0.36, y - 0.36, z), (x + 0.36, y + 0.36, z + 0.22), seed=seed)
+    block(name + "Base", (x - 0.36, y - 0.36, z), (x + 0.36, y + 0.36, z + 0.22), seed=seed, collide=False)
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=radius, radius2=radius * 0.92,
                           depth=height, matrix=Matrix.Translation((x, y, z + 0.22 + height / 2)))
     top = z + 0.22 + height
+    # One collision box for the whole column, the base's size: three would crowd the engine's 48.
+    collide_box((x - 0.36, y - 0.36, z), (x + 0.36, y + 0.36, top + (0 if broken else 0.2)), bottom=False)
     if broken:
         for v in bm.verts:
             if v.co.z > top - 0.01:
@@ -305,7 +343,7 @@ def column(name, x, y, z, height, radius=0.24, seed=0, broken=False):
     add_object(name + "Shaft", bm, STONE)
     if not broken:
         block(name + "Capital", (x - 0.34, y - 0.34, top), (x + 0.34, y + 0.34, top + 0.2), seed=seed + 2,
-              grounded=False)
+              grounded=False, collide=False)
     return top + (0 if broken else 0.2)
 
 
@@ -331,15 +369,25 @@ def arch_stone(name, cx, y, cz, inner, outer, a0, a1, depth=0.5, seed=0):
     return add_object(name, bm, STONE)
 
 
+LEDGE_LO, LEDGE_HI = (-3.6, 1.5), (1.6, 3.8)            # the ledge's footprint (below)
+
+
 def ground():
     """The grass: 8 x 8 m in 1 m squares, gently uneven, its rim sloping down out of sight."""
     bm = bmesh.new()
-    bmesh.ops.create_grid(bm, x_segments=8, y_segments=8, size=4.0)
-    for v in bm.verts:
+    grid = bmesh.ops.create_grid(bm, x_segments=8, y_segments=8, size=4.0)["verts"]
+    solid = bmesh.ops.create_grid(COLLISION, x_segments=8, y_segments=8, size=4.0)["verts"]
+    for v, w in zip(grid, solid):
         v.co.z = 0.06 * noise.noise(v.co * 0.6)
         rim = max(abs(v.co.x), abs(v.co.y))
         if rim > 3.99:
             v.co.z -= 0.25
+        w.co.z = v.co.z
+    # No collision under the ledge, where nothing can stand: those triangles would only crowd the engine's
+    # 48 near a body at the ledge's foot.
+    under = {f for w in solid for f in w.link_faces
+             if all(LEDGE_LO[0] <= v.co.x <= LEDGE_HI[0] and LEDGE_LO[1] <= v.co.y <= LEDGE_HI[1] for v in f.verts)}
+    bmesh.ops.delete(COLLISION, geom=list(under), context="FACES_ONLY")
     add_object("Ground", bm, GRASS)
 
 
@@ -347,11 +395,14 @@ ground()
 
 # The ledge across the back, the higher block on its left, and three steps up to its front.
 LEDGE_TOP = 1.2
-block("Ledge", (-3.6, 1.5, 0.0), (1.6, 3.8, LEDGE_TOP), bevel=0.1, segments=1, rough=0.04, seed=1)
+block("Ledge", (*LEDGE_LO, 0.0), (*LEDGE_HI, LEDGE_TOP), bevel=0.1, segments=1, rough=0.04, seed=1)
 block("Upper", (-3.6, 2.6, LEDGE_TOP - 0.02), (-1.7, 3.8, 2.2), bevel=0.08, segments=1, rough=0.04, seed=2)
 for i in range(3):
     y0 = 0.0 + 0.5 * i
-    block("Step%d" % i, (-0.6, y0, 0.0), (0.7, y0 + 0.62, 0.4 * (i + 1)), seed=3 + i)
+    block("Step%d" % i, (-0.6, y0, 0.0), (0.7, y0 + 0.62, 0.4 * (i + 1)), seed=3 + i, collide=False)
+# The steps collide as one ramp (39 degrees; a body climbs up to 45): 4 triangles, not 3 boxes, and the
+# walk up is smooth.
+collide_ramp(-0.6, 0.7, 0.0, 1.5, LEDGE_TOP)
 
 # The arch on the ledge: two columns and a half circle of nine stones, two of them fallen.
 ARCH_Y = 2.75
@@ -633,9 +684,51 @@ tuft_obj.data.materials.append(tuft_lit)
 # converter picks Palette16, its texels on or off). Compressed4x4 must keep its texels in texture slot 0,
 # which the ruin's and the sky's 512 x 512 and 1024 x 256 fill (128 KB); other formats go in slot 1's
 # free 64 KB.
-for obj, path in ((ruin, out), (tuft_obj, os.path.join(here, "tufts.glb"))):
+# With the ruin goes its collision mesh ("-colonly", built above): the converter makes it a StaticBody3D,
+# so the player walks on the ground, steps and stones. The tufts stay out of it.
+solid_mesh = bpy.data.meshes.new("Ruin-colonly")
+COLLISION.to_mesh(solid_mesh)
+COLLISION.free()
+solid = bpy.data.objects.new("Ruin-colonly", solid_mesh)
+scene.collection.objects.link(solid)
+print("ruin: collision %d triangles" % sum(len(p.vertices) - 2 for p in solid_mesh.polygons))
+
+
+def most_triangles_near_a_body(mesh, cell, radius=0.3, move=0.1):
+    """The most collision triangles a body could have near it anywhere in the level: the engine takes 48
+    (core/math/geometry/collision_mesh.cpp). The converter files triangles in columns of `cell` metres on
+    the ground plane (asset_pipeline/models/collision_mesh_builder.h: 0.5 to 8 m, its choice) and a body
+    gets every triangle in the columns its capsule and one frame's move touch, at any height."""
+    columns = []
+    for p in mesh.polygons:
+        pts = [mesh.vertices[i].co for i in p.vertices]
+        lo = [math.floor(min(v[k] for v in pts) / cell) for k in range(2)]
+        hi = [math.floor(max(v[k] for v in pts) / cell) for k in range(2)]
+        columns.append((lo, hi, len(pts) - 2))             # triangles once exported
+    worst, where = 0, None
+    reach = radius + move
+    steps = [i * 0.1 for i in range(-40, 41)]
+    for x in steps:
+        for y in steps:
+            q_lo = [math.floor((x - reach) / cell), math.floor((y - reach) / cell)]
+            q_hi = [math.floor((x + reach) / cell), math.floor((y + reach) / cell)]
+            count = sum(n for lo, hi, n in columns if all(lo[k] <= q_hi[k] and hi[k] >= q_lo[k] for k in range(2)))
+            if count > worst:
+                worst, where = count, (round(x, 1), round(y, 1))
+    return worst, where
+
+
+for cell in (0.5, 1.0):
+    worst, where = most_triangles_near_a_body(solid_mesh, cell)
+    print("ruin: at most %d collision triangles near a body with %.1f m cells (the engine takes 48), at %s"
+          % (worst, cell, where))
+    if worst > 48:
+        raise SystemExit("ruin: the collision mesh is too dense near %s" % (where,))
+
+for objs, path in (((ruin, solid), out), ((tuft_obj,), os.path.join(here, "tufts.glb"))):
     bpy.ops.object.select_all(action="DESELECT")
-    obj.select_set(True)
+    for obj in objs:
+        obj.select_set(True)
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, use_selection=True,
                               export_materials="EXPORT", export_image_format="AUTO",
                               export_vertex_color="MATERIAL")

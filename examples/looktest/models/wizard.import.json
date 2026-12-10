@@ -1,0 +1,4 @@
+// The wizard's texture is small (128 x 128): the converter picks its format (Palette256), which goes in
+// texture slot 1 beside the cards. Jump (one pose, held in the air) and CastStart (the wind-up)
+// play once.
+{ "playOnce": ["Jump", "CastStart"] }
