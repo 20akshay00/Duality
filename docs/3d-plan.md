@@ -38,7 +38,7 @@ docs/learning/3d.html.
 | 3D-19 3D collision and bodies | part 1 (casts, shapes, Area3D, StaticBody3D, RayCast3D, PhysicsServer3D) 2026-12-06, 8a212b9, PC tests only; part 2: CharacterBody3D and mesh shapes (converter, grid) done (PC tests, DS builds); editor drawing of shapes and the walking demo (examples/cube "walk") done 2026-12-06, owner checked; decisions in 3d-decisions-done.md |
 | 3D-17 tests, culling, picking | part 1 (box-test culling, translucent order) 2026-12-06, 392a21e, PC tests; part 2 (rays, pickMesh, monitor culled row, DS overflow log, examples/cube "pick") 2026-12-06, c085d3e, pick demo checked by the owner; part 1 looked right on the DSi (owner); the walk scene's freeze found then is 3D-19's (known issues) |
 | 3D-18 shadow volumes, effects nodes | done 2026-12-10; part 1 (ShadowVolume3D, material flag) 2026-12-06, b077fbd, examples/cube `walk` looked right on the DSi (owner); part 2: outline colours 368f7c3 (not seen yet), RearPlane3D 68a96cf, demo examples/cube `backdrop` be3f425, looked right (owner, 2026-12-10); 3d.html 5i |
-| 3D-20 showcase | outline agreed 2026-12-09 (piece below); prerequisites 1 (fixed) and 3 (built) 2026-12-10; examples/recipe_tour works in melonDS (owner, 2026-12-10), DSi not yet; act 1 of the film built 2026-12-10 (examples/observatory); film dropped 2026-12-10 for a 3D platformer with baked-texture 3D (piece below); look test built 2026-12-10 (examples/looktest, PC seen, not committed); next: the owner checks it in melonDS and on the DSi |
+| 3D-20 showcase | outline agreed 2026-12-09 (piece below); prerequisites 1 (fixed) and 3 (built) 2026-12-10; examples/recipe_tour works in melonDS (owner, 2026-12-10), DSi not yet; act 1 of the film built 2026-12-10 (examples/observatory); film dropped 2026-12-10 for a 3D platformer with baked-texture 3D (piece below); look test built 2026-12-10 (examples/looktest, da6f75a), sky dome, path, moss and grass tufts added 2026-12-10 (PC seen); findings for future games in docs/baked-3d-art.md; next: the owner checks it in melonDS and on the DSi |
 | 3D-21 particles | planned 2026-12-10 (piece below), for 3D-20's spells; may run in parallel with 3D-20 (separate branch) |
 | (all others) | not started |
 
@@ -430,6 +430,14 @@ Changed 2026-12-10 (owner), replacing the film below: **a small 3D exploration p
   memory. The ground: content, not texels (a grass texel already covers about a screen pixel at the starting
   view): grass tufts and flowers as cut-out cards, pebbles, roots, a dirt path to the steps, moss where stone
   meets grass, sharper fine detail; its own 512 x 512 texture only if close views stay coarse.
+- **Look test, second round (2026-12-10).** Sky: a dome of 128 polygons following the camera's position,
+  showing a Cycles panorama (1024 x 256, Compressed4x4, 96 KB) of the hilltop's valley, hills, far towers
+  and clouds (`models/sky_blender.py`, `source/sky_follow.h`). The 2D layer route didn't fit (1440 pixels a
+  turn against 1023 tiles or 256 x 256). Ground: a dirt path with pebbles, moss, finer grass in the bake;
+  36 grass tufts as cut-out cards with baked vertex light, a model of their own (`tufts.glb`, Palette16).
+  Bevels cut to one segment to pay for them. Frame: 1598 polygons, 3428 vertices, 196 KB of texture.
+  Found: Compressed4x4 texels need slot 0, so `3DBigTextures` holds 128 KB of them; texture overflow is
+  found only at run time. Every finding is in docs/baked-3d-art.md.
 - **The game's direction (owner, 2026-12-10): a wizard in ruins, with spells combined from elements**
   (the idea of Magicka's and Noita's systems, our own design). Drawing runes is out as the way to cast (it gets
   old). Not yet agreed: the elements and forms, the controls, the areas. Proposed: a following camera

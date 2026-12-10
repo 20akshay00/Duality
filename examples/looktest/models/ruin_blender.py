@@ -13,7 +13,7 @@
 # Glossy light is left out: it depends on where the eye is, and a baked texture can't. The model's
 # material is then replaced by an unlit one showing that image, and exported.
 #
-# Also written, for comparing by eye: ruin_baked.png (the texture) and ruin_cycles.png (Cycles' own
+# Also written: tufts.glb (the grass tufts, see below), and for comparing by eye: ruin_baked.png (the texture) and ruin_cycles.png (Cycles' own
 # render from the game's starting view, 256 x 192).
 #
 # Run with Blender 4.x from this folder (a few minutes on the CPU):
@@ -24,11 +24,15 @@
 
 import math
 import os
+import random
 import sys
 
 import bmesh
 import bpy
 from mathutils import Matrix, Vector, noise
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lighting  # noqa: E402  (beside this script)
 
 out = os.path.abspath(sys.argv[sys.argv.index("--") + 1])
 here = os.path.dirname(out)
@@ -39,6 +43,72 @@ SAMPLES = 256
 
 
 # --- Materials for the bake ------------------------------------------------------------------------
+
+def math_node(t, op, a, b=None, clamp=False):
+    """A Math node: a and b are sockets or numbers. Returns its output."""
+    n = t.nodes.new("ShaderNodeMath")
+    n.operation = op
+    n.use_clamp = clamp
+    for i, v in enumerate((a, b)):
+        if v is None:
+            continue
+        if isinstance(v, (int, float)):
+            n.inputs[i].default_value = v
+        else:
+            t.links.new(v, n.inputs[i])
+    return n.outputs[0]
+
+
+def ramp_node(t, value, lo, hi):
+    """0 at `lo`, 1 at `hi` (either way round), smooth between, clamped."""
+    n = t.nodes.new("ShaderNodeMapRange")
+    n.interpolation_type = "SMOOTHSTEP"
+    n.inputs["From Min"].default_value = lo
+    n.inputs["From Max"].default_value = hi
+    t.links.new(value, n.inputs["Value"])
+    return n.outputs["Result"]
+
+
+def mix_colour(t, factor, a, b, blend="MIX"):
+    """a where factor is 0, b where it is 1 (a and b: sockets or RGBA tuples)."""
+    n = t.nodes.new("ShaderNodeMix")
+    n.data_type = "RGBA"
+    n.blend_type = blend
+    if isinstance(factor, float):
+        n.inputs["Factor"].default_value = factor
+    else:
+        t.links.new(factor, n.inputs["Factor"])
+    for socket, v in ((n.inputs[6], a), (n.inputs[7], b)):
+        if isinstance(v, tuple):
+            socket.default_value = v
+        else:
+            t.links.new(v, socket)
+    return n.outputs[2]
+
+
+def separate(t, vector):
+    n = t.nodes.new("ShaderNodeSeparateXYZ")
+    t.links.new(vector, n.inputs[0])
+    return n.outputs["X"], n.outputs["Y"], n.outputs["Z"]
+
+
+def noise_node(t, vector, scale, detail=4.0):
+    n = t.nodes.new("ShaderNodeTexNoise")
+    n.inputs["Scale"].default_value = scale
+    n.inputs["Detail"].default_value = detail
+    t.links.new(vector, n.inputs["Vector"])
+    return n.outputs["Fac"]
+
+
+# The path: from the foot of the steps (x 0, y 0) towards the front right, about 1 m wide. Shared by the
+# grass (earth and pebbles there) and the tufts (none there).
+def path_centre_x(y):
+    return 0.05 - 0.6 * y
+
+
+def on_path(x, y):
+    return y < 0.25 and abs(x - path_centre_x(y)) < 0.75
+
 
 def stone_material():
     """Weathered sandstone: two tones mixed by noise, darker in Voronoi cracks, bumped by both."""
@@ -79,7 +149,17 @@ def stone_material():
     shade.inputs["Factor"].default_value = 1.0
     t.links.new(ramp.outputs["Color"], shade.inputs[6])
     t.links.new(crack_colour.outputs[2], shade.inputs[7])
-    t.links.new(shade.outputs[2], p.inputs["Base Color"])
+    # Moss: where the stone meets the grass (fading out by 35 cm up) and in patches on faces that look up.
+    position = t.nodes.new("ShaderNodeNewGeometry")
+    _, _, z = separate(t, position.outputs["Position"])
+    _, _, up = separate(t, position.outputs["Normal"])
+    patchy = ramp_node(t, noise_node(t, coord.outputs["Object"], 3.5, 6.0), 0.45, 0.62)
+    low = ramp_node(t, z, 0.35, 0.02)
+    facing_up = math_node(t, "MULTIPLY", ramp_node(t, up, 0.6, 0.95), 0.6)
+    moss = math_node(t, "MULTIPLY", math_node(t, "MAXIMUM", low, facing_up), patchy, clamp=True)
+    moss_tone = mix_colour(t, noise_node(t, coord.outputs["Object"], 9.0), (0.10, 0.17, 0.04, 1),
+                           (0.22, 0.30, 0.08, 1))
+    t.links.new(mix_colour(t, moss, shade.outputs[2], moss_tone), p.inputs["Base Color"])
     grain = t.nodes.new("ShaderNodeTexNoise")
     grain.inputs["Scale"].default_value = 18.0
     grain.inputs["Detail"].default_value = 8.0
@@ -118,15 +198,43 @@ def grass_material():
     e = r.elements.new(0.75)
     e.color = (0.38, 0.50, 0.16, 1)                           # sunlit, dry grass
     t.links.new(patches.outputs["Fac"], ramp.inputs["Fac"])
-    t.links.new(ramp.outputs["Color"], p.inputs["Base Color"])
+    # Fine variation a few texels across, so the grass has grain at the texture's own scale.
+    fine = noise_node(t, coord.outputs["Object"], 14.0, 2.0)
+    grass = mix_colour(t, ramp_node(t, fine, 0.35, 0.65), ramp.outputs["Color"], (0.75, 0.75, 0.6, 1),
+                       blend="MULTIPLY")
+    grass = mix_colour(t, 0.5, ramp.outputs["Color"], grass)
+
+    # The path (path_centre_x): bare earth, its edge wobbling, pebbles along it and a few in the grass.
+    x, y, _ = separate(t, coord.outputs["Object"])
+    centre = math_node(t, "ADD", math_node(t, "MULTIPLY", y, -0.6), 0.05)   # path_centre_x(y)
+    off = math_node(t, "ABSOLUTE", math_node(t, "SUBTRACT", x, centre))
+    wobble = math_node(t, "MULTIPLY", math_node(t, "SUBTRACT", noise_node(t, coord.outputs["Object"], 1.6), 0.5), 0.5)
+    across = ramp_node(t, math_node(t, "ADD", off, wobble), 0.55, 0.3)
+    along = ramp_node(t, y, 0.35, 0.05)
+    path = math_node(t, "MULTIPLY", across, along)
+    earth = mix_colour(t, noise_node(t, coord.outputs["Object"], 6.0), (0.26, 0.19, 0.11, 1), (0.40, 0.31, 0.19, 1))
+    ground_colour = mix_colour(t, path, grass, earth)
+    stones = t.nodes.new("ShaderNodeTexVoronoi")
+    stones.inputs["Scale"].default_value = 7.0
+    stones.inputs["Randomness"].default_value = 1.0
+    t.links.new(coord.outputs["Object"], stones.inputs["Vector"])
+    pebble_shape = ramp_node(t, stones.outputs["Distance"], 0.2, 0.12)
+    pebble_here = ramp_node(t, noise_node(t, coord.outputs["Object"], 11.0), 0.5, 0.6)
+    pebbles = math_node(t, "MULTIPLY", pebble_shape,
+                        math_node(t, "MAXIMUM", math_node(t, "MULTIPLY", path, pebble_here), math_node(t, "MULTIPLY", pebble_here, 0.25)))
+    pebble_colour = mix_colour(t, noise_node(t, coord.outputs["Object"], 25.0), (0.36, 0.33, 0.29, 1), (0.58, 0.54, 0.47, 1))
+    t.links.new(mix_colour(t, pebbles, ground_colour, pebble_colour), p.inputs["Base Color"])
+
     blades = t.nodes.new("ShaderNodeTexNoise")
     blades.inputs["Scale"].default_value = 40.0
     blades.inputs["Detail"].default_value = 2.0
     t.links.new(coord.outputs["Object"], blades.inputs["Vector"])
+    height = math_node(t, "ADD", math_node(t, "MULTIPLY", blades.outputs["Fac"], math_node(t, "SUBTRACT", 1.0, path)),
+                       math_node(t, "MULTIPLY", pebbles, 1.5))
     bump = t.nodes.new("ShaderNodeBump")
     bump.inputs["Strength"].default_value = 0.8
     bump.inputs["Distance"].default_value = 0.03
-    t.links.new(blades.outputs["Fac"], bump.inputs["Height"])
+    t.links.new(height, bump.inputs["Height"])
     t.links.new(bump.outputs["Normal"], p.inputs["Normal"])
     return m
 
@@ -239,8 +347,8 @@ ground()
 
 # The ledge across the back, the higher block on its left, and three steps up to its front.
 LEDGE_TOP = 1.2
-block("Ledge", (-3.6, 1.5, 0.0), (1.6, 3.8, LEDGE_TOP), bevel=0.1, segments=2, rough=0.04, seed=1)
-block("Upper", (-3.6, 2.6, LEDGE_TOP - 0.02), (-1.7, 3.8, 2.2), bevel=0.08, segments=2, rough=0.04, seed=2)
+block("Ledge", (-3.6, 1.5, 0.0), (1.6, 3.8, LEDGE_TOP), bevel=0.1, segments=1, rough=0.04, seed=1)
+block("Upper", (-3.6, 2.6, LEDGE_TOP - 0.02), (-1.7, 3.8, 2.2), bevel=0.08, segments=1, rough=0.04, seed=2)
 for i in range(3):
     y0 = 0.0 + 0.5 * i
     block("Step%d" % i, (-0.6, y0, 0.0), (0.7, y0 + 0.62, 0.4 * (i + 1)), seed=3 + i)
@@ -259,8 +367,8 @@ block("Fallen", (-0.5, 1.75, LEDGE_TOP - 0.03), (0.05, 2.25, LEDGE_TOP + 0.32), 
 
 # A broken column on the grass, two floating stepping stones, and rubble.
 column("Broken", 2.7, -1.4, 0.0, 0.9, seed=50, broken=True)
-block("Float1", (-3.0, -1.6, 0.8), (-2.0, -0.6, 1.15), bevel=0.08, segments=2, seed=60, turn=12, grounded=False)
-block("Float2", (-1.6, -3.4, 1.5), (-0.6, -2.4, 1.85), bevel=0.08, segments=2, seed=61, turn=-20, grounded=False)
+block("Float1", (-3.0, -1.6, 0.8), (-2.0, -0.6, 1.15), bevel=0.08, segments=1, seed=60, turn=12, grounded=False)
+block("Float2", (-1.6, -3.4, 1.5), (-0.6, -2.4, 1.85), bevel=0.08, segments=1, seed=61, turn=-20, grounded=False)
 RUBBLE = [(2.0, -0.4, 0.35, 20), (3.2, -2.3, 0.28, 50), (2.2, 1.0, 0.3, 75), (-2.6, 1.0, 0.4, 10),
           (1.0, -2.8, 0.25, 35)]
 for i, (x, y, s, turn) in enumerate(RUBBLE):
@@ -289,6 +397,117 @@ triangles = sum(len(p.vertices) - 2 for p in ruin.data.polygons)
 print("ruin: %d triangles" % triangles)
 
 
+# --- Grass tufts -----------------------------------------------------------------------------------
+# Two crossed cards each, showing a 64 x 64 picture of blades with see-through texels between them (drawn
+# here, tuft.png). They aren't in the ruin's texture: their light is baked into their vertex colours
+# (below), which the DS multiplies with the picture. They stand in the scene during the ruin's bake, so
+# their small shadows fall into the grass.
+
+TUFT_SIZE = 64
+
+
+def tuft_image():
+    """Blades from the bottom edge, curving, dark green at the root to yellow-green at the tip."""
+    img = bpy.data.images.new("tuft", TUFT_SIZE, TUFT_SIZE, alpha=True)
+    px = [0.0] * (TUFT_SIZE * TUFT_SIZE * 4)
+    rng = random.Random(7)
+    for b in range(11):
+        root = rng.uniform(14, 50)
+        lean = rng.uniform(-18, 18)
+        height = rng.uniform(34, 62)
+        width = rng.uniform(2.0, 3.4)
+        for yy in range(int(height)):
+            f = yy / height
+            cx = root + lean * f * f
+            w = width * (1.0 - f) + 0.6
+            colour = (0.16 + 0.5 * f, 0.30 + 0.45 * f, 0.06 + 0.10 * f)
+            for xx in range(int(cx - w), int(cx + w) + 1):
+                if 0 <= xx < TUFT_SIZE:
+                    i = (yy * TUFT_SIZE + xx) * 4
+                    px[i:i + 4] = [*colour, 1.0]
+    img.pixels = px
+    img.filepath_raw = os.path.join(here, "tuft.png")
+    img.file_format = "PNG"
+    img.save()
+    return img
+
+
+TUFT_IMAGE = tuft_image()
+
+
+def tuft_bake_material():
+    """For Cycles: the picture's colour, its alpha cutting the card, lit from both sides like a leaf."""
+    m = bpy.data.materials.new("TuftBake")
+    m.use_nodes = True
+    t = m.node_tree
+    t.nodes.clear()
+    tex = t.nodes.new("ShaderNodeTexImage")
+    tex.image = TUFT_IMAGE
+    diffuse = t.nodes.new("ShaderNodeBsdfDiffuse")
+    through = t.nodes.new("ShaderNodeBsdfTranslucent")
+    t.links.new(tex.outputs["Color"], diffuse.inputs["Color"])
+    t.links.new(tex.outputs["Color"], through.inputs["Color"])
+    leaf = t.nodes.new("ShaderNodeMixShader")
+    leaf.inputs["Fac"].default_value = 0.35
+    t.links.new(diffuse.outputs[0], leaf.inputs[1])
+    t.links.new(through.outputs[0], leaf.inputs[2])
+    cut = t.nodes.new("ShaderNodeMixShader")
+    clear = t.nodes.new("ShaderNodeBsdfTransparent")
+    t.links.new(tex.outputs["Alpha"], cut.inputs["Fac"])
+    t.links.new(clear.outputs[0], cut.inputs[1])
+    t.links.new(leaf.outputs[0], cut.inputs[2])
+    out_node = t.nodes.new("ShaderNodeOutputMaterial")
+    t.links.new(cut.outputs[0], out_node.inputs["Surface"])
+    return m
+
+
+def ground_height_at(x, y):
+    """The height of whatever is below (x, y): the grass, or a stone if one is there."""
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    hit, location, *_ = bpy.context.scene.ray_cast(depsgraph, Vector((x, y, 10.0)), Vector((0, 0, -1)))
+    return location.z if hit else None
+
+
+def tufts(count=36, seed=3):
+    rng = random.Random(seed)
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    placed = 0
+    tries = 0
+    while placed < count and tries < 4000:
+        tries += 1
+        x, y = rng.uniform(-3.7, 3.7), rng.uniform(-3.7, 3.7)
+        if on_path(x, y) or noise.noise(Vector((x, y, 0)) * 0.7) < -0.1:   # clumps, none on the path
+            continue
+        z = ground_height_at(x, y)
+        if z is None or z > 0.12:                                        # on a stone: no
+            continue
+        size = rng.uniform(0.75, 1.2)
+        w, h = 0.38 * size, 0.3 * size
+        turn = rng.uniform(0, math.pi)
+        for a in (turn, turn + math.pi / 2):
+            dx, dy = math.cos(a) * w / 2, math.sin(a) * w / 2
+            # Each bottom corner just above the grass under it: below, it would bake black (no light reaches).
+            z0 = (ground_height_at(x - dx, y - dy) or z) + 0.01
+            z1 = (ground_height_at(x + dx, y + dy) or z) + 0.01
+            corners = [(x - dx, y - dy, z0), (x + dx, y + dy, z1), (x + dx, y + dy, z1 + h), (x - dx, y - dy, z0 + h)]
+            f = bm.faces.new([bm.verts.new(c) for c in corners])
+            for loop, t in zip(f.loops, [(0, 0), (1, 0), (1, 1), (0, 1)]):
+                loop[uv].uv = t
+        placed += 1
+    mesh = bpy.data.meshes.new("Tufts")
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(tuft_bake_material())
+    obj = bpy.data.objects.new("Tufts", mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    print("ruin: %d tufts" % placed)
+    return obj
+
+
+tuft_obj = tufts()
+
+
 # --- Light and the bake ----------------------------------------------------------------------------
 
 scene = bpy.context.scene
@@ -297,27 +516,7 @@ scene.cycles.device = "CPU"
 scene.cycles.samples = SAMPLES
 scene.view_settings.view_transform = "Standard"       # the bake's colours are written as they are
 
-world = bpy.data.worlds.new("Sky")
-scene.world = world
-world.use_nodes = True
-sky = world.node_tree.nodes.new("ShaderNodeTexSky")
-sky.sky_type = "NISHITA"
-sky.sun_elevation = math.radians(30)
-sky.sun_rotation = math.radians(-18)
-sky.sun_disc = False
-background = world.node_tree.nodes["Background"]
-background.inputs["Strength"].default_value = 0.35
-world.node_tree.links.new(sky.outputs["Color"], background.inputs["Color"])
-
-sun_data = bpy.data.lights.new("Sun", "SUN")
-sun_data.energy = 2.6
-sun_data.color = (1.0, 0.88, 0.72)
-sun_data.angle = math.radians(2.5)                    # soft-edged shadows
-sun = bpy.data.objects.new("Sun", sun_data)
-# Light travelling towards (0.95, -0.32): from the back left as the starting view sees it, so shadows
-# fall towards the viewer.
-sun.rotation_euler = (math.radians(90 - 30), 0, math.radians(-108))
-scene.collection.objects.link(sun)
+lighting.add_sun_and_sky(scene)
 
 baked = bpy.data.images.new("ruin_baked", TEXTURE_SIZE, TEXTURE_SIZE, alpha=False)
 for m in (STONE, GRASS):
@@ -343,6 +542,37 @@ bpy.ops.object.bake(type="COMBINED")
 baked.filepath_raw = os.path.join(here, "ruin_baked.png")
 baked.file_format = "PNG"
 baked.save()
+
+# The tufts' light, into their vertex colours: the light alone (no colour pass), so the DS's texture x
+# vertex colour gives picture x light. Scaled by TUFT_LIGHT so full sun stays under 1 (the DS's colours
+# stop there); the picture is drawn bright to make up for it.
+TUFT_LIGHT = 0.55
+# A plain leaf for this bake, without the cut-out: a vertex sits at a card's corner, where the picture is
+# see-through, and Cycles would find no surface there to light.
+leaf = bpy.data.materials.new("TuftLight")
+leaf.use_nodes = True
+leaf_tree = leaf.node_tree
+leaf_tree.nodes.clear()
+leaf_mix = leaf_tree.nodes.new("ShaderNodeMixShader")
+leaf_mix.inputs["Fac"].default_value = 0.35
+leaf_tree.links.new(leaf_tree.nodes.new("ShaderNodeBsdfDiffuse").outputs[0], leaf_mix.inputs[1])
+leaf_tree.links.new(leaf_tree.nodes.new("ShaderNodeBsdfTranslucent").outputs[0], leaf_mix.inputs[2])
+leaf_tree.links.new(leaf_mix.outputs[0], leaf_tree.nodes.new("ShaderNodeOutputMaterial").inputs["Surface"])
+tuft_obj.data.materials.clear()
+tuft_obj.data.materials.append(leaf)
+colours = tuft_obj.data.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+tuft_obj.data.color_attributes.active_color = colours
+bpy.ops.object.select_all(action="DESELECT")
+tuft_obj.select_set(True)
+bpy.context.view_layer.objects.active = tuft_obj
+bake.use_pass_color = False
+bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, target="VERTEX_COLORS")
+for c in colours.data:
+    r, g, b, _ = c.color
+    c.color = (min(1.0, r * TUFT_LIGHT), min(1.0, g * TUFT_LIGHT), min(1.0, b * TUFT_LIGHT), 1.0)
+lights = sorted(c.color[1] for c in colours.data)
+print("ruin: tuft light %.2f .. %.2f, median %.2f (green, after scaling)" % (lights[0], lights[-1],
+                                                                          lights[len(lights) // 2]))
 
 # Cycles' own picture from the game's starting view (scenes/look.scene.json's rig: turned 30 degrees,
 # tilted 25 degrees down, 7.5 m from a point 0.8 m up; 50 degrees from bottom to top).
@@ -379,8 +609,34 @@ ruin.data.materials.append(lit)
 for p in ruin.data.polygons:
     p.material_index = 0
 
-bpy.ops.object.select_all(action="DESELECT")
-ruin.select_set(True)
-bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_yup=True, use_selection=True,
-                          export_materials="EXPORT", export_image_format="AUTO")
+tuft_lit = bpy.data.materials.new("Tufts")
+tuft_lit.use_nodes = True                             # double-sided: a card is seen from both sides
+nodes = tuft_lit.node_tree.nodes
+nodes.clear()
+tex = nodes.new("ShaderNodeTexImage")
+tex.image = TUFT_IMAGE
+tex.interpolation = "Closest"
+light = nodes.new("ShaderNodeVertexColor")
+light.layer_name = "Col"
+times = nodes.new("ShaderNodeMix")
+times.data_type = "RGBA"
+times.blend_type = "MULTIPLY"
+times.inputs["Factor"].default_value = 1.0
+tuft_lit.node_tree.links.new(tex.outputs["Color"], times.inputs[6])
+tuft_lit.node_tree.links.new(light.outputs["Color"], times.inputs[7])
+output = nodes.new("ShaderNodeOutputMaterial")
+tuft_lit.node_tree.links.new(times.outputs[2], output.inputs["Surface"])
+tuft_obj.data.materials.clear()
+tuft_obj.data.materials.append(tuft_lit)
+
+# Two files: the tufts are a model of their own so their small picture gets its own format (the
+# converter picks Palette16, its texels on or off). Compressed4x4 must keep its texels in texture slot 0,
+# which the ruin's and the sky's 512 x 512 and 1024 x 256 fill (128 KB); other formats go in slot 1's
+# free 64 KB.
+for obj, path in ((ruin, out), (tuft_obj, os.path.join(here, "tufts.glb"))):
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, use_selection=True,
+                              export_materials="EXPORT", export_image_format="AUTO",
+                              export_vertex_color="MATERIAL")
 print("ruin: wrote %s (%d triangles)" % (out, triangles))
