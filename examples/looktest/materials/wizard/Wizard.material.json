@@ -1,0 +1,6 @@
+{
+  // Replaces the material 'Wizard' inside models/wizard.glb: its texture, lit by the scene's sun, with
+  // polygon ID 1, the shadow volume's under it (scenes/play.scene.json), so the wizard isn't darkened by
+  // its own shadow.
+  "albedoTexture": "wizard/wizard", "polygonId": 1
+}

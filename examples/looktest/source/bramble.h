@@ -1,9 +1,11 @@
 // A thicket of brambles (scenes/play.scene.json): it blocks the way (its StaticBody3D) until the wizard's
-// fire has played on it for `burnFrames` frames, then it flares up (its one-shot fire), its picture goes
+// fire has played on it for `burnFrames` frames, then it flares up (its one-shot fire and the "burn"
+// sound), its picture goes
 // and its body is freed. The wizard finds brambles through Bramble::all() (source/wizard_player.h).
 
 #pragma once
 
+#include "duality/audio/audio.h"
 #include "duality/core/assert.h"
 #include "duality/nodes/3d/node3d.h"
 #include "duality/nodes/object/node_ref.h"
@@ -38,6 +40,7 @@ public:
             look->visible = false;
         if (body)
             body->queueFree();
+        audio::play("burn");
         if (flare)
         {
             flare->emitting = true;

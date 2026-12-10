@@ -143,6 +143,20 @@ one 128 x 128 texture.
   speed and facing look stiff whatever the animation.
 - A cast reads better with a wind-up played once (the staff swung up, then thrust) before the held
   loop, and the effect starting at the thrust.
+- What makes a character feel polished, beyond its animation: a shadow under it (a `ShadowVolume3D`,
+  with the character's material on the shadow's polygon ID so it isn't darkened itself), the DS's edge
+  antialiasing on, a calm camera, dust and a squash on landing, forgiving jumps, footsteps and other
+  sounds. The look test's `play` scene has each.
+- The camera: with controls relative to the camera, a camera that turns on its own (swinging in behind
+  the player) keeps changing what "left" means, and the two chase each other in circles. Aiming ahead by
+  the player's movement from frame to frame turns collision noise into jitter. What worked: follow across
+  the ground at about 0.15 of the gap a frame, up and down at 0.05 (jumps don't bob the picture), turn
+  only on L / R with the turning speed eased.
+- Footsteps belong to the animation, not to distance walked: play the walk at the speed the character
+  moves (`AnimationPlayer::speedScale` = speed / the distance one cycle covers), so the feet don't slide,
+  and play a step as each foot comes down in the cycle.
+- Sounds can be made by a script too (`examples/looktest/sounds/make_sounds.py`: filtered noise, slides,
+  crackles; mono 22,050 Hz WAV), so a game needs no third-party audio for its effects.
 - Budget: about 250 triangles for the player beside a 1300-triangle level leaves about 300 for
   particles and anything else before the DS's 2048.
 

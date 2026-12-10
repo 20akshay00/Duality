@@ -6,7 +6,7 @@
 # as the DS draws it: eleven bones. Five actions: Idle (two seconds of breathing), Walk (a one-second cycle
 # with hip sway, a counter-twist, bounce, and the robe and hat swinging), Jump (one pose, played once),
 # CastStart (a third of a second: the staff raised overhead, then thrust forwards; played once) and Cast
-# (the stance held: braced, leaning in, the staff pulsing, the hat and robe fluttering). Also written:
+# (the stance held: braced, leaning in, the staff and hat stirring a little). Also written:
 # wizard_poses.png, a side view of every action's key poses, to check them by eye.
 #
 # The look: the parts' colours and detail (fabric streaks, trim, stars, the face) come from materials
@@ -452,13 +452,14 @@ def cast_stance(t, strength=1.0):
     rotate("Thigh.R", turn(18 * k))
     rotate("Shin.R", turn(14 * k))
     pose["Hips"].location = Vector((0, -0.05 * k, 0))
-    rotate("Hips", turn(5 * k * math.sin(4 * t), Z))                    # the robe flutters
-    rotate("Spine", turn(14 * k + 2 * pulse), turn(-12 * k, Y))
+    # Held steady (owner: the first version wobbled too much): small movements only.
+    rotate("Hips", turn(1.5 * k * math.sin(4 * t), Z))                  # the robe stirs
+    rotate("Spine", turn(14 * k + 0.7 * pulse), turn(-12 * k, Y))
     rotate("Head", turn(-10 * k))
-    rotate("Arm.R", turn(-78 * k - 6 * pulse))                          # the hand out at shoulder height
-    rotate("Staff", turn(150 * k + 8 * pulse))                          # the top forwards and a little up
+    rotate("Arm.R", turn(-78 * k - 2 * pulse))                          # the hand out at shoulder height
+    rotate("Staff", turn(150 * k + 2.5 * pulse))                        # the top forwards and a little up
     rotate("Arm.L", turn(-30 * k), turn(-50 * k, Z))                    # the free arm out for balance
-    rotate("Hat", turn(-10 * k + 8 * math.sin(4 * t + 0.5)))            # streaming back, fluttering
+    rotate("Hat", turn(-10 * k + 3 * math.sin(4 * t + 0.5)))            # streaming back, fluttering
 
 
 def cast_start(t):

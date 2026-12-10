@@ -1,4 +1,5 @@
 // The wizard's texture is small (128 x 128): the converter picks its format (Palette256), which goes in
-// texture slot 1 beside the cards. Jump (one pose, held in the air) and CastStart (the wind-up)
-// play once.
-{ "playOnce": ["Jump", "CastStart"] }
+// texture slot 1 beside the cards. Animations sampled 30 times a second, not the default 15, so the walk's
+// quick motions (the hat lagging, the knee snapping through) survive. Jump (one pose, held in the air)
+// and CastStart (the wind-up) play once.
+{ "animationFps": 30, "playOnce": ["Jump", "CastStart"] }

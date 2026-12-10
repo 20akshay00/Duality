@@ -38,7 +38,7 @@ docs/learning/3d.html.
 | 3D-19 3D collision and bodies | part 1 (casts, shapes, Area3D, StaticBody3D, RayCast3D, PhysicsServer3D) 2026-12-06, 8a212b9, PC tests only; part 2: CharacterBody3D and mesh shapes (converter, grid) done (PC tests, DS builds); editor drawing of shapes and the walking demo (examples/cube "walk") done 2026-12-06, owner checked; decisions in 3d-decisions-done.md |
 | 3D-17 tests, culling, picking | part 1 (box-test culling, translucent order) 2026-12-06, 392a21e, PC tests; part 2 (rays, pickMesh, monitor culled row, DS overflow log, examples/cube "pick") 2026-12-06, c085d3e, pick demo checked by the owner; part 1 looked right on the DSi (owner); the walk scene's freeze found then is 3D-19's (known issues) |
 | 3D-18 shadow volumes, effects nodes | done 2026-12-10; part 1 (ShadowVolume3D, material flag) 2026-12-06, b077fbd, examples/cube `walk` looked right on the DSi (owner); part 2: outline colours 368f7c3 (not seen yet), RearPlane3D 68a96cf, demo examples/cube `backdrop` be3f425, looked right (owner, 2026-12-10); 3d.html 5i |
-| 3D-20 showcase | outline agreed 2026-12-09 (piece below); prerequisites 1 (fixed) and 3 (built) 2026-12-10; examples/recipe_tour works in melonDS (owner, 2026-12-10), DSi not yet; act 1 of the film built 2026-12-10 (examples/observatory); film dropped 2026-12-10 for a 3D platformer with baked-texture 3D (piece below); look test built 2026-12-10 (examples/looktest, da6f75a), sky dome, path, moss and grass tufts added 2026-12-10 (PC seen); findings for future games in docs/baked-3d-art.md; first playable slice 2026-12-10 (scene `play`: walk, jump, fire burns brambles; the wizard model; the collision panic the owner hit fixed with a separate collision mesh); next: the owner plays it in melonDS |
+| 3D-20 showcase | outline agreed 2026-12-09 (piece below); prerequisites 1 (fixed) and 3 (built) 2026-12-10; examples/recipe_tour works in melonDS (owner, 2026-12-10), DSi not yet; act 1 of the film built 2026-12-10 (examples/observatory); film dropped 2026-12-10 for a 3D platformer with baked-texture 3D (piece below); look test built 2026-12-10 (examples/looktest, da6f75a), sky dome, path, moss and grass tufts added 2026-12-10 (PC seen); findings for future games in docs/baked-3d-art.md; first playable slice 2026-12-10 (scene `play`: walk, jump, fire burns brambles; the wizard model; the collision panic the owner hit fixed with a separate collision mesh); polish pass 2026-12-10 (owner: "looks good"); next: the steps under "Next steps for the game" in the piece below |
 | 3D-21 particles | decisions confirmed 2026-12-10 ("Made in 3D-21"); part 1 3143b06 (simulation, drawing); part 2 (Particles3D, the stage's pool, the renderer, effect files via dlscene `--effects-out`, monitor rows, examples/cube `sparks`, after `raw` in the Start cycle) works (owner, 2026-12-10); next: frame time and polygon counts on the DS (300 particles over the look test's ruin) |
 | (all others) | not started |
 
@@ -472,6 +472,35 @@ Changed 2026-12-10 (owner), replacing the film below: **a small 3D exploration p
   about 1860 polygons before particles (ruin 1324, wizard 248, tufts 144, sky 128), close to the 2048
   limit: the level's budget must shrink before more is added. Known: the
   camera starts beyond the ground's edge, so the near land of the panorama fills the bottom of the view.
+- **Polish pass (2026-12-10; the owner found the slice clunky against polished DS games).** A shadow volume
+  under the wizard; the DS's edge antialiasing; a calm camera (owner: the first try, leading ahead and swinging
+  in behind on its own, was glitchy and restless; now it follows, slower up and down, and turns only with
+  L / R, easing); dust while running, a puff and a squash on landing, a stretch on
+  take-off; jumps forgiving (6 frames after leaving an edge, 6 before landing) and shorter when B is let go;
+  animations sampled 30 times a second; the walk played at the speed the wizard moves
+  (`strideLength` 1 m a cycle; walking 2.1 m/s) with footsteps on its foot strikes (owner: steps timed by
+  distance didn't match the walk); sounds synthesised by `sounds/make_sounds.py` (step, jump, land,
+  cast, a fire loop, the brambles burning). Casting roots the wizard (the D-pad turns it slowly to aim; no
+  jumping) and its held stance barely moves (owner: it wobbled too much). Owner, 2026-12-10: "looks good".
+  Not yet measured: the frame rate (Select).
+- **Next steps for the game (written 2026-12-10, in this order):**
+  1. **Measure the frame rate** of `play` in melonDS (Select: frame times) while walking and casting near
+     the brambles. If it doesn't hold 60, decide with the owner: a steady 30, or cut the level's polygons
+     (engine-gaps-plan.md G1, quads, may already have landed: rebuild the models and record the new counts).
+  2. **The game's design, in words, with the owner (no building).** Agree: the elements (e.g. fire, water,
+     wind, earth) and how many a spell combines; how they are chosen (proposed: tap up to two on the bottom
+     screen, A casts what is loaded); the forms (spray, bolt, area, shield; chosen or given by the
+     elements); the table of combinations and what each does to the level (steam pushes or clears fog, mud,
+     ...); the game's shape (areas as scenes joined by doors, enemies or only puzzles, health, what ends an
+     area). Write it as a one-page design here, under 3D-20.
+  3. **Build the combination mechanic in `play`:** a second element and its combination with fire, chosen on
+     the bottom screen (its first use: the bottom screen is empty now), and one puzzle that needs the
+     combination. The particles (3D-21) already combine layers from code (`steam_burst.h` in examples/cube).
+  4. **The first real area:** a few connected rooms with the baked-art pipeline (docs/baked-3d-art.md), its
+     collision checked by the script, its polygons within budget.
+  Engine pieces that help, from docs/engine-gaps-plan.md, each in its own git worktree: G3 (input replay,
+  so a session can play-test), G4 (animation layers: casting while walking, if the design wants it), G5
+  (groups, for burnable and other interactive things).
 - **The game's direction (owner, 2026-12-10): a wizard in ruins, with spells combined from elements**
   (the idea of Magicka's and Noita's systems, our own design). Drawing runes is out as the way to cast (it gets
   old). Not yet agreed: the elements and forms, the controls, the areas. Proposed: a following camera
