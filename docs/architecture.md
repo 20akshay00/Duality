@@ -2715,6 +2715,16 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   scenes; duality.mk `MODELDIR` (default models). PC only: `RuntimeModels` (the editor's `ProjectAssets`), the PC
   host's scene_files makes model scenes like map scenes. `examples/cube` scene `models` (models/props.glb, made by a
   Blender script).
+- **Built (G1, 2026-12-10): quads from glTF** (docs/engine-gaps-plan.md, G1). glTF stores triangles, and the DS draws a
+  four-sided face as one polygon, so the converter pairs triangles back into quads (`pairQuads`) and chains the quads
+  into quad strips (`makeQuadStrips`: 2n + 2 vertices for n quads, the same vertex RAM as a triangle strip and half
+  the polygons). A surface is sent as quad strips, a quad list, triangle strips and a triangle list, in that order.
+  The owner chose: a pair joins when the triangles share an edge (the same packed vertices, so a texture seam
+  never joins), bend by at most 1 degree (`MAX_QUAD_BEND_DEGREES`; a bent quad is drawn flat and can turn concave on
+  screen), make a strictly convex quadrilateral, have one texture mapping across both (within half a texel of a
+  1024 texture; normals and vertex colours may differ, which only changes how shading blends across the face) and
+  follow one bone. Pairing is greedy: triangles that come one after the other in the file first (an exporter writes a
+  quad that way), then the flattest. Import setting `"quads": false` keeps a model's triangles.
 - **Built (3D-12, 2026-12-05): the editor's 3D view** (docs/learning/3d.html, section 5k). The owner chose: the DS's own
   engines at the view's size (no second renderer), Godot's navigation, picking from a per-pixel owner, and a third
   canvas mode (3D) that 3D scenes open in. Engine side, tooling only (the DS gains nothing, the PC host and game keep

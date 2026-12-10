@@ -17,7 +17,7 @@ later step cheaper and safer), then the rest as the game needs them.
 
 | Piece | State |
 |---|---|
-| G1 quads from glTF | not started |
+| G1 quads from glTF | done 2026-12-10, commit "G1: quads from glTF" |
 | G2 build-time budgets | not started |
 | G3 input replay in the PC host | not started |
 | G4 animation layers, queue and events | not started |
@@ -45,6 +45,15 @@ later step cheaper and safer), then the rest as the game needs them.
   test's models drop by an amount measured and recorded here; melonDS shows the same picture as before.
   The PC renderer draws quads as the DS does (check `pc/ds_display/`). Tests: a cube becomes 6 quads; a
   bent pair, a concave pair and a pair across a texture seam stay triangles.
+- **Decided:** 1 degree; greedy (file order, then flattest); UVs must keep one mapping, normals and vertex
+  colours may differ; `"quads": false` turns it off. Record: architecture.md, "Built (G1)". The PC renderer
+  already drew quads and quad strips as the DS does (`geometry_engine.cpp`), so nothing changed there.
+- **Measured** (look test, polygons / vertices a draw, before -> after): ruin 1324 / 2848 -> 1067 / 2862, wizard
+  248 / 462 -> 169 / 460, tufts 144 / 288 -> 72 / 288, sky 128 / 288 unchanged, brambles 6 / 12 -> 3 / 12. The frame
+  without particles: about 1844 -> 1436 polygons. Why not more: of the ruin's 580 joinable pairs, 318 bend past
+  1 degree (183 by 1-2, 118 by 2-5), because `ruin_blender.py` pushes every corner about with noise; the sky's
+  48 pairs have a panorama's UVs on a dome's tapered faces (as one polygon the texture would bend); the wizard's
+  refused pairs bend past 10 degrees (real creases) or span two bones.
 
 ## G2 Build-time budgets
 

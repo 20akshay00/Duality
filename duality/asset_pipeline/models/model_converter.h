@@ -14,10 +14,12 @@
 // Godot's way: the scene is placed in other scenes as an instance ("instance": "ship"), and a
 // materials/ship/MATERIAL.material.json replaces the model's material of that name.
 //
-// Meshes: triangles only (glTF strips and fans are turned into triangles; points and lines are
-// left out, with a warning). Each surface is packed as the DS draws it: triangle strips where
-// triangles share edges (meshoptimizer's stripifier, then split so every strip keeps its
-// triangles' winding), the triangles left over as one list. A vertex sends only what changed:
+// Meshes: glTF stores triangles only (its strips and fans are turned into triangles; points and
+// lines are left out, with a warning). The DS draws a four-sided face as one polygon, so pairs of
+// triangles are joined back into quads (pairQuads: flat, convex, one texture mapping, one bone).
+// Each surface is packed as the DS draws it: quad strips where quads share edges, the quads left
+// over as one list, then the triangles left over as triangle strips (meshoptimizer's stripifier,
+// then split so every strip keeps its triangles' winding) and one list. A vertex sends only what changed:
 // its normal, texture coordinate, then its position (Vertex16, 1.3.12). A mesh larger than 8
 // units is stored divided by 2^scaleShift (render/3d/mesh.h). One draw must fit what the DS draws
 // in a frame (2048 polygons, 6144 vertices), and a mesh has at most 8 surfaces.
@@ -46,6 +48,7 @@
 //                                 // from its colours, texture_3d_converter.h); Compressed4x4 needs a
 //                                 // recipe with texture slot 1 (3DBigTextures, 3DAllVram)
 //       "vertexColors": true,     // false: no vertex colours, no warning
+//       "quads": true,            // false: triangles stay triangles (if a model's quads look wrong)
 //       "animationFps": 15,       // animation samples a second, 1 .. 60
 //       "playOnce": ["Jump"] }    // animations that don't loop (the others do)
 //
@@ -84,6 +87,7 @@ struct ModelImportSettings
     int maxTextureSize = 256;
     std::optional<TexelFormat> format3d; // every texture's; nullopt: chosen from its colours
     bool vertexColors = true;
+    bool quads = true; // pair triangles into quads (pairQuads)
     int animationFps = 15;
     std::vector<std::string> playOnce; // animations that don't loop
 };
@@ -97,7 +101,8 @@ struct ConvertedSurface
 {
     std::vector<uint32_t> words; // a closed block of packed commands
     int polygons = 0, vertices = 0;
-    int strips = 0, stripTriangles = 0, listTriangles = 0; // how they were packed (the report)
+    int quadStrips = 0, stripQuads = 0, listQuads = 0;     // how they were packed (the report)
+    int strips = 0, stripTriangles = 0, listTriangles = 0;
     std::string material; // a material's name ("ship/Hull"), or empty: none
 };
 
@@ -213,3 +218,36 @@ struct StripRuns
     std::vector<uint32_t> triangles;
 };
 StripRuns makeStrips(const std::vector<uint32_t> &triangles, size_t vertexCount);
+
+// What pairQuads needs to know of a vertex: where it is, its texture coordinate, its bone.
+struct QuadCornerInfo
+{
+    std::array<double, 3> position{};
+    std::array<double, 2> uv{};
+    int bone = 0;
+};
+// Triangles (three indices each, counter-clockwise) -> quads (four indices each, counter-clockwise)
+// and the triangles left over, in their order. Two triangles become a quad when they share an edge
+// (the same two vertices, so the same texture coordinates and colours along it), bend by at most
+// MAX_QUAD_BEND_DEGREES there (the DS draws a quad as one flat polygon), make a strictly convex
+// quadrilateral (a concave one is filled wrongly), have one texture mapping across both (else the
+// texture bends along the diagonal) and follow one bone (else animation bends the quad).
+// Greedy: the triangles that come one after the other in the file first (an exporter writes a quad
+// as two such), then the flattest.
+constexpr double MAX_QUAD_BEND_DEGREES = 1.0;
+struct QuadPairing
+{
+    std::vector<uint32_t> quads;
+    std::vector<uint32_t> triangles;
+};
+QuadPairing pairQuads(const std::vector<uint32_t> &triangles, const std::vector<QuadCornerInfo> &vertices);
+
+// Quads (four indices each, counter-clockwise) -> runs the DS draws: quad strips (read the hardware's
+// way: quad k = v[2k], v[2k+1], v[2k+3], v[2k+2]) where quads share an edge, the quads no strip took
+// as a list. A strip of n quads sends 2n + 2 vertices, a list 4n.
+struct QuadRuns
+{
+    std::vector<std::vector<uint32_t>> strips;
+    std::vector<uint32_t> quads;
+};
+QuadRuns makeQuadStrips(const std::vector<uint32_t> &quads);
