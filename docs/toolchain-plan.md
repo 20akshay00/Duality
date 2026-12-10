@@ -263,6 +263,12 @@ settings, Paths), and names the full zip as the other way.
   back). README's Getting started leads with the full zip. CI unzips the Linux and macOS full zips
   elsewhere, installs, builds the showcase for the DS with the system's compiler (Ubuntu's, not the Arch
   container's) and lists anything written in the home folder.
+  - Run 48432590509 (`15ab96d`, 2026-12-10) passed every job: Linux installs 21 packages (423 MB),
+    macOS 18 (435 MB, 29 files rewritten); both built the showcase for the DS, Linux with Ubuntu's
+    own compiler; nothing written in the home folder but the runner's logs. pacman printed "command
+    failed to execute correctly": wf-tools-lua's install script, `wf-config migrate`, whose first line
+    names /opt/wonderful. It acts only on BlocksDS's old thirdparty packages, so install.sh now passes
+    `--noscriptlet` (not yet run in CI).
   - Not seen in the GUI: the two menu items and Remove's question.
   - The `linux` job's Wonderful cache key still says 2.0.1, so its ROMs use 2.0.1 while the full zips
     get the day's BlocksDS (2.0.2 now).

@@ -39,7 +39,10 @@ echo "Installing the toolchain into toolchain/wonderful (${#files[@]} packages)"
 rm -rf "$w"
 mkdir -p "$w"
 tar xzf "$tc/packages/$bootstrap" -C "$w"
-"$w/bin/wf-pacman" -U --noconfirm "${files[@]}" > /dev/null
+# --noscriptlet: the only install script is wf-tools-lua's `wf-config migrate`, which can't run here
+# (its first line names /opt/wonderful/bin/wf-lua) and only acts on an install that had BlocksDS's
+# old thirdparty-blocksds packages. pacman's hooks, such as Linux's loader rewrite, still run.
+"$w/bin/wf-pacman" -U --noconfirm --noscriptlet "${files[@]}" > /dev/null
 trim_wonderful "$w"
 
 if [ "$(uname -s)" = Darwin ]; then
