@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "duality/app.h"
 #include "duality/core/input/input.h"
 #include "duality/nodes/3d/node3d.h"
 #include "duality/nodes/object/node_ref.h"
@@ -39,6 +40,8 @@ public:
 
     void process() override
     {
+        if (input::pressed("frame_times")) // Select: the DS's frame times on the bottom screen
+            app::showFrameTimes(showingTimes = !showingTimes);
         const int wanted = (input::held("camera_left") ? turnSpeed : 0) - (input::held("camera_right") ? turnSpeed : 0);
         spin += (fx12(wanted) - spin) * turnEase;
         rotation.y = (rotation.y + spin.roundToInt()) & 0x7FFF;
@@ -52,4 +55,5 @@ public:
 
 private:
     fx12 spin = 0; // its turning speed now, binary radians a frame
+    bool showingTimes = false;
 };
