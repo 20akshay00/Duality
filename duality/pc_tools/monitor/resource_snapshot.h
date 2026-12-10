@@ -70,6 +70,8 @@ enum class Counter : uint8_t
     GeometryCalls,                       // meshes sent from where they are, of DL_GEOMETRY_CALLS
     MeshesCulled3D,                      // meshes left out by the box test (outside the view)
     OutlinesLeftOut3D,                   // outline colours drawn in another's colour (Frame3D::outlinesLeftOut)
+    ParticleRoom,                        // particles' room taken by Particles3D layers, of DL_PARTICLES
+    ParticlesDrawn,                      // particles drawn as quads this frame (Frame3D::particles)
     QuadSprites,                         // sprites drawn as quads (2D through 3D)
     QuadsOutOfOrder,                     // drawn in the wrong order around quads
     QuadsOverBudget,                     // wanted as quads, drawn as hardware sprites: the 3D list was full

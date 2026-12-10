@@ -45,6 +45,7 @@
 #include "duality/core/math/linalg/vector2.h"
 #include "duality/platform/gx_command.h"
 #include "duality/platform/vram_recipe.h"
+#include "duality/render/3d/particle_quads.h"
 
 #include <cstdint>
 
@@ -165,6 +166,7 @@ struct Frame3D
     bool wBuffer = false; // SWAP_BUFFERS' depth mode
     bool translucent = false; // translucent meshes were added: swap with manual sorting
     int culled = 0;           // meshes left out by the box test
+    ParticleQuadCounts particles; // Particles3D's quads drawn (and left out) this frame
     // Outline colours drawn wrong: past the 8 groups, or in a group a plain polygonId also uses.
     int outlinesLeftOut = 0;
 };

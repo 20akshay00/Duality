@@ -76,6 +76,7 @@
 
 class Camera2D;
 class SceneStage;
+class ParticlePool;
 class ScenePoolBase;
 class Tween;
 
@@ -237,6 +238,10 @@ public:
     ///
     ///     if (RawThreeDRegisters *raw = tree()->rawThreeD()) raw->swap.manualSort = true;
     RawThreeDRegisters *rawThreeD();
+    // The particles this tree's Particles3D nodes draw from: the stage's, or one set here (a tree with no
+    // stage: tests, the editor's preview). nullptr: none, and particles stay empty.
+    ParticlePool *particlePool();
+    void setParticlePool(ParticlePool *pool) { particlePool_ = pool; }
 
 private:
     friend class Node;          // queueFree
@@ -268,6 +273,7 @@ private:
     bool editorMode_ = false;
     bool single_ = false;           // the loaded scene is a Single one
     Engine engine_ = Engine::Main;
+    ParticlePool *particlePool_ = nullptr;
     SceneStage *stage_ = nullptr;   // where changeScene goes, if anywhere
 
     LoadedScene loaded_;                    // the current scene, if loaded from data

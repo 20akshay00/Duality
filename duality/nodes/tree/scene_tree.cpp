@@ -34,6 +34,11 @@ GeometryList *SceneTree::geometry()
     return stage_ && engine_ == stage_->threeDEngine() && !stage_->drawsSecondHalf() ? &stage_->geometry() : nullptr;
 }
 
+ParticlePool *SceneTree::particlePool()
+{
+    return particlePool_ ? particlePool_ : stage_ ? &stage_->particlePool() : nullptr;
+}
+
 RawThreeDRegisters *SceneTree::rawThreeD()
 {
     return stage_ && engine_ == stage_->threeDEngine() && !stage_->drawsSecondHalf() ? &stage_->rawThreeD() : nullptr;

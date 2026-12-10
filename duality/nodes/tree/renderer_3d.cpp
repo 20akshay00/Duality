@@ -5,6 +5,7 @@
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/directional_light3d.h"
 #include "duality/nodes/3d/mesh_instance3d.h"
+#include "duality/nodes/3d/particles3d.h"
 #include "duality/nodes/3d/rear_plane3d.h"
 #include "duality/nodes/3d/shadow_volume3d.h"
 #include "duality/nodes/3d/skeleton3d.h"
@@ -14,6 +15,7 @@
 #include "duality/platform/platform.h"
 #include "duality/platform/texel_format.h"
 #include "duality/render/3d/fog_table.h"
+#include "duality/render/3d/particle_quads.h"
 #include "duality/render/textures/texture.h"
 #include "duality/render/textures/textures_3d.h"
 
@@ -161,6 +163,7 @@ struct DeferredMesh
     const MeshInstance3D *instance; // or:
     const ShadowVolume3D *volume;
     const Skeleton3D *skeleton;
+    const Particles3D *particles; // or a Particles3D's layers
     fx12 depth;  // its origin's z in the camera's view (more negative: farther)
     bool shadow; // a shadow volume (or a mesh with a shadowVolume material): drawn before the see-through meshes
 };
@@ -169,6 +172,7 @@ struct Later
     DeferredMesh meshes[MAX_SORTED_TRANSLUCENT];
     int count = 0;
     int culled = 0;
+    ParticleQuadCounts particles; // all Particles3D's drawn this frame
 };
 
 // The picture of the SubViewport a material names; not ready without one of that name.
@@ -313,6 +317,31 @@ void drawVolume(const ShadowVolume3D &volume, const MeshMatrix &matrix, const Wa
         addSurface(volume, mesh.surfaces[s], volume.material(), 0, matrix, matrixSent, walk);
 }
 
+// A Particles3D's layers (render/3d/particle_quads.h). The particles' space into the camera's view, camera-
+// relative: the world's (R^-1, -R^-1 c), or the node's (R^-1 B, R^-1 (o - c)) for local particles.
+void drawParticles(const Particles3D &particles, const Walk &walk)
+{
+    Transform3D toView{walk.view.inverseRotation, walk.view.inverseRotation * -walk.view.origin};
+    if (particles.localCoords)
+    {
+        const Transform3D &g = particles.globalTransform();
+        toView = {walk.view.inverseRotation * g.basis, walk.view.inverseRotation * (g.origin - walk.view.origin)};
+    }
+    ParticleQuadCounts &total = walk.later->particles;
+    for (int i = 0; i < Particles3D::MAX_LAYERS; i++)
+    {
+        ParticleEmitter &layer = particles.layer(i);
+        if (!layer.data() || layer.alive() == 0)
+            continue;
+        const ParticleQuadCounts c =
+            particle_quads::write(layer, toView, ParticleTexture{particles.layerTexture(i)}, true, walk.list);
+        total.quads += c.quads;
+        total.begins += c.begins;
+        total.words += c.words;
+        total.leftOut += c.leftOut;
+    }
+}
+
 void addMeshes(const Node &node, const Walk &walk)
 {
     if (const Node3D *n3 = node.as<Node3D>(); n3 && !n3->isVisibleInTree())
@@ -336,10 +365,20 @@ void addMeshes(const Node &node, const Walk &walk)
                 later.culled++;
             else if ((translucent || shadow) && later.count < MAX_SORTED_TRANSLUCENT)
                 later.meshes[later.count++] =
-                    DeferredMesh{instance, nullptr, skeleton, matrix.loaded.origin.z, shadow};
+                    DeferredMesh{instance, nullptr, skeleton, nullptr, matrix.loaded.origin.z, shadow};
             else
                 drawInstance(*instance, skeleton, matrix, walk);
         }
+    }
+    else if (const Particles3D *particles = node.as<Particles3D>(); particles && particles->aliveCount() > 0)
+    {
+        // Ordered by its origin; translucent layers among the translucent meshes, opaque (Cutout) ones now.
+        const fx12 depth = (walk.view.inverseRotation * (particles->globalPosition() - walk.view.origin)).z;
+        Later &later = *walk.later;
+        if (!particles->translucent())
+            drawParticles(*particles, walk);
+        else if (later.count < MAX_SORTED_TRANSLUCENT)
+            later.meshes[later.count++] = DeferredMesh{nullptr, nullptr, nullptr, particles, depth, false};
     }
     else if (const ShadowVolume3D *volume = node.as<ShadowVolume3D>())
     {
@@ -351,7 +390,7 @@ void addMeshes(const Node &node, const Walk &walk)
             if (walk.culling && !meshInView(mesh->bounds, mesh->scaleShift, matrix, walk.viewPoint))
                 later.culled++;
             else if (later.count < MAX_SORTED_TRANSLUCENT)
-                later.meshes[later.count++] = DeferredMesh{nullptr, volume, nullptr, matrix.loaded.origin.z, true};
+                later.meshes[later.count++] = DeferredMesh{nullptr, volume, nullptr, nullptr, matrix.loaded.origin.z, true};
             // (past the limit it's left out: drawn among the solid meshes it would darken the wrong ones)
         }
     }
@@ -385,7 +424,9 @@ void addTranslucent(const Walk &walk)
     {
         const DeferredMesh &m = later.meshes[i];
         MeshMatrix matrix;
-        if (m.volume)
+        if (m.particles)
+            drawParticles(*m.particles, walk);
+        else if (m.volume)
         {
             if (meshMatrix(walk.view, m.volume->globalTransform(), m.volume->volumeMesh()->scaleShift, matrix))
                 drawVolume(*m.volume, matrix, walk);
@@ -815,6 +856,7 @@ Frame3D build(const Node &root, GeometryList &list, ThreeDState &out, const View
             out.edgeColors[g] = outlines.colours[g];
     frame.translucent = later.count > 0;
     frame.culled = later.culled;
+    frame.particles = later.particles;
     // A group both an outline colour and a plain polygonId use shows the outline colour on both.
     frame.outlinesLeftOut = outlines.leftOut;
     for (int g = 0; g < 8; g++)

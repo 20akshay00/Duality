@@ -10,6 +10,7 @@
 //   dlscene --maps-out build/maps.cpp --map-root maps
 //   dlscene --materials-out build/materials.cpp --material-root materials [--art-root art]
 //   dlscene --models-out build/models.cpp --model-root models [--art-root art]
+//   dlscene --effects-out build/effects.cpp --effect-root effects [--art-root art]
 //   (scene runs take --material-root and --model-root too: scenes name materials, meshes and
 //   models' scenes; material runs take --model-root: models bring materials)
 //   dlscene --format scenes/*.scene.json      (rewrites them in the canonical layout)
@@ -68,6 +69,7 @@
 #include "duality/asset_pipeline/art/art_converter.h"
 #include "duality/asset_pipeline/fonts/font_converter.h"
 #include "duality/asset_pipeline/maps/map_converter.h"
+#include "duality/asset_pipeline/models/effect_converter.h"
 #include "duality/asset_pipeline/models/model_converter.h"
 #include "duality/asset_pipeline/project/input_converter.h"
 #include "duality/asset_pipeline/project/text_file.h"
@@ -161,7 +163,7 @@ int main(int argc, char **argv)
     SceneRunInputs scenes;
     std::string out, registryOut, fontsOut, artOut;
     std::string soundOut, soundWork, mmutil, soundTarget, streamOut;
-    std::string inputOut, inputFile, mapsOut, materialsOut, modelsOut;
+    std::string inputOut, inputFile, mapsOut, materialsOut, modelsOut, effectsOut, effectRoot;
     bool format = false;
     // The scenes' default screen plan: project.json's, in the game folder (the current one).
     {
@@ -197,6 +199,8 @@ int main(int argc, char **argv)
                              : arg == "--material-root" ? &scenes.materialRoot
                              : arg == "--models-out"    ? &modelsOut
                              : arg == "--model-root"    ? &scenes.modelRoot
+                             : arg == "--effects-out"   ? &effectsOut
+                             : arg == "--effect-root"   ? &effectRoot
                                                         : nullptr;
         if (arg == "--format")
             format = true;
@@ -220,7 +224,7 @@ int main(int argc, char **argv)
         return finish(makeSoundCpp(scenes.soundRoot, soundWork, mmutil, soundTarget, streamOut), soundOut, "sounds");
     }
     if (out.empty() && fontsOut.empty() && artOut.empty() && mapsOut.empty() && materialsOut.empty() &&
-        modelsOut.empty() && registryOut.empty())
+        modelsOut.empty() && effectsOut.empty() && registryOut.empty())
         return usage();
 
     registry::verify(); // the same check the game runs at start-up
@@ -229,7 +233,7 @@ int main(int argc, char **argv)
     // (docs/editor-plan.md, section 5.11; dldoc writes the docs beside it). Scenes aren't
     // read, so one that already uses a property being added doesn't stop it.
     if (out.empty() && fontsOut.empty() && artOut.empty() && mapsOut.empty() && materialsOut.empty() &&
-        modelsOut.empty())
+        modelsOut.empty() && effectsOut.empty())
     {
         writeTextIfChanged(registryOut, registryJson());
         return 0;
@@ -241,6 +245,8 @@ int main(int argc, char **argv)
         return finish(makeMapsCpp(scenes.mapRoot), mapsOut, "maps");
     if (!modelsOut.empty())
         return finish(makeModelsCpp(scenes.modelRoot, scenes.artRoot), modelsOut, "models");
+    if (!effectsOut.empty())
+        return finish(makeEffectsCpp(effectRoot, scenes.artRoot), effectsOut, "effects");
     if (!materialsOut.empty())
         return finish(makeMaterialsCpp(scenes.materialRoot, scenes.artRoot, scenes.modelRoot), materialsOut,
                       "materials");

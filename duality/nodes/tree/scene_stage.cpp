@@ -21,6 +21,7 @@ bool isDual(const SceneData &scene) { return sceneSettings(scene).layout == Scen
 SceneStage::SceneStage()
 {
     BumpAllocator::shareBlock(sceneMain_, sceneSub_);
+    particlePool_.init(particleStore_, DL_PARTICLES);
     trees_[0].gui().pairWith(trees_[1].gui()); // one focused control across both
 }
 

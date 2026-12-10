@@ -137,6 +137,13 @@ CounterInfo COUNTER_INFO[COUNTER_COUNT] = {
      "group of 8 polygon IDs: outline colours take groups from the last down, and a material without one "
      "uses its polygonId's group. Past 8 colours, or when a plain polygonId falls in a group an outline "
      "colour took (give those materials small polygonIds), the outlines share a colour."},
+    {"Particle room", DL_PARTICLES, "", false,
+     "Particles that Particles3D layers have taken room for, of DL_PARTICLES (shared by the whole stage, in "
+     "blocks of 32). A layer that finds too little room gets less and looks thinner: raise DL_PARTICLES in the "
+     "Makefile, or lower layers' rates or lifetimes."},
+    {"Particles drawn", 0, "", false,
+     "Particles drawn this frame, each a square: one polygon and about 16 words of the 3D command list. Those "
+     "behind the camera or fully faded aren't drawn."},
     {"Sprites as quads", 0, "", false,
      "Sprites the 3D engine draws as textured squares on the screen showing 3D, instead of hardware sprites: "
      "tinted, see-through, larger than 64 pixels, past 128 or past 32 rotations (drawAs: Auto), or asked to "
@@ -302,6 +309,8 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
     set(out, Counter::GeometryCalls, size_t(geometry.callCount()));
     set(out, Counter::MeshesCulled3D, size_t(stage.frame3D().culled));
     set(out, Counter::OutlinesLeftOut3D, size_t(stage.frame3D().outlinesLeftOut));
+    set(out, Counter::ParticleRoom, size_t(stage.particlePool().blocksInUse() * ParticlePool::BLOCK));
+    set(out, Counter::ParticlesDrawn, size_t(stage.frame3D().particles.quads));
     const RenderStats &quads = app::renderer().stats();
     set(out, Counter::QuadSprites, size_t(quads.quads));
     set(out, Counter::QuadsOutOfOrder, size_t(quads.quadsOutOfOrder));
