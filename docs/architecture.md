@@ -2720,7 +2720,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   into quad strips (`makeQuadStrips`: 2n + 2 vertices for n quads, the same vertex RAM as a triangle strip and half
   the polygons). A surface is sent as quad strips, a quad list, triangle strips and a triangle list, in that order.
   The owner chose: a pair joins when the triangles share an edge (the same packed vertices, so a texture seam
-  never joins), bend by at most 1 degree (`MAX_QUAD_BEND_DEGREES`; a bent quad is drawn flat and can turn concave on
+  never joins), bend by at most 2 degrees (`MAX_QUAD_BEND_DEGREES`; 1 at first, raised for the look test's noisy ruin; a bent quad is drawn flat and can turn concave on
   screen), make a strictly convex quadrilateral, have one texture mapping across both (within half a texel of a
   1024 texture; normals and vertex colours may differ, which only changes how shading blends across the face) and
   follow one bone. Pairing is greedy: triangles that come one after the other in the file first (an exporter writes a

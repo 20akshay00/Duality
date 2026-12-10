@@ -234,7 +234,7 @@ struct QuadCornerInfo
 // texture bends along the diagonal) and follow one bone (else animation bends the quad).
 // Greedy: the triangles that come one after the other in the file first (an exporter writes a quad
 // as two such), then the flattest.
-constexpr double MAX_QUAD_BEND_DEGREES = 1.0;
+constexpr double MAX_QUAD_BEND_DEGREES = 2.0;
 struct QuadPairing
 {
     std::vector<uint32_t> quads;
