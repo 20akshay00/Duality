@@ -181,8 +181,8 @@ one 128 x 128 texture.
 - Use a dome around the camera, not a 2D background layer. A full turn of a 50-degree camera spans about
   1440 pixels of sky; an image layer holds 1023 distinct 8 x 8 tiles and a bitmap layer 256 x 256
   pixels, and clouds and hills have no repeats to share tiles. The dome is 128 polygons.
-- The dome follows the camera's position but never its turn (`source/sky_follow.h`), 20 m from its
-  middle, inside the camera's far plane (24 m).
+- Put the dome under a `Sky3D` node: it follows the camera's position but never its turn, and it is drawn
+  behind everything else whatever its size, so it needn't fit inside the camera's far plane.
 - Render the panorama with an equirectangular camera from where the player stands, over elevations
   -40 to +90 degrees. Looking along +y with the horizon level (camera rotation 90, 0, 0), the image's
   middle column is +y and x grows towards +x.

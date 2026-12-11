@@ -157,6 +157,8 @@ Conventions later pieces rely on (each piece's full decisions, with their reason
   reach 120 m; precision 4 mm.
 - **A follow camera's spring arm is one ray and a margin** (G6, 2026-12-11): a swept sphere cost 1.1 ms a
   frame in the look test, the ray 0.23 ms; architecture.md, "SpringArm3D".
+- **A sky is pushed to the back of the depth range** (G7, 2026-12-11): the DS can't draw opaque polygons
+  without writing depth, so a `Sky3D`'s meshes get a projection with z = w x 4095/4096; architecture.md, "Sky3D".
 
 ## Research (2026-11-29)
 
@@ -464,7 +466,7 @@ Changed 2026-12-10 (owner), replacing the film below: **a small 3D exploration p
   meets grass, sharper fine detail; its own 512 x 512 texture only if close views stay coarse.
 - **Look test, second round (2026-12-10).** Sky: a dome of 128 polygons following the camera's position,
   showing a Cycles panorama (1024 x 256, Compressed4x4, 96 KB) of the hilltop's valley, hills, far towers
-  and clouds (`models/sky_blender.py`, `source/sky_follow.h`). The 2D layer route didn't fit (1440 pixels a
+  and clouds (`models/sky_blender.py`; then `source/sky_follow.h`, now a `Sky3D`). The 2D layer route didn't fit (1440 pixels a
   turn against 1023 tiles or 256 x 256). Ground: a dirt path with pebbles, moss, finer grass in the bake;
   36 grass tufts as cut-out cards with baked vertex light, a model of their own (`tufts.glb`, Palette16).
   Bevels cut to one segment to pay for them. Frame: 1598 polygons, 3428 vertices, 196 KB of texture.

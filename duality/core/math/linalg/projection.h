@@ -71,6 +71,18 @@ struct Projection
                 {t.origin.x, t.origin.y, t.origin.z, 1}};
     }
 
+    // The same view with every point pushed to the back of the depth range (a sky's projection, Sky3D):
+    // clip z becomes w x 4095/4096, so z/w is just in front of the far plane however far the point is,
+    // and the near plane moves to the camera itself. x, y and w are kept, so the picture is the same.
+    // `wScale` multiplies all four (the picture still unchanged): with a w-buffer the depth is w itself,
+    // and w x zFar puts a point 1 metre or more away behind everything else.
+    constexpr Projection atTheBack(fx12 wScale = 1) const
+    {
+        constexpr fx12 back = fx12::fromRaw(4095);
+        auto pushed = [&](Vector4 c) { return Vector4{c.x * wScale, c.y * wScale, c.w * back * wScale, c.w * wScale}; };
+        return {pushed(x), pushed(y), pushed(z), pushed(w)};
+    }
+
     constexpr bool operator==(const Projection &) const = default;
 
     // --- Products ---------------------------------------------------------------

@@ -24,7 +24,7 @@ later step cheaper and safer), then the rest as the game needs them.
 | G4 animation layers, queue and events | done 2026-12-11, commit "G4: animation layers, a queue and markers"; open: an intermittent DS freeze (melonDS) while casting into the thicket, cause not found; render 9 ms a frame while the fire burns |
 | G5 groups | done 2026-12-11, commit "G5: groups" |
 | G6 follow camera that stays out of walls | done 2026-12-11, commit "G6: SpringArm3D, a follow camera that stays out of walls" |
-| G7 sky node | not started |
+| G7 sky node | done 2026-12-12, commit "G7: Sky3D, a sky drawn behind everything" |
 | G8 per-texture formats in model import settings | not started |
 | G9 tidy the look test's workarounds | not started; after G4-G8 |
 | G10 sprites in the 3D world (Sprite3D) | not started |

@@ -15,7 +15,7 @@ The families (docs/editor-identity.html, section 3), dark theme:
 | Family | Colour | Types |
 |---|---|---|
 | 2D | `#57d4e5` | Node2D, Sprite2D, Camera2D, TileMapLayer ... |
-| 3D | `#ff8f5c` | Node3D, Camera3D, MeshInstance3D, DirectionalLight3D, Skeleton3D, BoneAttachment3D, AnimationPlayer (it poses 3D skeletons) |
+| 3D | `#ff8f5c` | Node3D, Camera3D, MeshInstance3D, DirectionalLight3D, Skeleton3D, BoneAttachment3D, Sky3D, AnimationPlayer (it poses 3D skeletons) |
 | Physics | `#a7e06a` | bodies, areas, raycasts |
 | GUI | `#f2c55c` | Control, Button, Label, CanvasLayer |
 | Audio | `#b99cff` | AudioStreamPlayer |
