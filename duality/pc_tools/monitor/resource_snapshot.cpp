@@ -6,6 +6,7 @@
 #include "duality/nodes/2d/canvas/label.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/gui/keyboard.h"
+#include "duality/nodes/object/group_memberships.h"
 #include "duality/nodes/object/registry.h"
 #include "duality/nodes/object/signal.h"
 #include "duality/nodes/tree/scene_pool.h"
@@ -104,6 +105,8 @@ CounterInfo COUNTER_INFO[COUNTER_COUNT] = {
     {"Tweens running", DL_TWEENS, "", false, "Animations made with createTween(). A fixed pool (DL_TWEENS)."},
     {"Tween steps", DL_TWEEN_STEPS, "", false,
      "The steps of the running tweens (each tweenProperty is one). A fixed pool (DL_TWEEN_STEPS)."},
+    {"Group memberships", GroupMemberships::CAPACITY, "", false,
+     "Each node in each of its groups counts one, in the tree or not. A fixed pool (DL_GROUP_MEMBERSHIPS)."},
     {"Sound effects playing", EFFECT_CHANNELS, "", false,
      "Effects playing at once. The DS has 16 sound channels, shared with the music."},
     {"Music stream gaps", 0, "", true,
@@ -296,6 +299,7 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
     set(out, Counter::Connections, size_t(signals::connectionsUsed()));
     set(out, Counter::Tweens, size_t(tweens::running()));
     set(out, Counter::TweenSteps, size_t(tweens::stepsUsed()));
+    set(out, Counter::GroupMemberships, size_t(GroupMemberships::count()));
     PlayingEffect playing[EFFECT_CHANNELS];
     set(out, Counter::Effects, size_t(pc_tools::effectLog().playing(audio::frame(), playing, EFFECT_CHANNELS)));
     set(out, Counter::StreamGaps, music_stream::gaps());

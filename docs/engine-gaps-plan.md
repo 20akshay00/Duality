@@ -80,6 +80,9 @@ Three limits are found only when the game runs, as a panic. Each was met in the 
   bound; say so in the message.
 - **Decisions to confirm:** errors or warnings for each; where the totals are printed; whether the
   editor's asset report shows them.
+- **Also:** count each scene's group memberships (its nodes' `"groups"`, instances included) and warn
+  as a scene nears `GroupMemberships::CAPACITY` (128 by default; nodes spawned from pools add theirs at
+  run time). Added by G5.
 - **Done when:** each budget has a test that fails a scene over it at build time, and the look test's
   scenes print their totals.
 
