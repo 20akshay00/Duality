@@ -1068,6 +1068,7 @@ void Converter::sampleAnimations(std::vector<std::vector<std::vector<BonePlace>>
     };
 
     std::set<std::string> taken;
+    std::set<std::string> markersUsed; // the "markers" keys that named an animation
     const int fps = settings_.animationFps;
     for (size_t ai = 0; ai < sampled_->animations_count; ai++)
     {
@@ -1109,6 +1110,25 @@ void Converter::sampleAnimations(std::vector<std::vector<std::vector<BonePlace>>
                          !(animation.name && std::find(once.begin(), once.end(), animation.name) != once.end());
         const long samples = std::lround(duration * fps);
         converted.frameCount = int(converted.loop ? std::max(1L, samples) : samples + 1);
+        for (const std::string &key : {base, std::string(animation.name ? animation.name : "")})
+            if (auto found = settings_.markers.find(key); found != settings_.markers.end() && !markersUsed.count(key))
+            {
+                markersUsed.insert(key);
+                for (const ModelImportSettings::MarkerSetting &m : found->second)
+                {
+                    if (m.seconds > duration + 1e-4)
+                    {
+                        error("marker '" + m.name + "' of '" + base + "' at " + std::to_string(m.seconds) +
+                              " s is past its end (" + std::to_string(duration) + " s)");
+                        continue;
+                    }
+                    // A looping animation's end is its start again.
+                    const double frame = m.seconds >= duration && converted.loop ? 0.0 : m.seconds * fps;
+                    converted.markers.push_back({m.name, int32_t(std::lround(frame * 4096))});
+                }
+                std::stable_sort(converted.markers.begin(), converted.markers.end(),
+                                 [](const auto &a, const auto &b) { return a.frameRaw < b.frameRaw; });
+            }
 
         std::vector<std::vector<BonePlace>> &sampled = frames.emplace_back();
         for (int f = 0; f < converted.frameCount; f++)
@@ -1145,6 +1165,9 @@ void Converter::sampleAnimations(std::vector<std::vector<std::vector<BonePlace>>
         out.animations.push_back(std::move(converted));
     }
     restore();
+    for (const auto &[animationName, markers] : settings_.markers)
+        if (!markersUsed.count(animationName))
+            error("'markers': no animation '" + animationName + "'");
 }
 
 void Converter::addSkeletonNodes(json &nodes, std::set<std::string> &siblings, bool animated)
@@ -2101,9 +2124,31 @@ bool parseModelImportSettings(const std::string &text, const std::string &path, 
                     else
                         error("'playOnce': a list of animation names");
         }
+        else if (key == "markers")
+        {
+            out.markers.clear();
+            const char *shape = "'markers': { \"ANIMATION\": { \"MARKER\": SECONDS, ... }, ... }";
+            if (!v.is_object())
+                error(shape);
+            else
+                for (const auto &[animationName, list] : v.items())
+                {
+                    if (!list.is_object())
+                    {
+                        error(shape);
+                        continue;
+                    }
+                    for (const auto &[markerName, seconds] : list.items())
+                        if (!seconds.is_number() || seconds.get<double>() < 0)
+                            error("'markers': '" + animationName + "' marker '" + markerName +
+                                  "': seconds from the animation's start, 0 or more");
+                        else
+                            out.markers[animationName].push_back({markerName, seconds.get<double>()});
+                }
+        }
         else
             error("unknown key '" + key + "' (scale, upAxis, normals, exclude, maxTextureSize, format3d, vertexColors, "
-                  "quads, animationFps, playOnce)");
+                  "quads, animationFps, playOnce, markers)");
     }
     return errors.size() == before;
 }
@@ -2273,10 +2318,20 @@ std::string modelsToCpp(const std::vector<ConvertedModel> &models)
             o << "\n// animation \"" << a.name << "\": " << a.frameCount << " samples at " << a.fps << " a second, "
               << (a.loop ? "looping" : "played once") << ", " << a.poses.size() * sizeof(BonePose) << " bytes\n";
             o << "const BonePose dlAnimationPoses" << id << "[] = {" << poses(a.poses) << "\n};\n";
+            if (!a.markers.empty())
+            {
+                o << "const AnimationMarker dlAnimationMarkers" << id << "[] = {";
+                for (const ConvertedAnimation::Marker &m : a.markers)
+                    o << "\n    {" << quoted(m.name) << ", fx12::fromRaw(" << m.frameRaw << ")},";
+                o << "\n};\n";
+            }
             o << "const AnimationData dlAnimation" << id << "{" << quoted(a.name) << ", "
               << hex32(core::hashName(a.name.c_str())) << ", " << hex32(core::hashName(a.skeleton.c_str())) << ", "
               << a.boneCount << ", " << a.frameCount << ", " << a.fps << ", " << (a.loop ? "true" : "false")
-              << ", dlAnimationPoses" << id << "};\n";
+              << ", dlAnimationPoses" << id;
+            if (!a.markers.empty())
+                o << ", dlAnimationMarkers" << id << ", " << a.markers.size();
+            o << "};\n";
             o << "AnimationEntry dlAnimationEntry" << id << "(dlAnimation" << id << ");\n";
         }
     index = 0;

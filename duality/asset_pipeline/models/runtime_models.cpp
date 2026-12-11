@@ -86,6 +86,10 @@ void RuntimeModels::load(const std::string &root, ModelParts parts, std::vector<
             const ConvertedAnimation &c = h.converted;
             h.animation = AnimationData{c.name.c_str(), core::hashName(c.name.c_str()), core::hashName(c.skeleton.c_str()),
                                         c.boneCount, c.frameCount, c.fps, c.loop, c.poses.data()};
+            for (const ConvertedAnimation::Marker &m : c.markers)
+                h.markers.push_back({m.name.c_str(), fx12::fromRaw(m.frameRaw)});
+            h.animation.markers = h.markers.data();
+            h.animation.markerCount = int(h.markers.size());
             h.entry = std::make_unique<AnimationEntry>(h.animation);
         }
         if (parts == ModelParts::Names)
