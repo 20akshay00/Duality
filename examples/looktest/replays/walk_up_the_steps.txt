@@ -5,7 +5,7 @@
 60-100   Left    # in front of the thicket
 101-112  Up      # face it
 120-200  A       # burn it (45 frames of fire)
-210-228  Right   # line up with the steps
+210-214  Right   # line up with the steps
 233-419  Up      # up the steps and onto the ledge
 260-275  Right   # steer: the camera swings as the wizard walks
 300-315  Right

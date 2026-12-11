@@ -130,6 +130,13 @@ private:
         const fx12 g = isOnFloor() ? grip : grip / 2;
         velocity.x += (dx - velocity.x) * g;
         velocity.z += (dz - velocity.z) * g;
+        // Fixed point can leave the easing a raw unit short of zero, which the slope would keep moving: below
+        // 1 mm a frame with nothing held, stopped.
+        const fx12 still = fx12::fromRaw(4);
+        if (dx == 0 && abs(velocity.x) <= still)
+            velocity.x = 0;
+        if (dz == 0 && abs(velocity.z) <= still)
+            velocity.z = 0;
         moving = dx != 0 || dz != 0;
         const bool aiming = casting && (right != 0 || back != 0);
         if (moving || aiming) // turn towards the D-pad's way (forwards is (-sin, -cos) of the yaw), the short way

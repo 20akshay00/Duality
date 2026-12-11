@@ -54,7 +54,9 @@ public:
     /// @range 0 90 1
     /// @group Floor
     int floorMaxAngle = 4096; // binary radians (32768 = full turn): 45 degrees
-    /// Standing on a slope with only gravity pulling, stay put instead of sliding down it.
+    /// Standing on a slope with only gravity pulling, stay put instead of sliding down it; and on any
+    /// floor, the part of `velocity` pressing down into it ends there instead of turning into speed down
+    /// the slope (only the sideways part follows the floor).
     /// @group Floor
     bool floorStopOnSlope = true;
     /// Keep to the floor: on it last frame and not moving up, look this many metres down for floor and

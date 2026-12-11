@@ -201,6 +201,63 @@ TEST(character_3d_stands_on_a_slope_and_snaps_down_a_step)
     CHECK(walker.isOnFloor() && near(walker.position, {1, 0.45, 0}, MM));
 }
 
+// A game that eases its velocity (as the look test's wizard does) keeps what moveAndSlide leaves in it from
+// frame to frame, and fixed point leaves a remainder of a raw unit. Gravity pushing into the slope must not
+// become speed down it: that came back the next frame and the character crept downhill standing still.
+TEST(character_3d_standing_on_a_slope_with_a_remainder_doesnt_slide)
+{
+    Node3D root;
+    CharacterBody3D player;
+    StaticBody3D ramp;
+    ball(player, {0, 2, 0}, 0.5);
+    box(ramp, {0, -1, 0}, {4, 1, 4});
+    ramp.rotation = EulerAngles{0, 0, 2731}; // 30 degrees
+    root.addChild(player);
+    root.addChild(ramp);
+    SceneTree tree;
+    tree.setRoot(root);
+    player.velocity = {0, -3, 0};
+    player.moveAndSlide();
+    const Vector3 resting = player.position;
+
+    player.velocity = {fx12::fromRaw(1), 0, 0}; // the remainder
+    for (int frame = 0; frame < 60; frame++)
+    {
+        player.velocity.y = -fx12(0.006); // gravity; x and z kept, as an easing game keeps them
+        player.moveAndSlide();
+    }
+    CHECK(player.isOnFloor());
+    CHECK(abs(player.velocity.x).raw() <= 2 && abs(player.velocity.z).raw() <= 2);
+    // The remainder itself carries it 60 raw units (1.5 cm) in a second; before, it slid off the slope.
+    CHECK(near(player.position, resting, 4096 / 40)); // within 2.5 cm
+}
+
+// With the down part of the velocity ending at the floor, walking up a slope still climbs it.
+TEST(character_3d_walks_up_a_slope)
+{
+    Node3D root;
+    CharacterBody3D player;
+    StaticBody3D ramp;
+    ball(player, {-2, 1, 0}, 0.5); // lands on the slope with the first move
+    box(ramp, {0, -1, 0}, {4, 1, 4});
+    ramp.rotation = EulerAngles{0, 0, 2731}; // 30 degrees: rising towards +x
+    root.addChild(player);
+    root.addChild(ramp);
+    SceneTree tree;
+    tree.setRoot(root);
+    player.velocity = {0, -3, 0};
+    player.moveAndSlide();
+    const Vector3 start = player.position;
+    for (int frame = 0; frame < 30; frame++)
+    {
+        player.velocity.x = fx12(0.03); // uphill, 1.8 m/s
+        player.velocity.y = player.isOnFloor() ? -fx12(0.006) : player.velocity.y - fx12(0.006);
+        player.moveAndSlide();
+    }
+    CHECK(player.isOnFloor());
+    CHECK(player.position.x > start.x + fx12(0.5) && player.position.y > start.y + fx12(0.3));
+}
+
 TEST(character_3d_falls_fast_onto_a_thin_floor)
 {
     // A ball of 0.5 falling 3 m a frame onto a slab 0.1 thick: moved in steps of at most 0.25, it lands

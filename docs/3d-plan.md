@@ -38,7 +38,7 @@ docs/learning/3d.html.
 | 3D-19 3D collision and bodies | part 1 (casts, shapes, Area3D, StaticBody3D, RayCast3D, PhysicsServer3D) 2026-12-06, 8a212b9, PC tests only; part 2: CharacterBody3D and mesh shapes (converter, grid) done (PC tests, DS builds); editor drawing of shapes and the walking demo (examples/cube "walk") done 2026-12-06, owner checked; decisions in 3d-decisions-done.md |
 | 3D-17 tests, culling, picking | part 1 (box-test culling, translucent order) 2026-12-06, 392a21e, PC tests; part 2 (rays, pickMesh, monitor culled row, DS overflow log, examples/cube "pick") 2026-12-06, c085d3e, pick demo checked by the owner; part 1 looked right on the DSi (owner); the walk scene's freeze found then is 3D-19's (known issues) |
 | 3D-18 shadow volumes, effects nodes | done 2026-12-10; part 1 (ShadowVolume3D, material flag) 2026-12-06, b077fbd, examples/cube `walk` looked right on the DSi (owner); part 2: outline colours 368f7c3 (not seen yet), RearPlane3D 68a96cf, demo examples/cube `backdrop` be3f425, looked right (owner, 2026-12-10); 3d.html 5i |
-| 3D-20 showcase | outline agreed 2026-12-09 (piece below); prerequisites 1 (fixed) and 3 (built) 2026-12-10; examples/recipe_tour works in melonDS (owner, 2026-12-10), DSi not yet; act 1 of the film built 2026-12-10 (examples/observatory); film dropped 2026-12-10 for a 3D platformer with baked-texture 3D (piece below); look test built 2026-12-10 (examples/looktest, da6f75a), sky dome, path, moss and grass tufts added 2026-12-10 (PC seen); findings for future games in docs/baked-3d-art.md; first playable slice 2026-12-10 (scene `play`: walk, jump, fire burns brambles; the wizard model; the collision panic the owner hit fixed with a separate collision mesh); polish pass 2026-12-10 (owner: "looks good"); next: the steps under "Next steps for the game" in the piece below |
+| 3D-20 showcase | outline agreed 2026-12-09 (piece below); prerequisites 1 (fixed) and 3 (built) 2026-12-10; examples/recipe_tour works in melonDS (owner, 2026-12-10), DSi not yet; act 1 of the film built 2026-12-10 (examples/observatory); film dropped 2026-12-10 for a 3D platformer with baked-texture 3D (piece below); look test built 2026-12-10 (examples/looktest, da6f75a), sky dome, path, moss and grass tufts added 2026-12-10 (PC seen); findings for future games in docs/baked-3d-art.md; first playable slice 2026-12-10 (scene `play`: walk, jump, fire burns brambles; the wizard model; the collision panic the owner hit fixed with a separate collision mesh); polish pass 2026-12-10 (owner: "looks good"); frame rate measured in melonDS 2026-12-11 (holds 60, step 1 below); next: step 2 under "Next steps for the game" in the piece below |
 | 3D-21 particles | decisions confirmed 2026-12-10 ("Made in 3D-21"); part 1 3143b06 (simulation, drawing); part 2 (Particles3D, the stage's pool, the renderer, effect files via dlscene `--effects-out`, monitor rows, examples/cube `sparks`, after `raw` in the Start cycle) works (owner, 2026-12-10); next: frame time and polygon counts on the DS (300 particles over the look test's ruin) |
 | (all others) | not started |
 
@@ -487,6 +487,15 @@ Changed 2026-12-10 (owner), replacing the film below: **a small 3D exploration p
   1. **Measure the frame rate** of `play` in melonDS (Select: frame times) while walking and casting near
      the brambles. If it doesn't hold 60, decide with the owner: a steady 30, or cut the level's polygons
      (engine-gaps-plan.md G1, quads, may already have landed: rebuild the models and record the new counts).
+     **Measured 2026-12-11 in melonDS (G1's quads in: about 1264 polygons before particles):** standing,
+     0 dropped, mean 6.1 ms, slowest 6.5 ms (render 3.2, propagate 1.2, process 1.1), 3D send 1.8 ms. The
+     worst second of `replays/walk_up_the_steps.txt` (walk, burn the brambles, climb; `build REPLAY=`,
+     G3b): 0 dropped, mean 9.8 ms, slowest 10.5 ms (render 6.8: the fire's particles; propagate 1.7,
+     process 1.2), 3D send 1.6 ms. It holds 60 with about 6 ms to spare. The DS replay first ended on the
+     grass: the wizard slid on slopes standing still (owner). Fixed: on a floor, CharacterBody3D's
+     `floorStopOnSlope` ends the down part of the velocity instead of sliding it, and the wizard's easing
+     stops below 1 mm a frame; the script's line-up step was shortened for the new path. Since then the DS
+     replay ends on the ledge, as the PC's does (one capture, 0 dropped).
   2. **The game's design, in words, with the owner (no building).** Agree: the elements (e.g. fire, water,
      wind, earth) and how many a spell combines; how they are chosen (proposed: tap up to two on the bottom
      screen, A casts what is loaded); the forms (spray, bolt, area, shield; chosen or given by the
