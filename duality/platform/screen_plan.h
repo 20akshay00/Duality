@@ -20,7 +20,8 @@
 //   Bitmap   a picture with a colour index per pixel, turning and scaling (BG2 or BG3): a bitmap
 //            Background2D (art with more than 1023 distinct tiles, or a canvas). 256x256, 64 KB.
 //   3D       the 3D picture (BG0; costs no background memory). Only the main engine draws 3D: on
-//            the sub engine (the other screen of a Dual scene) BG0 then stays off. With the
+//            the sub engine (the other screen of a Dual scene) BG0 then shows the debug text,
+//            unless BG1 has it (onSubEngine), so frame times and printAt work in 3D games. With the
 //            dual-screen recipe ("3DDual") the sub engine's 3D goes on its BG2 (512 bytes: one
 //            line of the picture, rewritten before every screen line), and the main engine's
 //            BG2 must be Off (it shows the main engine's picture on the sub engine's frames).
@@ -63,6 +64,9 @@ struct ScreenPlan
     // The BG (2 or 3) of the Image or Bitmap layer named `name` (its hash), or -1.
     int layerNamed(uint32_t name) const;
     int layerWith(LayerRole role) const; // the first BG with that role, or -1
+    // The plan as the sub engine uses it: BG0's 3D, which the sub engine can't draw, becomes the
+    // debug text (block 0 always has room for it), unless BG1 already shows it; then it's Off.
+    ScreenPlan onSubEngine() const;
 };
 
 // Where a plan puts things in the 128 KB, in the hardware's units.
