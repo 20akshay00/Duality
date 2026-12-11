@@ -211,6 +211,12 @@ class Background2D : public Node2D { ImageLayer layer; setTexture(Texture*); set
   under an intermediate `Node2D`.
 - **Rule:** nodes describe *what* to draw. Hardware concepts (OAM slots, priority bits,
   double size, palette slots) never appear on nodes.
+- **Groups** (G5): `addToGroup("burnable")`, `isInGroup`, a scene file's `"groups": ["burnable"]`;
+  `tree()->forEachInGroup("burnable", visit)` or `nodesInGroup(name, out, capacity)` find the
+  members in this tree, in the order they joined. Names are hashed; memberships live in one fixed
+  table (`nodes/object/group_memberships.h`, 128 pairs, `-DDL_GROUP_MEMBERSHIPS`), a full one panics.
+  A node keeps its groups across leaving and re-entering the tree; freeing it drops them. An
+  instance's root is in its scene's groups and the instance entry's own.
 - **Type checks without RTTI** (the DS build disables it): `node.as<Sprite2D>()` returns the node
   if it is a `Sprite2D` (or derived), else `nullptr`, via the type registry (see below).
 - **Destructors and overrides:** a base-class destructor can't call a subclass's override, so a
@@ -3126,3 +3132,4 @@ discussion before it's built.
 | - | Platform-neutral core; DS-shaped platform interface; the platform is chosen at link time | |
 | - | Editor is bespoke (Dear ImGui + SDL3), not Godot | It links the real engine code |
 | - | A scene per screen (2026-11-28): a scene file's `"layout"` is Dual (both screens) or Single (one, its own world); two `SceneTree`s in a `SceneStage`, one per 2D engine, sharing one block of scene memory from its two ends; moving or swapping flips the engines' screens (one register bit). `Engine` and `Screen` are separate types (Option A) | The alternative, one tree with a root per screen, would split physics, cameras, GUI and pools inside. Autoloads stay "later" for state that belongs to no screen |
+| - | Groups (G5, 2026-12-11): a node's groups are `core::hashName` IDs in one fixed table of 128 {group, node} pairs shared by both trees, kept while the node exists (in the tree or not); queries scan the table and skip nodes outside the asking tree | 1 KB of RAM, no bytes on `Node` (the count shares padding with two bit-field flags). A scene file's `"groups"` key, version 9 of the binary; the inspector adds and removes them |

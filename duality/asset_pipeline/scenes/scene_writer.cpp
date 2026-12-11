@@ -93,6 +93,8 @@ void SceneWriter::connect(int from, const char *signal, int to, const char *meth
     connections_.push_back({from, core::hashName(signal), to, core::hashName(method)});
 }
 
+void SceneWriter::addToGroup(int node, const char *group) { groups_.push_back({node, core::hashName(group)}); }
+
 void SceneWriter::setScene(int node, const char *p, const char *sceneName)
 {
     add(node, p, le32(int32_t(core::hashName(sceneName))));
@@ -200,6 +202,12 @@ std::vector<uint8_t> SceneWriter::bytes() const
         put32(out, c.signal);
         put16(out, uint32_t(c.to));
         put32(out, c.method);
+    }
+    put16(out, uint32_t(groups_.size()));
+    for (const auto &[node, group] : groups_)
+    {
+        put16(out, uint32_t(node));
+        put32(out, group);
     }
     return out;
 }

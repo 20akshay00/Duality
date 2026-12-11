@@ -493,6 +493,16 @@ private:
                 root["parent"] = n["parent"];
             else
                 root.erase("parent");
+            // "groups": the instance's own, after its scene root's (addNode checks them).
+            if (n.contains("groups"))
+            {
+                if (!root.contains("groups") || !root["groups"].is_array() || !n["groups"].is_array())
+                    root["groups"] = n["groups"];
+                else
+                    for (const json &g : n["groups"])
+                        if (std::find(root["groups"].begin(), root["groups"].end(), g) == root["groups"].end())
+                            root["groups"].push_back(g);
+            }
             if (n.contains("props"))
             {
                 if (!n["props"].is_object())
@@ -578,7 +588,7 @@ private:
             error(label, "a node must be an object { \"name\", \"type\", \"parent\", \"props\" }");
             return;
         }
-        static const std::vector<std::string> KEYS{"name", "type", "parent", "props", "locked", "grouped"};
+        static const std::vector<std::string> KEYS{"name", "type", "parent", "props", "groups", "locked", "grouped"};
         for (auto it = n.begin(); it != n.end(); ++it)
             if (std::find(KEYS.begin(), KEYS.end(), it.key()) == KEYS.end())
                 error(label, "unknown key '" + it.key() + "'" + suggest(it.key(), KEYS));
@@ -684,6 +694,7 @@ private:
         int node = writer_.addNode(type->name, name.c_str(), parent);
         paths_[path] = node;
         types_[path] = type;
+        addGroups(n, node, where);
 
         if (!n.contains("props") || unknownType)
             return;
@@ -1002,6 +1013,39 @@ private:
         writer_.connect(nodes[0], signal->name, nodes[1], method->name);
     }
 
+    // "groups": ["burnable", "enemy"], names the game finds nodes by (Node::addToGroup).
+    void addGroups(const json &n, int node, const std::string &where)
+    {
+        if (!n.contains("groups"))
+            return;
+        if (!n["groups"].is_array())
+            return error(where, "\"groups\" is a list of names, like [\"burnable\"]");
+        std::vector<std::string> seen;
+        for (const json &g : n["groups"])
+        {
+            if (!g.is_string() || g.get<std::string>().empty())
+            {
+                error(where, "\"groups\" holds names, like \"burnable\"");
+                continue;
+            }
+            const std::string group = g;
+            if (std::find(seen.begin(), seen.end(), group) != seen.end())
+            {
+                error(where, "group '" + group + "' is listed twice");
+                continue;
+            }
+            seen.push_back(group);
+            // The DS knows a group by its hash only: two names with one hash would be one group.
+            auto [known, added] = groupNames_.emplace(core::hashName(group.c_str()), group);
+            if (!added && known->second != group)
+            {
+                error(where, "groups '" + known->second + "' and '" + group + "' have the same ID; rename one");
+                continue;
+            }
+            writer_.addToGroup(node, group.c_str());
+        }
+    }
+
     // NodeRef paths can point anywhere in the scene (also later in the file),
     // so they are checked once every node is known.
     void checkPaths()
@@ -1048,6 +1092,7 @@ private:
     std::map<std::string, int> paths_; // absolute path -> writer index (-1: broken node)
     std::map<std::string, const TypeInfo *> types_; // absolute path -> type (valid nodes)
     std::vector<std::tuple<int, const SignalInfo *, int, const MethodInfo *>> connections_;
+    std::map<uint32_t, std::string> groupNames_; // group ID -> the name it was first seen as
     std::vector<PathRef> pathRefs_;
 };
 

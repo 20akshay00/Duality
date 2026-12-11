@@ -21,7 +21,7 @@ later step cheaper and safer), then the rest as the game needs them.
 | G2 build-time budgets | not started |
 | G3 input replay in the PC host | done 2026-12-11, commit "G3: input replay in the PC host" |
 | G4 animation layers, queue and events | not started |
-| G5 groups | not started |
+| G5 groups | done 2026-12-11, commit "G5: groups" |
 | G6 follow camera that stays out of walls | not started |
 | G7 sky node | not started |
 | G8 per-texture formats in model import settings | not started |
@@ -164,7 +164,7 @@ Three limits are found only when the game runs, as a panic. Each was met in the 
 ## G9 Tidy the look test's workarounds
 
 - **Depends:** G4 to G8, whichever are done.
-- **Do:** replace the workarounds in `examples/looktest`: the bramble's static list (G5), the hand-coded
+- **Do:** replace the workarounds in `examples/looktest` (the bramble's static list went with G5): the hand-coded
   cast sequence (G4), `SkyFollow` (G7), the camera rig (G6), the separate tufts model (G8). Attach the
   spell's fire to the staff's bone with a `BoneAttachment3D` instead of an offset guessed from the pose.
   Rebuild the models once G1 lands and record the new polygon counts in docs/baked-3d-art.md.

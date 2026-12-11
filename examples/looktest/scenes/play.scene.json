@@ -16,6 +16,7 @@
     { "name": "Ruin", "instance": "ruin", "parent": "." },
     { "name": "Tufts", "instance": "tufts", "parent": "." },
     { "name": "Thicket", "type": "Bramble", "parent": ".",
+      "groups": ["burnable"],
       "props": { "position": [0.05, 0, 0.1], "look": "Look", "body": "Body", "flare": "Flare" } },
     { "name": "Look", "type": "Node3D", "parent": "Thicket" },
     { "name": "Front", "instance": "brambles", "parent": "Thicket/Look", "props": { "position": [0, 0, 0.3] } },
