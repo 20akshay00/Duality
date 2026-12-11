@@ -11,11 +11,13 @@ behaves like a DS. Walkthrough: docs/learning/pc-host.html. Only this folder inc
 - `ds_display/`: the PC's model of the DS display hardware. `DisplayEmulator` (2D engines, compositing)
   owns the 3D `GeometryEngine` -> `PolygonList` -> `RenderingEngine` chain. SDL-free.
 - `ds_sound/`: `PsgChannel`, the DS's tone and noise channels. SDL-free.
+- `input_script/`: replays (`--input`) and recordings (`--record`): the script format, its reader and
+  writer. SDL-free (tested). `platform.cpp` plays it in `pollInput`, captures in `present`.
 - `main.cpp`: the program's entry point (the top layer, like `platform/nds/main.cpp`).
 
 ## Invariants
 
-- `ds_display/` and `ds_sound/` stay SDL-free: the tests, the editor and (for `ds_sound/`) the converter
+- `ds_display/`, `ds_sound/` and `input_script/` stay SDL-free: the tests, the editor and (for `ds_sound/`) the converter
   compile them on their own (`tools/test.mk`, `editor.mk`, `duality.mk`). The rest of this folder is
   only in `build pc`.
 - The platform never includes the layers above it. The PC's tooling (resource monitor, scene-file
@@ -27,3 +29,5 @@ behaves like a DS. Walkthrough: docs/learning/pc-host.html. Only this folder inc
 ## Gotchas
 
 - `quit()` must unload the scene while the platform is still alive (the `quitting` hook does this).
+- A replay has nobody at the window: nothing in it may wait for a key or a message box (panics exit
+  with code 2; `--paused` is refused).

@@ -1,13 +1,18 @@
 // The PC host's entry point.
 //
 //   node_tree.exe [--scene NAME] [--scenes DIR] [--shapes] [--paused] [--monitor] [--scale N] [--mute] [--card DIR]
+//                 [--input FILE] [--frames N] [--capture F1,F2 PATH] [--show] [--record FILE] [--print NODE:PROPERTY]
 //
 // Unlike the DS, the PC reads the scene files themselves (no dlscene step) and
 // keeps watching them (scene_files.h): saving a scene file reloads it while the
 // game runs. It starts in --scene, or the Makefile's START_SCENE, or the only
 // scene there is. The last four are debug options (host_options.h), which the editor's
 // Play passes; --mute plays no sound (SDL's dummy audio driver); --card names a folder standing
-// in for the SD card (save/card.h; or DUALITY_CARD_DIR).
+// in for the SD card (save/card.h; or DUALITY_CARD_DIR). The replay options (host_options.h):
+// --input plays an input script (platform/pc/input_script/), --frames quits after N frames,
+// --capture saves both screens at the given frames, --show shows a replay's window, --record
+// writes the play as a script, --print writes a node's property when the host quits
+// (pc_tools/node_values.h).
 
 #include "duality/app.h"
 #include "duality/pc_tools/pc_tools.h"
@@ -21,6 +26,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 extern const char *const dlStartScene;      // build/pc/start_scene.cpp: START_SCENE ("" if unset)
 extern const char *const dlStartSceneOther; // and START_SCENE_OTHER
@@ -30,8 +36,26 @@ namespace {
 [[noreturn]] void fail(const std::string &message)
 {
     std::fprintf(stderr, "%s\n", message.c_str());
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "duality", message.c_str(), nullptr);
+    if (!hostOptions().replaying()) // a replay has nobody to close a message box
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "duality", message.c_str(), nullptr);
     std::exit(1);
+}
+
+// "60,120,300" -> {60, 120, 300}; every frame 0 or above.
+std::vector<int> captureFrames(const char *list)
+{
+    std::vector<int> frames;
+    const char *p = list;
+    while (*p)
+    {
+        char *end = nullptr;
+        const long f = std::strtol(p, &end, 10);
+        if (end == p || f < 0 || f > 1'000'000 || (*end != ',' && *end != '\0'))
+            fail(std::string("--capture needs frames like 60,120, not '") + list + "'");
+        frames.push_back(int(f));
+        p = *end == ',' ? end + 1 : end;
+    }
+    return frames;
 }
 
 } // namespace
@@ -61,6 +85,25 @@ int main(int argc, char **argv)
             hostOptions().scale = std::atoi(argv[++i]);
         else if (std::strcmp(argv[i], "--mute") == 0)
             SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); // before the platform starts SDL's audio
+        else if (std::strcmp(argv[i], "--input") == 0 && i + 1 < argc)
+            hostOptions().inputPath = argv[++i];
+        else if (std::strcmp(argv[i], "--record") == 0 && i + 1 < argc)
+            hostOptions().recordPath = argv[++i];
+        else if (std::strcmp(argv[i], "--frames") == 0 && i + 1 < argc)
+        {
+            hostOptions().frames = std::atoi(argv[++i]);
+            if (hostOptions().frames <= 0)
+                fail(std::string("--frames needs a number of frames above 0, not '") + argv[i] + "'");
+        }
+        else if (std::strcmp(argv[i], "--capture") == 0 && i + 2 < argc)
+        {
+            hostOptions().captureFrames = captureFrames(argv[++i]);
+            hostOptions().capturePath = argv[++i];
+        }
+        else if (std::strcmp(argv[i], "--print") == 0 && i + 1 < argc)
+            hostOptions().prints.push_back(argv[++i]);
+        else if (std::strcmp(argv[i], "--show") == 0)
+            hostOptions().showReplay = true;
         else if (std::strcmp(argv[i], "--card") == 0 && i + 1 < argc)
         {
 #ifdef _WIN32
@@ -72,7 +115,16 @@ int main(int argc, char **argv)
         else
             fail(std::string("unknown argument '") + argv[i] +
                  "'\nusage: [--scene NAME] [--scene-other NAME] [--scenes DIR] [--shapes] [--paused] [--monitor] "
-                 "[--scale N] [--mute] [--card DIR]");
+                 "[--scale N] [--mute] [--card DIR] [--input FILE] [--frames N] [--capture F1,F2 PATH] [--show] "
+                 "[--record FILE] [--print NODE:PROPERTY]");
+    }
+    if (hostOptions().replaying())
+    {
+        if (hostOptions().startPaused)
+            fail("--paused can't be used in a replay (--input, --frames, --capture): nobody would resume it");
+        if (!hostOptions().recordPath.empty())
+            fail("--record writes your own play: it can't be used in a replay");
+        SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); // frames run faster than sound plays
     }
 
     pc_tools::install(); // the resource monitor, scene-file reloading, overlays

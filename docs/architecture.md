@@ -514,6 +514,21 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   (`pc_tools/monitor/effect_log.h`); the new accessors are inline or dropped by the DS linker
   (`--gc-sections`). Frame-stage times (`app::frameTimes()`, 40 bytes, 11 timer reads a frame) are
   kept in raw ticks, converted only by a reader, and stay for a DS overlay.
+- **Replays in the PC host (G3, done 2026-12-11; docs/engine-gaps-plan.md):** a session can run a
+  scene, act in it and look, with no window in focus and no input injected into the desktop.
+  `--input FILE` plays an input script (`platform/pc/input_script/`) in place of the keyboard and
+  mouse, through the same `RawInput` the keyboard fills: lines of frames and what is held
+  ("0-59 Right", "60 A", "90-150 A Up", "200 touch 128 96", "300-310 lid"; ranges inclusive, frames
+  from the game's first, lines that overlap combine). `--frames N` quits after N frames,
+  `--capture F1,F2 PATH` saves both screens (top above bottom, 256x384) as `PATH-F.png`, `--print
+  NODE:PROPERTY` writes a property when the host quits (`pc_tools/node_values`: metres, degrees,
+  `#rrggbb`, as scene files write them), and `--record FILE` writes the owner's play as a script.
+  **Decided with the owner (2026-12-11):** a replay's window is hidden (`--show` shows it at the DS's
+  speed, never taking focus); hidden, frames run as fast as the PC goes and there is no sound; a
+  panic or crash in a replay exits with code 2 instead of waiting on a message box; the end-to-end
+  check replays the look test (`tools/replay_test.sh`, run by the tests when its PC build exists) rather
+  than a game kept for the test. With the lid shut in a script, the replay sleeps through those
+  frames, as the DS shows nothing while asleep.
 - Assertions in development builds; a crash screen with message, file and line.
 - `START_SCENE` and the scene picker.
 
