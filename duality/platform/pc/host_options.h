@@ -1,8 +1,15 @@
 // HostOptions: how the PC host starts, from its command line (main.cpp), read when the
 // platform starts (platform.cpp). The editor's Play passes them (its debug options);
 // by hand: `build/pc/NAME.exe --shapes --paused --monitor --scale 2 --mute`. PC only.
+//
+// Replays (--input, --frames, --capture) let a session run a scene, act in it and look at it
+// without a window in focus: the window stays hidden (unless --show), frames run as fast as the
+// PC can go, there is no sound, and a panic exits with code 2 instead of opening a message box.
 
 #pragma once
+
+#include <string>
+#include <vector>
 
 struct HostOptions
 {
@@ -10,6 +17,18 @@ struct HostOptions
     bool startPaused = false; // --paused: stop after the first frame (F6 resumes, F7 steps)
     bool openMonitor = false; // --monitor: the resource monitor open from the start (F4 toggles)
     int scale = 0;            // --scale N: the window's size, 1 to 4 (0: the default, 3)
+
+    std::string inputPath;  // --input FILE: an input script (input_script.h) replaces the keyboard and mouse
+    std::string recordPath; // --record FILE: the play written as an input script when the host quits
+    int frames = 0;         // --frames N: quit after N frames (0: after the script's last frame and capture)
+    std::vector<int> captureFrames; // --capture F1,F2 PATH: both screens saved as PATH-F1.png, ...
+    std::string capturePath;
+    bool showReplay = false; // --show: a replay's window shows (never taking focus) at the DS's speed
+    std::vector<std::string> prints; // --print NODE:PROPERTY (repeatable): printed when the host quits
+
+    // A replay: the host runs on its own, with nobody at the window.
+    bool replaying() const { return !inputPath.empty() || frames > 0 || !captureFrames.empty(); }
+    bool headless() const { return replaying() && !showReplay; }
 };
 
 HostOptions &hostOptions();

@@ -7,9 +7,11 @@
 # headers breaks this build.
 #
 # The exceptions: the PC's models of the DS hardware (platform/pc/ds_display/: the display
-# emulator and the 3D geometry and rendering engines; platform/pc/ds_sound/: the tone channels)
+# emulator and the 3D geometry and rendering engines; platform/pc/ds_sound/: the tone channels;
+# platform/pc/input_script/: replay scripts)
 # are SDL-free on purpose, so their results can be tested sample by sample and pixel by pixel.
-# duality/pc_tools/ (the PC host's monitor, scene reloading) is left out like platform/pc. Also the
+# duality/pc_tools/ (the PC host's monitor, scene reloading) is left out like platform/pc, except
+# node_values.cpp (--print's text, plain C++). Also the
 # editor's document layer (editor/document: no SDL, no ImGui) and the canvas's view maths
 # (editor/canvas/view_2d/canvas_view.cpp), the logo (editor/widgets/editor_logo.cpp), the Output panel's highlighting (editor/output_log/log_highlight.cpp), shape geometry (editor/canvas/view_2d/gizmos/shape_geometry.cpp), the
 # type catalog and the script templates (editor/project/), tested in tests/editor/.
@@ -26,7 +28,8 @@ OUT      := build/tests
 
 SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
                                             -not -path 'duality/platform/pc/*' -not -path 'duality/pc_tools/*') \
-        $(wildcard duality/platform/pc/ds_display/*.cpp duality/platform/pc/ds_sound/*.cpp) \
+        $(wildcard duality/platform/pc/ds_display/*.cpp duality/platform/pc/ds_sound/*.cpp duality/platform/pc/input_script/*.cpp) \
+        duality/pc_tools/node_values.cpp \
         $(shell find editor/document -name '*.cpp') \
         editor/widgets/editor_logo.cpp editor/widgets/toolbar_help.cpp editor/output_log/log_highlight.cpp \
         editor/canvas/view_2d/canvas_view.cpp editor/canvas/view_3d/orbit_camera.cpp editor/canvas/view_3d/transform_gizmo_3d.cpp editor/canvas/view_3d/view_3d_renderer.cpp editor/canvas/view_3d/view_grid.cpp editor/canvas/view_3d/collision_shape_lines.cpp editor/canvas/view_2d/gizmos/shape_geometry.cpp editor/canvas/source_tab/json_tokens.cpp \
