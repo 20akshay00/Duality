@@ -687,6 +687,8 @@ endif
 
 PC_CXXFLAGS := -std=c++20 $(PC_OPT) $(PC_UBSAN) -Wall -I$(DUALITY) -I. $(SDL_CFLAGS) $(DEFINES) \
                -I$(DUALITY)/third_party/maxmod/include -I$(IMGUI_DIR)
+# The DS display model (rule below): -O2 and no UBSan, except in `build pc DEBUG=1`.
+DS_DISPLAY_CXXFLAGS := $(filter-out $(PC_OPT) $(PC_UBSAN),$(PC_CXXFLAGS)) $(if $(filter 1,$(DEBUG)),$(PC_OPT),-O2 -g)
 # ImGui as its own build compiles it: no UBSan, no warnings (vendored code).
 IMGUI_CXXFLAGS := -std=c++20 $(PC_OPT) -I$(IMGUI_DIR) $(SDL_CFLAGS)
 # Maxmod as its own build compiles it (C, wrapping arithmetic; no UBSan in vendored code).
@@ -695,7 +697,7 @@ MAXMOD_CFLAGS := -std=gnu2x $(PC_OPT) -fwrapv -D__HEADLESS__ -I$(DUALITY)/third_
 
 # The shared engine objects' folder (only `build pc` computes it: it needs SDL's flags).
 ifeq ($(MAKECMDGOALS),pc)
-    PC_ENGINE_DIR := $(call engineDir,pc,$(HOST_CXX) $(PC_CXXFLAGS) $(HOST_CC) $(MAXMOD_CFLAGS) $(IMGUI_CXXFLAGS))
+    PC_ENGINE_DIR := $(call engineDir,pc,$(HOST_CXX) $(PC_CXXFLAGS) $(HOST_CC) $(MAXMOD_CFLAGS) $(IMGUI_CXXFLAGS) $(DS_DISPLAY_CXXFLAGS))
 endif
 PC_GAME_OBJS   := $(patsubst %.cpp,$(PCDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_SRCS)) \
                   $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o $(PC_INPUT_CPP).o \
@@ -733,6 +735,14 @@ $(PC_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	@echo "  PCCXX   [duality] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
+
+# (More specific than the rule above.) The DS display model works pixel by pixel and was most of
+# a frame's time at -O1 with UBSan; -O2 without it. The tests still build it with UBSan.
+$(PC_ENGINE_DIR)/duality/platform/pc/ds_display/%.cpp.o: $(DUALITY)/duality/platform/pc/ds_display/%.cpp
+	@echo "  PCCXX   [duality] platform/pc/ds_display/$*.cpp"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CXX) $(DS_DISPLAY_CXXFLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)
 
 # (More specific than the rule above, so make picks it for ImGui's files.)
