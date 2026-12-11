@@ -22,7 +22,7 @@ later step cheaper and safer), then the rest as the game needs them.
 | G3 input replay in the PC host | done 2026-12-11, commit "G3: input replay in the PC host" |
 | G4 animation layers, queue and events | not started |
 | G5 groups | not started |
-| G6 follow camera that stays out of walls | not started |
+| G6 follow camera that stays out of walls | done 2026-12-11, commit "G6: SpringArm3D, a follow camera that stays out of walls" |
 | G7 sky node | not started |
 | G8 per-texture formats in model import settings | not started |
 | G9 tidy the look test's workarounds | not started; after G4-G8 |

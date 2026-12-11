@@ -4,14 +4,15 @@
   // 1.2 m high and a jump reaches about 0.7 m, so burning them is the way up to the arch. The wizard's
   // model: models/wizard_blender.py. Polish: the DS's edge antialiasing, a shadow volume under the wizard
   // (from 0.3 m above its feet to 1.2 m below; the wizard's material has its polygon ID, 1, so isn't
-  // darkened), dust at its feet, and a calm following camera (source/camera_rig.h).
+  // darkened), dust at its feet, and a calm following camera (source/camera_rig.h) on a SpringArm3D, which
+  // keeps it out of the walls.
   "nodes": [
     { "name": "Play", "type": "Node3D" },
     { "name": "Environment", "type": "ScreenEnvironment", "parent": ".",
       "props": { "ambientLightColor": "#505868", "clearColor": "#b8c8d8", "antialiasing": true } },
     { "name": "Sun", "type": "DirectionalLight3D", "parent": ".",
       "props": { "rotation": [-30, -110, 0], "lightColor": "#fff0d0" } },
-    { "name": "SkyHolder", "type": "SkyFollow", "parent": ".", "props": { "camera": "../CameraRig/Camera" } },
+    { "name": "SkyHolder", "type": "SkyFollow", "parent": ".", "props": { "camera": "../CameraRig/Arm/Camera" } },
     { "name": "Sky", "instance": "sky", "parent": "SkyHolder" },
     { "name": "Ruin", "instance": "ruin", "parent": "." },
     { "name": "Tufts", "instance": "tufts", "parent": "." },
@@ -40,8 +41,11 @@
     { "name": "Fire", "type": "Particles3D", "parent": "Wizard",
       "props": { "effect": "spell_fire", "emitting": false, "position": [0.14, 0.2, -0.85] } },
     { "name": "CameraRig", "type": "CameraRig", "parent": ".", "props": { "target": "../Wizard", "rotation": [0, 20, 0] } },
-    { "name": "Camera", "type": "Camera3D", "parent": "CameraRig",
-      "props": { "position": [0, 1.4, 4], "rotation": [-18, 0, 0], "fov": 55, "zNear": 0.25, "zFar": 24,
+    { "name": "Arm", "type": "SpringArm3D", "parent": "CameraRig",
+      "props": { "position": [0, 0.3, 0], "rotation": [-15.4, 0, 0], "springLength": 4.15, "margin": 0.3,
+                 "exclude": "../../Wizard", "extendEase": 0.1 } },
+    { "name": "Camera", "type": "Camera3D", "parent": "CameraRig/Arm",
+      "props": { "rotation": [-2.6, 0, 0], "fov": 55, "zNear": 0.25, "zFar": 24,
                  "current": true } }
   ]
 }
