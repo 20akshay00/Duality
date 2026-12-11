@@ -268,6 +268,19 @@ EFFECTS_CPP := $(BUILDDIR)/effects.cpp
 EFFECTS_OBJ := $(BUILDDIR)/effects.cpp.o
 MODELS_CPP := $(BUILDDIR)/models.cpp
 MODELS_OBJ := $(BUILDDIR)/models$(DSI_DATA).cpp.o
+# The model converter is slow (Compressed4x4 textures: about 30 s for the look test), so unlike the
+# other converters it runs only when what it reads changed: a file under MODELDIR (models, import
+# settings, textures) or ARTDIR (it reads the art's names), or the converter. The list, rewritten only
+# when a file is added or removed, catches a deleted model. Blender's __pycache__ is not an input.
+MODEL_INPUTS      := $(shell find -L $(MODELDIR) $(ARTDIR) -type f -not -path "*/__pycache__/*" 2>/dev/null)
+MODEL_INPUTS_LIST := $(BUILDDIR)/model_inputs.list
+$(shell mkdir -p $(BUILDDIR); echo "$(sort $(MODEL_INPUTS))" > $(MODEL_INPUTS_LIST).new; \
+        cmp -s $(MODEL_INPUTS_LIST).new $(MODEL_INPUTS_LIST) || cp $(MODEL_INPUTS_LIST).new $(MODEL_INPUTS_LIST); \
+        rm -f $(MODEL_INPUTS_LIST).new)
+MODELS_STAMP      := $(BUILDDIR)/models.stamp
+# The converter's own part: dlscene relinks whenever a game source changes (the registry), which
+# doesn't change the models.
+MODEL_CONVERTER_OBJS := $(filter-out $(HOSTDIR)/game$(GAME_VARIANT)/%,$(HOST_OBJS))
 NAME_CPP   := $(BUILDDIR)/game_name.cpp
 NAME_OBJ   := $(BUILDDIR)/game_name.cpp.o
 
@@ -549,9 +562,16 @@ $(EFFECTS_OBJ): $(EFFECTS_CPP)
 
 # Models: every glTF model under MODELDIR (meshes and their 3D textures) in one generated .cpp
 # (docs/learning/3d.html, section 5j); their scenes go into the scene run, their materials into materials.cpp.
-$(MODELS_CPP): $(DLSCENE) FORCE
+# It runs only when its inputs changed (MODEL_INPUTS above); the stamp records when. models.cpp
+# itself is rewritten only when the result changes, so its time can't serve.
+$(MODELS_STAMP): $(MODEL_CONVERTER_OBJS) $(MODEL_INPUTS) $(MODEL_INPUTS_LIST) | $(DLSCENE)
 	@echo "  DLMODEL $(MODELDIR)/"
-	$(V)$(DLSCENE) --models-out $@ --model-root "$(MODELDIR)" --art-root "$(ARTDIR)"
+	$(V)$(DLSCENE) --models-out $(MODELS_CPP) --model-root "$(MODELDIR)" --art-root "$(ARTDIR)"
+	@touch $@
+
+$(MODELS_CPP): $(MODELS_STAMP)
+	@test -f $@ || { echo "  DLMODEL $(MODELDIR)/"; \
+	    $(DLSCENE) --models-out $@ --model-root "$(MODELDIR)" --art-root "$(ARTDIR)"; }
 
 $(MODELS_OBJ): $(MODELS_CPP)
 	@echo "  CXX     $<"
@@ -609,6 +629,7 @@ PC_MAPS_CPP    := $(PCDIR)/maps.cpp
 PC_MATERIALS_CPP := $(PCDIR)/materials.cpp
 PC_EFFECTS_CPP := $(PCDIR)/effects.cpp
 PC_MODELS_CPP  := $(PCDIR)/models.cpp
+PC_MODELS_STAMP := $(PCDIR)/models.stamp
 PC_NAME_CPP    := $(PCDIR)/game_name.cpp
 # Maxmod's headless player (C), the PC host's sound (third_party/maxmod/README.md).
 HOST_CC        ?= gcc
@@ -799,10 +820,15 @@ $(PC_EFFECTS_CPP).o: $(PC_EFFECTS_CPP)
 
 # The models, as for the DS: compiled in (a change needs a rebuild; the PC host makes their
 # scenes itself, like the maps').
-$(PC_MODELS_CPP): $(DLSCENE) FORCE
+$(PC_MODELS_STAMP): $(MODEL_CONVERTER_OBJS) $(MODEL_INPUTS) $(MODEL_INPUTS_LIST) | $(DLSCENE)
 	@echo "  DLMODEL $(MODELDIR)/"
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --models-out $@ --model-root "$(MODELDIR)" --art-root "$(ARTDIR)"
+	$(V)$(DLSCENE) --models-out $(PC_MODELS_CPP) --model-root "$(MODELDIR)" --art-root "$(ARTDIR)"
+	@touch $@
+
+$(PC_MODELS_CPP): $(PC_MODELS_STAMP)
+	@test -f $@ || { echo "  DLMODEL $(MODELDIR)/"; \
+	    $(DLSCENE) --models-out $@ --model-root "$(MODELDIR)" --art-root "$(ARTDIR)"; }
 
 $(PC_MODELS_CPP).o: $(PC_MODELS_CPP)
 	@echo "  PCCXX   $<"
