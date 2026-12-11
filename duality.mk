@@ -291,9 +291,14 @@ $(shell mkdir -p $(BUILDDIR); echo "$(sort $(MODEL_INPUTS))" > $(MODEL_INPUTS_LI
         cmp -s $(MODEL_INPUTS_LIST).new $(MODEL_INPUTS_LIST) || cp $(MODEL_INPUTS_LIST).new $(MODEL_INPUTS_LIST); \
         rm -f $(MODEL_INPUTS_LIST).new)
 MODELS_STAMP      := $(BUILDDIR)/models.stamp
-# The converter's own part: dlscene relinks whenever a game source changes (the registry), which
-# doesn't change the models.
-MODEL_CONVERTER_OBJS := $(filter-out $(HOSTDIR)/game$(GAME_VARIANT)/%,$(HOST_OBJS))
+# The converter's own part: the layers it is built from (asset_pipeline/models includes only
+# asset_pipeline/project and art, render, platform and core: tools/check_layers.py --graph), the
+# vendored libraries and dlscene's main. Not the game's sources, which relink dlscene for the
+# registry, nor nodes/ or the other converters: editing them leaves the models as they were. A header
+# change still counts, since it recompiles the objects that include it.
+MODEL_CONVERTER_DIRS := duality/core duality/platform duality/render duality/asset_pipeline/project \
+                        duality/asset_pipeline/art duality/asset_pipeline/models third_party tools/dlscene
+MODEL_CONVERTER_OBJS := $(filter $(foreach d,$(MODEL_CONVERTER_DIRS),$(HOST_ENGINE_DIR)/$(d)/%),$(HOST_OBJS))
 NAME_CPP   := $(BUILDDIR)/game_name.cpp
 NAME_OBJ   := $(BUILDDIR)/game_name.cpp.o
 
@@ -661,7 +666,6 @@ PC_MAPS_CPP    := $(PCDIR)/maps.cpp
 PC_MATERIALS_CPP := $(PCDIR)/materials.cpp
 PC_EFFECTS_CPP := $(PCDIR)/effects.cpp
 PC_MODELS_CPP  := $(PCDIR)/models.cpp
-PC_MODELS_STAMP := $(PCDIR)/models.stamp
 PC_NAME_CPP    := $(PCDIR)/game_name.cpp
 # Maxmod's headless player (C), the PC host's sound (third_party/maxmod/README.md).
 HOST_CC        ?= gcc
@@ -850,17 +854,13 @@ $(PC_EFFECTS_CPP).o: $(PC_EFFECTS_CPP)
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)
 
-# The models, as for the DS: compiled in (a change needs a rebuild; the PC host makes their
+# The models: the DS build's models.cpp, which is the same file (the converter writes one for both),
+# copied rather than converted a second time. Copied only when it differs, so an unchanged
+# conversion doesn't recompile it. Compiled in (a change needs a rebuild; the PC host makes their
 # scenes itself, like the maps').
-$(PC_MODELS_STAMP): $(MODEL_CONVERTER_OBJS) $(MODEL_INPUTS) $(MODEL_INPUTS_LIST) | $(DLSCENE)
-	@echo "  DLMODEL $(MODELDIR)/"
+$(PC_MODELS_CPP): $(MODELS_CPP)
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --models-out $(PC_MODELS_CPP) --model-root "$(MODELDIR)" --art-root "$(ARTDIR)"
-	@touch $@
-
-$(PC_MODELS_CPP): $(PC_MODELS_STAMP)
-	@test -f $@ || { echo "  DLMODEL $(MODELDIR)/"; \
-	    $(DLSCENE) --models-out $@ --model-root "$(MODELDIR)" --art-root "$(ARTDIR)"; }
+	@cmp -s $< $@ || cp $< $@
 
 $(PC_MODELS_CPP).o: $(PC_MODELS_CPP)
 	@echo "  PCCXX   $<"
