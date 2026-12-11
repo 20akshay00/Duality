@@ -21,6 +21,10 @@ set +e
 OUT=$("./$EXE" --input replays/walk_up_the_steps.txt --print Wizard:position --print Thicket/Body:position 2>&1)
 CODE=$?
 set -e
+if [ "$CODE" -ne 0 ] && echo "$OUT" | grep -q "unknown argument '--input'"; then
+    echo "replay test FAILED: examples/looktest's PC build is older than replays (build pc there again)"
+    exit 1
+fi
 if [ "$CODE" -ne 0 ]; then
     echo "$OUT"
     echo "replay test FAILED: the PC host exited with code $CODE (2: a panic)"
