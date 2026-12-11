@@ -2872,11 +2872,25 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   (`PropType::CollisionMesh`, written by name): a `CollisionMesh` (`core/math/geometry/collision_mesh.*`: vertices
   in fx12, uint16 triangles, an X/Z grid of cells listing triangles; `CollisionMeshEntry` registers it) placed by
   the body's global transform. Queries take their path's box into the mesh's space and cast against the triangles
-  in the cells under it (a triangle in two cells is tested twice). Sphere and capsule areas detect a mesh; box
+  in the cells under it (a triangle in two cells was tested twice; see G6 below). Sphere and capsule areas detect a mesh; box
   areas and meshes don't. The converter (`asset_pipeline/models/collision_mesh_builder.*`) splits edges over
   16 m, drops slivers and picks the smallest cell (0.5 to 8 m) averaging 8 triangles. A glTF node `X-col` becomes
   MeshInstance3D `X` with a StaticBody3D child; `X-colonly` a StaticBody3D `X` whose mesh isn't drawn. Convex
   hulls (`-convcol`) are not built.
+- **Built (G6, 2026-12-11): SpringArm3D, and cheaper mesh casts.** `SpringArm3D` (`nodes/3d/physics/`, Godot's) holds
+  its children at the end of an arm along its +z (`springLength`) and pulls them in when a ray along it meets a body
+  (`mask`, `exclude`), stopping `margin` short; in at once, out eased (`extendEase`). It works in `propagate()`, as
+  BoneAttachment3D does, so it starts from this frame's parents. **Decided: one ray and a margin, not a swept
+  sphere.** Measured in melonDS on the look test's ruin with the camera turning: a sphere 2.0 ms a frame on average
+  (6.0 ms at worst), 1.1 ms (3.0) after the two culls below; the ray 0.23 ms (0.64). The ray only checks the arm's
+  line, so a wall alongside it, nearer than the camera's `zNear`, can be cut away; five rays (centre and the near
+  plane's corners) would cover that if a level needs it. `castMesh` changes, for every caller: (1) each triangle is
+  tested once (over half the exact tests were repeats from neighbouring cells); (2) a triangle whose bounding
+  sphere is farther from the path than the moving core's reach is skipped before the exact test; (3) a point
+  (radius 0: rays) takes its own path, worked in the mesh's metres from the stored planes, with exact integer edge
+  tests (watertight across shared edges) and the cells walked row by row along the ray, each with the box of the
+  ray's piece over that row. What remains is reading the cells' triangle lists (about 60 entries a frame there);
+  finer cells or stored triangle boxes would cut it, at a cost in ROM.
 - **Built (3D-19 part 2, 2026-12-06): shapes in the editor, the walking demo.** The 3D view draws every
   CollisionObject3D's shape as lines (`editor/canvas/view_3d/collision_shape_lines.*`, the 2D shape green; the
   selected one bright): depth-tested like the grid, but a hidden part shows at a quarter (`ViewLine::behindAlpha`)

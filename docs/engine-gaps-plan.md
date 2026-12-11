@@ -23,7 +23,7 @@ later step cheaper and safer), then the rest as the game needs them.
 | G3b input replay on the DS (frame times of a replayed play) | done 2026-12-11 (architecture.md, "Debug tools") |
 | G4 animation layers, queue and events | done 2026-12-11, commit "G4: animation layers, a queue and markers"; open: an intermittent DS freeze (melonDS) while casting into the thicket, cause not found; render 9 ms a frame while the fire burns |
 | G5 groups | done 2026-12-11, commit "G5: groups" |
-| G6 follow camera that stays out of walls | not started |
+| G6 follow camera that stays out of walls | done 2026-12-11, commit "G6: SpringArm3D, a follow camera that stays out of walls" |
 | G7 sky node | not started |
 | G8 per-texture formats in model import settings | not started |
 | G9 tidy the look test's workarounds | not started; after G4-G8 |

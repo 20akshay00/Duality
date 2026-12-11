@@ -17,6 +17,11 @@ using Corners = std::vector<std::array<double, 3>>;
 
 bool near(fx12 a, fx12 b, int tolerance) { return (a - b).raw() <= tolerance && (b - a).raw() <= tolerance; }
 constexpr int MM = 4096 / 500; // within 2 mm
+constexpr int N = 4096 / 100;  // normals: within 0.01
+bool near(Vector3 a, Vector3 b, int tolerance)
+{
+    return near(a.x, b.x, tolerance) && near(a.y, b.y, tolerance) && near(a.z, b.z, tolerance);
+}
 
 void quad(Corners &c, std::array<double, 3> a, std::array<double, 3> b, std::array<double, 3> d,
           std::array<double, 3> e)
@@ -211,6 +216,64 @@ TEST(mesh_casts_skip_only_triangles_they_cannot_touch)
     }
     CHECK(mismatches == 0);
     CHECK(hits > casts / 10); // enough of them touch something to mean anything
+}
+
+TEST(mesh_rays_agree_with_the_exact_test)
+{
+    // A ray (radius 0) takes castMesh's own path, worked in the mesh's metres from its stored planes.
+    // Against a turned, moved level it must meet the face the general test run on every triangle meets,
+    // with its normal, at a point within 2 mm of that triangle's plane. (Both round, the stored plane
+    // here and the turned corners there, by about a millimetre; a ray meeting a slope at a shallow angle
+    // turns that into a centimetre along itself, so `t` is not compared.) A ray grazing an edge may go
+    // either way.
+    MeshLevel level{::level()};
+    const CollisionMesh &m = level.mesh;
+    const Transform3D place = Transform3D::fromPositionEulerScale({1, 0.5, -2}, {0, 5000, 0}, {1, 1, 1});
+    std::vector<Vector3> corners(size_t(m.triangleCount) * 3), normals(size_t(m.triangleCount) * 2);
+    for (int t = 0; t < m.triangleCount; t++)
+    {
+        for (int k = 0; k < 3; k++)
+            corners[size_t(t) * 3 + k] = place * m.vertices[m.triangles[t][k]];
+        coreNormals(&corners[size_t(t) * 3], TRIANGLE_TOPOLOGY, corners[size_t(t) * 3], &normals[size_t(t) * 2]);
+    }
+    uint32_t seed = 7;
+    auto random = [&](double lo, double hi) {
+        seed = seed * 1664525u + 1013904223u;
+        const int32_t rlo = int32_t(lo * 4096), rhi = int32_t(hi * 4096);
+        return fx12::fromRaw(rlo + int32_t((seed >> 8) % uint32_t(rhi - rlo + 1)));
+    };
+    int rays = 0, hits = 0, wrongHit = 0, wrongWhere = 0;
+    for (int i = 0; i < 3000; i++)
+    {
+        const Vector3 from{random(-20, 15), random(-0.5, 5), random(-20, 20)};
+        const Vector3 motion{random(-6, 6), random(-6, 3), random(-6, 6)};
+        CastHit3D fromMesh, h;
+        const bool meshHit = castMesh(m, place, from, {}, false, motion, 0, fromMesh, StartInside::Ignore);
+        bool anyHit = false;
+        fx12 earliest = 2;
+        Vector3 normal, corner;
+        for (int t = 0; t < m.triangleCount; t++)
+        {
+            const ConvexCore core{&corners[size_t(t) * 3], &normals[size_t(t) * 2], 3, &TRIANGLE_TOPOLOGY};
+            if (castPointCore(from, motion, core, 0, h, StartInside::Ignore) && h.t < earliest)
+                anyHit = true, earliest = h.t, normal = h.normal, corner = corners[size_t(t) * 3];
+        }
+        rays++;
+        hits += anyHit;
+        if (meshHit != anyHit)
+        {
+            wrongHit++; // a ray grazing an edge: counted, a few allowed below
+
+            continue;
+        }
+        if (meshHit && (!near(fromMesh.normal, normal, N) ||
+                        !near(normal.dot(from + fromMesh.travel - corner), 0, MM) ||
+                        !near(fromMesh.travel, motion * fromMesh.t, MM)))
+            wrongWhere++;
+    }
+    CHECK(wrongWhere == 0);
+    CHECK(wrongHit <= rays / 500); // grazing an edge, at most a few in 3000
+    CHECK(hits > rays / 10);
 }
 
 TEST(rays_and_areas_meet_a_moved_mesh)

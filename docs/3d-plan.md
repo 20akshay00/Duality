@@ -155,6 +155,8 @@ Conventions later pieces rely on (each piece's full decisions, with their reason
   Aseprite file.
 - **Vertices are sent divided by 16** under a scale-by-16 position matrix: VTX_16 holds -8..8, particles
   reach 120 m; precision 4 mm.
+- **A follow camera's spring arm is one ray and a margin** (G6, 2026-12-11): a swept sphere cost 1.1 ms a
+  frame in the look test, the ray 0.23 ms; architecture.md, "SpringArm3D".
 
 ## Research (2026-11-29)
 
