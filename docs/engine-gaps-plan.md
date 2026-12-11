@@ -26,6 +26,7 @@ later step cheaper and safer), then the rest as the game needs them.
 | G7 sky node | not started |
 | G8 per-texture formats in model import settings | not started |
 | G9 tidy the look test's workarounds | not started; after G4-G8 |
+| G10 sprites in the 3D world (Sprite3D) | not started |
 
 ## G1 Quads from glTF
 
@@ -167,6 +168,30 @@ Three limits are found only when the game runs, as a panic. Each was met in the 
   cast sequence (G4), `SkyFollow` (G7), the camera rig (G6), the separate tufts model (G8). Attach the
   spell's fire to the staff's bone with a `BoneAttachment3D` instead of an offset guessed from the pose.
   Rebuild the models once G1 lands and record the new polygon counts in docs/baked-3d-art.md.
+
+## G10 Sprites in the 3D world (Sprite3D)
+
+- **Found:** the look of Pokémon Black/White, where 2D pixel-art characters walk around a 3D map,
+  has no node. Sprites drawn through 3D (`render/3d/sprite_quads.h`) are in screen space: an orthographic
+  overlay in front of every mesh, so a character can't pass behind a wall or shrink with distance.
+  Particles (`render/3d/particle_emitter.h`) are world-space quads but carry no sprite frames.
+- **Build:** a `Sprite3D` node in `nodes/3d/`. It draws one textured quad at its 3D position, through
+  the current camera and the depth test, from a sprite texture with frames (the same art as `Sprite2D`,
+  uploaded as a 3D texture). Properties: frame, flip, tint, alpha, pixel size, how it turns to the
+  camera. It reuses the quad writing in `sprite_quads` and the camera maths the particles use.
+- **Decisions to confirm:**
+  - How it turns: all the way to the camera, only about the vertical axis (Black/White's way: stays
+    upright when the camera tilts), or not at all.
+  - Pixel-exact size: a world size per texel chosen so one texel covers one screen pixel at a reference
+    camera distance. Otherwise the pixel art blurs or shimmers.
+  - Feet on the ground: the quad's pivot is at its bottom edge, so a sprite stands on the floor and its
+    depth is taken where it touches the ground.
+  - Whether an `AnimatedSprite3D` follows, or frames are stepped by tweens and `AnimationPlayer`.
+- **Cost:** 1 polygon and 4 vertices a sprite, plus its frames in texture memory, shared with the map.
+  Measure 64 sprites on the DS.
+- **Done when:** in a small example, sprites walk behind and in front of a building, stay pixel-exact at
+  the reference distance, and turn the chosen way as the camera tilts. Tests cover the quad corners for
+  each turning mode. Frame cost is measured in melonDS.
 
 ## Not gaps (recorded so nobody builds them)
 
