@@ -192,6 +192,74 @@ bool buildCollisionMesh(const std::string &name, const std::vector<std::array<do
     return true;
 }
 
+BusiestBodyPlace mostTrianglesNearABody(const ConvertedCollisionMesh &mesh, const CollisionBodySize &body)
+{
+    // CharacterBody3D::moveAndSlide's box: the capsule (half axis height / 2 - radius) grown by twice its
+    // radius and the snap, stretched by the move. The move is taken along every axis at once (errs high).
+    constexpr double STEP = 0.1;
+    const double across = 2 * body.radius + body.floorSnapLength + body.move / 2 + STEP / 2;
+    const double upDown = std::max(0.0, body.height / 2 - body.radius) + 2 * body.radius + body.floorSnapLength +
+                          body.move / 2;
+
+    // Each kept triangle's box grown by the body's half box: a centre inside it meets the triangle.
+    struct GrownBox
+    {
+        double lo[3], hi[3];
+    };
+    std::vector<GrownBox> boxes;
+    for (int t = 0; t < mesh.triangleCount(); t++)
+    {
+        if (mesh.planes[size_t(t)].normal == Vector3{})
+            continue; // trianglesNear skips these too
+        GrownBox b{{1e9, 1e9, 1e9}, {-1e9, -1e9, -1e9}};
+        for (int k = 0; k < 3; k++)
+        {
+            const Vector3 &v = mesh.vertices[mesh.triangles[size_t(t) * 3 + k]];
+            const double p[3] = {v.x.raw() / 4096.0, v.y.raw() / 4096.0, v.z.raw() / 4096.0};
+            for (int a = 0; a < 3; a++)
+                b.lo[a] = std::min(b.lo[a], p[a]), b.hi[a] = std::max(b.hi[a], p[a]);
+        }
+        const double grow[3] = {across, upDown, across};
+        for (int a = 0; a < 3; a++)
+            b.lo[a] -= grow[a], b.hi[a] += grow[a];
+        boxes.push_back(b);
+    }
+    BusiestBodyPlace best;
+    if (boxes.empty())
+        return best;
+    double lo[2] = {1e9, 1e9}, hi[2] = {-1e9, -1e9}; // x and z of every grown box
+    for (const GrownBox &b : boxes)
+        for (int a = 0; a < 2; a++)
+            lo[a] = std::min(lo[a], b.lo[a * 2]), hi[a] = std::max(hi[a], b.hi[a * 2]);
+
+    std::vector<const GrownBox *> column;
+    std::vector<std::pair<double, int>> heights; // (y, +1 where a box starts, -1 past where it ends)
+    for (double x = lo[0]; x <= hi[0] + STEP; x += STEP)
+    {
+        column.clear();
+        for (const GrownBox &b : boxes)
+            if (b.lo[0] <= x && x <= b.hi[0])
+                column.push_back(&b);
+        for (double z = lo[1]; z <= hi[1] + STEP && !column.empty(); z += STEP)
+        {
+            heights.clear();
+            for (const GrownBox *b : column)
+                if (b->lo[2] <= z && z <= b->hi[2])
+                    heights.push_back({b->lo[1], 1}), heights.push_back({b->hi[1], -1});
+            if (int(heights.size()) / 2 <= best.triangles)
+                continue;
+            // Starts before ends at one height: boxes that only touch still count, as in trianglesNear.
+            std::sort(heights.begin(), heights.end(),
+                      [](const auto &p, const auto &q) { return p.first < q.first || (p.first == q.first && p.second > q.second); });
+            int count = 0;
+            for (const auto &[y, change] : heights)
+                if ((count += change) > best.triangles)
+                    best = {count, {x, y, z}};
+        }
+    }
+    return best;
+}
+
 CollisionMesh collisionMeshView(const ConvertedCollisionMesh &c)
 {
     return {c.name.c_str(),

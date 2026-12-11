@@ -688,3 +688,52 @@ TEST(model_collision_hints_make_static_bodies)
     const std::string cpp = modelsToCpp({r.model});
     CHECK(cpp.find("CollisionMeshEntry dlCollisionEntry1(dlCollisionMesh1);") != std::string::npos);
 }
+
+TEST(model_collision_too_dense_for_a_body_fails_the_build)
+{
+    // A floor `size` metres square in n x n quads at y = 0.
+    auto floorGrid = [](Gltf &g, double size, int n) {
+        std::vector<float> positions;
+        std::vector<uint16_t> indices;
+        for (int z = 0; z <= n; z++)
+            for (int x = 0; x <= n; x++)
+                positions.insert(positions.end(), {float(size * x / n), 0, float(size * z / n)});
+        for (int z = 0; z < n; z++)
+            for (int x = 0; x < n; x++)
+            {
+                const uint16_t a = uint16_t(z * (n + 1) + x), b = uint16_t(a + 1), c = uint16_t(a + n + 1),
+                               d = uint16_t(c + 1);
+                indices.insert(indices.end(), {a, c, b, b, c, d});
+            }
+        g.node({{"name", "Floor-colonly"}, {"mesh", g.mesh("Floor", json::array({g.primitive(positions, indices)}))}});
+    };
+    // 128 triangles in a metre square: a body standing on it gets them all.
+    Gltf dense;
+    floorGrid(dense, 1, 8);
+    Result r = convert(dense);
+    CHECK(!r.ok && mentions(r.errors, "collision mesh 'm/Floor': up to 128 triangles near one body"));
+    CHECK(mentions(r.errors, "(DL_NEAR_PIECES)"));
+
+    // 32 triangles over 8 m: fine, and the report says how many at most.
+    Gltf sparse;
+    floorGrid(sparse, 8, 4);
+    Result s = convert(sparse);
+    CHECK(s.ok && s.errors.empty());
+    CHECK(s.model.report.collisionTrianglesNearABody > 0 && s.model.report.collisionTrianglesNearABody <= 16);
+    CHECK(modelReportLine(s.model).find("near one body (the DS: 48)") != std::string::npos);
+
+    // The body's size comes from the import settings: a 1 m square floor in 4 x 4 (32 triangles) is fine for
+    // the default body, but a 6 m wide one moving 2 m a frame gets them all from further away.
+    ModelImportSettings giant;
+    std::vector<std::string> errors;
+    CHECK(parseModelImportSettings(R"({ "collisionBody": { "radius": 3, "height": 4, "move": 2 } })",
+                                   "m.import.json", giant, errors));
+    CHECK(giant.collisionBody.radius == 3 && giant.collisionBody.height == 4 && giant.collisionBody.move == 2 &&
+          giant.collisionBody.floorSnapLength == 0.1);
+    CHECK(!parseModelImportSettings(R"({ "collisionBody": { "width": 1 } })", "m.import.json", giant, errors));
+    CHECK(mentions(errors, "'collisionBody':"));
+    Gltf wide;
+    floorGrid(wide, 16, 6); // 72 triangles, about 2.7 m apart
+    CHECK(convert(wide).ok);
+    CHECK(mentions(convert(wide, giant).errors, "up to 72 triangles near one body"));
+}

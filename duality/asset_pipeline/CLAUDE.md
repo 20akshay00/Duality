@@ -30,7 +30,9 @@ dlscene runs once per kind of asset; each run is one `make...Cpp` function here 
 converts them, checks names across them and returns a `GeneratedCpp` (the .cpp text or the errors).
 dlscene only parses flags, prints and writes, so a run's checks are tested by calling it. Most runs sit
 in their converter; the sound run (`sound/sound_folder.h`) and the scene run (`scenes/scene_folder.h`:
-scenes, fonts, START_SCENE) have files of their own.
+scenes, fonts, START_SCENE) have files of their own. Runs are independent except one: the scene run's
+budgets (`scenes/scene_budget.h`) read the sizes the model run leaves in build/models.costs.json
+(`project/asset_costs.h`), so `duality.mk` runs it after the model run.
 
 ## Invariants
 

@@ -1,6 +1,9 @@
 #include "editor/panels/assets/asset_inspector.h"
 
+#include "duality/asset_pipeline/project/text_file.h"
+#include "duality/asset_pipeline/scenes/scene_budget.h"
 #include "duality/asset_pipeline/sound/chip_sound_file.h"
+#include "duality/nodes/object/registry.h"
 #include "duality/asset_pipeline/sound/sound_import_settings.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
 #include "duality/render/2d/tile_map_data.h"
@@ -69,7 +72,8 @@ std::optional<FileSystemAction> AssetInspector::draw(const ProjectFileEntry &fil
 {
     using Kind = FileSystemAction::Kind;
     std::optional<FileSystemAction> action;
-    if (shown_ != file.path)
+    const bool selected = shown_ != file.path;
+    if (selected)
     {
         shown_ = file.path;
         animation_.clear();
@@ -138,6 +142,7 @@ std::optional<FileSystemAction> AssetInspector::draw(const ProjectFileEntry &fil
     case ProjectFileKind::Map: drawMap(file, assets, textures); break;
     case ProjectFileKind::Font: drawFont(file, textures); break;
     case ProjectFileKind::Model: drawModel(file, absolutePath, textures); break;
+    case ProjectFileKind::Scene: drawScene(file, absolutePath, assets, selected); break;
     case ProjectFileKind::Sound:
         if (isChipSoundFile(file.path))
             chipSound_.draw(absolutePath, audio);
@@ -390,6 +395,51 @@ void AssetInspector::drawModel(const ProjectFileEntry &file, const std::string &
         it = models_.insert_or_assign(absolutePath, std::move(facts)).first;
     }
     drawReport(it->second.report, it->second.messages);
+}
+
+void AssetInspector::drawScene(const ProjectFileEntry &file, const std::string &absolutePath,
+                               const ProjectAssets &assets, bool selected)
+{
+    namespace fs = std::filesystem;
+    auto pathOf = [](const std::string &utf8) { return fs::path(std::u8string(utf8.begin(), utf8.end())); };
+    std::error_code ec;
+    const fs::file_time_type written = fs::last_write_time(pathOf(absolutePath), ec);
+    if (selected || !scene_ || scene_->written != written)
+    {
+        SceneFacts facts;
+        facts.written = written;
+        std::string text;
+        if (readTextFile(absolutePath, text))
+        {
+            // Instances: the game's scene files beside this one, then the maps' and models' scenes.
+            const std::string folder = absolutePath.substr(0, absolutePath.find_last_of("/\\") + 1);
+            const SceneSource sources = [&](const std::string &name) -> std::optional<std::string> {
+                std::string other;
+                if (readTextFile(folder + name + ".scene.json", other))
+                    return other;
+                return assets.convertedScene(name);
+            };
+            // Game types count as the engine type the editor shows them as.
+            const BudgetedNodeOf kindOf = [&](const std::string &type) {
+                const BudgetedNode engine = registeredBudgetedNode(type);
+                if (engine != BudgetedNode::Other)
+                    return engine;
+                const TypeInfo *base = assets.gameTypes().constructibleBase(type);
+                return base ? registeredBudgetedNode(base->name) : BudgetedNode::Other;
+            };
+            const SceneBudget budget =
+                sceneBudget(text, sources, registeredSceneBudgetBook(), projectVramRecipe(), kindOf);
+            facts.report = sceneReport(budget);
+            for (const std::string &e : budget.errors)
+                facts.messages.push_back("error: " + e);
+        }
+        scene_ = std::move(facts);
+    }
+    if (scene_->report.facts.empty() && scene_->messages.empty())
+        return;
+    ImGui::TextColored(colour(monitor_style::FAINT), "Everything in %s at once, as the build counts it:",
+                       file.name.c_str());
+    drawReport(scene_->report, scene_->messages);
 }
 
 void AssetInspector::drawReport(const AssetReport &report, const std::vector<std::string> &messages)

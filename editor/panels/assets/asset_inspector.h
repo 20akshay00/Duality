@@ -51,6 +51,18 @@ private:
     std::map<std::string, ModelFacts> models_;
     ModelPreview *modelPreview_ = nullptr;
 
+    // A scene file: what it asks of the DS at once (scene_budget.h), from the editor's loaded assets;
+    // again when the file changes or is selected again (the assets may have reloaded).
+    void drawScene(const ProjectFileEntry &file, const std::string &absolutePath, const ProjectAssets &assets,
+                   bool selected);
+    struct SceneFacts
+    {
+        std::filesystem::file_time_type written;
+        AssetReport report;
+        std::vector<std::string> messages;
+    };
+    std::optional<SceneFacts> scene_;
+
     void drawArt(const ProjectFileEntry &file, const ProjectAssets &assets, CanvasTextures &textures);
     void drawMap(const ProjectFileEntry &file, const ProjectAssets &assets, CanvasTextures &textures);
     void drawFont(const ProjectFileEntry &file, CanvasTextures &textures);

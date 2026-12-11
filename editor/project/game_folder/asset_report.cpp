@@ -1,6 +1,7 @@
 #include "editor/project/game_folder/asset_report.h"
 
-#include "duality/platform/geometry_list.h" // GX_MAX_POLYGONS, GX_MAX_VERTICES
+#include "duality/nodes/tree/physics_server3d.h" // DL_NEAR_PIECES
+#include "duality/platform/geometry_list.h"     // GX_MAX_POLYGONS, GX_MAX_VERTICES
 
 #include <cstdio>
 
@@ -208,10 +209,41 @@ AssetReport modelReport(const ConvertedModel &model)
     if (!model.materials.empty())
         r.facts.push_back({"Materials", std::to_string(model.materials.size()) +
                                             " (materials/" + model.name + "/NAME.material.json replaces one)"});
+    if (!model.collisionMeshes.empty())
+        r.facts.push_back({"Collision", "at most " + std::to_string(m.collisionTrianglesNearABody) +
+                                            " triangles near one body, of the " + std::to_string(DL_NEAR_PIECES) +
+                                            " the engine takes (\"collisionBody\" in the import settings sets the "
+                                            "body's size)"});
     if (m.polygons > GX_MAX_POLYGONS / 2)
         r.warnings.push_back("One draw takes over half the polygons the DS draws in a frame: lower the polygon "
                              "count in the modelling program (Blender: the Decimate modifier)");
     else if (m.vertices > GX_MAX_VERTICES / 2)
         r.warnings.push_back("One draw takes over half the vertices the DS draws in a frame");
+    return r;
+}
+
+AssetReport sceneReport(const SceneBudget &b)
+{
+    AssetReport r;
+    if (!b.threeD())
+        return r;
+    r.facts.push_back({"Polygons", "at most " + std::to_string(b.polygons) + " a frame, " +
+                                       percent(b.polygons, GX_MAX_POLYGONS) +
+                                       " of the DS's 2048 (every mesh, particle and 3D sprite at once; fewer when "
+                                       "culled or hidden)"});
+    r.facts.push_back({"Vertices", "at most " + std::to_string(b.vertices) + ", " +
+                                       percent(b.vertices, GX_MAX_VERTICES) + " of the 6144 a frame"});
+    if (!b.placed.empty())
+    {
+        std::string slots;
+        for (int s = 0; s < 4; s++)
+            if ((b.slotMask >> s) & 1)
+                slots += (slots.empty() ? "" : "; ") + std::string("slot ") + std::to_string(s) + ": " +
+                         byteSize(uint64_t(b.slotBytes[s])) + " of 128 KB";
+        r.facts.push_back({"Textures", std::to_string(b.placed.size()) + " in 3D texture memory, " + slots});
+        r.facts.push_back({"Palettes", byteSize(uint64_t(b.paletteBytes)) + " of " +
+                                           byteSize(uint64_t(b.paletteBytesMapped))});
+    }
+    r.warnings = b.warnings;
     return r;
 }

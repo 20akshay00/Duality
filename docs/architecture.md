@@ -3091,6 +3091,7 @@ discussion before it's built.
 | D2 | A palette per texture (Phase 6): 4bpp if ≤ 15 colours, else 8bpp with an extended palette | Slots per screen, reference-counted; the shared palette of procedural textures is extended palette 0. (Until 6a: one shared 256-colour palette) |
 | D3 | Global transforms computed once after `process()` | Inside `process()` they are one frame old |
 | D4 | Large images on tiled 8bpp layers BG2/BG3, distinct tiles stored once, the window on screen written by the renderer (6c) | Any size up to 1023 distinct tiles; clipped and scrolled; rebuilt only per 8 pixels of movement. One image per layer and screen |
+| - | Build-time budgets (G2, 2026-12-11): the scene run adds up each scene file, instances included, and fails on 3D textures that don't fit its VRAM recipe; the model run fails a collision mesh too dense for one body (`mostTrianglesNearABody`, the import setting `collisionBody`); polygons and vertices past 90 % warn. Totals print with the build's report and show in the editor's asset inspector | The scene run reads the model run's `models.costs.json` (`asset_costs.h`) instead of encoding the models' textures again (23 s on the look test), so make runs it after the model run |
 | - | Fixed step locked to VBlank, no `dt` | Accumulator catch-up possible later |
 | - | Global input snapshot per frame | |
 | - | Screen gap G = 64 px | Configurable |

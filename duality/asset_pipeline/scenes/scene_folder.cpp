@@ -6,6 +6,7 @@
 #include "duality/asset_pipeline/models/material_converter.h"
 #include "duality/asset_pipeline/models/model_converter.h"
 #include "duality/asset_pipeline/project/text_file.h"
+#include "duality/asset_pipeline/scenes/scene_budget.h"
 #include "duality/asset_pipeline/scenes/scene_converter.h"
 #include "duality/asset_pipeline/sound/sound_converter.h"
 #include "duality/core/hash.h"
@@ -90,6 +91,16 @@ GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp)
     const std::vector<ConvertedModel> models =
         in.modelRoot.empty() ? std::vector<ConvertedModel>{}
                              : convertModelFolder(in.modelRoot, ModelParts::Names, modelProblems, modelWarnings);
+    // Their meshes' and textures' sizes, for the budgets, from the model run (encoding the textures again
+    // would double the build's longest run).
+    AssetCosts modelCosts;
+    if (!in.modelCosts.empty())
+    {
+        std::string text;
+        if (!readTextFile(in.modelCosts, text) || !parseAssetCosts(text, modelCosts))
+            out.warnings.push_back(in.modelCosts + ": warning: can't read the model run's costs; the scenes' "
+                                                   "budgets leave the models out");
+    }
     std::vector<std::unique_ptr<MeshEntry>> modelMeshes; // names only: enough to check scenes
     std::list<Mesh> modelMeshData;
     for (const ConvertedModel &m : models)
@@ -200,6 +211,7 @@ GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp)
     for (const ConvertedModel *m : modelScenes)
         toConvert.push_back({m->source, m->name});
     std::vector<std::string> converted;
+    std::optional<SceneBudgetBook> budgetBook; // read when the first scene file converts
     for (const auto &[where, name] : toConvert)
     {
         if (!isIdentifier(name))
@@ -220,6 +232,17 @@ GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp)
             continue;
         converted.push_back(name);
         out.cpp += sceneToCpp(where, name, r.bytes);
+        if (!sourceFiles.count(name))
+            continue; // a map's or a model's scene: counted where a scene file instances it
+        if (!budgetBook)
+            budgetBook = loadSceneBudgetBook(in.artRoot, modelCosts, models, in.materialRoot, in.effectRoot);
+        const SceneBudget budget = sceneBudget(*text, sources, *budgetBook, projectVramRecipe());
+        for (const std::string &e : budget.errors)
+            errors.push_back(where + ": error: " + e);
+        for (const std::string &w : budget.warnings)
+            out.warnings.push_back(where + ": warning: " + w);
+        if (budget.threeD())
+            out.report.push_back(sceneBudgetLine(where, budget));
     }
 
     std::string start = in.start;

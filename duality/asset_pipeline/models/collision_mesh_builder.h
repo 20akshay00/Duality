@@ -37,6 +37,25 @@ struct ConvertedCollisionMesh
 bool buildCollisionMesh(const std::string &name, const std::vector<std::array<double, 3>> &corners,
                         ConvertedCollisionMesh &out, std::string &error);
 
+// The body the build's density check assumes walks on a mesh: an upright capsule, as a CharacterBody3D
+// (a model's "collisionBody" import setting). In metres; `move` is the most it moves in a frame.
+struct CollisionBodySize
+{
+    double radius = 0.3, height = 1.8, move = 0.1, floorSnapLength = 0.1;
+};
+
+// The place, anywhere over the mesh, where such a body would be handed the most triangles, and how many.
+// The engine hands a moving body every triangle whose box meets the box round its move (CharacterBody3D's
+// query: the capsule grown by its radius and floor snap; trianglesNear) and panics past DL_NEAR_PIECES.
+// Body centres are sampled every 10 cm across, and each box is grown by half that, so the count errs high,
+// never low; up and down it is exact.
+struct BusiestBodyPlace
+{
+    int triangles = 0;
+    std::array<double, 3> centre{}; // the body's centre, in the mesh's metres
+};
+BusiestBodyPlace mostTrianglesNearABody(const ConvertedCollisionMesh &mesh, const CollisionBodySize &body);
+
 // The runtime form, pointing into `c` (valid while `c` lives and is unchanged).
 CollisionMesh collisionMeshView(const ConvertedCollisionMesh &c);
 

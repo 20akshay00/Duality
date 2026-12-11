@@ -91,6 +91,40 @@ TEST(collision_mesh_builder_splits_and_grids)
     CHECK(cpp.find("dlCollisionCellTriangles0,\n    dlCollisionPlanes0};") != std::string::npos);
 }
 
+TEST(collision_density_counts_what_one_body_is_handed)
+{
+    // Two floors of 40 triangles each in a metre square, 5 m apart: a body is handed one floor, not both.
+    Corners c;
+    for (double y : {0.0, 5.0})
+        for (int i = 0; i < 20; i++)
+            quad(c, {i * 0.05, y, 0}, {i * 0.05, y, 1}, {i * 0.05 + 0.05, y, 1}, {i * 0.05 + 0.05, y, 0});
+    ConvertedCollisionMesh m;
+    std::string error;
+    CHECK(buildCollisionMesh("test/Stack", c, m, error));
+    const BusiestBodyPlace stacked = mostTrianglesNearABody(m, {});
+    CHECK(stacked.triangles == 40);
+    CHECK(stacked.centre[0] >= -1 && stacked.centre[0] <= 2 && stacked.centre[2] >= -1 && stacked.centre[2] <= 2);
+
+    // A body as tall as the gap reaches both.
+    CollisionBodySize tall;
+    tall.height = 5;
+    CHECK(mostTrianglesNearABody(m, tall).triangles == 80);
+
+    // The count never falls below what the engine hands a body there (trianglesNear, as moveAndSlide asks).
+    // Default body: reach 2 x 0.3 + 0.1 across, and 1.8 / 2 - 0.3 more up and down.
+    const CollisionMesh view = collisionMeshView(m);
+    uint16_t found[128];
+    for (int quarter = -4; quarter <= 8; quarter++)
+    {
+        const Vector3 centre{fx12::fromRaw(quarter * 1024), fx12(1.0), fx12(0.5)};
+        const fx12 reach = fx12(0.7);
+        const fx12 up = fx12(0.6) + reach;
+        const int n = trianglesNear(view, Transform3D{}, centre - Vector3{reach, up, reach},
+                                    centre + Vector3{reach, up, reach}, found, 128);
+        CHECK(n <= stacked.triangles);
+    }
+}
+
 TEST(character_3d_walks_up_a_mesh_ramp)
 {
     MeshLevel level{::level()};

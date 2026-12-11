@@ -64,6 +64,7 @@
 #include "duality/asset_pipeline/art/art_converter.h"
 #include "duality/asset_pipeline/models/collision_mesh_builder.h"
 #include "duality/asset_pipeline/models/material_converter.h"
+#include "duality/asset_pipeline/project/asset_costs.h"
 #include "duality/asset_pipeline/project/generated_cpp.h"
 #include "duality/platform/texel_format.h"
 #include "duality/render/3d/bone_pose.h"
@@ -86,6 +87,7 @@ struct ModelImportSettings
     bool vertexColors = true;
     int animationFps = 15;
     std::vector<std::string> playOnce; // animations that don't loop
+    CollisionBodySize collisionBody;   // what the collision meshes' density check assumes walks on them
 };
 
 // models/NAME.import.json beside a model.
@@ -138,6 +140,7 @@ struct ModelReport
     int textureBytes = 0, paletteBytes = 0;
     int bones = 0, animations = 0, animationBytes = 0;
     int collisionBytes = 0; // every collision mesh's data
+    int collisionTrianglesNearABody = 0; // the most any mesh hands one body (mostTrianglesNearABody)
 };
 
 struct ConvertedModel
@@ -191,8 +194,11 @@ std::vector<std::string> materialTextureNames(const std::string &artRoot, const 
 
 // The model run: every model under `root` into the generated models.cpp (meshes and their 3D
 // textures). A texture name the art folder or the game's code already uses is an error. Each model's
-// DS cost goes into `report`.
-GeneratedCpp makeModelsCpp(const std::string &root, const std::string &artRoot);
+// DS cost goes into `report`, and its meshes' and textures' sizes into `costs` (for the scene run's
+// budgets: dlscene writes them beside models.cpp).
+GeneratedCpp makeModelsCpp(const std::string &root, const std::string &artRoot, AssetCosts *costs = nullptr);
+// The models' meshes (polygons, vertices, surface materials) and 3D textures as uploaded.
+AssetCosts modelCosts(const std::vector<ConvertedModel> &models);
 // The material run: the files under `materialRoot` and the models' own materials (mergeMaterials) into
 // the generated materials.cpp. The models' problems are the model run's to report.
 GeneratedCpp makeMaterialsCpp(const std::string &materialRoot, const std::string &artRoot,

@@ -18,7 +18,7 @@ later step cheaper and safer), then the rest as the game needs them.
 | Piece | State |
 |---|---|
 | G1 quads from glTF | not started |
-| G2 build-time budgets | not started |
+| G2 build-time budgets | done 2026-12-11, uncommitted; look test: look 1596 polygons, play 2031 (warns), slot 0 full |
 | G3 input replay in the PC host | not started |
 | G4 animation layers, queue and events | not started |
 | G5 groups | not started |
