@@ -1,7 +1,7 @@
 // The PC host's input scripts (--input) and their recorder (--record).
 
+#include "duality/core/input/input_script.h"
 #include "duality/platform/pc/input_script/input_recorder.h"
-#include "duality/platform/pc/input_script/input_script.h"
 #include "tests/check.h"
 
 using input::Button;

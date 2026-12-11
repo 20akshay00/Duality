@@ -1,6 +1,6 @@
-#include "duality/platform/pc/input_script/input_script.h"
+#include "duality/core/input/input_script.h"
 
-#include "duality/platform/pc/input_script/button_names.h"
+#include "duality/core/input/button_names.h"
 
 #include <charconv>
 #include <climits>

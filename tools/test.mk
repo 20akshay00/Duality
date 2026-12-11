@@ -8,7 +8,7 @@
 #
 # The exceptions: the PC's models of the DS hardware (platform/pc/ds_display/: the display
 # emulator and the 3D geometry and rendering engines; platform/pc/ds_sound/: the tone channels;
-# platform/pc/input_script/: replay scripts)
+# platform/pc/input_script/: the replay recorder)
 # are SDL-free on purpose, so their results can be tested sample by sample and pixel by pixel.
 # duality/pc_tools/ (the PC host's monitor, scene reloading) is left out like platform/pc, except
 # node_values.cpp (--print's text, plain C++). Also the

@@ -11,8 +11,9 @@ behaves like a DS. Walkthrough: docs/learning/pc-host.html. Only this folder inc
 - `ds_display/`: the PC's model of the DS display hardware. `DisplayEmulator` (2D engines, compositing)
   owns the 3D `GeometryEngine` -> `PolygonList` -> `RenderingEngine` chain. SDL-free.
 - `ds_sound/`: `PsgChannel`, the DS's tone and noise channels. SDL-free.
-- `input_script/`: replays (`--input`) and recordings (`--record`): the script format, its reader and
-  writer. SDL-free (tested). `platform.cpp` plays it in `pollInput`, captures in `present`.
+- `input_script/`: recordings (`--record`), written in the input-script format whose reader is
+  `core/input/input_script.h` (shared with the DS's `build REPLAY=`). SDL-free (tested). `platform.cpp`
+  plays a script (`--input`) in `pollInput`, captures in `present`.
 - `main.cpp`: the program's entry point (the top layer, like `platform/nds/main.cpp`).
 
 ## Invariants

@@ -1,4 +1,5 @@
-// InputScript: what a replay holds down on each frame (the PC host's --input FILE).
+// InputScript: what a replay holds down on each frame: the PC host's --input FILE, and the DS's
+// `build REPLAY=FILE` (duality/input_replay.h), which compiles the script into a ROM of its own.
 //
 // One instruction per line, frames counted from the game's first frame (0), ranges inclusive:
 //
@@ -12,8 +13,8 @@
 // After the frames come any number of items: a button (A B X Y L R Start Select Up Down Left
 // Right, any case), Mic (a loud blow), "touch X Y" (the stylus on the bottom screen, in its
 // pixels) or "lid" (closed). Lines that cover the same frame combine; a frame no line covers
-// holds nothing. The recorder (input_recorder.h) writes the same format. SDL-free, so the tests
-// build it.
+// holds nothing. The PC host's recorder (platform/pc/input_script/input_recorder.h) writes the same
+// format.
 
 #pragma once
 

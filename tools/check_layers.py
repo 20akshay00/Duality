@@ -30,7 +30,7 @@ LAYERS = {
     "duality/audio": 2,
     "duality/save": 2,
     "duality/nodes": 3,
-    "duality": 4,  # files directly in duality/: app (the main loop), frame_watch
+    "duality": 4,  # files directly in duality/: app (the main loop), frame_watch, input_replay
     "remote_run": 4,
     "duality/asset_pipeline": 5,
     "duality/pc_tools": 6,  # the PC host's monitor and scene reloading; platform/pc calls it through hooks

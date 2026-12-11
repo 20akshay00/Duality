@@ -24,14 +24,17 @@ int cpuPercent_ = 0;
 FrameTimes frameTimes_;
 FrameWatch watch_;
 bool showTimes_ = false, shownTimes_ = false;
+InputReplay replay_; // apply == nullptr: no replay
+int replayFrame_ = 0;
+bool replayEnded_ = false;
 
 // The overlay (showFrameTimes): rows 0.. of the debug layer.
 constexpr int OVERLAY_ROWS = FRAME_STAGE_COUNT + 5;
 
-void drawFrameTimes(const FrameWatch::Second &s)
+void drawFrameTimes(const FrameWatch::Second &s, const char *title)
 {
     int row = 0;
-    debug::printAt(row++, 0, "frame (us)  %2d dropped       ", s.dropped);
+    debug::printAt(row++, 0, "%-11s %2d dropped       ", title, s.dropped);
     for (int i = 0; i < FRAME_STAGE_COUNT; i++)
         debug::printAt(row++, 0, " %-12s %6u        ", FRAME_STAGE_NAMES[i], unsigned(s.stageMicros[i]));
     debug::printAt(row++, 0, " render: img %u spr %u      ", unsigned(s.imageMicros), unsigned(s.spriteMicros));
@@ -85,6 +88,8 @@ void start()
         input::RawInput raw;
         platform::setMicActive(input::micWanted() || audio::recording()); // only while it's used
         platform::pollInput(raw);
+        if (replay_.apply && replayFrame_ <= replay_.lastFrame)
+            replay_.apply(replayFrame_++, raw);
         input::update(raw);
         // Each pass runs over both screens' trees (scene_stage.h).
         const ScreenLayout &base = platform::screenLayout();
@@ -129,8 +134,23 @@ void start()
             for (uint32_t stage : second.stageMicros)
                 meanMicros += stage;
             platform::reportFrameSecond(second.frames, second.dropped, meanMicros, second.slowestMicros);
+            if (replay_.apply && !replayEnded_)
+            {
+                FrameWatch::summarize(second, line, sizeof line);
+                debug::log("replay %s, frame %d: %s", replay_.name, replayFrame_, line);
+            }
             if (showTimes_)
-                drawFrameTimes(watch_.lastSecond());
+                drawFrameTimes(replayEnded_ ? watch_.worstSecond() : second,
+                               replayEnded_ ? "worst (us)" : "frame (us)");
+        }
+        if (replay_.apply && !replayEnded_ && replayFrame_ > replay_.lastFrame)
+        {
+            replayEnded_ = true; // from here the console's own buttons
+            char line[200];
+            FrameWatch::summarize(watch_.worstSecond(), line, sizeof line);
+            debug::log("replay %s ended; worst second: %s", replay_.name, line);
+            showTimes_ = true;
+            drawFrameTimes(watch_.worstSecond(), "worst (us)");
         }
         if (shownTimes_ && !showTimes_)
             clearFrameTimes();
@@ -151,6 +171,7 @@ uint32_t frameCount() { return frames_; }
 int cpuPercent() { return cpuPercent_; }
 uint32_t droppedFrames() { return watch_.dropped(); }
 void showFrameTimes(bool on) { showTimes_ = on; }
+void playReplay(const InputReplay &replay) { replay_ = replay; }
 const FrameTimes &frameTimes() { return frameTimes_; }
 
 void run(Node &root)

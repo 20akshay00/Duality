@@ -516,7 +516,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   kept in raw ticks, converted only by a reader, and stay for a DS overlay.
 - **Replays in the PC host (G3, done 2026-12-11; docs/engine-gaps-plan.md):** a session can run a
   scene, act in it and look, with no window in focus and no input injected into the desktop.
-  `--input FILE` plays an input script (`platform/pc/input_script/`) in place of the keyboard and
+  `--input FILE` plays an input script (`core/input/input_script.h`; the recorder in `platform/pc/input_script/`) in place of the keyboard and
   mouse, through the same `RawInput` the keyboard fills: lines of frames and what is held
   ("0-59 Right", "60 A", "90-150 A Up", "200 touch 128 96", "300-310 lid"; ranges inclusive, frames
   from the game's first, lines that overlap combine). `--frames N` quits after N frames,
@@ -529,6 +529,16 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   check replays the look test (`tools/replay_test.sh`, run by the tests when its PC build exists) rather
   than a game kept for the test. With the lid shut in a script, the replay sleeps through those
   frames, as the DS shows nothing while asleep.
+- **Replays on the DS (G3b, 2026-12-11):** `build REPLAY=replays/FILE.txt` builds
+  `build/ds-replay/NAME.nds` (`ds-debug-replay` with `DEBUG=1`), which plays the script from the first
+  frame in place of the buttons (`duality/input_replay.h`, `app::playReplay`), logs each second's frame
+  times (`FrameWatch::summarize`) and at the end the worst second (`FrameWatch::worstSecond`: the most
+  drops, then the slowest frame), which the frame-time overlay then keeps showing. For measuring the
+  console on the same play every time. The script is compiled in as text by a generated `replay.cpp`
+  (the only object that differs); a ROM built without REPLAY has none of it (the linker drops it). A
+  script that closes the lid panics (nothing would open it). Found: melonDS on Windows writes its log to
+  a console of its own, not to a redirected stdout, so a session can't read a melonDS replay's log; the
+  overlay's worst second, or the DSi's Wi-Fi log (`DEBUG=1`), carries the result.
 - Assertions in development builds; a crash screen with message, file and line.
 - `START_SCENE` and the scene picker.
 

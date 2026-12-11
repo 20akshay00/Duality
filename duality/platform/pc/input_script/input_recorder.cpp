@@ -1,6 +1,6 @@
 #include "duality/platform/pc/input_script/input_recorder.h"
 
-#include "duality/platform/pc/input_script/button_names.h"
+#include "duality/core/input/button_names.h"
 
 void InputRecorder::add(const input::RawInput &raw)
 {

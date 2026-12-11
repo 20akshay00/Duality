@@ -20,6 +20,7 @@ later step cheaper and safer), then the rest as the game needs them.
 | G1 quads from glTF | done 2026-12-10, commit "G1: quads from glTF" |
 | G2 build-time budgets | not started |
 | G3 input replay in the PC host | done 2026-12-11, commit "G3: input replay in the PC host" |
+| G3b input replay on the DS (frame times of a replayed play) | done 2026-12-11 (architecture.md, "Debug tools") |
 | G4 animation layers, queue and events | not started |
 | G5 groups | not started |
 | G6 follow camera that stays out of walls | not started |

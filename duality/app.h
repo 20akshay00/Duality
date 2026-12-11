@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include "duality/core/input/input.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_stage.h"
 #include "duality/nodes/tree/scene_tree.h"
@@ -67,5 +68,16 @@ uint32_t droppedFrames();
 // renderer's parts, the slowest frame and the drops. For finding where a frame's time goes on the
 // console itself; off by default.
 void showFrameTimes(bool on);
+
+// A replay (input_replay.h, `build REPLAY=FILE`): from the first frame, `apply` replaces what the
+// console's buttons report, up to `lastFrame`. Meanwhile every second's frame times go to the log;
+// at the end the log gets the worst second, which the frame-time overlay then shows.
+struct InputReplay
+{
+    void (*apply)(int frame, input::RawInput &raw) = nullptr;
+    int lastFrame = -1;
+    const char *name = "";
+};
+void playReplay(const InputReplay &replay); // before run()
 
 } // namespace app

@@ -19,11 +19,11 @@
 #include "duality/platform/platform.h"
 
 #include "duality/core/assert.h"
+#include "duality/core/input/input_script.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"
 #include "duality/platform/pc/dsi_link_stand_in.h"
 #include "duality/platform/pc/host_options.h"
 #include "duality/platform/pc/input_script/input_recorder.h"
-#include "duality/platform/pc/input_script/input_script.h"
 #include "duality/platform/pc/pc_audio.h"
 #include "duality/platform/pc/pc_console.h"
 #include "duality/platform/pc/pc_tool_hooks.h"
