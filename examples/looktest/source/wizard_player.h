@@ -1,8 +1,8 @@
 // The wizard (scenes/play.scene.json): walks with the D-pad relative to the camera (source/camera_rig.h),
-// standing still while it casts (the D-pad then only turns it, to aim),
+// slower while it casts (its upper body casting on a second, masked AnimationPlayer while the legs walk),
 // easing its speed and turning to face its way; B jumps (higher the longer it's held, still allowed a
-// moment after walking off an edge or pressed just before landing); A casts fire from the staff (a wind-up,
-// then the held cast), which burns brambles in front of it (source/bramble.h). Feedback: dust at its feet
+// moment after walking off an edge or pressed just before landing); A casts fire from the staff (a wind-up
+// queued into the held cast; the fire starts at the wind-up's "Fire" marker), which burns brambles in front of it (source/bramble.h). Feedback: dust at its feet
 // while it runs and a puff and a squash where it lands, a stretch as it takes off, and sounds for its
 // steps (as each foot comes down in the walk, which plays at the speed it moves), jumps, landings and the
 // spell (sounds/make_sounds.py). Movement is the walking demo's
@@ -33,6 +33,9 @@ public:
     /// The walking speed, in metres per frame (0.035 is 2.1 m/s).
     /// @range 0 0.5 0.005
     fx12 walkSpeed = 0.035;
+    /// The walking speed while casting, in metres per frame (0.012 is 0.72 m/s).
+    /// @range 0 0.5 0.005
+    fx12 castWalkSpeed = 0.012;
     /// How far one cycle of the "Walk" animation carries it, in metres (two steps). The animation plays
     /// faster or slower to match the speed it moves at, so the feet don't slide.
     /// @range 0.1 4 0.05
@@ -62,9 +65,12 @@ public:
     NodeRef<Node3D> cameraRig;
     /// The fire, sprayed along this node's forward (-z) while A is held.
     NodeRef<Particles3D> fire;
-    /// The model's AnimationPlayer: "Jump" in the air; "CastStart" once when A is pressed (the staff swung
-    /// up and thrust out), then "Cast" while it is held; "Walk" moving, else "Idle" (none: no animation).
+    /// The model's AnimationPlayer, the whole body: "Jump" in the air, "Walk" moving, else "Idle" ("Cast"
+    /// standing while casting, for the braced legs). None: no animation.
     NodeRef<AnimationPlayer> player;
+    /// A second AnimationPlayer with a bone mask (the spine up): "CastStart" once when A is pressed (the
+    /// staff swung up and thrust out), then "Cast" while it is held, faded out when A is let go.
+    NodeRef<AnimationPlayer> upperBody;
     /// The model, squashed on landing and stretched on take-off.
     NodeRef<Node3D> model;
     /// Dust from the feet, emitting while it runs on the ground.
@@ -77,6 +83,15 @@ public:
         start = position;
         if (model)
             modelScale = model->scale;
+        if (upperBody)
+            upperBody->markerReached.connect<&WizardPlayer::onMarker>(this);
+    }
+
+    /// The wind-up's "Fire" marker: the thrust is coming forwards, the fire starts.
+    void onMarker(AnimationPlayer &, const char *marker)
+    {
+        if (std::strcmp(marker, "Fire") == 0 && input::held("cast"))
+            fireLit = true;
     }
 
     void process() override
@@ -102,7 +117,7 @@ private:
     Vector3 modelScale{1, 1, 1};
     bool onFloor = false;
     bool moving = false;
-    bool winding = false;   // A pressed, the wind-up not yet over
+    bool fireLit = false;   // A held and the wind-up's "Fire" marker passed
     bool rising = false;    // jumped and still going up with B held
     int sinceFloor = 0;     // frames since it last stood on the floor
     int sinceJumpPress = 99; // frames since B was pressed
@@ -116,9 +131,9 @@ private:
         // The D-pad in the camera's frame: forwards is -z, right is +x.
         const fx12 right = (input::held("move_right") ? fx12(1) : fx12(0)) - (input::held("move_left") ? fx12(1) : fx12(0));
         const fx12 back = (input::held("move_back") ? fx12(1) : fx12(0)) - (input::held("move_forward") ? fx12(1) : fx12(0));
-        // Casting roots it to the spot: the D-pad only turns it (slower, to aim the fire), and B doesn't jump.
+        // Casting slows it (and turns it slower, to aim the fire), and B doesn't jump.
         const bool casting = input::held("cast") && onFloor;
-        fx12 speed = casting ? fx12(0) : walkSpeed;
+        fx12 speed = casting ? castWalkSpeed : walkSpeed;
         if (right != 0 && back != 0)
             speed = speed * fx12::fromRaw(2896); // 1 / sqrt 2: diagonals no faster
         // Turned by the rig's yaw (a turn about y takes (x, z) to (x cos + z sin, -x sin + z cos)).
@@ -131,8 +146,8 @@ private:
         velocity.x += (dx - velocity.x) * g;
         velocity.z += (dz - velocity.z) * g;
         moving = dx != 0 || dz != 0;
-        const bool aiming = casting && (right != 0 || back != 0);
-        if (moving || aiming) // turn towards the D-pad's way (forwards is (-sin, -cos) of the yaw), the short way
+        const bool aiming = casting && moving;
+        if (moving) // turn towards the D-pad's way (forwards is (-sin, -cos) of the yaw), the short way
         {
             const fx12 ax = right * c + back * s, az = back * c - right * s; // the D-pad's way, unscaled
             const int wanted = atan2Fx(-ax, -az);
@@ -228,29 +243,28 @@ private:
     {
         if (!player)
             return;
-        const char *wanted = !onFloor ? "Jump" : moving ? "Walk" : "Idle";
-        if (input::held("cast"))
-            wanted = thrusting() ? "CastStart" : "Cast";
-        if (const char *now = player->currentAnimation(); !now || std::strcmp(now, wanted) != 0)
+        const bool casting = input::held("cast");
+        const char *wanted = !onFloor ? "Jump" : moving ? "Walk" : casting ? "Cast" : "Idle";
+        if (std::strcmp(player->currentAnimation(), wanted) != 0)
             player->play(wanted, 0.15);
-    }
-
-    /// Whether the cast's wind-up is still playing: from pressing A until "CastStart" ends.
-    bool thrusting() const
-    {
-        return winding && player && std::strcmp(player->currentAnimation(), "CastStart") == 0 && player->isPlaying();
+        if (!upperBody)
+            return;
+        if (input::pressed("cast"))
+        {
+            upperBody->play("CastStart", 0.1);
+            upperBody->queue("Cast");
+        }
+        else if (input::released("cast"))
+            upperBody->fadeOut(0.15);
     }
 
     void cast()
     {
         if (input::pressed("cast"))
-        {
-            winding = true;
             audio::play("cast", fx12::fromRaw(3277)); // 0.8
-        }
-        const bool casting = input::held("cast") && !thrusting(); // the fire comes with the thrust
         if (!input::held("cast"))
-            winding = false;
+            fireLit = false;
+        const bool casting = fireLit; // the fire comes with the thrust
         if (fire)
             fire->emitting = casting;
         keepFireSound(casting);

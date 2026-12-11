@@ -1,4 +1,5 @@
 #include "duality/render/3d/animation_data.h"
+#include "duality/render/3d/skeleton_data.h"
 #include "editor/canvas/preview/animation_preview.h"
 #include "editor/document/value_edits/set_screen_plan_command.h"
 #include "editor/panels/scene/inspector_panel.h"
@@ -240,11 +241,16 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
                 return (*props)[property].get<std::string>();
         return std::string();
     };
-    // @animation: the player's model's animations; @bone: the parent skeleton's bones.
+    // @animation: the player's model's animations; @bone: the parent skeleton's bones, or for a
+    // player (its boneMask) the bones its model's animations pose.
     const bool isPlayer = catalog.isA(values.type, "AnimationPlayer");
     if (isPlayer)
         for (const AnimationData *a : animationsOf(textOf(values, "library")))
+        {
             choices.animations.push_back(animationShortName(*a));
+            if (const SkeletonData *s = choices.bones.empty() ? SkeletonData::find(a->skeletonId) : nullptr)
+                choices.bones = boneNamesOf(s->name);
+        }
     if (catalog.isA(values.type, "BoneAttachment3D"))
     {
         // Its parent: inside the same instance, or a node of this file, or (added inside an

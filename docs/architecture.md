@@ -2789,6 +2789,19 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   keeps to its own children, `childrenInside`, `siblingsOf`; Add / Move commands take an inner place and the instance's
   own names there (`insideChildNames`); the tree draws added nodes under the inside rows and takes drops there.
   examples/cube `animation`: a lantern in Walker's right hand, A crossfades Walk / Idle (`AnimationSwitcher`).
+- **Built (G4, 2026-12-11): animation layers, a queue, markers** (engine-gaps-plan.md G4; the owner chose all four
+  recommendations). A second `AnimationPlayer` on the same skeleton with `boneMask` (a bone name: it and every bone
+  below it; one masked player a skeleton, a second panics) drives `Skeleton3D`'s masked layer
+  (`showMasked` / `hideMasked`), where "nothing" is the base's pose, not the rest pose. Poses are model-space, so the
+  masked layer is **re-rooted**: once a frame (cached until a layer changes) the turn and shift taking the layer's pose
+  of the mask's parent bone onto the base's, applied to every masked bone, so the torso rides the walking hips; cost
+  one quaternion product and one rotated vector per masked bone. `queue(name)`: one slot, played when a one-shot
+  ends or a loop comes round (defaultBlendTime); play / stop / fadeOut forget it. `fadeOut(blendTime)`: a crossfade
+  into nothing (rest pose, or the base for a masked player). **Markers** come from the model's import settings
+  (`"markers": { "CastStart": { "Fire": 0.25 } }`, seconds; Blender's glTF export drops timeline markers), stored
+  as `AnimationMarker`s in samples (a looping animation's end is its start); `markerReached(player, name)` as time
+  passes one, in order, before `animationFinished`. The Inspector offers the model's bones for `boneMask`.
+  examples/looktest: the wizard walks slower while casting, the cast on `UpperBody` (mask "Spine").
 - **Built (3D-15, 2026-12-05): 3D on both screens** (docs/learning/3d.html, section 6; 3d-plan.md "Made in 3D-15"). The owner
   chose no swap over Nitro Engine's R5, after a raw probe (`hardware_probes/dual_3d`) proved it in melonDS. Recipe `"3DDual"` (R9):
   two new `BankUse`s, `MainCapture` (B at 128 KB of main BG memory) and `SubCapture` (C, the CPU's), validated (one of

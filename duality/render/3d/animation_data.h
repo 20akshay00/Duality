@@ -6,12 +6,22 @@
 //
 // A looping animation's last sample blends back into its first; one that doesn't loop holds its
 // last sample, which is the glTF animation's end.
+//
+// Markers name moments in an animation ("Fire" at the thrust): the model's import settings give them
+// in seconds, the converter stores them in samples, and an AnimationPlayer emits markerReached as
+// its time passes one.
 
 #pragma once
 
 #include "duality/render/3d/bone_pose.h"
 
 #include <cstdint>
+
+struct AnimationMarker
+{
+    const char *name; // as in the import settings
+    fx12 frame;       // in the animation's samples, 0 .. length()
+};
 
 struct AnimationData
 {
@@ -23,6 +33,8 @@ struct AnimationData
     int fps;             // samples a second
     bool loop;
     const BonePose *poses; // frameCount x boneCount, sample by sample
+    const AnimationMarker *markers = nullptr; // markerCount of them, in time order
+    int markerCount = 0;
 
     // Bone `bone` at `frame` (in samples, fractions blend; within 0 .. frameCount - 1, or up to
     // frameCount when looping: past the last it blends into the first).

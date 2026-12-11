@@ -126,6 +126,15 @@ Conventions later pieces rely on (each piece's full decisions, with their reason
   one setting for every texture of the model, since a Blender bake exports one or a few textures of one kind.
   The default stays chosen from the colours, which never picks Compressed4x4.
 
+### Made in G4 (engine-gaps-plan.md)
+
+- **An upper-body animation is a second AnimationPlayer with a `boneMask`**, not a layer index on one player:
+  each keeps its own crossfade, queue and signals.
+- **The masked bones are re-rooted at the mask's parent bone** (poses are model-space, so a plain swap would leave
+  the torso still while the hips bob).
+- **Markers live in the model's import settings**, in seconds: Blender's glTF exporter drops timeline markers.
+- **`queue()` holds one animation**; a second replaces it.
+
 ### Made in 3D-21
 
 - **Particle polygon IDs default to 48-63.** Sprite quads cycle 1-63 and translucent materials have their

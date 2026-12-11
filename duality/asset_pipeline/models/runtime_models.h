@@ -66,6 +66,7 @@ private:
     struct HeldAnimation
     {
         ConvertedAnimation converted;
+        std::vector<AnimationMarker> markers; // names point into converted
         AnimationData animation{};
         std::unique_ptr<AnimationEntry> entry;
     };

@@ -686,6 +686,36 @@ TEST(model_skin_becomes_a_skeleton_with_vertices_in_bone_space)
     CHECK(std::abs(b.poses[15 * 2 + 1].rotation[2] - 2896) <= 1 && std::abs(b.poses[15 * 2 + 1].rotation[3] - 2896) <= 1);
 }
 
+TEST(model_animation_markers_from_import_settings)
+{
+    Gltf g = skinnedBar(); // "Bend": one second
+    ModelImportSettings settings;
+    std::vector<std::string> errors;
+    CHECK(parseModelImportSettings(R"({ "playOnce": ["Bend"], "markers": { "Bend": { "Tip": 1, "Half": 0.5 } } })",
+                                   "m.import.json", settings, errors));
+    Result r = convert(g, settings);
+    CHECK(r.ok);
+    const ConvertedAnimation &a = r.model.animations[0];
+    CHECK(a.markers.size() == 2 && a.markers[0].name == "Half" && a.markers[1].name == "Tip"); // in time order
+    CHECK(a.markers[0].frameRaw == 7 * 4096 + 2048 && a.markers[1].frameRaw == 15 * 4096);   // in samples
+    const std::string cpp = modelsToCpp({r.model});
+    CHECK(cpp.find("{\"Half\", fx12::fromRaw(30720)},") != std::string::npos);
+    CHECK(cpp.find(", dlAnimationPoses0, dlAnimationMarkers0, 2};") != std::string::npos);
+
+    // A looping animation's end is its start; past the end, or an unknown animation, is an error.
+    ModelImportSettings looping;
+    looping.markers["Bend"] = {{"Round", 1.0}};
+    CHECK(convert(g, looping).model.animations[0].markers[0].frameRaw == 0);
+    ModelImportSettings late;
+    late.markers["Bend"] = {{"Never", 1.5}};
+    CHECK(!convert(g, late).ok);
+    ModelImportSettings unknown;
+    unknown.markers["Wave"] = {{"Hi", 0}};
+    Result u = convert(g, unknown);
+    CHECK(!u.ok && u.errors[0].find("no animation 'Wave'") != std::string::npos);
+    CHECK(!parseModelImportSettings(R"({ "markers": { "Bend": { "Tip": -1 } } })", "m.import.json", settings, errors));
+}
+
 TEST(model_skinned_bar_bends_on_the_geometry_engine)
 {
     Gltf g = skinnedBar();

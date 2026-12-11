@@ -20,7 +20,7 @@ later step cheaper and safer), then the rest as the game needs them.
 | G1 quads from glTF | done 2026-12-10, commit "G1: quads from glTF" |
 | G2 build-time budgets | not started |
 | G3 input replay in the PC host | not started |
-| G4 animation layers, queue and events | not started |
+| G4 animation layers, queue and events | done 2026-12-11, commit "G4: animation layers, a queue and markers"; open: an intermittent DS freeze (melonDS) while casting into the thicket, cause not found; render 9 ms a frame while the fire burns |
 | G5 groups | not started |
 | G6 follow camera that stays out of walls | not started |
 | G7 sky node | not started |

@@ -50,7 +50,9 @@
 //       "vertexColors": true,     // false: no vertex colours, no warning
 //       "quads": true,            // false: triangles stay triangles (if a model's quads look wrong)
 //       "animationFps": 15,       // animation samples a second, 1 .. 60
-//       "playOnce": ["Jump"] }    // animations that don't loop (the others do)
+//       "playOnce": ["Jump"],     // animations that don't loop (the others do)
+//       "markers": { "CastStart": { "Fire": 0.4 } } } // named moments, seconds from an animation's start:
+//                                 // AnimationPlayer::markerReached (Blender's glTF export drops its markers)
 //
 // Skins and animations (3D-14, render/3d/bone_pose.h): a model's one glTF skin becomes a skeleton
 // "NAME/ARMATURE" (at most 30 bones), and its scene a Skeleton3D holding the skinned meshes, with
@@ -73,6 +75,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -90,6 +93,12 @@ struct ModelImportSettings
     bool quads = true; // pair triangles into quads (pairQuads)
     int animationFps = 15;
     std::vector<std::string> playOnce; // animations that don't loop
+    struct MarkerSetting
+    {
+        std::string name;
+        double seconds = 0;
+    };
+    std::map<std::string, std::vector<MarkerSetting>> markers; // by animation name
 };
 
 // models/NAME.import.json beside a model.
@@ -134,6 +143,12 @@ struct ConvertedAnimation
     int boneCount = 0, frameCount = 0, fps = 0;
     bool loop = true;
     std::vector<BonePose> poses; // frameCount x boneCount
+    struct Marker
+    {
+        std::string name;
+        int32_t frameRaw = 0; // fx12 raw, in samples (AnimationMarker::frame)
+    };
+    std::vector<Marker> markers; // in time order
 };
 
 struct ModelReport
