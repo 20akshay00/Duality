@@ -27,6 +27,10 @@
 //     u32  signalId        core::hashName(signal name)
 //     u16  to              index of the node record with the method
 //     u32  methodId        core::hashName(method name) }
+//   u16 groupCount (version 9)
+//   groupCount x {
+//     u16  node            index of the node record
+//     u32  groupId         core::hashName(group name) }
 //
 // All integers are little-endian. Fields are packed (no padding), so they are
 // read with memcpy: on the ARM9 a 32-bit load through a pointer from an address
@@ -63,8 +67,8 @@ namespace scene_format {
 
 constexpr char MAGIC[4] = {'D', 'L', 'S', 'C'};
 // 2: connections; 3: layout and screen; 4: Color has an alpha; 5: screen plan; 6: VRAM recipe;
-// 7: 3D properties (Vector3, EulerAngles, Mesh)
-constexpr uint16_t VERSION = 8;
+// 7: 3D properties (Vector3, EulerAngles, Mesh); 8: Material; 9: groups
+constexpr uint16_t VERSION = 9;
 constexpr int HEADER_SIZE = 48;
 constexpr int LAYOUT_OFFSET = 12, SCREEN_OFFSET = 13, PLAN_OFFSET = 16, RECIPE_OFFSET = 36; // in the header
 

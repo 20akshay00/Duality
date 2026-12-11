@@ -79,6 +79,21 @@ void SceneTree::unload()
     single_ = false;
 }
 
+int SceneTree::nodesInGroup(uint32_t groupId, Node **out, int capacity) const
+{
+    int found = 0;
+    for (int i = 0; i < GroupMemberships::count(); i++)
+    {
+        const GroupMembership &pair = GroupMemberships::at(i);
+        if (pair.group != groupId || pair.node->tree() != this)
+            continue;
+        if (found < capacity)
+            out[found] = pair.node;
+        found++;
+    }
+    return found;
+}
+
 void SceneTree::loadScene(const SceneData &scene)
 {
     unload();

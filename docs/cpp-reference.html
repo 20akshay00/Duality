@@ -327,6 +327,12 @@ fx8 m = fx8(someFx12);   // must be written explicitly`,
     Vector2 origin;
 };`,
     where: ["duality/core/math/linalg/transform.h", "duality/core/math/scalar/fixed.h"] },
+  { name: "Bit-fields", since: "C++98 (initializers C++20)", cat: "Classes",
+    summary: "A member that takes only some bits: `bool flag : 1` uses one bit. Neighbouring bit-fields share bytes, which keeps a struct small. Since C++20 they can have a default value where they are declared.",
+    code: `bool readyDone_ : 1 = false;
+bool queuedFree_ : 1 = false;
+uint8_t groupCount_ = 0; // shares the 4 bytes with the flags and a uint16_t`,
+    where: ["duality/nodes/object/node.h"] },
   { name: "Brace initialization", since: "C++11", cat: "Classes",
     summary: "Initialize with `{...}`. For simple structs (aggregates) the values fill the members in order. Also works in return statements and arguments.",
     code: `Vector2 p{1, 2};

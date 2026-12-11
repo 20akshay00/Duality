@@ -19,6 +19,7 @@
 #include "duality/nodes/3d/animation_player.h"
 #include "duality/nodes/3d/particles3d.h"
 #include "duality/nodes/3d/physics/character_body3d.h"
+#include "duality/nodes/tree/scene_tree.h"
 #include "duality/nodes/tree/tween.h"
 
 #include <cstring>
@@ -265,18 +266,18 @@ private:
             return;
         // Brambles within reach, in front (within about 45 degrees of forwards), on the ground plane.
         const fx12 fx = -sinFx(rotation.y), fz = -cosFx(rotation.y);
-        int count = 0;
-        Bramble *const *brambles = Bramble::all(count);
-        for (int i = 0; i < count; i++)
-        {
-            Vector3 to = brambles[i]->globalPosition() - globalPosition();
+        tree()->forEachInGroup("burnable", [&](Node &node) {
+            Bramble *bramble = node.as<Bramble>();
+            if (!bramble)
+                return;
+            Vector3 to = bramble->globalPosition() - globalPosition();
             to.y = 0;
             const fx12 distance = to.length();
             if (distance > fireReach)
-                continue;
+                return;
             if (distance < fx12::fromRaw(2048) || to.x * fx + to.z * fz > distance * fx12::fromRaw(2896))
-                brambles[i]->scorch();
-        }
+                bramble->scorch();
+        });
     }
 
     /// Keeps the fire's roar going while casting (restarted as each one ends), and stops it after.

@@ -25,6 +25,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 class SceneWriter
@@ -55,6 +56,8 @@ public:
 
     // A connection: node `from`'s signal to node `to`'s method (by index).
     void connect(int from, const char *signal, int to, const char *method);
+    // Node `node` is in the group `group` (Node::addToGroup).
+    void addToGroup(int node, const char *group);
 
     // The scene's settings (its file's "layout" and "screen"; scene_data.h). Default: Dual.
     void setSettings(SceneSettings settings) { settings_ = settings; }
@@ -88,6 +91,7 @@ private:
         uint32_t method;
     };
     std::vector<ConnectionRecord> connections_;
+    std::vector<std::pair<int, uint32_t>> groups_; // node index, group ID
 
     uint32_t addString(const char *text);
     void add(int node, const char *property, std::vector<uint8_t> value);

@@ -360,7 +360,7 @@ void overview(const MonitorPanelInput &in)
 
     headingWithLink(in, "Memory", TabMemory);
     sharedTable(in, "memory", {Counter::SceneMemory, Counter::FrameMemory, Counter::Nodes, Counter::Connections,
-                               Counter::Tweens, Counter::TweenSteps});
+                               Counter::Tweens, Counter::TweenSteps, Counter::GroupMemberships});
 
     headingWithLink(in, "Sound", TabSound);
     sharedTable(in, "sound", {Counter::Effects, Counter::StreamGaps});
@@ -700,7 +700,7 @@ void memory(const MonitorPanelInput &in)
         ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch, 1.6f);
         ImGui::TableHeadersRow();
         for (Counter c : {Counter::SceneMemory, Counter::FrameMemory, Counter::Nodes, Counter::Connections,
-                          Counter::Tweens, Counter::TweenSteps})
+                          Counter::Tweens, Counter::TweenSteps, Counter::GroupMemberships})
             counterRow(in, c, -1);
         ImGui::EndTable();
     }

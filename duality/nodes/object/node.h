@@ -32,6 +32,7 @@
 #pragma once
 
 #include "duality/core/color.h"
+#include "duality/core/hash.h"
 #include "duality/core/math/linalg/transform.h"
 #include "duality/nodes/object/registry.h"
 
@@ -211,6 +212,26 @@ public:
     /// `for (Node &child : node.children())` visits each child.
     ChildRange children() const { return {firstChild_}; }
 
+    // --- Groups (group_memberships.h) ---------------------------------------------------
+
+    /// Puts the node in a group, a tag other nodes find it by (`tree()->forEachInGroup("burnable", ...)`).
+    ///
+    /// Nothing happens if it is in the group already. It stays in the group when it leaves the tree
+    /// and comes back, until removeFromGroup() or until it is freed. A scene file's `"groups"` key
+    /// does the same. A game has 128 memberships in all (each node in each of its groups); one more
+    /// panics.
+    void addToGroup(const char *group) { addToGroup(core::hashName(group)); }
+    /// Puts the node in the group with this ID (`core::hashName` of its name).
+    void addToGroup(uint32_t groupId);
+    /// Takes the node out of a group; nothing happens if it isn't in it.
+    void removeFromGroup(const char *group) { removeFromGroup(core::hashName(group)); }
+    /// Takes the node out of the group with this ID (`core::hashName` of its name).
+    void removeFromGroup(uint32_t groupId);
+    /// Whether the node is in a group.
+    bool isInGroup(const char *group) const { return isInGroup(core::hashName(group)); }
+    /// Whether the node is in the group with this ID (`core::hashName` of its name).
+    bool isInGroup(uint32_t groupId) const;
+
     // --- Tweens (tween.h) -----------------------------------------------------------
 
     /// A new tween owned by this node, to animate properties over time.
@@ -247,6 +268,7 @@ private:
     friend class SceneTree;  // the tree may call enterTree/exitTree/propagate
     friend class SignalBase; // keeps incoming_ (signal.h)
     friend struct TweenPool; // keeps tweenRefs_ (tween.cpp)
+    friend struct GroupMemberships; // keeps groupCount_
 
     void enterTree(SceneTree &tree);
     void exitTree();
@@ -263,8 +285,11 @@ private:
     Node *nextSibling_ = nullptr;
 
     SceneTree *tree_ = nullptr; // set while the node is inside a scene tree
-    bool readyDone_ = false;
-    bool queuedFree_ = false;
+    // Bit-fields: the two flags and the group count share 2 bytes beside tweenRefs_, so Node
+    // stays the size it was before groups.
+    bool readyDone_ : 1 = false;
+    bool queuedFree_ : 1 = false;
+    uint8_t groupCount_ = 0; // its pairs in GroupMemberships (0: ~Node skips the scan)
     uint16_t tweenRefs_ = 0; // tweens this node owns + tween steps aimed at it (0: nothing to tell)
     Connection *incoming_ = nullptr; // signal connections whose handler is on this node
 };
