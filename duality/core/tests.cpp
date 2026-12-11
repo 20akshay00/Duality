@@ -133,6 +133,10 @@ static_assert(rightAnglePerspective.projectPoint({0, 0, -3}) == Vector3{0, 0, 1}
 static_assert(rightAnglePerspective.projectPoint({1, 1, -1}) == Vector3{1, 1, -1}); // a near corner
 static_assert(rightAnglePerspective.projectPoint({3, -3, -3}) == Vector3{1, -1, 1}); // a far corner
 static_assert(rightAnglePerspective.toGx().words[11] == -4096); // column z's w: the -1 that makes w = -z
+// A sky's projection: any distance lands just in front of the far plane, the picture unchanged.
+static_assert(rightAnglePerspective.atTheBack().projectPoint({1, 1, -1}) == Vector3{1, 1, fx12::fromRaw(4095)});
+static_assert(rightAnglePerspective.atTheBack().projectPoint({30, -30, -30}) == Vector3{1, -1, fx12::fromRaw(4095)});
+static_assert(rightAnglePerspective.atTheBack(3) * Vector4{0, 0, -2, 1} == Vector4{0, 0, fx12::fromRaw(6 * 4095), 6});
 static_assert(Projection::createOrthogonal(-2, 2, -1, 1, 1, 3).projectPoint({2, 1, -1}) == Vector3{1, 1, -1});
 static_assert(Projection::createOrthogonalAspect(2, 2, 1, 3) == Projection::createOrthogonal(-2, 2, -1, 1, 1, 3));
 static_assert(Projection::fromTransform3D(turnedAndMoved) * Vector4{0, 0, -1, 1} == Vector4{-1, 2, 3, 1});

@@ -9,6 +9,7 @@
 #include "duality/nodes/3d/rear_plane3d.h"
 #include "duality/nodes/3d/shadow_volume3d.h"
 #include "duality/nodes/3d/skeleton3d.h"
+#include "duality/nodes/3d/sky3d.h"
 #include "duality/nodes/3d/sub_viewport.h"
 #include "duality/platform/display_state.h"
 #include "duality/platform/geometry_list.h"
@@ -56,6 +57,7 @@ struct Scene3D
     int lightCount = 0;
     bool toon = false, highlight = false; // a visible mesh uses them
     const RearPlane3D *rearPlane = nullptr; // the last in tree order
+    const Sky3D *sky = nullptr;             // the last visible one in tree order
 };
 
 void survey(const Node &node, Scene3D &scene)
@@ -66,6 +68,8 @@ void survey(const Node &node, Scene3D &scene)
         scene.rearPlane = plane;
     if (const Node3D *n3 = node.as<Node3D>(); n3 && !n3->isVisibleInTree())
         return; // hidden: its subtree too
+    if (const Sky3D *sky = node.as<Sky3D>())
+        scene.sky = sky;
     if (const DirectionalLight3D *light = node.as<DirectionalLight3D>())
         if (scene.lightCount < DirectionalLight3D::MAX_LIGHTS)
             scene.lights[scene.lightCount++] = light;
@@ -342,10 +346,46 @@ void drawParticles(const Particles3D &particles, const Walk &walk)
     }
 }
 
+// A Sky3D's meshes (drawSky): in tree order, none culled or sorted.
+void addSkyMeshes(const Node &node, const Walk &walk)
+{
+    if (const Node3D *n3 = node.as<Node3D>(); n3 && !n3->isVisibleInTree())
+        return;
+    MeshMatrix matrix;
+    const Skeleton3D *skeleton = nullptr;
+    if (const MeshInstance3D *instance = node.as<MeshInstance3D>())
+        if (const Mesh *mesh = instance->mesh;
+            mesh && (mesh->boneCount == 0 || (skeleton = skeletonFor(*instance, *mesh))) &&
+            meshMatrix(walk.view, instance->globalTransform(), mesh->scaleShift, matrix))
+            drawInstance(*instance, skeleton, matrix, walk);
+    for (const Node &child : node.children())
+        addSkyMeshes(child, walk);
+}
+
+// The sky first: seen from its own origin (the camera's turn only) through the camera's projection made
+// atTheBack, then the camera's projection back from the stack (the DS keeps one; drawHalf narrows both).
+void drawSky(const Sky3D &sky, const ViewPoint &camera, bool wBuffer, const Walk &walk)
+{
+    GeometryList &list = walk.list;
+    list.matrixMode(GxMatrixMode::Projection);
+    list.matrixPush();
+    list.viewProjection(camera.projection.atTheBack(wBuffer ? camera.zFar : fx12(1)).toGx());
+    list.matrixMode(GxMatrixMode::PositionVector);
+    const CameraView fromSky{walk.view.inverseRotation, sky.globalPosition()};
+    const Walk skyWalk{fromSky,       walk.scene, walk.table,     walk.ambient, walk.list, walk.owners,
+                       walk.viewports, false,     walk.viewPoint, walk.later,   walk.outlines};
+    addSkyMeshes(sky, skyWalk);
+    list.matrixMode(GxMatrixMode::Projection);
+    list.matrixPop();
+    list.matrixMode(GxMatrixMode::PositionVector);
+}
+
 void addMeshes(const Node &node, const Walk &walk)
 {
     if (const Node3D *n3 = node.as<Node3D>(); n3 && !n3->isVisibleInTree())
         return; // hidden: its subtree too
+    if (node.as<Sky3D>())
+        return; // drawn by drawSky
     if (const MeshInstance3D *instance = node.as<MeshInstance3D>())
     {
         MeshMatrix matrix;
@@ -560,8 +600,8 @@ bool nearer(const PickHit &a, const PickHit &b)
 
 void pickMeshes(Node &node, const CameraView &view, Vector3 viewPoint, int layers, PickHit &best, bool &ran)
 {
-    if (const Node3D *n3 = node.as<Node3D>(); n3 && !n3->isVisibleInTree())
-        return;
+    if (const Node3D *n3 = node.as<Node3D>(); n3 && (!n3->isVisibleInTree() || node.as<Sky3D>()))
+        return; // (the sky is behind everything: never picked)
     if (MeshInstance3D *instance = node.as<MeshInstance3D>(); instance && (instance->layers & layers))
     {
         MeshMatrix matrix;
@@ -849,6 +889,8 @@ Frame3D build(const Node &root, GeometryList &list, ThreeDState &out, const View
     const Walk walk{cv,       scene,     frame.table, uint16_t(env.ambientLightColor.value & 0x7FFF),
                     list,     owners,    viewports,   prepareCulling(view->projection),
                     Vector3{0, 0, -(view->zNear + view->zFar) / 2}, &later, &outlines};
+    if (scene.sky)
+        drawSky(*scene.sky, *view, env.wBuffer, walk);
     addMeshes(root, walk);
     addTranslucent(walk);
     for (int g = 0; g < 8; g++)

@@ -2891,6 +2891,18 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   tests (watertight across shared edges) and the cells walked row by row along the ray, each with the box of the
   ray's piece over that row. What remains is reading the cells' triangle lists (about 60 entries a frame there);
   finer cells or stored triangle boxes would cut it, at a cost in ROM.
+- **Built (G7, 2026-12-11): Sky3D.** The MeshInstance3Ds under a `Sky3D` (`nodes/3d/`) are the sky: the renderer
+  draws them first, seen from the node's origin with the camera's turn only (so the sky never comes nearer or
+  slides), in tree order, never culled, sorted or picked. **Decided: the sky is pushed to the back of the depth
+  range, not drawn without depth.** Opaque polygons always write depth on the DS (POLYGON_ATTR bit 11 lets only
+  translucent ones skip it), and the order of opaque polygons doesn't change the render time. The sky gets its own
+  projection, `Projection::atTheBack`: clip z = w x 4095/4096, so every sky pixel lies just in front of the far
+  plane whatever the mesh's size, and the near plane moves to the camera. With `wBuffer` the depth is w itself, so
+  the whole projection is also multiplied by zFar (the picture unchanged): sky points 1 m or more away then lie
+  behind everything (checked in the PC model only). The projection is loaded between a PUSH and a POP of the
+  projection stack (one entry on the DS), and `GeometryList::viewProjection` records it so multipass's `drawHalf`
+  narrows it with the screen's. Cost: 16 + 3 words of commands; the dome's polygons as before. Decided with the
+  owner: a node, not a ScreenEnvironment property (a sky of several meshes and materials works as it is).
 - **Built (3D-19 part 2, 2026-12-06): shapes in the editor, the walking demo.** The 3D view draws every
   CollisionObject3D's shape as lines (`editor/canvas/view_3d/collision_shape_lines.*`, the 2D shape green; the
   selected one bright): depth-tested like the grid, but a hidden part shows at a quarter (`ViewLine::behindAlpha`)
