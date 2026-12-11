@@ -9,6 +9,7 @@
 #include "tests/check.h"
 
 #include <cstdlib>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -252,6 +253,43 @@ TEST(texture3d_compressed_4x4_decodes_close_to_the_image)
         CHECK(size_t(index & 0x3FFF) * 2 + 2 <= b.t.palette.size());
     CHECK(meanError(img, b.t) < 6.0);
     CHECK(b.t.reducedFrom == 0); // encoding, not a reduction to note
+}
+
+TEST(texture3d_cache_gives_what_ptexconv_gives)
+{
+    namespace fs = std::filesystem;
+    const fs::path folder = fs::temp_directory_path() / "duality_texture_cache_test";
+    fs::remove_all(folder);
+    auto entries = [&] {
+        int n = 0;
+        for (const fs::directory_entry &e : fs::directory_iterator(folder))
+            n += e.path().extension() == ".tex3d";
+        return n;
+    };
+    auto same = [](const BakedTexture3D &a, const BakedTexture3D &b) {
+        return a.texels == b.texels && a.blockIndices == b.blockIndices && a.palette == b.palette &&
+               a.colour0Transparent == b.colour0Transparent;
+    };
+    const ArtImage img = gradient(32, 32);
+    const Baked direct = bake(img, TexelFormat::Compressed4x4);
+
+    setTexture3DCacheFolder(folder.string());
+    const Baked stored = bake(img, TexelFormat::Compressed4x4);
+    CHECK(stored.ok && same(stored.t, direct.t));
+    CHECK(entries() == 1);
+    const Baked loaded = bake(img, TexelFormat::Compressed4x4); // from the cache
+    CHECK(loaded.ok && same(loaded.t, direct.t));
+    CHECK(entries() == 1);
+    CHECK(bake(img, TexelFormat::Palette16).ok); // other settings: an entry of their own
+    CHECK(entries() == 2);
+
+    for (const fs::directory_entry &e : fs::directory_iterator(folder)) // a damaged entry is converted again
+        fs::resize_file(e.path(), 10);
+    const Baked again = bake(img, TexelFormat::Compressed4x4);
+    CHECK(again.ok && same(again.t, direct.t));
+
+    setTexture3DCacheFolder("");
+    fs::remove_all(folder);
 }
 
 TEST(texture3d_compressed_4x4_keeps_transparent_texels)

@@ -563,6 +563,12 @@ fs::path rel = fs::path(path).lexically_relative(root);  // "art/characters/robo
 rel.replace_extension();                                 // -> "characters/robot"
 std::string name = rel.generic_string();`,
     where: ["duality/platform/pc/main.cpp", "duality/asset_pipeline/art/art_converter.cpp"] },
+  { name: "std::random_device", since: "C++11", cat: "Types and syntax",
+    summary: "A source of non-deterministic numbers from the operating system; calling one gives an unsigned int. Slow, so it seeds a generator rather than serving as one. PC only: the texture cache names each run's temporary file with one, so two converter runs working in parallel never write to the same file.",
+    julia: "Like rand(RandomDevice(), UInt32).",
+    code: `#include <random>
+partial += "." + std::to_string(std::random_device{}()) + ".partial";`,
+    where: ["duality/asset_pipeline/art/texture_3d_converter.cpp"] },
   { name: "std::string_view", since: "C++17", cat: "Types and syntax",
     summary: "A view of characters that live somewhere else: a pointer and a length, no copy. Taking a part of it (substr) or cutting the front off is free, so a reader can walk a text line by line and word by word without making strings. It must not outlive the text it looks at. PC only: the PC host's input scripts are read this way.",
     julia: "Like a SubString: indexes into the parent string without copying it.",

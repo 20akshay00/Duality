@@ -291,6 +291,9 @@ $(shell mkdir -p $(BUILDDIR); echo "$(sort $(MODEL_INPUTS))" > $(MODEL_INPUTS_LI
         cmp -s $(MODEL_INPUTS_LIST).new $(MODEL_INPUTS_LIST) || cp $(MODEL_INPUTS_LIST).new $(MODEL_INPUTS_LIST); \
         rm -f $(MODEL_INPUTS_LIST).new)
 MODELS_STAMP      := $(BUILDDIR)/models.stamp
+# ptexconv's results kept between runs (setTexture3DCacheFolder): a texture is encoded again only
+# when its pixels or settings change. `build clean` empties it.
+TEXTURE_CACHE     := --texture-cache $(BUILDDIR)/texture_cache
 # The converter's own part: the layers it is built from (asset_pipeline/models includes only
 # asset_pipeline/project and art, render, platform and core: tools/check_layers.py --graph), the
 # vendored libraries and dlscene's main. Not the game's sources, which relink dlscene for the
@@ -528,7 +531,7 @@ $(FONTS_OBJ): $(FONTS_CPP)
 # changes. dlscene finds the files itself (folders may be nested, names may have spaces).
 $(ART_CPP): $(DLSCENE) FORCE
 	@echo "  DLART   $(ARTDIR)/"
-	$(V)$(DLSCENE) --art-out $@ --art-root "$(ARTDIR)"
+	$(V)$(DLSCENE) --art-out $@ --art-root "$(ARTDIR)" $(TEXTURE_CACHE)
 
 $(ART_OBJ): $(ART_CPP)
 	@echo "  CXX     $<"
@@ -561,7 +564,7 @@ $(MAPS_OBJ): $(MAPS_CPP)
 # and the models' own materials that no file replaces (section 5j).
 $(MATERIALS_CPP): $(DLSCENE) FORCE
 	@echo "  DLMAT   $(MATERIALDIR)/"
-	$(V)$(DLSCENE) --materials-out $@ --material-root "$(MATERIALDIR)" --art-root "$(ARTDIR)" --model-root "$(MODELDIR)"
+	$(V)$(DLSCENE) --materials-out $@ --material-root "$(MATERIALDIR)" --art-root "$(ARTDIR)" --model-root "$(MODELDIR)" $(TEXTURE_CACHE)
 
 $(MATERIALS_OBJ): $(MATERIALS_CPP)
 	@echo "  CXX     $<"
@@ -571,7 +574,7 @@ $(MATERIALS_OBJ): $(MATERIALS_CPP)
 # Particle effects: every EFFECTDIR/NAME.effect.json as a ParticleEffect (3D-21).
 $(EFFECTS_CPP): $(DLSCENE) FORCE
 	@echo "  DLFX    $(EFFECTDIR)/"
-	$(V)$(DLSCENE) --effects-out $@ --effect-root "$(EFFECTDIR)" --art-root "$(ARTDIR)"
+	$(V)$(DLSCENE) --effects-out $@ --effect-root "$(EFFECTDIR)" --art-root "$(ARTDIR)" $(TEXTURE_CACHE)
 
 $(EFFECTS_OBJ): $(EFFECTS_CPP)
 	@echo "  CXX     $<"
@@ -584,12 +587,12 @@ $(EFFECTS_OBJ): $(EFFECTS_CPP)
 # itself is rewritten only when the result changes, so its time can't serve.
 $(MODELS_STAMP): $(MODEL_CONVERTER_OBJS) $(MODEL_INPUTS) $(MODEL_INPUTS_LIST) | $(DLSCENE)
 	@echo "  DLMODEL $(MODELDIR)/"
-	$(V)$(DLSCENE) --models-out $(MODELS_CPP) --model-root "$(MODELDIR)" --art-root "$(ARTDIR)"
+	$(V)$(DLSCENE) --models-out $(MODELS_CPP) --model-root "$(MODELDIR)" --art-root "$(ARTDIR)" $(TEXTURE_CACHE)
 	@touch $@
 
 $(MODELS_CPP): $(MODELS_STAMP)
 	@test -f $@ || { echo "  DLMODEL $(MODELDIR)/"; \
-	    $(DLSCENE) --models-out $@ --model-root "$(MODELDIR)" --art-root "$(ARTDIR)"; }
+	    $(DLSCENE) --models-out $@ --model-root "$(MODELDIR)" --art-root "$(ARTDIR)" $(TEXTURE_CACHE); }
 
 $(MODELS_OBJ): $(MODELS_CPP)
 	@echo "  CXX     $<"
@@ -812,7 +815,7 @@ $(PC_FONTS_CPP).o: $(PC_FONTS_CPP)
 $(PC_ART_CPP): $(DLSCENE) FORCE
 	@echo "  DLART   $(ARTDIR)/"
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --art-out $@ --art-root "$(ARTDIR)"
+	$(V)$(DLSCENE) --art-out $@ --art-root "$(ARTDIR)" $(TEXTURE_CACHE)
 
 $(PC_ART_CPP).o: $(PC_ART_CPP)
 	@echo "  PCCXX   $<"
@@ -846,7 +849,7 @@ $(PC_MAPS_CPP).o: $(PC_MAPS_CPP)
 $(PC_MATERIALS_CPP): $(DLSCENE) FORCE
 	@echo "  DLMAT   $(MATERIALDIR)/"
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --materials-out $@ --material-root "$(MATERIALDIR)" --art-root "$(ARTDIR)" --model-root "$(MODELDIR)"
+	$(V)$(DLSCENE) --materials-out $@ --material-root "$(MATERIALDIR)" --art-root "$(ARTDIR)" --model-root "$(MODELDIR)" $(TEXTURE_CACHE)
 
 $(PC_MATERIALS_CPP).o: $(PC_MATERIALS_CPP)
 	@echo "  PCCXX   $<"
@@ -857,7 +860,7 @@ $(PC_MATERIALS_CPP).o: $(PC_MATERIALS_CPP)
 $(PC_EFFECTS_CPP): $(DLSCENE) FORCE
 	@echo "  DLFX    $(EFFECTDIR)/"
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --effects-out $@ --effect-root "$(EFFECTDIR)" --art-root "$(ARTDIR)"
+	$(V)$(DLSCENE) --effects-out $@ --effect-root "$(EFFECTDIR)" --art-root "$(ARTDIR)" $(TEXTURE_CACHE)
 
 $(PC_EFFECTS_CPP).o: $(PC_EFFECTS_CPP)
 	@echo "  PCCXX   $<"
