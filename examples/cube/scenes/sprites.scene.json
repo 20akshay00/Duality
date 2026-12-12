@@ -1,0 +1,29 @@
+{
+  // Sprites in the 3D world (G10): pixel-art robots (AnimatedSprite3D) walking round a house, one behind
+  // it and one in front, hidden by its walls where they pass behind. They stand Upright: turn the camera
+  // with the D-pad (the Turntable) and they keep facing it, and stay standing as it tilts. Their pixelSize,
+  // 0.048 m, is Camera3D::pixelSizeAt(6): pixel-exact 6 m from the camera, where the house stands. A shows
+  // 64 more robots (source/sprite_crowd.h), Select the frame times. Start: the cube scene.
+  "nodes": [
+    { "name": "Sprites", "type": "Node3D" },
+    { "name": "Environment", "type": "ScreenEnvironment", "parent": ".",
+      "props": { "ambientLightColor": "#506070", "clearColor": "#a0b0c8" } },
+    { "name": "Sun", "type": "DirectionalLight3D", "parent": ".",
+      "props": { "rotation": [-50, 30, 0], "lightColor": "#fff0d0" } },
+    { "name": "Pivot", "type": "Turntable", "parent": ".",
+      "props": { "rotation": [-30, 0, 0], "nextScene": "cube" } },
+    { "name": "Camera", "type": "Camera3D", "parent": "Pivot",
+      "props": { "position": [0, 0, 6], "zNear": 0.5, "zFar": 40, "current": true } },
+    { "name": "Floor", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "PlaneMesh", "materialOverride": "ground", "scale": [14, 1, 14] } },
+    { "name": "House", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "BoxMesh", "materialOverride": "clay", "position": [0, 1, 0], "scale": [3, 2, 2] } },
+    { "name": "Behind", "type": "PacingSprite", "parent": ".",
+      "props": { "texture": "characters/robot_anim", "animation": "Walk", "pixelSize": 0.048,
+                 "position": [-3, 0, -2], "path": [6, 0, 0] } },
+    { "name": "InFront", "type": "PacingSprite", "parent": ".",
+      "props": { "texture": "characters/robot_anim", "animation": "Walk", "pixelSize": 0.048,
+                 "position": [3, 0, 2], "path": [-6, 0, 0], "walkFrames": 300 } },
+    { "name": "Crowd", "type": "SpriteCrowd", "parent": "." }
+  ]
+}

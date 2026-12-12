@@ -46,6 +46,7 @@
 #include "duality/platform/gx_command.h"
 #include "duality/platform/vram_recipe.h"
 #include "duality/render/3d/particle_quads.h"
+#include "duality/render/3d/world_sprite_quads.h"
 
 #include <cstdint>
 
@@ -115,6 +116,8 @@ MeshInstance3D *pick(Node &root, const ViewPoint &view, Vector2 screenPoint, int
 // opaque ones, farthest first (by their origin's depth from the camera), and the frame swaps with manual
 // sorting so the hardware keeps that order. Past this many in a frame, the rest are added unsorted.
 constexpr int MAX_SORTED_TRANSLUCENT = 64;
+// Opaque Sprite3Ds kept for one run after the walk; more are drawn each with its own BEGIN.
+constexpr int MAX_OPAQUE_SPRITES = 64;
 
 // Who has the screen's toon table this frame.
 enum class ShadeTable : uint8_t
@@ -167,6 +170,7 @@ struct Frame3D
     bool translucent = false; // translucent meshes were added: swap with manual sorting
     int culled = 0;           // meshes left out by the box test
     ParticleQuadCounts particles; // Particles3D's quads drawn (and left out) this frame
+    SpriteQuadCounts sprites;     // Sprite3Ds' quads drawn (and left out) this frame
     // Outline colours drawn wrong: past the 8 groups, or in a group a plain polygonId also uses.
     int outlinesLeftOut = 0;
 };

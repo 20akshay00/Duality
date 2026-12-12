@@ -27,7 +27,7 @@ later step cheaper and safer), then the rest as the game needs them.
 | G7 sky node | done 2026-12-12, commit "G7: Sky3D, a sky drawn behind everything" |
 | G8 per-texture formats in model import settings | done 2026-12-12, commit "G8: per-texture formats in model import settings" |
 | G9 tidy the look test's workarounds | not started; after G4-G8 |
-| G10 sprites in the 3D world (Sprite3D) | not started |
+| G10 sprites in the 3D world (Sprite3D) | done 2026-12-12, commit "G10: Sprite3D and AnimatedSprite3D, sprites in the 3D world"; open: frame cost of 64 sprites in melonDS (`examples/cube`, replay `sprite_crowd.txt`) |
 
 ## G1 Quads from glTF
 
@@ -183,7 +183,10 @@ Three limits are found only when the game runs, as a panic. Each was met in the 
   the current camera and the depth test, from a sprite texture with frames (the same art as `Sprite2D`,
   uploaded as a 3D texture). Properties: frame, flip, tint, alpha, pixel size, how it turns to the
   camera. It reuses the quad writing in `sprite_quads` and the camera maths the particles use.
-- **Decisions to confirm:**
+- **Decided (2026-12-12, architecture.md "Sprite3D"):** three billboard modes, Upright the default, the
+  node's turn as the character's facing (mirrored to the camera); the pivot at the bottom middle plus an
+  `offset`; `pixelSize` with `Camera3D::pixelSizeAt`; AnimatedSprite3D built in the same piece. The
+  questions as they were put:
   - How it turns: all the way to the camera, only about the vertical axis (Black/White's way: stays
     upright when the camera tilts), or not at all.
   - Pixel-exact size: a world size per texel chosen so one texel covers one screen pixel at a reference

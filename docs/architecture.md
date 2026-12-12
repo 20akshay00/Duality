@@ -2905,6 +2905,28 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   projection stack (one entry on the DS), and `GeometryList::viewProjection` records it so multipass's `drawHalf`
   narrows it with the screen's. Cost: 16 + 3 words of commands; the dome's polygons as before. Decided with the
   owner: a node, not a ScreenEnvironment property (a sky of several meshes and materials works as it is).
+- **Built (G10, 2026-12-12): Sprite3D and AnimatedSprite3D.** Pixel art standing in the 3D world
+  (`nodes/3d/sprites/`): one textured quad each, through the camera's projection and the depth test, so a
+  character passes behind a wall and shrinks with distance (the screen-space quads of `render/3d/sprite_quads.h`
+  can't). The texture is a Sprite2D's art in its quad form (`Texture::acquireQuad`, held while in the tree). The
+  renderer keeps opaque sprites for one run after the walk (up to 64, so a run of one look shares a BEGIN) and
+  sorts see-through ones among the translucent meshes by their pivot. **Decided with the owner:** three
+  billboard modes, Upright the default (turns about the vertical axis only: stays standing as the camera
+  tilts), Full and Fixed (the node's own x-y plane); the pivot is the picture's bottom middle, plus an `offset`
+  in texels; the size is `pixelSize` metres per texel, with `Camera3D::pixelSizeAt(distance)` giving the value
+  that is pixel-exact at a distance (fx12 rounds it to 1/4096 m: under a quarter pixel across 64 texels);
+  AnimatedSprite3D now, its stepping shared with AnimatedSprite2D in `render/textures/texture_animation_playback.h`.
+  **Decided with the owner (found in the example: a robot walked backwards once the camera went round): the
+  node's turn is the character's facing.** In Upright and Full the node's +x is the art's right in the world;
+  the picture is mirrored when that points to the camera's left (its x in the view below 0), and `flipH`
+  mirrors on top. Side-view art is drawn facing right; scripts turn the node to where it walks.
+  **Decided: each quad gets its own position matrix** (identity, then a translation to its pivot, 5 words), its
+  corners sent relative to it in VTX_16's full precision; particles' shared scale-by-16 matrix would place an
+  edge only to 4 mm, an eighth of a texel at the default size. The matrix changes inside a BEGIN, as skinned
+  meshes' restores already do. Cost: 26 words and 1 polygon a quad like the one before it (38 with a new
+  texture, palette and attributes). Not pickable by pixel in the editor's 3D view (its own-word polygons have no
+  call owner): its marker selects it. Example: `examples/cube`, scene `sprites` (replay `sprite_crowd.txt`
+  shows 64).
 - **Built (3D-19 part 2, 2026-12-06): shapes in the editor, the walking demo.** The 3D view draws every
   CollisionObject3D's shape as lines (`editor/canvas/view_3d/collision_shape_lines.*`, the 2D shape green; the
   selected one bright): depth-tested like the grid, but a hidden part shows at a quarter (`ViewLine::behindAlpha`)

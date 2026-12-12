@@ -159,6 +159,10 @@ Conventions later pieces rely on (each piece's full decisions, with their reason
   frame in the look test, the ray 0.23 ms; architecture.md, "SpringArm3D".
 - **A sky is pushed to the back of the depth range** (G7, 2026-12-11): the DS can't draw opaque polygons
   without writing depth, so a `Sky3D`'s meshes get a projection with z = w x 4095/4096; architecture.md, "Sky3D".
+- **Sprites in the world stand Upright by default, feet on the pivot** (G10, 2026-12-12): one quad each with
+  its own translation matrix (pixel-exact edges); `pixelSize` metres per texel, `Camera3D::pixelSizeAt` for
+  the exact value; the node's turn is the character's facing, mirrored to the camera; architecture.md,
+  "Sprite3D".
 
 ## Research (2026-11-29)
 

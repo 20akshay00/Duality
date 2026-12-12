@@ -66,6 +66,15 @@ Projection Camera3D::cameraProjection(fx12 aspect) const
     return Projection::createPerspective(fov, aspect, zNear, zFar);
 }
 
+// The screen's 192 rows span 2 d tan(fov / 2) metres at distance d (Projection::createPerspective's height).
+fx12 Camera3D::pixelSizeAt(fx12 distance) const
+{
+    if (projection == CameraProjection::Orthogonal)
+        return size / 192;
+    const int half = fov / 2;
+    return distance * 2 * sinFx(half) / cosFx(half) / 192;
+}
+
 Vector3 Camera3D::projectRayOrigin(Vector2 screenPoint) const
 {
     const Transform3D t = globalTransform();
