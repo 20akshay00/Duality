@@ -1061,7 +1061,13 @@ void EditorApp::chooseProjectFolder()
         if (files && files[0])
             app->chosenFolder_ = files[0];
     };
-    const std::string start = project_.isOpen() ? project_.folder() : "";
+    // In the folder holding the game opened last, so it and its siblings are a click away
+    // (Windows' dialog wants '\' separators there).
+    std::string start;
+    std::error_code ec;
+    if (const std::string last = settings_.lastProject(); !last.empty())
+        if (std::filesystem::path parent = utf8Path(last).parent_path(); std::filesystem::is_directory(parent, ec))
+            start = utf8Text(parent.make_preferred());
     SDL_ShowOpenFolderDialog(answer, this, window_, start.empty() ? nullptr : start.c_str(), false);
 }
 
