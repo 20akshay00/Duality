@@ -9,11 +9,12 @@ plain-C++ parts are tested by `tools/test.mk` (`tests/editor/`).
 - `document/`: the open scene as data and undoable commands, no ImGui (its own CLAUDE.md).
 - `output_log/`: the Output panel's messages and their colouring. It sits low because `project/`'s builds
   write to it.
-- `project/`: the open game, mostly plain C++ and tested. `game_folder/`: its files and the FileSystem
+- `project/`: the open game, mostly plain C++ and tested; `project_list/`: the games on this machine (the
+  project list's rows, the scan for games, rename and duplicate). `game_folder/`: its files and the FileSystem
   panel's operations on them; `node_types/`: the type catalog and what reads it (script templates, signal
   connections, configuration warnings, the preview's assets); `builds/`: Play and export
   (`game_runner.h`), the registry build, the build's problems, the DSi watch, the toolchain's search and its install or
-  removal (`toolchain_install.h`). The three don't include
+  removal (`toolchain_install.h`). The four don't include
   each other.
 - `widgets/`: ImGui pieces drawn the editor's way, holding no editor state: the slim checkbox, `text_input`, pixel icons and logo, `tree_row` (both trees' rows), the focus border, drag
   payloads, the screen plan's fields, and `AppCommandList` (named commands with shortcuts, drawn as menu
@@ -23,8 +24,8 @@ plain-C++ parts are tested by `tools/test.mk` (`tests/editor/`).
   `view_3d/` (the free 3D view drawn by the PC's models of the DS 3D engines; it reuses view_2d's
   `CanvasPoint`). `canvas_panel.h`, loose at the top, puts the tabs together.
 - `panels/`: `scene/` (scene tree, inspector, signals and the dialogs that act on nodes), `assets/`
-  (FileSystem, asset inspector, chip sounds, quick open), `output/` (Output, Problems, DSi); Docs and
-  project settings at the top. The three don't include each other.
+  (FileSystem, asset inspector, chip sounds, quick open), `output/` (Output, Problems, DSi); Docs,
+  project settings and the project list (shown while no game is open) at the top. The three don't include each other.
 - `app/`: `EditorApp` (start here: `editor_app.h`), `editor_app.cpp` frame and life cycle,
   `editor_commands.cpp` every command, `editor_menu_bar.cpp` menus and Play; per-user settings, the command
   palette, the external code editor and the window's place on the desktop.

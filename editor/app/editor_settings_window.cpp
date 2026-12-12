@@ -1,6 +1,8 @@
 #include "editor/app/editor_settings_window.h"
 
 #include "editor/app/code_editor.h"
+#include "editor/widgets/editor_checkbox.h"
+#include "editor/widgets/editor_metrics.h"
 #include "editor/widgets/text_input.h"
 #include "duality/asset_pipeline/project/utf8_path.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
@@ -36,9 +38,10 @@ std::string forwardSlashes(std::string path)
 
 } // namespace
 
-void EditorSettingsWindow::open(const EditorSettings &settings)
+void EditorSettingsWindow::open(const EditorSettings &settings, Tab tab)
 {
     open_ = true;
+    selectTab_ = tab;
     codeEditor_ = settings.codeEditorCommand();
     emulators_ = settings.emulators();
     savedNames_.clear();
@@ -84,6 +87,19 @@ void EditorSettingsWindow::draw(EditorSettings &settings, SDL_Window *window, co
             }
             chosen_.reset();
         }
+        if (chosenFolder_ && chosenFolder_->first == SCAN_FOLDER)
+        {
+            std::vector<std::string> folders = settings.scanFolders();
+            const std::string folder = normalProjectFolder(chosenFolder_->second);
+            if (std::find(folders.begin(), folders.end(), folder) == folders.end())
+            {
+                folders.push_back(folder);
+                settings.setScanFolders(folders);
+                settings.save();
+                scanFoldersChanged_ = true;
+            }
+            chosenFolder_.reset();
+        }
         if (chosenFolder_)
         {
             std::string *fields[] = {&toolchain_.msys2, &toolchain_.wonderful, &toolchain_.blocksds};
@@ -104,11 +120,20 @@ void EditorSettingsWindow::draw(EditorSettings &settings, SDL_Window *window, co
     ImGui::PopStyleVar();
     if (shown && ImGui::BeginTabBar("##tabs"))
     {
-        if (ImGui::BeginTabItem("Paths"))
+        const auto flags = [&](Tab tab) {
+            return selectTab_ == tab ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
+        };
+        if (ImGui::BeginTabItem("Paths", nullptr, flags(Tab::Paths)))
         {
             drawPaths(settings, window, toolchain, engineFolder);
             ImGui::EndTabItem();
         }
+        if (ImGui::BeginTabItem("Project list", nullptr, flags(Tab::ProjectList)))
+        {
+            drawProjectList(settings, window);
+            ImGui::EndTabItem();
+        }
+        selectTab_.reset();
         ImGui::EndTabBar();
     }
     ImGui::End();
@@ -216,6 +241,53 @@ void EditorSettingsWindow::drawToolchain(EditorSettings &settings, SDL_Window *w
     if (ImGui::Button("Check again"))
         toolchainChanged_ = true;
     hoverHelp("Look for the toolchain again, after installing or moving one.");
+}
+
+void EditorSettingsWindow::drawProjectList(EditorSettings &settings, SDL_Window *window)
+{
+    bool start = settings.startInProjectList();
+    if (editor_checkbox::draw("Start in the project list", &start))
+    {
+        settings.setStartInProjectList(start);
+        settings.save();
+    }
+    hoverHelp("Off: the editor opens the game opened last. tools\\editor.cmd FOLDER always opens FOLDER.");
+
+    ImGui::SeparatorText("Scan folders");
+    ImGui::TextWrapped("The list searches these folders, and every folder inside them, for games (folders with a "
+                       "project.json), when it opens and on Rescan. build/ folders are skipped.");
+    std::vector<std::string> folders = settings.scanFolders();
+    std::optional<size_t> removed;
+    for (size_t i = 0; i < folders.size(); ++i)
+    {
+        ImGui::PushID(int(i));
+        if (ImGui::SmallButton("Remove"))
+            removed = i;
+        hoverHelp("Stop scanning this folder. Games found in it stay in the list.");
+        ImGui::SameLine(0, editor_metrics::inGroup());
+        ImGui::TextUnformatted(folders[i].c_str());
+        ImGui::PopID();
+    }
+    if (folders.empty())
+        ImGui::TextDisabled("None yet.");
+    if (removed)
+    {
+        folders.erase(folders.begin() + std::ptrdiff_t(*removed));
+        settings.setScanFolders(folders);
+        settings.save();
+    }
+    if (ImGui::Button("Add..."))
+        browseFolder(SCAN_FOLDER, "", window);
+    ImGui::SameLine(0, editor_metrics::inGroup());
+    ImGui::BeginDisabled(folders.empty());
+    if (ImGui::Button("Rescan"))
+    {
+        settings.clearRemovedProjects();
+        settings.save();
+        scanFoldersChanged_ = true;
+    }
+    ImGui::EndDisabled();
+    hoverHelp("Search the folders again, bringing back games removed from the list.");
 }
 
 void EditorSettingsWindow::browseFolder(int field, const std::string &start, SDL_Window *window)

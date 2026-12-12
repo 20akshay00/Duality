@@ -46,9 +46,11 @@
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <utility>
 
 namespace {
 
@@ -65,8 +67,10 @@ int EditorApp::run(const std::string &projectFolder)
     registerCommands();
     if (!projectFolder.empty())
         openProject(projectFolder);
-    else if (!settings_.recentProjects().empty())
-        openProject(settings_.recentProjects().front());
+    else if (!settings_.startInProjectList() && !settings_.lastProject().empty())
+        openProject(settings_.lastProject());
+    if (!project_.isOpen())
+        refreshProjectList(true);
 
     while (running_)
     {
@@ -226,6 +230,7 @@ void EditorApp::shutdown()
     modelPreview_.reset();
     assets_.clear();
     canvasTextures_.reset();
+    projectList_.releaseTextures();
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
@@ -246,13 +251,17 @@ void EditorApp::openProject(const std::string &folder)
     if (!project.open(folder, error))
     {
         log_.error(error);
-        settings_.removeRecentProject(folder);
+        if (!project_.isOpen())
+        {
+            projectList_.setProblem(error);
+            refreshProjectList(false); // the list shows it greyed
+        }
         return;
     }
     while (scenes_.count() > 0)
         closeScene(scenes_.at(0));
     project_ = project;
-    settings_.addRecentProject(project_.folder());
+    settings_.projectOpened(project_.folder(), int64_t(std::time(nullptr)));
     settings_.save();
     log_.info("Opened " + project_.settings().title + " (" + project_.folder() + ")");
     loadAssets();
@@ -260,6 +269,129 @@ void EditorApp::openProject(const std::string &folder)
     watcher_.watch(project_.folder());
     if (!project_.settings().startScene.empty())
         openScene(project_.settings().startScene);
+}
+
+// --- The project list ----------------------------------------------------------------------------
+
+void EditorApp::requestProjectList()
+{
+    if (!closing_.empty())
+        return; // already asking
+    for (int i = 0; i < scenes_.count(); i++)
+        if (scenes_.at(i).isDirty())
+            closing_.push_back(&scenes_.at(i));
+    if (closing_.empty())
+        closeProject();
+    else
+        listAfterClosing_ = true;
+}
+
+void EditorApp::closeProject()
+{
+    while (scenes_.count() > 0)
+        closeScene(scenes_.at(0));
+    if (canvas_.dragging())
+        canvas_.cancelDrag(*preview_);
+    preview_->unload();
+    alongside_->unload();
+    modelPreview_->unload();
+    previewDoc_ = nullptr;
+    canvasTextures_->clear();
+    assets_.clear();
+    registry_.watch("", engineFolder_);
+    watcher_.watch("");
+    inspectFile_ = false;
+    project_ = EditorProject();
+    refreshProjectList(true);
+}
+
+void EditorApp::refreshProjectList(bool scan)
+{
+    if (scan && !settings_.scanFolders().empty())
+        projectScan_.start(settings_.scanFolders()); // its games join the list when it ends (drawProjectList)
+    std::vector<ProjectListRow> rows;
+    for (const KnownProject &k : settings_.projects())
+        rows.push_back(readProjectListRow(k));
+    projectList_.setRows(std::move(rows));
+}
+
+void EditorApp::drawProjectList()
+{
+    if (std::optional<std::vector<std::string>> found = projectScan_.poll())
+    {
+        if (addScannedProjects(settings_.projects(), *found, settings_.removedProjects()))
+            settings_.save();
+        refreshProjectList(false);
+    }
+    if (std::optional<ProjectListAction> action =
+            projectList_.draw(renderer_, engineFolder_ + "/tools/icon.bmp", projectListTags(settings_.projects()),
+                              !settings_.scanFolders().empty(), projectScan_.running()))
+        projectListAction(*action);
+}
+
+void EditorApp::projectListAction(const ProjectListAction &action)
+{
+    using Kind = ProjectListAction::Kind;
+    const auto known = [&]() -> KnownProject * {
+        for (KnownProject &k : settings_.projects())
+            if (k.folder == action.folder)
+                return &k;
+        return nullptr;
+    };
+    projectList_.setProblem("");
+    switch (action.kind)
+    {
+    case Kind::Open:
+        openProject(action.folder);
+        return;
+    case Kind::OpenOther:
+        chooseProjectFolder();
+        return;
+    case Kind::ShowInExplorer:
+        openExternally(action.folder);
+        return;
+    case Kind::ScanFolders:
+        editorSettings_.open(settings_, EditorSettingsWindow::Tab::ProjectList);
+        return;
+    case Kind::Rename:
+        projectList_.setProblem(renameProjectTitle(action.folder, action.text));
+        break;
+    case Kind::Duplicate:
+    {
+        std::string copy;
+        const std::string problem = duplicateProject(action.folder, copy);
+        projectList_.setProblem(problem);
+        if (problem.empty())
+        {
+            KnownProject k{copy, 0, false, known() ? known()->tags : std::vector<std::string>{}};
+            settings_.projects().push_back(k);
+        }
+        break;
+    }
+    case Kind::Remove:
+        settings_.removeProject(action.folder);
+        break;
+    case Kind::RemoveMissing:
+        for (const ProjectListRow &r : projectList_.rows())
+            if (r.missing)
+                settings_.removeProject(r.known.folder);
+        break;
+    case Kind::ToggleFavourite:
+        if (KnownProject *k = known())
+            k->favourite = !k->favourite;
+        break;
+    case Kind::SetTags:
+        if (KnownProject *k = known())
+            k->tags = parseProjectTags(action.text);
+        break;
+    case Kind::Rescan:
+        settings_.clearRemovedProjects();
+        settings_.save();
+        refreshProjectList(true);
+        return;
+    }
+    settings_.save();
+    refreshProjectList(false);
 }
 
 void EditorApp::loadAssets()
@@ -1423,35 +1555,8 @@ void EditorApp::requestQuit()
 
 // --- Drawing ---------------------------------------------------------------------------------------
 
-void EditorApp::frame()
+void EditorApp::drawProjectWindows()
 {
-    ImGui_ImplSDLRenderer3_NewFrame();
-    ImGui_ImplSDL3_NewFrame();
-    ImGui::NewFrame();
-
-    commands_.handleShortcuts();
-    pollToolchainInstall();
-    // One build at a time in the game's folder: the types update waits for Play's build,
-    // and Play for a types update.
-    if (project_.isOpen() && runner_.state() != GameRunner::State::Building)
-        pollRegistry();
-    if (pendingPlay_ && !registry_.running())
-    {
-        runner_.play(*pendingPlay_);
-        pendingPlay_.reset();
-    }
-    runner_.poll(log_);
-    if (std::optional<std::string> mac = runner_.takeSentDsi())
-    {
-        settings_.setDsiMac(project_.folder(), *mac);
-        settings_.save();
-        dsiWatch_.ensureWatching(*mac, log_);
-    }
-    if (project_.isOpen())
-        pollOutsideChanges();
-    for (const std::string &e : codeEditor_.poll())
-        log_.error(e);
-
     const ImGuiID dockspace = ImGui::GetID("editor dockspace");
     if (resetLayout_)
     {
@@ -1532,12 +1637,52 @@ void EditorApp::frame()
     canvasTextures_->endFrame();
     if (!open.empty())
         openScene(open);
+}
+
+void EditorApp::frame()
+{
+    ImGui_ImplSDLRenderer3_NewFrame();
+    ImGui_ImplSDL3_NewFrame();
+    ImGui::NewFrame();
+
+    commands_.handleShortcuts();
+    pollToolchainInstall();
+    // One build at a time in the game's folder: the types update waits for Play's build,
+    // and Play for a types update.
+    if (project_.isOpen() && runner_.state() != GameRunner::State::Building)
+        pollRegistry();
+    if (pendingPlay_ && !registry_.running())
+    {
+        runner_.play(*pendingPlay_);
+        pendingPlay_.reset();
+    }
+    runner_.poll(log_);
+    if (std::optional<std::string> mac = runner_.takeSentDsi())
+    {
+        settings_.setDsiMac(project_.folder(), *mac);
+        settings_.save();
+        dsiWatch_.ensureWatching(*mac, log_);
+    }
+    if (project_.isOpen())
+        pollOutsideChanges();
+    for (const std::string &e : codeEditor_.poll())
+        log_.error(e);
+
+    if (project_.isOpen())
+        drawProjectWindows();
+    else
+    {
+        drawMenus();
+        drawProjectList();
+    }
 
     palette_.draw(commands_);
     drawNodeDialogs();
     editorSettings_.draw(settings_, window_, toolchain_, engineFolder_);
     if (editorSettings_.takeToolchainChanged())
         findToolchain();
+    if (editorSettings_.takeScanFoldersChanged() && !project_.isOpen())
+        refreshProjectList(true);
     if (std::optional<QuickOpenEntry> chosen = quickOpen_.draw())
     {
         if (chosen->script)
@@ -1655,6 +1800,7 @@ void EditorApp::drawUnsavedDialog()
     {
         closing_.clear();
         quitAfterClosing_ = false;
+        listAfterClosing_ = false;
         ImGui::CloseCurrentPopup();
     }
     else if (answer != Answer::None)
@@ -1666,6 +1812,7 @@ void EditorApp::drawUnsavedDialog()
             {
                 closing_.clear();
                 quitAfterClosing_ = false;
+                listAfterClosing_ = false;
                 ImGui::CloseCurrentPopup();
                 ImGui::EndPopup();
                 return;
@@ -1679,6 +1826,8 @@ void EditorApp::drawUnsavedDialog()
             ImGui::CloseCurrentPopup();
             if (quitAfterClosing_)
                 running_ = false;
+            else if (std::exchange(listAfterClosing_, false))
+                closeProject();
         }
     }
     ImGui::EndPopup();

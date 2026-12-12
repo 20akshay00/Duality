@@ -54,6 +54,8 @@ void EditorApp::registerCommands()
     auto hasScene = [this] { return scenes_.active() != nullptr; };
     commands_.add({"file.openProject", "Open project...", ImGuiMod_Ctrl | ImGuiKey_O, false,
                    [this] { chooseProjectFolder(); }, {}});
+    commands_.add({"file.projectList", "Project list...", ImGuiKey_None, false, [this] { requestProjectList(); },
+                   [this] { return project_.isOpen(); }});
     commands_.add({"file.quickOpen", "Quick open...", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_O, false,
                    [this] { openQuickOpen(); }, [this] { return project_.isOpen(); }});
     commands_.add({"file.save", "Save scene", ImGuiMod_Ctrl | ImGuiKey_S, true,

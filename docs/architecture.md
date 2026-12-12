@@ -1189,7 +1189,9 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - `editor/app`: `EditorApp` (SDL3 window, ImGui docking with a default layout, menus, scene
     tabs, "unsaved changes?" on close and quit), `AppCommandList` (every action a command with a
     shortcut; menus and the palette use the same list), `CommandPalette` (Ctrl+Shift+P),
-    `EditorSettings` (recent projects and layout in SDL_GetPrefPath), `OutputLog`.
+    `EditorSettings` (the project list's records and scan folders, and the layout, in
+    SDL_GetPrefPath), `OutputLog`. With no game open the window shows the project list
+    (`editor/panels/project_list_view.h`, docs/editor-plan.md section 11).
   - `editor/panels`: Scene (tree; F2 / double-click rename; 3d: add, delete, duplicate, drag to move), Inspector (properties as JSON text,
     committed on Enter or losing focus; typed fields in 3d), Scenes, Output. The focused panel
     has a pink border and the pink tab overline; panel keys reach only the focused panel.
