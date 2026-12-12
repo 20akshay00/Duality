@@ -543,6 +543,7 @@ void present(const DisplayState &state)
         if (u.count > 0)
             h.engine.uploadBgTiles(s, BgLayer::Labels, u.first, u.source, u.count);
     }
+    h.engine.commitFrame(state); // the DS's VBlank: queued VRAM rewrites, waiting frees (G11)
     const uint64_t displayStart = SDL_GetTicksNS();
     h.engine.updateEcho(state[Engine::Main].effects.echo);
     h.engine.runGeometry(state.threeD);

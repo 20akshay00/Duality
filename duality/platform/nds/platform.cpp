@@ -8,7 +8,8 @@
 
 #include "duality/core/assert.h"
 #include "duality/core/debug.h"
-#include "duality/core/memory/block_allocator.h"
+#include "duality/platform/frame_safe_allocator.h"
+#include "duality/platform/vram_write_queue.h"
 #if defined(DL_LINK)
 #include "duality/platform/nds/remote/debug_link.h"
 #elif defined(DL_START_PROGRAMS)
@@ -116,7 +117,7 @@ void writeImagePlacement(Engine screen, int layer, const ImagePlacement &image)
 }
 
 // The image tile pool of each screen, in tiles. Tile 0 stays blank.
-BlockAllocator<IMAGE_TILES> imageVram[ENGINE_COUNT];
+FrameSafeAllocator<IMAGE_TILES> imageVram[ENGINE_COUNT];
 
 // Extended background palettes, kept like the sprite ones: in RAM, copied during
 // VBlank. Each image palette goes into the slots of both BG2 and BG3 (slots 2
@@ -185,10 +186,45 @@ void copyNormalPalettes()
 // 128-byte blocks, as much as the recipe gives (the allocator's limit). The engine
 // allocates it itself (not libnds' oamAllocateGfx) so that all frames of a texture sit
 // in one run.
-BlockAllocator<SPRITE_BLOCKS> spriteVram[ENGINE_COUNT];
+FrameSafeAllocator<SPRITE_BLOCKS> spriteVram[ENGINE_COUNT];
 uint8_t *spriteGfxFor(Engine screen)
 {
     return reinterpret_cast<uint8_t *>(screen == Engine::Main ? SPRITE_GFX : SPRITE_GFX_SUB);
+}
+
+// G11 (docs/engine-gaps-plan.md): game code runs while the hardware draws the last frame. A run
+// freed during the frame stays taken until present() (FrameSafeAllocator); a rewrite of a run the
+// shown frame uses waits in this queue for VBlank. Writes into a run allocated this frame go at once.
+VramWriteQueue vramWrites[ENGINE_COUNT];
+// Bytes of queued rewrites present() copies a VBlank; the rest wait for the next. VBlank is about
+// 4.5 ms (71 lines) and the registers, OAM, palettes and label tiles come first. An estimate, to be
+// measured in melonDS (G11's check).
+constexpr uint32_t VBLANK_WRITE_BYTES = 32 * 1024;
+
+// An allocation found room only by releasing the runs freed this frame, which the shown frame may
+// still use: the screen goes black at once for the rest of the frame (master brightness; the next
+// present() writes the frame's own brightness again) rather than show the new art drawn into the old.
+void blankForFrame(Engine screen)
+{
+    setBrightness(screen == Engine::Main ? 1 : 2, -16);
+    debug::log("VRAM: %s screen blanked for a frame (the frame's new art didn't fit beside the art it replaced)",
+               screen == Engine::Main ? "top" : "bottom");
+}
+
+int allocateFrameSafe(FrameSafeAllocator<SPRITE_BLOCKS> &books, Engine screen, int count)
+{
+    bool released = false;
+    const int first = books.allocate(count, &released);
+    if (released)
+        blankForFrame(screen);
+    return first;
+}
+
+void queueVramWrite(Engine screen, uint8_t *to, const uint8_t *from, uint32_t bytes)
+{
+    const bool queued = vramWrites[int(screen)].add(to, from, bytes);
+    DL_ASSERT(queued, "VRAM: more than %d in-place art changes in one frame (%s screen)", VramWriteQueue::CAPACITY,
+              screen == Engine::Main ? "top" : "bottom");
 }
 
 // Extended sprite palettes (16 x 256 colours per screen; with the 2D recipe bank F on
@@ -870,11 +906,13 @@ void setScreenPlan(Engine screen, const ScreenPlan &plan)
     if (main)
         setThreeD(threeD);
     // The pool, empty but for tile 0 (the blank tile of empty cells).
-    imageVram[s] = BlockAllocator<IMAGE_TILES>{};
+    imageVram[s] = FrameSafeAllocator<IMAGE_TILES>{};
+    vramWrites[s].clear(); // the owners upload again (screen_plan_change)
     if (layout.poolTiles > 0)
     {
         imageVram[s].setLimit(layout.poolTiles);
         imageVram[s].allocate(1);
+        imageVram[s].presented();
         clearVram(poolFor(s), IMAGE_TILE_BYTES);
     }
     else
@@ -1001,7 +1039,7 @@ TileHandle uploadTiles(Engine screen, const uint8_t *tiles, int width, int heigh
                        int frames)
 {
     const int blocks = spriteBlocks(width, height, format), bytes = spriteBytes(width, height, format);
-    const int first = spriteVram[int(screen)].allocate(blocks * frames);
+    const int first = allocateFrameSafe(spriteVram[int(screen)], screen, blocks * frames);
     DL_ASSERT(first >= 0, "sprite VRAM full (%s screen): can't fit %d frame%s of %dx%d (%d of %d KB in use)",
               screen == Engine::Main ? "top" : "bottom", frames, frames == 1 ? "" : "s", width, height,
               spriteVram[int(screen)].used() * SPRITE_BLOCK_BYTES / 1024,
@@ -1014,18 +1052,26 @@ TileHandle uploadTiles(Engine screen, const uint8_t *tiles, int width, int heigh
 
 TileHandle reserveSpriteBlocks(Engine screen, int blocks)
 {
-    return TileHandle{spriteVram[int(screen)].allocate(blocks)}; // -1 when there's no run
+    return TileHandle{allocateFrameSafe(spriteVram[int(screen)], screen, blocks)}; // -1 when there's no run
 }
 
 void writeSpriteBlocks(Engine screen, TileHandle tiles, const uint8_t *data, int bytes)
 {
-    copyToVram(data, spriteGfxFor(screen) + tiles.value * SPRITE_BLOCK_BYTES, uint32_t(bytes));
+    uint8_t *to = spriteGfxFor(screen) + tiles.value * SPRITE_BLOCK_BYTES;
+    if (spriteVram[int(screen)].isFresh(tiles.value))
+        copyToVram(data, to, uint32_t(bytes));
+    else
+        queueVramWrite(screen, to, data, uint32_t(bytes));
 }
 
 void freeTiles(Engine screen, TileHandle tiles)
 {
-    const bool freed = spriteVram[int(screen)].free(tiles.value);
+    FrameSafeAllocator<SPRITE_BLOCKS> &books = spriteVram[int(screen)];
+    const int length = tiles.value >= 0 && tiles.value < SPRITE_BLOCKS ? books.runLength(tiles.value) : 0;
+    const bool freed = books.free(tiles.value);
     DL_ASSERT(freed, "freeTiles: not an allocated block");
+    const uint8_t *start = spriteGfxFor(screen) + tiles.value * SPRITE_BLOCK_BYTES;
+    vramWrites[int(screen)].dropInside(start, start + length * SPRITE_BLOCK_BYTES);
 }
 
 void setSpritePalette(Engine screen, int first, const uint16_t *colors, int count)
@@ -1059,7 +1105,10 @@ void setBgPalette(Engine screen, int palette, int first, const uint16_t *colors,
 
 int uploadImageTiles(Engine screen, const uint8_t *tiles, int count)
 {
-    const int first = imageVram[int(screen)].allocate(count);
+    bool released = false;
+    const int first = imageVram[int(screen)].allocate(count, &released);
+    if (released)
+        blankForFrame(screen);
     DL_ASSERT(first >= 0, "image tiles full (%s screen): can't fit %d tiles (%d of %d in use)",
               screen == Engine::Main ? "top" : "bottom", count, imageVram[int(screen)].used(), IMAGE_TILES);
     if (tiles)
@@ -1069,14 +1118,21 @@ int uploadImageTiles(Engine screen, const uint8_t *tiles, int count)
 
 void writeImageTiles(Engine screen, int at, const uint8_t *tiles, int count)
 {
-    uint8_t *vram = poolFor(int(screen));
-    copyToVram(tiles, vram + at * IMAGE_TILE_BYTES, uint32_t(count * IMAGE_TILE_BYTES));
+    uint8_t *to = poolFor(int(screen)) + at * IMAGE_TILE_BYTES;
+    if (imageVram[int(screen)].isFresh(at))
+        copyToVram(tiles, to, uint32_t(count * IMAGE_TILE_BYTES));
+    else
+        queueVramWrite(screen, to, tiles, uint32_t(count * IMAGE_TILE_BYTES));
 }
 
 void freeImageTiles(Engine screen, int first)
 {
-    const bool freed = first > 0 && imageVram[int(screen)].free(first);
+    FrameSafeAllocator<IMAGE_TILES> &books = imageVram[int(screen)];
+    const int length = first > 0 && first < IMAGE_TILES ? books.runLength(first) : 0;
+    const bool freed = first > 0 && books.free(first);
     DL_ASSERT(freed, "freeImageTiles: not an allocated run");
+    const uint8_t *start = poolFor(int(screen)) + first * IMAGE_TILE_BYTES;
+    vramWrites[int(screen)].dropInside(start, start + length * IMAGE_TILE_BYTES);
 }
 
 void setBgExtPalette(Engine screen, int palette, int first, const uint16_t *colors, int count)
@@ -1203,7 +1259,8 @@ void setVramRecipe(const VramRecipe &next)
     }
     for (int s = 0; s < ENGINE_COUNT; s++)
     {
-        spriteVram[s] = BlockAllocator<SPRITE_BLOCKS>{};
+        spriteVram[s] = FrameSafeAllocator<SPRITE_BLOCKS>{};
+        vramWrites[s].clear(); // the sprites' owners upload again
         spriteVram[s].setLimit(spriteLimit(s));
         extDirty[s] = bgExtDirty[s] = 0xFFFF;
     }
@@ -1449,6 +1506,21 @@ void present(const DisplayState &state)
         for (int layer = 0; layer < BG_LAYERS; layer++)
             if (changed[s][layer] && holdsText(s, layer)) // the visible 24 rows of the map
                 copyToVram(&shownMaps[s][layer], bgGetMapPtr(bgIds[s][layer]), sizeof(BgMap));
+    }
+    // G11: the rewrites of shown runs, now that nothing is drawn; then what the frame freed is
+    // free (the OAM and maps just copied no longer point there) and what it allocated is shown.
+    uint32_t budget = VBLANK_WRITE_BYTES;
+    for (int s = 0; s < ENGINE_COUNT; s++)
+    {
+        if (vramWrites[s].count() > 0 && budget > 0)
+            budget -= std::min(budget, vramWrites[s].copyWithin(budget, [](uint8_t *to, const uint8_t *from, uint32_t n) {
+                copyToVram(from, to, n);
+            }));
+        if (vramWrites[s].count() > 0)
+            debug::log("VRAM: %d art change%s on the %s screen past this VBlank's budget: shown a frame late",
+                       vramWrites[s].count(), vramWrites[s].count() == 1 ? "" : "s", s == 0 ? "top" : "bottom");
+        spriteVram[s].presented();
+        imageVram[s].presented();
     }
     // The 3D list sent (normally long since): the next frame builds its own in the same words.
     waitForGeometryDma();

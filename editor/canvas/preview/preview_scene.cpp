@@ -196,6 +196,7 @@ void PreviewScene::renderScreens(uint32_t *top, uint32_t *bottom, const PreviewS
         if (u.count > 0)
             emulator.uploadBgTiles(s, BgLayer::Labels, u.first, u.source, u.count);
     }
+    emulator.commitFrame(display_); // the frame's queued VRAM rewrites and waiting frees (G11)
     try
     {
         emulator.runGeometry(display_.threeD); // drawn if the main engine's plan gives BG0 to 3D

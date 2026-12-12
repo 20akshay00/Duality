@@ -50,6 +50,16 @@ TileHandle BitmapSprites::frameFor(Engine engine, const Texture &texture, int fr
     for (int i = 0; i < COPIES; i++) // one of this texture nobody asked for yet (animating, or a tint tweened)
         if (list[i].texture == &texture && !list[i].asked)
         {
+            // Into a new run, the old one freed after the frame: the screen still shows the old
+            // run, and the pixels' buffer is shared, so it can't wait for VBlank (G11). Without
+            // room, the copy keeps its old picture this frame and tries again next.
+            const TileHandle tiles = platform::reserveSpriteBlocks(
+                engine, spriteBlocks(texture.width(), texture.height(), SpriteFormat::Bitmap));
+            list[i].asked = true;
+            if (!tiles.valid())
+                return list[i].tiles;
+            platform::freeTiles(engine, list[i].tiles);
+            list[i].tiles = tiles;
             remake(list[i], engine, frame, rgb);
             return list[i].tiles;
         }
