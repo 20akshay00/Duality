@@ -536,7 +536,11 @@ Changed 2026-12-10 (owner), replacing the film below: **a small 3D exploration p
     and dense foliage don't (a glow can be faked in a few places with translucent quads).
   - **Open questions:**
     1. **The camera:** the owner prefers the **free camera the player turns** (a fixed view feels rigid), but
-       it costs two buttons (L / R), so the gameplay's needs decide in the end (R3).
+       it costs two buttons (L / R), so the gameplay's needs decide in the end (R3). Owner's idea
+       (2026-12-12, after R2): drop L / R and keep Y's snap behind. Proposed with it, to settle in R3: Y
+       tapped snaps behind, Y held with Left / Right turns the camera in 45-degree steps (looking round
+       stays, no extra buttons; the R2 easing to a yaw does it). That frees L, R and X for quick slots or a
+       held lock-on / aim.
     2. **The rune drawing (R3).** It has to be fun and exciting, not just matching a drawn symbol: to be
        worked out together. Ideas to start from, none agreed: *drawn over the world* (the bottom
        screen shows the scene and the rune is a gesture around what it acts on, such as a loop round three
