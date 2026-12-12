@@ -226,14 +226,12 @@ while open); this piece removes the cause for every game.
   4. PC host: a checker in `platform/pc/ds_display` that logs (once per texture) a write to blocks the
      shown frame uses, so replays catch a regression; a test for the pending-free allocator and the
      queue's replace rule.
-- **Decide with the owner first:**
+- **Decided with the owner (2026-12-12):**
   - A scene change with no transition frees one scene and loads the next in the same frame. With (1)
-    both must fit at once. Recommendation: when an allocation fails while frees are pending, blank the
-    changed screen for that frame (master brightness) and release them, rather than panic or show
-    garbage.
+    both must fit at once. When an allocation fails while frees are pending, the changed screen is
+    blanked for that frame (master brightness) and they are released: no panic, no garbage.
   - The VBlank budget: about 4.5 ms (71 lines). A queue over budget (measure DMA bytes per line in
-    melonDS) either finishes in the next VBlank (the change shows a frame late) or blocks; recommend
-    the former, logged.
+    melonDS) finishes in the next VBlank (the change shows a frame late), logged; it never blocks.
 - **Check:** melonDS: launcher commit 6c28a58 shows the flash (folder changes, opening the grid); a small
   example scene that swaps textures every second and blocks for 200 ms in `process()` shows it before
   and not after. Frame cost of `present()` with a full queue, measured.
