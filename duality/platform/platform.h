@@ -259,6 +259,12 @@ const char *cardRoot();
 // program it would start, then quits.
 const char *startProgram(const char *path);
 
+// Puts Unlaunch's autoload block (unlaunch_autoload.h, already filled) at 0x02000800 and
+// restarts the console (os.h, os::rebootInto). Returns only when it can't, with the reason.
+// DSi: a warm reset through the power-management chip. DS: can't. PC host: says which program
+// it would start, then quits.
+const char *rebootWithAutoload(const uint8_t *block);
+
 // The console (os.h). readSettings fills what it knows (DS: the firmware's user
 // settings, waiting the frame or two the ARM7 takes to read them; PC: the account's
 // name and the locale) and leaves the rest. localTime is the clock now.

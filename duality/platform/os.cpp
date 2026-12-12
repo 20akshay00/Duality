@@ -1,6 +1,10 @@
 #include "duality/platform/os.h"
 
 #include "duality/platform/platform.h"
+#include "duality/platform/unlaunch_autoload.h"
+
+#include <cstdio>
+#include <cstring>
 
 namespace os {
 
@@ -62,6 +66,23 @@ Battery battery()
 int setBacklight(int level) { return platform::setBacklight(level); }
 
 const char *startProgram(const char *path) { return platform::startProgram(path); }
+
+const char *rebootInto(const char *path)
+{
+    if (std::strcmp(platform::cardRoot(), "sd:/") != 0)
+        return "the file must be on the DSi's SD card";
+    if (platform::readCardFile(path, 0, nullptr, 0) < 0)
+        return "no such file on the SD card";
+    // Unlaunch names the SD card "sdmc:/".
+    char devicePath[platform::UNLAUNCH_PATH_MAX + 2];
+    const int n = std::snprintf(devicePath, sizeof devicePath, "sdmc:/%s", path);
+    if (n <= 0 || n > platform::UNLAUNCH_PATH_MAX)
+        return "path too long for Unlaunch";
+    static uint8_t block[platform::UNLAUNCH_AUTOLOAD_SIZE];
+    if (!platform::unlaunchAutoload(devicePath, block))
+        return "Unlaunch takes only ASCII paths";
+    return platform::rebootWithAutoload(block);
+}
 
 void init()
 {

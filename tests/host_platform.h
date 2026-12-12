@@ -82,6 +82,7 @@ struct Card
     bool failWrites = false;           // writeCardFile fails (a full or locked card)
     std::map<std::string, std::vector<uint8_t>> files;
     std::string startedProgram;        // the last path given to startProgram
+    std::vector<uint8_t> rebootBlock;  // the last autoload block given to rebootWithAutoload
 };
 Card &card();
 
