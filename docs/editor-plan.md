@@ -590,3 +590,24 @@ One step per session. Status: U1, U2 and U4 built, waiting to be seen in the edi
 | U2 | Spacing in one place: `editor/widgets/editor_metrics.h` (tooltip, popup and menu padding, gap inside a group, gap between groups), scaled with the UI, on the 4 px grid. A test fails on a bare number in `PushStyleVar(...Padding)` or `SameLine(0, N)` | No spacing number outside `editor_metrics.h`; 150% scale looks the same as 100%, only larger |
 | U3 | The canvas's top bar: World / Screens / 3D / Source as a tab strip; under it only what the view uses (tools, then Lock / Group after a separator, snapping on the right); Screens shows only "Beside" (no tools, Lock / Group or Scene); layout and plan in one **Scene** button labelled with the layout only ("Both screens"; the two joined read as clutter), shown in World and 3D (in 3D the layout picks the screen the 3D picture goes to), its popup offering "Use the project's plan" / "This scene's own plan" and showing the project's read-only | The bar fits at the editor's minimum canvas width; no control shows in a view it doesn't affect |
 | U4 | Short tooltips: the first sentence and the shortcut. Longer help moves to the docs F1 opens, the toolbar first | No toolbar tooltip longer than two lines |
+
+## 11. Project list and new games (agreed 2026-12-12)
+
+Replaces 5.1's "Recent projects" and "New game from a template". One step per session. Status: none
+built.
+
+Decisions:
+- **The list is a view in the editor's own window**, shown at launch and when no project is open; File >
+  Project list... returns to it (after the unsaved-scenes check). An editor setting, "Start in the project
+  list", on by default, can open the last project instead. `tools\editor.cmd FOLDER` still opens FOLDER.
+- **New games find the engine per user.** Builds from the editor already pass its own engine folder
+  (`editor/project/builds/build_command.h`). For `build` / `run` typed in a terminal, the new game's
+  `build.cmd` / `run.cmd` read the engine folder the editor records in its per-user settings folder
+  (SDL_GetPrefPath), not a path written into the game.
+- **New games start empty**: no template choice. The first scene is made in the editor (P3).
+
+| Step | Contents | Done when |
+|---|---|---|
+| P1 | The list. A row: the game's icon (project.json `icon`, else duality's default, at 32x32), title, folder, DS or DSi, last opened; a missing folder greyed. Filter box; sort by last opened, name or folder. Favourites (a star, kept at the top) and tags (filter by tag), both in the editor's settings. Actions: Open (double-click), Rename (project.json `title`), Duplicate (copies the folder without `build/`), Show in Explorer, Remove (from the list only), Remove missing. **Scan folders**: a list in the settings, Add / Remove / Rescan; a scan walks them for `project.json` files that are duality projects (skipping `build/`), at the list's opening and on Rescan; a removed game stays removed until scanned in again by hand. The recent-projects list moves into this one | Every example and the launcher appear after adding `code-repo/dsbrew` as a scan folder; removing one leaves its files |
+| P2 | Create: name and parent folder; writes `project.json` (name, title, no start scene yet), `input.json` (the default actions), duality's default `icon.bmp` copied in (the user edits it), `source/`, `scenes/`, `Makefile`, `build.cmd`, `run.cmd`; then opens it. The per-user engine folder record above | A new game outside the engine's folder builds and runs from the editor and from a terminal |
+| P3 | An unsaved scene, Godot's way. A new tab "[empty]" with no file; the scene panel offers its root: 2D scene (Node2D), 3D scene (Node3D), User interface (Control), Other node (the add-node dialog). Ctrl+S on it asks the file name (Save as). Play with an unsaved scene asks the name first; Play in a game with no start scene asks to use the current one. A new game opens with one such tab. New scene (Ctrl+N) opens one instead of asking a name first | A new game gets its first scene and runs without touching a file by hand |
