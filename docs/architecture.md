@@ -639,10 +639,9 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       insides: those need the instanced scene's values (the inspector has them).
     - The inspector can't play music (tracker modules need Maxmod, which the editor doesn't
       link); a map's preview doesn't animate its tiles; a tile set (.tsj) has no preview.
-    - Renaming or moving an asset updates the scene files that name it (props, overrides, instances),
-      not game code (Output lists the source files that quote the old name), and not a scene with
-      unsaved changes. An open scene's own file can't be renamed, moved or deleted. Moving an
-      asset out of its kind's folder (art out of art/) leaves its references broken. The start
+    - Renaming or moving an asset doesn't change game code (Output lists the source files that
+      quote the old name), nor the scenes that name a particle effect (Particles3D's `effect` is a
+      String property). An open scene's own file can't be deleted. The start
       scene is marked only in its tooltip. An inspector asset field cuts a long name at its right end
       ("characters/robot_anim" can read "characters/robot").
     - Files dropped from the file manager always import, wherever they land: a texture dropped
@@ -788,7 +787,18 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     A rename or move updates the scene files that name the assets it renames, as Godot does
     (`editor/project/game_folder/file_operations`, tested): Texture, Sound, Font, Scene and TileMap properties
     in props and overrides, and instances. Game code is not edited; Output lists the source files
-    that quote an old name.
+    that quote an old name. **P4 (2026-12-12, docs/editor-plan.md section 11):** open scenes take the
+    rename in memory as an undoable edit (`SetSceneFileCommand`; their files are left alone), and an
+    open scene's own file can be renamed: its tab follows (`SceneDocument::fileMoved`, the watcher told
+    with `markSeen`). project.json's `startScene` / `startSceneOther`, materials' `albedoTexture` and
+    effects' `texture` follow, rewritten value by value so comments stay. Materials are a file kind
+    (`materialOverride` follows). A model's rename reaches its instances and its `NAME/...` meshes,
+    materials and images (Mesh, Material, Texture, CollisionMesh properties). An `.import.json` and a
+    model's `materials/NAME/` folder move with their file. A move that would leave an asset without a
+    name (art out of art/, a scene into a subfolder of scenes/, a new extension) is refused. The
+    watcher also watches models/ and materials/. Checked on a copy of the wizard: its sky model, its
+    particle texture and its start scene renamed, the game built and three replay frames came out
+    byte-identical.
 - **The smaller v1 features, part 5: canvas (2026-11-28):**
   - **Rulers** along the canvas's top and left edges, in world pixels (labelled ticks a power of
     two apart), the cursor marked. **Click-cycling:** Alt+click selects the next thing under the

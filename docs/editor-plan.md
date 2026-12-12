@@ -597,7 +597,9 @@ Replaces 5.1's "Recent projects" and "New game from a template". One step per se
 built (2026-12-12), waiting to be seen in the editor. P2 built (2026-12-12): a new game builds and runs
 from a terminal (checked: ROM, PC host); the dialog waits to be seen. P3 built (2026-12-12): tests and
 the editor build pass; waits to be seen in the editor. A game with no scenes now builds and
-runs with empty screens (agreed 2026-12-12), so a new game needs no starter scene.
+runs with empty screens (agreed 2026-12-12), so a new game needs no starter scene. P4 built
+(2026-12-12): tests pass, and the wizard renamed on disk builds and plays the same; the rename
+from the FileSystem panel with scenes open waits to be seen in the editor.
 
 Decisions:
 - **The list is a view in the editor's own window**, shown at launch and when no project is open; File >
@@ -608,9 +610,15 @@ Decisions:
   `build.cmd` / `run.cmd` read the engine folder the editor records in its per-user settings folder
   (SDL_GetPrefPath), not a path written into the game.
 - **New games start empty**: no template choice. The first scene is made in the editor (P3).
+- **A rename reaches open scenes** (P4, agreed 2026-12-12): each open scene takes it in memory as an
+  undoable edit (its tab shows unsaved changes, its file is left alone); renaming an open scene's own
+  file moves its tab. **A move that would leave an asset without a name is refused** (art out of
+  `art/`, a scene into a subfolder of `scenes/`), with the reason in Output. Game code is still only
+  listed, never edited.
 
 | Step | Contents | Done when |
 |---|---|---|
 | P1 | The list. A row: the game's icon (project.json `icon`, else duality's default, at 32x32), title, folder, DS or DSi, last opened; a missing folder greyed. Filter box; sort by last opened, name or folder. Favourites (a star, kept at the top) and tags (filter by tag), both in the editor's settings. Actions: Open (double-click), Rename (project.json `title`), Duplicate (copies the folder without `build/`), Show in Explorer, Remove (from the list only), Remove missing. **Scan folders**: a list in the settings, Add / Remove / Rescan; a scan walks them for `project.json` files that are duality projects (skipping `build/`), at the list's opening and on Rescan; a removed game stays removed until scanned in again by hand. The recent-projects list moves into this one | Every example and the launcher appear after adding `code-repo/dsbrew` as a scan folder; removing one leaves its files |
 | P2 | Create: name and parent folder; writes `project.json` (name, title, no start scene yet), `input.json` (the default actions), duality's default `icon.bmp` copied in (the user edits it), `source/`, `scenes/`, `Makefile`, `build.cmd`, `run.cmd`; then opens it. The per-user engine folder record above | A new game outside the engine's folder builds and runs from the editor and from a terminal |
 | P3 | An unsaved scene, Godot's way. A new tab "[empty]" with no file; the scene panel offers its root: 2D scene (Node2D), 3D scene (Node3D), User interface (Control), Other node (the add-node dialog). Ctrl+S on it asks the file name (Save as). Play with an unsaved scene asks the name first; Play in a game with no start scene asks to use the current one. A new game opens with one such tab. New scene (Ctrl+N) opens one instead of asking a name first | A new game gets its first scene and runs without touching a file by hand |
+| P4 | Rename and move reach every reference the editor can read (5.1's "later" item). Besides the scene files it updates today: open scenes (in memory, undoable); project.json's `startScene` / `startSceneOther`; material files' `albedoTexture`; materials as a file kind (`materialOverride` follows a material's rename); a model's instances, and its `NAME/...` meshes, materials and images wherever scenes and materials name them, its `materials/NAME/` folder moved with it. An `.import.json` moves with its file. A move that leaves an asset nameless is refused | Renaming the wizard's `sky` model, its texture and the start scene, with the scenes open, leaves the game building and running unchanged |

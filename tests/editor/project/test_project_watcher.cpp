@@ -47,3 +47,18 @@ TEST(project_watcher_reports_outside_changes_once)
     fs::remove(root / "scenes/world.scene.json"); // removed
     CHECK(w.scan().scenes.size() == 1);
 }
+
+TEST(project_watcher_skips_the_editors_own_moves)
+{
+    const fs::path root = fs::temp_directory_path() / "dl_project_watcher_moves";
+    fs::remove_all(root);
+    write(root / "scenes/world.scene.json", "{}");
+    ProjectWatcher w;
+    w.watch(root.generic_string());
+    fs::rename(root / "scenes/world.scene.json", root / "scenes/level1.scene.json");
+    w.markSeen({(root / "scenes/world.scene.json").generic_string(), (root / "scenes/level1.scene.json").generic_string()});
+    CHECK(!w.scan().any());
+
+    write(root / "models/sky.glb", "m"); // models and materials are assets too
+    CHECK(w.scan().assets);
+}

@@ -5,7 +5,7 @@ namespace fs = std::filesystem;
 namespace {
 
 constexpr auto SCAN_EVERY = std::chrono::seconds(1);
-const char *const ASSET_FOLDERS[] = {"art", "maps", "fonts", "sounds"};
+const char *const ASSET_FOLDERS[] = {"art", "maps", "fonts", "sounds", "models", "materials"};
 
 fs::path toPath(const std::string &utf8) { return fs::path(std::u8string(utf8.begin(), utf8.end())); }
 
@@ -26,6 +26,19 @@ void ProjectWatcher::watch(const std::string &projectFolder)
 {
     folder_ = projectFolder;
     stamps_ = folder_.empty() ? Stamps{} : read();
+}
+
+void ProjectWatcher::markSeen(const std::vector<std::string> &paths)
+{
+    std::error_code ec;
+    for (const std::string &path : paths)
+    {
+        const fs::path p = toPath(path);
+        if (fs::is_regular_file(p, ec))
+            stamps_[fromPath(p)] = fs::last_write_time(p, ec);
+        else
+            stamps_.erase(fromPath(p));
+    }
 }
 
 ProjectWatcher::Stamps ProjectWatcher::read() const

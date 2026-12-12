@@ -23,6 +23,7 @@
 #include "editor/document/tree_edits/reparent_to_new_node_command.h"
 #include "editor/document/value_edits/set_canvas_flag_command.h"
 #include "editor/document/value_edits/set_node_type_command.h"
+#include "editor/document/value_edits/set_scene_file_command.h"
 #include "editor/document/value_edits/set_scene_settings_command.h"
 #include "editor/project/game_folder/file_import.h"
 #include "editor/project/game_folder/file_operations.h"
@@ -50,6 +51,7 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <set>
 #include <sstream>
 #include <utility>
 
@@ -1059,16 +1061,30 @@ SceneDocument *EditorApp::openSceneIn(const std::string &path)
 
 void EditorApp::moveFile(const std::string &from, const std::string &to, bool rename)
 {
-    if (SceneDocument *doc = openSceneIn(from))
-    {
-        log_.warning("Close " + doc->sceneName() + " before renaming or moving its file.");
-        return;
-    }
     // Renaming only the case (Robot.png -> robot.png) or to the same place: nothing to do.
     std::string error;
     const size_t slash = to.rfind('/');
     const std::string toName = to.substr(slash == std::string::npos ? 0 : slash + 1);
     const std::string toFolder = slash == std::string::npos ? "" : to.substr(0, slash);
+    // An asset that would lose the name scenes give it stays where it is (art out of art/).
+    const std::vector<std::string> losing = assetsLosingNames(project_.folder(), from, to);
+    if (!losing.empty())
+    {
+        log_.warning("Not " + std::string(rename ? "renamed: " : "moved: ") + losing.front() +
+                     (losing.size() > 1 ? " and " + std::to_string(losing.size() - 1) + " more" : "") +
+                     " would no longer be an asset scenes can name (each kind stays in its own folder: "
+                     "art/, sounds/, models/, materials/, maps/, fonts/; scenes directly in scenes/)");
+        return;
+    }
+    // Open scenes whose own file moves: their tabs follow it.
+    std::vector<SceneDocument *> movingTabs;
+    const std::string wholeFrom = projectPath(from);
+    for (int i = 0; i < scenes_.count(); i++)
+    {
+        const std::string &p = scenes_.at(i).path();
+        if (p == wholeFrom || p.rfind(wholeFrom + "/", 0) == 0)
+            movingTabs.push_back(&scenes_.at(i));
+    }
     const std::string done = rename ? renameProjectEntry(project_.folder(), from, toName, error)
                                     : moveProjectEntry(project_.folder(), from, toFolder, error);
     if (done.empty())
@@ -1077,24 +1093,61 @@ void EditorApp::moveFile(const std::string &from, const std::string &to, bool re
         return;
     }
     log_.info((rename ? "Renamed " : "Moved ") + from + " to " + done);
-    // The scenes that name its assets follow (Godot does the same).
+    const std::string wholeDone = projectPath(done);
+    std::vector<std::string> seen;
+    for (SceneDocument *doc : movingTabs)
+    {
+        seen.push_back(doc->path());
+        doc->fileMoved(wholeDone + doc->path().substr(wholeFrom.size()));
+        seen.push_back(doc->path());
+    }
+    watcher_.markSeen(seen);
+    std::vector<std::string> notes;
+    for (const auto &[a, b] : moveCompanions(project_.folder(), from, done, notes))
+        log_.info("Moved " + a + " to " + b + " with it");
+    for (const std::string &note : notes)
+        log_.warning(note);
+    // What names its assets follows (Godot does the same).
     const std::vector<AssetRename> renames = assetRenames(project_.folder(), from, done);
     if (!renames.empty())
     {
         AssetProperties properties;
         for (const CatalogType &t : assets_.catalog().types())
             for (const CatalogMember &m : t.properties)
-                if (m.type == "Texture" || m.type == "Sound" || m.type == "Font" || m.type == "Scene" || m.type == "TileMap")
+                if (m.type == "Texture" || m.type == "Sound" || m.type == "Font" || m.type == "Scene" ||
+                    m.type == "TileMap" || m.type == "Mesh" || m.type == "Material" || m.type == "CollisionMesh")
                     properties[m.type].insert(m.name);
+        const std::string what = renames.front().from + (renames.size() > 1 ? " ..." : "");
+        // Open scenes take it in memory, as an edit to undo; their files are left alone.
+        std::set<std::string> open;
+        std::filesystem::path base = utf8Path(project_.folder()).lexically_normal();
+        if (!base.has_filename()) // "C:/games/robot/"
+            base = base.parent_path();
         for (int i = 0; i < scenes_.count(); i++)
-            if (scenes_.at(i).isDirty())
-                log_.warning(scenes_.at(i).sceneName() + " has unsaved changes: if it names " + renames.front().from +
-                             ", save it and rename again, or fix it by hand");
-        for (const std::string &scene : renameInScenes(project_.folder(), renames, properties))
-            log_.info("Updated " + scene + " (it named " + renames.front().from + (renames.size() > 1 ? " ..." : "") + ")");
+        {
+            SceneDocument &doc = scenes_.at(i);
+            if (!doc.untitled())
+            {
+                const std::u8string inProject =
+                    utf8Path(doc.path()).lexically_normal().lexically_relative(base).generic_u8string();
+                open.insert(std::string(inProject.begin(), inProject.end())); // "scenes/level1.scene.json"
+            }
+            SceneFile file = doc.file();
+            if (renameInSceneFile(file, renames, properties))
+            {
+                doc.execute(std::make_unique<SetSceneFileCommand>(std::move(file), "Rename " + what));
+                log_.info("Updated " + doc.tabName() + " (open: save it to keep the change)");
+            }
+        }
+        for (const std::string &scene : renameInScenes(project_.folder(), renames, properties, open))
+            log_.info("Updated " + scene + " (it named " + what + ")");
+        for (const std::string &file : renameInAssetFiles(project_.folder(), renames))
+            log_.info("Updated " + file + " (it named " + what + ")");
         for (const std::string &quote : sourcesQuoting(project_.folder(), renames))
             log_.warning(quote + ": game code isn't changed, update it by hand");
-        if (std::any_of(renames.begin(), renames.end(), [](const AssetRename &r) { return r.kind == ProjectFileKind::Scene; }))
+        if (std::any_of(renames.begin(), renames.end(), [](const AssetRename &r) {
+                return r.kind == ProjectFileKind::Scene || r.kind == ProjectFileKind::Map || r.kind == ProjectFileKind::Model;
+            }))
             project_.rescan();
     }
     fileSystem_.reveal(done);
@@ -1575,7 +1628,7 @@ void EditorApp::pollOutsideChanges()
     }
     if (changes.assets)
     {
-        log_.info("Art, maps, fonts or sounds changed: converting them again");
+        log_.info("Art, maps, fonts, sounds, models or materials changed: converting them again");
         loadAssets();
     }
 }

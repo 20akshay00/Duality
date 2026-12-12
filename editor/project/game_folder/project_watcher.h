@@ -6,6 +6,7 @@
 //                              has no unsaved changes, and rebuilds the preview: an
 //                              instanced scene may have changed)
 //   art/ maps/ fonts/ sounds/  "assets changed" (the app converts them again)
+//   models/ materials/
 //   project.json               "settings changed"
 //
 // Source files are the registry refresh's (registry_refresh.h). The editor's own saves
@@ -38,6 +39,8 @@ public:
     ProjectChanges poll();
     // Scans now (tests).
     ProjectChanges scan();
+    // These files (whole paths) count as seen as they are now: the editor moved them itself.
+    void markSeen(const std::vector<std::string> &paths);
 
 private:
     using Stamps = std::map<std::string, std::filesystem::file_time_type>;

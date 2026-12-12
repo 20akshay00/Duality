@@ -91,6 +91,8 @@ ProjectFileKind projectFileKind(const std::string &path)
         return ProjectFileKind::Font;
     if (endsWith(name, ".sfx.json")) // a chip sound: an effect (duality/asset_pipeline/sound/chip_sound_file.h)
         return ProjectFileKind::Sound;
+    if (endsWith(name, ".material.json"))
+        return ProjectFileKind::Material;
     if (path == "project.json")
         return ProjectFileKind::Project;
     if (path == "input.json")
@@ -141,6 +143,7 @@ std::string projectAssetName(const std::string &path, ProjectFileKind kind)
         const std::string name = under(path, "fonts/", ".font.json");
         return endsWith(lower(path), ".font.json") && name.find('/') == std::string::npos ? name : "";
     }
+    case ProjectFileKind::Material: return under(path, "materials/", ".material.json"); // "sky/Sky": a model's
     default: return "";
     }
 }

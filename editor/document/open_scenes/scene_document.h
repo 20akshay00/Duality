@@ -37,6 +37,12 @@ public:
     bool saveAs(const std::string &path, std::string &error);
 
     const std::string &path() const { return path_; }
+    // Its file was renamed or moved (the FileSystem panel's): the tab follows it, history kept.
+    void fileMoved(const std::string &path)
+    {
+        path_ = path;
+        revision_++;
+    }
     bool untitled() const { return path_.empty(); } // no file yet: save asks its name
     std::string sceneName() const; // the file name without .scene.json: how scenes name it ("" if untitled)
     // Its tab's name: the scene's name, or "[empty]" (untitled, no root) or "[unsaved]" (untitled).

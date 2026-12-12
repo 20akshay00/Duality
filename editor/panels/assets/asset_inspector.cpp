@@ -54,6 +54,7 @@ const char *kindName(ProjectFileKind kind)
     case ProjectFileKind::Sound: return "Sound effect";
     case ProjectFileKind::Music: return "Music";
     case ProjectFileKind::Font: return "Font";
+    case ProjectFileKind::Material: return "Material";
     case ProjectFileKind::Project: return "Project settings";
     case ProjectFileKind::Input: return "Input actions";
     case ProjectFileKind::Text: return "Text";
@@ -95,6 +96,7 @@ std::optional<FileSystemAction> AssetInspector::draw(const ProjectFileEntry &fil
     case ProjectFileKind::Font: icon = "font"; break;
     case ProjectFileKind::Project: icon = "project"; break;
     case ProjectFileKind::Input: icon = "input"; break;
+    case ProjectFileKind::Material:
     case ProjectFileKind::Text: icon = "text"; break;
     default: if (!icon) icon = "file";
     }
@@ -121,7 +123,8 @@ std::optional<FileSystemAction> AssetInspector::draw(const ProjectFileEntry &fil
         return ImGui::Button(label);
     };
     const bool asText = file.kind == ProjectFileKind::Script || file.kind == ProjectFileKind::Text ||
-                        file.kind == ProjectFileKind::Project || file.kind == ProjectFileKind::Input;
+                        file.kind == ProjectFileKind::Project || file.kind == ProjectFileKind::Input ||
+                        file.kind == ProjectFileKind::Material;
     if (file.kind == ProjectFileKind::Scene && !file.assetName.empty() && button("Open scene"))
         action = FileSystemAction{Kind::OpenScene, file.path, file.assetName};
     if (asText && button("Open in the code editor"))

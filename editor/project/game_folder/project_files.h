@@ -32,6 +32,7 @@ enum class ProjectFileKind
     Sound,
     Music,
     Font,
+    Material, // materials/NAME.material.json (a StandardMaterial3D)
     Project, // project.json
     Input,   // input.json
     Text,    // other .json, .md, .txt
