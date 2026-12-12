@@ -79,6 +79,13 @@ public:
     /// The camera's projection: what turns a point in front of it into a place on the screen.
     Projection cameraProjection() const;
     Projection cameraProjection(fx12 aspect) const; // width / height (a SubViewport's: 1)
+    /// The size of one screen pixel, in metres, on something `distance` metres in front of the camera
+    /// (along its view): a Sprite3D's `pixelSize` that shows one texel as one pixel there.
+    ///
+    ///     hero->pixelSize = camera->pixelSizeAt(4);  // pixel-exact 4 m away
+    ///
+    /// Orthogonal: `size` / 192, at any distance.
+    fx12 pixelSizeAt(fx12 distance) const;
 
     /// Where the line through a point of the screen starts, in global coordinates: the camera's position
     /// (Perspective), or the point on the near plane under it (Orthogonal). `screenPoint` is in pixels of

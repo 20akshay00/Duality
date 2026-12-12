@@ -1,0 +1,5 @@
+# The sprites scene with its 64 robots shown, turning slowly: for Sprite3D's frame cost (G10).
+# On the DS: build START_SCENE=sprites REPLAY=replays/sprite_crowd.txt, then run
+# build\ds-replay\cube.nds; at the end the frame-time overlay keeps the worst second.
+10       A       # show the crowd
+60-659   Left    # turn round them for 10 seconds
