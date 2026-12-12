@@ -1904,6 +1904,16 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     warm boot, then reset). Main RAM survives, so flags left at 0x02000000 arrive. Checks in
     `os.cpp` (SD card, file exists); the DS side also compares the CRC with `swiCRC16`. DS,
     flashcart: a reason back. PC host: prints and quits.
+  - **2026-12-12: `os::startSystemSettings(region)`, `os::readWirelessOn` / `os::setWirelessOn`**,
+    for the DSi's own controls. Both need the power-management chip (I2C_PM, the DSi's MCU), which
+    BlocksDS' prebuilt ARM7 program can't reach (its I2C commands address the cameras). Opt-in,
+    `DSI_SYSTEM := 1`: the build then links duality's own ARM7 program, BlocksDS v2.0.1's default core
+    (`third_party/blocksds_arm7/`) plus one FIFO handler (`platform/nds/arm7/dsi_system_arm7.c`,
+    `FIFO_USER_08`), with dswifi in debug builds. Wi-Fi: MCU 0x30 (0x13 / 0x12) and SCFG_WL bit 0;
+    System Settings: the DSi menu's warm-boot block "CNLT" at 0x02000300
+    (`platform/dsi_launcher_param.h`, tested), then MCU 0x12 |= 1, 0x70 = 1, 0x11 = 1. Both as
+    TWiLight Menu++ does them. Other builds get a reason back. PC host: a Wi-Fi flag; System
+    Settings prints and quits.
   - `render/textures/image_texture.h`: `ImageTexture` / `ImageTextureOf<W, H>`, a 4bpp one-frame sprite
     texture whose tiles and 16 colours the game sets (Godot's ImageTexture; storage in the object,
     like `CanvasTextureOf`). `Texture::image` gives it an exclusive palette slot

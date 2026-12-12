@@ -143,6 +143,24 @@ const char *startProgram(const char *path);
 /// start, then quits.
 const char *rebootInto(const char *path);
 
+/// Restarts the console into the DSi's System Settings. Returns only when it can't, with the
+/// reason. `region` is the console's region letter (J Japan, E USA, P Europe, U Australia,
+/// C China, K Korea): System Settings is a different title in each, and a wrong letter starts
+/// nothing. Save first. DSi: needs `DSI_SYSTEM := 1` in the game's Makefile. PC host: prints what
+/// it would start, then quits.
+const char *startSystemSettings(char region);
+
+/// Reads whether the DSi's wireless hardware is on (its Wi-Fi light). nullptr on success, with
+/// `on` set; else the reason, `on` untouched. DSi: needs `DSI_SYSTEM := 1`; the DS has no switch.
+/// PC host: a flag that starts on.
+const char *readWirelessOn(bool &on);
+
+/// Switches the DSi's wireless hardware on or off, as its own menu's setting does: the light,
+/// and the radio for the programs started after this one. nullptr on success, else the reason.
+/// The DSi may not keep it through power-off, and TWiLight Menu++ sets it again at its start
+/// from its own settings. DSi: needs `DSI_SYSTEM := 1`. PC host: sets the flag.
+const char *setWirelessOn(bool on);
+
 // --- Engine-internal -----------------------------------------------------------
 
 // The owner's name in the console settings, in characters (not NAME_MAX: macOS defines that macro).

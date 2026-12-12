@@ -271,6 +271,18 @@ const char *startProgram(const char *path);
 // it would start, then quits.
 const char *rebootWithAutoload(const uint8_t *block);
 
+// Puts the DSi's warm-boot block (dsi_launcher_param.h, already filled) at 0x02000300 and
+// restarts the console (os.h, os::startSystemSettings). Returns only when it can't, with the
+// reason. DSi, built with DSI_SYSTEM=1: a warm reset by duality's ARM7 program. PC host: says
+// which title it would start, then quits.
+const char *rebootWithLauncherParam(const uint8_t *block);
+
+// The DSi's wireless hardware (os.h, os::wirelessOn / os::setWirelessOn). nullptr on success,
+// else the reason. DSi, built with DSI_SYSTEM=1: MCU register 0x30 through duality's ARM7
+// program. PC host: a flag that starts on.
+const char *readWirelessOn(bool &on);
+const char *setWirelessOn(bool on);
+
 // The console (os.h). readSettings fills what it knows (DS: the firmware's user
 // settings, waiting the frame or two the ARM7 takes to read them; PC: the account's
 // name and the locale) and leaves the rest. localTime is the clock now.

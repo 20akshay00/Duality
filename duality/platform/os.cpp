@@ -1,6 +1,7 @@
 #include "duality/platform/os.h"
 
 #include "duality/platform/platform.h"
+#include "duality/platform/dsi_launcher_param.h"
 #include "duality/platform/unlaunch_autoload.h"
 
 #include <cstdio>
@@ -83,6 +84,18 @@ const char *rebootInto(const char *path)
         return "Unlaunch takes only ASCII paths";
     return platform::rebootWithAutoload(block);
 }
+
+const char *startSystemSettings(char region)
+{
+    uint8_t block[platform::DSI_LAUNCHER_PARAM_SIZE];
+    if (!platform::systemSettingsLauncherParam(region, block))
+        return "unknown region letter (J, E, P, U, C or K)";
+    return platform::rebootWithLauncherParam(block);
+}
+
+const char *readWirelessOn(bool &on) { return platform::readWirelessOn(on); }
+
+const char *setWirelessOn(bool on) { return platform::setWirelessOn(on); }
 
 void init()
 {

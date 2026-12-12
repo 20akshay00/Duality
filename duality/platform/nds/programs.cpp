@@ -6,6 +6,11 @@
 
 #include "duality/platform/platform.h"
 #include "duality/platform/unlaunch_autoload.h"
+#include "duality/platform/dsi_launcher_param.h"
+
+#if defined(DL_DSI_SYSTEM)
+#include "duality/platform/nds/arm7/dsi_system_fifo.h"
+#endif
 
 #include <nds.h>
 
@@ -56,6 +61,84 @@ const char *rebootWithAutoload(const uint8_t *block)
     for (int frame = 0; frame < 60; frame++)
         swiWaitForVBlank();
     return "the console did not restart";
+}
+
+// The DSi's system controls, through duality's own ARM7 program (arm7/dsi_system_arm7.c). Builds
+// without DSI_SYSTEM run BlocksDS' prebuilt one, which would ignore the requests.
+#if defined(DL_DSI_SYSTEM)
+namespace {
+
+// Sends `request` and waits for the ARM7's reply, which its FIFO interrupt sends at once (a few
+// I2C bytes, well under a millisecond). The cap only guards against a missing handler.
+bool askArm7(u32 request, u32 &reply)
+{
+    fifoSendValue32(DL_FIFO_DSI_SYSTEM, request);
+    for (int frame = 0; frame < 10; frame++)
+    {
+        if (fifoCheckValue32(DL_FIFO_DSI_SYSTEM))
+        {
+            reply = fifoGetValue32(DL_FIFO_DSI_SYSTEM);
+            return true;
+        }
+        swiWaitForVBlank();
+    }
+    return false;
+}
+
+} // namespace
+#endif
+
+const char *rebootWithLauncherParam(const uint8_t *block)
+{
+#if defined(DL_DSI_SYSTEM)
+    if (!isDSiMode())
+        return "only a DSi has System Settings";
+    const uint16_t stored = uint16_t(block[0x06] | block[0x07] << 8);
+    if (swiCRC16(0xFFFF, block + DSI_LAUNCHER_PARAM_CRC_START, DSI_LAUNCHER_PARAM_CRC_LENGTH) != stored)
+        return "the warm-boot block's CRC differs from the BIOS's";
+    std::memcpy(reinterpret_cast<void *>(DSI_LAUNCHER_PARAM_ADDRESS), block, DSI_LAUNCHER_PARAM_SIZE);
+    DC_FlushAll(); // the block must be in RAM, not in the data cache, before the reset
+    fifoSendValue32(DL_FIFO_DSI_SYSTEM, DL_DSI_RESET_WARM);
+    for (int frame = 0; frame < 60; frame++)
+        swiWaitForVBlank();
+    return "the console did not restart";
+#else
+    (void)block;
+    return "built without DSI_SYSTEM := 1";
+#endif
+}
+
+const char *readWirelessOn(bool &on)
+{
+#if defined(DL_DSI_SYSTEM)
+    if (!isDSiMode())
+        return "only a DSi has a wireless switch";
+    u32 reply = 0;
+    if (!askArm7(DL_DSI_READ_WIRELESS, reply))
+        return "the ARM7 did not answer";
+    if (reply == DL_DSI_NOT_A_DSI)
+        return "only a DSi has a wireless switch";
+    on = reply == 0x13;
+    return nullptr;
+#else
+    (void)on;
+    return "built without DSI_SYSTEM := 1";
+#endif
+}
+
+const char *setWirelessOn(bool on)
+{
+#if defined(DL_DSI_SYSTEM)
+    if (!isDSiMode())
+        return "only a DSi has a wireless switch";
+    u32 reply = 0;
+    if (!askArm7(on ? DL_DSI_WIRELESS_ON : DL_DSI_WIRELESS_OFF, reply))
+        return "the ARM7 did not answer";
+    return nullptr;
+#else
+    (void)on;
+    return "built without DSI_SYSTEM := 1";
+#endif
 }
 
 } // namespace platform

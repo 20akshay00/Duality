@@ -331,6 +331,22 @@ endif
 ifeq ($(START_PROGRAMS),1)
     DS_DEFINES += -DDL_START_PROGRAMS
 endif
+# DSI_SYSTEM := 1 (the game's Makefile): os::setWirelessOn and os::startSystemSettings work on a
+# DSi. They need ARM7 code BlocksDS' prebuilt program lacks, so the build links duality's own ARM7
+# program (third_party/blocksds_arm7/, duality/platform/nds/arm7/), with dswifi in debug builds.
+ifeq ($(DSI_SYSTEM),1)
+    DS_DEFINES  += -DDL_DSI_SYSTEM
+    ARM7_DSWIFI := $(filter -DDL_LINK,$(DS_DEFINES))
+    ARM7ELF     := $(BUILDDIR)/arm7$(if $(ARM7_DSWIFI),_dswifi).elf
+    ARM7_SRCS   := $(DUALITY)/third_party/blocksds_arm7/main.c \
+                   $(DUALITY)/duality/platform/nds/arm7/dsi_system_arm7.c
+    ARM7_FLAGS  := -mthumb -mcpu=arm7tdmi -specs=$(BLOCKSDS)/sys/crts/ds_arm7.specs -std=gnu23 -O2 \
+                   -Wall -ffunction-sections -fdata-sections -I$(DUALITY) \
+                   -I$(BLOCKSDS)/libs/libnds/include -I$(BLOCKSDS)/libs/maxmod/include \
+                   $(if $(ARM7_DSWIFI),-DUSE_DSWIFI=1 -I$(BLOCKSDS)/libs/dswifi/include)
+    ARM7_LIBS   := -L$(BLOCKSDS)/libs/libnds/lib -L$(BLOCKSDS)/libs/maxmod/lib \
+                   $(if $(ARM7_DSWIFI),-L$(BLOCKSDS)/libs/dswifi/lib -ldswifi7) -lmm7 -lnds7 -lc
+endif
 
 # Includes: "duality/..." from the engine, game headers relative to the game folder.
 INCLUDEFLAGS := -I$(DUALITY) -I. $(foreach path,$(LIBDIRS),-I$(path)/include)
@@ -404,7 +420,14 @@ $(DLSCRIPT): $(DUALITY)/tools/dlscript/main.cpp $(DUALITY)/duality/asset_pipelin
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) $(HOST_STATIC) -o $@ $(filter %.cpp,$^)
 
-$(ROM): $(ELF) FORCE
+ifeq ($(DSI_SYSTEM),1)
+$(ARM7ELF): $(ARM7_SRCS) $(DUALITY)/duality/platform/nds/arm7/dsi_system_fifo.h
+	@echo "  CC7     [duality] $(notdir $@)"
+	@mkdir -p $(@D)
+	$(V)$(CC) $(ARM7_FLAGS) -o $@ $(ARM7_SRCS) -Wl,--start-group $(ARM7_LIBS) -Wl,--end-group
+endif
+
+$(ROM): $(ELF) $(if $(filter 1,$(DSI_SYSTEM)),$(ARM7ELF)) FORCE
 	@echo "  NDSTOOL $@"
 	$(V)$(NDSTOOL) -c $@ -7 $(ARM7ELF) -9 $(ELF) -b $(GAME_ICON) "$(GAME_FULL_TITLE)" $(NDSTOOL_ARGS) \
 	    $$(if [ -n "$$(find $(ROMFS_DIR) -type f 2>/dev/null | head -n 1)" ]; then echo -d $(ROMFS_DIR); fi)

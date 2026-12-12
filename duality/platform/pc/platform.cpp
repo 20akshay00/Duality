@@ -234,6 +234,33 @@ const char *rebootWithAutoload(const uint8_t *block)
     quit();
 }
 
+// The title's region letter is the block's byte 0x08 (dsi_launcher_param.h).
+const char *rebootWithLauncherParam(const uint8_t *block)
+{
+    std::printf("duality: restart into System Settings, region %c (the PC host quits instead)\n",
+                char(block[0x08]));
+    std::fflush(stdout);
+    quit();
+}
+
+namespace {
+bool pcWirelessOn = true;
+}
+
+const char *readWirelessOn(bool &on)
+{
+    on = pcWirelessOn;
+    return nullptr;
+}
+
+const char *setWirelessOn(bool on)
+{
+    pcWirelessOn = on;
+    std::printf("duality: wireless %s\n", on ? "on" : "off");
+    std::fflush(stdout);
+    return nullptr;
+}
+
 void init()
 {
     HostState &h = host();
