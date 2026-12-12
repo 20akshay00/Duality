@@ -499,16 +499,24 @@ std::string Converter::materialName(const cgltf_material *m)
     return materialNames_[m] = name_ + "/" + uniqueName(takenMaterialNames_, base);
 }
 
+// The image's name as the glTF file holds it (Blender's image name), else its file's; "" for neither.
+// The import settings' "textures" are keyed by it.
+std::string imageFileName(const cgltf_image *image)
+{
+    if (image->name && *image->name)
+        return image->name;
+    if (image->uri && std::strncmp(image->uri, "data:", 5) != 0)
+        return fs::path(image->uri).stem().string();
+    return "";
+}
+
 std::string Converter::textureName(const cgltf_image *image)
 {
     auto found = imageNames_.find(image);
     if (found != imageNames_.end())
         return found->second;
-    std::string base;
-    if (image->name && *image->name)
-        base = cleanName(image->name, "");
-    else if (image->uri && std::strncmp(image->uri, "data:", 5) != 0)
-        base = cleanName(fs::path(image->uri).stem().string().c_str(), "");
+    const std::string fileName = imageFileName(image);
+    std::string base = fileName.empty() ? "" : cleanName(fileName.c_str(), "");
     if (base.empty())
         base = "image_" + std::to_string(imageNames_.size() + 1);
     return imageNames_[image] = name_ + "/" + uniqueName(takenImageNames_, base);
@@ -1261,9 +1269,17 @@ bool Converter::bakeImage(const cgltf_image &image, const std::string &textureNa
         error("texture '" + textureName + "': its image isn't a PNG the converter can read");
         return false;
     }
+    // The texture's own settings (import settings' "textures") over the model's.
+    int maxSide = settings_.maxTextureSize;
+    std::optional<TexelFormat> format = settings_.format3d;
+    if (auto own = settings_.textures.find(imageFileName(&image)); own != settings_.textures.end())
+    {
+        maxSide = own->second.maxTextureSize.value_or(maxSide);
+        format = own->second.format3d ? own->second.format3d : format;
+    }
     // Resampled to powers of two: each texel the average of the image's pixels it covers
     // (colours weighted by alpha, so transparent pixels don't darken the edges).
-    const int tw = textureSide(int(w), settings_.maxTextureSize), th = textureSide(int(h), settings_.maxTextureSize);
+    const int tw = textureSide(int(w), maxSide), th = textureSide(int(h), maxSide);
     ArtImage art;
     art.width = tw;
     art.height = th;
@@ -1296,11 +1312,11 @@ bool Converter::bakeImage(const cgltf_image &image, const std::string &textureNa
     if (tw != int(w) || th != int(h))
         warning("texture '" + textureName + "': " + std::to_string(w) + "x" + std::to_string(h) + " resampled to " +
                 std::to_string(tw) + "x" + std::to_string(th) + " (maxTextureSize " +
-                std::to_string(settings_.maxTextureSize) + ", powers of two)");
+                std::to_string(maxSide) + ", powers of two)");
     if (!bakeArtTiming(art, textureName, path_, out, errors_))
         return false;
     BakedTexture3D t3;
-    if (!bakeTexture3D(art, settings_.format3d, path_ + " (" + textureName + ")", t3, errors_, warnings_))
+    if (!bakeTexture3D(art, format, path_ + " (" + textureName + ")", t3, errors_, warnings_))
         return false;
     out.has2D = false;
     out.texture3D = std::move(t3);
@@ -1492,6 +1508,18 @@ bool Converter::run(const void *bytes, size_t size, ModelParts parts, ConvertedM
         out.collisionMeshNames.push_back(meshNames_[mesh]);
 
     const size_t errorsBefore = errors_.size();
+    // A texture setting that names no image is a typo or a renamed image: its texture would get the
+    // model's settings without a word.
+    for (const auto &[settingName, setting] : settings_.textures)
+        if (std::none_of(images_.begin(), images_.end(),
+                         [&](const cgltf_image *image) { return imageFileName(image) == settingName; }))
+        {
+            std::string known;
+            for (const cgltf_image *image : images_)
+                known += (known.empty() ? "" : ", ") + imageFileName(image);
+            error("import settings' \"textures\": '" + settingName + "' names no image of the model (" +
+                  (known.empty() ? "it has none" : "its images: " + known) + ")");
+        }
     if (parts != ModelParts::Names && skin_)
     {
         if (!prepareSkin(out))
@@ -2037,6 +2065,20 @@ bool parseModelImportSettings(const std::string &text, const std::string &path, 
     }
     const size_t before = errors.size();
     auto error = [&](const std::string &m) { errors.push_back(path + ": error: " + m); };
+    // Shared by the model-wide keys and a texture's own; `where` names the texture.
+    auto readTextureSize = [&](const json &v, const std::string &where) -> std::optional<int> {
+        if (v.is_number_integer() && v.get<int>() >= 8 && v.get<int>() <= 1024)
+            return v.get<int>();
+        error(where + "'maxTextureSize': a whole number 8..1024");
+        return std::nullopt;
+    };
+    auto readFormat = [&](const json &v, const std::string &where) -> std::optional<TexelFormat> {
+        TexelFormat format;
+        if (v.is_string() && texelFormatFromName(v.get<std::string>().c_str(), format))
+            return format;
+        error(where + "'format3d': A3I5, A5I3, Palette4, Palette16, Palette256, Compressed4x4 or Direct");
+        return std::nullopt;
+    };
     for (const auto &[key, v] : j.items())
     {
         if (key == "scale")
@@ -2078,18 +2120,34 @@ bool parseModelImportSettings(const std::string &text, const std::string &path, 
         }
         else if (key == "maxTextureSize")
         {
-            if (!v.is_number_integer() || v.get<int>() < 8 || v.get<int>() > 1024)
-                error("'maxTextureSize': a whole number 8..1024");
-            else
-                out.maxTextureSize = v.get<int>();
+            if (const std::optional<int> side = readTextureSize(v, ""))
+                out.maxTextureSize = *side;
         }
         else if (key == "format3d")
+            out.format3d = readFormat(v, "");
+        else if (key == "textures")
         {
-            TexelFormat format;
-            if (!v.is_string() || !texelFormatFromName(v.get<std::string>().c_str(), format))
-                error("'format3d': A3I5, A5I3, Palette4, Palette16, Palette256, Compressed4x4 or Direct");
+            out.textures.clear();
+            if (!v.is_object())
+                error("'textures': { \"IMAGE\": { \"format3d\": ..., \"maxTextureSize\": ... }, ... }");
             else
-                out.format3d = format;
+                for (const auto &[imageName, keys] : v.items())
+                {
+                    const std::string where = "'textures': '" + imageName + "': ";
+                    if (!keys.is_object())
+                    {
+                        error(where + "an object { \"format3d\": ..., \"maxTextureSize\": ... }");
+                        continue;
+                    }
+                    ModelImportSettings::TextureSetting &t = out.textures[imageName];
+                    for (const auto &[textureKey, tv] : keys.items())
+                        if (textureKey == "maxTextureSize")
+                            t.maxTextureSize = readTextureSize(tv, where);
+                        else if (textureKey == "format3d")
+                            t.format3d = readFormat(tv, where);
+                        else
+                            error(where + "unknown key '" + textureKey + "' (format3d, maxTextureSize)");
+                }
         }
         else if (key == "vertexColors")
         {
@@ -2147,8 +2205,8 @@ bool parseModelImportSettings(const std::string &text, const std::string &path, 
                 }
         }
         else
-            error("unknown key '" + key + "' (scale, upAxis, normals, exclude, maxTextureSize, format3d, vertexColors, "
-                  "quads, animationFps, playOnce, markers)");
+            error("unknown key '" + key + "' (scale, upAxis, normals, exclude, maxTextureSize, format3d, textures, "
+                  "vertexColors, quads, animationFps, playOnce, markers)");
     }
     return errors.size() == before;
 }

@@ -47,6 +47,9 @@
 //       "format3d": "Compressed4x4", // every texture's 3D format (as art's import settings; default: chosen
 //                                 // from its colours, texture_3d_converter.h); Compressed4x4 needs a
 //                                 // recipe with texture slot 1 (3DBigTextures, 3DAllVram)
+//       "textures": { "tuft": { "format3d": "Palette16", "maxTextureSize": 64 } },
+//                                 // one texture's own format3d / maxTextureSize, by the image's name
+//                                 // as the glTF file holds it (Blender's image name; else the file's)
 //       "vertexColors": true,     // false: no vertex colours, no warning
 //       "quads": true,            // false: triangles stay triangles (if a model's quads look wrong)
 //       "animationFps": 15,       // animation samples a second, 1 .. 60
@@ -89,6 +92,12 @@ struct ModelImportSettings
     std::vector<std::string> exclude;
     int maxTextureSize = 256;
     std::optional<TexelFormat> format3d; // every texture's; nullopt: chosen from its colours
+    struct TextureSetting // one texture's own settings, over the model-wide ones
+    {
+        std::optional<int> maxTextureSize;
+        std::optional<TexelFormat> format3d;
+    };
+    std::map<std::string, TextureSetting> textures; // by the image's name in the glTF file
     bool vertexColors = true;
     bool quads = true; // pair triangles into quads (pairQuads)
     int animationFps = 15;

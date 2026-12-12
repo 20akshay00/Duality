@@ -466,6 +466,53 @@ TEST(model_png_textures_resampled_and_jpeg_refused)
     CHECK(!jpeg.ok && mentions(jpeg.errors, "is a JPEG: export textures as PNG"));
 }
 
+TEST(model_textures_have_their_own_format_and_size)
+{
+    // Two 32x32 textures: the ruin's keeps the model-wide settings, the tuft's has its own.
+    std::vector<unsigned char> pixels(32 * 32 * 4, 255), png;
+    CHECK(lodepng::encode(png, pixels, 32, 32) == 0);
+    Gltf g;
+    const std::string uri = "data:image/png;base64," + base64(png);
+    g.doc["images"] = json::array({{{"name", "Ruin Stone"}, {"uri", uri}}, {{"name", "tuft"}, {"uri", uri}}});
+    g.doc["textures"] = json::array({{{"source", 0}}, {{"source", 1}}});
+    g.doc["materials"] = json::array({{{"name", "Stone"}, {"pbrMetallicRoughness", {{"baseColorTexture", {{"index", 0}}}}}},
+                                      {{"name", "Grass"}, {"pbrMetallicRoughness", {{"baseColorTexture", {{"index", 1}}}}}}});
+    const std::vector<float> uvs = {0, 1, 1, 1, 1, 0, 0, 0};
+    g.node({{"name", "Ruin"},
+            {"mesh", g.mesh("Ruin", json::array({g.primitive(SQUARE, SQUARE_TRIANGLES, 0, {}, uvs),
+                                                 g.primitive(SQUARE, SQUARE_TRIANGLES, 1, {}, uvs)}))}});
+
+    ModelImportSettings s;
+    std::vector<std::string> errors;
+    CHECK(parseModelImportSettings(R"({ "maxTextureSize": 16, "format3d": "Compressed4x4",
+                                        "textures": { "tuft": { "format3d": "Palette16", "maxTextureSize": 8 } } })",
+                                   "m.import.json", s, errors));
+    Result r = convert(g, s);
+    CHECK(r.ok && r.model.textures.size() == 2);
+    auto texture = [&](const std::string &name) -> const BakedTexture3D & {
+        for (const BakedArt &t : r.model.textures)
+            if (t.name == name)
+                return *t.texture3D;
+        CHECK(false);
+        return *r.model.textures[0].texture3D;
+    };
+    const BakedTexture3D &stone = texture("m/Ruin_Stone"), &tuft = texture("m/tuft");
+    CHECK(stone.format == TexelFormat::Compressed4x4 && stone.width == 16);
+    CHECK(tuft.format == TexelFormat::Palette16 && tuft.width == 8 && tuft.height == 8);
+
+    // A setting that names no image is an error naming the images there are.
+    ModelImportSettings typo;
+    CHECK(parseModelImportSettings(R"({ "textures": { "tufts": { "format3d": "Palette16" } } })", "m.import.json",
+                                   typo, errors));
+    Result t = convert(g, typo);
+    CHECK(!t.ok && mentions(t.errors, "'tufts' names no image of the model (its images: Ruin Stone, tuft)"));
+
+    CHECK(!parseModelImportSettings(R"({ "textures": { "tuft": { "format3d": "4x4", "size": 8 } } })",
+                                    "m.import.json", typo, errors));
+    CHECK(mentions(errors, "'textures': 'tuft': 'format3d': A3I5") &&
+          mentions(errors, "'textures': 'tuft': unknown key 'size' (format3d, maxTextureSize)"));
+}
+
 TEST(model_errors_say_what_to_do)
 {
     Gltf g; // nine materials on one mesh

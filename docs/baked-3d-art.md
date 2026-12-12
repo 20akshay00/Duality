@@ -74,9 +74,9 @@ formats go in the 64 KB left in slot 1. A texture that doesn't fit stops the gam
 - Name the scene and the model differently: a scene called `ruin` instancing the model `ruin` is an
   error.
 - Import settings, `models/NAME.import.json`: `maxTextureSize` (512 or 1024 for baked textures; the
-  default 256 halves them) and `format3d` (`"Compressed4x4"`), which applies to every texture of the
-  model. A small texture that must not be Compressed4x4 goes in a model of its own (the look test's
-  `tufts.glb`).
+  default 256 halves them) and `format3d` (`"Compressed4x4"`), which apply to every texture of the
+  model. A small texture that must not be Compressed4x4 gets its own under `"textures"`, by its image's
+  name in Blender: `"textures": { "tuft": { "format3d": "Palette16", "maxTextureSize": 64 } }`.
 
 ## Baking the light
 
