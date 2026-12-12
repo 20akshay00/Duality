@@ -2,6 +2,7 @@
 
 #include "editor/project/project_list/new_game.h"
 #include "duality/asset_pipeline/project/project_file.h"
+#include "editor/project/game_folder/editor_project.h"
 #include "editor/project/project_list/project_list.h"
 #include "tests/check.h"
 
@@ -90,5 +91,23 @@ TEST(new_game_engine_record_holds_the_folder)
     CHECK(text == "C:/dev/duality");
 #endif
     CHECK(!writeEngineFolderRecord("", "C:/dev/duality").empty());
+    fs::remove_all(root);
+}
+
+TEST(new_game_gets_its_start_scene_from_the_editor)
+{
+    const fs::path root = fs::temp_directory_path() / "duality_new_game_start";
+    fs::remove_all(root);
+    fs::create_directories(root / "games");
+    std::string folder;
+    CHECK(createGame((root / "games").generic_string(), "Start", fakeEngine(root).generic_string(), folder).empty());
+    EditorProject project;
+    std::string error;
+    CHECK(project.open(folder, error) && project.settings().startScene.empty());
+    CHECK(project.setStartScene("intro", error) && project.settings().startScene == "intro");
+    ProjectFile settings;
+    std::vector<std::string> errors;
+    CHECK(readProjectFile(read(fs::path(folder) / "project.json"), settings, errors));
+    CHECK(settings.startScene == "intro" && settings.title == "Start"); // the rest kept
     fs::remove_all(root);
 }

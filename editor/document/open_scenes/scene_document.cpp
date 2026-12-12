@@ -42,15 +42,38 @@ bool SceneDocument::save(std::string &error)
 {
     if (!isDirty())
         return true; // unchanged: the file stays exactly as it is
+    if (untitled())
+    {
+        error = "the scene has no file yet: save it as a name";
+        return false;
+    }
+    return writeTo(path_, error);
+}
+
+bool SceneDocument::saveAs(const std::string &path, std::string &error)
+{
+    if (file_.nodes.empty())
+    {
+        error = "the scene has no root node yet";
+        return false;
+    }
+    if (!writeTo(path, error))
+        return false;
+    path_ = path;
+    return true;
+}
+
+bool SceneDocument::writeTo(const std::string &path, std::string &error)
+{
     const std::string text = writeSceneFile(file_);
-    const std::filesystem::path target = utf8Path(path_);
-    const std::filesystem::path temporary = utf8Path(path_ + ".saving");
+    const std::filesystem::path target = utf8Path(path);
+    const std::filesystem::path temporary = utf8Path(path + ".saving");
     {
         std::ofstream out(temporary, std::ios::binary);
         out << text;
         if (!out)
         {
-            error = path_ + ": can't write it";
+            error = path + ": can't write it";
             return false;
         }
     }
@@ -59,11 +82,18 @@ bool SceneDocument::save(std::string &error)
     std::filesystem::rename(temporary, target, ec);
     if (ec)
     {
-        error = path_ + ": can't replace it (" + ec.message() + ")";
+        error = path + ": can't replace it (" + ec.message() + ")";
         return false;
     }
     history_.markSaved();
     return true;
+}
+
+std::string SceneDocument::tabName() const
+{
+    if (!untitled())
+        return sceneName();
+    return file_.nodes.empty() ? "[empty]" : "[unsaved]";
 }
 
 std::string SceneDocument::sceneName() const

@@ -7,7 +7,7 @@
 //   - Up / Down move, Enter takes the highlighted one, Esc closes; a double-click takes it.
 //   - The highlighted type's doc (docs.json) is shown beside the list.
 //
-// For a new scene it also asks the scene's name (the root type is the type picked).
+// Root picks an empty scene's root (the scene panel's "Other node").
 // Change type picks the selected node's new type (its properties stay).
 
 #pragma once
@@ -22,7 +22,7 @@
 struct AddNodeChoice
 {
     std::string type;
-    std::string sceneName; // new scene only
+    bool root = false;       // the root of an empty scene
     bool changeType = false; // the selected node's new type, not a new node
     bool reparent = false;   // a new node for the selected ones to move under
 };
@@ -33,16 +33,14 @@ public:
     enum class Purpose
     {
         AddChild, // a node under the selected one
-        NewScene, // a scene's root, and its name
+        Root, // an empty scene's root
         ChangeType, // the selected node's type
         ReparentToNew, // a new node, the selected ones moved under it
     };
 
     void open(Purpose purpose);
     // Every frame; returns the choice once made (the dialog has closed then).
-    // `nameProblem`: why a new scene's name can't be used ("" if it can).
-    std::optional<AddNodeChoice> draw(const TypeCatalog &catalog,
-                                      const std::function<std::string(const std::string &)> &nameProblem);
+    std::optional<AddNodeChoice> draw(const TypeCatalog &catalog);
 
 private:
     struct Row
@@ -55,7 +53,7 @@ private:
 
     bool opening_ = false;
     Purpose purpose_ = Purpose::AddChild;
-    std::string filter_, sceneName_;
+    std::string filter_;
     std::string highlighted_; // a type's name
     std::vector<std::string> recent_;
 };

@@ -1,6 +1,6 @@
 // EditorProject: the game folder the editor has open: its project.json (settings)
 // and the scene files under scenes/. Files are the truth (docs/editor-plan.md,
-// section 1): this only reads them; nothing is cached between runs.
+// section 1): this reads them (and sets the start scene); nothing is cached between runs.
 
 #pragma once
 
@@ -21,6 +21,9 @@ public:
     // Read project.json again (after Project Settings wrote it). False, with a message, if
     // it doesn't read; the settings then stay as they were.
     bool reloadSettings(std::string &error);
+    // project.json's start scene set to `scene` (read again first, so other changes stay) and
+    // written. False, with a message, if it doesn't read or can't be written.
+    bool setStartScene(const std::string &scene, std::string &error);
 
     // scenes/*.scene.json, by name ("world"), sorted. Read again by rescan().
     const std::vector<std::string> &sceneNames() const { return scenes_; }

@@ -5,6 +5,7 @@
 
 #include "editor/document/scene_queries/scene_paths.h"
 #include "editor/document/tree_edits/add_node_command.h"
+#include "editor/document/tree_edits/add_root_node_command.h"
 #include "editor/document/tree_edits/move_node_command.h"
 #include "editor/document/tree_edits/rename_node_command.h"
 #include "editor/document/value_edits/set_editable_children_command.h"
@@ -60,7 +61,10 @@ std::string SceneTreePanel::draw(SceneDocument *doc, OutputLog &log, AppCommandL
     toolbar(commands);
     if (!doc || doc->nodeCount() == 0)
     {
-        ImGui::TextDisabled("No scene open. Open one from Scenes.");
+        if (doc)
+            rootChoices(*doc, commands, catalog);
+        else
+            ImGui::TextDisabled("No scene open. Open one from FileSystem, or make one: File > New scene.");
         outlineFocusedPanel();
         ImGui::End();
         return "";
@@ -111,6 +115,40 @@ std::string SceneTreePanel::draw(SceneDocument *doc, OutputLog &log, AppCommandL
     outlineFocusedPanel();
     ImGui::End();
     return toOpen_;
+}
+
+// An empty scene (a new one): its root, Godot's way. The three common roots at once; any other
+// type through the add-node dialog (the "scene.chooseRoot" command).
+void SceneTreePanel::rootChoices(SceneDocument &doc, AppCommandList &commands, const TypeCatalog &catalog)
+{
+    ImGui::TextDisabled("Choose the scene's root node:");
+    ImGui::Dummy({0, editor_metrics::inGroup()});
+    struct RootChoice
+    {
+        const char *label, *type;
+    };
+    static const RootChoice CHOICES[] = {
+        {"2D scene", "Node2D"}, {"3D scene", "Node3D"}, {"User interface", "Control"}, {"Other node...", nullptr}};
+    const float pad = editor_metrics::iconButtonPadding();
+    ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, {0.0f, 0.5f});
+    for (const RootChoice &c : CHOICES)
+    {
+        // Room for the icon at the left of the label.
+        const std::string label = std::string(c.label) + "##root";
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {iconSize() + pad + pad + pad, ImGui::GetStyle().FramePadding.y});
+        const bool clicked = ImGui::Button(label.c_str(), {-1, 0});
+        ImGui::PopStyleVar();
+        const ImVec2 min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
+        const EditorIcon &icon = c.type ? editorIcons().node(c.type, catalog) : editorIcons().ui("add");
+        drawIcon(ImGui::GetWindowDrawList(), {min.x + pad, (min.y + max.y - iconSize()) / 2}, icon,
+                 c.type ? 0 : monitor_style::INK);
+        if (clicked && c.type)
+            doc.execute(std::make_unique<AddRootNodeCommand>(c.type));
+        else if (clicked)
+            commands.run("scene.chooseRoot");
+        ImGui::Dummy({0, editor_metrics::joined()});
+    }
+    ImGui::PopStyleVar();
 }
 
 bool SceneTreePanel::iconButton(const char *id, const EditorIcon &icon, float width, bool enabled, const char *tooltip)

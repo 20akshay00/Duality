@@ -68,9 +68,10 @@ A project folder holds:
 | `input.json` | the input actions and the buttons that trigger them |
 | `Makefile` | two lines that include `duality.mk`; the editor finds duality without it |
 
-Make a scene with Scene > New scene, add a Label as a child of its root (Ctrl+A), and type some
-text into its `text` property in the inspector. Set the scene as the start scene in Project >
-Project settings and press F5. Your text is on the DS's top screen.
+A new game opens with an empty scene. Click 2D scene in the Scene panel for its root, add a Label
+as a child of it (Ctrl+A), and type some text into its `text` property in the inspector. Press F5:
+the editor asks the scene's name, then whether the game starts in it. Your text is on the DS's top
+screen. File > New scene (Ctrl+N) makes another.
 
 ## A first script
 

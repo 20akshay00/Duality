@@ -154,7 +154,7 @@ void CanvasPanel::draw(SceneDocument &doc, PreviewScene &preview, CanvasTextures
 
     if (dv.mode == CanvasMode::Text)
     {
-        drawSource(doc.text(), "scenes/" + doc.sceneName() + ".scene.json", mono);
+        drawSource(doc.text(), doc.untitled() ? doc.tabName() : "scenes/" + doc.sceneName() + ".scene.json", mono);
         ImGui::PopItemFlag();
         if (panelHasFocus() && !ImGui::GetIO().WantTextInput && tabPressed())
             dv.mode = CanvasMode::World;

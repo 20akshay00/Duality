@@ -1130,8 +1130,11 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     sources.
   - The add-node dialog (`AddNodeDialog`, Ctrl+A): search (exact and prefix matches first), the
     inheritance tree with abstract types as headings and game types marked #, recent picks, the
-    doc beside the list, all by keyboard. The same dialog makes a new scene (File > New scene,
-    Ctrl+N: its name and root type; written to scenes/NAME.scene.json and opened). Instancing a
+    doc beside the list, all by keyboard. New scene (Ctrl+N) opens an untitled tab, Godot's way
+    (editor-plan.md, section 11, P3): the Scene panel offers its root (2D scene, 3D scene, User
+    interface, or any type through the same dialog), and the first save asks its name. Play with
+    an untitled scene asks its name first; Play in a game with no start scene offers the open
+    one (written to project.json). A game with no scenes opens with an untitled tab. Instancing a
     scene or a map: `InstanceSceneDialog` (Ctrl+Shift+A). Duplicate Ctrl+D, delete Del.
   - The tree panel: a right-click menu (the same commands), drag a node onto a row's upper or
     lower quarter to put it before or after, onto its middle to make it a child.

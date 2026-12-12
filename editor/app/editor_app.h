@@ -129,8 +129,29 @@ private:
     // A file or folder (absolute) in the system's program for it.
     void openExternally(const std::string &path);
     std::string newSceneProblem(const std::string &name) const;
-    void createScene(const std::string &name, const std::string &rootType);
-    void saveScene(SceneDocument &doc);
+    // Scenes without a file (docs/editor-plan.md, section 11, P3): a new scene is an untitled tab
+    // whose root the Scene panel offers; saving it asks its name.
+    void newScene();
+    std::string tabTitle(const SceneDocument &doc) const; // its window's title, the id kept across a save as
+    void saveScene(SceneDocument &doc); // an untitled one asks its name (Save as)
+    enum class AfterSaveAs
+    {
+        Nothing,
+        Play,          // Play, asked again once the scene has its file
+        PlayThisScene,
+    };
+    void requestSaveAs(SceneDocument &doc, AfterSaveAs after);
+    void drawSaveAsDialog();
+    bool saveUntitled(SceneDocument &doc, const std::string &name); // false: the log says why
+    SceneDocument *saveAsDoc_ = nullptr;
+    AfterSaveAs afterSaveAs_ = AfterSaveAs::Nothing;
+    bool saveAsOpening_ = false;
+    std::string saveAsName_;
+    std::string closingName_; // the unsaved-changes question's name field, for an untitled scene
+    // Play in a game with no start scene: use the active one? (then Play again).
+    void drawStartSceneQuestion();
+    bool startSceneAsked_ = false;
+    std::string startSceneOffer_;
     void requestClose(SceneDocument &doc); // asks first if it has unsaved changes
     void requestQuit();
 
