@@ -56,7 +56,7 @@
       "props": { "effect": "land_puff", "oneShot": true, "emitting": false, "position": [0, -0.38, 0] } },
     { "name": "CameraRig", "type": "CameraRig", "parent": ".", "props": { "target": "../Wizard" } },
     { "name": "Arm", "type": "SpringArm3D", "parent": "CameraRig",
-      "props": { "position": [0, 0.2, 0], "rotation": [-22, 0, 0], "springLength": 3.6, "margin": 0.3,
+      "props": { "position": [0, 0.2, 0], "rotation": [-32, 0, 0], "springLength": 3.3, "margin": 0.3,
                  "exclude": "../../Wizard", "extendEase": 0.1 } },
     { "name": "Camera", "type": "Camera3D", "parent": "CameraRig/Arm",
       "props": { "rotation": [-3, 0, 0], "fov": 55, "zNear": 0.25, "zFar": 40, "current": true } }

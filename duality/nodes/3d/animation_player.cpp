@@ -290,7 +290,10 @@ void AnimationPlayer::engineProcess()
         if (autoplay && *autoplay)
             play(autoplay, 0);
     }
-    if ((playing_ && animation_) || (fading_ && !animation_))
+    // A fade also runs on after a play-once animation ends (a held pose shorter than the blend), or it
+    // would freeze part way; advancing an ended one only holds its last sample. Paused, it waits.
+    const bool ended = animation_ && !animation_->loop && frame_ >= fx12(animation_->length());
+    if ((playing_ && animation_) || (fading_ && (!animation_ || ended)))
         advanceFrames(fx12(clock()->fps) * speedScale / 60); // not advance(1/60): 1/60 s isn't exact in fx12
 }
 

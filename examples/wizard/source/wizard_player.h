@@ -49,10 +49,19 @@ public:
     int turnRate = 1600;
     /// How fast it starts upwards when jumping, in metres per frame.
     /// @range 0 0.5 0.005
-    fx12 jumpSpeed = 0.1;
-    /// What each frame takes off the upward speed, in metres per frame per frame.
+    fx12 jumpSpeed = 0.088;
+    /// What each frame takes off the upward speed while rising, in metres per frame per frame. With
+    /// `jumpSpeed` it sets the jump's height (jumpSpeed squared over twice this, 0.65 m, plus about 3 cm from `hangSpeed`).
     /// @range 0 0.05 0.0005
     fx12 gravity = 0.006;
+    /// The same while falling: more than `gravity`, so it comes down faster than it went up and the
+    /// jump feels light rather than floaty.
+    /// @range 0 0.05 0.0005
+    fx12 fallGravity = 0.0096;
+    /// Below this vertical speed (either way, in metres per frame) gravity is halved: a short hang at
+    /// the top of the jump. 0: none.
+    /// @range 0 0.1 0.005
+    fx12 hangSpeed = 0.02;
     /// Frames after walking off an edge in which B still jumps.
     /// @range 0 20 1
     int coyoteFrames = 6;
@@ -66,8 +75,9 @@ public:
     NodeRef<Node3D> cameraRig;
     /// The fire, sprayed along this node's forward (-z) while A is held.
     NodeRef<Particles3D> fire;
-    /// The model's AnimationPlayer, the whole body: "Jump" in the air, "Walk" moving, else "Idle" ("Cast"
-    /// standing while casting, for the braced legs). None: no animation.
+    /// The model's AnimationPlayer, the whole body: "Rise" going up and "Fall" coming down, "Land" after a
+    /// landing, "Walk" moving, else "Idle" ("Cast" standing while casting, for the braced legs). None: no
+    /// animation.
     NodeRef<AnimationPlayer> player;
     /// A second AnimationPlayer with a bone mask (the spine up): "CastStart" once when A is pressed (the
     /// staff swung up and thrust out), then "Cast" while it is held, faded out when A is let go.
@@ -122,6 +132,7 @@ private:
     bool rising = false;    // jumped and still going up with B held
     int sinceFloor = 0;     // frames since it last stood on the floor
     int sinceJumpPress = 99; // frames since B was pressed
+    bool landing = false;   // "Land" plays until it ends or the wizard walks
     fx12 walkPhase = 0;     // where the walk animation was last frame, 0 .. 1 of its cycle
     int fireEndsAt = 0;     // audio frame when the fire sound ends
     int fireSound = 0;      // its handle
@@ -179,8 +190,11 @@ private:
         }
         else if (isOnFloor() && !rising)
             velocity.y = -gravity;
-        else
-            velocity.y -= gravity;
+        else // in the air: heavier coming down, lighter near the top
+        {
+            const fx12 g = velocity.y > 0 ? gravity : fallGravity;
+            velocity.y -= abs(velocity.y) < hangSpeed ? g / 2 : g;
+        }
         if (rising && (velocity.y <= 0 || !input::held("jump")))
         {
             if (velocity.y > 0) // let go early: a lower jump
@@ -203,6 +217,8 @@ private:
         audio::play("land", fx12::fromRaw(1229) + hard * fx12::fromRaw(2458)); // 0.3 .. 0.9
         if (landPuff)
             landPuff->restart();
+        // A crouch on a real fall, not stepping down off a stone (about 0.15 m of drop or more).
+        landing = fallSpeed > fx12::fromRaw(164); // 0.04 m a frame
         squash(fx12(1) + hard / 4, fx12(1) - hard / 4);
     }
 
@@ -252,9 +268,25 @@ private:
         if (!player)
             return;
         const bool casting = input::held("cast");
-        const char *wanted = !onFloor ? "Jump" : moving ? "Walk" : casting ? "Cast" : "Idle";
-        if (std::strcmp(player->currentAnimation(), wanted) != 0)
-            player->play(wanted, 0.15);
+        // In the air only after a few frames off the floor (or a jump), so bumps and steps down don't
+        // flicker the air poses.
+        const bool airborne = !onFloor && (rising || sinceFloor > 3);
+        const char *current = player->currentAnimation();
+        if (landing && (airborne || moving || std::strcmp(current, "Land") == 0 && !player->isPlaying()))
+            landing = false; // the crouch ended, or walking or jumping cut it short
+        const char *wanted = airborne ? (velocity.y > 0 ? "Rise" : "Fall")
+                           : landing  ? "Land"
+                           : moving   ? "Walk"
+                           : casting  ? "Cast"
+                                      : "Idle";
+        if (std::strcmp(current, wanted) != 0)
+        {
+            // The top of the jump blends slowly (the pose turns over as it hangs); the landing snaps in.
+            const fx12 blend = std::strcmp(wanted, "Fall") == 0 ? fx12::fromRaw(1229) // 0.3 s
+                             : std::strcmp(wanted, "Land") == 0 ? fx12::fromRaw(205)  // 0.05 s
+                                                                : fx12::fromRaw(614); // 0.15 s
+            player->play(wanted, blend);
+        }
         if (!upperBody)
             return;
         if (input::pressed("cast"))

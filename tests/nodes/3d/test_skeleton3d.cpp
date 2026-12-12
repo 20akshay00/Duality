@@ -29,6 +29,7 @@ const BonePose WAVE_POSES[] = {STILL, STILL, STILL, OUT};        // one second, 
 const AnimationData STAY{"t/Stay", 102, 101, 2, 2, 15, true, STAY_POSES};
 const AnimationData REACH{"t/Reach", 103, 101, 2, 2, 15, true, REACH_POSES};
 const AnimationData WAVE{"t/Wave", 104, 101, 2, 2, 1, false, WAVE_POSES};
+const AnimationData POSE{"t/Pose", 105, 101, 2, 2, 15, false, REACH_POSES}; // a held pose: 1/15 s, once
 
 bool near(fx12 a, fx12 b, int raw = 8) { return std::abs(a.raw() - b.raw()) <= raw; }
 
@@ -44,7 +45,7 @@ struct Counter : Node
 struct Rig
 {
     SkeletonEntry skeletonEntry{SKELETON};
-    AnimationEntry stay{STAY}, reach{REACH}, wave{WAVE};
+    AnimationEntry stay{STAY}, reach{REACH}, wave{WAVE}, pose{POSE};
     Node root;
     Skeleton3D skeleton;
     BoneAttachment3D hand;
@@ -104,6 +105,32 @@ TEST(animation_player_crossfades_with_the_old_one_running)
     for (int frame = 0; frame < 15; frame++)
         rig.tree.process();
     CHECK(near(rig.handX(), 0.5));
+}
+
+TEST(animation_player_blend_outlasts_a_short_animation_that_ends)
+{
+    // A one-pose animation played once (a jump's "Fall") ends after a few frames; the crossfade into it
+    // must still run its whole time, holding the ended pose, not freeze where the animation ended.
+    Rig rig;
+    rig.player.play("Stay");
+    rig.player.play("Pose", 1);
+    for (int frame = 0; frame < 30; frame++)
+        rig.tree.process();
+    CHECK(!rig.player.isPlaying() && rig.counter.finished == 1);
+    CHECK(near(rig.handX(), 0.5));
+    for (int frame = 0; frame < 30; frame++)
+        rig.tree.process();
+    CHECK(near(rig.handX(), 1, 0));
+
+    // Paused during a fade, the fade waits too.
+    rig.player.play("Stay");
+    rig.player.play("Reach", 1);
+    for (int frame = 0; frame < 15; frame++)
+        rig.tree.process();
+    rig.player.pause();
+    for (int frame = 0; frame < 30; frame++)
+        rig.tree.process();
+    CHECK(near(rig.handX(), 0.25));
 }
 
 TEST(animation_player_signals_and_advance)
