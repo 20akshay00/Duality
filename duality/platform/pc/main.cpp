@@ -140,6 +140,8 @@ int main(int argc, char **argv)
         list += " " + n;
     if (scene_files::hasErrors(start))
         fail("scene '" + start + "' has errors (listed in the console)");
+    if (start.empty() && names.empty())
+        app::run(""); // a game with no scenes yet: empty screens
     if (start.empty())
         fail("several scenes: choose one with --scene NAME (scenes:" + list + ")");
     bool known = false;

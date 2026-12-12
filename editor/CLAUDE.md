@@ -10,7 +10,8 @@ plain-C++ parts are tested by `tools/test.mk` (`tests/editor/`).
 - `output_log/`: the Output panel's messages and their colouring. It sits low because `project/`'s builds
   write to it.
 - `project/`: the open game, mostly plain C++ and tested; `project_list/`: the games on this machine (the
-  project list's rows, the scan for games, rename and duplicate). `game_folder/`: its files and the FileSystem
+  project list's rows, the scan for games, rename and duplicate, and a new game's files with the
+  per-user engine-folder record its build.cmd reads). `game_folder/`: its files and the FileSystem
   panel's operations on them; `node_types/`: the type catalog and what reads it (script templates, signal
   connections, configuration warnings, the preview's assets); `builds/`: Play and export
   (`game_runner.h`), the registry build, the build's problems, the DSi watch, the toolchain's search and its install or

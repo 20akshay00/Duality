@@ -1191,7 +1191,11 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     shortcut; menus and the palette use the same list), `CommandPalette` (Ctrl+Shift+P),
     `EditorSettings` (the project list's records and scan folders, and the layout, in
     SDL_GetPrefPath), `OutputLog`. With no game open the window shows the project list
-    (`editor/panels/project_list_view.h`, docs/editor-plan.md section 11).
+    (`editor/panels/project_list_view.h`, docs/editor-plan.md section 11); its New game makes an
+    empty game anywhere (`editor/project/project_list/new_game.h`). Such a game's Makefile names no
+    engine path: the editor passes its own, and the game's build.cmd / run.cmd read the folder the
+    editor records at each start (`engine_folder.txt` in SDL_GetPrefPath). A game with no scenes
+    builds and runs with empty screens.
   - `editor/panels`: Scene (tree; F2 / double-click rename; 3d: add, delete, duplicate, drag to move), Inspector (properties as JSON text,
     committed on Enter or losing focus; typed fields in 3d), Scenes, Output. The focused panel
     has a pink border and the pink tab overline; panel keys reach only the focused panel.

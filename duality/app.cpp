@@ -183,6 +183,13 @@ void run(Node &root)
 
 void run(const char *sceneName, const char *otherScene)
 {
+    if (!sceneName || !*sceneName)
+    {
+        // A game with no scenes yet (a new one): it runs, with empty screens, until it has one.
+        debug::log("app::run: the game has no scenes yet");
+        static Node empty;
+        run(empty);
+    }
     start();
     const SceneData *scene = scenes::find(sceneName);
     DL_ASSERT(scene, "app::run: there is no scene '%s'", sceneName);

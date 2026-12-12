@@ -29,6 +29,7 @@
 #include "editor/project/game_folder/recycle_bin.h"
 #include "editor/project/node_types/scene_warnings.h"
 #include "editor/project/node_types/script_template.h"
+#include "editor/project/project_list/new_game.h"
 #include "editor/widgets/editor_icons.h"
 #include "editor/widgets/editor_logo.h"
 #include "editor/widgets/editor_metrics.h"
@@ -146,6 +147,9 @@ bool EditorApp::init()
     std::replace(engineFolder_.begin(), engineFolder_.end(), '\\', '/');
     while (engineFolder_.size() > 1 && engineFolder_.back() == '/')
         engineFolder_.pop_back();
+    // For games made by New game: their build.cmd / run.cmd find the engine through this record.
+    if (const std::string problem = writeEngineFolderRecord(settings_.folder(), engineFolder_); !problem.empty())
+        log_.warning("The engine's folder isn't recorded for new games' build.cmd: " + problem);
     fillDefaultEmulatorPaths(); // needs the engine folder: the defaults sit beside it
     findToolchain();
     preview_ = std::make_unique<PreviewScene>();
@@ -353,6 +357,27 @@ void EditorApp::projectListAction(const ProjectListAction &action)
     case Kind::ScanFolders:
         editorSettings_.open(settings_, EditorSettingsWindow::Tab::ProjectList);
         return;
+    case Kind::NewGame:
+    {
+        // The folder offered: the first scan folder (games there show in the list), else the folder
+        // holding the game opened last.
+        std::string parent;
+        if (!settings_.scanFolders().empty())
+            parent = settings_.scanFolders().front();
+        else if (const std::string last = settings_.lastProject(); !last.empty())
+            parent = normalProjectFolder(utf8Text(utf8Path(last).parent_path()));
+        projectList_.openNewGame(parent);
+        return;
+    }
+    case Kind::Create:
+    {
+        std::string folder;
+        if (const std::string problem = createGame(action.folder, action.text, engineFolder_, folder); !problem.empty())
+            projectList_.newGameFailed(problem);
+        else
+            openProject(folder);
+        return;
+    }
     case Kind::Rename:
         projectList_.setProblem(renameProjectTitle(action.folder, action.text));
         break;

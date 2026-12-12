@@ -594,7 +594,9 @@ One step per session. Status: U1, U2 and U4 built, waiting to be seen in the edi
 ## 11. Project list and new games (agreed 2026-12-12)
 
 Replaces 5.1's "Recent projects" and "New game from a template". One step per session. Status: P1
-built (2026-12-12), waiting to be seen in the editor.
+built (2026-12-12), waiting to be seen in the editor. P2 built (2026-12-12): a new game builds and runs
+from a terminal (checked: ROM, PC host); the dialog waits to be seen. A game with no scenes now builds and
+runs with empty screens (agreed 2026-12-12), so a new game needs no starter scene.
 
 Decisions:
 - **The list is a view in the editor's own window**, shown at launch and when no project is open; File >

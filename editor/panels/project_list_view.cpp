@@ -2,6 +2,7 @@
 
 #include "duality/asset_pipeline/project/utf8_path.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
+#include "editor/project/project_list/new_game.h"
 #include "editor/widgets/editor_metrics.h"
 #include "editor/widgets/text_input.h"
 #include "third_party/lodepng/lodepng.h"
@@ -143,9 +144,9 @@ std::optional<ProjectListAction> ProjectListView::draw(SDL_Renderer *renderer, c
     for (const ProjectListRow &r : rows_)
         anyMissing |= r.missing;
     const ImGuiStyle &style = ImGui::GetStyle();
-    const char *RIGHT[] = {"Remove missing", "Scan folders...", "Rescan", "Open project..."};
+    const char *RIGHT[] = {"Remove missing", "Scan folders...", "Rescan", "Open project...", "New game..."};
     float rightWidth = 0;
-    for (int i = anyMissing ? 0 : 1; i < 4; ++i)
+    for (int i = anyMissing ? 0 : 1; i < 5; ++i)
         rightWidth += ImGui::CalcTextSize(RIGHT[i]).x + style.FramePadding.x * 2 + editor_metrics::inGroup();
     ImGui::SameLine(std::max(ImGui::GetCursorPosX(), ImGui::GetContentRegionMax().x - rightWidth + editor_metrics::inGroup()));
     if (anyMissing)
@@ -168,6 +169,10 @@ std::optional<ProjectListAction> ProjectListView::draw(SDL_Renderer *renderer, c
     if (ImGui::Button(RIGHT[3]))
         action = ProjectListAction{Kind::OpenOther, "", ""};
     ImGui::SetItemTooltip("Open a game's folder (one with a project.json) and add it to the list.");
+    ImGui::SameLine(0, editor_metrics::inGroup());
+    if (ImGui::Button(RIGHT[4]))
+        action = ProjectListAction{Kind::NewGame, "", ""};
+    ImGui::SetItemTooltip("Make a new, empty game in a folder of its own, and open it.");
     ImGui::Dummy({0, editor_metrics::betweenGroups()});
     if (!problem_.empty())
     {
@@ -180,7 +185,8 @@ std::optional<ProjectListAction> ProjectListView::draw(SDL_Renderer *renderer, c
         ImGui::TextDisabled("Scanning the scan folders for games...");
     const std::vector<size_t> order = projectListOrder(rows_, sort_, filter_, tag_);
     if (rows_.empty() && !scanning)
-        ImGui::TextDisabled("No games yet. Add a folder that holds games under Scan folders, or open a game's folder.");
+        ImGui::TextDisabled("No games yet. Make one with New game, add a folder that holds games under Scan folders, "
+                            "or open a game's folder.");
     else if (order.empty())
         ImGui::TextDisabled("No game matches the filter.");
     else if (ImGui::BeginTable("##projects", 6,
@@ -200,6 +206,7 @@ std::optional<ProjectListAction> ProjectListView::draw(SDL_Renderer *renderer, c
         ImGui::EndTable();
     }
     drawDialogs(action);
+    drawNewGame(action, SDL_GetRenderWindow(renderer));
     ImGui::End();
     return action;
 }
@@ -330,4 +337,95 @@ void ProjectListView::drawDialogs(std::optional<ProjectListAction> &action)
     };
     dialog("Rename game", openRename_, renaming_, "The game's title (project.json \"title\"):", Kind::Rename);
     dialog("Tags", openTags_, tagging_, "Tags, separated by commas (kept in the editor's settings):", Kind::SetTags);
+}
+
+void ProjectListView::openNewGame(const std::string &parent)
+{
+    newGameName_.clear();
+    newGameParent_ = parent;
+    newGameProblem_.clear();
+    openNewGame_ = true;
+}
+
+void ProjectListView::drawNewGame(std::optional<ProjectListAction> &action, SDL_Window *window)
+{
+    const char *NAME = "New game";
+    if (openNewGame_)
+    {
+        ImGui::OpenPopup(NAME);
+        openNewGame_ = false;
+    }
+    // A fixed width: the fields and the wrapped lines under them fit it, so typing doesn't widen the dialog.
+    const ImGuiStyle &style = ImGui::GetStyle();
+    const float labelWidth = std::max(ImGui::CalcTextSize("Name").x, ImGui::CalcTextSize("Folder").x);
+    const float field = editor_metrics::scaled(360);
+    const float width = style.WindowPadding.x * 2 + labelWidth + editor_metrics::betweenGroups() + field;
+    ImGui::SetNextWindowSizeConstraints({width, 0}, {width, FLT_MAX});
+    if (!ImGui::BeginPopupModal(NAME, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    {
+        std::lock_guard<std::mutex> lock(chosenMutex_);
+        if (chosenParent_)
+            newGameParent_ = normalProjectFolder(*chosenParent_);
+        chosenParent_.reset();
+    }
+    // Where the fields start, from the window's left edge (its padding included).
+    const float fieldX = ImGui::GetCursorPosX() + labelWidth + editor_metrics::betweenGroups();
+    const auto wrappedLine = [&](ImU32 colour, const std::string &text) {
+        ImGui::SetCursorPosX(fieldX);
+        ImGui::PushStyleColor(ImGuiCol_Text, colour);
+        ImGui::PushTextWrapPos(fieldX + field);
+        ImGui::TextWrapped("%s", text.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::PopStyleColor();
+    };
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Name");
+    ImGui::SameLine(fieldX);
+    if (ImGui::IsWindowAppearing())
+        ImGui::SetKeyboardFocusHere();
+    ImGui::SetNextItemWidth(field);
+    bool enter = textInput("##name", newGameName_, ImGuiInputTextFlags_EnterReturnsTrue, "The game's title");
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Folder");
+    ImGui::SameLine(fieldX);
+    ImGui::SetNextItemWidth(field - ImGui::CalcTextSize("Browse...").x - style.FramePadding.x * 2 -
+                            editor_metrics::inGroup());
+    enter |= textInput("##parent", newGameParent_, ImGuiInputTextFlags_EnterReturnsTrue, "Where the game's folder goes");
+    ImGui::SameLine(0, editor_metrics::inGroup());
+    if (ImGui::Button("Browse..."))
+    {
+        auto answer = [](void *self, const char *const *files, int) {
+            auto *view = static_cast<ProjectListView *>(self);
+            std::lock_guard<std::mutex> lock(view->chosenMutex_);
+            if (files && files[0])
+                view->chosenParent_ = files[0];
+        };
+        SDL_ShowOpenFolderDialog(answer, this, window, newGameParent_.empty() ? nullptr : newGameParent_.c_str(), false);
+    }
+    // What will be made: the folder's name follows project.json's rule for "name".
+    const std::string folderName = newGameName(newGameName_);
+    const ImU32 muted = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+    if (folderName.empty())
+        wrappedLine(muted, "The folder and ROM are named from the title.");
+    else
+        wrappedLine(muted, "Makes " + normalProjectFolder(newGameParent_) + "/" + folderName + ", with " + folderName +
+                               ".nds");
+    if (!newGameProblem_.empty())
+        wrappedLine(ImGui::GetColorU32(monitor_style::ERR), newGameProblem_);
+    ImGui::Spacing();
+    ImGui::BeginDisabled(folderName.empty() || newGameParent_.empty());
+    if (ImGui::Button("Create") || (enter && !folderName.empty() && !newGameParent_.empty()))
+    {
+        action = ProjectListAction{ProjectListAction::Kind::Create, newGameParent_, newGameName_};
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine(0, editor_metrics::inGroup());
+    if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape))
+    {
+        newGameProblem_.clear();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
 }
