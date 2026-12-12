@@ -66,7 +66,8 @@ bool bakeTexture3D(const ArtImage &image, std::optional<TexelFormat> format, con
 // A folder where bakeTexture3D keeps ptexconv's results between runs, one file per texture keyed by
 // its pixels and parameters ("" for none, the default). Compressed4x4 is slow (about 30 s for the
 // look test's textures), and the build reruns the model converter for changes that leave the
-// textures as they were. dlscene sets it from --texture-cache; the editor and the tests don't.
+// textures as they were. dlscene sets it from --texture-cache, the editor to the game's
+// build/texture_cache (the same folder); the tests don't.
 void setTexture3DCacheFolder(const std::string &folder);
 
 // Bake a greyscale depth image (import settings "depthMap": true, for RearPlane3D) as a Palette256 texture
