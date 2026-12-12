@@ -28,6 +28,7 @@ later step cheaper and safer), then the rest as the game needs them.
 | G8 per-texture formats in model import settings | done 2026-12-12, commit "G8: per-texture formats in model import settings" |
 | G9 tidy the look test's workarounds | not started; after G4-G8 |
 | G10 sprites in the 3D world (Sprite3D) | done 2026-12-12, commit "G10: Sprite3D and AnimatedSprite3D, sprites in the 3D world"; open: frame cost of 64 sprites in melonDS (`examples/cube`, replay `sprite_crowd.txt`) |
+| G11 no VRAM writes under the shown frame | not started (found in the launcher, 2026-12-12) |
 
 ## G1 Quads from glTF
 
@@ -199,6 +200,44 @@ Three limits are found only when the game runs, as a panic. Each was met in the 
 - **Done when:** in a small example, sprites walk behind and in front of a building, stay pixel-exact at
   the reference distance, and turn the chosen way as the camera tilts. Tests cover the quad corners for
   each turning mode. Frame cost is measured in melonDS.
+
+## G11 No VRAM writes under the shown frame
+
+Found in the launcher (2026-12-12): a garbled flash on the DSi when a scene changed and when a grid of
+icons was refilled. The launcher works around it (fades, one burst of icon changes, no `setTexture`
+while open); this piece removes the cause for every game.
+
+- **The gap.** Game code runs while the hardware still draws the last frame; `present()` commits the
+  new one in VBlank. Palettes (`setNormalPalette`, extended palettes' dirty flags) and label tiles and
+  maps (`DisplayState::labelTiles`) already wait for VBlank. These don't: sprite tiles
+  (`Texture::uploadSprite`, `platform::writeSpriteBlocks` from `ImageTexture::set` and
+  `bitmap_sprites`), image tiles (`platform::uploadImageTiles` / `writeImageTiles`, from
+  `Texture::acquire` for Background2D and the keyboard), and freeing (`freeTiles`, the image pool's free),
+  which lets the same frame's next allocation reuse blocks the shown OAM or map still points at.
+  Anything slow in between (card reads, a scene's `ready()`) stretches the broken frame.
+- **Do:**
+  1. A freed sprite block or image tile becomes free only after the next `present()` (a pending
+     list per engine), so a new allocation never lands under what is on screen.
+  2. In-place rewrites (`writeSpriteBlocks`, `writeImageTiles` on a live handle) go to a per-frame
+     queue (destination, source, bytes; a later write to the same destination replaces the earlier)
+     that `present()` copies in VBlank, after the label tiles. The source must live until then:
+     `ImageTexture` keeps its storage; `bitmap_sprites` checks its copies do.
+  3. Writes into newly allocated space stay immediate (nothing shown points there).
+  4. PC host: a checker in `platform/pc/ds_display` that logs (once per texture) a write to blocks the
+     shown frame uses, so replays catch a regression; a test for the pending-free allocator and the
+     queue's replace rule.
+- **Decide with the owner first:**
+  - A scene change with no transition frees one scene and loads the next in the same frame. With (1)
+    both must fit at once. Recommendation: when an allocation fails while frees are pending, blank the
+    changed screen for that frame (master brightness) and release them, rather than panic or show
+    garbage.
+  - The VBlank budget: about 4.5 ms (71 lines). A queue over budget (measure DMA bytes per line in
+    melonDS) either finishes in the next VBlank (the change shows a frame late) or blocks; recommend
+    the former, logged.
+- **Check:** melonDS: launcher commit 6c28a58 shows the flash (folder changes, opening the grid); a small
+  example scene that swaps textures every second and blocks for 200 ms in `process()` shows it before
+  and not after. Frame cost of `present()` with a full queue, measured.
+- **Editor:** none to build (the editor previews through the PC host, which gets the checker in 4).
 
 ## Not gaps (recorded so nobody builds them)
 
