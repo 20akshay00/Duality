@@ -106,7 +106,7 @@ public:
         feet();
         animate();
         cast();
-        if (position.y < -10) // fell off the hilltop: back to the start
+        if (position.y < -10) // fell off the island: back to the start
         {
             position = start;
             velocity = {};

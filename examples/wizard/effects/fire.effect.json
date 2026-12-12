@@ -1,14 +1,15 @@
 {
-  // A fire spray: embers thrown up and falling, a glow at the base, smoke rising above.
+  // A fire spray: embers thrown up and falling, a glow at the base, smoke rising above. Half the look
+  // test's rates (the wizard game, 2026-12-12): with the spell's fire beside it, render took 10.4 ms.
   "texture": "particle_glow",
   "layers": [
-    { "name": "embers", "rate": 60, "direction": [0, 1, 0], "spread": 25, "speed": 3, "speedSpread": 1,
+    { "name": "embers", "rate": 30, "direction": [0, 1, 0], "spread": 25, "speed": 3, "speedSpread": 1,
       "lifetime": 1, "lifetimeSpread": 0.3, "gravity": [0, -4, 0],
       "size": [[0, 0.15], [1, 0.05]], "colour": [[0, "#fff0a0"], [0.4, "#ff9020"], [1, "#c02000"]],
       "alpha": [[0, 1], [0.6, 1], [1, 0]], "align": "Velocity", "stretch": 0.06, "polygonIds": [48, 55] },
-    { "name": "glow", "rate": 20, "shape": "Sphere", "radius": 0.15, "speed": 0.5, "lifetime": 0.6,
+    { "name": "glow", "rate": 10, "shape": "Sphere", "radius": 0.15, "speed": 0.5, "lifetime": 0.6,
       "size": [[0, 0.7], [1, 0.3]], "colour": "#ff8030", "alpha": [[0, 0.6], [1, 0]], "polygonIds": [56, 56] },
-    { "name": "smoke", "rate": 10, "shape": "Sphere", "radius": 0.2, "speed": 0.8, "spread": 15,
+    { "name": "smoke", "rate": 5, "shape": "Sphere", "radius": 0.2, "speed": 0.8, "spread": 15,
       "lifetime": 2, "lifetimeSpread": 0.4, "drag": 0.3,
       "size": [[0, 0.3], [1, 1.2]], "colour": "#c0c0c0", "alpha": [[0, 0], [0.2, 0.5], [1, 0]],
       "polygonIds": [57, 57] }

@@ -245,7 +245,8 @@ SpriteSize spriteSize(int width, int height)
 // and the 3D command list. The list's DMA runs at the end of a frame, from just before present()
 // waits for VBlank (the CPU is idle then) until it is sent, normally before VBlank; present()
 // waits for it before returning, and every other user of channel 3 waits for it first, so the
-// two never meet.
+// two never meet. libnds functions that copy with dmaCopy (oamUpdate) take channel 3 without
+// waiting: copy with the CPU instead (copySpriteTable).
 //
 // The list goes out in segments (geometry_list.h: its own words, a mesh's words from the ROM
 // data, ...), one DMA each. Each DMA raises the DMA 3 interrupt when it ends, and the handler
@@ -272,12 +273,43 @@ uint16_t loadFlags = 0; // gx_control::LINE_UNDERFLOW | RAM_OVERFLOW seen since 
 // runGeometryTests' waits since the last reportFrameSecond, logged there when one was slow.
 uint32_t testCalls = 0, slowTests = 0, slowestTestTicks = 0;
 
+// A send takes a few ms; past 100 ms it has stopped for good: the game would hang here. Stop with the
+// hardware's state instead: GXSTAT (bits 16-24 the FIFO's fill, 26 empty, 27 busy), how far the list got,
+// DMA 3's control (bit 31 running, 30 the interrupt, the low bits the count of whichever copy ran last).
+// It found the hang copySpriteTable fixes: GXSTAT idle and empty, DMA 3 a 512-halfword copy, not the list.
+void stuckSending(uint32_t start)
+{
+    if (cpuGetTiming() - start < BUS_CLOCK / 10)
+        return;
+    const GeometryList *list = sendingList;
+    const int index = nextSegment;
+    DL_PANIC("3D list not sent after 100 ms. GXSTAT 0x%08lx, DMA3 0x%08lx; segment %d of %d (%d words); "
+             "%d words in all; polygons %d, vertices %d in RAM",
+             (unsigned long)GFX_STATUS, (unsigned long)DMA_CR(GEOMETRY_DMA), index - 1,
+             list ? list->segmentCount() : -1,
+             list && index > 0 ? int(list->segment(index - 1).wordCount) : -1, list ? list->wordCount() : -1,
+             int(GFX_POLYGON_RAM_USAGE), int(GFX_VERTEX_RAM_USAGE));
+}
+
+// The sprite table (1 KB) into OAM by the CPU, 256 words, never libnds' oamUpdate: that copies with DMA 3
+// without waiting. When a heavy frame's 3D list was still going out after VBlank (the wizard game, casting
+// into burning brambles, 2026-12-12), its copy took channel 3 from the list mid-segment; the list's
+// interrupt never came, the next segments were never started and the game hung in waitForGeometryDma.
+void copySpriteTable(const OamState &oam, uint16_t *destination)
+{
+    const uint32_t *from = reinterpret_cast<const uint32_t *>(oam.oamMemory);
+    volatile uint32_t *to = reinterpret_cast<volatile uint32_t *>(destination);
+    for (int i = 0; i < int(128 * sizeof(SpriteEntry) / 4); i++)
+        to[i] = from[i];
+}
+
 void waitForGeometryDma()
 {
+    const uint32_t start = cpuGetTiming();
     while (geometrySending) // the interrupt starts the remaining segments meanwhile
-        ;
+        stuckSending(start);
     while (dmaBusy(GEOMETRY_DMA))
-        ;
+        stuckSending(start);
 }
 
 // Starts the next segment that has words (a count of 0 would make the DMA send 2^21 words).
@@ -1386,8 +1418,8 @@ void present(const DisplayState &state)
         writeWindows(screen, state[screen].windows);
         writeLine0(screen, staged[armedSet][int(screen)]); // what bgUpdate and the effects wrote over
     }
-    oamUpdate(&oamMain);
-    oamUpdate(&oamSub);
+    copySpriteTable(oamMain, OAM);
+    copySpriteTable(oamSub, OAM_SUB);
     copyNormalPalettes();
     if (const int bs = backdropScreen; bs >= 0) // the palette copy rewrote entry 0: line 0's backdrop again
         bgPaletteFor(Engine(bs))[0] = staged[armedSet][bs].backdrop[0];

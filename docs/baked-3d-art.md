@@ -212,7 +212,7 @@ The wizard game (3D-20 R1) uses the same pipeline for a vibrant, cartoony look. 
 | Sky dome | 128 | 96 KB, Compressed4x4 |
 | Wizard | 158 (250 triangles) | 16 KB, Palette256 |
 | Brambles | 6 | 2 KB |
-| Worst frame on the DS | not measured yet | |
+| Worst second on the DS (melonDS) | `replays/burn_and_keep_casting.txt`: 0 dropped, slowest 12.7 ms (render 8.4, propagate 2.2, process 1.2), 3D send 3.0 ms, at most 4.1 | |
 
 - **Light:** a warm sun (colour 1.0, 0.80, 0.55; energy 2.4) and an even world colour of cool teal
   (0.38, 0.62, 0.80; strength 0.75) instead of Nishita's sky, so the shade is a chosen colour rather than a
@@ -236,6 +236,23 @@ The wizard game (3D-20 R1) uses the same pipeline for a vibrant, cartoony look. 
   glTF's emissive factor), and a small `Particles3D` halo on a `BoneAttachment3D` for the staff's bone.
 - **Fog** (the `ScreenEnvironment`'s, 7 to 34 m, the sky's horizon colour) hazes the level's far side.
   The sky's material needs `"fog": false`, or the dome is fogged at full strength.
+- **A second mood from the same script** (`clearing_blender.py -- clearing_mystic.glb mystic`, scene
+  `mystic`): an otherworldly night. A pale blue moon where the sun was (energy 1.3), deep violet shade
+  (strength 0.55), teal grass, and emission doing much of the lighting: crystal clusters (strength 4)
+  light the ground round them in the bake, and thin Voronoi edges glow as rune veins in the rock. With
+  the bake's emit pass on, the glows also go into the texture at full colour. A Voronoi pattern's lines
+  must be 1-2 texels wide (distance 0.006-0.016 at this scale), or they read as a web of cracks. The
+  sky: a gradient world with stars (one Voronoi cell in three, about a texel across at 1024 for 360
+  degrees), an aurora from noise stretched along the azimuth, and a planet lit by the moon. The crystals
+  and floating rocks bring the level to 1019 polygons.
+- **Two fires at once cost about 2 ms.** The spell's fire and the brambles' flare together dropped 19 frames
+  in a second (render 10.4 ms). Halving the flare's rates (embers 30, glow 10, smoke 5 a second) brought
+  render to 8.4 ms and no drops.
+- **Emit a spell from the prop.** Put the effect under a `BoneAttachment3D` for the staff's bone and turn
+  it so its -z (the way it sprays) runs along the bone's +y (`"rotation": [90, 0, 0]`). Placed on the
+  body, the fire came from in front of the wizard, not from the staff.
+- **No fence round a floating island.** An invisible collision wall at the rim stopped the camera's
+  `SpringArm3D` near the edge, which pulled the camera in (owner). Let the player fall and put it back.
 - Script pitfalls: `bpy.ops.mesh.delete_loose()` clears the selection, and a smart UV projection after it
   unwraps nothing (every coordinate 0, a black bake). Select everything again. Adding a BMesh layer
   makes the face objects held before it stale ("BMFace has been removed").

@@ -5,7 +5,9 @@
   // (models/lighting.py); the sky: models/sky_blender.py; the wizard: models/wizard_blender.py. The scene's
   // sun lights the wizard from where the bake's sun is (azimuth 125, elevation 42 degrees), with a teal
   // ambient as the bake's shade. Fog hazes what is far; the sky's material is kept out of it. Brambles block
-  // the steps until burned. Game code is the look test's (source/).
+  // the steps until burned. Game code is the look test's (source/). The fire and the crystal's halo ride
+  // the staff's bone (a BoneAttachment3D): the fire's node is turned so its -z, the way it sprays, runs
+  // along the staff (the bone's +y).
   "nodes": [
     { "name": "Play", "type": "Node3D" },
     { "name": "Environment", "type": "ScreenEnvironment", "parent": ".",
@@ -33,7 +35,7 @@
       "props": { "effect": "fire", "oneShot": true, "emitting": false, "position": [0, 0.3, 0] } },
     { "name": "Wizard", "type": "WizardPlayer", "parent": ".",
       "props": { "position": [0.3, 0.5, 3.0], "radius": 0.2, "height": 0.8, "walkSpeed": 0.03,
-                 "strideLength": 0.6, "cameraRig": "../CameraRig", "fire": "Fire",
+                 "strideLength": 0.6, "cameraRig": "../CameraRig", "fire": "Model/Skeleton3D/Crystal/Fire",
                  "player": "Model/AnimationPlayer", "upperBody": "Model/UpperBody", "model": "Model",
                  "dust": "Dust", "landPuff": "LandPuff" } },
     { "name": "Model", "instance": "wizard", "parent": "Wizard",
@@ -43,15 +45,15 @@
     { "name": "Crystal", "type": "BoneAttachment3D", "parent": "Wizard/Model/Skeleton3D",
       "props": { "boneName": "Staff" } },
     { "name": "StaffGlow", "type": "Particles3D", "parent": "Wizard/Model/Skeleton3D/Crystal",
-      "props": { "effect": "staff_glow", "position": [0, 0.45, 0] } },
+      "props": { "effect": "staff_glow", "position": [-0.18, 0.45, 0] } },
+    { "name": "Fire", "type": "Particles3D", "parent": "Wizard/Model/Skeleton3D/Crystal",
+      "props": { "effect": "spell_fire", "emitting": false, "position": [-0.18, 0.5, 0], "rotation": [90, 0, 0] } },
     { "name": "Shadow", "type": "ShadowVolume3D", "parent": "Wizard",
       "props": { "position": [0, -0.85, 0], "scale": [0.36, 0.75, 0.36] } },
     { "name": "Dust", "type": "Particles3D", "parent": "Wizard",
       "props": { "effect": "dust", "emitting": false, "position": [0, -0.38, 0.08] } },
     { "name": "LandPuff", "type": "Particles3D", "parent": "Wizard",
       "props": { "effect": "land_puff", "oneShot": true, "emitting": false, "position": [0, -0.38, 0] } },
-    { "name": "Fire", "type": "Particles3D", "parent": "Wizard",
-      "props": { "effect": "spell_fire", "emitting": false, "position": [0.1, 0, -0.6] } },
     { "name": "CameraRig", "type": "CameraRig", "parent": ".", "props": { "target": "../Wizard" } },
     { "name": "Arm", "type": "SpringArm3D", "parent": "CameraRig",
       "props": { "position": [0, 0.2, 0], "rotation": [-22, 0, 0], "springLength": 3.6, "margin": 0.3,

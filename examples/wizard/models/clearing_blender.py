@@ -7,6 +7,11 @@
 # boulders; clumps of big leaves. Shapes are chunky and few; colour comes in big flat areas (colour ramps
 # with hard steps, not fine noise), lit by a warm sun with teal shade (lighting.py).
 #
+# Two moods from one script, the same shapes: "day" (the default: clearing.glb) and "mystic", an
+# otherworldly night (clearing_mystic.glb): violet shade under a pale moon, teal grass, glowing crystal
+# clusters whose light the bake spreads over the ground round them, rune veins glowing in the rock and
+# rock islands floating above the clearing. The mood is the argument after the output file.
+#
 # Also written: cards.glb (grass tufts and hanging vines: cut-out pictures on crossed or flat cards, their
 # light baked into vertex colours), and for comparing by eye clearing_baked.png (the texture) and
 # clearing_cycles.png (Cycles' own picture from the starting view, 256 x 192).
@@ -18,6 +23,7 @@
 # Run with Blender 4.x from this folder (a few minutes on the CPU):
 #
 #     blender --background --factory-startup --python clearing_blender.py -- clearing.glb
+#     blender --background --factory-startup --python clearing_blender.py -- clearing_mystic.glb mystic
 #
 # Blender's z is up; the export turns it to the game's y (Blender's +y becomes the game's -z).
 
@@ -35,6 +41,11 @@ import lighting  # noqa: E402  (beside this script)
 
 out = os.path.abspath(sys.argv[sys.argv.index("--") + 1])
 here = os.path.dirname(out)
+args = sys.argv[sys.argv.index("--") + 1:]
+MOOD = args[1] if len(args) > 1 else "day"
+MYSTIC = MOOD == "mystic"
+SUFFIX = "_mystic" if MYSTIC else ""                 # on every file written beside the model
+STEM = os.path.splitext(os.path.basename(out))[0]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 TEXTURE_SIZE = 512
@@ -136,7 +147,35 @@ def bump(t, p, height, strength, distance=0.03):
 # Albedos stay at or under about 0.5 in their strongest channel: the warm sun at 2.4 on top of the fill
 # would clip anything brighter to white (nothing past 1.0 survives in the PNG).
 
-GRASS_TONES = [(0.0, (0.16, 0.40, 0.05)), (0.42, (0.24, 0.48, 0.06)), (0.62, (0.36, 0.52, 0.07))]
+PALETTES = {
+    "day": {
+        "grass": [(0.0, (0.16, 0.40, 0.05)), (0.42, (0.24, 0.48, 0.06)), (0.62, (0.36, 0.52, 0.07))],
+        "flowers": ((0.55, 0.22, 0.40), (0.60, 0.55, 0.30)),
+        "earth": ((0.42, 0.26, 0.12), (0.50, 0.33, 0.16)),
+        "cliff": ((0.50, 0.30, 0.15), (0.42, 0.24, 0.13), (0.52, 0.36, 0.20)), "deep": (0.22, 0.16, 0.22),
+        "rock": ((0.30, 0.28, 0.40), (0.36, 0.33, 0.46), (0.42, 0.38, 0.50)),
+        "stone": ((0.52, 0.42, 0.30), (0.60, 0.50, 0.36)),
+        "leaf": ((0.06, 0.36, 0.10), (0.12, 0.46, 0.08)),
+        "tuft": ((0.22, 0.55, 0.08), (0.84, 0.97, 0.20)),
+        "vine": ((0.20, 0.42, 0.10), (0.30, 0.62, 0.12), (0.60, 0.87, 0.12)),
+    },
+    "mystic": {
+        "grass": [(0.0, (0.04, 0.20, 0.26)), (0.42, (0.06, 0.28, 0.32)), (0.62, (0.10, 0.36, 0.36))],
+        "flowers": ((1.0, 0.35, 0.90), (0.40, 1.0, 0.95)),          # these glow (emission)
+        "earth": ((0.20, 0.14, 0.30), (0.26, 0.18, 0.36)),
+        "cliff": ((0.22, 0.14, 0.34), (0.17, 0.10, 0.28), (0.28, 0.18, 0.40)), "deep": (0.06, 0.04, 0.12),
+        "rock": ((0.16, 0.14, 0.30), (0.20, 0.17, 0.36), (0.25, 0.21, 0.42)),
+        "stone": ((0.30, 0.26, 0.42), (0.36, 0.30, 0.48)),
+        "leaf": ((0.12, 0.10, 0.42), (0.30, 0.12, 0.50)),
+        "tuft": ((0.05, 0.25, 0.35), (0.40, 1.0, 0.92)),
+        "vine": ((0.25, 0.12, 0.40), (0.40, 0.25, 0.80), (0.60, 0.50, 1.0)),
+    },
+}
+PALETTE = PALETTES[MOOD]
+GRASS_TONES = PALETTE["grass"]
+# The glows of the mystic mood: rune veins in the rock, and the crystals.
+VEIN_COLOUR = (0.35, 1.0, 0.95)
+CRYSTAL_COLOURS = ((0.35, 1.0, 0.95), (1.0, 0.35, 0.95))
 
 
 # The path: from the island's front edge to the foot of the steps (x about -1.1, y -1.0), curving.
@@ -159,9 +198,13 @@ def grass_material():
     t.links.new(coord, cells.inputs["Vector"])
     dot = ramp_node(t, cells.outputs["Distance"], 0.07, 0.05)
     some = ramp_node(t, noise_node(t, coord, 0.9), 0.55, 0.6)
-    flower_colour = mix_colour(t, ramp_node(t, cells.outputs["Color"], 0.45, 0.55), (0.55, 0.22, 0.40, 1),
-                               (0.60, 0.55, 0.30, 1))
-    grass = mix_colour(t, math_node(t, "MULTIPLY", dot, some), grass, flower_colour)
+    flower_colour = mix_colour(t, ramp_node(t, cells.outputs["Color"], 0.45, 0.55), (*PALETTE["flowers"][0], 1),
+                               (*PALETTE["flowers"][1], 1))
+    flowers = math_node(t, "MULTIPLY", dot, some)
+    grass = mix_colour(t, flowers, grass, flower_colour)
+    if MYSTIC:                                           # the flowers glow
+        t.links.new(mix_colour(t, flowers, (0, 0, 0, 1), flower_colour), p.inputs["Emission Color"])
+        p.inputs["Emission Strength"].default_value = 2.0
     # The path: warm earth, its edge wobbling, fading in from the island's front.
     x, y, _ = separate(t, coord)
     centre = math_node(t, "ADD", math_node(t, "MULTIPLY", math_node(t, "POWER", math_node(t, "ADD", y, 1.0), 2.0), 0.08), -1.1)
@@ -170,7 +213,7 @@ def grass_material():
     across = ramp_node(t, math_node(t, "ADD", off, wobble), 0.5, 0.42)
     along = ramp_node(t, y, -0.7, -0.95)
     path = math_node(t, "MULTIPLY", across, along)
-    earth = steps_ramp(t, noise_node(t, coord, 2.5), [(0.0, (0.42, 0.26, 0.12)), (0.55, (0.50, 0.33, 0.16))])
+    earth = steps_ramp(t, noise_node(t, coord, 2.5), [(0.0, PALETTE["earth"][0]), (0.55, PALETTE["earth"][1])])
     t.links.new(mix_colour(t, path, grass, earth), p.inputs["Base Color"])
     bump(t, p, noise_node(t, coord, 30.0), 0.35)
     return m
@@ -182,10 +225,10 @@ def cliff_material():
     _, _, z = separate(t, coord)
     waver = math_node(t, "MULTIPLY", math_node(t, "SUBTRACT", noise_node(t, coord, 0.8), 0.5), 0.5)
     strata = math_node(t, "FRACT", math_node(t, "MULTIPLY", math_node(t, "ADD", z, waver), 1.6))
-    bands = steps_ramp(t, strata, [(0.0, (0.50, 0.30, 0.15)), (0.35, (0.42, 0.24, 0.13)),
-                                   (0.7, (0.52, 0.36, 0.20))])
+    bands = steps_ramp(t, strata, [(0.0, PALETTE["cliff"][0]), (0.35, PALETTE["cliff"][1]),
+                                   (0.7, PALETTE["cliff"][2])])
     deep = ramp_node(t, z, -0.3, -2.5)
-    t.links.new(mix_colour(t, math_node(t, "MULTIPLY", deep, 0.55), bands, (0.22, 0.16, 0.22, 1)),
+    t.links.new(mix_colour(t, math_node(t, "MULTIPLY", deep, 0.55), bands, (*PALETTE["deep"], 1)),
                 p.inputs["Base Color"])
     bump(t, p, strata, 0.25, 0.05)
     return m
@@ -204,19 +247,30 @@ def rock_material():
     """The columns: cool lavender-grey stone, each facet a little different, lighter towards the top."""
     m, t, p, coord = new_material("Rock")
     _, _, z = separate(t, coord)
-    facet = steps_ramp(t, noise_node(t, coord, 1.2, 0.0), [(0.0, (0.30, 0.28, 0.40)), (0.45, (0.36, 0.33, 0.46)),
-                                                         (0.6, (0.42, 0.38, 0.50))])
+    rock = PALETTE["rock"]
+    facet = steps_ramp(t, noise_node(t, coord, 1.2, 0.0), [(0.0, rock[0]), (0.45, rock[1]), (0.6, rock[2])])
     lighter = mix_colour(t, ramp_node(t, z, 0.0, 3.5), (0.75, 0.75, 0.80, 1), (1.15, 1.1, 1.05, 1), blend="MIX")
     colour = mix_colour(t, 1.0, facet, lighter, blend="MULTIPLY")
     capped(m, t, p, coord, colour)
     bump(t, p, noise_node(t, coord, 6.0), 0.3)
+    if MYSTIC:
+        # Rune veins: thin glowing lines along the edges of large Voronoi cells, broken up by noise.
+        veins = t.nodes.new("ShaderNodeTexVoronoi")
+        veins.feature = "DISTANCE_TO_EDGE"
+        veins.inputs["Scale"].default_value = 1.1
+        t.links.new(coord, veins.inputs["Vector"])
+        line = ramp_node(t, veins.outputs["Distance"], 0.016, 0.006)       # about 1-2 texels wide
+        broken = ramp_node(t, noise_node(t, coord, 0.8), 0.52, 0.6)        # in places, not a web
+        glow = math_node(t, "MULTIPLY", line, broken)
+        t.links.new(mix_colour(t, glow, (0, 0, 0, 1), (*VEIN_COLOUR, 1)), p.inputs["Emission Color"])
+        p.inputs["Emission Strength"].default_value = 2.5
     return m
 
 
 def stone_material():
     """Steps and boulders: warm sandstone in two tones, moss-green on their tops."""
     m, t, p, coord = new_material("Stone")
-    tone = steps_ramp(t, noise_node(t, coord, 1.8), [(0.0, (0.52, 0.42, 0.30)), (0.5, (0.60, 0.50, 0.36))])
+    tone = steps_ramp(t, noise_node(t, coord, 1.8), [(0.0, PALETTE["stone"][0]), (0.5, PALETTE["stone"][1])])
     capped(m, t, p, coord, tone)
     bump(t, p, noise_node(t, coord, 9.0), 0.4)
     return m
@@ -224,7 +278,7 @@ def stone_material():
 
 def leaf_material():
     m, t, p, coord = new_material("Leaf")
-    t.links.new(steps_ramp(t, noise_node(t, coord, 1.5), [(0.0, (0.06, 0.36, 0.10)), (0.5, (0.12, 0.46, 0.08))]),
+    t.links.new(steps_ramp(t, noise_node(t, coord, 1.5), [(0.0, PALETTE["leaf"][0]), (0.5, PALETTE["leaf"][1])]),
                 p.inputs["Base Color"])
     return m
 
@@ -234,8 +288,23 @@ CLIFF = cliff_material()
 ROCK = rock_material()
 STONE = stone_material()
 LEAF = leaf_material()
+
+
+def crystal_material():
+    """The mystic mood's crystals: their colour as strong emission, so the bake spreads their light over
+    the ground round them, and the texture shows them at full colour."""
+    m, t, p, coord = new_material("Crystal")
+    colours = mix_colour(t, ramp_node(t, noise_node(t, coord, 0.25, 0.0), 0.45, 0.55), (*CRYSTAL_COLOURS[0], 1),
+                         (*CRYSTAL_COLOURS[1], 1))
+    t.links.new(colours, p.inputs["Base Color"])
+    t.links.new(colours, p.inputs["Emission Color"])
+    p.inputs["Emission Strength"].default_value = 4.0
+    return m
+
+
+CRYSTAL = crystal_material() if MYSTIC else None
 # How much of the texture a part's faces get, relative to the grass (see the top of this file).
-UV_WEIGHT = {"top": 1.0, "cliff": 0.6, "under": 0.2, "rock": 0.75, "stone": 0.85, "leaf": 0.35}
+UV_WEIGHT = {"top": 1.0, "cliff": 0.6, "under": 0.2, "rock": 0.75, "stone": 0.85, "leaf": 0.35, "crystal": 0.3}
 
 
 # --- Building the parts ----------------------------------------------------------------------------
@@ -401,9 +470,8 @@ def island():
     top = [grid[k] for k in border]
     outward = [Vector((v.co.x, v.co.y)).normalized() for v in top]
     grass, cliff, bottom = jagged_edge(bm, top, outward, seed=1)
-    # A low fence round the rim in the collision mesh only, so the player can't walk off the island.
-    for a, b in zip(top, top[1:] + top[:1]):
-        collide_faces([a.co, b.co, b.co + Vector((0, 0, 1.6)), a.co + Vector((0, 0, 1.6))], [(0, 1, 2, 3)])
+    # No fence round the rim: the camera's arm hit it near the edge and pulled in (owner, 2026-12-12). The
+    # wizard can walk off and falls; below 10 m down the game puts it back at the start (source/wizard_player.h).
     tip = bm.verts.new((0.3, -0.2, -3.4))
     under = [face_towards(bm, (bottom[i], bottom[(i + 1) % len(bottom)], tip),
                           Vector((bottom[i].co.x, bottom[i].co.y, -2.0))) for i in range(len(bottom))]
@@ -577,6 +645,66 @@ for i, (x, y) in enumerate([(2.7, 0.2), (-2.3, -0.6), (1.05, 1.95), (-3.3, -0.7)
                             (-0.3, 4.4)]):
     leaf_clump(x, y, seed=50 + i)
 
+
+def crystal_cluster(x, y, seed):
+    """The mystic mood: three pointed four-sided crystals leaning out of the ground (12 triangles each).
+    One box in the collision mesh."""
+    rng = random.Random(seed)
+    base_z = (ground_height_at(x, y) or 0.0) - 0.05
+    bm = bmesh.new()
+    for k in range(3):
+        height = rng.uniform(0.35, 0.75) * (1.3 if k == 0 else 1.0)
+        width = rng.uniform(0.07, 0.11)
+        a = 2 * math.pi * k / 3 + rng.uniform(-0.4, 0.4)
+        lean = 0.0 if k == 0 else rng.uniform(0.25, 0.5)
+        foot = Vector((x + 0.12 * math.cos(a) * (k > 0), y + 0.12 * math.sin(a) * (k > 0), base_z))
+        axis = Vector((math.cos(a) * lean, math.sin(a) * lean, 1.0)).normalized()
+        side = axis.cross(Vector((0, 0, 1)) if lean else Vector((1, 0, 0))).normalized()
+        other = axis.cross(side)
+        ring = lambda along: [bm.verts.new(foot + axis * along + (side * math.cos(j * math.pi / 2 + 0.8) +
+                                                                   other * math.sin(j * math.pi / 2 + 0.8)) * width)
+                              for j in range(4)]
+        low, high = ring(0.0), ring(height * 0.75)
+        tip = bm.verts.new(foot + axis * height)
+        for j in range(4):
+            jj = (j + 1) % 4
+            out = (low[j].co + low[jj].co) / 2 - foot
+            face_towards(bm, (low[j], low[jj], high[jj], high[j]), out - axis * out.dot(axis))
+            face_towards(bm, (high[j], high[jj], tip), out)
+    collide_box((x - 0.3, y - 0.3, base_z), (x + 0.3, y + 0.3, base_z + 0.6))
+    return add_object("Crystals%d" % seed, bm, CRYSTAL)
+
+
+def floating_rock(x, y, z, radius, seed):
+    """The mystic mood: a chunk of grass-topped rock hanging in the air, a faceted cone to a point below
+    (24 triangles). Out of reach: no collision."""
+    rng = random.Random(seed)
+    bm = bmesh.new()
+    turn = rng.uniform(0, 60)
+    radii = [radius * rng.uniform(0.8, 1.15) for _ in range(6)]
+    top = [bm.verts.new((x + radii[k] * math.cos(math.radians(turn + 60 * k)),
+                         y + radii[k] * math.sin(math.radians(turn + 60 * k)), z + rng.uniform(-0.05, 0.05)))
+           for k in range(6)]
+    mid = [bm.verts.new((x + 0.7 * radii[k] * math.cos(math.radians(turn + 60 * k + 20)),
+                         y + 0.7 * radii[k] * math.sin(math.radians(turn + 60 * k + 20)), z - radius * 0.6))
+           for k in range(6)]
+    centre = bm.verts.new((x, y, z + 0.05))
+    point = bm.verts.new((x + rng.uniform(-0.2, 0.2), y + rng.uniform(-0.2, 0.2), z - radius * 1.8))
+    for k in range(6):
+        j = (k + 1) % 6
+        out = Vector((top[k].co.x - x, top[k].co.y - y, 0))
+        face_towards(bm, (top[k], top[j], centre), Vector((0, 0, 1)))
+        face_towards(bm, (top[k], top[j], mid[j], mid[k]), out)
+        face_towards(bm, (mid[k], mid[j], point), out - Vector((0, 0, 1)))
+    return add_object("Floating%d" % seed, bm, ROCK)
+
+
+if MYSTIC:
+    for i, (x, y) in enumerate([(1.9, 0.3), (-2.9, -0.2), (-2.3, 3.0), (2.2, -3.0), (-1.9, -3.2)]):
+        crystal_cluster(x, y, seed=60 + i)
+    for i, (x, y, z, r) in enumerate([(2.6, 4.8, 3.6, 0.8), (-3.9, 3.8, 4.4, 1.0), (4.6, -1.9, 2.6, 0.6)]):
+        floating_rock(x, y, z, r, seed=70 + i)
+
 bpy.ops.object.select_all(action="DESELECT")
 for o in parts:
     o.select_set(True)
@@ -599,7 +727,7 @@ bpy.ops.object.mode_set(mode="OBJECT")
 # proportions while filling the square.
 # The weight by material, and for the cliff by height (the island's underside is below 1.5 m down). A
 # per-face attribute set on each part didn't survive the join (every value read back 0).
-WEIGHT_OF = {GRASS.name: "top", ROCK.name: "rock", STONE.name: "stone", LEAF.name: "leaf"}
+WEIGHT_OF = {GRASS.name: "top", ROCK.name: "rock", STONE.name: "stone", LEAF.name: "leaf", "Crystal": "crystal"}
 slots = [m.name for m in clearing.data.materials]
 uv_layer = clearing.data.uv_layers.active.data
 for poly in clearing.data.polygons:
@@ -650,7 +778,7 @@ def tuft_picture(plot):
             f = yy / height
             cx = root + lean * f * f
             w = width * (1.0 - f) + 0.8
-            colour = (0.22 + 0.62 * f, 0.55 + 0.42 * f, 0.08 + 0.12 * f)
+            colour = tuple(r + (q - r) * f for r, q in zip(*PALETTE["tuft"]))   # root to tip
             for xx in range(int(cx - w), int(cx + w) + 1):
                 plot(xx, yy, colour)
 
@@ -661,18 +789,19 @@ def vine_picture(plot):
         f = yy / 127
         cx = 16 + 5 * math.sin(yy * 0.11)
         for xx in range(int(cx - 1), int(cx + 2)):
-            plot(xx, yy, (0.20, 0.42, 0.10))
+            plot(xx, yy, PALETTE["vine"][0])
         if yy % 14 == 7:
             for side in (-1, 1):
                 lx, ly = cx + side * 6, yy
                 for dx in range(-5, 6):
                     for dy in range(-4, 5):
                         if (dx / 5) ** 2 + (dy / 4) ** 2 <= 1:
-                            plot(int(lx + dx), int(ly + dy), (0.30 + 0.3 * f, 0.62 + 0.25 * f, 0.12))
+                            top, bottom = PALETTE["vine"][1:]
+                            plot(int(lx + dx), int(ly + dy), tuple(a + (b - a) * f for a, b in zip(top, bottom)))
 
 
-TUFT_IMAGE = draw_image("tuft", 64, 64, tuft_picture)
-VINE_IMAGE = draw_image("vine", 32, 128, vine_picture)
+TUFT_IMAGE = draw_image("tuft" + SUFFIX, 64, 64, tuft_picture)
+VINE_IMAGE = draw_image("vine" + SUFFIX, 32, 128, vine_picture)
 
 
 def cutout_material(name, image):
@@ -760,10 +889,10 @@ scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
 scene.cycles.samples = SAMPLES
 scene.view_settings.view_transform = "Standard"       # the bake's colours are written as they are
-lighting.add_bake_light(scene)
+lighting.add_bake_light(scene, MOOD)
 
-baked = bpy.data.images.new("clearing_baked", TEXTURE_SIZE, TEXTURE_SIZE, alpha=False)
-for m in (GRASS, CLIFF, ROCK, STONE, LEAF):
+baked = bpy.data.images.new(STEM + "_baked", TEXTURE_SIZE, TEXTURE_SIZE, alpha=False)
+for m in (GRASS, CLIFF, ROCK, STONE, LEAF) + ((CRYSTAL,) if MYSTIC else ()):
     node = m.node_tree.nodes.new("ShaderNodeTexImage")
     node.image = baked
     for n in m.node_tree.nodes:
@@ -777,13 +906,13 @@ bake.use_pass_indirect = True
 bake.use_pass_diffuse = True
 bake.use_pass_glossy = False
 bake.use_pass_transmission = False
-bake.use_pass_emit = False
+bake.use_pass_emit = True                             # the mystic mood's glows; the day has none
 bake.margin = 8
 bpy.ops.object.select_all(action="DESELECT")
 clearing.select_set(True)
 bpy.context.view_layer.objects.active = clearing
 bpy.ops.object.bake(type="COMBINED")
-baked.filepath_raw = os.path.join(here, "clearing_baked.png")
+baked.filepath_raw = os.path.join(here, STEM + "_baked.png")
 baked.file_format = "PNG"
 baked.save()
 
@@ -792,7 +921,7 @@ baked.save()
 # stop there); the pictures are drawn bright to make up for it. A plain leaf material for this bake,
 # without the cut-out: a vertex sits at a card's corner, where the picture is see-through, and Cycles would
 # find no surface there to light.
-CARD_LIGHT = 0.5
+CARD_LIGHT = 1.0 if MYSTIC else 0.5                  # the night is dim: its light needs no scaling down
 leaf = bpy.data.materials.new("CardLight")
 leaf.use_nodes = True
 lt = leaf.node_tree
@@ -835,7 +964,7 @@ cam.location = look_at + Vector((0, -dist * math.cos(pitch), dist * math.sin(pit
 cam.rotation_euler = (look_at - cam.location).to_track_quat("-Z", "Y").to_euler()
 scene.camera = cam
 scene.render.resolution_x, scene.render.resolution_y = 256, 192
-scene.render.filepath = os.path.join(here, "clearing_cycles.png")
+scene.render.filepath = os.path.join(here, STEM + "_cycles.png")
 scene.cycles.samples = 128
 bpy.ops.render.render(write_still=True)
 
@@ -923,7 +1052,7 @@ for cell in (0.5, 1.0):
     if worst > 48:
         raise SystemExit("clearing: the collision mesh is too dense near %s" % (where,))
 
-for objs, path in (((clearing, solid), out), ((cards_obj,), os.path.join(here, "cards.glb"))):
+for objs, path in (((clearing, solid), out), ((cards_obj,), os.path.join(here, "cards%s.glb" % SUFFIX))):
     bpy.ops.object.select_all(action="DESELECT")
     for obj in objs:
         obj.select_set(True)

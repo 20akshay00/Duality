@@ -132,7 +132,7 @@ def skin(t, coord):
     eye_cols = band(t, sideways, 0.04, 0.085)
     eyes = _times(t, _times(t, front, eye_height), eye_cols)
     face = mix(t, _times(t, _times(t, front, band(t, z, 0.51, 0.545)), band(t, sideways, 0.05, 0.11)),
-               (0.95, 0.72, 0.56, 1), (0.98, 0.50, 0.45, 1))
+               (1.0, 0.66, 0.46, 1), (1.0, 0.42, 0.40, 1))
     return mix(t, eyes, face, (0.08, 0.05, 0.05, 1))
 
 
@@ -146,23 +146,23 @@ def _abs(t, v):
 def hat(t, coord):
     """The hat's blue with a gold band at its base and gold stars above it."""
     base = cloth(BLUE)(t, coord)
-    with_band = mix(t, band(t, axis(t, coord, 2), 0.715, 0.745), base, (0.95, 0.70, 0.15, 1))
+    with_band = mix(t, band(t, axis(t, coord, 2), 0.715, 0.745), base, (1.0, 0.72, 0.05, 1))
     stars = node(t, "ShaderNodeTexVoronoi", Vector=coord, Scale=18.0).outputs["Distance"]
     star = node(t, "ShaderNodeMapRange", Value=stars, **{"From Min": 0.10, "From Max": 0.06}).outputs[0]
-    return mix(t, _times(t, star, band(t, axis(t, coord, 2), 0.76, 1.0)), with_band, (1.0, 0.88, 0.35, 1))
+    return mix(t, _times(t, star, band(t, axis(t, coord, 2), 0.76, 1.0)), with_band, (1.0, 0.86, 0.15, 1))
 
 
-BLUE = (0.08, 0.22, 0.75)                 # saturated: the bake keeps colours as they are (Standard view)
+BLUE = (0.03, 0.16, 0.88)                 # saturated: the bake keeps colours as they are (Standard view)
 MATERIALS = {
     "robe": material("Robe", cloth(BLUE, 0.08, 0.12)),             # gold trim at the hem
     "torso": material("Torso", cloth(BLUE, 0.29, 0.32)),           # the belt at the waist
     "sleeve": material("Sleeve", cloth(BLUE)),
     "hat": material("Hat", hat),
     "skin": material("Skin", skin),
-    "hair": material("Hair", flat((0.75, 0.32, 0.08), 0.25, 40.0)),  # ginger
-    "leather": material("Leather", flat((0.45, 0.22, 0.08), 0.25, 25.0)),
-    "trousers": material("Trousers", flat((0.30, 0.16, 0.40), 0.2)),
-    "wood": material("Wood", flat((0.55, 0.32, 0.12), 0.35, 12.0)),
+    "hair": material("Hair", flat((0.92, 0.30, 0.03), 0.25, 40.0)),  # ginger
+    "leather": material("Leather", flat((0.58, 0.24, 0.05), 0.25, 25.0)),
+    "trousers": material("Trousers", flat((0.50, 0.10, 0.55), 0.2)),
+    "wood": material("Wood", flat((0.62, 0.34, 0.10), 0.35, 12.0)),
     "crystal": material("Crystal", flat((0.55, 1.0, 0.95))),
 }
 ORDER = list(MATERIALS)
@@ -276,6 +276,15 @@ frustum("Staff", "wood", -0.12, -0.03, 0.02, 0.62, 0.015, 0.018, 4, caps=(False,
 crystal = frustum("Staff", "crystal", -0.12, -0.03, 0.62, 0.67, 0.0, 0.04, 4, caps=(False, False)) + \
     frustum("Staff", "crystal", -0.12, -0.03, 0.67, 0.76, 0.04, 0.0, 4, caps=(False, False))
 flat_faces.update(crystal)
+# Lean the staff and crystal outwards (to -x, the right hand's side), so the top clears the hat's wide brim
+# in every pose: STAFF_LEAN metres out per metre up from the hand.
+STAFF_LEAN = 0.4
+for f in [f for f in bm.faces if f.material_index in (ORDER.index("wood"), ORDER.index("crystal"))]:
+    for v in f.verts:
+        v.tag = True
+for v in [v for v in bm.verts if v.tag]:
+    v.co.x -= STAFF_LEAN * (v.co.z - 0.24)
+    v.tag = False
 
 bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
 bm.normal_update()
@@ -317,7 +326,7 @@ world = bpy.data.worlds.new("Even")
 scene.world = world
 world.use_nodes = True
 world.node_tree.nodes["Background"].inputs["Color"].default_value = (1, 1, 1, 1)
-world.node_tree.nodes["Background"].inputs["Strength"].default_value = 1.0
+world.node_tree.nodes["Background"].inputs["Strength"].default_value = 1.25
 baked = bpy.data.images.new("wizard", TEXTURE_SIZE, TEXTURE_SIZE, alpha=False)
 for m in MATERIALS.values():
     n = m.node_tree.nodes.new("ShaderNodeTexImage")
@@ -418,7 +427,7 @@ def key_action(name, frames, step, posing):
 
 def idle(t):
     rotate("Spine", turn(2 + 2 * math.sin(t)))
-    rotate("Head", turn(-2 * math.sin(t)), turn(8 * math.sin(t / 2), Y))
+    rotate("Head", turn(-1 * math.sin(t)), turn(3 * math.sin(t / 2), Y))   # a big head: small moves
     rotate("Hat", turn(3 * math.sin(t + 0.6)))
     rotate("Arm.L", turn(-4 - 2 * math.sin(t), Z))
     rotate("Arm.R", turn(-12))                                         # the hand a little forwards
@@ -438,11 +447,12 @@ def walk(t):
     rotate("Hips", turn(-8 * s, Y), turn(4 * c, Z))
     # The body twists against the hips and leans a little into the walk; the head keeps looking ahead.
     rotate("Spine", turn(7), turn(14 * s, Y), turn(-3 * c, Z))
-    rotate("Head", turn(-5 + 3 * math.cos(2 * t)), turn(-6 * s, Y))
+    # The head undoes most of the body's twist and bob: on a head this big, small turns show.
+    rotate("Head", turn(-4 + 1.2 * math.cos(2 * t)), turn(-11 * s, Y))
     rotate("Arm.L", turn(30 * s), turn(-8, Z))
     rotate("Arm.R", turn(-14 - 12 * s), turn(6, Z))
     rotate("Staff", turn(14 + 8 * s))                                  # the staff stays nearly upright
-    rotate("Hat", turn(-6 + 9 * math.cos(2 * t - 0.9)), turn(5 * s, Z))  # bobbing a moment behind
+    rotate("Hat", turn(-4 + 5 * math.cos(2 * t - 0.9)), turn(3 * s, Z))  # bobbing a moment behind
 
 
 def jump(t):

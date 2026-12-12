@@ -18,6 +18,12 @@ SUN_AZIMUTH = 125.0
 SUN_COLOUR = (1.0, 0.80, 0.55)
 SHADE_COLOUR = (0.38, 0.62, 0.80)          # the sky's fill for the bake: cool, a little green
 
+# The "mystic" mood (an otherworldly night variant of the same set): a pale blue moon where the sun is,
+# deep violet shade, and the glow of the set's own crystals (emission, clearing_blender.py) doing much of
+# the lighting near them.
+MOON_COLOUR = (0.62, 0.72, 1.0)
+NIGHT_SHADE = (0.34, 0.18, 0.60)
+
 
 def add_sun(scene, energy):
     sun_data = bpy.data.lights.new("Sun", "SUN")
@@ -32,16 +38,20 @@ def add_sun(scene, energy):
     return sun
 
 
-def add_bake_light(scene, sun_energy=2.4, fill=0.75):
-    """For the level's bake: the sun and an even sky of SHADE_COLOUR. An even colour, not Nishita's sky,
-    so the shade is the chosen teal rather than a realistic pale blue."""
+def add_bake_light(scene, mood="day"):
+    """For the level's bake: the sun (or the moon) and an even sky of the mood's shade colour. An even
+    colour, not Nishita's sky, so the shade is the chosen teal or violet rather than a realistic blue."""
     world = bpy.data.worlds.new("Shade")
     scene.world = world
     world.use_nodes = True
     background = world.node_tree.nodes["Background"]
-    background.inputs["Color"].default_value = (*SHADE_COLOUR, 1)
-    background.inputs["Strength"].default_value = fill
-    return add_sun(scene, sun_energy)
+    night = mood == "mystic"
+    background.inputs["Color"].default_value = (*(NIGHT_SHADE if night else SHADE_COLOUR), 1)
+    background.inputs["Strength"].default_value = 0.55 if night else 0.75
+    sun = add_sun(scene, 1.3 if night else 2.4)
+    if night:
+        sun.data.color = MOON_COLOUR
+    return sun
 
 
 def add_sun_and_sky(scene, sky_strength=0.28, sun_energy=2.4):

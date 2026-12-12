@@ -15,6 +15,10 @@
 # Run with Blender 4.x from this folder (a minute or two on the CPU):
 #
 #     blender --background --factory-startup --python sky_blender.py -- sky.glb
+#     blender --background --factory-startup --python sky_blender.py -- sky_mystic.glb mystic
+#
+# The "mystic" mood (the night set, clearing_blender.py's): a violet night with stars, an aurora, a large
+# planet lit by the moon, teal land and violet haze.
 
 import math
 import os
@@ -29,6 +33,9 @@ import lighting  # noqa: E402  (beside this script)
 
 out = os.path.abspath(sys.argv[sys.argv.index("--") + 1])
 here = os.path.dirname(out)
+args = sys.argv[sys.argv.index("--") + 1:]
+MYSTIC = len(args) > 1 and args[1] == "mystic"
+STEM = os.path.splitext(os.path.basename(out))[0]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
@@ -87,11 +94,11 @@ def land():
     ramp = t.nodes.new("ShaderNodeValToRGB")
     r = ramp.color_ramp
     r.elements[0].position = 0.45
-    r.elements[0].color = (0.05, 0.26, 0.06, 1)                       # woods
+    r.elements[0].color = (0.02, 0.10, 0.16, 1) if MYSTIC else (0.05, 0.26, 0.06, 1)    # woods
     r.elements[1].position = 0.55
-    r.elements[1].color = (0.22, 0.48, 0.07, 1)                       # meadow
+    r.elements[1].color = (0.05, 0.22, 0.28, 1) if MYSTIC else (0.22, 0.48, 0.07, 1)    # meadow
     e = r.elements.new(0.75)
-    e.color = (0.42, 0.52, 0.10, 1)                                   # sunlit grass
+    e.color = (0.12, 0.34, 0.36, 1) if MYSTIC else (0.42, 0.52, 0.10, 1)                # sunlit grass
     t.links.new(woods.outputs["Fac"], ramp.inputs["Fac"])
     t.links.new(ramp.outputs["Color"], p.inputs["Base Color"])
     obj.data.materials.append(m)
@@ -101,7 +108,7 @@ def stone():
     m = bpy.data.materials.new("FarStone")
     m.use_nodes = True
     p = m.node_tree.nodes["Principled BSDF"]
-    p.inputs["Base Color"].default_value = (0.40, 0.36, 0.52, 1)
+    p.inputs["Base Color"].default_value = (0.18, 0.14, 0.32, 1) if MYSTIC else (0.40, 0.36, 0.52, 1)
     p.inputs["Roughness"].default_value = 1.0
     return m
 
@@ -136,7 +143,7 @@ def add_haze(m):
     fade.inputs["To Max"].default_value = 0.85
     t.links.new(distance.outputs["View Distance"], fade.inputs["Value"])
     air = t.nodes.new("ShaderNodeEmission")
-    air.inputs["Color"].default_value = (0.55, 0.76, 0.92, 1)
+    air.inputs["Color"].default_value = (0.30, 0.20, 0.52, 1) if MYSTIC else (0.55, 0.76, 0.92, 1)
     air.inputs["Strength"].default_value = 1.0
     mix = t.nodes.new("ShaderNodeMixShader")
     t.links.new(fade.outputs["Result"], mix.inputs["Fac"])
@@ -160,14 +167,14 @@ def clouds():
     shape.inputs["Roughness"].default_value = 0.6
     t.links.new(coord.outputs["Object"], shape.inputs["Vector"])
     cover = t.nodes.new("ShaderNodeMapRange")
-    cover.inputs["From Min"].default_value = 0.52
-    cover.inputs["From Max"].default_value = 0.68
+    cover.inputs["From Min"].default_value = 0.6 if MYSTIC else 0.52        # the night: fewer clouds
+    cover.inputs["From Max"].default_value = 0.74 if MYSTIC else 0.68
     t.links.new(shape.outputs["Fac"], cover.inputs["Value"])
     lit = t.nodes.new("ShaderNodeBsdfTranslucent")
-    lit.inputs["Color"].default_value = (1.0, 0.97, 0.92, 1)
+    lit.inputs["Color"].default_value = (0.70, 0.60, 1.0, 1) if MYSTIC else (1.0, 0.97, 0.92, 1)
     glow = t.nodes.new("ShaderNodeEmission")
-    glow.inputs["Color"].default_value = (0.75, 0.82, 0.95, 1)
-    glow.inputs["Strength"].default_value = 0.35
+    glow.inputs["Color"].default_value = (0.45, 0.25, 0.75, 1) if MYSTIC else (0.75, 0.82, 0.95, 1)
+    glow.inputs["Strength"].default_value = 0.25 if MYSTIC else 0.35
     body = t.nodes.new("ShaderNodeAddShader")
     t.links.new(lit.outputs[0], body.inputs[0])
     t.links.new(glow.outputs[0], body.inputs[1])
@@ -188,7 +195,119 @@ for x, y, radius, height, seed in [(-90, 130, 10, 70, 1), (160, 50, 14, 85, 2), 
                                    (-210, -70, 16, 95, 4), (120, 170, 8, 55, 5)]:
     tower(x, y, radius, height, seed)
 clouds()
-lighting.add_sun_and_sky(scene)
+
+
+def night_sky():
+    """The mystic mood's world: violet at the horizon to near black overhead, stars, and an aurora's bands
+    (all emission, seen directly in the panorama), with the moon lamp lighting the land and the planet."""
+    world = bpy.data.worlds.new("Night")
+    scene.world = world
+    world.use_nodes = True
+    t = world.node_tree
+    direction = t.nodes.new("ShaderNodeTexCoord").outputs["Generated"]
+    up = t.nodes.new("ShaderNodeSeparateXYZ")
+    t.links.new(direction, up.inputs[0])
+    height = t.nodes.new("ShaderNodeMapRange")
+    height.inputs["From Min"].default_value = -0.1
+    height.inputs["From Max"].default_value = 0.8
+    t.links.new(up.outputs["Z"], height.inputs["Value"])
+    gradient = t.nodes.new("ShaderNodeValToRGB")
+    g = gradient.color_ramp
+    g.elements[0].color = (0.42, 0.20, 0.58, 1)                  # the horizon's glow
+    g.elements.new(0.35).color = (0.14, 0.07, 0.34, 1)
+    g.elements[-1].color = (0.03, 0.02, 0.10, 1)                 # overhead
+    t.links.new(height.outputs["Result"], gradient.inputs["Fac"])
+    stars = t.nodes.new("ShaderNodeTexVoronoi")
+    stars.inputs["Scale"].default_value = 40.0        # a star about a texel across at 1024 for 360 degrees
+    t.links.new(direction, stars.inputs["Vector"])
+    star = t.nodes.new("ShaderNodeMapRange")
+    star.inputs["From Min"].default_value = 0.16
+    star.inputs["From Max"].default_value = 0.08
+    t.links.new(stars.outputs["Distance"], star.inputs["Value"])
+    # The aurora: wavy bands from noise stretched along the azimuth, between 15 and 60 degrees up.
+    stretched = t.nodes.new("ShaderNodeMapping")
+    stretched.inputs["Scale"].default_value = (1.0, 1.0, 6.0)
+    t.links.new(direction, stretched.inputs["Vector"])
+    curtain = t.nodes.new("ShaderNodeTexNoise")
+    curtain.inputs["Scale"].default_value = 1.6
+    curtain.inputs["Detail"].default_value = 3.0
+    t.links.new(stretched.outputs[0], curtain.inputs["Vector"])
+    band = t.nodes.new("ShaderNodeMapRange")
+    band.inputs["From Min"].default_value = 0.55
+    band.inputs["From Max"].default_value = 0.7
+    t.links.new(curtain.outputs["Fac"], band.inputs["Value"])
+    span = t.nodes.new("ShaderNodeMapRange")                       # fades in above 15 degrees, out by 60
+    span.interpolation_type = "SMOOTHSTEP"
+    span.inputs["From Min"].default_value = 0.25
+    span.inputs["From Max"].default_value = 0.5
+    t.links.new(up.outputs["Z"], span.inputs["Value"])
+    fade = t.nodes.new("ShaderNodeMapRange")
+    fade.interpolation_type = "SMOOTHSTEP"
+    fade.inputs["From Min"].default_value = 0.9
+    fade.inputs["From Max"].default_value = 0.6
+    t.links.new(up.outputs["Z"], fade.inputs["Value"])
+    aurora = t.nodes.new("ShaderNodeMath")
+    aurora.operation = "MULTIPLY"
+    t.links.new(band.outputs["Result"], aurora.inputs[0])
+    t.links.new(span.outputs["Result"], aurora.inputs[1])
+    aurora2 = t.nodes.new("ShaderNodeMath")
+    aurora2.operation = "MULTIPLY"
+    t.links.new(aurora.outputs[0], aurora2.inputs[0])
+    t.links.new(fade.outputs["Result"], aurora2.inputs[1])
+    with_aurora = t.nodes.new("ShaderNodeMix")
+    with_aurora.data_type = "RGBA"
+    with_aurora.blend_type = "ADD"
+    t.links.new(aurora2.outputs[0], with_aurora.inputs["Factor"])
+    t.links.new(gradient.outputs["Color"], with_aurora.inputs[6])
+    with_aurora.inputs[7].default_value = (0.15, 0.85, 0.60, 1)
+    with_stars = t.nodes.new("ShaderNodeMix")
+    with_stars.data_type = "RGBA"
+    # One cell in three has a star (by the cell's random colour), or the sky is crowded.
+    some = t.nodes.new("ShaderNodeMath")
+    some.operation = "GREATER_THAN"
+    some.inputs[1].default_value = 0.67
+    t.links.new(stars.outputs["Color"], some.inputs[0])
+    lit_star = t.nodes.new("ShaderNodeMath")
+    lit_star.operation = "MULTIPLY"
+    t.links.new(star.outputs["Result"], lit_star.inputs[0])
+    t.links.new(some.outputs[0], lit_star.inputs[1])
+    t.links.new(lit_star.outputs[0], with_stars.inputs["Factor"])
+    t.links.new(with_aurora.outputs[2], with_stars.inputs[6])
+    with_stars.inputs[7].default_value = (1.0, 0.95, 1.0, 1)
+    t.links.new(with_stars.outputs[2], t.nodes["Background"].inputs["Color"])
+    sun = lighting.add_sun(scene, 1.4)
+    sun.data.color = lighting.MOON_COLOUR
+
+    # The planet: far beyond the clouds, lit by the moon from the side (a crescent), its dark side faint.
+    az, el, dist = math.radians(70.0), math.radians(22.0), 900.0
+    centre = EYE + Vector((math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el))) * dist
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=260.0, location=centre)
+    planet = bpy.context.active_object
+    bpy.ops.object.shade_smooth()
+    m = bpy.data.materials.new("Planet")
+    m.use_nodes = True
+    pt = m.node_tree
+    p = pt.nodes["Principled BSDF"]
+    p.inputs["Roughness"].default_value = 1.0
+    bands = pt.nodes.new("ShaderNodeTexWave")
+    bands.wave_type = "BANDS"
+    bands.bands_direction = "Z"
+    bands.inputs["Scale"].default_value = 1.2
+    bands.inputs["Distortion"].default_value = 4.0
+    ramp = pt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].color = (0.55, 0.40, 0.85, 1)
+    ramp.color_ramp.elements[1].color = (0.95, 0.70, 0.85, 1)
+    pt.links.new(bands.outputs["Fac"], ramp.inputs["Fac"])
+    pt.links.new(ramp.outputs["Color"], p.inputs["Base Color"])
+    p.inputs["Emission Color"].default_value = (0.25, 0.15, 0.45, 1)
+    p.inputs["Emission Strength"].default_value = 0.4
+    planet.data.materials.append(m)
+
+
+if MYSTIC:
+    night_sky()
+else:
+    lighting.add_sun_and_sky(scene)
 
 for m in bpy.data.materials:
     if m.name in ("Land", "FarStone"):
@@ -218,7 +337,7 @@ scene.camera = cam
 # the converter rounds sizes to powers of two, and 2048 x 740 would become 1024 x 512, 192 KB.
 scene.render.resolution_x = 1024
 scene.render.resolution_y = 256
-scene.render.filepath = os.path.join(here, "sky_panorama.png")
+scene.render.filepath = os.path.join(here, STEM + "_panorama.png")
 bpy.ops.render.render(write_still=True)
 
 
@@ -285,7 +404,7 @@ bm.free()
 dome = bpy.data.objects.new("Sky", mesh)
 scene.collection.objects.link(dome)
 
-panorama = bpy.data.images.load(os.path.join(here, "sky_panorama.png"))
+panorama = bpy.data.images.load(os.path.join(here, STEM + "_panorama.png"))
 m = bpy.data.materials.new("Sky")
 m.use_nodes = True
 m.use_backface_culling = True
