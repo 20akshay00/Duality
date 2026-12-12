@@ -1895,6 +1895,15 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     (TWiLight's flags at 0x02000000) arrives. The loader stays pointed at the program: one that just
     quits restarts, unless it re-points the loader (TWiLight's programs install a fresh one). PC host:
     prints the path and quits.
+  - **2026-12-12: `os::rebootInto(path)`**, for programs that fail after another has run: on the
+    owner's DSi, nds-bootstrap hangs before its log after any modern-libnds homebrew (ours, or
+    devkitPro's hello world) ran, even started from TWiLight's own menu; only a reset clears the
+    state left behind (launcher SPEC L3a). It fills Unlaunch's autoload block
+    (`platform/unlaunch_autoload.h`, plain C++ and tested, with the BIOS CRC-16) at 0x02000800,
+    writes the cache back and asks the stock ARM7 for `systemReboot()` (power-management chip:
+    warm boot, then reset). Main RAM survives, so flags left at 0x02000000 arrive. Checks in
+    `os.cpp` (SD card, file exists); the DS side also compares the CRC with `swiCRC16`. DS,
+    flashcart: a reason back. PC host: prints and quits.
   - `render/textures/image_texture.h`: `ImageTexture` / `ImageTextureOf<W, H>`, a 4bpp one-frame sprite
     texture whose tiles and 16 colours the game sets (Godot's ImageTexture; storage in the object,
     like `CanvasTextureOf`). `Texture::image` gives it an exclusive palette slot

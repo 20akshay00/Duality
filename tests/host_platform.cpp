@@ -10,6 +10,7 @@
 #include "duality/core/assert.h"
 #include "duality/platform/pc/ds_display/geometry_engine.h"
 #include "duality/platform/platform.h"
+#include "duality/platform/unlaunch_autoload.h"
 #include "tests/check.h"
 
 #include <algorithm>
@@ -404,6 +405,12 @@ const char *startProgram(const char *path)
 {
     host_platform::card().startedProgram = path;
     return "the test platform starts nothing";
+}
+
+const char *rebootWithAutoload(const uint8_t *block)
+{
+    host_platform::card().rebootBlock.assign(block, block + UNLAUNCH_AUTOLOAD_SIZE);
+    return "the test platform restarts nothing";
 }
 
 bool listCardFolder(const char *path, CardEntryFunction each, void *context)

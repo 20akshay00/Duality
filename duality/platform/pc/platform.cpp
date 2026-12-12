@@ -27,6 +27,7 @@
 #include "duality/platform/pc/pc_audio.h"
 #include "duality/platform/pc/pc_console.h"
 #include "duality/platform/pc/pc_tool_hooks.h"
+#include "duality/platform/unlaunch_autoload.h"
 
 #include "third_party/lodepng/lodepng.h"
 
@@ -218,6 +219,17 @@ namespace platform {
 const char *startProgram(const char *path)
 {
     std::printf("duality: start program sd:/%s (the PC host quits instead)\n", path);
+    std::fflush(stdout);
+    quit();
+}
+
+// The path is in the block as UTF-16 from byte 0x38 (unlaunch_autoload.h).
+const char *rebootWithAutoload(const uint8_t *block)
+{
+    std::printf("duality: restart into ");
+    for (int at = 0x38; at < UNLAUNCH_AUTOLOAD_SIZE && block[at] != 0; at += 2)
+        std::putchar(block[at]);
+    std::printf(" (the PC host quits instead)\n");
     std::fflush(stdout);
     quit();
 }

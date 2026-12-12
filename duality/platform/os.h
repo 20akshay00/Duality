@@ -132,6 +132,17 @@ int setBacklight(int level);
 /// program it would start, then quits.
 const char *startProgram(const char *path);
 
+/// Restarts the console and has Unlaunch start the .nds file at `path` (from the card's root, as
+/// card::read takes it). Returns only when it can't, with the reason.
+///
+/// Unlike startProgram, the next program finds the hardware as after power-on, whatever this one
+/// set up; main RAM is kept, so flags left there for it arrive. Use it to start a program that
+/// fails after another has run (TWiLight Menu++ launching a retail game). Save first. Needs a DSi
+/// with Unlaunch installed and the file on its SD card: a DS or a flashcart gets the reason back,
+/// and a DSi without Unlaunch restarts into its own menu. PC host: prints which program it would
+/// start, then quits.
+const char *rebootInto(const char *path);
+
 // --- Engine-internal -----------------------------------------------------------
 
 // The owner's name in the console settings, in characters (not NAME_MAX: macOS defines that macro).
