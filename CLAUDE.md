@@ -97,7 +97,7 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   (`DL_NODE`, code in the class, globals `inline`; the build writes its `DL_TYPE`). `project.json` (title,
   start scenes, console DS/DSi, collision layers, screen plan), `input.json` (actions). Showcase:
   `examples/showcase`. 3D levels with light baked by Blender scripts: docs/baked-3d-art.md (budgets, the
-  scripts' recipes, every pitfall found), worked examples `examples/looktest` and, in the cartoony look, `examples/wizard`.
+  scripts' recipes, every pitfall found), worked examples `examples/looktest` and, in the cartoony look, `examples/wizard` (its CLAUDE.md: how to add art in that style).
 - **Subsystems and their walkthroughs** (in `docs/learning/`): scenes, instances, scripts, Dual/Single layout (scenes.html); art
   (art.html); maps (tilemaps.html); sound, chip sounds, microphone (sound.html); streamed music
   (streaming.html); compositor, windows, line effects (compositor.html); screen plan (screen-plan.html);
