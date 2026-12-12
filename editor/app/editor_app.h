@@ -38,6 +38,7 @@
 #include "editor/project/game_folder/project_watcher.h"
 #include "editor/panels/assets/asset_audio.h"
 #include "editor/panels/scene/scene_tree_panel.h"
+#include "editor/panels/project_list_view.h"
 #include "editor/project/game_folder/editor_project.h"
 #include "editor/project/node_types/project_assets.h"
 #include "editor/project/builds/registry_refresh.h"
@@ -69,6 +70,13 @@ private:
     void frame();
 
     void openProject(const std::string &folder);
+    // The project list (docs/editor-plan.md, section 11): shown over the window while no game is open.
+    void requestProjectList(); // File > Project list...: asks about unsaved scenes, then closeProject
+    void closeProject();       // every scene closed, nothing of the game kept: the list shows
+    void refreshProjectList(bool scan); // the rows read again; `scan`: the scan folders searched first
+    void drawProjectList();
+    void projectListAction(const ProjectListAction &action);
+    void drawProjectWindows(); // the open game's panels and canvas
     void chooseProjectFolder(); // the OS's folder dialog; the answer arrives later (pollDialogs)
     void pollDialogs();
     void loadAssets();  // the project's art, fonts, maps and game types, for the preview
@@ -121,8 +129,29 @@ private:
     // A file or folder (absolute) in the system's program for it.
     void openExternally(const std::string &path);
     std::string newSceneProblem(const std::string &name) const;
-    void createScene(const std::string &name, const std::string &rootType);
-    void saveScene(SceneDocument &doc);
+    // Scenes without a file (docs/editor-plan.md, section 11, P3): a new scene is an untitled tab
+    // whose root the Scene panel offers; saving it asks its name.
+    void newScene();
+    std::string tabTitle(const SceneDocument &doc) const; // its window's title, the id kept across a save as
+    void saveScene(SceneDocument &doc); // an untitled one asks its name (Save as)
+    enum class AfterSaveAs
+    {
+        Nothing,
+        Play,          // Play, asked again once the scene has its file
+        PlayThisScene,
+    };
+    void requestSaveAs(SceneDocument &doc, AfterSaveAs after);
+    void drawSaveAsDialog();
+    bool saveUntitled(SceneDocument &doc, const std::string &name); // false: the log says why
+    SceneDocument *saveAsDoc_ = nullptr;
+    AfterSaveAs afterSaveAs_ = AfterSaveAs::Nothing;
+    bool saveAsOpening_ = false;
+    std::string saveAsName_;
+    std::string closingName_; // the unsaved-changes question's name field, for an untitled scene
+    // Play in a game with no start scene: use the active one? (then Play again).
+    void drawStartSceneQuestion();
+    bool startSceneAsked_ = false;
+    std::string startSceneOffer_;
     void requestClose(SceneDocument &doc); // asks first if it has unsaved changes
     void requestQuit();
 
@@ -160,6 +189,8 @@ private:
     FileSystemPanel fileSystem_;
     ProjectSettingsWindow projectSettings_;
     EditorSettingsWindow editorSettings_;
+    ProjectListView projectList_;
+    ProjectScan projectScan_;
     ToolchainReport toolchain_; // the toolchain builds use (toolchain_finder.h)
     ToolchainInstall toolchainInstall_; // installs or removes duality's own (toolchain_install.h)
     bool removeToolchainAsked_ = false; // Remove toolchain's question is showing
@@ -205,6 +236,7 @@ private:
     SceneDocument *focusScene_ = nullptr;   // a tab to bring to the front next frame
     std::deque<SceneDocument *> closing_;   // scenes waiting for "save changes?" answers
     bool quitAfterClosing_ = false;
+    bool listAfterClosing_ = false;          // the unsaved scenes answered: back to the project list
     std::string title_;
 
     // The folder dialog answers on another thread on some systems.

@@ -20,4 +20,7 @@ if not defined DL_MSYS2 set "DL_MSYS2=C:\msys64"
 if not defined WONDERFUL_TOOLCHAIN set WONDERFUL_TOOLCHAIN=/opt/wonderful
 if not defined BLOCKSDS set BLOCKSDS=%WONDERFUL_TOOLCHAIN%/thirdparty/blocksds/core
 
-"%DL_MSYS2%\usr\bin\bash.exe" -lc "export PATH=$WONDERFUL_TOOLCHAIN/bin:$PATH; make -j%NUMBER_OF_PROCESSORS% -Otarget %*"
+rem DUALITY is this script's engine (a game's Makefile may name none: one made by the editor lives
+rem anywhere); an argument DUALITY=... after it, as the editor passes, wins.
+set "DL_ENGINE=%~dp0.."
+"%DL_MSYS2%\usr\bin\bash.exe" -lc "export PATH=$WONDERFUL_TOOLCHAIN/bin:$PATH; make -j%NUMBER_OF_PROCESSORS% -Otarget DUALITY=$(cygpath -u $DL_ENGINE) %*"

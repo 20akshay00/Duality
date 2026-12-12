@@ -197,8 +197,9 @@ uint8_t *spriteGfxFor(Engine screen)
 // shown frame uses waits in this queue for VBlank. Writes into a run allocated this frame go at once.
 VramWriteQueue vramWrites[ENGINE_COUNT];
 // Bytes of queued rewrites present() copies a VBlank; the rest wait for the next. VBlank is about
-// 4.5 ms (71 lines) and the registers, OAM, palettes and label tiles come first. An estimate, to be
-// measured in melonDS (G11's check).
+// 4.5 ms (71 lines) and the registers, OAM, palettes and label tiles come first. Measured in melonDS
+// (examples/vram_swap, 2026-12-12): 12 KB took 465 us, 8 lines (about 1.5 KB a line), so the full
+// budget is about 21 lines, under a third of VBlank.
 constexpr uint32_t VBLANK_WRITE_BYTES = 32 * 1024;
 
 // An allocation found room only by releasing the runs freed this frame, which the shown frame may

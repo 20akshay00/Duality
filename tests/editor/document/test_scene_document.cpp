@@ -1,7 +1,8 @@
 // Tests for the editor's scene document (editor/document/): the node tree read
 // from parent paths, commands with undo and redo, and saving only real changes.
 
-#include "editor/document/open_scenes/scene_document.h"
+#include "editor/document/open_scenes/open_scenes.h"
+#include "editor/document/tree_edits/add_root_node_command.h"
 #include "editor/document/tree_edits/rename_node_command.h"
 #include "editor/document/value_edits/set_editable_children_command.h"
 #include "editor/document/value_edits/set_node_type_command.h"
@@ -153,6 +154,35 @@ TEST(scene_document_saves_only_changes_and_keeps_the_history)
     CHECK(readFile(file) == doc.text()); // changed: the canonical text
     CHECK(doc.undo() && doc.isDirty());  // saving kept the history
     CHECK(doc.redo() && !doc.isDirty());
+    std::filesystem::remove_all(dir);
+}
+
+TEST(an_untitled_scene_gets_its_root_then_its_file)
+{
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "duality_test_untitled";
+    std::filesystem::create_directories(dir);
+    const std::string path = (dir / "intro.scene.json").string();
+
+    OpenScenes scenes;
+    SceneDocument &doc = scenes.openUntitled();
+    CHECK(scenes.active() == &doc && doc.untitled() && doc.tabName() == "[empty]" && !doc.isDirty());
+    CHECK(scenes.find("") == nullptr); // an untitled scene has no path to be found by
+    std::string error;
+    CHECK(!doc.saveAs(path, error) && !error.empty()); // no root yet
+    CHECK(!std::filesystem::exists(path));
+
+    doc.execute(std::make_unique<AddRootNodeCommand>("Node2D"));
+    CHECK(doc.nodeCount() == 1 && doc.nodeName(0) == "Node2D" && doc.selected == 0);
+    CHECK(doc.tabName() == "[unsaved]" && doc.isDirty());
+    doc.execute(std::make_unique<AddRootNodeCommand>("Node3D")); // a scene has one root
+    CHECK(doc.nodeCount() == 1 && doc.history().nextUndo()->label() == "Add root Node2D");
+    CHECK(!doc.save(error)); // untitled: save needs a name
+
+    CHECK(doc.undo() && doc.nodeCount() == 0 && !doc.isDirty() && doc.tabName() == "[empty]");
+    CHECK(doc.redo());
+    CHECK(doc.saveAs(path, error) && !doc.untitled() && !doc.isDirty());
+    CHECK(doc.sceneName() == "intro" && doc.tabName() == "intro" && scenes.find(path) == &doc);
+    CHECK(readFile(path) == doc.text());
     std::filesystem::remove_all(dir);
 }
 

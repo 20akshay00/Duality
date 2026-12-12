@@ -28,7 +28,7 @@ later step cheaper and safer), then the rest as the game needs them.
 | G8 per-texture formats in model import settings | done 2026-12-12, commit "G8: per-texture formats in model import settings" |
 | G9 tidy the look test's workarounds | not started; after G4-G8 |
 | G10 sprites in the 3D world (Sprite3D) | done 2026-12-12, commit "G10: Sprite3D and AnimatedSprite3D, sprites in the 3D world"; open: frame cost of 64 sprites in melonDS (`examples/cube`, replay `sprite_crowd.txt`) |
-| G11 no VRAM writes under the shown frame | in progress 2026-12-12: steps 1-4 built and tested (architecture.md, "G11"); open: the melonDS check (flash gone, test scene) and the VBlank budget measured |
+| G11 no VRAM writes under the shown frame | done 2026-12-12: steps 1-4 built and tested (architecture.md, "G11"); budget measured (32 KB = about 21 lines); flash gone in melonDS (owner, `examples/vram_swap`) |
 
 ## G1 Quads from glTF
 

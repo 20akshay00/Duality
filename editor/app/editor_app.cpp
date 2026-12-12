@@ -12,8 +12,8 @@
 #include "editor/app/side_by_side.h"
 #include "editor/app/window_frame.h"
 #include "editor/document/scene_queries/node_values.h"
-#include "editor/document/scene_queries/node_values.h"
 #include "editor/document/tree_edits/add_node_command.h"
+#include "editor/document/tree_edits/add_root_node_command.h"
 #include "editor/document/tree_edits/branch_scene.h"
 #include "editor/document/tree_edits/delete_node_command.h"
 #include "editor/document/tree_edits/duplicate_node_command.h"
@@ -29,6 +29,7 @@
 #include "editor/project/game_folder/recycle_bin.h"
 #include "editor/project/node_types/scene_warnings.h"
 #include "editor/project/node_types/script_template.h"
+#include "editor/project/project_list/new_game.h"
 #include "editor/widgets/editor_icons.h"
 #include "editor/widgets/editor_logo.h"
 #include "editor/widgets/editor_metrics.h"
@@ -46,9 +47,11 @@
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <utility>
 
 namespace {
 
@@ -65,8 +68,10 @@ int EditorApp::run(const std::string &projectFolder)
     registerCommands();
     if (!projectFolder.empty())
         openProject(projectFolder);
-    else if (!settings_.recentProjects().empty())
-        openProject(settings_.recentProjects().front());
+    else if (!settings_.startInProjectList() && !settings_.lastProject().empty())
+        openProject(settings_.lastProject());
+    if (!project_.isOpen())
+        refreshProjectList(true);
 
     while (running_)
     {
@@ -142,6 +147,9 @@ bool EditorApp::init()
     std::replace(engineFolder_.begin(), engineFolder_.end(), '\\', '/');
     while (engineFolder_.size() > 1 && engineFolder_.back() == '/')
         engineFolder_.pop_back();
+    // For games made by New game: their build.cmd / run.cmd find the engine through this record.
+    if (const std::string problem = writeEngineFolderRecord(settings_.folder(), engineFolder_); !problem.empty())
+        log_.warning("The engine's folder isn't recorded for new games' build.cmd: " + problem);
     fillDefaultEmulatorPaths(); // needs the engine folder: the defaults sit beside it
     findToolchain();
     preview_ = std::make_unique<PreviewScene>();
@@ -226,6 +234,7 @@ void EditorApp::shutdown()
     modelPreview_.reset();
     assets_.clear();
     canvasTextures_.reset();
+    projectList_.releaseTextures();
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
@@ -246,13 +255,17 @@ void EditorApp::openProject(const std::string &folder)
     if (!project.open(folder, error))
     {
         log_.error(error);
-        settings_.removeRecentProject(folder);
+        if (!project_.isOpen())
+        {
+            projectList_.setProblem(error);
+            refreshProjectList(false); // the list shows it greyed
+        }
         return;
     }
     while (scenes_.count() > 0)
         closeScene(scenes_.at(0));
     project_ = project;
-    settings_.addRecentProject(project_.folder());
+    settings_.projectOpened(project_.folder(), int64_t(std::time(nullptr)));
     settings_.save();
     log_.info("Opened " + project_.settings().title + " (" + project_.folder() + ")");
     loadAssets();
@@ -260,6 +273,152 @@ void EditorApp::openProject(const std::string &folder)
     watcher_.watch(project_.folder());
     if (!project_.settings().startScene.empty())
         openScene(project_.settings().startScene);
+    else if (project_.sceneNames().empty())
+        newScene(); // a new game: its first scene starts as an empty tab
+}
+
+// --- The project list ----------------------------------------------------------------------------
+
+void EditorApp::requestProjectList()
+{
+    if (!closing_.empty())
+        return; // already asking
+    for (int i = 0; i < scenes_.count(); i++)
+        if (scenes_.at(i).isDirty())
+            closing_.push_back(&scenes_.at(i));
+    if (closing_.empty())
+        closeProject();
+    else
+        listAfterClosing_ = true;
+}
+
+void EditorApp::closeProject()
+{
+    while (scenes_.count() > 0)
+        closeScene(scenes_.at(0));
+    if (canvas_.dragging())
+        canvas_.cancelDrag(*preview_);
+    preview_->unload();
+    alongside_->unload();
+    modelPreview_->unload();
+    previewDoc_ = nullptr;
+    canvasTextures_->clear();
+    assets_.clear();
+    registry_.watch("", engineFolder_);
+    watcher_.watch("");
+    inspectFile_ = false;
+    project_ = EditorProject();
+    refreshProjectList(true);
+}
+
+void EditorApp::refreshProjectList(bool scan)
+{
+    if (scan && !settings_.scanFolders().empty())
+        projectScan_.start(settings_.scanFolders()); // its games join the list when it ends (drawProjectList)
+    std::vector<ProjectListRow> rows;
+    for (const KnownProject &k : settings_.projects())
+        rows.push_back(readProjectListRow(k));
+    projectList_.setRows(std::move(rows));
+}
+
+void EditorApp::drawProjectList()
+{
+    if (std::optional<std::vector<std::string>> found = projectScan_.poll())
+    {
+        if (addScannedProjects(settings_.projects(), *found, settings_.removedProjects()))
+            settings_.save();
+        refreshProjectList(false);
+    }
+    if (std::optional<ProjectListAction> action =
+            projectList_.draw(renderer_, engineFolder_ + "/tools/icon.bmp", projectListTags(settings_.projects()),
+                              !settings_.scanFolders().empty(), projectScan_.running()))
+        projectListAction(*action);
+}
+
+void EditorApp::projectListAction(const ProjectListAction &action)
+{
+    using Kind = ProjectListAction::Kind;
+    const auto known = [&]() -> KnownProject * {
+        for (KnownProject &k : settings_.projects())
+            if (k.folder == action.folder)
+                return &k;
+        return nullptr;
+    };
+    projectList_.setProblem("");
+    switch (action.kind)
+    {
+    case Kind::Open:
+        openProject(action.folder);
+        return;
+    case Kind::OpenOther:
+        chooseProjectFolder();
+        return;
+    case Kind::ShowInExplorer:
+        openExternally(action.folder);
+        return;
+    case Kind::ScanFolders:
+        editorSettings_.open(settings_, EditorSettingsWindow::Tab::ProjectList);
+        return;
+    case Kind::NewGame:
+    {
+        // The folder offered: the first scan folder (games there show in the list), else the folder
+        // holding the game opened last.
+        std::string parent;
+        if (!settings_.scanFolders().empty())
+            parent = settings_.scanFolders().front();
+        else if (const std::string last = settings_.lastProject(); !last.empty())
+            parent = normalProjectFolder(utf8Text(utf8Path(last).parent_path()));
+        projectList_.openNewGame(parent);
+        return;
+    }
+    case Kind::Create:
+    {
+        std::string folder;
+        if (const std::string problem = createGame(action.folder, action.text, engineFolder_, folder); !problem.empty())
+            projectList_.newGameFailed(problem);
+        else
+            openProject(folder);
+        return;
+    }
+    case Kind::Rename:
+        projectList_.setProblem(renameProjectTitle(action.folder, action.text));
+        break;
+    case Kind::Duplicate:
+    {
+        std::string copy;
+        const std::string problem = duplicateProject(action.folder, copy);
+        projectList_.setProblem(problem);
+        if (problem.empty())
+        {
+            KnownProject k{copy, 0, false, known() ? known()->tags : std::vector<std::string>{}};
+            settings_.projects().push_back(k);
+        }
+        break;
+    }
+    case Kind::Remove:
+        settings_.removeProject(action.folder);
+        break;
+    case Kind::RemoveMissing:
+        for (const ProjectListRow &r : projectList_.rows())
+            if (r.missing)
+                settings_.removeProject(r.known.folder);
+        break;
+    case Kind::ToggleFavourite:
+        if (KnownProject *k = known())
+            k->favourite = !k->favourite;
+        break;
+    case Kind::SetTags:
+        if (KnownProject *k = known())
+            k->tags = parseProjectTags(action.text);
+        break;
+    case Kind::Rescan:
+        settings_.clearRemovedProjects();
+        settings_.save();
+        refreshProjectList(true);
+        return;
+    }
+    settings_.save();
+    refreshProjectList(false);
 }
 
 void EditorApp::loadAssets()
@@ -391,6 +550,8 @@ void EditorApp::closeScene(SceneDocument &doc)
         previewDoc_ = nullptr;
     }
     canvas_.forget(doc);
+    if (saveAsDoc_ == &doc)
+        saveAsDoc_ = nullptr;
     scenes_.close(doc);
 }
 
@@ -404,7 +565,7 @@ void EditorApp::syncPreview()
     if (canvas_.dragging())
         canvas_.cancelDrag(*preview_);
     previewDoc_ = doc;
-    if (!doc)
+    if (!doc || doc->nodeCount() == 0) // an empty scene shows nothing until it has a root
     {
         preview_->unload();
         previewProblems_.clear();
@@ -484,29 +645,136 @@ std::string EditorApp::newSceneProblem(const std::string &name) const
     return "";
 }
 
-// A new file scenes/NAME.scene.json with one node, its root, then open it.
-void EditorApp::createScene(const std::string &name, const std::string &rootType)
+// --- Scenes without a file ----------------------------------------------------------------------
+
+void EditorApp::newScene()
 {
-    SceneFile file;
-    SceneFileEntry root;
-    root.value = OrderedJson{{"name", assetNodeName(name)}, {"type", rootType}};
-    file.nodes.push_back(root);
-    const std::string path = project_.scenePath(name);
+    focusScene_ = &scenes_.openUntitled();
+}
+
+std::string EditorApp::tabTitle(const SceneDocument &doc) const
+{
+    // The id after ### keeps the window (its dock place) while the name changes. An untitled
+    // scene's is its address; after Save as the scene's path takes over (a new window, focused).
+    const std::string id = doc.untitled() ? "untitled " + std::to_string(uintptr_t(&doc)) : doc.path();
+    return doc.tabName() + "###" + id;
+}
+
+void EditorApp::requestSaveAs(SceneDocument &doc, AfterSaveAs after)
+{
+    if (doc.nodeCount() == 0)
+    {
+        log_.info("An empty scene: choose its root in the Scene panel before saving it");
+        return;
+    }
+    saveAsDoc_ = &doc;
+    afterSaveAs_ = after;
+    saveAsOpening_ = true;
+    // The root's name as a file name, Godot's way: Node2D -> node2d, PlayerShip -> player_ship.
+    saveAsName_.clear();
+    const std::string root = doc.nodeName(0);
+    for (size_t i = 0; i < root.size(); i++)
+    {
+        const unsigned char ch = static_cast<unsigned char>(root[i]);
+        if (std::isupper(ch) && i > 0 && std::islower(static_cast<unsigned char>(root[i - 1])))
+            saveAsName_ += '_';
+        if (std::isalnum(ch) || ch == '_')
+            saveAsName_ += char(std::tolower(ch));
+    }
+}
+
+bool EditorApp::saveUntitled(SceneDocument &doc, const std::string &name)
+{
     std::error_code ec;
     std::filesystem::create_directories(utf8Path(project_.folder() + "/scenes"), ec);
+    std::string error;
+    if (!doc.saveAs(project_.scenePath(name), error))
     {
-        std::ofstream out(utf8Path(path), std::ios::binary);
-        out << writeSceneFile(file);
-        if (!out)
-        {
-            log_.error(path + ": can't write it");
-            return;
-        }
+        log_.error(error);
+        return false;
     }
-    log_.info("Created " + path);
+    log_.info("Saved " + doc.path());
     project_.rescan();
     refreshChoices();
-    openScene(name);
+    focusScene_ = &doc; // its window changed (tabTitle)
+    return true;
+}
+
+void EditorApp::drawSaveAsDialog()
+{
+    const char *POPUP = "Save scene as";
+    if (saveAsOpening_)
+    {
+        ImGui::OpenPopup(POPUP);
+        saveAsOpening_ = false;
+    }
+    if (!ImGui::BeginPopupModal(POPUP, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    if (!saveAsDoc_)
+    {
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return;
+    }
+    ImGui::TextUnformatted("The scene's name:");
+    if (ImGui::IsWindowAppearing())
+        ImGui::SetKeyboardFocusHere();
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 20);
+    const bool enter =
+        textInput("##scene", saveAsName_, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+    const std::string problem = newSceneProblem(saveAsName_);
+    ImGui::TextDisabled("scenes/%s.scene.json", saveAsName_.c_str());
+    if (!problem.empty())
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::ERR), "%s", problem.c_str());
+    ImGui::BeginDisabled(!problem.empty());
+    bool done = false;
+    if ((ImGui::Button("Save") || enter) && problem.empty())
+    {
+        done = true;
+        SceneDocument &doc = *std::exchange(saveAsDoc_, nullptr);
+        if (saveUntitled(doc, saveAsName_) && afterSaveAs_ != AfterSaveAs::Nothing)
+            play(afterSaveAs_ == AfterSaveAs::PlayThisScene);
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape) || done)
+    {
+        saveAsDoc_ = nullptr;
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
+void EditorApp::drawStartSceneQuestion()
+{
+    const char *POPUP = "No start scene";
+    if (std::exchange(startSceneAsked_, false))
+        ImGui::OpenPopup(POPUP);
+    if (!ImGui::BeginPopupModal(POPUP, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    ImGui::Text("The game has no start scene. Start it in %s?", startSceneOffer_.c_str());
+    ImGui::TextDisabled("Project Settings can change it later.");
+    ImGui::Spacing();
+    const std::string use = "Use " + startSceneOffer_;
+    bool close = false;
+    if (ImGui::Button(use.c_str()) || ImGui::IsKeyPressed(ImGuiKey_Enter))
+    {
+        close = true;
+        std::string error;
+        if (project_.setStartScene(startSceneOffer_, error))
+        {
+            log_.info("The start scene is now " + startSceneOffer_ + " (project.json)");
+            if (projectSettings_.isOpen())
+                projectSettings_.open(project_.folder()); // its fields read the file again
+            play(false);
+        }
+        else
+            log_.error(error);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape) || close)
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
 }
 
 void EditorApp::drawSaveBranchDialog()
@@ -571,9 +839,10 @@ void EditorApp::drawSaveBranchDialog()
 void EditorApp::drawNodeDialogs()
 {
     drawSaveBranchDialog();
+    drawSaveAsDialog();
+    drawStartSceneQuestion();
     SceneDocument *doc = scenes_.active();
-    auto problem = [this](const std::string &name) { return newSceneProblem(name); };
-    if (std::optional<AddNodeChoice> choice = addDialog_.draw(assets_.catalog(), problem))
+    if (std::optional<AddNodeChoice> choice = addDialog_.draw(assets_.catalog()))
     {
         if (choice->reparent)
         {
@@ -586,8 +855,11 @@ void EditorApp::drawNodeDialogs()
             if (SceneDocument *own = editableSelection(); own && own->nodeType(own->selected) != choice->type)
                 own->execute(std::make_unique<SetNodeTypeCommand>(own->selected, choice->type));
         }
-        else if (!choice->sceneName.empty())
-            createScene(choice->sceneName, choice->type);
+        else if (choice->root)
+        {
+            if (doc && doc->nodeCount() == 0)
+                doc->execute(std::make_unique<AddRootNodeCommand>(choice->type));
+        }
         else if (doc && doc->nodeCount() > 0)
             // Under the selection (a node inside an instance: there, Godot's editable children),
             // named after its type.
@@ -929,7 +1201,13 @@ void EditorApp::chooseProjectFolder()
         if (files && files[0])
             app->chosenFolder_ = files[0];
     };
-    const std::string start = project_.isOpen() ? project_.folder() : "";
+    // In the folder holding the game opened last, so it and its siblings are a click away
+    // (Windows' dialog wants '\' separators there).
+    std::string start;
+    std::error_code ec;
+    if (const std::string last = settings_.lastProject(); !last.empty())
+        if (std::filesystem::path parent = utf8Path(last).parent_path(); std::filesystem::is_directory(parent, ec))
+            start = utf8Text(parent.make_preferred());
     SDL_ShowOpenFolderDialog(answer, this, window_, start.empty() ? nullptr : start.c_str(), false);
 }
 
@@ -1141,7 +1419,23 @@ void EditorApp::play(bool thisScene)
 {
     if (!project_.isOpen() || !toolchainReady())
         return;
-    // The build reads the scene files: what is open is saved first, as Godot does.
+    // The build reads the scene files: what is open is saved first, as Godot does; an untitled
+    // scene with a root asks its name first, and Play goes on once it has one.
+    for (int i = 0; i < scenes_.count(); i++)
+        if (scenes_.at(i).untitled() && scenes_.at(i).nodeCount() > 0)
+        {
+            focusScene_ = &scenes_.at(i);
+            requestSaveAs(scenes_.at(i), thisScene ? AfterSaveAs::PlayThisScene : AfterSaveAs::Play);
+            return;
+        }
+    // No start scene: the game would start with empty screens (or the only scene). Offer the open one.
+    SceneDocument *active = scenes_.active();
+    if (!thisScene && project_.settings().startScene.empty() && active && !active->untitled())
+    {
+        startSceneOffer_ = active->sceneName();
+        startSceneAsked_ = true;
+        return;
+    }
     for (int i = 0; i < scenes_.count(); i++)
         if (scenes_.at(i).isDirty())
             saveScene(scenes_.at(i));
@@ -1389,6 +1683,11 @@ void EditorApp::openScene(const std::string &sceneName)
 
 void EditorApp::saveScene(SceneDocument &doc)
 {
+    if (doc.untitled())
+    {
+        requestSaveAs(doc, AfterSaveAs::Nothing);
+        return;
+    }
     if (!doc.isDirty())
         return;
     std::string error;
@@ -1423,35 +1722,8 @@ void EditorApp::requestQuit()
 
 // --- Drawing ---------------------------------------------------------------------------------------
 
-void EditorApp::frame()
+void EditorApp::drawProjectWindows()
 {
-    ImGui_ImplSDLRenderer3_NewFrame();
-    ImGui_ImplSDL3_NewFrame();
-    ImGui::NewFrame();
-
-    commands_.handleShortcuts();
-    pollToolchainInstall();
-    // One build at a time in the game's folder: the types update waits for Play's build,
-    // and Play for a types update.
-    if (project_.isOpen() && runner_.state() != GameRunner::State::Building)
-        pollRegistry();
-    if (pendingPlay_ && !registry_.running())
-    {
-        runner_.play(*pendingPlay_);
-        pendingPlay_.reset();
-    }
-    runner_.poll(log_);
-    if (std::optional<std::string> mac = runner_.takeSentDsi())
-    {
-        settings_.setDsiMac(project_.folder(), *mac);
-        settings_.save();
-        dsiWatch_.ensureWatching(*mac, log_);
-    }
-    if (project_.isOpen())
-        pollOutsideChanges();
-    for (const std::string &e : codeEditor_.poll())
-        log_.error(e);
-
     const ImGuiID dockspace = ImGui::GetID("editor dockspace");
     if (resetLayout_)
     {
@@ -1532,12 +1804,52 @@ void EditorApp::frame()
     canvasTextures_->endFrame();
     if (!open.empty())
         openScene(open);
+}
+
+void EditorApp::frame()
+{
+    ImGui_ImplSDLRenderer3_NewFrame();
+    ImGui_ImplSDL3_NewFrame();
+    ImGui::NewFrame();
+
+    commands_.handleShortcuts();
+    pollToolchainInstall();
+    // One build at a time in the game's folder: the types update waits for Play's build,
+    // and Play for a types update.
+    if (project_.isOpen() && runner_.state() != GameRunner::State::Building)
+        pollRegistry();
+    if (pendingPlay_ && !registry_.running())
+    {
+        runner_.play(*pendingPlay_);
+        pendingPlay_.reset();
+    }
+    runner_.poll(log_);
+    if (std::optional<std::string> mac = runner_.takeSentDsi())
+    {
+        settings_.setDsiMac(project_.folder(), *mac);
+        settings_.save();
+        dsiWatch_.ensureWatching(*mac, log_);
+    }
+    if (project_.isOpen())
+        pollOutsideChanges();
+    for (const std::string &e : codeEditor_.poll())
+        log_.error(e);
+
+    if (project_.isOpen())
+        drawProjectWindows();
+    else
+    {
+        drawMenus();
+        drawProjectList();
+    }
 
     palette_.draw(commands_);
     drawNodeDialogs();
     editorSettings_.draw(settings_, window_, toolchain_, engineFolder_);
     if (editorSettings_.takeToolchainChanged())
         findToolchain();
+    if (editorSettings_.takeScanFoldersChanged() && !project_.isOpen())
+        refreshProjectList(true);
     if (std::optional<QuickOpenEntry> chosen = quickOpen_.draw())
     {
         if (chosen->script)
@@ -1577,7 +1889,7 @@ void EditorApp::buildDefaultLayout(ImGuiID dockspace)
     ImGui::DockBuilderDockWindow("Output", bottom);
     ImGui::DockBuilderDockWindow(ProblemsPanel::WINDOW_ID, bottom);
     for (int i = 0; i < scenes_.count(); i++) // the open scenes' tabs, in the middle again
-        ImGui::DockBuilderDockWindow((scenes_.at(i).sceneName() + "###" + scenes_.at(i).path()).c_str(), centre);
+        ImGui::DockBuilderDockWindow(tabTitle(scenes_.at(i)).c_str(), centre);
     ImGui::DockBuilderFinish(dockspace);
 }
 
@@ -1590,7 +1902,7 @@ void EditorApp::drawSceneTabs(ImGuiID centralNode)
     for (int i = 0; i < scenes_.count(); i++)
     {
         SceneDocument &doc = scenes_.at(i);
-        const std::string title = doc.sceneName() + "###" + doc.path();
+        const std::string title = tabTitle(doc);
         ImGui::SetNextWindowDockID(centralNode, ImGuiCond_FirstUseEver);
         if (focusScene_ == &doc)
         {
@@ -1604,7 +1916,9 @@ void EditorApp::drawSceneTabs(ImGuiID centralNode)
             scenes_.activate(doc);
         if (visible)
         {
-            if (&doc == previewDoc_)
+            if (doc.nodeCount() == 0)
+                ImGui::TextDisabled("An empty scene: choose its root in the Scene panel.");
+            else if (&doc == previewDoc_)
             {
                 const ProjectFile &project = project_.settings();
                 canvas_.draw(doc, *preview_, *canvasTextures_, previewProblems_, fonts_.mono, alongsideChoice_,
@@ -1639,11 +1953,29 @@ void EditorApp::drawUnsavedDialog()
     if (!ImGui::BeginPopupModal(POPUP, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         return;
     SceneDocument &doc = *closing_.front();
-    ImGui::Text("%s has unsaved changes.", doc.sceneName().c_str());
+    ImGui::Text("%s has unsaved changes.", doc.tabName().c_str());
+    // An untitled scene is saved under a name given here.
+    std::string problem;
+    if (doc.untitled())
+    {
+        if (ImGui::IsWindowAppearing())
+        {
+            closingName_.clear();
+            ImGui::SetKeyboardFocusHere();
+        }
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 20);
+        textInput("##name", closingName_, ImGuiInputTextFlags_None, "The scene's name");
+        problem = newSceneProblem(closingName_);
+        ImGui::TextDisabled("scenes/%s.scene.json", closingName_.c_str());
+        if (!problem.empty() && !closingName_.empty())
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::ERR), "%s", problem.c_str());
+    }
     ImGui::Spacing();
     enum class Answer { None, Save, Discard, Cancel } answer = Answer::None;
-    if (ImGui::Button("Save") || ImGui::IsKeyPressed(ImGuiKey_Enter))
+    ImGui::BeginDisabled(!problem.empty());
+    if ((ImGui::Button("Save") || ImGui::IsKeyPressed(ImGuiKey_Enter)) && problem.empty())
         answer = Answer::Save;
+    ImGui::EndDisabled();
     ImGui::SameLine();
     if (ImGui::Button("Don't save"))
         answer = Answer::Discard;
@@ -1655,23 +1987,29 @@ void EditorApp::drawUnsavedDialog()
     {
         closing_.clear();
         quitAfterClosing_ = false;
+        listAfterClosing_ = false;
         ImGui::CloseCurrentPopup();
     }
     else if (answer != Answer::None)
     {
         if (answer == Answer::Save)
         {
-            saveScene(doc);
+            if (doc.untitled())
+                saveUntitled(doc, closingName_);
+            else
+                saveScene(doc);
             if (doc.isDirty()) // the save failed: stop and let the message be read
             {
                 closing_.clear();
                 quitAfterClosing_ = false;
+                listAfterClosing_ = false;
                 ImGui::CloseCurrentPopup();
                 ImGui::EndPopup();
                 return;
             }
         }
         closing_.pop_front();
+        closingName_.clear(); // the next untitled scene's name starts empty
         if (!quitAfterClosing_)
             closeScene(doc);
         if (closing_.empty())
@@ -1679,6 +2017,8 @@ void EditorApp::drawUnsavedDialog()
             ImGui::CloseCurrentPopup();
             if (quitAfterClosing_)
                 running_ = false;
+            else if (std::exchange(listAfterClosing_, false))
+                closeProject();
         }
     }
     ImGui::EndPopup();
@@ -1690,7 +2030,7 @@ void EditorApp::updateWindowTitle()
     if (project_.isOpen())
         title = project_.settings().title + " - " + title;
     if (SceneDocument *doc = scenes_.active())
-        title = doc->sceneName() + (doc->isDirty() ? "*" : "") + " - " + title;
+        title = doc->tabName() + (doc->isDirty() ? "*" : "") + " - " + title;
     if (title != title_)
     {
         SDL_SetWindowTitle(window_, title.c_str());

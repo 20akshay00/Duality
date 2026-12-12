@@ -17,6 +17,13 @@ SceneDocument *OpenScenes::open(const std::string &path, std::string &error)
     return active_;
 }
 
+SceneDocument &OpenScenes::openUntitled()
+{
+    docs_.push_back(std::make_unique<SceneDocument>());
+    active_ = docs_.back().get();
+    return *active_;
+}
+
 void OpenScenes::close(SceneDocument &doc)
 {
     auto it = std::find_if(docs_.begin(), docs_.end(), [&](const auto &d) { return d.get() == &doc; });
@@ -30,6 +37,8 @@ void OpenScenes::close(SceneDocument &doc)
 
 SceneDocument *OpenScenes::find(const std::string &path)
 {
+    if (path.empty())
+        return nullptr;
     for (auto &d : docs_)
         if (d->path() == path)
             return d.get();

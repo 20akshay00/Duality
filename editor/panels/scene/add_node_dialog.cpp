@@ -75,14 +75,12 @@ std::vector<AddNodeDialog::Row> AddNodeDialog::rows(const TypeCatalog &catalog) 
     return out;
 }
 
-std::optional<AddNodeChoice> AddNodeDialog::draw(const TypeCatalog &catalog,
-                                                 const std::function<std::string(const std::string &)> &nameProblem)
+std::optional<AddNodeChoice> AddNodeDialog::draw(const TypeCatalog &catalog)
 {
     const char *POPUP = "Choose a node type";
     if (opening_)
     {
         filter_.clear();
-        sceneName_.clear();
         highlighted_ = recent_.empty() ? "Node2D" : recent_.front();
         ImGui::OpenPopup(POPUP);
         opening_ = false;
@@ -95,23 +93,16 @@ std::optional<AddNodeChoice> AddNodeDialog::draw(const TypeCatalog &catalog,
         return std::nullopt;
     claimListKeys();
 
-    const bool newScene = purpose_ == Purpose::NewScene;
+    const bool root = purpose_ == Purpose::Root;
     const bool changeType = purpose_ == Purpose::ChangeType;
     const bool reparent = purpose_ == Purpose::ReparentToNew;
-    ImGui::TextUnformatted(newScene     ? "New scene: its name, and its root's type"
+    ImGui::TextUnformatted(root         ? "The scene's root node"
                            : changeType ? "Change the node's type (its property values stay)"
                            : reparent   ? "Reparent to a new node"
                                         : "Add a child node");
-    if (newScene)
-    {
-        if (ImGui::IsWindowAppearing())
-            ImGui::SetKeyboardFocusHere();
-        ImGui::SetNextItemWidth(-1);
-        textInput("##scene", sceneName_, 0, "Scene name (letters, digits and _)");
-    }
 
     // The search field, and the rows it leaves.
-    if (!newScene && ImGui::IsWindowAppearing())
+    if (ImGui::IsWindowAppearing())
         ImGui::SetKeyboardFocusHere();
     ImGui::SetNextItemWidth(-1);
     textInput("##filter", filter_, ImGuiInputTextFlags_AutoSelectAll, "Search types");
@@ -203,26 +194,18 @@ std::optional<AddNodeChoice> AddNodeDialog::draw(const TypeCatalog &catalog,
     }
     ImGui::EndChild();
 
-    // The buttons; a new scene's name must be usable.
-    const std::string problem = newScene ? nameProblem(sceneName_) : "";
-    ImGui::BeginDisabled(choices.empty() || !problem.empty());
-    if (ImGui::Button(newScene ? "Create" : changeType ? "Change" : reparent ? "Reparent" : "Add"))
+    // The buttons.
+    ImGui::BeginDisabled(choices.empty());
+    if (ImGui::Button(root ? "Create" : changeType ? "Change" : reparent ? "Reparent" : "Add"))
         chosen = highlighted_;
     ImGui::EndDisabled();
     ImGui::SameLine();
     const bool cancel = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape);
-    if (!problem.empty() && !sceneName_.empty())
-    {
-        ImGui::SameLine();
-        ImGui::TextColored(colour(monitor_style::WARN), "%s", problem.c_str());
-    }
-    if (chosen && !problem.empty())
-        chosen.reset();
 
     std::optional<AddNodeChoice> result;
     if (chosen)
     {
-        result = AddNodeChoice{*chosen, newScene ? sceneName_ : "", changeType, reparent};
+        result = AddNodeChoice{*chosen, root, changeType, reparent};
         recent_.erase(std::remove(recent_.begin(), recent_.end(), *chosen), recent_.end());
         recent_.insert(recent_.begin(), *chosen);
         if (recent_.size() > size_t(MAX_RECENT))

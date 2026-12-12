@@ -1,7 +1,7 @@
 // The DS program's entry point. Games don't write main(): they provide node
 // types, textures and scene files, and name the first scene in their Makefile
 // (START_SCENE). The converter writes that name into the generated scenes.cpp,
-// after checking that such a scene exists.
+// after checking that such a scene exists ("" for a game with no scenes yet: empty screens).
 
 #include "duality/app.h"
 

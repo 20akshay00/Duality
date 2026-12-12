@@ -230,12 +230,6 @@ MODELDIR    ?= models
 SOUNDDIR    ?= sounds
 INPUTFILE   ?= input.json
 
-ifneq ($(MAKECMDGOALS),clean)
-ifeq ($(strip $(SCENES)),)
-    $(error duality.mk: no scene files in $(SCENEDIR)/ (a game starts in a scene: add $(SCENEDIR)/main.scene.json))
-endif
-endif
-
 # The converter: the engine minus platform/nds, platform/pc (but its SDL-free model of the DS's
 # tone channels, for chip sounds) and pc_tools, the game's sources, tools/dlscene.
 HOSTDIR          := $(BUILDDIR)/host
@@ -479,6 +473,7 @@ $(HOST_ENGINE_DIR)/%.c.o: $(DUALITY)/%.c
 # -static: the converter runs without the PC compiler's DLLs on PATH.
 $(DLSCENE): $(HOST_OBJS) $(GAME_SRCS_LIST)
 	@echo "  HOSTLD  $@"
+	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(HOST_STATIC) -o $@ $(HOST_OBJS)
 
 # Runs on every build (it takes a moment): it rewrites scenes.cpp only when the

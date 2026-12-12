@@ -11,6 +11,9 @@
 // Above the rows: add a child, instance a scene, a filter (a node shows if its name or
 // type contains the text, or one below it does), attach a script.
 //
+// An empty scene (a new one, untitled) shows its root's choices instead: 2D scene, 3D scene,
+// User interface, or any type (the add-node dialog).
+//
 // Drag a node onto another to move it: onto the upper quarter of a row, it goes before
 // that node; onto the lower quarter, after it; onto the middle, it becomes its last
 // child (a MoveNodeCommand). Drop a texture from the FileSystem panel onto a row for a
@@ -75,6 +78,8 @@ private:
     // The row's selectable (the item the caller then gives a drag source, a drop target
     // and a menu), then its drawing and buttons.
     TreeRowLook treeLook(const RowLook &look) const;
+    // An empty scene's root: 2D, 3D, user interface, or another type.
+    void rootChoices(SceneDocument &doc, AppCommandList &commands, const TypeCatalog &catalog);
     void rowBegin(const RowLook &look);
     RowEvents rowEnd(const RowLook &look, const std::function<void()> &nameField);
 

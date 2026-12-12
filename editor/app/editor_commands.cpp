@@ -54,14 +54,22 @@ void EditorApp::registerCommands()
     auto hasScene = [this] { return scenes_.active() != nullptr; };
     commands_.add({"file.openProject", "Open project...", ImGuiMod_Ctrl | ImGuiKey_O, false,
                    [this] { chooseProjectFolder(); }, {}});
+    commands_.add({"file.projectList", "Project list...", ImGuiKey_None, false, [this] { requestProjectList(); },
+                   [this] { return project_.isOpen(); }});
     commands_.add({"file.quickOpen", "Quick open...", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_O, false,
                    [this] { openQuickOpen(); }, [this] { return project_.isOpen(); }});
     commands_.add({"file.save", "Save scene", ImGuiMod_Ctrl | ImGuiKey_S, true,
                    [this] { saveScene(*scenes_.active()); }, hasScene});
     commands_.add({"file.saveAll", "Save all scenes", ImGuiMod_Ctrl | ImGuiMod_Alt | ImGuiKey_S, true,
                    [this] {
+                       SceneDocument *untitled = nullptr; // the first untitled one asks its name
                        for (int i = 0; i < scenes_.count(); i++)
-                           saveScene(scenes_.at(i));
+                           if (!scenes_.at(i).untitled())
+                               saveScene(scenes_.at(i));
+                           else if (!untitled && scenes_.at(i).isDirty())
+                               untitled = &scenes_.at(i);
+                       if (untitled)
+                           saveScene(*untitled);
                    },
                    [this] { return scenes_.anyDirty(); }});
     commands_.add({"file.closeScene", "Close scene", ImGuiMod_Ctrl | ImGuiKey_W, false,
@@ -78,9 +86,12 @@ void EditorApp::registerCommands()
         const SceneDocument *doc = editableSelection();
         return doc && doc->selected > 0; // not the root
     };
-    commands_.add({"scene.new", "New scene...", ImGuiMod_Ctrl | ImGuiKey_N, false,
-                   [this] { addDialog_.open(AddNodeDialog::Purpose::NewScene); },
+    commands_.add({"scene.new", "New scene", ImGuiMod_Ctrl | ImGuiKey_N, false, [this] { newScene(); },
                    [this] { return project_.isOpen(); }});
+    // The Scene panel's "Other node..." for an empty scene's root (in no menu).
+    commands_.add({"scene.chooseRoot", "Choose the scene's root...", ImGuiKey_None, false,
+                   [this] { addDialog_.open(AddNodeDialog::Purpose::Root); },
+                   [this] { return scenes_.active() && scenes_.active()->nodeCount() == 0; }});
     commands_.add({"node.add", "Add child node...", ImGuiMod_Ctrl | ImGuiKey_A, false,
                    [this] { addDialog_.open(AddNodeDialog::Purpose::AddChild); }, canAdd});
     commands_.add({"node.instance", "Instance a scene...", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_A, false,

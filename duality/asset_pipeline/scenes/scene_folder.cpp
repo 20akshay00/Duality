@@ -46,14 +46,18 @@ std::string sceneToCpp(const std::string &source, const std::string &name, const
     return cpp + "\n};\nDL_SCENE(" + name + ", " + name + "_bytes);\n";
 }
 
-// START_SCENE (or the only scene) and START_SCENE_OTHER must name scenes that converted.
+// START_SCENE (or the only scene) and START_SCENE_OTHER must name scenes that converted. A game
+// with no scenes yet (a new one, before the editor makes its first) builds with no start scene:
+// app::run then shows empty screens.
 void checkStartScenes(const std::vector<std::string> &names, std::string &start, const std::string &startOther,
                       std::vector<std::string> &errors)
 {
     if (start.empty() && names.size() == 1)
         start = names[0];
     const auto known = [&](const std::string &n) { return std::find(names.begin(), names.end(), n) != names.end(); };
-    if (start.empty())
+    if (start.empty() && names.empty())
+        ;
+    else if (start.empty())
         errors.push_back("dlscene: error: several scenes; set START_SCENE in the Makefile (or: build START_SCENE=name)");
     else if (!known(start))
     {

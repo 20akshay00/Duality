@@ -1130,8 +1130,11 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     sources.
   - The add-node dialog (`AddNodeDialog`, Ctrl+A): search (exact and prefix matches first), the
     inheritance tree with abstract types as headings and game types marked #, recent picks, the
-    doc beside the list, all by keyboard. The same dialog makes a new scene (File > New scene,
-    Ctrl+N: its name and root type; written to scenes/NAME.scene.json and opened). Instancing a
+    doc beside the list, all by keyboard. New scene (Ctrl+N) opens an untitled tab, Godot's way
+    (editor-plan.md, section 11, P3): the Scene panel offers its root (2D scene, 3D scene, User
+    interface, or any type through the same dialog), and the first save asks its name. Play with
+    an untitled scene asks its name first; Play in a game with no start scene offers the open
+    one (written to project.json). A game with no scenes opens with an untitled tab. Instancing a
     scene or a map: `InstanceSceneDialog` (Ctrl+Shift+A). Duplicate Ctrl+D, delete Del.
   - The tree panel: a right-click menu (the same commands), drag a node onto a row's upper or
     lower quarter to put it before or after, onto its middle to make it a child.
@@ -1189,7 +1192,13 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - `editor/app`: `EditorApp` (SDL3 window, ImGui docking with a default layout, menus, scene
     tabs, "unsaved changes?" on close and quit), `AppCommandList` (every action a command with a
     shortcut; menus and the palette use the same list), `CommandPalette` (Ctrl+Shift+P),
-    `EditorSettings` (recent projects and layout in SDL_GetPrefPath), `OutputLog`.
+    `EditorSettings` (the project list's records and scan folders, and the layout, in
+    SDL_GetPrefPath), `OutputLog`. With no game open the window shows the project list
+    (`editor/panels/project_list_view.h`, docs/editor-plan.md section 11); its New game makes an
+    empty game anywhere (`editor/project/project_list/new_game.h`). Such a game's Makefile names no
+    engine path: the editor passes its own, and the game's build.cmd / run.cmd read the folder the
+    editor records at each start (`engine_folder.txt` in SDL_GetPrefPath). A game with no scenes
+    builds and runs with empty screens.
   - `editor/panels`: Scene (tree; F2 / double-click rename; 3d: add, delete, duplicate, drag to move), Inspector (properties as JSON text,
     committed on Enter or losing focus; typed fields in 3d), Scenes, Output. The focused panel
     has a pink border and the pink tab overline; panel keys reach only the focused panel.
@@ -2950,7 +2959,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   texture, palette and attributes). Not pickable by pixel in the editor's 3D view (its own-word polygons have no
   call owner): its marker selects it. Example: `examples/cube`, scene `sprites` (replay `sprite_crowd.txt`
   shows 64).
-- **Built in part (G11, 2026-12-12): no VRAM writes under the shown frame.** Game code runs while the
+- **Built (G11, 2026-12-12): no VRAM writes under the shown frame.** Game code runs while the
   hardware draws the last frame, so sprite VRAM and the image tile pool are kept by a `FrameSafeAllocator`
   (`platform/frame_safe_allocator.h`, DS and PC host alike): a run freed during a frame stays taken until
   `present()`; a run allocated and freed in one frame is free at once. A write into a run allocated since the
@@ -2962,8 +2971,10 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   old picture stays a frame). Decided with the owner: an allocation that fits only by releasing the waiting
   frees releases them and blanks that screen for the rest of the frame (master brightness, logged), never
   panics. The PC model (`DisplayEmulator::commitFrame`) does the same, draws the blanked frame black, and logs
-  once per run a write that reaches blocks the committed frame shows. Open: the budget (32 KB) and the cost of
-  a full queue measured in melonDS; the flash checked gone in melonDS (launcher, a test scene).
+  once per run a write that reaches blocks the committed frame shows. Measured in melonDS: 12 KB of queued
+  rewrites copy in 465 us (8 lines, about 1.5 KB a line), so the 32 KB budget costs about 21 of VBlank's 71
+  lines. Check scene: `examples/vram_swap` (art changes once a second, then a 200 ms stall): the flash
+  shows before G11 and not after (melonDS, owner, 2026-12-12).
 - **Built (3D-19 part 2, 2026-12-06): shapes in the editor, the walking demo.** The 3D view draws every
   CollisionObject3D's shape as lines (`editor/canvas/view_3d/collision_shape_lines.*`, the 2D shape green; the
   selected one bright): depth-tested like the grid, but a hidden part shows at a quarter (`ViewLine::behindAlpha`)

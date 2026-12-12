@@ -5,6 +5,9 @@
 // writes the canonical text (scene_file.h) and only when something changed, so
 // opening a scene and saving it unchanged leaves the file as it was.
 //
+// A new SceneDocument is untitled, Godot's way: no file and no nodes. Its tab offers
+// the root (AddRootNodeCommand); saveAs() gives it its file.
+//
 // Nodes are addressed by index in the file's list. Their tree comes from each
 // node's "parent" path ("." is the root, else a path from the root); the helpers
 // below read it from the data each time (scenes are small).
@@ -26,11 +29,18 @@ public:
     bool load(const std::string &path, std::string &error);
     // From text (tests, a new scene): `path` is where save() will write.
     bool loadText(const std::string &path, const std::string &text, std::string &error);
-    // Writes the canonical text if there are unsaved changes. False, with a message, if writing fails.
+    // Writes the canonical text if there are unsaved changes. False, with a message, if writing
+    // fails or the scene is untitled (it needs saveAs).
     bool save(std::string &error);
+    // Writes it to `path`, which becomes its file, changed or not. False, with a message, if it
+    // has no root yet or writing fails (it stays as it was then).
+    bool saveAs(const std::string &path, std::string &error);
 
     const std::string &path() const { return path_; }
-    std::string sceneName() const; // the file name without .scene.json: how scenes name it
+    bool untitled() const { return path_.empty(); } // no file yet: save asks its name
+    std::string sceneName() const; // the file name without .scene.json: how scenes name it ("" if untitled)
+    // Its tab's name: the scene's name, or "[empty]" (untitled, no root) or "[unsaved]" (untitled).
+    std::string tabName() const;
     const SceneFile &file() const { return file_; }
     std::string text() const { return writeSceneFile(file_); } // what save() would write
 
@@ -99,6 +109,7 @@ public:
     uint64_t selections = 0;
 
 private:
+    bool writeTo(const std::string &path, std::string &error); // then marked saved
     std::string path_;
     SceneFile file_;
     void keepSelectionValid(); // after a change: a selection past the end goes to the root
