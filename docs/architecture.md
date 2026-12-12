@@ -2717,7 +2717,11 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   `GeometrySegment`s in order (own words, a mesh, own words, ...; `segment(i)`, some empty). **DS** (owner: the
   interrupt, not a CPU loop, so a send past VBlank doesn't make the 2D miss it too): one geometry-FIFO DMA per
   segment on channel 3 with `DMA_IRQ_REQ`; the IRQ_DMA3 handler starts the next and clears `geometrySending` after
-  the last; `waitForGeometryDma` waits for that flag, then the channel. Empty segments are skipped (a count of 0
+  the last; `waitForGeometryDma` waits for that flag, then the channel, and panics after 100 ms with GXSTAT, DMA 3's
+  control and how far the list got (2026-12-12). Because a send can run past VBlank, nothing else may start a DMA
+  on channel 3 without waiting first: libnds' `oamUpdate` did (its `dmaCopy`, 512 halfwords), took the channel
+  from the list mid-segment, the list's interrupt never came and the game hung (the wizard game, casting into
+  burning brambles). `present()` copies the sprite tables with the CPU instead (`copySpriteTable`). Empty segments are skipped (a count of 0
   is 2^21 words). Called words must be in main RAM (asserted: no DTCM) and flushed if the CPU wrote them (ROM data
   isn't). `platform::geometrySendTicks()`: first DMA's start to last's end, averaged in `FrameWatch` and shown in
   `app::showFrameTimes` ("3d send"). **PC**: `GeometryEngine::run(const GeometryList &)` runs the segments.

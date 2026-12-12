@@ -1,0 +1,9 @@
+{
+  // The halo round the staff's crystal: soft cyan puffs that swell and fade where the crystal is, leaving a
+  // short trail as the staff moves.
+  "texture": "particle_glow",
+  "layers": [
+    { "name": "halo", "rate": 12, "lifetime": 0.4, "speed": 0,
+      "size": [[0, 0.16], [1, 0.26]], "colour": "#80fff0", "alpha": [[0, 0.6], [1, 0]], "polygonIds": [58, 59] }
+  ]
+}
