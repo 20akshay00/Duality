@@ -210,7 +210,7 @@ The wizard game (3D-20 R1) uses the same pipeline for a vibrant, cartoony look. 
 | Clearing (after the converter's quads) | 824 (998 triangles) | 96 KB, Compressed4x4 |
 | Tufts and vines (cards) | 73 | 4 KB, Palette16 |
 | Sky dome | 128 | 96 KB, Compressed4x4 |
-| Wizard | 158 (250 triangles) | 16 KB, Palette256 |
+| Wizard | 160 (250 triangles) | 16 KB, Palette256 |
 | Brambles | 6 | 2 KB |
 | Worst second on the DS (melonDS) | `replays/burn_and_keep_casting.txt`: 0 dropped, slowest 12.7 ms (render 8.4, propagate 2.2, process 1.2), 3D send 3.0 ms, at most 4.1 | |
 

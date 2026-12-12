@@ -6,9 +6,10 @@
 # scene's light doesn't dim it).
 #
 # Like the walking demo's figure (examples/cube, walker_blender.py) every part follows one bone, weight 1,
-# as the DS draws it: eleven bones. Five actions: Idle (two seconds of breathing), Walk (a one-second cycle
-# with hip sway, a counter-twist, bounce, and the robe and hat swinging), Jump (one pose, played once),
-# CastStart (a third of a second: the staff raised overhead, then thrust forwards; played once) and Cast
+# as the DS draws it: eleven bones. Seven actions: Idle (two seconds of breathing), Walk (a one-second cycle
+# with hip sway, a counter-twist, bounce, and the robe and hat swinging), Rise and Fall (one pose each, held
+# in the air going up and coming down; the game blends between them at the top), Land (a third of a
+# second: a crouch eased back to standing; played once), CastStart (a third of a second: the staff raised overhead, then thrust forwards; played once) and Cast
 # (the stance held: braced, leaning in, the staff and hat stirring a little). Also written:
 # wizard_poses.png, a side view of every action's key poses, to check them by eye.
 #
@@ -455,7 +456,8 @@ def walk(t):
     rotate("Hat", turn(-4 + 5 * math.cos(2 * t - 0.9)), turn(3 * s, Z))  # bobbing a moment behind
 
 
-def jump(t):
+def rise(t):
+    """Going up: one knee tucked, arms flung up, the hat blown back."""
     rotate("Thigh.L", turn(-50))
     rotate("Shin.L", turn(75))
     rotate("Thigh.R", turn(-10))
@@ -465,6 +467,33 @@ def jump(t):
     rotate("Arm.R", turn(-60), turn(25, Z))
     rotate("Staff", turn(60))
     rotate("Hat", turn(-15))                                            # blown back
+
+
+def fall(t):
+    """Coming down: legs reaching for the ground, arms out for balance, the hat lifted forwards."""
+    rotate("Thigh.L", turn(-22))
+    rotate("Shin.L", turn(18))
+    rotate("Thigh.R", turn(8))
+    rotate("Shin.R", turn(28))
+    rotate("Spine", turn(5))
+    rotate("Arm.L", turn(-10), turn(-80, Z))
+    rotate("Arm.R", turn(-40), turn(50, Z))
+    rotate("Staff", turn(30))
+    rotate("Hat", turn(12))                                             # the air pushes it up and over
+
+
+def land(t):
+    """A crouch on touching down, eased back to standing over the action (played once)."""
+    u = t / (2 * math.pi)
+    k = (1 - u) ** 2                                                    # deepest at the start
+    pose["Hips"].location = Vector((0, -0.07 * k, 0))
+    for side in ("L", "R"):
+        rotate("Thigh." + side, turn(-42 * k))
+        rotate("Shin." + side, turn(80 * k))
+    rotate("Spine", turn(14 * k))
+    rotate("Arm.L", turn(-15 * k), turn(-30 * k, Z))
+    rotate("Arm.R", turn(-30 * k), turn(20 * k, Z))
+    rotate("Hat", turn(14 * k))                                         # squashed forwards
 
 
 def lerp(a, b, u):
@@ -511,8 +540,9 @@ def cast(t):
     cast_stance(t)
 
 
-ACTIONS = [("Idle", 48, 4, idle), ("Walk", 24, 2, walk), ("Jump", 2, 1, jump), ("CastStart", 8, 1, cast_start),
-           ("Cast", 24, 2, cast)]
+ACTIONS = [("Idle", 48, 4, idle), ("Walk", 24, 2, walk), ("Rise", 2, 1, rise), ("Fall", 2, 1, fall),
+           ("Land", 8, 1, land), ("CastStart", 8, 1, cast_start), ("Cast", 24, 2, cast)]
+HELD_POSES = ("Rise", "Fall")                           # one pose each: one tile in the contact sheet
 for name, frames, step, posing in ACTIONS:
     key_action(name, frames, step, posing)
 
@@ -526,7 +556,7 @@ def pose_sheet(path):
     import numpy as np
     shots = []                                          # (posing, t)
     for name, frames, step, posing in ACTIONS:
-        count = 1 if name == "Jump" else 4
+        count = 1 if name in HELD_POSES else 4
         shots += [(posing, 2 * math.pi * k / count) for k in range(count)]
     cam_data = bpy.data.cameras.new("Side")
     cam_data.type = "ORTHO"
