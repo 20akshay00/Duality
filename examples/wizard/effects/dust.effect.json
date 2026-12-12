@@ -1,0 +1,10 @@
+{
+  // Dust kicked up by the wizard's feet: "trail" while it runs (a few small puffs), "puff" on landing (a
+  // ring spreading along the ground). Pale earth colour, soft and see-through.
+  "texture": "particle_glow",
+  "layers": [
+    { "name": "trail", "rate": 10, "shape": "Sphere", "radius": 0.08, "direction": [0, 1, 0], "spread": 60,
+      "speed": 0.4, "lifetime": 0.5, "lifetimeSpread": 0.15, "drag": 1.5,
+      "size": [[0, 0.12], [1, 0.32]], "colour": "#b8a888", "alpha": [[0, 0.5], [1, 0]], "polygonIds": [40, 41] }
+  ]
+}

@@ -199,6 +199,47 @@ one 128 x 128 texture.
 - At 1024 texels for 360 degrees the panorama has about 2.8 texels a degree, against the screen's 4
   pixels a degree. Far hills look soft, which suits haze; land just below the ledge looks blocky.
 
+## The cartoony look (examples/wizard)
+
+The wizard game (3D-20 R1) uses the same pipeline for a vibrant, cartoony look. Its scripts:
+`models/clearing_blender.py` (the level), `models/wizard_blender.py` (a big-headed wizard),
+`models/sky_blender.py`, `models/lighting.py`.
+
+| Per frame | Polygons | Texture memory |
+|---|---|---|
+| Clearing (after the converter's quads) | 824 (998 triangles) | 96 KB, Compressed4x4 |
+| Tufts and vines (cards) | 73 | 4 KB, Palette16 |
+| Sky dome | 128 | 96 KB, Compressed4x4 |
+| Wizard | 158 (250 triangles) | 16 KB, Palette256 |
+| Brambles | 6 | 2 KB |
+| Worst frame on the DS | not measured yet | |
+
+- **Light:** a warm sun (colour 1.0, 0.80, 0.55; energy 2.4) and an even world colour of cool teal
+  (0.38, 0.62, 0.80; strength 0.75) instead of Nishita's sky, so the shade is a chosen colour rather than a
+  realistic pale blue (`lighting.add_bake_light`). The panorama keeps Nishita (`add_sun_and_sky`).
+- **Colour in flat areas:** colour ramps set to CONSTANT over large-scale noise (scale 0.3-1.5) give the
+  big patches of a painted look. Fine noise reads as grain at DS size. Keep the strongest channel at 0.5 or
+  less, so the sun doesn't clip it.
+- **Grass on top of rock** comes from the material: faces whose normal points up (z over 0.75) take the
+  grass colours. One material gives grass-capped columns and boulders.
+- **The jagged grass lip** is geometry: a band leaning out 15-18 cm and down 10 cm along the ground's
+  outline, with two hanging triangles of grass per edge (`jagged_edge`), and the cliff tucked 8 cm in
+  under it. About 4 triangles per edge, plus 4 for the cliff.
+- **Big leaves** are diamonds folded along the middle (2 triangles), with a second copy facing the other
+  way (BMesh allows one face per set of vertices: the back needs its own vertices). Single-sided leaves
+  vanish when they point at the camera.
+- **Share the texture by what the camera sees.** After the smart UV projection, scale each face's
+  coordinates by a weight (grass 1, cliffs 0.6, the island's underside 0.2, leaves 0.35) and pack the
+  islands again: packing keeps the sizes' proportions. Pick the weight by material and height, not by a
+  face attribute set on each part: those read back as 0 after joining the parts.
+- **The crystal glows** with its own material, no texture, its colour as emission (the converter reads
+  glTF's emissive factor), and a small `Particles3D` halo on a `BoneAttachment3D` for the staff's bone.
+- **Fog** (the `ScreenEnvironment`'s, 7 to 34 m, the sky's horizon colour) hazes the level's far side.
+  The sky's material needs `"fog": false`, or the dome is fogged at full strength.
+- Script pitfalls: `bpy.ops.mesh.delete_loose()` clears the selection, and a smart UV projection after it
+  unwraps nothing (every coordinate 0, a black bake). Select everything again. Adding a BMesh layer
+  makes the face objects held before it stale ("BMFace has been removed").
+
 ## Still to check on the DS
 
 - The frame time of the look test (Select shows it).

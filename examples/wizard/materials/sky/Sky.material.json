@@ -1,0 +1,5 @@
+{
+  // Replaces the material 'Sky' inside models/sky.glb: the panorama unlit, and out of the fog, which the
+  // DS would otherwise lay over the dome at full strength (it is drawn far behind everything).
+  "albedoTexture": "sky/sky_panorama", "shadingMode": "Unshaded", "fog": false
+}
