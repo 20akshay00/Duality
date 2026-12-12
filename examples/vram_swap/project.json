@@ -1,0 +1,7 @@
+{
+  "name": "vram_swap",
+  "title": "Duality: art swaps",
+  "subtitle": "No flash when art changes",
+  "author": "github.com/20akshay00",
+  "startScene": "swap"
+}

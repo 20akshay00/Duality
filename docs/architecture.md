@@ -2940,7 +2940,7 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   texture, palette and attributes). Not pickable by pixel in the editor's 3D view (its own-word polygons have no
   call owner): its marker selects it. Example: `examples/cube`, scene `sprites` (replay `sprite_crowd.txt`
   shows 64).
-- **Built in part (G11, 2026-12-12): no VRAM writes under the shown frame.** Game code runs while the
+- **Built (G11, 2026-12-12): no VRAM writes under the shown frame.** Game code runs while the
   hardware draws the last frame, so sprite VRAM and the image tile pool are kept by a `FrameSafeAllocator`
   (`platform/frame_safe_allocator.h`, DS and PC host alike): a run freed during a frame stays taken until
   `present()`; a run allocated and freed in one frame is free at once. A write into a run allocated since the
@@ -2952,8 +2952,10 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   old picture stays a frame). Decided with the owner: an allocation that fits only by releasing the waiting
   frees releases them and blanks that screen for the rest of the frame (master brightness, logged), never
   panics. The PC model (`DisplayEmulator::commitFrame`) does the same, draws the blanked frame black, and logs
-  once per run a write that reaches blocks the committed frame shows. Open: the budget (32 KB) and the cost of
-  a full queue measured in melonDS; the flash checked gone in melonDS (launcher, a test scene).
+  once per run a write that reaches blocks the committed frame shows. Measured in melonDS: 12 KB of queued
+  rewrites copy in 465 us (8 lines, about 1.5 KB a line), so the 32 KB budget costs about 21 of VBlank's 71
+  lines. Check scene: `examples/vram_swap` (art changes once a second, then a 200 ms stall): the flash
+  shows before G11 and not after (melonDS, owner, 2026-12-12).
 - **Built (3D-19 part 2, 2026-12-06): shapes in the editor, the walking demo.** The 3D view draws every
   CollisionObject3D's shape as lines (`editor/canvas/view_3d/collision_shape_lines.*`, the 2D shape green; the
   selected one bright): depth-tested like the grid, but a hidden part shows at a quarter (`ViewLine::behindAlpha`)
