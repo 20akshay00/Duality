@@ -1,5 +1,7 @@
 #include "duality/core/navigation/navigation_grid.h"
 
+#include "duality/core/navigation/grid_walks.h"
+
 NavigationGrid::NavigationGrid(int width, int height, uint8_t *bits)
     : width_(width), height_(height), shift_(strideShift(width)), bits_(bits)
 {
@@ -18,40 +20,7 @@ void NavigationGrid::setBlocked(int x, int y, bool blocked)
 
 bool NavigationGrid::lineOpen(int from, int to, int &cellsVisited) const
 {
-    int x = nodeX(from), y = nodeY(from);
-    const int dx = nodeX(to) - x, dy = nodeY(to) - y;
-    const int nx = dx < 0 ? -dx : dx, ny = dy < 0 ? -dy : dy;
-    const int sx = dx < 0 ? -1 : 1, sy = dy < 0 ? -1 : 1;
-    // Step to whichever cell border the line meets next: comparing (0.5 + ix) / nx with
-    // (0.5 + iy) / ny, multiplied out to integers. Equal means a corner.
-    for (int ix = 0, iy = 0; ix < nx || iy < ny;)
-    {
-        const int toward = (1 + 2 * ix) * ny - (1 + 2 * iy) * nx;
-        if (toward == 0)
-        {
-            cellsVisited += 2;
-            if (blocked(x + sx, y) || blocked(x, y + sy))
-                return false;
-            x += sx, y += sy, ++ix, ++iy;
-        }
-        else if (toward < 0)
-            x += sx, ++ix;
-        else
-            y += sy, ++iy;
-        ++cellsVisited;
-        if (blocked(x, y))
-            return false;
-    }
-    return true;
+    return grid_walks::lineOpen(*this, from, to, cellsVisited);
 }
 
-int NavigationGrid::nearestOpen(int at, int radius) const
-{
-    const int cx = nodeX(at), cy = nodeY(at);
-    for (int r = 0; r <= radius; ++r)
-        for (int y = cy - r; y <= cy + r; ++y)
-            for (int x = cx - r; x <= cx + r; ++x)
-                if ((y == cy - r || y == cy + r || x == cx - r || x == cx + r) && !blocked(x, y))
-                    return node(x, y);
-    return -1;
-}
+int NavigationGrid::nearestOpen(int at, int radius) const { return grid_walks::nearestOpen(*this, at, radius); }

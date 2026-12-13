@@ -20,6 +20,9 @@
 // Navigation is Godot's (orbit_camera.h). A click picks the mesh under the cursor (the pixel's
 // owner) or a marker; CanvasPanel turns it into a selection (instances select as a whole).
 //
+// A selected NavigationRegion3D shows its cells and gets its bar, brush and path preview
+// (navigation_region_tool.h, G12b).
+//
 // With the Move, Rotate or Scale tool the selected 3D node gets its handles (transform_gizmo_3d.h,
 // 3D-13): a drag changes the preview's live node as the mouse moves and, when it ends, hands back
 // the scene file's values for one undoable step. A click on a handle never picks.
@@ -27,6 +30,7 @@
 #pragma once
 
 #include "editor/canvas/view_2d/canvas_view.h" // CanvasPoint
+#include "editor/canvas/view_3d/navigation_region_tool.h"
 #include "editor/canvas/view_3d/orbit_camera.h"
 #include "editor/canvas/view_3d/transform_gizmo_3d.h"
 #include "editor/canvas/view_3d/view_3d_renderer.h"
@@ -116,6 +120,7 @@ private:
     static constexpr int64_t PIXEL_BUDGET = 1500000;
     int scale_ = 1;
 
+    NavigationRegionTool navigation_;
     TransformGizmo3D gizmo_;
     Node3D *gizmoNode_ = nullptr; // the node being dragged (the preview's)
     Transform3DValues gizmoValues_; // its values now

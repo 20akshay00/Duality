@@ -792,6 +792,13 @@ std::optional<std::string> text = sources(name);
 if (!text) return error(where, "unknown scene '" + name + "'");
 json inner = json::parse(*text);`,
     where: ["duality/asset_pipeline/scenes/scene_converter.h", "duality/asset_pipeline/scenes/scene_folder.cpp", "duality/pc_tools/scene_files.cpp"] },
+  { name: "std::regex", since: "C++11", cat: "Types and syntax",
+    summary: "From <regex>: regular expressions. std::sregex_iterator walks every match in a string; `(*i)[1]` is the first group's text. Slow to build and to run, so only PC tools use it, and a pattern used again is `static` (built once). The scene run uses one to find the scenes a scene file instances, to know which scenes hold a navigation region to bake.",
+    julia: "Like eachmatch(r\"...\", text) and m.captures[1].",
+    code: `static const std::regex instance("\\"instance\\"\\\\s*:\\\\s*\\"([A-Za-z0-9_]+)\\"");
+for (std::sregex_iterator i(text->begin(), text->end(), instance), end; i != end; ++i)
+    found = hasRegion((*i)[1].str());`,
+    where: ["duality/asset_pipeline/scenes/scene_folder.cpp"] },
   { name: "std::endian", since: "C++20", cat: "Memory",
     summary: "From <bit>: std::endian::native equals std::endian::little or big, the byte order of the machine being compiled for. A static_assert on it turns 'this file format assumes little-endian' from a comment into a build error on any machine where it isn't true. The DS (ARM) and the PC (x86) are both little-endian.",
     code: `static_assert(std::endian::native == std::endian::little,

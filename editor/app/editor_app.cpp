@@ -3,9 +3,11 @@
 #include "editor/document/scene_queries/instance_insides.h"
 #include "editor/widgets/editor_checkbox.h"
 
+#include "duality/asset_pipeline/navigation/navigation_baker.h"
 #include "duality/asset_pipeline/project/utf8_path.h"
 #include "duality/asset_pipeline/sound/chip_sound_presets.h"
 #include "duality/core/math/geometry/collision_mesh.h"
+#include "duality/nodes/3d/navigation/navigation_region3d.h"
 #include "duality/render/3d/mesh.h"
 #include "duality/render/textures/texture.h"
 #include "editor/app/editor_executable.h"
@@ -113,6 +115,8 @@ bool EditorApp::init()
         return false;
     }
     settings_.load();
+    // The preview's navigation regions are baked here, from the preview's own bodies (no bake is compiled in).
+    NavigationRegion3D::bakeMissing = bakeLive;
     const float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
     displayScale_ = scale > 0 ? scale : 1.0f;
     // Maximized on the display; its restored size fits inside it.

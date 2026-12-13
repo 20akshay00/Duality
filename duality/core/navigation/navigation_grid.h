@@ -59,6 +59,8 @@ public:
         return (bits_[i >> 3] >> (i & 7)) & 1;
     }
     void setBlocked(int x, int y, bool blocked);
+    // Every step between open neighbours is allowed (grid_walks.h asks).
+    static bool stepOpen(int, int, int, int) { return true; }
 
     // PathSearch's interface: visit(next, stepCost) for each open neighbour.
     template <class Visit>
@@ -89,14 +91,11 @@ public:
         return dx < dy ? DIAGONAL * dx + STRAIGHT * (dy - dx) : DIAGONAL * dy + STRAIGHT * (dx - dy);
     }
 
-    // Whether a straight line between two cells' centres crosses only open cells. Walks the
-    // line cell by cell (a supercover line: every cell it touches); where it passes exactly
-    // through a corner, both cells beside the corner must be open. `cellsVisited` grows by the
-    // cells looked at (the work, for the queue's budget).
+    // Whether a straight line between two cells' centres crosses only open cells
+    // (grid_walks::lineOpen); `cellsVisited` grows by the cells looked at.
     bool lineOpen(int from, int to, int &cellsVisited) const;
 
-    // The nearest open cell within `radius` cells (Chebyshev distance), or -1. The cell itself
-    // when open; ties go to the first found, row by row.
+    // The nearest open cell within `radius` cells, or -1 (grid_walks::nearestOpen).
     int nearestOpen(int node, int radius) const;
 
 private:

@@ -36,6 +36,15 @@ ImVec4 withAlpha(ImU32 c, float alpha)
     return v;
 }
 
+// `c` at `alpha` over the panel, mixed once into a solid colour: the same on a panel as withAlpha, but
+// buttons and fields drawn over the 3D view's picture don't let a bright sky through.
+ImVec4 solidOnPanel(ImU32 c, float alpha)
+{
+    const ImVec4 top = colour(c), under = colour(monitor_style::PANEL);
+    return {under.x + (top.x - under.x) * alpha, under.y + (top.y - under.y) * alpha,
+            under.z + (top.z - under.z) * alpha, 1.0f};
+}
+
 } // namespace
 
 namespace monitor_style {
@@ -77,8 +86,8 @@ Fonts apply(float displayScale)
     c[ImGuiCol_PopupBg] = colour(RAISED);
     c[ImGuiCol_Border] = colour(LINE);
     c[ImGuiCol_FrameBg] = colour(SUNK);
-    c[ImGuiCol_FrameBgHovered] = withAlpha(BOTTOM, 0.14f);
-    c[ImGuiCol_FrameBgActive] = withAlpha(TOP, 0.14f);
+    c[ImGuiCol_FrameBgHovered] = solidOnPanel(BOTTOM, 0.14f);
+    c[ImGuiCol_FrameBgActive] = solidOnPanel(TOP, 0.14f);
     c[ImGuiCol_TitleBg] = colour(BG);
     c[ImGuiCol_TitleBgActive] = colour(BG);
     c[ImGuiCol_MenuBarBg] = colour(BG);
@@ -88,8 +97,8 @@ Fonts apply(float displayScale)
     c[ImGuiCol_ScrollbarGrabActive] = colour(MUTED);
     c[ImGuiCol_CheckMark] = colour(TOP);
     c[ImGuiCol_Button] = colour(RAISED);
-    c[ImGuiCol_ButtonHovered] = withAlpha(BOTTOM, 0.20f);
-    c[ImGuiCol_ButtonActive] = withAlpha(TOP, 0.30f);
+    c[ImGuiCol_ButtonHovered] = solidOnPanel(BOTTOM, 0.20f);
+    c[ImGuiCol_ButtonActive] = solidOnPanel(TOP, 0.30f);
     c[ImGuiCol_Header] = withAlpha(TOP, 0.18f); // selected rows
     c[ImGuiCol_HeaderHovered] = withAlpha(BOTTOM, 0.14f);
     c[ImGuiCol_HeaderActive] = withAlpha(TOP, 0.26f);

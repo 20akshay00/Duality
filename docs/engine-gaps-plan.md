@@ -30,7 +30,7 @@ later step cheaper and safer), then the rest as the game needs them.
 | G10 sprites in the 3D world (Sprite3D) | done 2026-12-12, commit "G10: Sprite3D and AnimatedSprite3D, sprites in the 3D world"; open: frame cost of 64 sprites in melonDS (`examples/cube`, replay `sprite_crowd.txt`) |
 | G11 no VRAM writes under the shown frame | done 2026-12-12: steps 1-4 built and tested (architecture.md, "G11"); budget measured (32 KB = about 21 lines); flash gone in melonDS (owner, `examples/vram_swap`) |
 | G12a navigation: grid search and 2D | done 2026-12-13, commit "G12a: navigation, a grid search and 2D agents" (architecture.md, "Navigation"): 4.0-4.8 us a unit in melonDS, `expansionsPerFrame` 200 (under 1 ms) |
-| G12b navigation: 3D bake, agents and editor | not started; after G12a |
+| G12b navigation: 3D bake, agents and editor | done 2026-12-13, commit "G12b: navigation in 3D, a baked grid, walking and flying agents" (architecture.md, "Navigation"): 4.4 us a unit in melonDS, default 200 kept; bake 4 ms on the PC |
 
 ## G1 Quads from glTF
 

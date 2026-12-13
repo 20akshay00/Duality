@@ -3111,6 +3111,49 @@ The plan and the owner's decisions: docs/engine-gaps-plan.md, G12.
   slowest navigation frame (X us, Y units) and a unit's cost in ns on average (A) and at best (B, over
   frames of 32 units or more). Best, because a frame with no work once timed 1162 us: something outside
   the search can land in the window, and that only adds time.
+- **Built (G12b): 3D bake, agents and editor.** `NavigationHeightGrid` (core) is the second data source:
+  per cell a height byte and a flags byte (`WALKABLE`, `FLYABLE` from the bake, `CLOSED` at run time),
+  rows a power of two apart as in 2D. One grid object is one way of moving: a walker needs `WALKABLE`
+  and steps at most `maxStepUnits` between neighbours (a diagonal also between its side cells and the
+  corner cell); a flier needs `FLYABLE` and ignores heights. `grid_walks.h` holds the supercover line and
+  the nearest open cell for both grid kinds, with `stepOpen` asked at every step, so string pulling never
+  makes a straight run over a step the search would refuse.
+- **The bake** (`asset_pipeline/navigation/navigation_baker.h`, between `models/` and `scenes/`) asks the
+  engine's own physics, so it sees shapes and meshes as the game's bodies do: per cell a ray down from
+  30 m above the region (the first surface no steeper than `maxSlope`; steeper ones are passed through,
+  so a pitched roof doesn't become the floor), a capsule from `maxStep` to `agentHeight` above the floor
+  for "room to stand and no wall within the radius", a ball at `flyHeight` for flyable. Only
+  `StaticBody3D`s on `collisionMask` count. Heights are 255 steps from the lowest floor to the highest.
+  `overrides` (text, one rectangle a line, `navigation_overrides.h`) are applied last. Recast is credited
+  for the ideas.
+- **Where the bake lives.** The scene run (dlscene) loads each scene that has a region (itself, or
+  through an instance) into a tree of its own in editor mode, with the models' collision meshes
+  converted whole, and writes a `NavigationBake` per region into scenes.cpp, named
+  `"<scene>:<path from the scene's root>"`; the build prints each bake's cells and time (looktest: 32x32,
+  4 ms). The region finds its bake by that name's hash on its first frame and copies only the flags to
+  RAM (heights stay in the ROM data). The PC host and the editor convert scenes as they run, so they set
+  `NavigationRegion3D::bakeMissing` to `bakeLive`, which bakes from the live tree (static bodies are
+  placed when they enter, before any process). On the DS the pointer is null and a missing bake panics.
+- **Changed from the plan:** the flags byte has `CLOSED` rather than "room for 6 more" (setBlocked must
+  open a cell back to what the bake found); the region has `collisionMask` and `expansionsPerFrame`; the
+  agent has `gravity` (the plan left vertical velocity "to gravity", and `CharacterBody3D` adds none);
+  walk and fly requests have a queue each in the region, sharing one budget and taking turns going first.
+  `Particles3D` no longer logs a missing effect in editor mode (the bake's load has no effects).
+- **Measured** (melonDS, looktest `walk_up_the_steps.txt` with a walker and a flier chasing the wizard):
+  4.4 us a unit on average, 1.5 us at best; the worst navigation frame 1212 us for 203 units at the
+  default 200. Lowered to 160 the worst was 1142 us: barely less, so most of it is the outside time
+  noted above, not the search. A 3D unit costs no more than a 2D one, so the default stays 200
+  (200 x 4.4 = 880 us). `PathSearch<NavigationHeightGrid>::step` is 4 KB of ITCM, nothing of it out of
+  line (`nm`).
+- **Editor** (`editor/canvas/view_3d/navigation_region_tool.h`): a selected region's cells as squares on
+  their floors coloured by flags; a bar with Bake, Paint (a toggle: while on, a drag paints overrides, one
+  undoable step a stroke, and clicks select nothing), the brush's value and size, and Walk / Fly;
+  Ctrl+click twice previews a path. Buttons and fields drawn over the 3D picture used translucent hover
+  colours, so a bright sky showed through: the style now mixes those with the panel colour once
+  (`monitor_style.cpp`, `solidOnPanel`), the same on panels and solid over the picture.
+- Tests: tests/core/test_navigation_height_grid.cpp, tests/asset_pipeline/test_navigation_bake.cpp,
+  tests/nodes/3d/test_navigation3d.cpp. Demo: examples/looktest `play` (Walker, Wisp; the brambles'
+  body is on layer 2, which the bake doesn't see, and closes its cells until burned).
 
 ## Rules that keep a 3DS port possible
 

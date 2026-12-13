@@ -392,6 +392,8 @@ View3DResult Viewport3D::draw(OrbitCamera &camera, bool &throughCamera, PreviewS
     else
         result = drawFreeView(camera, preview, selected, tools, textures, origin, size);
     drawViewMenu(camera, throughCamera, preview, selected, origin);
+    if (NavigationRegion3D *region = selected && !throughCamera ? selected->as<NavigationRegion3D>() : nullptr)
+        navigation_.drawBar(*region, {origin.x + 8, origin.y + 8 + ImGui::GetFrameHeight() + editor_metrics::inGroup()});
     return result;
 }
 
@@ -610,6 +612,8 @@ View3DResult Viewport3D::drawFreeView(OrbitCamera &camera, PreviewScene &preview
             std::vector<ViewLine> lines = viewGridLines(camera, float(w), float(h));
             const std::vector<ViewLine> shapes = collisionShapeLines(*root, selected, camera, float(w), float(h));
             lines.insert(lines.end(), shapes.begin(), shapes.end());
+            if (NavigationRegion3D *region = selected ? selected->as<NavigationRegion3D>() : nullptr)
+                navigation_.addLines(*region, camera, float(w), float(h), lines);
             changed = renderer_.render(*root, camera.viewPoint(w, h), w, h, emu.textureMemory().data(),
                                        emu.texturePalettes().data(), outlined, OUTLINE_ARGB, lines);
         }
@@ -639,6 +643,15 @@ View3DResult Viewport3D::drawFreeView(OrbitCamera &camera, PreviewScene &preview
         drawMarkers(camera, *root, selected, origin, size, {m.x, m.y}, marker, markerDistance);
         if (handled)
             gizmoBusy = handleGizmo(camera, preview, *handled, tools, origin, size, result);
+        // A region's brush (the bar's Paint, when it may be changed) and path preview (Ctrl+click).
+        NavigationRegion3D *region = selected ? selected->as<NavigationRegion3D>() : nullptr;
+        if (region && !gizmoBusy)
+        {
+            const auto pointAt = [&](CanvasPoint p) { return dropPoint(camera, origin, size, p, Snap3D{}); };
+            gizmoBusy = navigation_.handleMouse(*region, ImGui::IsItemHovered(), tools.editable, pointAt,
+                                                result.changes, result.label);
+            result.gizmoFinished = result.gizmoFinished || !result.changes.empty();
+        }
     }
     const std::optional<OrbitView> compassView = drawCompass(camera, origin, size, {m.x, m.y});
 

@@ -19,6 +19,8 @@ PC only: `duality.mk` leaves the folder out of every ROM. Its users: `tools/dlsc
 - `sound/`: the soundbank, streams (IMA-ADPCM), chip sounds and their presets. docs/learning/sound.html.
 - `fonts/` (docs/learning/text.html), `maps/` (Tiled; docs/learning/tilemaps.html), `models/` (glTF, materials and particle effects;
   docs/learning/3d.html).
+- `navigation/`: the navigation bake (`navigation_baker.h`): a NavigationRegion3D's grid from the static
+  bodies around it, through the engine's own physics; the scene run and the editor call it.
 - `scenes/`: scene JSON -> the binary the DS loads (`scene_converter.h`), checked against the
   registry; `scene_file.h`, the canonical scene text; configuration warnings.
 

@@ -5,6 +5,8 @@
 #include "duality/asset_pipeline/maps/map_converter.h"
 #include "duality/asset_pipeline/models/material_converter.h"
 #include "duality/asset_pipeline/models/model_converter.h"
+#include "duality/asset_pipeline/models/runtime_models.h"
+#include "duality/asset_pipeline/navigation/navigation_baker.h"
 #include "duality/asset_pipeline/project/text_file.h"
 #include "duality/asset_pipeline/scenes/scene_converter.h"
 #include "duality/asset_pipeline/sound/sound_converter.h"
@@ -15,10 +17,12 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <functional>
 #include <list>
 #include <map>
 #include <memory>
 #include <optional>
+#include <regex>
 
 namespace {
 
@@ -204,6 +208,25 @@ GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp)
     for (const ConvertedModel *m : modelScenes)
         toConvert.push_back({m->source, m->name});
     std::vector<std::string> converted;
+    // Scenes with a NavigationRegion3D (or an instance of one that has) are loaded and baked
+    // (navigation_baker.h), against the models' collision meshes with their triangles.
+    std::map<std::string, bool> mentions;
+    std::function<bool(const std::string &)> hasRegion = [&](const std::string &name) {
+        auto known = mentions.find(name);
+        if (known != mentions.end())
+            return known->second;
+        mentions[name] = false; // a scene can't contain itself; the converter reports it
+        const std::optional<std::string> text = sources(name);
+        bool found = text && text->find("\"NavigationRegion3D\"") != std::string::npos;
+        static const std::regex instance("\"instance\"\\s*:\\s*\"([A-Za-z0-9_]+)\"");
+        if (text && !found)
+            for (std::sregex_iterator i(text->begin(), text->end(), instance), end; i != end && !found; ++i)
+                found = hasRegion((*i)[1].str());
+        return mentions[name] = found;
+    };
+    std::unique_ptr<RuntimeModels> collisionModels; // loaded for the first scene with a region
+    std::string navigationCpp;
+    int bakes = 0;
     for (const auto &[where, name] : toConvert)
     {
         if (!isIdentifier(name))
@@ -224,7 +247,29 @@ GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp)
             continue;
         converted.push_back(name);
         out.cpp += sceneToCpp(where, name, r.bytes);
+        if (!hasRegion(name))
+            continue;
+        if (!collisionModels && !in.modelRoot.empty())
+        {
+            collisionModels = std::make_unique<RuntimeModels>();
+            std::vector<std::string> ignored, ignoredWarnings; // the model run reports them
+            collisionModels->load(in.modelRoot, ModelParts::Meshes, ignored, ignoredWarnings);
+        }
+        std::vector<std::string> bakeErrors;
+        for (const BakedNavigation &b : bakeSceneNavigation(name, r.bytes, bakeErrors))
+        {
+            navigationCpp += "\n" + navigationBakeToCpp(b, std::to_string(bakes++));
+            char line[200];
+            std::snprintf(line, sizeof line, "navigation %s: %dx%d cells, %d walkable, %d flyable, baked in %.0f ms",
+                          b.name.c_str(), b.width, b.height, b.walkable, b.flyable, b.millis);
+            out.report.push_back(line);
+        }
+        for (const std::string &e : bakeErrors)
+            errors.push_back(where + ": error: " + e);
     }
+    if (!navigationCpp.empty())
+        out.cpp += "\n#include \"duality/core/navigation/navigation_bake.h\"\n\nnamespace {\n" + navigationCpp +
+                   "} // namespace\n";
 
     std::string start = in.start;
     if (errors.empty())

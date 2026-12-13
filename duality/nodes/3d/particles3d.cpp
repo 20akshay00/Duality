@@ -113,7 +113,8 @@ void Particles3D::engineEnterTree()
     if (effect && *effect)
     {
         const ParticleEffect *e = ParticleEffect::find(effect);
-        if (!e)
+        // Not in editor mode: the build loads scenes that way to bake navigation, without the effects.
+        if (!e && !(tree() && tree()->editorMode()))
             debug::log("Particles3D %s: no particle effect \"%s\" (effects/%s.effect.json)", name(), effect, effect);
         for (int i = 0; i < MAX_LAYERS; i++)
         {

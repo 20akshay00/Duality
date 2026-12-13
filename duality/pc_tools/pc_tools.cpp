@@ -1,7 +1,9 @@
 #include "duality/pc_tools/pc_tools.h"
 
 #include "duality/app.h"
+#include "duality/asset_pipeline/navigation/navigation_baker.h"
 #include "duality/audio/audio.h"
+#include "duality/nodes/3d/navigation/navigation_region3d.h"
 #include "duality/nodes/tree/scene_stage.h"
 #include "duality/pc_tools/collision_shape_overlay.h"
 #include "duality/pc_tools/monitor/effect_log.h"
@@ -194,6 +196,8 @@ void install()
     h.effectStarted = effectStarted;
     h.effectStopped = effectStopped;
     h.quitting = quitting;
+    // Scenes are converted here as the game runs, so no navigation bake is compiled in: bake on the spot.
+    NavigationRegion3D::bakeMissing = bakeLive;
 }
 
 const EffectLog &effectLog() { return tools().effects; }

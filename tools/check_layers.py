@@ -50,7 +50,8 @@ ORDERS = {
     # navigation steers physics bodies around tile maps: above both.
     "duality/nodes/2d": ["canvas", "physics", "effects", "navigation"],
     # sound, fonts, maps and models don't include each other; their order here is arbitrary.
-    "duality/asset_pipeline": ["project", "source_code", "art", "sound", "fonts", "maps", "models", "scenes"],
+    "duality/asset_pipeline": ["project", "source_code", "art", "sound", "fonts", "maps", "models", "navigation",
+                               "scenes"],
     # tree_edits and value_edits don't include each other; their order here is arbitrary.
     "editor/document": ["scene_queries", "undo", "tree_edits", "value_edits", "open_scenes"],
     # The log sits below project/ (its builds write to it); widgets above it (icons read the type catalog).
