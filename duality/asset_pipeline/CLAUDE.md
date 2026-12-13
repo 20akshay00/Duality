@@ -8,7 +8,8 @@ PC only: `duality.mk` leaves the folder out of every ROM. Its users: `tools/dlsc
 
 ## Layers, lowest first (`ORDERS` in `tools/check_layers.py`)
 
-- `project/`: project.json (`project_file.h`, start here), its screen plan and VRAM recipe, input.json
+- `project/`: project.json (`project_file.h`, start here), its engine limits (`engine_limits_table.h`:
+  ranges, DS costs and help for the macros in `core/memory/engine_limits.h`), its screen plan and VRAM recipe, input.json
   and its converter, `color_text.h` (colors as every file here writes them), `generated_cpp.h` and
   `text_file.h` (shared by the folder runs below), `utf8_path.h` (a UTF-8 string as a filesystem path:
   open every file through it, or non-ASCII names break on Windows).

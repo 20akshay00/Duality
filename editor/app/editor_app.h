@@ -83,6 +83,7 @@ private:
     void reloadTypes();      // after a `build registry`: the catalog and the game types, the preview rebuilt
     void pollRegistry();     // the source watcher's news, every frame
     void refreshChoices(); // the names the inspector offers (after assets load, a scene is made)
+    void applyProjectLimits(); // the game's scene and frame memory, for the preview (project.json's limits)
     // A scene's text by name, for instances: an open one as in its tab, else its file, else a map.
     std::optional<std::string> sceneText(const std::string &name);
     void syncPreview(); // the preview shows the active scene as it is now

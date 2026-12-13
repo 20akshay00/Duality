@@ -2,6 +2,7 @@
 // and the Makefile assignments dlproject writes.
 
 #include "duality/asset_pipeline/project/project_file.h"
+#include "duality/core/memory/engine_limits.h"
 #include "tests/check.h"
 
 #include <string>
@@ -148,4 +149,46 @@ TEST(project_file_names_its_vram_recipe)
     // The standard plan's Image layers don't fit the 3D recipe's main screen.
     CHECK(!readProjectFile(R"({ "name": "a", "title": "A", "vramRecipe": "3D" })", p, errors));
     CHECK(hasError(errors, "no Image layers"));
+}
+
+TEST(project_file_sets_engine_limits)
+{
+    ProjectFile p;
+    std::vector<std::string> errors;
+    // A value equal to the default is dropped: the file and the build only carry changes.
+    CHECK(readProjectFile(R"({ "name": "a", "title": "A",
+        "limits": { "labels": 200, "sceneMemory": 262144, "tweens": 32 } })",
+                          p, errors));
+    CHECK(p.limits.size() == 2 && p.limits.at("labels") == 200);
+    CHECK(projectLimit(p, "labels") == 200 && projectLimit(p, "tweens") == DL_TWEENS_DEFAULT);
+    // Written in the table's order, one per line; the Makefile gets the flags in the same order.
+    CHECK(writeProjectFile(p).find("\"limits\": {\n    \"sceneMemory\": 262144,\n    \"labels\": 200\n  }") !=
+          std::string::npos);
+    CHECK(projectMakefile(p).find("LIMIT_DEFINES := -DDL_SCENE_MEMORY=262144 -DDL_LABELS=200\n") != std::string::npos);
+    ProjectFile again;
+    CHECK(readProjectFile(writeProjectFile(p), again, errors) && again.limits == p.limits);
+    // No changes: no "limits" and no flags.
+    CHECK(readProjectFile(R"({ "name": "a", "title": "A" })", p, errors));
+    CHECK(writeProjectFile(p).find("limits") == std::string::npos);
+    CHECK(projectMakefile(p).find("LIMIT_DEFINES") == std::string::npos);
+}
+
+TEST(project_file_refuses_bad_engine_limits)
+{
+    ProjectFile p;
+    std::vector<std::string> errors;
+    CHECK(!readProjectFile(R"({ "name": "a", "title": "A",
+        "limits": { "lables": 200, "labels": 5, "particles": 100, "tweens": "many" } })",
+                           p, errors));
+    CHECK(hasError(errors, "unknown limit 'lables'"));
+    CHECK(hasError(errors, "Labels: between 8 and 1024"));
+    CHECK(hasError(errors, "Particles: a multiple of 32"));
+    CHECK(hasError(errors, "'tweens' must be a whole number"));
+    p = ProjectFile{};
+    p.name = "a";
+    p.title = "A";
+    p.limits["labels"] = 100000; // as the editor might hold it
+    errors.clear();
+    checkProjectFile(p, errors);
+    CHECK(hasError(errors, "Labels: between"));
 }

@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include "duality/core/memory/engine_limits.h" // DL_GROUP_MEMBERSHIPS
+
 #include <cstdint>
 
 class Node;
@@ -22,12 +24,8 @@ struct GroupMembership
 
 struct GroupMemberships
 {
-    // How many {group, node} pairs fit (8 bytes each). Raise it with -DDL_GROUP_MEMBERSHIPS=...
-#ifdef DL_GROUP_MEMBERSHIPS
+    // How many {group, node} pairs fit (8 bytes each): core/memory/engine_limits.h.
     static constexpr int CAPACITY = DL_GROUP_MEMBERSHIPS;
-#else
-    static constexpr int CAPACITY = 128;
-#endif
 
     static void add(Node &node, uint32_t group); // nothing if it is already in
     static void remove(Node &node, uint32_t group); // nothing if it isn't in

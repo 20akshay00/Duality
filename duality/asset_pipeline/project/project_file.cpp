@@ -1,5 +1,6 @@
 #include "duality/asset_pipeline/project/project_file.h"
 
+#include "duality/asset_pipeline/project/engine_limits_table.h"
 #include "duality/asset_pipeline/project/screen_plan_file.h"
 
 #include "third_party/nlohmann/json.hpp"
@@ -13,7 +14,7 @@ using json = nlohmann::ordered_json;
 
 const std::vector<std::string> KEYS{"name",       "title",           "subtitle", "author",         "startScene",
                                     "startSceneOther", "icon", "console", "collisionLayers", "screenPlan",
-                                    "vramRecipe", "link"};
+                                    "vramRecipe", "link", "limits"};
 
 // A name for files and folders: lower-case letters, digits, '_' and '-'.
 bool isFileName(const std::string &s)
@@ -123,6 +124,26 @@ bool readProjectFile(const std::string &text, ProjectFile &out, std::vector<std:
         before.pop_back();
     out.leadingComment = before.empty() ? "" : before + "\n";
 
+    if (doc.contains("limits"))
+    {
+        const json &limits = doc["limits"];
+        if (!limits.is_object())
+            errors.push_back("\"limits\": { \"name\": number, ... } (Project Settings > Engine limits)");
+        else
+            for (auto it = limits.begin(); it != limits.end(); ++it)
+            {
+                const EngineLimit *limit = findEngineLimit(it.key());
+                if (!limit)
+                    errors.push_back("\"limits\": unknown limit '" + it.key() + "'");
+                else if (!it.value().is_number_integer())
+                    errors.push_back("\"limits\": '" + it.key() + "' must be a whole number");
+                else if (const std::string problem = engineLimitProblem(*limit, it.value().get<long long>());
+                         !problem.empty())
+                    errors.push_back("\"limits\": " + problem);
+                else if (it.value().get<int>() != limit->defaultValue)
+                    out.limits[it.key()] = it.value().get<int>();
+            }
+    }
     if (doc.contains("collisionLayers"))
     {
         const json &layers = doc["collisionLayers"];
@@ -157,6 +178,22 @@ void checkProjectFile(const ProjectFile &p, std::vector<std::string> &errors)
         errors.push_back("\"console\" '" + p.console + "': \"DS\" (runs on both) or \"DSi\" (DSi only)");
     if (!p.link.empty() && p.link != "receiver")
         errors.push_back("\"link\" '" + p.link + "': \"receiver\" (dlrun) or left out");
+    for (const auto &[key, value] : p.limits)
+    {
+        const EngineLimit *limit = findEngineLimit(key);
+        if (!limit)
+            errors.push_back("\"limits\": unknown limit '" + key + "'");
+        else if (const std::string problem = engineLimitProblem(*limit, value); !problem.empty())
+            errors.push_back(problem);
+    }
+}
+
+int projectLimit(const ProjectFile &p, const std::string &key)
+{
+    if (const auto it = p.limits.find(key); it != p.limits.end())
+        return it->second;
+    const EngineLimit *limit = findEngineLimit(key);
+    return limit ? limit->defaultValue : 0;
 }
 
 std::string writeProjectFile(const ProjectFile &p)
@@ -189,6 +226,13 @@ std::string writeProjectFile(const ProjectFile &p)
     if (p.hasVramRecipe) // a name, or nine short entries on one line
         out += ",\n  \"vramRecipe\": " + vramRecipeJson(p.vramRecipe).dump(-1, ' ', false);
     optional("link", p.link);
+    // In the table's order, one per line; defaults left out.
+    std::string limits;
+    for (const EngineLimit &l : engineLimits())
+        if (const auto it = p.limits.find(l.key); it != p.limits.end() && it->second != l.defaultValue)
+            limits += std::string(limits.empty() ? "" : ",") + "\n    " + quoted(l.key) + ": " + std::to_string(it->second);
+    if (!limits.empty())
+        out += ",\n  \"limits\": {" + limits + "\n  }";
     return out + "\n}\n";
 }
 
@@ -208,5 +252,12 @@ std::string projectMakefile(const ProjectFile &p)
     line("GAME_ICON", p.icon);
     line("CONSOLE", p.console);
     line("LINK", p.link);
+    // The engine limits as compiler flags (duality.mk adds them to DEFINES): engine objects built with
+    // them are kept apart, and the game's own objects are rebuilt when they change.
+    std::string defines;
+    for (const EngineLimit &l : engineLimits())
+        if (const auto it = p.limits.find(l.key); it != p.limits.end() && it->second != l.defaultValue)
+            defines += std::string(defines.empty() ? "" : " ") + "-D" + l.macro + "=" + std::to_string(it->second);
+    line("LIMIT_DEFINES", defines);
     return out;
 }

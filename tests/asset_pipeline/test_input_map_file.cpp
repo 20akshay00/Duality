@@ -49,6 +49,8 @@ TEST(input_map_file_checks_names_and_counts)
     std::vector<std::string> errors;
     CHECK(!readInputMapFile(text, map, errors)); // 6 + 27 = 33
     CHECK(errors.size() == 1 && errors[0].find("at most 32") != std::string::npos);
+    // A project that raised the limit (Project Settings > Engine limits) accepts them.
+    CHECK(readInputMapFile(text, map, errors, 40));
 }
 
 TEST(input_map_file_built_in_actions_are_the_engines)

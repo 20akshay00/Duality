@@ -13,8 +13,9 @@
 //       "collisionLayers": ["world", "player", "coins"], // optional: names of layer bits 1, 2, ... (at most 32)
 //       "screenPlan": { "BG2": "Image Sky" }, // optional: the scenes' screen plan (tools/screen_plan_file.h)
 //       "vramRecipe": "3D",                   // optional: the scenes' VRAM recipe (tools/vram_recipe_file.h)
-//       "link": "receiver"                    // optional: dlrun only (docs/learning/remote-run.html, R3b)
-//     }
+//       "link": "receiver",                   // optional: dlrun only (docs/learning/remote-run.html, R3b)
+//       "limits": { "sceneMemory": 262144 }   // optional: engine limits other than the default
+//     }                                       // (engine_limits_table.h; the build passes -DDL_...)
 //
 // Comments are allowed; those before the opening brace are kept when the editor writes
 // the file (writeProjectFile). A variable set on make's command line still wins
@@ -25,6 +26,7 @@
 #include "duality/asset_pipeline/project/screen_plan_file.h"
 #include "duality/asset_pipeline/project/vram_recipe_file.h"
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -46,6 +48,8 @@ struct ProjectFile
     ScreenPlanSpec screenPlan;
     bool hasVramRecipe = false;               // "vramRecipe": the scenes' default recipe (else 2D)
     VramRecipe vramRecipe = VramRecipe::twoD();
+    // "limits": engine limits by key (EngineLimit::key), only those set; the rest keep their default.
+    std::map<std::string, int> limits;
     std::string leadingComment;              // the text before '{', kept as written ("" for none)
 };
 
@@ -60,6 +64,9 @@ void checkProjectFile(const ProjectFile &project, std::vector<std::string> &erro
 // project.json's text: the leading comment, then the settings in the order above, the
 // empty optional ones left out (and unnamed collision layers at the end).
 std::string writeProjectFile(const ProjectFile &project);
+
+// An engine limit's value for this game: the one set, else the default.
+int projectLimit(const ProjectFile &project, const std::string &key);
 
 // The settings as Makefile assignments (`NAME := ...`), escaped for make. They
 // replace what a Makefile set before; the command line still wins over them.

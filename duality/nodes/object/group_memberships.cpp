@@ -20,7 +20,8 @@ void GroupMemberships::add(Node &node, uint32_t group)
     if (find(pairs_, count_, node, group) >= 0)
         return;
     if (count_ == CAPACITY)
-        DL_PANIC("addToGroup: node '%s': all %d group memberships are used (raise DL_GROUP_MEMBERSHIPS)",
+        DL_PANIC("addToGroup: node '%s': all %d group memberships are used "
+                 "(Project Settings > Engine limits > Group memberships)",
                  node.name(), CAPACITY);
     DL_ASSERT(node.groupCount_ < 255, "addToGroup: node '%s' is in 255 groups already", node.name());
     pairs_[count_++] = {group, &node};

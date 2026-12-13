@@ -65,7 +65,7 @@ std::string inputActionNameProblem(const InputMapFile &map, const std::string &n
     return "";
 }
 
-bool readInputMapFile(const std::string &text, InputMapFile &out, std::vector<std::string> &errors)
+bool readInputMapFile(const std::string &text, InputMapFile &out, std::vector<std::string> &errors, int maxActions)
 {
     out = InputMapFile{};
     json doc;
@@ -113,9 +113,9 @@ bool readInputMapFile(const std::string &text, InputMapFile &out, std::vector<st
         if (std::none_of(builtInInputActions().begin(), builtInInputActions().end(),
                          [&](const InputActionBinding &b) { return b.name == a.name; }))
             ++count;
-    if (count > MAX_INPUT_ACTIONS)
+    if (count > maxActions)
         errors.push_back(std::to_string(count) + " actions with the built-in ones: at most " +
-                         std::to_string(MAX_INPUT_ACTIONS));
+                         std::to_string(maxActions) + " (Project Settings > Engine limits > Input actions)");
     return errors.size() == before;
 }
 

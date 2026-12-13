@@ -1,11 +1,7 @@
 #include "duality/core/input/input.h"
 
 #include "duality/core/assert.h"
-
-// How many actions there can be, built-in ones included.
-#ifndef DL_INPUT_ACTIONS
-#define DL_INPUT_ACTIONS 32
-#endif
+#include "duality/core/memory/engine_limits.h" // DL_INPUT_ACTIONS
 
 namespace input {
 
@@ -140,7 +136,7 @@ void bind(Action a, uint32_t buttonBits)
         e->buttons = buttonBits;
         return;
     }
-    DL_ASSERT(actions_.count < DL_INPUT_ACTIONS, "input: more than DL_INPUT_ACTIONS (%d) actions, at '%s'",
+    DL_ASSERT(actions_.count < DL_INPUT_ACTIONS, "input: more than %d actions, at '%s' (Project Settings > Engine limits > Input actions)",
               DL_INPUT_ACTIONS, a.name);
     actions_.entries[actions_.count++] = {a.id, a.name, buttonBits};
 }

@@ -78,8 +78,8 @@ struct InheritedState
 ///         }
 ///     };
 ///
-/// Scene nodes live in the scene memory, 64 KB shared by both screens' trees (a game raises it with
-/// `-DDL_SCENE_MEMORY=...`); a scene that doesn't fit stops with a message as it loads. `queueFree()`
+/// Scene nodes live in the scene memory, 64 KB shared by both screens' trees (raise it in
+/// Project Settings > Engine limits); a scene that doesn't fit stops with a message as it loads. `queueFree()`
 /// removes a node at the end of the frame. Signal connections and tweens come from fixed pools (by
 /// default 256 connections and 32 tweens). When the lid closes, every node gets `onPaused()`, and
 /// `onResumed()` when it opens.

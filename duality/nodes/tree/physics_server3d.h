@@ -10,17 +10,9 @@
 
 #include "duality/nodes/3d/physics/collision_object3d.h"
 
+#include "duality/core/memory/engine_limits.h" // DL_OVERLAPS, DL_NEAR_PIECES
+
 #include <cstdint>
-
-// How many overlapping pairs the pass can track (shared with 2D's server).
-#ifndef DL_OVERLAPS
-#define DL_OVERLAPS 128
-#endif
-
-// How many bodies and mesh triangles one moveAndSlide can find near it.
-#ifndef DL_NEAR_PIECES
-#define DL_NEAR_PIECES 48
-#endif
 
 // What a query hit. `collider` is valid until the end of the frame.
 struct PhysicsHit3D

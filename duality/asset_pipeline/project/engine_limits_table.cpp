@@ -1,0 +1,152 @@
+#include "duality/asset_pipeline/project/engine_limits_table.h"
+
+#include "duality/asset_pipeline/project/project_file.h" // MAX_COLLISION_LAYERS
+#include "duality/core/memory/engine_limits.h"
+#include "duality/nodes/3d/directional_light3d.h"
+#include "duality/nodes/3d/sub_viewport.h"
+#include "duality/platform/display_state.h"
+#include "duality/platform/geometry_list.h"
+
+// The bytes per unit were measured with the DS compiler (sizeof of the arrays' elements) when the
+// table was written; a change to those structs changes them a little, never the order of size.
+
+const std::vector<EngineLimit> &engineLimits()
+{
+    static const std::vector<EngineLimit> limits{
+        // --- Every game -----------------------------------------------------------------------
+        {"sceneMemory", "DL_SCENE_MEMORY", "Memory", "Scene memory", DL_SCENE_MEMORY_DEFAULT, 16 * 1024, 8 * 1024 * 1024,
+         1024, 1, 0, true,
+         "Bytes for the loaded scene's nodes and its ScenePool slots, shared by both screens' scenes and freed "
+         "whole at a scene change. 64 KB holds about 650 Sprite2Ds. A scene that doesn't fit stops with a "
+         "message as it loads; the PC host's resource monitor (F4) shows how much a scene uses.\n"
+         "A DS has 4 MB in all (program, art and sound included), a DSi 16 MB: the linker says when the "
+         "program no longer fits."},
+        {"frameMemory", "DL_FRAME_MEMORY", "Memory", "Frame memory", DL_FRAME_MEMORY_DEFAULT, 4 * 1024, 1024 * 1024, 1024, 1,
+         0, true,
+         "Bytes of scratch space for one frame (the list of nodes process() walks), emptied every frame. A "
+         "tree with many nodes needs more; when it runs out the game stops with a message."},
+
+        // --- Memory and saves ---------------------------------------------------------------------
+        {"saveBytes", "DL_SAVE_BYTES", "Memory and saves", "Save file size", DL_SAVE_BYTES_DEFAULT, 64, 65536, 1, 1, 0,
+         false,
+         "Bytes per save file, header included. A DL_SAVE struct that doesn't fit is a compile error. Files "
+         "are as long as their struct needs; only the read buffer is this big. Lowering it below a save "
+         "players already have makes that save unreadable."},
+
+        // --- Scene tree ---------------------------------------------------------------------------
+        {"freeQueue", "DL_FREE_QUEUE", "Scene tree", "Nodes freed per frame", DL_FREE_QUEUE_DEFAULT, 16, 4096, 1, 4, 0,
+         false, "queueFree() calls one frame can hold. More panics."},
+        {"tweens", "DL_TWEENS", "Scene tree", "Tweens", DL_TWEENS_DEFAULT, 4, 1024, 1, 48, 0, false,
+         "Tweens running at once, across both screens. Starting one more panics."},
+        {"tweenSteps", "DL_TWEEN_STEPS", "Scene tree", "Tween steps", DL_TWEEN_STEPS_DEFAULT, 16, 4096, 1, 44, 0, false,
+         "Steps (tweenProperty, tweenInterval, tweenCallback) of all running tweens together. More panics."},
+        {"connections", "DL_CONNECTIONS", "Scene tree", "Signal connections", DL_CONNECTIONS_DEFAULT, 16, 4096, 1, 32, 0,
+         false, "Signal connections in all, from scene files and code. More panics."},
+        {"groupMemberships", "DL_GROUP_MEMBERSHIPS", "Scene tree", "Group memberships",
+         DL_GROUP_MEMBERSHIPS_DEFAULT, 16, 4096, 1, 8, 0, false,
+         "Nodes in groups, counted once per group a node is in (addToGroup, a scene file's \"groups\"). More "
+         "panics."},
+        {"cameras", "DL_CAMERAS", "Scene tree", "Camera2Ds", DL_CAMERAS_DEFAULT, 1, 64, 1, 4, 0, false,
+         "Camera2D nodes in the tree. More panics."},
+        {"inputActions", "DL_INPUT_ACTIONS", "Scene tree", "Input actions", DL_INPUT_ACTIONS_DEFAULT, 8, 256, 1, 12, 0, false,
+         "Input actions, the six built-in ones (ui_accept, ...) included. input.json with more is refused by "
+         "the build."},
+
+        // --- 2D drawing ---------------------------------------------------------------------------
+        {"spritesConsidered", "DL_SPRITES_CONSIDERED", "2D drawing", "Sprites considered", DL_SPRITES_CONSIDERED_DEFAULT,
+         128, 4096, 1, 52, 0, false,
+         "Visible sprites the renderer looks at per frame before it picks the 128 per screen the hardware "
+         "shows. Past it, the rest are not drawn (no panic). Raising it also costs CPU time when that many "
+         "are visible."},
+        {"ySortChildren", "DL_YSORT_CHILDREN", "2D drawing", "Y-sorted children", DL_YSORT_CHILDREN_DEFAULT, 64, 4096, 1, 4,
+         0, false, "Children under y-sorted nodes (ySortEnabled), in all. More panics."},
+        {"labels", "DL_LABELS", "2D drawing", "Labels", DL_LABELS_DEFAULT, 8, 1024, 1, 4, 0, false,
+         "Label nodes in the tree. More panics."},
+        {"labelLength", "DL_LABEL_LENGTH", "2D drawing", "Label length", DL_LABEL_LENGTH_DEFAULT, 15, 127, 1, 0, 0, false,
+         "Characters one Label shows (a Keyboard's text: one fewer, for the cursor). Longer text is cut. "
+         "Every Label and Keyboard takes one byte more of scene memory per character. Text is also cut at "
+         "256 pixels, whatever this says."},
+        {"backgrounds", "DL_BACKGROUNDS", "2D drawing", "Background2Ds", DL_BACKGROUNDS_DEFAULT, 4, 256, 1, 20, 0, false,
+         "Background2D nodes in the tree. More panics."},
+        {"tileLayers", "DL_TILE_LAYERS", "2D drawing", "TileMapLayers", DL_TILE_LAYERS_DEFAULT, 4, 128, 1, 24, 0, false,
+         "TileMapLayer nodes in the tree (drawn and collided with). More panics."},
+        {"keyboards", "DL_KEYBOARDS", "2D drawing", "Keyboards", DL_KEYBOARDS_DEFAULT, 1, 16, 1, 16, 0, false,
+         "Keyboard nodes in the tree. More panics."},
+        {"screenWindows", "DL_SCREEN_WINDOWS", "2D drawing", "ScreenWindows", DL_SCREEN_WINDOWS_DEFAULT, 1, 64, 1, 12, 0,
+         false,
+         "ScreenWindow nodes in the tree. More panics. The hardware still shows two shaped windows per screen."},
+        {"lineEffects", "DL_LINE_EFFECTS", "2D drawing", "Line effects", DL_LINE_EFFECTS_DEFAULT, 1, 64, 1, 44, 0, false,
+         "LayerEffect, ScreenEffect and RawLineEffect nodes in the tree, of each kind. More panics. Each one "
+         "runs 192 times a frame: CPU time, not memory, is what limits them."},
+
+        // --- 3D drawing ---------------------------------------------------------------------------
+        {"geometryWords", "DL_GEOMETRY_WORDS", "3D drawing", "3D command list", DL_GEOMETRY_WORDS_DEFAULT, 1024, 65536, 1, 4,
+         0, false,
+         "Words (4 bytes each) of the frame's own 3D commands: meshes' matrices and materials (about 40 words a "
+         "mesh), sprites drawn as quads, raw commands. Meshes themselves don't take room. Full: the game stops "
+         "with a message."},
+        {"geometryCalls", "DL_GEOMETRY_CALLS", "3D drawing", "3D meshes per frame", DL_GEOMETRY_CALLS_DEFAULT, 32, 2048, 1,
+         12, 0, false, "Meshes drawn in one frame. More panics. The hardware's 2048 polygons a frame still apply."},
+        {"particles", "DL_PARTICLES", "3D drawing", "Particles", DL_PARTICLES_DEFAULT, 32, 2048, 32, 32, 0, false,
+         "Particles alive at once across both screens, handed to emitters in blocks of 32. A layer that finds no "
+         "room thins out (no panic)."},
+        {"sortedTranslucent", "DL_SORTED_TRANSLUCENT", "3D drawing", "Sorted translucent 3D", DL_SORTED_TRANSLUCENT_DEFAULT,
+         8, 256, 1, 0, 28, false,
+         "Translucent meshes, sprites and particle layers drawn farthest first per frame. Past it the rest are "
+         "drawn unsorted, which can show the wrong one in front; shadow volumes past it are left out. Kept on "
+         "the stack while the frame is drawn."},
+        {"opaqueSprites3D", "DL_OPAQUE_SPRITES_3D", "3D drawing", "Batched Sprite3Ds", DL_OPAQUE_SPRITES_3D_DEFAULT, 8, 512,
+         1, 0, 4, false,
+         "Opaque Sprite3Ds drawn together after the walk. Past it each is drawn on its own: the same picture, "
+         "more 3D commands. Kept on the stack."},
+
+        // --- Physics and navigation ---------------------------------------------------------------
+        {"overlaps", "DL_OVERLAPS", "Physics and navigation", "Overlapping pairs", DL_OVERLAPS_DEFAULT, 16, 2048, 1, 64, 0,
+         false, "Pairs of an Area and what it overlaps, tracked at once (2D and 3D each). More panics."},
+        {"nearPieces", "DL_NEAR_PIECES", "Physics and navigation", "Pieces near a body", DL_NEAR_PIECES_DEFAULT, 8, 256, 1, 0,
+         10, false,
+         "Bodies and mesh triangles one 3D moveAndSlide can find near it. More panics. Kept on the stack."},
+        {"pathPoints", "DL_PATH_POINTS", "Physics and navigation", "Path points", DL_PATH_POINTS_DEFAULT, 8, 256, 1, 2, 2,
+         false,
+         "Points one path search returns: the ones nearest the start (a longer path is truncated). Every "
+         "NavigationAgent2D and queued search holds this many."},
+    };
+    return limits;
+}
+
+const EngineLimit *findEngineLimit(const std::string &key)
+{
+    for (const EngineLimit &l : engineLimits())
+        if (key == l.key)
+            return &l;
+    return nullptr;
+}
+
+std::string engineLimitProblem(const EngineLimit &limit, long long value)
+{
+    if (value < limit.minValue || value > limit.maxValue)
+        return std::string(limit.label) + ": between " + std::to_string(limit.minValue) + " and " +
+               std::to_string(limit.maxValue);
+    if (value % limit.step != 0)
+        return std::string(limit.label) + ": a multiple of " + std::to_string(limit.step);
+    return "";
+}
+
+const std::vector<HardwareLimit> &hardwareLimits()
+{
+    static const std::vector<HardwareLimit> limits{
+        {"Sprites per screen", MAX_SPRITES,
+         "The sprite table (OAM) has 128 entries per 2D engine. On a screen with 3D, more are drawn as 3D "
+         "quads; the PC host's resource monitor (F4) counts what is left out."},
+        {"Rotated or scaled sprite matrices per screen", MAX_MATRICES,
+         "OAM holds 32 affine matrices per engine; sprites with the same matrix share one."},
+        {"Background layers per screen", 4, "Each 2D engine draws BG0 to BG3 (the screen plan says what each is for)."},
+        {"3D polygons per frame", GX_MAX_POLYGONS, "The 3D engine's polygon RAM. Past it, polygons are not drawn."},
+        {"3D vertices per frame", GX_MAX_VERTICES, "The 3D engine's vertex RAM."},
+        {"Directional lights", DirectionalLight3D::MAX_LIGHTS, "The 3D engine has four light slots."},
+        {"SubViewport pictures", SubViewport::MAX_VIEWPORTS, "What the ViewportCapture VRAM bank holds."},
+        {"Sound channels", 16, "The sound hardware mixes 16 channels; music and effects share them."},
+        {"Collision layers", MAX_COLLISION_LAYERS, "A layer and mask are one 32-bit number each."},
+    };
+    return limits;
+}

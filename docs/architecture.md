@@ -214,7 +214,7 @@ class Background2D : public Node2D { ImageLayer layer; setTexture(Texture*); set
 - **Groups** (G5): `addToGroup("burnable")`, `isInGroup`, a scene file's `"groups": ["burnable"]`;
   `tree()->forEachInGroup("burnable", visit)` or `nodesInGroup(name, out, capacity)` find the
   members in this tree, in the order they joined. Names are hashed; memberships live in one fixed
-  table (`nodes/object/group_memberships.h`, 128 pairs, `-DDL_GROUP_MEMBERSHIPS`), a full one panics.
+  table (`nodes/object/group_memberships.h`, 128 pairs, an engine limit), a full one panics.
   A node keeps its groups across leaving and re-entering the tree; freeing it drops them. An
   instance's root is in its scene's groups and the instance entry's own.
 - **Type checks without RTTI** (the DS build disables it): `node.as<Sprite2D>()` returns the node
@@ -383,6 +383,20 @@ docs/learning/scenes.html, section 5, "Scripts".
 - **Exhaustion** stops with a clear message (budget, usage, scene name), never silent corruption.
 - **References:** plain pointers for now. Generation-checked handles once pools make dangling
   pointers a real problem.
+- **Engine limits** (2026-12-13): every size the engine reserves at start (scene and frame memory,
+  the tween, connection and overlap pools, the renderer's lists, a Label's length; 27 in all) is a
+  macro in `core/memory/engine_limits.h` with a `_DEFAULT`. A game changes them in project.json's
+  `"limits"` (the editor's Project Settings > Engine limits: memory first, the rest under Advanced,
+  the hardware's own limits beside them, read-only). dlproject writes them as `LIMIT_DEFINES`;
+  duality.mk adds them to `DEFINES`, so a game with its own limits gets its own engine folder, and
+  rebuilds its own and generated objects when they change (`build/limits.list`): they include
+  engine headers whose classes change size. The table the tools read
+  (`asset_pipeline/project/engine_limits_table.h`) holds each one's range, its DS cost per unit
+  (RAM, and stack for the three kept on the 16 KB stack) and its help; the editor sums the costs.
+  Every panic at a limit names its setting. Decided against: runtime sizes (the arrays stay static,
+  so the DS pays nothing) and hiding the rarely met ones (the owner: no restriction only the
+  engine's source shows). The editor's preview makes its tree with the game's scene and frame
+  memory; its other limits are the defaults.
 
 ## Resources
 
@@ -570,6 +584,9 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   monitor, Dear ImGui vendored) is done: see "Debug tools" above.
 - **The editor's known limitations (kept current; remove an entry when it is fixed):**
   - *Behaviour:*
+    - The preview uses the game's scene and frame memory but the default for every other engine
+      limit: a scene past a raised count (more Labels than the default) stops in the preview with
+      the limit's message, and Labels are cut at the default length.
     - Materials (`materials/*.material.json`) are picked by name in the inspector but edited only
       as files (no material inspector yet). A mesh's `layers` is a plain number (no layer names,
       unlike collision layers).
@@ -2335,8 +2352,9 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     in `build/game-dsi/` (compiled with it). Started on a DS (a flashcart can), a constructor of
     priority 101 panics before anything touches the missing data.
 - **`os::isDSi()`**: running in DSi mode (PC host: built for the DSi).
-- **Not done:** bigger defaults for scene / frame memory in DSi games (`DL_SCENE_MEMORY` is a
-  game's `-D`); the resource monitor doesn't show RAM as a whole; the DSi's cameras, microphone
+- **Not done:** bigger defaults for scene / frame memory in DSi games (a DSi game raises them in
+  Project Settings > Engine limits; whether a larger default fits beside DSi games' data is
+  unmeasured); the resource monitor doesn't show RAM as a whole; the DSi's cameras, microphone
   quality and Wi-Fi (the peripherals step).
 
 ## Phase 16: the ROM's files and streamed music (2026-11-28)

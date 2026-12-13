@@ -39,18 +39,12 @@
 #include "duality/core/color.h"
 #include "duality/core/math/linalg/vector2.h"
 #include "duality/core/math/scalar/easing.h"
+#include "duality/core/memory/engine_limits.h" // DL_TWEENS, DL_TWEEN_STEPS
 #include "duality/nodes/object/node.h"
 #include "duality/nodes/object/signal.h"
 
 #include <cstdint>
 #include <type_traits>
-
-#ifndef DL_TWEENS
-#define DL_TWEENS 32
-#endif
-#ifndef DL_TWEEN_STEPS
-#define DL_TWEEN_STEPS 128
-#endif
 
 
 /// @page Tween

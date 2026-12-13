@@ -128,7 +128,7 @@ Vector2 vector(Action negativeX, Action positiveX, Action negativeY, Action posi
 ///     input::bind("jump", {input::Button::B, input::Button::Up});
 ///
 /// The change lasts until the game is switched off. At most 32 actions, built-in ones
-/// included (a game raises it with `-DDL_INPUT_ACTIONS=...`); more panics.
+/// included (raise it in Project Settings > Engine limits); more panics.
 void bind(Action a, std::initializer_list<Button> buttons);
 /// Sets an action's buttons from Button bits OR'd together, as bind(a, {...}) does.
 void bind(Action a, uint32_t buttonBits);

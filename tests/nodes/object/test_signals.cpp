@@ -204,7 +204,7 @@ TEST(connection_pool_full_panics)
         }
         catch (const test::Panic &p)
         {
-            panicked = p.message.find("DL_CONNECTIONS") != std::string::npos;
+            panicked = p.message.find("Engine limits > Signal connections") != std::string::npos;
         }
     }
     CHECK(panicked);

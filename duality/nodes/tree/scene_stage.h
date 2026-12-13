@@ -51,22 +51,8 @@
 
 #include <optional>
 
-// Words of the frame's 3D command list (GeometryList); a game can override it
-// (-DDL_GEOMETRY_WORDS=...). Meshes don't take room in it: they are sent from where they are
-// (calls); it holds their matrices and materials (about 40 words a mesh), sprites drawn as quads
-// and raw commands. 8192 words (32 KB) hold about 800 raw triangles with a colour per vertex.
-#ifndef DL_GEOMETRY_WORDS
-#define DL_GEOMETRY_WORDS 8192
-#endif
-// Particles alive at once across the stage (3D-21: ParticlePool, 32 bytes each, handed out in blocks of 32);
-// a game can override it (-DDL_PARTICLES=..., at most 2048). A layer that finds no room thins out.
-#ifndef DL_PARTICLES
-#define DL_PARTICLES 384
-#endif
-// Meshes drawn in one frame (the list's call table, 12 bytes each); a game can override it.
-#ifndef DL_GEOMETRY_CALLS
-#define DL_GEOMETRY_CALLS 256
-#endif
+// DL_GEOMETRY_WORDS, DL_GEOMETRY_CALLS and DL_PARTICLES (a layer that finds no room thins out):
+// core/memory/engine_limits.h.
 
 class SceneStage
 {

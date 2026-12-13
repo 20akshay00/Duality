@@ -278,8 +278,9 @@ Facts (collected 2026-12-06 from architecture.md and the code; a chapter session
 - Frame: one fixed step per V-blank, no `dt`; an overrun repeats the frame (architecture.md, *Frame
   pipeline*). When frames repeat on the DS, a log line once a second names the slow parts (O-1 says so).
 - Scene memory: one `BumpAllocator`, `DL_SCENE_MEMORY` bytes, default 64 KB, "about 650 Sprite2Ds on the
-  DS" (`nodes/tree/scene_tree.h`); the two screens' trees share the block from its two ends
-  (`nodes/tree/scene_stage.h`); freed whole on a scene change; a game sets it with `-DDL_SCENE_MEMORY=`.
+  DS" (`core/memory/engine_limits.h`); the two screens' trees share the block from its two ends
+  (`nodes/tree/scene_stage.h`); freed whole on a scene change; a game sets it in Project Settings > Engine limits (project.json's
+  `"limits"`, `core/memory/engine_limits.h`).
 - Frame memory: `DL_FRAME_MEMORY`, default 16 KB, reset every frame (same files).
 - Spawning: `ScenePool<T>`, slots taken from scene memory in the owner's `ready()`, slot size computed by
   the loader; a full pool panics (architecture.md, *Spawning*). `queueFree()` is applied at the frame's end.

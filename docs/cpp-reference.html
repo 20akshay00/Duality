@@ -557,6 +557,12 @@ void (Sprite2D::*set)(Texture*) = &Sprite2D::setTexture;
     code: `std::unique_ptr<scenes::Registrar> registrar;
 s.registrar = std::make_unique<scenes::Registrar>(s.data);   // freed with s`,
     where: ["duality/platform/pc/main.cpp"] },
+  { name: "std::unique_ptr<T[]>: owning an array", since: "C++11", cat: "Memory",
+    summary: "With [] in the type, unique_ptr holds an array from new T[n] and frees it with delete[]; get() gives the first element. A tree made on the PC (tests, the editor's preview) takes its scene and frame memory this way, sized at run time by the game's engine limits. Its elements are std::max_align_t, so the block is aligned for any type placed in it.",
+    julia: "Like a Vector{UInt8}(undef, n) that is freed when its owner is, not by the GC.",
+    code: `std::unique_ptr<std::max_align_t[]> block(new std::max_align_t[count]);
+BumpAllocator scene("scene", block.get(), bytes);   // freed with block`,
+    where: ["duality/nodes/tree/scene_tree.cpp"] },
   { name: "std::filesystem", since: "C++17", cat: "Types and syntax",
     summary: "Portable paths and directory listing (Windows, Linux, macOS alike). The PC host lists scenes/*.scene.json with it; the art converter walks art/ with recursive_directory_iterator (every subfolder) and names textures with lexically_relative (the path from one folder to another, without touching the disk) and generic_string ('/' separators even on Windows).",
     julia: "Like readdir / walkdir / relpath / joinpath.",
