@@ -46,9 +46,16 @@ CGLTF_ROOT := .
 include third_party/cgltf/cgltf.mk
 MESHOPT_ROOT := .
 include third_party/meshoptimizer/meshoptimizer.mk
+# inkcpp (C++), the runtime that plays ink stories, and dlstory, which compiles the test stories
+# (tests/data/dialogue/NAME.ink.json, inklecate's output, kept in git: the tests don't need inklecate).
+INKCPP_ROOT := .
+include third_party/inkcpp/inkcpp.mk
+EXE_SUFFIX    := $(if $(filter Windows_NT,$(OS)),.exe,)
+DLSTORY       := build/tools/dlstory$(EXE_SUFFIX)
+TEST_STORIES  := $(patsubst tests/data/dialogue/%.ink.json,$(OUT)/dialogue/%.bin,$(wildcard tests/data/dialogue/*.ink.json))
 HOST_CC ?= gcc
 OBJS    += $(patsubst %.c,$(OUT)/obj/%.c.o,$(PTEXCONV_SRCS) $(CGLTF_SRCS)) \
-           $(patsubst %.cpp,$(OUT)/obj/%.o,$(MESHOPT_SRCS))
+           $(patsubst %.cpp,$(OUT)/obj/%.o,$(MESHOPT_SRCS) $(INKCPP_SRCS))
 
 # The docs reader's tests (tests/dldoc) are a second program: they link libclang, a DLL,
 # which the static test program can't. Built only where libclang is installed.
@@ -57,9 +64,9 @@ DLDOC_TEST_SRCS := tests/main.cpp duality/asset_pipeline/source_code/doc_extract
 DLDOC_TEST_OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(DLDOC_TEST_SRCS))
 HAS_LIBCLANG    := $(shell $(HOST_CXX) -std=c++20 -fsyntax-only tools/dldoc/has_libclang.cpp 2>/dev/null && echo 1)
 
-CXXFLAGS := -std=c++20 -O1 -g -Wall -Wextra -I. $(UBSAN)
+CXXFLAGS := -std=c++20 -O1 -g -Wall -Wextra -I. $(UBSAN) $(INKCPP_INCLUDES)
 
-all: $(OUT)/host_tests.exe $(if $(HAS_LIBCLANG),$(OUT)/dldoc_tests.exe)
+all: $(OUT)/host_tests.exe $(if $(HAS_LIBCLANG),$(OUT)/dldoc_tests.exe) $(TEST_STORIES)
 
 # -static (Windows only; macOS cannot link it): the test program carries its own C++ runtime, so it runs without
 # the compiler's DLLs on PATH.
@@ -76,6 +83,22 @@ $(OUT)/obj/third_party/meshoptimizer/%.o: third_party/meshoptimizer/%.cpp
 	@echo "  CXX     [meshoptimizer] $*.cpp"
 	@mkdir -p $(@D)
 	@$(HOST_CXX) $(MESHOPT_CXXFLAGS) -MMD -MP -c -o $@ $<
+
+$(OUT)/obj/third_party/inkcpp/%.o: third_party/inkcpp/%.cpp
+	@echo "  CXX     [inkcpp] $*.cpp"
+	@mkdir -p $(@D)
+	@$(HOST_CXX) $(INKCPP_FLAGS) -g -MMD -MP -c -o $@ $<
+
+$(OUT)/dialogue/%.bin: tests/data/dialogue/%.ink.json $(DLSTORY)
+	@echo "  DLSTORY $<"
+	@mkdir -p $(@D)
+	@$(DLSTORY) $< $@
+
+# The same program duality.mk builds for games.
+$(DLSTORY): tools/dlstory/main.cpp $(INKCPP_COMPILER_SRCS)
+	@echo "  LD      $@"
+	@mkdir -p $(@D)
+	@$(HOST_CXX) $(INKCPP_COMPILER_FLAGS) $(if $(filter Windows_NT,$(OS)),-static,) -o $@ $^
 
 $(OUT)/obj/%.o: %.cpp
 	@echo "  CXX     $<"

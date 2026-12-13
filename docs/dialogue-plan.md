@@ -12,7 +12,7 @@ approval to commit. Every piece follows CLAUDE.md's engine rules.
 | Piece | State |
 |---|---|
 | D0 ink feasibility | done 2026-12-13: measured in melonDS and on the DSi, `.ink` → inklecate → inkcpp → play checked on the PC; owner chose ink |
-| D1 vendor inkcpp, `.ink` build step | not started; needs D0 |
+| D1 vendor inkcpp, `.ink` build step | done 2026-12-13: `third_party/inkcpp/` (3 bugs fixed, strings in a fixed block, `DL_INK_*` limits), `tools/dlstory`, `dialogue/*.ink` → NitroFS, tests; open: one story grows without limit (D1 findings) |
 | D2 text primitives | not started; independent of ink |
 | D3 DialogueRunner node | not started; needs D1 |
 | D4 view templates | not started; needs D2, D3 |
@@ -97,6 +97,31 @@ Known conflicts with the engine's rules, to settle in D1:
 our own. The basis: worst line 3.6 ms on the DSi, about 40 KB of heap that can be made fixed, and
 118 KB of code (to be stated in the budget).
 
+## D1 findings (2026-12-13)
+
+- **Three bugs in inkcpp**, fixed locally and prepared as upstream branches (third_party/inkcpp/FORK.md):
+  unaligned reads (D0), a missing `<time.h>` (D0), and fixed limits that didn't compile at all.
+- **Nothing allocates while a story plays.** inkcpp gave every line's text its own `new char[]`;
+  run-time strings now live in a fixed 2 KB block with a first-fit allocator (owner's choice,
+  2026-12-13). The test counts zero allocations over 30 rounds of lines and choices.
+- **The limits are per-game settings** (`DL_INK_*`, a game's `DEFINES`), with defaults about twice
+  what *The Intercept*, a list-heavy mystery and `familiar.ink` used over 300 random play-throughs
+  each (table in third_party/inkcpp/README.md). The first guesses were too small: *The Intercept*
+  needs 144 runtime-stack entries against a guessed 64.
+- **Storage per running story on the ARM9: about 20 KB** (globals 8.0 KB including the string block,
+  runner 12.0 KB), allocated when the globals and runner are created.
+- **Open: one story grows without limit.** *Panique à Mandonez* (inkcpp's tests) gains about 35
+  runtime-stack entries per choice. Story or inkcpp is unknown; FORK.md has the next step. Settle it
+  before D3, since a leak would make any long game hit the fixed limits.
+- **The build step.** A story's rebuild costs about 1.7 s (mostly inklecate's start-up); an
+  unchanged build doesn't rerun it. inklecate's error lines read `ERROR: 'NAME.ink' line N: ...`,
+  which D5 must parse for the Output panel. inklecate isn't in the full zips yet
+  (docs/toolchain-plan.md, piece 3).
+- **For D3:** create the story, globals and runner when the scene loads (the 20 KB is heap), not
+  when a conversation starts. Show each limit's use in the resource monitor (inkcpp's
+  `statistics()`), and name the full limit on the crash screen; inkcpp's own messages for a full
+  array don't say which.
+
 ## Pieces
 
 **D1 Vendor inkcpp and the build step.** `third_party/inkcpp/` (runtime only, licence, README with
@@ -108,7 +133,7 @@ before reveal, the markup bake, the 9-slice frame node, screen anchoring for 2D/
 has a scene-file form and inspector fields. The widget for the walkthrough, if one is made: the word
 that jumps lines without pre-layout.
 
-**D3 DialogueRunner.** The node: story asset property, `start(knot)`, `advance()`, `choose(i)`,
+**D3 DialogueRunner.** Before it: settle the growing story (D1 findings). The node: story asset property, `start(knot)`, `advance()`, `choose(i)`,
 signals, tag events, reading and writing ink variables from game code, save and restore through
 `DL_SAVE` (inkcpp has snapshots). The runner fetches the next line while the current one is
 revealing, or splits a fetch over frames with a time budget. A line can cost 3.6 ms on the DSi,

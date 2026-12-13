@@ -3155,6 +3155,23 @@ The plan and the owner's decisions: docs/engine-gaps-plan.md, G12.
   tests/nodes/3d/test_navigation3d.cpp. Demo: examples/looktest `play` (Walker, Wisp; the brambles'
   body is on layer 2, which the bake doesn't see, and closes its cells until burned).
 
+## Dialogue (2026-12-13; plan and state in docs/dialogue-plan.md)
+
+- **Built (D1, 2026-12-13): ink stories in the build.** Writers use ink, inkle's language. inkcpp,
+  a C++ runtime for it, is vendored in `third_party/inkcpp/` (its README lists the local changes:
+  three bug fixes, the crash screen for its checks, run-time strings in a fixed block, and the
+  limits as `DL_INK_*` settings a game can raise, with measured defaults). Playing a story allocates
+  nothing; its storage, about 20 KB on the ARM9, is made with its globals and runner. The runtime is in
+  every ROM's and PC host's link, and the linker drops it from a game that plays no story (the
+  showcase's code is the same size to the byte). Each `dialogue/NAME.ink` directly in the folder is
+  a story; files in subfolders are parts that stories INCLUDE. duality.mk runs inklecate (inkle's
+  compiler, a .NET program in `toolchain/inklecate/`, not in git) to JSON, then `tools/dlstory`
+  (inkcpp's compiler, built once into `build/tools/`) to `build/nitrofs/dialogue/NAME.bin`. Any
+  `.ink` change recompiles every story; a deleted story leaves the ROM's files. A broken story stops
+  the build with inklecate's message. Tests: tests/third_party/test_inkcpp.cpp (a story played
+  through, a full fixed limit, no allocation during play, the string block). Not yet: the DialogueRunner node (D3), inklecate
+  in the full zips, inklecate's errors in the editor's Output panel (D5).
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.
@@ -3357,3 +3374,4 @@ discussion before it's built.
 | - | Editor is bespoke (Dear ImGui + SDL3), not Godot | It links the real engine code |
 | - | A scene per screen (2026-11-28): a scene file's `"layout"` is Dual (both screens) or Single (one, its own world); two `SceneTree`s in a `SceneStage`, one per 2D engine, sharing one block of scene memory from its two ends; moving or swapping flips the engines' screens (one register bit). `Engine` and `Screen` are separate types (Option A) | The alternative, one tree with a root per screen, would split physics, cameras, GUI and pools inside. Autoloads stay "later" for state that belongs to no screen |
 | - | Groups (G5, 2026-12-11): a node's groups are `core::hashName` IDs in one fixed table of 128 {group, node} pairs shared by both trees, kept while the node exists (in the tree or not); queries scan the table and skip nodes outside the asking tree | 1 KB of RAM, no bytes on `Node` (the count shares padding with two bit-field flags). A scene file's `"groups"` key, version 9 of the binary; the inspector adds and removes them |
+| - | Dialogue in ink (D0/D1, 2026-12-13): inkcpp vendored with fixed limits, stories compiled into the ROM's files by inklecate and dlstory | No format of our own. +118 KB of ARM9 code in a game that plays a story, nothing in one that doesn't; worst line 3.6 ms on the DSi |

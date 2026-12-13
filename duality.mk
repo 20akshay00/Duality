@@ -42,6 +42,8 @@
 # dlscene and mmutil into a soundbank in build/sound.cpp (docs/learning/sound.html).
 # Input actions: INPUTFILE, if it exists, names the game's actions and their
 # buttons; dlscene turns it into build/input.cpp (core/input/input.h).
+# Dialogue: every DIALOGUEDIR/NAME.ink (default dialogue/) is an ink story, compiled by
+# inklecate and dlstory into the ROM's files as dialogue/NAME.bin (docs/dialogue-plan.md).
 # The engine provides main(); games don't write one.
 #
 # Engine objects are shared between games: compiled once per platform and set of
@@ -195,6 +197,11 @@ $(shell mkdir -p $(BUILDDIR); echo "$(sort $(GAME_SRCS))" > $(GAME_SRCS_LIST).ne
 ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/duality/asset_pipeline/*" \
                                                        -not -path "*/duality/pc_tools/*" \
                                                        -not -path "*/platform/pc/*")
+# inkcpp, the runtime that plays ink stories (third_party/inkcpp/README.md), in the ROM and the PC
+# host. The linker drops it from a game that plays no story (--gc-sections, in BlocksDS's specs).
+INKCPP_ROOT := $(DUALITY)
+include $(DUALITY)/third_party/inkcpp/inkcpp.mk
+ENGINE_SRCS += $(INKCPP_SRCS)
 
 # Game sources build into build/game/...; engine sources into the shared folder
 # (ENGINE_OBJS, below the flags: its name depends on them).
@@ -343,12 +350,15 @@ ifeq ($(DSI_SYSTEM),1)
 endif
 
 # Includes: "duality/..." from the engine, game headers relative to the game folder.
-INCLUDEFLAGS := -I$(DUALITY) -I. $(foreach path,$(LIBDIRS),-I$(path)/include)
+INCLUDEFLAGS := -I$(DUALITY) -I. $(foreach path,$(LIBDIRS),-I$(path)/include) $(INKCPP_INCLUDES)
 WARNFLAGS    := -Wall -Wno-unused-but-set-variable -Wunused-result
 
 CXXFLAGS += -std=gnu++20 $(WARNFLAGS) $(INCLUDEFLAGS) $(DEFINES) $(DS_DEFINES) $(ARCH) -O2 \
             -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti \
             -specs=$(SPECS)
+# inkcpp in the ROM: its own flags, the ARM9's.
+INKCPP_DS_FLAGS := $(INKCPP_FLAGS) $(DEFINES) $(DS_DEFINES) $(ARCH) -ffunction-sections -fdata-sections \
+                   -fno-exceptions -fno-rtti -specs=$(SPECS)
 
 DS_ENGINE_DIR := $(call engineDir,ds,$(CXX) $(CXXFLAGS))
 ENGINE_OBJS   := $(patsubst $(DUALITY)/%.cpp,$(DS_ENGINE_DIR)/%.cpp.o,$(ENGINE_SRCS))
@@ -379,10 +389,38 @@ else
 endif
 
 # The ROM's files (NitroFS, docs/learning/streaming.html): build/nitrofs/, written by the sound run
-# (streamed recordings, sounds/NAME.dls). ndstool packs the folder after the program when it
-# has any files; the ROM is packed on every build, so a changed file always gets in (it
-# takes a moment). The PC host reads the same folder.
+# (streamed recordings, sounds/NAME.dls) and the dialogue rule below (dialogue/NAME.bin). ndstool
+# packs the folder after the program when it has any files; the ROM is packed on every build, so a
+# changed file always gets in (it takes a moment). The PC host reads the same folder.
 ROMFS_DIR := $(BUILDDIR)/nitrofs
+
+# Dialogue (docs/dialogue-plan.md): each DIALOGUEDIR/NAME.ink directly in the folder is a story,
+# compiled by inklecate (inkle's ink compiler) to JSON and by dlstory to build/nitrofs/dialogue/NAME.bin,
+# which inkcpp plays. Files in subfolders are parts that stories INCLUDE, not stories. Any .ink change
+# recompiles every story (a story's includes aren't tracked one by one). No spaces in the names.
+DIALOGUEDIR ?= dialogue
+INKLECATE   ?= $(DUALITY)/toolchain/inklecate/inklecate$(if $(filter Windows_NT,$(OS)),.exe,)
+DLSTORY     := $(DUALITY)/build/tools/dlstory$(if $(filter Windows_NT,$(OS)),.exe,)
+STORIES     := $(sort $(wildcard $(DIALOGUEDIR)/*.ink))
+INK_FILES   := $(shell find -L $(DIALOGUEDIR) -name "*.ink" 2>/dev/null)
+STORY_BINS  := $(patsubst $(DIALOGUEDIR)/%.ink,$(ROMFS_DIR)/dialogue/%.bin,$(STORIES))
+# A story whose .ink was deleted or renamed leaves the ROM too.
+STALE_STORY_BINS := $(filter-out $(STORY_BINS),$(wildcard $(ROMFS_DIR)/dialogue/*.bin))
+$(if $(STALE_STORY_BINS),$(shell rm -f $(STALE_STORY_BINS)))
+
+$(ROMFS_DIR)/dialogue/%.bin: $(DIALOGUEDIR)/%.ink $(INK_FILES) $(DLSTORY)
+	@echo "  INK     $<"
+	@test -f "$(INKLECATE)" || { echo "$<: error: inklecate, ink's compiler, not found at $(INKLECATE)." \
+	    "Put it there (github.com/inkle/ink/releases) or pass INKLECATE=its path." >&2; exit 1; }
+	@mkdir -p $(@D) $(BUILDDIR)/dialogue
+	$(V)"$(INKLECATE)" -o $(BUILDDIR)/dialogue/$*.ink.json $<
+	$(V)$(DLSTORY) $(BUILDDIR)/dialogue/$*.ink.json $@
+
+# Built once for all games, like dlproject.
+$(DLSTORY): $(DUALITY)/tools/dlstory/main.cpp $(INKCPP_COMPILER_SRCS)
+	@echo "  HOSTLD  [duality] $(notdir $@)"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CXX) $(INKCPP_COMPILER_FLAGS) $(HOST_STATIC) -o $@ $^
 
 # The project file: build/project.mk from project.json, by dlproject.
 ifeq ($(HAS_PROJECT),1)
@@ -421,7 +459,7 @@ $(ARM7ELF): $(ARM7_SRCS) $(DUALITY)/duality/platform/nds/arm7/dsi_system_fifo.h
 	$(V)$(CC) $(ARM7_FLAGS) -o $@ $(ARM7_SRCS) -Wl,--start-group $(ARM7_LIBS) -Wl,--end-group
 endif
 
-$(ROM): $(ELF) $(if $(filter 1,$(DSI_SYSTEM)),$(ARM7ELF)) FORCE
+$(ROM): $(ELF) $(if $(filter 1,$(DSI_SYSTEM)),$(ARM7ELF)) $(STORY_BINS) FORCE
 	@echo "  NDSTOOL $@"
 	$(V)$(NDSTOOL) -c $@ -7 $(ARM7ELF) -9 $(ELF) -b $(GAME_ICON) "$(GAME_FULL_TITLE)" $(NDSTOOL_ARGS) \
 	    $$(if [ -n "$$(find $(ROMFS_DIR) -type f 2>/dev/null | head -n 1)" ]; then echo -d $(ROMFS_DIR); fi)
@@ -441,6 +479,13 @@ $(DS_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	@echo "  CXX     [duality] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
+
+# (More specific than the rule above: vendored C++ without the engine's flags.)
+$(DS_ENGINE_DIR)/third_party/inkcpp/%.cpp.o: $(DUALITY)/third_party/inkcpp/%.cpp
+	@echo "  CXX     [inkcpp] $*.cpp"
+	@mkdir -p $(@D)
+	$(V)$(CXX) $(INKCPP_DS_FLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)
 
 # --- Scenes ---------------------------------------------------------------------------
@@ -677,7 +722,7 @@ PC_OPT         := $(if $(filter 1,$(DEBUG)),-O0 -g3,-O1 -g)
 PC_UBSAN       := -fsanitize=undefined -fsanitize-undefined-trap-on-error
 EXE_SUFFIX     := $(if $(filter Windows_NT,$(OS)),.exe,)
 PC_EXE         := $(PCDIR)/$(NAME)$(EXE_SUFFIX)
-PC_ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/platform/nds/*")
+PC_ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/platform/nds/*") $(INKCPP_SRCS)
 PC_START_CPP   := $(PCDIR)/start_scene.cpp
 PC_FONTS_CPP   := $(PCDIR)/fonts.cpp
 PC_ART_CPP     := $(PCDIR)/art.cpp
@@ -707,7 +752,7 @@ ifeq ($(MAKECMDGOALS),pc)
 endif
 
 PC_CXXFLAGS := -std=c++20 $(PC_OPT) $(PC_UBSAN) -Wall -I$(DUALITY) -I. $(SDL_CFLAGS) $(DEFINES) \
-               -I$(DUALITY)/third_party/maxmod/include -I$(IMGUI_DIR)
+               -I$(DUALITY)/third_party/maxmod/include -I$(IMGUI_DIR) $(INKCPP_INCLUDES)
 # The DS display model (rule below): -O2 and no UBSan, except in `build pc DEBUG=1`.
 DS_DISPLAY_CXXFLAGS := $(filter-out $(PC_OPT) $(PC_UBSAN),$(PC_CXXFLAGS)) $(if $(filter 1,$(DEBUG)),$(PC_OPT),-O2 -g)
 # ImGui as its own build compiles it: no UBSan, no warnings (vendored code).
@@ -735,7 +780,7 @@ PC_OBJS        := $(PC_GAME_OBJS) $(PC_ENGINE_OBJS)
 PC_DLLS := $(if $(filter Windows_NT,$(OS)),$(patsubst /ucrt64/bin/%,$(PCDIR)/%,$(wildcard /ucrt64/bin/SDL3.dll /ucrt64/bin/libwinpthread-1.dll)))
 
 .PHONY: pc
-pc: $(PC_EXE) $(PC_DLLS)
+pc: $(PC_EXE) $(PC_DLLS) $(STORY_BINS)
 
 $(PCDIR)/%.dll: /ucrt64/bin/%.dll
 	@echo "  COPY    $@"
@@ -771,6 +816,12 @@ $(PC_ENGINE_DIR)/third_party/imgui/%.cpp.o: $(IMGUI_DIR)/%.cpp
 	@echo "  PCCXX   [imgui] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(IMGUI_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
+
+$(PC_ENGINE_DIR)/third_party/inkcpp/%.cpp.o: $(DUALITY)/third_party/inkcpp/%.cpp
+	@echo "  PCCXX   [inkcpp] $*.cpp"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CXX) $(INKCPP_FLAGS) $(DEFINES) $(PC_OPT) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)
 
 $(PC_ENGINE_DIR)/third_party/meshoptimizer/%.cpp.o: $(DUALITY)/third_party/meshoptimizer/%.cpp

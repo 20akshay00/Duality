@@ -12,6 +12,7 @@ Code that ends up in a ROM, or in the PC host that runs the game.
 |---|---|---|---|
 | [BlocksDS](https://github.com/blocksds/sdk) and its libnds | Antonio Niño Díaz and contributors | DS toolchain and hardware library | zlib / MIT-style (per component) |
 | [BlocksDS ARM7 core](https://github.com/blocksds/sdk) | Michael Noland, Jason Rogers, Dave Murphy, Antonio Niño Díaz | The ARM7 program of `DSI_SYSTEM := 1` builds, altered (`third_party/blocksds_arm7/`, v2.0.1) | zlib |
+| [inkcpp](https://github.com/JBenda/inkcpp) | Julian Benda, Brook Jensen | Playing ink stories (dialogue) on the DS and the PC host; its compiler is `tools/dlstory` (`third_party/inkcpp/`, commit a9251cf) | MIT |
 | [Maxmod](https://github.com/blocksds/maxmod) | Mukunda Johnson, Antonio Niño Díaz and contributors | Sound and music: BlocksDS's `libmm9` and ARM7 program on the DS; a headless player in the PC host (`third_party/maxmod/`, v1.25.0) | ISC |
 | [Ark Pixel](https://github.com/TakWolf/ark-pixel-font) | TakWolf | The default `Label` fonts (`third_party/ark-pixel-font/`) | SIL OFL 1.1 |
 | [font8x8](https://github.com/dhepper/font8x8) | Daniel Hepper, after IBM's VGA font via Marcel Sondaar | Debug text and the PC host's overlays (`third_party/font8x8/`) | Public domain |
@@ -23,6 +24,7 @@ PC-only code: the converters, the editor and the resource monitor. None of it is
 
 | Project | Author | Used for | Licence |
 |---|---|---|---|
+| [inklecate](https://github.com/inkle/ink) | inkle | Compiling a game's `.ink` stories to JSON (`toolchain/inklecate/`, v1.1.1, not in git) | MIT |
 | [Dear ImGui](https://github.com/ocornut/imgui) | Omar Cornut and contributors | The editor and the resource monitor (`third_party/imgui/`, v1.93.0 docking) | MIT |
 | [IBM Plex](https://github.com/IBM/plex) Sans and Mono | IBM | The tools' interface type and the docs site's text and code (`third_party/ibm-plex/`, Sans 1.1.0, Mono 2.5.0) | SIL OFL 1.1 |
 | [nlohmann/json](https://github.com/nlohmann/json) | Niels Lohmann | Reading scene files (`third_party/nlohmann/`, v3.11.3) | MIT |
