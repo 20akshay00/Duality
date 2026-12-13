@@ -29,6 +29,8 @@ later step cheaper and safer), then the rest as the game needs them.
 | G9 tidy the look test's workarounds | not started; after G4-G8 |
 | G10 sprites in the 3D world (Sprite3D) | done 2026-12-12, commit "G10: Sprite3D and AnimatedSprite3D, sprites in the 3D world"; open: frame cost of 64 sprites in melonDS (`examples/cube`, replay `sprite_crowd.txt`) |
 | G11 no VRAM writes under the shown frame | done 2026-12-12: steps 1-4 built and tested (architecture.md, "G11"); budget measured (32 KB = about 21 lines); flash gone in melonDS (owner, `examples/vram_swap`) |
+| G12a navigation: grid search and 2D | not started; method decided 2026-12-13 |
+| G12b navigation: 3D bake, agents and editor | not started; after G12a |
 
 ## G1 Quads from glTF
 
@@ -236,6 +238,154 @@ while open); this piece removes the cause for every game.
   example scene that swaps textures every second and blocks for 200 ms in `process()` shows it before
   and not after. Frame cost of `present()` with a full queue, measured.
 - **Editor:** none to build (the editor previews through the PC host, which gets the checker in 4).
+
+## G12 Navigation (enemies that find their way)
+
+- **Found:** missed in the 3D plan (2026-12-13). Nothing moves a body from A to B around walls: an enemy
+  can only walk straight at its target with `CharacterBody3D` and stop at the first wall. Comparable DS
+  engines offer a navigation component with "move toward a point / an object", a speed, a stopping
+  distance and an agent radius.
+- 2D has the same gap: a `CharacterBody2D` enemy in a top-down map can only walk straight at its target.
+
+### Decisions (owner, 2026-12-13)
+
+- **A grid, behind an interface that admits other data later.** The search (A*, pronounced "A-star":
+  the shortest path through a graph, expanding the most promising node first by "cost so far +
+  estimated cost left") asks its data only for a node's neighbours, the step costs and an estimate of the
+  distance to the goal. A grid is the first data source. A waypoint graph (hand-placed points), a layered
+  grid (floors above each other) or a navigation mesh (the floor as convex polygons) can be added later
+  as further sources, each when a game needs it, without changing the search, the queue or the agents.
+- **2D reads the tile map.** A `TileMapLayer`'s tiles with collision are the blocked cells. There is
+  nothing to bake.
+- **3D bakes a grid on the PC at build time** from the level's collision. Each cell holds a floor height
+  and flags, so ramps and stairs work. A step taller than the agent's limit is a blocked edge. Floors
+  above each other are out of scope until a layered grid is added.
+- **Flying enemies use the same grid with their own flag.** A cell is flyable when nothing solid stands at
+  the region's flight height. Fliers ignore floor heights and keep that altitude. A full 3D grid (voxels)
+  costs too much RAM and search time on the DS.
+- **Replan when the target moves or the agent is stuck.** An agent searches again when its target is more
+  than `replanDistance` cells (default 2) from the goal of its last search, or when it makes no progress
+  for `stuckTime`. There is no timer, so agents chasing a target that stands still cost no searches.
+- **Searches wait in a queue with a per-frame budget** of node expansions. When ten enemies react at
+  once, their searches spread over several frames. A long search finishes a few frames later and never
+  overruns a frame.
+- **Split into G12a (the search and 2D) and G12b (3D).** G12a gets the search tested and measured in the
+  simpler setting first.
+
+### G12a: grid search and 2D
+
+- **The search** goes in a new `core/navigation/` folder (an entry in `tools/check_layers.py`'s `ORDERS`).
+  It is plain C++ that compiles on the PC and has a test.
+  - `PathSearch<Graph>` is a template over the data source, so the inner loop makes no virtual calls. A
+    data source provides `neighbours(node, visit)`, `estimate(node, goal)` and `nodeCount()`.
+  - `NavigationGrid` is the first data source: width × height cells, 8 neighbours each, integer step costs
+    10 straight and 14 diagonal, and an octile distance estimate (the exact cost on an open grid). A
+    diagonal step needs both side cells open, so paths never cut a wall's corner.
+  - Per-cell scratch (cost so far, the direction it came from, and a search stamp, so a new search needs
+    no clearing) lives in one buffer. Only one search runs at a time, so one buffer serves the whole
+    game. Its size comes from the largest region in the scene. The open list is a binary heap in a fixed
+    pool that panics with a clear message when full. Nothing is allocated during gameplay.
+  - `step(budget)` expands at most `budget` nodes and returns Running, Found or NoPath. The same search
+    run in one call or in many must give the same path (a test checks it).
+  - A goal or start cell that is blocked moves to the nearest open cell within 2 cells. If none is open,
+    the search returns NoPath at once.
+- **String pulling** turns the cell path into a few corner points. From each kept point it skips ahead
+  while a straight line to the next point crosses only open cells, walking the line cell by cell (a
+  supercover line, which visits every cell the line touches) with the same corner rule. The result
+  holds at most `MAX_PATH_POINTS` points (32). It runs inside the queue's budget.
+- **`NavigationQueue`** belongs to the region. It serves requests in order and spends the region's
+  `expansionsPerFrame` (a project setting, default set from the measurement below) each frame.
+- **`NavigationRegion2D`** has the properties `tileMap` (a path to a `TileMapLayer`) and `collisionMask`
+  (tiles with a shape on these layers block). At `engineEnterTree` it builds a one-bit blocked grid (a
+  64×64-tile map takes 512 bytes) and updates a cell when the tile map changes one. If `TileMapLayer`
+  has no change notification yet, G12a adds one. A tile with any shape blocks, including slopes and
+  partial shapes. 2D navigation is for top-down maps; side-view maps with gravity and jumps are out of
+  scope.
+- **`NavigationAgent2D`** is a child of a `CharacterBody2D` with these members:
+  - properties: `region` (a path; empty means the scene's only region, and the agent panics if there are
+    several), `target` (a position), `targetNode` (a path, which overrides `target`), `speed` (pixels per
+    second), `stoppingDistance`, `replanDistance` (cells), `stuckTime` (seconds) and `drivesBody`;
+  - signals: `reached` and `noPath`;
+  - methods: `setTarget`, `stop`, `isMoving`, `nextPoint` and `desiredVelocity`.
+  - With `drivesBody` on (the default), the agent sets the body's velocity toward the next point each
+    frame and calls `moveAndSlide`. With it off, a script reads `desiredVelocity` and moves the body itself.
+  - The agent reaches a path point when within half a cell of it, and its target when within
+    `stoppingDistance`.
+  - When stuck, the agent replans once. Stuck again at the same point, it emits `noPath` and stops.
+- **Scene files and editor:** both node types in the scene file and the inspector, with `///` docs.
+  - With a region selected, the 2D viewport tints blocked cells.
+  - A path preview tool takes two clicks in the viewport and draws the found path, its points before and
+    after string pulling, and the number of expansions.
+- **Tests:** the search on small hand-made grids (straight line, around a wall, no path, the corner
+  rule, the same path in one step or many, start or goal in a wall); string pulling; a region built
+  from a tile map, and a tile edit seen by the next search; an agent in a PC test scene reaching its
+  target around a wall.
+- **Done when:**
+  - a top-down scene (a new `chase` scene in `examples/showcase`) has three enemies reaching the player
+    around walls, and replanning when the player moves;
+  - in melonDS, a replay measures the cost of one expansion, the worst search on that map, and the
+    frame cost with all three agents replanning at once;
+  - `expansionsPerFrame`'s default is set from those numbers so that navigation stays under a stated
+    share of the frame (proposal: 1 ms of the 16.7 ms frame; the owner confirms the share).
+
+### G12b: 3D bake, agents and editor
+
+*Depends:* G12a.
+
+- **`NavigationRegion3D`** has the properties `cellSize` (metres), `cells` (columns × rows, at most
+  128×128), `agentRadius`, `agentHeight`, `maxStep`, `maxSlope` (degrees), `flyHeight` and `overrides`.
+  The region's position is the grid's corner. Each cell takes 2 bytes, a height (`u8`, in steps of the
+  region's height range / 255) and flags (`u8`: walkable, flyable, room for 6 more), so a 64×64 region
+  takes 8 KB of ROM. It is loaded into RAM when the scene loads.
+- **The bake** runs in the scene converter (`asset_pipeline/scenes/`) on the PC, so it costs the DS
+  nothing. Its result is written into the generated data the way collision meshes are
+  (`asset_pipeline/models/collision_mesh_builder.h`). Its input is every `StaticBody3D` in the scene,
+  each shape placed by its transform (collision meshes from `...-col` nodes, and the other shapes).
+  - **Floor:** a ray cast straight down through the cell's centre finds the highest surface facing up
+    within `maxSlope`.
+  - **Walkable:** there is a floor, `agentHeight` of clear space above it, and no wall within
+    `agentRadius` (walls are grown by the radius, so one radius serves the whole region; a larger enemy
+    needs a second region).
+  - **Edges:** a step between neighbouring cells is allowed when their heights differ by at most
+    `maxStep`. The grid data source checks this in `neighbours`.
+  - **Flyable:** nothing solid within `agentRadius` of the cell's centre at `flyHeight`.
+  - **Overrides:** rectangles of cells with forced flags, painted in the editor and applied last. They
+    fix the bake where it is wrong (a gap a door will close, a ledge enemies should avoid).
+  - **Ideas:** Recast (the open-source navigation mesh baker) builds walkable cells the same way, with a
+    height field, a clearance test and walls grown by the radius. The bake takes only these ideas and
+    names Recast in CREDITS.md's "Referenced" section.
+- **At run time:** `setBlocked(cellRect, bool)` closes and opens cells for doors and bridges. The next
+  search sees the change.
+- **`NavigationAgent3D`** has the same members as the 2D agent, plus `mode` (Walk or Fly).
+  - A walker drives the body's horizontal velocity and leaves its vertical velocity to gravity and
+    `moveAndSlide`.
+  - A flier steers toward the next point at `flyHeight` and uses only flyable cells.
+  - String pulling in 3D also checks the height step along the line, so a straight run never skips the
+    stairs.
+- **Editor:**
+  - With a region selected, the 3D viewport draws each cell as a quad at its height, coloured by its flags
+    (walkable, flyable, both, neither).
+  - The editor runs the same baker in-process, when the region is selected and again when the scene is
+    saved. A "Bake" button re-runs it.
+  - A brush paints overrides on the grid.
+  - The path preview from G12a works in the 3D viewport, for Walk and Fly.
+- **Tests:** the bake on small synthetic levels (a ramp within `maxSlope` is walkable, a steeper one is
+  not; a step over `maxStep` blocks the edge; a low ceiling blocks; walls grown by the radius; the
+  flyable flag; an override wins); a search over stairs; `setBlocked`.
+- **Done when:**
+  - in `examples/looktest`'s `play` scene, a walking enemy reaches the wizard around the ruin's walls and
+    up a ramp or stairs, and a flying enemy crosses over a low wall the walker goes around;
+  - in melonDS, a replay measures the cost of one search on that level and of the agents replanning at
+    once, and the cost stays within G12a's budget;
+  - the bake's time on the PC is recorded, so a slow build has a known cause.
+
+### Not now (each added when a game needs it)
+
+- Waypoint graphs, layered grids for floors above each other, and navigation meshes: further data
+  sources for `PathSearch`.
+- Agents avoiding each other. They bump through physics only.
+- Several agent radii in one region.
+- Flight at varying heights.
 
 ## Not gaps (recorded so nobody builds them)
 
