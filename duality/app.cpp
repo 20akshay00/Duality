@@ -4,6 +4,7 @@
 #include "duality/core/assert.h"
 #include "duality/core/debug.h"
 #include "duality/core/input/input.h"
+#include "duality/core/navigation/navigation_cost.h"
 #include "duality/frame_watch.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/object/registry.h"
@@ -27,9 +28,16 @@ bool showTimes_ = false, shownTimes_ = false;
 InputReplay replay_; // apply == nullptr: no replay
 int replayFrame_ = 0;
 bool replayEnded_ = false;
+// Path finding over the whole run (not just the worst second), for the overlay's "nav" row (G12a's
+// measurement of a unit's cost). Only frames that did work count: a frame with none once timed 1162 us
+// in melonDS, so something outside the search can land in the window. That only ever adds time, so the
+// best rate (over frames with enough work to time) is the search's own cost.
+NavigationCost navigationWorst_, navigationTotal_;
+uint32_t navigationBestNsPerUnit_ = 0;
+constexpr uint32_t NAV_RATE_MIN_UNITS = 32;
 
 // The overlay (showFrameTimes): rows 0.. of the debug layer.
-constexpr int OVERLAY_ROWS = FRAME_STAGE_COUNT + 5;
+constexpr int OVERLAY_ROWS = FRAME_STAGE_COUNT + 6;
 
 void drawFrameTimes(const FrameWatch::Second &s, const char *title)
 {
@@ -43,6 +51,12 @@ void drawFrameTimes(const FrameWatch::Second &s, const char *title)
     // The 3D list's send: the hardware's time while the CPU waits for VBlank (platform.h).
     debug::printAt(row++, 0, "3d send %u max %u          ", unsigned(s.geometrySendMicros),
                    unsigned(s.slowestGeometrySendMicros));
+    // Path finding since the start, frames with work only: the slowest (us, units), then ns per unit
+    // on average and at best.
+    const uint32_t units = navigationTotal_.units;
+    const uint32_t nsPerUnit = units ? uint32_t(uint64_t(platform::ticksToMicros(navigationTotal_.ticks)) * 1000 / units) : 0;
+    debug::printAt(row++, 0, "nav %uus %uu %u/%uns     ", unsigned(platform::ticksToMicros(navigationWorst_.ticks)),
+                   unsigned(navigationWorst_.units), unsigned(nsPerUnit), unsigned(navigationBestNsPerUnit_));
 }
 
 void clearFrameTimes()
@@ -101,6 +115,20 @@ void start()
         clock.lap(FrameStage::Gui);
         stage_.process();
         clock.lap(FrameStage::Process);
+        if (const NavigationCost nav = navigationFrameCost; nav.units > 0)
+        {
+            if (nav.ticks > navigationWorst_.ticks)
+                navigationWorst_ = nav;
+            navigationTotal_.ticks += nav.ticks;
+            navigationTotal_.units += nav.units;
+            if (nav.units >= NAV_RATE_MIN_UNITS) // ticks of a frame's search: well under 2^32 / 1000
+            {
+                const uint32_t rate = platform::ticksToMicros(nav.ticks * 1000) / nav.units;
+                if (navigationBestNsPerUnit_ == 0 || rate < navigationBestNsPerUnit_)
+                    navigationBestNsPerUnit_ = rate;
+            }
+        }
+        navigationFrameCost = {};
         tweens::update(); // after process(), before propagate(): this frame shows them
         clock.lap(FrameStage::Tweens);
         stage_.updateTransitions(); // the scenes' transitions and a move's or swap's (transition.h)

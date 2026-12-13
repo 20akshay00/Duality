@@ -27,6 +27,12 @@
 #define DL_HOT
 #endif
 
+// DL_HOT_HELPER on a small function a DL_HOT one calls: always inlined, so it runs inside the hot
+// function (in ITCM, as ARM code) instead of as a Thumb call out to main RAM. GCC doesn't inline
+// on its own across that boundary: a lambda and a template member called by PathSearch::step stayed
+// out of line until marked (nm on the ELF shows where each function went).
+#define DL_HOT_HELPER __attribute__((always_inline))
+
 // DL_ARM_FILE at the top of a .cpp file, before its other includes: on the DS, everything after it in
 // that file is 32-bit ARM code, not Thumb. Thumb has no 64-bit multiply instruction, so code heavy in
 // 64-bit products (the 3D collision casts) runs about 1.5 times slower as Thumb (measured in melonDS).

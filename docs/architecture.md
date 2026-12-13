@@ -3062,6 +3062,56 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   Tests: tests/render/test_particles.cpp, test_particle_quads.cpp, tests/nodes/3d/test_particles3d.cpp,
   tests/asset_pipeline/test_effect_converter.cpp. Demo: examples/cube `sparks`.
 
+## Navigation (G12, 2026-12-13)
+
+The plan and the owner's decisions: docs/engine-gaps-plan.md, G12.
+
+- **Built (G12a): grid search and 2D.** `core/navigation/` is plain integer C++: `NavigationGrid` (one
+  bit a cell, 8 neighbours, costs 10/14, octile estimate, no corner cutting; `lineOpen` is a supercover
+  line with the same corner rule), `PathSearch<Graph>` (A* with a binary heap and decrease-key, so the
+  open list never holds a node twice; `step(budget)` gives the same path however it is split),
+  `StringPull<Graph>` (walks back from the goal, keeps the 32 points nearest the start, `truncated` past
+  that), `NavigationQueue<Graph>` (requests linked in by their owners, served in order; work units are
+  expansions plus cells looked at by string pulling; blocked ends snap to an open cell within 2).
+- **Memory.** `SearchMemory::shared()`: 16 bytes a cell of the largest region (8 scratch with a stamp in
+  the cost's top byte, 8 open list), allocated with `new` when a region builds its grid on its first
+  frame and grown only by a larger map; its `user` keeps two regions' searches from interleaving. A
+  region's blocked bits are allocated the same way. Neither happens again while the map stays the same.
+- **Rows a power of two apart** (measured, melonDS, 2026-12-13): with `node % width` in the estimate, a
+  unit cost 11.0 us on average and the chase replay's worst navigation frame 1288 us (154 units); the
+  ARM9 has no divide instruction. The grid's stride is now the width rounded up to a power of two, so x
+  and y are a mask and a shift; the search memory holds the unused node numbers past the width. That
+  gave 9.0 us a unit, 1073 us for the worst frame: division was a fifth of the cost.
+- **The search runs from ITCM.** `PathSearch::step` is `DL_HOT`, and everything it calls is
+  `DL_HOT_HELPER` (always inlined): GCC left the neighbour visit, its lambda and the heap's pop out of
+  line as Thumb in main RAM even with `step` in ITCM (`nm` on the ELF shows where each went). The
+  neighbours are listed into an array and handled in one loop, so the work isn't copied into each of the
+  8 neighbour cases: `step` is 3.4 KB of ITCM (7 KB before that). Measured (melonDS, chase replay):
+  4.0 us a unit at best, 4.7 on average; the worst frame 739 us for 154 units (4.8 us a unit).
+- **`expansionsPerFrame` defaults to 200** (recommended share, open to the owner's change: navigation under
+  1 ms of the 16.7 ms frame): 200 x 4.8 us = 960 us. A game with time to spare raises it per region.
+- **Nodes** (`nodes/2d/navigation/`, above physics): `NavigationRegion2D` (a tile with any shape on a
+  layer in `collisionMask` blocks; rebuilt when the `TileMapLayer`'s map changes, which is the only
+  change a tile map can have: there is no per-cell edit yet) and `NavigationAgent2D` (a child of a
+  `CharacterBody2D`; replans when the target leaves `replanDistance` cells of the last goal, or once when
+  stuck; a corner counts as passed within an eighth of a cell, since half a cell let the body cut the
+  corner and rest on the wall's edge).
+- **Changed from the plan:** `expansionsPerFrame` is a property of the region, not a project setting
+  (the region owns the queue, and project settings don't reach the engine at run time); each region has
+  its own queue, sharing the one search memory.
+- **Editor:** `NavigationRegionGizmo` tints blocked cells of the selected region; Ctrl+click places a
+  preview start and goal (handles to drag) and draws the search's cells, the pulled points and the
+  expansions.
+- Tests: tests/core/test_navigation.cpp, tests/nodes/2d/test_navigation2d.cpp. Demo: examples/showcase
+  `chase` (map written by make_chase_map.py), replay `replays/chase_run.txt`: on the PC, 9 of 900
+  frames do navigation work, at most 154 units.
+- **Measured on the overlay**, since melonDS's log can't be read by a session: regions add their queue's
+  ticks and units to `navigationFrameCost` (`core/navigation/navigation_cost.h`), and the frame-time
+  overlay's last row, `nav Xus Yu A/Bns`, shows, since the start and over frames with work only, the
+  slowest navigation frame (X us, Y units) and a unit's cost in ns on average (A) and at best (B, over
+  frames of 32 units or more). Best, because a frame with no work once timed 1162 us: something outside
+  the search can land in the window, and that only adds time.
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.

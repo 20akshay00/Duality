@@ -532,6 +532,12 @@ catch (const std::exception &e) { errors.push_back(path + ": error: " + e.what()
     where: ["tests/main.cpp"] },
 
   // --- Memory and low level ------------------------------------------------
+  { name: "new T[n]() and delete[]", since: "C++98", cat: "Memory and low level",
+    summary: "Refresher. `new T[n]` takes room for n objects from the heap; the `()` after it sets them to zero (value-initialisation), without it plain structs hold whatever was there. Memory from `new[]` must go back with `delete[]`, never plain `delete`. The engine does this only at scene load (a navigation region's grid), never during gameplay.",
+    code: `nodes = new SearchNode[size_t(count)]();   // zeroed
+open = new OpenEntry[size_t(count)];        // not zeroed: written before read
+delete[] nodes;`,
+    where: ["duality/core/navigation/search_memory.cpp", "duality/nodes/2d/navigation/navigation_region2d.cpp"] },
   { name: "Pointers to members (&Class::member, obj.*p)", since: "C++98", cat: "Classes",
     summary: "&Bow::arrows is not an address in memory but an offset-like handle to 'the arrows member of any Bow'. Apply it to an object with obj.*p (or ptr->*p). Pointers to member functions work the same way: (obj.*setter)(value). The registry stores one per property so it can read and write fields by name.",
     julia: "Like getfield(obj, :arrows) with the field symbol fixed at compile time.",

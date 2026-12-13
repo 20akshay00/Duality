@@ -29,7 +29,7 @@ later step cheaper and safer), then the rest as the game needs them.
 | G9 tidy the look test's workarounds | not started; after G4-G8 |
 | G10 sprites in the 3D world (Sprite3D) | done 2026-12-12, commit "G10: Sprite3D and AnimatedSprite3D, sprites in the 3D world"; open: frame cost of 64 sprites in melonDS (`examples/cube`, replay `sprite_crowd.txt`) |
 | G11 no VRAM writes under the shown frame | done 2026-12-12: steps 1-4 built and tested (architecture.md, "G11"); budget measured (32 KB = about 21 lines); flash gone in melonDS (owner, `examples/vram_swap`) |
-| G12a navigation: grid search and 2D | not started; method decided 2026-12-13 |
+| G12a navigation: grid search and 2D | done 2026-12-13, not committed (architecture.md, "Navigation"): 4.0-4.8 us a unit in melonDS, `expansionsPerFrame` 200 (under 1 ms) |
 | G12b navigation: 3D bake, agents and editor | not started; after G12a |
 
 ## G1 Quads from glTF

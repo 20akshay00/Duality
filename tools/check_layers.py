@@ -41,11 +41,14 @@ LAYERS = {
 
 # Subfolder order inside a folder, lowest first.
 ORDERS = {
+    # navigation is plain integer code (grid search); it needs nothing above the loose headers.
+    "duality/core": ["math", "memory", "input", "navigation"],
     "duality/core/math": ["scalar", "linalg", "geometry"],
     # 2d and 3d don't include each other; their order here is arbitrary.
     "duality/render": ["text", "textures", "2d", "3d"],
     # physics and effects don't include each other; their order here is arbitrary.
-    "duality/nodes/2d": ["canvas", "physics", "effects"],
+    # navigation steers physics bodies around tile maps: above both.
+    "duality/nodes/2d": ["canvas", "physics", "effects", "navigation"],
     # sound, fonts, maps and models don't include each other; their order here is arbitrary.
     "duality/asset_pipeline": ["project", "source_code", "art", "sound", "fonts", "maps", "models", "scenes"],
     # tree_edits and value_edits don't include each other; their order here is arbitrary.

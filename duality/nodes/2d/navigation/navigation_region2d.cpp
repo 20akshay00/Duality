@@ -1,0 +1,136 @@
+#include "duality/nodes/2d/navigation/navigation_region2d.h"
+
+#include "duality/nodes/tree/scene_tree.h"
+#include "duality/core/navigation/navigation_cost.h"
+#include "duality/platform/platform.h"
+
+#include <cstring>
+
+DL_TYPE(NavigationRegion2D,
+        DL_FIELD(tileMap),
+        DL_FIELD(collisionMask),
+        DL_FIELD(expansionsPerFrame));
+
+namespace {
+NavigationRegion2D *regionsInTrees = nullptr;
+}
+
+NavigationRegion2D::~NavigationRegion2D()
+{
+    queue_.clear();
+    delete[] bits_;
+}
+
+void NavigationRegion2D::engineEnterTree()
+{
+    nextRegion_ = regionsInTrees;
+    regionsInTrees = this;
+}
+
+void NavigationRegion2D::engineExitTree()
+{
+    queue_.clear();
+    for (NavigationRegion2D **link = &regionsInTrees; *link; link = &(*link)->nextRegion_)
+        if (*link == this)
+        {
+            *link = nextRegion_;
+            break;
+        }
+    nextRegion_ = nullptr;
+}
+
+NavigationRegion2D *NavigationRegion2D::only(const SceneTree *tree)
+{
+    NavigationRegion2D *found = nullptr;
+    for (NavigationRegion2D *r = regionsInTrees; r; r = r->nextRegion_)
+        if (r->tree() == tree)
+        {
+            DL_ASSERT(!found, "several NavigationRegion2Ds ('%s', '%s'): set the agent's region", found->name(),
+                      r->name());
+            found = r;
+        }
+    return found;
+}
+
+bool NavigationRegion2D::hasGrid()
+{
+    const TileMapData *map = tileMap ? tileMap->map() : nullptr;
+    if (map != builtFrom_)
+        build();
+    return builtFrom_ != nullptr;
+}
+
+void NavigationRegion2D::build()
+{
+    queue_.clear(); // waiting requests name cells of the old grid; their agents ask again
+    builtFrom_ = tileMap ? tileMap->map() : nullptr;
+    if (!builtFrom_)
+    {
+        grid_ = NavigationGrid();
+        return;
+    }
+    const TileMapData &map = *builtFrom_;
+    const int bytes = NavigationGrid::bitBytes(map.width(), map.height());
+    if (bytes > bitBytes_)
+    {
+        delete[] bits_;
+        bits_ = new uint8_t[size_t(bytes)];
+        bitBytes_ = bytes;
+    }
+    std::memset(bits_, 0, size_t(bytes));
+    grid_ = NavigationGrid(map.width(), map.height(), bits_);
+    SearchMemory::shared().reserve(grid_.nodeCount());
+    cellSize_ = map.tileSet().tileSize();
+    const TileMapLayer &layer = *tileMap;
+    if (!layer.collisionEnabled || !(layer.collisionLayer & collisionMask))
+        return;
+    for (int y = 0; y < map.height(); ++y)
+        for (int x = 0; x < map.width(); ++x)
+        {
+            const int tile = tile_cell::tile(map.cell(x, y));
+            const TileCollisionShape *first = nullptr;
+            if (tile >= 0 && map.tileSet().collisionShapes(tile, first) > 0)
+                grid_.setBlocked(x, y, true);
+        }
+}
+
+int NavigationRegion2D::cellAt(Vector2 world) const
+{
+    const Vector2 local = world - origin();
+    int x = local.x.floorToInt() / cellSize_, y = local.y.floorToInt() / cellSize_;
+    x = local.x < 0 ? -1 : x; // left of or above the grid: clamped below
+    y = local.y < 0 ? -1 : y;
+    x = x < 0 ? 0 : x >= grid_.width() ? grid_.width() - 1 : x;
+    y = y < 0 ? 0 : y >= grid_.height() ? grid_.height() - 1 : y;
+    return grid_.node(x, y);
+}
+
+Vector2 NavigationRegion2D::cellCentre(int cell) const
+{
+    const fx12 half = fx12(cellSize_) / 2;
+    return origin() + Vector2{fx12(grid_.nodeX(cell) * cellSize_) + half, fx12(grid_.nodeY(cell) * cellSize_) + half};
+}
+
+void NavigationRegion2D::request(NavigationRequest &request, Vector2 from, Vector2 to)
+{
+    DL_ASSERT(hasGrid(), "'%s': no grid (set tileMap to a TileMapLayer with a map)", name());
+    queue_.submit(request, cellAt(from), cellAt(to));
+}
+
+void NavigationRegion2D::finishAll()
+{
+    if (!hasGrid())
+        return;
+    while (!queue_.idle())
+        queue_.process(1 << 20);
+}
+
+void NavigationRegion2D::engineProcess()
+{
+    if (!hasGrid())
+        return;
+    const uint32_t t0 = platform::ticks(); // for the frame-time overlay's "nav" row
+    const int units = queue_.process(expansionsPerFrame);
+    navigationFrameCost.ticks += platform::ticks() - t0;
+    navigationFrameCost.units += uint32_t(units);
+}
