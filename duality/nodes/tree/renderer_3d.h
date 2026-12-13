@@ -43,6 +43,7 @@
 #include "duality/core/math/linalg/projection.h"
 #include "duality/core/math/linalg/transform3d.h"
 #include "duality/core/math/linalg/vector2.h"
+#include "duality/core/memory/engine_limits.h"
 #include "duality/platform/gx_command.h"
 #include "duality/platform/vram_recipe.h"
 #include "duality/render/3d/particle_quads.h"
@@ -115,9 +116,10 @@ MeshInstance3D *pick(Node &root, const ViewPoint &view, Vector2 screenPoint, int
 // Translucent meshes (a material's alpha below 255, or an A3I5 / A5I3 texture) are added after the
 // opaque ones, farthest first (by their origin's depth from the camera), and the frame swaps with manual
 // sorting so the hardware keeps that order. Past this many in a frame, the rest are added unsorted.
-constexpr int MAX_SORTED_TRANSLUCENT = 64;
+// Both lists are on the stack (core/memory/engine_limits.h).
+constexpr int MAX_SORTED_TRANSLUCENT = DL_SORTED_TRANSLUCENT;
 // Opaque Sprite3Ds kept for one run after the walk; more are drawn each with its own BEGIN.
-constexpr int MAX_OPAQUE_SPRITES = 64;
+constexpr int MAX_OPAQUE_SPRITES = DL_OPAQUE_SPRITES_3D;
 
 // Who has the screen's toon table this frame.
 enum class ShadeTable : uint8_t

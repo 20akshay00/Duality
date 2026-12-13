@@ -59,7 +59,7 @@ int PhysicsServer3D::find(const OverlapPair &p) const
 
 void PhysicsServer3D::insert(const OverlapPair &p)
 {
-    DL_ASSERT(count_ < DL_OVERLAPS, "3D collision: more than %d overlapping pairs (raise DL_OVERLAPS)", DL_OVERLAPS);
+    DL_ASSERT(count_ < DL_OVERLAPS, "3D collision: more than %d overlapping pairs (Project Settings > Engine limits > Overlapping pairs)", DL_OVERLAPS);
     int i = count_;
     while (i > 0 && before(p, pairs_[i - 1]))
     {
@@ -111,7 +111,7 @@ void PhysicsServer3D::update()
         for (CollisionObject3D *b = first_; b; b = b->next_)
             if (b != a && (a->mask & b->layer) && CollisionObject3D::test(a->world_, a->shape, b->world_, b->shape))
             {
-                DL_ASSERT(now < DL_OVERLAPS, "3D collision: more than %d overlapping pairs (raise DL_OVERLAPS)",
+                DL_ASSERT(now < DL_OVERLAPS, "3D collision: more than %d overlapping pairs (Project Settings > Engine limits > Overlapping pairs)",
                           DL_OVERLAPS);
                 scratch_[now++] = {a, b};
             }
@@ -261,7 +261,7 @@ int PhysicsServer3D::piecesNear(Vector3 lo, Vector3 hi, int mask, const Collisio
                 out[count++] = {o, triangles[i]};
             continue;
         }
-        DL_ASSERT(count < capacity, "more than %d bodies and triangles near one moving body (DL_NEAR_PIECES)",
+        DL_ASSERT(count < capacity, "more than %d bodies and triangles near one moving body (Project Settings > Engine limits > Pieces near a body)",
                   capacity);
         out[count++] = {o, -1};
     }

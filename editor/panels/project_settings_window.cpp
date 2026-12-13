@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -95,9 +96,11 @@ void ProjectSettingsWindow::open(const std::string &projectFolder)
     errors.clear();
     input_ = InputMapFile{};
     if (const std::optional<std::string> inputText = readText(folder_ + "/input.json"))
-        if (!readInputMapFile(*inputText, input_, errors))
+        if (!readInputMapFile(*inputText, input_, errors, projectLimit(project_, "inputActions")))
             inputError_ = "input.json: " + errors.front();
     actionNames_.clear();
+    limitDrafts_.clear();
+    limitProblem_.clear();
     ImGui::SetWindowFocus("Project Settings");
 }
 
@@ -138,6 +141,11 @@ bool ProjectSettingsWindow::draw(const std::vector<std::string> &sceneNames,
             if (ImGui::BeginTabItem("Input map"))
             {
                 drawInputMap(log);
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Engine limits"))
+            {
+                saved |= drawEngineLimits(log);
                 ImGui::EndTabItem();
             }
             ImGui::EndTabBar();
@@ -350,9 +358,223 @@ bool ProjectSettingsWindow::saveProject(OutputLog &log)
     }
     if (project_.name != savedProject_.name)
         log.info("The ROM is now " + project_.name + ".nds (from the next build)");
+    if (project_.limits != savedProject_.limits)
+        log.info("Engine limits changed: the next build compiles the engine for them (once, a few minutes)");
     savedProject_ = project_;
     log.info("Saved project.json");
     return true;
+}
+
+// --- Engine limits ---------------------------------------------------------------------------------
+
+namespace {
+
+// "64 KB", "1.5 KB", "300 B", "-2 KB".
+std::string bytesText(long long bytes)
+{
+    const long long size = bytes < 0 ? -bytes : bytes;
+    char text[32];
+    if (size >= 1024 * 1024)
+        std::snprintf(text, sizeof text, "%.1f MB", double(bytes) / (1024 * 1024));
+    else if (size >= 1024 && size % 1024 == 0)
+        std::snprintf(text, sizeof text, "%lld KB", bytes / 1024);
+    else if (size >= 1024)
+        std::snprintf(text, sizeof text, "%.1f KB", double(bytes) / 1024);
+    else
+        std::snprintf(text, sizeof text, "%lld B", bytes);
+    return text;
+}
+
+// Memory sizes are edited in KB (their step).
+int limitUnit(const EngineLimit &l) { return l.step == 1024 ? 1024 : 1; }
+
+std::string limitValueText(const EngineLimit &l, int value)
+{
+    return limitUnit(l) == 1024 ? bytesText(value) : std::to_string(value);
+}
+
+constexpr int DS_STACK_BYTES = 16 * 1024;   // the ARM9's stack, in DTCM
+constexpr int STACK_WARNING_BYTES = 4 * 1024; // more than this over the defaults is worth a warning
+
+} // namespace
+
+bool ProjectSettingsWindow::drawLimitRow(const EngineLimit &l)
+{
+    ImGui::PushID(l.key);
+    ImGui::TableNextRow();
+    const int value = projectLimit(project_, l.key);
+    const bool changedFromDefault = value != l.defaultValue;
+
+    ImGui::TableNextColumn();
+    ImGui::AlignTextToFramePadding();
+    if (changedFromDefault)
+        ImGui::TextColored(colour(monitor_style::INK), "%s", l.label);
+    else
+        ImGui::TextColored(colour(monitor_style::MUTED), "%s", l.label);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+        ImGui::SetTooltip("%s\n\nDefault %s; allowed %s to %s%s.\nproject.json: \"limits\": { \"%s\": ... } (the engine's %s)",
+                          l.help, limitValueText(l, l.defaultValue).c_str(), limitValueText(l, l.minValue).c_str(),
+                          limitValueText(l, l.maxValue).c_str(),
+                          l.step > 1 && limitUnit(l) == 1 ? (", in steps of " + std::to_string(l.step)).c_str() : "",
+                          l.key, l.macro);
+
+    ImGui::TableNextColumn();
+    const int unit = limitUnit(l);
+    int &draft = limitDrafts_[l.key];
+    if (ImGui::GetActiveID() != ImGui::GetID("##value"))
+        draft = value / unit;
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6);
+    ImGui::InputInt("##value", &draft, 0, 0);
+    bool changed = false;
+    if (ImGui::IsItemDeactivatedAfterEdit())
+    {
+        const long long wanted = (long long)draft * unit;
+        limitProblem_ = engineLimitProblem(l, wanted);
+        if (limitProblem_.empty() && wanted != value)
+        {
+            if (wanted == l.defaultValue)
+                project_.limits.erase(l.key);
+            else
+                project_.limits[l.key] = int(wanted);
+            changed = true;
+        }
+    }
+    if (unit == 1024)
+    {
+        ImGui::SameLine(0, editor_metrics::inGroup());
+        ImGui::TextDisabled("KB");
+    }
+
+    // What the change costs, or that it is the default.
+    ImGui::TableNextColumn();
+    ImGui::AlignTextToFramePadding();
+    if (!changedFromDefault)
+        ImGui::TextDisabled("default");
+    else
+    {
+        const long long ram = (long long)(value - l.defaultValue) * l.ramBytes;
+        const long long stack = (long long)(value - l.defaultValue) * l.stackBytes;
+        std::string cost = "default " + limitValueText(l, l.defaultValue);
+        if (ram != 0)
+            cost += ", " + std::string(ram > 0 ? "+" : "") + bytesText(ram) + " RAM";
+        if (stack != 0)
+            cost += ", " + std::string(stack > 0 ? "+" : "") + bytesText(stack) + " stack";
+        ImGui::TextColored(colour(monitor_style::MUTED), "%s", cost.c_str());
+        ImGui::SameLine(0, editor_metrics::betweenGroups());
+        if (ImGui::SmallButton("Reset"))
+        {
+            project_.limits.erase(l.key);
+            limitProblem_.clear();
+            changed = true;
+        }
+    }
+    ImGui::PopID();
+    return changed;
+}
+
+bool ProjectSettingsWindow::drawEngineLimits(OutputLog &log)
+{
+    if (!projectError_.empty())
+    {
+        problems({projectError_});
+        return false;
+    }
+    ImGui::TextWrapped("What the engine sets aside when the game starts, so that nothing is allocated while it plays. "
+                       "Past a limit the game stops with a message that names it (a few only leave things out: "
+                       "hover a name). Raising one costs RAM, of which a DS has 4 MB in all. A change rebuilds the "
+                       "engine for this game at its next build, once.");
+    ImGui::Spacing();
+
+    // The cost of every change together, so a hidden one still shows.
+    long long ram = 0, stack = 0;
+    int changedCount = 0, changedAdvanced = 0;
+    for (const EngineLimit &l : engineLimits())
+    {
+        const int value = projectLimit(project_, l.key);
+        ram += (long long)(value - l.defaultValue) * l.ramBytes;
+        stack += (long long)(value - l.defaultValue) * l.stackBytes;
+        if (value != l.defaultValue)
+        {
+            changedCount++;
+            changedAdvanced += l.everyGame ? 0 : 1;
+        }
+    }
+    if (changedCount == 0)
+        ImGui::TextDisabled("Every limit has its default.");
+    else
+    {
+        ImGui::Text("%d changed: %s%s of RAM", changedCount, ram >= 0 ? "+" : "", bytesText(ram).c_str());
+        if (stack != 0)
+        {
+            ImGui::SameLine();
+            const std::string text = ", " + std::string(stack > 0 ? "+" : "") + bytesText(stack) + " of stack (" +
+                                     bytesText(DS_STACK_BYTES) + " in all)";
+            if (stack > STACK_WARNING_BYTES)
+                ImGui::TextColored(colour(monitor_style::WARN), "%s: a deep call may overflow it", text.c_str());
+            else
+                ImGui::TextUnformatted(text.c_str());
+        }
+    }
+    ImGui::Spacing();
+
+    bool changed = false;
+    const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit;
+    auto rows = [&](const char *id, auto shown) {
+        if (!ImGui::BeginTable(id, 3, flags))
+            return;
+        ImGui::TableSetupColumn("Limit", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 11);
+        ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("Cost", ImGuiTableColumnFlags_WidthStretch);
+        for (const EngineLimit &l : engineLimits())
+            if (shown(l))
+                changed |= drawLimitRow(l);
+        ImGui::EndTable();
+    };
+
+    ImGui::SeparatorText("Memory");
+    rows("##memory", [](const EngineLimit &l) { return l.everyGame; });
+
+    ImGui::Spacing();
+    const std::string advanced = changedAdvanced ? "Advanced (" + std::to_string(changedAdvanced) + " changed)###advanced"
+                                                 : std::string("Advanced###advanced");
+    if (ImGui::CollapsingHeader(advanced.c_str()))
+    {
+        const char *group = nullptr;
+        for (const EngineLimit &first : engineLimits())
+        {
+            if (first.everyGame || (group && std::string(group) == first.group))
+                continue;
+            group = first.group;
+            ImGui::SeparatorText(group);
+            rows(group, [&](const EngineLimit &l) { return !l.everyGame && std::string(l.group) == group; });
+        }
+    }
+
+    if (ImGui::CollapsingHeader("Hardware limits (fixed)"))
+    {
+        ImGui::TextWrapped("The DS's own limits: no setting changes them.");
+        if (ImGui::BeginTable("##hardware", 3, flags))
+        {
+            ImGui::TableSetupColumn("Limit", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 11);
+            ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthFixed);
+            ImGui::TableSetupColumn("Why", ImGuiTableColumnFlags_WidthStretch);
+            for (const HardwareLimit &h : hardwareLimits())
+            {
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                ImGui::TextColored(colour(monitor_style::MUTED), "%s", h.label);
+                ImGui::TableNextColumn();
+                ImGui::Text("%d", h.value);
+                ImGui::TableNextColumn();
+                ImGui::TextWrapped("%s", h.why);
+            }
+            ImGui::EndTable();
+        }
+    }
+
+    if (!limitProblem_.empty())
+        problems({limitProblem_});
+    return changed && saveProject(log);
 }
 
 // --- Input map -----------------------------------------------------------------------------------
@@ -530,7 +752,7 @@ void ProjectSettingsWindow::saveInput(OutputLog &log)
         return; // nothing to bind, no file to change
     std::vector<std::string> errors;
     InputMapFile check;
-    if (!readInputMapFile(writeInputMapFile(file), check, errors))
+    if (!readInputMapFile(writeInputMapFile(file), check, errors, projectLimit(project_, "inputActions")))
     {
         actionProblem_ = errors.front(); // too many actions
         return;

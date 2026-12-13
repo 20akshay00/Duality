@@ -180,3 +180,13 @@ TEST(lid_notifies_every_node_parents_first)
     tree.notifyLid(false);
     CHECK((log == Log{"r resumed", "a resumed", "a1 resumed", "b resumed"}));
 }
+
+TEST(tree_on_its_own_takes_the_memory_sizes_asked_for)
+{
+    // The editor's preview makes its tree with the game's engine limits, not the defaults.
+    SceneTree standard;
+    CHECK(standard.sceneMemory().capacity() == DL_SCENE_MEMORY && standard.frameMemory().capacity() == DL_FRAME_MEMORY);
+    SceneTree big(Engine::Sub, 256 * 1024, 20 * 1024);
+    CHECK(big.engine() == Engine::Sub);
+    CHECK(big.sceneMemory().capacity() == 256 * 1024 && big.frameMemory().capacity() == 20 * 1024);
+}

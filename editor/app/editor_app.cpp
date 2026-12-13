@@ -267,6 +267,7 @@ void EditorApp::openProject(const std::string &folder)
     while (scenes_.count() > 0)
         closeScene(scenes_.at(0));
     project_ = project;
+    applyProjectLimits();
     settings_.projectOpened(project_.folder(), int64_t(std::time(nullptr)));
     settings_.save();
     log_.info("Opened " + project_.settings().title + " (" + project_.folder() + ")");
@@ -511,6 +512,12 @@ std::optional<std::string> EditorApp::sceneText(const std::string &name)
         return text.str();
     }
     return assets_.convertedScene(name);
+}
+
+void EditorApp::applyProjectLimits()
+{
+    preview_->setTreeMemory(size_t(projectLimit(project_.settings(), "sceneMemory")),
+                            size_t(projectLimit(project_.settings(), "frameMemory")));
 }
 
 void EditorApp::refreshChoices()
@@ -1585,7 +1592,10 @@ void EditorApp::pollOutsideChanges()
     {
         std::string error;
         if (project_.reloadSettings(error))
+        {
+            applyProjectLimits();
             refreshChoices();
+        }
         else
             log_.warning(error);
     }
@@ -1845,6 +1855,7 @@ void EditorApp::drawProjectWindows()
             std::string error;
             if (!project_.reloadSettings(error))
                 log_.error(error);
+            applyProjectLimits();
             refreshChoices(); // the collision layers' names
         }
     }

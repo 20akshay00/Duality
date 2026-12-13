@@ -27,6 +27,7 @@
 #pragma once
 
 #include "duality/core/color.h"
+#include "duality/core/memory/engine_limits.h" // DL_LABEL_LENGTH
 #include "duality/nodes/2d/canvas/background2d.h" // ImageLayer's names
 #include "duality/nodes/gui/control.h"
 #include "duality/nodes/object/node_ref.h"
@@ -71,7 +72,7 @@ class Keyboard : public Control
     DL_NODE(Keyboard, Control)
 
 public:
-    static constexpr int MAX_LENGTH = 46; // a Label shows 47 characters: the text and the cursor
+    static constexpr int MAX_LENGTH = DL_LABEL_LENGTH - 1; // a Label shows the text and the cursor
 
     /// Which layer shows it: an Image layer's name in the screen plan (the standard plan's: Front or
     /// Back). On that layer it wins over a background.

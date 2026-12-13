@@ -20,8 +20,8 @@ void GeometryList::clear()
 void GeometryList::push(uint32_t word)
 {
     DL_ASSERT(count_ < capacity_,
-              "3D command list full: %d words (%d polygons, %d vertices so far); raise DL_GEOMETRY_WORDS in the "
-              "game's Makefile",
+              "3D command list full: %d words (%d polygons, %d vertices so far); raise it in Project "
+              "Settings > Engine limits > 3D command list",
               capacity_, polygons(), vertices_);
     words_[count_++] = word;
 }
@@ -178,7 +178,7 @@ void GeometryList::callPacked(const uint32_t *words, int count, int polygons, in
     closeGroupForBlock();
     DL_ASSERT(callCount_ < callCapacity_,
               "3D command list: %d meshes drawn this frame, the call table's limit (%d polygons, %d vertices so far); "
-              "raise DL_GEOMETRY_CALLS in the game's Makefile",
+              "raise it in Project Settings > Engine limits > 3D meshes per frame",
               callCapacity_, polygons_, vertices_);
     calls_[callCount_++] = GeometryCall{count_, words, count};
     calledWords_ += count;
@@ -201,8 +201,8 @@ void GeometryList::appendPacked(const uint32_t *words, int count, int polygons, 
 {
     closeGroupForBlock();
     DL_ASSERT(count_ + count <= capacity_,
-              "3D command list full: %d words, a mesh of %d more (%d polygons, %d vertices so far); raise "
-              "DL_GEOMETRY_WORDS in the game's Makefile",
+              "3D command list full: %d words, a mesh of %d more (%d polygons, %d vertices so far); raise it in "
+              "Project Settings > Engine limits > 3D command list",
               capacity_, count, polygons_, vertices_);
     for (int i = 0; i < count; i++)
         words_[count_ + i] = words[i];

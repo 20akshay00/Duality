@@ -37,6 +37,7 @@
 #include "duality/core/math/linalg/transform.h"
 #include "duality/core/math/linalg/vector2.h"
 #include "duality/core/math/scalar/intrinsics.h" // DL_HOT
+#include "duality/core/memory/engine_limits.h"
 #include "duality/nodes/2d/canvas/sprite2d.h" // DrawAs
 #include "duality/platform/display_state.h"
 #include "duality/platform/screen_plan.h"
@@ -137,13 +138,14 @@ class RawLineEffect;
 class Renderer
 {
 public:
-    static constexpr int MAX_COLLECTED = 512; // sprites considered per frame
-    static constexpr int MAX_LABELS = 128;    // labels in the tree
-    static constexpr int MAX_BACKGROUNDS = 32; // Background2D nodes in the tree
-    static constexpr int MAX_KEYBOARDS = 4;    // Keyboard nodes in the tree
-    static constexpr int MAX_TILE_LAYERS = 16; // TileMapLayer nodes in the tree
-    static constexpr int MAX_SCREEN_WINDOWS = 8; // ScreenWindow nodes in the tree
-    static constexpr int MAX_LINE_EFFECTS = 8;   // of each kind (LayerEffect, ScreenEffect, RawLineEffect) in the tree
+    // core/memory/engine_limits.h (a game's Project Settings > Engine limits).
+    static constexpr int MAX_COLLECTED = DL_SPRITES_CONSIDERED; // sprites considered per frame
+    static constexpr int MAX_LABELS = DL_LABELS;                // labels in the tree
+    static constexpr int MAX_BACKGROUNDS = DL_BACKGROUNDS;      // Background2D nodes in the tree
+    static constexpr int MAX_KEYBOARDS = DL_KEYBOARDS;          // Keyboard nodes in the tree
+    static constexpr int MAX_TILE_LAYERS = DL_TILE_LAYERS;      // TileMapLayer nodes in the tree
+    static constexpr int MAX_SCREEN_WINDOWS = DL_SCREEN_WINDOWS; // ScreenWindow nodes in the tree
+    static constexpr int MAX_LINE_EFFECTS = DL_LINE_EFFECTS; // of each kind (LayerEffect, ScreenEffect, RawLineEffect)
 
     // Both screens from one tree (a frame of its own: beginFrame + build + composeLines).
     void build(const Node &root, const ScreenLayout &layout, DisplayState &out);
@@ -342,7 +344,7 @@ private:
     int spriteMosaic_[ENGINE_COUNT] = {1, 1};          // the largest mosaic of the sprites drawn
     void setAlpha(Engine engine, ScreenEffects &effects); // the screen's alpha level and translucent layers
     // Children of y-sorted nodes, being walked (a stack of slices).
-    static constexpr int MAX_YSORT = 512;
+    static constexpr int MAX_YSORT = DL_YSORT_CHILDREN;
     const Node *ySorted_[MAX_YSORT];
     int ySortUsed_ = 0;
     int keyboardCount_ = 0;

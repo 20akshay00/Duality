@@ -31,6 +31,7 @@
 #include "duality/core/hash.h"
 #include "duality/core/math/linalg/vector2.h"
 #include "duality/core/math/scalar/fixed.h"
+#include "duality/core/memory/engine_limits.h" // DL_SAVE_BYTES
 #include "duality/core/preprocessor.h"
 
 #include <algorithm>
@@ -39,11 +40,6 @@
 #include <cstring>
 #include <iterator>
 #include <type_traits>
-
-// Bytes per save file, header included; a struct that doesn't fit is a compile error.
-#ifndef DL_SAVE_BYTES
-#define DL_SAVE_BYTES 4096
-#endif
 
 /// @page Save data
 /// Keeps a plain struct in a file on the SD card: the DSi's own slot, a flashcart's card on a
@@ -61,8 +57,8 @@
 ///
 /// Only the listed members are saved. Their types: integers and enums of up to 32 bits, bool,
 /// fx12, Vector2, Color, char[N] (a string), and fixed arrays of 8-, 16- and 32-bit integers;
-/// another type is a compile error. A save file holds 4096 bytes (a game raises it with
-/// `-DDL_SAVE_BYTES=...`); a struct that doesn't fit is a compile error.
+/// another type is a compile error. A save file holds 4096 bytes (raise it in Project
+/// Settings > Engine limits); a struct that doesn't fit is a compile error.
 ///
 /// Later versions of the game may add, remove, reorder or resize members and still load older
 /// saves (and the other way round): a saved value with no member is skipped, a member with no

@@ -11,13 +11,14 @@
 
 #pragma once
 
+#include "duality/core/memory/engine_limits.h"
 #include "duality/core/navigation/path_search.h"
 
 #include <cstdint>
 
 struct PathPoints
 {
-    static constexpr int MAX_PATH_POINTS = 32;
+    static constexpr int MAX_PATH_POINTS = DL_PATH_POINTS; // core/memory/engine_limits.h
     // Nodes from the first step after the start to the goal (or the last kept point).
     uint16_t nodes[MAX_PATH_POINTS];
     int count = 0;

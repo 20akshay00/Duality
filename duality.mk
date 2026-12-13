@@ -27,6 +27,7 @@
 #   ARTDIR        := art              # imported art, searched recursively (default: art)
 #   SOUNDDIR      := sounds           # effects and music, searched recursively (default: sounds)
 #   INPUTFILE     := input.json       # input actions, optional (default: input.json)
+#   LIMIT_DEFINES := -DDL_LABELS=200  # engine limits, optional (duality/core/memory/engine_limits.h)
 #   DUALITY       := ../duality       # path to this repository
 #   include $(DUALITY)/duality.mk
 #
@@ -110,6 +111,19 @@ GAME_ICON     ?= $(DUALITY)/tools/icon.bmp
 SOURCEDIRS    ?= source
 CONSOLE       ?= DS
 LINK          ?=
+
+# Engine limits (project.json's "limits", duality/core/memory/engine_limits.h): -DDL_...=N flags.
+# Engine objects built with them get their own folder (engineDir hashes the flags). The game's own
+# objects are not named by the flags, so they depend on LIMITS_LIST, rewritten only when the flags
+# change: a game object built with other limits would disagree with the engine about the size of
+# its classes (a Label's text, the renderer's lists).
+LIMIT_DEFINES ?=
+DEFINES       += $(LIMIT_DEFINES)
+LIMITS_LIST   := build/limits.list
+ifeq ($(filter clean clean-engine,$(MAKECMDGOALS)),)
+$(shell mkdir -p build; echo "$(LIMIT_DEFINES)" > $(LIMITS_LIST).new; \
+        cmp -s $(LIMITS_LIST).new $(LIMITS_LIST) || cp $(LIMITS_LIST).new $(LIMITS_LIST); rm -f $(LIMITS_LIST).new)
+endif
 
 # The console. DS: the ROM runs on a DS and a DSi (in DSi mode there, at 134 MHz), and the
 # program fits the DS's 4 MB (the linker says when it doesn't). DSi: DSi only; the program
@@ -397,6 +411,8 @@ endif
 $(DLPROJECT): $(DUALITY)/tools/dlproject/main.cpp $(DUALITY)/duality/asset_pipeline/project/project_file.cpp \
               $(DUALITY)/duality/asset_pipeline/project/screen_plan_file.cpp $(DUALITY)/duality/platform/screen_plan.cpp \
               $(DUALITY)/duality/asset_pipeline/project/vram_recipe_file.cpp $(DUALITY)/duality/platform/vram_recipe.cpp \
+              $(DUALITY)/duality/asset_pipeline/project/engine_limits_table.cpp \
+              $(DUALITY)/duality/asset_pipeline/project/engine_limits_table.h $(DUALITY)/duality/core/memory/engine_limits.h \
               $(DUALITY)/duality/asset_pipeline/project/project_file.h $(DUALITY)/duality/asset_pipeline/project/screen_plan_file.h \
               $(DUALITY)/duality/asset_pipeline/project/vram_recipe_file.h $(DUALITY)/duality/platform/vram_recipe.h
 	@echo "  HOSTLD  [duality] $(notdir $@)"
@@ -431,7 +447,7 @@ $(ELF): $(OBJS) $(GAME_SRCS_LIST)
 	@mkdir -p $(@D)
 	$(V)$(CC) -o $@ $(OBJS) $(LDFLAGS)
 
-$(BUILDDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp
+$(BUILDDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
 	@echo "  CXX     $<"
 	@mkdir -p $(@D)
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
@@ -445,7 +461,7 @@ $(DS_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 
 # --- Scenes ---------------------------------------------------------------------------
 
-$(HOSTDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp
+$(HOSTDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
 	@echo "  HOSTCXX $<"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) -MMD -MP -c -o $@ $<
@@ -729,6 +745,9 @@ PC_ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(PC_ENGI
                   $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(MESHOPT_SRCS)) \
                   $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(IMGUI_SRCS))
 PC_OBJS        := $(PC_GAME_OBJS) $(PC_ENGINE_OBJS)
+# Generated objects include engine headers too: rebuilt when the engine limits change (LIMITS_LIST).
+$(PC_GAME_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(MAPS_OBJ) $(MATERIALS_OBJ) \
+    $(EFFECTS_OBJ) $(MODELS_OBJ) $(NAME_OBJ) $(REPLAY_OBJ): $(LIMITS_LIST)
 
 # Windows: the MSYS2 DLLs the PC host needs (SDL3, the threads runtime) beside it, so it starts
 # however it is started (the editor's Play from a pinned shortcut, Explorer), without MSYS2 on PATH.
@@ -746,7 +765,7 @@ $(PC_EXE): $(PC_OBJS) $(GAME_SRCS_LIST)
 	@echo "  PCLD    $@"
 	$(V)$(HOST_CXX) -o $@ $(PC_OBJS) $(SDL_LIBS) $(STATIC_RUNTIME)
 
-$(PCDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp
+$(PCDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
 	@echo "  PCCXX   $<"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<

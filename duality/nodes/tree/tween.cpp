@@ -56,7 +56,7 @@ struct TweenPool
                     owner->tweenRefs_++;
                 return t;
             }
-        DL_PANIC("more than %d tweens running (DL_TWEENS)", DL_TWEENS);
+        DL_PANIC("more than %d tweens running (Project Settings > Engine limits > Tweens)", DL_TWEENS);
     }
 
     static TweenStep &newStep()
@@ -67,7 +67,7 @@ struct TweenPool
                 stepPool[i] = TweenStep{};
                 return stepPool[i];
             }
-        DL_PANIC("more than %d tween steps in use (DL_TWEEN_STEPS)", DL_TWEEN_STEPS);
+        DL_PANIC("more than %d tween steps in use (Project Settings > Engine limits > Tween steps)", DL_TWEEN_STEPS);
     }
 
     static void release(Tween &t)
