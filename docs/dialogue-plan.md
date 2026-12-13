@@ -1,0 +1,122 @@
+# Dialogue (plan, 2026-12-13)
+
+Conversations for duality games: lines, speakers, choices, and story state that remembers what happened.
+The engine supplies the logic and the drawing parts. A game supplies the look.
+
+**One piece per session.** A session reads *Status*, *Decisions* and its own piece. At the end it updates
+*Status* (one line: date, commit), records decisions in architecture.md, and waits for the owner's
+approval to commit. Every piece follows CLAUDE.md's engine rules.
+
+## Status
+
+| Piece | State |
+|---|---|
+| D0 ink feasibility | done 2026-12-13: measured in melonDS and on the DSi, `.ink` → inklecate → inkcpp → play checked on the PC; owner chose ink |
+| D1 vendor inkcpp, `.ink` build step | not started; needs D0 |
+| D2 text primitives | not started; independent of ink |
+| D3 DialogueRunner node | not started; needs D1 |
+| D4 view templates | not started; needs D2, D3 |
+| D5 editor: ink tab and play-through panel | not started; needs D3 |
+
+## Shape
+
+Three layers. The rule that keeps the look open: **the runner never draws, and views never parse scripts.**
+
+1. **Text primitives** (engine, no style attached): a character-by-character reveal on `Label`, line
+   layout computed once before the reveal starts (so a word never jumps to the next line mid-word),
+   inline markup baked PC-side into a list of commands, a 9-slice frame node (a 3×3-cut panel texture:
+   corners fixed, edges and centre stretch), and anchoring a 2D element to a 2D or 3D node's screen
+   position.
+2. **DialogueRunner** (engine): plays a story asset. It emits signals (`lineShown`, `choicesOffered`,
+   `ended`, plus a game-defined event for each tag) and waits for `advance()` or `choose(i)`.
+3. **Views** (template scenes the user copies): a bottom box (frame, portrait, name, revealing label),
+   which fits the DS's bottom screen, and a speech bubble anchored to its speaker, which works over 3D.
+   Several views can listen to one runner.
+
+## The script language
+
+Most engines have no built-in dialogue language. Godot, Unity and Unreal leave it to add-ons: ink,
+Yarn Spinner, Dialogic, Articy. The exceptions are engines built for story games: Ren'Py is its own
+script language, and RPG Maker uses event commands. The common choice for a general engine is to adopt
+an existing language, not invent one.
+
+ink is inkle's language (80 Days, Heaven's Vault), MIT-licensed. A writer edits plain text: lines, `*`
+choices, `->` jumps between named sections ("knots"), variables, conditions, and `#tags` on a line that
+the game reads as data (speaker, portrait, music). Inky is its free editor, with a live play-through.
+Example: `hardware_probes/ink/familiar.ink`.
+
+The pipeline: `.ink` → **inklecate** (inkle's compiler, a self-contained .NET program for Windows,
+macOS and Linux) → `.json` → **inkcpp's compiler** → `.bin`, which inkcpp's runtime plays on the DS.
+
+## D0 findings (2026-12-13, inkcpp `a9251cf`)
+
+Measured from the probe's builds (`hardware_probes/ink/README.md`):
+
+- **It builds for the ARM9** with inkcpp's own switches (no exceptions, no RTTI, no iostream). Local
+  fixes: a missing `#include <time.h>`, and two reads that assumed unaligned 32-bit loads work. They
+  work on the PC, but on the ARM9 they return a rotated word, so the first ROM quit at once. The fix
+  reads those values with `memcpy` (+3 KB). D1 should offer it upstream.
+- **Code: +118 KB** of ARM9 code and constants against the same program without ink (472,148 vs
+  353,580 bytes of text). 72 KB of it is `ink::` functions. The rest is library code it pulls in,
+  including software floating point (the ARM9 has no FPU; ink numbers can be floats).
+- **Story data: about 2.1× the raw text.** 2,000 generated lines (149 KB of text, tags and choice
+  text) compile to 320 KB. This is roughly 160 bytes per line, held in main RAM if linked into the ROM.
+  A real game would load each chapter from NitroFS instead.
+- **Time**, playing all 2,000 lines plus 250 choices (DSi; melonDS in brackets, about 1.5× faster
+  because it doesn't emulate the cache):
+
+  | | mean | worst | of a 16.7 ms frame (worst) |
+  |---|---|---|---|
+  | load the story | 2.2 ms (1.3) | | |
+  | `getline` (one line of text) | 0.84 ms (0.57) | 3.6 ms (2.1) | 22% |
+  | `choose` | 0.58 ms (0.44) | 0.89 ms (0.68) | 5% |
+
+  A line is fetched once per text box, not every frame, so this fits. The runner should still fetch
+  a line in a frame with no other heavy work, or one frame ahead.
+- **The real pipeline works.** `familiar.ink` went through inklecate v1.1.1 and inkcpp's compiler
+  (3.2 KB), and plays correctly: variables, conditional and one-time choices, random variants and
+  tags.
+- **Heap: 22 KB after loading, 39 KB at the peak**, all from inkcpp growing its storage. Fixed limits
+  (below) would turn this into fixed storage of about that size.
+
+Known conflicts with the engine's rules, to settle in D1:
+
+- **Heap during gameplay.** inkcpp's limits (`config.h`) are negative by default, which means "grow on
+  the heap". Setting them positive gives fixed-size storage. `getline_alloc` also allocates each
+  line's string. D1 checks that the heap stops growing once the limits are fixed.
+- **Floats.** Allowed inside the vendored runtime (it is the story's own arithmetic). Game code still
+  sees only ints, strings and bools from it.
+- **Inline markup vs ink syntax.** ink uses `{}` for logic, so mid-line markup (pause, speed, colour)
+  needs another delimiter, for example `<pause>`. ink passes this through as text, and our bake step
+  turns it into commands.
+- **inklecate is a toolchain dependency.** It would ship in the "-full" zips (docs/toolchain-plan.md),
+  and the editor would call it. It is a downloaded binary: running it here needs the owner's approval
+  (an attempt in D0 was blocked).
+
+**Decision (owner, 2026-12-13): ink.** Vendor inkcpp with the alignment fix, and write no format of
+our own. The basis: worst line 3.6 ms on the DSi, about 40 KB of heap that can be made fixed, and
+118 KB of code (to be stated in the budget).
+
+## Pieces
+
+**D1 Vendor inkcpp and the build step.** `third_party/inkcpp/` (runtime only, licence, README with
+commit and local changes), credited in CREDITS.md. Fixed limits in its config. A build step turns
+`dialogue/*.ink` into `.bin` in NitroFS. A test plays a small story on the PC host.
+
+**D2 Text primitives.** `Label` reveal (visible characters, speed, events at markup points), layout
+before reveal, the markup bake, the 9-slice frame node, screen anchoring for 2D/3D nodes. Every piece
+has a scene-file form and inspector fields. The widget for the walkthrough, if one is made: the word
+that jumps lines without pre-layout.
+
+**D3 DialogueRunner.** The node: story asset property, `start(knot)`, `advance()`, `choose(i)`,
+signals, tag events, reading and writing ink variables from game code, save and restore through
+`DL_SAVE` (inkcpp has snapshots). The runner fetches the next line while the current one is
+revealing, or splits a fetch over frames with a time budget. A line can cost 3.6 ms on the DSi,
+enough to drop a frame in a busy 3D scene.
+
+**D4 View templates.** Bottom box and speech bubble as template scenes, used in the showcase and
+then in familiar.
+
+**D5 Editor.** An ink tab (syntax colours, inklecate errors in the output panel) and a play-through
+panel that runs the story on the PC host and shows lines, tags and choices. This matches the
+"whole features" rule: D3 isn't done until this exists.
