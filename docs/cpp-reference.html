@@ -797,6 +797,13 @@ json inner = json::parse(*text);`,
 v = static_cast<V>(get<int32_t>(in));       // back: the same value`,
     where: ["duality/save/save.h"] },
 
+  { name: "Replacing the global operator new and operator delete", since: "C++98", cat: "Library",
+    summary: "A program may define its own operator new and operator delete (and the [] forms) at global scope. The linker then uses them for every new and delete in the program, including inside libraries and the standard library. A test can count every allocation this way, including those inside a vendored library. Replace the sized delete forms too, so every delete goes to the matching free.",
+    code: `void *operator new(std::size_t size) { return allocate(size); }   // counts, then malloc
+void operator delete(void *pointer) noexcept { std::free(pointer); }
+void operator delete(void *pointer, std::size_t) noexcept { std::free(pointer); }`,
+    where: ["tests/third_party/test_inkcpp.cpp"] },
+
   // --- Attributes -----------------------------------------------------------
   { name: "[[noreturn]]", since: "C++11", cat: "Attributes",
     summary: "The function never returns (it halts or loops forever). The compiler can skip code after the call and won't warn about missing return values.",

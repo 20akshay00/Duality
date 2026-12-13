@@ -1,0 +1,197 @@
+// The vendored inkcpp (third_party/inkcpp) as the engine builds it: plays a real story compiled by
+// inklecate and dlstory (tests/data/dialogue; tools/test.mk compiles the .bin), stops on the crash
+// screen when a fixed limit is exceeded, and allocates nothing while a story plays.
+
+#include "tests/check.h"
+
+#include "runner.h"
+#include "story.h"
+#include "globals.h"
+#include "choice.h"
+#include "third_party/inkcpp/inkcpp/string_block.h"
+
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <new>
+#include <string>
+#include <vector>
+
+// Every heap allocation in the test program, counted by replacing the global operator new and
+// operator delete (a program may define its own; the linker then uses them everywhere).
+namespace {
+
+std::size_t heapAllocations = 0;
+
+void *allocate(std::size_t size)
+{
+    heapAllocations++;
+    if (void *block = std::malloc(size == 0 ? 1 : size))
+        return block;
+    throw std::bad_alloc();
+}
+
+} // namespace
+
+void *operator new(std::size_t size) { return allocate(size); }
+void *operator new[](std::size_t size) { return allocate(size); }
+void operator delete(void *pointer) noexcept { std::free(pointer); }
+void operator delete[](void *pointer) noexcept { std::free(pointer); }
+void operator delete(void *pointer, std::size_t) noexcept { std::free(pointer); }
+void operator delete[](void *pointer, std::size_t) noexcept { std::free(pointer); }
+
+namespace {
+
+std::vector<unsigned char> readStory(const char *name)
+{
+    std::string path = std::string("build/tests/dialogue/") + name + ".bin";
+    std::ifstream file(path, std::ios::binary);
+    CHECK(file.good());
+    return std::vector<unsigned char>(std::istreambuf_iterator<char>(file), {});
+}
+
+std::unique_ptr<ink::runtime::story> loadStory(const std::vector<unsigned char> &data)
+{
+    // freeOnDestroy false: the vector owns the bytes.
+    return std::unique_ptr<ink::runtime::story>(ink::runtime::story::from_binary(data.data(), data.size(), false));
+}
+
+// The next line without the newline ink ends it with.
+std::string nextLine(ink::runtime::runner &runner)
+{
+    std::string line = runner->getline_alloc();
+    while (!line.empty() && (line.back() == '\n' || line.back() == ' '))
+        line.pop_back();
+    return line;
+}
+
+std::vector<std::string> tags(ink::runtime::runner &runner)
+{
+    std::vector<std::string> result;
+    for (std::size_t i = 0; i < runner->num_tags(); i++)
+        result.push_back(runner->get_tag(i));
+    return result;
+}
+
+} // namespace
+
+TEST(inkcpp_plays_a_story_with_tags_choices_and_variables)
+{
+    std::vector<unsigned char> data = readStory("familiar");
+    auto story = loadStory(data);
+    ink::runtime::globals globals = story->new_globals();
+    ink::runtime::runner runner = story->new_runner(globals);
+
+    CHECK(nextLine(runner) == "The tower is cold. A candle gutters on the desk.");
+    CHECK(tags(runner) == std::vector<std::string>{"speaker:narrator"});
+    CHECK(nextLine(runner) == "Ah. You're the new familiar.");
+    CHECK((tags(runner) == std::vector<std::string>{"speaker:wizard", "portrait:neutral"}));
+    CHECK(!runner->can_continue());
+    // The lantern choice is hidden: has_lantern is false.
+    CHECK(runner->num_choices() == 2);
+    CHECK(std::string(runner->get_choice(0)->text()) == "Bow politely.");
+
+    runner->choose(0); // trust 2
+    CHECK(nextLine(runner) == "Manners! How rare.");
+    CHECK(nextLine(runner) == "I need three things from the cellar: salt, a toad, and silence.");
+    CHECK(nextLine(runner) == "Take your time."); // trust >= 2
+    CHECK(runner->num_choices() == 4);
+    CHECK(std::string(runner->get_choice(2)->text()) == "Look for a lantern first.");
+
+    runner->choose(2); // has_lantern, back to the tower
+    CHECK(nextLine(runner) == "You find a brass lantern under the stairs.");
+    CHECK(nextLine(runner) == "The wizard looks up again."); // the second visit
+    CHECK(nextLine(runner) == "Ah. You're the new familiar.");
+    // "Bow politely." was a one-time choice (*): Hiss and the lantern are left.
+    CHECK(runner->num_choices() == 2);
+    CHECK(std::string(runner->get_choice(1)->text()) == "Offer the lantern.");
+
+    runner->choose(1); // trust 7
+    CHECK(nextLine(runner) == "Oh, you found it!");
+    while (runner->can_continue())
+        nextLine(runner);
+    CHECK(runner->num_choices() == 3); // the lantern errand is gone
+    CHECK(std::string(runner->get_choice(2)->text()) == "Go to the cellar.");
+
+    runner->choose(2);
+    CHECK(nextLine(runner) == "The cellar smells of damp stone and old spells.");
+    CHECK(nextLine(runner) == "Trust: 7. Visits: 2.");
+    CHECK(!runner->can_continue());
+    CHECK(runner->num_choices() == 0);
+
+    auto trust = globals->get<int32_t>("trust");
+    CHECK(trust.has_value() && trust.value() == 7);
+    CHECK(globals->set<int32_t>("trust", 1));
+    CHECK(globals->get<int32_t>("trust").value() == 1);
+}
+
+// The limits are fixed: DL_INK_CHOICES is 16 by default. Twenty choices stop with inkcpp's message.
+TEST(inkcpp_stops_when_a_fixed_limit_is_full)
+{
+    std::vector<unsigned char> data = readStory("too_many_choices");
+    auto story = loadStory(data);
+    ink::runtime::runner runner = story->new_runner();
+    CHECK_PANICS(while (runner->can_continue()) runner->getline_alloc());
+}
+
+// The engine allows no heap allocation during gameplay. With config.h's limits fixed and the strings
+// in their own block (string_block.h), all of the runtime's storage is made with the story's globals
+// and runner; reading lines and making choices then allocates nothing.
+TEST(inkcpp_allocates_nothing_while_a_story_plays)
+{
+    std::vector<unsigned char> data = readStory("familiar");
+    auto story = loadStory(data);
+    ink::runtime::globals globals = story->new_globals();
+    ink::runtime::runner runner = story->new_runner(globals);
+    nextLine(runner);
+    nextLine(runner);
+    runner->choose(0);
+
+    std::size_t allocationsBefore = heapAllocations;
+    // Ask about the toad thirty times: each round is two lines and a choice, back to the same place.
+    // (strcmp, not std::string: a long std::string would itself allocate.)
+    bool toadEachTime = true;
+    for (int round = 0; round < 30; round++)
+    {
+        while (runner->can_continue())
+            runner->getline_alloc();
+        toadEachTime = toadEachTime && std::strcmp(runner->get_choice(0)->text(), "Ask about the toad.") == 0;
+        runner->choose(0);
+    }
+    CHECK(heapAllocations == allocationsBefore);
+    CHECK(toadEachTime);
+}
+
+// The block a story's strings live in: first fit, freed out of order, free neighbours merged.
+TEST(inkcpp_string_block_reuses_and_merges_freed_room)
+{
+    using ink::runtime::internal::string_block;
+    auto block = std::make_unique<string_block>();
+    constexpr unsigned int capacity = string_block::capacity();
+
+    // Fill the block with 60-byte strings (a 4-byte header each: 64 bytes).
+    std::vector<char *> strings;
+    while (char *text = block->allocate(60))
+        strings.push_back(text);
+    CHECK(strings.size() == capacity / 64);
+    CHECK(block->bytes_in_use() == capacity);
+
+    // Freeing two neighbours makes room for one string of their combined size, not more.
+    block->release(strings[3]);
+    block->release(strings[4]);
+    CHECK(block->allocate(128 - 4 + 1) == nullptr);
+    char *joined = block->allocate(128 - 4);
+    CHECK(joined == strings[3]);
+
+    // Freed out of order, everything merges back into one free chunk.
+    for (std::size_t i = 0; i < strings.size(); i++)
+        if (i != 3 && i != 4)
+            block->release(strings[i]);
+    block->release(joined);
+    CHECK(block->bytes_in_use() == 0);
+    CHECK(block->peak_bytes_in_use() == capacity);
+    CHECK(block->allocate(capacity - 4) != nullptr);
+}

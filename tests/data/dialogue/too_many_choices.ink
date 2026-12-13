@@ -1,0 +1,21 @@
+Pick one.
+* [Choice 1] -> END
+* [Choice 2] -> END
+* [Choice 3] -> END
+* [Choice 4] -> END
+* [Choice 5] -> END
+* [Choice 6] -> END
+* [Choice 7] -> END
+* [Choice 8] -> END
+* [Choice 9] -> END
+* [Choice 10] -> END
+* [Choice 11] -> END
+* [Choice 12] -> END
+* [Choice 13] -> END
+* [Choice 14] -> END
+* [Choice 15] -> END
+* [Choice 16] -> END
+* [Choice 17] -> END
+* [Choice 18] -> END
+* [Choice 19] -> END
+* [Choice 20] -> END
