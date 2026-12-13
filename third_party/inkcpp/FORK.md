@@ -2,18 +2,14 @@
 
 duality vendors inkcpp (README.md) and keeps its own copy of each change. The same changes,
 written in inkcpp's own style and without duality's names, wait as branches in a clone of upstream
-at `dsbrew/inkcpp-fork`, one branch per change, each a single commit on upstream `master`
-(`a9251cf`, 2026-11-30; still the latest on 2026-12-13). No pull request has been opened.
+at `dsbrew/inkcpp-fork` and on a fork, one branch per change, each a single commit on upstream
+`master` (`a9251cf`, 2026-11-30; still the latest on 2026-12-13).
 
-## Publishing them
+## Where they are
 
-The gh token is limited to the duality repository, so `gh repo fork` failed (HTTP 403). To publish:
-
-1. Fork https://github.com/JBenda/inkcpp on github.com (the Fork button), or allow the token to
-   create repositories.
-2. In `dsbrew/inkcpp-fork`: `git remote add fork https://github.com/<account>/inkcpp.git`, then
-   `git push fork <branch>` for each branch below.
-3. Pull requests are a separate step, one per branch. Read inkcpp's CONTRIBUTING.md first.
+Pushed on 2026-12-13 to the fork https://github.com/20akshay00/inkcpp (remote `fork` in the clone;
+`origin` is upstream). No pull request has been opened; that is a separate step, one per branch.
+Read inkcpp's CONTRIBUTING.md first.
 
 ## The branches
 
