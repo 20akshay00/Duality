@@ -68,13 +68,20 @@ public:
 
     static constexpr int MAX_TEXTURE_SPANS = 256;
     static constexpr int MAX_PALETTE_SPANS = 256;
+    using TexelSpans = SpanAllocator<MAX_TEXTURE_SPANS + TEXTURE_SLOT_COUNT>;
+    using PaletteSpans = SpanAllocator<MAX_PALETTE_SPANS>;
+
+    // The taken spans, sorted by start (the resource monitor's maps). Each unmapped slot is one
+    // span of the texel books: it is taken so that nothing is placed there.
+    const TexelSpans &texelSpans() const { return texels_; }
+    const PaletteSpans &paletteSpans() const { return palettes_; }
 
 private:
     bool slotMapped(int slot) const { return (slotMask_ >> slot) & 1; }
     int32_t allocateCompressed4x4(int32_t texelBytes, int32_t indexBytes);
 
-    SpanAllocator<MAX_TEXTURE_SPANS + TEXTURE_SLOT_COUNT> texels_; // + one span per unmapped slot
-    SpanAllocator<MAX_PALETTE_SPANS> palettes_;
+    TexelSpans texels_; // + one span per unmapped slot
+    PaletteSpans palettes_;
     uint8_t slotMask_ = 0;
     int32_t unmappedBytes_ = 0;
 };

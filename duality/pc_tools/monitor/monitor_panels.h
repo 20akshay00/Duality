@@ -5,6 +5,8 @@
 //                    with the two screens side by side; each section links to its tab
 //   Sprites          each screen's OAM entries and the node each was built from
 //   Graphics memory  each screen's three VRAM pools as maps of blocks, and its palette slots
+//   3D               polygons, the command list, each node's meshes drawn, particles, sprites drawn
+//                    as quads; 3D texture and palette memory as maps
 //   Memory           scene memory, pools, node types; signal and tween pools
 //   Sound            the music, the jingle, the effects playing
 //   Console          the microphone (level, a Blow button), the battery (a level to try), the backlight

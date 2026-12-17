@@ -1,6 +1,8 @@
 // The scene run (scene_folder.h): the checks across a game's scene files that no single scene's
 // conversion can make, such as which scene the game starts in.
 
+#include "duality/asset_pipeline/models/model_converter.h"
+#include "duality/asset_pipeline/project/asset_costs.h"
 #include "duality/asset_pipeline/project/input_converter.h"
 #include "duality/asset_pipeline/scenes/scene_folder.h"
 #include "tests/check.h"
@@ -112,6 +114,54 @@ TEST(scene_run_knows_the_models_collision_meshes)
     const GeneratedCpp run = makeScenesCpp(in, fontsCpp);
     CHECK(!hasError(run, "collision mesh"));
     CHECK(run.ok());
+}
+
+TEST(scene_run_budgets_models_from_the_model_runs_costs)
+{
+    // A scene instancing examples/cube's level model. The scene run reads only the models' JSON, so its
+    // polygons come from the costs the model run writes beside models.cpp (asset_costs.h).
+    const fs::path dir = fs::temp_directory_path() / "duality_scene_run_costs";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    std::ofstream(dir / "walk.scene.json", std::ios::binary)
+        << R"({ "nodes": [ { "name": "Root", "type": "Node3D" },
+               { "name": "Level", "parent": ".", "instance": "level" } ] })";
+    SceneRunInputs in;
+    in.sceneFiles = {(dir / "walk.scene.json").generic_string()};
+    in.artRoot = "examples/cube/art";
+    in.materialRoot = "examples/cube/materials";
+    in.modelRoot = "examples/cube/models";
+    in.start = "walk";
+    std::string fontsCpp;
+    auto reportLine = [](const GeneratedCpp &run) {
+        for (const std::string &line : run.report)
+            if (line.find("walk.scene.json") != std::string::npos)
+                return line;
+        return std::string();
+    };
+
+    // No costs: the level's meshes and textures aren't counted.
+    in.modelCosts = (dir / "missing.costs.json").generic_string();
+    GeneratedCpp run = makeScenesCpp(in, fontsCpp);
+    CHECK(run.ok() && reportLine(run).empty());
+    CHECK(!run.warnings.empty() && run.warnings[0].find("can't read the model run's costs") != std::string::npos);
+
+    // The model run's costs: the level is counted.
+    std::vector<std::string> errors, warnings;
+    const AssetCosts costs = modelCosts(convertModelFolder(in.modelRoot, ModelParts::All, errors, warnings));
+    CHECK(!costs.meshes.empty());
+    in.modelCosts = assetCostsPath((dir / "models.cpp").generic_string());
+    CHECK(in.modelCosts == (dir / "models.costs.json").generic_string());
+    std::ofstream(in.modelCosts, std::ios::binary) << assetCostsJson(costs);
+    run = makeScenesCpp(in, fontsCpp);
+    CHECK(run.ok() && run.warnings.empty());
+    CHECK(reportLine(run).find("at most ") != std::string::npos);
+
+    // The file reads back as it was written.
+    AssetCosts back;
+    CHECK(parseAssetCosts(assetCostsJson(costs), back));
+    CHECK(back.textures == costs.textures && back.meshes == costs.meshes);
+    CHECK(!parseAssetCosts("{ \"meshes\": { \"m\": 3 } }", back));
 }
 
 TEST(input_run_without_a_file_binds_nothing)

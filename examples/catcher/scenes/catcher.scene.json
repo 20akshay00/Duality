@@ -5,7 +5,7 @@
   // of the sprites; the game-over lines stay hidden until the game ends.
   "nodes": [
     { "name": "Game", "type": "Catcher",
-      "props": { "fruitScene": "fruit", "maxFruits": 12, "spawnEvery": 40, "fruits": "Fruits",
+      "props": { "fruitScene": "fruit", "maxFruits": 12, "fruits": "Fruits", "spawnTimer": "SpawnTimer",
                  "scoreLabel": "Score", "bestLabel": "Best", "livesLabel": "Lives",
                  "gameOver": "GameOver", "result": "GameOver/Result",
                  "music": "Music", "gameOverJingle": "GameOverJingle", "look": "Look" } },
@@ -18,6 +18,8 @@
       "props": { "stream": "music/dark", "autoplay": true, "fade": 30 } },
     { "name": "GameOverJingle", "type": "AudioStreamPlayer", "parent": ".",
       "props": { "stream": "jingles/game_over" } },
+    // A fruit every 40 frames at the start (each level makes it 3 frames sooner).
+    { "name": "SpawnTimer", "type": "Timer", "parent": ".", "props": { "waitTime": 0.667, "autostart": true } },
     { "name": "Fruits", "type": "Node2D", "parent": "." },
     { "name": "Paddle", "type": "Paddle", "parent": ".",
       "props": { "shape": "Rect", "halfSize": [16, 3], "layer": 1, "position": [128, 424] } },

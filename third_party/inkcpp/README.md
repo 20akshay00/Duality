@@ -36,6 +36,9 @@ described in `FORK.md`.
 - `inkcpp/string_block.h` and `.cpp` (new) and `inkcpp/string_table.cpp`: run-time strings (each
   line's text, choice texts, strings a story builds) live in one fixed block instead of a
   `new char[]` each. Its statistics are added to `config::statistics::string_table`.
+- `inkcpp/stack.h` and `.cpp`, `inkcpp/collections/restorable.h`, `inkcpp/globals_impl.cpp`,
+  `inkcpp/runner_impl.cpp` (`execute_return`): storage no longer grows while a story loops back to
+  the same place (`fix/stack-growth` in `FORK.md`). A bug, offered upstream like the first three.
 - Added `inkcpp.mk`, `duality_ink_fail.cpp`, `FORK.md`, this README. CMake files removed.
 
 ## Limits
@@ -70,6 +73,11 @@ mystery that uses lists (350 lines), and `familiar.ink`.
 | `DL_INK_EDITABLE_LISTS` | 8 | 0 | lists game code holds between lines |
 | `DL_INK_VARIABLE_OBSERVERS` | 8 | 0 | game functions called when a variable changes |
 
-A fourth story from inkcpp's tests (*Panique à Mandonez*) kept growing as it was played: about 35
-more runtime-stack entries for every choice, and its globals and lists grew too. Whether the story
-or inkcpp causes this is not known yet (docs/dialogue-plan.md, D1 findings).
+These were measured before `fix/stack-growth`, which only lowers what a story uses.
+
+A fourth story from inkcpp's tests (*Panique à Mandonez*) kept growing as it was played, by about
+35 runtime-stack entries per choice. Most of it was inkcpp (`FORK.md`, `fix/stack-growth`). The
+rest is the story's: its `triggers` tunnel sometimes leaves with `-> loop` instead of returning,
+and ink keeps the tunnel's frame for that (inkle's runtime does too). With the fix and the story's
+three exits changed to `->-> loop`, the stacks stay under 90 entries over 1,000 choices. One of its
+lines needs more than 128 pieces of `DL_INK_OUTPUT_SIZE`.

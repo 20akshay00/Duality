@@ -2,7 +2,8 @@
 
 2D is complete enough for games. This list gathers what was deferred or left open, so nothing is
 lost while 3D is built. Each line points at where the detail lives (architecture.md section names).
-None of it blocks 3D. Remove an entry when it's done.
+None of it blocks 3D. Remove an entry when it's done. Large maps, rotated collision shapes and the
+scrolling list are now pieces of docs/game-features-plan.md.
 
 ## Video
 

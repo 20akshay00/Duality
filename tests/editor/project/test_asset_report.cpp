@@ -140,3 +140,29 @@ TEST(asset_report_of_a_model)
     CHECK(fact(r, "Textures") == "1, 8 KB of texture memory (6.2 % of a 128 KB slot) and 64 B of palettes while it is shown");
     CHECK(r.warnings.size() == 1); // over half a frame's polygons
 }
+
+TEST(asset_report_of_a_models_collision_and_a_scene)
+{
+    ConvertedModel model;
+    model.collisionMeshes.resize(1);
+    model.report.collisionTrianglesNearABody = 42;
+    CHECK(fact(modelReport(model), "Collision").find("at most 42 triangles near one body, of the 48") == 0);
+
+    SceneBudget b;
+    b.polygons = 1600;
+    b.vertices = 3072;
+    b.slotMask = 0b0011;
+    b.slotBytes[0] = 128 * 1024;
+    b.slotBytes[1] = 8 * 1024;
+    b.paletteBytes = 2048;
+    b.paletteBytesMapped = 16 * 1024;
+    b.placed.resize(2);
+    b.warnings = {"near the limit"};
+    const AssetReport r = sceneReport(b);
+    CHECK(fact(r, "Polygons").find("at most 1600 a frame, 78.1 % of the DS's 2048") == 0);
+    CHECK(fact(r, "Vertices") == "at most 3072, 50.0 % of the 6144 a frame");
+    CHECK(fact(r, "Textures") == "2 in 3D texture memory, slot 0: 128 KB of 128 KB; slot 1: 8 KB of 128 KB");
+    CHECK(fact(r, "Palettes") == "2 KB of 16 KB");
+    CHECK(r.warnings == b.warnings);
+    CHECK(sceneReport(SceneBudget{}).facts.empty());
+}

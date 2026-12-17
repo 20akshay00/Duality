@@ -19,6 +19,7 @@
 //   Engine fx    at game over, both screens dim over a third of a second while the
 //                text stays bright (phase 8, docs/learning/transitions.html); a restart
 //                resets them, like every scene change
+//   Timer        SpawnTimer drops a fruit each timeout; each level shortens its wait
 //   Tweens       the dim (a method tween) and the game-over lines dropping in with a
 //                bounce (a property tween), in parallel
 //   Transitions  the restart fades to black and back (Start) or pixelates (a tap);
@@ -60,6 +61,7 @@
 #include "duality/nodes/object/signal.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_pool.h"
+#include "duality/nodes/tree/timer.h"
 #include "duality/nodes/tree/tween.h"
 #include "duality/render/textures/texture.h"
 
@@ -194,9 +196,9 @@ class Catcher : public Node2D
 public:
     const SceneData *fruitScene = nullptr; // "fruitScene": "fruit"
     int maxFruits = 12;
-    int spawnEvery = 40; // frames between spawns at the start
     int lives = 3;
     NodeRef<Node2D> fruits; // where fruit instances go
+    NodeRef<Timer> spawnTimer; // a fruit each timeout; its waitTime at the start is level 0's
     NodeRef<Label> scoreLabel, bestLabel, livesLabel;
     NodeRef<Node2D> gameOver; // hidden until the game ends; holds the game-over lines
     NodeRef<Label> result;    // "You caught 7", in gameOver
@@ -208,6 +210,7 @@ public:
 
     void onMissed(Fruit &fruit);
     void onCaught(Fruit &fruit);
+    void onSpawnTimer(Timer &timer);
 
 private:
     Fruit *spawn();
@@ -220,7 +223,7 @@ private:
     bool seeded_ = false;
     bool over_ = false;
     bool stats_ = false;
-    int timer_ = 0;
+    fx12 firstWait_ = 0; // spawnTimer's waitTime at the start, in seconds
     int score_ = 0;
     int textPeak_ = 0; // most microseconds spent on labels in one frame (statistics)
     static constexpr int DIM_LEVEL = 10, DIM_FRAMES = 20;
@@ -229,9 +232,9 @@ private:
 DL_TYPE(Catcher,
         DL_FIELD(fruitScene),
         DL_FIELD(maxFruits),
-        DL_FIELD(spawnEvery),
         DL_FIELD(lives),
         DL_FIELD(fruits),
+        DL_FIELD(spawnTimer),
         DL_FIELD(scoreLabel),
         DL_FIELD(bestLabel),
         DL_FIELD(livesLabel),
@@ -269,6 +272,8 @@ void Catcher::ready()
 {
     setCatcherLook();
     pool_.init(*this, *fruitScene, maxFruits);
+    firstWait_ = spawnTimer->waitTime;
+    spawnTimer->timeout.connect<&Catcher::onSpawnTimer>(this);
 
     for (int row = 2; row < 8; row++) // a restart: clear the last game's statistics
         clearRow(row);
@@ -319,13 +324,14 @@ void Catcher::process()
             tree()->changeScene("title", Transition::fade(30));
         return;
     }
+}
 
-    int every = spawnEvery - 3 * level();
-    if (++timer_ >= (every < 12 ? 12 : every) && pool_.active() < pool_.capacity())
-    {
-        timer_ = 0;
+void Catcher::onSpawnTimer(Timer &timer)
+{
+    if (pool_.active() < pool_.capacity())
         spawn();
-    }
+    const fx12 wait = firstWait_ - 0.05_fx * level(); // 3 frames sooner each level
+    timer.waitTime = wait < 0.2_fx ? 0.2_fx : wait;   // from the next wait on
 }
 
 void Catcher::onMissed(Fruit &)
@@ -336,6 +342,7 @@ void Catcher::onMissed(Fruit &)
     if (lives <= 0)
     {
         over_ = true;
+        spawnTimer->stop();
         progress.games++;
         save::store(progress); // the screen is about to dim: a short stall goes unseen
         result->format(score_ == progress.best && score_ > 0 ? "You caught %d: a new best!" : "You caught %d", score_);

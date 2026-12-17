@@ -35,6 +35,7 @@
 #pragma once
 
 #include "duality/core/hash.h"
+#include "duality/core/input/gestures.h"
 #include "duality/core/math/linalg/vector2.h"
 #include "duality/core/math/scalar/fixed.h"
 
@@ -55,6 +56,9 @@
 /// (the d-pad); the GUI uses them. A game adds or rebinds actions in `input.json` beside its
 /// Makefile, `{ "jump": ["A", "Up"], "ui_accept": ["A"] }`, and input::bind changes one while
 /// the game runs. Asking about an action nobody defined panics with its name.
+///
+/// The stylus's gestures (tap, double tap, long press, drag, flick) are worked out once a frame:
+/// `input::gestures()`. A GUI control receives them through its `guiInput` signal.
 ///
 /// The microphone is a button too: `Mic` is held while it hears more than the threshold (a firm
 /// blow, a shout), so an action can list it beside a button for players without one
@@ -161,6 +165,15 @@ struct Touch
 /// The stylus this frame.
 const Touch &touch();
 
+/// What the stylus did this frame: tap, double tap, long press, drag, flick. Nothing while input is
+/// muted; a touch in progress when the mute began is forgotten.
+const Gestures &gestures();
+/// Changes the gesture thresholds (dead zone, tap and long-press times, flick speed) until the game
+/// is switched off. The project's defaults come from input.json's `"gestures"` object.
+void setGestureSettings(const GestureSettings &settings);
+/// The gesture thresholds in use.
+const GestureSettings &gestureSettings();
+
 /// How loud the microphone is this frame: 0 (silence) to 1 (a firm blow); 0 while input is muted.
 ///
 /// The Mic button is held from the frame the level reaches micThreshold() until it falls below
@@ -202,6 +215,13 @@ void update(const RawInput &raw); // called once per frame by the app loop
 struct ActionRegistration
 {
     ActionRegistration(Action a, uint32_t buttonBits) { bind(a, buttonBits); }
+};
+
+// The generated input.cpp sets the project's gesture thresholds (input.json's "gestures") with a
+// global of this type.
+struct GestureSettingsRegistration
+{
+    GestureSettingsRegistration(const GestureSettings &s) { setGestureSettings(s); }
 };
 
 void resetActions(); // back to the built-in actions alone (tests)

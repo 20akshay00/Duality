@@ -239,6 +239,8 @@ void globals_impl::forget()
 {
 	_visit_counts.forget();
 	_variables.forget();
+	// duality (fix/stack-growth): forget() nulled the old copies of changed globals; free their slots
+	_variables.compact();
 }
 
 snapshot* globals_impl::create_snapshot() const { return new snapshot_impl(*this); }

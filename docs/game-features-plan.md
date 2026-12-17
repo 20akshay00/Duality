@@ -1,0 +1,128 @@
+# Features for a wider range of games (plan, 2026-12-17)
+
+The 2D and 3D cores cover most genres. This file lists the general features still missing, each as one
+piece of work. Dialogue has its own plan (docs/dialogue-plan.md). Local wireless play is left out for now.
+
+One piece per session. A session reads *Status*, its own piece, and the architecture.md sections the
+piece names. At the end it updates *Status* (one line: date, commit), records decisions in
+architecture.md, and waits for the owner's approval to commit. Each piece is a whole feature (engine,
+scene file and editor) and follows CLAUDE.md's engine rules: a test for new logic, `///` docs on everything
+registered, the layer check, and DS costs measured in melonDS before the piece is called done.
+
+The pieces are independent unless *Depends* says so. Suggested order: F1 and F2 first (small, and F3
+uses F2), then F3 (the launcher needs it), then the rest as games need them.
+
+## Status
+
+| Piece | State |
+|---|---|
+| F1 Timer node | done 2026-12-17, commit "F1: Timer node" (architecture.md, "Timer"); seconds rounded to whole frames; the catcher spawns fruit with one |
+| F2 stylus gestures | built 2026-12-18, commit "F2: stylus gestures" (architecture.md, "Stylus gestures"); showcase `skim` scene + replay pass on PC and melonDS (gui pass 23 µs worst second, 0 dropped); thresholds still to check on the DSi |
+| F3 scrolling list and D-pad focus | not started; uses F2 for drag-scroll |
+| F4 paths | not started |
+| F5 2D particles | not started |
+| F6 keyframed property animation | not started; decide first whether tweens suffice |
+| F7 rotated collision shapes | not started |
+| F8 maps larger than 512x512 | not started |
+| F9 localization | not started; the ink half needs dialogue D3 |
+
+## F1 Timer node
+
+- Gap: a delay or a repeating event needs a tween (`tweenInterval` + `tweenCallback`) or a counter.
+  Godot games use a `Timer` node, set up in the scene file.
+- Build: `Timer` with `waitTime`, `oneShot`, `autostart`, a `timeout` signal, `start()`, `stop()`,
+  `timeLeft`. It stops while the tree is paused.
+- Decided: `waitTime` in seconds (`fx12`), as `AnimationPlayer` and `NavigationAgent2D`, counted as whole
+  frames.
+- Done when: tests cover one-shot, repeating and paused timers, and an example uses the node.
+
+## F2 Stylus gestures
+
+- Gap: `input::touch()` gives the position, down and released. Every game that wants a tap, a drag
+  or a swipe works it out itself. The DS touch screen reads one point and jitters by a few pixels.
+- Build: tap, double tap, long press, drag (start, offset, end) and flick (speed on release), worked out
+  once a frame from the touch state, with a dead zone for jitter. Controls receive them through
+  `gui_input`.
+- Decided (2026-12-17): the recognizer lives in `core/input` (`input::gestures()`, one flags-and-data
+  value per frame, usable without a Control); `GuiInput` passes it to the control first touched, also
+  after a drag leaves its box, as a `guiInput` signal. Thresholds: project defaults in input.json (the
+  editor's project settings) and `input::setGestureSettings()`; times in seconds (`fx12`) counted as
+  whole frames, as F1. Every tap fires on release; the second of a double tap also sets `doubleTap`.
+  Replay scripts gain `touch X Y -> X Y` (a straight drag across the line's frames). Starting
+  thresholds, to check on the DSi: dead zone 4 px, tap 0.25 s, double tap 0.3 s and 16 px, long press
+  0.5 s, flick 240 px/s over the last 4 frames.
+- Done when: replay scripts with stylus input check each gesture in the PC host; the thresholds are
+  checked on the DSi.
+
+## F3 Scrolling list and D-pad focus
+
+- Gap: a list longer than the screen (inventory, shop, save slots, the launcher's library) has no
+  container, and nothing moves focus between Controls with the D-pad.
+- Build: `ScrollContainer` (hides and clips what is outside its rectangle, scrolls to keep the focused
+  child in view, drag-scroll from F2) and focus on `Control`: one focused Control, D-pad neighbours
+  (worked out from position, or set by hand), a focused look, `focusEntered` / `focusExited` signals.
+- Decide: clipping on the DS (hardware windows, or hiding whole items); whether an `ItemList` node is
+  needed or a `VBoxContainer` inside the scroll container is enough.
+- Done when: the launcher's library picker can use it; tests cover focus moves and scrolling into view.
+
+## F4 Paths
+
+- Gap: patrol routes, rail movement and shoot-'em-up attack patterns need a curve to follow. Nothing in
+  the engine stores one.
+- Build: `Path2D` (a curve drawn in the editor) and `PathFollow2D` (moves its children along the curve
+  by distance, with `progress`, `loop` and `rotates`). The build samples the curve into points spaced
+  by distance, so the DS does a table lookup.
+- Decide: curve type (Bezier segments as in Godot, or straight lines with rounded corners); whether 3D
+  paths come in the same piece.
+- Done when: an enemy patrols a path in an example; the editor draws and edits the curve's points.
+
+## F5 2D particles
+
+- Gap: only `Particles3D` exists. A 2D game has no node for dust, sparks or explosions.
+- Build: `Particles2D` drawing hardware sprites: amount, lifetime, speed and spread, gravity, frames of an
+  `AnimatedSprite2D`-style strip, one-shot or continuous.
+- Cost: each particle is one of the 128 sprites a screen can show, shared with the game's own sprites
+  (architecture.md, the sprite limits). The node needs a cap and a clear warning.
+- Done when: an example shows an explosion and a dust trail; the cost of 64 particles is measured in
+  melonDS.
+
+## F6 Keyframed property animation
+
+- Gap: `AnimationPlayer` plays skeletons only. A cutscene, a title intro or a door with several moving
+  parts is written as tweens in code, and the editor cannot show it.
+- Decide first: whether to build it at all. Tweens cover the behaviour; the gain is an editor timeline
+  that previews and edits the sequence without a rebuild. If yes: tracks on any registered property
+  (values, method calls, sounds), an animation file format, and a timeline panel in the editor.
+- Done when: a short cutscene in an example plays from an animation file and can be scrubbed in the editor.
+
+## F7 Rotated collision shapes
+
+- Gap: 2D collision shapes are axis-aligned (architecture.md, "Phase 12: physics bodies" and "TODO: not
+  yet designed"). Slopes, rotated platforms and spinning hazards cannot collide.
+- Build: rotated rectangles tested with separating axes (4 axes, a few dozen fixed-point multiplies),
+  and `CharacterBody2D` sliding along them, slopes included.
+- Done when: tests cover overlap and sliding; a character walks up a slope in an example; the cost per
+  pair is measured.
+
+## F8 Maps larger than 512x512
+
+- Gap: a background map is at most 512x512 pixels (architecture.md, "Phase 6", "Later", and the
+  roadmap row "Large maps"). Overworlds, metroidvanias and long levels need more.
+- Build: the full map in RAM (or in chunks on the card), and the hardware map as a ring buffer: when the
+  camera crosses a tile row or column, the new row or column is copied in during the vertical blank.
+  Tile-map collision reads the full map.
+- Decide: largest size and where the map lives (a 256x256-tile map is 128 KB of RAM); chunks from the
+  card or the whole map loaded at once.
+- Done when: a 2048x2048 map scrolls in every direction in melonDS without a torn row; the copy time
+  per frame is measured.
+
+## F9 Localization
+
+- Gap: every string is written into scenes and code in one language.
+- Build: a string table per language (one file the build converts for the ROM); `Label` text given as a
+  key; the language taken from the console's firmware setting, changeable by the game. For dialogue,
+  one ink story per language, chosen the same way.
+- Depends: dialogue D3 for the ink half. Accented Latin letters need the fonts to have them; scripts
+  beyond Latin (Japanese) are the separate Unicode item in docs/2d-todo.md.
+- Decide: the table format; how the editor shows and edits keys.
+- Done when: an example switches between two languages, menus and one dialogue both.

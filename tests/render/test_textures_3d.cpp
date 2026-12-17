@@ -65,3 +65,42 @@ TEST(textures_3d_upload_where_the_books_say)
     CHECK(textures_3d::memory().texelBytesTaken() == 0);
     restore2D();
 }
+
+// The resource monitor names the books' spans from these: each holder's offset is a span's start.
+TEST(textures_3d_holders_match_the_books)
+{
+    host_platform::reset();
+    restore2D();
+    CHECK(textures_3d::holders().solidTexels == -1 && textures_3d::holders().sharedPalette == -1);
+    screen_plan::change(VramRecipe::threeD(), threeDPlan(), ScreenPlan::standard());
+    uint32_t image, palette;
+    CHECK(textures_3d::solidColour(0x001F, image, palette));
+    CHECK(textures_3d::solidColour(0x03E0, image, palette));
+    textures_3d::sharedPaletteParameter();
+    const textures_3d::Texture3DHolders held = textures_3d::holders();
+    const TextureMemory &books = textures_3d::memory();
+    auto startsTexelSpan = [&](int32_t at) {
+        for (int i = 0; i < books.texelSpans().spanCount(); i++)
+            if (books.texelSpans().span(i).start == at)
+                return true;
+        return false;
+    };
+    auto startsPaletteSpan = [&](int32_t at) {
+        for (int i = 0; i < books.paletteSpans().spanCount(); i++)
+            if (books.paletteSpans().span(i).start == at)
+                return true;
+        return false;
+    };
+    CHECK(held.solidTexels >= 0 && startsTexelSpan(held.solidTexels));
+    CHECK(held.solidColours == 2);
+    CHECK(startsPaletteSpan(held.solidPalettes[0]) && startsPaletteSpan(held.solidPalettes[1]));
+    CHECK(held.solidPalettes[0] != held.solidPalettes[1]);
+    CHECK(held.sharedPalette >= 0 && startsPaletteSpan(held.sharedPalette));
+    // The "3D" recipe maps slot 0 only: slots 1-3 are each one taken span.
+    CHECK(startsTexelSpan(TEXTURE_SLOT_BYTES) && startsTexelSpan(3 * TEXTURE_SLOT_BYTES));
+
+    // A recipe change empties the books: nothing is held any more.
+    restore2D();
+    CHECK(textures_3d::holders().solidTexels == -1 && textures_3d::holders().solidColours == 0);
+    CHECK(textures_3d::holders().sharedPalette == -1);
+}

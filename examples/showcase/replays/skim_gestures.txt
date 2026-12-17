@@ -1,0 +1,10 @@
+# The skim scene given one of each stylus gesture (F2). Expected at the end:
+# taps 2, doubleTaps 1, longPresses 1, drags 2, flicks 1.
+# PC: build\pc\showcase.exe --scene skim --input replays/skim_gestures.txt --frames 300
+#     --print .:taps --print .:doubleTaps --print .:longPresses --print .:drags --print .:flicks
+# On the DS: build START_SCENE=skim REPLAY=replays/skim_gestures.txt
+60-63     touch 60 60                 # a tap: the stone drops there
+74-76     touch 62 62                 # 10 frames later, 2 px away: a double tap (the stone goes back)
+110-150   touch 200 150               # held still: a long press on its 30th frame
+180-200   touch 128 96 -> 168 96      # 2 px a frame (120 px/s): a drag, too slow to be a flick
+230-236   touch 40 120 -> 220 120     # 30 px a frame (1800 px/s): a flick

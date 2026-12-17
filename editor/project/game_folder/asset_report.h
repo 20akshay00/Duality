@@ -9,7 +9,8 @@
 //   effects      length, the rate it's converted to, its size in the ROM
 //   music        a tracker module, its size
 //   models       one draw's polygons and vertices of the DS's 2048 / 6144 a frame, meshes and
-//                surfaces, the commands' size in the ROM, texture memory and palettes
+//                surfaces, the commands' size in the ROM, texture memory and palettes, collision density
+//   scenes       the most polygons and vertices drawn at once, 3D texture memory per slot (scene_budget.h)
 //
 // Plain C++ (no SDL, no ImGui), tested in tests/editor/project/.
 
@@ -17,6 +18,7 @@
 
 #include "duality/asset_pipeline/art/art_converter.h"
 #include "duality/asset_pipeline/models/model_converter.h"
+#include "duality/asset_pipeline/scenes/scene_budget.h"
 #include "duality/asset_pipeline/sound/sound_converter.h"
 
 #include <cstdint>
@@ -48,3 +50,6 @@ AssetReport streamReport(double seconds, int sourceRate, int rate, int channels)
 AssetReport musicReport(uint64_t fileBytes);
 // A glTF model, converted with its meshes and textures (model_converter.h).
 AssetReport modelReport(const ConvertedModel &model);
+// A scene file's budget (scene_budget.h): its polygons, vertices and 3D textures at once. Its errors
+// (textures that don't fit) are the caller's to show. Empty for a scene with nothing 3D.
+AssetReport sceneReport(const SceneBudget &budget);

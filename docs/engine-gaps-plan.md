@@ -18,7 +18,7 @@ later step cheaper and safer), then the rest as the game needs them.
 | Piece | State |
 |---|---|
 | G1 quads from glTF | done 2026-12-10, commit "G1: quads from glTF" |
-| G2 build-time budgets | not started |
+| G2 build-time budgets | done 2026-12-17, branch g2-budgets (f06e689 + merge of main: Sprite3D, group memberships, limits named by setting); look test: look 1095 polygons, play 1465, slot 0 full; wizard: mystic 1583, play 1369 |
 | G3 input replay in the PC host | done 2026-12-11, commit "G3: input replay in the PC host" |
 | G3b input replay on the DS (frame times of a replayed play) | done 2026-12-11 (architecture.md, "Debug tools") |
 | G4 animation layers, queue and events | done 2026-12-11, commit "G4: animation layers, a queue and markers"; open: an intermittent DS freeze (melonDS) while casting into the thicket, cause not found; render 9 ms a frame while the fire burns |

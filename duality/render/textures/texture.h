@@ -213,6 +213,9 @@ public:
     void acquireQuad();
     void releaseQuad();
     bool quadReady() const { return quad_.current(); }
+    // Tooling (the resource monitor): where the quad form is in 3D memory, and how many hold it.
+    const UploadedTexture3D &quadUpload() const { return quad_; }
+    int quadUsers() const { return quadUsers_; }
     uint32_t quadImage(int frame) const { return textures_3d::frameParameter(quad_, quadFrameBytes_, frame); }
     uint32_t quadPalette() const { return quad_.paletteParameter; }
     // Whether a sprite can show it through OAM (a sprite size with a 2D form); else only as a quad.

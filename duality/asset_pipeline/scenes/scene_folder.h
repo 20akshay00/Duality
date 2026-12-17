@@ -18,7 +18,8 @@ struct SceneRunInputs
 {
     std::vector<std::string> sceneFiles; // NAME.scene.json
     std::vector<std::string> fontFiles;  // NAME.font.json
-    std::string artRoot, soundRoot, mapRoot, materialRoot, modelRoot; // empty: the game has none
+    std::string artRoot, soundRoot, mapRoot, materialRoot, modelRoot, effectRoot; // empty: the game has none
+    std::string modelCosts; // the model run's NAME.costs.json (asset_costs.h); empty: budgets without models
     std::string start;      // START_SCENE; empty: the only scene there is
     std::string startOther; // START_SCENE_OTHER, a one-screen scene for the other screen; empty: none
 };
@@ -26,5 +27,7 @@ struct SceneRunInputs
 // "scenes/level1.scene.json" -> "level1"; "" for a path that isn't NAME.scene.json.
 std::string sceneName(const std::string &path);
 
-// The scenes' .cpp, with the fonts' problems among its errors; the fonts' .cpp into `fontsCpp`.
+// The scenes' .cpp, with the fonts' problems among its errors; the fonts' .cpp into `fontsCpp`. Each
+// scene file's budget (scene_budget.h) is checked: textures that don't fit are errors, a frame near the
+// polygon limit a warning, and a 3D scene's totals a line of the report.
 GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp);

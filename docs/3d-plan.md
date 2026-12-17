@@ -155,6 +155,10 @@ Conventions later pieces rely on (each piece's full decisions, with their reason
   Aseprite file.
 - **Vertices are sent divided by 16** under a scale-by-16 position matrix: VTX_16 holds -8..8, particles
   reach 120 m; precision 4 mm.
+- **Budgets at build time (G2):** a scene's 3D textures are placed by `texture_memory.h`'s own rules
+  against its VRAM recipe, and one that doesn't fit fails the build; so does a collision mesh that can
+  hand one body more than DL_NEAR_PIECES triangles. A scene past 90 % of 2048 polygons or 6144 vertices
+  only warns (an upper bound: culling draws less).
 - **A follow camera's spring arm is one ray and a margin** (G6, 2026-12-11): a swept sphere cost 1.1 ms a
   frame in the look test, the ray 0.23 ms; architecture.md, "SpringArm3D".
 - **A sky is pushed to the back of the depth range** (G7, 2026-12-11): the DS can't draw opaque polygons

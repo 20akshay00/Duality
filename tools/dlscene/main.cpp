@@ -10,10 +10,12 @@
 //   dlscene --maps-out build/maps.cpp --map-root maps
 //   dlscene --materials-out build/materials.cpp --material-root materials [--art-root art]
 //   dlscene --models-out build/models.cpp --model-root models [--art-root art] [--texture-cache DIR]
-//   (--texture-cache: where 3D textures' slow encodings are kept between runs; any run that bakes them)
+//   (also writes build/models.costs.json, the meshes' and textures' sizes; --texture-cache: where 3D
+//   textures' slow encodings are kept between runs; any run that bakes them)
 //   dlscene --effects-out build/effects.cpp --effect-root effects [--art-root art]
-//   (scene runs take --material-root and --model-root too: scenes name materials, meshes and
-//   models' scenes; material runs take --model-root: models bring materials)
+//   (scene runs take --material-root, --model-root and --effect-root too: scenes name materials,
+//   meshes, models' scenes and effects; and --model-costs build/models.costs.json for their
+//   budgets; material runs take --model-root: models bring materials)
 //   dlscene --format scenes/*.scene.json      (rewrites them in the canonical layout)
 //   dlscene --registry build/registry.json    (the types only, for the editor)
 //
@@ -165,7 +167,7 @@ int main(int argc, char **argv)
     SceneRunInputs scenes;
     std::string out, registryOut, fontsOut, artOut;
     std::string soundOut, soundWork, mmutil, soundTarget, streamOut;
-    std::string inputOut, inputFile, mapsOut, materialsOut, modelsOut, effectsOut, effectRoot, textureCache;
+    std::string inputOut, inputFile, mapsOut, materialsOut, modelsOut, effectsOut, textureCache;
     bool format = false;
     // The scenes' default screen plan: project.json's, in the game folder (the current one).
     {
@@ -202,7 +204,8 @@ int main(int argc, char **argv)
                              : arg == "--models-out"    ? &modelsOut
                              : arg == "--model-root"    ? &scenes.modelRoot
                              : arg == "--effects-out"   ? &effectsOut
-                             : arg == "--effect-root"   ? &effectRoot
+                             : arg == "--model-costs"   ? &scenes.modelCosts
+                             : arg == "--effect-root"   ? &scenes.effectRoot
                              : arg == "--texture-cache" ? &textureCache
                                                         : nullptr;
         if (arg == "--format")
@@ -248,9 +251,15 @@ int main(int argc, char **argv)
     if (!mapsOut.empty())
         return finish(makeMapsCpp(scenes.mapRoot), mapsOut, "maps");
     if (!modelsOut.empty())
-        return finish(makeModelsCpp(scenes.modelRoot, scenes.artRoot), modelsOut, "models");
+    {
+        AssetCosts costs;
+        const GeneratedCpp run = makeModelsCpp(scenes.modelRoot, scenes.artRoot, &costs);
+        if (run.ok())
+            writeTextIfChanged(assetCostsPath(modelsOut), assetCostsJson(costs));
+        return finish(run, modelsOut, "models");
+    }
     if (!effectsOut.empty())
-        return finish(makeEffectsCpp(effectRoot, scenes.artRoot), effectsOut, "effects");
+        return finish(makeEffectsCpp(scenes.effectRoot, scenes.artRoot), effectsOut, "effects");
     if (!materialsOut.empty())
         return finish(makeMaterialsCpp(scenes.materialRoot, scenes.artRoot, scenes.modelRoot), materialsOut,
                       "materials");

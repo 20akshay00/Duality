@@ -59,3 +59,30 @@ TEST(input_map_file_built_in_actions_are_the_engines)
     for (const InputActionBinding &a : builtInInputActions())
         CHECK(input::buttons(input::Action::named(a.name.c_str())) == bitsOf(a.buttons));
 }
+
+TEST(input_map_file_reads_and_writes_gesture_thresholds)
+{
+    const std::string text = "{\n  \"jump\": [\"A\"],\n  \"gestures\": { \"deadZone\": 6, \"longPressTime\": 0.4 }\n}\n";
+    InputMapFile map;
+    std::vector<std::string> errors;
+    CHECK(readInputMapFile(text, map, errors) && errors.empty());
+    CHECK(map.actions.size() == 1); // "gestures" is not an action
+    CHECK(map.gestures.deadZone == 6 && map.gestures.longPressTime == fx12::fromRaw(1638));
+    CHECK(map.gestures.tapTime == input::GestureSettings{}.tapTime); // left out: the default
+    CHECK(writeInputMapFile(map) == text);
+
+    // Only gestures, and defaults: nothing written for them.
+    map.actions.clear();
+    CHECK(writeInputMapFile(map) == "{\n  \"gestures\": { \"deadZone\": 6, \"longPressTime\": 0.4 }\n}\n");
+    map.gestures = {};
+    CHECK(writeInputMapFile(map) == "{}\n");
+
+    // Unknown keys, wrong kinds and values out of range.
+    CHECK(!readInputMapFile("{ \"gestures\": { \"speed\": 3 } }", map, errors));
+    errors.clear();
+    CHECK(!readInputMapFile("{ \"gestures\": { \"deadZone\": 2.5, \"tapTime\": 99 } }", map, errors));
+    CHECK(errors.size() == 2);
+    errors.clear();
+    CHECK(!readInputMapFile("{ \"gestures\": [] }", map, errors));
+    CHECK(inputActionNameProblem(InputMapFile{}, "gestures") != "");
+}

@@ -547,11 +547,13 @@ $(DLSCENE): $(HOST_OBJS) $(GAME_SRCS_LIST)
 # checked against their names.)
 # (The generated script files are prerequisites: named here, make keeps them instead of
 # deleting them as intermediate files.)
-$(SCENES_CPP): $(DLSCENE) $(GEN_SRCS) FORCE
+# (After the model run: the scenes' budgets read its models.costs.json rather than encode the
+# models' textures a second time.)
+$(SCENES_CPP): $(DLSCENE) $(GEN_SRCS) $(MODELS_CPP) FORCE
 	@echo "  DLSCENE $(SCENES)"
 	$(V)$(DLSCENE) --out $@ --registry $(BUILDDIR)/registry.json --art-root "$(ARTDIR)" --sound-root "$(SOUNDDIR)" \
 	    --map-root "$(MAPDIR)" --material-root "$(MATERIALDIR)" --model-root "$(MODELDIR)" \
-	    $(if $(strip $(START_SCENE)),--start $(START_SCENE)) \
+	    --effect-root "$(EFFECTDIR)" --model-costs "$(MODELS_CPP:.cpp=.costs.json)" $(if $(strip $(START_SCENE)),--start $(START_SCENE)) \
 	    $(if $(strip $(START_SCENE_OTHER)),--start-other $(START_SCENE_OTHER)) $(SCENES) $(FONTS)
 
 # The type registry and docs only (`build registry`): what the editor runs when a game

@@ -2,6 +2,7 @@
 
 #include "duality/asset_pipeline/art/texture_3d_converter.h"
 #include "duality/core/hash.h"
+#include "duality/nodes/tree/physics_server3d.h"
 #include "duality/platform/packed_command_writer.h"
 #include "duality/render/3d/mesh.h"
 #include "duality/render/3d/skeleton_data.h"
@@ -1613,6 +1614,23 @@ bool Converter::run(const void *bytes, size_t size, ModelParts parts, ConvertedM
             std::string problem;
             if (buildCollisionMesh(meshNames_[mesh], corners, converted, problem))
             {
+                // Past DL_NEAR_PIECES the DS panics on the step that gets there: say so now, and where.
+                const CollisionBodySize &body = settings_.collisionBody;
+                const BusiestBodyPlace busiest = mostTrianglesNearABody(converted, body);
+                out.report.collisionTrianglesNearABody =
+                    std::max(out.report.collisionTrianglesNearABody, busiest.triangles);
+                if (busiest.triangles > DL_NEAR_PIECES)
+                {
+                    char text[512];
+                    std::snprintf(text, sizeof text,
+                                  "collision mesh '%s': up to %d triangles near one body, centred at (%.1f, %.1f, "
+                                  "%.1f) m in the model; the engine takes %d (Project Settings > Engine limits > Pieces "
+                                  "near a body) and panics past it. Use fewer, larger triangles there, raise that limit, or set \"collisionBody\" in the import "
+                                  "settings if the body isn't %.2f m wide, %.2f m tall, moving %.2f m a frame",
+                                  converted.name.c_str(), busiest.triangles, busiest.centre[0], busiest.centre[1],
+                                  busiest.centre[2], DL_NEAR_PIECES, body.radius * 2, body.height, body.move);
+                    error(text);
+                }
                 out.report.collisionBytes += converted.bytes();
                 out.collisionMeshes.push_back(std::move(converted));
             }
@@ -2182,6 +2200,25 @@ bool parseModelImportSettings(const std::string &text, const std::string &path, 
                     else
                         error("'playOnce': a list of animation names");
         }
+        else if (key == "collisionBody")
+        {
+            const char *usage = "'collisionBody': { \"radius\", \"height\", \"move\", \"floorSnapLength\" } in metres";
+            if (!v.is_object())
+                error(usage);
+            else
+                for (const auto &[name, number] : v.items())
+                {
+                    double *field = name == "radius"            ? &out.collisionBody.radius
+                                    : name == "height"          ? &out.collisionBody.height
+                                    : name == "move"            ? &out.collisionBody.move
+                                    : name == "floorSnapLength" ? &out.collisionBody.floorSnapLength
+                                                                : nullptr;
+                    if (!field || !number.is_number() || number.get<double>() < 0 || number.get<double>() > 100)
+                        error(usage);
+                    else
+                        *field = number.get<double>();
+                }
+        }
         else if (key == "markers")
         {
             out.markers.clear();
@@ -2206,7 +2243,7 @@ bool parseModelImportSettings(const std::string &text, const std::string &path, 
         }
         else
             error("unknown key '" + key + "' (scale, upAxis, normals, exclude, maxTextureSize, format3d, textures, "
-                  "vertexColors, quads, animationFps, playOnce, markers)");
+                  "vertexColors, quads, animationFps, playOnce, markers, collisionBody)");
     }
     return errors.size() == before;
 }
@@ -2422,6 +2459,12 @@ std::string modelReportLine(const ConvertedModel &model)
                       c.triangleCount(), (1 << c.cellShift) / 4096.0, c.bytes() / 1024.0);
         line += text;
     }
+    if (!model.collisionMeshes.empty())
+    {
+        std::snprintf(text, sizeof text, "; at most %d near one body (the limit: %d)", r.collisionTrianglesNearABody,
+                      DL_NEAR_PIECES);
+        line += text;
+    }
     return line;
 }
 
@@ -2452,7 +2495,31 @@ std::vector<std::string> materialTextureNames(const std::string &artRoot, const 
     return names;
 }
 
-GeneratedCpp makeModelsCpp(const std::string &root, const std::string &artRoot)
+AssetCosts modelCosts(const std::vector<ConvertedModel> &models)
+{
+    AssetCosts costs;
+    for (const ConvertedModel &m : models)
+    {
+        for (const BakedArt &a : m.textures)
+            if (a.texture3D) // its stored 3D form (textures_3d::upload)
+            {
+                const BakedTexture3D &t = *a.texture3D;
+                costs.textures[a.name] = {t.format, t.width, t.height, std::max(1, t.frameCount),
+                                          int(t.palette.size())};
+            }
+        for (const ConvertedMesh &mesh : m.meshes)
+        {
+            MeshCost &cost = costs.meshes[mesh.name];
+            cost.polygons = mesh.polygons();
+            cost.vertices = mesh.vertices();
+            for (const ConvertedSurface &s : mesh.surfaces)
+                cost.surfaceMaterials.push_back(s.material);
+        }
+    }
+    return costs;
+}
+
+GeneratedCpp makeModelsCpp(const std::string &root, const std::string &artRoot, AssetCosts *costs)
 {
     GeneratedCpp out;
     const std::vector<ConvertedModel> models = convertModelFolder(root, ModelParts::All, out.errors, out.warnings);
@@ -2470,6 +2537,8 @@ GeneratedCpp makeModelsCpp(const std::string &root, const std::string &artRoot)
     out.cpp = modelsToCpp(models);
     for (const ConvertedModel &m : models)
         out.report.push_back("  " + modelReportLine(m));
+    if (costs)
+        *costs = modelCosts(models);
     return out;
 }
 

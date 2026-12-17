@@ -1,0 +1,19 @@
+{
+  // Skim (the bottom screen; not in the hub): a stone on a pond, moved by stylus gestures. The Pond
+  // is a Control as big as the screen; its guiInput signal brings every gesture to the Skimmer.
+  "layout": "Single",
+  "screen": "Bottom",
+  "nodes": [
+    { "name": "Skimmer", "type": "Skimmer", "props": { "stone": "Stone", "report": "Report" } },
+    { "name": "Pond", "type": "Control", "parent": ".", "props": { "position": [128, 96], "size": [256, 192] } },
+    { "name": "Stone", "type": "Sprite2D", "parent": ".", "props": { "texture": "stone_grey", "position": [128, 96] } },
+    { "name": "Report", "type": "Label", "parent": ".",
+      "props": { "text": "", "font": "ark10", "position": [128, 4], "align": "Center", "color": "#ffe070" } },
+    { "name": "Hint", "type": "Label", "parent": ".",
+      "props": { "text": "Start: hub", "font": "ark10", "position": [250, 180], "align": "Right",
+                 "color": "#a0c8ff" } }
+  ],
+  "connections": [
+    { "from": "Pond", "signal": "guiInput", "to": ".", "method": "onGesture" }
+  ]
+}

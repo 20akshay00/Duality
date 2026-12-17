@@ -738,8 +738,46 @@ void ProjectSettingsWindow::drawInputMap(OutputLog &log)
     }
     if (!actionProblem_.empty())
         problems({actionProblem_});
+
+    changed |= drawGestureSettings();
     if (changed)
         saveInput(log);
+}
+
+bool ProjectSettingsWindow::drawGestureSettings()
+{
+    ImGui::Spacing();
+    ImGui::SeparatorText("Stylus gestures");
+    ImGui::TextWrapped("When a touch counts as a tap, a double tap, a long press, a drag or a flick "
+                       "(input::gestures(), a Control's guiInput). Code can change them with input::setGestureSettings().");
+    bool changed = false;
+    const input::GestureSettings defaults;
+    for (const GestureSettingField &f : gestureSettingFields())
+    {
+        ImGui::PushID(f.key);
+        double value = gestureSettingValue(input_.gestures, f);
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7);
+        ImGui::InputDouble(f.label, &value, 0, 0, f.seconds ? "%.2f" : "%.0f");
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+            ImGui::SetTooltip("%s\n%s %g to %g.", f.help, f.seconds ? "Seconds," : "Whole numbers,", f.min, f.max);
+        if (ImGui::IsItemDeactivatedAfterEdit())
+        {
+            value = value < f.min ? f.min : value > f.max ? f.max : value;
+            setGestureSettingValue(input_.gestures, f, value);
+            changed = true;
+        }
+        if (gestureSettingValue(input_.gestures, f) != gestureSettingValue(defaults, f))
+        {
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Reset"))
+            {
+                setGestureSettingValue(input_.gestures, f, gestureSettingValue(defaults, f));
+                changed = true;
+            }
+        }
+        ImGui::PopID();
+    }
+    return changed;
 }
 
 void ProjectSettingsWindow::saveInput(OutputLog &log)
@@ -748,8 +786,8 @@ void ProjectSettingsWindow::saveInput(OutputLog &log)
     InputMapFile file = input_;
     std::erase_if(file.actions, [](const InputActionBinding &a) { return a.buttons.empty(); });
     const std::string path = folder_ + "/input.json";
-    if (file.actions.empty() && !std::filesystem::exists(utf8Path(path)))
-        return; // nothing to bind, no file to change
+    if (writeInputMapFile(file) == "{}\n" && !std::filesystem::exists(utf8Path(path)))
+        return; // nothing to bind or set, no file to change
     std::vector<std::string> errors;
     InputMapFile check;
     if (!readInputMapFile(writeInputMapFile(file), check, errors, projectLimit(project_, "inputActions")))

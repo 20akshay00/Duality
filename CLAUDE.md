@@ -11,7 +11,8 @@ have a study walkthrough in `docs/learning/` (named below); these are learning n
 check them against the code.
 **docs/3d-plan.md** is the current work: one piece per session (read its Status, Decisions and your piece
 only). What 2D still lacks: docs/2d-todo.md. Engine gaps found building the 3D game: docs/engine-gaps-plan.md
-(one piece per session, same rule). The online docs site and DS onboarding course:
+(one piece per session, same rule). General features for more genres (timer, gestures, lists, paths,
+2D particles, large maps, localization): docs/game-features-plan.md (same rule). The online docs site and DS onboarding course:
 docs/docs-site-plan.md (same one-piece-per-session rule; read its *Catching up*).
 
 ## Commands (Windows, from the repo or a project folder)
@@ -70,7 +71,7 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   place that names VRAM banks; `gx_command.h` + `geometry_list.h`: 3D commands; `pc/ds_display/`, `pc/ds_sound/`: the PC's SDL-free models of the DS hardware; `texel_format.h`,
   `texture_memory.h`: 3D texture formats and memory books) -> `render/` (`text/` -> `textures/` -> `2d/`,
   `3d/`), `audio/`,
-  `save/` -> `nodes/` (`object/` Node, registry, signals, groups; `tree/` SceneTree, renderer, tweens, transitions,
+  `save/` -> `nodes/` (`object/` Node, registry, signals, groups; `tree/` SceneTree, renderer, tweens, Timer, transitions,
   SceneStage, `renderer_3d`; `io/` scene files; node types in `2d/` (`canvas/` -> `physics/`, `effects/`), `3d/` (with `physics/`), `audio/`, `gui/`) -> the game. Tests mirror the folders.
   `duality/asset_pipeline/` (the files a person edits and their converters: `project/` -> `art/` ->
   `sound/`, `fonts/`, `maps/`, `models/` -> `scenes/`; `source_code/`) and `tools/` (the programs, `dlscene`)
