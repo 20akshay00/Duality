@@ -13,7 +13,7 @@ approval to commit. Every piece follows CLAUDE.md's engine rules.
 |---|---|
 | D0 ink feasibility | done 2026-12-13: measured in melonDS and on the DSi, `.ink` → inklecate → inkcpp → play checked on the PC; owner chose ink |
 | D1 vendor inkcpp, `.ink` build step | done 2026-12-13: `third_party/inkcpp/` (3 bugs fixed, strings in a fixed block, `DL_INK_*` limits), `tools/dlstory`, `dialogue/*.ink` → NitroFS, tests; open: one story grows without limit (D1 findings) |
-| D2 text primitives | split 2026-12-17. D2a text done 2026-12-17 (uncommitted, branch dialogue-d2): `RichTextLabel` (wrap, markup baked on the PC, reveal), `DL_MARKUP_COLORS`, Label moved to `nodes/2d/text/`. D2b not started: 9-slice frame, screen anchoring (D2 decisions below) |
+| D2 text primitives | split 2026-12-17. D2a text done 2026-12-17 (9baff98, branch dialogue-d2, not merged): `RichTextLabel` (wrap, markup baked on the PC, reveal), `DL_MARKUP_COLORS`, Label moved to `nodes/2d/text/`. D2b not started: 9-slice frame, screen anchoring (D2 decisions below) |
 | D3 DialogueRunner node | not started; needs D1 |
 | D4 view templates | not started; needs D2, D3 |
 | D5 editor: ink tab and play-through panel | not started; needs D3 |
