@@ -15,7 +15,7 @@
 #include "duality/app.h"
 #include "duality/core/color.h"
 #include "duality/core/input/input.h"
-#include "duality/nodes/2d/canvas/label.h"
+#include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/2d/physics/character_body2d.h"
 #include "duality/nodes/2d/physics/physics_body2d.h"

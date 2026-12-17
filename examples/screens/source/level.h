@@ -6,7 +6,7 @@
 
 #include "look.h"
 
-#include "duality/nodes/2d/canvas/label.h"
+#include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/object/node_ref.h"
 

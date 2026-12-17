@@ -319,7 +319,7 @@ bool bakeBackground(const ArtImage &image, const std::vector<int> &colourOf, con
             errors.push_back(path + ": error: " + std::to_string(out.tileCount) + " distinct 8x8 tiles; a tiled " +
                              "background can have at most " + std::to_string(MAX_IMAGE_TILES) +
                              " (the screen's tile pool), counting flipped repeats once; as a bitmap it would need " +
-                             "at most 256x256 pixels and 224 colours (it has " + std::to_string(image.width) + "x" +
+                             "at most 256x256 pixels and 224 colours, 15 fewer per markup colour (Engine limits) (it has " + std::to_string(image.width) + "x" +
                              std::to_string(image.height) + ", " + std::to_string(out.palette.size()) + ")");
             return false;
         }

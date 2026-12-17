@@ -3189,6 +3189,24 @@ The plan and the owner's decisions: docs/engine-gaps-plan.md, G12.
   the build with inklecate's message. Tests: tests/third_party/test_inkcpp.cpp (a story played
   through, a full fixed limit, no allocation during play, the string block). Not yet: the DialogueRunner node (D3), inklecate
   in the full zips, inklecate's errors in the editor's Output panel (D5).
+- **Built (D2 text, 2026-12-17): `RichTextLabel`.** A `Label` (it derives from it, in
+  `nodes/2d/text/` with Label) with its own buffer (`DL_RICH_TEXT_LENGTH`, 255 bytes), lines that
+  wrap at a `width`, `lineSpacing`, and a reveal (`revealSpeed` characters a second,
+  `visibleCharacters`, `skipReveal()`, signals `characterRevealed`, `revealEvent(name)`,
+  `revealFinished`). Decisions (owner, 2026-12-17):
+  - **A node of its own**, not more Label properties: Label stays small (128 of them, 47 bytes each).
+  - **Markup is baked on the PC.** BBCode-style tags (`[color]`, `[wait]`, `[speed]`, `[event]`,
+    `[lb]`/`[rb]`) become codes below 0x20 (`render/text/markup_codes.h`), by the scene converter for a
+    RichTextLabel's `text` and by dlstory for an ink story's text (not its tags). A bad tag is a build
+    error; the DS never parses a tag. Text set from code isn't read for markup.
+  - **Markup colours cost bitmap colours.** A palette covers an 8x8 cell, and letters of two
+    colours share cells, so each text palette keeps `DL_MARKUP_COLORS` (default 3, at most 12) more
+    entries, 16p+4 on, after its outline (2) and ink (3). Bitmaps keep 224 - 15 x that (179 by
+    default). A letter's ink replaces what's under it; its outline fills only empty pixels.
+  - **Layout before the reveal.** Lines are worked out when the text, font or width change
+    (`render/text/text_lines.h`), so a word never moves mid-reveal. A reveal draws only the new
+    characters and uploads only the tile rows they touch.
+  Tests: tests/nodes/2d/test_rich_text_label.cpp, and the ink story `tests/data/dialogue/markup.ink`.
 
 ## Rules that keep a 3DS port possible
 

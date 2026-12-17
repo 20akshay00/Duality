@@ -1,5 +1,6 @@
 #include "duality/asset_pipeline/scenes/scene_converter.h"
 
+#include "duality/asset_pipeline/fonts/markup_baker.h"
 #include "duality/asset_pipeline/project/color_text.h"
 #include "duality/asset_pipeline/project/project_file.h"
 #include "duality/asset_pipeline/project/screen_plan_file.h"
@@ -7,6 +8,7 @@
 #include "duality/asset_pipeline/scenes/scene_writer.h"
 #include "duality/audio/audio.h"
 #include "duality/core/math/geometry/collision_mesh.h"
+#include "duality/nodes/2d/text/rich_text_label.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/object/node.h"
 #include "duality/nodes/object/registry.h"
@@ -29,6 +31,12 @@
 #include <tuple>
 #include <cctype>
 #include <cstdint>
+
+// A RichTextLabel's text, whose markup is baked (asset_pipeline/fonts/markup_baker.h).
+static bool isMarkupText(const TypeInfo &type, const Property &p)
+{
+    return type.inherits(RichTextLabel::TYPE) && std::strcmp(p.name, "text") == 0;
+}
 
 // ordered_json keeps keys in the order they were written (the default json
 // sorts them), so files written back out by tools stay readable.
@@ -715,11 +723,12 @@ private:
                 error(where, std::string(type->name) + " has no property '" + key + "'" +
                                  suggest(key, propertyNames(*type)));
             else
-                setProperty(node, path, where, *p, it.value());
+                setProperty(node, path, where, *p, it.value(), isMarkupText(*type, *p));
         }
     }
 
-    void setProperty(int node, const std::string &path, const std::string &where, const Property &p, const json &v)
+    void setProperty(int node, const std::string &path, const std::string &where, const Property &p, const json &v,
+                     bool markup = false)
     {
         std::string at = where + "." + p.name;
         auto bad = [&](const std::string &expected) { error(at, "expected " + expected + ", got " + v.dump()); };
@@ -809,6 +818,14 @@ private:
         case PropType::String:
             if (!v.is_string() || v.get<std::string>().find('\0') != std::string::npos)
                 return bad("text in quotes");
+            if (markup) // a RichTextLabel's text: its tags baked into codes
+            {
+                std::string baked, problem;
+                if (!bakeMarkup(v.get<std::string>(), baked, problem))
+                    return error(at, problem);
+                writer_.setString(node, p.name, baked.c_str());
+                return;
+            }
             writer_.setString(node, p.name, v.get<std::string>().c_str());
             return;
         case PropType::Color:

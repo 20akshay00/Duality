@@ -431,10 +431,13 @@ $(ROMFS_DIR)/dialogue/%.bin: $(DIALOGUEDIR)/%.ink $(INK_FILES) $(DLSTORY)
 	$(V)$(DLSTORY) $(BUILDDIR)/dialogue/$*.ink.json $@
 
 # Built once for all games, like dlproject.
-$(DLSTORY): $(DUALITY)/tools/dlstory/main.cpp $(INKCPP_COMPILER_SRCS)
+# It bakes RichTextLabel markup in the story's text (asset_pipeline/fonts/markup_baker.h).
+DLSTORY_SRCS := $(DUALITY)/tools/dlstory/main.cpp $(DUALITY)/duality/asset_pipeline/fonts/markup_baker.cpp \
+                $(DUALITY)/duality/asset_pipeline/project/color_text.cpp
+$(DLSTORY): $(DLSTORY_SRCS) $(DUALITY)/duality/render/text/markup_codes.h $(INKCPP_COMPILER_SRCS)
 	@echo "  HOSTLD  [duality] $(notdir $@)"
 	@mkdir -p $(@D)
-	$(V)$(HOST_CXX) $(INKCPP_COMPILER_FLAGS) $(HOST_STATIC) -o $@ $^
+	$(V)$(HOST_CXX) $(INKCPP_COMPILER_FLAGS) -I$(DUALITY) $(HOST_STATIC) -o $@ $(DLSTORY_SRCS) $(INKCPP_COMPILER_SRCS)
 
 # The project file: build/project.mk from project.json, by dlproject.
 ifeq ($(HAS_PROJECT),1)

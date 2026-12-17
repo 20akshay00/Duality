@@ -13,7 +13,7 @@ approval to commit. Every piece follows CLAUDE.md's engine rules.
 |---|---|
 | D0 ink feasibility | done 2026-12-13: measured in melonDS and on the DSi, `.ink` → inklecate → inkcpp → play checked on the PC; owner chose ink |
 | D1 vendor inkcpp, `.ink` build step | done 2026-12-13: `third_party/inkcpp/` (3 bugs fixed, strings in a fixed block, `DL_INK_*` limits), `tools/dlstory`, `dialogue/*.ink` → NitroFS, tests; open: one story grows without limit (D1 findings) |
-| D2 text primitives | not started; independent of ink |
+| D2 text primitives | split 2026-12-17. D2a text done 2026-12-17 (uncommitted, branch dialogue-d2): `RichTextLabel` (wrap, markup baked on the PC, reveal), `DL_MARKUP_COLORS`, Label moved to `nodes/2d/text/`. D2b not started: 9-slice frame, screen anchoring (D2 decisions below) |
 | D3 DialogueRunner node | not started; needs D1 |
 | D4 view templates | not started; needs D2, D3 |
 | D5 editor: ink tab and play-through panel | not started; needs D3 |
@@ -132,6 +132,16 @@ commit and local changes), credited in CREDITS.md. Fixed limits in its config. A
 before reveal, the markup bake, the 9-slice frame node, screen anchoring for 2D/3D nodes. Every piece
 has a scene-file form and inspector fields. The widget for the walkthrough, if one is made: the word
 that jumps lines without pre-layout.
+
+**D2 decisions (owner, 2026-12-17).** RichTextLabel is its own node (derived from Label);
+markup is baked on the PC; markup colours are an engine limit, default 3 (architecture.md,
+"Dialogue"). The 9-slice frame (D2b) draws with hardware sprites, edges and centre repeated, not
+stretched; the owner asked whether to support an image-layer form too. Answer given: not now
+(sprites are cheap at dialogue scale: about 18 of 128 for a 240x64 box); add it only if a game runs
+short of sprites. D2b needs the renderer to draw one node as several sprites at offsets (today
+each collected sprite is one node at its own position, and a texture's frames share one size),
+and the art converter to cut a frame image into pieces by margins in its import settings.
+Anchoring: `Camera3D::unprojectPosition` (Godot's name) plus a node that follows a 2D or 3D target.
 
 **D3 DialogueRunner.** Before it: settle the growing story (D1 findings). The node: story asset property, `start(knot)`, `advance()`, `choose(i)`,
 signals, tag events, reading and writing ink variables from game code, save and restore through

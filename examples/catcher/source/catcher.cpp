@@ -51,7 +51,7 @@
 #include "duality/core/debug.h"
 #include "duality/core/input/input.h"
 #include "duality/core/random.h"
-#include "duality/nodes/2d/canvas/label.h"
+#include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/2d/effects/screen_environment.h"
 #include "duality/nodes/2d/physics/area2d.h"

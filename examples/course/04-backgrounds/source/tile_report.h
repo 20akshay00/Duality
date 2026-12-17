@@ -6,7 +6,7 @@
 #pragma once
 
 #include "duality/nodes/2d/canvas/background2d.h"
-#include "duality/nodes/2d/canvas/label.h"
+#include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/2d/canvas/tile_map_layer.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/render/2d/tile_map_data.h"

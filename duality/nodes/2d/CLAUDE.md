@@ -7,9 +7,11 @@ frame and do the work. Below them, `render/` holds the plain data drawn (texture
 ## Layers, lowest first (`ORDERS` in `tools/check_layers.py`)
 
 - `canvas/`: `Node2D` (start here: transform, visibility, modulate, z order), then what puts something on a
-  screen (sprites, backgrounds, tile map layers, labels) and what places the view (`Camera2D`,
+  screen (sprites, backgrounds, tile map layers) and what places the view (`Camera2D`,
   `CanvasLayer`, `Parallax2D`, `Marker2D`). The `Screens` enum lives in `canvas/sprite2d.h`.
   Walkthroughs: docs/learning/art.html, docs/learning/tilemaps.html, docs/learning/text.html.
+- `text/`: `Label` (a line of text on the text layer) and `RichTextLabel` (wrapped lines, baked
+  markup, a reveal; docs/dialogue-plan.md, D2). Both draw through `render/text/label_text.h`.
 - `physics/`: `CollisionObject2D` (start here: shapes, layer, mask), areas, bodies, ray casts. No
   simulation: code moves bodies. Bodies include `canvas/tile_map_layer.h` for tile collision.
   docs/learning/physics.html.

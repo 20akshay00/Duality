@@ -7,7 +7,8 @@ hands this layer what to draw (a Label passes a TextBox, a Sprite2D a texture an
 
 ## Layers, lowest first (`ORDERS` in `tools/check_layers.py`)
 
-- `text/`: fonts, label text drawn into BG1, debug text on BG0, the keyboard's picture.
+- `text/`: fonts, label text drawn into BG1 (rich text too: `text_lines.h` lays out its lines,
+  `markup_codes.h` is its baked markup), debug text on BG0, the keyboard's picture.
   Walkthrough: docs/learning/text.html.
 - `textures/`: `Texture` (start here), its 3D form, sprite palette slots, the bitmap palette, run-time
   textures (image, canvas), and `screen_plan_change` (docs/learning/screen-plan.html).
@@ -26,4 +27,4 @@ hands this layer what to draw (a Label passes a TextBox, a Sprite2D a texture an
 - Palettes are shared: every sprite of a texture uses the texture's palette slot on that screen. A tint
   (`modulate`) uses a copy (`2d/palette_tints.h`), never edits the shared palette.
 - The bitmap palette shares the background palette with text: label palettes and the debug text own
-  fixed entries (see `textures/bitmap_palette.h`).
+  fixed entries (see `textures/bitmap_palette.h`); `DL_MARKUP_COLORS` decides how many.

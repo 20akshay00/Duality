@@ -18,7 +18,7 @@ PC only: `duality.mk` leaves the folder out of every ROM. Its users: `tools/dlsc
 - `art/`: Aseprite and PNG -> 2D textures (`art_converter.h`) and 3D ones (`texture_3d_converter.h`).
   docs/learning/art.html.
 - `sound/`: the soundbank, streams (IMA-ADPCM), chip sounds and their presets. docs/learning/sound.html.
-- `fonts/` (docs/learning/text.html), `maps/` (Tiled; docs/learning/tilemaps.html), `models/` (glTF, materials and particle effects;
+- `fonts/` (docs/learning/text.html; `markup_baker.h`: RichTextLabel markup, also linked into dlstory), `maps/` (Tiled; docs/learning/tilemaps.html), `models/` (glTF, materials and particle effects;
   docs/learning/3d.html).
 - `navigation/`: the navigation bake (`navigation_baker.h`): a NavigationRegion3D's grid from the static
   bodies around it, through the engine's own physics; the scene run and the editor call it.

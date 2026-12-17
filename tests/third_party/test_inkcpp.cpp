@@ -2,6 +2,7 @@
 // inklecate and dlstory (tests/data/dialogue; tools/test.mk compiles the .bin), stops on the crash
 // screen when a fixed limit is exceeded, and allocates nothing while a story plays.
 
+#include "duality/render/text/markup_codes.h"
 #include "tests/check.h"
 
 #include "runner.h"
@@ -194,4 +195,20 @@ TEST(inkcpp_string_block_reuses_and_merges_freed_room)
     CHECK(block->bytes_in_use() == 0);
     CHECK(block->peak_bytes_in_use() == capacity);
     CHECK(block->allocate(capacity - 4) != nullptr);
+}
+
+// dlstory bakes RichTextLabel markup in a story's text (asset_pipeline/fonts/markup_baker.h); a tag's
+// text stays as written, brackets and all.
+TEST(dlstory_bakes_markup_in_text_but_not_in_tags)
+{
+    std::vector<unsigned char> data = readStory("markup");
+    auto story = loadStory(data);
+    ink::runtime::globals globals = story->new_globals();
+    ink::runtime::runner runner = story->new_runner(globals);
+    const std::string line = nextLine(runner);
+    // "I ", the colour's 4 bytes, then the rest.
+    const std::string rest = std::string("told") + markup::COLOR_END + " you, Tam." + markup::WAIT + char(30);
+    CHECK(line.size() == 6 + rest.size() && line.compare(0, 2, "I ") == 0 && line[2] == markup::COLOR);
+    CHECK(line.substr(6) == rest);
+    CHECK((tags(runner) == std::vector<std::string>{"speaker:mira", "note:[as written]"}));
 }

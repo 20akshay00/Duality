@@ -48,7 +48,7 @@ ORDERS = {
     "duality/render": ["text", "textures", "2d", "3d"],
     # physics and effects don't include each other; their order here is arbitrary.
     # navigation steers physics bodies around tile maps: above both.
-    "duality/nodes/2d": ["canvas", "physics", "effects", "navigation"],
+    "duality/nodes/2d": ["canvas", "text", "physics", "effects", "navigation"],
     # sound, fonts, maps and models don't include each other; their order here is arbitrary.
     "duality/asset_pipeline": ["project", "source_code", "art", "sound", "fonts", "maps", "models", "navigation",
                                "scenes"],

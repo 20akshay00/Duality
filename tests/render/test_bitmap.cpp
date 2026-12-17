@@ -32,7 +32,9 @@ TEST(the_bitmap_palette_shares_entries_and_skips_the_texts)
 {
     host_platform::reset();
     CHECK(bitmap_palette::reserved(0) && bitmap_palette::reserved(2) && bitmap_palette::reserved(3 + 16 * 4));
-    CHECK(bitmap_palette::reserved(241) && !bitmap_palette::reserved(1) && !bitmap_palette::reserved(4));
+    CHECK(bitmap_palette::reserved(241) && !bitmap_palette::reserved(1) && !bitmap_palette::reserved(4 + DL_MARKUP_COLORS));
+    // Each text palette keeps its markup colours (16p+4 on).
+    CHECK(DL_MARKUP_COLORS == 0 || (bitmap_palette::reserved(4) && bitmap_palette::reserved(16 * 14 + 3 + DL_MARKUP_COLORS)));
     CHECK(!bitmap_palette::reserved(15 * 16 + 2)); // palette 15 is the debug text's: only its ink (241)
     const int before = bitmap_palette::used();
     const uint8_t red = bitmap_palette::acquire(rgb15(31, 0, 0));

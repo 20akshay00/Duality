@@ -87,6 +87,18 @@
 #ifndef DL_LABEL_LENGTH
 #define DL_LABEL_LENGTH DL_LABEL_LENGTH_DEFAULT
 #endif
+// Bytes one RichTextLabel holds (markup takes a few each: render/text/markup_codes.h).
+#define DL_RICH_TEXT_LENGTH_DEFAULT 255
+#ifndef DL_RICH_TEXT_LENGTH
+#define DL_RICH_TEXT_LENGTH DL_RICH_TEXT_LENGTH_DEFAULT
+#endif
+// Markup colours one RichTextLabel shows at once: each text palette keeps this many entries of the
+// background palette for them, which bitmaps then can't use (15 per colour).
+#define DL_MARKUP_COLORS_DEFAULT 3
+#ifndef DL_MARKUP_COLORS
+#define DL_MARKUP_COLORS DL_MARKUP_COLORS_DEFAULT
+#endif
+static_assert(DL_MARKUP_COLORS >= 0 && DL_MARKUP_COLORS <= 12, "DL_MARKUP_COLORS: 0 to 12");
 // Background2D, TileMapLayer, Keyboard and ScreenWindow nodes in the tree.
 #define DL_BACKGROUNDS_DEFAULT 32
 #ifndef DL_BACKGROUNDS

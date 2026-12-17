@@ -5,7 +5,7 @@
 #include "duality/asset_pipeline/fonts/font_converter.h"
 #include "duality/asset_pipeline/project/color_text.h"
 #include "duality/asset_pipeline/scenes/scene_converter.h"
-#include "duality/nodes/2d/canvas/label.h"
+#include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/2d/effects/wave_effect.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/tree/renderer.h"

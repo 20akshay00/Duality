@@ -1,4 +1,4 @@
-#include "duality/nodes/2d/canvas/label.h"
+#include "duality/nodes/2d/text/label.h"
 
 #include "duality/render/text/font.h"
 #include "duality/render/text/label_text.h"
@@ -22,7 +22,7 @@ label_text::TextBox Label::textBox() const
 {
     const Vector2 &origin = globalTransform().origin;
     label_text::TextBox box;
-    box.text = text_;
+    box.text = buffer_;
     box.font = font_;
     const Color tint = drawnModulate(); // Node2D::modulate
     box.ink = Color(tint.tint(color_.value));
@@ -39,19 +39,23 @@ void Label::setText(const char *text)
 {
     if (!text)
         text = "";
-    if (std::strncmp(text, text_, MAX_LENGTH) == 0)
-        return; // unchanged: nothing to redraw
-    std::strncpy(text_, text, MAX_LENGTH);
-    text_[MAX_LENGTH] = '\0';
+    if (std::strncmp(text, buffer_, size_t(capacity_)) == 0)
+    {
+        textChanged(); // nothing to redraw; a RichTextLabel reveals it again
+        return;
+    }
+    std::strncpy(buffer_, text, size_t(capacity_));
+    buffer_[capacity_] = '\0';
     changed();
+    textChanged();
 }
 
 void Label::format(const char *fmt, ...)
 {
-    char text[MAX_LENGTH + 1];
+    char text[(MAX_LENGTH > DL_RICH_TEXT_LENGTH ? MAX_LENGTH : DL_RICH_TEXT_LENGTH) + 1];
     va_list args;
     va_start(args, fmt);
-    std::vsnprintf(text, sizeof text, fmt, args); // cuts at MAX_LENGTH
+    std::vsnprintf(text, size_t(capacity_ + 1), fmt, args); // cuts at the capacity
     va_end(args);
     setText(text);
 }

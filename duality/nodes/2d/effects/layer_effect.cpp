@@ -2,7 +2,7 @@
 
 #include "duality/core/assert.h"
 #include "duality/nodes/2d/canvas/background2d.h"
-#include "duality/nodes/2d/canvas/label.h"
+#include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/2d/canvas/tile_map_layer.h"
 
 DL_TYPE(LayerEffect);

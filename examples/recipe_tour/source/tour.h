@@ -5,7 +5,7 @@
 #pragma once
 
 #include "duality/app.h"
-#include "duality/nodes/2d/canvas/label.h"
+#include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/tree/tween.h"
 
 struct TourStep

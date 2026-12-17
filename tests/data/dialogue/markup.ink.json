@@ -1,0 +1,1 @@
+{"inkVersion":21,"root":[["^I [color=gold]told[/color] you, ","ev",{"VAR?":"name"},"out","/ev","^.[wait=0.5] ","#","^speaker:mira ","/#","#","^note:[as written]","/#","\n","end",["done",{"#n":"g-0"}],null],"done",{"global decl":["ev","str","^Tam","/str",{"VAR=":"name"},"/ev","end",null]}],"listDefs":{}}

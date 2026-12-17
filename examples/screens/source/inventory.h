@@ -8,7 +8,7 @@
 #include "look.h"
 
 #include "duality/app.h"
-#include "duality/nodes/2d/canvas/label.h"
+#include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/object/node_ref.h"
 
 /// Buttons for the scene stage: swap the two screens, move this scene to the other screen, start

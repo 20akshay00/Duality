@@ -9,7 +9,7 @@
 #include "duality/nodes/2d/canvas/background2d.h"
 #include "duality/nodes/2d/canvas/camera2d.h"
 #include "duality/nodes/2d/canvas/canvas_layer.h"
-#include "duality/nodes/2d/canvas/label.h"
+#include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/2d/canvas/parallax2d.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/2d/canvas/tile_map_layer.h"

@@ -66,6 +66,16 @@ const std::vector<EngineLimit> &engineLimits()
          "Characters one Label shows (a Keyboard's text: one fewer, for the cursor). Longer text is cut. "
          "Every Label and Keyboard takes one byte more of scene memory per character. Text is also cut at "
          "256 pixels, whatever this says."},
+        {"richTextLength", "DL_RICH_TEXT_LENGTH", "2D drawing", "Rich text length", DL_RICH_TEXT_LENGTH_DEFAULT, 31,
+         1023, 1, 0, 0, false,
+         "Bytes one RichTextLabel holds: its characters, line breaks and markup (a colour takes 4 bytes and its "
+         "end 1, a wait 2). Longer text is cut. Every RichTextLabel takes one byte more of scene memory per "
+         "byte."},
+        {"markupColors", "DL_MARKUP_COLORS", "2D drawing", "Markup colours", DL_MARKUP_COLORS_DEFAULT, 0, 12, 1, 0, 0,
+         false,
+         "Distinct [color] markup colours one RichTextLabel shows at once. Each costs bitmaps 15 of their 224 "
+         "colours (the text and bitmaps share the background palette): 3 leaves them 179. 0 turns colour "
+         "markup off and gives them all back. More colours in a text than this stops the game with a message."},
         {"backgrounds", "DL_BACKGROUNDS", "2D drawing", "Background2Ds", DL_BACKGROUNDS_DEFAULT, 4, 256, 1, 20, 0, false,
          "Background2D nodes in the tree. More panics."},
         {"tileLayers", "DL_TILE_LAYERS", "2D drawing", "TileMapLayers", DL_TILE_LAYERS_DEFAULT, 4, 128, 1, 24, 0, false,
