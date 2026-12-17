@@ -538,7 +538,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   scene, act in it and look, with no window in focus and no input injected into the desktop.
   `--input FILE` plays an input script (`core/input/input_script.h`; the recorder in `platform/pc/input_script/`) in place of the keyboard and
   mouse, through the same `RawInput` the keyboard fills: lines of frames and what is held
-  ("0-59 Right", "60 A", "90-150 A Up", "200 touch 128 96", "300-310 lid"; ranges inclusive, frames
+  ("0-59 Right", "60 A", "90-150 A Up", "200 touch 128 96", "240-250 touch 40 96 -> 200 96" (a moving
+  stylus), "300-310 lid"; ranges inclusive, frames
   from the game's first, lines that overlap combine). `--frames N` quits after N frames,
   `--capture F1,F2 PATH` saves both screens (top above bottom, 256x384) as `PATH-F.png`, `--print
   NODE:PROPERTY` writes a property when the host quits (`pc_tools/node_values`: metres, degrees,
@@ -3184,6 +3185,39 @@ second) and fire a frame late. A repeat re-reads `waitTime`, so a handler can ch
 catcher shortens it each level). `timeout` is emitted after the restart, so a handler may stop the timer.
 Leaving the tree keeps the count; it resumes on re-entering. `waitTime` is capped at 3600 s, where
 `waitTime * 60` still fits in `fx12`.
+
+## Stylus gestures (F2, 2026-12-17; plan in docs/game-features-plan.md)
+
+`input::gestures()` gives what the stylus did this frame: `tap`, `doubleTap`, `longPress`,
+`dragStarted` / `dragging` / `dragEnded` (with `deltaX/Y` since the last frame and `offsetX/Y()` from
+where the touch began) and `flick` (with `flickVelocity`, pixels per second). The recognizer
+(`core/input/gesture_recognizer.h`) is plain state fed one `Touch` a frame by `input::update`, so gameplay
+code without a Control can use it and tests feed it touch lists. A Control receives the same value
+through its `guiInput` signal (`GuiInput`): the control the stylus first came down on gets it every frame
+something happens, also after a drag leaves its box (F3's drag-scrolled list needs that), and on a
+release before its `engineTouchReleased`, so a tap arrives ahead of a Button's press.
+
+**Decided with the owner (2026-12-17):**
+- The recognizer is in `core/input`, the delivery in the GUI layer, as above.
+- Every tap fires on release, at once; the second of a double tap also sets `doubleTap`. Making a
+  single tap wait out the double-tap window would make every tap 0.3 s late; a game that wants them
+  exclusive checks for itself. A third tap starts a new pair.
+- Thresholds (`input::GestureSettings`): project defaults in input.json's `"gestures"` object (keys are the
+  field names; the editor's Project Settings > Input map shows them; `gestures` is no longer a valid
+  action name), changed at run time with `input::setGestureSettings()`. Times are seconds (`fx12`)
+  counted as whole frames, as F1's Timer. Defaults, to be checked on the DSi: dead zone 4 px, tap
+  0.25 s, double tap 0.3 s within 16 px, long press 0.5 s, flick 240 px/s.
+
+How it decides: a touch stays a press until the stylus is farther than the dead zone from where it
+began (a drag), or still for the long-press time (a long press, which can still become a drag; no tap
+follows it). The dead zone is measured from the touch's start, so jitter around a still stylus never
+starts a drag; once a drag has begun every pixel counts. The flick speed is measured over the last
+4 held frames before the release, compared in whole pixels (a speed squared overflows `fx12`). A mute (a
+transition's "out") forgets the touch in progress without reporting its end, so no flick fires as a
+scene leaves.
+
+Replay scripts move the stylus with `touch X Y -> X Y` (a straight line from the range's first frame to
+its last); `examples/showcase/replays/skim_gestures.txt` gives the skim scene one of each gesture.
 
 ## Dialogue (2026-12-13; plan and state in docs/dialogue-plan.md)
 

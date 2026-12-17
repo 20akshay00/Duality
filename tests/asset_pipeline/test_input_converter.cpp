@@ -33,3 +33,13 @@ TEST(input_map_reports_every_mistake)
     errors.clear();
     CHECK(!convertInputMap("input.json", "{ \"jump\": ", cpp, errors) && errors.size() == 1);
 }
+
+TEST(input_map_gesture_thresholds_become_a_registration)
+{
+    std::string cpp;
+    std::vector<std::string> errors;
+    CHECK(convertInputMap("input.json", "{ \"jump\": [\"A\"] }", cpp, errors));
+    CHECK(cpp.find("GestureSettingsRegistration") == std::string::npos); // defaults: nothing
+    CHECK(convertInputMap("input.json", "{ \"gestures\": { \"deadZone\": 6, \"tapTime\": 0.5 } }", cpp, errors));
+    CHECK(cpp.find("dlGestures{{.deadZone = 6, .tapTime = fx12::fromRaw(2048), ") != std::string::npos);
+}

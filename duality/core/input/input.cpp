@@ -1,6 +1,7 @@
 #include "duality/core/input/input.h"
 
 #include "duality/core/assert.h"
+#include "duality/core/input/gesture_recognizer.h"
 #include "duality/core/memory/engine_limits.h" // DL_INPUT_ACTIONS
 
 namespace input {
@@ -16,6 +17,10 @@ bool lid_ = false, lidBefore_ = false;
 fx12 micLevel_ = 0;
 fx12 micThreshold_ = fx12::fromRaw(2048);
 bool micAsked_ = false, micAskedBefore_ = false; // micLevel() or the Mic button asked about, this frame and the last
+// constinit: the generated input.cpp's GestureSettingsRegistration (a global's constructor, in any
+// order across files) must find it ready.
+constinit GestureRecognizer gestures_;
+const Gestures NO_GESTURES{};
 
 struct ActionEntry
 {
@@ -178,6 +183,10 @@ const Touch &touch()
     return mutedTouch_;
 }
 
+const Gestures &gestures() { return muted_ ? NO_GESTURES : gestures_.current(); }
+void setGestureSettings(const GestureSettings &settings) { gestures_.setSettings(settings); }
+const GestureSettings &gestureSettings() { return gestures_.settings(); }
+
 bool lidClosed() { return lid_; }
 bool lidJustClosed() { return lid_ && !lidBefore_; }
 bool lidJustOpened() { return !lid_ && lidBefore_; }
@@ -221,6 +230,11 @@ void update(const RawInput &raw)
             touch_.startY = touch_.y;
         }
     }
+
+    if (muted_)
+        gestures_.cancel();
+    else
+        gestures_.update(touch_);
 }
 
 } // namespace input

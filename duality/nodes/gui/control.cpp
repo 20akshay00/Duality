@@ -9,7 +9,8 @@ DL_TYPE(Control,
         DL_FIELD(autofocus),
         DL_SIGNAL(focusEntered),
         DL_SIGNAL(focusExited),
-        DL_SIGNAL(touched));
+        DL_SIGNAL(touched),
+        DL_SIGNAL(guiInput));
 
 void Control::grabFocus()
 {

@@ -57,6 +57,19 @@ bool convertInputMap(const std::string &path, const std::string &text, std::stri
         std::snprintf(line, sizeof line, "static input::ActionRegistration dlAction%d{\"", int(i));
         out += std::string(line) + map.actions[i].name + "\", " + bits + "};\n";
     }
+    const input::GestureSettings &g = map.gestures, d{};
+    if (g.deadZone != d.deadZone || g.tapTime != d.tapTime || g.doubleTapTime != d.doubleTapTime ||
+        g.doubleTapDistance != d.doubleTapDistance || g.longPressTime != d.longPressTime || g.flickSpeed != d.flickSpeed)
+    {
+        char line[320];
+        std::snprintf(line, sizeof line,
+                      "static input::GestureSettingsRegistration dlGestures{{.deadZone = %d, .tapTime = fx12::fromRaw(%d), "
+                      ".doubleTapTime = fx12::fromRaw(%d), .doubleTapDistance = %d, .longPressTime = fx12::fromRaw(%d), "
+                      ".flickSpeed = %d}};\n",
+                      g.deadZone, int(g.tapTime.raw()), int(g.doubleTapTime.raw()), g.doubleTapDistance,
+                      int(g.longPressTime.raw()), g.flickSpeed);
+        out += line;
+    }
     cpp = out;
     return true;
 }

@@ -17,7 +17,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 | Piece | State |
 |---|---|
 | F1 Timer node | done 2026-12-17, commit "F1: Timer node" (architecture.md, "Timer"); seconds rounded to whole frames; the catcher spawns fruit with one |
-| F2 stylus gestures | not started |
+| F2 stylus gestures | built 2026-12-18, commit "F2: stylus gestures" (architecture.md, "Stylus gestures"); showcase `skim` scene + replay pass on PC and melonDS (gui pass 23 µs worst second, 0 dropped); thresholds still to check on the DSi |
 | F3 scrolling list and D-pad focus | not started; uses F2 for drag-scroll |
 | F4 paths | not started |
 | F5 2D particles | not started |
@@ -43,8 +43,14 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 - Build: tap, double tap, long press, drag (start, offset, end) and flick (speed on release), worked out
   once a frame from the touch state, with a dead zone for jitter. Controls receive them through
   `gui_input`.
-- Decide: where the gestures live (`core/input` as derived state, or the GUI layer); thresholds in
-  pixels and frames, and which the game can change.
+- Decided (2026-12-17): the recognizer lives in `core/input` (`input::gestures()`, one flags-and-data
+  value per frame, usable without a Control); `GuiInput` passes it to the control first touched, also
+  after a drag leaves its box, as a `guiInput` signal. Thresholds: project defaults in input.json (the
+  editor's project settings) and `input::setGestureSettings()`; times in seconds (`fx12`) counted as
+  whole frames, as F1. Every tap fires on release; the second of a double tap also sets `doubleTap`.
+  Replay scripts gain `touch X Y -> X Y` (a straight drag across the line's frames). Starting
+  thresholds, to check on the DSi: dead zone 4 px, tap 0.25 s, double tap 0.3 s and 16 px, long press
+  0.5 s, flick 240 px/s over the last 4 frames.
 - Done when: replay scripts with stylus input check each gesture in the PC host; the thresholds are
   checked on the DSi.
 

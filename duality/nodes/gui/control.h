@@ -20,7 +20,9 @@
 //     (a Button is pressed then);
 //   - ui_up / ui_down / ui_left / ui_right move the focus to the nearest control
 //     with focusMode All in that direction (by box centres; see gui_input.h);
-//   - ui_accept is passed to the focused control (a Button is pressed).
+//   - ui_accept is passed to the focused control (a Button is pressed);
+//   - each frame a stylus gesture happens (input::gestures()), the control the touch began on
+//     gets guiInput, also while a drag is outside its box; on a release, before it is told.
 // A child named "Focus" is shown only while its control has the focus.
 // Hidden controls (not visible in the tree) take no touches or focus, and lose
 // the focus when hidden. Leaving the tree drops the focus without focusExited.
@@ -28,6 +30,7 @@
 
 #pragma once
 
+#include "duality/core/input/gestures.h"
 #include "duality/core/math/linalg/vector2.h"
 #include "duality/nodes/2d/canvas/node2d.h"
 #include "duality/nodes/object/signal.h"
@@ -88,6 +91,10 @@ public:
     Signal<> focusEntered, focusExited;
     /// The stylus came down on it (the topmost control there).
     Signal<> touched; // the stylus came down on this control (the topmost one there)
+    /// The stylus did something on it: a tap, double tap, long press, drag or flick (see
+    /// input::Gestures, in bottom-screen pixels). Emitted on every frame something happens, to the
+    /// control the stylus first came down on, also while a drag leaves its box.
+    Signal<const input::Gestures &> guiInput;
 
     /// Takes the focus from whichever control has it.
     ///

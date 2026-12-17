@@ -68,6 +68,20 @@ TEST(an_input_script_touches_closes_the_lid_and_blows)
     CHECK(raw.micLevel == 0); // apply replaces what was there
 }
 
+TEST(an_input_script_moves_the_stylus_in_a_straight_line)
+{
+    const InputScript s = parsed("10-20 touch 40 96 -> 140 46 A\n");
+    input::RawInput raw;
+    s.apply(10, raw);
+    CHECK(raw.touching && raw.touchX == 40 && raw.touchY == 96);
+    s.apply(15, raw);
+    CHECK(raw.touchX == 90 && raw.touchY == 71);
+    s.apply(20, raw);
+    CHECK(raw.touchX == 140 && raw.touchY == 46 && raw.buttons == uint32_t(Button::A));
+    CHECK(errorsOf("5-9 touch 10 10 -> 300 10\n").size() == 1);
+    CHECK(errorsOf("5-9 touch 10 10 ->\n").size() == 1);
+}
+
 TEST(a_bad_input_script_says_which_line)
 {
     std::vector<std::string> e = errorsOf("0 A\n9-3 B\n");

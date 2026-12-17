@@ -6,7 +6,8 @@
 //   Collision layers  project.json: names for layer bits 1 to 32 (the inspector's layer
 //                     fields show them)
 //   Input map         input.json: each action and its DS buttons; the built-in ui_* actions
-//                     with their default buttons, rebound by changing them
+//                     with their default buttons, rebound by changing them; the stylus
+//                     gesture thresholds
 //
 // Changes are saved as they are made, as Godot does: a text field when it is left (or on
 // Enter), a button at once. A value the build would refuse isn't saved; its problem shows
@@ -47,6 +48,7 @@ private:
     bool drawLimitRow(const EngineLimit &limit); // true: changed and allowed
     // A button per DS button for an action, lit if bound; true when one was clicked.
     bool drawButtonToggles(std::vector<std::string> &buttons, bool canEmpty);
+    bool drawGestureSettings(); // the stylus gesture thresholds; true if one changed
     bool saveProject(OutputLog &log);
     void saveInput(OutputLog &log);
 

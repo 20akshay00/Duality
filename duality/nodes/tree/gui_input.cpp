@@ -126,14 +126,22 @@ void GuiInput::update(Node *root, const ScreenLayout &layout, std::optional<Engi
             c->touched.emit();
         }
     }
-    else if (touch.released && touched_)
+    else
     {
-        Control *c = touched_;
-        touched_ = nullptr;
-        c->engineTouchReleased(at, c->isVisibleInTree() && c->hasPoint(at));
+        // Gestures go to the control the touch began on, wherever the stylus is now; before the
+        // release below lets go of it, so a tap arrives ahead of a Button's press. A handler that
+        // frees the control clears touched_ (remove()).
+        if (touched_ && input::gestures().any())
+            touched_->guiInput.emit(input::gestures());
+        if (touch.released && touched_)
+        {
+            Control *c = touched_;
+            touched_ = nullptr;
+            c->engineTouchReleased(at, c->isVisibleInTree() && c->hasPoint(at));
+        }
+        else if (touch.held && touched_)
+            touched_->engineTouchHeld(at); // a drag (a slider's grabber)
     }
-    else if (touch.held && touched_)
-        touched_->engineTouchHeld(at); // a drag (a slider's grabber)
 
     if (!focus_)
         return;

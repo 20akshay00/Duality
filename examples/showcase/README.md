@@ -16,6 +16,12 @@ duality's compositor (docs/learning/compositor.html). A hub and its vignettes:
 
 Start (or Select) goes back to the hub from anywhere.
 
+Skim (`skim`, bottom screen) is not in the hub: start it with `run pc skim` or `build START_SCENE=skim`.
+A stone on a pond, moved by stylus gestures (`input::Gestures`, through a full-screen Control's
+`guiInput` signal): drag it, flick it to send it sliding, tap to drop it, double tap to bring it back,
+long press to change its colour. The top line reports each gesture with its numbers, for tuning the
+thresholds in `input.json`'s `"gestures"`. `replays/skim_gestures.txt` gives it one of each.
+
 The backgrounds are made by `python make_art.py` (no packages), built from small sets of 8x8
 cells so each fits a screen's 1023 image tiles; the sprites are drawn in code (`source/look.h`).
 The track's shape is in both `make_art.py` and `source/track.h`.

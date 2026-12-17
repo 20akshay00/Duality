@@ -88,11 +88,22 @@ bool InputScript::parse(std::string_view text, InputScript &script, std::vector<
                     break;
                 }
                 l.touching = true;
+                l.toX = l.touchX;
+                l.toY = l.touchY;
                 i += 2;
+                if (i + 1 < w.size() && w[i + 1] == "->")
+                {
+                    if (i + 3 >= w.size() || !number(w[i + 2], 255, l.toX) || !number(w[i + 3], 191, l.toY))
+                    {
+                        fail("touch X Y -> X Y needs the end point's X (0-255) and Y (0-191)");
+                        break;
+                    }
+                    i += 3;
+                }
             }
             else
                 fail("unknown item '" + std::string(w[i]) +
-                     "' (buttons A B X Y L R Start Select Up Down Left Right Mic, touch X Y, lid)");
+                     "' (buttons A B X Y L R Start Select Up Down Left Right Mic, touch X Y [-> X Y], lid)");
         }
         script.lines_.push_back(l);
     }
@@ -112,8 +123,10 @@ void InputScript::apply(int frame, input::RawInput &raw) const
         if (l.touching)
         {
             raw.touching = true;
-            raw.touchX = l.touchX;
-            raw.touchY = l.touchY;
+            // A moving touch goes in a straight line, from its first frame to its last.
+            const int span = l.last - l.first, done = frame - l.first;
+            raw.touchX = span ? l.touchX + (l.toX - l.touchX) * done / span : l.touchX;
+            raw.touchY = span ? l.touchY + (l.toY - l.touchY) * done / span : l.touchY;
         }
         raw.lidClosed = raw.lidClosed || l.lidClosed;
     }

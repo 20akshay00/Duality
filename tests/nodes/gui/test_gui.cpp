@@ -23,6 +23,19 @@ struct Listener : Node
     void touch() { touches++; }
     void enter() { entered++; }
     void exit() { exited++; }
+
+    int taps = 0, dragFrames = 0, dragEnds = 0, lastDeltaX = 0, pressesAtTap = -1;
+    void gesture(const input::Gestures &g)
+    {
+        if (g.tap)
+        {
+            taps++;
+            pressesAtTap = presses;
+        }
+        dragFrames += g.dragging;
+        dragEnds += g.dragEnded;
+        lastDeltaX = g.deltaX;
+    }
 };
 
 // A menu: buttons at world positions (the bottom screen starts at y 256), each
@@ -217,4 +230,24 @@ TEST(muted_input_reaches_no_control)
     input::setMuted(false);
     m.frame();
     CHECK(m.listener.presses == 0);
+}
+
+TEST(gestures_go_to_the_control_the_touch_began_on)
+{
+    Menu m({{100, 300}, {200, 300}});
+    m.buttons[0].guiInput.connect<&Listener::gesture>(&m.listener);
+
+    // A tap: guiInput first, then the button's press.
+    m.frame(Menu::stylus(100, 300 - 256));
+    m.frame();
+    CHECK(m.listener.taps == 1 && m.listener.pressesAtTap == 0 && m.listener.presses == 1);
+
+    // A drag that leaves the box, across the other button, still goes to the first.
+    m.frame(Menu::stylus(100, 300 - 256));
+    m.frame(Menu::stylus(120, 300 - 256));
+    m.frame(Menu::stylus(200, 300 - 256));
+    CHECK(m.listener.dragFrames == 2 && m.listener.lastDeltaX == 80);
+    m.frame();
+    CHECK(m.listener.dragEnds == 1 && m.listener.taps == 1);
+    CHECK(m.listener.presses == 1); // lifted outside its box: no press
 }

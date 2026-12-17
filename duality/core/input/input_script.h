@@ -8,11 +8,13 @@
 //   60       A
 //   90-150   A Up
 //   200      touch 128 96
+//   240-250  touch 40 96 -> 200 96
 //   300-310  lid
 //
 // After the frames come any number of items: a button (A B X Y L R Start Select Up Down Left
 // Right, any case), Mic (a loud blow), "touch X Y" (the stylus on the bottom screen, in its
-// pixels) or "lid" (closed). Lines that cover the same frame combine; a frame no line covers
+// pixels), "touch X Y -> X Y" (the stylus moving in a straight line from the first point, on the
+// line's first frame, to the second, on its last: a drag or a flick) or "lid" (closed). Lines that cover the same frame combine; a frame no line covers
 // holds nothing. The PC host's recorder (platform/pc/input_script/input_recorder.h) writes the same
 // format.
 
@@ -43,6 +45,7 @@ private:
         uint32_t buttons = 0;    // input::Button bits, Mic included
         bool touching = false;
         int touchX = 0, touchY = 0;
+        int toX = 0, toY = 0; // where a moving touch ends (on `last`); the start for a still one
         bool lidClosed = false;
     };
     std::vector<Line> lines_;
