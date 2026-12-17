@@ -165,6 +165,63 @@ TEST(inkcpp_allocates_nothing_while_a_story_plays)
     CHECK(toadEachTime);
 }
 
+// A story that comes back to a hub forever must not grow inkcpp's storage: before fix/stack-growth
+// (third_party/inkcpp/FORK.md) each of hub_loop.ink's patterns left entries behind on every choice,
+// until a fixed limit stopped the game. Peaks late in a long play must not pass those early on,
+// and the story must still count its rounds right (the global survives the clean-up).
+TEST(inkcpp_storage_stays_level_in_a_story_that_loops)
+{
+    std::vector<unsigned char> data = readStory("hub_loop");
+    auto story = loadStory(data);
+    ink::runtime::globals globals = story->new_globals();
+    ink::runtime::runner runner = story->new_runner(globals);
+
+    enum { RuntimeStack, ReferenceStack, GlobalVariables, Kinds };
+    int earlyPeak[Kinds] = {};
+    int latePeak[Kinds] = {};
+    bool roundsCounted = true;
+    for (int round = 0; round < 1000; round++)
+    {
+        bool sawRound = false;
+        while (runner->can_continue())
+        {
+            std::string line = nextLine(runner);
+            if (line.rfind("Round ", 0) == 0)
+            {
+                sawRound = true;
+                roundsCounted = roundsCounted && line == "Round " + std::to_string(round) + ".";
+            }
+        }
+        roundsCounted = roundsCounted && sawRound;
+
+        auto used = runner->statistics();
+        int sizes[Kinds] = {used.runtime_stack.size, used.runtime_ref_stack.size,
+                            globals->statistics().variables.size};
+        int *peak = round < 100 ? earlyPeak : round >= 900 ? latePeak : nullptr;
+        for (int kind = 0; peak && kind < Kinds; kind++)
+            peak[kind] = sizes[kind] > peak[kind] ? sizes[kind] : peak[kind];
+
+        runner->choose(round % runner->num_choices());
+    }
+    CHECK(roundsCounted);
+    CHECK(latePeak[RuntimeStack] <= earlyPeak[RuntimeStack]);
+    CHECK(latePeak[ReferenceStack] <= earlyPeak[ReferenceStack]);
+    CHECK(latePeak[GlobalVariables] <= earlyPeak[GlobalVariables]);
+}
+
+// `->-> target` returns from the tunnel and then diverts, as in inkle's runtime: at the target there
+// is no tunnel left, so a `->->` there is an error. inkcpp once started a new tunnel instead, which
+// left a frame behind each time (and returned quietly from that `->->`).
+TEST(inkcpp_tunnel_onwards_leaves_no_tunnel)
+{
+    std::vector<unsigned char> data = readStory("tunnel_onwards");
+    auto story = loadStory(data);
+    ink::runtime::runner runner = story->new_runner();
+    CHECK(nextLine(runner) == "In t.");
+    // (The error comes while fetching "In u.": the runner reads past a line's end to look for glue.)
+    CHECK_PANICS(while (runner->can_continue()) runner->getline_alloc());
+}
+
 // The block a story's strings live in: first fit, freed out of order, free neighbours merged.
 TEST(inkcpp_string_block_reuses_and_merges_freed_room)
 {
