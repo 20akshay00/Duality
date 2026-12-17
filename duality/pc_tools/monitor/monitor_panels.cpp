@@ -22,13 +22,14 @@ enum Tab : int
     TabOverview,
     TabSprites,
     TabGraphics,
+    Tab3D,
     TabMemory,
     TabSound,
     TabConsole,
     TabTime,
     TAB_COUNT
 };
-const char *const TAB_NAMES[TAB_COUNT] = {"Overview", "Sprites", "Graphics memory", "Memory", "Sound", "Console", "Time"};
+const char *const TAB_NAMES[TAB_COUNT] = {"Overview", "Sprites", "Graphics memory", "3D", "Memory", "Sound", "Console", "Time"};
 
 // A tab to bring to the front at the next draw (a link in the Overview), or -1.
 int tabToOpen = -1;
@@ -43,7 +44,7 @@ Tab tabOf(Counter c)
     if (c < Counter::Effects)
         return TabMemory;
     if (c >= Counter::Polygons3D)
-        return TabGraphics;
+        return Tab3D;
     return TabSound;
 }
 
@@ -160,6 +161,8 @@ ImU32 runColour(const VramRun &run, int index)
     case VramOwnerKind::Reserved: return FAINT;
     case VramOwnerKind::Unknown: return ERR;
     case VramOwnerKind::Keyboard: return rgb(0xc9a14a);
+    case VramOwnerKind::NotMapped: return LINE; // not SUNK: that is free
+    case VramOwnerKind::Engine: return rgb(0xc9a14a);
     default: return TINTS[index % int(sizeof TINTS / sizeof TINTS[0])];
     }
 }
@@ -174,6 +177,8 @@ const char *kindName(VramOwnerKind kind)
     case VramOwnerKind::Label: return "label";
     case VramOwnerKind::Reserved: return "reserved";
     case VramOwnerKind::Unknown: return "unknown";
+    case VramOwnerKind::NotMapped: return "not mapped";
+    case VramOwnerKind::Engine: return "engine";
     }
     return "?";
 }
@@ -365,42 +370,47 @@ void overview(const MonitorPanelInput &in)
     headingWithLink(in, "Sound", TabSound);
     sharedTable(in, "sound", {Counter::Effects, Counter::StreamGaps});
 
-    if (in.marks.highest(Counter::Vertices3D) > 0) // only once the scene draws 3D
+    // Only once the scene uses 3D (draws, or holds 3D textures).
+    if (in.marks.highest(Counter::Vertices3D) > 0 || in.marks.highest(Counter::TextureMemory3D) > 0)
     {
-        heading(in, "3D");
-        sharedTable(in, "3d", {Counter::Polygons3D, Counter::Vertices3D, Counter::BusiestLine3D, Counter::GeometryWords,
-                               Counter::GeometryWordsSent, Counter::GeometryCalls, Counter::MeshesCulled3D,
-                               Counter::OutlinesLeftOut3D, Counter::QuadSprites, Counter::QuadsOutOfOrder, Counter::QuadsOverBudget,
-                               Counter::OverbrightLeftOut});
-        if (!in.snapshot.quads.empty() && ImGui::TreeNode("quads", "Sprites as quads (%d)", int(in.snapshot.quads.size())))
+        headingWithLink(in, "3D", Tab3D);
+        sharedTable(in, "3d", {Counter::Polygons3D, Counter::Vertices3D, Counter::GeometryWords, Counter::GeometryCalls,
+                               Counter::ParticleRoom, Counter::TextureMemory3D, Counter::TexturePalettes3D});
+    }
+}
+
+// --- 3D ----------------------------------------------------------------------------------
+
+void quadRows(const MonitorPanelInput &in)
+{
+    if (!in.snapshot.quads.empty() && ImGui::TreeNode("quads", "Sprites as quads (%d)", int(in.snapshot.quads.size())))
+    {
+        note("Front to back: each sprite the 3D engine draws as a quad, and why (docs/learning/3d.html, 5g).");
+        const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
+                                      ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_ScrollY;
+        if (ImGui::BeginTable("quadrows", 3, flags, ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * 12)))
         {
-            note("Front to back: each sprite the 3D engine draws as a quad, and why (docs/learning/3d.html, 5g).");
-            const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
-                                          ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_ScrollY;
-            if (ImGui::BeginTable("quadrows", 3, flags, ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * 12)))
-            {
-                ImGui::TableSetupColumn("Node");
-                ImGui::TableSetupColumn("Texture");
-                ImGui::TableSetupColumn("Why a quad");
-                ImGui::TableHeadersRow();
-                ImGuiListClipper clipper;
-                clipper.Begin(int(in.snapshot.quads.size()));
-                while (clipper.Step())
-                    for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
-                    {
-                        const QuadRow &row = in.snapshot.quads[size_t(i)];
-                        ImGui::TableNextRow();
-                        ImGui::TableNextColumn();
-                        ImGui::TextUnformatted(row.name);
-                        ImGui::TableNextColumn();
-                        ImGui::TextUnformatted(row.texture);
-                        ImGui::TableNextColumn();
-                        ImGui::TextUnformatted(row.reason);
-                    }
-                ImGui::EndTable();
-            }
-            ImGui::TreePop();
+            ImGui::TableSetupColumn("Node");
+            ImGui::TableSetupColumn("Texture");
+            ImGui::TableSetupColumn("Why a quad");
+            ImGui::TableHeadersRow();
+            ImGuiListClipper clipper;
+            clipper.Begin(int(in.snapshot.quads.size()));
+            while (clipper.Step())
+                for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
+                {
+                    const QuadRow &row = in.snapshot.quads[size_t(i)];
+                    ImGui::TableNextRow();
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(row.name);
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(row.texture);
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(row.reason);
+                }
+            ImGui::EndTable();
         }
+        ImGui::TreePop();
     }
 }
 
@@ -499,16 +509,23 @@ void screenTabs(const char *id, Body body)
 
 // --- VRAM ----------------------------------------------------------------------------------
 
+int runBytes(const VramMap &map, const VramRun &run) { return run.bytes > 0 ? run.bytes : run.count * map.blockBytes; }
+
 void vramMap(const MonitorPanelInput &in, const VramMap &map, MonitorSelection &selection)
 {
     heading(in, map.title);
-    const int totalBytes = map.blocks * map.blockBytes;
+    const int blocks = map.blocks - map.notMapped; // the ones that can be used
+    const int totalBytes = blocks * map.blockBytes;
+    int usedBytes = 0; // exact: runs in 3D memory may share blocks
+    for (const VramRun &run : map.runs)
+        if (run.kind != VramOwnerKind::NotMapped)
+            usedBytes += runBytes(map, run);
     char line[200];
     std::snprintf(line, sizeof line, "%.1f of %.0f KB used (%d of %d blocks of %d B)  ·  largest free run %.1f KB",
-                  map.used * map.blockBytes / 1024.0, totalBytes / 1024.0, map.used, map.blocks, map.blockBytes,
+                  usedBytes / 1024.0, totalBytes / 1024.0, map.used, blocks, map.blockBytes,
                   map.largestFree * map.blockBytes / 1024.0);
     ImGui::TextUnformatted(line);
-    const int freeBlocks = map.blocks - map.used;
+    const int freeBlocks = blocks - map.used;
     if (freeBlocks > 0 && map.largestFree < freeBlocks)
     {
         std::snprintf(line, sizeof line, "fragmented: %d free blocks, but at most %d in a row", freeBlocks,
@@ -552,8 +569,8 @@ void vramMap(const MonitorPanelInput &in, const VramMap &map, MonitorSelection &
     if (hoveredRun >= 0)
     {
         const VramRun &run = map.runs[size_t(hoveredRun)];
-        ImGui::SetTooltip("%s (%s)\nblocks %d-%d: %.1f KB\n%d user%s", run.name, kindName(run.kind), run.first,
-                          run.first + run.count - 1, run.count * map.blockBytes / 1024.0, run.users,
+        ImGui::SetTooltip("%s (%s)\nblocks %d-%d: %.2f KB\n%d user%s", run.name, kindName(run.kind), run.first,
+                          run.first + run.count - 1, runBytes(map, run) / 1024.0, run.users,
                           run.users == 1 ? "" : "s");
         if (clicked && run.owner)
             selection = selection.owner == run.owner ? MonitorSelection{} : MonitorSelection{nullptr, run.owner};
@@ -587,7 +604,7 @@ void vramMap(const MonitorPanelInput &in, const VramMap &map, MonitorSelection &
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(MUTED), "%s", kindName(run.kind));
         ImGui::TableNextColumn();
         char size[32];
-        formatBytes(size, sizeof size, double(run.count * map.blockBytes));
+        formatBytes(size, sizeof size, double(runBytes(map, run)));
         monoText(in, size);
         ImGui::TableNextColumn();
         std::snprintf(size, sizeof size, "%d", run.users);
@@ -684,6 +701,126 @@ void graphics(const MonitorPanelInput &in, MonitorSelection &selection)
 }
 
 // --- Memory --------------------------------------------------------------------------------
+
+void meshDraws(const MonitorPanelInput &in)
+{
+    const std::vector<MeshDrawRow> &rows = in.snapshot.meshDraws;
+    int polygons = 0;
+    for (const MeshDrawRow &r : rows)
+        polygons += r.polygons;
+    char title[96];
+    std::snprintf(title, sizeof title, "Meshes drawn this frame: %d nodes, %d polygons sent", int(rows.size()), polygons);
+    heading(in, title);
+    note("Most polygons first. Polygons and vertices as sent: the hardware then drops back faces and what is "
+         "off screen, so it keeps fewer (the 3D polygons counter). Culled meshes aren't listed.");
+    if (rows.empty())
+        return;
+    const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_ScrollY;
+    const float height = ImGui::GetTextLineHeightWithSpacing() * float(std::min<size_t>(rows.size(), 12) + 1.5f);
+    if (!ImGui::BeginTable("meshdraws", 6, flags, ImVec2(0, height)))
+        return;
+    ImGui::TableSetupScrollFreeze(0, 1);
+    ImGui::TableSetupColumn("node", ImGuiTableColumnFlags_WidthStretch, 2.0f);
+    ImGui::TableSetupColumn("mesh", ImGuiTableColumnFlags_WidthStretch, 2.0f);
+    ImGui::TableSetupColumn("surfaces", ImGuiTableColumnFlags_WidthStretch, 0.7f);
+    ImGui::TableSetupColumn("polygons", ImGuiTableColumnFlags_WidthStretch, 0.8f);
+    ImGui::TableSetupColumn("vertices", ImGuiTableColumnFlags_WidthStretch, 0.8f);
+    ImGui::TableSetupColumn("sent", ImGuiTableColumnFlags_WidthStretch, 0.8f);
+    ImGui::TableHeadersRow();
+    ImGuiListClipper clipper;
+    clipper.Begin(int(rows.size()));
+    char text[32];
+    while (clipper.Step())
+        for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
+        {
+            const MeshDrawRow &r = rows[size_t(i)];
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(r.name);
+            ImGui::TableNextColumn();
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(MUTED), "%s", r.mesh);
+            ImGui::TableNextColumn();
+            std::snprintf(text, sizeof text, "%d", r.surfaces);
+            monoText(in, text);
+            ImGui::TableNextColumn();
+            std::snprintf(text, sizeof text, "%d", r.polygons);
+            monoText(in, text);
+            ImGui::TableNextColumn();
+            std::snprintf(text, sizeof text, "%d", r.vertices);
+            monoText(in, text);
+            ImGui::TableNextColumn();
+            formatBytes(text, sizeof text, double(r.bytes));
+            monoText(in, text);
+        }
+    ImGui::EndTable();
+}
+
+void particleEmitters(const MonitorPanelInput &in)
+{
+    const std::vector<ParticleRow> &rows = in.snapshot.particleEmitters;
+    if (rows.empty())
+        return;
+    heading(in, "Particle emitters");
+    note("Each Particles3D node, most particles first. Each particle drawn is one polygon.");
+    if (!ImGui::BeginTable("emitters", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
+        return;
+    ImGui::TableSetupColumn("node", ImGuiTableColumnFlags_WidthStretch, 3.0f);
+    ImGui::TableSetupColumn("layers", ImGuiTableColumnFlags_WidthStretch, 0.8f);
+    ImGui::TableSetupColumn("alive", ImGuiTableColumnFlags_WidthStretch, 0.8f);
+    ImGui::TableHeadersRow();
+    char text[32];
+    for (const ParticleRow &r : rows)
+    {
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(r.name);
+        ImGui::TableNextColumn();
+        std::snprintf(text, sizeof text, "%d", r.layers);
+        monoText(in, text);
+        ImGui::TableNextColumn();
+        std::snprintf(text, sizeof text, "%d", r.alive);
+        monoText(in, text);
+    }
+    ImGui::EndTable();
+}
+
+void threeD(const MonitorPanelInput &in, MonitorSelection &selection)
+{
+    ImGui::BeginChild("3d", {0, 0});
+    note("What the scene's 3D uses: the hardware's polygon and vertex room, the command list, particles, and the "
+         "video memory the VRAM recipe gives to 3D textures (docs/learning/3d.html).");
+
+    heading(in, "Polygons and commands");
+    sharedTable(in, "3d frame", {Counter::Polygons3D, Counter::Vertices3D, Counter::BusiestLine3D, Counter::GeometryWords,
+                                 Counter::GeometryWordsSent, Counter::GeometryCalls, Counter::MeshesCulled3D,
+                                 Counter::OutlinesLeftOut3D});
+    meshDraws(in);
+
+    heading(in, "Particles and Sprite3Ds");
+    sharedTable(in, "3d particles", {Counter::ParticleRoom, Counter::ParticlesDrawn, Counter::Sprites3DDrawn});
+    particleEmitters(in);
+
+    heading(in, "2D sprites drawn through 3D");
+    sharedTable(in, "3d quads", {Counter::QuadSprites, Counter::QuadsOutOfOrder, Counter::QuadsOverBudget,
+                                 Counter::OverbrightLeftOut});
+    quadRows(in);
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    const VramMap &texels = in.snapshot.textureMemory3D;
+    if (texels.blocks - texels.notMapped == 0)
+        note("The VRAM recipe gives 3D no texture memory: 3D is drawn untextured, and sprites go through OAM. "
+             "The \"3D\" recipes map texture slots.");
+    else
+    {
+        note("Texture memory: each cell is 512 bytes, so a small texture shares a cell with its neighbours (the "
+             "sizes in the table are exact). Slots the recipe doesn't map are dark grey.");
+        sharedTable(in, "3d textures", {Counter::TextureMemory3D, Counter::TexturePalettes3D});
+        vramMap(in, texels, selection);
+        vramMap(in, in.snapshot.texturePalettes3D, selection);
+    }
+    ImGui::EndChild();
+}
 
 void memory(const MonitorPanelInput &in)
 {
@@ -939,6 +1076,7 @@ bool draw(const MonitorPanelInput &in, MonitorSelection &selection)
                 break;
             case TabSprites: screenTabs("sprite screens", [&](int s) { spritesFor(in, s, selection); }); break;
             case TabGraphics: graphics(in, selection); break;
+            case Tab3D: threeD(in, selection); break;
             case TabMemory: memory(in); break;
             case TabSound: sound(in); break;
             case TabConsole: console(in); break;

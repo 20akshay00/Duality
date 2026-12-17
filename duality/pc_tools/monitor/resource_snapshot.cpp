@@ -5,6 +5,7 @@
 #include "duality/audio/music_stream.h"
 #include "duality/nodes/2d/canvas/label.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
+#include "duality/nodes/3d/particles3d.h"
 #include "duality/nodes/gui/keyboard.h"
 #include "duality/nodes/object/group_memberships.h"
 #include "duality/nodes/object/registry.h"
@@ -13,9 +14,11 @@
 #include "duality/nodes/tree/tween.h"
 #include "duality/pc_tools/pc_tools.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"
+#include "duality/render/3d/mesh.h"
 #include "duality/render/text/label_text.h"
 #include "duality/render/textures/sprite_palettes.h"
 #include "duality/render/textures/texture.h"
+#include "duality/render/textures/textures_3d.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -147,6 +150,16 @@ CounterInfo COUNTER_INFO[COUNTER_COUNT] = {
     {"Particles drawn", 0, "", false,
      "Particles drawn this frame, each a square: one polygon and about 16 words of the 3D command list. Those "
      "behind the camera or fully faded aren't drawn."},
+    {"Sprite3Ds drawn", 0, "", false,
+     "Sprite3Ds drawn this frame, each a textured square standing in the world: one polygon and a few words of "
+     "the 3D command list. Those behind the camera, larger than 16 m or fully transparent aren't drawn."},
+    {"3D texture memory", 0, "B", false,
+     "Video memory for 3D textures (materials' albedo textures, sprites drawn as quads, Sprite3Ds, particles), "
+     "of what the VRAM recipe gives to 3D: 128 KB per texture slot (\"3D\" maps one; \"3DBigTextures\" and "
+     "\"3DAllVram\" more). The 3D tab shows who holds what."},
+    {"3D texture palettes", 0, "B", false,
+     "Video memory for 3D textures' palettes, of what the VRAM recipe gives (up to 96 KB). Palette4 palettes "
+     "take 8 bytes, Palette16 32, Palette256 512."},
     {"Sprites as quads", 0, "", false,
      "Sprites the 3D engine draws as textured squares on the screen showing 3D, instead of hardware sprites: "
      "tinted, see-through, larger than 64 pixels, past 128 or past 32 rotations (drawAs: Auto), or asked to "
@@ -175,6 +188,7 @@ struct TreeWalk
 {
     std::vector<const Label *> labels;
     std::vector<const Keyboard *> keyboards;
+    std::vector<const Particles3D *> particles;
     std::vector<NodeTypeRow> types;
 
     void visit(const Node &node)
@@ -192,6 +206,8 @@ struct TreeWalk
             labels.push_back(static_cast<const Label *>(&node));
         if (node.is<Keyboard>())
             keyboards.push_back(static_cast<const Keyboard *>(&node));
+        if (node.is<Particles3D>())
+            particles.push_back(static_cast<const Particles3D *>(&node));
         for (const Node &child : node.children())
             visit(child);
     }
@@ -214,22 +230,162 @@ void addRun(VramMap &map, int first, int count, VramOwnerKind kind, const char *
     map.runs.push_back(run);
 }
 
-// Sorts the runs (largest first), marks each block with its run, counts.
+// Sorts the runs (largest first), marks each block with its run, counts. Not-mapped blocks are
+// neither used nor free.
 void finishMap(VramMap &map)
 {
-    std::stable_sort(map.runs.begin(), map.runs.end(), [](const VramRun &a, const VramRun &b) { return a.count > b.count; });
+    auto bytes = [&](const VramRun &r) { return r.bytes > 0 ? r.bytes : r.count * map.blockBytes; };
+    std::stable_sort(map.runs.begin(), map.runs.end(), [&](const VramRun &a, const VramRun &b) {
+        if ((a.kind == VramOwnerKind::NotMapped) != (b.kind == VramOwnerKind::NotMapped))
+            return b.kind == VramOwnerKind::NotMapped; // last in the table
+        return bytes(a) > bytes(b);
+    });
     for (int r = 0; r < int(map.runs.size()); r++)
         for (int b = map.runs[r].first; b < map.runs[r].first + map.runs[r].count && b < map.blocks; b++)
             map.runAt[b] = int16_t(r);
     map.used = 0;
+    map.notMapped = 0;
     map.largestFree = 0;
     int free = 0;
     for (int b = 0; b < map.blocks; b++)
     {
-        map.used += map.runAt[b] >= 0;
-        free = map.runAt[b] >= 0 ? 0 : free + 1;
+        const int r = map.runAt[b];
+        const bool notMapped = r >= 0 && map.runs[size_t(r)].kind == VramOwnerKind::NotMapped;
+        map.notMapped += notMapped;
+        map.used += r >= 0 && !notMapped;
+        free = r >= 0 ? 0 : free + 1;
         map.largestFree = std::max(map.largestFree, free);
     }
+}
+
+// A run of `size` bytes from byte `start`, in a map whose blocks may hold several runs (3D memory):
+// it marks every block it touches and keeps its exact size.
+void addByteRun(VramMap &map, int32_t start, int32_t size, VramOwnerKind kind, const char *name, const void *owner,
+                int users)
+{
+    const int first = start / map.blockBytes, last = (start + size - 1) / map.blockBytes;
+    addRun(map, first, last - first + 1, kind, name, owner, users);
+    map.runs.back().bytes = size;
+}
+
+// Who holds what in 3D texture memory and palette memory: textures' quad forms, textures_3d's own
+// (solid colours, the shared palette), whole slots (the rear plane, unmapped slots).
+void collect3DMemory(ResourceSnapshot &out)
+{
+    const TextureMemory &books = textures_3d::memory();
+    const textures_3d::Texture3DHolders held = textures_3d::holders();
+
+    VramMap &texels = out.textureMemory3D;
+    beginMap(texels, "3D texture memory", VramMap::MAX_BLOCKS, TEXTURE_MEMORY_BYTES / VramMap::MAX_BLOCKS);
+    const TextureMemory::TexelSpans &texelSpans = books.texelSpans();
+    for (int i = 0; i < texelSpans.spanCount(); i++)
+    {
+        const auto &span = texelSpans.span(i);
+        char name[MONITOR_NAME_CHARS];
+        VramOwnerKind kind = VramOwnerKind::Unknown;
+        const void *owner = nullptr;
+        int users = 1;
+        std::snprintf(name, sizeof name, "(unknown)");
+        for (const Texture *t = Texture::first(); t && kind == VramOwnerKind::Unknown; t = t->next())
+        {
+            const UploadedTexture3D &q = t->quadUpload();
+            if (!q.current())
+                continue;
+            if (q.texels.texelOffset == span.start || q.texels.blockIndexOffset == span.start)
+            {
+                kind = VramOwnerKind::Texture;
+                owner = t;
+                users = t->quadUsers();
+                std::snprintf(name, sizeof name, "%s%s", t->name(),
+                              q.texels.blockIndexOffset == span.start ? " (block indices)" : "");
+            }
+        }
+        const bool wholeSlot = span.start % TEXTURE_SLOT_BYTES == 0 && span.size == TEXTURE_SLOT_BYTES;
+        const int slot = span.start / TEXTURE_SLOT_BYTES;
+        if (kind == VramOwnerKind::Unknown)
+        {
+            if (span.start == held.solidTexels)
+            {
+                kind = VramOwnerKind::Engine;
+                std::snprintf(name, sizeof name, "solid colours' texels");
+            }
+            else if (wholeSlot && !((books.slotMask() >> slot) & 1))
+            {
+                kind = VramOwnerKind::NotMapped;
+                std::snprintf(name, sizeof name, "slot %d (not mapped by the recipe)", slot);
+            }
+            else if (wholeSlot) // only the rear plane takes a slot whole (textures_3d::reserveRearPlane)
+            {
+                kind = VramOwnerKind::Engine;
+                std::snprintf(name, sizeof name, "rear plane bitmap (slot %d)", slot);
+            }
+        }
+        addByteRun(texels, span.start, span.size, kind, name, owner, kind == VramOwnerKind::NotMapped ? 0 : users);
+    }
+    finishMap(texels);
+
+    VramMap &palettes = out.texturePalettes3D;
+    const int paletteBytes = books.paletteBytes();
+    int blockBytes = (paletteBytes + VramMap::MAX_BLOCKS - 1) / VramMap::MAX_BLOCKS;
+    blockBytes = std::max(8, (blockBytes + 7) & ~7); // palettes start at multiples of 8
+    beginMap(palettes, "3D texture palettes", (paletteBytes + blockBytes - 1) / blockBytes, blockBytes);
+    const TextureMemory::PaletteSpans &paletteSpans = books.paletteSpans();
+    for (int i = 0; i < paletteSpans.spanCount(); i++)
+    {
+        const auto &span = paletteSpans.span(i);
+        const Texture *found = nullptr;
+        for (const Texture *t = Texture::first(); t && !found; t = t->next())
+            if (t->quadUpload().current() && t->quadUpload().paletteOffset == span.start)
+                found = t;
+        if (found)
+            addByteRun(palettes, span.start, span.size, VramOwnerKind::Texture, found->name(), found, found->quadUsers());
+        else if (span.start == held.sharedPalette)
+            addByteRun(palettes, span.start, span.size, VramOwnerKind::Engine, "shared sprite palette", nullptr, 1);
+        else if (std::find(held.solidPalettes, held.solidPalettes + held.solidColours, span.start) !=
+                 held.solidPalettes + held.solidColours)
+            addByteRun(palettes, span.start, span.size, VramOwnerKind::Engine, "solid colour (Toon/Highlight)", nullptr, 1);
+        else
+            addByteRun(palettes, span.start, span.size, VramOwnerKind::Unknown, "(unknown)", nullptr, 0);
+    }
+    finishMap(palettes);
+}
+
+// Each node's meshes drawn this frame: the list's calls, matched to the mesh surfaces they send.
+void collectMeshDraws(const GeometryList &list, CallOwnerRecord calls, std::vector<MeshDrawRow> &out)
+{
+    out.clear();
+    const int count = std::min(calls.count, list.callCount());
+    for (int i = 0; i < count; i++)
+    {
+        const Node *node = calls.nodes[i];
+        const GeometrySegment call = list.segment(2 * i + 1);
+        const Mesh *mesh = nullptr;
+        const MeshSurface *surface = nullptr;
+        for (int m = 0; m < Mesh::count() && !surface; m++)
+            for (int s = 0; s < Mesh::at(m).surfaceCount && !surface; s++)
+                if (Mesh::at(m).surfaces[s].words == call.words)
+                {
+                    mesh = &Mesh::at(m);
+                    surface = &mesh->surfaces[s];
+                }
+        auto row = std::find_if(out.begin(), out.end(), [&](const MeshDrawRow &r) { return r.node == node; });
+        if (row == out.end())
+        {
+            MeshDrawRow fresh{node, {}, {}};
+            copyName(fresh.name, node ? node->name() : nullptr);
+            copyName(fresh.mesh, mesh ? mesh->name : "(not a known mesh)");
+            out.push_back(fresh);
+            row = out.end() - 1;
+        }
+        row->surfaces++;
+        row->bytes += call.wordCount * 4;
+        if (surface)
+        {
+            row->polygons += surface->polygons;
+            row->vertices += surface->vertices;
+        }
+    }
+    std::stable_sort(out.begin(), out.end(), [](const MeshDrawRow &a, const MeshDrawRow &b) { return a.polygons > b.polygons; });
 }
 
 // Runs an allocator holds that no owner claimed.
@@ -315,6 +471,12 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
     set(out, Counter::OutlinesLeftOut3D, size_t(stage.frame3D().outlinesLeftOut));
     set(out, Counter::ParticleRoom, size_t(stage.particlePool().blocksInUse() * ParticlePool::BLOCK));
     set(out, Counter::ParticlesDrawn, size_t(stage.frame3D().particles.quads));
+    set(out, Counter::Sprites3DDrawn, size_t(stage.frame3D().sprites.quads));
+    const TextureMemory &books = textures_3d::memory();
+    COUNTER_INFO[int(Counter::TextureMemory3D)].capacity = books.texelBytesMapped();
+    COUNTER_INFO[int(Counter::TexturePalettes3D)].capacity = books.paletteBytes();
+    set(out, Counter::TextureMemory3D, size_t(books.texelBytesTaken()));
+    set(out, Counter::TexturePalettes3D, size_t(books.paletteBytesTaken()));
     const RenderStats &quads = app::renderer().stats();
     set(out, Counter::QuadSprites, size_t(quads.quads));
     set(out, Counter::QuadsOutOfOrder, size_t(quads.quadsOutOfOrder));
@@ -323,7 +485,7 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
 }
 
 void collectDetails(const DisplayEmulator &display, const DisplayState &state, const OamOwners &owners,
-                    const QuadOwners &quads, ResourceSnapshot &out)
+                    const QuadOwners &quads, CallOwnerRecord calls, ResourceSnapshot &out)
 {
     static const char *const REASONS[QUAD_REASONS] = {"asked (drawAs Quad)", "larger than a sprite", "behind a quad",
                                                       "tinted", "its own alpha", "rotations taken", "past 128"};
@@ -443,6 +605,22 @@ void collectDetails(const DisplayEmulator &display, const DisplayState &state, c
                 banks[3].slots[size_t(l->strip.palette)].users++;
             }
     }
+
+    // --- 3D ---
+    collect3DMemory(out);
+    collectMeshDraws(stage.geometry(), calls, out.meshDraws);
+    out.particleEmitters.clear();
+    for (const Particles3D *p : walk.particles)
+    {
+        ParticleRow row{p, {}};
+        copyName(row.name, p->name());
+        for (int l = 0; l < Particles3D::MAX_LAYERS; l++)
+            row.layers += p->layer(l).data() != nullptr;
+        row.alive = p->aliveCount();
+        out.particleEmitters.push_back(row);
+    }
+    std::stable_sort(out.particleEmitters.begin(), out.particleEmitters.end(),
+                     [](const ParticleRow &a, const ParticleRow &b) { return a.alive > b.alive; });
 
     // --- Memory ---
     out.nodeTypes = walk.types;

@@ -3173,6 +3173,18 @@ The plan and the owner's decisions: docs/engine-gaps-plan.md, G12.
   tests/nodes/3d/test_navigation3d.cpp. Demo: examples/looktest `play` (Walker, Wisp; the brambles'
   body is on layer 2, which the bake doesn't see, and closes its cells until burned).
 
+## Timer (F1, 2026-12-17; plan in docs/game-features-plan.md)
+
+`Timer` (`nodes/tree/timer.h`, beside tweens) emits `timeout` after `waitTime` seconds, once with
+`oneShot` or repeating, with `autostart`, `paused`, `start()`, `stop()`, `isStopped()` and `timeLeft()`.
+`waitTime` is in seconds (`fx12`) like `AnimationPlayer` and `NavigationAgent2D`, and `start()` turns it
+into whole frames, rounded to the nearest and at least one. Counting frames makes a 1-second timer fire on
+exactly the 60th frame; subtracting 1/60 s in `fx12` each frame would drift (68/4096 a frame, 4080 a
+second) and fire a frame late. A repeat re-reads `waitTime`, so a handler can change the next wait (the
+catcher shortens it each level). `timeout` is emitted after the restart, so a handler may stop the timer.
+Leaving the tree keeps the count; it resumes on re-entering. `waitTime` is capped at 3600 s, where
+`waitTime * 60` still fits in `fx12`.
+
 ## Dialogue (2026-12-13; plan and state in docs/dialogue-plan.md)
 
 - **Built (D1, 2026-12-13): ink stories in the build.** Writers use ink, inkle's language. inkcpp,

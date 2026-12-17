@@ -209,6 +209,22 @@ bool solidColour(uint16_t rgb, uint32_t &imageParameter, uint32_t &paletteParame
     return true;
 }
 
+Texture3DHolders holders()
+{
+    Texture3DHolders out;
+    const uint32_t generation = screen_plan::recipeGeneration();
+    if (sharedGeneration == generation)
+        out.sharedPalette = sharedOffset;
+    if (solid.generation == generation)
+    {
+        out.solidTexels = int32_t(solid.imageParameter & 0xFFFFu) << 3; // gxTextureImage: offset / 8
+        out.solidColours = solid.count;
+        for (int i = 0; i < solid.count; i++)
+            out.solidPalettes[i] = int32_t(solid.palette[i]) << 3; // gxPaletteBase, Palette4: offset / 8
+    }
+    return out;
+}
+
 void sharedPaletteChanged()
 {
     if (sharedOffset >= 0 && sharedGeneration == screen_plan::recipeGeneration())

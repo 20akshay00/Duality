@@ -73,7 +73,10 @@ enum class Counter : uint8_t
     OutlinesLeftOut3D,                   // outline colours drawn in another's colour (Frame3D::outlinesLeftOut)
     ParticleRoom,                        // particles' room taken by Particles3D layers, of DL_PARTICLES
     ParticlesDrawn,                      // particles drawn as quads this frame (Frame3D::particles)
-    QuadSprites,                         // sprites drawn as quads (2D through 3D)
+    Sprites3DDrawn,                      // Sprite3Ds drawn as quads this frame (Frame3D::sprites)
+    TextureMemory3D,                     // bytes of 3D texture memory taken, of what the recipe maps
+    TexturePalettes3D,                   // bytes of 3D texture palette memory taken, of the recipe's
+    QuadSprites,                        // sprites drawn as quads (2D through 3D)
     QuadsOutOfOrder,                     // drawn in the wrong order around quads
     QuadsOverBudget,                     // wanted as quads, drawn as hardware sprites: the 3D list was full
     OverbrightLeftOut,                   // overbright quads drawn without brightening: toon table full
@@ -121,6 +124,8 @@ enum class VramOwnerKind : uint8_t
     Label,      // a Label's strip of tiles
     Reserved,   // tile 0 of a background pool: always blank
     Unknown,    // allocated, but no owner found (a bug, or an owner the monitor doesn't know)
+    NotMapped,  // a 3D texture slot the VRAM recipe doesn't give to 3D
+    Engine,     // held by the engine itself (3D: the solid colours, the shared palette, the rear plane)
 };
 
 struct VramRun
@@ -130,6 +135,7 @@ struct VramRun
     char name[MONITOR_NAME_CHARS];
     const void *owner; // Texture, Keyboard or Label: to compare with only
     int users;         // nodes sharing it (textures), else 1
+    int bytes = 0;     // exact size, where runs are smaller than blocks (3D memory); 0: count x block bytes
 };
 
 // One pool of blocks on one screen: sprite VRAM, the image tile pool or the label tiles.
@@ -141,6 +147,7 @@ struct VramMap
     std::vector<VramRun> runs;   // largest first
     int16_t runAt[MAX_BLOCKS];   // per block: its run's index in `runs`, or -1 if free
     int used = 0, largestFree = 0;
+    int notMapped = 0; // blocks of NotMapped runs: neither used nor free
 };
 
 struct PaletteSlotRow
@@ -171,6 +178,26 @@ struct PoolRow
     size_t bytes; // capacity x slot bytes
 };
 
+// A node's meshes drawn this frame (its calls in the 3D command list), summed.
+struct MeshDrawRow
+{
+    const Node *node; // to compare with only
+    char name[MONITOR_NAME_CHARS];
+    char mesh[MONITOR_NAME_CHARS];
+    int surfaces = 0;            // calls (a shadow volume's surface counts twice)
+    int polygons = 0, vertices = 0; // as sent, before the hardware drops back faces and off-screen ones
+    int bytes = 0;               // of the meshes' commands sent
+};
+
+// A Particles3D node.
+struct ParticleRow
+{
+    const Node *node; // to compare with only
+    char name[MONITOR_NAME_CHARS];
+    int layers = 0;
+    int alive = 0; // its particles alive (each drawn is one polygon)
+};
+
 struct ResourceSnapshot
 {
     int counters[COUNTER_COUNT] = {};
@@ -185,6 +212,16 @@ struct ResourceSnapshot
     std::vector<PoolRow> pools;
     std::vector<PlayingEffect> effects;
     const SoundEntry *music = nullptr, *jingle = nullptr;
+    VramMap textureMemory3D, texturePalettes3D; // runs may be smaller than a block: VramRun::bytes
+    std::vector<MeshDrawRow> meshDraws;         // most polygons first
+    std::vector<ParticleRow> particleEmitters;  // most alive first
+};
+
+// Which node drew each call of the frame's 3D list (SceneStage::recordCallOwners fills it).
+struct CallOwnerRecord
+{
+    const Node *const *nodes = nullptr;
+    int count = 0; // valid entries: min(record capacity, the list's calls)
 };
 
 // Fill in the counters (every frame).
@@ -192,6 +229,6 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
 
 // Fill in the details (while the monitor's window is open). Call after collectCounters.
 // `owners`: the renderer's record of which sprite each OAM entry came from; `quads`: of the sprites
-// it drew as quads.
+// it drew as quads; `calls`: of the meshes in the 3D list.
 void collectDetails(const DisplayEmulator &display, const DisplayState &state, const OamOwners &owners,
-                    const QuadOwners &quads, ResourceSnapshot &out);
+                    const QuadOwners &quads, CallOwnerRecord calls, ResourceSnapshot &out);
