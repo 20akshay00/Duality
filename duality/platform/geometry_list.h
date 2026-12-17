@@ -114,6 +114,11 @@ public:
     // The whole screen's view: VIEWPORT 0..255 x 0..191, then `projection` loaded (the matrix mode left
     // at Projection). Remembered, so drawHalf can rewrite both words in place; once per list.
     void screenView(const GxMatrix4x4 &projection);
+    // Another projection of the same view (a sky's, Projection::atTheBack), loaded into the current
+    // matrix mode and remembered so drawHalf narrows it the same way. At most MAX_VIEW_PROJECTIONS with
+    // screenView's.
+    static constexpr int MAX_VIEW_PROJECTIONS = 2;
+    void viewProjection(const GxMatrix4x4 &projection);
     // Multipass (3D-16): the list, finished or not, now draws `half` of what screenView set up: the
     // viewport x 0..127 or 128..255, and the projection's clip x made 2x + w (left) or 2x - w (right),
     // which stretches that half of the view over the half viewport. Doubling and adding w are exact, so
@@ -192,8 +197,9 @@ private:
     bool finished_ = false;
     bool inPrimitive_ = false;
     int viewportWord_ = -1;      // screenView's VIEWPORT parameter, or -1
-    int projectionWord_ = -1;    // its matrix's first word
-    GxMatrix4x4 projection_;     // the whole screen's, as given
+    int projectionCount_ = 0;    // screenView's projection, then viewProjection's
+    int projectionWords_[MAX_VIEW_PROJECTIONS] = {}; // each matrix's first word
+    GxMatrix4x4 projections_[MAX_VIEW_PROJECTIONS];  // the whole screen's, as given
     GxPrimitive primitive_ = GxPrimitive::Triangles;
     int primitiveVertices_ = 0;
     int polygons_ = 0, vertices_ = 0, commands_ = 0;

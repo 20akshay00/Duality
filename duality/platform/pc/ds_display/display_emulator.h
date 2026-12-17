@@ -30,6 +30,8 @@
 
 #include "duality/core/memory/block_allocator.h"
 #include "duality/platform/display_state.h"
+#include "duality/platform/frame_safe_allocator.h"
+#include "duality/platform/vram_write_queue.h"
 #include "duality/platform/pc/ds_display/geometry_engine.h"
 #include "duality/platform/pc/ds_display/rendering_engine.h"
 #include "duality/platform/screen_plan.h"
@@ -55,8 +57,20 @@ public:
     void setBackdrop(Engine engine, uint16_t color);
     int vramBytesUsed(Engine engine) const;
     // The allocators' books (the resource monitor's VRAM maps).
-    const BlockAllocator<SPRITE_BLOCKS> &spriteVramAllocator(Engine engine) const { return screens_[int(engine)].blocks; }
-    const BlockAllocator<IMAGE_TILES> &imageTileAllocator(Engine engine) const { return screens_[int(engine)].imageBlocks; }
+    const BlockAllocator<SPRITE_BLOCKS> &spriteVramAllocator(Engine engine) const { return screens_[int(engine)].blocks.books(); }
+    const BlockAllocator<IMAGE_TILES> &imageTileAllocator(Engine engine) const { return screens_[int(engine)].imageBlocks.books(); }
+
+    // --- The shown frame (G11, platform/frame_safe_allocator.h) ------------------------------
+    // As the DS's present() does in VBlank: the queued rewrites of shown runs copied, the runs
+    // freed during the frame released, and which blocks `state` shows remembered (a write into
+    // them before the next commit is logged, once per run: a VRAM write path that skips the
+    // books). Call before render().
+    void commitFrame(const DisplayState &state);
+    int queuedWrites(Engine engine) const { return screens_[int(engine)].writes.count(); }
+    // An allocation found no room until the frees waiting for the frame were released: the DS
+    // blanks the screen for the rest of the frame. The next render() draws it black.
+    bool blanksNextFrame(Engine engine) const { return screens_[int(engine)].blankNext; }
+    bool blanked(Engine engine) const { return screens_[int(engine)].blanked; } // the frame committed last
 
     // --- The screen plan (platform/screen_plan.h) and VRAM recipe (vram_recipe.h) --------
     // What each BG is for; the tile pool emptied and sized as the DS's layout gives it, the
@@ -126,7 +140,7 @@ private:
     struct ScreenMemory
     {
         std::vector<uint8_t> vram = std::vector<uint8_t>(SPRITE_VRAM_BYTES);
-        BlockAllocator<SPRITE_BLOCKS> blocks;
+        FrameSafeAllocator<SPRITE_BLOCKS> blocks;
         uint16_t palette[256] = {};         // sprites: normal palette memory (4bpp)
         uint16_t extPalette[16][256] = {};  // sprites: extended palettes (8bpp)
         uint16_t bgPalette[256] = {}; // backgrounds: 16 palettes of 16; [0] is the backdrop
@@ -135,11 +149,26 @@ private:
         // Image layers: the shared 8bpp tile pool (tile 0 blank, taken from the
         // start) and the extended background palettes.
         std::vector<uint8_t> imageTiles = std::vector<uint8_t>(IMAGE_TILES * IMAGE_TILE_BYTES);
-        BlockAllocator<IMAGE_TILES> imageBlocks;
+        FrameSafeAllocator<IMAGE_TILES> imageBlocks;
         uint16_t bgExtPalette[16][256] = {};
         ScreenPlan plan = ScreenPlan::standard();
-        ScreenMemory() { imageBlocks.allocate(1); }
+        // G11: rewrites of shown runs, copied at commitFrame; the next frame drawn black (an
+        // allocation released the waiting frees); the blocks and tiles the committed frame shows,
+        // and the runs already logged for a write into them.
+        VramWriteQueue writes;
+        bool blankNext = false, blanked = false; // blanked: the frame commitFrame took it to
+        std::vector<bool> shownBlocks = std::vector<bool>(SPRITE_BLOCKS), shownTiles = std::vector<bool>(IMAGE_TILES);
+        std::vector<bool> loggedBlocks = std::vector<bool>(SPRITE_BLOCKS), loggedTiles = std::vector<bool>(IMAGE_TILES);
+        ScreenMemory()
+        {
+            imageBlocks.allocate(1);
+            imageBlocks.presented();
+        }
     };
+    int allocateSprite(Engine engine, int blocks);
+    void blankForFrame(Engine engine);
+    // A write that goes to VRAM at once: logged when the committed frame shows those blocks.
+    void checkUnshown(Engine engine, bool sprite, int first, int count);
 
     // While composing: each pixel's colour (out) and which layer put it there
     // (source, an fx_target bit), for the colour effect; and what the windows allow there

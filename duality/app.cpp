@@ -4,6 +4,7 @@
 #include "duality/core/assert.h"
 #include "duality/core/debug.h"
 #include "duality/core/input/input.h"
+#include "duality/core/navigation/navigation_cost.h"
 #include "duality/frame_watch.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/object/registry.h"
@@ -24,14 +25,24 @@ int cpuPercent_ = 0;
 FrameTimes frameTimes_;
 FrameWatch watch_;
 bool showTimes_ = false, shownTimes_ = false;
+InputReplay replay_; // apply == nullptr: no replay
+int replayFrame_ = 0;
+bool replayEnded_ = false;
+// Path finding over the whole run (not just the worst second), for the overlay's "nav" row (G12a's
+// measurement of a unit's cost). Only frames that did work count: a frame with none once timed 1162 us
+// in melonDS, so something outside the search can land in the window. That only ever adds time, so the
+// best rate (over frames with enough work to time) is the search's own cost.
+NavigationCost navigationWorst_, navigationTotal_;
+uint32_t navigationBestNsPerUnit_ = 0;
+constexpr uint32_t NAV_RATE_MIN_UNITS = 32;
 
 // The overlay (showFrameTimes): rows 0.. of the debug layer.
-constexpr int OVERLAY_ROWS = FRAME_STAGE_COUNT + 5;
+constexpr int OVERLAY_ROWS = FRAME_STAGE_COUNT + 6;
 
-void drawFrameTimes(const FrameWatch::Second &s)
+void drawFrameTimes(const FrameWatch::Second &s, const char *title)
 {
     int row = 0;
-    debug::printAt(row++, 0, "frame (us)  %2d dropped       ", s.dropped);
+    debug::printAt(row++, 0, "%-11s %2d dropped       ", title, s.dropped);
     for (int i = 0; i < FRAME_STAGE_COUNT; i++)
         debug::printAt(row++, 0, " %-12s %6u        ", FRAME_STAGE_NAMES[i], unsigned(s.stageMicros[i]));
     debug::printAt(row++, 0, " render: img %u spr %u      ", unsigned(s.imageMicros), unsigned(s.spriteMicros));
@@ -40,6 +51,12 @@ void drawFrameTimes(const FrameWatch::Second &s)
     // The 3D list's send: the hardware's time while the CPU waits for VBlank (platform.h).
     debug::printAt(row++, 0, "3d send %u max %u          ", unsigned(s.geometrySendMicros),
                    unsigned(s.slowestGeometrySendMicros));
+    // Path finding since the start, frames with work only: the slowest (us, units), then ns per unit
+    // on average and at best.
+    const uint32_t units = navigationTotal_.units;
+    const uint32_t nsPerUnit = units ? uint32_t(uint64_t(platform::ticksToMicros(navigationTotal_.ticks)) * 1000 / units) : 0;
+    debug::printAt(row++, 0, "nav %uus %uu %u/%uns     ", unsigned(platform::ticksToMicros(navigationWorst_.ticks)),
+                   unsigned(navigationWorst_.units), unsigned(nsPerUnit), unsigned(navigationBestNsPerUnit_));
 }
 
 void clearFrameTimes()
@@ -85,6 +102,8 @@ void start()
         input::RawInput raw;
         platform::setMicActive(input::micWanted() || audio::recording()); // only while it's used
         platform::pollInput(raw);
+        if (replay_.apply && replayFrame_ <= replay_.lastFrame)
+            replay_.apply(replayFrame_++, raw);
         input::update(raw);
         // Each pass runs over both screens' trees (scene_stage.h).
         const ScreenLayout &base = platform::screenLayout();
@@ -96,6 +115,20 @@ void start()
         clock.lap(FrameStage::Gui);
         stage_.process();
         clock.lap(FrameStage::Process);
+        if (const NavigationCost nav = navigationFrameCost; nav.units > 0)
+        {
+            if (nav.ticks > navigationWorst_.ticks)
+                navigationWorst_ = nav;
+            navigationTotal_.ticks += nav.ticks;
+            navigationTotal_.units += nav.units;
+            if (nav.units >= NAV_RATE_MIN_UNITS) // ticks of a frame's search: well under 2^32 / 1000
+            {
+                const uint32_t rate = platform::ticksToMicros(nav.ticks * 1000) / nav.units;
+                if (navigationBestNsPerUnit_ == 0 || rate < navigationBestNsPerUnit_)
+                    navigationBestNsPerUnit_ = rate;
+            }
+        }
+        navigationFrameCost = {};
         tweens::update(); // after process(), before propagate(): this frame shows them
         clock.lap(FrameStage::Tweens);
         stage_.updateTransitions(); // the scenes' transitions and a move's or swap's (transition.h)
@@ -129,8 +162,23 @@ void start()
             for (uint32_t stage : second.stageMicros)
                 meanMicros += stage;
             platform::reportFrameSecond(second.frames, second.dropped, meanMicros, second.slowestMicros);
+            if (replay_.apply && !replayEnded_)
+            {
+                FrameWatch::summarize(second, line, sizeof line);
+                debug::log("replay %s, frame %d: %s", replay_.name, replayFrame_, line);
+            }
             if (showTimes_)
-                drawFrameTimes(watch_.lastSecond());
+                drawFrameTimes(replayEnded_ ? watch_.worstSecond() : second,
+                               replayEnded_ ? "worst (us)" : "frame (us)");
+        }
+        if (replay_.apply && !replayEnded_ && replayFrame_ > replay_.lastFrame)
+        {
+            replayEnded_ = true; // from here the console's own buttons
+            char line[200];
+            FrameWatch::summarize(watch_.worstSecond(), line, sizeof line);
+            debug::log("replay %s ended; worst second: %s", replay_.name, line);
+            showTimes_ = true;
+            drawFrameTimes(watch_.worstSecond(), "worst (us)");
         }
         if (shownTimes_ && !showTimes_)
             clearFrameTimes();
@@ -151,6 +199,7 @@ uint32_t frameCount() { return frames_; }
 int cpuPercent() { return cpuPercent_; }
 uint32_t droppedFrames() { return watch_.dropped(); }
 void showFrameTimes(bool on) { showTimes_ = on; }
+void playReplay(const InputReplay &replay) { replay_ = replay; }
 const FrameTimes &frameTimes() { return frameTimes_; }
 
 void run(Node &root)
@@ -162,6 +211,13 @@ void run(Node &root)
 
 void run(const char *sceneName, const char *otherScene)
 {
+    if (!sceneName || !*sceneName)
+    {
+        // A game with no scenes yet (a new one): it runs, with empty screens, until it has one.
+        debug::log("app::run: the game has no scenes yet");
+        static Node empty;
+        run(empty);
+    }
     start();
     const SceneData *scene = scenes::find(sceneName);
     DL_ASSERT(scene, "app::run: there is no scene '%s'", sceneName);

@@ -1,0 +1,2 @@
+// The panorama, 1024 x 256 as rendered, stored as Compressed4x4: 96 KB.
+{ "maxTextureSize": 1024, "format3d": "Compressed4x4" }

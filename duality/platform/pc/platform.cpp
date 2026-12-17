@@ -7,6 +7,8 @@
 //   timing    one frame per 1/59.83 s from a high-resolution clock (the DS's VBlank rate)
 //   lid       F3 closes and opens a simulated lid (os.h: onPaused, sleep, onResumed)
 //   pause     F6 pauses, F7 steps one frame
+//   replay    --input: an input script replaces the keyboard and mouse; --frames, --capture,
+//             --record (host_options.h, input_script/)
 //   tools     the resource monitor (F4), scene-file reloading (F5) and collision shapes (F2)
 //             live in duality/pc_tools, above the node tree; this file calls them through
 //             pc_tool_hooks.h
@@ -17,18 +19,27 @@
 #include "duality/platform/platform.h"
 
 #include "duality/core/assert.h"
+#include "duality/core/input/input_script.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"
 #include "duality/platform/pc/dsi_link_stand_in.h"
 #include "duality/platform/pc/host_options.h"
+#include "duality/platform/pc/input_script/input_recorder.h"
 #include "duality/platform/pc/pc_audio.h"
 #include "duality/platform/pc/pc_console.h"
 #include "duality/platform/pc/pc_tool_hooks.h"
+#include "duality/platform/unlaunch_autoload.h"
+
+#include "third_party/lodepng/lodepng.h"
 
 #include <SDL3/SDL.h>
 
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -68,6 +79,14 @@ struct HostState
     bool pauseAfterFrame = false; // --paused: pause once the first frame is shown
     bool lidClosed = false;  // F3
     bool mainOnBottom = false; // the last frame's DisplayState::mainOnBottom
+
+    // Replays and recordings (host_options.h). Frames are numbered as input scripts count them:
+    // `frame` is the number of the frame whose input is read next.
+    int frame = 0;
+    InputScript script;                      // --input
+    int lastFrame = -1;                      // a replay ends once this frame is shown
+    bool replayDone = false;                 // ... and quits when the next frame would begin
+    std::unique_ptr<InputRecorder> recorder; // --record
 };
 
 HostState &host()
@@ -104,6 +123,11 @@ void drawWindow()
 
 [[noreturn]] void quit()
 {
+    if (host().recorder)
+    {
+        std::ofstream(hostOptions().recordPath, std::ios::binary) << host().recorder->text();
+        std::printf("duality: recorded %d frames to %s\n", host().frame, hostOptions().recordPath.c_str());
+    }
     // The scene is unloaded there (pc_tools.cpp), while the platform is alive.
     if (pcToolHooks().quitting)
         pcToolHooks().quitting();
@@ -112,6 +136,64 @@ void drawWindow()
 }
 
 void setScale(int scale) { SDL_SetWindowSize(host().window, SCREEN_W * scale, VIEW_H * scale); }
+
+// Reads --input's script and works out the last frame. A bad script stops here, before a window opens.
+void startReplay()
+{
+    HostState &h = host();
+    const HostOptions &o = hostOptions();
+    if (!o.inputPath.empty())
+    {
+        std::ifstream file(o.inputPath, std::ios::binary);
+        if (!file)
+        {
+            std::fprintf(stderr, "duality: can't read the input script %s\n", o.inputPath.c_str());
+            std::exit(1);
+        }
+        std::stringstream text;
+        text << file.rdbuf();
+        std::vector<std::string> errors;
+        if (!InputScript::parse(text.str(), h.script, errors))
+        {
+            for (const std::string &e : errors)
+                std::fprintf(stderr, "%s: %s\n", o.inputPath.c_str(), e.c_str());
+            std::exit(1);
+        }
+    }
+    h.lastFrame = o.frames - 1;
+    if (o.frames == 0)
+    {
+        h.lastFrame = h.script.lastFrame();
+        for (int f : o.captureFrames)
+            h.lastFrame = f > h.lastFrame ? f : h.lastFrame;
+        h.lastFrame = h.lastFrame < 0 ? 0 : h.lastFrame;
+    }
+}
+
+// --capture: both screens as the console shows them (top above bottom) in one 256x384 PNG.
+void saveCapture(int frame)
+{
+    HostState &h = host();
+    const std::vector<uint32_t> &top = h.pixels[h.mainOnBottom ? 1 : 0], &bottom = h.pixels[h.mainOnBottom ? 0 : 1];
+    std::vector<unsigned char> rgba(size_t(SCREEN_W) * SCREEN_H * 2 * 4);
+    for (size_t i = 0; i < top.size() + bottom.size(); i++)
+    {
+        const uint32_t argb = i < top.size() ? top[i] : bottom[i - top.size()];
+        rgba[i * 4 + 0] = uint8_t(argb >> 16);
+        rgba[i * 4 + 1] = uint8_t(argb >> 8);
+        rgba[i * 4 + 2] = uint8_t(argb);
+        rgba[i * 4 + 3] = 255;
+    }
+    const std::string path = hostOptions().capturePath + "-" + std::to_string(frame) + ".png";
+    const std::filesystem::path folder = std::filesystem::path(path).parent_path();
+    std::error_code ignored;
+    if (!folder.empty())
+        std::filesystem::create_directories(folder, ignored);
+    if (const unsigned error = lodepng::encode(path, rgba, SCREEN_W, SCREEN_H * 2))
+        std::fprintf(stderr, "duality: can't write %s (%s)\n", path.c_str(), lodepng_error_text(error));
+    else
+        std::printf("duality: frame %d saved to %s\n", frame, path.c_str());
+}
 
 // Keyboard layout of common DS emulators.
 struct KeyMap
@@ -141,6 +223,44 @@ const char *startProgram(const char *path)
     quit();
 }
 
+// The path is in the block as UTF-16 from byte 0x38 (unlaunch_autoload.h).
+const char *rebootWithAutoload(const uint8_t *block)
+{
+    std::printf("duality: restart into ");
+    for (int at = 0x38; at < UNLAUNCH_AUTOLOAD_SIZE && block[at] != 0; at += 2)
+        std::putchar(block[at]);
+    std::printf(" (the PC host quits instead)\n");
+    std::fflush(stdout);
+    quit();
+}
+
+// The title's region letter is the block's byte 0x08 (dsi_launcher_param.h).
+const char *rebootWithLauncherParam(const uint8_t *block)
+{
+    std::printf("duality: restart into System Settings, region %c (the PC host quits instead)\n",
+                char(block[0x08]));
+    std::fflush(stdout);
+    quit();
+}
+
+namespace {
+bool pcWirelessOn = true;
+}
+
+const char *readWirelessOn(bool &on)
+{
+    on = pcWirelessOn;
+    return nullptr;
+}
+
+const char *setWirelessOn(bool on)
+{
+    pcWirelessOn = on;
+    std::printf("duality: wireless %s\n", on ? "on" : "off");
+    std::fflush(stdout);
+    return nullptr;
+}
+
 void init()
 {
     HostState &h = host();
@@ -148,8 +268,16 @@ void init()
     DL_ASSERT(SDL_Init(SDL_INIT_VIDEO), "SDL_Init failed: %s", SDL_GetError());
     const std::string title = std::string(gameName) + " (duality PC host)";
     h.pauseAfterFrame = hostOptions().startPaused;
+    if (hostOptions().replaying())
+        startReplay();
+    if (!hostOptions().recordPath.empty())
+        h.recorder = std::make_unique<InputRecorder>(int(input::micThreshold().raw()));
+    // A replay never takes the keyboard from the desktop: hidden, or shown without focus (--show).
+    const SDL_WindowFlags windowFlags = SDL_WINDOW_RESIZABLE |
+                                        (hostOptions().headless() ? SDL_WINDOW_HIDDEN : 0) |
+                                        (hostOptions().replaying() ? SDL_WINDOW_NOT_FOCUSABLE : 0);
     DL_ASSERT(SDL_CreateWindowAndRenderer(title.c_str(), SCREEN_W * startScale(),
-                                          VIEW_H * startScale(), SDL_WINDOW_RESIZABLE, &h.window, &h.renderer),
+                                          VIEW_H * startScale(), windowFlags, &h.window, &h.renderer),
               "can't open a window: %s", SDL_GetError());
 
     // Draw in DS pixels; SDL scales by whole numbers and maps the mouse back.
@@ -214,6 +342,8 @@ static void waitWhilePaused()
 void pollInput(input::RawInput &raw)
 {
     HostState &h = host();
+    if (h.replayDone)
+        quit();
     SDL_Event event;
     while (SDL_PollEvent(&event))
     {
@@ -240,6 +370,13 @@ void pollInput(input::RawInput &raw)
     if (pcToolHooks().pollFiles)
         pcToolHooks().pollFiles(); // saved scene files reload (at the end of this frame)
 
+    if (!hostOptions().inputPath.empty())
+    {
+        h.script.apply(h.frame++, raw);
+        h.lidClosed = raw.lidClosed;
+        return;
+    }
+
     // Buttons and the stylus only while the game's window has the keyboard / mouse
     // (not while typing or clicking in the monitor).
     const bool *keys = SDL_GetKeyboardState(nullptr);
@@ -262,6 +399,9 @@ void pollInput(input::RawInput &raw)
         raw.touchX = int(x);
         raw.touchY = int(y);
     }
+    if (h.recorder)
+        h.recorder->add(raw);
+    h.frame++;
 }
 
 TileHandle uploadTiles(Engine screen, const uint8_t *tiles, int width, int height, SpriteFormat format,
@@ -365,6 +505,15 @@ void sleepUntilLidOpens()
 {
     // Like the DS asleep: both screens dark, no sound, nothing runs, until F3.
     HostState &h = host();
+    if (!hostOptions().inputPath.empty())
+    {
+        // A replay sleeps through the script's frames with the lid shut (no frame is shown).
+        while (h.script.lidClosedAt(h.frame) && h.frame <= h.lastFrame)
+            h.frame++;
+        h.lidClosed = false;
+        h.replayDone = h.frame > h.lastFrame;
+        return;
+    }
     pc_audio::setPaused(true);
     while (h.lidClosed)
     {
@@ -421,6 +570,7 @@ void present(const DisplayState &state)
         if (u.count > 0)
             h.engine.uploadBgTiles(s, BgLayer::Labels, u.first, u.source, u.count);
     }
+    h.engine.commitFrame(state); // the DS's VBlank: queued VRAM rewrites, waiting frees (G11)
     const uint64_t displayStart = SDL_GetTicksNS();
     h.engine.updateEcho(state[Engine::Main].effects.echo);
     h.engine.runGeometry(state.threeD);
@@ -441,6 +591,23 @@ void present(const DisplayState &state)
     }
     if (pcToolHooks().frameShown)
         pcToolHooks().frameShown(h.engine, state, displayMicros);
+    if (hostOptions().replaying())
+    {
+        const int shown = h.frame - 1;
+        for (int f : hostOptions().captureFrames)
+            if (f == shown)
+                saveCapture(shown);
+        if (shown >= h.lastFrame)
+        {
+            std::printf("duality: replay finished after %d frames\n", shown + 1);
+            h.replayDone = true;
+        }
+    }
+    if (hostOptions().headless())
+    {
+        h.frameStart = h.nextFrame = SDL_GetTicksNS(); // nobody watching: no waiting for the next frame
+        return;
+    }
 
     // Wait for the next frame, like waiting for VBlank. If we've fallen far
     // behind (a breakpoint, a dragged window), start counting again rather than

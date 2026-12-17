@@ -39,11 +39,15 @@ public:
 private:
     // An AnimationPlayer's model's animations, each with Play / Stop (animation_preview.h).
     void animationSection(const std::string &playerPath, const std::string &library);
+    // The node's groups (node_groups.h): its scene's (an instance's, read-only) and its own, each
+    // removable; a field adds one to every selected node.
+    void groupsSection(SceneDocument &doc, const SceneTextSource &sources);
     void row(SceneDocument &doc, const CatalogMember &m, const OrderedJson &own, const OrderedJson &inherited,
              const std::string &instanceOf, const TypeCatalog &catalog, const InspectorChoices &choices, ImFont *bold);
     void commit(SceneDocument &doc, const std::string &property, const OrderedJson &value);
 
     PropertyEditor editor_;
+    std::string newGroup_; // the Groups section's field
     const TypeCatalog *catalog_ = nullptr; // this frame's, for commit()
     SceneTextSource sources_;
 };

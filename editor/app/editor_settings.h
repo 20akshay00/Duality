@@ -1,5 +1,5 @@
-// EditorSettings: what the editor remembers per user (not per game): recent
-// projects, the paths of the code editor and the emulators (EditorSettingsWindow), the UI scale. Kept in the OS's folder for an application's settings
+// EditorSettings: what the editor remembers per user (not per game): the project list's records
+// (project_list.h) and scan folders, the paths of the code editor and the emulators (EditorSettingsWindow), the UI scale. Kept in the OS's folder for an application's settings
 // (SDL_GetPrefPath: %APPDATA%\duality\editor on Windows, ~/.local/share/... on
 // Linux, ~/Library/Application Support/... on macOS), with the panel layout
 // (ImGui's layout.ini) beside it.
@@ -9,6 +9,7 @@
 #include "editor/project/builds/emulator_command.h"
 #include "editor/project/builds/play_target.h"
 #include "editor/project/builds/toolchain_finder.h"
+#include "editor/project/project_list/project_list.h"
 
 #include <map>
 #include <string>
@@ -27,17 +28,29 @@ struct PlayOptions
 class EditorSettings
 {
 public:
-    static constexpr int MAX_RECENT = 8;
-
     void load(); // missing or broken settings: the defaults
     void save() const;
 
     const std::string &folder() const { return folder_; } // ends in a separator; "" if SDL has none
     std::string layoutPath() const { return folder_.empty() ? "" : folder_ + "layout.ini"; }
 
-    const std::vector<std::string> &recentProjects() const { return recent_; }
-    void addRecentProject(const std::string &folder); // to the front; at most MAX_RECENT
-    void removeRecentProject(const std::string &folder);
+    // The project list: every game it knows, with when each was last opened, favourites and tags.
+    const std::vector<KnownProject> &projects() const { return projects_; }
+    std::vector<KnownProject> &projects() { return projects_; }
+    // A game opened now (`now`: seconds since 1970): added if new, and no longer a removed one.
+    void projectOpened(const std::string &folder, int64_t now);
+    // Out of the list (its files stay); scans skip it until Rescan.
+    void removeProject(const std::string &folder);
+    // The most recently opened game, "" for none.
+    std::string lastProject() const;
+    // The folders the list scans for games, and the games taken out by hand that scans skip.
+    const std::vector<std::string> &scanFolders() const { return scanFolders_; }
+    void setScanFolders(const std::vector<std::string> &folders) { scanFolders_ = folders; }
+    const std::vector<std::string> &removedProjects() const { return removedProjects_; }
+    void clearRemovedProjects() { removedProjects_.clear(); }
+    // At launch without a folder: the project list (true, the default), or the last game.
+    bool startInProjectList() const { return startInProjectList_; }
+    void setStartInProjectList(bool on) { startInProjectList_ = on; }
 
     // The line that opens a file at a line (code_editor.h); "" for the default.
     const std::string &codeEditorCommand() const { return codeEditor_; }
@@ -84,7 +97,10 @@ public:
 
 private:
     std::string folder_;
-    std::vector<std::string> recent_;
+    std::vector<KnownProject> projects_;
+    std::vector<std::string> scanFolders_;
+    std::vector<std::string> removedProjects_;
+    bool startInProjectList_ = true;
     std::string codeEditor_;
     std::vector<EmulatorEntry> emulators_;
     bool needsDefaultEmulatorPaths_ = false;

@@ -54,3 +54,35 @@ TEST(frame_watch_counts_dropped_frames_and_reports_once_a_second)
     CHECK(std::string(line) ==
           "frames dropped: 2 in the last second; slowest frame 11.7 ms: render 11.3 (lines 9.9), audio 0.2, process 0.2");
 }
+
+// A replay's report (input_replay.h): the worst second kept, a summary line for any second.
+TEST(frame_watch_keeps_the_worst_second_and_summarizes_any)
+{
+    FrameWatch w;
+    RenderStats render;
+    uint32_t vblanks = 1000;
+    w.frame(vblanks, timesOf(5000), render);
+    auto second = [&](uint32_t renderTicks, int slowFrames) {
+        for (int i = 0; i < slowFrames; i++)
+        {
+            vblanks += 2;
+            w.frame(vblanks, timesOf(renderTicks), render);
+        }
+        while (!w.frame(++vblanks, timesOf(renderTicks), render))
+        {
+        }
+    };
+    second(5000, 0);
+    CHECK(w.worstSecond().slowestMicros == 5150);
+    second(6000, 0); // slower, no drops: the new worst
+    CHECK(w.worstSecond().slowestMicros == 6150);
+    second(5000, 1); // a drop beats a slower frame
+    CHECK(w.worstSecond().dropped == 1);
+    second(9000, 0); // much slower but no drop: still the second with the drop
+    CHECK(w.worstSecond().dropped == 1 && w.lastSecond().slowestMicros == 9150);
+
+    char line[200];
+    CHECK(FrameWatch::summarize(w.lastSecond(), line, sizeof line) > 0);
+    CHECK(std::string(line) ==
+          "dropped 0, frame mean 9.1 ms, 3d send max 0.0 ms, slowest 9.1 ms: render 9.0, process 0.1");
+}

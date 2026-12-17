@@ -140,13 +140,14 @@ because it doesn't emulate the cache. Only a real DS does.
 
 ## What you can change
 
-- Scene memory: `DEFINES += -DDL_SCENE_MEMORY=131072` in the game's `Makefile`, before the
-  `include` line, for 128 KB. It comes out of the 4 MB of main RAM, and a scene that needs more
+- Scene memory: Project Settings > Engine limits, or `"limits": { "sceneMemory": 131072 }` in
+  project.json, for 128 KB. It comes out of the 4 MB of main RAM, and a scene that needs more
   than 64 KB is often holding something that belongs in a pool.
 - A pool's size: the number given to `ScenePool::init` in `ready()`, usually from a property so it
   can be changed in the editor.
-- The connection and tween pools: `-DDL_CONNECTIONS=`, `-DDL_TWEENS=`, `-DDL_TWEEN_STEPS=` the
-  same way.
+- Every other fixed size the same way: the connection and tween pools, the Labels in a tree, a
+  Label's length and the rest. The page lists them under Advanced, with what each one costs, and
+  the DS's own limits beside them. When a game stops at a limit, its message names the setting.
 - {doc}`SceneTree <../reference/scenetree>`'s `sceneMemory().used()` reads the scene's bytes in
   use from game code; `platform::ticks()` and `app::frameTimes()` read time.
 

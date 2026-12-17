@@ -57,6 +57,9 @@ public:
                  const std::vector<std::string> &sceneNames, const SceneTextSource &sources,
                  std::vector<std::string> &problems, std::optional<Engine> engine = std::nullopt);
     void unload();
+    // The game's scene and frame memory (its engine limits): the next rebuild makes a tree of those
+    // sizes, so a scene previews when it fits the game, not the engine's defaults.
+    void setTreeMemory(size_t sceneBytes, size_t frameBytes);
 
     Node *root() const { return tree_->root(); }
     SceneTree &tree() { return *tree_; }
@@ -83,7 +86,9 @@ public:
     bool hasThreeD() const;
 
 private:
-    std::unique_ptr<SceneTree> tree_; // remade when the scene's engine changes
+    std::unique_ptr<SceneTree> tree_; // remade when the scene's engine or the memory sizes change
+    size_t sceneBytes_ = DL_SCENE_MEMORY, frameBytes_ = DL_FRAME_MEMORY;           // asked for
+    size_t treeSceneBytes_ = DL_SCENE_MEMORY, treeFrameBytes_ = DL_FRAME_MEMORY;   // tree_'s
     // The main engine's 3D picture into geometry_ (renderScreens).
     renderer_3d::Frame3D buildThreeD(const Node &root);
     std::vector<uint32_t> geometryWords_;

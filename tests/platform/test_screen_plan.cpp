@@ -93,6 +93,18 @@ TEST(the_3d_picture_goes_on_bg0_and_is_off_on_the_sub_engine)
     CHECK(layoutWith(plan(LayerRole::ThreeD, LayerRole::Labels, LayerRole::Off, LayerRole::Off), r, Engine::Sub).ok());
 }
 
+TEST(on_the_sub_engine_3d_on_bg0_becomes_the_debug_text)
+{
+    const ScreenPlan threeD = plan(LayerRole::ThreeD, LayerRole::Labels, LayerRole::Off, LayerRole::Off);
+    CHECK(threeD.onSubEngine().roles[0] == LayerRole::Debug);
+    CHECK(layoutWith(threeD.onSubEngine(), VramRecipe::threeD(), Engine::Sub).ok());
+    // BG1 has the debug text already: BG0 stays off (one debug layer at most).
+    CHECK(plan(LayerRole::ThreeD, LayerRole::Debug, LayerRole::Off, LayerRole::Off).onSubEngine().roles[0] ==
+          LayerRole::Off);
+    const ScreenPlan standard = ScreenPlan::standard();
+    CHECK(standard.onSubEngine() == standard);
+}
+
 TEST(smaller_background_memory_fits_less)
 {
     // 3DBigTextures: the main engine has 64 KB (bank E).

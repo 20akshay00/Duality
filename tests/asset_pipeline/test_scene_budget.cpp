@@ -21,6 +21,7 @@ BudgetedNode kindOf(const std::string &type)
     return type == "MeshInstance3D" ? BudgetedNode::Mesh
          : type == "Particles3D"    ? BudgetedNode::Particles
          : type == "Sprite2D"       ? BudgetedNode::Sprite
+         : type == "Sprite3D"       ? BudgetedNode::Sprite3D
          : type == "RearPlane3D"    ? BudgetedNode::RearPlane
                                     : BudgetedNode::Other;
 }
@@ -119,4 +120,42 @@ TEST(scene_budget_adds_polygons_through_instances_and_warns_near_the_limit)
     CHECK(!sceneBudget(scene("2D", R"({ "name": "Label", "type": "Label", "parent": "." })"), {}, book(),
                        VramRecipe::twoD(), kindOf)
                .threeD());
+}
+
+TEST(scene_budget_counts_sprite3d_on_any_screen)
+{
+    // On the bottom screen's own scene a Sprite2D takes no 3D memory; a Sprite3D always holds its quad form.
+    const std::string bottom =
+        R"({ "layout": "Single", "screen": "Bottom", "vramRecipe": "3DBigTextures", "nodes": [ { "name": "Root", "type": "Node3D" },
+             { "name": "Flat", "type": "Sprite2D", "parent": ".", "props": { "texture": "sky" } },
+             { "name": "Standing", "type": "Sprite3D", "parent": ".", "props": { "texture": "tuft" } } ] })";
+    const SceneBudget b = sceneBudget(bottom, {}, book(), VramRecipe::twoD(), kindOf);
+    CHECK(b.polygons == 1 && b.vertices == 4);
+    CHECK(b.placed.size() == 1 && b.placed[0].name == "tuft");
+}
+
+TEST(scene_budget_warns_near_the_group_membership_limit)
+{
+    // Each node in two groups; an instance's own groups count too. DL_GROUP_MEMBERSHIPS is 128 in the tests.
+    const auto members = [](int nodes) {
+        std::string list;
+        for (int i = 0; i < nodes; i++)
+            list += (i ? ", " : "") + std::string(R"({ "name": "N)") + std::to_string(i) +
+                    R"(", "type": "Node", "parent": ".", "groups": ["enemies", "burnable"] })";
+        return list;
+    };
+    const std::string inner = R"({ "nodes": [ { "name": "Root", "type": "Node", "groups": ["props"] } ] })";
+    const SceneSource sources = [&](const std::string &name) -> std::optional<std::string> {
+        return name == "crate" ? std::optional<std::string>(inner) : std::nullopt;
+    };
+    const std::string crate = R"({ "name": "Crate", "parent": ".", "instance": "crate", "groups": ["loot"] })";
+
+    const SceneBudget under = sceneBudget(scene("2D", members(57)), sources, book(), VramRecipe::twoD(), kindOf);
+    CHECK(under.groupMemberships == 114 && under.warnings.empty()); // 89 %
+
+    const SceneBudget near = sceneBudget(scene("2D", members(57) + ", " + crate), sources, book(), VramRecipe::twoD(), kindOf);
+    CHECK(near.groupMemberships == 116); // 90.6 %
+    CHECK(mentions(near.warnings, "116 group memberships"));
+    CHECK(mentions(near.warnings, "Group memberships"));
+    CHECK(!near.threeD()); // warned about, though nothing in it is 3D
 }

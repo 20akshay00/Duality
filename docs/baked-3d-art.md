@@ -74,9 +74,9 @@ formats go in the 64 KB left in slot 1. A texture that doesn't fit stops the gam
 - Name the scene and the model differently: a scene called `ruin` instancing the model `ruin` is an
   error.
 - Import settings, `models/NAME.import.json`: `maxTextureSize` (512 or 1024 for baked textures; the
-  default 256 halves them) and `format3d` (`"Compressed4x4"`), which applies to every texture of the
-  model. A small texture that must not be Compressed4x4 goes in a model of its own (the look test's
-  `tufts.glb`).
+  default 256 halves them) and `format3d` (`"Compressed4x4"`), which apply to every texture of the
+  model. A small texture that must not be Compressed4x4 gets its own under `"textures"`, by its image's
+  name in Blender: `"textures": { "tuft": { "format3d": "Palette16", "maxTextureSize": 64 } }`.
 
 ## Baking the light
 
@@ -143,6 +143,20 @@ one 128 x 128 texture.
   speed and facing look stiff whatever the animation.
 - A cast reads better with a wind-up played once (the staff swung up, then thrust) before the held
   loop, and the effect starting at the thrust.
+- What makes a character feel polished, beyond its animation: a shadow under it (a `ShadowVolume3D`,
+  with the character's material on the shadow's polygon ID so it isn't darkened itself), the DS's edge
+  antialiasing on, a calm camera, dust and a squash on landing, forgiving jumps, footsteps and other
+  sounds. The look test's `play` scene has each.
+- The camera: with controls relative to the camera, a camera that turns on its own (swinging in behind
+  the player) keeps changing what "left" means, and the two chase each other in circles. Aiming ahead by
+  the player's movement from frame to frame turns collision noise into jitter. What worked: follow across
+  the ground at about 0.15 of the gap a frame, up and down at 0.05 (jumps don't bob the picture), turn
+  only on L / R with the turning speed eased.
+- Footsteps belong to the animation, not to distance walked: play the walk at the speed the character
+  moves (`AnimationPlayer::speedScale` = speed / the distance one cycle covers), so the feet don't slide,
+  and play a step as each foot comes down in the cycle.
+- Sounds can be made by a script too (`examples/looktest/sounds/make_sounds.py`: filtered noise, slides,
+  crackles; mono 22,050 Hz WAV), so a game needs no third-party audio for its effects.
 - Budget: about 250 triangles for the player beside a 1300-triangle level leaves about 300 for
   particles and anything else before the DS's 2048.
 
@@ -167,8 +181,8 @@ one 128 x 128 texture.
 - Use a dome around the camera, not a 2D background layer. A full turn of a 50-degree camera spans about
   1440 pixels of sky; an image layer holds 1023 distinct 8 x 8 tiles and a bitmap layer 256 x 256
   pixels, and clouds and hills have no repeats to share tiles. The dome is 128 polygons.
-- The dome follows the camera's position but never its turn (`source/sky_follow.h`), 20 m from its
-  middle, inside the camera's far plane (24 m).
+- Put the dome under a `Sky3D` node: it follows the camera's position but never its turn, and it is drawn
+  behind everything else whatever its size, so it needn't fit inside the camera's far plane.
 - Render the panorama with an equirectangular camera from where the player stands, over elevations
   -40 to +90 degrees. Looking along +y with the horizon level (camera rotation 90, 0, 0), the image's
   middle column is +y and x grows towards +x.
@@ -184,6 +198,65 @@ one 128 x 128 texture.
   volume in the world is endless and absorbs the sunlight: the first panorama came out nearly black.
 - At 1024 texels for 360 degrees the panorama has about 2.8 texels a degree, against the screen's 4
   pixels a degree. Far hills look soft, which suits haze; land just below the ledge looks blocky.
+
+## The cartoony look (examples/wizard)
+
+The wizard game (3D-20 R1) uses the same pipeline for a vibrant, cartoony look. Its scripts:
+`models/clearing_blender.py` (the level, built from a kit of shared modules), `models/wizard_blender.py`
+(a big-headed wizard), `models/sky_blender.py`, `models/lighting.py`. The workflow for adding art in this
+style, and the kit's functions: examples/wizard/CLAUDE.md.
+
+| Per frame | Polygons | Texture memory |
+|---|---|---|
+| Clearing (after the converter's quads) | 824 (998 triangles) | 96 KB, Compressed4x4 |
+| Tufts and vines (cards) | 73 | 4 KB, Palette16 |
+| Sky dome | 128 | 96 KB, Compressed4x4 |
+| Wizard | 160 (250 triangles) | 16 KB, Palette256 |
+| Brambles | 6 | 2 KB |
+| Worst second on the DS (melonDS) | `replays/burn_and_keep_casting.txt`: 0 dropped, slowest 12.7 ms (render 8.4, propagate 2.2, process 1.2), 3D send 3.0 ms, at most 4.1 | |
+
+- **Light:** a warm sun (colour 1.0, 0.80, 0.55; energy 2.4) and an even world colour of cool teal
+  (0.38, 0.62, 0.80; strength 0.75) instead of Nishita's sky, so the shade is a chosen colour rather than a
+  realistic pale blue (`lighting.add_bake_light`). The panorama keeps Nishita (`add_sun_and_sky`).
+- **Colour in flat areas:** colour ramps set to CONSTANT over large-scale noise (scale 0.3-1.5) give the
+  big patches of a painted look. Fine noise reads as grain at DS size. Keep the strongest channel at 0.5 or
+  less, so the sun doesn't clip it.
+- **Grass on top of rock** comes from the material: faces whose normal points up (z over 0.75) take the
+  grass colours. One material gives grass-capped columns and boulders.
+- **The jagged grass lip** is geometry: a band leaning out 15-18 cm and down 10 cm along the ground's
+  outline, with two hanging triangles of grass per edge (`jagged_edge`), and the cliff tucked 8 cm in
+  under it. About 4 triangles per edge, plus 4 for the cliff.
+- **Big leaves** are diamonds folded along the middle (2 triangles), with a second copy facing the other
+  way (BMesh allows one face per set of vertices: the back needs its own vertices). Single-sided leaves
+  vanish when they point at the camera.
+- **Share the texture by what the camera sees.** After the smart UV projection, scale each face's
+  coordinates by a weight (grass 1, cliffs 0.6, the island's underside 0.2, leaves 0.35) and pack the
+  islands again: packing keeps the sizes' proportions. Pick the weight by material and height, not by a
+  face attribute set on each part: those read back as 0 after joining the parts.
+- **The crystal glows** with its own material, no texture, its colour as emission (the converter reads
+  glTF's emissive factor), and a small `Particles3D` halo on a `BoneAttachment3D` for the staff's bone.
+- **Fog** (the `ScreenEnvironment`'s, 7 to 34 m, the sky's horizon colour) hazes the level's far side.
+  The sky's material needs `"fog": false`, or the dome is fogged at full strength.
+- **A second mood from the same script** (`clearing_blender.py -- clearing_mystic.glb mystic`, scene
+  `mystic`): an otherworldly night. A pale blue moon where the sun was (energy 1.3), deep violet shade
+  (strength 0.55), teal grass, and emission doing much of the lighting: crystal clusters (strength 4)
+  light the ground round them in the bake, and thin Voronoi edges glow as rune veins in the rock. With
+  the bake's emit pass on, the glows also go into the texture at full colour. A Voronoi pattern's lines
+  must be 1-2 texels wide (distance 0.006-0.016 at this scale), or they read as a web of cracks. The
+  sky: a gradient world with stars (one Voronoi cell in three, about a texel across at 1024 for 360
+  degrees), an aurora from noise stretched along the azimuth, and a planet lit by the moon. The crystals
+  and floating rocks bring the level to 1019 polygons.
+- **Two fires at once cost about 2 ms.** The spell's fire and the brambles' flare together dropped 19 frames
+  in a second (render 10.4 ms). Halving the flare's rates (embers 30, glow 10, smoke 5 a second) brought
+  render to 8.4 ms and no drops.
+- **Emit a spell from the prop.** Put the effect under a `BoneAttachment3D` for the staff's bone and turn
+  it so its -z (the way it sprays) runs along the bone's +y (`"rotation": [90, 0, 0]`). Placed on the
+  body, the fire came from in front of the wizard, not from the staff.
+- **No fence round a floating island.** An invisible collision wall at the rim stopped the camera's
+  `SpringArm3D` near the edge, which pulled the camera in (owner). Let the player fall and put it back.
+- Script pitfalls: `bpy.ops.mesh.delete_loose()` clears the selection, and a smart UV projection after it
+  unwraps nothing (every coordinate 0, a black bake). Select everything again. Adding a BMesh layer
+  makes the face objects held before it stale ("BMFace has been removed").
 
 ## Still to check on the DS
 

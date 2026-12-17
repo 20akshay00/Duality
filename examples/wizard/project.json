@@ -1,0 +1,11 @@
+{
+  "name": "wizard",
+  "title": "Duality: wizard",
+  "subtitle": "Engine example (3D game)",
+  "author": "github.com/20akshay00",
+  "startScene": "play",
+  // Two texture banks: the clearing's and the sky's textures are Compressed4x4 (96 KB each), which needs
+  // texture slots 0 and 1 (docs/learning/3d.html section 5).
+  "vramRecipe": "3DBigTextures",
+  "screenPlan": { "BG0": "3D", "BG2": "Off", "BG3": "Off" }
+}

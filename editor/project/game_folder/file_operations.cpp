@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <regex>
 #include <sstream>
 
 namespace fs = std::filesystem;
@@ -35,19 +37,43 @@ std::string readText(const fs::path &p)
     return s.str();
 }
 
-// Which asset type's properties a kind's names go in, and whether "instance" does too.
-const char *propertyType(ProjectFileKind kind)
+// Which asset types' properties name a kind's assets: by the whole name, or (`inside`) by
+// "NAME/part", a map's layer or a model's mesh, material or image.
+struct NamingTypes
+{
+    std::vector<const char *> whole, inside;
+};
+
+NamingTypes namingTypes(ProjectFileKind kind)
 {
     switch (kind)
     {
-    case ProjectFileKind::Art: return "Texture";
+    case ProjectFileKind::Art: return {{"Texture"}, {}};
     case ProjectFileKind::Sound:
-    case ProjectFileKind::Music: return "Sound";
-    case ProjectFileKind::Font: return "Font";
-    case ProjectFileKind::Scene: return "Scene";
-    case ProjectFileKind::Map: return "TileMap";
-    default: return "";
+    case ProjectFileKind::Music: return {{"Sound"}, {}};
+    case ProjectFileKind::Font: return {{"Font"}, {}};
+    case ProjectFileKind::Material: return {{"Material"}, {}};
+    case ProjectFileKind::Scene: return {{"Scene"}, {}};
+    case ProjectFileKind::Map: return {{"Scene"}, {"TileMap"}};
+    case ProjectFileKind::Model: return {{"Scene"}, {"Mesh", "Material", "Texture", "CollisionMesh"}};
+    default: return {};
     }
+}
+
+// Scenes, maps and models are all scenes: "instance" and the start scenes name them.
+bool isScene(ProjectFileKind kind)
+{
+    return kind == ProjectFileKind::Scene || kind == ProjectFileKind::Map || kind == ProjectFileKind::Model;
+}
+
+// `value` renamed by `r`, by the whole name or by "NAME/part" if `inside`; nullopt if untouched.
+std::optional<std::string> renamed(const std::string &value, const AssetRename &r, bool inside)
+{
+    if (value == r.from)
+        return r.to;
+    if (inside && value.size() > r.from.size() && value.compare(0, r.from.size() + 1, r.from + "/") == 0)
+        return r.to + value.substr(r.from.size());
+    return std::nullopt;
 }
 
 // Renames in one props object; true if any changed.
@@ -55,6 +81,10 @@ bool renameProps(OrderedJson &props, const std::vector<AssetRename> &renames, co
 {
     if (!props.is_object())
         return false;
+    auto namedBy = [&](const char *type, const std::string &key) {
+        const auto names = properties.find(type);
+        return names != properties.end() && names->second.count(key) > 0;
+    };
     bool changed = false;
     for (auto it = props.begin(); it != props.end(); ++it)
     {
@@ -63,18 +93,17 @@ bool renameProps(OrderedJson &props, const std::vector<AssetRename> &renames, co
         const std::string value = it.value().get<std::string>();
         for (const AssetRename &r : renames)
         {
-            const auto names = properties.find(propertyType(r.kind));
-            if (names == properties.end() || !names->second.count(it.key()))
-                continue;
-            if (r.kind == ProjectFileKind::Map && value.rfind(r.from + "/", 0) == 0) // "level1/Front"
+            const NamingTypes types = namingTypes(r.kind);
+            std::optional<std::string> to;
+            for (const char *t : types.inside)
+                if (!to && namedBy(t, it.key()))
+                    to = renamed(value, r, true);
+            for (const char *t : types.whole)
+                if (!to && namedBy(t, it.key()))
+                    to = renamed(value, r, false);
+            if (to)
             {
-                it.value() = r.to + value.substr(r.from.size());
-                changed = true;
-                break;
-            }
-            if (value == r.from)
-            {
-                it.value() = r.to;
+                it.value() = *to;
                 changed = true;
                 break;
             }
@@ -82,6 +111,35 @@ bool renameProps(OrderedJson &props, const std::vector<AssetRename> &renames, co
     }
     return changed;
 }
+
+// Replaces the string values of `keys` in a JSON text that `rename` changes, leaving the rest
+// of the text (comments, layout) as it is. Names hold no quotes or backslashes.
+std::optional<std::string> renameValues(const std::string &text, const std::set<std::string> &keys,
+                                        const std::function<std::optional<std::string>(const std::string &)> &rename)
+{
+    static const std::regex pair(R"re("([A-Za-z0-9_]+)"(\s*:\s*)"([^"\\]*)")re");
+    std::string out;
+    bool changed = false;
+    size_t last = 0;
+    for (std::sregex_iterator it(text.begin(), text.end(), pair), end; it != end; ++it)
+    {
+        const std::smatch &m = *it;
+        if (!keys.count(m[1].str()))
+            continue;
+        const std::optional<std::string> to = rename(m[3].str());
+        if (!to)
+            continue;
+        out += text.substr(last, size_t(m.position(0)) - last);
+        out += "\"" + m[1].str() + "\"" + m[2].str() + "\"" + *to + "\"";
+        last = size_t(m.position(0) + m.length(0));
+        changed = true;
+    }
+    if (!changed)
+        return std::nullopt;
+    return out + text.substr(last);
+}
+
+void writeText(const fs::path &p, const std::string &text) { std::ofstream(p, std::ios::binary) << text; }
 
 } // namespace
 
@@ -198,13 +256,68 @@ std::vector<AssetRename> assetRenames(const std::string &projectFolder, const st
     return out;
 }
 
-std::optional<std::string> renameInScene(const std::string &sceneText, const std::vector<AssetRename> &renames,
-                                         const AssetProperties &properties)
+std::vector<std::string> assetsLosingNames(const std::string &projectFolder, const std::string &before,
+                                           const std::string &after)
 {
-    SceneFile file;
-    std::string error;
-    if (renames.empty() || !readSceneFile(sceneText, file, error))
-        return std::nullopt;
+    std::vector<std::string> out;
+    auto check = [&](const std::string &from, const std::string &to) {
+        const ProjectFileKind kind = projectFileKind(from);
+        if (!projectAssetName(from, kind).empty() &&
+            (projectFileKind(to) != kind || projectAssetName(to, kind).empty()))
+            out.push_back(from);
+    };
+    std::error_code ec;
+    const fs::path moving = toPath(projectFolder) / toPath(before);
+    if (fs::is_directory(moving, ec))
+    {
+        for (fs::recursive_directory_iterator it(moving, ec), end; !ec && it != end; it.increment(ec))
+            if (it->is_regular_file(ec))
+            {
+                const std::string inside = fromPath(fs::relative(it->path(), moving, ec));
+                check(join(before, inside), join(after, inside));
+            }
+    }
+    else
+        check(before, after);
+    return out;
+}
+
+std::vector<std::pair<std::string, std::string>> moveCompanions(const std::string &projectFolder,
+                                                                const std::string &before, const std::string &after,
+                                                                std::vector<std::string> &notes)
+{
+    std::vector<std::pair<std::string, std::string>> moved;
+    const fs::path root = toPath(projectFolder);
+    std::error_code ec;
+    auto move = [&](const std::string &from, const std::string &to) {
+        if (from == to || !fs::exists(root / toPath(from), ec))
+            return;
+        if (fs::exists(root / toPath(to), ec))
+        {
+            notes.push_back(from + " stays: " + to + " already exists");
+            return;
+        }
+        fs::create_directories((root / toPath(to)).parent_path(), ec);
+        fs::rename(root / toPath(from), root / toPath(to), ec);
+        if (ec)
+            notes.push_back(from + " stays: " + ec.message());
+        else
+            moved.emplace_back(from, to);
+    };
+    if (fs::is_directory(root / toPath(after), ec))
+        return moved; // a folder's companions are inside it
+    const std::string ext = after.substr(std::min(after.size(), after.rfind('.')));
+    auto withoutExtension = [](const std::string &path) { return path.substr(0, path.rfind('.')); };
+    if (ext != ".json" && after.find('.') != std::string::npos) // "robot.png" -> "robot.import.json"
+        move(withoutExtension(before) + ".import.json", withoutExtension(after) + ".import.json");
+    const std::string a = projectAssetName(before, ProjectFileKind::Model), b = projectAssetName(after, ProjectFileKind::Model);
+    if (projectFileKind(after) == ProjectFileKind::Model && !a.empty() && !b.empty())
+        move("materials/" + a, "materials/" + b);
+    return moved;
+}
+
+bool renameInSceneFile(SceneFile &file, const std::vector<AssetRename> &renames, const AssetProperties &properties)
+{
     bool changed = false;
     for (SceneFileEntry &e : file.nodes)
     {
@@ -213,7 +326,7 @@ std::optional<std::string> renameInScene(const std::string &sceneText, const std
             continue;
         if (n.contains("instance") && n["instance"].is_string())
             for (const AssetRename &r : renames)
-                if ((r.kind == ProjectFileKind::Scene || r.kind == ProjectFileKind::Map) && n["instance"] == r.from)
+                if (isScene(r.kind) && n["instance"] == r.from)
                 {
                     n["instance"] = r.to;
                     changed = true;
@@ -224,27 +337,99 @@ std::optional<std::string> renameInScene(const std::string &sceneText, const std
             for (auto it = n["overrides"].begin(); it != n["overrides"].end(); ++it)
                 changed |= renameProps(it.value(), renames, properties);
     }
-    if (!changed)
+    return changed;
+}
+
+std::optional<std::string> renameInScene(const std::string &sceneText, const std::vector<AssetRename> &renames,
+                                         const AssetProperties &properties)
+{
+    SceneFile file;
+    std::string error;
+    if (renames.empty() || !readSceneFile(sceneText, file, error) || !renameInSceneFile(file, renames, properties))
         return std::nullopt;
     return writeSceneFile(file);
 }
 
 std::vector<std::string> renameInScenes(const std::string &projectFolder, const std::vector<AssetRename> &renames,
-                                        const AssetProperties &properties)
+                                        const AssetProperties &properties, const std::set<std::string> &skip)
 {
     std::vector<std::string> changed;
     std::error_code ec;
     for (fs::directory_iterator it(toPath(projectFolder) / "scenes", ec), end; !ec && it != end; it.increment(ec))
     {
         const std::string name = fromPath(it->path().filename());
-        if (!it->is_regular_file(ec) || name.size() <= 11 || name.compare(name.size() - 11, 11, ".scene.json") != 0)
+        if (!it->is_regular_file(ec) || name.size() <= 11 || name.compare(name.size() - 11, 11, ".scene.json") != 0 ||
+            skip.count("scenes/" + name))
             continue;
         if (const std::optional<std::string> text = renameInScene(readText(it->path()), renames, properties))
         {
-            std::ofstream(it->path(), std::ios::binary) << *text;
+            writeText(it->path(), *text);
             changed.push_back(name.substr(0, name.size() - 11));
         }
     }
+    return changed;
+}
+
+std::optional<std::string> renameInMaterial(const std::string &text, const std::vector<AssetRename> &renames)
+{
+    return renameValues(text, {"albedoTexture"}, [&](const std::string &value) -> std::optional<std::string> {
+        for (const AssetRename &r : renames)
+            if (r.kind == ProjectFileKind::Art || r.kind == ProjectFileKind::Model)
+                if (std::optional<std::string> to = renamed(value, r, r.kind == ProjectFileKind::Model))
+                    return to;
+        return std::nullopt;
+    });
+}
+
+std::optional<std::string> renameInEffect(const std::string &text, const std::vector<AssetRename> &renames)
+{
+    return renameValues(text, {"texture"}, [&](const std::string &value) -> std::optional<std::string> {
+        for (const AssetRename &r : renames)
+            if (r.kind == ProjectFileKind::Art && value == r.from)
+                return r.to;
+        return std::nullopt;
+    });
+}
+
+std::optional<std::string> renameInProjectSettings(const std::string &text, const std::vector<AssetRename> &renames)
+{
+    return renameValues(text, {"startScene", "startSceneOther"}, [&](const std::string &value) -> std::optional<std::string> {
+        for (const AssetRename &r : renames)
+            if (isScene(r.kind) && value == r.from)
+                return r.to;
+        return std::nullopt;
+    });
+}
+
+std::vector<std::string> renameInAssetFiles(const std::string &projectFolder, const std::vector<AssetRename> &renames)
+{
+    std::vector<std::string> changed;
+    std::error_code ec;
+    const fs::path root = toPath(projectFolder);
+    auto each = [&](const char *folder, const std::string &suffix,
+                    std::optional<std::string> (*rename)(const std::string &, const std::vector<AssetRename> &)) {
+        for (fs::recursive_directory_iterator it(root / folder, ec), end; !ec && it != end; it.increment(ec))
+        {
+            const std::string path = fromPath(fs::relative(it->path(), root, ec));
+            if (!it->is_regular_file(ec) || path.size() <= suffix.size() ||
+                path.compare(path.size() - suffix.size(), suffix.size(), suffix) != 0)
+                continue;
+            if (const std::optional<std::string> text = rename(readText(it->path()), renames))
+            {
+                writeText(it->path(), *text);
+                changed.push_back(path);
+            }
+        }
+        ec.clear();
+    };
+    each("materials", ".material.json", renameInMaterial);
+    each("effects", ".effect.json", renameInEffect);
+    if (fs::is_regular_file(root / "project.json", ec))
+        if (const std::optional<std::string> text = renameInProjectSettings(readText(root / "project.json"), renames))
+        {
+            writeText(root / "project.json", *text);
+            changed.push_back("project.json");
+        }
     return changed;
 }
 

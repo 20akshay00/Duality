@@ -4,7 +4,7 @@
 #
 # Why a dome, not a 2D layer: a full turn of the game's camera spans about 1440 pixels, more than an image
 # layer's 1023 distinct tiles or a bitmap layer's 256 x 256 hold. A dome is about 110 polygons, follows the
-# camera's position (source/sky_follow.h) but not its turn, so every direction shows what lies that way.
+# camera's position (a Sky3D node) but not its turn, so every direction shows what lies that way.
 #
 # The panorama covers elevations -40 to +90 degrees (the camera can look down 50 degrees past the ruin's
 # edge); everything in it is far away, so it doesn't matter that the dome moves with the camera. It's

@@ -25,8 +25,9 @@ void relayout(Engine engine)
 
 namespace screen_plan {
 
-void change(Engine engine, const ScreenPlan &plan)
+void change(Engine engine, const ScreenPlan &wanted)
 {
+    const ScreenPlan plan = engine == Engine::Sub ? wanted.onSubEngine() : wanted;
     if (plans[int(engine)] == plan)
         return;
     plans[int(engine)] = plan;
@@ -45,7 +46,7 @@ void change(const VramRecipe &recipe, const ScreenPlan &mainPlan, const ScreenPl
     currentVram = assignVram(recipe);
     recipeGenerations++;
     plans[int(Engine::Main)] = mainPlan;
-    plans[int(Engine::Sub)] = subPlan;
+    plans[int(Engine::Sub)] = subPlan.onSubEngine();
     platform::setVramRecipe(recipe); // the banks mapped anew; both engines' sprite memory empty
     for (Engine e : {Engine::Main, Engine::Sub})
     {

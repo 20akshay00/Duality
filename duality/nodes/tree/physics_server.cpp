@@ -60,7 +60,7 @@ int PhysicsServer::find(const OverlapPair &p) const
 
 void PhysicsServer::insert(const OverlapPair &p)
 {
-    DL_ASSERT(count_ < DL_OVERLAPS, "collision: more than %d overlapping pairs (raise DL_OVERLAPS)", DL_OVERLAPS);
+    DL_ASSERT(count_ < DL_OVERLAPS, "collision: more than %d overlapping pairs (Project Settings > Engine limits > Overlapping pairs)", DL_OVERLAPS);
     int i = count_;
     while (i > 0 && before(p, pairs_[i - 1]))
     {
@@ -114,7 +114,7 @@ void PhysicsServer::update()
         for (CollisionObject2D *b = first_; b; b = b->next_)
             if (b != a && (a->mask & b->layer) && CollisionObject2D::test(a->world_, a->shape, b->world_, b->shape))
             {
-                DL_ASSERT(now < DL_OVERLAPS, "collision: more than %d overlapping pairs (raise DL_OVERLAPS)",
+                DL_ASSERT(now < DL_OVERLAPS, "collision: more than %d overlapping pairs (Project Settings > Engine limits > Overlapping pairs)",
                           DL_OVERLAPS);
                 scratch_[now++] = {a, b};
             }
@@ -317,7 +317,8 @@ int floorDiv(int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
 
 void PhysicsServer::addTileLayer(TileMapLayer &layer)
 {
-    DL_ASSERT(tileLayerCount_ < MAX_TILE_LAYERS, "PhysicsServer: more than %d tile map layers", MAX_TILE_LAYERS);
+    DL_ASSERT(tileLayerCount_ < MAX_TILE_LAYERS, "PhysicsServer: more than %d tile map layers (Project Settings > Engine limits > TileMapLayers)",
+              MAX_TILE_LAYERS);
     tileLayers_[tileLayerCount_++] = &layer;
 }
 

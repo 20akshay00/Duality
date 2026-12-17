@@ -7,9 +7,11 @@
 # headers breaks this build.
 #
 # The exceptions: the PC's models of the DS hardware (platform/pc/ds_display/: the display
-# emulator and the 3D geometry and rendering engines; platform/pc/ds_sound/: the tone channels)
+# emulator and the 3D geometry and rendering engines; platform/pc/ds_sound/: the tone channels;
+# platform/pc/input_script/: the replay recorder)
 # are SDL-free on purpose, so their results can be tested sample by sample and pixel by pixel.
-# duality/pc_tools/ (the PC host's monitor, scene reloading) is left out like platform/pc. Also the
+# duality/pc_tools/ (the PC host's monitor, scene reloading) is left out like platform/pc, except
+# node_values.cpp (--print's text, plain C++). Also the
 # editor's document layer (editor/document: no SDL, no ImGui) and the canvas's view maths
 # (editor/canvas/view_2d/canvas_view.cpp), the logo (editor/widgets/editor_logo.cpp), the Output panel's highlighting (editor/output_log/log_highlight.cpp), shape geometry (editor/canvas/view_2d/gizmos/shape_geometry.cpp), the
 # type catalog and the script templates (editor/project/), tested in tests/editor/.
@@ -26,12 +28,13 @@ OUT      := build/tests
 
 SRCS := $(shell find duality -name '*.cpp' -not -path 'duality/platform/nds/*' \
                                             -not -path 'duality/platform/pc/*' -not -path 'duality/pc_tools/*') \
-        $(wildcard duality/platform/pc/ds_display/*.cpp duality/platform/pc/ds_sound/*.cpp) \
+        $(wildcard duality/platform/pc/ds_display/*.cpp duality/platform/pc/ds_sound/*.cpp duality/platform/pc/input_script/*.cpp) \
+        duality/pc_tools/node_values.cpp \
         $(shell find editor/document -name '*.cpp') \
         editor/widgets/editor_logo.cpp editor/widgets/toolbar_help.cpp editor/output_log/log_highlight.cpp \
         editor/canvas/view_2d/canvas_view.cpp editor/canvas/view_3d/orbit_camera.cpp editor/canvas/view_3d/transform_gizmo_3d.cpp editor/canvas/view_3d/view_3d_renderer.cpp editor/canvas/view_3d/view_grid.cpp editor/canvas/view_3d/collision_shape_lines.cpp editor/canvas/view_2d/gizmos/shape_geometry.cpp editor/canvas/source_tab/json_tokens.cpp \
         editor/project/node_types/type_catalog.cpp editor/project/node_types/script_template.cpp editor/project/node_types/property_label.cpp \
-        editor/project/game_folder/project_files.cpp editor/project/game_folder/asset_report.cpp editor/project/game_folder/file_import.cpp editor/project/builds/build_problems.cpp editor/project/builds/build_command.cpp editor/project/builds/toolchain_finder.cpp editor/project/builds/emulator_command.cpp editor/project/node_types/signal_connections.cpp editor/project/game_folder/project_watcher.cpp editor/project/game_folder/file_operations.cpp \
+        editor/project/game_folder/project_files.cpp editor/project/game_folder/editor_project.cpp editor/project/game_folder/asset_report.cpp editor/project/game_folder/file_import.cpp editor/project/builds/build_problems.cpp editor/project/builds/build_command.cpp editor/project/builds/toolchain_finder.cpp editor/project/builds/emulator_command.cpp editor/project/node_types/signal_connections.cpp editor/project/game_folder/project_watcher.cpp editor/project/game_folder/file_operations.cpp editor/project/project_list/project_list.cpp editor/project/project_list/new_game.cpp \
         remote_run/watch_stream.cpp remote_run/dsi_choice.cpp remote_run/frames_history.cpp \
         $(shell find tests -name '*.cpp' -not -path 'tests/dldoc/*')
 OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(SRCS))
@@ -43,9 +46,16 @@ CGLTF_ROOT := .
 include third_party/cgltf/cgltf.mk
 MESHOPT_ROOT := .
 include third_party/meshoptimizer/meshoptimizer.mk
+# inkcpp (C++), the runtime that plays ink stories, and dlstory, which compiles the test stories
+# (tests/data/dialogue/NAME.ink.json, inklecate's output, kept in git: the tests don't need inklecate).
+INKCPP_ROOT := .
+include third_party/inkcpp/inkcpp.mk
+EXE_SUFFIX    := $(if $(filter Windows_NT,$(OS)),.exe,)
+DLSTORY       := build/tools/dlstory$(EXE_SUFFIX)
+TEST_STORIES  := $(patsubst tests/data/dialogue/%.ink.json,$(OUT)/dialogue/%.bin,$(wildcard tests/data/dialogue/*.ink.json))
 HOST_CC ?= gcc
 OBJS    += $(patsubst %.c,$(OUT)/obj/%.c.o,$(PTEXCONV_SRCS) $(CGLTF_SRCS)) \
-           $(patsubst %.cpp,$(OUT)/obj/%.o,$(MESHOPT_SRCS))
+           $(patsubst %.cpp,$(OUT)/obj/%.o,$(MESHOPT_SRCS) $(INKCPP_SRCS))
 
 # The docs reader's tests (tests/dldoc) are a second program: they link libclang, a DLL,
 # which the static test program can't. Built only where libclang is installed.
@@ -54,9 +64,9 @@ DLDOC_TEST_SRCS := tests/main.cpp duality/asset_pipeline/source_code/doc_extract
 DLDOC_TEST_OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(DLDOC_TEST_SRCS))
 HAS_LIBCLANG    := $(shell $(HOST_CXX) -std=c++20 -fsyntax-only tools/dldoc/has_libclang.cpp 2>/dev/null && echo 1)
 
-CXXFLAGS := -std=c++20 -O1 -g -Wall -Wextra -I. $(UBSAN)
+CXXFLAGS := -std=c++20 -O1 -g -Wall -Wextra -I. $(UBSAN) $(INKCPP_INCLUDES)
 
-all: $(OUT)/host_tests.exe $(if $(HAS_LIBCLANG),$(OUT)/dldoc_tests.exe)
+all: $(OUT)/host_tests.exe $(if $(HAS_LIBCLANG),$(OUT)/dldoc_tests.exe) $(TEST_STORIES)
 
 # -static (Windows only; macOS cannot link it): the test program carries its own C++ runtime, so it runs without
 # the compiler's DLLs on PATH.
@@ -73,6 +83,22 @@ $(OUT)/obj/third_party/meshoptimizer/%.o: third_party/meshoptimizer/%.cpp
 	@echo "  CXX     [meshoptimizer] $*.cpp"
 	@mkdir -p $(@D)
 	@$(HOST_CXX) $(MESHOPT_CXXFLAGS) -MMD -MP -c -o $@ $<
+
+$(OUT)/obj/third_party/inkcpp/%.o: third_party/inkcpp/%.cpp
+	@echo "  CXX     [inkcpp] $*.cpp"
+	@mkdir -p $(@D)
+	@$(HOST_CXX) $(INKCPP_FLAGS) -g -MMD -MP -c -o $@ $<
+
+$(OUT)/dialogue/%.bin: tests/data/dialogue/%.ink.json $(DLSTORY)
+	@echo "  DLSTORY $<"
+	@mkdir -p $(@D)
+	@$(DLSTORY) $< $@
+
+# The same program duality.mk builds for games.
+$(DLSTORY): tools/dlstory/main.cpp $(INKCPP_COMPILER_SRCS)
+	@echo "  LD      $@"
+	@mkdir -p $(@D)
+	@$(HOST_CXX) $(INKCPP_COMPILER_FLAGS) $(if $(filter Windows_NT,$(OS)),-static,) -o $@ $^
 
 $(OUT)/obj/%.o: %.cpp
 	@echo "  CXX     $<"

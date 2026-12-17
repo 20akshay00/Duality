@@ -30,10 +30,12 @@
 #pragma once
 
 #include "duality/core/memory/bump_allocator.h"
+#include "duality/core/memory/engine_limits.h" // DL_SCENE_MEMORY, DL_FRAME_MEMORY, DL_FREE_QUEUE, DL_CAMERAS
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/tree/physics_server.h"
 #include "duality/nodes/tree/physics_server3d.h"
 #include "duality/nodes/tree/gui_input.h"
+#include "duality/nodes/object/group_memberships.h"
 #include "duality/nodes/object/node.h"
 #include "duality/nodes/io/scene_loader.h"
 #include "duality/nodes/tree/transition.h"
@@ -43,22 +45,6 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
-
-// Bytes of scene memory; a game can override it (-DDL_SCENE_MEMORY=...).
-// 64 KB holds about 650 Sprite2Ds on the DS.
-#ifndef DL_SCENE_MEMORY
-#define DL_SCENE_MEMORY (64 * 1024)
-#endif
-
-// Bytes of frame memory: scratch space for one pass (the list of nodes process() walks).
-#ifndef DL_FRAME_MEMORY
-#define DL_FRAME_MEMORY (16 * 1024)
-#endif
-
-// How many queueFree() calls one frame can hold.
-#ifndef DL_FREE_QUEUE
-#define DL_FREE_QUEUE 128
-#endif
 
 /// @page SceneTree
 /// The tree of nodes one screen shows: its scene, scene changes, and what the frame holds.
@@ -88,6 +74,8 @@ public:
     SceneTree();
     // The same, drawing a Single scene with `engine` (the editor's preview of a bottom-screen scene).
     explicit SceneTree(Engine engine);
+    // The same with memory of other sizes (the editor's preview: the game's own engine limits).
+    SceneTree(Engine engine, size_t sceneBytes, size_t frameBytes);
     // A stage's tree: memory from the stage (its two trees share it), the engine it draws
     // with, and the stage its scene changes go through.
     SceneTree(BumpAllocator &sceneMemory, BumpAllocator &frameMemory, Engine engine, SceneStage &stage);
@@ -164,6 +152,42 @@ public:
 
     /// The scene this tree shows; nullptr when its root was built in code or nothing is loaded.
     const SceneData *currentScene() const { return loaded_.scene; }
+
+    /// Calls `visit(node)` for each node in this tree that is in `group`, in the order they joined it.
+    ///
+    /// Nodes outside this tree (removed, or on the other screen) are skipped. `visit` may queue
+    /// nodes to be freed or take them out of the group; a node it adds to the group is visited too.
+    ///
+    ///     tree()->forEachInGroup("burnable", [&](Node &node) {
+    ///         if (auto *bramble = node.as<Bramble>()) bramble->scorch();
+    ///     });
+    template <class Visit> void forEachInGroup(const char *group, Visit &&visit)
+    {
+        forEachInGroup(core::hashName(group), visit);
+    }
+    /// forEachInGroup() for the group with this ID (`core::hashName` of its name).
+    template <class Visit> void forEachInGroup(uint32_t groupId, Visit &&visit)
+    {
+        for (int i = 0; i < GroupMemberships::count();)
+        {
+            const GroupMembership pair = GroupMemberships::at(i);
+            if (pair.group == groupId && pair.node->tree() == this)
+                visit(*pair.node);
+            // Advance only if the pair is still at i: when visit removed it, or one before it,
+            // the next pair has moved down to i.
+            if (i < GroupMemberships::count() && GroupMemberships::at(i).node == pair.node &&
+                GroupMemberships::at(i).group == pair.group)
+                i++;
+        }
+    }
+    /// Writes up to `capacity` nodes of this tree that are in `group` to `out`, in the order they
+    /// joined it, and returns how many there are in all (which may be more than `capacity`).
+    int nodesInGroup(const char *group, Node **out, int capacity) const
+    {
+        return nodesInGroup(core::hashName(group), out, capacity);
+    }
+    /// nodesInGroup() for the group with this ID (`core::hashName` of its name).
+    int nodesInGroup(uint32_t groupId, Node **out, int capacity) const;
 
     /// The 2D engine this tree draws with: Main or Sub.
     ///
@@ -264,7 +288,7 @@ private:
     PhysicsServer physics_;
     PhysicsServer3D physics3d_;
     GuiInput gui_;
-    static constexpr int MAX_CAMERAS = 8;
+    static constexpr int MAX_CAMERAS = DL_CAMERAS;
     Camera2D *cameras_[MAX_CAMERAS] = {};
     int cameraCount_ = 0;
 

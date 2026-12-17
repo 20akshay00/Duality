@@ -26,7 +26,7 @@ Connection *allocate()
         }
         initialised = true;
     }
-    DL_ASSERT(freeList, "signals: all %d connections in use (raise DL_CONNECTIONS)", DL_CONNECTIONS);
+    DL_ASSERT(freeList, "signals: all %d connections in use (Project Settings > Engine limits > Signal connections)", DL_CONNECTIONS);
     Connection *c = freeList;
     freeList = c->nextOut;
     used++;

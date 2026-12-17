@@ -8,6 +8,7 @@ DL_ARM_FILE // the push-out loop: 64-bit dot products
 #include "duality/nodes/tree/physics_server3d.h"
 
 #include <algorithm>
+#include <initializer_list> // for (v : {&a, &b})
 
 DL_TYPE(CharacterBody3D,
         DL_FIELD(velocity),
@@ -88,6 +89,21 @@ bool CharacterBody3D::moveAndSlide()
             // of the fall down the slope.
             velocity = rest = {};
             stopped = true;
+            return;
+        }
+        if (isFloor && floorStopOnSlope)
+        {
+            // The part pressing down into the floor ends there; only the sideways part follows the slope.
+            // Slid whole, gravity became speed down the slope, which a game easing its velocity keeps: the
+            // character crept downhill standing still (a remainder of a raw unit spoils straightDown).
+            for (Vector3 *v : {&rest, &velocity})
+            {
+                const fx12 down = v->dot(upDirection);
+                if (down < 0)
+                    *v -= upDirection * down;
+                if (v->dot(push.normal) < 0)
+                    *v = v->slide(push.normal);
+            }
             return;
         }
         if (rest.dot(push.normal) < 0)

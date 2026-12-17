@@ -609,12 +609,14 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
         z = std::clamp(n2->zAsRelative ? parentZ + n2->zIndex : n2->zIndex, -32768, 32767);
     if (const Label *label = node.as<Label>())
     {
-        DL_ASSERT(labelCount_ < MAX_LABELS, "more than %d labels in the tree", MAX_LABELS);
+        DL_ASSERT(labelCount_ < MAX_LABELS, "more than %d Labels in the tree "
+                  "(Project Settings > Engine limits > Labels)", MAX_LABELS);
         labels_[labelCount_++] = label;
     }
     if (const Background2D *background = node.as<Background2D>())
     {
-        DL_ASSERT(backgroundCount_ < MAX_BACKGROUNDS, "more than %d Background2D nodes in the tree", MAX_BACKGROUNDS);
+        DL_ASSERT(backgroundCount_ < MAX_BACKGROUNDS, "more than %d Background2D nodes in the tree "
+                  "(Project Settings > Engine limits > Background2Ds)", MAX_BACKGROUNDS);
         if (background->isVisibleInTree() && background->texture())
         {
             backgroundZ_[backgroundCount_] = z;
@@ -625,7 +627,8 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
     }
     if (const TileMapLayer *tiles = node.as<TileMapLayer>())
     {
-        DL_ASSERT(tileLayerCount_ < MAX_TILE_LAYERS, "more than %d TileMapLayer nodes in the tree", MAX_TILE_LAYERS);
+        DL_ASSERT(tileLayerCount_ < MAX_TILE_LAYERS, "more than %d TileMapLayer nodes in the tree "
+                  "(Project Settings > Engine limits > TileMapLayers)", MAX_TILE_LAYERS);
         if (tiles->isVisibleInTree() && tiles->map())
         {
             tileLayers_[tileLayerCount_] = tiles;
@@ -636,7 +639,8 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
     }
     if (const ScreenWindow *window = node.as<ScreenWindow>())
     {
-        DL_ASSERT(screenWindowCount_ < MAX_SCREEN_WINDOWS, "more than %d ScreenWindow nodes in the tree",
+        DL_ASSERT(screenWindowCount_ < MAX_SCREEN_WINDOWS, "more than %d ScreenWindow nodes in the tree "
+                  "(Project Settings > Engine limits > ScreenWindows)",
                   MAX_SCREEN_WINDOWS);
         if (window->isVisibleInTree())
         {
@@ -646,26 +650,30 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
     }
     if (const LayerEffect *effect = node.as<LayerEffect>())
     {
-        DL_ASSERT(layerEffectCount_ < MAX_LINE_EFFECTS, "more than %d LayerEffect nodes in the tree", MAX_LINE_EFFECTS);
+        DL_ASSERT(layerEffectCount_ < MAX_LINE_EFFECTS, "more than %d LayerEffect nodes in the tree "
+                  "(Project Settings > Engine limits > Line effects)", MAX_LINE_EFFECTS);
         if (effect->isVisibleInTree() && effect->parent())
             layerEffects_[layerEffectCount_++] = effect;
     }
     if (const ScreenEffect *effect = node.as<ScreenEffect>())
     {
-        DL_ASSERT(screenEffectCount_ < MAX_LINE_EFFECTS, "more than %d ScreenEffect nodes in the tree",
+        DL_ASSERT(screenEffectCount_ < MAX_LINE_EFFECTS, "more than %d ScreenEffect nodes in the tree "
+                  "(Project Settings > Engine limits > Line effects)",
                   MAX_LINE_EFFECTS);
         if (effect->isVisibleInTree() && effect->parent())
             screenEffects_[screenEffectCount_++] = effect;
     }
     if (const RawLineEffect *effect = node.as<RawLineEffect>())
     {
-        DL_ASSERT(rawEffectCount_ < MAX_LINE_EFFECTS, "more than %d RawLineEffect nodes in the tree", MAX_LINE_EFFECTS);
+        DL_ASSERT(rawEffectCount_ < MAX_LINE_EFFECTS, "more than %d RawLineEffect nodes in the tree "
+                  "(Project Settings > Engine limits > Line effects)", MAX_LINE_EFFECTS);
         if (effect->isVisibleInTree())
             rawEffects_[rawEffectCount_++] = effect;
     }
     if (const Keyboard *keyboard = node.as<Keyboard>())
     {
-        DL_ASSERT(keyboardCount_ < MAX_KEYBOARDS, "more than %d Keyboard nodes in the tree", MAX_KEYBOARDS);
+        DL_ASSERT(keyboardCount_ < MAX_KEYBOARDS, "more than %d Keyboard nodes in the tree "
+                  "(Project Settings > Engine limits > Keyboards)", MAX_KEYBOARDS);
         if (keyboard->isVisibleInTree() && keyboard->drawn())
         {
             keyboardZ_[keyboardCount_] = z;
@@ -714,7 +722,8 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
     const int first = ySortUsed_;
     for (const Node &child : node.children())
     {
-        DL_ASSERT(ySortUsed_ < MAX_YSORT, "more than %d children under y-sorted nodes", MAX_YSORT);
+        DL_ASSERT(ySortUsed_ < MAX_YSORT, "more than %d children under y-sorted nodes "
+                  "(Project Settings > Engine limits > Y-sorted children)", MAX_YSORT);
         ySorted_[ySortUsed_++] = &child;
     }
     std::stable_sort(ySorted_ + first, ySorted_ + ySortUsed_,

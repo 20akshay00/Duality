@@ -16,10 +16,12 @@
 
 #pragma once
 
+#include "duality/asset_pipeline/project/engine_limits_table.h"
 #include "duality/asset_pipeline/project/input_map_file.h"
 #include "duality/asset_pipeline/project/project_file.h"
 #include "editor/output_log/output_log.h"
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -41,6 +43,8 @@ private:
     bool drawCollisionLayers(OutputLog &log);
     bool drawScreenPlan(OutputLog &log);
     void drawInputMap(OutputLog &log);
+    bool drawEngineLimits(OutputLog &log);
+    bool drawLimitRow(const EngineLimit &limit); // true: changed and allowed
     // A button per DS button for an action, lit if bound; true when one was clicked.
     bool drawButtonToggles(std::vector<std::string> &buttons, bool canEmpty);
     bool saveProject(OutputLog &log);
@@ -58,4 +62,6 @@ private:
     std::string newAction_;
     std::string actionProblem_; // the last rename or add that was refused
     std::vector<std::string> actionNames_; // the name fields' text, by action index
+    std::map<std::string, int> limitDrafts_; // the limit fields' values while typed in, by key
+    std::string limitProblem_;               // the last value refused
 };

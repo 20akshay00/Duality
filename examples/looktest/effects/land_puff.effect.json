@@ -1,0 +1,9 @@
+{
+  // The puff when the wizard lands: a ring of dust spreading out along the ground and settling.
+  "texture": "particle_glow",
+  "layers": [
+    { "name": "ring", "burst": 12, "shape": "Ring", "radius": 0.15, "surfaceOnly": true, "radialSpeed": 1.6,
+      "lifetime": 0.45, "drag": 3, "gravity": [0, 0.3, 0],
+      "size": [[0, 0.15], [1, 0.35]], "colour": "#b8a888", "alpha": [[0, 0.6], [1, 0]], "polygonIds": [42, 43] }
+  ]
+}

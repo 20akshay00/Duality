@@ -1,0 +1,9 @@
+// The game's input actions: a name for what a button does, and the buttons that do it
+// (core/input/input.h). Game code asks input::pressed("move_left"). The built-in ui_* actions,
+// which menus use, are there without being listed.
+{
+  "move_left": ["Left"],
+  "move_right": ["Right"],
+  "move_up": ["Up"],
+  "move_down": ["Down"]
+}

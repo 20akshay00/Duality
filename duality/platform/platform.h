@@ -25,6 +25,12 @@ const ScreenLayout &screenLayout();
 
 void pollInput(input::RawInput &raw);
 
+// Video memory the shown frame uses is never reused or rewritten before the next present() (G11,
+// platform/frame_safe_allocator.h): a freed run stays taken until then; a write into a run allocated
+// since the last present() is copied at once, any other waits for VBlank (its source must stay
+// unchanged until then). An allocation that finds room only in runs freed this frame blanks that
+// screen for the rest of the frame (logged) instead of panicking.
+//
 // Sprite graphics: `frames` images of width x height (a legal sprite size), one
 // after another, each in the hardware's tiled order (8x8 tiles, row-major, one
 // tile after another) and in `format` (display_state.h). Copied into one run of
@@ -37,7 +43,7 @@ void freeTiles(Engine engine, TileHandle tiles);
 // invalid handle if there's no such run (no panic: the caller manages without). Freed
 // with freeTiles.
 TileHandle reserveSpriteBlocks(Engine engine, int blocks);
-// `bytes` bytes into a run, from its start (copied at once).
+// `bytes` bytes into a run, from its start (at once into a new run, else in VBlank: above).
 void writeSpriteBlocks(Engine engine, TileHandle tiles, const uint8_t *data, int bytes);
 
 // The normal sprite palette memory: 256 entries, used by 4bpp sprites as 16
@@ -75,7 +81,7 @@ void setVramRecipe(const VramRecipe &recipe);
 // tiles == nullptr only reserves the run, for writeImageTiles to fill.
 int uploadImageTiles(Engine engine, const uint8_t *tiles, int count);
 // `count` tiles into a reserved run, from tile number `at` on (tiles made at run
-// time, a few at a time: the Keyboard's).
+// time, a few at a time: the Keyboard's). At once into a new run, else in VBlank (above).
 void writeImageTiles(Engine engine, int at, const uint8_t *tiles, int count);
 void freeImageTiles(Engine engine, int first);
 // Extended background palette `palette` (0-15) of a screen: 256 entries, used by
@@ -258,6 +264,24 @@ const char *cardRoot();
 // in RAM (nds/remote/resident_loader.h), in builds with START_PROGRAMS=1. PC host: says which
 // program it would start, then quits.
 const char *startProgram(const char *path);
+
+// Puts Unlaunch's autoload block (unlaunch_autoload.h, already filled) at 0x02000800 and
+// restarts the console (os.h, os::rebootInto). Returns only when it can't, with the reason.
+// DSi: a warm reset through the power-management chip. DS: can't. PC host: says which program
+// it would start, then quits.
+const char *rebootWithAutoload(const uint8_t *block);
+
+// Puts the DSi's warm-boot block (dsi_launcher_param.h, already filled) at 0x02000300 and
+// restarts the console (os.h, os::startSystemSettings). Returns only when it can't, with the
+// reason. DSi, built with DSI_SYSTEM=1: a warm reset by duality's ARM7 program. PC host: says
+// which title it would start, then quits.
+const char *rebootWithLauncherParam(const uint8_t *block);
+
+// The DSi's wireless hardware (os.h, os::wirelessOn / os::setWirelessOn). nullptr on success,
+// else the reason. DSi, built with DSI_SYSTEM=1: MCU register 0x30 through duality's ARM7
+// program. PC host: a flag that starts on.
+const char *readWirelessOn(bool &on);
+const char *setWirelessOn(bool on);
 
 // The console (os.h). readSettings fills what it knows (DS: the firmware's user
 // settings, waiting the frame or two the ARM7 takes to read them; PC: the account's

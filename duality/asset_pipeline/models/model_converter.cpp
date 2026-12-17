@@ -500,16 +500,24 @@ std::string Converter::materialName(const cgltf_material *m)
     return materialNames_[m] = name_ + "/" + uniqueName(takenMaterialNames_, base);
 }
 
+// The image's name as the glTF file holds it (Blender's image name), else its file's; "" for neither.
+// The import settings' "textures" are keyed by it.
+std::string imageFileName(const cgltf_image *image)
+{
+    if (image->name && *image->name)
+        return image->name;
+    if (image->uri && std::strncmp(image->uri, "data:", 5) != 0)
+        return fs::path(image->uri).stem().string();
+    return "";
+}
+
 std::string Converter::textureName(const cgltf_image *image)
 {
     auto found = imageNames_.find(image);
     if (found != imageNames_.end())
         return found->second;
-    std::string base;
-    if (image->name && *image->name)
-        base = cleanName(image->name, "");
-    else if (image->uri && std::strncmp(image->uri, "data:", 5) != 0)
-        base = cleanName(fs::path(image->uri).stem().string().c_str(), "");
+    const std::string fileName = imageFileName(image);
+    std::string base = fileName.empty() ? "" : cleanName(fileName.c_str(), "");
     if (base.empty())
         base = "image_" + std::to_string(imageNames_.size() + 1);
     return imageNames_[image] = name_ + "/" + uniqueName(takenImageNames_, base);
@@ -658,7 +666,8 @@ void Converter::makeNormals(std::vector<SurfaceBuild> &surfaces) const
                 c.normal = normalised(sums[c.position]);
 }
 
-// One surface's commands: strips, then the triangles no strip took.
+// One surface's commands: quad strips, the quads no strip took, triangle strips, then the triangles
+// no strip took.
 bool Converter::pack(const SurfaceBuild &build, int shift, ConvertedSurface &out)
 {
     const bool colours = build.hasColour && settings_.vertexColors && isUnlit(build.material);
@@ -699,12 +708,28 @@ bool Converter::pack(const SurfaceBuild &build, int shift, ConvertedSurface &out
     std::vector<PackedVertex> vertices(unique);
     for (size_t i = 0; i < corners.size(); i++)
         vertices[remap[i]] = corners[i];
-    const StripRuns runs = makeStrips(remap, unique);
+    QuadRuns quadRuns;
+    std::vector<uint32_t> triangles = remap;
+    if (settings_.quads)
+    {
+        std::vector<QuadCornerInfo> info(unique);
+        for (size_t i = 0; i < corners.size(); i++)
+        {
+            const Corner &c = build.corners[i];
+            info[remap[i]] = {c.position, {c.uv[0], c.uv[1]}, c.bone};
+        }
+        QuadPairing pairing = pairQuads(remap, info);
+        quadRuns = makeQuadStrips(pairing.quads);
+        triangles = std::move(pairing.triangles);
+    }
+    const StripRuns runs = makeStrips(triangles, unique);
 
     int stripVertices = 0;
     for (const auto &s : runs.strips)
         stripVertices += int(s.size());
-    const int vertexCount = stripVertices + int(runs.triangles.size());
+    for (const auto &s : quadRuns.strips)
+        stripVertices += int(s.size());
+    const int vertexCount = stripVertices + int(runs.triangles.size()) + int(quadRuns.quads.size());
     if (vertexCount > MAX_VERTICES)
     {
         error("a mesh surface needs " + std::to_string(vertexCount) + " vertices, more than the DS draws in a frame (" +
@@ -735,6 +760,23 @@ bool Converter::pack(const SurfaceBuild &build, int shift, ConvertedSurface &out
         last = v;
         first = false;
     };
+    for (const auto &strip : quadRuns.strips)
+    {
+        w.begin(GxPrimitive::QuadStrip);
+        for (uint32_t i : strip)
+            vertex(i);
+        w.end();
+        out.quadStrips++;
+        out.stripQuads += (int(strip.size()) - 2) / 2;
+    }
+    if (!quadRuns.quads.empty())
+    {
+        w.begin(GxPrimitive::Quads);
+        for (uint32_t i : quadRuns.quads)
+            vertex(i);
+        w.end();
+        out.listQuads = int(quadRuns.quads.size()) / 4;
+    }
     for (const auto &strip : runs.strips)
     {
         w.begin(GxPrimitive::TriangleStrip);
@@ -1035,6 +1077,7 @@ void Converter::sampleAnimations(std::vector<std::vector<std::vector<BonePlace>>
     };
 
     std::set<std::string> taken;
+    std::set<std::string> markersUsed; // the "markers" keys that named an animation
     const int fps = settings_.animationFps;
     for (size_t ai = 0; ai < sampled_->animations_count; ai++)
     {
@@ -1076,6 +1119,25 @@ void Converter::sampleAnimations(std::vector<std::vector<std::vector<BonePlace>>
                          !(animation.name && std::find(once.begin(), once.end(), animation.name) != once.end());
         const long samples = std::lround(duration * fps);
         converted.frameCount = int(converted.loop ? std::max(1L, samples) : samples + 1);
+        for (const std::string &key : {base, std::string(animation.name ? animation.name : "")})
+            if (auto found = settings_.markers.find(key); found != settings_.markers.end() && !markersUsed.count(key))
+            {
+                markersUsed.insert(key);
+                for (const ModelImportSettings::MarkerSetting &m : found->second)
+                {
+                    if (m.seconds > duration + 1e-4)
+                    {
+                        error("marker '" + m.name + "' of '" + base + "' at " + std::to_string(m.seconds) +
+                              " s is past its end (" + std::to_string(duration) + " s)");
+                        continue;
+                    }
+                    // A looping animation's end is its start again.
+                    const double frame = m.seconds >= duration && converted.loop ? 0.0 : m.seconds * fps;
+                    converted.markers.push_back({m.name, int32_t(std::lround(frame * 4096))});
+                }
+                std::stable_sort(converted.markers.begin(), converted.markers.end(),
+                                 [](const auto &a, const auto &b) { return a.frameRaw < b.frameRaw; });
+            }
 
         std::vector<std::vector<BonePlace>> &sampled = frames.emplace_back();
         for (int f = 0; f < converted.frameCount; f++)
@@ -1112,6 +1174,9 @@ void Converter::sampleAnimations(std::vector<std::vector<std::vector<BonePlace>>
         out.animations.push_back(std::move(converted));
     }
     restore();
+    for (const auto &[animationName, markers] : settings_.markers)
+        if (!markersUsed.count(animationName))
+            error("'markers': no animation '" + animationName + "'");
 }
 
 void Converter::addSkeletonNodes(json &nodes, std::set<std::string> &siblings, bool animated)
@@ -1205,9 +1270,17 @@ bool Converter::bakeImage(const cgltf_image &image, const std::string &textureNa
         error("texture '" + textureName + "': its image isn't a PNG the converter can read");
         return false;
     }
+    // The texture's own settings (import settings' "textures") over the model's.
+    int maxSide = settings_.maxTextureSize;
+    std::optional<TexelFormat> format = settings_.format3d;
+    if (auto own = settings_.textures.find(imageFileName(&image)); own != settings_.textures.end())
+    {
+        maxSide = own->second.maxTextureSize.value_or(maxSide);
+        format = own->second.format3d ? own->second.format3d : format;
+    }
     // Resampled to powers of two: each texel the average of the image's pixels it covers
     // (colours weighted by alpha, so transparent pixels don't darken the edges).
-    const int tw = textureSide(int(w), settings_.maxTextureSize), th = textureSide(int(h), settings_.maxTextureSize);
+    const int tw = textureSide(int(w), maxSide), th = textureSide(int(h), maxSide);
     ArtImage art;
     art.width = tw;
     art.height = th;
@@ -1240,11 +1313,11 @@ bool Converter::bakeImage(const cgltf_image &image, const std::string &textureNa
     if (tw != int(w) || th != int(h))
         warning("texture '" + textureName + "': " + std::to_string(w) + "x" + std::to_string(h) + " resampled to " +
                 std::to_string(tw) + "x" + std::to_string(th) + " (maxTextureSize " +
-                std::to_string(settings_.maxTextureSize) + ", powers of two)");
+                std::to_string(maxSide) + ", powers of two)");
     if (!bakeArtTiming(art, textureName, path_, out, errors_))
         return false;
     BakedTexture3D t3;
-    if (!bakeTexture3D(art, settings_.format3d, path_ + " (" + textureName + ")", t3, errors_, warnings_))
+    if (!bakeTexture3D(art, format, path_ + " (" + textureName + ")", t3, errors_, warnings_))
         return false;
     out.has2D = false;
     out.texture3D = std::move(t3);
@@ -1436,6 +1509,18 @@ bool Converter::run(const void *bytes, size_t size, ModelParts parts, ConvertedM
         out.collisionMeshNames.push_back(meshNames_[mesh]);
 
     const size_t errorsBefore = errors_.size();
+    // A texture setting that names no image is a typo or a renamed image: its texture would get the
+    // model's settings without a word.
+    for (const auto &[settingName, setting] : settings_.textures)
+        if (std::none_of(images_.begin(), images_.end(),
+                         [&](const cgltf_image *image) { return imageFileName(image) == settingName; }))
+        {
+            std::string known;
+            for (const cgltf_image *image : images_)
+                known += (known.empty() ? "" : ", ") + imageFileName(image);
+            error("import settings' \"textures\": '" + settingName + "' names no image of the model (" +
+                  (known.empty() ? "it has none" : "its images: " + known) + ")");
+        }
     if (parts != ModelParts::Names && skin_)
     {
         if (!prepareSkin(out))
@@ -1539,8 +1624,8 @@ bool Converter::run(const void *bytes, size_t size, ModelParts parts, ConvertedM
                     char text[512];
                     std::snprintf(text, sizeof text,
                                   "collision mesh '%s': up to %d triangles near one body, centred at (%.1f, %.1f, "
-                                  "%.1f) m in the model; the engine takes %d (DL_NEAR_PIECES) and panics past it. "
-                                  "Use fewer, larger triangles there, or set \"collisionBody\" in the import "
+                                  "%.1f) m in the model; the engine takes %d (Project Settings > Engine limits > Pieces "
+                                  "near a body) and panics past it. Use fewer, larger triangles there, raise that limit, or set \"collisionBody\" in the import "
                                   "settings if the body isn't %.2f m wide, %.2f m tall, moving %.2f m a frame",
                                   converted.name.c_str(), busiest.triangles, busiest.centre[0], busiest.centre[1],
                                   busiest.centre[2], DL_NEAR_PIECES, body.radius * 2, body.height, body.move);
@@ -1753,6 +1838,224 @@ StripRuns makeStrips(const std::vector<uint32_t> &triangles, size_t vertexCount)
     return runs;
 }
 
+namespace {
+
+// Directed edge (from, to) -> the face (triangle or quad) that runs along it, or -1 when two faces
+// run along it the same way (a fold or a duplicate): such an edge joins nothing.
+using EdgeOwners = std::map<std::pair<uint32_t, uint32_t>, int64_t>;
+
+EdgeOwners edgeOwners(const std::vector<uint32_t> &faces, int sides)
+{
+    EdgeOwners owners;
+    for (size_t f = 0; f * sides < faces.size(); f++)
+        for (int e = 0; e < sides; e++)
+        {
+            const auto [it, added] =
+                owners.try_emplace({faces[f * sides + e], faces[f * sides + (e + 1) % sides]}, int64_t(f));
+            if (!added)
+                it->second = -1;
+        }
+    return owners;
+}
+
+int64_t ownerOf(const EdgeOwners &owners, uint32_t from, uint32_t to)
+{
+    const auto it = owners.find({from, to});
+    return it == owners.end() ? -1 : it->second;
+}
+
+double dot(const Vec3 &a, const Vec3 &b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+// How far a texture coordinate may stray from one mapping across the quad: half a texel of the
+// largest texture (1024).
+constexpr double QUAD_UV_TOLERANCE = 1.0 / 2048;
+
+// Whether quad a, b, c, d (counter-clockwise; triangles a-b-c and a-c-d) may be drawn as one
+// polygon; its bend (1 - the cosine of the angle between the triangles) in `bend`.
+bool drawableAsQuad(const std::array<uint32_t, 4> &q, const std::vector<QuadCornerInfo> &vertices, double &bend)
+{
+    const QuadCornerInfo &a = vertices[q[0]], &b = vertices[q[1]], &c = vertices[q[2]], &d = vertices[q[3]];
+    if (a.bone != b.bone || a.bone != c.bone || a.bone != d.bone)
+        return false;
+    const Vec3 ab = sub(b.position, a.position), ac = sub(c.position, a.position), ad = sub(d.position, a.position);
+    const Vec3 n1 = cross(ab, ac), n2 = cross(ac, ad);
+    const double l1 = length(n1), l2 = length(n2);
+    if (l1 <= 0 || l2 <= 0)
+        return false;
+    const double cosine = dot(n1, n2) / (l1 * l2);
+    if (cosine < std::cos(MAX_QUAD_BEND_DEGREES * 3.14159265358979323846 / 180))
+        return false;
+    bend = 1 - cosine;
+
+    // Strictly convex: every corner turns the same way as the face. The DS fills a polygon between
+    // one left and one right edge, so a concave quad is filled wrongly; a straight corner (three
+    // corners in a line) is refused too, as the DS decides the facing from the first three.
+    const Vec3 normal = {n1[0] + n2[0], n1[1] + n2[1], n1[2] + n2[2]};
+    for (int i = 0; i < 4; i++)
+    {
+        const Vec3 in = sub(vertices[q[(i + 1) % 4]].position, vertices[q[i]].position);
+        const Vec3 out = sub(vertices[q[(i + 2) % 4]].position, vertices[q[(i + 1) % 4]].position);
+        if (dot(cross(in, out), normal) <= 1e-6 * length(in) * length(out) * length(normal))
+            return false;
+    }
+
+    // One texture mapping: d's coordinate is where a-b-c's mapping puts d (d = a + s ab + t ac, solved
+    // in the least-squares sense since the quad may bend slightly). The DS interpolates across one
+    // polygon, not along the diagonal, so another coordinate there would bend the texture.
+    const double g11 = dot(ab, ab), g12 = dot(ab, ac), g22 = dot(ac, ac);
+    const double det = g11 * g22 - g12 * g12;
+    if (det <= 0)
+        return false;
+    const double r1 = dot(ab, ad), r2 = dot(ac, ad);
+    const double s = (r1 * g22 - r2 * g12) / det, t = (r2 * g11 - r1 * g12) / det;
+    for (int k = 0; k < 2; k++)
+    {
+        const double expected = a.uv[k] + s * (b.uv[k] - a.uv[k]) + t * (c.uv[k] - a.uv[k]);
+        if (std::abs(expected - d.uv[k]) > QUAD_UV_TOLERANCE)
+            return false;
+    }
+    return true;
+}
+
+} // namespace
+
+QuadPairing pairQuads(const std::vector<uint32_t> &triangles, const std::vector<QuadCornerInfo> &vertices)
+{
+    const size_t count = triangles.size() / 3;
+    const EdgeOwners owners = edgeOwners(triangles, 3);
+    struct Candidate
+    {
+        bool fromOneQuad; // the triangles come one after the other in the file
+        double bend;
+        size_t first, second;
+        std::array<uint32_t, 4> quad;
+    };
+    std::vector<Candidate> candidates;
+    for (size_t t = 0; t < count; t++)
+        for (int e = 0; e < 3; e++)
+        {
+            // The triangle as a, b, c with the shared edge c -> a; its neighbour runs a -> c.
+            const uint32_t c = triangles[t * 3 + e], a = triangles[t * 3 + (e + 1) % 3],
+                           b = triangles[t * 3 + (e + 2) % 3];
+            const int64_t u = ownerOf(owners, a, c);
+            if (u <= int64_t(t) || ownerOf(owners, c, a) != int64_t(t))
+                continue; // each pair once, from its first triangle
+            uint32_t d = a;
+            for (int k = 0; k < 3; k++)
+            {
+                const uint32_t v = triangles[size_t(u) * 3 + k];
+                if (v != a && v != c)
+                    d = v;
+            }
+            Candidate candidate{size_t(u) == t + 1, 0, t, size_t(u), {a, b, c, d}};
+            if (d != b && drawableAsQuad(candidate.quad, vertices, candidate.bend))
+                candidates.push_back(candidate);
+        }
+    std::stable_sort(candidates.begin(), candidates.end(), [](const Candidate &x, const Candidate &y) {
+        return x.fromOneQuad != y.fromOneQuad ? x.fromOneQuad : x.bend < y.bend;
+    });
+
+    std::vector<int64_t> quadOf(count, -1); // the candidate a triangle went into
+    for (size_t i = 0; i < candidates.size(); i++)
+        if (quadOf[candidates[i].first] < 0 && quadOf[candidates[i].second] < 0)
+            quadOf[candidates[i].first] = quadOf[candidates[i].second] = int64_t(i);
+    QuadPairing out;
+    for (size_t t = 0; t < count; t++)
+        if (quadOf[t] < 0)
+            out.triangles.insert(out.triangles.end(), triangles.begin() + t * 3, triangles.begin() + t * 3 + 3);
+        else if (candidates[size_t(quadOf[t])].first == t)
+            out.quads.insert(out.quads.end(), candidates[size_t(quadOf[t])].quad.begin(),
+                             candidates[size_t(quadOf[t])].quad.end());
+    return out;
+}
+
+// A strip walks across opposite edges: quad a, b, c, d (turned so a is its corner `turn`) is
+// followed by the quad running d -> c, turned to start there, and preceded by the one running b -> a.
+// The strip sends a, b, then d, c for each quad (the hardware's order, as QuadRuns says).
+QuadRuns makeQuadStrips(const std::vector<uint32_t> &quads)
+{
+    QuadRuns runs;
+    const size_t count = quads.size() / 4;
+    const EdgeOwners owners = edgeOwners(quads, 4);
+    auto corner = [&](size_t q, int turn) { return quads[q * 4 + size_t(turn & 3)]; };
+    // The quad running from -> to, and its turn that puts `from` first; -1: none.
+    auto across = [&](uint32_t from, uint32_t to, int &turn) -> int64_t {
+        const int64_t q = ownerOf(owners, from, to);
+        for (int r = 0; q >= 0 && r < 4; r++)
+            if (corner(size_t(q), r) == from)
+            {
+                turn = r;
+                return q;
+            }
+        return -1;
+    };
+    std::vector<bool> used(count, false);
+    std::vector<size_t> seen(count, 0); // the walk that last passed a quad (a ring must not loop)
+    size_t walk = 0;
+    // From quad q turned by `turn`, forward while the next quad is free: the quads passed.
+    auto forward = [&](size_t q, int turn, std::vector<uint32_t> *strip) {
+        walk++;
+        size_t n = 0;
+        for (;;)
+        {
+            seen[q] = walk;
+            n++;
+            if (strip)
+            {
+                used[q] = true;
+                if (strip->empty())
+                    strip->insert(strip->end(), {corner(q, turn), corner(q, turn + 1)});
+                strip->insert(strip->end(), {corner(q, turn + 3), corner(q, turn + 2)});
+            }
+            int next = 0;
+            const int64_t p = across(corner(q, turn + 3), corner(q, turn + 2), next);
+            if (p < 0 || used[size_t(p)] || seen[size_t(p)] == walk)
+                return n;
+            q = size_t(p);
+            turn = next;
+        }
+    };
+    for (size_t start = 0; start < count; start++)
+    {
+        if (used[start])
+            continue;
+        // Along each of the quad's two directions: back to the free quad that begins the strip.
+        size_t bestQuad = start, bestLength = 0;
+        int bestTurn = 0;
+        for (int axis = 0; axis < 2; axis++)
+        {
+            size_t q = start;
+            int turn = axis;
+            walk++;
+            seen[q] = walk;
+            for (;;)
+            {
+                int next = 0;
+                const int64_t p = across(corner(q, turn + 1), corner(q, turn), next);
+                if (p < 0 || used[size_t(p)] || seen[size_t(p)] == walk)
+                    break;
+                q = size_t(p);
+                turn = (next + 2) & 3;
+                seen[q] = walk;
+            }
+            const size_t length = forward(q, turn, nullptr);
+            if (length > bestLength)
+            {
+                bestQuad = q;
+                bestTurn = turn;
+                bestLength = length;
+            }
+        }
+        std::vector<uint32_t> strip;
+        forward(bestQuad, bestTurn, &strip);
+        if (strip.size() == 4) // one quad: the list (a, b, c, d)
+            runs.quads.insert(runs.quads.end(), {strip[0], strip[1], strip[3], strip[2]});
+        else
+            runs.strips.push_back(std::move(strip));
+    }
+    return runs;
+}
+
 std::string modelImportSettingsPath(const std::string &modelPath)
 {
     fs::path p = fs::path(modelPath);
@@ -1780,6 +2083,20 @@ bool parseModelImportSettings(const std::string &text, const std::string &path, 
     }
     const size_t before = errors.size();
     auto error = [&](const std::string &m) { errors.push_back(path + ": error: " + m); };
+    // Shared by the model-wide keys and a texture's own; `where` names the texture.
+    auto readTextureSize = [&](const json &v, const std::string &where) -> std::optional<int> {
+        if (v.is_number_integer() && v.get<int>() >= 8 && v.get<int>() <= 1024)
+            return v.get<int>();
+        error(where + "'maxTextureSize': a whole number 8..1024");
+        return std::nullopt;
+    };
+    auto readFormat = [&](const json &v, const std::string &where) -> std::optional<TexelFormat> {
+        TexelFormat format;
+        if (v.is_string() && texelFormatFromName(v.get<std::string>().c_str(), format))
+            return format;
+        error(where + "'format3d': A3I5, A5I3, Palette4, Palette16, Palette256, Compressed4x4 or Direct");
+        return std::nullopt;
+    };
     for (const auto &[key, v] : j.items())
     {
         if (key == "scale")
@@ -1821,18 +2138,34 @@ bool parseModelImportSettings(const std::string &text, const std::string &path, 
         }
         else if (key == "maxTextureSize")
         {
-            if (!v.is_number_integer() || v.get<int>() < 8 || v.get<int>() > 1024)
-                error("'maxTextureSize': a whole number 8..1024");
-            else
-                out.maxTextureSize = v.get<int>();
+            if (const std::optional<int> side = readTextureSize(v, ""))
+                out.maxTextureSize = *side;
         }
         else if (key == "format3d")
+            out.format3d = readFormat(v, "");
+        else if (key == "textures")
         {
-            TexelFormat format;
-            if (!v.is_string() || !texelFormatFromName(v.get<std::string>().c_str(), format))
-                error("'format3d': A3I5, A5I3, Palette4, Palette16, Palette256, Compressed4x4 or Direct");
+            out.textures.clear();
+            if (!v.is_object())
+                error("'textures': { \"IMAGE\": { \"format3d\": ..., \"maxTextureSize\": ... }, ... }");
             else
-                out.format3d = format;
+                for (const auto &[imageName, keys] : v.items())
+                {
+                    const std::string where = "'textures': '" + imageName + "': ";
+                    if (!keys.is_object())
+                    {
+                        error(where + "an object { \"format3d\": ..., \"maxTextureSize\": ... }");
+                        continue;
+                    }
+                    ModelImportSettings::TextureSetting &t = out.textures[imageName];
+                    for (const auto &[textureKey, tv] : keys.items())
+                        if (textureKey == "maxTextureSize")
+                            t.maxTextureSize = readTextureSize(tv, where);
+                        else if (textureKey == "format3d")
+                            t.format3d = readFormat(tv, where);
+                        else
+                            error(where + "unknown key '" + textureKey + "' (format3d, maxTextureSize)");
+                }
         }
         else if (key == "vertexColors")
         {
@@ -1840,6 +2173,13 @@ bool parseModelImportSettings(const std::string &text, const std::string &path, 
                 error("'vertexColors': true or false");
             else
                 out.vertexColors = v.get<bool>();
+        }
+        else if (key == "quads")
+        {
+            if (!v.is_boolean())
+                error("'quads': true or false");
+            else
+                out.quads = v.get<bool>();
         }
         else if (key == "animationFps")
         {
@@ -1879,9 +2219,31 @@ bool parseModelImportSettings(const std::string &text, const std::string &path, 
                         *field = number.get<double>();
                 }
         }
+        else if (key == "markers")
+        {
+            out.markers.clear();
+            const char *shape = "'markers': { \"ANIMATION\": { \"MARKER\": SECONDS, ... }, ... }";
+            if (!v.is_object())
+                error(shape);
+            else
+                for (const auto &[animationName, list] : v.items())
+                {
+                    if (!list.is_object())
+                    {
+                        error(shape);
+                        continue;
+                    }
+                    for (const auto &[markerName, seconds] : list.items())
+                        if (!seconds.is_number() || seconds.get<double>() < 0)
+                            error("'markers': '" + animationName + "' marker '" + markerName +
+                                  "': seconds from the animation's start, 0 or more");
+                        else
+                            out.markers[animationName].push_back({markerName, seconds.get<double>()});
+                }
+        }
         else
-            error("unknown key '" + key + "' (scale, upAxis, normals, exclude, maxTextureSize, format3d, vertexColors, "
-                  "animationFps, playOnce, collisionBody)");
+            error("unknown key '" + key + "' (scale, upAxis, normals, exclude, maxTextureSize, format3d, textures, "
+                  "vertexColors, quads, animationFps, playOnce, markers, collisionBody)");
     }
     return errors.size() == before;
 }
@@ -2051,10 +2413,20 @@ std::string modelsToCpp(const std::vector<ConvertedModel> &models)
             o << "\n// animation \"" << a.name << "\": " << a.frameCount << " samples at " << a.fps << " a second, "
               << (a.loop ? "looping" : "played once") << ", " << a.poses.size() * sizeof(BonePose) << " bytes\n";
             o << "const BonePose dlAnimationPoses" << id << "[] = {" << poses(a.poses) << "\n};\n";
+            if (!a.markers.empty())
+            {
+                o << "const AnimationMarker dlAnimationMarkers" << id << "[] = {";
+                for (const ConvertedAnimation::Marker &m : a.markers)
+                    o << "\n    {" << quoted(m.name) << ", fx12::fromRaw(" << m.frameRaw << ")},";
+                o << "\n};\n";
+            }
             o << "const AnimationData dlAnimation" << id << "{" << quoted(a.name) << ", "
               << hex32(core::hashName(a.name.c_str())) << ", " << hex32(core::hashName(a.skeleton.c_str())) << ", "
               << a.boneCount << ", " << a.frameCount << ", " << a.fps << ", " << (a.loop ? "true" : "false")
-              << ", dlAnimationPoses" << id << "};\n";
+              << ", dlAnimationPoses" << id;
+            if (!a.markers.empty())
+                o << ", dlAnimationMarkers" << id << ", " << a.markers.size();
+            o << "};\n";
             o << "AnimationEntry dlAnimationEntry" << id << "(dlAnimation" << id << ");\n";
         }
     index = 0;
@@ -2089,7 +2461,7 @@ std::string modelReportLine(const ConvertedModel &model)
     }
     if (!model.collisionMeshes.empty())
     {
-        std::snprintf(text, sizeof text, "; at most %d near one body (the DS: %d)", r.collisionTrianglesNearABody,
+        std::snprintf(text, sizeof text, "; at most %d near one body (the limit: %d)", r.collisionTrianglesNearABody,
                       DL_NEAR_PIECES);
         line += text;
     }

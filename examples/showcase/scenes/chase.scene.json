@@ -1,0 +1,30 @@
+{
+  // Chase (the top screen): three enemies find their way to the player around the walls of a
+  // tile map (maps/chase_map.tmj) with NavigationAgent2D; the NavigationRegion2D reads the walls
+  // from the map's tile collision. The enemies are on layer 2 and see only walls and the player.
+  "layout": "Single",
+  "screen": "Top",
+  "nodes": [
+    { "name": "Chase", "type": "Chase" },
+    { "name": "Level", "instance": "chase_map", "parent": "." },
+    { "name": "Navigation", "type": "NavigationRegion2D", "parent": ".", "props": { "tileMap": "../Level/Walls" } },
+    { "name": "Hero", "type": "ChaseHero", "parent": ".",
+      "props": { "position": [56, 88], "shape": "Circle", "radius": 6, "upDirection": [0, 0], "mask": 1 } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": "Hero", "props": { "texture": "chase_hero", "zIndex": 1 } },
+    { "name": "Enemy1", "type": "CharacterBody2D", "parent": ".",
+      "props": { "position": [216, 24], "shape": "Circle", "radius": 6, "upDirection": [0, 0], "layer": 2, "mask": 1 } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": "Enemy1", "props": { "texture": "chase_enemy", "zIndex": 1 } },
+    { "name": "Agent", "type": "NavigationAgent2D", "parent": "Enemy1",
+      "props": { "targetNode": "../../Hero", "speed": 50, "stoppingDistance": 12 } },
+    { "name": "Enemy2", "type": "CharacterBody2D", "parent": ".",
+      "props": { "position": [136, 152], "shape": "Circle", "radius": 6, "upDirection": [0, 0], "layer": 2, "mask": 1 } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": "Enemy2", "props": { "texture": "chase_enemy", "zIndex": 1 } },
+    { "name": "Agent", "type": "NavigationAgent2D", "parent": "Enemy2",
+      "props": { "targetNode": "../../Hero", "speed": 45, "stoppingDistance": 12 } },
+    { "name": "Enemy3", "type": "CharacterBody2D", "parent": ".",
+      "props": { "position": [232, 152], "shape": "Circle", "radius": 6, "upDirection": [0, 0], "layer": 2, "mask": 1 } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": "Enemy3", "props": { "texture": "chase_enemy", "zIndex": 1 } },
+    { "name": "Agent", "type": "NavigationAgent2D", "parent": "Enemy3",
+      "props": { "targetNode": "../../Hero", "speed": 40, "stoppingDistance": 12 } }
+  ]
+}

@@ -21,6 +21,9 @@ Nintendo DS texture converter by Garhoogin, https://github.com/Garhoogin/ptexcon
   textures and for reducing colours when an image has more than its format holds (docs/3d-plan.md,
   3D-3). Our own code packs every format whose colours fit, so that output is exact. PC tools only,
   never in the ROM.
+- The build keeps its results between runs (`build/texture_cache/`, keyed by the pixels and
+  parameters, not by this code): **on updating ptexconv, raise `TEXTURE_CACHE_FORMAT`** in
+  texture_3d_converter.cpp, or old encodings are served.
 - Built as C (`ptexconv.mk`, included by duality.mk, editor.mk and tools/test.mk): it is not valid C++.
 - `palette.h` includes `<x86intrin.h>` / `<intrin.h>`: x86 compilers only, as it stands.
 

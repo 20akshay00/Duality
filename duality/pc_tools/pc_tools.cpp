@@ -1,16 +1,20 @@
 #include "duality/pc_tools/pc_tools.h"
 
 #include "duality/app.h"
+#include "duality/asset_pipeline/navigation/navigation_baker.h"
 #include "duality/audio/audio.h"
+#include "duality/nodes/3d/navigation/navigation_region3d.h"
 #include "duality/nodes/tree/scene_stage.h"
 #include "duality/pc_tools/collision_shape_overlay.h"
 #include "duality/pc_tools/monitor/effect_log.h"
 #include "duality/pc_tools/monitor/monitor_window.h"
+#include "duality/pc_tools/node_values.h"
 #include "duality/pc_tools/scene_files.h"
 #include "duality/platform/pc/ds_display/display_emulator.h"
 #include "duality/platform/pc/host_options.h"
 #include "duality/platform/pc/pc_tool_hooks.h"
 
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -162,6 +166,17 @@ void quitting()
     // textures into the sprite engine. Left to std::exit, the scene tree (a global
     // created before main) would be destroyed after the platform's host (a function-local
     // static created later), and the releases would reach a destroyed engine.
+    // --print first, while the scene is there: from the main engine's tree, else the sub's.
+    for (const std::string &request : hostOptions().prints)
+    {
+        const Node *root = app::stage().tree(Engine::Main).root();
+        const Node *sub = app::stage().tree(Engine::Sub).root();
+        const std::string path = request.substr(0, request.rfind(':'));
+        if (!root || (sub && path != "." && !root->findNode(path.c_str())))
+            root = sub;
+        std::printf("%s\n", root ? node_values::describe(*root, request).c_str() : (request + ": no scene").c_str());
+    }
+    std::fflush(stdout);
     app::stage().unload();
     tools().monitor.shutdown(); // ImGui and its window, while SDL is still up
 }
@@ -181,6 +196,8 @@ void install()
     h.effectStarted = effectStarted;
     h.effectStopped = effectStopped;
     h.quitting = quitting;
+    // Scenes are converted here as the game runs, so no navigation bake is compiled in: bake on the spot.
+    NavigationRegion3D::bakeMissing = bakeLive;
 }
 
 const EffectLog &effectLog() { return tools().effects; }

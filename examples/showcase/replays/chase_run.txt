@@ -1,0 +1,8 @@
+# The chase scene with the player running away: right to the wall, down, then right along the
+# bottom corridor, so the three enemies find new paths as it goes (G12a's replanning and cost).
+# PC: build\pc\showcase.exe --scene chase --input replays/chase_run.txt --frames 900
+# On the DS: build START_SCENE=chase REPLAY=replays/chase_run.txt, then run build\ds-replay\showcase.nds;
+# at the end the frame-time overlay keeps the worst second.
+60-180    Right   # to the wall in the middle
+181-300   Down    # down past the low wall
+301-480   Right   # along the bottom corridor

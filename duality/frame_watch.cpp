@@ -13,6 +13,31 @@ void millis(char *out, int size, uint32_t micros)
     std::snprintf(out, size_t(size), "%u.%u", unsigned(micros / 1000), unsigned(micros / 100 % 10));
 }
 
+// Appends the slowest frame's three longest stages (" render 11.3 (lines 9.9), audio 0.2") at out[n].
+int appendSlowestStages(const FrameWatch::Second &s, char *out, int n, int size)
+{
+    char ms[16];
+    bool used[FRAME_STAGE_COUNT] = {};
+    for (int k = 0; k < 3 && n < size; k++)
+    {
+        int best = -1;
+        for (int i = 0; i < FRAME_STAGE_COUNT; i++)
+            if (!used[i] && (best < 0 || s.slowestStages[i] > s.slowestStages[best]))
+                best = i;
+        if (best < 0 || s.slowestStages[best] < 100) // under 0.1 ms: not worth naming
+            break;
+        used[best] = true;
+        millis(ms, sizeof ms, s.slowestStages[best]);
+        n += std::snprintf(out + n, size_t(size - n), "%s %s %s", k ? "," : "", FRAME_STAGE_NAMES[best], ms);
+        if (best == int(FrameStage::Render) && s.slowestLineMicros >= 100 && n < size)
+        {
+            millis(ms, sizeof ms, s.slowestLineMicros);
+            n += std::snprintf(out + n, size_t(size - n), " (lines %s)", ms);
+        }
+    }
+    return n;
+}
+
 } // namespace
 
 bool FrameWatch::frame(uint32_t vblanks, const FrameTimes &times, const RenderStats &render, uint32_t geometrySendTicks)
@@ -72,6 +97,10 @@ bool FrameWatch::frame(uint32_t vblanks, const FrameTimes &times, const RenderSt
     s.geometrySendMicros = platform::ticksToMicros(uint32_t(geometrySendTicks_ / n));
     s.slowestGeometrySendMicros = platform::ticksToMicros(slowestGeometrySendTicks_);
     last_ = s;
+    // The worst: the most drops, then the slowest frame.
+    if (seconds_++ == 0 || s.dropped > worst_.dropped ||
+        (s.dropped == worst_.dropped && s.slowestMicros > worst_.slowestMicros))
+        worst_ = s;
 
     secondStart_ = vblanks;
     for (uint64_t &t : stageTicks_)
@@ -94,24 +123,24 @@ int FrameWatch::describe(char *out, int size) const
     char ms[16];
     millis(ms, sizeof ms, s.slowestMicros);
     int n = std::snprintf(out, size_t(size), "frames dropped: %d in the last second; slowest frame %s ms:", s.dropped, ms);
-    // Its three longest stages.
-    bool used[FRAME_STAGE_COUNT] = {};
-    for (int k = 0; k < 3 && n < size; k++)
-    {
-        int best = -1;
-        for (int i = 0; i < FRAME_STAGE_COUNT; i++)
-            if (!used[i] && (best < 0 || s.slowestStages[i] > s.slowestStages[best]))
-                best = i;
-        if (best < 0 || s.slowestStages[best] < 100) // under 0.1 ms: not worth naming
-            break;
-        used[best] = true;
-        millis(ms, sizeof ms, s.slowestStages[best]);
-        n += std::snprintf(out + n, size_t(size - n), "%s %s %s", k ? "," : "", FRAME_STAGE_NAMES[best], ms);
-        if (best == int(FrameStage::Render) && s.slowestLineMicros >= 100 && n < size)
-        {
-            millis(ms, sizeof ms, s.slowestLineMicros);
-            n += std::snprintf(out + n, size_t(size - n), " (lines %s)", ms);
-        }
-    }
+    n = appendSlowestStages(s, out, n, size);
+    return n < size ? n : size - 1;
+}
+
+int FrameWatch::summarize(const Second &s, char *out, int size)
+{
+    if (size <= 0)
+        return 0;
+    uint32_t mean = 0;
+    for (uint32_t stage : s.stageMicros)
+        mean += stage;
+    char meanMs[16], slowestMs[16], sendMs[16];
+    millis(meanMs, sizeof meanMs, mean);
+    millis(slowestMs, sizeof slowestMs, s.slowestMicros);
+    millis(sendMs, sizeof sendMs, s.slowestGeometrySendMicros);
+    int n = std::snprintf(out, size_t(size), "dropped %d, frame mean %s ms, 3d send max %s ms, slowest %s ms:",
+                          s.dropped, meanMs, sendMs, slowestMs);
+    if (n < size)
+        n = appendSlowestStages(s, out, n, size);
     return n < size ? n : size - 1;
 }

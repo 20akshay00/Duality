@@ -12,8 +12,9 @@ hands this layer what to draw (a Label passes a TextBox, a Sprite2D a texture an
 - `textures/`: `Texture` (start here), its 3D form, sprite palette slots, the bitmap palette, run-time
   textures (image, canvas), and `screen_plan_change` (docs/learning/screen-plan.html).
 - `2d/`: bitmap sprites, tinted palettes, tile sets and maps, screen effects, window masks.
-- `3d/`: meshes, skeletons and animation, materials, fog, sprites drawn as 3D quads, particles (simulation
-  and drawing; start at `3d/particle_emitter.h`). docs/learning/3d.html.
+- `3d/`: meshes, skeletons and animation, materials, fog, sprites drawn as 3D quads (screen-space overlay and
+  sprites standing in the world), particles (simulation and drawing; start at `3d/particle_emitter.h`).
+  docs/learning/3d.html.
 
 `2d/` and `3d/` don't include each other.
 

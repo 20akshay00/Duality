@@ -15,11 +15,13 @@ public:
     // The open scene with this file (already open: made active), or opened from it.
     // nullptr, with a message, if it can't be read.
     SceneDocument *open(const std::string &path, std::string &error);
+    // A new untitled scene (no file, no root), made active.
+    SceneDocument &openUntitled();
     void close(SceneDocument &doc); // unsaved changes are the caller's to ask about
 
     int count() const { return int(docs_.size()); }
     SceneDocument &at(int index) { return *docs_[size_t(index)]; }
-    SceneDocument *find(const std::string &path);
+    SceneDocument *find(const std::string &path); // never an untitled one
 
     SceneDocument *active() { return active_; }
     void activate(SceneDocument &doc) { active_ = &doc; }

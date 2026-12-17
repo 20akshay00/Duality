@@ -8,7 +8,8 @@
 
 #include "duality/core/assert.h"
 #include "duality/core/debug.h"
-#include "duality/core/memory/block_allocator.h"
+#include "duality/platform/frame_safe_allocator.h"
+#include "duality/platform/vram_write_queue.h"
 #if defined(DL_LINK)
 #include "duality/platform/nds/remote/debug_link.h"
 #elif defined(DL_START_PROGRAMS)
@@ -116,7 +117,7 @@ void writeImagePlacement(Engine screen, int layer, const ImagePlacement &image)
 }
 
 // The image tile pool of each screen, in tiles. Tile 0 stays blank.
-BlockAllocator<IMAGE_TILES> imageVram[ENGINE_COUNT];
+FrameSafeAllocator<IMAGE_TILES> imageVram[ENGINE_COUNT];
 
 // Extended background palettes, kept like the sprite ones: in RAM, copied during
 // VBlank. Each image palette goes into the slots of both BG2 and BG3 (slots 2
@@ -185,10 +186,46 @@ void copyNormalPalettes()
 // 128-byte blocks, as much as the recipe gives (the allocator's limit). The engine
 // allocates it itself (not libnds' oamAllocateGfx) so that all frames of a texture sit
 // in one run.
-BlockAllocator<SPRITE_BLOCKS> spriteVram[ENGINE_COUNT];
+FrameSafeAllocator<SPRITE_BLOCKS> spriteVram[ENGINE_COUNT];
 uint8_t *spriteGfxFor(Engine screen)
 {
     return reinterpret_cast<uint8_t *>(screen == Engine::Main ? SPRITE_GFX : SPRITE_GFX_SUB);
+}
+
+// G11 (docs/engine-gaps-plan.md): game code runs while the hardware draws the last frame. A run
+// freed during the frame stays taken until present() (FrameSafeAllocator); a rewrite of a run the
+// shown frame uses waits in this queue for VBlank. Writes into a run allocated this frame go at once.
+VramWriteQueue vramWrites[ENGINE_COUNT];
+// Bytes of queued rewrites present() copies a VBlank; the rest wait for the next. VBlank is about
+// 4.5 ms (71 lines) and the registers, OAM, palettes and label tiles come first. Measured in melonDS
+// (examples/vram_swap, 2026-12-12): 12 KB took 465 us, 8 lines (about 1.5 KB a line), so the full
+// budget is about 21 lines, under a third of VBlank.
+constexpr uint32_t VBLANK_WRITE_BYTES = 32 * 1024;
+
+// An allocation found room only by releasing the runs freed this frame, which the shown frame may
+// still use: the screen goes black at once for the rest of the frame (master brightness; the next
+// present() writes the frame's own brightness again) rather than show the new art drawn into the old.
+void blankForFrame(Engine screen)
+{
+    setBrightness(screen == Engine::Main ? 1 : 2, -16);
+    debug::log("VRAM: %s screen blanked for a frame (the frame's new art didn't fit beside the art it replaced)",
+               screen == Engine::Main ? "top" : "bottom");
+}
+
+int allocateFrameSafe(FrameSafeAllocator<SPRITE_BLOCKS> &books, Engine screen, int count)
+{
+    bool released = false;
+    const int first = books.allocate(count, &released);
+    if (released)
+        blankForFrame(screen);
+    return first;
+}
+
+void queueVramWrite(Engine screen, uint8_t *to, const uint8_t *from, uint32_t bytes)
+{
+    const bool queued = vramWrites[int(screen)].add(to, from, bytes);
+    DL_ASSERT(queued, "VRAM: more than %d in-place art changes in one frame (%s screen)", VramWriteQueue::CAPACITY,
+              screen == Engine::Main ? "top" : "bottom");
 }
 
 // Extended sprite palettes (16 x 256 colours per screen; with the 2D recipe bank F on
@@ -245,7 +282,8 @@ SpriteSize spriteSize(int width, int height)
 // and the 3D command list. The list's DMA runs at the end of a frame, from just before present()
 // waits for VBlank (the CPU is idle then) until it is sent, normally before VBlank; present()
 // waits for it before returning, and every other user of channel 3 waits for it first, so the
-// two never meet.
+// two never meet. libnds functions that copy with dmaCopy (oamUpdate) take channel 3 without
+// waiting: copy with the CPU instead (copySpriteTable).
 //
 // The list goes out in segments (geometry_list.h: its own words, a mesh's words from the ROM
 // data, ...), one DMA each. Each DMA raises the DMA 3 interrupt when it ends, and the handler
@@ -272,12 +310,43 @@ uint16_t loadFlags = 0; // gx_control::LINE_UNDERFLOW | RAM_OVERFLOW seen since 
 // runGeometryTests' waits since the last reportFrameSecond, logged there when one was slow.
 uint32_t testCalls = 0, slowTests = 0, slowestTestTicks = 0;
 
+// A send takes a few ms; past 100 ms it has stopped for good: the game would hang here. Stop with the
+// hardware's state instead: GXSTAT (bits 16-24 the FIFO's fill, 26 empty, 27 busy), how far the list got,
+// DMA 3's control (bit 31 running, 30 the interrupt, the low bits the count of whichever copy ran last).
+// It found the hang copySpriteTable fixes: GXSTAT idle and empty, DMA 3 a 512-halfword copy, not the list.
+void stuckSending(uint32_t start)
+{
+    if (cpuGetTiming() - start < BUS_CLOCK / 10)
+        return;
+    const GeometryList *list = sendingList;
+    const int index = nextSegment;
+    DL_PANIC("3D list not sent after 100 ms. GXSTAT 0x%08lx, DMA3 0x%08lx; segment %d of %d (%d words); "
+             "%d words in all; polygons %d, vertices %d in RAM",
+             (unsigned long)GFX_STATUS, (unsigned long)DMA_CR(GEOMETRY_DMA), index - 1,
+             list ? list->segmentCount() : -1,
+             list && index > 0 ? int(list->segment(index - 1).wordCount) : -1, list ? list->wordCount() : -1,
+             int(GFX_POLYGON_RAM_USAGE), int(GFX_VERTEX_RAM_USAGE));
+}
+
+// The sprite table (1 KB) into OAM by the CPU, 256 words, never libnds' oamUpdate: that copies with DMA 3
+// without waiting. When a heavy frame's 3D list was still going out after VBlank (the wizard game, casting
+// into burning brambles, 2026-12-12), its copy took channel 3 from the list mid-segment; the list's
+// interrupt never came, the next segments were never started and the game hung in waitForGeometryDma.
+void copySpriteTable(const OamState &oam, uint16_t *destination)
+{
+    const uint32_t *from = reinterpret_cast<const uint32_t *>(oam.oamMemory);
+    volatile uint32_t *to = reinterpret_cast<volatile uint32_t *>(destination);
+    for (int i = 0; i < int(128 * sizeof(SpriteEntry) / 4); i++)
+        to[i] = from[i];
+}
+
 void waitForGeometryDma()
 {
+    const uint32_t start = cpuGetTiming();
     while (geometrySending) // the interrupt starts the remaining segments meanwhile
-        ;
+        stuckSending(start);
     while (dmaBusy(GEOMETRY_DMA))
-        ;
+        stuckSending(start);
 }
 
 // Starts the next segment that has words (a count of 0 would make the DMA send 2^21 words).
@@ -838,11 +907,13 @@ void setScreenPlan(Engine screen, const ScreenPlan &plan)
     if (main)
         setThreeD(threeD);
     // The pool, empty but for tile 0 (the blank tile of empty cells).
-    imageVram[s] = BlockAllocator<IMAGE_TILES>{};
+    imageVram[s] = FrameSafeAllocator<IMAGE_TILES>{};
+    vramWrites[s].clear(); // the owners upload again (screen_plan_change)
     if (layout.poolTiles > 0)
     {
         imageVram[s].setLimit(layout.poolTiles);
         imageVram[s].allocate(1);
+        imageVram[s].presented();
         clearVram(poolFor(s), IMAGE_TILE_BYTES);
     }
     else
@@ -969,7 +1040,7 @@ TileHandle uploadTiles(Engine screen, const uint8_t *tiles, int width, int heigh
                        int frames)
 {
     const int blocks = spriteBlocks(width, height, format), bytes = spriteBytes(width, height, format);
-    const int first = spriteVram[int(screen)].allocate(blocks * frames);
+    const int first = allocateFrameSafe(spriteVram[int(screen)], screen, blocks * frames);
     DL_ASSERT(first >= 0, "sprite VRAM full (%s screen): can't fit %d frame%s of %dx%d (%d of %d KB in use)",
               screen == Engine::Main ? "top" : "bottom", frames, frames == 1 ? "" : "s", width, height,
               spriteVram[int(screen)].used() * SPRITE_BLOCK_BYTES / 1024,
@@ -982,18 +1053,26 @@ TileHandle uploadTiles(Engine screen, const uint8_t *tiles, int width, int heigh
 
 TileHandle reserveSpriteBlocks(Engine screen, int blocks)
 {
-    return TileHandle{spriteVram[int(screen)].allocate(blocks)}; // -1 when there's no run
+    return TileHandle{allocateFrameSafe(spriteVram[int(screen)], screen, blocks)}; // -1 when there's no run
 }
 
 void writeSpriteBlocks(Engine screen, TileHandle tiles, const uint8_t *data, int bytes)
 {
-    copyToVram(data, spriteGfxFor(screen) + tiles.value * SPRITE_BLOCK_BYTES, uint32_t(bytes));
+    uint8_t *to = spriteGfxFor(screen) + tiles.value * SPRITE_BLOCK_BYTES;
+    if (spriteVram[int(screen)].isFresh(tiles.value))
+        copyToVram(data, to, uint32_t(bytes));
+    else
+        queueVramWrite(screen, to, data, uint32_t(bytes));
 }
 
 void freeTiles(Engine screen, TileHandle tiles)
 {
-    const bool freed = spriteVram[int(screen)].free(tiles.value);
+    FrameSafeAllocator<SPRITE_BLOCKS> &books = spriteVram[int(screen)];
+    const int length = tiles.value >= 0 && tiles.value < SPRITE_BLOCKS ? books.runLength(tiles.value) : 0;
+    const bool freed = books.free(tiles.value);
     DL_ASSERT(freed, "freeTiles: not an allocated block");
+    const uint8_t *start = spriteGfxFor(screen) + tiles.value * SPRITE_BLOCK_BYTES;
+    vramWrites[int(screen)].dropInside(start, start + length * SPRITE_BLOCK_BYTES);
 }
 
 void setSpritePalette(Engine screen, int first, const uint16_t *colors, int count)
@@ -1027,7 +1106,10 @@ void setBgPalette(Engine screen, int palette, int first, const uint16_t *colors,
 
 int uploadImageTiles(Engine screen, const uint8_t *tiles, int count)
 {
-    const int first = imageVram[int(screen)].allocate(count);
+    bool released = false;
+    const int first = imageVram[int(screen)].allocate(count, &released);
+    if (released)
+        blankForFrame(screen);
     DL_ASSERT(first >= 0, "image tiles full (%s screen): can't fit %d tiles (%d of %d in use)",
               screen == Engine::Main ? "top" : "bottom", count, imageVram[int(screen)].used(), IMAGE_TILES);
     if (tiles)
@@ -1037,14 +1119,21 @@ int uploadImageTiles(Engine screen, const uint8_t *tiles, int count)
 
 void writeImageTiles(Engine screen, int at, const uint8_t *tiles, int count)
 {
-    uint8_t *vram = poolFor(int(screen));
-    copyToVram(tiles, vram + at * IMAGE_TILE_BYTES, uint32_t(count * IMAGE_TILE_BYTES));
+    uint8_t *to = poolFor(int(screen)) + at * IMAGE_TILE_BYTES;
+    if (imageVram[int(screen)].isFresh(at))
+        copyToVram(tiles, to, uint32_t(count * IMAGE_TILE_BYTES));
+    else
+        queueVramWrite(screen, to, tiles, uint32_t(count * IMAGE_TILE_BYTES));
 }
 
 void freeImageTiles(Engine screen, int first)
 {
-    const bool freed = first > 0 && imageVram[int(screen)].free(first);
+    FrameSafeAllocator<IMAGE_TILES> &books = imageVram[int(screen)];
+    const int length = first > 0 && first < IMAGE_TILES ? books.runLength(first) : 0;
+    const bool freed = first > 0 && books.free(first);
     DL_ASSERT(freed, "freeImageTiles: not an allocated run");
+    const uint8_t *start = poolFor(int(screen)) + first * IMAGE_TILE_BYTES;
+    vramWrites[int(screen)].dropInside(start, start + length * IMAGE_TILE_BYTES);
 }
 
 void setBgExtPalette(Engine screen, int palette, int first, const uint16_t *colors, int count)
@@ -1171,7 +1260,8 @@ void setVramRecipe(const VramRecipe &next)
     }
     for (int s = 0; s < ENGINE_COUNT; s++)
     {
-        spriteVram[s] = BlockAllocator<SPRITE_BLOCKS>{};
+        spriteVram[s] = FrameSafeAllocator<SPRITE_BLOCKS>{};
+        vramWrites[s].clear(); // the sprites' owners upload again
         spriteVram[s].setLimit(spriteLimit(s));
         extDirty[s] = bgExtDirty[s] = 0xFFFF;
     }
@@ -1386,8 +1476,8 @@ void present(const DisplayState &state)
         writeWindows(screen, state[screen].windows);
         writeLine0(screen, staged[armedSet][int(screen)]); // what bgUpdate and the effects wrote over
     }
-    oamUpdate(&oamMain);
-    oamUpdate(&oamSub);
+    copySpriteTable(oamMain, OAM);
+    copySpriteTable(oamSub, OAM_SUB);
     copyNormalPalettes();
     if (const int bs = backdropScreen; bs >= 0) // the palette copy rewrote entry 0: line 0's backdrop again
         bgPaletteFor(Engine(bs))[0] = staged[armedSet][bs].backdrop[0];
@@ -1417,6 +1507,21 @@ void present(const DisplayState &state)
         for (int layer = 0; layer < BG_LAYERS; layer++)
             if (changed[s][layer] && holdsText(s, layer)) // the visible 24 rows of the map
                 copyToVram(&shownMaps[s][layer], bgGetMapPtr(bgIds[s][layer]), sizeof(BgMap));
+    }
+    // G11: the rewrites of shown runs, now that nothing is drawn; then what the frame freed is
+    // free (the OAM and maps just copied no longer point there) and what it allocated is shown.
+    uint32_t budget = VBLANK_WRITE_BYTES;
+    for (int s = 0; s < ENGINE_COUNT; s++)
+    {
+        if (vramWrites[s].count() > 0 && budget > 0)
+            budget -= std::min(budget, vramWrites[s].copyWithin(budget, [](uint8_t *to, const uint8_t *from, uint32_t n) {
+                copyToVram(from, to, n);
+            }));
+        if (vramWrites[s].count() > 0)
+            debug::log("VRAM: %d art change%s on the %s screen past this VBlank's budget: shown a frame late",
+                       vramWrites[s].count(), vramWrites[s].count() == 1 ? "" : "s", s == 0 ? "top" : "bottom");
+        spriteVram[s].presented();
+        imageVram[s].presented();
     }
     // The 3D list sent (normally long since): the next frame builds its own in the same words.
     waitForGeometryDma();

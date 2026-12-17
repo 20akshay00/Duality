@@ -1,0 +1,6 @@
+{
+  // Replaces the material 'Glow' inside models/wizard.glb (the staff's crystal): bright cyan that the
+  // scene's light can't dim (its emission), with the wizard's polygon ID, 1, so its own shadow volume
+  // doesn't darken it (scenes/play.scene.json).
+  "albedoColor": "#73ffe6", "emission": "#60d8c0", "polygonId": 1
+}

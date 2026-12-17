@@ -26,12 +26,9 @@
 #include "duality/nodes/2d/canvas/tile_map_layer.h"
 #include "duality/nodes/2d/physics/collision_object2d.h"
 
-#include <cstdint>
+#include "duality/core/memory/engine_limits.h" // DL_OVERLAPS, DL_TILE_LAYERS
 
-// How many overlapping pairs the pass can track.
-#ifndef DL_OVERLAPS
-#define DL_OVERLAPS 128
-#endif
+#include <cstdint>
 
 // What a query hit. `collider` is valid until the end of the frame (a freed node
 // is destroyed at the frame's end, not before).
@@ -77,7 +74,7 @@ public:
     PhysicsHit castShape(const CollisionObject2D::WorldShape &shape, CollisionShape kind, Vector2 motion, int mask,
                          const CollisionObject2D *exclude) const;
 
-    static constexpr int MAX_TILE_LAYERS = 16;
+    static constexpr int MAX_TILE_LAYERS = DL_TILE_LAYERS;
     void addTileLayer(TileMapLayer &layer);
     void removeTileLayer(TileMapLayer &layer);
     int tileLayerCount() const { return tileLayerCount_; }

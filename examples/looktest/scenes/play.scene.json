@@ -2,37 +2,72 @@
   // The first playable slice (3D-20): the wizard in the ruin. The D-pad walks relative to the camera, B
   // jumps, A held casts fire, L / R turn the camera. Brambles cover the foot of the steps; the ledge is
   // 1.2 m high and a jump reaches about 0.7 m, so burning them is the way up to the arch. The wizard's
-  // model: models/wizard_blender.py.
+  // model: models/wizard_blender.py. Polish: the DS's edge antialiasing, a shadow volume under the wizard
+  // (from 0.3 m above its feet to 1.2 m below; the wizard's material has its polygon ID, 1, so isn't
+  // darkened), dust at its feet, and a calm following camera (source/camera_rig.h) on a SpringArm3D, which
+  // keeps it out of the walls. Two enemies chase the wizard (G12b): Walker goes round the ledge and up the
+  // steps (once the brambles are burned: their body is on layer 2, which the bake doesn't see, and they
+  // close their cells until then); Wisp flies over the ledge at 2 m. Navigation's grid: 32 x 32 cells of
+  // 0.25 m over the 8 x 8 m ruin.
   "nodes": [
     { "name": "Play", "type": "Node3D" },
     { "name": "Environment", "type": "ScreenEnvironment", "parent": ".",
-      "props": { "ambientLightColor": "#505868", "clearColor": "#b8c8d8" } },
+      "props": { "ambientLightColor": "#505868", "clearColor": "#b8c8d8", "antialiasing": true } },
     { "name": "Sun", "type": "DirectionalLight3D", "parent": ".",
       "props": { "rotation": [-30, -110, 0], "lightColor": "#fff0d0" } },
-    { "name": "SkyHolder", "type": "SkyFollow", "parent": ".", "props": { "camera": "../CameraRig/Camera" } },
-    { "name": "Sky", "instance": "sky", "parent": "SkyHolder" },
+    { "name": "Sky", "type": "Sky3D", "parent": "." },
+    { "name": "Dome", "instance": "sky", "parent": "Sky" },
     { "name": "Ruin", "instance": "ruin", "parent": "." },
     { "name": "Tufts", "instance": "tufts", "parent": "." },
     { "name": "Thicket", "type": "Bramble", "parent": ".",
-      "props": { "position": [0.05, 0, 0.1], "look": "Look", "body": "Body", "flare": "Flare" } },
+      "groups": ["burnable"],
+      "props": { "position": [0.05, 0, 0.1], "look": "Look", "body": "Body", "flare": "Flare",
+                 "navigation": "../Navigation" } },
     { "name": "Look", "type": "Node3D", "parent": "Thicket" },
     { "name": "Front", "instance": "brambles", "parent": "Thicket/Look", "props": { "position": [0, 0, 0.3] } },
     { "name": "OnStep", "instance": "brambles", "parent": "Thicket/Look",
       "props": { "position": [0.1, 0.4, -0.35], "rotation": [0, 40, 0] } },
     { "name": "Body", "type": "StaticBody3D", "parent": "Thicket",
-      "props": { "shape": "Box", "halfSize": [0.8, 0.9, 0.8], "position": [0, 0.9, 0] } },
+      "props": { "shape": "Box", "halfSize": [0.8, 0.9, 0.8], "position": [0, 0.9, 0], "layer": 2 } },
     { "name": "Flare", "type": "Particles3D", "parent": "Thicket",
       "props": { "effect": "fire", "oneShot": true, "emitting": false, "position": [0, 0.3, 0] } },
     { "name": "Wizard", "type": "WizardPlayer", "parent": ".",
-      "props": { "position": [2.2, 1, 2.6], "radius": 0.22, "height": 1.15, "cameraRig": "../CameraRig",
-                 "fire": "Fire", "player": "Model/AnimationPlayer" } },
+      "props": { "position": [2.2, 1, 2.6], "mask": 3, "radius": 0.22, "height": 1.15, "cameraRig": "../CameraRig",
+                 "fire": "Fire", "player": "Model/AnimationPlayer", "upperBody": "Model/UpperBody",
+                 "model": "Model", "dust": "Dust", "landPuff": "LandPuff" } },
     { "name": "Model", "instance": "wizard", "parent": "Wizard",
       "props": { "position": [0, -0.575, 0], "rotation": [0, 180, 0], "scale": [0.82, 0.82, 0.82] } },
+    { "name": "UpperBody", "type": "AnimationPlayer", "parent": "Wizard/Model",
+      "props": { "skeleton": "../Skeleton3D", "library": "wizard", "boneMask": "Spine" } },
+    { "name": "Shadow", "type": "ShadowVolume3D", "parent": "Wizard",
+      "props": { "position": [0, -0.95, 0], "scale": [0.5, 0.75, 0.5] } },
+    { "name": "Dust", "type": "Particles3D", "parent": "Wizard",
+      "props": { "effect": "dust", "emitting": false, "position": [0, -0.55, 0.1] } },
+    { "name": "LandPuff", "type": "Particles3D", "parent": "Wizard",
+      "props": { "effect": "land_puff", "oneShot": true, "emitting": false, "position": [0, -0.55, 0] } },
     { "name": "Fire", "type": "Particles3D", "parent": "Wizard",
       "props": { "effect": "spell_fire", "emitting": false, "position": [0.14, 0.2, -0.85] } },
+    { "name": "Navigation", "type": "NavigationRegion3D", "parent": ".",
+      "props": { "position": [-4, 0, -4], "cellSize": 0.25, "agentRadius": 0.25, "agentHeight": 1.1,
+                 "maxStep": 0.2, "flyHeight": 2 } },
+    { "name": "Walker", "type": "CharacterBody3D", "parent": ".",
+      "props": { "position": [-3, 0.5, 3], "radius": 0.22, "height": 0.9, "mask": 3 } },
+    { "name": "Look", "type": "MeshInstance3D", "parent": "Walker",
+      "props": { "mesh": "CylinderMesh", "scale": [0.4, 0.45, 0.4] } },
+    { "name": "Agent", "type": "NavigationAgent3D", "parent": "Walker",
+      "props": { "targetNode": "../../Wizard", "speed": 1.5, "stoppingDistance": 0.7 } },
+    { "name": "Wisp", "type": "CharacterBody3D", "parent": ".",
+      "props": { "shape": "Sphere", "position": [3, 2, -3], "radius": 0.2 } },
+    { "name": "Look", "type": "MeshInstance3D", "parent": "Wisp",
+      "props": { "mesh": "SphereMesh", "scale": [0.35, 0.35, 0.35] } },
+    { "name": "Agent", "type": "NavigationAgent3D", "parent": "Wisp",
+      "props": { "mode": "Fly", "targetNode": "../../Wizard", "speed": 1.2, "stoppingDistance": 0.6 } },
     { "name": "CameraRig", "type": "CameraRig", "parent": ".", "props": { "target": "../Wizard", "rotation": [0, 20, 0] } },
-    { "name": "Camera", "type": "Camera3D", "parent": "CameraRig",
-      "props": { "position": [0, 1.4, 4], "rotation": [-18, 0, 0], "fov": 55, "zNear": 0.25, "zFar": 24,
+    { "name": "Arm", "type": "SpringArm3D", "parent": "CameraRig",
+      "props": { "position": [0, 0.3, 0], "rotation": [-15.4, 0, 0], "springLength": 4.15, "margin": 0.3,
+                 "exclude": "../../Wizard", "extendEase": 0.1 } },
+    { "name": "Camera", "type": "Camera3D", "parent": "CameraRig/Arm",
+      "props": { "rotation": [-2.6, 0, 0], "fov": 55, "zNear": 0.25, "zFar": 24,
                  "current": true } }
   ]
 }

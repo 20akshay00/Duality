@@ -211,6 +211,12 @@ class Background2D : public Node2D { ImageLayer layer; setTexture(Texture*); set
   under an intermediate `Node2D`.
 - **Rule:** nodes describe *what* to draw. Hardware concepts (OAM slots, priority bits,
   double size, palette slots) never appear on nodes.
+- **Groups** (G5): `addToGroup("burnable")`, `isInGroup`, a scene file's `"groups": ["burnable"]`;
+  `tree()->forEachInGroup("burnable", visit)` or `nodesInGroup(name, out, capacity)` find the
+  members in this tree, in the order they joined. Names are hashed; memberships live in one fixed
+  table (`nodes/object/group_memberships.h`, 128 pairs, an engine limit), a full one panics.
+  A node keeps its groups across leaving and re-entering the tree; freeing it drops them. An
+  instance's root is in its scene's groups and the instance entry's own.
 - **Type checks without RTTI** (the DS build disables it): `node.as<Sprite2D>()` returns the node
   if it is a `Sprite2D` (or derived), else `nullptr`, via the type registry (see below).
 - **Destructors and overrides:** a base-class destructor can't call a subclass's override, so a
@@ -377,6 +383,20 @@ docs/learning/scenes.html, section 5, "Scripts".
 - **Exhaustion** stops with a clear message (budget, usage, scene name), never silent corruption.
 - **References:** plain pointers for now. Generation-checked handles once pools make dangling
   pointers a real problem.
+- **Engine limits** (2026-12-13): every size the engine reserves at start (scene and frame memory,
+  the tween, connection and overlap pools, the renderer's lists, a Label's length; 27 in all) is a
+  macro in `core/memory/engine_limits.h` with a `_DEFAULT`. A game changes them in project.json's
+  `"limits"` (the editor's Project Settings > Engine limits: memory first, the rest under Advanced,
+  the hardware's own limits beside them, read-only). dlproject writes them as `LIMIT_DEFINES`;
+  duality.mk adds them to `DEFINES`, so a game with its own limits gets its own engine folder, and
+  rebuilds its own and generated objects when they change (`build/limits.list`): they include
+  engine headers whose classes change size. The table the tools read
+  (`asset_pipeline/project/engine_limits_table.h`) holds each one's range, its DS cost per unit
+  (RAM, and stack for the three kept on the 16 KB stack) and its help; the editor sums the costs.
+  Every panic at a limit names its setting. Decided against: runtime sizes (the arrays stay static,
+  so the DS pays nothing) and hiding the rarely met ones (the owner: no restriction only the
+  engine's source shows). The editor's preview makes its tree with the game's scene and frame
+  memory; its other limits are the defaults.
 
 ## Resources
 
@@ -514,6 +534,31 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   (`pc_tools/monitor/effect_log.h`); the new accessors are inline or dropped by the DS linker
   (`--gc-sections`). Frame-stage times (`app::frameTimes()`, 40 bytes, 11 timer reads a frame) are
   kept in raw ticks, converted only by a reader, and stay for a DS overlay.
+- **Replays in the PC host (G3, done 2026-12-11; docs/engine-gaps-plan.md):** a session can run a
+  scene, act in it and look, with no window in focus and no input injected into the desktop.
+  `--input FILE` plays an input script (`core/input/input_script.h`; the recorder in `platform/pc/input_script/`) in place of the keyboard and
+  mouse, through the same `RawInput` the keyboard fills: lines of frames and what is held
+  ("0-59 Right", "60 A", "90-150 A Up", "200 touch 128 96", "300-310 lid"; ranges inclusive, frames
+  from the game's first, lines that overlap combine). `--frames N` quits after N frames,
+  `--capture F1,F2 PATH` saves both screens (top above bottom, 256x384) as `PATH-F.png`, `--print
+  NODE:PROPERTY` writes a property when the host quits (`pc_tools/node_values`: metres, degrees,
+  `#rrggbb`, as scene files write them), and `--record FILE` writes the owner's play as a script.
+  **Decided with the owner (2026-12-11):** a replay's window is hidden (`--show` shows it at the DS's
+  speed, never taking focus); hidden, frames run as fast as the PC goes and there is no sound; a
+  panic or crash in a replay exits with code 2 instead of waiting on a message box; the end-to-end
+  check replays the look test (`tools/replay_test.sh`, run by the tests when its PC build exists) rather
+  than a game kept for the test. With the lid shut in a script, the replay sleeps through those
+  frames, as the DS shows nothing while asleep.
+- **Replays on the DS (G3b, 2026-12-11):** `build REPLAY=replays/FILE.txt` builds
+  `build/ds-replay/NAME.nds` (`ds-debug-replay` with `DEBUG=1`), which plays the script from the first
+  frame in place of the buttons (`duality/input_replay.h`, `app::playReplay`), logs each second's frame
+  times (`FrameWatch::summarize`) and at the end the worst second (`FrameWatch::worstSecond`: the most
+  drops, then the slowest frame), which the frame-time overlay then keeps showing. For measuring the
+  console on the same play every time. The script is compiled in as text by a generated `replay.cpp`
+  (the only object that differs); a ROM built without REPLAY has none of it (the linker drops it). A
+  script that closes the lid panics (nothing would open it). Found: melonDS on Windows writes its log to
+  a console of its own, not to a redirected stdout, so a session can't read a melonDS replay's log; the
+  overlay's worst second, or the DSi's Wi-Fi log (`DEBUG=1`), carries the result.
 - Assertions in development builds; a crash screen with message, file and line.
 - `START_SCENE` and the scene picker.
 
@@ -539,6 +584,9 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   monitor, Dear ImGui vendored) is done: see "Debug tools" above.
 - **The editor's known limitations (kept current; remove an entry when it is fixed):**
   - *Behaviour:*
+    - The preview uses the game's scene and frame memory but the default for every other engine
+      limit: a scene past a raised count (more Labels than the default) stops in the preview with
+      the limit's message, and Labels are cut at the default length.
     - Materials (`materials/*.material.json`) are picked by name in the inspector but edited only
       as files (no material inspector yet). A mesh's `layers` is a plain number (no layer names,
       unlike collision layers).
@@ -608,10 +656,9 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
       insides: those need the instanced scene's values (the inspector has them).
     - The inspector can't play music (tracker modules need Maxmod, which the editor doesn't
       link); a map's preview doesn't animate its tiles; a tile set (.tsj) has no preview.
-    - Renaming or moving an asset updates the scene files that name it (props, overrides, instances),
-      not game code (Output lists the source files that quote the old name), and not a scene with
-      unsaved changes. An open scene's own file can't be renamed, moved or deleted. Moving an
-      asset out of its kind's folder (art out of art/) leaves its references broken. The start
+    - Renaming or moving an asset doesn't change game code (Output lists the source files that
+      quote the old name), nor the scenes that name a particle effect (Particles3D's `effect` is a
+      String property). An open scene's own file can't be deleted. The start
       scene is marked only in its tooltip. An inspector asset field cuts a long name at its right end
       ("characters/robot_anim" can read "characters/robot").
     - Files dropped from the file manager always import, wherever they land: a texture dropped
@@ -757,7 +804,18 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     A rename or move updates the scene files that name the assets it renames, as Godot does
     (`editor/project/game_folder/file_operations`, tested): Texture, Sound, Font, Scene and TileMap properties
     in props and overrides, and instances. Game code is not edited; Output lists the source files
-    that quote an old name.
+    that quote an old name. **P4 (2026-12-12, docs/editor-plan.md section 11):** open scenes take the
+    rename in memory as an undoable edit (`SetSceneFileCommand`; their files are left alone), and an
+    open scene's own file can be renamed: its tab follows (`SceneDocument::fileMoved`, the watcher told
+    with `markSeen`). project.json's `startScene` / `startSceneOther`, materials' `albedoTexture` and
+    effects' `texture` follow, rewritten value by value so comments stay. Materials are a file kind
+    (`materialOverride` follows). A model's rename reaches its instances and its `NAME/...` meshes,
+    materials and images (Mesh, Material, Texture, CollisionMesh properties). An `.import.json` and a
+    model's `materials/NAME/` folder move with their file. A move that would leave an asset without a
+    name (art out of art/, a scene into a subfolder of scenes/, a new extension) is refused. The
+    watcher also watches models/ and materials/. Checked on a copy of the wizard: its sky model, its
+    particle texture and its start scene renamed, the game built and three replay frames came out
+    byte-identical.
 - **The smaller v1 features, part 5: canvas (2026-11-28):**
   - **Rulers** along the canvas's top and left edges, in world pixels (labelled ticks a power of
     two apart), the cursor marked. **Click-cycling:** Alt+click selects the next thing under the
@@ -1099,8 +1157,11 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     sources.
   - The add-node dialog (`AddNodeDialog`, Ctrl+A): search (exact and prefix matches first), the
     inheritance tree with abstract types as headings and game types marked #, recent picks, the
-    doc beside the list, all by keyboard. The same dialog makes a new scene (File > New scene,
-    Ctrl+N: its name and root type; written to scenes/NAME.scene.json and opened). Instancing a
+    doc beside the list, all by keyboard. New scene (Ctrl+N) opens an untitled tab, Godot's way
+    (editor-plan.md, section 11, P3): the Scene panel offers its root (2D scene, 3D scene, User
+    interface, or any type through the same dialog), and the first save asks its name. Play with
+    an untitled scene asks its name first; Play in a game with no start scene offers the open
+    one (written to project.json). A game with no scenes opens with an untitled tab. Instancing a
     scene or a map: `InstanceSceneDialog` (Ctrl+Shift+A). Duplicate Ctrl+D, delete Del.
   - The tree panel: a right-click menu (the same commands), drag a node onto a row's upper or
     lower quarter to put it before or after, onto its middle to make it a child.
@@ -1158,7 +1219,13 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - `editor/app`: `EditorApp` (SDL3 window, ImGui docking with a default layout, menus, scene
     tabs, "unsaved changes?" on close and quit), `AppCommandList` (every action a command with a
     shortcut; menus and the palette use the same list), `CommandPalette` (Ctrl+Shift+P),
-    `EditorSettings` (recent projects and layout in SDL_GetPrefPath), `OutputLog`.
+    `EditorSettings` (the project list's records and scan folders, and the layout, in
+    SDL_GetPrefPath), `OutputLog`. With no game open the window shows the project list
+    (`editor/panels/project_list_view.h`, docs/editor-plan.md section 11); its New game makes an
+    empty game anywhere (`editor/project/project_list/new_game.h`). Such a game's Makefile names no
+    engine path: the editor passes its own, and the game's build.cmd / run.cmd read the folder the
+    editor records at each start (`engine_folder.txt` in SDL_GetPrefPath). A game with no scenes
+    builds and runs with empty screens.
   - `editor/panels`: Scene (tree; F2 / double-click rename; 3d: add, delete, duplicate, drag to move), Inspector (properties as JSON text,
     committed on Enter or losing focus; typed fields in 3d), Scenes, Output. The focused panel
     has a pink border and the pink tab overline; panel keys reach only the focused panel.
@@ -1864,6 +1931,25 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     (TWiLight's flags at 0x02000000) arrives. The loader stays pointed at the program: one that just
     quits restarts, unless it re-points the loader (TWiLight's programs install a fresh one). PC host:
     prints the path and quits.
+  - **2026-12-12: `os::rebootInto(path)`**, for programs that fail after another has run: on the
+    owner's DSi, nds-bootstrap hangs before its log after any modern-libnds homebrew (ours, or
+    devkitPro's hello world) ran, even started from TWiLight's own menu; only a reset clears the
+    state left behind (launcher SPEC L3a). It fills Unlaunch's autoload block
+    (`platform/unlaunch_autoload.h`, plain C++ and tested, with the BIOS CRC-16) at 0x02000800,
+    writes the cache back and asks the stock ARM7 for `systemReboot()` (power-management chip:
+    warm boot, then reset). Main RAM survives, so flags left at 0x02000000 arrive. Checks in
+    `os.cpp` (SD card, file exists); the DS side also compares the CRC with `swiCRC16`. DS,
+    flashcart: a reason back. PC host: prints and quits.
+  - **2026-12-12: `os::startSystemSettings(region)`, `os::readWirelessOn` / `os::setWirelessOn`**,
+    for the DSi's own controls. Both need the power-management chip (I2C_PM, the DSi's MCU), which
+    BlocksDS' prebuilt ARM7 program can't reach (its I2C commands address the cameras). Opt-in,
+    `DSI_SYSTEM := 1`: the build then links duality's own ARM7 program, BlocksDS v2.0.1's default core
+    (`third_party/blocksds_arm7/`) plus one FIFO handler (`platform/nds/arm7/dsi_system_arm7.c`,
+    `FIFO_USER_08`), with dswifi in debug builds. Wi-Fi: MCU 0x30 (0x13 / 0x12) and SCFG_WL bit 0;
+    System Settings: the DSi menu's warm-boot block "CNLT" at 0x02000300
+    (`platform/dsi_launcher_param.h`, tested), then MCU 0x12 |= 1, 0x70 = 1, 0x11 = 1. Both as
+    TWiLight Menu++ does them. Other builds get a reason back. PC host: a Wi-Fi flag; System
+    Settings prints and quits.
   - `render/textures/image_texture.h`: `ImageTexture` / `ImageTextureOf<W, H>`, a 4bpp one-frame sprite
     texture whose tiles and 16 colours the game sets (Godot's ImageTexture; storage in the object,
     like `CanvasTextureOf`). `Texture::image` gives it an exclusive palette slot
@@ -2266,8 +2352,9 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
     in `build/game-dsi/` (compiled with it). Started on a DS (a flashcart can), a constructor of
     priority 101 panics before anything touches the missing data.
 - **`os::isDSi()`**: running in DSi mode (PC host: built for the DSi).
-- **Not done:** bigger defaults for scene / frame memory in DSi games (`DL_SCENE_MEMORY` is a
-  game's `-D`); the resource monitor doesn't show RAM as a whole; the DSi's cameras, microphone
+- **Not done:** bigger defaults for scene / frame memory in DSi games (a DSi game raises them in
+  Project Settings > Engine limits; whether a larger default fits beside DSi games' data is
+  unmeasured); the resource monitor doesn't show RAM as a whole; the DSi's cameras, microphone
   quality and Wi-Fi (the peripherals step).
 
 ## Phase 16: the ROM's files and streamed music (2026-11-28)
@@ -2430,7 +2517,9 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   (fixed point: same counts, clipping, tests, picking); rasterizer correct in what a person notices; interpolation
   and AA approximate; the per-line limit warned, not emulated. Checked against melonDS screenshots with a tolerance.
 - **Models**: glTF 2.0 through cgltf (vendored); a model imports as an instanceable scene; its import settings
-  `"format3d"` sets every texture's format (3D-20: Cycles-baked textures as Compressed4x4). **3D and 2D nodes in the
+  `"format3d"` sets every texture's format (3D-20: Cycles-baked textures as Compressed4x4), and `"textures"` gives one
+  texture its own `format3d` / `maxTextureSize`, keyed by the image's name in the glTF file; a key naming no image is
+  an error (G8). **3D and 2D nodes in the
   same SceneTree**, one tree per screen as today. **The 3D look on `ScreenEnvironment`** (fog, edge colours, toon
   table, clear colour, rear plane): one 3D engine, one environment per screen. **3D physics**: our own fixed point.
 - **Units**: Godot's (right-handed, Y up, -Z forward, 1 unit = 1 m, degrees shown), the geometry engine's handedness.
@@ -2675,7 +2764,11 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   `GeometrySegment`s in order (own words, a mesh, own words, ...; `segment(i)`, some empty). **DS** (owner: the
   interrupt, not a CPU loop, so a send past VBlank doesn't make the 2D miss it too): one geometry-FIFO DMA per
   segment on channel 3 with `DMA_IRQ_REQ`; the IRQ_DMA3 handler starts the next and clears `geometrySending` after
-  the last; `waitForGeometryDma` waits for that flag, then the channel. Empty segments are skipped (a count of 0
+  the last; `waitForGeometryDma` waits for that flag, then the channel, and panics after 100 ms with GXSTAT, DMA 3's
+  control and how far the list got (2026-12-12). Because a send can run past VBlank, nothing else may start a DMA
+  on channel 3 without waiting first: libnds' `oamUpdate` did (its `dmaCopy`, 512 halfwords), took the channel
+  from the list mid-segment, the list's interrupt never came and the game hung (the wizard game, casting into
+  burning brambles). `present()` copies the sprite tables with the CPU instead (`copySpriteTable`). Empty segments are skipped (a count of 0
   is 2^21 words). Called words must be in main RAM (asserted: no DTCM) and flushed if the CPU wrote them (ROM data
   isn't). `platform::geometrySendTicks()`: first DMA's start to last's end, averaged in `FrameWatch` and shown in
   `app::showFrameTimes` ("3d send"). **PC**: `GeometryEngine::run(const GeometryList &)` runs the segments.
@@ -2715,6 +2808,16 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   scenes; duality.mk `MODELDIR` (default models). PC only: `RuntimeModels` (the editor's `ProjectAssets`), the PC
   host's scene_files makes model scenes like map scenes. `examples/cube` scene `models` (models/props.glb, made by a
   Blender script).
+- **Built (G1, 2026-12-10): quads from glTF** (docs/engine-gaps-plan.md, G1). glTF stores triangles, and the DS draws a
+  four-sided face as one polygon, so the converter pairs triangles back into quads (`pairQuads`) and chains the quads
+  into quad strips (`makeQuadStrips`: 2n + 2 vertices for n quads, the same vertex RAM as a triangle strip and half
+  the polygons). A surface is sent as quad strips, a quad list, triangle strips and a triangle list, in that order.
+  The owner chose: a pair joins when the triangles share an edge (the same packed vertices, so a texture seam
+  never joins), bend by at most 2 degrees (`MAX_QUAD_BEND_DEGREES`; 1 at first, raised for the look test's noisy ruin; a bent quad is drawn flat and can turn concave on
+  screen), make a strictly convex quadrilateral, have one texture mapping across both (within half a texel of a
+  1024 texture; normals and vertex colours may differ, which only changes how shading blends across the face) and
+  follow one bone. Pairing is greedy: triangles that come one after the other in the file first (an exporter writes a
+  quad that way), then the flattest. Import setting `"quads": false` keeps a model's triangles.
 - **Built (3D-12, 2026-12-05): the editor's 3D view** (docs/learning/3d.html, section 5k). The owner chose: the DS's own
   engines at the view's size (no second renderer), Godot's navigation, picking from a per-pixel owner, and a third
   canvas mode (3D) that 3D scenes open in. Engine side, tooling only (the DS gains nothing, the PC host and game keep
@@ -2779,6 +2882,19 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   keeps to its own children, `childrenInside`, `siblingsOf`; Add / Move commands take an inner place and the instance's
   own names there (`insideChildNames`); the tree draws added nodes under the inside rows and takes drops there.
   examples/cube `animation`: a lantern in Walker's right hand, A crossfades Walk / Idle (`AnimationSwitcher`).
+- **Built (G4, 2026-12-11): animation layers, a queue, markers** (engine-gaps-plan.md G4; the owner chose all four
+  recommendations). A second `AnimationPlayer` on the same skeleton with `boneMask` (a bone name: it and every bone
+  below it; one masked player a skeleton, a second panics) drives `Skeleton3D`'s masked layer
+  (`showMasked` / `hideMasked`), where "nothing" is the base's pose, not the rest pose. Poses are model-space, so the
+  masked layer is **re-rooted**: once a frame (cached until a layer changes) the turn and shift taking the layer's pose
+  of the mask's parent bone onto the base's, applied to every masked bone, so the torso rides the walking hips; cost
+  one quaternion product and one rotated vector per masked bone. `queue(name)`: one slot, played when a one-shot
+  ends or a loop comes round (defaultBlendTime); play / stop / fadeOut forget it. `fadeOut(blendTime)`: a crossfade
+  into nothing (rest pose, or the base for a masked player). **Markers** come from the model's import settings
+  (`"markers": { "CastStart": { "Fire": 0.25 } }`, seconds; Blender's glTF export drops timeline markers), stored
+  as `AnimationMarker`s in samples (a looping animation's end is its start); `markerReached(player, name)` as time
+  passes one, in order, before `animationFinished`. The Inspector offers the model's bones for `boneMask`.
+  examples/looktest: the wizard walks slower while casting, the cast on `UpperBody` (mask "Spine").
 - **Built (3D-15, 2026-12-05): 3D on both screens** (docs/learning/3d.html, section 6; 3d-plan.md "Made in 3D-15"). The owner
   chose no swap over Nitro Engine's R5, after a raw probe (`hardware_probes/dual_3d`) proved it in melonDS. Recipe `"3DDual"` (R9):
   two new `BankUse`s, `MainCapture` (B at 128 KB of main BG memory) and `SubCapture` (C, the CPU's), validated (one of
@@ -2818,11 +2934,75 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   (`PropType::CollisionMesh`, written by name): a `CollisionMesh` (`core/math/geometry/collision_mesh.*`: vertices
   in fx12, uint16 triangles, an X/Z grid of cells listing triangles; `CollisionMeshEntry` registers it) placed by
   the body's global transform. Queries take their path's box into the mesh's space and cast against the triangles
-  in the cells under it (a triangle in two cells is tested twice). Sphere and capsule areas detect a mesh; box
+  in the cells under it (a triangle in two cells was tested twice; see G6 below). Sphere and capsule areas detect a mesh; box
   areas and meshes don't. The converter (`asset_pipeline/models/collision_mesh_builder.*`) splits edges over
   16 m, drops slivers and picks the smallest cell (0.5 to 8 m) averaging 8 triangles. A glTF node `X-col` becomes
   MeshInstance3D `X` with a StaticBody3D child; `X-colonly` a StaticBody3D `X` whose mesh isn't drawn. Convex
   hulls (`-convcol`) are not built.
+- **Built (G6, 2026-12-11): SpringArm3D, and cheaper mesh casts.** `SpringArm3D` (`nodes/3d/physics/`, Godot's) holds
+  its children at the end of an arm along its +z (`springLength`) and pulls them in when a ray along it meets a body
+  (`mask`, `exclude`), stopping `margin` short; in at once, out eased (`extendEase`). It works in `propagate()`, as
+  BoneAttachment3D does, so it starts from this frame's parents. **Decided: one ray and a margin, not a swept
+  sphere.** Measured in melonDS on the look test's ruin with the camera turning: a sphere 2.0 ms a frame on average
+  (6.0 ms at worst), 1.1 ms (3.0) after the two culls below; the ray 0.23 ms (0.64). The ray only checks the arm's
+  line, so a wall alongside it, nearer than the camera's `zNear`, can be cut away; five rays (centre and the near
+  plane's corners) would cover that if a level needs it. `castMesh` changes, for every caller: (1) each triangle is
+  tested once (over half the exact tests were repeats from neighbouring cells); (2) a triangle whose bounding
+  sphere is farther from the path than the moving core's reach is skipped before the exact test; (3) a point
+  (radius 0: rays) takes its own path, worked in the mesh's metres from the stored planes, with exact integer edge
+  tests (watertight across shared edges) and the cells walked row by row along the ray, each with the box of the
+  ray's piece over that row. What remains is reading the cells' triangle lists (about 60 entries a frame there);
+  finer cells or stored triangle boxes would cut it, at a cost in ROM.
+- **Built (G7, 2026-12-11): Sky3D.** The MeshInstance3Ds under a `Sky3D` (`nodes/3d/`) are the sky: the renderer
+  draws them first, seen from the node's origin with the camera's turn only (so the sky never comes nearer or
+  slides), in tree order, never culled, sorted or picked. **Decided: the sky is pushed to the back of the depth
+  range, not drawn without depth.** Opaque polygons always write depth on the DS (POLYGON_ATTR bit 11 lets only
+  translucent ones skip it), and the order of opaque polygons doesn't change the render time. The sky gets its own
+  projection, `Projection::atTheBack`: clip z = w x 4095/4096, so every sky pixel lies just in front of the far
+  plane whatever the mesh's size, and the near plane moves to the camera. With `wBuffer` the depth is w itself, so
+  the whole projection is also multiplied by zFar (the picture unchanged): sky points 1 m or more away then lie
+  behind everything (checked in the PC model only). The projection is loaded between a PUSH and a POP of the
+  projection stack (one entry on the DS), and `GeometryList::viewProjection` records it so multipass's `drawHalf`
+  narrows it with the screen's. Cost: 16 + 3 words of commands; the dome's polygons as before. Decided with the
+  owner: a node, not a ScreenEnvironment property (a sky of several meshes and materials works as it is).
+- **Built (G10, 2026-12-12): Sprite3D and AnimatedSprite3D.** Pixel art standing in the 3D world
+  (`nodes/3d/sprites/`): one textured quad each, through the camera's projection and the depth test, so a
+  character passes behind a wall and shrinks with distance (the screen-space quads of `render/3d/sprite_quads.h`
+  can't). The texture is a Sprite2D's art in its quad form (`Texture::acquireQuad`, held while in the tree). The
+  renderer keeps opaque sprites for one run after the walk (up to 64, so a run of one look shares a BEGIN) and
+  sorts see-through ones among the translucent meshes by their pivot. **Decided with the owner:** three
+  billboard modes, Upright the default (turns about the vertical axis only: stays standing as the camera
+  tilts), Full and Fixed (the node's own x-y plane); the pivot is the picture's bottom middle, plus an `offset`
+  in texels; the size is `pixelSize` metres per texel, with `Camera3D::pixelSizeAt(distance)` giving the value
+  that is pixel-exact at a distance (fx12 rounds it to 1/4096 m: under a quarter pixel across 64 texels);
+  AnimatedSprite3D now, its stepping shared with AnimatedSprite2D in `render/textures/texture_animation_playback.h`.
+  **Decided with the owner (found in the example: a robot walked backwards once the camera went round): the
+  node's turn is the character's facing.** In Upright and Full the node's +x is the art's right in the world;
+  the picture is mirrored when that points to the camera's left (its x in the view below 0), and `flipH`
+  mirrors on top. Side-view art is drawn facing right; scripts turn the node to where it walks.
+  **Decided: each quad gets its own position matrix** (identity, then a translation to its pivot, 5 words), its
+  corners sent relative to it in VTX_16's full precision; particles' shared scale-by-16 matrix would place an
+  edge only to 4 mm, an eighth of a texel at the default size. The matrix changes inside a BEGIN, as skinned
+  meshes' restores already do. Cost: 26 words and 1 polygon a quad like the one before it (38 with a new
+  texture, palette and attributes). Not pickable by pixel in the editor's 3D view (its own-word polygons have no
+  call owner): its marker selects it. Example: `examples/cube`, scene `sprites` (replay `sprite_crowd.txt`
+  shows 64).
+- **Built (G11, 2026-12-12): no VRAM writes under the shown frame.** Game code runs while the
+  hardware draws the last frame, so sprite VRAM and the image tile pool are kept by a `FrameSafeAllocator`
+  (`platform/frame_safe_allocator.h`, DS and PC host alike): a run freed during a frame stays taken until
+  `present()`; a run allocated and freed in one frame is free at once. A write into a run allocated since the
+  last `present()` goes to VRAM at once; any other goes to a per-engine `VramWriteQueue`
+  (`platform/vram_write_queue.h`; a later write to the same place replaces the earlier, writes into a freed run
+  are dropped) that `present()` copies in VBlank after the label tiles, up to a byte budget (the rest the next
+  VBlank, logged). Its sources must stay put until then: an `ImageTexture`'s storage does; bitmap sprites,
+  whose pixels share one buffer, instead move a remade copy to a new run and free the old one (no room: the
+  old picture stays a frame). Decided with the owner: an allocation that fits only by releasing the waiting
+  frees releases them and blanks that screen for the rest of the frame (master brightness, logged), never
+  panics. The PC model (`DisplayEmulator::commitFrame`) does the same, draws the blanked frame black, and logs
+  once per run a write that reaches blocks the committed frame shows. Measured in melonDS: 12 KB of queued
+  rewrites copy in 465 us (8 lines, about 1.5 KB a line), so the 32 KB budget costs about 21 of VBlank's 71
+  lines. Check scene: `examples/vram_swap` (art changes once a second, then a 200 ms stall): the flash
+  shows before G11 and not after (melonDS, owner, 2026-12-12).
 - **Built (3D-19 part 2, 2026-12-06): shapes in the editor, the walking demo.** The 3D view draws every
   CollisionObject3D's shape as lines (`editor/canvas/view_3d/collision_shape_lines.*`, the 2D shape green; the
   selected one bright): depth-tested like the grid, but a hidden part shows at a quarter (`ViewLine::behindAlpha`)
@@ -2899,6 +3079,116 @@ The second sound step agreed after phase 16 became the peripherals (Furnace musi
   there, and effects aren't loaded at run time); texture frames need an Aseprite file (PNGs are one frame).
   Tests: tests/render/test_particles.cpp, test_particle_quads.cpp, tests/nodes/3d/test_particles3d.cpp,
   tests/asset_pipeline/test_effect_converter.cpp. Demo: examples/cube `sparks`.
+
+## Navigation (G12, 2026-12-13)
+
+The plan and the owner's decisions: docs/engine-gaps-plan.md, G12.
+
+- **Built (G12a): grid search and 2D.** `core/navigation/` is plain integer C++: `NavigationGrid` (one
+  bit a cell, 8 neighbours, costs 10/14, octile estimate, no corner cutting; `lineOpen` is a supercover
+  line with the same corner rule), `PathSearch<Graph>` (A* with a binary heap and decrease-key, so the
+  open list never holds a node twice; `step(budget)` gives the same path however it is split),
+  `StringPull<Graph>` (walks back from the goal, keeps the 32 points nearest the start, `truncated` past
+  that), `NavigationQueue<Graph>` (requests linked in by their owners, served in order; work units are
+  expansions plus cells looked at by string pulling; blocked ends snap to an open cell within 2).
+- **Memory.** `SearchMemory::shared()`: 16 bytes a cell of the largest region (8 scratch with a stamp in
+  the cost's top byte, 8 open list), allocated with `new` when a region builds its grid on its first
+  frame and grown only by a larger map; its `user` keeps two regions' searches from interleaving. A
+  region's blocked bits are allocated the same way. Neither happens again while the map stays the same.
+- **Rows a power of two apart** (measured, melonDS, 2026-12-13): with `node % width` in the estimate, a
+  unit cost 11.0 us on average and the chase replay's worst navigation frame 1288 us (154 units); the
+  ARM9 has no divide instruction. The grid's stride is now the width rounded up to a power of two, so x
+  and y are a mask and a shift; the search memory holds the unused node numbers past the width. That
+  gave 9.0 us a unit, 1073 us for the worst frame: division was a fifth of the cost.
+- **The search runs from ITCM.** `PathSearch::step` is `DL_HOT`, and everything it calls is
+  `DL_HOT_HELPER` (always inlined): GCC left the neighbour visit, its lambda and the heap's pop out of
+  line as Thumb in main RAM even with `step` in ITCM (`nm` on the ELF shows where each went). The
+  neighbours are listed into an array and handled in one loop, so the work isn't copied into each of the
+  8 neighbour cases: `step` is 3.4 KB of ITCM (7 KB before that). Measured (melonDS, chase replay):
+  4.0 us a unit at best, 4.7 on average; the worst frame 739 us for 154 units (4.8 us a unit).
+- **`expansionsPerFrame` defaults to 200** (recommended share, open to the owner's change: navigation under
+  1 ms of the 16.7 ms frame): 200 x 4.8 us = 960 us. A game with time to spare raises it per region.
+- **Nodes** (`nodes/2d/navigation/`, above physics): `NavigationRegion2D` (a tile with any shape on a
+  layer in `collisionMask` blocks; rebuilt when the `TileMapLayer`'s map changes, which is the only
+  change a tile map can have: there is no per-cell edit yet) and `NavigationAgent2D` (a child of a
+  `CharacterBody2D`; replans when the target leaves `replanDistance` cells of the last goal, or once when
+  stuck; a corner counts as passed within an eighth of a cell, since half a cell let the body cut the
+  corner and rest on the wall's edge).
+- **Changed from the plan:** `expansionsPerFrame` is a property of the region, not a project setting
+  (the region owns the queue, and project settings don't reach the engine at run time); each region has
+  its own queue, sharing the one search memory.
+- **Editor:** `NavigationRegionGizmo` tints blocked cells of the selected region; Ctrl+click places a
+  preview start and goal (handles to drag) and draws the search's cells, the pulled points and the
+  expansions.
+- Tests: tests/core/test_navigation.cpp, tests/nodes/2d/test_navigation2d.cpp. Demo: examples/showcase
+  `chase` (map written by make_chase_map.py), replay `replays/chase_run.txt`: on the PC, 9 of 900
+  frames do navigation work, at most 154 units.
+- **Measured on the overlay**, since melonDS's log can't be read by a session: regions add their queue's
+  ticks and units to `navigationFrameCost` (`core/navigation/navigation_cost.h`), and the frame-time
+  overlay's last row, `nav Xus Yu A/Bns`, shows, since the start and over frames with work only, the
+  slowest navigation frame (X us, Y units) and a unit's cost in ns on average (A) and at best (B, over
+  frames of 32 units or more). Best, because a frame with no work once timed 1162 us: something outside
+  the search can land in the window, and that only adds time.
+- **Built (G12b): 3D bake, agents and editor.** `NavigationHeightGrid` (core) is the second data source:
+  per cell a height byte and a flags byte (`WALKABLE`, `FLYABLE` from the bake, `CLOSED` at run time),
+  rows a power of two apart as in 2D. One grid object is one way of moving: a walker needs `WALKABLE`
+  and steps at most `maxStepUnits` between neighbours (a diagonal also between its side cells and the
+  corner cell); a flier needs `FLYABLE` and ignores heights. `grid_walks.h` holds the supercover line and
+  the nearest open cell for both grid kinds, with `stepOpen` asked at every step, so string pulling never
+  makes a straight run over a step the search would refuse.
+- **The bake** (`asset_pipeline/navigation/navigation_baker.h`, between `models/` and `scenes/`) asks the
+  engine's own physics, so it sees shapes and meshes as the game's bodies do: per cell a ray down from
+  30 m above the region (the first surface no steeper than `maxSlope`; steeper ones are passed through,
+  so a pitched roof doesn't become the floor), a capsule from `maxStep` to `agentHeight` above the floor
+  for "room to stand and no wall within the radius", a ball at `flyHeight` for flyable. Only
+  `StaticBody3D`s on `collisionMask` count. Heights are 255 steps from the lowest floor to the highest.
+  `overrides` (text, one rectangle a line, `navigation_overrides.h`) are applied last. Recast is credited
+  for the ideas.
+- **Where the bake lives.** The scene run (dlscene) loads each scene that has a region (itself, or
+  through an instance) into a tree of its own in editor mode, with the models' collision meshes
+  converted whole, and writes a `NavigationBake` per region into scenes.cpp, named
+  `"<scene>:<path from the scene's root>"`; the build prints each bake's cells and time (looktest: 32x32,
+  4 ms). The region finds its bake by that name's hash on its first frame and copies only the flags to
+  RAM (heights stay in the ROM data). The PC host and the editor convert scenes as they run, so they set
+  `NavigationRegion3D::bakeMissing` to `bakeLive`, which bakes from the live tree (static bodies are
+  placed when they enter, before any process). On the DS the pointer is null and a missing bake panics.
+- **Changed from the plan:** the flags byte has `CLOSED` rather than "room for 6 more" (setBlocked must
+  open a cell back to what the bake found); the region has `collisionMask` and `expansionsPerFrame`; the
+  agent has `gravity` (the plan left vertical velocity "to gravity", and `CharacterBody3D` adds none);
+  walk and fly requests have a queue each in the region, sharing one budget and taking turns going first.
+  `Particles3D` no longer logs a missing effect in editor mode (the bake's load has no effects).
+- **Measured** (melonDS, looktest `walk_up_the_steps.txt` with a walker and a flier chasing the wizard):
+  4.4 us a unit on average, 1.5 us at best; the worst navigation frame 1212 us for 203 units at the
+  default 200. Lowered to 160 the worst was 1142 us: barely less, so most of it is the outside time
+  noted above, not the search. A 3D unit costs no more than a 2D one, so the default stays 200
+  (200 x 4.4 = 880 us). `PathSearch<NavigationHeightGrid>::step` is 4 KB of ITCM, nothing of it out of
+  line (`nm`).
+- **Editor** (`editor/canvas/view_3d/navigation_region_tool.h`): a selected region's cells as squares on
+  their floors coloured by flags; a bar with Bake, Paint (a toggle: while on, a drag paints overrides, one
+  undoable step a stroke, and clicks select nothing), the brush's value and size, and Walk / Fly;
+  Ctrl+click twice previews a path. Buttons and fields drawn over the 3D picture used translucent hover
+  colours, so a bright sky showed through: the style now mixes those with the panel colour once
+  (`monitor_style.cpp`, `solidOnPanel`), the same on panels and solid over the picture.
+- Tests: tests/core/test_navigation_height_grid.cpp, tests/asset_pipeline/test_navigation_bake.cpp,
+  tests/nodes/3d/test_navigation3d.cpp. Demo: examples/looktest `play` (Walker, Wisp; the brambles'
+  body is on layer 2, which the bake doesn't see, and closes its cells until burned).
+
+## Dialogue (2026-12-13; plan and state in docs/dialogue-plan.md)
+
+- **Built (D1, 2026-12-13): ink stories in the build.** Writers use ink, inkle's language. inkcpp,
+  a C++ runtime for it, is vendored in `third_party/inkcpp/` (its README lists the local changes:
+  three bug fixes, the crash screen for its checks, run-time strings in a fixed block, and the
+  limits as `DL_INK_*` settings a game can raise, with measured defaults). Playing a story allocates
+  nothing; its storage, about 20 KB on the ARM9, is made with its globals and runner. The runtime is in
+  every ROM's and PC host's link, and the linker drops it from a game that plays no story (the
+  showcase's code is the same size to the byte). Each `dialogue/NAME.ink` directly in the folder is
+  a story; files in subfolders are parts that stories INCLUDE. duality.mk runs inklecate (inkle's
+  compiler, a .NET program in `toolchain/inklecate/`, not in git) to JSON, then `tools/dlstory`
+  (inkcpp's compiler, built once into `build/tools/`) to `build/nitrofs/dialogue/NAME.bin`. Any
+  `.ink` change recompiles every story; a deleted story leaves the ROM's files. A broken story stops
+  the build with inklecate's message. Tests: tests/third_party/test_inkcpp.cpp (a story played
+  through, a full fixed limit, no allocation during play, the string block). Not yet: the DialogueRunner node (D3), inklecate
+  in the full zips, inklecate's errors in the editor's Output panel (D5).
 
 ## Rules that keep a 3DS port possible
 
@@ -3091,7 +3381,7 @@ discussion before it's built.
 | D2 | A palette per texture (Phase 6): 4bpp if ≤ 15 colours, else 8bpp with an extended palette | Slots per screen, reference-counted; the shared palette of procedural textures is extended palette 0. (Until 6a: one shared 256-colour palette) |
 | D3 | Global transforms computed once after `process()` | Inside `process()` they are one frame old |
 | D4 | Large images on tiled 8bpp layers BG2/BG3, distinct tiles stored once, the window on screen written by the renderer (6c) | Any size up to 1023 distinct tiles; clipped and scrolled; rebuilt only per 8 pixels of movement. One image per layer and screen |
-| - | Build-time budgets (G2, 2026-12-11): the scene run adds up each scene file, instances included, and fails on 3D textures that don't fit its VRAM recipe; the model run fails a collision mesh too dense for one body (`mostTrianglesNearABody`, the import setting `collisionBody`); polygons and vertices past 90 % warn. Totals print with the build's report and show in the editor's asset inspector | The scene run reads the model run's `models.costs.json` (`asset_costs.h`) instead of encoding the models' textures again (23 s on the look test), so make runs it after the model run |
+| - | Build-time budgets (G2, 2026-12-11): the scene run adds up each scene file, instances included, and fails on 3D textures that don't fit its VRAM recipe; the model run fails a collision mesh too dense for one body (`mostTrianglesNearABody`, the import setting `collisionBody`); polygons and vertices past 90 % warn (Sprite3D, particles and 2D sprites drawn through 3D count a quad each), as do group memberships past 90 % of the game's `groupMemberships` limit. Limits are the game's own: dlscene is built with its `LIMIT_DEFINES`. Totals print with the build's report and show in the editor's asset inspector | The scene run reads the model run's `models.costs.json` (`asset_costs.h`) instead of encoding the models' textures again (23 s on the look test), so make runs it after the model run |
 | - | Fixed step locked to VBlank, no `dt` | Accumulator catch-up possible later |
 | - | Global input snapshot per frame | |
 | - | Screen gap G = 64 px | Configurable |
@@ -3102,3 +3392,5 @@ discussion before it's built.
 | - | Platform-neutral core; DS-shaped platform interface; the platform is chosen at link time | |
 | - | Editor is bespoke (Dear ImGui + SDL3), not Godot | It links the real engine code |
 | - | A scene per screen (2026-11-28): a scene file's `"layout"` is Dual (both screens) or Single (one, its own world); two `SceneTree`s in a `SceneStage`, one per 2D engine, sharing one block of scene memory from its two ends; moving or swapping flips the engines' screens (one register bit). `Engine` and `Screen` are separate types (Option A) | The alternative, one tree with a root per screen, would split physics, cameras, GUI and pools inside. Autoloads stay "later" for state that belongs to no screen |
+| - | Groups (G5, 2026-12-11): a node's groups are `core::hashName` IDs in one fixed table of 128 {group, node} pairs shared by both trees, kept while the node exists (in the tree or not); queries scan the table and skip nodes outside the asking tree | 1 KB of RAM, no bytes on `Node` (the count shares padding with two bit-field flags). A scene file's `"groups"` key, version 9 of the binary; the inspector adds and removes them |
+| - | Dialogue in ink (D0/D1, 2026-12-13): inkcpp vendored with fixed limits, stories compiled into the ROM's files by inklecate and dlstory | No format of our own. +118 KB of ARM9 code in a game that plays a story, nothing in one that doesn't; worst line 3.6 ms on the DSi |

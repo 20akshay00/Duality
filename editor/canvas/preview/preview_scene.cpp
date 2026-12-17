@@ -64,6 +64,12 @@ void PreviewScene::unload()
     instanceRoots_.clear();
 }
 
+void PreviewScene::setTreeMemory(size_t sceneBytes, size_t frameBytes)
+{
+    sceneBytes_ = sceneBytes;
+    frameBytes_ = frameBytes;
+}
+
 void PreviewScene::rebuild(const std::string &sceneName, const std::string &sceneText, const ProjectAssets &assets,
                            const std::vector<std::string> &sceneNames, const SceneTextSource &sources,
                            std::vector<std::string> &problems, std::optional<Engine> engine)
@@ -84,9 +90,11 @@ void PreviewScene::rebuild(const std::string &sceneName, const std::string &scen
     // The engine a Single scene draws with, as the game starts (no swap): its screen's.
     const SceneSettings settings = sceneSettings(data_);
     const Engine wanted = engine ? *engine : settings.screen == Screen::Bottom ? Engine::Sub : Engine::Main;
-    if (tree_->engine() != wanted)
+    if (tree_->engine() != wanted || treeSceneBytes_ != sceneBytes_ || treeFrameBytes_ != frameBytes_)
     {
-        tree_ = std::make_unique<SceneTree>(wanted);
+        tree_ = std::make_unique<SceneTree>(wanted, sceneBytes_, frameBytes_);
+        treeSceneBytes_ = sceneBytes_;
+        treeFrameBytes_ = frameBytes_;
         tree_->setEditorMode(true);
     }
     try
@@ -196,6 +204,7 @@ void PreviewScene::renderScreens(uint32_t *top, uint32_t *bottom, const PreviewS
         if (u.count > 0)
             emulator.uploadBgTiles(s, BgLayer::Labels, u.first, u.source, u.count);
     }
+    emulator.commitFrame(display_); // the frame's queued VRAM rewrites and waiting frees (G11)
     try
     {
         emulator.runGeometry(display_.threeD); // drawn if the main engine's plan gives BG0 to 3D

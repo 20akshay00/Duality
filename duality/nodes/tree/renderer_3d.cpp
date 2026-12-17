@@ -9,6 +9,8 @@
 #include "duality/nodes/3d/rear_plane3d.h"
 #include "duality/nodes/3d/shadow_volume3d.h"
 #include "duality/nodes/3d/skeleton3d.h"
+#include "duality/nodes/3d/sky3d.h"
+#include "duality/nodes/3d/sprites/sprite3d.h"
 #include "duality/nodes/3d/sub_viewport.h"
 #include "duality/platform/display_state.h"
 #include "duality/platform/geometry_list.h"
@@ -16,6 +18,7 @@
 #include "duality/platform/texel_format.h"
 #include "duality/render/3d/fog_table.h"
 #include "duality/render/3d/particle_quads.h"
+#include "duality/render/3d/world_sprite_quads.h"
 #include "duality/render/textures/texture.h"
 #include "duality/render/textures/textures_3d.h"
 
@@ -56,6 +59,7 @@ struct Scene3D
     int lightCount = 0;
     bool toon = false, highlight = false; // a visible mesh uses them
     const RearPlane3D *rearPlane = nullptr; // the last in tree order
+    const Sky3D *sky = nullptr;             // the last visible one in tree order
 };
 
 void survey(const Node &node, Scene3D &scene)
@@ -66,6 +70,8 @@ void survey(const Node &node, Scene3D &scene)
         scene.rearPlane = plane;
     if (const Node3D *n3 = node.as<Node3D>(); n3 && !n3->isVisibleInTree())
         return; // hidden: its subtree too
+    if (const Sky3D *sky = node.as<Sky3D>())
+        scene.sky = sky;
     if (const DirectionalLight3D *light = node.as<DirectionalLight3D>())
         if (scene.lightCount < DirectionalLight3D::MAX_LIGHTS)
             scene.lights[scene.lightCount++] = light;
@@ -154,6 +160,7 @@ struct Walk
     Vector3 viewPoint; // meshInView's point
     struct Later *later; // translucent meshes, drawn after the walk
     OutlineGroups *outlines;
+    BillboardAxes upright; // Sprite3D::uprightAxes for this camera
 };
 
 // A translucent mesh kept for the end of the frame. Its matrix is worked out again then (few bytes on the
@@ -166,6 +173,7 @@ struct DeferredMesh
     const Particles3D *particles; // or a Particles3D's layers
     fx12 depth;  // its origin's z in the camera's view (more negative: farther)
     bool shadow; // a shadow volume (or a mesh with a shadowVolume material): drawn before the see-through meshes
+    const Sprite3D *sprite = nullptr; // or a see-through Sprite3D (depth: its pivot's)
 };
 struct Later
 {
@@ -173,6 +181,10 @@ struct Later
     int count = 0;
     int culled = 0;
     ParticleQuadCounts particles; // all Particles3D's drawn this frame
+    // Opaque Sprite3Ds, drawn together after the walk so that a run of one look shares a BEGIN.
+    const Sprite3D *opaqueSprites[MAX_OPAQUE_SPRITES];
+    int opaqueSpriteCount = 0;
+    SpriteQuadCounts sprites; // all Sprite3Ds drawn this frame
 };
 
 // The picture of the SubViewport a material names; not ready without one of that name.
@@ -342,10 +354,64 @@ void drawParticles(const Particles3D &particles, const Walk &walk)
     }
 }
 
+// One Sprite3D through `writer` (render/3d/world_sprite_quads.h), counted in the frame's totals.
+void drawSprite(const Sprite3D &sprite, WorldSpriteWriter &writer, const Walk &walk)
+{
+    WorldSprite s;
+    if (sprite.worldSprite(walk.view.inverseRotation, walk.view.origin, walk.upright, s))
+        writer.add(s);
+    else
+        walk.later->sprites.leftOut++;
+}
+
+void countSprites(const WorldSpriteWriter &writer, const Walk &walk)
+{
+    SpriteQuadCounts &total = walk.later->sprites;
+    total.quads += writer.quads();
+    total.begins += writer.begins();
+    total.leftOut += writer.leftOut();
+}
+
+// A Sky3D's meshes (drawSky): in tree order, none culled or sorted.
+void addSkyMeshes(const Node &node, const Walk &walk)
+{
+    if (const Node3D *n3 = node.as<Node3D>(); n3 && !n3->isVisibleInTree())
+        return;
+    MeshMatrix matrix;
+    const Skeleton3D *skeleton = nullptr;
+    if (const MeshInstance3D *instance = node.as<MeshInstance3D>())
+        if (const Mesh *mesh = instance->mesh;
+            mesh && (mesh->boneCount == 0 || (skeleton = skeletonFor(*instance, *mesh))) &&
+            meshMatrix(walk.view, instance->globalTransform(), mesh->scaleShift, matrix))
+            drawInstance(*instance, skeleton, matrix, walk);
+    for (const Node &child : node.children())
+        addSkyMeshes(child, walk);
+}
+
+// The sky first: seen from its own origin (the camera's turn only) through the camera's projection made
+// atTheBack, then the camera's projection back from the stack (the DS keeps one; drawHalf narrows both).
+void drawSky(const Sky3D &sky, const ViewPoint &camera, bool wBuffer, const Walk &walk)
+{
+    GeometryList &list = walk.list;
+    list.matrixMode(GxMatrixMode::Projection);
+    list.matrixPush();
+    list.viewProjection(camera.projection.atTheBack(wBuffer ? camera.zFar : fx12(1)).toGx());
+    list.matrixMode(GxMatrixMode::PositionVector);
+    const CameraView fromSky{walk.view.inverseRotation, sky.globalPosition()};
+    const Walk skyWalk{fromSky,       walk.scene, walk.table,     walk.ambient, walk.list, walk.owners,
+                       walk.viewports, false,     walk.viewPoint, walk.later,   walk.outlines, walk.upright};
+    addSkyMeshes(sky, skyWalk);
+    list.matrixMode(GxMatrixMode::Projection);
+    list.matrixPop();
+    list.matrixMode(GxMatrixMode::PositionVector);
+}
+
 void addMeshes(const Node &node, const Walk &walk)
 {
     if (const Node3D *n3 = node.as<Node3D>(); n3 && !n3->isVisibleInTree())
         return; // hidden: its subtree too
+    if (node.as<Sky3D>())
+        return; // drawn by drawSky
     if (const MeshInstance3D *instance = node.as<MeshInstance3D>())
     {
         MeshMatrix matrix;
@@ -380,6 +446,26 @@ void addMeshes(const Node &node, const Walk &walk)
         else if (later.count < MAX_SORTED_TRANSLUCENT)
             later.meshes[later.count++] = DeferredMesh{nullptr, nullptr, nullptr, particles, depth, false};
     }
+    else if (const Sprite3D *sprite = node.as<Sprite3D>())
+    {
+        // Opaque ones together after the walk, see-through ones among the translucent meshes by the pivot;
+        // past either list's room, drawn now on their own.
+        Later &later = *walk.later;
+        if (!sprite->translucent() && later.opaqueSpriteCount < MAX_OPAQUE_SPRITES)
+            later.opaqueSprites[later.opaqueSpriteCount++] = sprite;
+        else if (sprite->translucent() && later.count < MAX_SORTED_TRANSLUCENT)
+        {
+            const fx12 depth = (walk.view.inverseRotation * (sprite->globalPosition() - walk.view.origin)).z;
+            later.meshes[later.count++] = DeferredMesh{nullptr, nullptr, nullptr, nullptr, depth, false, sprite};
+        }
+        else
+        {
+            WorldSpriteWriter writer(walk.list);
+            drawSprite(*sprite, writer, walk);
+            writer.finish();
+            countSprites(writer, walk);
+        }
+    }
     else if (const ShadowVolume3D *volume = node.as<ShadowVolume3D>())
     {
         MeshMatrix matrix;
@@ -407,8 +493,21 @@ bool drawnAfter(const DeferredMesh &a, const DeferredMesh &b)
     return a.depth > b.depth;
 }
 
+// The opaque Sprite3Ds the walk kept, in one run.
+void addOpaqueSprites(const Walk &walk)
+{
+    Later &later = *walk.later;
+    if (later.opaqueSpriteCount == 0)
+        return;
+    WorldSpriteWriter writer(walk.list);
+    for (int i = 0; i < later.opaqueSpriteCount; i++)
+        drawSprite(*later.opaqueSprites[i], writer, walk);
+    writer.finish();
+    countSprites(writer, walk);
+}
+
 // The shadow volumes, then the translucent meshes farthest first (an insertion sort: stable, and few of
-// them).
+// them). See-through sprites next to each other in that order share a run.
 void addTranslucent(const Walk &walk)
 {
     Later &later = *walk.later;
@@ -424,7 +523,16 @@ void addTranslucent(const Walk &walk)
     {
         const DeferredMesh &m = later.meshes[i];
         MeshMatrix matrix;
-        if (m.particles)
+        if (m.sprite)
+        {
+            WorldSpriteWriter writer(walk.list);
+            for (; i < later.count && later.meshes[i].sprite; i++)
+                drawSprite(*later.meshes[i].sprite, writer, walk);
+            i--; // the loop's own step moves past the last sprite
+            writer.finish();
+            countSprites(writer, walk);
+        }
+        else if (m.particles)
             drawParticles(*m.particles, walk);
         else if (m.volume)
         {
@@ -560,8 +668,8 @@ bool nearer(const PickHit &a, const PickHit &b)
 
 void pickMeshes(Node &node, const CameraView &view, Vector3 viewPoint, int layers, PickHit &best, bool &ran)
 {
-    if (const Node3D *n3 = node.as<Node3D>(); n3 && !n3->isVisibleInTree())
-        return;
+    if (const Node3D *n3 = node.as<Node3D>(); n3 && (!n3->isVisibleInTree() || node.as<Sky3D>()))
+        return; // (the sky is behind everything: never picked)
     if (MeshInstance3D *instance = node.as<MeshInstance3D>(); instance && (instance->layers & layers))
     {
         MeshMatrix matrix;
@@ -848,8 +956,12 @@ Frame3D build(const Node &root, GeometryList &list, ThreeDState &out, const View
     OutlineGroups outlines;
     const Walk walk{cv,       scene,     frame.table, uint16_t(env.ambientLightColor.value & 0x7FFF),
                     list,     owners,    viewports,   prepareCulling(view->projection),
-                    Vector3{0, 0, -(view->zNear + view->zFar) / 2}, &later, &outlines};
+                    Vector3{0, 0, -(view->zNear + view->zFar) / 2}, &later, &outlines,
+                    Sprite3D::uprightAxes(cv.inverseRotation)};
+    if (scene.sky)
+        drawSky(*scene.sky, *view, env.wBuffer, walk);
     addMeshes(root, walk);
+    addOpaqueSprites(walk);
     addTranslucent(walk);
     for (int g = 0; g < 8; g++)
         if (outlines.taken >> g & 1)
@@ -857,6 +969,7 @@ Frame3D build(const Node &root, GeometryList &list, ThreeDState &out, const View
     frame.translucent = later.count > 0;
     frame.culled = later.culled;
     frame.particles = later.particles;
+    frame.sprites = later.sprites;
     // A group both an outline colour and a plain polygonId use shows the outline colour on both.
     frame.outlinesLeftOut = outlines.leftOut;
     for (int g = 0; g < 8; g++)

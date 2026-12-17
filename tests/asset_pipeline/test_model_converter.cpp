@@ -1,5 +1,6 @@
 // Tests for the model converter (duality/asset_pipeline/models/model_converter.h): glTF files made here in memory
-// (their buffers as data: URIs) -> strips that keep every triangle and its winding, surfaces per
+// (their buffers as data: URIs) -> strips that keep every triangle and its winding, triangles paired
+// into quads (and the pairs that must stay triangles), quad strips, surfaces per
 // material, the scale shift, materials, PNG textures, the scene (names, rotations, the converter
 // accepts it), the errors with reasons, the import settings and models.cpp; skins and animations
 // (3D-14), down to a skinned bar bending on the PC's geometry engine under an AnimationPlayer.
@@ -217,7 +218,93 @@ TEST(model_strips_keep_every_triangle_and_its_winding)
     CHECK(sent < triangles.size() * 2 / 3); // well under three vertices a triangle
 }
 
-TEST(model_square_becomes_one_strip_in_a_scene)
+TEST(model_quad_strips_keep_every_quad_and_its_winding)
+{
+    std::vector<float> positions;
+    std::vector<uint32_t> triangles;
+    grid(6, positions, triangles);
+    std::vector<QuadCornerInfo> vertices(positions.size() / 3);
+    for (size_t i = 0; i < vertices.size(); i++)
+        vertices[i] = {{positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]}, {positions[i * 3] / 8, 0}, 0};
+    const QuadPairing pairing = pairQuads(triangles, vertices);
+    CHECK(pairing.quads.size() == 36 * 4 && pairing.triangles.empty());
+
+    // A quad turned so its smallest index comes first.
+    auto turned = [](std::array<uint32_t, 4> q) {
+        std::rotate(q.begin(), std::min_element(q.begin(), q.end()), q.end());
+        return q;
+    };
+    const QuadRuns runs = makeQuadStrips(pairing.quads);
+    std::multiset<std::array<uint32_t, 4>> want, got;
+    for (size_t i = 0; i < pairing.quads.size(); i += 4)
+        want.insert(turned({pairing.quads[i], pairing.quads[i + 1], pairing.quads[i + 2], pairing.quads[i + 3]}));
+    size_t sent = runs.quads.size();
+    for (const auto &s : runs.strips) // read the DS's way: quad k = v[2k], v[2k+1], v[2k+3], v[2k+2]
+    {
+        sent += s.size();
+        for (size_t k = 0; 2 * k + 3 < s.size(); k++)
+            got.insert(turned({s[2 * k], s[2 * k + 1], s[2 * k + 3], s[2 * k + 2]}));
+    }
+    for (size_t i = 0; i < runs.quads.size(); i += 4)
+        got.insert(turned({runs.quads[i], runs.quads[i + 1], runs.quads[i + 2], runs.quads[i + 3]}));
+    CHECK(got == want);
+    CHECK(runs.strips.size() == 6 && runs.quads.empty() && sent == 6 * 14); // a strip a row: 2n + 2 vertices
+}
+
+TEST(model_bent_concave_remapped_and_two_bone_pairs_stay_triangles)
+{
+    // Square a, b, c, d (0..3) as two triangles; d (3) is moved to make each case.
+    auto pairs = [](QuadCornerInfo d, double cUv = 1, int cBone = 0) {
+        std::vector<QuadCornerInfo> v = {{{0, 0, 0}, {0, 0}, 0}, {{1, 0, 0}, {1, 0}, 0}, {{1, 1, 0}, {1, cUv}, cBone}, d};
+        return pairQuads({0, 1, 2, 0, 2, 3}, v).quads.size() / 4;
+    };
+    CHECK(pairs({{0, 1, 0}, {0, 1}, 0}) == 1);         // flat
+    CHECK(pairs({{0, 1, 0.01}, {0, 1}, 0}) == 1);      // bent 0.8 degrees: within MAX_QUAD_BEND_DEGREES
+    CHECK(pairs({{0, 1, 0.1}, {0, 1}, 0}) == 0);       // bent 8 degrees
+    CHECK(pairs({{1.5, 2, 0}, {1.5, 2}, 0}) == 0);     // concave at c (an arrowhead)
+    CHECK(pairs({{0, 1, 0}, {0.1, 1}, 0}) == 0);       // d's texture coordinate off the mapping
+    CHECK(pairs({{0, 1, 0}, {0, 1}, 0}, 0.5) == 0);    // c's: the texture would bend along the diagonal
+    CHECK(pairs({{0, 1, 0}, {0, 1}, 0}, 1, 1) == 0);   // c follows another bone
+    CHECK(pairs({{0, 1, 0}, {0, 1}, 1}, 1, 1) == 0);   // two of four follow another bone
+}
+
+TEST(model_cube_becomes_six_quads_and_a_texture_seam_stays_triangles)
+{
+    // A cube as an exporter writes it: each face two triangles, one after the other.
+    const std::vector<float> cube = {0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1};
+    const std::vector<uint16_t> faces = {
+        0, 3, 2, 0, 2, 1, // back (-z)
+        4, 5, 6, 4, 6, 7, // front (+z)
+        0, 1, 5, 0, 5, 4, // bottom (-y)
+        3, 7, 6, 3, 6, 2, // top (+y)
+        0, 4, 7, 0, 7, 3, // left (-x)
+        1, 2, 6, 1, 6, 5, // right (+x)
+    };
+    auto surface = [](Gltf &g, ModelImportSettings s = {}) {
+        Result r = convert(g, s);
+        return r.ok ? r.model.meshes[0].surfaces[0] : ConvertedSurface{};
+    };
+    Gltf g;
+    g.node({{"name", "Box"}, {"mesh", g.mesh("Box", json::array({g.primitive(cube, faces)}))}});
+    const ConvertedSurface box = surface(g);
+    CHECK(box.polygons == 6 && box.stripQuads + box.listQuads == 6 && box.strips == 0 && box.listTriangles == 0);
+    CHECK(box.quadStrips == 1 && box.stripQuads == 4 && box.listQuads == 2); // round the sides, then the lids
+
+    ModelImportSettings off;
+    off.quads = false;
+    CHECK(surface(g, off).polygons == 12);
+
+    // A square whose two triangles meet along a texture seam: the edge's vertices have other
+    // coordinates in each triangle, so they are other vertices and the triangles share no edge.
+    const std::vector<float> square = {0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0};
+    const std::vector<float> uvs = {0, 0, 0.5f, 0, 0.5f, 0.5f, 0.5f, 0.5f, 1, 1, 0.5f, 1};
+    Gltf seam;
+    seam.node({{"name", "Seam"},
+               {"mesh", seam.mesh("Seam", json::array({seam.primitive(square, {0, 1, 2, 3, 4, 5}, -1, {}, uvs)}))}});
+    CHECK(surface(seam).polygons == 2);
+}
+
+TEST(model_square_becomes_one_quad_in_a_scene)
 {
     Gltf g;
     const int mesh = g.mesh("Quad.001", json::array({g.primitive(SQUARE, SQUARE_TRIANGLES)}));
@@ -228,7 +315,7 @@ TEST(model_square_becomes_one_strip_in_a_scene)
     const ConvertedMesh &m = r.model.meshes[0];
     CHECK(m.name == "m/Quad_001" && m.surfaces.size() == 1 && m.scaleShift == 0);
     const ConvertedSurface &s = m.surfaces[0];
-    CHECK(s.polygons == 2 && s.vertices == 4 && s.strips == 1 && s.listTriangles == 0);
+    CHECK(s.polygons == 1 && s.vertices == 4 && s.listQuads == 1 && s.strips == 0 && s.listTriangles == 0);
     CHECK(s.material.empty());
     // One normal (+z, shared), four vertices, Begin and End: two group headers, Begin's and the
     // normal's parameter, 4 x Vertex16's two, and the closing dummy word (End has none).
@@ -241,11 +328,11 @@ TEST(model_square_becomes_one_strip_in_a_scene)
     CHECK(scene["nodes"][1]["name"] == "Body" && scene["nodes"][1]["type"] == "MeshInstance3D");
     CHECK(scene["nodes"][1]["parent"] == "." && scene["nodes"][1]["props"]["mesh"] == "m/Quad_001");
     CHECK(scene["nodes"][1]["props"]["position"] == json::array({1.0, 2.0, 3.0}));
-    CHECK(r.model.report.polygons == 2 && r.model.report.vertices == 4);
+    CHECK(r.model.report.polygons == 1 && r.model.report.vertices == 4);
 
     // The scene converter takes it once the mesh is registered.
     MeshSurface surface{s.words.data(), int(s.words.size()), s.polygons, s.vertices, 0};
-    Mesh registered{m.name.c_str(), core::hashName(m.name.c_str()), &surface, 1, 2, 4, 0, AABB{}};
+    Mesh registered{m.name.c_str(), core::hashName(m.name.c_str()), &surface, 1, s.polygons, s.vertices, 0, AABB{}};
     MeshEntry entry(registered);
     CHECK(Mesh::find("m/Quad_001") == &registered);
     CHECK(convertScene(r.model.sceneJson).ok());
@@ -273,7 +360,7 @@ TEST(model_surfaces_per_material_and_materials_converted)
     CHECK(paint.albedoColor.red() == 23 && paint.albedoColor.green() == 31 && paint.albedoColor.blue() == 0); // 0.5 -> 188
     CHECK(glow.shadingMode == ShadingMode::Unshaded && glow.cullMode == CullMode::Back);
     CHECK(glow.emission.red() == 31 && glow.emission.green() == 0);
-    CHECK(r.model.report.polygons == 6); // both nodes
+    CHECK(r.model.report.polygons == 4); // both nodes: a quad and a triangle each
 
     json scene = json::parse(r.model.sceneJson, nullptr, true, true);
     CHECK(scene["nodes"][1]["name"] == "Car" && scene["nodes"][2]["name"] == "Car_2");
@@ -379,6 +466,53 @@ TEST(model_png_textures_resampled_and_jpeg_refused)
     CHECK(!jpeg.ok && mentions(jpeg.errors, "is a JPEG: export textures as PNG"));
 }
 
+TEST(model_textures_have_their_own_format_and_size)
+{
+    // Two 32x32 textures: the ruin's keeps the model-wide settings, the tuft's has its own.
+    std::vector<unsigned char> pixels(32 * 32 * 4, 255), png;
+    CHECK(lodepng::encode(png, pixels, 32, 32) == 0);
+    Gltf g;
+    const std::string uri = "data:image/png;base64," + base64(png);
+    g.doc["images"] = json::array({{{"name", "Ruin Stone"}, {"uri", uri}}, {{"name", "tuft"}, {"uri", uri}}});
+    g.doc["textures"] = json::array({{{"source", 0}}, {{"source", 1}}});
+    g.doc["materials"] = json::array({{{"name", "Stone"}, {"pbrMetallicRoughness", {{"baseColorTexture", {{"index", 0}}}}}},
+                                      {{"name", "Grass"}, {"pbrMetallicRoughness", {{"baseColorTexture", {{"index", 1}}}}}}});
+    const std::vector<float> uvs = {0, 1, 1, 1, 1, 0, 0, 0};
+    g.node({{"name", "Ruin"},
+            {"mesh", g.mesh("Ruin", json::array({g.primitive(SQUARE, SQUARE_TRIANGLES, 0, {}, uvs),
+                                                 g.primitive(SQUARE, SQUARE_TRIANGLES, 1, {}, uvs)}))}});
+
+    ModelImportSettings s;
+    std::vector<std::string> errors;
+    CHECK(parseModelImportSettings(R"({ "maxTextureSize": 16, "format3d": "Compressed4x4",
+                                        "textures": { "tuft": { "format3d": "Palette16", "maxTextureSize": 8 } } })",
+                                   "m.import.json", s, errors));
+    Result r = convert(g, s);
+    CHECK(r.ok && r.model.textures.size() == 2);
+    auto texture = [&](const std::string &name) -> const BakedTexture3D & {
+        for (const BakedArt &t : r.model.textures)
+            if (t.name == name)
+                return *t.texture3D;
+        CHECK(false);
+        return *r.model.textures[0].texture3D;
+    };
+    const BakedTexture3D &stone = texture("m/Ruin_Stone"), &tuft = texture("m/tuft");
+    CHECK(stone.format == TexelFormat::Compressed4x4 && stone.width == 16);
+    CHECK(tuft.format == TexelFormat::Palette16 && tuft.width == 8 && tuft.height == 8);
+
+    // A setting that names no image is an error naming the images there are.
+    ModelImportSettings typo;
+    CHECK(parseModelImportSettings(R"({ "textures": { "tufts": { "format3d": "Palette16" } } })", "m.import.json",
+                                   typo, errors));
+    Result t = convert(g, typo);
+    CHECK(!t.ok && mentions(t.errors, "'tufts' names no image of the model (its images: Ruin Stone, tuft)"));
+
+    CHECK(!parseModelImportSettings(R"({ "textures": { "tuft": { "format3d": "4x4", "size": 8 } } })",
+                                    "m.import.json", typo, errors));
+    CHECK(mentions(errors, "'textures': 'tuft': 'format3d': A3I5") &&
+          mentions(errors, "'textures': 'tuft': unknown key 'size' (format3d, maxTextureSize)"));
+}
+
 TEST(model_errors_say_what_to_do)
 {
     Gltf g; // nine materials on one mesh
@@ -411,10 +545,11 @@ TEST(model_import_settings_and_excluded_nodes)
     ModelImportSettings s;
     std::vector<std::string> errors;
     CHECK(parseModelImportSettings(R"({ "scale": 0.01, "upAxis": "Z", "normals": "flat", // cm
-                                        "exclude": ["Camera"], "maxTextureSize": 64, "vertexColors": false })",
+                                        "exclude": ["Camera"], "maxTextureSize": 64, "vertexColors": false,
+                                        "quads": false })",
                                    "m.import.json", s, errors));
     CHECK(s.scale == 0.01 && s.zUp && s.normals == ModelImportSettings::Normals::Flat && s.maxTextureSize == 64 &&
-          !s.vertexColors && s.exclude == std::vector<std::string>{"Camera"});
+          !s.vertexColors && !s.quads && s.exclude == std::vector<std::string>{"Camera"});
     CHECK(!parseModelImportSettings(R"({ "size": 2, "maxTextureSize": 2000 })", "m.import.json", s, errors));
     CHECK(mentions(errors, "unknown key 'size'") && mentions(errors, "'maxTextureSize': a whole number 8..1024"));
     CHECK(modelImportSettingsPath("models/ship.glb") == "models/ship.import.json");
@@ -455,7 +590,7 @@ TEST(models_cpp_defines_meshes_and_textures)
     const std::string cpp = modelsToCpp({r.model});
     CHECK(cpp.find("const Mesh dlModelMesh0{\"m/Quad\"") != std::string::npos);
     CHECK(cpp.find("MeshEntry dlModelEntry0(dlModelMesh0);") != std::string::npos);
-    CHECK(modelReportLine(r.model).find("models/m.gltf: 2 polygons, 4 vertices") == 0);
+    CHECK(modelReportLine(r.model).find("models/m.gltf: 1 polygons, 4 vertices") == 0); // one quad
     CHECK(linearToSrgb8(0) == 0 && linearToSrgb8(1) == 255 && linearToSrgb8(0.5) == 188);
 }
 
@@ -598,6 +733,36 @@ TEST(model_skin_becomes_a_skeleton_with_vertices_in_bone_space)
     CHECK(std::abs(b.poses[15 * 2 + 1].rotation[2] - 2896) <= 1 && std::abs(b.poses[15 * 2 + 1].rotation[3] - 2896) <= 1);
 }
 
+TEST(model_animation_markers_from_import_settings)
+{
+    Gltf g = skinnedBar(); // "Bend": one second
+    ModelImportSettings settings;
+    std::vector<std::string> errors;
+    CHECK(parseModelImportSettings(R"({ "playOnce": ["Bend"], "markers": { "Bend": { "Tip": 1, "Half": 0.5 } } })",
+                                   "m.import.json", settings, errors));
+    Result r = convert(g, settings);
+    CHECK(r.ok);
+    const ConvertedAnimation &a = r.model.animations[0];
+    CHECK(a.markers.size() == 2 && a.markers[0].name == "Half" && a.markers[1].name == "Tip"); // in time order
+    CHECK(a.markers[0].frameRaw == 7 * 4096 + 2048 && a.markers[1].frameRaw == 15 * 4096);   // in samples
+    const std::string cpp = modelsToCpp({r.model});
+    CHECK(cpp.find("{\"Half\", fx12::fromRaw(30720)},") != std::string::npos);
+    CHECK(cpp.find(", dlAnimationPoses0, dlAnimationMarkers0, 2};") != std::string::npos);
+
+    // A looping animation's end is its start; past the end, or an unknown animation, is an error.
+    ModelImportSettings looping;
+    looping.markers["Bend"] = {{"Round", 1.0}};
+    CHECK(convert(g, looping).model.animations[0].markers[0].frameRaw == 0);
+    ModelImportSettings late;
+    late.markers["Bend"] = {{"Never", 1.5}};
+    CHECK(!convert(g, late).ok);
+    ModelImportSettings unknown;
+    unknown.markers["Wave"] = {{"Hi", 0}};
+    Result u = convert(g, unknown);
+    CHECK(!u.ok && u.errors[0].find("no animation 'Wave'") != std::string::npos);
+    CHECK(!parseModelImportSettings(R"({ "markers": { "Bend": { "Tip": -1 } } })", "m.import.json", settings, errors));
+}
+
 TEST(model_skinned_bar_bends_on_the_geometry_engine)
 {
     Gltf g = skinnedBar();
@@ -665,7 +830,7 @@ TEST(model_collision_hints_make_static_bodies)
     CHECK(r.model.meshes.size() == 1 && r.model.meshes[0].name == "m/Floor");
     CHECK(r.model.collisionMeshNames == (std::vector<std::string>{"m/Floor", "m/Wall"}));
     CHECK(r.model.collisionMeshes.size() == 2 && r.model.collisionMeshes[1].triangleCount() == 2);
-    CHECK(r.model.report.polygons == 2); // the wall isn't drawn
+    CHECK(r.model.report.polygons == 1); // one quad: the wall isn't drawn
 
     json scene = json::parse(r.model.sceneJson, nullptr, true, true);
     CHECK(scene["nodes"].size() == 4);
@@ -679,7 +844,7 @@ TEST(model_collision_hints_make_static_bodies)
     const ConvertedMesh &m = r.model.meshes[0];
     const ConvertedSurface &s = m.surfaces[0];
     MeshSurface surface{s.words.data(), int(s.words.size()), s.polygons, s.vertices, 0};
-    Mesh registered{m.name.c_str(), core::hashName(m.name.c_str()), &surface, 1, 2, 4, 0, AABB{}};
+    Mesh registered{m.name.c_str(), core::hashName(m.name.c_str()), &surface, 1, s.polygons, s.vertices, 0, AABB{}};
     MeshEntry entry(registered);
     const CollisionMesh floorView = collisionMeshView(r.model.collisionMeshes[0]);
     const CollisionMesh wallView = collisionMeshView(r.model.collisionMeshes[1]);
@@ -712,7 +877,7 @@ TEST(model_collision_too_dense_for_a_body_fails_the_build)
     floorGrid(dense, 1, 8);
     Result r = convert(dense);
     CHECK(!r.ok && mentions(r.errors, "collision mesh 'm/Floor': up to 128 triangles near one body"));
-    CHECK(mentions(r.errors, "(DL_NEAR_PIECES)"));
+    CHECK(mentions(r.errors, "Pieces near a body"));
 
     // 32 triangles over 8 m: fine, and the report says how many at most.
     Gltf sparse;
@@ -720,7 +885,7 @@ TEST(model_collision_too_dense_for_a_body_fails_the_build)
     Result s = convert(sparse);
     CHECK(s.ok && s.errors.empty());
     CHECK(s.model.report.collisionTrianglesNearABody > 0 && s.model.report.collisionTrianglesNearABody <= 16);
-    CHECK(modelReportLine(s.model).find("near one body (the DS: 48)") != std::string::npos);
+    CHECK(modelReportLine(s.model).find("near one body (the limit: 48)") != std::string::npos);
 
     // The body's size comes from the import settings: a 1 m square floor in 4 x 4 (32 triangles) is fine for
     // the default body, but a 6 m wide one moving 2 m a frame gets them all from further away.

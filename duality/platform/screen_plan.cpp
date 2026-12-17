@@ -26,6 +26,14 @@ int ScreenPlan::layerWith(LayerRole role) const
     return -1;
 }
 
+ScreenPlan ScreenPlan::onSubEngine() const
+{
+    ScreenPlan p = *this;
+    if (p.roles[0] == LayerRole::ThreeD)
+        p.roles[0] = p.roles[1] == LayerRole::Debug ? LayerRole::Off : LayerRole::Debug;
+    return p;
+}
+
 // Block 0 (0-16 KB) holds the small things: the debug text's tiles (a font: under 4 KB, at the
 // start), the text layers' maps (2 KB each, from 4 KB), one Image layer's map (8 KB, from 8 KB).
 // Then, in 16 KB blocks: the labels' tiles (two blocks), the bitmaps (four blocks each, from

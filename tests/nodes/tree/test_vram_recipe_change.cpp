@@ -177,3 +177,16 @@ TEST(both_screens_changing_leave_before_the_new_recipe_applies)
     }
     restore2D();
 }
+
+// A 3D game's plan (BG0 "3D") on both engines: the sub engine can't draw 3D, so its BG0 shows the debug
+// text instead (frame times, printAt), which the plan would otherwise leave nowhere.
+TEST(the_sub_engine_shows_debug_text_where_the_plan_puts_3d)
+{
+    screen_plan::change(VramRecipe::bigTextures3D(), threeDPlan(), threeDPlan());
+    CHECK(screen_plan::current(Engine::Main).roles[0] == LayerRole::ThreeD);
+    CHECK(screen_plan::current(Engine::Sub).roles[0] == LayerRole::Debug);
+    const uint32_t before = screen_plan::generation(Engine::Sub);
+    screen_plan::change(Engine::Sub, threeDPlan()); // the same plan again: no new layout
+    CHECK(screen_plan::generation(Engine::Sub) == before);
+    restore2D();
+}

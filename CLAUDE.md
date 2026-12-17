@@ -19,7 +19,7 @@ docs/docs-site-plan.md (same one-piece-per-session rule; read its *Catching up*)
 | What | Command |
 |---|---|
 | Build a game | `build` in its folder (`build clean`, `build pc` for the PC host, `build registry`). Engine objects are shared in `duality/build/engine/`; after an engine change one DS + one PC build and the tests are enough |
-| Run | `run` (melonDS), `run desmume`, `run pc`; `run level3` starts in another scene. PC host keys: F2 shapes, F3 lid, F4 resource monitor, F5 restart, F6 pause, F7 step; `--mute --paused --monitor --scale N` |
+| Run | `run` (melonDS), `run desmume`, `run pc`; `run level3` starts in another scene. PC host keys: F2 shapes, F3 lid, F4 resource monitor, F5 restart, F6 pause, F7 step; `--mute --paused --monitor --scale N`. Replays (no window, no focus): `--input SCRIPT --frames N --capture F1,F2 PATH --print NODE:PROPERTY`, `--record SCRIPT` (architecture.md, "Debug tools"). On the DS: `build REPLAY=SCRIPT` -> `build/ds-replay/NAME.nds` plays it and shows the worst second's frame times at the end |
 | Tests | `tools\test.cmd` (`tools/test.mk`: the engine, `editor/document` and the editor's other plain-C++ parts) |
 | Editor | `tools\editor.cmd [GAME_FOLDER]`; `tools\editor.cmd build` builds only (fails to link while the editor runs) |
 | Debug the PC host | VS Code in `duality`, F5 (`build pc DEBUG=1`, gdb; stops at panics and UBSan traps) |
@@ -70,7 +70,7 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   place that names VRAM banks; `gx_command.h` + `geometry_list.h`: 3D commands; `pc/ds_display/`, `pc/ds_sound/`: the PC's SDL-free models of the DS hardware; `texel_format.h`,
   `texture_memory.h`: 3D texture formats and memory books) -> `render/` (`text/` -> `textures/` -> `2d/`,
   `3d/`), `audio/`,
-  `save/` -> `nodes/` (`object/` Node, registry, signals; `tree/` SceneTree, renderer, tweens, transitions,
+  `save/` -> `nodes/` (`object/` Node, registry, signals, groups; `tree/` SceneTree, renderer, tweens, transitions,
   SceneStage, `renderer_3d`; `io/` scene files; node types in `2d/` (`canvas/` -> `physics/`, `effects/`), `3d/` (with `physics/`), `audio/`, `gui/`) -> the game. Tests mirror the folders.
   `duality/asset_pipeline/` (the files a person edits and their converters: `project/` -> `art/` ->
   `sound/`, `fonts/`, `maps/`, `models/` -> `scenes/`; `source_code/`) and `tools/` (the programs, `dlscene`)
@@ -97,7 +97,7 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   (`DL_NODE`, code in the class, globals `inline`; the build writes its `DL_TYPE`). `project.json` (title,
   start scenes, console DS/DSi, collision layers, screen plan), `input.json` (actions). Showcase:
   `examples/showcase`. 3D levels with light baked by Blender scripts: docs/baked-3d-art.md (budgets, the
-  scripts' recipes, every pitfall found), worked example `examples/looktest`.
+  scripts' recipes, every pitfall found), worked examples `examples/looktest` and, in the cartoony look, `examples/wizard` (its CLAUDE.md: how to add art in that style).
 - **Subsystems and their walkthroughs** (in `docs/learning/`): scenes, instances, scripts, Dual/Single layout (scenes.html); art
   (art.html); maps (tilemaps.html); sound, chip sounds, microphone (sound.html); streamed music
   (streaming.html); compositor, windows, line effects (compositor.html); screen plan (screen-plan.html);

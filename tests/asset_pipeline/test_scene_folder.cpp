@@ -54,6 +54,19 @@ TEST(scene_run_starts_in_the_only_scene)
     CHECK(run.cpp.find("dlStartSceneOther = \"\"") != std::string::npos);
 }
 
+TEST(scene_run_without_scenes_has_no_start_scene)
+{
+    SceneRunInputs in; // a new game: no scene files yet
+    std::string fontsCpp;
+    GeneratedCpp run = makeScenesCpp(in, fontsCpp);
+    CHECK(run.ok());
+    CHECK(run.cpp.find("dlStartScene = \"\"") != std::string::npos);
+
+    in.start = "main"; // a start scene named but not made is still an error
+    run = makeScenesCpp(in, fontsCpp);
+    CHECK(hasError(run, "START_SCENE 'main' is not a scene"));
+}
+
 TEST(scene_run_needs_a_start_scene_among_several)
 {
     SceneRunInputs in;

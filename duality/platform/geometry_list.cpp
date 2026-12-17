@@ -13,14 +13,15 @@ void GeometryList::clear()
     primitiveVertices_ = 0;
     polygons_ = vertices_ = commands_ = 0;
     callCount_ = calledWords_ = 0;
-    viewportWord_ = projectionWord_ = -1;
+    viewportWord_ = -1;
+    projectionCount_ = 0;
 }
 
 void GeometryList::push(uint32_t word)
 {
     DL_ASSERT(count_ < capacity_,
-              "3D command list full: %d words (%d polygons, %d vertices so far); raise DL_GEOMETRY_WORDS in the "
-              "game's Makefile",
+              "3D command list full: %d words (%d polygons, %d vertices so far); raise it in Project "
+              "Settings > Engine limits > 3D command list",
               capacity_, polygons(), vertices_);
     words_[count_++] = word;
 }
@@ -75,9 +76,16 @@ void GeometryList::screenView(const GxMatrix4x4 &projection)
     viewport(0, 0, 255, 191);
     viewportWord_ = count_ - 1; // a command's parameters are the last words it pushed
     matrixMode(GxMatrixMode::Projection);
+    viewProjection(projection);
+}
+
+void GeometryList::viewProjection(const GxMatrix4x4 &projection)
+{
+    DL_ASSERT(projectionCount_ < MAX_VIEW_PROJECTIONS, "3D command list: more than %d view projections",
+              MAX_VIEW_PROJECTIONS);
     matrixLoad(projection);
-    projectionWord_ = count_ - GxMatrix4x4::WORD_COUNT;
-    projection_ = projection;
+    projectionWords_[projectionCount_] = count_ - GxMatrix4x4::WORD_COUNT;
+    projections_[projectionCount_++] = projection;
 }
 
 void GeometryList::drawHalf(ScreenHalf half)
@@ -89,12 +97,13 @@ void GeometryList::drawHalf(ScreenHalf half)
                                                         : gxViewport(0, 0, 255, 191);
     // The hardware's row i is the projection's column i (gx_matrix.h): word 4i + 0 feeds clip x, 4i + 3 clip w.
     const int32_t sign = half == ScreenHalf::Left ? 1 : -1;
-    for (int i = 0; i < GxMatrix4x4::WORD_COUNT; i++)
-    {
-        const int32_t *row = &projection_.words[i & ~3];
-        const bool xColumn = (i & 3) == 0 && half != ScreenHalf::Whole;
-        words_[projectionWord_ + i] = uint32_t(xColumn ? 2 * row[0] + sign * row[3] : projection_.words[i]);
-    }
+    for (int p = 0; p < projectionCount_; p++)
+        for (int i = 0; i < GxMatrix4x4::WORD_COUNT; i++)
+        {
+            const int32_t *row = &projections_[p].words[i & ~3];
+            const bool xColumn = (i & 3) == 0 && half != ScreenHalf::Whole;
+            words_[projectionWords_[p] + i] = uint32_t(xColumn ? 2 * row[0] + sign * row[3] : projections_[p].words[i]);
+        }
 }
 
 void GeometryList::matrixScale(const Vector3 &s)
@@ -169,7 +178,7 @@ void GeometryList::callPacked(const uint32_t *words, int count, int polygons, in
     closeGroupForBlock();
     DL_ASSERT(callCount_ < callCapacity_,
               "3D command list: %d meshes drawn this frame, the call table's limit (%d polygons, %d vertices so far); "
-              "raise DL_GEOMETRY_CALLS in the game's Makefile",
+              "raise it in Project Settings > Engine limits > 3D meshes per frame",
               callCapacity_, polygons_, vertices_);
     calls_[callCount_++] = GeometryCall{count_, words, count};
     calledWords_ += count;
@@ -192,8 +201,8 @@ void GeometryList::appendPacked(const uint32_t *words, int count, int polygons, 
 {
     closeGroupForBlock();
     DL_ASSERT(count_ + count <= capacity_,
-              "3D command list full: %d words, a mesh of %d more (%d polygons, %d vertices so far); raise "
-              "DL_GEOMETRY_WORDS in the game's Makefile",
+              "3D command list full: %d words, a mesh of %d more (%d polygons, %d vertices so far); raise it in "
+              "Project Settings > Engine limits > 3D command list",
               capacity_, count, polygons_, vertices_);
     for (int i = 0; i < count; i++)
         words_[count_ + i] = words[i];

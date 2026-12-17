@@ -1,6 +1,7 @@
 #include "duality/nodes/object/node.h"
 
 #include "duality/core/assert.h"
+#include "duality/nodes/object/group_memberships.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/nodes/object/signal.h"
 
@@ -89,6 +90,8 @@ Node::~Node()
     SignalBase::disconnectIncoming(*this); // no signal may call this node any more
     if (tweenRefs_)
         tweensOnDestroy(); // nor any tween step
+    if (groupCount_)
+        GroupMemberships::removeAll(*this); // nor any group query
     // Children are owned elsewhere: unlink them rather than destroy them.
     while (firstChild_)
         removeChild(*firstChild_);
@@ -169,6 +172,10 @@ void Node::enterTree(SceneTree &tree)
         ready();
     }
 }
+
+void Node::addToGroup(uint32_t groupId) { GroupMemberships::add(*this, groupId); }
+void Node::removeFromGroup(uint32_t groupId) { GroupMemberships::remove(*this, groupId); }
+bool Node::isInGroup(uint32_t groupId) const { return GroupMemberships::contains(*this, groupId); }
 
 void Node::queueFree()
 {

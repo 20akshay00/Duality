@@ -9,8 +9,9 @@
 //   dlscene --input-out build/input.cpp [--input input.json]
 //   dlscene --maps-out build/maps.cpp --map-root maps
 //   dlscene --materials-out build/materials.cpp --material-root materials [--art-root art]
-//   dlscene --models-out build/models.cpp --model-root models [--art-root art]
-//           (also writes build/models.costs.json, the meshes' and textures' sizes)
+//   dlscene --models-out build/models.cpp --model-root models [--art-root art] [--texture-cache DIR]
+//   (also writes build/models.costs.json, the meshes' and textures' sizes; --texture-cache: where 3D
+//   textures' slow encodings are kept between runs; any run that bakes them)
 //   dlscene --effects-out build/effects.cpp --effect-root effects [--art-root art]
 //   (scene runs take --material-root, --model-root and --effect-root too: scenes name materials,
 //   meshes, models' scenes and effects; and --model-costs build/models.costs.json for their
@@ -69,6 +70,7 @@
 // tests call them); this file only reads the flags, prints the messages and writes the files.
 
 #include "duality/asset_pipeline/art/art_converter.h"
+#include "duality/asset_pipeline/art/texture_3d_converter.h"
 #include "duality/asset_pipeline/fonts/font_converter.h"
 #include "duality/asset_pipeline/maps/map_converter.h"
 #include "duality/asset_pipeline/models/effect_converter.h"
@@ -100,7 +102,7 @@ int usage()
                          "       dlscene --sound-out FILE.cpp --sound-root DIR --sound-work DIR --mmutil PATH\n"
                          "               --sound-target ds|pc [--stream-out DIR]\n"
                          "       dlscene --input-out FILE.cpp [--input input.json]\n"
-                         "       dlscene --models-out FILE.cpp --model-root DIR [--art-root DIR]\n"
+                         "       dlscene --models-out FILE.cpp --model-root DIR [--art-root DIR] [--texture-cache DIR]\n"
                          "       dlscene --format SCENE.scene.json...\n"
                          "       dlscene --registry FILE.json\n");
     return 2;
@@ -165,7 +167,7 @@ int main(int argc, char **argv)
     SceneRunInputs scenes;
     std::string out, registryOut, fontsOut, artOut;
     std::string soundOut, soundWork, mmutil, soundTarget, streamOut;
-    std::string inputOut, inputFile, mapsOut, materialsOut, modelsOut, effectsOut;
+    std::string inputOut, inputFile, mapsOut, materialsOut, modelsOut, effectsOut, textureCache;
     bool format = false;
     // The scenes' default screen plan: project.json's, in the game folder (the current one).
     {
@@ -202,8 +204,9 @@ int main(int argc, char **argv)
                              : arg == "--models-out"    ? &modelsOut
                              : arg == "--model-root"    ? &scenes.modelRoot
                              : arg == "--effects-out"   ? &effectsOut
-                             : arg == "--effect-root"   ? &scenes.effectRoot
                              : arg == "--model-costs"   ? &scenes.modelCosts
+                             : arg == "--effect-root"   ? &scenes.effectRoot
+                             : arg == "--texture-cache" ? &textureCache
                                                         : nullptr;
         if (arg == "--format")
             format = true;
@@ -242,6 +245,7 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    setTexture3DCacheFolder(textureCache);
     if (!artOut.empty())
         return finish(makeArtCpp(scenes.artRoot), artOut, "art");
     if (!mapsOut.empty())

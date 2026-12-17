@@ -46,6 +46,12 @@ public:
 
     uint32_t dropped() const { return dropped_; } // since the first frame
     const Second &lastSecond() const { return last_; }
+    // Of the seconds so far, the one with the most drops (then the slowest frame); empty before the first.
+    const Second &worstSecond() const { return worst_; }
+
+    // A second as one log line, drops or not (a replay's report, input_replay.h):
+    //   dropped 0, frame mean 6.1 ms, 3d send max 1.8 ms, slowest 6.4 ms: render 3.2, propagate 1.2, process 1.1
+    static int summarize(const Second &s, char *out, int size);
 
     // The last second as one log line, if it dropped frames (else 0 and nothing written).
     int describe(char *out, int size) const;
@@ -63,5 +69,6 @@ private:
     uint64_t geometrySendTicks_ = 0;
     uint32_t slowestGeometrySendTicks_ = 0;
     int frames_ = 0, droppedNow_ = 0;
-    Second last_;
+    int seconds_ = 0;
+    Second last_, worst_;
 };

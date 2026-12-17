@@ -254,3 +254,63 @@ TEST(soft_translucent_sprite_blends_with_what_is_under_it)
     CHECK(f.at(10, 10) == mixed);
     CHECK(f.at(50, 50) == DisplayEmulator::toArgb(0));
 }
+
+// G11: what the shown frame uses is never rewritten or reused before the next commit.
+TEST(soft_a_shown_sprite_rewritten_changes_at_the_commit)
+{
+    DisplayEmulator e = makeEngine();
+    auto redT = texture(8, 8, 1), greenT = texture(8, 8, 2);
+    DisplayState d;
+    d[Engine::Main].sprites[0] = sprite(0, 0, 8, 8, e.upload(Engine::Main, redT.data(), 8, 8, SpriteFormat::Bpp8));
+    d[Engine::Main].spriteCount = 1;
+    e.commitFrame(d);
+    CHECK(draw(e, d).at(0, 0) == red);
+    e.write(Engine::Main, d[Engine::Main].sprites[0].tiles, greenT.data(), 64); // the screen still shows it
+    CHECK(e.queuedWrites(Engine::Main) == 1);
+    CHECK(draw(e, d).at(0, 0) == red);
+    e.commitFrame(d);
+    CHECK(e.queuedWrites(Engine::Main) == 0);
+    CHECK(draw(e, d).at(0, 0) == green);
+}
+
+TEST(soft_a_shown_sprite_freed_is_not_reused_in_the_same_frame)
+{
+    DisplayEmulator e = makeEngine();
+    auto t = texture(8, 8, 1);
+    DisplayState d;
+    const TileHandle shown = e.upload(Engine::Main, t.data(), 8, 8, SpriteFormat::Bpp8);
+    d[Engine::Main].sprites[0] = sprite(0, 0, 8, 8, shown);
+    d[Engine::Main].spriteCount = 1;
+    e.commitFrame(d);
+    e.write(Engine::Main, shown, t.data(), 64);
+    e.free(Engine::Main, shown);
+    CHECK(e.queuedWrites(Engine::Main) == 0); // the rewrite of a freed run is dropped
+    const TileHandle next = e.upload(Engine::Main, t.data(), 8, 8, SpriteFormat::Bpp8);
+    CHECK(next.value != shown.value);
+    e.free(Engine::Main, next); // fresh: free at once
+    e.commitFrame(DisplayState{});
+    CHECK(e.upload(Engine::Main, t.data(), 8, 8, SpriteFormat::Bpp8).value == shown.value);
+}
+
+TEST(soft_no_room_beside_the_shown_art_blanks_the_screen_for_a_frame)
+{
+    DisplayEmulator e = makeEngine();
+    const int blocks = e.spriteVramAllocator(Engine::Main).limit();
+    std::vector<uint8_t> big(size_t(64 * 64), 1);
+    DisplayState d;
+    for (int i = 0; i < blocks / 32; i++) // 64x64 8bpp: 32 blocks each, until full
+        d[Engine::Main].sprites[i] = sprite(0, 0, 64, 64, e.upload(Engine::Main, big.data(), 64, 64, SpriteFormat::Bpp8));
+    d[Engine::Main].spriteCount = blocks / 32;
+    e.commitFrame(d);
+    e.free(Engine::Main, d[Engine::Main].sprites[0].tiles); // a scene change: the old art goes...
+    const TileHandle next = e.upload(Engine::Main, big.data(), 64, 64, SpriteFormat::Bpp8); // ...the new can't wait
+    CHECK(next.value == d[Engine::Main].sprites[0].tiles.value);
+    CHECK(e.blanksNextFrame(Engine::Main));
+    DisplayState after;
+    after[Engine::Main].sprites[0] = sprite(0, 0, 64, 64, next);
+    after[Engine::Main].spriteCount = 1;
+    e.commitFrame(after);
+    CHECK(draw(e, after).at(0, 0) == 0xFF000000u);
+    e.commitFrame(after);
+    CHECK(draw(e, after).at(0, 0) == red);
+}

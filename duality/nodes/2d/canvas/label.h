@@ -26,6 +26,7 @@
 #pragma once
 
 #include "duality/core/color.h"
+#include "duality/core/memory/engine_limits.h"
 #include "duality/nodes/2d/canvas/node2d.h"
 #include "duality/render/text/label_text.h"
 
@@ -56,9 +57,10 @@ DL_ENUM(Align,
 ///     score->format("Score %d", points);  // printf-style
 ///     banner->setText("GAME OVER");        // as is: '%' is just a character
 ///
-/// Text is one line of at most 47 characters and 256 pixels, cut beyond that, clipped at the screen edge
-/// and never wrapped. The glyphs are redrawn only when the text, the font or the position within an 8x8
-/// cell changes; setting the same text again, or a new colour, redraws nothing.
+/// Text is one line of at most 47 characters (Project Settings > Engine limits) and 256 pixels, cut
+/// beyond that, clipped at the screen edge and never wrapped. The glyphs are redrawn only when the text,
+/// the font or the position within an 8x8 cell changes; setting the same text again, or a new colour,
+/// redraws nothing.
 ///
 /// Per screen, text has 1023 tiles of its own (a full 256 by 16 pixel line takes 2 KB of their 32 KB), and
 /// each distinct pair of `color` and `outlineColor` takes one of 15 text palettes (tables of colours); one
@@ -68,7 +70,7 @@ class Label : public Node2D
     DL_NODE(Label, Node2D)
 
 public:
-    static constexpr int MAX_LENGTH = 47;
+    static constexpr int MAX_LENGTH = DL_LABEL_LENGTH; // core/memory/engine_limits.h
 
     /// Where the position is along the text: its left end, middle or right end.
     Align align = Align::Left;
@@ -76,13 +78,13 @@ public:
     Label() = default;
     ~Label() override;
 
-    /// The text: one line of at most 47 characters and 256 pixels; characters the font lacks are drawn
+    /// The text: one line of at most 47 characters (Engine limits) and 256 pixels; characters the font lacks are drawn
     /// as '?'.
     const char *text() const { return text_; }
     void setText(const char *text);
     /// Sets the text printf-style: `score->format("Score %d", points)`.
     ///
-    /// Longer than 47 characters, the text is cut. setText takes text as is ('%' is just a character).
+    /// Longer than 47 characters (Engine limits), the text is cut. setText takes text as is ('%' is just a character).
     void format(const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 
     /// The font, by name (fonts/NAME.font.json, the engine's or the game's; ark12 if not set).

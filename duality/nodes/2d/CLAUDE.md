@@ -17,6 +17,10 @@ frame and do the work. Below them, `render/` holds the plain data drawn (texture
   effects (`LayerEffect` on one layer, `ScreenEffect` on a whole screen, `RawLineEffect` on the raw
   registers). docs/learning/compositor.html.
 
+- `navigation/`: `NavigationRegion2D` (a tile map's walls as a grid, and the queue of path searches) and
+  `NavigationAgent2D` (steers its parent `CharacterBody2D`). The search itself is in `core/navigation/`.
+  docs/architecture.md, "Navigation".
+
 `physics/` and `effects/` don't include each other.
 
 ## Invariants

@@ -1,0 +1,10 @@
+{
+  // Glowing motes drifting up through the clearing: few, slow, long-lived, fading in and out.
+  "texture": "particle_glow",
+  "layers": [
+    { "name": "motes", "rate": 5, "shape": "Sphere", "radius": 4.5, "direction": [0, 1, 0], "spread": 40,
+      "speed": 0.15, "lifetime": 5, "lifetimeSpread": 1.5, "drag": 0.1,
+      "size": [[0, 0.07], [0.5, 0.11], [1, 0.05]], "colour": [[0, "#fff4a0"], [1, "#a0ffc8"]],
+      "alpha": [[0, 0], [0.25, 0.9], [0.75, 0.9], [1, 0]], "polygonIds": [60, 62] }
+  ]
+}

@@ -327,6 +327,12 @@ fx8 m = fx8(someFx12);   // must be written explicitly`,
     Vector2 origin;
 };`,
     where: ["duality/core/math/linalg/transform.h", "duality/core/math/scalar/fixed.h"] },
+  { name: "Bit-fields", since: "C++98 (initializers C++20)", cat: "Classes",
+    summary: "A member that takes only some bits: `bool flag : 1` uses one bit. Neighbouring bit-fields share bytes, which keeps a struct small. Since C++20 they can have a default value where they are declared.",
+    code: `bool readyDone_ : 1 = false;
+bool queuedFree_ : 1 = false;
+uint8_t groupCount_ = 0; // shares the 4 bytes with the flags and a uint16_t`,
+    where: ["duality/nodes/object/node.h"] },
   { name: "Brace initialization", since: "C++11", cat: "Classes",
     summary: "Initialize with `{...}`. For simple structs (aggregates) the values fill the members in order. Also works in return statements and arguments.",
     code: `Vector2 p{1, 2};
@@ -526,6 +532,12 @@ catch (const std::exception &e) { errors.push_back(path + ": error: " + e.what()
     where: ["tests/main.cpp"] },
 
   // --- Memory and low level ------------------------------------------------
+  { name: "new T[n]() and delete[]", since: "C++98", cat: "Memory and low level",
+    summary: "Refresher. `new T[n]` takes room for n objects from the heap; the `()` after it sets them to zero (value-initialisation), without it plain structs hold whatever was there. Memory from `new[]` must go back with `delete[]`, never plain `delete`. The engine does this only at scene load (a navigation region's grid), never during gameplay.",
+    code: `nodes = new SearchNode[size_t(count)]();   // zeroed
+open = new OpenEntry[size_t(count)];        // not zeroed: written before read
+delete[] nodes;`,
+    where: ["duality/core/navigation/search_memory.cpp", "duality/nodes/2d/navigation/navigation_region2d.cpp"] },
   { name: "Pointers to members (&Class::member, obj.*p)", since: "C++98", cat: "Classes",
     summary: "&Bow::arrows is not an address in memory but an offset-like handle to 'the arrows member of any Bow'. Apply it to an object with obj.*p (or ptr->*p). Pointers to member functions work the same way: (obj.*setter)(value). The registry stores one per property so it can read and write fields by name.",
     julia: "Like getfield(obj, :arrows) with the field symbol fixed at compile time.",
@@ -545,6 +557,12 @@ void (Sprite2D::*set)(Texture*) = &Sprite2D::setTexture;
     code: `std::unique_ptr<scenes::Registrar> registrar;
 s.registrar = std::make_unique<scenes::Registrar>(s.data);   // freed with s`,
     where: ["duality/platform/pc/main.cpp"] },
+  { name: "std::unique_ptr<T[]>: owning an array", since: "C++11", cat: "Memory",
+    summary: "With [] in the type, unique_ptr holds an array from new T[n] and frees it with delete[]; get() gives the first element. A tree made on the PC (tests, the editor's preview) takes its scene and frame memory this way, sized at run time by the game's engine limits. Its elements are std::max_align_t, so the block is aligned for any type placed in it.",
+    julia: "Like a Vector{UInt8}(undef, n) that is freed when its owner is, not by the GC.",
+    code: `std::unique_ptr<std::max_align_t[]> block(new std::max_align_t[count]);
+BumpAllocator scene("scene", block.get(), bytes);   // freed with block`,
+    where: ["duality/nodes/tree/scene_tree.cpp"] },
   { name: "std::filesystem", since: "C++17", cat: "Types and syntax",
     summary: "Portable paths and directory listing (Windows, Linux, macOS alike). The PC host lists scenes/*.scene.json with it; the art converter walks art/ with recursive_directory_iterator (every subfolder) and names textures with lexically_relative (the path from one folder to another, without touching the disk) and generic_string ('/' separators even on Windows).",
     julia: "Like readdir / walkdir / relpath / joinpath.",
@@ -557,6 +575,25 @@ fs::path rel = fs::path(path).lexically_relative(root);  // "art/characters/robo
 rel.replace_extension();                                 // -> "characters/robot"
 std::string name = rel.generic_string();`,
     where: ["duality/platform/pc/main.cpp", "duality/asset_pipeline/art/art_converter.cpp"] },
+  { name: "std::random_device", since: "C++11", cat: "Types and syntax",
+    summary: "A source of non-deterministic numbers from the operating system; calling one gives an unsigned int. Slow, so it seeds a generator rather than serving as one. PC only: the texture cache names each run's temporary file with one, so two converter runs working in parallel never write to the same file.",
+    julia: "Like rand(RandomDevice(), UInt32).",
+    code: `#include <random>
+partial += "." + std::to_string(std::random_device{}()) + ".partial";`,
+    where: ["duality/asset_pipeline/art/texture_3d_converter.cpp"] },
+  { name: "std::string_view", since: "C++17", cat: "Types and syntax",
+    summary: "A view of characters that live somewhere else: a pointer and a length, no copy. Taking a part of it (substr) or cutting the front off is free, so a reader can walk a text line by line and word by word without making strings. It must not outlive the text it looks at. PC only: the PC host's input scripts are read this way.",
+    julia: "Like a SubString: indexes into the parent string without copying it.",
+    code: `std::string_view line = text.substr(0, text.find('\\n'));   // no copy
+text = text.substr(line.size() + 1);                         // the rest, still no copy`,
+    where: ["duality/platform/pc/input_script/input_script.cpp"] },
+  { name: "std::from_chars", since: "C++17", cat: "Types and syntax",
+    summary: "Reads a number from a range of characters and says where it stopped and whether it failed, with no exceptions, no locale and no need for a terminating zero (so it works on a string_view). Checking that it stopped at the end of the word rejects \"12x\".",
+    julia: "Like tryparse(Int, s): failure is a value, not an exception.",
+    code: `int value;
+const auto [ptr, ec] = std::from_chars(word.data(), word.data() + word.size(), value);
+bool ok = ec == std::errc() && ptr == word.data() + word.size();`,
+    where: ["duality/platform/pc/input_script/input_script.cpp"] },
   { name: "Single-header libraries (#define ..._IMPLEMENTATION)", since: "C / C++", cat: "Macros",
     summary: "A common way to ship a small C/C++ library as one header: included normally it only declares; in exactly one .cpp you #define NAME_IMPLEMENTATION before including it, and that file also compiles the function bodies. Before the include you can #define the library's configuration macros (its assert, allocator, warning hook) to plug it into your program. cute_aseprite works this way; LodePNG is a .h/.cpp pair, and its .cpp is #included into the same file, so both third-party libraries compile in one place with their warnings silenced.",
     code: `// duality/asset_pipeline/art/art_libraries.cpp
@@ -761,6 +798,13 @@ std::optional<std::string> text = sources(name);
 if (!text) return error(where, "unknown scene '" + name + "'");
 json inner = json::parse(*text);`,
     where: ["duality/asset_pipeline/scenes/scene_converter.h", "duality/asset_pipeline/scenes/scene_folder.cpp", "duality/pc_tools/scene_files.cpp"] },
+  { name: "std::regex", since: "C++11", cat: "Types and syntax",
+    summary: "From <regex>: regular expressions. std::sregex_iterator walks every match in a string; `(*i)[1]` is the first group's text. Slow to build and to run, so only PC tools use it, and a pattern used again is `static` (built once). The scene run uses one to find the scenes a scene file instances, to know which scenes hold a navigation region to bake.",
+    julia: "Like eachmatch(r\"...\", text) and m.captures[1].",
+    code: `static const std::regex instance("\\"instance\\"\\\\s*:\\\\s*\\"([A-Za-z0-9_]+)\\"");
+for (std::sregex_iterator i(text->begin(), text->end(), instance), end; i != end; ++i)
+    found = hasRegion((*i)[1].str());`,
+    where: ["duality/asset_pipeline/scenes/scene_folder.cpp"] },
   { name: "std::endian", since: "C++20", cat: "Memory",
     summary: "From <bit>: std::endian::native equals std::endian::little or big, the byte order of the machine being compiled for. A static_assert on it turns 'this file format assumes little-endian' from a comment into a build error on any machine where it isn't true. The DS (ARM) and the PC (x86) are both little-endian.",
     code: `static_assert(std::endian::native == std::endian::little,
@@ -771,6 +815,13 @@ json inner = json::parse(*text);`,
     code: `put(out, static_cast<int32_t>(v));          // any integer or enum of up to 32 bits
 v = static_cast<V>(get<int32_t>(in));       // back: the same value`,
     where: ["duality/save/save.h"] },
+
+  { name: "Replacing the global operator new and operator delete", since: "C++98", cat: "Library",
+    summary: "A program may define its own operator new and operator delete (and the [] forms) at global scope. The linker then uses them for every new and delete in the program, including inside libraries and the standard library. A test can count every allocation this way, including those inside a vendored library. Replace the sized delete forms too, so every delete goes to the matching free.",
+    code: `void *operator new(std::size_t size) { return allocate(size); }   // counts, then malloc
+void operator delete(void *pointer) noexcept { std::free(pointer); }
+void operator delete(void *pointer, std::size_t) noexcept { std::free(pointer); }`,
+    where: ["tests/third_party/test_inkcpp.cpp"] },
 
   // --- Attributes -----------------------------------------------------------
   { name: "[[noreturn]]", since: "C++11", cat: "Attributes",

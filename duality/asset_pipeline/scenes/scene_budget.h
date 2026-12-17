@@ -56,7 +56,7 @@ SceneBudgetBook loadSceneBudgetBook(const std::string &artRoot, const AssetCosts
 SceneBudgetBook registeredSceneBudgetBook();
 
 // The node types the walk counts, and a type's nearest one among them.
-enum class BudgetedNode { Other, Mesh, Particles, Sprite, RearPlane };
+enum class BudgetedNode { Other, Mesh, Particles, Sprite, Sprite3D, RearPlane };
 using BudgetedNodeOf = std::function<BudgetedNode(const std::string &type)>;
 // From this program's registry: game types count as the engine type they derive from.
 BudgetedNode registeredBudgetedNode(const std::string &type);
@@ -77,7 +77,8 @@ struct SceneBudget
     int paletteBytes = 0, paletteBytesMapped = 0;
     std::vector<PlacedTexture> placed;
     std::vector<std::string> errors;   // textures that don't fit: the DS would panic
-    std::vector<std::string> warnings; // near the polygon or vertex limit
+    std::vector<std::string> warnings; // near the polygon, vertex or group-membership limit
+    int groupMemberships = 0;          // the nodes' "groups" entries, instances included (errs high)
     bool threeD() const { return polygons > 0 || !placed.empty(); }
 };
 

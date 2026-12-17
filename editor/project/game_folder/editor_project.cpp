@@ -57,6 +57,23 @@ void EditorProject::rescan()
     std::sort(scenes_.begin(), scenes_.end());
 }
 
+bool EditorProject::setStartScene(const std::string &scene, std::string &error)
+{
+    if (!reloadSettings(error))
+        return false;
+    ProjectFile settings = settings_;
+    settings.startScene = scene;
+    std::ofstream out(utf8Path(folder_ + "/project.json"), std::ios::binary);
+    out << writeProjectFile(settings);
+    if (!out)
+    {
+        error = folder_ + "/project.json: can't write it";
+        return false;
+    }
+    settings_ = settings;
+    return true;
+}
+
 bool EditorProject::reloadSettings(std::string &error)
 {
     std::ifstream in(utf8Path(folder_ + "/project.json"), std::ios::binary);

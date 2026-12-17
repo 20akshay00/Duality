@@ -1,5 +1,6 @@
 // The PC host's crash screen: the message goes to the console and a message
-// box, then the program aborts.
+// box, then the program aborts. In a replay (host_options.h) nobody is there to close
+// the box: the message goes to the console alone and the program exits with code 2.
 //
 // Under a debugger (VS Code's F5, .vscode/launch.json) the debugger stops first:
 // at core::panic (a breakpoint the launch configuration sets), or at the faulty
@@ -7,6 +8,7 @@
 // below at least says what happened instead of the window just vanishing.
 
 #include "duality/core/assert.h"
+#include "duality/platform/pc/host_options.h"
 
 #include <SDL3/SDL.h>
 
@@ -29,6 +31,8 @@ void panic(const char *file, int line, const char *fmt, ...)
     std::snprintf(full, sizeof full, "%s\n\nat %s:%d", message, file, line);
     std::fprintf(stderr, "PANIC: %s\n  at %s:%d\n", message, file, line);
     std::fflush(stderr);
+    if (hostOptions().replaying())
+        std::_Exit(2); // no destructors: the program is in an unknown state
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "duality: panic", full, nullptr);
     std::abort();
 }
@@ -54,6 +58,8 @@ void onCrash(int sig)
                   what);
     std::fprintf(stderr, "CRASH: %s\n", message);
     std::fflush(stderr);
+    if (hostOptions().replaying())
+        std::_Exit(2);
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "duality: crash", message, nullptr);
     std::_Exit(3);
 }

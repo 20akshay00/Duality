@@ -22,10 +22,35 @@ void EditorSettings::load()
     std::stringstream text;
     text << in.rdbuf();
     const nlohmann::json doc = nlohmann::json::parse(text.str(), nullptr, false);
-    if (doc.is_object() && doc.contains("recentProjects") && doc["recentProjects"].is_array())
+    if (doc.is_object() && doc.contains("projects") && doc["projects"].is_array())
+    {
+        for (const nlohmann::json &p : doc["projects"])
+            if (p.is_object() && p.value("folder", std::string()) != "")
+            {
+                KnownProject k{normalProjectFolder(p.value("folder", std::string())),
+                               p.value("lastOpened", int64_t(0)), p.value("favourite", false), {}};
+                if (p.contains("tags") && p["tags"].is_array())
+                    for (const nlohmann::json &t : p["tags"])
+                        if (t.is_string())
+                            k.tags.push_back(t);
+                projects_.push_back(k);
+            }
+    }
+    else if (doc.is_object() && doc.contains("recentProjects") && doc["recentProjects"].is_array())
+    {
+        // Settings from before the project list: the recent projects, most recent first. Their times
+        // are unknown; 0 for all keeps this order (the list's sort is stable).
         for (const nlohmann::json &p : doc["recentProjects"])
-            if (p.is_string() && int(recent_.size()) < MAX_RECENT)
-                recent_.push_back(p);
+            if (p.is_string())
+                projects_.push_back({normalProjectFolder(p), 0, false, {}});
+    }
+    for (const char *key : {"scanFolders", "removedProjects"})
+        if (doc.is_object() && doc.contains(key) && doc[key].is_array())
+            for (const nlohmann::json &p : doc[key])
+                if (p.is_string())
+                    (key[0] == 's' ? scanFolders_ : removedProjects_).push_back(normalProjectFolder(p));
+    if (doc.is_object() && doc.contains("startInProjectList") && doc["startInProjectList"].is_boolean())
+        startInProjectList_ = doc["startInProjectList"];
     if (doc.is_object() && doc.contains("codeEditor") && doc["codeEditor"].is_string())
         codeEditor_ = doc["codeEditor"];
     if (doc.is_object() && doc.contains("emulators") && doc["emulators"].is_array())
@@ -117,7 +142,19 @@ void EditorSettings::save() const
     if (folder_.empty())
         return;
     nlohmann::json doc;
-    doc["recentProjects"] = recent_;
+    doc["projects"] = nlohmann::json::array();
+    for (const KnownProject &k : projects_)
+    {
+        nlohmann::json entry = {{"folder", k.folder}, {"lastOpened", k.lastOpened}};
+        if (k.favourite)
+            entry["favourite"] = true;
+        if (!k.tags.empty())
+            entry["tags"] = k.tags;
+        doc["projects"].push_back(entry);
+    }
+    doc["scanFolders"] = scanFolders_;
+    doc["removedProjects"] = removedProjects_;
+    doc["startInProjectList"] = startInProjectList_;
     if (!codeEditor_.empty())
         doc["codeEditor"] = codeEditor_;
     doc["emulators"] = nlohmann::json::array();
@@ -150,15 +187,33 @@ void EditorSettings::save() const
     std::ofstream(utf8Path(folder_ + "settings.json"), std::ios::binary) << doc.dump(2) << "\n";
 }
 
-void EditorSettings::addRecentProject(const std::string &folder)
+void EditorSettings::projectOpened(const std::string &folder, int64_t now)
 {
-    removeRecentProject(folder);
-    recent_.insert(recent_.begin(), folder);
-    if (int(recent_.size()) > MAX_RECENT)
-        recent_.resize(MAX_RECENT);
+    const std::string f = normalProjectFolder(folder);
+    removedProjects_.erase(std::remove(removedProjects_.begin(), removedProjects_.end(), f), removedProjects_.end());
+    for (KnownProject &k : projects_)
+        if (k.folder == f)
+        {
+            k.lastOpened = now;
+            return;
+        }
+    projects_.push_back({f, now, false, {}});
 }
 
-void EditorSettings::removeRecentProject(const std::string &folder)
+void EditorSettings::removeProject(const std::string &folder)
 {
-    recent_.erase(std::remove(recent_.begin(), recent_.end(), folder), recent_.end());
+    const std::string f = normalProjectFolder(folder);
+    std::erase_if(projects_, [&](const KnownProject &k) { return k.folder == f; });
+    if (std::find(removedProjects_.begin(), removedProjects_.end(), f) == removedProjects_.end())
+        removedProjects_.push_back(f);
+}
+
+std::string EditorSettings::lastProject() const
+{
+    // The first of the latest: migrated records (all 0) keep their recent-first order.
+    const KnownProject *last = nullptr;
+    for (const KnownProject &k : projects_)
+        if (!last || k.lastOpened > last->lastOpened)
+            last = &k;
+    return last ? last->folder : "";
 }

@@ -14,7 +14,7 @@ all of it (`tests/editor/document/`). Design: docs/editor-plan.md, sections 2.3 
   and `TreeEditCommand`, the base of commands that change the node list.
 - `tree_edits/`: commands that change which nodes exist or where they sit: add, delete, duplicate, move,
   rename, reparent, make root, copy and paste, save branch as scene.
-- `value_edits/`: commands that change values: a node's properties, type and flags, the scene's settings
+- `value_edits/`: commands that change values: a node's properties, type, flags and groups, the scene's settings
   and screen plan, signal connections.
 - `open_scenes/`: `SceneDocument` (one open scene: file, history, selection, load and save) and
   `OpenScenes` (the tabs).

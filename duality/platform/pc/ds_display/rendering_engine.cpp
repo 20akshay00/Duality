@@ -116,6 +116,24 @@ int clipToRectangle(const Point *p, int n, double x0, double y0, double x1, doub
     return n;
 }
 
+// The convex polygon `p`'s extent [lo, hi] along the line y = h; false where it doesn't reach it.
+bool extentAt(const Point *p, int n, double h, double &lo, double &hi)
+{
+    bool found = false;
+    for (int i = 0; i < n; i++)
+    {
+        const Point &a = p[i], &b = p[(i + 1) % n];
+        if (std::min(a.y, b.y) > h || std::max(a.y, b.y) < h)
+            continue;
+        const double x0 = a.y == b.y ? a.x : a.x + (b.x - a.x) * (h - a.y) / (b.y - a.y);
+        const double x1 = a.y == b.y ? b.x : x0;
+        lo = found ? std::min({lo, x0, x1}) : std::min(x0, x1);
+        hi = found ? std::max({hi, x0, x1}) : std::max(x0, x1);
+        found = true;
+    }
+    return found;
+}
+
 } // namespace
 
 RenderingEngine::Fragment RenderingEngine::interpolate(const GxScreenVertex &a, const GxScreenVertex &b,
@@ -520,8 +538,23 @@ void RenderingEngine::drawPolygon(const PolygonList &list, const GxScreenPolygon
         }
         span.first = std::max(0, int(std::floor(minX)));
         span.end = std::min(width_, int(std::ceil(maxX)));
+        // Pixels whose four corners are inside are fully covered (the polygon is convex): those
+        // within its extent along both the line's top and bottom edges. Measuring them was most
+        // of the PC host's frame; the rest are measured.
+        int fullFirst = 0, fullEnd = 0;
+        double topLo, topHi, bottomLo, bottomHi;
+        if (extentAt(band, m, y, topLo, topHi) && extentAt(band, m, y + 1, bottomLo, bottomHi))
+        {
+            fullFirst = int(std::ceil(std::max(topLo, bottomLo)));
+            fullEnd = int(std::floor(std::min(topHi, bottomHi)));
+        }
         for (int x = span.first; x < span.end; x++)
         {
+            if (x >= fullFirst && x + 1 <= fullEnd)
+            {
+                coverage(y, x) = uint8_t(FULL);
+                continue;
+            }
             Point inPixel[MAX_CLIPPED];
             const int pieces = clipToRectangle(band, m, x, y, x + 1, y + 1, inPixel);
             const double covered = pieces >= 3 ? area(inPixel, pieces) : 0;

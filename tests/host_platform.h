@@ -82,6 +82,7 @@ struct Card
     bool failWrites = false;           // writeCardFile fails (a full or locked card)
     std::map<std::string, std::vector<uint8_t>> files;
     std::string startedProgram;        // the last path given to startProgram
+    std::vector<uint8_t> rebootBlock;  // the last block given to rebootWithAutoload / rebootWithLauncherParam
 };
 Card &card();
 
@@ -92,6 +93,7 @@ struct Console
     os::Settings settings;
     os::DateTime time;
     int sleeps = 0;
+    bool wirelessOn = true;
 };
 Console &console();
 

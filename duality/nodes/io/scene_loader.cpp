@@ -485,6 +485,14 @@ SceneInfo checkScene(const SceneData &scene)
     info.connectionCount = r.u16();
     for (int i = 0; i < info.connectionCount; i++)
         readConnection(r, scene, h);
+    int groups = r.u16();
+    for (int i = 0; i < groups; i++)
+    {
+        int node = r.u16();
+        r.u32();
+        DL_ASSERT(node < h.count, "scene '%s': a group names node #%d, but there are %d", scene.name, node,
+                  h.count);
+    }
     DL_ASSERT(r.pos() == scene.size, "scene '%s': %lu unexpected bytes after the last node", scene.name,
               (unsigned long)(scene.size - r.pos()));
     return info;
@@ -543,6 +551,14 @@ LoadedScene loadScene(const SceneData &scene, BumpAllocator &memory, const Scene
         const SignalInfo *signal = source.type().findSignal(signalId);
         const MethodInfo *method = target.type().findMethod(methodId);
         method->connect(signal->get(source), target);
+    }
+
+    // --- ... and put nodes in their groups (before they enter the tree: ready() can find them) ---
+    int groups = r.u16();
+    for (int i = 0; i < groups; i++)
+    {
+        int node = r.u16();
+        loaded.nodes[node]->addToGroup(r.u32());
     }
 
     return loaded;

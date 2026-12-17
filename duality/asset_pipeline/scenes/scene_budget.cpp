@@ -2,6 +2,7 @@
 
 #include "duality/asset_pipeline/project/text_file.h"
 #include "duality/asset_pipeline/project/vram_recipe_file.h"
+#include "duality/core/memory/engine_limits.h"
 #include "duality/nodes/object/registry.h"
 #include "duality/platform/geometry_list.h"
 #include "duality/platform/texture_memory.h"
@@ -83,6 +84,10 @@ struct Walk
         {
             if (!n.is_object())
                 continue;
+            // An instance's own groups join its scene root's (scene_converter.cpp), counted again
+            // when the root has them too: the count errs high.
+            if (const auto groups = n.find("groups"); groups != n.end() && groups->is_array())
+                out.groupMemberships += int(groups->size());
             if (n.contains("instance") && n["instance"].is_string())
             {
                 if (depth < MAX_INSTANCE_DEPTH)
@@ -141,6 +146,18 @@ struct Walk
             const std::string screens = prop(n, "screens");
             if (!spritesOn3D || screens == "Bottom")
                 return;
+            const std::string name = prop(n, "texture");
+            if (book.textures.count(name))
+            {
+                out.polygons += 1;
+                out.vertices += 4;
+                texture(name);
+            }
+            return;
+        }
+        case BudgetedNode::Sprite3D:
+        {
+            // Sprite3D::acquireTexture: one quad, its texture's quad form held whatever the screen.
             const std::string name = prop(n, "texture");
             if (book.textures.count(name))
             {
@@ -301,6 +318,7 @@ BudgetedNode registeredBudgetedNode(const std::string &type)
     static const std::pair<const char *, BudgetedNode> KINDS[] = {{"MeshInstance3D", BudgetedNode::Mesh},
                                                                    {"Particles3D", BudgetedNode::Particles},
                                                                    {"Sprite2D", BudgetedNode::Sprite},
+                                                                   {"Sprite3D", BudgetedNode::Sprite3D},
                                                                    {"RearPlane3D", BudgetedNode::RearPlane}};
     for (const auto &[name, kind] : KINDS)
         if (const TypeInfo *k = registry::find(name); k && t->inherits(*k))
@@ -334,6 +352,16 @@ SceneBudget sceneBudget(const std::string &sceneJson, const SceneSource &sources
                       "up to %d polygons and %d vertices a frame, near or past the DS's %d and %d: past them, the "
                       "rest of the frame isn't drawn. Culling may keep it under; check the resource monitor (F4)",
                       out.polygons, out.vertices, MAX_POLYGONS, MAX_VERTICES);
+        out.warnings.push_back(text);
+    }
+    // GroupMemberships holds every node's groups in the tree at once; nodes spawned at run time add theirs.
+    if (out.groupMemberships * 100 > DL_GROUP_MEMBERSHIPS * WARN_PERCENT)
+    {
+        char text[256];
+        std::snprintf(text, sizeof text,
+                      "%d group memberships, near or past the %d the engine holds (Project Settings > Engine limits > "
+                      "Group memberships); nodes added at run time add theirs, and past it the game panics",
+                      out.groupMemberships, DL_GROUP_MEMBERSHIPS);
         out.warnings.push_back(text);
     }
 

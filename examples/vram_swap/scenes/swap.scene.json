@@ -1,0 +1,22 @@
+{
+  // G11's check (docs/engine-gaps-plan.md): once a second the art changes and the frame then
+  // takes 200 ms. Left: six image textures rewritten in place. Right: six sprites swap between
+  // a 32x32 and a 64x64 texture (the old one freed, the new one allocated in the same frame).
+  "layout": "Single",
+  "screen": "Top",
+  "nodes": [
+    { "name": "Swap", "type": "ArtSwap" },
+    { "name": "R0", "type": "Sprite2D", "parent": ".", "props": { "position": [32, 32] } },
+    { "name": "R1", "type": "Sprite2D", "parent": ".", "props": { "position": [96, 32] } },
+    { "name": "R2", "type": "Sprite2D", "parent": ".", "props": { "position": [32, 96] } },
+    { "name": "R3", "type": "Sprite2D", "parent": ".", "props": { "position": [96, 96] } },
+    { "name": "R4", "type": "Sprite2D", "parent": ".", "props": { "position": [32, 160] } },
+    { "name": "R5", "type": "Sprite2D", "parent": ".", "props": { "position": [96, 160] } },
+    { "name": "S0", "type": "Sprite2D", "parent": ".", "props": { "position": [160, 32] } },
+    { "name": "S1", "type": "Sprite2D", "parent": ".", "props": { "position": [224, 32] } },
+    { "name": "S2", "type": "Sprite2D", "parent": ".", "props": { "position": [160, 96] } },
+    { "name": "S3", "type": "Sprite2D", "parent": ".", "props": { "position": [224, 96] } },
+    { "name": "S4", "type": "Sprite2D", "parent": ".", "props": { "position": [160, 160] } },
+    { "name": "S5", "type": "Sprite2D", "parent": ".", "props": { "position": [224, 160] } }
+  ]
+}

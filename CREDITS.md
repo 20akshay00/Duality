@@ -11,6 +11,8 @@ Code that ends up in a ROM, or in the PC host that runs the game.
 | Project | Author | Used for | Licence |
 |---|---|---|---|
 | [BlocksDS](https://github.com/blocksds/sdk) and its libnds | Antonio Niño Díaz and contributors | DS toolchain and hardware library | zlib / MIT-style (per component) |
+| [BlocksDS ARM7 core](https://github.com/blocksds/sdk) | Michael Noland, Jason Rogers, Dave Murphy, Antonio Niño Díaz | The ARM7 program of `DSI_SYSTEM := 1` builds, altered (`third_party/blocksds_arm7/`, v2.0.1) | zlib |
+| [inkcpp](https://github.com/JBenda/inkcpp) | Julian Benda, Brook Jensen | Playing ink stories (dialogue) on the DS and the PC host; its compiler is `tools/dlstory` (`third_party/inkcpp/`, commit a9251cf) | MIT |
 | [Maxmod](https://github.com/blocksds/maxmod) | Mukunda Johnson, Antonio Niño Díaz and contributors | Sound and music: BlocksDS's `libmm9` and ARM7 program on the DS; a headless player in the PC host (`third_party/maxmod/`, v1.25.0) | ISC |
 | [Ark Pixel](https://github.com/TakWolf/ark-pixel-font) | TakWolf | The default `Label` fonts (`third_party/ark-pixel-font/`) | SIL OFL 1.1 |
 | [font8x8](https://github.com/dhepper/font8x8) | Daniel Hepper, after IBM's VGA font via Marcel Sondaar | Debug text and the PC host's overlays (`third_party/font8x8/`) | Public domain |
@@ -22,6 +24,7 @@ PC-only code: the converters, the editor and the resource monitor. None of it is
 
 | Project | Author | Used for | Licence |
 |---|---|---|---|
+| [inklecate](https://github.com/inkle/ink) | inkle | Compiling a game's `.ink` stories to JSON (`toolchain/inklecate/`, v1.1.1, not in git) | MIT |
 | [Dear ImGui](https://github.com/ocornut/imgui) | Omar Cornut and contributors | The editor and the resource monitor (`third_party/imgui/`, v1.93.0 docking) | MIT |
 | [IBM Plex](https://github.com/IBM/plex) Sans and Mono | IBM | The tools' interface type and the docs site's text and code (`third_party/ibm-plex/`, Sans 1.1.0, Mono 2.5.0) | SIL OFL 1.1 |
 | [nlohmann/json](https://github.com/nlohmann/json) | Niels Lohmann | Reading scene files (`third_party/nlohmann/`, v3.11.3) | MIT |
@@ -45,8 +48,10 @@ its architecture.
 | *Real-Time Collision Detection* by Christer Ericson (2005) | The nearest points between two segments (section 5.1.9), used by the 3D push-out (`core/math/geometry/segment_push_out.cpp`); written again in fixed point, with the products kept in 64 bits |
 | [Nitro Engine](https://github.com/AntonioND/nitro-engine) by Antonio Niño Díaz | Its three ways of showing 3D on both screens (dual 3D, framebuffer, HBlank DMA) are the model for the dual-screen VRAM bank recipes R5-R7 ([docs/learning/3d.html](docs/learning/3d.html)), recast as data in duality's recipe tables. The built one, `"3DDual"` (3D-15), takes its HBlank DMA mode's one-line copy into bank I and drops the swap of the engines' screens: our own code (`platform/nds/platform.cpp`, `hardware_probes/dual_3d`) |
 | [DSMA](https://github.com/AntonioND/dsma-library) by Antonio Niño Díaz | Its method for skeletal animation: vertices stored in their bone's space and grouped by bone, one matrix stack slot per bone, poses as model-space position + quaternion blended linearly between samples. Our version puts the bone matrices in the frame's command list (so the PC host and the editor draw them too), writes the model from glTF, and is our own code ([duality/render/3d/bone_pose.h](duality/render/3d/bone_pose.h)) |
+| [Recast](https://github.com/recastnavigation/recastnavigation) by Mikko Mononen | How its navigation mesh baker finds walkable ground: a height per cell, a test for room above it, and walls grown by the agent's radius. Our bake (G12b, `asset_pipeline/navigation/navigation_baker.cpp`) keeps a grid instead of building a mesh, and asks the engine's own physics (a ray down per cell, a capsule and a ball tested against the static bodies) |
 | [StarDust-DS](https://github.com/Yackerw/StarDust-DS) by Yackerw | Its multipass rendering is the idea behind bank recipe R8 (more polygons at 30 fps) |
 | [GBATEK](https://problemkaputt.de/gbatek.htm) by Martin Korth | The hardware reference behind the platform layer and the PC host's model of the DS |
+| [TWiLight Menu++](https://github.com/DS-Homebrew/TWiLightMenu) by the DS-Homebrew team | How it restarts a DSi into a file through Unlaunch (the autoload block at 0x02000800 and its CRC, then a warm reset), the model for `os::rebootInto` ([duality/platform/unlaunch_autoload.h](duality/platform/unlaunch_autoload.h)). Our own code |
 | [nds-bootloader](https://github.com/devkitPro/nds-bootloader) and [nds-hb-menu](https://github.com/devkitPro/nds-hb-menu) by Michael Chisholm (Chishm), Dave Murphy (WinterMute) and others | The loader's header layout (file cluster, argv, DSi flags) and the bootstub's copy size, so dlrun can point the loader TWiLight Menu++ left in RAM at a received build ([duality/platform/nds/remote/resident_loader.h](duality/platform/nds/remote/resident_loader.h)). No loader code is included |
 | [Nintendo DS Architecture](https://www.copetti.org/writings/consoles/nintendo-ds) by Rodrigo Copetti | An overview of the hardware, read while learning it; no code |
 | [Homebrew guide for the DS](https://osdl.sourceforge.net/main/documentation/misc/nintendo-DS/homebrew-guide/HomebrewForDS.html) (OSDL) | A guide to the homebrew toolchain and scene, read while starting out; no code |

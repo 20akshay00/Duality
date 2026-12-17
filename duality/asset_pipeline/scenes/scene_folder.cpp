@@ -5,6 +5,8 @@
 #include "duality/asset_pipeline/maps/map_converter.h"
 #include "duality/asset_pipeline/models/material_converter.h"
 #include "duality/asset_pipeline/models/model_converter.h"
+#include "duality/asset_pipeline/models/runtime_models.h"
+#include "duality/asset_pipeline/navigation/navigation_baker.h"
 #include "duality/asset_pipeline/project/text_file.h"
 #include "duality/asset_pipeline/scenes/scene_budget.h"
 #include "duality/asset_pipeline/scenes/scene_converter.h"
@@ -16,10 +18,12 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <functional>
 #include <list>
 #include <map>
 #include <memory>
 #include <optional>
+#include <regex>
 
 namespace {
 
@@ -47,14 +51,18 @@ std::string sceneToCpp(const std::string &source, const std::string &name, const
     return cpp + "\n};\nDL_SCENE(" + name + ", " + name + "_bytes);\n";
 }
 
-// START_SCENE (or the only scene) and START_SCENE_OTHER must name scenes that converted.
+// START_SCENE (or the only scene) and START_SCENE_OTHER must name scenes that converted. A game
+// with no scenes yet (a new one, before the editor makes its first) builds with no start scene:
+// app::run then shows empty screens.
 void checkStartScenes(const std::vector<std::string> &names, std::string &start, const std::string &startOther,
                       std::vector<std::string> &errors)
 {
     if (start.empty() && names.size() == 1)
         start = names[0];
     const auto known = [&](const std::string &n) { return std::find(names.begin(), names.end(), n) != names.end(); };
-    if (start.empty())
+    if (start.empty() && names.empty())
+        ;
+    else if (start.empty())
         errors.push_back("dlscene: error: several scenes; set START_SCENE in the Makefile (or: build START_SCENE=name)");
     else if (!known(start))
     {
@@ -212,6 +220,25 @@ GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp)
         toConvert.push_back({m->source, m->name});
     std::vector<std::string> converted;
     std::optional<SceneBudgetBook> budgetBook; // read when the first scene file converts
+    // Scenes with a NavigationRegion3D (or an instance of one that has) are loaded and baked
+    // (navigation_baker.h), against the models' collision meshes with their triangles.
+    std::map<std::string, bool> mentions;
+    std::function<bool(const std::string &)> hasRegion = [&](const std::string &name) {
+        auto known = mentions.find(name);
+        if (known != mentions.end())
+            return known->second;
+        mentions[name] = false; // a scene can't contain itself; the converter reports it
+        const std::optional<std::string> text = sources(name);
+        bool found = text && text->find("\"NavigationRegion3D\"") != std::string::npos;
+        static const std::regex instance("\"instance\"\\s*:\\s*\"([A-Za-z0-9_]+)\"");
+        if (text && !found)
+            for (std::sregex_iterator i(text->begin(), text->end(), instance), end; i != end && !found; ++i)
+                found = hasRegion((*i)[1].str());
+        return mentions[name] = found;
+    };
+    std::unique_ptr<RuntimeModels> collisionModels; // loaded for the first scene with a region
+    std::string navigationCpp;
+    int bakes = 0;
     for (const auto &[where, name] : toConvert)
     {
         if (!isIdentifier(name))
@@ -232,18 +259,41 @@ GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp)
             continue;
         converted.push_back(name);
         out.cpp += sceneToCpp(where, name, r.bytes);
-        if (!sourceFiles.count(name))
-            continue; // a map's or a model's scene: counted where a scene file instances it
-        if (!budgetBook)
-            budgetBook = loadSceneBudgetBook(in.artRoot, modelCosts, models, in.materialRoot, in.effectRoot);
-        const SceneBudget budget = sceneBudget(*text, sources, *budgetBook, projectVramRecipe());
-        for (const std::string &e : budget.errors)
+        if (sourceFiles.count(name)) // a map's or a model's scene: counted where a scene file instances it
+        {
+            if (!budgetBook)
+                budgetBook = loadSceneBudgetBook(in.artRoot, modelCosts, models, in.materialRoot, in.effectRoot);
+            const SceneBudget budget = sceneBudget(*text, sources, *budgetBook, projectVramRecipe());
+            for (const std::string &e : budget.errors)
+                errors.push_back(where + ": error: " + e);
+            for (const std::string &w : budget.warnings)
+                out.warnings.push_back(where + ": warning: " + w);
+            if (budget.threeD())
+                out.report.push_back(sceneBudgetLine(where, budget));
+        }
+        if (!hasRegion(name))
+            continue;
+        if (!collisionModels && !in.modelRoot.empty())
+        {
+            collisionModels = std::make_unique<RuntimeModels>();
+            std::vector<std::string> ignored, ignoredWarnings; // the model run reports them
+            collisionModels->load(in.modelRoot, ModelParts::Meshes, ignored, ignoredWarnings);
+        }
+        std::vector<std::string> bakeErrors;
+        for (const BakedNavigation &b : bakeSceneNavigation(name, r.bytes, bakeErrors))
+        {
+            navigationCpp += "\n" + navigationBakeToCpp(b, std::to_string(bakes++));
+            char line[200];
+            std::snprintf(line, sizeof line, "navigation %s: %dx%d cells, %d walkable, %d flyable, baked in %.0f ms",
+                          b.name.c_str(), b.width, b.height, b.walkable, b.flyable, b.millis);
+            out.report.push_back(line);
+        }
+        for (const std::string &e : bakeErrors)
             errors.push_back(where + ": error: " + e);
-        for (const std::string &w : budget.warnings)
-            out.warnings.push_back(where + ": warning: " + w);
-        if (budget.threeD())
-            out.report.push_back(sceneBudgetLine(where, budget));
     }
+    if (!navigationCpp.empty())
+        out.cpp += "\n#include \"duality/core/navigation/navigation_bake.h\"\n\nnamespace {\n" + navigationCpp +
+                   "} // namespace\n";
 
     std::string start = in.start;
     if (errors.empty())

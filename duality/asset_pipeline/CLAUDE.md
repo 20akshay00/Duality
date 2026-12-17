@@ -8,7 +8,8 @@ PC only: `duality.mk` leaves the folder out of every ROM. Its users: `tools/dlsc
 
 ## Layers, lowest first (`ORDERS` in `tools/check_layers.py`)
 
-- `project/`: project.json (`project_file.h`, start here), its screen plan and VRAM recipe, input.json
+- `project/`: project.json (`project_file.h`, start here), its engine limits (`engine_limits_table.h`:
+  ranges, DS costs and help for the macros in `core/memory/engine_limits.h`), its screen plan and VRAM recipe, input.json
   and its converter, `color_text.h` (colors as every file here writes them), `generated_cpp.h` and
   `text_file.h` (shared by the folder runs below), `utf8_path.h` (a UTF-8 string as a filesystem path:
   open every file through it, or non-ASCII names break on Windows).
@@ -19,6 +20,8 @@ PC only: `duality.mk` leaves the folder out of every ROM. Its users: `tools/dlsc
 - `sound/`: the soundbank, streams (IMA-ADPCM), chip sounds and their presets. docs/learning/sound.html.
 - `fonts/` (docs/learning/text.html), `maps/` (Tiled; docs/learning/tilemaps.html), `models/` (glTF, materials and particle effects;
   docs/learning/3d.html).
+- `navigation/`: the navigation bake (`navigation_baker.h`): a NavigationRegion3D's grid from the static
+  bodies around it, through the engine's own physics; the scene run and the editor call it.
 - `scenes/`: scene JSON -> the binary the DS loads (`scene_converter.h`), checked against the
   registry; `scene_file.h`, the canonical scene text; configuration warnings.
 

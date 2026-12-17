@@ -264,3 +264,31 @@ TEST(geometry_list_draws_either_half_of_its_screen_view)
     list.drawHalf(ScreenHalf::Whole);
     CHECK(viewportWord() == gxViewport(0, 0, 255, 191) && matrixWord(4) == 407);
 }
+
+TEST(geometry_list_narrows_a_second_view_projection_too)
+{
+    // A sky's projection (Sky3D) loaded after the screen's: drawHalf must narrow both, or the sky
+    // would be drawn whole into each half.
+    uint32_t words[80];
+    GeometryList list(words, 80);
+    GxMatrix4x4 screen, sky;
+    for (int i = 0; i < GxMatrix4x4::WORD_COUNT; i++)
+    {
+        screen.words[i] = 100 * i + 7;
+        sky.words[i] = 100 * i + 9;
+    }
+    list.screenView(screen);
+    list.matrixPush();
+    list.viewProjection(sky);
+    list.matrixPop();
+    list.finish(GxSwap{});
+    int skyStart = -1; // word 1 (109) is never rewritten
+    for (int i = 1; i < list.wordCount() && skyStart < 0; i++)
+        if (words[i] == 109)
+            skyStart = i - 1;
+    CHECK(skyStart > 0 && int32_t(words[skyStart + 4]) == 409);
+    list.drawHalf(ScreenHalf::Right);
+    CHECK(int32_t(words[skyStart + 4]) == 2 * 409 - 709 && int32_t(words[skyStart + 5]) == 509);
+    list.drawHalf(ScreenHalf::Whole);
+    CHECK(int32_t(words[skyStart + 4]) == 409);
+}

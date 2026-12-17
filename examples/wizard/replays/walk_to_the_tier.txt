@@ -1,0 +1,8 @@
+# The play scene: walk to the thicket at the foot of the steps, burn it, climb the steps onto the tier.
+# Replay: build pc, then build\pc\wizard.exe --input replays\walk_to_the_tier.txt --print Wizard:position
+# (the wizard ends on the tier: y about 1.6, the tier's top plus half the wizard's height).
+0-15     Up      # up the path
+16-75    Left    # in front of the thicket
+76-86    Up      # face it
+90-170   A       # burn it
+180-330  Up      # up the steps onto the tier

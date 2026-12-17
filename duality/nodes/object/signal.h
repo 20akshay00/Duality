@@ -31,6 +31,8 @@
 
 #pragma once
 
+#include "duality/core/memory/engine_limits.h" // DL_CONNECTIONS
+
 #include <cstdint>
 #include <type_traits>
 
@@ -58,13 +60,9 @@
 /// Connections in scene files (the editor's Signals panel) need the signal and the method
 /// registered (DL_SIGNAL, DL_METHOD), with exactly matching argument types.
 ///
-/// Limit: 256 connections in all (a game raises it with `-DDL_CONNECTIONS=...`); more panics.
+/// Limit: 256 connections in all (raise it in Project Settings > Engine limits); more panics.
 
 class Node;
-
-#ifndef DL_CONNECTIONS
-#define DL_CONNECTIONS 256
-#endif
 
 // The identity of an argument list: one object per list, compared by address.
 // name() is for messages (the compiler's spelling of the types).

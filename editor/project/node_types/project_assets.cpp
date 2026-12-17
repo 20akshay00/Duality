@@ -1,5 +1,6 @@
 #include "editor/project/node_types/project_assets.h"
 
+#include "duality/asset_pipeline/art/texture_3d_converter.h"
 #include "duality/asset_pipeline/project/utf8_path.h"
 #include "duality/nodes/object/registry.h"
 #include "duality/asset_pipeline/source_code/doc_extractor.h"
@@ -92,6 +93,9 @@ void ProjectAssets::load(const std::string &projectFolder, const std::string &en
 {
     clear();
     std::vector<std::string> warnings;
+    // The build's cache of 3D texture encodings (duality.mk's TEXTURE_CACHE): without it the models'
+    // Compressed4x4 textures are encoded again on every open, about 36 s for examples/wizard.
+    setTexture3DCacheFolder(projectFolder + "/build/texture_cache");
 
     // The game's node types, and the textures its code draws (for placeholders).
     const std::vector<std::pair<std::string, std::pair<int, int>>> gameTextures =

@@ -3,6 +3,7 @@
 #include "duality/platform/geometry_list.h"
 
 #include "duality/core/assert.h"
+#include "duality/core/debug.h"
 
 #include <algorithm>
 #include <cstring>
@@ -33,31 +34,64 @@ TileHandle DisplayEmulator::upload(Engine screen, const uint8_t *tiles, int widt
 {
     ScreenMemory &m = screens_[int(screen)];
     const int blocks = spriteBlocks(width, height, format), bytes = spriteBytes(width, height, format);
-    const int first = m.blocks.allocate(blocks * frames);
+    const int first = allocateSprite(screen, blocks * frames);
     if (first < 0)
         DL_PANIC("sprite VRAM full (%s screen): can't fit %d frame%s of %dx%d (%d of %d KB in use)",
                  screen == Engine::Main ? "top" : "bottom", frames, frames == 1 ? "" : "s", width, height,
                  m.blocks.used() * SPRITE_BLOCK_BYTES / 1024, m.blocks.limit() * SPRITE_BLOCK_BYTES / 1024);
+    checkUnshown(screen, true, first, blocks * frames);
     for (int f = 0; f < frames; f++) // each frame starts on a block of its own
         std::memcpy(m.vram.data() + size_t(first + f * blocks) * SPRITE_BLOCK_BYTES, tiles + size_t(f) * size_t(bytes),
                     size_t(bytes));
     return TileHandle{first};
 }
 
-TileHandle DisplayEmulator::reserve(Engine screen, int blocks)
+// G11: as the DS's platform.cpp. An allocation that had to release the frees waiting for the
+// frame blanks the screen; a write into a run the shown frame uses waits for commitFrame.
+int DisplayEmulator::allocateSprite(Engine screen, int blocks)
 {
-    return TileHandle{screens_[int(screen)].blocks.allocate(blocks)};
+    ScreenMemory &m = screens_[int(screen)];
+    bool released = false;
+    const int first = m.blocks.allocate(blocks, &released);
+    if (released)
+        blankForFrame(screen);
+    return first;
 }
+
+void DisplayEmulator::blankForFrame(Engine screen)
+{
+    ScreenMemory &m = screens_[int(screen)];
+    if (!m.blankNext)
+        debug::log("VRAM: %s screen blanked for a frame (the frame's new art didn't fit beside the art it replaced)",
+                   screen == Engine::Main ? "top" : "bottom");
+    m.blankNext = true;
+}
+
+TileHandle DisplayEmulator::reserve(Engine screen, int blocks) { return TileHandle{allocateSprite(screen, blocks)}; }
 
 void DisplayEmulator::write(Engine screen, TileHandle tiles, const uint8_t *data, int bytes)
 {
-    std::memcpy(screens_[int(screen)].vram.data() + size_t(tiles.value) * SPRITE_BLOCK_BYTES, data, size_t(bytes));
+    ScreenMemory &m = screens_[int(screen)];
+    uint8_t *to = m.vram.data() + size_t(tiles.value) * SPRITE_BLOCK_BYTES;
+    if (!m.blocks.isFresh(tiles.value))
+    {
+        const bool queued = m.writes.add(to, data, uint32_t(bytes));
+        DL_ASSERT(queued, "VRAM: more than %d in-place art changes in one frame (%s screen)", VramWriteQueue::CAPACITY,
+                  screen == Engine::Main ? "top" : "bottom");
+        return;
+    }
+    checkUnshown(screen, true, tiles.value, (bytes + SPRITE_BLOCK_BYTES - 1) / SPRITE_BLOCK_BYTES);
+    std::memcpy(to, data, size_t(bytes));
 }
 
 void DisplayEmulator::free(Engine screen, TileHandle tiles)
 {
-    const bool freed = screens_[int(screen)].blocks.free(tiles.value);
+    ScreenMemory &m = screens_[int(screen)];
+    const int length = tiles.value >= 0 && tiles.value < SPRITE_BLOCKS ? m.blocks.runLength(tiles.value) : 0;
+    const bool freed = m.blocks.free(tiles.value);
     DL_ASSERT(freed, "freeTiles: not an allocated block");
+    const uint8_t *start = m.vram.data() + size_t(tiles.value) * SPRITE_BLOCK_BYTES;
+    m.writes.dropInside(start, start + size_t(length) * SPRITE_BLOCK_BYTES);
 }
 
 int DisplayEmulator::vramBytesUsed(Engine screen) const
@@ -104,10 +138,12 @@ void DisplayEmulator::setPlan(Engine screen, const ScreenPlan &plan)
         DL_PANIC("screen plan (%s engine): %s", screen == Engine::Main ? "main" : "sub", layout.problem);
     ScreenMemory &m = screens_[int(screen)];
     m.plan = plan;
-    m.imageBlocks = BlockAllocator<IMAGE_TILES>{};
+    m.imageBlocks = FrameSafeAllocator<IMAGE_TILES>{};
     m.imageBlocks.setLimit(layout.poolTiles);
     if (layout.poolTiles > 0)
         m.imageBlocks.allocate(1); // tile 0: blank
+    m.imageBlocks.presented();
+    m.writes.clear(); // (a plan change lays the memory out anew: its owners upload again)
     std::fill(m.imageTiles.begin(), m.imageTiles.end(), uint8_t(0));
     for (std::vector<uint8_t> &t : m.bgTiles)
         std::fill(t.begin(), t.end(), uint8_t(0));
@@ -116,7 +152,10 @@ void DisplayEmulator::setPlan(Engine screen, const ScreenPlan &plan)
 int DisplayEmulator::uploadImageTiles(Engine screen, const uint8_t *tiles, int count)
 {
     ScreenMemory &m = screens_[int(screen)];
-    const int first = m.imageBlocks.allocate(count);
+    bool released = false;
+    const int first = m.imageBlocks.allocate(count, &released);
+    if (released)
+        blankForFrame(screen);
     if (first < 0)
         DL_PANIC("image tiles full (%s screen): can't fit %d tiles (%d of %d in use)",
                  screen == Engine::Main ? "top" : "bottom", count, m.imageBlocks.used(), IMAGE_TILES);
@@ -128,13 +167,26 @@ int DisplayEmulator::uploadImageTiles(Engine screen, const uint8_t *tiles, int c
 void DisplayEmulator::writeImageTiles(Engine screen, int at, const uint8_t *tiles, int count)
 {
     ScreenMemory &m = screens_[int(screen)];
-    std::memcpy(m.imageTiles.data() + size_t(at) * IMAGE_TILE_BYTES, tiles, size_t(count) * IMAGE_TILE_BYTES);
+    uint8_t *to = m.imageTiles.data() + size_t(at) * IMAGE_TILE_BYTES;
+    if (!m.imageBlocks.isFresh(at))
+    {
+        const bool queued = m.writes.add(to, tiles, uint32_t(count) * IMAGE_TILE_BYTES);
+        DL_ASSERT(queued, "VRAM: more than %d in-place art changes in one frame (%s screen)", VramWriteQueue::CAPACITY,
+                  screen == Engine::Main ? "top" : "bottom");
+        return;
+    }
+    checkUnshown(screen, false, at, count);
+    std::memcpy(to, tiles, size_t(count) * IMAGE_TILE_BYTES);
 }
 
 void DisplayEmulator::freeImageTiles(Engine screen, int first)
 {
-    const bool freed = first > 0 && screens_[int(screen)].imageBlocks.free(first);
+    ScreenMemory &m = screens_[int(screen)];
+    const int length = first > 0 && first < IMAGE_TILES ? m.imageBlocks.runLength(first) : 0;
+    const bool freed = first > 0 && m.imageBlocks.free(first);
     DL_ASSERT(freed, "freeImageTiles: not an allocated run");
+    const uint8_t *start = m.imageTiles.data() + size_t(first) * IMAGE_TILE_BYTES;
+    m.writes.dropInside(start, start + size_t(length) * IMAGE_TILE_BYTES);
 }
 
 void DisplayEmulator::setBgExtPalette(Engine screen, int palette, int first, const uint16_t *colors, int count)
@@ -145,12 +197,65 @@ void DisplayEmulator::setBgExtPalette(Engine screen, int palette, int first, con
 
 int DisplayEmulator::imageTilesUsed(Engine screen) const { return screens_[int(screen)].imageBlocks.used(); }
 
+// --- The shown frame (G11) -------------------------------------------------------------------
+
+void DisplayEmulator::commitFrame(const DisplayState &state)
+{
+    for (int s = 0; s < ENGINE_COUNT; s++)
+    {
+        ScreenMemory &m = screens_[s];
+        m.blanked = m.blankNext; // drawn black once (render)
+        m.blankNext = false;
+        m.writes.copyWithin(UINT32_MAX, [](uint8_t *to, const uint8_t *from, uint32_t n) { std::memcpy(to, from, n); });
+        m.blocks.presented();
+        m.imageBlocks.presented();
+        const ScreenState &screen = state.screens[s];
+        std::fill(m.shownBlocks.begin(), m.shownBlocks.end(), false);
+        for (int i = 0; i < screen.spriteCount; i++)
+        {
+            const OamEntry &e = screen.sprites[i];
+            const int first = e.tiles.value, n = spriteBlocks(e.width, e.height, e.format);
+            for (int b = std::max(first, 0); b < first + n && b < SPRITE_BLOCKS; b++)
+                m.shownBlocks[size_t(b)] = true;
+        }
+        std::fill(m.shownTiles.begin(), m.shownTiles.end(), false);
+        for (int layer = 0; layer < IMAGE_LAYERS; layer++)
+        {
+            const ImageMap &map = screen[ImageLayer(layer)];
+            for (int row = 0; row < map.rows; row++)
+                for (int col = 0; col < IMAGE_MAP_CELLS; col++)
+                    m.shownTiles[size_t(map.cells[row][col] & 0x3FF)] = true; // a map entry's tile number
+        }
+    }
+}
+
+void DisplayEmulator::checkUnshown(Engine screen, bool sprite, int first, int count)
+{
+    ScreenMemory &m = screens_[int(screen)];
+    std::vector<bool> &shown = sprite ? m.shownBlocks : m.shownTiles, &logged = sprite ? m.loggedBlocks : m.loggedTiles;
+    if (m.blankNext || first < 0 || size_t(first) >= shown.size() || logged[size_t(first)])
+        return; // (a blanked screen shows nothing)
+    for (int b = first; b < first + count && size_t(b) < shown.size(); b++)
+        if (shown[size_t(b)])
+        {
+            logged[size_t(first)] = true;
+            debug::log("VRAM: %s %d-%d written while the %s screen shows them (a write that skips the books, G11)",
+                       sprite ? "sprite blocks" : "image tiles", first, first + count - 1,
+                       screen == Engine::Main ? "top" : "bottom");
+            return;
+        }
+}
+
 // --- Drawing -------------------------------------------------------------------------------
 
 void DisplayEmulator::render(const DisplayState &state, uint32_t *top, uint32_t *bottom) const
 {
     renderScreen(state[Engine::Main], screens_[0], top, true);
     renderScreen(state[Engine::Sub], screens_[1], bottom, false);
+    uint32_t *pictures[ENGINE_COUNT] = {top, bottom};
+    for (int s = 0; s < ENGINE_COUNT; s++)
+        if (screens_[s].blanked) // G11: the DS blanks the rest of the frame
+            std::fill(pictures[s], pictures[s] + WIDTH * HEIGHT, 0xFF000000u);
 }
 
 void DisplayEmulator::setRecipe(const VramRecipe &recipe)
@@ -169,7 +274,8 @@ void DisplayEmulator::setRecipe(const VramRecipe &recipe)
     for (int s = 0; s < ENGINE_COUNT; s++)
     {
         std::fill(captures_[s].begin(), captures_[s].end(), uint16_t(0)); // the DS clears both banks
-        screens_[s].blocks = BlockAllocator<SPRITE_BLOCKS>{};
+        screens_[s].blocks = FrameSafeAllocator<SPRITE_BLOCKS>{};
+        screens_[s].writes.clear(); // the sprites' owners upload again
         screens_[s].blocks.setLimit(vram_.engines[s].spriteBytes / SPRITE_BLOCK_BYTES);
     }
 }
@@ -310,7 +416,7 @@ void DisplayEmulator::updateEcho(int echo)
     std::fill(echoPicture_.begin(), echoPicture_.end(), uint16_t(0)); // the DS clears the capture bank
     if (vram_.echo.standInBank < 0) // a spare bank: no sprites to move
         return;
-    BlockAllocator<SPRITE_BLOCKS> &blocks = screens_[int(Engine::Main)].blocks;
+    FrameSafeAllocator<SPRITE_BLOCKS> &blocks = screens_[int(Engine::Main)].blocks;
     const int limit = vram_.engines[int(Engine::Main)].spriteBytes / SPRITE_BLOCK_BYTES;
     if (!echoOn_)
     {

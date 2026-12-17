@@ -30,7 +30,7 @@ LAYERS = {
     "duality/audio": 2,
     "duality/save": 2,
     "duality/nodes": 3,
-    "duality": 4,  # files directly in duality/: app (the main loop), frame_watch
+    "duality": 4,  # files directly in duality/: app (the main loop), frame_watch, input_replay
     "remote_run": 4,
     "duality/asset_pipeline": 5,
     "duality/pc_tools": 6,  # the PC host's monitor and scene reloading; platform/pc calls it through hooks
@@ -41,19 +41,23 @@ LAYERS = {
 
 # Subfolder order inside a folder, lowest first.
 ORDERS = {
+    # navigation is plain integer code (grid search); it needs nothing above the loose headers.
+    "duality/core": ["math", "memory", "input", "navigation"],
     "duality/core/math": ["scalar", "linalg", "geometry"],
     # 2d and 3d don't include each other; their order here is arbitrary.
     "duality/render": ["text", "textures", "2d", "3d"],
     # physics and effects don't include each other; their order here is arbitrary.
-    "duality/nodes/2d": ["canvas", "physics", "effects"],
+    # navigation steers physics bodies around tile maps: above both.
+    "duality/nodes/2d": ["canvas", "physics", "effects", "navigation"],
     # sound, fonts, maps and models don't include each other; their order here is arbitrary.
-    "duality/asset_pipeline": ["project", "source_code", "art", "sound", "fonts", "maps", "models", "scenes"],
+    "duality/asset_pipeline": ["project", "source_code", "art", "sound", "fonts", "maps", "models", "navigation",
+                               "scenes"],
     # tree_edits and value_edits don't include each other; their order here is arbitrary.
     "editor/document": ["scene_queries", "undo", "tree_edits", "value_edits", "open_scenes"],
     # The log sits below project/ (its builds write to it); widgets above it (icons read the type catalog).
     "editor": ["document", "output_log", "project", "widgets", "canvas", "panels", "app"],
-    # game_folder, node_types and builds don't include each other; their order here is arbitrary.
-    "editor/project": ["game_folder", "node_types", "builds"],
+    # project_list, game_folder, node_types and builds don't include each other; their order here is arbitrary.
+    "editor/project": ["project_list", "game_folder", "node_types", "builds"],
     # source_tab and view_2d don't include each other; view_3d reuses view_2d's CanvasPoint.
     # canvas_panel.h, loose at the top, puts the tabs together.
     "editor/canvas": ["preview", "source_tab", "view_2d", "view_3d"],

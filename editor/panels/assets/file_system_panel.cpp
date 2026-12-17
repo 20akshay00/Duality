@@ -31,6 +31,7 @@ const char *iconName(ProjectFileKind kind, bool open)
     case ProjectFileKind::Font: return "font";
     case ProjectFileKind::Project: return "project";
     case ProjectFileKind::Input: return "input";
+    case ProjectFileKind::Material:
     case ProjectFileKind::Text: return "text";
     default: return "file";
     }
@@ -50,6 +51,7 @@ std::string assetRole(const ProjectFileEntry &e)
     case ProjectFileKind::Sound:
     case ProjectFileKind::Music: return "Sound \"" + e.assetName + "\"";
     case ProjectFileKind::Font: return "Font \"" + e.assetName + "\"";
+    case ProjectFileKind::Material: return "Material \"" + e.assetName + "\"";
     default: return "";
     }
 }
@@ -374,6 +376,7 @@ std::optional<FileSystemAction> FileSystemPanel::openAction(const ProjectFileEnt
     case ProjectFileKind::Project:
     case ProjectFileKind::Input:
     case ProjectFileKind::Text:
+    case ProjectFileKind::Material:
     case ProjectFileKind::Font: return FileSystemAction{Kind::OpenScript, e.path, ""};
     default: return FileSystemAction{Kind::OpenExternal, e.path, ""};
     }

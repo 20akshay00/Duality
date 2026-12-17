@@ -1,0 +1,15 @@
+{
+  // The wizard's fire spell: flames sprayed forwards (the node's -z) about 2.5 m, a little smoke. The
+  // particles stay in the world once born, so the spray trails as the wizard turns.
+  "texture": "particle_glow",
+  "layers": [
+    { "name": "flames", "rate": 70, "direction": [0, 0, -1], "spread": 14, "speed": 5, "speedSpread": 1,
+      "lifetime": 0.5, "lifetimeSpread": 0.1, "drag": 0.8,
+      "size": [[0, 0.12], [1, 0.5]], "colour": [[0, "#fff0a0"], [0.35, "#ff9020"], [1, "#a02000"]],
+      "alpha": [[0, 1], [0.7, 0.8], [1, 0]], "polygonIds": [48, 55] },
+    { "name": "smoke", "rate": 12, "direction": [0, 0.3, -1], "spread": 20, "speed": 3, "lifetime": 0.9,
+      "drag": 1.2, "gravity": [0, 0.8, 0],
+      "size": [[0, 0.3], [1, 0.9]], "colour": "#a0a0a0", "alpha": [[0, 0], [0.3, 0.4], [1, 0]],
+      "polygonIds": [57, 57] }
+  ]
+}

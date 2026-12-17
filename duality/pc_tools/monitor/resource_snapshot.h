@@ -60,6 +60,7 @@ enum class Counter : uint8_t
     Connections,                         // signal connections, of DL_CONNECTIONS
     Tweens,                              // running tweens, of DL_TWEENS
     TweenSteps,                          // their steps, of DL_TWEEN_STEPS
+    GroupMemberships,                    // {group, node} pairs, of DL_GROUP_MEMBERSHIPS
     Effects,                             // sound effects playing, of 16 channels
     StreamGaps,                          // times streamed music ran dry since it started
     Polygons3D,                          // polygons the 3D hardware keeps, of 2048 (GeometryEngine)

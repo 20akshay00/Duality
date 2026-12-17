@@ -9,18 +9,26 @@
 #include "duality/nodes/tree/scene_pool.h"
 #include "duality/nodes/tree/scene_stage.h"
 
+// A tree on its own (PC only: tests and the editor), so its blocks come from the heap.
 struct SceneTree::OwnMemory
 {
-    alignas(std::max_align_t) uint8_t sceneBlock[DL_SCENE_MEMORY];
-    alignas(std::max_align_t) uint8_t frameBlock[DL_FRAME_MEMORY];
-    BumpAllocator scene{"scene", sceneBlock, DL_SCENE_MEMORY};
-    BumpAllocator frame{"frame", frameBlock, DL_FRAME_MEMORY};
+    OwnMemory(size_t sceneBytes, size_t frameBytes)
+        : sceneBlock(new std::max_align_t[blocks(sceneBytes)]), frameBlock(new std::max_align_t[blocks(frameBytes)]),
+          scene("scene", sceneBlock.get(), sceneBytes), frame("frame", frameBlock.get(), frameBytes)
+    {
+    }
+    static size_t blocks(size_t bytes) { return (bytes + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t); }
+    std::unique_ptr<std::max_align_t[]> sceneBlock, frameBlock; // aligned for anything placed in them
+    BumpAllocator scene, frame;
 };
 
 SceneTree::SceneTree() : SceneTree(Engine::Main) {}
 
-SceneTree::SceneTree(Engine engine)
-    : engine_(engine), own_(new OwnMemory), frameMemory_(&own_->frame), sceneMemory_(&own_->scene)
+SceneTree::SceneTree(Engine engine) : SceneTree(engine, DL_SCENE_MEMORY, DL_FRAME_MEMORY) {}
+
+SceneTree::SceneTree(Engine engine, size_t sceneBytes, size_t frameBytes)
+    : engine_(engine), own_(new OwnMemory(sceneBytes, frameBytes)), frameMemory_(&own_->frame),
+      sceneMemory_(&own_->scene)
 {
 }
 
@@ -77,6 +85,21 @@ void SceneTree::unload()
         sceneMemory_->reset(); // every node is gone: the whole block is free again
     }
     single_ = false;
+}
+
+int SceneTree::nodesInGroup(uint32_t groupId, Node **out, int capacity) const
+{
+    int found = 0;
+    for (int i = 0; i < GroupMemberships::count(); i++)
+    {
+        const GroupMembership &pair = GroupMemberships::at(i);
+        if (pair.group != groupId || pair.node->tree() != this)
+            continue;
+        if (found < capacity)
+            out[found] = pair.node;
+        found++;
+    }
+    return found;
 }
 
 void SceneTree::loadScene(const SceneData &scene)
@@ -329,7 +352,7 @@ void SceneTree::queueFree(Node &node)
 {
     DL_ASSERT(&node != root_, "queueFree: '%s' is the root of the tree (use changeScene)", node.name());
     DL_ASSERT(freeCount_ < DL_FREE_QUEUE, "queueFree: more than %d nodes queued in one frame "
-              "(raise DL_FREE_QUEUE)", DL_FREE_QUEUE);
+              "(Project Settings > Engine limits > Nodes freed per frame)", DL_FREE_QUEUE);
     freeQueue_[freeCount_++] = &node;
 }
 
@@ -383,7 +406,8 @@ ScenePoolBase *SceneTree::poolOf(const Node &instanceRoot) const
 
 void SceneTree::addCamera(Camera2D &camera)
 {
-    DL_ASSERT(cameraCount_ < MAX_CAMERAS, "more than %d Camera2Ds in the tree", MAX_CAMERAS);
+    DL_ASSERT(cameraCount_ < MAX_CAMERAS, "more than %d Camera2Ds in the tree "
+              "(Project Settings > Engine limits > Camera2Ds)", MAX_CAMERAS);
     cameras_[cameraCount_++] = &camera;
 }
 

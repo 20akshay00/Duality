@@ -27,6 +27,7 @@
 #   ARTDIR        := art              # imported art, searched recursively (default: art)
 #   SOUNDDIR      := sounds           # effects and music, searched recursively (default: sounds)
 #   INPUTFILE     := input.json       # input actions, optional (default: input.json)
+#   LIMIT_DEFINES := -DDL_LABELS=200  # engine limits, optional (duality/core/memory/engine_limits.h)
 #   DUALITY       := ../duality       # path to this repository
 #   include $(DUALITY)/duality.mk
 #
@@ -42,6 +43,8 @@
 # dlscene and mmutil into a soundbank in build/sound.cpp (docs/learning/sound.html).
 # Input actions: INPUTFILE, if it exists, names the game's actions and their
 # buttons; dlscene turns it into build/input.cpp (core/input/input.h).
+# Dialogue: every DIALOGUEDIR/NAME.ink (default dialogue/) is an ink story, compiled by
+# inklecate and dlstory into the ROM's files as dialogue/NAME.bin (docs/dialogue-plan.md).
 # The engine provides main(); games don't write one.
 #
 # Engine objects are shared between games: compiled once per platform and set of
@@ -111,6 +114,19 @@ SOURCEDIRS    ?= source
 CONSOLE       ?= DS
 LINK          ?=
 
+# Engine limits (project.json's "limits", duality/core/memory/engine_limits.h): -DDL_...=N flags.
+# Engine objects built with them get their own folder (engineDir hashes the flags). The game's own
+# objects are not named by the flags, so they depend on LIMITS_LIST, rewritten only when the flags
+# change: a game object built with other limits would disagree with the engine about the size of
+# its classes (a Label's text, the renderer's lists).
+LIMIT_DEFINES ?=
+DEFINES       += $(LIMIT_DEFINES)
+LIMITS_LIST   := build/limits.list
+ifeq ($(filter clean clean-engine,$(MAKECMDGOALS)),)
+$(shell mkdir -p build; echo "$(LIMIT_DEFINES)" > $(LIMITS_LIST).new; \
+        cmp -s $(LIMITS_LIST).new $(LIMITS_LIST) || cp $(LIMITS_LIST).new $(LIMITS_LIST); rm -f $(LIMITS_LIST).new)
+endif
+
 # The console. DS: the ROM runs on a DS and a DSi (in DSi mode there, at 134 MHz), and the
 # program fits the DS's 4 MB (the linker says when it doesn't). DSi: DSi only; the program
 # may use 15.5 MB, and the generated data (scenes, art, sounds, maps) is compiled into files
@@ -155,6 +171,19 @@ ifeq ($(DEBUG),1)
     ROM          := $(DS_DEBUG_DIR)/$(NAME).nds
     GAME_VARIANT := $(GAME_VARIANT)-debug
 endif
+# REPLAY=FILE on the DS: an input script (duality/core/input/input_script.h) played from the first
+# frame in place of the buttons, with every second's frame times logged and the worst second shown at
+# the end (duality/input_replay.h). Only one generated file differs, so the game and engine objects are
+# shared. Its ROM, build/ds-replay/NAME.nds (ds-debug-replay with DEBUG=1, for the DSi's Wi-Fi log), is
+# never the release ROM.
+ifneq ($(strip $(REPLAY)),)
+    DS_REPLAY_DIR := $(BUILDDIR)/ds$(if $(filter 1,$(DEBUG)),-debug)-replay
+    ELF           := $(DS_REPLAY_DIR)/$(NAME).elf
+    MAP           := $(DS_REPLAY_DIR)/$(NAME).map
+    ROM           := $(DS_REPLAY_DIR)/$(NAME).nds
+    REPLAY_CPP    := $(DS_REPLAY_DIR)/replay.cpp
+    REPLAY_OBJ    := $(DS_REPLAY_DIR)/replay.cpp.o
+endif
 # LINK=receiver: dlrun (project.json's "link"); its objects apart, as they're built with DL_RECEIVER.
 ifeq ($(LINK),receiver)
     GAME_VARIANT := $(GAME_VARIANT)-receiver
@@ -182,6 +211,11 @@ $(shell mkdir -p $(BUILDDIR); echo "$(sort $(GAME_SRCS))" > $(GAME_SRCS_LIST).ne
 ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/duality/asset_pipeline/*" \
                                                        -not -path "*/duality/pc_tools/*" \
                                                        -not -path "*/platform/pc/*")
+# inkcpp, the runtime that plays ink stories (third_party/inkcpp/README.md), in the ROM and the PC
+# host. The linker drops it from a game that plays no story (--gc-sections, in BlocksDS's specs).
+INKCPP_ROOT := $(DUALITY)
+include $(DUALITY)/third_party/inkcpp/inkcpp.mk
+ENGINE_SRCS += $(INKCPP_SRCS)
 
 # Game sources build into build/game/...; engine sources into the shared folder
 # (ENGINE_OBJS, below the flags: its name depends on them).
@@ -216,12 +250,6 @@ EFFECTDIR   ?= effects
 MODELDIR    ?= models
 SOUNDDIR    ?= sounds
 INPUTFILE   ?= input.json
-
-ifneq ($(MAKECMDGOALS),clean)
-ifeq ($(strip $(SCENES)),)
-    $(error duality.mk: no scene files in $(SCENEDIR)/ (a game starts in a scene: add $(SCENEDIR)/main.scene.json))
-endif
-endif
 
 # The converter: the engine minus platform/nds, platform/pc (but its SDL-free model of the DS's
 # tone channels, for chip sounds) and pc_tools, the game's sources, tools/dlscene.
@@ -268,6 +296,27 @@ EFFECTS_CPP := $(BUILDDIR)/effects.cpp
 EFFECTS_OBJ := $(BUILDDIR)/effects.cpp.o
 MODELS_CPP := $(BUILDDIR)/models.cpp
 MODELS_OBJ := $(BUILDDIR)/models$(DSI_DATA).cpp.o
+# The model converter is slow (Compressed4x4 textures: about 30 s for the look test), so unlike the
+# other converters it runs only when what it reads changed: a file under MODELDIR (models, import
+# settings, textures) or ARTDIR (it reads the art's names), or the converter. The list, rewritten only
+# when a file is added or removed, catches a deleted model. Blender's __pycache__ is not an input.
+MODEL_INPUTS      := $(shell find -L $(MODELDIR) $(ARTDIR) -type f -not -path "*/__pycache__/*" 2>/dev/null)
+MODEL_INPUTS_LIST := $(BUILDDIR)/model_inputs.list
+$(shell mkdir -p $(BUILDDIR); echo "$(sort $(MODEL_INPUTS))" > $(MODEL_INPUTS_LIST).new; \
+        cmp -s $(MODEL_INPUTS_LIST).new $(MODEL_INPUTS_LIST) || cp $(MODEL_INPUTS_LIST).new $(MODEL_INPUTS_LIST); \
+        rm -f $(MODEL_INPUTS_LIST).new)
+MODELS_STAMP      := $(BUILDDIR)/models.stamp
+# ptexconv's results kept between runs (setTexture3DCacheFolder): a texture is encoded again only
+# when its pixels or settings change. `build clean` empties it.
+TEXTURE_CACHE     := --texture-cache $(BUILDDIR)/texture_cache
+# The converter's own part: the layers it is built from (asset_pipeline/models includes only
+# asset_pipeline/project and art, render, platform and core: tools/check_layers.py --graph), the
+# vendored libraries and dlscene's main. Not the game's sources, which relink dlscene for the
+# registry, nor nodes/ or the other converters: editing them leaves the models as they were. A header
+# change still counts, since it recompiles the objects that include it.
+MODEL_CONVERTER_DIRS := duality/core duality/platform duality/render duality/asset_pipeline/project \
+                        duality/asset_pipeline/art duality/asset_pipeline/models third_party tools/dlscene
+MODEL_CONVERTER_OBJS := $(filter $(foreach d,$(MODEL_CONVERTER_DIRS),$(HOST_ENGINE_DIR)/$(d)/%),$(HOST_OBJS))
 NAME_CPP   := $(BUILDDIR)/game_name.cpp
 NAME_OBJ   := $(BUILDDIR)/game_name.cpp.o
 
@@ -297,20 +346,39 @@ endif
 ifeq ($(START_PROGRAMS),1)
     DS_DEFINES += -DDL_START_PROGRAMS
 endif
+# DSI_SYSTEM := 1 (the game's Makefile): os::setWirelessOn and os::startSystemSettings work on a
+# DSi. They need ARM7 code BlocksDS' prebuilt program lacks, so the build links duality's own ARM7
+# program (third_party/blocksds_arm7/, duality/platform/nds/arm7/), with dswifi in debug builds.
+ifeq ($(DSI_SYSTEM),1)
+    DS_DEFINES  += -DDL_DSI_SYSTEM
+    ARM7_DSWIFI := $(filter -DDL_LINK,$(DS_DEFINES))
+    ARM7ELF     := $(BUILDDIR)/arm7$(if $(ARM7_DSWIFI),_dswifi).elf
+    ARM7_SRCS   := $(DUALITY)/third_party/blocksds_arm7/main.c \
+                   $(DUALITY)/duality/platform/nds/arm7/dsi_system_arm7.c
+    ARM7_FLAGS  := -mthumb -mcpu=arm7tdmi -specs=$(BLOCKSDS)/sys/crts/ds_arm7.specs -std=gnu23 -O2 \
+                   -Wall -ffunction-sections -fdata-sections -I$(DUALITY) \
+                   -I$(BLOCKSDS)/libs/libnds/include -I$(BLOCKSDS)/libs/maxmod/include \
+                   $(if $(ARM7_DSWIFI),-DUSE_DSWIFI=1 -I$(BLOCKSDS)/libs/dswifi/include)
+    ARM7_LIBS   := -L$(BLOCKSDS)/libs/libnds/lib -L$(BLOCKSDS)/libs/maxmod/lib \
+                   $(if $(ARM7_DSWIFI),-L$(BLOCKSDS)/libs/dswifi/lib -ldswifi7) -lmm7 -lnds7 -lc
+endif
 
 # Includes: "duality/..." from the engine, game headers relative to the game folder.
-INCLUDEFLAGS := -I$(DUALITY) -I. $(foreach path,$(LIBDIRS),-I$(path)/include)
+INCLUDEFLAGS := -I$(DUALITY) -I. $(foreach path,$(LIBDIRS),-I$(path)/include) $(INKCPP_INCLUDES)
 WARNFLAGS    := -Wall -Wno-unused-but-set-variable -Wunused-result
 
 CXXFLAGS += -std=gnu++20 $(WARNFLAGS) $(INCLUDEFLAGS) $(DEFINES) $(DS_DEFINES) $(ARCH) -O2 \
             -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti \
             -specs=$(SPECS)
+# inkcpp in the ROM: its own flags, the ARM9's.
+INKCPP_DS_FLAGS := $(INKCPP_FLAGS) $(DEFINES) $(DS_DEFINES) $(ARCH) -ffunction-sections -fdata-sections \
+                   -fno-exceptions -fno-rtti -specs=$(SPECS)
 
 DS_ENGINE_DIR := $(call engineDir,ds,$(CXX) $(CXXFLAGS))
 ENGINE_OBJS   := $(patsubst $(DUALITY)/%.cpp,$(DS_ENGINE_DIR)/%.cpp.o,$(ENGINE_SRCS))
 
 OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(MAPS_OBJ) \
-        $(MATERIALS_OBJ) $(EFFECTS_OBJ) $(MODELS_OBJ) $(NAME_OBJ)
+        $(MATERIALS_OBJ) $(EFFECTS_OBJ) $(MODELS_OBJ) $(NAME_OBJ) $(REPLAY_OBJ)
 DEPS := $(OBJS:.o=.d) $(HOST_OBJS:.o=.d)
 
 LDFLAGS := $(ARCH) $(foreach path,$(LIBDIRS),-L$(path)/lib) -Wl,-Map,$(MAP) $(DEFINES) \
@@ -335,10 +403,38 @@ else
 endif
 
 # The ROM's files (NitroFS, docs/learning/streaming.html): build/nitrofs/, written by the sound run
-# (streamed recordings, sounds/NAME.dls). ndstool packs the folder after the program when it
-# has any files; the ROM is packed on every build, so a changed file always gets in (it
-# takes a moment). The PC host reads the same folder.
+# (streamed recordings, sounds/NAME.dls) and the dialogue rule below (dialogue/NAME.bin). ndstool
+# packs the folder after the program when it has any files; the ROM is packed on every build, so a
+# changed file always gets in (it takes a moment). The PC host reads the same folder.
 ROMFS_DIR := $(BUILDDIR)/nitrofs
+
+# Dialogue (docs/dialogue-plan.md): each DIALOGUEDIR/NAME.ink directly in the folder is a story,
+# compiled by inklecate (inkle's ink compiler) to JSON and by dlstory to build/nitrofs/dialogue/NAME.bin,
+# which inkcpp plays. Files in subfolders are parts that stories INCLUDE, not stories. Any .ink change
+# recompiles every story (a story's includes aren't tracked one by one). No spaces in the names.
+DIALOGUEDIR ?= dialogue
+INKLECATE   ?= $(DUALITY)/toolchain/inklecate/inklecate$(if $(filter Windows_NT,$(OS)),.exe,)
+DLSTORY     := $(DUALITY)/build/tools/dlstory$(if $(filter Windows_NT,$(OS)),.exe,)
+STORIES     := $(sort $(wildcard $(DIALOGUEDIR)/*.ink))
+INK_FILES   := $(shell find -L $(DIALOGUEDIR) -name "*.ink" 2>/dev/null)
+STORY_BINS  := $(patsubst $(DIALOGUEDIR)/%.ink,$(ROMFS_DIR)/dialogue/%.bin,$(STORIES))
+# A story whose .ink was deleted or renamed leaves the ROM too.
+STALE_STORY_BINS := $(filter-out $(STORY_BINS),$(wildcard $(ROMFS_DIR)/dialogue/*.bin))
+$(if $(STALE_STORY_BINS),$(shell rm -f $(STALE_STORY_BINS)))
+
+$(ROMFS_DIR)/dialogue/%.bin: $(DIALOGUEDIR)/%.ink $(INK_FILES) $(DLSTORY)
+	@echo "  INK     $<"
+	@test -f "$(INKLECATE)" || { echo "$<: error: inklecate, ink's compiler, not found at $(INKLECATE)." \
+	    "Put it there (github.com/inkle/ink/releases) or pass INKLECATE=its path." >&2; exit 1; }
+	@mkdir -p $(@D) $(BUILDDIR)/dialogue
+	$(V)"$(INKLECATE)" -o $(BUILDDIR)/dialogue/$*.ink.json $<
+	$(V)$(DLSTORY) $(BUILDDIR)/dialogue/$*.ink.json $@
+
+# Built once for all games, like dlproject.
+$(DLSTORY): $(DUALITY)/tools/dlstory/main.cpp $(INKCPP_COMPILER_SRCS)
+	@echo "  HOSTLD  [duality] $(notdir $@)"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CXX) $(INKCPP_COMPILER_FLAGS) $(HOST_STATIC) -o $@ $^
 
 # The project file: build/project.mk from project.json, by dlproject.
 ifeq ($(HAS_PROJECT),1)
@@ -353,6 +449,8 @@ endif
 $(DLPROJECT): $(DUALITY)/tools/dlproject/main.cpp $(DUALITY)/duality/asset_pipeline/project/project_file.cpp \
               $(DUALITY)/duality/asset_pipeline/project/screen_plan_file.cpp $(DUALITY)/duality/platform/screen_plan.cpp \
               $(DUALITY)/duality/asset_pipeline/project/vram_recipe_file.cpp $(DUALITY)/duality/platform/vram_recipe.cpp \
+              $(DUALITY)/duality/asset_pipeline/project/engine_limits_table.cpp \
+              $(DUALITY)/duality/asset_pipeline/project/engine_limits_table.h $(DUALITY)/duality/core/memory/engine_limits.h \
               $(DUALITY)/duality/asset_pipeline/project/project_file.h $(DUALITY)/duality/asset_pipeline/project/screen_plan_file.h \
               $(DUALITY)/duality/asset_pipeline/project/vram_recipe_file.h $(DUALITY)/duality/platform/vram_recipe.h
 	@echo "  HOSTLD  [duality] $(notdir $@)"
@@ -370,7 +468,14 @@ $(DLSCRIPT): $(DUALITY)/tools/dlscript/main.cpp $(DUALITY)/duality/asset_pipelin
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) -std=c++20 -O1 -I$(DUALITY) $(HOST_STATIC) -o $@ $(filter %.cpp,$^)
 
-$(ROM): $(ELF) FORCE
+ifeq ($(DSI_SYSTEM),1)
+$(ARM7ELF): $(ARM7_SRCS) $(DUALITY)/duality/platform/nds/arm7/dsi_system_fifo.h
+	@echo "  CC7     [duality] $(notdir $@)"
+	@mkdir -p $(@D)
+	$(V)$(CC) $(ARM7_FLAGS) -o $@ $(ARM7_SRCS) -Wl,--start-group $(ARM7_LIBS) -Wl,--end-group
+endif
+
+$(ROM): $(ELF) $(if $(filter 1,$(DSI_SYSTEM)),$(ARM7ELF)) $(STORY_BINS) FORCE
 	@echo "  NDSTOOL $@"
 	$(V)$(NDSTOOL) -c $@ -7 $(ARM7ELF) -9 $(ELF) -b $(GAME_ICON) "$(GAME_FULL_TITLE)" $(NDSTOOL_ARGS) \
 	    $$(if [ -n "$$(find $(ROMFS_DIR) -type f 2>/dev/null | head -n 1)" ]; then echo -d $(ROMFS_DIR); fi)
@@ -380,7 +485,7 @@ $(ELF): $(OBJS) $(GAME_SRCS_LIST)
 	@mkdir -p $(@D)
 	$(V)$(CC) -o $@ $(OBJS) $(LDFLAGS)
 
-$(BUILDDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp
+$(BUILDDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
 	@echo "  CXX     $<"
 	@mkdir -p $(@D)
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
@@ -392,9 +497,16 @@ $(DS_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)
 
+# (More specific than the rule above: vendored C++ without the engine's flags.)
+$(DS_ENGINE_DIR)/third_party/inkcpp/%.cpp.o: $(DUALITY)/third_party/inkcpp/%.cpp
+	@echo "  CXX     [inkcpp] $*.cpp"
+	@mkdir -p $(@D)
+	$(V)$(CXX) $(INKCPP_DS_FLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
+
 # --- Scenes ---------------------------------------------------------------------------
 
-$(HOSTDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp
+$(HOSTDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
 	@echo "  HOSTCXX $<"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) -MMD -MP -c -o $@ $<
@@ -422,6 +534,7 @@ $(HOST_ENGINE_DIR)/%.c.o: $(DUALITY)/%.c
 # -static: the converter runs without the PC compiler's DLLs on PATH.
 $(DLSCENE): $(HOST_OBJS) $(GAME_SRCS_LIST)
 	@echo "  HOSTLD  $@"
+	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(HOST_STATIC) -o $@ $(HOST_OBJS)
 
 # Runs on every build (it takes a moment): it rewrites scenes.cpp only when the
@@ -499,7 +612,7 @@ $(FONTS_OBJ): $(FONTS_CPP)
 # changes. dlscene finds the files itself (folders may be nested, names may have spaces).
 $(ART_CPP): $(DLSCENE) FORCE
 	@echo "  DLART   $(ARTDIR)/"
-	$(V)$(DLSCENE) --art-out $@ --art-root "$(ARTDIR)"
+	$(V)$(DLSCENE) --art-out $@ --art-root "$(ARTDIR)" $(TEXTURE_CACHE)
 
 $(ART_OBJ): $(ART_CPP)
 	@echo "  CXX     $<"
@@ -532,7 +645,7 @@ $(MAPS_OBJ): $(MAPS_CPP)
 # and the models' own materials that no file replaces (section 5j).
 $(MATERIALS_CPP): $(DLSCENE) FORCE
 	@echo "  DLMAT   $(MATERIALDIR)/"
-	$(V)$(DLSCENE) --materials-out $@ --material-root "$(MATERIALDIR)" --art-root "$(ARTDIR)" --model-root "$(MODELDIR)"
+	$(V)$(DLSCENE) --materials-out $@ --material-root "$(MATERIALDIR)" --art-root "$(ARTDIR)" --model-root "$(MODELDIR)" $(TEXTURE_CACHE)
 
 $(MATERIALS_OBJ): $(MATERIALS_CPP)
 	@echo "  CXX     $<"
@@ -542,7 +655,7 @@ $(MATERIALS_OBJ): $(MATERIALS_CPP)
 # Particle effects: every EFFECTDIR/NAME.effect.json as a ParticleEffect (3D-21).
 $(EFFECTS_CPP): $(DLSCENE) FORCE
 	@echo "  DLFX    $(EFFECTDIR)/"
-	$(V)$(DLSCENE) --effects-out $@ --effect-root "$(EFFECTDIR)" --art-root "$(ARTDIR)"
+	$(V)$(DLSCENE) --effects-out $@ --effect-root "$(EFFECTDIR)" --art-root "$(ARTDIR)" $(TEXTURE_CACHE)
 
 $(EFFECTS_OBJ): $(EFFECTS_CPP)
 	@echo "  CXX     $<"
@@ -551,14 +664,40 @@ $(EFFECTS_OBJ): $(EFFECTS_CPP)
 
 # Models: every glTF model under MODELDIR (meshes and their 3D textures) in one generated .cpp
 # (docs/learning/3d.html, section 5j); their scenes go into the scene run, their materials into materials.cpp.
-$(MODELS_CPP): $(DLSCENE) FORCE
+# It runs only when its inputs changed (MODEL_INPUTS above); the stamp records when. models.cpp
+# itself is rewritten only when the result changes, so its time can't serve.
+$(MODELS_STAMP): $(MODEL_CONVERTER_OBJS) $(MODEL_INPUTS) $(MODEL_INPUTS_LIST) | $(DLSCENE)
 	@echo "  DLMODEL $(MODELDIR)/"
-	$(V)$(DLSCENE) --models-out $@ --model-root "$(MODELDIR)" --art-root "$(ARTDIR)"
+	$(V)$(DLSCENE) --models-out $(MODELS_CPP) --model-root "$(MODELDIR)" --art-root "$(ARTDIR)" $(TEXTURE_CACHE)
+	@touch $@
+
+$(MODELS_CPP): $(MODELS_STAMP)
+	@test -f $@ || { echo "  DLMODEL $(MODELDIR)/"; \
+	    $(DLSCENE) --models-out $@ --model-root "$(MODELDIR)" --art-root "$(ARTDIR)" $(TEXTURE_CACHE); }
 
 $(MODELS_OBJ): $(MODELS_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)
+
+# REPLAY's script as a string, and the call that starts it while the program starts (input_replay.h).
+# Rewritten only when it changes.
+ifneq ($(strip $(REPLAY)),)
+$(REPLAY_CPP): FORCE
+	@test -f "$(REPLAY)" || { echo "duality.mk: REPLAY: no file $(REPLAY)"; exit 1; }
+	@mkdir -p $(@D)
+	@{ printf '// Generated by duality.mk from REPLAY=%s (duality/input_replay.h).\n' "$(REPLAY)"; \
+	   printf '#include "duality/input_replay.h"\n\nstatic const char script[] = R"dlreplay('; \
+	   cat "$(REPLAY)"; \
+	   printf ')dlreplay";\nstatic const bool started = startReplay(script, "%s");\n' \
+	       "$(notdir $(REPLAY))"; } > $@.tmp
+	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
+
+$(REPLAY_OBJ): $(REPLAY_CPP)
+	@echo "  CXX     $<"
+	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
+endif
 
 # The game's name (platform::gameName), rewritten only when it changes.
 $(NAME_CPP): FORCE
@@ -601,7 +740,7 @@ PC_OPT         := $(if $(filter 1,$(DEBUG)),-O0 -g3,-O1 -g)
 PC_UBSAN       := -fsanitize=undefined -fsanitize-undefined-trap-on-error
 EXE_SUFFIX     := $(if $(filter Windows_NT,$(OS)),.exe,)
 PC_EXE         := $(PCDIR)/$(NAME)$(EXE_SUFFIX)
-PC_ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/platform/nds/*")
+PC_ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path "*/platform/nds/*") $(INKCPP_SRCS)
 PC_START_CPP   := $(PCDIR)/start_scene.cpp
 PC_FONTS_CPP   := $(PCDIR)/fonts.cpp
 PC_ART_CPP     := $(PCDIR)/art.cpp
@@ -631,7 +770,9 @@ ifeq ($(MAKECMDGOALS),pc)
 endif
 
 PC_CXXFLAGS := -std=c++20 $(PC_OPT) $(PC_UBSAN) -Wall -I$(DUALITY) -I. $(SDL_CFLAGS) $(DEFINES) \
-               -I$(DUALITY)/third_party/maxmod/include -I$(IMGUI_DIR)
+               -I$(DUALITY)/third_party/maxmod/include -I$(IMGUI_DIR) $(INKCPP_INCLUDES)
+# The DS display model (rule below): -O2 and no UBSan, except in `build pc DEBUG=1`.
+DS_DISPLAY_CXXFLAGS := $(filter-out $(PC_OPT) $(PC_UBSAN),$(PC_CXXFLAGS)) $(if $(filter 1,$(DEBUG)),$(PC_OPT),-O2 -g)
 # ImGui as its own build compiles it: no UBSan, no warnings (vendored code).
 IMGUI_CXXFLAGS := -std=c++20 $(PC_OPT) -I$(IMGUI_DIR) $(SDL_CFLAGS)
 # Maxmod as its own build compiles it (C, wrapping arithmetic; no UBSan in vendored code).
@@ -640,7 +781,7 @@ MAXMOD_CFLAGS := -std=gnu2x $(PC_OPT) -fwrapv -D__HEADLESS__ -I$(DUALITY)/third_
 
 # The shared engine objects' folder (only `build pc` computes it: it needs SDL's flags).
 ifeq ($(MAKECMDGOALS),pc)
-    PC_ENGINE_DIR := $(call engineDir,pc,$(HOST_CXX) $(PC_CXXFLAGS) $(HOST_CC) $(MAXMOD_CFLAGS) $(IMGUI_CXXFLAGS))
+    PC_ENGINE_DIR := $(call engineDir,pc,$(HOST_CXX) $(PC_CXXFLAGS) $(HOST_CC) $(MAXMOD_CFLAGS) $(IMGUI_CXXFLAGS) $(DS_DISPLAY_CXXFLAGS))
 endif
 PC_GAME_OBJS   := $(patsubst %.cpp,$(PCDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_SRCS)) \
                   $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o $(PC_INPUT_CPP).o \
@@ -651,13 +792,16 @@ PC_ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(PC_ENGI
                   $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(MESHOPT_SRCS)) \
                   $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(IMGUI_SRCS))
 PC_OBJS        := $(PC_GAME_OBJS) $(PC_ENGINE_OBJS)
+# Generated objects include engine headers too: rebuilt when the engine limits change (LIMITS_LIST).
+$(PC_GAME_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(MAPS_OBJ) $(MATERIALS_OBJ) \
+    $(EFFECTS_OBJ) $(MODELS_OBJ) $(NAME_OBJ) $(REPLAY_OBJ): $(LIMITS_LIST)
 
 # Windows: the MSYS2 DLLs the PC host needs (SDL3, the threads runtime) beside it, so it starts
 # however it is started (the editor's Play from a pinned shortcut, Explorer), without MSYS2 on PATH.
 PC_DLLS := $(if $(filter Windows_NT,$(OS)),$(patsubst /ucrt64/bin/%,$(PCDIR)/%,$(wildcard /ucrt64/bin/SDL3.dll /ucrt64/bin/libwinpthread-1.dll)))
 
 .PHONY: pc
-pc: $(PC_EXE) $(PC_DLLS)
+pc: $(PC_EXE) $(PC_DLLS) $(STORY_BINS)
 
 $(PCDIR)/%.dll: /ucrt64/bin/%.dll
 	@echo "  COPY    $@"
@@ -668,7 +812,7 @@ $(PC_EXE): $(PC_OBJS) $(GAME_SRCS_LIST)
 	@echo "  PCLD    $@"
 	$(V)$(HOST_CXX) -o $@ $(PC_OBJS) $(SDL_LIBS) $(STATIC_RUNTIME)
 
-$(PCDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp
+$(PCDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
 	@echo "  PCCXX   $<"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
@@ -680,11 +824,25 @@ $(PC_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)
 
+# (More specific than the rule above.) The DS display model works pixel by pixel and was most of
+# a frame's time at -O1 with UBSan; -O2 without it. The tests still build it with UBSan.
+$(PC_ENGINE_DIR)/duality/platform/pc/ds_display/%.cpp.o: $(DUALITY)/duality/platform/pc/ds_display/%.cpp
+	@echo "  PCCXX   [duality] platform/pc/ds_display/$*.cpp"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CXX) $(DS_DISPLAY_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
+
 # (More specific than the rule above, so make picks it for ImGui's files.)
 $(PC_ENGINE_DIR)/third_party/imgui/%.cpp.o: $(IMGUI_DIR)/%.cpp
 	@echo "  PCCXX   [imgui] $*.cpp"
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(IMGUI_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
+
+$(PC_ENGINE_DIR)/third_party/inkcpp/%.cpp.o: $(DUALITY)/third_party/inkcpp/%.cpp
+	@echo "  PCCXX   [inkcpp] $*.cpp"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CXX) $(INKCPP_FLAGS) $(DEFINES) $(PC_OPT) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)
 
 $(PC_ENGINE_DIR)/third_party/meshoptimizer/%.cpp.o: $(DUALITY)/third_party/meshoptimizer/%.cpp
@@ -747,7 +905,7 @@ $(PC_FONTS_CPP).o: $(PC_FONTS_CPP)
 $(PC_ART_CPP): $(DLSCENE) FORCE
 	@echo "  DLART   $(ARTDIR)/"
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --art-out $@ --art-root "$(ARTDIR)"
+	$(V)$(DLSCENE) --art-out $@ --art-root "$(ARTDIR)" $(TEXTURE_CACHE)
 
 $(PC_ART_CPP).o: $(PC_ART_CPP)
 	@echo "  PCCXX   $<"
@@ -781,7 +939,7 @@ $(PC_MAPS_CPP).o: $(PC_MAPS_CPP)
 $(PC_MATERIALS_CPP): $(DLSCENE) FORCE
 	@echo "  DLMAT   $(MATERIALDIR)/"
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --materials-out $@ --material-root "$(MATERIALDIR)" --art-root "$(ARTDIR)" --model-root "$(MODELDIR)"
+	$(V)$(DLSCENE) --materials-out $@ --material-root "$(MATERIALDIR)" --art-root "$(ARTDIR)" --model-root "$(MODELDIR)" $(TEXTURE_CACHE)
 
 $(PC_MATERIALS_CPP).o: $(PC_MATERIALS_CPP)
 	@echo "  PCCXX   $<"
@@ -792,19 +950,20 @@ $(PC_MATERIALS_CPP).o: $(PC_MATERIALS_CPP)
 $(PC_EFFECTS_CPP): $(DLSCENE) FORCE
 	@echo "  DLFX    $(EFFECTDIR)/"
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --effects-out $@ --effect-root "$(EFFECTDIR)" --art-root "$(ARTDIR)"
+	$(V)$(DLSCENE) --effects-out $@ --effect-root "$(EFFECTDIR)" --art-root "$(ARTDIR)" $(TEXTURE_CACHE)
 
 $(PC_EFFECTS_CPP).o: $(PC_EFFECTS_CPP)
 	@echo "  PCCXX   $<"
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)
 
-# The models, as for the DS: compiled in (a change needs a rebuild; the PC host makes their
+# The models: the DS build's models.cpp, which is the same file (the converter writes one for both),
+# copied rather than converted a second time. Copied only when it differs, so an unchanged
+# conversion doesn't recompile it. Compiled in (a change needs a rebuild; the PC host makes their
 # scenes itself, like the maps').
-$(PC_MODELS_CPP): $(DLSCENE) FORCE
-	@echo "  DLMODEL $(MODELDIR)/"
+$(PC_MODELS_CPP): $(MODELS_CPP)
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --models-out $@ --model-root "$(MODELDIR)" --art-root "$(ARTDIR)"
+	@cmp -s $< $@ || cp $< $@
 
 $(PC_MODELS_CPP).o: $(PC_MODELS_CPP)
 	@echo "  PCCXX   $<"

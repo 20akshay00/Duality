@@ -4,6 +4,7 @@
 #include "editor/canvas/view_2d/gizmos/camera_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/collision_shape_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/control_gizmo.h"
+#include "editor/canvas/view_2d/gizmos/navigation_region_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/parallax_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/ray_cast_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/tile_map_gizmo.h"
@@ -18,6 +19,7 @@ GizmoSet::GizmoSet()
     byType_["TileMapLayer"] = std::make_unique<TileMapGizmo>();
     byType_["Control"] = std::make_unique<ControlGizmo>();
     byType_["Parallax2D"] = std::make_unique<ParallaxGizmo>();
+    byType_["NavigationRegion2D"] = std::make_unique<NavigationRegionGizmo>();
 }
 
 Gizmo *GizmoSet::find(const Node &node) const

@@ -1,0 +1,14 @@
+// The wizard game's input actions (core/input/input.h): the D-pad walks relative to the camera, B jumps,
+// A casts, L / R turn the camera, Y swings it round behind the wizard, Select shows the DS's frame times.
+{
+  "move_left": ["Left"],
+  "move_right": ["Right"],
+  "move_forward": ["Up"],
+  "move_back": ["Down"],
+  "jump": ["B"],
+  "cast": ["A"],
+  "camera_left": ["L"],
+  "camera_right": ["R"],
+  "camera_behind": ["Y"],
+  "frame_times": ["Select"]
+}

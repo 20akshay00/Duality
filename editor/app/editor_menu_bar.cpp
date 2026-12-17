@@ -187,15 +187,8 @@ void EditorApp::drawMenus()
     {
         commands_.menuItem("scene.new");
         commands_.menuItem("file.quickOpen");
+        commands_.menuItem("file.projectList");
         commands_.menuItem("file.openProject");
-        if (ImGui::BeginMenu("Recent projects", !settings_.recentProjects().empty()))
-        {
-            const std::vector<std::string> recent = settings_.recentProjects(); // openProject changes the list
-            for (const std::string &folder : recent)
-                if (ImGui::MenuItem(folder.c_str()))
-                    openProject(folder);
-            ImGui::EndMenu();
-        }
         ImGui::Separator();
         commands_.menuItem("file.save");
         commands_.menuItem("file.saveAll");

@@ -26,6 +26,7 @@
 
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/object/signal.h"
+#include "duality/render/textures/texture_animation_playback.h"
 
 /// A sprite that plays its texture's animations: the tags (or top-level layers) of its art file.
 ///
@@ -66,7 +67,7 @@ public:
 
     /// The animation played, by name (a tag in the art file). Empty: the texture's first animation, or
     /// all its frames. Setting another name starts it from its first frame.
-    const char *animation() const { return animation_; }
+    const char *animation() const { return playback_.animation(); }
     void setAnimation(const char *name); // a different name restarts from its first frame
     /// Plays an animation by name, or resumes the current one (no name).
     ///
@@ -81,15 +82,5 @@ protected:
     void engineProcess() override;
 
 private:
-    void resolve();          // the animation's frames on the current texture
-    void use(const TextureAnimation &a);
-    int sequenceLength() const;
-    int frameAt(int step) const;
-
-    const char *animation_ = "";
-    const Texture *resolvedFor_ = nullptr; // the texture `first_`... were found on
-    int first_ = 0, count_ = 1;
-    AnimationDirection direction_ = AnimationDirection::Forward;
-    int step_ = 0;     // position in the play order (0 .. sequenceLength() - 1)
-    fx12 elapsed_ = 0; // frames spent on the current one
+    TextureAnimationPlayback playback_;
 };

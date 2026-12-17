@@ -2,8 +2,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <map>
+#include <random>
+#include "duality/asset_pipeline/project/utf8_path.h"
 
 extern "C"
 {
@@ -116,6 +122,98 @@ void packExact(const std::vector<std::vector<Rgba>> &frames, const std::vector<u
     }
 }
 
+// --- The cache of ptexconv's results (setTexture3DCacheFolder) ---------------------------------
+
+std::string &texture3DCacheFolder()
+{
+    static std::string folder;
+    return folder;
+}
+
+// Raise when a cached result would no longer be what ptexconv gives: a new ptexconv version, or a
+// change to the parameters packWithPtexconv sets or to what it keeps of the result.
+constexpr uint32_t TEXTURE_CACHE_FORMAT = 1;
+
+struct TextureCacheHeader
+{
+    char magic[4];
+    uint32_t format, texels, blockIndices, palette, colour0Transparent;
+};
+
+// FNV-1a, 64 bits, over everything ptexconv's result depends on.
+uint64_t textureCacheKey(const TxConversionParameters &p, const std::vector<COLOR32> &px)
+{
+    uint64_t h = 0xcbf29ce484222325ull;
+    auto mix = [&h](const void *data, size_t size) {
+        const auto *b = static_cast<const unsigned char *>(data);
+        for (size_t i = 0; i < size; i++)
+            h = (h ^ b[i]) * 0x100000001b3ull;
+    };
+    const uint32_t fields[] = {TEXTURE_CACHE_FORMAT, p.width, p.height, uint32_t(p.fmt), uint32_t(p.c0xp),
+                               p.colorEntries, uint32_t(p.threshold), uint32_t(p.balance.balance),
+                               uint32_t(p.balance.colorBalance), uint32_t(p.balance.enhanceColors)};
+    mix(fields, sizeof fields);
+    mix(px.data(), px.size() * sizeof(COLOR32));
+    return h;
+}
+
+std::filesystem::path textureCachePath(uint64_t key)
+{
+    char name[32];
+    std::snprintf(name, sizeof name, "%016llx.tex3d", static_cast<unsigned long long>(key));
+    return utf8Path(texture3DCacheFolder()) / name;
+}
+
+// The cached result, if there is one of the expected size.
+bool loadCachedTexture(uint64_t key, size_t texelCount, size_t indexCount, BakedTexture3D &out)
+{
+    std::ifstream in(textureCachePath(key), std::ios::binary);
+    TextureCacheHeader h{};
+    if (!in.read(reinterpret_cast<char *>(&h), sizeof h) || std::memcmp(h.magic, "DLT3", 4) != 0 ||
+        h.format != TEXTURE_CACHE_FORMAT || h.texels != texelCount || h.blockIndices != indexCount)
+        return false;
+    std::vector<uint8_t> texels(texelCount);
+    std::vector<uint16_t> indices(indexCount), palette(h.palette);
+    if (!in.read(reinterpret_cast<char *>(texels.data()), std::streamsize(texels.size())) ||
+        !in.read(reinterpret_cast<char *>(indices.data()), std::streamsize(indices.size() * 2)) ||
+        !in.read(reinterpret_cast<char *>(palette.data()), std::streamsize(palette.size() * 2)))
+        return false;
+    out.texels = std::move(texels);
+    out.blockIndices = std::move(indices);
+    out.palette = std::move(palette);
+    out.colour0Transparent = h.colour0Transparent != 0;
+    return true;
+}
+
+// Written to a temporary name and renamed, so a run stopped halfway leaves no partial entry. The
+// name is the run's own: the build's runs work in parallel and may store the same texture.
+void storeCachedTexture(uint64_t key, const BakedTexture3D &t)
+{
+    std::error_code ignored;
+    std::filesystem::create_directories(utf8Path(texture3DCacheFolder()), ignored);
+    const std::filesystem::path path = textureCachePath(key);
+    std::filesystem::path partial = path;
+    partial += "." + std::to_string(std::random_device{}()) + ".partial";
+    bool written = false;
+    {
+        std::ofstream out(partial, std::ios::binary);
+        const TextureCacheHeader h{{'D', 'L', 'T', '3'}, TEXTURE_CACHE_FORMAT, uint32_t(t.texels.size()),
+                                   uint32_t(t.blockIndices.size()), uint32_t(t.palette.size()),
+                                   t.colour0Transparent ? 1u : 0u};
+        out.write(reinterpret_cast<const char *>(&h), sizeof h);
+        out.write(reinterpret_cast<const char *>(t.texels.data()), std::streamsize(t.texels.size()));
+        out.write(reinterpret_cast<const char *>(t.blockIndices.data()), std::streamsize(t.blockIndices.size() * 2));
+        out.write(reinterpret_cast<const char *>(t.palette.data()), std::streamsize(t.palette.size() * 2));
+        out.close();
+        written = bool(out);
+    }
+    std::error_code failed;
+    if (written)
+        std::filesystem::rename(partial, path, failed);
+    if (!written || failed) // no entry: the next run converts again
+        std::filesystem::remove(partial, ignored);
+}
+
 // Step 5: ptexconv reduces the colours or encodes Compressed4x4, all frames as one tall image.
 bool packWithPtexconv(const std::vector<std::vector<Rgba>> &frames, bool anyHidden, const std::string &path,
                       BakedTexture3D &out, std::vector<std::string> &errors)
@@ -156,20 +254,27 @@ bool packWithPtexconv(const std::vector<std::vector<Rgba>> &frames, bool anyHidd
     params.balance.enhanceColors = RX_FALSE;
     params.dest = &texture;
     params.pnam = paletteName;
+
+    const size_t texelCount = size_t(out.texelBytesPerFrame()) * frames.size();
+    const size_t indexCount =
+        f == TexelFormat::Compressed4x4 ? size_t(out.blockIndexBytesPerFrame() / 2) * frames.size() : 0;
+    const bool cached = !texture3DCacheFolder().empty();
+    const uint64_t key = cached ? textureCacheKey(params, px) : 0;
+    if (cached && loadCachedTexture(key, texelCount, indexCount, out))
+        return true;
+
     const TxConversionResult result = TxConvert(&params);
 
     const bool ok = result == TEXCONV_SUCCESS && texture.texels.texel;
     if (ok)
     {
-        const size_t texelCount = size_t(out.texelBytesPerFrame()) * frames.size();
         out.texels.assign(texture.texels.texel, texture.texels.texel + texelCount);
         if (f == TexelFormat::Compressed4x4)
-        {
-            const size_t indexCount = size_t(out.blockIndexBytesPerFrame() / 2) * frames.size();
             out.blockIndices.assign(texture.texels.cmp, texture.texels.cmp + indexCount);
-        }
         out.palette.assign(texture.palette.pal, texture.palette.pal + texture.palette.nColors);
         out.colour0Transparent = params.c0xp != 0;
+        if (cached)
+            storeCachedTexture(key, out);
     }
     else
         errors.push_back(path + ": error: the texture converter (ptexconv) failed: " +
@@ -182,6 +287,8 @@ bool packWithPtexconv(const std::vector<std::vector<Rgba>> &frames, bool anyHidd
     return ok;
 }
 } // namespace
+
+void setTexture3DCacheFolder(const std::string &folder) { texture3DCacheFolder() = folder; }
 
 bool bakeTexture3D(const ArtImage &image, std::optional<TexelFormat> format, const std::string &path,
                    BakedTexture3D &out, std::vector<std::string> &errors, std::vector<std::string> &warnings)

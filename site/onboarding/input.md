@@ -186,7 +186,7 @@ them, the way Catcher's title screen says "no SD card: scores aren't saved".
   (see {doc}`Keyboard <../reference/keyboard>`).
 - The lid: `os::setSleepOnLid(false)`, and `onPaused()` / `onResumed()` in any node.
 - Saves: the `DL_SAVE` struct (see {doc}`Save data <../reference/save-data>`), `save::load`, `store`, `available` and `erase`, slots by name. A bigger
-  file with `DEFINES += -DDL_SAVE_BYTES=8192` in the game's `Makefile`.
+  file: Project Settings > Engine limits > Save file size.
 - In melonDS, an SD card for testing: Config > Emu settings > DLDI, enable it and pick an image file.
 - In the PC host, `DUALITY_SAVE_DIR` picks the save folder, for a clean start.
 

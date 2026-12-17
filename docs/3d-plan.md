@@ -38,7 +38,7 @@ docs/learning/3d.html.
 | 3D-19 3D collision and bodies | part 1 (casts, shapes, Area3D, StaticBody3D, RayCast3D, PhysicsServer3D) 2026-12-06, 8a212b9, PC tests only; part 2: CharacterBody3D and mesh shapes (converter, grid) done (PC tests, DS builds); editor drawing of shapes and the walking demo (examples/cube "walk") done 2026-12-06, owner checked; decisions in 3d-decisions-done.md |
 | 3D-17 tests, culling, picking | part 1 (box-test culling, translucent order) 2026-12-06, 392a21e, PC tests; part 2 (rays, pickMesh, monitor culled row, DS overflow log, examples/cube "pick") 2026-12-06, c085d3e, pick demo checked by the owner; part 1 looked right on the DSi (owner); the walk scene's freeze found then is 3D-19's (known issues) |
 | 3D-18 shadow volumes, effects nodes | done 2026-12-10; part 1 (ShadowVolume3D, material flag) 2026-12-06, b077fbd, examples/cube `walk` looked right on the DSi (owner); part 2: outline colours 368f7c3 (not seen yet), RearPlane3D 68a96cf, demo examples/cube `backdrop` be3f425, looked right (owner, 2026-12-10); 3d.html 5i |
-| 3D-20 showcase | outline agreed 2026-12-09 (piece below); prerequisites 1 (fixed) and 3 (built) 2026-12-10; examples/recipe_tour works in melonDS (owner, 2026-12-10), DSi not yet; act 1 of the film built 2026-12-10 (examples/observatory); film dropped 2026-12-10 for a 3D platformer with baked-texture 3D (piece below); look test built 2026-12-10 (examples/looktest, da6f75a), sky dome, path, moss and grass tufts added 2026-12-10 (PC seen); findings for future games in docs/baked-3d-art.md; first playable slice 2026-12-10 (scene `play`: walk, jump, fire burns brambles; the wizard model; the collision panic the owner hit fixed with a separate collision mesh); next: the owner plays it in melonDS |
+| 3D-20 showcase | outline agreed 2026-12-09 (piece below); prerequisites 1 (fixed) and 3 (built) 2026-12-10; examples/recipe_tour works in melonDS (owner, 2026-12-10), DSi not yet; act 1 of the film built 2026-12-10 (examples/observatory); film dropped 2026-12-10 for a 3D platformer with baked-texture 3D (piece below); look test built 2026-12-10 (examples/looktest, da6f75a), sky dome, path, moss and grass tufts added 2026-12-10 (PC seen); findings for future games in docs/baked-3d-art.md; first playable slice 2026-12-10 (scene `play`: walk, jump, fire burns brambles; the wizard model; the collision panic the owner hit fixed with a separate collision mesh); polish pass 2026-12-10 (owner: "looks good"); frame rate measured in melonDS 2026-12-11 (holds 60, step 1 below); a new game agreed 2026-12-11 (new project; the look test stays as a demo; vibrant cartoony look, free camera, spells on quick slots, occasional rune drawing on the bottom screen); R1 built 2026-12-12 on branch 3d20-wizard (examples/wizard: the clearing, the big-headed wizard, the sky, fog, motes; PC seen); seen by the owner 2026-12-12 (look ok; staff through the hat, head wobble, pale wizard, camera pulled in near the edge: fixed); a night set added (scene `mystic`); the hang casting into the burning thicket found and fixed (libnds' oamUpdate took DMA 3 from the 3D list: platform.cpp copySpriteTable), the fire now leaves the staff, the flare halved: the replay's worst second 0 dropped, slowest 12.7 ms (melonDS); R2 built 2026-12-12 on branch 3d20-r2-feel (Y swings the camera behind, a steeper view, a lighter, lower jump, Rise / Fall / Land); owner: "the feel is bang on"; R3 begun 2026-12-12 (camera and spells agreed, the story still open: see R3 below); the art workflow and kit 2026-12-12, 78d0e7a (examples/wizard/CLAUDE.md); next: R3's story |
 | 3D-21 particles | decisions confirmed 2026-12-10 ("Made in 3D-21"); part 1 3143b06 (simulation, drawing); part 2 (Particles3D, the stage's pool, the renderer, effect files via dlscene `--effects-out`, monitor rows, examples/cube `sparks`, after `raw` in the Start cycle) works (owner, 2026-12-10); next: frame time and polygon counts on the DS (300 particles over the look test's ruin) |
 | (all others) | not started |
 
@@ -126,6 +126,15 @@ Conventions later pieces rely on (each piece's full decisions, with their reason
   one setting for every texture of the model, since a Blender bake exports one or a few textures of one kind.
   The default stays chosen from the colours, which never picks Compressed4x4.
 
+### Made in G4 (engine-gaps-plan.md)
+
+- **An upper-body animation is a second AnimationPlayer with a `boneMask`**, not a layer index on one player:
+  each keeps its own crossfade, queue and signals.
+- **The masked bones are re-rooted at the mask's parent bone** (poses are model-space, so a plain swap would leave
+  the torso still while the hips bob).
+- **Markers live in the model's import settings**, in seconds: Blender's glTF exporter drops timeline markers.
+- **`queue()` holds one animation**; a second replaces it.
+
 ### Made in 3D-21
 
 - **Particle polygon IDs default to 48-63.** Sprite quads cycle 1-63 and translucent materials have their
@@ -150,6 +159,14 @@ Conventions later pieces rely on (each piece's full decisions, with their reason
   against its VRAM recipe, and one that doesn't fit fails the build; so does a collision mesh that can
   hand one body more than DL_NEAR_PIECES triangles. A scene past 90 % of 2048 polygons or 6144 vertices
   only warns (an upper bound: culling draws less).
+- **A follow camera's spring arm is one ray and a margin** (G6, 2026-12-11): a swept sphere cost 1.1 ms a
+  frame in the look test, the ray 0.23 ms; architecture.md, "SpringArm3D".
+- **A sky is pushed to the back of the depth range** (G7, 2026-12-11): the DS can't draw opaque polygons
+  without writing depth, so a `Sky3D`'s meshes get a projection with z = w x 4095/4096; architecture.md, "Sky3D".
+- **Sprites in the world stand Upright by default, feet on the pivot** (G10, 2026-12-12): one quad each with
+  its own translation matrix (pixel-exact edges); `pixelSize` metres per texel, `Camera3D::pixelSizeAt` for
+  the exact value; the node's turn is the character's facing, mirrored to the camera; architecture.md,
+  "Sprite3D".
 
 ## Research (2026-11-29)
 
@@ -457,7 +474,7 @@ Changed 2026-12-10 (owner), replacing the film below: **a small 3D exploration p
   meets grass, sharper fine detail; its own 512 x 512 texture only if close views stay coarse.
 - **Look test, second round (2026-12-10).** Sky: a dome of 128 polygons following the camera's position,
   showing a Cycles panorama (1024 x 256, Compressed4x4, 96 KB) of the hilltop's valley, hills, far towers
-  and clouds (`models/sky_blender.py`, `source/sky_follow.h`). The 2D layer route didn't fit (1440 pixels a
+  and clouds (`models/sky_blender.py`; then `source/sky_follow.h`, now a `Sky3D`). The 2D layer route didn't fit (1440 pixels a
   turn against 1023 tiles or 256 x 256). Ground: a dirt path with pebbles, moss, finer grass in the bake;
   36 grass tufts as cut-out cards with baked vertex light, a model of their own (`tufts.glb`, Palette16).
   Bevels cut to one segment to pay for them. Frame: 1598 polygons, 3428 vertices, 196 KB of texture.
@@ -476,6 +493,118 @@ Changed 2026-12-10 (owner), replacing the film below: **a small 3D exploration p
   about 1860 polygons before particles (ruin 1324, wizard 248, tufts 144, sky 128), close to the 2048
   limit: the level's budget must shrink before more is added. Known: the
   camera starts beyond the ground's edge, so the near land of the panorama fills the bottom of the view.
+- **Polish pass (2026-12-10; the owner found the slice clunky against polished DS games).** A shadow volume
+  under the wizard; the DS's edge antialiasing; a calm camera (owner: the first try, leading ahead and swinging
+  in behind on its own, was glitchy and restless; now it follows, slower up and down, and turns only with
+  L / R, easing); dust while running, a puff and a squash on landing, a stretch on
+  take-off; jumps forgiving (6 frames after leaving an edge, 6 before landing) and shorter when B is let go;
+  animations sampled 30 times a second; the walk played at the speed the wizard moves
+  (`strideLength` 1 m a cycle; walking 2.1 m/s) with footsteps on its foot strikes (owner: steps timed by
+  distance didn't match the walk); sounds synthesised by `sounds/make_sounds.py` (step, jump, land,
+  cast, a fire loop, the brambles burning). Casting roots the wizard (the D-pad turns it slowly to aim; no
+  jumping) and its held stance barely moves (owner: it wobbled too much). Owner, 2026-12-10: "looks good".
+  Not yet measured: the frame rate (Select).
+- **Next steps for the game (written 2026-12-10, in this order):**
+  1. **Measure the frame rate** of `play` in melonDS (Select: frame times) while walking and casting near
+     the brambles. If it doesn't hold 60, decide with the owner: a steady 30, or cut the level's polygons
+     (engine-gaps-plan.md G1, quads, may already have landed: rebuild the models and record the new counts).
+     **Measured 2026-12-11 in melonDS (G1's quads in: about 1264 polygons before particles):** standing,
+     0 dropped, mean 6.1 ms, slowest 6.5 ms (render 3.2, propagate 1.2, process 1.1), 3D send 1.8 ms. The
+     worst second of `replays/walk_up_the_steps.txt` (walk, burn the brambles, climb; `build REPLAY=`,
+     G3b): 0 dropped, mean 9.8 ms, slowest 10.5 ms (render 6.8: the fire's particles; propagate 1.7,
+     process 1.2), 3D send 1.6 ms. It holds 60 with about 6 ms to spare. The DS replay first ended on the
+     grass: the wizard slid on slopes standing still (owner). Fixed: on a floor, CharacterBody3D's
+     `floorStopOnSlope` ends the down part of the velocity instead of sliding it, and the wizard's easing
+     stops below 1 mm a frame; the script's line-up step was shortened for the new path. Since then the DS
+     replay ends on the ledge, as the PC's does (one capture, 0 dropped).
+  Steps 2 to 4 (the design in words, the combination mechanic, the first area) are replaced by "The new
+  game" below.
+- **The new game (agreed with the owner 2026-12-11; the plan for the next sessions).**
+  - **Why:** the look test proved the pipeline (baked light, 60 fps, the wizard, fire) but its look is
+    realistic stone. The owner wants the game **vibrant, mystical and cartoony**. Two bottom-screen ideas
+    were tried in words and dropped: the ground beneath the wizard as a 2D cross-section, and the shadow
+    world (an interactive mock-up, artifact "The shadow below"). Neither felt right.
+  - **Decided:** this is **a new game**, not a restyle of the look test: `examples/looktest` stays as it is,
+    a demo and reference, and the game starts afresh in a new project, `examples/wizard` (working name),
+    taking from the look test only what fits. Spells are cast with **buttons**, from **quick slots** (owner:
+    a few spells assigned to buttons, others swapped in). The bottom screen is ordinary most of
+    the time (map, what the wizard carries) and becomes **a rune-drawing moment now and then**, used as
+    Zelda's ocarina is: to strengthen spells, or for particular puzzles. It must be more than drawing a
+    symbol to match a template (open question 2).
+  - **The look, from the owner's reference pictures (screenshots of a commercial game; described here, not
+    stored):** a small, big-headed hero; chunky, simplified shapes (rock as a few big faceted columns,
+    grass-topped ledges with jagged overhanging grass edges, foliage as clumps of large leaves, thick grass
+    tufts); saturated colour, warm in the light and cool blue-green in the shade; haze in the distance;
+    diorama-like levels seen from a three-quarter view above; glowing motes. On the DS: proportions, shapes,
+    palette, baked warm and cool light, fog and the camera carry over; bloom, soft shadows, depth of field
+    and dense foliage don't (a glow can be faked in a few places with translucent quads).
+  - **Open questions:**
+    1. **The camera:** the owner prefers the **free camera the player turns** (a fixed view feels rigid), but
+       it costs two buttons (L / R), so the gameplay's needs decide in the end (R3). Owner's idea
+       (2026-12-12, after R2): drop L / R and keep Y's snap behind. Proposed with it, to settle in R3: Y
+       tapped snaps behind, Y held with Left / Right turns the camera in 45-degree steps (looking round
+       stays, no extra buttons; the R2 easing to a yaw does it). That frees L, R and X for quick slots or a
+       held lock-on / aim.
+    2. **The rune drawing (R3).** It has to be fun and exciting, not just matching a drawn symbol: to be
+       worked out together. Ideas to start from, none agreed: *drawn over the world* (the bottom
+       screen shows the scene and the rune is a gesture around what it acts on, such as a loop round three
+       stones lifts them together, a stroke along a stream freezes that stretch); *star runes* (the bottom
+       screen shows the sky above the area and runes are constellations you join; the sky differs by place
+       and time, so a rune's shape is found in the world); *unfinished runes* (runes carved in the level are
+       broken, and the stroke you add, its length and direction, sets what they do); *how it's drawn*
+       (speed, size and smoothness set strength and reach).
+    3. **The spells (R3):** which spells, how many quick slots and on which buttons, how they're swapped,
+       whether spells combine.
+  - **Steps, one per session:**
+    - **R1 The new game's look.** New project `examples/wizard`; game code copied from the look test where it fits
+      (player, camera rig, brambles). A big-headed wizard about 1 m tall (new Blender script, under 250
+      triangles, bright robe, glowing staff tip); a small diorama clearing in the reference style
+      (faceted rock columns, grass-topped ledges with jagged grass edges, stone steps, leaf clumps and
+      vines as cards, a few glowing motes); the bake in saturated warm key and cool fill, colour ramps
+      rather than noisy detail; DS fog; the free camera. Measure with `build REPLAY=` (G3b) on a
+      recorded walk. Done when the owner has compared it with the references in melonDS, and its
+      polygons, texture memory and worst frame are recorded in docs/baked-3d-art.md (a new section for
+      the stylized look).
+    - **R2 Feel:** the free camera, the wizard's movement and
+      animations at the new proportions.
+      **Built 2026-12-12 (owner chose four of eight proposals; branch `3d20-r2-feel`).** Camera: a steeper
+      three-quarter view (arm 32 degrees down, 3.3 m), and Y swings it round behind the wizard (aimed at the
+      way the wizard faced at the press; L / R take over). Jump: lower (0.7 m, `jumpSpeed` 0.088; 0.89 m was too high, owner) and falling
+      faster than it rises (`fallGravity` 1.6 times `gravity`) with gravity halved below 2 cm a frame,
+      a short hang at the top. Animations: the one jump pose split into Rise and Fall (blended over 0.3 s
+      at the top) and Land, a third-of-a-second crouch after a fall of more than 0.04 m a frame, cut short
+      by walking. Air poses wait 3 frames off the floor, so steps down don't flicker them. Engine fix
+      found on the way: a crossfade into a play-once animation shorter than the blend froze part way when
+      the animation ended (test `animation_player_blend_outlasts_a_short_animation_that_ends`). Proposed
+      and not chosen: zoom steps on X, a look-ahead, a run, a quick turn-around. Owner, 2026-12-12: "the feel is bang on"
+      (the jump then lowered).
+    - **R3 Design in words, no building:** the rune drawing, the spells and quick slots, the camera's
+      buttons, the game's shape (areas, puzzles or enemies, what ends an area). One page here.
+      **Begun 2026-12-12. Agreed:**
+      - *Camera:* Y tapped swings the camera behind; Y held with Left / Right turns it in 45-degree steps (the
+        wizard stands still while Y is held). L, R and X are freed.
+      - *Spells:* four in the game, one learned per area, each a verb that changes the level: Fire (burns
+        brambles, lights braziers, melts ice), Frost (freezes water into platforms, puts out fire), Gust
+        (pushes, turns windmills, carries fire or snow), Lift (raises stones into steps or bridges). Two quick
+        slots on A and X, swapped by tapping the spell icons on the bottom screen. L held: lock-on and aim.
+        Spells combine in the world by per-object rules (gust spreads fire, frost freezes water), not in the hand.
+      - *The game's shape:* split as Ocarina of Time is: an overworld hub, then places with puzzles, enemies
+        and an end guardian. Owner: a small, tight story that sets up the world meaningfully, artistic and
+        touching; not a generic adventure.
+
+      **Rejected:** runes drawn on the area's map (a loop or stroke on the map choosing what a spell acts on).
+
+      **Still to decide (a new session; the owner has a plan for the story):** the story, and from it the
+      rune drawing and the enemies. Proposed and not agreed: "The Starkeeper" (the apprentice of a
+      valley's old Starkeeper, who draws the dead into the sky as constellations, must redraw the faded
+      ones; each area is one person's place and gives one spell; the last constellation is the Keeper),
+      constellations as the rune drawing (the shape found in the world, then joined on the bottom screen's
+      night sky; learned ones work like Ocarina's songs), and guardians that are calmed, not killed. Start
+      from the owner's plan, not from this proposal.
+    - **R4 Build the rune-drawing moment** and one puzzle that needs it.
+    - **R5 The first real area.**
+  - Engine pieces that may help (docs/engine-gaps-plan.md, each in its own worktree): G4 (animation layers),
+    G5 (groups), G6 (a camera that stays out of walls, if the camera follows), G7 (a sky node).
 - **The game's direction (owner, 2026-12-10): a wizard in ruins, with spells combined from elements**
   (the idea of Magicka's and Noita's systems, our own design). Drawing runes is out as the way to cast (it gets
   old). Not yet agreed: the elements and forms, the controls, the areas. Proposed: a following camera
