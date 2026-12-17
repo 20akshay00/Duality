@@ -69,6 +69,16 @@ void sharedPaletteChanged(); // render::setPalette changed sprite_palettes::shar
 // past that, or without 3D texture memory.
 constexpr int MAX_SOLID_COLOURS = 32;
 bool solidColour(uint16_t rgb, uint32_t &imageParameter, uint32_t &paletteParameter);
+// Tooling (the resource monitor): what textures_3d holds itself in the books, for the current recipe, as
+// byte offsets (-1: nothing). Textures' own uploads are Texture::quadUpload; the rear plane's, whole slots.
+struct Texture3DHolders
+{
+    int32_t solidTexels = -1;   // the solid colours' shared texel block
+    int32_t sharedPalette = -1; // the shared sprite palette's copy
+    int solidColours = 0;
+    int32_t solidPalettes[MAX_SOLID_COLOURS] = {};
+};
+Texture3DHolders holders();
 // One frame of tiles into rows (`texels`: width * height bytes for 8bpp, half for 4bpp).
 void untile(const uint8_t *tiles, int width, int height, bool bpp4, uint8_t *texels);
 // Its memory back to the books (nothing if it is stale: the books were emptied).

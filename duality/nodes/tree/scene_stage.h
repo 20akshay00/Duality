@@ -142,6 +142,9 @@ public:
     const GeometryList &geometry() const { return geometry_; }
     // What the 3D renderer found for the last list built (the monitor reads `culled`).
     const renderer_3d::Frame3D &frame3D() const { return frame3D_; }
+    // Tooling (the PC host's monitor): a record of which node each of the list's calls draws,
+    // filled while lists are built. The game sets none.
+    void recordCallOwners(renderer_3d::CallOwners owners) { callOwners_ = owners; }
     // The particles every Particles3D on the stage draws from (SceneTree::particlePool).
     ParticlePool &particlePool() { return particlePool_; }
     const ParticlePool &particlePool() const { return particlePool_; }
@@ -206,6 +209,7 @@ private:
     Particle particleStore_[DL_PARTICLES];
     ParticlePool particlePool_;
     renderer_3d::Frame3D frame3D_; // what the 3D renderer found for the list being built
+    renderer_3d::CallOwners callOwners_; // tooling's record (recordCallOwners); none in a game
     RawThreeDRegisters rawThreeD_; // the main engine's scene's raw 3D registers
     bool rawThreeDUsed_ = false;   // asked for this frame
     Engine threeDEngine_ = Engine::Main;

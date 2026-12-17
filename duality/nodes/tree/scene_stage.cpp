@@ -259,7 +259,7 @@ renderer_3d::Frame3D SceneStage::build3D(Node &root, ThreeDState &out)
         }
     viewportFrame_ = chosen >= 0;
     if (chosen < 0)
-        return renderer_3d::build(root, geometry_, out, nullptr, {}, &viewports);
+        return renderer_3d::build(root, geometry_, out, nullptr, callOwners_, &viewports);
     nextViewport_ = chosen + 1;
     SubViewport &viewport = *viewports.viewports[chosen];
     const Camera3D &camera = *viewport.camera();
@@ -272,7 +272,7 @@ renderer_3d::Frame3D SceneStage::build3D(Node &root, ThreeDState &out)
     view.size = VIEWPORT_SIZE;
     viewport.pictureDrawn();
     out.viewport = int8_t(chosen);
-    return renderer_3d::build(root, geometry_, out, &view, {}, &viewports);
+    return renderer_3d::build(root, geometry_, out, &view, callOwners_, &viewports);
 }
 
 void SceneStage::render(Renderer &renderer, const ScreenLayout &base, DisplayState &display)

@@ -66,5 +66,6 @@ private:
     MonitorSelection selection_;
     OamOwners owners_;            // the renderer writes it (recordOwners, at the first frame)
     QuadOwners quadOwners_;       // the same for sprites drawn as quads (recordQuads)
+    const Node *callOwners_[DL_GEOMETRY_CALLS] = {}; // the node of each mesh call in the 3D list (recordCallOwners)
     bool recordingOwners_ = false;
 };

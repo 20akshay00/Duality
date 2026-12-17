@@ -420,6 +420,11 @@ when the build finishes.
     - free space and fragmentation;
     - the largest users first.
   - **Palettes:** which slots are used, by what.
+  - **3D** (added 2026-12-17): polygons, vertices and the command list; each node's meshes drawn
+    this frame (from `SceneStage::recordCallOwners`, matched to mesh surfaces); particle room
+    and each Particles3D; sprites drawn as quads; 3D texture and palette memory as maps, with
+    each span named from the books (`TextureMemory::texelSpans`, `Texture::quadUpload`,
+    `textures_3d::holders`).
   - **Scene memory:** per scene and pool, used and free, broken down by node type (count and
     bytes); pools (ScenePool, signal connections, tweens) used out of capacity.
   - **Audio:** channels in use, the music playing, and the sound effects playing.

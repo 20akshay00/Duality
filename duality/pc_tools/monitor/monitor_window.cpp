@@ -90,6 +90,7 @@ void MonitorWindow::frame(const DisplayEmulator &display, const DisplayState &st
     {
         app::renderer().recordOwners(&owners_);
         app::renderer().recordQuads(&quadOwners_);
+        app::stage().recordCallOwners({callOwners_, DL_GEOMETRY_CALLS});
         recordingOwners_ = true;
     }
 
@@ -122,7 +123,7 @@ void MonitorWindow::frame(const DisplayEmulator &display, const DisplayState &st
 
     if (open_)
     {
-        collectDetails(display, state, owners_, quadOwners_, snapshot_);
+        collectDetails(display, state, owners_, quadOwners_, {callOwners_, DL_GEOMETRY_CALLS}, snapshot_);
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
