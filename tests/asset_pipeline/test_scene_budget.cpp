@@ -134,6 +134,21 @@ TEST(scene_budget_counts_sprite3d_on_any_screen)
     CHECK(b.placed.size() == 1 && b.placed[0].name == "tuft");
 }
 
+TEST(scene_budget_leaves_sprites_out_under_a_recipe_without_3d_textures)
+{
+    // The "2D" recipe gives 3D no texture memory, so a Sprite2D on the main engine's screen is drawn through OAM
+    // (Texture::uploadQuad): no quad, no 3D texture, and no error. A Sprite3D there still needs one.
+    const std::string flat = R"({ "name": "Flat", "type": "Sprite2D", "parent": ".", "props": { "texture": "tuft" } })";
+    const SceneBudget twoD = sceneBudget(scene("2D", flat), {}, book(), VramRecipe::twoD(), kindOf);
+    CHECK(twoD.errors.empty());
+    CHECK(twoD.polygons == 0 && twoD.vertices == 0 && twoD.placed.empty());
+    // Under a recipe with 3D texture memory the same sprite holds its quad form.
+    const SceneBudget threeD = sceneBudget(scene("3DBigTextures", flat), {}, book(), VramRecipe::twoD(), kindOf);
+    CHECK(threeD.polygons == 1 && threeD.placed.size() == 1);
+    const std::string standing = R"({ "name": "Standing", "type": "Sprite3D", "parent": ".", "props": { "texture": "tuft" } })";
+    CHECK(!sceneBudget(scene("2D", standing), {}, book(), VramRecipe::twoD(), kindOf).errors.empty());
+}
+
 TEST(scene_budget_warns_near_the_group_membership_limit)
 {
     // Each node in two groups; an instance's own groups count too. DL_GROUP_MEMBERSHIPS is 128 in the tests.
