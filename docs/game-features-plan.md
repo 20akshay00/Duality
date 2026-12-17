@@ -16,7 +16,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 
 | Piece | State |
 |---|---|
-| F1 Timer node | not started |
+| F1 Timer node | done 2026-12-17, commit "F1: Timer node" (architecture.md, "Timer"); seconds rounded to whole frames; the catcher spawns fruit with one |
 | F2 stylus gestures | not started |
 | F3 scrolling list and D-pad focus | not started; uses F2 for drag-scroll |
 | F4 paths | not started |
@@ -32,7 +32,8 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
   Godot games use a `Timer` node, set up in the scene file.
 - Build: `Timer` with `waitTime`, `oneShot`, `autostart`, a `timeout` signal, `start()`, `stop()`,
   `timeLeft`. It stops while the tree is paused.
-- Decide: `waitTime` in seconds (`fx12`) or in frames.
+- Decided: `waitTime` in seconds (`fx12`), as `AnimationPlayer` and `NavigationAgent2D`, counted as whole
+  frames.
 - Done when: tests cover one-shot, repeating and paused timers, and an example uses the node.
 
 ## F2 Stylus gestures
