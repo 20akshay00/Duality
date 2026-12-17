@@ -5,6 +5,7 @@
 #include "duality/nodes/2d/canvas/marker2d.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/2d/canvas/tile_map_layer.h"
+#include "duality/nodes/gui/nine_patch_rect.h"
 #include "duality/nodes/gui/texture_button.h"
 #include "duality/nodes/gui/texture_progress_bar.h"
 #include "duality/render/2d/tile_map_data.h"
@@ -102,6 +103,24 @@ void CanvasItems::walk(Node &node, int parentZ, int &order, int (*textWidth)(con
                     item.corners[2] = t.apply({hw, hh});
                     item.corners[3] = t.apply({-hw, hh});
                     have = true;
+                }
+            }
+            else if (const NinePatchRect *panel = node.as<NinePatchRect>())
+            {
+                // One item per piece, as the renderer draws it: unturned and unscaled.
+                const Texture *tex = panel->texture();
+                if (const NinePatchData *patch = tex ? tex->ninePatch() : nullptr)
+                {
+                    const int w = panel->drawnWidth(), h = panel->drawnHeight();
+                    nine_patch::forEachPiece(*patch, w, h, [&](int piece, int x, int y) {
+                        CanvasItem part = item;
+                        part.kind = CanvasItemKind::Sprite;
+                        part.texture = tex;
+                        part.frame = piece;
+                        axisBox(part, t.x - float(w / 2) + float(x), t.y - float(h / 2) + float(y),
+                                float(patch->pieces[piece].width), float(patch->pieces[piece].height));
+                        items_.push_back(part);
+                    });
                 }
             }
             else if (const Background2D *b = node.as<Background2D>())

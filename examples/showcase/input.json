@@ -11,5 +11,6 @@
   "record": ["A"],
   "play": ["B"],
   "flash": ["A"],
+  "replay_line": ["Y"],
   "back": ["Start", "Select"]
 }

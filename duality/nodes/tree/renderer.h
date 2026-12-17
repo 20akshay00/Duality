@@ -197,6 +197,7 @@ private:
         uint8_t mosaic;      // Node2D::drawnMosaic
         bool window;         // drawn as the object window's shape (Sprite2D::asWindow)
         DrawAs drawAs;
+        int16_t offsetX = 0, offsetY = 0; // a nine-patch piece's centre from its node's position
     };
     // 2D through 3D.
     GeometryList *geometry_ = nullptr;

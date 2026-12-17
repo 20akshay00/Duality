@@ -95,6 +95,17 @@ public:
     /// The direction (length 1, global) of the line through a point of the screen, away from the camera.
     /// See projectRayOrigin.
     Vector3 projectRayNormal(Vector2 screenPoint) const;
+    /// Where a point (global coordinates) shows on the screen, in pixels of the screen the 3D picture is
+    /// on (0..256, 0..192, y down; outside that range when off the screen): the way back from
+    /// projectRayOrigin. For a speech bubble over a character, or a marker over a goal. A point behind
+    /// the camera has no place on the screen: check isPositionBehind first.
+    ///
+    ///     if (!camera->isPositionBehind(hero->globalPosition()))
+    ///         arrow->position = camera->unprojectPosition(hero->globalPosition());
+    Vector2 unprojectPosition(Vector3 globalPoint) const;
+    /// Whether a point (global coordinates) is behind the camera, or level with it (Perspective), so not
+    /// on the screen. Orthogonal: behind the camera's plane.
+    bool isPositionBehind(Vector3 globalPoint) const;
     /// The nearest visible MeshInstance3D under a point of the screen (pixels, as projectRayOrigin), among
     /// those whose `layers` share a bit with `layers`; nullptr if none.
     ///

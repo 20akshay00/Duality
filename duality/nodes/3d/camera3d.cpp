@@ -93,6 +93,20 @@ Vector3 Camera3D::projectRayNormal(Vector2 screenPoint) const
     return (basis * cameraProjection().pointAtDepth(ndc.x, ndc.y, 1)).normalized();
 }
 
+Vector2 Camera3D::unprojectPosition(Vector3 globalPoint) const
+{
+    const Vector3 local = globalTransform().affineInverse() * globalPoint;
+    if (local.z >= 0 && projection != CameraProjection::Orthogonal)
+        return {-10000, -10000}; // no place on the screen (isPositionBehind); far off it, not a panic
+    const Vector3 ndc = cameraProjection().projectPoint(local);
+    return {(ndc.x + 1) * 128, (1 - ndc.y) * 96};
+}
+
+bool Camera3D::isPositionBehind(Vector3 globalPoint) const
+{
+    return (globalTransform().affineInverse() * globalPoint).z >= 0;
+}
+
 MeshInstance3D *Camera3D::pickMesh(Vector2 screenPoint, int layers) const
 {
     Node *root = isInsideTree() ? tree()->root() : nullptr;

@@ -91,11 +91,16 @@ PixelImage texturePixels(const Texture &texture, int frame, const uint16_t *shar
     }
 
     // A sprite frame: 8x8 tiles left to right, top to bottom; 4bpp: two pixels a byte, low nibble first.
-    if (frame < 0 || frame >= d->frameCount)
+    // A nine-patch's frames are its pieces, each its own size from a block of its own.
+    if (frame < 0 || frame >= d->frameCount || (d->ninePatch && d->ninePatch->pieces[frame].width == 0))
         frame = 0;
     const bool bpp4 = d->format == SpriteFormat::Bpp4;
+    out.width = texture.frameWidth(frame);
+    out.height = texture.frameHeight(frame);
+    out.pixels.assign(size_t(out.width) * size_t(out.height), 0u);
     const size_t frameBytes = size_t(out.width) * size_t(out.height) / (bpp4 ? 2 : 1);
-    const uint8_t *tiles = d->tiles + size_t(frame) * frameBytes;
+    const uint8_t *tiles = d->ninePatch ? d->tiles + size_t(d->ninePatch->pieces[frame].block) * SPRITE_BLOCK_BYTES
+                                        : d->tiles + size_t(frame) * frameBytes;
     const int tilesWide = out.width / 8;
     for (int y = 0; y < out.height; y++)
         for (int x = 0; x < out.width; x++)

@@ -1,6 +1,7 @@
 #include "duality/asset_pipeline/art/art_converter.h"
 
 #include "duality/asset_pipeline/art/art_import_settings.h"
+#include "duality/core/memory/engine_limits.h" // DL_MARKUP_COLORS_DEFAULT
 
 #include "third_party/cute_aseprite/cute_aseprite.h"
 #include "third_party/lodepng/lodepng.h"
@@ -16,6 +17,13 @@
 #include <stdexcept>
 
 namespace fs = std::filesystem;
+
+namespace {
+int markupColorCount = DL_MARKUP_COLORS_DEFAULT; // setMarkupColors
+} // namespace
+
+void setMarkupColors(int markupColors) { markupColorCount = markupColors; }
+int bitmapColorLimit() { return 224 - 15 * markupColorCount; }
 
 namespace {
 
@@ -314,12 +322,14 @@ bool bakeBackground(const ArtImage &image, const std::vector<int> &colourOf, con
     if (out.tileCount > MAX_IMAGE_TILES)
     {
         // Too many tiles for a tiled layer: a bitmap (a Bitmap layer's: the screen plan), if it fits one.
-        if (image.width > 256 || image.height > 256 || out.palette.size() > 224)
+        if (image.width > 256 || image.height > 256 || int(out.palette.size()) > bitmapColorLimit())
         {
             errors.push_back(path + ": error: " + std::to_string(out.tileCount) + " distinct 8x8 tiles; a tiled " +
                              "background can have at most " + std::to_string(MAX_IMAGE_TILES) +
                              " (the screen's tile pool), counting flipped repeats once; as a bitmap it would need " +
-                             "at most 256x256 pixels and 224 colours, 15 fewer per markup colour (Engine limits) (it has " + std::to_string(image.width) + "x" +
+                             "at most 256x256 pixels and " + std::to_string(bitmapColorLimit()) + " colours (224, less 15 " +
+                             "for each of the " + std::to_string(markupColorCount) + " markup colours in Engine limits) (it has " +
+                             std::to_string(image.width) + "x" +
                              std::to_string(image.height) + ", " + std::to_string(out.palette.size()) + ")");
             return false;
         }
@@ -478,23 +488,13 @@ bool bakeFrameTicks(const ArtImage &image, const std::string &path, BakedArt &ou
 }
 } // namespace
 
-bool bakeArt(const ArtImage &image, const std::string &name, const std::string &path, BakedArt &out,
-             std::vector<std::string> &errors, std::vector<std::string> &warnings, bool asBackground)
-{
-    out = BakedArt{};
-    out.name = name;
-    out.artWidth = image.width;
-    out.artHeight = image.height;
-    out.frameCount = int(image.frames.size());
-    out.animations = image.animations;
-    if (image.frames.empty())
-    {
-        errors.push_back(path + ": error: the image has no frames");
-        return false;
-    }
+namespace {
 
-    // 1-2. Alpha to on/off, colours to rgb15, the palette.
-    std::vector<int> colourOf; // per pixel of all frames: rgb15, or -1 for transparent
+// Steps 1-2 of a bake: alpha to on/off, colours to rgb15 (colourOf: per pixel of all frames, -1
+// transparent), and the sorted palette into out.palette.
+void bakePalette(const ArtImage &image, const std::string &path, BakedArt &out, std::vector<int> &colourOf,
+                 std::vector<std::string> &warnings)
+{
     colourOf.reserve(image.frames.size() * image.frames[0].size());
     std::vector<uint16_t> palette;
     for (const std::vector<Rgba> &frame : image.frames)
@@ -518,6 +518,29 @@ bool bakeArt(const ArtImage &image, const std::string &name, const std::string &
         warnings.push_back(path + ": warning: " + std::to_string(out.partialAlphaPixels) +
                            " semi-transparent pixels: sprites have no per-pixel transparency, so they became "
                            "transparent (alpha < 50%) or opaque");
+}
+
+} // namespace
+
+bool bakeArt(const ArtImage &image, const std::string &name, const std::string &path, BakedArt &out,
+             std::vector<std::string> &errors, std::vector<std::string> &warnings, bool asBackground)
+{
+    out = BakedArt{};
+    out.name = name;
+    out.artWidth = image.width;
+    out.artHeight = image.height;
+    out.frameCount = int(image.frames.size());
+    out.animations = image.animations;
+    if (image.frames.empty())
+    {
+        errors.push_back(path + ": error: the image has no frames");
+        return false;
+    }
+
+    // 1-2. Alpha to on/off, colours to rgb15, the palette.
+    std::vector<int> colourOf; // per pixel of all frames: rgb15, or -1 for transparent
+    bakePalette(image, path, out, colourOf, warnings);
+    const std::vector<uint16_t> &palette = out.palette;
 
     if (asBackground || image.width > 64 || image.height > 64)
         return bakeBackground(image, colourOf, path, out, errors, warnings);
@@ -577,6 +600,98 @@ bool bakeArt(const ArtImage &image, const std::string &name, const std::string &
 
     // 6. Durations in frames.
     return bakeFrameTicks(image, path, out, errors);
+}
+
+bool bakeNinePatch(const ArtImage &image, const std::array<int, 4> &margins, const std::string &name,
+                   const std::string &path, BakedArt &out, std::vector<std::string> &errors,
+                   std::vector<std::string> &warnings)
+{
+    out = BakedArt{};
+    out.name = name;
+    out.width = out.artWidth = image.width;
+    out.height = out.artHeight = image.height;
+    const int l = margins[0], t = margins[1], r = margins[2], b = margins[3];
+    if (image.frames.size() != 1)
+    {
+        errors.push_back(path + ": error: a nine-patch (ninePatch) is one image, not " +
+                         std::to_string(image.frames.size()) + " frames");
+        return false;
+    }
+    const int centreW = image.width - l - r, centreH = image.height - t - b;
+    if (centreW < 1 || centreH < 1)
+    {
+        errors.push_back(path + ": error: the nine-patch margins (" + std::to_string(l + r) + " across, " +
+                         std::to_string(t + b) + " down) leave no centre in a " + std::to_string(image.width) +
+                         "x" + std::to_string(image.height) + " image");
+        return false;
+    }
+    std::vector<int> colourOf;
+    bakePalette(image, path, out, colourOf, warnings);
+    if (out.palette.size() > 255)
+    {
+        errors.push_back(path + ": error: " + std::to_string(out.palette.size()) +
+                         " colours (after rounding to the DS's 15-bit colours); a sprite can have at most 255");
+        return false;
+    }
+    out.format = out.palette.size() <= 15 ? SpriteFormat::Bpp4 : SpriteFormat::Bpp8;
+    std::map<uint16_t, int> index; // rgb15 -> palette index (1..)
+    for (size_t i = 0; i < out.palette.size(); i++)
+        index[out.palette[i]] = int(i) + 1;
+
+    // Where a piece's pixel comes from: corners as they are; edges and the centre repeat their part
+    // of the image from its start.
+    auto source = [&](int piece, int px, int py, int &sx, int &sy) {
+        const int farX = image.width - r, farY = image.height - b;
+        if (piece < 4)
+        {
+            sx = piece % 2 == 0 ? px : farX + px;
+            sy = piece < 2 ? py : farY + py;
+            return;
+        }
+        const int alongX = l + px % centreW, alongY = t + py % centreH;
+        switch (NinePatchStrip((piece - 4) / 4))
+        {
+        case NinePatchStrip::Top: sx = alongX, sy = py; break;
+        case NinePatchStrip::Bottom: sx = alongX, sy = farY + py; break;
+        case NinePatchStrip::Left: sx = px, sy = alongY; break;
+        case NinePatchStrip::Right: sx = farX + px, sy = alongY; break;
+        default: sx = alongX, sy = alongY; break; // the centre rows
+        }
+    };
+
+    NinePatchData patch{uint8_t(l), uint8_t(t), uint8_t(r), uint8_t(b), 0, {}};
+    int block = 0;
+    for (int piece = 0; piece < NINE_PATCH_PIECES; piece++)
+    {
+        int w, h;
+        nine_patch::pieceSize(piece, l, t, r, b, w, h);
+        if (w == 0)
+            continue;
+        patch.pieces[piece] = {uint8_t(w), uint8_t(h), uint16_t(block)};
+        out.tiles.resize(size_t(block + spriteBlocks(w, h, out.format)) * SPRITE_BLOCK_BYTES, 0);
+        uint8_t *dst = out.tiles.data() + size_t(block) * SPRITE_BLOCK_BYTES;
+        for (int py = 0; py < h; py++)
+            for (int px = 0; px < w; px++)
+            {
+                int sx, sy;
+                source(piece, px, py, sx, sy);
+                const int c = colourOf[size_t(sy * image.width + sx)];
+                if (c < 0)
+                    continue;
+                const int v = index[uint16_t(c)];
+                const int tile = (py / 8) * (w / 8) + px / 8, inTile = (py % 8) * 8 + px % 8;
+                if (out.format == SpriteFormat::Bpp8)
+                    dst[tile * 64 + inTile] = uint8_t(v);
+                else
+                    dst[tile * 32 + inTile / 2] |= uint8_t(inTile % 2 ? v << 4 : v); // left pixel: low nibble
+            }
+        block += spriteBlocks(w, h, out.format);
+    }
+    patch.blocks = uint16_t(block);
+    out.ninePatch = patch;
+    out.frameCount = NINE_PATCH_PIECES; // the pieces are its frames
+    out.frameTicks.assign(NINE_PATCH_PIECES, 1);
+    return true;
 }
 
 bool bakeArtTiming(const ArtImage &image, const std::string &name, const std::string &path, BakedArt &out,
@@ -642,7 +757,13 @@ bool convertArtFile(const std::string &root, const std::string &path, BakedArt &
     const bool ok = ext == ".png" ? readPng(path, image, errors) : readAseprite(path, image, errors);
     if (!ok || !readImportSettings(path, settings, errors) || !applyImportSettings(settings, path, image, errors))
         return false;
-    if (settings.has2D())
+    if (settings.ninePatch)
+    {
+        if (!bakeNinePatch(image, *settings.ninePatch, artName(root, path), path, out, errors, warnings) ||
+            !applyCycles(settings, path, out, errors))
+            return false;
+    }
+    else if (settings.has2D())
     {
         if (!bakeArt(image, artName(root, path), path, out, errors, warnings) ||
             !applyCycles(settings, path, out, errors))
@@ -677,6 +798,10 @@ std::string artToCpp(const std::vector<BakedArt> &art)
             o << ", 3D only, " << a.frameCount << (a.frameCount == 1 ? " frame" : " frames") << "\n";
         else if (a.bitmap)
             o << " bitmap, " << a.palette.size() << " colours\n";
+        else if (a.ninePatch)
+            o << " nine-patch, margins " << int(a.ninePatch->left) << " " << int(a.ninePatch->top) << " "
+              << int(a.ninePatch->right) << " " << int(a.ninePatch->bottom) << ", "
+              << (a.format == SpriteFormat::Bpp4 ? "4bpp" : "8bpp") << ", " << a.palette.size() << " colours\n";
         else if (a.background)
             o << " background, " << a.palette.size() << " colours, " << a.tileCount << " distinct tiles of "
               << a.cellsWide() * a.cellsHigh() << "\n";
@@ -746,20 +871,37 @@ std::string artToCpp(const std::vector<BakedArt> &art)
                   << a.cycles[k].ticks << "}";
             o << "};\n";
         }
+        if (a.ninePatch)
+        {
+            const NinePatchData &p = *a.ninePatch;
+            o << "static const NinePatchData dlArtNinePatch" << id << " = {" << int(p.left) << ", " << int(p.top)
+              << ", " << int(p.right) << ", " << int(p.bottom) << ", " << p.blocks << ", {";
+            for (int k = 0; k < NINE_PATCH_PIECES; k++)
+                o << (k % 4 == 0 ? "\n    " : " ") << "{" << int(p.pieces[k].width) << ", " << int(p.pieces[k].height)
+                  << ", " << p.pieces[k].block << "},";
+            o << "\n}};\n";
+        }
         o << "static const TextureData dlArtData" << id << " = {SpriteFormat::"
           << (a.format == SpriteFormat::Bpp4 ? "Bpp4" : "Bpp8") << ", " << a.width << ", " << a.height << ", "
           << (a.has2D ? a.palette.size() : 0) << ", " << a.frameCount << ", "
           << (a.has2D ? "dlArtPalette" + id + ", dlArtTiles" + id : std::string("nullptr, nullptr"))
           << ", dlArtTicks" << id << ", " << a.animations.size() << ", "
           << (a.animations.empty() ? std::string("nullptr") : "dlArtAnims" + id);
-        if (a.background || !a.cycles.empty() || !a.has2D || a.texture3D)
+        if (a.background || !a.cycles.empty() || !a.has2D || a.texture3D || a.ninePatch)
             o << ", TextureKind::"
-              << (!a.has2D ? "Only3D" : a.bitmap ? "Bitmap" : a.background ? "Background" : "Sprite") << ", "
-              << a.tileCount << ", " << (a.background && !a.bitmap ? "dlArtMap" + id : std::string("nullptr"));
-        if (!a.cycles.empty() || a.texture3D)
+              << (!a.has2D       ? "Only3D"
+                  : a.bitmap     ? "Bitmap"
+                  : a.background ? "Background"
+                  : a.ninePatch  ? "NinePatch"
+                                 : "Sprite")
+              << ", " << a.tileCount << ", "
+              << (a.background && !a.bitmap ? "dlArtMap" + id : std::string("nullptr"));
+        if (!a.cycles.empty() || a.texture3D || a.ninePatch)
             o << ", " << (a.cycles.empty() ? std::string("nullptr") : "dlArtCycles" + id) << ", " << a.cycles.size();
-        if (a.texture3D)
-            o << ", &dlArt3D" << id;
+        if (a.texture3D || a.ninePatch)
+            o << ", " << (a.texture3D ? "&dlArt3D" + id : std::string("nullptr"));
+        if (a.ninePatch)
+            o << ", &dlArtNinePatch" << id;
         o << "};\n";
         const std::string quoted = cString(a.name);
         o << "static Texture dlArt" << id << " = Texture::fromData(\"" << quoted << "\", dlArtData" << id << ");\n";

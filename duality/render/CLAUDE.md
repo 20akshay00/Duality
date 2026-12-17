@@ -10,7 +10,7 @@ hands this layer what to draw (a Label passes a TextBox, a Sprite2D a texture an
 - `text/`: fonts, label text drawn into BG1 (rich text too: `text_lines.h` lays out its lines,
   `markup_codes.h` is its baked markup), debug text on BG0, the keyboard's picture.
   Walkthrough: docs/learning/text.html.
-- `textures/`: `Texture` (start here), its 3D form, sprite palette slots, the bitmap palette, run-time
+- `textures/`: `Texture` (start here), its 3D form, nine-patch pieces (`nine_patch.h`: which piece is which size), sprite palette slots, the bitmap palette, run-time
   textures (image, canvas), and `screen_plan_change` (docs/learning/screen-plan.html).
 - `2d/`: bitmap sprites, tinted palettes, tile sets and maps, screen effects, window masks.
 - `3d/`: meshes, skeletons and animation, materials, fog, sprites drawn as 3D quads (screen-space overlay and

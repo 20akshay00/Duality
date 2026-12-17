@@ -61,6 +61,7 @@
 /// another size with `-DDL_SCENE_MEMORY=...` in its Makefile. Too many nodes for it panics.
 
 class Camera2D;
+class ScreenAnchor2D;
 class SceneStage;
 class ParticlePool;
 class ScenePoolBase;
@@ -238,6 +239,10 @@ public:
     const Camera2D *cameraFor(Engine engine) const;
     void addCamera(Camera2D &camera);
     void removeCamera(Camera2D &camera);
+    // ScreenAnchor2Ds (nodes/gui/screen_anchor2d.h): registered while in the tree; updateCameras()
+    // moves each to its target after the cameras.
+    void addAnchor(ScreenAnchor2D &anchor);
+    void removeAnchor(ScreenAnchor2D &anchor);
 
     /// The number of nodes in the tree, as of the last frame's process pass.
     size_t nodeCount() const { return nodeCount_; }
@@ -290,6 +295,7 @@ private:
     GuiInput gui_;
     static constexpr int MAX_CAMERAS = DL_CAMERAS;
     Camera2D *cameras_[MAX_CAMERAS] = {};
+    ScreenAnchor2D *anchors_ = nullptr; // a list through ScreenAnchor2D::nextAnchor
     int cameraCount_ = 0;
 
     Node *root_ = nullptr;

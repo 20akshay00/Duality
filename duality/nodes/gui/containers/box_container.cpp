@@ -1,4 +1,4 @@
-#include "duality/nodes/gui/box_container.h"
+#include "duality/nodes/gui/containers/box_container.h"
 
 DL_TYPE(BoxContainer,
         DL_FIELD(separation),

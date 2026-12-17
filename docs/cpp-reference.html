@@ -467,6 +467,14 @@ dmaSetParams(channel, &table[1], const_cast<uint32_t *>(edges), control); // tak
     code: `auto boxW = [&] { return doubleSize ? 2 * w : w; };   // re-reads doubleSize each call
 a.action = [&] { root.removeChild(b); };              // (tests) runs later, inside process()`,
     where: ["duality/nodes/tree/renderer.cpp", "tests/nodes/tree/test_scene_tree.cpp"] },
+  { name: "Generic lambdas and callables as template parameters", since: "C++14", cat: "Types and syntax",
+    summary: "A lambda with an `auto` parameter is a template: each call site with a different argument type gets its own copy, so a lambda can take another lambda. A function template with a `typename Place` parameter does the same for a named function. Together they give a visitor without std::function and without the heap: the nine-patch layout calls `place(piece, x, y)` for each piece, and the renderer, the editor and the tests each pass their own lambda. Everything inlines, so it costs what a hand-written loop would.",
+    julia: "Like passing a function to a function, f(place) with place a closure; Julia also compiles a copy per closure type.",
+    code: `template <typename Place>
+void forEachPiece(const NinePatchData &patch, int width, int height, Place place);
+auto cover = [](int length, int thick, auto at) { ... at(offset, k); };   // \`at\` is any callable
+nine_patch::forEachPiece(*patch, w, h, [&](int piece, int x, int y) { addSprite(...); });`,
+    where: ["duality/render/textures/nine_patch.h", "duality/nodes/tree/renderer.cpp"] },
   { name: "Captureless lambda as a function pointer", since: "C++11", cat: "Types and syntax",
     summary: "A lambda that captures nothing (`[]`) converts to a plain function pointer, so it can be stored without std::function and without the heap. Inside a template it may still use the template's parameters (they are compile-time constants, not captures): one small function is generated per method a tween calls, and the pool stores just its address.",
     julia: "Like passing a named function, not a closure: nothing is carried along with it.",

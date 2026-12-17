@@ -20,6 +20,7 @@
 #include "duality/nodes/2d/effects/screen_window.h"
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/gui/keyboard.h"
+#include "duality/nodes/gui/nine_patch_rect.h"
 #include "duality/nodes/gui/texture_button.h"
 #include "duality/nodes/gui/texture_progress_bar.h"
 #include "duality/nodes/tree/scene_tree.h"
@@ -682,15 +683,18 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
         }
     }
     // Sprites: Sprite2D, and the GUI nodes drawn from a texture's frames (TextureButton, TextureProgressBar).
+    // A nine-patch piece (`piece`) sits at an offset from the node's position, never turned or scaled.
     auto addSprite = [&](const Node2D &n, const Texture *texture, int frame, Screens screens, DrawAs drawAs,
-                         bool window = false) {
+                         bool window = false, bool piece = false, int offsetX = 0, int offsetY = 0) {
         const Color modulate = n.drawnModulate();
         if (!n.isVisibleInTree() || !texture || count_ >= MAX_COLLECTED || (modulate.opacity16() == 0 && !window))
             return;
         CollectedSprite item{&n,       texture, frame, screens, 0, z, factor, false, {}, modulate,
                              uint8_t(n.drawnMosaic()), window, drawAs};
+        item.offsetX = int16_t(offsetX);
+        item.offsetY = int16_t(offsetY);
         const Transform2D &global = n.globalTransform();
-        item.affine = !global.isTranslation();
+        item.affine = !piece && !global.isTranslation();
         bool drawable = !item.affine || hardwareMatrix(global, item.matrix);
         if (drawable)
         {
@@ -708,6 +712,19 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
         addSprite(*button, button->texture(), button->shownFrame(), button->screens(), button->drawAs);
     else if (const TextureProgressBar *bar = node.as<TextureProgressBar>())
         addSprite(*bar, bar->texture(), bar->shownFrame(), bar->screens(), bar->drawAs);
+    else if (const NinePatchRect *panel = node.as<NinePatchRect>())
+    {
+        const Texture *t = panel->texture();
+        if (const NinePatchData *patch = t ? t->ninePatch() : nullptr)
+        {
+            const int w = panel->drawnWidth(), h = panel->drawnHeight();
+            nine_patch::forEachPiece(*patch, w, h, [&](int piece, int x, int y) {
+                const NinePatchPiece &p = patch->pieces[piece]; // offsets: the piece's centre from the box's
+                addSprite(*panel, t, piece, panel->screens(), DrawAs::Sprite, false, true,
+                          x + p.width / 2 - w / 2, y + p.height / 2 - h / 2);
+            });
+        }
+    }
 
     const Node2D *n2 = node.as<Node2D>();
     if (!n2 || !n2->ySortEnabled)
@@ -990,10 +1007,10 @@ void Renderer::buildScreen(Engine screen, const ScreenLayout &layout, ScreenStat
         if (!tiles.valid())
             continue; // not uploaded on this screen (shouldn't happen while in the tree)
 
-        int w = item.texture->width(), h = item.texture->height();
+        int w = item.texture->frameWidth(item.frame), h = item.texture->frameHeight(item.frame);
         Vector2 centre = item.node->globalTransform().origin;
-        int cx = centre.x.roundToInt() - shiftX; // world -> screen
-        int cy = centre.y.roundToInt() - shiftY;
+        int cx = centre.x.roundToInt() + item.offsetX - shiftX; // world -> screen
+        int cy = centre.y.roundToInt() + item.offsetY - shiftY;
 
         // Box placement: the texture's centre sits at the sprite's position.
         bool affine = item.affine;
@@ -1065,7 +1082,10 @@ void Renderer::buildScreen(Engine screen, const ScreenLayout &layout, ScreenStat
             {
                 // Another level than the screen's: a bitmap sprite, at its own alpha (1..15:
                 // (alpha + 1) / 16), tinted into its pixels. Without VRAM for it: the screen's level.
-                const TileHandle bitmap = bitmaps_.frameFor(screen, *item.texture, item.frame, item.modulate);
+                // (Not for nine-patch pieces: bitmap copies are made per texture, at its one frame size.)
+                const TileHandle bitmap = item.texture->ninePatch()
+                                              ? TileHandle{}
+                                              : bitmaps_.frameFor(screen, *item.texture, item.frame, item.modulate);
                 if (bitmap.valid())
                 {
                     e.format = SpriteFormat::Bitmap;

@@ -49,6 +49,8 @@ ORDERS = {
     # physics and effects don't include each other; their order here is arbitrary.
     # navigation steers physics bodies around tile maps: above both.
     "duality/nodes/2d": ["canvas", "text", "physics", "effects", "navigation"],
+    # containers lay out the loose controls (control.h); nothing loose includes them.
+    "duality/nodes/gui": ["containers"],
     # sound, fonts, maps and models don't include each other; their order here is arbitrary.
     "duality/asset_pipeline": ["project", "source_code", "art", "sound", "fonts", "maps", "models", "navigation",
                                "scenes"],

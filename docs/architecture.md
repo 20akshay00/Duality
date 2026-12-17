@@ -3207,6 +3207,31 @@ The plan and the owner's decisions: docs/engine-gaps-plan.md, G12.
     (`render/text/text_lines.h`), so a word never moves mid-reveal. A reveal draws only the new
     characters and uploads only the tile rows they touch.
   Tests: tests/nodes/2d/test_rich_text_label.cpp, and the ink story `tests/data/dialogue/markup.ink`.
+- **Built (D2 frames, 2026-12-18): `NinePatchRect` and `ScreenAnchor2D`** (both in `nodes/gui/`).
+  Decisions (owner, 2026-12-17):
+  - **A frame is hardware sprites**, one per piece, not an image layer (add that only if a game runs
+    short of sprites). An image's import settings give `"ninePatch": [left, top, right, bottom]`,
+    each 8, 16 or 32, so every corner is a sprite size.
+  - **Edges and centre repeat, never stretch, and cover a length exactly.** A sprite is at most 64
+    long, and 64 only when 32 thick, so the converter stores each edge and the centre as pieces of
+    every legal length (64, 32, 16, 8), each repeating that part of the image from its start, and
+    the renderer covers a length longest first (208 = 3 x 64 + 16). A box's sides round down to
+    multiples of 8. A seam shows only where a pattern longer than 8 pixels meets a piece start.
+    A 240x64 box with 16-pixel margins takes 24 of 128 sprites and 3 KB of sprite VRAM.
+  - `render/textures/nine_patch.h` is the one place that says which piece is which size (converter,
+    renderer, editor and tests all use it). A nine-patch texture's frames are its pieces, each from a
+    128-byte block of its own; it has no quad form and no bitmap-sprite alpha copies (a see-through
+    box uses the screen's one sprite alpha). Scale and rotation don't apply (a Control).
+  - **`ScreenAnchor2D`** takes a Node2D's or Node3D's place on the screen plus an offset each frame,
+    after the cameras (`SceneTree::updateCameras`), and works out its subtree again, so a bubble never
+    trails by a frame. 3D targets go through `Camera3D::unprojectPosition` (Godot's name) and
+    `isPositionBehind`; the anchor hides itself while the target is behind the camera. `keepOnScreen`
+    holds it `screenMargin` inside the edges.
+  - `nodes/gui/` passed 25 files: the box containers moved to `nodes/gui/containers/`.
+  Tests: tests/render/test_nine_patch.cpp, tests/asset_pipeline/test_nine_patch_bake.cpp,
+  tests/nodes/gui/test_nine_patch_rect.cpp, tests/nodes/gui/test_screen_anchor2d.cpp. Seen in the
+  showcase's `talk` scene (`build START_SCENE=talk REPLAY=replays/talk_line.txt`): in melonDS 0
+  frames dropped, render 4.8 ms worst, with a 3D box, 2 frames and a revealing line.
 
 ## Rules that keep a 3DS port possible
 
