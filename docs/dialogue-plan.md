@@ -110,9 +110,12 @@ our own. The basis: worst line 3.6 ms on the DSi, about 40 KB of heap that can b
   needs 144 runtime-stack entries against a guessed 64.
 - **Storage per running story on the ARM9: about 20 KB** (globals 8.0 KB including the string block,
   runner 12.0 KB), allocated when the globals and runner are created.
-- **Open: one story grows without limit.** *Panique à Mandonez* (inkcpp's tests) gains about 35
-  runtime-stack entries per choice. Story or inkcpp is unknown; FORK.md has the next step. Settle it
-  before D3, since a leak would make any long game hit the fixed limits.
+- **Settled (2026-12-17): the story that grew without limit.** *Panique à Mandonez* (inkcpp's tests)
+  gained about 35 runtime-stack entries per choice. Most of it was inkcpp: any story that loops back
+  to a hub grew its stacks and globals on every choice or line, so a long game would have hit the
+  fixed limits. Five fixes, one upstream branch (third_party/inkcpp/FORK.md, `fix/stack-growth`);
+  `tests/third_party/test_inkcpp.cpp` plays a 1,000-choice loop and checks nothing grows. The rest
+  is the story's: a tunnel left with `-> loop` keeps its frame, in inkle's runtime too.
 - **The build step.** A story's rebuild costs about 1.7 s (mostly inklecate's start-up); an
   unchanged build doesn't rerun it. inklecate's error lines read `ERROR: 'NAME.ink' line N: ...`,
   which D5 must parse for the Output panel. inklecate isn't in the full zips yet
@@ -133,7 +136,7 @@ before reveal, the markup bake, the 9-slice frame node, screen anchoring for 2D/
 has a scene-file form and inspector fields. The widget for the walkthrough, if one is made: the word
 that jumps lines without pre-layout.
 
-**D3 DialogueRunner.** Before it: settle the growing story (D1 findings). The node: story asset property, `start(knot)`, `advance()`, `choose(i)`,
+**D3 DialogueRunner.** The node: story asset property, `start(knot)`, `advance()`, `choose(i)`,
 signals, tag events, reading and writing ink variables from game code, save and restore through
 `DL_SAVE` (inkcpp has snapshots). The runner fetches the next line while the current one is
 revealing, or splits a fetch over frames with a time budget. A line can cost 3.6 ms on the DSi,
