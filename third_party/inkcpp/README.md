@@ -39,7 +39,17 @@ described in `FORK.md`.
 - `inkcpp/stack.h` and `.cpp`, `inkcpp/collections/restorable.h`, `inkcpp/globals_impl.cpp`,
   `inkcpp/runner_impl.cpp` (`execute_return`): storage no longer grows while a story loops back to
   the same place (`fix/stack-growth` in `FORK.md`). A bug, offered upstream like the first three.
-- Added `inkcpp.mk`, `duality_ink_fail.cpp`, `FORK.md`, this README. CMake files removed.
+- `inkcpp/runner_impl.h` and `.cpp`, `include/runner.h`: `getline_alloc_steps(max_steps)` fetches a
+  line in slices of at most that many instructions and returns nullptr until the line is complete.
+  `advance_line`'s loop became resumable for it (`advance_line_steps`). Its state was already in
+  members; only the tags' clearing waits for a line's first slice. The engine's DialogueRunner
+  spreads a long line over frames with it (docs/dialogue-plan.md, D3).
+- `inkcpp/snapshot_impl.h` and `.cpp`, `inkcpp/globals_impl.h` and `.cpp`, `include/globals.h`:
+  `globals::snapshot_into(out, capacity)` writes the same snapshot as `create_snapshot()` into
+  the caller's memory and allocates nothing, so a game saves into its own save data. The
+  snapshot constructor now writes through the same `snapshot_impl::write`.
+- Added `inkcpp.mk`, `duality_ink_fail.cpp` (also `ink_fail_full_limits`, the hook the engine
+  fills in to name the full limits on the crash screen), `FORK.md`, this README. CMake files removed.
 
 ## Limits
 

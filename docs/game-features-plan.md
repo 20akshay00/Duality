@@ -19,9 +19,9 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 | F1 Timer node | done 2026-12-17, commit "F1: Timer node" (architecture.md, "Timer"); seconds rounded to whole frames; the catcher spawns fruit with one |
 | F2 stylus gestures | built 2026-12-18, commit "F2: stylus gestures" (architecture.md, "Stylus gestures"); showcase `skim` scene + replay pass on PC and melonDS (gui pass 23 µs worst second, 0 dropped); thresholds still to check on the DSi |
 | F3 scrolling list and D-pad focus | done 2026-12-18, commit "F3: scrolling list and focus neighbours" (architecture.md, "Scrolling lists and focus neighbours"); showcase `shelf` scene + replay pass on PC and melonDS (worst second same as idle); the launcher grid moves onto it in a launcher session |
-| F4 paths | not started |
+| F4 paths | done 2026-12-18, commit "F4: paths in 2D and 3D" (architecture.md, "Paths"); Path2D/3D (with `closed`) + PathFollow2D/3D, editor gizmos in both views, platformer bat and cube `rail` scene; sampling 1.7 ms at load (worst 34 ms), following 4 µs a frame |
 | F5 2D particles | not started |
-| F6 keyframed property animation | built 2026-12-18 on branch f6-keyframes: part 1 commit "F6 part 1: keyframe animations", part 2 (the editor's Animation panel, the runtime twin, the library check, the showcase `curtain` scene + replay) not yet committed (architecture.md, "Keyframe animations"); melonDS: about 19 µs a property track a frame |
+| F6 keyframed property animation | done 2026-12-18, commits "F6 part 1: keyframe animations" and "F6 part 2: the editor's Animation panel" (architecture.md, "Keyframe animations"); showcase `curtain` scene + replay; melonDS: about 19 µs a property track a frame |
 | F7 rotated collision shapes | not started |
 | F8 maps larger than 512x512 | not started |
 | F9 localization | not started; the ink half needs dialogue D3 |
@@ -80,11 +80,15 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 - Gap: patrol routes, rail movement and shoot-'em-up attack patterns need a curve to follow. Nothing in
   the engine stores one.
 - Build: `Path2D` (a curve drawn in the editor) and `PathFollow2D` (moves its children along the curve
-  by distance, with `progress`, `loop` and `rotates`). The build samples the curve into points spaced
-  by distance, so the DS does a table lookup.
-- Decide: curve type (Bezier segments as in Godot, or straight lines with rounded corners); whether 3D
-  paths come in the same piece.
-- Done when: an enemy patrols a path in an example; the editor draws and edits the curve's points.
+  by distance, with `progress`, `loop` and `rotates`). The curve is sampled into points spaced by
+  distance, so following it is a table lookup.
+- Decided 2026-12-18: cubic Bezier segments (each point with in and out handles). `Path3D` and
+  `PathFollow3D` come in the same piece, sharing the sampling code; in 3D, `rotates` needs an up vector
+  to turn the curve's direction into a full orientation. The scene file keeps only the points and
+  handles (a property holds at most 255 bytes, too few for a sampled table); the DS samples the curve
+  when the path enters the tree, which also lets scripts build paths.
+- Done when: an enemy patrols a path in a 2D and a 3D example; the editor draws and edits the curve's
+  points and handles in both the 2D and 3D views.
 
 ## F5 2D particles
 

@@ -1,7 +1,8 @@
 {
-  // Talk (the top screen, the 3D recipe): the dialogue system's frames (source/talk.h). A box
-  // (NinePatchRect, art/dialogue_box.png cut by 16-pixel margins) holds a revealing line; a speech
-  // bubble (art/bubble.png, 8-pixel margins) rides a ScreenAnchor2D over a box walking in 3D.
+  // Talk (the top screen, the 3D recipe): the dialogue system (source/talk.h). A DialogueRunner
+  // plays dialogue/talk.ink. A box (NinePatchRect, art/dialogue_box.png cut by 16-pixel margins)
+  // holds the revealing line or the choices; a speech bubble (art/bubble.png, 8-pixel margins)
+  // with the speaker's name rides a ScreenAnchor2D over a box walking in 3D.
   // Labels are on BG1, in front of every sprite, so the text shows over the frames.
   "layout": "Single",
   "screen": "Top",
@@ -9,7 +10,9 @@
   "vramRecipe": "3D",
   "nodes": [
     { "name": "Talk", "type": "Talk",
-      "props": { "speaker": "Speaker", "bubble": "Hud/Anchor/Bubble", "line": "Hud/Line" } },
+      "props": { "speaker": "Speaker", "bubble": "Hud/Anchor/Bubble", "line": "Hud/Line",
+                 "speakerName": "Hud/Anchor/Name", "story": "Story" } },
+    { "name": "Story", "type": "DialogueRunner", "parent": ".", "props": { "story": "talk" } },
     { "name": "Camera", "type": "Camera3D", "parent": ".", "props": { "position": [0, 1, 4], "current": true } },
     { "name": "Sun", "type": "DirectionalLight3D", "parent": ".", "props": { "rotation": [-37, -40, 0] } },
     { "name": "Speaker", "type": "MeshInstance3D", "parent": ".",
@@ -19,16 +22,15 @@
       "props": { "target": "../../Speaker", "offset": [0, -40], "keepOnScreen": true, "screenMargin": [52, 24] } },
     { "name": "Bubble", "type": "NinePatchRect", "parent": "Hud/Anchor",
       "props": { "size": [32, 24], "texture": "bubble" } },
-    { "name": "Hi", "type": "Label", "parent": "Hud/Anchor",
-      "props": { "text": "Hi!", "font": "ark10", "position": [0, -6], "align": "Center", "color": "#202030",
+    { "name": "Name", "type": "Label", "parent": "Hud/Anchor",
+      "props": { "text": "", "font": "ark10", "position": [0, -6], "align": "Center", "color": "#202030",
                  "outlineColor": "#f8f8f0" } },
     { "name": "Box", "type": "NinePatchRect", "parent": "Hud",
       "props": { "position": [128, 154], "size": [240, 64], "texture": "dialogue_box" } },
     { "name": "Line", "type": "RichTextLabel", "parent": "Hud",
-      "props": { "text": "A box drawn from one 48-pixel image: its [color=#ffe070]corners[/color] stay as drawn, its edges repeat.",
-                 "position": [20, 130], "width": 216, "revealSpeed": 30, "color": "#f0f0ff" } },
+      "props": { "text": "", "position": [20, 130], "width": 216, "revealSpeed": 30, "color": "#f0f0ff" } },
     { "name": "Hint", "type": "Label", "parent": ".",
-      "props": { "text": "Y: the line again  Start: hub", "font": "ark10", "position": [128, 2], "align": "Center",
-                 "color": "#a0c8ff" } }
+      "props": { "text": "Y: next  Up/Down: choose  Start: hub", "font": "ark10", "position": [128, 2],
+                 "align": "Center", "color": "#a0c8ff" } }
   ]
 }

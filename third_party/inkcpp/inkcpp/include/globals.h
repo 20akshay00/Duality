@@ -82,6 +82,12 @@ public:
 	 */
 	virtual snapshot* create_snapshot() const = 0;
 
+	/** duality: writes the same snapshot as create_snapshot() into @p out, allocating nothing.
+	 * Returns its length; if that is more than @p capacity, nothing is written. Load it with
+	 * snapshot::from_binary(out, length, false).
+	 */
+	virtual size_t snapshot_into(unsigned char* out, size_t capacity) const = 0;
+
 	virtual ~globals_interface() = default;
 
 protected:

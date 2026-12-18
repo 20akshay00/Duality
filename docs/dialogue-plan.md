@@ -14,7 +14,7 @@ approval to commit. Every piece follows CLAUDE.md's engine rules.
 | D0 ink feasibility | done 2026-12-13: measured in melonDS and on the DSi, `.ink` → inklecate → inkcpp → play checked on the PC; owner chose ink |
 | D1 vendor inkcpp, `.ink` build step | done 2026-12-13: `third_party/inkcpp/` (3 bugs fixed, strings in a fixed block, `DL_INK_*` limits), `tools/dlstory`, `dialogue/*.ink` → NitroFS, tests; open: one story grows without limit (D1 findings) |
 | D2 text primitives | split 2026-12-17. D2a text done 2026-12-17 (9baff98): `RichTextLabel` (wrap, markup baked on the PC, reveal), `DL_MARKUP_COLORS`, Label moved to `nodes/2d/text/`. D2b done 2026-12-18 (branch dialogue-d2, merged into main): `NinePatchRect` (import setting `ninePatch`), `ScreenAnchor2D`, `Camera3D::unprojectPosition`; showcase scene `talk` |
-| D3 DialogueRunner node | not started; needs D1 |
+| D3 DialogueRunner node | done 2026-12-18 (branch dialogue-d3, merged into main before D5 at the owner's word): `DialogueRunner`, `duality/story/`, inkcpp `getline_alloc_steps` and `snapshot_into`, `@story` picker, monitor rows; showcase `talk` plays `dialogue/talk.ink` |
 | D4 view templates | not started; needs D2, D3 |
 | D5 editor: ink tab and play-through panel | not started; needs D3 |
 
@@ -151,6 +151,39 @@ signals, tag events, reading and writing ink variables from game code, save and 
 `DL_SAVE` (inkcpp has snapshots). The runner fetches the next line while the current one is
 revealing, or splits a fetch over frames with a time budget. A line can cost 3.6 ms on the DSi,
 enough to drop a frame in a busy 3D scene.
+
+**D3 decisions (owner, 2026-12-18).**
+- **Budgeted fetch.** `advance()` starts the next line's fetch, and the runner works on it for at
+  most about 2 ms a frame. Usually the line arrives in the same frame; a long one arrives 1-2 frames
+  later. Nothing is fetched ahead, so variables and tags never run ahead of the player. This needs a
+  local inkcpp change (marked `duality:`, listed in its README): `runner_impl::advance_line` (a
+  `while (_ptr) if (line_step()) break;` loop, then restore and `gc`) becomes resumable with a
+  step budget. Its state is already in members; `clear_tags` runs only on a fetch's first slice.
+- **The engine holds each story.** Each loaded story (story binary, globals, runner; about 20 KB plus
+  the `.bin`, read from NitroFS `dialogue/NAME.bin`) lives in static storage. It is created the
+  first time a DialogueRunner names it, while a scene loads, never during play. A DialogueRunner node
+  is a handle to it, so story state survives scene changes. A story is unloaded only by a call.
+- **Saves go into a buffer the game gives**, e.g. `uint8_t story[N]` in its `DL_SAVE` struct. A
+  local inkcpp change writes the snapshot there instead of into `new unsigned char[]`
+  (`snapshot_impl.cpp`, two places). A save that doesn't fit fails with the size it needed. Restore
+  reads from the same buffer. Measure snapshot sizes for the README's three stories.
+- **D3 now, D5 next**, on branch `dialogue-d3` (worktree `../duality-d3`). (The owner then had D3
+  merged into main before D5, 2026-12-18.)
+
+**D3 plan.** Chosen by the session; change if the owner objects:
+- Node API: `story` (a story name, picked in the inspector from `dialogue/*.ink`), `start(knot)`,
+  `advance()`, `choose(i)`, `choiceCount()` / `choiceText(i)`. Signals: `lineShown(text)`,
+  `choicesOffered(count)`, `ended`, and `tagged(name, value)` for each tag of the line before
+  `lineShown` (a tag is `name: value` or a bare `name`). `tag(name)` reads the current line's tag
+  (a view reads `speaker` this way). Ink variables: `getInt` / `setInt`, `getBool` / `setBool`,
+  `getString` / `setString` by name.
+- The resource monitor shows each `DL_INK_*` limit's use (inkcpp's `statistics()`). The crash
+  screen names the limit that filled up.
+- Not in D3: ink `EXTERNAL` functions bound to game code, and variable observers.
+- Steps: (1) the two inkcpp changes with tests (a budgeted fetch gives the same lines as a whole
+  one, and a save fits or names its size); (2) story storage and the node, registered and with
+  `///` docs; (3) tests on the PC host; (4) inspector story picker; (5) showcase: drive the `talk`
+  scene from a story, measure in melonDS; (6) architecture.md "Dialogue", Status line.
 
 **D4 View templates.** Bottom box and speech bubble as template scenes, used in the showcase and
 then in familiar.

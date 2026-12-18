@@ -260,7 +260,7 @@ HOST_ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path 
                                                             -not -path "*/duality/pc_tools/*") \
                     $(wildcard $(DUALITY)/duality/platform/pc/ds_sound/*.cpp) \
                     $(wildcard $(DUALITY)/tools/dlscene/*.cpp)
-HOST_CXXFLAGS    := -std=c++20 -O1 -I$(DUALITY) -I. $(DEFINES)
+HOST_CXXFLAGS    := -std=c++20 -O1 -I$(DUALITY) -I. $(DEFINES) $(INKCPP_INCLUDES)
 HOST_ENGINE_DIR  := $(call engineDir,host,$(HOST_CXX) $(HOST_CXXFLAGS))
 # ptexconv (C), the 3D texture converter's encoder (third_party/ptexconv/README.md); in the
 # converter and the PC host, never in the ROM.
@@ -275,7 +275,7 @@ include $(DUALITY)/third_party/meshoptimizer/meshoptimizer.mk
 HOST_OBJS        := $(patsubst %.cpp,$(HOSTDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_SRCS)) \
                     $(patsubst $(DUALITY)/%.cpp,$(HOST_ENGINE_DIR)/%.cpp.o,$(HOST_ENGINE_SRCS)) \
                     $(patsubst $(DUALITY)/%.c,$(HOST_ENGINE_DIR)/%.c.o,$(PTEXCONV_SRCS) $(CGLTF_SRCS)) \
-                    $(patsubst $(DUALITY)/%.cpp,$(HOST_ENGINE_DIR)/%.cpp.o,$(MESHOPT_SRCS))
+                    $(patsubst $(DUALITY)/%.cpp,$(HOST_ENGINE_DIR)/%.cpp.o,$(MESHOPT_SRCS) $(INKCPP_SRCS))
 DLSCENE          := $(HOSTDIR)/dlscene.exe
 
 DOCS_JSON  := $(BUILDDIR)/docs.json
@@ -524,7 +524,14 @@ $(HOST_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)
 
-# (More specific than the rule above: vendored C++ without the engine's flags.)
+# (More specific than the rule above: vendored C++ without the engine's flags.) The converter links
+# inkcpp because DialogueRunner, registered like every node type, uses it.
+$(HOST_ENGINE_DIR)/third_party/inkcpp/%.cpp.o: $(DUALITY)/third_party/inkcpp/%.cpp
+	@echo "  HOSTCXX [inkcpp] $*.cpp"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CXX) $(INKCPP_FLAGS) $(DEFINES) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
+
 $(HOST_ENGINE_DIR)/third_party/meshoptimizer/%.cpp.o: $(DUALITY)/third_party/meshoptimizer/%.cpp
 	@echo "  HOSTCXX [meshoptimizer] $*.cpp"
 	@mkdir -p $(@D)
@@ -825,15 +832,13 @@ $(PCDIR)/%.dll: /ucrt64/bin/%.dll
 	@mkdir -p $(@D)
 	@cp $< $@
 
-# The objects go to g++ in a file (@FILE): listed on the command line they pass Windows' 32 KB limit.
-# MSYS turns /c/... paths into C:/... only on a command line, so cygpath does it for the file (on
-# Windows; elsewhere the paths go as they are).
 $(PC_EXE): $(PC_OBJS) $(GAME_SRCS_LIST)
 	@echo "  PCLD    $@"
-	$(file >$@.objs.msys,$(PC_OBJS))
-	@tr ' ' '\n' < $@.objs.msys | sed '/^$$/d' | \
-	    { if command -v cygpath >/dev/null; then cygpath -m -f -; else cat; fi; } > $@.objs
-	$(V)$(HOST_CXX) -o $@ @$@.objs $(SDL_LIBS) $(STATIC_RUNTIME)
+	@# The objects go in a response file: listed on the command line they pass Windows' 32 KB
+	@# limit ("Argument list too long") once a game and the engine have enough of them. MSYS2
+	@# converts /c/... paths on a command line, not inside a file, so they are written as C:/...
+	$(file >$@.objects,$(if $(shell command -v cygpath 2>/dev/null),$(shell cygpath -m $(PC_OBJS)),$(PC_OBJS)))
+	$(V)$(HOST_CXX) -o $@ @$@.objects $(SDL_LIBS) $(STATIC_RUNTIME)
 
 $(PCDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
 	@echo "  PCCXX   $<"

@@ -245,6 +245,11 @@ void globals_impl::forget()
 
 snapshot* globals_impl::create_snapshot() const { return new snapshot_impl(*this); }
 
+size_t globals_impl::snapshot_into(unsigned char* out, size_t capacity) const
+{
+	return snapshot_impl::write(*this, out, capacity);
+}
+
 bool globals_impl::can_be_migrated() const
 {
 	return _visit_counts.can_be_migrated() && _strings.can_be_migrated() && _lists.can_be_migrated()

@@ -81,35 +81,49 @@ size_t snapshot_impl::get_data_len() const { return _length; }
 snapshot_impl::snapshot_impl(const globals_impl& globals)
     : _managed{true}
 {
+	_length             = write(globals, nullptr, 0);
+	unsigned char* data = new unsigned char[_length];
+	write(globals, data, _length);
+	_file = data;
+	memcpy(&_header, data, sizeof(_header));
+}
+
+// duality: the constructor's writing, into memory the caller owns (globals_impl::snapshot_into), so a
+// game can save without allocating. With too little room it only measures.
+size_t snapshot_impl::write(const globals_impl& globals, unsigned char* out, size_t capacity)
+{
 	snapshot_interface::snapper snapper(globals.strings(), globals._owner->string(0));
 	bool                        migratable = globals.can_be_migrated();
 	size_t                      runner_cnt = 0;
 
-	_length = globals.snap(nullptr, snapper);
+	size_t length = globals.snap(nullptr, snapper);
 	for (auto node = globals._runners_start; node; node = node->next) {
-		_length += node->object->snap(nullptr, snapper);
+		length += node->object->snap(nullptr, snapper);
 		migratable = migratable && node->object->can_be_migrated();
 		++runner_cnt;
 	}
 	if (migratable) {
-		_length += globals._owner->list_meta_size();
+		length += globals._owner->list_meta_size();
 	}
 
-	_length             = file_size(_length, runner_cnt, migratable);
-	_header.length      = _length;
-	_header.num_runners = runner_cnt;
-	_header.hash        = globals._owner->hash();
-	_header.migratable  = migratable;
-	unsigned char* data = new unsigned char[_length];
-	_file               = data;
+	length = file_size(length, runner_cnt, migratable);
+	if (out == nullptr || length > capacity) {
+		return length;
+	}
+	header head;
+	head.length         = length;
+	head.num_runners    = runner_cnt;
+	head.hash           = globals._owner->hash();
+	head.migratable     = migratable;
+	unsigned char* data = out;
 	unsigned char* ptr  = data;
 	// write header
-	memcpy(ptr, &_header, sizeof(_header));
+	memcpy(ptr, &head, sizeof(head));
 	// write lookup table
 	ptr += sizeof(header);
 	{
 		size_t offset = static_cast<size_t>(
-		    (ptr - data) + (_header.num_runners + 1 + migratable) * sizeof(size_t)
+		    (ptr - data) + (head.num_runners + 1 + migratable) * sizeof(size_t)
 		);
 		memcpy(ptr, &offset, sizeof(offset));
 		ptr += sizeof(offset);
@@ -134,6 +148,7 @@ snapshot_impl::snapshot_impl(const globals_impl& globals)
 		memcpy(ptr, globals._owner->list_meta(), globals._owner->list_meta_size());
 		ptr += globals._owner->list_meta_size();
 	}
+	return length;
 }
 
 snapshot_impl::snapshot_impl(const unsigned char* data, size_t length, bool managed)

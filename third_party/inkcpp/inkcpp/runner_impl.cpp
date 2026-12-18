@@ -623,15 +623,32 @@ void runner_impl::getall(std::ostream& out)
 
 void runner_impl::advance_line()
 {
-	clear_tags(tags_clear_level::KEEP_KNOT);
+	while (! advance_line_steps(~uint32_t(0))) {
+	}
+}
+
+// duality: advance_line's loop, resumable. The tags are cleared only when a line starts; all other
+// state lives in members already, so stopping after any instruction and going on later is the same
+// as one uninterrupted loop.
+bool runner_impl::advance_line_steps(uint32_t max_steps)
+{
+	if (! _line_in_progress) {
+		clear_tags(tags_clear_level::KEEP_KNOT);
+		_line_in_progress = true;
+	}
 
 	// Step while we still have instructions to execute
 	while (_ptr != nullptr) {
+		if (max_steps == 0) {
+			return false;
+		}
+		--max_steps;
 		// Stop if we hit a new line
 		if (line_step()) {
 			break;
 		}
 	}
+	_line_in_progress = false;
 
 	// can be in save state becaues of choice
 	// Garbage collection TODO: How often do we want to do this?
@@ -642,6 +659,7 @@ void runner_impl::advance_line()
 		_output.restore();
 	}
 	_globals->gc();
+	return true;
 }
 
 bool runner_impl::can_continue() const { return _ptr != nullptr && ! has_choices(); }
@@ -826,6 +844,19 @@ const unsigned char* runner_impl::snap_load(const unsigned char* data, loader& l
 const char* runner_impl::getline_alloc()
 {
 	advance_line();
+	return finish_getline_alloc();
+}
+
+const char* runner_impl::getline_alloc_steps(uint32_t max_steps)
+{
+	if (! advance_line_steps(max_steps)) {
+		return nullptr;
+	}
+	return finish_getline_alloc();
+}
+
+const char* runner_impl::finish_getline_alloc()
+{
 	const char* res = _output.get_alloc(_globals->strings(), _globals->lists());
 	if (! has_choices() && _fallback_choice) {
 		choose(~0U);
@@ -1782,6 +1813,7 @@ void runner_impl::set_done_ptr(ip_t ptr)
 
 void runner_impl::reset()
 {
+	_line_in_progress = false; // duality: a sliced fetch stopped half way is dropped
 	_eval.clear();
 	_output.clear();
 	_stack.clear();

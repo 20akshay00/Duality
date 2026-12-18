@@ -50,6 +50,7 @@ public:
     void setSound(int node, const char *property, const char *soundName);
     void setTileMap(int node, const char *property, const char *mapName);
     void setPoints(int node, const char *property, const std::vector<Vector2> &points); // at most MAX_PROPERTY_POINTS
+    void setPoints3(int node, const char *property, const std::vector<Vector3> &points); // at most MAX_PROPERTY_POINTS_3D
     void setVec3(int node, const char *property, Vector3 value);
     void setEuler(int node, const char *property, EulerAngles binaryAngles); // each wrapped to one turn
     void setMesh(int node, const char *property, const char *meshName);

@@ -29,6 +29,7 @@ LAYERS = {
     "duality/render": 2,
     "duality/audio": 2,
     "duality/save": 2,
+    "duality/story": 2,  # ink stories the engine holds (the vendored inkcpp below it)
     "duality/nodes": 3,
     "duality": 4,  # files directly in duality/: app (the main loop), frame_watch, input_replay
     "remote_run": 4,
@@ -48,7 +49,7 @@ ORDERS = {
     "duality/render": ["text", "textures", "2d", "3d"],
     # physics and effects don't include each other; their order here is arbitrary.
     # navigation steers physics bodies around tile maps: above both.
-    "duality/nodes/2d": ["canvas", "text", "physics", "effects", "navigation"],
+    "duality/nodes/2d": ["canvas", "text", "physics", "effects", "navigation", "paths"],
     # containers lay out the loose controls (control.h); nothing loose includes them.
     "duality/nodes/gui": ["containers"],
     # sound, fonts, maps and models don't include each other; their order here is arbitrary.

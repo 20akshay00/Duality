@@ -83,6 +83,20 @@ void SceneWriter::setPoints(int node, const char *p, const std::vector<Vector2> 
     add(node, p, out);
 }
 
+void SceneWriter::setPoints3(int node, const char *p, const std::vector<Vector3> &points)
+{
+    DL_ASSERT(points.size() <= size_t(MAX_PROPERTY_POINTS_3D), "SceneWriter: %d 3D points (at most %d)",
+              int(points.size()), MAX_PROPERTY_POINTS_3D);
+    std::vector<uint8_t> out{uint8_t(points.size())};
+    for (const Vector3 &v : points)
+    {
+        put32(out, uint32_t(v.x.raw()));
+        put32(out, uint32_t(v.y.raw()));
+        put32(out, uint32_t(v.z.raw()));
+    }
+    add(node, p, out);
+}
+
 void SceneWriter::setTexture(int node, const char *p, const char *textureName)
 {
     add(node, p, le32(int32_t(core::hashName(textureName))));
