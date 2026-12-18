@@ -14,19 +14,11 @@ namespace {
 Settings settings_;
 bool sleepOnLid_ = true;
 
-// U+00C0..U+00FF without accents ('*' and '/' for the two signs among them).
-constexpr char LATIN1[] = "AAAAAAACEEEEIIII"
-                          "DNOOOOO*OUUUUYTs"
-                          "aaaaaaaceeeeiiii"
-                          "dnooooo/ouuuuyty";
-
-// One code point to ASCII; 0 if there's none.
-char toAscii(uint32_t c)
+// One code point to its Latin-1 byte (the fonts' characters 32..126 and 160..255); 0 if there's none.
+char toLatin1(uint32_t c)
 {
-    if (c >= 32 && c < 127)
+    if ((c >= 32 && c < 127) || (c >= 0xA0 && c <= 0xFF))
         return char(c);
-    if (c >= 0xC0 && c <= 0xFF)
-        return LATIN1[c - 0xC0];
     return 0;
 }
 
@@ -105,12 +97,12 @@ void init()
     sleepOnLid_ = true;
 }
 
-bool asciiFromUtf16(const uint16_t *text, int length, char *out, int capacity)
+bool latin1FromUtf16(const uint16_t *text, int length, char *out, int capacity)
 {
     int n = 0;
     for (int i = 0; i < length && text[i]; i++)
     {
-        const char c = toAscii(text[i]);
+        const char c = toLatin1(text[i]);
         if (!c)
             return fail(out);
         if (n < capacity - 1)
@@ -120,7 +112,7 @@ bool asciiFromUtf16(const uint16_t *text, int length, char *out, int capacity)
     return true;
 }
 
-bool asciiFromUtf8(const char *text, char *out, int capacity)
+bool latin1FromUtf8(const char *text, char *out, int capacity)
 {
     int n = 0;
     for (const unsigned char *p = reinterpret_cast<const unsigned char *>(text); *p;)
@@ -139,7 +131,7 @@ bool asciiFromUtf8(const char *text, char *out, int capacity)
                 c = c << 6 | (*p & 0x3F);
             }
         }
-        const char a = toAscii(c);
+        const char a = toLatin1(c);
         if (!a)
             return fail(out);
         if (n < capacity - 1)

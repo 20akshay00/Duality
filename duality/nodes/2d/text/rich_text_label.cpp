@@ -71,7 +71,7 @@ void RichTextLabel::engineProcess()
     }
     if (!instant)
         progress_ += uint32_t(revealSpeed) * speedSixteenths_;
-    const char *text = this->text();
+    const char *text = displayedText();
     const uint32_t generation = textGeneration_;
     while (revealing_)
     {

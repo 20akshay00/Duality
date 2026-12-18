@@ -57,8 +57,11 @@ struct TileStrip
     int8_t palette = -1;
     uint16_t firstTile = 0, capacity = 0; // the strip's tiles
     uint8_t cols = 0, rows = 0;
-    int8_t offsetX = 0, offsetY = 0;      // the text's position within its first cell
+    int8_t offsetX = 0, offsetY = 0;      // the text's position (its first line's top) within the strip's first cell row
     int16_t minX = 0, width = 0;          // the text's measured pixel extent (pen at 0)
+    // How far the text's glyphs reach above its first line's top and below its last line's
+    // bottom (accented capitals, cedillas): the strip makes room for them. 0 for ASCII text.
+    int8_t rise = 0, drop = 0;
     bool changed = true;                  // text or font changed since drawn (colours are the palette's)
     uint16_t drawnCount = 0;              // rich text: the characters drawn so far (a reveal adds the rest)
 };

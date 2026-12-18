@@ -1,15 +1,18 @@
 #include "duality/asset_pipeline/scenes/scene_converter.h"
 
 #include "duality/asset_pipeline/art/art_converter.h" // setMarkupColors
+#include "duality/asset_pipeline/fonts/latin1_text.h"
 #include "duality/asset_pipeline/fonts/markup_baker.h"
 #include "duality/asset_pipeline/project/color_text.h"
 #include "duality/asset_pipeline/project/project_file.h"
 #include "duality/asset_pipeline/project/screen_plan_file.h"
 #include "duality/asset_pipeline/scenes/game_type_table.h"
 #include "duality/asset_pipeline/scenes/scene_writer.h"
+#include "duality/asset_pipeline/strings/string_table_builder.h"
 #include "duality/audio/audio.h"
 #include "duality/core/math/geometry/collision_mesh.h"
 #include "duality/core/memory/engine_limits.h" // DL_MARKUP_COLORS_DEFAULT
+#include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/2d/text/rich_text_label.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/object/node.h"
@@ -38,6 +41,21 @@
 static bool isMarkupText(const TypeInfo &type, const Property &p)
 {
     return type.inherits(RichTextLabel::TYPE) && std::strcmp(p.name, "text") == 0;
+}
+
+// A Label's text, which may be a key of strings.csv (setStringKeys).
+static bool isLabelText(const TypeInfo &type, const Property &p)
+{
+    return type.inherits(Label::TYPE) && std::strcmp(p.name, "text") == 0;
+}
+
+// The game's string keys, sorted (setStringKeys); empty: the game has no strings.csv.
+static std::vector<std::string> stringKeys;
+
+void setStringKeys(std::vector<std::string> keys)
+{
+    std::sort(keys.begin(), keys.end());
+    stringKeys = std::move(keys);
 }
 
 // ordered_json keeps keys in the order they were written (the default json
@@ -725,12 +743,12 @@ private:
                 error(where, std::string(type->name) + " has no property '" + key + "'" +
                                  suggest(key, propertyNames(*type)));
             else
-                setProperty(node, path, where, *p, it.value(), isMarkupText(*type, *p));
+                setProperty(node, path, where, *p, it.value(), isMarkupText(*type, *p), isLabelText(*type, *p));
         }
     }
 
     void setProperty(int node, const std::string &path, const std::string &where, const Property &p, const json &v,
-                     bool markup = false)
+                     bool markup = false, bool labelText = false)
     {
         std::string at = where + "." + p.name;
         auto bad = [&](const std::string &expected) { error(at, "expected " + expected + ", got " + v.dump()); };
@@ -818,18 +836,30 @@ private:
             return;
         }
         case PropType::String:
+        {
             if (!v.is_string() || v.get<std::string>().find('\0') != std::string::npos)
                 return bad("text in quotes");
+            std::string text = v.get<std::string>(), problem;
+            // A Label's text shaped like a key must be one (a typo would show the key on screen).
+            if (labelText && !stringKeys.empty() && looksLikeStringKey(text) &&
+                !std::binary_search(stringKeys.begin(), stringKeys.end(), text))
+                return error(at, "\"" + text + "\" looks like a key, but strings.csv has no such key" +
+                                     suggest(text, stringKeys));
+            // The fonts' encoding first, one byte per character (latin1_text.h), then the markup: its
+            // codes' arguments may be any byte, so baked text isn't UTF-8.
+            std::string latin1;
+            if (!latin1FromUtf8(text, latin1, problem))
+                return error(at, problem);
             if (markup) // a RichTextLabel's text: its tags baked into codes
             {
-                std::string baked, problem;
-                if (!bakeMarkup(v.get<std::string>(), baked, problem))
+                std::string baked;
+                if (!bakeMarkup(latin1, baked, problem))
                     return error(at, problem);
-                writer_.setString(node, p.name, baked.c_str());
-                return;
+                latin1 = baked;
             }
-            writer_.setString(node, p.name, v.get<std::string>().c_str());
+            writer_.setString(node, p.name, latin1.c_str());
             return;
+        }
         case PropType::Color:
         {
             Color color;
@@ -1204,7 +1234,7 @@ json defaultValue(const Property &p, const Node &node)
     {
         const char *v;
         p.get(node, &v);
-        return v ? json(v) : json(nullptr);
+        return v ? json(utf8FromLatin1(v)) : json(nullptr); // the engine's Latin-1 back to the file's UTF-8
     }
     case PropType::Color:
     {

@@ -14,6 +14,9 @@
 //   textures' slow encodings are kept between runs; any run that bakes them)
 //   dlscene --effects-out build/effects.cpp --effect-root effects [--art-root art]
 //   dlscene --keyframes-out build/keyframes.cpp --keyframe-root animations
+//   dlscene --strings-out build/nitrofs/strings --strings strings.csv
+//   (the ROM's string tables, duality/asset_pipeline/strings/string_table_builder.h; the scene run
+//   takes --strings too, to check Label text shaped like a key)
 //   (scene runs take --material-root, --model-root, --effect-root and --keyframe-root too: scenes name materials,
 //   meshes, models' scenes and effects; and --model-costs build/models.costs.json for their
 //   budgets; material runs take --model-root: models bring materials)
@@ -82,6 +85,7 @@
 #include "duality/asset_pipeline/scenes/scene_converter.h"
 #include "duality/asset_pipeline/scenes/scene_file.h"
 #include "duality/asset_pipeline/scenes/scene_folder.h"
+#include "duality/asset_pipeline/strings/string_table_builder.h"
 #include "duality/asset_pipeline/sound/sound_folder.h"
 #include "duality/nodes/object/registry.h"
 
@@ -170,6 +174,7 @@ int main(int argc, char **argv)
     std::string out, registryOut, fontsOut, artOut;
     std::string soundOut, soundWork, mmutil, soundTarget, streamOut;
     std::string inputOut, inputFile, mapsOut, materialsOut, modelsOut, effectsOut, keyframesOut, textureCache;
+    std::string stringsOut;
     bool format = false;
     // The scenes' default screen plan: project.json's, in the game folder (the current one).
     {
@@ -211,6 +216,8 @@ int main(int argc, char **argv)
                              : arg == "--keyframes-out" ? &keyframesOut
                              : arg == "--keyframe-root" ? &scenes.keyframeRoot
                              : arg == "--texture-cache" ? &textureCache
+                             : arg == "--strings-out"   ? &stringsOut
+                             : arg == "--strings"       ? &scenes.stringsFile
                                                         : nullptr;
         if (arg == "--format")
             format = true;
@@ -227,6 +234,16 @@ int main(int argc, char **argv)
         return formatScenes(scenes.sceneFiles);
     if (!inputOut.empty())
         return finish(makeInputCpp(inputFile), inputOut, "input map");
+    if (!stringsOut.empty())
+    {
+        std::vector<std::string> errors, warnings;
+        const bool ok = writeStringFiles(scenes.stringsFile, stringsOut, errors, warnings);
+        for (const std::string &w : warnings)
+            std::fprintf(stderr, "%s\n", w.c_str());
+        for (const std::string &e : errors)
+            std::fprintf(stderr, "%s\n", e.c_str());
+        return ok ? 0 : 1;
+    }
     if (!soundOut.empty())
     {
         if (scenes.soundRoot.empty() || soundWork.empty() || mmutil.empty())

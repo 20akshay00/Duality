@@ -287,6 +287,7 @@ private:
     void releaseInstances(Node &node); // destroys the pool instances in a removed subtree
     ScenePoolBase *poolOf(const Node &instanceRoot) const;
 
+    uint16_t languageRevision_ = 0; // translation::revision() as of the last language pass
     Node *freeQueue_[DL_FREE_QUEUE];
     int freeCount_ = 0;
     ScenePoolBase *pools_ = nullptr; // every initialised ScenePool (a linked list through the pools)

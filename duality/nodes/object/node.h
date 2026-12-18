@@ -35,6 +35,7 @@
 #include "duality/core/hash.h"
 #include "duality/core/math/linalg/transform.h"
 #include "duality/nodes/object/registry.h"
+#include "duality/translation/string_table.h"
 
 class SceneTree; // forward declaration: we only need the name here, not the definition
 class Tween;
@@ -128,6 +129,10 @@ public:
     virtual void onPaused() {}
     /// Runs on the frame after the lid opens again, on every node in the tree, parents first.
     virtual void onResumed() {}
+    /// Runs on the frame after the language changes (`translation::setLanguage`), before process(), on
+    /// every node in the tree, parents first. Set again any text made with `tr()` here; a Label whose
+    /// text is a key follows by itself.
+    virtual void onLanguageChanged() {}
 
     // --- Type (see registry.h) ----------------------------------------------------
 
@@ -152,6 +157,10 @@ public:
     /// The name is not copied: the string must live as long as the node (a string literal, or a buffer
     /// that outlives it).
     void setName(const char *name) { name_ = name; }
+
+    /// The key's text in the current language (`tr("MENU_START")`), from the game's strings.csv; the
+    /// key itself if the table doesn't have it. Valid until the language changes.
+    static const char *tr(const char *key) { return translation::tr(key); }
 
     /// The direct child with this name, or nullptr if there is none.
     ///
@@ -269,6 +278,8 @@ protected:
     virtual void engineEnterTree() {}
     virtual void engineExitTree() {}
     virtual void engineProcess() {}
+    // Just before onLanguageChanged (Label: its key's new text).
+    virtual void engineLanguageChanged() {}
     // A child was added or removed (a container lays them out again).
     virtual void engineChildrenChanged() {}
 

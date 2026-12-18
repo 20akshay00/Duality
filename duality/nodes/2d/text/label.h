@@ -62,6 +62,9 @@ DL_ENUM(Align,
 /// the font or the position within an 8x8 cell changes; setting the same text again, or a new colour,
 /// redraws nothing.
 ///
+/// In a game with a strings.csv, a text that is one of its keys (`MENU_START`) shows that key's text in the
+/// current language, of any length, and follows a language change; `autoTranslate` turns this off.
+///
 /// Per screen, text has 1023 tiles of its own (a full 256 by 16 pixel line takes 2 KB of their 32 KB), and
 /// each distinct pair of `color` and `outlineColor` takes one of 15 text palettes (tables of colours); one
 /// more stops the game with a message. Labels never scroll with a `Camera2D`.
@@ -79,9 +82,17 @@ public:
     ~Label() override;
 
     /// The text: one line of at most 47 characters (Engine limits) and 256 pixels; characters the font lacks are drawn
-    /// as '?'.
+    /// as '?'. A key of the game's strings.csv shows its text in the current language instead.
     const char *text() const { return buffer_; }
     void setText(const char *text);
+    /// What the label shows: the text, or its translation when the text is a key.
+    const char *displayedText() const { return translated(); }
+
+    /// Whether a text that is a key of the game's strings.csv shows the key's text in the current language.
+    ///
+    /// Turn it off for text that must show as written (a player's name that happens to be a key).
+    bool autoTranslate() const { return autoTranslate_; }
+    void setAutoTranslate(bool on);
     /// Sets the text printf-style: `score->format("Score %d", points)`.
     ///
     /// Longer than 47 characters (Engine limits), the text is cut. setText takes text as is ('%' is just a character).
@@ -109,8 +120,10 @@ public:
 
 protected:
     // A RichTextLabel's: its own, larger buffer for the text (`capacity` characters and the '\0').
-    Label(char *buffer, int capacity) : buffer_(buffer), capacity_(capacity) { buffer_[0] = '\0'; }
+    Label(char *buffer, int capacity) : buffer_(buffer), shown_(buffer), capacity_(capacity) { buffer_[0] = '\0'; }
+    void engineEnterTree() override;
     void engineExitTree() override;
+    void engineLanguageChanged() override;
     // After the text changed (a RichTextLabel starts its reveal).
     virtual void textChanged() {}
     void changed() { strip.changed = true; }
@@ -118,6 +131,16 @@ protected:
 private:
     char text_[MAX_LENGTH + 1] = "";
     char *buffer_ = text_;
+    // The text drawn: buffer_, or its key's text in the string table (valid until the language
+    // changes, when translatedAt_ falls behind translation::revision()).
+    // `mutable`: a cache of the lookup, refreshed by whoever reads it after a language change.
+    mutable const char *shown_ = text_;
+    mutable uint16_t translatedAt_ = 0;
+    bool autoTranslate_ = true;
+    // Looks the text up again; true if what is shown may have changed.
+    bool lookUp() const;
+    // shown_, looked up again first if the language changed since.
+    const char *translated() const;
     int capacity_ = MAX_LENGTH;
     const Font *font_ = nullptr;
     Color color_ = Color::rgb(31, 31, 31);

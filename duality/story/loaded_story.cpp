@@ -53,13 +53,23 @@ namespace ink {
 extern void (*ink_fail_full_limits)(char *out, int capacity); // third_party/inkcpp/duality_ink_fail.cpp
 }
 
-bool LoadedStory::open(const char *name)
+bool LoadedStory::open(const char *name, const char *language)
 {
     DL_ASSERT(std::strlen(name) < sizeof name_, "story: the name '%s' is longer than %d characters", name,
               int(sizeof name_) - 1);
-    char path[sizeof name_ + 16];
-    std::snprintf(path, sizeof path, "dialogue/%s.bin", name);
-    const int file = platform::openRomFile(path);
+    char path[sizeof name_ + sizeof language_ + 16];
+    int file = -1;
+    if (language && *language) // the translation, dialogue/NAME.LANG.ink, when there is one
+    {
+        std::snprintf(path, sizeof path, "dialogue/%s.%s.bin", name, language);
+        file = platform::openRomFile(path);
+    }
+    std::snprintf(language_, sizeof language_, "%s", file >= 0 ? language : "");
+    if (file < 0)
+    {
+        std::snprintf(path, sizeof path, "dialogue/%s.bin", name);
+        file = platform::openRomFile(path);
+    }
     if (file < 0)
         return false;
     // NitroFS gives no file size: count it, then read it again.
@@ -102,6 +112,7 @@ void LoadedStory::close()
     story_ = nullptr;
     file_ = nullptr;
     name_[0] = 0;
+    language_[0] = 0;
     held = false;
 }
 
@@ -318,13 +329,13 @@ LoadedStory *find(const char *name)
     return nullptr;
 }
 
-LoadedStory *load(const char *name)
+LoadedStory *load(const char *name, const char *language)
 {
     if (LoadedStory *s = find(name))
         return s;
     for (LoadedStory &s : loadedStories)
         if (!s.isOpen())
-            return s.open(name) ? &s : nullptr;
+            return s.open(name, language) ? &s : nullptr;
     DL_PANIC("story: can't load '%s': %d stories are loaded already (DL_STORIES; story::unload frees one)", name,
              DL_STORIES);
 }

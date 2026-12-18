@@ -20,6 +20,9 @@ PC only: `duality.mk` leaves the folder out of every ROM. Its users: `tools/dlsc
 - `sound/`: the soundbank, streams (IMA-ADPCM), chip sounds and their presets. docs/learning/sound.html.
 - `fonts/` (docs/learning/text.html; `markup_baker.h`: RichTextLabel markup, also linked into dlstory), `maps/` (Tiled; docs/learning/tilemaps.html), `models/` (glTF, materials and particle effects;
   docs/learning/3d.html).
+- `strings/`: strings.csv -> the ROM's string tables (`string_table_builder.h`), the language files the
+  engine's `translation/` reads. Text everywhere goes through `fonts/latin1_text.h` (UTF-8 to the fonts'
+  Latin-1) before markup is baked.
 - `navigation/`: the navigation bake (`navigation_baker.h`): a NavigationRegion3D's grid from the static
   bodies around it, through the engine's own physics; the scene run and the editor call it.
 - `scenes/`: scene JSON -> the binary the DS loads (`scene_converter.h`), checked against the

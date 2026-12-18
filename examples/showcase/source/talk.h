@@ -4,9 +4,12 @@
 // (the line's `#speaker` tag) shows in a bubble, a second NinePatchRect riding a ScreenAnchor2D
 // over a box walking to and fro in 3D. The bubble grows and shrinks so its edges repeat at many
 // sizes. Y: the rest of the line, or the next one, or the choice. Up/Down: choose. Start: hub.
+// L switches the language (with the menu below, both handle it): the story starts again in the new one
+// (dialogue/talk.fr.ink in French).
 
 #pragma once
 
+#include "language.h"
 #include "look.h"
 
 #include "duality/core/input/input.h"
@@ -53,6 +56,15 @@ public:
         story->start("start");
     }
 
+    /// The language changed: the story again, from the start, in the new language.
+    void onLanguageChanged() override
+    {
+        story->reloadStory();
+        choices_ = 0;
+        ended_ = false;
+        story->start("start");
+    }
+
     void process() override
     {
         if (input::pressed("back"))
@@ -60,6 +72,7 @@ public:
             backToHub();
             return;
         }
+        switchLanguageOnL();
         speaker->rotation.y = (speaker->rotation.y + 200) & 0x7FFF;
         if (choices_ > 0)
         {

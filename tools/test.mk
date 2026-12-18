@@ -96,7 +96,7 @@ $(OUT)/dialogue/%.bin: tests/data/dialogue/%.ink.json $(DLSTORY)
 	@$(DLSTORY) $< $@
 
 # The same program duality.mk builds for games.
-DLSTORY_SRCS := tools/dlstory/main.cpp duality/asset_pipeline/fonts/markup_baker.cpp \
+DLSTORY_SRCS := tools/dlstory/main.cpp duality/asset_pipeline/fonts/markup_baker.cpp duality/asset_pipeline/fonts/latin1_text.cpp \
                 duality/asset_pipeline/project/color_text.cpp
 $(DLSTORY): $(DLSTORY_SRCS) duality/render/text/markup_codes.h $(INKCPP_COMPILER_SRCS)
 	@echo "  LD      $@"

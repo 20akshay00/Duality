@@ -12,5 +12,6 @@
   "play": ["B"],
   "flash": ["A"],
   "talk_next": ["Y"],
+  "language": ["L"],
   "back": ["Start", "Select"]
 }

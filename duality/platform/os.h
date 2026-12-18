@@ -72,7 +72,7 @@ struct Birthday
 
 /// The owner's name, at most 10 characters.
 ///
-/// Accented Latin letters lose their accents (the fonts are ASCII). "" when unset or when the
+/// Accented Latin letters are kept (the fonts have Latin-1). "" when unset or when the
 /// name has other characters (a Japanese name, say): fall back to a name of the game's own.
 const char *userName();
 /// The language of the console's settings: Japanese, English, French, German, Italian, Spanish,
@@ -169,7 +169,7 @@ constexpr int OWNER_NAME_MAX = 10;
 // What the platform reads from the console's settings.
 struct Settings
 {
-    char name[OWNER_NAME_MAX + 1] = ""; // already ASCII (see asciiFromUtf16 / asciiFromUtf8)
+    char name[OWNER_NAME_MAX + 1] = ""; // already Latin-1 (see latin1FromUtf16 / latin1FromUtf8)
     Language language = Language::English;
     uint8_t theme = 11; // 0-15; 11 is blue
     Birthday birthday;
@@ -178,10 +178,11 @@ struct Settings
 
 void init(); // app::run, after platform::init: reads the settings
 
-// Name conversion for the platforms: ASCII, Latin-1 letters without their accents;
-// false (and "") if any other character appears. At most `capacity - 1` characters.
-bool asciiFromUtf16(const uint16_t *text, int length, char *out, int capacity);
-bool asciiFromUtf8(const char *text, char *out, int capacity);
+// Name conversion for the platforms: one Latin-1 byte per character, as the fonts index them
+// (ASCII and accented Latin letters); false (and "") if any other character appears. At most
+// `capacity - 1` characters.
+bool latin1FromUtf16(const uint16_t *text, int length, char *out, int capacity);
+bool latin1FromUtf8(const char *text, char *out, int capacity);
 Color themeColor(int theme); // the DS settings' 16 colours
 
 } // namespace os

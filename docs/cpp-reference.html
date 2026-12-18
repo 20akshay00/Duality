@@ -151,6 +151,13 @@ if (surface == surfaces.end()) { /* none yet: add one */ }
 bool clash = std::any_of(maps.begin(), maps.end(), [&](const auto &m) { return m.first == name; });`,
     julia: "findfirst(pred, xs) and any(pred, xs).",
     where: ["duality/asset_pipeline/models/model_converter.cpp", "duality/asset_pipeline/scenes/scene_folder.cpp"] },
+  { name: "std::binary_search, std::lower_bound: searching a sorted range", since: "C++98", cat: "Library",
+    summary: "On a range already sorted by <, binary_search answers whether a value is there and lower_bound returns where it is or would go, in log2(n) comparisons instead of n. The range must be sorted the same way, or the answer is wrong without any error. PC only (the scene converter's string keys, the editor's type catalogue); the DS's string table does its own binary search over hashes (translation/string_table.cpp).",
+    code: `std::sort(keys.begin(), keys.end());
+bool known = std::binary_search(keys.begin(), keys.end(), text);
+auto at = std::lower_bound(types.begin(), types.end(), name); // insert here to stay sorted`,
+    julia: "insorted(x, xs) and searchsortedfirst(xs, x).",
+    where: ["duality/asset_pipeline/scenes/scene_converter.cpp", "editor/project/node_types/type_catalog.cpp"] },
   { name: "std::multiset: a sorted collection that keeps duplicates", since: "C++98", cat: "Library",
     summary: "Like std::set (sorted, compared with <), but equal elements are all kept, so two multisets are equal only when each element appears the same number of times. The strip test compares the triangles a mesh had with the triangles its strips draw this way: order doesn't matter, but a triangle drawn twice or missing does. Tests only.",
     code: `std::multiset<std::array<uint32_t, 3>> want, got;

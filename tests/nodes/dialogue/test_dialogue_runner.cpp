@@ -2,9 +2,11 @@
 // choices as signals, a fetch spread over frames when its budget runs out, a story that survives
 // a scene change, saves into a game's buffer, and the crash screen naming a full ink limit.
 
+#include "duality/asset_pipeline/strings/string_table_builder.h"
 #include "duality/nodes/dialogue/dialogue_runner.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/story/loaded_story.h"
+#include "duality/translation/string_table.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
 
@@ -229,4 +231,56 @@ TEST(dialogue_runner_without_its_story_is_silent_until_used)
     CHECK(s.transcript.events.empty());
     CHECK(story::find("no_such_story") == nullptr);
     CHECK_PANICS(s.runner.advance());
+}
+
+TEST(dialogue_runner_plays_the_current_languages_story)
+{
+    provideStory("greeting");
+    provideStory("greeting.fr");
+    // A story is taken in the language asked for when it has that translation, else as written.
+    LoadedStory *fr = story::load("greeting", "fr");
+    CHECK(fr && std::string(fr->language()) == "fr");
+    fr->start("");
+    while (fr->phase() == LoadedStory::Phase::Fetching)
+        fr->fetch(1000);
+    CHECK(std::string(fr->line()) == "Bonjour, voyageur. Caf\xE9 ?"); // Latin-1, as the fonts index it
+    CHECK(std::string(fr->tag("speaker")) == "\xC9lodie");             // tags too
+    story::unload("greeting");
+
+    LoadedStory *de = story::load("greeting", "de");
+    CHECK(de && std::string(de->language()).empty());
+    story::unload("greeting");
+
+    // The runner asks for the current language (none here: no strings table).
+    {
+        Scene s("greeting");
+        s.runner.start("");
+        CHECK(s.transcript.events.back() == "line:Hello, traveller.");
+    }
+    story::unload("greeting");
+
+    // With a strings table in French, the French story; after a change, reloadStory takes English.
+    StringTable table;
+    StringFiles files;
+    std::vector<std::string> errors, warnings;
+    CHECK(parseStringTable("key,en,fr\nHI,Hi,Salut\n", table, errors) && buildStringFiles(table, files, errors, warnings));
+    host_platform::counters().romFiles["strings/languages.bin"] = files.languages;
+    for (const auto &[code, bytes] : files.tables)
+        host_platform::counters().romFiles["strings/" + code + ".bin"] = bytes;
+    host_platform::console().settings.language = os::Language::French;
+    os::init();
+    translation::init();
+    {
+        Scene s("greeting");
+        s.runner.start("");
+        CHECK(s.transcript.events.back() == "line:Bonjour, voyageur. Caf\xE9 ?");
+        translation::setLanguage("en");
+        translation::applyLanguageChange();
+        s.runner.reloadStory();
+        s.runner.start("");
+        CHECK(s.transcript.events.back() == "line:Hello, traveller.");
+    }
+    story::unload("greeting");
+    host_platform::counters().romFiles.erase("strings/languages.bin");
+    translation::reset();
 }

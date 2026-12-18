@@ -1,0 +1,11 @@
+# F9: the talk scene with the menu below, switched to French and back (L, handled by the menu).
+# Every label whose text is a key (the menu's buttons, the help line) follows, and Talk starts its
+# story again from dialogue/talk.fr.ink, whose first line starts "À" (an accent above the line).
+# PC: build\pc\showcase.exe --scene talk --input replays/talk_language.txt --frames 330 --capture 100,200,320 build/language
+# On the DS: build START_SCENE=talk REPLAY=replays/talk_language.txt, then run build\ds-replay\showcase.nds;
+# at the end the frame-time overlay keeps the worst second.
+60-61     Y       # the first line, shown whole (English)
+120-121   L       # French: the menu, the help line and the story
+180-181   Y       # the first French line, shown whole
+240-241   Y       # the second
+300-301   L       # English again

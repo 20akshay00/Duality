@@ -30,7 +30,7 @@
     { "name": "Line", "type": "RichTextLabel", "parent": "Hud",
       "props": { "text": "", "position": [20, 130], "width": 216, "revealSpeed": 30, "color": "#f0f0ff" } },
     { "name": "Hint", "type": "Label", "parent": ".",
-      "props": { "text": "Y: next  Up/Down: choose  Start: hub", "font": "ark10", "position": [128, 2],
+      "props": { "text": "TALK_HELP", "font": "ark10", "position": [128, 2],
                  "align": "Center", "color": "#a0c8ff" } }
   ]
 }

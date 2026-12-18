@@ -1,5 +1,6 @@
 #include "editor/project/stories/story_playthrough.h"
 
+#include "duality/asset_pipeline/fonts/latin1_text.h" // stories hold Latin-1; ImGui draws UTF-8
 #include "duality/asset_pipeline/fonts/markup_baker.h"
 
 #include <algorithm>
@@ -106,7 +107,7 @@ void StoryPlaythrough::stepBack()
     }
     choices_.clear();
     for (int i = 0; i < story_.choiceCount(); i++)
-        choices_.push_back(unbakeMarkup(story_.choiceText(i)));
+        choices_.push_back(utf8FromLatin1(unbakeMarkup(story_.choiceText(i))));
 }
 
 void StoryPlaythrough::run()
@@ -120,7 +121,7 @@ void StoryPlaythrough::run()
             case LoadedStory::Phase::Fetching:
                 if (story_.fetch(WHOLE_LINE_BUDGET))
                 {
-                    Entry entry{false, unbakeMarkup(story_.line()), {}};
+                    Entry entry{false, utf8FromLatin1(unbakeMarkup(story_.line())), {}};
                     for (int i = 0; i < story_.tagCount(); i++)
                         entry.tags.push_back(story_.tagAt(i));
                     transcript_.push_back(std::move(entry));
@@ -138,7 +139,7 @@ void StoryPlaythrough::run()
             case LoadedStory::Phase::Choices:
                 samplePeaks();
                 for (int i = 0; i < story_.choiceCount(); i++)
-                    choices_.push_back(unbakeMarkup(story_.choiceText(i)));
+                    choices_.push_back(utf8FromLatin1(unbakeMarkup(story_.choiceText(i))));
                 return;
             case LoadedStory::Phase::Ended:
                 ended_ = true;

@@ -11,7 +11,7 @@
 
 namespace {
 
-constexpr int FIRST = 32, COUNT = 95;
+constexpr int FIRST = FONT_FIRST_CHAR, COUNT = FONT_CHAR_COUNT;
 
 // "fonts/ark12.font.json" -> "ark12"; the folder, for relative sources.
 std::string fontName(const std::string &path)
@@ -51,7 +51,7 @@ bool parseBdf(const std::string &text, BdfFont &out, std::vector<std::string> &e
     int code = -1;       // the current glyph's ENCODING
     BdfGlyph glyph;
     int bitmapRow = -1;  // >= 0 while reading BITMAP rows
-    int found = 0;       // characters 32..126 read so far
+    int asciiFound = 0;  // characters 32..126 read so far
     size_t before = errors.size();
 
     auto fail = [&](const std::string &message) {
@@ -98,11 +98,13 @@ bool parseBdf(const std::string &text, BdfFont &out, std::vector<std::string> &e
             {
                 out.glyphs[code - FIRST] = glyph;
                 out.present[code - FIRST] = true;
-                // Big fonts (Ark Pixel has 26,000 glyphs) usually list ASCII first:
-                // stop reading once all of it is here.
-                if (++found == COUNT)
-                    break;
+                if (code - FIRST < FONT_ASCII_COUNT)
+                    asciiFound++;
             }
+            // Big fonts (Ark Pixel has 26,000 glyphs) list their glyphs by code: stop reading
+            // past Latin-1 once all of ASCII is here.
+            if (code > 255 && asciiFound == FONT_ASCII_COUNT)
+                break;
             bitmapRow = -1;
         }
         else if (bitmapRow >= 0 && bitmapRow < glyph.height)
@@ -137,9 +139,11 @@ bool bakeFont(const BdfFont &bdf, FontStyle style, const std::string &name, Bake
         return false;
     }
 
-    // The line: from the highest glyph top to the lowest glyph bottom (baseline at `top`).
+    // The line: from the highest ASCII glyph top to the lowest ASCII glyph bottom (baseline at
+    // `top`). Accents above capitals and cedillas reach past it, so the line's height (and every
+    // layout made with it) stays what it was before Latin-1.
     int top = 0, bottom = 0;
-    for (int i = 0; i < COUNT; i++)
+    for (int i = 0; i < FONT_ASCII_COUNT; i++)
         if (bdf.present[i] && bdf.glyphs[i].height > 0)
         {
             top = std::max(top, bdf.glyphs[i].yOffset + bdf.glyphs[i].height);
@@ -152,6 +156,11 @@ bool bakeFont(const BdfFont &bdf, FontStyle style, const std::string &name, Bake
     out.lineHeight = top + bottom + 2 * pad;
     for (int i = 0; i < COUNT; i++)
     {
+        if (!bdf.present[i] && i > questionMark) // 127..159 and letters the font lacks: '?''s image, once
+        {
+            out.glyphs.push_back(out.glyphs[size_t(questionMark)]);
+            continue;
+        }
         const BdfGlyph &g = bdf.glyphs[bdf.present[i] ? i : questionMark];
         FontGlyph fg{};
         fg.advance = uint8_t(std::clamp(g.advance, 0, 255));
@@ -288,8 +297,10 @@ std::string fontToCpp(const BakedFont &font)
     {
         const FontGlyph &g = font.glyphs[i];
         char row[96];
-        std::snprintf(row, sizeof row, "    {%d, %d, %d, %d, %d, %d}, // '%s'\n", g.x, g.y, g.width, g.height,
-                      g.advance, g.offset, i + FIRST == '\\' ? "\\\\" : std::string(1, char(i + FIRST)).c_str());
+        const int c = int(i) + FIRST;
+        const std::string shown = c == '\\' ? "'\\\\'" : c < 127 ? "'" + std::string(1, char(c)) + "'" : std::to_string(c);
+        std::snprintf(row, sizeof row, "    {%d, %d, %d, %d, %d, %d}, // %s\n", g.x, g.y, g.width, g.height, g.advance,
+                      g.offset, shown.c_str());
         cpp += row;
     }
     cpp += "};\nFont font_" + n + "(\"" + n + "\", " + std::to_string(font.lineHeight) + ", " +

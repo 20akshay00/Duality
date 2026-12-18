@@ -23,6 +23,7 @@ struct SceneRunInputs
     std::string modelCosts; // the model run's NAME.costs.json (asset_costs.h); empty: budgets without models
     std::string start;      // START_SCENE; empty: the only scene there is
     std::string startOther; // START_SCENE_OTHER, a one-screen scene for the other screen; empty: none
+    std::string stringsFile; // strings.csv: Label text shaped like a key is checked against it; empty or missing: none
 };
 
 // "scenes/level1.scene.json" -> "level1"; "" for a path that isn't NAME.scene.json.
