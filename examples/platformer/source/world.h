@@ -12,6 +12,7 @@
 
 #include "coin.h"
 #include "colours.h"
+#include "spinner.h"
 #include "walker.h"
 
 #include "duality/nodes/2d/text/label.h"

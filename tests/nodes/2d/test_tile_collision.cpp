@@ -331,3 +331,97 @@ TEST(character_walks_up_slopes_onto_the_top)
     CHECK(airborne == 0);
     CHECK(b.position.x > 60 && near(b.position.y, 16 - 7, PX)); // on the top (y = 16)
 }
+
+// --- F7: rotated rectangles as ramps and as things that turn every frame ---------------------------
+
+TEST(character_walks_up_a_rotated_rectangle)
+{
+    // The platformer's ramp: 96 x 8, turned 22.62 degrees anticlockwise on screen (rising to the
+    // right). Its top runs through q = centre - 4 * (sin, cos) along (cos, -sin); up is (-sin, -cos).
+    Node2D root;
+    SceneTree tree;
+    tree.setRoot(root);
+    StaticBody2D ramp;
+    ramp.shape = CollisionShape::Rect;
+    ramp.halfSize = {48, 4};
+    ramp.rotation = -2059; // binary radians: -22.62 degrees
+    root.addChild(ramp);
+    CharacterBody2D b;
+    b.shape = CollisionShape::Circle;
+    b.radius = 7;
+    b.floorSnapLength = 4;
+    b.position = {-32, 0}; // 1.4 px above the slope
+    root.addChild(b);
+    tree.propagate();
+    tree.physics().update();
+    const Vector2 up{fx12::fromRaw(-1575), fx12::fromRaw(-3781)}; // (-0.3846, -0.9231)
+    const Vector2 q{fx12::fromRaw(-6302), fx12::fromRaw(-15124)};  // (-1.54, -3.69)
+    int airborne = 0;
+    for (int frame = 0; frame < 25; frame++)
+    {
+        const fx12 gravity = fx12::fromRaw(1024);
+        b.velocity = {2, b.isOnFloor() ? gravity : b.velocity.y + gravity};
+        b.moveAndSlide();
+        airborne += frame > 1 && !b.isOnFloor(); // frame 0 or 1 lands
+    }
+    CHECK(airborne == 0);
+    CHECK(near(b.floorNormal(), up, N));
+    CHECK(b.position.x > 5); // most of the way up: 37 px along, of 81 before the top end
+    // Its centre is the radius above the slope's top line.
+    CHECK(near(up.dot(b.position - q), 7, 4096 / 8));
+}
+
+namespace {
+std::string turningEvents;
+void onTurningIn(PhysicsBody2D &) { turningEvents += "in "; }
+void onTurningOut(PhysicsBody2D &) { turningEvents += "out "; }
+} // namespace
+
+TEST(turning_shapes_block_and_overlap_each_frame)
+{
+    // A bar 64 x 6 turned a little every frame: each pass sees its new outline.
+    Node2D root;
+    SceneTree tree;
+    tree.setRoot(root);
+    StaticBody2D bar;
+    bar.shape = CollisionShape::Rect;
+    bar.halfSize = {32, 3};
+    root.addChild(bar);
+    CharacterBody2D b;
+    b.shape = CollisionShape::Circle;
+    b.radius = 2;
+    b.position = {-20, -10};
+    root.addChild(b);
+    tree.propagate();
+    tree.physics().update();
+    CHECK(!b.moveAndCollide({40, 0}, true)); // above the flat bar: free
+    bar.rotation = 8192;                     // upright now
+    tree.propagate();
+    tree.physics().update();
+    KinematicCollision2D c = b.moveAndCollide({40, 0}, true);
+    CHECK(c && c.collider == &bar && near(c.normal, Vector2{-1, 0}, N) && near(c.travel.x, 15, PX));
+
+    // As an area turning a full circle in 64 frames, it sweeps over a body 20 px above its centre
+    // twice: once with each end.
+    turningEvents.clear();
+    Area2D blade;
+    blade.shape = CollisionShape::Rect;
+    blade.halfSize = {32, 3};
+    blade.mask = 1;
+    blade.position = {200, 0};
+    root.addChild(blade);
+    CharacterBody2D still;
+    still.shape = CollisionShape::Circle;
+    still.radius = 2;
+    still.position = {200, -20};
+    root.addChild(still);
+    blade.bodyEntered.connect<&onTurningIn>();
+    blade.bodyExited.connect<&onTurningOut>();
+    for (int frame = 0; frame < 64; frame++)
+    {
+        blade.rotation += 512;
+        tree.propagate();
+        tree.physics().update();
+    }
+    CHECK(turningEvents == "in out in out ");
+}
