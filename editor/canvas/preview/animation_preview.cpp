@@ -85,6 +85,19 @@ std::vector<const AnimationData *> animationsOf(const std::string &library)
     return out;
 }
 
+std::vector<std::string> keyframeAnimationsOf(const std::string &library)
+{
+    std::vector<std::string> out;
+    if (library.empty())
+        return out;
+    const std::string prefix = library + "/";
+    for (const KeyframeAnimationEntry *e = KeyframeAnimationEntry::first(); e; e = e->next())
+        if (std::string(e->animation().name).rfind(prefix, 0) == 0)
+            out.push_back(std::string(e->animation().name).substr(prefix.size()));
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
 std::string animationShortName(const AnimationData &animation)
 {
     const std::string name = animation.name;

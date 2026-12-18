@@ -1,0 +1,14 @@
+{
+  // A bar 64 px long that turns, with two blade sprites that turn with it. It sees bodies on layer 1
+  // (the walker) and is on no layer itself.
+  "nodes": [
+    { "name": "Spinner", "type": "Spinner", "props": { "shape": "Rect", "halfSize": [32, 3], "mask": 1, "layer": 0 } },
+    { "name": "Left", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "blade", "position": [-16, 0], "screens": "Both", "zIndex": 1 } },
+    { "name": "Right", "type": "Sprite2D", "parent": ".",
+      "props": { "texture": "blade", "position": [16, 0], "screens": "Both", "zIndex": 1 } }
+  ],
+  "connections": [
+    { "from": ".", "signal": "bodyEntered", "to": ".", "method": "knockBack" }
+  ]
+}

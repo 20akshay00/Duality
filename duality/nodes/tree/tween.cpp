@@ -119,74 +119,7 @@ struct TweenPool
 
     static int stepIndex(const TweenStep &s) { return int(&s - stepPool); }
 
-    // The value at `progress` (fx12, 0..1) of the way.
-    static TweenValue interpolate(const TweenStep &s, fx12 e)
-    {
-        // a + (b - a) * e, rounded to nearest (ints too: 0 -> 10 over 5 frames is 2, 4, 6, 8, 10)
-        auto lerp = [e](int32_t a, int32_t b) { return a + int32_t(((int64_t(b) - a) * e.raw() + 2048) >> 12); };
-        TweenValue v;
-        switch (s.value)
-        {
-        case Tween::ValueKind::Int:
-        case Tween::ValueKind::Fx12:
-            v.a = lerp(s.from.a, s.to.a);
-            break;
-        case Tween::ValueKind::Vector2:
-            v.a = lerp(s.from.a, s.to.a);
-            v.b = lerp(s.from.b, s.to.b);
-            break;
-        case Tween::ValueKind::Vector3:
-        case Tween::ValueKind::EulerAngles:
-            v.a = lerp(s.from.a, s.to.a);
-            v.b = lerp(s.from.b, s.to.b);
-            v.c = lerp(s.from.c, s.to.c);
-            break;
-        case Tween::ValueKind::Color:
-            for (int shift : {0, 5, 10}) // rgb15: each 5-bit channel on its own; the boost (c) too
-            {
-                v.a |= std::clamp(int(lerp((s.from.a >> shift) & 31, (s.to.a >> shift) & 31)), 0, 31) << shift; // (int: int32_t is long on the ARM)
-                v.c |= std::clamp(int(lerp((s.from.c >> shift) & 31, (s.to.c >> shift) & 31)), 0, 31) << shift;
-            }
-            v.b = std::clamp(int(lerp(s.from.b, s.to.b)), 0, 255); // the alpha
-            break;
-        case Tween::ValueKind::Bool:
-            v = e >= ONE ? s.to : s.from;
-            break;
-        }
-        return v;
-    }
-
-    // Through the registry: the value as the property's own C++ type.
-    static void setProperty(Node &node, const Property &p, const TweenValue &v)
-    {
-        switch (p.type)
-        {
-        case PropType::Int:
-        case PropType::Angle: { const int32_t x = v.a; p.set(node, &x); break; }
-        case PropType::Fx12: { const fx12 x = fx12::fromRaw(v.a); p.set(node, &x); break; }
-        case PropType::Vector2: { const Vector2 x{fx12::fromRaw(v.a), fx12::fromRaw(v.b)}; p.set(node, &x); break; }
-        case PropType::Color: { const Color x(uint16_t(v.a), uint8_t(v.b), uint16_t(v.c)); p.set(node, &x); break; }
-        case PropType::Bool: { const bool x = v.a != 0; p.set(node, &x); break; }
-        case PropType::Vector3: { const Vector3 x{fx12::fromRaw(v.a), fx12::fromRaw(v.b), fx12::fromRaw(v.c)}; p.set(node, &x); break; }
-        case PropType::EulerAngles: { const EulerAngles x{int(v.a), int(v.b), int(v.c)}; p.set(node, &x); break; }
-        default: break;
-        }
-    }
-    static TweenValue getProperty(const Node &node, const Property &p)
-    {
-        switch (p.type)
-        {
-        case PropType::Int:
-        case PropType::Angle: { int32_t x = 0; p.get(node, &x); return {x, 0}; }
-        case PropType::Fx12: { fx12 x; p.get(node, &x); return {x.raw(), 0}; }
-        case PropType::Vector2: { Vector2 x; p.get(node, &x); return {x.x.raw(), x.y.raw()}; }
-        case PropType::Color: { Color x; p.get(node, &x); return {x.value, x.alpha, x.boost}; }
-        case PropType::Bool: { bool x = false; p.get(node, &x); return {x, 0}; }
-        case PropType::Vector3: { Vector3 x; p.get(node, &x); return {x.x.raw(), x.y.raw(), x.z.raw()}; }
-        case PropType::EulerAngles: { EulerAngles x; p.get(node, &x); return {x.x, x.y, x.z}; }
-        default: return {};
-        }
-    }
+    static TweenValue interpolate(const TweenStep &s, fx12 e) { return blendPacked(s.value, s.from, s.to, e); }
 
     // One frame of one step; true when it has finished.
     static bool advance(TweenStep &s)
@@ -196,7 +129,7 @@ struct TweenPool
             s.started = true;
             s.elapsed = 0;
             if (s.kind == TweenStep::Kind::Property && !s.dead)
-                s.from = getProperty(*s.target, *s.property); // from where it is when the step starts
+                s.from = readPacked(*s.target, *s.property); // from where it is when the step starts
         }
         if (s.elapsed < s.frames)
             s.elapsed++;
@@ -207,7 +140,7 @@ struct TweenPool
         switch (s.kind)
         {
         case TweenStep::Kind::Property:
-            setProperty(*s.target, *s.property, done ? s.to : interpolate(s, e));
+            writePacked(*s.target, *s.property, done ? s.to : interpolate(s, e));
             break;
         case TweenStep::Kind::Method:
             reinterpret_cast<Tween::MethodCall>(s.call)(*s.target, done ? s.to : interpolate(s, e));
@@ -324,6 +257,7 @@ Tween &Tween::addProperty(Node &target, const char *property, ValueKind kind, Tw
     case ValueKind::Bool: fits = p->type == PropType::Bool; break;
     case ValueKind::Vector3: fits = p->type == PropType::Vector3; break;
     case ValueKind::EulerAngles: fits = p->type == PropType::EulerAngles; break;
+    case ValueKind::Enum: break; // tweenProperty takes no enum (an int moves an Int property)
     }
     DL_ASSERT(fits, "tweenProperty: %s.%s is a %s; the value given is another type", target.type().name, property,
               propTypeName(p->type));

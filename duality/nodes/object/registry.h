@@ -178,6 +178,9 @@ struct MethodInfo
     // Connects `signal` to this method on `target`. Only valid when the signal's
     // signature is this method's (the loader and converter check first).
     void (*connect)(SignalBase &signal, Node &target) = nullptr;
+    // Calls it on `target`; only for a method without arguments (nullptr otherwise). Keyframe
+    // animations' method keys use it.
+    void (*call)(Node &target) = nullptr;
 };
 
 // ---------------------------------------------------------------------------
@@ -441,10 +444,19 @@ void connectMethod(SignalBase &signal, Node &target)
 }
 
 template <class T, auto Method>
+void callMethod(Node &target)
+{
+    (static_cast<T &>(target).*Method)();
+}
+
+template <class T, auto Method>
 constexpr MethodInfo method(const char *name)
 {
     using S = typename MethodTraits<decltype(Method)>::SignalType;
-    return MethodInfo{name, core::hashName(name), S::SIGNATURE, &connectMethod<T, Method>};
+    void (*call)(Node &) = nullptr;
+    if constexpr (std::is_same_v<S, Signal<>>)
+        call = &callMethod<T, Method>;
+    return MethodInfo{name, core::hashName(name), S::SIGNATURE, &connectMethod<T, Method>, call};
 }
 
 // --- DL_TYPE's list: properties, signals and methods in any order ---

@@ -2,8 +2,8 @@
 
 2D is complete enough for games. This list gathers what was deferred or left open, so nothing is
 lost while 3D is built. Each line points at where the detail lives (architecture.md section names).
-None of it blocks 3D. Remove an entry when it's done. Large maps, rotated collision shapes and the
-scrolling list are now pieces of docs/game-features-plan.md.
+None of it blocks 3D. Remove an entry when it's done. Large maps and the scrolling list are now
+pieces of docs/game-features-plan.md; rotated collision shapes were built in 13d (F7 checked them).
 
 ## Video
 
@@ -26,7 +26,6 @@ scrolling list are now pieces of docs/game-features-plan.md.
 
 ## Physics
 
-- **Rotated collision shapes** (separating axes) ("TODO: not yet designed").
 - Tile-map collision follow-ups ("Phase 12", "Later").
 
 ## Sound

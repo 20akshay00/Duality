@@ -201,4 +201,30 @@ std::vector<int> outermost(const SceneFile &file, std::vector<int> nodes)
     return out;
 }
 
+std::string relativePath(const std::string &from, const std::string &to)
+{
+    const auto segments = [](const std::string &path) {
+        std::vector<std::string> out;
+        size_t start = 0;
+        while (start <= path.size())
+        {
+            const size_t slash = std::min(path.find('/', start), path.size());
+            if (slash > start)
+                out.push_back(path.substr(start, slash - start));
+            start = slash + 1;
+        }
+        return out;
+    };
+    const std::vector<std::string> a = segments(from), b = segments(to);
+    size_t common = 0;
+    while (common < a.size() && common < b.size() && a[common] == b[common])
+        common++;
+    std::string out;
+    for (size_t i = common; i < a.size(); i++)
+        out += out.empty() ? ".." : "/..";
+    for (size_t i = common; i < b.size(); i++)
+        out += (out.empty() ? "" : "/") + b[i];
+    return out.empty() ? "." : out;
+}
+
 } // namespace scene_paths

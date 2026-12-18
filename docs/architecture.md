@@ -2099,8 +2099,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   node's up turned by its global rotation (the one shape rotation affects). A half-plane test
   is `gap = n·(c − p) − extent`, swept by `castPointHalfPlane`. Two boundaries never collide, and a
   boundary can't be moved. Slopes under 45° are floors. 261 tests.
-- **Later:** rotated rectangles (separating axes: a second primitive); tile-map collision as a
-  grid lookup when `TileMap` exists; pushing; stopping on slopes.
+- **Later:** pushing. (Rotated rectangles, tile-map collision and stopping on slopes came in 13d.)
 
 ## Phase 13: tile maps, cameras, draw order (design)
 
@@ -2242,6 +2241,17 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - Platformer: the walker is a `CharacterBody2D` (circle r 7, snap 4, run, variable jump),
     coins are `Area2D`s it collects; the level has 45-degree slopes (flipped going down) and
     one-way planks. Checked on DS and PC. 297 PC tests.
+- **F7, rotated shapes checked (2026-12-18; docs/game-features-plan.md):** nothing new was needed in
+  the engine. Two tests: a body walking up a rotated rectangle (not a tile slope), and a bar turned
+  every frame that blocks and reports overlaps from each pass's new outline. The platformer has a
+  ramp (a rectangle tilted 22.6 degrees) and a spinning bar (an `Area2D` that sends the walker back)
+  at its far end. Cost in melonDS: a circle cast against a rotated rectangle adds 4.2 us per pair
+  (best of 8 x 64 casts, ramp on its layer minus off). A whole test cast from the walker costs
+  65 us even when no shape is near, which is worth a look before scenes with many bodies. The
+  ramp and spinner on screen: 0 dropped frames. Found: a turned hardware sprite shows only inside
+  its doubled box, so long thin art is cut off; the example draws it in square textures, and
+  Sprite2D's doc says so. Bodies still never push each other, so a spinning bar can't carry or
+  shove a body; it is a hazard (an area), not a platform.
 - **Files split by class** (after 13d): `nodes/2d/physics/area2d.*` -> `collision_object2d.*` (the base,
   shapes) + `area2d.*`; `camera2d.*` -> `camera2d.*`, `canvas_layer.*`, `parallax2d.*`;
   `physics_body2d.*` -> `physics_body2d.*` (base, `KinematicCollision2D`), `static_body2d.*`,
@@ -3188,6 +3198,65 @@ catcher shortens it each level). `timeout` is emitted after the restart, so a ha
 Leaving the tree keeps the count; it resumes on re-entering. `waitTime` is capped at 3600 s, where
 `waitTime * 60` still fits in `fx12`.
 
+## Keyframe animations (F6, 2026-12-18; plan in docs/game-features-plan.md)
+
+A keyframe animation moves node properties and calls methods on a timeline, for cutscenes, title intros
+and doors with several moving parts. It is data (`nodes/tree/keyframe_animation.h`), written as
+`animations/NAME.anim.json` and converted by dlscene's keyframe run (`asset_pipeline/scenes/
+keyframe_converter.h`, `build/keyframes.cpp`). `AnimationPlayer` plays it: its `library` names the file,
+its animations are "NAME/ANIMATION", looked up before the model's.
+
+**Decided with the owner (2026-12-18):**
+- One player for both kinds, as Godot does: `play`, `queue`, `pause`, `stop`, `advance`, `speedScale` and
+  the signals behave the same. Keyframe animations don't crossfade (a blend time is ignored; `fadeOut`
+  stops), and need no skeleton. `AnimationPlayer` stays in `nodes/3d` for now.
+- Animations live in their own files, not in the scene, so scenes share them.
+- Tracks: values and method calls. A sound is a method key on an `AudioStreamPlayer` (`play`).
+- The editor gets a full timeline panel (part 2).
+
+How it works. A track names its node by path from the player's parent ("." the parent), the node's type and
+one member. Naming the type lets the converter check every value against the registry without knowing
+which scene plays the file. Values are packed as tweens pack theirs (`nodes/object/packed_value.h`, now
+shared by both): blended from key to key along the earlier key's `Trans` / `Ease`; a `step` track holds each
+key's value; bool and enum properties change at the key. Angles are degrees in the file and not wrapped,
+so 0 to 720 turns twice. Method tracks call registered methods without arguments
+(`MethodInfo::call`, filled by `DL_METHOD` for those). A key fires on the frame the time reaches it; the
+keys at 0 fire when the animation starts; on a loop a key at the length is the next round's 0.
+
+Times are whole frames (60 a second, as F1's Timer), the length 1/60 s to 1092 s. Each frame the player
+finds every track's node by its path and the property by id, then writes it through its setter. Finding
+nodes every frame instead of keeping pointers means a node freed or replaced during the animation is
+never touched through a stale pointer; the cost is a path walk and a property search per track per frame.
+Measured in melonDS with `examples/showcase/replays/curtain_open.txt` (the `curtain` scene: four property
+tracks and a method track): the worst frame's process stage took 151 µs against 74 µs with the
+animation not started, so about 19 µs a property track a frame.
+
+The scene run checks that each AnimationPlayer's `library` names a model or an animation file, so a typo
+is a build error instead of a panic in `play()`.
+
+**The editor's Animation panel (part 2).** A tab beside Output (`editor/panels/scene/animation_panel.h`).
+It shows the AnimationPlayer selected last (its tab comes to the front, without the keyboard focus)
+and keeps it while other nodes are selected; Pin keeps it when another player is selected. A top bar (the animation, New / Rename / Delete, length, loop, play,
+the playhead's time), one row for the selected key (frame, value, curve), then the tracks: names on the
+left, keys on a timeline in seconds on the right. The file is an `AnimationFile`
+(`editor/document/animation_file/`): its JSON with edits and its own undo, by snapshots, since it isn't a
+scene. Undo and Redo go to it while the panel has the focus; Save saves it with the scene; quitting or
+closing the game saves it without asking. `RuntimeKeyframes` (`asset_pipeline/scenes/runtime_keyframes.h`),
+the converter's runtime twin, holds every library converted in memory, and each edit replaces the open
+one, so the preview plays unsaved changes and the converter's messages show in the panel.
+
+**Decided with the owner (2026-12-18):**
+- Scrubbing and playing write values onto the preview tree only (`canvas/preview/keyframe_preview.h`);
+  the scene file never changes, and Stop rebuilds the preview. (Godot writes them into the scene and
+  needs its RESET track to undo that.) Method keys aren't called in the editor.
+- The panel follows the selection, with a Pin; a key's curve is set in the key row and in its
+  right-click menu.
+
+Keying: the Inspector's key button keys the value it shows (the scene's) at the playhead; the key row
+then changes it. Tracks name a member by the engine type declaring it (`project/node_types/
+animatable_members.h`), so the editor's registry knows it and can preview it; a game type's own
+properties aren't offered (a hand-written track can still name them).
+
 ## Scrolling lists and focus neighbours (F3, 2026-12-18; plan in docs/game-features-plan.md)
 
 `ScrollContainer` shows part of a list too long for its box and scrolls it. Its first child control is
@@ -3531,10 +3600,8 @@ discussion before it's built.
 
 - ~~Imported textures (Aseprite)~~: designed 2026-11-24, see "Phase 6" above.
 - ~~Signals / event bus~~: designed 2026-11-24, see "Phase 4" above (step 4b).
-- **Rotated collision shapes.** (Still open after phase 12.) Rotated rectangles are
-  overlap-tested with the separating axis theorem (4 axes, a few dozen fixed-point multiplies).
-  A physics engine is the separate matter of response (pushing apart, velocities, mass:
-  Godot's `CharacterBody2D` / `RigidBody2D`).
+- ~~Rotated collision shapes~~: built in 13d as convex polygons (Minkowski sums, not separating
+  axes); measured in F7, see "Phase 13" above.
 - ~~Physics bodies~~: built in phase 12 (see above); `RigidBody2D` not planned.
 - ~~Text: a `Label` node~~: designed 2026-11-24, see "Phase 5" above. Still open: text in a
   sprite texture (world text), fonts from art files, multi-line text with wrapping, and how the

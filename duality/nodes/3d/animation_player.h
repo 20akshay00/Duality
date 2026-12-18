@@ -16,6 +16,11 @@
 // it up too). A play() during a crossfade fades from whichever of the two weighs more at that moment.
 // fadeOut() is a crossfade into nothing: animation_ is nullptr and fadeFrom_ keeps the time.
 //
+// The same player plays keyframe animations (nodes/tree/keyframe_animation.h): a `library` that names
+// an animations/NAME.anim.json file. Those set node properties and call methods; they don't crossfade
+// (a blend time is ignored), and need no skeleton. A name is looked up among the keyframe animations
+// first, then the model's.
+//
 // A player with a boneMask drives the skeleton's masked layer (Skeleton3D::showMasked), where
 // "nothing" is the base player's pose rather than the rest pose. Markers (AnimationData) are emitted
 // as the time passes them, in order, before animationFinished; a handler may play() another one, and
@@ -26,12 +31,18 @@
 #include "duality/nodes/3d/skeleton3d.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/object/signal.h"
+#include "duality/nodes/tree/keyframe_animation.h"
 
-/// Plays an imported model's animations: walk cycles, jumps, waves.
+/// Plays animations: a model's (walk cycles, jumps, waves) or keyframed ones that move any node's
+/// properties and call its methods (a door swinging open, a title sliding in, a cutscene).
 ///
 /// A model with animations imports with an `AnimationPlayer` beside its `Skeleton3D`. Name the animation
 /// to start in `autoplay`, or switch from a script with `play()`. Each animation loops unless its import
 /// settings say otherwise; one that doesn't loop holds its last pose and emits `animationFinished`.
+///
+/// Keyframed animations live in `animations/NAME.anim.json`, made in the editor's Animation panel: set
+/// `library` to NAME. Their tracks name nodes by path from this player's parent, so put the player
+/// beside the nodes it moves. They play in the same way, without crossfades, and need no skeleton.
 ///
 ///     player->play("Run");                                     // from its start, unless already playing
 ///     player->play("Idle", 0.25);                              // blend into it over a quarter second
@@ -57,9 +68,11 @@ class AnimationPlayer : public Node
     DL_NODE(AnimationPlayer, Node)
 
 public:
-    /// The skeleton it poses: a `Skeleton3D`, by path from this node ("../Skeleton3D").
+    /// The skeleton it poses: a `Skeleton3D`, by path from this node ("../Skeleton3D"). Empty for a
+    /// player of keyframed animations only.
     NodeRef<Skeleton3D> skeleton;
-    /// Whose animations: a model's name ("walker" for models/walker.glb). The model's converter sets it.
+    /// Whose animations: a model's name ("walker" for models/walker.glb; the model's converter sets
+    /// it), or a keyframe file's ("intro" for animations/intro.anim.json).
     const char *library = "";
     /// The animation started when the scene starts (its name in Blender). Empty: none, the model rests.
     /// @animation
@@ -123,6 +136,14 @@ protected:
 
 private:
     const AnimationData &find(const char *name) const;
+    const KeyframeAnimation *findKeyframes(const char *name) const; // nullptr: none of that name
+    // Keyframe animations: the frame's values written, and the method keys from `from` to `to` called
+    // (each end only if its `with...`) while `animation` stays the one playing. A key fires on the
+    // frame the time reaches it.
+    void applyKeyframes();
+    void callKeys(const KeyframeAnimation &animation, fx12 from, bool withFrom, fx12 to, bool withTo);
+    Node &trackNode(const KeyframeTrack &track) const;
+    void advanceKeyframes(fx12 frames);
     void start(const AnimationData &animation, fx12 blendTime);
     void playQueued();
     // The animation whose samples count time: animation_, or while fading out, fadeFrom_.
@@ -135,6 +156,9 @@ private:
     void show();
 
     const AnimationData *animation_ = nullptr;
+    // A keyframe animation playing instead (animation_ is then nullptr); frame_ counts its frames.
+    const KeyframeAnimation *keyframes_ = nullptr;
+    const KeyframeAnimation *queuedKeyframes_ = nullptr;
     fx12 frame_ = 0; // in the animation's samples
     bool playing_ = false;
     bool autoplayDone_ = false;

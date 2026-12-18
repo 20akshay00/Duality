@@ -59,7 +59,11 @@ void EditorApp::registerCommands()
     commands_.add({"file.quickOpen", "Quick open...", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_O, false,
                    [this] { openQuickOpen(); }, [this] { return project_.isOpen(); }});
     commands_.add({"file.save", "Save scene", ImGuiMod_Ctrl | ImGuiKey_S, true,
-                   [this] { saveScene(*scenes_.active()); }, hasScene});
+                   [this] {
+                       saveScene(*scenes_.active());
+                       animationPanel_.saveAll(log_);
+                   },
+                   hasScene});
     commands_.add({"file.saveAll", "Save all scenes", ImGuiMod_Ctrl | ImGuiMod_Alt | ImGuiKey_S, true,
                    [this] {
                        SceneDocument *untitled = nullptr; // the first untitled one asks its name
@@ -70,16 +74,35 @@ void EditorApp::registerCommands()
                                untitled = &scenes_.at(i);
                        if (untitled)
                            saveScene(*untitled);
+                       animationPanel_.saveAll(log_);
                    },
-                   [this] { return scenes_.anyDirty(); }});
+                   [this] { return scenes_.anyDirty() || animationPanel_.anyDirty(); }});
     commands_.add({"file.closeScene", "Close scene", ImGuiMod_Ctrl | ImGuiKey_W, false,
                    [this] { requestClose(*scenes_.active()); }, hasScene});
     commands_.add({"file.quit", "Quit", ImGuiMod_Ctrl | ImGuiKey_Q, true, [this] { requestQuit(); }, {}});
-    commands_.add({"edit.undo", "Undo", ImGuiMod_Ctrl | ImGuiKey_Z, false, [this] { scenes_.active()->undo(); },
-                   [this] { return scenes_.active() && scenes_.active()->history().canUndo(); }});
+    // While the Animation panel has the focus, Undo and Redo go to its file.
+    commands_.add({"edit.undo", "Undo", ImGuiMod_Ctrl | ImGuiKey_Z, false,
+                   [this] {
+                       if (animationPanel_.hasFocus())
+                           animationPanel_.undo();
+                       else
+                           scenes_.active()->undo();
+                   },
+                   [this] {
+                       return animationPanel_.hasFocus() ? animationPanel_.canUndo()
+                                                         : scenes_.active() && scenes_.active()->history().canUndo();
+                   }});
     commands_.add({"edit.redo", "Redo", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z, false,
-                   [this] { scenes_.active()->redo(); },
-                   [this] { return scenes_.active() && scenes_.active()->history().canRedo(); }});
+                   [this] {
+                       if (animationPanel_.hasFocus())
+                           animationPanel_.redo();
+                       else
+                           scenes_.active()->redo();
+                   },
+                   [this] {
+                       return animationPanel_.hasFocus() ? animationPanel_.canRedo()
+                                                         : scenes_.active() && scenes_.active()->history().canRedo();
+                   }});
     // Scenes and nodes (docs/editor-plan.md, sections 5.2 and 5.3).
     auto canAdd = [this] { return scenes_.active() && scenes_.active()->nodeCount() > 0; };
     auto ownSelection = [this] {
