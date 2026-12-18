@@ -15,7 +15,7 @@ approval to commit. Every piece follows CLAUDE.md's engine rules.
 | D1 vendor inkcpp, `.ink` build step | done 2026-12-13: `third_party/inkcpp/` (3 bugs fixed, strings in a fixed block, `DL_INK_*` limits), `tools/dlstory`, `dialogue/*.ink` → NitroFS, tests; open: one story grows without limit (D1 findings) |
 | D2 text primitives | split 2026-12-17. D2a text done 2026-12-17 (9baff98): `RichTextLabel` (wrap, markup baked on the PC, reveal), `DL_MARKUP_COLORS`, Label moved to `nodes/2d/text/`. D2b done 2026-12-18 (branch dialogue-d2, merged into main): `NinePatchRect` (import setting `ninePatch`), `ScreenAnchor2D`, `Camera3D::unprojectPosition`; showcase scene `talk` |
 | D3 DialogueRunner node | done 2026-12-18 (branch dialogue-d3, merged into main before D5 at the owner's word): `DialogueRunner`, `duality/story/`, inkcpp `getline_alloc_steps` and `snapshot_into`, `@story` picker, monitor rows; showcase `talk` plays `dialogue/talk.ink` |
-| D4 view templates | built 2026-12-19 (branch dialogue-d4, not merged): `templates/dialogue/` (DialogueBox, SpeechBubble), Project > Add dialogue view, `RichTextLabel::textSize`, `DialogueRunner::playing`; showcase `talk` + `talk_box` |
+| D4 view templates | done 2026-12-19 (branch dialogue-d4, merged into main, e9a986d): `templates/dialogue/` (DialogueBox, SpeechBubble), Project > Add dialogue view, `RichTextLabel::textSize`, `DialogueRunner::playing`; showcase `talk` + `talk_box` |
 | D5 editor: ink tab and play-through panel | done 2026-12-18 (branch dialogue-d5, merged into main): the Story panel (FileSystem: double-click a story): text edited in place (vendored ImGuiColorTextEdit), play-through on the engine's `LoadedStory`, step back, variables, knots, ink limits |
 
 ## Shape
