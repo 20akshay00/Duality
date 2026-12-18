@@ -1,0 +1,19 @@
+{
+  // Dialogue views a game copies in (the editor: Project > Add Dialogue View). Each view lists its
+  // files, relative to this folder and to the game's; the editor never copies over a file that exists.
+  // make_art.py draws the art and is not copied.
+  "views": [
+    { "name": "Dialogue box",
+      "description": "The bottom screen's box: lines with the speaker's name and portrait, choices as buttons.",
+      "scene": "scenes/dialogue_box.scene.json",
+      "files": ["source/dialogue_box.h", "scenes/dialogue_box.scene.json",
+                "art/dialogue/box.png", "art/dialogue/box.import.json",
+                "art/dialogue/name_plate.png", "art/dialogue/name_plate.import.json",
+                "art/dialogue/more.png", "art/dialogue/cursor.png", "art/dialogue/portraits/guide.png"] },
+    { "name": "Speech bubble",
+      "description": "A bubble over one speaker, 2D or 3D, sized to each of its lines.",
+      "scene": "scenes/speech_bubble.scene.json",
+      "files": ["source/speech_bubble.h", "scenes/speech_bubble.scene.json",
+                "art/dialogue/bubble.png", "art/dialogue/bubble.import.json", "art/dialogue/bubble_tail.png"] }
+  ]
+}

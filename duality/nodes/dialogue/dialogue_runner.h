@@ -107,6 +107,9 @@ public:
     /// Frees a story that no runner in the tree uses, and forgets its state. The next runner that
     /// names it starts it afresh.
     static void unloadStory(const char *story);
+    /// The runner in the tree that plays `story`, on either screen; nullptr if none does. A view in
+    /// the other screen's scene finds its runner this way.
+    static DialogueRunner *playing(const char *story);
 
     // The engine's story behind the runner (nullptr outside the tree).
     LoadedStory *loadedStory() const { return loaded_; }
@@ -127,5 +130,7 @@ private:
     LoadedStory &story_() const;
 
     LoadedStory *loaded_ = nullptr;
+    DialogueRunner *nextPlaying_ = nullptr; // the list of runners with a story, both trees'
+    static DialogueRunner *firstPlaying_;
     bool announced_ = false; // choicesOffered or ended emitted for the current phase
 };

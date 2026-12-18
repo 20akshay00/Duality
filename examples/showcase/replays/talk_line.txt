@@ -1,6 +1,0 @@
-# The talk scene (dialogue frames, D2b): the line reveals, Y replays it at 300, the speaker walks and
-# the bubble grows and shrinks throughout. 24 to 60 hardware sprites a frame for the two frames.
-# PC: build\pc\showcase.exe --scene talk --input replays/talk_line.txt --frames 600
-# On the DS: build START_SCENE=talk REPLAY=replays/talk_line.txt, then run build\ds-replay\showcase.nds;
-# at the end the frame-time overlay keeps the worst second.
-300-301   Y       # the line again

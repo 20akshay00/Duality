@@ -12,7 +12,7 @@ plain-C++ parts are tested by `tools/test.mk` (`tests/editor/`).
 - `project/`: the open game, mostly plain C++ and tested; `project_list/`: the games on this machine (the
   project list's rows, the scan for games, rename and duplicate, and a new game's files with the
   per-user engine-folder record its build.cmd reads). `game_folder/`: its files and the FileSystem
-  panel's operations on them; `node_types/`: the type catalog and what reads it (script templates, signal
+  panel's operations on them, and the view templates a game copies in (`view_templates.h`); `node_types/`: the type catalog and what reads it (script templates, signal
   connections, configuration warnings, the preview's assets); `builds/`: Play and export
   (`game_runner.h`), the registry build, the build's problems, the DSi watch, the toolchain's search and its install or
   removal (`toolchain_install.h`), the Story panel's compiles (`story_compiler.h`); `stories/`: a story's outline and
