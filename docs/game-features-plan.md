@@ -21,7 +21,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 | F3 scrolling list and D-pad focus | not started; uses F2 for drag-scroll |
 | F4 paths | not started |
 | F5 2D particles | not started |
-| F6 keyframed property animation | not started; decide first whether tweens suffice |
+| F6 keyframed property animation | part 1 (engine, file format, converter, tests) built 2026-12-18 on branch f6-keyframes, commit "F6 part 1: keyframe animations" (architecture.md, "Keyframe animations"), not merged; part 2 the editor's timeline, an example and the melonDS cost |
 | F7 rotated collision shapes | not started |
 | F8 maps larger than 512x512 | not started |
 | F9 localization | not started; the ink half needs dialogue D3 |
@@ -93,6 +93,12 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 - Decide first: whether to build it at all. Tweens cover the behaviour; the gain is an editor timeline
   that previews and edits the sequence without a rebuild. If yes: tracks on any registered property
   (values, method calls, sounds), an animation file format, and a timeline panel in the editor.
+- Decided (2026-12-18): build it. `AnimationPlayer` plays it; animations in their own files
+  (`animations/NAME.anim.json`); value and method tracks (a sound is a method key); a full editor timeline.
+  Two sessions: part 1 engine + format + converter, part 2 the editor.
+- Part 2: the Animation panel (tracks and keys, scrub previews the scene, a key from the Inspector's value,
+  drag / delete keys, curve per key, add / remove tracks); the editor's runtime twin of the converter; the
+  scene run's check that a player's `library` exists; an example cutscene; the per-track cost in melonDS.
 - Done when: a short cutscene in an example plays from an animation file and can be scrubbed in the editor.
 
 ## F7 Rotated collision shapes

@@ -3186,6 +3186,36 @@ catcher shortens it each level). `timeout` is emitted after the restart, so a ha
 Leaving the tree keeps the count; it resumes on re-entering. `waitTime` is capped at 3600 s, where
 `waitTime * 60` still fits in `fx12`.
 
+## Keyframe animations (F6, 2026-12-18; plan in docs/game-features-plan.md)
+
+A keyframe animation moves node properties and calls methods on a timeline, for cutscenes, title intros
+and doors with several moving parts. It is data (`nodes/tree/keyframe_animation.h`), written as
+`animations/NAME.anim.json` and converted by dlscene's keyframe run (`asset_pipeline/scenes/
+keyframe_converter.h`, `build/keyframes.cpp`). `AnimationPlayer` plays it: its `library` names the file,
+its animations are "NAME/ANIMATION", looked up before the model's.
+
+**Decided with the owner (2026-12-18):**
+- One player for both kinds, as Godot does: `play`, `queue`, `pause`, `stop`, `advance`, `speedScale` and
+  the signals behave the same. Keyframe animations don't crossfade (a blend time is ignored; `fadeOut`
+  stops), and need no skeleton. `AnimationPlayer` stays in `nodes/3d` for now.
+- Animations live in their own files, not in the scene, so scenes share them.
+- Tracks: values and method calls. A sound is a method key on an `AudioStreamPlayer` (`play`).
+- The editor gets a full timeline panel (part 2).
+
+How it works. A track names its node by path from the player's parent ("." the parent), the node's type and
+one member. Naming the type lets the converter check every value against the registry without knowing
+which scene plays the file. Values are packed as tweens pack theirs (`nodes/object/packed_value.h`, now
+shared by both): blended from key to key along the earlier key's `Trans` / `Ease`; a `step` track holds each
+key's value; bool and enum properties change at the key. Angles are degrees in the file and not wrapped,
+so 0 to 720 turns twice. Method tracks call registered methods without arguments
+(`MethodInfo::call`, filled by `DL_METHOD` for those). A key fires on the frame the time reaches it; the
+keys at 0 fire when the animation starts; on a loop a key at the length is the next round's 0.
+
+Times are whole frames (60 a second, as F1's Timer), the length 1/60 s to 1092 s. Each frame the player
+finds every track's node by its path and the property by id, then writes it through its setter. Finding
+nodes every frame instead of keeping pointers means a node freed or replaced during the animation is
+never touched through a stale pointer; the cost is a path walk and a property search per track per frame.
+
 ## Stylus gestures (F2, 2026-12-17; plan in docs/game-features-plan.md)
 
 `input::gestures()` gives what the stylus did this frame: `tap`, `doubleTap`, `longPress`,

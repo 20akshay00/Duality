@@ -62,7 +62,8 @@ std::vector<std::string> configurationWarnings(const WarningNode &n, const IsA &
         else if (!isSet(p, "boneName"))
             out.push_back("Has no bone name: it follows no bone.");
     }
-    if (isA(n.type, "AnimationPlayer") && (!isSet(p, "skeleton") || !isSet(p, "library")))
-        out.push_back("Has no skeleton or no library: it plays nothing.");
+    // (A keyframe library needs no skeleton; whether `library` names one is the scene run's check.)
+    if (isA(n.type, "AnimationPlayer") && !isSet(p, "library"))
+        out.push_back("Has no library: it plays nothing.");
     return out;
 }

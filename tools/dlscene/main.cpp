@@ -13,6 +13,7 @@
 //   (also writes build/models.costs.json, the meshes' and textures' sizes; --texture-cache: where 3D
 //   textures' slow encodings are kept between runs; any run that bakes them)
 //   dlscene --effects-out build/effects.cpp --effect-root effects [--art-root art]
+//   dlscene --keyframes-out build/keyframes.cpp --keyframe-root animations
 //   (scene runs take --material-root, --model-root and --effect-root too: scenes name materials,
 //   meshes, models' scenes and effects; and --model-costs build/models.costs.json for their
 //   budgets; material runs take --model-root: models bring materials)
@@ -74,6 +75,7 @@
 #include "duality/asset_pipeline/fonts/font_converter.h"
 #include "duality/asset_pipeline/maps/map_converter.h"
 #include "duality/asset_pipeline/models/effect_converter.h"
+#include "duality/asset_pipeline/scenes/keyframe_converter.h"
 #include "duality/asset_pipeline/models/model_converter.h"
 #include "duality/asset_pipeline/project/input_converter.h"
 #include "duality/asset_pipeline/project/text_file.h"
@@ -167,7 +169,7 @@ int main(int argc, char **argv)
     SceneRunInputs scenes;
     std::string out, registryOut, fontsOut, artOut;
     std::string soundOut, soundWork, mmutil, soundTarget, streamOut;
-    std::string inputOut, inputFile, mapsOut, materialsOut, modelsOut, effectsOut, textureCache;
+    std::string inputOut, inputFile, mapsOut, materialsOut, modelsOut, effectsOut, keyframesOut, keyframeRoot, textureCache;
     bool format = false;
     // The scenes' default screen plan: project.json's, in the game folder (the current one).
     {
@@ -206,6 +208,8 @@ int main(int argc, char **argv)
                              : arg == "--effects-out"   ? &effectsOut
                              : arg == "--model-costs"   ? &scenes.modelCosts
                              : arg == "--effect-root"   ? &scenes.effectRoot
+                             : arg == "--keyframes-out" ? &keyframesOut
+                             : arg == "--keyframe-root" ? &keyframeRoot
                              : arg == "--texture-cache" ? &textureCache
                                                         : nullptr;
         if (arg == "--format")
@@ -230,7 +234,7 @@ int main(int argc, char **argv)
         return finish(makeSoundCpp(scenes.soundRoot, soundWork, mmutil, soundTarget, streamOut), soundOut, "sounds");
     }
     if (out.empty() && fontsOut.empty() && artOut.empty() && mapsOut.empty() && materialsOut.empty() &&
-        modelsOut.empty() && effectsOut.empty() && registryOut.empty())
+        modelsOut.empty() && effectsOut.empty() && keyframesOut.empty() && registryOut.empty())
         return usage();
 
     registry::verify(); // the same check the game runs at start-up
@@ -239,7 +243,7 @@ int main(int argc, char **argv)
     // (docs/editor-plan.md, section 5.11; dldoc writes the docs beside it). Scenes aren't
     // read, so one that already uses a property being added doesn't stop it.
     if (out.empty() && fontsOut.empty() && artOut.empty() && mapsOut.empty() && materialsOut.empty() &&
-        modelsOut.empty() && effectsOut.empty())
+        modelsOut.empty() && effectsOut.empty() && keyframesOut.empty())
     {
         writeTextIfChanged(registryOut, registryJson());
         return 0;
@@ -260,6 +264,8 @@ int main(int argc, char **argv)
     }
     if (!effectsOut.empty())
         return finish(makeEffectsCpp(scenes.effectRoot, scenes.artRoot), effectsOut, "effects");
+    if (!keyframesOut.empty())
+        return finish(makeKeyframesCpp(keyframeRoot), keyframesOut, "keyframe animations");
     if (!materialsOut.empty())
         return finish(makeMaterialsCpp(scenes.materialRoot, scenes.artRoot, scenes.modelRoot), materialsOut,
                       "materials");

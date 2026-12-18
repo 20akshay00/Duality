@@ -247,6 +247,7 @@ ARTDIR      ?= art
 MAPDIR      ?= maps
 MATERIALDIR ?= materials
 EFFECTDIR   ?= effects
+KEYFRAMEDIR ?= animations
 MODELDIR    ?= models
 SOUNDDIR    ?= sounds
 INPUTFILE   ?= input.json
@@ -294,6 +295,8 @@ MATERIALS_CPP := $(BUILDDIR)/materials.cpp
 MATERIALS_OBJ := $(BUILDDIR)/materials.cpp.o
 EFFECTS_CPP := $(BUILDDIR)/effects.cpp
 EFFECTS_OBJ := $(BUILDDIR)/effects.cpp.o
+KEYFRAMES_CPP := $(BUILDDIR)/keyframes.cpp
+KEYFRAMES_OBJ := $(BUILDDIR)/keyframes.cpp.o
 MODELS_CPP := $(BUILDDIR)/models.cpp
 MODELS_OBJ := $(BUILDDIR)/models$(DSI_DATA).cpp.o
 # The model converter is slow (Compressed4x4 textures: about 30 s for the look test), so unlike the
@@ -378,7 +381,7 @@ DS_ENGINE_DIR := $(call engineDir,ds,$(CXX) $(CXXFLAGS))
 ENGINE_OBJS   := $(patsubst $(DUALITY)/%.cpp,$(DS_ENGINE_DIR)/%.cpp.o,$(ENGINE_SRCS))
 
 OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(MAPS_OBJ) \
-        $(MATERIALS_OBJ) $(EFFECTS_OBJ) $(MODELS_OBJ) $(NAME_OBJ) $(REPLAY_OBJ)
+        $(MATERIALS_OBJ) $(EFFECTS_OBJ) $(KEYFRAMES_OBJ) $(MODELS_OBJ) $(NAME_OBJ) $(REPLAY_OBJ)
 DEPS := $(OBJS:.o=.d) $(HOST_OBJS:.o=.d)
 
 LDFLAGS := $(ARCH) $(foreach path,$(LIBDIRS),-L$(path)/lib) -Wl,-Map,$(MAP) $(DEFINES) \
@@ -655,6 +658,16 @@ $(MATERIALS_OBJ): $(MATERIALS_CPP)
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)
 
+# Keyframe animations: every KEYFRAMEDIR/NAME.anim.json as KeyframeAnimations (F6; checked against the
+# registry, so after the converter is built).
+$(KEYFRAMES_CPP): $(DLSCENE) FORCE
+	@echo "  DLANIM  $(KEYFRAMEDIR)/"
+	$(V)$(DLSCENE) --keyframes-out $@ --keyframe-root "$(KEYFRAMEDIR)"
+
+$(KEYFRAMES_OBJ): $(KEYFRAMES_CPP)
+	@echo "  CXX     $<"
+	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 # Particle effects: every EFFECTDIR/NAME.effect.json as a ParticleEffect (3D-21).
 $(EFFECTS_CPP): $(DLSCENE) FORCE
 	@echo "  DLFX    $(EFFECTDIR)/"
@@ -752,6 +765,7 @@ PC_INPUT_CPP   := $(PCDIR)/input.cpp
 PC_MAPS_CPP    := $(PCDIR)/maps.cpp
 PC_MATERIALS_CPP := $(PCDIR)/materials.cpp
 PC_EFFECTS_CPP := $(PCDIR)/effects.cpp
+PC_KEYFRAMES_CPP := $(PCDIR)/keyframes.cpp
 PC_MODELS_CPP  := $(PCDIR)/models.cpp
 PC_NAME_CPP    := $(PCDIR)/game_name.cpp
 # Maxmod's headless player (C), the PC host's sound (third_party/maxmod/README.md).
@@ -788,7 +802,7 @@ ifeq ($(MAKECMDGOALS),pc)
 endif
 PC_GAME_OBJS   := $(patsubst %.cpp,$(PCDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_SRCS)) \
                   $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o $(PC_INPUT_CPP).o \
-                  $(PC_MAPS_CPP).o $(PC_MATERIALS_CPP).o $(PC_EFFECTS_CPP).o $(PC_MODELS_CPP).o $(PC_NAME_CPP).o
+                  $(PC_MAPS_CPP).o $(PC_MATERIALS_CPP).o $(PC_EFFECTS_CPP).o $(PC_KEYFRAMES_CPP).o $(PC_MODELS_CPP).o $(PC_NAME_CPP).o
 PC_ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(PC_ENGINE_SRCS)) \
                   $(patsubst $(DUALITY)/%.c,$(PC_ENGINE_DIR)/%.c.o,$(MAXMOD_SRCS)) \
                   $(patsubst $(DUALITY)/%.c,$(PC_ENGINE_DIR)/%.c.o,$(PTEXCONV_SRCS) $(CGLTF_SRCS)) \
@@ -797,7 +811,7 @@ PC_ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(PC_ENGI
 PC_OBJS        := $(PC_GAME_OBJS) $(PC_ENGINE_OBJS)
 # Generated objects include engine headers too: rebuilt when the engine limits change (LIMITS_LIST).
 $(PC_GAME_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(MAPS_OBJ) $(MATERIALS_OBJ) \
-    $(EFFECTS_OBJ) $(MODELS_OBJ) $(NAME_OBJ) $(REPLAY_OBJ): $(LIMITS_LIST)
+    $(EFFECTS_OBJ) $(KEYFRAMES_OBJ) $(MODELS_OBJ) $(NAME_OBJ) $(REPLAY_OBJ): $(LIMITS_LIST)
 
 # Windows: the MSYS2 DLLs the PC host needs (SDL3, the threads runtime) beside it, so it starts
 # however it is started (the editor's Play from a pinned shortcut, Explorer), without MSYS2 on PATH.
@@ -949,6 +963,16 @@ $(PC_MATERIALS_CPP).o: $(PC_MATERIALS_CPP)
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)
 
+# The keyframe animations, as for the DS: compiled in.
+$(PC_KEYFRAMES_CPP): $(DLSCENE) FORCE
+	@echo "  DLANIM  $(KEYFRAMEDIR)/"
+	@mkdir -p $(@D)
+	$(V)$(DLSCENE) --keyframes-out $@ --keyframe-root "$(KEYFRAMEDIR)"
+
+$(PC_KEYFRAMES_CPP).o: $(PC_KEYFRAMES_CPP)
+	@echo "  PCCXX   $<"
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
 # The particle effects, as for the DS: compiled in.
 $(PC_EFFECTS_CPP): $(DLSCENE) FORCE
 	@echo "  DLFX    $(EFFECTDIR)/"

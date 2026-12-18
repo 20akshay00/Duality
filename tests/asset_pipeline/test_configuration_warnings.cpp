@@ -65,6 +65,7 @@ TEST(configuration_warnings_check_skeletal_animation_nodes)
     CHECK(attachment("Node3D", R"({ "boneName": "Hand" })").size() == 1);
     CHECK(attachment("Skeleton3D", "{}").size() == 1);
     CHECK(attachment("Skeleton3D", R"({ "boneName": "Hand" })").empty());
-    CHECK(warnings("AnimationPlayer", R"({ "library": "walker" })").size() == 1);
+    CHECK(warnings("AnimationPlayer", R"({ "skeleton": "../Skeleton3D" })").size() == 1);
+    CHECK(warnings("AnimationPlayer", R"({ "library": "intro" })").empty()); // keyframes need no skeleton
     CHECK(warnings("AnimationPlayer", R"({ "library": "walker", "skeleton": "../Skeleton3D" })").empty());
 }
