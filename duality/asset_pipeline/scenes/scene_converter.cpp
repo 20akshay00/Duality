@@ -1,5 +1,6 @@
 #include "duality/asset_pipeline/scenes/scene_converter.h"
 
+#include "duality/asset_pipeline/art/art_converter.h" // setMarkupColors
 #include "duality/asset_pipeline/fonts/markup_baker.h"
 #include "duality/asset_pipeline/project/color_text.h"
 #include "duality/asset_pipeline/project/project_file.h"
@@ -8,6 +9,7 @@
 #include "duality/asset_pipeline/scenes/scene_writer.h"
 #include "duality/audio/audio.h"
 #include "duality/core/math/geometry/collision_mesh.h"
+#include "duality/core/memory/engine_limits.h" // DL_MARKUP_COLORS_DEFAULT
 #include "duality/nodes/2d/text/rich_text_label.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/object/node.h"
@@ -1282,6 +1284,7 @@ bool loadProjectScreenPlan(const std::string &folder, std::vector<std::string> &
 {
     projectPlan = ScreenPlan::standard();
     projectRecipe = VramRecipe::twoD();
+    setMarkupColors(DL_MARKUP_COLORS_DEFAULT);
     std::ifstream in(folder + "/project.json", std::ios::binary);
     if (!in)
         return true; // no project file: the standard plan
@@ -1298,6 +1301,7 @@ bool loadProjectScreenPlan(const std::string &folder, std::vector<std::string> &
     if (project.hasScreenPlan)
         projectPlan = toScreenPlan(project.screenPlan);
     projectRecipe = project.vramRecipe;
+    setMarkupColors(projectLimit(project, "markupColors")); // for the art run's bitmap check
     return true;
 }
 

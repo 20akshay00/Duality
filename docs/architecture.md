@@ -3289,7 +3289,8 @@ its last); `examples/showcase/replays/skim_gestures.txt` gives the skim scene on
   - **Markup colours cost bitmap colours.** A palette covers an 8x8 cell, and letters of two
     colours share cells, so each text palette keeps `DL_MARKUP_COLORS` (default 3, at most 12) more
     entries, 16p+4 on, after its outline (2) and ink (3). Bitmaps keep 224 - 15 x that (179 by
-    default). A letter's ink replaces what's under it; its outline fills only empty pixels.
+    default); the art converter checks each bitmap against the project's value (`setMarkupColors`,
+    set by dlscene and the editor from project.json). A letter's ink replaces what's under it; its outline fills only empty pixels.
   - **Layout before the reveal.** Lines are worked out when the text, font or width change
     (`render/text/text_lines.h`), so a word never moves mid-reveal. A reveal draws only the new
     characters and uploads only the tile rows they touch.
