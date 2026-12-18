@@ -15,6 +15,10 @@ class SceneTree;
 /// name tag, an arrow over a goal. The target is a 2D node, or a 3D node seen through the current
 /// `Camera3D`.
 ///
+/// For a 2D target, a child of the target with a position is simpler, if the bubble may share the
+/// target's flip, fade and draw order. Use the anchor for a 3D target, for a bubble in a `CanvasLayer`
+/// above the world, or to keep it on the screen.
+///
 ///     { "name": "Bubble", "type": "ScreenAnchor2D", "parent": "Hud",
 ///       "props": { "target": "../World/Hero", "offset": [0, -40], "keepOnScreen": true } }
 ///     { "name": "Frame", "type": "NinePatchRect", "parent": "Hud/Bubble", ... }
