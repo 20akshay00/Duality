@@ -270,7 +270,16 @@ private:
     int lineBuffer_ = 0;
     uint32_t imageVersions_[ENGINE_COUNT][IMAGE_LAYERS] = {}; // +1 per rebuild
 
-    CollectedSprite items_[MAX_COLLECTED];
+    CollectedSprite items_[MAX_COLLECTED]; // in walk order
+    // The draw order: items_ sorted through these small records, not the entries themselves (moving
+    // 56-byte entries made sorting 64 particles cost about 680 us in melonDS).
+    struct SortedSprite
+    {
+        int32_t sortKey;
+        uint16_t index; // into items_
+    };
+    SortedSprite sorted_[MAX_COLLECTED];
+    static_assert(MAX_COLLECTED <= 65536, "SortedSprite::index is 16 bits");
     OamOwners *ownerRecord_ = nullptr;
     int count_ = 0;
     const Label *labels_[MAX_LABELS];

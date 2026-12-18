@@ -3368,6 +3368,45 @@ point to pull out mirrored handles, Ctrl+click to add a point at the end, right-
 or zero a handle. In 3D a drag moves in the plane facing the camera through where the handle was.
 Examples: the platformer's bat (`examples/platformer/source/bat.h`), the cube example's rail scene.
 
+## 2D particles (F5, 2026-12-19; plan in docs/game-features-plan.md)
+
+`Particles2D` (`nodes/2d/particles/`) is a `Sprite2D` drawn once per living particle. Its texture,
+screens and VRAM references are Sprite2D's; the Renderer's `collect` adds one unturned, unscaled sprite
+per particle, at its offset from the node, in place of the node's own. `ParticleEmitter2D` keeps up to
+64 particles in an array inside the node, oldest first, and moves them in `engineProcess` (public as
+`advance()` for the editor). Emission runs in cycles one `lifetime` long, as in Godot: `amount`
+particles a cycle, spread over it or all at its start (`explosive`), at most `amount` alive. `oneShot`
+runs one cycle, turns `emitting` off, and `finished` follows the last particle's death.
+
+**Decided with the owner (2026-12-19):**
+- The settings are the node's properties (amount, lifetime, emission shape, direction and spread,
+  speed, gravity, drag, frames), edited in the Inspector. Particles3D's effect files and their curves
+  aren't used: hardware sprites can't draw most of what the curves describe.
+- The frames carry the look over a life. With `frameRate` 0 a particle plays the texture's frames once
+  from birth to death, so a strip that shrinks or thins out makes particles that shrink or fade. No
+  per-particle scale, rotation or alpha: those would take the screen's 32 matrices or bitmap sprites.
+
+Each living particle is one of the screen's 128 sprites, shared with everything else; past that the
+farthest back are dropped and counted, as for any sprite. On the screen showing 3D, a particle past the
+128th becomes a quad like any `drawAs` Auto sprite; quads now honour a sprite's offset from its node
+(nine-patch pieces had the same gap, but never take the quad path).
+
+Costs, measured in melonDS (2026-12-19) with 64 particles alive against the same scene not emitting:
+moving them takes 92 µs a frame (1.4 µs a particle); drawing them adds about 1.15 ms, of which
+`buildScreen` takes 690 µs (about 10.7 µs a sprite, the same for any Sprite2D), `collect` 325 µs and the
+sort 150 µs. Two changes came from the measurement. `collect` builds the first particle's entry through
+the usual checks and copies it for the rest, since `drawnModulate()` costs several software divisions a
+call (1.05 ms before). The sort orders 8-byte (key, index) records instead of the 56-byte entries, which
+took 680 µs for 64 particles and speeds up every scene with many sprites.
+
+The editor's canvas preview runs no `process()`, so the Inspector has a Play button
+(`editor/canvas/preview/particles_preview.h`) that advances the selected node by the editor's clock. It
+keeps playing when the scene is rebuilt, so a value changed in the Inspector shows at once; a one-shot
+fires again half a second after its last particle dies. `ParticlesGizmo` draws the emission rectangle
+or circle and the direction with its spread; handles turn the direction and size the shape. Example:
+the platformer's walker kicks up dust, and each coin bursts into sparks and frees itself on `finished`
+(`examples/platformer/replays/particles.txt`; the two strips are built in `source/particle_art.h`).
+
 ## Dialogue (2026-12-13; plan and state in docs/dialogue-plan.md)
 
 - **Built (D1, 2026-12-13): ink stories in the build.** Writers use ink, inkle's language. inkcpp,

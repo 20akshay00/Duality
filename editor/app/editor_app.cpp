@@ -177,6 +177,7 @@ bool EditorApp::init()
         });
     assetInspector_.setModelPreview(modelPreview_.get());
     inspector_.animationPreview = &animationPreview_;
+    inspector_.particlesPreview = &particlesPreview_;
     canvasTextures_ = std::make_unique<CanvasTextures>(renderer_);
 
     std::vector<std::string> messages;
@@ -444,6 +445,7 @@ void EditorApp::loadAssets()
     std::vector<std::string> messages;
     assets_.load(project_.folder(), engineFolder_, messages);
     animationPreview_.stop();
+    particlesPreview_.stop();
     keyframes_.loadFolder(project_.folder() + "/animations", messages);
     for (const std::string &m : messages)
         log_.warning(m);
@@ -592,6 +594,7 @@ void EditorApp::syncPreview()
     }
     previewRevision_ = doc->revision();
     animationPreview_.sceneRebuilt();
+    particlesPreview_.sceneRebuilt();
 
     auto sources = [this](const std::string &name) { return sceneText(name); };
     std::vector<std::string> names = project_.sceneNames();
@@ -1884,10 +1887,12 @@ void EditorApp::drawProjectWindows()
     }
     if (animationPanel_.takeLibraryChanged())
         animationPreview_.stop(); // its player may hold an animation of the library replaced
-    if (animationPreview_.takeResetRequest() || animationPanel_.takePreviewReset())
+    if (animationPreview_.takeResetRequest() || particlesPreview_.takeResetRequest() ||
+        animationPanel_.takePreviewReset())
         previewDoc_ = nullptr; // Stop: rebuilt below, as the scene shows it
     syncPreview();
     animationPreview_.step(*preview_, ImGui::GetIO().DeltaTime);
+    particlesPreview_.step(*preview_, ImGui::GetIO().DeltaTime);
     animationPanel_.applyPreview(previewDoc_, *preview_, keyframes_);
     drawSceneTabs(central ? central->ID : dockspace);
     modelPreview_->endFrame(); // its scene goes when the Inspector stops showing it

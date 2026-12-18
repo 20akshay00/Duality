@@ -18,6 +18,7 @@
 #include "duality/nodes/2d/effects/screen_effect.h"
 #include "duality/nodes/2d/effects/screen_environment.h"
 #include "duality/nodes/2d/effects/screen_window.h"
+#include "duality/nodes/2d/particles/particles2d.h"
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/gui/keyboard.h"
 #include "duality/nodes/gui/nine_patch_rect.h"
@@ -329,7 +330,9 @@ void Renderer::build(const Node &root, const ScreenLayout &layout, DisplayState 
     stats_.collected += count_;
 
     // Descending key: higher z first; within a z, later in the tree first.
-    std::sort(items_, items_ + count_, [](const CollectedSprite &a, const CollectedSprite &b) { return a.sortKey > b.sortKey; });
+    for (int i = 0; i < count_; i++)
+        sorted_[i] = {items_[i].sortKey, uint16_t(i)};
+    std::sort(sorted_, sorted_ + count_, [](const SortedSprite &a, const SortedSprite &b) { return a.sortKey > b.sortKey; });
 
     for (Engine screen : {Engine::Main, Engine::Sub})
         if (includes(screens, screen))
@@ -702,7 +705,45 @@ void Renderer::collect(const Node &node, int parentZ, Vector2 factor)
             items_[count_++] = item;
         }
     };
-    if (const Sprite2D *sprite = node.as<Sprite2D>())
+    if (const Particles2D *particles = node.as<Particles2D>())
+    {
+        // One unrotated sprite per living particle, at its offset from the node; each takes the next walk
+        // order, so the sort keeps them oldest behind newest every frame (std::sort isn't stable). The
+        // first goes through addSprite; the rest copy its entry, since all a node's particles share its
+        // checks and colours (drawnModulate's divisions, measured at about 16 us a sprite in melonDS).
+        const Texture *t = particles->texture();
+        const Transform2D &global = particles->globalTransform();
+        const int ox = global.origin.x.roundToInt(), oy = global.origin.y.roundToInt();
+        const Particle2D *list = particles->particles();
+        int first = -1; // the entry the others copy
+        for (int i = 0; i < particles->aliveCount(); i++)
+        {
+            const Vector2 at = particles->localCoords ? global * list[i].position : list[i].position;
+            const int dx = at.x.roundToInt() - ox, dy = at.y.roundToInt() - oy;
+            if (dx < INT16_MIN || dx > INT16_MAX || dy < INT16_MIN || dy > INT16_MAX)
+                continue;
+            order = treeOrder_++;
+            const int frame = particles->particleFrame(list[i]);
+            if (first < 0)
+            {
+                const int before = count_;
+                addSprite(*particles, t, frame, particles->screens(), particles->drawAs, false, true, dx, dy);
+                if (count_ == before)
+                    break; // hidden, transparent, no texture, or the list is full
+                first = before;
+                continue;
+            }
+            if (count_ >= MAX_COLLECTED)
+                break;
+            CollectedSprite &item = items_[count_++];
+            item = items_[first];
+            item.frame = frame;
+            item.offsetX = int16_t(dx);
+            item.offsetY = int16_t(dy);
+            item.sortKey = int32_t(uint32_t(z) << 16 | uint32_t(order & 0xFFFF));
+        }
+    }
+    else if (const Sprite2D *sprite = node.as<Sprite2D>())
     {
         const Texture *t = sprite->texture();
         addSprite(*sprite, t, t && sprite->frame >= 0 && sprite->frame < t->frameCount() ? sprite->frame : 0,
@@ -908,8 +949,12 @@ int Renderer::addQuad(const CollectedSprite &item, int shiftX, int shiftY, QuadR
         return 0;
     const int alpha = (item.modulate.alpha * 31 + 127) / 255;
     SpriteQuad q;
-    if (alpha == 0 || !SpriteQuads::place(item.node->globalTransform(), item.texture->width(),
-                                          item.texture->height(), shiftX, shiftY, q))
+    // A particle or nine-patch piece: unturned, at its offset from the node.
+    Transform2D placed = item.node->globalTransform();
+    if (!item.affine)
+        placed = {1, 0, 0, 1, placed.origin};
+    if (alpha == 0 || !SpriteQuads::place(placed, item.texture->width(), item.texture->height(),
+                                          shiftX - item.offsetX, shiftY - item.offsetY, q))
         return -1;
     q.image = item.texture->quadImage(item.frame);
     q.palette = item.texture->quadPalette();
@@ -968,7 +1013,7 @@ void Renderer::buildScreen(Engine screen, const ScreenLayout &layout, ScreenStat
     const bool quadScreen = quadsShown(screen);
     for (int i = 0; i < count_; i++)
     {
-        const CollectedSprite &item = items_[i];
+        const CollectedSprite &item = items_[sorted_[i].index];
         if (!includes(item.screens, screen))
             continue;
         int shiftX, shiftY;

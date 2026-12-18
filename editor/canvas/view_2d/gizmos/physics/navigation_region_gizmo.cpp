@@ -1,4 +1,4 @@
-#include "editor/canvas/view_2d/gizmos/navigation_region_gizmo.h"
+#include "editor/canvas/view_2d/gizmos/physics/navigation_region_gizmo.h"
 
 #include "duality/core/navigation/path_points.h"
 #include "duality/nodes/2d/navigation/navigation_region2d.h"
