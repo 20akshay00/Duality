@@ -10,8 +10,10 @@
 #include "editor/document/scene_queries/instance_insides.h"
 #include "editor/document/scene_queries/node_groups.h"
 #include "editor/document/scene_queries/node_values.h"
+#include "editor/document/scene_queries/scene_paths.h"
 #include "editor/document/value_edits/set_group_membership_command.h"
 #include "editor/document/value_edits/set_properties_command.h"
+#include "editor/project/node_types/animatable_members.h"
 #include "editor/project/node_types/property_label.h"
 #include "editor/widgets/editor_metrics.h"
 #include "editor/widgets/panel_focus.h"
@@ -21,38 +23,11 @@
 
 #include <algorithm>
 #include <set>
-#include <sstream>
 #include <vector>
 
 namespace {
 
 ImVec4 colour(ImU32 c) { return ImGui::ColorConvertU32ToFloat4(c); }
-
-std::vector<std::string> segments(const std::string &path)
-{
-    std::vector<std::string> out;
-    std::istringstream in(path);
-    std::string s;
-    while (std::getline(in, s, '/'))
-        if (!s.empty())
-            out.push_back(s);
-    return out;
-}
-
-// A NodeRef's path from the node at `from` to the one at `to` (both from the root): "../gun".
-std::string relativePath(const std::string &from, const std::string &to)
-{
-    const std::vector<std::string> a = segments(from), b = segments(to);
-    size_t common = 0;
-    while (common < a.size() && common < b.size() && a[common] == b[common])
-        common++;
-    std::string out;
-    for (size_t i = common; i < a.size(); i++)
-        out += out.empty() ? ".." : "/..";
-    for (size_t i = common; i < b.size(); i++)
-        out += (out.empty() ? "" : "/") + b[i];
-    return out.empty() ? "." : out;
-}
 
 // Does the type (or a base) have this property?
 bool hasProperty(const TypeCatalog &catalog, const std::string &type, const std::string &property)
@@ -155,8 +130,34 @@ void InspectorPanel::row(SceneDocument &doc, const CatalogMember &m, const Order
             commit(doc, m.name, *changed);
     }
 
-    // Back to the inherited value or the default.
+    // A key at the Animation panel's playhead, with the value shown.
     ImGui::TableNextColumn();
+    if (keying)
+    {
+        const float h = ImGui::GetFrameHeight();
+        const std::string keyType = animatableType(catalog, nodeType_, m.name);
+        if (keyType.empty())
+            ImGui::Dummy({h, h});
+        else
+        {
+            if (ImGui::InvisibleButton("key", {h, h}))
+                keyRequest = KeyRequest{nodePath_, keyType, m.name, value};
+            const ImVec2 c{(ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f,
+                           (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f};
+            const float r = std::round(h * 0.25f);
+            const ImVec2 p[4] = {{c.x, c.y - r}, {c.x + r, c.y}, {c.x, c.y + r}, {c.x - r, c.y}};
+            if (ImGui::IsItemHovered())
+            {
+                ImGui::GetWindowDrawList()->AddConvexPolyFilled(p, 4, monitor_style::TOP);
+                ImGui::SetTooltip("Key it at the Animation panel's playhead");
+            }
+            else
+                ImGui::GetWindowDrawList()->AddPolyline(p, 4, monitor_style::MUTED, ImDrawFlags_Closed, 1.0f);
+        }
+        if (isOwn)
+            ImGui::SameLine(0, 0);
+    }
+    // Back to the inherited value or the default.
     if (isOwn)
     {
         if (ImGui::Button("x", {ImGui::GetFrameHeight(), 0}))
@@ -249,12 +250,18 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
     // player (its boneMask) the bones its model's animations pose.
     const bool isPlayer = catalog.isA(values.type, "AnimationPlayer");
     if (isPlayer)
+    {
         for (const AnimationData *a : animationsOf(textOf(values, "library")))
         {
             choices.animations.push_back(animationShortName(*a));
             if (const SkeletonData *s = choices.bones.empty() ? SkeletonData::find(a->skeletonId) : nullptr)
                 choices.bones = boneNamesOf(s->name);
         }
+        for (const std::string &name : keyframeAnimationsOf(textOf(values, "library")))
+            choices.animations.push_back(name);
+    }
+    nodePath_ = path;
+    nodeType_ = values.type;
     if (catalog.isA(values.type, "BoneAttachment3D"))
     {
         // Its parent: inside the same instance, or a node of this file, or (added inside an
@@ -274,13 +281,13 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
         {
             if (i != doc->selected)
                 choices.nodes.push_back(
-                    {i == 0 ? doc->nodeName(0) : doc->nodePath(i), relativePath(path, doc->nodePath(i))});
+                    {i == 0 ? doc->nodeName(0) : doc->nodePath(i), scene_paths::relativePath(path, doc->nodePath(i))});
         }
     else
     {
         const OrderedJson &owner = doc->node(doc->selected);
         const std::string instance = owner.value("instance", std::string());
-        choices.nodes.push_back({doc->nodeName(doc->selected), relativePath(doc->selectedInner, "")});
+        choices.nodes.push_back({doc->nodeName(doc->selected), scene_paths::relativePath(doc->selectedInner, "")});
         std::vector<const InstanceInside *> todo;
         const std::vector<InstanceInside> insides = instanceInsides(instance, sources);
         for (const InstanceInside &i : insides)
@@ -290,7 +297,7 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
             const InstanceInside *i = todo.back();
             todo.pop_back();
             if (i->path != doc->selectedInner)
-                choices.nodes.push_back({i->path, relativePath(doc->selectedInner, i->path)});
+                choices.nodes.push_back({i->path, scene_paths::relativePath(doc->selectedInner, i->path)});
             for (const InstanceInside &c : i->children)
                 todo.push_back(&c);
         }
@@ -305,7 +312,7 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
             return;
         ImGui::TableSetupColumn("name", ImGuiTableColumnFlags_WidthStretch, 1.15f);
         ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch, 1.2f);
-        ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFrameHeight());
+        ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFrameHeight() * (keying ? 2 : 1));
         for (const CatalogMember *m : members)
             row(*doc, *m, values.own, values.inherited, values.instanceOf, catalog, choices, bold);
         ImGui::EndTable();

@@ -21,7 +21,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 | F3 scrolling list and D-pad focus | done 2026-12-18, commit "F3: scrolling list and focus neighbours" (architecture.md, "Scrolling lists and focus neighbours"); showcase `shelf` scene + replay pass on PC and melonDS (worst second same as idle); the launcher grid moves onto it in a launcher session |
 | F4 paths | not started |
 | F5 2D particles | not started |
-| F6 keyframed property animation | part 1 (engine, file format, converter, tests) built 2026-12-18 on branch f6-keyframes, commit "F6 part 1: keyframe animations" (architecture.md, "Keyframe animations"), not merged; part 2 the editor's timeline, an example and the melonDS cost |
+| F6 keyframed property animation | built 2026-12-18 on branch f6-keyframes: part 1 commit "F6 part 1: keyframe animations", part 2 (the editor's Animation panel, the runtime twin, the library check, the showcase `curtain` scene + replay) not yet committed (architecture.md, "Keyframe animations"); melonDS: about 19 µs a property track a frame |
 | F7 rotated collision shapes | not started |
 | F8 maps larger than 512x512 | not started |
 | F9 localization | not started; the ink half needs dialogue D3 |

@@ -14,7 +14,7 @@
 //   textures' slow encodings are kept between runs; any run that bakes them)
 //   dlscene --effects-out build/effects.cpp --effect-root effects [--art-root art]
 //   dlscene --keyframes-out build/keyframes.cpp --keyframe-root animations
-//   (scene runs take --material-root, --model-root and --effect-root too: scenes name materials,
+//   (scene runs take --material-root, --model-root, --effect-root and --keyframe-root too: scenes name materials,
 //   meshes, models' scenes and effects; and --model-costs build/models.costs.json for their
 //   budgets; material runs take --model-root: models bring materials)
 //   dlscene --format scenes/*.scene.json      (rewrites them in the canonical layout)
@@ -169,7 +169,7 @@ int main(int argc, char **argv)
     SceneRunInputs scenes;
     std::string out, registryOut, fontsOut, artOut;
     std::string soundOut, soundWork, mmutil, soundTarget, streamOut;
-    std::string inputOut, inputFile, mapsOut, materialsOut, modelsOut, effectsOut, keyframesOut, keyframeRoot, textureCache;
+    std::string inputOut, inputFile, mapsOut, materialsOut, modelsOut, effectsOut, keyframesOut, textureCache;
     bool format = false;
     // The scenes' default screen plan: project.json's, in the game folder (the current one).
     {
@@ -209,7 +209,7 @@ int main(int argc, char **argv)
                              : arg == "--model-costs"   ? &scenes.modelCosts
                              : arg == "--effect-root"   ? &scenes.effectRoot
                              : arg == "--keyframes-out" ? &keyframesOut
-                             : arg == "--keyframe-root" ? &keyframeRoot
+                             : arg == "--keyframe-root" ? &scenes.keyframeRoot
                              : arg == "--texture-cache" ? &textureCache
                                                         : nullptr;
         if (arg == "--format")
@@ -265,7 +265,7 @@ int main(int argc, char **argv)
     if (!effectsOut.empty())
         return finish(makeEffectsCpp(scenes.effectRoot, scenes.artRoot), effectsOut, "effects");
     if (!keyframesOut.empty())
-        return finish(makeKeyframesCpp(keyframeRoot), keyframesOut, "keyframe animations");
+        return finish(makeKeyframesCpp(scenes.keyframeRoot), keyframesOut, "keyframe animations");
     if (!materialsOut.empty())
         return finish(makeMaterialsCpp(scenes.materialRoot, scenes.artRoot, scenes.modelRoot), materialsOut,
                       "materials");

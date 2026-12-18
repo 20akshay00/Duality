@@ -24,7 +24,7 @@ plain-C++ parts are tested by `tools/test.mk` (`tests/editor/`).
   -> `source_tab/` (the scene file read-only), `view_2d/` (the world view, transform tools, `gizmos/`) ->
   `view_3d/` (the free 3D view drawn by the PC's models of the DS 3D engines; it reuses view_2d's
   `CanvasPoint`). `canvas_panel.h`, loose at the top, puts the tabs together.
-- `panels/`: `scene/` (scene tree, inspector, signals and the dialogs that act on nodes), `assets/`
+- `panels/`: `scene/` (scene tree, inspector, signals, the Animation panel's timeline and the dialogs that act on nodes), `assets/`
   (FileSystem, asset inspector, chip sounds, quick open), `output/` (Output, Problems, DSi); Docs,
   project settings and the project list (shown while no game is open) at the top. The three don't include each other.
 - `app/`: `EditorApp` (start here: `editor_app.h`), `editor_app.cpp` frame and life cycle,

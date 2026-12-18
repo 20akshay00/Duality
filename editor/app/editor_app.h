@@ -28,6 +28,7 @@
 #include "editor/panels/scene/instance_scene_dialog.h"
 #include "editor/panels/output/output_panel.h"
 #include "editor/panels/assets/asset_inspector.h"
+#include "editor/panels/scene/animation_panel.h"
 #include "editor/panels/assets/file_system_panel.h"
 #include "editor/panels/docs_panel.h"
 #include "editor/panels/output/problems_panel.h"
@@ -43,6 +44,7 @@
 #include "editor/project/node_types/project_assets.h"
 #include "editor/project/builds/registry_refresh.h"
 #include "editor/project/builds/toolchain_install.h"
+#include "duality/asset_pipeline/scenes/runtime_keyframes.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
 
 #include <SDL3/SDL.h>
@@ -207,6 +209,7 @@ private:
     OutputPanel outputPanel_;
     ProblemsPanel problemsPanel_;
     SignalsPanel signalsPanel_;
+    AnimationPanel animationPanel_; // keyframe animations, a tab beside Output
     DocsPanel docsPanel_;
     void showDocs(); // F1: the Docs panel at the hovered toolbar control, else the selected node's type
     void findToolchain(); // looks again, and gives the builds what it found
@@ -228,6 +231,7 @@ private:
     const SceneDocument *previewDoc_ = nullptr; // what the preview holds
     uint64_t previewRevision_ = 0;
     AnimationPreview animationPreview_;         // an animation the Inspector plays in the preview
+    RuntimeKeyframes keyframes_;                // the game's keyframe animations, the panel's edits unsaved
     std::unique_ptr<PreviewScene> alongside_;  // the scene beside it (a one-screen scene), or empty
     std::unique_ptr<ModelPreview> modelPreview_; // a model selected in the FileSystem panel, turning
     CanvasAlongside alongsideChoice_;           // its name, the choices, and alongside_ once loaded

@@ -21,6 +21,7 @@
 
 #include "imgui.h"
 
+#include <optional>
 #include <string>
 
 class AnimationPreview;
@@ -35,6 +36,15 @@ public:
     std::vector<std::string> warnings; // the selected node's configuration warnings, shown under its header
     bool updating = false; // the game's types are being rebuilt (registry_refresh.h): said at the top
     AnimationPreview *animationPreview = nullptr; // an AnimationPlayer's Play buttons play in the canvas
+    // The Animation panel has an animation open: each property a track can animate gets a key button,
+    // which asks for a key at the panel's playhead (the app hands it on, then clears it).
+    bool keying = false;
+    struct KeyRequest
+    {
+        std::string nodePath, type, property; // nodePath from the root; type: the engine type declaring it
+        OrderedJson value;                    // as the Inspector shows it
+    };
+    std::optional<KeyRequest> keyRequest;
 
 private:
     // An AnimationPlayer's model's animations, each with Play / Stop (animation_preview.h).
@@ -47,6 +57,7 @@ private:
     void commit(SceneDocument &doc, const std::string &property, const OrderedJson &value);
 
     PropertyEditor editor_;
+    std::string nodePath_, nodeType_; // this frame's node, for the key buttons
     std::string newGroup_; // the Groups section's field
     const TypeCatalog *catalog_ = nullptr; // this frame's, for commit()
     SceneTextSource sources_;

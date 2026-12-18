@@ -6,6 +6,8 @@ all of it (`tests/editor/document/`). Design: docs/editor-plan.md, sections 2.3 
 
 ## Layers, lowest first (`ORDERS` in `tools/check_layers.py`)
 
+- `animation_file/`: an open keyframe animation file (`animation_file.h`), the Animation panel's data. It
+  keeps its own undo (snapshots of the JSON), as it isn't a scene.
 - `scene_queries/`: plain functions over a `SceneFile`. `scene_paths.h` (start here: a node's "parent" path,
   and the edits that keep paths consistent when nodes move) is what every command builds on; the rest
   answer what the panels and the canvas show (property values with instance overrides, instance insides,

@@ -1,0 +1,26 @@
+{
+  "animations": [
+    { "name": "Open", "length": 2, "loop": false,
+      "tracks": [
+        { "node": "LeftPanel", "type": "Node2D", "property": "position", "keys": [
+            { "time": 0.25, "value": [64, 96], "trans": "Cubic" },
+            { "time": 1.25, "value": [-64, 96] }
+          ] },
+        { "node": "RightPanel", "type": "Node2D", "property": "position", "keys": [
+            { "time": 0.25, "value": [192, 96], "trans": "Cubic" },
+            { "time": 1.25, "value": [320, 96] }
+          ] },
+        { "node": "Chime", "type": "AudioStreamPlayer", "method": "play", "keys": [
+            { "time": 0.25 }
+          ] },
+        { "node": "Title", "type": "Node2D", "property": "position", "keys": [
+            { "time": 1, "value": [128, -16], "trans": "Back", "ease": "Out" },
+            { "time": 1.6667, "value": [128, 80] }
+          ] },
+        { "node": "Hint", "type": "Node2D", "property": "visible", "keys": [
+            { "time": 0, "value": false },
+            { "time": 1.75, "value": true }
+          ] }
+      ] }
+  ]
+}

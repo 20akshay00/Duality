@@ -41,6 +41,8 @@ private:
 
 // The animations converted for a model ("walker"), as AnimationPlayer::library names it, by name.
 std::vector<const AnimationData *> animationsOf(const std::string &library);
+// The keyframe animations of a library ("intro" for animations/intro.anim.json), by name without it, sorted.
+std::vector<std::string> keyframeAnimationsOf(const std::string &library);
 // An animation's name without its model ("walker/Walk" -> "Walk").
 std::string animationShortName(const AnimationData &animation);
 // A skeleton's bone names (SkeletonData, as Skeleton3D::bones names it); empty if unknown.

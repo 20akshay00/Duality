@@ -170,3 +170,23 @@ TEST(input_run_without_a_file_binds_nothing)
     CHECK(run.ok() && run.cpp == emptyInputMap());
     CHECK(makeInputCpp("no_such_folder/input.json").cpp == emptyInputMap());
 }
+
+TEST(scene_run_checks_an_animation_players_library)
+{
+    const fs::path dir = fs::temp_directory_path() / "duality_scene_run_library";
+    fs::remove_all(dir);
+    fs::create_directories(dir / "animations");
+    std::ofstream(dir / "animations" / "intro.anim.json", std::ios::binary)
+        << R"({ "animations": [ { "name": "Open", "length": 1, "tracks": [] } ] })";
+    std::ofstream(dir / "title.scene.json", std::ios::binary) << R"({ "nodes": [
+        { "name": "Root", "type": "Node2D" },
+        { "name": "Intro", "type": "AnimationPlayer", "parent": ".", "props": { "library": "intro" } },
+        { "name": "Typo", "type": "AnimationPlayer", "parent": ".", "props": { "library": "intor" } } ] })";
+    SceneRunInputs in;
+    in.sceneFiles = {(dir / "title.scene.json").generic_string()};
+    in.keyframeRoot = (dir / "animations").generic_string();
+    std::string fontsCpp;
+    const GeneratedCpp run = makeScenesCpp(in, fontsCpp);
+    CHECK(run.errors.size() == 1);
+    CHECK(hasError(run, "AnimationPlayer 'Typo': library 'intor' is neither a model"));
+}

@@ -8,10 +8,13 @@
 #include "duality/asset_pipeline/models/runtime_models.h"
 #include "duality/asset_pipeline/navigation/navigation_baker.h"
 #include "duality/asset_pipeline/project/text_file.h"
+#include "duality/asset_pipeline/scenes/keyframe_converter.h"
 #include "duality/asset_pipeline/scenes/scene_budget.h"
 #include "duality/asset_pipeline/scenes/scene_converter.h"
 #include "duality/asset_pipeline/sound/sound_converter.h"
 #include "duality/core/hash.h"
+#include "duality/nodes/object/registry.h"
+#include "third_party/nlohmann/json.hpp"
 #include "duality/core/math/geometry/collision_mesh.h"
 #include "duality/render/3d/mesh.h"
 
@@ -24,6 +27,7 @@
 #include <memory>
 #include <optional>
 #include <regex>
+#include <set>
 
 namespace {
 
@@ -35,6 +39,31 @@ bool isIdentifier(const std::string &s)
         if (!(std::isalnum(uint8_t(c)) || c == '_'))
             return false;
     return true;
+}
+
+// Each AnimationPlayer's `library` names a model or an animations/LIBRARY.anim.json file (`libraries`):
+// otherwise play() stops the game. Only the file's own nodes; an instance's scene is checked itself.
+void checkLibraries(const std::string &where, const std::string &text, const std::set<std::string> &libraries,
+                    std::vector<std::string> &errors)
+{
+    const nlohmann::json doc = nlohmann::json::parse(text, nullptr, false, true);
+    const TypeInfo *player = registry::find("AnimationPlayer");
+    if (!player || !doc.is_object() || !doc.contains("nodes") || !doc["nodes"].is_array())
+        return;
+    for (const nlohmann::json &n : doc["nodes"])
+    {
+        if (!n.is_object() || !n.contains("type") || !n["type"].is_string() || !n.contains("props") ||
+            !n["props"].is_object() || !n["props"].contains("library") || !n["props"]["library"].is_string())
+            continue;
+        const TypeInfo *type = registry::find(n["type"].get<std::string>().c_str());
+        const std::string library = n["props"]["library"].get<std::string>();
+        if (!type || !type->inherits(*player) || library.empty() || libraries.count(library))
+            continue;
+        const std::string name = n.contains("name") && n["name"].is_string() ? n["name"].get<std::string>() : "?";
+        errors.push_back(where + ": error: AnimationPlayer '" + name + "': library '" + library +
+                         "' is neither a model (models/" + library + ".glb) nor an animation file (animations/" +
+                         library + ".anim.json)");
+    }
 }
 
 // The scene's binary as a C array and its DL_SCENE line.
@@ -128,6 +157,13 @@ GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp)
             mesh.id = core::hashName(name.c_str());
             collisionMeshes.push_back(std::make_unique<CollisionMeshEntry>(mesh));
         }
+
+    // What an AnimationPlayer's library may name: a model, or a keyframe animation file.
+    std::set<std::string> libraries;
+    for (const ConvertedModel &m : models)
+        libraries.insert(m.name);
+    for (const std::string &file : findKeyframeFiles(in.keyframeRoot))
+        libraries.insert(keyframeLibraryName(in.keyframeRoot, file));
 
     // The game's imported textures and sounds, by name: scenes may name them.
     std::vector<std::string> artNames, soundNames;
@@ -259,6 +295,8 @@ GeneratedCpp makeScenesCpp(const SceneRunInputs &in, std::string &fontsCpp)
             continue;
         converted.push_back(name);
         out.cpp += sceneToCpp(where, name, r.bytes);
+        if (sourceFiles.count(name))
+            checkLibraries(where, *text, libraries, errors);
         if (sourceFiles.count(name)) // a map's or a model's scene: counted where a scene file instances it
         {
             if (!budgetBook)

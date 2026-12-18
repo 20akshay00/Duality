@@ -556,7 +556,7 @@ $(SCENES_CPP): $(DLSCENE) $(GEN_SRCS) $(MODELS_CPP) FORCE
 	@echo "  DLSCENE $(SCENES)"
 	$(V)$(DLSCENE) --out $@ --registry $(BUILDDIR)/registry.json --art-root "$(ARTDIR)" --sound-root "$(SOUNDDIR)" \
 	    --map-root "$(MAPDIR)" --material-root "$(MATERIALDIR)" --model-root "$(MODELDIR)" \
-	    --effect-root "$(EFFECTDIR)" --model-costs "$(MODELS_CPP:.cpp=.costs.json)" $(if $(strip $(START_SCENE)),--start $(START_SCENE)) \
+	    --effect-root "$(EFFECTDIR)" --keyframe-root "$(KEYFRAMEDIR)" --model-costs "$(MODELS_CPP:.cpp=.costs.json)" $(if $(strip $(START_SCENE)),--start $(START_SCENE)) \
 	    $(if $(strip $(START_SCENE_OTHER)),--start-other $(START_SCENE_OTHER)) $(SCENES) $(FONTS)
 
 # The type registry and docs only (`build registry`): what the editor runs when a game
@@ -825,9 +825,15 @@ $(PCDIR)/%.dll: /ucrt64/bin/%.dll
 	@mkdir -p $(@D)
 	@cp $< $@
 
+# The objects go to g++ in a file (@FILE): listed on the command line they pass Windows' 32 KB limit.
+# MSYS turns /c/... paths into C:/... only on a command line, so cygpath does it for the file (on
+# Windows; elsewhere the paths go as they are).
 $(PC_EXE): $(PC_OBJS) $(GAME_SRCS_LIST)
 	@echo "  PCLD    $@"
-	$(V)$(HOST_CXX) -o $@ $(PC_OBJS) $(SDL_LIBS) $(STATIC_RUNTIME)
+	$(file >$@.objs.msys,$(PC_OBJS))
+	@tr ' ' '\n' < $@.objs.msys | sed '/^$$/d' | \
+	    { if command -v cygpath >/dev/null; then cygpath -m -f -; else cat; fi; } > $@.objs
+	$(V)$(HOST_CXX) -o $@ @$@.objs $(SDL_LIBS) $(STATIC_RUNTIME)
 
 $(PCDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
 	@echo "  PCCXX   $<"

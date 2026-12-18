@@ -1,0 +1,23 @@
+{
+  // Curtain (the top screen; not in the hub): a title card played from a keyframe animation
+  // (animations/curtain.anim.json), with no code. The two panels part, a chime sounds as they start,
+  // then the title drops in and the hint appears. Open it in the editor's Animation panel to scrub it.
+  "layout": "Single",
+  "screen": "Top",
+  "nodes": [
+    { "name": "Curtain", "type": "Node2D" },
+    { "name": "Sky", "type": "Background2D", "parent": ".", "props": { "texture": "night" } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "duality", "position": [128, -16], "align": "Center", "color": "#ffe070" } },
+    { "name": "Hint", "type": "Label", "parent": ".",
+      "props": { "text": "a keyframe animation, no code", "font": "ark10", "position": [128, 104],
+                 "align": "Center", "color": "#a0c8ff", "visible": false } },
+    { "name": "LeftPanel", "type": "NinePatchRect", "parent": ".",
+      "props": { "texture": "dialogue_box", "position": [64, 96], "size": [128, 192] } },
+    { "name": "RightPanel", "type": "NinePatchRect", "parent": ".",
+      "props": { "texture": "dialogue_box", "position": [192, 96], "size": [128, 192] } },
+    { "name": "Chime", "type": "AudioStreamPlayer", "parent": ".", "props": { "stream": "ui/select" } },
+    { "name": "Intro", "type": "AnimationPlayer", "parent": ".",
+      "props": { "library": "curtain", "autoplay": "Open" } }
+  ]
+}

@@ -31,6 +31,9 @@ std::vector<int> childrenAt(const SceneFile &file, const std::string &parentPath
 std::string placePath(const SceneFile &file, int node, const std::string &inner);
 std::vector<int> subtree(const SceneFile &file, int node); // the node and its descendants, file order
 bool isInside(const std::string &path, const std::string &ancestor); // path == ancestor or below it
+// The path from the node at `from` to the one at `to` (both from the root), as NodeRefs and keyframe
+// tracks write it: "../gun", "." for the node itself.
+std::string relativePath(const std::string &from, const std::string &to);
 // Of `nodes`, those not inside another of them (a branch counts once), in file order.
 std::vector<int> outermost(const SceneFile &file, std::vector<int> nodes);
 // `path` moved from `from` to `to` (itself or below it); other paths unchanged.

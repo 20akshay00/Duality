@@ -1,0 +1,7 @@
+# The curtain scene (F6): the keyframe animation plays by itself, from autoplay, for its two seconds.
+# Expected at the end: Title:position [128, 80], LeftPanel:position [-64, 96], Hint:visible true.
+# PC: build\pc\showcase.exe --scene curtain --input replays/curtain_open.txt --frames 130
+#     --print Title:position --print LeftPanel:position --print Hint:visible
+# On the DS: build START_SCENE=curtain REPLAY=replays/curtain_open.txt; the overlay's "process" row is
+# the five tracks' cost (the scene has no scripts).
+119       L       # nothing presses L here: it only marks the replay's end, as the animation ends
