@@ -90,6 +90,9 @@ public:
 
     // story::load's and story::unload's.
     bool open(const char *name);
+    // Opens a compiled story already in memory and takes `bytes` (from new[]; close() frees it).
+    // For the editor's play-through, which plays a LoadedStory of its own outside the list below.
+    void openBytes(const char *name, uint8_t *bytes, int size);
     void close();
     bool isOpen() const { return handles_ != nullptr; }
 

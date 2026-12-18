@@ -78,6 +78,7 @@ std::string homeFolder(ProjectFileKind kind)
     case ProjectFileKind::Font: return "fonts";
     case ProjectFileKind::Scene: return "scenes";
     case ProjectFileKind::Script: return "source";
+    case ProjectFileKind::Story: return "dialogue";
     default: return "";
     }
 }

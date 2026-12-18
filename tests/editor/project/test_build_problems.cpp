@@ -49,3 +49,14 @@ TEST(build_problems_are_kept_once_and_get_whole_paths)
     CHECK(buildProblemPath("C:/dsbrew/duality/examples/platformer", engine) == "C:/dsbrew/duality/duality/core/math/fx.h");
     CHECK(buildProblemPath("C:/x", BuildProblem{}).empty());
 }
+
+TEST(build_problems_read_inklecate)
+{
+    const auto e = parseBuildProblem("ERROR: 'dialogue/intro.ink' line 5: Divert target not found: '-> nope'");
+    CHECK(e && e->error && e->file == "dialogue/intro.ink" && e->line == 5 &&
+          e->message == "Divert target not found: '-> nope'");
+    const auto w = parseBuildProblem("WARNING: 'dialogue/parts/shop.ink' line 9: Apparent loose end exists");
+    CHECK(w && !w->error && w->file == "dialogue/parts/shop.ink" && w->line == 9 &&
+          w->message == "Apparent loose end exists");
+    CHECK(!parseBuildProblem("ERROR: something without a place"));
+}

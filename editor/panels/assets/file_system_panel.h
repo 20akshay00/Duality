@@ -3,7 +3,8 @@
 // tree's (tree_row.h), with an icon per kind of file (editor/icons/files/). Folders start
 // folded; the filter keeps the files whose name contains the text, and their folders.
 //
-// Double-click or Enter: a scene opens in a tab, a source file in the code editor, a
+// Double-click or Enter: a scene opens in a tab, a story in the Story panel (a part of one in
+// the code editor), a source file in the code editor, a
 // folder folds or unfolds, anything else opens in the system's program for it (Aseprite,
 // Tiled, a player). The menu adds: open in the system's program, show in the file
 // manager, copy the path, copy the name scenes give it.
@@ -40,6 +41,7 @@ struct FileSystemAction
     {
         OpenScene,    // name: the scene
         OpenScript,   // path: the source file
+        OpenStory,    // name: the story (dialogue/NAME.ink), in the Story panel
         OpenExternal, // path: the file, in the system's program for it
         ShowInFolder, // path: the file or folder, in the system's file manager
         NewFolder,    // path: the folder to make it in ("" the project's); name: its name

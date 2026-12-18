@@ -15,8 +15,8 @@ approval to commit. Every piece follows CLAUDE.md's engine rules.
 | D1 vendor inkcpp, `.ink` build step | done 2026-12-13: `third_party/inkcpp/` (3 bugs fixed, strings in a fixed block, `DL_INK_*` limits), `tools/dlstory`, `dialogue/*.ink` → NitroFS, tests; open: one story grows without limit (D1 findings) |
 | D2 text primitives | split 2026-12-17. D2a text done 2026-12-17 (9baff98): `RichTextLabel` (wrap, markup baked on the PC, reveal), `DL_MARKUP_COLORS`, Label moved to `nodes/2d/text/`. D2b done 2026-12-18 (branch dialogue-d2, merged into main): `NinePatchRect` (import setting `ninePatch`), `ScreenAnchor2D`, `Camera3D::unprojectPosition`; showcase scene `talk` |
 | D3 DialogueRunner node | done 2026-12-18 (branch dialogue-d3, merged into main before D5 at the owner's word): `DialogueRunner`, `duality/story/`, inkcpp `getline_alloc_steps` and `snapshot_into`, `@story` picker, monitor rows; showcase `talk` plays `dialogue/talk.ink` |
-| D4 view templates | not started; needs D2, D3 |
-| D5 editor: ink tab and play-through panel | not started; needs D3 |
+| D4 view templates | done 2026-12-19 (branch dialogue-d4, merged into main, e9a986d): `templates/dialogue/` (DialogueBox, SpeechBubble), Project > Add dialogue view, `RichTextLabel::textSize`, `DialogueRunner::playing`; showcase `talk` + `talk_box` |
+| D5 editor: ink tab and play-through panel | done 2026-12-18 (branch dialogue-d5, merged into main): the Story panel (FileSystem: double-click a story): text edited in place (vendored ImGuiColorTextEdit), play-through on the engine's `LoadedStory`, step back, variables, knots, ink limits |
 
 ## Shape
 
@@ -188,6 +188,32 @@ enough to drop a frame in a busy 3D scene.
 **D4 View templates.** Bottom box and speech bubble as template scenes, used in the showcase and
 then in familiar.
 
+**D4 decisions (owner, 2026-12-19).**
+- **The editor copies a view into the game.** Templates live in `templates/dialogue/` (a scene,
+  a script header and art per view, listed in its `template.json`); a command copies one view's
+  files into the game folder, never over a file that exists. The copies are the game's to restyle.
+  No new engine node types.
+- **The bottom box shows the full set**: a 9-slice frame, a name plate from `#speaker`, a 32x32
+  portrait picked by `#portrait` (else `#speaker`), the revealing line, and a bobbing "more" arrow
+  once the line is shown.
+- **Choices go in the box**, as `Button` rows: Up/Down and A, or a tap on a row. A speech bubble
+  shows only its own speaker's lines; choices and the other lines go to the box.
+- **Scope**: templates, the editor command and the showcase's `talk` scene on them. familiar adopts
+  them in a session of its own.
+
 **D5 Editor.** An ink tab (syntax colours, inklecate errors in the output panel) and a play-through
 panel that runs the story on the PC host and shows lines, tags and choices. This matches the
 "whole features" rule: D3 isn't done until this exists.
+
+**D5 decisions (owner, 2026-12-18).**
+- **The ink tab is read-only**, coloured like a scene's Source tab, with "Open in code editor"
+  (editor-plan 5.10: text is edited outside). The editor rereads and recompiles a story when its
+  file changes on disk. *Changed the same day after trying it:* the text is edited in the panel
+  (vendored ImGuiColorTextEdit), as switching windows while testing was tiresome; the code editor
+  stays for large edits. The ink limits are a folded table with each limit's peak.
+- **The play-through runs inside the editor**: inklecate, then dlstory's bake and compile, then the
+  same inkcpp runtime the DS uses, in the editor process. No game build, no window.
+- **The panel shows** lines with their tags, clickable choices, the story's global variables
+  (editable while playing), a knot to start from, and a step back. (Built as a save taken before
+  each choice and restored, not a replay, so it stays exact where the story uses randomness.)
+- inklecate's errors go to the Output and Problems panels; a click opens the file at the line.

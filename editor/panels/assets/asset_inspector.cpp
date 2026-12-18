@@ -58,6 +58,7 @@ const char *kindName(ProjectFileKind kind)
     case ProjectFileKind::Music: return "Music";
     case ProjectFileKind::Font: return "Font";
     case ProjectFileKind::Material: return "Material";
+    case ProjectFileKind::Story: return "Story (ink)";
     case ProjectFileKind::Project: return "Project settings";
     case ProjectFileKind::Input: return "Input actions";
     case ProjectFileKind::Text: return "Text";
@@ -128,13 +129,19 @@ std::optional<FileSystemAction> AssetInspector::draw(const ProjectFileEntry &fil
     };
     const bool asText = file.kind == ProjectFileKind::Script || file.kind == ProjectFileKind::Text ||
                         file.kind == ProjectFileKind::Project || file.kind == ProjectFileKind::Input ||
-                        file.kind == ProjectFileKind::Material;
+                        file.kind == ProjectFileKind::Material || file.kind == ProjectFileKind::Story;
     if (file.kind == ProjectFileKind::Scene && !file.assetName.empty() && button("Open scene"))
         action = FileSystemAction{Kind::OpenScene, file.path, file.assetName};
-    if (asText && button("Open in the code editor"))
+    if (file.kind == ProjectFileKind::Story && !file.assetName.empty() && button("Open story"))
+        action = FileSystemAction{Kind::OpenStory, file.path, file.assetName};
+    if (asText && button("Edit"))
         action = FileSystemAction{Kind::OpenScript, file.path, ""};
-    if (file.kind != ProjectFileKind::Folder && button("Open in its program"))
+    if (asText && ImGui::IsItemHovered())
+        ImGui::SetTooltip("In your code editor (Edit > Code editor command)");
+    if (file.kind != ProjectFileKind::Folder && button("Open"))
         action = FileSystemAction{Kind::OpenExternal, file.path, ""};
+    if (file.kind != ProjectFileKind::Folder && ImGui::IsItemHovered())
+        ImGui::SetTooltip("In the program your system opens this kind of file with");
     if (button(file.kind == ProjectFileKind::Folder ? "Show in file manager" : "Show in folder"))
         action = FileSystemAction{Kind::ShowInFolder, file.path, ""};
     ImGui::Spacing();

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <filesystem>
 
 namespace {
@@ -55,6 +56,24 @@ std::optional<BuildProblem> parseBuildProblem(const std::string &rawLine)
     line.erase(0, start);
     if (line.rfind("make", 0) == 0 || line.rfind("In file included from", 0) == 0)
         return std::nullopt;
+
+    // inklecate's shape: ERROR: 'dialogue/intro.ink' line 5: Divert target not found: '-> nope'
+    for (const char *kind : {"ERROR: '", "WARNING: '"})
+    {
+        const size_t kindSize = std::string(kind).size();
+        if (line.rfind(kind, 0) != 0)
+            continue;
+        const size_t close = line.find("' line ", kindSize);
+        const size_t colon = close == std::string::npos ? close : line.find(": ", close);
+        if (colon == std::string::npos)
+            break;
+        BuildProblem p;
+        p.error = kind[0] == 'E';
+        p.file = line.substr(kindSize, close - kindSize);
+        p.line = std::atoi(line.c_str() + close + 7);
+        p.message = line.substr(colon + 2);
+        return p;
+    }
 
     struct Marker
     {

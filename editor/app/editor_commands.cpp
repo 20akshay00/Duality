@@ -374,4 +374,35 @@ void EditorApp::registerCommands()
                    [this] { return project_.isOpen(); }});
 }
 
+// Project > Add dialogue view: one command per view in duality's templates/dialogue/ (docs/dialogue-plan.md, D4).
+void EditorApp::registerViewTemplateCommands()
+{
+    std::string error;
+    dialogueViews_ = readViewTemplates(engineFolder_ + "/templates/dialogue", error);
+    if (!error.empty())
+        log_.warning("Add dialogue view: " + error);
+    for (size_t i = 0; i < dialogueViews_.size(); i++)
+        commands_.add({"project.addDialogueView." + std::to_string(i), "Add dialogue view: " + dialogueViews_[i].name,
+                       ImGuiKey_None, false, [this, i] { addDialogueView(dialogueViews_[i]); },
+                       [this] { return project_.isOpen(); }});
+}
+
+void EditorApp::addDialogueView(const ViewTemplate &view)
+{
+    const ViewTemplateCopy copy = copyViewTemplate(view, engineFolder_ + "/templates/dialogue", project_.folder());
+    for (const std::string &file : copy.copied)
+        log_.info(view.name + ": copied " + file);
+    for (const std::string &file : copy.kept)
+        log_.warning(view.name + ": " + file + " is already in the game; kept it, not copied over");
+    for (const std::string &problem : copy.errors)
+        log_.error(view.name + ": " + problem);
+    project_.rescan();
+    loadAssets();
+    // scenes/NAME.scene.json -> NAME
+    const std::string prefix = "scenes/", suffix = ".scene.json";
+    if (view.scene.rfind(prefix, 0) == 0 && view.scene.size() > prefix.size() + suffix.size())
+        openScene(view.scene.substr(prefix.size(), view.scene.size() - prefix.size() - suffix.size()));
+    log_.info(view.name + ": instance its scene in yours and set its story; the scene's comment says the rest.");
+}
+
 // --- Projects and scenes -----------------------------------------------------------------------

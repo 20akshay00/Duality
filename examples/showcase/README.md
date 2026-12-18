@@ -13,7 +13,7 @@ duality's compositor (docs/learning/compositor.html). A hub and its vignettes:
 
 | Paint (`paint`) | both, one canvas | Draw with the stylus below; the same picture is the ground above, in perspective, fogging into a sunset. The scene's screen plan makes BG2 a Bitmap layer; the picture is a `CanvasTexture` shown by two Background2Ds (flat below, a `PerspectiveEffect` above), the sky a `GradientEffect`. D-pad: colour and brush size; X clears. |
 | Swarm (`swarm`) | top (the menu stays below) | 2D drawn through the 3D engine (docs/learning/3d.html, 5g): 300 motes, each tinted, see-through and turning, circle a turning box. As hardware sprites that would need 300 palette copies, alphas and rotation matrices and 300 of 128 sprites; their `drawAs` is Auto, so they become quads. The scene uses the "3D" VRAM recipe and gives BG0 to 3D. X: hardware sprites only, to compare. A: a flash brighter than white (overbright `modulate`). |
-| Talk (`talk`) | top (the menu stays below) | Dialogue frames, not on the hub's menu yet (`run talk`): a box (`NinePatchRect` from the 48-pixel `art/dialogue_box.png`, cut by 16-pixel margins) holds a revealing `RichTextLabel`; a speech bubble rides a `ScreenAnchor2D` over a box walking in 3D, and grows and shrinks so its edges repeat at many sizes. Y: the line again. |
+| Talk (`talk`, `talk_box`) | both | The dialogue views copied from duality's `templates/dialogue/` (not on the hub's menu yet: `run talk`): a `DialogueRunner` plays `dialogue/talk.ink`; a `SpeechBubble` over a box walking in 3D shows the box's lines, sized to each; the `DialogueBox` below shows the Guide's lines with name and portrait, and the choices as buttons. A: next, Up/Down + A or a tap: choose. |
 
 Start (or Select) goes back to the hub from anywhere.
 

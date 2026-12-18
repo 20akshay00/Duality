@@ -1,0 +1,16 @@
+{
+  // The speech bubble (source/speech_bubble.h): one speaker's lines over its head. Instance it under
+  // a CanvasLayer, one per speaker; set its story, speaker (the `#speaker` tag's value) and target
+  // (the speaker's node, 2D or 3D). The frame sizes itself to each line and grows upwards.
+  "layout": "Single",
+  "screen": "Top",
+  "nodes": [
+    { "name": "SpeechBubble", "type": "SpeechBubble", "props": { "offset": [0, -24], "keepOnScreen": true } },
+    { "name": "Body", "type": "Node2D", "parent": "." },
+    { "name": "Frame", "type": "NinePatchRect", "parent": "Body", "props": { "size": [32, 24], "texture": "dialogue/bubble" } },
+    { "name": "Tail", "type": "Sprite2D", "parent": "Body", "props": { "texture": "dialogue/bubble_tail" } },
+    { "name": "Line", "type": "RichTextLabel", "parent": "Body",
+      "props": { "text": "", "font": "ark10", "width": 128, "align": "Center", "revealSpeed": 40, "color": "#202030",
+                 "outlineColor": "#f8f8f0" } }
+  ]
+}

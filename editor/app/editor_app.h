@@ -32,6 +32,7 @@
 #include "editor/panels/assets/file_system_panel.h"
 #include "editor/panels/docs_panel.h"
 #include "editor/panels/output/problems_panel.h"
+#include "editor/panels/story/story_panel.h"
 #include "editor/panels/scene/signals_panel.h"
 #include "editor/panels/project_settings_window.h"
 #include "editor/project/builds/dsi_watch.h"
@@ -43,6 +44,7 @@
 #include "editor/project/game_folder/editor_project.h"
 #include "editor/project/node_types/project_assets.h"
 #include "editor/project/builds/registry_refresh.h"
+#include "editor/project/game_folder/view_templates.h"
 #include "editor/project/builds/toolchain_install.h"
 #include "duality/asset_pipeline/scenes/runtime_keyframes.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
@@ -69,6 +71,8 @@ private:
     bool init();
     void shutdown();
     void registerCommands();
+    void registerViewTemplateCommands(); // Project > Add dialogue view: needs the engine folder
+    void addDialogueView(const ViewTemplate &view);
     void frame();
 
     void openProject(const std::string &folder);
@@ -208,6 +212,11 @@ private:
     uint64_t inspectedSelections_ = 0;
     OutputPanel outputPanel_;
     ProblemsPanel problemsPanel_;
+    // The Story panel and the compiles that feed it (story_panel.h, story_compiler.h).
+    StoryPanel storyPanel_;
+    StoryCompiler storyCompiler_;
+    void openStory(const std::string &story);
+    void drawStory(ImGuiID centralNode); // every frame: a finished compile, the panel
     SignalsPanel signalsPanel_;
     AnimationPanel animationPanel_; // keyframe animations, a tab beside Output
     DocsPanel docsPanel_;
@@ -224,6 +233,7 @@ private:
 
     // The canvas (editor/canvas): the active scene in the engine, and its assets.
     std::string engineFolder_;
+    std::vector<ViewTemplate> dialogueViews_; // templates/dialogue/template.json, read at start
     ProjectAssets assets_;
     std::unique_ptr<PreviewScene> preview_; // large (scene memory): on the heap
     std::unique_ptr<CanvasTextures> canvasTextures_;

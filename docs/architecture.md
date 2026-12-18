@@ -3442,7 +3442,7 @@ Examples: the platformer's bat (`examples/platformer/source/bat.h`), the cube ex
   - `nodes/gui/` passed 25 files: the box containers moved to `nodes/gui/containers/`.
   Tests: tests/render/test_nine_patch.cpp, tests/asset_pipeline/test_nine_patch_bake.cpp,
   tests/nodes/gui/test_nine_patch_rect.cpp, tests/nodes/gui/test_screen_anchor2d.cpp. Seen in the
-  showcase's `talk` scene (`build START_SCENE=talk REPLAY=replays/talk_line.txt`): in melonDS 0
+  showcase's `talk` scene (D2b's form of the scene, since rebuilt on the D4 views): in melonDS 0
   frames dropped, render 4.8 ms worst, with a 3D box, 2 frames and a revealing line.
 - **Built (D3, 2026-12-18): `DialogueRunner` and the stories the engine holds.** The node
   (`nodes/dialogue/`) plays a story and never draws: signals `lineShown(text)`, `tagged(name,
@@ -3476,9 +3476,58 @@ Examples: the platformer's bat (`examples/platformer/source/bat.h`), the cube ex
     stays silent and stops the game only when it is used.
   Tests: tests/nodes/dialogue/test_dialogue_runner.cpp, two more in tests/third_party/test_inkcpp.cpp
   (a sliced fetch gives the same lines; a save into a buffer restores the story). Seen in the
-  showcase's `talk` scene (dialogue/talk.ink; `build START_SCENE=talk REPLAY=replays/talk_story.txt`
-  plays it through, choices and a restart): in melonDS 0 frames dropped, slowest frame 8.0 ms. Not
+  showcase's `talk` scene (D3's form of the scene, played through with
+  its choices and a restart): in melonDS 0 frames dropped, slowest frame 8.0 ms. Not
   yet measured on the DSi.
+- **D5, the editor's Story panel** (2026-12-18, owner's choices). A double-click on a story in
+  FileSystem opens it beside the scene tabs: its text on the left in a text editor, and a
+  play-through on the right. First built read only (text edited outside, as scripts are,
+  editor-plan 5.10); after trying it the owner chose to edit in place, since switching windows
+  while testing was tiresome. The editor is ImGuiColorTextEdit (vendored, one local change: its
+  colouring callback gets the line's start), coloured by our ink tokenizer; Ctrl+S saves,
+  inklecate's errors are marked on their lines, and unsaved text is saved when the panel or the
+  project closes or the editor quits. "Open in code editor" stays for large edits; a change made
+  there is read in unless the panel has unsaved text. While the text has the keyboard the app's
+  shortcuts stand down. The ink limits are a folded table (peak, now, capacity); the header
+  names the fullest.
+  - **The play-through runs in the editor** on the engine's own `LoadedStory`
+    (`LoadedStory::openBytes`, a story outside the engine's list), so its lines, tags, choices and
+    `DL_INK_*` limits are the game's; an engine stop shows as a message and the editor carries on.
+  - **Compiled as the build does**: inklecate, then dlstory, into `build/editor/dialogue/` (apart from
+    the game build's files). The editor builds dlstory. A save of any `.ink` in `dialogue/` compiles
+    again and restarts the play-through. inklecate's errors (`ERROR: 'file' line N: ...`) are read
+    as build problems: the Problems panel lists them, a click opens the file at the line.
+  - **Variables and knots come from inklecate's JSON** (its `global decl` and named containers):
+    inkcpp finds a global by a hash of its name and can't list them. Ints, bools and strings are shown
+    and can be changed while playing; floats and lists are named, not shown.
+  - **Step back restores a save** taken before each choice, not a replay, so it is exact even
+    where the story uses randomness (inkcpp seeds it from the clock).
+  Tests: tests/editor/project/test_story_outline.cpp, test_story_playthrough.cpp,
+  tests/editor/panels/test_ink_tokens.cpp, inklecate's lines in test_build_problems.cpp.
+- **D4, the dialogue views** (2026-12-19, owner's choices). Two views a game copies in and owns:
+  `templates/dialogue/` holds each one's scene, script header and art, listed in `template.json`;
+  the editor's Project > Add dialogue view copies one into the open game (never over a file that
+  exists), rescans and opens its scene (`editor/project/game_folder/view_templates.h`). No engine
+  node types: the look stays the game's.
+  - **DialogueBox** (bottom screen): a NinePatchRect frame, a name plate from `#speaker`, a 32x32
+    portrait (a Sprite2D under Portraits named after `#portrait`, else `#speaker`, case ignored;
+    without one the line takes its room), the revealing RichTextLabel and a bobbing "more" arrow.
+    Choices are Button rows (Up/Down and A, or a tap); the box panics, naming the fix, if a story
+    offers more choices than it has rows.
+  - **SpeechBubble** (a ScreenAnchor2D script): shows only lines whose `#speaker` is its `speaker`,
+    its frame sized to the whole line before the reveal (`RichTextLabel::textSize()`, new), growing
+    upwards. It joins the group `bubble:NAME`; the box looks in both screens' trees and leaves such
+    lines to the bubble. The bubble keeps the question showing while the box offers choices.
+  - **A view names its story, not a node**: `DialogueRunner::playing(story)` (new) finds the runner
+    on either screen, so a box in a bottom-screen scene serves a runner in the top one. Views look it
+    up each frame and join a story already under way.
+  - The press that picks a choice doesn't also skip the next line's reveal: a view ignores input in
+    the frame a line or choice arrives.
+  - Text labels share the text layer by 8-pixel cell rows; two labels whose rows meet in a cell row
+    cut each other, so the box keeps its text on 8-pixel rows.
+  Seen in the showcase's `talk` (top: 3D speaker, runner, bubble; `talk_box` below), replay
+  `replays/talk_views.txt`. Tests: `textSize` in tests/nodes/2d/test_rich_text_label.cpp, `playing`
+  in tests/nodes/dialogue/test_dialogue_runner.cpp, tests/editor/project/test_view_templates.cpp.
 
 ## Rules that keep a 3DS port possible
 
