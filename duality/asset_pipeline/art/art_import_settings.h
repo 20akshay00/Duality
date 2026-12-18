@@ -21,6 +21,9 @@
 // format3d         the 3D texture's format (platform/texel_format.h): A3I5, A5I3, Palette4,
 //                  Palette16, Palette256, Compressed4x4, Direct; without it the converter
 //                  chooses (texture_3d_converter.h). Goes with "use": "3d" or "both".
+// ninePatch        [left, top, right, bottom]: a panel for NinePatchRect, cut by these margins
+//                  (8, 16 or 32 each) into corners, edges and a centre (render/textures/nine_patch.h).
+//                  One frame, 2D only; the image may be larger than a sprite.
 // depthMap         true: a greyscale depth image for RearPlane3D (white far), kept at 256 grey levels
 //                  (bakeDepthMap); 3D only, so it needs no "use".
 //
@@ -33,6 +36,7 @@
 #include "duality/asset_pipeline/art/art_converter.h"
 #include "duality/platform/texel_format.h"
 
+#include <array>
 #include <optional>
 #include <string>
 #include <vector>
@@ -67,6 +71,7 @@ struct ArtImportSettings
     ArtUse use = ArtUse::TwoD;
     std::optional<TexelFormat> format3D; // nullopt: chosen by the converter
     bool depthMap = false;               // bakeDepthMap instead of bakeTexture3D
+    std::optional<std::array<int, 4>> ninePatch; // margins: left, top, right, bottom
     bool has2D() const { return use != ArtUse::ThreeD; }
     bool has3D() const { return use != ArtUse::TwoD; }
 };

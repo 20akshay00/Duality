@@ -3,7 +3,7 @@
 #include "duality/app.h"
 #include "duality/audio/audio.h"
 #include "duality/audio/music_stream.h"
-#include "duality/nodes/2d/canvas/label.h"
+#include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/3d/particles3d.h"
 #include "duality/nodes/gui/keyboard.h"

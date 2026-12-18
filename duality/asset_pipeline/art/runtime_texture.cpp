@@ -29,6 +29,11 @@ RuntimeTexture::RuntimeTexture(BakedArt art) : art_(std::move(art))
         data_.tileCount = uint16_t(art_.tileCount);
         data_.map = art_.map.data();
     }
+    if (art_.ninePatch)
+    {
+        data_.kind = TextureKind::NinePatch;
+        data_.ninePatch = &*art_.ninePatch;
+    }
     if (!art_.has2D)
     {
         data_.kind = TextureKind::Only3D;

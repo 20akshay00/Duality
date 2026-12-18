@@ -167,11 +167,46 @@ std::optional<FileSystemAction> AssetInspector::draw(const ProjectFileEntry &fil
     return action;
 }
 
+// A nine-patch: a sample box twice the image's size (up to 128 x 96), drawn from its pieces as a
+// NinePatchRect draws it.
+void AssetInspector::drawNinePatch(const BakedArt &art, const Texture &texture, CanvasTextures &textures)
+{
+    const NinePatchData &patch = *art.ninePatch;
+    const int w = nine_patch::drawnSide(std::min(2 * art.width, 128), patch.left, patch.right);
+    const int h = nine_patch::drawnSide(std::min(2 * art.height, 96), patch.top, patch.bottom);
+    const float avail = ImGui::GetContentRegionAvail().x;
+    const float zoom = fitZoom(w, h, avail - px(16), px(128));
+    const ImVec2 box{avail, float(h) * zoom + px(16)};
+    well(box);
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const ImVec2 at{p.x + std::round((avail - float(w) * zoom) / 2), p.y + px(8)};
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    beginPixelSampling(draw);
+    nine_patch::forEachPiece(patch, w, h, [&](int piece, int x, int y) {
+        if (SDL_Texture *t = textures.frame(texture, piece, nullptr))
+        {
+            const ImVec2 a{at.x + float(x) * zoom, at.y + float(y) * zoom};
+            draw->AddImage(ref(t), a,
+                           {a.x + patch.pieces[piece].width * zoom, a.y + patch.pieces[piece].height * zoom});
+        }
+    });
+    endPixelSampling(draw);
+    ImGui::SetCursorScreenPos({p.x, p.y + box.y});
+    const std::string caption = "a " + std::to_string(w) + " x " + std::to_string(h) + " box" +
+                                (zoom >= 1 ? ", " + std::to_string(int(zoom)) + "x" : ", scaled down to fit");
+    ImGui::TextColored(colour(monitor_style::FAINT), "%s", caption.c_str());
+}
+
 void AssetInspector::drawArt(const ProjectFileEntry &file, const ProjectAssets &assets, CanvasTextures &textures)
 {
     const BakedArt *art = assets.art(file.assetName);
     Texture *texture = Texture::find(file.assetName.c_str());
-    if (art && texture)
+    if (art && texture && art->ninePatch)
+    {
+        drawNinePatch(*art, *texture, textures);
+        drawReport(artReport(*art), assets.fileMessages(file.path));
+    }
+    else if (art && texture)
     {
         // The frames to cycle: the chosen animation's, or all.
         int first = 0, count = std::max(1, art->frameCount);

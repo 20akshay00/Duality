@@ -2,18 +2,34 @@
 
 #include "duality/core/assert.h"
 #include "duality/core/math/scalar/scalar.h"
+#include "duality/core/memory/engine_limits.h"
 #include "duality/platform/platform.h"
 #include "duality/render/text/font.h"
+#include "duality/render/text/markup_codes.h"
 
 #include <array>
 #include <cstring>
 
 namespace {
 
+constexpr int MARKUP_INKS = DL_MARKUP_COLORS; // palette entries 4.. (render/textures/bitmap_palette.h)
+
 struct PaletteSlot
 {
     Color ink, edge;
+    uint16_t markup[MARKUP_INKS > 0 ? MARKUP_INKS : 1] = {}; // rgb15, after the screen's tint is applied
+    uint8_t markupCount = 0;
     int users = 0;
+
+    bool holds(Color i, Color e, const uint16_t *m, int n) const
+    {
+        if (ink != i || edge != e || markupCount != n)
+            return false;
+        for (int k = 0; k < n; k++)
+            if (markup[k] != m[k])
+                return false;
+        return true;
+    }
 };
 
 struct ScreenLabelTiles
@@ -46,22 +62,25 @@ const char *screenName(int s) { return s == 0 ? "top" : "bottom"; }
 
 Color tints[ENGINE_COUNT] = {Color::white(), Color::white()};
 
-// A label palette's two colours, through the screen's tint: entries 2 (Font::EDGE) and 3 (Font::INK).
+// A label palette's colours, through the screen's tint: entries 2 (Font::EDGE), 3 (Font::INK) and
+// from 4 the markup colours.
 void uploadPalette(int s, int slot)
 {
     const PaletteSlot &p = screens[s].palettes[slot];
-    const uint16_t colors[2] = {tints[s].tint(p.edge.value), tints[s].tint(p.ink.value)};
-    platform::setBgPalette(Engine(s), slot, Font::EDGE, colors, 2);
+    uint16_t colors[2 + text_lines::MAX_INKS] = {tints[s].tint(p.edge.value), tints[s].tint(p.ink.value)};
+    for (int k = 0; k < p.markupCount; k++)
+        colors[2 + k] = tints[s].tint(p.markup[k]);
+    platform::setBgPalette(Engine(s), slot, Font::EDGE, colors, 2 + p.markupCount);
 }
 
-int acquirePalette(int s, Color ink, Color edge)
+int acquirePalette(int s, Color ink, Color edge, const uint16_t *markup = nullptr, int markupCount = 0)
 {
     ScreenLabelTiles &st = screens[s];
     int free = -1;
     for (int i = 0; i < label_text::PALETTES; i++)
     {
         PaletteSlot &p = st.palettes[i];
-        if (p.users > 0 && p.ink == ink && p.edge == edge)
+        if (p.users > 0 && p.holds(ink, edge, markup, markupCount))
         {
             p.users++;
             return i;
@@ -69,8 +88,15 @@ int acquirePalette(int s, Color ink, Color edge)
         if (p.users == 0 && free < 0)
             free = i;
     }
-    DL_ASSERT(free >= 0, "labels: more than %d colour pairs on the %s screen", label_text::PALETTES, screenName(s));
-    st.palettes[free] = {ink, edge, 1};
+    DL_ASSERT(free >= 0, "labels: more than %d colour sets on the %s screen", label_text::PALETTES, screenName(s));
+    PaletteSlot &p = st.palettes[free];
+    p = PaletteSlot{};
+    p.ink = ink;
+    p.edge = edge;
+    p.markupCount = uint8_t(markupCount);
+    for (int k = 0; k < markupCount; k++)
+        p.markup[k] = markup[k];
+    p.users = 1;
     uploadPalette(s, free);
     return free;
 }
@@ -170,6 +196,199 @@ void measure(const char *text, const Font &font, label_text::TileStrip &d)
     d.width = int16_t(any ? maxX - minX : 0);
 }
 
+
+void markDirty(ScreenLabelTiles &st, int first, int end)
+{
+    if (first < st.dirtyFirst)
+        st.dirtyFirst = first;
+    if (end > st.dirtyEnd)
+        st.dirtyEnd = end;
+}
+
+// One 8-pixel slice of a glyph row (4 bits per pixel, values 0, EDGE, INK) into a tile row word,
+// with its ink drawn as palette entry `ink`: ink replaces what is there, the edge (outline or
+// shadow) fills only empty pixels, so a letter's outline never covers its neighbour's ink.
+inline uint32_t putSlice(uint32_t dest, uint32_t inkBits, uint32_t edgeBits, uint32_t inkValue)
+{
+    uint32_t used = dest | (dest >> 1) | (dest >> 2) | (dest >> 3);
+    used = (used & 0x11111111u) * 0xFu;
+    return (dest & ~(inkBits * 0xFu)) | (inkBits * inkValue) | (edgeBits * uint32_t(Font::EDGE) & ~used);
+}
+
+// Rich text into its strip: the shown characters numbered [from, to), line by line, each in its
+// markup colour. Only the tile rows drawn into are marked for upload, so a reveal copies a line's
+// rows, not the whole box.
+void drawRich(const char *text, const Font &font, int s, const label_text::TileStrip &d,
+              const text_lines::TextLines &lines, int from, int to)
+{
+    ScreenLabelTiles &st = screens[s];
+    uint32_t *strip = st.tiles + d.firstTile * WORDS_PER_TILE;
+    int shown = 0, inkValue = Font::INK, firstRow = d.rows, endRow = 0;
+    for (int l = 0; l < lines.count && shown < to; l++)
+    {
+        const int end = l + 1 < lines.count ? lines.start[l + 1] : 0x7FFF;
+        const int top = d.offsetY + l * lines.lineHeight;
+        int pen = d.offsetX - lines.minX + lines.penX[l];
+        for (int i = lines.start[l]; i < end && text[i] && shown < to; i++)
+        {
+            const char c = text[i];
+            if (const int n = markup::codeLength(text + i))
+            {
+                if (c == markup::COLOR)
+                    inkValue = 4 + text_lines::inkIndex(lines, markup::colorOf(text + i));
+                else if (c == markup::COLOR_END)
+                    inkValue = Font::INK;
+                i += n - 1;
+                continue;
+            }
+            if (c == '\n')
+                break;
+            const FontGlyph &g = font.glyph(uint8_t(c));
+            if (shown++ >= from && g.width > 0)
+            {
+                const int left = pen + g.x, bytesPerRow = (g.width + 3) / 4;
+                for (int y = 0; y < g.height; y++)
+                {
+                    const int py = top + g.y + y;
+                    if (py < 0 || py >= d.rows * 8)
+                        continue;
+                    uint32_t *row = strip + (py / 8) * d.cols * WORDS_PER_TILE + py % 8;
+                    const uint8_t *src = font.imageRow(g, y);
+                    for (int b = 0; b < bytesPerRow; b += 2)
+                    {
+                        uint32_t w = EXPAND[src[b]];
+                        if (b + 1 < bytesPerRow)
+                            w |= uint32_t(EXPAND[src[b + 1]]) << 16;
+                        if (w == 0)
+                            continue;
+                        const uint32_t ink = w & (w >> 1) & 0x11111111u;     // nibbles of 3
+                        const uint32_t edge = (w >> 1) & ~w & 0x11111111u;   // nibbles of 2
+                        const int x = left + b * 4, col = x / 8, shift = (x % 8) * 4;
+                        if (x < 0)
+                            continue;
+                        if (col < d.cols)
+                            row[col * WORDS_PER_TILE] = putSlice(row[col * WORDS_PER_TILE], ink << shift, edge << shift,
+                                                                 uint32_t(inkValue));
+                        if (shift != 0 && col + 1 < d.cols)
+                            row[(col + 1) * WORDS_PER_TILE] = putSlice(row[(col + 1) * WORDS_PER_TILE],
+                                                                       ink >> (32 - shift), edge >> (32 - shift),
+                                                                       uint32_t(inkValue));
+                    }
+                    firstRow = py / 8 < firstRow ? py / 8 : firstRow;
+                    endRow = py / 8 + 1 > endRow ? py / 8 + 1 : endRow;
+                }
+            }
+            pen += g.advance;
+        }
+    }
+    if (endRow > firstRow)
+        markDirty(st, d.firstTile + firstRow * d.cols, d.firstTile + endRow * d.cols);
+}
+
+// Which screen a y in world pixels falls on; -1 for the gap or off the screens.
+int screenAt(int y, const ScreenLayout &layout)
+{
+    for (int i = 0; i < ENGINE_COUNT; i++)
+        if (y >= layout.worldTop[i] && y < layout.worldTop[i] + layout.height)
+            return i;
+    return -1;
+}
+
+// The strip's cells into the map, clipped at the screen's edges.
+void writeCells(const label_text::TileStrip &d, int col0, int row0, BgMap &map)
+{
+    for (int r = 0; r < d.rows; r++)
+    {
+        const int row = row0 + r;
+        if (row < 0 || row >= BG_ROWS)
+            continue;
+        for (int c = 0; c < d.cols; c++)
+        {
+            const int col = col0 + c;
+            if (col >= 0 && col < BG_COLS)
+                map.cells[row][col] = bgEntry(d.firstTile + r * d.cols + c, d.palette);
+        }
+    }
+}
+
+// The strip holds `count` tiles on screen s afterwards: taken again only if it has fewer.
+void reserveStrip(label_text::TileStrip &d, int s, int count)
+{
+    if (d.screen != s && d.screen >= 0)
+    {
+        const bool changed = d.changed;
+        label_text::release(d);
+        d.changed = changed;
+    }
+    if (d.capacity < count)
+    {
+        if (d.capacity > 0)
+            freeTiles(s, d.firstTile, d.capacity);
+        d.firstTile = uint16_t(allocTiles(s, count));
+        d.capacity = uint16_t(count);
+    }
+    d.screen = int8_t(s);
+}
+
+bool updateRich(const label_text::TextBox &box, const Font &font, int s, label_text::TileStrip &d,
+                const ScreenLayout &layout, DisplayState &out)
+{
+    text_lines::TextLines &lines = *box.lines;
+    const bool relaid = d.changed;
+    if (relaid)
+        text_lines::layOut(box.text, font, box.wrapWidth, box.align, box.lineSpacing, MARKUP_INKS, lines, box.name);
+    if (lines.width == 0)
+    {
+        d.changed = false;
+        return false; // empty or all spaces: nothing to show
+    }
+    const int width = lines.width < layout.width ? lines.width : layout.width;
+    const int boxLeft = box.x + lines.minX, boxTop = box.y - layout.worldTop[s];
+    const int col0 = floorDiv(boxLeft, 8), row0 = floorDiv(boxTop, 8);
+    const int offsetX = boxLeft - col0 * 8, offsetY = boxTop - row0 * 8;
+    const int height = (lines.count - 1) * lines.lineHeight + font.lineHeight();
+    const int cols = (offsetX + width + 7) / 8, rows = (offsetY + height + 7) / 8;
+    const int visible = box.visibleCount < 0 ? 0x7FFF : box.visibleCount;
+
+    const bool redraw = relaid || d.screen != s || d.offsetX != offsetX || d.offsetY != offsetY || d.cols != cols ||
+                        d.rows != rows || visible < d.drawnCount;
+    if (redraw)
+    {
+        reserveStrip(d, s, cols * rows);
+        d.cols = uint8_t(cols);
+        d.rows = uint8_t(rows);
+        d.offsetX = int8_t(offsetX);
+        d.offsetY = int8_t(offsetY);
+        d.minX = lines.minX;
+        d.width = lines.width;
+        d.changed = false;
+        ScreenLabelTiles &st = screens[s];
+        std::memset(st.tiles + d.firstTile * WORDS_PER_TILE, 0, size_t(cols * rows * BG_TILE_BYTES));
+        markDirty(st, d.firstTile, d.firstTile + cols * rows);
+        drawRich(box.text, font, s, d, lines, 0, visible);
+        d.drawnCount = uint16_t(visible);
+    }
+    else if (visible > d.drawnCount) // a reveal: only the new characters
+    {
+        drawRich(box.text, font, s, d, lines, d.drawnCount, visible);
+        d.drawnCount = uint16_t(visible);
+    }
+
+    uint16_t markup[text_lines::MAX_INKS];
+    for (int k = 0; k < lines.inkCount; k++)
+        markup[k] = box.markupTint.tint(lines.inks[k]);
+    const ScreenLabelTiles &st = screens[s];
+    if (d.palette < 0 || !st.palettes[d.palette].holds(Color(box.ink.value), Color(box.edge.value), markup,
+                                                       lines.inkCount))
+    {
+        const int8_t old = d.palette;
+        d.palette = int8_t(acquirePalette(s, Color(box.ink.value), Color(box.edge.value), markup, lines.inkCount));
+        releasePalette(s, old);
+    }
+    writeCells(d, col0, row0, out[Engine(s)][BgLayer::Labels]);
+    return redraw;
+}
+
 } // namespace
 
 namespace label_text {
@@ -185,12 +404,11 @@ bool update(const TextBox &box, TileStrip &d, const ScreenLayout &layout, Displa
 
     // Which screen: the one the text's y falls on.
     const int x = box.x, y = box.y;
-    int s = -1;
-    for (int i = 0; i < ENGINE_COUNT; i++)
-        if (y >= layout.worldTop[i] && y < layout.worldTop[i] + layout.height)
-            s = i;
+    const int s = screenAt(y, layout);
     if (s < 0)
         return false; // in the gap or off the screens
+    if (box.lines)
+        return updateRich(box, *font, s, d, layout, out);
 
     if (d.changed) // new text or font: measure again (otherwise the last measurement holds)
         measure(box.text, *font, d);

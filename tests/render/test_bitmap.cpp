@@ -32,7 +32,9 @@ TEST(the_bitmap_palette_shares_entries_and_skips_the_texts)
 {
     host_platform::reset();
     CHECK(bitmap_palette::reserved(0) && bitmap_palette::reserved(2) && bitmap_palette::reserved(3 + 16 * 4));
-    CHECK(bitmap_palette::reserved(241) && !bitmap_palette::reserved(1) && !bitmap_palette::reserved(4));
+    CHECK(bitmap_palette::reserved(241) && !bitmap_palette::reserved(1) && !bitmap_palette::reserved(4 + DL_MARKUP_COLORS));
+    // Each text palette keeps its markup colours (16p+4 on).
+    CHECK(DL_MARKUP_COLORS == 0 || (bitmap_palette::reserved(4) && bitmap_palette::reserved(16 * 14 + 3 + DL_MARKUP_COLORS)));
     CHECK(!bitmap_palette::reserved(15 * 16 + 2)); // palette 15 is the debug text's: only its ink (241)
     const int before = bitmap_palette::used();
     const uint8_t red = bitmap_palette::acquire(rgb15(31, 0, 0));
@@ -132,4 +134,31 @@ TEST(art_with_too_many_tiles_becomes_a_bitmap)
     CHECK(art.bitmap && art.tileCount == 0 && art.tiles.size() == size_t(256 * 256));
     CHECK(art.tiles[0] >= 1 && art.palette.size() <= 224);
     CHECK(artToCpp({art}).find("TextureKind::Bitmap") != std::string::npos);
+}
+
+// A bitmap's colours: 224, less 15 for each markup colour the project keeps (project.json's
+// "markupColors"), which the build and the editor hand the art converter.
+TEST(bitmap_colours_follow_the_projects_markup_colours)
+{
+    // 1024 distinct cells: the top-left pixel one of 200 colours, the next one of 6 blues; with black, 207.
+    ArtImage image;
+    image.width = 256;
+    image.height = 256;
+    image.durationsMs = {100};
+    image.frames.assign(1, std::vector<Rgba>(size_t(256 * 256), Rgba{0, 0, 0, 255}));
+    for (int cell = 0; cell < 1024; cell++)
+    {
+        const int x = (cell % 32) * 8, y = (cell / 32) * 8, k = cell % 200;
+        image.frames[0][size_t(y * 256 + x)] = Rgba{uint8_t((k % 32) * 255 / 31), uint8_t((k / 32 + 1) * 255 / 31), 0, 255};
+        image.frames[0][size_t(y * 256 + x + 1)] = Rgba{0, 0, uint8_t((cell / 200 + 1) * 255 / 31), 255};
+    }
+    BakedArt art;
+    std::vector<std::string> errors, warnings;
+    setMarkupColors(0);
+    CHECK(bitmapColorLimit() == 224);
+    CHECK(bakeArt(image, "big", "big.png", art, errors, warnings) && art.bitmap && art.palette.size() > 179);
+    setMarkupColors(3);
+    CHECK(!bakeArt(image, "big", "big.png", art, errors, warnings));
+    CHECK(!errors.empty() && errors.back().find("179 colours") != std::string::npos);
+    setMarkupColors(DL_MARKUP_COLORS_DEFAULT);
 }

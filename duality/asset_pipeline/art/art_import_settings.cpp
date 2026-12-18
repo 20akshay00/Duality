@@ -1,6 +1,7 @@
 #include "duality/asset_pipeline/art/art_import_settings.h"
 
 #include "duality/asset_pipeline/project/color_text.h"
+#include "duality/render/textures/nine_patch.h"
 #include "third_party/nlohmann/json.hpp"
 
 #include <algorithm>
@@ -123,9 +124,19 @@ bool parseImportSettings(const std::string &text, const std::string &path, ArtIm
                 return error("\"depthMap\" is true or false");
             out.depthMap = it.value().get<bool>();
         }
+        else if (it.key() == "ninePatch")
+        {
+            const auto &v = it.value();
+            bool ok = v.is_array() && v.size() == 4;
+            for (size_t i = 0; ok && i < 4; i++)
+                ok = v[i].is_number_integer() && nine_patch::legalMargin(v[i].get<int>());
+            if (!ok)
+                return error("\"ninePatch\" is [left, top, right, bottom], each 8, 16 or 32");
+            out.ninePatch = std::array<int, 4>{v[0].get<int>(), v[1].get<int>(), v[2].get<int>(), v[3].get<int>()};
+        }
         else
             return error("unknown setting \"" + it.key() +
-                         "\" (known: progressFrames, fill, cycles, use, format3d, depthMap)");
+                         "\" (known: progressFrames, fill, cycles, use, format3d, depthMap, ninePatch)");
     }
     if (out.depthMap)
     {
@@ -135,6 +146,9 @@ bool parseImportSettings(const std::string &text, const std::string &path, ArtIm
             return error("\"depthMap\" goes with none of \"format3d\", \"progressFrames\" and \"cycles\"");
         out.use = ArtUse::ThreeD;
     }
+    if (out.ninePatch && (out.use != ArtUse::TwoD || out.progressFrames > 0))
+        return error("\"ninePatch\" is 2D only, and not a progress bar: it goes with neither \"use\" "
+                     "(\"3d\" or \"both\") nor \"progressFrames\"");
     if (j.contains("fill") && out.progressFrames == 0)
         return error("\"fill\" goes with \"progressFrames\"");
     if (out.format3D && out.use == ArtUse::TwoD)

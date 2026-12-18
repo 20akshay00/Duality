@@ -11,7 +11,13 @@
 // C (focusMode All, visible, not F itself): along the pressed direction the
 // distance `ahead` must be positive; the candidate with the least
 // ahead + 2 * |sideways| wins, the first in tree order on a tie. A straight
-// line beats a diagonal, and a near diagonal beats a far straight line.
+// line beats a diagonal, and a near diagonal beats a far straight line. A hand-set
+// neighbour (Control::focusNeighbourDown...) comes first. Controls scrolled out of a
+// ScrollContainer's box count; touches reach only what is drawn.
+//
+// A drag that starts on a control is handed to the nearest container above that takes it
+// (a ScrollContainer, along its axis) unless the control uses drags itself (a slider): the
+// control is released outside its box, and the container gets the gestures from then on.
 
 #pragma once
 
@@ -22,6 +28,9 @@
 
 class Control;
 class Node;
+namespace input {
+struct Gestures;
+}
 struct ScreenLayout;
 
 class GuiInput
@@ -55,6 +64,7 @@ private:
     friend class Control;
     void autofocus(Control &control); // focused at the next update, if nothing has the focus then
     void remove(Control &control);    // leaving the tree: forgotten, without signals
+    static Control *dragTaker(Control &on, const input::Gestures &gestures);
 
     Control *focus_ = nullptr;
     Control *touched_ = nullptr;   // the control the current touch began on

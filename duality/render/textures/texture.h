@@ -29,6 +29,7 @@
 #pragma once
 
 #include "duality/platform/display_state.h"
+#include "duality/render/textures/nine_patch.h"
 #include "duality/render/textures/texture_3d_data.h"
 #include "duality/render/textures/textures_3d.h"
 
@@ -68,6 +69,7 @@ enum class TextureKind : uint8_t
     Background, // for Background2D on an Image layer: distinct tiles and a map
     Bitmap,     // for Background2D on a Bitmap layer: a palette index per pixel, row by row
     Only3D,     // no 2D form: the image's import settings say "use": "3d" (texture3D holds it)
+    NinePatch,  // for NinePatchRect: pieces of several sizes (render/textures/nine_patch.h); its frames are the pieces
 };
 
 // Palette animation (docs/learning/art.html, section 11; an image's import settings, "cycles"): a
@@ -105,6 +107,9 @@ struct TextureData
     // The 3D form (render/textures/texture_3d_data.h), frameCount frames; nullptr if the image has none.
     // With kind Only3D the 2D fields hold only the frames' timing and animations.
     const Texture3DData *texture3D = nullptr;
+    // NinePatch only: the pieces (frameCount is NINE_PATCH_PIECES); `tiles` holds them one after another,
+    // each from a 128-byte block of its own.
+    const NinePatchData *ninePatch = nullptr;
 };
 
 class Texture
@@ -168,6 +173,11 @@ public:
     bool has2D() const { return !data_ || data_->kind != TextureKind::Only3D; }
     // A bitmap (a Bitmap layer's): imported (TextureKind::Bitmap) or a canvas.
     bool isBitmap() const { return canvas_ || (data_ && data_->kind == TextureKind::Bitmap); }
+    // Nine-patch art (NinePatchRect): its frames are pieces of their own sizes; no quad form.
+    const NinePatchData *ninePatch() const { return data_ ? data_->ninePatch : nullptr; }
+    // A frame's size: the texture's, or a nine-patch piece's.
+    int frameWidth(int frame) const { return ninePatch() ? ninePatch()->pieces[frame].width : width_; }
+    int frameHeight(int frame) const { return ninePatch() ? ninePatch()->pieces[frame].height : height_; }
 
     // Bitmaps: the pixels as bitmap palette entries (render/textures/bitmap_palette.h; an imported one's
     // remapped when first acquired), and which rows changed. Each change is a version; the
@@ -209,7 +219,10 @@ public:
     uint32_t quadImage(int frame) const { return textures_3d::frameParameter(quad_, quadFrameBytes_, frame); }
     uint32_t quadPalette() const { return quad_.paletteParameter; }
     // Whether a sprite can show it through OAM (a sprite size with a 2D form); else only as a quad.
-    bool hasOamForm() const { return has2D() && !isBackground() && !isBitmap() && isLegalSize(width_, height_); }
+    bool hasOamForm() const
+    {
+        return has2D() && !isBackground() && !isBitmap() && (ninePatch() || isLegalSize(width_, height_));
+    }
     // Whether it can be shown as a quad at all (OAM form or a stored 3D form).
     bool hasQuadForm() const { return hasOamForm() || texture3D() != nullptr; }
 
@@ -219,7 +232,10 @@ public:
     TileHandle tiles(Engine engine, int frame = 0) const
     {
         const TileHandle t = tiles_[int(engine)];
-        return t.valid() ? TileHandle{t.value + frame * spriteBlocks(width_, height_, format())} : t;
+        if (!t.valid())
+            return t;
+        return TileHandle{t.value + (ninePatch() ? ninePatch()->pieces[frame].block
+                                                 : frame * spriteBlocks(width_, height_, format()))};
     }
     // The palette slot it uses on that engine (render/textures/sprite_palettes.h): for a
     // procedural texture always 0, the shared palette. For a background: its

@@ -100,7 +100,7 @@ void Texture::acquire(Engine screen)
         return;
     }
 
-    DL_ASSERT(isLegalSize(width_, height_), "texture '%s': %dx%d is not a hardware sprite size",
+    DL_ASSERT(ninePatch() || isLegalSize(width_, height_), "texture '%s': %dx%d is not a hardware sprite size",
               name_, width_, height_);
     uploadSprite(screen);
     if (ownPalette_)
@@ -115,7 +115,7 @@ void Texture::acquire(Engine screen)
                                                                    data_->colourCount, data_->cycles,
                                                                    data_->cycleCount))
                                 : uint8_t(sprite_palettes::SHARED_SLOT);
-    if (screen == Engine::Main)
+    if (screen == Engine::Main && !ninePatch()) // a nine-patch's pieces are always hardware sprites
         acquireQuad(); // drawn as quads there when the renderer chooses (with 3D texture memory)
 }
 
@@ -171,6 +171,14 @@ void Texture::uploadSprite(Engine screen)
               "texture '%s': the VRAM recipe gives the %s engine no extended sprite palettes, so no 8bpp sprites "
               "(import it as 4bpp, or choose another recipe)",
               name_, screen == Engine::Main ? "main" : "sub");
+    if (const NinePatchData *patch = ninePatch())
+    {
+        // Pieces of several sizes, each from a block of its own: uploaded as that many one-block
+        // images (16x16 at 4bpp, 16x8 at 8bpp: 128 bytes each).
+        const bool bpp4 = data_->format == SpriteFormat::Bpp4;
+        tiles_[s] = platform::uploadTiles(screen, data_->tiles, 16, bpp4 ? 16 : 8, data_->format, patch->blocks);
+        return;
+    }
     if (data_)
     {
         tiles_[s] = platform::uploadTiles(screen, data_->tiles, width_, height_, data_->format, data_->frameCount);
@@ -300,6 +308,6 @@ void Texture::release(Engine screen)
     tiles_[s] = TileHandle{};
     if (data_)
         sprite_palettes::release(screen, data_->format, paletteSlot_[s]);
-    if (screen == Engine::Main)
+    if (screen == Engine::Main && !ninePatch())
         releaseQuad();
 }

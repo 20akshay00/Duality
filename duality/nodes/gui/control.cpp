@@ -7,6 +7,10 @@ DL_TYPE(Control,
         DL_FIELD(size),
         DL_FIELD(focusMode),
         DL_FIELD(autofocus),
+        DL_FIELD(focusNeighbourLeft),
+        DL_FIELD(focusNeighbourUp),
+        DL_FIELD(focusNeighbourRight),
+        DL_FIELD(focusNeighbourDown),
         DL_SIGNAL(focusEntered),
         DL_SIGNAL(focusExited),
         DL_SIGNAL(touched),
@@ -33,12 +37,39 @@ bool Control::hasPoint(Vector2 world) const
     return world.x >= p.x && world.y >= p.y && world.x < p.x + size.x && world.y < p.y + size.y;
 }
 
+Control *Control::focusNeighbour(Vector2 direction) const
+{
+    const NodeRef<Control> &r = direction.x < 0   ? focusNeighbourLeft
+                                : direction.x > 0 ? focusNeighbourRight
+                                : direction.y < 0 ? focusNeighbourUp
+                                                  : focusNeighbourDown;
+    return r.get();
+}
+
+InheritedState Control::propagate(InheritedState fromParent)
+{
+    InheritedState mine = Node2D::propagate(fromParent);
+    // An item of a ScrollContainer: drawn only if its whole box fits in the container's.
+    if (const ClipBox *clip = fromParent.clip; clip && parent() == clip->content && !fromParent.clipped)
+    {
+        const Vector2 topLeft = globalPosition() - size / 2, bottomRight = topLeft + size;
+        mine.clipped = topLeft.x < clip->topLeft.x || topLeft.y < clip->topLeft.y ||
+                       bottomRight.x > clip->bottomRight.x || bottomRight.y > clip->bottomRight.y;
+        setClippedInTree(mine.clipped);
+    }
+    return mine;
+}
+
 void Control::setFocused(bool focused, bool byNavigation)
 {
     if (Node *f = findChild("Focus"))
         if (Node2D *f2 = f->as<Node2D>())
             f2->visible = focused;
     engineFocusChanged(focused, byNavigation);
+    if (focused)
+        for (Node *p = parent(); p; p = p->parent())
+            if (Control *c = p->as<Control>())
+                c->engineDescendantFocused(*this, byNavigation);
     (focused ? focusEntered : focusExited).emit();
 }
 

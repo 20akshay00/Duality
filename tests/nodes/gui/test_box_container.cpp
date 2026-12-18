@@ -1,9 +1,9 @@
-// HBoxContainer and VBoxContainer (nodes/gui/box_container.h): children laid out by their
+// HBoxContainer and VBoxContainer (nodes/gui/containers/box_container.h): children laid out by their
 // sizes, the separation and the alignment; again after a child is added, removed or hidden.
 
 #include "duality/nodes/gui/button.h"
-#include "duality/nodes/gui/h_box_container.h"
-#include "duality/nodes/gui/v_box_container.h"
+#include "duality/nodes/gui/containers/h_box_container.h"
+#include "duality/nodes/gui/containers/v_box_container.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "tests/check.h"
 

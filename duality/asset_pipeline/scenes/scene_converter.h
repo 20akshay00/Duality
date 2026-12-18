@@ -99,7 +99,8 @@ ConvertResult convertSceneForEditor(const std::string &json, const GameTypeTable
 // The project's screen plan (project.json's "screenPlan"; the standard plan without one): what a
 // scene without its own "screenPlan" gets. loadProjectScreenPlan reads it from a game folder's
 // project.json (true, and the standard plan, if there is none; false, with errors, if invalid),
-// and the project's VRAM recipe with it ("vramRecipe"; the 2D one without).
+// and the project's VRAM recipe with it ("vramRecipe"; the 2D one without), and its markup colours
+// for the art converter's bitmap check (setMarkupColors).
 void setProjectScreenPlan(const ScreenPlan &plan);
 const ScreenPlan &projectScreenPlan();
 void setProjectVramRecipe(const VramRecipe &recipe);

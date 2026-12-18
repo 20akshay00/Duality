@@ -585,6 +585,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   monitor, Dear ImGui vendored) is done: see "Debug tools" above.
 - **The editor's known limitations (kept current; remove an entry when it is fixed):**
   - *Behaviour:*
+    - A ScrollContainer clips in the canvas as in the game: items outside its box are not drawn, and
+      are edited by setting its `scroll` in the inspector or picking them in the scene tree.
     - The preview uses the game's scene and frame memory but the default for every other engine
       limit: a scene past a raised count (more Labels than the default) stops in the preview with
       the limit's message, and Labels are cut at the default length.
@@ -3186,6 +3188,45 @@ catcher shortens it each level). `timeout` is emitted after the restart, so a ha
 Leaving the tree keeps the count; it resumes on re-entering. `waitTime` is capped at 3600 s, where
 `waitTime * 60` still fits in `fx12`.
 
+## Scrolling lists and focus neighbours (F3, 2026-12-18; plan in docs/game-features-plan.md)
+
+`ScrollContainer` shows part of a list too long for its box and scrolls it. Its first child control is
+the content, a `VBoxContainer` or a `GridContainer`, and the content's child controls are the items.
+Each propagation it lays the content out (`Container::sortIfPending`), measures the items' extent along
+its axis, places the content at `scroll` (whole pixels, so an item's sprite and label move together),
+and passes its box down in `InheritedState::clip`. An item checks itself in `Control::propagate`: one
+whose box doesn't fit whole is clipped, and so is everything under it.
+
+A clipped node is still visible: `Node2D::isVisibleInTree()` (what the renderer and touches use) is
+false, `isVisibleBeforeClipping()` (what d-pad navigation and focus loss use) is true. The d-pad can
+therefore move the focus to a hidden item, and `Control::setFocused` tells every control above it
+(`engineDescendantFocused`), so the ScrollContainer scrolls just enough to show it (`followFocus`), with
+a glide of a quarter of the distance a frame (`smoothScroll`).
+
+The stylus: the GUI pass hands a drag that starts on an item to the nearest control above that takes
+it (`engineTakesDrag`: a ScrollContainer with something to scroll, the drag mostly along its axis),
+unless the item uses drags itself (`engineUsesDrag`: sliders). The item is released outside its box,
+so a Button isn't pressed. The container then gets the gestures (`engineGesture`): the list follows the
+stylus, and a flick coasts, slowing by 1/16 a frame. With `pageSnap` the list rests on whole pages the
+length of the box: a drag lets go onto the nearest page, a flick turns one page, and the focus turns to
+the page holding it. `GridContainer` lays out `columns` to a row, each column as wide as its widest cell
+and each row as tall as its tallest. It shares the on-demand layout of the boxes through a new
+`Container` base. Hand-set focus neighbours (`focusNeighbourLeft`, `Up`, `Right`, `Down`) come before
+the nearest control when set and reachable.
+
+**Decided with the owner (2026-12-18):**
+- Clipping hides whole items. A hardware window would clip to the pixel, but it clips by screen area:
+  every other Label and sprite outside the box on that screen would vanish too, and transitions take
+  both windows while they run.
+- No `ItemList` node: a `VBoxContainer` or `GridContainer` inside the ScrollContainer holds the items,
+  so each item is ordinary nodes with their own look.
+- Page snap is in the engine so the launcher's 4x3 folder grid can move onto it, in a later launcher
+  session.
+
+The new containers are in `nodes/gui/containers/`. Measured in melonDS with `examples/showcase/replays/shelf_scroll.txt`
+(20 list items, 24 grid cells): the worst second matched the same scene left idle in every total
+but the GUI pass (37 µs against 18 µs); the idle run's worst second is the scene's start.
+
 ## Stylus gestures (F2, 2026-12-17; plan in docs/game-features-plan.md)
 
 `input::gestures()` gives what the stylus did this frame: `tap`, `doubleTap`, `longPress`,
@@ -3274,6 +3315,50 @@ Examples: the platformer's bat (`examples/platformer/source/bat.h`), the cube ex
   the build with inklecate's message. Tests: tests/third_party/test_inkcpp.cpp (a story played
   through, a full fixed limit, no allocation during play, the string block). Not yet: the DialogueRunner node (D3), inklecate
   in the full zips, inklecate's errors in the editor's Output panel (D5).
+- **Built (D2 text, 2026-12-17): `RichTextLabel`.** A `Label` (it derives from it, in
+  `nodes/2d/text/` with Label) with its own buffer (`DL_RICH_TEXT_LENGTH`, 255 bytes), lines that
+  wrap at a `width`, `lineSpacing`, and a reveal (`revealSpeed` characters a second,
+  `visibleCharacters`, `skipReveal()`, signals `characterRevealed`, `revealEvent(name)`,
+  `revealFinished`). Decisions (owner, 2026-12-17):
+  - **A node of its own**, not more Label properties: Label stays small (128 of them, 47 bytes each).
+  - **Markup is baked on the PC.** BBCode-style tags (`[color]`, `[wait]`, `[speed]`, `[event]`,
+    `[lb]`/`[rb]`) become codes below 0x20 (`render/text/markup_codes.h`), by the scene converter for a
+    RichTextLabel's `text` and by dlstory for an ink story's text (not its tags). A bad tag is a build
+    error; the DS never parses a tag. Text set from code isn't read for markup.
+  - **Markup colours cost bitmap colours.** A palette covers an 8x8 cell, and letters of two
+    colours share cells, so each text palette keeps `DL_MARKUP_COLORS` (default 3, at most 12) more
+    entries, 16p+4 on, after its outline (2) and ink (3). Bitmaps keep 224 - 15 x that (179 by
+    default); the art converter checks each bitmap against the project's value (`setMarkupColors`,
+    set by dlscene and the editor from project.json). A letter's ink replaces what's under it; its outline fills only empty pixels.
+  - **Layout before the reveal.** Lines are worked out when the text, font or width change
+    (`render/text/text_lines.h`), so a word never moves mid-reveal. A reveal draws only the new
+    characters and uploads only the tile rows they touch.
+  Tests: tests/nodes/2d/test_rich_text_label.cpp, and the ink story `tests/data/dialogue/markup.ink`.
+- **Built (D2 frames, 2026-12-18): `NinePatchRect` and `ScreenAnchor2D`** (both in `nodes/gui/`).
+  Decisions (owner, 2026-12-17):
+  - **A frame is hardware sprites**, one per piece, not an image layer (add that only if a game runs
+    short of sprites). An image's import settings give `"ninePatch": [left, top, right, bottom]`,
+    each 8, 16 or 32, so every corner is a sprite size.
+  - **Edges and centre repeat, never stretch, and cover a length exactly.** A sprite is at most 64
+    long, and 64 only when 32 thick, so the converter stores each edge and the centre as pieces of
+    every legal length (64, 32, 16, 8), each repeating that part of the image from its start, and
+    the renderer covers a length longest first (208 = 3 x 64 + 16). A box's sides round down to
+    multiples of 8. A seam shows only where a pattern longer than 8 pixels meets a piece start.
+    A 240x64 box with 16-pixel margins takes 24 of 128 sprites and 3 KB of sprite VRAM.
+  - `render/textures/nine_patch.h` is the one place that says which piece is which size (converter,
+    renderer, editor and tests all use it). A nine-patch texture's frames are its pieces, each from a
+    128-byte block of its own; it has no quad form and no bitmap-sprite alpha copies (a see-through
+    box uses the screen's one sprite alpha). Scale and rotation don't apply (a Control).
+  - **`ScreenAnchor2D`** takes a Node2D's or Node3D's place on the screen plus an offset each frame,
+    after the cameras (`SceneTree::updateCameras`), and works out its subtree again, so a bubble never
+    trails by a frame. 3D targets go through `Camera3D::unprojectPosition` (Godot's name) and
+    `isPositionBehind`; the anchor hides itself while the target is behind the camera. `keepOnScreen`
+    holds it `screenMargin` inside the edges.
+  - `nodes/gui/` passed 25 files: the box containers moved to `nodes/gui/containers/`.
+  Tests: tests/render/test_nine_patch.cpp, tests/asset_pipeline/test_nine_patch_bake.cpp,
+  tests/nodes/gui/test_nine_patch_rect.cpp, tests/nodes/gui/test_screen_anchor2d.cpp. Seen in the
+  showcase's `talk` scene (`build START_SCENE=talk REPLAY=replays/talk_line.txt`): in melonDS 0
+  frames dropped, render 4.8 ms worst, with a 3D box, 2 frames and a revealing line.
 
 ## Rules that keep a 3DS port possible
 

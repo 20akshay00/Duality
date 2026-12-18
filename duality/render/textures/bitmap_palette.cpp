@@ -1,5 +1,6 @@
 #include "duality/render/textures/bitmap_palette.h"
 
+#include "duality/core/memory/engine_limits.h"
 #include "duality/platform/platform.h"
 
 namespace {
@@ -25,7 +26,8 @@ bool reserved(int entry)
 {
     if (entry == 0 || entry == 15 * 16 + 1) // the backdrop; the debug text's ink
         return true;
-    return entry < 15 * 16 && (entry % 16 == 2 || entry % 16 == 3); // the label palettes' outline and ink
+    // The label palettes' outline (2), ink (3) and markup colours (4 on: render/text/label_text.h).
+    return entry < 15 * 16 && entry % 16 >= 2 && entry % 16 < 4 + DL_MARKUP_COLORS;
 }
 
 uint8_t acquire(uint16_t rgb15)

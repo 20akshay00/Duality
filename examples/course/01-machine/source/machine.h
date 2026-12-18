@@ -10,7 +10,7 @@
 #include "duality/core/color.h"
 #include "duality/core/input/input.h"
 #include "duality/core/math/scalar/fixed.h"
-#include "duality/nodes/2d/canvas/label.h"
+#include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/renderer.h"

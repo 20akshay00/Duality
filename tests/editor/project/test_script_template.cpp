@@ -20,7 +20,7 @@ TypeCatalog catalog()
         { "name": "Coin", "base": "Node2D", "constructible": true } ] })";
     const char *DOCS = R"({ "types": [
         { "name": "Sprite2D", "file": "C:/games/duality/duality/nodes/2d/canvas/sprite2d.h", "line": 30 },
-        { "name": "Label", "file": "../../duality/nodes/2d/canvas/label.h", "line": 20 },
+        { "name": "Label", "file": "../../duality/nodes/2d/text/label.h", "line": 20 },
         { "name": "Camera2D", "file": "duality/nodes/2d/canvas/camera2d.h", "line": 20 },
         { "name": "Walker", "file": "source/actors/walker.h", "line": 8 },
         { "name": "Coin", "file": "source/platformer.cpp", "line": 99 } ] })";
@@ -64,7 +64,7 @@ TEST(script_base_is_included_as_game_code_includes_it)
     const TypeCatalog c = catalog();
     std::string problem;
     CHECK(scriptBaseInclude(*c.find("Sprite2D"), "source", problem) == "duality/nodes/2d/canvas/sprite2d.h");
-    CHECK(scriptBaseInclude(*c.find("Label"), "source", problem) == "duality/nodes/2d/canvas/label.h");
+    CHECK(scriptBaseInclude(*c.find("Label"), "source", problem) == "duality/nodes/2d/text/label.h");
     CHECK(scriptBaseInclude(*c.find("Camera2D"), "source", problem) == "duality/nodes/2d/canvas/camera2d.h");
     CHECK(scriptBaseInclude(*c.find("Walker"), "source", problem) == "actors/walker.h");
     CHECK(scriptBaseInclude(*c.find("Walker"), "source/actors", problem) == "walker.h" && problem.empty());

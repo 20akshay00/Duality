@@ -11,13 +11,11 @@
 // one, `alignment` puts it at the box's start, centre or end. Other children (a Sprite2D
 // background) stay where they are.
 //
-// Layout costs nothing per frame: it happens when the container enters the tree, when a
-// child is added or removed, and after queueSort() (call it after changing a child's size
-// or visibility in code), at the next propagation (the game's frame, the editor's preview).
+// Layout is on demand (container.h).
 
 #pragma once
 
-#include "duality/nodes/gui/control.h"
+#include "duality/nodes/gui/containers/container.h"
 
 /// Where a container's children go along it when they don't fill it.
 enum class BoxAlignment : uint8_t
@@ -51,14 +49,11 @@ DL_ENUM(BoxAlignment,
 ///       "props": { "position": [128, 320], "separation": 6 } },
 ///     { "name": "Play", "type": "Button", "parent": "Menu", "props": { "size": [96, 18] } }
 ///
-/// Layout costs nothing per frame. It runs when the container enters the tree and when a child is
-/// added or removed; after changing a child's size or visibility in code, call `queueSort()`:
-///
-///     menu->getNode<Button>("Continue")->visible = false;
-///     menu->queueSort();
-class BoxContainer : public Control
+/// Layout costs nothing per frame; after changing a child's size or visibility in code, call
+/// `queueSort()`.
+class BoxContainer : public Container
 {
-    DL_NODE(BoxContainer, Control)
+    DL_NODE(BoxContainer, Container)
 
 public:
     /// The gap between two children, in pixels.
@@ -68,19 +63,8 @@ public:
     /// @group Container
     BoxAlignment alignment = BoxAlignment::Begin;
 
-    /// Lays the children out again at the next transform update: call it after changing a child's size
-    /// or visibility in code (adding or removing a child does it already).
-    void queueSort() { sortPending_ = true; }
-
-    InheritedState propagate(InheritedState fromParent) override;
-
 protected:
     BoxContainer() = default; // abstract: HBoxContainer or VBoxContainer
     virtual bool vertical() const = 0;
-    void engineEnterTree() override;
-    void engineChildrenChanged() override { queueSort(); }
-
-private:
-    void sortChildren();
-    bool sortPending_ = true;
+    void sortChildren() override;
 };

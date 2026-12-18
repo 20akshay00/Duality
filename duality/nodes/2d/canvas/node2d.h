@@ -116,7 +116,12 @@ public:
     Vector2 globalPosition() const { return globalTransform_.origin; }
     /// Whether the node is drawn: it and all its 2D ancestors are visible (as of the end of the previous
     /// frame).
-    bool isVisibleInTree() const { return visibleInTree_; }
+    ///
+    /// False also for an item scrolled out of its ScrollContainer's box (see isVisibleBeforeClipping()).
+    bool isVisibleInTree() const { return visibleInTree_ && !clippedInTree_; }
+    /// Whether it and all its 2D ancestors are visible, even if a ScrollContainer has scrolled it out of
+    /// its box. The d-pad can still move the focus to such a control; it is scrolled back into view.
+    bool isVisibleBeforeClipping() const { return visibleInTree_; }
     // What the node is drawn with: its ancestors' modulates, its own and its selfModulate
     // (from the end of the previous frame, like the global transform).
     Color drawnModulate() const { return modulateInTree_ * selfModulate; }
@@ -134,16 +139,22 @@ protected:
         modulateInTree_ = fromParent.modulate * modulate;
         const int own = mosaic < 1 ? 1 : mosaic > 16 ? 16 : mosaic;
         mosaicInTree_ = uint8_t(own > fromParent.mosaic ? own : fromParent.mosaic);
-        return {&globalTransform_, visibleInTree_, modulateInTree_, mosaicInTree_};
+        clippedInTree_ = fromParent.clipped;
+        return {&globalTransform_, visibleInTree_, modulateInTree_, mosaicInTree_, clippedInTree_, fromParent.clip};
     }
+    // Without the ClipBox, which lives only during propagation: a child added between two
+    // propagations is clipped at the next one, before anything is drawn.
     InheritedState passedToChildren() const override
     {
-        return {&globalTransform_, visibleInTree_, modulateInTree_, mosaicInTree_};
+        return {&globalTransform_, visibleInTree_, modulateInTree_, mosaicInTree_, clippedInTree_};
     }
+    // A Control (an item of a ScrollContainer) sets it after Node2D::propagate.
+    void setClippedInTree(bool clipped) { clippedInTree_ = clipped; }
 
 private:
     Transform2D globalTransform_;
     bool visibleInTree_ = true;
+    bool clippedInTree_ = false; // scrolled out of a ScrollContainer's box: not drawn
     Color modulateInTree_ = Color::white(); // the ancestors' modulates times this one's
     uint8_t mosaicInTree_ = 1;              // the largest mosaic of it and its ancestors
 };

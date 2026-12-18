@@ -1,25 +1,11 @@
-#include "duality/nodes/gui/box_container.h"
+#include "duality/nodes/gui/containers/box_container.h"
 
 DL_TYPE(BoxContainer,
         DL_FIELD(separation),
         DL_FIELD(alignment));
 
-void BoxContainer::engineEnterTree()
-{
-    Control::engineEnterTree();
-    queueSort();
-}
-
-InheritedState BoxContainer::propagate(InheritedState fromParent)
-{
-    if (sortPending_)
-        sortChildren(); // before the children take their transforms from this one
-    return Control::propagate(fromParent);
-}
-
 void BoxContainer::sortChildren()
 {
-    sortPending_ = false;
     const bool v = vertical();
     auto along = [v](Vector2 p) { return v ? p.y : p.x; };
 

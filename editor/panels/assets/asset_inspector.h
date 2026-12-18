@@ -64,6 +64,7 @@ private:
     std::optional<SceneFacts> scene_;
 
     void drawArt(const ProjectFileEntry &file, const ProjectAssets &assets, CanvasTextures &textures);
+    void drawNinePatch(const BakedArt &art, const Texture &texture, CanvasTextures &textures);
     void drawMap(const ProjectFileEntry &file, const ProjectAssets &assets, CanvasTextures &textures);
     void drawFont(const ProjectFileEntry &file, CanvasTextures &textures);
     void drawEffect(const std::string &absolutePath, AssetAudio &audio);

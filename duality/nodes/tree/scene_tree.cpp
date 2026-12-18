@@ -2,6 +2,7 @@
 #include "duality/render/textures/screen_plan_change.h"
 
 #include "duality/nodes/2d/canvas/camera2d.h"
+#include "duality/nodes/gui/screen_anchor2d.h"
 
 #include "duality/audio/audio.h"
 #include "duality/core/assert.h"
@@ -428,6 +429,32 @@ void SceneTree::updateCameras(const ScreenLayout &layout)
     for (int i = 0; i < cameraCount_; i++)
         if (cameras_[i]->enabled)
             cameras_[i]->updateView(layout);
+    // Anchors after the cameras (a 2D target's place on the screen depends on the view), then
+    // their subtrees' transforms again, as they moved after propagate().
+    for (ScreenAnchor2D *a = anchors_; a; a = a->nextAnchor)
+        if (a->follow(*this, layout))
+            a->propagateTree(a->receivedFromParent());
+}
+
+void SceneTree::addAnchor(ScreenAnchor2D &anchor)
+{
+    // At the end: in the order they entered, so an anchor inside another moves after it.
+    ScreenAnchor2D **end = &anchors_;
+    while (*end)
+        end = &(*end)->nextAnchor;
+    anchor.nextAnchor = nullptr;
+    *end = &anchor;
+}
+
+void SceneTree::removeAnchor(ScreenAnchor2D &anchor)
+{
+    for (ScreenAnchor2D **a = &anchors_; *a; a = &(*a)->nextAnchor)
+        if (*a == &anchor)
+        {
+            *a = anchor.nextAnchor;
+            anchor.nextAnchor = nullptr;
+            return;
+        }
 }
 
 const Camera2D *SceneTree::cameraFor(Engine screen) const

@@ -200,6 +200,31 @@ def track(x, y):
     return rgb(56, 160, 64) if kind == "grassA" else rgb(48, 146, 58)
 
 
+# --- dialogue frames: nine-patch art (NinePatchRect), cut by margins in their import settings -------
+
+def rounded_panel(size, radius, outline, border, fill, border_width):
+    """A square panel with rounded corners: a dark outline, a light border, a flat fill."""
+    def pixel(x, y):
+        # Distance outside the rounded rectangle's inner corner circles (0 inside the straight parts).
+        cx = min(max(x + 0.5, radius), size - radius)
+        cy = min(max(y + 0.5, radius), size - radius)
+        d = radius - math.hypot(x + 0.5 - cx, y + 0.5 - cy)  # depth inside the shape, in pixels
+        if d < 0:
+            return CLEAR
+        if d < 1:
+            return outline
+        if d < 1 + border_width:
+            return border
+        return fill
+    return pixel
+
+
+def write_import(name, settings):
+    with open(os.path.join(ART, name + ".import.json"), "w", newline="\n") as f:
+        f.write(settings + "\n")
+    print("wrote art/%s.import.json" % name)
+
+
 if __name__ == "__main__":
     os.makedirs(ART, exist_ok=True)
     write_png("floor", 128, 128, floor)
@@ -209,3 +234,9 @@ if __name__ == "__main__":
     write_png("night", 256, 192, night)
     write_png("water", 256, 192, water)
     write_png("track", 512, 512, track)
+    # A dialogue box: 48x48, margins 16 (corners 16x16, edges and centre repeated).
+    write_png("dialogue_box", 48, 48, rounded_panel(48, 9, rgb(10, 8, 30), rgb(230, 210, 150), rgb(28, 30, 70), 2))
+    write_import("dialogue_box", '{ "ninePatch": [16, 16, 16, 16] }')
+    # A speech bubble: 24x24, margins 8.
+    write_png("bubble", 24, 24, rounded_panel(24, 6, rgb(20, 20, 30), rgb(255, 255, 255), rgb(250, 250, 240), 1))
+    write_import("bubble", '{ "ninePatch": [8, 8, 8, 8] }')

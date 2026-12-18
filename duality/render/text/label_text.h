@@ -4,8 +4,9 @@
 // is drawn now) for it.
 //
 // Per screen it keeps:
-//   - palettes 0..14, one per distinct (ink, outline) pair, reference-counted;
-//     palette entries 3 and 2 are the ink and the outline (Font::INK, Font::EDGE);
+//   - palettes 0..14, one per distinct (ink, outline, markup colours) set, reference-counted;
+//     palette entries 3 and 2 are the ink and the outline (Font::INK, Font::EDGE), 4 on the
+//     markup colours of a RichTextLabel (up to DL_MARKUP_COLORS);
 //   - the layer's tiles: tile 0 stays blank, the rest are handed out as strips,
 //     first fit; a RAM copy of all of them, into which strips are drawn;
 //   - the range of tiles drawn since the last frame, which the renderer passes to
@@ -18,22 +19,11 @@
 
 #include "duality/core/color.h"
 #include "duality/platform/display_state.h"
+#include "duality/render/text/text_lines.h" // Align
 
 #include <cstdint>
 
 class Font;
-
-// Where a text sits relative to its position.
-/// Where a line of text sits relative to its position.
-enum class Align : uint8_t
-{
-    /// The position is the text's left end.
-    Left,
-    /// The position is the text's middle.
-    Center,
-    /// The position is the text's right end.
-    Right,
-};
 
 namespace label_text {
 
@@ -49,6 +39,13 @@ struct TextBox
     int x = 0, y = 0;       // world pixels: the left / centre / right end (align), top
     bool visible = true;
     const char *name = "";  // for messages
+    // A RichTextLabel's (nullptr for a Label): where its layout is kept, worked out again when the
+    // strip is `changed`. The text then has markup codes (markup_codes.h) and may break into lines.
+    text_lines::TextLines *lines = nullptr;
+    int wrapWidth = 0;          // pixels; 0: lines break only at '\n'
+    int lineSpacing = 0;        // pixels added between lines
+    int visibleCount = -1;      // the characters shown (markup_codes.h's isShownCharacter); -1: all
+    Color markupTint = Color::white(); // the node's modulate, for the markup colours
 };
 
 // How a text is drawn now: its strip of tiles and palette. Its owner (a Label)
@@ -63,6 +60,7 @@ struct TileStrip
     int8_t offsetX = 0, offsetY = 0;      // the text's position within its first cell
     int16_t minX = 0, width = 0;          // the text's measured pixel extent (pen at 0)
     bool changed = true;                  // text or font changed since drawn (colours are the palette's)
+    uint16_t drawnCount = 0;              // rich text: the characters drawn so far (a reveal adds the rest)
 };
 
 // Called by the renderer for each label, in tree order, after the screen's maps

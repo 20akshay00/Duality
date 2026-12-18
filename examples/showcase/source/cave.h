@@ -16,7 +16,7 @@
 
 #include "duality/audio/audio.h"
 #include "duality/core/input/input.h"
-#include "duality/nodes/2d/canvas/label.h"
+#include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/2d/effects/screen_window.h"
 #include "duality/nodes/object/node_ref.h"

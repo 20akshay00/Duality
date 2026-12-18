@@ -42,6 +42,10 @@ settings and saves beside it). From PowerShell run `.cmd` files as
 - The owner runs melonDS, DeSmuME and a DSi and reports; launch GUIs muted, with few screenshots, never
   stealing focus. Never claim a visual result without it being seen.
 - Where things are, before searching: the map below, then the folder's own `CLAUDE.md` where it has one.
+- **Change the engine in your own worktree, never in this folder** (`git worktree add ../duality-NAME -b
+  NAME`; build and test there, merge into main when done). This folder holds committed main only: the
+  games (`../launcher`, `../familiar`) build against it, and half-done work here breaks their builds
+  or forces them into a fresh worktree, a full engine rebuild of about 10 minutes.
 
 ## Keeping it navigable
 

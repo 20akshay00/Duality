@@ -42,6 +42,7 @@
 #include "duality/platform/display_state.h"
 #include "duality/render/textures/texture.h"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -85,11 +86,26 @@ struct BakedArt
     // name, art size, frames' timing and animations above are set; the 3D form, if made, here.
     bool has2D = true;
     std::optional<BakedTexture3D> texture3D;
+    // Import settings "ninePatch": the pieces (render/textures/nine_patch.h), laid out in `tiles`,
+    // and frameCount NINE_PATCH_PIECES; width and height are the image's.
+    std::optional<NinePatchData> ninePatch;
     int cellsWide() const { return (width + 7) / 8; }
     int cellsHigh() const { return (height + 7) / 8; }
 
     int bytesPerFrame() const { return width * height * (format == SpriteFormat::Bpp4 ? 1 : 2) / 2; }
 };
+
+// Bake an image with "ninePatch" margins (left, top, right, bottom; each 8, 16 or 32) into its
+// pieces. One frame; any size that leaves a centre.
+bool bakeNinePatch(const ArtImage &image, const std::array<int, 4> &margins, const std::string &name,
+                   const std::string &path, BakedArt &out, std::vector<std::string> &errors,
+                   std::vector<std::string> &warnings);
+
+// The game's markup colours (project.json's "markupColors", Engine limits): each takes bitmaps 15
+// of their 224 colours (render/textures/bitmap_palette.h), so a bitmap may have fewer. The build and
+// the editor set it from the project; until then it is the engine's default.
+void setMarkupColors(int markupColors);
+int bitmapColorLimit(); // 224 - 15 x the markup colours
 
 // Bake an image. `path` is only used in messages. `asBackground`: a background
 // texture whatever its size (tile sets, map_converter.h).

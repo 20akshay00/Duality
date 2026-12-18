@@ -54,7 +54,8 @@ struct Walk
     const SceneBudgetBook &book;
     const SceneSource &sources;
     const BudgetedNodeOf &kindOf;
-    bool spritesOn3D = true; // false: the scene shows only the sub engine's screen
+    bool spritesOn3D = true; // false: the scene shows only the sub engine's screen, or its recipe gives 3D
+                             // no texture memory (Texture::uploadQuad: then sprites are drawn through OAM)
     SceneBudget &out;
     std::vector<std::string> textures; // distinct, in the order first met; "\x01rear" for a rear plane
     std::set<std::string> seen;
@@ -142,7 +143,8 @@ struct Walk
         }
         case BudgetedNode::Sprite:
         {
-            // Sprite2D::acquireTexture: a sprite on the main engine's screen also holds its quad form.
+            // Sprite2D::acquireTexture: a sprite on the main engine's screen also holds its quad form, when the
+            // recipe gives 3D texture memory (spritesOn3D).
             const std::string screens = prop(n, "screens");
             if (!spritesOn3D || screens == "Bottom")
                 return;
@@ -341,9 +343,12 @@ SceneBudget sceneBudget(const std::string &sceneJson, const SceneSource &sources
         if (!parseVramRecipe(scene["vramRecipe"], recipe, problem))
             return out; // likewise
     }
+    const VramAssignment vram = assignVram(recipe);
     Walk walk{book, sources, kindOf, true, out, {}, {}};
-    // A Single scene on the bottom screen is the sub engine's by default: its sprites take no 3D memory.
-    walk.spritesOn3D = !(scene.value("layout", "") == "Single" && scene.value("screen", "") == "Bottom");
+    // A Single scene on the bottom screen is the sub engine's by default, and a recipe without 3D texture
+    // memory draws every sprite through OAM: either way its sprites take no 3D memory.
+    walk.spritesOn3D = !(scene.value("layout", "") == "Single" && scene.value("screen", "") == "Bottom") &&
+                       vram.textureSlots != 0;
     walk.nodes(scene, 0);
     if (out.polygons * 100 > MAX_POLYGONS * WARN_PERCENT || out.vertices * 100 > MAX_VERTICES * WARN_PERCENT)
     {
@@ -365,7 +370,6 @@ SceneBudget sceneBudget(const std::string &sceneJson, const SceneSource &sources
         out.warnings.push_back(text);
     }
 
-    const VramAssignment vram = assignVram(recipe);
     out.slotMask = vram.textureSlots;
     out.paletteBytesMapped = vram.texturePaletteBytes;
     if (walk.textures.empty())

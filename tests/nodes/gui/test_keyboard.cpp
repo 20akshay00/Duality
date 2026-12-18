@@ -5,7 +5,7 @@
 #include "duality/asset_pipeline/fonts/font_converter.h"
 #include "duality/asset_pipeline/scenes/scene_writer.h"
 #include "duality/core/input/input.h"
-#include "duality/nodes/2d/canvas/label.h"
+#include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/gui/keyboard.h"
 #include "duality/nodes/tree/gui_input.h"
 #include "duality/nodes/tree/scene_stage.h"

@@ -80,7 +80,7 @@ public:
 
     /// The text: one line of at most 47 characters (Engine limits) and 256 pixels; characters the font lacks are drawn
     /// as '?'.
-    const char *text() const { return text_; }
+    const char *text() const { return buffer_; }
     void setText(const char *text);
     /// Sets the text printf-style: `score->format("Score %d", points)`.
     ///
@@ -99,8 +99,8 @@ public:
     void setOutlineColor(Color color);
 
     // What the renderer draws (render/text/label_text.h): text, font, colours and the
-    // global position, as of the last propagation.
-    label_text::TextBox textBox() const;
+    // global position, as of the last propagation. A RichTextLabel adds its layout.
+    virtual label_text::TextBox textBox() const;
 
     // How this label is currently drawn, kept by render/text/label_text.cpp. `mutable`:
     // the renderer works on a const tree, and this is a cache of its own output,
@@ -108,12 +108,17 @@ public:
     mutable label_text::TileStrip strip;
 
 protected:
+    // A RichTextLabel's: its own, larger buffer for the text (`capacity` characters and the '\0').
+    Label(char *buffer, int capacity) : buffer_(buffer), capacity_(capacity) { buffer_[0] = '\0'; }
     void engineExitTree() override;
-
-private:
+    // After the text changed (a RichTextLabel starts its reveal).
+    virtual void textChanged() {}
     void changed() { strip.changed = true; }
 
+private:
     char text_[MAX_LENGTH + 1] = "";
+    char *buffer_ = text_;
+    int capacity_ = MAX_LENGTH;
     const Font *font_ = nullptr;
     Color color_ = Color::rgb(31, 31, 31);
     Color outlineColor_ = Color::rgb(2, 2, 3);

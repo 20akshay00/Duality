@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "duality/nodes/gui/box_container.h"
+#include "duality/nodes/gui/containers/box_container.h"
 
 /// Lays out its child controls in a column, top to bottom.
 ///

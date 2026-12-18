@@ -97,6 +97,19 @@ AssetReport artReport(const BakedArt &art)
     const bool bpp4 = art.format == SpriteFormat::Bpp4;
     if (!art.has2D)
         r.facts.push_back({"Kind", "3D texture only (import settings \"use\": \"3d\"): no sprite or background"});
+    else if (art.ninePatch)
+    {
+        const NinePatchData &p = *art.ninePatch;
+        r.facts.push_back({"Kind", std::to_string(art.width) + " x " + std::to_string(art.height) +
+                                       " nine-patch for a NinePatchRect, margins " + std::to_string(p.left) + " " +
+                                       std::to_string(p.top) + " " + std::to_string(p.right) + " " +
+                                       std::to_string(p.bottom) + " (left, top, right, bottom)"});
+        r.facts.push_back({"Colours", std::to_string(colours) + (bpp4 ? ", 4bpp (a 16-colour palette)"
+                                                                      : ", 8bpp (an extended palette)")});
+        const int all = p.blocks * SPRITE_BLOCK_BYTES;
+        r.facts.push_back({"VRAM", byteSize(uint64_t(all)) + " (corners, and edges and centre in pieces 8 to 64 "
+                                   "long), " + percent(all, SPRITE_VRAM) + " of a screen's 128 KB"});
+    }
     else if (art.background)
     {
         r.facts.push_back({"Kind", std::to_string(art.width) + " x " + std::to_string(art.height) +
