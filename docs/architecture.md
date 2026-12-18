@@ -3394,6 +3394,31 @@ Examples: the platformer's bat (`examples/platformer/source/bat.h`), the cube ex
   showcase's `talk` scene (dialogue/talk.ink; `build START_SCENE=talk REPLAY=replays/talk_story.txt`
   plays it through, choices and a restart): in melonDS 0 frames dropped, slowest frame 8.0 ms. Not
   yet measured on the DSi.
+- **D5, the editor's Story panel** (2026-12-18, owner's choices). A double-click on a story in
+  FileSystem opens it beside the scene tabs: its text on the left in a text editor, and a
+  play-through on the right. First built read only (text edited outside, as scripts are,
+  editor-plan 5.10); after trying it the owner chose to edit in place, since switching windows
+  while testing was tiresome. The editor is ImGuiColorTextEdit (vendored, one local change: its
+  colouring callback gets the line's start), coloured by our ink tokenizer; Ctrl+S saves,
+  inklecate's errors are marked on their lines, and unsaved text is saved when the panel or the
+  project closes or the editor quits. "Open in code editor" stays for large edits; a change made
+  there is read in unless the panel has unsaved text. While the text has the keyboard the app's
+  shortcuts stand down. The ink limits are a folded table (peak, now, capacity); the header
+  names the fullest.
+  - **The play-through runs in the editor** on the engine's own `LoadedStory`
+    (`LoadedStory::openBytes`, a story outside the engine's list), so its lines, tags, choices and
+    `DL_INK_*` limits are the game's; an engine stop shows as a message and the editor carries on.
+  - **Compiled as the build does**: inklecate, then dlstory, into `build/editor/dialogue/` (apart from
+    the game build's files). The editor builds dlstory. A save of any `.ink` in `dialogue/` compiles
+    again and restarts the play-through. inklecate's errors (`ERROR: 'file' line N: ...`) are read
+    as build problems: the Problems panel lists them, a click opens the file at the line.
+  - **Variables and knots come from inklecate's JSON** (its `global decl` and named containers):
+    inkcpp finds a global by a hash of its name and can't list them. Ints, bools and strings are shown
+    and can be changed while playing; floats and lists are named, not shown.
+  - **Step back restores a save** taken before each choice, not a replay, so it is exact even
+    where the story uses randomness (inkcpp seeds it from the clock).
+  Tests: tests/editor/project/test_story_outline.cpp, test_story_playthrough.cpp,
+  tests/editor/panels/test_ink_tokens.cpp, inklecate's lines in test_build_problems.cpp.
 
 ## Rules that keep a 3DS port possible
 

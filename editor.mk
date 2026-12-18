@@ -62,6 +62,8 @@ ifneq ($(DEBUG),1)
 $(HOT_3D_OBJS): CXXFLAGS := -std=c++20 -O2 -g -Wall -Wextra -I. -I$(IMGUI_DIR) $(SDL_CFLAGS)
 endif
 IMGUI_OBJS := $(patsubst %.cpp,$(OUT)/obj/%.o,$(IMGUI_SRCS))
+# ImGuiColorTextEdit, the Story panel's text editor (third_party/imgui_color_text_edit/README.md).
+TEXT_EDIT_OBJS := $(OUT)/obj/third_party/imgui_color_text_edit/TextEditor.o
 # ptexconv (C), the 3D texture converter's encoder (third_party/ptexconv/README.md).
 PTEXCONV_ROOT := .
 include third_party/ptexconv/ptexconv.mk
@@ -88,10 +90,21 @@ ifeq ($(OS),Windows_NT)
     EDITOR_DLLS := $(patsubst /ucrt64/bin/%,$(OUT)/%,$(wildcard /ucrt64/bin/SDL3.dll /ucrt64/bin/libwinpthread-1.dll))
 endif
 
-.PHONY: all clean
-all: $(EXE) $(EDITOR_DLLS)
+# dlstory, which the Story panel runs after inklecate (editor/project/builds/story_compiler.h): the
+# same program duality.mk builds for games, in the same place.
+DLSTORY      := build/tools/dlstory$(EXE_SUFFIX)
+DLSTORY_SRCS := tools/dlstory/main.cpp duality/asset_pipeline/fonts/markup_baker.cpp \
+                duality/asset_pipeline/project/color_text.cpp
 
-$(EXE): $(OBJS) $(IMGUI_OBJS) $(ICON_RES)
+.PHONY: all clean
+all: $(EXE) $(EDITOR_DLLS) $(DLSTORY)
+
+$(DLSTORY): $(DLSTORY_SRCS) duality/render/text/markup_codes.h $(INKCPP_COMPILER_SRCS)
+	@echo "  LD      $@"
+	@mkdir -p $(@D)
+	@$(HOST_CXX) $(INKCPP_COMPILER_FLAGS) -I. $(STATIC_RUNTIME) -o $@ $(DLSTORY_SRCS) $(INKCPP_COMPILER_SRCS)
+
+$(EXE): $(OBJS) $(IMGUI_OBJS) $(TEXT_EDIT_OBJS) $(ICON_RES)
 	@echo "  LD      $@"
 	@$(HOST_CXX) -o $@ $^ $(SDL_LIBS) $(STATIC_RUNTIME)
 
@@ -120,6 +133,11 @@ $(OUT)/obj/$(IMGUI_DIR)/%.o: $(IMGUI_DIR)/%.cpp
 	@mkdir -p $(@D)
 	@$(HOST_CXX) $(IMGUI_CXXFLAGS) -MMD -MP -c -o $@ $<
 
+$(OUT)/obj/third_party/imgui_color_text_edit/%.o: third_party/imgui_color_text_edit/%.cpp
+	@echo "  CXX     [imgui_color_text_edit] $*.cpp"
+	@mkdir -p $(@D)
+	@$(HOST_CXX) $(IMGUI_CXXFLAGS) -w -MMD -MP -c -o $@ $<
+
 # (More specific than the rule below: vendored C++ without the warnings and UBSan.)
 $(OUT)/obj/third_party/meshoptimizer/%.o: third_party/meshoptimizer/%.cpp
 	@echo "  CXX     [meshoptimizer] $*.cpp"
@@ -145,4 +163,4 @@ clean:
 	@echo "  CLEAN   $(OUT)"
 	@rm -rf $(OUT)
 
--include $(OBJS:.o=.d) $(IMGUI_OBJS:.o=.d)
+-include $(OBJS:.o=.d) $(IMGUI_OBJS:.o=.d) $(TEXT_EDIT_OBJS:.o=.d)

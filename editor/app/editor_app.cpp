@@ -234,6 +234,7 @@ void EditorApp::setWindowIcon()
 void EditorApp::shutdown()
 {
     settings_.save();
+    storyPanel_.close(); // saves the story's unsaved text
     // The preview's nodes use the assets' textures and maps: they go first.
     preview_.reset();
     alongside_.reset();
@@ -313,6 +314,8 @@ void EditorApp::closeProject()
     assets_.clear();
     registry_.watch("", engineFolder_);
     watcher_.watch("");
+    storyPanel_.close();
+    storyCompiler_.follow("", "", "");
     inspectFile_ = false;
     project_ = EditorProject();
     refreshProjectList(true);
@@ -991,6 +994,7 @@ void EditorApp::fileAction(const FileSystemAction &action, std::string &openScen
     {
     case Kind::OpenScene: openScene = action.name; break;
     case Kind::OpenScript: codeEditor_.open(codeEditorCommand(), {{path, 1}}); break;
+    case Kind::OpenStory: openStory(action.name); break;
     case Kind::OpenExternal: openExternally(path); break;
     case Kind::ShowInFolder:
     {
@@ -1234,7 +1238,10 @@ void EditorApp::openExternally(const std::string &path)
         }
     }
     if (!SDL_OpenURL(url.c_str()))
-        log_.error(path + ": can't open it (" + SDL_GetError() + ")");
+        // Windows' message for a file no program is set to open reads "The operation completed
+        // successfully": say what it means instead.
+        log_.error(path + ": can't open it: no program is set to open this kind of file, or it didn't start (" +
+                   SDL_GetError() + ")");
 }
 
 void EditorApp::openQuickOpen()
@@ -1719,6 +1726,55 @@ void EditorApp::drawProblems()
     drawDsiQuestion();
 }
 
+void EditorApp::openStory(const std::string &story)
+{
+    storyPanel_.open(project_.folder(), story);
+    storyCompiler_.follow(engineFolder_, project_.folder(), story);
+    ImGui::SetWindowFocus(StoryPanel::WINDOW_ID); // its tab to the front, if it was open already
+}
+
+void EditorApp::drawStory(ImGuiID centralNode)
+{
+    if (std::optional<StoryCompileResult> result = storyCompiler_.poll())
+    {
+        problemsPanel_.set("Story", result->problems);
+        storyPanel_.compiled(*result);
+        if (!result->ok)
+        {
+            log_.error("The story \"" + result->story + "\" doesn't compile:");
+            size_t from = 0;
+            while (from < result->output.size())
+            {
+                size_t end = result->output.find('\n', from);
+                if (end == std::string::npos)
+                    end = result->output.size();
+                std::string line = result->output.substr(from, end - from);
+                if (!line.empty() && line.back() == '\r')
+                    line.pop_back();
+                if (line.rfind("ERROR", 0) == 0 || line.find("error:") != std::string::npos)
+                    log_.error(line);
+                else if (!line.empty())
+                    log_.info(line);
+                from = end + 1;
+            }
+        }
+    }
+    if (!storyPanel_.isOpen())
+        return;
+    ImGui::SetNextWindowDockID(centralNode, ImGuiCond_FirstUseEver); // beside the scene tabs
+    const std::string story = storyPanel_.story();
+    const StoryPanel::Request request = storyPanel_.draw(fonts_.mono);
+    if (!request.saveError.empty())
+        log_.error(request.saveError);
+    if (request.openInCodeEditor)
+        codeEditor_.open(codeEditorCommand(), {{projectPath("dialogue/" + story + ".ink"), request.line}});
+    if (!storyPanel_.isOpen()) // its close button
+    {
+        storyCompiler_.follow("", "", "");
+        problemsPanel_.set("Story", {});
+    }
+}
+
 void EditorApp::openProblem(const BuildProblem &problem)
 {
     const std::string path = buildProblemPath(project_.folder(), problem);
@@ -1732,6 +1788,11 @@ void EditorApp::openProblem(const BuildProblem &problem)
     if (!std::filesystem::exists(utf8Path(path)))
     {
         log_.warning("There is no " + path);
+        return;
+    }
+    if (storyPanel_.isOpen() && path == projectPath("dialogue/" + storyPanel_.story() + ".ink"))
+    {
+        storyPanel_.goToLine(problem.line); // the story's own text, in its panel
         return;
     }
     codeEditor_.open(codeEditorCommand(), {{path, std::max(problem.line, 1)}});
@@ -1847,6 +1908,7 @@ void EditorApp::drawProjectWindows()
         inspectFile_ = true;
     outputPanel_.draw(log_);
     drawProblems();
+    drawStory(central ? central->ID : dockspace);
     if (std::optional<std::string> page = docsPanel_.draw(assets_.catalog(), central ? central->ID : dockspace, fonts_))
         openExternally(engineFolder_ + "/docs/learning/" + *page);
     if (project_.isOpen())
@@ -1881,7 +1943,10 @@ void EditorApp::frame()
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
 
-    commands_.handleShortcuts();
+    // The Story panel's text editor isn't an ImGui text field, so the app's shortcuts would take
+    // its keys (Ctrl+Z, Ctrl+S): while it has the keyboard they stand down.
+    if (!storyPanel_.textFocused())
+        commands_.handleShortcuts();
     pollToolchainInstall();
     // One build at a time in the game's folder: the types update waits for Play's build,
     // and Play for a types update.

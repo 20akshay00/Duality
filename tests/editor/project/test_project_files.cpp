@@ -53,6 +53,9 @@ TEST(project_files_know_kinds_and_asset_names)
     CHECK(projectFileKind("input.json") == ProjectFileKind::Input);
     CHECK(projectFileKind("notes.md") == ProjectFileKind::Text);
     CHECK(projectFileKind("Makefile") == ProjectFileKind::Other);
+    CHECK(projectFileKind("dialogue/intro.ink") == ProjectFileKind::Story);
+    CHECK(projectAssetName("dialogue/intro.ink", ProjectFileKind::Story) == "intro");
+    CHECK(projectAssetName("dialogue/parts/shop.ink", ProjectFileKind::Story).empty()); // a part, not a story
     // An asset's name only inside its folder.
     CHECK(projectAssetName("docs/shot.png", ProjectFileKind::Art).empty());
 }

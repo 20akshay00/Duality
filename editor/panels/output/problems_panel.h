@@ -1,7 +1,7 @@
 // ProblemsPanel: the errors and warnings of the last builds (docs/editor-plan.md, section
-// 5.14), a tab beside Output. Two builds report here, each replacing its own list when it
-// ends: Play's build, and the game's types update (the `build registry` after a source
-// file is saved). A click on a problem opens its file at its line: a scene in its tab,
+// 5.14), a tab beside Output. Builds report here, each replacing its own list when it
+// ends: Play's build, the game's types update (the `build registry` after a source
+// file is saved), and the Story panel's compile (inklecate's errors). A click on a problem opens its file at its line: a scene in its tab,
 // anything else in the code editor. The tab's title counts them ("Problems (3)").
 //
 // The lines come from editor/project/builds/build_problems.h.

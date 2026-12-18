@@ -32,6 +32,7 @@ const char *iconName(ProjectFileKind kind, bool open)
     case ProjectFileKind::Project: return "project";
     case ProjectFileKind::Input: return "input";
     case ProjectFileKind::Material:
+    case ProjectFileKind::Story:
     case ProjectFileKind::Text: return "text";
     default: return "file";
     }
@@ -52,6 +53,7 @@ std::string assetRole(const ProjectFileEntry &e)
     case ProjectFileKind::Music: return "Sound \"" + e.assetName + "\"";
     case ProjectFileKind::Font: return "Font \"" + e.assetName + "\"";
     case ProjectFileKind::Material: return "Material \"" + e.assetName + "\"";
+    case ProjectFileKind::Story: return "Story \"" + e.assetName + "\" (opens in the Story panel)";
     default: return "";
     }
 }
@@ -372,6 +374,10 @@ std::optional<FileSystemAction> FileSystemPanel::openAction(const ProjectFileEnt
         if (!e.assetName.empty())
             return FileSystemAction{Kind::OpenScene, e.path, e.assetName};
         return FileSystemAction{Kind::OpenScript, e.path, ""}; // a scene the build doesn't read: as text
+    case ProjectFileKind::Story:
+        if (!e.assetName.empty())
+            return FileSystemAction{Kind::OpenStory, e.path, e.assetName};
+        return FileSystemAction{Kind::OpenScript, e.path, ""}; // a part stories INCLUDE
     case ProjectFileKind::Script:
     case ProjectFileKind::Project:
     case ProjectFileKind::Input:

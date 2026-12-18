@@ -31,6 +31,7 @@
 #include "editor/panels/assets/file_system_panel.h"
 #include "editor/panels/docs_panel.h"
 #include "editor/panels/output/problems_panel.h"
+#include "editor/panels/story/story_panel.h"
 #include "editor/panels/scene/signals_panel.h"
 #include "editor/panels/project_settings_window.h"
 #include "editor/project/builds/dsi_watch.h"
@@ -206,6 +207,11 @@ private:
     uint64_t inspectedSelections_ = 0;
     OutputPanel outputPanel_;
     ProblemsPanel problemsPanel_;
+    // The Story panel and the compiles that feed it (story_panel.h, story_compiler.h).
+    StoryPanel storyPanel_;
+    StoryCompiler storyCompiler_;
+    void openStory(const std::string &story);
+    void drawStory(ImGuiID centralNode); // every frame: a finished compile, the panel
     SignalsPanel signalsPanel_;
     DocsPanel docsPanel_;
     void showDocs(); // F1: the Docs panel at the hovered toolbar control, else the selected node's type

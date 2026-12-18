@@ -26,6 +26,7 @@ PC-only code: the converters, the editor and the resource monitor. None of it is
 |---|---|---|---|
 | [inklecate](https://github.com/inkle/ink) | inkle | Compiling a game's `.ink` stories to JSON (`toolchain/inklecate/`, v1.1.1, not in git) | MIT |
 | [Dear ImGui](https://github.com/ocornut/imgui) | Omar Cornut and contributors | The editor and the resource monitor (`third_party/imgui/`, v1.93.0 docking) | MIT |
+| [ImGuiColorTextEdit](https://github.com/BalazsJako/ImGuiColorTextEdit) | BalazsJako | Editing ink stories in the editor's Story panel (`third_party/imgui_color_text_edit/`, commit ca2f9f1) | MIT |
 | [IBM Plex](https://github.com/IBM/plex) Sans and Mono | IBM | The tools' interface type and the docs site's text and code (`third_party/ibm-plex/`, Sans 1.1.0, Mono 2.5.0) | SIL OFL 1.1 |
 | [nlohmann/json](https://github.com/nlohmann/json) | Niels Lohmann | Reading scene files (`third_party/nlohmann/`, v3.11.3) | MIT |
 | [cute_aseprite](https://github.com/RandyGaul/cute_headers) | Randy Gaul | Reading Aseprite files in the art converter (`third_party/cute_aseprite/`, v1.04) | zlib or public domain |
