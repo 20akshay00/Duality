@@ -1,0 +1,17 @@
+{
+  // Roam (the top screen): a 2048x2048-pixel tile map (maps/roam_map.tmj, written by
+  // make_roam_map.py), four times the hardware map's side, that the camera follows the player
+  // across. Its stripes break where a row or column of cells is drawn late (F8's check).
+  "layout": "Single",
+  "screen": "Top",
+  "nodes": [
+    { "name": "Roam", "type": "Chase" },
+    { "name": "Level", "instance": "roam_map", "parent": "." },
+    { "name": "Hero", "type": "ChaseHero", "parent": ".",
+      "props": { "position": [1032, 1032], "shape": "Circle", "radius": 6, "upDirection": [0, 0], "mask": 1,
+                 "walkSpeed": 6 } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": "Hero", "props": { "texture": "chase_hero", "zIndex": 1 } },
+    { "name": "Camera", "type": "Camera2D", "parent": "Hero",
+      "props": { "screens": "Top", "limitLeft": 0, "limitTop": 0, "limitRight": 2048, "limitBottom": 2048 } }
+  ]
+}

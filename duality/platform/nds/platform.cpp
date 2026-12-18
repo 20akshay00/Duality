@@ -98,8 +98,6 @@ bool holdsText(int s, int bg) { return plans[s].roles[bg] == LayerRole::Debug ||
 BgMap shownMaps[ENGINE_COUNT][BG_LAYERS];
 uint32_t shownImageVersions[ENGINE_COUNT][IMAGE_LAYERS]; // 0: the blank maps of init()
 
-// How many rows of each image map hold a window now (the rest of the map is blank).
-int shownImageRows[ENGINE_COUNT][IMAGE_LAYERS];
 
 // An extended rotation layer's placement: BGxPA-PD, BGxX, BGxY (16 bytes from 0x04000020 for
 // BG2, 0x04000030 for BG3; the sub engine's 0x1000 on).
@@ -400,6 +398,33 @@ void copyToVram(const void *source, void *vram, uint32_t bytes)
     }
     DC_FlushRange(source, bytes);
     dmaCopy(source, vram, bytes);
+}
+
+// The changed parts of an Image layer's map (imageMapCopy): runs of whole rows by DMA, then
+// columns by the CPU, 16 bits at a time (a column is 64 entries 128 bytes apart). A scroll by
+// a cell changes one row or column (F8's ring), so this is a few hundred bytes, not the map.
+void copyImageMap(const ImageMap &map, ImageMapCopy copy, uint16_t *vram)
+{
+    for (int row = 0; row < IMAGE_MAP_CELLS;)
+    {
+        if (!(copy.rows >> row & 1))
+        {
+            row++;
+            continue;
+        }
+        int end = row + 1;
+        while (end < IMAGE_MAP_CELLS && copy.rows >> end & 1)
+            end++;
+        copyToVram(map.cells[row], vram + row * IMAGE_MAP_CELLS, uint32_t(end - row) * sizeof map.cells[0]);
+        row = end;
+    }
+    for (int col = 0; col < IMAGE_MAP_CELLS; col++)
+        if (copy.cols >> col & 1)
+        {
+            volatile uint16_t *d = vram + col;
+            for (int row = 0; row < IMAGE_MAP_CELLS; row++)
+                d[row * IMAGE_MAP_CELLS] = map.cells[row][col];
+        }
 }
 
 // fx_target bits are BLDCNT's first-target bits, which libnds names BLEND_SRC_*.
@@ -1379,6 +1404,7 @@ void present(const DisplayState &state)
                 shownMaps[s][layer] = map;
         }
     bool imageChanged[ENGINE_COUNT][IMAGE_LAYERS];
+    ImageMapCopy imageCopies[ENGINE_COUNT][IMAGE_LAYERS]; // of an Image layer's map, from what VRAM holds
     for (int s = 0; s < ENGINE_COUNT; s++)
         for (int layer = 0; layer < IMAGE_LAYERS; layer++)
         {
@@ -1395,6 +1421,7 @@ void present(const DisplayState &state)
             imageChanged[s][layer] = image.version != shownImageVersions[s][layer];
             if (!imageChanged[s][layer])
                 continue;
+            imageCopies[s][layer] = imageMapCopy(image, shownImageVersions[s][layer]);
             shownImageVersions[s][layer] = image.version;
         }
 
@@ -1490,13 +1517,8 @@ void present(const DisplayState &state)
                 copyBitmap(s, layer, state.screens[s].images[layer]);
             else if (imageChanged[s][layer] && hasRole(s, 2 + layer, LayerRole::Image))
             {
-                // The map's rows that hold the window now or did (the map is laid out as the
-                // window: rows of 64 entries; the renderer keeps the rest blank).
-                const ImageMap &map = state.screens[s][ImageLayer(layer)];
-                const int rows = std::max(int(map.rows), shownImageRows[s][layer]);
-                shownImageRows[s][layer] = map.rows;
-                if (rows > 0)
-                    copyToVram(map.cells, bgGetMapPtr(imageIds[s][layer]), size_t(rows) * sizeof map.cells[0]);
+                copyImageMap(state.screens[s][ImageLayer(layer)], imageCopies[s][layer],
+                             bgGetMapPtr(imageIds[s][layer]));
             }
     for (int s = 0; s < ENGINE_COUNT; s++)
     {

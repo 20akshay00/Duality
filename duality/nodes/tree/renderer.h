@@ -230,9 +230,22 @@ private:
     uint32_t planGeneration_[ENGINE_COUNT] = {}; // the screen plan's generation last seen
     int32_t shownBackdrop_[ENGINE_COUNT] = {-1, -1}; // as last written (-1: not yet)
     void buildImages(Engine engine, const ScreenLayout &layout, ScreenState &out);
-    // Copy the window of an image's cells (cellsWide x cellsHigh, row by row) that starts
-    // at cell (col0, row0), each non-zero entry plus `add`.
-    static void fillCells(const uint16_t *cells, int cellsWide, int cellsHigh, uint16_t add, int col0, int row0,
+    // A rectangle of an image's cells, and where they go in the map: image cell (c, r) at
+    // map cell ((c - baseCol) & 63, (r - baseRow) & 63). A window starting at the map's
+    // corner has its first cell as base; a ring (display_state.h) has base (0, 0).
+    struct CellRect
+    {
+        int col0 = 0, row0 = 0, cols = 0, rows = 0;
+        int baseCol = 0, baseRow = 0;
+        CellRect shifted(int dx, int dy) const { return {col0 - dx, row0 - dy, cols, rows, baseCol - dx, baseRow - dy}; }
+    };
+    // The map's rows (or columns) a rectangle covers, as bits.
+    static uint64_t mapRows(const CellRect &r);
+    static uint64_t mapCols(const CellRect &r);
+    static void blankCells(const CellRect &r, ImageMap &map);
+    // Copy a rectangle of an image's cells (cellsWide x cellsHigh, row by row), each non-zero
+    // entry plus `add`. Cells outside the image are left as they are (blank).
+    static void fillCells(const uint16_t *cells, int cellsWide, int cellsHigh, uint16_t add, const CellRect &r,
                           ImageMap &map);
     // Where an image of w x h pixels, placed by `global` and seen through the shift,
     // lands: its window of cells and the layer's matrix. False: not on the screen.
@@ -241,6 +254,7 @@ private:
         int col0 = 0, row0 = 0, cols = 0, rows = 0;
         int16_t pa = 256, pb = 0, pc = 0, pd = 256;
         int32_t refX = 0, refY = 0;
+        bool unturned = false; // only moved: shown through a ring
     };
     static bool imageWindow(const Transform2D &global, int shiftX, int shiftY, int w, int h,
                             const ScreenLayout &layout, ImageWindow &out);
@@ -252,7 +266,7 @@ private:
     // The same for a tile map: each 8x8 cell from its tile's block in the tile set's
     // image, flipped with the tile.
     // `clock`: the tick that animated tiles are shown at (TileSet::shownTile).
-    static void fillTiles(const TileMapData &data, uint16_t add, int col0, int row0, uint32_t clock, ImageMap &map);
+    static void fillTiles(const TileMapData &data, uint16_t add, const CellRect &r, uint32_t clock, ImageMap &map);
 
     // What an image layer's window was built from, to skip rebuilding it.
     struct ImageWindowSource
@@ -262,10 +276,14 @@ private:
         int col0 = 0, row0 = 0, tiles = -1, palette = -1; // col0, row0: the window's first cell
         int cols = 0, rows = 0;                            // its size
         int whole = 0; // 0: the part the screen sees; 1: the whole image (a LayerEffect's); 2: repeated
+        bool ring = false; // in a ring, the window moves without a rebuild (col0, row0 are 0)
         bool operator==(const ImageWindowSource &) const = default;
     };
     ImageWindowSource imageKeys_[ENGINE_COUNT][IMAGE_LAYERS];
     ImageMap imageMaps_[ENGINE_COUNT][IMAGE_LAYERS];         // the windows, as last built
+    CellRect imageRects_[ENGINE_COUNT][IMAGE_LAYERS];        // where each window is now
+    // A ring scrolled further than this in a frame is refilled whole (strips that wide cost as much).
+    static constexpr int RING_STEP_MAX = 8;
     LineTable lineTables_[2][ENGINE_COUNT]; // two per screen, in turn (the DS reads last frame's)
     int lineBuffer_ = 0;
     uint32_t imageVersions_[ENGINE_COUNT][IMAGE_LAYERS] = {}; // +1 per rebuild

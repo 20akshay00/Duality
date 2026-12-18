@@ -240,7 +240,7 @@ TEST(a_repeating_picture_fills_the_map_and_wraps)
     water.addChild(wave);
     scene.frame();
     const int b = int(ImageLayer::Back);
-    CHECK(!scene.top().images[b].wrap && scene.top().images[b].map->cols == IMAGE_COLS); // what the screen sees
+    CHECK(scene.top().images[b].wrap && scene.top().images[b].map->cols == IMAGE_COLS); // what the screen sees, in a ring
     water.repeat = true;
     scene.frame();
     CHECK(scene.top().images[b].wrap && scene.top().images[b].map->cols == 64); // the map filled, wrapping
