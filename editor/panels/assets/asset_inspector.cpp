@@ -134,10 +134,14 @@ std::optional<FileSystemAction> AssetInspector::draw(const ProjectFileEntry &fil
         action = FileSystemAction{Kind::OpenScene, file.path, file.assetName};
     if (file.kind == ProjectFileKind::Story && !file.assetName.empty() && button("Open story"))
         action = FileSystemAction{Kind::OpenStory, file.path, file.assetName};
-    if (asText && button("Open in the code editor"))
+    if (asText && button("Edit"))
         action = FileSystemAction{Kind::OpenScript, file.path, ""};
-    if (file.kind != ProjectFileKind::Folder && button("Open in its program"))
+    if (asText && ImGui::IsItemHovered())
+        ImGui::SetTooltip("In your code editor (Edit > Code editor command)");
+    if (file.kind != ProjectFileKind::Folder && button("Open"))
         action = FileSystemAction{Kind::OpenExternal, file.path, ""};
+    if (file.kind != ProjectFileKind::Folder && ImGui::IsItemHovered())
+        ImGui::SetTooltip("In the program your system opens this kind of file with");
     if (button(file.kind == ProjectFileKind::Folder ? "Show in file manager" : "Show in folder"))
         action = FileSystemAction{Kind::ShowInFolder, file.path, ""};
     ImGui::Spacing();
