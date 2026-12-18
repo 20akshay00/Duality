@@ -1,4 +1,4 @@
-#include "editor/canvas/view_2d/gizmos/collision_shape_gizmo.h"
+#include "editor/canvas/view_2d/gizmos/physics/collision_shape_gizmo.h"
 
 #include "duality/core/math/geometry/convex_polygon.h"
 #include "duality/nodes/2d/physics/collision_object2d.h"

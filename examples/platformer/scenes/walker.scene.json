@@ -3,9 +3,14 @@
   // A CharacterBody2D with a round shape: rolls over tile seams and onto slopes.
   "nodes": [
     { "name": "Walker", "type": "Walker",
-      "props": { "shape": "Circle", "radius": 7, "floorSnapLength": 4 } },
+      "props": { "shape": "Circle", "radius": 7, "floorSnapLength": 4, "dust": "Dust" } },
     { "name": "Sprite", "type": "Sprite2D", "parent": ".",
       "props": { "texture": "player", "screens": "Both", "zIndex": 2 } },
+    { "name": "Dust", "type": "Particles2D", "parent": ".",
+      "props": { "position": [0, 6], "texture": "dust", "screens": "Both", "zIndex": 1, "amount": 10,
+                 "lifetime": 0.4, "lifetimeRandomness": 0.3, "emissionShape": "Rectangle",
+                 "emissionRectSize": [8, 2], "spread": 50, "speed": 18, "speedRandomness": 0.5,
+                 "gravity": [0, -30], "drag": 2 } },
     { "name": "Camera", "type": "Camera2D", "parent": ".",
       "props": { "screens": "Both", "positionSmoothingEnabled": true, "positionSmoothingSpeed": 0.2,
                  "limitLeft": 0, "limitTop": -64, "limitRight": 1024, "limitBottom": 384 } }

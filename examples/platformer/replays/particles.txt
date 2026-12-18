@@ -1,0 +1,8 @@
+# F5's particles: the walker runs right, kicking up dust (a Particles2D at its feet), through the two
+# coins on the floor, each bursting into sparks (a one-shot Particles2D) before it frees itself, then
+# jumps: the dust stops while it is in the air.
+# PC: build\pc\platformer.exe --input replays/particles.txt --frames 150
+# On the DS: build REPLAY=replays/particles.txt, then run build\ds-replay\platformer.nds; at the end the
+# frame-time overlay keeps the worst second.
+10-120    Right   # along the floor, through the coins
+70-85     A       # a jump: no dust in the air

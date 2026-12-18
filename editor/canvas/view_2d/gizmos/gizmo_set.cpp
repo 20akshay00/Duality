@@ -2,12 +2,13 @@
 
 #include "duality/nodes/2d/canvas/node2d.h"
 #include "editor/canvas/view_2d/gizmos/camera_gizmo.h"
-#include "editor/canvas/view_2d/gizmos/collision_shape_gizmo.h"
+#include "editor/canvas/view_2d/gizmos/physics/collision_shape_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/control_gizmo.h"
-#include "editor/canvas/view_2d/gizmos/navigation_region_gizmo.h"
+#include "editor/canvas/view_2d/gizmos/physics/navigation_region_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/parallax_gizmo.h"
+#include "editor/canvas/view_2d/gizmos/particles_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/path_gizmo.h"
-#include "editor/canvas/view_2d/gizmos/ray_cast_gizmo.h"
+#include "editor/canvas/view_2d/gizmos/physics/ray_cast_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/screen_anchor_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/tile_map_gizmo.h"
 
@@ -24,6 +25,7 @@ GizmoSet::GizmoSet()
     byType_["NavigationRegion2D"] = std::make_unique<NavigationRegionGizmo>();
     byType_["ScreenAnchor2D"] = std::make_unique<ScreenAnchorGizmo>();
     byType_["Path2D"] = std::make_unique<PathGizmo>();
+    byType_["Particles2D"] = std::make_unique<ParticlesGizmo>();
 }
 
 Gizmo *GizmoSet::find(const Node &node) const

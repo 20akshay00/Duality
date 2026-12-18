@@ -15,6 +15,7 @@
 #include "editor/app/editor_settings_window.h"
 #include "editor/output_log/output_log.h"
 #include "editor/canvas/preview/animation_preview.h"
+#include "editor/canvas/preview/particles_preview.h"
 #include "editor/canvas/canvas_panel.h"
 #include "editor/canvas/preview/canvas_textures.h"
 #include "editor/canvas/view_3d/model_preview.h"
@@ -241,6 +242,7 @@ private:
     const SceneDocument *previewDoc_ = nullptr; // what the preview holds
     uint64_t previewRevision_ = 0;
     AnimationPreview animationPreview_;         // an animation the Inspector plays in the preview
+    ParticlesPreview particlesPreview_;         // a Particles2D the Inspector plays in the preview
     RuntimeKeyframes keyframes_;                // the game's keyframe animations, the panel's edits unsaved
     std::unique_ptr<PreviewScene> alongside_;  // the scene beside it (a one-screen scene), or empty
     std::unique_ptr<ModelPreview> modelPreview_; // a model selected in the FileSystem panel, turning

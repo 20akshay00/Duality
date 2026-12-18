@@ -83,6 +83,7 @@ constexpr ImU32 INVALID = IM_COL32(255, 80, 80, 255);     // a polygon the engin
 constexpr ImU32 RAY = IM_COL32(255, 200, 64, 255);        // RayCast2D
 constexpr ImU32 LIMITS = IM_COL32(255, 200, 64, 255);     // Camera2D limits
 constexpr ImU32 PATH = IM_COL32(96, 160, 255, 255);       // Path2D curves
+constexpr ImU32 PARTICLES = IM_COL32(255, 140, 200, 255); // Particles2D emission
 constexpr ImU32 HANDLE = IM_COL32(255, 255, 255, 255);
 constexpr ImU32 HANDLE_HOVERED = IM_COL32(255, 105, 180, 255);
 constexpr float HANDLE_SIZE = 5.0f; // half a square handle, screen pixels
