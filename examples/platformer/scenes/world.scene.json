@@ -3,18 +3,27 @@
   // its object layer, which places the walker and the coins (scenes of their own).
   // Left / right: run; A, B or up: jump. The HUD shows the coins and the tile underfoot.
   // A bat flies an oval loop above the start: a closed Path2D with a Bat (a PathFollow2D) on it.
+  // F7: at the far end, a ramp (a rectangle tilted 22.6 degrees, its top from (840, 320) to (936, 280))
+  // and a spinning bar past it (scenes/spinner.scene.json) that sends the walker back.
   "nodes": [
     { "name": "World", "type": "World",
       "props": { "ground": "Level/Ground", "walker": "Level/Objects/Walker", "hint": "Hud/Hint" } },
     { "name": "Level", "instance": "level1", "parent": "." },
     { "name": "BatPath", "type": "Path2D", "parent": ".",
-      "props": { "position": [170, 230], "closed": true,
-                 "points": [[-60, 0], [0, -25], [60, 0], [0, 25]],
+      "props": { "position": [170, 230], "closed": true, "points": [[-60, 0], [0, -25], [60, 0], [0, 25]],
                  "inHandles": [[0, 13.8], [-33.1, 0], [0, -13.8], [33.1, 0]],
                  "outHandles": [[0, -13.8], [33.1, 0], [0, 13.8], [-33.1, 0]] } },
     { "name": "Bat", "type": "Bat", "parent": "BatPath", "props": { "rotates": false } },
     { "name": "Sprite", "type": "Sprite2D", "parent": "BatPath/Bat",
       "props": { "texture": "bat", "screens": "Both", "zIndex": 2 } },
+    { "name": "Ramp", "type": "StaticBody2D", "parent": ".",
+      "props": { "shape": "Rect", "halfSize": [48, 4], "position": [889.5, 303.7], "rotation": -22.62 } },
+    { "name": "Plank1", "type": "Sprite2D", "parent": "Ramp",
+      "props": { "texture": "plank", "position": [-32, 0], "screens": "Both" } },
+    { "name": "Plank2", "type": "Sprite2D", "parent": "Ramp", "props": { "texture": "plank", "screens": "Both" } },
+    { "name": "Plank3", "type": "Sprite2D", "parent": "Ramp",
+      "props": { "texture": "plank", "position": [32, 0], "screens": "Both" } },
+    { "name": "Spinner", "instance": "spinner", "parent": ".", "props": { "position": [972, 292] } },
     { "name": "Hud", "type": "CanvasLayer", "parent": "." },
     { "name": "Hint", "type": "Label", "parent": "Hud",
       "props": { "text": "coins: 0", "font": "ark10", "position": [6, 4], "color": "#ffffff" } }

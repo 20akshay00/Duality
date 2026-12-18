@@ -133,7 +133,7 @@ TEST(collision_far_apart_does_not_overflow)
     CHECK(!pair.overlap());
 }
 
-TEST(collision_shapes_follow_scale_but_not_rotation)
+TEST(circles_follow_scale_and_ignore_rotation)
 {
     SceneTree tree;
     Node2D root;
@@ -150,7 +150,7 @@ TEST(collision_shapes_follow_scale_but_not_rotation)
     tree.physics().update();
     CHECK(a.worldShape().radius == 8);
     CHECK(a.overlaps(b));
-    scaled.rotation = 8192; // 90 degrees: ignored
+    scaled.rotation = 8192; // 90 degrees: a circle turned is the same circle
     tree.propagate();
     CHECK(a.overlaps(b));
     tree.unload();

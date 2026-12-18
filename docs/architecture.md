@@ -2099,8 +2099,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   node's up turned by its global rotation (the one shape rotation affects). A half-plane test
   is `gap = n·(c − p) − extent`, swept by `castPointHalfPlane`. Two boundaries never collide, and a
   boundary can't be moved. Slopes under 45° are floors. 261 tests.
-- **Later:** rotated rectangles (separating axes: a second primitive); tile-map collision as a
-  grid lookup when `TileMap` exists; pushing; stopping on slopes.
+- **Later:** pushing. (Rotated rectangles, tile-map collision and stopping on slopes came in 13d.)
 
 ## Phase 13: tile maps, cameras, draw order (design)
 
@@ -2242,6 +2241,17 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   - Platformer: the walker is a `CharacterBody2D` (circle r 7, snap 4, run, variable jump),
     coins are `Area2D`s it collects; the level has 45-degree slopes (flipped going down) and
     one-way planks. Checked on DS and PC. 297 PC tests.
+- **F7, rotated shapes checked (2026-12-18; docs/game-features-plan.md):** nothing new was needed in
+  the engine. Two tests: a body walking up a rotated rectangle (not a tile slope), and a bar turned
+  every frame that blocks and reports overlaps from each pass's new outline. The platformer has a
+  ramp (a rectangle tilted 22.6 degrees) and a spinning bar (an `Area2D` that sends the walker back)
+  at its far end. Cost in melonDS: a circle cast against a rotated rectangle adds 4.2 us per pair
+  (best of 8 x 64 casts, ramp on its layer minus off). A whole test cast from the walker costs
+  65 us even when no shape is near, which is worth a look before scenes with many bodies. The
+  ramp and spinner on screen: 0 dropped frames. Found: a turned hardware sprite shows only inside
+  its doubled box, so long thin art is cut off; the example draws it in square textures, and
+  Sprite2D's doc says so. Bodies still never push each other, so a spinning bar can't carry or
+  shove a body; it is a hazard (an area), not a platform.
 - **Files split by class** (after 13d): `nodes/2d/physics/area2d.*` -> `collision_object2d.*` (the base,
   shapes) + `area2d.*`; `camera2d.*` -> `camera2d.*`, `canvas_layer.*`, `parallax2d.*`;
   `physics_body2d.*` -> `physics_body2d.*` (base, `KinematicCollision2D`), `static_body2d.*`,
@@ -3506,10 +3516,8 @@ discussion before it's built.
 
 - ~~Imported textures (Aseprite)~~: designed 2026-11-24, see "Phase 6" above.
 - ~~Signals / event bus~~: designed 2026-11-24, see "Phase 4" above (step 4b).
-- **Rotated collision shapes.** (Still open after phase 12.) Rotated rectangles are
-  overlap-tested with the separating axis theorem (4 axes, a few dozen fixed-point multiplies).
-  A physics engine is the separate matter of response (pushing apart, velocities, mass:
-  Godot's `CharacterBody2D` / `RigidBody2D`).
+- ~~Rotated collision shapes~~: built in 13d as convex polygons (Minkowski sums, not separating
+  axes); measured in F7, see "Phase 13" above.
 - ~~Physics bodies~~: built in phase 12 (see above); `RigidBody2D` not planned.
 - ~~Text: a `Label` node~~: designed 2026-11-24, see "Phase 5" above. Still open: text in a
   sprite texture (world text), fonts from art files, multi-line text with wrapping, and how the

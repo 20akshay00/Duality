@@ -22,7 +22,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 | F4 paths | done 2026-12-18, commit "F4: paths in 2D and 3D" (architecture.md, "Paths"); Path2D/3D (with `closed`) + PathFollow2D/3D, editor gizmos in both views, platformer bat and cube `rail` scene; sampling 1.7 ms at load (worst 34 ms), following 4 µs a frame |
 | F5 2D particles | not started |
 | F6 keyframed property animation | not started; decide first whether tweens suffice |
-| F7 rotated collision shapes | not started |
+| F7 rotated collision shapes | done 2026-12-18 (architecture.md, "Phase 13", F7): already built in 13d; added a rotated-rectangle ramp and a spinning bar to the platformer, two tests; 4.2 µs per circle-vs-rotated-rectangle pair in melonDS, but 65 µs per cast overall |
 | F8 maps larger than 512x512 | not started |
 | F9 localization | not started; the ink half needs dialogue D3 |
 
@@ -111,8 +111,8 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 
 ## F7 Rotated collision shapes
 
-- Gap: 2D collision shapes are axis-aligned (architecture.md, "Phase 12: physics bodies" and "TODO: not
-  yet designed"). Slopes, rotated platforms and spinning hazards cannot collide.
+- Gap (as first written; in fact 13d had built it, see *Status*): 2D collision shapes are axis-aligned
+  (architecture.md, "Phase 12: physics bodies"). Slopes, rotated platforms and spinning hazards cannot collide.
 - Build: rotated rectangles tested with separating axes (4 axes, a few dozen fixed-point multiplies),
   and `CharacterBody2D` sliding along them, slopes included.
 - Done when: tests cover overlap and sliding; a character walks up a slope in an example; the cost per

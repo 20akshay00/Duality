@@ -44,7 +44,9 @@ DL_ENUM(DrawAs,
 ///
 /// At most 128 sprites show per screen. Its texture's frames are uploaded to the sprite
 /// memory of each screen in `screens` while the sprite is in the tree. A rotated or scaled sprite takes
-/// one of 32 rotation matrices per screen.
+/// one of 32 rotation matrices per screen. It shows only inside a box twice its size each way (its own
+/// size near the bottom of a screen), so a long thin image turned far from level is cut off: draw it
+/// across the middle of a square texture instead.
 ///
 /// The node for characters, pickups and shots: anything small that moves. It is drawn as a hardware
 /// sprite, an image the DS draws by itself from a table of 128 entries per screen (OAM, object
