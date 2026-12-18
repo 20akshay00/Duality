@@ -157,6 +157,7 @@ bool EditorApp::init()
     if (const std::string problem = writeEngineFolderRecord(settings_.folder(), engineFolder_); !problem.empty())
         log_.warning("The engine's folder isn't recorded for new games' build.cmd: " + problem);
     fillDefaultEmulatorPaths(); // needs the engine folder: the defaults sit beside it
+    registerViewTemplateCommands();
     findToolchain();
     preview_ = std::make_unique<PreviewScene>();
     alongside_ = std::make_unique<PreviewScene>();

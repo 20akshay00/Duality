@@ -20,6 +20,16 @@ DL_TYPE(DialogueRunner,
 
 using Phase = LoadedStory::Phase;
 
+DialogueRunner *DialogueRunner::firstPlaying_ = nullptr;
+
+DialogueRunner *DialogueRunner::playing(const char *story)
+{
+    for (DialogueRunner *r = firstPlaying_; r; r = r->nextPlaying_)
+        if (std::strcmp(r->story, story) == 0)
+            return r;
+    return nullptr;
+}
+
 LoadedStory &DialogueRunner::story_() const
 {
     DL_ASSERT(story && story[0], "DialogueRunner '%s': no story set", name());
@@ -41,6 +51,8 @@ void DialogueRunner::engineEnterTree()
     }
     DL_ASSERT(!loaded_->held, "DialogueRunner '%s': another runner in the tree plays '%s' already", name(), story);
     loaded_->held = true;
+    nextPlaying_ = firstPlaying_;
+    firstPlaying_ = this;
     // A story carried over from another scene: choices still on offer are offered again (to this
     // scene's views); a story that ended doesn't end twice.
     announced_ = loaded_->phase() == Phase::Ended;
@@ -51,7 +63,16 @@ void DialogueRunner::engineEnterTree()
 void DialogueRunner::engineExitTree()
 {
     if (loaded_)
+    {
         loaded_->held = false;
+        for (DialogueRunner **at = &firstPlaying_; *at; at = &(*at)->nextPlaying_)
+            if (*at == this)
+            {
+                *at = nextPlaying_;
+                break;
+            }
+        nextPlaying_ = nullptr;
+    }
     loaded_ = nullptr;
 }
 

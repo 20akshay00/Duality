@@ -70,6 +70,9 @@ public:
     void skipReveal();
     /// Whether the text is still appearing.
     bool isRevealing() const { return revealing_; }
+    /// The whole text's size in pixels once laid out, revealed or not: the widest line's ink, and the
+    /// lines' height. A speech bubble sizes its frame from it.
+    Vector2 textSize() const;
 
     /// Emitted for each character as it appears (not for spaces, nor when the text shows at once): a
     /// typing sound's cue.
