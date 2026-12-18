@@ -56,6 +56,7 @@
 //   EulerAngles        6 bytes  int16 x, y, z in binary radians (0..32767) (version 7)
 //   Mesh               4 bytes  core::hashName(mesh name) (version 7)
 //   Material           4 bytes  core::hashName(material name) (version 8)
+//   Point3List         1 + 12n  u8 n (at most MAX_PROPERTY_POINTS_3D), then n x (raw fx12 x, y, z)
 
 #pragma once
 
@@ -95,17 +96,20 @@ constexpr int valueSize(PropType type)
     case PropType::Mesh:
     case PropType::Material:
     case PropType::CollisionMesh: return 4; // core::hashName of the name
-    case PropType::PointList: return -1; // variable: see sizeFits
+    case PropType::PointList:
+    case PropType::Point3List: return -1; // variable: see sizeFits
     }
     return 0;
 }
 
-// Is `size` (a property record's size byte) right for the type? For a PointList the
+// Is `size` (a property record's size byte) right for the type? For a PointList or Point3List the
 // count byte decides (checked by the loader once it has read it).
 constexpr bool sizeFits(PropType type, int size)
 {
     if (type == PropType::PointList)
         return size >= 1 && (size - 1) % 8 == 0 && (size - 1) / 8 <= MAX_PROPERTY_POINTS;
+    if (type == PropType::Point3List)
+        return size >= 1 && (size - 1) % 12 == 0 && (size - 1) / 12 <= MAX_PROPERTY_POINTS_3D;
     if (type == PropType::Color)
         return size == 3 || size == 5; // 5: overbright, the boost after the alpha
     return size == valueSize(type);

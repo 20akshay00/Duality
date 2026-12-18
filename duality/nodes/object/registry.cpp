@@ -29,6 +29,7 @@ const char *propTypeName(PropType type)
     case PropType::Mesh:    return "Mesh";
     case PropType::Material: return "Material";
     case PropType::CollisionMesh: return "CollisionMesh";
+    case PropType::Point3List: return "Point3List";
     }
     return "?";
 }

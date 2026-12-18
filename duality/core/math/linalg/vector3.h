@@ -103,3 +103,11 @@ inline constexpr Vector3 Vector3::UP{0, 1, 0};
 inline constexpr Vector3 Vector3::DOWN{0, -1, 0};
 inline constexpr Vector3 Vector3::FORWARD{0, 0, -1}; // where an unrotated camera looks
 inline constexpr Vector3 Vector3::BACK{0, 0, 1};
+
+// A run of 3D points kept elsewhere (a view, not a copy): a 3D path's points, as a Point3List
+// property passes them (nodes/object/registry.h).
+struct Point3List
+{
+    const Vector3 *points = nullptr;
+    int count = 0;
+};

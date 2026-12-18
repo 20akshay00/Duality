@@ -889,6 +889,30 @@ private:
             writer_.setPoints(node, p.name, points);
             return;
         }
+        case PropType::Point3List:
+        {
+            const std::string expected = "a list of 3D points [[x, y, z], ...] (at most " +
+                                         std::to_string(MAX_PROPERTY_POINTS_3D) + ")";
+            if (!v.is_array() || v.size() > size_t(MAX_PROPERTY_POINTS_3D))
+                return bad(expected.c_str());
+            std::vector<Vector3> points;
+            for (const json &point : v)
+            {
+                if (!point.is_array() || point.size() != 3)
+                    return bad(expected.c_str());
+                Vector3 value;
+                fx12 *axes[3] = {&value.x, &value.y, &value.z};
+                for (int a = 0; a < 3; a++)
+                {
+                    if (!point[a].is_number() || !fits(point[a].get<double>()))
+                        return bad(expected.c_str());
+                    *axes[a] = fx12::fromRaw(int32_t(std::llround(point[a].get<double>() * 4096)));
+                }
+                points.push_back(value);
+            }
+            writer_.setPoints3(node, p.name, points);
+            return;
+        }
         case PropType::Vector3:
             if (!v.is_array() || v.size() != 3 || !v[0].is_number() || !v[1].is_number() || !v[2].is_number() ||
                 !fits(v[0].get<double>()) || !fits(v[1].get<double>()) || !fits(v[2].get<double>()))
@@ -1213,6 +1237,16 @@ json defaultValue(const Property &p, const Node &node)
         json points = json::array();
         for (int i = 0; i < v.count; i++)
             points.push_back(json::array({v.points[i].x.raw() / 4096.0, v.points[i].y.raw() / 4096.0}));
+        return points;
+    }
+    case PropType::Point3List:
+    {
+        Point3List v;
+        p.get(node, &v);
+        json points = json::array();
+        for (int i = 0; i < v.count; i++)
+            points.push_back(json::array(
+                {v.points[i].x.raw() / 4096.0, v.points[i].y.raw() / 4096.0, v.points[i].z.raw() / 4096.0}));
         return points;
     }
     case PropType::Vector3:

@@ -6,6 +6,7 @@
 #include "editor/canvas/view_2d/gizmos/control_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/navigation_region_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/parallax_gizmo.h"
+#include "editor/canvas/view_2d/gizmos/path_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/ray_cast_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/screen_anchor_gizmo.h"
 #include "editor/canvas/view_2d/gizmos/tile_map_gizmo.h"
@@ -22,6 +23,7 @@ GizmoSet::GizmoSet()
     byType_["Parallax2D"] = std::make_unique<ParallaxGizmo>();
     byType_["NavigationRegion2D"] = std::make_unique<NavigationRegionGizmo>();
     byType_["ScreenAnchor2D"] = std::make_unique<ScreenAnchorGizmo>();
+    byType_["Path2D"] = std::make_unique<PathGizmo>();
 }
 
 Gizmo *GizmoSet::find(const Node &node) const

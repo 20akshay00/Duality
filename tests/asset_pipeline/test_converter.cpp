@@ -3,7 +3,9 @@
 
 #include "duality/asset_pipeline/scenes/scene_converter.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
+#include "duality/nodes/2d/paths/path2d.h"
 #include "duality/nodes/2d/physics/static_body2d.h"
+#include "duality/nodes/3d/paths/path3d.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/tree/scene_tree.h"
 #include "duality/render/textures/texture.h"
@@ -146,6 +148,30 @@ TEST(converter_polygon_points_round_trip)
             found += ramp->polygon()[i] == want;
     CHECK(found == 3);
     tree.unload();
+}
+
+TEST(converter_path_points_round_trip_in_2d_and_3d)
+{
+    ConvertResult r = convertScene(R"({ "nodes": [
+        { "name": "World", "type": "Node" },
+        { "name": "Flat", "parent": ".", "type": "Path2D",
+          "props": { "points": [[0, 0], [40, 0]], "outHandles": [[10, -20]] } },
+        { "name": "Rail", "parent": ".", "type": "Path3D",
+          "props": { "points": [[0, 0, 0], [0, 3, -4.5]], "inHandles": [[0, 0, 0], [0, -1, 0]] } } ] })");
+    for (const std::string &e : r.errors)
+        test::fail(__FILE__, __LINE__, "unexpected: " + e);
+    SceneData data{"paths", r.bytes.data(), uint32_t(r.bytes.size())};
+    SceneTree tree;
+    tree.loadScene(data);
+    const auto *flat = static_cast<const Path2D *>(tree.root()->findChild("Flat"));
+    const auto *rail = static_cast<const Path3D *>(tree.root()->findChild("Rail"));
+    CHECK(flat && flat->pointCount() == 2 && flat->outHandles().points[0] == (Vector2{10, -20}));
+    CHECK(rail && rail->pointCount() == 2 && rail->points().points[1] == (Vector3{0, 3, -4.5_fx}));
+    CHECK(rail && rail->inHandles().points[1] == (Vector3{0, -1, 0}));
+    tree.unload();
+
+    CHECK(hasError(convertScene(R"({ "nodes": [ { "name": "r", "type": "Path3D", "props": { "points": [[0, 0]] } } ] })"),
+                   "a list of 3D points"));
 }
 
 TEST(converter_rejects_bad_point_lists)

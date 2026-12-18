@@ -813,7 +813,11 @@ $(PCDIR)/%.dll: /ucrt64/bin/%.dll
 
 $(PC_EXE): $(PC_OBJS) $(GAME_SRCS_LIST)
 	@echo "  PCLD    $@"
-	$(V)$(HOST_CXX) -o $@ $(PC_OBJS) $(SDL_LIBS) $(STATIC_RUNTIME)
+	@# The objects go in a response file: listed on the command line they pass Windows' 32 KB
+	@# limit ("Argument list too long") once a game and the engine have enough of them. MSYS2
+	@# converts /c/... paths on a command line, not inside a file, so they are written as C:/...
+	$(file >$@.objects,$(if $(shell command -v cygpath 2>/dev/null),$(shell cygpath -m $(PC_OBJS)),$(PC_OBJS)))
+	$(V)$(HOST_CXX) -o $@ @$@.objects $(SDL_LIBS) $(STATIC_RUNTIME)
 
 $(PCDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
 	@echo "  PCCXX   $<"
