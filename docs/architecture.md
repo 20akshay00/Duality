@@ -2131,7 +2131,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   object (the object's class names the scene). Tile sets become 8x8 8bpp hardware tiles,
   deduplicated, sharing the image pool. Flips are free; animated tiles rewrite one tile's
   VRAM per animation frame. Custom properties can be queried (`tileAt`, `tileData`,
-  `localToMap`). Large maps scroll through the existing 33x25-cell window. Autotiling (terrain
+  `localToMap`). Large maps scroll through a ring in the 64x64 hardware map (F8a, below). Autotiling (terrain
   painting) stays in the editor: Tiled now, ours later.
 - **Tile collision:** a `TileMapLayer` is one physics object, queried by walking the grid
   cells along a motion. The sweep primitive generalises to a **convex polygon grown by a
@@ -2252,6 +2252,22 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   its doubled box, so long thin art is cut off; the example draws it in square textures, and
   Sprite2D's doc says so. Bodies still never push each other, so a spinning bar can't carry or
   shove a body; it is a hazard (an area), not a platform.
+- **F8a, the hardware map as a ring (2026-12-19; docs/game-features-plan.md):** maps of any size
+  already scrolled, but each cell the camera crossed refilled the whole 33x25-cell window and copied
+  25 rows. Now an unturned image layer (TileMapLayer, Background2D, Keyboard) keeps image cell (c, r)
+  at map cell (c & 63, r & 63) with wrapping on, and its reference point is the screen's corner in the
+  image, modulo 512. A cell step blanks the column or row leaving the window and fills the one
+  entering it, so outside the window stays blank (a WaveEffect still shows backdrop past it). A jump
+  of more than 8 cells (`RING_STEP_MAX`), or another picture, refills the window. Turned, scaled,
+  repeated or effect-placed layers keep the window at the map's corner. The state says what
+  changed since which version (`changedRows`, `changedCols`, `changedSince`); `imageMapCopy` turns
+  that into rows to copy by DMA and columns by the CPU, or every row if the platform missed a
+  version. Showcase `roam` (2048x2048, replay `roam_all_ways.txt`, a step every 1.5 frames) in
+  melonDS: refill 133 us and copy 64 us on average, against 2572 us and 160 us for the whole window;
+  0 dropped frames; no torn row. Worst cases (about 1.3 ms for both) were the same in either build:
+  outside time (the music's interrupt) landing in the timed span. Test: a 1600x1280 map scrolled
+  along a path, VRAM rebuilt only through `imageMapCopy`, equal to the map and to a fresh renderer's.
+  F8b (chunks from the card) is next.
 - **Files split by class** (after 13d): `nodes/2d/physics/area2d.*` -> `collision_object2d.*` (the base,
   shapes) + `area2d.*`; `camera2d.*` -> `camera2d.*`, `canvas_layer.*`, `parallax2d.*`;
   `physics_body2d.*` -> `physics_body2d.*` (base, `KinematicCollision2D`), `static_body2d.*`,
@@ -3540,7 +3556,7 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
 | Video 2D | Sprites (4/8bpp, affine, double size, extended palettes) | Done | — |
 | Video 2D | Tiled and image backgrounds, extended palettes | Done (BG1 text, BG2/3 images) | — |
 | Video 2D | Affine backgrounds: rotate / scale a layer (`bgRotate`, `bgSetScale`) | Built 2026-11-28: display mode 5, the image layers are extended rotation layers; Background2D / TileMapLayer turn and scale with their node | Per-line: line programs (docs/learning/compositor.html) |
-| Video 2D | Large maps: scrolling past 512x512 by streaming the map | No | Later, with `Camera2D` and a `TileMap` node |
+| Video 2D | Large maps: scrolling past 512x512 by streaming the map | No | F8a 2026-12-19: the hardware map as a ring ("Phase 13"); F8b, chunks from the card, next |
 | Video 2D | Brightness, colour effects, windows, mosaic, HBlank DMA | Done (phase 8); windows and per-line registers for games 2026-11-28 (the compositor) | — |
 | Video 2D | Alpha blending of sprites and layers (`BLDALPHA`, `SpriteMode_Blended`) | Built 2026-11-28: `modulate`'s alpha (Node2D, inherited; it replaced `opacity`) on Sprite2D, Background2D, TileMapLayer; its colour tints through palette copies | One level per screen (the frontmost's); layers opaque while a dim is on; Labels not translucent (docs/learning/transitions.html, section 6) |
 | Video 2D | Object window (sprite-shaped window: spotlights, masks) | Built 2026-11-28: `Sprite2D.asWindow`, `ScreenWindow` shape Sprites | — |

@@ -1,0 +1,13 @@
+# The roam scene's player running at 6 pixels a frame in all eight directions, so the camera
+# crosses a cell row or column most frames (F8: a map four times the hardware map's side).
+# PC: build\pc\showcase.exe --scene roam --input replays/roam_all_ways.txt --frames 1020
+# On the DS: build START_SCENE=roam REPLAY=replays/roam_all_ways.txt, then run build\ds-replay\showcase.nds;
+# at the end the frame-time overlay keeps the worst second.
+30-149    Right
+150-269   Down
+270-389   Left Up
+390-509   Left Down
+510-629   Up
+630-749   Right Up
+750-869   Right Down
+870-989   Left

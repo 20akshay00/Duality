@@ -1112,9 +1112,11 @@ void Renderer::buildScreen(Engine screen, const ScreenLayout &layout, ScreenStat
 // Cells outside the image stay blank, so the image is clipped at its edges. The windows
 // live here (imageMaps_); the DisplayState points at them. A layer whose image, window,
 // tiles and palette are as last frame keeps its window and version: a still image costs
-// neither a rebuild nor a copy into VRAM, and a scrolling one is rebuilt only when it
-// crosses into another cell (each 8 pixels). A turned or scaled one is rebuilt when the
-// cells around the turned screen change.
+// neither a rebuild nor a copy into VRAM. A scrolling one sits in a ring (F8a,
+// display_state.h): crossing into another cell (each 8 pixels) writes the column or row
+// entering the window and blanks the one leaving, about 130 us in melonDS against 2.6 ms
+// for the whole window. A turned or scaled one is rebuilt when the cells around the turned
+// screen change.
 bool Renderer::imageWindow(const Transform2D &global, int shiftX, int shiftY, int w, int h,
                            const ScreenLayout &layout, ImageWindow &out)
 {
@@ -1127,7 +1129,7 @@ bool Renderer::imageWindow(const Transform2D &global, int shiftX, int shiftY, in
         if (x >= layout.width || y >= layout.height || x + w <= 0 || y + h <= 0)
             return false;
         const int ox = -x, oy = -y;
-        out = {ox >> 3, oy >> 3, IMAGE_COLS, IMAGE_ROWS, 256, 0, 0, 256, (ox & 7) << 8, (oy & 7) << 8};
+        out = {ox >> 3, oy >> 3, IMAGE_COLS, IMAGE_ROWS, 256, 0, 0, 256, (ox & 7) << 8, (oy & 7) << 8, true};
         return true;
     }
     Transform2D basis = global;
@@ -1323,7 +1325,6 @@ void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenStat
             window.cols = whole == 2 ? IMAGE_MAP_CELLS : std::min(IMAGE_MAP_CELLS, (w + 7) / 8);
             window.rows = whole == 2 ? IMAGE_MAP_CELLS : std::min(IMAGE_MAP_CELLS, (h + 7) / 8);
         }
-        out.images[layer].wrap = whole == 2;
         const Texture *t = keyboard ? nullptr : shown ? shown->texture() : tiles ? &tiles->map()->tileSet().image() : nullptr;
         layerUsed_[s][layer] = t || keyboard;
         const Color modulate = keyboard ? Color::white() : shown ? shown->drawnModulate()
@@ -1338,102 +1339,160 @@ void Renderer::buildImages(Engine screen, const ScreenLayout &layout, ScreenStat
         layerZ_[s][layer] = shownZ;
         if (!t && !keyboard)
             window = ImageWindow{};
-        const int col0 = window.col0, row0 = window.row0;
-        ImageWindowSource key{t, 0, col0, row0, t ? t->tiles(screen).value : -1, palette, window.cols, window.rows,
-                              whole};
+        // Unturned, the part the screen sees goes through a ring: a scroll writes only the cells
+        // entering the window and blanks those leaving it (display_state.h, ImageMap).
+        const bool ring = whole == 0 && window.unturned && (t || keyboard);
+        out.images[layer].wrap = whole == 2 || ring;
+        const CellRect rect{window.col0, window.row0, window.cols, window.rows, ring ? 0 : window.col0,
+                            ring ? 0 : window.row0};
+        ImageWindowSource key{t,           0,      ring ? 0 : rect.col0, ring ? 0 : rect.row0, t ? t->tiles(screen).value : -1,
+                              palette,     rect.cols, rect.rows,           whole,                ring};
         if (tiles) // the map, not just its image, decides the cells; animations change them
         {
             key.source = tiles->map();
             key.version = tiles->map()->tileSet().lastAnimationChange(animationClock_);
         }
         if (keyboard)
-            key = ImageWindowSource{keyboard, keyboard->version(), col0, row0, -1, -1, window.cols, window.rows};
-        if (key != imageKeys_[s][layer])
-        {
-            imageKeys_[s][layer] = key;
-            imageVersions_[s][layer]++;
-            for (int r = 0; r < map.rows; r++) // blank the last window (the rest is blank already)
-                std::fill(map.cells[r], map.cells[r] + map.cols, uint16_t(0));
-            map.cols = uint8_t(window.cols);
-            map.rows = uint8_t(window.rows);
-            // Repeated (whole == 2): the image once per block of its size, across the map.
-            const int imageCols = keyboard ? 1 : tiles ? tiles->map()->width() * tiles->map()->tileSet().cellsPerTile()
-                                               : t ? (t->width() + 7) / 8 : 1;
-            const int imageRows = keyboard ? 1 : tiles ? tiles->map()->height() * tiles->map()->tileSet().cellsPerTile()
-                                               : t ? (t->height() + 7) / 8 : 1;
+            key = ImageWindowSource{keyboard, keyboard->version(), key.col0, key.row0, -1, -1, rect.cols, rect.rows, 0,
+                                    ring};
+        // The image's cells in a rectangle; repeated (whole == 2), once per block of the image's size.
+        const int imageCols = keyboard ? 1 : tiles ? tiles->map()->width() * tiles->map()->tileSet().cellsPerTile()
+                                           : t ? (t->width() + 7) / 8 : 1;
+        const int imageRows = keyboard ? 1 : tiles ? tiles->map()->height() * tiles->map()->tileSet().cellsPerTile()
+                                           : t ? (t->height() + 7) / 8 : 1;
+        auto fill = [&](const CellRect &r) {
             const int stepX = whole == 2 ? imageCols : IMAGE_MAP_CELLS, stepY = whole == 2 ? imageRows : IMAGE_MAP_CELLS;
             for (int by = 0; by < (whole == 2 ? IMAGE_MAP_CELLS : 1); by += stepY)
                 for (int bx = 0; bx < (whole == 2 ? IMAGE_MAP_CELLS : 1); bx += stepX)
                 {
+                    const CellRect part = r.shifted(bx, by);
                     if (keyboard) // its cells are hardware entries already
-                        fillCells(keyboard->cells(), keyboard->cellCols(), keyboard->cellRows(), 0, col0, row0, map);
+                        fillCells(keyboard->cells(), keyboard->cellCols(), keyboard->cellRows(), 0, part, map);
                     else if (tiles)
-                        fillTiles(*tiles->map(),
-                                  uint16_t((t->tiles(screen).value - 1) | (palette << 12)), col0 - bx,
-                                  row0 - by, animationClock_, map);
+                        fillTiles(*tiles->map(), uint16_t((t->tiles(screen).value - 1) | (palette << 12)), part,
+                                  animationClock_, map);
                     else if (t)
                     {
                         // A map entry plus `add` is the hardware entry: the tile number moves to the
                         // texture's run in the pool (map tile numbers are 1-based; the sum stays below
                         // 1024), the flip bits stay, and the palette goes into bits 12-15.
                         const uint16_t add = uint16_t((t->tiles(screen).value - 1) | (palette << 12));
-                        fillCells(t->data()->map, (t->width() + 7) / 8, (t->height() + 7) / 8, add, col0 - bx,
-                                  row0 - by, map);
+                        fillCells(t->data()->map, (t->width() + 7) / 8, (t->height() + 7) / 8, add, part, map);
                     }
                 }
+        };
+        CellRect &last = imageRects_[s][layer];
+        uint64_t rowsChanged = 0, colsChanged = 0;
+        const int dc = rect.col0 - last.col0, dr = rect.row0 - last.row0;
+        if (key != imageKeys_[s][layer] || (ring && (std::abs(dc) > RING_STEP_MAX || std::abs(dr) > RING_STEP_MAX)))
+        {
+            // Another picture, or a jump: blank the last window, fill the new one.
+            imageKeys_[s][layer] = key;
+            blankCells(last, map);
+            rowsChanged = mapRows(last) | mapRows(rect);
+            fill(rect);
+        }
+        else if (ring && (dc || dr))
+        {
+            // A scroll: blank the columns and rows leaving the window, then fill those entering it.
+            const CellRect leavingCols{dc > 0 ? last.col0 : last.col0 + last.cols + dc, last.row0, std::abs(dc), last.rows};
+            const CellRect leavingRows{last.col0, dr > 0 ? last.row0 : last.row0 + last.rows + dr, last.cols, std::abs(dr)};
+            const CellRect enteringCols{dc > 0 ? rect.col0 + rect.cols - dc : rect.col0, rect.row0, std::abs(dc), rect.rows};
+            const CellRect enteringRows{rect.col0, dr > 0 ? rect.row0 + rect.rows - dr : rect.row0, rect.cols, std::abs(dr)};
+            blankCells(leavingCols, map);
+            blankCells(leavingRows, map);
+            fill(enteringCols);
+            fill(enteringRows);
+            colsChanged = mapCols(leavingCols) | mapCols(enteringCols);
+            rowsChanged = mapRows(leavingRows) | mapRows(enteringRows);
         }
         ImageLayerState &state = out.images[layer];
+        if (rowsChanged || colsChanged)
+        {
+            last = rect;
+            map.cols = uint8_t(rect.cols);
+            map.rows = uint8_t(rect.rows);
+            state.changedSince = imageVersions_[s][layer]++;
+            state.changedRows = rowsChanged;
+            state.changedCols = colsChanged;
+        }
         state.version = imageVersions_[s][layer];
-        state.placement = {window.pa, window.pb, window.pc, window.pd, window.refX, window.refY};
+        // A ring's reference point: the window's screen pixel (0, 0) in the map, which wraps.
+        state.placement = {window.pa, window.pb, window.pc, window.pd,
+                           ring ? int32_t(uint32_t(window.col0 * 8 * 256 + window.refX) & 0x1FFFFu) : window.refX,
+                           ring ? int32_t(uint32_t(window.row0 * 8 * 256 + window.refY) & 0x1FFFFu) : window.refY};
     }
 }
 
-void Renderer::fillCells(const uint16_t *cells, int cellsWide, int cellsHigh, uint16_t add, int col0, int row0,
+uint64_t Renderer::mapRows(const CellRect &r)
+{
+    uint64_t bits = 0;
+    for (int i = 0; i < std::min(r.rows, IMAGE_MAP_CELLS); i++)
+        bits |= uint64_t(1) << ((r.row0 + i - r.baseRow) & (IMAGE_MAP_CELLS - 1));
+    return bits;
+}
+
+uint64_t Renderer::mapCols(const CellRect &r)
+{
+    uint64_t bits = 0;
+    for (int i = 0; i < std::min(r.cols, IMAGE_MAP_CELLS); i++)
+        bits |= uint64_t(1) << ((r.col0 + i - r.baseCol) & (IMAGE_MAP_CELLS - 1));
+    return bits;
+}
+
+void Renderer::blankCells(const CellRect &r, ImageMap &map)
+{
+    constexpr int M = IMAGE_MAP_CELLS - 1;
+    for (int i = 0; i < r.rows; i++)
+    {
+        uint16_t *dst = map.cells[(r.row0 + i - r.baseRow) & M];
+        for (int c = 0; c < r.cols; c++)
+            dst[(r.col0 + c - r.baseCol) & M] = 0;
+    }
+}
+
+void Renderer::fillCells(const uint16_t *cells, int cellsWide, int cellsHigh, uint16_t add, const CellRect &r,
                          ImageMap &map)
 {
-    for (int r = 0; r < map.rows; r++)
+    constexpr int M = IMAGE_MAP_CELLS - 1;
+    const int c0 = std::max(r.col0, 0), c1 = std::min(r.col0 + r.cols, cellsWide); // image columns
+    for (int row = std::max(r.row0, 0); row < std::min(r.row0 + r.rows, cellsHigh); row++)
     {
-        const int row = row0 + r;
-        if (row < 0 || row >= cellsHigh)
-            continue;
-        const int c0 = std::max(0, -col0), c1 = std::min(int(map.cols), cellsWide - col0);
-        const uint16_t *src = cells + row * cellsWide; // the image's row; column col0 + c
-        uint16_t *dst = map.cells[r];
-        for (int c = c0; c < c1; c++)
+        const uint16_t *src = cells + row * cellsWide;
+        uint16_t *dst = map.cells[(row - r.baseRow) & M];
+        for (int col = c0; col < c1; col++)
         {
-            const uint16_t e = src[col0 + c];
-            dst[c] = e ? uint16_t(e + add) : 0; // 0: a blank cell (entries are never just flips)
+            const uint16_t e = src[col];
+            dst[(col - r.baseCol) & M] = e ? uint16_t(e + add) : 0; // 0: a blank cell (entries are never just flips)
         }
     }
 }
 
-void Renderer::fillTiles(const TileMapData &data, uint16_t add, int col0, int row0, uint32_t clock, ImageMap &map)
+void Renderer::fillTiles(const TileMapData &data, uint16_t add, const CellRect &r, uint32_t clock, ImageMap &map)
 {
+    constexpr int M = IMAGE_MAP_CELLS - 1;
     const TileSet &set = data.tileSet();
-    const int k = set.cellsPerTile();
+    const int k = set.cellsPerTile();       // 1, 2 or 4 (tiles of 8, 16 or 32 pixels)
+    const int shift = k == 4 ? 2 : k - 1; // cells to tiles without a division
     const int cellsWide = data.width() * k, cellsHigh = data.height() * k;
     constexpr uint16_t FX = 1u << 10, FY = 1u << 11; // the map entry's flips (texture.h)
-    for (int r = 0; r < map.rows; r++)
+    const int c0 = std::max(r.col0, 0), c1 = std::min(r.col0 + r.cols, cellsWide); // image columns
+    for (int cy = std::max(r.row0, 0); cy < std::min(r.row0 + r.rows, cellsHigh); cy++)
     {
-        const int cy = row0 + r;
-        if (cy < 0 || cy >= cellsHigh)
-            continue;
-        const int ty = cy / k, sy = cy % k;
-        for (int c = 0; c < map.cols; c++)
+        const int ty = cy >> shift, sy = cy & (k - 1);
+        uint16_t *dst = map.cells[(cy - r.baseRow) & M];
+        for (int cx = c0; cx < c1; cx++)
         {
-            const int cx = col0 + c;
-            if (cx < 0 || cx >= cellsWide)
-                continue;
-            const uint16_t cell = data.cell(cx / k, ty);
+            const uint16_t cell = data.cell(cx >> shift, ty);
             if (!cell)
                 continue;
             // A flipped tile: its cells in mirrored order, each one flipped too.
             const bool fx = cell & tile_cell::FLIP_X, fy = cell & tile_cell::FLIP_Y;
-            const int sx = cx % k;
+            const int sx = cx & (k - 1);
             const int tile = set.animated() ? set.shownTile(tile_cell::tile(cell), clock) : tile_cell::tile(cell);
             const uint16_t e = set.cell(tile, fx ? k - 1 - sx : sx, fy ? k - 1 - sy : sy);
             if (e)
-                map.cells[r][c] = uint16_t((e ^ (fx ? FX : 0) ^ (fy ? FY : 0)) + add);
+                dst[(cx - r.baseCol) & M] = uint16_t((e ^ (fx ? FX : 0) ^ (fy ? FY : 0)) + add);
         }
     }
 }

@@ -77,17 +77,26 @@ struct Scene
     Shown frame(Engine screen = Engine::Main, ImageLayer layer = ImageLayer::Front);
 };
 
-// What a layer shows: its cells and fine scroll.
+// What a layer shows: its cells from the window's first, and the fine scroll. An unturned
+// layer is a ring (display_state.h): the window starts at the reference point's cell.
 struct Shown
 {
-    const uint16_t (&cells)[IMAGE_MAP_CELLS][IMAGE_MAP_CELLS];
-    int scrollX, scrollY; // unturned: the reference point's whole pixels
+    uint16_t cells[IMAGE_MAP_CELLS][IMAGE_MAP_CELLS];
+    int scrollX, scrollY; // unturned: the reference point's whole pixels within its cell
 };
 
 Shown shown(const DisplayState &d, Engine screen, ImageLayer layer)
 {
     const ImageLayerState &l = d[screen].images[int(layer)];
-    return {d[screen][layer].cells, l.placement.refX >> 8, l.placement.refY >> 8};
+    const int x = l.placement.refX >> 8, y = l.placement.refY >> 8;
+    const int col0 = l.wrap ? x >> 3 : 0, row0 = l.wrap ? y >> 3 : 0;
+    Shown out{};
+    for (int r = 0; r < IMAGE_MAP_CELLS; r++)
+        for (int c = 0; c < IMAGE_MAP_CELLS; c++)
+            out.cells[r][c] = d[screen][layer].cells[(row0 + r) & 63][(col0 + c) & 63];
+    out.scrollX = l.wrap ? x & 7 : x;
+    out.scrollY = l.wrap ? y & 7 : y;
+    return out;
 }
 
 bool blank(const uint16_t (&cells)[IMAGE_MAP_CELLS][IMAGE_MAP_CELLS])
@@ -251,14 +260,14 @@ TEST(render_background_at_the_corner)
     b.position = {1, 0};
     scene.frame();
     CHECK(scene.display[Engine::Main].images[0].version != version);
-    CHECK(scene.display[Engine::Main].images[0].placement.refX == 7 << 8);
+    CHECK(shown(scene.display, Engine::Main, ImageLayer(0)).scrollX == 7);
 
     // Within the same cells only the fine scroll changes: no new version.
     const uint32_t moved = scene.display[Engine::Main].images[0].version;
     b.position = {2, 0};
     scene.frame();
     CHECK(scene.display[Engine::Main].images[0].version == moved);
-    CHECK(scene.display[Engine::Main].images[0].placement.refX == 6 << 8);
+    CHECK(shown(scene.display, Engine::Main, ImageLayer(0)).scrollX == 6);
 }
 
 TEST(render_background_scrolls_by_cells_and_pixels)

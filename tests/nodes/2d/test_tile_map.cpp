@@ -11,6 +11,9 @@
 #include "tests/check.h"
 #include "tests/host_platform.h"
 
+#include <array>
+#include <cstring>
+#include <memory>
 #include <string>
 
 namespace {
@@ -100,8 +103,73 @@ TEST(tile_map_layer_scrolls_by_cells_and_pixels)
     scene.root.addChild(layer);
     const ImageMap &m = scene.frame();
     const int first = tsImage.tiles(Engine::Main).value, p = tsImage.paletteSlot(Engine::Main);
-    CHECK(m.cells[0][0] == bgEntry(first + 1, p)); // the map's cell column 1
-    CHECK(scene.display[Engine::Main].images[int(ImageLayer::Back)].placement.refX == 3 << 8);
+    // An unturned layer is a ring: image cell (c, r) at map cell (c & 63, r & 63), and the
+    // reference point is the screen's corner in the image, 11 pixels in.
+    CHECK(m.cells[0][0] == 0 && m.cells[0][1] == bgEntry(first + 1, p)); // the map's cell column 1
+    CHECK(scene.display[Engine::Main].images[int(ImageLayer::Back)].placement.refX == 11 << 8);
+}
+
+// --- Large maps through the ring (F8a) ------------------------------------------------
+
+namespace {
+
+// 100 x 80 tiles of 16 pixels (1600 x 1280: past the hardware map's 512), every cell
+// different from its neighbours: both tiles, flips, empty cells.
+constexpr int BIG_W = 100, BIG_H = 80;
+const auto BIG_CELLS = [] {
+    std::array<uint16_t, BIG_W * BIG_H> cells{};
+    for (int y = 0; y < BIG_H; y++)
+        for (int x = 0; x < BIG_W; x++)
+            cells[size_t(y * BIG_W + x)] = (x + 2 * y) % 5 == 0 ? 0 : make((x * y) % 2, x % 3 == 0, y % 4 == 0);
+    return cells;
+}();
+TileMapData bigMap("test/big_map", tileSet, BIG_W, BIG_H, BIG_CELLS.data());
+
+} // namespace
+
+TEST(tile_map_layer_scrolls_a_large_map_through_the_ring)
+{
+    Scene scene;
+    TileMapLayer layer;
+    layer.setMap(&bigMap);
+    scene.root.addChild(layer);
+    // What VRAM holds: changed only as a platform would, through imageMapCopy.
+    uint16_t vram[IMAGE_MAP_CELLS][IMAGE_MAP_CELLS] = {};
+    uint32_t vramVersion = 0;
+    const ImageLayerState &state = scene.display[Engine::Main].images[int(ImageLayer::Back)];
+    // Single steps each way and diagonally, a few pixels at a time; a jump; past the map's edges.
+    const Vector2 path[] = {{0, 0},       {-3, 0},       {-8, 0},      {-16, -8},    {-17, -9},   {-60, -30},
+                            {-52, -22},   {-44, -30},    {-300, -200}, {-292, -208}, {-284, -200}, {-1450, -1150},
+                            {-1458, -1158}, {-1300, -1100}, {40, 30},  {32, 22},     {-3, -5}};
+    int copies = 0;
+    for (size_t step = 0; step < std::size(path); step++)
+    {
+        layer.position = path[step];
+        const ImageMap &m = scene.frame();
+        if (step == 5)
+            continue; // a frame the platform never shows: the next copies the whole map
+        const ImageMapCopy copy = imageMapCopy(state, vramVersion);
+        for (int r = 0; r < IMAGE_MAP_CELLS; r++)
+            for (int c = 0; c < IMAGE_MAP_CELLS; c++)
+                if ((copy.rows >> r & 1) || (copy.cols >> c & 1))
+                    vram[r][c] = m.cells[r][c];
+        copies += copy.rows || copy.cols;
+        vramVersion = state.version;
+        CHECK(std::memcmp(vram, m.cells, sizeof vram) == 0);
+
+        // The same as a renderer that never scrolled builds there.
+        auto fresh = std::make_unique<Renderer>();
+        auto freshDisplay = std::make_unique<DisplayState>();
+        fresh->build(scene.root, scene.layout, *freshDisplay);
+        CHECK(std::memcmp((*freshDisplay)[Engine::Main][ImageLayer::Back].cells, m.cells, sizeof vram) == 0);
+        CHECK((*freshDisplay)[Engine::Main].images[int(ImageLayer::Back)].placement == state.placement);
+    }
+    CHECK(copies >= 14);
+    // A step of a cell changes a column and nothing else: 64 entries to copy, not 25 rows.
+    layer.position = {-11, -5}; // from (-3, -5): one cell right
+    scene.frame();
+    const ImageMapCopy one = imageMapCopy(state, state.changedSince);
+    CHECK(one.rows == 0 && one.cols == ((uint64_t(1) << 0) | (uint64_t(1) << 33))); // image column 0 leaves, 33 enters
 }
 
 TEST(tile_map_coordinates)
