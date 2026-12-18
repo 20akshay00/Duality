@@ -49,6 +49,10 @@ struct Counters
     std::map<std::string, std::vector<uint8_t>> romFiles;
     int romFilesOpen = 0;
     uint32_t vblanks = 0; // vblankCount
+    // platform::ticks() moves on by this much each time it is read (a tick is a microsecond here),
+    // so code with a time budget can be made to run out of it. 0: time stands still.
+    uint32_t ticksPerRead = 0;
+    uint32_t tickClock = 0;
     bool micActive = false;    // setMicActive
     int8_t *recordTo = nullptr; // recordMic
     int recordCapacity = 0, recorded = 0;

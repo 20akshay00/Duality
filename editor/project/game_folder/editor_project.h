@@ -28,10 +28,14 @@ public:
     // scenes/*.scene.json, by name ("world"), sorted. Read again by rescan().
     const std::vector<std::string> &sceneNames() const { return scenes_; }
     std::string scenePath(const std::string &sceneName) const;
+    // dialogue/*.ink directly in the folder (stories; subfolders hold parts they INCLUDE), by name
+    // ("familiar"), sorted. Read again by rescan().
+    const std::vector<std::string> &storyNames() const { return stories_; }
     void rescan();
 
 private:
     std::string folder_;
     ProjectFile settings_;
     std::vector<std::string> scenes_;
+    std::vector<std::string> stories_;
 };

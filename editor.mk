@@ -70,9 +70,13 @@ CGLTF_ROOT := .
 include third_party/cgltf/cgltf.mk
 MESHOPT_ROOT := .
 include third_party/meshoptimizer/meshoptimizer.mk
+# inkcpp (C++), the runtime that plays ink stories: the preview's DialogueRunners (third_party/inkcpp/README.md).
+INKCPP_ROOT := .
+include third_party/inkcpp/inkcpp.mk
+CXXFLAGS      += $(INKCPP_INCLUDES)
 HOST_CC       ?= gcc
 OBJS          += $(patsubst %.c,$(OUT)/obj/%.c.o,$(PTEXCONV_SRCS) $(CGLTF_SRCS)) \
-                 $(patsubst %.cpp,$(OUT)/obj/%.o,$(MESHOPT_SRCS))
+                 $(patsubst %.cpp,$(OUT)/obj/%.o,$(MESHOPT_SRCS) $(INKCPP_SRCS))
 
 # Windows: the logo as the exe's icon (for Explorer and pinned taskbar shortcuts; the window's own
 # icon is set at run time), written by tools/logo_icon from editor/widgets/editor_logo; and its MSYS2
@@ -121,6 +125,11 @@ $(OUT)/obj/third_party/meshoptimizer/%.o: third_party/meshoptimizer/%.cpp
 	@echo "  CXX     [meshoptimizer] $*.cpp"
 	@mkdir -p $(@D)
 	@$(HOST_CXX) $(MESHOPT_CXXFLAGS) -MMD -MP -c -o $@ $<
+
+$(OUT)/obj/third_party/inkcpp/%.o: third_party/inkcpp/%.cpp
+	@echo "  CXX     [inkcpp] $*.cpp"
+	@mkdir -p $(@D)
+	@$(HOST_CXX) $(INKCPP_FLAGS) -g -MMD -MP -c -o $@ $<
 
 $(OUT)/obj/%.o: %.cpp
 	@echo "  CXX     $<"

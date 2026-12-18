@@ -58,6 +58,7 @@ public:
 	}
 
 	snapshot* create_snapshot() const override;
+	size_t    snapshot_into(unsigned char* out, size_t capacity) const override;
 
 protected:
 	optional<ink::runtime::value> get_var(hash_t name) const override;

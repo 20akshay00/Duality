@@ -259,7 +259,7 @@ HOST_ENGINE_SRCS := $(shell find -L $(DUALITY)/duality -name "*.cpp" -not -path 
                                                             -not -path "*/duality/pc_tools/*") \
                     $(wildcard $(DUALITY)/duality/platform/pc/ds_sound/*.cpp) \
                     $(wildcard $(DUALITY)/tools/dlscene/*.cpp)
-HOST_CXXFLAGS    := -std=c++20 -O1 -I$(DUALITY) -I. $(DEFINES)
+HOST_CXXFLAGS    := -std=c++20 -O1 -I$(DUALITY) -I. $(DEFINES) $(INKCPP_INCLUDES)
 HOST_ENGINE_DIR  := $(call engineDir,host,$(HOST_CXX) $(HOST_CXXFLAGS))
 # ptexconv (C), the 3D texture converter's encoder (third_party/ptexconv/README.md); in the
 # converter and the PC host, never in the ROM.
@@ -274,7 +274,7 @@ include $(DUALITY)/third_party/meshoptimizer/meshoptimizer.mk
 HOST_OBJS        := $(patsubst %.cpp,$(HOSTDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_SRCS)) \
                     $(patsubst $(DUALITY)/%.cpp,$(HOST_ENGINE_DIR)/%.cpp.o,$(HOST_ENGINE_SRCS)) \
                     $(patsubst $(DUALITY)/%.c,$(HOST_ENGINE_DIR)/%.c.o,$(PTEXCONV_SRCS) $(CGLTF_SRCS)) \
-                    $(patsubst $(DUALITY)/%.cpp,$(HOST_ENGINE_DIR)/%.cpp.o,$(MESHOPT_SRCS))
+                    $(patsubst $(DUALITY)/%.cpp,$(HOST_ENGINE_DIR)/%.cpp.o,$(MESHOPT_SRCS) $(INKCPP_SRCS))
 DLSCENE          := $(HOSTDIR)/dlscene.exe
 
 DOCS_JSON  := $(BUILDDIR)/docs.json
@@ -521,7 +521,14 @@ $(HOST_ENGINE_DIR)/%.cpp.o: $(DUALITY)/%.cpp
 	$(V)$(HOST_CXX) $(HOST_CXXFLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)
 
-# (More specific than the rule above: vendored C++ without the engine's flags.)
+# (More specific than the rule above: vendored C++ without the engine's flags.) The converter links
+# inkcpp because DialogueRunner, registered like every node type, uses it.
+$(HOST_ENGINE_DIR)/third_party/inkcpp/%.cpp.o: $(DUALITY)/third_party/inkcpp/%.cpp
+	@echo "  HOSTCXX [inkcpp] $*.cpp"
+	@mkdir -p $(@D)
+	$(V)$(HOST_CXX) $(INKCPP_FLAGS) $(DEFINES) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
+
 $(HOST_ENGINE_DIR)/third_party/meshoptimizer/%.cpp.o: $(DUALITY)/third_party/meshoptimizer/%.cpp
 	@echo "  HOSTCXX [meshoptimizer] $*.cpp"
 	@mkdir -p $(@D)

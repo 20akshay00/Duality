@@ -123,6 +123,12 @@ private:
 	bool                                        _managed;
 	static size_t                               file_size(size_t, size_t, bool);
 
+public:
+	// duality: writes a snapshot of `globals` into `out` if it fits in `capacity`; returns its length.
+	static size_t write(const globals_impl& globals, unsigned char* out, size_t capacity);
+
+private:
+
 	struct header {
 		size_t num_runners;
 		size_t length;

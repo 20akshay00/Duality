@@ -80,8 +80,13 @@ enum class Counter : uint8_t
     QuadsOutOfOrder,                     // drawn in the wrong order around quads
     QuadsOverBudget,                     // wanted as quads, drawn as hardware sprites: the 3D list was full
     OverbrightLeftOut,                   // overbright quads drawn without brightening: toon table full
+    // ink's fixed limits (DL_INK_*), the most any loaded story uses; in LoadedStory::limitUses' order.
+    InkStringBytes, InkStrings, InkGlobalVariables, InkRuntimeStack, InkReferenceStack, InkEvalStack,
+    InkContainerDepth, InkThreadDepth, InkChoices, InkActiveTags, InkOutputSize, InkLists, InkListFlags,
+    InkEditableLists, InkVariableObservers,
 };
-constexpr int COUNTER_COUNT = int(Counter::OverbrightLeftOut) + 1;
+constexpr int COUNTER_COUNT = int(Counter::InkVariableObservers) + 1;
+constexpr int INK_COUNTERS = int(Counter::InkVariableObservers) - int(Counter::InkStringBytes) + 1;
 
 struct CounterInfo
 {

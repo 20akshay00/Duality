@@ -3313,8 +3313,8 @@ Examples: the platformer's bat (`examples/platformer/source/bat.h`), the cube ex
   (inkcpp's compiler, built once into `build/tools/`) to `build/nitrofs/dialogue/NAME.bin`. Any
   `.ink` change recompiles every story; a deleted story leaves the ROM's files. A broken story stops
   the build with inklecate's message. Tests: tests/third_party/test_inkcpp.cpp (a story played
-  through, a full fixed limit, no allocation during play, the string block). Not yet: the DialogueRunner node (D3), inklecate
-  in the full zips, inklecate's errors in the editor's Output panel (D5).
+  through, a full fixed limit, no allocation during play, the string block). Not yet: inklecate in the full zips, inklecate's
+  errors in the editor's Output panel (D5).
 - **Built (D2 text, 2026-12-17): `RichTextLabel`.** A `Label` (it derives from it, in
   `nodes/2d/text/` with Label) with its own buffer (`DL_RICH_TEXT_LENGTH`, 255 bytes), lines that
   wrap at a `width`, `lineSpacing`, and a reveal (`revealSpeed` characters a second,
@@ -3359,6 +3359,41 @@ Examples: the platformer's bat (`examples/platformer/source/bat.h`), the cube ex
   tests/nodes/gui/test_nine_patch_rect.cpp, tests/nodes/gui/test_screen_anchor2d.cpp. Seen in the
   showcase's `talk` scene (`build START_SCENE=talk REPLAY=replays/talk_line.txt`): in melonDS 0
   frames dropped, render 4.8 ms worst, with a 3D box, 2 frames and a revealing line.
+- **Built (D3, 2026-12-18): `DialogueRunner` and the stories the engine holds.** The node
+  (`nodes/dialogue/`) plays a story and never draws: signals `lineShown(text)`, `tagged(name,
+  value)` for each tag before its line (`#speaker: wizard`), `choicesOffered(count)`, `ended`;
+  methods `start(knot)`, `advance()`, `choose(i)`; `tag(name)`, `choiceText(i)`, ink variables by
+  name (`getInt` / `setInt`, bool, string), `save` / `restore`. The inspector picks `story` from
+  the game's `dialogue/*.ink` (hint `@story`). Decisions (owner, 2026-12-18):
+  - **The engine holds each story** (`duality/story/`, a layer beside audio and save):
+    `story::load` reads `dialogue/NAME.bin` and makes inkcpp's globals and runner (the file plus
+    about 20 KB) the first time a runner enters the tree with that name, and keeps them until
+    `DialogueRunner::unloadStory`, so variables and place survive scene changes. At most
+    `DL_STORIES` (default 2) at once; one runner per story in the tree. A runner entering a
+    scene re-offers choices still on offer.
+  - **A budgeted fetch.** A line can cost 3.6 ms on the DSi. `advance()` starts the fetch and runs
+    its first slice at once; the runner goes on for at most 2 ms a frame (32 instructions between
+    clock readings) until the line is complete. Nothing is fetched ahead, so variables and tags
+    never run ahead of the line that shows. inkcpp got `getline_alloc_steps` for it.
+  - **Saves go into the game's buffer** (a byte array in its `DL_SAVE` struct): inkcpp got
+    `snapshot_into`, which writes without allocating; a 4-byte length comes first. A buffer too
+    small stops on the crash screen with the size needed (a save of `familiar.ink` takes 509 bytes on
+    the PC, whose header fields are 8 bytes, against 4 on the DS). `restore` makes new globals and runner
+    (it allocates: call it while a scene loads) and fails on data that isn't a save of the story.
+  - **Limits named.** The crash screen for a failed inkcpp check lists the `DL_INK_*` limits at
+    capacity (a hook inkcpp's fail handler calls, so games without stories don't link the story
+    code). The PC host's resource monitor shows each limit's use under "Stories".
+  - Not built: ink `EXTERNAL` functions bound to game code, and variable observers.
+  - In ink text a markup colour is written by name (`[color=gold]`): `#` starts a tag in ink, so
+    `[color=#ffe070]` is cut in two and dlstory stops the build.
+  - The converter (dlscene) and the editor now link inkcpp too: they register every node type,
+    DialogueRunner among them. A runner whose story file is missing (the editor's preview has none)
+    stays silent and stops the game only when it is used.
+  Tests: tests/nodes/dialogue/test_dialogue_runner.cpp, two more in tests/third_party/test_inkcpp.cpp
+  (a sliced fetch gives the same lines; a save into a buffer restores the story). Seen in the
+  showcase's `talk` scene (dialogue/talk.ink; `build START_SCENE=talk REPLAY=replays/talk_story.txt`
+  plays it through, choices and a restart): in melonDS 0 frames dropped, slowest frame 8.0 ms. Not
+  yet measured on the DSi.
 
 ## Rules that keep a 3DS port possible
 

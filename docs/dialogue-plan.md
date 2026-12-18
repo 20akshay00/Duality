@@ -14,7 +14,7 @@ approval to commit. Every piece follows CLAUDE.md's engine rules.
 | D0 ink feasibility | done 2026-12-13: measured in melonDS and on the DSi, `.ink` → inklecate → inkcpp → play checked on the PC; owner chose ink |
 | D1 vendor inkcpp, `.ink` build step | done 2026-12-13: `third_party/inkcpp/` (3 bugs fixed, strings in a fixed block, `DL_INK_*` limits), `tools/dlstory`, `dialogue/*.ink` → NitroFS, tests; open: one story grows without limit (D1 findings) |
 | D2 text primitives | split 2026-12-17. D2a text done 2026-12-17 (9baff98): `RichTextLabel` (wrap, markup baked on the PC, reveal), `DL_MARKUP_COLORS`, Label moved to `nodes/2d/text/`. D2b done 2026-12-18 (branch dialogue-d2, merged into main): `NinePatchRect` (import setting `ninePatch`), `ScreenAnchor2D`, `Camera3D::unprojectPosition`; showcase scene `talk` |
-| D3 DialogueRunner node | planned 2026-12-18 (decisions and plan under *Pieces*); no code yet |
+| D3 DialogueRunner node | done 2026-12-18 (branch dialogue-d3, merged into main before D5 at the owner's word): `DialogueRunner`, `duality/story/`, inkcpp `getline_alloc_steps` and `snapshot_into`, `@story` picker, monitor rows; showcase `talk` plays `dialogue/talk.ink` |
 | D4 view templates | not started; needs D2, D3 |
 | D5 editor: ink tab and play-through panel | not started; needs D3 |
 
@@ -167,8 +167,8 @@ enough to drop a frame in a busy 3D scene.
   local inkcpp change writes the snapshot there instead of into `new unsigned char[]`
   (`snapshot_impl.cpp`, two places). A save that doesn't fit fails with the size it needed. Restore
   reads from the same buffer. Measure snapshot sizes for the README's three stories.
-- **D3 now, D5 next**, on branch `dialogue-d3` (worktree `../duality-d3`). Merge into main only
-  after D5.
+- **D3 now, D5 next**, on branch `dialogue-d3` (worktree `../duality-d3`). (The owner then had D3
+  merged into main before D5, 2026-12-18.)
 
 **D3 plan.** Chosen by the session; change if the owner objects:
 - Node API: `story` (a story name, picked in the inspector from `dialogue/*.ink`), `start(knot)`,

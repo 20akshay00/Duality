@@ -9,9 +9,11 @@
 #include "story.h"
 #include "globals.h"
 #include "choice.h"
+#include "snapshot.h"
 #include "third_party/inkcpp/inkcpp/string_block.h"
 
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -221,6 +223,92 @@ TEST(inkcpp_tunnel_onwards_leaves_no_tunnel)
     CHECK(nextLine(runner) == "In t.");
     // (The error comes while fetching "In u.": the runner reads past a line's end to look for glue.)
     CHECK_PANICS(while (runner->can_continue()) runner->getline_alloc());
+}
+
+namespace {
+
+// A play-through of familiar.ink as "line #tag #tag" strings, choosing (round % choices) each time.
+// `steps` 0 fetches each line whole; otherwise in slices of that many instructions, counted in
+// `slices`.
+std::vector<std::string> playFamiliar(ink::runtime::runner &runner, uint32_t steps, int *slices = nullptr)
+{
+    std::vector<std::string> played;
+    for (int round = 0; round < 6; round++)
+    {
+        while (runner->can_continue())
+        {
+            const char *line = nullptr;
+            if (steps == 0)
+                line = runner->getline_alloc();
+            else
+                while (!(line = runner->getline_alloc_steps(steps)))
+                    if (slices)
+                        (*slices)++;
+            std::string entry = line;
+            for (const std::string &tag : tags(runner))
+                entry += " #" + tag;
+            played.push_back(entry);
+        }
+        if (runner->num_choices() == 0)
+            break;
+        played.push_back("choose " + std::string(runner->get_choice(round % runner->num_choices())->text()));
+        runner->choose(round % runner->num_choices());
+    }
+    return played;
+}
+
+} // namespace
+
+// duality: a line fetched in slices (getline_alloc_steps) is the same line, with the same tags, as
+// one fetched whole, however small the slices.
+TEST(inkcpp_line_fetched_in_slices_matches_a_whole_fetch)
+{
+    std::vector<unsigned char> data = readStory("familiar");
+    auto story = loadStory(data);
+    ink::runtime::runner whole = story->new_runner();
+    std::vector<std::string> expected = playFamiliar(whole, 0);
+    CHECK(expected.size() > 10);
+    for (uint32_t steps : {1u, 3u, 50u})
+    {
+        ink::runtime::runner sliced = story->new_runner();
+        int slices = 0;
+        CHECK(playFamiliar(sliced, steps, &slices) == expected);
+        CHECK(slices > 0 || steps > 3); // small slices really stopped half way
+    }
+}
+
+// duality: a save written into the game's own buffer (snapshot_into) allocates nothing, refuses a
+// buffer that is too small with the size it needs, and plays on from where it was saved.
+TEST(inkcpp_snapshot_into_a_buffer_restores_the_story)
+{
+    std::vector<unsigned char> data = readStory("familiar");
+    auto story = loadStory(data);
+    ink::runtime::globals globals = story->new_globals();
+    ink::runtime::runner runner = story->new_runner(globals);
+    nextLine(runner);
+    nextLine(runner);
+    runner->choose(2 % runner->num_choices());
+    nextLine(runner);
+    CHECK(globals->set<int32_t>("trust", 5));
+
+    static unsigned char buffer[4096];
+    std::memset(buffer, 0xAB, sizeof buffer);
+    std::size_t allocationsBefore = heapAllocations;
+    std::size_t needed = globals->snapshot_into(buffer, 16);
+    CHECK(needed > 16 && needed < sizeof buffer);
+    CHECK(buffer[0] == 0xAB); // too small: nothing written
+    std::size_t length = globals->snapshot_into(buffer, sizeof buffer);
+    CHECK(length == needed);
+    CHECK(heapAllocations == allocationsBefore);
+    std::printf("  ink save of familiar.ink: %d bytes (PC; 8-byte size_t in its header)\n", int(length));
+
+    std::vector<std::string> rest = playFamiliar(runner, 0);
+
+    std::unique_ptr<ink::runtime::snapshot> saved(ink::runtime::snapshot::from_binary(buffer, length, false));
+    ink::runtime::globals restoredGlobals = story->new_globals_from_snapshot(*saved);
+    ink::runtime::runner restored = story->new_runner_from_snapshot(*saved, restoredGlobals);
+    CHECK(restoredGlobals->get<int32_t>("trust").value() == 5);
+    CHECK(playFamiliar(restored, 0) == rest);
 }
 
 // The block a story's strings live in: first fit, freed out of order, free neighbours merged.

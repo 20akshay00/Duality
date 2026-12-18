@@ -1,0 +1,35 @@
+# The talk scene playing dialogue/talk.ink (D3): Y skips each reveal and then advances, Down moves
+# the choice. It asks how often (0 times), about the bubble, how often again (1 time), then says
+# goodbye, and Y starts the story again.
+# PC: build\pc\showcase.exe --scene talk --input replays/talk_story.txt --frames 900
+# On the DS: build START_SCENE=talk REPLAY=replays/talk_story.txt, then run build\ds-replay\showcase.nds;
+# at the end the frame-time overlay keeps the worst second.
+60-61     Y       # the first line: shown whole
+90-91     Y       # the second line
+120-121   Y
+150-151   Y       # "What would you like to know?"
+180-181   Y
+210-211   Y       # the choices
+240-241   Down    # "How often I asked."
+270-271   Y
+300-301   Y
+330-331   Y       # back at the menu
+360-361   Y
+390-391   Y       # the choices again
+420-421   Y       # "About the bubble."
+450-451   Y
+480-481   Y       # the menu
+510-511   Y
+540-541   Y       # the choices
+570-571   Down
+600-601   Y       # "How often I asked." (1 time)
+630-631   Y
+660-661   Y       # the menu
+690-691   Y
+720-721   Y       # the choices
+750-751   Down
+754-755   Down    # "Goodbye."
+780-781   Y
+810-811   Y
+840-841   Y       # ended
+870-871   Y       # the story again
