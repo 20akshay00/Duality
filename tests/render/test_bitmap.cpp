@@ -135,3 +135,30 @@ TEST(art_with_too_many_tiles_becomes_a_bitmap)
     CHECK(art.tiles[0] >= 1 && art.palette.size() <= 224);
     CHECK(artToCpp({art}).find("TextureKind::Bitmap") != std::string::npos);
 }
+
+// A bitmap's colours: 224, less 15 for each markup colour the project keeps (project.json's
+// "markupColors"), which the build and the editor hand the art converter.
+TEST(bitmap_colours_follow_the_projects_markup_colours)
+{
+    // 1024 distinct cells: the top-left pixel one of 200 colours, the next one of 6 blues; with black, 207.
+    ArtImage image;
+    image.width = 256;
+    image.height = 256;
+    image.durationsMs = {100};
+    image.frames.assign(1, std::vector<Rgba>(size_t(256 * 256), Rgba{0, 0, 0, 255}));
+    for (int cell = 0; cell < 1024; cell++)
+    {
+        const int x = (cell % 32) * 8, y = (cell / 32) * 8, k = cell % 200;
+        image.frames[0][size_t(y * 256 + x)] = Rgba{uint8_t((k % 32) * 255 / 31), uint8_t((k / 32 + 1) * 255 / 31), 0, 255};
+        image.frames[0][size_t(y * 256 + x + 1)] = Rgba{0, 0, uint8_t((cell / 200 + 1) * 255 / 31), 255};
+    }
+    BakedArt art;
+    std::vector<std::string> errors, warnings;
+    setMarkupColors(0);
+    CHECK(bitmapColorLimit() == 224);
+    CHECK(bakeArt(image, "big", "big.png", art, errors, warnings) && art.bitmap && art.palette.size() > 179);
+    setMarkupColors(3);
+    CHECK(!bakeArt(image, "big", "big.png", art, errors, warnings));
+    CHECK(!errors.empty() && errors.back().find("179 colours") != std::string::npos);
+    setMarkupColors(DL_MARKUP_COLORS_DEFAULT);
+}

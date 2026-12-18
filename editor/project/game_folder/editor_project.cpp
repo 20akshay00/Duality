@@ -1,5 +1,6 @@
 #include "editor/project/game_folder/editor_project.h"
 
+#include "duality/asset_pipeline/art/art_converter.h" // setMarkupColors
 #include "duality/asset_pipeline/project/utf8_path.h"
 #include "duality/asset_pipeline/scenes/scene_converter.h" // setProjectScreenPlan
 
@@ -32,6 +33,7 @@ bool EditorProject::open(const std::string &folder, std::string &error)
         folder_.pop_back();
     settings_ = settings;
     setProjectScreenPlan(settings.hasScreenPlan ? toScreenPlan(settings.screenPlan) : ScreenPlan::standard());
+    setMarkupColors(projectLimit(settings, "markupColors")); // the art's bitmap colour check
     setProjectVramRecipe(settings.vramRecipe);
     rescan();
     return true;
@@ -88,6 +90,7 @@ bool EditorProject::reloadSettings(std::string &error)
     }
     settings_ = settings;
     setProjectScreenPlan(settings.hasScreenPlan ? toScreenPlan(settings.screenPlan) : ScreenPlan::standard());
+    setMarkupColors(projectLimit(settings, "markupColors")); // the art's bitmap colour check
     setProjectVramRecipe(settings.vramRecipe);
     return true;
 }
