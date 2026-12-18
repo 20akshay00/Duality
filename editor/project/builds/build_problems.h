@@ -7,6 +7,7 @@
 //   scenes/world.scene.json: error: Level/Coin: needs a "name"              (dlscene)
 //   input.json: error: jump: unknown button "Z" ...                         (converters)
 //   dlscene: error: --sound-target must be ds or pc                         (a tool, no file)
+//   ERROR: 'dialogue/intro.ink' line 5: Divert target not found: '-> nope'  (inklecate)
 //
 // "note:" lines, "In file included from" and make's own "*** Error" are left out; the same
 // problem written twice (a header compiled in several files) is kept once.

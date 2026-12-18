@@ -35,6 +35,7 @@ enum class ProjectFileKind
     Material, // materials/NAME.material.json (a StandardMaterial3D)
     Project, // project.json
     Input,   // input.json
+    Story,   // an ink story (.ink): directly in dialogue/ a story, in a subfolder a part stories INCLUDE
     Text,    // other .json, .md, .txt
     Other,
 };

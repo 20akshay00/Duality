@@ -113,6 +113,8 @@ ProjectFileKind projectFileKind(const std::string &path)
         return ProjectFileKind::Music;
     if (ext == ".json" || ext == ".md" || ext == ".txt")
         return ProjectFileKind::Text;
+    if (ext == ".ink")
+        return ProjectFileKind::Story;
     return ProjectFileKind::Other;
 }
 
@@ -144,6 +146,12 @@ std::string projectAssetName(const std::string &path, ProjectFileKind kind)
         return endsWith(lower(path), ".font.json") && name.find('/') == std::string::npos ? name : "";
     }
     case ProjectFileKind::Material: return under(path, "materials/", ".material.json"); // "sky/Sky": a model's
+    case ProjectFileKind::Story:
+    {
+        // dialogue/NAME.ink, directly in dialogue/ (files in subfolders are parts, duality.mk).
+        const std::string name = under(path, "dialogue/", ".ink");
+        return name.find('/') == std::string::npos ? name : "";
+    }
     default: return "";
     }
 }

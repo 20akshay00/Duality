@@ -67,12 +67,20 @@ bool LoadedStory::open(const char *name)
     int size = 0;
     for (int got; (got = platform::readRomFile(file, chunk, int(sizeof chunk))) > 0;)
         size += got;
-    file_ = new uint8_t[size];
+    uint8_t *bytes = new uint8_t[size];
     platform::seekRomFile(file, 0);
-    const int read = platform::readRomFile(file, file_, size);
+    const int read = platform::readRomFile(file, bytes, size);
     platform::closeRomFile(file);
     DL_ASSERT(read == size, "story: '%s' read %d of %d bytes", path, read, size);
+    openBytes(name, bytes, size);
+    return true;
+}
 
+void LoadedStory::openBytes(const char *name, uint8_t *bytes, int size)
+{
+    DL_ASSERT(std::strlen(name) < sizeof name_, "story: the name '%s' is longer than %d characters", name,
+              int(sizeof name_) - 1);
+    file_ = bytes;
     // freeOnDestroy false: file_ is ours, freed in close().
     story_ = ink::runtime::story::from_binary(file_, size_t(size), false);
     Handles *handles = new Handles;
@@ -83,7 +91,6 @@ bool LoadedStory::open(const char *name)
     ink::ink_fail_full_limits = writeFullLimits;
     phase_ = Phase::Waiting;
     line_ = "";
-    return true;
 }
 
 void LoadedStory::close()
