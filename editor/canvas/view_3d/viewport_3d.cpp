@@ -4,6 +4,7 @@
 #include "duality/nodes/3d/camera3d.h"
 #include "duality/nodes/3d/directional_light3d.h"
 #include "duality/nodes/3d/mesh_instance3d.h"
+#include "duality/nodes/3d/paths/path3d.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
 #include "duality/render/3d/mesh.h"
 #include "editor/canvas/preview/canvas_textures.h"
@@ -614,6 +615,7 @@ View3DResult Viewport3D::drawFreeView(OrbitCamera &camera, PreviewScene &preview
             lines.insert(lines.end(), shapes.begin(), shapes.end());
             if (NavigationRegion3D *region = selected ? selected->as<NavigationRegion3D>() : nullptr)
                 navigation_.addLines(*region, camera, float(w), float(h), lines);
+            PathTool3D::addLines(*root, selected, camera, float(w), float(h), lines);
             changed = renderer_.render(*root, camera.viewPoint(w, h), w, h, emu.textureMemory().data(),
                                        emu.texturePalettes().data(), outlined, OUTLINE_ARGB, lines);
         }
@@ -641,7 +643,15 @@ View3DResult Viewport3D::drawFreeView(OrbitCamera &camera, PreviewScene &preview
         if (selected)
             drawSelectedGizmo(camera, *selected, origin, size, !handled);
         drawMarkers(camera, *root, selected, origin, size, {m.x, m.y}, marker, markerDistance);
-        if (handled)
+        // A path's points and handles take the mouse before the transform gizmo (they sit on the curve).
+        if (Path3D *path = selected ? selected->as<Path3D>() : nullptr)
+        {
+            const auto pointAt = [&](CanvasPoint p) { return dropPoint(camera, origin, size, p, Snap3D{}); };
+            gizmoBusy = paths_.handleMouse(*path, camera, origin, size, ImGui::IsItemHovered(), tools.editable, pointAt,
+                                           result.changes, result.label);
+            result.gizmoFinished = result.gizmoFinished || !result.changes.empty();
+        }
+        if (handled && !gizmoBusy)
             gizmoBusy = handleGizmo(camera, preview, *handled, tools, origin, size, result);
         // A region's brush (the bar's Paint, when it may be changed) and path preview (Ctrl+click).
         NavigationRegion3D *region = selected ? selected->as<NavigationRegion3D>() : nullptr;

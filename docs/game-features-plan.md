@@ -19,7 +19,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 | F1 Timer node | done 2026-12-17, commit "F1: Timer node" (architecture.md, "Timer"); seconds rounded to whole frames; the catcher spawns fruit with one |
 | F2 stylus gestures | built 2026-12-18, commit "F2: stylus gestures" (architecture.md, "Stylus gestures"); showcase `skim` scene + replay pass on PC and melonDS (gui pass 23 µs worst second, 0 dropped); thresholds still to check on the DSi |
 | F3 scrolling list and D-pad focus | not started; uses F2 for drag-scroll |
-| F4 paths | not started |
+| F4 paths | built 2026-12-18, branch f4-paths (architecture.md, "Paths"); Path2D/3D + PathFollow2D/3D, editor gizmos in both views, platformer bat and cube `rail` scene; sampling 1.7 ms at load (worst 34 ms), following 4 µs a frame |
 | F5 2D particles | not started |
 | F6 keyframed property animation | not started; decide first whether tweens suffice |
 | F7 rotated collision shapes | not started |
@@ -70,11 +70,15 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 - Gap: patrol routes, rail movement and shoot-'em-up attack patterns need a curve to follow. Nothing in
   the engine stores one.
 - Build: `Path2D` (a curve drawn in the editor) and `PathFollow2D` (moves its children along the curve
-  by distance, with `progress`, `loop` and `rotates`). The build samples the curve into points spaced
-  by distance, so the DS does a table lookup.
-- Decide: curve type (Bezier segments as in Godot, or straight lines with rounded corners); whether 3D
-  paths come in the same piece.
-- Done when: an enemy patrols a path in an example; the editor draws and edits the curve's points.
+  by distance, with `progress`, `loop` and `rotates`). The curve is sampled into points spaced by
+  distance, so following it is a table lookup.
+- Decided 2026-12-18: cubic Bezier segments (each point with in and out handles). `Path3D` and
+  `PathFollow3D` come in the same piece, sharing the sampling code; in 3D, `rotates` needs an up vector
+  to turn the curve's direction into a full orientation. The scene file keeps only the points and
+  handles (a property holds at most 255 bytes, too few for a sampled table); the DS samples the curve
+  when the path enters the tree, which also lets scripts build paths.
+- Done when: an enemy patrols a path in a 2D and a 3D example; the editor draws and edits the curve's
+  points and handles in both the 2D and 3D views.
 
 ## F5 2D particles
 

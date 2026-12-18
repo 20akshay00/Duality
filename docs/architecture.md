@@ -3219,6 +3219,45 @@ scene leaves.
 Replay scripts move the stylus with `touch X Y -> X Y` (a straight line from the range's first frame to
 its last); `examples/showcase/replays/skim_gestures.txt` gives the skim scene one of each gesture.
 
+## Paths (F4, 2026-12-18; plan in docs/game-features-plan.md)
+
+`Path2D` and `Path3D` (`nodes/2d/paths/`, `nodes/3d/paths/`) hold a chain of cubic Bezier segments:
+`points`, and per point an `inHandles` and an `outHandles` entry relative to it (zero: a straight
+line); `closed` adds a segment from the last point back to the first, for loops with no seam. `PathFollow2D` / `PathFollow3D`, their children, place themselves `progress` units along the
+curve, with `loop` (wrap at the ends; the stored progress is kept wrapped, so `progress += speed` never
+overflows) and `rotates` (2D: rotation 0 faces right; 3D: forward (-z) along the curve, up leaning to
+`up`, kept as it was where the curve runs along `up`). Both are set in `propagate()`, which runs after
+every `process()`, so a script or tween that moves `progress` moves the follower the same frame; setting
+the follower's position or rotation yourself has no effect.
+
+`EvenlySpacedCurve<V, Capacity>` (`core/math/geometry/evenly_spaced_curve.h`, for Vector2 and Vector3)
+does the work: it walks each segment in t steps (one per `bakeInterval` of the control polygon's length,
+1 to 64), measures that polyline, and places up to 128 points at equal distances on it. A follower's
+place is then one division (distance / spacing) and a blend of two neighbours. Equal t steps would move
+a follower faster where the handles are far apart.
+
+**Decided with the owner (2026-12-18):**
+- Bezier segments with handles, as Godot; 2D and 3D in one piece, sharing the curve code.
+- The DS samples the curve, not the build: a property record's size is one byte, too small for a
+  sampled table, and scripts can then build paths (`addPoint`, `clearPoints`). A path samples itself
+  the first time it is used after a change, and in `engineEnterTree`, so a scene's paths are sampled as
+  it loads.
+- Storage is fixed per node, no allocation: 31 points per Path2D (one `PointList`), 21 per Path3D (a new
+  property type, `Point3List`: 1 + 12 bytes a point), and 128 samples each; about 1.8 KB and 2.3 KB of
+  the scene memory. A curve longer than 127 x `bakeInterval` gets wider spacing.
+
+Costs, measured in melonDS (2026-12-18, best of 8): sampling the platformer bat's oval (4 segments, 128
+samples) takes 1.7 ms; the worst case, 31 points zigzagging 300 px with long handles (30 segments at 64
+t steps), 34 ms, two frames, so a script that builds a long path mid-game stalls. Following costs 4 µs a
+follower a frame (positionAt). Sampling walks each segment twice (measure, then place); forward
+differencing and one pass would cut it if a game needs paths built during play.
+
+The editor draws every path from the engine's samples (what the game follows). The 2D canvas's
+`PathGizmo` and the 3D view's `PathTool3D` edit the selected one: drag a point or a handle, Shift+drag a
+point to pull out mirrored handles, Ctrl+click to add a point at the end, right-click to remove a point
+or zero a handle. In 3D a drag moves in the plane facing the camera through where the handle was.
+Examples: the platformer's bat (`examples/platformer/source/bat.h`), the cube example's rail scene.
+
 ## Dialogue (2026-12-13; plan and state in docs/dialogue-plan.md)
 
 - **Built (D1, 2026-12-13): ink stories in the build.** Writers use ink, inkle's language. inkcpp,

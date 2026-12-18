@@ -1,0 +1,30 @@
+{
+  // Paths in 3D (F4): a drone patrols a loop drawn as a Path3D, a RailRider (source/rail_rider.h, a
+  // PathFollow3D) moving along it. The loop rises over a hill at the back and turns through four
+  // Bezier points, closed back to the first; with rotates the drone faces the way it flies. Start: the raw commands scene.
+  "nodes": [
+    { "name": "Rail", "type": "Node3D" },
+    { "name": "Sun", "type": "DirectionalLight3D", "parent": ".",
+      "props": { "rotation": [-50, 30, 0], "lightColor": "#fff0d0" } },
+    { "name": "Camera", "type": "Camera3D", "parent": ".",
+      "props": { "position": [0, 5, 7], "rotation": [-35, 0, 0], "current": true } },
+    { "name": "Floor", "type": "MeshInstance3D", "parent": ".",
+      "props": { "mesh": "PlaneMesh", "position": [0, -0.5, 0], "scale": [4, 1, 4] } },
+    { "name": "Track", "type": "Path3D", "parent": ".",
+      "props": { "position": [0, 0.3, 0], "closed": true,
+                 "points": [[3, 0, 0], [0, 1, -3], [-3, 0, 0], [0, 0.5, 3]],
+                 "inHandles": [[0, 0, 1.657], [1.657, 0, 0], [0, 0, -1.657], [-1.657, 0, 0]],
+                 "outHandles": [[0, 0, -1.657], [-1.657, 0, 0], [0, 0, 1.657], [1.657, 0, 0]] } },
+    { "name": "Drone", "type": "RailRider", "parent": "Track" },
+    { "name": "Body", "type": "MeshInstance3D", "parent": "Track/Drone",
+      "props": { "mesh": "BoxMesh", "scale": [0.6, 0.3, 1] } },
+    { "name": "Nose", "type": "MeshInstance3D", "parent": "Track/Drone",
+      "props": { "mesh": "SphereMesh", "position": [0, 0, -0.55], "scale": [0.3, 0.3, 0.3] } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "duality: paths in 3D", "position": [6, 262], "color": "#ffe070" } },
+    { "name": "Help", "type": "Label", "parent": ".",
+      "props": { "text": "A drone on a Path3D loop", "position": [6, 290] } },
+    { "name": "SceneHelp", "type": "Label", "parent": ".",
+      "props": { "text": "Start: the raw commands scene", "position": [6, 306] } }
+  ]
+}

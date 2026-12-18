@@ -13,7 +13,8 @@ be; compile-time checks live in `duality/core/tests.cpp`, run-time sweeps in `te
   `point_cast` (the 2D physics primitive), `rounded_core` (the 3D one: spheres and capsules cast against
   convex cores grown by a radius; moveAndCollide, rays), `segment_push_out` (the cheap 3D one:
   moveAndSlide's push out of triangles, segments, boxes, planes), `collision_mesh` (a level's triangles,
-  planes stored by the converter), `circle` (the pixels a circle covers, in integers).
+  planes stored by the converter), `circle` (the pixels a circle covers, in integers),
+  `evenly_spaced_curve` (Bezier chains sampled at equal distances: Path2D and Path3D).
 
 An operation that involves a shape lives with the shape: `Transform3D * Plane` in `plane.h`,
 `Transform3D * AABB` in `aabb.h`, `Frustum::fromCamera(projection, transform)` in `frustum.h`.

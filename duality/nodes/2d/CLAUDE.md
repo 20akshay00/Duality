@@ -20,6 +20,8 @@ frame and do the work. Below them, `render/` holds the plain data drawn (texture
 - `navigation/`: `NavigationRegion2D` (a tile map's walls as a grid, and the queue of path searches) and
   `NavigationAgent2D` (steers its parent `CharacterBody2D`). The search itself is in `core/navigation/`.
   docs/architecture.md, "Navigation".
+- `paths/`: `Path2D` (a Bezier curve, sampled at equal distances) and `PathFollow2D` (placed on it by
+  `progress`, in `propagate()`). Their 3D twins are in `nodes/3d/paths/`. docs/architecture.md, "Paths".
 
 `physics/` and `effects/` don't include each other.
 

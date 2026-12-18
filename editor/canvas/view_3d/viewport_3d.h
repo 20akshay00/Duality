@@ -31,6 +31,7 @@
 
 #include "editor/canvas/view_2d/canvas_view.h" // CanvasPoint
 #include "editor/canvas/view_3d/navigation_region_tool.h"
+#include "editor/canvas/view_3d/path_tool_3d.h"
 #include "editor/canvas/view_3d/orbit_camera.h"
 #include "editor/canvas/view_3d/transform_gizmo_3d.h"
 #include "editor/canvas/view_3d/view_3d_renderer.h"
@@ -121,6 +122,7 @@ private:
     int scale_ = 1;
 
     NavigationRegionTool navigation_;
+    PathTool3D paths_;
     TransformGizmo3D gizmo_;
     Node3D *gizmoNode_ = nullptr; // the node being dragged (the preview's)
     Transform3DValues gizmoValues_; // its values now

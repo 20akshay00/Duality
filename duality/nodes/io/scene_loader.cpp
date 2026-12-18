@@ -159,10 +159,12 @@ const Property &readPropertyHeader(Reader &r, const SceneData &scene, const Node
     const Property *p = rec.type->findProperty(id);
     DL_ASSERT(p, "scene '%s': node '%s': %s has no property with ID %08lx", scene.name, rec.name,
               rec.type->name, (unsigned long)id);
-    const int expected = scene_format::valueSize(p->type); // -1: variable (PointList)
+    const int expected = scene_format::valueSize(p->type); // -1: variable (PointList, Point3List)
     DL_ASSERT(scene_format::sizeFits(p->type, size), "scene '%s': node '%s': property '%s' is %d bytes, "
-              "expected %s%d for %s", scene.name, rec.name, p->name, size, expected < 0 ? "1 + 8n, n up to " : "",
-              expected < 0 ? MAX_PROPERTY_POINTS : expected, propTypeName(p->type));
+              "expected %s%d for %s", scene.name, rec.name, p->name, size,
+              expected < 0 ? (p->type == PropType::Point3List ? "1 + 12n, n up to " : "1 + 8n, n up to ") : "",
+              expected < 0 ? (p->type == PropType::Point3List ? MAX_PROPERTY_POINTS_3D : MAX_PROPERTY_POINTS) : expected,
+              propTypeName(p->type));
     return *p;
 }
 
@@ -178,6 +180,14 @@ void checkValue(Reader &r, const SceneData &scene, const SceneHeader &h, const N
         DL_ASSERT(size == 1 + 8 * count, "scene '%s': node '%s': '%s' says %d points in %d bytes", scene.name,
                   rec.name, p.name, count, size);
         r.skip(uint32_t(8 * count));
+        break;
+    }
+    case PropType::Point3List:
+    {
+        const int count = r.u8();
+        DL_ASSERT(size == 1 + 12 * count, "scene '%s': node '%s': '%s' says %d points in %d bytes", scene.name,
+                  rec.name, p.name, count, size);
+        r.skip(uint32_t(12 * count));
         break;
     }
     case PropType::Enum:
@@ -379,6 +389,20 @@ void setValue(Reader &r, const SceneHeader &h, Node &node, const Property &p)
             points[i].y = fx12::fromRaw(r.i32());
         }
         const PointList v{points, count};
+        p.set(node, &v);
+        break;
+    }
+    case PropType::Point3List:
+    {
+        Vector3 points[MAX_PROPERTY_POINTS_3D]; // the setter copies them
+        const int count = r.u8();
+        for (int i = 0; i < count; i++)
+        {
+            points[i].x = fx12::fromRaw(r.i32());
+            points[i].y = fx12::fromRaw(r.i32());
+            points[i].z = fx12::fromRaw(r.i32());
+        }
+        const Point3List v{points, count};
         p.set(node, &v);
         break;
     }

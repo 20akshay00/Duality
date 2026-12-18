@@ -37,7 +37,8 @@
 //     const SceneData* -> Scene, an enum with DL_ENUM -> Enum, const char* -> String,
 //     Color -> Color, const Font* -> Font, const SoundEntry* -> Sound, PointList -> PointList
 //     (accessors only: the setter copies the points), Vector3 -> Vector3,
-//     EulerAngles -> EulerAngles, const Mesh* -> Mesh, StandardMaterial3D* -> Material.  DL_ANGLE(member) marks an int as an angle.
+//     EulerAngles -> EulerAngles, const Mesh* -> Mesh, StandardMaterial3D* -> Material,
+//     Point3List -> Point3List (accessors only, as PointList).  DL_ANGLE(member) marks an int as an angle.
 // Setters run their side effects (Sprite2D::setTexture acquires VRAM), so a
 // property set by the loader behaves exactly like one set by code.
 //
@@ -98,10 +99,14 @@ enum class PropType : uint8_t
     Mesh,        // a const Mesh* (render/3d/mesh.h), written by mesh name ("BoxMesh")
     Material,    // a StandardMaterial3D* (render/3d/standard_material_3d.h), written by material name
     CollisionMesh, // a const CollisionMesh* (core/math/geometry/collision_mesh.h), written by name
+    Point3List,    // up to MAX_PROPERTY_POINTS_3D points, through a getter / setter taking a Point3List
+                   // (core/math/linalg/vector3.h); written [[x, y, z], ...] in scene files
 };
 
 // The most points a PointList property holds (the scene format's size byte: 1 + 8 per point).
 constexpr int MAX_PROPERTY_POINTS = 31;
+// The most points a Point3List property holds (1 + 12 per point in the size byte).
+constexpr int MAX_PROPERTY_POINTS_3D = 21;
 
 // The part of NodeRef<T> (node_ref.h) the registry needs: the path it stores.
 class NodeRefBase
@@ -142,6 +147,7 @@ struct EnumInfo
 //     PointList: PointList (valid only during the call: a setter copies the points)
 //     Vector3: Vector3             EulerAngles: EulerAngles      Mesh: const Mesh*
 //     Material: StandardMaterial3D*  CollisionMesh: const CollisionMesh*
+//     Point3List: Point3List (valid only during the call, as PointList)
 // `set` receives a pointer to such a value; `get` writes one to `out`.
 struct Property
 {
@@ -252,7 +258,7 @@ constexpr bool canBeProperty()
                std::is_same_v<V, const SoundEntry *> || std::is_same_v<V, const TileMapData *> ||
                std::is_same_v<V, PointList> || std::is_same_v<V, Vector3> || std::is_same_v<V, EulerAngles> ||
                std::is_same_v<V, const Mesh *> || std::is_same_v<V, StandardMaterial3D *> ||
-               std::is_same_v<V, const CollisionMesh *>;
+               std::is_same_v<V, const CollisionMesh *> || std::is_same_v<V, Point3List>;
 }
 
 template <class V>
@@ -286,6 +292,8 @@ constexpr PropType propTypeOf()
         return PropType::TileMap;
     else if constexpr (std::is_same_v<V, PointList>)
         return PropType::PointList;
+    else if constexpr (std::is_same_v<V, Point3List>)
+        return PropType::Point3List;
     else if constexpr (std::is_same_v<V, Vector3>)
         return PropType::Vector3;
     else if constexpr (std::is_same_v<V, EulerAngles>)
