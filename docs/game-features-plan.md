@@ -18,7 +18,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 |---|---|
 | F1 Timer node | done 2026-12-17, commit "F1: Timer node" (architecture.md, "Timer"); seconds rounded to whole frames; the catcher spawns fruit with one |
 | F2 stylus gestures | built 2026-12-18, commit "F2: stylus gestures" (architecture.md, "Stylus gestures"); showcase `skim` scene + replay pass on PC and melonDS (gui pass 23 µs worst second, 0 dropped); thresholds still to check on the DSi |
-| F3 scrolling list and D-pad focus | built 2026-12-18 on branch `f3-scroll` (architecture.md, "Scrolling lists and focus neighbours"); showcase `shelf` scene + replay pass on PC and melonDS (worst second same as idle); the launcher grid moves onto it in a launcher session |
+| F3 scrolling list and D-pad focus | done 2026-12-18, commit "F3: scrolling list and focus neighbours" (architecture.md, "Scrolling lists and focus neighbours"); showcase `shelf` scene + replay pass on PC and melonDS (worst second same as idle); the launcher grid moves onto it in a launcher session |
 | F4 paths | not started |
 | F5 2D particles | not started |
 | F6 keyframed property animation | not started; decide first whether tweens suffice |
