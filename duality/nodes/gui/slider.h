@@ -57,6 +57,7 @@ protected:
     void engineValueShown() override;
     void engineTouchPressed(Vector2 at) override { setFromPoint(at); }
     void engineTouchHeld(Vector2 at) override { setFromPoint(at); }
+    bool engineUsesDrag() const override { return true; } // a list around it doesn't scroll
     bool engineNavigate(Vector2 direction) override;
 
 private:

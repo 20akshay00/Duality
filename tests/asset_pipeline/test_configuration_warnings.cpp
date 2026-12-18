@@ -49,6 +49,10 @@ TEST(configuration_warnings_check_children_and_shapes)
                                      [](const std::string &t, const std::string &b) { return t == b || b == "Slider"; });
     };
     CHECK(slider({"Track"}).size() == 1 && slider({"Track", "Grabber"}).empty());
+    // A scroll container needs a box and a child control holding the items.
+    CHECK(warnings("ScrollContainer", R"({ "size": [100, 60] })", {"Control"}).empty());
+    CHECK(warnings("ScrollContainer", R"({ "size": [100, 60] })", {"Node2D"}).size() == 1);
+    CHECK(warnings("ScrollContainer", "{}", {"Control"}).size() == 1);
     CHECK(warnings("Area2D", R"({ "shape": "Polygon", "polygon": [[0, 0], [8, 0]] })").size() == 1);
     CHECK(warnings("Area2D", R"({ "shape": "Polygon", "polygon": [[0, 0], [8, 0], [8, 8]] })").empty());
     CHECK(warnings("Area2D", "{}").empty()); // a circle by default

@@ -23,6 +23,12 @@ A stone on a pond, moved by stylus gestures (`input::Gestures`, through a full-s
 long press to change its colour. The top line reports each gesture with its numbers, for tuning the
 thresholds in `input.json`'s `"gestures"`. `replays/skim_gestures.txt` gives it one of each.
 
+Shelf (`shelf`, bottom screen) is not in the hub either: `run pc shelf` or `build START_SCENE=shelf`.
+A list of 20 items in a `ScrollContainer` (a `VBoxContainer`) and a grid of 24 cells in pages of six
+rows (a `GridContainer`, `pageSnap`). Only items that fit whole in a box are drawn. The d-pad moves the
+focus onto hidden ones and the list scrolls to them; a drag or flick scrolls; A or a tap presses.
+`replays/shelf_scroll.txt` walks, drags, taps and flicks.
+
 The backgrounds and the two nine-patch frames are made by `python make_art.py` (no packages), built from small sets of 8x8
 cells so each fits a screen's 1023 image tiles; the sprites are drawn in code (`source/look.h`).
 The track's shape is in both `make_art.py` and `source/track.h`.

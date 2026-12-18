@@ -44,12 +44,23 @@ class SignalBase;
 // What a node passes down to its children in the per-frame propagation pass:
 // the global transform at this point in the tree, and whether things here are
 // visible (hiding a node hides its whole subtree, as in Godot).
+//
+// A ScrollContainer's box (nodes/gui/containers/scroll_container.h): the items, the child controls of
+// `content`, are drawn only when their box fits inside it, in world pixels, half-open.
+struct ClipBox
+{
+    Vector2 topLeft, bottomRight;
+    const Node *content = nullptr;
+};
+
 struct InheritedState
 {
     const Transform2D *transform;
     bool visible;
     Color modulate = Color::white(); // Node2D::modulate, combined down the tree
     uint8_t mosaic = 1;              // Node2D::mosaic: the largest down the tree
+    bool clipped = false;            // scrolled out of a ScrollContainer's box: visible, not drawn
+    const ClipBox *clip = nullptr;   // the nearest ScrollContainer's box above, during propagation only
 };
 
 /// The base of everything in the scene tree: a name, a parent and children.
