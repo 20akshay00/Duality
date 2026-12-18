@@ -44,19 +44,30 @@ std::string EditorProject::scenePath(const std::string &sceneName) const
     return folder_ + "/scenes/" + sceneName + ".scene.json";
 }
 
-void EditorProject::rescan()
+namespace {
+
+// The names of the files `folder/*SUFFIX` (not in subfolders), without the suffix, sorted.
+std::vector<std::string> namesEndingIn(const std::string &folder, const std::string &suffix)
 {
-    scenes_.clear();
+    std::vector<std::string> names;
     std::error_code ec;
-    const std::string suffix = ".scene.json";
-    for (const auto &entry : std::filesystem::directory_iterator(utf8Path(folder_ + "/scenes"), ec))
+    for (const auto &entry : std::filesystem::directory_iterator(utf8Path(folder), ec))
     {
         const std::string name = utf8Text(entry.path().filename());
         if (entry.is_regular_file() && name.size() > suffix.size() &&
             name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0)
-            scenes_.push_back(name.substr(0, name.size() - suffix.size()));
+            names.push_back(name.substr(0, name.size() - suffix.size()));
     }
-    std::sort(scenes_.begin(), scenes_.end());
+    std::sort(names.begin(), names.end());
+    return names;
+}
+
+} // namespace
+
+void EditorProject::rescan()
+{
+    scenes_ = namesEndingIn(folder_ + "/scenes", ".scene.json");
+    stories_ = namesEndingIn(folder_ + "/dialogue", ".ink");
 }
 
 bool EditorProject::setStartScene(const std::string &scene, std::string &error)

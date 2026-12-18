@@ -51,6 +51,10 @@ const std::vector<EngineLimit> &engineLimits()
         {"inputActions", "DL_INPUT_ACTIONS", "Scene tree", "Input actions", DL_INPUT_ACTIONS_DEFAULT, 8, 256, 1, 12, 0, false,
          "Input actions, the six built-in ones (ui_accept, ...) included. input.json with more is refused by "
          "the build."},
+        {"stories", "DL_STORIES", "Scene tree", "Stories", DL_STORIES_DEFAULT, 1, 16, 1, 64, 0, false,
+         "ink stories loaded at once (DialogueRunner's story). A story stays loaded across scene changes until "
+         "the game unloads it; one more past this panics. Each loaded story also takes its file and about "
+         "20 KB of RAM."},
 
         // --- 2D drawing ---------------------------------------------------------------------------
         {"spritesConsidered", "DL_SPRITES_CONSIDERED", "2D drawing", "Sprites considered", DL_SPRITES_CONSIDERED_DEFAULT,

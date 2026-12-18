@@ -56,6 +56,7 @@ void members(const Json &from, const char *key, const char *typeKey, const Json 
                     c.screenLayer = h.contains("screenLayer");
                     c.animation = h.contains("animation");
                     c.bone = h.contains("bone");
+                    c.story = h.contains("story");
                     c.group = str(h, "group");
                     if (h.contains("showIf") && h["showIf"].is_object())
                     {

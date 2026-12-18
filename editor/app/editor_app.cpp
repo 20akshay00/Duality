@@ -534,6 +534,7 @@ void EditorApp::refreshChoices()
     std::sort(c.fonts.begin(), c.fonts.end());
     c.sounds = assets_.soundNames();
     c.scenes = project_.sceneNames();
+    c.stories = project_.storyNames();
     for (const std::string &m : assets_.convertedSceneNames())
         c.scenes.push_back(m);
     c.tileMaps = assets_.mapLayerNames();

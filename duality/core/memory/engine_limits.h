@@ -65,6 +65,12 @@
 #ifndef DL_INPUT_ACTIONS
 #define DL_INPUT_ACTIONS DL_INPUT_ACTIONS_DEFAULT
 #endif
+// ink stories loaded at once (duality/story/loaded_story.h). Each takes its file and about 20 KB
+// while it is loaded.
+#define DL_STORIES_DEFAULT 2
+#ifndef DL_STORIES
+#define DL_STORIES DL_STORIES_DEFAULT
+#endif
 
 // --- 2D drawing -----------------------------------------------------------------------------
 

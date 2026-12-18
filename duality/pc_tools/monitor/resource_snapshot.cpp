@@ -19,6 +19,8 @@
 #include "duality/render/textures/sprite_palettes.h"
 #include "duality/render/textures/texture.h"
 #include "duality/render/textures/textures_3d.h"
+#include "duality/story/loaded_story.h"
+#include "config.h" // inkcpp's limits (DL_INK_*)
 
 #include <algorithm>
 #include <cstdio>
@@ -37,6 +39,9 @@ const char *const DROPPED_HELP = "Sprites past the 128 a screen can show, left o
                                  "once, or spread them over both screens.";
 const char *const UNROTATED_HELP = "Rotated or scaled sprites drawn plain, because all 32 rotation/scale slots "
                                    "were taken.";
+const char *const INK_HELP = "One of ink's fixed limits (a DL_INK_* setting), the most that any loaded story "
+                             "(DialogueRunner) uses now. A story past one stops on the crash screen; "
+                             "third_party/inkcpp/README.md lists them and how to raise one.";
 const char *const ALPHA_HELP = "See-through sprites and layers (modulate's alpha below 255) drawn at another's "
                                "level: a screen has one alpha level, the frontmost's. Give them the same alpha.";
 const char *const TINTS_HELP = "Tinted things (modulate not white) drawn untinted: each tinted palette needs a "
@@ -173,6 +178,21 @@ CounterInfo COUNTER_INFO[COUNTER_COUNT] = {
     {"Overbright left out", 0, "", true,
      "Overbright quads (modulate above 1) drawn without their brightening: the 32 entries of the toon table "
      "were taken by other brightenings."},
+    {"ink string bytes", DL_INK_STRING_BYTES, "B", false, INK_HELP},
+    {"ink strings", DL_INK_STRINGS, "", false, INK_HELP},
+    {"ink global variables", DL_INK_GLOBAL_VARIABLES, "", false, INK_HELP},
+    {"ink runtime stack", DL_INK_RUNTIME_STACK, "", false, INK_HELP},
+    {"ink reference stack", DL_INK_REFERENCE_STACK, "", false, INK_HELP},
+    {"ink evaluation stack", DL_INK_EVAL_STACK, "", false, INK_HELP},
+    {"ink container depth", DL_INK_CONTAINER_DEPTH, "", false, INK_HELP},
+    {"ink thread depth", DL_INK_THREAD_DEPTH, "", false, INK_HELP},
+    {"ink choices", DL_INK_CHOICES, "", false, INK_HELP},
+    {"ink tags on a line", DL_INK_ACTIVE_TAGS, "", false, INK_HELP},
+    {"ink output pieces", DL_INK_OUTPUT_SIZE, "", false, INK_HELP},
+    {"ink lists", DL_INK_LISTS, "", false, INK_HELP},
+    {"ink list items", DL_INK_LIST_FLAGS, "", false, INK_HELP},
+    {"ink editable lists", DL_INK_EDITABLE_LISTS, "", false, INK_HELP},
+    {"ink variable observers", DL_INK_VARIABLE_OBSERVERS, "", false, INK_HELP},
 };
 
 void set(ResourceSnapshot &out, Counter c, size_t value) { out.counters[int(c)] = int(value); }
@@ -456,6 +476,18 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
     set(out, Counter::Tweens, size_t(tweens::running()));
     set(out, Counter::TweenSteps, size_t(tweens::stepsUsed()));
     set(out, Counter::GroupMemberships, size_t(GroupMemberships::count()));
+    for (int k = 0; k < INK_COUNTERS; k++)
+        set(out, Counter(int(Counter::InkStringBytes) + k), 0);
+    for (int i = 0; i < story::loadedCount(); i++)
+    {
+        LoadedStory::LimitUse uses[INK_COUNTERS];
+        const int n = story::loadedAt(i)->limitUses(uses, INK_COUNTERS);
+        for (int k = 0; k < n && k < INK_COUNTERS; k++)
+        {
+            int &counter = out.counters[int(Counter::InkStringBytes) + k];
+            counter = std::max(counter, uses[k].used);
+        }
+    }
     PlayingEffect playing[EFFECT_CHANNELS];
     set(out, Counter::Effects, size_t(pc_tools::effectLog().playing(audio::frame(), playing, EFFECT_CHANNELS)));
     set(out, Counter::StreamGaps, music_stream::gaps());

@@ -5,6 +5,7 @@
 #include "duality/core/input/input.h"
 #include "duality/nodes/object/registry.h"
 #include "duality/platform/pc/pc_console.h"
+#include "duality/story/loaded_story.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -369,6 +370,17 @@ void overview(const MonitorPanelInput &in)
 
     headingWithLink(in, "Sound", TabSound);
     sharedTable(in, "sound", {Counter::Effects, Counter::StreamGaps});
+
+    if (story::loadedCount() > 0)
+    {
+        heading(in, "Stories");
+        sharedTable(in, "stories",
+                    {Counter::InkStringBytes, Counter::InkStrings, Counter::InkGlobalVariables, Counter::InkRuntimeStack,
+                     Counter::InkReferenceStack, Counter::InkEvalStack, Counter::InkContainerDepth,
+                     Counter::InkThreadDepth, Counter::InkChoices, Counter::InkActiveTags, Counter::InkOutputSize,
+                     Counter::InkLists, Counter::InkListFlags, Counter::InkEditableLists,
+                     Counter::InkVariableObservers});
+    }
 
     // Only once the scene uses 3D (draws, or holds 3D textures).
     if (in.marks.highest(Counter::Vertices3D) > 0 || in.marks.highest(Counter::TextureMemory3D) > 0)

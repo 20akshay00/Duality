@@ -121,6 +121,14 @@ public:
 	 */
 	virtual const char* getline_alloc() = 0;
 
+	/**
+	 * duality: getline_alloc() in slices, so a long line can be spread over several frames.
+	 * Executes at most @p max_steps instructions. Returns nullptr while the line isn't finished:
+	 * call again, with no other call on this runner or its globals in between. Then returns the
+	 * line, exactly as getline_alloc() would have.
+	 */
+	virtual const char* getline_alloc_steps(uint32_t max_steps) = 0;
+
 #if defined(INK_ENABLE_STL) || defined(INK_ENABLE_UNREAL)
 	/**
 	 * Execute the next line of the script.

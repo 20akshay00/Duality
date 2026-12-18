@@ -135,6 +135,7 @@ public:
 
 	// c-style getline
 	virtual const char* getline_alloc() override;
+	virtual const char* getline_alloc_steps(uint32_t max_steps) override;
 
 	// move to path
 	virtual bool move_to(hash_t path) override;
@@ -166,6 +167,13 @@ protected:
 private:
 	// Advances the interpreter by a line. This fills the output buffer
 	void advance_line();
+	// duality: advance_line in slices of at most `max_steps` instructions; true once the line is
+	// complete (then the same state as after advance_line).
+	bool advance_line_steps(uint32_t max_steps);
+	// duality: an advance_line_steps slice ran and the line isn't complete yet.
+	bool _line_in_progress = false;
+	// duality: the end of getline_alloc, once the line is complete.
+	const char* finish_getline_alloc();
 
 	// Steps the interpreter a single instruction and returns
 	//  when it has hit a new line
