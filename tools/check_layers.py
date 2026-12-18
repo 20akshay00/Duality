@@ -55,8 +55,9 @@ ORDERS = {
     # sound, fonts, maps and models don't include each other; their order here is arbitrary.
     "duality/asset_pipeline": ["project", "source_code", "art", "sound", "fonts", "maps", "models", "navigation",
                                "scenes"],
-    # tree_edits and value_edits don't include each other; their order here is arbitrary.
-    "editor/document": ["scene_queries", "undo", "tree_edits", "value_edits", "open_scenes"],
+    # tree_edits and value_edits don't include each other; their order here is arbitrary. animation_file
+    # stands alone (no scene in it).
+    "editor/document": ["animation_file", "scene_queries", "undo", "tree_edits", "value_edits", "open_scenes"],
     # The log sits below project/ (its builds write to it); widgets above it (icons read the type catalog).
     "editor": ["document", "output_log", "project", "widgets", "canvas", "panels", "app"],
     # project_list, game_folder, node_types and builds don't include each other; their order here is arbitrary.

@@ -19,6 +19,7 @@ struct SceneRunInputs
     std::vector<std::string> sceneFiles; // NAME.scene.json
     std::vector<std::string> fontFiles;  // NAME.font.json
     std::string artRoot, soundRoot, mapRoot, materialRoot, modelRoot, effectRoot; // empty: the game has none
+    std::string keyframeRoot; // animations/: an AnimationPlayer's library names a model or a file there
     std::string modelCosts; // the model run's NAME.costs.json (asset_costs.h); empty: budgets without models
     std::string start;      // START_SCENE; empty: the only scene there is
     std::string startOther; // START_SCENE_OTHER, a one-screen scene for the other screen; empty: none

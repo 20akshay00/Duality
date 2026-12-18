@@ -3198,6 +3198,65 @@ catcher shortens it each level). `timeout` is emitted after the restart, so a ha
 Leaving the tree keeps the count; it resumes on re-entering. `waitTime` is capped at 3600 s, where
 `waitTime * 60` still fits in `fx12`.
 
+## Keyframe animations (F6, 2026-12-18; plan in docs/game-features-plan.md)
+
+A keyframe animation moves node properties and calls methods on a timeline, for cutscenes, title intros
+and doors with several moving parts. It is data (`nodes/tree/keyframe_animation.h`), written as
+`animations/NAME.anim.json` and converted by dlscene's keyframe run (`asset_pipeline/scenes/
+keyframe_converter.h`, `build/keyframes.cpp`). `AnimationPlayer` plays it: its `library` names the file,
+its animations are "NAME/ANIMATION", looked up before the model's.
+
+**Decided with the owner (2026-12-18):**
+- One player for both kinds, as Godot does: `play`, `queue`, `pause`, `stop`, `advance`, `speedScale` and
+  the signals behave the same. Keyframe animations don't crossfade (a blend time is ignored; `fadeOut`
+  stops), and need no skeleton. `AnimationPlayer` stays in `nodes/3d` for now.
+- Animations live in their own files, not in the scene, so scenes share them.
+- Tracks: values and method calls. A sound is a method key on an `AudioStreamPlayer` (`play`).
+- The editor gets a full timeline panel (part 2).
+
+How it works. A track names its node by path from the player's parent ("." the parent), the node's type and
+one member. Naming the type lets the converter check every value against the registry without knowing
+which scene plays the file. Values are packed as tweens pack theirs (`nodes/object/packed_value.h`, now
+shared by both): blended from key to key along the earlier key's `Trans` / `Ease`; a `step` track holds each
+key's value; bool and enum properties change at the key. Angles are degrees in the file and not wrapped,
+so 0 to 720 turns twice. Method tracks call registered methods without arguments
+(`MethodInfo::call`, filled by `DL_METHOD` for those). A key fires on the frame the time reaches it; the
+keys at 0 fire when the animation starts; on a loop a key at the length is the next round's 0.
+
+Times are whole frames (60 a second, as F1's Timer), the length 1/60 s to 1092 s. Each frame the player
+finds every track's node by its path and the property by id, then writes it through its setter. Finding
+nodes every frame instead of keeping pointers means a node freed or replaced during the animation is
+never touched through a stale pointer; the cost is a path walk and a property search per track per frame.
+Measured in melonDS with `examples/showcase/replays/curtain_open.txt` (the `curtain` scene: four property
+tracks and a method track): the worst frame's process stage took 151 µs against 74 µs with the
+animation not started, so about 19 µs a property track a frame.
+
+The scene run checks that each AnimationPlayer's `library` names a model or an animation file, so a typo
+is a build error instead of a panic in `play()`.
+
+**The editor's Animation panel (part 2).** A tab beside Output (`editor/panels/scene/animation_panel.h`).
+It shows the AnimationPlayer selected last (its tab comes to the front, without the keyboard focus)
+and keeps it while other nodes are selected; Pin keeps it when another player is selected. A top bar (the animation, New / Rename / Delete, length, loop, play,
+the playhead's time), one row for the selected key (frame, value, curve), then the tracks: names on the
+left, keys on a timeline in seconds on the right. The file is an `AnimationFile`
+(`editor/document/animation_file/`): its JSON with edits and its own undo, by snapshots, since it isn't a
+scene. Undo and Redo go to it while the panel has the focus; Save saves it with the scene; quitting or
+closing the game saves it without asking. `RuntimeKeyframes` (`asset_pipeline/scenes/runtime_keyframes.h`),
+the converter's runtime twin, holds every library converted in memory, and each edit replaces the open
+one, so the preview plays unsaved changes and the converter's messages show in the panel.
+
+**Decided with the owner (2026-12-18):**
+- Scrubbing and playing write values onto the preview tree only (`canvas/preview/keyframe_preview.h`);
+  the scene file never changes, and Stop rebuilds the preview. (Godot writes them into the scene and
+  needs its RESET track to undo that.) Method keys aren't called in the editor.
+- The panel follows the selection, with a Pin; a key's curve is set in the key row and in its
+  right-click menu.
+
+Keying: the Inspector's key button keys the value it shows (the scene's) at the playhead; the key row
+then changes it. Tracks name a member by the engine type declaring it (`project/node_types/
+animatable_members.h`), so the editor's registry knows it and can preview it; a game type's own
+properties aren't offered (a hand-written track can still name them).
+
 ## Scrolling lists and focus neighbours (F3, 2026-12-18; plan in docs/game-features-plan.md)
 
 `ScrollContainer` shows part of a list too long for its box and scrolls it. Its first child control is

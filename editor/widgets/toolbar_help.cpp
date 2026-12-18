@@ -50,6 +50,30 @@ constexpr ToolbarHelpEntry ENTRIES[] = {
     {"play.target", "Play", "Play target", "",
      "Where Play runs the game. An emulator: the game starts in it. DSi (Wi-Fi): a debug "
      "build, sent to a DSi running dlrun (docs/learning/remote-run.html)."},
+    {"animation.pin", "Animation", "Pin", "",
+     "Keeps this player when another AnimationPlayer is selected. Unpinned, the panel shows the player "
+     "selected last, and keeps it while other nodes are selected."},
+    {"animation.choose", "Animation", "Animation", "",
+     "The animation shown, from the player's file. The file is animations/LIBRARY.anim.json; code "
+     "plays an animation as player->play(\"NAME\")."},
+    {"animation.new", "Animation", "New", "", "Adds an animation to the file, a second long, with no tracks."},
+    {"animation.rename", "Animation", "Rename", "",
+     "Renames the animation. Scripts and autoplay that name it must be changed by hand."},
+    {"animation.delete", "Animation", "Delete", "", "Removes the animation from the file. Undo brings it back."},
+    {"animation.length", "Animation", "Length", "",
+     "How long it lasts, in seconds. It is rounded to whole frames (60 a second); keys past a new end are "
+     "removed."},
+    {"animation.loop", "Animation", "Loop", "",
+     "Goes round from the end to the start. Without it, the last frame holds and animationFinished is "
+     "emitted."},
+    {"animation.start", "Animation", "To the start", "", "Moves the playhead to 0 and shows that moment."},
+    {"animation.play", "Animation", "Play", "",
+     "Plays it in the canvas from the playhead. Method keys aren't called in the editor."},
+    {"animation.stop", "Animation", "Stop", "",
+     "Stops previewing: the canvas shows the scene as it is again. The scene file never changes."},
+    {"animation.addTrack", "Animation", "+ Track", "",
+     "Animates a property of a node, or calls a method. Pick the node, then the member; the first key "
+     "goes at the playhead."},
 };
 
 } // namespace

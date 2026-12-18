@@ -301,6 +301,8 @@ void EditorApp::requestProjectList()
 
 void EditorApp::closeProject()
 {
+    animationPanel_.saveAll(log_); // animation files aren't asked about: they are saved
+    animationPanel_.projectClosed();
     while (scenes_.count() > 0)
         closeScene(scenes_.at(0));
     if (canvas_.dragging())
@@ -311,6 +313,7 @@ void EditorApp::closeProject()
     previewDoc_ = nullptr;
     canvasTextures_->clear();
     assets_.clear();
+    keyframes_.clear();
     registry_.watch("", engineFolder_);
     watcher_.watch("");
     inspectFile_ = false;
@@ -440,6 +443,8 @@ void EditorApp::loadAssets()
     canvasTextures_->clear();
     std::vector<std::string> messages;
     assets_.load(project_.folder(), engineFolder_, messages);
+    animationPreview_.stop();
+    keyframes_.loadFolder(project_.folder() + "/animations", messages);
     for (const std::string &m : messages)
         log_.warning(m);
     refreshChoices();
@@ -1779,6 +1784,7 @@ void EditorApp::requestQuit()
 {
     if (!closing_.empty())
         return; // already asking
+    animationPanel_.saveAll(log_); // animation files aren't asked about: they are saved
     for (int i = 0; i < scenes_.count(); i++)
         if (scenes_.at(i).isDirty())
             closing_.push_back(&scenes_.at(i));
@@ -1830,7 +1836,14 @@ void EditorApp::drawProjectWindows()
         ImGui::End();
     }
     else
+    {
+        inspector_.keying = animationPanel_.keying(active);
         inspector_.draw(active, assets_.catalog(), inspectorChoices_, sources, fonts_.sansBold);
+        if (inspector_.keyRequest)
+            animationPanel_.keyProperty(inspector_.keyRequest->nodePath, inspector_.keyRequest->type,
+                                        inspector_.keyRequest->property, inspector_.keyRequest->value, log_);
+        inspector_.keyRequest.reset();
+    }
     // Signals: a tab beside the Inspector (it joins the Inspector's tabs the first time).
     if (const ImGuiWindow *inspector = ImGui::FindWindowByName("Inspector"); inspector && inspector->DockId)
         ImGui::SetNextWindowDockID(inspector->DockId, ImGuiCond_FirstUseEver);
@@ -1846,6 +1859,11 @@ void EditorApp::drawProjectWindows()
     if (fileSystem_.takeClicked())
         inspectFile_ = true;
     outputPanel_.draw(log_);
+    // Animation: a tab beside Output (it joins Output's tabs the first time).
+    if (const ImGuiWindow *output = ImGui::FindWindowByName("Output"); output && output->DockId)
+        ImGui::SetNextWindowDockID(output->DockId, ImGuiCond_FirstUseEver);
+    animationPanel_.draw({active, assets_.catalog(), inspectorChoices_, sources, keyframes_,
+                          project_.isOpen() ? project_.folder() : "", log_});
     drawProblems();
     if (std::optional<std::string> page = docsPanel_.draw(assets_.catalog(), central ? central->ID : dockspace, fonts_))
         openExternally(engineFolder_ + "/docs/learning/" + *page);
@@ -1864,10 +1882,13 @@ void EditorApp::drawProjectWindows()
             refreshChoices(); // the collision layers' names
         }
     }
-    if (animationPreview_.takeResetRequest())
+    if (animationPanel_.takeLibraryChanged())
+        animationPreview_.stop(); // its player may hold an animation of the library replaced
+    if (animationPreview_.takeResetRequest() || animationPanel_.takePreviewReset())
         previewDoc_ = nullptr; // Stop: rebuilt below, as the scene shows it
     syncPreview();
     animationPreview_.step(*preview_, ImGui::GetIO().DeltaTime);
+    animationPanel_.applyPreview(previewDoc_, *preview_, keyframes_);
     drawSceneTabs(central ? central->ID : dockspace);
     modelPreview_->endFrame(); // its scene goes when the Inspector stops showing it
     canvasTextures_->endFrame();

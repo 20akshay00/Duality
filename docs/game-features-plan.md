@@ -21,7 +21,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 | F3 scrolling list and D-pad focus | done 2026-12-18, commit "F3: scrolling list and focus neighbours" (architecture.md, "Scrolling lists and focus neighbours"); showcase `shelf` scene + replay pass on PC and melonDS (worst second same as idle); the launcher grid moves onto it in a launcher session |
 | F4 paths | done 2026-12-18, commit "F4: paths in 2D and 3D" (architecture.md, "Paths"); Path2D/3D (with `closed`) + PathFollow2D/3D, editor gizmos in both views, platformer bat and cube `rail` scene; sampling 1.7 ms at load (worst 34 ms), following 4 µs a frame |
 | F5 2D particles | not started |
-| F6 keyframed property animation | not started; decide first whether tweens suffice |
+| F6 keyframed property animation | done 2026-12-18, commits "F6 part 1: keyframe animations" and "F6 part 2: the editor's Animation panel" (architecture.md, "Keyframe animations"); showcase `curtain` scene + replay; melonDS: about 19 µs a property track a frame |
 | F7 rotated collision shapes | done 2026-12-18 (architecture.md, "Phase 13", F7): already built in 13d; added a rotated-rectangle ramp and a spinning bar to the platformer, two tests; 4.2 µs per circle-vs-rotated-rectangle pair in melonDS, but 65 µs per cast overall |
 | F8 maps larger than 512x512 | not started |
 | F9 localization | not started; the ink half needs dialogue D3 |
@@ -107,6 +107,12 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 - Decide first: whether to build it at all. Tweens cover the behaviour; the gain is an editor timeline
   that previews and edits the sequence without a rebuild. If yes: tracks on any registered property
   (values, method calls, sounds), an animation file format, and a timeline panel in the editor.
+- Decided (2026-12-18): build it. `AnimationPlayer` plays it; animations in their own files
+  (`animations/NAME.anim.json`); value and method tracks (a sound is a method key); a full editor timeline.
+  Two sessions: part 1 engine + format + converter, part 2 the editor.
+- Part 2: the Animation panel (tracks and keys, scrub previews the scene, a key from the Inspector's value,
+  drag / delete keys, curve per key, add / remove tracks); the editor's runtime twin of the converter; the
+  scene run's check that a player's `library` exists; an example cutscene; the per-track cost in melonDS.
 - Done when: a short cutscene in an example plays from an animation file and can be scrubbed in the editor.
 
 ## F7 Rotated collision shapes

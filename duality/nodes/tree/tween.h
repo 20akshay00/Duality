@@ -41,6 +41,7 @@
 #include "duality/core/math/scalar/easing.h"
 #include "duality/core/memory/engine_limits.h" // DL_TWEENS, DL_TWEEN_STEPS
 #include "duality/nodes/object/node.h"
+#include "duality/nodes/object/packed_value.h"
 #include "duality/nodes/object/signal.h"
 
 #include <cstdint>
@@ -78,12 +79,8 @@
 
 struct TweenStep; // a step, in the step pool (tween.cpp)
 
-// A value a step moves: up to three 32-bit parts (fx12 raw, Vector2 x/y, Vector3 x/y/z,
-// EulerAngles x/y/z, int, rgb15, bool).
-struct TweenValue
-{
-    int32_t a = 0, b = 0, c = 0;
-};
+// A value a step moves (packed_value.h).
+using TweenValue = PackedValue;
 
 class Tween
 {
@@ -153,16 +150,7 @@ public:
     Signal<int> stepFinished;
 
     // --- Engine ------------------------------------------------------------------
-    enum class ValueKind : uint8_t
-    {
-        Int,
-        Fx12,
-        Vector2,
-        Color,
-        Bool,
-        Vector3,
-        EulerAngles,
-    };
+    using ValueKind = PackedKind;
 
 private:
     friend struct TweenPool;

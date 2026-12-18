@@ -75,7 +75,7 @@ The reorganisation (done 2026-12): docs/reorg-plan.md records its steps and the 
   place that names VRAM banks; `gx_command.h` + `geometry_list.h`: 3D commands; `pc/ds_display/`, `pc/ds_sound/`: the PC's SDL-free models of the DS hardware; `texel_format.h`,
   `texture_memory.h`: 3D texture formats and memory books) -> `render/` (`text/` -> `textures/` -> `2d/`,
   `3d/`), `audio/`,
-  `save/`, `story/` (ink stories the engine holds, over the vendored inkcpp) -> `nodes/` (`object/` Node, registry, signals, groups; `tree/` SceneTree, renderer, tweens, Timer, transitions,
+  `save/`, `story/` (ink stories the engine holds, over the vendored inkcpp) -> `nodes/` (`object/` Node, registry, signals, groups; `tree/` SceneTree, renderer, tweens, Timer, keyframe animations, transitions,
   SceneStage, `renderer_3d`; `io/` scene files; node types in `2d/` (`canvas/` -> `physics/`, `effects/`), `3d/` (with `physics/`), `audio/`, `gui/`, `dialogue/` (DialogueRunner)) -> the game. Tests mirror the folders.
   `duality/asset_pipeline/` (the files a person edits and their converters: `project/` -> `art/` ->
   `sound/`, `fonts/`, `maps/`, `models/` -> `scenes/`; `source_code/`) and `tools/` (the programs, `dlscene`)
