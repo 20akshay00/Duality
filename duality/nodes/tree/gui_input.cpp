@@ -10,7 +10,24 @@ namespace {
 
 bool takesTouches(const Control &c) { return c.isVisibleInTree(); }
 
-bool navigable(const Control &c) { return c.focusMode == FocusMode::All && c.isVisibleInTree(); }
+// Scrolled out of a ScrollContainer's box still counts: focusing it scrolls it back.
+bool navigable(const Control &c) { return c.focusMode == FocusMode::All && c.isVisibleBeforeClipping(); }
+
+} // namespace
+
+// A drag began on `on`: the nearest container above it that takes it over (a ScrollContainer),
+// unless `on` uses drags itself (a slider).
+Control *GuiInput::dragTaker(Control &on, const input::Gestures &g)
+{
+    if (on.engineUsesDrag())
+        return nullptr;
+    for (Node *p = on.parent(); p; p = p->parent())
+        if (Control *c = p->as<Control>(); c && c->engineTakesDrag(g))
+            return c;
+    return nullptr;
+}
+
+namespace {
 
 // Pre-order walk (parents before children, children in order): the order nodes are drawn.
 template <class F>
@@ -97,10 +114,10 @@ void GuiInput::update(Node *root, const ScreenLayout &layout, std::optional<Engi
     {
         Control *c = autofocus_;
         autofocus_ = nullptr;
-        if (!focus_ && c->isVisibleInTree())
+        if (!focus_ && c->isVisibleBeforeClipping())
             setFocus(c);
     }
-    if (focus_ && !focus_->isVisibleInTree())
+    if (focus_ && !focus_->isVisibleBeforeClipping())
         setFocus(nullptr);
     if (!root)
         return;
@@ -131,8 +148,23 @@ void GuiInput::update(Node *root, const ScreenLayout &layout, std::optional<Engi
         // Gestures go to the control the touch began on, wherever the stylus is now; before the
         // release below lets go of it, so a tap arrives ahead of a Button's press. A handler that
         // frees the control clears touched_ (remove()).
-        if (touched_ && input::gestures().any())
-            touched_->guiInput.emit(input::gestures());
+        const input::Gestures &g = input::gestures();
+        if (touched_ && g.dragStarted)
+            if (Control *taker = dragTaker(*touched_, g))
+            {
+                // The container scrolls instead: the control under the stylus is let go
+                // outside its box, so a Button isn't pressed.
+                Control *c = touched_;
+                touched_ = taker;
+                c->engineTouchReleased(at, false);
+            }
+        if (touched_ && g.any())
+        {
+            Control *c = touched_;
+            c->engineGesture(g);
+            if (touched_ == c) // still there
+                c->guiInput.emit(g);
+        }
         if (touch.released && touched_)
         {
             Control *c = touched_;
@@ -166,7 +198,10 @@ void GuiInput::update(Node *root, const ScreenLayout &layout, std::optional<Engi
         {
             if (focus_->engineNavigate(m.direction))
                 break;
-            if (Control *next = neighbour(*root, *focus_, m.direction))
+            Control *next = focus_->focusNeighbour(m.direction);
+            if (!next || !navigable(*next))
+                next = neighbour(*root, *focus_, m.direction);
+            if (next)
                 setFocus(next, true);
             break;
         }

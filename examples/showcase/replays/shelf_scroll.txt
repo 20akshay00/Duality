@@ -1,0 +1,20 @@
+# The shelf scene (F3): the d-pad walks the list past its box, a drag on an item scrolls instead of
+# pressing it, a tap presses, a flick turns the grid's page. Expected at the end: presses 2,
+# List:scroll 56, Grid:scroll 144.
+# PC: build\pc\showcase.exe --scene shelf --input replays/shelf_scroll.txt --frames 260
+#     --print .:presses --print List:scroll --print Grid:scroll
+# On the DS: build START_SCENE=shelf REPLAY=replays/shelf_scroll.txt
+20        Down    # nine steps down the list, from Lantern to Feather, the tenth item:
+30        Down    # the box shows eight, so the list glides on to show it (scroll 36)
+40        Down
+50        Down
+60        Down
+70        Down
+80        Down
+90        Down
+100       Down
+130       A                           # presses Feather
+150-160   touch 66 100 -> 66 80       # a slow drag up on an item: the list follows (scroll 56), no press
+161-166   touch 66 80                 # held still before letting go: no flick
+190-192   touch 66 100                # a tap: presses the item there
+220-224   touch 194 150 -> 194 60     # a flick up on the grid: the next page (scroll 144)

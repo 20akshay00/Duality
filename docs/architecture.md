@@ -585,6 +585,8 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   monitor, Dear ImGui vendored) is done: see "Debug tools" above.
 - **The editor's known limitations (kept current; remove an entry when it is fixed):**
   - *Behaviour:*
+    - A ScrollContainer clips in the canvas as in the game: items outside its box are not drawn, and
+      are edited by setting its `scroll` in the inspector or picking them in the scene tree.
     - The preview uses the game's scene and frame memory but the default for every other engine
       limit: a scene past a raised count (more Labels than the default) stops in the preview with
       the limit's message, and Labels are cut at the default length.
@@ -3185,6 +3187,45 @@ second) and fire a frame late. A repeat re-reads `waitTime`, so a handler can ch
 catcher shortens it each level). `timeout` is emitted after the restart, so a handler may stop the timer.
 Leaving the tree keeps the count; it resumes on re-entering. `waitTime` is capped at 3600 s, where
 `waitTime * 60` still fits in `fx12`.
+
+## Scrolling lists and focus neighbours (F3, 2026-12-18; plan in docs/game-features-plan.md)
+
+`ScrollContainer` shows part of a list too long for its box and scrolls it. Its first child control is
+the content, a `VBoxContainer` or a `GridContainer`, and the content's child controls are the items.
+Each propagation it lays the content out (`Container::sortIfPending`), measures the items' extent along
+its axis, places the content at `scroll` (whole pixels, so an item's sprite and label move together),
+and passes its box down in `InheritedState::clip`. An item checks itself in `Control::propagate`: one
+whose box doesn't fit whole is clipped, and so is everything under it.
+
+A clipped node is still visible: `Node2D::isVisibleInTree()` (what the renderer and touches use) is
+false, `isVisibleBeforeClipping()` (what d-pad navigation and focus loss use) is true. The d-pad can
+therefore move the focus to a hidden item, and `Control::setFocused` tells every control above it
+(`engineDescendantFocused`), so the ScrollContainer scrolls just enough to show it (`followFocus`), with
+a glide of a quarter of the distance a frame (`smoothScroll`).
+
+The stylus: the GUI pass hands a drag that starts on an item to the nearest control above that takes
+it (`engineTakesDrag`: a ScrollContainer with something to scroll, the drag mostly along its axis),
+unless the item uses drags itself (`engineUsesDrag`: sliders). The item is released outside its box,
+so a Button isn't pressed. The container then gets the gestures (`engineGesture`): the list follows the
+stylus, and a flick coasts, slowing by 1/16 a frame. With `pageSnap` the list rests on whole pages the
+length of the box: a drag lets go onto the nearest page, a flick turns one page, and the focus turns to
+the page holding it. `GridContainer` lays out `columns` to a row, each column as wide as its widest cell
+and each row as tall as its tallest. It shares the on-demand layout of the boxes through a new
+`Container` base. Hand-set focus neighbours (`focusNeighbourLeft`, `Up`, `Right`, `Down`) come before
+the nearest control when set and reachable.
+
+**Decided with the owner (2026-12-18):**
+- Clipping hides whole items. A hardware window would clip to the pixel, but it clips by screen area:
+  every other Label and sprite outside the box on that screen would vanish too, and transitions take
+  both windows while they run.
+- No `ItemList` node: a `VBoxContainer` or `GridContainer` inside the ScrollContainer holds the items,
+  so each item is ordinary nodes with their own look.
+- Page snap is in the engine so the launcher's 4x3 folder grid can move onto it, in a later launcher
+  session.
+
+The new containers are in `nodes/gui/containers/`. Measured in melonDS with `examples/showcase/replays/shelf_scroll.txt`
+(20 list items, 24 grid cells): the worst second matched the same scene left idle in every total
+but the GUI pass (37 µs against 18 µs); the idle run's worst second is the scene's start.
 
 ## Stylus gestures (F2, 2026-12-17; plan in docs/game-features-plan.md)
 

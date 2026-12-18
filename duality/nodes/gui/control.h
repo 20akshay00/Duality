@@ -18,8 +18,9 @@
 //     it is drawn last) gets `touched`, and the focus if its focusMode allows;
 //     lifting the stylus tells that control whether the stylus was still inside
 //     (a Button is pressed then);
-//   - ui_up / ui_down / ui_left / ui_right move the focus to the nearest control
-//     with focusMode All in that direction (by box centres; see gui_input.h);
+//   - ui_up / ui_down / ui_left / ui_right move the focus to the control named by
+//     focusNeighbourUp (and so on) if set, else the nearest control with focusMode All
+//     in that direction (by box centres; see gui_input.h);
 //   - ui_accept is passed to the focused control (a Button is pressed);
 //   - each frame a stylus gesture happens (input::gestures()), the control the touch began on
 //     gets guiInput, also while a drag is outside its box; on a release, before it is told.
@@ -27,12 +28,17 @@
 // Hidden controls (not visible in the tree) take no touches or focus, and lose
 // the focus when hidden. Leaving the tree drops the focus without focusExited.
 // Input is muted during a transition's "out", so the GUI is too.
+//
+// Inside a ScrollContainer, an item (a child control of its content) whose box doesn't fit in the
+// container's box is not drawn and takes no touches, but stays visible to the d-pad
+// (isVisibleBeforeClipping): focusing it scrolls it into view.
 
 #pragma once
 
 #include "duality/core/input/gestures.h"
 #include "duality/core/math/linalg/vector2.h"
 #include "duality/nodes/2d/canvas/node2d.h"
+#include "duality/nodes/object/node_ref.h"
 #include "duality/nodes/object/signal.h"
 
 #include <cstdint>
@@ -86,6 +92,23 @@ public:
     FocusMode focusMode = FocusMode::None;
     /// Take the focus on entering the tree, if no other control has it.
     bool autofocus = false;
+    /// The control `ui_left` moves the focus to, instead of the nearest one to the left. It needs a
+    /// focusMode of All and must be visible, else the nearest one is taken.
+    /// @group Focus neighbours
+    NodeRef<Control> focusNeighbourLeft;
+    /// The control `ui_up` moves the focus to, instead of the nearest one above. It needs a focusMode of
+    /// All and must be visible, else the nearest one is taken.
+    /// @group Focus neighbours
+    NodeRef<Control> focusNeighbourUp;
+    /// The control `ui_right` moves the focus to, instead of the nearest one to the right. It needs a
+    /// focusMode of All and must be visible, else the nearest one is taken.
+    /// @group Focus neighbours
+    NodeRef<Control> focusNeighbourRight;
+    /// The control `ui_down` moves the focus to, instead of the nearest one below. It needs a focusMode
+    /// of All and must be visible, else the nearest one is taken. Use the four to wrap a menu around
+    /// (the last entry's down neighbour is the first) or to jump between columns.
+    /// @group Focus neighbours
+    NodeRef<Control> focusNeighbourDown;
 
     /// It took (focusEntered) or lost (focusExited) the focus.
     Signal<> focusEntered, focusExited;
@@ -109,6 +132,11 @@ public:
     bool hasPoint(Vector2 world) const;
     Vector2 centre() const { return globalPosition(); }
 
+    // The hand-set neighbour for a d-pad direction (a unit step), or nullptr.
+    Control *focusNeighbour(Vector2 direction) const;
+
+    InheritedState propagate(InheritedState fromParent) override;
+
 protected:
     void engineEnterTree() override;
     void engineExitTree() override;
@@ -122,6 +150,15 @@ protected:
     // A d-pad direction while focused; true if the control used it (a Keyboard moves
     // between its keys), false to let the GUI move the focus to the next control.
     virtual bool engineNavigate(Vector2 /*direction*/) { return false; }
+    // Every frame a stylus gesture happens, to the control the touch began on (with guiInput).
+    virtual void engineGesture(const input::Gestures & /*gestures*/) {}
+    // A control under it took the focus (a ScrollContainer scrolls it into view).
+    virtual void engineDescendantFocused(Control & /*focused*/, bool /*byNavigation*/) {}
+    // A drag began on a control under it that doesn't use drags itself: take it over? (A
+    // ScrollContainer does, along its axis; the control under it is released outside.)
+    virtual bool engineTakesDrag(const input::Gestures & /*gestures*/) const { return false; }
+    // Whether this control uses a drag itself (a slider), so no container above takes it over.
+    virtual bool engineUsesDrag() const { return false; }
 
 private:
     friend class GuiInput;

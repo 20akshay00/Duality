@@ -18,7 +18,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 |---|---|
 | F1 Timer node | done 2026-12-17, commit "F1: Timer node" (architecture.md, "Timer"); seconds rounded to whole frames; the catcher spawns fruit with one |
 | F2 stylus gestures | built 2026-12-18, commit "F2: stylus gestures" (architecture.md, "Stylus gestures"); showcase `skim` scene + replay pass on PC and melonDS (gui pass 23 µs worst second, 0 dropped); thresholds still to check on the DSi |
-| F3 scrolling list and D-pad focus | not started; uses F2 for drag-scroll |
+| F3 scrolling list and D-pad focus | built 2026-12-18 on branch `f3-scroll` (architecture.md, "Scrolling lists and focus neighbours"); showcase `shelf` scene + replay pass on PC and melonDS (worst second same as idle); the launcher grid moves onto it in a launcher session |
 | F4 paths | not started |
 | F5 2D particles | not started |
 | F6 keyframed property animation | not started; decide first whether tweens suffice |
@@ -61,8 +61,18 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 - Build: `ScrollContainer` (hides and clips what is outside its rectangle, scrolls to keep the focused
   child in view, drag-scroll from F2) and focus on `Control`: one focused Control, D-pad neighbours
   (worked out from position, or set by hand), a focused look, `focusEntered` / `focusExited` signals.
-- Decide: clipping on the DS (hardware windows, or hiding whole items); whether an `ItemList` node is
-  needed or a `VBoxContainer` inside the scroll container is enough.
+- Found: D-pad focus already exists (`Control`, 8e: one focus, nearest neighbour, signals, a "Focus"
+  child as the focused look). F3 adds hand-set neighbours, the scroll container and a grid.
+- Decided (2026-12-18): clipping hides whole items. An item only partly inside the box is not drawn
+  and takes no touches, but the D-pad can still reach it, and focusing it scrolls it into view. A
+  hardware window was rejected: it clips by screen area, so it would also hide every other Label and
+  sprite outside the box, and transitions take the windows. No `ItemList`: the content is a
+  `VBoxContainer` or a new `GridContainer`. `ScrollContainer` has an optional page snap so the
+  launcher's 4x3 grid can move onto it, in a later launcher session (not in F3).
+- Build: `Container` base (layout on demand, shared by the boxes and the grid); `GridContainer`
+  (`columns`); `ScrollContainer` (one content child, whose child controls are the items; vertical
+  or horizontal; follows the focus; drag and flick from F2, a drag that starts on an item cancels its
+  press; page snap); `Control::focusNeighbourLeft/Up/Right/Down`.
 - Done when: the launcher's library picker can use it; tests cover focus moves and scrolling into view.
 
 ## F4 Paths
