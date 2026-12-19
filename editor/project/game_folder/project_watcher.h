@@ -27,7 +27,8 @@ struct ProjectChanges
     std::vector<std::string> scenes; // whole paths (UTF-8, '/'), changed, added or removed
     bool assets = false;
     bool settings = false;
-    bool any() const { return !scenes.empty() || assets || settings; }
+    bool strings = false; // strings.csv
+    bool any() const { return !scenes.empty() || assets || settings || strings; }
 };
 
 class ProjectWatcher

@@ -3570,8 +3570,8 @@ the platformer's walker kicks up dust, and each coin bursts into sparks and free
 
 ## Localization (F9, 2026-12-18; plan in docs/game-features-plan.md)
 
-Part 1 built: the engine, the build and the showcase. Part 2, the editor (Strings panel, language
-picker, key suggestions), is next. Decisions (owner, 2026-12-18) are in the plan; how they were built:
+Part 1: the engine, the build and the showcase. Part 2: the editor (Strings panel, language picker,
+key suggestions). Decisions (owners, 2026-12-18 and 2026-12-19) are in the plan; how they were built:
 
 - **The string table.** `strings.csv` in the game folder: `key`, then a column per language
   (`en`, `fr`; the first is the default). dlscene's strings run (`asset_pipeline/strings/`) writes
@@ -3615,7 +3615,32 @@ picker, key suggestions), is next. Decisions (owner, 2026-12-18) are in the plan
   reads the table and the story's file and makes its inkcpp storage again in one frame. Fine from a
   menu; not something to do mid-action.
 - Owners' names (`os::userName`) now keep their accented letters (`os::latin1FromUtf16` / `Utf8`).
-- Tests: tests/translation/test_string_table.cpp, tests/asset_pipeline/test_string_table_builder.cpp,
+- **The editor.** The app holds strings.csv as a `StringSheet` (`editor/project/strings/`: the
+  table, snapshot undo, save), loaded with the game and again when the file changes outside (the
+  watcher reports `strings`). A file the build can't parse isn't loaded: the Strings panel shows its
+  errors, so it never writes over text it didn't understand. The **Strings panel**
+  (`editor/panels/strings/`, a dock tab: View > Strings or a double-click on strings.csv) edits cells
+  in place, with the selected row's texts below in multi-line boxes; an empty cell is marked and its
+  hint is the first language's text, which the game shows there; a character beyond Latin-1 is
+  marked as the build's error. Its Ctrl+Z / Ctrl+S act on the sheet while it has focus (the app's
+  shortcuts stand down, as for the Story panel); it saves on Ctrl+S, Play, closing and quitting.
+- **Renaming a key** (`key_rename.h`) sets "text" to the new key on every Label-typed node (by the
+  catalog; an instance's root and overrides by their text alone) in the game's scenes: open scenes
+  through one `CommandGroup` (undoable there), the others on disk through the same commands. The
+  sheet is saved at once, so the files the build reads agree. String literals naming the old key in
+  source/ are listed in the Output, never edited. An undo in the panel renames the table only.
+- **The canvas's language picker.** `PreviewLanguage` (`editor/canvas/preview/`) builds the sheet's
+  table, unsaved edits included, with the build's own `buildStringFiles`, and hands the files to the
+  preview platform's `openRomFile` (until now always "no file"); `translation::init` and
+  `setLanguage` then run as in the game. Labels translate as they enter the tree, so any change to
+  the table or the language rebuilds the preview. The choice is per project in the editor's settings
+  (`previewLanguage`), never in the game's files.
+- **Key suggestions.** A Label's text field (Label's own `text`, found by the member's address in the
+  catalog) lists the keys whose name or text contains what is typed, up to 8, in a tooltip under it;
+  Tab puts the first in. Not being typed in, it shows a key's text in the canvas's language under
+  it, or "not a key of strings.csv" for key-shaped text that isn't one (the build's error).
+- Tests: tests/editor/project/test_string_sheet.cpp (edits, undo, save, a file refused, the rename in
+  scenes and code), tests/translation/test_string_table.cpp, tests/asset_pipeline/test_string_table_builder.cpp,
   the Latin-1 glyph and strip tests in tests/nodes/2d/test_label.cpp, the translated story in
   tests/nodes/dialogue/test_dialogue_runner.cpp (`tests/data/dialogue/greeting.fr.ink`).
 

@@ -34,6 +34,9 @@
 #include "editor/panels/docs_panel.h"
 #include "editor/panels/output/problems_panel.h"
 #include "editor/panels/story/story_panel.h"
+#include "editor/panels/strings/strings_panel.h"
+#include "editor/project/strings/string_sheet.h"
+#include "editor/canvas/preview/preview_language.h"
 #include "editor/panels/scene/signals_panel.h"
 #include "editor/panels/project_settings_window.h"
 #include "editor/project/builds/dsi_watch.h"
@@ -218,6 +221,18 @@ private:
     StoryCompiler storyCompiler_;
     void openStory(const std::string &story);
     void drawStory(ImGuiID centralNode); // every frame: a finished compile, the panel
+    // The game's strings.csv (string_sheet.h), edited in the Strings panel, previewed by the canvas in
+    // the language its toolbar picks (preview_language.h), its keys suggested by the inspector.
+    StringSheet strings_;
+    std::vector<std::string> stringsErrors_; // why strings.csv can't be read (the sheet is then closed)
+    StringsPanel stringsPanel_;
+    PreviewLanguage previewLanguage_;
+    void loadStrings(); // opening a game, and strings.csv changed outside
+    void openStrings();
+    void saveStrings();
+    void drawStrings(ImGuiID centralNode);
+    void syncPreviewLanguage(); // every frame, before the preview: rebuilt when the text it shows changed
+    void renameKeyInScenes(const std::string &from, const std::string &to);
     SignalsPanel signalsPanel_;
     AnimationPanel animationPanel_; // keyframe animations, a tab beside Output
     DocsPanel docsPanel_;

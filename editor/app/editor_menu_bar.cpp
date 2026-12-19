@@ -241,6 +241,7 @@ void EditorApp::drawMenus()
         commands_.menuItem("view.commandPalette");
         commands_.menuItem("view.resetLayout");
         commands_.menuItem("view.sideBySide");
+        commands_.menuItem("view.strings");
         if (ImGui::BeginMenu("UI scale"))
         {
             for (int percent : {80, 90, 100, 110, 120, 125, 135, 150, 175, 200})

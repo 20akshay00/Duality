@@ -2,9 +2,11 @@
 #include "editor/widgets/editor_checkbox.h"
 
 #include "editor/widgets/text_input.h"
+#include "editor/widgets/text_match.h"
 #include "editor/widgets/asset_drag.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
 #include "duality/asset_pipeline/project/color_text.h"
+#include "duality/asset_pipeline/strings/string_table_builder.h"
 
 #include "imgui_internal.h" // GetActiveID
 
@@ -14,6 +16,36 @@
 #include <cstdio>
 
 namespace {
+
+// Label's own "text" (members are the catalog's own, so the address says whose it is).
+bool isLabelText(const CatalogMember &m, const TypeCatalog &catalog)
+{
+    const CatalogType *label = catalog.find("Label");
+    return m.name == "text" && label && !label->properties.empty() && &m >= &label->properties.front() &&
+           &m <= &label->properties.back();
+}
+
+// The text field's callback: its string grows (text_input.h), and Tab puts `complete` in.
+struct KeyField
+{
+    std::string *text;
+    const std::string *complete; // nullptr: nothing to complete
+};
+int keyFieldCallback(ImGuiInputTextCallbackData *data)
+{
+    auto *field = static_cast<KeyField *>(data->UserData);
+    if (data->EventFlag == ImGuiInputTextFlags_CallbackResize)
+    {
+        field->text->resize(size_t(data->BufTextLen));
+        data->Buf = field->text->data();
+    }
+    else if (data->EventFlag == ImGuiInputTextFlags_CallbackCompletion && field->complete)
+    {
+        data->DeleteChars(0, data->BufTextLen);
+        data->InsertChars(0, field->complete->c_str());
+    }
+    return 0;
+}
 
 // fx12: a number as the engine keeps it (1/4096), written with at most 4 decimals.
 OrderedJson fx12Value(double v)
@@ -90,6 +122,8 @@ std::optional<OrderedJson> PropertyEditor::draw(const CatalogMember &m, const Or
         return pick(value, choices.bones, choices.bones, false);
     if (t == "String" && m.story)
         return pick(value, choices.stories, choices.stories, false);
+    if (t == "String" && isLabelText(m, catalog) && !choices.stringKeys.empty())
+        return text(value, m.multiline, &choices.stringKeys);
     if (t == "String")
         return text(value, m.multiline);
     if (t == "Color")
@@ -200,12 +234,34 @@ std::optional<OrderedJson> PropertyEditor::vector(const OrderedJson &value, int 
     return out;
 }
 
-std::optional<OrderedJson> PropertyEditor::text(const OrderedJson &value, bool multiline)
+std::optional<OrderedJson> PropertyEditor::text(const OrderedJson &value, bool multiline,
+                                                const std::vector<std::pair<std::string, std::string>> *keys)
 {
     const ImGuiID id = ImGui::GetID("##v");
     if (ImGui::GetActiveID() != id)
         texts_[id] = value.is_string() ? value.get<std::string>() : "";
     std::string &s = texts_[id];
+
+    // A Label's text: the keys the typed text matches (in the key or its text), those starting
+    // with it first; Tab puts in the first. Not once the text is a key.
+    std::vector<const std::pair<std::string, std::string> *> matches;
+    const auto isKey = [&](const std::string &text) {
+        return keys && std::binary_search(keys->begin(), keys->end(), std::pair<std::string, std::string>{text, ""},
+                                          [](const auto &a, const auto &b) { return a.first < b.first; });
+    };
+    if (keys && ImGui::GetActiveID() == id && !s.empty() && !isKey(s))
+    {
+        for (const auto &k : *keys)
+            if (containsNoCase(k.first, s) || containsNoCase(k.second, s))
+                matches.push_back(&k);
+        std::stable_sort(matches.begin(), matches.end(), [&](const auto *a, const auto *b) {
+            const bool pa = a->first.compare(0, s.size(), s) == 0, pb = b->first.compare(0, s.size(), s) == 0;
+            return pa && !pb;
+        });
+        if (matches.size() > 8)
+            matches.resize(8);
+    }
+
     // A box that wraps, as tall as its text (1 to 6 lines; it scrolls beyond). Enter ends
     // the edit; a new line is Ctrl+Enter (always Enter in a @multiline one, as Label text).
     const float wrapWidth = ImGui::GetContentRegionAvail().x - 2 * ImGui::GetStyle().FramePadding.x;
@@ -216,14 +272,46 @@ std::optional<OrderedJson> PropertyEditor::text(const OrderedJson &value, bool m
     ImGuiInputTextFlags flags = ImGuiInputTextFlags_CallbackResize | ImGuiInputTextFlags_WordWrap;
     if (!multiline)
         flags |= ImGuiInputTextFlags_CtrlEnterForNewLine | ImGuiInputTextFlags_EnterReturnsTrue;
-    const bool enter = ImGui::InputTextMultiline("##v", s.data(), s.capacity() + 1, {-1, height}, flags,
-                                                 text_input_detail::resize, &s);
+    if (keys)
+        flags |= ImGuiInputTextFlags_CallbackCompletion;
+    KeyField field{&s, matches.empty() ? nullptr : &matches[0]->first};
+    const bool enter =
+        ImGui::InputTextMultiline("##v", s.data(), s.capacity() + 1, {-1, height}, flags, keyFieldCallback, &field);
+    const bool edited = ImGui::IsItemDeactivatedAfterEdit(); // before what's drawn below it
+
+    if (!matches.empty())
+    {
+        // Below the field, not taking the keyboard from it.
+        ImGui::SetNextWindowPos({ImGui::GetItemRectMin().x, ImGui::GetItemRectMax().y});
+        ImGui::BeginTooltip();
+        for (size_t i = 0; i < matches.size(); i++)
+        {
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(i == 0 ? monitor_style::INK : monitor_style::MUTED), "%s",
+                               matches[i]->first.c_str());
+            ImGui::SameLine();
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::FAINT), "%s", matches[i]->second.c_str());
+        }
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::FAINT), "Tab: %s", matches[0]->first.c_str());
+        ImGui::EndTooltip();
+    }
+    else if (keys && value.is_string() && ImGui::GetActiveID() != id)
+    {
+        // Under the field: a key's text in the canvas's language, or the build's complaint.
+        const std::string current = value.get<std::string>();
+        const auto it = std::lower_bound(keys->begin(), keys->end(), std::pair<std::string, std::string>{current, ""},
+                                         [](const auto &a, const auto &b) { return a.first < b.first; });
+        if (it != keys->end() && it->first == current)
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::MUTED), "= %s", it->second.c_str());
+        else if (looksLikeStringKey(current))
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(monitor_style::ERR), "not a key of strings.csv");
+    }
+
     if (enter && !multiline)
     {
         ImGui::ClearActiveID(); // Enter: done, as a one-line field
         return OrderedJson(s);
     }
-    if (ImGui::IsItemDeactivatedAfterEdit())
+    if (edited)
         return OrderedJson(s);
     return std::nullopt;
 }

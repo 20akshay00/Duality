@@ -53,8 +53,9 @@ ProjectWatcher::Stamps ProjectWatcher::read() const
         for (fs::recursive_directory_iterator it(root / folder, ec), end; !ec && it != end; it.increment(ec))
             if (it->is_regular_file(ec))
                 now[fromPath(it->path())] = it->last_write_time(ec);
-    if (const fs::path p = root / "project.json"; fs::exists(p, ec))
-        now[fromPath(p)] = fs::last_write_time(p, ec);
+    for (const char *file : {"project.json", "strings.csv"})
+        if (const fs::path p = root / file; fs::exists(p, ec))
+            now[fromPath(p)] = fs::last_write_time(p, ec);
     return now;
 }
 
@@ -78,6 +79,8 @@ ProjectChanges ProjectWatcher::scan()
             changes.scenes.push_back(path);
         else if (endsWith(path, "/project.json"))
             changes.settings = true;
+        else if (endsWith(path, "/strings.csv"))
+            changes.strings = true;
         else
             changes.assets = true;
     };

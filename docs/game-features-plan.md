@@ -24,7 +24,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 | F6 keyframed property animation | done 2026-12-18, commits "F6 part 1: keyframe animations" and "F6 part 2: the editor's Animation panel" (architecture.md, "Keyframe animations"); showcase `curtain` scene + replay; melonDS: about 19 µs a property track a frame |
 | F7 rotated collision shapes | done 2026-12-18 (architecture.md, "Phase 13", F7): already built in 13d; added a rotated-rectangle ramp and a spinning bar to the platformer, two tests; 4.2 µs per circle-vs-rotated-rectangle pair in melonDS, but 65 µs per cast overall |
 | F8 maps larger than 512x512 | F8a built 2026-12-19, commit "F8a: the hardware map as a ring" (architecture.md, "Phase 13", F8a); showcase `roam` + replay, melonDS: a cell step 133 us + 64 us copy (was 2.6 ms + 0.16 ms); F8b chunks from the card not started |
-| F9 localization | part 1 built 2026-12-18 on branch f9-localization (architecture.md, "Localization"): strings.csv, Label keys, Latin-1 fonts, translated stories, showcase L switch; not committed; part 2 (editor) next |
+| F9 localization | done 2026-12-19, commits "F9 part 1: localization in the engine, the build and the showcase" and "F9 part 2: the editor's Strings panel, language picker and key suggestions" (architecture.md, "Localization"); the editor part not yet tried by the owner |
 
 ## F1 Timer node
 

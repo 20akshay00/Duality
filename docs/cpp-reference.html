@@ -504,6 +504,13 @@ sun.scale.x = std::clamp(sun.scale.x, 0.25_fx, 2_fx);`,
 palette.erase(std::unique(palette.begin(), palette.end()), palette.end()); // sorted, no duplicates
 std::stable_sort(cels.begin(), cels.end(), [](auto *a, auto *b) { return a->layer < b->layer; });`,
     where: ["duality/asset_pipeline/art/art_converter.cpp"] },
+  { name: "std::search with a predicate", since: "C++98", cat: "Types and syntax",
+    summary: "Finds the first place one range appears inside another, comparing elements with the predicate given; returns the end of the first range if there is none. With a predicate that lowers both characters it is a case-insensitive substring search, which std::string::find can't do. The Strings panel's filter and the inspector's key suggestions match this way.",
+    julia: "occursin(lowercase(part), lowercase(text)).",
+    code: `const bool found = std::search(text.begin(), text.end(), part.begin(), part.end(), [](char a, char b) {
+    return std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b));
+}) != text.end();`,
+    where: ["editor/widgets/text_match.h"] },
   { name: "std::none_of / any_of / all_of", since: "C++11", cat: "Types and syntax",
     summary: "Ask a question of every element of a range with a predicate: none_of is true if no element passes, any_of if one does, all_of if all do (true for an empty range, as in logic). They stop at the first element that decides the answer. The editor keeps a node from a multi-node edit when it lies inside another node already taken.",
     julia: "none(f, v), any(f, v), all(f, v).",

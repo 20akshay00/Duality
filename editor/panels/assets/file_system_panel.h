@@ -42,6 +42,7 @@ struct FileSystemAction
         OpenScene,    // name: the scene
         OpenScript,   // path: the source file
         OpenStory,    // name: the story (dialogue/NAME.ink), in the Story panel
+        OpenStrings,  // the game's strings.csv, in the Strings panel
         OpenExternal, // path: the file, in the system's program for it
         ShowInFolder, // path: the file or folder, in the system's file manager
         NewFolder,    // path: the folder to make it in ("" the project's); name: its name

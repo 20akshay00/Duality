@@ -62,13 +62,13 @@ ORDERS = {
     "editor/document": ["animation_file", "scene_queries", "undo", "tree_edits", "value_edits", "open_scenes"],
     # The log sits below project/ (its builds write to it); widgets above it (icons read the type catalog).
     "editor": ["document", "output_log", "project", "widgets", "canvas", "panels", "app"],
-    # project_list, game_folder, node_types, builds and stories don't include each other; their order here is arbitrary.
-    "editor/project": ["project_list", "game_folder", "node_types", "builds", "stories"],
+    # project_list, game_folder, node_types, builds, stories and strings don't include each other; their order here is arbitrary.
+    "editor/project": ["project_list", "game_folder", "node_types", "builds", "stories", "strings"],
     # source_tab and view_2d don't include each other; view_3d reuses view_2d's CanvasPoint.
     # canvas_panel.h, loose at the top, puts the tabs together.
     "editor/canvas": ["preview", "source_tab", "view_2d", "view_3d"],
-    # scene, assets, output and story don't include each other; their order here is arbitrary.
-    "editor/panels": ["scene", "assets", "output", "story"],
+    # scene, assets, output, story and strings don't include each other; their order here is arbitrary.
+    "editor/panels": ["scene", "assets", "output", "story", "strings"],
 }
 
 # Known exceptions: (from-prefix, to-prefix, why). Keep this short; each entry is a debt.

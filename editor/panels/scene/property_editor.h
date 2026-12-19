@@ -37,6 +37,9 @@ struct InspectorChoices
     std::vector<std::string> animations;   // the selected AnimationPlayer's model's animations (@animation)
     std::vector<std::string> bones;        // the selected node's parent Skeleton3D's bones (@bone)
     std::vector<std::string> stories;      // the game's dialogue/*.ink stories (@story)
+    // strings.csv's keys, sorted, each with its text in the canvas's language: a Label's text field
+    // suggests them, and shows a key's text under it.
+    std::vector<std::pair<std::string, std::string>> stringKeys;
     std::vector<std::pair<std::string, std::string>> nodes; // NodePath: (shown name, path from the node)
 };
 
@@ -50,7 +53,9 @@ private:
     std::optional<OrderedJson> number(const CatalogMember &m, const OrderedJson &value, bool angle, bool integer);
     // [x, y] or [x, y, z] (axes 2 or 3); angles in degrees.
     std::optional<OrderedJson> vector(const OrderedJson &value, int axes, bool angles);
-    std::optional<OrderedJson> text(const OrderedJson &value, bool multiline);
+    // `keys`: a Label's text, which may be a key of strings.csv (InspectorChoices::stringKeys).
+    std::optional<OrderedJson> text(const OrderedJson &value, bool multiline,
+                                    const std::vector<std::pair<std::string, std::string>> *keys = nullptr);
     std::optional<OrderedJson> colour(const OrderedJson &value);
     std::optional<OrderedJson> layerFlags(const OrderedJson &value, const InspectorChoices &choices);
     std::optional<OrderedJson> pick(const OrderedJson &value, const std::vector<std::string> &names,

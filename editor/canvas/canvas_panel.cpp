@@ -392,14 +392,26 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const Canvas
         lineEnd = ImGui::GetCursorPosX();
     };
 
-    // Screens only looks: with a one-screen scene, what is beside it; otherwise no bar.
+    // The language the preview shows, when the game has strings.csv.
+    auto languageGroup = [&]
+    {
+        if (languages_.empty())
+            return;
+        placeGroup(ImGui::GetFontSize() * 4, false);
+        drawLanguage();
+        endGroup();
+    };
+
+    // Screens only looks: with a one-screen scene, what is beside it, and the language; otherwise no bar.
     if (dv.mode == CanvasMode::Screens)
     {
         if (SetSceneSettingsCommand::read(doc.file()).layout == SceneLayout::Single)
         {
             placeGroup(ImGui::CalcTextSize("Beside:").x + editor_metrics::inGroup() + ImGui::GetFontSize() * 7, false);
             drawBeside(doc, alongside);
+            endGroup();
         }
+        languageGroup();
         return;
     }
 
@@ -464,6 +476,7 @@ void CanvasPanel::drawToolbar(DocumentView &dv, SceneDocument &doc, const Canvas
     placeGroup(buttonWidth(sceneMenuLabel(doc).c_str()), false);
     drawSceneMenu(doc, projectPlan);
     endGroup();
+    languageGroup();
 
     if (dv.mode == CanvasMode::ThreeD)
     {
@@ -569,6 +582,20 @@ void CanvasPanel::drawBeside(SceneDocument &doc, const CanvasAlongside &alongsid
         ImGui::EndCombo();
     }
     toolbarTooltip("beside", ImGuiHoveredFlags_DelayShort);
+}
+
+// The preview's language (the game's strings.csv): preview only, never the game's.
+void CanvasPanel::drawLanguage()
+{
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 4);
+    if (ImGui::BeginCombo("##language", language_.c_str()))
+    {
+        for (const std::string &code : languages_)
+            if (ImGui::Selectable(code.c_str(), code == language_))
+                languageChoice_ = code;
+        ImGui::EndCombo();
+    }
+    toolbarTooltip("language", ImGuiHoveredFlags_DelayShort);
 }
 
 void CanvasPanel::drawWorld(DocumentView &dv, SceneDocument &doc, PreviewScene &preview, CanvasTextures &textures,

@@ -16,29 +16,6 @@
 
 namespace {
 
-bool isKey(const std::string &s)
-{
-    if (s.empty() || s[0] < 'A' || s[0] > 'Z')
-        return false;
-    for (const char c : s)
-        if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'))
-            return false;
-    return true;
-}
-
-// "en", "fr", "pt_BR": 2-3 lowercase letters, optionally '_' and 2 capitals.
-bool isLanguageCode(const std::string &s)
-{
-    const size_t letters = s.find('_') == std::string::npos ? s.size() : s.find('_');
-    if (letters < 2 || letters > 3)
-        return false;
-    for (size_t i = 0; i < letters; i++)
-        if (s[i] < 'a' || s[i] > 'z')
-            return false;
-    if (letters == s.size())
-        return true;
-    return s.size() == letters + 3 && std::isupper(uint8_t(s[letters + 1])) && std::isupper(uint8_t(s[letters + 2]));
-}
 
 // CSV records: cells split at commas, quoted cells may hold commas, quotes ("") and line breaks.
 // Each record notes the line it starts on.
@@ -151,7 +128,30 @@ bool sameFile(const std::filesystem::path &path, const std::vector<uint8_t> &byt
 
 } // namespace
 
-bool looksLikeStringKey(const std::string &text) { return isKey(text) && text.find('_') != std::string::npos; }
+bool isStringKey(const std::string &s)
+{
+    if (s.empty() || s[0] < 'A' || s[0] > 'Z')
+        return false;
+    for (const char c : s)
+        if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'))
+            return false;
+    return true;
+}
+
+bool isLanguageCode(const std::string &s)
+{
+    const size_t letters = s.find('_') == std::string::npos ? s.size() : s.find('_');
+    if (letters < 2 || letters > 3)
+        return false;
+    for (size_t i = 0; i < letters; i++)
+        if (s[i] < 'a' || s[i] > 'z')
+            return false;
+    if (letters == s.size())
+        return true;
+    return s.size() == letters + 3 && std::isupper(uint8_t(s[letters + 1])) && std::isupper(uint8_t(s[letters + 2]));
+}
+
+bool looksLikeStringKey(const std::string &text) { return isStringKey(text) && text.find('_') != std::string::npos; }
 
 bool parseStringTable(const std::string &csv, StringTable &out, std::vector<std::string> &errors,
                       const std::string &fileName)
@@ -199,7 +199,7 @@ bool parseStringTable(const std::string &csv, StringTable &out, std::vector<std:
         StringTable::Row row;
         row.key = rec.cells[0];
         row.line = rec.line;
-        if (!isKey(row.key))
+        if (!isStringKey(row.key))
             fail(rec.line, "\"" + row.key + "\" isn't a key: capitals, digits and '_', starting with a capital");
         else if (auto it = seen.find(row.key); it != seen.end())
             fail(rec.line, "the key " + row.key + " is already on line " + std::to_string(it->second));

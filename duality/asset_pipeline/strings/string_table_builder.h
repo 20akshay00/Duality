@@ -36,6 +36,11 @@ bool parseStringTable(const std::string &csv, StringTable &out, std::vector<std:
 // The table as CSV text, the way parseStringTable reads it (the editor's Strings panel writes it).
 std::string stringTableCsv(const StringTable &table);
 
+// A key: capitals, digits and '_', starting with a capital ("MENU_START", "TITLE").
+bool isStringKey(const std::string &text);
+// A language code: 2-3 lowercase letters, then optionally '_' and 2 capitals ("en", "fr", "pt_BR").
+bool isLanguageCode(const std::string &text);
+
 // A text that could be a key: a capital, then capitals, digits and '_', with at least one '_'
 // ("MENU_START"). The scene converter checks such Label text against the table.
 bool looksLikeStringKey(const std::string &text);
