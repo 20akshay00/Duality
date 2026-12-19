@@ -523,7 +523,9 @@ $(ROM): $(ELF) $(if $(filter 1,$(DSI_SYSTEM)),$(ARM7ELF)) $(STORY_BINS) $(STRING
 $(ELF): $(OBJS) $(GAME_SRCS_LIST)
 	@echo "  LD      $@"
 	@mkdir -p $(@D)
-	$(V)$(CC) -o $@ $(OBJS) $(LDFLAGS)
+	@# A response file, as for the PC host's link (PC_EXE): the list nears Windows' 32 KB limit.
+	$(file >$@.objects,$(if $(shell command -v cygpath 2>/dev/null),$(shell cygpath -m $(OBJS)),$(OBJS)))
+	$(V)$(CC) -o $@ @$@.objects $(LDFLAGS)
 
 $(BUILDDIR)/game$(GAME_VARIANT)/%.cpp.o: %.cpp $(LIMITS_LIST)
 	@echo "  CXX     $<"
@@ -582,7 +584,9 @@ $(HOST_ENGINE_DIR)/%.c.o: $(DUALITY)/%.c
 $(DLSCENE): $(HOST_OBJS) $(GAME_SRCS_LIST)
 	@echo "  HOSTLD  $@"
 	@mkdir -p $(@D)
-	$(V)$(HOST_CXX) $(HOST_STATIC) -o $@ $(HOST_OBJS)
+	@# A response file, as for the PC host's link (PC_EXE): the list passes Windows' 32 KB limit.
+	$(file >$@.objects,$(if $(shell command -v cygpath 2>/dev/null),$(shell cygpath -m $(HOST_OBJS)),$(HOST_OBJS)))
+	$(V)$(HOST_CXX) $(HOST_STATIC) -o $@ @$@.objects
 
 # Runs when a scene, an asset it names, the strings or a game source changed (converterInputs,
 # above); it rewrites scenes.cpp only when the result changes, so edited scenes or a different
@@ -814,8 +818,12 @@ $(INPUT_OBJ): $(INPUT_CPP)
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 
 # The item table: the game's items.json (if any) as one generated .cpp.
-$(ITEMS_CPP): $(DLSCENE) FORCE
-	$(V)$(DLSCENE) --items-out $@ --items "$(ITEMSFILE)"
+$(call converterInputs,$(BUILDDIR)/items,$(ITEMSFILE),$(ITEMSFILE),$(ITEMS_CPP))
+$(ITEMS_CPP): $(BUILDDIR)/items.stamp
+	@:
+$(BUILDDIR)/items.stamp: $(BUILDDIR)/items.inputs $(CONVERTER_OBJS) | $(DLSCENE)
+	$(V)$(DLSCENE) --items-out $(ITEMS_CPP) --items "$(ITEMSFILE)"
+	@touch $@
 
 $(ITEMS_OBJ): $(ITEMS_CPP)
 	@echo "  CXX     $<"
@@ -1003,6 +1011,7 @@ $(call converterInputs,$(PCDIR)/materials,$(MATERIALDIR) $(ARTDIR) $(MODELDIR),$
 $(call converterInputs,$(PCDIR)/keyframes,$(KEYFRAMEDIR),$(KEYFRAMEDIR),$(PC_KEYFRAMES_CPP))
 $(call converterInputs,$(PCDIR)/effects,$(EFFECTDIR) $(ARTDIR),$(EFFECTDIR) $(ARTDIR),$(PC_EFFECTS_CPP))
 $(call converterInputs,$(PCDIR)/input,$(INPUTFILE),$(INPUTFILE),$(PC_INPUT_CPP))
+$(call converterInputs,$(PCDIR)/items,$(ITEMSFILE),$(ITEMSFILE),$(PC_ITEMS_CPP))
 endif
 
 # START_SCENE as a symbol, like the DS's generated scenes.cpp; rewritten only when it changes.
@@ -1151,9 +1160,12 @@ $(PC_INPUT_CPP).o: $(PC_INPUT_CPP)
 	$(FIX_DEPS)
 
 # The item table, as for the DS.
-$(PC_ITEMS_CPP): $(DLSCENE) FORCE
+$(PC_ITEMS_CPP): $(PCDIR)/items.stamp
+	@:
+$(PCDIR)/items.stamp: $(PCDIR)/items.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --items-out $@ --items "$(ITEMSFILE)"
+	$(V)$(DLSCENE) --items-out $(PC_ITEMS_CPP) --items "$(ITEMSFILE)"
+	@touch $@
 
 $(PC_ITEMS_CPP).o: $(PC_ITEMS_CPP)
 	@echo "  PCCXX   $<"
