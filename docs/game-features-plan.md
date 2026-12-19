@@ -20,11 +20,11 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 | F2 stylus gestures | built 2026-12-18, commit "F2: stylus gestures" (architecture.md, "Stylus gestures"); showcase `skim` scene + replay pass on PC and melonDS (gui pass 23 µs worst second, 0 dropped); thresholds still to check on the DSi |
 | F3 scrolling list and D-pad focus | done 2026-12-18, commit "F3: scrolling list and focus neighbours" (architecture.md, "Scrolling lists and focus neighbours"); showcase `shelf` scene + replay pass on PC and melonDS (worst second same as idle); the launcher grid moves onto it in a launcher session |
 | F4 paths | done 2026-12-18, commit "F4: paths in 2D and 3D" (architecture.md, "Paths"); Path2D/3D (with `closed`) + PathFollow2D/3D, editor gizmos in both views, platformer bat and cube `rail` scene; sampling 1.7 ms at load (worst 34 ms), following 4 µs a frame |
-| F5 2D particles | built 2026-12-19 (architecture.md, "2D particles"); Particles2D with node properties, frames over a life; platformer dust and coin bursts + replay; Inspector Play and a gizmo; 64 particles about 1.25 ms a frame in melonDS (render 1.15 ms); commit "F5: 2D particles" on branch f5-particles, not merged yet |
+| F5 2D particles | built 2026-12-19 (architecture.md, "2D particles"); Particles2D with node properties, frames over a life; platformer dust and coin bursts + replay; Inspector Play and a gizmo; 64 particles about 1.25 ms a frame in melonDS (render 1.15 ms); commit "F5: 2D particles", merged 2026-12-19 (b97d0f5) |
 | F6 keyframed property animation | done 2026-12-18, commits "F6 part 1: keyframe animations" and "F6 part 2: the editor's Animation panel" (architecture.md, "Keyframe animations"); showcase `curtain` scene + replay; melonDS: about 19 µs a property track a frame |
 | F7 rotated collision shapes | done 2026-12-18 (architecture.md, "Phase 13", F7): already built in 13d; added a rotated-rectangle ramp and a spinning bar to the platformer, two tests; 4.2 µs per circle-vs-rotated-rectangle pair in melonDS, but 65 µs per cast overall |
 | F8 maps larger than 512x512 | F8a built 2026-12-19, commit "F8a: the hardware map as a ring" (architecture.md, "Phase 13", F8a); showcase `roam` + replay, melonDS: a cell step 133 us + 64 us copy (was 2.6 ms + 0.16 ms); F8b chunks from the card not started |
-| F9 localization | not started; the ink half needs dialogue D3 |
+| F9 localization | part 1 (engine, build, showcase) committed 2026-12-19 on branch f9-localization (2467004), not merged yet |
 
 ## F1 Timer node
 
