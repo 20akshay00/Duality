@@ -21,6 +21,7 @@ One line per piece: when, commit, pending checks. What a piece built: its commit
 | S-3 internals pages (site/internals/) | 2/12: layers.md done 2026-12-06; nodes.md 2026-12-09, awaiting owner's review; architecture.md's *Layers* section is stale (lists `tools/` inside the engine), deleted when S-3 retires it |
 | S-4 look and theme | done 2026-12-03, 4454a52 + 9f0ed6e |
 | S-5 getting-started guide | done 2026-12-06 (site/getting-started/index.md, one page); owner to try the first-project and first-script steps in the editor |
+| S-6 tutorial: a small game | not started; after S-5's owner check; game idea and 2D/3D to agree first |
 | G-1 guide: enemies that find their way (navigation) | planned 2026-12-13, agreed with the owner; not started |
 | R-1 longer type descriptions | done 2026-12-03, 433a7ee |
 | O-0 onboarding plan in detail | done 2026-12-03, a460267 (docs/onboarding-outline.md, numbers.md, glossary.md) |
@@ -333,6 +334,17 @@ Rules for each block:
 Read: `README.md`, CLAUDE.md's *Commands*, `examples/showcase`.
 - Install (BlocksDS through MSYS2, the editor), a first project, running on melonDS and the PC
   host, the editor's panels, a first script. Short; links into onboarding and reference.
+
+### S-6 Tutorial: a small game from start to finish (added 2026-12-13)
+
+Read: S-5's page, `examples/looktest` (scene `play`), docs/baked-3d-art.md's summary.
+- After getting-started, a newcomer builds one small, finished-looking game in the editor: a level, a
+  body that moves on input actions, an enemy, a HUD on the other screen with a touch button, a sound,
+  a scene change on losing, save data. Each step links to the reference page of what it uses.
+- Uses the engine's real look (baked light), not grey boxes: the result should be something worth
+  showing. Art comes ready-made in the tutorial's starter project.
+- Decide with the owner first: 2D or 3D (or one of each), and the game's idea.
+- Done when: the owner has followed it from an empty project to the finished game on melonDS.
 
 ### G-1 Guide: enemies that find their way (added 2026-12-13)
 

@@ -166,6 +166,27 @@ This codebase was largely vibe-coded using Claude Opus 5.5. I don't claim credit
 
 My goal was to quickly get it to a state where I can write my own games by hand within this Godot-like interface. Most of my intervention went into making sure that all the hardware capabilities of the system were exposed to the user in a flexible manner.
 
+## Before duality
+
+These open engines and libraries made DS games easier long before AI could write code for anyone, and the
+people behind them learned the hardware the hard way. Thank you.
+
+**3D**
+- [Nitro Engine](https://github.com/AntonioND/nitro-engine) by AntonioND
+- [StarDust DS](https://github.com/Yackerw/StarDust-DS) by Yackerw (DS and PC)
+- [libnds3d](https://sourceforge.net/projects/libnds3d/)
+
+**2D**
+- [PAlib](https://www.gamebrew.org/wiki/PA_lib), the library many people learned DS homebrew with
+- [NightFox's Lib](https://github.com/knightfox75/nds_nflib) by KnightFox
+- [µLibrary](https://www.gamebrew.org/wiki/ΜLibrary) by Brunni and
+  [Easy GL2D DS](https://gamebrew.org/wiki/Easy_GL2D_DS) by Relminator (2D drawn with the 3D hardware)
+
+**Editors and scripting**
+- [DS Game Maker](https://digitaldesigndude.github.io/DSGM-Resource-Site/about.html) and
+  [dsgmLib](https://github.com/CTurt/dsgmLib) by CTurt, the library it writes code for
+- [MicroLua DS](https://sourceforge.net/projects/microlua) (games in Lua)
+
 ## License
 
 MIT; see [LICENSE](LICENSE). Third-party code, referenced projects and asset credits are in

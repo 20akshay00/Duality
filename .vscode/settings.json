@@ -1,0 +1,6 @@
+// No format on save for C/C++: the project has no .clang-format, so a save would
+// reformat the whole file in clang-format's fallback style.
+{
+    "[c]": { "editor.formatOnSave": false },
+    "[cpp]": { "editor.formatOnSave": false }
+}
