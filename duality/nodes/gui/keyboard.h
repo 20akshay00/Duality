@@ -96,9 +96,9 @@ public:
     NodeRef<Label> label;
     /// An effect played for each key, by name (sounds/).
     const SoundEntry *clickSound = nullptr;
-    /// The text changed (textChanged), OK or Start was pressed (submitted), or B with no text
-    /// (cancelled).
-    Signal<> textChanged, submitted, cancelled;
+    /// The text changed (textChanged), or OK or Start was pressed (submitted). B with no text emits
+    /// `cancelled` (from Control).
+    Signal<> textChanged, submitted;
 
     Keyboard();
 
@@ -139,6 +139,7 @@ protected:
     void engineTouchReleased(Vector2 at, bool inside) override;
     void engineAccept() override;
     bool engineNavigate(Vector2 direction) override;
+    bool engineUsesCancel() const override { return true; } // B deletes; a scope around it waits
 
 private:
     static constexpr int MAX_COLS = 32, MAX_ROWS = 24;

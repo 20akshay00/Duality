@@ -3335,6 +3335,41 @@ The new containers are in `nodes/gui/containers/`. Measured in melonDS with `exa
 (20 list items, 24 grid cells): the worst second matched the same scene left idle in every total
 but the GUI pass (37 µs against 18 µs); the idle run's worst second is the scene's start.
 
+## Focus scopes (F11, 2026-12-19; plan in docs/game-features-plan.md)
+
+A menu opened over another (an RPG's command window over its party window) is a focus scope: any
+Control with `focusScope` on, usually the window's NinePatchRect. Showing it opens it, hiding or
+freeing it closes it. `GuiInput` keeps the open ones on a stack of 8, the last opened on top. While
+one is open, the d-pad search, hand-set neighbours and taps reach only controls inside the top one;
+the windows below stay drawn. Each entry remembers its opener, the control that had the focus when it
+opened, and closing gives the focus back to it, so B returns to the exact entry. On opening, the focus
+moves to the scope's first control with `autofocus`, else its first the d-pad can reach; a control
+focused by code inside it before it opened stands, and the opener is then the one focused before.
+`ui_cancel` emits the top scope's `cancelled` and, with `closeOnCancel` (on by default), hides it. A
+focused control that uses B itself (a Keyboard deletes with it: `engineUsesCancel`) keeps it.
+
+How it works: `Control::propagate` notices a scope's visibility change and reports it to the GUI pass;
+the next `GuiInput::update` applies the reports first thing, since opening and closing emit focus
+signals, and propagate is no place for game code. Closes go first, from the top of the stack down, so
+two windows hidden in one frame (a skill chosen closes the skill and command windows) end on the first
+opener even when the windows are siblings in the tree: a closing scope whose opener is hidden too
+leaves the focus nowhere, and the one below restores its own. A scope freed while open restores its
+opener at the next update (its controls leave first and take the focus with them).
+
+**Decided with the owner (2026-12-19):**
+- Showing opens a scope, not `openScope()` / `closeScope()` calls: scene files and scripts only
+  toggle `visible`, and a hidden scope can't be left open, trapping the focus.
+- Scopes and F12's pushdown state stack are separate, joined by convention: a menu state's enter shows
+  its window and its exit hides it; with `closeOnCancel` off, the window's `cancelled` pops the state.
+- Keyboard's `cancelled` (B with no text) became Control's, one signal for "the player backed out";
+  scene files connecting it by name still find it (signal lookup walks base types).
+- Taps outside the top scope reach nothing (it is modal for the stylus too), so a tap can't leave a
+  window open under a focus that moved out of it.
+
+Shown in `examples/showcase` scene `camp` (party, command and skill windows) with
+`replays/camp_windows.txt`. melonDS: the GUI pass at most 23 µs in the worst second, which is the
+scene's start (the same numbers in a second run).
+
 ## Stylus gestures (F2, 2026-12-17; plan in docs/game-features-plan.md)
 
 `input::gestures()` gives what the stylus did this frame: `tap`, `doubleTap`, `longPress`,

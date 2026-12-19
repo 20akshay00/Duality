@@ -26,8 +26,8 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 | F8 maps larger than 512x512 | F8a built 2026-12-19, commit "F8a: the hardware map as a ring" (architecture.md, "Phase 13", F8a); showcase `roam` + replay, melonDS: a cell step 133 us + 64 us copy (was 2.6 ms + 0.16 ms); F8b built 2026-12-19, commit "F8b: large maps read from the card in chunks" (architecture.md, "Phase 13", F8b): layers past 64 cells read from `maps/chunks.bin` through a shared cache; showcase `roam` in melonDS: about 0.6 ms a 2 KB chunk, 0 stalls, 0 dropped; DSi not measured |
 | F9 localization | done 2026-12-19, commits "F9 part 1: localization in the engine, the build and the showcase" and "F9 part 2: the editor's Strings panel, language picker and key suggestions" (architecture.md, "Localization"); the editor part not yet tried by the owner |
 | F10 items | F10a built 2026-12-19 on branch f10-items, not committed (architecture.md, "Items"): `duality/items/`, `ItemBag` in DL_SAVE, items.json run, Project Settings > Items; showcase `satchel` + replay pass on PC; merged 2026-12-19 (bcbb41a). F10b done 2026-12-19, commit "F10b: ink's item functions" (architecture.md, "Items"): ink's item functions, declared by the build, literal names checked, the Story panel's scratch bag; showcase `talk` gives a potion; F10c (inventory view template) not started |
-| F11 focus scope, cancel and the state stack | not started |
-| F12 state machine | not started |
+| F11 focus scope, cancel and the state stack | done 2026-12-19, commit "F11: focus scopes" (architecture.md, "Focus scopes"); showcase `camp` + replay pass on PC and melonDS (GUI pass 23 µs worst second) |
+| F12 state machine | F12a (the machine) and F12b (a live Inspector during Play) not started; designed 2026-12-19, see F12 |
 | F13 sequencer | not started |
 | F14 data tables and weighted random tables | not started |
 | F15 game flags | not started |
@@ -231,9 +231,22 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 - Shape: a plain C++ helper a script owns, not a node per state. An enum of states, `enter` / `exit` /
   `process` per state, changes deferred to a safe point in the frame, fixed size, no heap. A pushdown
   variant keeps a small fixed stack (pause over play, submenu over menu). Depends: F11 (shared design).
-- Editor: state names from the enum; the Inspector shows the current state live during Play; a replay
-  can `--print Node:state`.
-- Done when: a showcase enemy and a menu flow use it; tests cover deferred changes and the stack.
+- Decided (2026-12-19): each state's code is a table of the owner's methods, one line a state
+  (`{EnemyState::Chase, &Enemy::chaseEnter, &Enemy::chaseProcess, &Enemy::chaseExit}`, nullptr for a
+  part a state lacks), a static constexpr table the machine points to. Changes (`change`, `push`,
+  `pop`) wait for the machine's `process()`, which applies them before and after the state's process.
+  Pushing doesn't exit the state below; popping doesn't re-enter it. Menus join F11's scopes by
+  convention (architecture.md, "Focus scopes").
+- F12a: the machine (fixed size, no heap); a machine member is an enum property (the scene file and
+  Inspector pick the starting state; `--print Node:brain` reads the current one); dlscript registers an
+  enum declared in a script (`DL_ENUM` written for it), so state names need no hand-written list.
+  Showcase: an enemy, and `camp`'s windows moved onto a pushdown machine.
+- F12b (owner's choice, 2026-12-19, over logging state changes): a live Inspector during Play on the
+  PC host. The editor asks the running game for the selected node's values and shows them, for every
+  property, not only states. A link from the PC host back to the editor; melonDS and the DSi stay
+  without it.
+- Done when: a showcase enemy and a menu flow use it; tests cover deferred changes and the stack; the
+  Inspector shows the enemy's state change during Play.
 
 ## F13 Sequencer
 

@@ -1,0 +1,21 @@
+# The camp scene (F11): a command window opens over the party window, a skill window over that; the
+# d-pad stays in the last one opened, B backs out one window and the focus returns to the entry that
+# opened it. Expected at the end: .:focused Bram, .:casts 1, Report:text "Bram casts Mend".
+# PC: build\pc\showcase.exe --scene camp --input replays/camp_windows.txt --frames 320
+#     --print .:focused --print .:casts --print Report:text
+# On the DS: build START_SCENE=camp REPLAY=replays/camp_windows.txt
+20        Down    # Ayla -> Bram
+40        A       # the command window opens over the party: focus on Attack
+60        Down    # Skills
+80        A       # the skill window opens: focus on Spark
+100       Left    # Items is to the left, in the window below: the focus stays on Spark
+120       B       # back to Skills
+140       B       # back to Bram, not Ayla
+160       Down    # the party window is reachable again: Cora
+180       Up      # Bram
+200       A       # commands again: Attack
+220       Down    # Skills
+240       A       # Spark
+250-252   touch 50 62   # a tap on Ayla, in the party window below: reaches nothing
+260       Down    # Mend
+280       A       # casts Mend: both windows close, the focus goes back to Bram

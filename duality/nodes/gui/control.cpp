@@ -11,10 +11,13 @@ DL_TYPE(Control,
         DL_FIELD(focusNeighbourUp),
         DL_FIELD(focusNeighbourRight),
         DL_FIELD(focusNeighbourDown),
+        DL_FIELD(focusScope),
+        DL_FIELD(closeOnCancel),
         DL_SIGNAL(focusEntered),
         DL_SIGNAL(focusExited),
         DL_SIGNAL(touched),
-        DL_SIGNAL(guiInput));
+        DL_SIGNAL(guiInput),
+        DL_SIGNAL(cancelled));
 
 void Control::grabFocus()
 {
@@ -57,6 +60,13 @@ InheritedState Control::propagate(InheritedState fromParent)
                        bottomRight.x > clip->bottomRight.x || bottomRight.y > clip->bottomRight.y;
         setClippedInTree(mine.clipped);
     }
+    // A focus scope shown or hidden (scrolling out of a box doesn't count). Not in the editor,
+    // whose tree has no GUI pass, and not in addChild's propagate before the node enters the tree.
+    if (focusScope && isVisibleBeforeClipping() != scopeShown_ && isInsideTree() && !tree()->editorMode())
+    {
+        scopeShown_ = !scopeShown_;
+        tree()->gui().scopeShownChanged(*this, scopeShown_);
+    }
     return mine;
 }
 
@@ -86,5 +96,6 @@ void Control::engineEnterTree()
 void Control::engineExitTree()
 {
     tree()->gui().remove(*this);
+    scopeShown_ = false; // entering again opens it again
     Node2D::engineExitTree();
 }
