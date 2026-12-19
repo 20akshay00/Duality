@@ -27,6 +27,7 @@
 #   ARTDIR        := art              # imported art, searched recursively (default: art)
 #   SOUNDDIR      := sounds           # effects and music, searched recursively (default: sounds)
 #   INPUTFILE     := input.json       # input actions, optional (default: input.json)
+#   ITEMSFILE     := items.json       # the item table, optional (default: items.json)
 #   LIMIT_DEFINES := -DDL_LABELS=200  # engine limits, optional (duality/core/memory/engine_limits.h)
 #   DUALITY       := ../duality       # path to this repository
 #   include $(DUALITY)/duality.mk
@@ -43,6 +44,8 @@
 # dlscene and mmutil into a soundbank in build/sound.cpp (docs/learning/sound.html).
 # Input actions: INPUTFILE, if it exists, names the game's actions and their
 # buttons; dlscene turns it into build/input.cpp (core/input/input.h).
+# Items: ITEMSFILE, if it exists, lists the game's item kinds; dlscene turns it into
+# build/items.cpp (duality/items/item_table.h).
 # Dialogue: every DIALOGUEDIR/NAME.ink (default dialogue/) is an ink story, compiled by
 # inklecate and dlstory into the ROM's files as dialogue/NAME.bin (docs/dialogue-plan.md).
 # The engine provides main(); games don't write one.
@@ -251,6 +254,7 @@ KEYFRAMEDIR ?= animations
 MODELDIR    ?= models
 SOUNDDIR    ?= sounds
 INPUTFILE   ?= input.json
+ITEMSFILE   ?= items.json
 
 # The converter: the engine minus platform/nds, platform/pc (but its SDL-free model of the DS's
 # tone channels, for chip sounds) and pc_tools, the game's sources, tools/dlscene.
@@ -289,6 +293,8 @@ SOUND_CPP  := $(BUILDDIR)/sound.cpp
 SOUND_OBJ  := $(BUILDDIR)/sound$(DSI_DATA).cpp.o
 INPUT_CPP  := $(BUILDDIR)/input.cpp
 INPUT_OBJ  := $(BUILDDIR)/input.cpp.o
+ITEMS_CPP  := $(BUILDDIR)/items.cpp
+ITEMS_OBJ  := $(BUILDDIR)/items.cpp.o
 MAPS_CPP   := $(BUILDDIR)/maps.cpp
 MAPS_OBJ   := $(BUILDDIR)/maps$(DSI_DATA).cpp.o
 MATERIALS_CPP := $(BUILDDIR)/materials.cpp
@@ -396,7 +402,7 @@ INKCPP_DS_FLAGS := $(INKCPP_FLAGS) $(DEFINES) $(DS_DEFINES) $(ARCH) -ffunction-s
 DS_ENGINE_DIR := $(call engineDir,ds,$(CXX) $(CXXFLAGS))
 ENGINE_OBJS   := $(patsubst $(DUALITY)/%.cpp,$(DS_ENGINE_DIR)/%.cpp.o,$(ENGINE_SRCS))
 
-OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(MAPS_OBJ) \
+OBJS := $(GAME_OBJS) $(ENGINE_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(ITEMS_OBJ) $(MAPS_OBJ) \
         $(MATERIALS_OBJ) $(EFFECTS_OBJ) $(KEYFRAMES_OBJ) $(MODELS_OBJ) $(NAME_OBJ) $(REPLAY_OBJ)
 DEPS := $(OBJS:.o=.d) $(HOST_OBJS:.o=.d)
 
@@ -806,6 +812,14 @@ $(BUILDDIR)/input.stamp: $(BUILDDIR)/input.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 $(INPUT_OBJ): $(INPUT_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+
+# The item table: the game's items.json (if any) as one generated .cpp.
+$(ITEMS_CPP): $(DLSCENE) FORCE
+	$(V)$(DLSCENE) --items-out $@ --items "$(ITEMSFILE)"
+
+$(ITEMS_OBJ): $(ITEMS_CPP)
+	@echo "  CXX     $<"
+	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)
 
 .PHONY: FORCE
@@ -837,6 +851,7 @@ PC_FONTS_CPP   := $(PCDIR)/fonts.cpp
 PC_ART_CPP     := $(PCDIR)/art.cpp
 PC_SOUND_CPP   := $(PCDIR)/sound.cpp
 PC_INPUT_CPP   := $(PCDIR)/input.cpp
+PC_ITEMS_CPP   := $(PCDIR)/items.cpp
 PC_MAPS_CPP    := $(PCDIR)/maps.cpp
 PC_MATERIALS_CPP := $(PCDIR)/materials.cpp
 PC_EFFECTS_CPP := $(PCDIR)/effects.cpp
@@ -889,7 +904,7 @@ $(shell for d in $(DS_ENGINE_DIR) $(HOST_ENGINE_DIR) $(PC_ENGINE_DIR); do mkdir 
         done)
 endif
 PC_GAME_OBJS   := $(patsubst %.cpp,$(PCDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_SRCS)) \
-                  $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o $(PC_INPUT_CPP).o \
+                  $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o $(PC_INPUT_CPP).o $(PC_ITEMS_CPP).o \
                   $(PC_MAPS_CPP).o $(PC_MATERIALS_CPP).o $(PC_EFFECTS_CPP).o $(PC_KEYFRAMES_CPP).o $(PC_MODELS_CPP).o $(PC_NAME_CPP).o
 PC_ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(PC_ENGINE_SRCS)) \
                   $(patsubst $(DUALITY)/%.c,$(PC_ENGINE_DIR)/%.c.o,$(MAXMOD_SRCS)) \
@@ -898,7 +913,7 @@ PC_ENGINE_OBJS := $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(PC_ENGI
                   $(patsubst $(DUALITY)/%.cpp,$(PC_ENGINE_DIR)/%.cpp.o,$(IMGUI_SRCS))
 PC_OBJS        := $(PC_GAME_OBJS) $(PC_ENGINE_OBJS)
 # Generated objects include engine headers too: rebuilt when the engine limits change (LIMITS_LIST).
-$(PC_GAME_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(MAPS_OBJ) $(MATERIALS_OBJ) \
+$(PC_GAME_OBJS) $(SCENES_OBJ) $(FONTS_OBJ) $(ART_OBJ) $(SOUND_OBJ) $(INPUT_OBJ) $(ITEMS_OBJ) $(MAPS_OBJ) $(MATERIALS_OBJ) \
     $(EFFECTS_OBJ) $(KEYFRAMES_OBJ) $(MODELS_OBJ) $(NAME_OBJ) $(REPLAY_OBJ): $(LIMITS_LIST)
 
 # Windows: the MSYS2 DLLs the PC host needs (SDL3, the threads runtime) beside it, so it starts
@@ -1131,6 +1146,16 @@ $(PCDIR)/input.stamp: $(PCDIR)/input.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 	@touch $@
 
 $(PC_INPUT_CPP).o: $(PC_INPUT_CPP)
+	@echo "  PCCXX   $<"
+	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
+	$(FIX_DEPS)
+
+# The item table, as for the DS.
+$(PC_ITEMS_CPP): $(DLSCENE) FORCE
+	@mkdir -p $(@D)
+	$(V)$(DLSCENE) --items-out $@ --items "$(ITEMSFILE)"
+
+$(PC_ITEMS_CPP).o: $(PC_ITEMS_CPP)
 	@echo "  PCCXX   $<"
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)

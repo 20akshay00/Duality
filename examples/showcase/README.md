@@ -31,6 +31,11 @@ rows (a `GridContainer`, `pageSnap`). Only items that fit whole in a box are dra
 focus onto hidden ones and the list scrolls to them; a drag or flick scrolls; A or a tap presses.
 `replays/shelf_scroll.txt` walks, drags, taps and flicks.
 
+Satchel (`satchel`, bottom screen) is not in the hub: `run pc satchel` or `build START_SCENE=satchel`.
+An `ItemBag` filled from the kinds in `items.json`: A picks up a potion (at most 9), X the old key (at
+most 1), Y a pebble, B drinks a potion. L saves the bag in its own slot, R loads it back.
+`replays/satchel_save_load.txt` saves, changes the bag and loads it again.
+
 The backgrounds and the two nine-patch frames are made by `python make_art.py` (no packages), built from small sets of 8x8
 cells so each fits a screen's 1023 image tiles; the sprites are drawn in code (`source/look.h`).
 The track's shape is in both `make_art.py` and `source/track.h`.

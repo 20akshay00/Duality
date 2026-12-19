@@ -8,6 +8,7 @@
 //   Input map         input.json: each action and its DS buttons; the built-in ui_* actions
 //                     with their default buttons, rebound by changing them; the stylus
 //                     gesture thresholds
+//   Items             items.json: the game's item kinds (item_table_tab.h)
 //
 // Changes are saved as they are made, as Godot does: a text field when it is left (or on
 // Enter), a button at once. A value the build would refuse isn't saved; its problem shows
@@ -20,6 +21,7 @@
 #include "duality/asset_pipeline/project/engine_limits_table.h"
 #include "duality/asset_pipeline/project/input_map_file.h"
 #include "duality/asset_pipeline/project/project_file.h"
+#include "editor/panels/item_table_tab.h"
 #include "editor/output_log/output_log.h"
 
 #include <map>
@@ -65,5 +67,6 @@ private:
     std::string actionProblem_; // the last rename or add that was refused
     std::vector<std::string> actionNames_; // the name fields' text, by action index
     std::map<std::string, int> limitDrafts_; // the limit fields' values while typed in, by key
+    ItemTableTab items_; // items.json
     std::string limitProblem_;               // the last value refused
 };

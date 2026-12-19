@@ -1,0 +1,21 @@
+{
+  // Satchel (the bottom screen; not in the hub): an ItemBag filled from items.json (source/satchel.h).
+  "layout": "Single",
+  "screen": "Bottom",
+  "nodes": [
+    { "name": "Satchel", "type": "Satchel",
+      "props": { "row1": "Row1", "row2": "Row2", "row3": "Row3", "report": "Report" } },
+    { "name": "Title", "type": "Label", "parent": ".",
+      "props": { "text": "Satchel", "font": "ark12", "position": [8, 8], "color": "#ffe070" } },
+    { "name": "Row1", "type": "Label", "parent": ".", "props": { "text": "", "font": "ark10", "position": [8, 40] } },
+    { "name": "Row2", "type": "Label", "parent": ".", "props": { "text": "", "font": "ark10", "position": [8, 56] } },
+    { "name": "Row3", "type": "Label", "parent": ".", "props": { "text": "", "font": "ark10", "position": [8, 72] } },
+    { "name": "Report", "type": "Label", "parent": ".",
+      "props": { "text": "", "font": "ark10", "position": [8, 120], "color": "#ffe070" } },
+    { "name": "Hint", "type": "Label", "parent": ".",
+      "props": { "text": "A potion  X key  Y pebble  B drink", "font": "ark10", "position": [8, 160],
+                 "color": "#a0c8ff" } },
+    { "name": "Hint2", "type": "Label", "parent": ".",
+      "props": { "text": "L save  R load  Start: hub", "font": "ark10", "position": [8, 176], "color": "#a0c8ff" } }
+  ]
+}
