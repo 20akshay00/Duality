@@ -50,7 +50,7 @@ ORDERS = {
     "duality/render": ["text", "textures", "2d", "3d"],
     # physics and effects don't include each other; their order here is arbitrary.
     # navigation steers physics bodies around tile maps: above both.
-    "duality/nodes/2d": ["canvas", "text", "physics", "effects", "navigation", "paths"],
+    "duality/nodes/2d": ["canvas", "text", "physics", "effects", "navigation", "paths", "particles"],
     # containers lay out the loose controls (control.h); nothing loose includes them.
     "duality/nodes/gui": ["containers"],
     # sound, fonts, maps and models don't include each other; their order here is arbitrary.

@@ -20,10 +20,10 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 | F2 stylus gestures | built 2026-12-18, commit "F2: stylus gestures" (architecture.md, "Stylus gestures"); showcase `skim` scene + replay pass on PC and melonDS (gui pass 23 µs worst second, 0 dropped); thresholds still to check on the DSi |
 | F3 scrolling list and D-pad focus | done 2026-12-18, commit "F3: scrolling list and focus neighbours" (architecture.md, "Scrolling lists and focus neighbours"); showcase `shelf` scene + replay pass on PC and melonDS (worst second same as idle); the launcher grid moves onto it in a launcher session |
 | F4 paths | done 2026-12-18, commit "F4: paths in 2D and 3D" (architecture.md, "Paths"); Path2D/3D (with `closed`) + PathFollow2D/3D, editor gizmos in both views, platformer bat and cube `rail` scene; sampling 1.7 ms at load (worst 34 ms), following 4 µs a frame |
-| F5 2D particles | not started |
+| F5 2D particles | built 2026-12-19 (architecture.md, "2D particles"); Particles2D with node properties, frames over a life; platformer dust and coin bursts + replay; Inspector Play and a gizmo; 64 particles about 1.25 ms a frame in melonDS (render 1.15 ms); commit "F5: 2D particles" on branch f5-particles, not merged yet |
 | F6 keyframed property animation | done 2026-12-18, commits "F6 part 1: keyframe animations" and "F6 part 2: the editor's Animation panel" (architecture.md, "Keyframe animations"); showcase `curtain` scene + replay; melonDS: about 19 µs a property track a frame |
 | F7 rotated collision shapes | done 2026-12-18 (architecture.md, "Phase 13", F7): already built in 13d; added a rotated-rectangle ramp and a spinning bar to the platformer, two tests; 4.2 µs per circle-vs-rotated-rectangle pair in melonDS, but 65 µs per cast overall |
-| F8 maps larger than 512x512 | not started |
+| F8 maps larger than 512x512 | F8a built 2026-12-19, commit "F8a: the hardware map as a ring" (architecture.md, "Phase 13", F8a); showcase `roam` + replay, melonDS: a cell step 133 us + 64 us copy (was 2.6 ms + 0.16 ms); F8b chunks from the card not started |
 | F9 localization | part 1 built 2026-12-18 on branch f9-localization (architecture.md, "Localization"): strings.csv, Label keys, Latin-1 fonts, translated stories, showcase L switch; not committed; part 2 (editor) next |
 
 ## F1 Timer node
@@ -135,6 +135,18 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
   card or the whole map loaded at once.
 - Done when: a 2048x2048 map scrolls in every direction in melonDS without a torn row; the copy time
   per frame is measured.
+- Found (2026-12-19): any size already scrolls. The renderer refills a 33x25-cell window whenever the
+  camera crosses a cell, and VBlank copies its 25 rows. Showcase `roam` (128x128 tiles of 16 px,
+  `make_roam_map.py`, replay `roam_all_ways.txt`), melonDS: refill up to 4.27 ms, copy up to 1.26 ms,
+  638 refills in 970 moving frames, no torn row. That is a quarter of a frame per layer per screen.
+- Decided with the owner (2026-12-19), in two parts:
+  - **F8a ring buffer.** An unturned map layer keeps the 64x64 hardware map as a ring (wrapping on): a
+    cell step writes only the new row or column. Turned or scaled layers keep the full refill.
+  - **F8b chunks from the card.** A map layer larger than 64x64 tiles streams from the ROM's files in
+    chunks of 32x32 tiles (2 KB); smaller ones stay compiled in. `maps/NAME.import.json` `"stream"`
+    overrides, as for recorded music. A shared cache of 32 chunks (64 KB, settable in project.json),
+    filled in the main loop ahead of the camera. A read of a chunk not loaded (collision or code far
+    from the camera) loads it at once; the resource monitor counts these stalls.
 
 ## F9 Localization
 
@@ -161,3 +173,13 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
   - Stories: `dialogue/NAME.fr.ink` beside `NAME.ink`; a runner naming `NAME` gets the current
     language's story when there is one.
 - Parts: 1 engine, build and example; 2 the editor.
+- Decided for part 2 (owner, 2026-12-19):
+  - The Strings panel is a dock tab beside Story: double-click strings.csv or View > Strings; without a
+    strings.csv, a button makes one (`key,en`).
+  - Cells edit inline on one line; the selected row also gets a multi-line box below the grid. The
+    panel's own Ctrl+Z while it has focus; saved on Ctrl+S, Play and close, as the Story panel.
+  - Renaming a key rewrites every Label in the game's scenes whose text is the old key (the open scene
+    through an undoable command); the Output lists the scenes changed and `tr("OLD")` calls in
+    source/, which are never edited.
+  - The canvas preview gets its string files built in memory from strings.csv, served through the
+    preview's `openRomFile`, so the engine's own `translation::` runs there.

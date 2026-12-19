@@ -117,6 +117,9 @@ public:
     /// is one), from its start: its variables and place are lost. Call it after a language change,
     /// then `start()`. Takes a moment and some memory, like loading a scene.
     void reloadStory();
+    /// The runner in the tree that plays `story`, on either screen; nullptr if none does. A view in
+    /// the other screen's scene finds its runner this way.
+    static DialogueRunner *playing(const char *story);
 
     // The engine's story behind the runner (nullptr outside the tree).
     LoadedStory *loadedStory() const { return loaded_; }
@@ -137,5 +140,7 @@ private:
     LoadedStory &story_() const;
 
     LoadedStory *loaded_ = nullptr;
+    DialogueRunner *nextPlaying_ = nullptr; // the list of runners with a story, both trees'
+    static DialogueRunner *firstPlaying_;
     bool announced_ = false; // choicesOffered or ended emitted for the current phase
 };

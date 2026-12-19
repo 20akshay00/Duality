@@ -6,6 +6,7 @@
 #include "walker.h"
 
 #include "duality/nodes/2d/canvas/sprite2d.h"
+#include "duality/nodes/2d/particles/particles2d.h"
 #include "duality/nodes/2d/physics/area2d.h"
 #include "duality/nodes/object/node_ref.h"
 #include "duality/render/textures/texture.h"
@@ -40,6 +41,8 @@ public:
     int value = 1;
     /// The sprite that bobs.
     NodeRef<Sprite2D> sprite; // "Sprite"
+    /// The sparks it bursts into when collected (a one-shot Particles2D, not emitting until then).
+    NodeRef<Particles2D> burst; // "Burst"
 
     void process() override
     {
@@ -51,12 +54,18 @@ public:
     /// Connected to bodyEntered: the walker collects the coin.
     void collect(PhysicsBody2D &body)
     {
-        if (!body.is<Walker>() || isQueuedForFree())
+        if (!body.is<Walker>() || collected_)
             return;
+        collected_ = true;
         coinsCollected += value;
-        queueFree();
+        sprite->visible = false;
+        burst->emitting = true; // the coin goes when the sparks have: burstFinished
     }
+
+    /// Connected to the burst's finished: the last spark has died.
+    void burstFinished(Particles2D &) { queueFree(); }
 
 private:
     int phase_ = 0;
+    bool collected_ = false;
 };

@@ -123,6 +123,24 @@ TEST(text_lines_wrap_before_the_word_that_would_pass_the_width)
     CHECK_PANICS(layOut(text.c_str(), font(), 0, Align::Left, 0, 1, lines, "t")); // 2 colours, room for 1
 }
 
+TEST(rich_text_measures_its_whole_text_before_it_is_revealed)
+{
+    RichTextLabel label;
+    label.setFont(&font());
+    CHECK(label.textSize().x == 0 && label.textSize().y == 0);
+    // "AA AA AA" in a width for "AA AA": two lines, as wide as the first; markup takes no room.
+    const int word = 2 * advance('A'), space = advance(' ');
+    label.width = 2 * word + space;
+    label.lineSpacing = 2;
+    label.revealSpeed = 30;
+    label.setText(baked("AA [color=red]AA[/color] AA").c_str());
+    CHECK(label.visibleCharacters() == 0); // nothing shown yet, still measured whole
+    text_lines::TextLines lines; // the ink's width: the advances less the last glyph's spacing
+    text_lines::layOut("AA AA", font(), 0, Align::Left, 0, 3, lines, "t");
+    CHECK(label.textSize().x == lines.width && lines.width > word + space);
+    CHECK(label.textSize().y == 2 * font().lineHeight() + 2);
+}
+
 TEST(rich_text_reveals_character_by_character_with_waits_and_events)
 {
     Scene s;

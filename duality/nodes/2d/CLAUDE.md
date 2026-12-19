@@ -24,6 +24,8 @@ frame and do the work. Below them, `render/` holds the plain data drawn (texture
   docs/architecture.md, "Navigation".
 - `paths/`: `Path2D` (a Bezier curve, sampled at equal distances) and `PathFollow2D` (placed on it by
   `progress`, in `propagate()`). Their 3D twins are in `nodes/3d/paths/`. docs/architecture.md, "Paths".
+- `particles/`: `Particles2D` (a Sprite2D drawn once per particle; the Renderer's `collect` expands it)
+  and `ParticleEmitter2D` (the simulation, testable alone). docs/architecture.md, "2D particles".
 
 `physics/` and `effects/` don't include each other.
 

@@ -1,6 +1,7 @@
 #include "duality/render/3d/animation_data.h"
 #include "duality/render/3d/skeleton_data.h"
 #include "editor/canvas/preview/animation_preview.h"
+#include "editor/canvas/preview/particles_preview.h"
 #include "editor/document/value_edits/set_screen_plan_command.h"
 #include "editor/panels/scene/inspector_panel.h"
 
@@ -415,6 +416,8 @@ void InspectorPanel::draw(SceneDocument *doc, const TypeCatalog &catalog, const 
         ImGui::TextDisabled("Groups of a node inside an instance are set in its scene.");
     if (isPlayer)
         animationSection(path, textOf(values, "library"));
+    if (catalog.isA(values.type, "Particles2D"))
+        particlesSection(path);
 
     outlineFocusedPanel();
     ImGui::End();
@@ -477,6 +480,26 @@ void InspectorPanel::groupsSection(SceneDocument &doc, const SceneTextSource &so
         newGroup_.clear();
     }
     ImGui::PopID();
+}
+
+void InspectorPanel::particlesSection(const std::string &path)
+{
+    if (!ImGui::CollapsingHeader("Particles", ImGuiTreeNodeFlags_DefaultOpen))
+        return;
+    const bool playing = particlesPreview && particlesPreview->playing(path);
+    ImGui::BeginDisabled(!particlesPreview);
+    if (ImGui::Button(playing ? "Stop" : "Play", {-1, 0}))
+    {
+        if (playing)
+            particlesPreview->stop();
+        else
+            particlesPreview->play(path);
+    }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip(playing ? "Back to the scene as it is"
+                                  : "Plays it in the canvas, as if emitting; a one-shot repeats. Changes show "
+                                    "while it plays (not saved)");
 }
 
 void InspectorPanel::animationSection(const std::string &playerPath, const std::string &library)

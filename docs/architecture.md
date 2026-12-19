@@ -2131,7 +2131,7 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   object (the object's class names the scene). Tile sets become 8x8 8bpp hardware tiles,
   deduplicated, sharing the image pool. Flips are free; animated tiles rewrite one tile's
   VRAM per animation frame. Custom properties can be queried (`tileAt`, `tileData`,
-  `localToMap`). Large maps scroll through the existing 33x25-cell window. Autotiling (terrain
+  `localToMap`). Large maps scroll through a ring in the 64x64 hardware map (F8a, below). Autotiling (terrain
   painting) stays in the editor: Tiled now, ours later.
 - **Tile collision:** a `TileMapLayer` is one physics object, queried by walking the grid
   cells along a motion. The sweep primitive generalises to a **convex polygon grown by a
@@ -2252,6 +2252,22 @@ it doesn't skip ahead). Input is a global snapshot taken once per frame.
   its doubled box, so long thin art is cut off; the example draws it in square textures, and
   Sprite2D's doc says so. Bodies still never push each other, so a spinning bar can't carry or
   shove a body; it is a hazard (an area), not a platform.
+- **F8a, the hardware map as a ring (2026-12-19; docs/game-features-plan.md):** maps of any size
+  already scrolled, but each cell the camera crossed refilled the whole 33x25-cell window and copied
+  25 rows. Now an unturned image layer (TileMapLayer, Background2D, Keyboard) keeps image cell (c, r)
+  at map cell (c & 63, r & 63) with wrapping on, and its reference point is the screen's corner in the
+  image, modulo 512. A cell step blanks the column or row leaving the window and fills the one
+  entering it, so outside the window stays blank (a WaveEffect still shows backdrop past it). A jump
+  of more than 8 cells (`RING_STEP_MAX`), or another picture, refills the window. Turned, scaled,
+  repeated or effect-placed layers keep the window at the map's corner. The state says what
+  changed since which version (`changedRows`, `changedCols`, `changedSince`); `imageMapCopy` turns
+  that into rows to copy by DMA and columns by the CPU, or every row if the platform missed a
+  version. Showcase `roam` (2048x2048, replay `roam_all_ways.txt`, a step every 1.5 frames) in
+  melonDS: refill 133 us and copy 64 us on average, against 2572 us and 160 us for the whole window;
+  0 dropped frames; no torn row. Worst cases (about 1.3 ms for both) were the same in either build:
+  outside time (the music's interrupt) landing in the timed span. Test: a 1600x1280 map scrolled
+  along a path, VRAM rebuilt only through `imageMapCopy`, equal to the map and to a fresh renderer's.
+  F8b (chunks from the card) is next.
 - **Files split by class** (after 13d): `nodes/2d/physics/area2d.*` -> `collision_object2d.*` (the base,
   shapes) + `area2d.*`; `camera2d.*` -> `camera2d.*`, `canvas_layer.*`, `parallax2d.*`;
   `physics_body2d.*` -> `physics_body2d.*` (base, `KinematicCollision2D`), `static_body2d.*`,
@@ -3368,6 +3384,45 @@ point to pull out mirrored handles, Ctrl+click to add a point at the end, right-
 or zero a handle. In 3D a drag moves in the plane facing the camera through where the handle was.
 Examples: the platformer's bat (`examples/platformer/source/bat.h`), the cube example's rail scene.
 
+## 2D particles (F5, 2026-12-19; plan in docs/game-features-plan.md)
+
+`Particles2D` (`nodes/2d/particles/`) is a `Sprite2D` drawn once per living particle. Its texture,
+screens and VRAM references are Sprite2D's; the Renderer's `collect` adds one unturned, unscaled sprite
+per particle, at its offset from the node, in place of the node's own. `ParticleEmitter2D` keeps up to
+64 particles in an array inside the node, oldest first, and moves them in `engineProcess` (public as
+`advance()` for the editor). Emission runs in cycles one `lifetime` long, as in Godot: `amount`
+particles a cycle, spread over it or all at its start (`explosive`), at most `amount` alive. `oneShot`
+runs one cycle, turns `emitting` off, and `finished` follows the last particle's death.
+
+**Decided with the owner (2026-12-19):**
+- The settings are the node's properties (amount, lifetime, emission shape, direction and spread,
+  speed, gravity, drag, frames), edited in the Inspector. Particles3D's effect files and their curves
+  aren't used: hardware sprites can't draw most of what the curves describe.
+- The frames carry the look over a life. With `frameRate` 0 a particle plays the texture's frames once
+  from birth to death, so a strip that shrinks or thins out makes particles that shrink or fade. No
+  per-particle scale, rotation or alpha: those would take the screen's 32 matrices or bitmap sprites.
+
+Each living particle is one of the screen's 128 sprites, shared with everything else; past that the
+farthest back are dropped and counted, as for any sprite. On the screen showing 3D, a particle past the
+128th becomes a quad like any `drawAs` Auto sprite; quads now honour a sprite's offset from its node
+(nine-patch pieces had the same gap, but never take the quad path).
+
+Costs, measured in melonDS (2026-12-19) with 64 particles alive against the same scene not emitting:
+moving them takes 92 µs a frame (1.4 µs a particle); drawing them adds about 1.15 ms, of which
+`buildScreen` takes 690 µs (about 10.7 µs a sprite, the same for any Sprite2D), `collect` 325 µs and the
+sort 150 µs. Two changes came from the measurement. `collect` builds the first particle's entry through
+the usual checks and copies it for the rest, since `drawnModulate()` costs several software divisions a
+call (1.05 ms before). The sort orders 8-byte (key, index) records instead of the 56-byte entries, which
+took 680 µs for 64 particles and speeds up every scene with many sprites.
+
+The editor's canvas preview runs no `process()`, so the Inspector has a Play button
+(`editor/canvas/preview/particles_preview.h`) that advances the selected node by the editor's clock. It
+keeps playing when the scene is rebuilt, so a value changed in the Inspector shows at once; a one-shot
+fires again half a second after its last particle dies. `ParticlesGizmo` draws the emission rectangle
+or circle and the direction with its spread; handles turn the direction and size the shape. Example:
+the platformer's walker kicks up dust, and each coin bursts into sparks and frees itself on `finished`
+(`examples/platformer/replays/particles.txt`; the two strips are built in `source/particle_art.h`).
+
 ## Dialogue (2026-12-13; plan and state in docs/dialogue-plan.md)
 
 - **Built (D1, 2026-12-13): ink stories in the build.** Writers use ink, inkle's language. inkcpp,
@@ -3426,7 +3481,7 @@ Examples: the platformer's bat (`examples/platformer/source/bat.h`), the cube ex
   - `nodes/gui/` passed 25 files: the box containers moved to `nodes/gui/containers/`.
   Tests: tests/render/test_nine_patch.cpp, tests/asset_pipeline/test_nine_patch_bake.cpp,
   tests/nodes/gui/test_nine_patch_rect.cpp, tests/nodes/gui/test_screen_anchor2d.cpp. Seen in the
-  showcase's `talk` scene (`build START_SCENE=talk REPLAY=replays/talk_line.txt`): in melonDS 0
+  showcase's `talk` scene (D2b's form of the scene, since rebuilt on the D4 views): in melonDS 0
   frames dropped, render 4.8 ms worst, with a 3D box, 2 frames and a revealing line.
 - **Built (D3, 2026-12-18): `DialogueRunner` and the stories the engine holds.** The node
   (`nodes/dialogue/`) plays a story and never draws: signals `lineShown(text)`, `tagged(name,
@@ -3460,8 +3515,8 @@ Examples: the platformer's bat (`examples/platformer/source/bat.h`), the cube ex
     stays silent and stops the game only when it is used.
   Tests: tests/nodes/dialogue/test_dialogue_runner.cpp, two more in tests/third_party/test_inkcpp.cpp
   (a sliced fetch gives the same lines; a save into a buffer restores the story). Seen in the
-  showcase's `talk` scene (dialogue/talk.ink; `build START_SCENE=talk REPLAY=replays/talk_story.txt`
-  plays it through, choices and a restart): in melonDS 0 frames dropped, slowest frame 8.0 ms. Not
+  showcase's `talk` scene (D3's form of the scene, played through with
+  its choices and a restart): in melonDS 0 frames dropped, slowest frame 8.0 ms. Not
   yet measured on the DSi.
 - **D5, the editor's Story panel** (2026-12-18, owner's choices). A double-click on a story in
   FileSystem opens it beside the scene tabs: its text on the left in a text editor, and a
@@ -3488,6 +3543,30 @@ Examples: the platformer's bat (`examples/platformer/source/bat.h`), the cube ex
     where the story uses randomness (inkcpp seeds it from the clock).
   Tests: tests/editor/project/test_story_outline.cpp, test_story_playthrough.cpp,
   tests/editor/panels/test_ink_tokens.cpp, inklecate's lines in test_build_problems.cpp.
+- **D4, the dialogue views** (2026-12-19, owner's choices). Two views a game copies in and owns:
+  `templates/dialogue/` holds each one's scene, script header and art, listed in `template.json`;
+  the editor's Project > Add dialogue view copies one into the open game (never over a file that
+  exists), rescans and opens its scene (`editor/project/game_folder/view_templates.h`). No engine
+  node types: the look stays the game's.
+  - **DialogueBox** (bottom screen): a NinePatchRect frame, a name plate from `#speaker`, a 32x32
+    portrait (a Sprite2D under Portraits named after `#portrait`, else `#speaker`, case ignored;
+    without one the line takes its room), the revealing RichTextLabel and a bobbing "more" arrow.
+    Choices are Button rows (Up/Down and A, or a tap); the box panics, naming the fix, if a story
+    offers more choices than it has rows.
+  - **SpeechBubble** (a ScreenAnchor2D script): shows only lines whose `#speaker` is its `speaker`,
+    its frame sized to the whole line before the reveal (`RichTextLabel::textSize()`, new), growing
+    upwards. It joins the group `bubble:NAME`; the box looks in both screens' trees and leaves such
+    lines to the bubble. The bubble keeps the question showing while the box offers choices.
+  - **A view names its story, not a node**: `DialogueRunner::playing(story)` (new) finds the runner
+    on either screen, so a box in a bottom-screen scene serves a runner in the top one. Views look it
+    up each frame and join a story already under way.
+  - The press that picks a choice doesn't also skip the next line's reveal: a view ignores input in
+    the frame a line or choice arrives.
+  - Text labels share the text layer by 8-pixel cell rows; two labels whose rows meet in a cell row
+    cut each other, so the box keeps its text on 8-pixel rows.
+  Seen in the showcase's `talk` (top: 3D speaker, runner, bubble; `talk_box` below), replay
+  `replays/talk_views.txt`. Tests: `textSize` in tests/nodes/2d/test_rich_text_label.cpp, `playing`
+  in tests/nodes/dialogue/test_dialogue_runner.cpp, tests/editor/project/test_view_templates.cpp.
 
 ## Localization (F9, 2026-12-18; plan in docs/game-features-plan.md)
 
@@ -3532,7 +3611,7 @@ picker, key suggestions), is next. Decisions (owner, 2026-12-18) are in the plan
 - Showcase: `strings.csv` (English and French) for the hub menu and Talk's help line, `talk.fr.ink`;
   L switches (Menu and Talk, `source/language.h`), and Talk starts its story again in the new language
   (`onLanguageChanged` -> `reloadStory`). `replays/talk_language.txt` switches there and back: in
-  melonDS the worst second dropped 1 frame (Talk's own replay drops none), render 5.1 ms: the switch
+  melonDS (measured before Talk moved onto the D4 views) the worst second dropped 1 frame (Talk's own replay drops none), render 5.1 ms: the switch
   reads the table and the story's file and makes its inkcpp storage again in one frame. Fine from a
   menu; not something to do mid-action.
 - Owners' names (`os::userName`) now keep their accented letters (`os::latin1FromUtf16` / `Utf8`).
@@ -3616,7 +3695,7 @@ the DSi (its own SD slot, 16 MB RAM); DS-only hardware (the GBA slot) is left ou
 | Video 2D | Sprites (4/8bpp, affine, double size, extended palettes) | Done | — |
 | Video 2D | Tiled and image backgrounds, extended palettes | Done (BG1 text, BG2/3 images) | — |
 | Video 2D | Affine backgrounds: rotate / scale a layer (`bgRotate`, `bgSetScale`) | Built 2026-11-28: display mode 5, the image layers are extended rotation layers; Background2D / TileMapLayer turn and scale with their node | Per-line: line programs (docs/learning/compositor.html) |
-| Video 2D | Large maps: scrolling past 512x512 by streaming the map | No | Later, with `Camera2D` and a `TileMap` node |
+| Video 2D | Large maps: scrolling past 512x512 by streaming the map | No | F8a 2026-12-19: the hardware map as a ring ("Phase 13"); F8b, chunks from the card, next |
 | Video 2D | Brightness, colour effects, windows, mosaic, HBlank DMA | Done (phase 8); windows and per-line registers for games 2026-11-28 (the compositor) | — |
 | Video 2D | Alpha blending of sprites and layers (`BLDALPHA`, `SpriteMode_Blended`) | Built 2026-11-28: `modulate`'s alpha (Node2D, inherited; it replaced `opacity`) on Sprite2D, Background2D, TileMapLayer; its colour tints through palette copies | One level per screen (the frontmost's); layers opaque while a dim is on; Labels not translucent (docs/learning/transitions.html, section 6) |
 | Video 2D | Object window (sprite-shaped window: spotlights, masks) | Built 2026-11-28: `Sprite2D.asWindow`, `ScreenWindow` shape Sprites | — |

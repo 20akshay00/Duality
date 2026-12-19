@@ -203,14 +203,19 @@ constexpr int IMAGE_PRIORITY[IMAGE_LAYERS] = {1, 2}; // sprites go in front, bet
 // one more column and row; turned or scaled, it holds the cells around what the
 // turned screen sees (at most 64 x 64: a far zoomed-out image is clipped). The
 // renderer writes only these, so an image is clipped at the window's edges and may
-// be of any size (only its distinct tiles must fit). Cells outside `cols` x `rows`
-// are blank.
+// be of any size (only its distinct tiles must fit). Cells outside the window are
+// blank.
+//
+// Unturned, the map is a ring (F8): the image's cell (c, r) sits at (c & 63, r & 63)
+// and the layer wraps, so a scroll by one cell changes one column or row of the map,
+// not the whole window. Turned, scaled or placed by a LayerEffect, the window starts
+// at the map's cell (0, 0).
 constexpr int IMAGE_COLS = BG_COLS + 1, IMAGE_ROWS = BG_ROWS + 1; // the unturned window
 constexpr int IMAGE_MAP_CELLS = 64;                                 // the map's side, in cells
 struct ImageMap
 {
     uint16_t cells[IMAGE_MAP_CELLS][IMAGE_MAP_CELLS] = {}; // bgEntry(); 0: blank
-    uint8_t cols = 0, rows = 0;                            // the window: cells in use from (0, 0)
+    uint8_t cols = 0, rows = 0;                            // the window's size, in cells
 };
 
 // An image layer this frame. The window is kept by the renderer, not copied into
@@ -234,6 +239,10 @@ struct ImageLayerState
     uint32_t version = 0;
     ImagePlacement placement;
     bool wrap = false; // the map repeats beyond its edges (BGxCNT bit 13), else nothing shows there
+    // What changed: since version `changedSince`, only the map's rows in `changedRows` and its columns
+    // in `changedCols` (bit n: row or column n). See imageMapCopy.
+    uint64_t changedRows = 0, changedCols = 0;
+    uint32_t changedSince = 0;
     // A Bitmap layer (the screen plan): its picture, bitmap palette entries row by row (width x
     // height, from the layer's top-left; the rest of its 256 x 256 transparent). When `version`
     // changes, rows [changedTop, changedBottom) are copied into VRAM; `fresh`: the layer
@@ -243,6 +252,22 @@ struct ImageLayerState
     uint16_t changedTop = 0, changedBottom = 0;
     bool fresh = false;
 };
+
+// Which parts of an Image layer's map a platform copies into VRAM, holding `shownVersion`:
+// nothing when it's current; the changed rows and columns when it holds the version they
+// changed from; otherwise (a frame it never presented) every row.
+struct ImageMapCopy
+{
+    uint64_t rows = 0, cols = 0; // bit n: row or column n
+};
+inline ImageMapCopy imageMapCopy(const ImageLayerState &image, uint32_t shownVersion)
+{
+    if (image.version == shownVersion)
+        return {};
+    if (image.changedSince == shownVersion)
+        return {image.changedRows, image.changedCols};
+    return {~uint64_t(0), 0};
+}
 
 // Engine effects (step 8a, docs/learning/transitions.html section 2): the last stages of
 // the 2D engine, set once per frame.

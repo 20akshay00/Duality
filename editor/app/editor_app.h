@@ -15,6 +15,7 @@
 #include "editor/app/editor_settings_window.h"
 #include "editor/output_log/output_log.h"
 #include "editor/canvas/preview/animation_preview.h"
+#include "editor/canvas/preview/particles_preview.h"
 #include "editor/canvas/canvas_panel.h"
 #include "editor/canvas/preview/canvas_textures.h"
 #include "editor/canvas/view_3d/model_preview.h"
@@ -44,6 +45,7 @@
 #include "editor/project/game_folder/editor_project.h"
 #include "editor/project/node_types/project_assets.h"
 #include "editor/project/builds/registry_refresh.h"
+#include "editor/project/game_folder/view_templates.h"
 #include "editor/project/builds/toolchain_install.h"
 #include "duality/asset_pipeline/scenes/runtime_keyframes.h"
 #include "duality/pc_tools/monitor/monitor_style.h"
@@ -70,6 +72,8 @@ private:
     bool init();
     void shutdown();
     void registerCommands();
+    void registerViewTemplateCommands(); // Project > Add dialogue view: needs the engine folder
+    void addDialogueView(const ViewTemplate &view);
     void frame();
 
     void openProject(const std::string &folder);
@@ -230,6 +234,7 @@ private:
 
     // The canvas (editor/canvas): the active scene in the engine, and its assets.
     std::string engineFolder_;
+    std::vector<ViewTemplate> dialogueViews_; // templates/dialogue/template.json, read at start
     ProjectAssets assets_;
     std::unique_ptr<PreviewScene> preview_; // large (scene memory): on the heap
     std::unique_ptr<CanvasTextures> canvasTextures_;
@@ -237,6 +242,7 @@ private:
     const SceneDocument *previewDoc_ = nullptr; // what the preview holds
     uint64_t previewRevision_ = 0;
     AnimationPreview animationPreview_;         // an animation the Inspector plays in the preview
+    ParticlesPreview particlesPreview_;         // a Particles2D the Inspector plays in the preview
     RuntimeKeyframes keyframes_;                // the game's keyframe animations, the panel's edits unsaved
     std::unique_ptr<PreviewScene> alongside_;  // the scene beside it (a one-screen scene), or empty
     std::unique_ptr<ModelPreview> modelPreview_; // a model selected in the FileSystem panel, turning

@@ -10,4 +10,4 @@ MENU_PAINT,Paint,Peinture
 MENU_PAINT_INFO,"draw below, walk on it above: bitmaps","dessinez en bas, marchez dessus en haut"
 MENU_SWARM,Swarm,Essaim
 MENU_SWARM_INFO,300 sprites through the 3D engine,300 sprites par le moteur 3D
-TALK_HELP,Y: next  Up/Down: choose  L: français  Start: hub,Y suite · Haut/Bas choix · L English · Start menu
+TALK_HELP,A: next  Up/Down: choose  L: français  Start: hub,A suite · Haut/Bas choix · L English · Start menu

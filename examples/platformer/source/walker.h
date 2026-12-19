@@ -3,9 +3,12 @@
 #pragma once
 
 #include "colours.h"
+#include "particle_art.h"
 
 #include "duality/core/input/input.h"
+#include "duality/nodes/2d/particles/particles2d.h"
 #include "duality/nodes/2d/physics/character_body2d.h"
+#include "duality/nodes/object/node_ref.h"
 #include "duality/render/textures/texture.h"
 
 #include <algorithm>
@@ -41,6 +44,8 @@ public:
     fx12 jumpSpeed = 5;                 // up to 50 px high (v^2 / 2g)
     /// The fastest it falls, in pixels per frame.
     fx12 maxFallSpeed = 6;
+    /// The dust kicked up at its feet while it runs on the floor.
+    NodeRef<Particles2D> dust; // "Dust"
 
     void process() override
     {
@@ -53,5 +58,6 @@ public:
         if (velocity.y < 0 && !input::held("jump"))
             velocity.y = std::max(velocity.y, -jumpSpeed / 3); // let go early: a lower jump
         moveAndSlide();
+        dust->emitting = isOnFloor() && velocity.x != 0; // turning off lets the puffs in the air finish
     }
 };

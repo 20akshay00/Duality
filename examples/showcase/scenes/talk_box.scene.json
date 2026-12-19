@@ -1,0 +1,11 @@
+{
+  // The talk scene's bottom screen (source/talk.h loads it): the DialogueBox
+  // (scenes/dialogue_box.scene.json, copied from duality's templates) for the story the top
+  // screen's runner plays.
+  "layout": "Single",
+  "screen": "Bottom",
+  "nodes": [
+    { "name": "TalkBox", "type": "Node2D" },
+    { "name": "Box", "instance": "dialogue_box", "parent": ".", "props": { "story": "talk" } }
+  ]
+}

@@ -1,0 +1,18 @@
+# The talk scene with the dialogue views (D4): the Guide's line in the box, the Box's in its bubble,
+# then the choices in the box; Down and A take the second one, which the Guide answers in the box.
+# PC: build\pc\showcase.exe --scene talk --input replays/talk_views.txt --frames 560
+# On the DS: build START_SCENE=talk REPLAY=replays/talk_views.txt, then run build\ds-replay\showcase.nds.
+60-61     A       # the Guide's first line: shown whole
+90-91     A       # the Box's line, in the bubble
+120-121   A       # shown whole
+150-151   A       # "What would you like to know?"
+180-181   A
+210-211   A       # the choices
+250-251   Down
+270-271   A       # "How often I asked."
+360-361   A       # "What would you like to know?"
+390-391   A
+420-421   A       # the choices again
+440-441   Down
+450-451   Down
+470-471   A       # "Goodbye.": the Narrator, without a portrait

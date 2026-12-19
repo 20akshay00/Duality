@@ -167,6 +167,29 @@ TEST(dialogue_story_survives_a_scene_change)
     CHECK(story::find("familiar") == nullptr);
 }
 
+// A view in one screen's scene finds the runner in the other's by its story.
+TEST(dialogue_runner_is_found_by_its_story_across_trees)
+{
+    provideStory("familiar");
+    provideStory("markup");
+    CHECK(DialogueRunner::playing("familiar") == nullptr);
+    {
+        Scene top("familiar");
+        {
+            Scene bottom("markup");
+            CHECK(DialogueRunner::playing("familiar") == &top.runner);
+            CHECK(DialogueRunner::playing("markup") == &bottom.runner);
+            CHECK(DialogueRunner::playing("other") == nullptr);
+        }
+        CHECK(DialogueRunner::playing("markup") == nullptr);
+        CHECK(DialogueRunner::playing("familiar") == &top.runner);
+        top.runner.removeFromParent();
+        CHECK(DialogueRunner::playing("familiar") == nullptr);
+    }
+    story::unload("familiar");
+    story::unload("markup");
+}
+
 // A save goes into the game's buffer; restoring it puts the story back, choices and all.
 TEST(dialogue_story_saves_into_a_buffer_and_restores)
 {

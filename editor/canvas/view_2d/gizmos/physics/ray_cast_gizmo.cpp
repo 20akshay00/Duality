@@ -1,4 +1,4 @@
-#include "editor/canvas/view_2d/gizmos/ray_cast_gizmo.h"
+#include "editor/canvas/view_2d/gizmos/physics/ray_cast_gizmo.h"
 
 #include "duality/nodes/2d/physics/ray_cast2d.h"
 #include "editor/canvas/view_2d/gizmos/shape_geometry.h"

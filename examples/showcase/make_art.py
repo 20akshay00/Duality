@@ -237,6 +237,3 @@ if __name__ == "__main__":
     # A dialogue box: 48x48, margins 16 (corners 16x16, edges and centre repeated).
     write_png("dialogue_box", 48, 48, rounded_panel(48, 9, rgb(10, 8, 30), rgb(230, 210, 150), rgb(28, 30, 70), 2))
     write_import("dialogue_box", '{ "ninePatch": [16, 16, 16, 16] }')
-    # A speech bubble: 24x24, margins 8.
-    write_png("bubble", 24, 24, rounded_panel(24, 6, rgb(20, 20, 30), rgb(255, 255, 255), rgb(250, 250, 240), 1))
-    write_import("bubble", '{ "ninePatch": [8, 8, 8, 8] }')

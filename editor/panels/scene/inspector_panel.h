@@ -25,6 +25,7 @@
 #include <string>
 
 class AnimationPreview;
+class ParticlesPreview;
 
 class InspectorPanel
 {
@@ -36,6 +37,7 @@ public:
     std::vector<std::string> warnings; // the selected node's configuration warnings, shown under its header
     bool updating = false; // the game's types are being rebuilt (registry_refresh.h): said at the top
     AnimationPreview *animationPreview = nullptr; // an AnimationPlayer's Play buttons play in the canvas
+    ParticlesPreview *particlesPreview = nullptr; // a Particles2D's Play button plays it in the canvas
     // The Animation panel has an animation open: each property a track can animate gets a key button,
     // which asks for a key at the panel's playhead (the app hands it on, then clears it).
     bool keying = false;
@@ -49,6 +51,8 @@ public:
 private:
     // An AnimationPlayer's model's animations, each with Play / Stop (animation_preview.h).
     void animationSection(const std::string &playerPath, const std::string &library);
+    // A Particles2D's Play / Stop (particles_preview.h).
+    void particlesSection(const std::string &path);
     // The node's groups (node_groups.h): its scene's (an instance's, read-only) and its own, each
     // removable; a field adds one to every selected node.
     void groupsSection(SceneDocument &doc, const SceneTextSource &sources);

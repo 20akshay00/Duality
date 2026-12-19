@@ -258,6 +258,16 @@ void EditorApp::drawMenus()
     {
         commands_.menuItem("project.settings");
         commands_.menuItem("project.export");
+        if (ImGui::BeginMenu("Add dialogue view", !dialogueViews_.empty()))
+        {
+            for (size_t i = 0; i < dialogueViews_.size(); i++)
+            {
+                commands_.menuItem("project.addDialogueView." + std::to_string(i));
+                if (ImGui::IsItemHovered() && !dialogueViews_[i].description.empty())
+                    ImGui::SetTooltip("%s", dialogueViews_[i].description.c_str());
+            }
+            ImGui::EndMenu();
+        }
         ImGui::Separator();
         // A DSi running dlrun or a debug build: its log lines in Output (docs/learning/remote-run.html).
         if (ImGui::MenuItem("Watch the DSi (Wi-Fi)", nullptr, dsiWatch_.watching()))

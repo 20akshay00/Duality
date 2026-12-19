@@ -1,0 +1,49 @@
+{
+  // The dialogue box (source/dialogue_box.h): a story's lines and choices on the bottom screen.
+  // Instance it in a bottom-screen scene and set its story. The frame covers y 108 to 188; the
+  // portrait sits left of the line, and the choices replace the line. Restyle freely: the script
+  // finds its parts by name. Text sits on 8-pixel rows (labels share the text layer by cell rows:
+  // two labels whose rows meet in one cell row cut each other).
+  "layout": "Single",
+  "screen": "Bottom",
+  "nodes": [
+    { "name": "DialogueBox", "type": "DialogueBox" },
+    { "name": "Frame", "type": "NinePatchRect", "parent": ".",
+      "props": { "position": [128, 148], "size": [248, 80], "texture": "dialogue/box" } },
+    { "name": "Portraits", "type": "Node2D", "parent": ".", "props": { "position": [32, 140] } },
+    { "name": "Guide", "type": "Sprite2D", "parent": "Portraits", "props": { "texture": "dialogue/portraits/guide" } },
+    { "name": "NamePlate", "type": "Node2D", "parent": ".", "props": { "position": [56, 108] } },
+    { "name": "Plate", "type": "NinePatchRect", "parent": "NamePlate",
+      "props": { "size": [80, 24], "texture": "dialogue/name_plate" } },
+    { "name": "Name", "type": "Label", "parent": "NamePlate",
+      "props": { "text": "", "font": "ark10", "position": [0, -6], "align": "Center", "color": "#2a1e10",
+                 "outlineColor": "#f0dca0" } },
+    { "name": "Line", "type": "RichTextLabel", "parent": ".",
+      "props": { "text": "", "font": "ark12", "position": [56, 124], "width": 184, "revealSpeed": 40,
+                 "color": "#f0f0ff" } },
+    { "name": "More", "type": "Sprite2D", "parent": ".", "props": { "texture": "dialogue/more", "position": [236, 178] } },
+    { "name": "TapArea", "type": "Control", "parent": ".",
+      "props": { "position": [128, 148], "size": [248, 80], "focusMode": "Touch" } },
+    { "name": "Choices", "type": "Node2D", "parent": "." },
+    { "name": "Choice0", "type": "Button", "parent": "Choices", "props": { "position": [132, 127], "size": [224, 14] } },
+    { "name": "Text", "type": "Label", "parent": "Choices/Choice0",
+      "props": { "text": "", "font": "ark12", "position": [-100, -7], "color": "#f0f0ff" } },
+    { "name": "Focus", "type": "Sprite2D", "parent": "Choices/Choice0",
+      "props": { "texture": "dialogue/cursor", "position": [-108, 0] } },
+    { "name": "Choice1", "type": "Button", "parent": "Choices", "props": { "position": [132, 143], "size": [224, 14] } },
+    { "name": "Text", "type": "Label", "parent": "Choices/Choice1",
+      "props": { "text": "", "font": "ark12", "position": [-100, -7], "color": "#f0f0ff" } },
+    { "name": "Focus", "type": "Sprite2D", "parent": "Choices/Choice1",
+      "props": { "texture": "dialogue/cursor", "position": [-108, 0] } },
+    { "name": "Choice2", "type": "Button", "parent": "Choices", "props": { "position": [132, 159], "size": [224, 14] } },
+    { "name": "Text", "type": "Label", "parent": "Choices/Choice2",
+      "props": { "text": "", "font": "ark12", "position": [-100, -7], "color": "#f0f0ff" } },
+    { "name": "Focus", "type": "Sprite2D", "parent": "Choices/Choice2",
+      "props": { "texture": "dialogue/cursor", "position": [-108, 0] } },
+    { "name": "Choice3", "type": "Button", "parent": "Choices", "props": { "position": [132, 175], "size": [224, 14] } },
+    { "name": "Text", "type": "Label", "parent": "Choices/Choice3",
+      "props": { "text": "", "font": "ark12", "position": [-100, -7], "color": "#f0f0ff" } },
+    { "name": "Focus", "type": "Sprite2D", "parent": "Choices/Choice3",
+      "props": { "texture": "dialogue/cursor", "position": [-108, 0] } }
+  ]
+}

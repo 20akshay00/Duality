@@ -222,7 +222,7 @@ void DisplayEmulator::commitFrame(const DisplayState &state)
         for (int layer = 0; layer < IMAGE_LAYERS; layer++)
         {
             const ImageMap &map = screen[ImageLayer(layer)];
-            for (int row = 0; row < map.rows; row++)
+            for (int row = 0; row < IMAGE_MAP_CELLS; row++) // an unturned window may sit on any rows (a ring)
                 for (int col = 0; col < IMAGE_MAP_CELLS; col++)
                     m.shownTiles[size_t(map.cells[row][col] & 0x3FF)] = true; // a map entry's tile number
         }

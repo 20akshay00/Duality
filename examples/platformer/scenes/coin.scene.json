@@ -1,9 +1,16 @@
 {
   // A coin, placed by the map (objects of class "coin"; "value" set there per coin):
-  // an area that the walker (a body on layer 1) collects by touching it.
+  // an area that the walker (a body on layer 1) collects by touching it. It bursts into sparks
+  // (a one-shot Particles2D) and frees itself when the last one dies.
   "nodes": [
-    { "name": "Coin", "type": "Coin", "props": { "shape": "Circle", "radius": 6, "mask": 1, "layer": 0, "sprite": "Sprite" } },
-    { "name": "Sprite", "type": "Sprite2D", "parent": ".", "props": { "texture": "coin", "screens": "Both" } }
+    { "name": "Coin", "type": "Coin", "props": { "shape": "Circle", "radius": 6, "mask": 1, "layer": 0, "sprite": "Sprite",
+                                                  "burst": "Burst" } },
+    { "name": "Sprite", "type": "Sprite2D", "parent": ".", "props": { "texture": "coin", "screens": "Both" } },
+    { "name": "Burst", "type": "Particles2D", "parent": ".",
+      "props": { "texture": "spark", "screens": "Both", "zIndex": 3, "emitting": false, "oneShot": true,
+                 "explosive": true, "amount": 12, "lifetime": 0.5, "lifetimeRandomness": 0.4, "spread": 180,
+                 "speed": 90, "speedRandomness": 0.6, "gravity": [0, 240], "drag": 1 } }
   ],
-  "connections": [ { "from": ".", "signal": "bodyEntered", "to": ".", "method": "collect" } ]
+  "connections": [ { "from": ".", "signal": "bodyEntered", "to": ".", "method": "collect" },
+                   { "from": "Burst", "signal": "finished", "to": ".", "method": "burstFinished" } ]
 }
