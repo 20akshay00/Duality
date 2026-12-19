@@ -26,6 +26,12 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 | F8 maps larger than 512x512 | F8a built 2026-12-19, commit "F8a: the hardware map as a ring" (architecture.md, "Phase 13", F8a); showcase `roam` + replay, melonDS: a cell step 133 us + 64 us copy (was 2.6 ms + 0.16 ms); F8b built 2026-12-19, commit "F8b: large maps read from the card in chunks" (architecture.md, "Phase 13", F8b): layers past 64 cells read from `maps/chunks.bin` through a shared cache; showcase `roam` in melonDS: about 0.6 ms a 2 KB chunk, 0 stalls, 0 dropped; DSi not measured |
 | F9 localization | done 2026-12-19, commits "F9 part 1: localization in the engine, the build and the showcase" and "F9 part 2: the editor's Strings panel, language picker and key suggestions" (architecture.md, "Localization"); the editor part not yet tried by the owner |
 | F10 items | F10a built 2026-12-19 on branch f10-items, not committed (architecture.md, "Items"): `duality/items/`, `ItemBag` in DL_SAVE, items.json run, Project Settings > Items; showcase `satchel` + replay pass on PC; F10b (ink functions) and F10c (inventory view template) not started |
+| F11 focus scope, cancel and the state stack | not started |
+| F12 state machine | not started |
+| F13 sequencer | not started |
+| F14 data tables and weighted random tables | not started |
+| F15 game flags | not started |
+| F16 message log | not started |
 
 ## F1 Timer node
 
@@ -207,3 +213,57 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
   and description, D-pad and stylus. Depends: F10a.
 - Done when: the showcase keeps a bag across a save and reload, an ink line gives an item, and the
   template shows it.
+
+## F11 Focus scope, cancel and the state stack
+
+- Gap: nested menus (an RPG's command window over its party window) leak focus. Nearest-neighbour focus
+  searches the whole tree, so the D-pad can walk into a visible parent menu, and nothing backs out one
+  level on `ui_cancel`.
+- Build: a focus scope on a Container (focus stays inside it while it is the top scope), `ui_cancel`
+  closing the top scope and returning focus to the control that opened it. Designed together with F12's
+  pushdown stack, so a menu screen can be a pushed state.
+- Done when: a showcase scene opens a submenu over a visible menu, the D-pad stays inside it, and cancel
+  returns to the exact entry that opened it; tests cover scope push and pop.
+
+## F12 State machine
+
+- Gap: player control, enemy AI, menu flow and battle phases each hand-roll a switch on an enum.
+- Shape: a plain C++ helper a script owns, not a node per state. An enum of states, `enter` / `exit` /
+  `process` per state, changes deferred to a safe point in the frame, fixed size, no heap. A pushdown
+  variant keeps a small fixed stack (pause over play, submenu over menu). Depends: F11 (shared design).
+- Editor: state names from the enum; the Inspector shows the current state live during Play; a replay
+  can `--print Node:state`.
+- Done when: a showcase enemy and a menu flow use it; tests cover deferred changes and the stack.
+
+## F13 Sequencer
+
+- Gap: a battle turn or a cutscene ("attack, wait, flash, number pops, next turn") is a chain of signal
+  callbacks.
+- Shape: a fixed list of steps, each waiting on a signal, a time or a condition, then running a call.
+  F6 keyframes stay the tool for fixed timing; the sequencer is for steps that wait on gameplay.
+- Done when: a showcase battle turn is written as one sequence; tests cover each kind of wait.
+
+## F14 Data tables and weighted random tables
+
+- Gap: monsters, skills, classes and level curves are hand-written C++ arrays. F10's items.json is the
+  right shape for one kind of data only.
+- Build: F10's table generalised to named tables (json -> generated C++, editor tab, open `data`
+  fields), items becoming one such table. Weighted random tables (encounters, loot, AI choices) in
+  fixed point over a seeded generator, so replays stay deterministic. Depends: F10a.
+- Done when: the showcase draws an encounter from a table, the same in a replay each run.
+
+## F15 Game flags
+
+- Gap: progress flags ("boss beaten", "talked to the smith") end up split between ink variables and the
+  save struct. Flags are stored state read later, unlike signals, which are events gone once delivered.
+- Build: one saved table of named flags and counters (named in a json, saved by name hash like F10's
+  items), read and written from C++ and ink. Depends: dialogue D3.
+- Done when: an ink line sets a flag, C++ reads it after a save and reload.
+
+## F16 Message log
+
+- Gap: "Slime takes 12 damage" lines one after another, waiting for a button or advancing on their own,
+  are written again by every RPG, roguelike and tactics game.
+- Build: a text queue node over a Label (fixed line count, wait or auto-advance, `tr()` keys from F9),
+  with a view template like F10c's.
+- Done when: a showcase battle reports through it with both advance modes.
