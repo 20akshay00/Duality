@@ -18,6 +18,13 @@
 // A drag that starts on a control is handed to the nearest container above that takes it
 // (a ScrollContainer, along its axis) unless the control uses drags itself (a slider): the
 // control is released outside its box, and the container gets the gestures from then on.
+//
+// Focus scopes (F11, architecture.md "Focus scopes"): the open ones (Control::focusScope, shown) are
+// a stack, the last opened on top. The top one bounds the d-pad search, hand-set neighbours and taps
+// to the controls inside it; ui_cancel goes to it. Each entry remembers its opener, the control
+// focused when it opened, and gives the focus back to it on closing. Propagate reports shows and
+// hides; update() applies them first thing, closes before opens (a menu swapped for another in
+// one frame then opens from the first one's opener), closes deepest first.
 
 #pragma once
 
@@ -50,6 +57,9 @@ public:
     }
 
     Control *focus() const { return focus_; }
+    // The open focus scopes, oldest first.
+    int openScopeCount() const { return scopeCount_; }
+    Control *scopeAt(int i) const { return scopes_[i].scope; }
 
     // Move the focus (nullptr: no focus), with focusExited / focusEntered.
     void setFocus(Control *control, bool byNavigation = false);
@@ -65,6 +75,33 @@ private:
     void autofocus(Control &control); // focused at the next update, if nothing has the focus then
     void remove(Control &control);    // leaving the tree: forgotten, without signals
     static Control *dragTaker(Control &on, const input::Gestures &gestures);
+
+    void scopeShownChanged(Control &scope, bool shown); // from Control::propagate
+    void applyScopeChanges();
+    void openScope(Control &scope);
+    void closeScope(Control &scope);
+    Control *topScope() const { return scopeCount_ ? scopes_[scopeCount_ - 1].scope : nullptr; }
+    // Whether `c` may take the focus by the d-pad or a tap now: inside the top scope, if any.
+    bool insideTopScope(const Control &c) const;
+
+    static constexpr int MAX_SCOPES = 8;
+    struct OpenScope
+    {
+        Control *scope;
+        Control *opener; // nullptr: nothing had the focus, or the opener left the tree
+    };
+    struct ScopeChange
+    {
+        Control *scope;
+        bool shown;
+    };
+    OpenScope scopes_[MAX_SCOPES];
+    int scopeCount_ = 0;
+    ScopeChange changes_[MAX_SCOPES * 2]; // since the last update
+    int changeCount_ = 0;
+    Control *previousFocus_ = nullptr; // the focus before the current one: a scope's opener when
+                                       // code focused inside it before it opened
+    Control *refocus_ = nullptr;       // a freed scope's opener, focused at the next update
 
     Control *focus_ = nullptr;
     Control *touched_ = nullptr;   // the control the current touch began on

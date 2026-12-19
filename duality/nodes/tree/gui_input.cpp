@@ -1,5 +1,6 @@
 #include "duality/nodes/tree/gui_input.h"
 
+#include "duality/core/assert.h"
 #include "duality/core/input/input.h"
 #include "duality/nodes/gui/control.h"
 #include "duality/platform/display_state.h"
@@ -40,6 +41,30 @@ void forEachControl(Node &node, F &&f)
 }
 
 int64_t absRaw(fx12 v) { return v.raw() < 0 ? -int64_t(v.raw()) : int64_t(v.raw()); }
+
+bool isInside(const Node &n, const Node &ancestor)
+{
+    for (const Node *p = &n; p; p = p->parent())
+        if (p == &ancestor)
+            return true;
+    return false;
+}
+
+// What a scope focuses on opening: its first control with autofocus that can take the focus,
+// else its first that the d-pad can reach.
+Control *firstFocusIn(Control &scope)
+{
+    Control *autofocused = nullptr, *first = nullptr;
+    forEachControl(scope, [&](Control &c) {
+        if (&c == &scope || c.focusMode == FocusMode::None || !c.isVisibleBeforeClipping())
+            return;
+        if (c.autofocus && !autofocused)
+            autofocused = &c;
+        if (c.focusMode == FocusMode::All && !first)
+            first = &c;
+    });
+    return autofocused ? autofocused : first;
+}
 
 } // namespace
 
@@ -86,6 +111,8 @@ void GuiInput::setFocus(Control *control, bool byNavigation)
     Control *old = focus_;
     focus_ = control;
     if (old)
+        previousFocus_ = old;
+    if (old)
         old->setFocused(false, byNavigation);
     // A focusExited handler may have moved the focus elsewhere: then that stands.
     if (control && focus_ == control)
@@ -106,10 +133,115 @@ void GuiInput::remove(Control &control)
         touched_ = nullptr;
     if (autofocus_ == &control)
         autofocus_ = nullptr;
+    if (previousFocus_ == &control)
+        previousFocus_ = nullptr;
+    if (refocus_ == &control)
+        refocus_ = nullptr;
+    for (int i = 0; i < changeCount_;)
+        if (changes_[i].scope == &control)
+        {
+            for (int j = i + 1; j < changeCount_; j++)
+                changes_[j - 1] = changes_[j];
+            changeCount_--;
+        }
+        else
+            i++;
+    for (int i = 0; i < scopeCount_; i++)
+        if (scopes_[i].opener == &control)
+            scopes_[i].opener = nullptr;
+    // A scope freed while open: its controls left first and took the focus with them, so the
+    // opener gets it back at the next update (no signals from inside exitTree).
+    for (int i = 0; i < scopeCount_; i++)
+        if (scopes_[i].scope == &control)
+        {
+            if (i == scopeCount_ - 1 && !focus_)
+                refocus_ = scopes_[i].opener;
+            for (int j = i + 1; j < scopeCount_; j++)
+                scopes_[j - 1] = scopes_[j];
+            scopeCount_--;
+            break;
+        }
+}
+
+void GuiInput::scopeShownChanged(Control &scope, bool shown)
+{
+    DL_ASSERT(changeCount_ < MAX_SCOPES * 2, "GUI: more than %d focus scopes shown or hidden in one frame",
+              MAX_SCOPES * 2);
+    changes_[changeCount_++] = {&scope, shown};
+}
+
+void GuiInput::applyScopeChanges()
+{
+    const int count = changeCount_;
+    changeCount_ = 0;
+    // Hides from the top of the stack down, so each finds the focus where the one above left it
+    // (scopes opened over each other need not be nested in the tree); then shows in tree order.
+    for (int s = scopeCount_ - 1; s >= 0; s--)
+        for (int i = 0; i < count; i++)
+            if (!changes_[i].shown && s < scopeCount_ && changes_[i].scope == scopes_[s].scope)
+            {
+                closeScope(*changes_[i].scope);
+                break;
+            }
+    for (int i = 0; i < count; i++)
+        if (changes_[i].shown)
+            openScope(*changes_[i].scope);
+}
+
+bool GuiInput::insideTopScope(const Control &c) const
+{
+    const Control *top = topScope();
+    return !top || isInside(c, *top);
+}
+
+void GuiInput::openScope(Control &scope)
+{
+    for (int i = 0; i < scopeCount_; i++)
+        if (scopes_[i].scope == &scope)
+            return;
+    if (scopeCount_ == MAX_SCOPES)
+        DL_PANIC("GUI: more than %d focus scopes open at once ('%s')", MAX_SCOPES, scope.name());
+    // Code that focused a control inside before it opened (grabFocus in the same frame as
+    // show()) chose the first focus; the opener is then the control before it.
+    const bool focusedInside = focus_ && isInside(*focus_, scope);
+    Control *opener = focusedInside ? previousFocus_ : focus_;
+    if (opener && isInside(*opener, scope))
+        opener = nullptr;
+    scopes_[scopeCount_++] = {&scope, opener};
+    if (!focusedInside)
+        setFocus(firstFocusIn(scope));
+}
+
+void GuiInput::closeScope(Control &scope)
+{
+    int i = 0;
+    while (i < scopeCount_ && scopes_[i].scope != &scope)
+        i++;
+    if (i == scopeCount_)
+        return;
+    const bool wasTop = i == scopeCount_ - 1;
+    Control *opener = scopes_[i].opener;
+    for (int j = i + 1; j < scopeCount_; j++)
+        scopes_[j - 1] = scopes_[j];
+    scopeCount_--;
+    // Back to the opener, if the focus was inside (or nowhere) and the opener can take it; else
+    // nowhere, and the scope below (closing in the same frame) gives the focus to its own opener.
+    if (wasTop && focus_ && !isInside(*focus_, scope))
+        return;
+    if (wasTop)
+        setFocus(opener && opener->isVisibleBeforeClipping() ? opener : nullptr, true);
 }
 
 void GuiInput::update(Node *root, const ScreenLayout &layout, std::optional<Engine> touched)
 {
+    applyScopeChanges();
+    if (refocus_)
+    {
+        Control *c = refocus_;
+        refocus_ = nullptr;
+        if (!focus_ && c->isVisibleBeforeClipping())
+            setFocus(c, true);
+    }
     if (autofocus_)
     {
         Control *c = autofocus_;
@@ -134,7 +266,9 @@ void GuiInput::update(Node *root, const ScreenLayout &layout, std::optional<Engi
         touched_ = nullptr;
     else if (touch.pressed)
     {
-        touched_ = controlAt(*root, at);
+        // Under an open scope, taps outside it reach nothing.
+        Control *top = topScope();
+        touched_ = controlAt(top ? *top : *root, at);
         if (Control *c = touched_)
         {
             if (c->focusMode != FocusMode::None)
@@ -175,6 +309,20 @@ void GuiInput::update(Node *root, const ScreenLayout &layout, std::optional<Engi
             touched_->engineTouchHeld(at); // a drag (a slider's grabber)
     }
 
+    // ui_cancel goes to the top scope, in the tree holding the focus (or this one if neither has it).
+    if (Control *top = topScope(); top && input::pressed("ui_cancel") && (focus_ || !peer_ || !peer_->focus_) &&
+                                   !(focus_ && focus_->engineUsesCancel()))
+    {
+        top->cancelled.emit();
+        if (top->closeOnCancel && topScope() == top) // a handler may have closed it
+        {
+            top->visible = false;
+            top->scopeShown_ = false; // closed now, so propagate has nothing to report
+            closeScope(*top);
+        }
+        return;
+    }
+
     if (!focus_)
         return;
     if (input::pressed("ui_accept"))
@@ -199,8 +347,11 @@ void GuiInput::update(Node *root, const ScreenLayout &layout, std::optional<Engi
             if (focus_->engineNavigate(m.direction))
                 break;
             Control *next = focus_->focusNeighbour(m.direction);
-            if (!next || !navigable(*next))
-                next = neighbour(*root, *focus_, m.direction);
+            if (!next || !navigable(*next) || !insideTopScope(*next))
+            {
+                Control *top = topScope();
+                next = neighbour(top ? *top : *root, *focus_, m.direction);
+            }
             if (next)
                 setFocus(next, true);
             break;

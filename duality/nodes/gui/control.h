@@ -29,6 +29,11 @@
 // the focus when hidden. Leaving the tree drops the focus without focusExited.
 // Input is muted during a transition's "out", so the GUI is too.
 //
+// Focus scopes (F11): a control with focusScope opens when shown and closes when hidden or
+// freed; the GUI pass keeps the open ones on a stack (gui_input.h). Propagate only notices the
+// change; the opening and closing, with their focus signals, wait for the GUI pass, since
+// propagate is no place for game code to run.
+//
 // Inside a ScrollContainer, an item (a child control of its content) whose box doesn't fit in the
 // container's box is not drawn and takes no touches, but stays visible to the d-pad
 // (isVisibleBeforeClipping): focusing it scrolls it into view.
@@ -109,6 +114,18 @@ public:
     /// (the last entry's down neighbour is the first) or to jump between columns.
     /// @group Focus neighbours
     NodeRef<Control> focusNeighbourDown;
+    /// Holds the focus while shown, for a menu opened over another (a submenu, a command window over a
+    /// party window). Showing it opens it: the control that had the focus is remembered and the focus
+    /// moves to the first control inside that can take it (one with autofocus first). While it is the
+    /// last one opened, the d-pad and taps reach only controls inside it. Hiding it, or freeing it,
+    /// closes it and gives the focus back to the control that opened it. At most 8 open at once.
+    /// @group Focus scope
+    bool focusScope = false;
+    /// `ui_cancel` hides it, which closes it. Turn it off to decide in code, on `cancelled` (say, to
+    /// ask "Quit without saving?" first, or to leave a pushed state).
+    /// @group Focus scope
+    /// @showIf focusScope true
+    bool closeOnCancel = true;
 
     /// It took (focusEntered) or lost (focusExited) the focus.
     Signal<> focusEntered, focusExited;
@@ -118,6 +135,9 @@ public:
     /// input::Gestures, in bottom-screen pixels). Emitted on every frame something happens, to the
     /// control the stylus first came down on, also while a drag leaves its box.
     Signal<const input::Gestures &> guiInput;
+    /// The player backed out with `ui_cancel`: on a focus scope, while it was the last one opened
+    /// (before closeOnCancel hides it); on a Keyboard, B with no text.
+    Signal<> cancelled;
 
     /// Takes the focus from whichever control has it.
     ///
@@ -159,8 +179,14 @@ protected:
     virtual bool engineTakesDrag(const input::Gestures & /*gestures*/) const { return false; }
     // Whether this control uses a drag itself (a slider), so no container above takes it over.
     virtual bool engineUsesDrag() const { return false; }
+    // Whether this control uses ui_cancel itself while focused (a Keyboard deletes with it), so the
+    // focus scope around it doesn't close.
+    virtual bool engineUsesCancel() const { return false; }
 
 private:
     friend class GuiInput;
     void setFocused(bool focused, bool byNavigation); // shows the "Focus" child, emits the signal
+    // A focus scope: whether it was shown at the last propagate() (or closed by ui_cancel since).
+    // A change is handed to the GUI pass, which opens or closes the scope at its next update.
+    bool scopeShown_ = false;
 };

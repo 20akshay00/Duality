@@ -24,8 +24,7 @@ DL_TYPE(Keyboard,
         DL_FIELD(label),
         DL_FIELD(clickSound),
         DL_SIGNAL(textChanged),
-        DL_SIGNAL(submitted),
-        DL_SIGNAL(cancelled));
+        DL_SIGNAL(submitted));
 
 using namespace keyboard_art;
 
