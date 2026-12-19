@@ -3,6 +3,7 @@
 #include "duality/app.h"
 #include "duality/audio/audio.h"
 #include "duality/audio/music_stream.h"
+#include "duality/render/2d/map_chunk_cache.h"
 #include "duality/nodes/2d/text/label.h"
 #include "duality/nodes/2d/canvas/sprite2d.h"
 #include "duality/nodes/3d/particles3d.h"
@@ -120,6 +121,14 @@ CounterInfo COUNTER_INFO[COUNTER_COUNT] = {
     {"Music stream gaps", 0, "", true,
      "Times a streamed recording ran out and paused since it started: a frame (a scene load) took longer "
      "than the stream's buffer lasts, about a second (docs/learning/streaming.html)."},
+    {"Map chunks", DL_MAP_CHUNKS, "", false,
+     "Pieces of 32x32 cells of large maps (wider or taller than 64 cells) in RAM now, read from the card as "
+     "the camera nears them. Full is normal: the piece used longest ago makes room. Set by project.json's "
+     "\"limits\": { \"mapChunks\": N }, 2 KB each."},
+    {"Map chunk stalls", 0, "", true,
+     "Pieces of large maps read the moment they were needed, since the start: by collision or code far from "
+     "the camera, a jump of the camera, or too few map chunks to hold what the screens show. Each costs a "
+     "read from the card in that frame."},
     {"3D polygons", GX_MAX_POLYGONS, "", false,
      "Polygons the 3D hardware keeps this frame, of the 2048 it holds (it drops the rest): back faces and "
      "polygons wholly off screen don't count, polygons cut at the screen's edges do."},
@@ -491,6 +500,8 @@ void collectCounters(const DisplayEmulator &display, const DisplayState &state, 
     PlayingEffect playing[EFFECT_CHANNELS];
     set(out, Counter::Effects, size_t(pc_tools::effectLog().playing(audio::frame(), playing, EFFECT_CHANNELS)));
     set(out, Counter::StreamGaps, music_stream::gaps());
+    set(out, Counter::MapChunks, size_t(MapChunkCache::instance().stats().used));
+    set(out, Counter::MapChunkStalls, size_t(MapChunkCache::instance().stats().stalls));
     const GeometryList &geometry = stage.geometry();
     const PolygonList &kept = display.geometry().polygons(); // as the DS's RAM_COUNT reads
     set(out, Counter::Polygons3D, size_t(kept.polygonCount));

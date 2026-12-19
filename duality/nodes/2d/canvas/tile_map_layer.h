@@ -37,7 +37,10 @@ struct MapCell
 /// A grid of tiles from a map made in Tiled, on one of a screen's image layers, its top-left corner at
 /// the node.
 ///
-/// The map may be any size: the screen shows the part the camera looks at. Its tiles' collision shapes
+/// The map may be any size: the screen shows the part the camera looks at. A layer wider or taller than 64
+/// tiles stays on the card and is read in pieces as the camera nears them (`maps/NAME.import.json` with
+/// `{ "stream": false }` keeps it in RAM instead; project.json's `mapChunks` limit sets how many pieces stay
+/// loaded). Its tiles' collision shapes
 /// block bodies. Rotation and scale turn and scale the drawing (about the corner), not the collision.
 ///
 /// The node for levels. Maps are made in Tiled and saved under `maps/`; the build turns each map into a

@@ -38,6 +38,14 @@
 // a point's, else the middle of its box (tile objects included). Its custom
 // properties become the node's properties (int, float, bool, string, file, colour;
 // an object property becomes a NodeRef path to that object's node).
+//
+// Large layers (F8b): a layer wider or taller than STREAM_CELLS cells stays in the ROM's files
+// (map_chunks::FILE, render/2d/map_chunk_cache.h) in chunks of 32x32 cells, read as the camera
+// nears them; smaller ones are compiled in. maps/NAME.import.json overrides it for a map's layers:
+//
+//     maps/overworld.import.json    { "stream": false }    // every layer compiled in
+//
+// An unknown key is an error.
 
 #pragma once
 
@@ -99,9 +107,26 @@ struct ConvertedMap
 {
     std::string name; // the scene's name
     std::string path;
+    int stream = -1; // maps/NAME.import.json's "stream": -1 by size, 0 compiled in, 1 streamed
     std::vector<MapLayer> layers;
     std::string sceneJson; // the scene, as a scene file would say it (scene_converter.h)
 };
+
+constexpr int STREAM_CELLS = 64; // layers wider or taller than this are streamed by default
+
+// Whether a layer of `width` x `height` cells is streamed, given its map's "stream" setting.
+inline bool isLayerStreamed(int width, int height, int stream)
+{
+    return stream >= 0 ? stream == 1 : width > STREAM_CELLS || height > STREAM_CELLS;
+}
+
+// A streamed layer's cells as the chunk file holds them: chunk by chunk, row of chunks by row,
+// each 32x32 cells row by row, padded with empty cells past the map's edges.
+std::vector<uint16_t> layerChunks(const MapLayer &layer);
+
+// A map's import settings (maps/NAME.import.json beside `mapPath`): `stream` -1 without the file
+// or the key. False, with errors as "path: error: ...", if the file isn't valid.
+bool readMapImportSettings(const std::string &mapPath, int &stream, std::vector<std::string> &errors);
 
 // Every .tmj file under `root`, recursively, sorted (with '/' separators).
 std::vector<std::string> findMapFiles(const std::string &root);
@@ -125,10 +150,14 @@ std::vector<std::pair<std::string, std::string>> mapScenes(const std::string &ro
 std::vector<std::string> mapLayerNames(const std::string &root, std::vector<std::string> &errors);
 
 // C++ source defining the tile set images, the TileSets and the TileMapData (the
-// generated maps.cpp).
-std::string mapsToCpp(const std::vector<MapTileSet> &tileSets, const std::vector<ConvertedMap> &maps);
+// generated maps.cpp). With `chunkFile`, streamed layers' chunks are appended to it and their
+// data names their offset; without, every layer is compiled in.
+std::string mapsToCpp(const std::vector<MapTileSet> &tileSets, const std::vector<ConvertedMap> &maps,
+                      std::vector<uint8_t> *chunkFile = nullptr);
 
 // The map run: every map under `root` into the generated maps.cpp (its tile sets' images, TileSets
-// and TileMapData). The maps' scenes are not in it: the scene run compiles them with the scene files,
+// and TileMapData). With `streamOut` (the ROM's files folder), streamed layers go to
+// streamOut/maps/chunks.bin, rewritten only when it changes and removed when none is streamed;
+// without, every layer is compiled in. The maps' scenes are not in it: the scene run compiles them with the scene files,
 // whose objects may be instances of them.
-GeneratedCpp makeMapsCpp(const std::string &root);
+GeneratedCpp makeMapsCpp(const std::string &root, const std::string &streamOut = "");
