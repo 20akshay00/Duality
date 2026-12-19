@@ -366,7 +366,8 @@ void overview(const MonitorPanelInput &in)
 
     headingWithLink(in, "Memory", TabMemory);
     sharedTable(in, "memory", {Counter::SceneMemory, Counter::FrameMemory, Counter::Nodes, Counter::Connections,
-                               Counter::Tweens, Counter::TweenSteps, Counter::GroupMemberships});
+                               Counter::Tweens, Counter::TweenSteps, Counter::GroupMemberships,
+                               Counter::MapChunks, Counter::MapChunkStalls});
 
     headingWithLink(in, "Sound", TabSound);
     sharedTable(in, "sound", {Counter::Effects, Counter::StreamGaps});

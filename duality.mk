@@ -406,7 +406,7 @@ else
 endif
 
 # The ROM's files (NitroFS, docs/learning/streaming.html): build/nitrofs/, written by the sound run
-# (streamed recordings, sounds/NAME.dls) and the dialogue rule below (dialogue/NAME.bin). ndstool
+# (streamed recordings, sounds/NAME.dls), the map run (large maps' chunks, maps/chunks.bin) and the dialogue rule below (dialogue/NAME.bin). ndstool
 # packs the folder after the program when it has any files; the ROM is packed on every build, so a
 # changed file always gets in (it takes a moment). The PC host reads the same folder.
 ROMFS_DIR := $(BUILDDIR)/nitrofs
@@ -647,7 +647,7 @@ $(SOUND_OBJ): $(SOUND_CPP)
 # Maps: every Tiled map under MAPDIR (scenes, tile sets, layer data) in one generated .cpp.
 $(MAPS_CPP): $(DLSCENE) FORCE
 	@echo "  DLMAP   $(MAPDIR)/"
-	$(V)$(DLSCENE) --maps-out $@ --map-root "$(MAPDIR)"
+	$(V)$(DLSCENE) --maps-out $@ --map-root "$(MAPDIR)" --stream-out $(ROMFS_DIR)
 
 $(MAPS_OBJ): $(MAPS_CPP)
 	@echo "  CXX     $<"
@@ -956,7 +956,7 @@ $(PC_SOUND_CPP).o: $(PC_SOUND_CPP)
 $(PC_MAPS_CPP): $(DLSCENE) FORCE
 	@echo "  DLMAP   $(MAPDIR)/"
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --maps-out $@ --map-root "$(MAPDIR)"
+	$(V)$(DLSCENE) --maps-out $@ --map-root "$(MAPDIR)" --stream-out $(ROMFS_DIR)
 
 $(PC_MAPS_CPP).o: $(PC_MAPS_CPP)
 	@echo "  PCCXX   $<"

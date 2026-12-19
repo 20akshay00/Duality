@@ -127,6 +127,11 @@ static_assert(DL_MARKUP_COLORS >= 0 && DL_MARKUP_COLORS <= 12, "DL_MARKUP_COLORS
 #ifndef DL_LINE_EFFECTS
 #define DL_LINE_EFFECTS DL_LINE_EFFECTS_DEFAULT
 #endif
+// Chunks of 32x32 cells (2 KB each) of streamed maps held in RAM at once (render/2d/map_chunk_cache.h).
+#define DL_MAP_CHUNKS_DEFAULT 32
+#ifndef DL_MAP_CHUNKS
+#define DL_MAP_CHUNKS DL_MAP_CHUNKS_DEFAULT
+#endif
 
 // --- 3D drawing -----------------------------------------------------------------------------
 

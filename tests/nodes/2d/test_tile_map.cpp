@@ -2,11 +2,13 @@
 // renderer puts in an image layer's window (tiles of 2 x 2 cells, flips), scrolling,
 // map coordinates, which node gets a layer, and scene files.
 
+#include "duality/asset_pipeline/maps/map_converter.h"
 #include "duality/asset_pipeline/scenes/scene_converter.h"
 #include "duality/nodes/2d/canvas/tile_map_layer.h"
 #include "duality/nodes/io/scene_data.h"
 #include "duality/nodes/tree/renderer.h"
 #include "duality/nodes/tree/scene_tree.h"
+#include "duality/render/2d/map_chunk_cache.h"
 #include "duality/render/2d/tile_map_data.h"
 #include "tests/check.h"
 #include "tests/host_platform.h"
@@ -15,6 +17,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -170,6 +173,107 @@ TEST(tile_map_layer_scrolls_a_large_map_through_the_ring)
     scene.frame();
     const ImageMapCopy one = imageMapCopy(state, state.changedSince);
     CHECK(one.rows == 0 && one.cols == ((uint64_t(1) << 0) | (uint64_t(1) << 33))); // image column 0 leaves, 33 enters
+}
+
+// --- Large maps streamed by chunks (F8b) ------------------------------------------------
+
+namespace {
+
+// The chunk file a fake card holds: the big map's cells as the converter lays them out.
+std::vector<uint16_t> &fakeChunkFile()
+{
+    static std::vector<uint16_t> file;
+    return file;
+}
+int fakeReads = 0;
+bool readFakeChunks(uint32_t offset, void *to, int bytes)
+{
+    fakeReads++;
+    if ((offset + uint32_t(bytes)) / 2 > fakeChunkFile().size())
+        return false;
+    std::memcpy(to, fakeChunkFile().data() + offset / 2, size_t(bytes));
+    return true;
+}
+
+// The big map's twin, streamed, after 2 KB of some other map in the file.
+uint8_t bigSlots[4 * 3] = {};
+TileMapData bigStreamed("test/big_streamed", tileSet, BIG_W, BIG_H, map_chunks::BYTES, bigSlots);
+
+void useFakeCard()
+{
+    MapLayer layer;
+    layer.width = BIG_W;
+    layer.height = BIG_H;
+    layer.cells.assign(BIG_CELLS.begin(), BIG_CELLS.end());
+    fakeChunkFile().assign(map_chunks::CELLS, 0);
+    const std::vector<uint16_t> chunks = layerChunks(layer);
+    fakeChunkFile().insert(fakeChunkFile().end(), chunks.begin(), chunks.end());
+    MapChunkCache::instance().clear();
+    MapChunkCache::instance().setReader(readFakeChunks);
+    fakeReads = 0;
+}
+
+} // namespace
+
+TEST(streamed_map_reads_the_same_cells_through_the_cache)
+{
+    useFakeCard();
+    MapChunkCache &cache = MapChunkCache::instance();
+    for (int y = -1; y <= BIG_H; y++)
+        for (int x = -1; x <= BIG_W; x++)
+            CHECK(bigStreamed.cell(x, y) == bigMap.cell(x, y));
+    // 12 chunks, each read once, all as stalls (nothing prefetched them).
+    CHECK(cache.stats().loads == 12 && cache.stats().stalls == 12 && cache.stats().used == 12 && fakeReads == 12);
+    CHECK(bigStreamed.cell(99, 79) == bigMap.cell(99, 79) && fakeReads == 12);
+}
+
+TEST(map_chunk_cache_drops_the_chunk_used_longest_ago)
+{
+    useFakeCard();
+    MapChunkCache &cache = MapChunkCache::instance();
+    static_assert(DL_MAP_CHUNKS > 12, "the test map's chunks must fit");
+    // Fill every slot: the 12 chunks of the map, then the rest by a second copy of the map
+    // whose file holds the same chunks (one slot table per map).
+    static uint8_t slots[DL_MAP_CHUNKS] = {};
+    std::vector<uint16_t> &file = fakeChunkFile();
+    const size_t base = file.size();
+    file.resize(base + size_t(DL_MAP_CHUNKS) * map_chunks::CELLS, 7);
+    {
+        TileMapData filler("test/filler", tileSet, DL_MAP_CHUNKS * 32, 32, uint32_t(base * 2), slots);
+        bigStreamed.cell(0, 0); // chunk 0 of the big map: frame 1
+        cache.newFrame();
+        for (int k = 0; k < DL_MAP_CHUNKS - 1; k++)
+            CHECK(filler.cell(k * 32, 0) == 7); // frame 2: every slot used
+        CHECK(cache.stats().used == DL_MAP_CHUNKS);
+        cache.newFrame();
+        CHECK(filler.cell((DL_MAP_CHUNKS - 1) * 32, 0) == 7); // full: drops the big map's chunk 0
+        CHECK(bigSlots[0] == 0 && cache.stats().used == DL_MAP_CHUNKS);
+        const int reads = fakeReads;
+        CHECK(bigStreamed.cell(3, 3) == bigMap.cell(3, 3) && fakeReads == reads + 1); // read again
+    }
+    // A map that goes away leaves the cache.
+    CHECK(cache.stats().used == 1);
+}
+
+TEST(streamed_map_scrolls_without_stalls)
+{
+    useFakeCard();
+    Scene plain, streamed;
+    TileMapLayer a, b;
+    a.setMap(&bigMap);
+    b.setMap(&bigStreamed);
+    plain.root.addChild(a);
+    streamed.root.addChild(b);
+    // Steps, then a jump across the map: the renderer's prefetch loads what the window needs.
+    const Vector2 path[] = {{0, 0}, {-8, 0}, {-60, -30}, {-300, -200}, {-292, -208}, {-1450, -1150}, {-1300, -1100}};
+    for (const Vector2 p : path)
+    {
+        a.position = b.position = p;
+        const ImageMap &ma = plain.frame();
+        const ImageMap &mb = streamed.frame();
+        CHECK(std::memcmp(ma.cells, mb.cells, sizeof ma.cells) == 0);
+    }
+    CHECK(MapChunkCache::instance().stats().stalls == 0 && MapChunkCache::instance().stats().loads > 0);
 }
 
 TEST(tile_map_coordinates)

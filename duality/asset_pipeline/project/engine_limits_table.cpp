@@ -92,6 +92,11 @@ const std::vector<EngineLimit> &engineLimits()
         {"lineEffects", "DL_LINE_EFFECTS", "2D drawing", "Line effects", DL_LINE_EFFECTS_DEFAULT, 1, 64, 1, 44, 0, false,
          "LayerEffect, ScreenEffect and RawLineEffect nodes in the tree, of each kind. More panics. Each one "
          "runs 192 times a frame: CPU time, not memory, is what limits them."},
+        {"mapChunks", "DL_MAP_CHUNKS", "2D drawing", "Map chunks", DL_MAP_CHUNKS_DEFAULT, 4, 255, 1, 2056, 0, false,
+         "Pieces of 32x32 cells of large maps (wider or taller than 64 cells) kept in RAM at once, 2 KB each. "
+         "Such maps are read from the card piece by piece as the camera nears them. Too few for the screens' "
+         "map layers and pieces are read again and again, which costs time (the resource monitor's map chunk "
+         "stalls); more costs RAM."},
 
         // --- 3D drawing ---------------------------------------------------------------------------
         {"geometryWords", "DL_GEOMETRY_WORDS", "3D drawing", "3D command list", DL_GEOMETRY_WORDS_DEFAULT, 1024, 65536, 1, 4,

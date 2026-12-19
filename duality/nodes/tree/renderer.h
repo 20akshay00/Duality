@@ -284,6 +284,8 @@ private:
     CellRect imageRects_[ENGINE_COUNT][IMAGE_LAYERS];        // where each window is now
     // A ring scrolled further than this in a frame is refilled whole (strips that wide cost as much).
     static constexpr int RING_STEP_MAX = 8;
+    // How far around its window a streamed map's chunks are read ahead, in image cells (64 px).
+    static constexpr int MAP_PREFETCH_CELLS = 8;
     LineTable lineTables_[2][ENGINE_COUNT]; // two per screen, in turn (the DS reads last frame's)
     int lineBuffer_ = 0;
     uint32_t imageVersions_[ENGINE_COUNT][IMAGE_LAYERS] = {}; // +1 per rebuild
