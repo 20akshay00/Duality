@@ -36,6 +36,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <concepts>
 #include <cstdint>
 #include <cstring>
 #include <iterator>
@@ -56,8 +57,8 @@
 ///     save::store(progress);        // at a quiet moment: it blocks for a moment
 ///
 /// Only the listed members are saved. Their types: integers and enums of up to 32 bits, bool,
-/// fx12, Vector2, Color, char[N] (a string), and fixed arrays of 8-, 16- and 32-bit integers;
-/// another type is a compile error. A save file holds 4096 bytes (raise it in Project
+/// fx12, Vector2, Color, char[N] (a string), fixed arrays of 8-, 16- and 32-bit integers, and
+/// an ItemBag; another type is a compile error. A save file holds 4096 bytes (raise it in Project
 /// Settings > Engine limits); a struct that doesn't fit is a compile error.
 ///
 /// Later versions of the game may add, remove, reorder or resize members and still load older
@@ -182,10 +183,25 @@ V get(const uint8_t *in)
 template <class V>
 inline constexpr bool isInt = (std::is_integral_v<V> && !std::is_same_v<V, bool>) || std::is_enum_v<V>;
 
+// A type that saves itself as an array of 32-bit words (ItemBag): `dlSaveBytes` (a multiple of
+// 4), `dlSaveWrite(out)` writing that many bytes, `dlSaveRead(in, size)` taking a record of any
+// size. It is stored as an Array32 record, so it may grow or shrink between versions as arrays do.
+template <class V>
+concept SavesItself = requires(V &v, const V &c, uint8_t *out, const uint8_t *in, int size) {
+    { V::dlSaveBytes } -> std::convertible_to<int>;
+    c.dlSaveWrite(out);
+    v.dlSaveRead(in, size);
+};
+
 template <class V>
 constexpr ValueType typeOf()
 {
-    if constexpr (std::is_same_v<V, bool>)
+    if constexpr (SavesItself<V>)
+    {
+        static_assert(V::dlSaveBytes % 4 == 0, "DL_SAVE: a type that saves itself writes whole 32-bit words");
+        return ValueType::Array32;
+    }
+    else if constexpr (std::is_same_v<V, bool>)
         return ValueType::Bool;
     else if constexpr (isInt<V>)
     {
@@ -220,6 +236,8 @@ constexpr ValueType typeOf()
 template <class V>
 constexpr uint16_t sizeOf()
 {
+    if constexpr (SavesItself<V>)
+        return uint16_t(V::dlSaveBytes);
     switch (typeOf<V>())
     {
     case ValueType::Bool: return 1;
@@ -238,7 +256,9 @@ constexpr uint16_t sizeOf()
 template <class V>
 void writeValue(const V &v, uint8_t *out)
 {
-    if constexpr (std::is_same_v<V, bool>)
+    if constexpr (SavesItself<V>)
+        v.dlSaveWrite(out);
+    else if constexpr (std::is_same_v<V, bool>)
         out[0] = v ? 1 : 0;
     else if constexpr (isInt<V>)
         put(out, static_cast<int32_t>(v));
@@ -258,7 +278,9 @@ void writeValue(const V &v, uint8_t *out)
 template <class V>
 void readValue(V &v, const uint8_t *in, int size)
 {
-    if constexpr (std::is_same_v<V, bool>)
+    if constexpr (SavesItself<V>)
+        v.dlSaveRead(in, size);
+    else if constexpr (std::is_same_v<V, bool>)
         v = in[0] != 0;
     else if constexpr (isInt<V>)
         v = static_cast<V>(get<int32_t>(in));

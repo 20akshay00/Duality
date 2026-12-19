@@ -269,6 +269,13 @@ inline int coinsCollected = 0; // over the whole run`,
     code: `if constexpr (std::is_enum_v<V>)
     return requires { dlEnumInfo(V{}); };   // only enums with DL_ENUM names`,
     where: ["duality/nodes/object/registry.h"] },
+  { name: "concept", since: "C++20", cat: "Compile time",
+    summary: "A named compile-time test on a type, usually a requires-expression: `template <class V> concept SavesItself = requires (...) { ... };`. `SavesItself<V>` is then a bool usable in `if constexpr`. DL_SAVE uses one to recognise a type that writes its own bytes (ItemBag) without save.h knowing that type.",
+    julia: "Like a trait function returning true when the methods exist, checked by the compiler.",
+    code: `template <class V>
+concept SavesItself = requires(V &v, const V &c, uint8_t *out) { c.dlSaveWrite(out); };
+if constexpr (SavesItself<V>) v.dlSaveWrite(out);`,
+    where: ["duality/save/save.h"] },
   { name: "static_assert", since: "C++11", cat: "Compile time",
     summary: "Checks a condition during compilation; if it is false the build fails. Our compile-time unit tests are static_asserts.",
     code: `static_assert(1.5_fx * 1.5_fx == 2.25_fx);`,

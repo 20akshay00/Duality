@@ -13,5 +13,11 @@
   "flash": ["A"],
   "talk_next": ["Y"],
   "language": ["L"],
+  "pick_potion": ["A"],
+  "pick_key": ["X"],
+  "pick_pebble": ["Y"],
+  "drink": ["B"],
+  "save_bag": ["L"],
+  "load_bag": ["R"],
   "back": ["Start", "Select"]
 }

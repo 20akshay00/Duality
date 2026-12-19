@@ -10,7 +10,7 @@ PC only: `duality.mk` leaves the folder out of every ROM. Its users: `tools/dlsc
 
 - `project/`: project.json (`project_file.h`, start here), its engine limits (`engine_limits_table.h`:
   ranges, DS costs and help for the macros in `core/memory/engine_limits.h`), its screen plan and VRAM recipe, input.json
-  and its converter, `color_text.h` (colors as every file here writes them), `generated_cpp.h` and
+  and its converter, items.json and its converter (`item_table_converter.h`), `color_text.h` (colors as every file here writes them), `generated_cpp.h` and
   `text_file.h` (shared by the folder runs below), `utf8_path.h` (a UTF-8 string as a filesystem path:
   open every file through it, or non-ASCII names break on Windows).
 - `source_code/`: reads a game's C++ headers: `script_scanner.h` (what a class registers, for dlscript

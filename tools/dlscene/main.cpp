@@ -7,6 +7,7 @@
 //   dlscene --sound-out build/sound.cpp --sound-root sounds --sound-work build/sounds
 //           --mmutil PATH --sound-target ds|pc
 //   dlscene --input-out build/input.cpp [--input input.json]
+//   dlscene --items-out build/items.cpp [--items items.json]
 //   dlscene --maps-out build/maps.cpp --map-root maps
 //   dlscene --materials-out build/materials.cpp --material-root materials [--art-root art]
 //   dlscene --models-out build/models.cpp --model-root models [--art-root art] [--texture-cache DIR]
@@ -67,6 +68,8 @@
 // Input map (duality/asset_pipeline/project/input_converter.h): with --input-out, the game's
 // input.json (if --input names one that exists) becomes a generated .cpp that
 // binds its actions at start-up. Nothing else is done in that run.
+// Items (item_table_converter.h): with --items-out, the game's items.json (if any) becomes a
+// generated .cpp that registers the item table, the same way.
 //
 // The outputs are only rewritten when their contents change, so an unchanged
 // scene doesn't trigger a rebuild of the ROM.
@@ -82,6 +85,7 @@
 #include "duality/asset_pipeline/scenes/keyframe_converter.h"
 #include "duality/asset_pipeline/models/model_converter.h"
 #include "duality/asset_pipeline/project/input_converter.h"
+#include "duality/asset_pipeline/project/item_table_converter.h"
 #include "duality/asset_pipeline/project/text_file.h"
 #include "duality/asset_pipeline/scenes/scene_converter.h"
 #include "duality/asset_pipeline/scenes/scene_file.h"
@@ -174,7 +178,7 @@ int main(int argc, char **argv)
     SceneRunInputs scenes;
     std::string out, registryOut, fontsOut, artOut;
     std::string soundOut, soundWork, mmutil, soundTarget, streamOut;
-    std::string inputOut, inputFile, mapsOut, materialsOut, modelsOut, effectsOut, keyframesOut, textureCache;
+    std::string inputOut, inputFile, itemsOut, itemsFile, mapsOut, materialsOut, modelsOut, effectsOut, keyframesOut, textureCache;
     std::string stringsOut;
     bool format = false;
     // The scenes' default screen plan: project.json's, in the game folder (the current one).
@@ -205,6 +209,8 @@ int main(int argc, char **argv)
                              : arg == "--stream-out"    ? &streamOut
                              : arg == "--input-out"     ? &inputOut
                              : arg == "--input"         ? &inputFile
+                             : arg == "--items-out"     ? &itemsOut
+                             : arg == "--items"         ? &itemsFile
                              : arg == "--maps-out"      ? &mapsOut
                              : arg == "--map-root"      ? &scenes.mapRoot
                              : arg == "--materials-out" ? &materialsOut
@@ -235,6 +241,8 @@ int main(int argc, char **argv)
         return formatScenes(scenes.sceneFiles);
     if (!inputOut.empty())
         return finish(makeInputCpp(inputFile), inputOut, "input map");
+    if (!itemsOut.empty())
+        return finish(makeItemsCpp(itemsFile), itemsOut, "item table");
     if (!stringsOut.empty())
     {
         std::vector<std::string> errors, warnings;

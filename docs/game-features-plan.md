@@ -25,6 +25,7 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
 | F7 rotated collision shapes | done 2026-12-18 (architecture.md, "Phase 13", F7): already built in 13d; added a rotated-rectangle ramp and a spinning bar to the platformer, two tests; 4.2 µs per circle-vs-rotated-rectangle pair in melonDS, but 65 µs per cast overall |
 | F8 maps larger than 512x512 | F8a built 2026-12-19, commit "F8a: the hardware map as a ring" (architecture.md, "Phase 13", F8a); showcase `roam` + replay, melonDS: a cell step 133 us + 64 us copy (was 2.6 ms + 0.16 ms); F8b built 2026-12-19, commit "F8b: large maps read from the card in chunks" (architecture.md, "Phase 13", F8b): layers past 64 cells read from `maps/chunks.bin` through a shared cache; showcase `roam` in melonDS: about 0.6 ms a 2 KB chunk, 0 stalls, 0 dropped; DSi not measured |
 | F9 localization | done 2026-12-19, commits "F9 part 1: localization in the engine, the build and the showcase" and "F9 part 2: the editor's Strings panel, language picker and key suggestions" (architecture.md, "Localization"); the editor part not yet tried by the owner |
+| F10 items | F10a built 2026-12-19 on branch f10-items, not committed (architecture.md, "Items"): `duality/items/`, `ItemBag` in DL_SAVE, items.json run, Project Settings > Items; showcase `satchel` + replay pass on PC; F10b (ink functions) and F10c (inventory view template) not started |
 
 ## F1 Timer node
 
@@ -183,3 +184,26 @@ uses F2), then F3 (the launcher needs it), then the rest as games need them.
     source/, which are never edited.
   - The canvas preview gets its string files built in memory from strings.csv, served through the
     preview's `openRomFile`, so the engine's own `translation::` runs there.
+
+## F10 Items
+
+- Gap: every game with items writes the same bookkeeping: a list of item kinds, how many of each the
+  player holds, saving that, and dialogue asking "has the key?". The rules on top (slots, weight, grids,
+  equipment, crafting, shops) differ by genre and stay in the game.
+- Shape: data, not nodes. An item table (`items.json` -> generated C++), and `ItemBag<N>`, a fixed array
+  of (item, count) that a `DL_SAVE` struct holds as a member. Views are the game's, built from F3's lists.
+- Decided (2026-12-19): an item is saved by the hash of its name, not its place in the table, so
+  reordering, adding or removing items keeps saves; the build refuses two names with the same hash.
+  Per item: `name`, `description`, `icon` (a frame number in the game's icon sheet, so the table needs no
+  art pipeline), `max` (the most one bag holds; none = no limit), `tags`, and `data` (named whole numbers:
+  price, heal, damage) as the open end for genre rules. `name` and `description` may be strings.csv keys (F9): a view shows them through `tr()` or a Label.
+  The bag keeps a change counter (not saved) for views to redraw on; no signals, since it isn't a node.
+- F10a: `duality/items/` (table lookup, `ItemBag`), `DL_SAVE` accepting a bag, `items.json` converter in
+  dlscene and the build, the editor's Project Settings > Items tab, tests, a showcase scene.
+- F10b: ink functions `has_item`, `item_count`, `give_item`, `take_item` bound by DialogueRunner to a bag
+  the game names; the Story panel's play-through gets a scratch bag; the build checks item names in ink.
+  Depends: F10a, dialogue D3.
+- F10c: an inventory view template (Project > Add inventory view): a grid on F3's list with icon, count
+  and description, D-pad and stylus. Depends: F10a.
+- Done when: the showcase keeps a bag across a save and reload, an ink line gives an item, and the
+  template shows it.

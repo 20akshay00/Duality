@@ -3665,6 +3665,35 @@ key suggestions). Decisions (owners, 2026-12-18 and 2026-12-19) are in the plan;
   the Latin-1 glyph and strip tests in tests/nodes/2d/test_label.cpp, the translated story in
   tests/nodes/dialogue/test_dialogue_runner.cpp (`tests/data/dialogue/greeting.fr.ink`).
 
+## Items (F10, 2026-12-19; plan in docs/game-features-plan.md)
+
+Items are data, not nodes. A game lists its kinds of item in `items.json` (beside project.json): per
+item an id, and optionally `name`, `description`, `icon`, `max`, `tags` and `data`. dlscene's items run
+(`asset_pipeline/project/item_table_converter.h`) turns it into build/items.cpp, which registers a table
+of `ItemDef`s at start-up (`duality/items/item_table.h`, as input.cpp does for actions). The editor edits
+the file in Project Settings > Items.
+
+`ItemBag<N>` (`duality/items/item_bag.h`) is what a player holds: up to N stacks of (item, count), in the
+order first added, no heap. It is a member of the game's `DL_SAVE` struct and saves with it: DL_SAVE
+accepts any type with `dlSaveBytes`, `dlSaveWrite` and `dlSaveRead` (the `SavesItself` concept in
+save.h), stored as an Array32 record, so a bag may change size between versions as arrays do.
+
+**Decided (2026-12-19):**
+- A stack is saved by the hash of the item's id, not its place in the table: reordering, adding or
+  removing items keeps saves. The build refuses two ids that hash alike, or one that hashes to 0. An
+  item gone from items.json drops out of a bag on load; so do duplicates and bad counts.
+- What varies by genre stays with the game: slots, weight, grids, equipment, shops. `tags` and `data`
+  (named whole numbers: price, heal) carry what those rules need; `max` (the most one bag holds) is the
+  one rule in the engine, since keys and quest items need it everywhere.
+- `icon` is a frame number in the game's own icon sheet, so the table needs nothing from the art run.
+  `name` and `description` may be strings.csv keys (F9); a view shows them through `tr()`.
+- No signals: a bag is not a node. `changes()` goes up at every change, and a view redraws when it
+  differs from what it last drew.
+- An id that isn't in items.json is a panic (a typo in code), not a silent 0.
+
+Costs: a bag is 8 bytes a stack plus 8; lookups are linear over the table and the bag (tens of items,
+called on events, not every frame). Example: the showcase's `satchel` scene.
+
 ## Rules that keep a 3DS port possible
 
 1. Nodes describe what to draw; the renderer decides how.
