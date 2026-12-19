@@ -323,6 +323,22 @@ MODEL_CONVERTER_OBJS := $(filter $(foreach d,$(MODEL_CONVERTER_DIRS),$(HOST_ENGI
 NAME_CPP   := $(BUILDDIR)/game_name.cpp
 NAME_OBJ   := $(BUILDDIR)/game_name.cpp.o
 
+# The other converters also run only when what they read changed: each has a stamp, touched after
+# a run, and a list, PATH.inputs (build/art.inputs), holding its arguments and the names of the files under the
+# folders it reads. $(call converterInputs,PATH,FOLDERS AND FILES,ARGUMENTS,OUTPUT) rewrites the list
+# when a file is added, removed or renamed or the arguments change, touches it when a file is newer
+# than the stamp, and removes the stamp when the output is gone. File names are not prerequisites,
+# so names with spaces are fine. A file outside the folders named (a tile set or BDF font kept
+# elsewhere) is not seen: `build clean` then. Each converter also reruns when the converter's
+# engine part changes (CONVERTER_OBJS: dlscene without the game's sources); those that check names
+# against the type registry depend on dlscene itself, which relinks when a game source changes.
+CONVERTER_OBJS := $(filter $(HOST_ENGINE_DIR)/%,$(HOST_OBJS))
+converterInputs = $(shell mkdir -p $(dir $(1)); list=$(1).inputs; stamp=$(1).stamp; \
+    { echo '$(subst ','\'',$(3))'; find -L $(2) -type f -not -path "*/__pycache__/*" 2>/dev/null | LC_ALL=C sort; } > $$list.new; \
+    cmp -s $$list.new $$list || cp $$list.new $$list; rm -f $$list.new; \
+    test -e $(4) || rm -f $$stamp; \
+    if [ -f $$stamp ] && [ -n "$$(find -L $(2) -type f -newer $$stamp 2>/dev/null | head -n 1)" ]; then touch $$list; fi)
+
 # --- Flags --------------------------------------------------------------------------
 
 ARCH     := -mthumb -mcpu=arm946e-s+nofp
@@ -439,7 +455,8 @@ $(ROMFS_DIR)/dialogue/%.bin: $(DIALOGUEDIR)/%.ink $(INK_FILES) $(DLSTORY)
 # The scene run checks Label text shaped like a key (MENU_START) against it.
 STRINGSFILE   ?= strings.csv
 STRINGS_STAMP := $(BUILDDIR)/strings.stamp
-$(STRINGS_STAMP): $(DLSCENE) FORCE
+$(call converterInputs,$(BUILDDIR)/strings,$(STRINGSFILE),$(STRINGSFILE) $(ROMFS_DIR),$(ROMFS_DIR)/strings)
+$(STRINGS_STAMP): $(BUILDDIR)/strings.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 	$(V)if [ -f "$(STRINGSFILE)" ]; then echo "  STRINGS $(STRINGSFILE)"; fi
 	$(V)$(DLSCENE) --strings-out $(ROMFS_DIR)/strings --strings "$(STRINGSFILE)"
 	@touch $@
@@ -561,21 +578,28 @@ $(DLSCENE): $(HOST_OBJS) $(GAME_SRCS_LIST)
 	@mkdir -p $(@D)
 	$(V)$(HOST_CXX) $(HOST_STATIC) -o $@ $(HOST_OBJS)
 
-# Runs on every build (it takes a moment): it rewrites scenes.cpp only when the
-# result changes, so edited scenes or a different START_SCENE recompile it and
-# nothing else does.
-# (The fonts and the art folder are passed too: Font and Texture properties are
+# Runs when a scene, an asset it names, the strings or a game source changed (converterInputs,
+# above); it rewrites scenes.cpp only when the result changes, so edited scenes or a different
+# START_SCENE recompile it and nothing else does.
+# (The fonts and the asset folders are inputs too: Font, Texture and other properties are
 # checked against their names.)
 # (The generated script files are prerequisites: named here, make keeps them instead of
 # deleting them as intermediate files.)
 # (After the model run: the scenes' budgets read its models.costs.json rather than encode the
 # models' textures a second time.)
-$(SCENES_CPP): $(DLSCENE) $(GEN_SRCS) $(MODELS_CPP) FORCE
+SCENES_STAMP := $(BUILDDIR)/scenes.stamp
+$(call converterInputs,$(BUILDDIR)/scenes,$(SCENEDIR) $(DUALITY)/fonts $(FONTDIR) $(ARTDIR) $(SOUNDDIR) $(MAPDIR) \
+    $(MATERIALDIR) $(MODELDIR) $(EFFECTDIR) $(KEYFRAMEDIR) $(STRINGSFILE),\
+    $(START_SCENE) | $(START_SCENE_OTHER) | $(SCENES) $(FONTS),$(SCENES_CPP))
+$(SCENES_CPP): $(SCENES_STAMP)
+	@:
+$(SCENES_STAMP): $(BUILDDIR)/scenes.inputs $(DLSCENE) $(GEN_SRCS) $(MODELS_CPP) $(MODELS_STAMP)
 	@echo "  DLSCENE $(SCENES)"
-	$(V)$(DLSCENE) --out $@ --registry $(BUILDDIR)/registry.json --art-root "$(ARTDIR)" --sound-root "$(SOUNDDIR)" \
+	$(V)$(DLSCENE) --out $(SCENES_CPP) --registry $(BUILDDIR)/registry.json --art-root "$(ARTDIR)" --sound-root "$(SOUNDDIR)" \
 	    --map-root "$(MAPDIR)" --material-root "$(MATERIALDIR)" --model-root "$(MODELDIR)" \
 	    --effect-root "$(EFFECTDIR)" --keyframe-root "$(KEYFRAMEDIR)" --model-costs "$(MODELS_CPP:.cpp=.costs.json)" $(if $(strip $(START_SCENE)),--start $(START_SCENE)) \
 	    $(if $(strip $(START_SCENE_OTHER)),--start-other $(START_SCENE_OTHER)) --strings "$(STRINGSFILE)" $(SCENES) $(FONTS)
+	@touch $@
 
 # The type registry and docs only (`build registry`): what the editor runs when a game
 # source file is saved (docs/editor-plan.md, section 5.11). Rebuilds the converter
@@ -623,9 +647,13 @@ $(SCENES_OBJ): $(SCENES_CPP)
 	$(FIX_DEPS)
 
 # Fonts: BDF files baked into one generated .cpp, rewritten only when it changes.
-$(FONTS_CPP): $(DLSCENE) FORCE
+$(call converterInputs,$(BUILDDIR)/fonts,$(DUALITY)/fonts $(FONTDIR),$(FONTS),$(FONTS_CPP))
+$(FONTS_CPP): $(BUILDDIR)/fonts.stamp
+	@:
+$(BUILDDIR)/fonts.stamp: $(BUILDDIR)/fonts.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 	@echo "  DLFONT  $(notdir $(FONTS))"
-	$(V)$(DLSCENE) --fonts-out $@ $(FONTS)
+	$(V)$(DLSCENE) --fonts-out $(FONTS_CPP) $(FONTS)
+	@touch $@
 
 $(FONTS_OBJ): $(FONTS_CPP)
 	@echo "  CXX     $<"
@@ -634,9 +662,13 @@ $(FONTS_OBJ): $(FONTS_CPP)
 
 # Art: every image under ARTDIR baked into one generated .cpp, rewritten only when it
 # changes. dlscene finds the files itself (folders may be nested, names may have spaces).
-$(ART_CPP): $(DLSCENE) FORCE
+$(call converterInputs,$(BUILDDIR)/art,$(ARTDIR),$(ARTDIR),$(ART_CPP))
+$(ART_CPP): $(BUILDDIR)/art.stamp
+	@:
+$(BUILDDIR)/art.stamp: $(BUILDDIR)/art.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 	@echo "  DLART   $(ARTDIR)/"
-	$(V)$(DLSCENE) --art-out $@ --art-root "$(ARTDIR)" $(TEXTURE_CACHE)
+	$(V)$(DLSCENE) --art-out $(ART_CPP) --art-root "$(ARTDIR)" $(TEXTURE_CACHE)
+	@touch $@
 
 $(ART_OBJ): $(ART_CPP)
 	@echo "  CXX     $<"
@@ -645,10 +677,14 @@ $(ART_OBJ): $(ART_CPP)
 
 # Sounds: every file under SOUNDDIR, prepared in build/sounds-ds/ and packed by mmutil
 # (DS format) into one generated .cpp, rewritten only when it changes.
-$(SOUND_CPP): $(DLSCENE) FORCE
+$(call converterInputs,$(BUILDDIR)/sound,$(SOUNDDIR),$(SOUNDDIR) $(MMUTIL_NATIVE) $(ROMFS_DIR),$(SOUND_CPP))
+$(SOUND_CPP): $(BUILDDIR)/sound.stamp
+	@:
+$(BUILDDIR)/sound.stamp: $(BUILDDIR)/sound.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 	@echo "  DLSOUND $(SOUNDDIR)/"
-	$(V)$(DLSCENE) --sound-out $@ --sound-root "$(SOUNDDIR)" --sound-work $(BUILDDIR)/sounds-ds \
+	$(V)$(DLSCENE) --sound-out $(SOUND_CPP) --sound-root "$(SOUNDDIR)" --sound-work $(BUILDDIR)/sounds-ds \
 	    --mmutil "$(MMUTIL_NATIVE)" --sound-target ds --stream-out $(ROMFS_DIR)
+	@touch $@
 
 $(SOUND_OBJ): $(SOUND_CPP)
 	@echo "  CXX     $<"
@@ -656,9 +692,14 @@ $(SOUND_OBJ): $(SOUND_CPP)
 	$(FIX_DEPS)
 
 # Maps: every Tiled map under MAPDIR (scenes, tile sets, layer data) in one generated .cpp.
-$(MAPS_CPP): $(DLSCENE) FORCE
+# (The art folder is an input too: a map's tile set may live there.)
+$(call converterInputs,$(BUILDDIR)/maps,$(MAPDIR) $(ARTDIR),$(MAPDIR) $(ROMFS_DIR),$(MAPS_CPP))
+$(MAPS_CPP): $(BUILDDIR)/maps.stamp
+	@:
+$(BUILDDIR)/maps.stamp: $(BUILDDIR)/maps.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 	@echo "  DLMAP   $(MAPDIR)/"
-	$(V)$(DLSCENE) --maps-out $@ --map-root "$(MAPDIR)" --stream-out $(ROMFS_DIR)
+	$(V)$(DLSCENE) --maps-out $(MAPS_CPP) --map-root "$(MAPDIR)" --stream-out $(ROMFS_DIR)
+	@touch $@
 
 $(MAPS_OBJ): $(MAPS_CPP)
 	@echo "  CXX     $<"
@@ -667,9 +708,13 @@ $(MAPS_OBJ): $(MAPS_CPP)
 
 # Materials: every MATERIALDIR/NAME.material.json as a StandardMaterial3D (docs/learning/3d.html, section 5h),
 # and the models' own materials that no file replaces (section 5j).
-$(MATERIALS_CPP): $(DLSCENE) FORCE
+$(call converterInputs,$(BUILDDIR)/materials,$(MATERIALDIR) $(ARTDIR) $(MODELDIR),$(MATERIALDIR) $(ARTDIR) $(MODELDIR),$(MATERIALS_CPP))
+$(MATERIALS_CPP): $(BUILDDIR)/materials.stamp
+	@:
+$(BUILDDIR)/materials.stamp: $(BUILDDIR)/materials.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 	@echo "  DLMAT   $(MATERIALDIR)/"
-	$(V)$(DLSCENE) --materials-out $@ --material-root "$(MATERIALDIR)" --art-root "$(ARTDIR)" --model-root "$(MODELDIR)" $(TEXTURE_CACHE)
+	$(V)$(DLSCENE) --materials-out $(MATERIALS_CPP) --material-root "$(MATERIALDIR)" --art-root "$(ARTDIR)" --model-root "$(MODELDIR)" $(TEXTURE_CACHE)
+	@touch $@
 
 $(MATERIALS_OBJ): $(MATERIALS_CPP)
 	@echo "  CXX     $<"
@@ -678,18 +723,26 @@ $(MATERIALS_OBJ): $(MATERIALS_CPP)
 
 # Keyframe animations: every KEYFRAMEDIR/NAME.anim.json as KeyframeAnimations (F6; checked against the
 # registry, so after the converter is built).
-$(KEYFRAMES_CPP): $(DLSCENE) FORCE
+$(call converterInputs,$(BUILDDIR)/keyframes,$(KEYFRAMEDIR),$(KEYFRAMEDIR),$(KEYFRAMES_CPP))
+$(KEYFRAMES_CPP): $(BUILDDIR)/keyframes.stamp
+	@:
+$(BUILDDIR)/keyframes.stamp: $(BUILDDIR)/keyframes.inputs $(DLSCENE)
 	@echo "  DLANIM  $(KEYFRAMEDIR)/"
-	$(V)$(DLSCENE) --keyframes-out $@ --keyframe-root "$(KEYFRAMEDIR)"
+	$(V)$(DLSCENE) --keyframes-out $(KEYFRAMES_CPP) --keyframe-root "$(KEYFRAMEDIR)"
+	@touch $@
 
 $(KEYFRAMES_OBJ): $(KEYFRAMES_CPP)
 	@echo "  CXX     $<"
 	$(V)$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)
 # Particle effects: every EFFECTDIR/NAME.effect.json as a ParticleEffect (3D-21).
-$(EFFECTS_CPP): $(DLSCENE) FORCE
+$(call converterInputs,$(BUILDDIR)/effects,$(EFFECTDIR) $(ARTDIR),$(EFFECTDIR) $(ARTDIR),$(EFFECTS_CPP))
+$(EFFECTS_CPP): $(BUILDDIR)/effects.stamp
+	@:
+$(BUILDDIR)/effects.stamp: $(BUILDDIR)/effects.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 	@echo "  DLFX    $(EFFECTDIR)/"
-	$(V)$(DLSCENE) --effects-out $@ --effect-root "$(EFFECTDIR)" --art-root "$(ARTDIR)" $(TEXTURE_CACHE)
+	$(V)$(DLSCENE) --effects-out $(EFFECTS_CPP) --effect-root "$(EFFECTDIR)" --art-root "$(ARTDIR)" $(TEXTURE_CACHE)
+	@touch $@
 
 $(EFFECTS_OBJ): $(EFFECTS_CPP)
 	@echo "  CXX     $<"
@@ -743,8 +796,12 @@ $(NAME_OBJ): $(NAME_CPP)
 	$(V)$(CXX) $(CXXFLAGS) -c -o $@ $<
 
 # Input actions: the game's input.json (if any) as registrations in one generated .cpp.
-$(INPUT_CPP): $(DLSCENE) FORCE
-	$(V)$(DLSCENE) --input-out $@ --input "$(INPUTFILE)"
+$(call converterInputs,$(BUILDDIR)/input,$(INPUTFILE),$(INPUTFILE),$(INPUT_CPP))
+$(INPUT_CPP): $(BUILDDIR)/input.stamp
+	@:
+$(BUILDDIR)/input.stamp: $(BUILDDIR)/input.inputs $(CONVERTER_OBJS) | $(DLSCENE)
+	$(V)$(DLSCENE) --input-out $(INPUT_CPP) --input "$(INPUTFILE)"
+	@touch $@
 
 $(INPUT_OBJ): $(INPUT_CPP)
 	@echo "  CXX     $<"
@@ -817,6 +874,19 @@ MAXMOD_CFLAGS := -std=gnu2x $(PC_OPT) -fwrapv -D__HEADLESS__ -I$(DUALITY)/third_
 # The shared engine objects' folder (only `build pc` computes it: it needs SDL's flags).
 ifeq ($(MAKECMDGOALS),pc)
     PC_ENGINE_DIR := $(call engineDir,pc,$(HOST_CXX) $(PC_CXXFLAGS) $(HOST_CC) $(MAXMOD_CFLAGS) $(IMGUI_CXXFLAGS) $(DS_DISPLAY_CXXFLAGS))
+endif
+
+# Every set of flags leaves its own engine folder (100 MB or more for the PC), and old ones are never
+# used again once the flags change. Each build touches FOLDER/.used in the folders it uses and removes
+# a folder whose .used is older than ENGINE_KEEP_DAYS: at worst a game unbuilt that long recompiles
+# the engine once. A folder without .used (made before this rule) gets one, so it has the full time.
+ENGINE_KEEP_DAYS ?= 14
+ifeq ($(filter clean clean-engine,$(MAKECMDGOALS)),)
+$(shell for d in $(DS_ENGINE_DIR) $(HOST_ENGINE_DIR) $(PC_ENGINE_DIR); do mkdir -p $$d && touch $$d/.used; done; \
+        for d in $(ENGINE_ROOT)/*/; do \
+            if [ ! -f $$d.used ]; then touch $$d.used; \
+            elif [ -n "$$(find $$d.used -mtime +$(ENGINE_KEEP_DAYS))" ]; then rm -rf $$d; fi; \
+        done)
 endif
 PC_GAME_OBJS   := $(patsubst %.cpp,$(PCDIR)/game$(GAME_VARIANT)/%.cpp.o,$(GAME_SRCS)) \
                   $(PC_START_CPP).o $(PC_FONTS_CPP).o $(PC_ART_CPP).o $(PC_SOUND_CPP).o $(PC_INPUT_CPP).o \
@@ -908,6 +978,18 @@ $(PC_ENGINE_DIR)/%.c.o: $(DUALITY)/%.c
 	$(V)$(HOST_CC) $(MAXMOD_CFLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)
 
+# The converters below run only when their inputs changed, as for the DS (converterInputs).
+ifeq ($(MAKECMDGOALS),pc)
+$(call converterInputs,$(PCDIR)/fonts,$(DUALITY)/fonts $(FONTDIR),$(FONTS),$(PC_FONTS_CPP))
+$(call converterInputs,$(PCDIR)/art,$(ARTDIR),$(ARTDIR),$(PC_ART_CPP))
+$(call converterInputs,$(PCDIR)/sound,$(SOUNDDIR),$(SOUNDDIR) $(MMUTIL_NATIVE) $(ROMFS_DIR),$(PC_SOUND_CPP))
+$(call converterInputs,$(PCDIR)/maps,$(MAPDIR) $(ARTDIR),$(MAPDIR) $(ROMFS_DIR),$(PC_MAPS_CPP))
+$(call converterInputs,$(PCDIR)/materials,$(MATERIALDIR) $(ARTDIR) $(MODELDIR),$(MATERIALDIR) $(ARTDIR) $(MODELDIR),$(PC_MATERIALS_CPP))
+$(call converterInputs,$(PCDIR)/keyframes,$(KEYFRAMEDIR),$(KEYFRAMEDIR),$(PC_KEYFRAMES_CPP))
+$(call converterInputs,$(PCDIR)/effects,$(EFFECTDIR) $(ARTDIR),$(EFFECTDIR) $(ARTDIR),$(PC_EFFECTS_CPP))
+$(call converterInputs,$(PCDIR)/input,$(INPUTFILE),$(INPUTFILE),$(PC_INPUT_CPP))
+endif
+
 # START_SCENE as a symbol, like the DS's generated scenes.cpp; rewritten only when it changes.
 $(PC_START_CPP): FORCE
 	@mkdir -p $(@D)
@@ -930,10 +1012,13 @@ $(PC_NAME_CPP).o: $(PC_NAME_CPP)
 	$(FIX_DEPS)
 
 # The fonts, as for the DS (the PC host reads scene files itself, but fonts are compiled in).
-$(PC_FONTS_CPP): $(DLSCENE) FORCE
+$(PC_FONTS_CPP): $(PCDIR)/fonts.stamp
+	@:
+$(PCDIR)/fonts.stamp: $(PCDIR)/fonts.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 	@echo "  DLFONT  $(notdir $(FONTS))"
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --fonts-out $@ $(FONTS)
+	$(V)$(DLSCENE) --fonts-out $(PC_FONTS_CPP) $(FONTS)
+	@touch $@
 
 $(PC_FONTS_CPP).o: $(PC_FONTS_CPP)
 	@echo "  PCCXX   $<"
@@ -941,10 +1026,13 @@ $(PC_FONTS_CPP).o: $(PC_FONTS_CPP)
 	$(FIX_DEPS)
 
 # The art, as for the DS (compiled in; art changes need a rebuild, unlike scenes).
-$(PC_ART_CPP): $(DLSCENE) FORCE
+$(PC_ART_CPP): $(PCDIR)/art.stamp
+	@:
+$(PCDIR)/art.stamp: $(PCDIR)/art.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 	@echo "  DLART   $(ARTDIR)/"
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --art-out $@ --art-root "$(ARTDIR)" $(TEXTURE_CACHE)
+	$(V)$(DLSCENE) --art-out $(PC_ART_CPP) --art-root "$(ARTDIR)" $(TEXTURE_CACHE)
+	@touch $@
 
 $(PC_ART_CPP).o: $(PC_ART_CPP)
 	@echo "  PCCXX   $<"
@@ -952,11 +1040,14 @@ $(PC_ART_CPP).o: $(PC_ART_CPP)
 	$(FIX_DEPS)
 
 # The sounds, packed in the PC format (mmutil without -d: what headless Maxmod reads).
-$(PC_SOUND_CPP): $(DLSCENE) FORCE
+$(PC_SOUND_CPP): $(PCDIR)/sound.stamp
+	@:
+$(PCDIR)/sound.stamp: $(PCDIR)/sound.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 	@echo "  DLSOUND $(SOUNDDIR)/"
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --sound-out $@ --sound-root "$(SOUNDDIR)" --sound-work $(PCDIR)/sounds \
+	$(V)$(DLSCENE) --sound-out $(PC_SOUND_CPP) --sound-root "$(SOUNDDIR)" --sound-work $(PCDIR)/sounds \
 	    --mmutil "$(MMUTIL_NATIVE)" --sound-target pc --stream-out $(ROMFS_DIR)
+	@touch $@
 
 $(PC_SOUND_CPP).o: $(PC_SOUND_CPP)
 	@echo "  PCCXX   $<"
@@ -964,10 +1055,13 @@ $(PC_SOUND_CPP).o: $(PC_SOUND_CPP)
 	$(FIX_DEPS)
 
 # The maps, as for the DS: compiled in (the PC host doesn't reload them yet).
-$(PC_MAPS_CPP): $(DLSCENE) FORCE
+$(PC_MAPS_CPP): $(PCDIR)/maps.stamp
+	@:
+$(PCDIR)/maps.stamp: $(PCDIR)/maps.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 	@echo "  DLMAP   $(MAPDIR)/"
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --maps-out $@ --map-root "$(MAPDIR)" --stream-out $(ROMFS_DIR)
+	$(V)$(DLSCENE) --maps-out $(PC_MAPS_CPP) --map-root "$(MAPDIR)" --stream-out $(ROMFS_DIR)
+	@touch $@
 
 $(PC_MAPS_CPP).o: $(PC_MAPS_CPP)
 	@echo "  PCCXX   $<"
@@ -975,10 +1069,13 @@ $(PC_MAPS_CPP).o: $(PC_MAPS_CPP)
 	$(FIX_DEPS)
 
 # The materials, as for the DS: compiled in (a change needs a rebuild).
-$(PC_MATERIALS_CPP): $(DLSCENE) FORCE
+$(PC_MATERIALS_CPP): $(PCDIR)/materials.stamp
+	@:
+$(PCDIR)/materials.stamp: $(PCDIR)/materials.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 	@echo "  DLMAT   $(MATERIALDIR)/"
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --materials-out $@ --material-root "$(MATERIALDIR)" --art-root "$(ARTDIR)" --model-root "$(MODELDIR)" $(TEXTURE_CACHE)
+	$(V)$(DLSCENE) --materials-out $(PC_MATERIALS_CPP) --material-root "$(MATERIALDIR)" --art-root "$(ARTDIR)" --model-root "$(MODELDIR)" $(TEXTURE_CACHE)
+	@touch $@
 
 $(PC_MATERIALS_CPP).o: $(PC_MATERIALS_CPP)
 	@echo "  PCCXX   $<"
@@ -986,20 +1083,26 @@ $(PC_MATERIALS_CPP).o: $(PC_MATERIALS_CPP)
 	$(FIX_DEPS)
 
 # The keyframe animations, as for the DS: compiled in.
-$(PC_KEYFRAMES_CPP): $(DLSCENE) FORCE
+$(PC_KEYFRAMES_CPP): $(PCDIR)/keyframes.stamp
+	@:
+$(PCDIR)/keyframes.stamp: $(PCDIR)/keyframes.inputs $(DLSCENE)
 	@echo "  DLANIM  $(KEYFRAMEDIR)/"
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --keyframes-out $@ --keyframe-root "$(KEYFRAMEDIR)"
+	$(V)$(DLSCENE) --keyframes-out $(PC_KEYFRAMES_CPP) --keyframe-root "$(KEYFRAMEDIR)"
+	@touch $@
 
 $(PC_KEYFRAMES_CPP).o: $(PC_KEYFRAMES_CPP)
 	@echo "  PCCXX   $<"
 	$(V)$(HOST_CXX) $(PC_CXXFLAGS) -MMD -MP -c -o $@ $<
 	$(FIX_DEPS)
 # The particle effects, as for the DS: compiled in.
-$(PC_EFFECTS_CPP): $(DLSCENE) FORCE
+$(PC_EFFECTS_CPP): $(PCDIR)/effects.stamp
+	@:
+$(PCDIR)/effects.stamp: $(PCDIR)/effects.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 	@echo "  DLFX    $(EFFECTDIR)/"
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --effects-out $@ --effect-root "$(EFFECTDIR)" --art-root "$(ARTDIR)" $(TEXTURE_CACHE)
+	$(V)$(DLSCENE) --effects-out $(PC_EFFECTS_CPP) --effect-root "$(EFFECTDIR)" --art-root "$(ARTDIR)" $(TEXTURE_CACHE)
+	@touch $@
 
 $(PC_EFFECTS_CPP).o: $(PC_EFFECTS_CPP)
 	@echo "  PCCXX   $<"
@@ -1020,9 +1123,12 @@ $(PC_MODELS_CPP).o: $(PC_MODELS_CPP)
 	$(FIX_DEPS)
 
 # The input actions, as for the DS.
-$(PC_INPUT_CPP): $(DLSCENE) FORCE
+$(PC_INPUT_CPP): $(PCDIR)/input.stamp
+	@:
+$(PCDIR)/input.stamp: $(PCDIR)/input.inputs $(CONVERTER_OBJS) | $(DLSCENE)
 	@mkdir -p $(@D)
-	$(V)$(DLSCENE) --input-out $@ --input "$(INPUTFILE)"
+	$(V)$(DLSCENE) --input-out $(PC_INPUT_CPP) --input "$(INPUTFILE)"
+	@touch $@
 
 $(PC_INPUT_CPP).o: $(PC_INPUT_CPP)
 	@echo "  PCCXX   $<"

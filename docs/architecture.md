@@ -107,14 +107,16 @@ elsewhere for one build; so does `run level3` (`run desmume level3` for DeSmuME)
 `duality.mk` compiles the game's `source/` into `build/game/` and links it with the engine's
 objects, which are shared between games: compiled once per platform and set of compiler flags into
 `duality/build/engine/` (`ds-*`, `host-*`, `pc-*`, the suffix a hash of the flags, so a game with
-its own `DEFINES` gets its own copy; `build clean-engine` removes them). Per-game values the engine
+its own `DEFINES` gets its own copy; a folder no build has used for 14 days, `ENGINE_KEEP_DAYS`,
+is removed by the next build; `build clean-engine` removes them all). Per-game values the engine
 needs are generated files, not flags (`build/game_name.cpp`: `platform::gameName`). `build.cmd`
 runs `make -j` on every core. (Until 2026-11-26 every example compiled the whole engine itself,
 three times: a header change cost fifteen engine builds across five examples.) Before that it builds `build/host/dlscene.exe`
 (the converter: the engine minus `platform/nds`, the game's sources and `tools/dlscene`, with the
-PC compiler) and runs it on every build: it checks and converts every scene into
-`build/scenes.cpp` (rewritten only when it changes, so an unchanged build takes about a second)
-and writes `build/registry.json` for the editor. The shared engine is deliberately not a static
+PC compiler) and runs it once per kind of asset (art, sounds, maps, scenes and so on), each only when
+the files it reads changed (`converterInputs` in `duality.mk`; until 2026-12-19 they all ran on every
+build, 36 s for the showcase with nothing changed). The scene run checks and converts every scene into
+`build/scenes.cpp` (rewritten only when it changes, so other files don't recompile) and writes `build/registry.json` for the editor. The shared engine is deliberately not a static
 library (`.a`) but object files: the linker drops unreferenced object files from static libraries, which would silently
 remove self-registering code such as node types in the registry. Each project has small
 `build.cmd` / `run.cmd` files that call `duality/asset_pipeline/`.
